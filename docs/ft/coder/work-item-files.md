@@ -109,17 +109,19 @@ recorded in the changeset).
 
 ### Functional requirements
 
-- [ ] An item with files shows the attachment icon on its queue row; an item without shows none.
-- [ ] The expanded row lists the item's files with their sizes.
-- [ ] `work_item_attach_file` / `work_item_detach_file` / `work_item_list_files` follow the queue's
+- [x] An item with files shows the attachment icon on its queue row; an item without shows none.
+- [x] The expanded row lists the item's files with their sizes.
+- [x] `work_item_attach_file` / `work_item_detach_file` / `work_item_list_files` follow the queue's
       access rules and answer with the updated queue.
-- [ ] A session started for an item — by tool, by `StartSession(work_item_id)`, or by the web
+- [x] A session started for an item — by tool, by `StartSession(work_item_id)`, or by the web
       "Start session" — finds every item file materialized in its `artifacts/attachments/` before
       its agent's first turn.
-- [ ] The queue and the spawned session may live on different hosts; delivery still works.
-- [ ] A failed attachment fails the start and leaves no partial attachments (existing rule).
-- [ ] Deleting the item removes its files from the owner host.
-- [ ] The caps refuse over-limit files with a refusal naming the cap.
+- [x] The queue and the spawned session may live on different hosts; delivery still works — the
+      references name the owner host and the materializer's peer fetch delivers them (the composed
+      two-host spawn E2E is recorded as known debt).
+- [x] A failed attachment fails the start and leaves no partial attachments (existing rule).
+- [x] Deleting the item removes its files from the owner host.
+- [x] The caps refuse over-limit files with a refusal naming the cap.
 
 ## Constraints and limitations
 
