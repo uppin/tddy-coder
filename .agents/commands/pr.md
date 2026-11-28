@@ -1,10 +1,32 @@
 ---
-description: Create a pull request from the current branch's changes, with stack-aware base detection.
+description: Produce a ready-for-review PR - open it ready, or turn the branch's draft ready - with the docs wrapped first; never leaves a draft and never readies an unwrapped changeset. Stack-aware base detection.
 ---
 
-# Create Pull Request
+User wants this branch's PR **ready for review** on GitHub.
 
-Create a PR from the current branch's changes.
+# Create Pull Request — ready for review
+
+## What `/pr` produces
+
+A PR that GitHub shows as **Ready for review**, by one of two endings:
+
+- **No PR for the branch yet** → it opens one, ready (never `--draft`).
+- **A draft PR exists for the branch** → it turns that draft ready (`gh pr ready`); it never opens a
+  second PR.
+
+Leaving draft requires the wrap, with no exception. `/pr` does not wrap by a procedure of its own:
+when the branch carries its own `1-WIP/` documents it runs `/pr-wrap`, then readies the PR; on an
+ad-hoc branch there is nothing to wrap. Either way the readiness gate in step 6 runs immediately
+before the PR goes ready, so no path readies a PR whose own `1-WIP/` documents are unwrapped. A
+halted `/pr` leaves the PR exactly as it found it — a draft stays a draft.
+
+| Command | Leaves the PR | Wraps the docs |
+|---|---|---|
+| `/pr` | ready — opened ready, or draft → ready | yes, through `/pr-wrap` — before the PR goes ready |
+| `/draft-pr` | draft | no — the changeset stays in `1-WIP/` |
+| `/update-pr` | as it was — pushes commits, never changes draft or ready | no |
+
+Wanting a draft is `/draft-pr`'s job, never this command's.
 
 > **If this branch is part of a PR stack**, load the `pr-stack` skill
 > (`.agents/skills/pr-stack/SKILL.md`) first — it owns the base-resolution rules, the title
@@ -56,55 +78,71 @@ Do NOT assume the base is `origin/master`. Detect it:
 - Re-check `git status` afterwards to confirm everything intended is staged and nothing else is.
 - Do not skip linting or pre-commit errors that block the commit — fix them. **Never** use `--no-verify` when committing or pushing.
 
-### 5. Verify Before Push
+### 5. Verify Before Push — scoped
 
-- Run `cargo test` to make sure tests pass.
-- Run `cargo clippy -- -D warnings` to check for lint issues.
-- If tests fail, stop and inform the user. Do not push broken code.
+- Run the **scoped** gates for the packages this branch touched (`./test -p <pkg>`,
+  `cargo clippy -p <pkg> -- -D warnings`, the single spec or story under change) — never a
+  full-workspace run (AGENTS.md § *Verification*). A docs- or skill-only branch has no code gate:
+  say so.
+- If a scoped gate fails, stop and inform the user. Do not push broken code.
 
-### 6. Ready or draft — wrap the docs before a PR is ready
+### 6. Wrap, then the readiness gate — always before ready
 
-**A PR is opened (or marked) ready for review only after its docs are wrapped.** Readying is always
-the sequence *wrap the docs, then mark ready* — never the mark alone. Check what this branch's own
-commits added to the working-document directories:
+List what this branch's own commits added to the working-document directories:
 
 ```bash
 git diff --name-only --diff-filter=A "origin/<detected-base>"...HEAD -- 'docs/dev/1-WIP/*' 'docs/ft/*/1-WIP/*'
 ```
 
-- **Nothing listed** → no working docs to wrap; open the PR ready.
-- **Listed, and their planned scope is developed** (every box `[x]` or a user-approved deferral) →
-  run `/wrap-context-docs` (Stack Mode on a stack branch), commit the wrap, **then** push and open
-  the PR ready.
-- **Listed, and scope is still open** → open the PR with **`--draft`**. It is readied later by
-  `/pr-wrap`, which wraps first (step 7) and marks ready second (step 8). Say so in the output.
+| The branch carries | `/pr` does |
+|---|---|
+| Nothing listed | The ad-hoc path: step 7 opens or readies the PR |
+| Listed, and the planned scope is developed (every box `[x]` or a user-approved deferral) | **Runs `/pr-wrap` end to end** under this invocation's tags (on a stack branch its step 8 readies the PR itself), then step 7 for anything it left draft |
+| Listed, and scope is still open | **⛔ Needs you** — names the open items, with *a) finish them (`/green`)* · *b) `/draft-pr` to share the work as a draft*. Readies nothing |
 
-Inherited parent documents (not in the list above) never decide this — they are their own PR's to wrap.
+**Readiness gate — immediately before the PR goes ready**, on every path: re-run the `git diff`
+above; it must list nothing still present in the tree. A leftover readies nothing and halts ⛔ —
+never delete or move a `1-WIP/` file to pass it; only the wrap removes them. Inherited parent
+documents never count — they are their own PR's to wrap.
 
-### 7. Push and Create PR
+### 7. Push and take the PR to ready
 
-- Push the branch to the remote:
-  - Normal push: `git push -u origin <branch-name>` (first push) or `git push` (update).
-  - **If the local branch has diverged from its remote tracking branch** (e.g., local was rebased; `git status` shows "have diverged"): a normal push is rejected. Ask the user before force-pushing, and use `git push --force-with-lease` (safe — aborts if the remote moved since your last fetch). **Never** `--force` to `master`/`main`, and never force-push without explicit user consent.
-- Create the PR using `gh pr create --base <detected-base> --head <branch-name>` — plus `--draft` when step 6 said so — with:
-  - A concise title (under 70 characters). **On a stack branch**, close the title with the stack group — `<type>(<scope>): <what this PR delivers> (#<stack-slug> K/N)` — and write the subject as the capability *shipped*, never as a phase (`red`, `stubs`, `WIP`). The title becomes the squash-merge commit on `master` and cannot be fixed afterwards; see the `pr-stack` skill.
-  - A body with a summary of changes and a test plan. The test plan lists the verification that ran
-    **before the wrap** — named tests and the scoped local gates, each `[x]` with its result. It holds
-    **no post-wrap item**: no "Whole-workspace health — CI", no merge or deploy step, no manual check
-    left for the operator. Those are the operator's to sequence, and go in your report to them, not
-    the body. See `/wrap-context-docs` § *Checklists end at the wrap*.
-  - When the branch has its own changeset, the body carries its `## Progress` section — the
-    changeset's `## TODO` and `## Scope` checklists between the `changeset-checklist` markers
-    (`/update-context-docs` § 8). A wrapped changeset is captured **before** the wrap deletes it.
-    Every later tick is mirrored there.
-  - If updating an existing PR, skip `gh pr create` (the push already updated it); just present the existing PR URL.
-- **In a stack**: once the PR exists, **re-register the stack** so it joins — `gh stack link --base master <prs…>`, bottom to top, additive. A PR nobody registered is correctly based but invisible as part of the stack.
-- Present the PR URL to the user. If the push output returned a URL to finish PR creation, you may open it in the browser (`open <URL>` on macOS).
+- Push the branch: `git push -u origin <branch-name>` (first push) or `git push`. **If the local
+  branch has diverged** from its remote tracking branch, ask the user before force-pushing and use
+  `git push --force-with-lease`. **Never** `--force` to `master`/`main`, never `--no-verify`.
+- **Title** (under 70 characters): what the branch delivers, never a phase (`red`, `stubs`, `WIP`).
+  **On a stack branch**, close it with the stack group — `<type>(<scope>): <what this PR delivers>
+  (#<stack-slug> K/N)`. The title becomes the squash-merge commit on `master`; see the `pr-stack` skill.
+- **Body — rewritten whole, so it says where the branch stands now**, never patched onto a draft's
+  planning-time body: what the branch delivers; what changed per package when more than one; a test
+  plan listing the verification that ran **before the wrap**, each `[x]` with its result (or *none —
+  docs only*). **No post-wrap item** — no "Whole-workspace health — CI", merge, deploy or manual
+  operator check; those go in your report (`/wrap-context-docs` § *Checklists end at the wrap*).
+  When the branch had its own changeset, its `## Progress` section (captured **before** the wrap
+  deletes it, between the `changeset-checklist` markers). Anything still open is marked ❌ / ⚠️,
+  never dropped. The attribution line last.
+- Then, by what exists (`gh pr list --head <branch> --state open --json number,isDraft`):
+  - **No PR** → `gh pr create --base <detected-base> --head <branch> --title … --body-file …` (no `--draft`).
+  - **A draft** → replace title and body with `gh api -X PATCH repos/<owner>/<repo>/pulls/<N> -f title=… -F body=@…`
+    (not `gh pr edit`, which fails silently here), then `gh pr ready <N>` — this PR only, never
+    another node of the stack.
+  - **Already ready** → replace title and body the same way.
+- **In a stack**: once the PR exists, **re-register the stack** — `gh stack link --base master <prs…>`,
+  bottom to top, additive.
+- **Confirm**: `gh pr view <N> --json isDraft -q .isDraft` must print `false`, and the body must not
+  still read as a draft:
+  ```bash
+  gh pr view <N> --json body -q .body \
+    | grep -inE '^ *- \[ \] |(^|[^-/[:alnum:]])WIP([^[:alnum:]]|$)|checks? skipped|(red|green) phase|failing tests'   # must print nothing
+  ```
+  A hit means rewrite the body, never ignore it.
+- `gh pr ready` starts CI (drafts are not built). Do not wait on it — report that it is running
+  and how to read it (`scripts/ci-status.sh <N>`).
 
 ## Output
 
 - PR URL
 - The detected base branch and whether this PR is part of a stack (with the parent PR number)
-- Ready or draft, and why: which working docs were wrapped first, or which are still open
+- ✅ ready for review — opened ready | draft → ready | already ready — and which working docs were wrapped first (or ⛔ the reason, with the PR unchanged)
 - Summary of what was included
 - Any files that were intentionally excluded and why

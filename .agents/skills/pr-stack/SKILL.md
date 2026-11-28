@@ -273,8 +273,8 @@ What GitHub still does **not** do, even for a registered stack:
 can start without waiting for it to merge.
 
 Cut the branch off the predecessor's branch, commit, push, and open the PR with
-`gh pr create --draft --base <predecessor-branch>` (drafts until its docs are wrapped). `/pr` does the
-base detection — and the wrap-before-ready check — for you. Then **re-register
+`gh pr create --draft --base <predecessor-branch>` (drafts until its docs are wrapped). `/draft-pr` does the
+base detection for you; `/pr` is for later — it wraps the node's docs and readies it. Then **re-register
 the stack** so the new PR joins it:
 
 ```bash

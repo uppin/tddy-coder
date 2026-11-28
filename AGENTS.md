@@ -43,7 +43,7 @@ scripts/ci-status.sh --watch        # block until the run finishes
 scripts/ci-status.sh --failures     # failing test names, files, assertion messages, log tails
 ```
 
-**A draft PR is not built.** CI skips drafts until they are marked ready for review or carry a `#forcebuild` comment (`gh pr comment <N> --body '#forcebuild'`), and a skipped check is **not** green. A PR is readied only by wrapping its docs **first**, then marking it ready — that sequence belongs to `/pr-wrap` (and `/pr` opens a PR as a draft while its docs are unwrapped). To get CI on a draft, comment `#forcebuild`. See [docs/dev/guides/ci.md § Draft PRs](docs/dev/guides/ci.md#draft-prs).
+**A draft PR is not built.** CI skips drafts until they are marked ready for review or carry a `#forcebuild` comment (`gh pr comment <N> --body '#forcebuild'`), and a skipped check is **not** green. A PR is readied only by wrapping its docs **first**, then marking it ready — that sequence belongs to `/pr-wrap` (and `/pr` always leaves the PR ready for review — running `/pr-wrap` first when the branch carries its own `1-WIP/` docs, halting rather than readying an unwrapped changeset; `/draft-pr` is the one that leaves a draft). To get CI on a draft, comment `#forcebuild`. See [docs/dev/guides/ci.md § Draft PRs](docs/dev/guides/ci.md#draft-prs).
 
 `scripts/ci-status.sh` reports per-check state plus **pass/fail test counts** for the current
 branch's PR; a bare number targets that PR (`scripts/ci-status.sh <PR>`). See
