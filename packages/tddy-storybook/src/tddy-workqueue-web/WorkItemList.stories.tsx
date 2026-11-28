@@ -32,6 +32,7 @@ function item(itemId: string, title: string, overrides: Partial<WorkItem> = {}):
     linkedSessions: [],
     labels: [],
     badges: [],
+    files: [],
     ...overrides,
   };
 }

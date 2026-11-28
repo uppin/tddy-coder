@@ -19,9 +19,7 @@ use tddy_core::work_queue_store::WorkQueueStore;
 use tddy_rpc::{Request, Response, Status};
 use tddy_service::proto::session::{session_attachment::Source, StartSessionRequest};
 use tddy_service::proto::types::HostDocumentScope;
-use tddy_service::proto::work_queue::{
-    GetWorkQueueRequest, GetWorkQueueResponse, WorkQueueAddress,
-};
+use tddy_service::proto::work_queue::{GetWorkQueueRequest, GetWorkQueueResponse};
 use tddy_work_queue::rpc::WorkQueueHandler;
 
 const PROJECT: &str = "proj-spawn-files";
