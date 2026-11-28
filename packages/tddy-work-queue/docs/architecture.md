@@ -62,6 +62,7 @@ fixtures the concern modules' tests share.
 | `repoint.rs` | `repoint_work_item`; `realign_node_to_effective_base` (`pub(super)`) — the rebase / force-push / PR re-target that `set_work_item_parents` shares with a repoint |
 | `adopt.rs` | `adopt_pr_as_stack_node`, `adopt_pr_as_work_item`, `sync_node_to_github_pr`, `AdoptedPrFacts`. An adopted draft PR records `pr_status.phase = "open"` |
 | `pull_base.rs` | `pull_base_into_node_branch`, `BaseSyncStrategy`, `PullBaseReport` |
+| `item_files.rs` | a work item's files, as queue data: `record_attached_file` (duplicate basenames refused, at most `MAX_FILES_PER_ITEM`), `record_detached_file`, `files_of`, with `WorkItemFileError` — the pure list ops the attach/detach RPC and tools record through; the bytes live in `tddy_changeset::session_work_queue_files` |
 
 `AddWorkItemInput::child_recipe` is accepted and not stored: `WorkItem` has no field to carry it.
 
