@@ -1,7 +1,7 @@
 ---
 name: behaviour-modifiers
 description: >-
-  The one registry of agent behaviour modifiers — the `#tags` a developer writes in an invocation to change how a command or skill behaves: `#muse` (offload the implementation stages to Muse Code's headless `muse exec` CLI, e.g. for `/yolo-streak`'s subagents), `#cursor-subagent` / `#composer` (the same offload to the Cursor agent CLI on the newest Composer model), `#glm` (the `#cursor-subagent` offload on `glm-5p3-flash`) and `#automerge` (merge intent for `/green-yolo`). Defines where a modifier comes from, which modifiers imply others, how an orchestrator passes them to its subagents, and how they differ from the bot control tokens posted to GitHub (`#automerge` as a PR comment, `#forcemerge`, `#forcebuild`). Use when an invocation or the user's words carry a `#tag`, when briefing a subagent, or when asked what a tag does.
+  The one registry of agent behaviour modifiers — the `#tags` a developer writes in an invocation to change how a command or skill behaves: `#muse` (offload the implementation stages to Muse Code's headless `muse exec` CLI, e.g. for `/yolo-streak`'s subagents), `#cursor-subagent` / `#composer` (the same offload to the Cursor agent CLI on the newest Composer model), `#glm` (the `#cursor-subagent` offload on `glm-5p3-flash`), `#sccache` (compile through the shared local sccache hosted in the main checkout) and `#automerge` (merge intent for `/green-yolo`). Defines where a modifier comes from, which modifiers imply others, how an orchestrator passes them to its subagents, and how they differ from the bot control tokens posted to GitHub (`#automerge` as a PR comment, `#forcemerge`, `#forcebuild`). Use when an invocation or the user's words carry a `#tag`, when briefing a subagent, or when asked what a tag does.
 ---
 
 # Behaviour modifiers — the `#tags` that change how a flow runs
@@ -17,12 +17,40 @@ file says what each modifier **is**, so that a tag means the same thing in every
 | `#muse` | Offload the implementation stages (`/green`, `/code-restructuring`, `/validate-changes` + `/pr-wrap`, `/fix-pr`) to Muse Code run headless (`muse exec --json`, one session per stage continued with `--session-id`), driven by a Sonnet · low subagent, on this machine. Built for `/yolo-streak` (§ *Muse mode*); `/green-yolo` honours it too | [`muse-subagent`](../muse-subagent/SKILL.md) |
 | `#cursor-subagent` (alias `#composer`) | Offload the same implementation stages to the Cursor agent CLI (`agent -p`, one session per stage continued with `--resume`) on the newest Composer model, driven by a Sonnet · low subagent, on this machine. Honoured wherever `#muse` is | [`cursor-subagent`](../cursor-subagent/SKILL.md) |
 | `#glm` | The `#cursor-subagent` offload on the model `glm-5p3-flash` (`agent --model glm-5p3-flash`), same driver | [`cursor-subagent`](../cursor-subagent/SKILL.md) |
+| `#sccache` | Run every `cargo`/`./dev cargo`/`./test` command through the **shared local sccache** whose cache lives in the **main checkout** (`<main>/.sccache`), so every worktree reuses the others' compiled crates. Environment only: no repo or `~/.cargo` change. Honoured by every flow that compiles Rust | § [*`#sccache`*](#sccache--the-shared-local-compile-cache) below |
 | `#automerge` | Merge intent: `/green-yolo` runs its Phase D | `.agents/commands/green-yolo.md` § *Phase D* |
 
 **Implications** (one-way): `#glm` turns on `#cursor-subagent`, with `glm-5p3-flash` as its model;
-`#cursor-subagent` does not turn on `#glm`. No other modifier implies another, and no command implies
+`#cursor-subagent` does not turn on `#glm`. `#sccache` combines with any other modifier, and an offload driver puts the § *`#sccache`* exports in the offloaded agent's prompt. No other modifier implies another, and no command implies
 a modifier. The offload modifiers are exclusive: `#muse` with `#cursor-subagent` or `#glm` in one
 invocation is ambiguous — ask which one before any stage starts.
+
+## `#sccache` — the shared local compile cache
+
+Off unless the invocation carries it. With it on, prefix the agent's shell with this once and keep it
+for every Rust build, test and clippy command in the session:
+
+```bash
+MAIN="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")"
+export RUSTC_WRAPPER=sccache SCCACHE_DIR="$MAIN/.sccache" SCCACHE_CACHE_SIZE=20G CARGO_INCREMENTAL=0
+```
+
+- **Where the cache lives.** `<main>/.sccache`, the main checkout's folder, so it outlives any
+  worktree and its `target/`. Git ignores it through `.git/info/exclude` (`/.sccache/`), which every
+  worktree shares. Add that line if missing; never commit an ignore entry for it.
+- **Prerequisite.** `sccache` on `PATH` (`nix profile install nixpkgs#sccache`). If it is missing,
+  **stop and say so** — never drop the modifier silently and never build without the wrapper while
+  claiming it ran.
+- **`CARGO_INCREMENTAL=0` is part of the modifier.** sccache skips incremental compilations, so
+  without it only third-party crates are cached.
+- **What it does not cache:** build-script and binary crates, proc-macros and links. Hits on
+  workspace crates are rare across worktrees because their source paths differ; the gain is mainly
+  the ~1,500 third-party crates.
+- **Disk.** The cap is 20G and counts against the disk floor in the yolo disk policy. Clearing it
+  (`rm -rf <main>/.sccache`) is the developer's call.
+- **Report.** The end-of-turn summary quotes `sccache --show-stats` hits and misses.
+- **Scope.** It changes how compiles run, never what is verified: the scoped-gate policy, and which
+  commands a flow runs, stay as they are.
 
 ## Not modifiers — bot control tokens
 
@@ -51,6 +79,7 @@ on one line, with what they mean for that subagent:
 
 ```
 Modifiers: #muse (you are a driver: Muse Code does the stage, you start, follow and verify its turns)
+Modifiers: #sccache (export the § #sccache environment before any cargo command)
 ```
 
 `/yolo-streak`'s stage briefs, `muse-subagent`'s and `cursor-subagent`'s driver briefs and any fork or fresh agent a flow
