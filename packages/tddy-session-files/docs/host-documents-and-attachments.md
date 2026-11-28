@@ -22,6 +22,7 @@ path field would let any caller name any file the host's user can read, which is
 | `SESSION_WORKTREE` | the session's git worktree | A path surfaced by `worktree.WorktreeService`'s `ListWorktreeDirectory`, re-gated against `tddy_worktree_service::worktree_files::git_listed_files` on read |
 | `PROJECT_REPO` | `ProjectEntry.main_repo_path` | A checked-in path, e.g. `docs/ft/*.md` |
 | `STAGED_ATTACHMENT` | `{staging_base}/{os_user}/` | Exactly `"<staging_id>/<file_name>"`, and the file's `.staged-complete` marker must be present |
+| `WORK_QUEUE_FILE` | `{owning session_dir}/work-queue-files/` | Exactly `"<item_id>/<file_name>"` — the files a work item carries, stored durably by `tddy_changeset::session_work_queue_files` on the queue's owner host |
 
 Adding a source of documents means adding a scope — that is the point, so each new root is reviewed
 rather than reachable by construction. `STAGED_ATTACHMENT` mirrors `SESSION_UPLOAD`'s two-segment
