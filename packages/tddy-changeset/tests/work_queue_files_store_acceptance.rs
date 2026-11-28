@@ -9,7 +9,7 @@
 //! exclusively; the RPC layer owns the size and count caps.
 
 use pretty_assertions::assert_eq;
-use tddy_changeset::changeset::{WorkItem, WorkQueue};
+use tddy_changeset::changeset::WorkItem;
 use tddy_changeset::session_work_queue::SessionWorkQueues;
 use tddy_changeset::session_work_queue_files::{SessionWorkQueueFiles, WorkQueueFileError};
 
