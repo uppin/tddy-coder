@@ -197,7 +197,8 @@ The **`tddy-daemon`** binary is the multi-user orchestrator: serves the web bund
 ## Project-home session
 
 A project has at most one **project-home session** per host, its **main**: a standing,
-**read-only**, managed-codebase `claude-cli` session on the project's home worktree, pinned first in
+**read-only**, managed-codebase `claude-cli` session in its own home worktree — a detached
+checkout of the project at its trunk ref — pinned first in
 the project's group in the session drawer
 ([Session drawer § Pinned main entry](../web/session-drawer.md#pinned-main-entry)). The project
 records which session it is as `home_session_id` on that host's row; `ListProjects` reports it as
@@ -221,15 +222,17 @@ orchestrator?" gate asks one predicate, `tddy_changeset::session_metadata::is_or
 - **Owns a work queue from its start**, as main does: an orchestrator-role start creates the session's
   empty work queue without `with_work_queue` — the one place a role decides anything about work
   queues ([PR stacking § Where a stack lives](../coder/pr-stacking.md#where-a-stack-lives)).
-- **Placed as main is**: on the project's home worktree, managed, no branch, on this host, after the
-  same refusals as main's spec (a placement field → `INVALID_ARGUMENT` naming it; an agent without
+- **Placed as main is**: in its own home worktree — a detached checkout of the project at its
+  trunk ref, cut for the session alone under the project's home area
+  ([Home worktree](#home-worktree)) — managed, no branch, on this host, after the same refusals as
+  main's spec (a placement field → `INVALID_ARGUMENT` naming it; an agent without
   `project_home_main` → `FAILED_PRECONDITION`). `sandbox` is refused too: a jailed session gets none
-  of the tool wiring an orchestrator's reach is made of. The home worktree is fast-forwarded to the
-  main branch ref on start and on resume.
+  of the tool wiring an orchestrator's reach is made of. Its own home worktree is cut at the trunk
+  when it starts, and fast-forwarded to it when it resumes.
 - **Exec `StartSession`** offers `session_role` as a one-value enum, so main or an orchestrator can
   start one.
-- **Git tools refuse a target holding an orchestrator role**: its worktree is the project's shared
-  home worktree.
+- **Git tools refuse a target holding an orchestrator role**: its worktree is that orchestrator's
+  own home worktree — every home session has one of its own, and no session commits in another's.
 - **The orchestrator link is in the child's first changeset.** A session started by an orchestrator
   records `orchestrator_session_id` / `orchestrator_daemon_instance_id` in the changeset its start
   path first writes, before its agent spawns, so who may answer its prompts is on record from the
@@ -241,12 +244,15 @@ orchestrator?" gate asks one predicate, `tddy_changeset::session_metadata::is_or
 
 #### Keeping the base fresh
 
-The home worktree is fast-forwarded when an orchestrator starts and resumes, and after that it stays
-where it was. An orchestrator that plans from it checks the base itself:
+Each home session — main and every orchestrator — works in its **own** home worktree, so no
+session's refresh or removal touches another's. It is cut at the trunk when the session starts and
+fast-forwarded when it resumes; after that it stays where it was. An orchestrator that plans from
+it checks the base itself:
 
-- **`CheckBaseFreshness`** fetches the project's trunk (its integration base ref) and reports the home
-  worktree's commit, the remote tip, and how many commits the home is ahead and behind.
-- **`RefreshHome`** fetches and fast-forwards the home to the tip. It only ever fast-forwards: a home
+- **`CheckBaseFreshness`** fetches the project's trunk (its integration base ref) and reports the
+  caller's home worktree's commit, the remote tip, and how many commits the home is ahead and
+  behind.
+- **`RefreshHome`** fetches and fast-forwards the caller's home to the tip. It only ever fast-forwards: a home
   with commits of its own is refused and left as it was.
 - Both act on the **caller's own** home worktree and take no argument; a worker session is refused.
   Nothing polls the remote: the orchestrator decides when to look.
@@ -283,19 +289,20 @@ With `start` (a `StartSessionRequest`, built by the New-session form's
      read-only. Only `claude-cli` can enforce managed-codebase mode: Cursor CLI has no tool
      allowlist, and Tool, OpenCode and Muse Code sessions have no managed mode. A profile cannot
      swap a type in after this check.
-2. **The daemon places the spec.** It sets `project_id`, `repo_path` (the home worktree, created at
-   the main branch ref when absent), `managed_codebase = true` and `session_role = project-home`,
-   and clears the branch fields (`branch_worktree_intent`, `selected_branch_to_work_on`,
+2. **The daemon places the spec.** It sets `project_id`, `managed_codebase = true` and
+   `session_role = project-home`, and clears `repo_path` — the start's provisioning cuts the
+   session's own home worktree at the main branch ref and records it in the changeset — along with
+   the branch fields (`branch_worktree_intent`, `selected_branch_to_work_on`,
    `new_branch_name`, `selected_integration_base_ref`, `create_remote_branch`,
    `on_branch_conflict`), the stack fields and `daemon_instance_id`. Everything else the spec chose
    is kept: model, provider account, `provider_built_in`, agent, permission mode,
    `dangerously_skip_permissions`, initial prompt, specialized agents, semantic index.
 3. **The start is checked as the start path checks it** (model, recipe, provider route), so a
    refused replace leaves the running main running and recorded.
-4. **A recorded main is made way for.** The home worktree is fast-forwarded, and a recorded main
+4. **A recorded main is made way for.** A recorded main
    this daemon serves is stopped. It keeps its record and role, so it stays read-only, and is listed
-   as an ordinary session from then on. A main whose process outlived a daemon restart is not
-   served, so it is not stopped.
+   as an ordinary session from then on — with its own home worktree, to resume in. A main whose
+   process outlived a daemon restart is not served, so it is not stopped.
 5. **Main starts and is recorded** → `replaced` when a main was recorded, `started` otherwise
    (including after a stale record was cleared). A start that fails past the checks (the agent does
    not spawn) leaves the old main stopped but still recorded, so an ensure without `start` resumes
@@ -310,10 +317,15 @@ an ordinary, still read-only session, and main is set up once more.
   runs and the daemon reads the session as ordinary. Only the daemon grants it: a `StartSession` or
   `StreamStartSession` that sets `StartSessionRequest.session_role` is refused with
   `PERMISSION_DENIED` and starts nothing.
-- **Home worktree.** `<worktrees root>/<project_id>/home`, a linked worktree of the project's main
-  repository, **detached** at `main_branch_ref` after fetching it. It is isolated from whatever
-  branch the main checkout has, has no commits of its own, and is only ever fast-forwarded. A path
-  there that is not that worktree is refused.
+- **Home worktree.** The session's own: `<worktrees root>/<project_id>/homes/<session_id>`, a
+  linked worktree of the project's main repository, **detached** at `main_branch_ref` after
+  fetching it. It is isolated from whatever branch the main checkout has, has no commits of its
+  own, and is only ever fast-forwarded. A path there that is not that worktree is refused. A
+  session placed before sessions had their own home worktrees records the legacy shared one,
+  `<worktrees root>/<project_id>/home`; resuming it migrates it to its own — the worktree is
+  ensured at the trunk, and its changeset and record are rewritten to name it. The shared home is
+  no longer created for new sessions, and an operator clears a leftover one with `git worktree
+  remove`.
 - **Read-only.** The daemon's `ExecuteTool` and `StreamExecuteTool` refuse, with
   `PERMISSION_DENIED`, every exec tool but `Read`, `Grep`, `Glob`, `ReadLints`, `SemanticSearch` and
   the four [project-home tools](#project-home-tools) for a project-home session, so the guarantee does
@@ -508,7 +520,7 @@ role's (see [Messages between sessions](#messages-between-sessions)).
 | `RenameSession` | `session_id`, `display_name`, `daemon_instance_id?` | `{session_id, display_name}`: what the web UI's rename does — records the name in the session's `.session.yaml` (`display_name`), from then on its label on its drawer row and its Telegram alerts, and what `ListProjectSessions` and `ReadSessionActivity` report. Trimmed; an empty `display_name` clears it (answered as `null`); over 80 characters or with a control character is refused saying why, before anything is written. A running session keeps running. See [Session names](../web/session-drawer.md#session-names) |
 | `DeleteSession` | `session_id`, `daemon_instance_id?` | `{session_id}`: what the web UI's Delete does — the session's record, worktree and process are removed. A running session is refused: stop it first |
 | `ClearWorktree` | `path` (as `ListWorktrees` lists it), `daemon_instance_id?` | `{path}`: what the Worktrees screen's Clear does — untracked and ignored files are removed; tracked files, commits and the worktree stay. Refused while a session owning the worktree is active |
-| `DeleteWorktree` | `path` (as `ListWorktrees` lists it), `daemon_instance_id?` | `{path}`: what the Worktrees screen's Delete does (`git worktree remove`); the branch is kept. Refused while a session owning the worktree is active, for a worktree with uncommitted changes (naming `CommitSessionWorktree` and `StashSessionWorktree`), and for the project's home worktree, whoever calls |
+| `DeleteWorktree` | `path` (as `ListWorktrees` lists it), `daemon_instance_id?` | `{path}`: what the Worktrees screen's Delete does (`git worktree remove`); the branch is kept. Refused while a session owning the worktree is active, for a worktree with uncommitted changes (naming `CommitSessionWorktree` and `StashSessionWorktree`), and for a home worktree of the project — the legacy shared one or any session's own — whoever calls |
 | `RestoreWorktree` | `session_id`, `daemon_instance_id?` | `{session_id, worktree_path}`: what the Worktrees screen's Restore does — the session's deleted worktree is cut again from the base it recorded. Addressed by `session_id`, since a deleted worktree is no longer listed. Refused while that session is active |
 
 - **Targets.** A target is a session id in the caller's project, on the host the

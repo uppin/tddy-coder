@@ -112,7 +112,8 @@ the Telegram channel reports on stays in extensions.
 
 `LiveSessions` (`src/live_sessions.rs`) is a snapshot of the session ids with at least one live agent
 tab on this daemon — the one thing `is_active` is read from ([Session liveness](../../../docs/ft/daemon/session-liveness.md)).
-It is a plain value type: `none()`, `of(ids)`, `contains(&str)` and `union(other)`. A snapshot, not a
+It is a plain value type: `none()`, `of(ids)`, `contains(&str)`, `ids()` (every live id, in no
+order) and `union(other)`. A snapshot, not a
 handle, because the listing that reads it runs on the blocking pool, away from the async locks of
 the holders that produce it (`CliSessionManager::live_agent_sessions`,
 `SandboxSessionManager::live_sessions`).

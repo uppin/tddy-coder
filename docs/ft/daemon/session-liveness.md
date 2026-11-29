@@ -162,11 +162,16 @@ the [tab roster](#the-tab-roster) and every live terminal — tmux tabs here and
 tabs — and every open subagent conversation of the session, here or forwarded to the daemon that
 runs it.
 
-**Worktrees:**
+**Worktrees** — only what the session owns. A session owns a worktree when its changeset records
+it as the one the daemon cut for it; a session started against a client-supplied `repo_path` — an
+arbitrary checkout, or another session's or a project's home worktree — owns none, so its close
+removes nothing. Nor is a worktree removed while another session this daemon holds a live agent
+for records it as its own checkout — closing the session that cut a worktree never takes the
+checkout a squatter session still works in away from it:
 
 | Owner | Worktree | Removed by |
 |---|---|---|
-| session | its `repo_path`, here or on its target | `git worktree remove --force` here; `remove_target_worktree` on the target |
+| session | its own — the worktree its changeset records, here or on its target | `git worktree remove --force` here; `remove_target_worktree` on the target |
 | conversation | a clone-placed conversation's `<worktree>/tmp/subagent-worktrees/<conversation>` | the worktree, its branch and its base ref |
 | codebase | a split session's checkout on its codebase daemon | `CloseSession` forwarded to that daemon for the paired `workspace` session |
 | clone | an agent clone on another daemon — a mirror, never checked | the clone teardown, from the clone store and from `.session.yaml agents[]` |

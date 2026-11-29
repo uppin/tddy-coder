@@ -610,7 +610,10 @@ async fn refreshing_one_orchestrators_home_leaves_another_orchestrators_where_it
 
     // Then the first is at the new tip, and the second is where it was
     assert_eq!(head_of(&worktree_of(sessions.path(), &first)), tip);
-    assert_eq!(head_of(&worktree_of(sessions.path(), &second)), second_was_at);
+    assert_eq!(
+        head_of(&worktree_of(sessions.path(), &second)),
+        second_was_at
+    );
 }
 
 #[tokio::test]
