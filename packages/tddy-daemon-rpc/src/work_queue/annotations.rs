@@ -169,7 +169,7 @@ impl WorkQueueRpcHandler {
         let note = req.note.trim();
         let note = if note.is_empty() { None } else { Some(note) };
         let request = parse_status_request(&req.kind, note)
-            .map_err(|message| Status::invalid_argument(message))?;
+            .map_err(Status::invalid_argument)?;
         self.edit_queue(
             &call,
             |queue| set_item_status(queue, item_id, request.clone()),
