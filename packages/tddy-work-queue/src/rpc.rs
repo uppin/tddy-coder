@@ -21,11 +21,12 @@ use tddy_service::proto::work_queue::{
     ReorderWorkItemRequest, ReorderWorkItemResponse, RepointWorkItemRequest,
     RepointWorkItemResponse, ResolveWorkItemBaseRequest, ResolveWorkItemBaseResponse,
     ScheduleWorkItemRequest, ScheduleWorkItemResponse, ScheduleWorkQueueWaveRequest,
-    SetWorkItemBadgeRequest, SetWorkItemLabelsRequest, SetWorkQueueDependenciesRequest,
-    StreamWorkQueueStatusRequest, UnassignWorkItemPrRequest, UnlinkWorkItemSessionRequest,
-    UnscheduleWorkItemRequest, WatchWorkQueueRequest, WorkItemInboxResponse, WorkItemLinksResponse,
-    WorkItemOutboxResponse, WorkQueueCommitCountsResponse, WorkQueueGraphResponse,
-    WorkQueueSnapshot, WorkQueueStatusView, WorkQueueWavesResponse,
+    SetWorkItemBadgeRequest, SetWorkItemLabelsRequest, SetWorkItemStatusRequest,
+    SetWorkQueueDependenciesRequest, StreamWorkQueueStatusRequest, UnassignWorkItemPrRequest,
+    UnlinkWorkItemSessionRequest, UnscheduleWorkItemRequest, WatchWorkQueueRequest,
+    WorkItemInboxResponse, WorkItemLinksResponse, WorkItemOutboxResponse,
+    WorkQueueCommitCountsResponse, WorkQueueGraphResponse, WorkQueueSnapshot, WorkQueueStatusView,
+    WorkQueueWavesResponse,
 };
 
 /// The frames of a server stream: a channel the handler's task feeds, ended when either side goes
@@ -168,6 +169,15 @@ pub trait WorkQueueHandler: Send + Sync {
         _request: Request<ClearWorkItemBadgeRequest>,
     ) -> Result<Response<WorkItemLinksResponse>, Status> {
         Err(Status::unimplemented("ClearWorkItemBadge"))
+    }
+
+    /// `#workqueue` 7/14: SetWorkItemStatus — an item's explicit lifecycle status, or `derived` to
+    /// clear one.
+    async fn set_work_item_status(
+        &self,
+        _request: Request<SetWorkItemStatusRequest>,
+    ) -> Result<Response<WorkItemLinksResponse>, Status> {
+        Err(Status::unimplemented("SetWorkItemStatus"))
     }
 
     /// Work item files: promote one file into an item's durable store.

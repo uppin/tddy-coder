@@ -87,6 +87,9 @@ service WorkQueueService {
   rpc SetWorkItemLabels(SetWorkItemLabelsRequest) returns (WorkItemLinksResponse);
   rpc SetWorkItemBadge(SetWorkItemBadgeRequest) returns (WorkItemLinksResponse);
   rpc ClearWorkItemBadge(ClearWorkItemBadgeRequest) returns (WorkItemLinksResponse);
+  // `#workqueue` 7/14: an item's explicit lifecycle status (or `derived` to clear one); answers the
+  // queue after the change.
+  rpc SetWorkItemStatus(SetWorkItemStatusRequest) returns (WorkItemLinksResponse);
 
   // `#workqueue` 9/14: replace what an item needs (its stored dependency edges). Refused when an item
   // is unknown or the edges would close a cycle (`failed_precondition`, naming the cycle); answers the
@@ -629,6 +632,18 @@ message ClearWorkItemBadgeRequest {
   WorkQueueAddress queue = 2;
   string item_id = 3;
   string key = 4;
+}
+
+// An item's explicit lifecycle status (`#workqueue` 7/14): one of the settable kinds, or `derived`
+// to clear an explicit status back to the derived one.
+message SetWorkItemStatusRequest {
+  string session_token = 1;
+  WorkQueueAddress queue = 2;
+  string item_id = 3;
+  // `done` / `on-hold` / `blocked` / `merged` / `closed`, or `derived` to clear.
+  string kind = 4;
+  // The reason for the status; required for `blocked`.
+  string note = 5;
 }
 
 // Work item files — where the bytes of an attach come from.

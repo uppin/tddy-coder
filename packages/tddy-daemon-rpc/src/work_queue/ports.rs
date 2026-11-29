@@ -13,8 +13,8 @@ use tddy_service::proto::work_queue::{
 };
 use tddy_service::proto::work_queue::{
     AssignWorkItemPrRequest, ClearWorkItemBadgeRequest, LinkWorkItemSessionRequest,
-    SetWorkItemBadgeRequest, SetWorkItemLabelsRequest, UnassignWorkItemPrRequest,
-    UnlinkWorkItemSessionRequest, WorkItemLinksResponse,
+    SetWorkItemBadgeRequest, SetWorkItemLabelsRequest, SetWorkItemStatusRequest,
+    UnassignWorkItemPrRequest, UnlinkWorkItemSessionRequest, WorkItemLinksResponse,
 };
 use tddy_session_lifecycle::WorkQueueHandler;
 
@@ -163,6 +163,13 @@ impl WorkQueueHandler for WorkQueueRpcHandler {
         request: Request<ClearWorkItemBadgeRequest>,
     ) -> Result<Response<WorkItemLinksResponse>, Status> {
         self.clear_work_item_badge_rpc(request).await
+    }
+
+    async fn set_work_item_status(
+        &self,
+        request: Request<SetWorkItemStatusRequest>,
+    ) -> Result<Response<WorkItemLinksResponse>, Status> {
+        self.set_work_item_status_rpc(request).await
     }
 
     async fn attach_work_item_file(
