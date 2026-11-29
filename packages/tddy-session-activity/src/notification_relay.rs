@@ -108,6 +108,10 @@ pub struct FollowRequest {
 pub trait RelayPorts: Send + Sync {
     /// This host, as the eligible-daemon roster names it.
     fn local_instance_id(&self) -> String;
+    /// This host, by the id that survives this process — what a spawn records as the
+    /// orchestrator's host on a daemon that mints its routing id per run. A record naming it
+    /// concerns this host, not a peer's.
+    fn local_base_instance_id(&self) -> String;
     /// The GitHub login `os_user` maps to on this host.
     fn github_user_of(&self, os_user: &str) -> Option<String>;
     /// Where `os_user`'s sessions live on this host.
@@ -613,9 +617,10 @@ impl NotificationRelay {
             return Vec::new();
         }
         let local = self.ports.local_instance_id();
+        let local_base = self.ports.local_base_instance_id();
         let mut destinations: Vec<Destination> = Vec::new();
         let mut add = |host: &str, anchor: &str| {
-            if host.is_empty() || host == local || anchor.is_empty() {
+            if host.is_empty() || host == local || host == local_base || anchor.is_empty() {
                 return;
             }
             if !destinations.iter().any(|(h, _)| h == host) {

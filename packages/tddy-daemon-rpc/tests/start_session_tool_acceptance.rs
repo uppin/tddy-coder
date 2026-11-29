@@ -11,8 +11,8 @@ use std::path::Path;
 use std::sync::Arc;
 
 use support::{
-    a_host, a_workspace_in, session_started_by, InProcessPeers, HOST_A, HOST_B, SILENT_HOST,
-    THIS_PROJECT,
+    a_host, a_host_minting_a_routing_id_per_run, a_workspace_in, session_started_by,
+    InProcessPeers, HOST_A, HOST_B, SILENT_HOST, THIS_PROJECT,
 };
 use tddy_rpc::Request;
 use tddy_service::proto::exec_tools::{
@@ -31,6 +31,18 @@ struct World {
 async fn a_world() -> World {
     let peers = Arc::new(InProcessPeers::default());
     let a = a_host(HOST_A, &peers);
+    let b = a_host(HOST_B, &peers);
+    let home = a_workspace_in(&a.daemon, THIS_PROJECT).await;
+    a.make_project_home(&home);
+    World { a, b, home }
+}
+
+/// [`a_world`], whose orchestrator's daemon mints its routing id per run
+/// (`daemon_instance_id_append_startup_timestamp`, the shipped desktop template): it answers the
+/// common room under `host-a-<startup ms>` while keeping `host-a` as its durable id.
+async fn a_world_on_a_per_run_routing_id() -> World {
+    let peers = Arc::new(InProcessPeers::default());
+    let (a, _a_routing_id) = a_host_minting_a_routing_id_per_run(HOST_A, &peers);
     let b = a_host(HOST_B, &peers);
     let home = a_workspace_in(&a.daemon, THIS_PROJECT).await;
     a.make_project_home(&home);
@@ -185,6 +197,36 @@ async fn start_session_on_another_host_creates_the_session_there_linked_to_the_o
     assert_eq!(
         changeset.orchestrator_daemon_instance_id.as_deref(),
         Some(HOST_A)
+    );
+}
+
+#[tokio::test]
+async fn a_start_records_the_orchestrators_durable_host_not_its_routing_id() {
+    // Given the orchestrator's host mints its routing id per run, so the id it answers the
+    // common room under dies with the process it was minted in
+    let world = a_world_on_a_per_run_routing_id().await;
+
+    // When the home session starts a workspace on host-b
+    let answer = world
+        .home_calls(
+            START_SESSION,
+            serde_json::json!({
+                "session_type": "workspace",
+                "daemon_instance_id": HOST_B,
+                "branch_worktree_intent": "new_branch_from_base",
+                "new_branch_name": "orchestrated/on-b",
+            }),
+        )
+        .await;
+    let started = world.started_session(&answer).await;
+
+    // Then the record names the orchestrator's host by the id that survives its daemon's restart
+    let changeset = changeset_of(world.b.sessions.path(), &started);
+    assert_eq!(
+        changeset.orchestrator_daemon_instance_id.as_deref(),
+        Some(HOST_A),
+        "the child must be able to reach its orchestrator after the orchestrator's daemon \
+         restarts under a fresh routing id"
     );
 }
 

@@ -142,7 +142,9 @@ impl ProjectHomePort for DaemonProjectHome {
             session_token: self.session_token.clone(),
             project_id: project_id.to_string(),
             orchestrator_session_id: home_session_id.to_string(),
-            orchestrator_daemon_instance_id: self.daemon_instance_id.clone(),
+            // The **durable** id: the started session's back channel to its orchestrator must
+            // survive the orchestrator's daemon restarting, which mints the routing id again.
+            orchestrator_daemon_instance_id: self.durable_instance_id.clone(),
         });
         if let Some(resolved) = resolved {
             request.daemon_instance_id = resolved.parent_instance_id;

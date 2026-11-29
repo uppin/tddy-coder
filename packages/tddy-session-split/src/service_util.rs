@@ -135,17 +135,20 @@ pub struct OrchestratorLink {
 
 impl OrchestratorLink {
     /// The link a start request names: its `orchestrator_session_id`, on its
-    /// `orchestrator_daemon_instance_id` unless that is `local_instance_id`. `None` when it names
+    /// `orchestrator_daemon_instance_id` unless that names **this** daemon — by the routing id the
+    /// daemon answers the room under (`local_instance_id`) or by the durable id it keeps across
+    /// restarts (`local_base_instance_id`), which is what a spawn records. `None` when it names
     /// no orchestrator.
     pub fn of_request(
         orchestrator_session_id: &str,
         orchestrator_daemon_instance_id: &str,
         local_instance_id: &str,
+        local_base_instance_id: &str,
     ) -> Option<Self> {
         Some(Self {
             session_id: trim_to_option(orchestrator_session_id)?,
             daemon_instance_id: trim_to_option(orchestrator_daemon_instance_id)
-                .filter(|host| host != local_instance_id),
+                .filter(|host| host != local_instance_id && host != local_base_instance_id),
         })
     }
 }
@@ -330,4 +333,65 @@ pub fn resume_agent_and_recipe(
         metadata.agent.as_deref().and_then(trim_to_option),
         metadata.recipe.as_deref().and_then(trim_to_option),
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_orchestrator_on_this_daemon_is_linked_without_a_host_by_its_routing_id() {
+        // Given a start naming the orchestrator by the id the local daemon answers the room under
+        let link = OrchestratorLink::of_request(
+            "01a20f10-orchestrator",
+            "host-a-1795584871480",
+            "host-a-1795584871480",
+            "host-a",
+        );
+
+        // Then the link names no host: the orchestrator runs where the session does
+        assert_eq!(
+            link.map(|link| (link.session_id, link.daemon_instance_id)),
+            Some(("01a20f10-orchestrator".to_string(), None))
+        );
+    }
+
+    #[test]
+    fn an_orchestrator_on_this_daemon_is_linked_without_a_host_by_its_durable_id() {
+        // Given a start naming the orchestrator by the id its daemon keeps across restarts — the
+        // id a spawn records — which is not the routing id the daemon answers the room under
+        let link = OrchestratorLink::of_request(
+            "01a20f10-orchestrator",
+            "host-a",
+            "host-a-1795584871480",
+            "host-a",
+        );
+
+        // Then the link still names no host, or every record this daemon's own sessions produce
+        // would have it relaying to itself
+        assert_eq!(
+            link.map(|link| (link.session_id, link.daemon_instance_id)),
+            Some(("01a20f10-orchestrator".to_string(), None))
+        );
+    }
+
+    #[test]
+    fn an_orchestrator_on_another_daemon_keeps_that_daemons_host() {
+        // Given a start naming an orchestrator on host-b, seen from host-a
+        let link = OrchestratorLink::of_request(
+            "01a20f10-orchestrator",
+            "host-b",
+            "host-a-1795584871480",
+            "host-a",
+        );
+
+        // Then the link names host-b, which is where the reports must reach
+        assert_eq!(
+            link.map(|link| (link.session_id, link.daemon_instance_id)),
+            Some((
+                "01a20f10-orchestrator".to_string(),
+                Some("host-b".to_string())
+            ))
+        );
+    }
 }

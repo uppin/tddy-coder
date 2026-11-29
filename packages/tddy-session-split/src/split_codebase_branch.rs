@@ -4,7 +4,9 @@
 
 use std::path::Path;
 
-use tddy_daemon_kernel::daemon_identity::local_instance_id_for_config;
+use tddy_daemon_kernel::daemon_identity::{
+    local_base_instance_id_for_config, local_instance_id_for_config,
+};
 use tddy_rpc::Status;
 use tddy_service::proto::session::{
     ListSessionsRequest, ListSessionsResponse, StartSessionRequest,
@@ -122,6 +124,7 @@ impl SplitSessions {
             &req.orchestrator_session_id,
             &req.orchestrator_daemon_instance_id,
             &local_instance_id_for_config(&self.config),
+            &local_base_instance_id_for_config(&self.config),
         );
         let changeset = split_agent_first_changeset(
             &branch,

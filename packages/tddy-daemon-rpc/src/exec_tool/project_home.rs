@@ -35,7 +35,9 @@ use std::sync::Arc;
 
 use tddy_agent_launch::conversation_spawn::session_tool_role;
 use tddy_core::session_lifecycle::{unified_session_dir_path, validate_session_id_segment};
-use tddy_daemon_kernel::daemon_identity::local_instance_id_for_config;
+use tddy_daemon_kernel::daemon_identity::{
+    local_base_instance_id_for_config, local_instance_id_for_config,
+};
 use tddy_daemon_kernel::user_paths::projects_path_for_user;
 use tddy_host_service::HostServiceImpl;
 use tddy_rpc::Status;
@@ -232,6 +234,7 @@ impl ExecToolRpcHandler {
             )
             .with_github_cli(self.project_home_host.github_cli.clone()),
             daemon_instance_id: local_instance_id_for_config(&self.config),
+            durable_instance_id: local_base_instance_id_for_config(&self.config),
             github_cli: self.project_home_host.github_cli.clone(),
             github_user,
             relay_credentials: self.relay_credentials(),
@@ -340,6 +343,10 @@ pub(super) struct DaemonProjectHome {
     identity: SessionAccountAccess,
     /// This host, as the eligible-daemon roster names it; every session it lists carries it.
     pub(super) daemon_instance_id: String,
+    /// This host, by the id that survives this process — what a start records as the
+    /// orchestrator's host, so the started session's back channel to it survives this daemon's
+    /// restart, which mints the routing id again.
+    pub(super) durable_instance_id: String,
     /// The `gh` a Local gh project's push token is asked of (`#orchestrators` 10/11).
     pub(super) github_cli: tddy_host_service::GithubCli,
     /// The other hosts' listings, for a caller held here; `None` for one held elsewhere, whose own
