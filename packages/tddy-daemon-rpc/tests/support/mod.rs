@@ -399,34 +399,69 @@ fn daemon_over_customised(
     customise: impl FnOnce(DaemonSessionHost) -> DaemonSessionHost,
 ) -> TestDaemon {
     daemon_over_with_host_service(
-        config,
-        instance_id,
+        DaemonShape {
+            config,
+            instance_id: instance_id.to_string(),
+            registered_as: instance_id.to_string(),
+            roster,
+        },
         sessions_base,
         peers,
-        roster,
         terminals,
         customise,
         None,
     )
 }
 
+/// What a support daemon is built as, as one argument: its configuration, the durable id it is
+/// filed under, the id it answers the common room under (`registered_as`, which differs from
+/// `instance_id` on a daemon that mints its routing id per run), and the roster it routes against.
+pub struct DaemonShape {
+    pub config: tddy_daemon_kernel::config::DaemonConfig,
+    pub instance_id: String,
+    pub registered_as: String,
+    pub roster: Arc<dyn EligibleDaemonSource>,
+}
+
+impl DaemonShape {
+    /// The config with the daemon's own id pinned into it, as every builder does before it builds.
+    fn configured(&self) -> tddy_daemon_kernel::config::DaemonConfig {
+        let mut config = self.config.clone();
+        config.daemon_instance_id = Some(self.instance_id.clone());
+        config
+    }
+}
+
+/// [`DaemonShape`] from its parts, the way most builders name them.
+fn a_daemon_shape(
+    config: tddy_daemon_kernel::config::DaemonConfig,
+    instance_id: &str,
+    registered_as: &str,
+    roster: Arc<dyn EligibleDaemonSource>,
+) -> DaemonShape {
+    DaemonShape {
+        config,
+        instance_id: instance_id.to_string(),
+        registered_as: registered_as.to_string(),
+        roster,
+    }
+}
+
 /// [`daemon_over_customised`], with the project-home tools answering host questions from
 /// `host_service` instead of the bare service [`TestDaemon::from_host`] attaches.
 fn daemon_over_with_host_service(
-    mut config: tddy_daemon_kernel::config::DaemonConfig,
-    instance_id: &str,
+    shape: DaemonShape,
     sessions_base: &Path,
     peers: Arc<InProcessPeers>,
-    roster: Arc<dyn EligibleDaemonSource>,
     terminals: Arc<CliSessionManager>,
     customise: impl FnOnce(DaemonSessionHost) -> DaemonSessionHost,
     host_service: Option<Arc<tddy_host_service::HostServiceImpl>>,
 ) -> TestDaemon {
-    config.daemon_instance_id = Some(instance_id.to_string());
+    let config = shape.configured();
     let base = sessions_base.to_path_buf();
     let routing = PeerRouting::new(
         config.clone(),
-        roster,
+        shape.roster,
         Some(CommonRoom::new(peers, &config)),
     );
     let host = DaemonSessionHost::new(
@@ -642,11 +677,8 @@ pub fn a_host_minting_a_routing_id_per_run(
     let routing_id =
         tddy_daemon_livekit::livekit_peer_discovery::local_instance_id_for_config(&config);
     let host = host_built_on_roster_named(
-        instance_id,
-        &routing_id,
+        a_daemon_shape(config, instance_id, &routing_id, Arc::new(TheCommonRoom)),
         peers,
-        config,
-        Arc::new(TheCommonRoom),
         |host, _sessions| host,
     )
     .0;
@@ -915,11 +947,8 @@ pub fn a_host_relaying_shaped(
 ) -> (Host, Arc<SessionNotificationBus>) {
     let fleet = Arc::clone(peers);
     let (host, bus) = a_host_waking_orchestrators_shaped(
-        instance_id,
-        registered_as,
+        a_daemon_shape(config, instance_id, registered_as, roster),
         peers,
-        config,
-        roster,
         timings,
         |watches| watches,
         move |host, sessions| host.with_session_tokens(fleet.signing_identity_in(sessions)),
@@ -982,7 +1011,6 @@ fn a_host_waking_orchestrators_customised(
 
 /// [`a_host_waking_orchestrators_customised`], whose daemon routes against `roster` rather than
 /// the shared static one — a world where the room's membership is not the static three.
-#[allow(clippy::too_many_arguments)]
 fn a_host_waking_orchestrators_on_roster(
     instance_id: &str,
     peers: &Arc<InProcessPeers>,
@@ -995,11 +1023,8 @@ fn a_host_waking_orchestrators_on_roster(
     customise: impl FnOnce(DaemonSessionHost, &Path) -> DaemonSessionHost + 'static,
 ) -> (Host, Arc<SessionNotificationBus>) {
     a_host_waking_orchestrators_shaped(
-        instance_id,
-        instance_id,
+        a_daemon_shape(test_config(), instance_id, instance_id, roster),
         peers,
-        test_config(),
-        roster,
         timings,
         watches_of,
         customise,
@@ -1007,14 +1032,11 @@ fn a_host_waking_orchestrators_on_roster(
 }
 
 /// [`a_host_waking_orchestrators_on_roster`], in full: the daemon answers the common room under
-/// `registered_as`, is configured by `config`, and routes against `roster`.
-#[allow(clippy::too_many_arguments)]
+/// the shape's `registered_as`, is configured by the shape's config, and routes against the
+/// shape's roster.
 fn a_host_waking_orchestrators_shaped(
-    instance_id: &str,
-    registered_as: &str,
+    shape: DaemonShape,
     peers: &Arc<InProcessPeers>,
-    config: tddy_daemon_kernel::config::DaemonConfig,
-    roster: Arc<dyn EligibleDaemonSource>,
     timings: tddy_daemon_rpc::exec_tool::watch_wake::WakeTimings,
     watches_of: impl FnOnce(
             tddy_session_activity::session_watches::SessionWatchStore,
@@ -1026,43 +1048,35 @@ fn a_host_waking_orchestrators_shaped(
     let published_on = Arc::clone(&bus);
     let cues = Arc::new(std::sync::Mutex::new(None));
     let cues_out = Arc::clone(&cues);
-    let (host, _routing_id) = host_built_on_roster_named(
-        instance_id,
-        registered_as,
-        peers,
-        config,
-        roster,
-        move |host, sessions| {
-            let base = sessions.to_path_buf();
-            let data_dir = sessions.join("notification-log");
-            let log = Arc::new(
-                ProjectNotificationLog::open(
-                    &data_dir,
-                    Arc::new(move |_os_user: &str| Some(base.clone())),
-                )
-                .expect("the notification log opens"),
-            );
-            let watches = Arc::new(watches_of(
-                tddy_session_activity::session_watches::SessionWatchStore::open(&data_dir)
-                    .expect("the session watches open"),
-            ));
-            let (trigger, wake_cues) =
-                tddy_daemon_rpc::exec_tool::watch_wake::WakeTrigger::channel();
-            *cues_out.lock().unwrap() = Some(wake_cues);
-            let notifications = Arc::new(
-                SessionNotificationBus::new()
-                    .with_subscriber(Arc::clone(&log))
-                    .with_subscriber(Arc::new(trigger)),
-            );
-            *published_on.lock().unwrap() = Some(Arc::clone(&notifications));
-            customise(
-                host.with_session_notification_bus(notifications)
-                    .with_project_notification_log(log)
-                    .with_session_watches(watches),
-                sessions,
+    let (host, _routing_id) = host_built_on_roster_named(shape, peers, move |host, sessions| {
+        let base = sessions.to_path_buf();
+        let data_dir = sessions.join("notification-log");
+        let log = Arc::new(
+            ProjectNotificationLog::open(
+                &data_dir,
+                Arc::new(move |_os_user: &str| Some(base.clone())),
             )
-        },
-    );
+            .expect("the notification log opens"),
+        );
+        let watches = Arc::new(watches_of(
+            tddy_session_activity::session_watches::SessionWatchStore::open(&data_dir)
+                .expect("the session watches open"),
+        ));
+        let (trigger, wake_cues) = tddy_daemon_rpc::exec_tool::watch_wake::WakeTrigger::channel();
+        *cues_out.lock().unwrap() = Some(wake_cues);
+        let notifications = Arc::new(
+            SessionNotificationBus::new()
+                .with_subscriber(Arc::clone(&log))
+                .with_subscriber(Arc::new(trigger)),
+        );
+        *published_on.lock().unwrap() = Some(Arc::clone(&notifications));
+        customise(
+            host.with_session_notification_bus(notifications)
+                .with_project_notification_log(log)
+                .with_session_watches(watches),
+            sessions,
+        )
+    });
     let wake_cues = cues
         .lock()
         .unwrap()
@@ -1114,21 +1128,23 @@ fn host_built_on_roster(
     roster: Arc<dyn EligibleDaemonSource>,
     customise: impl FnOnce(DaemonSessionHost, &Path) -> DaemonSessionHost,
 ) -> Host {
-    host_built_on_roster_named(instance_id, instance_id, peers, config, roster, customise).0
+    host_built_on_roster_named(
+        a_daemon_shape(config, instance_id, instance_id, roster),
+        peers,
+        customise,
+    )
+    .0
 }
 
 /// [`host_built_on_roster`], returning the routing id the daemon answers the common room under —
 /// which a daemon minting one per run (`daemon_instance_id_append_startup_timestamp`) keeps to
 /// itself otherwise.
 fn host_built_on_roster_named(
-    instance_id: &str,
-    registered_as: &str,
+    shape: DaemonShape,
     peers: &Arc<InProcessPeers>,
-    mut config: tddy_daemon_kernel::config::DaemonConfig,
-    roster: Arc<dyn EligibleDaemonSource>,
     customise: impl FnOnce(DaemonSessionHost, &Path) -> DaemonSessionHost,
 ) -> (Host, String) {
-    config.daemon_instance_id = Some(instance_id.to_string());
+    let config = shape.configured();
     let routing_id =
         tddy_daemon_livekit::livekit_peer_discovery::local_instance_id_for_config(&config);
     let sessions = tempfile::tempdir().unwrap();
@@ -1146,14 +1162,14 @@ fn host_built_on_roster_named(
     let sessions_path = sessions.path().to_path_buf();
     let daemon = Arc::new(daemon_over_customised(
         config,
-        instance_id,
+        &shape.instance_id,
         sessions.path(),
         Arc::clone(peers),
-        roster,
+        shape.roster,
         Arc::clone(&terminals),
         |host| customise(host, &sessions_path),
     ));
-    peers.register(registered_as, Arc::clone(&daemon));
+    peers.register(&shape.registered_as, Arc::clone(&daemon));
     (
         Host {
             daemon,
@@ -1191,11 +1207,14 @@ fn host_built_with_host_service(
     service_config.daemon_instance_id = Some(instance_id.to_string());
     let host_service = a_host_service_over(&service_config, sessions.path(), operator_home);
     let daemon = Arc::new(daemon_over_with_host_service(
-        config,
-        instance_id,
+        DaemonShape {
+            config,
+            instance_id: instance_id.to_string(),
+            registered_as: instance_id.to_string(),
+            roster: Arc::new(TheCommonRoom),
+        },
         sessions.path(),
         Arc::clone(peers),
-        Arc::new(TheCommonRoom),
         Arc::clone(&terminals),
         |host| customise(host, &sessions_path),
         Some(host_service),
