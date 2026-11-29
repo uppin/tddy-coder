@@ -1,4 +1,5 @@
 import React, { createContext, useContext } from "react";
+import type { BaseSyncView } from "./baseSyncStatus";
 import { ArrowDown, Check, CircleHelp, Droplet, TriangleAlert } from "lucide-react";
 
 /**
@@ -98,19 +99,35 @@ export function WorkItemChainHealthChips({ itemId }: { itemId: string }) {
  * The count of commits a task's branch is behind its base, as a circular badge on the box's top-right
  * corner (`work-item-behind-badge-${itemId}`); nothing when it is not behind. Red when it also conflicts.
  */
-export function WorkItemBehindBadge({ itemId }: { itemId: string }) {
+export function WorkItemBehindBadge({ itemId, baseSync }: { itemId: string; baseSync?: BaseSyncView }) {
   const line = useContext(WorkItemChainHealthContext).get(itemId)?.line;
-  if (!line || (line.state !== "behind" && line.state !== "conflicting") || !line.by) return null;
+  // The line reading is the design's source; the row's own base comparison fills in where the queue
+  // stream has no reading, so a behind/conflicting branch is always a count badge, never a text chip.
+  const own =
+    line && (line.state === "behind" || line.state === "conflicting") && line.by
+      ? { state: line.state, by: line.by, title: LINE_LABEL[line.state](line.by), testId: `work-item-behind-badge-${itemId}` }
+      : !line && baseSync?.kind === "behind"
+        ? {
+            state: "behind" as const,
+            by: baseSync.behind,
+            title: `${baseSync.behind} commit${baseSync.behind === 1 ? "" : "s"} on ${baseSync.baseBranch} not in this branch`,
+            testId: `work-item-base-behind-${itemId}`,
+          }
+        : !line && baseSync?.kind === "conflicts"
+          ? { state: "conflicting" as const, by: 0, title: `conflicts with ${baseSync.baseBranch}`, testId: `work-item-base-conflicts-${itemId}` }
+          : null;
+  if (!own) return null;
   return (
     <span
-      data-testid={`work-item-behind-badge-${itemId}`}
-      data-state={line.state}
-      title={LINE_LABEL[line.state](line.by)}
+      data-testid={own.testId}
+      data-state={own.state}
+      title={own.title}
+      aria-label={own.title}
       className={`absolute -right-2 -top-2 flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[10px] font-semibold leading-none text-white ${
-        line.state === "conflicting" ? "bg-red-600" : "bg-amber-600"
+        own.state === "conflicting" ? "bg-red-600" : "bg-amber-600"
       }`}
     >
-      {line.by}
+      {own.state === "conflicting" && !own.by ? "!" : own.by}
     </span>
   );
 }

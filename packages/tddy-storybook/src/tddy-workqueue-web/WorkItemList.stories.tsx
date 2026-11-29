@@ -315,10 +315,11 @@ const STATUS_RESOLUTIONS = {
 } as never;
 
 /**
- * Rows with the most chips the queue can put on them: PR status unavailable (a compact `?`
- * indicator), a base-sync chip (`conflicts`, `9 behind` — the full text in its tooltip, however long
- * the base branch is) and the internal status. Nothing renders past the row, and the title keeps a
- * readable width at the sidebar's 420px.
+ * Rows with the most status the queue can put on them, still one line each: PR status unavailable
+ * (one compact `?` — a row whose base comparison failed too shares it, both reasons in its tooltip),
+ * base sync as the design's count badge on the box's corner (`conflicts` as `!`, `9` behind — the full
+ * text, base branch included, in its tooltip), Propagate as an icon button and the internal status.
+ * Nothing renders past the row, and the title keeps a readable width at the sidebar's 420px.
  */
 export const LongLabelsAndUnavailableStatus: Story = {
   render: () => (

@@ -9,6 +9,7 @@
 import React, { createContext, useContext, useState } from "react";
 import type { Client } from "@connectrpc/connect";
 import type { WorkQueueAddress, WorkQueueService } from "tddy-client-web/gen/work_queue_pb";
+import { GitMerge } from "lucide-react";
 import { Button } from "tddy-ui-web";
 import { LandWaves, PropagationRefusal, type LandResultView } from "./LandAndPropagate";
 
@@ -111,10 +112,13 @@ export function PropagateControl({ itemId }: { itemId: string }) {
         data-testid={`work-item-propagate-${itemId}`}
         size="sm"
         variant="outline"
+        title="Propagate"
+        className="h-7 w-7 flex-shrink-0 p-0"
         disabled={landPropagate.propagating.has(itemId)}
         onClick={() => landPropagate.propagate(itemId)}
       >
-        Propagate
+        <GitMerge className="h-4 w-4" aria-hidden />
+        <span className="sr-only">Propagate</span>
       </Button>
       {refusal && refusal.kind === "local_branch" && (
         <PropagationRefusal itemId={itemId} state={refusal.state} actions={refusal.actions} />

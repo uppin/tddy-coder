@@ -1,8 +1,8 @@
 /**
  * Acceptance: no work-queue row content renders beyond the row (or the panel), however many status
  * chips a row carries or however long a base-branch name is, and a title keeps a readable width.
- * Long labels are shortened to the compact vocabulary (`conflicts`, `9 behind`) with the full text in
- * the chip's tooltip, and "PR status unavailable" is a compact indicator rather than a text chip.
+ * Base sync is a text-free icon (the design's linearity vocabulary) with the full text in its tooltip,
+ * "unavailable" is one compact "?" per row, and a row stays one line.
  */
 
 import React from "react";
@@ -27,6 +27,7 @@ const NODES = [
   node("a", "fix(agent-launch): make the tmux stand-ins win on macOS", { internalStatus: READY, displayOrder: 0 }),
   node("b", "fix(daemon): a long title for a row that has three chips", { internalStatus: READY, displayOrder: 1 }),
   node("c", "target-session-reconnect: TmuxLocation port", { displayOrder: 2 }),
+  node("d", "Investigate: terminal input refused", { displayOrder: 3 }),
 ];
 
 const RESOLUTIONS = {
@@ -38,6 +39,10 @@ const RESOLUTIONS = {
   "feat/c": {
     pr: { exists: false, unavailable: true, unavailableReason: "no GitHub credential" },
     baseSync: { baseBranch: LONG_BASE, behindCount: 9, hasConflicts: false, unavailable: false },
+  },
+  "feat/d": {
+    pr: { exists: false, unavailable: true, unavailableReason: "no GitHub credential" },
+    baseSync: { baseBranch: "origin/master", behindCount: 0, hasConflicts: false, unavailable: true, unavailableReason: "base unreadable" },
   },
 } as never;
 
@@ -71,16 +76,29 @@ describe("work queue row overflow", () => {
     });
   });
 
-  it("uses compact chip text with the full text in the tooltip", () => {
-    cy.get('[data-testid="work-item-base-conflicts-b"]').should("have.text", "conflicts")
+  it("states base sync as a count badge or icon, never a text chip, with the full text in the tooltip", () => {
+    cy.get('[data-testid="work-item-base-conflicts-b"]').should("have.text", "!")
       .and("have.attr", "title").and("include", "origin/master");
-    cy.get('[data-testid="work-item-base-behind-c"]').should("have.text", "9 behind")
-      .and("have.attr", "title").and("include", LONG_BASE);
+    cy.get('[data-testid="work-item-base-behind-c"]').should("have.text", "9")
+      .and("have.attr", "title").and("include", LONG_BASE).and("include", "9");
+    cy.get('[data-testid="work-item-base-in-sync-a"]').should("have.text", "")
+      .and("have.attr", "aria-label").and("include", "in sync");
   });
 
   it("collapses PR status unavailable into a compact indicator", () => {
     cy.get('[data-testid="work-item-pr-unavailable-b"]').should("have.text", "")
       .and("have.attr", "title").and("include", "no GitHub credential");
+  });
+
+  it("shows one question mark per row, however many lookups were unavailable", () => {
+    cy.get('[data-testid="work-item-row-d"]').find('[aria-label$="unavailable"]').should("have.length", 1)
+      .and("have.attr", "title").and("include", "no GitHub credential").and("include", "base unreadable");
+  });
+
+  it("keeps every row on one line, Propagate included", () => {
+    cy.get('[data-testid^="work-item-row-"]').each(($row) => {
+      expect($row[0].getBoundingClientRect().height).to.be.at.most(48);
+    });
   });
 
   it("shows at most two status chips per row", () => {
