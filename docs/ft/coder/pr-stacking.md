@@ -444,6 +444,28 @@ PrInternalStatus { kind: String, note: Option<String>, source: String }
 
 `internal_status` is additive (`#[serde(default, skip_serializing_if = "Option::is_none")]`) so old `changeset.yaml` files deserialize with `None`. It rides to the web inside `SessionEntry.work_queue_json` (no proto change) and renders as a colored badge on each planned-PR row (§ Web UI).
 
+## Explicit lifecycle statuses
+
+Beside the derived reading above, an operator or orchestrator can set an **explicit lifecycle status** on a work item — a typed, closed set (`tddy_work_queue::internal_status::ExplicitStatus`):
+
+| kind | meaning | finished |
+|------|---------|----------|
+| `done` | finished without a merge (an investigation that paid off, a decision taken elsewhere) | yes |
+| `on-hold` | parked, nothing to do until something changes | no |
+| `blocked` | cannot proceed; a reason **note is required** | no |
+| `merged` | the pull request merged | yes |
+| `closed` | the pull request closed without merging | yes |
+
+The derived kinds (`needs-repoint`, `has-conflicts`, `ready-to-merge`, `up-to-date`) are **never settable** — they are the queue's own reading of the live PR state, and stamping one by hand would only pin a snapshot the next refresh contradicts.
+
+**Precedence.** An explicit status is stored with `source = "override"`, so it outranks every derived status and survives a refresh (the existing override-wins reconciliation). Setting `derived` clears an explicit status so derivation takes over again; clearing what was never explicit leaves the derived status alone.
+
+**Agent tool.** `work_item_set_status(node_id, kind, note?)` validates the request before anything is written: an unknown or derived-only kind is refused with the settable kinds listed (plus `derived`), and `blocked` without a non-blank note is refused. The tool schema carries the kinds as an `enum`.
+
+**RPC.** `SetWorkItemStatus(item_id, kind, note)` on `work_queue.WorkQueueService` — same access, forwarding and queue-answer shape as the annotation calls; both paths share the same parse/apply rules.
+
+**Web UI.** A `done` item wears a green ✓; `on-hold` and `blocked` are compact chips with the reason as tooltip; `done`/`merged`/`closed` rows are dimmed, marked finished, and fold away behind a **Hide finished** checkbox. Each row carries a status menu: choosing a settable kind applies it at once, `blocked` asks for a reason first, and `derived` clears an explicit status.
+
 ## Merge and repoint
 
 When the agent calls `work_item_merge` the daemon merges via the GitHub REST API, as the project account, on the daemon (`work_item_merge`). For each dependent node of the just-merged node:

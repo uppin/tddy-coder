@@ -19,9 +19,7 @@ import { hydrateWorkItems } from "./hydrateWorkItems";
 import { workItemSessions, type StackChildMetadata } from "./workItemSessions";
 import { useQueryBranch } from "./useQueryBranch";
 import { buildBranchQueries } from "./branchQueries";
-import { baseSyncView, canPullFromBase } from "./baseSyncStatus";
-import { DirtyWorktreeDialog, type DirtyWorktreePrompt } from "./DirtyWorktreeDialog";
-import { resolveRepointTarget } from "./startBlockers";
+import { DirtyWorktreeDialog } from "./DirtyWorktreeDialog";
 import { CreateSessionDialog } from "tddy-session-create-web";
 import { startSessionInitialValues } from "./startSessionInitialValues";
 import { WorkItemChainHealthContext, type ItemChainHealth } from "./WorkItemChainHealth";
@@ -29,12 +27,7 @@ import { LandPropagateContext, LandWaves, useLandPropagate } from "./landPropaga
 import { WorkItemCommitCountsContext, useWorkQueueCommitCounts } from "./workItemCommitCounts";
 import { WorkItemLinksContext } from "./workItemLinks";
 import { useWorkItemLinksState } from "./useWorkItemLinksState";
-import {
-  failureReason,
-  unpushedPullReason,
-  withoutNode,
-  withoutNodeInFlight,
-} from "./workItemMutationState";
+import { useWorkQueueMutations } from "./useWorkQueueMutations";
 
 /** The fields of a `work_queue.WorkQueueAddress` the view is opened on. */
 export type WorkQueueAddress = Pick<WireWorkQueueAddress, "projectId" | "queueId" | "daemonInstanceId">;
@@ -89,6 +82,9 @@ const NO_SESSION_METADATA: ReadonlyMap<string, StackChildMetadata> = new Map();
  * planned PR, pull base) — loaded with `GetWorkQueue` and acting on the stack by its address, so it
  * needs no orchestrator session at all.
  *
+ * The row mutations live in `useWorkQueueMutations`; this view holds the queue itself, its live
+ * streams and the panels around the list.
+ *
  * PRD: docs/ft/web/1-WIP/PRD-2026-11-10-stack-web-by-id.md
  */
 export function WorkQueueView(props: WorkQueueViewProps): React.ReactElement {
@@ -122,13 +118,6 @@ export function WorkQueueView(props: WorkQueueViewProps): React.ReactElement {
   } = useWorkQueueWatch(watchClient, sessionToken, address);
   const [isAddingPlannedPr, setIsAddingPlannedPr] = useState(false);
   const [startSessionNode, setStartSessionNode] = useState<WorkItem | null>(null);
-  const [repointErrorByNodeId, setRepointErrorByNodeId] = useState<Record<string, string>>({});
-  const [branchMutatingNodeIds, setBranchMutatingNodeIds] = useState<ReadonlySet<string>>(new Set());
-  const [reorderErrorByNodeId, setReorderErrorByNodeId] = useState<Record<string, string>>({});
-  const [reorderingNodeIds, setReorderingNodeIds] = useState<ReadonlySet<string>>(new Set());
-  const [syncErrorByNodeId, setSyncErrorByNodeId] = useState<Record<string, string>>({});
-  const [dirtyWorktreePrompt, setDirtyWorktreePrompt] = useState<DirtyWorktreePrompt | null>(null);
-
 
   const stack = useMemo(() => parseWorkQueue(workQueueJson), [workQueueJson]);
   const commitCounts = useWorkQueueCommitCounts(workQueueClient, sessionToken, address, workQueueJson);
@@ -164,6 +153,19 @@ export function WorkQueueView(props: WorkQueueViewProps): React.ReactElement {
     branchQueries,
   );
 
+  // The row mutations — repoint, reorder, pull from the base, the explicit lifecycle status — with
+  // their shared in-flight set and per-row refusals.
+  const mutations = useWorkQueueMutations({
+    workQueueClient,
+    sessionToken,
+    address,
+    nodes,
+    branchResolutionByBranch,
+    defaultBranch,
+    setResolution,
+    applyWorkQueueJson,
+  });
+
   const handleAddPlannedPr = async (input: AddWorkItemFormSubmission) => {
     if (!workQueueClient) return;
     const res = await workQueueClient.addWorkItem({
@@ -186,28 +188,6 @@ export function WorkQueueView(props: WorkQueueViewProps): React.ReactElement {
       setStartSessionNode(added);
     }
     setIsAddingPlannedPr(false);
-  };
-
-  const handleRepoint = async (itemId: string) => {
-    if (!workQueueClient) return;
-    const node = nodes.find((n) => n.itemId === itemId);
-    if (!node) return;
-    if (branchMutatingNodeIds.has(itemId)) return;
-    setBranchMutatingNodeIds((prev) => new Set(prev).add(itemId));
-    setRepointErrorByNodeId((prev) => withoutNode(prev, itemId));
-    try {
-      const res = await workQueueClient.repointWorkItem({
-        sessionToken,
-        stack: address,
-        itemId,
-        targetBaseBranch: resolveRepointTarget(node, nodes, branchResolutionByBranch, defaultBranch),
-      });
-      applyWorkQueueJson(res.workQueueJson);
-    } catch (err) {
-      setRepointErrorByNodeId((errors) => ({ ...errors, [itemId]: failureReason(err) }));
-    } finally {
-      setBranchMutatingNodeIds((prev) => withoutNodeInFlight(prev, itemId));
-    }
   };
 
   // `#workqueue` 12/14: leaks and line state ride on the same stream.
@@ -239,111 +219,6 @@ export function WorkQueueView(props: WorkQueueViewProps): React.ReactElement {
   // stored dependencies. Nothing is drawn until the daemon answers — never a guess.
   const graph = useWorkQueueGraph(workQueueClient, sessionToken, address, workQueueJson);
   const connectors = useMemo(() => connectorEdgesOf(graph), [graph]);
-
-  const handleReorder = async (itemId: string, direction: "up" | "down") => {
-    if (!workQueueClient) return;
-    if (reorderingNodeIds.has(itemId)) return;
-    setReorderingNodeIds((prev) => new Set(prev).add(itemId));
-    setReorderErrorByNodeId((prev) => withoutNode(prev, itemId));
-    try {
-      const res = await workQueueClient.reorderWorkItem({
-        sessionToken,
-        stack: address,
-        itemId,
-        direction,
-      });
-      applyWorkQueueJson(res.workQueueJson);
-    } catch (err) {
-      setReorderErrorByNodeId((errors) => ({ ...errors, [itemId]: failureReason(err) }));
-    } finally {
-      setReorderingNodeIds((prev) => withoutNodeInFlight(prev, itemId));
-    }
-  };
-
-  // A drop `delta` rows away is that many one-step `ReorderWorkItem`s: the same `display_order` the arrows write.
-  const handleMove = async (itemId: string, delta: number) => {
-    for (let step = 0; step < Math.abs(delta); step += 1) {
-      await handleReorder(itemId, delta < 0 ? "up" : "down");
-    }
-  };
-
-  const runPull = async (pull: {
-    itemId: string;
-    branch: string;
-    baseBranch: string;
-    strategy: "merge" | "rebase";
-    dirtyWorktreeAction: "" | "commit";
-    commitMessage: string;
-  }) => {
-    if (!workQueueClient) return;
-    const { itemId, branch } = pull;
-    if (branchMutatingNodeIds.has(itemId)) return;
-    setBranchMutatingNodeIds((prev) => new Set(prev).add(itemId));
-    setSyncErrorByNodeId((prev) => withoutNode(prev, itemId));
-    try {
-      const res = await workQueueClient.pullBaseIntoBranch({
-        sessionToken,
-        stack: address,
-        itemId,
-        baseBranch: pull.baseBranch,
-        strategy: pull.strategy,
-        dirtyWorktreeAction: pull.dirtyWorktreeAction,
-        commitMessage: pull.commitMessage,
-      });
-      if (res.resolution) setResolution(branch, res.resolution);
-      if (!res.pushed && res.pushError) {
-        setSyncErrorByNodeId((errors) => ({
-          ...errors,
-          [itemId]: unpushedPullReason(pull.baseBranch, branch, res.pushError),
-        }));
-      }
-    } catch (err) {
-      setSyncErrorByNodeId((errors) => ({ ...errors, [itemId]: failureReason(err) }));
-    } finally {
-      setBranchMutatingNodeIds((prev) => withoutNodeInFlight(prev, itemId));
-    }
-  };
-
-  const handleSyncFromBase = (itemId: string, strategy: "merge" | "rebase") => {
-    const node = nodes.find((n) => n.itemId === itemId);
-    if (!node?.branch) return;
-    if (branchMutatingNodeIds.has(itemId)) return;
-    const resolution = branchResolutionByBranch[node.branch];
-    const view = baseSyncView(resolution);
-    if (!canPullFromBase(view)) return;
-    if (resolution?.worktree?.dirty) {
-      setDirtyWorktreePrompt({
-        itemId,
-        branch: node.branch,
-        baseBranch: view.baseBranch,
-        strategy,
-        dirtyPaths: resolution.worktree.dirtyPaths,
-      });
-      return;
-    }
-    void runPull({
-      itemId,
-      branch: node.branch,
-      baseBranch: view.baseBranch,
-      strategy,
-      dirtyWorktreeAction: "",
-      commitMessage: "",
-    });
-  };
-
-  const handleCommitDirtyWorktreeAndPull = (commitMessage: string) => {
-    const prompt = dirtyWorktreePrompt;
-    if (!prompt) return;
-    setDirtyWorktreePrompt(null);
-    void runPull({
-      itemId: prompt.itemId,
-      branch: prompt.branch,
-      baseBranch: prompt.baseBranch,
-      strategy: prompt.strategy,
-      dirtyWorktreeAction: "commit",
-      commitMessage,
-    });
-  };
 
   const handleStartSession = (node: WorkItem) => {
     if (!client) return;
@@ -427,22 +302,24 @@ export function WorkQueueView(props: WorkQueueViewProps): React.ReactElement {
         startingNodeId={startSessionNode?.itemId ?? null}
         sessions={sessions}
         branchResolutionByBranch={branchResolutionByBranch}
-        onRepoint={handleRepoint}
+        onRepoint={mutations.onRepoint}
         defaultBranch={defaultBranch}
-        repointErrorByNodeId={repointErrorByNodeId}
-        branchMutatingNodeIds={branchMutatingNodeIds}
-        onReorder={handleReorder}
-        reorderErrorByNodeId={reorderErrorByNodeId}
-        reorderingNodeIds={reorderingNodeIds}
-        onSyncFromBase={handleSyncFromBase}
-        syncErrorByNodeId={syncErrorByNodeId}
+        repointErrorByNodeId={mutations.repointErrorByNodeId}
+        branchMutatingNodeIds={mutations.branchMutatingNodeIds}
+        onReorder={mutations.onReorder}
+        reorderErrorByNodeId={mutations.reorderErrorByNodeId}
+        reorderingNodeIds={mutations.reorderingNodeIds}
+        onSyncFromBase={mutations.onSyncFromBase}
+        syncErrorByNodeId={mutations.syncErrorByNodeId}
+        statusErrorByNodeId={mutations.statusErrorByNodeId}
+        onSetStatus={mutations.onSetStatus}
         onOpenSession={onOpenSession}
         childSessions={childSessions}
         orchestratorSessionId={createdBySessionId}
         branchQueries={branchQueries}
         connectors={connectors}
         renderSessionIndicator={renderSessionIndicator}
-        onMove={labelFilter ? undefined : handleMove}
+        onMove={labelFilter ? undefined : mutations.onMove}
       />
       </LandPropagateContext.Provider>
       </WorkItemChainHealthContext.Provider>
@@ -460,9 +337,9 @@ export function WorkQueueView(props: WorkQueueViewProps): React.ReactElement {
         </p>
       )}
       <DirtyWorktreeDialog
-        prompt={dirtyWorktreePrompt}
-        onCommitAndPull={handleCommitDirtyWorktreeAndPull}
-        onCancel={() => setDirtyWorktreePrompt(null)}
+        prompt={mutations.dirtyWorktreePrompt}
+        onCommitAndPull={mutations.onCommitDirtyWorktreeAndPull}
+        onCancel={() => mutations.setDirtyWorktreePrompt(null)}
       />
       {client && projectClient && catalogClient && sessionFilesClient && worktreeClient && (
         <CreateSessionDialog

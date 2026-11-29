@@ -1,6 +1,4 @@
-use tddy_work_queue::internal_status::reconcile_internal_status;
-
-use tddy_core::changeset::PrInternalStatus;
+use tddy_work_queue::internal_status::{parse_status_request, set_item_status};
 
 use tddy_work_queue::item_ops::sync_node_to_github_pr;
 
@@ -83,33 +81,29 @@ pub(crate) fn update_planned(
     Ok(out)
 }
 
-/// Record a manual internal-status override on a node, which derivation never overwrites.
+/// Set an explicit lifecycle status on a node, or clear one back to derivation with kind
+/// `derived`.
+///
+/// The request is validated before anything is written, so a refused call leaves the plan exactly
+/// as it was. An explicit status is stamped `source = "override"`, which is what makes it
+/// outrank every derived status and survive a refresh; `derived` drops the override so the
+/// queue's own reading takes over again.
 pub(crate) fn set_status(
     env: &OpEnv,
     node_id: &str,
     kind: String,
     note: Option<String>,
 ) -> Result<Value, String> {
-    let new_status = PrInternalStatus {
-        kind,
-        note,
-        source: "override".to_string(),
-    };
-    let mut found = false;
+    let request = parse_status_request(&kind, note.as_deref())?;
+    let mut missing = false;
     env.home()?
         .update_stack(|stack| {
-            if let Some(node) = stack.nodes.iter_mut().find(|n| n.node_id == node_id) {
-                found = true;
-                node.internal_status = Some(reconcile_internal_status(
-                    node.internal_status.as_ref(),
-                    new_status.clone(),
-                ));
-            }
+            missing = set_item_status(stack, node_id, request.clone()).is_err();
         })
         .map_err(|e| format!("failed to write stack: {e}"))?;
-    if found {
-        Ok(json!({ "ok": true }))
-    } else {
+    if missing {
         Err(format!("node '{node_id}' not found"))
+    } else {
+        Ok(json!({ "ok": true }))
     }
 }

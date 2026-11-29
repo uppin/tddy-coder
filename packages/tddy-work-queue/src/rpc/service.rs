@@ -52,6 +52,8 @@ use tddy_service::proto::work_queue::SetWorkItemBadgeRequest;
 
 use tddy_service::proto::work_queue::SetWorkItemLabelsRequest;
 
+use tddy_service::proto::work_queue::SetWorkItemStatusRequest;
+
 use tddy_service::proto::work_queue::UnlinkWorkItemSessionRequest;
 
 use tddy_service::proto::work_queue::LinkWorkItemSessionRequest;
@@ -250,6 +252,13 @@ impl<H: WorkQueueHandler + 'static> WorkQueueService for WorkQueueServiceImpl<H>
         request: Request<ClearWorkItemBadgeRequest>,
     ) -> Result<Response<WorkItemLinksResponse>, Status> {
         self.host.clear_work_item_badge(request).await
+    }
+
+    async fn set_work_item_status(
+        &self,
+        request: Request<SetWorkItemStatusRequest>,
+    ) -> Result<Response<WorkItemLinksResponse>, Status> {
+        self.host.set_work_item_status(request).await
     }
 
     async fn attach_work_item_file(

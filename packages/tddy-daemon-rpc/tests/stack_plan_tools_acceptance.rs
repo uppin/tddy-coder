@@ -1147,3 +1147,168 @@ async fn an_item_linked_to_a_session_with_a_branch_shows_that_branch_without_rec
         "a fallback-resolved branch is never written back to the item"
     );
 }
+
+/// The internal status `node_id` of `queue_id` records, as the store holds it.
+fn internal_status_of(
+    record: &WorkQueueRecord,
+    node_id: &str,
+) -> Option<(String, Option<String>, String)> {
+    record
+        .stack
+        .nodes
+        .iter()
+        .find(|n| n.node_id == node_id)
+        .and_then(|n| n.internal_status.as_ref())
+        .map(|s| (s.kind.clone(), s.note.clone(), s.source.clone()))
+}
+
+#[tokio::test]
+async fn setting_a_status_stamps_an_override_the_status_refresh_keeps() {
+    // Given main's queue of one item
+    let world = a_world().await;
+    let a = &world.a;
+    let queue_id = a.holds_a_stack(&world.main, &["Store"]);
+
+    // When main sets an explicit status on it, then asks the status tool to refresh
+    a.answer_to(
+        &world.main,
+        "work_item_set_status",
+        json!({ "node_id": "n1", "kind": "on-hold", "note": "waiting on infra" }),
+    )
+    .await;
+    a.answer_to(&world.main, "work_queue_status", json!({}))
+        .await;
+
+    // Then the status is stored stamped as an override, and the refresh left it alone
+    let record = a.stacks().read(THIS_PROJECT, &queue_id).unwrap();
+    assert_eq!(
+        internal_status_of(&record, "n1"),
+        Some((
+            "on-hold".to_string(),
+            Some("waiting on infra".to_string()),
+            "override".to_string()
+        )),
+        "the item after set + refresh"
+    );
+}
+
+#[tokio::test]
+async fn a_blocked_status_requires_a_reason_and_stores_it_as_the_note() {
+    // Given main's queue of one item
+    let world = a_world().await;
+    let a = &world.a;
+    let queue_id = a.holds_a_stack(&world.main, &["Store"]);
+
+    // When main sets blocked without a note, and then with one
+    let refused = a
+        .call_as(
+            &world.main,
+            "work_item_set_status",
+            json!({ "node_id": "n1", "kind": "blocked" }),
+        )
+        .await
+        .expect("the refusal is the tool's answer, not a transport failure");
+    a.answer_to(
+        &world.main,
+        "work_item_set_status",
+        json!({ "node_id": "n1", "kind": "blocked", "note": "needs #12" }),
+    )
+    .await;
+
+    // Then the noteless call is refused naming the reason, and the noted one is stored
+    assert!(refused.is_error, "{}", refused.error_message);
+    assert!(
+        refused.error_message.contains("blocked"),
+        "the refusal: {}",
+        refused.error_message
+    );
+    let record = a.stacks().read(THIS_PROJECT, &queue_id).unwrap();
+    assert_eq!(
+        internal_status_of(&record, "n1"),
+        Some((
+            "blocked".to_string(),
+            Some("needs #12".to_string()),
+            "override".to_string()
+        )),
+        "the item after the noted call"
+    );
+}
+
+#[tokio::test]
+async fn an_unsettable_kind_is_refused_naming_every_settable_one() {
+    // Given main's queue of one item
+    let world = a_world().await;
+    let a = &world.a;
+    a.holds_a_stack(&world.main, &["Store"]);
+
+    // When main sets a kind no explicit status has
+    let refused = a
+        .call_as(
+            &world.main,
+            "work_item_set_status",
+            json!({ "node_id": "n1", "kind": "finished-ish" }),
+        )
+        .await
+        .expect("the refusal is the tool's answer, not a transport failure");
+
+    // Then it is refused, and the refusal lists the settable kinds and the clear word
+    assert!(refused.is_error, "{}", refused.error_message);
+    for allowed in ["done", "on-hold", "blocked", "merged", "closed", "derived"] {
+        assert!(
+            refused.error_message.contains(allowed),
+            "`{}` should list `{allowed}`",
+            refused.error_message
+        );
+    }
+}
+
+#[tokio::test]
+async fn a_derived_only_kind_is_refused_instead_of_stamped_as_an_override() {
+    // Given main's queue of one item
+    let world = a_world().await;
+    let a = &world.a;
+    a.holds_a_stack(&world.main, &["Store"]);
+
+    // When main sets a kind derivation itself computes
+    let refused = a
+        .call_as(
+            &world.main,
+            "work_item_set_status",
+            json!({ "node_id": "n1", "kind": "up-to-date" }),
+        )
+        .await
+        .expect("the refusal is the tool's answer, not a transport failure");
+
+    // Then it is refused
+    assert!(refused.is_error, "{}", refused.error_message);
+}
+
+#[tokio::test]
+async fn the_kind_derived_clears_an_explicit_status_back_to_derivation() {
+    // Given main's queue of one item carrying an explicit status
+    let world = a_world().await;
+    let a = &world.a;
+    let queue_id = a.holds_a_stack(&world.main, &["Store"]);
+    a.answer_to(
+        &world.main,
+        "work_item_set_status",
+        json!({ "node_id": "n1", "kind": "on-hold" }),
+    )
+    .await;
+
+    // When main clears it with kind derived
+    a.answer_to(
+        &world.main,
+        "work_item_set_status",
+        json!({ "node_id": "n1", "kind": "derived" }),
+    )
+    .await;
+
+    // Then the item records no status at all, so derivation takes over again
+    let record = a.stacks().read(THIS_PROJECT, &queue_id).unwrap();
+    assert_eq!(
+        internal_status_of(&record, "n1"),
+        None,
+        "the item after the clear"
+    );
+}

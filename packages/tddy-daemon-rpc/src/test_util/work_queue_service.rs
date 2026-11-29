@@ -230,6 +230,16 @@ impl WorkQueueService for TestDaemon {
             .await
     }
 
+    async fn set_work_item_status(
+        &self,
+        request: Request<tddy_service::proto::work_queue::SetWorkItemStatusRequest>,
+    ) -> Result<Response<tddy_service::proto::work_queue::WorkItemLinksResponse>, Status> {
+        self.handlers
+            .work_queue_service()
+            .set_work_item_status(request)
+            .await
+    }
+
     async fn attach_work_item_file(
         &self,
         request: Request<tddy_service::proto::work_queue::AttachWorkItemFileRequest>,

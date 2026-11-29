@@ -1,5 +1,6 @@
-//! `SetWorkItemLabels`, `SetWorkItemBadge` and `ClearWorkItemBadge` (`#workqueue` 7/14): the labels
-//! and keyed badges on a work item.
+//! `SetWorkItemLabels`, `SetWorkItemBadge`, `ClearWorkItemBadge` and `SetWorkItemStatus`
+//! (`#workqueue` 7/14): the labels and keyed badges on a work item, and its explicit lifecycle
+//! status.
 //!
 //! Each acts on the queue its address names, in this host's store (forwarded to the daemon the
 //! address names when that is a peer), under the same access as the link calls, and answers the queue
@@ -11,8 +12,9 @@ use tddy_core::changeset::BadgeTone;
 use tddy_rpc::{Request, Response, Status};
 use tddy_service::proto::work_queue::{
     ClearWorkItemBadgeRequest, SetWorkItemBadgeRequest, SetWorkItemLabelsRequest,
-    WorkItemLinksResponse,
+    SetWorkItemStatusRequest, WorkItemLinksResponse,
 };
+use tddy_work_queue::internal_status::{parse_status_request, set_item_status, NoSuchItem};
 use tddy_work_queue::item_ops::item_annotations::{self, AnnotationError, WorkItemBadge};
 
 fn annotation_refusal(error: AnnotationError) -> Status {
@@ -141,6 +143,36 @@ impl WorkQueueRpcHandler {
             &call,
             |queue| item_annotations::clear_badge(queue, item_id, key),
             annotation_refusal,
+        )
+    }
+
+    pub(super) async fn set_work_item_status_rpc(
+        &self,
+        request: Request<SetWorkItemStatusRequest>,
+    ) -> Result<Response<WorkItemLinksResponse>, Status> {
+        let req = request.into_inner();
+        let call = match self
+            .annotation_call(
+                "SetWorkItemStatus",
+                &req.session_token,
+                req.queue.as_ref(),
+                &req,
+            )
+            .await?
+        {
+            Ok(call) => call,
+            Err(answered) => return Ok(Response::new(answered)),
+        };
+        let item_id = required(&req.item_id, "item_id")?;
+        // A blank note is no note at all: `blocked` alone insists on one, and the parser's own
+        // refusal is the caller's answer.
+        let note = req.note.trim();
+        let note = if note.is_empty() { None } else { Some(note) };
+        let request = parse_status_request(&req.kind, note).map_err(Status::invalid_argument)?;
+        self.edit_queue(
+            &call,
+            |queue| set_item_status(queue, item_id, request.clone()),
+            |NoSuchItem(item)| Status::not_found(format!("item '{item}' not found")),
         )
     }
 }

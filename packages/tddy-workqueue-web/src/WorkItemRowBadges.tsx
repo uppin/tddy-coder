@@ -36,6 +36,23 @@ const MUTED_BADGE_CLASS = `${BADGE_CLASS} bg-muted text-muted-foreground`;
 /** A compact, text-free indicator: "status unavailable" is a question mark, the reason is its tooltip. */
 const INDICATOR_CLASS = "flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground";
 
+/** The words a status chip reads, where the kind's own spelling is not the operator's wording. */
+const INTERNAL_STATUS_LABELS: Record<string, string> = {
+  "on-hold": "on hold",
+};
+
+/** True when the status says the item needs no further work — the same set the daemon's
+ * `ExplicitStatus::is_finished` draws: `done`, `merged`, `closed`. */
+export function isFinishedStatus(
+  status: { kind: string } | null | undefined,
+): boolean {
+  return (
+    status !== null &&
+    status !== undefined &&
+    ["done", "merged", "closed"].includes(status.kind)
+  );
+}
+
 /**
  * A planned-PR row's status badges — everything the row states about its branch without the operator
  * having to expand it.
@@ -99,17 +116,32 @@ export function WorkItemRowBadges({
         </span>
       )}
       {node.internalStatus && (
-        <span
-          data-testid={`work-item-internal-status-badge-${node.itemId}`}
-          data-chip="status"
-          title={node.internalStatus.note ?? undefined}
-          className={`${BADGE_CLASS} ${
-            INTERNAL_STATUS_BADGE_CLASSES[node.internalStatus.kind] ??
-            "bg-muted text-muted-foreground"
-          }`}
-        >
-          {node.internalStatus.kind}
-        </span>
+        <>
+          {/* A done item needs no work: the green check is its whole status, where a chip would
+              repeat the word the check already says. */}
+          {node.internalStatus.kind === "done" ? (
+            <span
+              data-testid={`work-item-done-mark-${node.itemId}`}
+              aria-label="done"
+              title={node.internalStatus.note ?? undefined}
+              className="flex-shrink-0 text-sm font-semibold text-green-600 dark:text-green-400"
+            >
+              ✓
+            </span>
+          ) : (
+            <span
+              data-testid={`work-item-internal-status-badge-${node.itemId}`}
+              data-chip="status"
+              title={node.internalStatus.note ?? undefined}
+              className={`${BADGE_CLASS} ${
+                INTERNAL_STATUS_BADGE_CLASSES[node.internalStatus.kind] ??
+                "bg-muted text-muted-foreground"
+              }`}
+            >
+              {INTERNAL_STATUS_LABELS[node.internalStatus.kind] ?? node.internalStatus.kind}
+            </span>
+          )}
+        </>
       )}
       <WorkItemAnnotations itemId={node.itemId} labels={node.labels} badges={node.badges} />
     </span>
