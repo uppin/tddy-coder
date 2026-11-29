@@ -28,6 +28,14 @@ pub const REMOTE_REPOS_DIR: &str = ".tddy/repos";
 /// ends a transfer that has stalled for good.
 pub const REMOTE_GIT_TRANSFER_DEADLINE: Duration = Duration::from_secs(4 * 60 * 60);
 
+/// How long [`setup_remote_worktree`] may be given as a whole: `start_budget`, the caller's own
+/// bound, but never less than [`REMOTE_GIT_TRANSFER_DEADLINE`], which its clone and its fetch each
+/// run under — a shorter wrap would cut the transfer short.
+#[must_use]
+pub fn remote_worktree_setup_budget(start_budget: Duration) -> Duration {
+    start_budget.max(REMOTE_GIT_TRANSFER_DEADLINE)
+}
+
 /// What a clone or a fetch on the target runs under so it never waits for an answer nobody gives:
 /// `coder ssh` always allocates a pty, so git's own prompt (and the Git Credential Manager's) would
 /// otherwise read a credential from a terminal no one types into, until the deadline. Without one,

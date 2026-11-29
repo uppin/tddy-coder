@@ -121,5 +121,13 @@ Worktrees live in `.worktrees/` relative to the repository root (**worktree_dir*
   `Clone { url, stderr }`, `Fetch`, `Worktree`, `NoDefaultBase { root }`, `Shell`), carrying the
   target's own words. The session id is only a
   string; nothing here reads a changeset.
+- **Clone and fetch on the target** run under **`REMOTE_GIT_TRANSFER_DEADLINE`** (4 h), not the
+  shell's 60 s `DEFAULT_EXEC_DEADLINE`: how long a first clone takes depends on the repository's size
+  and the target's link. Both run as `GIT_TERMINAL_PROMPT=0 GCM_INTERACTIVE=never git …`, because
+  `coder ssh` always allocates a pty — without them a missing credential waits on a prompt nobody
+  answers until the deadline; with them it fails at once with git's own words (`Clone`/`Fetch`).
+  The home probe, `test -d`, the base probe and `git worktree add` keep the default deadline.
+  **remote_worktree_setup_budget(start_budget)** is the least a caller may wrap the whole setup in:
+  `max(start_budget, REMOTE_GIT_TRANSFER_DEADLINE)`, so no outer bound cuts the transfer short.
 - **ssh_exec**: `shell_single_quote`, `contain_remote_path`. This crate spawns no `ssh` of its
   own; there is no fallback to the local filesystem when the remote command fails.

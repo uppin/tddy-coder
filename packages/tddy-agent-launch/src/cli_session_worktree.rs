@@ -406,7 +406,7 @@ async fn remote_worktree_through(
         session_id: start.session_id.to_string(),
         branch,
     };
-    let budget = remote_setup_budget(start.timeout);
+    let budget = tddy_core::worktree::remote_worktree_setup_budget(start.timeout);
     let checkout = tokio::time::timeout(budget, tddy_core::setup_remote_worktree(shell, &request))
         .await
         .map_err(|_| {
@@ -433,12 +433,6 @@ async fn remote_worktree_through(
     .await?;
     progress.worktree_ready(&checkout.branch, &checkout.worktree, &base);
     Ok(PathBuf::from(checkout.worktree))
-}
-
-/// How long a remote worktree setup may take: the start's own budget, but never less than the
-/// clone's transfer deadline, which the setup's clone and fetch each run under.
-fn remote_setup_budget(start_timeout: Duration) -> Duration {
-    start_timeout.max(tddy_core::worktree::REMOTE_GIT_TRANSFER_DEADLINE)
 }
 
 /// Record the branch a target cut made in the session's changeset, as a local cut records the one it
@@ -946,37 +940,6 @@ mod remote_cut_tests {
             the_base_the_target_cut_from(&workspace),
             Some("origin/master".to_string())
         );
-    }
-}
-
-#[cfg(test)]
-mod remote_setup_budget_tests {
-    use std::time::Duration;
-
-    use super::remote_setup_budget;
-
-    #[test]
-    fn a_remote_setup_is_never_cut_shorter_than_the_clones_own_deadline() {
-        // Given the daemon's default clone/spawn budget of five minutes
-        let start_timeout = Duration::from_secs(300);
-
-        // When the budget for a remote worktree setup is taken
-        let budget = remote_setup_budget(start_timeout);
-
-        // Then it leaves the clone its own transfer deadline
-        assert!(
-            budget >= tddy_core::worktree::REMOTE_GIT_TRANSFER_DEADLINE,
-            "the setup budget {budget:?} cuts the clone's deadline short"
-        );
-    }
-
-    #[test]
-    fn a_start_timeout_longer_than_the_clones_deadline_is_kept() {
-        // Given an operator who allows more than the clone's deadline
-        let start_timeout = tddy_core::worktree::REMOTE_GIT_TRANSFER_DEADLINE * 2;
-
-        // Then that longer budget is the one the setup gets
-        assert_eq!(remote_setup_budget(start_timeout), start_timeout);
     }
 }
 

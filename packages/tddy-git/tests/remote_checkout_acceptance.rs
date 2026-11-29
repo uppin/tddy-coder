@@ -10,8 +10,9 @@
 use pretty_assertions::assert_eq;
 use std::time::Duration;
 use tddy_git::{
-    remote_checkout_root, repository_name_of, setup_remote_worktree, RemoteBranch, RemoteCheckout,
-    RemoteCheckoutError, RemoteWorktreeRequest, REMOTE_GIT_TRANSFER_DEADLINE,
+    remote_checkout_root, remote_worktree_setup_budget, repository_name_of, setup_remote_worktree,
+    RemoteBranch, RemoteCheckout, RemoteCheckoutError, RemoteWorktreeRequest,
+    REMOTE_GIT_TRANSFER_DEADLINE,
 };
 use tddy_remote_shell::{ExecOutput, InMemoryShell, RemoteShellError, ShellCall};
 
@@ -510,5 +511,21 @@ async fn a_clone_that_gets_no_answer_says_it_ran_out_of_the_transfer_deadline() 
                 if *after == REMOTE_GIT_TRANSFER_DEADLINE
         ),
         "timed out after the transfer deadline: {refused:?}"
+    );
+}
+
+#[test]
+fn a_setup_budget_never_cuts_the_transfer_deadline_short() {
+    // Given the daemon's default clone/spawn budget of five minutes, and an operator's longer one
+    let (default_budget, longer_budget) =
+        (Duration::from_secs(300), REMOTE_GIT_TRANSFER_DEADLINE * 2);
+
+    // Then the setup gets at least the transfer deadline, and a longer budget is kept
+    assert_eq!(
+        (
+            remote_worktree_setup_budget(default_budget),
+            remote_worktree_setup_budget(longer_budget),
+        ),
+        (REMOTE_GIT_TRANSFER_DEADLINE, longer_budget)
     );
 }
