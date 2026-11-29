@@ -511,7 +511,6 @@ reaches the session's own participant (`daemon-{instanceId}-{sessionId}`); where
 session itself they are the host's own clients. Session-scoped RPCs route through them:
 
 - `ConnectionService`: `ListExecTools`, `ListSessionToolCalls`, `ExecuteTool`
-- `TerminalSessionService`: `ClaimTerminalControl`, `WatchTerminalControl`
 - `activity.ActivityService`: `StreamSessionActivity`, `StreamAcpReplay`, `GetAcpToolCallDetail`,
   `GetAcpReplayPage` — the methods that read *this* session. The service's other four are the
   daemon's (hook reports, the daemon-wide notification feed, the worktree delta) and the session
@@ -522,6 +521,12 @@ session itself they are the host's own clients. Session-scoped RPCs route throug
 participant, so lifecycle and bootstrap control still work when the coder participant is stuck:
 
 - `DeleteSession`, `SignalSession` — lifecycle control, daemon-direct.
+- `ClaimTerminalControl`, `WatchTerminalControl` — the terminal-control lease, daemon-direct. The
+  daemon's registry is the one that arbitrates a session's terminal input and re-validates every
+  input chunk; the session's own process keeps no lease of its own, so a claim granted by the
+  session participant's coordinate would hand back a token the arbitrating lease never issued —
+  and the screen's typing would be refused ("terminal controlled by another screen") while the
+  arbitrating lease still names that very screen.
 - `ConnectSession`, `ResumeSession`, `StartSession` — attachment bootstrap.
 - Directory RPCs: `ListSessions`, `ListProjects`, `ListAgents`, `ListTools`,
   `ListEligibleDaemons`, `ListProjectBranches`.
@@ -1525,8 +1530,9 @@ ids, so they do not share a lease.
 
 ### New RPCs used
 
-- `TerminalSessionService.ClaimTerminalControl` — issued on session attach and on "Claim terminal"
-  click.
+- `TerminalSessionService.ClaimTerminalControl` — issued daemon-direct, on session attach and on
+  "Claim terminal" click: both claims address the owning daemon's registry, the one the terminal
+  input is verified against.
 - `TerminalSessionService.WatchTerminalControl` — live stream of lease changes.
 
 ---
