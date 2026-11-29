@@ -234,6 +234,9 @@ impl OpenTerminal {
             match tokio::time::timeout_at(deadline, self.frames.recv()).await {
                 Err(_) => return, // silent for the whole window: nothing refused, nothing failed
                 Ok(Some(Frame::Rendered(_))) => continue,
+                Ok(Some(Frame::Failed(reason))) => {
+                    panic!("the stream failed while the screen held the lease: {reason}")
+                }
                 Ok(Some(frame)) => {
                     panic!("the stream answered a held screen's input with {frame:?}")
                 }
