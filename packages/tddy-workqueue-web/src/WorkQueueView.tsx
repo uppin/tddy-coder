@@ -127,6 +127,7 @@ export function WorkQueueView(props: WorkQueueViewProps): React.ReactElement {
   const [reorderErrorByNodeId, setReorderErrorByNodeId] = useState<Record<string, string>>({});
   const [reorderingNodeIds, setReorderingNodeIds] = useState<ReadonlySet<string>>(new Set());
   const [syncErrorByNodeId, setSyncErrorByNodeId] = useState<Record<string, string>>({});
+  const [statusErrorByNodeId, setStatusErrorByNodeId] = useState<Record<string, string>>({});
   const [dirtyWorktreePrompt, setDirtyWorktreePrompt] = useState<DirtyWorktreePrompt | null>(null);
 
 
@@ -264,6 +265,25 @@ export function WorkQueueView(props: WorkQueueViewProps): React.ReactElement {
   const handleMove = async (itemId: string, delta: number) => {
     for (let step = 0; step < Math.abs(delta); step += 1) {
       await handleReorder(itemId, delta < 0 ? "up" : "down");
+    }
+  };
+
+  // An explicit lifecycle status on one item, or `derived` to clear one. The daemon's answer is the
+  // queue after the change; a refusal is shown on the row, which keeps its previous status.
+  const handleSetStatus = async (itemId: string, kind: string, note?: string) => {
+    if (!workQueueClient) return;
+    setStatusErrorByNodeId((prev) => withoutNode(prev, itemId));
+    try {
+      const res = await workQueueClient.setWorkItemStatus({
+        sessionToken,
+        queue: address,
+        itemId,
+        kind,
+        note: note ?? "",
+      });
+      applyWorkQueueJson(res.workQueueJson);
+    } catch (err) {
+      setStatusErrorByNodeId((errors) => ({ ...errors, [itemId]: failureReason(err) }));
     }
   };
 
@@ -436,6 +456,8 @@ export function WorkQueueView(props: WorkQueueViewProps): React.ReactElement {
         reorderingNodeIds={reorderingNodeIds}
         onSyncFromBase={handleSyncFromBase}
         syncErrorByNodeId={syncErrorByNodeId}
+        statusErrorByNodeId={statusErrorByNodeId}
+        onSetStatus={handleSetStatus}
         onOpenSession={onOpenSession}
         childSessions={childSessions}
         orchestratorSessionId={createdBySessionId}

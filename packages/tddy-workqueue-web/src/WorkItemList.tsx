@@ -6,6 +6,7 @@ import type { SessionEntry } from "tddy-client-web/gen/session_pb";
 import type { BranchResolution } from "tddy-client-web/gen/work_queue_pb";
 import { resolveNodeSession } from "./resolveNodeSession";
 import { WorkItemRow } from "./WorkItemRow";
+import { isFinishedStatus } from "./WorkItemRowBadges";
 import { boundChildSession } from "./boundChildSession";
 import { plannedNameBranches, type BranchQuery } from "./branchQueries";
 import { resolveWorkItemBase } from "./deriveStackBaseBranch";
@@ -54,6 +55,8 @@ export interface WorkItemListProps {
   onSyncFromBase?: (itemId: string, strategy: "merge" | "rebase") => void;
   /** The daemon's reason per node whose last pull was refused or failed, keyed by node id. */
   syncErrorByNodeId?: Record<string, string>;
+  /** The daemon's reason per node whose last status set was refused or failed, keyed by node id. */
+  statusErrorByNodeId?: Record<string, string>;
   /**
    * Select and attach a node's bound child session — the same act as clicking that session in the
    * drawer. Absent when the caller offers no navigation, in which case a row's status chip stays
@@ -91,6 +94,11 @@ export interface WorkItemListProps {
   onMove?: (itemId: string, delta: number) => void;
   /** The activity indicator for an attached session (the drawer's dot); absent: a plain session icon. */
   renderSessionIndicator?: (sessionId: string) => React.ReactNode;
+  /**
+   * Set an item's explicit lifecycle status (a `blocked` one carries its reason), or clear it with
+   * kind `derived`. Absent: the rows offer no status menu.
+   */
+  onSetStatus?: (itemId: string, kind: string, note?: string) => void;
 }
 
 /**
@@ -114,6 +122,7 @@ export function WorkItemList({
   reorderingNodeIds = new Set<string>(),
   onSyncFromBase,
   syncErrorByNodeId = {},
+  statusErrorByNodeId = {},
   onOpenSession,
   childSessions = [],
   orchestratorSessionId = "",
@@ -121,8 +130,16 @@ export function WorkItemList({
   connectors = [],
   onMove,
   renderSessionIndicator,
+  onSetStatus,
 }: WorkItemListProps) {
   const ordered = orderWorkItems(nodes);
+  // Finished items (`done`, `merged`, `closed`) are work nobody needs to do again; the operator can
+  // fold them out of the way without losing them. The drag then works on what is rendered — the
+  // positions it measures are the visible rows'.
+  const [hideFinished, setHideFinished] = useState(false);
+  const shown = hideFinished
+    ? ordered.filter((node) => !isFinishedStatus(node.internalStatus))
+    : ordered;
   // The names the poll asked about as planned rather than owned — the discriminator a row's
   // `workItem` is gated on.
   const plannedNames = plannedNameBranches(branchQueries);
@@ -130,7 +147,7 @@ export function WorkItemList({
   const [inner, setInner] = useState<HTMLDivElement | null>(null);
   const { drag, start: startDrag } = useItemDrag(
     inner,
-    ordered.map((n) => n.itemId),
+    shown.map((n) => n.itemId),
     (itemId, delta) => onMove?.(itemId, delta),
   );
   // A task on a line (either end of a line edge) belongs to its PR stack, as does one with a branch
@@ -160,10 +177,21 @@ export function WorkItemList({
       className="relative flex flex-col gap-3"
       style={{ paddingRight: CONNECTOR_GUTTER }}
     >
+      {ordered.length > 0 && (
+        <label className="flex items-center gap-2 text-xs text-muted-foreground">
+          <input
+            type="checkbox"
+            data-testid="work-queue-hide-finished"
+            checked={hideFinished}
+            onChange={(event) => setHideFinished(event.target.checked)}
+          />
+          Hide finished
+        </label>
+      )}
       {ordered.length === 0 ? (
         <p className="text-sm text-muted-foreground">No planned PRs yet.</p>
       ) : (
-        ordered.map((node, index) => {
+        shown.map((node, index) => {
           // In progress when a live session owns the node's branch.
           const owner = resolveNodeSession(node, sessions);
           const inProgress = Boolean(owner?.isActive);
@@ -237,12 +265,13 @@ export function WorkItemList({
               // The ends of the *rendered* order, which is the order the operator is looking at —
               // the persisted positions themselves may be sparse or start anywhere.
               canMoveUp={index > 0}
-              canMoveDown={index < ordered.length - 1}
+              canMoveDown={index < shown.length - 1}
               onReorder={onReorder}
               reorderError={reorderErrorByNodeId[node.itemId]}
               reordering={reorderingNodeIds.has(node.itemId)}
               onSyncFromBase={onSyncFromBase}
               syncError={syncErrorByNodeId[node.itemId]}
+              statusError={statusErrorByNodeId[node.itemId]}
               blockers={blockers}
               baseBranchLabel={baseBranchLabel}
               expanded={expandedNodeIds.has(node.itemId)}
@@ -257,6 +286,7 @@ export function WorkItemList({
               }
               onOpenSession={onOpenSession}
               workItem={workItem}
+              onSetStatus={onSetStatus}
               childSession={childSession}
               identityChildSession={identityChildSession}
               sessionIndicator={(() => {

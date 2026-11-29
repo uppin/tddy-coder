@@ -261,8 +261,7 @@ const COMBINED_LINKS: WorkItemLinks = {
  * button's box, where the arrow was — green and breathing while the session works, green when idle, yellow
  * when it needs input, grey when disconnected.
  */
-export const LineageWithPullRequests: Story = {
-  render: () => (
+export const LineageWithPullRequests: Story = {  render: () => (
     <WorkItemLinksContext.Provider value={COMBINED_LINKS}>
       <style>{SESSION_INDICATOR_DOT_STYLES}</style>
       <WorkItemChainHealthContext.Provider value={LINEAGE_HEALTH}>
@@ -290,4 +289,42 @@ export const LineageWithPullRequests: Story = {
       </div>
     ),
   ],
+};
+
+const STATUS_NODES: WorkItem[] = [
+  item("s1", "Investigate the flaky ICE", {
+    internalStatus: { kind: "done", note: null, source: "override" },
+    displayOrder: 0,
+  }),
+  item("s2", "Migrate the token store", {
+    internalStatus: { kind: "on-hold", note: "waiting on infra", source: "override" },
+    displayOrder: 1,
+  }),
+  item("s3", "Split the auth module", {
+    internalStatus: { kind: "blocked", note: "needs #12", source: "override" },
+    displayOrder: 2,
+  }),
+  item("s4", "Retire the old client", {
+    internalStatus: { kind: "merged", note: null, source: "override" },
+    displayOrder: 3,
+  }),
+  item("s5", "Fresh work", { displayOrder: 4 }),
+];
+
+/**
+ * Explicit lifecycle statuses an operator or orchestrator set: a done item wears a green check,
+ * on-hold and blocked are compact chips (the reason in the tooltip), merged is finished, and a
+ * plain row states no status of its own. Finished rows are dimmed and the checkbox folds them out
+ * of the way; each row's menu sets a status — `blocked` asks for a reason first — or clears one
+ * back to the derived reading.
+ */
+export const LifecycleStatuses: Story = {
+  render: () => (
+    <WorkItemList
+      nodes={STATUS_NODES}
+      onStartSession={() => undefined}
+      startingNodeId={null}
+      onSetStatus={() => undefined}
+    />
+  ),
 };

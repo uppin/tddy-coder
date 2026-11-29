@@ -10,8 +10,9 @@ import { WorkItemFilesBadge } from "./WorkItemFiles";
 import { WorkItemBehindBadge } from "./WorkItemChainHealth";
 import { WorkItemCommitCounts } from "./workItemCommitCounts";
 import { WorkItemPrBadge } from "./WorkItemPrBadge";
-import { WorkItemRowBadges } from "./WorkItemRowBadges";
+import { WorkItemRowBadges, isFinishedStatus } from "./WorkItemRowBadges";
 import { WorkItemRowDetails } from "./WorkItemRowDetails";
+import { WorkItemStatusControl } from "./WorkItemStatusControl";
 import type { StartBlocker } from "./startBlockers";
 import type { WorkItem } from "./workQueue";
 
@@ -75,6 +76,8 @@ export interface WorkItemRowProps {
    * did not (D32) — that the work is in the branch and not yet on the remote.
    */
   syncError?: string;
+  /** The daemon's reason for refusing or failing this node's last status set, shown inline. */
+  statusError?: string;
   /**
    * Every reason a spawn cannot succeed right now, each with the text to show. It never replaces the
    * Start-session button and never suppresses any of the row's own information (D16): the row is the
@@ -138,6 +141,11 @@ export interface WorkItemRowProps {
   dragHandle?: React.ReactNode;
   /** The activity indicator of the attached session, shown in place of Start (the drawer's dot). */
   sessionIndicator?: React.ReactNode;
+  /**
+   * Set this item's explicit lifecycle status (a `blocked` one carries its reason), or clear it
+   * with kind `derived`. Absent: the row offers no status menu.
+   */
+  onSetStatus?: (itemId: string, kind: string, note?: string) => void;
 }
 
 /**
@@ -175,6 +183,7 @@ export function WorkItemRow({
   reordering = false,
   onSyncFromBase,
   syncError = "",
+  statusError = "",
   blockers = [],
   baseBranchLabel = "",
   expanded = false,
@@ -187,6 +196,7 @@ export function WorkItemRow({
   identityChildSession,
   dragHandle,
   sessionIndicator,
+  onSetStatus,
 }: WorkItemRowProps) {
   // A node whose recorded child session has been deleted is workable again, so it shows the CTA
   // rather than a status chip for a session that no longer exists.
@@ -247,7 +257,10 @@ export function WorkItemRow({
   return (
     <div
       data-testid={`work-item-row-${node.itemId}`}
-      className="relative flex flex-col gap-1 rounded-md border border-border px-3 py-2"
+      data-finished={isFinishedStatus(node.internalStatus) || undefined}
+      className={`relative flex flex-col gap-1 rounded-md border border-border px-3 py-2 ${
+        isFinishedStatus(node.internalStatus) ? "opacity-60" : ""
+      }`}
     >
       <WorkItemBehindBadge itemId={node.itemId} />
       <div className="flex items-center justify-between gap-3">
@@ -276,6 +289,11 @@ export function WorkItemRow({
           pr={resolution?.pr}
           workItem={workItem}
           baseSync={baseSync}
+        />
+        <WorkItemStatusControl
+          itemId={node.itemId}
+          status={node.internalStatus}
+          onSetStatus={onSetStatus}
         />
         <WorkItemCommitCounts itemId={node.itemId} />
         {node.branch && <PropagateControl itemId={node.itemId} />}
@@ -411,6 +429,17 @@ export function WorkItemRow({
           className="text-xs text-destructive"
         >
           {reorderError}
+        </p>
+      )}
+      {/* A refused status set leaves the row carrying its previous status, which reads as a click
+          that was swallowed unless the row says why. */}
+      {statusError && (
+        <p
+          data-testid={`work-item-status-error-${node.itemId}`}
+          role="alert"
+          className="text-xs text-destructive"
+        >
+          {statusError}
         </p>
       )}
     </div>
