@@ -250,7 +250,7 @@ export function WorkItemRow({
       className="relative flex flex-col gap-1 rounded-md border border-border px-3 py-2"
     >
       <WorkItemBehindBadge itemId={node.itemId} />
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
         {dragHandle}
         <button
           type="button"
@@ -258,7 +258,7 @@ export function WorkItemRow({
           aria-expanded={expanded}
           aria-controls={detailsId}
           onClick={() => onToggleExpanded?.(node.itemId)}
-          className="flex min-w-0 flex-1 items-center gap-1 text-left"
+          className="flex min-w-[8rem] flex-1 basis-[8rem] items-center gap-1 text-left"
         >
           {expanded ? (
             <ChevronDown className="h-3.5 w-3.5 flex-shrink-0 text-muted-foreground" />
