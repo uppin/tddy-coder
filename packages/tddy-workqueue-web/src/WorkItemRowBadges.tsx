@@ -1,4 +1,5 @@
 import React from "react";
+import { CircleHelp } from "lucide-react";
 import type { BranchResolution } from "tddy-client-web/gen/work_queue_pb";
 import type { BaseSyncView } from "./baseSyncStatus";
 import type { WorkItem } from "./workQueue";
@@ -29,8 +30,11 @@ const INTERNAL_STATUS_BADGE_CLASSES: Record<string, string> = {
   blocked: "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-100",
 };
 
-const BADGE_CLASS = "flex-shrink-0 rounded-full px-2 py-0.5 text-xs";
+// A chip never outgrows its row: it may shrink and truncate, and the full text is its tooltip.
+const BADGE_CLASS = "min-w-0 max-w-full truncate rounded-full px-2 py-0.5 text-xs";
 const MUTED_BADGE_CLASS = `${BADGE_CLASS} bg-muted text-muted-foreground`;
+/** A compact, text-free indicator: "status unavailable" is a question mark, the reason is its tooltip. */
+const INDICATOR_CLASS = "flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground";
 
 /** The words a status chip reads, where the kind's own spelling is not the operator's wording. */
 const INTERNAL_STATUS_LABELS: Record<string, string> = {
@@ -39,8 +43,14 @@ const INTERNAL_STATUS_LABELS: Record<string, string> = {
 
 /** True when the status says the item needs no further work — the same set the daemon's
  * `ExplicitStatus::is_finished` draws: `done`, `merged`, `closed`. */
-export function isFinishedStatus(status: { kind: string } | null | undefined): boolean {
-  return status !== null && status !== undefined && ["done", "merged", "closed"].includes(status.kind);
+export function isFinishedStatus(
+  status: { kind: string } | null | undefined,
+): boolean {
+  return (
+    status !== null &&
+    status !== undefined &&
+    ["done", "merged", "closed"].includes(status.kind)
+  );
 }
 
 /**
@@ -69,14 +79,15 @@ export function WorkItemRowBadges({
     : (workItem?.unavailableReason ?? "");
 
   return (
-    <>
+    <span data-testid={`work-item-badges-${node.itemId}`} className="flex min-w-0 flex-shrink flex-wrap items-center justify-end gap-1">
       {prUnavailable && (
         <span
           data-testid={`work-item-pr-unavailable-${node.itemId}`}
-          title={unavailableReason}
-          className={MUTED_BADGE_CLASS}
+          title={unavailableReason || "PR status unavailable"}
+          aria-label="PR status unavailable"
+          className={INDICATOR_CLASS}
         >
-          PR status unavailable
+          <CircleHelp className="h-3.5 w-3.5" aria-hidden />
         </span>
       )}
       {/* How the branch stands against its base, live on every poll — one badge, four mutually
@@ -86,26 +97,31 @@ export function WorkItemRowBadges({
       {baseSync.kind === "behind" && (
         <span
           data-testid={`work-item-base-behind-${node.itemId}`}
+          data-chip="status"
           title={`${baseSync.behind} commit${baseSync.behind === 1 ? "" : "s"} on ${baseSync.baseBranch} not in this branch`}
           className={`${BADGE_CLASS} bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-100`}
         >
-          {baseSync.behind} behind {baseSync.baseBranch}
+          {baseSync.behind} behind
         </span>
       )}
       {baseSync.kind === "in-sync" && (
         <span
           data-testid={`work-item-base-in-sync-${node.itemId}`}
+          data-chip="status"
+          title={`in sync with ${baseSync.baseBranch}`}
           className={`${BADGE_CLASS} bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-100`}
         >
-          in sync with {baseSync.baseBranch}
+          in sync
         </span>
       )}
       {baseSync.kind === "conflicts" && (
         <span
           data-testid={`work-item-base-conflicts-${node.itemId}`}
+          data-chip="status"
+          title={`conflicts with ${baseSync.baseBranch}`}
           className={`${BADGE_CLASS} bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-100`}
         >
-          conflicts with {baseSync.baseBranch}
+          conflicts
         </span>
       )}
       {/* Never rendered as clean: a failed comparison arrives byte-identical to a healthy one, so
@@ -113,10 +129,11 @@ export function WorkItemRowBadges({
       {baseSync.kind === "unavailable" && (
         <span
           data-testid={`work-item-base-sync-unavailable-${node.itemId}`}
-          title={baseSync.reason}
-          className={MUTED_BADGE_CLASS}
+          title={baseSync.reason || "base status unavailable"}
+          aria-label="base status unavailable"
+          className={INDICATOR_CLASS}
         >
-          base status unavailable
+          <CircleHelp className="h-3.5 w-3.5" aria-hidden />
         </span>
       )}
       {node.internalStatus && (
@@ -137,7 +154,7 @@ export function WorkItemRowBadges({
               data-testid={`work-item-internal-status-badge-${node.itemId}`}
               data-chip="status"
               title={node.internalStatus.note ?? undefined}
-              className={`${BADGE_CLASS} truncate max-w-32 ${
+              className={`${BADGE_CLASS} ${
                 INTERNAL_STATUS_BADGE_CLASSES[node.internalStatus.kind] ??
                 "bg-muted text-muted-foreground"
               }`}
@@ -148,6 +165,6 @@ export function WorkItemRowBadges({
         </>
       )}
       <WorkItemAnnotations itemId={node.itemId} labels={node.labels} badges={node.badges} />
-    </>
+    </span>
   );
 }

@@ -215,7 +215,8 @@ it("reports that a planned PR's lookup failed rather than that it has no PR", ()
   openPrStackScreen([A_BRANCHLESS_NODE], { [PLANNED_BRANCH]: A_PR_LOOKUP_THAT_FAILED });
 
   // Then — silence would read as "no PR opened yet", which is the state this row is here to deny
-  prStackScreenPage.prUnavailable("n1").should("have.text", "PR status unavailable");
+  // A compact indicator, not a text chip: its accessible name says what it is, its tooltip why.
+  prStackScreenPage.prUnavailable("n1").should("have.attr", "aria-label", "PR status unavailable");
   prStackScreenPage
     .prUnavailable("n1")
     .should("have.attr", "title", "no GitHub credential configured for this project");

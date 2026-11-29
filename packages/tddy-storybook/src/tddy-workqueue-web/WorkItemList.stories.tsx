@@ -261,7 +261,8 @@ const COMBINED_LINKS: WorkItemLinks = {
  * button's box, where the arrow was — green and breathing while the session works, green when idle, yellow
  * when it needs input, grey when disconnected.
  */
-export const LineageWithPullRequests: Story = {  render: () => (
+export const LineageWithPullRequests: Story = {
+  render: () => (
     <WorkItemLinksContext.Provider value={COMBINED_LINKS}>
       <style>{SESSION_INDICATOR_DOT_STYLES}</style>
       <WorkItemChainHealthContext.Provider value={LINEAGE_HEALTH}>
@@ -291,7 +292,43 @@ export const LineageWithPullRequests: Story = {  render: () => (
   ],
 };
 
+const LONG_BASE = "origin/plan/target-session-reconnect";
+const READY_TO_MERGE = { kind: "ready-to-merge", note: null, source: "" };
+const UNAVAILABLE_PR = { exists: false, unavailable: true, unavailableReason: "no GitHub credential" };
+
 const STATUS_NODES: WorkItem[] = [
+  item("s1", "fix(agent-launch): make the tmux stand-ins win on macOS", { branch: "feat/s1", internalStatus: READY_TO_MERGE, displayOrder: 0 }),
+  item("s2", "fix(daemon): PR status unavailable, conflicting and ready-to-merge", { branch: "feat/s2", internalStatus: READY_TO_MERGE, displayOrder: 1 }),
+  item("s3", "target-session-reconnect: TmuxLocation port (long base name)", { branch: "feat/s3", displayOrder: 2 }),
+];
+
+const STATUS_RESOLUTIONS = {
+  "feat/s1": { pr: { exists: false }, baseSync: { baseBranch: "origin/master", behindCount: 0, hasConflicts: false, unavailable: false } },
+  "feat/s2": {
+    pr: UNAVAILABLE_PR,
+    baseSync: { baseBranch: "origin/master", behindCount: 0, hasConflicts: true, conflictedPaths: ["src/lib.rs"], unavailable: false },
+  },
+  "feat/s3": {
+    pr: UNAVAILABLE_PR,
+    baseSync: { baseBranch: LONG_BASE, behindCount: 9, hasConflicts: false, unavailable: false },
+  },
+} as never;
+
+/**
+ * Rows with the most chips the queue can put on them: PR status unavailable (a compact `?`
+ * indicator), a base-sync chip (`conflicts`, `9 behind` — the full text in its tooltip, however long
+ * the base branch is) and the internal status. Nothing renders past the row, and the title keeps a
+ * readable width at the sidebar's 420px.
+ */
+export const LongLabelsAndUnavailableStatus: Story = {
+  render: () => (
+    <div style={{ width: 420 }}>
+      <WorkItemList nodes={STATUS_NODES} onStartSession={() => undefined} startingNodeId={null} branchResolutionByBranch={STATUS_RESOLUTIONS} />
+    </div>
+  ),
+};
+
+const LIFECYCLE_STATUS_NODES: WorkItem[] = [
   item("s1", "Investigate the flaky ICE", {
     internalStatus: { kind: "done", note: null, source: "override" },
     displayOrder: 0,
@@ -321,7 +358,7 @@ const STATUS_NODES: WorkItem[] = [
 export const LifecycleStatuses: Story = {
   render: () => (
     <WorkItemList
-      nodes={STATUS_NODES}
+      nodes={LIFECYCLE_STATUS_NODES}
       onStartSession={() => undefined}
       startingNodeId={null}
       onSetStatus={() => undefined}
