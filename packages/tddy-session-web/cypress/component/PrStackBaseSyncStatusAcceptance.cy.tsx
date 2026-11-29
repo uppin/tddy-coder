@@ -144,8 +144,8 @@ it("shows how many commits a planned PR is behind its base branch", () => {
   });
 
   // Then
-  // The chip is compact ("3 behind"); the base the daemon compared against is its tooltip.
-  prStackScreenPage.baseBehind("n2").should("have.text", "3 behind").and("have.attr", "title").and("include", ROOT_BRANCH);
+  // The indicator is a text-free icon; the count and the base the daemon compared against are its tooltip.
+  prStackScreenPage.baseBehind("n2").should("have.text", "3").and("have.attr", "title").and("include", "3 commits").and("include", ROOT_BRANCH);
 });
 
 it("shows a conflict badge when the branch cannot be merged with its base", () => {
@@ -207,7 +207,7 @@ it("shows an in-sync badge when the branch contains every commit on its base", (
   });
 
   // Then
-  prStackScreenPage.baseInSync("n2").should("have.text", "in sync").and("have.attr", "title").and("include", ROOT_BRANCH);
+  prStackScreenPage.baseInSync("n2").should("have.attr", "aria-label", "in sync").and("have.attr", "title").and("include", ROOT_BRANCH);
 });
 
 it("reports a conflict even when the branch is not behind its base", () => {

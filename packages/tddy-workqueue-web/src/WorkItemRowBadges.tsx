@@ -1,5 +1,5 @@
 import React from "react";
-import { CircleHelp } from "lucide-react";
+import { Check, CircleHelp } from "lucide-react";
 import type { BranchResolution } from "tddy-client-web/gen/work_queue_pb";
 import type { BaseSyncView } from "./baseSyncStatus";
 import type { WorkItem } from "./workQueue";
@@ -31,7 +31,7 @@ const INTERNAL_STATUS_BADGE_CLASSES: Record<string, string> = {
 };
 
 // A chip never outgrows its row: it may shrink and truncate, and the full text is its tooltip.
-const BADGE_CLASS = "min-w-0 max-w-full truncate rounded-full px-2 py-0.5 text-xs";
+const BADGE_CLASS = "min-w-0 max-w-[6rem] truncate rounded-full px-2 py-0.5 text-xs";
 const MUTED_BADGE_CLASS = `${BADGE_CLASS} bg-muted text-muted-foreground`;
 /** A compact, text-free indicator: "status unavailable" is a question mark, the reason is its tooltip. */
 const INDICATOR_CLASS = "flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground";
@@ -61,59 +61,38 @@ export function WorkItemRowBadges({
     ? pr.unavailableReason
     : (workItem?.unavailableReason ?? "");
 
+  // One "?" however many lookups failed: both reasons are its tooltip.
+  const baseUnavailable = baseSync.kind === "unavailable";
+  const baseReason = baseSync.kind === "unavailable" ? baseSync.reason || "base status unavailable" : "";
+  const unavailableTitle = [prUnavailable ? unavailableReason || "PR status unavailable" : "", baseUnavailable ? baseReason : ""]
+    .filter(Boolean)
+    .join("\n");
+
   return (
-    <span data-testid={`work-item-badges-${node.itemId}`} className="flex min-w-0 flex-shrink flex-wrap items-center justify-end gap-1">
-      {prUnavailable && (
-        <span
-          data-testid={`work-item-pr-unavailable-${node.itemId}`}
-          title={unavailableReason || "PR status unavailable"}
-          aria-label="PR status unavailable"
-          className={INDICATOR_CLASS}
-        >
-          <CircleHelp className="h-3.5 w-3.5" aria-hidden />
-        </span>
-      )}
+    <span data-testid={`work-item-badges-${node.itemId}`} className="flex min-w-0 flex-shrink flex-nowrap items-center justify-end gap-1">
       {/* How the branch stands against its base, live on every poll — one badge, four mutually
           exclusive states, and silence only while the comparison is genuinely unknown. "In sync"
           is a badge rather than silence: without it a healthy row and a row whose poll has not
           answered would look identical. */}
-      {baseSync.kind === "behind" && (
-        <span
-          data-testid={`work-item-base-behind-${node.itemId}`}
-          data-chip="status"
-          title={`${baseSync.behind} commit${baseSync.behind === 1 ? "" : "s"} on ${baseSync.baseBranch} not in this branch`}
-          className={`${BADGE_CLASS} bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-100`}
-        >
-          {baseSync.behind} behind
-        </span>
-      )}
       {baseSync.kind === "in-sync" && (
         <span
           data-testid={`work-item-base-in-sync-${node.itemId}`}
-          data-chip="status"
           title={`in sync with ${baseSync.baseBranch}`}
-          className={`${BADGE_CLASS} bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-100`}
+          aria-label="in sync"
+          className={`${INDICATOR_CLASS} bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-100`}
         >
-          in sync
-        </span>
-      )}
-      {baseSync.kind === "conflicts" && (
-        <span
-          data-testid={`work-item-base-conflicts-${node.itemId}`}
-          data-chip="status"
-          title={`conflicts with ${baseSync.baseBranch}`}
-          className={`${BADGE_CLASS} bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-100`}
-        >
-          conflicts
+          <Check className="h-3.5 w-3.5" aria-hidden />
         </span>
       )}
       {/* Never rendered as clean: a failed comparison arrives byte-identical to a healthy one, so
           it carries its own discriminator and its own badge (D27). */}
-      {baseSync.kind === "unavailable" && (
+      {(prUnavailable || baseSync.kind === "unavailable") && (
         <span
-          data-testid={`work-item-base-sync-unavailable-${node.itemId}`}
-          title={baseSync.reason || "base status unavailable"}
-          aria-label="base status unavailable"
+          data-testid={
+            prUnavailable ? `work-item-pr-unavailable-${node.itemId}` : `work-item-base-sync-unavailable-${node.itemId}`
+          }
+          title={unavailableTitle}
+          aria-label={prUnavailable ? "PR status unavailable" : "base status unavailable"}
           className={INDICATOR_CLASS}
         >
           <CircleHelp className="h-3.5 w-3.5" aria-hidden />
