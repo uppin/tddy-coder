@@ -107,12 +107,12 @@ pub fn stack_tool_defs() -> Vec<ToolDef> {
         ),
         tool_def(
             PR_SET_STATUS,
-            "Record a manual internal-status override on a stack node (e.g. blocked) with an optional note. Overrides are not overwritten by automatic derivation.",
+            "Set an explicit lifecycle status on a stack node — done (finished without a merge), on-hold, blocked (a reason note is required), merged or closed — or clear an explicit status back to the derived one with kind derived. An explicit status outranks every derived status and survives a refresh; the derived kinds themselves (needs-repoint, has-conflicts, ready-to-merge, up-to-date) are never settable.",
             stack_object(
                 json!({
                     "node_id": node_id("WorkQueue node id to annotate."),
-                    "kind": { "type": "string", "description": "Internal status kind (e.g. blocked, needs-repoint, has-conflicts, ready-to-merge, up-to-date, merged)." },
-                    "note": { "type": "string", "description": "Optional free-text note explaining the status." }
+                    "kind": { "type": "string", "enum": ["done", "on-hold", "blocked", "merged", "closed", "derived"], "description": "The status to set, or derived to clear an explicit status back to the derived one." },
+                    "note": { "type": "string", "description": "The reason for the status; required for blocked." }
                 }),
                 &["node_id", "kind"],
             ),

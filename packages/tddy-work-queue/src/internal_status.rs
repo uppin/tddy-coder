@@ -123,7 +123,7 @@ impl ExplicitStatus {
 
 /// What a status-setting call asks for, after validation: stamp an explicit status, or drop the
 /// explicit one so derivation takes over again.
-#[derive(Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum StatusRequest {
     Set(PrInternalStatus),
     ClearToDerived,
