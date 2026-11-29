@@ -77,3 +77,117 @@ pub fn reconcile_internal_status(
         _ => derived,
     }
 }
+
+/// The explicit lifecycle statuses an operator or orchestrator sets on a work item, as a closed
+/// typed set. `done` is finished *without* a merge (an investigation that paid off, a decision
+/// that went elsewhere); `merged` and `closed` say what happened to the pull request itself.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ExplicitStatus {
+    Done,
+    OnHold,
+    Blocked,
+    Merged,
+    Closed,
+}
+
+impl ExplicitStatus {
+    /// Every settable kind, in the order the UI's menu offers them.
+    pub const ALL: &'static [ExplicitStatus] = &[
+        ExplicitStatus::Done,
+        ExplicitStatus::OnHold,
+        ExplicitStatus::Blocked,
+        ExplicitStatus::Merged,
+        ExplicitStatus::Closed,
+    ];
+
+    /// The kind string the status is stored and addressed by.
+    pub fn kind(self) -> &'static str {
+        match self {
+            ExplicitStatus::Done => "done",
+            ExplicitStatus::OnHold => "on-hold",
+            ExplicitStatus::Blocked => "blocked",
+            ExplicitStatus::Merged => "merged",
+            ExplicitStatus::Closed => "closed",
+        }
+    }
+
+    /// True when the status says the item needs no further work — the rows a "hide finished"
+    /// toggle may conceal.
+    pub fn is_finished(self) -> bool {
+        matches!(
+            self,
+            ExplicitStatus::Done | ExplicitStatus::Merged | ExplicitStatus::Closed
+        )
+    }
+}
+
+/// What a status-setting call asks for, after validation: stamp an explicit status, or drop the
+/// explicit one so derivation takes over again.
+#[derive(Debug, PartialEq)]
+pub enum StatusRequest {
+    Set(PrInternalStatus),
+    ClearToDerived,
+}
+
+/// The kinds a status-setting call names, settable ones first and the clear word last — the list
+/// a refusal reads out.
+const SETTABLE_KIND_MESSAGE: &str = "done, on-hold, blocked, merged, closed, derived";
+
+/// Parse a caller's `kind` + note into a [`StatusRequest`].
+///
+/// `blocked` requires a non-blank reason — a blocked row nobody can act on is worse than no
+/// status at all. The four other settable kinds take an optional note. `derived` clears an
+/// explicit status back to derivation. A derived-only kind (`needs-repoint`, `has-conflicts`,
+/// `ready-to-merge`, `up-to-date`) is never settable: those are the queue's own reading of the
+/// live PR state, and an operator writing one by hand would only be stamping a snapshot that the
+/// next refresh contradicts.
+pub fn parse_status_request(kind: &str, note: Option<&str>) -> Result<StatusRequest, String> {
+    let trimmed = note.map(str::trim).filter(|note| !note.is_empty());
+    let status = |explicit: ExplicitStatus| {
+        Ok(StatusRequest::Set(PrInternalStatus {
+            kind: explicit.kind().to_string(),
+            note: trimmed.map(|note| note.to_string()),
+            source: SOURCE_OVERRIDE.to_string(),
+        }))
+    };
+    match kind.trim() {
+        "done" => status(ExplicitStatus::Done),
+        "on-hold" => status(ExplicitStatus::OnHold),
+        "blocked" => match trimmed {
+            Some(note) => Ok(StatusRequest::Set(PrInternalStatus {
+                kind: ExplicitStatus::Blocked.kind().to_string(),
+                note: Some(note.to_string()),
+                source: SOURCE_OVERRIDE.to_string(),
+            })),
+            None => Err(format!(
+                "a blocked status requires a note naming the reason; the settable kinds are \
+                 {SETTABLE_KIND_MESSAGE}"
+            )),
+        },
+        "merged" => status(ExplicitStatus::Merged),
+        "closed" => status(ExplicitStatus::Closed),
+        "derived" => Ok(StatusRequest::ClearToDerived),
+        other => Err(format!(
+            "unknown status kind '{other}'; the settable kinds are {SETTABLE_KIND_MESSAGE}"
+        )),
+    }
+}
+
+/// Apply a validated [`StatusRequest`] to a node's current status.
+///
+/// A `Set` stamps the explicit status straight over whatever stood there — an override replaces
+/// an override, and an override outranks a derived status by construction. A `ClearToDerived`
+/// drops an explicit status so derivation takes over again, and leaves a derived status alone:
+/// clearing what was never explicit is the no-op the caller means.
+pub fn apply_status_request(
+    existing: Option<PrInternalStatus>,
+    request: StatusRequest,
+) -> Option<PrInternalStatus> {
+    match request {
+        StatusRequest::Set(status) => Some(status),
+        StatusRequest::ClearToDerived => match existing {
+            Some(current) if current.source != SOURCE_OVERRIDE => Some(current),
+            _ => None,
+        },
+    }
+}
