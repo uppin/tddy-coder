@@ -1,7 +1,7 @@
 //! Derivation of a stack node's [`PrInternalStatus`] (the action-needed signal) from the
 //! assembled [`NodeView`]s + live GitHub state, plus the agent-override reconciliation rule.
 
-use tddy_core::changeset::PrInternalStatus;
+use tddy_core::changeset::{PrInternalStatus, WorkQueue};
 
 use super::assess::{effective_base_ref, NodeView, PrLiveStatus};
 
@@ -190,4 +190,23 @@ pub fn apply_status_request(
             _ => None,
         },
     }
+}
+
+/// The one way a status write on a queue can fail: it holds no such item.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NoSuchItem(pub String);
+
+/// Apply `request` to `item_id`'s status on `queue`, refusing an item the queue does not hold.
+pub fn set_item_status(
+    queue: &mut WorkQueue,
+    item_id: &str,
+    request: StatusRequest,
+) -> Result<(), NoSuchItem> {
+    let item = queue
+        .nodes
+        .iter_mut()
+        .find(|item| item.node_id == item_id)
+        .ok_or_else(|| NoSuchItem(item_id.to_string()))?;
+    item.internal_status = apply_status_request(item.internal_status.take(), request);
+    Ok(())
 }

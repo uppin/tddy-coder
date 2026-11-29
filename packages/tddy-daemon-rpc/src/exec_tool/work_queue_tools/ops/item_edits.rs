@@ -1,4 +1,4 @@
-use tddy_work_queue::internal_status::{apply_status_request, parse_status_request};
+use tddy_work_queue::internal_status::{parse_status_request, set_item_status};
 
 use tddy_work_queue::item_ops::sync_node_to_github_pr;
 
@@ -95,19 +95,15 @@ pub(crate) fn set_status(
     note: Option<String>,
 ) -> Result<Value, String> {
     let request = parse_status_request(&kind, note.as_deref())?;
-    let mut found = false;
+    let mut missing = false;
     env.home()?
         .update_stack(|stack| {
-            if let Some(node) = stack.nodes.iter_mut().find(|n| n.node_id == node_id) {
-                found = true;
-                node.internal_status =
-                    apply_status_request(node.internal_status.take(), request.clone());
-            }
+            missing = set_item_status(stack, node_id, request.clone()).is_err();
         })
         .map_err(|e| format!("failed to write stack: {e}"))?;
-    if found {
-        Ok(json!({ "ok": true }))
-    } else {
+    if missing {
         Err(format!("node '{node_id}' not found"))
+    } else {
+        Ok(json!({ "ok": true }))
     }
 }
