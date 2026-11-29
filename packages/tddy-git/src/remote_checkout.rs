@@ -15,11 +15,31 @@
 //! PRD: docs/ft/daemon/1-WIP/PRD-2026-11-16-remote-shell-remote-checkout-root.md
 
 use std::fmt;
+use std::time::Duration;
 
 use tddy_remote_shell::{RemoteShell, RemoteShellError};
 
 /// The directory under the target user's home that holds tddy's clones: `~/.tddy/repos`.
 pub const REMOTE_REPOS_DIR: &str = ".tddy/repos";
+
+/// The wall-clock bound on a clone or a fetch on the target. How long one takes depends on the
+/// repository's size and the target's network, so it is the operator's call rather than the
+/// shell's one-minute default: a few hours lets a big repository arrive over a slow link, and still
+/// ends a transfer that has stalled for good.
+pub const REMOTE_GIT_TRANSFER_DEADLINE: Duration = Duration::from_secs(4 * 60 * 60);
+
+/// What a clone or a fetch on the target runs under so it never waits for an answer nobody gives:
+/// `coder ssh` always allocates a pty, so git's own prompt (and the Git Credential Manager's) would
+/// otherwise read a credential from a terminal no one types into, until the deadline. Without one,
+/// a missing credential fails at once with git's own words.
+const NON_INTERACTIVE_GIT: &str = "GIT_TERMINAL_PROMPT=0 GCM_INTERACTIVE=never";
+
+/// A clone or a fetch on the target: `git <args>`, run non-interactively under
+/// [`REMOTE_GIT_TRANSFER_DEADLINE`].
+fn transfer(args: String) -> tddy_remote_shell::ExecRequest {
+    tddy_remote_shell::ExecRequest::new(format!("{NON_INTERACTIVE_GIT} git {args}"))
+        .within(REMOTE_GIT_TRANSFER_DEADLINE)
+}
 
 /// The branch a remote worktree is cut on, as the start asked for it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -222,8 +242,8 @@ pub async fn setup_remote_worktree(
     }
 
     let fetched = shell
-        .exec(tddy_remote_shell::ExecRequest::new(format!(
-            "git -C {} fetch --all",
+        .exec(transfer(format!(
+            "-C {} fetch --all",
             shell_single_quote(&root)
         )))
         .await?;
@@ -346,8 +366,8 @@ async fn ensure_the_clone(
     }
 
     let cloned = shell
-        .exec(tddy_remote_shell::ExecRequest::new(format!(
-            "git clone {} {}",
+        .exec(transfer(format!(
+            "clone {} {}",
             shell_single_quote(url),
             shell_single_quote(root)
         )))

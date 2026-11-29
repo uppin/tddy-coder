@@ -8,11 +8,12 @@
 //! PRD: docs/ft/daemon/1-WIP/PRD-2026-11-16-remote-shell-remote-checkout-root.md
 
 use pretty_assertions::assert_eq;
+use std::time::Duration;
 use tddy_git::{
     remote_checkout_root, repository_name_of, setup_remote_worktree, RemoteBranch, RemoteCheckout,
-    RemoteCheckoutError, RemoteWorktreeRequest,
+    RemoteCheckoutError, RemoteWorktreeRequest, REMOTE_GIT_TRANSFER_DEADLINE,
 };
-use tddy_remote_shell::{ExecOutput, InMemoryShell};
+use tddy_remote_shell::{ExecOutput, InMemoryShell, RemoteShellError, ShellCall};
 
 /// The project, as its registry names it.
 const QAPE_HQ: &str = "git@github.com:wix-private/qape-hq.git";
@@ -408,5 +409,106 @@ async fn a_clone_with_no_default_base_refuses_a_new_branch_naming_none() {
             RemoteCheckoutError::NoDefaultBase { root: the_root() },
             false
         )
+    );
+}
+
+/// The request the target was sent for the first command containing `needle`.
+fn the_request_for(shell: &InMemoryShell, needle: &str) -> tddy_remote_shell::ExecRequest {
+    shell
+        .calls()
+        .into_iter()
+        .find_map(|call| match call {
+            ShellCall::Exec(request) if request.command.contains(needle) => Some(request),
+            _ => None,
+        })
+        .unwrap_or_else(|| panic!("no command containing {needle:?} reached the target"))
+}
+
+/// A workspace with no clone yet, whose every git command succeeds.
+fn a_workspace_with_no_clone_yet() -> InMemoryShell {
+    let shell = a_target_whose_home_is(WORKSPACE_HOME);
+    shell.answers_when(|request| {
+        // `test -d <root>/.git`: there is no clone yet.
+        request
+            .command
+            .starts_with("test -d")
+            .then(|| ExecOutput::exited(1, Vec::new()))
+    });
+    shell.answers_when(|request| {
+        request
+            .command
+            .contains("git ")
+            .then(|| ExecOutput::succeeded(Vec::new()))
+    });
+    shell
+}
+
+#[tokio::test]
+async fn the_clone_and_the_fetch_are_given_the_long_transfer_deadline() {
+    // Given a workspace with no clone yet
+    let shell = a_workspace_with_no_clone_yet();
+
+    // When a worktree is cut there
+    setup_remote_worktree(&shell, &a_new_branch_from("feature/hooks", "origin/main"))
+        .await
+        .expect("the cut succeeds");
+
+    // Then the clone and the fetch run under the transfer deadline — hours, not the default minute
+    assert_eq!(
+        (
+            the_request_for(&shell, "git clone").deadline,
+            the_request_for(&shell, "fetch --all").deadline,
+        ),
+        (REMOTE_GIT_TRANSFER_DEADLINE, REMOTE_GIT_TRANSFER_DEADLINE)
+    );
+    assert!(
+        REMOTE_GIT_TRANSFER_DEADLINE >= Duration::from_secs(4 * 60 * 60),
+        "a clone of a big repository over a slow link takes hours: {REMOTE_GIT_TRANSFER_DEADLINE:?}"
+    );
+}
+
+#[tokio::test]
+async fn the_clone_and_the_fetch_never_prompt_for_a_credential() {
+    // Given a workspace with no clone yet
+    let shell = a_workspace_with_no_clone_yet();
+
+    // When a worktree is cut there
+    setup_remote_worktree(&shell, &a_new_branch_from("feature/hooks", "origin/main"))
+        .await
+        .expect("the cut succeeds");
+
+    // Then git is told not to prompt on the pty `coder ssh` allocates, and so is the Git
+    // Credential Manager — a missing credential fails at once with git's own words
+    for needle in ["git clone", "fetch --all"] {
+        let command = the_request_for(&shell, needle).command;
+        assert!(
+            command.starts_with("GIT_TERMINAL_PROMPT=0 GCM_INTERACTIVE=never git "),
+            "{needle} runs non-interactively: {command}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn a_clone_that_gets_no_answer_says_it_ran_out_of_the_transfer_deadline() {
+    // Given a workspace with no clone yet, whose clone never answers
+    let shell = a_workspace_with_no_clone_yet();
+    shell.hangs_on(format!(
+        "GIT_TERMINAL_PROMPT=0 GCM_INTERACTIVE=never git clone '{QAPE_HQ}' '{}'",
+        the_root()
+    ));
+
+    // When
+    let refused = setup_remote_worktree(&shell, &a_new_branch_from("feature/hooks", "origin/main"))
+        .await
+        .expect_err("a clone that never answers fails the cut");
+
+    // Then the failure is the shell's timeout after the transfer deadline, not the default minute
+    assert!(
+        matches!(
+            &refused,
+            RemoteCheckoutError::Shell(RemoteShellError::TimedOut { after, .. })
+                if *after == REMOTE_GIT_TRANSFER_DEADLINE
+        ),
+        "timed out after the transfer deadline: {refused:?}"
     );
 }
