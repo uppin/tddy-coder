@@ -42,7 +42,7 @@ use tddy_service::proto::session::{
 };
 use tddy_session_activity::session_reader;
 use tddy_session_files::attachment_progress::AttachmentProgressSink;
-use tddy_worktree_service::home_worktree::{ensure_home_worktree, fast_forward_home_worktree};
+use tddy_worktree_service::home_worktree::fast_forward_home_worktree;
 
 use crate::launch_ports::LaunchSessions;
 use crate::project_home_start_spec::{
@@ -181,14 +181,12 @@ impl LaunchSessions {
             ..spec
         })?;
         refuse_a_type_main_cannot_run(Some(&*self.coding_agents), &spec)?;
-        let home = home_worktree_for(&scope.projects_dir, project)?;
-        let start = on_home_worktree(spec, PROJECT_HOME_ROLE, &project.project_id, &home);
+        let start = on_home_worktree(spec, PROJECT_HOME_ROLE, &project.project_id);
         self.refuse_a_claude_cli_start_up_front(&start)?;
 
         let previous = self.recorded_main(scope).await?;
         if let Some(previous) = &previous {
-            self.stop_previous_main(&scope.projects_dir, project, &home, previous)
-                .await?;
+            self.stop_previous_main(project, previous).await?;
         }
         let started = self.start_and_record_main(scope, start).await?;
         let outcome = match previous {
@@ -198,17 +196,13 @@ impl LaunchSessions {
         Ok((started, outcome))
     }
 
-    /// Make way for a new main: fast-forward the home worktree and stop `previous` if this daemon
-    /// serves it. Its record and role stay, so it stays read-only.
+    /// Make way for a new main: stop `previous` if this daemon serves it. Its record and role
+    /// stay, so it stays read-only — and its own home worktree stays with it, to resume in.
     async fn stop_previous_main(
         &self,
-        projects_dir: &Path,
         project: &ProjectData,
-        home: &Path,
         previous: &session_reader::SessionEntry,
     ) -> Result<(), Status> {
-        // The worktree outlives the main it was made for; the new one starts at today's ref.
-        fast_forward_home(projects_dir, home, project)?;
         // TODO: a previous main that outlived a daemon restart is held by nothing, so nothing here
         // can stop it until it is re-attached (docs/dev/todo/2026-10-23-project-home-running-heuristic.md).
         if previous.is_active {
@@ -339,14 +333,17 @@ impl LaunchSessions {
     }
 }
 
-/// The project's main branch ref, which the home worktree is detached at.
+/// The project's main branch ref, which a home worktree is detached at.
 ///
 /// The stored ref wins. A project whose row stores none — the row `CreateProject` writes — resolves
 /// its default live from the repository (`origin/master`, then `origin/main`, then the remote's
 /// `HEAD`), exactly as every other consumer of the project's integration base does
 /// ([`tddy_projects::project_storage::effective_integration_base_ref_for_project`]). The resolution
 /// is never written back: the default branch stays a runtime-resolvable property.
-fn main_branch_ref_of(projects_dir: &Path, project: &ProjectData) -> Result<String, Status> {
+pub(crate) fn main_branch_ref_of(
+    projects_dir: &Path,
+    project: &ProjectData,
+) -> Result<String, Status> {
     tddy_projects::project_storage::effective_integration_base_ref_for_project(
         projects_dir,
         &project.project_id,
@@ -372,22 +369,6 @@ pub(crate) fn fast_forward_home(
 /// A home worktree that could not be made or moved: the project is not in a state main can run in.
 fn home_worktree_failure(error: impl std::fmt::Display) -> Status {
     Status::failed_precondition(format!("home worktree: {error}"))
-}
-
-/// The project's home worktree, created at its main branch ref when absent.
-pub(crate) fn home_worktree_for(
-    projects_dir: &Path,
-    project: &ProjectData,
-) -> Result<PathBuf, Status> {
-    let main_repo = tddy_session_split::service_util::project_repo_root(project)?;
-    let worktrees_root = tddy_core::worktree_dir(&main_repo);
-    ensure_home_worktree(
-        &main_repo,
-        &worktrees_root,
-        &project.project_id,
-        &main_branch_ref_of(projects_dir, project)?,
-    )
-    .map_err(home_worktree_failure)
 }
 
 /// Record (`Some`) or clear (`None`) `project_id`'s main in the projects store.

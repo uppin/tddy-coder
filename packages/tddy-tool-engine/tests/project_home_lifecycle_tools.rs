@@ -184,8 +184,8 @@ impl ProjectHomeLifecyclePort for FakeHost {
         self.records(Asked::DeleteWorktree(shown(path)))
     }
 
-    async fn project_home_worktree(&self, _: &str) -> Result<PathBuf, String> {
-        Ok(PathBuf::from(PROJECT_HOME_WORKTREE))
+    async fn is_a_project_home_worktree(&self, _: &str, path: &Path) -> Result<bool, String> {
+        Ok(shown(path) == PROJECT_HOME_WORKTREE)
     }
 
     async fn restore_worktree(&self, target: &SessionTarget) -> Result<PathBuf, String> {

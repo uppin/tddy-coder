@@ -21,12 +21,14 @@ use ensure_project_home_world::{
     World,
 };
 use project_home_support::{a_caller_token, git, PROJECT_ID};
+use tddy_core::{read_changeset, write_changeset, Changeset};
 use tddy_rpc::{Code, Request};
 use tddy_service::proto::session::{
-    ResumeSessionRequest, SessionService as SessionServiceTrait, StartSessionRequest,
+    DeleteSessionRequest, ResumeSessionRequest, SessionService as SessionServiceTrait,
+    StartSessionRequest,
 };
 use tddy_testing_commons::wait::{a_capture_showing, PTY_STUB_OUTPUT};
-use tddy_worktree_service::home_worktree::home_worktree_path;
+use tddy_worktree_service::home_worktree::{ensure_home_worktree, home_worktree_path};
 
 const ORCHESTRATOR_ROLE: &str = "orchestrator";
 
@@ -57,6 +59,11 @@ fn canonical(path: &Path) -> PathBuf {
     std::fs::canonicalize(path).unwrap_or_else(|e| panic!("{} resolves: {e}", path.display()))
 }
 
+/// Whether `worktree` is detached (on no branch), as a home worktree is.
+fn is_detached(worktree: &Path) -> bool {
+    git(worktree, &["rev-parse", "--abbrev-ref", "HEAD"]) == "HEAD"
+}
+
 impl World {
     /// `StartSession` as the person at the browser.
     async fn a_person_starts(
@@ -80,9 +87,53 @@ impl World {
             .expect("a person starts an orchestrator")
     }
 
-    /// Where the project's home worktree is, whether or not one has been made yet.
-    fn the_home_worktree(&self) -> PathBuf {
+    /// Where the project's **shared** home worktree is — the one checkout main and every
+    /// orchestrator were placed on before each had its own: the legacy path a session placed
+    /// earlier still records.
+    fn the_shared_home_worktree(&self) -> PathBuf {
         home_worktree_path(&tddy_core::worktree_dir(self.repo.path()), PROJECT_ID)
+    }
+
+    /// Where the project keeps a session's own home worktree: a detached checkout at the trunk,
+    /// one per project-home or orchestrator session.
+    fn the_session_home_worktree(&self, session_id: &str) -> PathBuf {
+        tddy_core::worktree_dir(self.repo.path())
+            .join(PROJECT_ID)
+            .join("homes")
+            .join(session_id)
+    }
+
+    /// The project's shared home worktree, made as an ensure made it before sessions had their
+    /// own: detached at the main branch ref.
+    fn the_shared_home_worktree_made(&self) -> PathBuf {
+        ensure_home_worktree(
+            self.repo.path(),
+            &tddy_core::worktree_dir(self.repo.path()),
+            PROJECT_ID,
+            "origin/main",
+        )
+        .expect("the shared home worktree is made")
+    }
+
+    /// Point `session_id`'s records back at the project's shared home worktree, as a session
+    /// placed before sessions had their own home worktrees records: its metadata names the shared
+    /// home, and its changeset names no worktree of its own.
+    fn points_the_record_at_the_shared_home(&self, session_id: &str) {
+        let shared = self.the_shared_home_worktree_made();
+        let dir = self.home.data.path().join("sessions").join(session_id);
+        let mut metadata = self.metadata_of(session_id);
+        metadata.repo_path = Some(shared.to_string_lossy().into_owned());
+        self.rewrite_metadata_of(session_id, &metadata);
+        let changeset = read_changeset(&dir).expect("the session's changeset reads");
+        write_changeset(
+            &dir,
+            &Changeset {
+                worktree: None,
+                repo_path: None,
+                ..changeset
+            },
+        )
+        .expect("the changeset is rewritten");
     }
 
     fn worktree_of(&self, session_id: &str) -> PathBuf {
@@ -163,7 +214,7 @@ async fn a_person_starts_an_orchestrator_on_the_home_worktree_read_only() {
     );
     assert_eq!(
         canonical(&world.worktree_of(&orchestrator)),
-        canonical(&world.the_home_worktree())
+        canonical(&world.the_session_home_worktree(&orchestrator))
     );
     // And its agent was launched read-only, as main is: the role was on record before it spawned
     let launch = world.launch_of(&orchestrator).await;
@@ -191,7 +242,7 @@ async fn a_person_starts_an_orchestrator_on_the_home_worktree_read_only() {
 }
 
 #[tokio::test]
-async fn two_orchestrators_and_main_run_on_one_home_worktree() {
+async fn each_of_main_and_the_orchestrators_runs_in_its_own_home_worktree() {
     // Given a running main
     let world = a_daemon_with_a_project();
     let main = world.a_running_main().await.session_id;
@@ -200,15 +251,24 @@ async fn two_orchestrators_and_main_run_on_one_home_worktree() {
     let first = world.a_running_orchestrator().await;
     let second = world.a_running_orchestrator().await;
 
-    // Then all three run, on one worktree, and main is still the project's main
+    // Then each runs in its own home worktree, named for its session, and main is still the
+    // project's main
     let worktrees: Vec<PathBuf> = [&main, &first, &second]
         .into_iter()
         .map(|id| canonical(&world.worktree_of(id)))
         .collect();
+    let own: Vec<PathBuf> = [&main, &first, &second]
+        .into_iter()
+        .map(|id| canonical(&world.the_session_home_worktree(id)))
+        .collect();
     assert_eq!(
-        worktrees,
-        vec![canonical(&world.the_home_worktree()); 3],
-        "main, then the two orchestrators"
+        worktrees, own,
+        "each runs in the home worktree named for it"
+    );
+    assert_eq!(
+        worktrees.len(),
+        std::collections::HashSet::<PathBuf>::from_iter(worktrees.iter().cloned()).len(),
+        "no two of them share a worktree"
     );
     for session_id in [&main, &first, &second] {
         assert!(world.is_served(session_id).await, "{session_id} runs");
@@ -305,8 +365,8 @@ async fn an_orchestrator_on_an_agent_without_project_home_main_is_refused() {
 }
 
 #[tokio::test]
-async fn starting_an_orchestrator_fast_forwards_the_home_worktree() {
-    // Given a running main on the home worktree, and the main branch moved on since
+async fn a_started_orchestrators_own_home_worktree_is_at_the_trunks_tip() {
+    // Given a running main on its home worktree, and the main branch moved on since
     let world = a_daemon_with_a_project();
     world.a_running_main().await;
     let moved_to = world.advance_origin_main();
@@ -314,7 +374,7 @@ async fn starting_an_orchestrator_fast_forwards_the_home_worktree() {
     // When a person starts an orchestrator
     let orchestrator = world.a_running_orchestrator().await;
 
-    // Then the home worktree it runs on is at the main branch's new tip
+    // Then the home worktree it alone runs on is at the main branch's new tip
     assert_eq!(
         git(&world.worktree_of(&orchestrator), &["rev-parse", "HEAD"]),
         moved_to
@@ -401,4 +461,70 @@ async fn a_session_that_is_not_an_orchestrator_watches_no_trunk_when_it_starts_o
     world.stop(&session).await;
     world.a_person_resumes(&session).await;
     assert_eq!(world.the_watched_trunks(), Vec::<String>::new());
+}
+
+// ── a session's own home worktree: migration and removal ─────────────────────────────────────
+
+#[tokio::test]
+async fn a_resumed_orchestrator_placed_before_per_session_homes_migrates_to_its_own() {
+    // Given a stopped orchestrator whose records still name the project's shared home worktree —
+    // the state a session placed before sessions had their own home worktrees is in
+    let world = a_daemon_with_a_project();
+    let orchestrator = world.a_running_orchestrator().await;
+    world.stop(&orchestrator).await;
+    world.points_the_record_at_the_shared_home(&orchestrator);
+
+    // When a person resumes it
+    world.a_person_resumes(&orchestrator).await;
+
+    // Then it runs in its own home worktree at the trunk, detached, and its records name it
+    let worktree = world.worktree_of(&orchestrator);
+    assert_eq!(
+        canonical(&worktree),
+        canonical(&world.the_session_home_worktree(&orchestrator)),
+        "the orchestrator runs in the home worktree named for it"
+    );
+    assert_eq!(git(&worktree, &["rev-parse", "HEAD"]), world.origin_main());
+    assert!(is_detached(&worktree), "on no branch");
+    let dir = world.home.data.path().join("sessions").join(&orchestrator);
+    let changeset = read_changeset(&dir).expect("the changeset reads");
+    assert_eq!(
+        changeset.worktree.as_deref(),
+        worktree.to_str(),
+        "the changeset records the worktree the daemon cut for it"
+    );
+}
+
+#[tokio::test]
+async fn deleting_a_project_home_session_removes_its_own_home_worktree_and_keeps_another_orchestrators(
+) {
+    // Given a project with a main and an orchestrator beside it, each in its own home worktree
+    let world = a_daemon_with_a_project();
+    let _main = world.a_running_main().await;
+    let orchestrator = world.a_running_orchestrator().await;
+    let other = world.a_running_orchestrator().await;
+    let orchestrators_worktree = world.worktree_of(&orchestrator);
+    let others_worktree = world.worktree_of(&other);
+
+    // When the project-home session of `orchestrator` is deleted
+    world
+        .home
+        .service
+        .delete_session(Request::direct(DeleteSessionRequest {
+            session_token: a_caller_token().to_string(),
+            session_id: orchestrator.clone(),
+        }))
+        .await
+        .expect("the session is deleted");
+
+    // Then its own home worktree is gone with it, and the other orchestrator's is not
+    assert_eq!(
+        (
+            orchestrators_worktree.exists(),
+            others_worktree.exists(),
+            world.is_served(&other).await,
+        ),
+        (false, true, true),
+        "one session's delete removes one session's home worktree"
+    );
 }

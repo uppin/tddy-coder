@@ -18,7 +18,7 @@ use std::time::Duration;
 
 use support::{
     a_host, a_host_running_claude_as, a_project, a_repo_with_origin, a_workspace_in,
-    current_os_user, git_stdout, session_started_by, Host, InProcessPeers, HOST_A, HOST_B,
+    current_os_user, git, git_stdout, session_started_by, Host, InProcessPeers, HOST_A, HOST_B,
     THIS_PROJECT,
 };
 use tddy_daemon_rpc::test_util::TestDaemon;
@@ -523,6 +523,95 @@ async fn a_session_started_by_an_orchestrator_records_it_before_its_agent_runs()
 }
 
 // ── the shared home worktree ────────────────────────────────────────────────────────────────
+
+/// A person starts an orchestrator of the project — placed as the start places one, in the
+/// project's home worktree area — and answers its session id.
+async fn an_orchestrator_started_by_a_person(
+    daemon: &TestDaemon,
+    credentials: &SignedTestCredentials,
+) -> String {
+    daemon
+        .start_session(Request::direct(StartSessionRequest {
+            session_token: credentials.user_token.clone(),
+            project_id: THIS_PROJECT.to_string(),
+            session_type: "claude-cli".to_string(),
+            model: TEST_MODEL.to_string(),
+            session_role: ORCHESTRATOR_ROLE.to_string(),
+            ..Default::default()
+        }))
+        .await
+        .expect("a person starts an orchestrator")
+        .into_inner()
+        .session_id
+}
+
+/// The worktree `session_id`'s record names, under `sessions`.
+fn worktree_of(sessions: &Path, session_id: &str) -> PathBuf {
+    let dir = tddy_core::session_lifecycle::unified_session_dir_path(sessions, session_id);
+    PathBuf::from(
+        tddy_core::read_session_metadata(&dir)
+            .expect("session metadata")
+            .repo_path
+            .expect("worktree"),
+    )
+}
+
+/// A commit lands on the project's trunk (`origin/main`); answers the new tip.
+fn a_commit_lands_on_the_trunk(repo: &Path, subject: &str) -> String {
+    git(repo, &["commit", "-q", "--allow-empty", "-m", subject]);
+    git(repo, &["push", "-q", "origin", "main"]);
+    git_stdout(repo, &["rev-parse", "main"])
+}
+
+/// The commit `worktree`'s `HEAD` is at.
+fn head_of(worktree: &Path) -> String {
+    git_stdout(worktree, &["rev-parse", "HEAD"])
+}
+
+#[tokio::test]
+async fn refreshing_one_orchestrators_home_leaves_another_orchestrators_where_it_was() {
+    // Given a project whose two orchestrators each run in their own home worktree, and a commit
+    // that landed on the trunk after both were cut. The host signs session tokens: an
+    // orchestrator is managed, and its agent's tool calls are authenticated with a credential
+    // the daemon minted.
+    let sessions = tempfile::tempdir().unwrap();
+    let repo = a_repo_with_origin();
+    write_projects(
+        &sessions.path().join("projects"),
+        &[a_project(THIS_PROJECT, repo.path())],
+    )
+    .unwrap();
+    let claude = AClaudeStub::new();
+    claude.serving_sessions_under(sessions.path());
+    let (host, credentials) =
+        signing_test_host_as(sessions.path().to_path_buf(), &current_os_user());
+    let agents = tddy_session_lifecycle::test_util::coding_agents_with_binaries(&[(
+        "claude",
+        &claude.binary(),
+    )]);
+    let daemon = TestDaemon::from_host(host.with_coding_agents(agents));
+    daemon.as_arc().install_sandbox_rpc_bridge();
+    let first = an_orchestrator_started_by_a_person(&daemon, &credentials).await;
+    let second = an_orchestrator_started_by_a_person(&daemon, &credentials).await;
+    let second_was_at = head_of(&worktree_of(sessions.path(), &second));
+    let tip = a_commit_lands_on_the_trunk(repo.path(), "landed");
+
+    // When the first orchestrator refreshes its home
+    let refreshed = calls_on(
+        &daemon,
+        &credentials.user_token,
+        &first,
+        "RefreshHome",
+        serde_json::json!({}),
+    )
+    .await
+    .expect("RefreshHome is served to an orchestrator");
+    assert!(!refreshed.is_error, "{}", refreshed.error_message);
+
+    // Then the first is at the new tip, and the second is where it was
+    assert_eq!(head_of(&worktree_of(sessions.path(), &first)), tip);
+    assert_eq!(head_of(&worktree_of(sessions.path(), &second)), second_was_at);
+}
 
 #[tokio::test]
 async fn a_git_tool_targeting_another_orchestrator_is_refused() {

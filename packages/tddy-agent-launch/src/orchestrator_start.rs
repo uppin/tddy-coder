@@ -1,9 +1,11 @@
 //! Orchestrator sessions on the start path: who may ask for the role, and where one is placed.
 //!
-//! An orchestrator is placed exactly as a project's main is — on the project's home worktree,
-//! fast-forwarded to the main branch ref, managed — by the same placement and the same refusals
-//! (`project_home_start_spec`); it differs from main in not being recorded as the project's main
-//! and in not being auto-stopped.
+//! An orchestrator is placed exactly as a project's main is — in its **own** home worktree, a
+//! detached checkout of the project at its trunk ref, cut by the start's provisioning, managed —
+//! by the same placement and the same refusals (`project_home_start_spec`); it differs from main
+//! in not being recorded as the project's main and in not being auto-stopped. A resumed home
+//! session still recording the project's shared home worktree migrates to its own
+//! (`settle_a_resumed_home_sessions_worktree`).
 //!
 //! Feature doc: docs/ft/daemon/1-WIP/PRD-2026-11-10-orchestrator-sessions.md
 
@@ -13,13 +15,14 @@ use tddy_daemon_kernel::daemon_identity::local_instance_id_for_config;
 use tddy_rpc::Status;
 use tddy_service::proto::session::StartSessionRequest;
 use tddy_session_split::split_ports::TokenBearer;
+use tddy_worktree_service::home_worktree::{ensure_session_home_worktree, home_worktree_path};
 
 use crate::harness_profile_request::{admit_a_requested_role, RoleRequester};
 use crate::launch_ports::LaunchSessions;
 use crate::project_home_start_spec::{
     on_home_worktree, refuse_a_type_main_cannot_run, refuse_what_an_orchestrator_cannot_honour,
 };
-use crate::svc_ensure_project_home::{fast_forward_home, home_worktree_for};
+use crate::svc_ensure_project_home::main_branch_ref_of;
 
 impl LaunchSessions {
     /// Admit the standing role `req` asks for, by who asks: the token's principal says whether it
@@ -59,10 +62,10 @@ impl LaunchSessions {
 
     /// `req` placed as an orchestrator of its project when it asks for the role, otherwise `req`
     /// unchanged. The spec is refused where an orchestrator could not honour it before anything is
-    /// created; the project's home worktree is cut if absent and fast-forwarded to its main branch
-    /// ref. A start naming another daemon is returned unplaced. `req` is the start after its
-    /// harness profile was applied, so a profile cannot swap the session type in after the type
-    /// check.
+    /// created; the start's provisioning cuts the session's own home worktree — a detached
+    /// checkout of the project at its trunk ref — as it cuts any other worktree. A start naming
+    /// another daemon is returned unplaced. `req` is the start after its harness profile was
+    /// applied, so a profile cannot swap the session type in after the type check.
     pub(crate) fn place_an_orchestrator(
         &self,
         req: StartSessionRequest,
@@ -70,8 +73,8 @@ impl LaunchSessions {
         if req.session_role.trim() != ORCHESTRATOR_ROLE {
             return Ok(req);
         }
-        // A start naming another daemon is that daemon's to place — it holds the project's home
-        // worktree it runs on — and is forwarded as it is.
+        // A start naming another daemon is that daemon's to place — it cuts the home worktree the
+        // session runs on — and is forwarded as it is.
         let target = req.daemon_instance_id.trim();
         if !target.is_empty() && target != local_instance_id_for_config(&self.config) {
             return Ok(req);
@@ -79,27 +82,31 @@ impl LaunchSessions {
         refuse_what_an_orchestrator_cannot_honour(&req)?;
         refuse_a_type_main_cannot_run(Some(&*self.coding_agents), &req)?;
         let os_user = self.os_user_of(&req.session_token)?;
-        let (projects_dir, project) = tddy_session_split::service_util::find_registered_project(
+        let (_, project) = tddy_session_split::service_util::find_registered_project(
             &self.tddy_data_dir,
             &os_user,
             req.project_id.trim(),
         )?;
-        let home = home_worktree_for(&projects_dir, &project)?;
-        let start = on_home_worktree(req, ORCHESTRATOR_ROLE, &project.project_id, &home);
+        let start = on_home_worktree(req, ORCHESTRATOR_ROLE, &project.project_id);
         self.refuse_a_claude_cli_start_up_front(&start)?;
-        fast_forward_home(&projects_dir, &home, &project)?;
         Ok(start)
     }
 
-    /// Fast-forward the home worktree of a stopped orchestrator about to resume, so it resumes
-    /// on the project's main branch ref as it starts on it. A session that is no orchestrator is
-    /// left as it is.
-    pub(crate) fn fast_forward_a_resumed_orchestrators_home(
+    /// Bring a resumed home session's (an orchestrator's or main's) worktree to its project's
+    /// trunk, and give the session its **own** home worktree when it still records the project's
+    /// shared one — the state a session placed before sessions had their own home worktrees is
+    /// in: a detached checkout of its own is ensured at the trunk, its changeset and record are
+    /// rewritten to name it, and it resumes there. A session with no such role is left as it is.
+    pub(crate) fn settle_a_resumed_home_sessions_worktree(
         &self,
         os_user: &str,
-        metadata: &tddy_core::SessionMetadata,
+        metadata: &mut tddy_core::SessionMetadata,
     ) -> Result<(), Status> {
-        if metadata.session_role.as_deref() != Some(ORCHESTRATOR_ROLE) {
+        if !metadata
+            .session_role
+            .as_deref()
+            .is_some_and(tddy_core::session_metadata::is_orchestrator_role)
+        {
             return Ok(());
         }
         let (projects_dir, project) = tddy_session_split::service_util::find_registered_project(
@@ -107,6 +114,56 @@ impl LaunchSessions {
             os_user,
             &metadata.project_id,
         )?;
+        let repo_root = tddy_session_split::service_util::project_repo_root(&project)?;
+        let worktrees_root = tddy_core::worktree_dir(&repo_root);
+        let placed_on_the_shared_home = metadata.repo_path.as_deref().map(std::path::Path::new)
+            == Some(home_worktree_path(&worktrees_root, &project.project_id).as_path());
+        if placed_on_the_shared_home {
+            let trunk = main_branch_ref_of(&projects_dir, &project)?;
+            let worktree = ensure_session_home_worktree(
+                &repo_root,
+                &worktrees_root,
+                &project.project_id,
+                &metadata.session_id,
+                &trunk,
+            )
+            .map_err(|error| {
+                Status::failed_precondition(format!("the session's home worktree: {error}"))
+            })?;
+            let sessions_base = tddy_daemon_kernel::user_paths::sessions_base_for_user(
+                os_user,
+                Some(&self.tddy_data_dir),
+            )
+            .ok_or_else(|| Status::internal("could not resolve sessions path"))?;
+            // The records are rewritten before the resume reads them: the agent spawns where the
+            // records now name, and a close of this session later removes what they name.
+            let session_dir = unified_session_dir_path(&sessions_base, &metadata.session_id);
+            let mut changeset = tddy_core::read_changeset(&session_dir).map_err(|e| {
+                Status::internal(format!("the session's changeset cannot be read: {e}"))
+            })?;
+            let recorded = worktree.to_string_lossy().into_owned();
+            changeset.worktree = Some(recorded.clone());
+            changeset.repo_path = Some(recorded.clone());
+            tddy_core::write_changeset(&session_dir, &changeset).map_err(|e| {
+                Status::internal(format!(
+                    "recording the session's own home worktree in its changeset failed: {e}"
+                ))
+            })?;
+            metadata.repo_path = Some(recorded);
+            tddy_core::session_metadata::write_session_metadata(&session_dir, metadata).map_err(
+                |e| {
+                    Status::internal(format!(
+                        "recording the session's own home worktree in its record failed: {e}"
+                    ))
+                },
+            )?;
+            log::info!(
+                "Resume: orchestrator {} migrated from the project's shared home worktree to its \
+                 own at {}",
+                metadata.session_id,
+                worktree.display()
+            );
+        }
         let home = metadata
             .repo_path
             .as_deref()
@@ -114,7 +171,7 @@ impl LaunchSessions {
             .ok_or_else(|| {
                 Status::failed_precondition("the orchestrator has no worktree to resume in")
             })?;
-        fast_forward_home(&projects_dir, &home, &project)
+        crate::svc_ensure_project_home::fast_forward_home(&projects_dir, &home, &project)
     }
 
     /// The OS user the token's login maps to.

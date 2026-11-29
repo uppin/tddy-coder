@@ -163,6 +163,7 @@ pub(crate) async fn start_cli_harness_session(
         &*fs,
         &CliWorktreeStart {
             session_type: kind.name,
+            session_role: role.name,
             cut_label: "start_cli_harness_session: create worktree",
             session_id,
             session_dir: &session_dir,

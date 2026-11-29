@@ -223,9 +223,9 @@ impl World {
             .unwrap_or_else(|| panic!("{} is not listed: {listing}", worktree.display()))
     }
 
-    /// The project's home worktree on host-a, made as `EnsureProjectHomeSession` makes it: the one
-    /// checkout main and every orchestrator of the project share, whatever worktree the calling
-    /// session records as its own.
+    /// The project's legacy shared home worktree on host-a, made as `EnsureProjectHomeSession`
+    /// made it before sessions had their own: the checkout main and every orchestrator of the
+    /// project shared, whatever worktree the calling session records as its own.
     fn the_projects_home_worktree(&self) -> std::path::PathBuf {
         let main_checkout = main_checkout_of(&self.a.worktree_of(&self.on_a));
         tddy_worktree_service::home_worktree::ensure_home_worktree(
@@ -352,6 +352,41 @@ async fn delete_worktree_refuses_the_home_worktree() {
     // Then it is refused as the home worktree, naming its path, and stays
     assert_refused_saying(&refused, &["home worktree", &path]);
     assert!(home_worktree.is_dir(), "the home worktree was removed");
+}
+
+#[tokio::test]
+async fn delete_worktree_refuses_a_per_session_home_worktree_of_the_project() {
+    // Given a home worktree another session of the project owns — cut detached at the trunk
+    // under the project's per-session home area, as a project-home or orchestrator session's
+    // own home worktree is
+    let world = a_world().await;
+    let main_checkout = main_checkout_of(&world.a.worktree_of(&world.on_a));
+    let homes = tddy_core::worktree_dir(&main_checkout)
+        .join(THIS_PROJECT)
+        .join("homes");
+    std::fs::create_dir_all(&homes).unwrap();
+    let session_home = homes.join("another-orchestrator");
+    git(
+        &main_checkout,
+        &[
+            "worktree",
+            "add",
+            "--detach",
+            session_home.to_str().unwrap(),
+            "origin/main",
+        ],
+    );
+    let path = world.listed_path_for(&session_home).await;
+
+    // When the home session deletes it
+    let refused = world.home_acts_on("DeleteWorktree", &path).await;
+
+    // Then it is refused as a home worktree of the project, naming its path, and stays
+    assert_refused_saying(&refused, &["home worktree", &path]);
+    assert!(
+        session_home.is_dir(),
+        "the session's home worktree was removed"
+    );
 }
 
 #[tokio::test]
