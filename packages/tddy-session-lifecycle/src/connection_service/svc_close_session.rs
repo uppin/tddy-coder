@@ -42,6 +42,9 @@ pub(super) struct CloseContext {
     pub session_token: String,
     pub session_id: String,
     pub session_dir: PathBuf,
+    /// The sessions tree `session_dir` sits in, under which every other session of this user
+    /// lives — what a close reads to tell whose worktree is whose.
+    pub sessions_base: PathBuf,
     pub metadata: SessionMetadata,
 }
 
@@ -126,6 +129,7 @@ impl DaemonSessionHost {
             session_token: session_token.to_string(),
             session_id: session_id.to_string(),
             session_dir,
+            sessions_base,
             metadata,
         })
     }

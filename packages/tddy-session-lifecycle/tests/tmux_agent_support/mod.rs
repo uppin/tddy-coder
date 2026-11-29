@@ -277,6 +277,27 @@ impl TmuxAgentDaemon {
         (session_id, name)
     }
 
+    /// A tmux-run session whose agent runs in `worktree` — a checkout the daemon did not cut for
+    /// it: the start was handed it as its `repo_path`, the way a session started on another
+    /// session's worktree or on a project's home worktree runs. Answers its id and tmux session.
+    pub async fn a_running_tmux_session_in(&self, worktree: &Path) -> (String, String) {
+        let request = StartSessionRequest {
+            repo_path: worktree.to_string_lossy().into_owned(),
+            ..a_claude_cli_start_request(true, false)
+        };
+        let session_id = self
+            .host
+            .start_session(Request::direct(request))
+            .await
+            .expect("StartSession with a client-supplied repo_path must succeed")
+            .into_inner()
+            .session_id;
+        let name = self.tmux_session_of(&session_id);
+        self.until_the_agent_ran_in_tmux_session(&self.tmux, &name)
+            .await;
+        (session_id, name)
+    }
+
     pub async fn deletes(&self, session_id: &str) {
         self.host
             .delete_session(Request::direct(DeleteSessionRequest {
