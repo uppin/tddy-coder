@@ -144,7 +144,8 @@ it("shows how many commits a planned PR is behind its base branch", () => {
   });
 
   // Then
-  prStackScreenPage.baseBehind("n2").should("contain.text", "3").and("contain.text", ROOT_BRANCH);
+  // The chip is compact ("3 behind"); the base the daemon compared against is its tooltip.
+  prStackScreenPage.baseBehind("n2").should("have.text", "3 behind").and("have.attr", "title").and("include", ROOT_BRANCH);
 });
 
 it("shows a conflict badge when the branch cannot be merged with its base", () => {
@@ -206,7 +207,7 @@ it("shows an in-sync badge when the branch contains every commit on its base", (
   });
 
   // Then
-  prStackScreenPage.baseInSync("n2").should("contain.text", ROOT_BRANCH);
+  prStackScreenPage.baseInSync("n2").should("have.text", "in sync").and("have.attr", "title").and("include", ROOT_BRANCH);
 });
 
 it("reports a conflict even when the branch is not behind its base", () => {
@@ -324,7 +325,7 @@ it("names the base the daemon compared against rather than the one the row plans
   });
 
   // Then
-  prStackScreenPage.baseBehind("n2").should("contain.text", "origin/release");
+  prStackScreenPage.baseBehind("n2").should("have.attr", "title").and("include", "origin/release");
 });
 
 // ---------------------------------------------------------------------------

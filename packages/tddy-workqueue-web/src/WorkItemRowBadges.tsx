@@ -66,7 +66,7 @@ export function WorkItemRowBadges({
       {prUnavailable && (
         <span
           data-testid={`work-item-pr-unavailable-${node.itemId}`}
-          title={unavailableReason ? `PR status unavailable: ${unavailableReason}` : "PR status unavailable"}
+          title={unavailableReason || "PR status unavailable"}
           aria-label="PR status unavailable"
           className={INDICATOR_CLASS}
         >
@@ -112,7 +112,7 @@ export function WorkItemRowBadges({
       {baseSync.kind === "unavailable" && (
         <span
           data-testid={`work-item-base-sync-unavailable-${node.itemId}`}
-          title={baseSync.reason ? `base status unavailable: ${baseSync.reason}` : "base status unavailable"}
+          title={baseSync.reason || "base status unavailable"}
           aria-label="base status unavailable"
           className={INDICATOR_CLASS}
         >
