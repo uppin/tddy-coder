@@ -28,7 +28,7 @@ use tddy_service::proto::session::{
     StartSessionRequest,
 };
 use tddy_testing_commons::wait::{a_capture_showing, PTY_STUB_OUTPUT};
-use tddy_worktree_service::home_worktree::{ensure_home_worktree, home_worktree_path};
+use tddy_worktree_service::home_worktree::ensure_home_worktree;
 
 const ORCHESTRATOR_ROLE: &str = "orchestrator";
 
@@ -85,13 +85,6 @@ impl World {
         self.a_person_starts(an_orchestrator_start())
             .await
             .expect("a person starts an orchestrator")
-    }
-
-    /// Where the project's **shared** home worktree is — the one checkout main and every
-    /// orchestrator were placed on before each had its own: the legacy path a session placed
-    /// earlier still records.
-    fn the_shared_home_worktree(&self) -> PathBuf {
-        home_worktree_path(&tddy_core::worktree_dir(self.repo.path()), PROJECT_ID)
     }
 
     /// Where the project keeps a session's own home worktree: a detached checkout at the trunk,

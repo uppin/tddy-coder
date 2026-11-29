@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use async_trait::async_trait;
+use tddy_fs::Fs as _;
 use tddy_core::orchestration_mark::OrchestrationMark;
 use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_rpc::Request;
@@ -140,12 +141,14 @@ impl ProjectHomeLifecyclePort for DaemonProjectHome {
         let homes = home_worktree::session_home_worktrees_root(&worktrees_root, project_id);
         let same = |candidate: &Path| {
             path == candidate
-                || std::fs::canonicalize(path)
+                || tddy_fs::DiskFs
+                    .canonicalize(path)
                     .ok()
                     .is_some_and(|resolved| resolved == candidate)
         };
         let under_homes = path.starts_with(&homes)
-            || std::fs::canonicalize(path)
+            || tddy_fs::DiskFs
+                .canonicalize(path)
                 .map(|resolved| resolved.starts_with(&homes))
                 .unwrap_or(false);
         Ok(same(&shared) || under_homes)

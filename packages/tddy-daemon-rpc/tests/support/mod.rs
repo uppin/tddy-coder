@@ -649,11 +649,6 @@ impl Host {
         )
     }
 
-    /// The repository [`THIS_PROJECT`] is registered against.
-    pub fn this_projects_repo(&self) -> &Path {
-        self._repos.0.path()
-    }
-
     pub fn make_project_home(&self, session_id: &str) {
         let dir = tddy_core::session_lifecycle::unified_session_dir_path(
             self.sessions.path(),

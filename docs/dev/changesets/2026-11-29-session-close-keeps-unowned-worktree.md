@@ -75,3 +75,10 @@ None — this lands on its own. It reuses `home_worktree.rs`'s detached-at-trunk
   orchestrator sessions 10, `tddy-tool-engine` lib 79 + lifecycle tools 25,
   `tddy-worktree-service` lib 34 + base freshness 4. Clippy `-D warnings` clean over all seven
   packages.
+- Three CI-found follow-ups, closed in the same PR: the Telegram delete fixture now writes the
+  changeset a delete's worktree removal acts on; the replace-edge test whose premise was the
+  shared home (a diverged home refusing a replace) is replaced by the per-session guarantee — a
+  replace succeeds beside an outgoing main whose own worktree holds a commit, and that worktree is
+  left standing; the `DeleteWorktree` guard canonicalizes through the `Fs` port, not `std::fs`
+  (`fs_port` green locally; the Telegram and replace-edge suites and the all-targets lint are
+  CI's to confirm — this host's disk could not hold another full local cycle).
