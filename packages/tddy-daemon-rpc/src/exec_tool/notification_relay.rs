@@ -28,7 +28,9 @@ use async_trait::async_trait;
 use tddy_core::session_lifecycle::{unified_session_dir_path, validate_session_id_segment};
 use tddy_daemon_auth::SessionTokens;
 use tddy_daemon_kernel::config::DaemonConfig;
-use tddy_daemon_kernel::daemon_identity::local_instance_id_for_config;
+use tddy_daemon_kernel::daemon_identity::{
+    local_base_instance_id_for_config, local_instance_id_for_config,
+};
 use tddy_github::{GitHubUser, TokenPrincipal};
 use tddy_rpc::{Request, RequestTransport, Status};
 use tddy_service::proto::exec_tools::{ExecuteToolRequest, ExecuteToolResponse};
@@ -146,6 +148,10 @@ impl RelayPorts for DaemonRelayPorts {
         local_instance_id_for_config(&self.config)
     }
 
+    fn local_base_instance_id(&self) -> String {
+        local_base_instance_id_for_config(&self.config)
+    }
+
     fn github_user_of(&self, os_user: &str) -> Option<String> {
         self.config
             .users
@@ -158,6 +164,20 @@ impl RelayPorts for DaemonRelayPorts {
     }
 
     async fn relay(&self, host: &str, request: &RelayRequest) -> Result<RelayAck, String> {
+        // The recorded host id — a durable id a spawn wrote, on a daemon that mints its routing id
+        // per run — resolved to the id the host's current run answers under, so the call is
+        // addressed and *named* alike where the peer looks for it. An id the roster answers neither
+        // way is sent as recorded: the relay retries, and a peer that rejoins under a row that
+        // answers for the recorded id takes the batch then.
+        let host = &self
+            .credentials
+            .routing
+            .eligible_daemon_source()
+            .routing_instance_id_of(&tddy_host_service::multi_host::DaemonInstanceId(
+                host.to_string(),
+            ))
+            .map(|routed| routed.0)
+            .unwrap_or_else(|| host.to_string());
         let answer = self
             .credentials
             .call(

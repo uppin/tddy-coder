@@ -14,7 +14,7 @@ use tddy_daemon_kernel::daemon_identity::local_instance_id_for_config;
 use tddy_daemon_kernel::peer_forwarding::{classify_peer_route, CommonRoom, PeerRoute};
 use tddy_rpc::Status;
 
-use crate::multi_host::EligibleDaemonSource;
+use crate::multi_host::{DaemonInstanceId, EligibleDaemonSource};
 
 /// This daemon's routing identity, the peers it may route to, and the common-room slot a forward
 /// travels through.
@@ -103,12 +103,15 @@ impl PeerRouting {
     /// is refused.
     pub fn classify_daemon_route(&self, requested_daemon: &str) -> Result<PeerRoute, Status> {
         let local_id = local_instance_id_for_config(&self.config);
-        classify_peer_route(&local_id, requested_daemon, &self.eligible_instance_ids()).map_err(
-            |msg| {
-                log::info!("daemon routing rejected: {msg}");
-                Status::failed_precondition(msg)
-            },
+        classify_peer_route(
+            &local_id,
+            &self.addressed_as(requested_daemon),
+            &self.eligible_instance_ids(),
         )
+        .map_err(|msg| {
+            log::info!("daemon routing rejected: {msg}");
+            Status::failed_precondition(msg)
+        })
     }
 
     /// Route a session-scoped RPC by the daemon its `daemon_instance_id` addresses, before any
@@ -133,7 +136,7 @@ impl PeerRouting {
         }
         let route = classify_peer_route(
             &local_instance_id_for_config(&self.config),
-            requested_daemon,
+            &self.addressed_as(requested_daemon),
             &self.eligible_instance_ids(),
         )
         .map_err(|msg| {
@@ -146,6 +149,33 @@ impl PeerRouting {
         // makes, and would double up wherever the caller logs its own. Each caller that actually
         // forwards logs it at the point it does.
         Ok(route)
+    }
+
+    /// The id a request naming `requested` is classified under: the id itself when the roster
+    /// lists it, else the routing id the live host filed under it answers on.
+    ///
+    /// A record that outlives a process — a child's changeset naming its orchestrator's host above
+    /// all — holds the **durable** id (`tddy_daemon_kernel::daemon_identity::
+    /// local_base_instance_id_for_config`), while a call is
+    /// addressed at the **routing** id the host's current run answers under
+    /// (`local_instance_id_for_config`, suffixed when the config mints one per run). The roster
+    /// knows both spellings, so a call addressed by the durable one still reaches the host that
+    /// owns it — the message a child sent its orchestrator arrives after the orchestrator's daemon
+    /// restarted, rather than dying as "unknown or not connected daemon_instance_id" forever. An
+    /// id the roster answers neither way is kept as asked, so the refusal names what was asked for.
+    fn addressed_as(&self, requested_daemon: &str) -> String {
+        let requested = requested_daemon.trim();
+        if self
+            .eligible_instance_ids()
+            .iter()
+            .any(|id| id == requested)
+        {
+            return requested.to_string();
+        }
+        self.eligible_daemon_source
+            .routing_instance_id_of(&DaemonInstanceId(requested.to_string()))
+            .map(|routed| routed.0)
+            .unwrap_or_else(|| requested.to_string())
     }
 
     /// The common room a forward for `rpc_name` travels through, or a precondition failure without

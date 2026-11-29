@@ -283,7 +283,11 @@ impl DaemonSessionMessages {
         let orchestrator_host = changeset
             .and_then(|changeset| changeset.orchestrator_daemon_instance_id)
             .map(|host| host.trim().to_string())
-            .filter(|host| !host.is_empty() && *host != self.peers.local_id);
+            .filter(|host| {
+                !host.is_empty()
+                    && *host != self.peers.local_id
+                    && *host != self.peers.local_base_id
+            });
         let main_session = projects_path_for_user(&self.os_user, Some(&self.tddy_data_dir))
             .and_then(|projects_dir| {
                 tddy_projects::project_storage::find_project(&projects_dir, &caller.project_id).ok()
@@ -334,6 +338,10 @@ impl ExecToolRpcHandler {
                 local_id: tddy_daemon_kernel::daemon_identity::local_instance_id_for_config(
                     &self.config,
                 ),
+                local_base_id:
+                    tddy_daemon_kernel::daemon_identity::local_base_instance_id_for_config(
+                        &self.config,
+                    ),
                 session_token: req.session_token.clone(),
             },
         };

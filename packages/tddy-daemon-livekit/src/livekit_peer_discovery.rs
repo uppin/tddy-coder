@@ -1826,6 +1826,52 @@ mod tests {
     }
 
     #[test]
+    fn the_source_resolves_a_peers_durable_host_id_to_the_routing_id_it_answers_under() {
+        // Given a source whose roster pairs every peer's durable host id with the routing id it
+        // answers under: a restarted daemon is filed under both, and a record that outlives the
+        // restart holds the durable one
+        let registry = Arc::new(CommonRoomPeerRegistry::new());
+        registry.apply_snapshot(HashMap::from([(
+            "host-a-1795584871480".to_string(),
+            PeerDaemon {
+                advertisement: DaemonAdvertisement {
+                    instance_id: "host-a-1795584871480".to_string(),
+                    label: "host-a (this daemon)".to_string(),
+                    repos_base_path: String::new(),
+                    max_attachment_bytes: 0,
+                    sandboxed_codebase: None,
+                    signing_key_id: String::new(),
+                    signing_public_key: String::new(),
+                },
+                host_id: "host-a".to_string(),
+            },
+        )]));
+        let mut config = a_daemon_whose_common_room_is(true);
+        config.daemon_instance_id = Some("host-b".to_string());
+        let source = LiveKitEligibleDaemonSource::new(
+            Arc::new(config),
+            Arc::clone(&registry),
+            Arc::new(tokio::sync::RwLock::new(None)),
+        );
+
+        // When the durable id a record holds is resolved to the id to address, and a host nobody
+        // is filed under is resolved too
+        let resolved = (
+            source.routing_instance_id_of(&DaemonInstanceId("host-a".to_string())),
+            source.routing_instance_id_of(&DaemonInstanceId("host-nowhere".to_string())),
+        );
+
+        // Then the restarted peer's current routing id comes back, and the stranger finds none
+        assert_eq!(
+            resolved,
+            (
+                Some(DaemonInstanceId("host-a-1795584871480".to_string())),
+                Option::<DaemonInstanceId>::None
+            )
+        );
+    }
+
+    #[test]
     fn the_registry_answers_for_the_signing_key_a_peer_in_the_room_advertised() {
         // Given a registry whose latest room snapshot holds a peer advertising a signing key
         let registry = CommonRoomPeerRegistry::new();

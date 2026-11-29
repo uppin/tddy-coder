@@ -31,6 +31,9 @@ pub(super) struct RecipientHosts {
     pub(super) routing: PeerRouting,
     /// This host, as the roster names it.
     pub(super) local_id: String,
+    /// This host, by the id that survives this process — what a spawn records as the
+    /// orchestrator's host on a daemon that mints its routing id per run.
+    pub(super) local_base_id: String,
     /// The caller's token: what another host is asked for its sessions with.
     pub(super) session_token: String,
 }

@@ -52,6 +52,10 @@ impl RelayPorts for FakePorts {
         THIS_HOST.to_string()
     }
 
+    fn local_base_instance_id(&self) -> String {
+        THIS_HOST.to_string()
+    }
+
     fn github_user_of(&self, os_user: &str) -> Option<String> {
         Some(format!("gh-{os_user}"))
     }
