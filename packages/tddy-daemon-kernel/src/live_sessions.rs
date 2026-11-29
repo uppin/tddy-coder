@@ -44,6 +44,11 @@ impl LiveSessions {
         self.ids.extend(other.ids);
         self
     }
+
+    /// The live session ids, in no order.
+    pub fn ids(&self) -> impl Iterator<Item = &str> {
+        self.ids.iter().map(String::as_str)
+    }
 }
 
 /// What a daemon-side surface that is handed the daemon's processes — the Telegram controller —

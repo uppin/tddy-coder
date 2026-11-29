@@ -18,6 +18,8 @@ use crate::worktree_source::{session_worktree_source, WorktreeSource};
 pub(crate) struct CliWorktreeStart<'a> {
     /// The session type being started, named in refusals and logs.
     pub session_type: &'static str,
+    /// The standing role the start carries (`project-home`, `orchestrator`, or none).
+    pub session_role: &'a str,
     /// Names the worktree cut in the error a failure of it reports.
     pub cut_label: &'static str,
     pub session_id: &'a str,
@@ -61,6 +63,13 @@ pub(crate) async fn provision_cli_worktree(
     progress: &AttachmentProgressSink,
 ) -> Result<CliWorktree, Status> {
     let session_type = start.session_type;
+    // A project-home or orchestrator session is placed in its own home worktree — a detached
+    // checkout of the project's repository at its trunk, cut for this session alone — never on the
+    // project's shared home, which one session's close or delete must not be able to remove under
+    // the others (`docs/dev/1-WIP/2026-11-29-session-close-keeps-unowned-worktree.md`).
+    if tddy_core::session_metadata::is_orchestrator_role(start.session_role) {
+        return cut_session_home_worktree(start, progress).await;
+    }
     match session_worktree_source(start.repo_path, start.project_id) {
         WorktreeSource::Project(pid) => {
             if pid.is_empty() {
@@ -140,6 +149,80 @@ pub(crate) async fn provision_cli_worktree(
             })
         }
     }
+}
+
+/// A project-home or orchestrator session's own home worktree: a detached checkout of its
+/// project's repository at the project's trunk ref, cut for this session alone under
+/// `<repo>/.worktrees/<project_id>/homes/<session_id>`, and recorded in the changeset the way
+/// every daemon cut records itself — so a close removes it when nothing else works in it
+/// (`records_its_own_worktree`), and a delete removes it with the session.
+async fn cut_session_home_worktree(
+    start: &CliWorktreeStart<'_>,
+    progress: &AttachmentProgressSink,
+) -> Result<CliWorktree, Status> {
+    let session_type = start.session_type;
+    if start.project_id.trim().is_empty() {
+        return Err(Status::invalid_argument(format!(
+            "project_id is required for {session_type} sessions"
+        )));
+    }
+    let (projects_dir, project) = tddy_session_split::service_util::find_registered_project(
+        start.tddy_data_dir,
+        start.os_user,
+        start.project_id,
+    )?;
+    let repo_root = tddy_session_split::service_util::project_repo_root(&project)?;
+    let trunk = tddy_projects::project_storage::effective_integration_base_ref_for_project(
+        &projects_dir,
+        &project.project_id,
+    )
+    .map_err(|e| {
+        Status::failed_precondition(format!(
+            "resolving the main branch ref of project {}: {e}",
+            project.project_id
+        ))
+    })?;
+    progress.begin_phase(StartStep::Worktree);
+    let worktree = {
+        let repo_root = repo_root.clone();
+        let project_id = project.project_id.clone();
+        let session_id = start.session_id.to_string();
+        let trunk = trunk.clone();
+        tokio::task::spawn_blocking(move || {
+            tddy_worktree_service::home_worktree::ensure_session_home_worktree(
+                &repo_root,
+                &tddy_core::worktree_dir(&repo_root),
+                &project_id,
+                &session_id,
+                &trunk,
+            )
+        })
+        .await
+        .map_err(|e| Status::internal(format!("the home worktree was not cut: {e}")))?
+        .map_err(|error| Status::failed_precondition(format!("home worktree: {error}")))?
+    };
+    // The cut is recorded the way `setup_worktree_for_session` records one — its worktree and
+    // checkout, no branch of its own: the home worktree is detached.
+    let mut changeset = tddy_core::read_changeset(start.session_dir)
+        .map_err(|e| Status::internal(format!("reading the start's changeset failed: {e}")))?;
+    let recorded = worktree.to_string_lossy().into_owned();
+    changeset.worktree = Some(recorded.clone());
+    changeset.repo_path = Some(recorded.clone());
+    tddy_core::write_changeset(start.session_dir, &changeset).map_err(|e| {
+        Status::internal(format!(
+            "recording the home worktree in the changeset failed: {e}"
+        ))
+    })?;
+    // Detached, the worktree is on no branch: the start's progress names the trunk ref it was
+    // cut at, and the commit it was cut from.
+    let base = tddy_worktree_service::base_freshness::CutBase::of_worktree(&worktree)
+        .map_err(|e| Status::internal(format!("reading the cut's base commit failed: {e}")))?;
+    progress.worktree_ready(&trunk, &recorded, &base);
+    progress.end_phase(StartStep::Worktree);
+    Ok(CliWorktree {
+        path: worktree,
+        project: Some(project),
+    })
 }
 
 async fn cut_worktree(
@@ -544,6 +627,7 @@ mod remote_cut_tests {
         let workspace = a_workspace();
         let start = CliWorktreeStart {
             session_type: "claude-cli",
+            session_role: "",
             cut_label: "cut the session worktree",
             session_id: SESSION,
             session_dir: session_dir.path(),
@@ -614,6 +698,7 @@ mod remote_cut_tests {
         let workspace = a_workspace();
         let start = CliWorktreeStart {
             session_type: "claude-cli",
+            session_role: "",
             cut_label: "cut the session worktree",
             session_id: SESSION,
             session_dir: session_dir.path(),
@@ -695,6 +780,7 @@ mod remote_cut_tests {
         });
         let start = CliWorktreeStart {
             session_type: "claude-cli",
+            session_role: "",
             cut_label: "cut the session worktree",
             session_id: SESSION,
             session_dir: session_dir.path(),
@@ -749,6 +835,7 @@ mod remote_cut_tests {
         let workspace = a_workspace();
         let start = CliWorktreeStart {
             session_type: "claude-cli",
+            session_role: "",
             cut_label: "cut the session worktree",
             session_id: SESSION,
             session_dir: session_dir.path(),
@@ -819,6 +906,7 @@ mod remote_cut_tests {
         let workspace = a_workspace();
         let start = CliWorktreeStart {
             session_type: "claude-cli",
+            session_role: "",
             cut_label: "cut the session worktree",
             session_id: SESSION,
             session_dir: session_dir.path(),
@@ -892,6 +980,7 @@ mod provision_tests {
         fn a_start<'a>(&'a self, project_id: &'a str, repo_path: &'a str) -> CliWorktreeStart<'a> {
             CliWorktreeStart {
                 session_type: "claude-cli",
+                session_role: "",
                 cut_label: "cut the session worktree",
                 session_id: "01a1f24f-7302-7521-b951-e380ae501dd5",
                 session_dir: self.session_dir.path(),

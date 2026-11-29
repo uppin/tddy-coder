@@ -8,8 +8,6 @@
 //!
 //! Feature doc: docs/ft/daemon/project-concept.md § Project-home session.
 
-use std::path::Path;
-
 use tddy_coding_agent_specs::Capability;
 use tddy_rpc::Status;
 use tddy_service::proto::session::StartSessionRequest;
@@ -115,18 +113,19 @@ pub(crate) fn refuse_a_type_main_cannot_run(
     )))
 }
 
-/// `spec` placed as `project_id`'s `role` session (main's `project-home`, or `orchestrator`) on
-/// `home_worktree`: managed, with that role, on no branch and on this host. Everything else the spec chose (model, account, agent,
-/// permission mode, initial prompt, specialized agents, semantic index, …) is kept.
+/// `spec` placed as `project_id`'s `role` session (main's `project-home`, or `orchestrator`): managed, with that role, on
+/// this host with no checkout of its own named yet — the start's provisioning cuts the session's
+/// **own** home worktree, a detached checkout of the project at its trunk ref
+/// (`cut_session_home_worktree`). Everything else the spec chose (model, account,
+/// agent, permission mode, initial prompt, specialized agents, semantic index, …) is kept.
 pub(crate) fn on_home_worktree(
     spec: StartSessionRequest,
     role: &str,
     project_id: &str,
-    home_worktree: &Path,
 ) -> StartSessionRequest {
     StartSessionRequest {
         project_id: project_id.to_string(),
-        repo_path: home_worktree.to_string_lossy().into_owned(),
+        repo_path: String::new(),
         managed_codebase: true,
         session_role: role.to_string(),
         daemon_instance_id: String::new(),

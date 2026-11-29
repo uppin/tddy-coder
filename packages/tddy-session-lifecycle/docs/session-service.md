@@ -257,14 +257,20 @@ cannot be read is `INTERNAL`.
 | File (`connection_service/svc_close_session/`) | Holds |
 |---|---|
 | `../svc_close_session.rs` | the two handlers, `CloseContext`, the local force removal and the forwarded `CloseSession` |
-| `close_plan.rs` | `ClosePlan`, `PlannedWorktree`, `Removal`; the session's own worktree (here or on its target), the codebase half (asked here for a jailed codebase, forwarded otherwise), `fingerprint_of` |
+| `close_plan.rs` | `ClosePlan`, `PlannedWorktree`, `Removal`; the session's own worktree — only one the changeset records as the daemon's cut for this session, and only while no other live session records it as its own — here or on its target, the codebase half (asked here for a jailed codebase, forwarded otherwise), `fingerprint_of` |
 | `worktree_reads.rs` | reading one worktree: recorded base and branch, local and target branch, loss → wire view |
 | `conversation_worktrees.rs` | every clone-placed conversation worktree under the session's own |
 | `close_tabs.rs` | ending the main, the tabs and the conversations, the survivor checks, the tabs a close lists; `impl SessionTabEnding` (what `DeleteSession` ends through) |
 | `close_task.rs` (`steps.rs`, `codebase.rs`) | the task: check, terminate, re-check, remove, record; streaming a step; closing the codebase half |
 | `closes_in_flight.rs` | `SessionCloses`: one running close per session, released on drop |
 
-**The plan.** Every worktree is read for what removing it would lose (`worktree_loss`), or carries
+**The plan.** A session owns a worktree when its changeset records it as the one the daemon cut for
+it (`tddy_session_activity::session_deletion::records_its_own_worktree`): a session started against
+a client-supplied `repo_path` — an arbitrary checkout, or another session's or a project's home
+worktree — owns none, and a changeset that cannot be read owns none either. Nor is a worktree
+planned while another session this daemon holds a live agent for records it as its own checkout
+(`LiveSessions::ids` over the user's session records; the closing session never counts). Every
+worktree is read for what removing it would lose (`worktree_loss`), or carries
 why it could not be read. Presence is read with its error: a path that cannot be looked at is
 unreadable, never gone (`worktrees::path_is_present`, `target_worktrees::target_path_is_present`),
 and `Removal::Local`/`Removal::Target` carry whether the plan found the worktree there. A

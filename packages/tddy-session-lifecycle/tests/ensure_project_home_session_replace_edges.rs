@@ -1,8 +1,8 @@
 //! Acceptance: the edges of `EnsureProjectHomeSession` around an existing main — a replace the
 //! start refuses (recipe, caller-chosen id, provider account), a recorded main this daemon no
-//! longer serves, a home worktree that cannot be fast-forwarded, a stopped main with no worktree
-//! recorded, an ensure addressed to a daemon this one does not know, and a main whose id cannot be
-//! recorded on the project.
+//! longer serves, a replace beside an outgoing main whose own worktree holds a commit, a stopped
+//! main with no worktree recorded, an ensure addressed to a daemon this one does not know, and a
+//! main whose id cannot be recorded on the project.
 //!
 //! Feature doc: docs/ft/daemon/project-concept.md § Project-home session.
 
@@ -52,8 +52,8 @@ impl World {
             .map(|r| r.into_inner())
     }
 
-    /// Commit on `session_id`'s home worktree, so it no longer fast-forwards to the main ref once
-    /// that moves on.
+    /// Commit on `session_id`'s home worktree — a commit of main's own, which a refresh's
+    /// fast-forward refuses to run over.
     fn commit_on_the_home_worktree_of(&self, session_id: &str) {
         git(
             &self.home_worktree_of(session_id),
@@ -192,29 +192,35 @@ async fn replacing_a_recorded_main_this_daemon_no_longer_serves_starts_and_recor
 }
 
 #[tokio::test]
-async fn a_replace_whose_home_worktree_cannot_fast_forward_is_refused_and_leaves_the_running_main()
-{
-    // Given a running main whose home worktree has a commit of its own, and a main branch that
-    // moved on since
+async fn a_replace_succeeds_even_when_the_outgoing_mains_own_worktree_holds_a_commit() {
+    // Given a running main whose own home worktree has a commit of its own, and a main branch
+    // that moved on since — nothing shared stands between them any more
     let world = a_daemon_with_a_project();
     let old = world.a_running_main().await;
     world.commit_on_the_home_worktree_of(&old.session_id);
     world.advance_origin_main();
 
     // When main is set up again
-    let refusal = world
+    let replaced = world
         .set_up_main(a_claude_cli_spec())
         .await
-        .expect_err("a diverged home worktree is refused");
+        .expect("replacing main succeeds");
 
-    // Then
-    assert_eq!(refusal.code(), Code::FailedPrecondition);
-    assert!(
-        refusal.message().contains("home worktree"),
-        "names the home worktree: {}",
-        refusal.message()
+    // Then the new main runs in its own home worktree at the trunk, and the outgoing main's
+    // worktree — with its commit — is left standing, to resume in
+    assert_eq!(replaced.outcome, "replaced");
+    let new = replaced.session.expect("the new main is returned");
+    let new_worktree = world.home_worktree_of(&new.session_id);
+    assert_eq!(
+        git(&new_worktree, &["rev-parse", "HEAD"]),
+        world.origin_main()
     );
-    world.still_has_main(&old).await;
+    assert!(
+        world.home_worktree_of(&old.session_id).exists(),
+        "the outgoing main's own home worktree is kept"
+    );
+    assert_eq!(world.recorded_main(), Some(new.session_id.clone()));
+    assert!(world.is_served(&new.session_id).await, "the new main runs");
 }
 
 #[tokio::test]

@@ -10,6 +10,8 @@
 mod support;
 mod tmux_agent_support;
 
+use std::path::PathBuf;
+
 use pretty_assertions::assert_eq;
 use tddy_rpc::Code;
 use tddy_service::proto::session::{
@@ -928,6 +930,86 @@ async fn a_confirmed_close_removes_a_conversation_worktree_with_its_branch_and_b
             daemon.project_has_ref(&base_ref),
         ),
         (true, true, false, false, false),
+        "{events:?}"
+    );
+}
+
+// ---------------------------------------------------------------------------
+// A worktree the session did not create
+// ---------------------------------------------------------------------------
+
+/// A running session, and a second one running in the first's worktree — the second was started
+/// with the first's worktree as its client-supplied `repo_path`, the way a session started on an
+/// orchestrator's home worktree runs. Answers both ids and that worktree.
+async fn a_session_and_one_running_in_its_worktree(
+    daemon: &TmuxAgentDaemon,
+) -> (String, String, PathBuf) {
+    let (home, _home_tmux) = daemon.a_running_tmux_session().await;
+    let worktree = PathBuf::from(daemon.recorded_worktree_of(&home));
+    let (squatter, _squatter_tmux) = daemon.a_running_tmux_session_in(&worktree).await;
+    (home, squatter, worktree)
+}
+
+#[tokio::test]
+#[serial_test::serial]
+async fn closing_a_session_started_on_another_sessions_worktree_keeps_that_worktree() {
+    // Given a running session, and a second one started in the first's worktree
+    let daemon = a_daemon_with_a_private_tmux().await;
+    let (_home, squatter, worktree) = a_session_and_one_running_in_its_worktree(&daemon).await;
+
+    // When the session that did not create the worktree is closed, confirming its preview
+    let preview = daemon.previews_closing(&squatter).await;
+    let events = daemon
+        .closes_confirming(&squatter, &preview.fingerprint)
+        .await;
+
+    // Then the close ends ok, and the worktree it did not create survives
+    assert_eq!(
+        (events.outcome().ok, worktree.is_dir()),
+        (true, true),
+        "{events:?}"
+    );
+}
+
+#[tokio::test]
+#[serial_test::serial]
+async fn a_close_keeps_a_worktree_another_live_session_works_in() {
+    // Given a running session, and a second one running in its worktree
+    let daemon = a_daemon_with_a_private_tmux().await;
+    let (home, _squatter, worktree) = a_session_and_one_running_in_its_worktree(&daemon).await;
+
+    // When the session that created the worktree is closed, confirming its preview
+    let preview = daemon.previews_closing(&home).await;
+    let events = daemon.closes_confirming(&home, &preview.fingerprint).await;
+
+    // Then the close ends ok, and the worktree the other session still works in survives
+    assert_eq!(
+        (events.outcome().ok, worktree.is_dir()),
+        (true, true),
+        "{events:?}"
+    );
+}
+
+#[tokio::test]
+#[serial_test::serial]
+async fn a_worktree_only_its_own_session_still_uses_is_removed_by_its_close() {
+    // Given a session whose worktree another session worked in, and that other session is closed
+    let daemon = a_daemon_with_a_private_tmux().await;
+    let (home, squatter, worktree) = a_session_and_one_running_in_its_worktree(&daemon).await;
+    let squatter_preview = daemon.previews_closing(&squatter).await;
+    daemon
+        .closes_confirming(&squatter, &squatter_preview.fingerprint)
+        .await
+        .outcome();
+
+    // When the session that created the worktree is closed, confirming its preview
+    let preview = daemon.previews_closing(&home).await;
+    let events = daemon.closes_confirming(&home, &preview.fingerprint).await;
+
+    // Then the close ends ok, and the worktree nothing else works in any more is removed
+    assert_eq!(
+        (events.outcome().ok, worktree.exists()),
+        (true, false),
         "{events:?}"
     );
 }

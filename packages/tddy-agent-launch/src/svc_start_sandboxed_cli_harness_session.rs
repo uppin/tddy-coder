@@ -166,6 +166,7 @@ impl LaunchSessions {
             &*self.fs,
             &CliWorktreeStart {
                 session_type: kind.name,
+                session_role: req.session_role.trim(),
                 cut_label: "start_sandboxed_cli_harness_session: create worktree",
                 session_id,
                 session_dir: &session_dir,

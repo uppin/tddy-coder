@@ -9,9 +9,11 @@ use std::process::Command;
 use async_trait::async_trait;
 use tddy_core::orchestration_mark::OrchestrationMark;
 use tddy_core::session_lifecycle::unified_session_dir_path;
+use tddy_fs::Fs as _;
 use tddy_rpc::Request;
 use tddy_service::proto::session::DeleteSessionRequest;
 use tddy_tool_engine::project_home_lifecycle_tools::ProjectHomeLifecyclePort;
+use tddy_worktree_service::home_worktree;
 use tddy_worktree_service::home_worktree::home_worktree_path;
 use tddy_worktree_service::service::project_main_repo_on_host;
 use tddy_worktree_service::session_target::SessionTarget;
@@ -125,12 +127,31 @@ impl ProjectHomeLifecyclePort for DaemonProjectHome {
         .map_err(|e| format!("deleting the worktree failed: {e}"))?
     }
 
-    async fn project_home_worktree(&self, project_id: &str) -> Result<PathBuf, String> {
+    /// Whether `path` is a home worktree of `project_id` on this host: the legacy shared one, or
+    /// any session's own under the project's home area — each spelled as the list spells it, or
+    /// through a symlink.
+    async fn is_a_project_home_worktree(
+        &self,
+        project_id: &str,
+        path: &Path,
+    ) -> Result<bool, String> {
         let main_repo = self.main_repo(project_id)?;
-        Ok(home_worktree_path(
-            &tddy_core::worktree_dir(&main_repo),
-            project_id,
-        ))
+        let worktrees_root = tddy_core::worktree_dir(&main_repo);
+        let shared = home_worktree_path(&worktrees_root, project_id);
+        let homes = home_worktree::session_home_worktrees_root(&worktrees_root, project_id);
+        let same = |candidate: &Path| {
+            path == candidate
+                || tddy_fs::DiskFs
+                    .canonicalize(path)
+                    .ok()
+                    .is_some_and(|resolved| resolved == candidate)
+        };
+        let under_homes = path.starts_with(&homes)
+            || tddy_fs::DiskFs
+                .canonicalize(path)
+                .map(|resolved| resolved.starts_with(&homes))
+                .unwrap_or(false);
+        Ok(same(&shared) || under_homes)
     }
 
     async fn restore_worktree(&self, target: &SessionTarget) -> Result<PathBuf, String> {

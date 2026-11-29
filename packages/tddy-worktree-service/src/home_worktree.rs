@@ -1,7 +1,11 @@
-//! The **home worktree** of a project's project-home session (`#project-home` 4/7): a dedicated
-//! checkout, detached at the project's main branch ref, at `<worktrees root>/<project_id>/home`.
-//! It is isolated from whatever branch the project's main checkout has, and is fast-forwarded to
-//! the fetched ref before the home session resumes.
+//! **Home worktrees** of a project's project-home and orchestrator sessions
+//! (`#project-home` 4/7): dedicated checkouts, detached at the project's main branch ref, under
+//! the project's worktrees root — each session its own at `<worktrees root>/<project_id>/homes/
+//! <session_id>` (`ensure_session_home_worktree`), so no session's removal can take another's
+//! checkout with it, and the one shared home sessions were placed on before that
+//! (`<worktrees root>/<project_id>/home`, `ensure_home_worktree`) remains only as the legacy
+//! state a resumed session migrates out of. A home worktree is fast-forwarded to the fetched ref
+//! before its session resumes or is refreshed.
 //!
 //! Feature doc: docs/ft/daemon/project-concept.md § Project-home session.
 
@@ -36,6 +40,25 @@ pub fn home_worktree_path(worktrees_root: &Path, project_id: &str) -> PathBuf {
     worktrees_root.join(project_id).join("home")
 }
 
+/// The home worktree the session `session_id` of `project_id` works in, under `worktrees_root`:
+/// one detached checkout per project-home or orchestrator session, so no session's removal can
+/// take another's checkout with it.
+pub fn session_home_worktree_path(
+    worktrees_root: &Path,
+    project_id: &str,
+    session_id: &str,
+) -> PathBuf {
+    worktrees_root
+        .join(project_id)
+        .join("homes")
+        .join(session_id)
+}
+
+/// The area under `worktrees_root` that holds every session's own home worktree of `project_id`.
+pub fn session_home_worktrees_root(worktrees_root: &Path, project_id: &str) -> PathBuf {
+    worktrees_root.join(project_id).join("homes")
+}
+
 /// Create the home worktree (detached at the fetched `main_branch_ref`) unless it already exists,
 /// and return its path. An existing home worktree is returned untouched.
 pub fn ensure_home_worktree(
@@ -61,7 +84,42 @@ pub fn ensure_home_worktree_on(
     project_id: &str,
     main_branch_ref: &str,
 ) -> Result<PathBuf, HomeWorktreeError> {
-    let home = home_worktree_path(worktrees_root, project_id);
+    ensure_detached_worktree_at(
+        fs,
+        main_repo,
+        home_worktree_path(worktrees_root, project_id),
+        main_branch_ref,
+    )
+}
+
+/// Create the session's own home worktree for `session_id` of `project_id` — detached at the
+/// fetched `main_branch_ref` — unless it already exists, and return its path. An existing one is
+/// returned untouched: it is this session's alone, and whatever state it is in is the session's
+/// own to have a refresh bring current.
+pub fn ensure_session_home_worktree(
+    main_repo: &Path,
+    worktrees_root: &Path,
+    project_id: &str,
+    session_id: &str,
+    main_branch_ref: &str,
+) -> Result<PathBuf, HomeWorktreeError> {
+    ensure_detached_worktree_at(
+        &tddy_fs::DiskFs,
+        main_repo,
+        session_home_worktree_path(worktrees_root, project_id, session_id),
+        main_branch_ref,
+    )
+}
+
+/// Create a detached worktree at `home` from the fetched `main_branch_ref` unless it already
+/// exists, and return its path. An existing one is returned only when it is `main_repo`'s linked
+/// worktree; anything else at that path is `PathTaken`.
+fn ensure_detached_worktree_at(
+    fs: &dyn tddy_fs::Fs,
+    main_repo: &Path,
+    home: PathBuf,
+    main_branch_ref: &str,
+) -> Result<PathBuf, HomeWorktreeError> {
     if fs.exists(&home) {
         return if is_linked_worktree_of(fs, main_repo, &home)? {
             Ok(home)

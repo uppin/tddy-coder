@@ -6,17 +6,17 @@
 //! target — and a split session's checkout on its codebase daemon. Each is read for what removing
 //! it would lose, or carries why it could not be read.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use sha2::{Digest, Sha256};
+use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_rpc::{Request, Status};
 use tddy_service::proto::session::{
     CloseSessionPreview, CloseSessionTab, CloseSessionWorktree, CloseSessionWorktreeOwner,
     PreviewCloseSessionRequest,
 };
-use tddy_session_activity::session_deletion::{
-    is_daemon_managed_worktree, worktree_removal_applies_to,
-};
+use tddy_session_activity::session_deletion::records_its_own_worktree;
+use tddy_session_activity::session_deletion::worktree_removal_applies_to;
 use tddy_subagent_worktree::ConversationWorktree;
 use tddy_worktree_service::target_worktrees::target_path_is_present;
 use tddy_worktree_service::worktree_loss::read_target_worktree_loss;
@@ -145,9 +145,10 @@ impl DaemonSessionHost {
         }
     }
 
-    /// The session's own worktree, when its type owns one and it records one: on its target, or
-    /// on this host under a project's `.worktrees`. A worktree already gone is listed losing nothing
-    /// — its removal clears what git still registers of it.
+    /// The session's own worktree, when its type owns one, the daemon cut it for this session, and
+    /// no other live session works in it: on its target, or on this host under a project's
+    /// `.worktrees`. A worktree already gone is listed losing nothing — its removal clears what
+    /// git still registers of it.
     async fn own_worktree_of(&self, ctx: &CloseContext) -> Option<PlannedWorktree> {
         let metadata = &ctx.metadata;
         let session_type = metadata.session_type.as_deref().unwrap_or_default();
@@ -170,7 +171,10 @@ impl DaemonSessionHost {
             });
         }
         let path = PathBuf::from(&recorded);
-        if !is_daemon_managed_worktree(&path) {
+        if !records_its_own_worktree(&ctx.session_dir, &path) {
+            return None;
+        }
+        if self.another_live_session_works_in(ctx, &path).await {
             return None;
         }
         // Only "no such file" is gone: a worktree that cannot be looked at is never read as one
@@ -197,6 +201,32 @@ impl DaemonSessionHost {
             },
             removal: Removal::Local { path, present },
         })
+    }
+
+    /// Whether another session this daemon holds a live agent for records `worktree` as the
+    /// checkout it works in — an orchestrator or project-home session started on it, say. The
+    /// closing session itself never counts. A worktree someone else still works in is never
+    /// removed by this close, whatever its record says about who cut it.
+    async fn another_live_session_works_in(&self, ctx: &CloseContext, worktree: &Path) -> bool {
+        let live = self.live_sessions().await;
+        for session_id in live.ids() {
+            if session_id == ctx.session_id {
+                continue;
+            }
+            let session_dir = unified_session_dir_path(&ctx.sessions_base, session_id);
+            let Ok(metadata) = tddy_core::read_session_metadata(&session_dir) else {
+                // A live session whose record cannot be read names no checkout either way.
+                continue;
+            };
+            if metadata
+                .repo_path
+                .as_deref()
+                .is_some_and(|recorded| Path::new(recorded) == worktree)
+            {
+                return true;
+            }
+        }
+        false
     }
 
     /// The session's worktree on its target, read through the shell its owner reaches it with, and

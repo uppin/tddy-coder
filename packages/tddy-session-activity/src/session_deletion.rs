@@ -30,6 +30,21 @@ pub fn is_daemon_managed_worktree(worktree: &Path) -> bool {
         .any(|c| c.as_os_str() == std::ffi::OsStr::new(".worktrees"))
 }
 
+/// Whether the session in `session_dir` records `worktree` as the worktree the daemon cut for it —
+/// the signal that its removal (a close's, or a delete's) removes something this session owns.
+///
+/// The changeset gains `worktree` only when the daemon cut a worktree for the session; a session
+/// started against a client-supplied `repo_path` — an arbitrary checkout, or another session's or
+/// a project's home worktree, which a path that happens to sit under `.worktrees` also is —
+/// records none. A changeset that cannot be read records nothing either: nothing is removed on a
+/// record this decision cannot read.
+pub fn records_its_own_worktree(session_dir: &Path, worktree: &Path) -> bool {
+    tddy_core::read_changeset(session_dir)
+        .ok()
+        .and_then(|changeset| changeset.worktree)
+        .is_some_and(|recorded| Path::new(&recorded) == worktree)
+}
+
 /// Whether a session of this type owns the worktree its `.session.yaml` records, and therefore
 /// whether `DeleteSession` should remove it.
 ///
@@ -312,13 +327,17 @@ pub fn delete_session_directory_on(
         }
     };
 
-    // Extract the session-owned worktree path before the cfg blocks consume or shadow `metadata`.
+    // Extract the session-owned worktree path before the cfg blocks consume or shadow `metadata`:
+    // only one the session's changeset records as the worktree the daemon cut for it — a
+    // client-supplied `repo_path` records none, and wiping one would destroy a checkout this
+    // session never owned (`records_its_own_worktree`).
     let session_worktree = metadata
         .as_ref()
         .filter(|m| {
             worktree_removal_applies_to(agents, m.session_type.as_deref().unwrap_or_default())
         })
-        .and_then(|m| m.repo_path.clone());
+        .and_then(|m| m.repo_path.clone())
+        .filter(|worktree| records_its_own_worktree(&session_dir, Path::new(worktree)));
 
     // For session types that own their worktree, remove the linked git worktree.
     remove_session_worktree(fs, projects_dir, session_id, &metadata, &session_worktree);
@@ -625,6 +644,70 @@ mod tests {
 
         // When / Then
         assert!(!is_daemon_managed_worktree(checkout));
+    }
+
+    #[test]
+    fn a_worktree_the_changeset_records_is_the_sessions_own() {
+        // Given a session whose changeset records the worktree the daemon cut for it
+        let temp = tempfile::tempdir().unwrap();
+        let dir = unified_session_dir_path(temp.path(), "cut-for-me");
+        std::fs::create_dir_all(&dir).unwrap();
+        tddy_core::write_changeset(
+            &dir,
+            &tddy_core::Changeset {
+                worktree: Some("/repo/.worktrees/claude-cli-cut-for-me".to_string()),
+                ..tddy_core::Changeset::default()
+            },
+        )
+        .unwrap();
+
+        // When the recorded path is asked about
+        // Then it is the session's own
+        assert!(records_its_own_worktree(
+            &dir,
+            Path::new("/repo/.worktrees/claude-cli-cut-for-me")
+        ));
+    }
+
+    #[test]
+    fn a_client_supplied_repo_path_records_no_worktree_of_its_own() {
+        // Given a session started against a client-supplied checkout that happens to sit under
+        // `.worktrees` — another session's worktree, or a project's home — so its changeset
+        // records no worktree at all
+        let temp = tempfile::tempdir().unwrap();
+        let dir = unified_session_dir_path(temp.path(), "client-supplied");
+        std::fs::create_dir_all(&dir).unwrap();
+        tddy_core::write_changeset(&dir, &tddy_core::Changeset::default()).unwrap();
+
+        // When the checkout it was handed is asked about
+        // Then it is nobody's to remove
+        assert!(!records_its_own_worktree(
+            &dir,
+            Path::new("/repo/.worktrees/<project>/home")
+        ));
+    }
+
+    #[test]
+    fn a_changeset_that_names_another_worktree_records_none_for_this_path() {
+        // Given a session whose changeset names one worktree
+        let temp = tempfile::tempdir().unwrap();
+        let dir = unified_session_dir_path(temp.path(), "one-worktree");
+        std::fs::create_dir_all(&dir).unwrap();
+        tddy_core::write_changeset(
+            &dir,
+            &tddy_core::Changeset {
+                worktree: Some("/repo/.worktrees/claude-cli-one-worktree".to_string()),
+                ..tddy_core::Changeset::default()
+            },
+        )
+        .unwrap();
+
+        // When another path is asked about
+        // Then it is not the session's own
+        assert!(!records_its_own_worktree(
+            &dir,
+            Path::new("/repo/.worktrees/claude-cli-something-else")
+        ));
     }
 
     /// A `repo_path` session records the user's checkout as its worktree. Deleting the session must

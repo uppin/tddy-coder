@@ -88,9 +88,20 @@ be read. It is synchronous, so async callers wrap it in `spawn_blocking_with_tim
 ## The home worktree (`home_worktree.rs`)
 
 A project's [project-home session](../../../docs/ft/daemon/project-concept.md#project-home-session)
-runs on a dedicated checkout, not a per-session branch worktree:
+runs in its own dedicated checkout, detached at the project's trunk — not a per-session branch
+worktree, and no longer one checkout shared by every home session of the project:
 
-- `home_worktree_path(worktrees_root, project_id)` → `<worktrees_root>/<project_id>/home`.
+- `session_home_worktree_path(worktrees_root, project_id, session_id)` →
+  `<worktrees_root>/<project_id>/homes/<session_id>`, the worktree a project-home or orchestrator
+  session works in, cut for it alone
+  (`session_home_worktrees_root` names the `<project_id>/homes` area).
+- `ensure_session_home_worktree(main_repo, worktrees_root, project_id, session_id, main_branch_ref)`
+  creates it detached at the fetched ref when absent and returns it untouched when present — it is
+  that session's alone, so whatever state it is in is the session's own to refresh.
+- `home_worktree_path(worktrees_root, project_id)` → `<worktrees_root>/<project_id>/home`, the
+  **legacy shared** home sessions were placed on before each had its own. Nothing creates it any
+  more; a resumed session still recording it migrates to its own (in `tddy-agent-launch`), and
+  `DeleteWorktree` refuses it like every other home worktree.
 - `ensure_home_worktree(main_repo, worktrees_root, project_id, main_branch_ref)` returns it when it
   is already one of `main_repo`'s linked worktrees (`git worktree list --porcelain`, compared
   canonicalized); otherwise fetches the ref, checks it resolves to a commit, and runs

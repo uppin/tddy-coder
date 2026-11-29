@@ -230,11 +230,15 @@ pub trait ProjectHomeLifecyclePort: ProjectHomePort {
         Err(NO_LIFECYCLE.to_string())
     }
 
-    /// The project's home worktree on this host — `<worktrees root>/<project_id>/home`, the one
-    /// checkout main and every orchestrator of `project_id` work in. `DeleteWorktree` refuses it,
-    /// whoever calls; it is never read off the caller's own session.
-    async fn project_home_worktree(&self, project_id: &str) -> Result<PathBuf, String> {
-        let _ = project_id;
+    /// Whether `path` is a home worktree of `project_id` on this host — the legacy shared one, or
+    /// any session's own under the project's home area. `DeleteWorktree` refuses it, whoever
+    /// calls; no session deletes a checkout a home session runs in.
+    async fn is_a_project_home_worktree(
+        &self,
+        project_id: &str,
+        path: &Path,
+    ) -> Result<bool, String> {
+        let _ = (project_id, path);
         Err(NO_LIFECYCLE.to_string())
     }
 
@@ -447,29 +451,23 @@ async fn delete_worktree(
         Ok(p) => p,
         Err(outcome) => return outcome,
     };
-    match port.project_home_worktree(&home.project_id).await {
-        Ok(home_worktree) if paths_equal(&home_worktree, &path) => {
+    match port
+        .is_a_project_home_worktree(&home.project_id, &path)
+        .await
+    {
+        Ok(true) => {
             return ToolOutcome::err(format!(
-                "{DELETE_WORKTREE}: {} is the project's home worktree",
+                "{DELETE_WORKTREE}: {} is a home worktree of the project",
                 path.display()
             ));
         }
-        Ok(_) => {}
+        Ok(false) => {}
         Err(e) => return ToolOutcome::err(format!("{DELETE_WORKTREE}: {e}")),
     }
     match port.delete_worktree(&home.project_id, &path).await {
         Ok(()) => ToolOutcome::ok(json!({ "path": path.display().to_string() }).to_string()),
         Err(e) => ToolOutcome::err(format!("{DELETE_WORKTREE}: {e}")),
     }
-}
-
-/// Whether two paths name the same worktree, allowing for a symlinked spelling of either.
-fn paths_equal(a: &Path, b: &Path) -> bool {
-    a == b
-        || match (a.canonicalize(), b.canonicalize()) {
-            (Ok(a), Ok(b)) => a == b,
-            _ => false,
-        }
 }
 
 async fn restore_worktree(

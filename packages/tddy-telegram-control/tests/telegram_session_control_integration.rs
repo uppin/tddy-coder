@@ -782,6 +782,17 @@ fn an_agent_session(
         agent_conversations: Vec::new(),
     };
     tddy_core::write_session_metadata(&session_dir, &metadata).unwrap();
+    // The worktree is one the daemon cut for the session, as its changeset records it — the
+    // record a delete's worktree removal acts on.
+    tddy_core::write_changeset(
+        &session_dir,
+        &tddy_core::Changeset {
+            worktree: Some(worktree.to_string_lossy().into_owned()),
+            repo_path: Some(worktree.to_string_lossy().into_owned()),
+            ..tddy_core::Changeset::default()
+        },
+    )
+    .unwrap();
 }
 
 /// A daemon-managed worktree — under a project's `.worktrees` — holding one file.

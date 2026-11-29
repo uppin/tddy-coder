@@ -68,7 +68,7 @@ impl LaunchSessions {
             tddy_core::session_metadata::write_session_metadata(&session_dir, &metadata)
                 .map_err(|e| Status::internal(format!("cannot clear the paused mark: {e}")))?;
         }
-        self.fast_forward_a_resumed_orchestrators_home(os_user, &metadata)?;
+        self.settle_a_resumed_home_sessions_worktree(os_user, &mut metadata)?;
         // An orchestrator that predates the work queue receives its empty queue when it next runs
         // (`#workqueue` 5/14); any other session is left as it is.
         crate::svc_start_session_core::give_the_session_its_queue(&session_dir, false).map_err(
