@@ -31,9 +31,10 @@ export interface Session {
  * `ClaimTerminalControl`. Produced *only* by a successful claim; `null` while the claim is in flight
  * or was denied. Terminal input (`sendTerminalInput`) is callable exclusively on a `ConnectedSession`,
  * so input can never race the claim: there is no `ConnectedSession` to send with until the claim
- * resolves. For sessions with a LiveKit-room participant, the explicit steal-claim ("Claim terminal"
- * button) still routes through the session participant via `buildSessionClient`; the token returned
- * is the same lease regardless of which participant served the claim.
+ * resolves. Both the auto-claim-on-attach and the explicit steal-claim ("Claim terminal" button)
+ * address the same client — the owning daemon's, the registry that arbitrates the session's
+ * terminals and re-validates every input chunk — so the token a claim grants is always one the
+ * arbitrating lease issued.
  */
 export interface ConnectedSession {
   sessionId: string;
@@ -119,15 +120,15 @@ async function watchControlLease(
 export function useTerminalControl(
   /** The session to claim control for. `null` until the owning daemon client is reachable; the
    *  effect waits until a `Session` is available. Pass the owning daemon's client (not the
-   *  selected-daemon client) so a cross-host session's lease is acquired on the host that owns it. */
+   *  selected-daemon client) so a cross-host session's lease is acquired on the host that owns it.
+   *  Every claim — the auto-claim and the explicit steal-claim alike — and the lease watch go
+   *  through this one client, because the daemon behind it is the registry that arbitrates the
+   *  session's terminal input: a claim granted by any other participant's coordinate would hand
+   *  back a token that registry never issued, and the arbitrating daemon would then refuse this
+   *  screen's typing with "terminal controlled by another screen" while its own lease still names
+   *  this screen. */
   session: Session | null,
   sessionToken: string,
-  /** Optional lazy builder for a session-scoped `TerminalSessionService` client (targets the coder
-   *  participant `daemon-{instanceId}-{sessionId}`). When provided, the explicit `claim()` (the
-   *  "Claim terminal" button, steal=true) routes through it. The auto-claim-on-attach (steal=false)
-   *  always uses the daemon `Session.client` so control is acquired automatically when no one else
-   *  holds the lease. `null`/`undefined` falls back to the daemon client for both paths. */
-  buildSessionClient?: () => ControlClient | null,
 ): UseTerminalControlResult {
   const sessionId = session?.sessionId ?? null;
   const client = session?.client ?? null;
@@ -199,13 +200,10 @@ export function useTerminalControl(
 
   const claim = useCallback(async () => {
     if (!sessionId) return;
-    // Route the explicit steal-claim through the session participant when a session-scoped client
-    // is available; otherwise fall back to the daemon participant.
-    const claimClient = buildSessionClient?.() ?? client;
     setClaimError(null);
     try {
-      if (!claimClient) throw hostNotConnected(null);
-      const resp = await claimClient.claimTerminalControl({
+      if (!client) throw hostNotConnected(null);
+      const resp = await client.claimTerminalControl({
         sessionToken,
         sessionId,
         screenId,
@@ -221,7 +219,7 @@ export function useTerminalControl(
       // State remains isController:false and the overlay keeps its button, so the operator may retry.
       setClaimError(rpcFailureText(err));
     }
-  }, [sessionId, sessionToken, client, screenId, buildSessionClient]);
+  }, [sessionId, sessionToken, client, screenId]);
 
   const reset = useCallback(() => {
     setConnected(null);

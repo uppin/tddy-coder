@@ -77,35 +77,34 @@ export function SessionRuntime({
   // — the configuration that works — showed no connection state at all.
   const connectionStatus = useConnectionStatus(connection);
 
-  // The session-scoped `TerminalSessionService` client, used by the explicit steal-claim so "Claim
-  // terminal" routes to the session's own process rather than to the daemon. The connection
-  // memoises it per service, so an unchanged route yields one stable client identity: this callback
-  // is invoked inline while rendering, and consumers key stream effects on the client.
+  // The session-scoped `TerminalSessionService` client, which carries this session's terminal RPCs:
+  // the connection routes to the session's own process where it has one, and to the host that
+  // serves it where it does not — which is the daemon client, exactly what the gRPC branch used to
+  // reach for by hand. The connection memoises it per service, so an unchanged route yields one
+  // stable client identity: this callback is invoked inline while rendering, and consumers key
+  // stream effects on the client. It is the terminal input's wire, and deliberately NOT the claim's:
+  // the lease lives on the daemon that arbitrates the session's terminals (see below).
   const buildSessionTerminalClient = useCallback(
     (): TerminalClient | null => connection?.clientFor(TerminalSessionService) ?? null,
     [connection],
+  );
+  const sessionTerminalClient: TerminalClient | null = useMemo(
+    () => buildSessionTerminalClient(),
+    [buildSessionTerminalClient],
   );
 
   // The runtime owns its own control lease. The `Session` reference (sessionId + owning daemon
   // terminal client) is passed to `useTerminalControl`, which converts it into a `ConnectedSession`
   // (lease token in hand) once the auto-claim resolves — `connected` stays `null` until then, gating
-  // `sendTerminalInput`. The explicit "Claim terminal" steal-claim routes through
-  // `buildSessionTerminalClient`.
+  // `sendTerminalInput`. Both the auto-claim and the explicit "Claim terminal" steal-claim go
+  // through that same owning-daemon client: it is the registry that arbitrates this session's
+  // terminal input and feeds the lease watch, and a claim granted anywhere else would hand back a
+  // token the arbitrating lease never issued — refused typing on a terminal this screen controls.
   const session: Session | null =
     terminalClient != null ? { sessionId: runtime.sessionId, client: terminalClient } : null;
   const { controlState, connected, claim: claimControl, claimError } = useTerminalControl(
     session,
     sessionToken,
-    buildSessionTerminalClient,
-  );
-
-  // The client that carries this session's terminal RPCs. One expression for every wire: the
-  // connection routes to the session's own process where it has one, and to the host that serves it
-  // where it does not — which is the daemon client, exactly what the gRPC branch used to reach for
-  // by hand.
-  const sessionTerminalClient: TerminalClient | null = useMemo(
-    () => buildSessionTerminalClient(),
-    [buildSessionTerminalClient],
   );
 
   // Whether the focused terminal shows another screen's lease: the panes stay mounted and visible

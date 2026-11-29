@@ -129,7 +129,7 @@ describe("SessionParticipantRpcRouting — session-scoped RPCs target the sessio
     });
   });
 
-  it("routes ClaimTerminalControl to the session participant identity when the claim button is clicked", () => {
+  it("routes ClaimTerminalControl daemon-direct — the arbitrating lease — not to the session participant", () => {
     // Given — an attached session whose terminal control is held elsewhere (overlay visible)
     const backend = aBackendForSession();
     const harness = mountWithRecordingLiveKitRpc(
@@ -142,16 +142,27 @@ describe("SessionParticipantRpcRouting — session-scoped RPCs target the sessio
     // When — the user clicks "Claim terminal"
     sessionsDrawerPage.terminalClaimBtn().click();
 
-    // Then — ClaimTerminalControl reached the backend via the session participant identity.
-    // The auto-claim-on-attach (steal=false, daemon-direct) and the explicit "Claim terminal"
-    // button (steal=true, session-participant) both fire — both must target this session. The
-    // session-participant routing is asserted via `h.targets` below.
+    // Then — ClaimTerminalControl reached the backend via the DAEMON participant identity. Both
+    // the auto-claim-on-attach (steal=false) and the explicit "Claim terminal" button (steal=true)
+    // fire, and both go daemon-direct: the daemon's registry is the one that arbitrates the
+    // session's terminal input, so a claim granted by the session participant's coordinate would
+    // hand back a token the arbitrating lease never issued (the session's own process keeps no
+    // lease of its own) and the screen's typing would be refused while it holds control.
     cy.wrap(backend).should((b) => {
       expect(b.claimedControlSessionIds).to.have.length(2);
       expect(b.claimedControlSessionIds.every((id) => id === SESSION.sessionId)).to.be.true;
     });
     cy.wrap(harness).should((h) => {
-      expect(h.targets).to.include(SESSION_PARTICIPANT_IDENTITY);
+      const claims = h.rpcCalls.filter(
+        (call: { method: string }) => call.method === "ClaimTerminalControl",
+      );
+      expect(claims, "both claims are issued").to.have.length(2);
+      expect(
+        claims.every(
+          (call: { targetIdentity: string }) => call.targetIdentity === DAEMON_PARTICIPANT_IDENTITY,
+        ),
+        "every claim targets the daemon participant — the arbitrating registry",
+      ).to.be.true;
     });
   });
 });
