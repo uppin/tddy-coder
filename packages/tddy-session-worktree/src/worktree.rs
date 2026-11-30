@@ -80,7 +80,17 @@ pub fn setup_worktree_for_session_with_integration_base(
                         "setup_worktree_for_session_with_integration_base: intent=work_on_selected_branch branch={}",
                         branch_name
                     );
-                    fetch_integration_base(repo_root, integration_base_ref)?;
+                    // The start always tries to fetch the selected branch from the integration
+                    // base's remote first — the branch may have been pushed from another host and
+                    // be unknown here. A failed fetch (offline host, deleted branch) is survived
+                    // when the branch already resolves locally; only an unresolvable branch fails,
+                    // and the error names the fetch failure. The integration base itself is not
+                    // fetched here: the worktree is created from the branch, not from the base.
+                    fetch_selected_branch_before_checkout(
+                        repo_root,
+                        integration_base_ref,
+                        &branch_name,
+                    )?;
                     // A branch that exists only on `origin` — the state after the session that created
                     // it was deleted, or when it was pushed from another host — has no worktree here
                     // yet. That is not an error: `git worktree add` below creates the local tracking
@@ -283,11 +293,14 @@ pub fn setup_worktree_for_session_with_optional_chain_base(
                         "setup_worktree_for_session_with_optional_chain_base: intent=work_on_selected_branch branch={}",
                         branch_name
                     );
-                    if user_chain_ref.is_some() {
-                        fetch_chain_pr_integration_base(repo_root, &integration_base_ref)?;
-                    } else {
-                        fetch_integration_base(repo_root, &integration_base_ref)?;
-                    }
+                    // Same contract as the integration-base arm: fetch the selected branch first,
+                    // survive a failed fetch only when the branch resolves locally. The chain
+                    // base is not fetched here — the worktree is created from the branch.
+                    fetch_selected_branch_before_checkout(
+                        repo_root,
+                        &integration_base_ref,
+                        &branch_name,
+                    )?;
                     // A branch that exists only on `origin` — the state after the session that created
                     // it was deleted, or when it was pushed from another host — has no worktree here
                     // yet. That is not an error: `git worktree add` below creates the local tracking

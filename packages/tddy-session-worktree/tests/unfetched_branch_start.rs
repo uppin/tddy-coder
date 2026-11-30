@@ -100,6 +100,56 @@ fn a_host_that_never_fetched(base: &Path, branch: &str) -> PathBuf {
     repo
 }
 
+/// The host authored `branch` itself and pushed it, but the remote is now unreachable (an offline
+/// host, or the remote is gone): the checkout holds the local branch but every fetch fails.
+fn a_host_that_authored_the_branch_but_lost_the_remote(base: &Path, branch: &str) -> PathBuf {
+    let origin = base.join("origin.git");
+    git(
+        base,
+        &[
+            "init",
+            "--bare",
+            "--initial-branch=master",
+            origin.to_str().unwrap(),
+        ],
+    );
+
+    let repo = base.join("repo");
+    fs::create_dir_all(&repo).unwrap();
+    git(&repo, &["init", "--initial-branch=master"]);
+    git(&repo, &["config", "user.email", "operator@example.com"]);
+    git(&repo, &["config", "user.name", "Operator"]);
+    fs::write(repo.join("README.md"), "stack\n").unwrap();
+    git(&repo, &["add", "README.md"]);
+    git(&repo, &["commit", "-m", "initial"]);
+    git(
+        &repo,
+        &["remote", "add", "origin", origin.to_str().unwrap()],
+    );
+    git(&repo, &["push", "-u", "origin", "master"]);
+
+    git(&repo, &["checkout", "-b", branch]);
+    fs::write(repo.join("badge.rs"), "pub struct Badge;\n").unwrap();
+    git(&repo, &["add", "badge.rs"]);
+    git(&repo, &["commit", "-m", "expired sign-in badge"]);
+    git(&repo, &["push", "-u", "origin", branch]);
+
+    // The remote goes away: every fetch from here on fails.
+    fs::remove_dir_all(&origin).unwrap();
+
+    let local = format!("refs/heads/{branch}");
+    let probe = Command::new("git")
+        .args(["rev-parse", "--verify", "--quiet", &local])
+        .current_dir(&repo)
+        .output()
+        .unwrap();
+    assert!(
+        probe.status.success(),
+        "precondition: host must hold the local branch {local}"
+    );
+    repo
+}
+
 /// A session that was asked to work on `selected_branch`, with nothing else to derive a name from.
 fn a_session_resuming(base: &Path, selected_branch: &str) -> PathBuf {
     let session_dir = base.join("session");
@@ -211,4 +261,48 @@ fn starting_on_an_unfetched_branch_with_a_chain_base_fetches_it() {
     let _ = fs::remove_dir_all(&base);
     assert_eq!(branch.as_deref(), Some(UNFETCHED_BRANCH));
     assert_eq!(recorded.as_deref(), Some(UNFETCHED_BRANCH));
+}
+
+#[test]
+fn starting_on_a_locally_known_branch_survives_a_failed_fetch() {
+    // Given — the host authored and pushed the branch, but the remote is unreachable now
+    let base = scratch("offline");
+    let repo = a_host_that_authored_the_branch_but_lost_the_remote(&base, UNFETCHED_BRANCH);
+    let session_dir = a_session_resuming(&base, UNFETCHED_BRANCH);
+
+    // When
+    let worktree =
+        setup_worktree_for_session_with_integration_base(&repo, &session_dir, "origin/master")
+            .expect("a failed fetch must not stop a start whose branch resolves locally");
+
+    // Then
+    let branch = checked_out_branch(&worktree);
+    let has_commit = worktree.join("badge.rs").exists();
+    let _ = fs::remove_dir_all(&base);
+    assert_eq!(branch.as_deref(), Some(UNFETCHED_BRANCH));
+    assert!(has_commit, "worktree must hold the branch's commit");
+}
+
+#[test]
+fn starting_on_a_branch_that_exists_nowhere_names_the_failed_fetch() {
+    // Given — the remote is reachable but carries only master
+    let base = scratch("nowhere");
+    let repo = a_host_that_never_fetched(&base, UNFETCHED_BRANCH);
+    let ghost = "fix/branch-on-no-remote";
+    let session_dir = a_session_resuming(&base, ghost);
+
+    // When
+    let started =
+        setup_worktree_for_session_with_integration_base(&repo, &session_dir, "origin/master");
+
+    // Then — the error names the branch, the remote and the fetch that failed
+    let error = started.expect_err("a branch on neither the host nor the remote must fail");
+    let _ = fs::remove_dir_all(&base);
+    assert!(
+        error.starts_with(&format!(
+            "cannot start on branch {ghost}: it resolves neither locally nor on origin; \
+             git fetch origin {ghost} failed:"
+        )),
+        "error must name the branch, the remote and the failed fetch, got: {error}"
+    );
 }

@@ -140,6 +140,73 @@ pub fn fetch_integration_base(repo_root: &Path, integration_base_ref: &str) -> R
     Ok(())
 }
 
+/// Fetches the branch a work-on-selected-branch start is about to check out, from the remote of
+/// the given integration base ref (`origin/master` → `origin`).
+///
+/// The fetch always runs — even when the branch already resolves locally — so a branch pushed from
+/// another host is picked up and a stale tracking ref is refreshed. A successful fetch also
+/// opportunistically creates `refs/remotes/<remote>/<branch>`, which is what lets
+/// `git worktree add <path> <branch>` create the local tracking branch.
+///
+/// When the fetch fails — an offline host, a branch deleted on the remote — the start may still
+/// continue when the branch already resolves locally; it fails only when the branch cannot be
+/// resolved at all, and the error names the fetch failure.
+pub fn fetch_selected_branch_before_checkout(
+    repo_root: &Path,
+    integration_base_ref: &str,
+    branch: &str,
+) -> Result<(), String> {
+    let (remote, _) = integration_base_ref.split_once('/').ok_or_else(|| {
+        format!("integration base ref must be <remote>/<branch>: {integration_base_ref}")
+    })?;
+    log::info!(
+        "fetch_selected_branch_before_checkout: repo={} remote={} branch={}",
+        repo_root.display(),
+        remote,
+        branch
+    );
+    let output = git_remote_command(repo_root)
+        .args(["fetch", remote, branch])
+        .output()
+        .map_err(|e| format!("git fetch {remote} {branch}: {e}"))?;
+    if output.status.success() {
+        log::debug!(
+            "fetch_selected_branch_before_checkout: fetched {remote}/{branch} for checkout"
+        );
+        return Ok(());
+    }
+    let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
+    let fetch_failure = format!("git fetch {remote} {branch} failed: {stderr}");
+    log::debug!("fetch_selected_branch_before_checkout: {fetch_failure}");
+    if branch_resolves_locally(repo_root, remote, branch) {
+        log::info!(
+            "fetch_selected_branch_before_checkout: fetch failed but {branch} resolves locally; continuing"
+        );
+        return Ok(());
+    }
+    Err(format!(
+        "cannot start on branch {branch}: it resolves neither locally nor on {remote}; {fetch_failure}"
+    ))
+}
+
+/// Whether `branch` resolves in `repo_root` as a local branch or a `<remote>` tracking ref — the
+/// condition under which a failed fetch may still let a work-on-selected-branch start continue.
+fn branch_resolves_locally(repo_root: &Path, remote: &str, branch: &str) -> bool {
+    for rev in [
+        format!("refs/heads/{branch}"),
+        format!("refs/remotes/{remote}/{branch}"),
+    ] {
+        let probed = Command::new("git")
+            .args(["rev-parse", "--verify", "--quiet", &rev])
+            .current_dir(repo_root)
+            .output();
+        if matches!(probed, Ok(out) if out.status.success()) {
+            return true;
+        }
+    }
+    false
+}
+
 /// Pushes a local branch to `remote` and sets it as the upstream (`git push -u <remote> <branch>`),
 /// run inside `worktree_dir`. Uses [`git_remote_command`] so any configured `GIT_SSH_COMMAND`
 /// applies and interactive prompts fail fast. Returns a descriptive `Err` on a non-zero exit — no
