@@ -463,7 +463,7 @@ mod codebase_connection_tests {
             seq: 1,
             session_id: session_id.to_string(),
             label: "tddy-coder".to_string(),
-            kind: SessionNotificationKind::Activity,
+            kind: SessionNotificationKind::AttentionRequired,
             source: SessionNotificationSource::CodebaseConnection,
             text: "codebase host mac-studio disconnected".to_string(),
             agent: None,
@@ -498,6 +498,16 @@ mod codebase_connection_tests {
     #[test]
     fn a_watch_on_the_split_session_matches_its_codebase_host_transitions() {
         let watch = an_orchestrator_watching(SPLIT_SESSION, vec![WatchKind::CodebaseConnection]);
+
+        assert!(watch_matches(&watch, &a_disconnect_of(SPLIT_SESSION), 0));
+    }
+
+    #[test]
+    fn the_split_sessions_own_agent_hears_its_codebase_host_transitions() {
+        // The session's inbox self-watch: its own agent is told to pause / resume repo work.
+        let mut watch =
+            an_orchestrator_watching(SPLIT_SESSION, vec![WatchKind::CodebaseConnection]);
+        watch.owner.session_id = SPLIT_SESSION.to_string();
 
         assert!(watch_matches(&watch, &a_disconnect_of(SPLIT_SESSION), 0));
     }

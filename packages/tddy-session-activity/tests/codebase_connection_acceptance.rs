@@ -1,7 +1,8 @@
-//! Acceptance: a split-repo session's codebase host leaving or rejoining the common room becomes
-//! that session's `disconnected` / `connected` activity, so an orchestrator watching the session
-//! (`codebase_connection`) learns why its agent's file and git calls fail. The watcher holds no
-//! loop: it reacts to the discovery snapshots the daemon already takes (work item n27).
+//! Acceptance: a split-repo session's codebase host stopping or starting to answer becomes that
+//! session's `disconnected` (with the reason) / `connected` activity — once per settled transition,
+//! never for a flap — so its own agent can pause repo work and an orchestrator watching the
+//! session (`codebase_connection`) learns why. The watcher holds no loop: it reacts to the
+//! discovery snapshots and call outcomes the daemon already has (work item n27).
 //!
 //! Changeset: docs/dev/1-WIP/2026-11-30-codebase-connection-activity-events.md
 
@@ -13,8 +14,9 @@ use tddy_daemon_kernel::session_notification::{
     SessionNotificationKind, SessionNotificationSource,
 };
 use tddy_session_activity::codebase_connection::{
-    codebase_connection_activity, codebase_connection_text, CodebaseConnectionWatcher,
-    CodebaseHostPresence, CodebaseHostSubscription, CodebaseHostTransition, SubscriberLiveness,
+    codebase_connection_activity, codebase_connection_text, unreachable_host_activity,
+    CodebaseConnectionWatcher, CodebaseHostSubscription, CodebaseHostTransition, DisconnectReason,
+    SubscriberLiveness,
 };
 use tddy_session_activity::session_notifications::{
     RecordingSessionNotificationSubscriber, SessionNotificationBus,
@@ -25,7 +27,9 @@ const SESSION_A: &str = "01a1fdd8-0000-7000-8000-0000000000c1";
 const SESSION_B: &str = "01a1fdd8-0000-7000-8000-0000000000c2";
 const STUDIO: &str = "mac-studio";
 const LAPTOP: &str = "laptop";
-const AGENT_HOST: &str = "agent-host";
+const UDOO: &str = "udoo";
+const DEBOUNCE: u64 = 10_000;
+const NO_ANSWER: &str = "DEADLINE_EXCEEDED: peer in common room but RPC participant did not answer";
 
 #[derive(Default)]
 struct AHost {
@@ -41,6 +45,8 @@ impl SubscriberLiveness for AHost {
 struct World {
     host: Arc<AHost>,
     published: Arc<RecordingSessionNotificationSubscriber>,
+    /// How many published notifications `forget_published` has put behind us.
+    forgotten: Mutex<usize>,
     watcher: CodebaseConnectionWatcher,
 }
 
@@ -48,11 +54,15 @@ fn a_world() -> World {
     let host = Arc::new(AHost::default());
     let published = Arc::new(RecordingSessionNotificationSubscriber::new());
     let bus = Arc::new(SessionNotificationBus::new().with_subscriber(Arc::clone(&published)));
-    let watcher =
-        CodebaseConnectionWatcher::new(bus, Arc::clone(&host) as Arc<dyn SubscriberLiveness>);
+    let watcher = CodebaseConnectionWatcher::new(
+        bus,
+        Arc::clone(&host) as Arc<dyn SubscriberLiveness>,
+        DEBOUNCE,
+    );
     World {
         host,
         published,
+        forgotten: Mutex::new(0),
         watcher,
     }
 }
@@ -71,6 +81,10 @@ fn peers(ids: &[&str]) -> Vec<String> {
     ids.iter().map(|id| id.to_string()).collect()
 }
 
+fn line(session_id: &str, text: &str) -> (String, String) {
+    (session_id.to_string(), text.to_string())
+}
+
 impl World {
     fn a_live_split_session(&self, session_id: &str, codebase_host: &str) {
         self.host
@@ -82,15 +96,28 @@ impl World {
             .subscribe(a_split_session(session_id, codebase_host));
     }
 
+    /// A live session on `codebase_host`, already connected (its `connected` line cleared).
+    fn a_connected_split_session(&self, session_id: &str, codebase_host: &str, at: u64) {
+        self.a_live_split_session(session_id, codebase_host);
+        self.watcher.on_peers(&peers(&[codebase_host]), at);
+        self.forget_published();
+    }
+
+    fn forget_published(&self) {
+        *self.forgotten.lock().unwrap() = self.published.received().len();
+    }
+
     fn stops(&self, session_id: &str) {
         self.host.live.lock().unwrap().remove(session_id);
     }
 
     /// The codebase-connection activities published, as (session, text).
     fn connection_activities(&self) -> Vec<(String, String)> {
+        let forgotten = *self.forgotten.lock().unwrap();
         self.published
             .received()
             .into_iter()
+            .skip(forgotten)
             .filter(|n| n.source == SessionNotificationSource::CodebaseConnection)
             .map(|n| (n.session_id, n.text))
             .collect()
@@ -100,21 +127,19 @@ impl World {
 // --- the line ---
 
 #[test]
-fn a_disconnect_reads_as_one_line_naming_the_host() {
-    let text = codebase_connection_text(&CodebaseHostTransition {
+fn a_first_connection_reads_as_connected() {
+    let text = codebase_connection_text(&CodebaseHostTransition::Connected {
         codebase_host: STUDIO.to_string(),
-        to: CodebaseHostPresence::Disconnected,
         away_ms: None,
     });
 
-    assert_eq!(text, "codebase host mac-studio disconnected");
+    assert_eq!(text, "codebase host mac-studio connected");
 }
 
 #[test]
 fn a_reconnect_reads_as_one_line_naming_how_long_the_host_was_away() {
-    let text = codebase_connection_text(&CodebaseHostTransition {
+    let text = codebase_connection_text(&CodebaseHostTransition::Connected {
         codebase_host: STUDIO.to_string(),
-        to: CodebaseHostPresence::Connected,
         away_ms: Some(125_000),
     });
 
@@ -125,13 +150,32 @@ fn a_reconnect_reads_as_one_line_naming_how_long_the_host_was_away() {
 }
 
 #[test]
-fn the_activity_is_the_split_sessions_own_record_under_its_label() {
+fn a_disconnect_names_the_host_and_the_reason() {
+    let left = codebase_connection_text(&CodebaseHostTransition::Disconnected {
+        codebase_host: STUDIO.to_string(),
+        reason: DisconnectReason::LeftTheRoom,
+    });
+    let silent = codebase_connection_text(&CodebaseHostTransition::Disconnected {
+        codebase_host: UDOO.to_string(),
+        reason: DisconnectReason::DidNotAnswer(NO_ANSWER.to_string()),
+    });
+
+    assert_eq!(
+        (left.as_str(), silent.as_str()),
+        (
+            "codebase host mac-studio disconnected: left the common room",
+            "codebase host udoo disconnected: did not answer: DEADLINE_EXCEEDED: peer in common room but RPC participant did not answer",
+        )
+    );
+}
+
+#[test]
+fn the_activity_is_the_split_sessions_record_its_agent_must_act_on() {
     let n = codebase_connection_activity(
         &a_split_session(SESSION_A, STUDIO),
-        &CodebaseHostTransition {
+        &CodebaseHostTransition::Disconnected {
             codebase_host: STUDIO.to_string(),
-            to: CodebaseHostPresence::Disconnected,
-            away_ms: None,
+            reason: DisconnectReason::LeftTheRoom,
         },
         7,
     );
@@ -149,7 +193,7 @@ fn the_activity_is_the_split_sessions_own_record_under_its_label() {
             SESSION_A,
             "dev",
             "tddy-coder",
-            SessionNotificationKind::Activity,
+            SessionNotificationKind::AttentionRequired,
             SessionNotificationSource::CodebaseConnection,
             7
         )
@@ -162,58 +206,123 @@ fn a_codebase_host_transition_is_not_hidden_from_the_sessions_watchers() {
     assert!(!SessionNotificationSource::CodebaseConnection.is_a_sessions_own());
 }
 
-// --- the watcher ---
+// --- the watcher: establishment and transitions ---
 
 #[test]
-fn the_first_snapshot_is_a_baseline_and_announces_nothing() {
+fn subscribing_announces_nothing() {
     let world = a_world();
+
     world.a_live_split_session(SESSION_A, STUDIO);
 
-    let transitions = world.watcher.on_peers(&peers(&[STUDIO, AGENT_HOST]), 1_000);
-
-    assert_eq!(transitions, vec![]);
     assert_eq!(world.connection_activities(), vec![]);
 }
 
 #[test]
-fn a_host_leaving_the_room_is_announced_on_its_session() {
+fn the_first_sight_of_the_host_is_announced_as_connected() {
     let world = a_world();
     world.a_live_split_session(SESSION_A, STUDIO);
-    world.watcher.on_peers(&peers(&[STUDIO]), 1_000);
 
-    world.watcher.on_peers(&peers(&[]), 2_000);
+    world.watcher.on_peers(&peers(&[STUDIO]), 1_000);
 
     assert_eq!(
         world.connection_activities(),
-        vec![(
-            SESSION_A.to_string(),
-            "codebase host mac-studio disconnected".to_string()
+        vec![line(SESSION_A, "codebase host mac-studio connected")]
+    );
+}
+
+#[test]
+fn a_host_away_past_the_debounce_is_announced_disconnected_once() {
+    let world = a_world();
+    world.a_connected_split_session(SESSION_A, STUDIO, 1_000);
+
+    world.watcher.on_peers(&peers(&[]), 2_000);
+    world.watcher.settle(2_000 + DEBOUNCE - 1);
+    let before = world.connection_activities();
+    world.watcher.settle(2_000 + DEBOUNCE);
+    world.watcher.settle(2_000 + DEBOUNCE * 3);
+    world.watcher.on_peers(&peers(&[]), 2_000 + DEBOUNCE * 4);
+
+    assert_eq!(before, vec![], "nothing inside the debounce");
+    assert_eq!(
+        world.connection_activities(),
+        vec![line(
+            SESSION_A,
+            "codebase host mac-studio disconnected: left the common room"
         )]
     );
 }
 
 #[test]
-fn a_host_rejoining_is_announced_with_how_long_it_was_away() {
+fn a_flap_inside_the_debounce_announces_nothing() {
     let world = a_world();
-    world.a_live_split_session(SESSION_A, STUDIO);
-    world.watcher.on_peers(&peers(&[STUDIO]), 1_000);
+    world.a_connected_split_session(SESSION_A, STUDIO, 1_000);
+
     world.watcher.on_peers(&peers(&[]), 2_000);
+    world.watcher.on_peers(&peers(&[STUDIO]), 4_000);
+    world.watcher.on_peers(&peers(&[]), 5_000);
+    world.watcher.on_peers(&peers(&[STUDIO]), 6_000);
+    world.watcher.settle(2_000 + DEBOUNCE * 2);
+
+    assert_eq!(world.connection_activities(), vec![]);
+}
+
+#[test]
+fn a_host_back_after_a_disconnect_is_announced_with_how_long_it_was_away() {
+    let world = a_world();
+    world.a_connected_split_session(SESSION_A, STUDIO, 1_000);
+    world.watcher.on_peers(&peers(&[]), 2_000);
+    world.watcher.settle(2_000 + DEBOUNCE);
 
     let transitions = world.watcher.on_peers(&peers(&[STUDIO]), 127_000);
 
     assert_eq!(
         transitions,
-        vec![CodebaseHostTransition {
+        vec![CodebaseHostTransition::Connected {
             codebase_host: STUDIO.to_string(),
-            to: CodebaseHostPresence::Connected,
             away_ms: Some(125_000),
         }]
     );
     assert_eq!(
         world.connection_activities().last().cloned(),
-        Some((
-            SESSION_A.to_string(),
-            "codebase host mac-studio connected again after 2m 05s".to_string()
+        Some(line(
+            SESSION_A,
+            "codebase host mac-studio connected again after 2m 05s"
+        ))
+    );
+}
+
+#[test]
+fn a_host_in_the_room_that_does_not_answer_is_disconnected_with_the_failure() {
+    let world = a_world();
+    world.a_connected_split_session(SESSION_A, UDOO, 1_000);
+
+    world.watcher.on_unanswered(UDOO, NO_ANSWER, 2_000);
+    world.watcher.on_peers(&peers(&[UDOO]), 3_000); // still "present" in the room
+    world.watcher.settle(2_000 + DEBOUNCE);
+
+    assert_eq!(
+        world.connection_activities(),
+        vec![line(
+            SESSION_A,
+            "codebase host udoo disconnected: did not answer: DEADLINE_EXCEEDED: peer in common room but RPC participant did not answer"
+        )]
+    );
+}
+
+#[test]
+fn an_answer_after_a_silent_host_is_announced_connected_again() {
+    let world = a_world();
+    world.a_connected_split_session(SESSION_A, UDOO, 1_000);
+    world.watcher.on_unanswered(UDOO, NO_ANSWER, 2_000);
+    world.watcher.settle(2_000 + DEBOUNCE);
+
+    world.watcher.on_answered(UDOO, 62_000);
+
+    assert_eq!(
+        world.connection_activities().last().cloned(),
+        Some(line(
+            SESSION_A,
+            "codebase host udoo connected again after 1m 00s"
         ))
     );
 }
@@ -221,37 +330,16 @@ fn a_host_rejoining_is_announced_with_how_long_it_was_away() {
 #[test]
 fn a_steady_presence_announces_nothing() {
     let world = a_world();
-    world.a_live_split_session(SESSION_A, STUDIO);
-    world.watcher.on_peers(&peers(&[STUDIO]), 1_000);
-    world.watcher.on_peers(&peers(&[]), 2_000);
+    world.a_connected_split_session(SESSION_A, STUDIO, 1_000);
 
-    world.watcher.on_peers(&peers(&[]), 3_000);
-    world.watcher.on_peers(&peers(&[AGENT_HOST]), 4_000);
+    world.watcher.on_peers(&peers(&[STUDIO]), 2_000);
+    world.watcher.on_answered(STUDIO, 3_000);
+    world.watcher.settle(3_000 + DEBOUNCE * 5);
 
-    assert_eq!(
-        world.connection_activities().len(),
-        1,
-        "only the one disconnect"
-    );
+    assert_eq!(world.connection_activities(), vec![]);
 }
 
-#[test]
-fn a_host_absent_at_the_baseline_is_announced_when_it_first_appears() {
-    // A session resumed while its codebase host was away: its first sight is news.
-    let world = a_world();
-    world.a_live_split_session(SESSION_A, STUDIO);
-    world.watcher.on_peers(&peers(&[]), 1_000);
-
-    world.watcher.on_peers(&peers(&[STUDIO]), 5_000);
-
-    assert_eq!(
-        world.connection_activities(),
-        vec![(
-            SESSION_A.to_string(),
-            "codebase host mac-studio connected again after 0m 04s".to_string()
-        )]
-    );
-}
+// --- the watcher: who hears it ---
 
 #[test]
 fn every_session_on_a_host_hears_its_transition_but_it_is_one_transition() {
@@ -259,8 +347,10 @@ fn every_session_on_a_host_hears_its_transition_but_it_is_one_transition() {
     world.a_live_split_session(SESSION_A, STUDIO);
     world.a_live_split_session(SESSION_B, STUDIO);
     world.watcher.on_peers(&peers(&[STUDIO]), 1_000);
+    world.forget_published();
+    world.watcher.on_peers(&peers(&[]), 2_000);
 
-    let transitions = world.watcher.on_peers(&peers(&[]), 2_000);
+    let transitions = world.watcher.settle(2_000 + DEBOUNCE);
 
     assert_eq!(transitions.len(), 1);
     let mut sessions: Vec<String> = world
@@ -275,10 +365,12 @@ fn every_session_on_a_host_hears_its_transition_but_it_is_one_transition() {
 #[test]
 fn another_hosts_departure_is_not_this_sessions_news() {
     let world = a_world();
-    world.a_live_split_session(SESSION_A, STUDIO);
-    world.watcher.on_peers(&peers(&[STUDIO, LAPTOP]), 1_000);
+    world.a_connected_split_session(SESSION_A, STUDIO, 1_000);
 
-    world.watcher.on_peers(&peers(&[STUDIO]), 2_000);
+    world.watcher.on_peers(&peers(&[STUDIO, LAPTOP]), 2_000);
+    world.watcher.on_peers(&peers(&[STUDIO]), 3_000);
+    world.watcher.on_unanswered(LAPTOP, NO_ANSWER, 3_000);
+    world.watcher.settle(3_000 + DEBOUNCE);
 
     assert_eq!(world.connection_activities(), vec![]);
 }
@@ -286,11 +378,11 @@ fn another_hosts_departure_is_not_this_sessions_news() {
 #[test]
 fn a_stopped_session_hears_nothing_and_is_dropped() {
     let world = a_world();
-    world.a_live_split_session(SESSION_A, STUDIO);
-    world.watcher.on_peers(&peers(&[STUDIO]), 1_000);
+    world.a_connected_split_session(SESSION_A, STUDIO, 1_000);
 
     world.stops(SESSION_A);
     world.watcher.on_peers(&peers(&[]), 2_000);
+    world.watcher.settle(2_000 + DEBOUNCE);
 
     assert_eq!(world.connection_activities(), vec![]);
     assert_eq!(world.watcher.watched_hosts(), Vec::<String>::new());
@@ -299,11 +391,11 @@ fn a_stopped_session_hears_nothing_and_is_dropped() {
 #[test]
 fn an_unsubscribed_session_hears_no_more() {
     let world = a_world();
-    world.a_live_split_session(SESSION_A, STUDIO);
-    world.watcher.on_peers(&peers(&[STUDIO]), 1_000);
+    world.a_connected_split_session(SESSION_A, STUDIO, 1_000);
 
     world.watcher.unsubscribe(SESSION_A);
     world.watcher.on_peers(&peers(&[]), 2_000);
+    world.watcher.settle(2_000 + DEBOUNCE);
 
     assert_eq!(world.connection_activities(), vec![]);
 }
@@ -311,19 +403,22 @@ fn an_unsubscribed_session_hears_no_more() {
 #[test]
 fn resubscribing_onto_another_host_watches_the_new_host() {
     let world = a_world();
-    world.a_live_split_session(SESSION_A, STUDIO);
-    world.watcher.on_peers(&peers(&[STUDIO, LAPTOP]), 1_000);
+    world.a_connected_split_session(SESSION_A, STUDIO, 1_000);
 
     world.watcher.subscribe(a_split_session(SESSION_A, LAPTOP));
     world.watcher.on_peers(&peers(&[LAPTOP]), 2_000);
     world.watcher.on_peers(&peers(&[]), 3_000);
+    world.watcher.settle(3_000 + DEBOUNCE);
 
     assert_eq!(
         world.connection_activities(),
-        vec![(
-            SESSION_A.to_string(),
-            "codebase host laptop disconnected".to_string()
-        )]
+        vec![
+            line(SESSION_A, "codebase host laptop connected"),
+            line(
+                SESSION_A,
+                "codebase host laptop disconnected: left the common room"
+            ),
+        ]
     );
 }
 
@@ -337,5 +432,29 @@ fn the_watched_hosts_are_those_a_live_session_names() {
     assert_eq!(
         world.watcher.watched_hosts(),
         vec![LAPTOP.to_string(), STUDIO.to_string()]
+    );
+}
+
+// --- a cross-host watch over an unreachable host ---
+
+#[test]
+fn an_unreachable_followed_host_reads_as_a_disconnect_of_the_watched_session() {
+    let n = unreachable_host_activity(SESSION_A, "dev", "tddy-coder", UDOO, NO_ANSWER, 9);
+
+    assert_eq!(
+        (
+            n.session_id.as_str(),
+            n.kind,
+            n.source,
+            n.text.as_str(),
+            n.at_unix_ms
+        ),
+        (
+            SESSION_A,
+            SessionNotificationKind::AttentionRequired,
+            SessionNotificationSource::CodebaseConnection,
+            "codebase host udoo disconnected: did not answer: DEADLINE_EXCEEDED: peer in common room but RPC participant did not answer",
+            9
+        )
     );
 }
