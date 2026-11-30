@@ -25,7 +25,8 @@ Your tools are the `tddy-tools` MCP server's, and the daemon runs each of them f
 - **Ask every child to report.** When you start a session, tell it to report its progress and status periodically over
   its back channel (`tddy-tools send`, with `--host` when it runs on another host; its launch guidance names the
   route), state the interval (e.g. every 30 minutes), and require a final report when it finishes: the PR, test and
-  CI state. Read those reports before you ask a child anything.
+  CI state. Read those reports before you ask a child anything. When a report is overdue, check the child yourself
+  (`ReadSessionActivity`, `ReadSessionTerminal`, its watch) instead of waiting.
 - **Message a child by its listed route.** `ListProjectSessions` gives each session a `delivery_route`: a native peer
   name, an inbox (`PostSessionMessage`, read with `ReadSessionMessages`), or a terminal (`SendSessionMessage`, for
   Coder and SSH sessions). Use the route it lists.

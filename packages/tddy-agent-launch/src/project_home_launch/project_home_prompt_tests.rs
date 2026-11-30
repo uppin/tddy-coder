@@ -125,6 +125,7 @@ fn the_prompt_starts_sessions_from_work_items_and_keeps_them_current() {
         "acknowledged",
         "tddy-tools send",
         "--host",
+        "overdue",
     ] {
         assert!(prompt.contains(needed), "the prompt does not name {needed}");
     }

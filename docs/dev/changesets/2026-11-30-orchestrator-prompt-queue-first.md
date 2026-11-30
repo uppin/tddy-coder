@@ -7,6 +7,6 @@ the work queue is the source of truth (start sessions from a work item and keep 
 current); read the repo's `.agents/skills/` to learn planning vs execution phases and who owns them;
 confirm every start and steer was acknowledged (terminal/activity, e.g. Muse's trust dialog) and
 release claimed terminals; ask children to report at a stated interval and on finishing via
-`tddy-tools send` (`--host` cross-host). It also records the "invalid reference" workaround for a
+`tddy-tools send` (`--host` cross-host), and to check a child proactively when its report is overdue. It also records the "invalid reference" workaround for a
 branch the target host has not fetched. A new test pins these phrases. Feature doc:
 [project concept § Role prompt](../../ft/daemon/project-concept.md).
