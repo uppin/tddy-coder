@@ -68,6 +68,14 @@ Pure string rules; no `git` probe unless stated.
   **FALLBACK_DEFAULT_INTEGRATION_BASE_REF**.
 - **fetch_chain_pr_integration_base**: Validates with **validate_chain_pr_integration_base_ref**,
   splits on the first `/` into `(remote, path)`, then runs `git fetch <remote> <path>`.
+- **fetch_selected_branch_before_checkout(repo_root, integration_base_ref, branch)**: Fetches the
+  branch a work-on-selected-branch start is about to check out, from the remote of the given
+  integration base ref. The fetch always runs — it picks up a branch pushed from another host,
+  refreshes a stale tracking ref, and a successful fetch opportunistically creates
+  `refs/remotes/<remote>/<branch>` so `git worktree add <path> <branch>` can create the local
+  tracking branch. A failed fetch (offline host, deleted branch) is survived only when the branch
+  already resolves locally (`refs/heads/<branch>` or the tracking ref); when it does not, the error
+  names the branch, the remote and the failed fetch. No fallback to creating a branch.
 - **push_new_branch_to_remote(worktree_dir, branch, remote)**: Runs `git push -u <remote> <branch>`.
   The legacy **push_new_branch_to_origin** wraps it with `"origin"`.
 - **remote_branch_ref_sha(repo_root, branch)**: `git rev-parse --verify --quiet

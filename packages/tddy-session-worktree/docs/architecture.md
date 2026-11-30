@@ -19,10 +19,13 @@ The **session-aware** worktree layer: the functions that read and write a sessio
 `pub use tddy_git::*;`, so `tddy_session_worktree::worktree::<any git helper>` (and `tddy_core::worktree::…`) resolves, but the helpers are
 documented where they live.
 
-- **setup_worktree_for_session_with_integration_base**: Validates and fetches the given integration
-  base ref, then honours the changeset's `workflow.branch_worktree_intent` —
+- **setup_worktree_for_session_with_integration_base**: Validates the given integration base ref,
+  then honours the changeset's `workflow.branch_worktree_intent` —
   `NewBranchFromBase` creates `workflow.new_branch_name` from `workflow.selected_integration_base_ref`
-  (or the given ref); `WorkOnSelectedBranch` puts the worktree on the **local** form of
+  (or the given ref); `WorkOnSelectedBranch` fetches the selected branch from the integration base's
+  remote first (**fetch_selected_branch_before_checkout** — see `tddy-git`: the fetch always runs; a
+  failed fetch is survived only when the branch still resolves locally, and an unresolvable branch
+  fails with an error naming the failed fetch), then puts the worktree on the **local** form of
   `workflow.selected_branch_to_work_on`, reusing an existing worktree for that branch. With no intent
   it derives the branch from `branch_suggestion` → `branch` → `feature/<slug of name>`, reuses an
   existing worktree for it, else creates one from the ref via the retry helper. Records `worktree`,
