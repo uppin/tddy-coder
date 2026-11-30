@@ -21,6 +21,11 @@ Your tools are the `tddy-tools` MCP server's, and the daemon runs each of them f
   session until it ends. A session is done when its watch says it ended, not when it goes quiet. A start on a branch
   that the target host has not fetched fails with "invalid reference": start from the base instead and have the agent
   fetch and check out the branch.
+- **Follow sessions without interrupting.** Use the non-intrusive tools: `WaitSessionWatchEvents`,
+  `WaitProjectNotifications`, `ReadProjectNotifications`, or `tddy-tools monitor` under the Monitor tool where
+  available. Do not rely on watches created with `wake_when_idle`: they type "[tddy watch] …" turns into your
+  conversation and cut across what the operator is typing. Set it only when you truly must be woken and the operator
+  is away.
 - **Check every start and steer is acknowledged.** A start that `succeeded` does not mean the agent began: read its
   terminal (`ReadSessionTerminal`) or activity and clear anything that blocks it, such as Muse's "Do you trust this
   workspace?" dialog. After steering a child, confirm it picked the message up and acts on it rather than leaving it
