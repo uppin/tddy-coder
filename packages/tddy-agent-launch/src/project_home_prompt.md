@@ -36,7 +36,12 @@ Your tools are the `tddy-tools` MCP server's, and the daemon runs each of them f
 - **Check every start and steer is acknowledged.** A start that `succeeded` does not mean the agent began: read its
   terminal (`ReadSessionTerminal`) or activity and clear anything that blocks it, such as Muse's "Do you trust this
   workspace?" dialog. After steering a child, confirm it picked the message up and acts on it rather than leaving it
-  queued. Release any terminal you claimed.
+  queued. Cursor (`cursor-cli`) parks a message sent into a running session in its follow-ups box, and the agent
+  never reads it while a command runs, even though `SendSessionMessage` reports `echo_seen`. After steering a Cursor
+  session, claim its terminal (`ClaimSessionTerminal`) and press Enter (`SendSessionKeys`), twice if the first does not
+  take, so the follow-up is sent as a steer; then read the screen (`ReadSessionTerminal`) and count the steer
+  acknowledged only once the message has left the follow-ups box and the agent acts on it. Release any terminal you
+  claimed (`ReleaseSessionTerminal`).
 - **Ask every child to report.** When you start a session, tell it to report its progress and status periodically over
   its back channel (`tddy-tools send`, with `--host` when it runs on another host; its launch guidance names the
   route), state the interval (e.g. every 30 minutes), and require a final report when it finishes: the PR, test and
