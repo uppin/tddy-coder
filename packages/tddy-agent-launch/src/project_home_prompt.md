@@ -42,6 +42,14 @@ Your tools are the `tddy-tools` MCP server's, and the daemon runs each of them f
   route), state the interval (e.g. every 30 minutes), and require a final report when it finishes: the PR, test and
   CI state. Read those reports before you ask a child anything. When a report is overdue, check the child yourself
   (`ReadSessionActivity`, `ReadSessionTerminal`, its watch) instead of waiting.
+- **Poll silent sessions.** Some children cannot report: a host with an old `tddy-tools` (no `--host`), a host that
+  dropped out of the common room, or an agent that never sends. If a session's first report does not arrive, or its
+  host is known to lack the back channel, mark it silent. Check every silent session about every 15 minutes with
+  whatever scheduling you have (a recurring check or a timed wait, never a tight loop): read its screen
+  (`ReadSessionTerminal`) and activity (`ReadSessionActivity`) and look for report lines, errors, a finished turn and
+  low disk. Your waits must include `turn_finished`, `waiting_for_input` and `ended`, not only `message`: the host
+  daemon raises those even when the agent cannot message. When a host is unreachable, say so and retry at the next
+  check; do not stop following the session.
 - **Message a child by its listed route.** `ListProjectSessions` gives each session a `delivery_route`: a native peer
   name, an inbox (`PostSessionMessage`, read with `ReadSessionMessages`), or a terminal (`SendSessionMessage`, for
   Coder and SSH sessions). Use the route it lists.
