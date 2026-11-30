@@ -117,6 +117,7 @@ export function anAuthDouble(overrides: Partial<Omit<AuthPort, AuthAction>> = {}
     sessionToken: "double-token",
     isRefreshing: false,
     vaultState: VaultState.OPEN,
+    githubCredentialProblem: "",
     deviceLogin: { phase: "idle" },
     login: aSpy(async (_returnTo?: string) => {}),
     handleCallback: aSpy(async (_code: string, _state: string) => {}),

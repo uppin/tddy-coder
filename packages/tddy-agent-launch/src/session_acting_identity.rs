@@ -47,6 +47,13 @@ pub enum SessionIdentityRefusal {
     Identity(IdentityError),
     /// More than one provider account carries the label a start named it by.
     AmbiguousLabel(String),
+    /// Vaults are wired, but this session holds no sign-in to open one with — a session resumed
+    /// after a daemon restart, or one whose token was never recorded. Changeset
+    /// docs/dev/1-WIP/2026-11-30-expired-github-login-indicator.md (D5).
+    NoSignIn,
+    /// GitHub answered HTTP 401 to the account's token since the owner last signed in; the
+    /// payload is GitHub's answer. Changeset (D4).
+    GithubRejected(String),
 }
 
 impl std::fmt::Display for SessionIdentityRefusal {
@@ -74,6 +81,16 @@ impl std::fmt::Display for SessionIdentityRefusal {
             Self::AmbiguousLabel(label) => write!(
                 f,
                 "more than one provider account is labelled {label:?}: name it by its id"
+            ),
+            Self::NoSignIn => f.write_str(
+                "this session holds no sign-in to open the credential vault with (it was started \
+                 before the daemon restarted or before the last sign-in): sign in again in Tddy \
+                 and restart the session",
+            ),
+            Self::GithubRejected(answer) => write!(
+                f,
+                "GitHub no longer accepts the signed-in account's token ({answer}): sign in again \
+                 in Tddy"
             ),
         }
     }
@@ -247,8 +264,31 @@ impl SessionAccountAccess {
         &self,
         accounts: &[AccountAssignment],
     ) -> Result<ActingToken, SessionIdentityRefusal> {
+        if let Some(vaults) = self.vaults.as_ref() {
+            if let Some(subject) = (self.subject_of)(&self.vault_key) {
+                if let Some(problem) = vaults.github_rejection(&subject) {
+                    return Err(SessionIdentityRefusal::GithubRejected(problem));
+                }
+            }
+        }
         acting_token_for(&assignments_of(accounts), &self.held_github_accounts()?)
             .map_err(SessionIdentityRefusal::Identity)
+    }
+
+    /// Record that GitHub answered `problem` (an HTTP 401) to a call made with the token this
+    /// access resolved, against the vault owner — what `GetAuthStatus` then reports as REJECTED and
+    /// what [`Self::acting_token`] refuses with until the owner signs in again. Does nothing when
+    /// no vault or owner can be named.
+    ///
+    /// Changeset: docs/dev/1-WIP/2026-11-30-expired-github-login-indicator.md (D3)
+    pub fn report_github_rejection(&self, problem: &str) {
+        let Some(vaults) = self.vaults.as_ref() else {
+            return;
+        };
+        let Some(subject) = (self.subject_of)(&self.vault_key) else {
+            return;
+        };
+        vaults.record_github_rejection(&subject, problem);
     }
 
     /// The paired identity for a record the vault holds that carries no provider identifiers:
@@ -313,8 +353,10 @@ impl SessionAccountAccess {
     ) -> Result<Option<String>, SessionIdentityRefusal> {
         let held = match self.held_accounts() {
             Ok(held) => held,
-            // Nothing to read a default from: no vault is wired, or the person has none yet.
+            // Nothing to read a default from: no vault is wired, the person has none yet, or the
+            // session holds no sign-in to open one with.
             Err(SessionIdentityRefusal::NoVaultsConfigured)
+            | Err(SessionIdentityRefusal::NoSignIn)
             | Err(SessionIdentityRefusal::Vault(AccountsError::Uninitialized)) => return Ok(None),
             Err(refusal) => return Err(refusal),
         };
@@ -344,8 +386,10 @@ impl SessionAccountAccess {
         let vaults = self
             .vaults
             .as_ref()
-            .filter(|_| !self.vault_key.is_empty())
             .ok_or(SessionIdentityRefusal::NoVaultsConfigured)?;
+        if self.vault_key.is_empty() {
+            return Err(SessionIdentityRefusal::NoSignIn);
+        }
         Ok(SessionVaultAccountStore::new(
             Arc::clone(vaults),
             Arc::clone(&self.subject_of),

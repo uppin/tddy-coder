@@ -77,6 +77,8 @@ pub struct Reset {
 pub struct SessionVaults {
     auth_storage_dir: PathBuf,
     rotation_grace: Duration,
+    /// The last GitHub 401 answer per login, until a fresh sign-in clears it.
+    rejections: Mutex<HashMap<String, String>>,
     /// The vaults open now, each dropped once unused for its idle lifetime.
     open: OpenVaults,
     /// Credentials logins produced while their vault was closed, each for a limited time.
@@ -115,6 +117,7 @@ impl SessionVaults {
         Self {
             auth_storage_dir: auth_storage_dir.into(),
             rotation_grace: ROTATION_GRACE,
+            rejections: Mutex::new(HashMap::new()),
             open: OpenVaults::default(),
             pending: PendingSignIns::default(),
             rotations: Mutex::new(HashMap::new()),
@@ -203,6 +206,22 @@ impl SessionVaults {
         }
     }
 
+    /// Note that GitHub rejected (HTTP 401) the GitHub token `subject`'s vault holds — `problem` is
+    /// what GitHub answered. Held in memory until [`Self::retain`] keeps a fresh credential for
+    /// `subject` (a new sign-in), which clears it; a daemon restart forgets it.
+    ///
+    /// Changeset: docs/dev/1-WIP/2026-11-30-expired-github-login-indicator.md (D1)
+    pub fn record_github_rejection(&self, subject: &str, problem: &str) {
+        held(&self.rejections).insert(subject.to_string(), problem.to_string());
+    }
+
+    /// What GitHub last answered when it rejected `subject`'s retained GitHub token, if nothing has
+    /// cleared it since — see [`Self::record_github_rejection`].
+    #[must_use]
+    pub fn github_rejection(&self, subject: &str) -> Option<String> {
+        held(&self.rejections).get(subject).cloned()
+    }
+
     /// Whether a credential for `subject` is waiting in memory for their vault to open.
     #[must_use]
     pub fn holds_pending(&self, subject: &str) -> bool {
@@ -234,10 +253,11 @@ impl SessionVaults {
                 .and_then(|()| vault.add_unlock_slot())
             {
                 Ok(unlock_key) => {
+                    held(&self.rejections).remove(subject);
                     return Ok(Retained {
                         state: VaultState::Open,
                         unlock_key: Some(unlock_key),
-                    })
+                    });
                 }
                 // Replaced underneath the handle between the lookup and the write.
                 Err(VaultError::Locked) => self.close(subject, &vault),
@@ -245,6 +265,7 @@ impl SessionVaults {
             }
         }
         self.pending.hold(subject, Some(record));
+        held(&self.rejections).remove(subject);
         Ok(Retained {
             state: self.state(subject),
             unlock_key: None,

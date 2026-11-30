@@ -121,6 +121,12 @@ impl<P: GitHubOAuthProvider> AuthServiceImpl<P> {
         })
     }
 
+    /// What GitHub last answered when it rejected `login`'s retained token, if anything.
+    pub(super) fn github_rejection_of(&self, login: &str) -> Option<String> {
+        self.vaults()
+            .and_then(|vaults| vaults.github_rejection(login))
+    }
+
     /// Retain this login's GitHub token, and say where the operator's vault stands — with the
     /// signing-in lineage's unlock key in its wire form when the vault is open, `""` otherwise.
     ///

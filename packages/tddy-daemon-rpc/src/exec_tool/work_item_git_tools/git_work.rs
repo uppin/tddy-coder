@@ -21,6 +21,7 @@ use tddy_projects::project_storage::ProjectData;
 
 use std::path::Path;
 
+use super::super::work_queue_tools::RecordingGithubClient;
 use super::super::work_queue_tools::WorkQueueGithubClients;
 
 use std::sync::Arc;
@@ -170,7 +171,13 @@ impl GitEnv {
             )
         })?;
         let token = project_token(&project, &self.identity, &self.github_cli, &self.os_user)?;
-        Ok(self.clients.client_for(&repo, &token))
+        let client = self.clients.client_for(&repo, &token);
+        Ok(if project.local_gh {
+            // The host's `gh` token, not the vault's: its 401 says nothing about the sign-in.
+            client
+        } else {
+            RecordingGithubClient::wrap_vault_client(client, self.identity.clone())
+        })
     }
 
     pub(crate) fn remote_name(&self, project: &ProjectData, repo_root: &Path) -> String {

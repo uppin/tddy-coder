@@ -69,6 +69,137 @@ impl WorkQueueGithubClients for RealWorkQueueGithubClients {
     }
 }
 
+/// A vault-token GitHub client that remembers GitHub's rejections: every call GitHub answers by
+/// refusing the token (HTTP 401) is recorded against the vault owner — what `GetAuthStatus`
+/// reports as sign-in-again — and the error is returned unchanged.
+///
+/// Only vault-token clients are wrapped: a Local gh project's `gh` token is the host's, not the
+/// vault's, so its 401 says nothing about the sign-in. Changeset
+/// docs/dev/1-WIP/2026-11-30-expired-github-login-indicator.md (D3).
+pub(crate) struct RecordingGithubClient {
+    inner: Box<dyn WorkQueueGithub>,
+    identity: SessionAccountAccess,
+}
+
+impl RecordingGithubClient {
+    /// Serve `client`'s calls, recording the 401s against the vault `identity` belongs to.
+    pub(crate) fn wrap_vault_client(
+        client: Box<dyn WorkQueueGithub>,
+        identity: SessionAccountAccess,
+    ) -> Box<dyn WorkQueueGithub> {
+        Box::new(Self {
+            inner: client,
+            identity,
+        })
+    }
+
+    /// Record `error` against the vault owner when it is GitHub refusing the token.
+    fn note_rejection(&self, error: &tddy_core::WorkflowError) {
+        let problem = error.to_string();
+        if tddy_github::github_rest_common::is_rejected_credential(&problem) {
+            self.identity.report_github_rejection(&problem);
+        }
+    }
+
+    /// Run `call`, recording a rejected credential and returning the outcome unchanged.
+    fn checked<T>(
+        &self,
+        call: impl FnOnce(&dyn WorkQueueGithub) -> Result<T, tddy_core::WorkflowError>,
+    ) -> Result<T, tddy_core::WorkflowError> {
+        let outcome = call(&*self.inner);
+        if let Err(error) = &outcome {
+            self.note_rejection(error);
+        }
+        outcome
+    }
+}
+
+impl GithubPrApi for RecordingGithubClient {
+    fn get_open_pr(
+        &self,
+        head_branch: &str,
+    ) -> Result<Option<tddy_github::pr_api::PrRef>, tddy_core::WorkflowError> {
+        self.checked(|client| client.get_open_pr(head_branch))
+    }
+    fn get_pr_by_head(&self, head_branch: &str) -> tddy_github::pr_api::PrLookupOutcome {
+        self.inner.get_pr_by_head(head_branch)
+    }
+    fn merge_pr(&self, number: u64) -> Result<String, tddy_core::WorkflowError> {
+        self.checked(|client| client.merge_pr(number))
+    }
+    fn patch_pr_base(&self, number: u64, new_base: &str) -> Result<(), tddy_core::WorkflowError> {
+        self.checked(|client| client.patch_pr_base(number, new_base))
+    }
+    fn create_pr(
+        &self,
+        head: &str,
+        base: &str,
+        title: &str,
+        body: &str,
+    ) -> Result<u64, tddy_core::WorkflowError> {
+        self.checked(|client| client.create_pr(head, base, title, body))
+    }
+    fn disable_auto_merge(&self, number: u64) -> Result<(), tddy_core::WorkflowError> {
+        self.checked(|client| client.disable_auto_merge(number))
+    }
+    fn close_pr(&self, number: u64) -> Result<(), tddy_core::WorkflowError> {
+        self.checked(|client| client.close_pr(number))
+    }
+}
+
+impl GithubPrInsightApi for RecordingGithubClient {
+    fn get_pr(
+        &self,
+        number: u64,
+    ) -> Result<tddy_github::pr_api::PrDetail, tddy_core::WorkflowError> {
+        self.checked(|client| client.get_pr(number))
+    }
+    fn list_pr_files(
+        &self,
+        number: u64,
+    ) -> Result<Vec<tddy_github::pr_api::PrFile>, tddy_core::WorkflowError> {
+        self.checked(|client| client.list_pr_files(number))
+    }
+    fn list_check_runs(
+        &self,
+        head_sha: &str,
+    ) -> Result<Vec<tddy_github::pr_api::CheckRun>, tddy_core::WorkflowError> {
+        self.checked(|client| client.list_check_runs(head_sha))
+    }
+    fn list_reviews(
+        &self,
+        number: u64,
+    ) -> Result<Vec<tddy_github::pr_api::PrReview>, tddy_core::WorkflowError> {
+        self.checked(|client| client.list_reviews(number))
+    }
+    fn list_review_comments(
+        &self,
+        number: u64,
+    ) -> Result<Vec<tddy_github::pr_api::PrReviewComment>, tddy_core::WorkflowError> {
+        self.checked(|client| client.list_review_comments(number))
+    }
+    fn list_issue_comments(
+        &self,
+        number: u64,
+    ) -> Result<Vec<tddy_github::pr_api::PrIssueComment>, tddy_core::WorkflowError> {
+        self.checked(|client| client.list_issue_comments(number))
+    }
+    fn search_prs(
+        &self,
+        query: &tddy_github::pr_api::PrSearchQuery,
+    ) -> Result<Vec<tddy_github::pr_api::PrSearchHit>, tddy_core::WorkflowError> {
+        self.checked(|client| client.search_prs(query))
+    }
+    fn patch_pr_title_body(
+        &self,
+        number: u64,
+        title: Option<&str>,
+        body: Option<&str>,
+    ) -> Result<(), tddy_core::WorkflowError> {
+        self.checked(|client| client.patch_pr_title_body(number, title, body))
+    }
+}
+
 /// `session_id` as a caller on this host, with the access its records give it (it owns a queue, or an
 /// item of one links to it); `None` for a session offered no work tool. A session whose records
 /// cannot be read is refused: its access cannot be known.

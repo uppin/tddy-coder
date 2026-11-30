@@ -143,6 +143,9 @@ pub(crate) fn status_of_refusal(refusal: SessionIdentityRefusal) -> Status {
         SessionIdentityRefusal::Vault(AccountsError::Unavailable(_)) => Status::internal(message),
         SessionIdentityRefusal::Identity(_) => Status::failed_precondition(message),
         SessionIdentityRefusal::AmbiguousLabel(_) => Status::invalid_argument(message),
+        SessionIdentityRefusal::NoSignIn | SessionIdentityRefusal::GithubRejected(_) => {
+            Status::unauthenticated(message)
+        }
     }
 }
 
