@@ -30,6 +30,7 @@ pub mod pending_answers;
 pub mod pending_elicitation;
 pub mod pending_question_notice;
 mod pending_question_record;
+pub mod pr_activity;
 pub mod presenter_intent_client;
 pub mod presenter_observer_spawn;
 pub mod presenter_observer_task;

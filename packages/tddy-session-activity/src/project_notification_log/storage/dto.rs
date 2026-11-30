@@ -107,6 +107,7 @@ enum SourceDto {
     Message,
     TrunkCommit,
     WorkQueue,
+    GithubPr,
 }
 
 #[derive(Clone, Copy, Serialize, Deserialize)]
@@ -234,6 +235,7 @@ impl From<SessionNotificationSource> for SourceDto {
             SessionNotificationSource::Message => Self::Message,
             SessionNotificationSource::TrunkCommit => Self::TrunkCommit,
             SessionNotificationSource::WorkQueue => Self::WorkQueue,
+            SessionNotificationSource::GithubPr => Self::GithubPr,
         }
     }
 }
@@ -250,6 +252,7 @@ impl From<SourceDto> for SessionNotificationSource {
             SourceDto::Message => Self::Message,
             SourceDto::TrunkCommit => Self::TrunkCommit,
             SourceDto::WorkQueue => Self::WorkQueue,
+            SourceDto::GithubPr => Self::GithubPr,
         }
     }
 }

@@ -32,6 +32,9 @@ pub enum WatchKind {
     /// activity, so a watch may ask for it on its owner's own session — but never for a move the
     /// owner's own agent made.
     WorkQueue,
+    /// A pull request the owner subscribes to changed on GitHub (work item n21). The owner's own
+    /// activity. TODO(n21 green): add to `ALL` and match `GithubPr` records.
+    GithubPr,
 }
 
 impl WatchKind {
@@ -60,6 +63,7 @@ impl WatchKind {
             WatchKind::Message => "message",
             WatchKind::TrunkCommit => "trunk_commit",
             WatchKind::WorkQueue => "work_queue",
+            WatchKind::GithubPr => "github_pr",
         }
     }
 
@@ -96,6 +100,8 @@ impl WatchKind {
             SessionNotificationSource::Message => Some(Self::Message),
             SessionNotificationSource::TrunkCommit => Some(Self::TrunkCommit),
             SessionNotificationSource::WorkQueue => Some(Self::WorkQueue),
+            // TODO(n21 green): Some(Self::GithubPr).
+            SessionNotificationSource::GithubPr => None,
         }
     }
 }
@@ -300,5 +306,87 @@ mod trunk_commit_tests {
         let record = a_move_record_of(ORCHESTRATOR, SessionNotificationKind::AttentionRequired);
 
         assert!(!watch_matches(&watch, &record, 0));
+    }
+}
+
+#[cfg(test)]
+mod github_pr_tests {
+    //! A PR change is its subscriber's own activity, watched as `github_pr` (work item n21).
+    use super::*;
+    use crate::session_watches::WatchOwner;
+    use tddy_daemon_kernel::session_notification::SessionNotificationKind;
+
+    const ORCHESTRATOR: &str = "01a1fdd8-0000-7000-8000-00000000000a";
+
+    fn a_self_watch_of(kinds: Vec<WatchKind>) -> SessionWatch {
+        SessionWatch {
+            watch_id: "w-1".to_string(),
+            owner: WatchOwner {
+                project_id: "p".to_string(),
+                session_id: ORCHESTRATOR.to_string(),
+                os_user: "dev".to_string(),
+            },
+            filter: WatchFilter {
+                session_ids: vec![ORCHESTRATOR.to_string()],
+                started_by_me: false,
+                kinds,
+            },
+            created_at_unix_ms: 0,
+            expires_at_unix_ms: u64::MAX,
+            position: 0,
+            created_seq: 0,
+            wake_when_idle: false,
+            acked_above: Default::default(),
+        }
+    }
+
+    fn a_pr_record_of(session_id: &str) -> ProjectNotificationRecord {
+        ProjectNotificationRecord {
+            seq: 1,
+            session_id: session_id.to_string(),
+            label: "orchestrator".to_string(),
+            kind: SessionNotificationKind::Activity,
+            source: SessionNotificationSource::GithubPr,
+            text: "acme/app#42 (Add login): checks failed: lint".to_string(),
+            agent: None,
+            question: None,
+            ended: None,
+            activity_status: None,
+            message: None,
+            at_unix_ms: 0,
+            orchestrator_session_id: None,
+            daemon_instance_id: None,
+            origin_seq: None,
+            relay_lost: 0,
+        }
+    }
+
+    #[test]
+    fn github_pr_is_a_kind_the_tools_take() {
+        assert_eq!(WatchKind::parse("github_pr"), Some(WatchKind::GithubPr));
+    }
+
+    #[test]
+    fn a_pr_record_is_a_github_pr_event() {
+        assert_eq!(
+            WatchKind::of(&a_pr_record_of(ORCHESTRATOR)),
+            Some(WatchKind::GithubPr)
+        );
+    }
+
+    #[test]
+    fn a_self_watch_matches_its_own_pr_activity() {
+        let watch = a_self_watch_of(vec![WatchKind::GithubPr]);
+
+        assert!(watch_matches(&watch, &a_pr_record_of(ORCHESTRATOR), 0));
+    }
+
+    #[test]
+    fn no_other_sessions_watch_matches_a_subscribers_pr_activity() {
+        let mut watch = a_self_watch_of(vec![WatchKind::GithubPr]);
+        watch.owner.session_id = "someone-else".to_string();
+        watch.filter.session_ids = vec!["someone-else".to_string()];
+
+        assert!(!watch_matches(&watch, &a_pr_record_of(ORCHESTRATOR), 0));
     }
 }

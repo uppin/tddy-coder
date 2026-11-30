@@ -53,6 +53,11 @@ pub enum SessionNotificationSource {
     /// own agent made, `Activity` for one its own agent made (recorded, never delivered). Not for
     /// the operator: the drawer, Telegram and the desktop skip it.
     WorkQueue,
+    /// The PR watcher — a pull request the session subscribes to changed on GitHub: merged,
+    /// closed, reopened, readied, pushed, its checks settled, reviewed or commented (work item
+    /// n21). The notification's `session_id` is the subscriber, so it is its own activity; `text`
+    /// is one line naming the PR and the change. Not for the operator.
+    GithubPr,
 }
 
 impl SessionNotificationSource {
