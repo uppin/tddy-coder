@@ -360,6 +360,8 @@ impl tddy_remote_shell::RemoteCallSink for ProgressCalls {
             Ended::Exited { code } => (Outcome::Exited, code),
             Ended::TimedOut => (Outcome::TimedOut, 0),
             Ended::Unreachable => (Outcome::Unreachable, 0),
+            // FIXME(n20 green): Outcome::NeedsAuthentication (changeset step 5).
+            Ended::NeedsAuthentication => (Outcome::Unreachable, 0),
         };
         let Some(tx) = self.0.as_ref().and_then(|weak| weak.upgrade()) else {
             return;
@@ -447,13 +449,7 @@ async fn remote_worktree_through(
                 shell.address(),
             ))
         })?
-        .map_err(|error| {
-            // The clone's error names the project's URL, which may carry a credential.
-            Status::internal(format!(
-                "remote worktree setup failed: {}",
-                tddy_remote_shell::scrub_credentials(&error.to_string())
-            ))
-        })?;
+        .map_err(|error| remote_checkout_failed(progress, &error))?;
     let base = remote_cut_base(shell, &checkout.worktree).await?;
     record_the_cut_branch(start.session_dir, &checkout.branch)?;
     crate::remote_attachments::copy_attachments_to_target(
@@ -465,6 +461,24 @@ async fn remote_worktree_through(
     .await?;
     progress.worktree_ready(&checkout.branch, &checkout.worktree, &base);
     Ok(PathBuf::from(checkout.worktree))
+}
+
+/// The status a failed remote cut ends the start with.
+///
+/// A cut stopped on a credential prompt ([`tddy_remote_shell::RemoteShellError::NeedsAuthentication`])
+/// is told on `progress` as `needs_authentication` and fails `FAILED_PRECONDITION`, naming the host,
+/// the url and what the operator does. Any other failure is `INTERNAL` with the target's words.
+pub(crate) fn remote_checkout_failed(
+    progress: &AttachmentProgressSink,
+    error: &tddy_core::worktree::RemoteCheckoutError,
+) -> Status {
+    // FIXME(n20 green): the needs-authentication arm (changeset step 6).
+    let _ = progress;
+    // The clone's error names the project's URL, which may carry a credential.
+    Status::internal(format!(
+        "remote worktree setup failed: {}",
+        tddy_remote_shell::scrub_credentials(&error.to_string())
+    ))
 }
 
 /// Record the branch a target cut made in the session's changeset, as a local cut records the one it
@@ -573,6 +587,10 @@ pub(crate) async fn semantic_index_env(
     }
     Ok(session_env)
 }
+
+#[cfg(test)]
+#[path = "cli_session_worktree_needs_auth_tests.rs"]
+mod needs_auth_tests;
 
 #[cfg(test)]
 mod remote_cut_tests {

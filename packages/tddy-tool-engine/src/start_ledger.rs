@@ -117,6 +117,38 @@ pub struct StartLedgerRecord {
     /// `base_commit`.
     #[serde(default)]
     pub base_behind: Option<u32>,
+    /// Why the start failed, as a stable name a caller can act on: `needs_authentication` for a
+    /// start stopped on a credential prompt (`needs_authentication` holds the rest). `None` for a
+    /// start that has not failed, or failed in a way that has no name. Defaulted.
+    #[serde(default)]
+    pub error_kind: Option<String>,
+    /// The credential prompt that stopped the start, as its `needs_authentication` event told it.
+    /// Defaulted.
+    #[serde(default)]
+    pub needs_authentication: Option<StartNeedsAuthenticationRecord>,
+}
+
+/// [`StartLedgerRecord::error_kind`] of a start stopped on a credential prompt.
+pub const ERROR_KIND_NEEDS_AUTHENTICATION: &str = "needs_authentication";
+
+/// A credential prompt that stopped a start on its target.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct StartNeedsAuthenticationRecord {
+    pub host: String,
+    /// `coder_external_auth`, `git_credential_prompt`, `github_saml_sso` or `ssh_publickey_denied`.
+    pub kind: String,
+    /// Where to authenticate; `None` when the prompt named no place.
+    pub url: Option<String>,
+    /// What the operator does so the next start gets its credential.
+    pub advice: String,
+}
+
+/// Told when a recorded start ends in a way the operator must act on: today, a start stopped on a
+/// credential prompt. The daemon publishes it as an operator notification.
+pub trait StartAttention: Send + Sync {
+    /// `record` has just been written failed, with `error_kind` `needs_authentication` and its
+    /// `needs_authentication` set. Called once per start, after the write; never blocks.
+    fn needs_authentication(&self, record: &StartLedgerRecord);
 }
 
 /// A started session as the host running it lists it: what its record carries beside its id.
@@ -149,6 +181,7 @@ static RECOVERED_LEDGERS: OnceLock<Mutex<HashSet<PathBuf>>> = OnceLock::new();
 pub struct StartLedger {
     dir: PathBuf,
     fs: std::sync::Arc<dyn tddy_fs::Fs>,
+    attention: Option<std::sync::Arc<dyn StartAttention>>,
 }
 
 impl std::fmt::Debug for StartLedger {
@@ -177,7 +210,16 @@ impl StartLedger {
         Self {
             dir: session_dir.join("artifacts").join("session-starts"),
             fs,
+            attention: None,
         }
+    }
+
+    /// This ledger, telling `attention` of each start it records that ends needing the operator.
+    #[must_use]
+    pub fn with_attention(mut self, attention: std::sync::Arc<dyn StartAttention>) -> Self {
+        // FIXME(n20 green): `record_until_end` tells it (changeset step 8).
+        self.attention = Some(attention);
+        self
     }
 
     /// The ledger kept in `session_dir`, with the starts an earlier daemon left running marked
@@ -329,6 +371,8 @@ where
         in_flight_remote_calls: Vec::new(),
         base_commit: None,
         base_behind: None,
+        error_kind: None,
+        needs_authentication: None,
     };
     ledger
         .persist(&record)

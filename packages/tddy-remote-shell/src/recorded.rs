@@ -26,6 +26,9 @@ pub enum RemoteCallOutcome {
     TimedOut,
     /// The transport could not reach the target; nothing ran.
     Unreachable,
+    /// The command stopped to ask for a credential and was stopped on the target
+    /// ([`RemoteShellError::NeedsAuthentication`]).
+    NeedsAuthentication,
 }
 
 /// Which call a [`RemoteCallStart`], a [`RemoteCallSink::output`] line and a [`RemoteCallReport`]
@@ -188,6 +191,10 @@ impl RecordedShell {
             Err(RemoteShellError::Exited { status, stderr }) => (
                 RemoteCallOutcome::Exited { code: *status },
                 tail(&scrub_credentials(stderr.trim()), STDERR_TAIL_CHARS),
+            ),
+            Err(error @ RemoteShellError::NeedsAuthentication { .. }) => (
+                RemoteCallOutcome::NeedsAuthentication,
+                tail(&scrub_credentials(&error.to_string()), STDERR_TAIL_CHARS),
             ),
             Err(RemoteShellError::Spawn(message)) => (
                 RemoteCallOutcome::Unreachable,

@@ -17,8 +17,8 @@ use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
 use pretty_assertions::assert_eq;
 use tddy_remote_shell::contract::assert_behaves_like_a_remote_shell;
 use tddy_remote_shell::{
-    CoderShell, CoderWorkspaceRef, ExecOutput, ExecRequest, FileMode, InteractiveCommand,
-    InteractiveExit, RemoteShell, RemoteShellError, ShellAddress,
+    AuthPromptKind, CoderShell, CoderWorkspaceRef, ExecOutput, ExecRequest, FileMode,
+    InteractiveCommand, InteractiveExit, RemoteShell, RemoteShellError, ShellAddress,
 };
 
 use ssh_support::an_ssh_that_connects_through_its_proxy_and_runs_commands_here;
@@ -546,6 +546,74 @@ async fn a_one_shot_tells_its_stderr_lines_while_it_is_still_running() {
     assert!(looked.is_err(), "the call ended: {looked:?}");
     // And the prompt line was told on its own, without the transport's start marker
     assert_eq!(observer.lines(), vec![prompt.to_string()]);
+}
+
+#[tokio::test]
+async fn a_one_shot_that_stops_on_a_credential_prompt_fails_needing_authentication_and_is_stopped()
+{
+    // Given a workspace whose git askpass prints where to authenticate and then waits for good —
+    // `coder gitaskpass` with no linked account — under a clone's hours-long deadline
+    let coder = a_coder_whose_workspaces_outlive_their_connection();
+    let shell = coder.shell_on(adas_devbox());
+    std::fs::create_dir_all(coder.scratch_dir()).expect("the workspace's directory is made");
+    let pid_file = coder.scratch_dir().join("askpass-pid");
+    let url = "https://coder.example.com/external-auth/github";
+    let command = format!(
+        "printf '%s' $$ > '{}'; printf '%s\\n' 'Open the following URL to authenticate with Git: {url}' >&2; exec sleep 300",
+        pid_file.to_string_lossy()
+    );
+    let request = ExecRequest::new(command)
+        .within(Duration::from_secs(4 * 60 * 60))
+        .fail_on_auth_prompt();
+
+    // When it runs, and the caller gives it two seconds
+    let began = Instant::now();
+    let ended = tokio::time::timeout(Duration::from_secs(2), shell.exec(request)).await;
+    let took = began.elapsed();
+    let pid = the_pid_written_to(&pid_file).await;
+    let gone = the_process_is_gone_within(&pid, Duration::from_secs(8)).await;
+    let _ = std::process::Command::new("kill")
+        .args(["-9", &pid])
+        .status();
+
+    // Then the call failed needing Coder's external auth, naming where, well inside two seconds
+    let ended = ended.unwrap_or_else(|_| panic!("the call was still waiting after {took:?}"));
+    assert_eq!(
+        ended,
+        Err(RemoteShellError::NeedsAuthentication {
+            address: shell.address(),
+            kind: AuthPromptKind::CoderExternalAuth,
+            url: Some(url.to_string()),
+        })
+    );
+    // And the command waiting on the prompt is gone from the workspace, not left for hours
+    assert_eq!(
+        gone, true,
+        "process {pid} is still running on the workspace"
+    );
+}
+
+#[tokio::test]
+async fn a_slow_one_shot_printing_progress_is_not_cut_off_by_the_auth_prompt_watch() {
+    // Given a clone that prints progress for a while and then succeeds, watched for prompts
+    let coder = a_coder_whose_workspaces_merge_stderr_into_stdout();
+    let shell = coder.shell_on(adas_devbox());
+    let command = "for p in 10 40 70 100; do printf 'Receiving objects: %3s%% (%s/100)\\n' $p $p >&2; sleep 0.4; done; \
+                   printf '%s\\n' 'Resolving deltas: 100% (7/7), done.' >&2; echo cloned";
+    let request = ExecRequest::new(command)
+        .within(Duration::from_secs(30))
+        .fail_on_auth_prompt();
+
+    // When
+    let output = shell.exec(request).await;
+
+    // Then it ran to its own end, with its status and its output
+    let output = output.expect("a clone printing progress is not stopped");
+    assert_eq!(output.status, 0, "{output:?}");
+    assert!(
+        String::from_utf8_lossy(&output.stdout).contains("cloned"),
+        "{output:?}"
+    );
 }
 
 #[tokio::test]

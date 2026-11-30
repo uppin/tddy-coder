@@ -142,6 +142,16 @@ impl AttachmentProgressSink {
         }));
     }
 
+    /// Reports that a command the start ran on its target stopped to ask for a credential; the
+    /// start fails right after. A closed receiver is ignored.
+    pub fn needs_authentication(
+        &self,
+        needs: tddy_service::proto::session::StartNeedsAuthentication,
+    ) {
+        // FIXME(n20 green): send StartSessionEventKind::NeedsAuthentication (changeset step 6).
+        let _ = needs;
+    }
+
     /// Reports that the start cut its worktree: its branch and checkout exist from here on. A
     /// closed receiver is ignored.
     pub fn worktree_ready(

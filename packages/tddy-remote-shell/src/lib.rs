@@ -23,6 +23,7 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 
+mod auth_prompt;
 mod child;
 mod coder;
 mod error;
@@ -37,6 +38,7 @@ pub mod contract;
 #[cfg(feature = "test-support")]
 mod in_memory;
 
+pub use auth_prompt::{classify_auth_prompt, AuthPrompt, AuthPromptKind};
 pub use coder::{CoderCredentials, CoderShell, CoderWorkspaceRef};
 pub use error::RemoteShellError;
 pub use local::LocalShell;
@@ -90,6 +92,9 @@ pub struct ExecRequest {
     /// The wall-clock bound on the whole call, connecting included. Past it the command is stopped
     /// and the call fails [`RemoteShellError::TimedOut`].
     pub deadline: Duration,
+    /// Whether a credential prompt in the command's output ([`classify_auth_prompt`]) stops the
+    /// command on the target and fails the call [`RemoteShellError::NeedsAuthentication`] at once.
+    pub fail_on_auth_prompt: bool,
 }
 
 impl ExecRequest {
@@ -99,6 +104,7 @@ impl ExecRequest {
             command: command.into(),
             stdin: None,
             deadline: DEFAULT_EXEC_DEADLINE,
+            fail_on_auth_prompt: false,
         }
     }
 
@@ -111,6 +117,14 @@ impl ExecRequest {
     /// This request bounded by `deadline`.
     pub fn within(mut self, deadline: Duration) -> Self {
         self.deadline = deadline;
+        self
+    }
+
+    /// This request failing [`RemoteShellError::NeedsAuthentication`] as soon as the command writes
+    /// a credential prompt nobody will answer — a clone or a fetch on a target whose git asks for a
+    /// login — instead of waiting on it until the deadline. The command is stopped on the target.
+    pub fn fail_on_auth_prompt(mut self) -> Self {
+        self.fail_on_auth_prompt = true;
         self
     }
 }
