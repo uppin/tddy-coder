@@ -360,8 +360,7 @@ impl tddy_remote_shell::RemoteCallSink for ProgressCalls {
             Ended::Exited { code } => (Outcome::Exited, code),
             Ended::TimedOut => (Outcome::TimedOut, 0),
             Ended::Unreachable => (Outcome::Unreachable, 0),
-            // FIXME(n20 green): Outcome::NeedsAuthentication (changeset step 5).
-            Ended::NeedsAuthentication => (Outcome::Unreachable, 0),
+            Ended::NeedsAuthentication => (Outcome::NeedsAuthentication, 0),
         };
         let Some(tx) = self.0.as_ref().and_then(|weak| weak.upgrade()) else {
             return;
@@ -472,13 +471,25 @@ pub(crate) fn remote_checkout_failed(
     progress: &AttachmentProgressSink,
     error: &tddy_core::worktree::RemoteCheckoutError,
 ) -> Status {
-    // FIXME(n20 green): the needs-authentication arm (changeset step 6).
-    let _ = progress;
+    if let tddy_core::worktree::RemoteCheckoutError::Shell(
+        tddy_remote_shell::RemoteShellError::NeedsAuthentication { address, kind, url },
+    ) = error
+    {
+        progress.needs_authentication(tddy_service::proto::session::StartNeedsAuthentication {
+            host: address.to_string(),
+            kind: kind.as_str().into(),
+            url: url.clone().unwrap_or_default(),
+            advice: kind.advice().into(),
+        });
+        return Status::failed_precondition(scrubbed(error));
+    }
     // The clone's error names the project's URL, which may carry a credential.
-    Status::internal(format!(
-        "remote worktree setup failed: {}",
-        tddy_remote_shell::scrub_credentials(&error.to_string())
-    ))
+    Status::internal(format!("remote worktree setup failed: {}", scrubbed(error)))
+}
+
+/// The error's words with any credential in them scrubbed out.
+fn scrubbed(error: &tddy_core::worktree::RemoteCheckoutError) -> String {
+    tddy_remote_shell::scrub_credentials(&error.to_string())
 }
 
 /// Record the branch a target cut made in the session's changeset, as a local cut records the one it

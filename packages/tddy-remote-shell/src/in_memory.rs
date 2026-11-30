@@ -14,8 +14,8 @@ use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _, DuplexStream};
 use tokio::sync::oneshot;
 
 use crate::{
-    ExecOutput, ExecRequest, FileMode, InteractiveCommand, InteractiveExit, RemoteShell,
-    RemoteShellError, ShellAddress, StreamedExec, StreamedExit,
+    ExecObserver as _, ExecOutput, ExecRequest, FileMode, InteractiveCommand, InteractiveExit,
+    RemoteShell, RemoteShellError, ShellAddress, StreamedExec, StreamedExit,
 };
 
 /// How much a scripted stream's pipe holds before its writer waits for the reader.
@@ -205,6 +205,16 @@ impl InMemoryShell {
             None => Ok(state),
         }
     }
+
+    /// The lines the command scripted for `command` complains with before it hangs.
+    fn complaint_lines(&self, command: &str) -> Vec<String> {
+        match self.state().scripted.get(command) {
+            Some(Scripted::ComplainsThenHangs(stderr)) => {
+                stderr.lines().map(String::from).collect()
+            }
+            _ => Vec::new(),
+        }
+    }
 }
 
 #[async_trait]
@@ -231,6 +241,22 @@ impl RemoteShell for InMemoryShell {
             answerers
         };
         let Some(answerers) = answerers else {
+            // The command complains and then hangs, as a clone stopped on a credential prompt
+            // does: under a request marked [`ExecRequest::fail_on_auth_prompt`] the prompt is
+            // recognised at once and the call fails needing authentication; without the mark it
+            // stays hung, as the target's command is.
+            if request.fail_on_auth_prompt {
+                let watch = crate::auth_prompt::AuthWatch::new(&crate::NoObserver);
+                let address = self.address.clone();
+                let lines = self.complaint_lines(&request.command);
+                let run = async {
+                    for line in &lines {
+                        watch.stderr_line(line);
+                    }
+                    std::future::pending::<Result<ExecOutput, RemoteShellError>>().await
+                };
+                return crate::auth_prompt::race_auth_prompt(address, &watch, run).await;
+            }
             return std::future::pending().await;
         };
         // Outside the lock: an answerer may look at this shell's files or calls.
@@ -250,18 +276,34 @@ impl RemoteShell for InMemoryShell {
         request: ExecRequest,
         observer: &dyn crate::ExecObserver,
     ) -> Result<ExecOutput, RemoteShellError> {
-        let complaint = match self.state().scripted.get(&request.command) {
-            Some(Scripted::ComplainsThenHangs(stderr)) => Some(stderr.clone()),
-            _ => None,
+        let hangs_after_complaining = matches!(
+            self.state().scripted.get(&request.command),
+            Some(Scripted::ComplainsThenHangs(_))
+        );
+        let complaint = if hangs_after_complaining {
+            Some(self.complaint_lines(&request.command))
+        } else {
+            None
         };
-        let Some(stderr) = complaint else {
+        let Some(lines) = complaint else {
             return self.exec(request).await;
         };
-        drop(self.reached(ShellCall::Exec(request))?);
-        for line in stderr.lines() {
-            observer.stderr_line(line);
+        drop(self.reached(ShellCall::Exec(request.clone()))?);
+        if !request.fail_on_auth_prompt {
+            for line in &lines {
+                observer.stderr_line(line);
+            }
+            return std::future::pending().await;
         }
-        std::future::pending().await
+        let watch = crate::auth_prompt::AuthWatch::new(observer);
+        let address = self.address.clone();
+        let run = async {
+            for line in &lines {
+                watch.stderr_line(line);
+            }
+            std::future::pending::<Result<ExecOutput, RemoteShellError>>().await
+        };
+        crate::auth_prompt::race_auth_prompt(address, &watch, run).await
     }
 
     async fn exec_streamed(&self, command: &str) -> Result<StreamedExec, RemoteShellError> {

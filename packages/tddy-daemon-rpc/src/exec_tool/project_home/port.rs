@@ -20,6 +20,7 @@ use tddy_tool_engine::start_ledger::{StartHandle, StartLedgerRecord};
 use tddy_tool_engine::start_options::{StartOptions, StartOptionsQuery};
 use tddy_tool_engine::start_session_args::{StartContext, StartSessionArgs};
 use tddy_worktree_service::service::project_main_repo_on_host;
+use tddy_worktree_service::session_target::HomeCaller;
 use tddy_worktree_service::session_git_ops::PushIdentity;
 use tddy_worktree_service::session_target::{CodebaseHalf, SessionTarget, TargetRecord};
 use tddy_worktree_service::worktrees::{
@@ -150,7 +151,10 @@ impl ProjectHomePort for DaemonProjectHome {
             request.daemon_instance_id = resolved.parent_instance_id;
             request.target = Some(resolved.target);
         }
-        let ledger = self.start_ledger_of(home_session_id)?;
+        let ledger = self.start_ledger_for(&HomeCaller {
+            session_id: home_session_id.to_string(),
+            project_id: project_id.to_string(),
+        })?;
         self.launch
             .begin_recorded_start(request, &self.os_user, ledger)
             .await

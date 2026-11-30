@@ -217,7 +217,6 @@ impl StartLedger {
     /// This ledger, telling `attention` of each start it records that ends needing the operator.
     #[must_use]
     pub fn with_attention(mut self, attention: std::sync::Arc<dyn StartAttention>) -> Self {
-        // FIXME(n20 green): `record_until_end` tells it (changeset step 8).
         self.attention = Some(attention);
         self
     }
@@ -431,6 +430,13 @@ async fn record_until_end<S>(
             record.start_id
         );
     }
+    // The record is written failed needing authentication: tell the operator, so the next attempt
+    // gets its credential. Once, and never blocking the recording.
+    if record.error_kind.as_deref() == Some(ERROR_KIND_NEEDS_AUTHENTICATION) {
+        if let Some(attention) = &ledger.attention {
+            attention.needs_authentication(&record);
+        }
+    }
 }
 
 /// The outcome a start's own result gives, with its session's branch and worktree looked up.
@@ -487,6 +493,12 @@ fn apply_ending(record: &mut StartLedgerRecord, ending: Ending) {
         Ending::Failed(message) => {
             record.state = StartState::Failed;
             record.error = Some(message);
+            // A start the prompt stopped carries why, so a caller can act on it without parsing
+            // the error.
+            if record.needs_authentication.is_some() {
+                record.error_kind =
+                    Some(crate::start_ledger::ERROR_KIND_NEEDS_AUTHENTICATION.into());
+            }
         }
         Ending::Cancelled(message) => {
             record.state = StartState::Cancelled;

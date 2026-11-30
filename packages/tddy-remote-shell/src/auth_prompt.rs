@@ -79,7 +79,147 @@ pub struct AuthPrompt {
 /// any other line are `None`.
 #[must_use]
 pub fn classify_auth_prompt(line: &str) -> Option<AuthPrompt> {
-    // FIXME(n20 green): recognise the four kinds (changeset step 1).
-    let _ = line;
+    // A pty transport prefixes the remote side's lines with its own tag; `remote: ` is git's.
+    let line = line
+        .trim()
+        .strip_prefix("remote: ")
+        .unwrap_or(line.trim())
+        .trim();
+    let lower = line.to_lowercase();
+    if lower.contains("open the following url to authenticate") {
+        let url = line
+            .split_once(':')
+            .and_then(|(_, after)| {
+                after
+                    .split_whitespace()
+                    .find(|token| token.starts_with("http://") || token.starts_with("https://"))
+            })
+            .map(a_url);
+        return Some(AuthPrompt {
+            kind: AuthPromptKind::CoderExternalAuth,
+            url,
+        });
+    }
+    if lower.contains("saml sso") {
+        return Some(AuthPrompt {
+            kind: AuthPromptKind::GithubSamlSso,
+            url: None,
+        });
+    }
+    // A later line of the same refusal names the page to authorize on, without the words.
+    if let Some(url) = line
+        .split_whitespace()
+        .find(|token| {
+            token.starts_with("https://")
+                && (token.contains("/sso?authorization_request=") || token.ends_with("/sso"))
+        })
+        .map(a_url)
+    {
+        return Some(AuthPrompt {
+            kind: AuthPromptKind::GithubSamlSso,
+            url: Some(url),
+        });
+    }
+    if lower.contains("could not read username") || lower.contains("terminal prompts disabled") {
+        return Some(AuthPrompt {
+            kind: AuthPromptKind::GitCredentialPrompt,
+            url: None,
+        });
+    }
+    if lower.contains("permission denied (publickey") {
+        return Some(AuthPrompt {
+            kind: AuthPromptKind::SshPublickeyDenied,
+            url: None,
+        });
+    }
     None
+}
+
+/// The url a prompt names: credentials scrubbed, and the punctuation a sentence's end may have
+/// left on it taken off.
+fn a_url(url: &str) -> String {
+    let scrubbed = crate::scrub_credentials(url);
+    scrubbed
+        .trim_end_matches(['.', ',', '\'', '"', ')'])
+        .to_string()
+}
+
+/// Watches a command's stderr for a credential prompt while a transport runs it: every line is
+/// passed on to the transport's own observer first, and the first line that [`classify_auth_prompt`]
+/// recognises is kept for [`race_auth_prompt`].
+pub(crate) struct AuthWatch<'a> {
+    also: &'a dyn crate::ExecObserver,
+    hit: std::sync::Mutex<Option<AuthPrompt>>,
+    found: tokio::sync::Notify,
+}
+
+impl<'a> AuthWatch<'a> {
+    pub(crate) fn new(also: &'a dyn crate::ExecObserver) -> Self {
+        Self {
+            also,
+            hit: std::sync::Mutex::new(None),
+            found: tokio::sync::Notify::new(),
+        }
+    }
+
+    /// The prompt seen so far, if any, taking it out.
+    fn take(&self) -> Option<AuthPrompt> {
+        self.hit.lock().expect("the auth watch's lock").take()
+    }
+}
+
+impl crate::ExecObserver for AuthWatch<'_> {
+    fn stderr_line(&self, line: &str) {
+        self.also.stderr_line(line);
+        let mut hit = self.hit.lock().expect("the auth watch's lock");
+        if hit.is_none() {
+            if let Some(prompt) = classify_auth_prompt(line) {
+                *hit = Some(prompt);
+                drop(hit);
+                self.found.notify_one();
+            }
+        }
+    }
+}
+
+/// Runs `run` — a transport's own command runner — under `watch` on `address`. The first
+/// credential prompt `watch` sees stops `run`: dropping it is what stops the command on the target
+/// (the transport's process-group guard, or its child's `kill_on_drop`), and the call fails
+/// [`crate::RemoteShellError::NeedsAuthentication`]. A command that ends by itself after a prompt
+/// was seen (git refusing to prompt, exit 128) fails the same way.
+pub(crate) async fn race_auth_prompt<F>(
+    address: crate::ShellAddress,
+    watch: &AuthWatch<'_>,
+    run: F,
+) -> Result<crate::ExecOutput, crate::RemoteShellError>
+where
+    F: std::future::Future<Output = Result<crate::ExecOutput, crate::RemoteShellError>>,
+{
+    tokio::pin!(run);
+    tokio::select! {
+        biased;
+        () = watch.found.notified() => {}
+        result = &mut run => {
+            return match watch.take() {
+                Some(prompt) => Err(needs_authentication(address, prompt)),
+                None => result,
+            };
+        }
+    }
+    // A prompt was seen. Returning ends this function, dropping the runner — which is what stops
+    // the command on the target (the transport's process-group guard, or its child's
+    // `kill_on_drop`) — before the caller sees the failure.
+    let prompt = watch.take().expect("notified only once a prompt was seen");
+    Err(needs_authentication(address, prompt))
+}
+
+fn needs_authentication(
+    address: crate::ShellAddress,
+    prompt: AuthPrompt,
+) -> crate::RemoteShellError {
+    crate::RemoteShellError::NeedsAuthentication {
+        address,
+        kind: prompt.kind,
+        url: prompt.url,
+    }
 }

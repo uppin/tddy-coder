@@ -374,28 +374,9 @@ impl CoderShell {
     }
 }
 
-#[async_trait]
-impl RemoteShell for CoderShell {
-    /// The transport's tag and the workspace as `coder ssh` names it.
-    fn address(&self) -> ShellAddress {
-        ShellAddress::new(Self::TRANSPORT, self.workspace.to_string())
-    }
-
-    /// `coder ssh --disable-autostart <workspace> -- sh -c '<command>'`, with
-    /// [`Self::URL_VARIABLE`] and [`Self::SESSION_TOKEN_VARIABLE`] set on that child alone. A
-    /// `coder` that exits non-zero without having run the command — a workspace that is stopped,
-    /// an agent that is not connected, a token the deployment refuses — is
-    /// [`RemoteShellError::Unreachable`] with what it wrote to stderr.
-    async fn exec(&self, request: ExecRequest) -> Result<ExecOutput, RemoteShellError> {
-        self.exec_observed(request, &crate::NoObserver).await
-    }
-
-    /// [`Self::exec`], telling `observer` each line the command wrote while it runs. `coder ssh`
-    /// runs the command in a pty, which merges the command's stderr into its stdout — so the
-    /// lines told are the merged stream's, the command's stdout lines among them. That is
-    /// intended for a pty transport: a caller that needs the two apart streams a streamed
-    /// command ([`Self::exec_streamed`]) has.
-    async fn exec_observed(
+impl CoderShell {
+    /// [`Self::exec_observed`]'s runner, unwatched: the body the auth-prompt watch races.
+    async fn exec_observed_body(
         &self,
         request: ExecRequest,
         observer: &dyn crate::ExecObserver,
@@ -464,6 +445,46 @@ impl RemoteShell for CoderShell {
             RemoteShellError::Spawn(format!("{}: {error}", coder_path.display()))
         })?;
         self.output_of(status.code().unwrap_or(-1), stdout, stderr)
+    }
+}
+
+#[async_trait]
+impl RemoteShell for CoderShell {
+    /// The transport's tag and the workspace as `coder ssh` names it.
+    fn address(&self) -> ShellAddress {
+        ShellAddress::new(Self::TRANSPORT, self.workspace.to_string())
+    }
+
+    /// `coder ssh --disable-autostart <workspace> -- sh -c '<command>'`, with
+    /// [`Self::URL_VARIABLE`] and [`Self::SESSION_TOKEN_VARIABLE`] set on that child alone. A
+    /// `coder` that exits non-zero without having run the command — a workspace that is stopped,
+    /// an agent that is not connected, a token the deployment refuses — is
+    /// [`RemoteShellError::Unreachable`] with what it wrote to stderr.
+    async fn exec(&self, request: ExecRequest) -> Result<ExecOutput, RemoteShellError> {
+        self.exec_observed(request, &crate::NoObserver).await
+    }
+
+    /// [`Self::exec`], telling `observer` each line the command wrote while it runs. `coder ssh`
+    /// runs the command in a pty, which merges the command's stderr into its stdout — so the
+    /// lines told are the merged stream's, the command's stdout lines among them. That is
+    /// intended for a pty transport: a caller that needs the two apart streams a streamed
+    /// command ([`Self::exec_streamed`]) has.
+    async fn exec_observed(
+        &self,
+        request: ExecRequest,
+        observer: &dyn crate::ExecObserver,
+    ) -> Result<ExecOutput, RemoteShellError> {
+        if !request.fail_on_auth_prompt {
+            return self.exec_observed_body(request, observer).await;
+        }
+        let watch = crate::auth_prompt::AuthWatch::new(observer);
+        let address = self.address();
+        crate::auth_prompt::race_auth_prompt(
+            address,
+            &watch,
+            self.exec_observed_body(request, &watch),
+        )
+        .await
     }
 
     /// The command over OpenSSH, through `coder ssh --stdio` as its `ProxyCommand`: plain pipes,

@@ -148,8 +148,12 @@ impl AttachmentProgressSink {
         &self,
         needs: tddy_service::proto::session::StartNeedsAuthentication,
     ) {
-        // FIXME(n20 green): send StartSessionEventKind::NeedsAuthentication (changeset step 6).
-        let _ = needs;
+        let Some(tx) = self.tx.as_ref() else {
+            return;
+        };
+        let _ = tx.send(Ok(StartSessionEvent {
+            event: Some(StartSessionEventKind::NeedsAuthentication(needs)),
+        }));
     }
 
     /// Reports that the start cut its worktree: its branch and checkout exist from here on. A

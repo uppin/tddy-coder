@@ -77,20 +77,9 @@ impl SshShell {
     }
 }
 
-#[async_trait]
-impl RemoteShell for SshShell {
-    fn address(&self) -> ShellAddress {
-        ShellAddress::new(Self::TRANSPORT, self.alias.clone())
-    }
-
-    /// `ssh <options> -- <alias> <command>`. OpenSSH's own exit status 255 is
-    /// [`RemoteShellError::Unreachable`] with what it wrote to stderr.
-    async fn exec(&self, request: ExecRequest) -> Result<ExecOutput, RemoteShellError> {
-        self.exec_observed(request, &crate::NoObserver).await
-    }
-
-    /// [`Self::exec`], telling `observer` each whole stderr line as the command writes it.
-    async fn exec_observed(
+impl SshShell {
+    /// [`Self::exec_observed`]'s runner, unwatched: the body the auth-prompt watch races.
+    async fn exec_observed_body(
         &self,
         request: ExecRequest,
         observer: &dyn ExecObserver,
@@ -116,6 +105,38 @@ impl RemoteShell for SshShell {
             stdout: output.stdout,
             stderr: output.stderr,
         })
+    }
+}
+
+#[async_trait]
+impl RemoteShell for SshShell {
+    fn address(&self) -> ShellAddress {
+        ShellAddress::new(Self::TRANSPORT, self.alias.clone())
+    }
+
+    /// `ssh <options> -- <alias> <command>`. OpenSSH's own exit status 255 is
+    /// [`RemoteShellError::Unreachable`] with what it wrote to stderr.
+    async fn exec(&self, request: ExecRequest) -> Result<ExecOutput, RemoteShellError> {
+        self.exec_observed(request, &crate::NoObserver).await
+    }
+
+    /// [`Self::exec`], telling `observer` each whole stderr line as the command writes it.
+    async fn exec_observed(
+        &self,
+        request: ExecRequest,
+        observer: &dyn ExecObserver,
+    ) -> Result<ExecOutput, RemoteShellError> {
+        if !request.fail_on_auth_prompt {
+            return self.exec_observed_body(request, observer).await;
+        }
+        let watch = crate::auth_prompt::AuthWatch::new(observer);
+        let address = self.address();
+        crate::auth_prompt::race_auth_prompt(
+            address,
+            &watch,
+            self.exec_observed_body(request, &watch),
+        )
+        .await
     }
 
     async fn exec_streamed(&self, command: &str) -> Result<StreamedExec, RemoteShellError> {

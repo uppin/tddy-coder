@@ -85,6 +85,18 @@ pub(super) fn apply_progress(record: &mut StartLedgerRecord, event: StartSession
             record.updated_at_unix_ms = now_unix_ms();
             true
         }
+        Some(Event::NeedsAuthentication(needs)) => {
+            record.needs_authentication =
+                Some(crate::start_ledger::StartNeedsAuthenticationRecord {
+                    host: needs.host,
+                    kind: needs.kind,
+                    // An empty url is the proto's way of saying the prompt named no place.
+                    url: (!needs.url.is_empty()).then_some(needs.url),
+                    advice: needs.advice,
+                });
+            record.updated_at_unix_ms = now_unix_ms();
+            true
+        }
         _ => false,
     }
 }
