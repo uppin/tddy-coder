@@ -305,9 +305,7 @@ mod tests {
 ///
 /// Changeset: docs/dev/1-WIP/2026-11-30-expired-github-login-indicator.md (D3)
 pub fn is_rejected_credential(error: &str) -> bool {
-    // TODO(n18 green): recognise `returned HTTP 401`. Contract stub only.
-    let _ = error;
-    false
+    error.contains("returned HTTP 401")
 }
 
 #[cfg(test)]

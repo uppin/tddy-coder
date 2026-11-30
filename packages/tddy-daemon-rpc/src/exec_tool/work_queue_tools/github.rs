@@ -13,7 +13,7 @@ use tddy_projects::project_storage::{
     effective_integration_base_ref_for_project, find_project, ProjectData,
 };
 
-use super::{WorkQueueGithub, WorkQueueGithubClients};
+use super::{RecordingGithubClient, WorkQueueGithub, WorkQueueGithubClients};
 
 /// The project, its repository and its account, for one stack-tool call.
 pub(super) struct GithubSource {
@@ -53,7 +53,13 @@ impl GithubSource {
                 .map(|acting| acting.token)
                 .map_err(|refusal| refusal.to_string())?
         };
-        Ok(self.clients.client_for(&repo, &token))
+        let client = self.clients.client_for(&repo, &token);
+        Ok(if project.local_gh {
+            // The host's `gh` token, not the vault's: its 401 says nothing about the sign-in.
+            client
+        } else {
+            RecordingGithubClient::wrap_vault_client(client, self.identity.clone())
+        })
     }
 
     /// The project's integration base ref, as `origin/main`.

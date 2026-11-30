@@ -63,6 +63,25 @@ screen can render without the navigation menu.
 The former separate "Sessions" (`#/`) and "Sessions (new)" (`#/sessions`) items are
 collapsed into the single **Sessions** entry.
 
+## User avatar — expired sign-in indicator *(added 2026-11-30)*
+
+`UserAvatar` (`packages/tddy-workspace-web/src/signin/UserAvatar.tsx`) reads
+`githubCredentialProblem` from the auth port: empty while GitHub accepts the signed-in person's
+token, GitHub's answer since it stopped (HTTP 401).
+
+- While a problem is recorded the icon carries a red **"!"** badge
+  (`user-profile-attention`), and its accessible name says to sign in again.
+- A tooltip (`role="alert"`, `github-signin-again-tooltip`) says *Sign in again*, shows
+  GitHub's answer, and offers **Sign in again** (`github-signin-again-action`) and a close (×,
+  `github-signin-again-dismiss`).
+- Closing hides the tooltip but keeps the "!"; the profile menu still shows the problem above
+  *Sign out* (`profile-menu-github-problem`). The tooltip returns only for a *different*
+  problem text, or on a page reload (dismissal is component state).
+- **Sign in again** signs out (the same action as *Sign out*), leading to the sign-in screen; a
+  fresh sign-in retains a new token and clears the state. The dashboard learns the state by
+  polling `GetAuthStatus` every 60 s while signed in and on window focus — asking never calls
+  GitHub. Full requirements: [expired-github-login-indicator.md](./expired-github-login-indicator.md).
+
 **The LiveKit entry is always offered.** It was once removed on a host reached over a wire that
 carries no presence, on the reading that the whole screen was participant presence — but only the
 roster is. The room list beside it is plain daemon RPC and shows the LiveKit server's own view of

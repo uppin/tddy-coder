@@ -37,7 +37,8 @@ fn a_github_account_without_identifiers() -> CredentialRecord {
 }
 
 /// Vaults holding Ada's identifier-less account, unlocked; and access to them as her session.
-fn access_to_ada_s_vault_without_identifiers() -> (tempfile::TempDir, SessionAccountAccess) {
+fn access_to_ada_s_vault_without_identifiers(
+) -> (tempfile::TempDir, Arc<SessionVaults>, SessionAccountAccess) {
     let dir = tempfile::tempdir().expect("a temporary directory");
     let passphrase = SecretString::new("correct horse battery staple");
     let store = CredentialStore::create(
@@ -54,11 +55,11 @@ fn access_to_ada_s_vault_without_identifiers() -> (tempfile::TempDir, SessionAcc
         .unlock("ada", &passphrase)
         .expect("Ada's passphrase opens her vault");
     let access = SessionAccountAccess::new(
-        Some(vaults),
+        Some(Arc::clone(&vaults)),
         Arc::new(|token: &str| (token == "session-token-for-ada").then(|| "ada".to_string())),
         "session-token-for-ada",
     );
-    (dir, access)
+    (dir, vaults, access)
 }
 
 /// GitHub serving pull request 7, and nothing else.
@@ -181,13 +182,14 @@ impl GithubPrInsightApi for APrSeven {
 struct VaultBackedHost {
     host: tddy_changeset::work_queue_fixtures::AStackHost,
     _vault_dir: tempfile::TempDir,
+    vaults: Arc<SessionVaults>,
     access: SessionAccountAccess,
 }
 
 fn a_vault_backed_host() -> VaultBackedHost {
     let host = a_stack_host();
     host.orchestrator("owner", a_queue_linking(None));
-    let (_vault_dir, access) = access_to_ada_s_vault_without_identifiers();
+    let (_vault_dir, vaults, access) = access_to_ada_s_vault_without_identifiers();
     write_projects(
         &host.projects_dir(),
         &[ProjectData {
@@ -212,6 +214,7 @@ fn a_vault_backed_host() -> VaultBackedHost {
     VaultBackedHost {
         host,
         _vault_dir,
+        vaults,
         access,
     }
 }
@@ -343,6 +346,127 @@ fn an_orchestrator_role_session_owning_no_queue_has_no_access() {
 
     // Then it has none
     assert_eq!(caller, None);
+}
+
+// --- Expired GitHub login (changeset docs/dev/1-WIP/2026-11-30-expired-github-login-indicator.md, D3)
+
+/// GitHub answering 401 "Bad credentials" to a call made with the vault's token.
+#[derive(Clone)]
+struct A401Github;
+
+const A401_PROBLEM: &str = "GitHub API GET https://api.github.com/repos/acme/alpha/pulls/7 returned HTTP 401: Bad credentials";
+
+fn rejected() -> tddy_core::WorkflowError {
+    tddy_core::WorkflowError::WriteFailed(A401_PROBLEM.to_string())
+}
+
+impl WorkQueueGithubClients for A401Github {
+    fn client_for(&self, _repo: &str, _token: &str) -> Box<dyn WorkQueueGithub> {
+        Box::new(self.clone())
+    }
+}
+
+impl GithubPrApi for A401Github {
+    fn get_open_pr(&self, _head_branch: &str) -> Result<Option<PrRef>, tddy_core::WorkflowError> {
+        Err(rejected())
+    }
+    fn get_pr_by_head(&self, _head_branch: &str) -> PrLookupOutcome {
+        PrLookupOutcome::NotFound
+    }
+    fn merge_pr(&self, _number: u64) -> Result<String, tddy_core::WorkflowError> {
+        Err(rejected())
+    }
+    fn patch_pr_base(&self, _number: u64, _new_base: &str) -> Result<(), tddy_core::WorkflowError> {
+        Err(rejected())
+    }
+    fn create_pr(
+        &self,
+        _head: &str,
+        _base: &str,
+        _title: &str,
+        _body: &str,
+    ) -> Result<u64, tddy_core::WorkflowError> {
+        Err(rejected())
+    }
+    fn disable_auto_merge(&self, _number: u64) -> Result<(), tddy_core::WorkflowError> {
+        Err(rejected())
+    }
+    fn close_pr(&self, _number: u64) -> Result<(), tddy_core::WorkflowError> {
+        Err(rejected())
+    }
+}
+
+impl GithubPrInsightApi for A401Github {
+    fn get_pr(&self, _number: u64) -> Result<PrDetail, tddy_core::WorkflowError> {
+        Err(rejected())
+    }
+    fn list_pr_files(&self, _number: u64) -> Result<Vec<PrFile>, tddy_core::WorkflowError> {
+        Err(rejected())
+    }
+    fn list_check_runs(&self, _head_sha: &str) -> Result<Vec<CheckRun>, tddy_core::WorkflowError> {
+        Err(rejected())
+    }
+    fn list_reviews(&self, _number: u64) -> Result<Vec<PrReview>, tddy_core::WorkflowError> {
+        Err(rejected())
+    }
+    fn list_review_comments(
+        &self,
+        _number: u64,
+    ) -> Result<Vec<PrReviewComment>, tddy_core::WorkflowError> {
+        Err(rejected())
+    }
+    fn list_issue_comments(
+        &self,
+        _number: u64,
+    ) -> Result<Vec<PrIssueComment>, tddy_core::WorkflowError> {
+        Err(rejected())
+    }
+    fn search_prs(
+        &self,
+        _query: &PrSearchQuery,
+    ) -> Result<Vec<PrSearchHit>, tddy_core::WorkflowError> {
+        Err(rejected())
+    }
+    fn patch_pr_title_body(
+        &self,
+        _number: u64,
+        _title: Option<&str>,
+        _body: Option<&str>,
+    ) -> Result<(), tddy_core::WorkflowError> {
+        Err(rejected())
+    }
+}
+
+#[test]
+fn a_401_from_a_vault_backed_read_is_recorded_against_the_vault_owner() {
+    // Given a vault-backed project, and GitHub answering 401 to a call made with its token
+    let world = a_vault_backed_host();
+    let github = GithubSource {
+        clients: Arc::new(A401Github),
+        ..world.github()
+    };
+
+    // When a PR read fails with GitHub's answer
+    let refusal = ops::run(
+        &world.env(None),
+        &github,
+        WorkQueueOp::ReadPr {
+            pr: PrAddress::Number(7),
+            include_files: false,
+        },
+    )
+    .expect_err("a 401 is still an error for the caller");
+
+    // Then the caller still gets GitHub's answer, and the rejection is recorded against Ada —
+    // what GetAuthStatus reports as sign-in-again (the error's display text, which carries
+    // GitHub's answer)
+    assert!(refusal.contains("HTTP 401"), "{refusal}");
+    let expected = rejected().to_string();
+    assert!(expected.contains(A401_PROBLEM), "{expected}");
+    assert_eq!(
+        world.vaults.github_rejection("ada").as_deref(),
+        Some(expected.as_str())
+    );
 }
 
 #[test]

@@ -13,10 +13,10 @@ use crate::session_token_v2::{
 use tddy_service::proto::auth::{
     AuthService as AuthServiceTrait, DeviceLoginState, ExchangeCodeRequest, ExchangeCodeResponse,
     GetAuthStatusRequest, GetAuthStatusResponse, GetAuthUrlRequest, GetAuthUrlResponse,
-    GitHubUser as ProtoGitHubUser, LogoutRequest, LogoutResponse, PollDeviceLoginRequest,
-    PollDeviceLoginResponse, RefreshSessionRequest, RefreshSessionResponse, ResetVaultRequest,
-    ResetVaultResponse, StartDeviceLoginRequest, StartDeviceLoginResponse, UnlockVaultRequest,
-    UnlockVaultResponse, VaultState as ProtoVaultState,
+    GitHubCredentialState, GitHubUser as ProtoGitHubUser, LogoutRequest, LogoutResponse,
+    PollDeviceLoginRequest, PollDeviceLoginResponse, RefreshSessionRequest, RefreshSessionResponse,
+    ResetVaultRequest, ResetVaultResponse, StartDeviceLoginRequest, StartDeviceLoginResponse,
+    UnlockVaultRequest, UnlockVaultResponse, VaultState as ProtoVaultState,
 };
 
 mod vault;
@@ -262,13 +262,26 @@ impl<P: GitHubOAuthProvider> AuthServiceTrait for AuthServiceImpl<P> {
         }
         .filter(|claims| claims.kind == TokenKind::Access);
         Ok(Response::new(match claims {
-            Some(claims) => GetAuthStatusResponse {
-                authenticated: true,
-                user: Some(proto_user_from_claims(&claims)),
-                vault_state: self.vault_state_of(&claims.login) as i32,
-                // TODO(n18 green): OK, or REJECTED with `SessionVaults::github_rejection`'s text.
-                ..Default::default()
-            },
+            Some(claims) => {
+                let (github_credential_state, github_credential_problem) =
+                    match self.github_rejection_of(&claims.login) {
+                        Some(problem) => (
+                            GitHubCredentialState::GithubCredentialStateRejected as i32,
+                            problem,
+                        ),
+                        None => (
+                            GitHubCredentialState::GithubCredentialStateOk as i32,
+                            String::new(),
+                        ),
+                    };
+                GetAuthStatusResponse {
+                    authenticated: true,
+                    user: Some(proto_user_from_claims(&claims)),
+                    vault_state: self.vault_state_of(&claims.login) as i32,
+                    github_credential_state,
+                    github_credential_problem,
+                }
+            }
             None => GetAuthStatusResponse::default(),
         }))
     }

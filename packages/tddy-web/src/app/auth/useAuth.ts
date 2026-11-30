@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { Code, ConnectError, type Client } from "@connectrpc/connect";
-import { AuthService, VaultState } from "tddy-client-web/gen/auth_pb";
-import type { GitHubUser } from "tddy-client-web/gen/auth_pb";
+import { AuthService, GitHubCredentialState, VaultState } from "tddy-client-web/gen/auth_pb";
+import type { GetAuthStatusResponse, GitHubUser } from "tddy-client-web/gen/auth_pb";
 import { useAuthTokenGate } from "../rpc/transportProvider";
 import { createSessionTokenStore, type TokenStorage } from "../rpc/sessionTokenStore";
 import {
@@ -48,7 +48,7 @@ export interface AuthState {
    * signed in all the same; the page asks for the passphrase (`CredentialVaultPrompt`).
    */
   vaultState: VaultState;
-  /** See the auth port's `githubCredentialProblem`. TODO(n18 green): fill from GetAuthStatus polling. */
+  /** See the auth port's `githubCredentialProblem`: filled from GetAuthStatus, polled while signed in. */
   githubCredentialProblem: string;
 }
 
@@ -146,8 +146,20 @@ function localStorageTokenStorage(): TokenStorage {
   };
 }
 
+/** GitHub's answer when it has stopped accepting the token, else "": what the "!" reads. */
+function credentialProblemOf(status: GetAuthStatusResponse): string {
+  return status.githubCredentialState === GitHubCredentialState.GITHUB_CREDENTIAL_STATE_REJECTED
+    ? status.githubCredentialProblem
+    : "";
+}
+
 /** Signed in as `user`, authenticating RPCs with `sessionToken`. */
-function signedInState(user: GitHubUser, sessionToken: string, vaultState: VaultState): AuthState {
+function signedInState(
+  user: GitHubUser,
+  sessionToken: string,
+  vaultState: VaultState,
+  githubCredentialProblem: string,
+): AuthState {
   return {
     user,
     isAuthenticated: true,
@@ -156,7 +168,7 @@ function signedInState(user: GitHubUser, sessionToken: string, vaultState: Vault
     sessionToken,
     isRefreshing: false,
     vaultState,
-    githubCredentialProblem: "",
+    githubCredentialProblem,
   };
 }
 
@@ -204,14 +216,24 @@ export function useAuth() {
     }
     let cancelled = false;
 
-    const establishSession = async (): Promise<{ token: string; user: GitHubUser; vaultState: VaultState }> => {
+    const establishSession = async (): Promise<{
+      token: string;
+      user: GitHubUser;
+      vaultState: VaultState;
+      githubCredentialProblem: string;
+    }> => {
       const access = storage.getAccess();
       if (access) {
         const status = await client.getAuthStatus({ sessionToken: access });
         if (status.authenticated && status.user) {
           // The transport's auth gate may have refreshed the token mid-call (an expired token is
           // re-minted on the way out), so report the authoritative stored token, not the local one.
-          return { token: storage.getAccess() ?? access, user: status.user, vaultState: status.vaultState };
+          return {
+            token: storage.getAccess() ?? access,
+            user: status.user,
+            vaultState: status.vaultState,
+            githubCredentialProblem: credentialProblemOf(status),
+          };
         }
       }
       if (storage.getRefresh()) {
@@ -219,7 +241,12 @@ export function useAuth() {
         if (token) {
           const status = await client.getAuthStatus({ sessionToken: token });
           if (status.authenticated && status.user) {
-            return { token, user: status.user, vaultState: status.vaultState };
+            return {
+              token,
+              user: status.user,
+              vaultState: status.vaultState,
+              githubCredentialProblem: credentialProblemOf(status),
+            };
           }
         }
       }
@@ -245,9 +272,9 @@ export function useAuth() {
       const backoffsMs = [500, 1000, 2000, 4000];
       for (let attempt = 0; ; attempt++) {
         try {
-          const { token, user, vaultState } = await establishSession();
+          const { token, user, vaultState, githubCredentialProblem } = await establishSession();
           if (cancelled) return;
-          setState(signedInState(user, token, vaultState));
+          setState(signedInState(user, token, vaultState, githubCredentialProblem));
           // A daemon that restarted since this lineage last refreshed holds none of the operator's
           // credentials open until a refresh presents the unlock key — do that now rather than
           // when the access token next lapses. The refresh reports the reopened vault's state.
@@ -273,6 +300,35 @@ export function useAuth() {
     };
   }, [client, store, storage]);
 
+  // While signed in, re-read `GetAuthStatus` every 60 s and when the tab regains focus, so a
+  // token GitHub stops accepting surfaces without a reload. Cheap — no GitHub call — and needs
+  // no streaming RPC. An answer that no longer authenticates says nothing about the credential
+  // (the token may just have lapsed), so only an authenticated answer moves the problem; the
+  // interval and the listener are cleared on unmount and logout ends the effect by signing out.
+  useEffect(() => {
+    if (!state.isAuthenticated || !state.sessionToken) return;
+    const token = state.sessionToken;
+    let cancelled = false;
+    const refreshCredentialState = async () => {
+      try {
+        const status = await client.getAuthStatus({ sessionToken: token });
+        if (cancelled || !status.authenticated) return;
+        const githubCredentialProblem = credentialProblemOf(status);
+        setState((s) => (s.isAuthenticated ? { ...s, githubCredentialProblem } : s));
+      } catch {
+        // Transient: the next tick or focus retries. A dead session is the store's to report.
+      }
+    };
+    const timer = setInterval(() => void refreshCredentialState(), 60_000);
+    const onFocus = () => void refreshCredentialState();
+    window.addEventListener("focus", onFocus);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+      window.removeEventListener("focus", onFocus);
+    };
+  }, [client, state.isAuthenticated, state.sessionToken]);
+
   // Proactively refresh the access token when the tab returns to the foreground or the network
   // comes back. Mobile browsers freeze and often discard backgrounded tabs, so the short-lived
   // access token lapses while hidden with no RPC running to refresh it reactively. Refreshing on
@@ -296,10 +352,11 @@ export function useAuth() {
 
   // Take up a session the daemon minted — by `ExchangeCode` or by an approved device login, which
   // return the same fields. Both flows store it here, so both leave the operator signed in alike.
+  // A fresh sign-in retains a fresh token, clearing any recorded rejection.
   const adoptSession = useCallback(
     ({ sessionToken, refreshToken, vaultUnlockKey, vaultState, user }: WholeSession) => {
       storage.set(sessionToken, refreshToken, vaultUnlockKey);
-      setState(signedInState(user, sessionToken, vaultState));
+      setState(signedInState(user, sessionToken, vaultState, ""));
     },
     [storage],
   );

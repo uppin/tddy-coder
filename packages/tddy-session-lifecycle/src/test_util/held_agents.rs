@@ -89,7 +89,12 @@ impl HeldMain {
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
         loop {
             if let Ok(text) = tddy_fs::DiskFs.read_to_string(&self.record) {
-                return Some(text.trim().to_string());
+                // The trap creates the record before the shell writes the signal into it; an
+                // empty read is a write still in flight, not an agent that received nothing.
+                let text = text.trim().to_string();
+                if !text.is_empty() {
+                    return Some(text);
+                }
             }
             if std::time::Instant::now() >= deadline {
                 return None;

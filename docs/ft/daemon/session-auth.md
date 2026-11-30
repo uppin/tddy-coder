@@ -147,6 +147,31 @@ systemd — so a live PR read as "no PR".
   `github.open_vault_idle_ttl_seconds` (seven days by default) after its last use — until the daemon
   exits when that is `0`.
 
+### A token GitHub stops accepting *(added 2026-11-30)*
+
+GitHub can stop accepting a retained token (revoked, app de-authorised, rotated elsewhere):
+every call made with it is answered HTTP 401, which previously surfaced only as a `WorkflowError`
+string. The daemon now classifies and records it:
+
+- `tddy_github::github_rest_common::is_rejected_credential` recognises a `returned HTTP 401`
+  failure. Every GitHub call made with a **vault** token goes through a recording client
+  (`RecordingGithubClient` in `tddy-daemon-rpc`): a 401 is recorded against the vault owner and
+  the error returned unchanged. A Local gh project's `gh` token is the host's, not the vault's,
+  so its 401 records nothing.
+- `SessionVaults` keeps the last rejection per login in memory
+  (`record_github_rejection` / `github_rejection`); a fresh sign-in (`retain`) clears it, and a
+  restart forgets it. `GetAuthStatus` reports it as `GitHubCredentialState` `OK` / `REJECTED`
+  plus `github_credential_problem` (both `UNSPECIFIED` / `""` when unauthenticated).
+- While a rejection is recorded, `SessionAccountAccess::acting_token` refuses with
+  `GithubRejected(problem)` — naming the 401 and "sign in again in Tddy" — instead of handing
+  out the dead token. A session whose vaults are wired but whose `vault_key` is empty (resumed
+  after a restart, or never signed in) is refused as `NoSignIn` ("sign in again … and restart
+  the session"), not `NoVaultsConfigured`.
+- The dashboard shows a red "!" on the profile icon with a closeable *Sign in again* tooltip
+  (signing out, then signing in), polling `GetAuthStatus` every 60 s and on focus: see
+  [App shell § User avatar](../web/app-shell.md#user-avatar--expired-sign-in-indicator) and
+  [the web requirements](../web/expired-github-login-indicator.md).
+
 ### Operator migration (breaking for running deployments)
 
 **`github-tokens.json` is not read, migrated or renamed** — the plaintext store it belonged to is

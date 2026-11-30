@@ -1,7 +1,7 @@
 # 2026-11-30 — Expired GitHub sign-in indicator (n18)
 
 **Type:** Fix · **PRD:** [docs/ft/web/expired-github-login-indicator.md](../../ft/web/expired-github-login-indicator.md),
-[docs/ft/daemon/session-auth.md](../../ft/daemon/session-auth.md) · **Phase:** red (tests written, failing)
+[docs/ft/daemon/session-auth.md](../../ft/daemon/session-auth.md) · **Phase:** shipped green (all 7 steps implemented; red tests pass, plus new 401-recording and polling tests)
 
 ## Why nothing surfaced (State A)
 
