@@ -129,6 +129,10 @@ fn the_prompt_starts_sessions_from_work_items_and_keeps_them_current() {
         "Match the model to the task",
         "Follow sessions without interrupting",
         "ReadProjectNotifications",
+        "Chain-watch",
+        "next_ack_seq",
+        "stream_id",
+        "next_cursor",
     ] {
         assert!(prompt.contains(needed), "the prompt does not name {needed}");
     }

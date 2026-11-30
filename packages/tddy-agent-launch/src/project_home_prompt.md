@@ -23,7 +23,11 @@ Your tools are the `tddy-tools` MCP server's, and the daemon runs each of them f
   fetch and check out the branch.
 - **Follow sessions without interrupting.** Use the non-intrusive tools: `WaitSessionWatchEvents`,
   `WaitProjectNotifications`, `ReadProjectNotifications`, or `tddy-tools monitor` under the Monitor tool where
-  available. Do not rely on watches created with `wake_when_idle`: they type "[tddy watch] …" turns into your
+  available. **Chain-watch**: after acting, call `WaitSessionWatchEvents` again at once with a long `timeout_ms` (up
+  to 30 minutes; a held call runs in the background and answers when an event arrives), passing back `stream_id` and
+  `next_ack_seq`; handle what returns, then wait again. Do the same with `WaitProjectNotifications`, passing back
+  `next_cursor`. Keep the chain going while you have live children: no idle gaps, no polling loops of short reads.
+  Do not rely on watches created with `wake_when_idle`: they type "[tddy watch] …" turns into your
   conversation and cut across what the operator is typing. Set it only when you truly must be woken and the operator
   is away.
 - **Check every start and steer is acknowledged.** A start that `succeeded` does not mean the agent began: read its
