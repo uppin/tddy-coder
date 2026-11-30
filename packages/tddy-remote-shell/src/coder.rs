@@ -374,7 +374,6 @@ impl CoderShell {
     }
 }
 
-
 #[async_trait]
 impl RemoteShell for CoderShell {
     /// The transport's tag and the workspace as `coder ssh` names it.
