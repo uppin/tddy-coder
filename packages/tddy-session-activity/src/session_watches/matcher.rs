@@ -37,6 +37,10 @@ pub enum WatchKind {
     /// items, and a change — merged, closed, checks settled, reviewed — is announced to that
     /// subscriber alone.
     GithubPr,
+    /// One of a session's activity items — a tool call as it starts and as it completes, with its
+    /// status, tool name, input and (truncated) result. High-volume: narrowed by an
+    /// [`crate::session_watches::activity::ActivityFilter`].
+    Activity,
 }
 
 impl WatchKind {
@@ -52,6 +56,7 @@ impl WatchKind {
         WatchKind::TrunkCommit,
         WatchKind::WorkQueue,
         WatchKind::GithubPr,
+        WatchKind::Activity,
     ];
 
     /// The kind's name, as the tools take it.
@@ -67,6 +72,7 @@ impl WatchKind {
             WatchKind::TrunkCommit => "trunk_commit",
             WatchKind::WorkQueue => "work_queue",
             WatchKind::GithubPr => "github_pr",
+            WatchKind::Activity => "activity",
         }
     }
 

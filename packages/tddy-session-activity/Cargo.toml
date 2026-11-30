@@ -22,6 +22,8 @@ tddy-coding-agent-specs = { path = "../tddy-coding-agent-specs" }
 # belong to the kernel. Also the operator-channel port and its `awaits_operator` rule, and the
 # `SessionNotification` types the port names — re-exported from `session_notifications`.
 tddy-daemon-kernel = { path = "../tddy-daemon-kernel" }
+# `AgentActivityRecord`, the activity row an `activity` watch event is made from.
+tddy-changeset = { path = "../tddy-changeset" }
 # `ServiceEntry` and `Status`: this crate answers RPCs, so `Status` is its error type at the edge.
 tddy-rpc = { path = "../tddy-rpc" }
 # `gen::ServerMessage` and its `Event` — the presenter events a notification is classified from,
