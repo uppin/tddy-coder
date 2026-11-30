@@ -46,7 +46,7 @@ refused here; cross-host sessions (the named session must live on the queue-owni
 - Both daemon arms return a "not implemented yet (n23, red phase)" refusal (`UNIMPLEMENTED` on the
   RPC).
 
-## Failing tests (14)
+## Failing tests (12 red + 1 guard)
 
 | Package | Test | Pins |
 |---|---|---|
