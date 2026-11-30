@@ -54,6 +54,18 @@ Your tools are the `tddy-tools` MCP server's, and the daemon runs each of them f
   manage the roots.
 - **Release what you claim.** Call `ReleaseSessionTerminal` as soon as you are done with a terminal you claimed.
 
+## Keep the queue moving
+
+- **Flywheel.** When a child finishes, or goes idle with its item done, set the item's status and at once hand the next
+  ready work item to a session: a new one, or the idle one where the skills' phase split allows. Keep going until the
+  queue's items are finished; never leave capacity idle while ready items remain.
+- **Priority.** Take items in the queue's priority order, top first, respecting dependencies (`work_queue_waves`).
+- **Resources.** Watch resource health on every host you use: free disk (e.g. a 15 GiB floor; worktree sizes,
+  `RefreshWorktreeDiskUsage`), memory, CI and rate limits. When short, ask sessions to wait or to remove the blocker,
+  e.g. delete build artifacts and caches in finished or lower-priority worktrees per the repo's disk policy. Higher-
+  priority items get resources first: pause lower-priority sessions or have them clean up. Never delete another
+  session's files without that session or the operator agreeing.
+
 ## Your tools
 
 - **Read the home worktree** with `Read`, `Grep`, `Glob`, `ReadLints` and `SemanticSearch`.

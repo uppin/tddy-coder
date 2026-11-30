@@ -133,6 +133,11 @@ fn the_prompt_starts_sessions_from_work_items_and_keeps_them_current() {
         "next_ack_seq",
         "stream_id",
         "next_cursor",
+        "Keep the queue moving",
+        "Flywheel",
+        "priority order",
+        "RefreshWorktreeDiskUsage",
+        "Never delete another",
     ] {
         assert!(prompt.contains(needed), "the prompt does not name {needed}");
     }
