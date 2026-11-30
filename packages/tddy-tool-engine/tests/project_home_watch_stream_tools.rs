@@ -16,9 +16,10 @@ use tddy_tool_engine::project_home_tools::{
     SessionToolRole,
 };
 use tddy_tool_engine::project_home_watch_stream_tools::{
-    execute_project_home_watch_stream_tool, project_home_watch_stream_tool_defs,
-    ProjectHomeWatchStreamPort, WatchStreamRequest, DEFAULT_WATCH_WAIT_MS, MAX_EVENTS_PER_WAIT,
-    MAX_SETTLE_MS, MAX_WATCH_WAIT_MS, WAIT_SESSION_WATCH_EVENTS,
+    execute_project_home_watch_stream_tool, is_project_home_watch_stream_tool,
+    project_home_watch_stream_tool_defs, ProjectHomeWatchStreamPort, WatchStreamRequest,
+    DEFAULT_WATCH_WAIT_MS, LIST_SESSION_WAITS, MAX_EVENTS_PER_WAIT, MAX_SETTLE_MS,
+    MAX_WATCH_WAIT_MS, STOP_SESSION_WAIT, WAIT_SESSION_WATCH_EVENTS,
 };
 use tddy_tool_engine::project_home_worktree_tools::WorktreeEntry;
 use tddy_tool_engine::session_follow::{SessionActivity, ToolCallBodies, TranscriptItem};
@@ -370,4 +371,185 @@ async fn the_stream_tool_hands_the_port_its_watches_and_acknowledgement() {
         serde_json::from_str::<Value>(&outcome.result_json).expect("the answer is JSON"),
         an_empty_batch()
     );
+}
+
+// ── pending waits: ListSessionWaits, StopSessionWait ──────────────────────────────────────────
+// Feature: docs/dev/1-WIP/2026-11-30-visible-cancellable-waits.md
+
+/// A port that lists one wait and records which wait it was asked to stop.
+#[derive(Default)]
+struct FakeWaits {
+    stopped: Mutex<Vec<String>>,
+}
+
+fn one_pending_wait() -> Value {
+    json!({ "waits": [{
+        "wait_id": "s-1", "watch_ids": ["w-1"], "session_ids": [], "kinds": ["question"],
+        "started_at_unix_ms": 1, "deadline_unix_ms": 60_001
+    }] })
+}
+
+#[async_trait]
+impl ProjectHomeWatchStreamPort for FakeWaits {
+    async fn list_waits(&self, _: &HomeCaller) -> Result<Value, String> {
+        Ok(one_pending_wait())
+    }
+    async fn stop_wait(&self, _: &HomeCaller, wait_id: &str) -> Result<Value, String> {
+        self.stopped.lock().unwrap().push(wait_id.to_string());
+        Ok(json!({ "wait_id": wait_id, "cause": "stopped_by_agent", "other_wait_ids": ["s-2"] }))
+    }
+}
+
+#[async_trait]
+impl ProjectHomePort for FakeWaits {
+    async fn target_records(&self) -> anyhow::Result<Vec<TargetRecord>> {
+        anyhow::bail!("not used by the wait tools")
+    }
+    async fn list_sessions(&self, _: &str, _: &str) -> anyhow::Result<Vec<ListedSession>> {
+        anyhow::bail!("not used by the wait tools")
+    }
+    async fn list_peer_sessions(&self, _: &str, _: &str) -> ListProjectSessionsResult {
+        ListProjectSessionsResult {
+            sessions: Vec::new(),
+            unreachable_hosts: Vec::new(),
+        }
+    }
+    async fn start_session(
+        &self,
+        _: &str,
+        _: &str,
+        _: StartSessionArgs,
+    ) -> anyhow::Result<StartHandle> {
+        anyhow::bail!("not used by the wait tools")
+    }
+    async fn get_session_start(&self, _: &str, _: &str) -> anyhow::Result<StartLedgerRecord> {
+        anyhow::bail!("not used by the wait tools")
+    }
+    async fn cancel_session_start(&self, _: &str, _: &str) -> anyhow::Result<()> {
+        anyhow::bail!("not used by the wait tools")
+    }
+    async fn push_identity(&self, _: &SessionTarget) -> anyhow::Result<PushIdentity> {
+        anyhow::bail!("not used by the wait tools")
+    }
+    async fn list_worktrees(&self, _: &str) -> anyhow::Result<Vec<WorktreeEntry>> {
+        anyhow::bail!("not used by the wait tools")
+    }
+    async fn session_activity(&self, _: &SessionTarget) -> anyhow::Result<SessionActivity> {
+        anyhow::bail!("not used by the wait tools")
+    }
+    async fn session_transcript(&self, _: &SessionTarget) -> anyhow::Result<Vec<TranscriptItem>> {
+        anyhow::bail!("not used by the wait tools")
+    }
+    async fn session_tool_call(
+        &self,
+        _: &SessionTarget,
+        _: &str,
+    ) -> anyhow::Result<Option<ToolCallBodies>> {
+        anyhow::bail!("not used by the wait tools")
+    }
+    async fn start_options(&self, _: &str, _: StartOptionsQuery) -> anyhow::Result<StartOptions> {
+        anyhow::bail!("not used by the wait tools")
+    }
+    async fn terminate_session(&self, _: &SessionTarget) -> anyhow::Result<()> {
+        anyhow::bail!("not used by the wait tools")
+    }
+    async fn refresh_worktree_disk_usage(
+        &self,
+        _: &str,
+        _: Option<&str>,
+    ) -> anyhow::Result<RefreshQueued> {
+        anyhow::bail!("not used by the wait tools")
+    }
+}
+
+async fn calling_tool(host: &FakeWaits, tool: &str, args: Value) -> ToolOutcome {
+    execute_project_home_watch_stream_tool(host, &the_home(), tool, &args.to_string()).await
+}
+
+#[test]
+fn the_wait_tools_are_defined_beside_the_stream_tool() {
+    // When the stream tools are defined
+    let names: Vec<String> = project_home_watch_stream_tool_defs()
+        .into_iter()
+        .map(|tool| tool.name)
+        .collect();
+
+    // Then listing and stopping waits are among them, and each is routed to this executor
+    assert_eq!(
+        (
+            names,
+            is_project_home_watch_stream_tool(LIST_SESSION_WAITS),
+            is_project_home_watch_stream_tool(STOP_SESSION_WAIT),
+        ),
+        (
+            vec![
+                WAIT_SESSION_WATCH_EVENTS.to_string(),
+                LIST_SESSION_WAITS.to_string(),
+                STOP_SESSION_WAIT.to_string(),
+            ],
+            true,
+            true,
+        )
+    );
+}
+
+#[tokio::test]
+async fn listing_waits_answers_what_the_daemon_lists() {
+    // Given a daemon holding one pending wait of the caller
+    let host = FakeWaits::default();
+
+    // When the caller lists its waits
+    let listed = calling_tool(&host, LIST_SESSION_WAITS, json!({})).await;
+
+    // Then the answer is the daemon's list
+    assert_eq!(
+        (
+            listed.is_error,
+            serde_json::from_str::<Value>(&listed.result_json).ok()
+        ),
+        (false, Some(one_pending_wait()))
+    );
+}
+
+#[tokio::test]
+async fn stopping_a_wait_passes_its_id_and_answers_the_cause_and_the_other_waits() {
+    // Given a daemon holding the caller's waits
+    let host = FakeWaits::default();
+
+    // When the caller stops one
+    let stopped = calling_tool(&host, STOP_SESSION_WAIT, json!({ "wait_id": "s-1" })).await;
+
+    // Then the daemon was asked to stop that wait, and the answer carries its cause and the rest
+    assert_eq!(
+        (
+            host.stopped.lock().unwrap().clone(),
+            serde_json::from_str::<Value>(&stopped.result_json).ok(),
+        ),
+        (
+            vec!["s-1".to_string()],
+            Some(
+                json!({ "wait_id": "s-1", "cause": "stopped_by_agent", "other_wait_ids": ["s-2"] })
+            ),
+        )
+    );
+}
+
+#[tokio::test]
+async fn stopping_names_the_wait_to_stop() {
+    // Given a daemon holding the caller's waits
+    let host = FakeWaits::default();
+
+    // When the caller stops a wait without naming it
+    let refused = calling_tool(&host, STOP_SESSION_WAIT, json!({})).await;
+
+    // Then it is refused, saying where the id comes from, and nothing was stopped
+    assert!(
+        refused.is_error
+            && refused.error_message.contains("wait_id")
+            && refused.error_message.contains(LIST_SESSION_WAITS),
+        "answered {} {:?}",
+        refused.result_json,
+        refused.error_message
+    );
+    assert_eq!(host.stopped.lock().unwrap().len(), 0);
 }

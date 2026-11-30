@@ -29,6 +29,14 @@ use crate::ToolOutcome;
 
 pub const WAIT_SESSION_WATCH_EVENTS: &str = "WaitSessionWatchEvents";
 
+/// Lists the caller's pending waits: each `{wait_id, watch_ids, session_ids, kinds,
+/// started_at_unix_ms, deadline_unix_ms}`.
+/// Feature: docs/dev/1-WIP/2026-11-30-visible-cancellable-waits.md
+pub const LIST_SESSION_WAITS: &str = "ListSessionWaits";
+
+/// Stops one of the caller's pending waits by `wait_id`; answers `{wait_id, cause, other_wait_ids}`.
+pub const STOP_SESSION_WAIT: &str = "StopSessionWait";
+
 /// Whether `name` is [`WAIT_SESSION_WATCH_EVENTS`].
 pub fn is_project_home_watch_stream_tool(name: &str) -> bool {
     name == WAIT_SESSION_WATCH_EVENTS
@@ -88,6 +96,18 @@ pub trait ProjectHomeWatchStreamPort: ProjectHomePort {
         request: WatchStreamRequest,
     ) -> Result<Value, String> {
         let _ = (home, request);
+        Err(NO_SESSION_WATCHES.to_string())
+    }
+
+    /// `home`'s pending waits, answered as `{ waits: [...] }`.
+    async fn list_waits(&self, home: &HomeCaller) -> Result<Value, String> {
+        let _ = home;
+        Err(NO_SESSION_WATCHES.to_string())
+    }
+
+    /// Stop `home`'s wait `wait_id`, answered as `{ wait_id, cause, other_wait_ids }`.
+    async fn stop_wait(&self, home: &HomeCaller, wait_id: &str) -> Result<Value, String> {
+        let _ = (home, wait_id);
         Err(NO_SESSION_WATCHES.to_string())
     }
 }

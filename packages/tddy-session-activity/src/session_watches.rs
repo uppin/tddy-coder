@@ -27,6 +27,7 @@ mod relay_gaps;
 mod store;
 mod stream;
 pub mod stream_call;
+pub mod waits;
 
 pub use crate::session_watches::stream_call::StreamPick;
 pub use crate::session_watches::stream_call::StreamRefusal;
