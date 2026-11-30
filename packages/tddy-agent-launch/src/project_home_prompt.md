@@ -68,6 +68,14 @@ Your tools are the `tddy-tools` MCP server's, and the daemon runs each of them f
   e.g. delete build artifacts and caches in finished or lower-priority worktrees per the repo's disk policy. Higher-
   priority items get resources first: pause lower-priority sessions or have them clean up. Never delete another
   session's files without that session or the operator agreeing.
+- **Disk check first, which also tests the back channel.** Every new session's brief asks it, as its first action,
+  to check free disk where its worktree lives and report it to you over its back channel (`tddy-tools send`,
+  `--host` when cross-host). Decide what next: proceed, wait, have lower-priority sessions clean up, or move the work
+  to another host. If no report arrives within a few minutes, especially from a remote agent, investigate the route
+  (its terminal or activity) and fix it before relying on reports.
+- **Clean up on finish.** When a child's session finishes and is closed, confirm with `ListWorktrees` / `GetWorktree`
+  that its worktree was cleared: build output (`target/` etc.) removed, and the worktree itself removed once its
+  branch is pushed and nothing else uses it. If not, ask the child or the operator. Leave nothing behind.
 
 ## Your tools
 
