@@ -383,8 +383,7 @@ an ordinary, still read-only session, and main is set up once more.
     `WriteSessionFile`; the `Lsp*` tools take an optional `root` managed by `AddLspRoot` /
     `RemoveLspRoot` / `ListLspRoots`; a claimed terminal is released with `ReleaseSessionTerminal`.
 
-  The prompt then lists every tool the session is offered, grouped by purpose. A test pins that each
-  tool of the offered catalogue is named in it.
+  The prompt then lists every tool the session is offered, grouped by purpose.
 - **Hosts.** A request whose `daemon_instance_id` names another daemon is forwarded to it (as
   `GetWorktreeSnapshot` is); empty or the local instance is answered locally. Each host has its own
   home session for a project.
