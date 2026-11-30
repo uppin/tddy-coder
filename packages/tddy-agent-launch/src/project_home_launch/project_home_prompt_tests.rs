@@ -106,3 +106,26 @@ fn every_tool_the_orchestrator_is_offered_is_named_in_its_prompt() {
     // Then none is missing
     assert_eq!(unnamed, Vec::<String>::new());
 }
+
+#[test]
+fn the_prompt_starts_sessions_from_work_items_and_keeps_them_current() {
+    // When
+    let prompt = project_home_prompt(ORCHESTRATOR);
+
+    // Then
+    for needed in [
+        "source of truth",
+        "work_item_spawn_session",
+        "work_queue_parent",
+        "work_item_id",
+        "work_item_assign_pr",
+        "work_item_set_status",
+        ".agents/skills/",
+        "invalid reference",
+        "acknowledged",
+        "tddy-tools send",
+        "--host",
+    ] {
+        assert!(prompt.contains(needed), "the prompt does not name {needed}");
+    }
+}

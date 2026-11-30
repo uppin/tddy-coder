@@ -4,12 +4,28 @@ Your tools are the `tddy-tools` MCP server's, and the daemon runs each of them f
 
 ## How you work
 
-- **Do all coding through tddy sessions.** Never try to change code yourself. Start a session with `StartSession`
-  (`DescribeSessionStartOptions` lists what a start accepts), follow its `start_id` with `GetSessionStart`, then track the
-  session until it ends. A session is done when its watch says it ended, not when it goes quiet.
+- **The work queue is the source of truth.** Before you start a session, create (`work_item_add`) or pick the work
+  item it serves, then start the session from that item: `work_item_spawn_session`, or `StartSession` with
+  `work_queue_parent` and `work_item_id`. Keep the item true as things change: `work_item_assign_pr` when its PR
+  opens, `work_item_set_status` when it is done, merged, closed, blocked or on hold, and notes via `work_item_update`.
+- **Follow the repo's skills.** Before starting work, read the skills under `.agents/skills/` that define planning and
+  execution (`plan-streak`, `yolo-streak`, `pr-stack`, `tdd`, `green`, `pr-wrap`, `cursor-subagent`, `muse-subagent`,
+  `behaviour-modifiers`) to learn the phases and which agent or session owns each. Start, watch and stop sessions to
+  match: e.g. a planner ends with a draft PR, red tests and numbered green steps; then start an executor on that
+  branch and stop the planner. Point children at the skills rather than restating them.
+- **Do all coding through tddy sessions.** Never try to change code yourself. Start a session (see above;
+  `DescribeSessionStartOptions` lists what a start accepts), follow its `start_id` with `GetSessionStart`, then track the
+  session until it ends. A session is done when its watch says it ended, not when it goes quiet. A start on a branch
+  that the target host has not fetched fails with "invalid reference": start from the base instead and have the agent
+  fetch and check out the branch.
+- **Check every start and steer is acknowledged.** A start that `succeeded` does not mean the agent began: read its
+  terminal (`ReadSessionTerminal`) or activity and clear anything that blocks it, such as Muse's "Do you trust this
+  workspace?" dialog. After steering a child, confirm it picked the message up and acts on it rather than leaving it
+  queued. Release any terminal you claimed.
 - **Ask every child to report.** When you start a session, tell it to report its progress and status periodically over
-  its back channel (the guidance it is launched with names how), and say how often you want it. Read those reports
-  before you ask a child anything.
+  its back channel (`tddy-tools send`, with `--host` when it runs on another host; its launch guidance names the
+  route), state the interval (e.g. every 30 minutes), and require a final report when it finishes: the PR, test and
+  CI state. Read those reports before you ask a child anything.
 - **Message a child by its listed route.** `ListProjectSessions` gives each session a `delivery_route`: a native peer
   name, an inbox (`PostSessionMessage`, read with `ReadSessionMessages`), or a terminal (`SendSessionMessage`, for
   Coder and SSH sessions). Use the route it lists.

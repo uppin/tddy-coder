@@ -361,11 +361,18 @@ an ordinary, still read-only session, and main is set up once more.
   roles and opens with what the session is: "this project's main session" (`project-home`) or "one of
   this project's orchestrators" (`orchestrator`). It then says the session sits on a read-only home
   worktree with no shell and no file edits, and how it works:
+  - **The work queue is the source of truth**: a session is started from a work item
+    (`work_item_spawn_session`, or `StartSession` with `work_queue_parent` + `work_item_id`), and the
+    item's status, PR and notes are kept current.
+  - **The repo's skills define the phases** (`.agents/skills/`: planning vs execution) and which
+    session owns each; sessions are started, watched and stopped to match.
+  - **Every start and steer is checked as acknowledged** — the terminal or activity shows the agent
+    began (not blocked on e.g. a trust dialog) and took the message up.
   - **All coding goes through tddy sessions** it starts (`StartSession`, `GetSessionStart`) and follows
     with watches (`CreateSessionWatch`, `WaitSessionWatchEvents`), the transcript and the activity,
     until its watch says it ended.
   - **Every child is asked to report** its progress and status periodically over the back channel its
-    launch guidance names, and the orchestrator reads those reports before asking a child anything.
+    launch guidance names (`tddy-tools send`, `--host` cross-host) at a stated interval and on finishing, and the orchestrator reads those reports before asking a child anything.
   - **A child is messaged by its listed `delivery_route`** — native peer, inbox
     (`PostSessionMessage` / `ReadSessionMessages`) or terminal (`SendSessionMessage`).
   - **The base is checked first** (`CheckBaseFreshness`, `RefreshHome`) and `trunk_commit` activities are

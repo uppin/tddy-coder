@@ -1,0 +1,12 @@
+# 2026-11-30 — Orchestrator prompt: work queue first, skills, acknowledged starts
+
+**Type:** Docs/prompt · **Packages:** `tddy-agent-launch`
+
+The orchestrator/main role prompt (`packages/tddy-agent-launch/src/project_home_prompt.md`) now says:
+the work queue is the source of truth (start sessions from a work item and keep its status/PR/notes
+current); read the repo's `.agents/skills/` to learn planning vs execution phases and who owns them;
+confirm every start and steer was acknowledged (terminal/activity, e.g. Muse's trust dialog) and
+release claimed terminals; ask children to report at a stated interval and on finishing via
+`tddy-tools send` (`--host` cross-host). It also records the "invalid reference" workaround for a
+branch the target host has not fetched. A new test pins these phrases. Feature doc:
+[project concept § Role prompt](../../ft/daemon/project-concept.md).
