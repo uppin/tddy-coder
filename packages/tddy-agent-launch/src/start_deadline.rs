@@ -80,42 +80,98 @@ impl StartDeadline {
             received,
             progress,
             running: None,
+            in_flight: Vec::new(),
         };
         // Boxed so that dropping a start that ignores its cancel is an explicit `drop` below.
         let mut start = Box::pin(start(AttachmentProgressSink::streaming(events)));
 
         let expires_at = Instant::now() + self.deadline;
-        let finished = run_until(start.as_mut(), expires_at, &mut relay).await;
+        let finished = run_until(start.as_mut(), expires_at, &mut relay, cancel).await;
         relay.drain();
-        if let Some(result) = finished {
-            return result;
-        }
-
-        // The step is read at expiry: what the start does during the grace is not what it was doing
-        // when the deadline hit.
-        let running = relay.running;
-        cancel.cancel();
-        let grace_ends_at = Instant::now() + self.cancel_grace;
-        match run_until(start.as_mut(), grace_ends_at, &mut relay).await {
-            Some(Ok(session)) => undo(session).await,
-            Some(Err(status)) => {
-                log::debug!("a start's own refusal after its deadline is not reported: {status:?}")
+        match finished {
+            Until::Finished(result) => result,
+            Until::Cancelled => {
+                // The caller's cancel (`TaskService.CancelTask`), not ours. The start has the
+                // same grace a deadline-expired one has to come back with what it created, so
+                // what it made can be undone; a start that ignores the cancel is dropped, which
+                // stops what it still runs (a dropped Coder call stops its command on the
+                // workspace).
+                let grace_ends_at = Instant::now() + self.cancel_grace;
+                let outcome = run_until(
+                    start.as_mut(),
+                    grace_ends_at,
+                    &mut relay,
+                    &CancellationToken::new(),
+                )
+                .await;
+                relay.drain();
+                match outcome {
+                    Until::Finished(Ok(session)) => {
+                        undo(session).await;
+                        Err(cancelled_status())
+                    }
+                    Until::Finished(Err(status)) => Err(status),
+                    Until::Expired | Until::Cancelled => {
+                        drop(start);
+                        Err(cancelled_status())
+                    }
+                }
             }
-            None => drop(start),
+            Until::Expired => {
+                // The step and the call in flight are read at expiry: what the start does during
+                // the grace is not what it was doing when the deadline hit.
+                let running = relay.running;
+                let in_flight = relay.in_flight.last().cloned();
+                cancel.cancel();
+                let grace_ends_at = Instant::now() + self.cancel_grace;
+                match run_until(
+                    start.as_mut(),
+                    grace_ends_at,
+                    &mut relay,
+                    &CancellationToken::new(),
+                )
+                .await
+                {
+                    Until::Finished(Ok(session)) => undo(session).await,
+                    Until::Finished(Err(status)) => {
+                        log::debug!(
+                            "a start's own refusal after its deadline is not reported: {status:?}"
+                        )
+                    }
+                    _ => drop(start),
+                }
+                relay.drain();
+                Err(deadline_exceeded(self.deadline, running, in_flight))
+            }
         }
-        relay.drain();
-        Err(deadline_exceeded(self.deadline, running))
     }
 }
 
-/// Polls `start` until it returns (`Some`) or `until` passes (`None`), relaying what it reports as
-/// it goes. The start is polled in the calling task, so the events it reported before either
-/// outcome are on the relay's channel and the phase the relay tracks is current when this returns.
+/// The caller's cancel of a start, after its grace has run.
+fn cancelled_status() -> Status {
+    Status::cancelled("the session start was cancelled")
+}
+
+/// How `run_until` ended.
+enum Until<T, E> {
+    /// `start` returned.
+    Finished(Result<T, E>),
+    /// `until` passed first.
+    Expired,
+    /// `cancel` was cancelled first.
+    Cancelled,
+}
+
+/// Polls `start` until it returns, `until` passes or `cancel` is cancelled, relaying what it
+/// reports as it goes. The start is polled in the calling task, so the events it reported before
+/// any outcome are on the relay's channel and the phase the relay tracks is current when this
+/// returns.
 async fn run_until<T, SF>(
     mut start: Pin<&mut SF>,
     until: Instant,
     relay: &mut Relay<'_>,
-) -> Option<Result<T, Status>>
+    cancel: &CancellationToken,
+) -> Until<T, Status>
 where
     SF: Future<Output = Result<T, Status>>,
 {
@@ -123,9 +179,10 @@ where
     loop {
         tokio::select! {
             biased;
-            result = start.as_mut() => return Some(result),
+            result = start.as_mut() => return Until::Finished(result),
             Some(item) = relay.received.recv() => relay.forward(item),
-            () = timer.as_mut() => return None,
+            () = timer.as_mut() => return Until::Expired,
+            () = cancel.cancelled() => return Until::Cancelled,
         }
     }
 }
@@ -141,6 +198,18 @@ struct Relay<'a> {
     received: UnboundedReceiver<Result<StartSessionEvent, Status>>,
     progress: &'a AttachmentProgressSink,
     running: Option<StartStep>,
+    /// The remote calls the start began and has not reported the end of, oldest first — what a
+    /// deadline that expires mid-call names as what the start was waiting on.
+    in_flight: Vec<InFlight>,
+}
+
+/// One still-running remote call, as the deadline's message names it.
+#[derive(Clone)]
+struct InFlight {
+    id: u64,
+    host: String,
+    command: String,
+    last_line: String,
 }
 
 impl Relay<'_> {
@@ -152,6 +221,37 @@ impl Relay<'_> {
         }) = &item
         {
             self.track(phase);
+        }
+        if let Ok(StartSessionEvent {
+            event: Some(Event::RemoteCallActivity(activity)),
+        }) = &item
+        {
+            use tddy_service::proto::session::start_remote_call_activity::Activity;
+            match &activity.activity {
+                Some(Activity::Started(started)) => self.in_flight.push(InFlight {
+                    id: activity.call_id,
+                    host: started.host.clone(),
+                    command: started.command.clone(),
+                    last_line: String::new(),
+                }),
+                Some(Activity::StderrLine(line)) => {
+                    if let Some(call) = self
+                        .in_flight
+                        .iter_mut()
+                        .find(|call| call.id == activity.call_id)
+                    {
+                        call.last_line = line.clone();
+                    }
+                }
+                None => {}
+            }
+        }
+        if let Ok(StartSessionEvent {
+            event: Some(Event::RemoteCall(call)),
+        }) = &item
+        {
+            self.in_flight
+                .retain(|in_flight| in_flight.id != call.call_id);
         }
         if let Some(tx) = &self.progress.tx {
             let _ = tx.send(item);
@@ -181,14 +281,36 @@ impl Relay<'_> {
     }
 }
 
-/// `DEADLINE_EXCEEDED`, naming the deadline and the step the start was on when it expired.
-fn deadline_exceeded(deadline: Duration, running: Option<StartStep>) -> Status {
+/// `DEADLINE_EXCEEDED`, naming the deadline, the step the start was on when it expired, and the
+/// remote call it was still waiting on, with the last line that call said.
+fn deadline_exceeded(
+    deadline: Duration,
+    running: Option<StartStep>,
+    in_flight: Option<InFlight>,
+) -> Status {
     let on = match running {
         Some(step) => format!("it was on its {} step", step_name(step)),
         None => "no step was running".to_string(),
     };
+    let waiting = match in_flight {
+        Some(InFlight {
+            host,
+            command,
+            last_line,
+            ..
+        }) if last_line.is_empty() => {
+            format!("; `{command}` on {host} was still running")
+        }
+        Some(InFlight {
+            host,
+            command,
+            last_line,
+            ..
+        }) => format!("; `{command}` on {host} was still running, last saying: {last_line}"),
+        None => String::new(),
+    };
     Status::deadline_exceeded(format!(
-        "the session start did not finish within {deadline:?}; {on}"
+        "the session start did not finish within {deadline:?}; {on}{waiting}"
     ))
 }
 

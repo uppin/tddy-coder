@@ -44,7 +44,7 @@ pub use recorded::{
     RecordedShell, RemoteCallId, RemoteCallOutcome, RemoteCallReport, RemoteCallSink,
     RemoteCallStart,
 };
-pub use redact::{command_head, scrub_credentials};
+pub use redact::{command_head, scrub_credentials, tail, STDERR_TAIL_CHARS};
 pub use ssh::SshShell;
 pub use streamed::{ShellOutput, ShellStdin, StreamedExec, StreamedExit};
 
@@ -190,6 +190,60 @@ pub enum FileMode {
     TargetDefault,
     /// Readable and writable by its owner alone (`0600`).
     OwnerOnly,
+}
+
+/// A transport that observes nothing: what a plain [`RemoteShell::exec`] observes with.
+pub(crate) struct NoObserver;
+
+impl ExecObserver for NoObserver {
+    fn stderr_line(&self, _line: &str) {}
+}
+
+/// Splits a byte stream into whole lines for an [`ExecObserver`]: the line being read is ended on
+/// `\n` — one trailing `\r` stripped, a pty's — and told; the stream's last, partial line is told
+/// at the stream's end when it is not empty. `skip` names a line the transport wrote itself,
+/// which is never told.
+pub(crate) struct LineObserver {
+    line: Vec<u8>,
+    skip: Option<&'static str>,
+}
+
+impl LineObserver {
+    pub(crate) fn new(skip: Option<&'static str>) -> Self {
+        Self {
+            line: Vec::new(),
+            skip,
+        }
+    }
+
+    /// Feeds the stream's next bytes through, telling every line they end.
+    pub(crate) fn push(&mut self, bytes: &[u8], observer: &dyn ExecObserver) {
+        for byte in bytes {
+            if *byte == b'\n' {
+                self.tell_line(observer);
+            } else {
+                self.line.push(*byte);
+            }
+        }
+    }
+
+    /// Ends the line being built at the stream's end, when the stream left one open.
+    pub(crate) fn finish(&mut self, observer: &dyn ExecObserver) {
+        if !self.line.is_empty() {
+            self.tell_line(observer);
+        }
+    }
+
+    fn tell_line(&mut self, observer: &dyn ExecObserver) {
+        if self.line.last() == Some(&b'\r') {
+            self.line.pop();
+        }
+        let its_own = self.skip.is_some_and(|skip| self.line == skip.as_bytes());
+        if !its_own {
+            observer.stderr_line(&String::from_utf8_lossy(&self.line));
+        }
+        self.line.clear();
+    }
 }
 
 /// Told about a command's output while [`RemoteShell::exec_observed`] runs it, before it ends.

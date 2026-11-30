@@ -127,6 +127,21 @@ impl AttachmentProgressSink {
         }));
     }
 
+    /// Reports what a command the start is running on its target is doing while it runs: that it
+    /// began, or the line it last wrote to its stderr. A closed receiver is ignored, as for
+    /// [`Self::remote_call`].
+    pub fn remote_call_activity(
+        &self,
+        activity: tddy_service::proto::session::StartRemoteCallActivity,
+    ) {
+        let Some(tx) = self.tx.as_ref() else {
+            return;
+        };
+        let _ = tx.send(Ok(StartSessionEvent {
+            event: Some(StartSessionEventKind::RemoteCallActivity(activity)),
+        }));
+    }
+
     /// Reports that the start cut its worktree: its branch and checkout exist from here on. A
     /// closed receiver is ignored.
     pub fn worktree_ready(

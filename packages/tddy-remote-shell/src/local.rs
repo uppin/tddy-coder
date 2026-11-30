@@ -10,8 +10,8 @@ use async_trait::async_trait;
 use tokio::process::Command;
 
 use crate::{
-    ExecOutput, ExecRequest, InteractiveCommand, InteractiveExit, RemoteShell, RemoteShellError,
-    ShellAddress, StreamedExec,
+    ExecObserver, ExecOutput, ExecRequest, InteractiveCommand, InteractiveExit, RemoteShell,
+    RemoteShellError, ShellAddress, StreamedExec,
 };
 
 /// The shell of the machine this process runs on.
@@ -58,6 +58,15 @@ impl RemoteShell for LocalShell {
 
     /// `/bin/sh -c <command>`; its exit status is the command's.
     async fn exec(&self, request: ExecRequest) -> Result<ExecOutput, RemoteShellError> {
+        self.exec_observed(request, &crate::NoObserver).await
+    }
+
+    /// [`Self::exec`], telling `observer` each whole stderr line as the command writes it.
+    async fn exec_observed(
+        &self,
+        request: ExecRequest,
+        observer: &dyn ExecObserver,
+    ) -> Result<ExecOutput, RemoteShellError> {
         let output = crate::child::run_to_end(
             self.command(&request.command),
             &self.sh,
@@ -65,6 +74,7 @@ impl RemoteShell for LocalShell {
             request.deadline,
             self.address(),
             &request.command,
+            observer,
         )
         .await?;
         Ok(ExecOutput {

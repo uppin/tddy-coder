@@ -9,8 +9,8 @@ use async_trait::async_trait;
 use tokio::process::Command;
 
 use crate::{
-    ExecOutput, ExecRequest, InteractiveCommand, InteractiveExit, RemoteShell, RemoteShellError,
-    ShellAddress, StreamedExec,
+    ExecObserver, ExecOutput, ExecRequest, InteractiveCommand, InteractiveExit, RemoteShell,
+    RemoteShellError, ShellAddress, StreamedExec,
 };
 
 /// A shell on the ssh `Host` alias `alias`.
@@ -86,6 +86,15 @@ impl RemoteShell for SshShell {
     /// `ssh <options> -- <alias> <command>`. OpenSSH's own exit status 255 is
     /// [`RemoteShellError::Unreachable`] with what it wrote to stderr.
     async fn exec(&self, request: ExecRequest) -> Result<ExecOutput, RemoteShellError> {
+        self.exec_observed(request, &crate::NoObserver).await
+    }
+
+    /// [`Self::exec`], telling `observer` each whole stderr line as the command writes it.
+    async fn exec_observed(
+        &self,
+        request: ExecRequest,
+        observer: &dyn ExecObserver,
+    ) -> Result<ExecOutput, RemoteShellError> {
         let output = crate::child::run_to_end(
             self.command(&request.command),
             &self.ssh,
@@ -93,6 +102,7 @@ impl RemoteShell for SshShell {
             request.deadline,
             self.address(),
             &request.command,
+            observer,
         )
         .await?;
         if output.code == 255 {

@@ -322,6 +322,37 @@ struct ProgressCalls(
 );
 
 impl tddy_remote_shell::RemoteCallSink for ProgressCalls {
+    fn started(&self, call: tddy_remote_shell::RemoteCallStart) {
+        use tddy_service::proto::session::start_remote_call_activity::Activity;
+        let Some(tx) = self.0.as_ref().and_then(|weak| weak.upgrade()) else {
+            return;
+        };
+        AttachmentProgressSink::streaming(tx).remote_call_activity(
+            tddy_service::proto::session::StartRemoteCallActivity {
+                call_id: call.id.0,
+                activity: Some(Activity::Started(
+                    tddy_service::proto::session::StartRemoteCallStarted {
+                        host: call.address.to_string(),
+                        command: call.command,
+                    },
+                )),
+            },
+        );
+    }
+
+    fn output(&self, id: tddy_remote_shell::RemoteCallId, line: String) {
+        use tddy_service::proto::session::start_remote_call_activity::Activity;
+        let Some(tx) = self.0.as_ref().and_then(|weak| weak.upgrade()) else {
+            return;
+        };
+        AttachmentProgressSink::streaming(tx).remote_call_activity(
+            tddy_service::proto::session::StartRemoteCallActivity {
+                call_id: id.0,
+                activity: Some(Activity::StderrLine(line)),
+            },
+        );
+    }
+
     fn report(&self, call: tddy_remote_shell::RemoteCallReport) {
         use tddy_remote_shell::RemoteCallOutcome as Ended;
         use tddy_service::proto::session::start_remote_call::Outcome;
@@ -1143,10 +1174,20 @@ mod recorded_start_shell_tests {
             .await
             .unwrap();
 
-        // Then the stream carries the call
+        // Then the stream first told the call as started, and then carried the call itself,
+        // under the id the start was told with
+        let started = rx.try_recv().expect("the call is told as started").unwrap();
+        let started_id = match &started.event {
+            Some(Event::RemoteCallActivity(activity)) if activity.call_id != 0 => activity.call_id,
+            other => panic!("expected the call told as started, got {other:?}"),
+        };
         let event = rx.try_recv().expect("the call is reported").unwrap();
         assert!(
-            matches!(&event.event, Some(Event::RemoteCall(call)) if call.command == "mkdir -p .tddy"),
+            matches!(
+                &event.event,
+                Some(Event::RemoteCall(call))
+                    if call.command == "mkdir -p .tddy" && call.call_id == started_id
+            ),
             "{event:?}"
         );
     }

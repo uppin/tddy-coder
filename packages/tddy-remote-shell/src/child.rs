@@ -57,7 +57,8 @@ pub(crate) struct ChildOutput {
 }
 
 /// Run `command` — its three pipes set up, killed on drop — with `stdin` written then closed, and
-/// wait for it within `deadline`. A child past the deadline is dropped, which kills it, and is
+/// wait for it within `deadline`, telling `observer` each whole line the command writes to its
+/// stderr as it writes it. A child past the deadline is dropped, which kills it, and is
 /// `TimedOut` on `address`, naming `request_command`.
 pub(crate) async fn run_to_end(
     mut command: Command,
@@ -66,6 +67,7 @@ pub(crate) async fn run_to_end(
     deadline: std::time::Duration,
     address: ShellAddress,
     request_command: &str,
+    observer: &dyn crate::ExecObserver,
 ) -> Result<ChildOutput, RemoteShellError> {
     let spawn_error =
         |error: std::io::Error| RemoteShellError::Spawn(format!("{}: {error}", program.display()));
@@ -85,8 +87,20 @@ pub(crate) async fn run_to_end(
         };
         let stderr_fut = async {
             let mut bytes = Vec::new();
-            let _ = stderr.read_to_end(&mut bytes).await;
-            bytes
+            let mut chunk = [0u8; 8192];
+            let mut lines = crate::LineObserver::new(None);
+            loop {
+                match stderr.read(&mut chunk).await {
+                    Ok(0) | Err(_) => {
+                        lines.finish(observer);
+                        return bytes;
+                    }
+                    Ok(read) => {
+                        bytes.extend_from_slice(&chunk[..read]);
+                        lines.push(&chunk[..read], observer);
+                    }
+                }
+            }
         };
         let status_fut = async { child.wait().await };
         let (status, (), stdout_bytes, stderr_bytes) =
