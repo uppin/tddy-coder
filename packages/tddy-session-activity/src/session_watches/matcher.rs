@@ -41,6 +41,10 @@ pub enum WatchKind {
     /// status, tool name, input and (truncated) result. High-volume: narrowed by an
     /// [`crate::session_watches::activity::ActivityFilter`].
     Activity,
+    /// A split-repo session's codebase host disconnected or connected again (work item n27). The
+    /// watched session's activity, selected like any other kind. TODO(n27 green): add to `ALL`
+    /// and match `CodebaseConnection` records.
+    CodebaseConnection,
 }
 
 impl WatchKind {
@@ -73,6 +77,7 @@ impl WatchKind {
             WatchKind::WorkQueue => "work_queue",
             WatchKind::GithubPr => "github_pr",
             WatchKind::Activity => "activity",
+            WatchKind::CodebaseConnection => "codebase_connection",
         }
     }
 
@@ -110,6 +115,8 @@ impl WatchKind {
             SessionNotificationSource::TrunkCommit => Some(Self::TrunkCommit),
             SessionNotificationSource::WorkQueue => Some(Self::WorkQueue),
             SessionNotificationSource::GithubPr => Some(Self::GithubPr),
+            // TODO(n27 green): Some(Self::CodebaseConnection).
+            SessionNotificationSource::CodebaseConnection => None,
         }
     }
 }
@@ -415,5 +422,90 @@ mod github_pr_tests {
         watch.filter.session_ids = vec!["someone-else".to_string()];
 
         assert!(!watch_matches(&watch, &a_pr_record_of(ORCHESTRATOR), 0));
+    }
+}
+
+#[cfg(test)]
+mod codebase_connection_tests {
+    //! A codebase-host transition is the split session's own activity, watched as
+    //! `codebase_connection` by whoever watches that session (work item n27).
+    use super::*;
+    use crate::session_watches::WatchOwner;
+    use tddy_daemon_kernel::session_notification::SessionNotificationKind;
+
+    const ORCHESTRATOR: &str = "01a1fdd8-0000-7000-8000-00000000000a";
+    const SPLIT_SESSION: &str = "01a1fdd8-0000-7000-8000-0000000000c1";
+
+    fn an_orchestrator_watching(session_id: &str, kinds: Vec<WatchKind>) -> SessionWatch {
+        SessionWatch {
+            watch_id: "w-1".to_string(),
+            owner: WatchOwner {
+                project_id: "p".to_string(),
+                session_id: ORCHESTRATOR.to_string(),
+                os_user: "dev".to_string(),
+            },
+            filter: WatchFilter {
+                session_ids: vec![session_id.to_string()],
+                started_by_me: false,
+                kinds,
+            },
+            created_at_unix_ms: 0,
+            expires_at_unix_ms: u64::MAX,
+            position: 0,
+            created_seq: 0,
+            wake_when_idle: false,
+            acked_above: Default::default(),
+        }
+    }
+
+    fn a_disconnect_of(session_id: &str) -> ProjectNotificationRecord {
+        ProjectNotificationRecord {
+            seq: 1,
+            session_id: session_id.to_string(),
+            label: "tddy-coder".to_string(),
+            kind: SessionNotificationKind::Activity,
+            source: SessionNotificationSource::CodebaseConnection,
+            text: "codebase host mac-studio disconnected".to_string(),
+            agent: None,
+            question: None,
+            ended: None,
+            activity_status: None,
+            message: None,
+            at_unix_ms: 0,
+            orchestrator_session_id: None,
+            daemon_instance_id: None,
+            origin_seq: None,
+            relay_lost: 0,
+        }
+    }
+
+    #[test]
+    fn codebase_connection_is_a_kind_the_tools_take() {
+        assert_eq!(
+            WatchKind::parse("codebase_connection"),
+            Some(WatchKind::CodebaseConnection)
+        );
+    }
+
+    #[test]
+    fn a_codebase_host_record_is_a_codebase_connection_event() {
+        assert_eq!(
+            WatchKind::of(&a_disconnect_of(SPLIT_SESSION)),
+            Some(WatchKind::CodebaseConnection)
+        );
+    }
+
+    #[test]
+    fn a_watch_on_the_split_session_matches_its_codebase_host_transitions() {
+        let watch = an_orchestrator_watching(SPLIT_SESSION, vec![WatchKind::CodebaseConnection]);
+
+        assert!(watch_matches(&watch, &a_disconnect_of(SPLIT_SESSION), 0));
+    }
+
+    #[test]
+    fn a_watch_on_another_session_does_not_match() {
+        let watch = an_orchestrator_watching("someone-else", vec![WatchKind::CodebaseConnection]);
+
+        assert!(!watch_matches(&watch, &a_disconnect_of(SPLIT_SESSION), 0));
     }
 }

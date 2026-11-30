@@ -250,6 +250,8 @@ impl OperatorChannel for TelegramDaemonHooks {
                 SessionNotificationSource::WorkQueue => false,
                 // A PR change is its subscriber's own activity.
                 SessionNotificationSource::GithubPr => false,
+                // TODO(n27 green): a lost codebase host may deserve the operator's Telegram.
+                SessionNotificationSource::CodebaseConnection => false,
                 SessionNotificationSource::AgentToolCall | SessionNotificationSource::Presenter => {
                     false
                 }
