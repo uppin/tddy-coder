@@ -299,3 +299,35 @@ mod tests {
         );
     }
 }
+
+/// Whether `error` (a GitHub REST failure as this module words it) is GitHub refusing the token —
+/// HTTP 401 — rather than any other failure. What the daemon records as a rejected credential.
+///
+/// Changeset: docs/dev/1-WIP/2026-11-30-expired-github-login-indicator.md (D3)
+pub fn is_rejected_credential(error: &str) -> bool {
+    // TODO(n18 green): recognise `returned HTTP 401`. Contract stub only.
+    let _ = error;
+    false
+}
+
+#[cfg(test)]
+mod rejected_credential_unit_tests {
+    use super::is_rejected_credential;
+
+    #[test]
+    fn a_401_is_a_rejected_credential() {
+        assert!(is_rejected_credential(
+            "GitHub API GET https://api.github.com/user returned HTTP 401: Bad credentials"
+        ));
+    }
+
+    #[test]
+    fn a_404_or_a_403_is_not() {
+        assert!(!is_rejected_credential(
+            "GitHub API GET https://api.github.com/repos/o/r returned HTTP 404: Not Found"
+        ));
+        assert!(!is_rejected_credential(
+            "GitHub API GET https://api.github.com/repos/o/r returned HTTP 403: rate limit"
+        ));
+    }
+}

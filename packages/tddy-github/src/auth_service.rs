@@ -266,6 +266,8 @@ impl<P: GitHubOAuthProvider> AuthServiceTrait for AuthServiceImpl<P> {
                 authenticated: true,
                 user: Some(proto_user_from_claims(&claims)),
                 vault_state: self.vault_state_of(&claims.login) as i32,
+                // TODO(n18 green): OK, or REJECTED with `SessionVaults::github_rejection`'s text.
+                ..Default::default()
             },
             None => GetAuthStatusResponse::default(),
         }))

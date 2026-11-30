@@ -22,6 +22,12 @@ export interface AuthState {
   sessionToken: string | null;
   isRefreshing: boolean;
   vaultState: VaultState;
+  /**
+   * Non-empty when GitHub has stopped accepting the signed-in person's GitHub token (HTTP 401):
+   * GitHub's answer, as `GetAuthStatus.github_credential_problem` carries it. Empty when nothing
+   * says the token is bad. The profile icon shows "!" and asks them to sign in again.
+   */
+  githubCredentialProblem: string;
 }
 
 export interface AuthPort extends AuthState {

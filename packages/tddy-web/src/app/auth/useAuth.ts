@@ -48,6 +48,8 @@ export interface AuthState {
    * signed in all the same; the page asks for the passphrase (`CredentialVaultPrompt`).
    */
   vaultState: VaultState;
+  /** See the auth port's `githubCredentialProblem`. TODO(n18 green): fill from GetAuthStatus polling. */
+  githubCredentialProblem: string;
 }
 
 const DEVICE_LOGIN_IDLE: DeviceLogin = { phase: "idle" };
@@ -118,6 +120,7 @@ const LOGGED_OUT: AuthState = {
   sessionToken: null,
   isRefreshing: false,
   vaultState: VaultState.UNSPECIFIED,
+  githubCredentialProblem: "",
 };
 
 /** `localStorage`-backed persistence for the access + refresh token pair. */
@@ -153,6 +156,7 @@ function signedInState(user: GitHubUser, sessionToken: string, vaultState: Vault
     sessionToken,
     isRefreshing: false,
     vaultState,
+    githubCredentialProblem: "",
   };
 }
 

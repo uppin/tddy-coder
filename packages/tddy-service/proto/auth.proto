@@ -46,6 +46,17 @@ enum VaultState {
   VAULT_STATE_UNINITIALIZED = 4;
 }
 
+// Whether GitHub still accepts the GitHub token this login's credential vault holds, as the daemon
+// last saw it. Learned only from the daemon's own GitHub calls — asking never calls GitHub.
+enum GitHubCredentialState {
+  GITHUB_CREDENTIAL_STATE_UNSPECIFIED = 0;
+  // Nothing says the token is bad: no GitHub call has been rejected since the last sign-in.
+  GITHUB_CREDENTIAL_STATE_OK = 1;
+  // GitHub answered HTTP 401 to a call made with the vault's token for this login. Only a fresh
+  // sign-in (which retains a new token) clears it. The client shows "sign in again".
+  GITHUB_CREDENTIAL_STATE_REJECTED = 2;
+}
+
 message GetAuthUrlRequest {}
 message GetAuthUrlResponse {
   string authorize_url = 1;
@@ -83,6 +94,11 @@ message GetAuthStatusResponse {
   // Where the authenticated caller's vault stands, so a page that reloads while it is LOCKED or
   // UNINITIALIZED prompts again. UNSPECIFIED when not authenticated.
   VaultState vault_state = 3;
+  // Whether GitHub still accepts this login's retained token. UNSPECIFIED when not authenticated.
+  GitHubCredentialState github_credential_state = 4;
+  // When REJECTED: what GitHub answered, e.g. `GitHub API GET … returned HTTP 401: Bad credentials`.
+  // Empty otherwise.
+  string github_credential_problem = 5;
 }
 
 message RefreshSessionRequest {

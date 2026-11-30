@@ -203,6 +203,25 @@ impl SessionVaults {
         }
     }
 
+    /// Note that GitHub rejected (HTTP 401) the GitHub token `subject`'s vault holds — `problem` is
+    /// what GitHub answered. Held in memory until [`Self::retain`] keeps a fresh credential for
+    /// `subject` (a new sign-in), which clears it; a daemon restart forgets it.
+    ///
+    /// Changeset: docs/dev/1-WIP/2026-11-30-expired-github-login-indicator.md (D1)
+    pub fn record_github_rejection(&self, subject: &str, problem: &str) {
+        // TODO(n18 green): keep `problem` per subject; contract stub only.
+        let _ = (subject, problem);
+    }
+
+    /// What GitHub last answered when it rejected `subject`'s retained GitHub token, if nothing has
+    /// cleared it since — see [`Self::record_github_rejection`].
+    #[must_use]
+    pub fn github_rejection(&self, subject: &str) -> Option<String> {
+        // TODO(n18 green): read the recorded rejection; contract stub only.
+        let _ = subject;
+        None
+    }
+
     /// Whether a credential for `subject` is waiting in memory for their vault to open.
     #[must_use]
     pub fn holds_pending(&self, subject: &str) -> bool {

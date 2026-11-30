@@ -1080,3 +1080,62 @@ fn a_daemon_side_operation_on_a_local_gh_project_naming_no_host_is_refused_namin
     let refusal = token.expect_err("a path names no GitHub host");
     assert!(refusal.contains("/srv/git/alpha.git"), "got: {refusal}");
 }
+
+// --- Expired GitHub login (changeset docs/dev/1-WIP/2026-11-30-expired-github-login-indicator.md)
+
+const BAD_CREDENTIALS: &str =
+    "GitHub API GET https://api.github.com/repos/o/r/pulls/1 returned HTTP 401: Bad credentials";
+
+#[test]
+fn a_session_with_vaults_but_no_sign_in_is_told_to_sign_in_again() {
+    // Given vaults are wired, but the session holds no sign-in (resumed after a daemon restart)
+    let (_dir, vaults) =
+        vaults_where_ada_unlocked(vec![a_github_account("acct-ada", "ada", "101")]);
+    let access = access_with(Some(vaults), "");
+
+    // When a PR read resolves the project's token
+    let refusal = access.acting_token(&assigned("acct-ada")).err();
+
+    // Then it is told to sign in again — not that no vault is available
+    assert_eq!(refusal, Some(SessionIdentityRefusal::NoSignIn));
+    assert!(SessionIdentityRefusal::NoSignIn
+        .to_string()
+        .contains("sign in again"));
+}
+
+#[test]
+fn a_reported_github_rejection_is_recorded_against_the_vault_owner() {
+    // Given Ada's session resolved her token
+    let (_dir, vaults) =
+        vaults_where_ada_unlocked(vec![a_github_account("acct-ada", "ada", "101")]);
+    let access = access_with(Some(Arc::clone(&vaults)), ADAS_SESSION);
+
+    // When GitHub answers 401 to a call made with it
+    access.report_github_rejection(BAD_CREDENTIALS);
+
+    // Then the rejection is recorded against Ada, for GetAuthStatus to report
+    assert_eq!(
+        vaults.github_rejection(ADA).as_deref(),
+        Some(BAD_CREDENTIALS)
+    );
+}
+
+#[test]
+fn a_token_github_rejected_is_refused_naming_the_401_and_sign_in_again() {
+    // Given GitHub has rejected Ada's token since she last signed in
+    let (_dir, vaults) =
+        vaults_where_ada_unlocked(vec![a_github_account("acct-ada", "ada", "101")]);
+    vaults.record_github_rejection(ADA, BAD_CREDENTIALS);
+    let access = access_with(Some(vaults), ADAS_SESSION);
+
+    // When a tool resolves the token again
+    let refusal = access
+        .acting_token(&assigned("acct-ada"))
+        .err()
+        .map(|r| r.to_string());
+
+    // Then the refusal names GitHub's 401 and asks for a fresh sign-in
+    let refusal = refusal.expect("a rejected token is not handed out again");
+    assert!(refusal.contains("HTTP 401"), "{refusal}");
+    assert!(refusal.contains("sign in again"), "{refusal}");
+}
