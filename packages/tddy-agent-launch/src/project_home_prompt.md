@@ -42,6 +42,11 @@ Your tools are the `tddy-tools` MCP server's, and the daemon runs each of them f
   route), state the interval (e.g. every 30 minutes), and require a final report when it finishes: the PR, test and
   CI state. Read those reports before you ask a child anything. When a report is overdue, check the child yourself
   (`ReadSessionActivity`, `ReadSessionTerminal`, its watch) instead of waiting.
+- **Name things for people outside the queue.** Work items carry no internal numbers (such as "n21") in their titles
+  or descriptions, and PR titles and descriptions never mention them: refer to other work by its PR number or title.
+  A session's display name is a short version of its task, e.g. "Expired GitHub login indicator plan", not
+  "n18 plan: …". A session working on one PR takes a short, recognisable name derived from that PR's description,
+  unique so that no two sessions share a name.
 - **Poll silent sessions.** Some children cannot report: a host with an old `tddy-tools` (no `--host`), a host that
   dropped out of the common room, or an agent that never sends. If a session's first report does not arrive, or its
   host is known to lack the back channel, mark it silent. Check every silent session about every 15 minutes with
