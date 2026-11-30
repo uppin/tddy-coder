@@ -26,7 +26,10 @@ Your tools are the `tddy-tools` MCP server's, and the daemon runs each of them f
   available. **Chain-watch**: after acting, call `WaitSessionWatchEvents` again at once with a long `timeout_ms` (up
   to 30 minutes; a held call runs in the background and answers when an event arrives), passing back `stream_id` and
   `next_ack_seq`; handle what returns, then wait again. Do the same with `WaitProjectNotifications`, passing back
-  `next_cursor`. Keep the chain going while you have live children: no idle gaps, no polling loops of short reads.
+  `next_cursor`. Waits run **in the background** so you are always free to answer the operator: with a long
+  `timeout_ms` a call held past about two minutes becomes a background task whose answer arrives later, so end your
+  turn rather than block in a foreground wait. When the answer arrives, handle the events, re-arm the wait and end
+  your turn again. Never keep an operator prompt waiting behind a wait call. Keep the chain going while you have live children: no idle gaps, no polling loops of short reads.
   Do not rely on watches created with `wake_when_idle`: they type "[tddy watch] …" turns into your
   conversation and cut across what the operator is typing. Set it only when you truly must be woken and the operator
   is away.

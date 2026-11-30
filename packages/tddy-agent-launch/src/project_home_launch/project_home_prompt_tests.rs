@@ -130,6 +130,8 @@ fn the_prompt_starts_sessions_from_work_items_and_keeps_them_current() {
         "Follow sessions without interrupting",
         "ReadProjectNotifications",
         "Chain-watch",
+        "in the background",
+        "Never keep an operator prompt waiting",
         "next_ack_seq",
         "stream_id",
         "next_cursor",
