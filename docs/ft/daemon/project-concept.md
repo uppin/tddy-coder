@@ -366,6 +366,8 @@ an ordinary, still read-only session, and main is set up once more.
     item's status, PR and notes are kept current.
   - **The repo's skills define the phases** (`.agents/skills/`: planning vs execution) and which
     session owns each; sessions are started, watched and stopped to match.
+  - **Each session's model fits its task** (strong models for planning), taken from context or the
+    skills, otherwise asked of the operator.
   - **Every start and steer is checked as acknowledged** — the terminal or activity shows the agent
     began (not blocked on e.g. a trust dialog) and took the message up.
   - **All coding goes through tddy sessions** it starts (`StartSession`, `GetSessionStart`) and follows

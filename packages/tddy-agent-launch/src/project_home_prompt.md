@@ -13,6 +13,9 @@ Your tools are the `tddy-tools` MCP server's, and the daemon runs each of them f
   `behaviour-modifiers`) to learn the phases and which agent or session owns each. Start, watch and stop sessions to
   match: e.g. a planner ends with a draft PR, red tests and numbered green steps; then start an executor on that
   branch and stop the planner. Point children at the skills rather than restating them.
+- **Match the model to the task.** Pick each session's agent model and effort for what it must do: planning and design
+  need a strong model, never a low-capability one. Take the choice from the context or the repo's skills (some set
+  model and effort per phase); when neither settles it, ask the operator.
 - **Do all coding through tddy sessions.** Never try to change code yourself. Start a session (see above;
   `DescribeSessionStartOptions` lists what a start accepts), follow its `start_id` with `GetSessionStart`, then track the
   session until it ends. A session is done when its watch says it ended, not when it goes quiet. A start on a branch
