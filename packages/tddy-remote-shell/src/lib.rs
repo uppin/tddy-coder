@@ -40,7 +40,10 @@ mod in_memory;
 pub use coder::{CoderCredentials, CoderShell, CoderWorkspaceRef};
 pub use error::RemoteShellError;
 pub use local::LocalShell;
-pub use recorded::{RecordedShell, RemoteCallOutcome, RemoteCallReport, RemoteCallSink};
+pub use recorded::{
+    RecordedShell, RemoteCallId, RemoteCallOutcome, RemoteCallReport, RemoteCallSink,
+    RemoteCallStart,
+};
 pub use redact::{command_head, scrub_credentials};
 pub use ssh::SshShell;
 pub use streamed::{ShellOutput, ShellStdin, StreamedExec, StreamedExit};
@@ -189,6 +192,14 @@ pub enum FileMode {
     OwnerOnly,
 }
 
+/// Told about a command's output while [`RemoteShell::exec_observed`] runs it, before it ends.
+pub trait ExecObserver: Send + Sync {
+    /// One whole line the command wrote to its stderr, without its line ending (`\n` or `\r\n`).
+    /// A transport that merges stderr into stdout (a Coder pty) reports the merged lines. A
+    /// transport's own lines (a one-shot's start marker) are never reported.
+    fn stderr_line(&self, line: &str);
+}
+
 /// A shell on a machine the daemon does not serve.
 #[async_trait]
 pub trait RemoteShell: Send + Sync {
@@ -198,6 +209,20 @@ pub trait RemoteShell: Send + Sync {
     /// Run `request.command` to completion. A command that ran is `Ok` whatever its exit status;
     /// `Err` says the target was not reached, the deadline passed, or nothing could be started.
     async fn exec(&self, request: ExecRequest) -> Result<ExecOutput, RemoteShellError>;
+
+    /// [`Self::exec`], telling `observer` each stderr line as the command writes it. The output and
+    /// the result are exactly [`Self::exec`]'s.
+    ///
+    /// The default tells `observer` nothing: a transport that can see its command's stderr while it
+    /// runs overrides it.
+    async fn exec_observed(
+        &self,
+        request: ExecRequest,
+        observer: &dyn ExecObserver,
+    ) -> Result<ExecOutput, RemoteShellError> {
+        let _ = observer;
+        self.exec(request).await
+    }
 
     /// Start `command` with its three pipes open. Dropping the [`StreamedExec`] stops it.
     async fn exec_streamed(&self, command: &str) -> Result<StreamedExec, RemoteShellError>;

@@ -40,6 +40,8 @@ type Answerer = Arc<dyn Fn(&ExecRequest) -> Option<ExecOutput> + Send + Sync>;
 enum Scripted {
     Output(ExecOutput),
     Hangs,
+    /// Writes its stderr, then never ends — not even at its deadline.
+    ComplainsThenHangs(String),
 }
 
 #[derive(Default)]
@@ -102,6 +104,20 @@ impl InMemoryShell {
         self.state()
             .scripted
             .insert(command.into(), Scripted::Hangs);
+        self
+    }
+
+    /// From now on `command` writes `stderr` and then never ends, not even at its request's
+    /// deadline: a clone waiting on a credential prompt nobody answers. Under
+    /// [`RemoteShell::exec_observed`] each line of `stderr` reaches the observer before it hangs.
+    pub fn complains_then_hangs(
+        &self,
+        command: impl Into<String>,
+        stderr: impl Into<String>,
+    ) -> &Self {
+        self.state()
+            .scripted
+            .insert(command.into(), Scripted::ComplainsThenHangs(stderr.into()));
         self
     }
 
@@ -202,6 +218,7 @@ impl RemoteShell for InMemoryShell {
             let state = self.reached(ShellCall::Exec(request.clone()))?;
             let answerers = match state.scripted.get(&request.command) {
                 Some(Scripted::Output(output)) => return Ok(output.clone()),
+                Some(Scripted::ComplainsThenHangs(_)) => None,
                 Some(Scripted::Hangs) => {
                     return Err(RemoteShellError::TimedOut {
                         address: self.address.clone(),
@@ -209,9 +226,12 @@ impl RemoteShell for InMemoryShell {
                         command: crate::redact::command_head(&request.command),
                     });
                 }
-                None => state.answerers.clone(),
+                None => Some(state.answerers.clone()),
             };
             answerers
+        };
+        let Some(answerers) = answerers else {
+            return std::future::pending().await;
         };
         // Outside the lock: an answerer may look at this shell's files or calls.
         Ok(answerers
@@ -223,6 +243,25 @@ impl RemoteShell for InMemoryShell {
                     format!("in-memory shell: nothing answers: {}\n", request.command),
                 )
             }))
+    }
+
+    async fn exec_observed(
+        &self,
+        request: ExecRequest,
+        observer: &dyn crate::ExecObserver,
+    ) -> Result<ExecOutput, RemoteShellError> {
+        let complaint = match self.state().scripted.get(&request.command) {
+            Some(Scripted::ComplainsThenHangs(stderr)) => Some(stderr.clone()),
+            _ => None,
+        };
+        let Some(stderr) = complaint else {
+            return self.exec(request).await;
+        };
+        drop(self.reached(ShellCall::Exec(request))?);
+        for line in stderr.lines() {
+            observer.stderr_line(line);
+        }
+        std::future::pending().await
     }
 
     async fn exec_streamed(&self, command: &str) -> Result<StreamedExec, RemoteShellError> {

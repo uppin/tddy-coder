@@ -10,12 +10,14 @@ use futures_util::stream;
 use pretty_assertions::assert_eq;
 use tddy_rpc::Status;
 use tddy_service::proto::session::{
-    start_phase, start_remote_call::Outcome, start_session_event::Event, StartPhase,
-    StartRemoteCall, StartSessionEvent, StartSessionResponse, StartTaskStarted, StartWorktreeReady,
+    start_phase, start_remote_call::Outcome, start_remote_call_activity::Activity,
+    start_session_event::Event, StartPhase, StartRemoteCall, StartRemoteCallActivity,
+    StartRemoteCallStarted, StartSessionEvent, StartSessionResponse, StartTaskStarted,
+    StartWorktreeReady,
 };
 use tddy_tool_engine::start_ledger::{
-    begin_recorded_start, RemoteCallOutcome, StartLedger, StartLedgerRecord, StartState, StartStep,
-    MAX_REMOTE_CALLS,
+    begin_recorded_start, InFlightRemoteCall, RemoteCallOutcome, StartLedger, StartLedgerRecord,
+    StartState, StartStep, MAX_REMOTE_CALLS,
 };
 use tokio::sync::mpsc;
 
@@ -311,6 +313,39 @@ fn a_call(command: &str, exit_code: i32, stderr: &str) -> Event {
         outcome: Outcome::Exited as i32,
         exit_code,
         stderr_tail: stderr.to_string(),
+        call_id: 0,
+    })
+}
+
+/// The start began call `call_id`, running `command` on `remote-big`.
+fn a_call_began(call_id: u64, command: &str) -> Event {
+    Event::RemoteCallActivity(StartRemoteCallActivity {
+        call_id,
+        activity: Some(Activity::Started(StartRemoteCallStarted {
+            host: "coder target ada/remote-big".to_string(),
+            command: command.to_string(),
+        })),
+    })
+}
+
+/// The running call `call_id` wrote `line` to its stderr.
+fn the_call_said(call_id: u64, line: &str) -> Event {
+    Event::RemoteCallActivity(StartRemoteCallActivity {
+        call_id,
+        activity: Some(Activity::StderrLine(line.to_string())),
+    })
+}
+
+/// The call `call_id` ended, timed out.
+fn the_call_ended(call_id: u64, command: &str) -> Event {
+    Event::RemoteCall(StartRemoteCall {
+        host: "coder target ada/remote-big".to_string(),
+        command: command.to_string(),
+        duration_ms: 600_000,
+        outcome: Outcome::TimedOut as i32,
+        exit_code: 0,
+        stderr_tail: String::new(),
+        call_id,
     })
 }
 
@@ -351,6 +386,7 @@ async fn remote_calls_are_folded_into_the_start_record_in_order() {
         outcome: Outcome::Unreachable as i32,
         exit_code: 0,
         stderr_tail: "Connection refused".to_string(),
+        call_id: 0,
     }));
 
     // Then the record lists the calls oldest first, with their outcomes and stderr tails
@@ -500,4 +536,91 @@ async fn a_credential_in_a_reported_call_is_scrubbed_before_it_is_recorded() {
     let record = eventually(&ledger, &start_id, |r| !r.remote_calls.is_empty()).await;
     let shown = serde_json::to_string(&record.remote_calls).unwrap();
     assert!(!shown.contains("s3cret-token"), "{shown}");
+}
+
+// ── calls still running (n19) ────────────────────────────────────────────────────────────────
+
+const THE_CLONE: &str =
+    "git clone https://github.com/acme/widgets.git /home/coder/.tddy/repos/widgets";
+const THE_PROMPT: &str =
+    "Open the following URL to authenticate with Git: https://coder.example.com/external-auth/github";
+
+#[tokio::test]
+async fn a_call_still_running_is_on_the_record_with_the_last_line_it_wrote() {
+    // Given a begun start
+    let (_dir, ledger, start, start_id) = a_begun_start().await;
+
+    // When it begins a clone that writes two stderr lines and has not ended
+    start.send(a_call_began(7, THE_CLONE));
+    start.send(the_call_said(
+        7,
+        "Cloning into '/home/coder/.tddy/repos/widgets'...",
+    ));
+    start.send(the_call_said(7, THE_PROMPT));
+
+    // Then the record names the clone as in flight, with the last line it wrote
+    let record = eventually(&ledger, &start_id, |r| {
+        r.in_flight_remote_calls
+            .first()
+            .is_some_and(|call| call.last_stderr == THE_PROMPT)
+    })
+    .await;
+    assert_eq!(
+        record.in_flight_remote_calls,
+        vec![InFlightRemoteCall {
+            call_id: 7,
+            host: "coder target ada/remote-big".to_string(),
+            command: THE_CLONE.to_string(),
+            last_stderr: THE_PROMPT.to_string(),
+        }]
+    );
+    // And it is not yet in the log of ended calls
+    assert_eq!(record.remote_calls, Vec::new());
+}
+
+#[tokio::test]
+async fn a_call_that_ended_leaves_the_in_flight_list_and_joins_the_log() {
+    // Given a begun start running two calls
+    let (_dir, ledger, start, start_id) = a_begun_start().await;
+    start.send(a_call_began(7, THE_CLONE));
+    start.send(a_call_began(8, "git -C /srv/repo fetch --all"));
+
+    // When the first one ends
+    start.send(the_call_ended(7, THE_CLONE));
+
+    // Then only the other is still in flight, and the ended one is logged
+    let record = eventually(&ledger, &start_id, |r| r.remote_calls.len() == 1).await;
+    assert_eq!(
+        record
+            .in_flight_remote_calls
+            .iter()
+            .map(|call| call.call_id)
+            .collect::<Vec<_>>(),
+        vec![8]
+    );
+    assert_eq!(record.remote_calls[0].command, THE_CLONE);
+}
+
+#[tokio::test]
+async fn an_in_flight_line_never_carries_a_credential() {
+    // Given a begun start whose clone echoes a URL with a password in it
+    let (_dir, ledger, start, start_id) = a_begun_start().await;
+    start.send(a_call_began(7, THE_CLONE));
+
+    // When the line arrives unscrubbed, as from a daemon that did not scrub it
+    start.send(the_call_said(
+        7,
+        "fatal: unable to access 'https://bot:s3cret-token@example.com/acme/repo.git/'",
+    ));
+
+    // Then the record holds the line without the password
+    let record = eventually(&ledger, &start_id, |r| {
+        r.in_flight_remote_calls
+            .first()
+            .is_some_and(|call| !call.last_stderr.is_empty())
+    })
+    .await;
+    let kept = &record.in_flight_remote_calls[0].last_stderr;
+    assert!(kept.contains("unable to access"), "{kept}");
+    assert!(!kept.contains("s3cret-token"), "{kept}");
 }

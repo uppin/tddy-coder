@@ -35,6 +35,20 @@ pub struct RemoteCallRecord {
     pub stderr_tail: String,
 }
 
+/// A remote call the start began and has not yet ended, as `GetSessionStart` lists it: what a start
+/// that dies mid-call names as the thing it was waiting on.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct InFlightRemoteCall {
+    /// The id its `remote_call_activity` events and its ending `remote_call` carry.
+    pub call_id: u64,
+    /// The target, as its transport names it.
+    pub host: String,
+    /// The caller's command, truncated; never a credential.
+    pub command: String,
+    /// The last stderr line the call wrote, scrubbed; empty until it writes one.
+    pub last_stderr: String,
+}
+
 /// A reported call as the record keeps it. The reporter already scrubbed it; this scrubs again, so a
 /// start relayed from a daemon that did not still leaves no credential on record.
 pub(super) fn remote_call_record(call: StartRemoteCall) -> RemoteCallRecord {

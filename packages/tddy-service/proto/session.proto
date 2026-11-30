@@ -597,6 +597,7 @@ message StartSessionEvent {
     StartTaskStarted started = 6;
     StartRemoteCall remote_call = 7;
     StartWorktreeReady worktree_ready = 8;
+    StartRemoteCallActivity remote_call_activity = 9;
   }
 }
 
@@ -629,6 +630,28 @@ message StartRemoteCall {
   int32 exit_code = 5;
   // The tail of the command's stderr, kept for a call that failed; credentials scrubbed.
   string stderr_tail = 6;
+  // The id the call's StartRemoteCallActivity events carried; 0 from a daemon that sent none.
+  uint64 call_id = 7;
+}
+
+// A start's remote call while it runs: `started` once when it begins, then one `stderr_line` per
+// line it writes to stderr (credentials scrubbed, each line cut to its tail). The StartRemoteCall
+// carrying the same `call_id` ends it.
+message StartRemoteCallActivity {
+  // Unique among one daemon's calls; never 0.
+  uint64 call_id = 1;
+  oneof activity {
+    StartRemoteCallStarted started = 2;
+    string stderr_line = 3;
+  }
+}
+
+// A remote call that has begun and not yet ended.
+message StartRemoteCallStarted {
+  // The target, as its transport names it (e.g. "coder target ada/devbox").
+  string host = 1;
+  // The caller's command, truncated; credentials scrubbed.
+  string command = 2;
 }
 
 // The start cut its worktree on the target: its branch and checkout exist from here on, whether or
