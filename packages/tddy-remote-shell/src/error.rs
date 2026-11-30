@@ -3,7 +3,7 @@
 use std::fmt;
 use std::time::Duration;
 
-use crate::ShellAddress;
+use crate::{AuthPromptKind, ShellAddress};
 
 /// The four things that can go wrong, kept apart so a caller can tell a dead host from a failed
 /// command.
@@ -24,6 +24,14 @@ pub enum RemoteShellError {
     },
     /// The command ran and exited non-zero, for a caller that needed it to succeed.
     Exited { status: i32, stderr: String },
+    /// The command stopped to ask for a credential nobody will give, under a request marked
+    /// [`crate::ExecRequest::fail_on_auth_prompt`]; it was stopped on the target.
+    NeedsAuthentication {
+        address: ShellAddress,
+        kind: AuthPromptKind,
+        /// Where to authenticate, when the prompt named a place; credentials scrubbed.
+        url: Option<String>,
+    },
     /// The transport's local client could not be started, or its pipes could not be served.
     Spawn(String),
 }
@@ -47,6 +55,13 @@ impl fmt::Display for RemoteShellError {
                 "the command exited with status {status}: {}",
                 stderr.trim()
             ),
+            Self::NeedsAuthentication { address, kind, url } => {
+                write!(f, "{address} needs authentication ({kind})")?;
+                if let Some(url) = url {
+                    write!(f, " at {url}")?;
+                }
+                write!(f, ": {}", kind.advice())
+            }
             Self::Spawn(message) => write!(f, "the remote shell could not be started: {message}"),
         }
     }

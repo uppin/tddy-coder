@@ -14,7 +14,7 @@ use tddy_git::{
     RemoteBranch, RemoteCheckout, RemoteCheckoutError, RemoteWorktreeRequest,
     REMOTE_GIT_TRANSFER_DEADLINE,
 };
-use tddy_remote_shell::{ExecOutput, InMemoryShell, RemoteShellError, ShellCall};
+use tddy_remote_shell::{AuthPromptKind, ExecOutput, InMemoryShell, RemoteShellError, ShellCall};
 
 /// The project, as its registry names it.
 const QAPE_HQ: &str = "git@github.com:wix-private/qape-hq.git";
@@ -512,6 +512,69 @@ async fn a_clone_that_gets_no_answer_says_it_ran_out_of_the_transfer_deadline() 
         ),
         "timed out after the transfer deadline: {refused:?}"
     );
+}
+
+#[tokio::test]
+async fn a_clone_stopped_on_a_credential_prompt_fails_at_once_needing_authentication() {
+    // Given a Coder workspace with no clone yet, whose git askpass prints where to authenticate
+    // and then waits for good — no linked GitHub account in Coder's external auth
+    let shell = a_workspace_with_no_clone_yet();
+    let url = "https://coder.example.com/external-auth/github";
+    shell.complains_then_hangs(
+        format!(
+            "GIT_TERMINAL_PROMPT=0 GCM_INTERACTIVE=never git clone '{QAPE_HQ}' '{}'",
+            the_root()
+        ),
+        format!(
+            "Cloning into '{}'...\nOpen the following URL to authenticate with Git: {url}\n",
+            the_root()
+        ),
+    );
+
+    // When the cut runs, and is given two seconds rather than the transfer deadline
+    let refused = tokio::time::timeout(
+        Duration::from_secs(2),
+        setup_remote_worktree(&shell, &a_new_branch_from("feature/hooks", "origin/main")),
+    )
+    .await
+    .expect("the cut did not wait on the prompt")
+    .expect_err("a clone waiting on a credential fails the cut");
+
+    // Then the cut failed on the shell's needs-authentication, naming Coder's page
+    assert_eq!(
+        refused,
+        RemoteCheckoutError::Shell(RemoteShellError::NeedsAuthentication {
+            address: tddy_remote_shell::RemoteShell::address(&shell),
+            kind: AuthPromptKind::CoderExternalAuth,
+            url: Some(url.to_string()),
+        })
+    );
+}
+
+#[tokio::test]
+async fn a_clone_and_a_fetch_fail_on_an_auth_prompt_and_never_clear_the_askpass() {
+    // Given a workspace with no clone yet
+    let shell = a_workspace_with_no_clone_yet();
+
+    // When the cut runs
+    setup_remote_worktree(&shell, &a_new_branch_from("feature/hooks", "origin/main"))
+        .await
+        .expect("the cut");
+
+    // Then the clone and the fetch each ask to fail on a credential prompt
+    for needle in ["git clone", "fetch --all"] {
+        let request = the_request_for(&shell, needle);
+        assert!(
+            request.fail_on_auth_prompt,
+            "{needle} fails on an auth prompt: {request:?}"
+        );
+        // And neither clears the askpass: Coder's external auth, once linked, answers through it
+        assert!(
+            !request.command.contains("GIT_ASKPASS"),
+            "{needle} leaves GIT_ASKPASS alone: {}",
+            request.command
+        );
+    }
 }
 
 #[test]

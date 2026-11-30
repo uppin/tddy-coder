@@ -15,6 +15,7 @@
 |---|---|---|
 | 2026-11-30 | 544 | first detection. Was 547 on `master`; `fix/remote-clone-deadline` shrank it by 3 (the remote setup budget lives in `tddy-git`), so it was not grown here |
 | 2026-11-30 | 576 | `fix/remote-call-visibility-and-cleanup` grew it by 32: `ProgressCalls::started`/`output` (changeset step 6), the ≈30 the changeset planned and recorded as ⚠ DURING — a deferral, the engine-only moves being out of a bug fix's scope. The dependent PR #1083 also touches this file, so the split is deferred to a follow-up branch after the stack lands |
+| 2026-11-30 | 601 | #1083 grew it by 25: the `Ended::NeedsAuthentication` arm of `ProgressCalls::report` and the needs-authentication arm of `remote_checkout_failed` (≈20 planned; the scrub helper is shared). A parent of the stack touches this file, so the split stays deferred to a follow-up branch after the stack lands |
 
 ## What would close it — candidate seams (not proven)
 

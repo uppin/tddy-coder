@@ -47,6 +47,7 @@ const NON_INTERACTIVE_GIT: &str = "GIT_TERMINAL_PROMPT=0 GCM_INTERACTIVE=never";
 fn transfer(args: String) -> tddy_remote_shell::ExecRequest {
     tddy_remote_shell::ExecRequest::new(format!("{NON_INTERACTIVE_GIT} git {args}"))
         .within(REMOTE_GIT_TRANSFER_DEADLINE)
+        .fail_on_auth_prompt()
 }
 
 /// The branch a remote worktree is cut on, as the start asked for it.

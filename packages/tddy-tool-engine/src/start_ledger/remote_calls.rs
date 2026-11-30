@@ -18,6 +18,8 @@ pub enum RemoteCallOutcome {
     TimedOut,
     /// The transport could not reach the target; nothing ran.
     Unreachable,
+    /// The command stopped to ask for a credential nobody will give and was stopped on the target.
+    NeedsAuthentication,
 }
 
 /// One command a start ran on its target, as `GetSessionStart` lists it.
@@ -55,6 +57,7 @@ pub(super) fn remote_call_record(call: StartRemoteCall) -> RemoteCallRecord {
     let outcome = match StartCallOutcome::try_from(call.outcome) {
         Ok(StartCallOutcome::TimedOut) => RemoteCallOutcome::TimedOut,
         Ok(StartCallOutcome::Unreachable) => RemoteCallOutcome::Unreachable,
+        Ok(StartCallOutcome::NeedsAuthentication) => RemoteCallOutcome::NeedsAuthentication,
         _ => RemoteCallOutcome::Exited,
     };
     RemoteCallRecord {

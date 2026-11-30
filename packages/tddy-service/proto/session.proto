@@ -598,7 +598,23 @@ message StartSessionEvent {
     StartRemoteCall remote_call = 7;
     StartWorktreeReady worktree_ready = 8;
     StartRemoteCallActivity remote_call_activity = 9;
+    StartNeedsAuthentication needs_authentication = 10;
   }
+}
+
+// A command the start ran on its target stopped to ask for a credential nobody will give (Coder's
+// external auth, git's username prompt, GitHub SAML SSO, an ssh key refused). It was stopped there,
+// and the stream then fails FAILED_PRECONDITION with `advice` in its message. Sent once, right before
+// that failure, so a recorded start keeps the kind and the url, not only the message.
+message StartNeedsAuthentication {
+  // The target, as its transport names it (e.g. "coder target ada/devbox").
+  string host = 1;
+  // `coder_external_auth`, `git_credential_prompt`, `github_saml_sso` or `ssh_publickey_denied`.
+  string kind = 2;
+  // Where to authenticate, when the prompt named a place; empty otherwise. Credentials scrubbed.
+  string url = 3;
+  // What the operator does so the next start gets its credential.
+  string advice = 4;
 }
 
 // The first event of every streamed start: the background task the start runs as, on the daemon
@@ -619,6 +635,8 @@ message StartRemoteCall {
     OUTCOME_TIMED_OUT = 2;
     // The transport could not reach the target; nothing ran.
     OUTCOME_UNREACHABLE = 3;
+    // The command stopped to ask for a credential and was stopped on the target.
+    OUTCOME_NEEDS_AUTHENTICATION = 4;
   }
   // The target, as its transport names it (e.g. "ssh target remote-dev").
   string host = 1;

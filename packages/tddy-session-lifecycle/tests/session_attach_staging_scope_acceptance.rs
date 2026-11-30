@@ -583,8 +583,10 @@ async fn stream_start_session_reports_progress_for_each_attachment_then_one_term
             // The start task is pinned by tddy-session-lifecycle's `start_cancel_acceptance.rs`.
             StartEvent::Started(_) => {}
             // Remote calls and the cut worktree are pinned by tddy-daemon-rpc's `async_start_acceptance.rs`.
+            // The credential prompt is pinned by tddy-agent-launch's `cli_session_worktree_needs_auth_tests.rs`.
             StartEvent::RemoteCall(_)
             | StartEvent::RemoteCallActivity(_)
+            | StartEvent::NeedsAuthentication(_)
             | StartEvent::WorktreeReady(_) => {}
         }
     }

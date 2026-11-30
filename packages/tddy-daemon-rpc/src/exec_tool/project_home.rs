@@ -449,6 +449,20 @@ impl DaemonProjectHome {
         ))
     }
 
+    /// [`Self::start_ledger_of`], telling `home`'s operator when one of its starts stops on a
+    /// credential prompt. Only the caller that begins starts needs it: a ledger that reads or
+    /// cancels records no ending of its own.
+    fn start_ledger_for(&self, home: &HomeCaller) -> anyhow::Result<StartLedger> {
+        Ok(self
+            .start_ledger_of(&home.session_id)?
+            .with_attention(std::sync::Arc::new(notify::NotifyOperatorOfStart::new(
+                home.clone(),
+                self.sessions_base.clone(),
+                self.os_user.clone(),
+                std::sync::Arc::clone(&self.activity),
+            ))))
+    }
+
     async fn rows(&self) -> anyhow::Result<Vec<SessionRow>> {
         let sessions_base = self.sessions_base.clone();
         let tddy_data_dir = self.tddy_data_dir.clone();

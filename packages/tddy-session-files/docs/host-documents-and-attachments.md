@@ -140,7 +140,10 @@ session-host state:
 |---|---|
 | `AttachmentProgressSink` | where progress goes: `streaming(tx)` for `StreamStartSession`, `discarding()` for unary `StartSession`, so both entry points run one code path. A receiver that hung up is ignored; the start is not abandoned because nobody is watching. It also carries the start's phases: `begin_phase(step)` and `end_phase(step)` send a `StartPhase` event (clone, worktree, semantic index, agent), and a step that fails reports no end — the stream's failure is the end. `clone_progress(progress)` sends a line of git's clone progress (`CloneProgress`). `remote_call(call)` sends one command the start ran on its target (`StartRemoteCall`),
 `remote_call_activity(activity)` tells what such a command is doing while it runs
-(`StartRemoteCallActivity`: `started`, then each stderr line, all under one `call_id`), and
+(`StartRemoteCallActivity`: `started`, then each stderr line, all under one `call_id`),
+`needs_authentication(needs)` says a command the start ran stopped to ask for a credential nobody
+will give — the start fails right after (`StartNeedsAuthentication`: the host, the kind of prompt,
+where to authenticate and what the operator does) — and
 `worktree_ready(branch, worktree, base)` says the start cut its worktree, and from which commit and
 how far behind its upstream (`StartWorktreeReady`). The sink is `Clone`: the blocking clone task holds its own copy. Discarding drops them like attachment progress |
 | `AttachmentProgressReporter` | one attachment bound to its sink, reporting bytes as they arrive. A forwarded stream ends a relay that goes its per-frame idle timeout without a frame, so reporting only once an attachment has landed would leave that deadline covering a whole cross-host transfer |
