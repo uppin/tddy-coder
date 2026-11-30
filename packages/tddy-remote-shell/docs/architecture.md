@@ -32,10 +32,35 @@ the QEMU guest path, neither of which runs a command on a session's target).
   or `ReportedLast { client_code, marker }` (the client exits `client_code` for any failed command
   and prints the command's status last, right after `marker`). The port opens no PTY of its own;
   `tddy-agent-launch` hands `ReportedLast` to the PTY as `tddy_pty::ExitCodeInOutput`.
-- **`RemoteShellError`** — `Unreachable`, `TimedOut`, `Exited`, `Spawn`: which of four things
-  happened, each carrying the address it happened on. `TimedOut { address, after, command }` names
-  the caller's command (its `command_head`), so the error says what hung:
+- **`RemoteShellError`** — `Unreachable`, `TimedOut`, `Exited`, `NeedsAuthentication`, `Spawn`:
+  which of five things happened, each carrying the address it happened on. `TimedOut { address,
+  after, command }` names the caller's command (its `command_head`), so the error says what hung:
   `` <address>: `<command>` gave no answer within <after>; the command was stopped ``.
+  `NeedsAuthentication { address, kind, url }` says the command stopped to ask for a credential
+  nobody will give and was stopped on the target: *`<address> needs authentication (<kind>) at
+  <url>: <advice>`*, where the url is where to authenticate and `advice` is what the operator does
+  for the next attempt.
+
+## Credential prompts
+
+`auth_prompt.rs` is how a command that stops to ask for a credential is caught instead of waited
+on. `classify_auth_prompt(line)` recognises the four prompts a clone or fetch prints from a
+terminal nobody types into — Coder's `gitaskpass` (*Open the following URL to authenticate with
+Git: <url>*, `CoderExternalAuth`), git refusing to prompt (*could not read Username*,
+*terminal prompts disabled*, `GitCredentialPrompt`), GitHub refusing a token not authorized for an
+organization's SAML SSO (`GithubSamlSso`, with the page it names when it names one) and ssh
+refusing every key (*Permission denied (publickey)*, `SshPublickeyDenied`) — and `None` for every
+other line, so progress and ordinary errors are never mistaken for a prompt. Every url is
+scrubbed of credentials.
+
+An `ExecRequest` marked `fail_on_auth_prompt()` has each stderr line its command writes held
+against the classifier while it runs: an `AuthWatch` passes every line on to the transport's own
+observer first, and the first line that is a prompt stops the command on the target — dropping
+the transport's runner is what stops it (the Coder process-group guard, or a local/ssh child's
+`kill_on_drop`) — and fails the call `NeedsAuthentication` at once, rather than at its deadline.
+A command that ends by itself after a prompt was seen (git refusing to prompt, exit 128) fails
+the same way. Every transport wraps its runner in the watch; a slow command printing progress is
+never cut off, since only the four prompt shapes match.
 
 ## Recording calls
 
@@ -45,7 +70,8 @@ unchanged and tells its `RemoteCallSink` about it: `started` before the call run
 transport's wrapper, such as Coder's one-shot preamble) — then `output(id, line)` for each stderr
 line the command writes while it runs, then, when the call ends, a `RemoteCallReport` with the
 same id: the address, the command, the duration, and a `RemoteCallOutcome` — `Exited { code }`,
-`TimedOut`, or `Unreachable` (an unreachable target or a client that could not spawn). A call that
+`TimedOut`, `Unreachable` (an unreachable target or a client that could not spawn), or
+`NeedsAuthentication` (the command stopped on a credential prompt and was stopped on the target). A call that
 failed carries the tail of its stderr (or what the transport said); one that exited zero carries
 none. Ids are unique among the process's calls and never `0`. `exec_streamed` and `interactive`
 pass through unrecorded.

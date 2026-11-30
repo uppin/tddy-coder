@@ -4,9 +4,9 @@
 client can say what the host is doing while the start is in flight. Unary `StartSession` runs the same
 start and reports nowhere.
 
-`StartSessionEvent` is a `oneof` of eight arms: `attachment_progress` (attachment materialisation, 1),
+`StartSessionEvent` is a `oneof` of ten arms: `attachment_progress` (attachment materialisation, 1),
 `result` (2), `phase` (a `StartPhase`, 3), `keep_alive` (4), `clone_progress` (5), `started` (6),
-`remote_call` (7) and `worktree_ready` (8). The
+`remote_call` (7), `worktree_ready` (8), `remote_call_activity` (9) and `needs_authentication` (10). The
 `result` is always the last event; a failed start ends the stream with the failure's status instead and
 never emits one, and a cancelled start ends it `CANCELLED`.
 
@@ -60,7 +60,7 @@ workspace), sent when that command ended:
 | `host` | the target, as its transport names it (`ssh target remote-dev`) |
 | `command` | the caller's command, never a transport's wrapper; cut to 200 characters, credentials scrubbed |
 | `duration_ms` | how long the call took |
-| `outcome` | `OUTCOME_EXITED`, `OUTCOME_TIMED_OUT` (still running at its deadline and stopped) or `OUTCOME_UNREACHABLE` (nothing ran) |
+| `outcome` | `OUTCOME_EXITED`, `OUTCOME_TIMED_OUT` (still running at its deadline and stopped), `OUTCOME_UNREACHABLE` (nothing ran) or `OUTCOME_NEEDS_AUTHENTICATION` (the command stopped on a credential prompt and was stopped on the target) |
 | `exit_code` | only for `OUTCOME_EXITED` |
 | `stderr_tail` | the last 400 characters of stderr (or what the transport said) for a call that failed; empty otherwise; credentials scrubbed |
 | `call_id` | the id the call's `remote_call_activity` events carried; `0` from a daemon that sent none |
@@ -83,6 +83,19 @@ under the `call_id` its ending `remote_call` carries:
 `started` and `stderr_line` are a oneof: exactly one is set per event. A start on this host sends
 none. A start ledger folds `started` and each line into the start's `in_flight_remote_calls` and
 removes the call when its `remote_call` arrives.
+
+## `StartNeedsAuthentication`
+
+`needs_authentication` (field 10) is
+`StartNeedsAuthentication { string host; string kind; string url; string advice; }`, sent once,
+right before a start fails `FAILED_PRECONDITION` because a command it ran on its target stopped to
+ask for a credential nobody will answer. `host` is the target as its transport names it, `kind` the
+prompt's stable name (`coder_external_auth`, `git_credential_prompt`, `github_saml_sso`,
+`ssh_publickey_denied`), `url` where to authenticate (empty when the prompt named no place) and
+`advice` what the operator does so the next attempt gets its credential. A start ledger folds it
+into the start's record — `error_kind = needs_authentication` and the prompt itself — and notifies
+the operator once. The event precedes the failure because a status carries only a code and a
+message; the event survives a peer-forwarded stream as every other start event does.
 
 ## `StartWorktreeReady`
 

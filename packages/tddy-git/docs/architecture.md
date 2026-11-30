@@ -126,6 +126,12 @@ Worktrees live in `.worktrees/` relative to the repository root (**worktree_dir*
   and the target's link. Both run as `GIT_TERMINAL_PROMPT=0 GCM_INTERACTIVE=never git …`, because
   `coder ssh` always allocates a pty — without them a missing credential waits on a prompt nobody
   answers until the deadline; with them it fails at once with git's own words (`Clone`/`Fetch`).
+  Both are marked `fail_on_auth_prompt()`, so a credential prompt the askpass still prints —
+  Coder's `gitaskpass` runs for an account that is not linked, and `GIT_TERMINAL_PROMPT=0` does
+  not stop an askpass program — stops the transfer at once with
+  `RemoteShellError::NeedsAuthentication`, naming the url to authenticate at. `GIT_ASKPASS` is
+  never cleared: that would break Coder external auth for an account that *is* linked, and lose
+  the url that says what to do.
   The home probe, `test -d`, the base probe and `git worktree add` keep the default deadline.
   **remote_worktree_setup_budget(start_budget)** is the least a caller may wrap the whole setup in:
   `max(start_budget, REMOTE_GIT_TRANSFER_DEADLINE)`, so no outer bound cuts the transfer short.
