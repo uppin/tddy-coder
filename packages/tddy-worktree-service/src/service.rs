@@ -183,6 +183,8 @@ impl WorktreeService for WorktreeServiceImpl {
                     stale: s.stale,
                     size_status: proto_worktree_size_status(size.status) as i32,
                     size_calculated_at_unix_ms: size.calculated_at_unix_ms.unwrap_or(0),
+                    filesystem_free_bytes: 0,
+                    filesystem_total_bytes: 0,
                 }
             })
             .collect();

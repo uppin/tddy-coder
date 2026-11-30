@@ -135,6 +135,8 @@ async fn measure(shell: &dyn RemoteShell, worktree: &str) -> Result<WorktreeRow,
         stale: false,
         size_status: WorktreeSizeStatus::Cached as i32,
         size_calculated_at_unix_ms: now,
+        filesystem_free_bytes: 0,
+        filesystem_total_bytes: 0,
     })
 }
 

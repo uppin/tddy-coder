@@ -71,6 +71,8 @@ pub(crate) fn worktree_row_from_diff(
         stale: false,
         size_status: proto_worktree_size_status(status) as i32,
         size_calculated_at_unix_ms: calculated_at_unix_ms.unwrap_or(0),
+        filesystem_free_bytes: 0,
+        filesystem_total_bytes: 0,
     }
 }
 

@@ -7,6 +7,7 @@
 
 pub mod base_freshness;
 pub mod base_sync_cache;
+pub mod filesystem_space;
 pub mod branch_intent;
 pub mod branch_owner;
 pub mod home_worktree;

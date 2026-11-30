@@ -261,6 +261,12 @@ message WorktreeRow {
   // Disk-size lifecycle for this worktree, and when the size was last calculated (0 when never).
   WorktreeSizeStatus size_status = 9;
   int64 size_calculated_at_unix_ms = 10;
+  // Free and total bytes of the filesystem holding this worktree, measured where the worktree lives
+  // (on the target for an SSH/Coder session) in the same measurement as `disk_bytes`, and cached
+  // with it. Both 0 when never measured or when the measurement failed — never a guess from another
+  // filesystem.
+  uint64 filesystem_free_bytes = 11;
+  uint64 filesystem_total_bytes = 12;
 }
 
 // Lifecycle of a worktree's on-disk size calculation (docs/ft/web/worktree-disk-usage-streaming.md).

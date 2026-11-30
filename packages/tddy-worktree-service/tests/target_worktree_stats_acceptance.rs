@@ -199,3 +199,40 @@ async fn calculating_a_target_worktrees_size_measures_it_on_the_target() {
         (Some(0), Ok(true), Some((1, 2, true)))
     );
 }
+
+#[tokio::test]
+async fn a_target_worktrees_row_carries_the_free_space_of_the_filesystem_holding_it() {
+    // Given a target session whose worktree lives on the target
+    let daemon = a_daemon_with_a_target_session(reachable);
+
+    // When the Worktree tab streams the project's worktrees
+    let mut stream = daemon.streams().await;
+    let row = the_row_for(&mut stream, REMOTE_WORKTREE, sized).await;
+
+    // Then the measured row also says how much room is left where that worktree lives
+    assert_eq!(
+        row.map(|r| (
+            r.filesystem_free_bytes > 0,
+            r.filesystem_total_bytes >= r.filesystem_free_bytes,
+        )),
+        Some((true, true))
+    );
+}
+
+#[tokio::test]
+async fn an_unreachable_targets_row_reports_no_free_space() {
+    // Given a target session whose target cannot be reached now
+    let daemon = a_daemon_with_a_target_session(|_| {
+        Reach::Refused("the Coder vault of ada is locked".to_string())
+    });
+
+    // When
+    let mut stream = daemon.streams().await;
+    let row = the_row_for(&mut stream, REMOTE_WORKTREE, |r| r.stale).await;
+
+    // Then it claims no free space rather than the daemon's own disk
+    assert_eq!(
+        row.map(|r| (r.filesystem_free_bytes, r.filesystem_total_bytes)),
+        Some((0, 0))
+    );
+}
