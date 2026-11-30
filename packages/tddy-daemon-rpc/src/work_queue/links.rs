@@ -189,7 +189,9 @@ impl WorkQueueRpcHandler {
         let mut assigned: HashMap<PrRepo, Vec<u64>> = HashMap::new();
         for node in &stack.nodes {
             let Some(pr) = &node.pr else { continue };
-            if let Some(repo) = crate::exec_tool::work_queue_tools::pr_repo_of_url(&pr.url) {
+            if let Some(repo) =
+                crate::exec_tool::work_queue_tools::pr_watch_sync::pr_repo_of_url(&pr.url)
+            {
                 assigned.entry(repo).or_default().push(pr.number);
             }
         }

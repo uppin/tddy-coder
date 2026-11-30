@@ -84,6 +84,19 @@ inbox's ETag-revalidated cache.
   `WorkItemLinks` RPC). The hook glue itself is a direct call into the tested `sync_session`; its
   end-to-end behaviour is covered by CI's daemon acceptance suites.
 
+## Validation
+
+- Scoped local: `tddy-session-activity` fully green (25 PR-acceptance + 114 lib unit tests, all
+  suites of the package); `cargo check --tests` clean for every touched crate; `cargo fmt` clean.
+  A whole-package `./test` over the touched set was aborted by disk exhaustion on this host
+  (`/mnt/data` hit 100% mid-build); per the operating rules the remaining packages are verified by
+  CI, not locally.
+- File-length gate: `pr_activity.rs` reached 540 production lines (new file) — its split is
+  **deferred to a follow-up branch after this stack lands**, because the stacked dependent PR also
+  touches this file and a split here would turn every later node into a conflict.
+  `work_queue_tools.rs` (464 → 547) was decomposed in this PR: the queue-edit sync hook moved to
+  `exec_tool/work_queue_tools/pr_watch_sync.rs` (464 again).
+
 ## Acceptance Tests
 
 `packages/tddy-session-activity/tests/pr_activity_acceptance.rs` (18, all red):
