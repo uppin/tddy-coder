@@ -344,7 +344,7 @@ impl PrWatcher {
         let mut repos: Vec<PrRepo> = self
             .prs()
             .keys()
-            .filter_map(|(repo, _)| Some(repo.clone()))
+            .map(|(repo, _)| repo.clone())
             .collect();
         repos.sort();
         repos.dedup();
