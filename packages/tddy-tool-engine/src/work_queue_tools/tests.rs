@@ -478,3 +478,83 @@ async fn the_ports_refusal_is_the_tools_error() {
         "work_item_delete: project proj holds no queue caller"
     );
 }
+
+// ── attaching a session's files (work item n23) ───────────────────────────────────────────
+
+fn attach_source_of(args: serde_json::Value) -> Result<FileSource, String> {
+    let mut args = args;
+    args["item_id"] = json!("n1");
+    args["basename"] = json!("brief.png");
+    match parsed(crate::work_item_file_tools::WORK_ITEM_ATTACH_FILE, args)? {
+        WorkQueueOp::AttachFile { source, .. } => Ok(source),
+        other => panic!("an attach parses into AttachFile, got {other:?}"),
+    }
+}
+
+#[test]
+fn an_upload_path_names_the_queue_owners_own_upload() {
+    assert_eq!(
+        attach_source_of(json!({ "upload_relative_path": "up-1/brief.png" })),
+        Ok(FileSource::SessionFile {
+            session_id: None,
+            scope: SessionFileScope::Upload,
+            relative_path: "up-1/brief.png".to_string(),
+        })
+    );
+}
+
+#[test]
+fn a_source_session_reads_that_sessions_upload_or_artifact() {
+    assert_eq!(
+        (
+            attach_source_of(json!({
+                "upload_relative_path": "up-1/brief.png",
+                "source_session_id": "child-1",
+            })),
+            attach_source_of(json!({
+                "artifact_relative_path": "plan.md",
+                "source_session_id": "child-1",
+            })),
+        ),
+        (
+            Ok(FileSource::SessionFile {
+                session_id: Some("child-1".to_string()),
+                scope: SessionFileScope::Upload,
+                relative_path: "up-1/brief.png".to_string(),
+            }),
+            Ok(FileSource::SessionFile {
+                session_id: Some("child-1".to_string()),
+                scope: SessionFileScope::Artifact,
+                relative_path: "plan.md".to_string(),
+            }),
+        )
+    );
+}
+
+#[test]
+fn an_owner_artifact_without_a_source_session_keeps_its_arm() {
+    assert_eq!(
+        attach_source_of(json!({ "artifact_relative_path": "plan.md" })),
+        Ok(FileSource::ArtifactRelativePath("plan.md".to_string()))
+    );
+}
+
+#[test]
+fn a_source_session_beside_a_repo_file_is_refused() {
+    let refusal = attach_source_of(json!({
+        "repo_file_path": "NOTES.md",
+        "source_session_id": "child-1",
+    }))
+    .expect_err("a repo file belongs to no session");
+    assert!(refusal.contains("source_session_id"), "{refusal}");
+}
+
+#[test]
+fn naming_an_upload_and_a_repo_file_together_is_refused() {
+    let refusal = attach_source_of(json!({
+        "upload_relative_path": "up-1/brief.png",
+        "repo_file_path": "NOTES.md",
+    }))
+    .expect_err("exactly one source");
+    assert!(refusal.contains("upload_relative_path"), "{refusal}");
+}

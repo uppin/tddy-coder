@@ -220,6 +220,9 @@ impl WorkQueueRpcHandler {
                 )
                 .await
             }
+            Some(Origin::SessionFile(_)) => Err(Status::unimplemented(
+                "attaching a session's file is not implemented yet (work item n23, red phase)",
+            )),
             None => Err(Status::invalid_argument(
                 "source must name a staged upload, a session artifact or a repo file",
             )),

@@ -149,6 +149,12 @@ fn read_source(
             String::new(),
             relative_path.clone(),
         ),
+        FileSource::SessionFile { .. } => {
+            return Err(
+                "attaching a session's file is not implemented yet (work item n23, red phase)"
+                    .to_string(),
+            )
+        }
         FileSource::RepoFilePath(relative_path) => (
             HostDocumentScope::ProjectRepo,
             String::new(),

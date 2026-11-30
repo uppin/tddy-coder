@@ -661,7 +661,24 @@ message WorkQueueFileSource {
     string artifact_relative_path = 2;
     // A path inside the project's main repository, as `PROJECT_REPO` names one.
     string repo_file_path = 3;
+    // A file of one session of the queue's project on the queue-owning host — its uploads
+    // ("<upload_id>/<file_name>") or its artifacts. Added so an orchestrator can hand a child the
+    // files a user uploaded to the orchestrator's own session (work item n23).
+    WorkQueueSessionFileRef session_file = 4;
   }
+}
+
+// A session's file, named for a work item attach.
+message WorkQueueSessionFileRef {
+  // The session whose file it is; empty means the queue owner's own session. A session of another
+  // project is refused with PERMISSION_DENIED.
+  string session_id = 1;
+  // HOST_DOCUMENT_SCOPE_SESSION_UPLOAD or HOST_DOCUMENT_SCOPE_SESSION_ARTIFACT; any other scope is
+  // refused with INVALID_ARGUMENT.
+  types.HostDocumentScope scope = 2;
+  // As that scope names one: "<upload_id>/<file_name>" for an upload, a path under artifacts/ for
+  // an artifact.
+  string relative_path = 3;
 }
 
 message AttachWorkItemFileRequest {
