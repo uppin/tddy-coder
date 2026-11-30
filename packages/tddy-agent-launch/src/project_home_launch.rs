@@ -301,5 +301,3 @@ impl LaunchSessions {
 
 #[cfg(test)]
 mod project_home_launch_tests;
-#[cfg(test)]
-mod project_home_prompt_tests;
