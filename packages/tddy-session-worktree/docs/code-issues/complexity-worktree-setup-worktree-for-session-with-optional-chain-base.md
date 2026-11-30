@@ -17,6 +17,7 @@
 | 2026-09-18 | 197 | 6 | 8 | 27 | first detection |
 | 2026-09-22 | 197 | 6 | 8 | 27 | **unchanged** — #492 (`#carve` 6/11) moved the git plumbing around it to `tddy-git`; the body is byte-identical. Its file is now 428 production lines across these 4 functions, not 1,607 |
 | 2026-09-23 | 197 | 6 | 8 | 27 | **unchanged** — measured in the new home at wrap: the body is line-for-line identical to its `tddy-core` origin on `master` (`#carve` 12/14, #522 moved it with `git mv`) |
+| 2026-11-30 | 200 | 6 | 8 | 26 | **not closed** — #1084 replaced the `WorkOnSelectedBranch` arm's two-way base fetch (`fetch_chain_pr_integration_base` / `fetch_integration_base`) with the shared `tddy_git::fetch_selected_branch_before_checkout` (hand-measured: lines 205–404; the if/else's two `?` exits became one, the contract comment grew the body). The arm duplication this record describes remains |
 
 ## What the tool found
 
