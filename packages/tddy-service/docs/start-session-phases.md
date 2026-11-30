@@ -63,10 +63,26 @@ workspace), sent when that command ended:
 | `outcome` | `OUTCOME_EXITED`, `OUTCOME_TIMED_OUT` (still running at its deadline and stopped) or `OUTCOME_UNREACHABLE` (nothing ran) |
 | `exit_code` | only for `OUTCOME_EXITED` |
 | `stderr_tail` | the last 400 characters of stderr (or what the transport said) for a call that failed; empty otherwise; credentials scrubbed |
+| `call_id` | the id the call's `remote_call_activity` events carried; `0` from a daemon that sent none |
 
 A credential is the user-info of a `scheme://user:password@host` URL, which reads `***`. A start on
 this host sends none: only a target's calls are reported. A consumer that follows a start (the start
 ledger) folds them into the start's log; a relay passes them on unchanged.
+
+## `StartRemoteCallActivity`
+
+`remote_call_activity` (field 9) is what one of those commands is doing while it runs, all of it
+under the `call_id` its ending `remote_call` carries:
+
+| Field | |
+|---|---|
+| `call_id` | unique among one daemon's calls; never `0` |
+| `started` | `StartRemoteCallStarted { host, command }` — sent once, before the command runs |
+| `stderr_line` | one whole line the command wrote to its stderr, without its line ending, credentials scrubbed, cut to 400 characters |
+
+`started` and `stderr_line` are a oneof: exactly one is set per event. A start on this host sends
+none. A start ledger folds `started` and each line into the start's `in_flight_remote_calls` and
+removes the call when its `remote_call` arrives.
 
 ## `StartWorktreeReady`
 

@@ -5,6 +5,7 @@
 //! One that is not running is [`RemoteShellError::Unreachable`], with what the CLI said.
 
 mod one_shot;
+mod remote_group;
 
 use std::fmt;
 use std::path::{Path, PathBuf};
@@ -18,7 +19,7 @@ use crate::coder::one_shot::read_noting_the_marker;
 use crate::coder::one_shot::stdin_lines;
 use crate::coder::one_shot::strip_start_marker;
 use crate::coder::one_shot::OneShotTimings;
-use crate::coder::one_shot::KILL_GRACE_SECONDS;
+use crate::coder::remote_group::RemoteGroupGuard;
 use crate::{
     ExecOutput, ExecRequest, InteractiveCommand, InteractiveExit, RemoteShell, RemoteShellError,
     ShellAddress, StreamedExec,
@@ -373,51 +374,6 @@ impl CoderShell {
     }
 }
 
-/// Stops the command's process group on the workspace when the call is dropped before the
-/// command ended on its own: the group would otherwise run to its own deadline — hours, for a
-/// clone. The wrapper writes the group into `pgid_file` on the workspace as soon as the command
-/// exists; the stop, a second `coder ssh` one-shot, reads it and ends the group `TERM` first,
-/// [`KILL_GRACE_SECONDS`] later `KILL`, then removes the file. A group already gone, or a file
-/// the wrapper has removed on its own end, stops nothing.
-struct RemoteGroupGuard {
-    shell: CoderShell,
-    pgid_file: String,
-    /// `false` once the command ended on its own: there is nothing left to stop. Left `true` on
-    /// a timed-out call too — harmless, for the file the wrapper removes only when the command
-    /// has ended, and for the watchdog that may be late.
-    armed: bool,
-}
-
-impl Drop for RemoteGroupGuard {
-    fn drop(&mut self) {
-        if !self.armed {
-            return;
-        }
-        let stop = format!(
-            "f={q}; [ -s \"$f\" ] && g=$(cat \"$f\") && kill -s TERM -- -$g 2>/dev/null; \
-             sleep {KILL_GRACE_SECONDS}; [ -n \"$g\" ] && kill -s KILL -- -$g 2>/dev/null; \
-             rm -f \"$f\"",
-            q = crate::shell_single_quote(&self.pgid_file),
-        );
-        let mut child = match self.shell.command(&stop).kill_on_drop(false).spawn() {
-            Ok(child) => child,
-            Err(error) => {
-                log::warn!(
-                    target: "tddy_remote_shell::coder",
-                    "could not start the stop of a dropped call's process group: {error}"
-                );
-                return;
-            }
-        };
-        // Reaped off this call's task, which the drop may be ending; the child is not killed on
-        // the reaper's own drop.
-        if let Ok(handle) = tokio::runtime::Handle::try_current() {
-            handle.spawn(async move {
-                let _ = child.wait().await;
-            });
-        }
-    }
-}
 
 #[async_trait]
 impl RemoteShell for CoderShell {
@@ -466,11 +422,7 @@ impl RemoteShell for CoderShell {
         let (mut stdin, mut stdout, mut stderr) = Self::take_pipes(&mut child)?;
         let coder_path = self.coder.clone();
         let timings = OneShotTimings::started(child.id());
-        let mut guard = RemoteGroupGuard {
-            shell: self.clone(),
-            pgid_file,
-            armed: true,
-        };
+        let mut guard = RemoteGroupGuard::new(self.clone(), pgid_file);
         let work = async {
             let marker_arrived = tokio::sync::Notify::new();
             let outputs = timings.await_all(

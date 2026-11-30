@@ -11,10 +11,15 @@ the QEMU guest path, neither of which runs a command on a session's target).
 
 ## The port
 
-- **`RemoteShell`** — `address()`, `exec(ExecRequest)`, `exec_streamed(command)`,
-  `interactive(command)`, and the provided `read_file` / `write_file` built on `exec`.
-  A non-zero exit is an `Ok(ExecOutput)`; a caller that needs success asks
+- **`RemoteShell`** — `address()`, `exec(ExecRequest)`, `exec_observed(request, observer)`,
+  `exec_streamed(command)`, `interactive(command)`, and the provided `read_file` / `write_file`
+  built on `exec`. A non-zero exit is an `Ok(ExecOutput)`; a caller that needs success asks
   `ExecOutput::success_or_exited()`.
+- **`ExecObserver`** — told each whole stderr line a command writes while `exec_observed` runs it,
+  before the call ends. The default `exec_observed` tells nothing: a transport that can see its
+  command's stderr while it runs overrides it. A transport that merges stderr into stdout (a Coder
+  pty) reports the merged lines; a transport's own lines (a one-shot's start marker) are never
+  reported. `exec` observes with nothing.
 - **`ShellAddress`** — a transport tag (a string, so a later transport adds its tag without
   editing the type) plus the target's name on that transport, for errors and logs.
 - **`ExecRequest`** — a command line, optional stdin bytes, and a deadline
@@ -35,12 +40,15 @@ the QEMU guest path, neither of which runs a command on a session's target).
 ## Recording calls
 
 `RecordedShell::new(inner, sink)` is a `RemoteShell` that runs every call through `inner`
-unchanged and, when an `exec` ends, tells its `RemoteCallSink` a `RemoteCallReport`: the address,
-the caller's command (never a transport's wrapper, such as Coder's one-shot preamble), the duration,
-and a `RemoteCallOutcome` — `Exited { code }`, `TimedOut`, or `Unreachable` (an unreachable target
-or a client that could not spawn). A call that failed carries the tail of its stderr (or what the
-transport said); one that exited zero carries none. `exec_streamed` and `interactive` pass through
-unrecorded.
+unchanged and tells its `RemoteCallSink` about it: `started` before the call runs — a
+`RemoteCallStart` with the call's `RemoteCallId`, the address and the caller's command (never a
+transport's wrapper, such as Coder's one-shot preamble) — then `output(id, line)` for each stderr
+line the command writes while it runs, then, when the call ends, a `RemoteCallReport` with the
+same id: the address, the command, the duration, and a `RemoteCallOutcome` — `Exited { code }`,
+`TimedOut`, or `Unreachable` (an unreachable target or a client that could not spawn). A call that
+failed carries the tail of its stderr (or what the transport said); one that exited zero carries
+none. Ids are unique among the process's calls and never `0`. `exec_streamed` and `interactive`
+pass through unrecorded.
 
 `redact.rs` is what a call may say about itself: `scrub_credentials` replaces the user-info of every
 `scheme://user:password@host` URL with `***`; `command_head` scrubs and cuts a command to 200
@@ -71,8 +79,10 @@ that ran and failed with the marker on stdout is reported with the merged words 
 and an empty `stdout` (`ExecOutput::exited`): the CLI's own stderr then holds only its generic
 wrapper (`Encountered an error running "coder ssh" …`), so every reader of a failure's stderr —
 `success_or_exited`, the recorder's tail, a checkout's error — says what the command said.
-Value-returning probes (the target's home, in `tddy-git`) frame their value with
-sentinels and parse it out, so merged transport words never enter the value.
+`exec_observed` reports the merged stream's lines — the command's stdout lines among its stderr
+ones, that being what a pty transport can see; the start-marker line is never reported.
+
+Value-returning probes (the target's home, in `tddy-git`) frame their value withsentinels and parse it out, so merged transport words never enter the value.
 
 A one-shot never relies on that pty, which turns no end of the CLI's stdin into an EOF and
 rewrites every `\n` the command prints as `\r\n` (`onlcr`):
@@ -105,6 +115,15 @@ command keeping the original stderr as fd 3. The watchdog itself holds none of t
 (`>/dev/null 2>&1 3>&-`): when the command ends the wrapper `TERM`s the watchdog's group, and a
 `TERM` that lands while the watchdog is forking its `sleep` misses that `sleep` — which, holding an
 output, would keep the call open until its deadline.
+
+The wrapper also writes the command's process group into `/tmp/tddy-coder-shell.<pid>.<n>.pgid` on
+the workspace as soon as the group exists, and removes the file when the command has ended on its
+own. A call the caller drops before then — a cancelled start, a dropped exec future — is stopped on
+the workspace by `RemoteGroupGuard` (`coder/remote_group.rs`), which runs a second short-lived
+`coder ssh` one-shot that reads the group from the file and ends it: `TERM`, then `KILL` 2 s later
+(`KILL_GRACE_SECONDS`), then removes the file. The guard is disarmed only when the command ended on
+its own; it stays armed on a timed-out call, where the watchdog may be late. A spawn failure of the
+stop is logged, never panicked on, and the drop never blocks.
 
 Each one-shot logs, at debug level (`tddy_remote_shell::coder`), when its `coder` client exited and
 when stdout and stderr each ended — the timings that tell a held pipe from a slow command.
