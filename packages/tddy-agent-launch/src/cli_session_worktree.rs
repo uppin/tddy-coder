@@ -406,25 +406,22 @@ async fn remote_worktree_through(
         session_id: start.session_id.to_string(),
         branch,
     };
-    let checkout = tokio::time::timeout(
-        start.timeout,
-        tddy_core::setup_remote_worktree(shell, &request),
-    )
-    .await
-    .map_err(|_| {
-        Status::deadline_exceeded(format!(
-            "remote worktree setup on {} did not finish within {:?}",
-            shell.address(),
-            start.timeout
-        ))
-    })?
-    .map_err(|error| {
-        // The clone's error names the project's URL, which may carry a credential.
-        Status::internal(format!(
-            "remote worktree setup failed: {}",
-            tddy_remote_shell::scrub_credentials(&error.to_string())
-        ))
-    })?;
+    let budget = tddy_core::worktree::remote_worktree_setup_budget(start.timeout);
+    let checkout = tokio::time::timeout(budget, tddy_core::setup_remote_worktree(shell, &request))
+        .await
+        .map_err(|_| {
+            Status::deadline_exceeded(format!(
+                "remote worktree setup on {} did not finish within {budget:?}",
+                shell.address(),
+            ))
+        })?
+        .map_err(|error| {
+            // The clone's error names the project's URL, which may carry a credential.
+            Status::internal(format!(
+                "remote worktree setup failed: {}",
+                tddy_remote_shell::scrub_credentials(&error.to_string())
+            ))
+        })?;
     let base = remote_cut_base(shell, &checkout.worktree).await?;
     record_the_cut_branch(start.session_dir, &checkout.branch)?;
     crate::remote_attachments::copy_attachments_to_target(
