@@ -40,8 +40,11 @@ mod in_memory;
 pub use coder::{CoderCredentials, CoderShell, CoderWorkspaceRef};
 pub use error::RemoteShellError;
 pub use local::LocalShell;
-pub use recorded::{RecordedShell, RemoteCallOutcome, RemoteCallReport, RemoteCallSink};
-pub use redact::{command_head, scrub_credentials};
+pub use recorded::{
+    RecordedShell, RemoteCallId, RemoteCallOutcome, RemoteCallReport, RemoteCallSink,
+    RemoteCallStart,
+};
+pub use redact::{command_head, scrub_credentials, tail, STDERR_TAIL_CHARS};
 pub use ssh::SshShell;
 pub use streamed::{ShellOutput, ShellStdin, StreamedExec, StreamedExit};
 
@@ -189,6 +192,68 @@ pub enum FileMode {
     OwnerOnly,
 }
 
+/// A transport that observes nothing: what a plain [`RemoteShell::exec`] observes with.
+pub(crate) struct NoObserver;
+
+impl ExecObserver for NoObserver {
+    fn stderr_line(&self, _line: &str) {}
+}
+
+/// Splits a byte stream into whole lines for an [`ExecObserver`]: the line being read is ended on
+/// `\n` — one trailing `\r` stripped, a pty's — and told; the stream's last, partial line is told
+/// at the stream's end when it is not empty. `skip` names a line the transport wrote itself,
+/// which is never told.
+pub(crate) struct LineObserver {
+    line: Vec<u8>,
+    skip: Option<&'static str>,
+}
+
+impl LineObserver {
+    pub(crate) fn new(skip: Option<&'static str>) -> Self {
+        Self {
+            line: Vec::new(),
+            skip,
+        }
+    }
+
+    /// Feeds the stream's next bytes through, telling every line they end.
+    pub(crate) fn push(&mut self, bytes: &[u8], observer: &dyn ExecObserver) {
+        for byte in bytes {
+            if *byte == b'\n' {
+                self.tell_line(observer);
+            } else {
+                self.line.push(*byte);
+            }
+        }
+    }
+
+    /// Ends the line being built at the stream's end, when the stream left one open.
+    pub(crate) fn finish(&mut self, observer: &dyn ExecObserver) {
+        if !self.line.is_empty() {
+            self.tell_line(observer);
+        }
+    }
+
+    fn tell_line(&mut self, observer: &dyn ExecObserver) {
+        if self.line.last() == Some(&b'\r') {
+            self.line.pop();
+        }
+        let its_own = self.skip.is_some_and(|skip| self.line == skip.as_bytes());
+        if !its_own {
+            observer.stderr_line(&String::from_utf8_lossy(&self.line));
+        }
+        self.line.clear();
+    }
+}
+
+/// Told about a command's output while [`RemoteShell::exec_observed`] runs it, before it ends.
+pub trait ExecObserver: Send + Sync {
+    /// One whole line the command wrote to its stderr, without its line ending (`\n` or `\r\n`).
+    /// A transport that merges stderr into stdout (a Coder pty) reports the merged lines. A
+    /// transport's own lines (a one-shot's start marker) are never reported.
+    fn stderr_line(&self, line: &str);
+}
+
 /// A shell on a machine the daemon does not serve.
 #[async_trait]
 pub trait RemoteShell: Send + Sync {
@@ -198,6 +263,20 @@ pub trait RemoteShell: Send + Sync {
     /// Run `request.command` to completion. A command that ran is `Ok` whatever its exit status;
     /// `Err` says the target was not reached, the deadline passed, or nothing could be started.
     async fn exec(&self, request: ExecRequest) -> Result<ExecOutput, RemoteShellError>;
+
+    /// [`Self::exec`], telling `observer` each stderr line as the command writes it. The output and
+    /// the result are exactly [`Self::exec`]'s.
+    ///
+    /// The default tells `observer` nothing: a transport that can see its command's stderr while it
+    /// runs overrides it.
+    async fn exec_observed(
+        &self,
+        request: ExecRequest,
+        observer: &dyn ExecObserver,
+    ) -> Result<ExecOutput, RemoteShellError> {
+        let _ = observer;
+        self.exec(request).await
+    }
 
     /// Start `command` with its three pipes open. Dropping the [`StreamedExec`] stops it.
     async fn exec_streamed(&self, command: &str) -> Result<StreamedExec, RemoteShellError>;

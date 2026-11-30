@@ -5,6 +5,7 @@
 //! [`RemoteShell::exec`] when it ends: the target, the caller's command (truncated, credentials
 //! scrubbed), how long it took, and how it ended. The call itself is unchanged.
 
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -12,8 +13,8 @@ use async_trait::async_trait;
 
 use crate::redact::{command_head, scrub_credentials, tail, STDERR_TAIL_CHARS};
 use crate::{
-    ExecOutput, ExecRequest, InteractiveCommand, RemoteShell, RemoteShellError, ShellAddress,
-    StreamedExec,
+    ExecObserver, ExecOutput, ExecRequest, InteractiveCommand, RemoteShell, RemoteShellError,
+    ShellAddress, StreamedExec,
 };
 
 /// How a recorded call ended.
@@ -27,9 +28,25 @@ pub enum RemoteCallOutcome {
     Unreachable,
 }
 
+/// Which call a [`RemoteCallStart`], a [`RemoteCallSink::output`] line and a [`RemoteCallReport`]
+/// belong to: unique among the calls of this process, never `0`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct RemoteCallId(pub u64);
+
+/// A call that has begun, as a [`RemoteCallSink`] is told of it before the command runs.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RemoteCallStart {
+    pub id: RemoteCallId,
+    pub address: ShellAddress,
+    /// The caller's own command, truncated, credentials scrubbed — as [`RemoteCallReport::command`].
+    pub command: String,
+}
+
 /// One finished call, as a [`RemoteCallSink`] is told of it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RemoteCallReport {
+    /// The id the call's [`RemoteCallStart`] carried.
+    pub id: RemoteCallId,
     pub address: ShellAddress,
     /// The caller's own command (never a transport's wrapper), truncated, credentials scrubbed.
     pub command: String,
@@ -40,7 +57,22 @@ pub struct RemoteCallReport {
 }
 
 /// Where a [`RecordedShell`] reports its calls.
+///
+/// A call is told as `started`, then any number of `output` lines while it runs, then `report` when
+/// it ends — all three carrying the same [`RemoteCallId`].
 pub trait RemoteCallSink: Send + Sync {
+    /// A call has begun; nothing has run on the target yet.
+    fn started(&self, call: RemoteCallStart) {
+        let _ = call;
+    }
+
+    /// The running call `id` wrote `line` to its stderr: without its line ending, credentials
+    /// scrubbed, cut to its last [`crate::redact`] tail.
+    fn output(&self, id: RemoteCallId, line: String) {
+        let _ = (id, line);
+    }
+
+    /// The call ended.
     fn report(&self, call: RemoteCallReport);
 }
 
@@ -48,6 +80,33 @@ pub trait RemoteCallSink: Send + Sync {
 pub struct RecordedShell {
     inner: Arc<dyn RemoteShell>,
     sink: Arc<dyn RemoteCallSink>,
+}
+
+/// The ids of this process's calls so far: `1` is the first call's.
+static NEXT_CALL_ID: AtomicU64 = AtomicU64::new(1);
+
+fn next_call_id() -> RemoteCallId {
+    RemoteCallId(NEXT_CALL_ID.fetch_add(1, Ordering::Relaxed))
+}
+
+/// An [`ExecObserver`] that tells a [`RemoteCallSink`] each line under its call's id —
+/// trimmed, scrubbed, cut to its tail — and forwards the raw line to one more observer.
+struct ToSink<'a> {
+    sink: &'a dyn RemoteCallSink,
+    id: RemoteCallId,
+    also: Option<&'a dyn ExecObserver>,
+}
+
+impl ExecObserver for ToSink<'_> {
+    fn stderr_line(&self, line: &str) {
+        self.sink.output(
+            self.id,
+            tail(&scrub_credentials(line.trim_end()), STDERR_TAIL_CHARS),
+        );
+        if let Some(also) = self.also {
+            also.stderr_line(line);
+        }
+    }
 }
 
 impl RecordedShell {
@@ -63,9 +122,53 @@ impl RemoteShell for RecordedShell {
     }
 
     async fn exec(&self, request: ExecRequest) -> Result<ExecOutput, RemoteShellError> {
+        self.run(request, None).await
+    }
+
+    async fn exec_observed(
+        &self,
+        request: ExecRequest,
+        observer: &dyn ExecObserver,
+    ) -> Result<ExecOutput, RemoteShellError> {
+        self.run(request, Some(observer)).await
+    }
+
+    async fn exec_streamed(&self, command: &str) -> Result<StreamedExec, RemoteShellError> {
+        self.inner.exec_streamed(command).await
+    }
+
+    fn interactive(&self, command: &str) -> InteractiveCommand {
+        self.inner.interactive(command)
+    }
+}
+
+impl RecordedShell {
+    /// Runs the call on `inner`, telling the sink when it starts, each line it writes and how
+    /// it ended; the raw lines also reach `also`.
+    async fn run(
+        &self,
+        request: ExecRequest,
+        also: Option<&dyn ExecObserver>,
+    ) -> Result<ExecOutput, RemoteShellError> {
         let command = command_head(&request.command);
+        let id = next_call_id();
+        self.sink.started(RemoteCallStart {
+            id,
+            address: self.inner.address(),
+            command: command.clone(),
+        });
         let started = Instant::now();
-        let result = self.inner.exec(request).await;
+        let result = self
+            .inner
+            .exec_observed(
+                request,
+                &ToSink {
+                    sink: self.sink.as_ref(),
+                    id,
+                    also,
+                },
+            )
+            .await;
         let (outcome, stderr_tail) = match &result {
             Ok(output) => (
                 RemoteCallOutcome::Exited {
@@ -92,6 +195,7 @@ impl RemoteShell for RecordedShell {
             ),
         };
         self.sink.report(RemoteCallReport {
+            id,
             address: self.inner.address(),
             command,
             duration: started.elapsed(),
@@ -99,14 +203,6 @@ impl RemoteShell for RecordedShell {
             stderr_tail,
         });
         result
-    }
-
-    async fn exec_streamed(&self, command: &str) -> Result<StreamedExec, RemoteShellError> {
-        self.inner.exec_streamed(command).await
-    }
-
-    fn interactive(&self, command: &str) -> InteractiveCommand {
-        self.inner.interactive(command)
     }
 }
 

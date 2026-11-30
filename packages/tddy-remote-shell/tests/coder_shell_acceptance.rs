@@ -475,6 +475,80 @@ async fn a_one_shot_past_its_deadline_is_stopped_on_the_workspace_too() {
 }
 
 #[tokio::test]
+async fn a_one_shot_dropped_before_it_ends_is_stopped_on_the_workspace_too() {
+    // Given a coder whose workspaces outlive their connection, and a command that records its
+    // pid and then runs far past any wait here, under a deadline hours away (a clone's)
+    let coder = a_coder_whose_workspaces_outlive_their_connection();
+    let shell = coder.shell_on(adas_devbox());
+    std::fs::create_dir_all(coder.scratch_dir()).expect("the workspace's directory is made");
+    let pid_file = coder.scratch_dir().join("pid");
+    let command = format!(
+        "printf '%s' $$ > '{}'; exec sleep 300",
+        pid_file.to_string_lossy()
+    );
+
+    // When the caller stops waiting on it — a cancelled start dropping its clone — while it runs
+    let dropped = tokio::time::timeout(
+        Duration::from_secs(2),
+        shell.exec(ExecRequest::new(command).within(Duration::from_secs(4 * 60 * 60))),
+    )
+    .await;
+    let pid = the_pid_written_to(&pid_file).await;
+    let gone = the_process_is_gone_within(&pid, Duration::from_secs(8)).await;
+    let _ = std::process::Command::new("kill")
+        .args(["-9", &pid])
+        .status();
+
+    // Then the call was dropped while it ran
+    assert!(dropped.is_err(), "the call ended on its own: {dropped:?}");
+    // And the command it started on the workspace is gone too, not left running for hours
+    assert_eq!(
+        gone, true,
+        "process {pid} is still running on the workspace"
+    );
+}
+
+/// An observer that keeps the lines it is told.
+#[derive(Default)]
+struct KeptLines(std::sync::Mutex<Vec<String>>);
+
+impl tddy_remote_shell::ExecObserver for KeptLines {
+    fn stderr_line(&self, line: &str) {
+        self.0.lock().unwrap().push(line.to_string());
+    }
+}
+
+impl KeptLines {
+    fn lines(&self) -> Vec<String> {
+        self.0.lock().unwrap().clone()
+    }
+}
+
+#[tokio::test]
+async fn a_one_shot_tells_its_stderr_lines_while_it_is_still_running() {
+    // Given a coder whose workspaces merge stderr into stdout, as the real pty does, and a command
+    // that prints a credential prompt and then waits
+    let coder = a_coder_whose_workspaces_merge_stderr_into_stdout();
+    let shell = coder.shell_on(adas_devbox());
+    let prompt =
+        "Open the following URL to authenticate with Git: https://coder.example.com/external-auth/github";
+    let command = format!("printf '%s\\n' '{prompt}' >&2; sleep 30");
+    let observer = KeptLines::default();
+
+    // When it is run observed, and the caller looks before it has ended
+    let looked = tokio::time::timeout(
+        Duration::from_secs(3),
+        shell.exec_observed(ExecRequest::new(command), &observer),
+    )
+    .await;
+
+    // Then the call had not ended when the caller looked
+    assert!(looked.is_err(), "the call ended: {looked:?}");
+    // And the prompt line was told on its own, without the transport's start marker
+    assert_eq!(observer.lines(), vec![prompt.to_string()]);
+}
+
+#[tokio::test]
 async fn a_one_shot_never_starts_a_pager() {
     // Given a coder whose workspaces start with no pager variables set
     let coder = a_coder_whose_workspaces_start_with_no_pager_variables();

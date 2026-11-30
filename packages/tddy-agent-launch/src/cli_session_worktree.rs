@@ -322,6 +322,37 @@ struct ProgressCalls(
 );
 
 impl tddy_remote_shell::RemoteCallSink for ProgressCalls {
+    fn started(&self, call: tddy_remote_shell::RemoteCallStart) {
+        use tddy_service::proto::session::start_remote_call_activity::Activity;
+        let Some(tx) = self.0.as_ref().and_then(|weak| weak.upgrade()) else {
+            return;
+        };
+        AttachmentProgressSink::streaming(tx).remote_call_activity(
+            tddy_service::proto::session::StartRemoteCallActivity {
+                call_id: call.id.0,
+                activity: Some(Activity::Started(
+                    tddy_service::proto::session::StartRemoteCallStarted {
+                        host: call.address.to_string(),
+                        command: call.command,
+                    },
+                )),
+            },
+        );
+    }
+
+    fn output(&self, id: tddy_remote_shell::RemoteCallId, line: String) {
+        use tddy_service::proto::session::start_remote_call_activity::Activity;
+        let Some(tx) = self.0.as_ref().and_then(|weak| weak.upgrade()) else {
+            return;
+        };
+        AttachmentProgressSink::streaming(tx).remote_call_activity(
+            tddy_service::proto::session::StartRemoteCallActivity {
+                call_id: id.0,
+                activity: Some(Activity::StderrLine(line)),
+            },
+        );
+    }
+
     fn report(&self, call: tddy_remote_shell::RemoteCallReport) {
         use tddy_remote_shell::RemoteCallOutcome as Ended;
         use tddy_service::proto::session::start_remote_call::Outcome;
@@ -341,6 +372,7 @@ impl tddy_remote_shell::RemoteCallSink for ProgressCalls {
                 outcome: outcome as i32,
                 exit_code,
                 stderr_tail: call.stderr_tail,
+                call_id: call.id.0,
             },
         );
     }
@@ -1142,11 +1174,118 @@ mod recorded_start_shell_tests {
             .await
             .unwrap();
 
-        // Then the stream carries the call
+        // Then the stream first told the call as started, and then carried the call itself,
+        // under the id the start was told with
+        let started = rx.try_recv().expect("the call is told as started").unwrap();
+        let started_id = match &started.event {
+            Some(Event::RemoteCallActivity(activity)) if activity.call_id != 0 => activity.call_id,
+            other => panic!("expected the call told as started, got {other:?}"),
+        };
         let event = rx.try_recv().expect("the call is reported").unwrap();
         assert!(
-            matches!(&event.event, Some(Event::RemoteCall(call)) if call.command == "mkdir -p .tddy"),
+            matches!(
+                &event.event,
+                Some(Event::RemoteCall(call))
+                    if call.command == "mkdir -p .tddy" && call.call_id == started_id
+            ),
             "{event:?}"
+        );
+    }
+
+    /// A clone on a Coder workspace whose `GIT_ASKPASS` is `coder gitaskpass`: it prints where to
+    /// authenticate and then waits on it for good.
+    const A_CLONE_WAITING_ON_A_CREDENTIAL: &str =
+        "git clone https://github.com/acme/widgets.git /home/coder/.tddy/repos/widgets";
+    const THE_EXTERNAL_AUTH_PROMPT: &str =
+        "Open the following URL to authenticate with Git: https://coder.example.com/external-auth/github";
+
+    fn a_target_whose_clone_waits_on_a_credential() -> Arc<dyn RemoteShell> {
+        let shell = InMemoryShell::new("remote-big");
+        shell.complains_then_hangs(
+            A_CLONE_WAITING_ON_A_CREDENTIAL,
+            format!(
+                "Cloning into '/home/coder/.tddy/repos/widgets'...\n{THE_EXTERNAL_AUTH_PROMPT}\n"
+            ),
+        );
+        Arc::new(shell)
+    }
+
+    /// A start that cuts its worktree on `target`, and whose cut is the clone.
+    async fn a_start_cloning_on(
+        target: Arc<dyn RemoteShell>,
+        progress: AttachmentProgressSink,
+    ) -> Result<(), tddy_rpc::Status> {
+        use tddy_service::proto::session::start_phase::Step;
+        progress.begin_phase(Step::Worktree);
+        let shell = recorded_by(target, &progress);
+        let _ = shell
+            .exec(ExecRequest::new(A_CLONE_WAITING_ON_A_CREDENTIAL))
+            .await;
+        Ok(())
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_hung_clone_streams_its_activity_and_the_dead_start_names_it() {
+        // Given a start whose clone waits on a credential nobody gives
+        let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
+        let progress = AttachmentProgressSink::streaming(tx);
+        let cancel = tddy_task::CancellationToken::new();
+        let target = a_target_whose_clone_waits_on_a_credential();
+
+        // When it runs under a 600 s start deadline
+        let ended = crate::start_deadline::StartDeadline::new(std::time::Duration::from_secs(600))
+            .with_cancel_grace(std::time::Duration::from_secs(30))
+            .run(
+                &progress,
+                &cancel,
+                |sink| a_start_cloning_on(target, sink),
+                |()| async {},
+            )
+            .await;
+
+        // Then the stream told the clone as started, and then the prompt it printed, while it ran
+        let activity: Vec<_> = std::iter::from_fn(|| rx.try_recv().ok())
+            .filter_map(|item| match item.expect("an event").event {
+                Some(Event::RemoteCallActivity(activity)) => Some(activity),
+                _ => None,
+            })
+            .collect();
+        use tddy_service::proto::session::start_remote_call_activity::Activity;
+        let told: Vec<String> = activity
+            .iter()
+            .map(|event| match &event.activity {
+                Some(Activity::Started(started)) => format!("started {}", started.command),
+                Some(Activity::StderrLine(line)) => format!("said {line}"),
+                None => "nothing".to_string(),
+            })
+            .collect();
+        assert_eq!(
+            told,
+            vec![
+                format!("started {A_CLONE_WAITING_ON_A_CREDENTIAL}"),
+                "said Cloning into '/home/coder/.tddy/repos/widgets'...".to_string(),
+                format!("said {THE_EXTERNAL_AUTH_PROMPT}"),
+            ]
+        );
+        assert!(
+            activity
+                .iter()
+                .all(|event| event.call_id == activity[0].call_id && event.call_id != 0),
+            "every event names the one call: {activity:?}"
+        );
+        // And the start failed DEADLINE_EXCEEDED naming the step, the clone and what it last said
+        let status = ended.expect_err("the start did not finish");
+        assert_eq!(status.code, tddy_rpc::Code::DeadlineExceeded, "{status:?}");
+        assert!(status.message.contains("worktree"), "{}", status.message);
+        assert!(
+            status.message.contains(A_CLONE_WAITING_ON_A_CREDENTIAL),
+            "{}",
+            status.message
+        );
+        assert!(
+            status.message.contains(THE_EXTERNAL_AUTH_PROMPT),
+            "{}",
+            status.message
         );
     }
 

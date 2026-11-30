@@ -673,9 +673,30 @@ forwarded start, and an operator start (Telegram).
 When it expires the start is cancelled exactly as a caller's cancel would cancel it, and given 30 s
 to stop at its next checkpoint. A start that comes back with a session in that time has the session
 and the branch it cut removed; one that does not come back is dropped. Either way the caller gets
-`DEADLINE_EXCEEDED` naming the deadline and the step it was on (`the session start did not finish
-within 600s; it was on its clone step`). A start that answers the cancel with `CANCELLED` is still
-reported `DEADLINE_EXCEEDED`. Its progress events reach the caller before the error does.
+`DEADLINE_EXCEEDED` naming the deadline, the step it was on (`the session start did not finish
+within 600s; it was on its clone step`) and the remote call it was still waiting on — the command,
+its target and the last stderr line the call wrote (`; \`git clone …\` on coder target ada/devbox
+was still running, last saying: Open the following URL to authenticate with Git: …`). A start that
+answers the cancel with `CANCELLED` is still reported `DEADLINE_EXCEEDED`. Its progress events
+reach the caller before the error does.
+
+A caller's cancel (`TaskService.CancelTask`) is honoured even when a step never looks at its cancel
+token: the start has the same 30 s grace to come back with what it created — a session it returns
+is undone; one that does not come back is dropped, which stops what it still runs — and the caller
+is told `CANCELLED`. A start's own refusal inside that grace is returned as it is.
+
+While a start runs a command on its target, its stream tells the call as it happens: once as
+`remote_call_activity` `started` (target, command), then one `stderr_line` per line the command
+writes, all under one `call_id`; the `remote_call` report the call ends with carries the same id.
+Every command and stderr line is scrubbed of credentials before it is streamed or recorded. A
+start that dies mid-call leaves the call on its record: `GetSessionStart` lists it under
+`in_flight_remote_calls` (`call_id`, `host`, `command`, `last_stderr`) until a `remote_call` for
+that id ends it, when it joins the `remote_calls` log.
+
+Dropping a start's Coder command stops the command on the workspace too: the whole process group,
+`TERM` first and `KILL` after 2 s — not just the local client. This covers the deadline's
+grace-drop and a caller's cancel alike. (An ssh one-shot dropped mid-command has no such stop; see
+`docs/dev/todo/2026-11-30-ssh-oneshots-have-no-remote-group-cleanup.md`.)
 
 An operator start carries no session token, and the split codebase half and the agent clones are
 deleted on their peers with one, so an operator start may not ask for either: one naming a codebase

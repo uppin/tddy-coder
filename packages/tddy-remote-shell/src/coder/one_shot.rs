@@ -1,4 +1,7 @@
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
+
+use crate::ExecObserver;
 
 /// The line the one-shot wrapper prints to stderr before the command runs.
 ///
@@ -64,8 +67,9 @@ pub(super) fn one_shot_command(
     command: &str,
     stdin: Option<(usize, usize)>,
     deadline: Duration,
+    pgid_file: &str,
 ) -> String {
-    let command = bounded(command, deadline);
+    let command = bounded(command, deadline, pgid_file);
     let marker = format!("printf '%s\\n' '{START_MARKER}' >&2");
     match stdin {
         None => format!("stty -opost 2>/dev/null; exec </dev/null; {marker}; {command}"),
@@ -84,7 +88,17 @@ pub(super) fn one_shot_command(
 }
 
 /// How long after `TERM` the watchdog waits before `KILL`, for a command that ignored `TERM`.
-const KILL_GRACE_SECONDS: u64 = 2;
+pub(super) const KILL_GRACE_SECONDS: u64 = 2;
+
+/// The pgid files this process has named so far; the counter keeps them apart.
+static NEXT_PGD_FILE: AtomicU64 = AtomicU64::new(1);
+
+/// The file on the workspace a one-shot writes its command's process group into, so a call
+/// dropped before it ended can stop the group: `/tmp/tddy-coder-shell.<pid>.<n>.pgid`.
+pub(super) fn next_pgid_file() -> String {
+    let n = NEXT_PGD_FILE.fetch_add(1, Ordering::Relaxed);
+    format!("/tmp/tddy-coder-shell.{}.{}.pgid", std::process::id(), n)
+}
 
 /// `command` as the workspace runs it: with the variables that keep a pager and a git prompt from
 /// waiting on a terminal nobody is at, as its own process group, under a watchdog that ends the
@@ -102,17 +116,23 @@ const KILL_GRACE_SECONDS: u64 = 2;
 /// none of the three: a `TERM` that reaches its group while it is forking its `sleep` misses that
 /// `sleep`, and an output it still held would stay open — and the call with it — until the sleep
 /// ended at the deadline.
-fn bounded(command: &str, deadline: Duration) -> String {
+///
+/// The command's process group is written to `pgid_file` on the workspace as soon as it exists,
+/// and the file is removed when the command has ended on its own — how a call the caller dropped
+/// stops the group it left behind.
+fn bounded(command: &str, deadline: Duration, pgid_file: &str) -> String {
     let seconds = (deadline.as_secs() + u64::from(deadline.subsec_nanos() > 0)).max(1);
     let quoted = crate::shell_single_quote(command);
+    let pgid = crate::shell_single_quote(pgid_file);
     format!(
         "PAGER=cat GIT_PAGER=cat GIT_TERMINAL_PROMPT=0; export PAGER GIT_PAGER GIT_TERMINAL_PROMPT; \
          set -m; exec 3>&2 2>/dev/null; sh -c {quoted} 2>&3 3>&- & tddy_command=$!; \
+         printf '%s' \"$tddy_command\" > {pgid} 2>/dev/null; \
          ( sleep {seconds}; kill -s TERM -- -$tddy_command 2>/dev/null; \
          sleep {KILL_GRACE_SECONDS}; kill -s KILL -- -$tddy_command 2>/dev/null ) \
          >/dev/null 2>&1 3>&- & tddy_watchdog=$!; \
          wait $tddy_command; tddy_status=$?; \
-         kill -s TERM -- -$tddy_watchdog 2>/dev/null; exit $tddy_status"
+         kill -s TERM -- -$tddy_watchdog 2>/dev/null; rm -f {pgid}; exit $tddy_status"
     )
 }
 
@@ -125,21 +145,28 @@ fn holds_the_start_marker_line(bytes: &[u8]) -> bool {
 }
 
 /// Everything `stream` carries until it ends, noting on `marker_arrived` the moment the start
-/// marker's line is among it.
+/// marker's line is among it, and telling `observer` each of the stream's whole lines but the
+/// marker's.
 pub(super) async fn read_noting_the_marker(
     stream: &mut (impl tokio::io::AsyncRead + Unpin),
     marker_arrived: &tokio::sync::Notify,
+    observer: &dyn ExecObserver,
 ) -> Vec<u8> {
     use tokio::io::AsyncReadExt as _;
 
     let mut bytes = Vec::new();
     let mut chunk = [0u8; 8192];
     let mut noted = false;
+    let mut lines = crate::LineObserver::new(Some(START_MARKER));
     loop {
         match stream.read(&mut chunk).await {
-            Ok(0) | Err(_) => return bytes,
+            Ok(0) | Err(_) => {
+                lines.finish(observer);
+                return bytes;
+            }
             Ok(read) => {
                 bytes.extend_from_slice(&chunk[..read]);
+                lines.push(&chunk[..read], observer);
                 if !noted && holds_the_start_marker_line(&bytes) {
                     noted = true;
                     marker_arrived.notify_one();
@@ -229,7 +256,11 @@ mod tests {
     /// only the `-s <signal> --` form works in both dash and bash. Found live on a Coder workspace.
     #[test]
     fn the_watchdog_signals_its_group_in_a_form_dash_accepts() {
-        let wrapped = bounded("true", Duration::from_secs(5));
+        let wrapped = bounded(
+            "true",
+            Duration::from_secs(5),
+            "/tmp/tddy-coder-shell.test.pgid",
+        );
 
         assert!(
             !wrapped.contains("kill -TERM --") && !wrapped.contains("kill -KILL --"),
@@ -252,7 +283,7 @@ mod tests {
 
         // Given a one-shot of a command that ends at once, started where TERM cannot end its watchdog
         let deadline = Duration::from_secs(6);
-        let wrapped = bounded("true", deadline);
+        let wrapped = bounded("true", deadline, "/tmp/tddy-coder-shell.test.pgid");
         let mut wrapper = std::process::Command::new("/bin/sh")
             .arg("-c")
             .arg(format!("trap '' TERM; {wrapped}"))

@@ -5,6 +5,7 @@
 //! One that is not running is [`RemoteShellError::Unreachable`], with what the CLI said.
 
 mod one_shot;
+mod remote_group;
 
 use std::fmt;
 use std::path::{Path, PathBuf};
@@ -12,11 +13,13 @@ use std::path::{Path, PathBuf};
 use async_trait::async_trait;
 use tddy_credentials::SecretString;
 
+use crate::coder::one_shot::next_pgid_file;
 use crate::coder::one_shot::one_shot_command;
 use crate::coder::one_shot::read_noting_the_marker;
 use crate::coder::one_shot::stdin_lines;
 use crate::coder::one_shot::strip_start_marker;
 use crate::coder::one_shot::OneShotTimings;
+use crate::coder::remote_group::RemoteGroupGuard;
 use crate::{
     ExecOutput, ExecRequest, InteractiveCommand, InteractiveExit, RemoteShell, RemoteShellError,
     ShellAddress, StreamedExec,
@@ -384,10 +387,24 @@ impl RemoteShell for CoderShell {
     /// an agent that is not connected, a token the deployment refuses — is
     /// [`RemoteShellError::Unreachable`] with what it wrote to stderr.
     async fn exec(&self, request: ExecRequest) -> Result<ExecOutput, RemoteShellError> {
+        self.exec_observed(request, &crate::NoObserver).await
+    }
+
+    /// [`Self::exec`], telling `observer` each line the command wrote while it runs. `coder ssh`
+    /// runs the command in a pty, which merges the command's stderr into its stdout — so the
+    /// lines told are the merged stream's, the command's stdout lines among them. That is
+    /// intended for a pty transport: a caller that needs the two apart streams a streamed
+    /// command ([`Self::exec_streamed`]) has.
+    async fn exec_observed(
+        &self,
+        request: ExecRequest,
+        observer: &dyn crate::ExecObserver,
+    ) -> Result<ExecOutput, RemoteShellError> {
         use tokio::io::AsyncWriteExt as _;
 
         let deadline = request.deadline;
         let lines = request.stdin.as_deref().map(stdin_lines);
+        let pgid_file = next_pgid_file();
         let wrapped = one_shot_command(
             &request.command,
             lines
@@ -395,6 +412,7 @@ impl RemoteShell for CoderShell {
                 .zip(request.stdin.as_ref())
                 .map(|(lines, bytes)| (lines.len(), bytes.len())),
             deadline,
+            &pgid_file,
         );
         let mut child = self
             .command(&wrapped)
@@ -403,12 +421,13 @@ impl RemoteShell for CoderShell {
         let (mut stdin, mut stdout, mut stderr) = Self::take_pipes(&mut child)?;
         let coder_path = self.coder.clone();
         let timings = OneShotTimings::started(child.id());
+        let mut guard = RemoteGroupGuard::new(self.clone(), pgid_file);
         let work = async {
             let marker_arrived = tokio::sync::Notify::new();
             let outputs = timings.await_all(
                 child.wait(),
-                read_noting_the_marker(&mut stdout, &marker_arrived),
-                read_noting_the_marker(&mut stderr, &marker_arrived),
+                read_noting_the_marker(&mut stdout, &marker_arrived, observer),
+                read_noting_the_marker(&mut stderr, &marker_arrived, observer),
             );
             // The lines go only to a command that has turned its pty's echo off, which it has
             // once its marker has arrived; a call that ends without one never sends them.
@@ -437,6 +456,10 @@ impl RemoteShell for CoderShell {
                 command,
             });
         };
+        // The command ended on its own: its process group is gone and the wrapper has removed
+        // the pgid file. A timed-out call stays armed — its guard stops what the watchdog may
+        // be late to.
+        guard.armed = false;
         let status = status.map_err(|error| {
             RemoteShellError::Spawn(format!("{}: {error}", coder_path.display()))
         })?;

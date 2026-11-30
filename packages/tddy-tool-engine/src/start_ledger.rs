@@ -18,7 +18,7 @@
 mod progress_fold;
 mod remote_calls;
 
-pub use remote_calls::{RemoteCallOutcome, RemoteCallRecord, MAX_REMOTE_CALLS};
+pub use remote_calls::{InFlightRemoteCall, RemoteCallOutcome, RemoteCallRecord, MAX_REMOTE_CALLS};
 
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
@@ -103,6 +103,12 @@ pub struct StartLedgerRecord {
     /// record written before the log existed still reads.
     #[serde(default)]
     pub remote_calls: Vec<RemoteCallRecord>,
+    /// The start's remote calls that have begun and not yet ended, oldest first: added by a
+    /// `remote_call_activity` `started`, its `last_stderr` replaced by each `stderr_line`, removed by
+    /// the `remote_call` with the same `call_id`. A start that died mid-call keeps the call here.
+    /// Defaulted, so a record written before it existed still reads.
+    #[serde(default)]
+    pub in_flight_remote_calls: Vec<InFlightRemoteCall>,
     /// The commit the started session's worktree was cut from, set with `session_id`
     /// (`#orchestra` 4/9). Defaulted, so a record written before it existed still reads.
     #[serde(default)]
@@ -320,6 +326,7 @@ where
         updated_at_unix_ms: now_unix_ms(),
         display_name: None,
         remote_calls: Vec::new(),
+        in_flight_remote_calls: Vec::new(),
         base_commit: None,
         base_behind: None,
     };

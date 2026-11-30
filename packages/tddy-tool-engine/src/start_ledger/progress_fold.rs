@@ -1,6 +1,7 @@
 use crate::start_ledger::now_unix_ms;
 use crate::start_ledger::remote_calls::remote_call_record;
 use crate::start_ledger::remote_calls::MAX_REMOTE_CALLS;
+use crate::start_ledger::InFlightRemoteCall;
 use crate::start_ledger::StartCloneProgress;
 use crate::start_ledger::StartLedgerRecord;
 use crate::start_ledger::StartStep;
@@ -26,10 +27,48 @@ pub(super) fn apply_progress(record: &mut StartLedgerRecord, event: StartSession
             true
         }
         Some(Event::RemoteCall(call)) => {
+            // The call's own events named it as it ran; its end takes it off that list.
+            if call.call_id != 0 {
+                record
+                    .in_flight_remote_calls
+                    .retain(|in_flight| in_flight.call_id != call.call_id);
+            }
             record.remote_calls.push(remote_call_record(call));
             if record.remote_calls.len() > MAX_REMOTE_CALLS {
                 let overflow = record.remote_calls.len() - MAX_REMOTE_CALLS;
                 record.remote_calls.drain(..overflow);
+            }
+            record.updated_at_unix_ms = now_unix_ms();
+            true
+        }
+        Some(Event::RemoteCallActivity(activity)) => {
+            use tddy_service::proto::session::start_remote_call_activity::Activity;
+            match &activity.activity {
+                Some(Activity::Started(started)) => {
+                    record.in_flight_remote_calls.push(InFlightRemoteCall {
+                        call_id: activity.call_id,
+                        host: started.host.clone(),
+                        command: tddy_remote_shell::command_head(&started.command),
+                        last_stderr: String::new(),
+                    })
+                }
+                Some(Activity::StderrLine(line)) => {
+                    if let Some(call) = record
+                        .in_flight_remote_calls
+                        .iter_mut()
+                        .find(|call| call.call_id == activity.call_id)
+                    {
+                        call.last_stderr = tddy_remote_shell::tail(
+                            &tddy_remote_shell::scrub_credentials(line),
+                            tddy_remote_shell::STDERR_TAIL_CHARS,
+                        );
+                    }
+                }
+                None => {}
+            }
+            if record.in_flight_remote_calls.len() > MAX_REMOTE_CALLS {
+                let overflow = record.in_flight_remote_calls.len() - MAX_REMOTE_CALLS;
+                record.in_flight_remote_calls.drain(..overflow);
             }
             record.updated_at_unix_ms = now_unix_ms();
             true

@@ -225,7 +225,9 @@ fn what_it_says(event: StartSessionEvent) -> Option<Said> {
         // Which task a start runs as is pinned by `start_cancel_acceptance.rs`.
         StartEvent::Started(_) => None,
         // Remote calls and the cut worktree are pinned by tddy-daemon-rpc's `async_start_acceptance.rs`.
-        StartEvent::RemoteCall(_) | StartEvent::WorktreeReady(_) => None,
+        StartEvent::RemoteCall(_)
+        | StartEvent::RemoteCallActivity(_)
+        | StartEvent::WorktreeReady(_) => None,
     }
 }
 

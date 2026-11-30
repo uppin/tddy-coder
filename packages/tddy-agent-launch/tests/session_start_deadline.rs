@@ -294,3 +294,61 @@ async fn the_starts_progress_still_reaches_the_caller() {
         vec![StartStep::Worktree as i32, StartStep::Worktree as i32]
     );
 }
+
+/// Sets its flag when dropped: whether a start's future was dropped, which is what stops what it
+/// still runs (a dropped Coder call stops its command on the workspace).
+struct DroppedFlag(Arc<AtomicBool>);
+
+impl Drop for DroppedFlag {
+    fn drop(&mut self) {
+        self.0.store(true, Ordering::SeqCst);
+    }
+}
+
+/// A start that begins `step`, holds `flag` and never returns, ignoring its cancel — a worktree step
+/// waiting on a clone.
+async fn a_start_stuck_holding(
+    flag: DroppedFlag,
+    step: StartStep,
+    progress: AttachmentProgressSink,
+) -> Result<(), Status> {
+    let _held = flag;
+    progress.begin_phase(step);
+    std::future::pending().await
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_start_its_caller_cancels_is_dropped_after_the_grace_even_when_its_step_ignores_the_cancel(
+) {
+    // Given a start stuck in its worktree step that never looks at its cancel
+    let (sink, _rx) = a_streaming_sink();
+    let cancel = CancellationToken::new();
+    let dropped = Arc::new(AtomicBool::new(false));
+    let flag = DroppedFlag(dropped.clone());
+
+    // When its caller cancels it (`TaskService.CancelTask`) long before its deadline
+    let canceller = cancel.clone();
+    tokio::spawn(async move {
+        tokio::time::sleep(Duration::from_secs(5)).await;
+        canceller.cancel();
+    });
+    let ended = tokio::time::timeout(
+        Duration::from_secs(5) + GRACE + Duration::from_secs(1),
+        a_start_deadline().run(
+            &sink,
+            &cancel,
+            |progress| a_start_stuck_holding(flag, StartStep::Worktree, progress),
+            nothing_to_undo,
+        ),
+    )
+    .await
+    .expect("a cancelled start was still awaited past its grace");
+
+    // Then it ended CANCELLED, and the stuck start was dropped
+    let status = ended.expect_err("a cancelled start does not succeed");
+    assert_eq!(status.code, Code::Cancelled, "{status:?}");
+    assert!(
+        dropped.load(Ordering::SeqCst),
+        "the stuck start was not dropped"
+    );
+}
