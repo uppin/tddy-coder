@@ -465,11 +465,14 @@ impl SessionNotificationSubscriber for ProjectNotificationLog {
     }
 
     fn wants(&self, notification: &SessionNotification) -> bool {
-        // A trunk commit or a queue move is activity, but kept: its owner's self-watch reads it here.
+        // A trunk commit, a queue move or a PR change is activity, but kept: its owner's self-watch
+        // reads it here.
         notification.kind == SessionNotificationKind::AttentionRequired
             || matches!(
                 notification.source,
-                SessionNotificationSource::TrunkCommit | SessionNotificationSource::WorkQueue
+                SessionNotificationSource::TrunkCommit
+                    | SessionNotificationSource::WorkQueue
+                    | SessionNotificationSource::GithubPr
             )
     }
 

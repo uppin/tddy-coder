@@ -248,7 +248,7 @@ impl OperatorChannel for TelegramDaemonHooks {
                 SessionNotificationSource::TrunkCommit => false,
                 // A queue move is its owner's own activity (`#workqueue` 8/14).
                 SessionNotificationSource::WorkQueue => false,
-                // A PR change is its subscriber's own activity (n21).
+                // A PR change is its subscriber's own activity.
                 SessionNotificationSource::GithubPr => false,
                 SessionNotificationSource::AgentToolCall | SessionNotificationSource::Presenter => {
                     false

@@ -61,6 +61,9 @@ Your tools are the `tddy-tools` MCP server's, and the daemon runs each of them f
 - **Check the base before you start work.** Call `CheckBaseFreshness` and, when the home worktree is behind, `RefreshHome`
   before you start a session. Watch the `trunk_commit` activity, read each trunk commit it reports, and tell the
   affected children when it matters to them.
+- **Hear your PRs without polling GitHub.** Every pull request assigned to one of your work queue's items is watched
+  for you: its changes arrive as your own `github_pr` activity (merged, closed, checks settled, reviewed — and its
+  events never wake you, so wait for them). Read the details you need with the work-queue PR tools, not with a poll.
 - **Ask for what is out of reach.** Reading beyond what your tools reach, and any write, goes through `RequestPathAccess`;
   the operator answers it. Do not look for another way.
 - **Give a session files** with `WriteSessionFile` (see them with `ListSessionFiles`); they are attached when you start

@@ -2,7 +2,7 @@
 //! changes on GitHub — merged, closed, reopened, readied, pushed, its checks settled, reviewed or
 //! commented — so an orchestrator can watch (`github_pr`) instead of polling GitHub itself. The
 //! watcher never polls: it reads a PR only when the inbox announces the PR changed, and only while
-//! someone live subscribes to it (work item n21).
+//! someone live subscribes to it.
 //!
 //! Changeset: docs/dev/1-WIP/2026-11-30-github-pr-activity-events.md
 
@@ -433,4 +433,182 @@ async fn the_watched_repos_are_those_with_a_live_subscriber() {
 #[test]
 fn a_pr_change_is_its_subscribers_own_activity() {
     assert!(SessionNotificationSource::GithubPr.is_a_sessions_own());
+}
+
+#[tokio::test]
+async fn a_pr_event_is_activity_that_wakes_nobody() {
+    // Given a subscriber to PR #42
+    let world = a_world_with(an_open_pr());
+    world.a_live_session_subscribes(ORCHESTRATOR_A, 42).await;
+
+    // When it merges and the inbox announces it
+    world.github_changes(PrSnapshot {
+        state: PrState::Merged,
+        merge_sha: Some("ccccccc3333".to_string()),
+        ..an_open_pr()
+    });
+    world.watcher.on_pr_changed(&acme_app(), 42, 1_000).await;
+
+    // Then the PR events it received are all plain activities — the waker takes none of them
+    let pr_events = world
+        .published
+        .received()
+        .into_iter()
+        .filter(|n| n.source == SessionNotificationSource::GithubPr)
+        .collect::<Vec<_>>();
+    assert!(!pr_events.is_empty());
+    assert!(pr_events
+        .iter()
+        .all(|n| n.kind
+            == tddy_daemon_kernel::session_notification::SessionNotificationKind::Activity));
+}
+
+// ---- the one-day exclusion (operator decision 1) -----------------------------------------------
+
+#[tokio::test]
+async fn a_pr_closed_less_than_a_day_ago_is_still_watched() {
+    // Given a subscriber whose PR closes
+    let world = a_world_with(an_open_pr());
+    world.a_live_session_subscribes(ORCHESTRATOR_A, 42).await;
+    world.github_changes(PrSnapshot {
+        state: PrState::Closed,
+        ..an_open_pr()
+    });
+    world.watcher.on_pr_changed(&acme_app(), 42, 1_000).await;
+
+    // When the day is nearly over and the sweep runs
+    world.watcher.sweep(1_000 + 23 * 60 * 60 * 1_000);
+
+    // Then the PR is still watched: its reopen is heard
+    world.github_changes(an_open_pr());
+    let published = world.watcher.on_pr_changed(&acme_app(), 42, 1_001).await;
+
+    assert_eq!(
+        (published, world.watcher.watched_repos()),
+        (1, vec![acme_app()])
+    );
+}
+
+#[tokio::test]
+async fn a_pr_settled_more_than_a_day_ago_is_dropped_at_the_sweep() {
+    // Given a subscriber whose PR merges
+    let world = a_world_with(an_open_pr());
+    world.a_live_session_subscribes(ORCHESTRATOR_A, 42).await;
+    world.github_changes(PrSnapshot {
+        state: PrState::Merged,
+        merge_sha: Some("ccccccc3333".to_string()),
+        ..an_open_pr()
+    });
+    world.watcher.on_pr_changed(&acme_app(), 42, 1_000).await;
+
+    // When more than a day has passed and the sweep runs
+    world.watcher.sweep(1_000 + 24 * 60 * 60 * 1_000 + 1);
+
+    // Then the PR is no longer watched, and no longer read
+    let reads_before = world.reads();
+    let published = world.watcher.on_pr_changed(&acme_app(), 42, 2_000).await;
+
+    assert_eq!(
+        (
+            published,
+            world.reads() - reads_before,
+            world.watcher.watched_repos()
+        ),
+        (0, 0, vec![])
+    );
+}
+
+#[tokio::test]
+async fn a_pr_reopening_unsets_its_settlement() {
+    // Given a subscriber whose PR closes and then reopens
+    let world = a_world_with(an_open_pr());
+    world.a_live_session_subscribes(ORCHESTRATOR_A, 42).await;
+    world.github_changes(PrSnapshot {
+        state: PrState::Closed,
+        ..an_open_pr()
+    });
+    world.watcher.on_pr_changed(&acme_app(), 42, 1_000).await;
+    world.github_changes(an_open_pr());
+    world.watcher.on_pr_changed(&acme_app(), 42, 2_000).await;
+
+    // When more than a day passes from the close — not from the reopen — and the sweep runs
+    world.watcher.sweep(1_000 + 24 * 60 * 60 * 1_000 + 1);
+
+    // Then the PR is still watched: the reopen un-settled it
+    assert_eq!(world.watcher.watched_repos(), vec![acme_app()]);
+}
+
+// ---- the restart rule (operator decision 3) ----------------------------------------------------
+
+#[tokio::test]
+async fn after_a_restart_the_first_observation_is_a_fresh_baseline() {
+    // Given an inbox holding a PR whose merge happened while the daemon was down
+    let world = a_world_with(PrSnapshot {
+        state: PrState::Merged,
+        merge_sha: Some("ccccccc3333".to_string()),
+        ..an_open_pr()
+    });
+
+    // When a fresh watcher — one that saw nothing before the restart — subscribes and the inbox
+    // announces the row
+    world.a_live_session_subscribes(ORCHESTRATOR_A, 42).await;
+    let published = world.watcher.on_pr_changed(&acme_app(), 42, 1_000).await;
+
+    // Then nothing is replayed: the first observation is the baseline
+    assert_eq!((published, world.pr_activities()), (0, vec![]));
+}
+
+// ---- the assignment hook -----------------------------------------------------------------------
+
+#[tokio::test]
+async fn a_queue_edit_syncs_the_owners_subscriptions() {
+    // Given an inbox holding PR #42 and PR #43, and a subscriber to #42 alone
+    let world = a_world_with(an_open_pr());
+    world.github_changes(PrSnapshot {
+        number: 43,
+        title: "Add logout".to_string(),
+        head_sha: "ddddddd4444".to_string(),
+        ..an_open_pr()
+    });
+    world.a_live_session_subscribes(ORCHESTRATOR_A, 42).await;
+
+    // When the queue's edit assigns #43 and drops #42
+    world
+        .watcher
+        .sync_session("dev", PROJECT, ORCHESTRATOR_A, &acme_app(), &[43])
+        .await;
+
+    // Then the session watches #43 alone: #43's change is heard, #42's is not
+    world.github_changes(PrSnapshot {
+        number: 43,
+        title: "Add logout".to_string(),
+        state: PrState::Merged,
+        merge_sha: Some("eeeeeee5555".to_string()),
+        head_sha: "ddddddd4444".to_string(),
+        checks: Some(ChecksState::Pending),
+        ..an_open_pr()
+    });
+    world.watcher.on_pr_changed(&acme_app(), 43, 1_000).await;
+    world.watcher.on_pr_changed(&acme_app(), 42, 1_000).await;
+
+    assert_eq!(
+        world.pr_activities(),
+        vec![(
+            ORCHESTRATOR_A.to_string(),
+            "acme/app#43 (Add logout): merged as eeeeeee".to_string()
+        )]
+    );
+}
+
+#[tokio::test]
+async fn the_watcher_names_its_watched_prs_and_their_heads() {
+    // Given a subscriber to PR #42, baselined at head aaaaaaa1
+    let world = a_world_with(an_open_pr());
+    world.a_live_session_subscribes(ORCHESTRATOR_A, 42).await;
+
+    // Then the wiring can map a checks announcement at that head to the PR
+    assert_eq!(
+        world.watcher.watched_prs(&acme_app()),
+        vec![(42, "aaaaaaa1111".to_string())]
+    );
 }

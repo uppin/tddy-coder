@@ -66,6 +66,10 @@ pub fn parse_pr_detail(pr: &Value) -> Result<PrDetail, String> {
         base_branch: pointer_text(pr, "/base/ref"),
         head_branch: pointer_text(pr, "/head/ref"),
         head_sha: pointer_text(pr, "/head/sha"),
+        merge_commit_sha: pr
+            .get("merge_commit_sha")
+            .and_then(Value::as_str)
+            .map(str::to_string),
         // `null` while GitHub computes mergeability: kept as `None`, never read as conflicted.
         mergeable: pr.get("mergeable").and_then(Value::as_bool),
         mergeable_state: text(pr, "mergeable_state"),

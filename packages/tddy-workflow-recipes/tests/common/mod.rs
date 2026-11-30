@@ -139,6 +139,7 @@ pub fn a_pr(number: u64, head_branch: &str, base_branch: &str) -> PrDetail {
         base_branch: base_branch.to_string(),
         head_branch: head_branch.to_string(),
         head_sha: format!("sha-{number}"),
+        merge_commit_sha: None,
         mergeable: Some(true),
         mergeable_state: "clean".to_string(),
         additions: 10,

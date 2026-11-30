@@ -85,6 +85,9 @@ pub(crate) struct ProjectHomeHost {
     /// through it (`#workqueue` 6/14).
     pub(crate) pull_requests:
         Arc<dyn tddy_worktree_service::pull_request_view::SessionPullRequests>,
+    /// The PR watcher — a PR assigned to a work item is watched for its queue's owner;
+    /// `None` on a daemon with no GitHub inbox.
+    pub(crate) pr_watcher: Option<Arc<tddy_session_activity::pr_activity::PrWatcher>>,
     /// The vaults a project-home git tool reads a target's GitHub identity from (`#project-home` 7/7).
     pub(crate) credential_vaults: Option<Arc<SessionVaults>>,
     pub(crate) github_cli: GithubCli,
@@ -180,6 +183,7 @@ impl ExecToolRpcHandler {
                 activity: Arc::new(host.activity_service()),
                 work_queue_github: Arc::new(OnceLock::new()),
                 pull_requests: Arc::new(host.clone()),
+                pr_watcher: host.pr_watcher(),
                 session_token_signer: host.session_token_signer(),
                 session_tokens: host.session_tokens(),
                 relay: OnceLock::new(),

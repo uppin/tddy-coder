@@ -120,6 +120,8 @@ pub struct PrDetail {
     pub base_branch: String,
     pub head_branch: String,
     pub head_sha: String,
+    /// The merge commit, once merged — `null` before.
+    pub merge_commit_sha: Option<String>,
     /// GitHub reports `null` while it is still computing mergeability.
     pub mergeable: Option<bool>,
     pub mergeable_state: String,

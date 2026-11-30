@@ -54,18 +54,22 @@ pub enum SessionNotificationSource {
     /// the operator: the drawer, Telegram and the desktop skip it.
     WorkQueue,
     /// The PR watcher — a pull request the session subscribes to changed on GitHub: merged,
-    /// closed, reopened, readied, pushed, its checks settled, reviewed or commented (work item
-    /// n21). The notification's `session_id` is the subscriber, so it is its own activity; `text`
+    /// closed, reopened, readied, pushed, its checks settled, reviewed or commented. The
+    /// notification's `session_id` is the subscriber, so it is its own activity; `text`
     /// is one line naming the PR and the change. Not for the operator.
     GithubPr,
 }
 
 impl SessionNotificationSource {
     /// Whether a notification of this source belongs to one session rather than to the operator: a
-    /// message is its recipient's, a trunk commit its orchestrator's, a queue move its owner's. The
-    /// operator surfaces (the drawer, Telegram, the desktop, `ReadProjectNotifications`) skip it.
+    /// message is its recipient's, a trunk commit its orchestrator's, a queue move its owner's, a
+    /// PR change its subscriber's. The operator surfaces (the drawer, Telegram, the desktop,
+    /// `ReadProjectNotifications`) skip it.
     pub fn is_a_sessions_own(self) -> bool {
-        matches!(self, Self::Message | Self::TrunkCommit | Self::WorkQueue)
+        matches!(
+            self,
+            Self::Message | Self::TrunkCommit | Self::WorkQueue | Self::GithubPr
+        )
     }
 }
 

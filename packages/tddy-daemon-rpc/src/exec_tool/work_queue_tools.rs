@@ -319,6 +319,7 @@ impl ExecToolRpcHandler {
                 .cloned()
                 .unwrap_or_else(|| Arc::new(RealWorkQueueGithubClients)),
             pull_requests: Arc::clone(&self.project_home_host.pull_requests),
+            pr_watcher: self.project_home_host.pr_watcher.clone(),
             caller_session_id: req.session_id.clone(),
             session_token: req.session_token.clone(),
             terminals: self.project_home_host.terminals.clone(),
@@ -368,6 +369,9 @@ pub(super) struct DaemonStackTools {
     github: Arc<dyn WorkQueueGithubClients>,
     /// The inbox and project credentials a queue's status is read through (`#workqueue` 6/14).
     pull_requests: Arc<dyn SessionPullRequests>,
+    /// The PR watcher — a PR assigned to an item is watched for the queue's owner; `None`
+    /// on a host with no GitHub inbox.
+    pr_watcher: Option<Arc<tddy_session_activity::pr_activity::PrWatcher>>,
     caller_session_id: String,
     session_token: String,
     /// The live terminals, which say whether an item's session is running.
@@ -456,10 +460,89 @@ impl WorkQueueToolPort for DaemonStackTools {
             return item_file_ops::run(&env, &files, op).await;
         }
         // The store's locks, git and GitHub are all blocking.
-        tokio::task::spawn_blocking(move || ops::run(&env, &github, op))
+        let pr_sync_due = matches!(
+            &op,
+            WorkQueueOp::AssignPr { .. }
+                | WorkQueueOp::UnassignPr { .. }
+                | WorkQueueOp::DeletePlanned { .. }
+        );
+        let sync_env = env.clone();
+        let outcome = tokio::task::spawn_blocking(move || ops::run(&env, &github, op))
             .await
-            .map_err(|e| format!("the stack operation failed to finish: {e}"))?
+            .map_err(|e| format!("the stack operation failed to finish: {e}"))??;
+        // An edit that changed which PRs the queue's items carry also changes what its owner
+        // watches: the PRs now assigned subscribed, the ones no longer assigned unsubscribed.
+        if pr_sync_due {
+            self.sync_queue_pr_watches(&sync_env).await;
+        }
+        Ok(outcome)
     }
+}
+
+impl DaemonStackTools {
+    /// After an edit changed which PRs the queue's items carry, make the queue owner's PR
+    /// subscriptions match them: every PR now assigned subscribed (its baseline read; a PR whose
+    /// baseline cannot be read is logged and retried at the next edit), every PR no longer
+    /// assigned unsubscribed. Best effort — the queue itself is the source of truth, so a failure
+    /// here changes no answer.
+    async fn sync_queue_pr_watches(&self, env: &OpEnv) {
+        use std::collections::{HashMap, HashSet};
+        use tddy_session_activity::pr_activity::PrRepo;
+
+        let Some(watcher) = &self.pr_watcher else {
+            return;
+        };
+        let Some(owner) = &env.queue_id else {
+            return;
+        };
+        let Ok(stack) = env.stack() else {
+            return;
+        };
+        // The PRs still assigned, grouped by the repository each is on, as its URL names it.
+        let mut assigned: HashMap<PrRepo, Vec<u64>> = HashMap::new();
+        for node in &stack.nodes {
+            let Some(pr) = &node.pr else {
+                continue;
+            };
+            if let Some(repo) = pr_repo_of_url(&pr.url) {
+                assigned.entry(repo).or_default().push(pr.number);
+            }
+        }
+        // Every repository the owner still subscribes to is synced too, so one that lost its
+        // last assigned PR is unsubscribed from it.
+        let repos: HashSet<PrRepo> = assigned
+            .keys()
+            .cloned()
+            .chain(
+                watcher
+                    .subscriptions_of(owner)
+                    .into_iter()
+                    .map(|(repo, _)| repo),
+            )
+            .collect();
+        for repo in repos {
+            let numbers = assigned.get(&repo).cloned().unwrap_or_default();
+            watcher
+                .sync_session(&self.os_user, &env.project_id, owner, &repo, &numbers)
+                .await;
+        }
+    }
+}
+
+/// The repository a pull request's URL (`https://<host>/<owner>/<name>/pull/<n>`) names.
+pub(crate) fn pr_repo_of_url(url: &str) -> Option<tddy_session_activity::pr_activity::PrRepo> {
+    let after_scheme = url.split_once("://")?.1;
+    let mut segments = after_scheme.split('/');
+    let _host = segments.next()?;
+    let owner = segments.next()?;
+    let name = segments.next()?;
+    if owner.is_empty() || name.is_empty() {
+        return None;
+    }
+    Some(tddy_session_activity::pr_activity::PrRepo {
+        owner: owner.to_string(),
+        name: name.to_string(),
+    })
 }
 
 #[cfg(test)]

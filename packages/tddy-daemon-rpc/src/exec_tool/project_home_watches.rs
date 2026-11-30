@@ -204,10 +204,11 @@ impl ProjectHomeWatchPort for DaemonProjectHome {
         if request.wake_when_idle {
             self.refuse_an_agent_that_takes_no_turn(home)?;
         }
-        // The self-watches: the orchestrator's own trunk activity (`#orchestra` 5/9) and its own
-        // work queue's moves (`#workqueue` 8/14).
+        // The self-watches: the orchestrator's own trunk activity (`#orchestra` 5/9), its own
+        // work queue's moves (`#workqueue` 8/14) and its own PR subscriptions' changes.
         let own_trunk_watch = request.kinds == [WatchKind::TrunkCommit.as_str()]
-            || request.kinds == [WatchKind::WorkQueue.as_str()];
+            || request.kinds == [WatchKind::WorkQueue.as_str()]
+            || request.kinds == [WatchKind::GithubPr.as_str()];
         let mut elsewhere: Vec<(String, String)> = Vec::new();
         for session_id in &request.session_ids {
             if own_trunk_watch && session_id == &home.session_id {

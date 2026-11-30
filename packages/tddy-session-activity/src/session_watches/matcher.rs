@@ -32,14 +32,16 @@ pub enum WatchKind {
     /// activity, so a watch may ask for it on its owner's own session — but never for a move the
     /// owner's own agent made.
     WorkQueue,
-    /// A pull request the owner subscribes to changed on GitHub (work item n21). The owner's own
-    /// activity. TODO(n21 green): add to `ALL` and match `GithubPr` records.
+    /// A pull request the owner subscribes to changed on GitHub. The owner's own
+    /// activity: the daemon subscribes a work queue's owner to every PR assigned to one of its
+    /// items, and a change — merged, closed, checks settled, reviewed — is announced to that
+    /// subscriber alone.
     GithubPr,
 }
 
 impl WatchKind {
     /// Every kind, in the order the tools list them.
-    pub const ALL: [WatchKind; 9] = [
+    pub const ALL: [WatchKind; 10] = [
         WatchKind::Question,
         WatchKind::Permission,
         WatchKind::TurnFinished,
@@ -49,6 +51,7 @@ impl WatchKind {
         WatchKind::Message,
         WatchKind::TrunkCommit,
         WatchKind::WorkQueue,
+        WatchKind::GithubPr,
     ];
 
     /// The kind's name, as the tools take it.
@@ -100,8 +103,7 @@ impl WatchKind {
             SessionNotificationSource::Message => Some(Self::Message),
             SessionNotificationSource::TrunkCommit => Some(Self::TrunkCommit),
             SessionNotificationSource::WorkQueue => Some(Self::WorkQueue),
-            // TODO(n21 green): Some(Self::GithubPr).
-            SessionNotificationSource::GithubPr => None,
+            SessionNotificationSource::GithubPr => Some(Self::GithubPr),
         }
     }
 }
@@ -150,6 +152,9 @@ pub(super) fn watch_matches(
     if record.session_id == watch.owner.session_id {
         let own_activity = match record.source {
             SessionNotificationSource::TrunkCommit => true,
+            // A PR change the session subscribes to is its own activity: a self-watch of
+            // kind `github_pr` reads it.
+            SessionNotificationSource::GithubPr => true,
             SessionNotificationSource::WorkQueue => {
                 record.kind == SessionNotificationKind::AttentionRequired
             }
@@ -311,7 +316,7 @@ mod trunk_commit_tests {
 
 #[cfg(test)]
 mod github_pr_tests {
-    //! A PR change is its subscriber's own activity, watched as `github_pr` (work item n21).
+    //! A PR change is its subscriber's own activity, watched as `github_pr`.
     use super::*;
     use crate::session_watches::WatchOwner;
     use tddy_daemon_kernel::session_notification::SessionNotificationKind;

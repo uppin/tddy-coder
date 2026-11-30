@@ -44,13 +44,16 @@ const SHORTEST_STEP_WAIT: Duration = Duration::from_secs(1);
 const START_GRACE: Duration = Duration::from_secs(60);
 
 /// What the host keeps to watch trunks: the watcher, the sessions' liveness, and the inbox the
-/// trunk is read through.
+/// trunk is read through. The same inbox reads the pull requests assigned to work items, watched
+/// by the wiring beside the trunk watcher.
 pub(crate) struct TrunkWatching {
     watcher: Arc<TrunkWatcher>,
     liveness: Arc<HostLiveness>,
     inbox: Arc<GithubInbox>,
     /// Registers how a repository is read, for the trunk watch and for a session's PR view alike.
     source: Arc<HostTrunkSource>,
+    /// The pull requests assigned to work items, watched through the same inbox.
+    pub(crate) pr_wiring: Arc<super::svc_pr_watch_wiring::PrWatchWiring>,
 }
 
 /// The transport that reads each repository, registered as projects are subscribed. A repository
@@ -282,6 +285,11 @@ impl DaemonSessionHost {
         let watcher = Arc::new(TrunkWatcher::new(
             Arc::clone(&source) as Arc<dyn TrunkSource>,
             Arc::clone(&liveness) as Arc<dyn SubscriberLiveness>,
+            Arc::clone(&bus),
+        ));
+        let pr_wiring = Arc::new(super::svc_pr_watch_wiring::PrWatchWiring::new(
+            Arc::clone(&inbox),
+            Arc::clone(&liveness) as Arc<dyn SubscriberLiveness>,
             bus,
         ));
         self.trunk_watching = Some(Arc::new(TrunkWatching {
@@ -289,6 +297,7 @@ impl DaemonSessionHost {
             liveness,
             inbox,
             source,
+            pr_wiring,
         }));
         self
     }
@@ -346,6 +355,7 @@ impl DaemonSessionHost {
                 watching.liveness.forget_expired_starts();
                 let now = tddy_daemon_kernel::now_unix_ms();
                 watching.inbox.step(now).await;
+                watching.pr_wiring.step(now).await;
                 let wait = watching
                     .watcher
                     .step(now)
