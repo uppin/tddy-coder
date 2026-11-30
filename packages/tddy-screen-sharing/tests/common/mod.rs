@@ -46,7 +46,7 @@ use tddy_service::proto::screen_sharing::{
     StartStreamRequest, StartStreamResponse, StopHostStreamRequest,
 };
 use tddy_testing_commons::process_is_alive;
-use tddy_testing_commons::stub_scripts::make_executable;
+use tddy_testing_commons::stub_scripts::write_executable_script;
 use tddy_testing_commons::wait::eventually;
 
 pub const A_SESSION_TOKEN: &str = "a-valid-session-token";
@@ -241,10 +241,12 @@ impl StandInBridge {
         };
         // The pid is written to a temp file and `mv -f`'d into place, so a reader sees a whole pid
         // or none. Each config is appended to the log followed by a newline, so a reader counting
-        // whole lines sees whole configs.
-        std::fs::write(
+        // whole lines sees whole configs. The script itself is written through the child-process
+        // writer: a write fd held in this process could be inherited by a sibling test's forked
+        // child, and Linux would then answer the daemon's exec of the stand-in with `ETXTBSY`.
+        write_executable_script(
             &self.binary,
-            format!(
+            &format!(
                 "#!/bin/sh\n\
                  [ \"$1\" = {WARM_UP_ARGUMENT} ] && exit 0\n\
                  if [ \"$1\" = \"--inspect\" ]; then\n\
@@ -258,9 +260,7 @@ impl StandInBridge {
                  echo >> \"{configs}\"\n\
                  {after_config}"
             ),
-        )
-        .expect("writing the stand-in bridge");
-        make_executable(&self.binary);
+        );
     }
 
     /// The config the daemon wrote to the `nth` bridge it started (0-based), once all of it is in.
@@ -477,19 +477,19 @@ impl StandInX11vnc {
             launch_log: dir.join(X11VNC_LAUNCH_LOG),
             stop_watching: Arc::new(std::sync::atomic::AtomicBool::new(false)),
         };
-        // One `echo` per launch, so a reader sees whole lines.
-        std::fs::write(
+        // One `echo` per launch, so a reader sees whole lines. Written through the child-process
+        // writer — see `StandInBridge` — so a sibling test's forked child can never inherit a
+        // write fd to it and make its exec fail `ETXTBSY`.
+        write_executable_script(
             &x11vnc.binary,
-            format!(
+            &format!(
                 "#!/bin/sh\n\
                  [ \"$1\" = {WARM_UP_ARGUMENT} ] && exit 0\n\
                  echo \"$$ $*\" >> \"{log}\"\n\
                  exec sleep {A_BRIDGE_STAYS_UP_FOR_SECS}\n",
                 log = x11vnc.launch_log.display()
             ),
-        )
-        .expect("writing the stand-in x11vnc");
-        make_executable(&x11vnc.binary);
+        );
         x11vnc.warm_up();
         if behaviour == TheX11vnc::AcceptsConnections {
             x11vnc.listen_for_each_launch();

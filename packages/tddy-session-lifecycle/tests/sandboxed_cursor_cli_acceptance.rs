@@ -18,7 +18,9 @@ use tddy_terminal_rpc::proto::terminal_session::{
     StreamReplayMode, StreamTerminalOutputRequest,
     TerminalSessionService as TerminalSessionServiceTrait,
 };
-use tddy_testing_commons::{a_stub_http_endpoint_answering_ok, process_is_alive};
+use tddy_testing_commons::{
+    a_stub_http_endpoint_answering_ok, process_is_alive, stub_scripts::a_stub_agent_script,
+};
 
 const VALID_TOKEN: &str = "valid-token";
 const TEST_MODEL: &str = "composer-2.5";
@@ -219,38 +221,30 @@ fn register_project(projects_dir: &std::path::Path, repo_path: &std::path::Path)
 const STUB_CHAT_ID: &str = "f8db82db-e154-41d0-ae72-312bdf6d4d80";
 
 /// A stub agent that echoes its argv, and mints [`STUB_CHAT_ID`] when asked for a chat.
+///
+/// Built through `stub_scripts::write_executable_script`, which writes through a child process: a
+/// write fd held in this process could be inherited by a sibling test's forked child (a forked
+/// worker never execs, so it holds it for its whole life), and Linux would then answer the exec
+/// of the stub with `ETXTBSY`. See `stub_script_fork_race.rs` in `tddy-testing-commons`.
 fn write_echo_argv_script(dir: &std::path::Path) -> std::path::PathBuf {
-    let script_path = dir.join("stub_agent.sh");
-    std::fs::write(
-        &script_path,
-        format!(
-            "#!/bin/sh\nif [ \"$1\" = \"create-chat\" ]; then echo \"{STUB_CHAT_ID}\"; exit 0; fi\necho \"ARGV: $@\"\ncat\n"
-        ),
-    )
-    .unwrap();
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        std::fs::set_permissions(&script_path, std::fs::Permissions::from_mode(0o755)).unwrap();
-    }
-    script_path
+    a_stub_agent_script(dir, "stub_agent.sh")
+        .with_prelude(&format!(
+            "if [ \"$1\" = \"create-chat\" ]; then echo \"{STUB_CHAT_ID}\"; exit 0; fi"
+        ))
+        .echoing_argv()
+        .then_reading_stdin()
+        .build()
 }
 
 fn write_echo_argv_and_subagent_env_script(dir: &std::path::Path) -> std::path::PathBuf {
-    let script_path = dir.join("stub_agent_subagent.sh");
-    std::fs::write(
-        &script_path,
-        format!(
-            "#!/bin/sh\nif [ \"$1\" = \"create-chat\" ]; then echo \"{STUB_CHAT_ID}\"; exit 0; fi\necho \"ARGV: $@\"\ntr , \"\\n\" < \"$HOME/.cursor/mcp.json\" | sed \"s/^/MCP: /\"\ncat\n"
-        ),
-    )
-    .unwrap();
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        std::fs::set_permissions(&script_path, std::fs::Permissions::from_mode(0o755)).unwrap();
-    }
-    script_path
+    a_stub_agent_script(dir, "stub_agent_subagent.sh")
+        .with_prelude(&format!(
+            "if [ \"$1\" = \"create-chat\" ]; then echo \"{STUB_CHAT_ID}\"; exit 0; fi"
+        ))
+        .echoing_argv()
+        .then_running(r#"tr , "\n" < "$HOME/.cursor/mcp.json" | sed "s/^/MCP: /""#)
+        .then_reading_stdin()
+        .build()
 }
 
 fn sandbox_cursor_start_request() -> StartSessionRequest {

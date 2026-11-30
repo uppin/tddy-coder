@@ -18,6 +18,11 @@
 //! The readers are probe-shaped (`Result<T, String>`) so they drop straight into
 //! [`crate::wait::eventually_blocking`] / [`crate::wait::eventually`], which turn a missing record
 //! into a message naming what was actually on disk.
+//!
+//! Every script here is also written so that it can be exec'd the moment it exists, whatever the
+//! other threads of the test process are doing: [`write_executable_script`] never holds a write
+//! fd to the script in this process, so a sibling test's `fork` cannot pass one to a child and
+//! make Linux answer the exec with `ETXTBSY`.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -137,12 +142,45 @@ printf '%s\n' "$TDDY_STUB_LINE" >> "{target}"
 
     /// Writes the script and marks it executable, returning its path.
     pub fn build(self) -> PathBuf {
-        std::fs::write(&self.path, &self.body).unwrap_or_else(|e| {
-            panic!("write stub script {}: {e}", self.path.display());
-        });
-        make_executable(&self.path);
+        write_executable_script(&self.path, &self.body);
         self.path
     }
+}
+
+/// Writes `contents` to `path` and marks it executable, without ever holding a write fd to `path`
+/// in this process.
+///
+/// `fork` hands the child every descriptor the forking process has open, and a child that does not
+/// exec — a forked worker keeps running its parent's image — holds them for its whole life. So a
+/// write fd this process holds while a sibling test forks can end up in that sibling's child, and
+/// Linux then answers this process's later `execve` of `path` with `ETXTBSY` ("Text file busy") for
+/// as long as that child lives. Writing through a short-lived `/bin/sh` child that opens the file
+/// itself means no write fd to it ever exists here to inherit. Renaming a fully written temp file
+/// into place does not help: the inherited fd names the inode, not the path.
+pub fn write_executable_script(path: &Path, contents: &str) {
+    use std::io::Write as _;
+    use std::process::{Command, Stdio};
+
+    let mut writer = Command::new("/bin/sh")
+        .arg("-c")
+        .arg("cat > \"$1\"")
+        // `sh`: $0, so the script path stays $1.
+        .arg("sh")
+        .arg(path)
+        .stdin(Stdio::piped())
+        .spawn()
+        .unwrap_or_else(|e| panic!("spawn the writer for {path:?}: {e}"));
+    writer
+        .stdin
+        .take()
+        .expect("the writer's stdin is piped")
+        .write_all(contents.as_bytes())
+        .unwrap_or_else(|e| panic!("feed the writer for {path:?}: {e}"));
+    let status = writer
+        .wait()
+        .unwrap_or_else(|e| panic!("wait for the writer of {path:?}: {e}"));
+    assert!(status.success(), "the writer of {path:?} exited {status}");
+    make_executable(path);
 }
 
 /// Marks `path` executable by everyone (`0o755`).
@@ -236,24 +274,6 @@ mod tests {
         tempfile::tempdir().expect("temp dir")
     }
 
-    /// Held for the whole of any test that writes a stub and then executes it.
-    ///
-    /// `fork` hands the child every descriptor the process has open, and `O_CLOEXEC` only closes
-    /// them at `execve` — so while one test is between forking and exec'ing, its child still holds
-    /// another test's in-flight write handle to *that* test's stub, and Linux answers the second
-    /// test's `execve` with `ETXTBSY`. Which pair loses the race varies per run, which is why this
-    /// suite failed on a different test each time. Serialising the forks removes the overlap
-    /// outright; the whole set runs in well under a second, so there is nothing to reclaim by
-    /// letting them interleave.
-    fn only_one_test_at_a_time_may_fork() -> std::sync::MutexGuard<'static, ()> {
-        static NO_OVERLAPPING_FORKS: std::sync::Mutex<()> = std::sync::Mutex::new(());
-        // A panicking test poisons the lock; taking the value anyway keeps that test the only
-        // failure instead of turning it into a cascade of poison errors.
-        NO_OVERLAPPING_FORKS
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
-    }
-
     fn run(script: &Path, args: &[&str]) {
         let status = Command::new(script)
             .args(args)
@@ -264,7 +284,6 @@ mod tests {
 
     #[test]
     fn a_recording_stub_reports_the_argv_it_was_invoked_with() {
-        let _no_overlapping_forks = only_one_test_at_a_time_may_fork();
         // Given
         let dir = a_temp_dir();
         let argv_file = dir.path().join("argv.txt");
@@ -288,7 +307,6 @@ mod tests {
 
     #[test]
     fn a_recording_stub_leaves_no_temp_file_behind() {
-        let _no_overlapping_forks = only_one_test_at_a_time_may_fork();
         // Given — the temp file is an implementation detail of the atomic write; a reader
         // globbing the directory must not trip over it
         let dir = a_temp_dir();
@@ -311,7 +329,6 @@ mod tests {
 
     #[test]
     fn an_appending_stub_keeps_one_whole_line_per_invocation() {
-        let _no_overlapping_forks = only_one_test_at_a_time_may_fork();
         // Given
         let dir = a_temp_dir();
         let argv_log = dir.path().join("argv.log");
@@ -333,7 +350,6 @@ mod tests {
 
     #[test]
     fn an_appending_stub_writes_each_invocation_in_a_single_append() {
-        let _no_overlapping_forks = only_one_test_at_a_time_may_fork();
         // Given — the property that makes a partially-observed argv impossible. A torn record
         // would show up as more lines than invocations, which is exactly the failure this
         // module exists to prevent.
@@ -354,7 +370,6 @@ mod tests {
 
     #[test]
     fn a_prelude_runs_before_the_argv_is_recorded() {
-        let _no_overlapping_forks = only_one_test_at_a_time_may_fork();
         // Given — a stub that answers a subcommand and exits without recording, the shape the
         // cursor-agent stub needs for `create-chat`
         let dir = a_temp_dir();
