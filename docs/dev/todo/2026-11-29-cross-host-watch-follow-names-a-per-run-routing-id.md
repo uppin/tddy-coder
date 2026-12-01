@@ -21,6 +21,14 @@ The orchestrator-link half of the same shape is closed (a spawn records the dura
 `orchestrator_daemon_instance_id`, and `PeerRouting::classify_*` resolves a recorded durable id
 through `EligibleDaemonSource::routing_instance_id_of`); the follow registration is not.
 
+## Found while touching this code
+
+The `activity` watch kind (2026-11-30, `docs/dev/changesets/2026-11-30-watch-any-activity.md`)
+inherits this gap for its own follows — and makes the loss visible where it was silent: a
+destination that goes unreachable is now reported to the watches that follow its sessions as a
+`host_unreachable` record, counted in their `lost`, so an un-renewed follow's loss is seen instead
+of merely suspected. The gap itself is unchanged.
+
 ## What would close it
 
 Stamp `FollowRequest.follower_daemon_instance_id` with the watcher daemon's **durable** id
