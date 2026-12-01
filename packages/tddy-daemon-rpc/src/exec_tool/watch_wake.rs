@@ -595,4 +595,29 @@ mod tests {
         // Then the trigger wants it, so an idle orchestrator watching its trunk is woken
         assert!(trigger.wants(&trunk_commit));
     }
+
+    #[test]
+    fn a_pr_event_is_never_a_wake_cue() {
+        // Given a PR change, published as its subscriber's own activity — but an activity
+        // that must never wake anyone (operator decision, changeset 2026-11-30)
+        let (trigger, _cues) = WakeTrigger::channel();
+        let pr_event = SessionNotification {
+            session_id: "s-orchestrator".to_string(),
+            os_user: "ada".to_string(),
+            label: "orchestrator".to_string(),
+            kind: SessionNotificationKind::Activity,
+            source: SessionNotificationSource::GithubPr,
+            text: "acme/app#42 (Add login): checks failed: lint".to_string(),
+            agent: None,
+            question: None,
+            ended: None,
+            activity_status: None,
+            at_unix_ms: 1_790_000_000_000,
+            message: None,
+        };
+
+        // Then the trigger does not want it: a PR event is returned by a watch's wait or
+        // monitor, never typed into an idle orchestrator's conversation
+        assert!(!trigger.wants(&pr_event));
+    }
 }

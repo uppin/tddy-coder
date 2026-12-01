@@ -139,9 +139,11 @@ impl WorkQueueRpcHandler {
             url: pr.url,
             head_branch: pr.head_branch,
         };
-        self.edit_links(&call, |queue| {
+        let response = self.edit_links(&call, |queue| {
             item_links::assign_pr(queue, item_id, assigned)
-        })
+        })?;
+        self.sync_queue_pr_watches(&call, &response).await?;
+        Ok(response)
     }
 
     pub(super) async fn unassign_work_item_pr_rpc(
@@ -161,7 +163,61 @@ impl WorkQueueRpcHandler {
             return Ok(Response::new(answered));
         }
         let item_id = required(&req.item_id, "item_id")?;
-        self.edit_links(&call, |queue| item_links::unassign_pr(queue, item_id))
+        let response = self.edit_links(&call, |queue| item_links::unassign_pr(queue, item_id))?;
+        self.sync_queue_pr_watches(&call, &response).await?;
+        Ok(response)
+    }
+
+    /// After an edit changed which PRs the queue's items carry, make the queue owner's PR
+    /// subscriptions match them (the mirror of the work-tool path's sync): every PR now assigned
+    /// subscribed, every PR no longer assigned unsubscribed. Best effort — a refusal is logged,
+    /// the answer stands.
+    async fn sync_queue_pr_watches(
+        &self,
+        call: &LinkCall,
+        response: &Response<WorkItemLinksResponse>,
+    ) -> Result<(), Status> {
+        use std::collections::{HashMap, HashSet};
+        use tddy_session_activity::pr_activity::PrRepo;
+
+        let Some(watcher) = &self.pr_watcher else {
+            return Ok(());
+        };
+        let stack: WorkQueue = serde_json::from_str(&response.get_ref().work_queue_json)
+            .map_err(|e| Status::internal(format!("the edited queue cannot be re-read: {e}")))?;
+        // The PRs still assigned, grouped by the repository each is on, as its URL names it.
+        let mut assigned: HashMap<PrRepo, Vec<u64>> = HashMap::new();
+        for node in &stack.nodes {
+            let Some(pr) = &node.pr else { continue };
+            if let Some(repo) =
+                crate::exec_tool::work_queue_tools::pr_watch_sync::pr_repo_of_url(&pr.url)
+            {
+                assigned.entry(repo).or_default().push(pr.number);
+            }
+        }
+        let repos: HashSet<PrRepo> = assigned
+            .keys()
+            .cloned()
+            .chain(
+                watcher
+                    .subscriptions_of(&call.address.queue_id)
+                    .into_iter()
+                    .map(|(repo, _)| repo),
+            )
+            .collect();
+        for repo in repos {
+            let numbers = assigned.get(&repo).cloned().unwrap_or_default();
+            watcher
+                .sync_session(
+                    &call.os_user,
+                    &call.address.project_id,
+                    &call.address.queue_id,
+                    &repo,
+                    &numbers,
+                )
+                .await;
+        }
+        Ok(())
     }
 
     pub(super) async fn link_work_item_session_rpc(

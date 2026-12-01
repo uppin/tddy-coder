@@ -52,6 +52,9 @@ pub struct WorkQueueRpcHandler {
     /// The host's GitHub inbox and the project credentials it reads a repository with
     /// (`#workqueue` 6/14): PR status, the status stream and an assigned PR are read through it.
     pull_requests: Arc<dyn tddy_worktree_service::pull_request_view::SessionPullRequests>,
+    /// The PR watcher — a PR assigned to a work item is watched for the queue's owner;
+    /// `None` on a host with no GitHub inbox.
+    pr_watcher: Option<Arc<tddy_session_activity::pr_activity::PrWatcher>>,
     /// What an armed schedule's watcher signs its own short-lived tokens with (`#workqueue` 14/14);
     /// `None` on a daemon that signs nothing.
     session_token_signer: Option<tddy_github::SessionTokenSigner>,
@@ -80,6 +83,7 @@ impl WorkQueueRpcHandler {
             peer_routing: host.peer_routing(),
             terminals: host.terminal_sessions(),
             pull_requests: Arc::new(host.clone()),
+            pr_watcher: host.pr_watcher(),
             session_token_signer: host.session_token_signer(),
             notification_bus: host.session_notification_bus(),
             query_branch_lanes: blocking_lane::QueryBranchLanes::new(),

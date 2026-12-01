@@ -76,6 +76,7 @@ fn pr_seven() -> PrDetail {
         base_branch: "main".to_string(),
         head_branch: "feature/alpha/n1".to_string(),
         head_sha: "abc123".to_string(),
+        merge_commit_sha: None,
         mergeable: Some(true),
         mergeable_state: "clean".to_string(),
         additions: 10,

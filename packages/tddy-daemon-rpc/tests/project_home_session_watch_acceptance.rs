@@ -511,22 +511,25 @@ async fn creating_a_watch_is_refused_with_what_to_do() {
 }
 
 #[tokio::test]
-async fn an_orchestrator_may_watch_its_own_trunk_activity_and_nothing_else_of_itself() {
+async fn an_orchestrator_may_watch_its_own_trunk_and_pr_activity_and_nothing_else_of_itself() {
     // Given an orchestrator
     let world = a_world().await;
     let orchestrator = world.orchestrator.clone();
 
-    // When it watches its own session for trunk commits only
-    let answer = world
-        .call_as(
-            &orchestrator,
-            CREATE_SESSION_WATCH,
-            json!({ "session_ids": [orchestrator], "kinds": ["trunk_commit"], "ttl_seconds": AN_HOUR }),
-        )
-        .await;
+    // When it watches its own session for trunk commits only, or for its PR subscriptions
+    // alone
+    for kinds in [["trunk_commit"], ["github_pr"]] {
+        let answer = world
+            .call_as(
+                &orchestrator,
+                CREATE_SESSION_WATCH,
+                json!({ "session_ids": [orchestrator], "kinds": kinds, "ttl_seconds": AN_HOUR }),
+            )
+            .await;
 
-    // Then the watch is created
-    assert!(!answer.is_error, "{}", answer.error_message);
+        // Then the watch is created
+        assert!(!answer.is_error, "{kinds:?}: {}", answer.error_message);
+    }
 
     // And a self-watch of any other kind is still refused
     let refusal = creating_as(

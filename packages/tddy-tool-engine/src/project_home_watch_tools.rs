@@ -28,7 +28,7 @@ pub const CANCEL_SESSION_WATCH: &str = "CancelSessionWatch";
 
 /// The kinds a watch can ask for, as the tools take them — `tddy_session_activity`'s `WatchKind`
 /// names, which a test there holds to this list.
-pub const WATCH_KINDS: [&str; 9] = [
+pub const WATCH_KINDS: [&str; 10] = [
     "question",
     "permission",
     "turn_finished",
@@ -43,6 +43,9 @@ pub const WATCH_KINDS: [&str; 9] = [
     // A move in the owner's own work queue — its own activity, so a watch of its own session may
     // ask for it (`#workqueue` 8/14).
     "work_queue",
+    // A change in a pull request assigned to the owner's queue's items — its own activity, so a
+    // watch of its own session may ask for it. Never a wake.
+    "github_pr",
 ];
 
 /// The longest `ttl_seconds` a watch is created or renewed with: 24 hours.
@@ -126,7 +129,7 @@ pub fn project_home_watch_tool_defs() -> Vec<ToolDef> {
     vec![
         tool_def(
             CREATE_SESSION_WATCH,
-            "Watch sessions of this project you can see, on this host or on any connected host: a question or a permission prompt (with the request_id AnswerSessionQuestion / AnswerSessionPermission take), a finished turn, a wait for input, an agent's notification, or a session ending — each event delivered once and naming the host its session runs on (daemon_instance_id). Wait for them with WaitSessionWatchEvents (or `tddy-tools monitor` under Monitor); otherwise they ride on your next tool answer as `watchEvents`. Name sessions by session_ids (a session on another host is found and followed there), or set started_by_me for every session you started, on any host, or both. Events of another host that host evicted before it could relay them are reported as lost, never dropped silently. Your own session is never watched, except for kind trunk_commit: a new commit on the project's remote trunk (or a force-push rewriting it), which every live orchestrator of the project receives as its own activity. Likewise kind work_queue on your own session: a work item of your queue was moved (reordered or given other parents) by anyone but you. A watch does not interrupt you: only with wake_when_idle is a turn listing its events typed into your conversation while you are idle — set it only when you must be woken and will not be waiting. Answers the watch with its watch_id, wake_when_idle and expires_at_unix_ms.",
+            "Watch sessions of this project you can see, on this host or on any connected host: a question or a permission prompt (with the request_id AnswerSessionQuestion / AnswerSessionPermission take), a finished turn, a wait for input, an agent's notification, or a session ending — each event delivered once and naming the host its session runs on (daemon_instance_id). Wait for them with WaitSessionWatchEvents (or `tddy-tools monitor` under Monitor); otherwise they ride on your next tool answer as `watchEvents`. Name sessions by session_ids (a session on another host is found and followed there), or set started_by_me for every session you started, on any host, or both. Events of another host that host evicted before it could relay them are reported as lost, never dropped silently. Your own session is never watched, except for kind trunk_commit: a new commit on the project's remote trunk (or a force-push rewriting it), which every live orchestrator of the project receives as its own activity. Likewise kind work_queue on your own session: a work item of your queue was moved (reordered or given other parents) by anyone but you. Likewise kind github_pr on your own session: a pull request assigned to one of your work queue's items changed on GitHub — merged, closed, reopened, readied, pushed, its checks settled, reviewed or commented; its events never wake you, a wait returns them. A watch does not interrupt you: only with wake_when_idle is a turn listing its events typed into your conversation while you are idle — set it only when you must be woken and will not be waiting. Answers the watch with its watch_id, wake_when_idle and expires_at_unix_ms.",
             json!({
                 "type": "object",
                 "properties": {

@@ -99,6 +99,7 @@ the read path use the system clock; in the daemon both are the same clock.
 | Consumer | Reads |
 |---|---|
 | Trunk watch (`svc_trunk_watch_wiring.rs`) | `branch_commits` via `InboxTrunkFeed`; steps the inbox in its task |
+| Pull-request watch (`svc_pr_watch_wiring.rs`) | one `subscribe(repo, [Pr, Checks, Comments])` per repository with a watched PR; its announcements are handed to `PrWatcher::on_pr_changed`, whose snapshots are built from the `pr`, `checks_at` and `conversation` rows |
 
 ## Limits
 

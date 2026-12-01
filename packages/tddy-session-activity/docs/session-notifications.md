@@ -259,6 +259,29 @@ and the subscribing caller's GitHub user).
   `SessionNotificationSource::is_a_sessions_own` keeps it — like a message — out of the drawer's
   stream and `ReadProjectNotifications`.
 
+## The pull-request watch (`pr_activity`)
+
+`PrWatcher` watches the pull requests assigned to a work queue's items for that queue's owner. It
+holds no poller: the daemon's `GithubInbox` already reads each repository's events feed, and the
+wiring (`svc_pr_watch_wiring.rs`, beside the trunk watch) keeps one inbox subscription per watched
+repository and hands it each announcement. The watcher reads the PR's snapshot through the
+`PrSnapshotSource` port (the inbox's `pr`, `checks_at` and `conversation` rows, revalidated by
+ETag), diffs it against the last one with `pr_changes`, and publishes each change once per
+subscriber as a `SessionNotificationSource::GithubPr` activity of that subscriber's own session —
+one line, e.g. `acme/app#42 (Add login): checks failed: lint, test`.
+
+- **Subscribing follows assignment.** There is no `watch_pr` tool: the daemon's assignment hooks
+  (`PrWatcher::sync_session`, called after a queue edit on both assignment paths) make a queue
+  owner's subscriptions match the PRs its items carry. A PR's first subscriber reads its baseline,
+  which announces nothing; later ones share it.
+- **A PR leaves the watch one day after it settles** (merged or closed) — until then its
+  subscriber still hears of a reopen or a late review. `PrWatcher::sweep` drops it, together with
+  every subscriber the `SubscriberLiveness` port reports gone.
+- **Where the records go.** The project log keeps `GithubPr` though it is activity; `watch_matches`
+  lets a watch match its owner's own record of this source (kind `github_pr`); the waker takes no
+  PR event — a wait or a monitor returns it, never an injected turn; `is_a_sessions_own` keeps it
+  out of the drawer's stream, Telegram and `ReadProjectNotifications`.
+
 ## Work-queue changes (`work_queue_activity`)
 
 `WorkQueueActivities::publish` (`#workqueue` 8/14, 14/14) publishes one change of one work item —
