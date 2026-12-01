@@ -25,6 +25,7 @@ import { startSessionInitialValues } from "./startSessionInitialValues";
 import { WorkItemChainHealthContext, type ItemChainHealth } from "./WorkItemChainHealth";
 import { LandPropagateContext, LandWaves, useLandPropagate } from "./landPropagate";
 import { WorkItemCommitCountsContext, useWorkQueueCommitCounts } from "./workItemCommitCounts";
+import { WorkItemWorktreeDiskContext, useWorkQueueWorktreeDisk, type ItemWorktreeDisk } from "./workItemWorktreeDisk";
 import { WorkItemLinksContext } from "./workItemLinks";
 import { useWorkItemLinksState } from "./useWorkItemLinksState";
 import { useWorkQueueMutations } from "./useWorkQueueMutations";
@@ -121,6 +122,9 @@ export function WorkQueueView(props: WorkQueueViewProps): React.ReactElement {
 
   const stack = useMemo(() => parseWorkQueue(workQueueJson), [workQueueJson]);
   const commitCounts = useWorkQueueCommitCounts(workQueueClient, sessionToken, address, workQueueJson);
+  // The project's latest cached worktree measurements, streamed from the host the Worktrees
+  // screen reads them from, joined to each item's own session's worktree path.
+  const worktreeDiskByPath = useWorkQueueWorktreeDisk(worktreeClient, sessionToken, address.projectId, workQueueJson);
   const childSessions = useMemo(
     () => workItemSessions(sessions, sessionMetadataBySessionId),
     [sessions, sessionMetadataBySessionId],
@@ -129,6 +133,16 @@ export function WorkQueueView(props: WorkQueueViewProps): React.ReactElement {
     () => hydrateWorkItems(stack.nodes, childSessions, createdBySessionId),
     [stack.nodes, childSessions, createdBySessionId],
   );
+  const worktreeDiskByItem = useMemo(() => {
+    const pathBySession = new Map(sessions.map((session) => [session.sessionId, session.repoPath]));
+    const byItem = new Map<string, ItemWorktreeDisk>();
+    for (const node of nodes) {
+      const path = node.sessionId ? pathBySession.get(node.sessionId) : undefined;
+      const disk = path ? worktreeDiskByPath.get(path) : undefined;
+      if (disk) byItem.set(node.itemId, disk);
+    }
+    return byItem;
+  }, [nodes, sessions, worktreeDiskByPath]);
   // The label the operator chose to filter by (`#workqueue` 7/14); empty shows every item.
   const [labelFilter, setLabelFilter] = useState("");
   const everyLabel = useMemo(
@@ -294,6 +308,7 @@ export function WorkQueueView(props: WorkQueueViewProps): React.ReactElement {
       {loaded && <WorkQueueLiveNotice liveness={liveness} />}
       <WorkItemLinksContext.Provider value={workItemLinks}>
       <WorkItemCommitCountsContext.Provider value={commitCounts}>
+      <WorkItemWorktreeDiskContext.Provider value={worktreeDiskByItem}>
       <WorkItemChainHealthContext.Provider value={chainHealth}>
       <LandPropagateContext.Provider value={landPropagate.canPropagate ? landPropagate.context : null}>
       <WorkItemList
@@ -323,6 +338,7 @@ export function WorkQueueView(props: WorkQueueViewProps): React.ReactElement {
       />
       </LandPropagateContext.Provider>
       </WorkItemChainHealthContext.Provider>
+      </WorkItemWorktreeDiskContext.Provider>
       </WorkItemCommitCountsContext.Provider>
       </WorkItemLinksContext.Provider>
       </>

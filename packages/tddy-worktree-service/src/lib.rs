@@ -9,6 +9,7 @@ pub mod base_freshness;
 pub mod base_sync_cache;
 pub mod branch_intent;
 pub mod branch_owner;
+pub mod filesystem_space;
 pub mod home_worktree;
 pub mod pull_request_view;
 pub use tddy_projects::{project_provision, project_storage};

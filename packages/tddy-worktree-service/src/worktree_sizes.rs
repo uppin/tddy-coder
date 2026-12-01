@@ -24,6 +24,10 @@ pub struct WorktreeSizeState {
     pub status: WorktreeSizeStatus,
     pub disk_bytes: Option<u64>,
     pub calculated_at_unix_ms: Option<i64>,
+    /// The filesystem holding the worktree, measured in the same walk: `None` when it could not be
+    /// measured (a failed `df`, an unreachable target) or has never been measured at all.
+    pub filesystem_free_bytes: Option<u64>,
+    pub filesystem_total_bytes: Option<u64>,
 }
 
 impl WorktreeSizeState {
@@ -32,6 +36,8 @@ impl WorktreeSizeState {
             status: WorktreeSizeStatus::None,
             disk_bytes: None,
             calculated_at_unix_ms: None,
+            filesystem_free_bytes: None,
+            filesystem_total_bytes: None,
         }
     }
 }
@@ -43,6 +49,27 @@ pub struct WorktreeSizeUpdate {
     pub status: WorktreeSizeStatus,
     pub disk_bytes: Option<u64>,
     pub calculated_at_unix_ms: Option<i64>,
+    pub filesystem_free_bytes: Option<u64>,
+    pub filesystem_total_bytes: Option<u64>,
+}
+
+/// One completed size walk: the walked byte count, the filesystem it was measured on (when `df`
+/// answered) and when.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct WorktreeMeasurement {
+    disk_bytes: u64,
+    filesystem: Option<crate::filesystem_space::FilesystemSpace>,
+    calculated_at_unix_ms: i64,
+}
+
+impl WorktreeMeasurement {
+    fn filesystem_free_bytes(&self) -> Option<u64> {
+        self.filesystem.map(|space| space.free_bytes)
+    }
+
+    fn filesystem_total_bytes(&self) -> Option<u64> {
+        self.filesystem.map(|space| space.total_bytes)
+    }
 }
 
 /// One persisted worktree size entry.
@@ -50,6 +77,12 @@ pub struct WorktreeSizeUpdate {
 pub(crate) struct PersistedWorktreeSize {
     disk_bytes: u64,
     calculated_at_unix_ms: i64,
+    /// The filesystem holding the worktree at the last measurement; absent in entries written
+    /// before free space was measured beside the size.
+    #[serde(default)]
+    filesystem_free_bytes: Option<u64>,
+    #[serde(default)]
+    filesystem_total_bytes: Option<u64>,
 }
 
 /// On-disk shape of `{root}/{project}/worktree_sizes.json` (map of worktree path -> size).
@@ -138,6 +171,8 @@ impl WorktreeSizeCalculator {
                 status: WorktreeSizeStatus::Cached,
                 disk_bytes: Some(persisted.disk_bytes),
                 calculated_at_unix_ms: Some(persisted.calculated_at_unix_ms),
+                filesystem_free_bytes: persisted.filesystem_free_bytes,
+                filesystem_total_bytes: persisted.filesystem_total_bytes,
             };
             let mut inner = self.inner.lock().unwrap();
             return inner.states.entry(key).or_insert(state).clone();
@@ -176,6 +211,8 @@ impl WorktreeSizeCalculator {
                     status: WorktreeSizeStatus::Calculating,
                     disk_bytes: None,
                     calculated_at_unix_ms: None,
+                    filesystem_free_bytes: None,
+                    filesystem_total_bytes: None,
                 },
             );
             let update = WorktreeSizeUpdate {
@@ -183,6 +220,8 @@ impl WorktreeSizeCalculator {
                 status: WorktreeSizeStatus::Calculating,
                 disk_bytes: None,
                 calculated_at_unix_ms: None,
+                filesystem_free_bytes: None,
+                filesystem_total_bytes: None,
             };
             let _ = Self::sender_for(&mut inner, project_id).send(update);
         }
@@ -206,8 +245,18 @@ impl WorktreeSizeCalculator {
             };
 
             let sizer_path = path.clone();
-            let bytes = match tokio::task::spawn_blocking(move || sizer(&sizer_path)).await {
-                Ok(bytes) => bytes,
+            let measurement = match tokio::task::spawn_blocking(move || {
+                let disk_bytes = sizer(&sizer_path);
+                let filesystem = crate::filesystem_space::local_filesystem_space(&sizer_path);
+                WorktreeMeasurement {
+                    disk_bytes,
+                    filesystem,
+                    calculated_at_unix_ms: chrono::Utc::now().timestamp_millis(),
+                }
+            })
+            .await
+            {
+                Ok(measurement) => measurement,
                 Err(e) => {
                     warn!(
                         "WorktreeSizeCalculator: size walk for {:?} panicked: {}",
@@ -216,19 +265,10 @@ impl WorktreeSizeCalculator {
                     return;
                 }
             };
-            let calculated_at_unix_ms = chrono::Utc::now().timestamp_millis();
 
             // Persist before publishing `Cached`: a reader that sees the update and opens a fresh
             // calculator over the same root must find the size on disk.
-            persist_worktree_size(
-                &*fs,
-                &root,
-                &persist_lock,
-                &project_id,
-                &path,
-                bytes,
-                calculated_at_unix_ms,
-            );
+            persist_worktree_size(&*fs, &root, &persist_lock, &project_id, &path, measurement);
 
             {
                 let mut guard = inner.lock().unwrap();
@@ -236,23 +276,27 @@ impl WorktreeSizeCalculator {
                     (project_id.clone(), path.clone()),
                     WorktreeSizeState {
                         status: WorktreeSizeStatus::Cached,
-                        disk_bytes: Some(bytes),
-                        calculated_at_unix_ms: Some(calculated_at_unix_ms),
+                        disk_bytes: Some(measurement.disk_bytes),
+                        calculated_at_unix_ms: Some(measurement.calculated_at_unix_ms),
+                        filesystem_free_bytes: measurement.filesystem_free_bytes(),
+                        filesystem_total_bytes: measurement.filesystem_total_bytes(),
                     },
                 );
                 if let Some(sender) = guard.senders.get(&project_id) {
                     let _ = sender.send(WorktreeSizeUpdate {
                         path: path.clone(),
                         status: WorktreeSizeStatus::Cached,
-                        disk_bytes: Some(bytes),
-                        calculated_at_unix_ms: Some(calculated_at_unix_ms),
+                        disk_bytes: Some(measurement.disk_bytes),
+                        calculated_at_unix_ms: Some(measurement.calculated_at_unix_ms),
+                        filesystem_free_bytes: measurement.filesystem_free_bytes(),
+                        filesystem_total_bytes: measurement.filesystem_total_bytes(),
                     });
                 }
             }
 
             debug!(
                 "WorktreeSizeCalculator: cached {:?} = {} bytes",
-                path, bytes
+                path, measurement.disk_bytes
             );
         });
     }
@@ -271,6 +315,8 @@ impl WorktreeSizeCalculator {
                     status: WorktreeSizeStatus::Cached,
                     disk_bytes: Some(persisted.disk_bytes),
                     calculated_at_unix_ms: Some(persisted.calculated_at_unix_ms),
+                    filesystem_free_bytes: persisted.filesystem_free_bytes,
+                    filesystem_total_bytes: persisted.filesystem_total_bytes,
                 },
             );
         }
@@ -290,6 +336,8 @@ impl WorktreeSizeCalculator {
                 status: state.status,
                 disk_bytes: state.disk_bytes,
                 calculated_at_unix_ms: state.calculated_at_unix_ms,
+                filesystem_free_bytes: state.filesystem_free_bytes,
+                filesystem_total_bytes: state.filesystem_total_bytes,
             })
             .collect()
     }
@@ -346,8 +394,7 @@ pub(crate) fn persist_worktree_size(
     persist_lock: &Mutex<()>,
     project_id: &str,
     path: &Path,
-    disk_bytes: u64,
-    calculated_at_unix_ms: i64,
+    measurement: WorktreeMeasurement,
 ) {
     let _guard = persist_lock.lock().unwrap();
     let file = project_sizes_file(root, project_id);
@@ -361,8 +408,10 @@ pub(crate) fn persist_worktree_size(
     cache.sizes.insert(
         worktree_size_key(path),
         PersistedWorktreeSize {
-            disk_bytes,
-            calculated_at_unix_ms,
+            disk_bytes: measurement.disk_bytes,
+            calculated_at_unix_ms: measurement.calculated_at_unix_ms,
+            filesystem_free_bytes: measurement.filesystem_free_bytes(),
+            filesystem_total_bytes: measurement.filesystem_total_bytes(),
         },
     );
     match serde_json::to_string_pretty(&cache) {

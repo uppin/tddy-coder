@@ -330,3 +330,32 @@ async fn calculate_worktree_size_rejects_a_path_not_in_the_worktree_list() {
     // Then the call is refused because the path is not a listed worktree
     assert_eq!(err.code, Code::NotFound);
 }
+
+/// A local worktree's cached row says how much room is left on the filesystem holding it, and
+/// `ListWorktreesForProject` returns the same cached figures.
+#[tokio::test]
+async fn a_cached_local_row_carries_the_free_space_of_its_filesystem() {
+    // Given a project with a secondary worktree
+    let fixture = a_project_with_a_secondary_worktree();
+
+    // When its size is calculated
+    fixture
+        .service
+        .calculate_worktree_size(Request::direct(CalculateWorktreeSizeRequest {
+            session_token: TEST_TOKEN.to_string(),
+            project_id: fixture.project_id.clone(),
+            worktree_path: fixture.secondary_wt.display().to_string(),
+        }))
+        .await
+        .expect("CalculateWorktreeSize");
+    let row = cached_list_row(&fixture.service, &fixture.project_id, "wt-secondary").await;
+
+    // Then the row carries its filesystem's free and total bytes
+    assert_eq!(
+        (
+            row.filesystem_free_bytes > 0,
+            row.filesystem_total_bytes >= row.filesystem_free_bytes,
+        ),
+        (true, true)
+    );
+}

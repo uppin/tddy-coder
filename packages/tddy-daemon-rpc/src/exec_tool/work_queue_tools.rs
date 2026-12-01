@@ -40,6 +40,7 @@ use tddy_tool_engine::work_queue_tools::{
 };
 use tddy_tool_engine::ToolOutcome;
 use tddy_worktree_service::pull_request_view::SessionPullRequests;
+use tddy_worktree_service::worktrees::WorktreeSizeCalculator;
 
 use super::project_home::caller::record_call;
 use super::ExecToolRpcHandler;
@@ -338,6 +339,7 @@ impl ExecToolRpcHandler {
             tddy_data_dir: self.tddy_data_dir.clone(),
             staging_base_dir: self.staging_base_dir.clone(),
             max_attachment_bytes: self.config.max_attachment_bytes,
+            worktree_sizes: Arc::clone(&self.project_home_host.worktree_sizes),
         }
     }
 }
@@ -389,10 +391,14 @@ pub(super) struct DaemonStackTools {
     staging_base_dir: PathBuf,
     /// The host's policy cap a work item file may not exceed.
     max_attachment_bytes: u64,
+    /// The size calculator the Worktrees screen streams from — `work_queue_status` reads each
+    /// item's worktree's latest cached size and free space from it.
+    worktree_sizes: Arc<WorktreeSizeCalculator>,
 }
 
 mod item_file_ops;
 mod queue_legs;
+mod worktree_disk;
 
 #[async_trait]
 impl WorkQueueToolPort for DaemonStackTools {
