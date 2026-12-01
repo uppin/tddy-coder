@@ -160,7 +160,8 @@ async fn calling(host: &FakeWatches, tool: &str, args: Value) -> ToolOutcome {
 
 #[test]
 fn the_watch_tools_are_offered_to_the_project_home_role() {
-    let is_a_watch_tool = |name: &str| name.contains("SessionWatch") || name.contains("SessionWait");
+    let is_a_watch_tool =
+        |name: &str| name.contains("SessionWatch") || name.contains("SessionWait");
     let offered: Vec<String> = project_home_offered_catalog()
         .into_iter()
         .map(|def| def.name)
