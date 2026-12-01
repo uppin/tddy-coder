@@ -479,7 +479,7 @@ async fn the_ports_refusal_is_the_tools_error() {
     );
 }
 
-// ── attaching a session's files (work item n23) ───────────────────────────────────────────
+// ── attaching a session's files ───────────────────────────────────────────
 
 fn attach_source_of(args: serde_json::Value) -> Result<FileSource, String> {
     let mut args = args;

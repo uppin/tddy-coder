@@ -53,6 +53,8 @@ pub(crate) struct StackToolArgs {
     pub(crate) basename: Option<String>,
     pub(crate) artifact_relative_path: Option<String>,
     pub(crate) repo_file_path: Option<String>,
+    pub(crate) upload_relative_path: Option<String>,
+    pub(crate) source_session_id: Option<String>,
 }
 
 /// The state a `work_pr_search` that expressed no preference is run with: the PRs still in play.
@@ -181,25 +183,58 @@ pub(crate) fn work_queue_op_of(
         crate::work_queue_schedule_tools::WORK_QUEUE_SCHEDULES => WorkQueueOp::Schedules,
         crate::work_item_file_tools::WORK_ITEM_ATTACH_FILE => {
             let sources = [
+                args.upload_relative_path.is_some(),
                 args.artifact_relative_path.is_some(),
                 args.repo_file_path.is_some(),
             ];
             let named = sources.into_iter().filter(|named| *named).count();
             if named != 1 {
                 return Err(format!(
-                    "{tool_name}: name exactly one of artifact_relative_path and repo_file_path"
+                    "{tool_name}: name exactly one of upload_relative_path, \
+                     artifact_relative_path and repo_file_path"
                 ));
             }
+            // An empty session id is "the queue owner's own session", exactly as the proto arm
+            // reads it — never a session whose id is the empty string.
+            let source_session_id = args
+                .source_session_id
+                .as_deref()
+                .map(str::trim)
+                .filter(|id| !id.is_empty())
+                .map(str::to_string);
+            if source_session_id.is_some() && args.repo_file_path.is_some() {
+                return Err(format!(
+                    "{tool_name}: source_session_id names no repository file — a repo_file_path \
+                     belongs to the project, not to a session; use upload_relative_path or \
+                     artifact_relative_path with it"
+                ));
+            }
+            let source = if let Some(relative_path) = args.upload_relative_path {
+                super::FileSource::SessionFile {
+                    session_id: source_session_id,
+                    scope: super::SessionFileScope::Upload,
+                    relative_path,
+                }
+            } else if let Some(relative_path) = args.artifact_relative_path {
+                match source_session_id {
+                    Some(session_id) => super::FileSource::SessionFile {
+                        session_id: Some(session_id),
+                        scope: super::SessionFileScope::Artifact,
+                        relative_path,
+                    },
+                    // The owner's own artifacts keep the plain arm, which predates sessions
+                    // lending files and reads the same bytes.
+                    None => super::FileSource::ArtifactRelativePath(relative_path),
+                }
+            } else {
+                super::FileSource::RepoFilePath(
+                    args.repo_file_path.expect("exactly one source is named"),
+                )
+            };
             WorkQueueOp::AttachFile {
                 item_id: required(tool_name, args.item_id, "item_id")?,
                 basename: required(tool_name, args.basename, "basename")?,
-                source: if let Some(path) = args.artifact_relative_path {
-                    super::FileSource::ArtifactRelativePath(path)
-                } else {
-                    super::FileSource::RepoFilePath(
-                        args.repo_file_path.expect("exactly one source is named"),
-                    )
-                },
+                source,
             }
         }
         crate::work_item_file_tools::WORK_ITEM_DETACH_FILE => WorkQueueOp::DetachFile {

@@ -220,9 +220,44 @@ impl WorkQueueRpcHandler {
                 )
                 .await
             }
-            Some(Origin::SessionFile(_)) => Err(Status::unimplemented(
-                "attaching a session's file is not implemented yet (work item n23, red phase)",
-            )),
+            Some(Origin::SessionFile(session_file)) => {
+                let scope = super::session_file_source::scope_of_host_document(
+                    HostDocumentScope::try_from(session_file.scope).map_err(|_| {
+                        Status::invalid_argument("scope is not a HostDocumentScope")
+                    })?,
+                )
+                .ok_or_else(|| {
+                    Status::invalid_argument(
+                        "scope must be SESSION_UPLOAD or SESSION_ARTIFACT; a work item file reads \
+                         no other session root",
+                    )
+                })?;
+                // The gate is permission-shaped: either the session lends its file, or it is not
+                // the queue's to read.
+                let (scope, session_id) = super::session_file_source::session_file_read_of(
+                    &call.os_user,
+                    &self.tddy_data_dir,
+                    &call.address.project_id,
+                    &call.address.queue_id,
+                    Some(&session_file.session_id),
+                    scope,
+                )
+                .map_err(Status::permission_denied)?;
+                // The bytes are read where the session lives, and a session-file ref names no
+                // peer: the gate just established the session is on this host.
+                self.read_host_document_bytes(
+                    call,
+                    session_token,
+                    ReadRef {
+                        scope,
+                        ref_daemon: "",
+                        session_id: &session_id,
+                        project_id: "",
+                        relative_path: &session_file.relative_path,
+                    },
+                )
+                .await
+            }
             None => Err(Status::invalid_argument(
                 "source must name a staged upload, a session artifact or a repo file",
             )),

@@ -15,6 +15,7 @@ mod pr_status;
 mod project_stacks;
 mod pull_base_rpc;
 mod repoint_rpc;
+pub(crate) mod session_file_source;
 mod warn_gate;
 #[cfg(test)]
 mod warn_gate_unit_tests;

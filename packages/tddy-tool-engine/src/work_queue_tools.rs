@@ -286,7 +286,7 @@ pub enum FileSource {
     ArtifactRelativePath(String),
     /// A path inside the project's main repository.
     RepoFilePath(String),
-    /// A file of one session of the queue's project on the queue-owner host (work item n23).
+    /// A file of one session of the queue's project on the queue-owner host.
     SessionFile {
         /// The session whose file it is; `None` is the queue owner's own session.
         session_id: Option<String>,

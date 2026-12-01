@@ -1,5 +1,5 @@
 //! Acceptance: a work item attach names a session's file — the queue owner's uploads, or the
-//! uploads and artifacts of another session of the same project (work item n23).
+//! uploads and artifacts of another session of the same project.
 //!
 //! Changeset: `docs/dev/1-WIP/2026-11-30-work-item-attach-session-files.md`
 //!

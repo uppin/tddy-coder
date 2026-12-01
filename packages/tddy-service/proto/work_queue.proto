@@ -663,7 +663,7 @@ message WorkQueueFileSource {
     string repo_file_path = 3;
     // A file of one session of the queue's project on the queue-owning host — its uploads
     // ("<upload_id>/<file_name>") or its artifacts. Added so an orchestrator can hand a child the
-    // files a user uploaded to the orchestrator's own session (work item n23).
+    // files a user uploaded to the orchestrator's own session.
     WorkQueueSessionFileRef session_file = 4;
   }
 }

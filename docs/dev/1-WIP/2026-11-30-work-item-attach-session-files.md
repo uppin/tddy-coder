@@ -1,6 +1,6 @@
 # 2026-11-30 — Attach a session's uploads (and other session files) to a work item
 
-**Type:** Feature · **Work item:** n23 (queue `01a20f10-4a30-7df1-8c63-d12aec760d68`) · **Status:** red
+**Type:** Feature · **Status:** implemented (green in progress)
 
 ## Problem (State A)
 
@@ -43,8 +43,8 @@ refused here; cross-host sessions (the named session must live on the queue-owni
 - Proto message + oneof arm above.
 - `FileSource::SessionFile { session_id, scope, relative_path }` and `SessionFileScope { Upload,
   Artifact }` in `tddy_tool_engine::work_queue_tools`.
-- Both daemon arms return a "not implemented yet (n23, red phase)" refusal (`UNIMPLEMENTED` on the
-  RPC).
+- Both daemon arms returned a "not implemented yet" refusal (`UNIMPLEMENTED` on the RPC); replaced
+  by the implementation in green.
 
 ## Failing tests (12 red + 1 guard)
 
@@ -59,10 +59,11 @@ Run: `./dev cargo test -p tddy-daemon-rpc --test work_item_session_files_rpc_acc
 
 ## Open questions
 
-1. **Which sessions may lend files?** Planned: any session of the queue's project on the owner host
-   (same OS user by construction). Narrower alternative: only the owner and sessions started for /
-   linked to one of the queue's items. Same-project matches the repo arm's trust level.
+1. **Which sessions may lend files?** **Resolved as planned (2026-12-01):** any session of the
+   queue's project on the owner host (same OS user by construction) — the same trust level the repo
+   arm has. Implemented in `tddy-daemon-rpc` `work_queue/session_file_source.rs`, the one gate both
+   the RPC and the agent tool run.
 2. **Remote-target sessions** (Coder targets) keep uploads on another host — out of scope here;
    follow-up if wanted.
-3. **`#unbundle` residual-methods tripwire** — no new RPC is added (a oneof arm only), so it should
-   not trip; confirm in green.
+3. **Unbundle residual tripwire** — confirmed in green: no service method is added (a oneof arm on
+   `WorkQueueFileSource` only), so the `unbundle_service_split` list is untouched.

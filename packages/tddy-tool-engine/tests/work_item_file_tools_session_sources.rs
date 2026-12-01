@@ -1,5 +1,5 @@
-//! `work_item_attach_file` names a session's uploads (and another session's files) as a source —
-//! work item n23. Changeset: `docs/dev/1-WIP/2026-11-30-work-item-attach-session-files.md`.
+//! `work_item_attach_file` names a session's uploads (and another session's files) as a source.
+//! Changeset: `docs/dev/1-WIP/2026-11-30-work-item-attach-session-files.md`.
 
 use pretty_assertions::assert_eq;
 use serde_json::Value;
