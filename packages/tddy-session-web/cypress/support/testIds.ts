@@ -1168,6 +1168,15 @@ export const prStackStartWarning = (itemId: string) => `work-item-start-warning-
 export const prStackStartSessionBlockedIcon = (itemId: string) =>
   `work-item-start-session-blocked-icon-${itemId}`;
 
+/** `[data-testid="work-item-start-waiting-<itemId>"]` — the small trigger beside a waiting node's plain
+ *  Start button; a node whose only blocker is its parent's missing branch waits rather than alarms (D44) */
+export const prStackStartWaitingTrigger = (itemId: string) => `work-item-start-waiting-${itemId}`;
+
+/** `[data-testid="work-item-start-waiting-popover-<itemId>"]` — the popover naming the parent a waiting
+ *  node waits on (D44) */
+export const prStackStartWaitingPopover = (itemId: string) =>
+  `work-item-start-waiting-popover-${itemId}`;
+
 /** `[data-testid="work-item-repoint-error-<itemId>"]` — the daemon's reason for refusing a repoint. The
  *  RPC can reject (a stale target names no acceptable base), so failing silently would leave the row
  *  looking untouched with no explanation — the dead end this feature exists to remove */

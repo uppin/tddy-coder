@@ -1,7 +1,7 @@
 import React from "react";
 import { PropagateControl } from "./landPropagate";
-import { ChevronDown, ChevronRight, MonitorPlay, Play, TriangleAlert } from "lucide-react";
-import { Button } from "tddy-ui-web";
+import { ChevronDown, ChevronRight, Hourglass, MonitorPlay, Play, TriangleAlert } from "lucide-react";
+import { Button, Popover, PopoverContent, PopoverTrigger } from "tddy-ui-web";
 import type { BranchResolution } from "tddy-client-web/gen/work_queue_pb";
 import { baseSyncView, canPullFromBase } from "./baseSyncStatus";
 import { isNodeOrphaned } from "./isNodeOrphaned";
@@ -213,7 +213,15 @@ export function WorkItemRow({
   // The blockers advise a Start-session button that still works, so they are silent for a node that
   // has already been spawned: its child exists, and nothing about a base it will never be created
   // from is news.
-  const isBlocked = !isSpawned && blockers.length > 0;
+  // Waiting on a parent that has not created its branch yet is the normal state of a planned child,
+  // not a dead end (D22/D42 amendment): it gets no warning colour, no alarm footer, and no blocked
+  // icon — only a small trigger beside Start that explains the wait. Every other blocker kind keeps
+  // the alarm.
+  const waitingOn = !isSpawned && blockers.every((blocker) => blocker.kind === "parent-has-no-branch")
+    ? blockers.map((blocker) => blocker.kind === "parent-has-no-branch" ? blocker.parentTitle : "")
+      .filter(Boolean)
+    : [];
+  const isBlocked = !isSpawned && blockers.length > 0 && waitingOn.length === 0;
   // The same reasons as the warning, on the button itself, so hovering the control answers why it is
   // marked before it is pressed.
   const blockerSummary = blockers.map((b) => b.message).join("; ");
@@ -270,8 +278,9 @@ export function WorkItemRow({
           data-testid={`work-item-toggle-${node.itemId}`}
           aria-expanded={expanded}
           aria-controls={detailsId}
+          title={node.title}
           onClick={() => onToggleExpanded?.(node.itemId)}
-          className="flex min-w-[4rem] flex-1 basis-[4rem] items-center gap-1 text-left"
+          className="flex min-w-[120px] flex-[1_1_120px] items-center gap-1 text-left"
         >
           {expanded ? (
             <ChevronDown className="h-3.5 w-3.5 flex-shrink-0 text-muted-foreground" />
@@ -293,6 +302,7 @@ export function WorkItemRow({
         <WorkItemStatusControl
           itemId={node.itemId}
           status={node.internalStatus}
+          started={Boolean(node.branch)}
           onSetStatus={onSetStatus}
         />
         <WorkItemCommitCounts itemId={node.itemId} />
@@ -316,6 +326,30 @@ export function WorkItemRow({
           node={node}
           pr={foundPr ? { number: foundPr.number, url: foundPr.url, state: foundPr.state } : undefined}
         />
+        {/* Waiting on a parent's branch is the normal state of a planned child, not an alarm — the
+            wait is explained beside Start in a popover that opens on click and closes on Escape,
+            outside click or a second click. Anchored under its own trigger, clear of the row's
+            title. */}
+        {waitingOn.length > 0 && (
+          <Popover>
+            <PopoverTrigger asChild>
+              <button
+                type="button"
+                data-testid={`work-item-start-waiting-${node.itemId}`}
+                aria-label={`Waiting on ${waitingOn.join(", ")} to create its branch`}
+                title={`Waiting on ${waitingOn.join(", ")} to create its branch`}
+                className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-md border border-border bg-background text-muted-foreground hover:bg-muted"
+              >
+                <Hourglass className="h-3.5 w-3.5" />
+              </button>
+            </PopoverTrigger>
+            <PopoverContent data-testid={`work-item-start-waiting-popover-${node.itemId}`} side="bottom">
+              {waitingOn.length === 1
+                ? `waits on ${waitingOn[0]} to create its branch`
+                : `waits on ${waitingOn.join(", ")} to create their branches`}
+            </PopoverContent>
+          </Popover>
+        )}
         {/* One CTA slot, two occupants: the live child's status chip, or the Start-session button —
             marked when blocked rather than replaced or disabled, since it is the control that
             recovers a node the blockers may only *believe* is unstartable. */}

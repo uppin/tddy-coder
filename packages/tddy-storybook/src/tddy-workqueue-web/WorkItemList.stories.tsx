@@ -366,3 +366,46 @@ export const LifecycleStatuses: Story = {
     />
   ),
 };
+
+const SHARED_PREFIX_PARENT = "fix(remote-shell): a start's in-flight remote calls are visible";
+const SHARED_PREFIX_CHILD = "fix(remote-shell): a dead start kills its remote process group";
+const ATTACHED_FILE = { basename: "Screenshot.png", sizeBytes: 1024 };
+
+const READABILITY_NODES: WorkItem[] = [
+  item("r1", "fix(accounts): an expired GitHub sign-in shows a badge", {
+    branch: "fix/accounts",
+    internalStatus: READY_TO_MERGE,
+    displayOrder: 0,
+  }),
+  item("r2", SHARED_PREFIX_PARENT, { files: [ATTACHED_FILE], displayOrder: 1 }),
+  item("r3", SHARED_PREFIX_CHILD, { parents: ["r2"], files: [ATTACHED_FILE], branchSuggestion: "fix/r3", displayOrder: 2 }),
+];
+
+const READABILITY_RESOLUTIONS = {
+  "fix/accounts": { pr: UNAVAILABLE_PR, baseSync: { baseBranch: "origin/master", behindCount: 0, hasConflicts: false, unavailable: false } },
+  "fix/r3": { pr: UNAVAILABLE_PR },
+} as never;
+
+/**
+ * The operator's 2026-11-30 screenshot at the sidebar's narrowest width (380px): titles sharing a
+ * prefix stay readable (full title on hover), each status menu states the derived status in words
+ * ("ready to merge", "not started"), the paperclip and the `?` sit side by side without overlapping,
+ * and the unstarted child of an unstarted parent shows its plain Start — no Repoint, no alarm — with
+ * the wait explained in a popover that closes. The stack bracket still spans both rows.
+ */
+export const ReadableRowsOnAnUnstartedChain: Story = {
+  render: () => (
+    <div style={{ width: 380 }}>
+      <WorkItemList
+        nodes={READABILITY_NODES}
+        onStartSession={() => undefined}
+        startingNodeId={null}
+        branchResolutionByBranch={READABILITY_RESOLUTIONS}
+        defaultBranch="origin/master"
+        onRepoint={() => undefined}
+        onSetStatus={() => undefined}
+        connectors={[{ kind: "line", from: "r2", to: "r3" }]}
+      />
+    </div>
+  ),
+};

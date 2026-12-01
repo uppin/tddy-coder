@@ -16,6 +16,11 @@ export interface WorkItemStatusControlProps {
   itemId: string;
   /** The item's current status, or null when derivation speaks for it. */
   status: { kind: string; note: string | null } | null;
+  /**
+   * True when the item owns a branch — the line between "not started" (no branch, no status) and
+   * "derived" (a branch whose reading the queue derives).
+   */
+  started?: boolean;
   /** Set the named status (a `blocked` one carries its reason), or clear it with kind `derived`. */
   onSetStatus?: (itemId: string, kind: string, note?: string) => void;
 }
@@ -31,11 +36,21 @@ export interface WorkItemStatusControlProps {
 export function WorkItemStatusControl({
   itemId,
   status,
+  started = false,
   onSetStatus,
 }: WorkItemStatusControlProps) {
   // The kind the menu currently shows. An explicit status that is one of the settable kinds is
-  // shown as chosen; anything else (a derived status, no status) shows the blank entry.
+  // shown as chosen; anything else (a derived status, no status) shows the queue's current reading
+  // in words — never blank.
   const current = status && SETTABLE_KINDS.includes(status.kind as never) ? status.kind : "";
+  // The words the menu's resting entry reads: a derived status in words ("ready to merge",
+  // "needs repoint"), "not started" for an item with neither branch nor status, "derived"
+  // otherwise — the queue's own reading, whatever it is.
+  const currentReading = status && !SETTABLE_KINDS.includes(status.kind as never)
+    ? status.kind.replace(/-/g, " ")
+    : status || started
+      ? "derived"
+      : "not started";
   const [chosen, setChosen] = useState<string>(current);
   const [note, setNote] = useState<string>("");
   const effective = chosen === "" ? current : chosen;
@@ -59,7 +74,7 @@ export function WorkItemStatusControl({
         aria-label={`Status of ${itemId}`}
         className="h-6 min-w-0 max-w-24 flex-shrink rounded border border-border bg-background px-1 text-xs"
       >
-        <option value=""></option>
+        <option value="">{currentReading}</option>
         {SETTABLE_KINDS.map((kind) => (
           <option key={kind} value={kind}>
             {KIND_LABELS[kind] ?? kind}
