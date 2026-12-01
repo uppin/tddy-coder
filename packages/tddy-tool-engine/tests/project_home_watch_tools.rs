@@ -160,10 +160,11 @@ async fn calling(host: &FakeWatches, tool: &str, args: Value) -> ToolOutcome {
 
 #[test]
 fn the_watch_tools_are_offered_to_the_project_home_role() {
+    let is_a_watch_tool = |name: &str| name.contains("SessionWatch") || name.contains("SessionWait");
     let offered: Vec<String> = project_home_offered_catalog()
         .into_iter()
         .map(|def| def.name)
-        .filter(|name| name.contains("SessionWatch"))
+        .filter(|name| is_a_watch_tool(name))
         .collect();
     assert_eq!(
         offered,
@@ -171,6 +172,7 @@ fn the_watch_tools_are_offered_to_the_project_home_role() {
             .into_iter()
             .chain(project_home_watch_stream_tool_defs())
             .map(|def| def.name)
+            .filter(|name| is_a_watch_tool(name))
             .collect::<Vec<_>>()
     );
 }
