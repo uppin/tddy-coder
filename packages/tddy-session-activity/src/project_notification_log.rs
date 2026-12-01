@@ -98,6 +98,10 @@ pub struct ProjectNotificationRecord {
     /// What one session sent another, for a `message` record (`#activity-wake` 5/5); `None` for
     /// every other source.
     pub message: Option<SessionMessage>,
+    /// The tool call that ended, for an `AgentToolCall` record published while a watch asks for
+    /// `activity` on its session; `None` for every other source, and for a record written before
+    /// records carried it.
+    pub activity: Option<tddy_core::agent_activity::ActivityItemNotice>,
     pub at_unix_ms: u64,
     /// The orchestrator that started the session — the `orchestrator_session_id` its changeset
     /// names when the record is appended — or `None` for a session no orchestrator started
@@ -176,10 +180,12 @@ struct Held {
 impl Held {
     fn visible_to(&self, scope: &ProjectNotificationScope) -> bool {
         // A message, a trunk commit or a queue move is one session's own, read through its watches — never an
-        // operator notification (`#activity-wake` 5/5, `#orchestra` 5/9).
+        // operator notification (`#activity-wake` 5/5, `#orchestra` 5/9). A tool call's end is its
+        // session's own the same way: a watch reads it here, an operator notification never lists it.
         self.os_user == scope.os_user
             && self.record.relay_lost == 0
             && !self.record.source.is_a_sessions_own()
+            && self.record.source != SessionNotificationSource::AgentToolCall
             && self.record.session_id != scope.exclude_session_id
             && scope.started_by.as_ref().is_none_or(|orchestrator| {
                 self.record.orchestrator_session_id.as_ref() == Some(orchestrator)
@@ -466,7 +472,8 @@ impl SessionNotificationSubscriber for ProjectNotificationLog {
 
     fn wants(&self, notification: &SessionNotification) -> bool {
         // A trunk commit, a queue move or a PR change is activity, but kept: its owner's self-watch
-        // reads it here.
+        // reads it here. So is a tool call's end while a watch asks for `activity` on its session
+        // — the only tool-call notification a log records, and only while something watches.
         notification.kind == SessionNotificationKind::AttentionRequired
             || matches!(
                 notification.source,
@@ -474,6 +481,8 @@ impl SessionNotificationSubscriber for ProjectNotificationLog {
                     | SessionNotificationSource::WorkQueue
                     | SessionNotificationSource::GithubPr
             )
+            || (notification.source == SessionNotificationSource::AgentToolCall
+                && notification.activity.is_some())
     }
 
     async fn deliver(&self, notification: &SessionNotification) -> anyhow::Result<()> {
@@ -507,6 +516,7 @@ impl SessionNotificationSubscriber for ProjectNotificationLog {
                     ended: notification.ended.clone(),
                     activity_status: notification.activity_status.clone(),
                     message: notification.message.clone(),
+                    activity: notification.activity.clone(),
                     at_unix_ms: notification.at_unix_ms,
                     orchestrator_session_id: orchestrator.clone(),
                     daemon_instance_id: None,

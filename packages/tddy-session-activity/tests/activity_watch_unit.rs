@@ -1,5 +1,6 @@
-//! The `activity` watch kind: a session's tool calls as watch events, each made from its activity
-//! row with input and output cut to size, and the optional filter that narrows them.
+//! The `activity` watch kind: a session's tool calls as watch events — one event per call, when
+//! the call ends — each made from its activity row with input and output cut to size, and the
+//! optional filter that narrows them.
 //!
 //! Feature: docs/ft/daemon/project-concept.md#watching-sessions
 
@@ -19,11 +20,11 @@ fn a_call(tool_name: &str, input: serde_json::Value) -> AgentActivityRecord {
         call_id: "call-1".to_string(),
         tool_name: tool_name.to_string(),
         input,
-        status: "running".to_string(),
+        status: "completed".to_string(),
         result: serde_json::Value::Null,
         error_message: String::new(),
         started_unix_ms: 1_790_000_000_000,
-        completed_unix_ms: 0,
+        completed_unix_ms: 1_790_000_001_000,
         source: "hook".to_string(),
         head_commit: String::new(),
         activity_seq: 0,
@@ -55,7 +56,8 @@ fn an_edit_of(path: &str) -> AgentActivityRecord {
 }
 
 fn notice(record: AgentActivityRecord) -> ActivityItemNotice {
-    ActivityItemNotice::of_record(&record)
+    // Only a call that has ended is reported: every record the tests hand here is terminal.
+    ActivityItemNotice::of_record(&record).expect("the record is a call's end")
 }
 
 fn a_filter() -> ActivityFilter {
@@ -73,13 +75,12 @@ fn activity_is_a_watch_kind_the_tools_take_by_name() {
 // ── the notice ───────────────────────────────────────────────────────────────────────────────
 
 #[test]
-fn a_running_shell_call_is_reported_with_its_command_and_no_output() {
-    let item = notice(a_shell_call("cargo test -p tddy-session-activity"));
+fn a_call_that_has_not_ended_reports_no_event() {
+    let mut running = a_call("Bash", json!({ "command": "cargo test" }));
+    running.status = "running".to_string();
+    running.completed_unix_ms = 0;
 
-    assert_eq!(item.tool_name, "Bash");
-    assert_eq!(item.status, ActivityStatus::Running);
-    assert_eq!(item.input, "cargo test -p tddy-session-activity");
-    assert_eq!(item.output, "");
+    assert_eq!(ActivityItemNotice::of_record(&running), None);
 }
 
 #[test]
@@ -91,6 +92,17 @@ fn a_completed_call_carries_its_result_as_text() {
 
     assert_eq!(item.status, ActivityStatus::Completed);
     assert_eq!(item.output, "REPORT: done\n");
+}
+
+#[test]
+fn a_completed_call_carries_its_command_as_input() {
+    let item = notice(completed_with(
+        a_shell_call("cargo test -p tddy-session-activity"),
+        json!(""),
+    ));
+
+    assert_eq!(item.tool_name, "Bash");
+    assert_eq!(item.input, "cargo test -p tddy-session-activity");
 }
 
 #[test]
@@ -165,7 +177,7 @@ fn a_status_filter_matches_only_calls_in_that_status() {
     };
 
     assert!(filter.matches(&notice(failed_with(a_shell_call("false"), "exit 1"))));
-    assert!(!filter.matches(&notice(a_shell_call("false"))));
+    assert!(!filter.matches(&notice(completed_with(a_shell_call("false"), json!("")))));
 }
 
 #[test]
@@ -217,13 +229,14 @@ fn every_field_of_a_filter_must_match() {
         statuses: vec![ActivityStatus::Completed],
         text: Some("^REPORT:".to_string()),
         paths: Vec::new(),
+        ..a_filter()
     };
 
     let report = completed_with(a_shell_call("./r"), json!("REPORT: ok"));
-    let running = a_shell_call("echo REPORT: ok");
+    let errored = failed_with(a_shell_call("./r"), "exit 1");
 
     assert!(filter.matches(&notice(report)));
-    assert!(!filter.matches(&notice(running)));
+    assert!(!filter.matches(&notice(errored)));
 }
 
 #[test]
@@ -243,13 +256,10 @@ fn a_filter_whose_text_is_not_a_regular_expression_is_refused() {
 #[test]
 fn statuses_are_named_as_the_tools_take_them() {
     assert_eq!(
-        ActivityStatus::parse("running"),
-        Some(ActivityStatus::Running)
-    );
-    assert_eq!(
         ActivityStatus::parse("completed"),
         Some(ActivityStatus::Completed)
     );
     assert_eq!(ActivityStatus::parse("error"), Some(ActivityStatus::Error));
+    assert_eq!(ActivityStatus::parse("running"), None);
     assert_eq!(ActivityStatus::parse("done"), None);
 }

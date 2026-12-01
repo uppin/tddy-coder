@@ -1,4 +1,5 @@
 use crate::session_notifications::SessionNotificationBus;
+use async_trait::async_trait;
 use std::path::PathBuf;
 use std::sync::Arc;
 use tddy_daemon_kernel::AgentActivityHub;
@@ -112,6 +113,19 @@ impl SessionDeltaStores for NoSessionDeltaStores {
     }
 }
 
+/// Whether something on this host asks for a session's `activity` events.
+///
+/// A port rather than a rule this crate applies, because the askers are the host's session watches
+/// and its notification relay's follow interests — the daemon's, wired beside the watch tools.
+/// A tool call's end is published (and so recorded in a project log) only while something asks,
+/// so an unwatched session's calls evict nothing.
+#[async_trait]
+pub trait WantsSessionActivity: Send + Sync {
+    /// Whether a watch or a follow interest of `os_user`'s asks for `activity` on `session_id` of
+    /// `project_id`. A `false` here means the call's end raises no record anywhere.
+    async fn wants_activity(&self, os_user: &str, project_id: &str, session_id: &str) -> bool;
+}
+
 /// Everything the eight handlers need from the host they run on.
 ///
 /// A struct rather than six positional parameters: they are all wiring, and the two `Arc<dyn _>`
@@ -158,4 +172,8 @@ pub struct ActivityPorts {
     /// The filesystem this host reads and writes through — `DiskFs` in production, `MemFs` in a
     /// test that drives the service without touching disk.
     pub fs: Arc<dyn tddy_fs::Fs>,
+    /// Whether something on this host asks for a session's `activity` events — its session
+    /// watches and notification-relay follow interests, wired together. `None` on a host that
+    /// keeps neither, where no call's end is ever recorded.
+    pub wants_activity: Option<Arc<dyn WantsSessionActivity>>,
 }

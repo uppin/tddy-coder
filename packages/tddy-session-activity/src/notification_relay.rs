@@ -90,7 +90,6 @@ pub struct RelayAck {
 
 /// A watch on another host follows one of this host's sessions by name.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct FollowRequest {
     /// The host whose watch follows the session.
     pub follower_daemon_instance_id: String,
@@ -100,6 +99,14 @@ pub struct FollowRequest {
     pub watcher_session_id: String,
     pub until_unix_ms: u64,
     pub github_user: String,
+    /// Whether the watch that follows asks for the `activity` kind on the session: the follower
+    /// publishes — and so records — the session's tool calls' ends only while something asks.
+    ///
+    /// Not `deny_unknown_fields` — the only struct here that isn't — so a follower built before
+    /// the field existed still registers a follow that names it: its watches get every record
+    /// they always got, and the activity records it never asked for are simply never published.
+    #[serde(default)]
+    pub wants_activity: bool,
 }
 
 /// What the relay needs from the daemon: who this host is, whose sessions are where, and the
@@ -118,6 +125,9 @@ pub trait RelayPorts: Send + Sync {
     fn sessions_base_for(&self, os_user: &str) -> Option<PathBuf>;
     /// Hand `request` to `host`; its acknowledgement, or why it was not taken.
     async fn relay(&self, host: &str, request: &RelayRequest) -> Result<RelayAck, String>;
+    /// Whether `host` is on the roster of live peers right now. A host off it cannot take a
+    /// batch, and — past a settle period — is reported to the watches that follow its sessions.
+    fn on_roster(&self, host: &str) -> bool;
 }
 
 /// One session another host's watch follows.
@@ -128,6 +138,11 @@ struct Interest {
     follower: String,
     watcher_session_id: String,
     until_unix_ms: u64,
+    /// Whether the watch that registered the follow asks for the `activity` kind on the session:
+    /// the session's tool calls' ends are published only while something asks. `false` for an
+    /// interest a follower recorded before follows carried the ask.
+    #[serde(default)]
+    wants_activity: bool,
     /// The log's head when the follow was registered: only later records are relayed for it.
     from_seq: u64,
 }
@@ -169,6 +184,34 @@ pub const RELAY_CALL_DEADLINE: Duration = Duration::from_secs(10);
 /// changeset is read again — an orchestrator link written after the session's first record is
 /// still found.
 const NO_ORCHESTRATOR_ELSEWHERE_FOR: Duration = Duration::from_secs(30);
+
+/// How long a destination may be off the roster before the watches that follow its sessions are
+/// told: a host that merely restarts is not reported, one that stays gone is.
+pub const HOST_UNREACHABLE_SETTLE: Duration = Duration::from_secs(30);
+
+/// What a relay destination's failure was, as the record it raises names it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum HostRelayFailure {
+    /// The host is not on the roster: it cannot take a batch, and has not for a settle period.
+    Unreachable,
+    /// The host answered the relay call with an unknown internal tool name: a daemon built
+    /// before the relay existed. Reported once per episode, with what it answered.
+    CannotRelay { answered: String },
+}
+
+impl HostRelayFailure {
+    /// The record's text: what happened at that host.
+    fn text(&self) -> String {
+        match self {
+            Self::Unreachable => {
+                "is on no roster of live hosts: its sessions' events are not relayed while it is gone".to_string()
+            }
+            Self::CannotRelay { answered } => {
+                format!("cannot relay: it answered a relay call with {answered:?}")
+            }
+        }
+    }
+}
 
 /// A session's orchestrator on another host as last read, and when it was read.
 type OrchestratorLookup = (Option<Destination>, std::time::Instant);
@@ -223,6 +266,21 @@ pub struct NotificationRelay {
     /// relayed was owed to, so `lost` counts exactly those. An entry goes once every host it names
     /// has taken it.
     routes: Mutex<HashMap<String, BTreeMap<u64, Route>>>,
+    /// How long a destination off the roster is waited out before the watches that follow its
+    /// sessions are told.
+    unreachable_settle: Duration,
+    /// Per destination host, when it was first seen off the roster; and which hosts a report has
+    /// gone out for this episode. In memory only: a restart reports again.
+    unreachable: Mutex<UnreachableHosts>,
+}
+
+/// Which destination hosts are off the roster, since when, and which a report already went out for.
+#[derive(Default)]
+struct UnreachableHosts {
+    since: HashMap<String, std::time::Instant>,
+    reported: std::collections::HashSet<String>,
+    /// The hosts a `cannot relay` report went out for, until one of their calls succeeds.
+    cannot_relay_reported: std::collections::HashSet<String>,
 }
 
 /// What one pass over the logs left.
@@ -275,7 +333,17 @@ impl NotificationRelay {
             state: Mutex::new(state),
             orchestrators: Mutex::new(HashMap::new()),
             routes: Mutex::new(HashMap::new()),
+            unreachable_settle: HOST_UNREACHABLE_SETTLE,
+            unreachable: Mutex::new(UnreachableHosts::default()),
         })
+    }
+
+    /// The relay waiting a destination out for `settle` before it reports it unreachable, rather
+    /// than [`HOST_UNREACHABLE_SETTLE`] — what a test paces the reports by.
+    #[must_use]
+    pub fn with_unreachable_settle(mut self, settle: Duration) -> Self {
+        self.unreachable_settle = settle;
+        self
     }
 
     /// Relay until the log is dropped: a pass whenever a record is appended, again at once while
@@ -318,7 +386,9 @@ impl NotificationRelay {
     }
 
     /// Register `request`: `request.session_id`'s records from now on are relayed to its follower
-    /// until it expires. A second registration of the same watcher and session renews it.
+    /// until it expires. A second registration of the same watcher and session renews it — its
+    /// expiry grows, and its activity ask is kept once made (a second watch of the same watcher
+    /// that does not ask does not take the first's ask away).
     pub fn follow(&self, request: &FollowRequest) {
         let from_seq = self.log.head_seq(&request.project_id);
         let now = tddy_daemon_kernel::now_unix_ms();
@@ -334,6 +404,7 @@ impl NotificationRelay {
                     && interest.watcher_session_id == request.watcher_session_id
             }) {
                 existing.until_unix_ms = existing.until_unix_ms.max(request.until_unix_ms);
+                existing.wants_activity = existing.wants_activity || request.wants_activity;
             } else {
                 state.interests.push(Interest {
                     project_id: request.project_id.clone(),
@@ -341,12 +412,26 @@ impl NotificationRelay {
                     follower: request.follower_daemon_instance_id.clone(),
                     watcher_session_id: request.watcher_session_id.clone(),
                     until_unix_ms: request.until_unix_ms,
+                    wants_activity: request.wants_activity,
                     from_seq,
                 });
             }
         }
         self.persist_best_effort();
         // Nothing waits on a registration; the next appended record is relayed under it.
+    }
+
+    /// Whether some live follow interest asks for the `activity` events of `session_id` of
+    /// `project_id`: what the host holding the session publishes its tool calls' ends by.
+    pub fn has_activity_interest(&self, project_id: &str, session_id: &str) -> bool {
+        let now = tddy_daemon_kernel::now_unix_ms();
+        let state = self.lock_state();
+        state.interests.iter().any(|interest| {
+            interest.until_unix_ms > now
+                && interest.project_id == project_id
+                && interest.session_id == session_id
+                && interest.wants_activity
+        })
     }
 
     fn lock_state(&self) -> std::sync::MutexGuard<'_, RelayState> {
@@ -531,11 +616,24 @@ impl NotificationRelay {
             .filter(|(held, _)| held.record.seq > cursor)
             .collect();
         let (lost, lost_os_user) = self.evicted_unsent(project_id, host, cursor, window);
+        let os_user = pending
+            .first()
+            .map(|(held, _)| held.os_user.clone())
+            .or(lost_os_user);
+        // A destination off the roster cannot take anything: waited out, then reported to the
+        // watches that follow its sessions, and retried after the delay a failed send takes.
+        if !self.ports.on_roster(host) {
+            if let Some(os_user) = os_user {
+                self.note_host_failure(project_id, host, &os_user, HostRelayFailure::Unreachable);
+            }
+            return Err(format!("host {host} is on no roster of live hosts"));
+        }
+        self.note_host_reachable(host);
         let Some((first, _)) = pending.first() else {
-            if let (true, Some(os_user)) = (lost > 0, lost_os_user) {
+            if let (true, Some(os_user)) = (lost > 0, os_user.as_deref()) {
                 // Owed only records the window has evicted: say so, and move past them.
                 return self
-                    .report_only_lost(key, host, &os_user, lost, window)
+                    .report_only_lost(key, host, os_user, lost, window)
                     .await
                     .map(|()| true);
             }
@@ -569,11 +667,39 @@ impl NotificationRelay {
             lost,
             through_seq,
         };
-        tokio::time::timeout(RELAY_CALL_DEADLINE, self.ports.relay(host, &request))
+        let answer = tokio::time::timeout(RELAY_CALL_DEADLINE, self.ports.relay(host, &request))
             .await
-            .map_err(|_| format!("host {host} did not answer within {RELAY_CALL_DEADLINE:?}"))??;
-        self.advance(key, through_seq, true);
-        Ok(true)
+            .map_err(|_| format!("host {host} did not answer within {RELAY_CALL_DEADLINE:?}"));
+        match answer {
+            Ok(Ok(_ack)) => {
+                self.note_host_reachable(host);
+                // A send of this host's succeeded: it can relay, and a later `unknown tool`
+                // answer is a new episode, reported again.
+                self.unreachable
+                    .lock()
+                    .unwrap_or_else(PoisonError::into_inner)
+                    .cannot_relay_reported
+                    .remove(host);
+                self.advance(key, through_seq, true);
+                Ok(true)
+            }
+            Ok(Err(reason)) => {
+                // An answer naming the internal tool as unknown is a peer built before the relay
+                // existed: told to the watches that follow its sessions, once per episode.
+                if reason.contains("unknown tool") {
+                    self.note_host_failure(
+                        project_id,
+                        host,
+                        &os_user,
+                        HostRelayFailure::CannotRelay {
+                            answered: reason.clone(),
+                        },
+                    );
+                }
+                Err(reason)
+            }
+            Err(timeout) => Err(timeout),
+        }
     }
 
     /// Tell `host` that `lost` of its records were evicted before they could be relayed, when it is
@@ -607,6 +733,68 @@ impl NotificationRelay {
             .map_err(|_| format!("host {host} did not answer within {RELAY_CALL_DEADLINE:?}"))??;
         self.advance(key, through_seq, true);
         Ok(())
+    }
+
+    /// Note `host` reachable: its unreachable watch and its once-per-episode report fall away.
+    ///
+    /// The cannot-relay report is **not** cleared here: this runs before every send, and a host
+    /// that answers `unknown tool` is reached by every one of them. It clears when a send of its
+    /// succeeds — the only evidence the host can relay again.
+    fn note_host_reachable(&self, host: &str) {
+        let mut unreachable = self
+            .unreachable
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        unreachable.since.remove(host);
+        unreachable.reported.remove(host);
+    }
+
+    /// Note `host`'s failure and report it to the watches that follow its sessions — an
+    /// unreachable host past its settle period, a host that cannot relay, once per episode — as a
+    /// record no reader lists and no watch delivers, which every watch of `project_id` reports as
+    /// lost (`relay_lost`-style: counted, never an event). Never silent, and never twice in a row.
+    fn note_host_failure(
+        &self,
+        project_id: &str,
+        host: &str,
+        os_user: &str,
+        failure: HostRelayFailure,
+    ) {
+        {
+            let mut unreachable = self
+                .unreachable
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner);
+            match &failure {
+                HostRelayFailure::Unreachable => {
+                    let since = unreachable
+                        .since
+                        .entry(host.to_string())
+                        .or_insert(std::time::Instant::now());
+                    if since.elapsed() < self.unreachable_settle {
+                        return;
+                    }
+                    if !unreachable.reported.insert(host.to_string()) {
+                        return;
+                    }
+                }
+                HostRelayFailure::CannotRelay { .. } => {
+                    if !unreachable.cannot_relay_reported.insert(host.to_string()) {
+                        return;
+                    }
+                }
+            }
+        }
+        let text = format!("host {host} {}", failure.text());
+        if let Err(e) = self
+            .log
+            .append_host_report(project_id, os_user, host, &text)
+        {
+            log::warn!(
+                target: "tddy_session_activity::notification_relay",
+                "could not record that {text}: {e:#}"
+            );
+        }
     }
 
     /// The other hosts `record` concerns, each with the session there it is relayed for. None for

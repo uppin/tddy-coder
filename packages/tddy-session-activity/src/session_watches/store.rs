@@ -17,6 +17,7 @@ use crate::session_watches::ListedWatch;
 use crate::session_watches::ProjectWatches;
 use crate::session_watches::SessionWatch;
 use crate::session_watches::SessionWatchStore;
+use crate::session_watches::WatchKind;
 use crate::session_watches::WatchOptions;
 use crate::session_watches::WatchOwner;
 use crate::session_watches::MAX_LIVE_WATCHES;
@@ -356,6 +357,39 @@ impl SessionWatchStore {
             self.persist_best_effort(&owner.project_id, &state);
         }
         state.watches.iter().any(|watch| &watch.owner == owner)
+    }
+
+    /// Whether any live watch of `project_id` asks for the `activity` kind at all — the cheap
+    /// first half of "does anything want this session's activity": a caller that holds `false`
+    /// here, and no remote interest, need resolve nothing further.
+    pub async fn has_activity_watch(&self, project_id: &str) -> bool {
+        let project = self.project_of(project_id);
+        let state = project.lock().await;
+        state
+            .watches
+            .iter()
+            .any(|watch| watch.filter.kinds.contains(&WatchKind::Activity))
+    }
+
+    /// Whether some live watch of `project_id` asks for `activity` on `session_id`: one naming it,
+    /// or one whose `started_by_me` selects it through `orchestrator_session_id` — the session's
+    /// changeset's answer, which the caller resolves only once a candidate watch exists. The
+    /// watches' activity filters narrow at delivery, not here: the record is written so they have
+    /// something to narrow.
+    pub async fn wants_activity(
+        &self,
+        project_id: &str,
+        session_id: &str,
+        orchestrator_session_id: Option<&str>,
+    ) -> bool {
+        let project = self.project_of(project_id);
+        let state = project.lock().await;
+        state.watches.iter().any(|watch| {
+            watch.filter.kinds.contains(&WatchKind::Activity)
+                && (watch.filter.session_ids.iter().any(|id| id == session_id)
+                    || (watch.filter.started_by_me
+                        && orchestrator_session_id == Some(watch.owner.session_id.as_str())))
+        })
     }
 
     /// The messages addressed to `recipient` after `start_seq`, oldest first, at most `limit` —

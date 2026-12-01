@@ -18,9 +18,12 @@ pub(super) mod hook_delivery;
 mod orchestrator_message;
 mod orchestrator_presence;
 
+use std::path::PathBuf;
 use std::sync::Arc;
 
+use crate::user_sessions_path::sessions_base_for_user;
 use async_trait::async_trait;
+use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_rpc::{Request, Response, Status};
 use tddy_service::proto::activity::{
     AcpReplayFrame, ActivityService, AgentActivityDeltaChunk, AgentActivityDeltaRequest,
@@ -32,6 +35,7 @@ use tddy_service::proto::activity::{
     SessionNotificationEvent, SessionUsageSnapshot, StreamAcpReplayRequest,
     StreamSessionActivityRequest, StreamSessionNotificationsRequest, StreamSessionUsageRequest,
 };
+use tddy_session_activity::service::WantsSessionActivity;
 use tddy_session_activity::{ActivityPorts, ActivityServiceImpl, AnswerWaitPorts, SessionLabels};
 use tddy_worktree_service::stream::MpscResultStream;
 
@@ -130,7 +134,55 @@ impl DaemonSessionHost {
                 &self.config,
             ),
             usage_bindings: Arc::new(self.coding_agents.usage_bindings()),
+            // The sessions a watch here, or a peer's follow, asks the `activity` events of. The
+            // relay is late-bound — it starts after the service is built — so the port holds the
+            // handle, not the relay.
+            wants_activity: Some(Arc::new(SessionsAWatchOrFollowAsksFor {
+                watches: self.session_watches(),
+                relay: self.notification_relay_handle(),
+                tddy_data_dir: self.tddy_data_dir.clone(),
+            })),
         }
+    }
+}
+
+/// The sessions this host's watches, or a peer watch's follow interest, ask the `activity` events
+/// of. The changeset `docs/dev/1-WIP/2026-11-30-watch-any-activity.md` records them: an activity
+/// record is published — and so recorded — only while something asks.
+struct SessionsAWatchOrFollowAsksFor {
+    watches: Option<Arc<tddy_session_activity::session_watches::SessionWatchStore>>,
+    relay:
+        Arc<std::sync::OnceLock<Arc<tddy_session_activity::notification_relay::NotificationRelay>>>,
+    tddy_data_dir: PathBuf,
+}
+
+#[async_trait]
+impl WantsSessionActivity for SessionsAWatchOrFollowAsksFor {
+    async fn wants_activity(&self, os_user: &str, project_id: &str, session_id: &str) -> bool {
+        // A peer's follow that asked for activity: the session's ends are published for it
+        // whatever the local watches do.
+        let interested = self
+            .relay
+            .get()
+            .is_some_and(|relay| relay.has_activity_interest(project_id, session_id));
+        let Some(watches) = self.watches.as_ref() else {
+            return interested;
+        };
+        // A local watch's ask is resolved through the session's changeset — its `started_by_me`
+        // watches select by the orchestrator there — which is read only once something asks.
+        if !interested && !watches.has_activity_watch(project_id).await {
+            return false;
+        }
+        let orchestrator = sessions_base_for_user(os_user, Some(&self.tddy_data_dir))
+            .and_then(|sessions_base| {
+                tddy_core::read_changeset(&unified_session_dir_path(&sessions_base, session_id))
+                    .ok()
+            })
+            .and_then(|changeset| changeset.orchestrator_session_id);
+        watches
+            .wants_activity(project_id, session_id, orchestrator.as_deref())
+            .await
+            || interested
     }
 }
 

@@ -122,6 +122,7 @@ impl AgentNotificationBuilder {
             ended: None,
             activity_status: None,
             message: None,
+            activity: None,
         }
     }
 }

@@ -404,6 +404,26 @@ impl ActivityServiceImpl {
         // The agent's own tool loop is the other thing that means "this session is working", and
         // the only one a cursor-cli or tool session reports at all. Owned by `req.os_user`, as at
         // the activity-status site above: the notification stream relays it to that operator only.
+        //
+        // The `activity` notice rides on the call's **end** alone, and only while some watch or
+        // follow interest asks for `activity` on this session — that is what makes the project
+        // log record the call, so an unwatched session's calls evict nothing from any window.
+        // One event per call: the `PreToolUse` notification above raises none.
+        let activity = if req.event == "PostToolUse" {
+            let notice = tddy_changeset::agent_activity::ActivityItemNotice::of_record(&record);
+            match notice {
+                Some(notice)
+                    if self
+                        .activity_is_watched(&req.os_user, &meta.project_id, &req.session_id)
+                        .await =>
+                {
+                    Some(notice)
+                }
+                _ => None,
+            }
+        } else {
+            None
+        };
         let tool_name = record.tool_name.clone();
         self.publish_for_session(&sessions_base, &req.session_id, |label| {
             Some(notification_for_agent_tool_call(
@@ -411,6 +431,7 @@ impl ActivityServiceImpl {
                 &req.os_user,
                 label,
                 &tool_name,
+                activity,
                 tddy_daemon_kernel::now_unix_ms(),
             ))
         })

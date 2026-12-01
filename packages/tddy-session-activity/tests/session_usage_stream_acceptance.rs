@@ -79,6 +79,7 @@ fn a_daemon() -> ADaemon {
         deltas: Arc::new(NoSessionDeltaStores),
         daemon_instance_id: "this-host".to_string(),
         usage_bindings: Arc::new(|spec: &str| (spec == "acme").then(acmes_binding)),
+        wants_activity: None,
     });
     ADaemon { data_dir, service }
 }

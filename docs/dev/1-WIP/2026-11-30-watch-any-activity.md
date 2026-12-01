@@ -50,30 +50,45 @@ What this changeset adds so the loss is no longer silent:
 
 ## Wanted (State B)
 
-1. **`activity` watch kind.** `WatchKind::Activity` matches one record for each activity row: a call
-   **started** (`running`) and the same call **completed** (`completed` / `error`). The record carries an
-   `ActivityItemNotice` with `call_id`, `tool_name`, `status`, `input`, `output`, `truncated` and
-   `changed_paths`.
+1. **`activity` watch kind.** `WatchKind::Activity` matches one record per tool call, published
+   when the call **ends** (`completed` / `error`) — one event per call, never a `started` event
+   (the operator decided: a wait sees each call once, with what it did and what came of it). The
+   record carries an `ActivityItemNotice` with `call_id`, `tool_name`, `status`, `input`,
+   `output`, `truncated` and `changed_paths`.
 2. **Filters.** `ActivityFilter { tool_names, statuses, text (regex, per line, over input and output),
-   paths (prefixes of changed paths) }`. Every field narrows the match, and an empty filter matches
-   everything. It is set when the watch is created (`CreateSessionWatch.activity`), and a single wait
-   can narrow it further (`WaitSessionWatchEvents.activity`, intersected with the watch's). A
-   `text` that does not compile refuses the call.
+   paths (prefixes of changed paths) }`. Statuses are `completed` and `error` — there is no
+   `running`, because a call that has not ended publishes nothing. Every field narrows the match,
+   and an empty filter matches everything. It is set when the watch is created
+   (`CreateSessionWatch.activity`), and a single wait can narrow it further
+   (`WaitSessionWatchEvents.activity`, intersected with the watch's). A `text` that does not
+   compile refuses the call.
 3. **Cross-host.** Activity records travel the existing relay (`destinations_of`), the same as every
-   other kind. The record DTO gains an optional `activity` field, and older receivers drop unknown
-   fields because `RecordDto` is not `deny_unknown_fields`. Unreachable hosts and hosts that cannot
-   relay are reported as described above.
+   other kind. The record JSON gains an optional `activity` field, and older receivers drop unknown
+   fields because `RecordDto` is not `deny_unknown_fields`. The follow registration
+   (`FollowRequest`) gains `wants_activity`, so the host holding the session publishes its calls'
+   ends only while a remote watch asks; `deny_unknown_fields` is dropped from `FollowRequest`
+   alone, so a follower built before the field still registers its follow. Unreachable hosts and
+   hosts that cannot relay are reported as described above.
 4. **Volume.**
    - `input`/`output` are cut to `ACTIVITY_TEXT_MAX_BYTES` (4 KiB) on a char boundary, with `truncated`
      set. The whole call stays readable through `ReadSessionTranscript` by its `call_id`.
    - Activity records are written to the log only while **some** watch (local, or a remote follow
      interest) asks for `activity` on that session. This keeps idle sessions from evicting the
-     window.
-   - Waits batch with the existing `max_events` and a new `settle_ms`. The wait holds up to
+     window. (Decided: on demand.)
+   - Waits batch with the existing `max_events` and `settle_ms`. The wait holds up to
      `settle_ms` after its first event to gather more.
    - Evictions are counted in the existing `lost`.
 5. **Guidance.** The orchestrator role prompt (`project_home_prompt.md`) names `activity` and its four
    filters, with the example: wait on `text: "^REPORT:"` for a child that cannot message.
+
+## Operator decisions (2026-12-01)
+
+1. **The `regex` crate may be added** — it is already in the tree through tddy-session-store and
+   tddy-discovery; `ActivityFilter::text` is a real regular expression.
+2. **Activity records are written only on demand**, while some watch or follow asks for them.
+3. **One event per tool call**, emitted when the call ends (`completed` or `error`), carrying
+   input, output, `truncated` and `changed_paths`. No `started` event: the start-event tests and
+   the `running` status are removed from the contract.
 
 ## Stacking
 
@@ -100,25 +115,30 @@ What this changeset adds so the loss is no longer silent:
 - [x] Create changeset
 - [x] Contract: `session_watches::activity` (`ActivityItemNotice`, `ActivityFilter`, `ActivityStatus`, `ACTIVITY_TEXT_MAX_BYTES`), `WatchKind::Activity`
 - [x] Failing tests (below)
-- [ ] `ActivityItemNotice::of_record` (shell command vs JSON input, result/error text, char-safe cut)
-- [ ] `ActivityFilter::{validated, matches}`. Needs the `regex` crate (**new dependency — ask**)
-- [ ] `SessionNotification.activity` / `ProjectNotificationRecord.activity` + DTO; `WatchKind::of` maps `AgentToolCall` → `Activity`
-- [ ] Publish an activity record from the activity-row append only while a watch or follow asks for it
-- [ ] Watch tools: `activity` filter on create, narrowing on wait, `settle_ms`
-- [ ] Relay: `host_unreachable` / `host_cannot_relay` reports
-- [ ] Role prompt guidance
-- [ ] Acceptance (green phase): a cross-host activity watch over two in-memory hosts (`notification_relay_unit` harness): a remote `REPORT:` line arrives, and an unreachable host is reported
+- [x] `ActivityItemNotice::of_record` (shell command vs JSON input, result/error text, char-safe cut; `None` for a call that has not ended). The notice types live beside `AgentActivityRecord` in `tddy-changeset::agent_activity` — the session-notification kernel carries one, and the kernel sits below this crate — and are re-exported under the contract's path.
+- [x] `ActivityFilter::{validated, matches}`. Needs the `regex` crate — **the developer approved it** (decision 1)
+- [x] `SessionNotification.activity` / `ProjectNotificationRecord.activity` + DTO; `WatchKind::of` maps `AgentToolCall` → `Activity`
+- [x] Publish an activity record from the activity-row append only while a watch or follow asks for it. The askers are the daemon's watch store and its relay's follow interests, combined behind a `WantsSessionActivity` port the activity service is built with; the hook path publishes at `PostToolUse`, and so does the transcript path — for the calls no hook reported, which are that branch's alone, so one call is still one event.
+- [x] Watch tools: `activity` filter on create, narrowing on wait, `settle_ms` (already in place from #1091's groundwork)
+- [x] Relay: `host_unreachable` / `host_cannot_relay` reports — a record no reader lists and no watch delivers, counted in every watch's `lost`, exactly like a relay gap; unreachable is waited out (`HOST_UNREACHABLE_SETTLE`, 30 s, injectable), cannot-relay is told once per episode with what the host answered. Detection of cannot-relay is the peer answering `unknown tool`; no daemon advertises a version over the peer path, so the answer is quoted instead of a version number.
+- [x] Role prompt guidance
+- [x] Acceptance: a cross-host activity watch over two in-memory hosts (`notification_relay_unit` harness): a remote `REPORT:` line arrives, and an unreachable host is reported; plus the on-demand publish and the filter, end to end over the daemon's own hook path and watch tools (`packages/tddy-daemon-rpc/tests/activity_watch_acceptance.rs`)
 
 ## Failing tests
 
 - `packages/tddy-session-activity/tests/activity_watch_unit.rs`: 17 tests, 16 red + 1 guard (kind, notice, truncation, filter)
 - `packages/tddy-agent-launch/tests/project_home_prompt_activity_guidance.rs`: 3 tests (role prompt)
 
+## Deferred
+
+- A remote watch over a session whose host relays by `orchestrator_elsewhere` alone (a `started_by_me`
+  watch, no named follow) records no activity events: the on-demand check sees no local watch and no
+  follow interest on the session's host. The changeset's Wanted says "some watch (local, or a remote
+  follow interest)" — this is that scope, held to. A follow carrying `wants_activity` covers the
+  named-session case; if `started_by_me` activity following is wanted, the follow registration needs
+  the ask carried per-child, which is a change of its own.
+
 ## Open questions
 
-1. Is adding the `regex` crate OK? It comes from the local crates proxy. The alternative is
-   prefix/substring only.
-2. Should an activity record be written only on demand (proposed), or always, with a separate
-   window?
-3. Should a call's start and its completion be two events (proposed), or completion only by
-   default?
+All three were put to the operator and answered on 2026-12-01 — see **Operator decisions** above:
+the `regex` crate is approved, records are written on demand, and one event per call at its end.

@@ -531,6 +531,7 @@ fn pr_activity(subscriber: &PrSubscription, text: String, at_unix_ms: u64) -> Se
         ended: None,
         activity_status: None,
         message: None,
+        activity: None,
         at_unix_ms,
     }
 }

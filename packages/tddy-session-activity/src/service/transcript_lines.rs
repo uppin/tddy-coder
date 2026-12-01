@@ -37,6 +37,17 @@ pub struct TranscriptLine {
     pub end_offset: u64,
 }
 
+/// Whose call the transcript recorded, and where: what recording it — and its activity
+/// publication — needs beyond the call itself.
+struct RecordingSite<'a> {
+    sessions_base: &'a Path,
+    session_dir: &'a Path,
+    os_user: &'a str,
+    project_id: &'a str,
+    session_id: &'a str,
+    session_type: &'a str,
+}
+
 /// The transcript frame's update for what `role` said.
 pub(super) fn spoken_chunk(
     role: SpokenRole,
@@ -63,7 +74,7 @@ impl ActivityServiceImpl {
     /// Refused for a session whose agent declares no followed transcript: a line for it would be
     /// activity its spec never reads.
     pub async fn record_transcript_line(&self, line: TranscriptLine) -> Result<(), Status> {
-        let (_sessions_base, session_dir) =
+        let (sessions_base, session_dir) =
             self.hook_session_dir(&line.os_user, &line.session_id)?;
         let meta = self.hook_session(&session_dir)?;
         let session_type = meta.session_type.clone().unwrap_or_default();
@@ -112,12 +123,18 @@ impl ActivityServiceImpl {
                     // its result, which the transcript does not.
                     if paired.is_none() && activity.tool_calls.reads_transcript() {
                         self.record_transcript_tool_call(
-                            &session_dir,
-                            &line.session_id,
-                            &session_type,
-                            (call_id, name, input),
+                            &RecordingSite {
+                                sessions_base: &sessions_base,
+                                session_dir: &session_dir,
+                                os_user: &line.os_user,
+                                project_id: &meta.project_id,
+                                session_id: &line.session_id,
+                                session_type: &session_type,
+                            },
+                            (call_id, name.as_str(), input),
                             now,
-                        );
+                        )
+                        .await;
                     }
                 }
                 TranscriptEntry::TurnEnd => turns.transcript_turn_ended(&line.session_id),
@@ -167,11 +184,13 @@ impl ActivityServiceImpl {
     /// Record a tool call only the transcript reported, as one finished row: the transcript
     /// carries no status and no result, so the row says it ran and nothing about how it ended. A
     /// hook row that pairs with it later adopts its id and supersedes it.
-    fn record_transcript_tool_call(
+    ///
+    /// The call's end is published as an `activity` watch event — on demand, like every activity
+    /// record — when some watch or follow asks for it: this branch is exactly the calls no hook
+    /// reported, so this is their one event, and no hook publishes a second.
+    async fn record_transcript_tool_call(
         &self,
-        session_dir: &Path,
-        session_id: &str,
-        session_type: &str,
+        site: &RecordingSite<'_>,
         (call_id, name, input): (String, &str, &serde_json::Value),
         now: u64,
     ) {
@@ -184,18 +203,41 @@ impl ActivityServiceImpl {
             error_message: String::new(),
             started_unix_ms: now,
             completed_unix_ms: now,
-            source: session_type.to_string(),
+            source: site.session_type.to_string(),
             head_commit: String::new(),
             activity_seq: crate::NO_TICK,
             changed_paths: Vec::new(),
         };
-        if let Err(e) = tddy_core::agent_activity::append_agent_activity(session_dir, &record) {
+        if let Err(e) = tddy_core::agent_activity::append_agent_activity(site.session_dir, &record)
+        {
             log::warn!(
                 target: "tddy_daemon::connection_service",
-                "agent_activity: failed to persist a transcript tool call for session {session_id}: {e}"
+                "agent_activity: failed to persist a transcript tool call for session {}: {e}",
+                site.session_id
             );
         }
-        self.ports.activity.publish(session_id, record);
+        self.ports.activity.publish(site.session_id, record.clone());
+        if let Some(notice) = tddy_changeset::agent_activity::ActivityItemNotice::of_record(&record)
+        {
+            if self
+                .activity_is_watched(site.os_user, site.project_id, site.session_id)
+                .await
+            {
+                self.publish_for_session(site.sessions_base, site.session_id, |label| {
+                    Some(
+                        crate::session_notifications::notification_for_agent_tool_call(
+                            site.session_id,
+                            site.os_user,
+                            label,
+                            name,
+                            Some(notice),
+                            now,
+                        ),
+                    )
+                })
+                .await;
+            }
+        }
     }
 }
 

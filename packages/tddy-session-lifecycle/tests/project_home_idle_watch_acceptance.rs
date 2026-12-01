@@ -91,6 +91,7 @@ impl World {
                     session_ids: Vec::new(),
                     started_by_me: true,
                     kinds: WatchKind::ALL.to_vec(),
+                    activity: None,
                 },
                 WatchOptions::default(),
                 ttl,

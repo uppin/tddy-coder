@@ -71,6 +71,7 @@ fn gap_record(batch: &RelayedBatch, seq: u64) -> ProjectNotificationRecord {
         ended: None,
         activity_status: None,
         message: None,
+        activity: None,
         at_unix_ms: tddy_daemon_kernel::now_unix_ms(),
         orchestrator_session_id: None,
         daemon_instance_id: Some(batch.origin.clone()),
@@ -168,6 +169,54 @@ impl ProjectNotificationLog {
             .keys()
             .cloned()
             .collect()
+    }
+
+    /// Append the relay's report about `host` — unreachable, or unable to relay — as a record no
+    /// reader lists and no watch delivers, which every watch of the project reports as lost, like
+    /// a relay gap: the loss is counted, never an event, and never silent.
+    pub fn append_host_report(
+        &self,
+        project_id: &str,
+        os_user: &str,
+        host: &str,
+        text: &str,
+    ) -> anyhow::Result<()> {
+        let path = storage::project_file(&self.data_dir, project_id)?;
+        let project = self.project(project_id);
+        {
+            let mut state = project.lock();
+            let report = ProjectNotificationRecord {
+                seq: state.newest_seq + 1,
+                session_id: String::new(),
+                label: host.to_string(),
+                kind: SessionNotificationKind::Activity,
+                source: SessionNotificationSource::ActivityStatus,
+                text: text.to_string(),
+                agent: None,
+                question: None,
+                ended: None,
+                activity_status: None,
+                message: None,
+                activity: None,
+                at_unix_ms: tddy_daemon_kernel::now_unix_ms(),
+                orchestrator_session_id: None,
+                daemon_instance_id: Some(host.to_string()),
+                // A report carries no origin `seq`: it never moves any origin's mark.
+                origin_seq: None,
+                relay_lost: 1,
+            };
+            append_held(
+                &*self.fs,
+                &path,
+                &mut state,
+                Held {
+                    os_user: os_user.to_string(),
+                    record: report,
+                },
+            )?;
+        }
+        self.announce(&project);
+        Ok(())
     }
 
     /// The records of `project_id` still in the window, oldest first, each with its OS user; and the

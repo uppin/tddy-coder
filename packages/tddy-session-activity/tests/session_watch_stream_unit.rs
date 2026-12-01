@@ -70,6 +70,7 @@ impl AHost {
                     session_ids: vec![CHILD.to_string()],
                     started_by_me: false,
                     kinds: vec![WatchKind::Permission],
+                    activity: None,
                 },
                 WatchOptions {
                     wake_when_idle: true,
@@ -103,6 +104,7 @@ impl AHost {
                 activity_status: None,
                 at_unix_ms: NOW,
                 message: None,
+                activity: None,
             })
             .await;
     }

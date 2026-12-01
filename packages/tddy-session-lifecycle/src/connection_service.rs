@@ -239,6 +239,11 @@ pub struct DaemonSessionHost {
         Option<Arc<tddy_session_activity::project_notification_log::ProjectNotificationLog>>,
     /// The project-home watch tools' store (`#activity-wake` 2/3); `None` on a host with none.
     session_watches: Option<Arc<tddy_session_activity::session_watches::SessionWatchStore>>,
+    /// This host's notification relay once it starts, shared with the exec-tool handler that
+    /// starts it (`n5`): the activity service asks its follow interests whether anything wants a
+    /// session's `activity` events, and the relay itself starts later, on the daemon's wiring.
+    notification_relay:
+        Arc<std::sync::OnceLock<Arc<tddy_session_activity::notification_relay::NotificationRelay>>>,
     /// The daemon's Prometheus metrics, installed by the composition root with
     /// [`Self::with_metrics`]. `None` on a host with no `metrics:` section, whose starts are
     /// then uncounted — and on every test host, which asserts outcomes, not counters.

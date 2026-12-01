@@ -70,6 +70,9 @@ tddy-daemon-sandbox = { path = "../tddy-daemon-sandbox" }
 # `SessionRooms`: the port deleting a session closes its room through.
 tddy-daemon-extensions = { path = "../tddy-daemon-extensions" }
 tonic = { version = "0.12", default-features = false, features = ["transport"] }
+# An activity filter's `text` is a regular expression matched per line over a call's input and
+# output (`^REPORT:`) — the same crate the work-queue and discovery filters already use.
+regex = "1"
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"

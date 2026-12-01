@@ -213,6 +213,11 @@ pub struct SessionNotification {
     /// What one session sent another, for a [`SessionNotificationSource::Message`] notification;
     /// `None` for every other source (`#activity-wake` 5/5).
     pub message: Option<SessionMessage>,
+    /// The tool call that ended, for an [`SessionNotificationSource::AgentToolCall`]
+    /// notification published for a watch that asks for `activity` on its session; `None` for
+    /// every other source, and for the tool-call notifications a session raises for its drawer
+    /// alone. Server-side only.
+    pub activity: Option<tddy_core::agent_activity::ActivityItemNotice>,
     /// Epoch milliseconds. The web ages activity out of its blink window against this, so it is
     /// the moment the event happened, never the moment a client read it.
     pub at_unix_ms: u64,

@@ -302,6 +302,7 @@ impl World {
             ended: None,
             activity_status: None,
             message: None,
+            activity: None,
             at_unix_ms: 1_790_000_000_000,
         };
         match shape {
@@ -681,6 +682,7 @@ async fn a_watch_naming_a_remote_session_it_did_not_start_follows_it() {
             ended: None,
             activity_status: Some("Done".to_string()),
             message: None,
+            activity: None,
             at_unix_ms: 1_790_000_000_000,
         })
         .await;

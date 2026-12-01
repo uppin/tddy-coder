@@ -12,7 +12,7 @@
 use std::time::Duration;
 
 use async_trait::async_trait;
-use serde_json::{json, Value};
+use serde_json::{json, Map, Value};
 use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_session_activity::project_notification_log::ProjectNotificationLog;
 use tddy_session_activity::session_watches::{
@@ -128,12 +128,15 @@ impl DaemonProjectHome {
     }
 
     /// Ask each host in `elsewhere` to relay its named session's records here, for `home`'s watch,
-    /// until `until_unix_ms`. The first host that refuses is named.
+    /// until `until_unix_ms`. The first host that refuses is named. The follow carries whether the
+    /// watch asks for `activity`: that host publishes — and so records — the session's tool calls'
+    /// ends only while something asks.
     async fn follow_elsewhere(
         &self,
         home: &HomeCaller,
         elsewhere: &[(String, String)],
         until_unix_ms: u64,
+        wants_activity: bool,
     ) -> Result<(), String> {
         if elsewhere.is_empty() {
             return Ok(());
@@ -154,6 +157,7 @@ impl DaemonProjectHome {
                 watcher_session_id: home.session_id.clone(),
                 until_unix_ms,
                 github_user: github_user.clone(),
+                wants_activity,
             };
             self.relay_credentials
                 .follow_on(host, &follow)
@@ -183,10 +187,46 @@ pub(super) fn watch_json(watch: &SessionWatch, waiting: Option<usize>) -> Value 
         "created_at_unix_ms": watch.created_at_unix_ms,
         "expires_at_unix_ms": watch.expires_at_unix_ms,
     });
+    if let Some(activity) = &watch.filter.activity {
+        answered["activity"] = activity_json(activity);
+    }
     if let Some(waiting) = waiting {
         answered["waiting"] = json!(waiting);
     }
     answered
+}
+
+/// An activity filter as the tools' JSON takes it — the filter it was read from, statuses named as
+/// the tools take them.
+fn activity_json(
+    activity: &tddy_session_activity::session_watches::activity::ActivityFilter,
+) -> Value {
+    let mut filter = Map::new();
+    if !activity.tool_names.is_empty() {
+        filter.insert("tool_names".to_string(), json!(activity.tool_names));
+    }
+    if !activity.statuses.is_empty() {
+        filter.insert(
+            "statuses".to_string(),
+            json!(activity
+                .statuses
+                .iter()
+                .map(|status| match status {
+                    tddy_session_activity::session_watches::activity::ActivityStatus::Completed =>
+                        "completed",
+                    tddy_session_activity::session_watches::activity::ActivityStatus::Error =>
+                        "error",
+                })
+                .collect::<Vec<_>>()),
+        );
+    }
+    if let Some(text) = &activity.text {
+        filter.insert("text".to_string(), json!(text));
+    }
+    if !activity.paths.is_empty() {
+        filter.insert("paths".to_string(), json!(activity.paths));
+    }
+    Value::Object(filter)
 }
 
 /// This moment, as the store's injected clock takes it.
@@ -231,6 +271,15 @@ impl ProjectHomeWatchPort for DaemonProjectHome {
             .iter()
             .map(|name| WatchKind::parse(name).ok_or_else(|| format!("unknown kind {name}")))
             .collect::<Result<Vec<_>, _>>()?;
+        // A filter whose text is not a regular expression refuses the watch: it would narrow by
+        // nothing, and a wait that narrowed by it would wait forever.
+        let activity = match &request.activity {
+            Some(value) => Some(
+                tddy_session_activity::session_watches::activity::ActivityFilter::from_json(value)
+                    .map_err(|refusal| format!("activity filter refused: {refusal}"))?,
+            ),
+            None => None,
+        };
         let watch = self
             .watches()?
             .create(
@@ -239,6 +288,7 @@ impl ProjectHomeWatchPort for DaemonProjectHome {
                     session_ids: request.session_ids,
                     started_by_me: request.started_by_me,
                     kinds,
+                    activity,
                 },
                 WatchOptions {
                     wake_when_idle: request.wake_when_idle,
@@ -249,7 +299,15 @@ impl ProjectHomeWatchPort for DaemonProjectHome {
             )
             .await?;
         if let Err(refusal) = self
-            .follow_elsewhere(home, &elsewhere, watch.expires_at_unix_ms)
+            .follow_elsewhere(
+                home,
+                &elsewhere,
+                watch.expires_at_unix_ms,
+                request
+                    .kinds
+                    .iter()
+                    .any(|kind| WatchKind::parse(kind) == Some(WatchKind::Activity)),
+            )
             .await
         {
             // A watch that cannot follow a session it names is not created half-working.
@@ -306,9 +364,14 @@ impl ProjectHomeWatchPort for DaemonProjectHome {
             })?;
             elsewhere.push((session_id.clone(), host));
         }
-        self.follow_elsewhere(home, &elsewhere, watch.expires_at_unix_ms)
-            .await
-            .map_err(|refusal| format!("watch {watch_id} was renewed, but {refusal}"))?;
+        self.follow_elsewhere(
+            home,
+            &elsewhere,
+            watch.expires_at_unix_ms,
+            watch.filter.kinds.contains(&WatchKind::Activity),
+        )
+        .await
+        .map_err(|refusal| format!("watch {watch_id} was renewed, but {refusal}"))?;
         Ok(watch_json(&watch, None))
     }
 

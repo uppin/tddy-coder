@@ -28,6 +28,7 @@ fn a_session_end(outcome: &str, exit_code: Option<i32>) -> SessionNotification {
         at_unix_ms: 1_790_000_000_000,
         activity_status: None,
         message: None,
+        activity: None,
     }
 }
 

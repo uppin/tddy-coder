@@ -37,7 +37,7 @@ fn the_home() -> HomeCaller {
 }
 
 /// What the port was asked.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 enum Asked {
     Create(WatchRequest),
     Renew {
@@ -211,6 +211,7 @@ async fn create_hands_the_port_what_was_asked_with_every_kind_by_default() {
             kinds: WATCH_KINDS.iter().map(|k| k.to_string()).collect(),
             ttl_seconds: 600,
             wake_when_idle: false,
+            activity: None,
         })]
     );
 }
@@ -238,8 +239,70 @@ async fn create_hands_the_port_a_wake_the_call_opts_into() {
             kinds: WATCH_KINDS.iter().map(|k| k.to_string()).collect(),
             ttl_seconds: 600,
             wake_when_idle: true,
+            activity: None,
         })]
     );
+}
+
+#[tokio::test]
+async fn create_hands_the_port_the_activity_filter_the_call_named() {
+    // Given
+    let host = FakeWatches::default();
+
+    // When a watch is created with an activity filter
+    let outcome = calling(
+        &host,
+        CREATE_SESSION_WATCH,
+        json!({
+            "session_ids": ["s-1"],
+            "kinds": ["activity"],
+            "activity": { "text": "^REPORT:", "tool_names": ["Bash"] },
+            "ttl_seconds": 600
+        }),
+    )
+    .await;
+
+    // Then the port is asked the filter, as the call named it
+    assert!(!outcome.is_error, "{}", outcome.error_message);
+    assert_eq!(
+        host.asked(),
+        vec![Asked::Create(WatchRequest {
+            session_ids: vec!["s-1".to_string()],
+            started_by_me: false,
+            kinds: vec!["activity".to_string()],
+            ttl_seconds: 600,
+            wake_when_idle: false,
+            activity: Some(json!({ "text": "^REPORT:", "tool_names": ["Bash"] })),
+        })]
+    );
+}
+
+#[tokio::test]
+async fn create_refuses_an_activity_filter_that_is_no_object() {
+    // Given
+    let host = FakeWatches::default();
+
+    // When a watch's activity filter is a list, not an object
+    let outcome = calling(
+        &host,
+        CREATE_SESSION_WATCH,
+        json!({
+            "session_ids": ["s-1"],
+            "kinds": ["activity"],
+            "activity": ["^REPORT:"],
+            "ttl_seconds": 600
+        }),
+    )
+    .await;
+
+    // Then the watch is refused before the port, saying what activity must be
+    assert!(
+        outcome.is_error && outcome.error_message.contains("activity"),
+        "answered {} {:?}, not a refusal naming activity",
+        outcome.result_json,
+        outcome.error_message
+    );
+    assert_eq!(host.asked(), Vec::<Asked>::new());
 }
 
 #[test]

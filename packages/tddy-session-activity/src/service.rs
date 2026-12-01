@@ -50,7 +50,7 @@ use tddy_worktree_service::stream::MpscResultStream;
 
 pub use crate::service::ports::{
     ActivityPorts, DeltaLookup, DeltaScope, MeasuredDelta, NoSessionDeltaStores,
-    SessionDeltaStores, SessionLabels,
+    SessionDeltaStores, SessionLabels, WantsSessionActivity,
 };
 
 /// The `NOT_FOUND` message a hook report carries when its session's `.session.yaml` is not on
@@ -175,6 +175,16 @@ impl ActivityServiceImpl {
     ) -> Result<tddy_core::SessionMetadata, Status> {
         tddy_core::read_session_metadata(session_dir)
             .map_err(|_| Status::not_found(SESSION_NOT_REGISTERED_YET))
+    }
+
+    /// Whether some watch or follow interest on this host asks for the `activity` events of
+    /// `session_id`: an activity record is published — and so recorded — only while something
+    /// asks. A host with the port uninstalled asks for nothing.
+    async fn activity_is_watched(&self, os_user: &str, project_id: &str, session_id: &str) -> bool {
+        match &self.ports.wants_activity {
+            Some(wants) => wants.wants_activity(os_user, project_id, session_id).await,
+            None => false,
+        }
     }
 
     /// Raise one notification for `session_id`, owned by `os_user`, when there is one to raise.

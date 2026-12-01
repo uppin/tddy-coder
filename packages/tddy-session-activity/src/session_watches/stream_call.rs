@@ -6,13 +6,18 @@
 use crate::session_watches::MAX_EVENTS_PER_ANSWER;
 
 /// What one stream call picks from what its watches matched: at most `max_events` records, of
-/// `kinds` (every kind when empty), of `session_ids` (every session when empty). What it does not
+/// `kinds` (every kind when empty), of `session_ids` (every session when empty), and — for the
+/// `activity` events — of the `activity` filter the call narrowed its watches' with (nothing when
+/// `None`: the watches' own filters are the pick's). What it does not
 /// pick stays pending for a later call — it is neither handed nor acknowledged.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct StreamPick {
     pub kinds: Vec<super::WatchKind>,
     pub session_ids: Vec<String>,
     pub max_events: usize,
+    /// The activity filter this call narrows its watches' with, intersected with theirs at the
+    /// match; `None` narrows nothing.
+    pub activity: Option<super::activity::ActivityFilter>,
 }
 
 impl Default for StreamPick {
@@ -22,6 +27,7 @@ impl Default for StreamPick {
             kinds: Vec::new(),
             session_ids: Vec::new(),
             max_events: MAX_EVENTS_PER_ANSWER,
+            activity: None,
         }
     }
 }

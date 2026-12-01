@@ -28,7 +28,7 @@ pub const CANCEL_SESSION_WATCH: &str = "CancelSessionWatch";
 
 /// The kinds a watch can ask for, as the tools take them — `tddy_session_activity`'s `WatchKind`
 /// names, which a test there holds to this list.
-pub const WATCH_KINDS: [&str; 10] = [
+pub const WATCH_KINDS: [&str; 11] = [
     "question",
     "permission",
     "turn_finished",
@@ -46,6 +46,10 @@ pub const WATCH_KINDS: [&str; 10] = [
     // A change in a pull request assigned to the owner's queue's items — its own activity, so a
     // watch of its own session may ask for it. Never a wake.
     "github_pr",
+    // A tool call of a watched session, as it ends, with its input, (truncated) output and the
+    // paths it changed — narrowed by the `activity` filter. Never a wake, and recorded only while
+    // a watch asks.
+    "activity",
 ];
 
 /// The longest `ttl_seconds` a watch is created or renewed with: 24 hours.
@@ -63,7 +67,8 @@ pub fn is_project_home_watch_tool(name: &str) -> bool {
 }
 
 /// What `CreateSessionWatch` asks for, once its arguments are read.
-#[derive(Debug, Clone, PartialEq, Eq)]
+// `Eq` fell away with the `activity` filter it carries: a `Value` compares by `PartialEq` only.
+#[derive(Debug, Clone, PartialEq)]
 pub struct WatchRequest {
     pub session_ids: Vec<String>,
     pub started_by_me: bool,
@@ -73,6 +78,10 @@ pub struct WatchRequest {
     /// Whether an idle orchestrator is sent a turn carrying what the watch matched; off unless the
     /// call sets it.
     pub wake_when_idle: bool,
+    /// The `activity` filter the watch narrows its activity events with, as the call named it;
+    /// `None` narrows by nothing. The daemon validates it — a `text` that is not a regular
+    /// expression refuses the watch.
+    pub activity: Option<Value>,
 }
 
 /// What the tools need from the daemon: this host's watches, for the caller.
@@ -129,7 +138,7 @@ pub fn project_home_watch_tool_defs() -> Vec<ToolDef> {
     vec![
         tool_def(
             CREATE_SESSION_WATCH,
-            "Watch sessions of this project you can see, on this host or on any connected host: a question or a permission prompt (with the request_id AnswerSessionQuestion / AnswerSessionPermission take), a finished turn, a wait for input, an agent's notification, or a session ending — each event delivered once and naming the host its session runs on (daemon_instance_id). Wait for them with WaitSessionWatchEvents (or `tddy-tools monitor` under Monitor); otherwise they ride on your next tool answer as `watchEvents`. Name sessions by session_ids (a session on another host is found and followed there), or set started_by_me for every session you started, on any host, or both. Events of another host that host evicted before it could relay them are reported as lost, never dropped silently. Your own session is never watched, except for kind trunk_commit: a new commit on the project's remote trunk (or a force-push rewriting it), which every live orchestrator of the project receives as its own activity. Likewise kind work_queue on your own session: a work item of your queue was moved (reordered or given other parents) by anyone but you. Likewise kind github_pr on your own session: a pull request assigned to one of your work queue's items changed on GitHub — merged, closed, reopened, readied, pushed, its checks settled, reviewed or commented; its events never wake you, a wait returns them. A watch does not interrupt you: only with wake_when_idle is a turn listing its events typed into your conversation while you are idle — set it only when you must be woken and will not be waiting. Answers the watch with its watch_id, wake_when_idle and expires_at_unix_ms.",
+            "Watch sessions of this project you can see, on this host or on any connected host: a question or a permission prompt (with the request_id AnswerSessionQuestion / AnswerSessionPermission take), a finished turn, a wait for input, an agent's notification, a session ending, or a tool call of the session as it ends (kind activity, with its tool name, status, input, output and the paths it changed; narrowed by activity) — each event delivered once and naming the host its session runs on (daemon_instance_id). An activity event is recorded only while a watch or a follow asks for it, and never wakes you: a wait returns it. Wait for them with WaitSessionWatchEvents (or `tddy-tools monitor` under Monitor); otherwise they ride on your next tool answer as `watchEvents`. Name sessions by session_ids (a session on another host is found and followed there), or set started_by_me for every session you started, on any host, or both. Events of another host that host evicted before it could relay them are reported as lost, never dropped silently. Your own session is never watched, except for kind trunk_commit: a new commit on the project's remote trunk (or a force-push rewriting it), which every live orchestrator of the project receives as its own activity. Likewise kind work_queue on your own session: a work item of your queue was moved (reordered or given other parents) by anyone but you. Likewise kind github_pr on your own session: a pull request assigned to one of your work queue's items changed on GitHub — merged, closed, reopened, readied, pushed, its checks settled, reviewed or commented; its events never wake you, a wait returns them. A watch does not interrupt you: only with wake_when_idle is a turn listing its events typed into your conversation while you are idle — set it only when you must be woken and will not be waiting. Answers the watch with its watch_id, wake_when_idle and expires_at_unix_ms.",
             json!({
                 "type": "object",
                 "properties": {
@@ -146,6 +155,32 @@ pub fn project_home_watch_tool_defs() -> Vec<ToolDef> {
                         "type": "array",
                         "items": { "type": "string", "enum": WATCH_KINDS },
                         "description": "Which events; default every kind."
+                    },
+                    "activity": {
+                        "type": "object",
+                        "properties": {
+                            "tool_names": {
+                                "type": "array",
+                                "items": { "type": "string" },
+                                "description": "Only these tools' calls; default any tool."
+                            },
+                            "statuses": {
+                                "type": "array",
+                                "items": { "type": "string", "enum": ["completed", "error"] },
+                                "description": "Only calls that ended this way; default either."
+                            },
+                            "text": {
+                                "type": "string",
+                                "description": "A regular expression matched, per line, against a call's input and output — e.g. ^REPORT: for a child that reports its result on stdout. Invalid expressions refuse the watch."
+                            },
+                            "paths": {
+                                "type": "array",
+                                "items": { "type": "string" },
+                                "description": "Only calls that changed a path starting with one of these prefixes; default any."
+                            }
+                        },
+                        "additionalProperties": false,
+                        "description": "Narrows kind activity to the calls it names; every field given narrows further, an omitted one matches everything. Events of other kinds are unaffected."
                     },
                     "ttl_seconds": ttl.clone(),
                     "wake_when_idle": {
@@ -285,7 +320,19 @@ fn create_request(args: &Value) -> Result<WatchRequest, String> {
         kinds,
         ttl_seconds,
         wake_when_idle: wake_argument(args)?.unwrap_or(false),
+        activity: activity_argument(args)?,
     })
+}
+
+/// `activity`: the watch's activity filter, as the call named it; absent, none.
+fn activity_argument(args: &Value) -> Result<Option<Value>, String> {
+    match args.get("activity") {
+        None | Some(Value::Null) => Ok(None),
+        Some(value @ Value::Object(_)) => Ok(Some(value.clone())),
+        Some(other) => Err(format!(
+            "activity must be an object of filters (tool_names, statuses, text, paths), not {other}"
+        )),
+    }
 }
 
 /// `ttl_seconds`: required, a whole number of seconds between 1 and [`MAX_WATCH_TTL_SECONDS`].

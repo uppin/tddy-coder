@@ -98,6 +98,7 @@ impl AnActivityHost {
             deltas: Arc::new(NoSessionDeltaStores),
             daemon_instance_id: THIS_HOST.to_string(),
             usage_bindings: Arc::new(|_spec: &str| None),
+            wants_activity: None,
         })
         .with_agents(the_builtin_agents());
         Self {
@@ -236,6 +237,7 @@ fn the_agents_notification_at(at_unix_ms: u64) -> SessionNotification {
         ended: None,
         activity_status: None,
         message: None,
+        activity: None,
     }
 }
 

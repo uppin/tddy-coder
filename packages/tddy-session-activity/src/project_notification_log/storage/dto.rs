@@ -44,6 +44,10 @@ pub(super) struct RecordDto {
     /// be relayed. Zero, and absent, on every other record.
     #[serde(default, skip_serializing_if = "is_zero")]
     relay_lost: u64,
+    /// The tool call that ended, for an `AgentToolCall` record a watch asked for; absent from
+    /// every record but those, and from a line written before records carried it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    activity: Option<ActivityNoticeDto>,
 }
 
 fn is_zero(n: &u64) -> bool {
@@ -62,6 +66,65 @@ struct MessageDto {
     /// Absent for a recipient on the sender's host.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     to_daemon_instance_id: Option<String>,
+}
+
+/// A tool call that ended, as a record carries it — the field-for-field JSON mirror of
+/// `tddy_changeset::agent_activity::ActivityItemNotice` the log keeps, so a record survives
+/// replay and a relay unchanged.
+#[derive(Serialize, Deserialize)]
+struct ActivityNoticeDto {
+    call_id: String,
+    tool_name: String,
+    status: ActivityStatusDto,
+    input: String,
+    output: String,
+    truncated: bool,
+    changed_paths: Vec<String>,
+}
+
+#[derive(Clone, Copy, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum ActivityStatusDto {
+    Completed,
+    Error,
+}
+
+impl From<&tddy_core::agent_activity::ActivityItemNotice> for ActivityNoticeDto {
+    fn from(notice: &tddy_core::agent_activity::ActivityItemNotice) -> Self {
+        Self {
+            call_id: notice.call_id.clone(),
+            tool_name: notice.tool_name.clone(),
+            status: match notice.status {
+                tddy_core::agent_activity::ActivityStatus::Completed => {
+                    ActivityStatusDto::Completed
+                }
+                tddy_core::agent_activity::ActivityStatus::Error => ActivityStatusDto::Error,
+            },
+            input: notice.input.clone(),
+            output: notice.output.clone(),
+            truncated: notice.truncated,
+            changed_paths: notice.changed_paths.clone(),
+        }
+    }
+}
+
+impl From<ActivityNoticeDto> for tddy_core::agent_activity::ActivityItemNotice {
+    fn from(dto: ActivityNoticeDto) -> Self {
+        Self {
+            call_id: dto.call_id,
+            tool_name: dto.tool_name,
+            status: match dto.status {
+                ActivityStatusDto::Completed => {
+                    tddy_core::agent_activity::ActivityStatus::Completed
+                }
+                ActivityStatusDto::Error => tddy_core::agent_activity::ActivityStatus::Error,
+            },
+            input: dto.input,
+            output: dto.output,
+            truncated: dto.truncated,
+            changed_paths: dto.changed_paths,
+        }
+    }
 }
 
 impl From<&SessionMessage> for MessageDto {
@@ -178,6 +241,7 @@ impl From<&ProjectNotificationRecord> for RecordDto {
             daemon_instance_id: record.daemon_instance_id.clone(),
             origin_seq: record.origin_seq,
             relay_lost: record.relay_lost,
+            activity: record.activity.as_ref().map(ActivityNoticeDto::from),
         }
     }
 }
@@ -201,6 +265,9 @@ impl From<RecordDto> for ProjectNotificationRecord {
             daemon_instance_id: dto.daemon_instance_id,
             origin_seq: dto.origin_seq,
             relay_lost: dto.relay_lost,
+            activity: dto
+                .activity
+                .map(tddy_core::agent_activity::ActivityItemNotice::from),
         }
     }
 }

@@ -235,6 +235,7 @@ fn trunk_activity(
         ended: None,
         activity_status: None,
         message: None,
+        activity: None,
         at_unix_ms,
     }
 }

@@ -44,7 +44,8 @@ pub fn is_project_home_watch_stream_tool(name: &str) -> bool {
 }
 
 /// What one `WaitSessionWatchEvents` call asks for, once its arguments are read.
-#[derive(Debug, Clone, PartialEq, Eq)]
+// `Eq` fell away with the `activity` filter it carries: a `Value` compares by `PartialEq` only.
+#[derive(Debug, Clone, PartialEq)]
 pub struct WatchStreamRequest {
     /// The caller's watches to stream, as `CreateSessionWatch` returned them.
     pub watch_ids: Vec<String>,
@@ -65,6 +66,10 @@ pub struct WatchStreamRequest {
     pub kinds: Vec<String>,
     /// Which sessions' events this call returns; every session the watches cover when empty.
     pub session_ids: Vec<String>,
+    /// The `activity` filter this call narrows its watches' with, as the call named it; `None`
+    /// narrows by nothing. The daemon validates it — a `text` that is not a regular expression
+    /// refuses the wait.
+    pub activity: Option<Value>,
 }
 
 /// How long a wait is held when the call names no `timeout_ms`: a minute.
@@ -166,6 +171,32 @@ pub fn project_home_watch_stream_tool_defs() -> Vec<ToolDef> {
                     "type": "array",
                     "items": { "type": "string" },
                     "description": "Return only these sessions' events; default every session the watches cover. Other events stay pending."
+                },
+                "activity": {
+                    "type": "object",
+                    "properties": {
+                        "tool_names": {
+                            "type": "array",
+                            "items": { "type": "string" },
+                            "description": "Only these tools' calls; default any tool."
+                        },
+                        "statuses": {
+                            "type": "array",
+                            "items": { "type": "string", "enum": ["completed", "error"] },
+                            "description": "Only calls that ended this way; default either."
+                        },
+                        "text": {
+                            "type": "string",
+                            "description": "A regular expression matched, per line, against a call's input and output — e.g. ^REPORT: for a child that reports on stdout. Invalid expressions refuse the wait."
+                        },
+                        "paths": {
+                            "type": "array",
+                            "items": { "type": "string" },
+                            "description": "Only calls that changed a path starting with one of these prefixes; default any."
+                        }
+                    },
+                    "additionalProperties": false,
+                    "description": "Narrows this call's activity events further than the watch's own filter — the two are intersected. What the call does not pick stays pending, so a narrowed wait returns only what it asked for."
                 }
             },
             "required": ["watch_ids"],
@@ -254,7 +285,19 @@ pub fn request_from(args: &Value) -> Result<WatchStreamRequest, String> {
         settle_ms: settle_argument(args)?,
         kinds: kinds_argument(args)?,
         session_ids: session_ids_argument(args)?,
+        activity: activity_argument(args)?,
     })
+}
+
+/// `activity`: the call's activity filter, as the call named it; absent, none.
+fn activity_argument(args: &Value) -> Result<Option<Value>, String> {
+    match args.get("activity") {
+        None | Some(Value::Null) => Ok(None),
+        Some(value @ Value::Object(_)) => Ok(Some(value.clone())),
+        Some(other) => Err(format!(
+            "activity must be an object of filters (tool_names, statuses, text, paths), not {other}"
+        )),
+    }
 }
 
 /// `watch_ids`: the watches to stream, as `CreateSessionWatch` returned them; at least one.

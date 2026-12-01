@@ -209,6 +209,7 @@ impl SessionMessagePort for DaemonSessionMessages {
                 // keeps it until that host has taken it (n5).
                 to_daemon_instance_id: recipient_host,
             }),
+            activity: None,
             at_unix_ms: sent_at_unix_ms,
         })
         .await;

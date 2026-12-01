@@ -90,6 +90,7 @@ impl WorkQueueActivities {
             ended: None,
             activity_status: None,
             message: None,
+            activity: None,
             at_unix_ms: tddy_daemon_kernel::now_unix_ms(),
         };
         self.bus.publish(notification).await;
