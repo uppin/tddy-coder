@@ -122,6 +122,24 @@ mod tests {
             > {
                 Err(tddy_rpc::Status::unimplemented("test stub"))
             }
+            async fn list_pending_waits(
+                &self,
+                _request: tddy_rpc::Request<tddy_service::proto::project::ListPendingWaitsRequest>,
+            ) -> Result<
+                tddy_rpc::Response<tddy_service::proto::project::ListPendingWaitsResponse>,
+                tddy_rpc::Status,
+            > {
+                Err(tddy_rpc::Status::unimplemented("test stub"))
+            }
+            async fn cancel_pending_wait(
+                &self,
+                _request: tddy_rpc::Request<tddy_service::proto::project::CancelPendingWaitRequest>,
+            ) -> Result<
+                tddy_rpc::Response<tddy_service::proto::project::CancelPendingWaitResponse>,
+                tddy_rpc::Status,
+            > {
+                Err(tddy_rpc::Status::unimplemented("test stub"))
+            }
         }
 
         let entry = build_project_entry(ProjectServiceImpl::new(Arc::new(Noop)));

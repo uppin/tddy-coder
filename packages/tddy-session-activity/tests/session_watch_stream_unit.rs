@@ -357,14 +357,14 @@ async fn a_new_stream_takes_over_from_the_old_one() {
         .await;
 
     // Then the new stream holds the watch under its own id, handed the unacknowledged prompt again,
-    // and the old stream is refused from its next call, naming the watch
+    // and the old stream is answered replaced, naming the wait that took over
     assert_ne!(new.stream_id, old.stream_id);
     assert_eq!(
         (request_ids_of(&new), old_again),
         (
             vec!["req-1".to_string()],
-            Err(StreamRefusal::Superseded {
-                watch_id: watch_id.clone()
+            Err(StreamRefusal::Replaced {
+                by_wait_id: new.stream_id.clone()
             }),
         )
     );

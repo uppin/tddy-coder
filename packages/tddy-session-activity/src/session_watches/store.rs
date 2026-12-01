@@ -45,6 +45,7 @@ impl SessionWatchStore {
                     data_dir: data_dir.to_path_buf(),
                     projects: Mutex::new(projects),
                     leases: Mutex::default(),
+                    waits: Mutex::default(),
                     stream_lease_grace: STREAM_LEASE_GRACE,
                     deliveries: Mutex::default(),
                 });
@@ -75,6 +76,7 @@ impl SessionWatchStore {
             data_dir: data_dir.to_path_buf(),
             projects: Mutex::new(projects),
             leases: Mutex::default(),
+            waits: Mutex::default(),
             stream_lease_grace: STREAM_LEASE_GRACE,
             deliveries: Mutex::default(),
         })

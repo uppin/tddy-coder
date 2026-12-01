@@ -49,6 +49,15 @@ service ProjectService {
   // Clear a project's tombstone on every host owning it (same fan-out), recording `restored_at`.
   // Restoring a project that is not deleted is a no-op.
   rpc RestoreProject(RestoreProjectRequest) returns (RestoreProjectResponse);
+  // The pending waits of the project's orchestrators on this host (`#activity-wake` 4/5) — each
+  // `WaitSessionWatchEvents` stream an orchestrator holds open. Local to this host: a wait is
+  // listed on the daemon the watching orchestrator runs on. The Work queue pane's pending-waits
+  // indicator lists them.
+  rpc ListPendingWaits(ListPendingWaitsRequest) returns (ListPendingWaitsResponse);
+  // Cancel one pending wait of the project: its held `WaitSessionWatchEvents` call returns at
+  // once, answered `stopped` with cause `cancelled_by_user` and the caller's OS user. Local to
+  // this host, like the wait it ends.
+  rpc CancelPendingWait(CancelPendingWaitRequest) returns (CancelPendingWaitResponse);
 }
 
 // A host that a fanned-out project write (UpdateProject, DeleteProject, RestoreProject) could not
@@ -287,4 +296,41 @@ message RestoreProjectResponse {
   ProjectEntry project = 1;
   repeated string applied_hosts = 2;
   repeated UnconfirmedHost unconfirmed_hosts = 3;
+}
+
+message ListPendingWaitsRequest {
+  string session_token = 1;
+  // The project whose orchestrators' pending waits are listed.
+  string project_id = 2;
+}
+
+// One pending wait: a `WaitSessionWatchEvents` stream an orchestrator of the project holds open,
+// with what it waits on, since when, and when its current call's window ends.
+message PendingWait {
+  string wait_id = 1;
+  // The orchestrator session holding the wait.
+  string owner_session_id = 2;
+  string os_user = 3;
+  repeated string watch_ids = 4;
+  // The sessions the wait's calls picked; every session the watches cover when empty.
+  repeated string session_ids = 5;
+  // The kinds the wait's calls picked; every kind the watches match when empty.
+  repeated string kinds = 6;
+  uint64 started_at_unix_ms = 7;
+  uint64 deadline_unix_ms = 8;
+}
+
+message ListPendingWaitsResponse {
+  repeated PendingWait waits = 1;
+}
+
+message CancelPendingWaitRequest {
+  string session_token = 1;
+  string project_id = 2;
+  // The wait to cancel, as ListPendingWaits listed it.
+  string wait_id = 3;
+}
+
+message CancelPendingWaitResponse {
+  bool cancelled = 1;
 }

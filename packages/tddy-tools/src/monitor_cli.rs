@@ -15,7 +15,8 @@
 //!
 //! **stdout carries only [`MonitorLine`]s**, each one compact JSON object, flushed as it is
 //! written; logs go to stderr. It exits 0 once every streamed watch has ended, after an `ended`
-//! line for each, and non-zero after an `error` line on any refusal, transport error or per-call
+//! line for each, and after a `stopped` line when its wait was cancelled, stopped or replaced —
+//! and non-zero after an `error` line on any refusal, transport error or per-call
 //! deadline lapse — so a `Monitor` never mistakes silence for success.
 //!
 //! A matched message between sessions is printed as a `message` line rather than an `event` line
@@ -120,6 +121,10 @@ pub enum MonitorLine {
     Lost { count: u64 },
     /// A streamed watch ended.
     Ended { watch_id: String, reason: String },
+    /// The monitor's wait ended with a cause worth reporting: the operator cancelled it, the agent
+    /// stopped it, or a newer wait took its watches over. A wait whose window merely passed
+    /// (`timed_out`) is re-armed silently — that is the stream's heartbeat, not an ending.
+    Stopped { wait_id: String, cause: String },
     /// Why the monitor stops with a non-zero exit.
     Error { message: String },
 }
@@ -215,6 +220,18 @@ async fn stream(args: &MonitorArgs) -> Result<i32, String> {
                 reason,
             });
             remaining.remove(&watch_id);
+        }
+        if let Some(stopped) = batch["stopped"].as_object() {
+            let cause = stopped["cause"].as_str().unwrap_or_default().to_string();
+            if cause != "timed_out" {
+                // The wait is over — cancelled, stopped, or replaced by a newer wait that now
+                // holds the watches. Re-arming would take them back; the monitor's job is done.
+                print_line(&MonitorLine::Stopped {
+                    wait_id: stopped["wait_id"].as_str().unwrap_or_default().to_string(),
+                    cause,
+                });
+                return Ok(0);
+            }
         }
         // Only now, once the batch is printed, may the next call acknowledge it.
         ack_seq = batch["next_ack_seq"].as_u64().or(ack_seq);
