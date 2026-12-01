@@ -1,12 +1,10 @@
 /**
- * Acceptance (n22): a work-queue row keeps its title readable, states its status in words, never
+ * Acceptance: a work-queue row keeps its title readable, states its status in words, never
  * overlaps its icons, and offers only the actions that apply to it.
  *
  * Reproduces the operator's 2026-11-30 screenshot at the sidebar's narrow width: three items whose
  * titles share a prefix, the middle one unstarted with a file attached and its PR status unavailable,
  * the last one an unstarted child of that unstarted parent.
- *
- * Changeset: docs/dev/1-WIP/2026-11-30-workqueue-row-readability.md
  */
 
 import React from "react";
@@ -71,7 +69,7 @@ function intersects(a: DOMRect, b: DOMRect) {
   return a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5;
 }
 
-describe("work queue row readability (n22)", () => {
+describe("work queue row readability", () => {
   beforeEach(mountPanel);
 
   describe("the title", () => {

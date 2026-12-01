@@ -26,7 +26,7 @@ export function WorkItemFilesBadge({
     <span
       data-testid={`work-item-attachments-${itemId}`}
       title={names}
-      className="flex items-center gap-0.5 text-muted-foreground"
+      className="flex flex-shrink-0 items-center gap-0.5 text-muted-foreground"
     >
       <Paperclip className="h-3.5 w-3.5" />
       <span className="text-xs">{files.length}</span>

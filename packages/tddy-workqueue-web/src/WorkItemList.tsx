@@ -223,11 +223,16 @@ export function WorkItemList({
           // Every reason this node cannot be started right now — see `startBlockers` for the rules.
           const blockers = startBlockers(node, nodes, branchResolutionByBranch);
           // Repoint is offered for the original merged-predecessor case *and* whenever the base
-          // cannot be resolved right now, for any cause (D17). The plan's own `pr_status` is written
-          // by the orchestrator agent and is stale in exactly the dead-end case — a merged
-          // predecessor whose branch was deleted — so gating on it alone left that node unrecoverable.
+          // cannot be resolved right now for a cause the operator can act on (D17). The plan's own
+          // `pr_status` is written by the orchestrator agent and is stale in exactly the dead-end
+          // case — a merged predecessor whose branch was deleted — so gating on it alone left that
+          // node unrecoverable.
+          //
+          // `parent-has-no-branch` is not one of those causes: it is the normal waiting state of a
+          // planned child, and repointing it would drop its real parent (D17 amendment) — so it
+          // alone never makes a node repointable.
           const canRepoint =
-            blockers.length > 0 ||
+            blockers.some((blocker) => blocker.kind !== "parent-has-no-branch") ||
             node.parents.some((parentId) => nodeById.get(parentId)?.prStatus?.phase === "merged");
 
           // The base branch as the row states it. `resolveWorkItemBase` distinguishes the three cases a

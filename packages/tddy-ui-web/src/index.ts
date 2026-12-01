@@ -5,6 +5,7 @@ export * from "./select";
 export * from "./table";
 export * from "./toast";
 export * from "./tooltip";
+export * from "./popover";
 export { cn } from "./cn";
 export * from "./useIsMobile";
 export * from "./useVisualViewport";
