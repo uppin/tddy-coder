@@ -392,7 +392,7 @@ pub(super) struct DaemonStackTools {
     /// The host's policy cap a work item file may not exceed.
     max_attachment_bytes: u64,
     /// The size calculator the Worktrees screen streams from — `work_queue_status` reads each
-    /// item's worktree's latest cached size and free space from it (`#n26`).
+    /// item's worktree's latest cached size and free space from it.
     worktree_sizes: Arc<WorktreeSizeCalculator>,
 }
 

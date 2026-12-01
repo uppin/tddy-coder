@@ -51,7 +51,7 @@ impl DaemonStackTools {
             )
             .await;
         }
-        // Each node's worktree disk context (`#n26`): its session worktree's latest cached size and
+        // Each node's worktree disk context: its session worktree's latest cached size and
         // the free space of the filesystem holding it. Blocking file and store reads.
         let calculator = Arc::clone(&self.worktree_sizes);
         let answer_json = answer.clone();

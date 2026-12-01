@@ -1,5 +1,5 @@
 /**
- * Acceptance (n26): a queue row shows its worktree's latest cached size and the free space of the
+ * Acceptance: a queue row shows its worktree's latest cached size and the free space of the
  * filesystem that worktree lives on — and nothing for an item never measured.
  *
  * Test id: `work-item-worktree-disk-<itemId>`.

@@ -1,5 +1,5 @@
 /**
- * Acceptance (n26): the session inspector's Worktree tab shows, beside the worktree's size, the
+ * Acceptance: the session inspector's Worktree tab shows, beside the worktree's size, the
  * free space of the filesystem that worktree lives on — measured there, so a target session's tab
  * shows the target's disk — and nothing invented when the free space is unknown.
  *

@@ -1,6 +1,6 @@
 /**
  * A queue row's latest cached worktree size and the free space of the filesystem holding that
- * worktree (`#n26`). Fed per item id, like {@link WorkItemCommitCounts}; an item with no
+ * worktree. Fed per item id, like {@link WorkItemCommitCounts}; an item with no
  * cached measurement shows nothing.
  *
  * Free space below {@link LOW_FREE_SPACE_BYTES} is low: the row marks it so the operator sees

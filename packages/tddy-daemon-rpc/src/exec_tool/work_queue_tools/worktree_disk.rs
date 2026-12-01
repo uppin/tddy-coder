@@ -1,4 +1,4 @@
-//! `work_queue_status`' per-node worktree disk context (`#n26`): the item's worktree's latest
+//! `work_queue_status`' per-node worktree disk context: the item's worktree's latest
 //! cached size and the free space of the filesystem holding it, with the low-space flag — read
 //! from the same size calculator the Worktrees screen and the agent's `ListWorktrees` answer
 //! from, so every view of one worktree quotes one measurement.

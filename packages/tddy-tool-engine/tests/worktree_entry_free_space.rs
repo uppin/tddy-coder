@@ -1,5 +1,5 @@
 //! The agent's worktree answers say how much room is left where the worktree lives, and say when
-//! that room is running low (`#n26`).
+//! that room is running low.
 //!
 //! The mapping is `WorktreeSnapshotRow -> WorktreeEntry`, the row the Worktrees screen holds and
 //! `ListWorktrees` / `GetWorktree` answer with.

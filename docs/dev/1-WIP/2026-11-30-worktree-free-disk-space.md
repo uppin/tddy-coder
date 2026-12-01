@@ -14,7 +14,6 @@
 - [docs/ft/web/worktree-disk-usage-streaming.md](../../ft/web/worktree-disk-usage-streaming.md) — size lifecycle (None → Calculating → Cached)
 - [docs/ft/web/session-worktree-inspector.md](../../ft/web/session-worktree-inspector.md) — the Worktree tab
 - [docs/ft/coder/pr-stacking.md](../../ft/coder/pr-stacking.md) — work-queue rows
-- Work item n26 (queue `01a20f10-4a30-7df1-8c63-d12aec760d68`)
 
 ## Summary
 
