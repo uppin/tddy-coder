@@ -1107,8 +1107,9 @@ interrupts it unless it opts into the idle wake.
   is never handed again, across restarts. While a stream keeps calling, it holds its watches under
   a lease (15 s past its last call): their events ride on no tool answer and wake nobody. When the
   lease lapses, what was never acknowledged returns to both. A new stream on the owner's own watch
-  takes it over at once, resuming from the last acknowledged position; the superseded stream is
-  refused from its next call. A watch nobody resumes ends at its TTL.
+  takes it over at once, resuming from the last acknowledged position; the superseded stream's wait
+  ends `replaced` and its held call answers `stopped` with that cause. A watch nobody resumes ends
+  at its TTL.
 - **Streaming to a monitor.** `tddy-tools monitor` streams a watch to a process — one JSON object
   per stdout line, for Claude Code's `Monitor` tool to turn into notifications. Without `--watch`
   it creates a watch through `CreateSessionWatch` and prints a `watch` line; with `--watch <id>`
@@ -1118,8 +1119,22 @@ interrupts it unless it opts into the idle wake.
   is printed as an `event` line — a matched message as a `message` line carrying its text whole
   ([Messages between sessions](#messages-between-sessions)) — (compact, or with the full log record
   under `--full`), `lost` and `ended` are printed as they come, and the next call acknowledges the
-  batch. It exits 0 once every streamed watch has ended, and non-zero after an `error` line on any
-  refusal, transport error or per-call deadline lapse (`timeout_ms` + 10 s).
+  batch. A window that passes with nothing to hand answers `stopped` with cause `timed_out`, which
+  the monitor re-arms silently — that is the stream's heartbeat. A wait ended another way — the
+  operator cancelled it, the agent stopped it, a newer wait took its watches over — is printed as a
+  `stopped` line and the monitor exits 0. It exits 0 once every streamed watch has ended, and
+  non-zero after an `error` line on any refusal, transport error or per-call deadline lapse
+  (`timeout_ms` + 10 s).
+- **Pending waits.** Every held `WaitSessionWatchEvents` stream is a **wait** the daemon records,
+  in memory, beside the stream leases: its id is the stream's, it covers the watches its calls name
+  narrowed by their pick, it starts at its first call and lives while the calls keep coming (each
+  call's window is its deadline; a window that passes ends it `timed_out` for the next call to
+  re-arm). The agent lists its own waits with `ListSessionWaits` and stops one with
+  `StopSessionWait`; the operator sees the project's waits in the Work queue pane's indicator and
+  cancels one from the web — the held call returns at once, answered `stopped` with cause
+  `cancelled_by_user` and the operator's OS user. A wait is never silently taken over: a newer wait
+  of the same owner that names one of its watches ends it `replaced`, and both calls' answers say
+  so (`replaced` names what each new wait took).
 - **Waking an idle orchestrator (opt-in).** Only a watch created or renewed with `wake_when_idle`
   wakes: an orchestrator holding one that is idle is sent one turn carrying what its waking watches
   matched, instead of waiting for its next tool call. The wake is off by default because an injected

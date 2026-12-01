@@ -16,6 +16,11 @@ watches, their filters, expiries or waiting counts. The watches themselves are t
 future enhancement, not a gap in the stack: delivery on tool answers (and the successor's wake)
 is the whole of this stack's surface.
 
+2026-12-01 (partly answered, by the visible-cancellable-waits changeset): the *waits* — the held
+`WaitSessionWatchEvents` streams — now have a web surface (`ListPendingWaits` /
+`CancelPendingWait`, the Work queue pane's pending-waits indicator). The *watches* — their
+filters, expiries and waiting counts — still have none; this entry remains open for them.
+
 ## What would close it
 
 A read of the daemon's watch store for a project (live watches with their waiting counts, in the

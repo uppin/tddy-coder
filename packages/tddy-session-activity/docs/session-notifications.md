@@ -219,8 +219,9 @@ notification log and a required TTL of at most 24 hours (`MAX_WATCH_TTL_SECS` = 
   each watch still owes (union by `seq`, oldest first), the `lost` count and the ended watches,
   without advancing past them, so a batch the caller received but did not acknowledge is handed
   again. A new stream of the watch's own orchestrator takes the watch over at once and resumes from
-  the last acknowledged position; the superseded stream is refused (`Superseded`) from its next
-  call. A watch counts as streamed while a lease is held: the lease is in memory only, renewed by
+  the last acknowledged position; the superseded stream's wait ends `replaced`, and its held call
+  answers `stopped` with that cause — naming the wait that took over — instead of a refusal. A
+  watch counts as streamed while a lease is held: the lease is in memory only, renewed by
   each call and lapsed `STREAM_LEASE_GRACE` (15 s; `with_stream_lease_grace` sets it) after the
   last one. Both `take_delivery` and `deliver_wake_with` skip a streamed watch entirely.
 - **Exact acknowledgement.** A lease remembers the `seq`s of its watch's records in the stream's
@@ -235,6 +236,17 @@ notification log and a required TTL of at most 24 hours (`MAX_WATCH_TTL_SECS` = 
   `StreamRefusal` in `session_watches/stream_call.rs`.
 - `has_live_waking_watches(owner, log, now)` is the waker's live check; `has_live_watches` answers
   for any watch. This crate only answers them.
+- **Pending waits.** Every held `WaitSessionWatchEvents` stream is a **wait** in the registry
+  (`session_watches/waits.rs`, in memory only beside the leases — a daemon restart ends every
+  wait): one entry per `stream_id`, holding the owner, the `WaitScope` its calls name, the time its
+  first call started and its current call's deadline. `register_wait` records a call's wait — the
+  same id re-registers, keeping its start and moving its deadline — and stops, as `replaced`, any
+  other pending wait of the same owner holding one of the named watches, naming what it took in the
+  answer. A wait past its deadline has ended `timed_out`; a cancel (`cancel_wait`, the operator,
+  recording their OS user), an agent stop (`stop_own_wait`) or a replacement ends it at once and
+  fires its `watch_wait_stop` receiver, so the held call answers `stopped` with the cause instead
+  of holding on. Ended causes are kept one lease grace for the stream's late call;
+  `pending_waits_of` / `pending_waits_in_project` list what is still pending, oldest first.
 
 ## The trunk watch (`trunk_watch`)
 
