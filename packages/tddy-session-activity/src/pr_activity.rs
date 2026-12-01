@@ -341,11 +341,7 @@ impl PrWatcher {
     /// The repositories with at least one live subscriber — the ones the wiring keeps an inbox
     /// subscription open for — sorted.
     pub fn watched_repos(&self) -> Vec<PrRepo> {
-        let mut repos: Vec<PrRepo> = self
-            .prs()
-            .keys()
-            .map(|(repo, _)| repo.clone())
-            .collect();
+        let mut repos: Vec<PrRepo> = self.prs().keys().map(|(repo, _)| repo.clone()).collect();
         repos.sort();
         repos.dedup();
         repos
