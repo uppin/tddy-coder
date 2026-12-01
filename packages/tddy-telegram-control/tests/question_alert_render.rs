@@ -25,6 +25,7 @@ fn a_notification_for(label: &str, question: QuestionNotice) -> SessionNotificat
         ended: None,
         activity_status: None,
         message: None,
+        activity: None,
     }
 }
 

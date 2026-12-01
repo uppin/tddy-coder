@@ -190,6 +190,16 @@ impl RelayPorts for DaemonRelayPorts {
         serde_json::from_str(&answer.result_json)
             .map_err(|e| format!("host {host} answered no relay acknowledgement: {e}"))
     }
+
+    fn on_roster(&self, host: &str) -> bool {
+        self.credentials
+            .routing
+            .eligible_daemon_source()
+            .routing_instance_id_of(&tddy_host_service::multi_host::DaemonInstanceId(
+                host.to_string(),
+            ))
+            .is_some()
+    }
 }
 
 impl ExecToolRpcHandler {

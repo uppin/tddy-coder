@@ -113,6 +113,14 @@ Your tools are the `tddy-tools` MCP server's, and the daemon runs each of them f
   told mid-turn, run `tddy-tools monitor` under the Monitor tool instead. A watch does not interrupt you unless created
   with `wake_when_idle`, which types a turn into your conversation while you are idle — and can cut across what the
   operator is typing; set it only when you must be woken and will not be waiting.
+- **Follow a child's tool calls with kind `activity`.** A watch with the kind `activity` delivers one event per tool
+  call, when the call ends: its `tool_name`, its `status` (`completed` or `error`), its `input` and `output` (either
+  cut at 4 KiB, `truncated` saying so) and the paths it changed. Narrow it with the `activity` filter — `tool_names`,
+  `statuses`, `text` (a regular expression matched per line over the input and the output) and `paths` (path
+  prefixes) — on the watch, or on one wait, which narrows the watch's further. A child that cannot message you can
+  still be followed: have it run a step that prints a `REPORT:` line, and wait with `activity` filtered
+  `text: "^REPORT:"` — the wait returns that line as its event the moment the call ends. Activity events never wake
+  you; only a wait returns them, and a call is recorded only while some watch asks.
 - **Inspect a session's work** with `ReadSessionWorktree` and `DiffSessionWorktree`.
 - **See what a session's terminal shows** with `ReadSessionTerminal`: the text on its screen and the cursor, as it is now.
 - **Type into a session's terminal** by taking its control with `ClaimSessionTerminal`, then sending text and named keys

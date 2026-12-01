@@ -343,6 +343,7 @@ async fn an_orchestrators_self_watch_delivers_its_new_trunk_commit_and_no_inbox_
                 session_ids: vec![ORCHESTRATOR_A.to_string()],
                 started_by_me: false,
                 kinds: vec![WatchKind::TrunkCommit],
+                activity: None,
             },
             WatchOptions::default(),
             Duration::from_secs(3_600),

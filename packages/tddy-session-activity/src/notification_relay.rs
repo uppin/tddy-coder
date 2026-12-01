@@ -90,7 +90,6 @@ pub struct RelayAck {
 
 /// A watch on another host follows one of this host's sessions by name.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct FollowRequest {
     /// The host whose watch follows the session.
     pub follower_daemon_instance_id: String,
@@ -100,6 +99,14 @@ pub struct FollowRequest {
     pub watcher_session_id: String,
     pub until_unix_ms: u64,
     pub github_user: String,
+    /// Whether the watch that follows asks for the `activity` kind on the session: the follower
+    /// publishes — and so records — the session's tool calls' ends only while something asks.
+    ///
+    /// Not `deny_unknown_fields` — the only struct here that isn't — so a follower built before
+    /// the field existed still registers a follow that names it: its watches get every record
+    /// they always got, and the activity records it never asked for are simply never published.
+    #[serde(default)]
+    pub wants_activity: bool,
 }
 
 /// What the relay needs from the daemon: who this host is, whose sessions are where, and the
@@ -118,6 +125,9 @@ pub trait RelayPorts: Send + Sync {
     fn sessions_base_for(&self, os_user: &str) -> Option<PathBuf>;
     /// Hand `request` to `host`; its acknowledgement, or why it was not taken.
     async fn relay(&self, host: &str, request: &RelayRequest) -> Result<RelayAck, String>;
+    /// Whether `host` is on the roster of live peers right now. A host off it cannot take a
+    /// batch, and — past a settle period — is reported to the watches that follow its sessions.
+    fn on_roster(&self, host: &str) -> bool;
 }
 
 /// One session another host's watch follows.
@@ -128,6 +138,11 @@ struct Interest {
     follower: String,
     watcher_session_id: String,
     until_unix_ms: u64,
+    /// Whether the watch that registered the follow asks for the `activity` kind on the session:
+    /// the session's tool calls' ends are published only while something asks. `false` for an
+    /// interest a follower recorded before follows carried the ask.
+    #[serde(default)]
+    wants_activity: bool,
     /// The log's head when the follow was registered: only later records are relayed for it.
     from_seq: u64,
 }
@@ -170,43 +185,15 @@ pub const RELAY_CALL_DEADLINE: Duration = Duration::from_secs(10);
 /// still found.
 const NO_ORCHESTRATOR_ELSEWHERE_FOR: Duration = Duration::from_secs(30);
 
+/// How long a destination may be off the roster before the watches that follow its sessions are
+/// told: a host that merely restarts is not reported, one that stays gone is.
+pub const HOST_UNREACHABLE_SETTLE: Duration = Duration::from_secs(30);
+
 /// A session's orchestrator on another host as last read, and when it was read.
 type OrchestratorLookup = (Option<Destination>, std::time::Instant);
 
-/// Where one record goes, and whose it is.
-#[derive(Debug, Clone)]
-struct Route {
-    os_user: String,
-    destinations: Vec<Destination>,
-}
-
-impl Route {
-    fn names(&self, host: &str) -> bool {
-        self.destinations.iter().any(|(h, _)| h == host)
-    }
-}
-
-/// The window one pass read: the `seq` of its oldest and newest records.
-#[derive(Debug, Clone, Copy)]
-struct Window {
-    oldest_kept: Option<u64>,
-    newest: Option<u64>,
-}
-
-/// `batch`'s records in the log's own JSON, each with the session it is relayed for.
-fn relayed_records(batch: &[&(HeldRecord, String)]) -> Result<Vec<RelayedRecord>, String> {
-    batch
-        .iter()
-        .map(|(held, anchor)| {
-            crate::project_notification_log::record_json(&held.record)
-                .map(|json| RelayedRecord {
-                    record_json: json.to_string(),
-                    anchor_session_id: anchor.clone(),
-                })
-                .map_err(|e| format!("serialize a record: {e}"))
-        })
-        .collect()
-}
+mod passes;
+mod reports;
 
 /// The relay of one daemon.
 pub struct NotificationRelay {
@@ -222,16 +209,13 @@ pub struct NotificationRelay {
     /// appended ([`ProjectNotificationLog::on_append`]), by `seq`: what a record evicted before it was
     /// relayed was owed to, so `lost` counts exactly those. An entry goes once every host it names
     /// has taken it.
-    routes: Mutex<HashMap<String, BTreeMap<u64, Route>>>,
-}
-
-/// What one pass over the logs left.
-#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
-struct PassOutcome {
-    /// Some host did not take what it was sent: try again after the retry delay.
-    failed: bool,
-    /// Some batch was taken and more may wait: pass again at once.
-    progressed: bool,
+    routes: Mutex<HashMap<String, BTreeMap<u64, passes::Route>>>,
+    /// How long a destination off the roster is waited out before the watches that follow its
+    /// sessions are told.
+    unreachable_settle: Duration,
+    /// Per destination host, when it was first seen off the roster; and which hosts a report has
+    /// gone out for this episode. In memory only: a restart reports again.
+    unreachable: Mutex<reports::UnreachableHosts>,
 }
 
 impl NotificationRelay {
@@ -275,7 +259,17 @@ impl NotificationRelay {
             state: Mutex::new(state),
             orchestrators: Mutex::new(HashMap::new()),
             routes: Mutex::new(HashMap::new()),
+            unreachable_settle: HOST_UNREACHABLE_SETTLE,
+            unreachable: Mutex::new(reports::UnreachableHosts::default()),
         })
+    }
+
+    /// The relay waiting a destination out for `settle` before it reports it unreachable, rather
+    /// than [`HOST_UNREACHABLE_SETTLE`] — what a test paces the reports by.
+    #[must_use]
+    pub fn with_unreachable_settle(mut self, settle: Duration) -> Self {
+        self.unreachable_settle = settle;
+        self
     }
 
     /// Relay until the log is dropped: a pass whenever a record is appended, again at once while
@@ -318,7 +312,9 @@ impl NotificationRelay {
     }
 
     /// Register `request`: `request.session_id`'s records from now on are relayed to its follower
-    /// until it expires. A second registration of the same watcher and session renews it.
+    /// until it expires. A second registration of the same watcher and session renews it — its
+    /// expiry grows, and its activity ask is kept once made (a second watch of the same watcher
+    /// that does not ask does not take the first's ask away).
     pub fn follow(&self, request: &FollowRequest) {
         let from_seq = self.log.head_seq(&request.project_id);
         let now = tddy_daemon_kernel::now_unix_ms();
@@ -334,6 +330,7 @@ impl NotificationRelay {
                     && interest.watcher_session_id == request.watcher_session_id
             }) {
                 existing.until_unix_ms = existing.until_unix_ms.max(request.until_unix_ms);
+                existing.wants_activity = existing.wants_activity || request.wants_activity;
             } else {
                 state.interests.push(Interest {
                     project_id: request.project_id.clone(),
@@ -341,6 +338,7 @@ impl NotificationRelay {
                     follower: request.follower_daemon_instance_id.clone(),
                     watcher_session_id: request.watcher_session_id.clone(),
                     until_unix_ms: request.until_unix_ms,
+                    wants_activity: request.wants_activity,
                     from_seq,
                 });
             }
@@ -349,264 +347,21 @@ impl NotificationRelay {
         // Nothing waits on a registration; the next appended record is relayed under it.
     }
 
+    /// Whether some live follow interest asks for the `activity` events of `session_id` of
+    /// `project_id`: what the host holding the session publishes its tool calls' ends by.
+    pub fn has_activity_interest(&self, project_id: &str, session_id: &str) -> bool {
+        let now = tddy_daemon_kernel::now_unix_ms();
+        let state = self.lock_state();
+        state.interests.iter().any(|interest| {
+            interest.until_unix_ms > now
+                && interest.project_id == project_id
+                && interest.session_id == session_id
+                && interest.wants_activity
+        })
+    }
+
     fn lock_state(&self) -> std::sync::MutexGuard<'_, RelayState> {
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
-    }
-
-    /// Note where `held`, just appended to `project_id`, must go.
-    fn note(&self, project_id: &str, held: &HeldRecord) {
-        let destinations = self.destinations_of(project_id, held);
-        if destinations.is_empty() {
-            return;
-        }
-        self.lock_routes()
-            .entry(project_id.to_string())
-            .or_default()
-            .insert(
-                held.record.seq,
-                Route {
-                    os_user: held.os_user.clone(),
-                    destinations,
-                },
-            );
-    }
-
-    fn lock_routes(&self) -> std::sync::MutexGuard<'_, HashMap<String, BTreeMap<u64, Route>>> {
-        self.routes.lock().unwrap_or_else(PoisonError::into_inner)
-    }
-
-    /// One pass: every project's pending records, batched per host.
-    async fn pass(&self) -> PassOutcome {
-        let mut outcome = PassOutcome::default();
-        for project_id in self.log.project_ids() {
-            let (held, oldest_kept) = self.log.held_records(&project_id);
-            let window = Window {
-                oldest_kept,
-                newest: held.last().map(|held| held.record.seq),
-            };
-            let by_host = self.route(&project_id, held);
-            for (host, routed) in by_host.iter() {
-                match self
-                    .send_next_batch(&project_id, host, routed, window)
-                    .await
-                {
-                    Ok(true) => outcome.progressed = true,
-                    Ok(false) => {}
-                    Err(reason) => {
-                        log::info!(
-                            target: "tddy_session_activity::notification_relay",
-                            "host {host} did not take project {project_id}'s relayed records: {reason}"
-                        );
-                        outcome.failed = true;
-                    }
-                }
-            }
-            self.forget_taken_routes(&project_id);
-        }
-        outcome
-    }
-
-    /// The window's records grouped by the other host each was routed to, with the session there;
-    /// and every host still owed an evicted record, with nothing to send.
-    fn route(
-        &self,
-        project_id: &str,
-        held: Vec<HeldRecord>,
-    ) -> BTreeMap<String, Vec<(HeldRecord, String)>> {
-        let routes = self.lock_routes();
-        let Some(routes) = routes.get(project_id) else {
-            return BTreeMap::new();
-        };
-        let mut by_host: BTreeMap<String, Vec<(HeldRecord, String)>> = BTreeMap::new();
-        for route in routes.values() {
-            for (host, _) in &route.destinations {
-                by_host.entry(host.clone()).or_default();
-            }
-        }
-        for record in held {
-            let Some(route) = routes.get(&record.record.seq) else {
-                continue;
-            };
-            for (host, anchor) in &route.destinations {
-                by_host
-                    .entry(host.clone())
-                    .or_default()
-                    .push((record.clone(), anchor.clone()));
-            }
-        }
-        by_host
-    }
-
-    /// The records routed to `host` past `cursor` that the window evicted before they were sent:
-    /// how many, and the OS user of the first.
-    fn evicted_unsent(
-        &self,
-        project_id: &str,
-        host: &str,
-        cursor: u64,
-        window: Window,
-    ) -> (u64, Option<String>) {
-        // An empty window evicted everything it ever held.
-        let below = window.oldest_kept.unwrap_or(u64::MAX);
-        self.lock_routes()
-            .get(project_id)
-            .map_or((0, None), |routes| {
-                let from = cursor.saturating_add(1);
-                if from >= below {
-                    return (0, None);
-                }
-                let evicted: Vec<&Route> = routes
-                    .range(from..below)
-                    .map(|(_, route)| route)
-                    .filter(|route| route.names(host))
-                    .collect();
-                (
-                    evicted.len() as u64,
-                    evicted.first().map(|route| route.os_user.clone()),
-                )
-            })
-    }
-
-    /// Drop the routes every host they name has taken.
-    fn forget_taken_routes(&self, project_id: &str) {
-        let cursors = self.lock_state().cursors.clone();
-        if let Some(routes) = self.lock_routes().get_mut(project_id) {
-            routes.retain(|seq, route| {
-                route.destinations.iter().any(|(host, _)| {
-                    cursors
-                        .get(&(project_id.to_string(), host.clone()))
-                        .is_none_or(|cursor| cursor < seq)
-                })
-            });
-        }
-    }
-
-    /// The cursor of `key`, created at the first of `routed` for a host first concerned now.
-    fn cursor_of(&self, key: &(String, String), routed: &[(HeldRecord, String)]) -> u64 {
-        let mut state = self.lock_state();
-        if let Some(cursor) = state.cursors.get(key) {
-            return *cursor;
-        }
-        let (project_id, host) = key;
-        let first_routed = self.lock_routes().get(project_id).and_then(|routes| {
-            routes
-                .iter()
-                .find(|(_, route)| route.names(host))
-                .map(|(seq, _)| *seq)
-        });
-        let start = first_routed
-            .or_else(|| routed.first().map(|(held, _)| held.record.seq))
-            .map_or(0, |seq| seq.saturating_sub(1));
-        state.cursors.insert(key.clone(), start);
-        drop(state);
-        self.persist_best_effort();
-        start
-    }
-
-    /// Move `key`'s cursor to `through`, never back; persisted when `persist`.
-    fn advance(&self, key: (String, String), through: u64, persist: bool) {
-        {
-            let mut state = self.lock_state();
-            let at = state.cursors.entry(key).or_insert(0);
-            *at = (*at).max(through);
-        }
-        if persist {
-            self.persist_best_effort();
-        }
-    }
-
-    /// Send `host` the next batch of `routed` past its cursor; `Ok(true)` when one was taken (or
-    /// skipped for good), so another may follow at once.
-    async fn send_next_batch(
-        &self,
-        project_id: &str,
-        host: &str,
-        routed: &[(HeldRecord, String)],
-        window: Window,
-    ) -> Result<bool, String> {
-        let key = (project_id.to_string(), host.to_string());
-        let cursor = self.cursor_of(&key, routed);
-        let pending: Vec<&(HeldRecord, String)> = routed
-            .iter()
-            .filter(|(held, _)| held.record.seq > cursor)
-            .collect();
-        let (lost, lost_os_user) = self.evicted_unsent(project_id, host, cursor, window);
-        let Some((first, _)) = pending.first() else {
-            if let (true, Some(os_user)) = (lost > 0, lost_os_user) {
-                // Owed only records the window has evicted: say so, and move past them.
-                return self
-                    .report_only_lost(key, host, &os_user, lost, window)
-                    .await
-                    .map(|()| true);
-            }
-            return Ok(false);
-        };
-        let os_user = first.os_user.clone();
-        let batch: Vec<&(HeldRecord, String)> = pending
-            .iter()
-            .copied()
-            .take_while(|(held, _)| held.os_user == os_user)
-            .take(MAX_RECORDS_PER_BATCH)
-            .collect();
-        let through_seq = batch.last().map_or(cursor, |(held, _)| held.record.seq);
-        let Some(github_user) = self.ports.github_user_of(&os_user) else {
-            // Nobody on any host can be this user's: there is no one to deliver these to.
-            log::warn!(
-                target: "tddy_session_activity::notification_relay",
-                "OS user {os_user} maps to no GitHub login here; {} of its records for host {host} are not relayed",
-                batch.len()
-            );
-            self.advance(key, through_seq, true);
-            return Ok(true);
-        };
-        let request = RelayRequest {
-            origin_daemon_instance_id: self.ports.local_instance_id(),
-            project_id: project_id.to_string(),
-            github_user,
-            records: relayed_records(&batch)?,
-            // What the window evicted, owed to this host, before it was relayed: counted, never
-            // skipped silently.
-            lost,
-            through_seq,
-        };
-        tokio::time::timeout(RELAY_CALL_DEADLINE, self.ports.relay(host, &request))
-            .await
-            .map_err(|_| format!("host {host} did not answer within {RELAY_CALL_DEADLINE:?}"))??;
-        self.advance(key, through_seq, true);
-        Ok(true)
-    }
-
-    /// Tell `host` that `lost` of its records were evicted before they could be relayed, when it is
-    /// owed nothing the window still holds.
-    async fn report_only_lost(
-        &self,
-        key: (String, String),
-        host: &str,
-        os_user: &str,
-        lost: u64,
-        window: Window,
-    ) -> Result<(), String> {
-        let through_seq = match window.oldest_kept {
-            Some(oldest) => oldest.saturating_sub(1),
-            None => window.newest.unwrap_or(0),
-        };
-        let Some(github_user) = self.ports.github_user_of(os_user) else {
-            self.advance(key, through_seq, true);
-            return Ok(());
-        };
-        let request = RelayRequest {
-            origin_daemon_instance_id: self.ports.local_instance_id(),
-            project_id: key.0.clone(),
-            github_user,
-            records: Vec::new(),
-            lost,
-            through_seq,
-        };
-        tokio::time::timeout(RELAY_CALL_DEADLINE, self.ports.relay(host, &request))
-            .await
-            .map_err(|_| format!("host {host} did not answer within {RELAY_CALL_DEADLINE:?}"))??;
-        self.advance(key, through_seq, true);
-        Ok(())
     }
 
     /// The other hosts `record` concerns, each with the session there it is relayed for. None for

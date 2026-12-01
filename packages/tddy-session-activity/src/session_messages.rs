@@ -74,6 +74,7 @@ impl WatchFilter {
             session_ids: vec![session_id.to_string()],
             started_by_me: false,
             kinds: vec![WatchKind::Message],
+            activity: None,
         }
     }
 

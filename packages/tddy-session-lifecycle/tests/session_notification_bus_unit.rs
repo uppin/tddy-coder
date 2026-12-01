@@ -45,6 +45,7 @@ fn a_notification() -> SessionNotification {
         ended: None,
         activity_status: None,
         message: None,
+        activity: None,
     }
 }
 
@@ -272,7 +273,8 @@ fn raises_no_notification_for_an_empty_status() {
 #[test]
 fn describes_an_agent_tool_call_as_activity_naming_the_tool() {
     // Given / When
-    let notification = notification_for_agent_tool_call(SESSION_ID, OS_USER, LABEL, "Bash", AT);
+    let notification =
+        notification_for_agent_tool_call(SESSION_ID, OS_USER, LABEL, "Bash", None, AT);
 
     // Then
     assert_eq!(notification.kind, SessionNotificationKind::Activity);

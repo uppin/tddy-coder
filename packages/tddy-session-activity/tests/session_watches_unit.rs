@@ -76,6 +76,7 @@ impl AHost {
                     session_ids: session_ids.iter().map(|s| s.to_string()).collect(),
                     started_by_me: false,
                     kinds: kinds.to_vec(),
+                    activity: None,
                 },
                 WatchOptions::default(),
                 AN_HOUR,
@@ -96,6 +97,7 @@ impl AHost {
                     session_ids: session_ids.iter().map(|s| s.to_string()).collect(),
                     started_by_me: false,
                     kinds: kinds.to_vec(),
+                    activity: None,
                 },
                 WatchOptions {
                     wake_when_idle: true,
@@ -144,6 +146,7 @@ fn a_notification_of(session_id: &str, text: &str) -> SessionNotification {
         activity_status: None,
         at_unix_ms: NOW,
         message: None,
+        activity: None,
     }
 }
 
@@ -204,6 +207,7 @@ fn a_record_of(notification: SessionNotification) -> ProjectNotificationRecord {
         origin_seq: None,
         relay_lost: 0,
         message: None,
+        activity: None,
     }
 }
 
@@ -570,6 +574,7 @@ fn a_relayed_batch(
             ended: None,
             activity_status: Some("Done".to_string()),
             message: None,
+            activity: None,
             at_unix_ms: NOW,
             orchestrator_session_id: Some(ORCHESTRATOR.to_string()),
             daemon_instance_id: None,
@@ -596,6 +601,7 @@ impl AHost {
                     session_ids: Vec::new(),
                     started_by_me: true,
                     kinds: vec![WatchKind::TurnFinished],
+                    activity: None,
                 },
                 WatchOptions::default(),
                 AN_HOUR,

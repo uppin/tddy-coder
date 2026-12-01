@@ -4,6 +4,7 @@
 //!
 //! Extracted from `tddy-core`, which re-exports every module and root item at its old path.
 
+pub mod activity_notice;
 pub mod agent_activity;
 pub mod agent_conversation;
 pub mod branch_worktree_intent;

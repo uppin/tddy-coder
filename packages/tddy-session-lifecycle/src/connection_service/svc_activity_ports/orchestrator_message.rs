@@ -55,6 +55,7 @@ impl DaemonSessionHost {
                 text: message.text,
                 to_daemon_instance_id: None,
             }),
+            activity: None,
             at_unix_ms: tddy_daemon_kernel::now_unix_ms(),
         })
         .await;

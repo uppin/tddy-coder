@@ -93,6 +93,7 @@ impl ACursorHost {
             deltas: Arc::new(NoSessionDeltaStores),
             daemon_instance_id: "host-a".to_string(),
             usage_bindings: Arc::new(|_spec: &str| None),
+            wants_activity: None,
         })
         .with_agents(Arc::new(
             tddy_coding_agent_specs::CodingAgentRegistry::builtin()

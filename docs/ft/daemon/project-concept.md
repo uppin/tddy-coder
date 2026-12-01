@@ -518,11 +518,11 @@ role's (see [Messages between sessions](#messages-between-sessions)).
 | `RefreshHome` | — | the same answer after fetching and fast-forwarding the caller's home worktree to the trunk tip. A home with commits of its own is refused, the error naming where it stands, and left untouched. Orchestrator roles only |
 | `WaitProjectNotifications` | `cursor?`, `timeout_ms?` (at most 20000, the default), `started_by_me?`, `daemon_instance_id?` | `{items, next_cursor, has_more, timed_out, lost?}`: returns at once when the project's notification log holds records after `cursor`, otherwise holds until one arrives or `timeout_ms` passes. Without a cursor it waits for the next new record. See [Waiting for notifications](#waiting-for-notifications) |
 | `ReadProjectNotifications` | `cursor?`, `limit?` (50 by default, at most 200), `started_by_me?`, `daemon_instance_id?` | `{items, next_cursor, has_more, clamped_to?, lost?}`: up to `limit` records after `cursor`, oldest first, without waiting; without a cursor, the newest page. See [Waiting for notifications](#waiting-for-notifications) |
-| `CreateSessionWatch` | `session_ids?`, `started_by_me?`, `kinds?`, `ttl_seconds` (required, 1 to 86400), `wake_when_idle?` (default `false`) | `{watch_id, session_ids, started_by_me, kinds, wake_when_idle, created_at_unix_ms, expires_at_unix_ms}`: a watch over the sessions it names, or every session the caller started, for the kinds named (every kind when none: `question`, `permission`, `turn_finished`, `waiting_for_input`, `agent_notification`, `ended`, `message`, `trunk_commit`, `work_queue`, `github_pr`). The kind `message` alone with no session selected is the caller's inbox watch — the one watch a session that is not an orchestrator may hold. See [Watching sessions](#watching-sessions) |
+| `CreateSessionWatch` | `session_ids?`, `started_by_me?`, `kinds?`, `activity?`, `ttl_seconds` (required, 1 to 86400), `wake_when_idle?` (default `false`) | `{watch_id, session_ids, started_by_me, kinds, activity?, wake_when_idle, created_at_unix_ms, expires_at_unix_ms}`: a watch over the sessions it names, or every session the caller started, for the kinds named (every kind when none: `question`, `permission`, `turn_finished`, `waiting_for_input`, `agent_notification`, `ended`, `message`, `trunk_commit`, `work_queue`, `github_pr`, `activity`). The kind `message` alone with no session selected is the caller's inbox watch — the one watch a session that is not an orchestrator may hold. `activity` narrows kind `activity` (`tool_names`, `statuses`, `text` — a regular expression matched per line over a call's input and output, `paths` — path prefixes); every field given narrows further, an omitted one matches everything, and a `text` that is no regular expression refuses the watch. See [Watching sessions](#watching-sessions) |
 | `ListSessionWatches` | — | `{watches}`: the caller's live watches, each with its filter, expiry and how many matched events wait (`waiting`) |
 | `RenewSessionWatch` | `watch_id`, `ttl_seconds` (required, 1 to 86400), `wake_when_idle?` | the watch, expiring `ttl_seconds` from now; `wake_when_idle` turns its idle wake on or off, kept when omitted |
 | `CancelSessionWatch` | `watch_id` | `{watch_id, cancelled: true}`: the watch ends; nothing more is delivered for it |
-| `WaitSessionWatchEvents` | `watch_ids`, `ack_seq?`, `stream_id?`, `timeout_ms?` (default 60000, at most 1800000), `max_events?` (default 1, at most 50), `settle_ms?` (default 0, at most 5000), `kinds?`, `session_ids?` | `{stream_id, events, lost, ended, next_ack_seq, wait_id, other_wait_ids, replaced, stopped?}`: the next batch of what the caller's watches matched and the call picks, held until it holds `max_events`, `settle_ms` after its first event, or `timeout_ms` passes; what it does not pick stays pending. Each event is `{seq, watch_ids, kind, session_id, session, summary, request_id?, record}`, its `summary` worded as a wake words it. A watch's position advances only past what the `ack_seq` a later call presents acknowledges. The stream **is a wait** (`wait_id` is the `stream_id`): `other_wait_ids` are the caller's other pending waits, `replaced` the waits this one took watches over from, and `stopped` the wait's end — `timed_out` when the window passed with nothing to hand (call again to keep waiting), or `cancelled_by_user {os_user}`, `stopped_by_agent`, `replaced {by_wait_id}` when it was ended, in which case the wait is over. See [Watching sessions](#watching-sessions) |
+| `WaitSessionWatchEvents` | `watch_ids`, `ack_seq?`, `stream_id?`, `timeout_ms?` (default 60000, at most 1800000), `max_events?` (default 1, at most 50), `settle_ms?` (default 0, at most 5000), `kinds?`, `session_ids?`, `activity?` | `{stream_id, events, lost, ended, next_ack_seq, wait_id, other_wait_ids, replaced, stopped?}`: the next batch of what the caller's watches matched and the call picks, held until it holds `max_events`, `settle_ms` after its first event, or `timeout_ms` passes; what it does not pick stays pending. Each event is `{seq, watch_ids, kind, session_id, session, summary, request_id?, record}`, its `summary` worded as a wake words it. A watch's position advances only past what the `ack_seq` a later call presents acknowledges. The stream **is a wait** (`wait_id` is the `stream_id`): `other_wait_ids` are the caller's other pending waits, `replaced` the waits this one took watches over from, and `stopped` the wait's end — `timed_out` when the window passed with nothing to hand (call again to keep waiting), or `cancelled_by_user {os_user}`, `stopped_by_agent`, `replaced {by_wait_id}` when it was ended, in which case the wait is over. `activity` narrows this call's activity events further than the watch's own filter — the two are intersected; a `text` that is no regular expression refuses the wait. See [Watching sessions](#watching-sessions) |
 | `ListSessionWaits` | — | `{waits}`: the caller's pending waits, each `{wait_id, watch_ids, session_ids, kinds, started_at_unix_ms, deadline_unix_ms}` — every `WaitSessionWatchEvents` stream it holds open, what it waits on, since when, and when its current call's window ends |
 | `StopSessionWait` | `wait_id` (required) | `{wait_id, cause, other_wait_ids}`: the wait's held call returns at once, answered `stopped` with cause `stopped_by_agent`, and the ids of the caller's waits still pending |
 | `NotifyOperator` | `title`, `body_markdown`, `level?` (`info` (default), `success`, `warning`, `error`), `sound?` | `{published: true}`: notifies the operator in the agent's own words, as `tddy-tools notify` does for a session with a shell — one `AGENT` attention notification on every surface (Telegram, the desktop). The title is 1 to 200 characters after trimming and the body at most 2,000; either over its limit, or an unknown `level`, is refused saying why, never truncated. No session argument: the daemon publishes for the calling session alone, with the `hook_token` its `.session.yaml` records, through `ActivityService.ReportOperatorNotification` in process; the token never appears in the answer. A main that is not `claude-cli` / `cursor-cli`, or records no hook token, is refused naming the tool and why. See [Session notifications § A session with no shell](session-notifications.md#a-session-with-no-shell-notifyoperator) |
@@ -1048,13 +1048,22 @@ interrupts it unless it opts into the idle wake.
 
 - **Creation.** `CreateSessionWatch` names sessions by `session_ids`, or every session the caller
   started with `started_by_me`, or both — at least one of the two, except the **inbox watch**,
-  which selects no session and is the caller's own (below). `kinds` names which of the nine kinds
+  which selects no session and is the caller's own (below). `kinds` names which of the ten kinds
   match (all of them when none is named): a `question` or `permission` prompt, a `turn_finished`
   (`Done`), a `waiting_for_input` (`WaitingForInput` with no question — an activity-status record
   carrying a question matches nothing, since its `pending_question` record already announced that
   prompt), an `agent_notification`, an `ended` (`session_ended`), a `message`, a `trunk_commit`
-  (the caller's own, see [Watching the trunk](#watching-the-trunk)), or a `work_queue` — a work item of
-  the caller's own queue moved (reordered or given other parents) by anyone but the caller's own agent. `ttl_seconds` is
+  (the caller's own, see [Watching the trunk](#watching-the-trunk)), a `work_queue` — a work item of
+  the caller's own queue moved (reordered or given other parents) by anyone but the caller's own agent — or an
+  `activity` event: one per tool call of the watched session, published when the call ends
+  (`completed` or `error`), carrying the call's id, tool name, status, input and output — either cut
+  at 4 KiB on a character boundary, `truncated` saying so — and the paths an edit declared. An
+  activity event is recorded in the log only while some watch — here, or a follow on another host —
+  asks for the kind on that session, and never wakes: only a wait returns it. `activity` (on the
+  watch, and again on one wait, intersected with the watch's) narrows the events by `tool_names`,
+  `statuses` (`completed`, `error`), `text` (a regular expression matched, per line, over the input
+  and the output — `^REPORT:` catches a child that reports on stdout) and `paths` (path prefixes of
+  what the call changed). `ttl_seconds` is
   required, from 1 to 86400 (24 hours); `RenewSessionWatch` restarts it for one of the caller's
   watches. `wake_when_idle` (default `false`) opts the watch into the idle wake (below);
   `RenewSessionWatch` turns it on or off, and keeps it when the call names none. Every watch answer
@@ -1213,7 +1222,10 @@ appended to that host's own log, so its watches, inboxes, idle wake, `WaitSessio
   (its changeset names `orchestrator_daemon_instance_id`) goes to that host; a message goes to its
   recipient's host; every record of a session another host's watch names in `session_ids` goes to
   that host until the watch expires (`CreateSessionWatch` registers the follow, `RenewSessionWatch`
-  registers it again and names a session it could not). A record is routed when it is appended.
+  registers it again and names a session it could not). The follow carries whether the watch asks
+  for the `activity` kind — the watched host records and relays a session's tool calls' ends only
+  while something asks, so a remote `activity` watch makes its host record the session it watches.
+  A record is routed when it is appended.
   Only a host's own records are relayed — a relayed record never travels a second hop.
 - **Every event names its host.** Watch events, streamed events, monitor lines and
   `ReadProjectNotifications` records carry `daemon_instance_id`: this host's id for its own
@@ -1229,7 +1241,13 @@ appended to that host's own log, so its watches, inboxes, idle wake, `WaitSessio
 - **Lost, never dropped silently.** A record routed to a host and evicted from the sender's window
   before that host took it is counted in the next batch's `lost`; the receiver appends a **relay
   gap** — a record no reader lists and no watch delivers as an event — and every watch reports its
-  count once in `lost`, including after the receiver's own window has evicted the gap.
+  count once in `lost`, including after the receiver's own window has evicted the gap. A
+  **destination host** is reported the same way, by its own side of the relay: one off the roster of
+  live hosts for more than 30 s, and one that answers the relay call with an unknown internal tool
+  name (a daemon built before the relay existed — reported once per episode, with what it answered),
+  is recorded as a record no reader lists and no watch delivers, counted in every watch of the
+  project as `lost`, and named in the record's text for whoever reads the log. A destination that
+  reappears is not reported again; a send that succeeds clears its episode.
 - **Transport.** No transport of its own: a batch is an `ExecuteTool` call addressed at the
   destination under the internal name `tddy.relay.SessionNotifications` (a follow under
   `tddy.relay.FollowSession`), over the peer forward every target tool uses. These names are

@@ -280,6 +280,7 @@ pub fn notification_for_activity_status(
         ended: None,
         activity_status: Some(status.to_string()),
         message: None,
+        activity: None,
     })
 }
 
@@ -317,16 +318,23 @@ pub fn notification_for_pending_question(
         ended: None,
         activity_status: None,
         message: None,
+        activity: None,
     }
 }
 
 /// The notification the agent's own tool call raises. Always activity: a tool call is the agent
 /// working, and no chat is disturbed by one.
+///
+/// `activity` carries what the call did and came of it — set only on the notification a call's
+/// **end** raises while some watch asks for `activity` on its session, which is what makes the
+/// project log record the call. The notifications a session raises for its drawer alone carry
+/// none, and no log records them.
 pub fn notification_for_agent_tool_call(
     session_id: &str,
     os_user: &str,
     label: &str,
     tool_name: &str,
+    activity: Option<tddy_changeset::agent_activity::ActivityItemNotice>,
     at_unix_ms: u64,
 ) -> SessionNotification {
     SessionNotification {
@@ -342,6 +350,7 @@ pub fn notification_for_agent_tool_call(
         ended: None,
         activity_status: None,
         message: None,
+        activity,
     }
 }
 
@@ -405,6 +414,7 @@ pub fn notification_for_presenter_event(
         ended: None,
         activity_status: None,
         message: None,
+        activity: None,
     })
 }
 

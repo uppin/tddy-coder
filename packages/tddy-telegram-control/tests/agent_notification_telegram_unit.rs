@@ -29,6 +29,7 @@ fn an_agent_notification(title: &str, body: &str, sound: bool, label: &str) -> S
         ended: None,
         activity_status: None,
         message: None,
+        activity: None,
     }
 }
 

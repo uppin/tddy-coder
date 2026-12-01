@@ -81,6 +81,7 @@ consult it: this runs on every reported hook, twice per agent tool call.
 | `ActivityStatus` | `Started`, `Running`, `ExecutingTool` | `Activity` |
 | `ActivityStatus` | `Ended`, unknown, empty | *no notification* |
 | `AgentToolCall` | any `ReportAgentActivity` tool call | `Activity` |
+| `AgentToolCall` | a tool call's end (`PostToolUse`), while some watch or follow asks for `activity` on its session | `Activity`, carrying the call's `ActivityItemNotice`; the project log records it — the only tool-call notification a log records |
 | `Presenter` | a `ModeChanged` that awaits the operator (`tddy_daemon_kernel::operator_channel::awaits_operator`) | `AttentionRequired` |
 | `Presenter` | `StateChanged`, `GoalStarted`, `BackendSelected` | `Activity` |
 | `Presenter` | an autonomous mode, or an event carrying none | *no notification* |
@@ -153,8 +154,9 @@ opens it over the data dir before the bus is assembled and installs the same `Ar
 ## Session watches (`session_watches`)
 
 An orchestrator's watches over the sessions it can see (`#activity-wake` 2/3): a filter — sessions
-by id and/or `started_by_me`, nine kinds (`WatchKind`: `question`, `permission`, `turn_finished`,
-`waiting_for_input`, `agent_notification`, `ended`, `message`, `trunk_commit`, `work_queue`) — with its own position in the project
+by id and/or `started_by_me`, ten kinds (`WatchKind`: `question`, `permission`, `turn_finished`,
+`waiting_for_input`, `agent_notification`, `ended`, `message`, `trunk_commit`, `work_queue`,
+`github_pr`, `activity`) — with its own position in the project
 notification log and a required TTL of at most 24 hours (`MAX_WATCH_TTL_SECS` = 86 400, at most
 `MAX_LIVE_WATCHES` = 16 live per orchestrator).
 
@@ -163,11 +165,16 @@ notification log and a required TTL of at most 24 hours (`MAX_WATCH_TTL_SECS` = 
   `activity_status` of `Done` is `turn_finished` and of `WaitingForInput` with no question is
   `waiting_for_input` (an activity-status record carrying a question matches nothing — its
   `pending_question` record already announced that prompt), an `agent` record is
-  `agent_notification` and a `session_ended` record is `ended`. A record is selected when its
+  `agent_notification`, a `session_ended` record is `ended`, and an `agent_tool_call` record — a
+  tool call's end, carrying an `ActivityItemNotice` — is `activity`. A record is selected when its
   session is named, or `started_by_me` and its `orchestrator_session_id` is the owner — always
   within the owner's project and OS user (the log's `records_after(project, os_user, seq)`, which
   excludes no session, so a watch can read its own orchestrator's end), and never the owner's own
-  session.
+  session. An `activity` event is further narrowed by the watch's `ActivityFilter`
+  (`session_watches/activity.rs`: `tool_names`, `statuses` (`completed`, `error`), `text` — a
+  regular expression compiled once per filter, matched per line over the notice's input and output
+  — and `paths`, prefixes of the call's changed paths); every field narrows, an empty one matches
+  everything.
 - **Delivery.** `SessionWatchStore::take_delivery(owner, log, now)` ends what has ended, then reads
   each live watch's records after its position, unions the matches by `seq`, takes the oldest 50
   (`MAX_EVENTS_PER_ANSWER`), advances each watch's position past what it delivered, adds evictions

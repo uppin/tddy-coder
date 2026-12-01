@@ -37,11 +37,15 @@ pub enum WatchKind {
     /// items, and a change — merged, closed, checks settled, reviewed — is announced to that
     /// subscriber alone.
     GithubPr,
+    /// One of a session's activity items — a tool call as it starts and as it completes, with its
+    /// status, tool name, input and (truncated) result. High-volume: narrowed by an
+    /// [`crate::session_watches::activity::ActivityFilter`].
+    Activity,
 }
 
 impl WatchKind {
     /// Every kind, in the order the tools list them.
-    pub const ALL: [WatchKind; 10] = [
+    pub const ALL: [WatchKind; 11] = [
         WatchKind::Question,
         WatchKind::Permission,
         WatchKind::TurnFinished,
@@ -52,6 +56,7 @@ impl WatchKind {
         WatchKind::TrunkCommit,
         WatchKind::WorkQueue,
         WatchKind::GithubPr,
+        WatchKind::Activity,
     ];
 
     /// The kind's name, as the tools take it.
@@ -67,6 +72,7 @@ impl WatchKind {
             WatchKind::TrunkCommit => "trunk_commit",
             WatchKind::WorkQueue => "work_queue",
             WatchKind::GithubPr => "github_pr",
+            WatchKind::Activity => "activity",
         }
     }
 
@@ -99,7 +105,7 @@ impl WatchKind {
                     _ => None,
                 }
             }
-            SessionNotificationSource::AgentToolCall => None,
+            SessionNotificationSource::AgentToolCall => Some(Self::Activity),
             SessionNotificationSource::Message => Some(Self::Message),
             SessionNotificationSource::TrunkCommit => Some(Self::TrunkCommit),
             SessionNotificationSource::WorkQueue => Some(Self::WorkQueue),
@@ -115,6 +121,11 @@ pub struct WatchFilter {
     pub session_ids: Vec<String>,
     pub started_by_me: bool,
     pub kinds: Vec<WatchKind>,
+    /// The `activity` filter, narrowing the watch's activity events to the calls it names;
+    /// `None` for a watch that narrows by nothing. Absent from a file written before watches
+    /// carried one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub activity: Option<super::activity::ActivityFilter>,
 }
 
 /// Whether `watch` still owes `record`: the record is past the watch's position, was not already
@@ -194,7 +205,14 @@ pub(super) fn watch_matches(
         .any(|id| id == &record.session_id)
         || (watch.filter.started_by_me
             && record.orchestrator_session_id.as_deref() == Some(watch.owner.session_id.as_str()));
-    selected && WatchKind::of(record).is_some_and(|kind| watch.filter.kinds.contains(&kind))
+    let kind_matches = WatchKind::of(record).is_some_and(|kind| watch.filter.kinds.contains(&kind));
+    // An `activity` filter narrows only the activity events: every other kind matches it not at
+    // all, and an activity event matches it when its call passes every field.
+    let activity_matches = match (&watch.filter.activity, &record.activity) {
+        (Some(filter), Some(notice)) => filter.matches(notice),
+        _ => true,
+    };
+    selected && kind_matches && activity_matches
 }
 
 #[cfg(test)]
@@ -217,6 +235,7 @@ mod trunk_commit_tests {
                 session_ids: vec![ORCHESTRATOR.to_string()],
                 started_by_me: false,
                 kinds,
+                activity: None,
             },
             created_at_unix_ms: 0,
             expires_at_unix_ms: u64::MAX,
@@ -240,6 +259,7 @@ mod trunk_commit_tests {
             ended: None,
             activity_status: None,
             message: None,
+            activity: None,
             at_unix_ms: 0,
             orchestrator_session_id: None,
             daemon_instance_id: None,
@@ -335,6 +355,7 @@ mod github_pr_tests {
                 session_ids: vec![ORCHESTRATOR.to_string()],
                 started_by_me: false,
                 kinds,
+                activity: None,
             },
             created_at_unix_ms: 0,
             expires_at_unix_ms: u64::MAX,
@@ -358,6 +379,7 @@ mod github_pr_tests {
             ended: None,
             activity_status: None,
             message: None,
+            activity: None,
             at_unix_ms: 0,
             orchestrator_session_id: None,
             daemon_instance_id: None,

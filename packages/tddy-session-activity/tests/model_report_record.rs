@@ -94,6 +94,7 @@ impl AnActivityHost {
             usage_bindings: Arc::new(move |spec: &str| {
                 bindings.get(spec).and_then(|spec| spec.agent.usage.clone())
             }),
+            wants_activity: None,
         })
         .with_agents(agents);
         Self {

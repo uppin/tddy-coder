@@ -59,6 +59,14 @@ pub(super) async fn hold_and_take(
     let deadline_unix_ms = tddy_daemon_kernel::now_unix_ms().saturating_add(request.timeout_ms);
     let deadline = Instant::now() + Duration::from_millis(request.timeout_ms);
     let settle = Duration::from_millis(request.settle_ms);
+    // The wait's activity filter, validated here rather than stored: it narrows this call only.
+    let activity = match &request.activity {
+        Some(value) => Some(
+            tddy_session_activity::session_watches::activity::ActivityFilter::from_json(value)
+                .map_err(|refusal| format!("activity filter refused: {refusal}"))?,
+        ),
+        None => None,
+    };
     let pick = StreamPick {
         kinds: request
             .kinds
@@ -67,6 +75,7 @@ pub(super) async fn hold_and_take(
             .collect::<Result<Vec<_>, _>>()?,
         session_ids: request.session_ids.clone(),
         max_events: request.max_events,
+        activity,
     };
     let scope = WaitScope {
         watch_ids: request.watch_ids.clone(),

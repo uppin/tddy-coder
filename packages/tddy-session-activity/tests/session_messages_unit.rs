@@ -85,6 +85,7 @@ impl AHost {
                     session_ids: vec![CHILD.to_string()],
                     started_by_me: false,
                     kinds: vec![WatchKind::Message],
+                    activity: None,
                 },
                 WatchOptions::default(),
                 AN_HOUR,
@@ -173,6 +174,7 @@ fn a_notification_of(session_id: &str) -> SessionNotification {
         ended: None,
         activity_status: None,
         message: None,
+        activity: None,
         at_unix_ms: NOW,
     }
 }
@@ -191,6 +193,7 @@ fn a_record_of(notification: SessionNotification) -> ProjectNotificationRecord {
         ended: notification.ended,
         activity_status: notification.activity_status,
         message: notification.message,
+        activity: notification.activity,
         at_unix_ms: notification.at_unix_ms,
         orchestrator_session_id: None,
         daemon_instance_id: None,

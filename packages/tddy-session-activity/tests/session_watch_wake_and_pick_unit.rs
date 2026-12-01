@@ -85,6 +85,7 @@ impl AHost {
                     session_ids: sessions.iter().map(|s| s.to_string()).collect(),
                     started_by_me: false,
                     kinds: kinds.to_vec(),
+                    activity: None,
                 },
                 options,
                 AN_HOUR,
@@ -209,6 +210,7 @@ fn a_notification_of(session: &str) -> SessionNotification {
         activity_status: None,
         at_unix_ms: NOW,
         message: None,
+        activity: None,
     }
 }
 
@@ -610,6 +612,7 @@ async fn watch_operations_are_not_held_up_while_a_wake_is_being_delivered() {
                     session_ids: vec![CHILD.to_string()],
                     started_by_me: false,
                     kinds: vec![WatchKind::Permission],
+                    activity: None,
                 },
                 WatchOptions::default(),
                 AN_HOUR,

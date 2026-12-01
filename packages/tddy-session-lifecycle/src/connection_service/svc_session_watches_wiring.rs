@@ -20,4 +20,14 @@ impl DaemonSessionHost {
     pub fn session_watches(&self) -> Option<Arc<SessionWatchStore>> {
         self.session_watches.clone()
     }
+
+    /// The handle the host's notification relay is installed into — by the exec-tool handler's
+    /// [`crate::connection_service::daemon_rpc_handler`] relay start, shared so the activity
+    /// service and the handler see the same relay (n5).
+    pub fn notification_relay_handle(
+        &self,
+    ) -> Arc<std::sync::OnceLock<Arc<tddy_session_activity::notification_relay::NotificationRelay>>>
+    {
+        Arc::clone(&self.notification_relay)
+    }
 }

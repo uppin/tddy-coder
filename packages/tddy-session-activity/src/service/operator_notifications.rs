@@ -102,6 +102,7 @@ fn notification_for_agent(
         ended: None,
         activity_status: None,
         message: None,
+        activity: None,
     }
 }
 

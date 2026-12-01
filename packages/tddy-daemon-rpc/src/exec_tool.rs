@@ -141,7 +141,10 @@ pub(crate) struct ProjectHomeHost {
     pub(crate) work_queue_github: Arc<OnceLock<Arc<dyn work_queue_tools::WorkQueueGithubClients>>>,
     /// This host's notification relay, set by
     /// [`ExecToolRpcHandler::start_notification_relay`]: what a peer's follow registers with (n5).
-    pub(crate) relay: OnceLock<Arc<tddy_session_activity::notification_relay::NotificationRelay>>,
+    /// Shared with the host, whose activity service reads its follow interests to decide what a
+    /// session's `activity` events are recorded for.
+    pub(crate) relay:
+        Arc<OnceLock<Arc<tddy_session_activity::notification_relay::NotificationRelay>>>,
     /// Where a batch relayed here cues the waker, set by
     /// [`ExecToolRpcHandler::start_watch_waker`]: a relayed record never rides this host's bus.
     pub(crate) relayed_cues: OnceLock<tokio::sync::mpsc::Sender<watch_wake::WakeCue>>,
@@ -186,7 +189,7 @@ impl ExecToolRpcHandler {
                 pr_watcher: host.pr_watcher(),
                 session_token_signer: host.session_token_signer(),
                 session_tokens: host.session_tokens(),
-                relay: OnceLock::new(),
+                relay: host.notification_relay_handle(),
                 relayed_cues: OnceLock::new(),
             },
         }

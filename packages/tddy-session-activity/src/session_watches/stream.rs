@@ -450,13 +450,18 @@ impl SessionWatchStore {
 }
 
 impl StreamPick {
-    /// Whether this pick takes `record`: of a picked kind, from a picked session.
+    /// Whether this pick takes `record`: of a picked kind, from a picked session, and — an
+    /// activity event — past this call's activity filter.
     fn picks(&self, record: &ProjectNotificationRecord) -> bool {
         let kind_picked = self.kinds.is_empty()
             || WatchKind::of(record).is_some_and(|kind| self.kinds.contains(&kind));
         let session_picked =
             self.session_ids.is_empty() || self.session_ids.contains(&record.session_id);
-        kind_picked && session_picked
+        let activity_picked = match (&self.activity, &record.activity) {
+            (Some(filter), Some(notice)) => filter.matches(notice),
+            _ => true,
+        };
+        kind_picked && session_picked && activity_picked
     }
 }
 

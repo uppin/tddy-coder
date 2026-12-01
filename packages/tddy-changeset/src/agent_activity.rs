@@ -107,6 +107,13 @@ pub struct AgentActivityRecord {
     pub changed_paths: Vec<String>,
 }
 
+// The notice a watch carries, in its own module: [`agent_activity`] is the durable log; the
+// notice is what a watch event and a relayed record carry. Re-exported here, so every path that
+// names it through this module — and every consumer this changeset wired — keeps working.
+pub use crate::activity_notice::{
+    cut_on_a_char_boundary, ActivityItemNotice, ActivityStatus, ACTIVITY_TEXT_MAX_BYTES,
+};
+
 // ---------------------------------------------------------------------------
 // Public API
 // ---------------------------------------------------------------------------

@@ -264,7 +264,32 @@ async fn the_stream_tool_hands_the_port_its_window_and_pick() {
             settle_ms: 300,
             kinds: vec!["permission".to_string()],
             session_ids: vec!["s-9".to_string()],
+            activity: None,
         }]
+    );
+}
+
+#[tokio::test]
+async fn the_stream_tool_hands_the_port_the_activity_filter_the_call_named() {
+    // Given a host that answers a batch
+    let host = FakeStreams::default();
+
+    // When a wait narrows its activity events to report lines
+    let outcome = calling(
+        &host,
+        json!({
+            "watch_ids": ["w-1"],
+            "activity": { "text": "^REPORT:", "statuses": ["error"] }
+        }),
+    )
+    .await;
+
+    // Then the port is asked the filter, as the call named it
+    assert!(!outcome.is_error, "{}", outcome.error_message);
+    let asked = host.asked();
+    assert_eq!(
+        asked[0].activity,
+        Some(json!({ "text": "^REPORT:", "statuses": ["error"] }))
     );
 }
 
@@ -292,6 +317,10 @@ async fn a_window_or_pick_out_of_bounds_is_refused_before_the_port() {
         (
             json!({ "watch_ids": ["w-1"], "session_ids": [7] }),
             "session_ids",
+        ),
+        (
+            json!({ "watch_ids": ["w-1"], "activity": ["^REPORT:"] }),
+            "activity",
         ),
     ];
 
@@ -365,6 +394,7 @@ async fn the_stream_tool_hands_the_port_its_watches_and_acknowledgement() {
             settle_ms: 0,
             kinds: Vec::new(),
             session_ids: Vec::new(),
+            activity: None,
         }]
     );
     assert_eq!(

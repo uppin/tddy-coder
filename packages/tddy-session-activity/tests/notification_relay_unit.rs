@@ -16,8 +16,10 @@ use async_trait::async_trait;
 use pretty_assertions::assert_eq;
 use project_notification_log_support::{a_log_over, sessions_of, write_session};
 use tddy_session_activity::notification_relay::{
-    NotificationRelay, RelayAck, RelayPorts, RelayRequest,
+    NotificationRelay, RelayAck, RelayPorts, RelayRequest, RELAY_SESSION_NOTIFICATIONS,
 };
+/// The relay's own internal name, as a peer that predates it answers it.
+const RELAY_TOOL_NAME: &str = RELAY_SESSION_NOTIFICATIONS;
 use tddy_session_activity::project_notification_log::{
     record_from_json, ProjectNotificationLog, ProjectNotificationScope, RelayedBatch,
     PROJECT_NOTIFICATION_CAPACITY,
@@ -41,6 +43,10 @@ const RETRY: Duration = Duration::from_millis(20);
 struct FakePeers {
     sent: Mutex<Vec<(String, RelayRequest)>>,
     down: Mutex<bool>,
+    /// Whether the fake roster lists the hosts at all: off, every host is unreachable.
+    off_roster: Mutex<bool>,
+    /// Whether the peer answers the relay call the way a daemon built before the relay does.
+    answers_unknown_tool: Mutex<bool>,
 }
 
 /// The relay's ports over [`FakePeers`] and a data directory.
@@ -70,12 +76,19 @@ impl RelayPorts for FakePorts {
             .lock()
             .unwrap()
             .push((host.to_string(), request.clone()));
+        if *self.0.answers_unknown_tool.lock().unwrap() {
+            return Err(format!("unknown tool: {RELAY_TOOL_NAME}"));
+        }
         if *self.0.down.lock().unwrap() {
             return Err(format!("the link to {host} is down"));
         }
         Ok(RelayAck {
             received_through_seq: request.through_seq,
         })
+    }
+
+    fn on_roster(&self, _host: &str) -> bool {
+        !*self.0.off_roster.lock().unwrap()
     }
 }
 
@@ -139,6 +152,7 @@ impl World {
                 ended: None,
                 activity_status: Some("Done".to_string()),
                 message: None,
+                activity: None,
                 at_unix_ms: 1_793_000_000_000,
             })
             .await;
@@ -290,6 +304,7 @@ async fn a_relayed_record_is_never_relayed_again() {
         ended: None,
         activity_status: Some("Done".to_string()),
         message: None,
+        activity: None,
         at_unix_ms: 1,
         orchestrator_session_id: Some(ORCHESTRATOR.to_string()),
         daemon_instance_id: None,
@@ -330,6 +345,7 @@ fn a_record(
         ended: None,
         activity_status: Some("Done".to_string()),
         message: None,
+        activity: None,
         at_unix_ms: 1,
         orchestrator_session_id: Some(ORCHESTRATOR.to_string()),
         daemon_instance_id: None,
@@ -521,4 +537,298 @@ async fn records_no_host_was_owed_are_never_counted_lost() {
         .map(|(_, request)| request.lost)
         .collect();
     assert_eq!(lost, vec![0, 0]);
+}
+
+// ── an `activity` watch across the two hosts ─────────────────────────────────────────────────
+// (docs/dev/1-WIP/2026-11-30-watch-any-activity.md)
+
+use tddy_session_activity::project_notification_log::ProjectNotificationRecord;
+use tddy_session_activity::session_watches::activity::{
+    ActivityFilter, ActivityItemNotice, ActivityStatus,
+};
+use tddy_session_activity::session_watches::{
+    SessionWatchStore, WatchFilter, WatchKind, WatchOptions, WatchOwner,
+};
+
+const NOW_MS: u64 = 1_793_000_000_000;
+const AN_HOUR: Duration = Duration::from_secs(3_600);
+const A_SETTLE: Duration = Duration::from_millis(100);
+
+/// The orchestrator's host: the log its watches read, and the watches.
+struct WatchersHost {
+    _data_dir: tempfile::TempDir,
+    log: Arc<ProjectNotificationLog>,
+    watches: SessionWatchStore,
+}
+
+/// The host a remote watch follows the child from: its own log, and its own watches.
+fn a_watchers_host() -> WatchersHost {
+    let data_dir = tempfile::tempdir().unwrap();
+    write_session(data_dir.path(), ADA, ORCHESTRATOR, PROJECT);
+    let (log, _bus) = a_log_over(data_dir.path());
+    let watches = SessionWatchStore::open(data_dir.path()).expect("the store opens");
+    WatchersHost {
+        _data_dir: data_dir,
+        log,
+        watches,
+    }
+}
+
+fn a_watchers_owner() -> WatchOwner {
+    WatchOwner {
+        project_id: PROJECT.to_string(),
+        session_id: ORCHESTRATOR.to_string(),
+        os_user: ADA.to_string(),
+    }
+}
+
+/// The follow a watch on the orchestrator's host registers on the child's host.
+fn a_follow(wants_activity: bool) -> tddy_session_activity::notification_relay::FollowRequest {
+    tddy_session_activity::notification_relay::FollowRequest {
+        follower_daemon_instance_id: ORCHESTRATORS_HOST.to_string(),
+        project_id: PROJECT.to_string(),
+        session_id: CHILD.to_string(),
+        watcher_session_id: ORCHESTRATOR.to_string(),
+        until_unix_ms: NOW_MS + 3_600_000,
+        github_user: "gh-ada".to_string(),
+        wants_activity,
+    }
+}
+
+impl World {
+    /// One of the child's tool calls ends, as its hook path publishes it: a notification carrying
+    /// the call's notice, which the log records while something asks for `activity` on the session.
+    async fn a_tool_call_ends_in(&self, session_id: &str, n: usize, output: &str) {
+        self.bus
+            .publish(SessionNotification {
+                session_id: session_id.to_string(),
+                os_user: ADA.to_string(),
+                label: "s".to_string(),
+                kind: SessionNotificationKind::Activity,
+                source: SessionNotificationSource::AgentToolCall,
+                text: format!("call {n}"),
+                agent: None,
+                question: None,
+                ended: None,
+                activity_status: None,
+                message: None,
+                activity: Some(ActivityItemNotice {
+                    call_id: format!("call-{n}"),
+                    tool_name: "Bash".to_string(),
+                    status: ActivityStatus::Completed,
+                    input: "./step".to_string(),
+                    output: output.to_string(),
+                    truncated: false,
+                    changed_paths: Vec::new(),
+                }),
+                at_unix_ms: NOW_MS + n as u64,
+            })
+            .await;
+    }
+}
+
+/// Hand every batch the sender's relay has queued for its peers to the watcher's log, as the
+/// receiving daemon's relay end appends them.
+async fn pump_to(sender: &World, watchers_log: &ProjectNotificationLog) {
+    let sent: Vec<(String, RelayRequest)> = sender.peers.sent.lock().unwrap().drain(..).collect();
+    for (_, request) in sent {
+        let records = request
+            .records
+            .iter()
+            .map(|relayed| record_from_json(&relayed.record_json).expect("the record's JSON"))
+            .collect();
+        watchers_log
+            .append_relayed(RelayedBatch {
+                origin: request.origin_daemon_instance_id,
+                project_id: request.project_id.clone(),
+                os_user: ADA.to_string(),
+                records,
+                lost: request.lost,
+                through_seq: request.through_seq,
+            })
+            .expect("the watcher's log takes the batch");
+    }
+}
+
+/// The records of the project's log that report a loss rather than carry an event.
+fn loss_reports_of(log: &ProjectNotificationLog) -> Vec<ProjectNotificationRecord> {
+    let (records, _) = log.records_after(PROJECT, ADA, 0);
+    records
+        .into_iter()
+        .filter(|record| record.relay_lost > 0)
+        .collect()
+}
+
+#[tokio::test]
+async fn a_watchers_activity_watch_receives_the_childs_report_line() {
+    // Given the child's host relays its records, and a watch of the child on the orchestrator's
+    // host asks for `activity`, narrowed to REPORT: lines
+    let sender = a_world();
+    sender.relay().follow(&a_follow(true));
+    let relay = sender.start();
+    let watcher = a_watchers_host();
+    let _watch_id = watcher
+        .watches
+        .create(
+            &a_watchers_owner(),
+            WatchFilter {
+                session_ids: vec![CHILD.to_string()],
+                started_by_me: false,
+                kinds: vec![WatchKind::Activity],
+                activity: Some(ActivityFilter {
+                    text: Some("^REPORT:".to_string()),
+                    ..ActivityFilter::default()
+                }),
+            },
+            WatchOptions::default(),
+            AN_HOUR,
+            &watcher.log,
+            NOW_MS,
+        )
+        .await
+        .expect("the watch is created");
+
+    // When two of the child's tool calls end — one printing a REPORT: line, one not
+    sender
+        .a_tool_call_ends_in(CHILD, 0, "compiling\nREPORT: n3 green\n")
+        .await;
+    sender
+        .a_tool_call_ends_in(CHILD, 1, "compiling\nnothing to report\n")
+        .await;
+
+    // Then the orchestrator's watch is handed the report line's event, and only it
+    let delivered = tokio::time::timeout(BOUND, async {
+        loop {
+            pump_to(&sender, &watcher.log).await;
+            let delivery = watcher
+                .watches
+                .take_delivery(&a_watchers_owner(), &watcher.log, NOW_MS)
+                .await;
+            if !delivery.events.is_empty() {
+                return delivery;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    })
+    .await
+    .expect("the report line arrived");
+    relay.abort();
+    assert_eq!(delivered.events.len(), 1);
+    let notice = delivered.events[0]
+        .activity
+        .as_ref()
+        .expect("the event carries the call it reports");
+    assert_eq!(notice.output, "compiling\nREPORT: n3 green\n");
+}
+
+#[tokio::test]
+async fn a_host_off_the_roster_is_reported_to_the_watches_its_sessions_follow() {
+    // Given the orchestrator's host is off the roster, and a watch on the child's host follows the
+    // child; the relay waits a host out before it says so
+    let sender = a_world();
+    *sender.peers.off_roster.lock().unwrap() = true;
+    let watches = SessionWatchStore::open(sender.data_dir.path()).expect("the store opens");
+    let _watch_id = watches
+        .create(
+            &WatchOwner {
+                project_id: PROJECT.to_string(),
+                session_id: LOCAL_SESSION.to_string(),
+                os_user: ADA.to_string(),
+            },
+            WatchFilter {
+                session_ids: vec![CHILD.to_string()],
+                started_by_me: false,
+                kinds: vec![WatchKind::Activity],
+                activity: None,
+            },
+            WatchOptions::default(),
+            AN_HOUR,
+            &sender.log,
+            NOW_MS,
+        )
+        .await
+        .expect("the watch is created");
+    let relay = Arc::new(
+        NotificationRelay::open(
+            Arc::clone(&sender.log),
+            Arc::new(FakePorts(
+                Arc::clone(&sender.peers),
+                sender.data_dir.path().to_path_buf(),
+            )),
+            &sender.data_dir.path().join("relay"),
+        )
+        .expect("the relay opens")
+        .with_unreachable_settle(A_SETTLE),
+    );
+    let task = tokio::spawn(relay.run(RETRY));
+
+    // When the child finishes a turn
+    sender.a_turn_ends_in(CHILD, 1).await;
+
+    // Then the watches that follow its host's sessions are told: the report is counted as lost,
+    // and delivered as no event
+    tokio::time::timeout(BOUND, async {
+        loop {
+            if !loss_reports_of(&sender.log).is_empty() {
+                return;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    })
+    .await
+    .expect("the unreachable host was reported");
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    task.abort();
+    let reports = loss_reports_of(&sender.log);
+    assert_eq!(reports.len(), 1, "reported once, not on every pass");
+    assert!(
+        reports[0].text.contains(ORCHESTRATORS_HOST),
+        "the report names the host it concerns: {}",
+        reports[0].text
+    );
+    let delivery = watches
+        .take_delivery(
+            &WatchOwner {
+                project_id: PROJECT.to_string(),
+                session_id: LOCAL_SESSION.to_string(),
+                os_user: ADA.to_string(),
+            },
+            &sender.log,
+            NOW_MS,
+        )
+        .await;
+    assert_eq!(delivery.events, Vec::new());
+    assert!(delivery.lost >= 1, "the report is counted, not silent");
+}
+
+#[tokio::test]
+async fn a_host_that_cannot_relay_is_reported_once_with_what_it_answered() {
+    // Given a peer that answers the relay call the way a daemon built before the relay does
+    let sender = a_world();
+    *sender.peers.answers_unknown_tool.lock().unwrap() = true;
+    let relay = sender.start();
+
+    // When the child finishes a turn, and the relay keeps retrying
+    sender.a_turn_ends_in(CHILD, 1).await;
+    tokio::time::timeout(BOUND, async {
+        loop {
+            if !loss_reports_of(&sender.log).is_empty() {
+                return;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    })
+    .await
+    .expect("the host that cannot relay was reported");
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    relay.abort();
+
+    // Then one report says what the host answered, and a retry reports no second one
+    let reports = loss_reports_of(&sender.log);
+    assert_eq!(reports.len(), 1, "reported once per episode");
+    assert!(
+        reports[0].text.contains("unknown tool"),
+        "the report carries what the host answered: {}",
+        reports[0].text
+    );
 }
