@@ -203,10 +203,14 @@ it("does not let a PR on a planned name unblock a dependent node", () => {
     [PLANNED_BRANCH]: A_PR_ON_THE_PLANNED_BRANCH,
   });
 
-  // Then — the daemon's spawn gate reads the node's `branch`, so the row must say the same thing
+  // Then — the daemon's spawn gate reads the node's `branch`, so the row must say the same thing: a
+  // PR on the planned name is not a branch, and the node still waits on its parent (D44)
+  prStackScreenPage.startSessionBtn("n2").should("have.attr", "data-variant", "default");
+  prStackScreenPage.startWarning("n2").should("not.exist");
+  prStackScreenPage.startWaitingTrigger("n2").click();
   prStackScreenPage
-    .startWarning("n2")
-    .should("have.text", "Start-session attachment proto has not created its branch yet");
+    .startWaitingPopover("n2")
+    .should("contain.text", "Start-session attachment proto");
 });
 
 it("reports that a planned PR's lookup failed rather than that it has no PR", () => {

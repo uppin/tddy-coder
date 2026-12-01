@@ -26,6 +26,8 @@ import {
   prStackBaseBranch,
   prStackStartWarning,
   prStackStartSessionBlockedIcon,
+  prStackStartWaitingPopover,
+  prStackStartWaitingTrigger,
   prStackRepointError,
   prStackPrUnavailable,
   prStackRowToggle,
@@ -298,6 +300,17 @@ export const prStackScreenPage = {
    */
   startSessionBlockedIcon: (itemId: string, options?: Parameters<typeof cy.get>[1]) =>
     byTestId(prStackStartSessionBlockedIcon(itemId), { timeout: 5000, ...options }),
+
+  /**
+   * The wait trigger beside a waiting node's plain Start button — a node whose only blocker is its
+   * parent's missing branch waits rather than alarms (D44). Its popover names the parent.
+   */
+  startWaitingTrigger: (itemId: string, options?: Parameters<typeof cy.get>[1]) =>
+    byTestId(prStackStartWaitingTrigger(itemId), { timeout: 5000, ...options }),
+
+  /** The popover naming the parent a waiting node waits on (D44). */
+  startWaitingPopover: (itemId: string, options?: Parameters<typeof cy.get>[1]) =>
+    byTestId(prStackStartWaitingPopover(itemId), { timeout: 5000, ...options }),
 
   /** The inline error shown on a row whose repoint the daemon refused. */
   repointError: (itemId: string, options?: Parameters<typeof cy.get>[1]) =>

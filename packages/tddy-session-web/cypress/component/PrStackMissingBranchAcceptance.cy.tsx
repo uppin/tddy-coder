@@ -142,7 +142,7 @@ it("offers Start session once the base branch exists on the remote", () => {
   prStackScreenPage.startWarning("n2").should("not.exist");
 });
 
-it("marks Start session when no ancestor owns a created branch yet", () => {
+it("waits on its unstarted parent when no ancestor owns a created branch yet", () => {
   // Given — n1 holds only a planned branch name, so there is no ref for n2 to be based onto
   const nodes = [
     aPlannedNode({
@@ -160,15 +160,17 @@ it("marks Start session when no ancestor owns a created branch yet", () => {
   // When
   openPrStackScreen(nodes, {});
 
-  // Then — a suggestion names no ref, so the row states what the spawn is still missing; refusing it
-  // here is the daemon's own gate's job, and it answers with the real reason
+  // Then — a suggestion names no ref, but a parent that has not created its branch yet is a planned
+  // child's normal wait, not a dead end (D44): the row states the wait instead of alarming
+  prStackScreenPage.startSessionBtn("n2").should("have.attr", "data-variant", "default");
+  prStackScreenPage.startWarning("n2").should("not.exist");
+  prStackScreenPage.startWaitingTrigger("n2").click();
   prStackScreenPage
-    .startWarning("n2")
-    .should("have.text", "Start-session attachment proto has not created its branch yet");
-  prStackScreenPage.startSessionBtn("n2").should("have.attr", "data-variant", "warning");
+    .startWaitingPopover("n2")
+    .should("contain.text", "Start-session attachment proto");
 });
 
-it("marks Start session when one of several parents owns no branch, naming that parent", () => {
+it("waits on the one parent that owns no branch, naming that parent", () => {
   // Given — n3 depends on both n1 (branch pushed) and n2 (planned only)
   const nodes = [
     aPlannedNode({
@@ -198,11 +200,13 @@ it("marks Start session when one of several parents owns no branch, naming that 
   });
 
   // Then — the daemon refuses on *any* branchless non-merged parent, so a good sibling branch must
-  // not mask the unmet one; the row names the predecessor it is waiting for
+  // not mask the unmet one; the row names the predecessor it is waiting for (D44)
+  prStackScreenPage.startSessionBtn("n3").should("have.attr", "data-variant", "default");
+  prStackScreenPage.startWarning("n3").should("not.exist");
+  prStackScreenPage.startWaitingTrigger("n3").click();
   prStackScreenPage
-    .startWarning("n3")
-    .should("have.text", "Session attachment storage has not created its branch yet");
-  prStackScreenPage.startSessionBtn("n3").should("have.attr", "data-variant", "warning");
+    .startWaitingPopover("n3")
+    .should("contain.text", "Session attachment storage");
 });
 
 // ---------------------------------------------------------------------------

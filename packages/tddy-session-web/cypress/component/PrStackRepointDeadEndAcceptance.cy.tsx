@@ -9,7 +9,8 @@
  * Two things change here. A blocked row keeps its **full information** and its Start-session button
  * beside a warning naming each blocking issue — never a bare indicator in place of everything (D16).
  * And Repoint is offered for **any** unresolvable base, labelled with the branch the node will land
- * on, which is also the `target_base_branch` sent with the click (D17, D18, D20).
+ * on, which is also the `target_base_branch` sent with the click (D17, D18, D20) — except a lone
+ * `parent-has-no-branch`, which is a planned child's normal wait and never a repoint case (D44).
  *
  * That button is no longer *disabled* while blocked (D42, amending D16): the blocker below is read
  * off this daemon's own remote-tracking refs, so a branch pushed from another host reads absent until
@@ -372,7 +373,7 @@ it("warns with every reason at once when a row is blocked for two of them", () =
     );
 });
 
-it("offers a Repoint control on a node blocked by a predecessor that owns no branch yet", () => {
+it("offers no Repoint on a node blocked only by a predecessor that owns no branch yet", () => {
   // Given — nothing has merged and no branch was deleted; n1 was simply never started
   const nodes = [
     aPlannedNode({
@@ -390,9 +391,15 @@ it("offers a Repoint control on a node blocked by a predecessor that owns no bra
   // When
   openPrStackScreen({ nodes, resolutionByBranch: {} });
 
-  // Then — Repoint is offered for *any* unresolvable base (D17), and no parent can serve as one here,
-  // so the node would land on the default branch
-  prStackScreenPage.repointBtn("n2").should("have.text", `Repoint to ${DEFAULT_BRANCH}`);
+  // Then — the wait is the normal state of a planned child (D44): repointing would drop its real
+  // parent, so the row keeps the plain Start and names the wait instead of offering a new base
+  prStackScreenPage.repointBtn("n2").should("not.exist");
+  prStackScreenPage.startSessionBtn("n2").should("have.attr", "data-variant", "default");
+  prStackScreenPage.startWarning("n2").should("not.exist");
+  prStackScreenPage.startWaitingTrigger("n2").click();
+  prStackScreenPage
+    .startWaitingPopover("n2")
+    .should("contain.text", "Start-session attachment proto");
 });
 
 it("shows no start warning on a node whose child session already exists", () => {
