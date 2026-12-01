@@ -251,7 +251,7 @@ impl DaemonSessionHost {
 #[cfg(test)]
 mod snapshot_mapping_tests {
     use super::*;
-    use tddy_github::pr_api::{PrIssueComment, PrReview, PrReviewComment};
+    use tddy_github::pr_api::{PrIssueComment, PrReview};
 
     fn an_open_pr() -> PrDetail {
         PrDetail {
