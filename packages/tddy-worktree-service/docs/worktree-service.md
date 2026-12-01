@@ -177,13 +177,15 @@ removed.
 `StreamWorktreeStats` adds the caller's target sessions of the project
 (`target_sessions_of_project(sessions_dir, project_id)`, one metadata read per session) through
 `add_target_rows`: each joins the first snapshot as a `CALCULATING` row, and `measure_in_background`
-measures it on its target — `git branch --show-current`, `git diff --numstat HEAD`, `du -sk`, each
-through `run_on_target` — bounded by `spawn_worker_request_timeout`. The measured row is sent as an
-`updated` event; a refused shell, a failing command or the timeout give a `stale` row with no
-numbers. `CalculateWorktreeSize` of a target path calls `recalculate_target_row`, which publishes the
-new row on the service's `TargetRowBus` — a per-project `broadcast` channel each stream with target
-rows forwards (for its own target paths) until the client goes away. Target rows bypass
-`WorktreeSizeCalculator`: they are neither semaphore-bounded nor persisted.
+measures it on its target — `git branch --show-current`, `git diff --numstat HEAD`, `du -sk`,
+`df -Pk` (the last via `filesystem_space::df_command`, read by the one shared parser; a `df` that
+fails leaves the row's free space unknown rather than failing a measurement that already holds the
+size), each through `run_on_target` — bounded by `spawn_worker_request_timeout`. The measured row is
+sent as an `updated` event; a refused shell, a failing command or the timeout give a `stale` row
+with no numbers. `CalculateWorktreeSize` of a target path calls `recalculate_target_row`, which
+publishes the new row on the service's `TargetRowBus` — a per-project `broadcast` channel each
+stream with target rows forwards (for its own target paths) until the client goes away. Target rows
+bypass `WorktreeSizeCalculator`: they are neither semaphore-bounded nor persisted.
 
 `tests/target_worktree_actions_acceptance.rs` drives the three actions and
 `tests/target_worktree_stats_acceptance.rs` the stream and `CalculateWorktreeSize` against a
