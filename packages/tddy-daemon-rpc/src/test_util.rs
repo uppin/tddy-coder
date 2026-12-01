@@ -284,6 +284,26 @@ impl ProjectService for TestDaemon {
             .restore_project(request)
             .await
     }
+
+    async fn list_pending_waits(
+        &self,
+        request: Request<tddy_service::proto::project::ListPendingWaitsRequest>,
+    ) -> Result<Response<tddy_service::proto::project::ListPendingWaitsResponse>, Status> {
+        self.handlers
+            .project_service()
+            .list_pending_waits(request)
+            .await
+    }
+
+    async fn cancel_pending_wait(
+        &self,
+        request: Request<tddy_service::proto::project::CancelPendingWaitRequest>,
+    ) -> Result<Response<tddy_service::proto::project::CancelPendingWaitResponse>, Status> {
+        self.handlers
+            .project_service()
+            .cancel_pending_wait(request)
+            .await
+    }
 }
 
 #[async_trait]

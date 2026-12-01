@@ -86,8 +86,9 @@ impl SessionWatchStore {
     ///   what this stream was handed;
     /// - then takes or renews the lease: `stream_id` `None` starts a new stream, which **takes the
     ///   named watches over** from any stream of the same owner still holding them — the monitor is
-    ///   resumed, and the superseded stream's next call is refused as
-    ///   [`StreamRefusal::Superseded`]; `Some` continues the stream it names;
+    ///   resumed, and the superseded stream's held call answers `stopped` with
+    ///   [`StreamRefusal::Replaced`] (the wait that took over named); `Some` continues the stream
+    ///   it names;
     /// - and answers the records after the new positions, the `lost` count and the ended watches,
     ///   **without** advancing past them.
     ///
@@ -207,8 +208,8 @@ impl SessionWatchStore {
                             && lease.stream_id != presented
                             && now_unix_ms < lease.lease_until_unix_ms
                         {
-                            return Err(StreamRefusal::Superseded {
-                                watch_id: watch_id.clone(),
+                            return Err(StreamRefusal::Replaced {
+                                by_wait_id: lease.stream_id.clone(),
                             });
                         }
                     }

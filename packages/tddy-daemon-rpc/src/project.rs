@@ -8,6 +8,7 @@ mod entries;
 mod fan_out;
 mod lifecycle_listing;
 mod orchestrator_defaults;
+mod pending_waits;
 mod ports;
 mod project_sessions;
 mod recreate;
@@ -21,6 +22,7 @@ use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_daemon_kernel::peer_forwarding::CommonRoom;
 use tddy_daemon_kernel::SessionUserResolver;
 use tddy_host_service::multi_host::EligibleDaemonSource;
+use tddy_session_activity::session_watches::SessionWatchStore;
 use tddy_session_lifecycle::connection_service::DaemonSessionHost;
 use tddy_spawn::spawn_worker::SpawnClient;
 use tddy_spawn::supervisor_client::SpawnBackendChoice;
@@ -37,6 +39,9 @@ pub struct ProjectRpcHandler {
     /// The terminals and jails this daemon holds: which sessions are live, and whose agent a
     /// project delete stops.
     terminals: tddy_session_lifecycle::terminal_session_adapter::DaemonTerminalSessionStore,
+    /// This host's session watches, whose pending waits the operator lists and cancels;
+    /// `None` on a host with none installed.
+    pub(super) session_watches: Option<Arc<SessionWatchStore>>,
 }
 
 /// Where a clone runs: the backend this daemon was started with, and the forked worker that backend
@@ -61,6 +66,7 @@ impl ProjectRpcHandler {
             },
             common_room_livekit_room: host.common_room_livekit_room(),
             terminals: host.terminal_sessions(),
+            session_watches: host.session_watches(),
         }
     }
 }

@@ -3,10 +3,11 @@ import type { Client } from "@connectrpc/connect";
 import type { SessionEntry } from "tddy-client-web/gen/session_pb";
 import { WorkQueueService } from "tddy-client-web/gen/work_queue_pb";
 import { useHostClient, useSelectedDaemon } from "tddy-client-web";
-import type { ProjectService, ProjectEntry } from "tddy-client-web/gen/project_pb";
+import { ProjectService, type ProjectEntry } from "tddy-client-web/gen/project_pb";
 import type { CatalogService } from "tddy-client-web/gen/catalog_pb";
 import type { TaskService } from "tddy-client-web/gen/tasks_pb";
-import { WorkQueueView } from "tddy-workqueue-web";
+import { PendingWaitsIndicator, WorkQueueView } from "tddy-workqueue-web";
+import { cancelPendingWait, usePendingWaits } from "./usePendingWaits";
 import { SessionIndicatorDot } from "./SessionIndicatorDot";
 import { SESSION_INDICATOR_DOT_STYLES } from "./sessionIndicatorDotStyles";
 
@@ -51,9 +52,42 @@ export function SessionWorkQueueTab({
 }: SessionWorkQueueTabProps) {
   const { selectedInstanceId } = useSelectedDaemon();
   const watchClient = useHostClient(WorkQueueService, session.daemonInstanceId || selectedInstanceId);
+  // The pending waits live on the daemon the orchestrator calls from, beside the stream leases
+  // they describe — the same host the queue is watched on.
+  const projectHostClient = useHostClient(
+    ProjectService,
+    session.daemonInstanceId || selectedInstanceId,
+  );
+  const { waits, error: waitsError } = usePendingWaits(
+    projectHostClient ?? undefined,
+    rest.sessionToken,
+    session.projectId,
+  );
+  // The indicator shows this orchestrator's own waits: the pane is mounted for a session that owns
+  // a work queue, and the waits it lists are the ones that session holds.
+  const ownWaits = waits.filter((wait) => wait.ownerSessionId === session.sessionId);
   return (
     <>
     <style>{SESSION_INDICATOR_DOT_STYLES}</style>
+    {projectHostClient && (
+      <div className="flex items-start px-2 pt-2">
+        <PendingWaitsIndicator
+          waits={ownWaits}
+          nowUnixMs={Date.now()}
+          onCancel={(waitId) => {
+            void cancelPendingWait(
+              projectHostClient,
+              rest.sessionToken,
+              session.projectId,
+              waitId,
+            );
+          }}
+        />
+        {waitsError && (
+          <span className="ml-2 text-xs text-muted-foreground">{waitsError}</span>
+        )}
+      </div>
+    )}
     <WorkQueueView
       address={{
         projectId: session.projectId,

@@ -33,9 +33,10 @@ pub enum StreamRefusal {
     NoWatchNamed,
     /// A named watch is not a live watch of the caller: another orchestrator's, unknown, or ended.
     NotYourLiveWatch { watch_id: String },
-    /// This stream no longer holds a named watch: a newer stream of the same owner took it over —
-    /// the monitor was resumed elsewhere (`--watch`).
-    Superseded { watch_id: String },
+    /// This stream's wait was replaced: a newer wait of the same owner took a watch it held —
+    /// the monitor was resumed elsewhere (`--watch`). The held call answers `stopped` with this
+    /// cause rather than refusing.
+    Replaced { by_wait_id: String },
     /// `ack_seq` is past what this stream was handed.
     AckPastHanded { ack_seq: u64, handed: u64 },
     /// `stream_id` names no stream holding the named watches.
@@ -53,9 +54,9 @@ impl std::fmt::Display for StreamRefusal {
                 f,
                 "no live watch {watch_id} of yours: list your watches with ListSessionWatches"
             ),
-            StreamRefusal::Superseded { watch_id } => write!(
+            StreamRefusal::Replaced { by_wait_id } => write!(
                 f,
-                "watch {watch_id} was taken over by another monitor: this stream no longer holds it — resume it with tddy-tools monitor --watch {watch_id} if this one should stream it"
+                "wait {by_wait_id} took these watches over: this stream's wait ended replaced — list your waits with ListSessionWaits"
             ),
             StreamRefusal::AckPastHanded { ack_seq, handed } => write!(
                 f,
@@ -63,7 +64,7 @@ impl std::fmt::Display for StreamRefusal {
             ),
             StreamRefusal::UnknownStream { stream_id } => write!(
                 f,
-                "stream {stream_id} holds none of these watches: start a new stream by calling without stream_id"
+                "no wait {stream_id} of yours holds these watches: call without stream_id to start one, or list your waits with ListSessionWaits"
             ),
         }
     }

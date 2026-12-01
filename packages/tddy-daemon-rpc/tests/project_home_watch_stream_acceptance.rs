@@ -513,7 +513,7 @@ async fn an_unacknowledged_batch_is_handed_again() {
 // ── refusals ─────────────────────────────────────────────────────────────────────────────────
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_new_stream_on_a_streamed_watch_takes_it_over_and_the_old_stream_is_refused() {
+async fn a_new_stream_on_a_streamed_watch_takes_it_over_and_the_old_wait_answers_replaced() {
     // Given a stream that was handed the child's prompt and has not acknowledged it
     let world = a_world_leasing_streams_for(A_HELD_LEASE).await;
     let watch_id = world.a_watch_of_the_childs_prompts().await;
@@ -532,17 +532,27 @@ async fn a_new_stream_on_a_streamed_watch_takes_it_over_and_the_old_stream_is_re
     assert_ne!(resumed["stream_id"], handed_to_the_old["stream_id"]);
     assert_eq!(streamed_request_ids(&resumed), vec!["req-1".to_string()]);
 
-    // — and the old stream's next call is refused, naming the watch it lost
+    // — and the old stream's next call is answered its wait's end: replaced, naming the wait that
+    // took the watch over, with nothing handed
     assert!(
-        old_again.is_error,
-        "the superseded stream was served: {}",
-        old_again.result_json
-    );
-    assert!(
-        old_again.error_message.contains(&watch_id)
-            && old_again.error_message.contains("another monitor"),
-        "the refusal {:?} does not say another monitor took {watch_id} over",
+        !old_again.is_error,
+        "the replaced stream was refused: {}",
         old_again.error_message
+    );
+    let old_answer = result_of(&old_again);
+    assert_eq!(
+        (
+            old_answer["stopped"]["cause"].clone(),
+            old_answer["stopped"]["wait_id"].clone(),
+            old_answer["stopped"]["by_wait_id"].clone(),
+            old_answer["events"].clone(),
+        ),
+        (
+            json!("replaced"),
+            handed_to_the_old["stream_id"].clone(),
+            resumed["stream_id"].clone(),
+            json!([]),
+        )
     );
 }
 

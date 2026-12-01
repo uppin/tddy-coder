@@ -5,11 +5,13 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use tddy_rpc::{Request, Response, Status};
 use tddy_service::proto::project::{
-    AddProjectToHostRequest, AddProjectToHostResponse, CreateProjectRequest, CreateProjectResponse,
-    ListProjectBranchesRequest, ListProjectBranchesResponse, ListProjectsRequest,
-    ListProjectsResponse, ProjectService, SetProjectAccountsRequest, SetProjectAccountsResponse,
-    SetProjectDefaultBranchRequest, SetProjectDefaultBranchResponse,
-    SetProjectOrchestratorDefaultsRequest, SetProjectOrchestratorDefaultsResponse,
+    AddProjectToHostRequest, AddProjectToHostResponse, CancelPendingWaitRequest,
+    CancelPendingWaitResponse, CreateProjectRequest, CreateProjectResponse,
+    ListPendingWaitsRequest, ListPendingWaitsResponse, ListProjectBranchesRequest,
+    ListProjectBranchesResponse, ListProjectsRequest, ListProjectsResponse, ProjectService,
+    SetProjectAccountsRequest, SetProjectAccountsResponse, SetProjectDefaultBranchRequest,
+    SetProjectDefaultBranchResponse, SetProjectOrchestratorDefaultsRequest,
+    SetProjectOrchestratorDefaultsResponse,
 };
 
 use tddy_service::proto::project::{
@@ -101,6 +103,20 @@ impl<H: ProjectHandler + 'static> ProjectService for ProjectServiceImpl<H> {
         request: Request<RestoreProjectRequest>,
     ) -> Result<Response<RestoreProjectResponse>, Status> {
         self.host.restore_project(request).await
+    }
+
+    async fn list_pending_waits(
+        &self,
+        request: Request<ListPendingWaitsRequest>,
+    ) -> Result<Response<ListPendingWaitsResponse>, Status> {
+        self.host.list_pending_waits(request).await
+    }
+
+    async fn cancel_pending_wait(
+        &self,
+        request: Request<CancelPendingWaitRequest>,
+    ) -> Result<Response<CancelPendingWaitResponse>, Status> {
+        self.host.cancel_pending_wait(request).await
     }
 }
 

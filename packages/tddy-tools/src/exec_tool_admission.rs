@@ -156,8 +156,8 @@ mod tests {
         let advertised = advertised_exec_names(&admitted);
 
         // Then exactly the read-only tools, the project-home tools (the four session watch
-        // tools among them), the seven git tools, the eleven stack plan tools and the six
-        // stack git tools, and no write or shell tool
+        // tools and the two wait tools among them), the seven git tools, the eleven stack plan
+        // tools and the six stack git tools, and no write or shell tool
         assert_eq!(
             advertised,
             sorted(&[
@@ -186,6 +186,7 @@ mod tests {
                 "WaitProjectNotifications",
                 "ReadProjectNotifications",
                 "CreateSessionWatch",
+                "ListSessionWaits",
                 "ListSessionWatches",
                 "RenewSessionWatch",
                 "CancelSessionWatch",
@@ -193,6 +194,7 @@ mod tests {
                 "SendSessionMessage",
                 "ResumeSession",
                 "SetSessionMark",
+                "StopSessionWait",
                 "RenameSession",
                 "DeleteSession",
                 "ClearWorktree",

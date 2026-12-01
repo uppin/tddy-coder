@@ -23,3 +23,8 @@ export { LandWaves, PropagationRefusal, type LandResultView } from "./LandAndPro
 export type { WorkItem } from "./workQueue";
 export { revisionOf, supersedes } from "./queueRevision";
 export { WorkItemPrBadge, type PrBadgeSource } from "./WorkItemPrBadge";
+export {
+  PendingWaitsIndicator,
+  type PendingWaitView,
+  type PendingWaitsIndicatorProps,
+} from "./PendingWaitsIndicator";

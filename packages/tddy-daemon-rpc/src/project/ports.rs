@@ -86,4 +86,19 @@ impl ProjectHandler for ProjectRpcHandler {
     ) -> Result<Response<tddy_service::proto::project::RestoreProjectResponse>, Status> {
         self.restore_project_at_project_coordinate(request).await
     }
+
+    async fn list_pending_waits(
+        &self,
+        request: Request<tddy_service::proto::project::ListPendingWaitsRequest>,
+    ) -> Result<Response<tddy_service::proto::project::ListPendingWaitsResponse>, Status> {
+        self.list_pending_waits_at_project_coordinate(request).await
+    }
+
+    async fn cancel_pending_wait(
+        &self,
+        request: Request<tddy_service::proto::project::CancelPendingWaitRequest>,
+    ) -> Result<Response<tddy_service::proto::project::CancelPendingWaitResponse>, Status> {
+        self.cancel_pending_wait_at_project_coordinate(request)
+            .await
+    }
 }

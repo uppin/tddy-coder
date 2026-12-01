@@ -1,20 +1,22 @@
-//! Port the ten `project.ProjectService` RPCs are implemented against.
+//! Port the twelve `project.ProjectService` RPCs are implemented against.
 
 use async_trait::async_trait;
 use tddy_rpc::{Request, Response, Status};
 use tddy_service::proto::project::{
-    AddProjectToHostRequest, AddProjectToHostResponse, CreateProjectRequest, CreateProjectResponse,
-    ListProjectBranchesRequest, ListProjectBranchesResponse, ListProjectsRequest,
-    ListProjectsResponse, SetProjectAccountsRequest, SetProjectAccountsResponse,
-    SetProjectDefaultBranchRequest, SetProjectDefaultBranchResponse,
-    SetProjectOrchestratorDefaultsRequest, SetProjectOrchestratorDefaultsResponse,
+    AddProjectToHostRequest, AddProjectToHostResponse, CancelPendingWaitRequest,
+    CancelPendingWaitResponse, CreateProjectRequest, CreateProjectResponse,
+    ListPendingWaitsRequest, ListPendingWaitsResponse, ListProjectBranchesRequest,
+    ListProjectBranchesResponse, ListProjectsRequest, ListProjectsResponse,
+    SetProjectAccountsRequest, SetProjectAccountsResponse, SetProjectDefaultBranchRequest,
+    SetProjectDefaultBranchResponse, SetProjectOrchestratorDefaultsRequest,
+    SetProjectOrchestratorDefaultsResponse,
 };
 use tddy_service::proto::project::{
     DeleteProjectRequest, DeleteProjectResponse, RestoreProjectRequest, RestoreProjectResponse,
     UpdateProjectRequest, UpdateProjectResponse,
 };
 
-/// What the ten project RPCs need from the host process.
+/// What the twelve project RPCs need from the host process.
 #[async_trait]
 pub trait ProjectHandler: Send + Sync {
     async fn list_projects(
@@ -75,4 +77,18 @@ pub trait ProjectHandler: Send + Sync {
         &self,
         request: Request<RestoreProjectRequest>,
     ) -> Result<Response<RestoreProjectResponse>, Status>;
+
+    /// The pending waits of the project's orchestrators on this host — local to it, listed on the
+    /// daemon the watching orchestrator runs on.
+    async fn list_pending_waits(
+        &self,
+        request: Request<ListPendingWaitsRequest>,
+    ) -> Result<Response<ListPendingWaitsResponse>, Status>;
+
+    /// Cancel one pending wait of the project on this host: its held call answers `stopped` with
+    /// cause `cancelled_by_user` and the caller's OS user.
+    async fn cancel_pending_wait(
+        &self,
+        request: Request<CancelPendingWaitRequest>,
+    ) -> Result<Response<CancelPendingWaitResponse>, Status>;
 }

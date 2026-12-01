@@ -27,6 +27,7 @@ mod relay_gaps;
 mod store;
 mod stream;
 pub mod stream_call;
+pub mod waits;
 
 pub use crate::session_watches::stream_call::StreamPick;
 pub use crate::session_watches::stream_call::StreamRefusal;
@@ -140,6 +141,9 @@ pub struct SessionWatchStore {
     /// Which stream holds which watch, in memory only (`#activity-wake` 4/5): a daemon restart
     /// ends every stream's hold.
     leases: Mutex<stream::StreamLeases>,
+    /// Every pending wait, in memory only like the leases: a wait *is* a held
+    /// `WaitSessionWatchEvents` call, and a daemon restart ends every call.
+    waits: Mutex<waits::WaitRegistry>,
     /// How long a watch stays streamed after its stream's last call.
     stream_lease_grace: Duration,
     /// One guard per owner, held by every call that hands that owner's watch events over — a

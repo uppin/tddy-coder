@@ -29,9 +29,18 @@ use crate::ToolOutcome;
 
 pub const WAIT_SESSION_WATCH_EVENTS: &str = "WaitSessionWatchEvents";
 
-/// Whether `name` is [`WAIT_SESSION_WATCH_EVENTS`].
+/// Lists the caller's pending waits: each `{wait_id, watch_ids, session_ids, kinds,
+/// started_at_unix_ms, deadline_unix_ms}`.
+/// Feature: docs/dev/1-WIP/2026-11-30-visible-cancellable-waits.md
+pub const LIST_SESSION_WAITS: &str = "ListSessionWaits";
+
+/// Stops one of the caller's pending waits by `wait_id`; answers `{wait_id, cause, other_wait_ids}`.
+pub const STOP_SESSION_WAIT: &str = "StopSessionWait";
+
+/// Whether `name` is one of the watch stream tools: [`WAIT_SESSION_WATCH_EVENTS`],
+/// [`LIST_SESSION_WAITS`] or [`STOP_SESSION_WAIT`].
 pub fn is_project_home_watch_stream_tool(name: &str) -> bool {
-    name == WAIT_SESSION_WATCH_EVENTS
+    name == WAIT_SESSION_WATCH_EVENTS || name == LIST_SESSION_WAITS || name == STOP_SESSION_WAIT
 }
 
 /// What one `WaitSessionWatchEvents` call asks for, once its arguments are read.
@@ -90,13 +99,25 @@ pub trait ProjectHomeWatchStreamPort: ProjectHomePort {
         let _ = (home, request);
         Err(NO_SESSION_WATCHES.to_string())
     }
+
+    /// `home`'s pending waits, answered as `{ waits: [...] }`.
+    async fn list_waits(&self, home: &HomeCaller) -> Result<Value, String> {
+        let _ = home;
+        Err(NO_SESSION_WATCHES.to_string())
+    }
+
+    /// Stop `home`'s wait `wait_id`, answered as `{ wait_id, cause, other_wait_ids }`.
+    async fn stop_wait(&self, home: &HomeCaller, wait_id: &str) -> Result<Value, String> {
+        let _ = (home, wait_id);
+        Err(NO_SESSION_WATCHES.to_string())
+    }
 }
 
 /// The tool's definition.
 pub fn project_home_watch_stream_tool_defs() -> Vec<ToolDef> {
     vec![tool_def(
         WAIT_SESSION_WATCH_EVENTS,
-        "Wait for what your session watches match — the way to follow your sessions; watches do not wake you unless created with wake_when_idle. A call returns once it holds max_events events (default 1, so the first event returns at once; at most 50, which is also the most it carries), settle_ms after its first event when you set it (to take a burst in one answer), at once when events were lost or a watch ended, or when timeout_ms passes (default 60000 — a minute; at most 1800000). A call held past about two minutes runs in the background as a task, and its answer arrives when it returns. Narrow one call with kinds and session_ids: what it does not pick stays pending for a later call — it is neither returned nor acknowledged. Answers stream_id, events, lost, ended and next_ack_seq: pass stream_id and next_ack_seq back on the next call — a watch advances only past what that acknowledges. To be notified mid-turn instead, run `tddy-tools monitor --started-by-me --kinds permission,question --ttl 3600` (or `--watch <watch_id>` to re-attach) under Claude Code's Monitor tool with timeout_ms 1800000; re-arm it with --watch and the watch_id of its first line when it expires. While a stream keeps calling, its watches' events are on no other tool answer and wake nobody; 15 s after its last call they are again.",
+        "Wait for what your session watches match — the way to follow your sessions; watches do not wake you unless created with wake_when_idle. A call returns once it holds max_events events (default 1, so the first event returns at once; at most 50, which is also the most it carries), settle_ms after its first event when you set it (to take a burst in one answer), at once when events were lost or a watch ended, or when timeout_ms passes (default 60000 — a minute; at most 1800000). A call held past about two minutes runs in the background as a task, and its answer arrives when it returns. Every answer carries wait_id — the stream's id, your wait's id — and other_wait_ids, the ids of your other pending waits. A call whose window passes with nothing to hand answers stopped with cause timed_out: call again to keep waiting. A wait stopped another way — the operator cancelled it from the web (cancelled_by_user), you stopped it (stopped_by_agent), a newer wait of yours took one of its watches over (replaced, naming in replaced the waits it replaced and the watches it took) — answers stopped at once instead of an error, and that wait is over: start a new one to wait again. Narrow one call with kinds and session_ids: what it does not pick stays pending for a later call — it is neither returned nor acknowledged. Answers stream_id, events, lost, ended and next_ack_seq: pass stream_id and next_ack_seq back on the next call — a watch advances only past what that acknowledges. To be notified mid-turn instead, run `tddy-tools monitor --started-by-me --kinds permission,question --ttl 3600` (or `--watch <watch_id>` to re-attach) under Claude Code's Monitor tool with timeout_ms 1800000; re-arm it with --watch and the watch_id of its first line when it expires. While a stream keeps calling, its watches' events are on no other tool answer and wake nobody; 15 s after its last call they are again.",
         json!({
             "type": "object",
             "properties": {
@@ -150,10 +171,35 @@ pub fn project_home_watch_stream_tool_defs() -> Vec<ToolDef> {
             "required": ["watch_ids"],
             "additionalProperties": false
         }),
-    )]
+        ),
+        tool_def(
+            LIST_SESSION_WAITS,
+            "List your pending waits: every WaitSessionWatchEvents stream you hold open, each as { wait_id, watch_ids, session_ids, kinds, started_at_unix_ms, deadline_unix_ms } — what it waits on, since when, and when its current call's window ends. A wait ends when its window passes with nothing to hand (timed_out), when you stop it (StopSessionWait), when the operator cancels it from the web (cancelled_by_user), or when a newer wait of yours takes one of its watches over (replaced); a wait that ended answers stopped on its held call. Takes no arguments.",
+            json!({
+                "type": "object",
+                "properties": {},
+                "additionalProperties": false
+            }),
+        ),
+        tool_def(
+            STOP_SESSION_WAIT,
+            "Stop one of your pending waits by wait_id, as ListSessionWaits listed it: its held call returns at once, answered { wait_id, cause, other_wait_ids } — the cause it ended with (stopped_by_agent) and the ids of your waits still pending. To stop waiting on everything, stop each wait; to wait on a different set, call WaitSessionWatchEvents with the new watch_ids instead — a newer wait takes the shared watches over and says so.",
+            json!({
+                "type": "object",
+                "properties": {
+                    "wait_id": {
+                        "type": "string",
+                        "description": "The wait to stop, as ListSessionWaits listed it."
+                    }
+                },
+                "required": ["wait_id"],
+                "additionalProperties": false
+            }),
+        ),
+    ]
 }
 
-/// Run [`WAIT_SESSION_WATCH_EVENTS`] for `home`. Bad arguments and the port's refusals come back as
+/// Run one of the watch stream tools for `home`. Bad arguments and the port's refusals come back as
 /// an `is_error` outcome saying what to do; the role refusal is the daemon's and happens first.
 pub async fn execute_project_home_watch_stream_tool(
     port: &dyn ProjectHomeWatchStreamPort,
@@ -161,21 +207,38 @@ pub async fn execute_project_home_watch_stream_tool(
     tool_name: &str,
     args_json: &str,
 ) -> ToolOutcome {
-    match answer(port, home, args_json).await {
+    match run(port, home, tool_name, args_json).await {
         Ok(value) => ToolOutcome::ok(value.to_string()),
         Err(message) => ToolOutcome::err(format!("{tool_name}: {message}")),
     }
 }
 
-/// The batch `args_json` asks the port for.
-async fn answer(
+/// The answer `tool_name` asks the port for, its arguments read from `args_json`.
+async fn run(
     port: &dyn ProjectHomeWatchStreamPort,
     home: &HomeCaller,
+    tool_name: &str,
     args_json: &str,
 ) -> Result<Value, String> {
-    let args: Value =
-        serde_json::from_str(args_json).map_err(|e| format!("invalid args_json: {e}"))?;
-    port.wait_watch_events(home, request_from(&args)?).await
+    let args =
+        || serde_json::from_str::<Value>(args_json).map_err(|e| format!("invalid args_json: {e}"));
+    match tool_name {
+        WAIT_SESSION_WATCH_EVENTS => port.wait_watch_events(home, request_from(&args()?)?).await,
+        LIST_SESSION_WAITS => port.list_waits(home).await,
+        STOP_SESSION_WAIT => {
+            let wait_id = wait_id_argument(&args()?)?;
+            port.stop_wait(home, &wait_id).await
+        }
+        other => Err(format!("not a watch stream tool: {other}")),
+    }
+}
+
+/// `wait_id`: the wait to stop, as `ListSessionWaits` listed it.
+fn wait_id_argument(args: &Value) -> Result<String, String> {
+    match args.get("wait_id") {
+        Some(Value::String(wait_id)) if !wait_id.is_empty() => Ok(wait_id.clone()),
+        _ => Err("wait_id is required: the wait_id ListSessionWaits listed".to_string()),
+    }
 }
 
 /// What a call asks for, read from its parsed arguments — the same read
