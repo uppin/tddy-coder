@@ -349,6 +349,15 @@ and **Outbox** tabs next to Commits, and each queue row shows its inbox/outbox c
 marker. Agents use `work_item_inbox` and `work_item_outbox`; the RPCs are `GetWorkItemInbox`,
 `GetWorkItemOutbox` and `GetWorkQueueCommitCounts`. Nothing here pushes or merges.
 
+### Worktree disk on each queue row *(added 2026-11-30)*
+
+Each queue row also shows its item's worktree as the daemon last measured it — the size and the free
+space of the filesystem holding that worktree, from the same `StreamWorktreeStats` measurement the
+Worktrees screen quotes, joined by the item's session worktree path. A row whose worktree's free
+space is below **25 GiB** is marked low; free space that could not be measured is simply omitted,
+and an item whose worktree was never measured shows nothing. `work_queue_status` returns the same
+figures per node as `worktree_disk`.
+
 ### Leaked commits and non-linear items *(added 2026-11-23)*
 
 Two checks per work item with an open PR, read from the GitHub inbox and the queue owner's clone (remote

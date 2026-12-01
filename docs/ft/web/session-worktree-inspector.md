@@ -49,6 +49,12 @@ with its lazy size status. After that, one frame arrives per worktree as its siz
 the result arrives on the open stream. A failed stream or recalculation shows as an error beside the
 last good row and never as a loading state that does not end.
 
+**Free space** rides the same frames: a `Cached` row also carries
+`filesystem_free_bytes` / `filesystem_total_bytes` of the filesystem **holding the worktree** —
+measured where the worktree lives (`df -Pk`), so a target session's tab shows the target's disk.
+The tab shows `<free> free of <total>` beside the size; when nothing could be measured it says
+**Unknown** and never a zero. Free space below **25 GiB** is marked low (amber, `data-low`).
+
 ## Sync state
 
 Opening the tab reads `WorktreeService.GetWorktreeSyncState` for the session. The answer has:
@@ -136,11 +142,13 @@ the tab are unchanged; local sessions behave as above.
 
 The tab also **shows** a target session's worktree. `StreamWorktreeStats` adds one row per target
 session of the project, keyed by its path on the target, with branch, diff summary (`git diff
---numstat HEAD`) and size (`du -sk`) measured **on the target**. The row is `CALCULATING` in the
-first snapshot — which therefore never waits on a target — and arrives measured as an update. A
-target that cannot be reached, or does not answer within the daemon's request timeout, leaves the
-row **stale with no numbers**, never missing. **Refresh** (`CalculateWorktreeSize` of the target
-path) measures it on the target again, and the new row reaches the project's open streams.
+--numstat HEAD`), size (`du -sk`) and free space (`df -Pk`) measured **on the target**. The row is
+`CALCULATING` in the first snapshot — which therefore never waits on a target — and arrives measured
+as an update. A target that cannot be reached, or does not answer within the daemon's request
+timeout, leaves the row **stale with no numbers**, never missing; a `df` that fails there leaves the
+free space unknown rather than failing a measurement that already holds the size. **Refresh**
+(`CalculateWorktreeSize` of the target path) measures it on the target again, and the new row
+reaches the project's open streams.
 
 ## Wire
 

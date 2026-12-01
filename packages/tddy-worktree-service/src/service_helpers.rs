@@ -53,12 +53,15 @@ pub(crate) fn proto_worktree_size_status(
 
 /// Build a `WorktreeRow` from a worktree's branch/diff summary plus its current size state. The
 /// size fields (`disk_bytes`, `size_status`, `size_calculated_at_unix_ms`) come from the
-/// calculator; `disk_bytes`/timestamp are 0 until a size has been computed.
+/// calculator; `disk_bytes`/timestamp are 0 until a size has been computed, and an unmeasured
+/// filesystem reports 0/0 — "unknown", never another filesystem's numbers.
 pub(crate) fn worktree_row_from_diff(
     diff: &WorktreeDiffRow,
     status: WorktreeSizeStatus,
     disk_bytes: Option<u64>,
     calculated_at_unix_ms: Option<i64>,
+    filesystem_free_bytes: Option<u64>,
+    filesystem_total_bytes: Option<u64>,
 ) -> WorktreeRow {
     WorktreeRow {
         path: diff.path.to_string_lossy().to_string(),
@@ -71,8 +74,8 @@ pub(crate) fn worktree_row_from_diff(
         stale: false,
         size_status: proto_worktree_size_status(status) as i32,
         size_calculated_at_unix_ms: calculated_at_unix_ms.unwrap_or(0),
-        filesystem_free_bytes: 0,
-        filesystem_total_bytes: 0,
+        filesystem_free_bytes: filesystem_free_bytes.unwrap_or(0),
+        filesystem_total_bytes: filesystem_total_bytes.unwrap_or(0),
     }
 }
 

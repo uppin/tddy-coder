@@ -44,6 +44,19 @@ A new component in `tddy-daemon::worktrees` owns the size lifecycle. It is creat
 - **Worktrees screen (`WorktreesScreen` / `WorktreesAppPage`).** A side panel lists the project's worktrees by name with their disk usage, **biggest first** (see [worktrees.md](worktrees.md)). A worktree never sized shows a spinner while it is calculated, with an "n of m" progress bar above the list; a **Refresh** button re-subscribes `StreamWorktreeStats` with `recalculate_all`. Sizes are also remembered in the browser, so the list is on screen before the daemon answers (shown stale). The selected worktree's pane is `SessionWorktreeTab`. A new `useWorktreeStatsStream` hook owns the subscription (mirrors `useHostStats`).
 - **Session Inspector → Worktree tab (`SessionWorktreeTab`).** Replaces the 10-minute `ListWorktreesForProject` poll with the stream filtered to the session's own worktree. On open, if the worktree is `None`, the tab is calculated lazily (via the stream's default enqueue) and shows `Calculating` → size. **Refresh** calls `CalculateWorktreeSize` for that one worktree.
 
+### Free space beside the size (2026-11-30 changeset)
+
+Every cached measurement also carries **the free and total space of the filesystem holding the
+worktree**, measured where the worktree lives — `df -Pk` beside the `du -sk`, on the daemon host and
+on an SSH/Coder target alike, read by one parser (`tddy_worktree_service::filesystem_space`) so a
+local row and a target row can never disagree on units. It is persisted with the size, triggered by
+the same RPCs, and `WorktreeRow.filesystem_free_bytes` / `filesystem_total_bytes` are `0` when
+nothing could be measured — **unknown, never a guess** (the UI renders "Unknown", the queue row
+omits the free part, and no caller ever falls back to the daemon's own disk). Free space below
+**25 GiB** is low (`filesystem_space::LOW_FREE_SPACE_BYTES`), flagged in the session Worktree tab,
+in the planned-PR queue rows, and in the agent-facing answers (`ListWorktrees` / `GetWorktree`
+`filesystem_space_low`, `work_queue_status` per-node `worktree_disk`).
+
 ## Acceptance criteria
 
 ### Daemon library (`WorktreeSizeCalculator`) — `tddy-daemon`

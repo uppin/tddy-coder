@@ -21,6 +21,7 @@ use tddy_service::proto::worktree::{WorktreeRow, WorktreeSizeStatus, WorktreeSta
 use tokio::sync::broadcast;
 use tokio::sync::mpsc::UnboundedSender;
 
+use crate::filesystem_space::{df_command, parse_df_portable};
 use crate::service::WorktreeServiceImpl;
 use crate::target_worktrees::{run_on_target, target_session_from, TargetSession};
 use crate::worktrees::parse_git_diff_numstat;
@@ -120,6 +121,20 @@ async fn measure(shell: &dyn RemoteShell, worktree: &str) -> Result<WorktreeRow,
         .next()
         .and_then(|size| size.parse().ok())
         .ok_or_else(|| Status::internal(format!("`du` printed no size for {worktree}: {du}")))?;
+    // The filesystem the worktree lives on, measured there too. A `df` that fails — or prints
+    // nothing readable — leaves the row's free space unknown rather than failing a measurement
+    // that already holds the size.
+    let filesystem = match run_on_target(shell, df_command(&wt)).await {
+        Ok(stdout) => parse_df_portable(&text_of(stdout)),
+        Err(status) => {
+            log::warn!(
+                "target worktree {} free space is unknown: {}",
+                worktree,
+                status.message()
+            );
+            None
+        }
+    };
     let numstat = parse_git_diff_numstat(&diff);
     let now = SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -135,8 +150,8 @@ async fn measure(shell: &dyn RemoteShell, worktree: &str) -> Result<WorktreeRow,
         stale: false,
         size_status: WorktreeSizeStatus::Cached as i32,
         size_calculated_at_unix_ms: now,
-        filesystem_free_bytes: 0,
-        filesystem_total_bytes: 0,
+        filesystem_free_bytes: filesystem.map_or(0, |space| space.free_bytes),
+        filesystem_total_bytes: filesystem.map_or(0, |space| space.total_bytes),
     })
 }
 

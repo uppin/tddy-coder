@@ -5,7 +5,7 @@ import { useSessionWorktreeStats } from "./useSessionWorktreeStats";
 import { hostNotConnected } from "tddy-client-web";
 import { useActionFailure } from "tddy-client-web";
 import { InlineError, Button } from "tddy-ui-web";
-import { formatDiskBytes } from "./worktreeStatsFormat";
+import { formatDiskBytes, LOW_FREE_SPACE_BYTES } from "./worktreeStatsFormat";
 import { formatLastCalculated } from "../lib/worktreeSize";
 import { useWorktreeSyncState } from "./useWorktreeSyncState";
 import { WorktreeSyncSection } from "./WorktreeSyncSection";
@@ -81,6 +81,11 @@ export function SessionWorktreeTab({
   // The action the operator just took outranks the stream's standing failure.
   const error = action.error ?? statsError ?? sync.error;
 
+  // The filesystem the worktree lives on, measured in the same calculation as the size. 0 is
+  // "unknown", never zero free space; below LOW_FREE_SPACE_BYTES is low, and says so.
+  const freeSpaceKnown = row !== null && status === "cached" && row.filesystemFreeBytes > 0n;
+  const freeSpaceLow = freeSpaceKnown && row !== null && row.filesystemFreeBytes < LOW_FREE_SPACE_BYTES;
+
   return (
     <div
       data-testid="session-worktree-tab"
@@ -118,6 +123,18 @@ export function SessionWorktreeTab({
             </dd>
             {status === "cached" ? (
               <>
+                <dt className="text-muted-foreground">Free space</dt>
+                <dd
+                  className={`text-foreground tabular-nums ${
+                    freeSpaceLow ? "text-amber-600 dark:text-amber-400" : ""
+                  }`}
+                  data-testid="session-worktree-free-space"
+                  data-low={freeSpaceLow || undefined}
+                >
+                  {freeSpaceKnown
+                    ? `${formatDiskBytes(row.filesystemFreeBytes)} free of ${formatDiskBytes(row.filesystemTotalBytes)}`
+                    : "Unknown"}
+                </dd>
                 <dt className="text-muted-foreground">Last calculated</dt>
                 <dd
                   className="text-foreground"

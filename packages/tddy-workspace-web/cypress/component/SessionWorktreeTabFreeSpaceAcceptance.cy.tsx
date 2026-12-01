@@ -80,3 +80,21 @@ it("says the free space is unknown rather than showing zero", () => {
   byTestId("session-worktree-size").should("have.text", "3 GB");
   byTestId("session-worktree-free-space").should("have.text", "Unknown");
 });
+
+it("marks the free space as low below 25 GB so the operator sees before starting more work there", () => {
+  // When
+  mountTabStreaming(aCachedRowWithFreeSpace(20n * GIB, 926n * GIB));
+
+  // Then
+  byTestId("session-worktree-free-space")
+    .should("have.attr", "data-low", "true")
+    .and("have.text", "20 GB free of 926 GB");
+});
+
+it("does not mark free space it does not know as low", () => {
+  // When
+  mountTabStreaming(aCachedRowWithFreeSpace(0n, 0n));
+
+  // Then
+  byTestId("session-worktree-free-space").should("not.have.attr", "data-low");
+});

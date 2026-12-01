@@ -1,13 +1,13 @@
 # Changeset: free disk space beside worktree size
 
 **Date**: 2026-11-30
-**Status**: 🚧 In Progress (planned + red)
+**Status**: ✅ Complete (implemented, validated — wrap pending)
 **Type**: Feature
 
 ## Affected Packages
 
 `tddy-service` (proto), `tddy-client-web` (generated), `tddy-worktree-service`,
-`tddy-workspace-web`, `tddy-workqueue-web`, `tddy-tool-engine` (optional, see Open questions)
+`tddy-workspace-web`, `tddy-workqueue-web`, `tddy-tool-engine`, `tddy-daemon-rpc`
 
 ## Related Feature Documentation
 
@@ -28,6 +28,13 @@ State B: every `WorktreeRow` carries `filesystem_free_bytes` / `filesystem_total
 filesystem holding the worktree, measured **where the worktree lives** in the same measurement as
 `disk_bytes` (same trigger, same cache, same lifecycle). The Worktree tab shows it beside the size;
 every work-queue row shows its worktree's latest cached size and free space.
+
+**Operator decisions (2026-12-01, final):**
+
+1. The agent sees it too: the worktree tools' answers (`ListWorktrees` / `GetWorktree`
+   `WorktreeEntry`) and `work_queue_status` carry the free space beside the size.
+2. Free space **below 25 GiB is low**, flagged in the UI (Worktree tab and queue row) and in the
+   tool answers (`filesystem_space_low`). Unknown free space is never low.
 
 ## Design
 
@@ -51,13 +58,26 @@ every work-queue row shows its worktree's latest cached size and free space.
   rows to each item's session worktree path (hook `useWorkQueueWorktreeDisk`, mirroring
   `useWorkQueueCommitCounts`); `WorkItemRow` renders `<WorkItemWorktreeDisk itemId>` next to the
   commit counts. Format with the existing `formatDiskBytes` (binary units).
+- **Agent tools.** `WorktreeEntry` (the `ListWorktrees` / `GetWorktree` answer) gains
+  `filesystem_free_bytes` / `filesystem_total_bytes` — named as the proto descriptor's `WorktreeRow`
+  fields, which the parity test holds the answer to — plus `filesystem_space_low`. `work_queue_status`
+  adds a `worktree_disk` block per node whose session worktree this host has measured, joined the way
+  the node's effective branch is (recorded child session, then linked sessions, by repo path) from
+  the same size calculator the Worktrees screen streams from; a node with no local measurement
+  answers without the block, and a cross-host child's size is its own host's to report.
+- **One low-space threshold.** `filesystem_space::LOW_FREE_SPACE_BYTES` (25 GiB, binary units) and
+  `free_space_is_low` are the one definition the Rust side flags by; `LOW_FREE_SPACE_BYTES` in
+  `tddy-workspace-web` `worktreeStatsFormat.ts` (re-exported by `tddy-workqueue-web`) is the one the
+  UI flags by.
 
 ## Contract published in this PR
 
 - `worktree.proto` `WorktreeRow.filesystem_free_bytes = 11`, `filesystem_total_bytes = 12` (TS regenerated); existing literals set them to 0.
-- `tddy_worktree_service::filesystem_space::{FilesystemSpace, df_command, parse_df_portable}` (`parse_df_portable` is `todo!()`).
-- `tddy-workqueue-web`: `WorkItemWorktreeDisk`, `WorkItemWorktreeDiskContext`, `ItemWorktreeDisk` (component renders nothing yet).
-- Test ids: `session-worktree-free-space` (tab, text `"<free> free of <total>"` or `"Unknown"`), `work-item-worktree-disk-<itemId>` (row, attrs `data-disk-bytes`, `data-free-bytes`, text `"<size>"` + `" · <free> free"` when known).
+- `tddy_worktree_service::filesystem_space::{FilesystemSpace, df_command, local_filesystem_space, parse_df_portable, LOW_FREE_SPACE_BYTES, free_space_is_low}`.
+- `tddy-tool-engine` `WorktreeEntry.filesystem_free_bytes` / `filesystem_total_bytes` / `filesystem_space_low`.
+- `work_queue_status` per-node `worktree_disk` `{ disk_bytes, filesystem_free_bytes, filesystem_total_bytes, filesystem_space_low }`.
+- `tddy-workqueue-web`: `WorkItemWorktreeDisk`, `WorkItemWorktreeDiskContext`, `ItemWorktreeDisk`, `useWorkQueueWorktreeDisk`, `WorktreeDiskByPath`.
+- Test ids: `session-worktree-free-space` (tab, text `"<free> free of <total>"` or `"Unknown"`, `data-low` when low), `work-item-worktree-disk-<itemId>` (row, attrs `data-disk-bytes`, `data-free-bytes`, `data-low`, text `"<size>"` + `" · <free> free"` when known + `" ⚠ low"` when low).
 
 ## Acceptance tests (failing)
 
@@ -75,6 +95,22 @@ every work-queue row shows its worktree's latest cached size and free space.
 | the row shows its worktree's size and the free space beside it | `packages/tddy-workqueue-web/cypress/component/WorkItemWorktreeDiskAcceptance.cy.tsx` |
 | a worktree whose free space is unknown shows its size alone | same |
 
+Added for the operator decisions:
+
+| Test | File |
+|---|---|
+| an_entry_carries_the_free_space_measured_beside_the_size | `packages/tddy-tool-engine/tests/worktree_entry_free_space.rs` |
+| a_worktree_below_the_low_space_threshold_is_flagged_low | same |
+| a_worktree_with_room_to_spare_is_not_flagged_low | same |
+| a_worktree_whose_free_space_is_unknown_is_not_flagged_low | same |
+| a_nodes_worktree_disk_names_the_size_and_free_space_its_host_measured | `packages/tddy-daemon-rpc/src/exec_tool/work_queue_tools/worktree_disk.rs` (unit) |
+| a_node_whose_session_worktree_was_never_measured_carries_no_disk_context | same |
+| a_node_without_a_local_session_carries_no_disk_context | same |
+| marks the free space as low below 25 GB so the operator sees before starting more work there | `packages/tddy-workspace-web/cypress/component/SessionWorktreeTabFreeSpaceAcceptance.cy.tsx` |
+| does not mark free space it does not know as low | same |
+| a row whose worktree is running low on space is marked | `packages/tddy-workqueue-web/cypress/component/WorkItemWorktreeDiskAcceptance.cy.tsx` |
+| a row whose worktree's free space is unknown is never marked low | same |
+
 Guards that already pass and must stay green: `an_unreachable_targets_row_reports_no_free_space`
 (target), `an item never measured shows nothing` (queue row).
 
@@ -85,16 +121,37 @@ Guards that already pass and must stay green: `an_unreachable_targets_row_report
 
 ## Open questions
 
-1. Should the agent-facing worktree tools (`tddy-tool-engine` `project_home_worktree_tools.rs` `WorktreeEntry`) and `work_queue_status` also report free space? Planned as out of scope.
-2. Low-space warning threshold (e.g. highlight < 10 GiB)? Not planned.
+1. Should the agent-facing worktree tools (`tddy-tool-engine` `project_home_worktree_tools.rs` `WorktreeEntry`) and `work_queue_status` also report free space? **Resolved 2026-12-01 by the operator: yes — both carry it.**
+2. Low-space warning threshold (e.g. highlight < 10 GiB)? **Resolved 2026-12-01 by the operator: below 25 GiB is low, flagged in the UI and the tool answers.**
 
 ## Scope / TODO
 
 - [x] Create changeset
 - [x] Proto fields + generated TS
 - [x] Failing tests (Rust unit + acceptance, 2 Cypress specs)
-- [ ] `parse_df_portable`; target `measure` runs `df_command`
-- [ ] Local measurement + persistence beside `disk_bytes`; list/stream rows carry it
-- [ ] Worktree tab renders `session-worktree-free-space`
-- [ ] `WorkItemWorktreeDisk` + `useWorkQueueWorktreeDisk` wired into `WorkQueueView`/`WorkItemRow`
-- [ ] Update feature docs (worktree-disk-usage-streaming, session-worktree-inspector)
+- [x] `parse_df_portable`; target `measure` runs `df_command` (a failed `df` is unknown, not an error)
+- [x] Local measurement + persistence beside `disk_bytes`; list/stream rows carry it
+- [x] Worktree tab renders `session-worktree-free-space`
+- [x] `WorkItemWorktreeDisk` + `useWorkQueueWorktreeDisk` wired into `WorkQueueView`/`WorkItemRow`
+- [x] `WorktreeEntry` free/total/low; `work_queue_status` per-node `worktree_disk` (operator decisions)
+- [x] Update feature docs (worktree-disk-usage-streaming, session-worktree-inspector, pr-stacking)
+
+## Validation Results (2026-12-01)
+
+Scoped to the touched packages, per AGENTS.md — CI runs the whole workspace.
+
+| Gate | Result |
+|---|---|
+| `./test -p tddy-worktree-service -p tddy-tool-engine -p tddy-daemon-rpc` | ✅ all green, including the free-space tests above and both guards; `remote_git_livekit_acceptance` 12 passed (1 ignored by design) after building `tddy-remote-git-repo-cli` |
+| `./dev cargo clippy -p tddy-worktree-service -p tddy-tool-engine -p tddy-daemon-rpc --all-targets -- -D warnings` | ✅ clean (after `is_some_and` and struct-initializer fixes) |
+| `cargo fmt` | ✅ applied |
+| Cypress `WorkItemWorktreeDiskAcceptance.cy.tsx` | ✅ 5/5 |
+| Cypress `SessionWorktreeTabFreeSpaceAcceptance.cy.tsx` | ✅ 4/4 |
+| `tsc --noEmit` (tddy-workqueue-web) | ✅ clean |
+| `tsc --noEmit` (tddy-workspace-web) | ✅ 49 pre-existing errors in unrelated Cypress specs, unchanged by this PR |
+| File-length gate | `service.rs` 692 → 698 production lines — already ≥500; the +6 is the free-space field pass-through in the row builders (mechanical wiring inside the trait impl the restructure engine cannot cut); recorded in `packages/tddy-worktree-service/docs/code-issues/oversized-file-service.md` |
+
+Notes:
+- The `## Acceptance tests (failing)` tables above describe the red state; all are green now.
+- The red phase's `parse_df_portable` `todo!()` contract was replaced by the real parser; the df-parser unit tests were reformatted by `cargo fmt` only.
+- The work-queue join reads each node's recorded child session's repo path (`SessionEntry.repoPath`) and matches it against the worktree-stats rows by path — the same matching the session Worktree tab already uses.

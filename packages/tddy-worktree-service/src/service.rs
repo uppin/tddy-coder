@@ -183,8 +183,8 @@ impl WorktreeService for WorktreeServiceImpl {
                     stale: s.stale,
                     size_status: proto_worktree_size_status(size.status) as i32,
                     size_calculated_at_unix_ms: size.calculated_at_unix_ms.unwrap_or(0),
-                    filesystem_free_bytes: 0,
-                    filesystem_total_bytes: 0,
+                    filesystem_free_bytes: size.filesystem_free_bytes.unwrap_or(0),
+                    filesystem_total_bytes: size.filesystem_total_bytes.unwrap_or(0),
                 }
             })
             .collect();
@@ -522,6 +522,8 @@ impl WorktreeService for WorktreeServiceImpl {
                     r.size.status,
                     r.size.disk_bytes,
                     r.size.calculated_at_unix_ms,
+                    r.size.filesystem_free_bytes,
+                    r.size.filesystem_total_bytes,
                 )
             })
             .collect();
@@ -572,6 +574,8 @@ impl WorktreeService for WorktreeServiceImpl {
                             update.status,
                             update.disk_bytes,
                             update.calculated_at_unix_ms,
+                            update.filesystem_free_bytes,
+                            update.filesystem_total_bytes,
                         );
                         if tx
                             .send(WorktreeStatsEvent {

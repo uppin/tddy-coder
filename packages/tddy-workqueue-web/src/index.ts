@@ -9,7 +9,7 @@ export { WorkItemLinksContext, type WorkItemLinks, type LinkableSession, type It
 export { WorkItemAnnotationControls } from "./WorkItemAnnotationControls";
 export { WorkItemAnnotations, type WorkItemAnnotationsProps } from "./WorkItemAnnotations";
 export { WorkItemCommitCounts, WorkItemCommitCountsContext, type ItemCommitCounts } from "./workItemCommitCounts";
-export { WorkItemWorktreeDisk, WorkItemWorktreeDiskContext, type ItemWorktreeDisk } from "./workItemWorktreeDisk";
+export { WorkItemWorktreeDisk, WorkItemWorktreeDiskContext, useWorkQueueWorktreeDisk, LOW_FREE_SPACE_BYTES, type ItemWorktreeDisk, type WorktreeDiskByPath } from "./workItemWorktreeDisk";
 export { useWorkQueueGraph } from "./useWorkQueueGraph";
 export { WaveLanes, type WaveLanesProps } from "./WaveLanes";
 export {

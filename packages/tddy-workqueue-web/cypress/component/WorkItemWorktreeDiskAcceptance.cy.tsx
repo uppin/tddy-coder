@@ -65,3 +65,30 @@ it("an item never measured shows nothing", () => {
   // Then
   cy.get('[data-testid="work-item-worktree-disk-n3"]').should("not.exist");
 });
+
+it("a row whose worktree is running low on space is marked", () => {
+  // When
+  mountRowsWith({
+    n2: {
+      diskBytes: 3n * GIB,
+      filesystemFreeBytes: 20n * GIB,
+      filesystemTotalBytes: 926n * GIB,
+      calculatedAtUnixMs: Date.now(),
+    },
+  });
+
+  // Then
+  byTestId("work-item-worktree-disk-n2")
+    .should("have.attr", "data-low", "true")
+    .and("contain.text", "low");
+});
+
+it("a row whose worktree's free space is unknown is never marked low", () => {
+  // When
+  mountRowsWith({
+    n2: { diskBytes: 3n * GIB, filesystemFreeBytes: 0n, filesystemTotalBytes: 0n, calculatedAtUnixMs: Date.now() },
+  });
+
+  // Then
+  byTestId("work-item-worktree-disk-n2").should("not.have.attr", "data-low");
+});

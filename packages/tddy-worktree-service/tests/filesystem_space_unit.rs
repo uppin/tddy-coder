@@ -16,7 +16,10 @@ fn a_linux_df_line_gives_free_and_total_bytes() {
     // When / Then
     assert_eq!(
         parse_df_portable(stdout),
-        Some(FilesystemSpace { free_bytes: 40_960_000 * KIB, total_bytes: 102_400_000 * KIB })
+        Some(FilesystemSpace {
+            free_bytes: 40_960_000 * KIB,
+            total_bytes: 102_400_000 * KIB
+        })
     );
 }
 
@@ -29,7 +32,10 @@ fn a_macos_df_line_gives_free_and_total_bytes() {
     // When / Then
     assert_eq!(
         parse_df_portable(stdout),
-        Some(FilesystemSpace { free_bytes: 99_614_432 * KIB, total_bytes: 971_350_180 * KIB })
+        Some(FilesystemSpace {
+            free_bytes: 99_614_432 * KIB,
+            total_bytes: 971_350_180 * KIB
+        })
     );
 }
 
@@ -43,16 +49,25 @@ fn a_long_device_name_wrapped_onto_its_own_line_is_still_read() {
     // When / Then
     assert_eq!(
         parse_df_portable(stdout),
-        Some(FilesystemSpace { free_bytes: 1024 * KIB, total_bytes: 2048 * KIB })
+        Some(FilesystemSpace {
+            free_bytes: 1024 * KIB,
+            total_bytes: 2048 * KIB
+        })
     );
 }
 
 #[test]
 fn output_with_no_filesystem_line_is_unknown() {
-    assert_eq!(parse_df_portable("Filesystem 1024-blocks Used Available Capacity Mounted on\n"), None);
+    assert_eq!(
+        parse_df_portable("Filesystem 1024-blocks Used Available Capacity Mounted on\n"),
+        None
+    );
 }
 
 #[test]
 fn an_error_message_is_unknown() {
-    assert_eq!(parse_df_portable("df: /nowhere: No such file or directory\n"), None);
+    assert_eq!(
+        parse_df_portable("df: /nowhere: No such file or directory\n"),
+        None
+    );
 }

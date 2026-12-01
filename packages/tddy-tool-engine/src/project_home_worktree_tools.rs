@@ -15,6 +15,7 @@ use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
+use tddy_worktree_service::filesystem_space;
 use tddy_worktree_service::session_target::HomeCaller;
 use tddy_worktree_service::worktrees::{WorktreeSizeStatus, WorktreeSnapshotRow};
 
@@ -47,6 +48,13 @@ pub struct WorktreeEntry {
     /// `none`, `calculating` or `cached`.
     pub size_status: String,
     pub size_calculated_at_unix_ms: i64,
+    /// The filesystem holding the worktree, measured where it lives in the same calculation as
+    /// `disk_bytes`; `None` when it could not be measured or has never been measured.
+    pub filesystem_free_bytes: Option<u64>,
+    pub filesystem_total_bytes: Option<u64>,
+    /// Free space below [`tddy_worktree_service::filesystem_space::LOW_FREE_SPACE_BYTES`] — a
+    /// worktree's disk is filling up. Unknown free space is never low.
+    pub filesystem_space_low: bool,
 }
 
 impl From<WorktreeSnapshotRow> for WorktreeEntry {
@@ -63,6 +71,12 @@ impl From<WorktreeSnapshotRow> for WorktreeEntry {
             stale: false,
             size_status: size_status_name(row.size.status).to_string(),
             size_calculated_at_unix_ms: calculated_at,
+            filesystem_free_bytes: row.size.filesystem_free_bytes,
+            filesystem_total_bytes: row.size.filesystem_total_bytes,
+            filesystem_space_low: row
+                .size
+                .filesystem_free_bytes
+                .is_some_and(filesystem_space::free_space_is_low),
         }
     }
 }
@@ -307,7 +321,7 @@ pub fn worktree_tool_defs() -> Vec<ToolDef> {
     vec![
         tool_def(
             LIST_WORKTREES,
-            "List this project's worktrees as the Worktrees screen shows them: path, branch, changed files and the last calculated size (disk_bytes, absent when never sized). Largest first, a page at a time. Sizes are not recalculated here.",
+            "List this project's worktrees as the Worktrees screen shows them: path, branch, changed files, the last calculated size (disk_bytes, absent when never sized) and the free space of the filesystem holding it (filesystem_free_bytes / filesystem_total_bytes, unknown when they could not be measured; filesystem_space_low when the free space is below 25 GiB). Largest first, a page at a time. Sizes are not recalculated here.",
             json!({
                 "type": "object",
                 "properties": {
