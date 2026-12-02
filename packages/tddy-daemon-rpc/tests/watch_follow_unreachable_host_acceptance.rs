@@ -47,7 +47,6 @@ const ARRIVAL_TIMEOUT: Duration = Duration::from_secs(15);
 struct World {
     a: Host,
     b: Host,
-    c: Host,
     c_bus: Arc<SessionNotificationBus>,
     orchestrator: String,
     on_b: String,
@@ -72,7 +71,6 @@ async fn a_world() -> World {
     World {
         a,
         b,
-        c,
         c_bus,
         orchestrator,
         on_b,
