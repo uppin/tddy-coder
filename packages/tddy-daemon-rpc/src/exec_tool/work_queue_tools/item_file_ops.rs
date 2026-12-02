@@ -2,10 +2,10 @@
 //! `work_item_list_files` — served here rather than in the blocking dispatcher, because an attach
 //! resolves its bytes through the host-document gates and may fetch a staged file from a peer.
 //!
-//! An agent attaches a file the queue-owner host can already read: a path under the owning
-//! session's own artifacts (the queue's id *is* the owner's session id), or one inside the
-//! project's main repository. The browser's uploads ride the staged path in the RPC instead —
-//! no agent stages bytes.
+//! An agent attaches a file the queue-owner host can already read: a path under a session's
+//! uploads or artifacts (the queue's id *is* the owner's session id, and `source_session_id` names
+//! another session of the queue's project), or one inside the project's main repository. The
+//! browser's uploads ride the staged path in the RPC instead — no agent stages bytes.
 
 use serde_json::{json, Value};
 use std::path::PathBuf;
@@ -149,6 +149,24 @@ fn read_source(
             String::new(),
             relative_path.clone(),
         ),
+        FileSource::SessionFile {
+            session_id,
+            scope,
+            relative_path,
+        } => {
+            // The same gate the RPC runs, shared with it so the two cannot drift: only a session
+            // of the queue's project on this host lends a file, and only uploads and artifacts.
+            let (scope, session_id) = crate::work_queue::session_file_source::session_file_read_of(
+                &files.os_user,
+                &files.tddy_data_dir,
+                &env.project_id,
+                queue_id,
+                session_id.as_deref(),
+                *scope,
+            )
+            .map_err(|message| format!("attach: {message}"))?;
+            (scope, session_id, String::new(), relative_path.clone())
+        }
         FileSource::RepoFilePath(relative_path) => (
             HostDocumentScope::ProjectRepo,
             String::new(),

@@ -2,9 +2,10 @@
 //! (`#workqueue` work item files). Owner writes and reads under `work_queue_access`; the list is
 //! also offered to a session the item addresses — a child may re-read what it was given.
 //!
-//! An agent attaches a file the **queue-owner host** can already read: a path under the owning
-//! session's own artifacts, or one inside the project's main repository. An upload from a browser
-//! rides the staged path instead — that arm is the web's, and no agent stages bytes.
+//! An agent attaches a file the **queue-owner host** can already read: a path under a session's
+//! uploads or artifacts — the owning session's own by default, another session of the queue's
+//! project with `source_session_id` — or one inside the project's main repository. An upload from a
+//! browser rides the staged path instead — that arm is the web's, and no agent stages bytes.
 
 use serde_json::{json, Value};
 
@@ -42,12 +43,14 @@ pub fn work_item_file_tool_defs() -> Vec<ToolDef> {
     vec![
         tool_def(
             WORK_ITEM_ATTACH_FILE,
-            "Attach a file to a work item: every session later started for the item receives it as a start attachment. The source is a path under the queue owner's own session's artifacts (what this session wrote), or a path inside the project's main repository. At most 20 files per item, each at most the daemon's maximum attachment size; a name the item already carries is refused.",
+            "Attach a file to a work item: every session later started for the item receives it as a start attachment. The source is a path under a session's uploads or artifacts — the queue owner's own session by default, or another session of the queue's project named with source_session_id — or a path inside the project's main repository. At most 20 files per item, each at most the daemon's maximum attachment size; a name the item already carries is refused.",
             schema(
                 json!({
                     "basename": { "type": "string", "description": "The name the file carries inside the item — one path segment; a name the item already carries is refused." },
-                    "artifact_relative_path": { "type": "string", "description": "A path under the queue owner's own session's artifacts (relative to artifacts/). Name exactly one source." },
+                    "upload_relative_path": { "type": "string", "description": "A file a user uploaded to the source session, as <upload_id>/<file_name> under its uploads/. Name exactly one source." },
+                    "artifact_relative_path": { "type": "string", "description": "A path under the source session's artifacts (relative to artifacts/). Name exactly one source." },
                     "repo_file_path": { "type": "string", "description": "A path inside the project's main repository. Name exactly one source." },
+                    "source_session_id": { "type": "string", "description": "The session the file is read from: the queue owner's own session when omitted, or another session of the queue's project. A repo_file_path belongs to no session, so it refuses one." },
                 }),
                 &["item_id", "basename"],
             ),

@@ -62,7 +62,7 @@ attached to the *item* that spawns sessions.
 
 | RPC | Behaviour |
 |---|---|
-| `AttachWorkItemFile` | Promotes one source file into the item's store and records it. Served by the queue's owner host (forwarded like every `WorkQueueAddress` call). Source oneof: a staged ref (the web's upload path), the caller's own session artifact, or a file in the project's main repo (the agent tool's paths). Validates the basename as a single path segment, refuses an existing same-named file, enforces the caps below, writes exclusively, then records the entry and lets the queue revision answer the watchers. The consumed staged file is deleted. |
+| `AttachWorkItemFile` | Promotes one source file into the item's store and records it. Served by the queue's owner host (forwarded like every `WorkQueueAddress` call). Source oneof: a staged ref (the web's upload path), a session's file — `session_file` naming a session of the queue's project on this host (empty session = the queue owner) and one of its roots, `SESSION_UPLOAD` (`<upload_id>/<file_name>`) or `SESSION_ARTIFACT`; copied, not consumed — or a file in the project's main repo (the agent tool's paths). Validates the basename as a single path segment, refuses an existing same-named file, enforces the caps below, writes exclusively, then records the entry and lets the queue revision answer the watchers. The consumed staged file is deleted. |
 | `DetachWorkItemFile` | Removes one file and its list entry. Unknown file: `NOT_FOUND`. A child session that already materialized its copy keeps it — a detach is a plan change, not a retroactive one. |
 
 `ListWorkItemFiles` is deliberately **not** an RPC: the list rides `work_queue_json` in every
@@ -72,9 +72,11 @@ snapshot the queue already serves.
 
 `work_item_attach_file`, `work_item_detach_file`, `work_item_list_files` — registered with the work
 tools, addressed by `queue_id` (+ `daemon_instance_id`, forwarded whole to the holding host), access
-following the queue exactly as the other work tools do. The agent's attach sources are the caller's
-own session artifacts and project-repo files; the tool maps them onto the same RPC source oneof the
-web uses.
+following the queue exactly as the other work tools do. The agent's attach sources are a session's
+uploads (`upload_relative_path`, `<upload_id>/<file_name>`) or artifacts
+(`artifact_relative_path`) — the queue owner's own session by default, another session of the
+queue's project with `source_session_id` — and project-repo files (`repo_file_path`); the tool maps
+them onto the same RPC source oneof the web uses, through the same project gate.
 
 ### Spawn delivery
 

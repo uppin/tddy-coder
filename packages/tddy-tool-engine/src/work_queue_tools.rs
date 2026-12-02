@@ -286,6 +286,24 @@ pub enum FileSource {
     ArtifactRelativePath(String),
     /// A path inside the project's main repository.
     RepoFilePath(String),
+    /// A file of one session of the queue's project on the queue-owner host.
+    SessionFile {
+        /// The session whose file it is; `None` is the queue owner's own session.
+        session_id: Option<String>,
+        /// Which of the session's roots the path is under.
+        scope: SessionFileScope,
+        /// `<upload_id>/<file_name>` for an upload; a path under `artifacts/` for an artifact.
+        relative_path: String,
+    },
+}
+
+/// The session roots [`FileSource::SessionFile`] may read from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SessionFileScope {
+    /// `{session_dir}/uploads/` — what a user uploaded to the session.
+    Upload,
+    /// `{session_dir}/artifacts/` — what the session wrote.
+    Artifact,
 }
 
 /// What the tools need from the daemon: this host's stacks of a project, and the operations on one.
