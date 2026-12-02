@@ -103,6 +103,9 @@ pub fn spawn_common_room_discovery_task(
     registry: Arc<tddy_daemon_livekit::livekit_peer_discovery::CommonRoomPeerRegistry>,
     room_slot: Arc<tokio::sync::RwLock<Option<Arc<livekit::Room>>>>,
     signing_key: tddy_daemon_livekit::AdvertisedSigningKey,
+    codebase_connections: Option<
+        Arc<tddy_session_activity::codebase_connection::CodebaseConnectionWatcher>,
+    >,
 ) {
     // An embedder keeps no status board, so the loop reports on one nobody reads.
     let status = tddy_daemon_extensions::IntegrationStatusBoard::new()
@@ -117,6 +120,7 @@ pub fn spawn_common_room_discovery_task(
         room_slot,
         signing_key,
         status,
+        codebase_connections,
     );
 }
 

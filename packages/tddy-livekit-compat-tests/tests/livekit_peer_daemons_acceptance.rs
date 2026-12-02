@@ -88,6 +88,7 @@ fn host_service_with_livekit_discovery(
             tddy_daemon_livekit::session_reach::LIVEKIT_INTEGRATION_ID,
             "LiveKit",
         ),
+        None,
     );
     let common_room = tddy_daemon_kernel::peer_forwarding::CommonRoom::new(
         tddy_daemon_livekit::livekit_peer_forwarder::LiveKitPeerForwarder::new(room_slot.clone()),

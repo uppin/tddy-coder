@@ -29,6 +29,7 @@ use tddy_service::proto::session_files::{
     ContextFileBatchChunk, ContextFileChunk, ContextManifestEntry, HostDocumentChunk,
     SessionFilesService,
 };
+use tddy_session_activity::codebase_connection::CodebaseHostSubscription;
 use tddy_session_files::attachment_progress::AttachmentProgressSink;
 use tddy_worktree_service::stream::MpscResultStream;
 
@@ -136,8 +137,39 @@ pub struct SplitSessions {
     /// The agent-tool socket of each session's OS user (`#agent-tools` 26/28): what a split or
     /// jailed-codebase agent is told to report and call tools over.
     pub agent_tool_sockets: Arc<tddy_daemon_kernel::agent_tool_sockets::AgentToolSockets>,
+    /// The watcher of every split session's codebase host, which this start/resume subscribes the
+    /// session to and its teardown unsubscribes; `None` on a host with none, which announces
+    /// nothing about codebase connections.
+    pub codebase_connections:
+        Option<Arc<tddy_session_activity::codebase_connection::CodebaseConnectionWatcher>>,
     /// The host's capabilities that are not fields.
     pub host: Arc<dyn SplitHost>,
+}
+
+impl SplitSessions {
+    /// Subscribe this live split session to its codebase host, so its connection changes become
+    /// its own activity. A host with no watcher announces nothing. A session that stops is dropped
+    /// by the liveness the watcher prunes with — the host's own "which sessions are live" — so a
+    /// stop needs no call here.
+    pub(crate) fn watch_codebase_host(&self, subscription: CodebaseHostSubscription) {
+        if let Some(watcher) = &self.codebase_connections {
+            watcher.subscribe(subscription);
+        }
+    }
+
+    /// The display label the drawer shows `session_id` as, read the same way.
+    pub(crate) fn session_label(&self, os_user: &str, session_id: &str) -> String {
+        let sessions_base = tddy_daemon_kernel::user_paths::sessions_base_for_user(
+            os_user,
+            Some(&self.tddy_data_dir),
+        )
+        .unwrap_or_else(|| self.tddy_data_dir.clone());
+        tddy_session_activity::session_notification_publishing::resolve_session_label(
+            Some(&self.coding_agents),
+            &sessions_base,
+            session_id,
+        )
+    }
 }
 
 impl SplitSessions {

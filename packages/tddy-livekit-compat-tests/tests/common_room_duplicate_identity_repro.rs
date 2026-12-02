@@ -72,6 +72,7 @@ fn spawn_common_room_discovery(
             tddy_daemon_livekit::session_reach::LIVEKIT_INTEGRATION_ID,
             "LiveKit",
         ),
+        None,
     );
     room_slot
 }

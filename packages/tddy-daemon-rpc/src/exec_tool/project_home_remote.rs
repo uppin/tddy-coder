@@ -303,6 +303,10 @@ fn other_hosts(routing: &PeerRouting, local_id: &str) -> impl Iterator<Item = St
 
 /// Asks every other eligible host for its sessions of the project, by forwarding the home
 /// session's own `ListProjectSessions` call to it.
+/// Where the cross-host listing's answers are logged, so a session a watch cannot see can be
+/// traced to the host that failed to list it.
+const LOG_CROSS_HOST_LISTING: &str = "tddy_daemon::project_home_listing";
+
 pub(super) struct PeerSessionLists {
     pub(super) routing: PeerRouting,
     pub(super) local_id: String,
@@ -333,14 +337,29 @@ impl PeerSessionLists {
                 .await
                 .unwrap_or_else(|e| Err(format!("asking it failed: {e}")));
             match answer {
-                Ok(listed) => result
-                    .sessions
-                    .extend(listed.sessions.into_iter().map(|mut row| {
-                        row.host_label = self.routing.host_label(&row.daemon_instance_id);
-                        row
-                    })),
+                Ok(listed) => {
+                    log::debug!(
+                        target: LOG_CROSS_HOST_LISTING,
+                        "peer {peer} listed {} session(s): {:?}",
+                        listed.sessions.len(),
+                        listed
+                            .sessions
+                            .iter()
+                            .map(|row| (row.session_id.as_str(), row.daemon_instance_id.as_str()))
+                            .collect::<Vec<_>>()
+                    );
+                    result
+                        .sessions
+                        .extend(listed.sessions.into_iter().map(|mut row| {
+                            row.host_label = self.routing.host_label(&row.daemon_instance_id);
+                            row
+                        }));
+                }
                 Err(reason) => {
-                    log::info!("ListProjectSessions: host {peer} did not answer: {reason}");
+                    log::info!(
+                        target: LOG_CROSS_HOST_LISTING,
+                        "ListProjectSessions: host {peer} did not answer: {reason}"
+                    );
                     result.unreachable_hosts.push(UnreachableHost {
                         daemon_instance_id: peer,
                         reason,
@@ -348,6 +367,18 @@ impl PeerSessionLists {
                 }
             }
         }
+        log::debug!(
+            target: LOG_CROSS_HOST_LISTING,
+            "the cross-host listing collected {} session(s) from {} peer(s), {} unreachable: {:?}",
+            result.sessions.len(),
+            result.sessions.iter().map(|row| row.daemon_instance_id.as_str()).collect::<std::collections::BTreeSet<_>>().len(),
+            result.unreachable_hosts.len(),
+            result
+                .unreachable_hosts
+                .iter()
+                .map(|host| (host.daemon_instance_id.as_str(), host.reason.as_str()))
+                .collect::<Vec<_>>()
+        );
         result
     }
 }

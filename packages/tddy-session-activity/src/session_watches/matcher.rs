@@ -41,11 +41,15 @@ pub enum WatchKind {
     /// status, tool name, input and (truncated) result. High-volume: narrowed by an
     /// [`crate::session_watches::activity::ActivityFilter`].
     Activity,
+    /// A split-repo session's codebase host disconnected or connected again. The watched
+    /// session's activity, selected like any other kind — and the one a session's own agent is
+    /// told through its own self-watch, so it pauses and resumes repository work.
+    CodebaseConnection,
 }
 
 impl WatchKind {
     /// Every kind, in the order the tools list them.
-    pub const ALL: [WatchKind; 11] = [
+    pub const ALL: [WatchKind; 12] = [
         WatchKind::Question,
         WatchKind::Permission,
         WatchKind::TurnFinished,
@@ -57,6 +61,7 @@ impl WatchKind {
         WatchKind::WorkQueue,
         WatchKind::GithubPr,
         WatchKind::Activity,
+        WatchKind::CodebaseConnection,
     ];
 
     /// The kind's name, as the tools take it.
@@ -73,6 +78,7 @@ impl WatchKind {
             WatchKind::WorkQueue => "work_queue",
             WatchKind::GithubPr => "github_pr",
             WatchKind::Activity => "activity",
+            WatchKind::CodebaseConnection => "codebase_connection",
         }
     }
 
@@ -110,6 +116,7 @@ impl WatchKind {
             SessionNotificationSource::TrunkCommit => Some(Self::TrunkCommit),
             SessionNotificationSource::WorkQueue => Some(Self::WorkQueue),
             SessionNotificationSource::GithubPr => Some(Self::GithubPr),
+            SessionNotificationSource::CodebaseConnection => Some(Self::CodebaseConnection),
         }
     }
 }
@@ -157,15 +164,17 @@ pub(super) fn watch_matches(
     owner_inbox_position: u64,
 ) -> bool {
     // A watch never matches its owner's own session — except for the owner's trunk activity, which
-    // is the orchestrator's own and exactly what its self-watch asks for, and the moves of its own
-    // work queue, bar the ones its own agent made (those are published as `Activity`, not
-    // `AttentionRequired`: recorded, never delivered).
+    // is the orchestrator's own and exactly what its self-watch asks for, the moves of its own
+    // work queue (bar the ones its own agent made — those are published as `Activity`, not
+    // `AttentionRequired`: recorded, never delivered), and its codebase host's transitions: the
+    // split session's own agent is told to pause and resume repository work.
     if record.session_id == watch.owner.session_id {
         let own_activity = match record.source {
             SessionNotificationSource::TrunkCommit => true,
             // A PR change the session subscribes to is its own activity: a self-watch of
             // kind `github_pr` reads it.
             SessionNotificationSource::GithubPr => true,
+            SessionNotificationSource::CodebaseConnection => true,
             SessionNotificationSource::WorkQueue => {
                 record.kind == SessionNotificationKind::AttentionRequired
             }
@@ -415,5 +424,102 @@ mod github_pr_tests {
         watch.filter.session_ids = vec!["someone-else".to_string()];
 
         assert!(!watch_matches(&watch, &a_pr_record_of(ORCHESTRATOR), 0));
+    }
+}
+
+#[cfg(test)]
+mod codebase_connection_tests {
+    //! A codebase-host transition is the split session's own activity, watched as
+    //! `codebase_connection` by whoever watches that session.
+    use super::*;
+    use crate::session_watches::WatchOwner;
+    use tddy_daemon_kernel::session_notification::SessionNotificationKind;
+
+    const ORCHESTRATOR: &str = "01a1fdd8-0000-7000-8000-00000000000a";
+    const SPLIT_SESSION: &str = "01a1fdd8-0000-7000-8000-0000000000c1";
+
+    fn an_orchestrator_watching(session_id: &str, kinds: Vec<WatchKind>) -> SessionWatch {
+        SessionWatch {
+            watch_id: "w-1".to_string(),
+            owner: WatchOwner {
+                project_id: "p".to_string(),
+                session_id: ORCHESTRATOR.to_string(),
+                os_user: "dev".to_string(),
+            },
+            filter: WatchFilter {
+                session_ids: vec![session_id.to_string()],
+                started_by_me: false,
+                kinds,
+                activity: None,
+            },
+            created_at_unix_ms: 0,
+            expires_at_unix_ms: u64::MAX,
+            position: 0,
+            created_seq: 0,
+            wake_when_idle: false,
+            acked_above: Default::default(),
+        }
+    }
+
+    fn a_disconnect_of(session_id: &str) -> ProjectNotificationRecord {
+        ProjectNotificationRecord {
+            seq: 1,
+            session_id: session_id.to_string(),
+            label: "tddy-coder".to_string(),
+            kind: SessionNotificationKind::AttentionRequired,
+            source: SessionNotificationSource::CodebaseConnection,
+            text: "codebase host mac-studio disconnected".to_string(),
+            agent: None,
+            question: None,
+            ended: None,
+            activity_status: None,
+            message: None,
+            activity: None,
+            at_unix_ms: 0,
+            orchestrator_session_id: None,
+            daemon_instance_id: None,
+            origin_seq: None,
+            relay_lost: 0,
+        }
+    }
+
+    #[test]
+    fn codebase_connection_is_a_kind_the_tools_take() {
+        assert_eq!(
+            WatchKind::parse("codebase_connection"),
+            Some(WatchKind::CodebaseConnection)
+        );
+    }
+
+    #[test]
+    fn a_codebase_host_record_is_a_codebase_connection_event() {
+        assert_eq!(
+            WatchKind::of(&a_disconnect_of(SPLIT_SESSION)),
+            Some(WatchKind::CodebaseConnection)
+        );
+    }
+
+    #[test]
+    fn a_watch_on_the_split_session_matches_its_codebase_host_transitions() {
+        let watch = an_orchestrator_watching(SPLIT_SESSION, vec![WatchKind::CodebaseConnection]);
+
+        assert!(watch_matches(&watch, &a_disconnect_of(SPLIT_SESSION), 0));
+    }
+
+    #[test]
+    fn the_split_sessions_own_agent_hears_its_codebase_host_transitions() {
+        // The session's inbox self-watch: its own agent is told to pause / resume repo work.
+        let mut watch =
+            an_orchestrator_watching(SPLIT_SESSION, vec![WatchKind::CodebaseConnection]);
+        watch.owner.session_id = SPLIT_SESSION.to_string();
+
+        assert!(watch_matches(&watch, &a_disconnect_of(SPLIT_SESSION), 0));
+    }
+
+    #[test]
+    fn a_watch_on_another_session_does_not_match() {
+        let watch = an_orchestrator_watching("someone-else", vec![WatchKind::CodebaseConnection]);
+
+        assert!(!watch_matches(&watch, &a_disconnect_of(SPLIT_SESSION), 0));
     }
 }

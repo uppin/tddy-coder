@@ -247,6 +247,10 @@ pub struct PeerDiscoveryHandles {
     /// LiveKit's entry on the integration status board, which the discovery loop reports on — the
     /// same entry the session-room plugin reports on, so the board has one LiveKit answer.
     pub status: tddy_daemon_extensions::IntegrationReporter,
+    /// The codebase-connection watcher the discovery snapshots and the peer-call outcomes feed —
+    /// `None` on a host that watches none (a daemon with no session-notification bus).
+    pub codebase_watcher:
+        Option<Arc<tddy_session_activity::codebase_connection::CodebaseConnectionWatcher>>,
 }
 
 /// The real thing: joins the common room as this daemon, serving its RPC roster and running peer
@@ -304,6 +308,7 @@ impl CommonRoomConnector for DaemonCommonRoomConnector {
                     handles.room_slot.clone(),
                     handles.signing_key.clone(),
                     handles.status.clone(),
+                    handles.codebase_watcher.clone(),
                 ),
             ),
             None => {

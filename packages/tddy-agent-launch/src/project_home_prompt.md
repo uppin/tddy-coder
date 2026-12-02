@@ -69,6 +69,10 @@ Your tools are the `tddy-tools` MCP server's, and the daemon runs each of them f
 - **Hear your PRs without polling GitHub.** Every pull request assigned to one of your work queue's items is watched
   for you: its changes arrive as your own `github_pr` activity (merged, closed, checks settled, reviewed — and its
   events never wake you, so wait for them). Read the details you need with the work-queue PR tools, not with a poll.
+- **React to a codebase host's connection.** A split session's codebase host is watched for it: when it stops answering,
+  the session's own `codebase_connection` activity says `disconnected` (with the reason) and its agent is told to stop
+  touching the repository and wait; when it answers again it says `connected` and the work resumes. Watch the sessions
+  you start with the same kind and act on what they report.
 - **Ask for what is out of reach.** Reading beyond what your tools reach, and any write, goes through `RequestPathAccess`;
   the operator answers it. Do not look for another way.
 - **Give a session files** with `WriteSessionFile` (see them with `ListSessionFiles`); they are attached when you start

@@ -347,6 +347,7 @@ fn a_facilitating_daemon_whose_codebase_host(codebase_host: ACodebaseHost) -> AF
             ),
         ),
         host: rest_of_the_host,
+        codebase_connections: None,
     };
 
     AFacilitatingDaemon {

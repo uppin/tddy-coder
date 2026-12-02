@@ -97,11 +97,15 @@ impl SessionNotificationSubscriber for WakeTrigger {
     fn wants(&self, notification: &SessionNotification) -> bool {
         notification.kind == SessionNotificationKind::AttentionRequired
             || notification.source == SessionNotificationSource::ActivityStatus
-            // An idle orchestrator watching its own trunk is woken by a new commit (`#orchestra`
-            // 5/9).
+        // An idle orchestrator watching its own trunk is woken by a new commit (`#orchestra`
+        // 5/9).
             || notification.source == SessionNotificationSource::TrunkCommit
-            // An idle owner watching its queue is woken by a move (`#workqueue` 8/14).
+        // An idle owner watching its queue is woken by a move (`#workqueue` 8/14).
             || notification.source == SessionNotificationSource::WorkQueue
+        // A split session's idle agent is woken by its codebase host's return (and its going
+        // away, which it must act on at once): the transitions are `AttentionRequired` anyway,
+        // named here so the wake never depends on the kind alone.
+            || notification.source == SessionNotificationSource::CodebaseConnection
     }
 
     async fn deliver(&self, notification: &SessionNotification) -> anyhow::Result<()> {

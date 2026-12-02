@@ -179,9 +179,12 @@ pub fn a_home_daemon_watching_trunks(repo: &Path) -> HomeDaemon {
             }
             tddy_projects::project_storage::write_projects(&projects_dir, &rows)
                 .expect("the registry is written");
-            host.with_trunk_watch(Arc::new(
-                tddy_session_activity::session_notifications::SessionNotificationBus::new(),
-            ))
+            host.with_trunk_watch(
+                Arc::new(
+                    tddy_session_activity::session_notifications::SessionNotificationBus::new(),
+                ),
+                Arc::new(tddy_session_lifecycle::connection_service::HostLiveness::new()),
+            )
         },
     )
 }

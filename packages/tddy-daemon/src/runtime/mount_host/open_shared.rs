@@ -69,6 +69,16 @@ impl BuildContext {
                 });
             Arc::new(bus)
         };
+        // The session liveness the watchers on a timer prune by, and the codebase-connection
+        // watcher built on it: one answer to "which sessions are live", shared with the trunk
+        // watch the host drives below.
+        let session_liveness =
+            Arc::new(tddy_session_lifecycle::connection_service::HostLiveness::new());
+        let codebase_connections =
+            tddy_session_lifecycle::connection_service::a_codebase_connection_watcher(
+                Arc::clone(&session_notification_bus),
+                Arc::clone(&session_liveness),
+            );
         // One registry for the whole daemon. `ConnectionService` streams and answers prompts;
         // `ScreenSharingService` raises them for a desktop password. A prompt raised on one
         // instance and answered on another is a question nobody can answer, so both are handed
@@ -80,6 +90,8 @@ impl BuildContext {
             session_notification_bus,
             project_notification_log,
             session_watches: open_session_watches(tddy_data_dir)?,
+            session_liveness,
+            codebase_connections,
             wake_cues: std::sync::Mutex::new(Some(wake_cues)),
             host_prompts,
         })

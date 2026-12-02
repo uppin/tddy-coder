@@ -138,3 +138,6 @@ mod svc_signal_session;
 mod tab_jail_launch_tests;
 #[cfg(test)]
 mod tool_session_route_tests;
+
+#[cfg(test)]
+mod codebase_connection_guidance_tests;

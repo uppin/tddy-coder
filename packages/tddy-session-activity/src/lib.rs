@@ -19,6 +19,7 @@
 
 pub mod answer_wait;
 pub mod answers;
+pub mod codebase_connection;
 pub mod hook_decision;
 pub mod hook_request;
 pub mod lsp_roots;

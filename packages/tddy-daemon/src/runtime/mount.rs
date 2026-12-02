@@ -37,6 +37,13 @@ pub(super) struct Shared {
         Arc<tddy_session_activity::project_notification_log::ProjectNotificationLog>,
     /// The orchestrators' session watches over that log (`#activity-wake` 2/3).
     pub(super) session_watches: Arc<tddy_session_activity::session_watches::SessionWatchStore>,
+    /// The session liveness every watcher on a timer prunes by — the one answer to "which
+    /// sessions are live", shared by the trunk watch and the codebase-connection watcher.
+    pub(super) session_liveness: Arc<tddy_session_lifecycle::connection_service::HostLiveness>,
+    /// The watcher of every split session's codebase host, fed by peer discovery and the peer
+    /// calls' outcomes, publishing on the bus above.
+    pub(super) codebase_connections:
+        Arc<tddy_session_activity::codebase_connection::CodebaseConnectionWatcher>,
     /// What the bus's wake trigger sends, taken by the waker once the handlers exist
     /// (`#activity-wake` 3/3).
     pub(super) wake_cues:
@@ -93,8 +100,20 @@ impl BuildContext {
         let connection_impl = self
             .build_session_host(&mut mount, &shared, &served, askpass_endpoint)?
             .with_session_watches(Arc::clone(&shared.session_watches))
-            .with_trunk_watch(Arc::clone(&shared.session_notification_bus))
+            .with_trunk_watch(
+                Arc::clone(&shared.session_notification_bus),
+                Arc::clone(&shared.session_liveness),
+            )
+            .with_codebase_watch(
+                Arc::clone(&shared.codebase_connections),
+                Arc::clone(&shared.session_liveness),
+            )
             .with_metrics(self.metrics.clone());
+        // Peer discovery's handles are completed with the codebase-connection watcher now that it
+        // exists: the discovery loop feeds it snapshots, the peer forwarder its call outcomes.
+        if let Some(handles) = self.peer_discovery.as_mut() {
+            handles.codebase_watcher = Some(Arc::clone(&shared.codebase_connections));
+        }
         let hosted = self.install_session_host(connection_impl);
         // The host owns the GitHub inbox the session inspector's PR tab reads through; the worktree
         // service is built before it, so the source is attached now.
@@ -117,6 +136,8 @@ impl BuildContext {
         ));
         // The trunk watch runs for the daemon's life; its handle is not kept.
         drop(hosted.connection_arc.spawn_trunk_watch());
+        // The codebase-connection settle tick runs for the daemon's life; its handle is not kept.
+        drop(hosted.connection_arc.spawn_codebase_settle());
         // Armed schedules outlive a restart: their queues are watched again (`#workqueue` 14/14).
         drop(hosted.rpc_handlers.start_armed_schedule_watchers());
         self.register_code_intelligence(&hosted.task_registry);
@@ -177,6 +198,9 @@ impl BuildContext {
                     // this daemon's tokens can find the key that verifies it.
                     signing_key: advertised_signing_key,
                     status: self.plugins.livekit_status.clone(),
+                    // Completed once the session host is built and its codebase watcher exists;
+                    // before that, peer discovery runs with nothing to feed.
+                    codebase_watcher: None,
                 });
                 self.tasks.oauth_loopback_tunnel = Some(OauthLoopbackTunnel {
                     config: config_arc.clone(),
