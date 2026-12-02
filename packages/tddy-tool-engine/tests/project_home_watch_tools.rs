@@ -423,3 +423,53 @@ async fn renew_and_cancel_name_the_watch_to_the_port() {
         ]
     );
 }
+
+#[test]
+fn create_session_watch_offers_the_transition_kinds() {
+    // Given
+    let create = project_home_watch_tool_defs()
+        .into_iter()
+        .find(|def| def.name == CREATE_SESSION_WATCH)
+        .expect("CreateSessionWatch is defined");
+    let schema: Value = serde_json::from_str(&create.input_schema_json).unwrap();
+
+    // When
+    let offered: Vec<String> =
+        serde_json::from_value(schema["properties"]["kinds"]["items"]["enum"].clone())
+            .expect("the kinds are an enum of names");
+
+    // Then
+    assert!(
+        offered.contains(&"became_idle".to_string())
+            && offered.contains(&"became_active".to_string()),
+        "the idle/active transitions are watch kinds (#automations 1/4): {offered:?}"
+    );
+}
+
+#[tokio::test]
+async fn create_hands_the_port_the_transition_kinds_it_named() {
+    // Given
+    let host = FakeWatches::default();
+
+    // When
+    let outcome = calling(
+        &host,
+        CREATE_SESSION_WATCH,
+        json!({ "session_ids": ["s-1"], "kinds": ["became_idle", "became_active"], "ttl_seconds": 600 }),
+    )
+    .await;
+
+    // Then
+    assert!(!outcome.is_error, "{}", outcome.error_message);
+    assert_eq!(
+        host.asked(),
+        vec![Asked::Create(WatchRequest {
+            session_ids: vec!["s-1".to_string()],
+            started_by_me: false,
+            kinds: vec!["became_idle".to_string(), "became_active".to_string()],
+            ttl_seconds: 600,
+            wake_when_idle: false,
+            activity: None,
+        })]
+    );
+}

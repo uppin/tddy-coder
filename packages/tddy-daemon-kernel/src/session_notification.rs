@@ -64,6 +64,14 @@ pub enum SessionNotificationSource {
     /// the host and the transition. The operator surfaces it reaches are the watchers, the
     /// project log and the session's own agent.
     CodebaseConnection,
+    /// `ReportSessionStatus` — the session's agent left a turn: it was active (`Running`,
+    /// `ExecutingTool`) and now is not, or it just came up (`#automations` 1/4). Carries the
+    /// reported status in `activity_status`. Machine signal for watches and automations, not for
+    /// the operator.
+    BecameIdle,
+    /// `ReportSessionStatus` — the session's agent started a turn: it was idle and now reports
+    /// `Running` or `ExecutingTool` (`#automations` 1/4). Not for the operator.
+    BecameActive,
 }
 
 impl SessionNotificationSource {
@@ -76,6 +84,14 @@ impl SessionNotificationSource {
             self,
             Self::Message | Self::TrunkCommit | Self::WorkQueue | Self::GithubPr
         )
+    }
+
+    /// Whether a notification of this source is for the operator's surfaces (the drawer,
+    /// Telegram, the desktop, `ReadProjectNotifications`): false for a session's own sources and
+    /// for the idle/active transitions, which are machine signal (`#automations` 1/4).
+    pub fn reaches_the_operator(self) -> bool {
+        // TODO(idle-transitions): implement
+        todo!("reaches_the_operator")
     }
 }
 

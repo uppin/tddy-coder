@@ -22,6 +22,7 @@ pub mod answers;
 pub mod codebase_connection;
 pub mod hook_decision;
 pub mod hook_request;
+pub mod idle_transitions;
 pub mod lsp_roots;
 pub mod notification_relay;
 pub mod orchestrator_presence;

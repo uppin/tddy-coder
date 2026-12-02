@@ -36,6 +36,7 @@ any. Unclaimed.
 - [`tddy-daemon-kernel`](../../../packages/tddy-daemon-kernel/) — two notification sources; retired key
 - [`tddy-session-activity`](../../../packages/tddy-session-activity/) — transition detection; two watch kinds
 - [`tddy-tool-engine`](../../../packages/tddy-tool-engine/) — `WATCH_KINDS`
+- [`tddy-telegram-control`](../../../packages/tddy-telegram-control/) — its exhaustive source match skips the two transitions
 
 ## Related Feature Documentation
 
@@ -95,8 +96,10 @@ The first push of this PR publishes:
   `SessionNotificationSource::reaches_the_operator(self) -> bool` (`TODO`) in `tddy-daemon-kernel`.
 - `WatchKind::{BecameIdle, BecameActive}` with their `as_str` names; `ALL`/`of`/`WATCH_KINDS` not yet
   extended (`TODO`).
-- `DaemonConfig::retired_key_warnings(&self) -> Vec<String>` (`TODO`); `ProjectHomeConfig::idle_stop_secs`
-  becomes `Option<u64>`.
+- `DaemonConfig::retired_key_warnings(&self) -> Vec<String>` (`TODO`). `ProjectHomeConfig::idle_stop_secs`
+  stays `u64` at this push (the reaper still reads it); making it `Option<u64>` is the implementation.
+- The arms every exhaustive `SessionNotificationSource` match needs: `streams.rs` (no wire form),
+  the log's `SourceDto` (both directions), Telegram (`false`), `WatchKind::of` (`None`, `TODO`).
 - Failing tests listed under *Acceptance Tests*.
 
 The reaper is still present at this push; deleting it is the implementation.
@@ -205,27 +208,41 @@ key present and absent.
 - `a_report_that_stays_idle_publishes_no_transition`
 - `an_ended_agent_publishes_no_transition`
 
-`packages/tddy-session-activity/tests/idle_transitions_unit.rs`
-- `transition_follows_the_active_idle_line` (rstest table, every cell)
-- `a_phase_is_active_only_while_mid_turn`
+- `a_full_turn_publishes_active_then_idle`
 
-`packages/tddy-session-activity/tests/idle_transition_watch_kinds_unit.rs`
-- `the_two_transition_kinds_are_watch_kinds`
-- `a_transition_record_is_of_its_kind`
-- `transition_records_do_not_reach_the_operator`
+(The three "no transition" cases already pass at the contract push: they guard against over-emission.)
+
+`packages/tddy-session-activity/tests/idle_transitions_unit.rs`
+- `transition_follows_the_active_idle_line` (rstest, 17 cases over the State B table)
+- `a_phase_is_active_only_while_mid_turn` (rstest), `a_session_that_never_reported_is_idle`
+- `a_transition_is_named_as_its_watch_kind` (rstest)
+
+`packages/tddy-session-activity/tests/idle_transition_watch_kinds_acceptance.rs` — the real project log on a bus
+- `the_two_transition_kinds_are_watch_kinds` (rstest)
+- `a_childs_transitions_are_kept_in_the_project_log_as_their_kinds`
+- `transition_records_do_not_reach_the_operator` (guard — passes at the contract push, since nothing is recorded yet)
+- `a_transition_source_does_not_reach_the_operator` (rstest), `an_activity_status_still_reaches_the_operator`
 
 ### tddy-daemon-kernel
 
 `packages/tddy-daemon-kernel/tests/retired_project_home_key.rs`
 - `a_config_with_idle_stop_secs_loads_and_names_the_retired_key`
+- `a_config_with_an_empty_project_home_section_has_no_retired_key_warning`
 - `a_config_without_it_has_no_retired_key_warning`
 
 ### tddy-tool-engine
 
 `packages/tddy-tool-engine/tests/project_home_watch_tools.rs` (added)
 - `create_session_watch_offers_the_transition_kinds`
+- `create_hands_the_port_the_transition_kinds_it_named`
 
 ## Technical Debt & Production Readiness
+
+**Baseline (2026-12-02, `origin/master` 59719dbbe), scoped:** `cargo test -p tddy-session-activity
+-p tddy-daemon-kernel -p tddy-tool-engine` — 1074 passed, 0 failed. Pre-existing, not this node's:
+`cargo clippy -p tddy-session-activity -- -D warnings` fails on an unused import at
+`packages/tddy-session-activity/src/session_deletion.rs:10` (`use tddy_fs::Fs as _;`), which also
+blocks strict clippy of every crate that builds it. No new warning at the contract push.
 
 ## Decisions & Trade-offs
 
@@ -260,10 +277,10 @@ key present and absent.
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` for items this change touches (Step 2b)
 - [x] Create/update PRD documentation
 - [x] Create changeset (this document)
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
-- [ ] USER REVIEW — acceptance tests
-- [ ] TDD Red — write failing unit/integration tests
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
+- [x] USER REVIEW — acceptance tests (approved 2026-12-02)
+- [x] TDD Red — write failing unit/integration tests
 - [ ] TDD Green — implement with quality code
 - [ ] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete
@@ -283,5 +300,5 @@ key present and absent.
 
 ## References
 
-- PR: (pass 2)
+- PR: [#1096](https://github.com/uppin/tddy-coder/pull/1096)
 - Streak: n2 `feature/automations/engine`, n3 `feature/automations/event-triggers`, n4 `feature/automations/web-list`

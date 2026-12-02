@@ -70,7 +70,9 @@ pub fn session_notification_event(notification: SessionNotification) -> SessionN
             // Nor has a work-queue move: it is its owner's own activity (`#workqueue` 8/14).
             SessionNotificationSource::WorkQueue => ProtoSessionNotificationSource::Unspecified,
             SessionNotificationSource::GithubPr => ProtoSessionNotificationSource::Unspecified,
-            SessionNotificationSource::CodebaseConnection => {
+            SessionNotificationSource::CodebaseConnection
+            | SessionNotificationSource::BecameIdle
+            | SessionNotificationSource::BecameActive => {
                 ProtoSessionNotificationSource::Unspecified
             }
         } as i32,
