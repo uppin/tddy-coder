@@ -367,6 +367,25 @@ impl Inner {
     }
 }
 
+/// Whether a follow's refusal needs its `unreachable_host_activity` record, given the text of the
+/// newest `codebase_connection` record the log holds for that (session, host) — `None` when it
+/// holds none. A refusal is recorded once: again only after the host has been announced as
+/// connected again, so a renew that retries the follow does not spam the log with the same
+/// refusal.
+#[must_use]
+pub fn follow_refusal_needs_recording(newest_record_text: Option<&str>) -> bool {
+    !newest_record_text.is_some_and(|text| text.contains("disconnected"))
+}
+
+/// Whether a follow that succeeded needs its recovery record (`connected again`), given the text
+/// of the newest `codebase_connection` record the log holds for that (session, host) — `None`
+/// when it holds none. Only a follow recovering from a recorded refusal announces the return; a
+/// first success was never announced as gone.
+#[must_use]
+pub fn follow_recovery_needed(newest_record_text: Option<&str>) -> bool {
+    newest_record_text.is_some_and(|text| text.contains("disconnected"))
+}
+
 /// The daemon-wide watcher of every split session's codebase host.
 pub struct CodebaseConnectionWatcher {
     bus: Arc<SessionNotificationBus>,

@@ -199,15 +199,17 @@ impl DaemonProjectHome {
         };
         // A refusal already recorded is not recorded again: every renew retries the follow, and
         // the log says the host is unreachable once — until a follow succeeds and says otherwise.
-        if log
+        let newest = log
             .newest_codebase_connection_record_for(
                 &home.project_id,
                 &self.os_user,
                 session_id,
                 host,
             )
-            .is_some_and(|(text, _)| text.contains("disconnected"))
-        {
+            .map(|(text, _)| text);
+        if !tddy_session_activity::codebase_connection::follow_refusal_needs_recording(
+            newest.as_deref(),
+        ) {
             return;
         }
         let notification = tddy_session_activity::codebase_connection::unreachable_host_activity(
@@ -245,7 +247,9 @@ impl DaemonProjectHome {
         ) else {
             return;
         };
-        if !refusal_text.contains("disconnected") {
+        if !tddy_session_activity::codebase_connection::follow_recovery_needed(Some(
+            refusal_text.as_str(),
+        )) {
             return;
         }
         let notification = tddy_session_activity::codebase_connection::codebase_connection_activity(
