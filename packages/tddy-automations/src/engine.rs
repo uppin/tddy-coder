@@ -59,7 +59,28 @@ pub trait AutomationPorts: Send + Sync {
         session_id: &str,
         text: &str,
     ) -> Result<(), String>;
+
+    /// Stop `session_id` as `TerminateSession` does (`#automations` 3/4). The default refuses.
+    async fn stop_session(&self, automation: &Automation, session_id: &str) -> Result<(), String> {
+        let _ = (automation, session_id);
+        Err(NO_LIFECYCLE_ACTIONS.to_string())
+    }
+
+    /// Resume `session_id` as `ResumeSession` does, then give it `text` as its first turn when
+    /// named (`#automations` 3/4). The default refuses.
+    async fn resume_session(
+        &self,
+        automation: &Automation,
+        session_id: &str,
+        text: Option<&str>,
+    ) -> Result<(), String> {
+        let _ = (automation, session_id, text);
+        Err(NO_LIFECYCLE_ACTIONS.to_string())
+    }
 }
+
+/// The refusal of ports that stop and resume no sessions.
+pub const NO_LIFECYCLE_ACTIONS: &str = "this host stops and resumes no sessions";
 
 /// The engine over one host's store.
 pub struct AutomationEngine {
@@ -138,7 +159,9 @@ impl AutomationEngine {
         }
     }
 
-    /// React to one project-log record: a `became_idle` of a pending run's target releases it.
+    /// React to one project-log record: a `became_idle` of a pending run's target releases it; an
+    /// event trigger matching it arms (or re-arms) its delayed run, or runs at once without a delay;
+    /// a `cancel_on` kind disarms that session's armed run (`#automations` 3/4).
     pub async fn on_session_event(&self, event: &SessionEvent, now_unix_ms: u64) {
         self.store.advance_clock(now_unix_ms);
         if event.kind != BECAME_IDLE {

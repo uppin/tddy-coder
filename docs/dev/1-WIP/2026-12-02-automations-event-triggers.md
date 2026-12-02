@@ -42,7 +42,8 @@ reaper; stop/resume are wanted actions.
 
 - `Trigger::Event { kinds, session_ids, delay_secs, cancel_on }` with validation and the `cancel_on`
   default.
-- Delayed runs (`RunState::armed: Vec<ArmedRun { session_id, due_at_unix_ms }>`): arm, re-arm, cancel,
+- Delayed runs (`Automation::armed: Vec<ArmedRun { session_id, due_at_unix_ms }>` — on the automation,
+  not on n2's `RunState`, so n2's `RunState` literals stay as n2 wrote them): arm, re-arm, cancel,
   persist, skip-when-missed.
 - `Action::StopSession`, `Action::ResumeSession { text? }`; `SkipReason::AlreadyRunning`; ports
   `stop_session`, `resume_session` on `AutomationPorts` and their daemon impl.
@@ -70,9 +71,12 @@ reaper; stop/resume are wanted actions.
 
 ## Draft PR contract
 
-The first push publishes `Trigger::Event`, `ArmedRun`, `Action::{StopSession, ResumeSession}`,
-`SkipReason::AlreadyRunning`, `AutomationPorts::{stop_session, resume_session}` (default `Err`), with
-engine handling `todo!` (`// TODO(event-triggers): implement`), and the failing tests below.
+The first push publishes `Trigger::Event { kinds, session_ids, delay_secs, cancel_on }`,
+`Trigger::cancel_on_kinds` (`todo!`), `ArmedRun`, `Automation::armed`, `Action::{StopSession,
+ResumeSession { text? }}` (with their `target_session_id` arms), `SkipReason::AlreadyRunning`,
+`AutomationPorts::{stop_session, resume_session}` (default `Err(NO_LIFECYCLE_ACTIONS)`), and the failing
+tests below. The engine's handling lives in n2's `todo!` bodies, which this node extends once n2 is green
+(`// TODO(event-triggers)` marks the doc of `on_session_event`). The tool schemas are not widened yet.
 
 ## Green wave
 
@@ -136,8 +140,13 @@ daemon-level acceptance on the in-process host reproducing the retired reaper as
 - `an_event_trigger_without_delay_runs_on_the_event`
 - `an_armed_run_survives_reopening_the_store`
 - `an_armed_run_missed_while_closed_is_skipped`
-- `excluded_kinds_and_empty_sessions_are_refused`
-- `a_delay_above_a_day_is_refused`
+- `an_event_of_another_session_or_kind_does_not_arm_it`
+- `cancel_on_defaults_to_became_active_for_an_idle_trigger_alone` (rstest)
+- `an_event_trigger_that_could_not_run_is_refused_naming_why` (rstest: the four excluded kinds, an unknown
+  kind, no kinds, no sessions, a delay above a day)
+
+Shared builders and the stop/resume-recording ports double: `tests/lifecycle_support/mod.rs` (n2's
+`tests/support/mod.rs` is reused, not edited).
 
 `packages/tddy-automations/tests/automation_lifecycle_actions_acceptance.rs`
 - `stop_session_stops_a_running_target_whatever_its_activity`
@@ -147,11 +156,24 @@ daemon-level acceptance on the in-process host reproducing the retired reaper as
 
 ### tddy-daemon-rpc
 
-`packages/tddy-daemon-rpc/tests/project_home_automation_events_acceptance.rs`
-- `main_is_stopped_ten_minutes_after_it_goes_idle_when_an_orchestrator_asks_for_it`
-- `main_reporting_running_before_then_keeps_it_up`
+`packages/tddy-daemon-rpc/tests/project_home_automation_events_acceptance.rs` — real `ExecuteTool` calls;
+main's events handed to the host's engine as its feed hands them
+- `mains_became_idle_arms_the_stop_an_orchestrator_asked_for`
+- `main_becoming_active_before_then_disarms_it`
+- `the_armed_stop_runs_when_due_and_finds_a_main_with_no_live_agent_stopped`
+
+### tddy-tool-engine
+
+`packages/tddy-tool-engine/tests/automation_event_tools.rs`
+- `create_and_update_offer_event_triggers`
+- `create_and_update_offer_the_stop_and_resume_actions`
 
 ## Technical Debt & Production Readiness
+
+**Contract push (2026-12-02), scoped:** `tddy-automations` event + lifecycle suites — 23 failing (19 on
+n2's `AutomationStore::open`, 4 on this node's `cancel_on_kinds`); tool-engine `automation_event_tools`
+— 2 failing; daemon-rpc `project_home_automation_events_acceptance` — 3 failing on n2's store. Every one
+needs n2 green first (behaviour need, as planned).
 
 ## Decisions & Trade-offs
 
@@ -183,10 +205,10 @@ daemon-level acceptance on the in-process host reproducing the retired reaper as
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` for items this change touches (Step 2b)
 - [x] Create/update PRD documentation
 - [x] Create changeset (this document)
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
-- [ ] USER REVIEW — acceptance tests
-- [ ] TDD Red — write failing unit/integration tests
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
+- [x] USER REVIEW — acceptance tests (operator: "finish the rest without stopping", 2026-12-02)
+- [x] TDD Red — write failing unit/integration tests
 - [ ] TDD Green — implement with quality code
 - [ ] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete
@@ -206,4 +228,4 @@ daemon-level acceptance on the in-process host reproducing the retired reaper as
 
 ## References
 
-- PR: (pass 2) · n1 `feature/automations/idle-transitions` · n2 `feature/automations/engine` · n4 `feature/automations/web-list`
+- PR: [#1098](https://github.com/uppin/tddy-coder/pull/1098) · n1 #1096 `feature/automations/idle-transitions` · n2 #1097 `feature/automations/engine` · n4 `feature/automations/web-list`

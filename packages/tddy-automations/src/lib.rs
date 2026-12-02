@@ -16,10 +16,12 @@ pub mod model;
 pub mod schedule;
 pub mod store;
 
-pub use engine::{AutomationEngine, AutomationPorts, SessionEvent, TargetState};
+pub use engine::{
+    AutomationEngine, AutomationPorts, SessionEvent, TargetState, NO_LIFECYCLE_ACTIONS,
+};
 pub use error::AutomationError;
 pub use model::{
-    Action, Automation, AutomationPatch, NewAutomation, PendingRun, ProjectScope, RunOutcome,
-    RunRecord, RunState, SkipReason, Trigger,
+    Action, ArmedRun, Automation, AutomationPatch, NewAutomation, PendingRun, ProjectScope,
+    RunOutcome, RunRecord, RunState, SkipReason, Trigger,
 };
 pub use store::AutomationStore;

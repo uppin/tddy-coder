@@ -18,6 +18,28 @@ pub enum Trigger {
     Cron { expression: String },
     /// Every `every_secs`, counted from when the trigger was set.
     Interval { every_secs: u64 },
+    /// A session event of one of `kinds` (watch kinds: `became_idle`, `turn_finished`, …) of one of
+    /// `session_ids` (`#automations` 3/4). With `delay_secs`, the event arms a run that long after
+    /// it — re-armed by a further matching event of the same session, disarmed by an event of a
+    /// `cancel_on` kind of that session. `cancel_on` absent: `["became_active"]` when `kinds` is
+    /// exactly `["became_idle"]`, else none ([`Trigger::cancel_on_kinds`]).
+    Event {
+        kinds: Vec<String>,
+        session_ids: Vec<String>,
+        #[serde(default)]
+        delay_secs: u64,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        cancel_on: Option<Vec<String>>,
+    },
+}
+
+impl Trigger {
+    /// The kinds that disarm an armed run of an event trigger: `cancel_on` as given, or its
+    /// default. Empty for a time trigger.
+    pub fn cancel_on_kinds(&self) -> Vec<String> {
+        // TODO(event-triggers): implement
+        todo!("Trigger::cancel_on_kinds")
+    }
 }
 
 /// What an automation does when it runs.
@@ -29,15 +51,26 @@ pub enum Action {
     /// Post `text` to `session_id`'s inbox, as `PostSessionMessage` does, from the automation's
     /// creator session.
     PostMessage { session_id: String, text: String },
+    /// Stop `session_id` as `TerminateSession` does (`#automations` 3/4). Runs when due, whatever
+    /// the target's activity.
+    StopSession { session_id: String },
+    /// Resume `session_id` as `ResumeSession` does, giving it `text` as its first turn when named
+    /// (`#automations` 3/4). Runs when due, whatever the target's activity.
+    ResumeSession {
+        session_id: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        text: Option<String>,
+    },
 }
 
 impl Action {
     /// The session the action acts on.
     pub fn target_session_id(&self) -> &str {
         match self {
-            Action::SendTurn { session_id, .. } | Action::PostMessage { session_id, .. } => {
-                session_id
-            }
+            Action::SendTurn { session_id, .. }
+            | Action::PostMessage { session_id, .. }
+            | Action::StopSession { session_id }
+            | Action::ResumeSession { session_id, .. } => session_id,
         }
     }
 }
@@ -48,6 +81,15 @@ impl Action {
 pub enum SkipReason {
     /// The target session is stopped.
     TargetStopped,
+    /// A `resume_session` found its target already running (`#automations` 3/4).
+    AlreadyRunning,
+}
+
+/// A run an event armed for one session, due at `due_at_unix_ms` (`#automations` 3/4).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ArmedRun {
+    pub session_id: String,
+    pub due_at_unix_ms: u64,
 }
 
 /// What a run did.
@@ -105,6 +147,10 @@ pub struct Automation {
     /// When the current trigger was set — what an interval counts from.
     pub trigger_set_at_unix_ms: u64,
     pub state: RunState,
+    /// The runs its event trigger armed and that are not yet due, one per session
+    /// (`#automations` 3/4). Empty for a time trigger; absent from a file written before.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub armed: Vec<ArmedRun>,
 }
 
 /// What `CreateAutomation` asks for, once its arguments are read.
