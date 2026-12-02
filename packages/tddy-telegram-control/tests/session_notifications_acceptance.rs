@@ -18,8 +18,8 @@ use tddy_rpc::Request;
 use tddy_service::proto::activity::{ActivityService as _, ReportSessionStatusRequest};
 use tddy_session_lifecycle::connection_service::DaemonSessionHost;
 use tddy_session_lifecycle::session_notifications::{
-    OperatorChannelSubscriber, RecordingSessionNotificationSubscriber, SessionNotificationBus,
-    SessionNotificationKind, SessionNotificationSource,
+    OperatorChannelSubscriber, RecordingSessionNotificationSubscriber, SessionNotification,
+    SessionNotificationBus, SessionNotificationKind, SessionNotificationSource,
 };
 use tddy_telegram::telegram_tracked_session::{
     SharedTelegramTrackedSessionCoordinator, TelegramTrackedSessionCoordinator,
@@ -245,7 +245,7 @@ async fn a_waiting_for_input_hook_reaches_the_indicator_subscriber_alongside_tel
     );
 
     // ... and the indicator subscriber saw the same event, named the same way
-    let seen = indicators.received();
+    let seen = the_operator_facing(indicators.received());
     assert_eq!(
         seen.len(),
         1,
@@ -284,8 +284,7 @@ async fn keeps_the_hook_and_bot_tokens_out_of_everything_it_publishes() {
     report_status(&service, "WaitingForInput").await;
 
     // Then — neither secret appears anywhere a person or a browser can read
-    let notification = indicators
-        .received()
+    let notification = the_operator_facing(indicators.received())
         .into_iter()
         .next()
         .expect("the indicator subscriber must receive the notification");
@@ -342,7 +341,7 @@ async fn an_executing_tool_hook_reaches_the_indicator_subscriber_but_sends_no_te
     );
 
     // ... and the indicator subscriber has what it needs to blink the dot
-    let seen = indicators.received();
+    let seen = the_operator_facing(indicators.received());
     assert_eq!(
         seen.len(),
         1,
@@ -352,4 +351,13 @@ async fn an_executing_tool_hook_reaches_the_indicator_subscriber_but_sends_no_te
     assert_eq!(seen[0].label, EXPECTED_SESSION_LABEL);
     assert_eq!(seen[0].kind, SessionNotificationKind::Activity);
     assert_eq!(seen[0].source, SessionNotificationSource::ActivityStatus);
+}
+
+/// What an indicator shows an operator. A status report may also publish an idle/active transition,
+/// which is machine signal and reaches no operator surface (`#automations` 1/4).
+fn the_operator_facing(received: Vec<SessionNotification>) -> Vec<SessionNotification> {
+    received
+        .into_iter()
+        .filter(|notification| notification.source.reaches_the_operator())
+        .collect()
 }
