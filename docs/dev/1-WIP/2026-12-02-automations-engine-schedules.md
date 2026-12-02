@@ -31,7 +31,7 @@ not in `connection_service.rs`. Unclaimed.
 - [`tddy-tool-engine`](../../../packages/tddy-tool-engine/) — tool defs, JSON port, `read_only.rs`
 - [`tddy-daemon-rpc`](../../../packages/tddy-daemon-rpc/) — dispatch, tool port impl, action ports impl
 - [`tddy-tools`](../../../packages/tddy-tools/) — exec-tool admission
-- [`tddy-session-lifecycle`](../../../packages/tddy-session-lifecycle/) — host wiring
+- [`tddy-session-lifecycle`](../../../packages/tddy-session-lifecycle/) — host wiring (`svc_automations_wiring.rs`)
 - [`tddy-daemon`](../../../packages/tddy-daemon/) — runner task
 
 ## Related Feature Documentation
@@ -80,7 +80,12 @@ approved.
 
 | Node | What it delivers | How this PR consumes it | This PR does NOT |
 |---|---|---|---|
-| `n1` idle-transitions | `SessionNotificationSource::BecameIdle`, `WatchKind::BecameIdle` (`"became_idle"`), `idle_transitions::phase_of` | the engine's event feed releases pending runs on a `became_idle` record; `TargetState` is derived from `phase_of` | add or change a source, kind or the phase predicate |
+| `n1` idle-transitions (#1096) | `SessionNotificationSource::BecameIdle`, `WatchKind::BecameIdle` (`"became_idle"`), `idle_transitions::phase_of` | the daemon's event feed forwards `BecameIdle` records to `AutomationEngine::on_session_event`; the daemon's `target_state` derives Busy/Idle from `phase_of` | add or change a source, kind or the phase predicate |
+
+**Surface only.** No test of this node exercises n1's behaviour: the engine's tests feed `SessionEvent`s
+to a recording ports double, and the daemon-level skip test's target holds no live agent (so `phase_of`
+is not reached). In production the release needs n1 green — that is a merge-order fact (n1 merges
+first), not a green-wave one.
 
 ## Draft PR contract
 
@@ -93,22 +98,26 @@ The first push of this PR publishes:
   `store.rs` (`AutomationStore::open(data_dir)`, `create`, `list`, `get`, `update`, `delete`,
   `record_run`), `engine.rs` (`TargetState`, `SessionEvent`, `AutomationPorts`, `AutomationEngine::{new,
   tick, on_session_event}`, `RunReport`) — bodies `todo!` with `// TODO(engine): implement`.
-- `croner` added to the workspace (version pinned in `Cargo.toml`, lockfile updated through the local
-  crates proxy).
-- `packages/tddy-tool-engine/src/automation_tools.rs`: names, `is_automation_tool`,
-  `automation_tool_defs()`, `AutomationToolPort`, `execute_automation_tool` (`TODO`).
+- `croner = "5"` (5.0.1 through the local crates proxy).
+- `packages/tddy-tool-engine/src/automation_tools.rs`: names, `AUTOMATION_TOOL_NAMES`,
+  `is_automation_tool`, `automation_tool_defs()` (the published schemas — real), `AutomationToolPort`
+  (typed: `NewAutomation`, `AutomationPatch`; default methods refuse `NO_AUTOMATIONS`),
+  `execute_automation_tool` (`todo!`). Not yet in the project-home catalog or the dispatch chain.
+- `tddy-session-lifecycle`: `DaemonSessionHost::{with_automations, automations}`
+  (`svc_automations_wiring.rs`; one field in `connection_service.rs`, one line in `svc_host_builders.rs`).
+- `tddy-daemon-rpc`: `RpcHandlers::automation_engine() -> Option<Arc<AutomationEngine>>` (`todo!`);
+  test support `a_host_running_automations`.
 - Failing tests listed under *Acceptance Tests*.
 
 ## Green wave
 
-**Wave:** 2 of 3
-**Greenable independently:** no — `pending_send_turn_is_delivered_on_the_targets_next_became_idle`
-(daemon-level) needs n1's handler to publish a real `became_idle`. The engine's own tests feed
-`SessionEvent`s directly and are greenable on n1's surface alone.
-**Concurrent with:** —
+**Wave:** 1 of 2 (revised in pass 2 from 2 of 3 — see *Dependencies*: the edge from n1 is surface only)
+**Greenable independently:** yes — every test drives this node's own crate, tools and handlers, with doubles
+for delivery; n1's surface (sources, kinds) is published on its branch.
+**Concurrent with:** n1 (#1096)
 **Blocks:** n3 (extends `Trigger`/`Action` and the engine), n4 (reads the store).
 
-    n1 ⇒ n2 ⇒ n3      n2 ⇒ n4
+    n1 → n2 ⇒ n3      n2 ⇒ n4      (flattened: n3 · n4; waves along the line 1 1 2 2)
 
 ## Scope
 
@@ -199,22 +208,46 @@ Per *Affected Packages*.
 
 ### tddy-tool-engine
 
+Also: `nothing_runs_before_it_is_due`, `another_sessions_became_idle_does_not_release_the_run`,
+`a_cron_automation_runs_at_its_match` (engine); `an_interval_runs_one_period_after_it_was_set`,
+`an_interval_asked_long_after_skips_the_runs_it_missed`, `a_cron_due_later_today_runs_today`,
+`a_cron_asked_exactly_at_a_match_runs_at_the_following_one`, `a_trigger_within_bounds_is_accepted`
+(schedule); `another_project_may_still_create_when_one_is_full`,
+`any_orchestrator_of_the_project_may_update_another_ones_automation`,
+`disabling_an_automation_clears_its_next_run`, `a_deleted_automation_is_gone_after_a_restart`,
+`another_projects_automation_cannot_be_reached_by_its_id`, `creating_refuses_what_could_never_run` (store).
+
+### tddy-tool-engine
+
 `packages/tddy-tool-engine/tests/automation_tools.rs`
-- `the_four_automation_tools_are_offered_with_their_schemas`
-- `create_automation_refuses_empty_text_and_unknown_kinds`
-- `list_automations_is_read_only`
+- `the_four_automation_tools_are_offered_with_their_schemas` (passes at the contract push: the schemas are the published surface)
+- `the_automation_tools_are_offered_to_the_project_home_role`
+- `create_reads_a_cron_turn_into_the_engines_types_with_the_caller_as_creator`
+- `create_reads_a_disabled_interval_message`
+- `create_refuses_empty_text_and_unknown_kinds_before_the_port`
+- `update_hands_the_port_only_what_the_call_named`
+- `list_and_delete_reach_the_port`
+- `update_and_delete_require_the_automation_id`
 
 ### tddy-daemon-rpc
 
-`packages/tddy-daemon-rpc/tests/project_home_automation_tools_acceptance.rs`
+`packages/tddy-daemon-rpc/tests/project_home_automation_tools_acceptance.rs` — real `ExecuteTool` calls on the in-process host
 - `an_orchestrator_creates_and_lists_an_automation`
 - `any_orchestrator_of_the_project_manages_another_ones_automation`
 - `a_session_that_is_not_an_orchestrator_is_refused`
 - `a_target_in_another_project_is_refused_naming_it`
-- `a_due_post_message_lands_in_the_targets_inbox`
-- `a_pending_turn_is_released_by_the_targets_became_idle`
+- `a_due_run_for_a_session_without_a_live_agent_is_recorded_as_skipped`
+
+Delivery into a live agent's terminal and the `became_idle` release are specified at the engine level
+(doubles); the daemon ports' delivery reuses `SendSessionMessage` / `PostSessionMessage`, whose own
+suites cover the paste and the inbox.
 
 ## Technical Debt & Production Readiness
+
+**Contract push (2026-12-02), scoped:** `cargo test -p tddy-automations` — 41 failing on the crate's own
+`todo!`s; `-p tddy-tool-engine --test automation_tools` — 7 failing, 1 passing (schemas);
+`-p tddy-daemon-rpc --test project_home_automation_tools_acceptance` — 5 failing on
+`AutomationStore::open`. `cargo clippy -p tddy-automations --all-targets -- -D warnings` clean.
 
 ## Decisions & Trade-offs
 
@@ -249,10 +282,10 @@ Per *Affected Packages*.
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` for items this change touches (Step 2b)
 - [x] Create/update PRD documentation
 - [x] Create changeset (this document)
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
-- [ ] USER REVIEW — acceptance tests
-- [ ] TDD Red — write failing unit/integration tests
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
+- [x] USER REVIEW — acceptance tests (approved 2026-12-02)
+- [x] TDD Red — write failing unit/integration tests
 - [ ] TDD Green — implement with quality code
 - [ ] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete
@@ -272,4 +305,4 @@ Per *Affected Packages*.
 
 ## References
 
-- PR: (pass 2) · n1 `feature/automations/idle-transitions` · n3 `feature/automations/event-triggers` · n4 `feature/automations/web-list`
+- PR: [#1097](https://github.com/uppin/tddy-coder/pull/1097) · n1 #1096 `feature/automations/idle-transitions` · n3 `feature/automations/event-triggers` · n4 `feature/automations/web-list`

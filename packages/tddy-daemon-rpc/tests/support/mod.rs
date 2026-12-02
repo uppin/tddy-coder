@@ -1253,3 +1253,38 @@ fn host_built_with_host_service(
         _repos: (this_repo, other_repo),
     }
 }
+
+/// [`a_host_watching_sessions`], whose daemon also keeps automations (`#automations` 2/4): a store
+/// under the host's data directory, opened at `now_unix_ms`, installed on the host the automation
+/// tools and the engine read.
+pub fn a_host_running_automations(
+    instance_id: &str,
+    peers: &Arc<InProcessPeers>,
+    now_unix_ms: u64,
+) -> (Host, Arc<SessionNotificationBus>) {
+    let bus = Arc::new(std::sync::Mutex::new(None));
+    let published_on = Arc::clone(&bus);
+    let host = host_built_with(instance_id, peers, test_config(), move |host, sessions| {
+        let base = sessions.to_path_buf();
+        let data_dir = sessions.join("notification-log");
+        let log = Arc::new(
+            ProjectNotificationLog::open(
+                &data_dir,
+                Arc::new(move |_os_user: &str| Some(base.clone())),
+            )
+            .expect("the notification log opens"),
+        );
+        let automations = Arc::new(
+            tddy_automations::AutomationStore::open(&sessions.join("automations"), now_unix_ms)
+                .expect("the automations store opens"),
+        );
+        let notifications =
+            Arc::new(SessionNotificationBus::new().with_subscriber(Arc::clone(&log)));
+        *published_on.lock().unwrap() = Some(Arc::clone(&notifications));
+        host.with_session_notification_bus(notifications)
+            .with_project_notification_log(log)
+            .with_automations(automations)
+    });
+    let bus = bus.lock().unwrap().take().expect("the bus was installed");
+    (host, bus)
+}

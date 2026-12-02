@@ -121,6 +121,7 @@ impl DaemonSessionHost {
             session_notification_bus: None,
             project_notification_log: None,
             session_watches: None,
+            automations: None,
             notification_relay: Arc::new(std::sync::OnceLock::new()),
             trunk_watching: None,
             codebase_watching: None, // No metrics until the composition root installs them with `with_metrics`.

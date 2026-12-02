@@ -105,6 +105,8 @@ tddy-session-files = { path = "../tddy-session-files" }
 # `#unbundle` node 7. The daemon keeps the label resolution built on `session_list_enrichment`,
 # and re-exports the rest through the same two module paths.
 tddy-session-activity = { path = "../tddy-session-activity" }
+# `svc_automations_wiring`: the host carries this daemon's automations store (`#automations` 2/4).
+tddy-automations = { path = "../tddy-automations" }
 # The session-agent roster, the agent-status mapping, its inference from ACP frames, and the clone
 # store and mirror — `#unbundle` node 7. The daemon keeps `clone_worktree_path`, which resolves a
 # checkout through `workspace_session`, and re-exports the rest through the same four module paths.

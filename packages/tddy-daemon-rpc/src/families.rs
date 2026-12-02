@@ -148,6 +148,14 @@ impl RpcHandlers {
         }
     }
 
+    /// The automations engine over the host's store (`#automations` 2/4), its ports this daemon's
+    /// turn and message delivery; `None` on a host installed without automations. The daemon's
+    /// runner ticks it; a test ticks it at a `now` of its own.
+    pub fn automation_engine(&self) -> Option<Arc<tddy_automations::AutomationEngine>> {
+        // TODO(engine): implement
+        todo!("RpcHandlers::automation_engine")
+    }
+
     /// Start waking this host's idle watching orchestrators from `cues` (`#activity-wake` 3/3):
     /// the trigger they come from must already be registered on the host's bus.
     pub fn start_watch_waker(
