@@ -228,6 +228,7 @@ impl DaemonSessionHost {
             ),
             agent_roster: self.agent_roster(),
             agent_tool_sockets: Arc::clone(&self.agent_tool_sockets),
+            codebase_connections: self.codebase_watcher(),
             host: Arc::new(self.clone()),
         }
     }

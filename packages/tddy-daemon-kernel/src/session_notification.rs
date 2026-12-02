@@ -58,10 +58,11 @@ pub enum SessionNotificationSource {
     /// notification's `session_id` is the subscriber, so it is its own activity; `text`
     /// is one line naming the PR and the change. Not for the operator.
     GithubPr,
-    /// A split-repo session's codebase host left or rejoined the common room (work item n27).
+    /// A split-repo session's codebase host left or rejoined the common room.
     /// The notification's `session_id` is **the split session itself** (not a subscriber), so it
     /// is that session's activity: whoever watches the session sees it. `text` is one line naming
-    /// the host and the transition. TODO(n27 green): decide which operator surfaces show it.
+    /// the host and the transition. The operator surfaces it reaches are the watchers, the
+    /// project log and the session's own agent.
     CodebaseConnection,
 }
 

@@ -1,4 +1,4 @@
-//! A split-repo session's connection to its **codebase host** becomes activity (work item n27).
+//! A split-repo session's connection to its **codebase host** becomes activity.
 //!
 //! A split session runs its agent on one daemon and its codebase on another (the *codebase host*,
 //! `codebase_daemon_instance_id`). When that host leaves the common room the agent's file, git and
@@ -20,12 +20,13 @@
 //! The record is the split session's own activity *and* visible to its watchers: the session's
 //! agent hears it through its inbox self-watch (so it stops touching the repo while
 //! disconnected), and an orchestrator watching the session sees it as `codebase_connection`.
-//!
-//! TODO(n27 green): everything below `todo!`s — this is the red-phase contract.
 
-use std::sync::Arc;
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex};
 
-use tddy_daemon_kernel::session_notification::{SessionNotification, SessionNotificationSource};
+use tddy_daemon_kernel::session_notification::{
+    SessionNotification, SessionNotificationKind, SessionNotificationSource,
+};
 
 use crate::session_notifications::SessionNotificationBus;
 pub use crate::trunk_watch::SubscriberLiveness;
@@ -84,8 +85,48 @@ pub const DEFAULT_DISCONNECT_DEBOUNCE_MS: u64 = 15_000;
 /// - `codebase host mac-studio disconnected: left the common room`
 /// - `codebase host udoo disconnected: did not answer: <failure>`
 pub fn codebase_connection_text(transition: &CodebaseHostTransition) -> String {
-    let _ = transition;
-    todo!("n27 green: codebase_connection_text")
+    match transition {
+        CodebaseHostTransition::Connected {
+            codebase_host,
+            away_ms: None,
+        } => format!("codebase host {codebase_host} connected"),
+        CodebaseHostTransition::Connected {
+            codebase_host,
+            away_ms: Some(away_ms),
+        } => format!(
+            "codebase host {codebase_host} connected again after {}",
+            away_duration(*away_ms)
+        ),
+        CodebaseHostTransition::Disconnected {
+            codebase_host,
+            reason,
+        } => format!(
+            "codebase host {codebase_host} disconnected: {}",
+            reason_text(reason)
+        ),
+    }
+}
+
+/// `away_ms` as an operator reads a stopwatch: hours when there are any, minutes zero-padded once
+/// hours appear, seconds always two digits — `45s`, `2m 05s`, `1h 02m 05s`.
+fn away_duration(away_ms: u64) -> String {
+    let seconds = away_ms / 1000;
+    let (hours, rest) = (seconds / 3600, seconds % 3600);
+    let (minutes, secs) = (rest / 60, rest % 60);
+    if hours > 0 {
+        format!("{hours}h {minutes:02}m {secs:02}s")
+    } else if minutes > 0 {
+        format!("{minutes}m {secs:02}s")
+    } else {
+        format!("{secs}s")
+    }
+}
+
+fn reason_text(reason: &DisconnectReason) -> String {
+    match reason {
+        DisconnectReason::LeftTheRoom => "left the common room".to_string(),
+        DisconnectReason::DidNotAnswer(failure) => format!("did not answer: {failure}"),
+    }
 }
 
 /// The activity a transition publishes on the split session itself. Its kind is
@@ -95,13 +136,21 @@ pub fn codebase_connection_activity(
     transition: &CodebaseHostTransition,
     at_unix_ms: u64,
 ) -> SessionNotification {
-    let _ = (
-        subscription,
-        transition,
+    SessionNotification {
+        session_id: subscription.session_id.clone(),
+        os_user: subscription.os_user.clone(),
+        label: subscription.label.clone(),
+        kind: SessionNotificationKind::AttentionRequired,
+        source: SessionNotificationSource::CodebaseConnection,
+        text: codebase_connection_text(transition),
+        agent: None,
+        question: None,
+        ended: None,
+        activity_status: None,
+        message: None,
+        activity: None,
         at_unix_ms,
-        SessionNotificationSource::CodebaseConnection,
-    );
-    todo!("n27 green: codebase_connection_activity")
+    }
 }
 
 /// A cross-host watch could not follow `session_id` on `host` (the host is unreachable): the
@@ -115,15 +164,215 @@ pub fn unreachable_host_activity(
     failure: &str,
     at_unix_ms: u64,
 ) -> SessionNotification {
-    let _ = (session_id, os_user, label, host, failure, at_unix_ms);
-    todo!("n27 green: unreachable_host_activity")
+    SessionNotification {
+        session_id: session_id.to_string(),
+        os_user: os_user.to_string(),
+        label: label.to_string(),
+        kind: SessionNotificationKind::AttentionRequired,
+        source: SessionNotificationSource::CodebaseConnection,
+        text: codebase_connection_text(&CodebaseHostTransition::Disconnected {
+            codebase_host: host.to_string(),
+            reason: DisconnectReason::DidNotAnswer(failure.to_string()),
+        }),
+        agent: None,
+        question: None,
+        ended: None,
+        activity_status: None,
+        message: None,
+        activity: None,
+        at_unix_ms,
+    }
+}
+
+/// One host's presence, as the watcher holds it.
+enum Presence {
+    /// Never seen answering, and never announced.
+    Unknown,
+    Connected,
+    Away {
+        since_unix_ms: u64,
+        reason: DisconnectReason,
+    },
+}
+
+struct HostState {
+    presence: Presence,
+    /// Whether a `disconnected` was announced for the current absence — a return after one is
+    /// announced with how long the host was away; a return before it (a flap) announces nothing.
+    disconnected_announced: bool,
+}
+
+impl HostState {
+    fn unknown() -> Self {
+        Self {
+            presence: Presence::Unknown,
+            disconnected_announced: false,
+        }
+    }
+}
+
+#[derive(Default)]
+struct Inner {
+    /// session id -> its subscription. One per live split session; a resume onto another host
+    /// replaces the entry.
+    sessions: HashMap<String, CodebaseHostSubscription>,
+    /// codebase host -> its presence. Grows with the hosts sessions watch and the calls that
+    /// report on them; pruned of hosts nobody watches when the watcher settles.
+    hosts: HashMap<String, HostState>,
+}
+
+impl Inner {
+    /// The hosts some subscription names.
+    fn watched_hosts(&self) -> Vec<String> {
+        self.sessions
+            .values()
+            .map(|session| session.codebase_host.clone())
+            .collect()
+    }
+
+    /// One discovery snapshot for one watched host. A host that left because it stopped answering
+    /// stays away even while it still shows in the room, until a call it answers says otherwise
+    /// (`on_answered`) — presence in the room is not evidence that it answers.
+    fn snapshot_of(
+        &mut self,
+        host: &str,
+        visible: bool,
+        now_unix_ms: u64,
+        announced: &mut Vec<CodebaseHostTransition>,
+    ) {
+        let away_by_silence = matches!(
+            self.hosts.get(host).map(|state| &state.presence),
+            Some(Presence::Away {
+                reason: DisconnectReason::DidNotAnswer(_),
+                ..
+            })
+        );
+        if visible {
+            if !away_by_silence {
+                self.sight_of(host, now_unix_ms, announced);
+            }
+        } else {
+            self.absence_of(host, now_unix_ms);
+        }
+    }
+
+    /// The host was seen or answered. First establishment announces `connected`; a return after a
+    /// announced disconnect announces `connected again after <away>`; a return inside the debounce
+    /// announces nothing.
+    fn sight_of(
+        &mut self,
+        host: &str,
+        now_unix_ms: u64,
+        announced: &mut Vec<CodebaseHostTransition>,
+    ) {
+        let state = self
+            .hosts
+            .entry(host.to_string())
+            .or_insert_with(HostState::unknown);
+        match &state.presence {
+            Presence::Unknown => {
+                state.presence = Presence::Connected;
+                announced.push(CodebaseHostTransition::Connected {
+                    codebase_host: host.to_string(),
+                    away_ms: None,
+                });
+            }
+            Presence::Away { since_unix_ms, .. } => {
+                let away_ms = now_unix_ms.saturating_sub(*since_unix_ms);
+                state.presence = Presence::Connected;
+                if state.disconnected_announced {
+                    announced.push(CodebaseHostTransition::Connected {
+                        codebase_host: host.to_string(),
+                        away_ms: Some(away_ms),
+                    });
+                }
+            }
+            Presence::Connected => {}
+        }
+    }
+
+    /// The host is missing from the room's snapshot: away since now (reason `LeftTheRoom`) unless
+    /// already away — an `on_unanswered` host stays away even while it still shows in the room.
+    fn absence_of(&mut self, host: &str, now_unix_ms: u64) {
+        let state = self
+            .hosts
+            .entry(host.to_string())
+            .or_insert_with(HostState::unknown);
+        if matches!(state.presence, Presence::Connected) {
+            state.presence = Presence::Away {
+                since_unix_ms: now_unix_ms,
+                reason: DisconnectReason::LeftTheRoom,
+            };
+            state.disconnected_announced = false;
+        }
+    }
+
+    /// The host did not answer a call (`DidNotAnswer`): away since now unless already away — the
+    /// earliest away time and the first reason win.
+    fn silence_of(&mut self, host: &str, failure: &str, now_unix_ms: u64) {
+        let state = self
+            .hosts
+            .entry(host.to_string())
+            .or_insert_with(HostState::unknown);
+        if matches!(state.presence, Presence::Away { .. }) {
+            return;
+        }
+        state.presence = Presence::Away {
+            since_unix_ms: now_unix_ms,
+            reason: DisconnectReason::DidNotAnswer(failure.to_string()),
+        };
+        state.disconnected_announced = false;
+    }
+
+    /// The hosts away for at least `debounce_ms` without a `disconnected` yet, oldest first.
+    fn due_disconnects(
+        &mut self,
+        debounce_ms: u64,
+        now_unix_ms: u64,
+    ) -> Vec<CodebaseHostTransition> {
+        let mut hosts: Vec<String> = self.hosts.keys().cloned().collect();
+        hosts.sort();
+        let mut due = Vec::new();
+        for host in hosts {
+            let Some(state) = self.hosts.get_mut(&host) else {
+                continue;
+            };
+            let Presence::Away {
+                since_unix_ms,
+                reason,
+            } = &state.presence
+            else {
+                continue;
+            };
+            let since = *since_unix_ms;
+            let reason = reason.clone();
+            if now_unix_ms.saturating_sub(since) < debounce_ms || state.disconnected_announced {
+                continue;
+            }
+            state.disconnected_announced = true;
+            due.push(CodebaseHostTransition::Disconnected {
+                codebase_host: host,
+                reason,
+            });
+        }
+        due
+    }
+
+    /// The sessions whose subscription names `host`.
+    fn sessions_on<'a>(&'a self, host: &str) -> Vec<&'a CodebaseHostSubscription> {
+        self.sessions
+            .values()
+            .filter(|session| session.codebase_host == host)
+            .collect()
+    }
 }
 
 /// The daemon-wide watcher of every split session's codebase host.
 pub struct CodebaseConnectionWatcher {
-    _bus: Arc<SessionNotificationBus>,
-    _liveness: Arc<dyn SubscriberLiveness>,
-    _debounce_ms: u64,
+    bus: Arc<SessionNotificationBus>,
+    liveness: Arc<dyn SubscriberLiveness>,
+    debounce_ms: u64,
+    inner: Mutex<Inner>,
 }
 
 impl CodebaseConnectionWatcher {
@@ -133,9 +382,10 @@ impl CodebaseConnectionWatcher {
         debounce_ms: u64,
     ) -> Self {
         Self {
-            _bus: bus,
-            _liveness: liveness,
-            _debounce_ms: debounce_ms,
+            bus,
+            liveness,
+            debounce_ms,
+            inner: Mutex::new(Inner::default()),
         }
     }
 
@@ -143,22 +393,40 @@ impl CodebaseConnectionWatcher {
     /// answer that shows the host present announces `connected` (first establishment).
     /// Re-subscribing the same session replaces its subscription (a resume onto another host).
     pub fn subscribe(&self, subscription: CodebaseHostSubscription) {
-        let _ = subscription;
-        todo!("n27 green: subscribe")
+        self.inner
+            .lock()
+            .unwrap()
+            .sessions
+            .insert(subscription.session_id.clone(), subscription);
     }
 
     /// Stop watching `session_id` (the session stopped, ended or was deleted).
     pub fn unsubscribe(&self, session_id: &str) {
-        let _ = session_id;
-        todo!("n27 green: unsubscribe")
+        self.inner.lock().unwrap().sessions.remove(session_id);
     }
 
     /// One discovery snapshot: `visible` are the daemon instance ids in the common room now.
     /// A watched host missing from it is *away since now* (reason `LeftTheRoom`) unless already
     /// away. Settles and publishes what is due (see [`Self::settle`]) and answers it.
     pub fn on_peers(&self, visible: &[String], now_unix_ms: u64) -> Vec<CodebaseHostTransition> {
-        let _ = (visible, now_unix_ms);
-        todo!("n27 green: on_peers")
+        let announced = {
+            let mut guard = self.inner.lock().unwrap();
+            let visible: std::collections::HashSet<&str> =
+                visible.iter().map(String::as_str).collect();
+            let mut announced = Vec::new();
+            for host in guard.watched_hosts() {
+                guard.snapshot_of(
+                    &host,
+                    visible.contains(host.as_str()),
+                    now_unix_ms,
+                    &mut announced,
+                );
+            }
+            announced
+        };
+        self.publish(&announced, now_unix_ms);
+        let settled = self.settle(now_unix_ms);
+        [announced, settled].concat()
     }
 
     /// A call to `host` failed although it may still be in the room (`DidNotAnswer`): the host is
@@ -169,14 +437,24 @@ impl CodebaseConnectionWatcher {
         failure: &str,
         now_unix_ms: u64,
     ) -> Vec<CodebaseHostTransition> {
-        let _ = (host, failure, now_unix_ms);
-        todo!("n27 green: on_unanswered")
+        {
+            let mut guard = self.inner.lock().unwrap();
+            guard.silence_of(host, failure, now_unix_ms);
+        }
+        self.settle(now_unix_ms)
     }
 
     /// A call to `host` succeeded: it answers again. Settles and publishes what is due.
     pub fn on_answered(&self, host: &str, now_unix_ms: u64) -> Vec<CodebaseHostTransition> {
-        let _ = (host, now_unix_ms);
-        todo!("n27 green: on_answered")
+        let announced = {
+            let mut guard = self.inner.lock().unwrap();
+            let mut announced = Vec::new();
+            guard.sight_of(host, now_unix_ms, &mut announced);
+            announced
+        };
+        self.publish(&announced, now_unix_ms);
+        let settled = self.settle(now_unix_ms);
+        [announced, settled].concat()
     }
 
     /// Announce every host away for at least the debounce (`disconnected`, once) — the daemon calls
@@ -184,12 +462,83 @@ impl CodebaseConnectionWatcher {
     /// transition per host, published once per live session on it; sessions the liveness port
     /// reports gone are dropped.
     pub fn settle(&self, now_unix_ms: u64) -> Vec<CodebaseHostTransition> {
-        let _ = now_unix_ms;
-        todo!("n27 green: settle")
+        let mut guard = self.inner.lock().unwrap();
+        // A session the liveness port reports gone is dropped: it hears nothing from here on.
+        guard
+            .sessions
+            .retain(|session_id, _| self.liveness.is_live(session_id));
+        let announced = guard.due_disconnects(self.debounce_ms, now_unix_ms);
+        // A host nobody watches holds no news: drop its state, so the map tracks the fleet a
+        // session watches, not every peer ever seen.
+        let watched: std::collections::HashSet<String> = guard
+            .sessions
+            .values()
+            .map(|session| session.codebase_host.clone())
+            .collect();
+        guard.hosts.retain(|host, _| watched.contains(host));
+        drop(guard);
+        self.publish(&announced, now_unix_ms);
+        announced
     }
 
     /// The hosts some live subscription names, sorted.
     pub fn watched_hosts(&self) -> Vec<String> {
-        todo!("n27 green: watched_hosts")
+        let mut hosts = self.inner.lock().unwrap().watched_hosts();
+        hosts.sort();
+        hosts.dedup();
+        hosts
+    }
+
+    /// Publish every announced transition to each session watching its host.
+    fn publish(&self, announced: &[CodebaseHostTransition], now_unix_ms: u64) {
+        if announced.is_empty() {
+            return;
+        }
+        let guard = self.inner.lock().unwrap();
+        for transition in announced {
+            let host = match transition {
+                CodebaseHostTransition::Disconnected { codebase_host, .. }
+                | CodebaseHostTransition::Connected { codebase_host, .. } => codebase_host,
+            };
+            for session in guard.sessions_on(host) {
+                self.offer(codebase_connection_activity(
+                    session,
+                    transition,
+                    now_unix_ms,
+                ));
+            }
+        }
+    }
+
+    /// Offer one notification to the bus's subscribers from synchronous code: the watcher is
+    /// driven from a discovery tick and a peer-call path, neither of which can await. Each offer
+    /// is driven to completion on a dedicated current-thread runtime, the way a synchronous caller
+    /// asks the session host for a token (`tddy-github`'s `ask_the_session_host`) — a subscriber's
+    /// delivery is file and channel work, never a timer, so nothing is left stranded. Announcements
+    /// are rare by construction (a settled transition), so the runtime is not a hot path.
+    fn offer(&self, notification: SessionNotification) {
+        let delivered = std::thread::scope(|scope| {
+            scope
+                .spawn(|| {
+                    let runtime = tokio::runtime::Builder::new_current_thread()
+                        .enable_all()
+                        .build()
+                        .map_err(|e| e.to_string())?;
+                    runtime.block_on(self.bus.publish(notification));
+                    Ok::<(), String>(())
+                })
+                .join()
+        });
+        match delivered {
+            Ok(Ok(())) => {}
+            Ok(Err(e)) => log::warn!(
+                target: "tddy_daemon::codebase_connection",
+                "a codebase-connection announcement could not be offered: {e}"
+            ),
+            Err(_) => log::warn!(
+                target: "tddy_daemon::codebase_connection",
+                "the thread offering a codebase-connection announcement panicked; the announcement was dropped"
+            ),
+        }
     }
 }

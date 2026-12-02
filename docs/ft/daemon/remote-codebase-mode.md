@@ -29,6 +29,11 @@ The key architectural pieces:
 4. **`tddy-coder` remote mode**: shells out to `tddy-tools remote …` subcommands for session
    bootstrap, context sync, and tool-name discovery; the agent's working directory is a read-only
    temp dir with synced CLAUDE.md/AGENTS.md/skills and an appended "remote codebase" notice.
+5. **The codebase host's connection is watched**: when the codebase daemon stops answering, the
+   split session's own `codebase_connection` activity says `disconnected` (with the host and the
+   reason) and its agent is told to stop touching the repository; when it answers again — and on
+   first establishment — it says `connected`. No flapping: a host that returns inside the
+   debounce (15 s) announces nothing.
 
 ## User Story
 

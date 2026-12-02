@@ -251,6 +251,9 @@ pub struct DaemonSessionHost {
     /// The central watch over each project's remote trunk (`#orchestra` 5/9); `None` on a host
     /// with none.
     trunk_watching: Option<Arc<svc_trunk_watch_wiring::TrunkWatching>>,
+    /// The watcher of every split session's codebase host, and the liveness it prunes by;
+    /// `None` on a host whose composition installed none.
+    codebase_watching: Option<Arc<svc_codebase_watch_wiring::CodebaseWatching>>,
     /// This host's own handle, installed once the top-level `Arc` exists (`runtime::build`), from
     /// which each jail's sandbox-IPC bridge is built. Weak: it is a field of the host itself.
     sandbox_rpc_bridge: Arc<std::sync::OnceLock<std::sync::Weak<DaemonSessionHost>>>,
@@ -581,6 +584,7 @@ mod svc_list_exec_tools_wiring;
 mod trunk_watch_wiring_unit_tests;
 pub use svc_list_exec_tools_wiring::start_choices;
 mod roster_keepalive;
+mod svc_codebase_watch_wiring;
 mod svc_coding_agents_wiring;
 mod svc_metrics_wiring;
 mod svc_pr_watch_wiring;
@@ -590,3 +594,6 @@ mod svc_session_identity_wiring;
 mod svc_session_watches_wiring;
 mod svc_trunk_watch_wiring;
 mod svc_worktree_observer_wiring;
+
+pub use svc_codebase_watch_wiring::a_codebase_connection_watcher;
+pub use svc_trunk_watch_wiring::HostLiveness;

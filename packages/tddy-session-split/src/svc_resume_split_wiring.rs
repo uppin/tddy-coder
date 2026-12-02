@@ -6,6 +6,7 @@ use tddy_service::proto::session_agents_svc::ListSessionAgentsRequest;
 use std::path::Path;
 
 use crate::split_ports::SplitSessions;
+use tddy_session_activity::codebase_connection::CodebaseHostSubscription;
 
 impl SplitSessions {
     /// Rebuild the remote-tool wiring for a split session being resumed, or `None` for a co-located
@@ -109,6 +110,15 @@ impl SplitSessions {
         log::info!(
             "ResumeSession: re-wired split session {session_id} to workspace session {codebase_session} on daemon {codebase_daemon}"
         );
+        // The resumed session watches its codebase host again: its connection changes are its own
+        // activity, the same subscription a start records.
+        self.watch_codebase_host(CodebaseHostSubscription {
+            session_id: session_id.to_string(),
+            os_user: os_user.to_string(),
+            project_id: meta.project_id.clone(),
+            label: self.session_label(os_user, session_id),
+            codebase_host: codebase_daemon.to_string(),
+        });
         Ok(Some(wiring))
     }
 

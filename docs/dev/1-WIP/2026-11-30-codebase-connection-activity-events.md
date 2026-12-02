@@ -1,9 +1,8 @@
 # Changeset: a split-repo session's codebase host connection emits `disconnected` / `connected` activity
 
 **Date**: 2026-11-30
-**Status**: 🔴 Red (contract + failing tests)
+**Status**: ✅ Complete — implemented, validated, wrap pending
 **Type**: Feature
-**Work item**: n27 (queue `01a20f10-4a30-7df1-8c63-d12aec760d68`)
 **Base**: stacked on #1085 (n21, `feat/github-pr-activity-events`)
 
 ## Affected Packages
@@ -17,7 +16,7 @@
 - [docs/ft/daemon/project-concept.md](../../ft/daemon/project-concept.md) — § Watching sessions
 - #1085 changeset `2026-11-30-github-pr-activity-events.md` — the pattern reused
 
-## Requirements (from work item n27)
+## Requirements
 
 1. `disconnected` when the repo/worktree host stops answering — **with the host and the reason**;
    `connected` when it answers again **and on first establishment**. One event per transition, **no flapping spam**.
@@ -55,8 +54,8 @@ host that has been away for the whole debounce.
 Both changes add a variant to `SessionNotificationSource` and `WatchKind` and the same exhaustive
 arms (`SourceDto`, `streams.rs`, Telegram subscriber, `WatchKind::ALL`/`of`, the matcher's
 own-activity block). Off master they conflict line for line in five files; on #1085 they don't.
-n27 needs no n21 *behaviour*, only its arms: if n21 is dropped, rebase onto master and resolve the
-five arms.
+This change needs no predecessor behaviour, only its arms: if the predecessor were dropped,
+rebase onto master and resolve the five arms.
 
 ## Design
 
@@ -99,7 +98,7 @@ five arms.
       debounce, `on_unanswered`/`on_answered`/`settle`, `unreachable_host_activity`
 - [x] `SessionNotificationSource::CodebaseConnection`, `WatchKind::CodebaseConnection`
       (`codebase_connection`), DTO / proto (`Unspecified`) / Telegram arms
-- [x] Failing tests (below)
+- [x] Failing tests (below — all green now)
 - [ ] Green: watcher + text + activity
 - [ ] Green: `WatchKind::ALL`/`of`; own-activity exception; `watch_wake` on `CodebaseConnection`
 - [ ] Green: guidance section in `agent_notify_guidance.md`

@@ -416,7 +416,7 @@ impl CommonRoomPeerRegistry {
     }
 
     /// Replace remote entries from a full room snapshot (authoritative for membership).
-    pub fn sync_from_room(&self, room: &Room, local_instance_id: &str) {
+    pub fn sync_from_room(&self, room: &Room, local_instance_id: &str) -> Vec<String> {
         let mut next: HashMap<String, PeerDaemon> = HashMap::new();
         for (_, participant) in room.remote_participants() {
             if let Some(peer) = remote_participant_to_peer(participant, local_instance_id) {
@@ -430,7 +430,7 @@ impl CommonRoomPeerRegistry {
                 next.insert(peer.advertisement.instance_id.clone(), peer);
             }
         }
-        self.apply_snapshot(next);
+        self.apply_snapshot(next)
     }
 
     /// Replace remote entries from `(identity, metadata)` participant fields, with no LiveKit
@@ -444,7 +444,7 @@ impl CommonRoomPeerRegistry {
         &self,
         participants: impl IntoIterator<Item = (String, String)>,
         local_instance_id: &str,
-    ) {
+    ) -> Vec<String> {
         let mut next: HashMap<String, PeerDaemon> = HashMap::new();
         for (identity, metadata) in participants {
             if let Some(peer) =
@@ -453,15 +453,13 @@ impl CommonRoomPeerRegistry {
                 next.insert(peer.advertisement.instance_id.clone(), peer);
             }
         }
-        self.apply_snapshot(next);
+        self.apply_snapshot(next)
     }
 
-    /// Adopt `next` as the room's membership and record the transition.
-    ///
-    /// Split from [`Self::sync_from_room`] so the recording behaviour can be exercised without a
-    /// live LiveKit `Room`: everything below this line is about the difference between two
-    /// snapshots, and nothing about it is LiveKit's.
-    fn apply_snapshot(&self, next: HashMap<String, PeerDaemon>) {
+    /// Adopt `next` as the room's membership, recording the transition; the ids it answers are
+    /// what the codebase-connection watcher's snapshots are fed from.
+    fn apply_snapshot(&self, next: HashMap<String, PeerDaemon>) -> Vec<String> {
+        let visible: Vec<String> = next.keys().cloned().collect();
         let n = next.len();
         let sightings: Vec<HostSighting> = next.values().map(host_sighting_from_peer).collect();
         // Taking the old map out as the new one goes in is what makes a departure observable at
@@ -478,6 +476,7 @@ impl CommonRoomPeerRegistry {
             "CommonRoomPeerRegistry: synced {} remote daemon(s) from LiveKit room snapshot",
             n
         );
+        visible
     }
 
     /// Persist this snapshot: every peer visible now was seen, and every host in `previous` that is
@@ -851,6 +850,9 @@ pub fn spawn_common_room_discovery_loop(
     room_slot: Arc<tokio::sync::RwLock<Option<Arc<Room>>>>,
     signing_key: AdvertisedSigningKey,
     status: IntegrationReporter,
+    codebase_connections: Option<
+        Arc<tddy_session_activity::codebase_connection::CodebaseConnectionWatcher>,
+    >,
 ) -> tokio::task::JoinHandle<()> {
     tokio::spawn(async move {
         status.report(livekit_integration_state(config.livekit.as_ref()));
@@ -862,6 +864,7 @@ pub fn spawn_common_room_discovery_loop(
                 room_slot.clone(),
                 signing_key.clone(),
                 &status,
+                codebase_connections.clone(),
             )
             .await;
             status.report(match &outcome {
@@ -1166,8 +1169,14 @@ async fn run_common_room_registry_loop(
     local_id: String,
     daemon_adv_metadata: String,
     set_metadata_budget: Duration,
+    codebase_connections: Option<
+        Arc<tddy_session_activity::codebase_connection::CodebaseConnectionWatcher>,
+    >,
 ) -> Option<DisconnectReason> {
-    registry.sync_from_room(room.as_ref(), &local_id);
+    let visible = registry.sync_from_room(room.as_ref(), &local_id);
+    if let Some(watcher) = &codebase_connections {
+        watcher.on_peers(&visible, tddy_daemon_kernel::now_unix_ms());
+    }
 
     tokio::time::sleep(Duration::from_millis(
         SET_METADATA_AFTER_CONNECTED_SETTLE_MS,
@@ -1204,7 +1213,11 @@ async fn run_common_room_registry_loop(
         tokio::select! {
             _ = async {
                 tick.tick().await;
-                registry.sync_from_room(room.as_ref(), &local_id);
+                let visible = registry.sync_from_room(room.as_ref(), &local_id);
+                if let Some(watcher) = &codebase_connections {
+                    watcher.on_peers(&visible, tddy_daemon_kernel::now_unix_ms());
+                    watcher.settle(tddy_daemon_kernel::now_unix_ms());
+                }
                 advance_daemon_adv_publish_on_tick(
                     room.as_ref(),
                     &local_id,
@@ -1272,7 +1285,10 @@ async fn run_common_room_registry_loop(
                             "common_room_discovery: ParticipantConnected identity={:?}",
                             p.identity()
                         );
-                        registry.sync_from_room(room.as_ref(), &local_id);
+                        let visible = registry.sync_from_room(room.as_ref(), &local_id);
+                        if let Some(watcher) = &codebase_connections {
+                            watcher.on_peers(&visible, tddy_daemon_kernel::now_unix_ms());
+                        }
                     }
                     RoomEvent::ParticipantDisconnected(p) => {
                         log::info!(
@@ -1280,7 +1296,10 @@ async fn run_common_room_registry_loop(
                             p.identity(),
                             p.disconnect_reason()
                         );
-                        registry.sync_from_room(room.as_ref(), &local_id);
+                        let visible = registry.sync_from_room(room.as_ref(), &local_id);
+                        if let Some(watcher) = &codebase_connections {
+                            watcher.on_peers(&visible, tddy_daemon_kernel::now_unix_ms());
+                        }
                     }
                     RoomEvent::ConnectionStateChanged(state) => {
                         if state != ConnectionState::Connected {
@@ -1346,6 +1365,9 @@ async fn common_room_discovery_cycle(
     room_slot: Arc<tokio::sync::RwLock<Option<Arc<Room>>>>,
     signing_key: AdvertisedSigningKey,
     status: &IntegrationReporter,
+    codebase_connections: Option<
+        Arc<tddy_session_activity::codebase_connection::CodebaseConnectionWatcher>,
+    >,
 ) -> anyhow::Result<Option<DisconnectReason>> {
     let (room_name, url, api_key, api_secret) = livekit_common_room_connect_strings(&config)?;
     let set_metadata_budget = config.common_room_set_metadata_attempt_budget();
@@ -1409,6 +1431,7 @@ async fn common_room_discovery_cycle(
         local_id,
         daemon_adv_metadata,
         set_metadata_budget,
+        codebase_connections,
     )
     .await;
     Ok(end)

@@ -24,11 +24,48 @@ const STREAM_RELAY_DEPTH: usize = 32;
 /// Forwards over the common room in `slot`.
 pub struct LiveKitPeerForwarder {
     slot: CommonRoomSlot,
+    /// The codebase-connection watcher the call outcomes feed — `None` where none is wired, which
+    /// reports nothing and behaves exactly as before.
+    codebase_watcher:
+        Option<Arc<tddy_session_activity::codebase_connection::CodebaseConnectionWatcher>>,
 }
 
 impl LiveKitPeerForwarder {
     pub fn new(slot: CommonRoomSlot) -> Arc<Self> {
-        Arc::new(Self { slot })
+        Arc::new(Self {
+            slot,
+            codebase_watcher: None,
+        })
+    }
+
+    /// Wire the codebase-connection watcher the call outcomes report to. Must be called before the
+    /// forwarder is shared (it mutates in place); a `None` wires nothing and changes nothing.
+    pub(crate) fn with_codebase_watcher_wired(
+        mut self: Arc<Self>,
+        watcher: Option<Arc<tddy_session_activity::codebase_connection::CodebaseConnectionWatcher>>,
+    ) -> Arc<Self> {
+        if let Some(watcher) = watcher {
+            Arc::get_mut(&mut self)
+                .expect("a forwarder is wired to the watcher before it is shared")
+                .codebase_watcher = Some(watcher);
+        }
+        self
+    }
+
+    fn report_outcome(&self, peer_id: &str, answered: Result<(), Status>) {
+        let Some(watcher) = &self.codebase_watcher else {
+            return;
+        };
+        let now = tddy_daemon_kernel::now_unix_ms();
+        match answered {
+            Ok(()) => {
+                let _ = watcher.on_answered(peer_id, now);
+            }
+            Err(status) if status.code == tddy_rpc::Code::DeadlineExceeded => {
+                let _ = watcher.on_unanswered(peer_id, status.message(), now);
+            }
+            Err(_) => {}
+        }
     }
 
     /// An RPC client addressed at a peer daemon's [`daemon_rpc_identity`], drawn from the common
@@ -79,7 +116,12 @@ impl PeerForwarder for LiveKitPeerForwarder {
         body: Vec<u8>,
     ) -> Result<Vec<u8>, Status> {
         let client = self.peer_client(peer_id, service, method, "an RPC").await?;
-        client.call_unary(service, method, body).await
+        let answered = client.call_unary(service, method, body).await;
+        self.report_outcome(
+            peer_id,
+            answered.as_ref().map(|_| ()).map_err(|e| e.clone()),
+        );
+        answered
     }
 
     async fn call_server_stream(
@@ -92,7 +134,9 @@ impl PeerForwarder for LiveKitPeerForwarder {
         let client = self
             .peer_client(peer_id, service, method, "a stream")
             .await?;
-        let mut frames = client.call_server_stream(service, method, body).await?;
+        let opened = client.call_server_stream(service, method, body).await;
+        self.report_outcome(peer_id, opened.as_ref().map(|_| ()).map_err(|e| e.clone()));
+        let mut frames = opened?;
 
         // The client carries this call's registration in the room's shared engine; hold it for the
         // stream's whole life so the response loop keeps delivering frames to it. Frames pass

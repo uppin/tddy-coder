@@ -224,6 +224,7 @@ impl BuildContext {
             sessions_base_resolver,
             &user_resolver,
             livekit_discovery,
+            &shared.codebase_connections,
             shared_cli_manager,
             coding_agents,
         );
@@ -300,6 +301,9 @@ impl BuildContext {
         livekit_discovery: Option<
             tddy_daemon_livekit::livekit_peer_discovery::LiveKitDiscoveryHandles,
         >,
+        codebase_connections: &Arc<
+            tddy_session_activity::codebase_connection::CodebaseConnectionWatcher,
+        >,
         shared_cli_manager: &Arc<tddy_session_lifecycle::CliSessionManager>,
         coding_agents: Arc<tddy_agent_launch::spec_launch::HostCodingAgents>,
     ) -> DaemonSessionHost {
@@ -310,6 +314,7 @@ impl BuildContext {
             sessions_base_resolver,
             user_resolver,
             livekit_discovery,
+            codebase_connections,
             shared_cli_manager,
             coding_agents,
         )
@@ -321,6 +326,9 @@ impl BuildContext {
         user_resolver: &tddy_daemon_kernel::SessionUserResolver,
         livekit_discovery: Option<
             tddy_daemon_livekit::livekit_peer_discovery::LiveKitDiscoveryHandles,
+        >,
+        codebase_connections: &Arc<
+            tddy_session_activity::codebase_connection::CodebaseConnectionWatcher,
         >,
         shared_cli_manager: &Arc<tddy_session_lifecycle::CliSessionManager>,
         coding_agents: Arc<tddy_agent_launch::spec_launch::HostCodingAgents>,
@@ -335,7 +343,11 @@ impl BuildContext {
             user_resolver.clone(),
             options.spawn_client.clone(),
             options.spawn_backend.clone(),
-            tddy_daemon_livekit::peer_routing::peer_routing_over(config, livekit_discovery),
+            tddy_daemon_livekit::peer_routing::peer_routing_over_with(
+                config,
+                livekit_discovery,
+                Some(Arc::clone(codebase_connections)),
+            ),
             self.operator_channel(),
             Arc::clone(shared_cli_manager),
             coding_agents,

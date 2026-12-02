@@ -103,9 +103,10 @@ impl DaemonProjectHome {
             .is_ok()
     }
 
-    /// The other host holding `session_id` in the caller's project, as that host lists it; `None`
-    /// when no connected host lists it, or for a caller held elsewhere (whose own host fans out).
-    async fn host_holding(&self, session_id: &str) -> Option<String> {
+    /// The other host holding `session_id` in the caller's project, as that host lists it — with
+    /// the label it shows for the session; `None` when no connected host lists it, or for a caller
+    /// held elsewhere (whose own host fans out).
+    async fn host_holding(&self, session_id: &str) -> Option<(String, String)> {
         let peers = self.peers.as_ref()?;
         let listing = PeerSessionLists {
             routing: peers.routing.clone(),
@@ -123,18 +124,30 @@ impl DaemonProjectHome {
             .sessions
             .into_iter()
             .find(|listed| listed.session_id == session_id)
-            .map(|listed| listed.daemon_instance_id)
-            .filter(|host| !host.is_empty())
+            .map(|listed| {
+                (
+                    listed.daemon_instance_id,
+                    listed
+                        .display_name
+                        .filter(|name| !name.trim().is_empty())
+                        .unwrap_or_else(|| session_id.to_string()),
+                )
+            })
+            .filter(|(host, _)| !host.is_empty())
     }
 
     /// Ask each host in `elsewhere` to relay its named session's records here, for `home`'s watch,
-    /// until `until_unix_ms`. The first host that refuses is named. The follow carries whether the
-    /// watch asks for `activity`: that host publishes — and so records — the session's tool calls'
-    /// ends only while something asks.
+    /// until `until_unix_ms`. A host that cannot follow its session — a refusal or a timeout — is
+    /// **recorded, not fatal**: `unreachable_host_activity` goes into the watch owner's log for
+    /// that session, where the watch matches it as `codebase_connection`, and every other host's
+    /// follow still runs. The follow is retried on the next renew; one that succeeds where the
+    /// log holds the refusal is announced as `connected again`, with how long the host was away.
+    /// The follow carries whether the watch asks for `activity`: that host publishes — and so
+    /// records — the session's tool calls' ends only while something asks.
     async fn follow_elsewhere(
         &self,
         home: &HomeCaller,
-        elsewhere: &[(String, String)],
+        elsewhere: &[(String, String, String)],
         until_unix_ms: u64,
         wants_activity: bool,
     ) -> Result<(), String> {
@@ -149,7 +162,7 @@ impl DaemonProjectHome {
             .github_user
             .clone()
             .ok_or("the caller's OS user maps to no GitHub login on this host")?;
-        for (session_id, host) in elsewhere {
+        for (session_id, host, label) in elsewhere {
             let follow = tddy_session_activity::notification_relay::FollowRequest {
                 follower_daemon_instance_id: peers.local_id.clone(),
                 project_id: home.project_id.clone(),
@@ -159,14 +172,106 @@ impl DaemonProjectHome {
                 github_user: github_user.clone(),
                 wants_activity,
             };
-            self.relay_credentials
-                .follow_on(host, &follow)
-                .await
-                .map_err(|reason| {
-                    format!("host {host} cannot relay session {session_id}'s events here: {reason}")
-                })?;
+            match self.relay_credentials.follow_on(host, &follow).await {
+                Ok(()) => {
+                    self.record_follow_recovery(home, session_id, host);
+                }
+                Err(reason) => {
+                    self.record_unreachable_follow(home, session_id, host, label, &reason);
+                }
+            }
         }
         Ok(())
+    }
+
+    /// The `codebase_connection` record of a follow that could not be made: the watched session's
+    /// log says its host did not answer, instead of the create/renew failing whole.
+    fn record_unreachable_follow(
+        &self,
+        home: &HomeCaller,
+        session_id: &str,
+        host: &str,
+        label: &str,
+        reason: &str,
+    ) {
+        let Ok(log) = self.watch_log() else {
+            return;
+        };
+        // A refusal already recorded is not recorded again: every renew retries the follow, and
+        // the log says the host is unreachable once — until a follow succeeds and says otherwise.
+        if log
+            .newest_codebase_connection_record_for(
+                &home.project_id,
+                &self.os_user,
+                session_id,
+                host,
+            )
+            .is_some_and(|(text, _)| text.contains("disconnected"))
+        {
+            return;
+        }
+        let notification = tddy_session_activity::codebase_connection::unreachable_host_activity(
+            session_id,
+            &self.os_user,
+            label,
+            host,
+            reason,
+            now_unix_ms(),
+        );
+        if let Err(e) = log.record_about_a_session_elsewhere(
+            &home.project_id,
+            &self.os_user,
+            &notification,
+            host,
+        ) {
+            log::warn!(
+                "the unreachable codebase host {host} of session {session_id} was not recorded: {e}"
+            );
+        }
+    }
+
+    /// A follow that succeeds where the log holds a refusal it recorded is the host answering
+    /// again: announced as `codebase host <host> connected again after <away>`, so the watch
+    /// sees the recovery and stops reading the stale `disconnected`.
+    fn record_follow_recovery(&self, home: &HomeCaller, session_id: &str, host: &str) {
+        let Ok(log) = self.watch_log() else {
+            return;
+        };
+        let Some((refusal_text, refused_at)) = log.newest_codebase_connection_record_for(
+            &home.project_id,
+            &self.os_user,
+            session_id,
+            host,
+        ) else {
+            return;
+        };
+        if !refusal_text.contains("disconnected") {
+            return;
+        }
+        let notification = tddy_session_activity::codebase_connection::codebase_connection_activity(
+            &tddy_session_activity::codebase_connection::CodebaseHostSubscription {
+                session_id: session_id.to_string(),
+                os_user: self.os_user.clone(),
+                project_id: home.project_id.clone(),
+                label: String::new(),
+                codebase_host: host.to_string(),
+            },
+            &tddy_session_activity::codebase_connection::CodebaseHostTransition::Connected {
+                codebase_host: host.to_string(),
+                away_ms: Some(now_unix_ms().saturating_sub(refused_at)),
+            },
+            now_unix_ms(),
+        );
+        if let Err(e) = log.record_about_a_session_elsewhere(
+            &home.project_id,
+            &self.os_user,
+            &notification,
+            host,
+        ) {
+            log::warn!(
+                "the codebase host {host} of session {session_id} answering again was not recorded: {e}"
+            );
+        }
     }
 }
 
@@ -249,7 +354,7 @@ impl ProjectHomeWatchPort for DaemonProjectHome {
         let own_trunk_watch = request.kinds == [WatchKind::TrunkCommit.as_str()]
             || request.kinds == [WatchKind::WorkQueue.as_str()]
             || request.kinds == [WatchKind::GithubPr.as_str()];
-        let mut elsewhere: Vec<(String, String)> = Vec::new();
+        let mut elsewhere: Vec<(String, String, String)> = Vec::new();
         for session_id in &request.session_ids {
             if own_trunk_watch && session_id == &home.session_id {
                 continue;
@@ -258,12 +363,12 @@ impl ProjectHomeWatchPort for DaemonProjectHome {
                 if session_id == &home.session_id || self.holds_a_record_of(session_id) {
                     return Err(refusal);
                 }
-                let host = self.host_holding(session_id).await.ok_or_else(|| {
+                let (host, label) = self.host_holding(session_id).await.ok_or_else(|| {
                     format!(
                         "session {session_id} cannot be seen on this host or on any connected host: name a session of this project ListProjectSessions lists"
                     )
                 })?;
-                elsewhere.push((session_id.clone(), host));
+                elsewhere.push((session_id.clone(), host, label));
             }
         }
         let kinds = request
@@ -357,12 +462,12 @@ impl ProjectHomeWatchPort for DaemonProjectHome {
             if session_id == &home.session_id || self.holds_a_record_of(session_id) {
                 continue;
             }
-            let host = self.host_holding(session_id).await.ok_or_else(|| {
+            let (host, label) = self.host_holding(session_id).await.ok_or_else(|| {
                 format!(
                     "watch {watch_id} was renewed, but session {session_id} is on no connected host that answered, so its events are not followed past the old expiry: renew again once its host is back"
                 )
             })?;
-            elsewhere.push((session_id.clone(), host));
+            elsewhere.push((session_id.clone(), host, label));
         }
         self.follow_elsewhere(
             home,

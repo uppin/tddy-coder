@@ -18,7 +18,7 @@ use tokio::sync::Notify;
 
 use super::{append_held, storage, Held, ProjectNotificationLog, ProjectNotificationRecord};
 use tddy_daemon_kernel::session_notification::{
-    SessionNotificationKind, SessionNotificationSource,
+    SessionNotification, SessionNotificationKind, SessionNotificationSource,
 };
 
 /// What another host relayed for one project and one OS user.
@@ -217,6 +217,82 @@ impl ProjectNotificationLog {
         }
         self.announce(&project);
         Ok(())
+    }
+
+    /// Record one line about a session this log's host does not hold — a cross-host watch's
+    /// `codebase_connection` record for a host that could not be followed, or its recovery when a
+    /// later follow succeeds. The session lives elsewhere, so the project is named: the watch
+    /// owner's own. `daemon_instance_id` names the host the line is about, so a renewing watch
+    /// can tell its own earlier refusal from a recovery.
+    pub fn record_about_a_session_elsewhere(
+        &self,
+        project_id: &str,
+        os_user: &str,
+        notification: &SessionNotification,
+        host: &str,
+    ) -> anyhow::Result<()> {
+        let path = storage::project_file(&self.data_dir, project_id)?;
+        let project = self.project(project_id);
+        {
+            let mut state = project.lock();
+            let record = ProjectNotificationRecord {
+                seq: state.newest_seq + 1,
+                session_id: notification.session_id.clone(),
+                label: notification.label.clone(),
+                kind: notification.kind,
+                source: notification.source,
+                text: notification.text.clone(),
+                agent: None,
+                question: None,
+                ended: None,
+                activity_status: None,
+                message: None,
+                activity: None,
+                at_unix_ms: notification.at_unix_ms,
+                orchestrator_session_id: None,
+                daemon_instance_id: Some(host.to_string()),
+                // Named here, never relayed: the refusal is this log's own knowledge, and it
+                // moves no origin's mark.
+                origin_seq: None,
+                relay_lost: 0,
+            };
+            append_held(
+                &*self.fs,
+                &path,
+                &mut state,
+                Held {
+                    os_user: os_user.to_string(),
+                    record,
+                },
+            )?;
+        }
+        self.announce(&project);
+        Ok(())
+    }
+
+    /// The newest `codebase_connection` record `session` carries for `host`, with when it was
+    /// recorded — how a renewing watch tells a follow it is retrying from a refusal it recorded
+    /// (`connected again` gets a duration) from one that never refused.
+    pub fn newest_codebase_connection_record_for(
+        &self,
+        project_id: &str,
+        os_user: &str,
+        session_id: &str,
+        host: &str,
+    ) -> Option<(String, u64)> {
+        let project = self.project(project_id);
+        let state = project.lock();
+        state
+            .window
+            .iter()
+            .rev()
+            .find(|held| {
+                held.os_user == os_user
+                    && held.record.session_id == session_id
+                    && held.record.source == SessionNotificationSource::CodebaseConnection
+                    && held.record.daemon_instance_id.as_deref() == Some(host)
+            })
+            .map(|held| (held.record.text.clone(), held.record.at_unix_ms))
     }
 
     /// The records of `project_id` still in the window, oldest first, each with its OS user; and the

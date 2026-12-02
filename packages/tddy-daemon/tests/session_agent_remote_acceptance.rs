@@ -295,6 +295,7 @@ async fn a_fleet_with_peers(peers: &[(&str, &[&str])], model_base_url: &str) -> 
             Arc::new(tddy_daemon_livekit::livekit_peer_discovery::CommonRoomPeerRegistry::new()),
             Arc::new(tokio::sync::RwLock::new(None)),
             Default::default(),
+            None,
         );
 
         let token = livekit
@@ -383,6 +384,7 @@ async fn a_fleet_with_peers(peers: &[(&str, &[&str])], model_base_url: &str) -> 
         registry.clone(),
         room_slot.clone(),
         Default::default(),
+        None,
     );
     let eligible: Arc<dyn tddy_host_service::multi_host::EligibleDaemonSource> = Arc::new(
         tddy_daemon_livekit::livekit_peer_discovery::LiveKitEligibleDaemonSource::new(

@@ -2,7 +2,7 @@
 //! session's `disconnected` (with the reason) / `connected` activity — once per settled transition,
 //! never for a flap — so its own agent can pause repo work and an orchestrator watching the
 //! session (`codebase_connection`) learns why. The watcher holds no loop: it reacts to the
-//! discovery snapshots and call outcomes the daemon already has (work item n27).
+//! discovery snapshots and call outcomes the daemon already has.
 //!
 //! Changeset: docs/dev/1-WIP/2026-11-30-codebase-connection-activity-events.md
 

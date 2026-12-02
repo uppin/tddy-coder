@@ -18,6 +18,7 @@ use tddy_session_files::attachment_progress::AttachmentProgressSink;
 
 use crate::split_ports::SplitSessions;
 use tddy_service::proto::session::StartSessionRequest;
+use tddy_session_activity::codebase_connection::CodebaseHostSubscription;
 
 impl SplitSessions {
     /// Start a **split** session: the agent runs here, its worktree lives on `codebase_instance_id`.
@@ -184,6 +185,15 @@ impl SplitSessions {
 
         if started.is_ok() {
             progress.end_phase(StartStep::Agent);
+            // The started session watches its codebase host: its connection changes are its own
+            // activity, its agent and its watchers both hearing them.
+            self.watch_codebase_host(CodebaseHostSubscription {
+                session_id: session_id.clone(),
+                os_user: os_user.to_string(),
+                project_id: req.project_id.clone(),
+                label: self.session_label(os_user, &session_id),
+                codebase_host: codebase_instance_id.to_string(),
+            });
         } else {
             // The agent spawn is this daemon's own work: the peer already answered, and
             // whatever it built is there to be reclaimed.

@@ -90,16 +90,42 @@ impl RepoReaders for HostRepoReaders {
 }
 
 /// Which subscribed sessions are live: the host's snapshot, taken before each step, and the
-/// sessions started since, which the snapshot may not hold yet.
-#[derive(Default)]
-struct HostLiveness {
+/// sessions started since, which the snapshot may not hold yet. Shared by every watcher the host
+/// drives on a timer — the trunk watch and the codebase-connection watch answer the same question.
+pub struct HostLiveness {
     snapshot: RwLock<LiveSessions>,
     just_started: Mutex<HashMap<String, Instant>>,
 }
 
+impl Default for HostLiveness {
+    fn default() -> Self {
+        Self {
+            snapshot: RwLock::new(LiveSessions::default()),
+            just_started: Mutex::new(HashMap::new()),
+        }
+    }
+}
+
 impl HostLiveness {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Replace the snapshot of live sessions the host's own state answers now.
+    pub fn refresh(&self, snapshot: LiveSessions) {
+        *self.snapshot.write().unwrap_or_else(|e| e.into_inner()) = snapshot;
+    }
+
+    /// Count a session that started moments ago as live, before any snapshot holds it.
+    pub fn note_started(&self, session_id: &str) {
+        self.just_started
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(session_id.to_string(), Instant::now());
+    }
+
     /// Forget the starts whose grace has passed: from then on the snapshot alone decides.
-    fn forget_expired_starts(&self) {
+    pub fn forget_expired_starts(&self) {
         self.just_started
             .lock()
             .unwrap_or_else(|e| e.into_inner())
@@ -267,12 +293,13 @@ impl TrunkSource for HostTrunkSource {
 impl DaemonSessionHost {
     /// Watch the trunks of the projects whose orchestrators run here, publishing each new commit
     /// on `bus` (builder pattern). Nothing is polled until an orchestrator subscribes and
-    /// [`Self::spawn_trunk_watch`] runs.
+    /// [`Self::spawn_trunk_watch`] runs. `liveness` is the host's shared session-liveness, also
+    /// driving the codebase-connection watcher — one answer to "which sessions are live".
     pub fn with_trunk_watch(
         mut self,
         bus: Arc<crate::session_notifications::SessionNotificationBus>,
+        liveness: Arc<HostLiveness>,
     ) -> Self {
-        let liveness = Arc::new(HostLiveness::default());
         let readers = Arc::new(HostRepoReaders::default());
         let inbox = Arc::new(GithubInbox::new(
             Arc::clone(&readers) as Arc<dyn RepoReaders>
@@ -321,12 +348,7 @@ impl DaemonSessionHost {
         let Some(watching) = &self.trunk_watching else {
             return;
         };
-        watching
-            .liveness
-            .just_started
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .insert(session_id.to_string(), Instant::now());
+        watching.liveness.note_started(session_id);
         if let Err(reason) = watching.watcher.subscribe(TrunkSubscription {
             project_id: project_id.to_string(),
             os_user: os_user.to_string(),
@@ -347,11 +369,7 @@ impl DaemonSessionHost {
         let host = self.clone();
         Some(tokio::spawn(async move {
             loop {
-                *watching
-                    .liveness
-                    .snapshot
-                    .write()
-                    .unwrap_or_else(|e| e.into_inner()) = host.live_sessions().await;
+                watching.liveness.refresh(host.live_sessions().await);
                 watching.liveness.forget_expired_starts();
                 let now = tddy_daemon_kernel::now_unix_ms();
                 watching.inbox.step(now).await;

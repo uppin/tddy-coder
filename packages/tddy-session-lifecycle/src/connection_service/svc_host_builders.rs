@@ -123,7 +123,7 @@ impl DaemonSessionHost {
             session_watches: None,
             notification_relay: Arc::new(std::sync::OnceLock::new()),
             trunk_watching: None,
-            // No metrics until the composition root installs them with `with_metrics`.
+            codebase_watching: None, // No metrics until the composition root installs them with `with_metrics`.
             metrics: None,
             sandbox_rpc_bridge: Arc::new(std::sync::OnceLock::new()),
             // Installed by the composition root once the handlers above this crate are built

@@ -1,4 +1,4 @@
-//! The launch guidance names the codebase-connection events and what to do on each (work item n27).
+//! The launch guidance names the codebase-connection events and what to do on each.
 
 use crate::notify_env::AGENT_NOTIFY_GUIDANCE;
 
