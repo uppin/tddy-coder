@@ -33,6 +33,7 @@ use tddy_session_lifecycle::test_util::{test_config, TEST_TOKEN, TEST_USER};
 
 const CREATE_SESSION_WATCH: &str = "CreateSessionWatch";
 const RENEW_SESSION_WATCH: &str = "RenewSessionWatch";
+const LIST_PROJECT_SESSIONS: &str = "ListProjectSessions";
 const HOST_C: &str = "host-c";
 
 const TIMINGS: WakeTimings = WakeTimings {
@@ -43,6 +44,8 @@ const TIMINGS: WakeTimings = WakeTimings {
 const RELAY_RETRY: Duration = Duration::from_millis(50);
 /// How long anything relayed is given to arrive.
 const ARRIVAL_TIMEOUT: Duration = Duration::from_secs(15);
+/// How long a started session is given to become visible to the cross-host listing.
+const VISIBILITY_TIMEOUT: Duration = Duration::from_secs(15);
 
 struct World {
     a: Host,
@@ -130,10 +133,49 @@ impl World {
     }
 }
 
+/// `a_workspace_in` answers the session id before the session's record is visible to every
+/// surface that lists it: a watch created in the same instant can be refused "cannot be seen on
+/// any connected host" before the started session's own host lists it. The world is ready when
+/// both sessions are listed — this waits, bounded, for exactly that.
+async fn both_sessions_are_listed(world: &World) {
+    tokio::time::timeout(VISIBILITY_TIMEOUT, async {
+        loop {
+            let listed = accepted(
+                call_on(
+                    &world.a,
+                    &world.orchestrator,
+                    LIST_PROJECT_SESSIONS,
+                    json!({}),
+                )
+                .await,
+                LIST_PROJECT_SESSIONS,
+            );
+            let holds = |session: &str, host: &str| {
+                listed["sessions"]
+                    .as_array()
+                    .map(|sessions| {
+                        sessions.iter().any(|row| {
+                            row["session_id"] == json!(session)
+                                && row["daemon_instance_id"] == json!(host)
+                        })
+                    })
+                    .unwrap_or(false)
+            };
+            if holds(&world.on_b, HOST_B) && holds(&world.on_c, HOST_C) {
+                return;
+            }
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+    })
+    .await
+    .expect("both watched sessions become visible to the listing");
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_host_that_cannot_follow_is_recorded_rather_than_failing_the_watch() {
     // Given the orchestrator on host-a, and sessions to watch on host-b (no relay) and host-c
     let world = a_world().await;
+    both_sessions_are_listed(&world).await;
 
     // When the orchestrator watches both
     let created = accepted(
