@@ -101,4 +101,13 @@ impl ProjectHandler for ProjectRpcHandler {
         self.cancel_pending_wait_at_project_coordinate(request)
             .await
     }
+
+    async fn list_project_automations(
+        &self,
+        request: Request<tddy_service::proto::project::ListProjectAutomationsRequest>,
+    ) -> Result<Response<tddy_service::proto::project::ListProjectAutomationsResponse>, Status>
+    {
+        self.list_project_automations_at_project_coordinate(request)
+            .await
+    }
 }

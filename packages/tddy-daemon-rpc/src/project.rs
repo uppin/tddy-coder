@@ -8,6 +8,7 @@ mod entries;
 mod fan_out;
 mod lifecycle_listing;
 mod orchestrator_defaults;
+mod automations;
 mod pending_waits;
 mod ports;
 mod project_sessions;
@@ -42,6 +43,9 @@ pub struct ProjectRpcHandler {
     /// This host's session watches, whose pending waits the operator lists and cancels;
     /// `None` on a host with none installed.
     pub(super) session_watches: Option<Arc<SessionWatchStore>>,
+    /// This host's automations, which the operator lists (`#automations` 4/4); `None` on a host
+    /// with none installed.
+    pub(super) automations: Option<Arc<tddy_automations::AutomationStore>>,
 }
 
 /// Where a clone runs: the backend this daemon was started with, and the forked worker that backend
@@ -67,6 +71,7 @@ impl ProjectRpcHandler {
             common_room_livekit_room: host.common_room_livekit_room(),
             terminals: host.terminal_sessions(),
             session_watches: host.session_watches(),
+            automations: host.automations(),
         }
     }
 }

@@ -58,6 +58,11 @@ service ProjectService {
   // once, answered `stopped` with cause `cancelled_by_user` and the caller's OS user. Local to
   // this host, like the wait it ends.
   rpc CancelPendingWait(CancelPendingWaitRequest) returns (CancelPendingWaitResponse);
+  // The project's automations on this host (`#automations` 4/4), read-only: each automation an
+  // orchestrator of the project created with `CreateAutomation`, with its run state. Local to this
+  // host, like the store it reads, and filtered to the caller's OS user. The Work queue pane's
+  // Automations section lists them.
+  rpc ListProjectAutomations(ListProjectAutomationsRequest) returns (ListProjectAutomationsResponse);
 }
 
 // A host that a fanned-out project write (UpdateProject, DeleteProject, RestoreProject) could not
@@ -333,4 +338,50 @@ message CancelPendingWaitRequest {
 
 message CancelPendingWaitResponse {
   bool cancelled = 1;
+}
+
+message ListProjectAutomationsRequest {
+  string session_token = 1;
+  // The project whose automations are listed.
+  string project_id = 2;
+}
+
+// What an automation's last run did.
+message AutomationLastRun {
+  uint64 at_unix_ms = 1;
+  // `delivered`, `failed`, `skipped` or `coalesced`.
+  string outcome = 2;
+  // The refusal of a failed run, the reason of a skipped one (`target_stopped`,
+  // `already_running`); empty otherwise.
+  string detail = 3;
+}
+
+// A run held until its target becomes idle.
+message AutomationPendingRun {
+  uint64 since_unix_ms = 1;
+  // The session the run waits for.
+  string waiting_for_session_id = 2;
+}
+
+// One automation of the project on this host.
+message ProjectAutomation {
+  string automation_id = 1;
+  string name = 2;
+  bool enabled = 3;
+  // The daemon's one-line wording of the trigger (`every 30 min`, `cron 0 9 * * 1-5`, ...).
+  string trigger_summary = 4;
+  // The daemon's one-line wording of the action (`send a turn to <session>`, ...).
+  string action_summary = 5;
+  string target_session_id = 6;
+  string created_by_session_id = 7;
+  // When it is next due; absent for a disabled or event-triggered automation.
+  optional uint64 next_run_at_unix_ms = 8;
+  // Absent until it first runs.
+  AutomationLastRun last_run = 9;
+  // Absent unless a run waits for its target to become idle.
+  AutomationPendingRun pending = 10;
+}
+
+message ListProjectAutomationsResponse {
+  repeated ProjectAutomation automations = 1;
 }

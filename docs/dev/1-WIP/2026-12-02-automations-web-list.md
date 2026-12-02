@@ -62,15 +62,20 @@ is flattened into one line; n4 does not consume n3. **Flattening cost:** n4 cann
 
 | Node | What it delivers | How this PR consumes it | This PR does NOT |
 |---|---|---|---|
-| `n2` engine | `AutomationStore::list`, `Automation`, `RunState`, `RunOutcome` | the port lists and maps them to proto | change the store, model or engine |
-| `n3` event-triggers | (no consumed surface) — predecessor by flattening only | its `Trigger::Event` / lifecycle actions get a summary like every variant | anything of n3's |
+| `n2` engine (#1097) | `AutomationStore::list`, `Automation`, `RunState`, `RunOutcome` | the port lists and maps them to proto | change the store, model or engine |
+| `n3` event-triggers (#1098) | (no consumed surface) — predecessor by flattening only | its `Trigger::Event` / lifecycle actions get a summary like every variant | anything of n3's |
 
 ## Draft PR contract
 
-First push: the proto RPC + messages (regenerated TS committed), `ProjectService` handler returning
-`unimplemented`, the daemon port signature, `Trigger::summary` / `Action::summary` (`todo!`,
-`// TODO(web-list): implement`), `useAutomations` + `AutomationsSection` exported with empty bodies that
-render nothing, the unbundle registration, and the failing tests below.
+First push: `ListProjectAutomations` + `ProjectAutomation` / `AutomationLastRun` / `AutomationPendingRun`
+in `project.proto` (TS regenerated in `tddy-client-web` and `tddy-rust-typescript-tests`); the
+`ProjectHost::list_project_automations` port method with its service/test-stub/`TestDaemon` plumbing;
+`ProjectRpcHandler::automations` and `list_project_automations_at_project_coordinate` answering
+`unimplemented` (`// TODO(web-list)`); the unbundle residual/project method lists (29 / 11);
+`Trigger::summary` / `Action::summary` in `tddy-automations/src/summary.rs` (`todo!`);
+`AutomationsSection` + `AutomationView` types exported from `tddy-workqueue-web` (renders nothing);
+`useAutomations` in `tddy-session-web` (answers empty); not yet mounted in `SessionWorkQueueTab`. The
+failing tests below.
 
 ## Green wave
 
@@ -133,6 +138,9 @@ tests. Run only the specs under change (never the full Cypress suite locally).
 - `every_trigger_reads_as_one_line`
 - `every_action_names_its_target`
 
+(The unbundle tripwire `tddy-service/tests/unbundle_service_split.rs` and `tddy-projects` stay green
+with the RPC registered.)
+
 ### tddy-workqueue-web
 
 `packages/tddy-workqueue-web/cypress/component/AutomationsSectionAcceptance.cy.tsx`
@@ -148,6 +156,12 @@ tests. Run only the specs under change (never the full Cypress suite locally).
 - `the work queue tab lists the project's automations under the pending waits`
 
 ## Technical Debt & Production Readiness
+
+**Contract push (2026-12-02), scoped:** `tddy-automations --test automation_summary_unit` — 11 failing
+(`todo!`); `tddy-daemon-rpc --test project_automations_rpc_acceptance` — 3 failing (n2's store);
+`tddy-service --test unbundle_service_split`, `tddy-projects` — green; Cypress
+`AutomationsSectionAcceptance.cy.tsx` 5 failing, `WorkQueuePaneAutomations.cy.tsx` 1 failing (nothing
+rendered). `scripts/generated-code.sh check` clean.
 
 ## Decisions & Trade-offs
 
@@ -177,10 +191,10 @@ tests. Run only the specs under change (never the full Cypress suite locally).
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` for items this change touches (Step 2b)
 - [x] Create/update PRD documentation
 - [x] Create changeset (this document)
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
-- [ ] USER REVIEW — acceptance tests
-- [ ] TDD Red — write failing unit/integration tests
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
+- [x] USER REVIEW — acceptance tests (operator: "finish the rest without stopping", 2026-12-02)
+- [x] TDD Red — write failing unit/integration tests
 - [ ] TDD Green — implement with quality code
 - [ ] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete
@@ -200,4 +214,4 @@ tests. Run only the specs under change (never the full Cypress suite locally).
 
 ## References
 
-- PR: (pass 2) · n1 `feature/automations/idle-transitions` · n2 `feature/automations/engine` · n3 `feature/automations/event-triggers`
+- PR: [#1099](https://github.com/uppin/tddy-coder/pull/1099) · n1 #1096 `feature/automations/idle-transitions` · n2 #1097 `feature/automations/engine` · n3 #1098 `feature/automations/event-triggers`

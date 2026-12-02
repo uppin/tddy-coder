@@ -118,6 +118,14 @@ impl<H: ProjectHandler + 'static> ProjectService for ProjectServiceImpl<H> {
     ) -> Result<Response<CancelPendingWaitResponse>, Status> {
         self.host.cancel_pending_wait(request).await
     }
+
+    async fn list_project_automations(
+        &self,
+        request: Request<tddy_service::proto::project::ListProjectAutomationsRequest>,
+    ) -> Result<Response<tddy_service::proto::project::ListProjectAutomationsResponse>, Status>
+    {
+        self.host.list_project_automations(request).await
+    }
 }
 
 /// Registers `project.ProjectService` on the RPC transport.
