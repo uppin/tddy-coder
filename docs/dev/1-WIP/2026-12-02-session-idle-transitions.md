@@ -106,12 +106,14 @@ The reaper is still present at this push; deleting it is the implementation.
 
 ## Green wave
 
-**Wave:** 1 of 3
+**Wave:** 1 of 2
 **Greenable independently:** yes — every test drives this node's own handler, matcher and config.
-**Concurrent with:** — (no other wave-1 node)
-**Blocks:** n2 (its pending-run test needs a real `became_idle` record), and through n2, n3 and n4.
+**Concurrent with:** n2 (#1097) — revised in pass 2: n2's tests need only this node's published surface
+(the two sources and kinds), not its behaviour.
+**Blocks:** nothing's green; n2 must still **merge after** this node (in production its pending runs are
+released by the `became_idle` records this node publishes).
 
-    n1 ⇒ n2 ⇒ n3      n2 ⇒ n4      (flattened: n3 · n4)
+    n1 → n2 ⇒ n3      n2 ⇒ n4      (flattened: n3 · n4; waves along the line 1 1 2 2)
 
 ## Scope
 
@@ -301,4 +303,4 @@ blocks strict clippy of every crate that builds it. No new warning at the contra
 ## References
 
 - PR: [#1096](https://github.com/uppin/tddy-coder/pull/1096)
-- Streak: n2 `feature/automations/engine`, n3 `feature/automations/event-triggers`, n4 `feature/automations/web-list`
+- Streak: n2 #1097 `feature/automations/engine`, n3 `feature/automations/event-triggers`, n4 `feature/automations/web-list`
