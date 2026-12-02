@@ -78,7 +78,7 @@ As a developer, I want to start a raw Claude Code CLI session from the tddy web 
     (`[{ id, started_at_unix_ms, reason: start | rotate }]`, every id kept, newest last; the same id
     twice is one entry). A session recorded before the list existed is seeded with its own id first.
 18. Every later resume — including a project-home main resumed by `EnsureProjectHomeSession` after
-    auto-stop — passes `--resume <newest id>`, so it continues the post-clear conversation; usage
+    it was stopped — passes `--resume <newest id>`, so it continues the post-clear conversation; usage
     readers follow the same id. A session with no list resumes by its session id, as before.
 19. A `/clear` in a claude-cli agent tab, which shares the session's hooks, ends a conversation that
     is not the session's current one and rotates nothing. A rotation armed by an `ends` whose

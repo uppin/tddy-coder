@@ -5,7 +5,7 @@
 //! bus with a recorder on it: what the recorder received is the behaviour. The status the session's
 //! `.session.yaml` holds before the report is the "previous" status.
 //!
-//! PRD: docs/ft/daemon/1-WIP/PRD-2026-12-02-session-idle-transitions.md
+//! PRD: docs/ft/daemon/project-concept.md § Session idle and active events
 
 use std::path::Path;
 use std::sync::Arc;

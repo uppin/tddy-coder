@@ -1,7 +1,7 @@
 //! The line between a session's agent being **active** (mid-turn) and **idle**, and the transition a
 //! reported status makes across it (`#automations` 1/4).
 //!
-//! PRD: docs/ft/daemon/1-WIP/PRD-2026-12-02-session-idle-transitions.md
+//! PRD: docs/ft/daemon/project-concept.md § Session idle and active events
 
 use pretty_assertions::assert_eq;
 use rstest::rstest;

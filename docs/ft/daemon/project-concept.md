@@ -209,9 +209,10 @@ by scanning for the role.
 
 Beside its main a project can run **any number of orchestrator sessions** (role `orchestrator`). An
 orchestrator has main's reach — main's placement, read-only guard, launch wiring and tool set — but is
-not recorded as `home_session_id`, not pinned and never auto-stopped. Every "is this an
+not recorded as `home_session_id` and not pinned. Neither it nor main is ever stopped for idleness
+([Session idle and active events](#session-idle-and-active-events)). Every "is this an
 orchestrator?" gate asks one predicate, `tddy_changeset::session_metadata::is_orchestrator_role`
-(true for `project-home` and `orchestrator`); auto-stop alone matches `project-home`.
+(true for `project-home` and `orchestrator`).
 
 - **Requested on `StartSession`** with `session_role: "orchestrator"` — the only role a caller may ask
   for; `project-home` stays the daemon's to grant. It is admitted from a **person**, or from an
@@ -518,7 +519,7 @@ role's (see [Messages between sessions](#messages-between-sessions)).
 | `RefreshHome` | — | the same answer after fetching and fast-forwarding the caller's home worktree to the trunk tip. A home with commits of its own is refused, the error naming where it stands, and left untouched. Orchestrator roles only |
 | `WaitProjectNotifications` | `cursor?`, `timeout_ms?` (at most 20000, the default), `started_by_me?`, `daemon_instance_id?` | `{items, next_cursor, has_more, timed_out, lost?}`: returns at once when the project's notification log holds records after `cursor`, otherwise holds until one arrives or `timeout_ms` passes. Without a cursor it waits for the next new record. See [Waiting for notifications](#waiting-for-notifications) |
 | `ReadProjectNotifications` | `cursor?`, `limit?` (50 by default, at most 200), `started_by_me?`, `daemon_instance_id?` | `{items, next_cursor, has_more, clamped_to?, lost?}`: up to `limit` records after `cursor`, oldest first, without waiting; without a cursor, the newest page. See [Waiting for notifications](#waiting-for-notifications) |
-| `CreateSessionWatch` | `session_ids?`, `started_by_me?`, `kinds?`, `activity?`, `ttl_seconds` (required, 1 to 86400), `wake_when_idle?` (default `false`) | `{watch_id, session_ids, started_by_me, kinds, activity?, wake_when_idle, created_at_unix_ms, expires_at_unix_ms}`: a watch over the sessions it names, or every session the caller started, for the kinds named (every kind when none: `question`, `permission`, `turn_finished`, `waiting_for_input`, `agent_notification`, `ended`, `message`, `trunk_commit`, `work_queue`, `github_pr`, `activity`, `codebase_connection`). A cross-host session whose host cannot be followed does not fail the watch: the refusal is recorded as the session's own `codebase_connection` record, and the follow is retried on each renew. The kind `message` alone with no session selected is the caller's inbox watch — the one watch a session that is not an orchestrator may hold. `activity` narrows kind `activity` (`tool_names`, `statuses`, `text` — a regular expression matched per line over a call's input and output, `paths` — path prefixes); every field given narrows further, an omitted one matches everything, and a `text` that is no regular expression refuses the watch. See [Watching sessions](#watching-sessions) |
+| `CreateSessionWatch` | `session_ids?`, `started_by_me?`, `kinds?`, `activity?`, `ttl_seconds` (required, 1 to 86400), `wake_when_idle?` (default `false`) | `{watch_id, session_ids, started_by_me, kinds, activity?, wake_when_idle, created_at_unix_ms, expires_at_unix_ms}`: a watch over the sessions it names, or every session the caller started, for the kinds named (every kind when none: `question`, `permission`, `turn_finished`, `waiting_for_input`, `agent_notification`, `ended`, `message`, `trunk_commit`, `work_queue`, `github_pr`, `activity`, `codebase_connection`, `became_idle`, `became_active`). A cross-host session whose host cannot be followed does not fail the watch: the refusal is recorded as the session's own `codebase_connection` record, and the follow is retried on each renew. The kind `message` alone with no session selected is the caller's inbox watch — the one watch a session that is not an orchestrator may hold. `activity` narrows kind `activity` (`tool_names`, `statuses`, `text` — a regular expression matched per line over a call's input and output, `paths` — path prefixes); every field given narrows further, an omitted one matches everything, and a `text` that is no regular expression refuses the watch. See [Watching sessions](#watching-sessions) |
 | `ListSessionWatches` | — | `{watches}`: the caller's live watches, each with its filter, expiry and how many matched events wait (`waiting`) |
 | `RenewSessionWatch` | `watch_id`, `ttl_seconds` (required, 1 to 86400), `wake_when_idle?` | the watch, expiring `ttl_seconds` from now; `wake_when_idle` turns its idle wake on or off, kept when omitted |
 | `CancelSessionWatch` | `watch_id` | `{watch_id, cancelled: true}`: the watch ends; nothing more is delivered for it |
@@ -1029,8 +1030,7 @@ an agent wrote it a notification.
   `lost: N`, the records evicted before they were read; it is never silently trimmed.
 - **A wait** is capped at 20 s, the remote-call clamp, also on a call relayed to another host. A
   timeout answers `timed_out: true` and the cursor to wait from again. A home agent waiting in the
-  tool is inside a tool call, so it reports `Running` and [auto-stop](project-home-auto-stop.md)
-  does not stop it mid-wait.
+  tool is inside a tool call, so it reports `Running` and counts as active.
 - **Scope.** Records are those of the caller's operating-system user, never the home session's own.
   `started_by_me: true` narrows them to the sessions whose orchestrator is the caller — what an
   orchestrator waits on to learn that a session it drives finished its turn. A non-boolean is refused.
@@ -1048,13 +1048,14 @@ interrupts it unless it opts into the idle wake.
 
 - **Creation.** `CreateSessionWatch` names sessions by `session_ids`, or every session the caller
   started with `started_by_me`, or both — at least one of the two, except the **inbox watch**,
-  which selects no session and is the caller's own (below). `kinds` names which of the ten kinds
+  which selects no session and is the caller's own (below). `kinds` names which of the fourteen kinds
   match (all of them when none is named): a `question` or `permission` prompt, a `turn_finished`
   (`Done`), a `waiting_for_input` (`WaitingForInput` with no question — an activity-status record
   carrying a question matches nothing, since its `pending_question` record already announced that
   prompt), an `agent_notification`, an `ended` (`session_ended`), a `message`, a `trunk_commit`
   (the caller's own, see [Watching the trunk](#watching-the-trunk)), a `work_queue` — a work item of
-  the caller's own queue moved (reordered or given other parents) by anyone but the caller's own agent — or an
+  the caller's own queue moved (reordered or given other parents) by anyone but the caller's own agent, a
+  `became_idle` or `became_active` ([below](#session-idle-and-active-events)) — or an
   `activity` event: one per tool call of the watched session, published when the call ends
   (`completed` or `error`), carrying the call's id, tool name, status, input and output — either cut
   at 4 KiB on a character boundary, `truncated` saying so — and the paths an edit declared. An
@@ -1209,6 +1210,37 @@ refresh its home before it starts more work.
 - **Known limitations.** Only `github.com` remotes are watched; a project on GitHub Enterprise or
   elsewhere is logged and left unwatched. A burst of more than 100 commits between two polls is
   reported as a rewrite, since the last tip seen is outside the window read.
+
+### Session idle and active events
+
+The daemon turns a session's reported status into two events an orchestrator can watch for, and that
+the automations engine runs on. A session is **active** while its hook-reported status is `Running` or
+`ExecutingTool`; any other status (`Started`, `WaitingForInput`, `Done`), or none, is **idle**.
+`Ended` is neither — the agent is gone, and the `ended` kind already says so.
+
+On every `ReportSessionStatus` the daemon compares the status it held with the reported one:
+
+| previous \\ reported | `Started` | `Running` / `ExecutingTool` | `WaitingForInput` / `Done` | `Ended` |
+|---|---|---|---|---|
+| none / `Ended` | `became_idle` | `became_active` | `became_idle` | — |
+| idle (`Started`, `WaitingForInput`, `Done`) | — | `became_active` | — | — |
+| active (`Running`, `ExecutingTool`) | `became_idle` | — | `became_idle` | — |
+
+- A session that comes up — `Started` with no previous status, or after `Ended` — is idle and
+  emits `became_idle`. A report that stays on its side of the line (`Running` → `ExecutingTool`,
+  `Done` → `WaitingForInput`) emits nothing.
+- Each transition is published after the status's own notification, so a `Done` report yields its
+  `turn_finished` record and then a `became_idle` one; it carries the reported `activity_status`.
+- Both are watch kinds (`became_idle`, `became_active`) and follow every watch rule here — visibility,
+  ownership, delivery, wake opt-in. They are recorded in the project notification log like any other
+  record, and `tddy-tools monitor --kinds` accepts them.
+- They are machine signal, not attention: the drawer, Telegram, Tddy Desktop and
+  `ReadProjectNotifications` skip them ([Session notifications](session-notifications.md)).
+- **Nothing stops a session for idleness.** A project's main stays up until the operator stops it, and
+  resumes as always on `EnsureProjectHomeSession`. Stopping an idle session is an automation an
+  orchestrator creates, never a default. A `daemon.yaml` that still carries
+  `project_home.idle_stop_secs` loads, the value is ignored, and the daemon logs one warning at
+  startup naming the key ([Daemon settings](daemon-settings.md#retired-keys)).
 
 ### Watching sessions on other hosts
 

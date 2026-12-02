@@ -424,15 +424,13 @@ menu: **On target** (the default) or **On this host**. Both can coexist in one s
   (`FAILED_PRECONDITION`, `session has no running agent`) and nothing is signalled.
 - **`EnsureProjectHomeSession`** answers `running` only for a main the daemon holds; a main whose
   recorded pid is alive but whose terminal nobody serves is **resumed**.
-- **The project-home idle reaper** considers only live sessions and, after stopping one, waits for it
-  to leave the live set — not for a pid to exit.
 
 ## Who reads it
 
 Every consumer of `is_active` takes the live set from the daemon's terminal and sandbox managers: the
 web drawer's `ListSessions`, `ListProjectSessions` and the project soft-delete refusal, branch
 ownership (an *active* owner refuses a start — see [Session branch conflict](session-branch-conflict.md)),
-project-home ensure and the idle reaper, the project-home session tools and git operations, the
+project-home ensure, the project-home session tools and git operations, the
 PR-status tools, the remote-git pack resolver (which prefers the session the daemon holds a live
 agent for), and Telegram's list, branch-owner scan and delete.
 
@@ -480,7 +478,7 @@ agent for), and Telegram's list, branch-owner scan and delete.
 
 ## Related
 
-[Terminal sessions](terminal-sessions.md) · [Project-home auto-stop](project-home-auto-stop.md) ·
+[Terminal sessions](terminal-sessions.md) ·
 [Session branch conflict](session-branch-conflict.md) · [Claude CLI session](claude-cli-session.md) ·
 [Inactive session activities](../web/inactive-session-activities.md) ·
 [Session terminal tabs](../web/session-terminal-tabs.md#stopped-sessions)

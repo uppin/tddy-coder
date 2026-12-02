@@ -2,7 +2,7 @@
 //! that still carries the key loads, the value is ignored, and the daemon is told to warn about it
 //! (`#automations` 1/4).
 //!
-//! PRD: docs/ft/daemon/1-WIP/PRD-2026-12-02-session-idle-transitions.md
+//! PRD: docs/ft/daemon/project-concept.md § Session idle and active events
 
 use pretty_assertions::assert_eq;
 use tddy_daemon_kernel::config::DaemonConfig;

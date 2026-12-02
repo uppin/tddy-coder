@@ -7,7 +7,7 @@
 //! read the log back as a watch reads it (`records_after`) and as the operator's
 //! `ReadProjectNotifications` reads it (`read`).
 //!
-//! PRD: docs/ft/daemon/1-WIP/PRD-2026-12-02-session-idle-transitions.md
+//! PRD: docs/ft/daemon/project-concept.md § Session idle and active events
 
 mod project_notification_log_support;
 

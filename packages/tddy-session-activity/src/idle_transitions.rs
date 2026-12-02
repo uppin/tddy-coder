@@ -6,7 +6,7 @@
 //! The `ReportSessionStatus` handler compares the status it held with the one reported and
 //! publishes the transition, if any, as a `BecameIdle` / `BecameActive` notification.
 //!
-//! PRD: docs/ft/daemon/1-WIP/PRD-2026-12-02-session-idle-transitions.md
+//! PRD: docs/ft/daemon/project-concept.md § Session idle and active events
 
 /// Where a session's agent stands, as its last reported status says.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
