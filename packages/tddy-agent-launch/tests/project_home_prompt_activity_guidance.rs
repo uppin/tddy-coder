@@ -30,3 +30,11 @@ fn the_prompt_names_every_activity_filter() {
         );
     }
 }
+
+#[test]
+fn the_prompt_forbids_relaying_a_childs_operator_question() {
+    assert!(
+        PROMPT.contains("do not relay it") && PROMPT.contains("answer it in that session's own"),
+        "the role prompt never tells the orchestrator to hand a child's operator question off instead of relaying it"
+    );
+}
