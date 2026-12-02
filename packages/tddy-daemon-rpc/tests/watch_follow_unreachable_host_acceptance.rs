@@ -170,7 +170,8 @@ impl World {
     /// The listing `caller`'s own host answers, with the whole answer in a failure.
     async fn the_listing_of(&self, caller: &str, what: &str) -> Value {
         let answer = call_on(
-            &self.host_of(caller),
+            // `host_of` already answers with a reference.
+            self.host_of(caller),
             caller,
             LIST_PROJECT_SESSIONS,
             json!({}),
