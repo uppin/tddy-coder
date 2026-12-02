@@ -28,6 +28,9 @@ use super::project_home::turn::terminal_submit_key;
 use super::project_home::DaemonProjectHome;
 use super::project_home_remote::PeerSessionLists;
 
+/// Where a watch's follow decision (who follows whom, who cannot be seen) is logged.
+const LOG_WATCH_VISIBILITY: &str = "tddy_daemon::project_home_watches";
+
 impl DaemonProjectHome {
     /// The watches this host keeps, or a refusal when none is installed.
     fn watches(&self) -> Result<&SessionWatchStore, String> {
@@ -367,11 +370,24 @@ impl ProjectHomeWatchPort for DaemonProjectHome {
                 if session_id == &home.session_id || self.holds_a_record_of(session_id) {
                     return Err(refusal);
                 }
-                let (host, label) = self.host_holding(session_id).await.ok_or_else(|| {
-                    format!(
-                        "session {session_id} cannot be seen on this host or on any connected host: name a session of this project ListProjectSessions lists"
-                    )
-                })?;
+                let (host, label) = self
+                    .host_holding(session_id)
+                    .await
+                    .ok_or_else(|| {
+                        format!(
+                            "session {session_id} cannot be seen on this host or on any connected host: name a session of this project ListProjectSessions lists"
+                        )
+                    })
+                    .inspect_err(|refusal| {
+                        log::info!(
+                            target: LOG_WATCH_VISIBILITY,
+                            "the watch cannot follow session {session_id}: {refusal}"
+                        );
+                    })?;
+                log::info!(
+                    target: LOG_WATCH_VISIBILITY,
+                    "the watch follows session {session_id} on host {host}"
+                );
                 elsewhere.push((session_id.clone(), host, label));
             }
         }

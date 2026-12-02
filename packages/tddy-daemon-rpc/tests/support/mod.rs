@@ -936,6 +936,29 @@ pub fn a_host_relaying_on_roster(
 /// [`a_host_relaying`]'s shape minus the relay: the daemon holds the fleet's signing identity (it
 /// can verify a peer's relay call) but starts no relay of its own, so a follow here is refused —
 /// a host that answers its listing yet cannot follow.
+/// [`a_host_relaying`]'s shape minus the relay: the daemon holds the fleet's signing identity (it
+/// can verify a peer's relay call) but starts no relay of its own, so a follow here is refused —
+/// a host that answers its listing yet cannot follow.
+pub fn a_host_signing_without_relay(
+    instance_id: &str,
+    peers: &Arc<InProcessPeers>,
+    timings: tddy_daemon_rpc::exec_tool::watch_wake::WakeTimings,
+) -> (Host, Arc<SessionNotificationBus>) {
+    let fleet = Arc::clone(peers);
+    a_host_waking_orchestrators_shaped(
+        a_daemon_shape(
+            test_config(),
+            instance_id,
+            instance_id,
+            Arc::new(TheCommonRoom),
+        ),
+        peers,
+        timings,
+        |watches| watches,
+        move |host, sessions| host.with_session_tokens(fleet.signing_identity_in(sessions)),
+    )
+}
+
 /// [`a_host_relaying_on_roster`], in full: the daemon answers the common room under
 /// `registered_as`, is configured by `config`, and routes against `roster` — the whole shape a
 /// world where a daemon's routing id is not the id its records hold needs.
