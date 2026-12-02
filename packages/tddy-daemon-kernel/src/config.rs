@@ -281,8 +281,19 @@ impl DaemonConfig {
     /// longer stopped for idleness; stopping an idle session is an automation
     /// (`#automations` 1/4).
     pub fn retired_key_warnings(&self) -> Vec<String> {
-        // TODO(idle-transitions): implement
-        todo!("retired_key_warnings")
+        let mut warnings = Vec::new();
+        if self
+            .project_home
+            .as_ref()
+            .is_some_and(|section| section.idle_stop_secs.is_some())
+        {
+            warnings.push(
+                "config key project_home.idle_stop_secs is retired and ignored: main is no longer \
+                 stopped for idleness; stop an idle session with an automation instead"
+                    .to_string(),
+            );
+        }
+        warnings
     }
 
     /// Map the optional `sandbox_cgroup:` section onto the cgroups backend's [`CgroupConfig`]. An

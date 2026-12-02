@@ -1,5 +1,5 @@
-//! The fixture both project-home acceptance suites (`ensure_project_home_session_acceptance`,
-//! `project_home_idle_stop_acceptance`) build their daemon from: a real git repo with `origin/main`,
+//! The fixture the project-home acceptance suites build their daemon from: a real git repo with
+//! `origin/main`,
 //! a projects registry naming it, a stub `claude` that echoes its argv and stays alive, and a
 //! `DaemonSessionHost` serving the current OS user. Each suite keeps its own `World` over these.
 //!

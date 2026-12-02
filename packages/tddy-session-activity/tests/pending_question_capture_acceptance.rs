@@ -154,8 +154,14 @@ impl AnActivityHost {
             .activity_status
     }
 
+    /// What the bus carried for the operator. The idle/active transitions a report may also
+    /// publish are machine signal, specified in `idle_transition_events_acceptance.rs`.
     fn published(&self) -> Vec<SessionNotification> {
-        self.bus_received.received()
+        self.bus_received
+            .received()
+            .into_iter()
+            .filter(|notification| notification.source.reaches_the_operator())
+            .collect()
     }
 }
 

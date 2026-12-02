@@ -53,7 +53,7 @@ pub enum WatchKind {
 
 impl WatchKind {
     /// Every kind, in the order the tools list them.
-    pub const ALL: [WatchKind; 12] = [
+    pub const ALL: [WatchKind; 14] = [
         WatchKind::Question,
         WatchKind::Permission,
         WatchKind::TurnFinished,
@@ -66,6 +66,8 @@ impl WatchKind {
         WatchKind::GithubPr,
         WatchKind::Activity,
         WatchKind::CodebaseConnection,
+        WatchKind::BecameIdle,
+        WatchKind::BecameActive,
     ];
 
     /// The kind's name, as the tools take it.
@@ -123,8 +125,8 @@ impl WatchKind {
             SessionNotificationSource::WorkQueue => Some(Self::WorkQueue),
             SessionNotificationSource::GithubPr => Some(Self::GithubPr),
             SessionNotificationSource::CodebaseConnection => Some(Self::CodebaseConnection),
-            // TODO(idle-transitions): implement — the transitions' own kinds, and `ALL`.
-            SessionNotificationSource::BecameIdle | SessionNotificationSource::BecameActive => None,
+            SessionNotificationSource::BecameIdle => Some(Self::BecameIdle),
+            SessionNotificationSource::BecameActive => Some(Self::BecameActive),
         }
     }
 }

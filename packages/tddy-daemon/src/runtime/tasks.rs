@@ -6,9 +6,6 @@ use tddy_daemon_livekit::common_room_supervisor::CommonRoomSupervisorTask;
 use teloxide::prelude::Bot;
 use tokio::sync::Mutex;
 
-/// How often idle project-home sessions are checked — the granularity of their auto-stop.
-const PROJECT_HOME_REAP_PERIOD: Duration = Duration::from_secs(30);
-
 /// Everything a running daemon spawned that must not outlive it.
 ///
 /// Named rather than left inline in the signal handler because a shutdown that reaches only some
@@ -51,10 +48,6 @@ pub struct RuntimeTasks {
     pub(super) local_socket: Option<LocalSocketTransport>,
     pub(super) lsp_idle_reaper: Option<tddy_lsp::LspRegistry>,
     pub(super) index_daemon: Option<crate::index_daemon::IndexDaemonRegistry>,
-    /// The session host, whose project-home sessions a periodic task stops once idle
-    /// (`#project-home` 6/7). `None` on a host that serves no sessions.
-    pub(super) project_home_reaper:
-        Option<Arc<tddy_session_lifecycle::connection_service::DaemonSessionHost>>,
     /// The session host, which once at startup re-attaches every tmux-wrapped tab whose tmux session
     /// outlived the last daemon (`#session-liveness` 2/4). `None` on a host that serves no sessions.
     pub(super) tmux_tab_reattach:
@@ -273,7 +266,6 @@ impl RuntimeTasks {
         handles.extend(self.oauth_loopback_tunnel.and_then(spawn_oauth_loopback));
         handles.extend(self.lsp_idle_reaper.map(spawn_lsp_idle_reaper));
         handles.extend(self.index_daemon.map(spawn_index_daemon_reaper));
-        handles.extend(self.project_home_reaper.map(spawn_project_home_reaper));
         handles.extend(self.tmux_tab_reattach.map(spawn_tmux_tab_reattach));
         handles.extend(self.local_socket.map(spawn_local_socket_server));
         handles.extend(self.relay_idle_monitor.map(spawn_relay_idle_monitor));
@@ -325,31 +317,6 @@ fn spawn_index_daemon_reaper(
         loop {
             ticker.tick().await;
             index_daemon.reap_idle().await;
-        }
-    })
-}
-
-/// Stops a project-home session once its agent has been idle for `project_home.idle_stop_secs`
-/// (`#project-home` 6/7). A session stopped here resumes, same conversation, on its next ensure, so
-/// the period is only the granularity of the stop.
-fn spawn_project_home_reaper(
-    host: Arc<tddy_session_lifecycle::connection_service::DaemonSessionHost>,
-) -> tokio::task::JoinHandle<()> {
-    tokio::spawn(async move {
-        let mut ticker = tokio::time::interval(PROJECT_HOME_REAP_PERIOD);
-        ticker.tick().await; // consume the immediate first tick
-        loop {
-            ticker.tick().await;
-            let stopped = host
-                .reap_idle_project_home_sessions(std::time::SystemTime::now())
-                .await;
-            if !stopped.is_empty() {
-                log::info!(
-                    target: "tddy_daemon::project_home",
-                    "stopped {} idle project-home session(s): {stopped:?}",
-                    stopped.len()
-                );
-            }
         }
     })
 }

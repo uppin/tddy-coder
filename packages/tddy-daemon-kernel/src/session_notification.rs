@@ -90,8 +90,7 @@ impl SessionNotificationSource {
     /// Telegram, the desktop, `ReadProjectNotifications`): false for a session's own sources and
     /// for the idle/active transitions, which are machine signal (`#automations` 1/4).
     pub fn reaches_the_operator(self) -> bool {
-        // TODO(idle-transitions): implement
-        todo!("reaches_the_operator")
+        !self.is_a_sessions_own() && !matches!(self, Self::BecameIdle | Self::BecameActive)
     }
 }
 

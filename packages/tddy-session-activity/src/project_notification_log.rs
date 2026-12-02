@@ -107,7 +107,7 @@ impl Held {
         // session's own the same way: a watch reads it here, an operator notification never lists it.
         self.os_user == scope.os_user
             && self.record.relay_lost == 0
-            && !self.record.source.is_a_sessions_own()
+            && self.record.source.reaches_the_operator()
             && self.record.source != SessionNotificationSource::AgentToolCall
             && self.record.session_id != scope.exclude_session_id
             && scope.started_by.as_ref().is_none_or(|orchestrator| {
@@ -394,7 +394,7 @@ impl SessionNotificationSubscriber for ProjectNotificationLog {
     }
 
     fn wants(&self, notification: &SessionNotification) -> bool {
-        // A trunk commit, a queue move or a PR change is activity, but kept: its owner's self-watch
+        // A trunk commit, a queue move, a PR change or an idle/active transition is activity, but kept: its owner's self-watch
         // reads it here. So is a tool call's end while a watch asks for `activity` on its session
         // — the only tool-call notification a log records, and only while something watches.
         notification.kind == SessionNotificationKind::AttentionRequired
@@ -403,6 +403,9 @@ impl SessionNotificationSubscriber for ProjectNotificationLog {
                 SessionNotificationSource::TrunkCommit
                     | SessionNotificationSource::WorkQueue
                     | SessionNotificationSource::GithubPr
+                    // An idle/active transition is a watch kind of its own (`#automations` 1/4).
+                    | SessionNotificationSource::BecameIdle
+                    | SessionNotificationSource::BecameActive
             )
             || (notification.source == SessionNotificationSource::AgentToolCall
                 && notification.activity.is_some())
