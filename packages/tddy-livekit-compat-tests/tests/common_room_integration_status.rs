@@ -61,6 +61,7 @@ fn the_discovery_loop_for(
         Arc::new(tokio::sync::RwLock::new(None)),
         Default::default(),
         board.reporter(LIVEKIT_INTEGRATION_ID, "LiveKit"),
+        None,
     );
     (board, handle)
 }
