@@ -138,7 +138,11 @@ Your tools are the `tddy-tools` MCP server's, and the daemon runs each of them f
   and the questions it asks). Give one entry in `answers` per question you answer: its `question_index` (from 0), the
   `selected` labels exactly as offered (one for a single-choice question), and `other` for free text. An answer that
   does not fit the question is refused and the session keeps waiting. The first answer wins, and only the session that
-  started the target may answer.
+  started the target may answer. Answer only a question whose decision is already settled: an operator instruction, the
+  plan, or a sensible default. When the answer is the operator's decision, **do not relay it**: never copy the question
+  into your own prompt to the operator, re-ask it through your own `AskUserQuestion`, or paraphrase its options. Tell
+  the operator in a line that session `<name>` is waiting on their answer and that they answer it in that session's own
+  view, then leave it; the operator answers in the child, and a relayed copy goes stale the moment they clarify there.
 - **Wait for your project's sessions to need you** with `WaitProjectNotifications`: a session finished, is waiting for
   input, or asks a question or a permission. Pass back the `next_cursor` it returned as `cursor`, and wait again with it.
   A timeout means nothing happened. Read `ListProjectSessions` before you compose a status, and never wait in a loop
