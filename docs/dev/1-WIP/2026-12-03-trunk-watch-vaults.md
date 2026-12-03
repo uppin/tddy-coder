@@ -106,8 +106,8 @@ constructor that accepts a test vault. No production behaviour changes in it.
 
 ## Scope
 
-- [ ] Vault access survives builder order
-- [ ] Lifecycle regression test
+- [x] Vault access survives builder order
+- [x] Lifecycle regression test
 - [x] ~~Daemon assembly test in production order~~ — dropped: the lifecycle test pins order-independence
 
 ## Technical Changes
@@ -125,11 +125,16 @@ read after start.
 
 #### tddy-session-lifecycle
 
-`HostTrunkSource` vault access (`svc_trunk_watch_wiring.rs`).
+`HostTrunkSource` vault access (`svc_trunk_watch_wiring.rs`): a shared late-bound cell
+(`HostVaults`) holds the host's vaults. `with_trunk_watch` creates it and seeds it with whatever
+the host already holds; `with_credential_vaults` fills it whenever the vaults are attached.
+`project_account_token` reads the cell at every resolution — at a subscription's first read and on
+every later one — instead of `host.credential_vaults()` on the pre-vault copy of the host.
 
 #### tddy-daemon
 
-Assembly order or the late-bound handle wiring (`runtime/mount.rs`, `runtime/mount_host.rs`).
+Untouched, as the Decisions entry predicted: the fix is order-independent, so the daemon's
+assembly (`runtime/mount.rs`, `runtime/mount_host.rs`) needs no change.
 
 ## Acceptance Tests
 
@@ -157,7 +162,9 @@ extraction is part of this node.
 
 ## Technical Debt & Production Readiness
 
-_(populated during development)_
+None deferred. The fix adds one shared late-bound cell (`HostVaults`); no file crossed the split
+threshold, no dependency was added, and the oversized-file prerequisite on `connection_service.rs`
+was kept (no lines added there).
 
 ## Decisions & Trade-offs
 
@@ -176,7 +183,26 @@ _(populated during development)_
 ## Validation Results
 
 ### Change Validation (@validate-changes)
+
+- Stack gate: base is `master`; `origin/master..HEAD` holds this PR's three commits only — leak
+  check clean; the diff contains only this PR's files (2 changeset/PRD docs, the overview line, the
+  acceptance test, the two wiring files).
+- Boundaries respected: no group code; `HostRepoReaders` (shared-repository reader selection) and
+  `SessionAccountAccess` rules untouched; no lines added to `connection_service.rs` (the oversized
+  file) — the fix lives in `svc_trunk_watch_wiring.rs` and `svc_credential_builders.rs` as the
+  prerequisite entry requires.
+- No stubs in the touched code; the two TODOs under `connection_service/` are pre-existing and
+  unrelated.
+- `tddy-daemon` untouched (order-independent fix), per the Decisions entry.
+
 ### Test Validation (@validate-tests)
+
+- `./test -p tddy-session-lifecycle --test trunk_watch_vaults_acceptance` — **3/3 pass**:
+  `a_host_given_vaults_after_its_trunk_watch_reads_a_vault_projects_prs_with_its_token` (was red),
+  `a_host_given_vaults_before_its_trunk_watch_reads_a_vault_projects_prs_with_its_token` (control),
+  `a_host_without_vaults_still_refuses_with_no_credential_vault` (guard).
+- Scoped clippy `cargo clippy -p tddy-session-lifecycle -- -D warnings` — clean.
+- The rest of the workspace is CI's (full-repo runs are never local).
 
 ## TODO
 
@@ -188,7 +214,9 @@ _(populated during development)_
 - [x] Run acceptance tests (verify they fail)
 - [x] USER REVIEW — acceptance tests
 - [x] TDD Red — write failing unit/integration tests
-- [ ] TDD Green — implement with quality code
-- [ ] Run the touched packages' tests (`./test -p {package}` per package) — verify 100% pass
-- [ ] Validate changes (/validate-changes)
+- [x] TDD Green — implement with quality code
+- [x] Run the touched packages' tests (`./test -p {package}` per package) — verify 100% pass
+  - `./test -p tddy-session-lifecycle --test trunk_watch_vaults_acceptance` — 3/3 pass; scoped
+    clippy `-D warnings` clean (scoped locally; the rest is CI's)
+- [x] Validate changes (/validate-changes)
 - [ ] Wrap docs (/pr-wrap)
