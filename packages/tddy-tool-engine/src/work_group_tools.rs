@@ -25,14 +25,17 @@ pub const WORK_GROUP_ADD_MEMBER: &str = "work_group_add_member";
 pub const WORK_GROUP_REMOVE_MEMBER: &str = "work_group_remove_member";
 pub const WORK_GROUP_MOVE_MEMBER: &str = "work_group_move_member";
 pub const WORK_GROUP_STATUS: &str = "work_group_status";
+/// `#pr-groups` 4/5.
+pub const WORK_GROUP_SYNC_STACK: &str = "work_group_sync_stack";
 
-/// The five group tools, in the order they are advertised.
-pub const WORK_GROUP_TOOL_NAMES: [&str; 5] = [
+/// The group tools, in the order they are advertised.
+pub const WORK_GROUP_TOOL_NAMES: [&str; 6] = [
     WORK_GROUP_CREATE,
     WORK_GROUP_ADD_MEMBER,
     WORK_GROUP_REMOVE_MEMBER,
     WORK_GROUP_MOVE_MEMBER,
     WORK_GROUP_STATUS,
+    WORK_GROUP_SYNC_STACK,
 ];
 
 /// Whether `name` is one of the group tools.
@@ -96,6 +99,9 @@ pub enum WorkGroupOp {
     },
     /// `work_group_status`: the roll-up and each member's status, in group order.
     Status { group_id: String },
+    /// `work_group_sync_stack` (`#pr-groups` 4/5): re-read the group's registered stacks from
+    /// GitHub now and apply what changed, as the stack follower does on its own.
+    SyncStack { group_id: String },
 }
 
 /// The group operation `tool_name` asks for, its arguments checked: `work_group_add_member` takes
@@ -212,7 +218,7 @@ fn slot_of(tool_name: &str, into: Option<&serde_json::Value>) -> Result<Option<G
     }
 }
 
-/// The five tools' definitions. Every one takes the optional queue and host.
+/// The group tools' definitions. Every one takes the optional queue and host.
 pub fn work_group_tool_defs() -> Vec<ToolDef> {
     let schema = |extra: Value, required: &[&str]| {
         let mut properties = json!({
@@ -283,6 +289,11 @@ pub fn work_group_tool_defs() -> Vec<ToolDef> {
         tool_def(
             WORK_GROUP_STATUS,
             "A group's rolled-up status (phase, member counts, checks summed over the members, members needing attention) and each member's own status, in group order: each stack bottom first, then the free members.",
+            schema(json!({ "group_id": group_id.clone() }), &["group_id"]),
+        ),
+        tool_def(
+            WORK_GROUP_SYNC_STACK,
+            "Re-read a group's registered GitHub stacks now and apply what changed: PRs added upstream join at their position (an item already holding one is reused), removed ones are detached and stay in the queue, the order follows GitHub's. The daemon does this on its own while it follows the stacks; this makes it happen immediately. Answers each stack's change.",
             schema(json!({ "group_id": group_id }), &["group_id"]),
         ),
     ]

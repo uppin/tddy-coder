@@ -33,6 +33,15 @@ pub enum WorkQueueChange {
     Refused { action: String, reason: String },
     /// An armed schedule of it fired (`#workqueue` 14/14): `action` is `merge` or `propagate`.
     ScheduleFired { action: String },
+    /// `#pr-groups` 4/5: the group's registered stack changed on GitHub, and the change was applied
+    /// — `added` and `removed` are PR numbers; `gone` says the stack is no longer registered.
+    GroupStackChanged {
+        stack_number: u64,
+        added: Vec<u64>,
+        removed: Vec<u64>,
+        reordered: bool,
+        gone: bool,
+    },
 }
 
 /// Who changed it.
@@ -44,6 +53,9 @@ pub enum Actor {
     Agent { session_id: String },
     /// The daemon, firing a schedule `armed_by` armed (`#workqueue` 14/14).
     Schedule { armed_by: String },
+    /// `#pr-groups` 4/5: the daemon, following a group's GitHub stack. Its changes are recorded and
+    /// watchable, and wake no one — like PR events.
+    StackFollower,
 }
 
 /// One change of one item of a session's queue.
@@ -98,6 +110,7 @@ impl WorkQueueActivities {
 }
 
 /// Whether `event` wakes its queue's owner: every change except one its own agent made.
+// TODO(stack-follow): implement — a `StackFollower` change wakes no one.
 pub fn wakes_owner(event: &WorkQueueEvent) -> bool {
     !matches!(&event.actor, Actor::Agent { session_id } if session_id == &event.queue_session_id)
 }
@@ -108,6 +121,8 @@ fn describe(event: &WorkQueueEvent) -> String {
         Actor::User { login } => login.clone(),
         Actor::Agent { session_id } => format!("session {session_id}"),
         Actor::Schedule { armed_by } => format!("a schedule {armed_by} armed"),
+        // TODO(stack-follow): implement
+        Actor::StackFollower => unimplemented!("describing the stack follower"),
     };
     let change = match &event.change {
         WorkQueueChange::Reordered { from, to } => {
@@ -122,6 +137,10 @@ fn describe(event: &WorkQueueEvent) -> String {
         WorkQueueChange::Propagated { onto } => format!("propagated onto {onto}"),
         WorkQueueChange::Refused { action, reason } => format!("{action} was refused: {reason}"),
         WorkQueueChange::ScheduleFired { action } => format!("had its armed {action} fire"),
+        // TODO(stack-follow): implement — e.g. "followed stack #1105: +#1110 −#1103".
+        WorkQueueChange::GroupStackChanged { .. } => {
+            unimplemented!("describing a group stack change")
+        }
     };
     format!(
         "Work item {} ({}) {change}, by {actor}",

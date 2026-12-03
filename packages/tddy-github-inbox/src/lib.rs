@@ -37,6 +37,20 @@ use rows::{RowValue, Tally};
 
 pub use trunk::InboxTrunkFeed;
 
+/// `#pr-groups` 4/5: how often a watched stack is revalidated.
+pub const STACK_POLL_INTERVAL_MS: u64 = 60_000;
+
+/// Keeps one stack on the inbox's stack poll list; dropping it takes the stack off.
+pub struct StackWatch {
+    _private: (),
+}
+
+impl Drop for StackWatch {
+    fn drop(&mut self) {
+        // TODO(stack-follow): implement — take the stack off the poll list.
+    }
+}
+
 /// Below this many remaining requests the feed stops polling until the rate-limit window resets;
 /// reads keep answering from their cached rows.
 pub const LOW_QUOTA_REMAINING: u32 = 100;
@@ -52,17 +66,36 @@ pub enum EventKind {
     Comments,
     /// A branch moved.
     Push,
+    /// `#pr-groups` 4/5: a watched GitHub stack's membership or order changed.
+    Stack,
 }
 
 /// One cached row of a repository.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum RowKey {
-    Pr { number: u64 },
-    PrForHead { branch: String },
-    ChecksAt { sha: String },
-    Conversation { number: u64 },
-    PrCommits { number: u64, head_sha: String },
-    BranchCommits { branch: String },
+    Pr {
+        number: u64,
+    },
+    PrForHead {
+        branch: String,
+    },
+    ChecksAt {
+        sha: String,
+    },
+    Conversation {
+        number: u64,
+    },
+    PrCommits {
+        number: u64,
+        head_sha: String,
+    },
+    BranchCommits {
+        branch: String,
+    },
+    /// `#pr-groups` 4/5: a registered GitHub stack (`GET repos/{o}/{r}/stacks/{n}`).
+    Stack {
+        number: u64,
+    },
 }
 
 /// A row's value as last read, with the ETag that revalidates it.
@@ -309,6 +342,29 @@ impl GithubInbox {
             RowValue::PrCommits(commits) => Some(commits),
             _ => None,
         })
+    }
+
+    /// `#pr-groups` 4/5: registered stack `number`, its pull requests bottom first.
+    pub async fn stack(
+        &self,
+        repo: &RepoSlug,
+        number: u64,
+    ) -> Result<Cached<tddy_github::stacks::GithubStack>, InboxError> {
+        let key = RowKey::Stack { number };
+        typed(self.repo(repo).read(&key).await?, |value| match value {
+            RowValue::Stack(stack) => Some(stack),
+            _ => None,
+        })
+    }
+
+    /// `#pr-groups` 4/5: keep stack `number` of `repo` on the stack poll list while the returned
+    /// guard lives. The feed revalidates every watched stack on its own cadence
+    /// ([`STACK_POLL_INTERVAL_MS`]) — GitHub's events feed carries no stack event — and announces a
+    /// changed one as [`EventKind::Stack`]. A `304` costs no event.
+    pub fn watch_stack(&self, repo: &RepoSlug, number: u64) -> StackWatch {
+        let _ = (repo, number);
+        // TODO(stack-follow): implement
+        StackWatch { _private: () }
     }
 
     /// `branch`'s newest commits, newest first (the trunk watch's source).

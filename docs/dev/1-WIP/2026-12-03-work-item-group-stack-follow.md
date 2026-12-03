@@ -3,6 +3,7 @@
 **Date**: 2026-12-03
 **Status**: 🚧 In Progress
 **Type**: Feature
+**PR**: [#1110](https://github.com/uppin/tddy-coder/pull/1110)
 **Complexity**: 4 — six crates (github-inbox, work-queue, daemon-rpc, session-activity, session-lifecycle, tool-engine), a background writer with keep-alive and restart semantics, a new inbox row kind with its own poll cadence
 
 ## Initial Discovery
@@ -150,26 +151,39 @@ See Responsibility.
 ### tddy-github-inbox
 
 - `tests/stack_rows_acceptance.rs`:
+  - `a_stack_reads_into_its_pulls_bottom_first`
   - `a_watched_stack_is_revalidated_with_its_etag_on_the_stack_cadence`
   - `a_changed_stack_is_announced_once_and_an_unchanged_one_never`
   - `an_unwatched_stack_is_not_polled`
+
+### tddy-session-activity
+
+- `tests/group_stack_changed_activity.rs`:
+  - `a_followed_stack_change_wakes_no_one`
+  - `a_followed_stack_change_is_described_with_the_stack_and_the_prs_in_and_out`
 
 ### tddy-work-queue
 
 - `tests/group_stack_change_unit.rs`:
   - `a_pr_added_upstream_is_reported_at_its_position`
   - `a_pr_removed_upstream_is_reported_removed`
-  - `a_reordered_stack_is_reported_reordered`
-  - `applying_a_change_adopts_new_prs_reuses_existing_items_and_detaches_removed_ones`
+  - `a_reordered_stack_is_reported_reordered_and_an_unchanged_one_is_empty`
+  - `applying_a_change_adds_new_prs_reuses_existing_items_and_detaches_removed_ones`
   - `a_gone_stack_keeps_its_members_and_forgets_its_number`
+  - `the_follower_watches_every_numbered_stack_of_every_group`
+  - `the_stack_sync_badge_names_the_stack_and_the_prs_in_and_out`
 
 ### tddy-daemon-rpc
 
-- `tests/group_stack_follow_acceptance.rs`:
-  - `an_upstream_stack_change_is_applied_to_the_group_without_a_tool_call`
-  - `each_applied_change_publishes_one_group_stack_changed_activity_and_sets_the_badge`
-  - `the_follower_is_reattached_at_daemon_start_and_stops_when_no_group_stack_is_registered`
+- `tests/group_stack_follow_acceptance.rs` (written in pass 2):
   - `work_group_sync_stack_applies_a_pending_change_and_returns_the_report`
+  - `an_unchanged_stack_answers_no_change_and_sets_no_badge`
+- **Written by green, not in the contract** (the background follower has no public surface to
+  compile against yet; its module is internal to the daemon): `src/work_queue/stack_follow.rs` unit
+  tests `an_upstream_stack_change_is_applied_to_the_group_without_a_tool_call`,
+  `each_applied_change_publishes_one_group_stack_changed_activity_and_sets_the_badge`,
+  `the_follower_is_reattached_at_daemon_start_and_stops_when_no_group_stack_is_registered` — the
+  follower is driven by a scripted inbox stepped with injected time, over a temp `WorkQueueStore`.
 
 ## Testing Plan
 
@@ -182,6 +196,19 @@ See Responsibility.
 ## Technical Debt & Production Readiness
 
 _(populated during development)_
+
+## Red-phase notes (2026-12-03)
+
+- Surface: inbox `EventKind::Stack`, `RowKey::Stack`, `GithubInbox::{stack, watch_stack}`,
+  `StackWatch` (Drop), `STACK_POLL_INTERVAL_MS`, `paths::stack`; the stack row's parse arm is real
+  (one line over n1's `parse_stack`). `item_ops::group_stack_sync::{StackChange, stack_change,
+  apply_stack_change, stack_sync_badge_text, followed_stacks}` (a new module; n1's `groups.rs` is not
+  edited). `WorkQueueChange::GroupStackChanged`, `Actor::StackFollower`. `WorkGroupOp::SyncStack` and
+  `work_group_sync_stack` (added to every tool-offering list).
+- Green also adds the `SyncStack` arm to n1's `work_group_op_of` and `group_op_through_inbox`, after
+  n1's green lands.
+- Every new test fails on an n4 `unimplemented!`/stub **or** on n1's (`parse_stack`, membership ops)
+  — the behaviour need on n1 this node's wave records.
 
 ## Decisions & Trade-offs
 
@@ -210,10 +237,10 @@ _(populated during development)_
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` for items this change touches (Step 2b)
 - [x] Create/update PRD documentation
 - [x] Create changeset (this document)
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
-- [ ] USER REVIEW — acceptance tests
-- [ ] TDD Red — write failing unit/integration tests
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
+- [x] USER REVIEW — acceptance tests
+- [x] TDD Red — write failing unit/integration tests
 - [ ] TDD Green — implement with quality code
 - [ ] Run the touched packages' tests (`./test -p {package}` per package) — verify 100% pass
 - [ ] Validate changes (/validate-changes)
