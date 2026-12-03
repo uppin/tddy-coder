@@ -9,8 +9,14 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 
-use crate::model::{Automation, ProjectScope};
+use crate::model::{
+    Action, Automation, PendingRun, ProjectScope, RunOutcome, RunRecord, RunState, SkipReason,
+};
+use crate::schedule::next_run_after;
 use crate::store::AutomationStore;
+
+/// The watch kind of a session going from working to idle.
+const BECAME_IDLE: &str = "became_idle";
 
 /// What an action's target is doing, as the daemon sees it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -73,15 +79,120 @@ impl AutomationEngine {
 
     /// Run every enabled automation due at `now_unix_ms`, and compute its next run.
     pub async fn tick(&self, now_unix_ms: u64) {
-        let _ = (&self.ports, now_unix_ms);
-        // TODO(engine): implement
-        todo!("AutomationEngine::tick")
+        self.store.advance_clock(now_unix_ms);
+        for automation in self.store.all() {
+            let due = automation
+                .state
+                .next_run_at_unix_ms
+                .is_some_and(|next| next <= now_unix_ms);
+            if !automation.enabled || !due {
+                continue;
+            }
+            let mut state = automation.state.clone();
+            state.next_run_at_unix_ms = match next_run_after(
+                &automation.trigger,
+                now_unix_ms,
+                automation.trigger_set_at_unix_ms,
+            ) {
+                Ok(next) => Some(next),
+                Err(e) => {
+                    log::error!(
+                        "automation {} no longer schedules, it will not run again: {e}",
+                        automation.automation_id
+                    );
+                    None
+                }
+            };
+            let target = automation.action.target_session_id();
+            match self.ports.target_state(&automation.scope, target).await {
+                TargetState::Idle => {
+                    let outcome = self.run_action(&automation).await;
+                    state.last_run = Some(RunRecord {
+                        at_unix_ms: now_unix_ms,
+                        outcome,
+                    });
+                    state.pending = None;
+                }
+                TargetState::Busy if state.pending.is_some() => {
+                    state.last_run = Some(RunRecord {
+                        at_unix_ms: now_unix_ms,
+                        outcome: RunOutcome::Coalesced,
+                    });
+                }
+                TargetState::Busy => {
+                    state.pending = Some(PendingRun {
+                        since_unix_ms: now_unix_ms,
+                    });
+                }
+                TargetState::Stopped => {
+                    state.last_run = Some(RunRecord {
+                        at_unix_ms: now_unix_ms,
+                        outcome: RunOutcome::Skipped {
+                            reason: SkipReason::TargetStopped,
+                        },
+                    });
+                    state.pending = None;
+                }
+            }
+            self.keep_state(&automation, state);
+        }
     }
 
     /// React to one project-log record: a `became_idle` of a pending run's target releases it.
     pub async fn on_session_event(&self, event: &SessionEvent, now_unix_ms: u64) {
-        let _ = (event, now_unix_ms);
-        // TODO(engine): implement
-        todo!("AutomationEngine::on_session_event")
+        self.store.advance_clock(now_unix_ms);
+        if event.kind != BECAME_IDLE {
+            return;
+        }
+        for automation in self.store.all() {
+            let released = automation.enabled
+                && automation.state.pending.is_some()
+                && automation.scope == event.scope
+                && automation.action.target_session_id() == event.session_id;
+            if !released {
+                continue;
+            }
+            let outcome = self.run_action(&automation).await;
+            let mut state = automation.state.clone();
+            state.pending = None;
+            state.last_run = Some(RunRecord {
+                at_unix_ms: now_unix_ms,
+                outcome,
+            });
+            self.keep_state(&automation, state);
+        }
+    }
+
+    async fn run_action(&self, automation: &Automation) -> RunOutcome {
+        let result = match &automation.action {
+            Action::SendTurn { session_id, text } => {
+                self.ports.send_turn(automation, session_id, text).await
+            }
+            Action::PostMessage { session_id, text } => {
+                self.ports.post_message(automation, session_id, text).await
+            }
+        };
+        match result {
+            Ok(()) => RunOutcome::Delivered,
+            Err(error) => {
+                log::warn!(
+                    "automation {} was refused by its target: {error}",
+                    automation.automation_id
+                );
+                RunOutcome::Failed { error }
+            }
+        }
+    }
+
+    fn keep_state(&self, automation: &Automation, state: RunState) {
+        if let Err(e) = self
+            .store
+            .put_state(&automation.scope, &automation.automation_id, state)
+        {
+            log::error!(
+                "automation {} ran but its state was not kept: {e}",
+                automation.automation_id
+            );
+        }
     }
 }

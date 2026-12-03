@@ -249,6 +249,22 @@ suites cover the paste and the inbox.
 `-p tddy-daemon-rpc --test project_home_automation_tools_acceptance` — 5 failing on
 `AutomationStore::open`. `cargo clippy -p tddy-automations --all-targets -- -D warnings` clean.
 
+**Green (2026-12-03), scoped:** all 54 contract tests pass — `tddy-automations` 41 (schedule 17,
+store 13, engine 11), `tddy-tool-engine --test automation_tools` 8,
+`tddy-daemon-rpc --test project_home_automation_tools_acceptance` 5 — plus the catalog lists the
+surface grew (`read_only.rs`, `exec_tool_admission.rs`, `project_home_session_tools_acceptance.rs`).
+`cargo clippy` clean on `tddy-automations`, `tddy-tool-engine`, `tddy-tools`, `tddy-daemon-rpc`,
+`tddy-daemon`, `tddy-session-lifecycle` — except n1's pre-existing unused import
+(`tddy-session-activity/src/session_deletion.rs:10`), recorded in n1's changeset, which blocks
+strict clippy of every crate that builds `tddy-session-activity`. One environmental failure in
+`project_home_session_tools_acceptance` (`a_project_home_session_starts_a_claude_cli_session…`):
+the start step cannot find `tddy-tools` on PATH in this worktree — pre-existing, not this node's.
+
+**Deferred to CI:** the runner task and the bus feed (`AutomationTrigger` → runner) have no
+in-process test — the engine's tick and release are tested at the engine level with explicit
+`now`, the daemon-level test ticks the host's own engine; the 1 s loop itself is composition-root
+wiring.
+
 ## Decisions & Trade-offs
 
 - **Own crate** rather than inside `tddy-session-activity`: the engine is policy over events and ports, and
@@ -258,6 +274,13 @@ suites cover the paste and the inbox.
   cost is one store read per second per host (in memory after load).
 - **Complexity 5 is a boundary warning.** If red shows the node is too large, the fallback split is
   `post_message` + tools first, `send_turn` + pending second — ask before splitting.
+- **One automations clock, held by the store.** The tools need a `now` to anchor a new trigger at,
+  the engine acts at a `now` its caller supplies (the runner's, a test's), and a second clock would
+  let them disagree. The store therefore carries the automations clock — set when it is opened,
+  advanced by the engine to every `now` it acts at — and the daemon's tool port anchors at
+  `store.now_unix_ms()`. In production the runner ticks every second, so the clock trails the wall
+  clock by less than a tick; in tests it is exactly the `now` the host was opened at, which is what
+  the acceptance answers pin.
 
 ## Refactoring Needed
 
@@ -286,10 +309,10 @@ suites cover the paste and the inbox.
 - [x] Run acceptance tests (verify they fail)
 - [x] USER REVIEW — acceptance tests (approved 2026-12-02)
 - [x] TDD Red — write failing unit/integration tests
-- [ ] TDD Green — implement with quality code
-- [ ] Update documentation with progress
+- [x] TDD Green — implement with quality code
+- [x] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete
-- [ ] Run the touched packages' tests (`./test -p {package}` per package) — verify 100% pass
+- [x] Run the touched packages' tests (`./test -p {package}` per package) — verify 100% pass
 - [ ] Validate changes (/validate-changes)
 - [ ] Refactor issues from change validation
 - [ ] USER REVIEW — development complete

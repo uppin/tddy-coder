@@ -46,6 +46,12 @@ impl BuildContext {
         // and because the stream subscriber must be the very one the RPC handler subscribes to.
         let (wake_trigger, wake_cues) =
             tddy_daemon_rpc::exec_tool::watch_wake::WakeTrigger::channel();
+        // The automations engine is fed the became_idle records the log keeps (`#automations` 2/4);
+        // registered after the log, so a release reads a record the log already holds.
+        let (automation_trigger, automation_cues) =
+            tddy_daemon_rpc::exec_tool::automation_runner::AutomationTrigger::channel(Arc::clone(
+                sessions_base_resolver,
+            ));
         let session_notification_bus = {
             let bus = tddy_session_lifecycle::session_notifications::SessionNotificationBus::new()
                 .with_subscriber(Arc::new(
@@ -59,6 +65,7 @@ impl BuildContext {
             let bus = bus.with_subscriber(Arc::clone(&project_notification_log));
             // After the log, so a wake reads a record the log already holds.
             let bus = bus.with_subscriber(Arc::new(wake_trigger));
+            let bus = bus.with_subscriber(Arc::new(automation_trigger));
             // The subscribers an embedding host registered, after both built-ins in registration order.
             let bus = self
                 .options
@@ -93,6 +100,7 @@ impl BuildContext {
             session_liveness,
             codebase_connections,
             wake_cues: std::sync::Mutex::new(Some(wake_cues)),
+            automation_cues: std::sync::Mutex::new(Some(automation_cues)),
             host_prompts,
         })
     }

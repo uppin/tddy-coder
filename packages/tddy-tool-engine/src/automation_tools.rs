@@ -10,7 +10,7 @@
 
 use async_trait::async_trait;
 use serde_json::{json, Value};
-use tddy_automations::{AutomationPatch, NewAutomation};
+use tddy_automations::{Action, AutomationPatch, NewAutomation, Trigger};
 use tddy_worktree_service::session_target::HomeCaller;
 
 use crate::catalog::ToolDef;
@@ -168,7 +168,179 @@ pub async fn execute_automation_tool(
     tool_name: &str,
     args_json: &str,
 ) -> ToolOutcome {
-    let _ = (port, home, tool_name, args_json);
-    // TODO(engine): implement
-    todo!("execute_automation_tool")
+    match answer(port, home, tool_name, args_json).await {
+        Ok(value) => ToolOutcome::ok(value.to_string()),
+        Err(message) => ToolOutcome::err(format!("{tool_name}: {message}")),
+    }
+}
+
+/// The JSON `tool_name` answers for `args_json`, from the port.
+async fn answer(
+    port: &dyn AutomationToolPort,
+    home: &HomeCaller,
+    tool_name: &str,
+    args_json: &str,
+) -> Result<Value, String> {
+    if !is_automation_tool(tool_name) {
+        return Err(format!("unknown automation tool: {tool_name}"));
+    }
+    let args: Value =
+        serde_json::from_str(args_json).map_err(|e| format!("invalid args_json: {e}"))?;
+    match tool_name {
+        CREATE_AUTOMATION => {
+            let request = NewAutomation {
+                name: required_string(&args, "name", "a short name for the operator")?,
+                trigger: trigger_argument(&args)?
+                    .ok_or_else(|| "trigger is required: when it runs".to_string())?,
+                action: action_argument(&args)?
+                    .ok_or_else(|| "action is required: what it does".to_string())?,
+                enabled: enabled_argument(&args)?.unwrap_or(true),
+                created_by_session_id: home.session_id.clone(),
+            };
+            port.create_automation(home, request).await
+        }
+        LIST_AUTOMATIONS => port.list_automations(home).await,
+        UPDATE_AUTOMATION => {
+            port.update_automation(
+                home,
+                &automation_id_argument(&args)?,
+                AutomationPatch {
+                    name: optional_string(&args, "name")?,
+                    trigger: trigger_argument(&args)?,
+                    action: action_argument(&args)?,
+                    enabled: enabled_argument(&args)?,
+                },
+            )
+            .await
+        }
+        _ => {
+            port.delete_automation(home, &automation_id_argument(&args)?)
+                .await
+        }
+    }
+}
+
+/// A required, non-empty string argument.
+fn required_string(args: &Value, field: &str, says: &str) -> Result<String, String> {
+    match string_argument(args, field)? {
+        Some(value) if !value.trim().is_empty() => Ok(value),
+        _ => Err(format!("{field} is required: {says}")),
+    }
+}
+
+/// An optional string argument: `None` when the call does not name it; a value of another type is
+/// refused naming the field.
+fn optional_string(args: &Value, field: &str) -> Result<Option<String>, String> {
+    string_argument(args, field)
+}
+
+/// A string argument: `None` when absent, `Some` when a string, a refusal naming `field` when a
+/// value of another type.
+fn string_argument(args: &Value, field: &str) -> Result<Option<String>, String> {
+    match args.get(field) {
+        None | Some(Value::Null) => Ok(None),
+        Some(Value::String(value)) => Ok(Some(value.clone())),
+        Some(other) => Err(format!("{field} must be text, not {other}")),
+    }
+}
+
+/// `automation_id`: the automation the call names, as `ListAutomations` returned it.
+fn automation_id_argument(args: &Value) -> Result<String, String> {
+    match args.get("automation_id").and_then(Value::as_str) {
+        Some(automation_id) if !automation_id.is_empty() => Ok(automation_id.to_string()),
+        _ => {
+            Err("automation_id is required: the automation_id ListAutomations returned".to_string())
+        }
+    }
+}
+
+/// `enabled`: `Some` when the call names it, `None` when it does not.
+fn enabled_argument(args: &Value) -> Result<Option<bool>, String> {
+    match args.get("enabled") {
+        None | Some(Value::Null) => Ok(None),
+        Some(Value::Bool(enabled)) => Ok(Some(*enabled)),
+        Some(other) => Err(format!("enabled must be true or false, not {other}")),
+    }
+}
+
+/// The trigger, as the call named it; absent, `None`.
+fn trigger_argument(args: &Value) -> Result<Option<Trigger>, String> {
+    match args.get("trigger") {
+        None | Some(Value::Null) => Ok(None),
+        Some(value) => Ok(Some(trigger_of(value)?)),
+    }
+}
+
+/// One trigger argument. The kind is read first, so an unknown kind is named as itself.
+fn trigger_of(value: &Value) -> Result<Trigger, String> {
+    let kind = value
+        .get("kind")
+        .and_then(Value::as_str)
+        .ok_or_else(|| format!("trigger must name a kind (cron, interval), not {value}"))?;
+    match kind {
+        "cron" => {
+            let expression = value
+                .get("expression")
+                .and_then(Value::as_str)
+                .ok_or_else(|| {
+                    "a cron trigger needs the expression: a 5-field cron expression".to_string()
+                })?;
+            Ok(Trigger::Cron {
+                expression: expression.to_string(),
+            })
+        }
+        "interval" => {
+            let every_secs = value
+                .get("every_secs")
+                .and_then(Value::as_u64)
+                .ok_or_else(|| {
+                    "an interval trigger needs every_secs: a whole number of seconds".to_string()
+                })?;
+            Ok(Trigger::Interval { every_secs })
+        }
+        other => Err(format!(
+            "unknown trigger kind {other:?}: kinds are cron, interval"
+        )),
+    }
+}
+
+/// The action, as the call named it; absent, `None`.
+fn action_argument(args: &Value) -> Result<Option<Action>, String> {
+    match args.get("action") {
+        None | Some(Value::Null) => Ok(None),
+        Some(value) => Ok(Some(action_of(value)?)),
+    }
+}
+
+/// One action argument. The kind is read first, so an unknown kind is named as itself.
+fn action_of(value: &Value) -> Result<Action, String> {
+    let kind = value
+        .get("kind")
+        .and_then(Value::as_str)
+        .ok_or_else(|| format!("action must name a kind (send_turn, post_message), not {value}"))?;
+    if !matches!(kind, "send_turn" | "post_message") {
+        return Err(format!(
+            "unknown action kind {kind:?}: kinds are send_turn, post_message"
+        ));
+    }
+    let session_id = value
+        .get("session_id")
+        .and_then(Value::as_str)
+        .ok_or_else(|| "an action needs the session_id of the session it acts on".to_string())?;
+    let text = value.get("text").and_then(Value::as_str).ok_or_else(|| {
+        "an action needs the text it delivers: an empty one delivers nothing".to_string()
+    })?;
+    if text.trim().is_empty() {
+        return Err("an action's text must not be empty".to_string());
+    }
+    match kind {
+        "send_turn" => Ok(Action::SendTurn {
+            session_id: session_id.to_string(),
+            text: text.to_string(),
+        }),
+        _ => Ok(Action::PostMessage {
+            session_id: session_id.to_string(),
+            text: text.to_string(),
+        }),
+    }
 }

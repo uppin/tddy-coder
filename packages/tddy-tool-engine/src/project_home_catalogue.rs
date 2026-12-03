@@ -1,3 +1,7 @@
+use crate::automation_tools::automation_tool_defs;
+use crate::automation_tools::{
+    CREATE_AUTOMATION, DELETE_AUTOMATION, LIST_AUTOMATIONS, UPDATE_AUTOMATION,
+};
 use crate::base_freshness_tools::base_freshness_tool_defs;
 use crate::catalog::{tool_catalog, ToolDef};
 use crate::lsp_root_tools::{lsp_root_tool_defs, orchestrator_lsp_tool_defs};
@@ -93,6 +97,10 @@ pub fn is_project_home_tool(name: &str) -> bool {
             | RENEW_SESSION_WATCH
             | CANCEL_SESSION_WATCH
             | WAIT_SESSION_WATCH_EVENTS
+            | CREATE_AUTOMATION
+            | LIST_AUTOMATIONS
+            | UPDATE_AUTOMATION
+            | DELETE_AUTOMATION
     )
 }
 
@@ -274,6 +282,7 @@ pub(crate) fn project_home_tool_defs_with(start_schema: Value) -> Vec<ToolDef> {
     defs.extend(project_home_inbox_tool_defs());
     defs.extend(project_home_watch_tool_defs());
     defs.extend(project_home_watch_stream_tool_defs());
+    defs.extend(automation_tool_defs());
     defs.extend(project_home_turn_tool_defs());
     defs.extend(project_home_lifecycle_tool_defs());
     defs.extend(terminate_session_tool_def());

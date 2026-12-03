@@ -48,6 +48,10 @@ pub(super) struct Shared {
     /// (`#activity-wake` 3/3).
     pub(super) wake_cues:
         std::sync::Mutex<Option<tddy_daemon_rpc::exec_tool::watch_wake::WakeCues>>,
+    /// What the bus's automations trigger sends, taken by the runner once the handlers exist
+    /// (`#automations` 2/4).
+    pub(super) automation_cues:
+        std::sync::Mutex<Option<tddy_daemon_rpc::exec_tool::automation_runner::AutomationCues>>,
     pub(super) host_prompts: Arc<dyn tddy_session_lifecycle::host_prompts::HostPromptRegistry>,
 }
 
@@ -108,7 +112,11 @@ impl BuildContext {
                 Arc::clone(&shared.codebase_connections),
                 Arc::clone(&shared.session_liveness),
             )
-            .with_metrics(self.metrics.clone());
+            .with_metrics(self.metrics.clone())
+            .with_automations_opened(
+                &self.identity.keys.tddy_data_dir,
+                tddy_daemon_kernel::now_unix_ms(),
+            )?;
         // Peer discovery's handles are completed with the codebase-connection watcher now that it
         // exists: the discovery loop feeds it snapshots, the peer forwarder its call outcomes.
         if let Some(handles) = self.peer_discovery.as_mut() {
@@ -129,6 +137,7 @@ impl BuildContext {
             .rpc_handlers
             .attach_host_service(Arc::clone(&served.host_service_impl));
         start_watch_waker(&shared, &hosted);
+        start_automation_runner(&shared, &hosted);
         // The relay runs for the daemon's life, beside the log it reads (n5); its handle is not kept.
         drop(hosted.rpc_handlers.start_notification_relay(
             self.identity.keys.tddy_data_dir.clone(),
@@ -388,5 +397,22 @@ fn start_watch_waker(shared: &Shared, hosted: &Hosted) {
             cues,
             tddy_daemon_rpc::exec_tool::watch_wake::WakeTimings::default(),
         );
+    }
+}
+
+/// Run this host's automations engine (`#automations` 2/4), over the cues the bus's automations
+/// trigger registered at `open_shared`. Nothing to start on a host with no automations store: the
+/// cues are dropped, and the trigger's sends then fall quietly away.
+fn start_automation_runner(shared: &Shared, hosted: &Hosted) {
+    if hosted.rpc_handlers.automation_engine().is_none() {
+        return;
+    }
+    let cues = shared
+        .automation_cues
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .take();
+    if let Some(cues) = cues {
+        drop(hosted.rpc_handlers.start_automation_runner(cues));
     }
 }

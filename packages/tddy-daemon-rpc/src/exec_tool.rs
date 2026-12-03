@@ -1,6 +1,7 @@
 //! Family L — `exec_tools.ExecToolService`.
 
 mod agent_token_renewal;
+pub mod automation_runner;
 mod base_freshness;
 pub mod home_terminal_leases;
 mod lsp_roots;
@@ -70,6 +71,10 @@ pub struct ExecToolRpcHandler {
     approval_routes: Option<Arc<ApprovalRoutes>>,
     /// What the project-home tools read from the host beyond the session store.
     project_home_host: ProjectHomeHost,
+    /// This host's automations engine over its store, with this daemon's delivery ports
+    /// (`#automations` 2/4). `None` on a host with no store installed, whose automation tools
+    /// refuse and whose runner never starts.
+    automation_engine: Option<Arc<tddy_automations::AutomationEngine>>,
 }
 
 /// The host resources only the project-home tools use, held together so the handler stays within
@@ -135,6 +140,9 @@ pub(crate) struct ProjectHomeHost {
     /// This host's activity surface, which `NotifyOperator` publishes through in process
     /// (`#home-inbox` 11/11).
     pub(crate) activity: Arc<tddy_session_lifecycle::connection_service::PeerRoutedActivity>,
+    /// This host's automations store, which the four automation tools keep and the engine runs
+    /// (`#automations` 2/4). `None` on a host with none installed.
+    pub(crate) automations: Option<Arc<tddy_automations::AutomationStore>>,
     /// How the stack tools reach GitHub (`#orchestrators` 7/11), late-bound by
     /// [`RpcHandlers::attach_stack_github`](crate::RpcHandlers::attach_stack_github); the GitHub REST
     /// API itself when nothing is attached.
@@ -155,6 +163,7 @@ impl ExecToolRpcHandler {
     /// a tool it runs is one the rest of the daemon can see.
     #[must_use]
     pub fn from_host(host: &DaemonSessionHost) -> Self {
+        let session_launch: Arc<OnceLock<LaunchSessions>> = Arc::new(OnceLock::new());
         Self {
             config: host.config().clone(),
             user_resolver: host.user_resolver(),
@@ -163,7 +172,7 @@ impl ExecToolRpcHandler {
             peer_routing: host.peer_routing(),
             rpc_activity: host.rpc_activity(),
             local_exec_tools: host.local_exec_tools(),
-            session_launch: Arc::new(OnceLock::new()),
+            session_launch: Arc::clone(&session_launch),
             approval_routes: host.approval_routes(),
             project_home_host: ProjectHomeHost {
                 credential_vaults: host.credential_vaults(),
@@ -184,6 +193,7 @@ impl ExecToolRpcHandler {
                 notification_bus: host.session_notification_bus(),
                 session_watches: host.session_watches(),
                 activity: Arc::new(host.activity_service()),
+                automations: host.automations(),
                 work_queue_github: Arc::new(OnceLock::new()),
                 pull_requests: Arc::new(host.clone()),
                 pr_watcher: host.pr_watcher(),
@@ -192,6 +202,15 @@ impl ExecToolRpcHandler {
                 relay: host.notification_relay_handle(),
                 relayed_cues: OnceLock::new(),
             },
+            automation_engine: host.automations().map(|store| {
+                Arc::new(tddy_automations::AutomationEngine::new(
+                    store,
+                    Arc::new(automation_runner::AutomationDelivery::from_host(
+                        host,
+                        Arc::clone(&session_launch),
+                    )),
+                ))
+            }),
         }
     }
 
