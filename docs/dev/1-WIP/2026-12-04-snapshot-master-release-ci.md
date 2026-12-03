@@ -233,6 +233,10 @@ the cargo flag is derived from it in the step.
 ## Refactoring Needed
 
 ### From @ft-dev (Acceptance Test Creation)
+
+- Red run (2026-12-04): `bun test scripts/{ci-profile,stage-release-set,master-release-ci}.test.ts`
+  — 16 fail (both scripts exit 1 "not implemented"; every workflow property is absent), 1 passes
+  (the three tests are already listed in "CI script tests" by the contract commit).
 ### From @red (TDD Red Phase)
 ### From @validate-changes (Change Validation)
 ### From @validate-tests (Test Quality)
@@ -253,8 +257,8 @@ the cargo flag is derived from it in the step.
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` for items this change touches (Step 2b)
 - [x] Create/update PRD documentation (stack PRD, node 1)
 - [x] Create changeset (this document)
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
 - [ ] USER REVIEW — acceptance tests
 - [ ] TDD Red — write failing unit/integration tests
 - [ ] TDD Green — implement with quality code

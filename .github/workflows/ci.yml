@@ -918,6 +918,9 @@ jobs:
           ./scripts/nextest-e2e-archive.test.ts
           ./scripts/vite-prebundle.test.ts
           ./scripts/workspace-bin-paths.test.ts
+          ./scripts/ci-profile.test.ts
+          ./scripts/stage-release-set.test.ts
+          ./scripts/master-release-ci.test.ts
 
       - name: Check committed generated code
         run: ./dev bash scripts/generated-code.sh check
