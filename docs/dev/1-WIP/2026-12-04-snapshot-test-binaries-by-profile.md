@@ -294,8 +294,8 @@ TS: `const binDir = process.env.TDDY_WORKSPACE_BIN_DIR ?? path.join(repoRoot, "t
 - [x] Create changeset (this document)
 - [x] Create failing acceptance tests
 - [x] Run acceptance tests (verify they fail)
-- [ ] USER REVIEW — acceptance tests
-- [ ] TDD Red — write failing unit/integration tests
+- [x] USER REVIEW — acceptance tests (approved 2026-12-04)
+- [x] TDD Red — write failing unit/integration tests (the crate's 7 unit tests, in the contract commit)
 - [ ] TDD Green — implement with quality code
 - [ ] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete

@@ -63,9 +63,11 @@ go unseen. The place for that is a release-artifact smoke test at publish time")
    run and nothing is published.
 4. **Packaging.** Per architecture: `tddy-snapshot-<triple>.tar.gz` (every binary of
    `INSTALLED_BINARIES` + `tddy-supervisor`, plus `install`, `daemon.yaml.production`,
-   `supervisor.yaml.production`, `apparmor-tddy-daemon`), `tddy_<version>~snapshot.<sha>_<arch>.deb`
-   (`publish.sh`'s layout, built by a packaging script `publish.sh` now calls), and the Linux
-   desktop app. Once: `tddy-web-snapshot.tar.gz` and `SHA256SUMS`.
+   `supervisor.yaml.production`, `apparmor-tddy-daemon`), `tddy-snapshot-<deb arch>.deb`
+   (`publish.sh`'s layout, built by a packaging script `publish.sh` now calls; package version
+   `<crate version>~snapshot.<UTC yyyymmddHHMM>.<sha7>` inside, so apt orders snapshots), and the
+   Linux desktop app. Asset file names never contain the commit, so
+   `/releases/download/snapshot/<asset>` URLs stay stable. Once: `tddy-web-snapshot.tar.gz` and `SHA256SUMS`.
 5. **Publishing.** A publisher runs only for a push to `master` of `uppin/tddy-coder` — never for a
    PR, a fork, a dispatch on another branch — and only when every check of the ruleset's required
    set (`Rust lint`, `Rust build`, `Rust tests`, `Web build`, `Web lint`, `Web tests shard
