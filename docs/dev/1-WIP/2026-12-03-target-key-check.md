@@ -385,6 +385,15 @@ The daemon side of `#target-key`:
 - No change to the tddy-host `AddHostKey` / host-prompt RPCs.
 - `spawn_conversation` keeps ignoring `target` (recorded as a TODO); fixing it is not this node's.
 
+## Placement
+
+**Streak:** `#target-key` — n1 of 3
+**Unit:** stack `target-key` — position 1 of 3 (**n1** · n2 `feature/target-key/forward-agent-checkbox` · n3 `feature/target-key/key-passphrase`)
+**Base:** `master`
+**Why stacked:** n2 consumes `forward_ssh_agent` and the tool fixture, and n3 consumes the typed
+refusal and the real check. The branch keeps its pre-streak name, `fix/remote-session-ssh-key-resolution`:
+renaming a PR's head branch closes the PR.
+
 ## Dependencies
 
 - `master` only. No predecessor in the stack.
@@ -412,12 +421,13 @@ consumes `TargetKeyRefusal::NotLoaded`, which names the key path and agent socke
 **Wave:** 1 of 2
 **Greenable independently:** yes. Every test uses this node's own surface, `InMemoryShell`, or
 real OpenSSH tools on this machine.
-**Concurrent with:** node 2 (`#target-key 2/3`). Its tests mount the form with an in-memory RPC
-backend and need only this node's proto field.
-**Blocks:** node 3. Its prompt is raised on this node's `NotLoaded` refusal, and its acceptance test
-starts a real target check.
+**Concurrent with:** none in wave 1.
+**Blocks:**
+- n2: its parity spec needs this node's tool to offer `forward_ssh_agent`, and the fixture to be
+  regenerated.
+- n3: it acts on this node's typed `NotLoaded` refusal, and its acceptance suite runs the real check.
 
-    n1 → n2 (proto field)      n1 → n3 (refusal + check)
+    n1 ⇒ n2      n1 ⇒ n3      n2, n3: none (flattened into one line)
 
 ## Refactoring Needed
 

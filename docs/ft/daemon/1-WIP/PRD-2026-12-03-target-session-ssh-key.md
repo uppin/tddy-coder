@@ -2,8 +2,8 @@
 
 **Date**: 2026-12-03
 **PRD Type**: Enhancement
-**Stack**: `#target-key` — 3 nodes. Node 1 is planned (`fix/remote-session-ssh-key-resolution`).
-Nodes 2 and 3 are proposed and get planned once node 1's contract is approved.
+**Stack**: `#target-key` — 3 nodes, one linear `gh stack`: #1102 (`fix/remote-session-ssh-key-resolution`)
+→ `feature/target-key/forward-agent-checkbox` → `feature/target-key/key-passphrase`.
 
 ## Affected Features
 
@@ -98,13 +98,24 @@ a pane that is already running, because tmux refreshes only the session environm
        the forwarded socket on every attach, so a re-attach repairs it;
      - the form warns that git stops working when this computer sleeps (node 2).
 5. **The passphrase prompt** (node 3)
-   - A start from the New-session form whose key is locked but whose target has an agent raises a
-     passphrase prompt in the form's existing passphrase slot. The subject is `<key> on <target>`.
-   - The daemon runs `ssh-add <key>` on the target with `SSH_ASKPASS_REQUIRE=force` and an askpass
-     helper that reads one line from stdin. The passphrase travels only on that command's stdin:
-     never in argv, env or a file. The decrypted key never leaves the target.
-   - A start from an agent tool (`StartSession`, `spawn_conversation`) has nobody at a form, so it
-     fails fast with node 1's message.
+   - A start from the New-session form, or a resume from the sessions pane, whose key is locked but
+     whose target has an agent raises a passphrase prompt in the existing passphrase dialog. The
+     subject is `<key> on <target>`.
+   - The daemon runs `ssh-add <key>` on the target with `SSH_ASKPASS_REQUIRE=force`, `DISPLAY` set,
+     and an askpass helper that reads one line from stdin. The passphrase travels only on that
+     command's stdin, over the transport's pipes: never in argv, env or a file, and on Coder never
+     through the one-shot's temporary stdin file. The decrypted key never leaves the target.
+   - **A wrong passphrase is asked for again**, the subject saying the previous one did not unlock
+     the key, up to three tries. Then the start fails naming the key and the target.
+   - **A start from an agent tool** (`StartSession`, `spawn_conversation`, recognised by a non-empty
+     `orchestrator_session_id`) has nobody at a form, so it fails fast with node 1's message.
+   - **Every resume may ask**, bounded by the prompt's 120 s lifetime.
+6. **The forwarding checkbox** (node 2)
+   - It is shown beside the host field for a derived host, for every session type, never for an
+     orchestrator or a project-home start.
+   - It is unchecked every time, never remembered.
+   - It is sent only together with the start's `target`.
+   - A refused start shows the daemon's reason without the RPC code.
 
 ### What's Staying the Same
 
@@ -174,6 +185,10 @@ a pane that is already running, because tmux refreshes only the session environm
       warns when it is on (node 2)
 - [ ] A form start with a locked key on a target that has an agent asks for the passphrase and loads
       the key into that agent (node 3)
+- [ ] A wrong passphrase is asked for again, up to three tries (node 3)
+- [ ] A resume from the sessions pane asks the same way (node 3)
+- [ ] An agent-tool start is never asked, and fails with node 1's refusal (node 3)
+- [ ] A refused start reads as the daemon's reason, without the RPC code (node 2)
 
 ## References
 
