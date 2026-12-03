@@ -77,6 +77,13 @@ impl crate::launch_ports::LaunchSessions {
         let session_agent = self
             .agent_to_launch(kind.clone(), &target_shell, metadata.tmux_session.is_some())
             .await?;
+        // A resumed target session first asks whether the key its git uses there still works
+        // without this machine (`#target-key` 1/3) — before anything is re-wired.
+        crate::target_start_agent::require_the_resumed_git_key_on_the_target(
+            target_shell.as_deref(),
+            metadata.repo_path.as_deref(),
+        )
+        .await?;
         let identity = self.host.session_identity(
             os_user,
             &req.session_id,

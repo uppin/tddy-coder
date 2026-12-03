@@ -52,6 +52,7 @@ struct State {
     files: BTreeMap<String, (Vec<u8>, FileMode)>,
     streams: HashMap<String, StreamedExec>,
     calls: Vec<ShellCall>,
+    forwarding: crate::AgentForwarding,
 }
 
 /// The in-memory shell. Clones share one state, so a test keeps a handle to the shell it gave
@@ -78,6 +79,13 @@ impl InMemoryShell {
         self.state
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
+    /// From now on this shell reports `forwarding` as its [`RemoteShell::agent_forwarding`]: a
+    /// stand-in for a transport built to forward the caller's agent, or not.
+    pub fn forwarding_agent(&self, forwarding: crate::AgentForwarding) -> &Self {
+        self.state().forwarding = forwarding;
+        self
     }
 
     /// From now on `command`, exactly as written, is answered with `output`.
@@ -211,6 +219,10 @@ impl InMemoryShell {
 impl RemoteShell for InMemoryShell {
     fn address(&self) -> ShellAddress {
         self.address.clone()
+    }
+
+    fn agent_forwarding(&self) -> crate::AgentForwarding {
+        self.state().forwarding
     }
 
     async fn exec(&self, request: ExecRequest) -> Result<ExecOutput, RemoteShellError> {

@@ -7,6 +7,7 @@
 mod one_shot;
 mod remote_group;
 
+use std::ffi::OsString;
 use std::fmt;
 use std::path::{Path, PathBuf};
 
@@ -21,8 +22,8 @@ use crate::coder::one_shot::strip_start_marker;
 use crate::coder::one_shot::OneShotTimings;
 use crate::coder::remote_group::RemoteGroupGuard;
 use crate::{
-    ExecOutput, ExecRequest, InteractiveCommand, InteractiveExit, RemoteShell, RemoteShellError,
-    ShellAddress, StreamedExec,
+    AgentForwarding, ExecOutput, ExecRequest, InteractiveCommand, InteractiveExit, RemoteShell,
+    RemoteShellError, ShellAddress, StreamedExec,
 };
 
 /// What the `coder` CLI needs to reach a deployment: where it is, and the session token to
@@ -133,6 +134,7 @@ pub struct CoderShell {
     ssh: PathBuf,
     credentials: CoderCredentials,
     workspace: CoderWorkspaceRef,
+    forwarding: AgentForwarding,
 }
 
 impl CoderShell {
@@ -171,7 +173,15 @@ impl CoderShell {
             ssh: PathBuf::from("ssh"),
             credentials,
             workspace,
+            forwarding: AgentForwarding::Off,
         }
+    }
+
+    /// This shell, forwarding the caller's ssh agent to the workspace or not (`#target-key` 1/3):
+    /// `coder ssh --forward-agent` only when it does.
+    pub fn forwarding_agent(mut self, forwarding: AgentForwarding) -> Self {
+        self.forwarding = forwarding;
+        self
     }
 
     /// This shell, streaming its commands through the OpenSSH client `ssh_binary` rather than the
@@ -216,9 +226,12 @@ impl CoderShell {
     /// would arrive as `sh -c`'s separate words rather than its one command string.
     fn command(&self, remote_command: &str) -> tokio::process::Command {
         let mut command = tokio::process::Command::new(&self.coder);
+        command.arg("ssh").arg("--disable-autostart");
+        // `#target-key` 1/3: the operator's agent is forwarded only when the session asked for it.
+        if self.forwarding == AgentForwarding::On {
+            command.arg("--forward-agent");
+        }
         command
-            .arg("ssh")
-            .arg("--disable-autostart")
             .arg(self.workspace.to_string())
             .arg("--")
             .arg("sh")
@@ -381,6 +394,10 @@ impl RemoteShell for CoderShell {
         ShellAddress::new(Self::TRANSPORT, self.workspace.to_string())
     }
 
+    fn agent_forwarding(&self) -> AgentForwarding {
+        self.forwarding
+    }
+
     /// `coder ssh --disable-autostart <workspace> -- sh -c '<command>'`, with
     /// [`Self::URL_VARIABLE`] and [`Self::SESSION_TOKEN_VARIABLE`] set on that child alone. A
     /// `coder` that exits non-zero without having run the command — a workspace that is stopped,
@@ -493,25 +510,31 @@ impl RemoteShell for CoderShell {
         })
     }
 
-    /// `coder ssh --disable-autostart --forward-agent <workspace> -- <command>` (no `-t`:
+    /// `coder ssh --disable-autostart [--forward-agent] <workspace> -- <command>` (no `-t`:
     /// v2.33.5 refuses it, and the CLI gives the command the caller's PTY), the two variables in
-    /// the command's `env`. `--forward-agent` exposes the caller's ssh agent (the transport client
+    /// the command's `env`. `--forward-agent` — only when the session asked for the operator's
+    /// agent (`#target-key` 1/3) — exposes the caller's ssh agent (the transport client
     /// is given the daemon's `SSH_AUTH_SOCK`, see tddy-agent-launch remote_agent_launch.rs
     /// transport_client) as `SSH_AUTH_SOCK` on the workspace so the agent's git over SSH
     /// authenticates with the operator's keys; a `tmux new-session` made by this command takes the
     /// variable from it via tmux's update-environment, while panes of a session that already lives
     /// keep theirs.
     fn interactive(&self, command: &str) -> InteractiveCommand {
+        let mut argv: Vec<OsString> = vec![
+            self.coder.as_os_str().to_os_string(),
+            "ssh".into(),
+            "--disable-autostart".into(),
+        ];
+        if self.forwarding == AgentForwarding::On {
+            argv.push("--forward-agent".into());
+        }
+        argv.extend([
+            self.workspace.to_string().into(),
+            "--".into(),
+            command.into(),
+        ]);
         InteractiveCommand {
-            argv: vec![
-                self.coder.as_os_str().to_os_string(),
-                "ssh".into(),
-                "--disable-autostart".into(),
-                "--forward-agent".into(),
-                self.workspace.to_string().into(),
-                "--".into(),
-                command.into(),
-            ],
+            argv,
             env: self.credential_env(),
             exit: InteractiveExit::ReportedLast {
                 client_code: Self::FAILED_COMMAND_EXIT_CODE,

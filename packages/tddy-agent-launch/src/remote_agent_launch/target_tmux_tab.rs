@@ -118,6 +118,36 @@ fn target_tmux_clipboard_fragment(name: &str) -> String {
     )
 }
 
+/// Where a tmux session `tmux_session` on a target finds the operator's **forwarded** ssh agent,
+/// as a word for the target's shell to expand: `"$HOME/.ssh/tddy-agent-<tmux session>.sock"`
+/// (`#target-key` 1/3).
+///
+/// One link per tmux session. A forwarded socket belongs to one connection, and two forwarding
+/// sessions on one target, from two operators' machines, must not repoint each other.
+pub fn forwarded_agent_link(tmux_session: &str) -> String {
+    format!("\"$HOME/.ssh/tddy-agent-{tmux_session}.sock\"")
+}
+
+/// `command` (a tmux command that creates or attaches to `tmux_session`), first pointing
+/// [`forwarded_agent_link`] at the socket this connection forwards and exporting it as
+/// `SSH_AUTH_SOCK`:
+///
+/// ```text
+/// mkdir -p "$HOME/.ssh" && ln -sfn "$SSH_AUTH_SOCK" <link>; SSH_AUTH_SOCK=<link>; export SSH_AUTH_SOCK; <command>
+/// ```
+///
+/// The pane takes the link through tmux's `update-environment` when the session is created, and
+/// each later attach repoints the link at that connection's live socket. So a session whose first
+/// connection dropped regains the agent on the next attach. Applied only to a shell that forwards
+/// ([`tddy_remote_shell::RemoteShell::agent_forwarding`]).
+pub fn with_forwarded_agent_link(tmux_session: &str, command: &str) -> String {
+    let link = forwarded_agent_link(tmux_session);
+    format!(
+        "mkdir -p \"$HOME/.ssh\" && ln -sfn \"$SSH_AUTH_SOCK\" {link}; \
+         SSH_AUTH_SOCK={link}; export SSH_AUTH_SOCK; {command}"
+    )
+}
+
 /// The command an agent tab runs in tmux on a target: the session `name` created detached running
 /// `inner` (an already-quoted shell command), clipboard forwarding enabled on it, then the tab
 /// attached to it — in `worktree`, through the target's login shell. A session already living is

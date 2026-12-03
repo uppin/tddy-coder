@@ -102,7 +102,7 @@ pub(crate) fn shell_for_session_target(
     credentials: &dyn tddy_host_service::coder_workspaces::CoderCredentialSource,
 ) -> Result<Arc<dyn tddy_remote_shell::RemoteShell>, Status> {
     use crate::coder_target::CoderTargetError;
-    match target {
+    let shell = match target {
         tddy_core::SessionTarget::Ssh { .. } => {
             crate::remote_agent_launch::shell_for_target(target)
                 .map_err(|e| Status::invalid_argument(e.to_string()))
@@ -117,5 +117,12 @@ pub(crate) fn shell_for_session_target(
                 }
             })
         }
+    }?;
+    if shell.agent_forwarding() == tddy_remote_shell::AgentForwarding::On {
+        // A forwarded agent is the connection's own `SSH_AUTH_SOCK`; pinning would hide it.
+        return Ok(shell);
     }
+    // The session uses the target's own agent: every command finds it at the stable link the key
+    // check keeps pointed at it (`#target-key` 1/3).
+    Ok(Arc::new(tddy_remote_shell::PinnedAgentShell::new(shell)))
 }

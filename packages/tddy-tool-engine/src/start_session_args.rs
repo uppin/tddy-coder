@@ -58,6 +58,11 @@ pub struct StartSessionArgs {
     /// `DescribeSessionStartOptions.derived_hosts`, resolved on the daemon for the caller into the
     /// host's parent and target (`#remote-shell` 11/11). Empty runs the agent on the host itself.
     pub target: String,
+    /// Forward the calling operator's ssh agent to `target` instead of using the target's own
+    /// agent (`#target-key` 1/3). Off by default: the session's git over SSH then needs no agent of
+    /// this machine, and the start is refused, naming the fix, when the target's key could not
+    /// work on its own. Only with a `target`.
+    pub forward_ssh_agent: bool,
     pub semantic_index: bool,
     pub run_in_tmux: bool,
     pub specialized_agents: Vec<String>,
@@ -286,6 +291,7 @@ impl StartSessionArgs {
             effort: self.effort,
             display_name: self.display_name,
             with_work_queue: self.with_work_queue,
+            forward_ssh_agent: self.forward_ssh_agent,
             ..Default::default()
         }
     }

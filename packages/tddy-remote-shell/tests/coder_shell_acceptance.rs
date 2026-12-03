@@ -17,8 +17,8 @@ use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
 use pretty_assertions::assert_eq;
 use tddy_remote_shell::contract::assert_behaves_like_a_remote_shell;
 use tddy_remote_shell::{
-    CoderShell, CoderWorkspaceRef, ExecOutput, ExecRequest, FileMode, InteractiveCommand,
-    InteractiveExit, RemoteShell, RemoteShellError, ShellAddress,
+    AgentForwarding, CoderShell, CoderWorkspaceRef, ExecOutput, ExecRequest, FileMode,
+    InteractiveCommand, InteractiveExit, RemoteShell, RemoteShellError, ShellAddress,
 };
 
 use ssh_support::an_ssh_that_connects_through_its_proxy_and_runs_commands_here;
@@ -177,13 +177,12 @@ fn the_interactive_command_opens_a_terminal_on_the_workspace() {
     // Then it is coder's ssh, the workspace never started, and the command as one argument after
     // `--` — an argv a local PTY can run, given the deployment and the token. No `-t`: coder
     // v2.33.5 has no such flag, and gives the command a terminal of its own when its stdin is one.
-    // The daemon's ssh agent is forwarded, so the agent's git reaches GitHub over SSH with the
-    // operator's keys (`SSH_AUTH_SOCK` is set on the workspace)
+    // The daemon's ssh agent is not forwarded: the agent's git uses the workspace's own agent, so
+    // it keeps working once this machine sleeps (`#target-key` 1/3)
     let argv: Vec<OsString> = [
         "coder",
         "ssh",
         "--disable-autostart",
-        "--forward-agent",
         "ada/devbox.main",
         "--",
         "cd '/home/dev/repo' && exec claude --resume",
@@ -209,6 +208,36 @@ fn the_interactive_command_opens_a_terminal_on_the_workspace() {
             },
         }
     );
+}
+
+#[test]
+fn the_interactive_command_forwards_the_agent_when_opted_in() {
+    // Given a shell on a workspace whose session asked for the operator's ssh agent
+    let shell =
+        CoderShell::new(the_credentials(), adas_devbox()).forwarding_agent(AgentForwarding::On);
+
+    // When the interactive command for an agent is asked for
+    let interactive = shell.interactive("exec claude");
+
+    // Then coder's ssh forwards the agent, before the workspace is named
+    let words: Vec<String> = interactive
+        .argv
+        .iter()
+        .map(|word| word.to_string_lossy().into_owned())
+        .collect();
+    assert_eq!(
+        words,
+        [
+            "coder",
+            "ssh",
+            "--disable-autostart",
+            "--forward-agent",
+            "ada/devbox.main",
+            "--",
+            "exec claude",
+        ]
+    );
+    assert_eq!(shell.agent_forwarding(), AgentForwarding::On);
 }
 
 #[tokio::test]

@@ -23,10 +23,12 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 
+mod agent_forwarding;
 mod child;
 mod coder;
 mod error;
 mod local;
+mod pinned_agent;
 mod recorded;
 mod redact;
 mod ssh;
@@ -37,9 +39,11 @@ pub mod contract;
 #[cfg(feature = "test-support")]
 mod in_memory;
 
+pub use agent_forwarding::AgentForwarding;
 pub use coder::{CoderCredentials, CoderShell, CoderWorkspaceRef};
 pub use error::RemoteShellError;
 pub use local::LocalShell;
+pub use pinned_agent::{command_with_pinned_agent, PinnedAgentShell, TDDY_AGENT_LINK};
 pub use recorded::{
     RecordedShell, RemoteCallId, RemoteCallOutcome, RemoteCallReport, RemoteCallSink,
     RemoteCallStart,
@@ -259,6 +263,13 @@ pub trait ExecObserver: Send + Sync {
 pub trait RemoteShell: Send + Sync {
     /// Which target this shell reaches.
     fn address(&self) -> ShellAddress;
+
+    /// Whether this shell's connection forwards the caller's ssh agent to the target
+    /// (`#target-key` 1/3). Off unless a transport was built to forward it; a decorator reports
+    /// its inner shell's.
+    fn agent_forwarding(&self) -> AgentForwarding {
+        AgentForwarding::Off
+    }
 
     /// Run `request.command` to completion. A command that ran is `Ok` whatever its exit status;
     /// `Err` says the target was not reached, the deadline passed, or nothing could be started.

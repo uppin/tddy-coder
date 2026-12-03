@@ -937,6 +937,14 @@ message StartSessionRequest {
   // `#workqueue` 5/14: start this session with an empty work queue it owns. An orchestrator start gets
   // one without asking (the only role-aware rule of the work queue).
   bool with_work_queue = 51;
+  // `#target-key` 1/3: forward the caller's ssh agent to the `target` for this session, instead of
+  // the target's own agent. Off by default: a forwarded agent lives only as long as the one
+  // connection that carries it, so a tmux session on the target loses git over SSH once this
+  // machine sleeps. When off, the start checks the target first: the key git will use there has no
+  // passphrase or is already in an agent on the target, or the start fails FAILED_PRECONDITION
+  // naming the target, the key and the fix. When on, that check is skipped. Saved with the
+  // session's target and used again on resume. Refused with INVALID_ARGUMENT without a `target`.
+  bool forward_ssh_agent = 52;
   reserved 19, 20, 21, 22, 23;
 }
 

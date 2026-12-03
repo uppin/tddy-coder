@@ -17,6 +17,7 @@
     "dangerously_skip_permissions",
     "display_name",
     "effort",
+    "forward_ssh_agent",
     "initial_prompt",
     "managed_codebase",
     "model",

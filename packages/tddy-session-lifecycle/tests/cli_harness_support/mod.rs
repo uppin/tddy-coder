@@ -6,7 +6,12 @@
 //! [`coding_agents_over`]): a CLI harness session is launched from its agent's spec, so a session
 //! type the host has no agent for is refused.
 //!
-//! Every item here is used by both suites, so neither test binary carries dead code.
+//! Every item here is used by at least one suite that declares this module; a suite that uses a
+//! subset compiles the rest as dead code, allowed at the module.
+
+// A suite that registers projects without a git URL, or with one, uses the other of the two
+// registration helpers; the rest of the module is every suite's.
+#![allow(dead_code)]
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -153,9 +158,20 @@ pub fn create_test_repo_with_origin(dir: &Path) {
 
 /// A projects registry in `projects_dir` naming `repo_path` as project `project_id`.
 pub fn register_project(projects_dir: &Path, repo_path: &Path, project_id: &str) {
+    register_project_with_git_url(projects_dir, repo_path, project_id, "");
+}
+
+/// [`register_project`], for a project whose remote is `git_url` — the URL a start's git reaches,
+/// and what a target's key is asked about (`#target-key` 1/3).
+pub fn register_project_with_git_url(
+    projects_dir: &Path,
+    repo_path: &Path,
+    project_id: &str,
+    git_url: &str,
+) {
     std::fs::create_dir_all(projects_dir).unwrap();
     let yaml = format!(
-        "projects:\n  - project_id: {project_id}\n    name: {project_id}\n    git_url: \"\"\n    main_repo_path: {}\n",
+        "projects:\n  - project_id: {project_id}\n    name: {project_id}\n    git_url: \"{git_url}\"\n    main_repo_path: {}\n",
         repo_path.to_str().unwrap()
     );
     std::fs::write(projects_dir.join("projects.yaml"), yaml).unwrap();

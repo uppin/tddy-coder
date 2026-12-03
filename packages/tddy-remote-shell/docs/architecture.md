@@ -64,6 +64,19 @@ unloaded key is a hard failure, never a prompt, and a connection cannot hang. Op
 255 is `Unreachable`; a command past its deadline is stopped and reported `TimedOut`.
 `interactive` is `ssh -tt <options> -- <alias> <command>`.
 
+## Agent forwarding is the shell's own choice
+
+`AgentForwarding` is `Off` unless a session asks for the caller's agent (`SshShell::
+forwarding_agent` / `CoderShell::forwarding_agent`, `RemoteShell::agent_forwarding()`,
+delegated by `RecordedShell`). An `Off` ssh connection runs `-o ForwardAgent=no` — an explicit
+answer on every connection, so the caller's `~/.ssh/config` never forwards behind the session's
+back — and an `Off` Coder connection passes no `--forward-agent`. A shell that does not forward
+can be wrapped in `PinnedAgentShell::new(inner)`: every command it runs — one-shot, streamed and
+interactive — is prefixed `SSH_AUTH_SOCK="$HOME/.ssh/tddy-agent.sock"; export SSH_AUTH_SOCK;`
+(`command_with_pinned_agent`, `TDDY_AGENT_LINK`), so the session finds the target's own agent at
+one stable path whatever its real socket is, and a tmux pane keeps working when that path is
+repointed. Its address and forwarding choice are its inner shell's.
+
 ## The Coder transport
 
 `CoderShell::new(credentials, workspace)` / `through(coder_binary, …)` runs the host's

@@ -90,6 +90,7 @@ pub mod svc_start_session_core;
 pub mod tab_jail_agent;
 pub mod tab_jail_launch;
 pub mod tab_target_shell;
+pub mod target_git_key;
 pub mod target_shells;
 mod target_start_agent;
 pub mod target_trust;

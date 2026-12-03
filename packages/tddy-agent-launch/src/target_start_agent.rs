@@ -15,7 +15,7 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use tddy_remote_shell::RemoteShell;
+use tddy_remote_shell::{ExecRequest, RemoteShell};
 use tddy_rpc::Status;
 use tddy_service::proto::session::StartSessionRequest;
 
@@ -77,6 +77,93 @@ pub(crate) async fn require_tmux_on_the_target(shell: &dyn RemoteShell) -> Resul
     crate::remote_agent_launch::probe_tmux_on_target(shell, Path::new("."))
         .await
         .map_err(|e| tab_launch_status(&e))
+}
+
+/// Ask the target `shell` reaches whether its git can reach `git_url` without the operator's
+/// machine ([`crate::target_git_key::check_git_key_on_the_target`]), for a start or resume that
+/// does not forward the operator's agent (`#target-key` 1/3). A session whose shell forwards the
+/// agent chose to depend on this machine: it is not asked, and nothing runs on the target.
+///
+/// `FAILED_PRECONDITION` naming the target, the key and the fix for a key that would need the
+/// operator's machine; `UNAVAILABLE` for a target that cannot be reached.
+pub(crate) async fn require_the_git_key_on_the_target(
+    shell: &dyn RemoteShell,
+    git_url: &str,
+) -> Result<(), Status> {
+    if shell.agent_forwarding() == tddy_remote_shell::AgentForwarding::On {
+        // The session chose to depend on the machine it starts from: nothing runs on the target.
+        return Ok(());
+    }
+    crate::target_git_key::check_git_key_on_the_target(shell, git_url)
+        .await
+        .map(|_key| ())
+        .map_err(|failure| failure.status())
+}
+
+/// The git URL a target start's git reaches: the registered project's `git_url`, or for a start on
+/// a `repo_path`, that repo's `origin` read on the target. `None` — nothing for git over SSH to
+/// reach, so no key is asked about — when the start names neither a registered project nor a repo
+/// with an `origin`: a project that is not registered refuses the start at its worktree step, and
+/// a repo without an `origin` has no remote for git to reach.
+pub(crate) async fn the_git_url_of_a_target_start(
+    tddy_data_dir: &Path,
+    req: &StartSessionRequest,
+    os_user: &str,
+    shell: &dyn RemoteShell,
+) -> Option<String> {
+    let repo_path = req.repo_path.trim();
+    if !repo_path.is_empty() {
+        return the_origin_of_the_repo_on_the_target(shell, repo_path).await;
+    }
+    let project_id = req.project_id.trim();
+    if project_id.is_empty() {
+        return None;
+    }
+    tddy_session_split::service_util::find_registered_project(tddy_data_dir, os_user, project_id)
+        .ok()
+        .map(|(_, project)| project.git_url)
+}
+
+/// The `origin` of the repo at `repo_path` on the target `shell` reaches: `None` when it names
+/// none — a repo with no `origin` has no remote for git over SSH to reach there.
+pub(crate) async fn the_origin_of_the_repo_on_the_target(
+    shell: &dyn RemoteShell,
+    repo_path: &str,
+) -> Option<String> {
+    let output = shell
+        .exec(ExecRequest::new(
+            crate::remote_agent_launch::target_login_run(&format!(
+                "git -C {} remote get-url origin",
+                tddy_core::ssh_exec::shell_single_quote(repo_path)
+            )),
+        ))
+        .await
+        .ok()?;
+    if output.status != 0 {
+        return None;
+    }
+    let url = String::from_utf8_lossy(&output.stdout).trim().to_string();
+    (!url.is_empty()).then_some(url)
+}
+
+/// The resumed target session's git key, asked before anything is re-wired (`#target-key` 1/3):
+/// the worktree's `origin`, read on the target, and the key checked there. A session that forwards
+/// the operator's agent is not asked; a session with no target, a worktree that names no `origin`,
+/// and a worktree that is gone — the origin read fails — have nothing for git over SSH to reach.
+pub(crate) async fn require_the_resumed_git_key_on_the_target(
+    target_shell: Option<&dyn RemoteShell>,
+    repo_path: Option<&str>,
+) -> Result<(), Status> {
+    let Some(shell) = target_shell else {
+        return Ok(());
+    };
+    let Some(repo_path) = repo_path.map(str::trim).filter(|path| !path.is_empty()) else {
+        return Ok(());
+    };
+    let Some(git_url) = the_origin_of_the_repo_on_the_target(shell, repo_path).await else {
+        return Ok(());
+    };
+    require_the_git_key_on_the_target(shell, &git_url).await
 }
 
 impl LaunchSessions {

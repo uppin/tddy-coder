@@ -30,12 +30,14 @@ impl std::error::Error for TargetError {}
 /// through the `ssh` on the daemon's `PATH`.
 pub fn shell_for_target(target: &SessionTarget) -> Result<Arc<dyn RemoteShell>, TargetError> {
     match target {
-        SessionTarget::Ssh { config_host } => {
+        SessionTarget::Ssh { config_host, .. } => {
             let config_host = config_host.trim();
             if config_host.is_empty() {
                 return Err(TargetError::NoSshHost);
             }
-            Ok(Arc::new(SshShell::new(config_host)))
+            Ok(Arc::new(SshShell::new(config_host).forwarding_agent(
+                tddy_remote_shell::AgentForwarding::from_flag(target.forwards_agent()),
+            )))
         }
         // A Coder target needs the caller's account, which this function is not given: the
         // launch resolves it through `coder_target::shell_for_coder_target`.
@@ -48,7 +50,7 @@ pub fn shell_for_target(target: &SessionTarget) -> Result<Arc<dyn RemoteShell>, 
 /// The `Host` alias an ssh `target` names; `None` for no target.
 pub(crate) fn target_config_host(target: Option<&SessionTarget>) -> Option<&str> {
     match target {
-        Some(SessionTarget::Ssh { config_host }) => {
+        Some(SessionTarget::Ssh { config_host, .. }) => {
             Some(config_host.trim()).filter(|host| !host.is_empty())
         }
         Some(SessionTarget::Coder { .. }) | None => None,
@@ -92,7 +94,7 @@ pub fn session_target_of_proto(
 /// The proto target a `.session.yaml` [`SessionTarget`] lists as.
 pub fn proto_of_session_target(target: &SessionTarget) -> ProtoSessionTarget {
     match target {
-        SessionTarget::Ssh { config_host } => ProtoSessionTarget {
+        SessionTarget::Ssh { config_host, .. } => ProtoSessionTarget {
             kind: Some(ProtoTargetKind::Ssh(SshTarget {
                 config_host: config_host.clone(),
             })),
@@ -102,6 +104,7 @@ pub fn proto_of_session_target(target: &SessionTarget) -> ProtoSessionTarget {
             owner,
             workspace,
             agent,
+            ..
         } => ProtoSessionTarget {
             kind: Some(ProtoTargetKind::Coder(
                 tddy_service::proto::session::CoderTarget {

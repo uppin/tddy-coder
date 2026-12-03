@@ -10,7 +10,8 @@ use tddy_service::proto::session::{GithubSource, StartSessionRequest};
 use crate::spec_launch::HostCodingAgents;
 use crate::start_request_checks::{
     forwarded_start_request, record_requested_github_source, refuse_a_conflicting_tmux_run_start,
-    refuse_a_tool_path_the_daemon_does_not_allow, refuse_an_orchestrated_tool_start,
+    refuse_a_target_combination, refuse_a_tool_path_the_daemon_does_not_allow,
+    refuse_an_orchestrated_tool_start,
 };
 
 /// The built-in coding agents and session types, on a host whose binaries are never resolved.
@@ -415,4 +416,28 @@ mod effort {
             ))
         );
     }
+}
+
+/// `#target-key` 1/3: forwarding the operator's ssh agent is a choice about how a target is
+/// reached, so a start without a target that asks for it is a mistake, not a no-op.
+#[test]
+fn forwarding_the_agent_without_a_target_is_refused_naming_the_field() {
+    // Given a start on this host that asks to forward the operator's agent
+    let req = StartSessionRequest {
+        session_token: "session-token-for-ada".to_string(),
+        project_id: PROJECT_ID.to_string(),
+        forward_ssh_agent: true,
+        ..Default::default()
+    };
+
+    // When
+    let refused = refuse_a_target_combination(&req).expect_err("the start is refused");
+
+    // Then
+    assert_eq!(refused.code(), tddy_rpc::Code::InvalidArgument);
+    assert!(
+        refused.message().contains("forward_ssh_agent") && refused.message().contains("target"),
+        "{}",
+        refused.message()
+    );
 }
