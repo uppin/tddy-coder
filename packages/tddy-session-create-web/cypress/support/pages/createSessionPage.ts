@@ -303,6 +303,14 @@ export const createSessionPage = {
       ...options,
     }),
 
+  /** "Forward my SSH agent" — offered for a derived host only (`#target-key` 2/3). */
+  forwardSshAgentToggle: (options?: Parameters<typeof cy.get>[1]) =>
+    byTestId(TEST_IDS.createSessionForwardSshAgent, { timeout: 5000, ...options }),
+
+  /** The warning shown while "Forward my SSH agent" is ticked. */
+  forwardSshAgentWarning: (options?: Parameters<typeof cy.get>[1]) =>
+    byTestId(TEST_IDS.createSessionForwardSshAgentWarning, options),
+
   /** The "Sandbox" checkbox — jails the agent; resolves a worktree on the session's own daemon. */
   sandboxToggle: (options?: Parameters<typeof cy.get>[1]) =>
     byTestId(TEST_IDS.createSessionSandboxToggle, { timeout: 5000, ...options }),

@@ -14,6 +14,8 @@
  * Changeset: docs/dev/1-WIP/2026-10-25-start-parity-start-tool.md
  */
 
+import { create } from "@bufbuild/protobuf";
+import { SessionTargetSchema } from "tddy-client-web/gen/session_pb";
 import type { SessionAttachmentInit } from "../../src/hooks/useSessionAttachments";
 import {
   buildStartSessionRequest,
@@ -83,7 +85,17 @@ const A_HOST_DOCUMENT: SessionAttachmentInit = {
   },
 } as SessionAttachmentInit;
 
-/** The request keys the form sends, over every session type and both codebase placements. */
+/** A start placed on a derived host: the daemon's own placement options off, the target set. */
+const ON_A_DERIVED_HOST: Partial<CreateSessionFormValues> = {
+  isSplitCodebase: false,
+  sandboxedCodebase: false,
+  sandbox: false,
+  managedCodebase: false,
+  codebaseDaemonInstanceId: "",
+  target: create(SessionTargetSchema, { kind: { case: "ssh", value: { configHost: "buildbox" } } }),
+};
+
+/** The request keys the form sends, over every session type and every placement. */
 function everyKeyTheFormSends(): Set<string> {
   const keys = new Set<string>();
   for (const sessionType of SESSION_TYPES) {
@@ -91,6 +103,8 @@ function everyKeyTheFormSends(): Set<string> {
       { isSplitCodebase: false, sandboxedCodebase: false, codebaseDaemonInstanceId: "" },
       { isSplitCodebase: true, sandboxedCodebase: false, codebaseDaemonInstanceId: "host-b" },
       { isSplitCodebase: false, sandboxedCodebase: true, sandbox: false, managedCodebase: false },
+      // A derived host's start, forwarding the operator's agent to it (`#target-key` 2/3).
+      { ...ON_A_DERIVED_HOST, forwardSshAgent: true },
     ]) {
       const request = buildStartSessionRequest(
         aFormWithEveryOptionSet(sessionType, placement),

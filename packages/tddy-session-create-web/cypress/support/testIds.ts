@@ -80,6 +80,13 @@ export const TEST_IDS = {
   /** "Run the agent in tmux" checkbox (every CLI harness type): sets `StartSessionRequest.run_in_tmux`.
    * Disabled while the sandbox toggle is on — the two are refused together by the daemon. */
   createSessionTmuxToggle: "create-session-tmux-toggle",
+  /**
+   * "Forward my SSH agent" — offered for a derived host only; sets `StartSessionRequest.forward_ssh_agent`
+   * together with its `target` (`#target-key` 2/3). Unchecked every time.
+   */
+  createSessionForwardSshAgent: "create-session-forward-ssh-agent",
+  /** The warning shown while "Forward my SSH agent" is ticked: git stops when this computer sleeps. */
+  createSessionForwardSshAgentWarning: "create-session-forward-ssh-agent-warning",
   /** "Sandboxed codebase" checkbox — jails this session's own checkout and runs the agent beside
    * it, unconfined, with its native filesystem and shell tools withdrawn. The inverted placement of
    * docs/ft/coder/sandboxed-codebase-mode.md, served by the daemon. Mutually exclusive with the

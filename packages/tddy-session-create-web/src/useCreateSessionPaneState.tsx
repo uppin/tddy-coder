@@ -46,6 +46,7 @@ import { BranchConflictDialog } from "./BranchConflictDialog";
 import { StartPassphrasePrompt } from "./StartPassphrasePrompt";
 import { useCreateSessionOrchestrator } from "./useCreateSessionOrchestrator";
 import { useDerivedHostSelection } from "./useDerivedHostSelection";
+import { useForwardSshAgentToggle } from "./CreateSessionForwardAgentToggle";
 import { useStartingHost } from "./useStartingHost";
 import { CreateSessionLaunchFields } from "./CreateSessionLaunchFields";
 import { useOpenOnMainSessionType } from "./useOpenOnMainSessionType";
@@ -236,6 +237,11 @@ export function useCreateSessionPaneState(props: CreateSessionPaneProps) {
     agentHostInstanceId,
   });
 
+  // The forwarding choice rides on the target: offered only for a derived host, and cleared
+  // whenever the target changes (`#target-key` 2/3). `forwardSshAgentToggle` is `null` for a start
+  // on the daemon's own host, which forwards nothing.
+  const { forwardSshAgent, forwardSshAgentToggle } = useForwardSshAgentToggle(sessionTarget);
+
   const {
     model,
     setModel,
@@ -330,6 +336,7 @@ export function useCreateSessionPaneState(props: CreateSessionPaneProps) {
     selectedBranchToWorkOn,
     daemonInstanceId: sessionDaemonInstanceId,
     target: sessionTarget,
+    forwardSshAgent,
     sessionType,
     sessionLaunch,
     cliFeatures: cliAgentFeaturesOf(sessionAgent, providerHarness !== null),
@@ -419,6 +426,7 @@ export function useCreateSessionPaneState(props: CreateSessionPaneProps) {
     dangerouslySkipPermissions,
     displayName,
     effortField,
+    forwardSshAgentToggle,
     error,
     handleSubmit,
     hostsAdvertised,

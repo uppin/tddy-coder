@@ -12,6 +12,8 @@
  * Changeset: docs/dev/1-WIP/2026-09-18-sandboxed-codebase-mode-from-the-web.md
  */
 
+import { create } from "@bufbuild/protobuf";
+import { SessionTargetSchema } from "tddy-client-web/gen/session_pb";
 import type { SessionAttachmentInit } from "../../src/hooks/useSessionAttachments";
 import {
   buildStartSessionRequest,
@@ -400,5 +402,23 @@ describe("create session request builder", () => {
     // Then it is sent empty — the daemon refuses a name on a tddy_coder launch, whose tddy-coder
     // writes the session's record itself
     expect(request.displayName ?? "").to.equal("");
+  });
+
+  it("sends forwardSshAgent only together with a target", () => {
+    // Given the same ticked choice, once with a derived host's target and once without one —
+    // a tick left over from a derived host the operator moved away from
+    const onBuildbox = aFormWith({
+      target: create(SessionTargetSchema, { kind: { case: "ssh", value: { configHost: "buildbox" } } }),
+      forwardSshAgent: true,
+    });
+    const onThisHost = aFormWith({ forwardSshAgent: true });
+
+    // When each request is built
+    const toBuildbox = buildStartSessionRequest(onBuildbox, null, []);
+    const toThisHost = buildStartSessionRequest(onThisHost, null, []);
+
+    // Then only the target start forwards — the daemon refuses forwarding without a target
+    expect(toBuildbox.forwardSshAgent).to.equal(true);
+    expect(toThisHost.forwardSshAgent ?? false).to.equal(false);
   });
 });
