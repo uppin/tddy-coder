@@ -20,7 +20,6 @@ use serde_json::{json, Value};
 use crate::catalog::ToolDef;
 use crate::project_home_tools::{tool_def, TARGET_DAEMON_INSTANCE_ID};
 use crate::work_queue_tools::args::StackToolArgs;
-
 pub const WORK_GROUP_CREATE: &str = "work_group_create";
 pub const WORK_GROUP_ADD_MEMBER: &str = "work_group_add_member";
 pub const WORK_GROUP_REMOVE_MEMBER: &str = "work_group_remove_member";
@@ -106,9 +105,111 @@ pub(crate) fn work_group_op_of(
     tool_name: &str,
     args: &StackToolArgs,
 ) -> Result<WorkGroupOp, String> {
-    let _ = (tool_name, args);
-    // TODO(group-model): implement
-    unimplemented!("work_group_op_of")
+    let exactly_one = |tool_name: &str| {
+        format!("{tool_name}: name exactly one of item_id, pull_number and stack_number")
+    };
+    match tool_name {
+        WORK_GROUP_CREATE => {
+            let title = match (&args.item_id, &args.title) {
+                (Some(_), _) => String::new(),
+                (None, Some(title)) => title.clone(),
+                (None, None) => {
+                    return Err(format!(
+                        "{tool_name}: a new group needs a title — name item_id to turn an \
+                         existing item into the group instead of naming a title"
+                    ))
+                }
+            };
+            Ok(WorkGroupOp::Create {
+                title,
+                description: args.description.clone().unwrap_or_default(),
+                item_id: args.item_id.clone(),
+                stack_numbers: args.stack_numbers.clone(),
+                pull_numbers: args.pull_numbers.clone(),
+            })
+        }
+        WORK_GROUP_ADD_MEMBER => {
+            let member = member_source_of(tool_name, args, &exactly_one)?;
+            Ok(WorkGroupOp::AddMember {
+                group_id: required(tool_name, args.group_id.clone(), "group_id")?,
+                member,
+                into: slot_of(tool_name, args.into.as_ref())?.unwrap_or(GroupSlot::Free),
+                position: args.position,
+            })
+        }
+        WORK_GROUP_REMOVE_MEMBER => Ok(WorkGroupOp::RemoveMember {
+            group_id: required(tool_name, args.group_id.clone(), "group_id")?,
+            item_id: required(tool_name, args.item_id.clone(), "item_id")?,
+        }),
+        WORK_GROUP_MOVE_MEMBER => Ok(WorkGroupOp::MoveMember {
+            group_id: required(tool_name, args.group_id.clone(), "group_id")?,
+            item_id: required(tool_name, args.item_id.clone(), "item_id")?,
+            into: slot_of(tool_name, args.into.as_ref())?.ok_or_else(|| {
+                format!("{tool_name}: into is \"free\", \"new_stack\" or a stack index")
+            })?,
+            position: args.position,
+        }),
+        WORK_GROUP_STATUS => Ok(WorkGroupOp::Status {
+            group_id: required(tool_name, args.group_id.clone(), "group_id")?,
+        }),
+        other => Err(format!("{other} is not a work item group tool")),
+    }
+}
+
+/// `value`, or the refusal naming the argument `tool_name` requires.
+fn required<T>(tool_name: &str, value: Option<T>, argument: &str) -> Result<T, String> {
+    value.ok_or_else(|| format!("{tool_name}: invalid arguments: missing field `{argument}`"))
+}
+
+/// What a member is named by: exactly one of `item_id`, `pull_number` and `stack_number`.
+fn member_source_of(
+    tool_name: &str,
+    args: &StackToolArgs,
+    exactly_one: &impl Fn(&str) -> String,
+) -> Result<MemberSource, String> {
+    let named = [
+        args.item_id.is_some(),
+        args.pull_number.is_some(),
+        args.stack_number.is_some(),
+    ];
+    if named.into_iter().filter(|named| *named).count() != 1 {
+        return Err(exactly_one(tool_name));
+    }
+    if let Some(item_id) = &args.item_id {
+        return Ok(MemberSource::Item(item_id.clone()));
+    }
+    if let Some(pull_number) = args.pull_number {
+        return Ok(MemberSource::Pull(pull_number));
+    }
+    Ok(MemberSource::Stack(
+        args.stack_number.expect("exactly one source is named"),
+    ))
+}
+
+/// The slot `into` names: `"free"`, `"new_stack"` or a stack index; `None` when the tool named
+/// none (only `work_group_add_member` takes that, as the free list).
+fn slot_of(tool_name: &str, into: Option<&serde_json::Value>) -> Result<Option<GroupSlot>, String> {
+    let Some(value) = into else {
+        return Ok(None);
+    };
+    match value {
+        serde_json::Value::String(word) if word == "free" => Ok(Some(GroupSlot::Free)),
+        serde_json::Value::String(word) if word == "new_stack" => Ok(Some(GroupSlot::NewStack)),
+        serde_json::Value::Number(number) => {
+            let index = number.as_u64().ok_or_else(|| {
+                format!("{tool_name}: into is \"free\", \"new_stack\" or a stack index")
+            })?;
+            usize::try_from(index)
+                .ok()
+                .map(|index| Some(GroupSlot::Stack(index)))
+                .ok_or_else(|| {
+                    format!("{tool_name}: into is \"free\", \"new_stack\" or a stack index")
+                })
+        }
+        _ => Err(format!(
+            "{tool_name}: into is \"free\", \"new_stack\" or a stack index"
+        )),
+    }
 }
 
 /// The five tools' definitions. Every one takes the optional queue and host.

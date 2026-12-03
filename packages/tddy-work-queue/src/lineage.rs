@@ -193,8 +193,16 @@ pub fn set_dependencies(
     if let Some(unknown) = needs.iter().find(|need| queue.node(need).is_none()) {
         return Err(LineageError::NoSuchItem(unknown.clone()));
     }
-    // TODO(group-model): implement — refuse a group as the item or among its needs
-    // (`LineageError::Group`).
+    // `#pr-groups` 1/5: the members are the units — a group carries no needs and is never one.
+    if queue.node(item_id).is_some_and(|item| item.is_group()) {
+        return Err(LineageError::Group(item_id.to_string()));
+    }
+    if let Some(group) = needs
+        .iter()
+        .find(|need| queue.node(need).is_some_and(|item| item.is_group()))
+    {
+        return Err(LineageError::Group(group.clone()));
+    }
     let mut seen = BTreeSet::new();
     let needs: Vec<String> = needs
         .into_iter()

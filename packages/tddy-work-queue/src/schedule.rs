@@ -278,8 +278,14 @@ pub fn arm(
     if queue.node(item_id).is_none() {
         return Err(ScheduleError::NoSuchItem(item_id.to_string()));
     }
-    // TODO(group-model): implement — a group is refused here (`ScheduleError::Group`); callers arm
-    // a group through `arm_group`.
+    // `#pr-groups` 1/5: a group is armed through `arm_group`, never as one item.
+    if queue.node(item_id).is_some_and(|item| item.is_group()) {
+        let members = crate::item_ops::groups::members_in_order(queue, item_id).unwrap_or_default();
+        return Err(ScheduleError::Group {
+            group_id: item_id.to_string(),
+            members,
+        });
+    }
     let schedule = Schedule {
         item_id: item_id.to_string(),
         kind,
@@ -342,9 +348,27 @@ pub fn arm_group(
     armed_at: &str,
     armed_by: &str,
 ) -> Result<Vec<Schedule>, ScheduleError> {
-    let _ = (queue, group_id, kind, has_open_pr, armed_at, armed_by);
-    // TODO(group-model): implement
-    unimplemented!("arm_group")
+    if queue.node(group_id).is_none() {
+        return Err(ScheduleError::NoSuchItem(group_id.to_string()));
+    }
+    if !queue.node(group_id).is_some_and(|item| item.is_group()) {
+        return arm(queue, group_id, kind, armed_at, armed_by).map(|schedule| vec![schedule]);
+    }
+    let members = crate::item_ops::groups::members_in_order(queue, group_id)
+        .map_err(|_| ScheduleError::NoSuchItem(group_id.to_string()))?;
+    if !matches!(kind, ScheduleKind::Merge { .. }) {
+        return Err(ScheduleError::Group {
+            group_id: group_id.to_string(),
+            members,
+        });
+    }
+    let mut armed = Vec::new();
+    for member in members {
+        if has_open_pr(&member) {
+            armed.push(arm(queue, &member, kind.clone(), armed_at, armed_by)?);
+        }
+    }
+    Ok(armed)
 }
 
 /// One check run as the verdict reads it.

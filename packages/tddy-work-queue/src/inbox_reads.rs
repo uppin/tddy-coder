@@ -152,11 +152,6 @@ pub async fn work_queue_status_view(
             None => PrStatusView::default(),
         });
     }
-    let item_ids: Vec<String> = queue
-        .nodes
-        .iter()
-        .map(|item| item.node_id.clone())
-        .collect();
     // A merged PR — live from the inbox, or as the record stored it — is a met need, not a wait.
     let mut done = crate::waves::merged_items(queue);
     done.extend(
@@ -169,8 +164,12 @@ pub async fn work_queue_status_view(
     );
     // A cycle (refused at write, but a hand-edited record may hold one) leaves every item wave 0 with
     // no binding needs rather than failing the whole status.
-    let derived =
-        crate::waves::queue_waves(&item_ids, &crate::lineage::dependencies_of(queue), &done).ok();
+    let derived = crate::waves::queue_waves(
+        &crate::waves::wave_items(queue),
+        &crate::lineage::dependencies_of(queue),
+        &done,
+    )
+    .ok();
     let mut items = Vec::with_capacity(queue.nodes.len());
     for (item, pr) in queue.nodes.iter().zip(prs) {
         let checks = summaries.iter().find(|s| s.item_id == item.node_id);
@@ -199,16 +198,61 @@ pub async fn work_queue_status_view(
             // Chain health is read by the daemon's stream from the owner's checkout.
             leaks: Vec::new(),
             line: None,
-            // TODO(group-model): implement — a group item's roll-up, folded from its members'
-            // statuses (`crate::group_rollup`).
             group: None,
         });
     }
+    attach_group_rollups(queue, derived.as_ref(), &mut items);
     WorkQueueStatusView {
         items,
         unavailable_reason: String::new(),
         // Filled by the status stream, which evaluates the queue's schedules (`#workqueue` 13/14).
         schedules: Vec::new(),
+    }
+}
+
+/// Fold each group's roll-up (`#pr-groups` 1/5) into its status row: the members' own statuses,
+/// read in this same view, rolled up by `group_rollup`. A group's wave is the highest wave among
+/// its members.
+///
+/// A group whose record names a member the queue no longer holds (a hand-edited record) reads no
+/// roll-up, the way a cycle in the edges reads wave 0 — a corrupt record never fails the whole
+/// status.
+fn attach_group_rollups(
+    queue: &WorkQueue,
+    derived: Option<&crate::waves::QueueWaves>,
+    items: &mut [WorkItemStatus],
+) {
+    for (index, item) in queue.nodes.iter().enumerate() {
+        if !item.is_group() {
+            continue;
+        }
+        let Ok(members) = crate::item_ops::groups::members_in_order(queue, &item.node_id) else {
+            continue;
+        };
+        let facts: Vec<crate::group_rollup::MemberFacts> = members
+            .iter()
+            .filter_map(|member| {
+                let row = queue
+                    .nodes
+                    .iter()
+                    .position(|node| node.node_id == *member)?;
+                Some(crate::group_rollup::member_facts(
+                    &queue.nodes[row],
+                    &items[row],
+                ))
+            })
+            .collect();
+        if let Some(wave) = derived.and_then(|derived| {
+            crate::waves::group_waves(queue, &derived.waves)
+                .into_iter()
+                .find(|(group_id, _)| group_id == &item.node_id)
+                .map(|(_, wave)| wave)
+        }) {
+            items[index].wave = wave;
+        }
+        items[index].group = Some(crate::group_rollup::rollup_view(
+            &crate::group_rollup::rollup(&facts),
+        ));
     }
 }
 

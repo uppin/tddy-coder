@@ -8,7 +8,7 @@
 //! entry per member and reason.
 
 use tddy_core::changeset::WorkItem;
-use tddy_service::proto::work_queue::{GroupRollupView, WorkItemStatus};
+use tddy_service::proto::work_queue::{GroupAttentionView, GroupRollupView, WorkItemStatus};
 
 /// Where one member's PR stands.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -104,23 +104,141 @@ pub struct GroupRollup {
 
 /// Roll `members` (in group order) up into the group's status.
 pub fn rollup(members: &[MemberFacts]) -> GroupRollup {
-    let _ = members;
-    // TODO(group-model): implement
-    unimplemented!("rollup")
+    let checks = members
+        .iter()
+        .fold(CheckCounts::default(), |summed, member| CheckCounts {
+            running: summed.running + member.checks.running,
+            failed: summed.failed + member.checks.failed,
+            succeeded: summed.succeeded + member.checks.succeeded,
+        });
+    let attention = members
+        .iter()
+        .flat_map(|member| {
+            let reasons = [
+                (
+                    AttentionReason::Conflicts,
+                    member.internal_status.as_deref() == Some("has-conflicts"),
+                ),
+                (
+                    AttentionReason::NeedsRepoint,
+                    member.internal_status.as_deref() == Some("needs-repoint"),
+                ),
+                (
+                    AttentionReason::Blocked,
+                    member.internal_status.as_deref() == Some("blocked"),
+                ),
+                (AttentionReason::ChecksFailed, member.checks.failed > 0),
+            ];
+            reasons
+                .into_iter()
+                .filter(|(_, applies)| *applies)
+                .map(move |(reason, _)| MemberAttention {
+                    item_id: member.item_id.clone(),
+                    reason,
+                })
+        })
+        .collect();
+    let phase = if members.is_empty() {
+        RollupPhase::Empty
+    } else if members
+        .iter()
+        .any(|member| member.phase == MemberPhase::Open)
+    {
+        RollupPhase::Open
+    } else if members
+        .iter()
+        .any(|member| member.phase == MemberPhase::Planned)
+    {
+        RollupPhase::Planned
+    } else if members
+        .iter()
+        .all(|member| member.phase == MemberPhase::Merged)
+    {
+        RollupPhase::Merged
+    } else {
+        RollupPhase::Closed
+    };
+    let count_of = |phase: MemberPhase| {
+        u32::try_from(
+            members
+                .iter()
+                .filter(|member| member.phase == phase)
+                .count(),
+        )
+        .expect("a member count fits a u32")
+    };
+    GroupRollup {
+        phase,
+        member_count: u32::try_from(members.len()).expect("a member count fits a u32"),
+        merged: count_of(MemberPhase::Merged),
+        open: count_of(MemberPhase::Open),
+        planned: count_of(MemberPhase::Planned),
+        closed: count_of(MemberPhase::Closed),
+        checks,
+        attention,
+    }
 }
 
 /// What the roll-up reads of `member`, given the status the queue's status view built for it: the
 /// phase from its live PR state (else its recorded `pr_status`, else planned), its internal status
 /// and its check counts.
 pub fn member_facts(member: &WorkItem, status: &WorkItemStatus) -> MemberFacts {
-    let _ = (member, status);
-    // TODO(group-model): implement
-    unimplemented!("member_facts")
+    let live_phase = status
+        .pr
+        .as_ref()
+        .filter(|pr| pr.exists && !pr.state.is_empty())
+        .and_then(|pr| phase_of(&pr.state));
+    let phase = live_phase.or_else(|| {
+        member
+            .pr_status
+            .as_ref()
+            .and_then(|recorded| phase_of(&recorded.phase))
+    });
+    MemberFacts {
+        item_id: member.node_id.clone(),
+        phase: phase.unwrap_or(MemberPhase::Planned),
+        internal_status: member
+            .internal_status
+            .as_ref()
+            .map(|status| status.kind.clone()),
+        checks: CheckCounts {
+            running: status.checks_running,
+            failed: status.checks_failed,
+            succeeded: status.checks_succeeded,
+        },
+    }
+}
+
+/// The `MemberPhase` a wire state names: `merged`, `open` (a draft is still in play), `closed`;
+/// `None` for anything else (`planned`, `error`, an empty live state).
+fn phase_of(state: &str) -> Option<MemberPhase> {
+    match state {
+        "merged" => Some(MemberPhase::Merged),
+        "open" | "draft" => Some(MemberPhase::Open),
+        "closed" => Some(MemberPhase::Closed),
+        _ => None,
+    }
 }
 
 /// The roll-up as the wire's `GroupRollupView`.
 pub fn rollup_view(rollup: &GroupRollup) -> GroupRollupView {
-    let _ = rollup;
-    // TODO(group-model): implement
-    unimplemented!("rollup_view")
+    GroupRollupView {
+        phase: rollup.phase.as_str().to_string(),
+        member_count: rollup.member_count,
+        merged: rollup.merged,
+        open: rollup.open,
+        planned: rollup.planned,
+        closed: rollup.closed,
+        checks_running: rollup.checks.running,
+        checks_failed: rollup.checks.failed,
+        checks_succeeded: rollup.checks.succeeded,
+        attention: rollup
+            .attention
+            .iter()
+            .map(|attention| GroupAttentionView {
+                item_id: attention.item_id.clone(),
+                reason: attention.reason.as_str().to_string(),
+            })
+            .collect(),
+    }
 }

@@ -39,32 +39,113 @@ pub trait GithubStackApi: Send + Sync {
 
 /// Parse one stack (`GET …/stacks/{n}`).
 pub fn parse_stack(body: &str) -> Result<GithubStack, String> {
-    let _ = body;
-    // TODO(group-model): implement
-    unimplemented!("parse_stack")
+    let value: serde_json::Value =
+        serde_json::from_str(body).map_err(|e| format!("parse_stack: JSON parse error: {e}"))?;
+    stack_of(&value)
+}
+
+/// The stack `value` describes, its pulls bottom first.
+fn stack_of(value: &serde_json::Value) -> Result<GithubStack, String> {
+    let refused = |what: &str| format!("parse_stack: {what}");
+    let number = value
+        .get("number")
+        .and_then(serde_json::Value::as_u64)
+        .ok_or_else(|| refused("a stack response names no `number`"))?;
+    let open = value
+        .get("open")
+        .and_then(serde_json::Value::as_bool)
+        .ok_or_else(|| refused("a stack response names no `open`"))?;
+    let base_ref = value
+        .pointer("/base/ref")
+        .and_then(serde_json::Value::as_str)
+        .ok_or_else(|| refused("a stack response names no `base.ref`"))?
+        .to_string();
+    let pulls_json = value
+        .get("pull_requests")
+        .and_then(serde_json::Value::as_array)
+        .ok_or_else(|| refused("a stack response names no `pull_requests` array"))?;
+    let pulls = pulls_json
+        .iter()
+        .map(|pull| {
+            let number = pull
+                .get("number")
+                .and_then(serde_json::Value::as_u64)
+                .ok_or_else(|| refused("a stack pull names no `number`"))?;
+            let head_branch = pull
+                .pointer("/head/ref")
+                .and_then(serde_json::Value::as_str)
+                .ok_or_else(|| refused("a stack pull names no `head.ref`"))?
+                .to_string();
+            let head_sha = pull
+                .pointer("/head/sha")
+                .and_then(serde_json::Value::as_str)
+                .ok_or_else(|| refused("a stack pull names no `head.sha`"))?
+                .to_string();
+            let url = pull
+                .get("html_url")
+                .and_then(serde_json::Value::as_str)
+                .ok_or_else(|| refused("a stack pull names no `html_url`"))?
+                .to_string();
+            Ok(StackPull {
+                number,
+                head_branch,
+                head_sha,
+                url,
+            })
+        })
+        .collect::<Result<Vec<_>, String>>()?;
+    Ok(GithubStack {
+        number,
+        base_ref,
+        open,
+        pulls,
+    })
 }
 
 /// Parse a stack listing (`GET …/stacks?pull_request={n}`): the stacks it holds, in order.
 pub fn parse_stack_list(body: &str) -> Result<Vec<GithubStack>, String> {
-    let _ = body;
-    // TODO(group-model): implement
-    unimplemented!("parse_stack_list")
+    let value: serde_json::Value = serde_json::from_str(body)
+        .map_err(|e| format!("parse_stack_list: JSON parse error: {e}"))?;
+    let stacks = value
+        .as_array()
+        .ok_or_else(|| format!("parse_stack_list: expected an array, got: {value}"))?;
+    stacks.iter().map(stack_of).collect()
 }
 
 impl GithubStackApi for crate::pr_api::RealGithubPrApi {
     fn get_stack(&self, number: u64) -> Result<GithubStack, tddy_core::WorkflowError> {
-        let _ = number;
-        // TODO(group-model): implement — `curl_github_get_json_with_token(.., "stacks/{n}", ..)`
-        // then `parse_stack`.
-        unimplemented!("RealGithubPrApi::get_stack")
+        let token = self.require_token("RealGithubPrApi::get_stack")?;
+        let body = crate::github_rest_common::curl_github_get_json_with_token(
+            &self.api_base,
+            &self.repo,
+            &format!("stacks/{number}"),
+            &[],
+            &token,
+        )?;
+        parse_stack(&body).map_err(|e| {
+            tddy_core::WorkflowError::WriteFailed(format!(
+                "get_stack: reading stack #{number}: {e}"
+            ))
+        })
     }
 
     fn stack_of_pr(
         &self,
         pull_number: u64,
     ) -> Result<Option<GithubStack>, tddy_core::WorkflowError> {
-        let _ = pull_number;
-        // TODO(group-model): implement — `stacks?pull_request={n}` then `parse_stack_list`.
-        unimplemented!("RealGithubPrApi::stack_of_pr")
+        let token = self.require_token("RealGithubPrApi::stack_of_pr")?;
+        let body = crate::github_rest_common::curl_github_get_json_with_token(
+            &self.api_base,
+            &self.repo,
+            "stacks",
+            &[("pull_request", &pull_number.to_string())],
+            &token,
+        )?;
+        let stacks = parse_stack_list(&body).map_err(|e| {
+            tddy_core::WorkflowError::WriteFailed(format!(
+                "stack_of_pr: listing the stacks of PR #{pull_number}: {e}"
+            ))
+        })?;
+        Ok(stacks.into_iter().next())
     }
 }

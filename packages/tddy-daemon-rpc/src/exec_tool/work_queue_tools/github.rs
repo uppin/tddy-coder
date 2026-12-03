@@ -8,6 +8,7 @@ use std::sync::Arc;
 
 use tddy_agent_launch::session_acting_identity::{local_gh_github_token, SessionAccountAccess};
 use tddy_github::pr_api::owner_repo_from_remote_url;
+use tddy_github::stacks::GithubStackApi;
 use tddy_host_service::GithubCli;
 use tddy_projects::project_storage::{
     effective_integration_base_ref_for_project, find_project, ProjectData,
@@ -43,23 +44,33 @@ impl GithubSource {
     /// A client for the project's repository, authenticated as the project's account: the host's
     /// own `gh` login for a Local gh project, else the account the row assigns, from the vault.
     pub(super) fn client(&self) -> Result<Box<dyn WorkQueueGithub>, String> {
-        let project = self.project()?;
-        let repo = repo_of(&project)?;
-        let token = if project.local_gh {
-            local_gh_github_token(&self.github_cli, &self.os_user, &project.git_url)?
-        } else {
-            self.identity
-                .acting_token(&project.accounts)
-                .map(|acting| acting.token)
-                .map_err(|refusal| refusal.to_string())?
-        };
-        let client = self.clients.client_for(&repo, &token);
-        Ok(if project.local_gh {
+        let client = self.clients.client_for(&self.repo()?, &self.token()?);
+        Ok(if self.project()?.local_gh {
             // The host's `gh` token, not the vault's: its 401 says nothing about the sign-in.
             client
         } else {
             RecordingGithubClient::wrap_vault_client(client, self.identity.clone())
         })
+    }
+
+    /// A registered-stack reader for the project's repository, as the project's account.
+    pub(super) fn stacks(&self) -> Result<Box<dyn GithubStackApi>, String> {
+        let repo = self.repo()?;
+        Ok(self.clients.stacks_for(&repo, &self.token()?))
+    }
+
+    /// The project account's token: the host's own `gh` login for a Local gh project, else the
+    /// account the row assigns, from the vault.
+    fn token(&self) -> Result<String, String> {
+        let project = self.project()?;
+        if project.local_gh {
+            local_gh_github_token(&self.github_cli, &self.os_user, &project.git_url)
+        } else {
+            self.identity
+                .acting_token(&project.accounts)
+                .map(|acting| acting.token)
+                .map_err(|refusal| refusal.to_string())
+        }
     }
 
     /// The project's integration base ref, as `origin/main`.

@@ -325,7 +325,7 @@ pub struct RealGithubPrApi {
     token: TokenSource,
     /// Root of the REST API — [`GITHUB_API_BASE`](crate::github_rest_common::GITHUB_API_BASE) unless
     /// [`Self::with_api_base`] names another. A value, never an environment variable.
-    api_base: String,
+    pub(crate) api_base: String,
 }
 
 impl RealGithubPrApi {
@@ -410,7 +410,7 @@ impl RealGithubPrApi {
     }
 
     /// [`Self::resolve_token`] as a `WorkflowError`, for the operations that fail closed.
-    fn require_token(&self, op: &str) -> Result<String, tddy_core::WorkflowError> {
+    pub(crate) fn require_token(&self, op: &str) -> Result<String, tddy_core::WorkflowError> {
         self.resolve_token()
             .map_err(|reason| tddy_core::WorkflowError::WriteFailed(format!("{op}: {reason}")))
     }
