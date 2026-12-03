@@ -51,6 +51,25 @@ export interface WorkItem {
   badges: WorkItemBadge[];
   /** The files this item carries (`#workqueue` work item files); every session spawned for the item receives them. */
   files: WorkItemFile[];
+  /**
+   * `#pr-groups` 1/5: set on a **group** item — its members, each stack bottom first, then the free
+   * ones. Optional so fixtures written before groups stay valid; `parseWorkQueue` always sets it.
+   */
+  group?: WorkItemGroup | null;
+  /** `#pr-groups` 1/5: the group item this item is a member of. */
+  memberOf?: string | null;
+}
+
+/** A group's members: its stacks in order, then its free members (item ids). */
+export interface WorkItemGroup {
+  stacks: GroupStack[];
+  free: string[];
+}
+
+/** One stack of a group: GitHub's stack number when registered, its member ids bottom first. */
+export interface GroupStack {
+  number: number | null;
+  members: string[];
 }
 
 /** One file a work item carries: its store name and the size the store recorded. */
@@ -102,6 +121,8 @@ interface WireStackNode {
   labels?: string[];
   badges?: WorkItemBadge[];
   files?: { basename: string; size_bytes: number }[];
+  group?: { stacks?: { number?: number | null; members?: string[] }[]; free?: string[] } | null;
+  member_of?: string | null;
 }
 
 interface WireStack {
@@ -144,6 +165,9 @@ export function parseWorkQueue(workQueueJson: string | undefined | null): Stack 
       basename: file.basename,
       sizeBytes: file.size_bytes,
     })),
+    // TODO(group-rows): implement — read `group` and `member_of` off the wire node.
+    group: null,
+    memberOf: null,
   }));
   return { version: parsed.version ?? 0, nodes };
 }

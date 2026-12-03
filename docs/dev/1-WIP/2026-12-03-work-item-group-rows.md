@@ -3,6 +3,7 @@
 **Date**: 2026-12-03
 **Status**: 🚧 In Progress
 **Type**: Feature
+**PR**: [#1108](https://github.com/uppin/tddy-coder/pull/1108)
 **Complexity**: 3 — two web packages (workqueue-web, storybook), Storybook-first, Cypress component acceptance, no proto change
 
 ## Initial Discovery
@@ -133,8 +134,18 @@ See Responsibility.
   - `top-level rows hold plain items and groups but no members`
   - `a group's members come in group order with stack boundaries`
   - `a member whose group is missing is shown as a plain row`
+  - `a group with no free members has no free section`
 - `src/groupRollup.test.ts`:
-  - `maps every rollup phase and sums the checks`
+  - `maps the phase, the counts, the summed checks and the attention list`
+  - `maps every phase word`
+- `src/workQueueGroups.test.ts`:
+  - `reads a group's stacks and free members, and each member's group`
+
+### tddy-storybook
+
+- `src/tddy-workqueue-web/WorkItemGroupRow.stories.tsx`: Collapsed, ExpandedOneStack,
+  TwoStacksAndFreePrs, MixedWithAttention, AllMerged, Empty, FailingChecks, RollupNotYetRead
+  (render the stub until green; reviewed with the operator at the start of green)
 
 ## Testing Plan
 
@@ -145,6 +156,18 @@ Full Cypress runs belong to CI (about 50 minutes).
 ## Technical Debt & Production Readiness
 
 _(populated during development)_
+
+## Red-phase notes (2026-12-03)
+
+- Surface: `WorkItem.group?` / `memberOf?` (optional, so pre-group fixtures stay valid),
+  `WorkItemGroup`, `GroupStack`; `groupedRows`, `GroupSection`, `GroupedRows`; `groupRollupView`,
+  `GroupRollupViewModel`; `useGroupExpansion` + `groupExpansionStorageKey`; `WorkItemGroupRow`
+  (props + test ids in its doc comment); `WorkItemLinks.rollupByItemId?`. The Cypress fixtures gained
+  `group`, `memberOf` and `pr`.
+- Wiring left to green: `parseWorkQueue` reading the fields, `useWorkItemLinksState` filling
+  `rollupByItemId`, `WorkItemList` folding rows through `groupedRows` and rendering
+  `WorkItemGroupRow`, and `WorkQueueView` passing only expanded groups' members to
+  `buildBranchQueries`.
 
 ## Decisions & Trade-offs
 
@@ -169,10 +192,10 @@ _(populated during development)_
 - [x] Create/update PRD documentation
 - [x] Create changeset (this document)
 - [ ] Stories first (reviewed)
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
-- [ ] USER REVIEW — acceptance tests
-- [ ] TDD Red — write failing unit/integration tests
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
+- [x] USER REVIEW — acceptance tests
+- [x] TDD Red — write failing unit/integration tests
 - [ ] TDD Green — implement with quality code
 - [ ] Run the touched specs and unit tests — verify 100% pass
 - [ ] Validate changes (/validate-changes)

@@ -30,6 +30,11 @@ export interface WorkItemFixture {
   badges?: { key: string; text: string; tone: string }[];
   /** The files the item carries (`#workqueue` work item files). */
   files?: { basename: string; sizeBytes: number }[];
+  /** `#pr-groups`: a group item's members (stacks bottom first, then free), and a member's group. */
+  group?: { stacks: { number: number | null; members: string[] }[]; free: string[] } | null;
+  memberOf?: string | null;
+  /** An assigned PR (`#workqueue` 6/14). */
+  pr?: { number: number; url: string; headBranch: string } | null;
 }
 
 /** A planned PR node with sensible defaults — override only what a scenario cares about. */
@@ -185,6 +190,9 @@ export function aWorkQueueJson(version: number, nodes: WorkItemFixture[], revisi
       ...(n.files === undefined
         ? {}
         : { files: n.files.map((file) => ({ basename: file.basename, size_bytes: file.sizeBytes })) }),
+      ...(n.group ? { group: n.group } : {}),
+      ...(n.memberOf ? { member_of: n.memberOf } : {}),
+      ...(n.pr ? { pr: { number: n.pr.number, url: n.pr.url, head_branch: n.pr.headBranch } } : {}),
     })),
   });
 }

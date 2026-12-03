@@ -1,5 +1,6 @@
 import { createContext, useContext } from "react";
 import type { WorkItemCheck } from "tddy-client-web/gen/work_queue_pb";
+import type { GroupRollupViewModel } from "./groupRollup";
 
 /** One session a work item's link control can offer — the part of a `SessionEntry` it needs. */
 export interface LinkableSession {
@@ -25,6 +26,8 @@ export interface ItemChecks {
 export interface WorkItemLinks {
   sessions: LinkableSession[];
   checksByItemId: Readonly<Record<string, ItemChecks>>;
+  /** `#pr-groups` 2/5: each group item's roll-up from the status stream, keyed by the group's id. */
+  rollupByItemId?: Readonly<Record<string, GroupRollupViewModel>>;
   /** The reason the last link call of an item was refused, shown inline. */
   errorByItemId: Readonly<Record<string, string>>;
   onAssignPr: (itemId: string, pullNumber: number) => void;
