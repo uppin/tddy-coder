@@ -56,10 +56,11 @@ export function useForwardSshAgentToggle(sessionTarget: SessionTarget | undefine
   // that is actually another host does.
   const previousTarget = useRef<SessionTarget | undefined>(undefined);
   useEffect(() => {
+    const previous = previousTarget.current;
     const unchanged =
-      (sessionTarget === undefined) === (previousTarget.current === undefined) &&
+      (sessionTarget === undefined) === (previous === undefined) &&
       (sessionTarget === undefined ||
-        equals(SessionTargetSchema, sessionTarget, previousTarget.current));
+        (previous !== undefined && equals(SessionTargetSchema, sessionTarget, previous)));
     previousTarget.current = sessionTarget;
     if (!unchanged) {
       setForwardSshAgent(false);
