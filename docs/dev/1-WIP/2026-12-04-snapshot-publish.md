@@ -141,7 +141,7 @@ intermediate artifacts.
 
 ## Scope
 
-- [ ] `flake.nix`: `patchelf` in the dev shell.
+- [ ] `flake.nix`: `patchelf` and `dpkg` in the dev shell.
 - [ ] `ci.yml`: `Snapshot package (<triple>)` per platform (release runs): download
       `tddy-release-<triple>`; patchelf interpreter → system loader, drop `/nix/store` RPATH; smoke
       every binary (`--version`/`--help`, exit 0) in `ubuntu:22.04` and `ubuntu:24.04`; record the
@@ -249,6 +249,8 @@ stable names (URLs never change); notes rewritten per publish.
 
 ## Decisions & Trade-offs
 
+- **`dpkg` joins the dev shell** (operator, 2026-12-04): `flake.nix` gains `dpkg` beside `patchelf`, so `package-deb.test.ts` runs the same on macOS and Linux.
+
 - **Packaging in `ci.yml`, publishing in `snapshot.yml`.** Packaging is part of the gate (its
   checks must be green), so it runs in the workflow whose run it belongs to; publishing needs both
   workflows' results and write access, so it runs once both are done.
@@ -268,9 +270,7 @@ stable names (URLs never change); notes rewritten per publish.
 - Red run (2026-12-04): `bun test scripts/{snapshot-release,snapshot-workflow,package-deb}.test.ts`
   — 28 fail (every function throws "not implemented", `snapshot.yml` and the packaging jobs do
   not exist, `package-deb.sh` exits 1), 1 passes (the tests are already listed in "CI script tests").
-- **Open — needs operator approval (new dependency):** `package-deb.test.ts` needs `dpkg-deb`.
-  The Linux CI runner has it; a macOS developer does not. Either add `dpkg` to the dev shell
-  (`flake.nix`, alongside `patchelf`) or accept that this suite runs only on Linux.
+- `package-deb.test.ts` needs `dpkg-deb` — operator approved adding `dpkg` to the dev shell (see Decisions).
 ### From @red (TDD Red Phase)
 ### From @validate-changes (Change Validation)
 ### From @validate-tests (Test Quality)
@@ -293,8 +293,8 @@ stable names (URLs never change); notes rewritten per publish.
 - [x] Create changeset (this document)
 - [x] Create failing acceptance tests
 - [x] Run acceptance tests (verify they fail)
-- [ ] USER REVIEW — acceptance tests
-- [ ] TDD Red — write failing unit/integration tests
+- [x] USER REVIEW — acceptance tests (approved 2026-12-04)
+- [x] TDD Red — write failing unit/integration tests (in the contract commit)
 - [ ] TDD Green — implement with quality code
 - [ ] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete
