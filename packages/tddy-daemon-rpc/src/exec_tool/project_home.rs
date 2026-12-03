@@ -22,6 +22,7 @@
 //! Feature doc: docs/ft/daemon/project-concept.md § Project-home tools.
 
 mod answer;
+mod automations;
 pub(in crate::exec_tool) mod caller;
 mod lifecycle;
 mod listing;
@@ -51,6 +52,7 @@ use tddy_session_lifecycle::connection_service::PeerRoutedActivity;
 use tddy_session_lifecycle::terminal_session_adapter::DaemonTerminalSessionStore;
 use tddy_session_lifecycle::user_sessions_path::sessions_base_for_user;
 use tddy_terminal_rpc::TerminalControl;
+use tddy_tool_engine::automation_tools::{execute_automation_tool, is_automation_tool};
 use tddy_tool_engine::base_freshness_tools::is_base_freshness_tool;
 use tddy_tool_engine::catalog::ToolDef;
 use tddy_tool_engine::lsp_root_tools::is_lsp_root_tool;
@@ -176,6 +178,9 @@ impl ExecToolRpcHandler {
         if self.is_inbox_watch_call(req, sessions_base) {
             return self.run_inbox_watch_tool(req, sessions_base).await;
         }
+        if is_automation_tool(&req.tool_name) {
+            return self.run_automation_tool(req, sessions_base).await;
+        }
         if !is_project_home_tool(&req.tool_name) && !is_project_home_git_tool(&req.tool_name) {
             return Ok(self
                 .local_exec_tools
@@ -257,6 +262,7 @@ impl ExecToolRpcHandler {
             notification_log: self.project_home_host.notification_log.clone(),
             session_watches: self.project_home_host.session_watches.clone(),
             activity: Arc::clone(&self.project_home_host.activity),
+            automations: self.project_home_host.automations.clone(),
         })
     }
 
@@ -390,6 +396,9 @@ pub(super) struct DaemonProjectHome {
         Option<Arc<tddy_session_activity::session_watches::SessionWatchStore>>,
     /// This host's activity surface, which `NotifyOperator` reports through (`#home-inbox` 11/11).
     activity: Arc<PeerRoutedActivity>,
+    /// This host's automations store, which the four automation tools keep (`#automations` 2/4);
+    /// `None` on a host with none installed.
+    pub(super) automations: Option<Arc<tddy_automations::AutomationStore>>,
 }
 
 impl DaemonProjectHome {
@@ -409,6 +418,8 @@ impl DaemonProjectHome {
             execute_project_home_watch_stream_tool(self, home, &req.tool_name, &req.args_json).await
         } else if is_project_home_watch_tool(&req.tool_name) {
             execute_project_home_watch_tool(self, home, &req.tool_name, &req.args_json).await
+        } else if is_automation_tool(&req.tool_name) {
+            execute_automation_tool(self, home, &req.tool_name, &req.args_json).await
         } else if is_project_home_turn_tool(&req.tool_name) {
             execute_project_home_turn_tool(self, home, &req.tool_name, &req.args_json).await
         } else if is_project_home_lifecycle_tool(&req.tool_name) {

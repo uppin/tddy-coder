@@ -148,6 +148,22 @@ impl RpcHandlers {
         }
     }
 
+    /// The automations engine over the host's store (`#automations` 2/4), its ports this daemon's
+    /// turn and message delivery; `None` on a host installed without automations. The daemon's
+    /// runner ticks it; a test ticks it at a `now` of its own.
+    pub fn automation_engine(&self) -> Option<Arc<tddy_automations::AutomationEngine>> {
+        self.exec_tool.automation_engine()
+    }
+
+    /// Run this host's automations engine over `cues` (`#automations` 2/4). `None` when the host
+    /// keeps no automations store — there is nothing to run.
+    pub fn start_automation_runner(
+        &self,
+        cues: crate::exec_tool::automation_runner::AutomationCues,
+    ) -> Option<tokio::task::JoinHandle<()>> {
+        self.exec_tool.start_automation_runner(cues)
+    }
+
     /// Start waking this host's idle watching orchestrators from `cues` (`#activity-wake` 3/3):
     /// the trigger they come from must already be registered on the host's bus.
     pub fn start_watch_waker(

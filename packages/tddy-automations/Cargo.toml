@@ -1,0 +1,22 @@
+[package]
+name = "tddy-automations"
+version = "0.1.0"
+edition = "2021"
+description = "Per-project automations: a trigger and an action, kept on this host and run by the daemon"
+
+[dependencies]
+async-trait = "0.1"
+# `schedule`: standard 5-field cron, next occurrence in the host's local time zone (operator-approved 2026-12-02).
+croner = "5"
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+log = "0.4"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+uuid = { version = "1", features = ["v7"] }
+
+[dev-dependencies]
+pretty_assertions = { workspace = true }
+rstest = { workspace = true }
+tempfile = "3"
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
