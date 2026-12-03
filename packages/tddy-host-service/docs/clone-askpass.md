@@ -45,6 +45,16 @@ received an answer for the same key. That is ssh's retry after a wrong passphras
 into `the previous passphrase for key '…' was rejected (incorrect passphrase)` on its stderr. The grant
 remembers key paths only, never passphrases.
 
+## Asking an operator directly
+
+`AskpassEndpoint::ask_operator(operator, subject) -> AskpassOutcome` raises an `SshKeyPassphrase` prompt
+for `operator` (a GitHub user) with `subject` shown as it is — no clone grant, no ssh prompt text, no
+helper: the same issue-and-wait-and-decrypt as a helper request (`Core::prompt_for_answer`), for a daemon
+operation that asks on the operator's behalf itself. A target session's git key, loaded into the target's
+own agent (`#target-key` 3/3), is the caller: `tddy-agent-launch`'s `target_key_passphrase` asks it through
+the `OperatorPassphrase` port, with the subject `<key> on <target>`, retrying a rejected passphrase with
+that said in the subject.
+
 ## The passphrase
 
 `Passphrase` holds the plaintext until dropped, zeroes it with volatile writes on drop, compares with
@@ -73,7 +83,8 @@ given no helper.
 `tests/askpass_prompt_rpc.rs` (the prompt is raised for the clone's operator; another operator never sees
 it and cannot answer it; an unanswered prompt ends as expired at its deadline; non-passphrase text, an
 unknown token and a token whose clone ended are refused without a prompt; the answer is in no log line or
-`Debug` output; the retry flag), `tests/clone_grants.rs` (tokens name their operator, die with their clone,
+`Debug` output; the retry flag; `ask_operator` raises the operator's passphrase prompt for the subject it
+is given and returns the decrypted answer, and an operator's prompt nobody answers expires), `tests/clone_grants.rs` (tokens name their operator, die with their clone,
 are long and distinct) and, against the real endpoint, `tddy-askpass/tests/askpass_cli.rs`. The real
 `git`, `ssh`, `sshd` and `ssh-agent` run in `tddy-agent-launch/tests/clone_askpass_acceptance.rs`.
 

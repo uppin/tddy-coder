@@ -47,6 +47,10 @@ A resume restores the session's roster tabs under their recorded ids, so the liv
 
 Liveness only refreshes on the drawer's 2s `ListSessions` poll, so after a successful resume the stopped strip would linger until the next poll. **`resumedSessions.ts`** is pure state over a `ReadonlySet<string>` of session ids: `markResumed` after a resume lands, `afterListing` drops every id a listing reports live, `isLive` is `isActive || marked`, and `withResumedLiveness(resumed, session)` returns the session with `isActive: true` while it is marked (the same reference otherwise). **`useResumedSessionLiveness(sortedSessions, selectedSession)`** holds the set, settles it on every list snapshot and returns `liveSelectedSession` plus `markSessionResumed`, which `resume` calls on success.
 
+### The resume's passphrase question (`#target-key` 3/3)
+
+A target session whose key the target's own agent lost cannot resume until that key is loaded again, and the daemon asks the operator for its passphrase while the resume waits — the pane is the surface the operator is looking at. **`useSessionsDrawerPaneActions`** tracks the resume in flight as **`resuming: { sessionId, hostInstanceId } | null`**: set from the session's owning host (`owningHostForSession`) when `resume` starts, cleared when it lands or fails. While it is set, `SessionsDrawerScreen` mounts the host application's passphrase slot, **`StartPassphrasePrompt`** (from `tddy-session-create-web`, through the `StartPassphraseProvider` the app fills — session code never imports the dialog itself, `src/sessionSeams.test.ts` pins that seam) with `instanceId={resuming.hostInstanceId}`, `active` and the operator's `sessionToken`. Nothing listens when no resume is in flight. Cypress: `cypress/component/ResumeAsksForTargetKeyPassphraseAcceptance.cy.tsx`.
+
 Only `SessionMainPane` reads `liveSelectedSession`. The activation and liveness effects keep reading the listing, so the attach bookkeeping below is unchanged: `ResumeSession` itself drives the attachment to `connected`, and the claim stops the liveness effect from attaching a second time.
 
 ## Liveness semantics
