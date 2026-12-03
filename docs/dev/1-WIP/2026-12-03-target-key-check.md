@@ -163,8 +163,8 @@ So the agent's git dies with the connection, while its tmux session lives on.
       identity file exists and the agent holds at least one identity;
     - **refused** otherwise: `TargetKeyRefusal::{NoKey, PassphraseWithoutAgent, NotLoaded, NoPublicHalf}`,
       `FAILED_PRECONDITION`, each naming the target address, the git host, the key and the fix.
-  - When an agent was found, `mkdir -p ~/.ssh && ln -sfn <agent> ~/.ssh/tddy-agent.sock`.
-  - An unreachable target is `UNAVAILABLE` with the transport's reason.
+  - When an agent was found (on success, and on a `NotLoaded` refusal alike), `mkdir -p ~/.ssh && ln -sfn <agent> ~/.ssh/tddy-agent.sock`.
+  - The result is `Result<TargetGitKey, TargetKeyCheckFailure>`, and `TargetKeyCheckFailure::{Refused(TargetKeyRefusal), Unreachable(RemoteShellError)}` is **typed**: node 3 acts on `Refused(NotLoaded { key, agent, .. })`. `TargetKeyCheckFailure::status()` is the start's refusal: `FAILED_PRECONDITION`, or `UNAVAILABLE` with the transport's reason for an unreachable target.
   - `require_the_git_key_on_the_target(shell, git_url)` (`target_start_agent.rs`) skips all of this
     for a forwarding shell.
 - **Start and resume.**
@@ -295,6 +295,7 @@ forwarding states are covered for each transport, for the transport client, and 
   - `an_identity_in_the_targets_agent_answers_when_no_identity_file_exists`
   - `an_https_remote_needs_no_key_check`
   - `an_unreachable_target_is_unavailable_rather_than_a_key_problem`
+  - `a_key_missing_from_the_targets_agent_is_refused_typed_and_the_link_points_at_that_agent`
 - `src/target_git_key.rs` (unit):
   - `the_git_host_of_an_scp_like_url`
   - `the_git_host_of_an_ssh_url_with_user_and_port`
@@ -398,7 +399,7 @@ Commit 2 publishes, with bodies that `todo!()` where the behaviour is the node's
 - **tddy-service:** `StartSessionRequest.forward_ssh_agent`;
 - **tddy-tool-engine:** `StartSessionArgs.forward_ssh_agent`;
 - **tddy-agent-launch:** `tddy_agent_launch::target_git_key::{git_ssh_host_of,
-  check_git_key_on_the_target, TargetGitKey, TargetKeyRefusal}`, `with_forwarded_agent_link` /
+  check_git_key_on_the_target, TargetGitKey, TargetKeyRefusal, TargetKeyCheckFailure}`, `with_forwarded_agent_link` /
   `forwarded_agent_link`.
 
 It also publishes every acceptance test above, failing.

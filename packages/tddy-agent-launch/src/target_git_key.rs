@@ -96,6 +96,39 @@ impl TargetKeyRefusal {
     }
 }
 
+/// Why [`check_git_key_on_the_target`] admitted nothing: the key would need the operator's machine
+/// ([`TargetKeyRefusal`] — what a caller that can ask for a passphrase acts on, `#target-key` 3/3),
+/// or the target could not be asked at all.
+#[derive(Debug)]
+pub enum TargetKeyCheckFailure {
+    /// The target answered, and its key cannot work on its own.
+    Refused(TargetKeyRefusal),
+    /// The target could not be reached, or a probe could not run: the transport's own reason.
+    Unreachable(tddy_remote_shell::RemoteShellError),
+}
+
+impl fmt::Display for TargetKeyCheckFailure {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Refused(refusal) => refusal.fmt(f),
+            Self::Unreachable(error) => error.fmt(f),
+        }
+    }
+}
+
+impl std::error::Error for TargetKeyCheckFailure {}
+
+impl TargetKeyCheckFailure {
+    /// The start's refusal: `FAILED_PRECONDITION` for a [`TargetKeyRefusal`], `UNAVAILABLE` with
+    /// the transport's reason for an unreachable target.
+    pub fn status(&self) -> Status {
+        match self {
+            Self::Refused(refusal) => refusal.status(),
+            Self::Unreachable(error) => Status::unavailable(error.to_string()),
+        }
+    }
+}
+
 /// The host a git remote URL reaches over SSH: `github.com` for `git@github.com:org/repo.git`,
 /// `git.example.com` for `ssh://git@git.example.com:2222/org/repo.git`. `None` for a remote that
 /// is not reached over SSH (`https://`, `file://`, a local path).
@@ -107,15 +140,18 @@ pub fn git_ssh_host_of(git_url: &str) -> Option<String> {
 /// Ask the target `shell` reaches whether the key its git uses for `git_url` works without the
 /// operator's machine.
 ///
-/// On success, when an agent of the target's own was found, [`tddy_remote_shell::TDDY_AGENT_LINK`]
-/// is pointed at it.
+/// Whenever an agent of the target's own was found — on success, and on a
+/// [`TargetKeyRefusal::NotLoaded`] refusal alike — [`tddy_remote_shell::TDDY_AGENT_LINK`] is
+/// pointed at it, so a key loaded into it afterwards is found there.
 ///
-/// The refusal is `FAILED_PRECONDITION` with a [`TargetKeyRefusal`]'s text. A target that
-/// cannot be reached is `UNAVAILABLE` with the transport's own reason, never a key problem.
+/// A key that would need the operator's machine is [`TargetKeyCheckFailure::Refused`], typed so a
+/// caller that can ask the operator for the passphrase can act on it; a target that cannot be
+/// reached is [`TargetKeyCheckFailure::Unreachable`], never a key problem.
+/// [`TargetKeyCheckFailure::status`] is the start's refusal.
 pub async fn check_git_key_on_the_target(
     shell: &dyn RemoteShell,
     git_url: &str,
-) -> Result<TargetGitKey, Status> {
+) -> Result<TargetGitKey, TargetKeyCheckFailure> {
     let _ = (shell, git_url);
     todo!("#target-key 1/3: probe the target's key and agent, judge, refresh the link")
 }

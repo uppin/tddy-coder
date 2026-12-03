@@ -12,7 +12,9 @@
 mod target_login_support;
 
 use pretty_assertions::assert_eq;
-use tddy_agent_launch::target_git_key::{check_git_key_on_the_target, TargetGitKey};
+use tddy_agent_launch::target_git_key::{
+    check_git_key_on_the_target, TargetGitKey, TargetKeyCheckFailure, TargetKeyRefusal,
+};
 use tddy_remote_shell::InMemoryShell;
 use tddy_rpc::Code;
 
@@ -33,7 +35,7 @@ async fn a_key_without_a_passphrase_is_usable_without_the_operators_agent() {
 
     // Then
     assert_eq!(
-        key.map_err(|status| status.message().to_string()),
+        key.map_err(|failure| failure.to_string()),
         Ok(TargetGitKey::NoPassphrase {
             key: target.key_path("id_ed25519")
         })
@@ -54,7 +56,7 @@ async fn a_passphrase_key_already_in_the_targets_agent_is_usable() {
 
     // Then
     assert_eq!(
-        key.map_err(|status| status.message().to_string()),
+        key.map_err(|failure| failure.to_string()),
         Ok(TargetGitKey::InTargetAgent {
             key: target.key_path("id_ed25519"),
             agent: target.agent_socket(),
@@ -74,7 +76,7 @@ async fn the_stable_link_points_at_the_targets_own_agent() {
     // When the start checks it
     check_git_key_on_the_target(&target.shell(), PROJECT_REMOTE)
         .await
-        .unwrap_or_else(|status| panic!("the key is usable: {}", status.message()));
+        .unwrap_or_else(|failure| panic!("the key is usable: {failure}"));
 
     // Then every command of the session finds that agent at the stable link
     assert_eq!(target.stable_link(), Some(target.agent_socket()));
@@ -90,7 +92,8 @@ async fn a_passphrase_key_on_a_target_with_no_agent_is_refused_naming_target_key
     // When
     let refused = check_git_key_on_the_target(&target.shell(), PROJECT_REMOTE)
         .await
-        .expect_err("a locked key with no agent cannot work on its own");
+        .expect_err("a locked key with no agent cannot work on its own")
+        .status();
 
     // Then the operator is told where, which key, and every way out
     assert_eq!(refused.code(), Code::FailedPrecondition);
@@ -119,7 +122,8 @@ async fn a_passphrase_key_missing_from_the_targets_agent_is_refused_naming_ssh_a
     // When
     let refused = check_git_key_on_the_target(&target.shell(), PROJECT_REMOTE)
         .await
-        .expect_err("a locked key the agent lacks would need this machine");
+        .expect_err("a locked key the agent lacks would need this machine")
+        .status();
 
     // Then the fix is one command on the target
     assert_eq!(refused.code(), Code::FailedPrecondition);
@@ -145,7 +149,7 @@ async fn the_key_checked_is_the_identity_file_the_targets_ssh_config_names() {
 
     // Then the key that counts is the one ssh would use, not the default
     assert_eq!(
-        key.map_err(|status| status.message().to_string()),
+        key.map_err(|failure| failure.to_string()),
         Ok(TargetGitKey::NoPassphrase {
             key: target.key_path("work_github")
         })
@@ -167,7 +171,7 @@ async fn an_identity_in_the_targets_agent_answers_when_no_identity_file_exists()
 
     // Then ssh offers the agent's identity, so the session's git works without this machine
     assert_eq!(
-        key.map_err(|status| status.message().to_string()),
+        key.map_err(|failure| failure.to_string()),
         Ok(TargetGitKey::AgentIdentity {
             agent: target.agent_socket()
         })
@@ -185,7 +189,7 @@ async fn an_https_remote_needs_no_key_check() {
     // Then no key is involved, and the target is not asked anything
     assert_eq!(
         (
-            key.map_err(|status| status.message().to_string()),
+            key.map_err(|failure| failure.to_string()),
             target.commands_run()
         ),
         (Ok(TargetGitKey::NotOverSsh), Vec::<String>::new())
@@ -201,7 +205,8 @@ async fn an_unreachable_target_is_unavailable_rather_than_a_key_problem() {
     // When
     let refused = check_git_key_on_the_target(&target, PROJECT_REMOTE)
         .await
-        .expect_err("an unreachable target admits nothing");
+        .expect_err("an unreachable target admits nothing")
+        .status();
 
     // Then
     assert_eq!(
@@ -212,5 +217,36 @@ async fn an_unreachable_target_is_unavailable_rather_than_a_key_problem() {
                 .contains("Could not resolve hostname buildbox")
         ),
         (Code::Unavailable, true)
+    );
+}
+
+#[tokio::test]
+async fn a_key_missing_from_the_targets_agent_is_refused_typed_and_the_link_points_at_that_agent() {
+    // Given a target whose key has a passphrase, and an agent that does not hold it yet
+    let target = a_target_login()
+        .with_key("id_ed25519", Passphrase::Is("correct horse"))
+        .whose_ssh_config_names(&["~/.ssh/id_ed25519"])
+        .running_an_agent();
+
+    // When
+    let failure = check_git_key_on_the_target(&target.shell(), PROJECT_REMOTE)
+        .await
+        .expect_err("a locked key the agent lacks would need this machine");
+
+    // Then a caller that can ask for the passphrase learns which key and which agent — and a key
+    // loaded into that agent later is found at the stable link
+    let (key, agent) = match &failure {
+        TargetKeyCheckFailure::Refused(TargetKeyRefusal::NotLoaded { key, agent, .. }) => {
+            (key.clone(), agent.clone())
+        }
+        other => panic!("expected a NotLoaded refusal, got {other:?}"),
+    };
+    assert_eq!(
+        (key, agent, target.stable_link()),
+        (
+            target.key_path("id_ed25519"),
+            target.agent_socket(),
+            Some(target.agent_socket())
+        )
     );
 }
