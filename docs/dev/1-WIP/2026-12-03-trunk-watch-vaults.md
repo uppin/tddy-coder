@@ -3,7 +3,8 @@
 **Date**: 2026-12-03
 **Status**: 🚧 In Progress
 **Type**: Bug Fix
-**Complexity**: 3 — two crates (session-lifecycle, daemon), builder-order seam on the daemon host, integration test of the host assembly
+**PR**: [#1109](https://github.com/uppin/tddy-coder/pull/1109)
+**Complexity**: 2 — one crate (session-lifecycle), a builder-order seam on the host; one integration suite
 
 ## Initial Discovery
 
@@ -107,7 +108,7 @@ constructor that accepts a test vault. No production behaviour changes in it.
 
 - [ ] Vault access survives builder order
 - [ ] Lifecycle regression test
-- [ ] Daemon assembly test in production order
+- [x] ~~Daemon assembly test in production order~~ — dropped: the lifecycle test pins order-independence
 
 ## Technical Changes
 
@@ -135,13 +136,17 @@ Assembly order or the late-bound handle wiring (`runtime/mount.rs`, `runtime/mou
 ### tddy-session-lifecycle
 
 - `tests/trunk_watch_vaults_acceptance.rs`:
-  - `a_host_given_vaults_after_its_trunk_watch_reads_a_vault_projects_prs_with_its_token`
-  - `a_host_without_vaults_still_refuses_with_no_credential_vault`
+  - `a_host_given_vaults_after_its_trunk_watch_reads_a_vault_projects_prs_with_its_token` —
+    **fails today** with the production message ("no credential vault is available to this session
+    start, so no account can be resolved")
+  - `a_host_given_vaults_before_its_trunk_watch_reads_a_vault_projects_prs_with_its_token` —
+    positive control, passes today: the fixture is valid and the order is the whole cause
+  - `a_host_without_vaults_still_refuses_with_no_credential_vault` — guard, passes
 
 ### tddy-daemon
 
-- `tests/inbox_vault_assembly_acceptance.rs`:
-  - `the_daemon_host_assembled_in_production_order_gives_the_inbox_a_vault_reader`
+No test. The lifecycle test pins order-independence (Decisions), so the daemon's assembly order no
+longer matters and a production-order test would assert nothing more.
 
 ## Testing Plan
 
@@ -157,6 +162,11 @@ _(populated during development)_
 ## Decisions & Trade-offs
 
 - **Standalone** (operator, 2026-12-03). It is independent of groups and greenable at once.
+- **Order-independent fix (candidate b), pinned by the red test** (pass 2, 2026-12-03): vaults
+  attached *after* `with_trunk_watch` must be seen. Reordering `mount.rs` alone (candidate a) would
+  leave the same trap for the next builder, as `mount_host.rs:381-383` already warns, so the test
+  forbids it as the only fix. `tddy-daemon` is then likely untouched; the green phase says so if
+  it is.
 
 ## Refactoring Needed
 
@@ -174,10 +184,10 @@ _(populated during development)_
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` for items this change touches (Step 2b)
 - [x] Create/update PRD documentation
 - [x] Create changeset (this document)
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
-- [ ] USER REVIEW — acceptance tests
-- [ ] TDD Red — write failing unit/integration tests
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
+- [x] USER REVIEW — acceptance tests
+- [x] TDD Red — write failing unit/integration tests
 - [ ] TDD Green — implement with quality code
 - [ ] Run the touched packages' tests (`./test -p {package}` per package) — verify 100% pass
 - [ ] Validate changes (/validate-changes)
