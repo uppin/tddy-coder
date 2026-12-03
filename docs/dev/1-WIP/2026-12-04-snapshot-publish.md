@@ -264,6 +264,13 @@ stable names (URLs never change); notes rewritten per publish.
 ## Refactoring Needed
 
 ### From @ft-dev (Acceptance Test Creation)
+
+- Red run (2026-12-04): `bun test scripts/{snapshot-release,snapshot-workflow,package-deb}.test.ts`
+  — 28 fail (every function throws "not implemented", `snapshot.yml` and the packaging jobs do
+  not exist, `package-deb.sh` exits 1), 1 passes (the tests are already listed in "CI script tests").
+- **Open — needs operator approval (new dependency):** `package-deb.test.ts` needs `dpkg-deb`.
+  The Linux CI runner has it; a macOS developer does not. Either add `dpkg` to the dev shell
+  (`flake.nix`, alongside `patchelf`) or accept that this suite runs only on Linux.
 ### From @red (TDD Red Phase)
 ### From @validate-changes (Change Validation)
 ### From @validate-tests (Test Quality)
@@ -284,8 +291,8 @@ stable names (URLs never change); notes rewritten per publish.
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` for items this change touches (Step 2b)
 - [x] Create/update PRD documentation (stack PRD, node 1)
 - [x] Create changeset (this document)
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
 - [ ] USER REVIEW — acceptance tests
 - [ ] TDD Red — write failing unit/integration tests
 - [ ] TDD Green — implement with quality code

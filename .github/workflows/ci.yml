@@ -1136,6 +1136,9 @@ jobs:
           ./scripts/ci-profile.test.ts
           ./scripts/stage-release-set.test.ts
           ./scripts/master-release-ci.test.ts
+          ./scripts/snapshot-release.test.ts
+          ./scripts/snapshot-workflow.test.ts
+          ./scripts/package-deb.test.ts
 
       - name: Check committed generated code
         run: ./dev bash scripts/generated-code.sh check
