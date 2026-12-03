@@ -259,8 +259,8 @@ the cargo flag is derived from it in the step.
 - [x] Create changeset (this document)
 - [x] Create failing acceptance tests
 - [x] Run acceptance tests (verify they fail)
-- [ ] USER REVIEW — acceptance tests
-- [ ] TDD Red — write failing unit/integration tests
+- [x] USER REVIEW — acceptance tests (approved 2026-12-04)
+- [x] TDD Red — write failing unit/integration tests (in the contract commit)
 - [ ] TDD Green — implement with quality code
 - [ ] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete
