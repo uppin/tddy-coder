@@ -19,10 +19,11 @@ use support::{
     an_ssh_that_cannot_reach_its_target, an_ssh_that_never_answers, an_ssh_that_runs_commands_here,
 };
 
-/// What every call's arguments start with: the connection options, then the alias after `--`.
+/// What every call's arguments start with: the connection options — an explicit forwarding answer
+/// among them, `ForwardAgent=no` for a shell that opted out — then the alias after `--`.
 const OPTIONS_THEN_BUILDBOX: &str =
     "-o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=5 \
-                                     -o ServerAliveCountMax=3 -- buildbox";
+                                     -o ServerAliveCountMax=3 -o ForwardAgent=no -- buildbox";
 
 /// Bounds a step that would otherwise hang the suite on a transport that never relays. Far above
 /// what the step needs.
@@ -207,8 +208,9 @@ fn the_interactive_command_asks_ssh_for_a_terminal_on_the_alias() {
     // When the interactive command for an agent is asked for
     let interactive = shell.interactive("cd '/home/dev/repo' && exec claude --resume");
 
-    // Then it is ssh with a forced terminal, the connection options, and the command as one
-    // argument after the alias — an argv a local PTY can run
+    // Then it is ssh with a forced terminal, the connection options with their explicit
+    // forwarding answer, and the command as one argument after the alias — an argv a local PTY
+    // can run
     let argv: Vec<OsString> = [
         "ssh",
         "-tt",
@@ -220,6 +222,8 @@ fn the_interactive_command_asks_ssh_for_a_terminal_on_the_alias() {
         "ServerAliveInterval=5",
         "-o",
         "ServerAliveCountMax=3",
+        "-o",
+        "ForwardAgent=no",
         "--",
         "buildbox",
         "cd '/home/dev/repo' && exec claude --resume",
