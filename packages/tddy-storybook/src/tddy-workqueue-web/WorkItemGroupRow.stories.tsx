@@ -167,3 +167,49 @@ export const FailingChecks: Story = {
 };
 
 export const RollupNotYetRead: Story = { render: () => <Interactive sections={ONE_STACK} /> };
+
+// `#pr-groups` 5/5 — the group session control.
+export const WithStartGroupSession: Story = {
+  render: () => (
+    <WorkItemGroupRow
+      group={GROUP}
+      rollup={rollup()}
+      sections={ONE_STACK}
+      expanded={false}
+      onToggleExpanded={() => undefined}
+      renderMember={(m) => <MemberPlaceholder member={m} />}
+      onStartGroupSession={() => undefined}
+      startGroupBlocker={null}
+    />
+  ),
+};
+
+export const StartGroupSessionBlocked: Story = {
+  render: () => (
+    <WorkItemGroupRow
+      group={GROUP}
+      rollup={rollup()}
+      sections={ONE_STACK}
+      expanded={false}
+      onToggleExpanded={() => undefined}
+      renderMember={(m) => <MemberPlaceholder member={m} />}
+      onStartGroupSession={() => undefined}
+      startGroupBlocker="group session sess-group is running"
+    />
+  ),
+};
+
+export const WithLiveGroupSession: Story = {
+  render: () => (
+    <WorkItemGroupRow
+      group={{ ...GROUP, sessionId: "sess-group" }}
+      rollup={rollup()}
+      sections={ONE_STACK}
+      expanded={false}
+      onToggleExpanded={() => undefined}
+      renderMember={(m) => <MemberPlaceholder member={m} />}
+      groupSession={{ sessionId: "sess-group" }}
+      onOpenSession={() => undefined}
+    />
+  ),
+};

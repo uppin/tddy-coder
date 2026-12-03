@@ -255,6 +255,7 @@ mod tests {
                 "work_group_move_member",
                 "work_group_status",
                 "work_group_sync_stack",
+                "work_group_spawn_session",
                 "work_item_propagate",
                 "work_queue_land",
                 "PostSessionMessage",

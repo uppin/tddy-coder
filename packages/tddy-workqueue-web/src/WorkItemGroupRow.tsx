@@ -24,6 +24,18 @@ export interface WorkItemGroupRowProps {
   expanded: boolean;
   onToggleExpanded: (groupId: string) => void;
   renderMember: (member: WorkItem) => React.ReactNode;
+  /**
+   * `#pr-groups` 5/5: Start group session (`work-item-group-start-session-<id>`). Absent: no control.
+   */
+  onStartGroupSession?: (groupId: string) => void;
+  /** Why Start group session is disabled (shown as its title); `null`/absent: it may be pressed. */
+  startGroupBlocker?: string | null;
+  /**
+   * The group's live session, shown on the row (`work-item-group-session-<id>`) with its indicator;
+   * clicking it opens the session through `onOpenSession`.
+   */
+  groupSession?: { sessionId: string; indicator?: React.ReactNode } | null;
+  onOpenSession?: (sessionId: string) => void;
 }
 
 export function WorkItemGroupRow({

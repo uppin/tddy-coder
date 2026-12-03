@@ -3,6 +3,7 @@
 **Date**: 2026-12-03
 **Status**: 🚧 In Progress
 **Type**: Feature
+**PR**: [#1111](https://github.com/uppin/tddy-coder/pull/1111)
 **Complexity**: 4 — four crates plus two web packages, a new access rule (per-group tool for one session), worktree creation with a disk gate, the start path, a web control
 
 ## Initial Discovery
@@ -139,9 +140,18 @@ See Affected Packages.
 
 ## Acceptance Tests
 
+### tddy-work-queue
+
+- `tests/group_session_unit.rs`: `the_group_session_starts_on_the_first_unmerged_member`,
+  `a_group_whose_members_all_merged_has_no_member_to_start_on`,
+  `the_brief_lists_every_member_in_group_order_with_pr_branch_base_and_phase`,
+  `the_brief_names_the_group_its_members_the_two_tools_and_the_operators_prompt`
+
 ### tddy-daemon-rpc
 
-- `tests/work_group_session_acceptance.rs`:
+**Written by green, not in the contract** (the spawn and member-worktree legs are daemon-internal;
+they need a recording start port and a temp git repo the harness does not have yet) —
+`tests/work_group_session_acceptance.rs`:
   - `spawning_a_group_session_starts_on_the_first_unmerged_members_branch_and_records_it_on_the_group`
   - `the_group_sessions_brief_lists_every_member_in_group_order`
   - `spawning_is_refused_for_a_group_with_a_live_session_or_no_unmerged_member`
@@ -153,14 +163,25 @@ See Affected Packages.
 
 - `tests/work_group_session_access.rs`:
   - `only_the_session_recorded_on_a_group_is_offered_work_group_member_worktree`
-  - `the_queue_owner_is_not_offered_work_group_member_worktree`
+  - `the_queue_owner_is_not_offered_work_group_member_worktree` (passes: the tool is in no
+    queue-access family — a guard)
+  - `the_group_session_is_given_an_unmerged_members_branch`
+  - `a_member_worktree_is_refused_for_another_session_a_non_member_and_a_merged_member`
+  - `low_disk_refuses_a_worktree_naming_the_free_space_and_the_floor`
 
 ### tddy-workqueue-web
 
+- `src/groupSessionStart.test.ts`: the initial values (first unmerged member's branch,
+  `work_on_selected_branch`, the group as work item, the group's brief) and three blocker cases
 - `cypress/component/WorkItemGroupSessionAcceptance.cy.tsx`:
-  - `offers start group session on a group row and opens the form prefilled for the group`
+  - `offers start group session on a group row and calls it for the group`
   - `disables start group session with the reason when a group session is live`
-  - `shows the live group session on the group row`
+  - `shows the live group session on the group row and opens it`
+
+### tddy-storybook
+
+- `WorkItemGroupRow.stories.tsx`: WithStartGroupSession, StartGroupSessionBlocked,
+  WithLiveGroupSession
 
 ## Testing Plan
 
@@ -171,6 +192,20 @@ See Affected Packages.
 ## Technical Debt & Production Readiness
 
 _(populated during development)_
+
+## Red-phase notes (2026-12-03)
+
+- Surface: `work_group_spawn_session` (`WorkGroupOp::SpawnSession`, in n1's tool module, owner-only
+  and added to every offering list); a separate family `work_group_session_tools`
+  (`work_group_member_worktree`, `groups_led_by`, `work_group_session_tools_offered_to`,
+  `member_worktree_branch` + `MemberWorktreeRefusal`, `disk_allows_a_worktree`) kept out of
+  `is_stack_tool` so no queue access offers it; `tddy_work_queue::group_session`
+  (`first_unmerged_member`, `brief_members`, `group_session_brief` — in the work-queue crate rather
+  than agent-launch, which has no edge to it: no new dependency); web `groupSessionStart.ts`
+  (`groupSessionInitialValues`, `startGroupSessionBlocker`) and the row's new optional props.
+- Green also wires: the `SpawnSession` arm of n1's `work_group_op_of`/`group_op_through_inbox`, the
+  member-worktree dispatch in the daemon and in `tddy-tools`' server, the group-session offering in
+  `ListExecTools`, and the row control in `WorkItemList`/`WorkQueueView`.
 
 ## Decisions & Trade-offs
 
@@ -198,10 +233,10 @@ _(populated during development)_
 - [x] Create/update PRD documentation
 - [x] Create changeset (this document)
 - [ ] Stories first (reviewed)
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
-- [ ] USER REVIEW — acceptance tests
-- [ ] TDD Red — write failing unit/integration tests
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
+- [x] USER REVIEW — acceptance tests
+- [x] TDD Red — write failing unit/integration tests
 - [ ] TDD Green — implement with quality code
 - [ ] Run the touched packages' tests — verify 100% pass
 - [ ] Validate changes (/validate-changes)
