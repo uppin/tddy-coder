@@ -53,6 +53,12 @@ impl AutomationStore {
         };
         for entry in entries.into_iter().flatten() {
             let entry = entry.map_err(|e| store_error(&root, e))?;
+            // A project's automations live in a directory of its own. The projects registry
+            // (`projects.yaml`) lives beside them, and anything else that is not a directory keeps
+            // no automations: skip it as the watches store skips a project with no watches file.
+            if !entry.path().is_dir() {
+                continue;
+            }
             let file = entry.path().join(FILE_NAME);
             let bytes = match fs::read(&file) {
                 Ok(bytes) => bytes,

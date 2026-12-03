@@ -61,6 +61,27 @@ fn automations_survive_reopening_the_store() {
 }
 
 #[test]
+fn the_projects_registry_beside_the_project_directories_is_not_an_automation_store() {
+    // Given a data directory whose projects directory holds the registry file a project keeps —
+    // `projects.yaml` — beside the project directories themselves
+    let data_dir = tempfile::tempdir().unwrap();
+    let projects_dir = data_dir.path().join("projects");
+    std::fs::create_dir_all(projects_dir.join(ada_in_project_a().project_id)).unwrap();
+    std::fs::write(projects_dir.join("projects.yaml"), "projects: []\n").unwrap();
+    let created = an_automation().created_in(
+        &the_store_over(data_dir.path(), NOW),
+        &ada_in_project_a(),
+        NOW,
+    );
+
+    // When the store is reopened over the same data directory
+    let reopened = the_store_over(data_dir.path(), NOW + MINUTE_MS);
+
+    // Then the registry file did not stop it, and the automation is still there
+    assert_eq!(reopened.list(&ada_in_project_a()), vec![created]);
+}
+
+#[test]
 fn a_run_missed_while_closed_is_skipped_on_reopen() {
     // Given a half-hourly automation, and a daemon that is down for 100 minutes
     let data_dir = tempfile::tempdir().unwrap();
