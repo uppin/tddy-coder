@@ -92,14 +92,7 @@ impl ExecToolRpcHandler {
         req: &ExecuteToolRequest,
         sessions_base: &std::path::Path,
     ) -> Result<ExecuteToolResponse, Status> {
-        let session_dir = unified_session_dir_path(sessions_base, &req.session_id);
-        let metadata = tddy_core::read_session_metadata(&session_dir).map_err(|e| {
-            Status::permission_denied(format!(
-                "tool {} is refused: cannot read session {}'s record ({e})",
-                req.tool_name, req.session_id
-            ))
-        })?;
-        let refused = session_tool_role(&metadata) != SessionToolRole::ProjectHome;
+        let caller = orchestrator_caller_of(sessions_base, req)?;
         let port = self.project_home_port(
             req,
             self.os_user_of(&req.session_token)?,
@@ -108,29 +101,11 @@ impl ExecToolRpcHandler {
             None,
             local_instance_id_for_config(&self.config),
         )?;
-        let outcome = if refused {
-            let message = format!(
-                "{}: only an orchestrator of the project manages its automations",
-                req.tool_name
-            );
-            ToolOutcome {
-                result_json: serde_json::json!({ "error": message }).to_string(),
-                is_error: true,
-                error_message: message,
-                job_id: String::new(),
-                job_running: false,
+        let outcome = match caller {
+            None => not_an_orchestrator(&req.tool_name),
+            Some(home) => {
+                execute_automation_tool(&port, &home, &req.tool_name, &req.args_json).await
             }
-        } else {
-            execute_automation_tool(
-                &port,
-                &HomeCaller {
-                    session_id: req.session_id.clone(),
-                    project_id: metadata.project_id,
-                },
-                &req.tool_name,
-                &req.args_json,
-            )
-            .await
         };
         Ok(ExecuteToolResponse {
             result_json: outcome.result_json,
@@ -139,6 +114,43 @@ impl ExecToolRpcHandler {
             job_id: outcome.job_id,
             job_running: outcome.job_running,
         })
+    }
+}
+
+/// `req`'s calling session and its project, when its record names an orchestrator role; `None`
+/// for any other role, which the tool answers itself. A record that cannot be read is refused:
+/// the role cannot be known.
+fn orchestrator_caller_of(
+    sessions_base: &std::path::Path,
+    req: &ExecuteToolRequest,
+) -> Result<Option<HomeCaller>, Status> {
+    let session_dir = unified_session_dir_path(sessions_base, &req.session_id);
+    let metadata = tddy_core::read_session_metadata(&session_dir).map_err(|e| {
+        Status::permission_denied(format!(
+            "tool {} is refused: cannot read session {}'s record ({e})",
+            req.tool_name, req.session_id
+        ))
+    })?;
+    if session_tool_role(&metadata) != SessionToolRole::ProjectHome {
+        return Ok(None);
+    }
+    Ok(Some(HomeCaller {
+        session_id: req.session_id.clone(),
+        project_id: metadata.project_id,
+    }))
+}
+
+/// A served refusal for a session that is not an orchestrator: `is_error` with the reason, here
+/// and in the result's `"error"` key.
+fn not_an_orchestrator(tool_name: &str) -> ToolOutcome {
+    let message =
+        format!("{tool_name}: only an orchestrator of the project manages its automations");
+    ToolOutcome {
+        result_json: serde_json::json!({ "error": message }).to_string(),
+        is_error: true,
+        error_message: message,
+        job_id: String::new(),
+        job_running: false,
     }
 }
 

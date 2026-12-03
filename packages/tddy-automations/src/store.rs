@@ -89,23 +89,7 @@ impl AutomationStore {
         } else {
             None
         };
-        let automation = Automation {
-            automation_id: uuid::Uuid::now_v7().to_string(),
-            scope: scope.clone(),
-            name: new.name,
-            enabled: new.enabled,
-            trigger: new.trigger,
-            action: new.action,
-            created_by_session_id: new.created_by_session_id,
-            created_at_unix_ms: now_unix_ms,
-            updated_at_unix_ms: now_unix_ms,
-            trigger_set_at_unix_ms: now_unix_ms,
-            state: RunState {
-                next_run_at_unix_ms: next_run,
-                last_run: None,
-                pending: None,
-            },
-        };
+        let automation = new_automation(scope, new, now_unix_ms, next_run);
         let mut projects = self.lock();
         let mut updated = projects.get(&scope.project_id).cloned().unwrap_or_default();
         let held = updated.iter().filter(|a| &a.scope == scope).count();
@@ -157,42 +141,8 @@ impl AutomationStore {
         let mut projects = self.lock();
         let mut automations = projects.get(&scope.project_id).cloned().unwrap_or_default();
         let automation = find_mut(&mut automations, scope, automation_id)?;
-
-        if let Some(name) = patch.name {
-            validate_name(&name)?;
-            automation.name = name;
-        }
-        let mut rescheduled = false;
-        if let Some(trigger) = patch.trigger {
-            validate_trigger(&trigger)?;
-            if trigger != automation.trigger {
-                automation.trigger = trigger;
-                automation.trigger_set_at_unix_ms = now_unix_ms;
-                rescheduled = true;
-            }
-        }
-        if let Some(action) = patch.action {
-            validate_action(&action)?;
-            if action.target_session_id() != automation.action.target_session_id() {
-                automation.state.pending = None;
-            }
-            automation.action = action;
-        }
-        if let Some(enabled) = patch.enabled {
-            rescheduled |= enabled && !automation.enabled;
-            automation.enabled = enabled;
-        }
-
-        if !automation.enabled {
-            automation.state.next_run_at_unix_ms = None;
-            automation.state.pending = None;
-        } else if rescheduled {
-            automation.state.next_run_at_unix_ms = Some(next_run_after(
-                &automation.trigger,
-                now_unix_ms,
-                automation.trigger_set_at_unix_ms,
-            )?);
-        }
+        let rescheduled = apply_patch(automation, patch, now_unix_ms)?;
+        settle_state_after_update(automation, rescheduled, now_unix_ms)?;
         automation.updated_at_unix_ms = now_unix_ms;
         let result = automation.clone();
         self.commit(&mut projects, &scope.project_id, automations)?;
@@ -272,6 +222,87 @@ impl AutomationStore {
         fs::write(&tmp, bytes).map_err(|e| store_error(&tmp, e))?;
         fs::rename(&tmp, &file).map_err(|e| store_error(&file, e))
     }
+}
+
+/// What a created automation is, from a validated `NewAutomation`: its first identity and state,
+/// everything anchored at `now_unix_ms`.
+fn new_automation(
+    scope: &ProjectScope,
+    new: NewAutomation,
+    now_unix_ms: u64,
+    next_run: Option<u64>,
+) -> Automation {
+    Automation {
+        automation_id: uuid::Uuid::now_v7().to_string(),
+        scope: scope.clone(),
+        name: new.name,
+        enabled: new.enabled,
+        trigger: new.trigger,
+        action: new.action,
+        created_by_session_id: new.created_by_session_id,
+        created_at_unix_ms: now_unix_ms,
+        updated_at_unix_ms: now_unix_ms,
+        trigger_set_at_unix_ms: now_unix_ms,
+        state: RunState {
+            next_run_at_unix_ms: next_run,
+            last_run: None,
+            pending: None,
+        },
+    }
+}
+
+/// Validate `patch` and apply it to `automation`. Answers whether the automation must be
+/// rescheduled: a new trigger, re-anchored at `now_unix_ms`, or a re-enable.
+fn apply_patch(
+    automation: &mut Automation,
+    patch: AutomationPatch,
+    now_unix_ms: u64,
+) -> Result<bool, AutomationError> {
+    let mut rescheduled = false;
+    if let Some(name) = patch.name {
+        validate_name(&name)?;
+        automation.name = name;
+    }
+    if let Some(trigger) = patch.trigger {
+        validate_trigger(&trigger)?;
+        if trigger != automation.trigger {
+            automation.trigger = trigger;
+            automation.trigger_set_at_unix_ms = now_unix_ms;
+            rescheduled = true;
+        }
+    }
+    if let Some(action) = patch.action {
+        validate_action(&action)?;
+        if action.target_session_id() != automation.action.target_session_id() {
+            automation.state.pending = None;
+        }
+        automation.action = action;
+    }
+    if let Some(enabled) = patch.enabled {
+        rescheduled |= enabled && !automation.enabled;
+        automation.enabled = enabled;
+    }
+    Ok(rescheduled)
+}
+
+/// What an updated automation's run state becomes: a disabled one runs never and holds nothing; a
+/// rescheduled one runs at its trigger's next match from its new anchor.
+fn settle_state_after_update(
+    automation: &mut Automation,
+    rescheduled: bool,
+    now_unix_ms: u64,
+) -> Result<(), AutomationError> {
+    if !automation.enabled {
+        automation.state.next_run_at_unix_ms = None;
+        automation.state.pending = None;
+    } else if rescheduled {
+        automation.state.next_run_at_unix_ms = Some(next_run_after(
+            &automation.trigger,
+            now_unix_ms,
+            automation.trigger_set_at_unix_ms,
+        )?);
+    }
+    Ok(())
 }
 
 fn find_mut<'a>(

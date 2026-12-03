@@ -295,6 +295,25 @@ wiring.
 ## Validation Results
 
 ### Change Validation (@validate-changes)
+
+**Run 2026-12-03, stack branch (base `feature/automations/idle-transitions`):**
+
+- Stack gate: `/pr-stack-rebase` single mode run — the branch was stale (n1's green rewrote its
+  history), rebased with `rebase --onto` dropping n1's three old-version commits, replaying this
+  PR's three (`068146f82`, `927d5d756`, `852ebe4cb`); leak check clean — `origin/<base>..HEAD` is
+  this PR's commits only. Conflicts resolved by union: `mount.rs` (n1's new trunk/codebase watch
+  chain + this PR's `with_automations_opened`), `connection_service.rs` (module list, both mods
+  kept).
+- Builds clean after the rebase: `tddy-automations`, `tddy-tool-engine`, `tddy-daemon-rpc`,
+  `tddy-daemon`; clippy clean on `tddy-automations` (strict) and warning-free on the rest but n1's
+  pre-existing `session_deletion.rs` unused import.
+- Re-verified green after the rebase: the 54 contract tests (automations 41, tool-engine 8,
+  daemon-rpc acceptance 5).
+- Stack boundary: no `todo!`/`unimplemented!` left in this PR's surface; n1's symbols
+  (`phase_of`, `transition`, `watch_kind_name`, `reaches_the_operator`) consumed, not implemented;
+  nothing of n3 (event triggers, `stop_session`/`resume_session`) or n4 (web RPC) present; every
+  diff file is this PR's own or a shared catalog union.
+
 ### Test Validation (@validate-tests)
 ### Production Readiness (@prod-ready)
 ### Code Quality (@analyze-clean-code)
