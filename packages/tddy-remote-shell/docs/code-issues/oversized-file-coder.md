@@ -15,6 +15,7 @@
 | Run | Production lines | Note |
 |---|---|---|
 | 2026-11-30 | 524 | first detection. Was exactly 500 on `master`; `fix/remote-call-visibility-and-cleanup` grew it by 24 with the observed exec (`exec_observed` and the pgid file the wrapper writes) after moving the drop guard out to `coder/remote_group.rs`. The 500-line standing was itself at the budget |
+| 2026-12-03 | 524 → 546 | `fix/remote-session-ssh-key-resolution` (`#target-key` 1/3) grew it by 22: the `forwarding_agent` builder and the conditional `--forward-agent` on `command` and `interactive` — the growth the changeset planned and recorded as ⚠ DURING ("one field, one builder and one conditional argument, a few lines"). Not split: the `#target-key` stack's later nodes build on this transport |
 
 ## What would close it — candidate seams (not proven)
 

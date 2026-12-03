@@ -7,7 +7,7 @@
 //! `~/.ssh/config` from the passwd home, not from `$HOME`, so the real one would answer with the
 //! test runner's own config.
 //!
-//! PRD: docs/ft/daemon/1-WIP/PRD-2026-12-03-target-session-ssh-key.md
+//! PRD: docs/ft/daemon/target-session-ssh-key.md
 
 mod target_login_support;
 

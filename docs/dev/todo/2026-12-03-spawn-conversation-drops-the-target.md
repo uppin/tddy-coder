@@ -1,7 +1,7 @@
 # 2026-12-03 — `spawn_conversation` silently drops a `target`
 
 **Category:** Defect
-**Source:** [`2026-12-03-target-key-check.md`](../1-WIP/2026-12-03-target-key-check.md) (`#target-key` 1/3), initial discovery
+**Source:** [`2026-12-03-target-key-check.md`](../changesets/2026-12-03-target-key-check.md) (`#target-key` 1/3), initial discovery
 
 - `spawn_conversation` takes `SpawnConversationInput(pub StartSessionArgs)`
   (`packages/tddy-tools/src/server.rs:99-130`). `StartSessionArgs` accepts `target`, a derived-host id.

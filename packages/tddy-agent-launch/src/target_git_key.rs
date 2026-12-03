@@ -24,7 +24,7 @@
 //! cannot work on its own is refused ([`TargetKeyRefusal`]), naming the target, the git host, the
 //! key and the fix.
 //!
-//! PRD: docs/ft/daemon/1-WIP/PRD-2026-12-03-target-session-ssh-key.md
+//! PRD: docs/ft/daemon/target-session-ssh-key.md
 
 use std::fmt;
 

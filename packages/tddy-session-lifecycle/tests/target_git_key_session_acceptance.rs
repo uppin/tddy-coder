@@ -7,7 +7,7 @@
 //! its clone of the project is pre-made — so the start's clone step has nothing to reach the
 //! network for.
 //!
-//! PRD: docs/ft/daemon/1-WIP/PRD-2026-12-03-target-session-ssh-key.md
+//! PRD: docs/ft/daemon/target-session-ssh-key.md
 
 mod agent_registry_support;
 mod agent_run_support;

@@ -17,6 +17,7 @@ lands, because #1020 (`#target-tmux` 2/2) edits the same file — **unclaimed**
 |---|---|---|
 | 2026-11-23 | 529 → 623 | #1019: `RemoteLaunch::tmux`, the tmux command, the tmux pid source in the start judgement, `end_target_tmux_session`. Not split: #1020 edits this file (stack rule) |
 | 2026-11-23 | 623 → 613 | #1020: `end_target_tmux_session` delegates to `target_tmux_tab::end_target_tmux_session_named`. Better, not clean |
+| 2026-12-03 | 653 → 674 | `fix/remote-session-ssh-key-resolution` (`#target-key` 1/3): `transport_client_from` and the forwarding gate on the client's `SSH_AUTH_SOCK` — the ≈20 the changeset planned and recorded as ⚠ DURING. Not split: the `#target-key` stack's later nodes act on the typed refusal this node's file neighbours |
 
 ## What would close it
 
