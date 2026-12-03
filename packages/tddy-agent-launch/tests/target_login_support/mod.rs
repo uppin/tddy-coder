@@ -1,3 +1,6 @@
+// Shared by several test binaries; each uses a subset of it.
+#![allow(dead_code)]
+
 //! A throwaway login on this machine, standing for a target a session's agent runs on
 //! (`#target-key` 1/3).
 //!

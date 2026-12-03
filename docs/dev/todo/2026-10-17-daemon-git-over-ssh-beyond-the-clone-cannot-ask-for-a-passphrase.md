@@ -16,3 +16,8 @@
   clone.
 - Reuse: `clone_env` composes the askpass environment as a pure function; the other callers can adopt it
   once their operator and deadline questions are answered.
+- **Answered 2026-12-03 for target sessions** (#1104, `#target-key` 3/3): a target start or resume
+  whose key is locked and missing from the target's own agent asks the **session token's GitHub user**
+  (`AskpassEndpoint::ask_operator`), waits at most the prompt TTL with at most three tries, and never
+  asks an agent-tool start (non-empty `orchestrator_session_id`), which fails readably instead. The
+  daemon-host git callers above are unchanged — each still owes its own operator/deadline answer.

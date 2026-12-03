@@ -18,8 +18,8 @@ use tddy_remote_shell::{ExecOutput, InMemoryShell};
 use tddy_rpc::{Code, Status};
 
 use super::{
-    require_the_agent_on_the_target, require_the_git_key_on_the_target, require_tmux_on_the_target,
-    resolve_session_agent_for_target,
+    require_the_agent_on_the_target, require_tmux_on_the_target, resolve_session_agent_for_target,
+    start_key_prompting, KeyPrompting,
 };
 use crate::harness_from_spec::{cli_session_type, CliSessionAgent};
 use crate::spec_launch::{HostAgent, HostCodingAgents};
@@ -358,7 +358,12 @@ async fn a_session_that_forwards_the_operators_agent_is_not_asked_about_its_key(
     target.forwarding_agent(tddy_remote_shell::AgentForwarding::On);
 
     // When
-    let admitted = require_the_git_key_on_the_target(&target, PROJECT_REMOTE).await;
+    let admitted = crate::target_key_passphrase::settle_the_git_key_on_the_target(
+        &target,
+        PROJECT_REMOTE,
+        KeyPrompting::FailFast,
+    )
+    .await;
 
     // Then the session chose to depend on this machine: nothing ran on the target
     assert_eq!(
@@ -423,4 +428,68 @@ fn a_recorded_target_that_does_not_forward_is_reached_through_the_stable_agent_l
         words.last().map(String::as_str),
         Some("SSH_AUTH_SOCK=\"$HOME/.ssh/tddy-agent.sock\"; export SSH_AUTH_SOCK; exec claude")
     );
+}
+
+// ── who may be asked for a target key's passphrase (`#target-key` 3/3) ───────────────────────
+
+/// An operator stand-in that is never expected to be asked: these tests only choose the prompting.
+struct NobodyAsked;
+
+#[async_trait::async_trait]
+impl crate::target_key_passphrase::OperatorPassphrase for NobodyAsked {
+    async fn ask(
+        &self,
+        _operator: &str,
+        _subject: &str,
+    ) -> tddy_host_service::askpass::AskpassOutcome {
+        panic!("choosing the prompting asks nobody")
+    }
+}
+
+/// A start on a target, as the New-session form sends it: no orchestrating session.
+fn a_form_start() -> tddy_service::proto::session::StartSessionRequest {
+    tddy_service::proto::session::StartSessionRequest {
+        session_token: "session-token-for-ada".to_string(),
+        project_id: "project-1".to_string(),
+        ..Default::default()
+    }
+}
+
+#[test]
+fn a_start_by_an_agent_tool_fails_fast() {
+    // Given a start the StartSession tool made on behalf of its orchestrating session
+    let req = tddy_service::proto::session::StartSessionRequest {
+        orchestrator_session_id: "home-1".to_string(),
+        ..a_form_start()
+    };
+
+    // When
+    let prompting = start_key_prompting(&req, Some("ada"), Some(&NobodyAsked));
+
+    // Then nobody is at a form to answer
+    assert!(matches!(prompting, KeyPrompting::FailFast));
+}
+
+#[test]
+fn a_start_from_the_form_asks_the_operator() {
+    // When
+    let prompting = start_key_prompting(&a_form_start(), Some("ada"), Some(&NobodyAsked));
+
+    // Then the operator who started it is the one asked
+    assert!(matches!(
+        prompting,
+        KeyPrompting::AskOperator {
+            operator: "ada",
+            ..
+        }
+    ));
+}
+
+#[test]
+fn a_start_on_a_daemon_without_an_askpass_endpoint_fails_fast() {
+    // When the daemon has no way to raise a prompt
+    let prompting = start_key_prompting(&a_form_start(), Some("ada"), None);
+
+    // Then
+    assert!(matches!(prompting, KeyPrompting::FailFast));
 }

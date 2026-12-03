@@ -15,6 +15,7 @@
 | Run | Production lines | Note |
 |---|---|---|
 | 2026-12-03 | 541 | first detection. Was 534 on `master`; `fix/remote-session-ssh-key-resolution` grew it by 7: the resume's target git-key check is one call (`require_the_resumed_git_key_on_the_target`, `#target-key` 1/3) — the wiring itself lives in `target_start_agent.rs` (214 lines). The split is deferred to a follow-up branch after the `#target-key` stack lands: node 3 (the passphrase prompt) acts on this node's typed refusal in the start and resume paths, and a restructure here would cascade through its diff |
+| 2026-12-03 | 541 → 553 | #1104 (`#target-key` 3/3): the resume's prompting choice — the `AskOperator`/`FailFast` match over the daemon's askpass endpoint and the caller, before `settle_the_resumed_git_key_on_the_target` (+12). Still over budget; the split stays deferred to a follow-up branch after the `#target-key` stack lands, for the same reason |
 
 ## What would close it — candidate seams (not proven)
 

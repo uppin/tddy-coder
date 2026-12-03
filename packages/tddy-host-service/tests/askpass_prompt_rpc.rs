@@ -386,3 +386,48 @@ impl Drop for LogRecording {
         *RECORDED.lock().unwrap_or_else(|e| e.into_inner()) = None;
     }
 }
+
+// -- asking an operator directly (`#target-key` 3/3) -------------------------------------------
+
+/// The subject a target session's key is asked about under: the key, on the target it lives on.
+const TARGET_KEY_SUBJECT: &str = "/home/coder/.ssh/id_ed25519 on coder target ada/devbox";
+
+#[tokio::test]
+async fn asking_an_operator_raises_their_passphrase_prompt_and_returns_the_decrypted_answer() {
+    // Given a daemon loading a target's key on ada's behalf — no clone, no ssh helper
+    let host = a_host().await;
+    let endpoint = Arc::clone(&host.endpoint);
+    let asking =
+        tokio::spawn(async move { endpoint.ask_operator(OPERATOR, TARGET_KEY_SUBJECT).await });
+
+    // When ada is shown the prompt and answers it
+    let prompt = host.the_prompt_shown_to(OPERATOR).await;
+    host.answers(&prompt.prompt_id, OPERATOR, SECRET)
+        .expect("her own prompt takes her answer");
+
+    // Then it was a passphrase prompt naming the key on its target, and her answer comes back
+    // decrypted
+    assert_eq!(
+        (prompt.kind, prompt.subject.as_str()),
+        (PromptKind::SshKeyPassphrase, TARGET_KEY_SUBJECT)
+    );
+    match asking.await.expect("the request finished") {
+        AskpassOutcome::Answer(answer) => assert_eq!(answer, SECRET.as_bytes()),
+        other => panic!("the daemon should have been handed the passphrase, got {other:?}"),
+    }
+}
+
+#[tokio::test]
+async fn an_operators_prompt_nobody_answers_expires() {
+    // Given a host whose prompts wait 300 ms, and an operator who never answers
+    let host = a_host_whose_prompts_wait(Some(Duration::from_millis(300))).await;
+
+    // When the daemon asks ada directly
+    let outcome = host
+        .endpoint
+        .ask_operator(OPERATOR, TARGET_KEY_SUBJECT)
+        .await;
+
+    // Then it is told nobody answered
+    assert!(matches!(outcome, AskpassOutcome::Expired), "{outcome:?}");
+}

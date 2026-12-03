@@ -23,6 +23,7 @@ use crate::harness_from_spec::{resolve_session_agent, CliSessionAgent, CliSessio
 use crate::launch_ports::LaunchSessions;
 use crate::remote_agent_launch::{probe_agent_on_target, tab_launch_status};
 use crate::spec_launch::HostCodingAgents;
+pub(crate) use crate::target_key_passphrase::KeyPrompting;
 
 /// The coding agent a CLI session of `kind` runs on a target, read from `agents` without resolving
 /// it on this host: its spec, and a tool whose `command` **and** `binary` are the spec's bare
@@ -79,27 +80,6 @@ pub(crate) async fn require_tmux_on_the_target(shell: &dyn RemoteShell) -> Resul
         .map_err(|e| tab_launch_status(&e))
 }
 
-/// Ask the target `shell` reaches whether its git can reach `git_url` without the operator's
-/// machine ([`crate::target_git_key::check_git_key_on_the_target`]), for a start or resume that
-/// does not forward the operator's agent (`#target-key` 1/3). A session whose shell forwards the
-/// agent chose to depend on this machine: it is not asked, and nothing runs on the target.
-///
-/// `FAILED_PRECONDITION` naming the target, the key and the fix for a key that would need the
-/// operator's machine; `UNAVAILABLE` for a target that cannot be reached.
-pub(crate) async fn require_the_git_key_on_the_target(
-    shell: &dyn RemoteShell,
-    git_url: &str,
-) -> Result<(), Status> {
-    if shell.agent_forwarding() == tddy_remote_shell::AgentForwarding::On {
-        // The session chose to depend on the machine it starts from: nothing runs on the target.
-        return Ok(());
-    }
-    crate::target_git_key::check_git_key_on_the_target(shell, git_url)
-        .await
-        .map(|_key| ())
-        .map_err(|failure| failure.status())
-}
-
 /// The git URL a target start's git reaches: the registered project's `git_url`, or for a start on
 /// a `repo_path`, that repo's `origin` read on the target. `None` — nothing for git over SSH to
 /// reach, so no key is asked about — when the start names neither a registered project nor a repo
@@ -147,12 +127,14 @@ pub(crate) async fn the_origin_of_the_repo_on_the_target(
 }
 
 /// The resumed target session's git key, asked before anything is re-wired (`#target-key` 1/3):
-/// the worktree's `origin`, read on the target, and the key checked there. A session that forwards
+/// the worktree's `origin`, read on the target, and the key settled there with `prompting`
+/// ([`crate::target_key_passphrase::settle_the_git_key_on_the_target`]). A session that forwards
 /// the operator's agent is not asked; a session with no target, a worktree that names no `origin`,
 /// and a worktree that is gone — the origin read fails — have nothing for git over SSH to reach.
-pub(crate) async fn require_the_resumed_git_key_on_the_target(
+pub(crate) async fn settle_the_resumed_git_key_on_the_target(
     target_shell: Option<&dyn RemoteShell>,
     repo_path: Option<&str>,
+    prompting: KeyPrompting<'_>,
 ) -> Result<(), Status> {
     let Some(shell) = target_shell else {
         return Ok(());
@@ -163,7 +145,26 @@ pub(crate) async fn require_the_resumed_git_key_on_the_target(
     let Some(git_url) = the_origin_of_the_repo_on_the_target(shell, repo_path).await else {
         return Ok(());
     };
-    require_the_git_key_on_the_target(shell, &git_url).await
+    crate::target_key_passphrase::settle_the_git_key_on_the_target(shell, &git_url, prompting).await
+}
+
+/// The prompting a start `req` may do ([`KeyPrompting`]): [`KeyPrompting::FailFast`] for a start an agent tool made —
+/// the `StartSession` exec tool and `spawn_conversation` always name the session they act for in
+/// `orchestrator_session_id`, the New-session form never does — and for a daemon with no askpass
+/// endpoint or a caller with no GitHub user; [`KeyPrompting::AskOperator`] otherwise.
+pub(crate) fn start_key_prompting<'a>(
+    req: &StartSessionRequest,
+    operator: Option<&'a str>,
+    asker: Option<&'a dyn crate::target_key_passphrase::OperatorPassphrase>,
+) -> KeyPrompting<'a> {
+    if !req.orchestrator_session_id.trim().is_empty() {
+        // Nobody is at a form to answer — the agent tool named the session it acts for.
+        return KeyPrompting::FailFast;
+    }
+    match (operator, asker) {
+        (Some(operator), Some(asker)) => KeyPrompting::AskOperator { operator, asker },
+        _ => KeyPrompting::FailFast,
+    }
 }
 
 impl LaunchSessions {

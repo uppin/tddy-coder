@@ -7,7 +7,7 @@
 **Metrics:** **88 lines**
 **Thresholds breached:** length 88 > 60 (`/analyze-clean-code`)
 **Restructure:** not designed — deferred to the `#agent-tools` sweep node (n20) by the developer (2026-11-04)
-**Status:** Open — partially fixed by #924 (`#remote-shell` 8/11): restored to below its before-the-stack length (83); still over 60 — unclaimed
+**Status:** Open — partially fixed by #924 (`#remote-shell` 8/11), grown since by #1104 (`#target-key` 3/3, the prompting choice): 129 — still over 60 — unclaimed
 **Verified:** ⚠ **not hand-verified** — the line count is machine-measured
 
 ## Measurement history
@@ -22,6 +22,7 @@
 | 2026-11-21 | 84 → 84 | #980 (`#orchestra` 2/9): touched (its call into the wiring), unchanged; brace-matched fn line to closing brace on `origin/feature/orchestra/path-reach` (`c4dace05c`) and HEAD |
 | 2026-11-22 | 84 → 87 | #998 (resume main-launch claim): **worse by 3** — the claim taken first and the `resuming` log line (both helpers in `resume_guard.rs`). Brace-matched fn line to closing brace on `origin/master` (`0a76c98fb`) and HEAD. Still over 60 |
 | 2026-11-22 | 87 → 87 | #992 (`#tab-hardening` 4/4): the resume's one agent statement became `agent_to_launch(kind, &target_shell)` (a target resume probes its agent first); kept on one line, so the function is unchanged — fn line to closing brace by `awk` on `origin/master` (after #998) and HEAD, brace-matched. Touched, not closed |
+| 2026-12-03 | 117 → 129 | #1104 (`#target-key` 3/3): the resume's prompting choice — the `AskOperator`/`FailFast` match over the daemon's askpass endpoint and the caller — before `settle_the_resumed_git_key_on_the_target` (+12). Still over 60. The 117 it grew from is post-#1102 master's, unrecorded here; the split remains deferred to a follow-up branch after the `#target-key` stack lands |
 
 ## What would close it
 
