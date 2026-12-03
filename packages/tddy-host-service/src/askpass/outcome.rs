@@ -10,6 +10,14 @@ impl Passphrase {
         Self(plaintext)
     }
 
+    /// A passphrase held as `plaintext` — what a caller outside this module, or a test double of an
+    /// operator, hands on. Zeroed on drop and redacted in `Debug` exactly like one the endpoint
+    /// decrypted.
+    #[must_use]
+    pub fn from_plaintext(plaintext: Vec<u8>) -> Self {
+        Self(plaintext)
+    }
+
     /// The bytes the helper prints for ssh.
     #[must_use]
     pub fn as_bytes(&self) -> &[u8] {

@@ -4,7 +4,7 @@
 **Status**: 🚧 In Progress
 **Type**: Feature
 **Complexity**: 4 — three crates and one web package; a spawned-process seam (`ssh-add` on a target, over the transport's pipes) with a secret on stdin; a prompt wait bounded by its TTL, with retries
-**Stack**: `#target-key` 3/3 — branch `feature/target-key/key-passphrase`, base `feature/target-key/forward-agent-checkbox` (n2)
+**Stack**: `#target-key` 3/3 — PR #1104, branch `feature/target-key/key-passphrase`, base `feature/target-key/forward-agent-checkbox` (n2)
 
 ## Initial Discovery
 
@@ -144,11 +144,12 @@ answer it without logging into the target.
     - `Expired` means `FAILED_PRECONDITION` "nobody answered the passphrase for <key> on <target>",
       followed by #1102's fix text;
     - a third rejection means `FAILED_PRECONDITION` naming the key, the target and the three tries.
-- **`tddy-agent-launch::target_start_agent`**
-  - `pub(crate) enum KeyPrompting<'a> { FailFast, AskOperator { operator: &'a str, asker: &'a dyn OperatorPassphrase } }`.
-  - `pub(crate) async fn settle_the_git_key_on_the_target(shell, git_url, prompting) -> Result<(), Status>`.
+- **`tddy-agent-launch::target_key_passphrase`**, also public so the acceptance suite drives it:
+  - `pub enum KeyPrompting<'a> { FailFast, AskOperator { operator: &'a str, asker: &'a dyn OperatorPassphrase } }`.
+  - `pub async fn settle_the_git_key_on_the_target(shell, git_url, prompting) -> Result<(), Status>`.
     A forwarding shell is skipped (#1102). It runs the check: `Refused(NotLoaded)` with `AskOperator`
     unlocks it and checks again; anything else is the check's status.
+- **`tddy-agent-launch::target_start_agent`**
   - `pub(crate) fn start_key_prompting(req, operator, asker) -> KeyPrompting` is `FailFast` when
     `req.orchestrator_session_id` is non-empty, or when there is no askpass endpoint or no operator.
 - **Wiring.** `start_cli_harness` and resume call `settle_the_git_key_on_the_target` where #1102 calls
@@ -213,13 +214,21 @@ answer it without logging into the target.
 - `a_start_from_the_form_asks_the_operator`
 - `a_start_on_a_daemon_without_an_askpass_endpoint_fails_fast`
 
-### tddy-host-service — `src/askpass/endpoint.rs` (unit)
+### tddy-host-service — `tests/askpass_prompt_rpc.rs` (beside the clone helper's tests)
 - `asking_an_operator_raises_their_passphrase_prompt_and_returns_the_decrypted_answer`
 - `an_operators_prompt_nobody_answers_expires`
 
 ### tddy-session-web — `cypress/component/ResumeAsksForTargetKeyPassphraseAcceptance.cy.tsx`
-- `a_resume_in_flight_shows_the_passphrase_prompt_for_the_sessions_host`
-- `no_prompt_is_listened_for_once_the_resume_lands`
+- `a resume in flight shows the passphrase prompt for the session's host`
+- `no prompt is listened for once the resume lands`
+
+**Red verified 2026-12-03 (scoped, macOS):**
+- **Acceptance suite:** all 8 fail. Five panic inside #1102's `check_git_key_on_the_target`
+  `todo!()` (the behaviour need), and three at `settle_the_git_key_on_the_target`.
+- **`start_key_prompting`:** its 3 tests fail at its `todo!()`.
+- **`ask_operator`:** its 2 tests fail. The neighbouring clone tests still pass.
+- **Session-web:** both specs fail, because the slot is never mounted. `ResumeKeepsActiveTabAcceptance`
+  still passes on the widened double.
 
 ## Technical Debt & Production Readiness
 
@@ -284,9 +293,13 @@ create**; implementing one here collides with the PR that owns it.
 - **Surface:**
   - `AskpassEndpoint::ask_operator` and `Passphrase::from_plaintext`, with `todo!()` bodies;
   - `target_key_passphrase::{OperatorPassphrase, TargetKeyAddFailure, MAX_PASSPHRASE_TRIES, add_key_on_the_target, unlock_with_the_operator}`;
-  - `KeyPrompting`, `settle_the_git_key_on_the_target` and `start_key_prompting`, all `todo!()`;
-  - the sessions-pane resume slot: the `resuming` state with no mount yet, marked `TODO(key-passphrase)`.
+  - `KeyPrompting`, `settle_the_git_key_on_the_target` (in `target_key_passphrase`) and
+    `start_key_prompting` (in `target_start_agent`), all `todo!()`;
+  - no production surface in `tddy-session-web`: the spec drives the existing pane. Its test double
+    `aSessionServiceBackend` now lets `resumeSession` answer later.
 - **Failing tests:** every test above.
+- `tests/target_login_support/mod.rs` (#1102's fixture) gains only `#![allow(dead_code)]`, because
+  a second test binary now uses a subset of it.
 
 ## Green wave
 
@@ -322,10 +335,10 @@ and Cypress tests need only their own surface.
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` for items this change touches (Step 2b)
 - [x] Create/update PRD documentation (the shared `#target-key` PRD on #1102)
 - [x] Create changeset (this document)
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
-- [ ] USER REVIEW — acceptance tests
-- [ ] TDD Red — write failing unit/integration tests
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
+- [x] USER REVIEW — acceptance tests (approved 2026-12-03)
+- [x] TDD Red — write failing unit/integration tests
 - [ ] TDD Green — implement with quality code
 - [ ] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete

@@ -181,10 +181,13 @@ export interface SessionServiceScenario
   /** The first n `ConnectSession` calls fail with `Code.Unavailable` instead of replying; later ones
    *  reply as `connectSession` says. Models an attach that fails transiently. Default: none fail. */
   failedConnectSessions?: number;
-  /** ResumeSession response. A function derives it per-request; a plain object is static. */
+  /**
+   * ResumeSession response. A function derives it per-request; a plain object is static. A function
+   * may answer later — a promise that settles only when the spec says so is a resume still in flight.
+   */
   resumeSession?:
     | Partial<ResumeSessionResponse>
-    | ((sessionId: string) => Partial<ResumeSessionResponse>);
+    | ((sessionId: string) => Partial<ResumeSessionResponse> | Promise<Partial<ResumeSessionResponse>>);
   /** StartSession response. A function derives it per-request; a plain object is static. */
   startSession?:
     | Partial<StartSessionResponse>
@@ -380,7 +383,7 @@ export function aSessionServiceBackend(
       resumeSession: async (req) => {
         const overrides =
           typeof scenario.resumeSession === "function"
-            ? scenario.resumeSession(req.sessionId)
+            ? await scenario.resumeSession(req.sessionId)
             : scenario.resumeSession;
         return create(ResumeSessionResponseSchema, {
           sessionId: req.sessionId,

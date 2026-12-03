@@ -85,6 +85,18 @@ impl AskpassEndpoint {
     pub async fn ask_reporting_rejection(&self, token: &str, prompt_text: &str) -> AskpassReply {
         self.core.ask(token, prompt_text).await
     }
+
+    /// Ask `operator` (a GitHub user) for the passphrase of `subject` directly, with no clone grant
+    /// and no ssh prompt text: raise an `SshKeyPassphrase` prompt only they are shown, wait for
+    /// their answer within the prompt's lifetime and this endpoint's answer window, and decrypt it.
+    ///
+    /// For a daemon operation that asks on the operator's behalf itself — a target session's key,
+    /// loaded into the target's own agent (`#target-key` 3/3) — rather than through an ssh child's
+    /// helper. `subject` is shown as it is, and is never a secret.
+    pub async fn ask_operator(&self, operator: &str, subject: &str) -> AskpassOutcome {
+        let _ = (operator, subject);
+        todo!("#target-key 3/3: Core::prompt_for_answer for an operator, without a clone grant")
+    }
 }
 
 impl Drop for AskpassEndpoint {

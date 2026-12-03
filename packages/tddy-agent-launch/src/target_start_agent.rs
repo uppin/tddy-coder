@@ -23,6 +23,7 @@ use crate::harness_from_spec::{resolve_session_agent, CliSessionAgent, CliSessio
 use crate::launch_ports::LaunchSessions;
 use crate::remote_agent_launch::{probe_agent_on_target, tab_launch_status};
 use crate::spec_launch::HostCodingAgents;
+pub(crate) use crate::target_key_passphrase::KeyPrompting;
 
 /// The coding agent a CLI session of `kind` runs on a target, read from `agents` without resolving
 /// it on this host: its spec, and a tool whose `command` **and** `binary` are the spec's bare
@@ -164,6 +165,21 @@ pub(crate) async fn require_the_resumed_git_key_on_the_target(
         return Ok(());
     };
     require_the_git_key_on_the_target(shell, &git_url).await
+}
+
+/// The prompting a start `req` may do ([`KeyPrompting`]): [`KeyPrompting::FailFast`] for a start an agent tool made —
+/// the `StartSession` exec tool and `spawn_conversation` always name the session they act for in
+/// `orchestrator_session_id`, the New-session form never does — and for a daemon with no askpass
+/// endpoint or a caller with no GitHub user; [`KeyPrompting::AskOperator`] otherwise.
+// FIXME(#target-key 3/3): called from `start_cli_harness` once green wires it.
+#[allow(dead_code)]
+pub(crate) fn start_key_prompting<'a>(
+    req: &StartSessionRequest,
+    operator: Option<&'a str>,
+    asker: Option<&'a dyn crate::target_key_passphrase::OperatorPassphrase>,
+) -> KeyPrompting<'a> {
+    let _ = (req, operator, asker);
+    todo!("#target-key 3/3: fail fast for an agent tool's start")
 }
 
 impl LaunchSessions {
