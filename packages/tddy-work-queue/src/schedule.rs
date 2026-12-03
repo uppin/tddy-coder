@@ -243,6 +243,12 @@ pub enum ScheduleError {
     NoSuchItem(String),
     /// Nothing is armed on the item.
     NotArmed(String),
+    /// `#pr-groups` 1/5: a group carries no schedule of its own. A merge is armed on each of its open
+    /// members ([`arm_group`]); a propagation is refused, naming the members to arm instead.
+    Group {
+        group_id: String,
+        members: Vec<String>,
+    },
 }
 
 impl std::fmt::Display for ScheduleError {
@@ -250,6 +256,11 @@ impl std::fmt::Display for ScheduleError {
         match self {
             Self::NoSuchItem(id) => write!(f, "item '{id}' not found"),
             Self::NotArmed(id) => write!(f, "item '{id}' has no armed merge or propagation"),
+            Self::Group { group_id, members } => write!(
+                f,
+                "item '{group_id}' is a group: arm a propagation on its members instead ({})",
+                members.join(", ")
+            ),
         }
     }
 }
@@ -267,6 +278,8 @@ pub fn arm(
     if queue.node(item_id).is_none() {
         return Err(ScheduleError::NoSuchItem(item_id.to_string()));
     }
+    // TODO(group-model): implement — a group is refused here (`ScheduleError::Group`); callers arm
+    // a group through `arm_group`.
     let schedule = Schedule {
         item_id: item_id.to_string(),
         kind,
@@ -316,6 +329,22 @@ pub fn arm_wave(
         )?);
     }
     Ok(armed)
+}
+
+/// `#pr-groups` 1/5: arm `kind` on group `group_id`. A merge is armed on each member `has_open_pr`
+/// says is open, in group order (each stack bottom first, then the free members); a propagation is
+/// refused with [`ScheduleError::Group`]. Returns the schedules armed.
+pub fn arm_group(
+    queue: &mut WorkQueue,
+    group_id: &str,
+    kind: ScheduleKind,
+    has_open_pr: impl Fn(&str) -> bool,
+    armed_at: &str,
+    armed_by: &str,
+) -> Result<Vec<Schedule>, ScheduleError> {
+    let _ = (queue, group_id, kind, has_open_pr, armed_at, armed_by);
+    // TODO(group-model): implement
+    unimplemented!("arm_group")
 }
 
 /// One check run as the verdict reads it.

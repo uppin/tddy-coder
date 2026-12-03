@@ -29,6 +29,7 @@ use async_trait::async_trait;
 use serde_json::Value;
 use tddy_core::work_queue_store::{WorkQueueRecord, WorkQueueStore};
 use tddy_github::pr_api::{GithubPrApi, GithubPrInsightApi, RealGithubPrApi};
+use tddy_github::stacks::{GithubStack, GithubStackApi};
 use tddy_host_service::GithubCli;
 use tddy_rpc::Status;
 use tddy_service::proto::exec_tools::{ExecuteToolRequest, ExecuteToolResponse};
@@ -59,6 +60,35 @@ impl<T: GithubPrApi + GithubPrInsightApi + ?Sized> WorkQueueGithub for T {}
 pub trait WorkQueueGithubClients: Send + Sync {
     /// A client for `repo` (`owner/repo`) sending `token` — the project account's.
     fn client_for(&self, repo: &str, token: &str) -> Box<dyn WorkQueueGithub>;
+
+    /// `#pr-groups` 1/5: a reader of `repo`'s registered stacks sending `token`. A suite that does
+    /// not script stacks keeps the default, which refuses every read.
+    fn stacks_for(&self, repo: &str, token: &str) -> Box<dyn GithubStackApi> {
+        let _ = token;
+        Box::new(NoStacks(repo.to_string()))
+    }
+}
+
+/// The stack reader of a GitHub that serves none.
+struct NoStacks(String);
+
+impl GithubStackApi for NoStacks {
+    fn get_stack(&self, number: u64) -> Result<GithubStack, tddy_core::WorkflowError> {
+        Err(tddy_core::WorkflowError::WriteFailed(format!(
+            "{} serves no stack #{number}",
+            self.0
+        )))
+    }
+
+    fn stack_of_pr(
+        &self,
+        pull_number: u64,
+    ) -> Result<Option<GithubStack>, tddy_core::WorkflowError> {
+        Err(tddy_core::WorkflowError::WriteFailed(format!(
+            "{} serves no stack of #{pull_number}",
+            self.0
+        )))
+    }
 }
 
 /// The GitHub REST API itself.
@@ -66,6 +96,10 @@ pub struct RealWorkQueueGithubClients;
 
 impl WorkQueueGithubClients for RealWorkQueueGithubClients {
     fn client_for(&self, repo: &str, token: &str) -> Box<dyn WorkQueueGithub> {
+        Box::new(RealGithubPrApi::with_token(repo, token))
+    }
+
+    fn stacks_for(&self, repo: &str, token: &str) -> Box<dyn GithubStackApi> {
         Box::new(RealGithubPrApi::with_token(repo, token))
     }
 }
@@ -396,6 +430,7 @@ pub(super) struct DaemonStackTools {
     worktree_sizes: Arc<WorktreeSizeCalculator>,
 }
 
+mod group_ops;
 mod item_file_ops;
 mod queue_legs;
 mod worktree_disk;
@@ -452,6 +487,9 @@ impl WorkQueueToolPort for DaemonStackTools {
         | WorkQueueOp::Schedules = &op
         {
             return self.schedules_through_inbox(env, github, op).await;
+        }
+        if let WorkQueueOp::Group(group_op) = op {
+            return self.group_op_through_inbox(env, github, group_op).await;
         }
         if let WorkQueueOp::AttachFile { .. }
         | WorkQueueOp::DetachFile { .. }

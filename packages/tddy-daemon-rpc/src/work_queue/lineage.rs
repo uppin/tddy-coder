@@ -18,7 +18,9 @@ use tddy_work_queue::lineage::{self, LineageError, QueueGraph};
 pub(super) fn lineage_refusal(error: LineageError) -> Status {
     match error {
         LineageError::NoSuchItem(_) => Status::not_found(error.to_string()),
-        LineageError::Cycle(_) => Status::failed_precondition(error.to_string()),
+        LineageError::Cycle(_) | LineageError::Group(_) => {
+            Status::failed_precondition(error.to_string())
+        }
     }
 }
 

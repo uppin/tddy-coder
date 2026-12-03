@@ -120,6 +120,36 @@ pub struct WorkItem {
     /// session receives every entry as a start attachment.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub files: Vec<WorkItemFile>,
+    /// This item is a **group** (`#pr-groups` 1/5): its member items, in reading order. A group owns
+    /// no PR and no branch of its own; its status is rolled up from its members.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub group: Option<WorkItemGroup>,
+    /// The group item this item is a member of (`#pr-groups` 1/5). An item is a member of at most
+    /// one group, and a group is never a member.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub member_of: Option<String>,
+}
+
+/// A group's members: its stacks, in order, then its free (unstacked) members.
+#[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct WorkItemGroup {
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub stacks: Vec<GroupStack>,
+    /// Member item ids that belong to no stack, in reading order.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub free: Vec<String>,
+}
+
+/// One linear stack of a group.
+#[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct GroupStack {
+    /// GitHub's number for the stack when it is registered (`gh stack link`); `None` for a stack
+    /// the queue knows only as a line of items.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub number: Option<u64>,
+    /// Member item ids, bottom first.
+    #[serde(default)]
+    pub members: Vec<String>,
 }
 
 /// One file a work item carries. The basename is the item's store name — one flat level per item,
@@ -167,6 +197,11 @@ pub struct LinkedSession {
 }
 
 impl WorkItem {
+    /// Whether this item is a group (`#pr-groups` 1/5).
+    pub fn is_group(&self) -> bool {
+        self.group.is_some()
+    }
+
     /// A node is "skipped" when its PR has been merged.
     pub fn is_skipped(&self) -> bool {
         self.pr_status
@@ -180,6 +215,12 @@ impl WorkQueue {
     /// Find a node by node_id.
     pub fn node(&self, node_id: &str) -> Option<&WorkItem> {
         self.nodes.iter().find(|n| n.node_id == node_id)
+    }
+
+    /// The group item `item_id` is a member of, when it is one and that group exists.
+    pub fn group_of(&self, item_id: &str) -> Option<&WorkItem> {
+        let group_id = self.node(item_id)?.member_of.as_deref()?;
+        self.node(group_id).filter(|group| group.is_group())
     }
 
     /// Kahn topological sort over node_id/parents relationships.

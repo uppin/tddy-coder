@@ -213,6 +213,8 @@ pub fn delete_work_item(
         ));
     }
 
+    // TODO(group-model): implement — keep groups whole: `groups::forget_item` on the candidate (a
+    // deleted group detaches its members; a deleted member leaves its group).
     // Validate the stack the delete *would* produce before writing anything. `topo_order` ignores
     // parent ids that resolve to no node, so a delete is the one mutation that could leave the stack
     // describing an edge nothing checks — the reparenting below is what keeps it whole.

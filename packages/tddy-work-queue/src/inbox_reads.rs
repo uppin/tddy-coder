@@ -199,6 +199,9 @@ pub async fn work_queue_status_view(
             // Chain health is read by the daemon's stream from the owner's checkout.
             leaks: Vec::new(),
             line: None,
+            // TODO(group-model): implement — a group item's roll-up, folded from its members'
+            // statuses (`crate::group_rollup`).
+            group: None,
         });
     }
     WorkQueueStatusView {

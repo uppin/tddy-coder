@@ -239,7 +239,12 @@ mod tests {
             .collect();
         assert_eq!(
             work_queue_tools,
-            vec!["work_queue_status", "work_pr_read", "work_item_list_files"]
+            vec![
+                "work_queue_status",
+                "work_pr_read",
+                "work_item_list_files",
+                "work_group_status"
+            ]
         );
     }
 

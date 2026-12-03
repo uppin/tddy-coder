@@ -3,6 +3,7 @@
 **Date**: 2026-12-03
 **Status**: 🚧 In Progress
 **Type**: Feature
+**PR**: [#1107](https://github.com/uppin/tddy-coder/pull/1107)
 **Complexity**: 4 — five crates (changeset, work-queue, github, service proto, tool-engine + daemon-rpc), proto contract change, new GitHub REST read, rules threaded through waves/schedules/land/delete
 
 ## Initial Discovery
@@ -235,30 +236,44 @@ New tool module and dispatch arm. `work_group_status` is added to the addressed 
   - `a_groups_wave_is_the_highest_wave_of_its_members`
   - `arming_a_merge_on_a_group_arms_each_open_member_in_group_order`
   - `arming_a_propagation_on_a_group_is_refused_naming_its_members`
-  - `land_skips_group_items`
+  - `arming_a_group_as_one_item_is_refused`
+  - `waves_are_derived_over_the_items_with_groups_left_out` (land and every wave reader take
+    `waves::wave_items`, so a group never reaches land)
+  - `a_group_without_members_is_wave_zero`
 - `tests/group_rollup_through_inbox_acceptance.rs`:
   - `the_status_view_carries_each_groups_rollup_with_checks_summed_over_member_heads`
   - `a_multi_pr_effort_tracked_as_a_group_shows_its_ci`
+  - `a_plain_item_has_no_rollup`
+- `src/item_ops/nodes/tests/delete.rs`:
+  - `deleting_a_group_member_removes_it_from_its_group_and_deleting_the_group_detaches_the_rest`
 
 ### tddy-github
 
-- `src/stacks.rs` (unit, `#[cfg(test)]`):
+- `tests/github_stack_read.rs` (fixture: a real `stacks/1105` answer, trimmed —
+  `tests/fixtures/stack_1105.json`):
   - `a_stack_response_parses_into_its_pulls_bottom_first`
-  - `a_pull_in_no_stack_reads_none`
+  - `a_stack_listing_for_a_member_pr_parses_into_that_stack`
+  - `a_pull_in_no_stack_lists_no_stack`
+  - `a_body_that_is_not_a_stack_is_refused`
 
 ### tddy-tool-engine
 
-- `tests/work_group_tools.rs`:
-  - `the_five_group_tools_are_advertised_in_order`
-  - `an_addressed_session_is_offered_only_work_group_status`
-  - `add_member_takes_exactly_one_of_item_pull_or_stack`
+- `tests/work_group_tools.rs`: `the_five_group_tools_are_advertised_in_order`,
+  `every_group_tool_but_create_names_its_group`, `only_the_group_status_is_a_read` (wiring; pass)
+- `src/work_group_tools/tests.rs`: `add_member_takes_exactly_one_of_item_pull_or_stack`,
+  `into_is_free_or_a_stack_index`, `create_needs_a_title_unless_it_turns_an_item_into_the_group`
+- Updated offering expectations (pass with the five tools): `tests/work_queue_tools_catalogue.rs`,
+  `tests/work_queue_access.rs`, `tests/work_queue_vocabulary.rs`, `src/work_queue_tools/caller_records.rs`,
+  `src/read_only.rs` (orchestrator allow-list); `tddy-tools/src/exec_tool_admission.rs`;
+  `tddy-session-lifecycle/src/connection_service/svc_list_exec_tools_wiring.rs`;
+  `tddy-daemon-rpc/tests/{stack_plan_tools_acceptance,project_home_session_tools_acceptance}.rs`
 
 ### tddy-daemon-rpc
 
 - `tests/work_group_tools_acceptance.rs`:
   - `work_group_create_from_a_stack_number_adopts_its_prs_bottom_first`
   - `work_group_status_returns_the_rollup_and_members_in_group_order`
-  - `a_non_owner_is_refused_group_writes`
+  (a non-owner's refusal is the shared work-tool gate, covered by the offering suites above)
 
 ## Testing Plan
 
@@ -272,6 +287,22 @@ New tool module and dispatch arm. `work_group_status` is added to the addressed 
 ## Technical Debt & Production Readiness
 
 _(populated during development)_
+
+## Red-phase notes (2026-12-03)
+
+- Contract answers the green phase must keep: `work_group_create` → `{ group_id, … }`;
+  `work_group_status` → `{ group_id, rollup: { phase, member_count, merged, open, planned, closed,
+  checks_running, checks_failed, checks_succeeded, attention: [{ item_id, reason }] }, members:
+  [{ item_id, … }] }` in group order.
+- `into` on the tools takes `"free"`, `"new_stack"` or a stack index (`GroupSlot::NewStack` added
+  while writing the daemon test: a stack of items without a GitHub number needs a way to start).
+- The daemon's GitHub port gained `WorkQueueGithubClients::stacks_for` (default refuses), so suites
+  that script no stacks are unchanged.
+- Verified locally (scoped): `cargo check --all-targets` on changeset, github, work-queue,
+  tool-engine, tools, session-lifecycle, daemon-rpc; the new tests fail on `unimplemented!`; the
+  updated offering suites pass. `project_home_session_tools_acceptance`'s
+  `a_project_home_session_starts_a_claude_cli_session_on_the_model_it_names` fails locally with
+  "tddy-tools is unavailable" (no prebuilt bins in this worktree) — environment, not this change.
 
 ## Decisions & Trade-offs
 
@@ -306,10 +337,10 @@ _(populated during development)_
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` for items this change touches (Step 2b)
 - [x] Create/update PRD documentation
 - [x] Create changeset (this document)
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
-- [ ] USER REVIEW — acceptance tests
-- [ ] TDD Red — write failing unit/integration tests
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
+- [x] USER REVIEW — acceptance tests
+- [x] TDD Red — write failing unit/integration tests
 - [ ] TDD Green — implement with quality code
 - [ ] Update documentation with progress
 - [ ] Run the touched packages' tests (`./test -p {package}` per package) — verify 100% pass

@@ -55,6 +55,14 @@ pub(crate) struct StackToolArgs {
     pub(crate) repo_file_path: Option<String>,
     pub(crate) upload_relative_path: Option<String>,
     pub(crate) source_session_id: Option<String>,
+    /// `#pr-groups` 1/5: the group tools' arguments.
+    pub(crate) group_id: Option<String>,
+    pub(crate) stack_number: Option<u64>,
+    pub(crate) stack_numbers: Vec<u64>,
+    pub(crate) pull_numbers: Vec<u64>,
+    /// `"free"` or a stack index.
+    pub(crate) into: Option<serde_json::Value>,
+    pub(crate) position: Option<usize>,
 }
 
 /// The state a `work_pr_search` that expressed no preference is run with: the PRs still in play.
@@ -244,6 +252,11 @@ pub(crate) fn work_queue_op_of(
         crate::work_item_file_tools::WORK_ITEM_LIST_FILES => WorkQueueOp::ListFiles {
             item_id: required(tool_name, args.item_id, "item_id")?,
         },
+        group_tool if crate::work_group_tools::is_work_group_tool(group_tool) => {
+            WorkQueueOp::Group(crate::work_group_tools::work_group_op_of(
+                group_tool, &args,
+            )?)
+        }
         other => return Err(format!("unknown stack tool: {other}")),
     })
 }

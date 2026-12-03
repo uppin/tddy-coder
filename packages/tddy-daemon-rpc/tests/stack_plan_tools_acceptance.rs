@@ -481,7 +481,7 @@ fn pair(node_id: &str, title: &str) -> (String, String) {
     (node_id.to_string(), title.to_string())
 }
 
-const EVERY_STACK_TOOL: [&str; 29] = [
+const EVERY_STACK_TOOL: [&str; 34] = [
     "work_queue_list",
     "work_queue_status",
     "work_pr_read",
@@ -511,6 +511,11 @@ const EVERY_STACK_TOOL: [&str; 29] = [
     "work_item_attach_file",
     "work_item_detach_file",
     "work_item_list_files",
+    "work_group_create",
+    "work_group_add_member",
+    "work_group_remove_member",
+    "work_group_move_member",
+    "work_group_status",
 ];
 
 fn names(names: &[&str]) -> Vec<String> {
@@ -808,7 +813,12 @@ async fn a_stack_node_session_is_offered_only_status_and_read_for_its_own_stack(
     // name, and is refused the write as permission denied with nothing written
     assert_eq!(
         a.work_queue_tools_offered_to(&child).await,
-        names(&["work_queue_status", "work_pr_read", "work_item_list_files"])
+        names(&[
+            "work_queue_status",
+            "work_pr_read",
+            "work_item_list_files",
+            "work_group_status",
+        ])
     );
     assert_eq!(
         status_nodes(&status),
@@ -921,7 +931,12 @@ async fn a_stack_node_session_in_a_jail_is_listed_its_two_reads_as_the_daemon_li
     // Then the jail lists the node's two reads — exactly what the daemon lists it
     assert_eq!(
         in_the_jail,
-        names(&["work_queue_status", "work_pr_read", "work_item_list_files"])
+        names(&[
+            "work_queue_status",
+            "work_pr_read",
+            "work_item_list_files",
+            "work_group_status",
+        ])
     );
     assert_eq!(in_the_jail, a.work_queue_tools_offered_to(&child).await);
 }

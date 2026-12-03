@@ -9,6 +9,7 @@ pub mod pr_json;
 pub mod provider;
 pub mod real;
 pub mod session_token_v2;
+pub mod stacks;
 pub mod stub;
 pub mod trunk_feed;
 pub mod user_api;

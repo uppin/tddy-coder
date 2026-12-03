@@ -108,6 +108,22 @@ pub fn queue_waves(
     })
 }
 
+/// `#pr-groups` 1/5: the items waves are derived over — the queue's items in order, groups left
+/// out (a group has no needs and owns no PR; its members are the units).
+pub fn wave_items(queue: &WorkQueue) -> Vec<String> {
+    let _ = queue;
+    // TODO(group-model): implement
+    unimplemented!("wave_items")
+}
+
+/// `#pr-groups` 1/5: each group's wave — the highest wave among its members, `0` for a group with
+/// none (or whose members are all in no wave) — given the `waves` derived over [`wave_items`].
+pub fn group_waves(queue: &WorkQueue, waves: &[Vec<String>]) -> Vec<(String, u32)> {
+    let _ = (queue, waves);
+    // TODO(group-model): implement
+    unimplemented!("group_waves")
+}
+
 /// The items of `queue` that have landed, as the stored record says: a merged PR (`pr_status`) or a
 /// derived `merged` internal status. The status stream adds what the inbox reads live.
 pub fn merged_items(queue: &WorkQueue) -> Vec<String> {

@@ -170,3 +170,41 @@ fn deleting_an_unknown_node_id_is_rejected() {
     assert_rejected(result).with_reason_containing("n9");
     assert_eq!(node_ids(dir), vec!["n1"]);
 }
+
+#[test]
+fn deleting_a_group_member_removes_it_from_its_group_and_deleting_the_group_detaches_the_rest() {
+    // Given — a group n3 holding n1 and n2 (`#pr-groups` 1/5)
+    let tmp = a_stack_session_dir();
+    let dir = tmp.path();
+    let member = |id: &str| tddy_core::changeset::WorkItem {
+        member_of: Some("n3".to_string()),
+        ..a_node(id, id, vec![])
+    };
+    let group = tddy_core::changeset::WorkItem {
+        group: Some(tddy_core::changeset::WorkItemGroup {
+            stacks: vec![],
+            free: vec!["n1".to_string(), "n2".to_string()],
+        }),
+        ..a_node("n3", "the group", vec![])
+    };
+    write_stack(dir, vec![member("n1"), member("n2"), group]);
+
+    // When — n1 is deleted, then the group
+    delete_work_item(dir, "n1").expect("a member is deleted");
+    let after_member = stack_on_disk(dir);
+    delete_work_item(dir, "n3").expect("the group is deleted");
+    let after_group = stack_on_disk(dir);
+
+    // Then
+    assert_eq!(
+        after_member
+            .node("n3")
+            .and_then(|g| g.group.clone())
+            .map(|g| g.free),
+        Some(vec!["n2".to_string()])
+    );
+    assert_eq!(
+        after_group.node("n2").and_then(|n| n.member_of.clone()),
+        None
+    );
+}

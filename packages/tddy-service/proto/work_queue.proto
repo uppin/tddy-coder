@@ -582,6 +582,33 @@ message WorkItemStatus {
   repeated LeakView leaks = 10;
   // The item's PR against its line parent's tip; unset when the item owns no PR.
   LineStateView line = 11;
+  // `#pr-groups` 1/5: set only on a group item — its status rolled up from its members, each of
+  // which has its own `WorkItemStatus`.
+  GroupRollupView group = 12;
+}
+
+// A group's status, derived from its members on every read.
+message GroupRollupView {
+  // `empty`, `planned`, `open`, `merged` (every member merged) or `closed`.
+  string phase = 1;
+  uint32 member_count = 2;
+  uint32 merged = 3;
+  uint32 open = 4;
+  uint32 planned = 5;
+  uint32 closed = 6;
+  // Check runs summed over the members' heads.
+  uint32 checks_running = 7;
+  uint32 checks_failed = 8;
+  uint32 checks_succeeded = 9;
+  // Each member that needs action, in member order.
+  repeated GroupAttentionView attention = 10;
+}
+
+// One member of a group that needs action.
+message GroupAttentionView {
+  string item_id = 1;
+  // `conflicts`, `needs-repoint`, `blocked` or `checks-failed`.
+  string reason = 2;
 }
 
 // One commit leaked from an ancestor PR.
