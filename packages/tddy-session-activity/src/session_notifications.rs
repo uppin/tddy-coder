@@ -284,6 +284,45 @@ pub fn notification_for_activity_status(
     })
 }
 
+/// The notification for a session's agent crossing the active/idle line: machine signal for
+/// watches and automations, carrying the status that crossed it (`#automations` 1/4). It reaches
+/// no operator surface ([`SessionNotificationSource::reaches_the_operator`]).
+pub fn notification_for_idle_transition(
+    session_id: &str,
+    os_user: &str,
+    label: &str,
+    transition: crate::idle_transitions::IdleTransition,
+    reported_status: &str,
+    at_unix_ms: u64,
+) -> SessionNotification {
+    use crate::idle_transitions::IdleTransition;
+    let (source, text) = match transition {
+        IdleTransition::BecameIdle => (
+            SessionNotificationSource::BecameIdle,
+            format!("Session {label}: agent is idle"),
+        ),
+        IdleTransition::BecameActive => (
+            SessionNotificationSource::BecameActive,
+            format!("Session {label}: agent became active"),
+        ),
+    };
+    SessionNotification {
+        session_id: session_id.to_string(),
+        os_user: os_user.to_string(),
+        label: label.to_string(),
+        kind: SessionNotificationKind::Activity,
+        source,
+        text,
+        agent: None,
+        at_unix_ms,
+        question: None,
+        ended: None,
+        activity_status: Some(reported_status.to_string()),
+        message: None,
+        activity: None,
+    }
+}
+
 /// The notification a claude-cli session's pending question raises: one per question, attention
 /// required, and carrying what is asked (`#home-inbox` 3/8). The text is the sentence a drawer
 /// tooltip shows; a chat is sent [`QuestionAlert`](tddy_telegram_control) instead.

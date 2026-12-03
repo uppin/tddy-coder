@@ -154,9 +154,9 @@ opens it over the data dir before the bus is assembled and installs the same `Ar
 ## Session watches (`session_watches`)
 
 An orchestrator's watches over the sessions it can see (`#activity-wake` 2/3): a filter — sessions
-by id and/or `started_by_me`, ten kinds (`WatchKind`: `question`, `permission`, `turn_finished`,
+by id and/or `started_by_me`, fourteen kinds (`WatchKind`: `question`, `permission`, `turn_finished`,
 `waiting_for_input`, `agent_notification`, `ended`, `message`, `trunk_commit`, `work_queue`,
-`github_pr`, `activity`) — with its own position in the project
+`github_pr`, `activity`, `codebase_connection`, `became_idle`, `became_active`) — with its own position in the project
 notification log and a required TTL of at most 24 hours (`MAX_WATCH_TTL_SECS` = 86 400, at most
 `MAX_LIVE_WATCHES` = 16 live per orchestrator).
 
@@ -166,7 +166,7 @@ notification log and a required TTL of at most 24 hours (`MAX_WATCH_TTL_SECS` = 
   `waiting_for_input` (an activity-status record carrying a question matches nothing — its
   `pending_question` record already announced that prompt), an `agent` record is
   `agent_notification`, a `session_ended` record is `ended`, and an `agent_tool_call` record — a
-  tool call's end, carrying an `ActivityItemNotice` — is `activity`. A record is selected when its
+  tool call's end, carrying an `ActivityItemNotice` — is `activity`, and a `became_idle` / `became_active` record is the kind of the same name. A record is selected when its
   session is named, or `started_by_me` and its `orchestrator_session_id` is the owner — always
   within the owner's project and OS user (the log's `records_after(project, os_user, seq)`, which
   excludes no session, so a watch can read its own orchestrator's end), and never the owner's own
@@ -254,6 +254,23 @@ notification log and a required TTL of at most 24 hours (`MAX_WATCH_TTL_SECS` = 
   fires its `watch_wait_stop` receiver, so the held call answers `stopped` with the cause instead
   of holding on. Ended causes are kept one lease grace for the stream's late call;
   `pending_waits_of` / `pending_waits_in_project` list what is still pending, oldest first.
+
+## Idle and active transitions (`idle_transitions`)
+
+`idle_transitions` holds the one definition of a session being active: `phase_of(status)` is
+`Active` for `Running` / `ExecutingTool`, `Gone` for `Ended`, and `Idle` for anything else — including
+no status at all. `transition(previous, reported)` is the crossing a report makes: `BecameActive`
+into `Active` from anything else, `BecameIdle` into `Idle` from `Active` or `Gone`, or from no status
+at all (a session coming up), and nothing for a report that stays on its side or reports `Ended`.
+`IdleTransition::watch_kind_name` is the watch kind it is matched as.
+
+`report_session_status` reads the session's status from the metadata it loaded **before** its write,
+so that value is the previous one, and publishes the transition after the status's own notification
+as `SessionNotificationSource::BecameIdle` / `BecameActive` (`notification_for_idle_transition`,
+`ACTIVITY`, carrying the reported `activity_status`). The project log keeps both; `WatchKind::of`
+maps them to `became_idle` / `became_active`. They reach no operator surface:
+`SessionNotificationSource::reaches_the_operator` is false for them, and the drawer relay and
+`ReadProjectNotifications` ask it.
 
 ## The trunk watch (`trunk_watch`)
 
@@ -363,7 +380,7 @@ recipient reads it, and nothing here keeps a copy.
 
 | Site | Source |
 |---|---|
-| `tddy_session_activity::service::ActivityServiceImpl::report_session_status` | `ActivityStatus` |
+| `tddy_session_activity::service::ActivityServiceImpl::report_session_status` | `ActivityStatus`, and `BecameIdle` / `BecameActive` when the report crosses the active/idle line |
 | `tddy_session_activity::service::ActivityServiceImpl::report_agent_activity` | `AgentToolCall` |
 | `tddy_session_activity::presenter_observer_task` (`deliver_presenter_event`) | `Presenter` |
 | `tddy_session_activity::service::ActivityServiceImpl::report_operator_notification` | `Agent` |

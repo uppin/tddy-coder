@@ -129,14 +129,18 @@ wins) — what Telegram and the remote-git service, both built before the sessio
 
 `SessionNotification`, `SessionNotificationKind` (`Activity`, `AttentionRequired`),
 `SessionNotificationSource` (`ActivityStatus`, `AgentToolCall`, `Presenter`, `Agent`,
-`PendingQuestion`, `SessionEnded`) and an agent
+`PendingQuestion`, `SessionEnded`, `BecameIdle`, `BecameActive`, …) and an agent
 notification's content (`AgentNotification`, `NotificationLevel`) are defined here so the port can
 name them. A `SessionEnded` notification carries `SessionNotification.ended: Option<SessionEndNotice>`
 (`{ outcome, exit_code }`), so a reader branches on how the session's agent ended without parsing
 the text (`#activity-wake` 1/3). `SessionNotification.activity_status: Option<String>` carries the
 wire status an activity-status notification was raised for (`Done`, `WaitingForInput`, …), so the
 project notification log keeps it and a session watch can tell a finished turn from a wait for input
-(`#activity-wake` 2/3); it is `None` on every other notification. The bus, its subscriber trait and its subscribers live in `tddy-session-activity`,
+(`#activity-wake` 2/3); it is `None` on every other notification. `BecameIdle` and `BecameActive`
+carry the status that crossed the active/idle line in it. `SessionNotificationSource::reaches_the_operator`
+is the one predicate the operator surfaces (the drawer stream, Telegram, Tddy Desktop,
+`ReadProjectNotifications`) ask: false for a session's own sources (`is_a_sessions_own`) and for the
+two transitions. The bus, its subscriber trait and its subscribers live in `tddy-session-activity`,
 whose `session_notifications` module re-exports these three under its own path —
 [session-notifications.md](../../tddy-session-activity/docs/session-notifications.md).
 
@@ -568,7 +572,7 @@ About 440 production lines (production code excluding `#[cfg(test)]` items). Nin
 | `agent_cli` | What is left of the agent binaries after `#agent-tools` 19/19 deleted `ClaudeCliConfig`, `CursorCliConfig`, `CliHarnessConfig`, the `DaemonConfig.{claude_cli, cursor_cli, cli_harnesses}` fields and every reader of them: `is_wrapper_shim_dir` (the `~/.superset/bin`-style shim test the daemon's tool host skips), `resolve_harness_binary_name`, `find_real_harness_in` / `find_real_harness_on_host` (`~/.local/bin`, then `PATH` without shims). The kernel has no agent type; an agent's binary is its spec's, resolved by `tddy_agent_launch::host_coding_agents::daemon_tool_host` |
 | `removed_agent_keys` | `refuse_removed_agent_keys(&serde_yaml::Value)`, called by `DaemonConfig::load` on the untyped document: a top-level `claude_cli:`, `cursor_cli:` or `cli_harnesses:` is refused with a `RemovedAgentConfigError` — one `RemovedAgentKey { key, tool, moved }` per section, naming `<tddyhome>/tools/<id>.yaml` and where each field went (`binary_path` → `binary.command`, `claude_home_dir` → `home: { kind: path, path: <dir> }`, `cursor_home_dir` → `home.key`, `fullscreen` → `run.env`, `answer_wait_secs` → `coding_agent.answer_wait_secs`, `tddy_tools_path` → `tools/tddy-tools.yaml binary.command`, `daemon_url` → `listen.advertise_url`); a `cli_harnesses.<type>` entry names its session type's tool (`opencode-cli` → `opencode`) |
 | `daemon_methods` | the second `impl DaemonConfig`: `load`, the accessors, `apply_*_env_override(s)`, `validate_for_relay` |
-| `sections` | `RelayConfig`, `LocalConfig`, `KeyringConfig`, `GitConfig`, `SandboxCgroupConfig`, `IndexDaemonConfig` with their defaults |
+| `sections` | `RelayConfig`, `LocalConfig`, `KeyringConfig`, `GitConfig`, `SandboxCgroupConfig`, `IndexDaemonConfig`, `ProjectHomeConfig` with their defaults. `ProjectHomeConfig` holds only the retired `idle_stop_secs: Option<u64>` |
 | `env_overrides` | `merge_timing_env`, `merge_telegram_env` and their parsers |
 | `timings` | `AgentWarmupConfig`, `SessionRoomConfig`, their defaults and consts |
 | `screen_sharing` | `ScreenSharingConfig`, `resolve_{vnc,rdp,x11vnc}_binary_path` |
@@ -589,3 +593,8 @@ config. `DaemonConfig::load` checks the untyped YAML before typed deserializatio
 `supervisor:` key with a message naming the block as obsolete and saying to delete it, rather than serde's bare
 `unknown field` (`daemon_methods.rs`; pinned by `a_daemon_yaml_with_a_supervisor_block_is_refused_as_obsolete`).
 `./install` removes the block from an existing `daemon.yaml` on upgrade.
+
+**Retired keys load.** `DaemonConfig::retired_key_warnings()` returns one line per key a config still
+carries that nothing reads any more — today `project_home.idle_stop_secs`, since a project's main is
+no longer stopped for idleness. The daemon logs each line once at startup (`runtime::build`, target
+`tddy_daemon::config`); an empty `project_home:` section yields none.

@@ -179,13 +179,20 @@ two built-in subscribers, in registration order. Tddy Desktop uses this for
 [native notifications](../desktop/tddy-desktop-tauri.md#native-notifications). The `tddy-daemon`
 binary registers none.
 
+**Idle and active transitions are machine signal.** When a status report moves a session's agent
+across the line between mid-turn and not (source `became_idle` / `became_active`, `#automations` 1/4),
+the daemon publishes the transition as `ACTIVITY` beside the status's own notification. The project
+log keeps it, and watches match it as the kinds of the same names; Telegram, the drawer's stream,
+Tddy Desktop and `ReadProjectNotifications` / `WaitProjectNotifications` skip it
+([Project concept § Session idle and active events](project-concept.md#session-idle-and-active-events)).
+
 ## The project notification log
 
 The stream is live-only; the **project notification log** is what a project-home agent reads instead
 ([Project concept § Waiting for notifications](project-concept.md#waiting-for-notifications)).
 
 - A bus subscriber on every daemon appends each `ATTENTION_REQUIRED` notification — and each
-  `trunk_commit` and `work_queue` activity — to the log of the project its session belongs to, read from the session's record. A session of no project is skipped;
+  `trunk_commit`, `work_queue`, `became_idle` and `became_active` activity — to the log of the project its session belongs to, read from the session's record. A session of no project is skipped;
   one whose owner or record cannot be resolved is a delivery failure the bus logs.
 - Each record names the orchestrator that started its session (`orchestrator_session_id`, from the
   session's changeset when the record is appended), so a reader can ask for its own sessions only.

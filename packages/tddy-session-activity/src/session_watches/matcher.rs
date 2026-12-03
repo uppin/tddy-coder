@@ -45,11 +45,15 @@ pub enum WatchKind {
     /// session's activity, selected like any other kind — and the one a session's own agent is
     /// told through its own self-watch, so it pauses and resumes repository work.
     CodebaseConnection,
+    /// A session's agent left a turn, or came up idle (`#automations` 1/4).
+    BecameIdle,
+    /// A session's agent started a turn (`#automations` 1/4).
+    BecameActive,
 }
 
 impl WatchKind {
     /// Every kind, in the order the tools list them.
-    pub const ALL: [WatchKind; 12] = [
+    pub const ALL: [WatchKind; 14] = [
         WatchKind::Question,
         WatchKind::Permission,
         WatchKind::TurnFinished,
@@ -62,6 +66,8 @@ impl WatchKind {
         WatchKind::GithubPr,
         WatchKind::Activity,
         WatchKind::CodebaseConnection,
+        WatchKind::BecameIdle,
+        WatchKind::BecameActive,
     ];
 
     /// The kind's name, as the tools take it.
@@ -79,6 +85,8 @@ impl WatchKind {
             WatchKind::GithubPr => "github_pr",
             WatchKind::Activity => "activity",
             WatchKind::CodebaseConnection => "codebase_connection",
+            WatchKind::BecameIdle => "became_idle",
+            WatchKind::BecameActive => "became_active",
         }
     }
 
@@ -117,6 +125,8 @@ impl WatchKind {
             SessionNotificationSource::WorkQueue => Some(Self::WorkQueue),
             SessionNotificationSource::GithubPr => Some(Self::GithubPr),
             SessionNotificationSource::CodebaseConnection => Some(Self::CodebaseConnection),
+            SessionNotificationSource::BecameIdle => Some(Self::BecameIdle),
+            SessionNotificationSource::BecameActive => Some(Self::BecameActive),
         }
     }
 }

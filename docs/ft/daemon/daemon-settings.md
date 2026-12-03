@@ -159,6 +159,15 @@ never silently still in the old room while the settings screen reports the new o
 *told* not to join is logged differently, at info rather than warning: an operator who switched
 LiveKit off has not misconfigured anything, and the two must not read alike.
 
+## Retired keys
+
+A config may still carry a key the daemon no longer acts on. It loads, the value is ignored, and the
+daemon logs one warning per such key at startup.
+
+- `project_home.idle_stop_secs` — a project's main is no longer stopped for idleness. Stopping an idle
+  session is an automation ([Project concept § Session idle and active events](project-concept.md#session-idle-and-active-events)).
+  An empty `project_home:` section is accepted silently.
+
 ## Known limits
 
 - **Comments are lost.** Writing re-serializes the config, so an operator's YAML comments do not

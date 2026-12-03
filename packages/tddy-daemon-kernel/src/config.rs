@@ -276,6 +276,26 @@ impl Default for DaemonConfig {
 }
 
 impl DaemonConfig {
+    /// One line per retired key this config still carries, for the daemon to log once at
+    /// startup. A retired key loads and is ignored: `project_home.idle_stop_secs` — main is no
+    /// longer stopped for idleness; stopping an idle session is an automation
+    /// (`#automations` 1/4).
+    pub fn retired_key_warnings(&self) -> Vec<String> {
+        let mut warnings = Vec::new();
+        if self
+            .project_home
+            .as_ref()
+            .is_some_and(|section| section.idle_stop_secs.is_some())
+        {
+            warnings.push(
+                "config key project_home.idle_stop_secs is retired and ignored: main is no longer \
+                 stopped for idleness; stop an idle session with an automation instead"
+                    .to_string(),
+            );
+        }
+        warnings
+    }
+
     /// Map the optional `sandbox_cgroup:` section onto the cgroups backend's [`CgroupConfig`]. An
     /// absent section yields defaults (empty `CgroupConfig`), so the backend derives everything at
     /// runtime. Only the delegation fields map here; the default-limit overrides feed the plan's

@@ -192,26 +192,14 @@ impl IndexDaemonConfig {
     }
 }
 
-/// Project-home sessions (`#project-home` 6/7): how long one may sit idle — its last turn ended
-/// and no input arrived — before the daemon stops it. It resumes, same conversation, on next open.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
+/// Project-home sessions. Carries only the retired `idle_stop_secs`: main used to be stopped once
+/// idle that long; it no longer is (`#automations` 1/4). The key still loads — an operator's
+/// config must not stop parsing — and [`DaemonConfig::retired_key_warnings`](crate::config::DaemonConfig::retired_key_warnings)
+/// tells the daemon to say it is ignored. Stopping an idle session is an automation.
+#[derive(Debug, Clone, Default, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct ProjectHomeConfig {
-    /// Idle seconds before a project-home session is stopped; `0` disables auto-stop.
-    #[serde(default = "default_project_home_idle_stop_secs")]
-    pub idle_stop_secs: u64,
-}
-
-/// 10 minutes: long enough to read a reply and answer it, short enough not to hold an agent
-/// process per project all day.
-fn default_project_home_idle_stop_secs() -> u64 {
-    10 * 60
-}
-
-impl Default for ProjectHomeConfig {
-    fn default() -> Self {
-        Self {
-            idle_stop_secs: default_project_home_idle_stop_secs(),
-        }
-    }
+    /// Retired; read only to be reported. Never acted on.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub idle_stop_secs: Option<u64>,
 }

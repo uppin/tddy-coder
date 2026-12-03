@@ -326,6 +326,10 @@ pub async fn build(
 ) -> anyhow::Result<DaemonRuntime> {
     // Apply env overrides (e.g. from .env loaded by web-dev) before anything reads the config.
     apply_env_overrides(&mut config);
+    // Once per start: a key that still loads but no longer does anything.
+    for warning in config.retired_key_warnings() {
+        log::warn!(target: "tddy_daemon::config", "{warning}");
+    }
 
     let identity = Identity::assemble(&config, &options)?;
     // The index daemon's own registry: the session level serves what it serves (R7).

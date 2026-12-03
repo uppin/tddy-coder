@@ -70,7 +70,9 @@ pub fn session_notification_event(notification: SessionNotification) -> SessionN
             // Nor has a work-queue move: it is its owner's own activity (`#workqueue` 8/14).
             SessionNotificationSource::WorkQueue => ProtoSessionNotificationSource::Unspecified,
             SessionNotificationSource::GithubPr => ProtoSessionNotificationSource::Unspecified,
-            SessionNotificationSource::CodebaseConnection => {
+            SessionNotificationSource::CodebaseConnection
+            | SessionNotificationSource::BecameIdle
+            | SessionNotificationSource::BecameActive => {
                 ProtoSessionNotificationSource::Unspecified
             }
         } as i32,
@@ -152,7 +154,7 @@ pub async fn relay_session_notifications(
                 }
                 // A message between sessions is for its recipient's inbox, not the drawer
                 // (`#activity-wake` 5/5); a trunk commit is its orchestrator's own (`#orchestra` 5/9).
-                if notification.source.is_a_sessions_own() {
+                if !notification.source.reaches_the_operator() {
                     continue;
                 }
                 if tx.send(session_notification_event(notification)).is_err() {

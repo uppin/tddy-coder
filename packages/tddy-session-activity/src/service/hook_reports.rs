@@ -6,12 +6,13 @@
 //! `docs/dev/todo/2026-10-19-restructure-extract-method-refused-under-async-trait.md`. Bodies are
 //! byte-identical apart from taking the already-unwrapped request.
 
+use crate::idle_transitions;
 use crate::pending_question_notice::question_notice_for;
 use crate::pending_question_record::pending_question_for_hook;
 use crate::service::ActivityServiceImpl;
 use crate::session_notifications::{
     notification_for_activity_status, notification_for_agent_tool_call,
-    notification_for_pending_question, SessionNotification,
+    notification_for_idle_transition, notification_for_pending_question, SessionNotification,
 };
 use std::fmt::Display;
 use std::path::{Path, PathBuf};
@@ -237,6 +238,25 @@ impl ActivityServiceImpl {
             change.notification(&req, label, &product, now)
         })
         .await;
+
+        // The line a status crosses is read against the status the session held *before* this
+        // report (`meta` was loaded ahead of the write), and published after the status
+        // notification so a watch sees the turn's own event first.
+        if let Some(crossed) =
+            idle_transitions::transition(meta.activity_status.as_deref(), &req.status)
+        {
+            self.publish_for_session(&sessions_base, &req.session_id, |label| {
+                Some(notification_for_idle_transition(
+                    &req.session_id,
+                    &req.os_user,
+                    label,
+                    crossed,
+                    &req.status,
+                    now,
+                ))
+            })
+            .await;
+        }
 
         Ok(Response::new(ReportSessionStatusResponse {
             ok: true,

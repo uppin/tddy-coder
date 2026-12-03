@@ -427,15 +427,13 @@ unreadable `.session.yaml` it kills `tddy-<session id>` anyway and only logs a t
 
 `LaunchSessions::live_sessions()` (`svc_signal_session.rs`) is the daemon's live set — the terminal
 manager's `live_agent_sessions()` united with the sandbox manager's `live_sessions()` — which `ListSessions`,
-the ensure-home check, the branch-owner scan of a start and the idle reaper read ([Session
+the ensure-home check and the branch-owner scan of a start read ([Session
 liveness](../../../docs/ft/daemon/session-liveness.md)). `DeleteSession` stops every terminal of the session
 (`cli_manager.stop_session`) and its sandbox, and signals no recorded pid. `signal_held_session(cli, sandboxes,
 session_dir, session_id, signal)` delivers a signal to the pid of the main agent the daemon holds — the main
 terminal's process, or the sandbox runner's (`SandboxSessionState::runner_pid`) — and refuses with
 `FAILED_PRECONDITION` (`session has no running agent`) when none is held; a `tool` session, which holds no
-terminal, is still signalled through its recorded pid. `project_home_idle.rs` stops an idle project-home
-session through `stop_session` and waits for it to leave the live set (`EXIT_WAIT`, `EXIT_POLL`), not for a pid
-to exit.
+terminal, is still signalled through its recorded pid.
 It then removes the session pointer from the worktree the `.session.yaml` records, on the ssh target it
 records when it records one (`remove_recorded_session_pointer`, on a blocking thread), so a worktree kept
 after the delete does not point a shell-run `tddy-tools` at a session that is gone.

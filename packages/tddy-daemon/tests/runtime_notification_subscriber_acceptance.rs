@@ -39,7 +39,11 @@ async fn a_subscriber_registered_on_runtime_options_receives_the_runtimes_notifi
     // Then the subscriber was offered exactly that notification
     assert_notified_of(
         subscriber.received(),
-        vec![an_attention_notification_for(THE_SESSION, THE_OPERATOR)],
+        vec![
+            an_attention_notification_for(THE_SESSION, THE_OPERATOR),
+            // The session was `Running`: the report ends its turn, which is published too.
+            a_became_idle_notification_for(THE_SESSION, THE_OPERATOR),
+        ],
     );
 }
 
@@ -139,6 +143,16 @@ fn an_attention_notification_for(session_id: &str, os_user: &str) -> ExpectedNot
         os_user: os_user.to_string(),
         kind: SessionNotificationKind::AttentionRequired,
         source: SessionNotificationSource::ActivityStatus,
+    }
+}
+
+/// The idle transition the same report publishes after its status notification (`#automations` 1/4).
+fn a_became_idle_notification_for(session_id: &str, os_user: &str) -> ExpectedNotification {
+    ExpectedNotification {
+        session_id: session_id.to_string(),
+        os_user: os_user.to_string(),
+        kind: SessionNotificationKind::Activity,
+        source: SessionNotificationSource::BecameIdle,
     }
 }
 
