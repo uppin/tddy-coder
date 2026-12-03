@@ -95,7 +95,8 @@ describe("Resume listens for the session host's passphrase question", () => {
     cy.viewport(1280, 800);
     cy.clearLocalStorage();
     cy.clearAllSessionStorage();
-    window.localStorage.setItem("tddy_session_token", "fake-token");
+    // Queued after the clears above: a synchronous setItem would run before they do and be wiped.
+    cy.window().then((win) => win.localStorage.setItem("tddy_session_token", "fake-token"));
   });
 
   it("a resume in flight shows the passphrase prompt for the session's host", () => {

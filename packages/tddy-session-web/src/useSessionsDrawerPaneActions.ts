@@ -114,7 +114,12 @@ export function useSessionsDrawerPaneActions({
     // While the resume waits, the pane listens for the session's host's passphrase question
     // (`#target-key` 3/3): a target session whose key the target's agent lost blocks on it, and
     // this pane is the surface the operator is looking at. Listened for on the session's own host.
-    setResuming({ sessionId, hostInstanceId: owningHostForSession(selectedSession, selectedInstanceId ?? "") });
+    setResuming({
+      sessionId,
+      hostInstanceId: selectedSession
+        ? owningHostForSession(selectedSession, selectedInstanceId ?? "")
+        : (selectedInstanceId ?? ""),
+    });
     try {
       const failure = await resumeSession(sessionId, sessionToken, activeHost);
       if (failure !== null) {

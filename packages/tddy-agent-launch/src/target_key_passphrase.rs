@@ -180,9 +180,11 @@ fn the_stderr_tail(stderr: &str) -> String {
         .collect();
     let skipped = lines.len().saturating_sub(5);
     let tail = lines[skipped..].join("; ");
-    (tail.is_empty())
-        .then_some("ssh-add exited without a word".to_string())
-        .unwrap_or(tail)
+    if tail.is_empty() {
+        "ssh-add exited without a word".to_string()
+    } else {
+        tail
+    }
 }
 
 /// Answer `refusal` with the operator: for a [`TargetKeyRefusal::NotLoaded`] key, ask `operator`
