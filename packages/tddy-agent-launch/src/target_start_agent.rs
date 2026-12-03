@@ -79,6 +79,23 @@ pub(crate) async fn require_tmux_on_the_target(shell: &dyn RemoteShell) -> Resul
         .map_err(|e| tab_launch_status(&e))
 }
 
+/// Ask the target `shell` reaches whether its git can reach `git_url` without the operator's
+/// machine ([`crate::target_git_key::check_git_key_on_the_target`]), for a start or resume that
+/// does not forward the operator's agent (`#target-key` 1/3). A session whose shell forwards the
+/// agent chose to depend on this machine: it is not asked, and nothing runs on the target.
+///
+/// `FAILED_PRECONDITION` naming the target, the key and the fix for a key that would need the
+/// operator's machine; `UNAVAILABLE` for a target that cannot be reached.
+// FIXME(#target-key 1/3): called from `start_cli_harness` and resume once green wires it.
+#[allow(dead_code)]
+pub(crate) async fn require_the_git_key_on_the_target(
+    shell: &dyn RemoteShell,
+    git_url: &str,
+) -> Result<(), Status> {
+    let _ = (shell, git_url);
+    todo!("#target-key 1/3: skip a forwarding shell, else check the key on the target")
+}
+
 impl LaunchSessions {
     /// The coding agent a CLI session of `kind` runs, settled where it runs: with no `target`,
     /// resolved on this host ([`resolve_session_agent`]); on the target `target` reaches, read from

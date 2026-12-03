@@ -266,6 +266,7 @@ forwarding states are covered for each transport, for the transport client, and 
   - `the_interactive_command_forwards_the_agent_when_opted_in`
 - `tests/pinned_agent_shell_acceptance.rs`:
   - `a_command_run_through_a_pinned_shell_sees_the_stable_agent_link` (real `LocalShell`)
+  - `the_stable_link_is_exported_to_the_programs_a_command_starts` (real `LocalShell`)
   - `an_interactive_command_through_a_pinned_shell_is_given_the_stable_agent_link`
   - `a_pinned_shell_keeps_its_inner_shells_address_and_forwarding_choice`
   - `a_file_written_through_a_pinned_shell_is_written_on_the_inner_shell`
@@ -275,12 +276,12 @@ forwarding states are covered for each transport, for the transport client, and 
   - `a_target_reached_with_the_operators_agent_records_it`
   - `a_target_reached_without_forwarding_writes_no_forwarding_field`
   - `a_target_recorded_before_the_choice_existed_reads_as_not_forwarding`
+  - `naming_a_workspace_agent_keeps_the_forwarding_choice`
 
 ### tddy-tool-engine
 - `tests/start_session_args_parity.rs`: the existing parity tests, now including `forward_ssh_agent`
 - `tests/start_session_schema.rs`:
   - `forward_ssh_agent_is_offered_only_together_with_a_target`
-- `src/start_session_args.rs` (unit):
   - `the_forwarding_choice_reaches_the_start_request`
 
 ### tddy-agent-launch
@@ -298,6 +299,8 @@ forwarding states are covered for each transport, for the transport client, and 
   - `the_git_host_of_an_scp_like_url`
   - `the_git_host_of_an_ssh_url_with_user_and_port`
   - `an_https_or_local_url_has_no_ssh_host`
+  - `a_refusal_without_an_agent_names_target_host_key_and_every_fix`
+  - `a_refusal_for_a_key_the_agent_lacks_names_ssh_add_on_the_target`
 - `src/target_start_agent_tests.rs`:
   - `a_session_that_forwards_the_operators_agent_is_not_asked_about_its_key`
   - `a_recorded_target_that_forwards_is_reached_with_forwarding`
@@ -310,6 +313,25 @@ forwarding states are covered for each transport, for the transport client, and 
 - `src/remote_agent_launch/target_tmux_tab_tests.rs`:
   - `a_forwarded_attach_points_the_sessions_stable_link_at_the_live_socket`
   - `a_second_forwarded_attach_repoints_the_link_at_the_new_socket`
+  - `each_tmux_session_has_a_forwarded_link_of_its_own`
+
+Support: `tests/target_login_support/mod.rs` (`a_target_login()`: throwaway login, real
+`ssh-keygen` / `ssh-agent` / `ssh-add`, stand-in `ssh -G`).
+
+**Red verified 2026-12-03 (scoped, macOS):** every test above fails, panicking at its `todo!()` or
+on a wrong value. Exceptions that already pass, by design:
+- `the_interactive_command_forwards_the_agent_when_opted_in` (Coder forwards today);
+- `the_transport_client_is_given_the_daemons_agent_when_the_shell_forwards` (today it is always given);
+- `a_pinned_shell_keeps_its_inner_shells_address_and_forwarding_choice` and
+  `a_file_written_through_a_pinned_shell_is_written_on_the_inner_shell` (delegation only);
+- the parity suite's web-fixture test (the tool does not offer the field yet).
+
+Commands:
+- `./dev cargo test -p tddy-remote-shell --no-fail-fast --test pinned_agent_shell_acceptance --test coder_shell_acceptance`
+- `./dev cargo test -p tddy-remote-shell --lib -- ssh::tests`
+- `./dev cargo test -p tddy-changeset --lib -- session_target`
+- `./dev cargo test -p tddy-tool-engine --no-fail-fast --test start_session_schema --test start_session_args_parity`
+- `./dev cargo test -p tddy-agent-launch --no-fail-fast --lib --test target_git_key_acceptance`
 
 **Second red cycle (written in `/green`, before the wiring):** a start refused by the key check
 creates no worktree and no record. A resume runs the check. Both use the `cli_branch_starts` /
@@ -419,10 +441,10 @@ starts a real target check.
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` for items this change touches (Step 2b)
 - [x] Create/update PRD documentation
 - [x] Create changeset (this document)
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
 - [ ] USER REVIEW — acceptance tests
-- [ ] TDD Red — write failing unit/integration tests
+- [x] TDD Red — write failing unit/integration tests
 - [ ] TDD Green — implement with quality code
 - [ ] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete

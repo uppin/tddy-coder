@@ -108,6 +108,7 @@ pub fn shell_for_coder_target_through(
         owner,
         workspace,
         agent,
+        ..
     } = target
     else {
         return Err(CoderTargetError::NotACoderTarget);

@@ -24,6 +24,11 @@ pub enum SessionTarget {
     Ssh {
         /// An explicit `Host` alias from the serving daemon's `~/.ssh/config`.
         config_host: String,
+        /// The session forwards the operator's ssh agent to the target
+        /// (`StartSessionRequest.forward_ssh_agent`, `#target-key` 1/3) instead of using the
+        /// target's own. Absent reads as `false`, and `false` is never written.
+        #[serde(default, skip_serializing_if = "is_false")]
+        forward_agent: bool,
     },
     /// A workspace of one of the session owner's Coder accounts, reached through the `coder` CLI
     /// on the serving daemon. The record names the account and never holds its token: a resume
@@ -47,7 +52,15 @@ pub enum SessionTarget {
         /// choice to the CLI, and is never written.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         agent: Option<String>,
+        /// As [`SessionTarget::Ssh`]'s `forward_agent`: the operator's agent is forwarded into
+        /// the workspace (`coder ssh --forward-agent`).
+        #[serde(default, skip_serializing_if = "is_false")]
+        forward_agent: bool,
     },
+}
+
+fn is_false(value: &bool) -> bool {
+    !*value
 }
 
 impl SessionTarget {
@@ -55,6 +68,7 @@ impl SessionTarget {
     pub fn ssh(config_host: impl Into<String>) -> Self {
         Self::Ssh {
             config_host: config_host.into(),
+            forward_agent: false,
         }
     }
 
@@ -70,6 +84,7 @@ impl SessionTarget {
             owner: owner.into(),
             workspace: workspace.into(),
             agent: None,
+            forward_agent: false,
         }
     }
 
@@ -82,15 +97,31 @@ impl SessionTarget {
                 account_id,
                 owner,
                 workspace,
+                forward_agent,
                 ..
             } => Self::Coder {
                 account_id,
                 owner,
                 workspace,
                 agent: Some(agent.into()),
+                forward_agent,
             },
             ssh @ Self::Ssh { .. } => ssh,
         }
+    }
+
+    /// This target, reached with the operator's ssh agent forwarded (`forward`) or with the
+    /// target's own agent (`!forward`) — the start's `forward_ssh_agent`, kept with the session so
+    /// a resume, a tab and a delete reach the target the same way.
+    #[must_use]
+    pub fn forwarding_agent(self, forward: bool) -> Self {
+        let _ = forward;
+        todo!("#target-key 1/3: record the session's forwarding choice on its target")
+    }
+
+    /// Whether the session forwards the operator's ssh agent to this target.
+    pub fn forwards_agent(&self) -> bool {
+        todo!("#target-key 1/3: read the session's forwarding choice off its target")
     }
 }
 
@@ -124,6 +155,62 @@ mod tests {
             yaml,
             "kind: coder\naccount_id: coder-3f1c9a52@coder.example.com\nowner: ada\nworkspace: devbox\n"
         );
+    }
+
+    #[test]
+    fn a_target_reached_with_the_operators_agent_records_it() {
+        // Given a Coder target whose session forwards the operator's agent
+        let target = SessionTarget::coder("coder-3f1c9a52@coder.example.com", "ada", "devbox")
+            .forwarding_agent(true);
+
+        // When it is written and read back
+        let yaml = serde_yaml::to_string(&target).expect("a target serializes");
+        let read = serde_yaml::from_str::<SessionTarget>(&yaml).expect("the target reads back");
+
+        // Then the record says so, and a resume reading it forwards too
+        assert_eq!(
+            yaml,
+            "kind: coder\naccount_id: coder-3f1c9a52@coder.example.com\nowner: ada\nworkspace: devbox\nforward_agent: true\n"
+        );
+        assert!(read.forwards_agent());
+    }
+
+    #[test]
+    fn a_target_reached_without_forwarding_writes_no_forwarding_field() {
+        // Given an ssh target whose session uses the target's own agent
+        let target = SessionTarget::ssh("buildbox").forwarding_agent(false);
+
+        // When
+        let yaml = serde_yaml::to_string(&target).expect("a target serializes");
+
+        // Then it is written exactly as a target was before the choice existed
+        assert_eq!(yaml, "kind: ssh\nconfig_host: buildbox\n");
+        assert!(!target.forwards_agent());
+    }
+
+    #[test]
+    fn a_target_recorded_before_the_choice_existed_reads_as_not_forwarding() {
+        // Given a record written before `forward_agent` existed
+        let yaml = "kind: ssh\nconfig_host: buildbox\n";
+
+        // When
+        let read = serde_yaml::from_str::<SessionTarget>(yaml).expect("an old record reads");
+
+        // Then the session uses the target's own agent
+        assert!(!read.forwards_agent());
+    }
+
+    #[test]
+    fn naming_a_workspace_agent_keeps_the_forwarding_choice() {
+        // Given a forwarding Coder target
+        let target = SessionTarget::coder("coder-3f1c9a52@coder.example.com", "ada", "devbox")
+            .forwarding_agent(true);
+
+        // When its workspace agent is named
+        let on_main = target.on_agent("main");
+
+        // Then it still forwards
+        assert!(on_main.forwards_agent());
     }
 
     #[test]

@@ -18,7 +18,8 @@ use tddy_remote_shell::{ExecOutput, InMemoryShell};
 use tddy_rpc::{Code, Status};
 
 use super::{
-    require_the_agent_on_the_target, require_tmux_on_the_target, resolve_session_agent_for_target,
+    require_the_agent_on_the_target, require_the_git_key_on_the_target, require_tmux_on_the_target,
+    resolve_session_agent_for_target,
 };
 use crate::harness_from_spec::{cli_session_type, CliSessionAgent};
 use crate::spec_launch::{HostAgent, HostCodingAgents};
@@ -342,5 +343,84 @@ async fn a_tmux_run_on_a_target_without_tmux_is_refused_naming_tmux() {
             Code::FailedPrecondition,
             "run_in_tmux needs tmux on the target: its login shell finds no `tmux` on its PATH"
         )
+    );
+}
+
+// ── the git key of a session on a target (`#target-key` 1/3) ────────────────────────────────
+
+/// The project's remote, reached over SSH.
+const PROJECT_REMOTE: &str = "git@github.com:acme/alpha.git";
+
+#[tokio::test]
+async fn a_session_that_forwards_the_operators_agent_is_not_asked_about_its_key() {
+    // Given a target reached with the operator's agent forwarded
+    let target = InMemoryShell::new("buildbox");
+    target.forwarding_agent(tddy_remote_shell::AgentForwarding::On);
+
+    // When
+    let admitted = require_the_git_key_on_the_target(&target, PROJECT_REMOTE).await;
+
+    // Then the session chose to depend on this machine: nothing ran on the target
+    assert_eq!(
+        (admitted.map_err(refusal), target.commands_run()),
+        (Ok(()), Vec::<String>::new())
+    );
+}
+
+/// The shell a session's recorded `target` is reached through, as a start, resume or tab builds it.
+fn the_shell_for(
+    target: &tddy_core::SessionTarget,
+) -> std::sync::Arc<dyn tddy_remote_shell::RemoteShell> {
+    crate::opencode_cli_spawn::session_start::shell_for_session_target(
+        target,
+        "ada",
+        &crate::coder_target::NoCoderAccounts,
+    )
+    .unwrap_or_else(|status| panic!("the target resolves: {}", status.message()))
+}
+
+/// The command line the local PTY runs to be `shell`'s terminal for `command`, as words.
+fn terminal_words(shell: &dyn tddy_remote_shell::RemoteShell, command: &str) -> Vec<String> {
+    shell
+        .interactive(command)
+        .argv
+        .iter()
+        .map(|word| word.to_string_lossy().into_owned())
+        .collect()
+}
+
+#[test]
+fn a_recorded_target_that_forwards_is_reached_with_forwarding() {
+    // Given a session recorded as forwarding the operator's agent to its ssh target
+    let target = tddy_core::SessionTarget::ssh("buildbox").forwarding_agent(true);
+
+    // When its shell is built
+    let shell = the_shell_for(&target);
+
+    // Then its connection forwards, and its commands keep the forwarded socket
+    let words = terminal_words(shell.as_ref(), "exec claude");
+    assert_eq!(
+        shell.agent_forwarding(),
+        tddy_remote_shell::AgentForwarding::On
+    );
+    assert!(words.contains(&"ForwardAgent=yes".to_string()), "{words:?}");
+    assert_eq!(words.last().map(String::as_str), Some("exec claude"));
+}
+
+#[test]
+fn a_recorded_target_that_does_not_forward_is_reached_through_the_stable_agent_link() {
+    // Given a session recorded on an ssh target, not forwarding
+    let target = tddy_core::SessionTarget::ssh("buildbox");
+
+    // When its shell is built
+    let shell = the_shell_for(&target);
+
+    // Then nothing of this machine's agent is forwarded, and every command finds the target's own
+    // agent at its stable link
+    let words = terminal_words(shell.as_ref(), "exec claude");
+    assert!(words.contains(&"ForwardAgent=no".to_string()), "{words:?}");
+    assert_eq!(
+        words.last().map(String::as_str),
+        Some("SSH_AUTH_SOCK=\"$HOME/.ssh/tddy-agent.sock\"; export SSH_AUTH_SOCK; exec claude")
     );
 }

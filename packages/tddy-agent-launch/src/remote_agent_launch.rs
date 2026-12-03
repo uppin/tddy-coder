@@ -65,8 +65,9 @@ pub use crate::remote_agent_launch::target_tab::{
 pub use crate::remote_agent_launch::target_tmux_location::{tmux_location_of, TargetTmux};
 pub use crate::remote_agent_launch::target_tmux_tab::{
     enable_target_tmux_clipboard, enable_target_tmux_clipboard_logged,
-    end_target_tmux_session_named, launch_tmux_tab_on_target, list_target_tmux_sessions,
-    target_tmux_attach_command, target_tmux_session_lives, target_tmux_tab_command,
+    end_target_tmux_session_named, forwarded_agent_link, launch_tmux_tab_on_target,
+    list_target_tmux_sessions, target_tmux_attach_command, target_tmux_session_lives,
+    target_tmux_tab_command, with_forwarded_agent_link,
 };
 
 /// The base set of the agent's environment on a target, expanded by the target's own login shell:
@@ -517,8 +518,22 @@ fn client_command(remote: &RemoteLaunch<'_>, command: String) -> TransportClient
     transport_client(remote.shell.as_ref(), &command)
 }
 
-/// The transport client of `shell` that runs `command` on its target, as a local process.
+/// The transport client of `shell` that runs `command` on its target, as a local process, given
+/// this daemon's own environment.
 fn transport_client(shell: &dyn RemoteShell, command: &str) -> TransportClient {
+    transport_client_from(shell, command, &|name| std::env::var(name).ok())
+}
+
+/// [`transport_client`], reading the daemon's environment through `daemon_env`.
+///
+/// The daemon's `SSH_AUTH_SOCK` is handed to the client only when `shell` forwards the agent
+/// (`#target-key` 1/3): a client that does not forward has no use for it. Handing it over anyway
+/// would let a transport's own config forward it behind the session's back.
+fn transport_client_from(
+    shell: &dyn RemoteShell,
+    command: &str,
+    daemon_env: &dyn Fn(&str) -> Option<String>,
+) -> TransportClient {
     let interactive = shell.interactive(command);
     let argv: Vec<String> = interactive
         .argv
@@ -540,7 +555,7 @@ fn transport_client(shell: &dyn RemoteShell, command: &str) -> TransportClient {
         })
         .collect();
     for name in ["SSH_AUTH_SOCK", "PATH"] {
-        if let Ok(value) = std::env::var(name) {
+        if let Some(value) = daemon_env(name) {
             if !value.is_empty() && !local_env.iter().any(|(set, _)| set == name) {
                 local_env.push((name.to_string(), value));
             }
@@ -655,6 +670,52 @@ mod tests {
     use super::*;
     use pretty_assertions::assert_eq;
     use tddy_remote_shell::ShellAddress;
+
+    /// A daemon whose environment holds an ssh agent socket and a `PATH`, and nothing else.
+    fn a_daemon_with_an_agent(name: &str) -> Option<String> {
+        match name {
+            "SSH_AUTH_SOCK" => Some("/private/tmp/launchd-1/Listeners".to_string()),
+            "PATH" => Some("/usr/bin:/bin".to_string()),
+            _ => None,
+        }
+    }
+
+    fn the_variable<'a>(client: &'a TransportClient, name: &str) -> Option<&'a str> {
+        client
+            .env
+            .iter()
+            .find(|(set, _)| set == name)
+            .map(|(_, value)| value.as_str())
+    }
+
+    #[test]
+    fn the_transport_client_is_not_given_the_daemons_agent_when_the_shell_does_not_forward() {
+        // Given a target shell that does not forward the operator's agent
+        let shell = tddy_remote_shell::InMemoryShell::new("devbox");
+
+        // When its client is built on a daemon that has an agent
+        let client = transport_client_from(&shell, "exec claude", &a_daemon_with_an_agent);
+
+        // Then the client never sees the daemon's agent, while it still finds its own binary
+        assert_eq!(the_variable(&client, "SSH_AUTH_SOCK"), None);
+        assert_eq!(the_variable(&client, "PATH"), Some("/usr/bin:/bin"));
+    }
+
+    #[test]
+    fn the_transport_client_is_given_the_daemons_agent_when_the_shell_forwards() {
+        // Given a target shell whose session forwards the operator's agent
+        let shell = tddy_remote_shell::InMemoryShell::new("devbox");
+        shell.forwarding_agent(tddy_remote_shell::AgentForwarding::On);
+
+        // When its client is built
+        let client = transport_client_from(&shell, "exec claude", &a_daemon_with_an_agent);
+
+        // Then the client carries the agent it forwards
+        assert_eq!(
+            the_variable(&client, "SSH_AUTH_SOCK"),
+            Some("/private/tmp/launchd-1/Listeners")
+        );
+    }
 
     /// A variable the "remote login" holds and the agent must not see.
     const LOGIN_ONLY: &str = "REMOTE_LOGIN_ONLY";

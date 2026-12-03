@@ -437,7 +437,7 @@ fn not_a_missing_session(refusal: Status) -> Status {
 /// `owner/workspace`.
 pub(super) fn host_of_target(target: &tddy_core::SessionTarget) -> String {
     match target {
-        tddy_core::SessionTarget::Ssh { config_host } => config_host.clone(),
+        tddy_core::SessionTarget::Ssh { config_host, .. } => config_host.clone(),
         tddy_core::SessionTarget::Coder {
             owner, workspace, ..
         } => format!("{owner}/{workspace}"),

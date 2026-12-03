@@ -15,8 +15,8 @@ use tddy_remote_shell::{ExecOutput, InMemoryShell, RemoteShellError};
 use tddy_terminal_rpc::TmuxSession;
 
 use super::{
-    enable_target_tmux_clipboard, list_target_tmux_sessions, target_agent_tmux_tab_command,
-    target_tmux_tab_command,
+    enable_target_tmux_clipboard, forwarded_agent_link, list_target_tmux_sessions,
+    target_agent_tmux_tab_command, target_tmux_tab_command, with_forwarded_agent_link,
 };
 use crate::remote_agent_launch::RemoteLaunchError;
 
@@ -342,4 +342,81 @@ async fn a_failed_enable_on_a_target_is_the_shells_error() {
             stderr: "error connecting to /tmp/x (No such file)".to_string(),
         }))
     );
+}
+
+// ── the forwarded agent link (`#target-key` 1/3) ─────────────────────────────────────────────
+
+/// A target login's home, empty, under a short path: a socket path must stay well under the
+/// platform's limit, so `/tmp`, not the platform's long temp root.
+fn a_target_home() -> tempfile::TempDir {
+    tempfile::Builder::new()
+        .prefix("tk-home")
+        .tempdir_in("/tmp")
+        .expect("a home for the target login")
+}
+
+/// What `command` prints, run by the target's shell as a connection forwarding the agent socket
+/// `forwarded` would run it, with `home` as the login's home.
+fn printed_over_a_connection_forwarding(home: &Path, forwarded: &str, command: &str) -> String {
+    let output = std::process::Command::new("/bin/sh")
+        .arg("-c")
+        .arg(command)
+        .env_clear()
+        .env("HOME", home)
+        .env("PATH", "/usr/bin:/bin")
+        .env("SSH_AUTH_SOCK", forwarded)
+        .output()
+        .expect("a shell runs on this host");
+    String::from_utf8_lossy(&output.stdout).into_owned()
+}
+
+#[test]
+fn a_forwarded_attach_points_the_sessions_stable_link_at_the_live_socket() {
+    // Given a target login, and a connection forwarding the operator's agent
+    let home = a_target_home();
+    let link = home.path().join(".ssh/tddy-agent-tddy-s1.sock");
+
+    // When the session's tmux command runs over it — here a stand-in printing what the pane
+    // would be told
+    let printed = printed_over_a_connection_forwarding(
+        home.path(),
+        "/tmp/ssh-AbC123/agent.4242",
+        &with_forwarded_agent_link("tddy-s1", "printf %s \"$SSH_AUTH_SOCK\""),
+    );
+
+    // Then the pane is told the session's stable link, and the link leads to the live socket
+    assert_eq!(printed, link.to_string_lossy());
+    assert_eq!(
+        std::fs::read_link(&link).expect("the link exists"),
+        PathBuf::from("/tmp/ssh-AbC123/agent.4242")
+    );
+}
+
+#[test]
+fn a_second_forwarded_attach_repoints_the_link_at_the_new_socket() {
+    // Given a session whose first connection forwarded one socket and then dropped
+    let home = a_target_home();
+    let link = home.path().join(".ssh/tddy-agent-tddy-s1.sock");
+    let attach = with_forwarded_agent_link("tddy-s1", "true");
+    printed_over_a_connection_forwarding(home.path(), "/tmp/ssh-first/agent.1", &attach);
+
+    // When the operator re-attaches over a new connection
+    printed_over_a_connection_forwarding(home.path(), "/tmp/ssh-second/agent.2", &attach);
+
+    // Then the running pane's link now leads to the new connection's socket
+    assert_eq!(
+        std::fs::read_link(&link).expect("the link exists"),
+        PathBuf::from("/tmp/ssh-second/agent.2")
+    );
+}
+
+#[test]
+fn each_tmux_session_has_a_forwarded_link_of_its_own() {
+    // When
+    let first = forwarded_agent_link("tddy-s1");
+    let second = forwarded_agent_link("tddy-s2");
+
+    // Then two forwarding sessions on one target never repoint each other
+    assert_eq!(first, "\"$HOME/.ssh/tddy-agent-tddy-s1.sock\"");
+    assert_eq!(second, "\"$HOME/.ssh/tddy-agent-tddy-s2.sock\"");
 }

@@ -9,8 +9,8 @@ use async_trait::async_trait;
 use tokio::process::Command;
 
 use crate::{
-    ExecObserver, ExecOutput, ExecRequest, InteractiveCommand, InteractiveExit, RemoteShell,
-    RemoteShellError, ShellAddress, StreamedExec,
+    AgentForwarding, ExecObserver, ExecOutput, ExecRequest, InteractiveCommand, InteractiveExit,
+    RemoteShell, RemoteShellError, ShellAddress, StreamedExec,
 };
 
 /// A shell on the ssh `Host` alias `alias`.
@@ -18,6 +18,7 @@ use crate::{
 pub struct SshShell {
     ssh: PathBuf,
     alias: String,
+    forwarding: AgentForwarding,
 }
 
 impl SshShell {
@@ -34,7 +35,16 @@ impl SshShell {
         Self {
             ssh: ssh_binary.into(),
             alias: alias.into(),
+            forwarding: AgentForwarding::Off,
         }
+    }
+
+    /// This shell, forwarding the caller's ssh agent to the target or not (`#target-key` 1/3):
+    /// `-o ForwardAgent=yes` or `-o ForwardAgent=no` on every connection it opens, so the
+    /// caller's `~/.ssh/config` never decides it.
+    pub fn forwarding_agent(mut self, forwarding: AgentForwarding) -> Self {
+        self.forwarding = forwarding;
+        self
     }
 
     /// The ssh client this shell runs.
@@ -81,6 +91,10 @@ impl SshShell {
 impl RemoteShell for SshShell {
     fn address(&self) -> ShellAddress {
         ShellAddress::new(Self::TRANSPORT, self.alias.clone())
+    }
+
+    fn agent_forwarding(&self) -> AgentForwarding {
+        self.forwarding
     }
 
     /// `ssh <options> -- <alias> <command>`. OpenSSH's own exit status 255 is
@@ -161,6 +175,93 @@ mod tests {
                 "ServerAliveCountMax=3",
             ]
         );
+    }
+
+    /// The words of `argv` after the program, as strings.
+    fn words_of(interactive: &InteractiveCommand) -> Vec<String> {
+        interactive
+            .argv
+            .iter()
+            .skip(1)
+            .map(|word| word.to_string_lossy().into_owned())
+            .collect()
+    }
+
+    /// Whether `words` holds `-o <option>` as one adjacent pair.
+    fn has_option(words: &[String], option: &str) -> bool {
+        words
+            .windows(2)
+            .any(|pair| pair[0] == "-o" && pair[1] == option)
+    }
+
+    #[test]
+    fn an_interactive_ssh_does_not_forward_the_agent_by_default() {
+        // Given a shell on an alias, with no forwarding choice made
+        let shell = SshShell::through("/opt/bin/ssh", "buildbox");
+
+        // When the agent's terminal command is asked for
+        let words = words_of(&shell.interactive("exec claude"));
+
+        // Then it refuses forwarding outright, so the operator's `~/.ssh/config` cannot turn it on
+        assert!(has_option(&words, "ForwardAgent=no"), "{words:?}");
+        assert!(!has_option(&words, "ForwardAgent=yes"), "{words:?}");
+        assert_eq!(shell.agent_forwarding(), AgentForwarding::Off);
+    }
+
+    #[test]
+    fn an_interactive_ssh_forwards_the_agent_when_opted_in() {
+        // Given a shell whose session asked for the operator's agent
+        let shell =
+            SshShell::through("/opt/bin/ssh", "buildbox").forwarding_agent(AgentForwarding::On);
+
+        // When the agent's terminal command is asked for
+        let words = words_of(&shell.interactive("exec claude"));
+
+        // Then the connection forwards it
+        assert!(has_option(&words, "ForwardAgent=yes"), "{words:?}");
+        assert!(!has_option(&words, "ForwardAgent=no"), "{words:?}");
+        assert_eq!(shell.agent_forwarding(), AgentForwarding::On);
+    }
+
+    /// A stand-in `ssh` that prints each argument it was given on a line of its own.
+    fn an_ssh_that_prints_its_arguments() -> (tempfile::TempDir, PathBuf) {
+        use std::os::unix::fs::PermissionsExt as _;
+        let dir = tempfile::tempdir().expect("a directory for the stand-in ssh");
+        let path = dir.path().join("ssh");
+        std::fs::write(&path, "#!/bin/sh\nprintf '%s\\n' \"$@\"\n")
+            .expect("the stand-in ssh is written");
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755))
+            .expect("the stand-in ssh is executable");
+        (dir, path)
+    }
+
+    #[tokio::test]
+    async fn a_one_shot_ssh_carries_the_forwarding_choice() {
+        // Given one shell that forwards and one that does not, through an ssh that echoes its argv
+        let (_dir, ssh) = an_ssh_that_prints_its_arguments();
+        let forwarding = SshShell::through(&ssh, "buildbox").forwarding_agent(AgentForwarding::On);
+        let not_forwarding = SshShell::through(&ssh, "buildbox");
+
+        // When each runs a one-shot command
+        let forwarded = forwarding
+            .exec(ExecRequest::new("git fetch"))
+            .await
+            .expect("the stand-in ssh runs");
+        let not_forwarded = not_forwarding
+            .exec(ExecRequest::new("git fetch"))
+            .await
+            .expect("the stand-in ssh runs");
+
+        // Then each connection carries its own choice — a clone on the target uses the same agent
+        // as the session's terminal
+        let lines = |output: &ExecOutput| -> Vec<String> {
+            String::from_utf8_lossy(&output.stdout)
+                .lines()
+                .map(str::to_string)
+                .collect()
+        };
+        assert!(has_option(&lines(&forwarded), "ForwardAgent=yes"));
+        assert!(has_option(&lines(&not_forwarded), "ForwardAgent=no"));
     }
 
     #[test]

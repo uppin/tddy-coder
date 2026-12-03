@@ -423,3 +423,46 @@ fn start_session_offers_with_work_queue() {
         "StartSession offers with_work_queue as a boolean"
     );
 }
+
+/// `#target-key` 1/3: forwarding the operator's ssh agent is the agent's to ask for, never a
+/// default, and means something only for a session that runs on a target.
+#[test]
+fn forward_ssh_agent_is_offered_only_together_with_a_target() {
+    // When
+    let schema = schema();
+
+    // Then it is a boolean the agent may set, and setting it makes `target` required
+    assert_eq!(
+        schema["properties"]["forward_ssh_agent"]["type"].as_str(),
+        Some("boolean"),
+        "StartSession offers forward_ssh_agent as a boolean"
+    );
+    let rule_requiring_a_target = schema["allOf"]
+        .as_array()
+        .expect("the schema states its conditional requirements in allOf")
+        .iter()
+        .find(|rule| rule["if"]["properties"]["forward_ssh_agent"]["const"] == true)
+        .expect("a rule applies when forward_ssh_agent is true")
+        .clone();
+    assert_eq!(
+        rule_requiring_a_target["then"]["required"],
+        serde_json::json!(["target"])
+    );
+}
+
+#[test]
+fn the_forwarding_choice_reaches_the_start_request() {
+    // Given a start on a target that asks for the operator's agent
+    let args: StartSessionArgs = serde_json::from_value(serde_json::json!({
+        "session_type": "claude-cli",
+        "target": "host-a/coder/coder-1/ada/devbox",
+        "forward_ssh_agent": true,
+    }))
+    .expect("the arguments parse");
+
+    // When
+    let request = args.into_request(a_context());
+
+    // Then the request forwards it
+    assert!(request.forward_ssh_agent);
+}

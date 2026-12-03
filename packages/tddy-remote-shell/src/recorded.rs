@@ -121,6 +121,10 @@ impl RemoteShell for RecordedShell {
         self.inner.address()
     }
 
+    fn agent_forwarding(&self) -> crate::AgentForwarding {
+        self.inner.agent_forwarding()
+    }
+
     async fn exec(&self, request: ExecRequest) -> Result<ExecOutput, RemoteShellError> {
         self.run(request, None).await
     }

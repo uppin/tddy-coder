@@ -21,8 +21,8 @@ use crate::coder::one_shot::strip_start_marker;
 use crate::coder::one_shot::OneShotTimings;
 use crate::coder::remote_group::RemoteGroupGuard;
 use crate::{
-    ExecOutput, ExecRequest, InteractiveCommand, InteractiveExit, RemoteShell, RemoteShellError,
-    ShellAddress, StreamedExec,
+    AgentForwarding, ExecOutput, ExecRequest, InteractiveCommand, InteractiveExit, RemoteShell,
+    RemoteShellError, ShellAddress, StreamedExec,
 };
 
 /// What the `coder` CLI needs to reach a deployment: where it is, and the session token to
@@ -133,6 +133,7 @@ pub struct CoderShell {
     ssh: PathBuf,
     credentials: CoderCredentials,
     workspace: CoderWorkspaceRef,
+    forwarding: AgentForwarding,
 }
 
 impl CoderShell {
@@ -171,7 +172,15 @@ impl CoderShell {
             ssh: PathBuf::from("ssh"),
             credentials,
             workspace,
+            forwarding: AgentForwarding::Off,
         }
+    }
+
+    /// This shell, forwarding the caller's ssh agent to the workspace or not (`#target-key` 1/3):
+    /// `coder ssh --forward-agent` only when it does.
+    pub fn forwarding_agent(mut self, forwarding: AgentForwarding) -> Self {
+        self.forwarding = forwarding;
+        self
     }
 
     /// This shell, streaming its commands through the OpenSSH client `ssh_binary` rather than the
@@ -379,6 +388,10 @@ impl RemoteShell for CoderShell {
     /// The transport's tag and the workspace as `coder ssh` names it.
     fn address(&self) -> ShellAddress {
         ShellAddress::new(Self::TRANSPORT, self.workspace.to_string())
+    }
+
+    fn agent_forwarding(&self) -> AgentForwarding {
+        self.forwarding
     }
 
     /// `coder ssh --disable-autostart <workspace> -- sh -c '<command>'`, with
