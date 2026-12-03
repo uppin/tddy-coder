@@ -33,8 +33,7 @@ pub const TDDY_AGENT_LINK: &str = "\"$HOME/.ssh/tddy-agent.sock\"";
 /// SSH_AUTH_SOCK="$HOME/.ssh/tddy-agent.sock"; export SSH_AUTH_SOCK; <command>
 /// ```
 pub fn command_with_pinned_agent(command: &str) -> String {
-    let _ = command;
-    todo!("#target-key 1/3: prefix the command with the stable agent link")
+    format!("SSH_AUTH_SOCK={TDDY_AGENT_LINK}; export SSH_AUTH_SOCK; {command}")
 }
 
 /// `inner`, with every command it runs told the target's agent is at [`TDDY_AGENT_LINK`]

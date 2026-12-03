@@ -555,6 +555,12 @@ fn transport_client_from(
         })
         .collect();
     for name in ["SSH_AUTH_SOCK", "PATH"] {
+        // The daemon's agent socket rides the client only when the shell forwards the agent
+        // (`#target-key` 1/3): a client that does not forward has no use for it, and a transport's
+        // own config would forward it behind the session's back.
+        if name == "SSH_AUTH_SOCK" && !shell.agent_forwarding().is_on() {
+            continue;
+        }
         if let Some(value) = daemon_env(name) {
             if !value.is_empty() && !local_env.iter().any(|(set, _)| set == name) {
                 local_env.push((name.to_string(), value));

@@ -291,6 +291,7 @@ impl StartSessionArgs {
             effort: self.effort,
             display_name: self.display_name,
             with_work_queue: self.with_work_queue,
+            forward_ssh_agent: self.forward_ssh_agent,
             ..Default::default()
         }
     }

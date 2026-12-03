@@ -86,14 +86,18 @@ pub(crate) async fn require_tmux_on_the_target(shell: &dyn RemoteShell) -> Resul
 ///
 /// `FAILED_PRECONDITION` naming the target, the key and the fix for a key that would need the
 /// operator's machine; `UNAVAILABLE` for a target that cannot be reached.
-// FIXME(#target-key 1/3): called from `start_cli_harness` and resume once green wires it.
-#[allow(dead_code)]
 pub(crate) async fn require_the_git_key_on_the_target(
     shell: &dyn RemoteShell,
     git_url: &str,
 ) -> Result<(), Status> {
-    let _ = (shell, git_url);
-    todo!("#target-key 1/3: skip a forwarding shell, else check the key on the target")
+    if shell.agent_forwarding() == tddy_remote_shell::AgentForwarding::On {
+        // The session chose to depend on the machine it starts from: nothing runs on the target.
+        return Ok(());
+    }
+    crate::target_git_key::check_git_key_on_the_target(shell, git_url)
+        .await
+        .map(|_key| ())
+        .map_err(|failure| failure.status())
 }
 
 impl LaunchSessions {

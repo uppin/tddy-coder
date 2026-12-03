@@ -130,7 +130,10 @@ pub fn shell_for_coder_target_through(
     }
     Ok(Arc::new(
         tddy_remote_shell::CoderShell::through(coder_binary, held, workspace_ref)
-            .with_ssh_binary(ssh_binary),
+            .with_ssh_binary(ssh_binary)
+            .forwarding_agent(tddy_remote_shell::AgentForwarding::from_flag(
+                target.forwards_agent(),
+            )),
     ))
 }
 

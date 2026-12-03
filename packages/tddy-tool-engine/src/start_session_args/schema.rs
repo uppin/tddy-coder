@@ -190,6 +190,10 @@ fn schema_offering(choices: Option<&StartChoices>) -> Value {
         boolean("Start the session with an empty work queue it owns — a plan of work items the session and the sessions its items link to can read and (the owner) change with the work_ tools. A queue is created only here: a session started without it has none. An orchestrator session gets one without asking."),
     );
     offer(
+        "forward_ssh_agent",
+        boolean("Forward this operator's ssh agent to `target` for the session, instead of using the target's own agent. Off by default: a forwarded agent lives only as long as the connection that carries it, so a tmux session on the target loses git over SSH once this machine sleeps. Only with a `target`."),
+    );
+    offer(
         "specialized_agents",
         json!({
             "type": "array",
@@ -228,6 +232,10 @@ fn schema_offering(choices: Option<&StartChoices>) -> Value {
     conditions.push(json!({
         "if": { "properties": { "branch_worktree_intent": { "const": WORK_ON_SELECTED_BRANCH } } },
         "then": { "required": ["selected_branch_to_work_on"] }
+    }));
+    conditions.push(json!({
+        "if": { "properties": { "forward_ssh_agent": { "const": true } } },
+        "then": { "required": ["target"] }
     }));
 
     json!({

@@ -35,7 +35,12 @@ pub fn shell_for_target(target: &SessionTarget) -> Result<Arc<dyn RemoteShell>, 
             if config_host.is_empty() {
                 return Err(TargetError::NoSshHost);
             }
-            Ok(Arc::new(SshShell::new(config_host)))
+            Ok(Arc::new(
+                SshShell::new(config_host)
+                    .forwarding_agent(tddy_remote_shell::AgentForwarding::from_flag(
+                        target.forwards_agent(),
+                    )),
+            ))
         }
         // A Coder target needs the caller's account, which this function is not given: the
         // launch resolves it through `coder_target::shell_for_coder_target`.

@@ -125,8 +125,7 @@ fn target_tmux_clipboard_fragment(name: &str) -> String {
 /// One link per tmux session. A forwarded socket belongs to one connection, and two forwarding
 /// sessions on one target, from two operators' machines, must not repoint each other.
 pub fn forwarded_agent_link(tmux_session: &str) -> String {
-    let _ = tmux_session;
-    todo!("#target-key 1/3: the per-session link to a forwarded agent")
+    format!("\"$HOME/.ssh/tddy-agent-{tmux_session}.sock\"")
 }
 
 /// `command` (a tmux command that creates or attaches to `tmux_session`), first pointing
@@ -142,8 +141,11 @@ pub fn forwarded_agent_link(tmux_session: &str) -> String {
 /// connection dropped regains the agent on the next attach. Applied only to a shell that forwards
 /// ([`tddy_remote_shell::RemoteShell::agent_forwarding`]).
 pub fn with_forwarded_agent_link(tmux_session: &str, command: &str) -> String {
-    let _ = (tmux_session, command);
-    todo!("#target-key 1/3: repoint the forwarded agent link before the tmux command")
+    let link = forwarded_agent_link(tmux_session);
+    format!(
+        "mkdir -p \"$HOME/.ssh\" && ln -sfn \"$SSH_AUTH_SOCK\" {link}; \
+         SSH_AUTH_SOCK={link}; export SSH_AUTH_SOCK; {command}"
+    )
 }
 
 /// The command an agent tab runs in tmux on a target: the session `name` created detached running

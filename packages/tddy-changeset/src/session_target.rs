@@ -115,13 +115,32 @@ impl SessionTarget {
     /// a resume, a tab and a delete reach the target the same way.
     #[must_use]
     pub fn forwarding_agent(self, forward: bool) -> Self {
-        let _ = forward;
-        todo!("#target-key 1/3: record the session's forwarding choice on its target")
+        match self {
+            Self::Ssh { config_host, .. } => Self::Ssh {
+                config_host,
+                forward_agent: forward,
+            },
+            Self::Coder {
+                account_id,
+                owner,
+                workspace,
+                agent,
+                ..
+            } => Self::Coder {
+                account_id,
+                owner,
+                workspace,
+                agent,
+                forward_agent: forward,
+            },
+        }
     }
 
     /// Whether the session forwards the operator's ssh agent to this target.
     pub fn forwards_agent(&self) -> bool {
-        todo!("#target-key 1/3: read the session's forwarding choice off its target")
+        match self {
+            Self::Ssh { forward_agent, .. } | Self::Coder { forward_agent, .. } => *forward_agent,
+        }
     }
 }
 

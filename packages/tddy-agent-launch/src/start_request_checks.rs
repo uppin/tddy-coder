@@ -66,9 +66,16 @@ pub(crate) fn record_requested_github_source(
 pub(crate) fn refuse_a_target_combination(req: &StartSessionRequest) -> Result<(), Status> {
     let target = crate::remote_agent_launch::session_target_of_proto(req.target.as_ref())
         .map_err(|e| Status::invalid_argument(e.to_string()))?;
-    if target.is_none() {
+    let Some(_target) = target else {
+        // `#target-key` 1/3: forwarding the operator's ssh agent is a choice about how a target
+        // is reached, so a start without a target that asks for it is a mistake, not a no-op.
+        if req.forward_ssh_agent {
+            return Err(Status::invalid_argument(
+                "forward_ssh_agent needs a target: the operator's ssh agent is forwarded to the target the session runs on",
+            ));
+        }
         return Ok(());
-    }
+    };
     let refused = |field: &str, reason: &str| {
         Status::invalid_argument(format!("target cannot be combined with {field}: {reason}"))
     };

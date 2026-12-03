@@ -72,10 +72,20 @@ impl SshShell {
         .collect()
     }
 
+    /// This shell's forwarding choice as `-o ForwardAgent=yes|no`: an explicit answer on every
+    /// connection it opens, so the caller's `~/.ssh/config` never decides it (`#target-key` 1/3).
+    fn forward_agent_args(&self) -> [&'static str; 2] {
+        match self.forwarding {
+            AgentForwarding::On => ["-o", "ForwardAgent=yes"],
+            AgentForwarding::Off => ["-o", "ForwardAgent=no"],
+        }
+    }
+
     fn command(&self, remote_command: &str) -> Command {
         let mut command = Command::new(&self.ssh);
         command
             .args(Self::ssh_options())
+            .args(self.forward_agent_args())
             .arg("--")
             .arg(&self.alias)
             .arg(remote_command)
@@ -140,6 +150,7 @@ impl RemoteShell for SshShell {
     fn interactive(&self, command: &str) -> InteractiveCommand {
         let mut argv: Vec<OsString> = vec![self.ssh.as_os_str().to_os_string(), "-tt".into()];
         argv.extend(Self::ssh_options().into_iter().map(OsString::from));
+        argv.extend(self.forward_agent_args().map(OsString::from));
         argv.push("--".into());
         argv.push(self.alias.clone().into());
         argv.push(command.into());
