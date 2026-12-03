@@ -61,6 +61,11 @@ export interface CreateSessionFormValues {
   daemonInstanceId: string;
   /** The target the session's agent runs on, when a derived host was chosen. Absent = the daemon's own host. */
   target?: SessionTarget;
+  /**
+   * Forward the operator's ssh agent to `target` (`StartSessionRequest.forward_ssh_agent`,
+   * `#target-key` 2/3). Sent only together with `target`: the daemon refuses it without one.
+   */
+  forwardSshAgent?: boolean;
   sessionType: SessionType;
   /** How a session of `sessionType` is launched, as its daemon declared it. */
   sessionLaunch: SessionLaunch | undefined;

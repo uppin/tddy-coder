@@ -4,7 +4,7 @@
 **Status**: 🚧 In Progress
 **Type**: Feature
 **Complexity**: 3 — one web package plus one story and one shared error path; Cypress component tests with an in-memory RPC backend; no new RPC
-**Stack**: `#target-key` 2/3 — branch `feature/target-key/forward-agent-checkbox`, base `fix/remote-session-ssh-key-resolution` (#1102)
+**Stack**: `#target-key` 2/3 — PR #1103, branch `feature/target-key/forward-agent-checkbox`, base `fix/remote-session-ssh-key-resolution` (#1102)
 
 ## Initial Discovery
 
@@ -152,6 +152,15 @@ Scoped runs only:
 ### tddy-storybook — `src/storiesRender.test.tsx`
 - Renders `CreateSessionForwardAgentToggle` `Off` and `OnWithWarning`.
 
+**Red verified 2026-12-03 (scoped, macOS, `cypress run --component --spec …`):**
+- 5 of the 7 acceptance tests fail: the checkbox never renders, and the error carries the RPC code.
+  `does not offer it on the daemon's own host` and `a start that leaves it unticked does not forward
+  the agent` already pass by design, since the default is off.
+- The builder test fails: `forwardSshAgent` is not sent.
+- The parity spec passes today, because the form sends no `forwardSshAgent` yet. It turns red when
+  green sends the field, until #1102's fixture lists it.
+- `bun test src/storiesRender.test.tsx` passes (16), because the stub renders nothing.
+
 ## Technical Debt & Production Readiness
 
 ## Decisions & Trade-offs
@@ -246,10 +255,10 @@ Real edges (behaviour needs `⇒`):
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` for items this change touches (Step 2b)
 - [x] Create/update PRD documentation (the shared `#target-key` PRD on #1102)
 - [x] Create changeset (this document)
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
-- [ ] USER REVIEW — acceptance tests
-- [ ] TDD Red — write failing unit/integration tests
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
+- [x] USER REVIEW — acceptance tests (approved 2026-12-03)
+- [x] TDD Red — write failing unit/integration tests
 - [ ] TDD Green — implement with quality code
 - [ ] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete
