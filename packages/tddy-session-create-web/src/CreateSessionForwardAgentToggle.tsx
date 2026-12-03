@@ -1,6 +1,7 @@
+import { equals } from "@bufbuild/protobuf";
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import type { SessionTarget } from "tddy-client-web/gen/session_pb";
+import { SessionTargetSchema, type SessionTarget } from "tddy-client-web/gen/session_pb";
 
 export interface CreateSessionForwardAgentToggleProps {
   forwardSshAgent: boolean;
@@ -50,17 +51,20 @@ export function useForwardSshAgentToggle(sessionTarget: SessionTarget | undefine
   forwardSshAgentToggle: ReactNode;
 } {
   const [forwardSshAgent, setForwardSshAgent] = useState(false);
-  // The target, compared by value: proto3 messages carry no identity of their own, so a re-mounted
-  // pane or an unchanged host must not clear the operator's fresh choice. Serialized JSON is the
-  // value comparison the hook can make without a field-by-field walk of every target kind.
-  const serializedTarget = sessionTarget === undefined ? undefined : JSON.stringify(sessionTarget);
-  const previousTarget = useRef(serializedTarget);
+  // The target, compared by value (`equals`): proto3 messages carry no identity of their own, so a
+  // re-render that rebuilds the target must not clear the operator's fresh choice — only a target
+  // that is actually another host does.
+  const previousTarget = useRef<SessionTarget | undefined>(undefined);
   useEffect(() => {
-    if (serializedTarget !== previousTarget.current) {
-      previousTarget.current = serializedTarget;
+    const unchanged =
+      (sessionTarget === undefined) === (previousTarget.current === undefined) &&
+      (sessionTarget === undefined ||
+        equals(SessionTargetSchema, sessionTarget, previousTarget.current));
+    previousTarget.current = sessionTarget;
+    if (!unchanged) {
       setForwardSshAgent(false);
     }
-  }, [serializedTarget]);
+  }, [sessionTarget]);
 
   if (sessionTarget === undefined) {
     return { forwardSshAgent: false, forwardSshAgentToggle: null };

@@ -35,6 +35,16 @@ shown while a start clones over SSH.
   again when it connects, when a Coder account is connected and when the vault is unlocked. A
   daemon whose listing failed says so beside the Host field — "Could not list the hosts <parent>
   reaches: <reason>" — while its own daemon entry stays offered.
+- A derived host's session offers **"Forward my SSH agent"** (`create-session-forward-ssh-agent`):
+  unchecked every time and never remembered, since a forwarded agent lives only as long as the
+  connection that carries it. Ticking it sends `StartSessionRequest.forward_ssh_agent = true`
+  together with the start's `target` — never without one — and the form warns that git over SSH in
+  that session stops working when this computer sleeps or disconnects. Choosing another host
+  clears the choice. The daemon's own host, an orchestrator start and a project-home start offer
+  no forwarding control.
+- A start the daemon refuses shows its reason as plain text — announced as an alert, its line
+  breaks kept, without the RPC code prefix — so a multi-line refusal (the target key check names
+  the target, the key and the fixes) reads as it was written.
 
 ## Acceptance criteria
 
@@ -48,5 +58,13 @@ shown while a start clones over SSH.
 - [x] A parent's listing failure is shown beside the Host field and the daemon stays offered
       (`CreateSessionDerivedHostAcceptance`).
 - [x] Checking "With work queue" starts the session with a queue (`CreateSessionWorkQueueOptionAcceptance`).
+- [x] "Forward my SSH agent" is offered unchecked once a derived host is chosen, and is not offered
+      on the daemon's own host (`CreateSessionForwardAgentAcceptance`).
+- [x] A start with it ticked sends `forward_ssh_agent` together with the target; an unticked start
+      does not (`CreateSessionForwardAgentAcceptance`, `CreateSessionRequestBuilder`).
+- [x] The form warns while the choice is ticked, and choosing another host clears it
+      (`CreateSessionForwardAgentAcceptance`).
+- [x] A refused start shows the daemon's reason without the RPC code prefix, announced as an alert
+      (`CreateSessionForwardAgentAcceptance`).
 
 Technical reference: [packages/tddy-session-create-web/docs/README.md](../../../packages/tddy-session-create-web/docs/README.md).
