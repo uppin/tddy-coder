@@ -3,7 +3,7 @@
 **Date**: 2026-12-04
 **Status**: 🚧 In Progress
 **Type**: Refactor
-**Complexity**: 4 — mechanical, but spans ~23 Rust crates + 2 TS packages; one new dependency-free crate; one CI script test; no behaviour change in any product code
+**Complexity**: 4 — mechanical, but spans 46 Rust test files in ~20 crates + 6 TS/JS fixtures in 5 packages; one new dependency-free crate; one CI script test; no behaviour change in any product code
 **Work item**: n37
 **Stack**: #snapshot 1/4 — branch `feature/snapshot/test-binaries-by-profile`, base `master`
 
@@ -30,8 +30,8 @@ path substitution per site, which the analyzers would not score.
 Every test that executes a workspace binary finds it in **the target directory of the profile the
 test itself was built in** — `target/debug/` under `cargo test`, `target/release/` under
 `cargo test --release` / `nextest --cargo-profile release` — through one Rust helper, with one
-environment override (`TDDY_WORKSPACE_BIN_DIR`) that CI can point anywhere. The three TS/JS
-fixtures that start `tddy-coder` honour the same override. A CI script test pins that no test goes
+environment override (`TDDY_WORKSPACE_BIN_DIR`) that CI can point anywhere. The six TS/JS
+fixtures that start `tddy-coder`, `tddy-desktop` or `echo_server` honour the same override. A CI script test pins that no test goes
 back to a literal `target/debug` join.
 
 ## Boundaries
@@ -101,8 +101,8 @@ Real dependency edges, as opposed to the branch line:
 ```mermaid
 graph LR
   subgraph after["After #snapshot 1/4"]
-    T["test files (≈45 exec sites, 23 crates)"] --> H["tddy-workspace-bins"]
-    TS["cypress.config.ts / run-auth-e2e.mjs / echo-unary.test.ts"] --> E["$TDDY_WORKSPACE_BIN_DIR or target/debug"]
+    T["46 Rust test files (exec sites)"] --> H["tddy-workspace-bins"]
+    TS["6 TS/JS fixtures"] --> E["$TDDY_WORKSPACE_BIN_DIR or target/debug"]
     H --> P["target/&lt;profile of the test exe&gt;"]
     H -.override.-> E
     PIN["scripts/workspace-bin-paths.test.ts"] -. forbids .-> L["literal .join(&quot;…target/debug…&quot;)"]
@@ -123,8 +123,10 @@ Must-not edges (checklist for review):
   tddy-daemon-kernel, tddy-agent-launch, tddy-agent-backend, tddy-coder, tddy-telegram-control,
   tddy-session-split, tddy-sandbox-darwin, tddy-sandbox-app, tddy-projects, and any other package
   the pin test names.
-- TS: `packages/tddy-web` (`cypress.config.ts`, `cypress/scripts/run-auth-e2e.mjs`),
-  `packages/tddy-rust-typescript-tests` (`tests/echo-unary.test.ts`).
+- TS/JS: `packages/tddy-web` (`cypress.config.ts`, `cypress/scripts/run-auth-e2e.mjs`,
+  `playwright/concurrent-sessions.pw.ts`), `packages/tddy-livekit-rpc-web/cypress.config.ts`
+  (`echo_server`), `packages/tddy-desktop/wdio.conf.ts` (`tddy-desktop`),
+  `packages/tddy-rust-typescript-tests/tests/echo-unary.test.ts`.
 - `scripts/workspace-bin-paths.test.ts` — **new**; `.github/workflows/ci.yml` (one list line).
 
 ## Related Feature Documentation
@@ -134,8 +136,8 @@ Must-not edges (checklist for review):
 
 ## Summary
 
-122 lines in 81 Rust test files mention `target/debug`; about 45 of them build the path of a
-workspace binary a test is about to execute. Those make every suite debug-only. This node routes
+122 lines in 81 Rust files mention `target/debug`; the pin test finds **68 lines in 52 files**
+(46 Rust, 6 TS/JS) that join the path of a workspace binary a test is about to execute. Those make every suite debug-only. This node routes
 them through one helper that follows the test's own profile, so node 2 can run the same suites
 against release binaries with nothing but a cargo flag.
 
@@ -152,7 +154,7 @@ worse — silently test a stale debug binary left in the tree.
 - [ ] Every Rust exec-by-path site converted (the pin's offender list is the work list).
 - [ ] `tddy-agent-launch/tests/support/mod.rs` `built_binary` delegates to `built_workspace_bin`
       (or its callers switch to it).
-- [ ] The three TS/JS fixtures read `TDDY_WORKSPACE_BIN_DIR`, defaulting to `target/debug`;
+- [ ] The six TS/JS fixtures read `TDDY_WORKSPACE_BIN_DIR`, defaulting to `target/debug`;
       `cypress.config.ts` stops preferring debug over release by guesswork.
 - [ ] `scripts/workspace-bin-paths.test.ts` green and listed in `ci.yml` "CI script tests".
 
@@ -185,8 +187,8 @@ TS: `const binDir = process.env.TDDY_WORKSPACE_BIN_DIR ?? path.join(repoRoot, "t
 | Package | Change |
 |---|---|
 | `tddy-workspace-bins` (new) | the helper + unit/acceptance tests |
-| ~23 crates | `[dev-dependencies] tddy-workspace-bins`; exec sites → helper |
-| tddy-web, tddy-rust-typescript-tests | env-aware bin dir |
+| ~20 crates (46 files) | `[dev-dependencies] tddy-workspace-bins`; exec sites → helper |
+| tddy-web, tddy-livekit-rpc-web, tddy-desktop, tddy-rust-typescript-tests | env-aware bin dir |
 | root | `Cargo.toml` members; `scripts/workspace-bin-paths.test.ts`; `ci.yml` list line |
 
 ## Implementation Milestones
@@ -265,6 +267,11 @@ TS: `const binDir = process.env.TDDY_WORKSPACE_BIN_DIR ?? path.join(repoRoot, "t
 ## Refactoring Needed
 
 ### From @ft-dev (Acceptance Test Creation)
+
+- Red run (2026-12-04): `cargo test -p tddy-workspace-bins` — 7 unit + 4 acceptance tests fail on
+  `unimplemented!()` (the `should_panic` one because the panic does not say "is not built");
+  `bun test scripts/workspace-bin-paths.test.ts` — 2 fail listing the 68 offending lines, the
+  allow-list test passes.
 ### From @red (TDD Red Phase)
 ### From @validate-changes (Change Validation)
 ### From @validate-tests (Test Quality)
@@ -285,8 +292,8 @@ TS: `const binDir = process.env.TDDY_WORKSPACE_BIN_DIR ?? path.join(repoRoot, "t
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` for items this change touches (Step 2b)
 - [x] Create/update PRD documentation
 - [x] Create changeset (this document)
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
 - [ ] USER REVIEW — acceptance tests
 - [ ] TDD Red — write failing unit/integration tests
 - [ ] TDD Green — implement with quality code

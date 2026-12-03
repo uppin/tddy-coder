@@ -15210,6 +15210,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "tddy-workspace-bins"
+version = "0.1.0"
+
+[[package]]
 name = "tddy-worktree-service"
 version = "0.1.0"
 dependencies = [

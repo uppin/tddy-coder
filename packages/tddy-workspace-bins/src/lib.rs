@@ -1,0 +1,148 @@
+//! The workspace binaries a test executes, found in the target directory of the test's own profile.
+//!
+//! A test that runs `tddy-tools` or `tddy-acp-stub` by path used to join a literal
+//! `target/debug/<bin>`, which made every such suite debug-only: compiled with `--release`, it would
+//! either fail ("not built") or quietly execute a stale debug binary. These functions answer
+//! `target/<profile>/<bin>` for the profile the running test was built in, so the same suite runs
+//! against debug binaries under `cargo test` and against release binaries under
+//! `cargo test --release` or `cargo nextest run --cargo-profile release`.
+//!
+//! [`WORKSPACE_BIN_DIR_ENV`] overrides the directory, for a CI job that stages binaries elsewhere.
+//!
+//! ```toml
+//! [dev-dependencies]
+//! tddy-workspace-bins = { path = "../tddy-workspace-bins" }
+//! ```
+//!
+//! ```ignore
+//! let tools = tddy_workspace_bins::workspace_bin("tddy-tools");
+//! ```
+
+use std::ffi::OsStr;
+use std::path::{Path, PathBuf};
+
+/// When set to a non-empty value, the directory workspace binaries are taken from instead of the
+/// running test's own profile directory.
+pub const WORKSPACE_BIN_DIR_ENV: &str = "TDDY_WORKSPACE_BIN_DIR";
+
+/// The profile directory (`<target>/<profile>`) the executable at `exe` was built into, or
+/// `override_dir` when it is given and not empty.
+///
+/// - `<target>/<profile>/deps/<exe>` (a test executable) → `<target>/<profile>`
+/// - `<target>/<profile>/examples/<exe>` → `<target>/<profile>`
+/// - `<target>/<profile>/<exe>` (a binary) → `<target>/<profile>`
+/// - `<target>/<triple>/<profile>/deps/<exe>` → `<target>/<triple>/<profile>`
+pub fn bin_dir_for(exe: &Path, override_dir: Option<&OsStr>) -> PathBuf {
+    let _ = (exe, override_dir);
+    unimplemented!("bin_dir_for")
+}
+
+/// [`bin_dir_for`] of the running executable, honouring [`WORKSPACE_BIN_DIR_ENV`].
+pub fn workspace_bin_dir() -> PathBuf {
+    unimplemented!("workspace_bin_dir")
+}
+
+/// The workspace binary `name` in [`workspace_bin_dir`] (with the platform's executable suffix).
+/// Does not check that it exists — see [`built_workspace_bin`].
+pub fn workspace_bin(name: &str) -> PathBuf {
+    let _ = name;
+    unimplemented!("workspace_bin")
+}
+
+/// The example `name` in [`workspace_bin_dir`]`/examples` (with the platform's executable suffix).
+pub fn workspace_example(name: &str) -> PathBuf {
+    let _ = name;
+    unimplemented!("workspace_example")
+}
+
+/// [`workspace_bin`], or a panic saying `<path> is not built` and the cargo command that builds it
+/// for this profile. A suite that silently skipped a missing binary would not be testing it.
+pub fn built_workspace_bin(name: &str) -> PathBuf {
+    let _ = name;
+    unimplemented!("built_workspace_bin")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::ffi::OsStr;
+
+    fn resolved(exe: &str) -> PathBuf {
+        bin_dir_for(Path::new(exe), None)
+    }
+
+    #[test]
+    fn a_test_executable_in_debug_deps_resolves_to_target_debug() {
+        // When
+        let dir = resolved("/work/repo/target/debug/deps/session_acceptance-3f2a9c");
+
+        // Then
+        assert_eq!(dir, PathBuf::from("/work/repo/target/debug"));
+    }
+
+    #[test]
+    fn a_test_executable_in_release_deps_resolves_to_target_release() {
+        // When
+        let dir = resolved("/work/repo/target/release/deps/session_acceptance-3f2a9c");
+
+        // Then
+        assert_eq!(dir, PathBuf::from("/work/repo/target/release"));
+    }
+
+    #[test]
+    fn a_target_triple_layout_keeps_the_triple() {
+        // When
+        let dir = resolved("/work/repo/target/x86_64-unknown-linux-gnu/release/deps/suite-91bc");
+
+        // Then
+        assert_eq!(
+            dir,
+            PathBuf::from("/work/repo/target/x86_64-unknown-linux-gnu/release")
+        );
+    }
+
+    #[test]
+    fn an_example_resolves_to_its_profile_directory() {
+        // When
+        let dir = resolved("/work/repo/target/release/examples/echo_server");
+
+        // Then
+        assert_eq!(dir, PathBuf::from("/work/repo/target/release"));
+    }
+
+    #[test]
+    fn an_executable_directly_in_a_profile_directory_resolves_to_that_directory() {
+        // When
+        let dir = resolved("/work/repo/target/debug/tddy-daemon");
+
+        // Then
+        assert_eq!(dir, PathBuf::from("/work/repo/target/debug"));
+    }
+
+    #[test]
+    fn an_override_directory_wins_over_the_executable_location() {
+        // Given
+        let staged = OsStr::new("/home/runner/work/release-bins");
+
+        // When
+        let dir = bin_dir_for(
+            Path::new("/work/repo/target/debug/deps/suite-91bc"),
+            Some(staged),
+        );
+
+        // Then
+        assert_eq!(dir, PathBuf::from("/home/runner/work/release-bins"));
+    }
+
+    #[test]
+    fn an_empty_override_is_ignored() {
+        // When
+        let dir = bin_dir_for(
+            Path::new("/work/repo/target/release/deps/suite-91bc"),
+            Some(OsStr::new("")),
+        );
+
+        // Then
+        assert_eq!(dir, PathBuf::from("/work/repo/target/release"));
+    }
+}

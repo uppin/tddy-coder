@@ -917,6 +917,7 @@ jobs:
           ./scripts/nextest-windowed.test.ts
           ./scripts/nextest-e2e-archive.test.ts
           ./scripts/vite-prebundle.test.ts
+          ./scripts/workspace-bin-paths.test.ts
 
       - name: Check committed generated code
         run: ./dev bash scripts/generated-code.sh check
