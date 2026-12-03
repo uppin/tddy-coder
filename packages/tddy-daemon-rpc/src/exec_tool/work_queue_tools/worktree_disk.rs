@@ -143,7 +143,15 @@ mod tests {
             disk["filesystem_total_bytes"].as_u64().unwrap()
                 >= disk["filesystem_free_bytes"].as_u64().unwrap()
         );
-        assert_eq!(disk["filesystem_space_low"], json!(false));
+        // The low-space flag is the low-space rule on the free space this host measured, not a
+        // claim about how roomy the host running the test is.
+        assert_eq!(
+            disk["filesystem_space_low"],
+            json!(filesystem_space::free_space_is_low(
+                disk["filesystem_free_bytes"].as_u64().unwrap()
+            )),
+            "the flag follows the measured free space: {disk}"
+        );
     }
 
     #[tokio::test]
