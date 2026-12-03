@@ -4,10 +4,14 @@ use std::sync::Arc;
 impl DaemonSessionHost {
     /// Act on the operator's own GitHub credential for PR-status reads (builder). The vaults are
     /// the ones the auth service opens at login and reopens at refresh; without them, PR status
-    /// reports itself unavailable.
+    /// reports itself unavailable. The trunk watch's project source reads them from its shared
+    /// late-bound cell, so a watch installed before this is filled too.
     pub fn with_credential_vaults(mut self, vaults: Arc<tddy_daemon_auth::SessionVaults>) -> Self {
         self.debug_assert_rpc_families_not_installed("with_credential_vaults");
-        self.credential_vaults = Some(vaults);
+        self.credential_vaults = Some(Arc::clone(&vaults));
+        if let Some(watching) = &self.trunk_watching {
+            watching.vaults.put(vaults);
+        }
         self
     }
 
