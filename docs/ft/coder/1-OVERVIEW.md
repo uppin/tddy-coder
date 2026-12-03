@@ -84,6 +84,7 @@ its changeset wraps.
 | Stack tools served by the daemon | [PR stacking § PR-management tools](pr-stacking.md#pr-management-tools) — the eleven plan and read tools are daemon exec tools addressed by `queue_id`, offered by role: orchestrators all eleven, a stack's node sessions status and read for their stack |
 | Stack git tools run by the daemon | [PR stacking § Merge and repoint](pr-stacking.md#merge-and-repoint) — merge, repoint, rebase and conflicts run daemon-side in each node's worktree, addressed by `queue_id`, offered to orchestrators alone |
 | [Work item groups](1-WIP/PRD-2026-12-03-work-item-groups.md) | [PR stacking](pr-stacking.md) — a work item groups gh stacks and free PRs as member items, with a rolled-up status and `work_group_*` tools (`#pr-groups` 1/5) |
+| [Work item group rows](1-WIP/PRD-2026-12-03-work-item-group-rows.md) | [PR stacking § Web UI](pr-stacking.md) — the queue view shows a group as one collapsed row with its roll-up and expands it into its member PRs (`#pr-groups` 2/5) |
 
 ## Integration Points
 
