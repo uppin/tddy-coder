@@ -21,8 +21,8 @@ use std::time::Duration;
 use pretty_assertions::assert_eq;
 use tddy_rpc::{Code, Request};
 use tddy_service::proto::session::{
-    session_target, ListSessionsRequest, ResumeSessionRequest, SessionService as SessionServiceTrait,
-    SessionTarget, SshTarget, StartSessionRequest,
+    session_target, ListSessionsRequest, ResumeSessionRequest,
+    SessionService as SessionServiceTrait, SessionTarget, SshTarget, StartSessionRequest,
 };
 use tddy_session_lifecycle::claude_cli_session::CliSessionManager;
 use tddy_session_lifecycle::connection_service::DaemonSessionHost;
@@ -111,18 +111,27 @@ fn a_daemon_reaching_a_target_with_a_key(locked: bool) -> ADaemonWithATarget {
         Arc::clone(&manager),
     ));
     let target = StandInSshTarget::behind_ssh();
-    write_executable(
-        &target.agents_dir().join(AGENT_ID),
-        &a_stub_agent(&runs),
-    );
+    write_executable(&target.agents_dir().join(AGENT_ID), &a_stub_agent(&runs));
     // `ssh -G`, as the target's own ssh config would answer: its one identity file, `~/` and all.
+    // A `git-upload-pack` invocation is served from the target's own clone, so the cut's fetch
+    // never reaches the network; anything else refuses — nothing else on the target reaches out.
     write_executable(
         &target.agents_dir().join("ssh"),
         &format!(
-            "#!/bin/sh\ncase \" $* \" in *\" -G \"*) ;; *) echo 'nothing but ssh -G is stood in for' >&2; exit 255;; esac\n\
-             echo 'user git'\n\
-             echo 'hostname github.com'\n\
-             echo 'identityfile ~/.ssh/id_ed25519'\n"
+            "#!/bin/sh\n\
+             for command; do :; done\n\
+             case \" $* \" in *\" -G \"*)\n\
+               echo 'user git'\n\
+               echo 'hostname github.com'\n\
+               echo 'identityfile ~/.ssh/id_ed25519'\n\
+               exit 0;;\n\
+             esac\n\
+             case \"$command\" in\n\
+               git-upload-pack*) exec git upload-pack '{clone}';;\n\
+             esac\n\
+             echo 'nothing but ssh -G and git-upload-pack are stood in for' >&2\n\
+             exit 255\n",
+            clone = the_projects_clone_on(&target).display()
         ),
     );
     // The key the target's ssh config names, made by `ssh-keygen` — locked or not.
@@ -184,7 +193,7 @@ impl ADaemonWithATarget {
 
     /// Where the project's clone lives on the target: under its login's home, named for the URL.
     fn the_projects_clone_on_the_target(&self) -> PathBuf {
-        self.target.root.join(".tddy/repos/alpha")
+        the_projects_clone_on(&self.target)
     }
 
     /// The key the target's ssh config names, as the target spells it.
@@ -315,7 +324,13 @@ impl ADaemonWithATarget {
     }
 }
 
-/// The start's refusal, before anything of it exists (`#target-key` 1/3).
+/// Where the project's clone lives on a stand-in target: under its login's home, named for the
+/// URL (`remote_checkout_root`).
+fn the_projects_clone_on(target: &StandInSshTarget) -> PathBuf {
+    target.root.join(".tddy/repos/alpha")
+}
+
+/// The proto of an ssh target, as a start names it.
 #[tokio::test]
 #[serial_test::serial]
 async fn a_start_whose_target_cannot_reach_its_git_is_refused_before_a_worktree_exists() {

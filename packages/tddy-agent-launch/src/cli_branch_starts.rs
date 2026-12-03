@@ -129,6 +129,24 @@ impl LaunchSessions {
         let session_agent = self
             .agent_to_launch(kind.clone(), &target_shell, req.run_in_tmux)
             .await?;
+        // A session on a target first asks whether the key its git uses there works without this
+        // machine (`#target-key` 1/3) — before anything of the start exists.
+        if let Some(shell) = &target_shell {
+            if let Some(git_url) = crate::target_start_agent::the_git_url_of_a_target_start(
+                &self.tddy_data_dir,
+                req,
+                os_user,
+                shell.as_ref(),
+            )
+            .await
+            {
+                crate::target_start_agent::require_the_git_key_on_the_target(
+                    shell.as_ref(),
+                    &git_url,
+                )
+                .await?;
+            }
+        }
         refuse_an_unsupported_cli_session_start(&session_agent.agent.spec, kind.name, req)?;
         if req.sandbox {
             self.require_sandbox_placement(kind.name)?;

@@ -226,9 +226,7 @@ impl CoderShell {
     /// would arrive as `sh -c`'s separate words rather than its one command string.
     fn command(&self, remote_command: &str) -> tokio::process::Command {
         let mut command = tokio::process::Command::new(&self.coder);
-        command
-            .arg("ssh")
-            .arg("--disable-autostart");
+        command.arg("ssh").arg("--disable-autostart");
         // `#target-key` 1/3: the operator's agent is forwarded only when the session asked for it.
         if self.forwarding == AgentForwarding::On {
             command.arg("--forward-agent");

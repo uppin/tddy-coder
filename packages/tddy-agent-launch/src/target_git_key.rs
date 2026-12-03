@@ -236,10 +236,11 @@ mod probe {
                         fingerprint: None,
                     })
                 } else if let Some(rest) = line.strip_prefix("locked ") {
-                    rest.rsplit_once(' ').map(|(key, fingerprint)| KeyState::Locked {
-                        key: key.to_string(),
-                        fingerprint: Some(fingerprint.to_string()),
-                    })
+                    rest.rsplit_once(' ')
+                        .map(|(key, fingerprint)| KeyState::Locked {
+                            key: key.to_string(),
+                            fingerprint: Some(fingerprint.to_string()),
+                        })
                 } else {
                     None
                 }
@@ -275,10 +276,7 @@ use probe::{FoundAgent, KeyState};
 /// `inner`, run by the target's login shell; its stdout when it exits 0. A nonzero exit — the
 /// target answered, and the probe could not run — or a failed exec is [`TargetKeyCheckFailure::
 /// Unreachable`]: the transport's own reason, never a key problem.
-async fn run_probe(
-    shell: &dyn RemoteShell,
-    inner: &str,
-) -> Result<String, TargetKeyCheckFailure> {
+async fn run_probe(shell: &dyn RemoteShell, inner: &str) -> Result<String, TargetKeyCheckFailure> {
     let output = shell
         .exec(ExecRequest::new(
             crate::remote_agent_launch::target_login_run(inner),
@@ -350,7 +348,9 @@ async fn key_states_on_the_target(
 /// login's `SSH_AUTH_SOCK` first, then the runtime directory's known sockets and a hand-started
 /// `~/.ssh/agent.sock`. The first `ssh-add -l` reaches (exit 0 or 1) wins; the stable link itself
 /// is never a candidate, so a re-check does not mistake it for an agent.
-async fn the_agent_on_the_target(shell: &dyn RemoteShell) -> Result<Option<FoundAgent>, TargetKeyCheckFailure> {
+async fn the_agent_on_the_target(
+    shell: &dyn RemoteShell,
+) -> Result<Option<FoundAgent>, TargetKeyCheckFailure> {
     let inner = "link=\"$HOME/.ssh/tddy-agent.sock\"; \
                  agent=''; \
                  for cand in \"$SSH_AUTH_SOCK\" \"$XDG_RUNTIME_DIR/ssh-agent.socket\" \
@@ -403,7 +403,10 @@ pub async fn check_git_key_on_the_target(
     };
     let files = identity_files_on_the_target(shell, &git_host).await?;
     let keys = key_states_on_the_target(shell, &files).await?;
-    if let Some(KeyState::Plain(key)) = keys.iter().find(|state| matches!(state, KeyState::Plain(_))) {
+    if let Some(KeyState::Plain(key)) = keys
+        .iter()
+        .find(|state| matches!(state, KeyState::Plain(_)))
+    {
         // A key that opens on its own needs no agent, on the target or anywhere.
         return Ok(TargetGitKey::NoPassphrase { key: key.clone() });
     }
@@ -418,9 +421,9 @@ pub async fn check_git_key_on_the_target(
         // No identity file exists there: ssh offers the agent's identities, so the agent holding
         // at least one is the key.
         return match agent {
-            Some(found) if !found.identities.is_empty() => {
-                Ok(TargetGitKey::AgentIdentity { agent: found.socket })
-            }
+            Some(found) if !found.identities.is_empty() => Ok(TargetGitKey::AgentIdentity {
+                agent: found.socket,
+            }),
             _ => Err(refused(TargetKeyRefusal::NoKey {
                 target: shell.address(),
                 git_host,
