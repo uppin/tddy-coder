@@ -67,3 +67,21 @@ fn create_and_update_offer_the_stop_and_resume_actions() {
         );
     }
 }
+
+#[test]
+fn the_event_trigger_kinds_are_the_watch_kinds_less_the_excluded_ones() {
+    // Given the kinds a session watch takes
+    let mut watchable: Vec<&str> = tddy_tool_engine::project_home_watch_tools::WATCH_KINDS.to_vec();
+
+    // When the event trigger's own lists are put together
+    let mut event_kinds: Vec<&str> = tddy_automations::limits::EVENT_KINDS
+        .iter()
+        .chain(&tddy_automations::limits::EXCLUDED_EVENT_KINDS)
+        .copied()
+        .collect();
+
+    // Then they name the same kinds
+    watchable.sort_unstable();
+    event_kinds.sort_unstable();
+    assert_eq!(event_kinds, watchable);
+}

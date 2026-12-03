@@ -9,8 +9,10 @@ use std::sync::{Mutex, MutexGuard};
 
 use crate::error::AutomationError;
 use crate::limits::{MAX_AUTOMATIONS_PER_PROJECT, MAX_TEXT_BYTES};
-use crate::model::{Action, Automation, AutomationPatch, NewAutomation, ProjectScope, RunState};
-use crate::schedule::{next_run_after, validate_trigger};
+use crate::model::{
+    Action, ArmedRun, Automation, AutomationPatch, NewAutomation, ProjectScope, RunState,
+};
+use crate::schedule::{next_run, validate_trigger};
 
 const FILE_NAME: &str = "automations.json";
 
@@ -91,7 +93,7 @@ impl AutomationStore {
         validate_action(&new.action)?;
         validate_trigger(&new.trigger)?;
         let next_run = if new.enabled {
-            Some(next_run_after(&new.trigger, now_unix_ms, now_unix_ms)?)
+            next_run(&new.trigger, now_unix_ms, now_unix_ms)?
         } else {
             None
         };
@@ -172,16 +174,20 @@ impl AutomationStore {
         self.lock().values().flatten().cloned().collect()
     }
 
-    /// Replace one automation's run state (the engine's write).
-    pub fn put_state(
+    /// Replace one automation's run state and its armed runs together (the engine's write), so a
+    /// run that fires is never kept armed, nor one that arms lost, by a failed second write.
+    pub fn put_progress(
         &self,
         scope: &ProjectScope,
         automation_id: &str,
         state: RunState,
+        armed: Vec<ArmedRun>,
     ) -> Result<(), AutomationError> {
         let mut projects = self.lock();
         let mut automations = projects.get(&scope.project_id).cloned().unwrap_or_default();
-        find_mut(&mut automations, scope, automation_id)?.state = state;
+        let automation = find_mut(&mut automations, scope, automation_id)?;
+        automation.state = state;
+        automation.armed = armed;
         self.commit(&mut projects, &scope.project_id, automations)
     }
 
@@ -254,6 +260,7 @@ fn new_automation(
             last_run: None,
             pending: None,
         },
+        armed: Vec::new(),
     }
 }
 
@@ -274,12 +281,16 @@ fn apply_patch(
         if trigger != automation.trigger {
             automation.trigger = trigger;
             automation.trigger_set_at_unix_ms = now_unix_ms;
+            // Runs the old trigger armed belong to it.
+            automation.armed.clear();
             rescheduled = true;
         }
     }
     if let Some(action) = patch.action {
         validate_action(&action)?;
-        if action.target_session_id() != automation.action.target_session_id() {
+        let same_kind =
+            std::mem::discriminant(&action) == std::mem::discriminant(&automation.action);
+        if !same_kind || action.target_session_id() != automation.action.target_session_id() {
             automation.state.pending = None;
         }
         automation.action = action;
@@ -301,12 +312,13 @@ fn settle_state_after_update(
     if !automation.enabled {
         automation.state.next_run_at_unix_ms = None;
         automation.state.pending = None;
+        automation.armed.clear();
     } else if rescheduled {
-        automation.state.next_run_at_unix_ms = Some(next_run_after(
+        automation.state.next_run_at_unix_ms = next_run(
             &automation.trigger,
             now_unix_ms,
             automation.trigger_set_at_unix_ms,
-        )?);
+        )?;
     }
     Ok(())
 }
@@ -323,11 +335,14 @@ fn find_mut<'a>(
 }
 
 /// A run that came due while the store was closed is not caught up: the next run is the one after
-/// `now_unix_ms`. A pending run is left as it was.
+/// `now_unix_ms`, and an armed run already due is dropped. A pending run is left as it was.
 fn skip_missed_runs(automation: &mut Automation, now_unix_ms: u64) {
     if !automation.enabled {
         return;
     }
+    automation
+        .armed
+        .retain(|run| run.due_at_unix_ms >= now_unix_ms);
     let overdue = automation
         .state
         .next_run_at_unix_ms
@@ -335,12 +350,12 @@ fn skip_missed_runs(automation: &mut Automation, now_unix_ms: u64) {
     if !overdue {
         return;
     }
-    match next_run_after(
+    match next_run(
         &automation.trigger,
         now_unix_ms,
         automation.trigger_set_at_unix_ms,
     ) {
-        Ok(next) => automation.state.next_run_at_unix_ms = Some(next),
+        Ok(next) => automation.state.next_run_at_unix_ms = next,
         Err(e) => {
             log::error!(
                 "automation {} has a trigger that no longer schedules: {e}",
@@ -361,12 +376,21 @@ fn validate_name(name: &str) -> Result<(), AutomationError> {
 }
 
 fn validate_action(action: &Action) -> Result<(), AutomationError> {
-    let (Action::SendTurn { session_id, text } | Action::PostMessage { session_id, text }) = action;
-    if session_id.trim().is_empty() {
+    if action.target_session_id().trim().is_empty() {
         return Err(AutomationError::InvalidAction(
             "the target session id must not be empty".to_string(),
         ));
     }
+    match action {
+        Action::SendTurn { text, .. } | Action::PostMessage { text, .. } => validate_text(text),
+        Action::ResumeSession {
+            text: Some(text), ..
+        } => validate_text(text),
+        Action::StopSession { .. } | Action::ResumeSession { text: None, .. } => Ok(()),
+    }
+}
+
+fn validate_text(text: &str) -> Result<(), AutomationError> {
     if text.trim().is_empty() {
         return Err(AutomationError::InvalidAction(
             "the text must not be empty".to_string(),

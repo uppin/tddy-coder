@@ -10,6 +10,11 @@ pub struct ProjectScope {
     pub os_user: String,
 }
 
+/// The watch kind of a session going from working to idle.
+pub const BECAME_IDLE: &str = "became_idle";
+/// The watch kind of a session starting a turn.
+pub const BECAME_ACTIVE: &str = "became_active";
+
 /// When an automation runs.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
@@ -37,8 +42,16 @@ impl Trigger {
     /// The kinds that disarm an armed run of an event trigger: `cancel_on` as given, or its
     /// default. Empty for a time trigger.
     pub fn cancel_on_kinds(&self) -> Vec<String> {
-        // TODO(event-triggers): implement
-        todo!("Trigger::cancel_on_kinds")
+        match self {
+            Trigger::Event {
+                kinds, cancel_on, ..
+            } => match cancel_on {
+                Some(kinds) => kinds.clone(),
+                None if kinds.as_slice() == [BECAME_IDLE] => vec![BECAME_ACTIVE.to_string()],
+                None => Vec::new(),
+            },
+            Trigger::Cron { .. } | Trigger::Interval { .. } => Vec::new(),
+        }
     }
 }
 
