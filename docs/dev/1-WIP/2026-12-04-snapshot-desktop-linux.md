@@ -3,7 +3,7 @@
 **Date**: 2026-12-04
 **Status**: 🚧 In Progress
 **Type**: Feature
-**Complexity**: 4 — a first-ever Linux Tauri bundle build in CI on two architectures, a build-environment decision still open (nix vs apt webview stack), extends the publisher's checks and assets
+**Complexity**: 4 — a first-ever Linux Tauri bundle build in CI on two architectures, outside the nix shell (apt webview stack), extends the publisher's checks and assets
 **Work item**: n37
 **Stack**: #snapshot 4/4 — branch `feature/snapshot/desktop-linux`, base `feature/snapshot/publish`
 
@@ -58,8 +58,7 @@ requires those checks and publishes `tddy-desktop-snapshot-<debArch>.deb` and
 ## Green wave
 
 **Wave:** 3 of 3
-**Greenable independently:** the script half, yes; the bundle jobs need the open build-environment
-decision below settled first, and only run on master after nodes 2–3 merge.
+**Greenable independently:** the script half, yes; the bundle jobs only run on master after nodes 2–3 merge.
 **Concurrent with:** none.
 **Blocks:** none.
 
@@ -79,7 +78,7 @@ Must-not edges:
 - [ ] The desktop jobs never run on PRs (release runs only).
 - [ ] `publishDecision` is not edited beyond reading the extended `SNAPSHOT_CHECKS`.
 
-## Open decision — build environment (needs the operator)
+## Build environment — decided: A (operator, 2026-12-04)
 
 The CLI binaries are portable after patchelf because they link little beyond glibc. The desktop app
 links WebKitGTK/GTK. Built in the nix dev shell it links **nix's** WebKitGTK:
@@ -113,7 +112,7 @@ been built (TODO above), which is why it is its own node at the tail.
 
 ## Scope
 
-- [ ] Settle the build-environment decision.
+- [x] Settle the build-environment decision — A: apt on ubuntu-22.04(-arm).
 - [ ] `ci.yml`: `Snapshot desktop (<triple>)` per platform on release runs — fetch `tddy-web-dist`,
       `tauri build --bundles deb,appimage` (AppImage with `APPIMAGE_EXTRACT_AND_RUN=1`), rename to
       the stable names, upload `tddy-desktop-snapshot-<triple>` (1 day).
@@ -142,7 +141,7 @@ Two more checks in the snapshot gate, four more assets in the release.
 ## Implementation Milestones
 
 - [ ] Contract + failing tests pushed
-- [ ] Build-environment decision recorded
+- [x] Build-environment decision recorded
 - [ ] Script half green
 - [ ] Desktop jobs green on a `workflow_dispatch` of this branch with the profile forced (rehearsal)
 - [ ] First snapshot with desktop assets inspected (install the `.deb` on Ubuntu 22.04/24.04, launch)
@@ -172,6 +171,8 @@ Two more checks in the snapshot gate, four more assets in the release.
 ## Technical Debt & Production Readiness
 
 ## Decisions & Trade-offs
+
+- **Build environment: option A** (operator, 2026-12-04) — the desktop jobs build outside nix on `ubuntu-22.04` / `ubuntu-22.04-arm` with apt's `libwebkit2gtk-4.1-dev` and its GTK stack, rustc pinned to the dev shell's version, bun for the web bundle. glibc floor 2.35.
 
 - **Own node at the tail**: the bundles have never been built on Linux; a failure here must not hold
   back the CLI snapshot (nodes 1–3 merge and publish without it).
@@ -208,8 +209,8 @@ Two more checks in the snapshot gate, four more assets in the release.
 - [x] Create changeset (this document)
 - [x] Create failing acceptance tests
 - [x] Run acceptance tests (verify they fail)
-- [ ] USER REVIEW — acceptance tests
-- [ ] TDD Red — write failing unit/integration tests
+- [x] USER REVIEW — acceptance tests (approved 2026-12-04)
+- [x] TDD Red — write failing unit/integration tests (in the contract commit)
 - [ ] TDD Green — implement with quality code
 - [ ] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete
