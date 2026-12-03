@@ -5,7 +5,7 @@
 mod common;
 
 use std::os::unix::fs::PermissionsExt;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use serial_test::serial;
 use tddy_core::provider_route::{HarnessRoute, RouteSecret};
@@ -45,8 +45,7 @@ fn a_spec_backend(path: std::path::PathBuf) -> tddy_core::SpecAcpBackend {
 }
 
 fn stub_agent_path() -> PathBuf {
-    let workspace_root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    workspace_root.join("target/debug/tddy-acp-stub")
+    tddy_workspace_bins::workspace_bin("tddy-acp-stub")
 }
 
 fn with_an_empty_turn_scenario() {

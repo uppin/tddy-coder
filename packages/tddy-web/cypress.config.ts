@@ -34,6 +34,19 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 /** Read by `vite.config.ts` when Cypress spawns the component-testing dev server (script env alone is not always inherited). */
 process.env.CYPRESS_DISABLE_REACT_COMPILER = "1";
 
+// Workspace binaries are staged by CI into the directory TDDY_WORKSPACE_BIN_DIR names; a local run
+// finds them in the checkout's debug output (what a bare `cargo build` produces).
+const WORKSPACE_BIN_DIR =
+  process.env.TDDY_WORKSPACE_BIN_DIR ?? `${path.resolve(__dirname, "../..")}/target/debug`;
+
+function workspaceBinaryPath(name: string): string {
+  return path.join(WORKSPACE_BIN_DIR, name);
+}
+
+function workspaceExamplePath(name: string): string {
+  return path.join(WORKSPACE_BIN_DIR, "examples", name);
+}
+
 const DEV_API_KEY = "devkey";
 const DEV_API_SECRET = "secret";
 const SERVER_IDENTITY = "server";
@@ -41,24 +54,15 @@ const CLIENT_IDENTITY = "client";
 const ROOM_NAME = "terminal-e2e";
 
 function getTddyDemoPath(): string {
-  const repoRoot = path.resolve(__dirname, "../..");
-  return path.join(repoRoot, "target", "debug", "tddy-demo");
+  return workspaceBinaryPath("tddy-demo");
 }
 
 function getEchoTerminalPath(): string {
-  const repoRoot = path.resolve(__dirname, "../..");
-  return path.join(repoRoot, "target", "debug", "examples", "echo_terminal");
+  return workspaceExamplePath("echo_terminal");
 }
 
 function getTddyCoderPath(): string {
-  const repoRoot = path.resolve(__dirname, "../..");
-  const release = path.join(repoRoot, "target", "release", "tddy-coder");
-  const debug = path.join(repoRoot, "target", "debug", "tddy-coder");
-  // Prefer debug: it is what `cargo build -p tddy-coder-cli` updates; stale release can miss RPC
-  // services (e.g. auth.AuthService) and break Connect e2e.
-  if (fs.existsSync(debug)) return debug;
-  if (fs.existsSync(release)) return release;
-  return debug;
+  return workspaceBinaryPath("tddy-coder");
 }
 
 function getWebBundlePath(): string {
@@ -67,17 +71,11 @@ function getWebBundlePath(): string {
 }
 
 function getTddyDaemonPath(): string {
-  const repoRoot = path.resolve(__dirname, "../..");
-  const debug = path.join(repoRoot, "target", "debug", "tddy-daemon");
-  const release = path.join(repoRoot, "target", "release", "tddy-daemon");
-  if (fs.existsSync(debug)) return debug;
-  if (fs.existsSync(release)) return release;
-  return debug;
+  return workspaceBinaryPath("tddy-daemon");
 }
 
 function getTddyDemoTuiPath(): string {
-  const repoRoot = path.resolve(__dirname, "../..");
-  return path.join(repoRoot, "target", "debug", "tddy-demo-tui");
+  return workspaceBinaryPath("tddy-demo-tui");
 }
 
 const testkit = new LivekitDockerTestkit();

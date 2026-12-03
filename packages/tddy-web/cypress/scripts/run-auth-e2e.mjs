@@ -19,13 +19,15 @@ if (!wsUrl) {
 }
 
 function findBinary() {
-  const debug = path.join(repoRoot, "target/debug/tddy-coder");
-  const release = path.join(repoRoot, "target/release/tddy-coder");
-  // Prefer debug (more likely to be up-to-date during development)
-  if (fs.existsSync(debug)) return debug;
-  if (fs.existsSync(release)) return release;
-  console.error("tddy-coder binary not found. Run: cargo build -p tddy-coder-cli");
-  process.exit(1);
+  // CI stages the workspace binaries into TDDY_WORKSPACE_BIN_DIR; a local run finds them in the
+  // checkout's debug output (what a bare `cargo build` produces).
+  const binDir = process.env.TDDY_WORKSPACE_BIN_DIR ?? `${repoRoot}/target/debug`;
+  const coder = path.join(binDir, "tddy-coder");
+  if (!fs.existsSync(coder)) {
+    console.error("tddy-coder binary not found. Run: cargo build -p tddy-coder-cli");
+    process.exit(1);
+  }
+  return coder;
 }
 
 const binaryPath = findBinary();

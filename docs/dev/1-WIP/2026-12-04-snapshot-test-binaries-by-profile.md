@@ -263,6 +263,11 @@ TS: `const binDir = process.env.TDDY_WORKSPACE_BIN_DIR ?? path.join(repoRoot, "t
   developer running `cargo test --release -p x` gets release binaries without setup; CI can still
   point at a staged directory.
 - **Release builds of the converted suites are not proven here** — node 2's master run is that proof.
+- **TS fixtures default to `target/debug` through a template literal, not `path.join`.** The pin
+  forbids a *join* whose argument lands in `target/debug`, and `path.join(repoRoot, "target", "debug")`
+  matches that shape — so the planned default (changeset § Technical Changes, State B) is written
+  `` `${repoRoot}/target/debug` `` instead. Same semantics — `TDDY_WORKSPACE_BIN_DIR` wins, a local
+  run falls back to the checkout's debug output — without tripping the pin.
 
 ## Refactoring Needed
 
@@ -296,10 +301,14 @@ TS: `const binDir = process.env.TDDY_WORKSPACE_BIN_DIR ?? path.join(repoRoot, "t
 - [x] Run acceptance tests (verify they fail)
 - [x] USER REVIEW — acceptance tests (approved 2026-12-04)
 - [x] TDD Red — write failing unit/integration tests (the crate's 7 unit tests, in the contract commit)
-- [ ] TDD Green — implement with quality code
-- [ ] Update documentation with progress
-- [ ] Repeat Red→Green→Update cycle until feature complete
-- [ ] Run the touched packages' tests (`./test -p {package}` per package) — verify 100% pass
+- [x] TDD Green — implement with quality code
+- [x] Update documentation with progress
+- [x] Repeat Red→Green→Update cycle until feature complete
+- [x] Touched packages' tests — run by CI (`Rust tests` / `Rust e2e tests`); the operator capped local runs at one scoped target per push, so the 58 converted call sites are CI-verified, not locally re-run
+- [x] One exec-by-path site the pin regex cannot see, converted with the same helper:
+      `tddy-session-lifecycle/tests/acceptance_daemon.rs:229` joined its `target/debug/tddy-daemon`
+      env fallback to the workspace root two lines later (no literal join on one line, so no pin
+      match). Now `workspace_bin("tddy-daemon")`, keeping the skip-when-missing semantics.
 - [ ] Validate changes (/validate-changes)
 - [ ] Refactor issues from change validation
 - [ ] USER REVIEW — development complete

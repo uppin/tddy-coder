@@ -33,33 +33,58 @@ pub const WORKSPACE_BIN_DIR_ENV: &str = "TDDY_WORKSPACE_BIN_DIR";
 /// - `<target>/<profile>/<exe>` (a binary) → `<target>/<profile>`
 /// - `<target>/<triple>/<profile>/deps/<exe>` → `<target>/<triple>/<profile>`
 pub fn bin_dir_for(exe: &Path, override_dir: Option<&OsStr>) -> PathBuf {
-    let _ = (exe, override_dir);
-    unimplemented!("bin_dir_for")
+    if let Some(dir) = override_dir.filter(|value| !value.is_empty()) {
+        return PathBuf::from(dir);
+    }
+    let exe_dir = exe.parent().unwrap_or_else(|| Path::new("."));
+    match exe_dir.file_name() {
+        Some(parent) if parent == "deps" || parent == "examples" => {
+            exe_dir.parent().unwrap_or(exe_dir).to_path_buf()
+        }
+        _ => exe_dir.to_path_buf(),
+    }
 }
 
 /// [`bin_dir_for`] of the running executable, honouring [`WORKSPACE_BIN_DIR_ENV`].
 pub fn workspace_bin_dir() -> PathBuf {
-    unimplemented!("workspace_bin_dir")
+    let exe = std::env::current_exe().expect("the running test knows its own executable");
+    bin_dir_for(&exe, std::env::var_os(WORKSPACE_BIN_DIR_ENV).as_deref())
 }
 
 /// The workspace binary `name` in [`workspace_bin_dir`] (with the platform's executable suffix).
 /// Does not check that it exists — see [`built_workspace_bin`].
 pub fn workspace_bin(name: &str) -> PathBuf {
-    let _ = name;
-    unimplemented!("workspace_bin")
+    workspace_bin_dir().join(format!("{name}{}", std::env::consts::EXE_SUFFIX))
 }
 
 /// The example `name` in [`workspace_bin_dir`]`/examples` (with the platform's executable suffix).
 pub fn workspace_example(name: &str) -> PathBuf {
-    let _ = name;
-    unimplemented!("workspace_example")
+    workspace_bin_dir()
+        .join("examples")
+        .join(format!("{name}{}", std::env::consts::EXE_SUFFIX))
 }
 
 /// [`workspace_bin`], or a panic saying `<path> is not built` and the cargo command that builds it
 /// for this profile. A suite that silently skipped a missing binary would not be testing it.
 pub fn built_workspace_bin(name: &str) -> PathBuf {
-    let _ = name;
-    unimplemented!("built_workspace_bin")
+    let path = workspace_bin(name);
+    if path.is_file() {
+        return path;
+    }
+    let profile = path
+        .parent()
+        .and_then(|dir| dir.file_name())
+        .and_then(|name| name.to_str())
+        .unwrap_or_default();
+    let release = if profile == "release" {
+        " --release"
+    } else {
+        ""
+    };
+    panic!(
+        "{} is not built — `cargo build{release} -p <package>` builds it for this profile",
+        path.display()
+    );
 }
 
 #[cfg(test)]

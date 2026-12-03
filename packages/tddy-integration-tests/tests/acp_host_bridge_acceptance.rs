@@ -20,14 +20,7 @@ use tddy_core::{ActivityKind, PresenterEvent};
 // ---------------------------------------------------------------------------
 
 fn stub_agent_path() -> PathBuf {
-    let manifest_dir = std::env::var("CARGO_MANIFEST_DIR").expect("CARGO_MANIFEST_DIR");
-    // packages/tddy-integration-tests -> workspace root
-    let workspace_root = PathBuf::from(manifest_dir).join("../..");
-    #[cfg(windows)]
-    let stub = workspace_root.join("target/debug/tddy-acp-stub.exe");
-    #[cfg(not(windows))]
-    let stub = workspace_root.join("target/debug/tddy-acp-stub");
-    stub
+    tddy_workspace_bins::workspace_bin("tddy-acp-stub")
 }
 
 /// Writes a stub scenario JSON to a unique temp file and returns its path.

@@ -168,9 +168,7 @@ async fn wait_for_terminal_task(
 fn tddy_coder_binary() -> PathBuf {
     std::env::var_os("CARGO_BIN_EXE_tddy-coder")
         .map(PathBuf::from)
-        .unwrap_or_else(|| {
-            PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/debug/tddy-coder")
-        })
+        .unwrap_or_else(|| tddy_workspace_bins::workspace_bin("tddy-coder"))
 }
 
 async fn watch_task_replay_bytes(

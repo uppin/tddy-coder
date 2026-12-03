@@ -52,6 +52,7 @@ tddy-telegram = { path = "../tddy-telegram" }
 tddy-session-lifecycle = { path = "../tddy-session-lifecycle" }
 
 [dev-dependencies]
+tddy-workspace-bins = { path = "../tddy-workspace-bins" }
 # `#fs-port`: the direct-disk-io guard and `MemFs` for this crate's tests.
 tddy-fs = { path = "../tddy-fs", features = ["testing"] }
 tempfile = "3"

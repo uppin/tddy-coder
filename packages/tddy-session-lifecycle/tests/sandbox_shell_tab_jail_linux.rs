@@ -264,9 +264,7 @@ impl tddy_actions::tool::ToolHost for AFixtureHost {
 fn tddy_tools_binary() -> PathBuf {
     std::env::var_os("CARGO_BIN_EXE_tddy-tools")
         .map(PathBuf::from)
-        .unwrap_or_else(|| {
-            PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/debug/tddy-tools")
-        })
+        .unwrap_or_else(|| tddy_workspace_bins::workspace_bin("tddy-tools"))
 }
 
 /// A daemon whose coding agents are bound as the daemon runtime binds them, with its sandbox RPC

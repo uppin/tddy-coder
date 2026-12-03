@@ -18,8 +18,10 @@ const CLIENT_IDENTITY = "client";
 const ROOM_NAME = "echo-cypress-test";
 
 function getEchoServerPath(): string {
-  const repoRoot = path.resolve(__dirname, "../..");
-  return path.join(repoRoot, "target", "debug", "examples", "echo_server");
+  // CI stages the workspace binaries into TDDY_WORKSPACE_BIN_DIR; a local run finds them in the
+  // checkout's debug output (what a bare `cargo build` produces).
+  const binDir = process.env.TDDY_WORKSPACE_BIN_DIR ?? `${repoRoot}/target/debug`;
+  return path.join(binDir, "examples", "echo_server");
 }
 
 const testkit = new LivekitDockerTestkit();

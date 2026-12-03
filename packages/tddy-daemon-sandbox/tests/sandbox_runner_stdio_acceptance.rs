@@ -49,9 +49,7 @@ impl RpcService for NoCallbackService {
 fn sandbox_runner_exe_path() -> PathBuf {
     std::env::var_os("CARGO_BIN_EXE_tddy-sandbox-runner")
         .map(PathBuf::from)
-        .unwrap_or_else(|| {
-            PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/debug/tddy-sandbox-runner")
-        })
+        .unwrap_or_else(|| tddy_workspace_bins::workspace_bin("tddy-sandbox-runner"))
 }
 
 /// Minimum required args for `tddy-sandbox-runner` to reach the point of serving `SandboxService`,

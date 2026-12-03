@@ -28,14 +28,7 @@ use tokio_util::compat::{TokioAsyncReadCompatExt, TokioAsyncWriteCompatExt};
 // ---------------------------------------------------------------------------
 
 fn tddy_coder_bin() -> PathBuf {
-    let manifest_dir = std::env::var("CARGO_MANIFEST_DIR").expect("CARGO_MANIFEST_DIR");
-    // packages/tddy-integration-tests -> workspace root
-    let workspace_root = PathBuf::from(manifest_dir).join("../..");
-    #[cfg(windows)]
-    let bin = workspace_root.join("target/debug/tddy-coder.exe");
-    #[cfg(not(windows))]
-    let bin = workspace_root.join("target/debug/tddy-coder");
-    bin
+    tddy_workspace_bins::workspace_bin("tddy-coder")
 }
 
 /// Collects the agent's outbound `session/update` notifications and auto-answers any permission

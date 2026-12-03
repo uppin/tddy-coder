@@ -490,11 +490,7 @@ async fn await_the_ready_marker(handle: &mut tddy_sandbox::SandboxHandle, ready_
 fn a_built_binary(name: &str) -> PathBuf {
     let path = std::env::var_os(format!("CARGO_BIN_EXE_{name}"))
         .map(PathBuf::from)
-        .unwrap_or_else(|| {
-            PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-                .join("../../target/debug")
-                .join(name)
-        });
+        .unwrap_or_else(|| tddy_workspace_bins::workspace_bin(name));
     assert!(path.exists(), "build {name} first (cargo build -p {name})");
     path
 }

@@ -275,7 +275,7 @@ impl AnOrchestrator {
 
 /// The real `tddy-tools`, built beside the test binaries.
 fn the_tddy_tools_binary() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/debug/tddy-tools")
+    tddy_workspace_bins::workspace_bin("tddy-tools")
 }
 
 fn create_repo_with_origin(dir: &Path) {

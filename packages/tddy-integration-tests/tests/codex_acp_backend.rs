@@ -41,14 +41,7 @@ fn a_spec_backend(path: std::path::PathBuf) -> tddy_core::SpecAcpBackend {
 }
 
 fn stub_agent_path() -> PathBuf {
-    let manifest_dir = std::env::var("CARGO_MANIFEST_DIR").expect("CARGO_MANIFEST_DIR");
-    let base = PathBuf::from(manifest_dir);
-    let workspace_root = base.join("../..");
-    #[cfg(windows)]
-    let stub = workspace_root.join("target/debug/tddy-acp-stub.exe");
-    #[cfg(not(windows))]
-    let stub = workspace_root.join("target/debug/tddy-acp-stub");
-    stub
+    tddy_workspace_bins::workspace_bin("tddy-acp-stub")
 }
 
 fn make_request(prompt: &str, session: Option<SessionMode>) -> InvokeRequest {

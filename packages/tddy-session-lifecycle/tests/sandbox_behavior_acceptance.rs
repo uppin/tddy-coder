@@ -40,17 +40,13 @@ type UserResolver = Arc<dyn Fn(&str) -> Option<String> + Send + Sync>;
 fn tddy_tools_binary() -> PathBuf {
     std::env::var_os("CARGO_BIN_EXE_tddy-tools")
         .map(PathBuf::from)
-        .unwrap_or_else(|| {
-            PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/debug/tddy-tools")
-        })
+        .unwrap_or_else(|| tddy_workspace_bins::workspace_bin("tddy-tools"))
 }
 
 fn demo_tui_binary() -> PathBuf {
     std::env::var_os("CARGO_BIN_EXE_tddy-demo-tui")
         .map(PathBuf::from)
-        .unwrap_or_else(|| {
-            PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/debug/tddy-demo-tui")
-        })
+        .unwrap_or_else(|| tddy_workspace_bins::workspace_bin("tddy-demo-tui"))
 }
 
 fn write_config() -> (tempfile::TempDir, DaemonConfig) {

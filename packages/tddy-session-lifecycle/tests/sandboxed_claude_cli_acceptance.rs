@@ -142,9 +142,7 @@ fn a_stub_bin_with_tddy_tools(sessions_base: &std::path::Path) -> PathBuf {
     let stub_bin = std::fs::canonicalize(stub_bin).unwrap();
     let tddy_tools = std::env::var_os("CARGO_BIN_EXE_tddy-tools")
         .map(PathBuf::from)
-        .unwrap_or_else(|| {
-            PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/debug/tddy-tools")
-        });
+        .unwrap_or_else(|| tddy_workspace_bins::workspace_bin("tddy-tools"));
     std::os::unix::fs::symlink(tddy_tools, stub_bin.join("tddy-tools")).unwrap();
     stub_bin
 }

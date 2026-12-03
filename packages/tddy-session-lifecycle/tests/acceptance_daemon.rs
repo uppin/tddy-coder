@@ -226,14 +226,12 @@ repos_base_path: "repos"
 #[test]
 fn acceptance_daemon_starts_and_serves_config() {
     // Given
-    let tddy_daemon = std::env::var("CARGO_BIN_EXE_tddy-daemon")
-        .unwrap_or_else(|_| "target/debug/tddy-daemon".to_string());
+    let daemon_bin = tddy_workspace_bins::workspace_bin("tddy-daemon");
     let workspace_root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .parent()
         .unwrap()
         .parent()
         .unwrap();
-    let daemon_bin = workspace_root.join(&tddy_daemon);
     if !daemon_bin.exists() {
         eprintln!("Skipping: tddy-daemon not built. Run: cargo build -p tddy-daemon");
         return;
