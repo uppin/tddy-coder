@@ -86,6 +86,7 @@ its changeset wraps.
 | [Work item groups](pr-stacking.md#work-item-groups) | [PR stacking](pr-stacking.md) — a work item groups gh stacks and free PRs as member items, with a rolled-up status and `work_group_*` tools (`#pr-groups` 1/5) |
 | [Work item group rows](../web/prstack-package.md) | [PR stacking § Web UI](pr-stacking.md) — the queue view shows a group as one collapsed row with its roll-up and expands it into its member PRs (`#pr-groups` 2/5) |
 | [A group follows its gh stack](pr-stacking.md#work-item-groups) | [PR stacking](pr-stacking.md) — the GitHub inbox watches a grouped stack; upstream membership changes are applied to the group and announced (`#pr-groups` 4/5) |
+| [A group owns one session over all its PRs](1-WIP/PRD-2026-12-03-work-item-group-session.md) | [PR stacking](pr-stacking.md) — `work_group_spawn_session` and a worktree per member on demand (`work_group_member_worktree`); Start group session on the group row (`#pr-groups` 5/5) |
 
 ## Integration Points
 
