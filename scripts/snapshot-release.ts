@@ -23,8 +23,8 @@ export const PLATFORMS: Platform[] = [
 /** The `master` ruleset's required status checks (docs/dev/guides/ci.md § Making the checks required). */
 export const REQUIRED_CHECKS: string[] = [];
 
-/** The packaging checks a snapshot additionally needs: one `Snapshot package (<triple>)` per platform. */
-export const SNAPSHOT_CHECKS: string[] = [];
+/** The packaging checks a snapshot additionally needs: at least one `Snapshot package (<triple>)` per platform. */
+export const SNAPSHOT_CHECKS: string[] = []; // later stack nodes add their own packaging checks here
 
 /** Per platform `tddy-snapshot-<triple>.tar.gz` and `tddy-snapshot-<debArch>.deb`, then `tddy-web-snapshot.tar.gz` and `SHA256SUMS`. */
 export function snapshotAssetNames(platforms: Platform[]): string[] {

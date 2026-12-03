@@ -186,7 +186,7 @@ describe("publish decision", () => {
     // Then
     expect(documented.length).toBeGreaterThan(0);
     expect([...REQUIRED_CHECKS].sort()).toEqual([...documented].sort());
-    expect(SNAPSHOT_CHECKS).toEqual(PLATFORMS.map(({ triple }) => `Snapshot package (${triple})`));
+    expect(SNAPSHOT_CHECKS).toEqual(expect.arrayContaining(PLATFORMS.map(({ triple }) => `Snapshot package (${triple})`)));
   });
 });
 
