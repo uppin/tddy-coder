@@ -78,10 +78,22 @@ impl crate::launch_ports::LaunchSessions {
             .agent_to_launch(kind.clone(), &target_shell, metadata.tmux_session.is_some())
             .await?;
         // A resumed target session first asks whether the key its git uses there still works
-        // without this machine (`#target-key` 1/3) — before anything is re-wired.
-        crate::target_start_agent::require_the_resumed_git_key_on_the_target(
+        // without this machine (`#target-key` 1/3) — before anything is re-wired. A resume may
+        // always ask its caller for the key's passphrase and load it into the target's agent
+        // (`#target-key` 3/3); with no askpass endpoint it fails fast.
+        let prompting = match self.askpass.as_deref() {
+            Some(endpoint) if !caller.trim().is_empty() => {
+                crate::target_start_agent::KeyPrompting::AskOperator {
+                    operator: &caller,
+                    asker: endpoint,
+                }
+            }
+            _ => crate::target_start_agent::KeyPrompting::FailFast,
+        };
+        crate::target_start_agent::settle_the_resumed_git_key_on_the_target(
             target_shell.as_deref(),
             metadata.repo_path.as_deref(),
+            prompting,
         )
         .await?;
         let identity = self.host.session_identity(

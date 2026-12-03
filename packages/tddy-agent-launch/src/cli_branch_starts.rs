@@ -130,7 +130,9 @@ impl LaunchSessions {
             .agent_to_launch(kind.clone(), &target_shell, req.run_in_tmux)
             .await?;
         // A session on a target first asks whether the key its git uses there works without this
-        // machine (`#target-key` 1/3) — before anything of the start exists.
+        // machine (`#target-key` 1/3) — before anything of the start exists. A start from the form
+        // (`#target-key` 3/3) asks the operator for the key's passphrase and loads it into the
+        // target's agent; a start by an agent tool fails fast instead.
         if let Some(shell) = &target_shell {
             if let Some(git_url) = crate::target_start_agent::the_git_url_of_a_target_start(
                 &self.tddy_data_dir,
@@ -140,9 +142,17 @@ impl LaunchSessions {
             )
             .await
             {
-                crate::target_start_agent::require_the_git_key_on_the_target(
+                let operator = (self.user_resolver)(&req.session_token).unwrap_or_default();
+                let operator = (!operator.is_empty()).then_some(operator.as_str());
+                let asker = self.askpass.as_deref().map(|endpoint| {
+                    endpoint as &dyn crate::target_key_passphrase::OperatorPassphrase
+                });
+                let prompting =
+                    crate::target_start_agent::start_key_prompting(req, operator, asker);
+                crate::target_key_passphrase::settle_the_git_key_on_the_target(
                     shell.as_ref(),
                     &git_url,
+                    prompting,
                 )
                 .await?;
             }

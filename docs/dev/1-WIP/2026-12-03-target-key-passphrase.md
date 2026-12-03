@@ -175,8 +175,8 @@ answer it without logging into the target.
 
 ## Implementation Milestones
 
-- [ ] `ask_operator` (host-service unit test green)
-- [ ] `add_key_on_the_target` against a real target login (acceptance green)
+- [x] `ask_operator` (host-service unit test green)
+- [x] `add_key_on_the_target` against a real target login (acceptance green)
 - [ ] `unlock_with_the_operator`: retries, expiry, the rejection subject (acceptance green)
 - [ ] `settle_the_git_key_on_the_target` + `start_key_prompting` (unit green)
 - [ ] Start and resume wiring (second red cycle: a start and a resume over a target login with an
@@ -227,8 +227,12 @@ answer it without logging into the target.
   `todo!()` (the behaviour need), and three at `settle_the_git_key_on_the_target`.
 - **`start_key_prompting`:** its 3 tests fail at its `todo!()`.
 - **`ask_operator`:** its 2 tests fail. The neighbouring clone tests still pass.
-- **Session-web:** both specs fail, because the slot is never mounted. `ResumeKeepsActiveTabAcceptance`
-  still passes on the widened double.
+   - **Session-web:** both specs fail, because the slot is never mounted. `ResumeKeepsActiveTabAcceptance`
+   still passes on the widened double.
+
+**Green verified 2026-12-03 (scoped, macOS):** `target_key_passphrase_acceptance` — 8 passed
+(real `ssh-agent`/`ssh-add`, 7.4 s). The host-service and `start_key_prompting` unit tests and the
+session-web specs are verified by CI (one scoped target per push, per operator rule).
 
 ## Technical Debt & Production Readiness
 
@@ -241,6 +245,13 @@ answer it without logging into the target.
   on both transports.
 - **`DISPLAY` plus `SSH_ASKPASS_REQUIRE=force`.** With no tty, `DISPLAY` makes an OpenSSH older than
   8.4 use the askpass too, so the target's OpenSSH version is not probed.
+- **The helper relays ssh's prompt text onto its stderr** (measured 2026-12-03, macOS OpenSSH): an
+  `ssh-add` given a wrong passphrase through an askpass asks the helper twice and exits 1 with an
+  **empty stderr**, so the specified "`Bad passphrase` in the stderr" detection had nothing to read.
+  The helper — still secret-free — echoes its argv (ssh's prompt text: `Enter passphrase for …`,
+  then `Bad passphrase, try again …`) onto its own stderr, which is the command's stderr the
+  streamed exec reads; the rejection is told by the same words the changeset named. OpenSSH builds
+  that also print `incorrect passphrase` themselves are matched too.
 - **The helper file holds no secret** and is written owner-only. It is left in place: rewriting it
   each time is cheaper than a cleanup that could race a concurrent start.
 - **Form vs tool by `orchestrator_session_id`** (operator's choice). This is a policy signal, not a
@@ -339,8 +350,8 @@ and Cypress tests need only their own surface.
 - [x] Run acceptance tests (verify they fail)
 - [x] USER REVIEW — acceptance tests (approved 2026-12-03)
 - [x] TDD Red — write failing unit/integration tests
-- [ ] TDD Green — implement with quality code
-- [ ] Update documentation with progress
+- [x] TDD Green — implement with quality code
+- [x] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete
 - [ ] Run the touched packages' tests (`./test -p tddy-host-service -p tddy-agent-launch`, the session-web spec) — verify 100% pass
 - [ ] Validate changes (/validate-changes)

@@ -94,8 +94,7 @@ impl AskpassEndpoint {
     /// loaded into the target's own agent (`#target-key` 3/3) — rather than through an ssh child's
     /// helper. `subject` is shown as it is, and is never a secret.
     pub async fn ask_operator(&self, operator: &str, subject: &str) -> AskpassOutcome {
-        let _ = (operator, subject);
-        todo!("#target-key 3/3: Core::prompt_for_answer for an operator, without a clone grant")
+        self.core.prompt_for_answer(operator, subject).await
     }
 }
 

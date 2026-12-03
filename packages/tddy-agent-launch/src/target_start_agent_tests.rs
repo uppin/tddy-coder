@@ -18,8 +18,8 @@ use tddy_remote_shell::{ExecOutput, InMemoryShell};
 use tddy_rpc::{Code, Status};
 
 use super::{
-    require_the_agent_on_the_target, require_the_git_key_on_the_target, require_tmux_on_the_target,
-    resolve_session_agent_for_target, start_key_prompting, KeyPrompting,
+    require_the_agent_on_the_target, require_tmux_on_the_target, resolve_session_agent_for_target,
+    start_key_prompting, KeyPrompting,
 };
 use crate::harness_from_spec::{cli_session_type, CliSessionAgent};
 use crate::spec_launch::{HostAgent, HostCodingAgents};
@@ -358,7 +358,12 @@ async fn a_session_that_forwards_the_operators_agent_is_not_asked_about_its_key(
     target.forwarding_agent(tddy_remote_shell::AgentForwarding::On);
 
     // When
-    let admitted = require_the_git_key_on_the_target(&target, PROJECT_REMOTE).await;
+    let admitted = crate::target_key_passphrase::settle_the_git_key_on_the_target(
+        &target,
+        PROJECT_REMOTE,
+        KeyPrompting::FailFast,
+    )
+    .await;
 
     // Then the session chose to depend on this machine: nothing ran on the target
     assert_eq!(

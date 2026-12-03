@@ -31,6 +31,7 @@ import { resolveShortcutsForSession } from "tddy-terminal-web";
 import { AGENT_CLI_LAUNCH, knownSessionLaunch } from "tddy-session-create-web";
 import { registerSessionTypeOptions, sessionTypeOptions } from "tddy-session-create-web";
 import { useSelectableAgents } from "tddy-session-create-web";
+import { StartPassphrasePrompt } from "tddy-session-create-web";
 import { CatalogService } from "tddy-client-web/gen/catalog_pb";
 import { defaultInspectorTab } from "./defaultInspectorTab";
 import { useSessionsDrawerInspector } from "./useSessionsDrawerInspector";
@@ -227,7 +228,7 @@ export function SessionsDrawerScreen({
   // A successful resume reads the session as live until the listing says so (the pane only).
   const { liveSelectedSession, markSessionResumed } = useResumedSessionLiveness(sortedSessions, selectedSession);
 
-  const { paneError, reportAttachFailure, handleResume, resume, handleDelete, handleTerminate } =
+  const { paneError, resuming, reportAttachFailure, handleResume, resume, handleDelete, handleTerminate } =
     useSessionsDrawerPaneActions({
       selectedSession,
       selectedSessionId,
@@ -424,6 +425,17 @@ export function SessionsDrawerScreen({
           {!unknownSession && <SessionsDrawerPaneError message={paneError} />}
           {!unknownSession && !paneError && (
             <SessionsDrawerResumeNotice message={attachmentControls.resumeNotice} />
+          )}
+          {/* A resume in flight may block on the session's host's passphrase question
+              (`#target-key` 3/3): a target session whose key the target's agent lost. The pane is
+              the surface the operator is looking at, and the host doing the resuming is the one
+              whose prompt feed is read and answered. */}
+          {resuming !== null && (
+            <StartPassphrasePrompt
+              instanceId={resuming.hostInstanceId}
+              active
+              sessionToken={sessionToken}
+            />
           )}
           {/* A bad deep link surfaces "not found" in the detail pane only — the session list
               stays visible so the operator can pick a valid session. */}

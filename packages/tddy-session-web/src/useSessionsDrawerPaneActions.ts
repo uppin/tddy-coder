@@ -1,4 +1,4 @@
-import { useCallback, useEffect, type MutableRefObject } from "react";
+import { useCallback, useEffect, useState, type MutableRefObject } from "react";
 import type { Client } from "@connectrpc/connect";
 import { Signal, type SessionEntry, type SessionService } from "tddy-client-web/gen/session_pb";
 import type { HostConnection } from "tddy-client-web/connections/types";
@@ -34,6 +34,12 @@ export interface SessionsDrawerPaneActionsOptions {
 export interface SessionsDrawerPaneActions {
   /** Why the selected session's last pane action failed, ready to render; `null` while none has. */
   readonly paneError: string | null;
+  /**
+   * The resume in flight — the session being resumed and the host whose passphrase question to
+   * listen for — or `null` when nothing is resuming (`#target-key` 3/3). A session on a target
+   * whose key the target's agent lost blocks on that question while its resume waits.
+   */
+  readonly resuming: { sessionId: string; hostInstanceId: string } | null;
   /** Record an attach that failed — or could not be attempted — as the pane's failure. */
   readonly reportAttachFailure: (error: unknown) => void;
   /** Resume `sessionId` and say nothing of a failure: the pane's error shows it. */
@@ -68,6 +74,9 @@ export function useSessionsDrawerPaneActions({
   const hostLabel = useHostLabel();
   const paneFailure = useActionFailure();
   const { report: reportPaneFailure, clear: clearPaneFailure } = paneFailure;
+  const [resuming, setResuming] = useState<{ sessionId: string; hostInstanceId: string } | null>(
+    null,
+  );
 
   const owningHostLabel = useCallback(
     () =>
@@ -102,14 +111,22 @@ export function useSessionsDrawerPaneActions({
     // terminal through a reconnect and another `ClaimTerminalControl`. The claim is stamped with the
     // snapshot the operator acted on, so the dormant readings still in flight cannot revoke it.
     attachClaimRef.current = { sessionId, listGeneration };
-    const failure = await resumeSession(sessionId, sessionToken, activeHost);
-    if (failure !== null) {
-      // The resume never landed, so no attach was taken after all — release the claim so the
-      // liveness effect can still attach if the session turns out to be alive.
-      attachClaimRef.current = null;
-      throw new Error(`Resume failed: ${failure}`);
+    // While the resume waits, the pane listens for the session's host's passphrase question
+    // (`#target-key` 3/3): a target session whose key the target's agent lost blocks on it, and
+    // this pane is the surface the operator is looking at. Listened for on the session's own host.
+    setResuming({ sessionId, hostInstanceId: owningHostForSession(selectedSession, selectedInstanceId ?? "") });
+    try {
+      const failure = await resumeSession(sessionId, sessionToken, activeHost);
+      if (failure !== null) {
+        // The resume never landed, so no attach was taken after all — release the claim so the
+        // liveness effect can still attach if the session turns out to be alive.
+        attachClaimRef.current = null;
+        throw new Error(`Resume failed: ${failure}`);
+      }
+      onResumed(sessionId);
+    } finally {
+      setResuming(null);
     }
-    onResumed(sessionId);
   };
 
   // The top bar's and the inspector's Resume. Its failure is already the pane's error (`paneError`:
@@ -148,5 +165,5 @@ export function useSessionsDrawerPaneActions({
 
   const paneError = paneFailure.error ?? (state.status === "error" ? state.error : null);
 
-  return { paneError, reportAttachFailure, handleResume, resume, handleDelete, handleTerminate };
+  return { paneError, resuming, reportAttachFailure, handleResume, resume, handleDelete, handleTerminate };
 }
