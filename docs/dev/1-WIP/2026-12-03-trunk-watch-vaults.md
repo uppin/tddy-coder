@@ -1,0 +1,184 @@
+# Changeset: The GitHub inbox reads with the project's vault account
+
+**Date**: 2026-12-03
+**Status**: 🚧 In Progress
+**Type**: Bug Fix
+**Complexity**: 3 — two crates (session-lifecycle, daemon), builder-order seam on the daemon host, integration test of the host assembly
+
+## Initial Discovery
+
+[2026-12-03-trunk-watch-vaults-initial-discovery.md](./2026-12-03-trunk-watch-vaults-initial-discovery.md)
+
+## Prerequisites
+
+### ⚠ DURING — The GitHub inbox reads a repository with the last-registered project's credential — [`2026-11-22-github-inbox-reads-a-repository-with-one-projects-credential.md`](../todo/2026-11-22-github-inbox-reads-a-repository-with-one-projects-credential.md)
+
+The fix touches `HostTrunkSource`, beside `HostRepoReaders`, which that entry is about. Recorded, not
+fixed here: that entry is about which project's reader wins for a shared repository, while this one
+is about the reader having no vault at all. Do not widen the fix.
+
+### ⚠ DURING — oversized-file: `connection_service.rs` — [`oversized-file-connection-service.md`](../../../packages/tddy-session-lifecycle/docs/code-issues/oversized-file-connection-service.md)
+
+`credential_vaults` is declared in `connection_service.rs`. Keep the fix in
+`svc_trunk_watch_wiring.rs` and the daemon's mount files. Do not add lines to `connection_service.rs`.
+If the field's type must change, record the measurement in that issue.
+
+### ℹ Related — `#pr-groups` 1/5
+
+Independent. 1/5's roll-up reads through the inbox and shows null on a vault-backed daemon until
+this lands.
+
+## Affected Packages
+
+- **tddy-session-lifecycle**: [README.md](../../../packages/tddy-session-lifecycle/README.md) — `svc_trunk_watch_wiring.rs` (`HostTrunkSource`'s vault access)
+- **tddy-daemon**: [README.md](../../../packages/tddy-daemon/README.md) — `runtime/mount.rs`, `runtime/mount_host.rs` (host assembly order)
+
+## Related Feature Documentation
+
+- [PRD-2026-12-03-trunk-watch-vaults.md](../../ft/coder/1-WIP/PRD-2026-12-03-trunk-watch-vaults.md)
+
+## Summary
+
+The inbox's project source resolves vault tokens from the vaults the daemon really holds, whatever
+order the host's builders run in. The daemon's assembly is tested in production order.
+
+## Background
+
+Verified by reading the code (exploration 4 of the discovery file):
+
+1. `mount.rs:104-110` builds the host and calls `with_trunk_watch`.
+2. `with_trunk_watch` stores `HostTrunkSource { host: self.clone() }` (`svc_trunk_watch_wiring.rs:298-310`).
+3. The vaults are attached later, at `mount_host.rs:377-380`.
+
+`project_account_token` (:191-207) then always refuses with `NoVaultsConfigured`. The symptom seen
+on 2026-12-03: an orchestrator's queue refresh fails with "no credential vault is available to this
+session start", and `pr_status` is null for every item.
+
+## Responsibility
+
+- `HostTrunkSource` reads the host's vaults at read time, not from a pre-vault copy. Pass 2 picks
+  the mechanism, and green confirms it. The candidates:
+  - (a) attach the vaults before `with_trunk_watch` in the daemon's assembly, and add a debug
+    assertion that a host built for the trunk watch has its vaults decided;
+  - (b) give `HostTrunkSource` a shared late-bound vault handle the host fills.
+
+  Whichever is chosen, a test fails if the order regresses.
+- A lifecycle test: a vault-account project's `site_for_session` resolves the vault token through
+  the inbox's reader.
+- A daemon test: the host assembled the way `mount.rs` does yields that reader.
+
+## Boundaries
+
+- No change to which project's reader serves a shared repository (the backlog entry above).
+- No change to local `gh` projects or `SessionAccountAccess` rules.
+- No group code. This node is standalone.
+
+## Placement
+
+**Streak:** `#pr-groups` — n3 of 5
+**Unit:** standalone
+**Base:** `master`
+**Why standalone:** it depends on no node of the streak, and no node depends on it. Every group test
+injects its inbox.
+
+## Dependencies
+
+None.
+
+| Node | What it delivers | How this PR consumes it | This PR does NOT |
+|---|---|---|---|
+| — | — | — | — |
+
+## Draft PR contract
+
+The first push carries the two failing tests and any test seam they need, for example a host
+constructor that accepts a test vault. No production behaviour changes in it.
+
+## Green wave
+
+**Wave:** 1 of 2
+**Greenable independently:** yes.
+**Concurrent with:** n1, n2.
+**Blocks:** nothing.
+
+    n1 ⇒ n2, n4, n5      n2 ⇒ n5      (n3: standalone)
+
+## Scope
+
+- [ ] Vault access survives builder order
+- [ ] Lifecycle regression test
+- [ ] Daemon assembly test in production order
+
+## Technical Changes
+
+### State A (Current)
+
+See Background.
+
+### State B (Target)
+
+A vault-account project's inbox reads use its vault token on a daemon with vaults, from the first
+read after start.
+
+### Delta (What's Changing)
+
+#### tddy-session-lifecycle
+
+`HostTrunkSource` vault access (`svc_trunk_watch_wiring.rs`).
+
+#### tddy-daemon
+
+Assembly order or the late-bound handle wiring (`runtime/mount.rs`, `runtime/mount_host.rs`).
+
+## Acceptance Tests
+
+### tddy-session-lifecycle
+
+- `tests/trunk_watch_vaults_acceptance.rs`:
+  - `a_host_given_vaults_after_its_trunk_watch_reads_a_vault_projects_prs_with_its_token`
+  - `a_host_without_vaults_still_refuses_with_no_credential_vault`
+
+### tddy-daemon
+
+- `tests/inbox_vault_assembly_acceptance.rs`:
+  - `the_daemon_host_assembled_in_production_order_gives_the_inbox_a_vault_reader`
+
+## Testing Plan
+
+Integration tests with an in-memory vault (`SessionVaults` test constructor) and a recording
+`ConditionalRead`, so no GitHub call is made. The daemon test drives the same assembly function the
+runtime uses. If the runtime's assembly is not callable from a test, extract it first; that
+extraction is part of this node.
+
+## Technical Debt & Production Readiness
+
+_(populated during development)_
+
+## Decisions & Trade-offs
+
+- **Standalone** (operator, 2026-12-03). It is independent of groups and greenable at once.
+
+## Refactoring Needed
+
+### From @red (TDD Red Phase)
+### From @validate-changes (Change Validation)
+
+## Validation Results
+
+### Change Validation (@validate-changes)
+### Test Validation (@validate-tests)
+
+## TODO
+
+- [x] Record initial discovery (`2026-12-03-trunk-watch-vaults-initial-discovery.md`)
+- [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` for items this change touches (Step 2b)
+- [x] Create/update PRD documentation
+- [x] Create changeset (this document)
+- [ ] Create failing acceptance tests
+- [ ] Run acceptance tests (verify they fail)
+- [ ] USER REVIEW — acceptance tests
+- [ ] TDD Red — write failing unit/integration tests
+- [ ] TDD Green — implement with quality code
+- [ ] Run the touched packages' tests (`./test -p {package}` per package) — verify 100% pass
+- [ ] Validate changes (/validate-changes)
+- [ ] Wrap docs (/pr-wrap)

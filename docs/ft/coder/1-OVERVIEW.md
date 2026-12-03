@@ -81,6 +81,7 @@ its changeset wraps.
 | PRD | Affects |
 |-----|---------|
 | [Restructure refusal truth and authoring gates](1-WIP/PRD-2026-09-17-restructure-refusal-truth-and-authoring-gates.md) | [Rust code restructuring](rust-code-restructuring.md) — refusal classes, import restoration, a leftover-reference preflight, `restructure snapshot`, and the authoring gates |
+| [The GitHub inbox reads with the project's vault account](1-WIP/PRD-2026-12-03-trunk-watch-vaults.md) | [PR stacking](pr-stacking.md) — queue PR status, checks and trunk activity read with the project's vault token again (`#pr-groups` 3/5) |
 | Stack tools served by the daemon | [PR stacking § PR-management tools](pr-stacking.md#pr-management-tools) — the eleven plan and read tools are daemon exec tools addressed by `queue_id`, offered by role: orchestrators all eleven, a stack's node sessions status and read for their stack |
 | Stack git tools run by the daemon | [PR stacking § Merge and repoint](pr-stacking.md#merge-and-repoint) — merge, repoint, rebase and conflicts run daemon-side in each node's worktree, addressed by `queue_id`, offered to orchestrators alone |
 
