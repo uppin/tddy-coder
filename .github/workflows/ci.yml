@@ -1399,6 +1399,7 @@ jobs:
           ./scripts/snapshot-release.test.ts
           ./scripts/snapshot-workflow.test.ts
           ./scripts/package-deb.test.ts
+          ./scripts/snapshot-desktop.test.ts
 
       - name: Check committed generated code
         run: ./dev bash scripts/generated-code.sh check

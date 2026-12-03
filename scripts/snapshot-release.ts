@@ -349,3 +349,16 @@ if (import.meta.main) {
       process.exit(2);
   }
 }
+
+/** One `Snapshot desktop (<triple>)` check per platform; part of SNAPSHOT_CHECKS (#snapshot 4/4). */
+export const DESKTOP_CHECKS: string[] = [];
+
+/**
+ * Per platform `tddy-desktop-snapshot-<debArch>.deb` and `tddy-desktop-snapshot-<arch>.AppImage`, where
+ * `<arch>` is the triple's first component (AppImage's own architecture naming). Uploaded beside
+ * `snapshotAssetNames` and covered by `SHA256SUMS`.
+ */
+export function desktopAssetNames(platforms: Platform[]): string[] {
+  void platforms;
+  throw new Error("desktopAssetNames: not implemented");
+}

@@ -182,6 +182,10 @@ Two more checks in the snapshot gate, four more assets in the release.
 ## Refactoring Needed
 
 ### From @ft-dev (Acceptance Test Creation)
+
+- Red run (2026-12-04): `bun test scripts/snapshot-desktop.test.ts` — 7 fail (functions throw,
+  checks empty, desktop jobs absent; the publisher test fails on a missing `snapshot.yml`, which is
+  #snapshot 3/4's to create), 1 passes (listed in "CI script tests" by this commit).
 ### From @red (TDD Red Phase)
 ### From @validate-changes (Change Validation)
 ### From @validate-tests (Test Quality)
@@ -202,8 +206,8 @@ Two more checks in the snapshot gate, four more assets in the release.
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` for items this change touches (Step 2b)
 - [x] Create/update PRD documentation (stack PRD, node 1)
 - [x] Create changeset (this document)
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
 - [ ] USER REVIEW — acceptance tests
 - [ ] TDD Red — write failing unit/integration tests
 - [ ] TDD Green — implement with quality code
