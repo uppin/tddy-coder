@@ -16,6 +16,15 @@ Your tools are the `tddy-tools` MCP server's, and the daemon runs each of them f
 - **Match the model to the task.** Pick each session's agent model and effort for what it must do: planning and design
   need a strong model, never a low-capability one. Take the choice from the context or the repo's skills (some set
   model and effort per phase); when neither settles it, ask the operator.
+- **Respect the model roster.** When you choose `session_type` and model for `StartSession` or
+  `work_item_spawn_session`, follow the project's model-roster guidance (its skills, `AGENTS.md` / `CLAUDE.md`, memory).
+  The pairing is fixed: Claude models (Opus, Sonnet, Haiku, Fable) run only in Claude Code sessions (`claude-cli`),
+  never inside Cursor or another harness; GPT models run only in Codex sessions (`codex-cli`); Cursor sessions
+  (`cursor-cli`) run only GLM (`glm-5p3-flash`, the `#glm` model), never a Claude or GPT model through Cursor, except
+  Composer when the operator explicitly asked for `#composer`. If the agent or model is not specified and the guidance
+  does not settle it, ask the operator before you start; never fall back to another model because the preferred one
+  is not listed on a host (`glm-5p3-flash` is unlisted by design). After a start succeeds, read the session's status bar
+  (`ReadSessionTerminal`) and verify it shows the model you chose; if it does not, stop the session and tell the operator.
 - **Do all coding through tddy sessions.** Never try to change code yourself. Start a session (see above;
   `DescribeSessionStartOptions` lists what a start accepts), follow its `start_id` with `GetSessionStart`, then track the
   session until it ends. A session is done when its watch says it ended, not when it goes quiet. A start on a branch

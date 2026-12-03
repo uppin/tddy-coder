@@ -496,8 +496,10 @@ from the bottom rebuilds the whole stack, and each rebuilt PR has to go green ag
 
 ### Models on Cursor
 
-The Haiku / Sonnet / Opus tables above are the **Claude Code** choice. On **Cursor**, every stage runs
-on Cursor's default subagent model for every node whatever its size — Cursor has no per-node model
+The Haiku / Sonnet / Opus tables above are the **Claude Code** choice: Claude models run only in Claude
+Code sessions (`claude-cli`), never in Cursor, and GPT models only in Codex (`codex-cli`) —
+`AGENTS.md` § *Agents and models*. On **Cursor**, every stage runs on GLM (`glm-5p3-flash`; never a
+Claude or GPT model) for every node whatever its size — Cursor has no per-node model
 ladder to size against, so the complexity rubric does not choose a model or effort there. Still
 announce each start, with the complexity score and `effort n/a`. Binding to the worktree, the stage
 order, the consent and the stops are identical on both harnesses.
@@ -537,10 +539,10 @@ Record per row in the ledger: the run name, the Muse `SESSION_ID`, `MUSE_MODEL` 
 driver's `RUN_EXIT=16` (machine stop or reboot) is resumed by the driver itself and never counts
 against the round cap. A `🔴 stopped` node keeps its worktree.
 
-**`#glm` / `#cursor-subagent`** (alias `#composer`) run this same mode through the
+**`#glm` / `#cursor-subagent`** (and `#composer`, the explicit Composer variant) run this same mode through the
 **`cursor-subagent` skill** instead (`.agents/skills/cursor-subagent/SKILL.md`): the Cursor agent CLI
 (`agent -p`, one session per stage name continued with `--resume`) does every `[G]`, `[W]` and `[F]`,
-on `glm-5p3-flash` for `#glm` or `COMPOSER_MODEL` for `#cursor-subagent`, every stage, every node.
+on `glm-5p3-flash` for `#glm` / `#cursor-subagent` or `COMPOSER_MODEL` for `#composer` only, every stage, every node.
 Read the table above with `cursor-agent.sh` for `muse-agent.sh`, `~/.composer-runs/` for
 `~/.muse-runs/`, and the tag's model for `MUSE_MODEL`; the Effort row does not apply (the Cursor
 agent takes no effort flag). Announce each start as:
@@ -779,8 +781,8 @@ that is not ✅ is stated plainly — no pipeline is "mostly done".
   resumed.
 - **Model and effort by the changeset's complexity score, always both.** On Claude Code `[G]` runs
   Haiku (low → xhigh) up to Sonnet · medium, `[W]` Sonnet · low up to Opus · medium, and the serial
-  `[F]` fixer is sized once by the highest `[W]` row it will walk; on Cursor every stage uses its
-  default model; under `#muse` every stage is done by Muse Code, and under `#glm` / `#cursor-subagent` by the
+  `[F]` fixer is sized once by the highest `[W]` row it will walk; on Cursor every stage uses GLM
+  (`glm-5p3-flash`), never a Claude or GPT model; under `#muse` every stage is done by Muse Code, and under `#glm` / `#cursor-subagent` / `#composer` by the
   Cursor agent, driven by a Sonnet · low subagent (§ *Muse mode*). **Announce one line to the user at each subagent start** (node, stage, model ·
   effort, why) and record it in the ledger.
 - **Resume reads evidence, not memory.** A streak that is partly done restarts each node at its first

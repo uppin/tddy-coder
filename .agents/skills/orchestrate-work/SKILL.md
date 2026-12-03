@@ -98,7 +98,11 @@ Rules:
 - **Alternate** under cap 1 (G → W → G → W, lowest wrap first); never queue all wraps behind all
   greens.
 - **Models**: mid-tier for implementation, never the smallest. Size model and effort to the task's
-  complexity, and **tell the operator which and why before each start**.
+  complexity, and **tell the operator which and why before each start**. Keep to the agent ↔ model
+  pairing (`AGENTS.md` § *Agents and models*): Claude models only in Claude Code (`claude-cli`), GPT
+  only in Codex (`codex-cli`), Cursor (`cursor-cli`) only GLM (`glm-5p3-flash`). When the agent or
+  model is unspecified and project guidance does not settle it, **ask the operator before starting**;
+  never fall back to another model because the preferred one is not listed on a host.
 - Workers run in a worktree of their own, one per task.
 
 ## 3. Worker briefs

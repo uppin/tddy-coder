@@ -38,3 +38,30 @@ fn the_prompt_forbids_relaying_a_childs_operator_question() {
         "the role prompt never tells the orchestrator to hand a child's operator question off instead of relaying it"
     );
 }
+
+#[test]
+fn the_prompt_pins_each_agent_to_its_model_family() {
+    for pinned in [
+        "Claude models (Opus, Sonnet, Haiku, Fable) run only in Claude Code sessions (`claude-cli`)",
+        "GPT models run only in Codex sessions (`codex-cli`)",
+        "run only GLM (`glm-5p3-flash`",
+    ] {
+        assert!(
+            PROMPT.contains(pinned),
+            "the role prompt never pins an agent to its model family: {pinned}"
+        );
+    }
+}
+
+#[test]
+fn the_prompt_has_the_orchestrator_ask_when_the_model_is_unspecified_and_verify_the_started_one() {
+    assert!(
+        PROMPT.contains("ask the operator before you start")
+            && PROMPT.contains("never fall back to another model"),
+        "the role prompt never tells the orchestrator to ask instead of falling back to another model"
+    );
+    assert!(
+        PROMPT.contains("status bar"),
+        "the role prompt never tells the orchestrator to verify the started session's model on its status bar"
+    );
+}

@@ -1,7 +1,7 @@
 ---
 name: cursor-subagent
 description: >-
-  `#glm` / `#cursor-subagent` (alias `#composer`) — offload a command's implementation stages to the Cursor agent CLI (`agent -p --output-format stream-json`, one conversation continued with `--resume`) on `glm-5p3-flash` (`#glm`, i.e. `agent --model glm-5p3-flash`) or the newest Composer model (`#cursor-subagent` / `#composer`), with a Claude Code Sonnet · low subagent as its driver: it starts turns, follows and judges the agent's stream, and resumes the same Cursor session until the stage is really done. Built for `/yolo-streak` (every node's `[G]`/`[W]`/`[F]`), and applies equally to `/green-yolo`'s phases and to `/green`, `/code-restructuring`, `/pr-wrap`, `/fix-pr` run on their own. Planning stays with the session's own model. Runs on this machine only. Use ONLY when the user asks for it — `#glm`, `#cursor-subagent`, `#composer`, or words like "let GLM do it" / "offload to Cursor". Never choose it on your own.
+  `#glm` / `#cursor-subagent` (the same tag) — offload a command's implementation stages to the Cursor agent CLI (`agent -p --output-format stream-json`, one conversation continued with `--resume`) on `glm-5p3-flash` (`#glm` / `#cursor-subagent`, i.e. `agent --model glm-5p3-flash`) or, only under the explicit `#composer` tag, the newest Composer model, with a Claude Code Sonnet · low subagent as its driver: it starts turns, follows and judges the agent's stream, and resumes the same Cursor session until the stage is really done. Built for `/yolo-streak` (every node's `[G]`/`[W]`/`[F]`), and applies equally to `/green-yolo`'s phases and to `/green`, `/code-restructuring`, `/pr-wrap`, `/fix-pr` run on their own. Planning stays with the session's own model. Runs on this machine only. Use ONLY when the user asks for it — `#glm`, `#cursor-subagent`, `#composer`, or words like "let GLM do it" / "offload to Cursor". Never choose it on your own.
 ---
 
 # `cursor-subagent` — Cursor `agent -p` does the stage, a driver subagent watches it
@@ -27,7 +27,12 @@ Cursor session until the stage's done condition holds.
 
 | Tag | Executor model |
 |---|---|
-| `#glm` | `glm-5p3-flash` (`GLM_MODEL` from `$CA ensure`; `agent --model glm-5p3-flash`) |
+| `#glm` (also `#cursor-subagent`) | `glm-5p3-flash` (`GLM_MODEL` from `$CA ensure`; `agent --model glm-5p3-flash`) |
+| `#composer` | the newest Composer (`COMPOSER_MODEL` from `$CA ensure`) — **only** when the invocation carries `#composer` explicitly |
+
+**Cursor runs only GLM** (never a Claude or GPT model through Cursor — Claude runs only in Claude Code,
+GPT only in Codex); Composer is the one exception and only under `#composer`. See
+[`behaviour-modifiers`](../behaviour-modifiers/SKILL.md) § *Agent ↔ model pairing*.
 
 **`glm-5p3-flash` is an unlisted model: it must always be set explicitly.** `agent --list-models`
 never shows it, yet `agent --model glm-5p3-flash` runs it. So:
@@ -46,12 +51,12 @@ never shows it, yet `agent --model glm-5p3-flash` runs it. So:
   a failed start does not count toward the turn cap. Only after the third consecutive rejection is
   it reported, still without switching models; `$CA ensure` re-probing the model tells the main
   agent whether access is really gone.
-| `#cursor-subagent` (alias `#composer`) | the newest Composer (`COMPOSER_MODEL` from `$CA ensure`) |
 
 Both run on this machine. Opt-in only: the tag or the user's words. A tagged request never lapses
 into doing the stage on the session's own model because the offload is hard — stop and say why
-instead. `#glm` is this offload with the GLM model; it never swaps to Composer, nor the reverse,
-without the developer naming the other tag.
+instead. `#glm` / `#cursor-subagent` is this offload with the GLM model; it never swaps to Composer,
+nor the reverse, without the developer naming the other tag. A bare `#cursor-subagent` is GLM, never
+Composer.
 
 ## What is offloaded, per command
 
@@ -119,7 +124,7 @@ machine and their account. Suggest the `!` prefix so the output lands in the con
 | **12** no Composer or GLM model | the account cannot use either. Report it; do not pick another model unasked |
 
 **Which model for every turn** (from `$CA ensure`, always passed explicitly to `$CA run --model …` — never omitted): `#glm` →
-`GLM_MODEL` (`glm-5p3-flash`); `#cursor-subagent` / `#composer` → `COMPOSER_MODEL`. An empty value
+`GLM_MODEL` (`glm-5p3-flash`); `#cursor-subagent` → `GLM_MODEL` too; `#composer` → `COMPOSER_MODEL`. An empty value
 for the tag's model is exit 12 for that tag. **Under `/yolo-streak` and `/green-yolo` the chosen
 model is mandatory** for the whole run.
 
@@ -176,9 +181,9 @@ After a standalone G, re-run the changeset's planned tests once in the worktree,
 
 ## Rules
 
-- **Opt-in only**: `#glm`, `#cursor-subagent`, `#composer`, or the user's words.
-- **Executor model per tag** — `#glm` → `GLM_MODEL` (`glm-5p3-flash`); `#cursor-subagent` /
-  `#composer` → `COMPOSER_MODEL`. Both come from `$CA ensure local`.
+- **Opt-in only**: `#glm`, `#cursor-subagent`, `#composer`, or the user's words. Composer only when the invocation says `#composer` (or names Composer) explicitly.
+- **Executor model per tag** — `#glm` / `#cursor-subagent` → `GLM_MODEL` (`glm-5p3-flash`);
+  `#composer` → `COMPOSER_MODEL`. Both come from `$CA ensure local`. Never a Claude or GPT model.
 - **Planning never leaves the session.** The Cursor agent gets stages with a plan and red tests,
   nothing else.
 - **The user's machine and accounts are the user's**: guide installs and logins, never run them.

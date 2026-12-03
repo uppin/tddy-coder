@@ -1,7 +1,7 @@
 ---
 name: behaviour-modifiers
 description: >-
-  The one registry of agent behaviour modifiers — the `#tags` a developer writes in an invocation to change how a command or skill behaves: `#muse` (offload the implementation stages to Muse Code's headless `muse exec` CLI, e.g. for `/yolo-streak`'s subagents), `#cursor-subagent` / `#composer` (the same offload to the Cursor agent CLI on the newest Composer model), `#glm` (the `#cursor-subagent` offload on `glm-5p3-flash`), `#sccache` (compile through the shared local sccache hosted in the main checkout) and `#automerge` (merge intent for `/green-yolo`). Defines where a modifier comes from, which modifiers imply others, how an orchestrator passes them to its subagents, and how they differ from the bot control tokens posted to GitHub (`#automerge` as a PR comment, `#forcemerge`, `#forcebuild`). Use when an invocation or the user's words carry a `#tag`, when briefing a subagent, or when asked what a tag does.
+  The one registry of agent behaviour modifiers — the `#tags` a developer writes in an invocation to change how a command or skill behaves: `#muse` (offload the implementation stages to Muse Code's headless `muse exec` CLI, e.g. for `/yolo-streak`'s subagents), `#glm` / `#cursor-subagent` (the same offload to the Cursor agent CLI on `glm-5p3-flash`), `#composer` (that offload on the newest Composer model — the only way Composer is used), `#sccache` (compile through the shared local sccache hosted in the main checkout) and `#automerge` (merge intent for `/green-yolo`). Defines where a modifier comes from, which modifiers imply others, how an orchestrator passes them to its subagents, and how they differ from the bot control tokens posted to GitHub (`#automerge` as a PR comment, `#forcemerge`, `#forcebuild`). Use when an invocation or the user's words carry a `#tag`, when briefing a subagent, or when asked what a tag does.
 ---
 
 # Behaviour modifiers — the `#tags` that change how a flow runs
@@ -15,15 +15,29 @@ file says what each modifier **is**, so that a tag means the same thing in every
 | Modifier | Means | Defined in |
 |---|---|---|
 | `#muse` | Offload the implementation stages (`/green`, `/code-restructuring`, `/validate-changes` + `/pr-wrap`, `/fix-pr`) to Muse Code run headless (`muse exec --json`, one session per stage continued with `--session-id`), driven by a Sonnet · low subagent, on this machine. Built for `/yolo-streak` (§ *Muse mode*); `/green-yolo` honours it too | [`muse-subagent`](../muse-subagent/SKILL.md) |
-| `#cursor-subagent` (alias `#composer`) | Offload the same implementation stages to the Cursor agent CLI (`agent -p`, one session per stage continued with `--resume`) on the newest Composer model, driven by a Sonnet · low subagent, on this machine. Honoured wherever `#muse` is | [`cursor-subagent`](../cursor-subagent/SKILL.md) |
-| `#glm` | The `#cursor-subagent` offload on the model `glm-5p3-flash` (`agent --model glm-5p3-flash`), same driver | [`cursor-subagent`](../cursor-subagent/SKILL.md) |
+| `#glm` (`#cursor-subagent` is the same tag) | Offload the same implementation stages to the Cursor agent CLI (`agent -p`, one session per stage continued with `--resume`) on the model `glm-5p3-flash` (`agent --model glm-5p3-flash`), driven by a Sonnet · low subagent, on this machine. Honoured wherever `#muse` is | [`cursor-subagent`](../cursor-subagent/SKILL.md) |
+| `#composer` | The same offload on the newest Composer model. The **only** tag that selects Composer: `#glm` and `#cursor-subagent` never do | [`cursor-subagent`](../cursor-subagent/SKILL.md) |
 | `#sccache` | Run every `cargo`/`./dev cargo`/`./test` command through the **shared local sccache** whose cache lives in the **main checkout** (`<main>/.sccache`), so every worktree reuses the others' compiled crates. Environment only: no repo or `~/.cargo` change. Honoured by every flow that compiles Rust | § [*`#sccache`*](#sccache--the-shared-local-compile-cache) below |
 | `#automerge` | Merge intent: `/green-yolo` runs its Phase D | `.agents/commands/green-yolo.md` § *Phase D* |
 
-**Implications** (one-way): `#glm` turns on `#cursor-subagent`, with `glm-5p3-flash` as its model;
-`#cursor-subagent` does not turn on `#glm`. `#sccache` combines with any other modifier, and an offload driver puts the § *`#sccache`* exports in the offloaded agent's prompt. No other modifier implies another, and no command implies
-a modifier. The offload modifiers are exclusive: `#muse` with `#cursor-subagent` or `#glm` in one
+**Implications**: `#glm` and `#cursor-subagent` are one modifier, on `glm-5p3-flash`; `#composer` implies
+neither and neither implies it. `#sccache` combines with any other modifier, and an offload driver puts the § *`#sccache`* exports in the offloaded agent's prompt. No other modifier implies another, and no command implies
+a modifier. The offload modifiers are exclusive: `#muse` with `#glm`, `#cursor-subagent` or `#composer` in one
 invocation is ambiguous — ask which one before any stage starts.
+
+## Agent ↔ model pairing
+
+A modifier never changes which model family a harness may run. The pairing is fixed (also in
+[`AGENTS.md`](../../../AGENTS.md) § *Agents and models*):
+
+- **Claude models** (Opus, Sonnet, Haiku, Fable) run **only** in Claude Code sessions (`claude-cli`) —
+  never inside Cursor or another harness. The driver subagent of every offload is one of these.
+- **GPT models** run **only** in Codex sessions (`codex-cli`).
+- **Cursor sessions** (`cursor-cli`) run **only** GLM (`glm-5p3-flash`, the `#glm` model) — never a
+  Claude or GPT model through Cursor. Composer is allowed in Cursor only under the explicit
+  `#composer` tag.
+- **Unspecified** agent or model, not settled by project guidance: **ask the operator before
+  starting**. Never fall back to another model because the preferred one is not listed on a host.
 
 ## `#sccache` — the shared local compile cache
 
@@ -64,7 +78,7 @@ follows.
 ## Where a modifier comes from
 
 1. **The invocation** — `$ARGUMENTS`, or the user's own words in the request (*"let Muse do it"*,
-   *"let GLM do it"*,
+   *"let GLM do it"*, *"use Composer"* (`#composer` only),
    *"and merge it"*). Words count only when they are unambiguous; when in doubt the modifier is
    **not** on, and the summary says it was not applied.
 2. Nothing else. A modifier is **never chosen on the agent's own initiative**, and never read from a

@@ -167,6 +167,20 @@ Or: `eval $(./run-livekit-testkit-server | grep '^export ')` then run tests.
 
 Without the env var, tests start a fresh container via testcontainers (default).
 
+## Agents and models
+
+Every session pairs one agent harness with one model family, and the pairing is fixed:
+
+| Harness (`session_type`) | Runs only | Never |
+|---|---|---|
+| Claude Code (`claude-cli`) | Claude models: Opus, Sonnet, Haiku, Fable | a GPT or GLM model |
+| Codex (`codex-cli`) | GPT models | a Claude or GLM model |
+| Cursor (`cursor-cli`) | GLM (`glm-5p3-flash`, the `#glm` model) | a Claude or GPT model through Cursor |
+
+Composer in Cursor is the one exception, and only when the invocation carries the explicit `#composer` tag.
+
+When the agent or model for a session is not specified and project guidance (skills, this file, memory) does not settle it, **ask the operator before starting**. Never fall back to another model because the preferred one is not listed on a host (`glm-5p3-flash` is unlisted by design). See [`behaviour-modifiers`](.agents/skills/behaviour-modifiers/SKILL.md) § *Agent ↔ model pairing*.
+
 ## Judgment Boundaries
 
 **NEVER**
