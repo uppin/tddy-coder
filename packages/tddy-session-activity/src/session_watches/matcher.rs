@@ -2,7 +2,7 @@ use crate::project_notification_log::ProjectNotificationRecord;
 use crate::session_watches::SessionWatch;
 use serde::{Deserialize, Serialize};
 use tddy_daemon_kernel::session_notification::{
-    SessionNotificationKind, SessionNotificationSource,
+    QuestionNotice, SessionNotification, SessionNotificationKind, SessionNotificationSource,
 };
 
 /// One kind of event a watch can ask for, over the log's records.
@@ -99,21 +99,41 @@ impl WatchKind {
     /// activity-status record carrying a question, which is the same prompt its
     /// `pending_question` record already announced.
     pub fn of(record: &ProjectNotificationRecord) -> Option<Self> {
-        match record.source {
+        Self::of_parts(
+            record.source,
+            record.question.as_ref(),
+            record.activity_status.as_deref(),
+        )
+    }
+
+    /// The kind the record `notification` becomes on the project log is, as [`Self::of`] answers
+    /// for that record.
+    pub fn of_notification(notification: &SessionNotification) -> Option<Self> {
+        Self::of_parts(
+            notification.source,
+            notification.question.as_ref(),
+            notification.activity_status.as_deref(),
+        )
+    }
+
+    fn of_parts(
+        source: SessionNotificationSource,
+        question: Option<&QuestionNotice>,
+        activity_status: Option<&str>,
+    ) -> Option<Self> {
+        match source {
             SessionNotificationSource::SessionEnded => Some(Self::Ended),
             SessionNotificationSource::Agent => Some(Self::AgentNotification),
             SessionNotificationSource::Presenter => Some(Self::Question),
-            SessionNotificationSource::PendingQuestion => {
-                match record.question.as_ref().map(|q| q.kind.as_str()) {
-                    Some("permission") => Some(Self::Permission),
-                    _ => Some(Self::Question),
-                }
-            }
+            SessionNotificationSource::PendingQuestion => match question.map(|q| q.kind.as_str()) {
+                Some("permission") => Some(Self::Permission),
+                _ => Some(Self::Question),
+            },
             SessionNotificationSource::ActivityStatus => {
-                if record.question.is_some() {
+                if question.is_some() {
                     return None;
                 }
-                match record.activity_status.as_deref() {
+                match activity_status {
                     Some("Done") => Some(Self::TurnFinished),
                     Some("WaitingForInput") => Some(Self::WaitingForInput),
                     _ => None,

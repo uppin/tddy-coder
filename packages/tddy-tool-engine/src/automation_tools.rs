@@ -1,7 +1,8 @@
 //! `CreateAutomation`, `ListAutomations`, `UpdateAutomation`, `DeleteAutomation`: an orchestrator
-//! manages its project's automations on this host (`#automations` 2/4).
+//! manages its project's automations on this host (`#automations` 2/4, 3/4).
 //!
-//! An automation is a trigger (`cron`, `interval`) and an action (`send_turn`, `post_message`),
+//! An automation is a trigger (`cron`, `interval`, `event`) and an action (`send_turn`,
+//! `post_message`, `stop_session`, `resume_session`),
 //! kept per project and run by the daemon's engine (`tddy_automations`). These tools read the
 //! arguments into the engine's own types — an unknown `kind` is refused naming it, before the port
 //! is asked — and the port, the daemon's, checks the caller, the target and the limits.
@@ -42,11 +43,15 @@ pub fn is_automation_tool(name: &str) -> bool {
 fn trigger_schema() -> Value {
     json!({
         "type": "object",
-        "description": "When it runs: {\"kind\":\"cron\",\"expression\":\"0 9 * * 1-5\"} (5 fields, this host's local time) or {\"kind\":\"interval\",\"every_secs\":1800} (60 to 604800).",
+        "description": "When it runs: {\"kind\":\"cron\",\"expression\":\"0 9 * * 1-5\"} (5 fields, this host's local time), {\"kind\":\"interval\",\"every_secs\":1800} (60 to 604800), or {\"kind\":\"event\",\"kinds\":[\"became_idle\"],\"session_ids\":[S],\"delay_secs\":600,\"cancel_on\":[\"became_active\"]}: when a session of session_ids reports an event of one of kinds (the kinds a session watch takes, except activity, trunk_commit, work_queue and github_pr), run at once, or delay_secs later (0 to 86400; a further matching event of the session restarts the delay). cancel_on: kinds whose event of that session cancels the waiting run; defaults to [\"became_active\"] when kinds is exactly [\"became_idle\"], else none.",
         "properties": {
-            "kind": { "type": "string", "enum": ["cron", "interval"] },
+            "kind": { "type": "string", "enum": ["cron", "interval", "event"] },
             "expression": { "type": "string" },
-            "every_secs": { "type": "integer", "minimum": 60, "maximum": 604800 }
+            "every_secs": { "type": "integer", "minimum": 60, "maximum": 604800 },
+            "kinds": { "type": "array", "items": { "type": "string" } },
+            "session_ids": { "type": "array", "items": { "type": "string" } },
+            "delay_secs": { "type": "integer", "minimum": 0, "maximum": 86400 },
+            "cancel_on": { "type": "array", "items": { "type": "string" } }
         },
         "required": ["kind"]
     })
@@ -56,13 +61,13 @@ fn trigger_schema() -> Value {
 fn action_schema() -> Value {
     json!({
         "type": "object",
-        "description": "What it does: {\"kind\":\"send_turn\",\"session_id\":S,\"text\":T} gives S's agent a turn (held until S is idle); {\"kind\":\"post_message\",\"session_id\":S,\"text\":T} posts T to S's inbox from the automation's creator. S is a session of this project on this host; text is at most 8 KiB.",
+        "description": "What it does: {\"kind\":\"send_turn\",\"session_id\":S,\"text\":T} gives S's agent a turn (held until S is idle); {\"kind\":\"post_message\",\"session_id\":S,\"text\":T} posts T to S's inbox from the automation's creator. {\"kind\":\"stop_session\",\"session_id\":S} stops S as TerminateSession does, and {\"kind\":\"resume_session\",\"session_id\":S,\"text\":T?} resumes it as ResumeSession does, then gives it T as its first turn; both run when due whatever S is doing (a stopped S is skipped by stop_session, a running S by resume_session). S is a session of this project on this host; text is at most 8 KiB, and required by send_turn and post_message only.",
         "properties": {
-            "kind": { "type": "string", "enum": ["send_turn", "post_message"] },
+            "kind": { "type": "string", "enum": ["send_turn", "post_message", "stop_session", "resume_session"] },
             "session_id": { "type": "string" },
             "text": { "type": "string" }
         },
-        "required": ["kind", "session_id", "text"]
+        "required": ["kind", "session_id"]
     })
 }
 
@@ -276,7 +281,7 @@ fn trigger_of(value: &Value) -> Result<Trigger, String> {
     let kind = value
         .get("kind")
         .and_then(Value::as_str)
-        .ok_or_else(|| format!("trigger must name a kind (cron, interval), not {value}"))?;
+        .ok_or_else(|| format!("trigger must name a kind (cron, interval, event), not {value}"))?;
     match kind {
         "cron" => {
             let expression = value
@@ -298,9 +303,37 @@ fn trigger_of(value: &Value) -> Result<Trigger, String> {
                 })?;
             Ok(Trigger::Interval { every_secs })
         }
+        "event" => Ok(Trigger::Event {
+            kinds: string_list(value, "kinds")?.unwrap_or_default(),
+            session_ids: string_list(value, "session_ids")?.unwrap_or_default(),
+            delay_secs: match value.get("delay_secs") {
+                None | Some(Value::Null) => 0,
+                Some(delay) => delay.as_u64().ok_or_else(|| {
+                    format!("delay_secs must be a whole number of seconds, not {delay}")
+                })?,
+            },
+            cancel_on: string_list(value, "cancel_on")?,
+        }),
         other => Err(format!(
-            "unknown trigger kind {other:?}: kinds are cron, interval"
+            "unknown trigger kind {other:?}: kinds are cron, interval, event"
         )),
+    }
+}
+
+/// A list of strings of `value`: `None` when absent, a refusal naming `field` for anything else.
+fn string_list(value: &Value, field: &str) -> Result<Option<Vec<String>>, String> {
+    match value.get(field) {
+        None | Some(Value::Null) => Ok(None),
+        Some(Value::Array(items)) => items
+            .iter()
+            .map(|item| {
+                item.as_str()
+                    .map(str::to_string)
+                    .ok_or_else(|| format!("{field} must list text, not {item}"))
+            })
+            .collect::<Result<Vec<_>, _>>()
+            .map(Some),
+        Some(other) => Err(format!("{field} must be a list of text, not {other}")),
     }
 }
 
@@ -314,33 +347,35 @@ fn action_argument(args: &Value) -> Result<Option<Action>, String> {
 
 /// One action argument. The kind is read first, so an unknown kind is named as itself.
 fn action_of(value: &Value) -> Result<Action, String> {
+    const KINDS: &str = "send_turn, post_message, stop_session, resume_session";
     let kind = value
         .get("kind")
         .and_then(Value::as_str)
-        .ok_or_else(|| format!("action must name a kind (send_turn, post_message), not {value}"))?;
-    if !matches!(kind, "send_turn" | "post_message") {
-        return Err(format!(
-            "unknown action kind {kind:?}: kinds are send_turn, post_message"
-        ));
+        .ok_or_else(|| format!("action must name a kind ({KINDS}), not {value}"))?;
+    if !KINDS.split(", ").any(|known| known == kind) {
+        return Err(format!("unknown action kind {kind:?}: kinds are {KINDS}"));
     }
     let session_id = value
         .get("session_id")
         .and_then(Value::as_str)
-        .ok_or_else(|| "an action needs the session_id of the session it acts on".to_string())?;
-    let text = value.get("text").and_then(Value::as_str).ok_or_else(|| {
-        "an action needs the text it delivers: an empty one delivers nothing".to_string()
-    })?;
-    if text.trim().is_empty() {
-        return Err("an action's text must not be empty".to_string());
-    }
+        .ok_or_else(|| "an action needs the session_id of the session it acts on".to_string())?
+        .to_string();
+    let text = string_argument(value, "text")?;
     match kind {
-        "send_turn" => Ok(Action::SendTurn {
-            session_id: session_id.to_string(),
-            text: text.to_string(),
-        }),
-        _ => Ok(Action::PostMessage {
-            session_id: session_id.to_string(),
-            text: text.to_string(),
-        }),
+        "stop_session" => Ok(Action::StopSession { session_id }),
+        "resume_session" => Ok(Action::ResumeSession { session_id, text }),
+        _ => {
+            let text = text.ok_or_else(|| {
+                "an action needs the text it delivers: an empty one delivers nothing".to_string()
+            })?;
+            if text.trim().is_empty() {
+                return Err("an action's text must not be empty".to_string());
+            }
+            Ok(if kind == "send_turn" {
+                Action::SendTurn { session_id, text }
+            } else {
+                Action::PostMessage { session_id, text }
+            })
+        }
     }
 }

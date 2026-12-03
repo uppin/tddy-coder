@@ -9,7 +9,7 @@
 use async_trait::async_trait;
 use serde_json::{json, Value};
 use tddy_agent_launch::conversation_spawn::session_tool_role;
-use tddy_automations::{Action, AutomationPatch, NewAutomation, ProjectScope};
+use tddy_automations::{Action, AutomationPatch, NewAutomation, ProjectScope, Trigger};
 use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_daemon_kernel::daemon_identity::local_instance_id_for_config;
 use tddy_rpc::Status;
@@ -32,7 +32,7 @@ impl AutomationToolPort for DaemonProjectHome {
         request: NewAutomation,
     ) -> Result<Value, String> {
         let store = self.automations.as_deref().ok_or(NO_AUTOMATIONS)?;
-        self.refuse_a_target_outside_the_project(home, &request.action)?;
+        self.refuse_sessions_outside_the_project(home, &request.action, Some(&request.trigger))?;
         let automation = store
             .create(&self.automation_scope(home), request, store.now_unix_ms())
             .map_err(|e| e.to_string())?;
@@ -56,7 +56,9 @@ impl AutomationToolPort for DaemonProjectHome {
     ) -> Result<Value, String> {
         let store = self.automations.as_deref().ok_or(NO_AUTOMATIONS)?;
         if let Some(action) = &patch.action {
-            self.refuse_a_target_outside_the_project(home, action)?;
+            self.refuse_sessions_outside_the_project(home, action, patch.trigger.as_ref())?;
+        } else if let Some(trigger) = &patch.trigger {
+            self.refuse_event_sessions_outside_the_project(home, trigger)?;
         }
         let automation = store
             .update(
@@ -164,25 +166,53 @@ impl DaemonProjectHome {
         }
     }
 
-    /// Refuse an action whose target session is not one of `home`'s project on this host, naming
-    /// the target. The rule is checked here, against the session's own record, for the same reason
-    /// the role is: what the call claims is not what is enforced.
-    pub(super) fn refuse_a_target_outside_the_project(
+    /// Refuse an action whose target session, or an event trigger whose watched session, is not
+    /// one of `home`'s project on this host, naming it. The rule is checked here, against the
+    /// session's own record, for the same reason the role is: what the call claims is not what is
+    /// enforced.
+    pub(super) fn refuse_sessions_outside_the_project(
         &self,
         home: &HomeCaller,
         action: &Action,
+        trigger: Option<&Trigger>,
     ) -> Result<(), String> {
-        let target = action.target_session_id();
+        self.refuse_a_session_outside_the_project(home, action.target_session_id(), "target")?;
+        match trigger {
+            Some(trigger) => self.refuse_event_sessions_outside_the_project(home, trigger),
+            None => Ok(()),
+        }
+    }
+
+    /// Refuse an event trigger that watches a session that is not one of `home`'s project.
+    fn refuse_event_sessions_outside_the_project(
+        &self,
+        home: &HomeCaller,
+        trigger: &Trigger,
+    ) -> Result<(), String> {
+        let Trigger::Event { session_ids, .. } = trigger else {
+            return Ok(());
+        };
+        session_ids
+            .iter()
+            .try_for_each(|id| self.refuse_a_session_outside_the_project(home, id, "watched"))
+    }
+
+    fn refuse_a_session_outside_the_project(
+        &self,
+        home: &HomeCaller,
+        session_id: &str,
+        role: &str,
+    ) -> Result<(), String> {
         let session_dir =
-            tddy_core::session_lifecycle::unified_session_dir_path(&self.sessions_base, target);
+            tddy_core::session_lifecycle::unified_session_dir_path(&self.sessions_base, session_id);
         let metadata = tddy_core::read_session_metadata(&session_dir).map_err(|e| {
-            format!("the target session {target} has no readable record on this host ({e})")
+            format!("the {role} session {session_id} has no readable record on this host ({e})")
         })?;
         if metadata.project_id == home.project_id {
             Ok(())
         } else {
             Err(format!(
-                "the target session {target} is a session of project {}, not of this automation's project",
+                "the {role} session {session_id} is a session of project {}, not of this automation's project",
                 metadata.project_id
             ))
         }
