@@ -10,6 +10,8 @@
 //! PRD: docs/ft/daemon/target-session-ssh-key.md
 
 mod agent_registry_support;
+// The runs' resume and liveness checks are the resume suites'; this suite counts runs.
+#[allow(dead_code)]
 mod agent_run_support;
 mod cli_harness_support;
 
@@ -71,7 +73,6 @@ while :; do /bin/sleep 0.1; done
 struct ADaemonWithATarget {
     service: Arc<DaemonSessionHost>,
     manager: Arc<CliSessionManager>,
-    sessions_base: PathBuf,
     runs: PathBuf,
     target: StandInSshTarget,
     _repo_dir: tempfile::TempDir,
@@ -152,7 +153,6 @@ fn a_daemon_reaching_a_target_with_a_key(locked: bool) -> ADaemonWithATarget {
     ADaemonWithATarget {
         service,
         manager,
-        sessions_base,
         runs,
         target,
         _repo_dir: repo_dir,

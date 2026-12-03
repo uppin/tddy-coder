@@ -6,7 +6,12 @@
 //! [`coding_agents_over`]): a CLI harness session is launched from its agent's spec, so a session
 //! type the host has no agent for is refused.
 //!
-//! Every item here is used by both suites, so neither test binary carries dead code.
+//! Every item here is used by at least one suite that declares this module; a suite that uses a
+//! subset compiles the rest as dead code, allowed at the module.
+
+// A suite that registers projects without a git URL, or with one, uses the other of the two
+// registration helpers; the rest of the module is every suite's.
+#![allow(dead_code)]
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
