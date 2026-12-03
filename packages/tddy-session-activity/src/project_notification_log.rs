@@ -394,6 +394,18 @@ impl SessionNotificationSubscriber for ProjectNotificationLog {
     }
 
     fn wants(&self, notification: &SessionNotification) -> bool {
+        Self::records(notification)
+    }
+
+    async fn deliver(&self, notification: &SessionNotification) -> anyhow::Result<()> {
+        self.append(notification)
+    }
+}
+
+impl ProjectNotificationLog {
+    /// Whether the log keeps `notification` as a record — and so whether a consumer of the log's
+    /// records (`#automations` 3/4) is to be told of it.
+    pub fn records(notification: &SessionNotification) -> bool {
         // A trunk commit, a queue move, a PR change or an idle/active transition is activity, but kept: its owner's self-watch
         // reads it here. So is a tool call's end while a watch asks for `activity` on its session
         // — the only tool-call notification a log records, and only while something watches.
@@ -411,7 +423,7 @@ impl SessionNotificationSubscriber for ProjectNotificationLog {
                 && notification.activity.is_some())
     }
 
-    async fn deliver(&self, notification: &SessionNotification) -> anyhow::Result<()> {
+    fn append(&self, notification: &SessionNotification) -> anyhow::Result<()> {
         let Some((project_id, orchestrator)) = self.project_of(notification)? else {
             // A session started without a project is a normal session, not a fault: nothing to
             // record, and nothing for the bus to warn about.

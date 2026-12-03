@@ -3,7 +3,7 @@
 //! [`AutomationDelivery`] is what the engine asks when a run comes due: what the target is doing,
 //! and how its action is delivered — a turn pasted into the target's terminal, a message published
 //! on the host's bus from the automation's creator session. [`AutomationTrigger`] is the bus
-//! subscriber that feeds the engine every `became_idle` record, and
+//! subscriber that feeds the engine every record the project log appends, and
 //! [`ExecToolRpcHandler::start_automation_runner`] runs the engine over them: a one-second tick,
 //! and an event release as its cue arrives.
 //!
@@ -19,16 +19,22 @@ use async_trait::async_trait;
 use tddy_daemon_kernel::session_notification::{SessionMessage, SessionNotificationSource};
 use tddy_daemon_kernel::user_paths::sessions_base_for_user;
 use tddy_session_activity::idle_transitions::ActivityPhase;
+use tddy_session_activity::project_notification_log::ProjectNotificationLog;
 use tddy_session_activity::session_notification_publishing::resolve_session_label;
 use tddy_session_activity::session_notifications::{
     SessionNotification, SessionNotificationBus, SessionNotificationSubscriber,
 };
+use tddy_session_activity::session_watches::WatchKind;
 use tddy_session_lifecycle::connection_service::launch_ports::LaunchSessions;
 use tddy_session_lifecycle::terminal_session_adapter::DaemonTerminalSessionStore;
 
-use crate::exec_tool::project_home::turn::{paste_and_submit_to, terminal_submit_key};
+use crate::exec_tool::project_home::turn::{
+    paste_and_submit_to, terminal_submit_key, until_the_terminal_has_drawn,
+};
+use tddy_service::proto::session::{ResumeSessionRequest, Signal};
 
 use super::ExecToolRpcHandler;
+use tddy_automations::limits::EXCLUDED_EVENT_KINDS;
 use tddy_automations::{
     Automation, AutomationEngine, AutomationPorts, ProjectScope, SessionEvent, TargetState,
 };
@@ -36,20 +42,28 @@ use tddy_automations::{
 /// How often the runner ticks the engine: one second, per the changeset's decision.
 const RUN_TICK: Duration = Duration::from_secs(1);
 
-/// How many `became_idle` cues wait for the runner before one is dropped: a backlog larger than
-/// this is a runner that stopped keeping up, not one more event would fix.
+/// How many cues wait for the runner before the trigger waits for it: a backlog larger than this
+/// is a runner that stopped keeping up.
 const CUE_CAPACITY: usize = 256;
 
-/// The watch kind the trigger feeds the engine: the one a session's turn to idle is recorded as
-/// (`#automations` 1/4).
-const BECAME_IDLE: &str = "became_idle";
-
-/// The bus subscriber that feeds the engine every `became_idle` record of a session this host
-/// holds. A session whose record cannot be read here is not fed: it is not one of this host's, and
-/// the engine's targets are local.
+/// The bus subscriber that feeds the engine every record the project log appends (`#automations`
+/// 3/4), as its watch kind — except the kinds no event trigger may ask for — for a session this
+/// host holds. A session whose record cannot be read here is not fed: it is not one of this host's,
+/// and the engine's targets are local.
+///
+/// The cue's kind is the one a session watch would name for the same record, so the engine matches
+/// event triggers on the vocabulary the watch tools already teach.
 pub struct AutomationTrigger {
     cues: tokio::sync::mpsc::Sender<SessionEvent>,
     sessions_base_for: tddy_session_activity::project_notification_log::SessionsBaseFor,
+}
+
+/// The watch kind of `notification` when an event trigger may ask for it: not one of the
+/// high-volume or owner-only kinds, and one a watch names at all.
+fn fed_kind(notification: &SessionNotification) -> Option<&'static str> {
+    WatchKind::of_notification(notification)
+        .map(WatchKind::as_str)
+        .filter(|kind| !EXCLUDED_EVENT_KINDS.contains(kind))
 }
 
 /// The trigger's end of the cue channel, held until the runner starts.
@@ -79,13 +93,16 @@ impl SessionNotificationSubscriber for AutomationTrigger {
     }
 
     fn wants(&self, notification: &SessionNotification) -> bool {
-        notification.source == SessionNotificationSource::BecameIdle
+        ProjectNotificationLog::records(notification) && fed_kind(notification).is_some()
     }
 
     async fn deliver(&self, notification: &SessionNotification) -> anyhow::Result<()> {
+        let Some(kind) = fed_kind(notification) else {
+            return Ok(());
+        };
         let Some(sessions_base) = (self.sessions_base_for)(&notification.os_user) else {
             log::debug!(
-                "automations: os user {} does not resolve to a sessions directory, session {}'s became_idle is not fed",
+                "automations: os user {} does not resolve to a sessions directory, session {}'s {kind} is not fed",
                 notification.os_user,
                 notification.session_id
             );
@@ -99,7 +116,7 @@ impl SessionNotificationSubscriber for AutomationTrigger {
             Ok(metadata) => metadata.project_id,
             Err(e) => {
                 log::debug!(
-                    "automations: session {}'s record cannot be read, its became_idle is not fed ({e})",
+                    "automations: session {}'s record cannot be read, its {kind} is not fed ({e})",
                     notification.session_id
                 );
                 return Ok(());
@@ -111,11 +128,11 @@ impl SessionNotificationSubscriber for AutomationTrigger {
                 os_user: notification.os_user.clone(),
             },
             session_id: notification.session_id.clone(),
-            kind: BECAME_IDLE.to_string(),
+            kind: kind.to_string(),
         };
-        // A full channel means the runner stopped keeping up; the run it stands for is released by
-        // the next tick's state instead, so dropping the cue loses nothing the engine cannot
-        // recover.
+        // A full channel makes this wait for the runner: an arm or a cancel is not recoverable
+        // from the next tick's state, so a cue is never dropped while the runner lives. Only a
+        // runner that is gone (the daemon is stopping) refuses it.
         let _ = self.cues.send(event).await;
         Ok(())
     }
@@ -129,6 +146,11 @@ pub(super) struct AutomationDelivery {
     bus: Option<Arc<SessionNotificationBus>>,
     /// The host's session start paths, late-bound; a delivery before they are attached is refused.
     session_launch: Arc<OnceLock<LaunchSessions>>,
+    /// Who an OS user is on GitHub, for the token a stop or resume acts under.
+    config: tddy_daemon_kernel::config::DaemonConfig,
+    /// Signs the token a stop or resume acts under, as the work-queue schedules do after a restart;
+    /// `None` on a daemon that signs none, which refuses both.
+    session_token_signer: Option<tddy_github::SessionTokenSigner>,
 }
 
 impl AutomationDelivery {
@@ -143,7 +165,74 @@ impl AutomationDelivery {
             terminals: host.terminal_sessions(),
             bus: host.session_notification_bus(),
             session_launch,
+            config: host.config().clone(),
+            session_token_signer: host.session_token_signer(),
         }
+    }
+
+    /// The host's session start paths, or the refusal of a delivery before they are attached.
+    fn launch(&self, what: &str) -> Result<&LaunchSessions, String> {
+        self.session_launch.get().ok_or_else(|| {
+            format!("this daemon's session host is not attached yet, so no {what} can be delivered")
+        })
+    }
+
+    /// A short-lived session token of the GitHub user `scope`'s OS user maps to: what a stop or a
+    /// resume acts under, since an automation run has no caller. Minted at each use, never kept.
+    fn token_of(&self, scope: &ProjectScope) -> Result<String, String> {
+        let signer = self.session_token_signer.as_ref().ok_or_else(|| {
+            "this daemon signs no session tokens, so an automation cannot act as its user"
+                .to_string()
+        })?;
+        let mapping = self
+            .config
+            .users
+            .mapping_for_os_user(&scope.os_user)
+            .ok_or_else(|| {
+                format!(
+                    "os user {} is mapped to no GitHub user, so an automation cannot act as it",
+                    scope.os_user
+                )
+            })?;
+        let login = mapping.github_user;
+        Ok(signer.mint_access(&tddy_github::GitHubUser {
+            id: 0,
+            avatar_url: String::new(),
+            name: login.clone(),
+            login,
+        }))
+    }
+
+    /// The key that submits a turn into `session_id`'s terminal, by the `turn_input` its agent's
+    /// spec declares, or the refusal naming why it takes none.
+    fn submit_key_of(
+        &self,
+        launch: &LaunchSessions,
+        scope: &ProjectScope,
+        session_id: &str,
+    ) -> Result<String, String> {
+        let sessions_base = self.sessions_base_of(scope)?;
+        let session_dir =
+            tddy_core::session_lifecycle::unified_session_dir_path(&sessions_base, session_id);
+        let metadata = tddy_core::read_session_metadata(&session_dir)
+            .map_err(|e| format!("cannot read session {session_id}'s record: {e}"))?;
+        let session_type = metadata.session_type.as_deref().unwrap_or_default();
+        let agent = launch
+            .coding_agents
+            .agents()
+            .for_session_type(session_type)
+            .ok_or_else(|| {
+                format!(
+                    "session {session_id} is of type {session_type:?}, which no coding agent declares, so it takes no message"
+                )
+            })?;
+        let slot = agent.turn_input().cloned().ok_or_else(|| {
+            format!(
+                "agent {} declares no turn_input, so a session of it takes no message",
+                agent.id
+            )
+        })?;
+        terminal_submit_key(session_id, slot)
     }
 
     /// The sessions directory `scope`'s records live in.
@@ -203,32 +292,8 @@ impl AutomationPorts for AutomationDelivery {
         session_id: &str,
         text: &str,
     ) -> Result<(), String> {
-        let sessions_base = self.sessions_base_of(&automation.scope)?;
-        let session_dir =
-            tddy_core::session_lifecycle::unified_session_dir_path(&sessions_base, session_id);
-        let metadata = tddy_core::read_session_metadata(&session_dir)
-            .map_err(|e| format!("cannot read session {session_id}'s record: {e}"))?;
-        let launch = self.session_launch.get().ok_or_else(|| {
-            "this daemon's session host is not attached yet, so no turn can be delivered"
-                .to_string()
-        })?;
-        let session_type = metadata.session_type.as_deref().unwrap_or_default();
-        let agent = launch
-            .coding_agents
-            .agents()
-            .for_session_type(session_type)
-            .ok_or_else(|| {
-                format!(
-                    "session {session_id} is of type {session_type:?}, which no coding agent declares, so it takes no message"
-                )
-            })?;
-        let slot = agent.turn_input().cloned().ok_or_else(|| {
-            format!(
-                "agent {} declares no turn_input, so a session of it takes no message",
-                agent.id
-            )
-        })?;
-        let submit_key = terminal_submit_key(session_id, slot)?;
+        let launch = self.launch("turn")?;
+        let submit_key = self.submit_key_of(launch, &automation.scope, session_id)?;
         paste_and_submit_to(&self.terminals, session_id, text, &submit_key)
             .await
             .map(|_echo_seen| ())
@@ -273,6 +338,53 @@ impl AutomationPorts for AutomationDelivery {
             at_unix_ms: tddy_daemon_kernel::now_unix_ms(),
         })
         .await;
+        Ok(())
+    }
+
+    async fn stop_session(&self, automation: &Automation, session_id: &str) -> Result<(), String> {
+        let launch = self.launch("stop")?;
+        let sessions_base = self.sessions_base_of(&automation.scope)?;
+        let session_dir =
+            tddy_core::session_lifecycle::unified_session_dir_path(&sessions_base, session_id);
+        // As `TerminateSession` does: SIGTERM, and the tmux session of a tmux run.
+        launch
+            .terminate_session_dir(
+                &automation.scope.os_user,
+                &session_dir,
+                session_id,
+                Signal::Sigterm as i32,
+                &self.token_of(&automation.scope)?,
+            )
+            .await
+            .map(|_| ())
+            .map_err(|status| format!("cannot stop: {}", status.message()))
+    }
+
+    async fn resume_session(
+        &self,
+        automation: &Automation,
+        session_id: &str,
+        text: Option<&str>,
+    ) -> Result<(), String> {
+        let launch = self.launch("resume")?;
+        // Refused before anything is resumed: a message the agent cannot take must not leave the
+        // session resumed with the message dropped.
+        let submit_key = text
+            .map(|_| self.submit_key_of(launch, &automation.scope, session_id))
+            .transpose()?;
+        launch
+            .resume_session_at_session_coordinate(tddy_rpc::Request::direct(ResumeSessionRequest {
+                session_token: self.token_of(&automation.scope)?,
+                session_id: session_id.to_string(),
+            }))
+            .await
+            .map_err(|status| format!("cannot resume: {}", status.message()))?;
+        if let (Some(text), Some(submit_key)) = (text, submit_key) {
+            until_the_terminal_has_drawn(&self.terminals, session_id).await?;
+            paste_and_submit_to(&self.terminals, session_id, text, &submit_key)
+                .await
+                .map_err(|e| format!("resumed, but the message was not delivered: {e}"))?;
+        }
         Ok(())
     }
 }

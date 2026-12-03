@@ -74,8 +74,7 @@ impl ProjectHomeTurnPort for DaemonProjectHome {
             .map_err(|status| format!("cannot resume: {}", status.message()))?;
         let mut delivered = None;
         if let (Some(message), Some(submit_key)) = (message, submit_key) {
-            self.until_the_terminal_has_drawn(&target.session_id)
-                .await?;
+            until_the_terminal_has_drawn(&self.terminals, &target.session_id).await?;
             let echo_seen = self
                 .paste_and_submit(&target.session_id, message, &submit_key)
                 .await
@@ -172,34 +171,33 @@ impl DaemonProjectHome {
     ) -> Result<bool, String> {
         paste_and_submit_to(&self.terminals, session_id, text, submit_key).await
     }
+}
 
-    /// Wait for a resumed session's main terminal to exist and show something: the agent has drawn.
-    async fn until_the_terminal_has_drawn(&self, session_id: &str) -> Result<(), String> {
-        let deadline = tokio::time::Instant::now() + RESUMED_TERMINAL_READY_TIMEOUT;
-        loop {
-            if let Some(terminal) = self
-                .terminals
-                .get_terminal(session_id, MAIN_TERMINAL_ID)
-                .await
-            {
-                let drawn = terminal
-                    .capture()
-                    .lock()
-                    .ok()
-                    .and_then(|capture| capture.text_grid())
-                    .is_some_and(|grid| grid.lines.iter().any(|line| !line.trim().is_empty()));
-                if drawn {
-                    return Ok(());
-                }
+/// Wait for a resumed session's main terminal to exist and show something: the agent has drawn.
+pub(in crate::exec_tool) async fn until_the_terminal_has_drawn(
+    terminals: &DaemonTerminalSessionStore,
+    session_id: &str,
+) -> Result<(), String> {
+    let deadline = tokio::time::Instant::now() + RESUMED_TERMINAL_READY_TIMEOUT;
+    loop {
+        if let Some(terminal) = terminals.get_terminal(session_id, MAIN_TERMINAL_ID).await {
+            let drawn = terminal
+                .capture()
+                .lock()
+                .ok()
+                .and_then(|capture| capture.text_grid())
+                .is_some_and(|grid| grid.lines.iter().any(|line| !line.trim().is_empty()));
+            if drawn {
+                return Ok(());
             }
-            if tokio::time::Instant::now() >= deadline {
-                return Err(format!(
-                    "resumed, but session {session_id}'s terminal showed nothing within {}s, so the message was not delivered",
-                    RESUMED_TERMINAL_READY_TIMEOUT.as_secs()
-                ));
-            }
-            tokio::time::sleep(RESUMED_TERMINAL_POLL).await;
         }
+        if tokio::time::Instant::now() >= deadline {
+            return Err(format!(
+                "resumed, but session {session_id}'s terminal showed nothing within {}s, so the message was not delivered",
+                RESUMED_TERMINAL_READY_TIMEOUT.as_secs()
+            ));
+        }
+        tokio::time::sleep(RESUMED_TERMINAL_POLL).await;
     }
 }
 
