@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { Code, ConnectError } from "@connectrpc/connect";
+import { rpcFailureText } from "tddy-client-web";
 import { flushSync } from "react-dom";
 import type { BranchConflict, StartTaskStarted } from "tddy-client-web/gen/session_pb";
 import {
@@ -123,8 +124,9 @@ export function useCreateSessionSubmit({
       if (err instanceof ConnectError && err.code === Code.Canceled) {
         setStartCancelled(true);
       } else {
-        const message = err instanceof Error ? err.message : String(err);
-        setError(message);
+        // The daemon's reason, without the RPC code prefix, so a multi-line refusal — the key
+        // check names the target, the key and the fixes — reads as it was written.
+        setError(rpcFailureText(err));
       }
     } finally {
       setSubmitting(false);

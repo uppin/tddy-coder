@@ -97,6 +97,7 @@ export function CreateSessionPane(props: CreateSessionPaneProps) {
     dangerouslySkipPermissions,
     displayName,
     effortField,
+    forwardSshAgentToggle,
     error,
     handleSubmit,
     hostsAdvertised,
@@ -209,6 +210,10 @@ export function CreateSessionPane(props: CreateSessionPaneProps) {
           setProjectId={setProjectId}
         />
       )}
+
+      {/* A derived host's session can forward this computer's ssh agent to it; the orchestrator
+          composer and a project-home start run where the daemon is, and forward nothing. */}
+      {!projectHome && !asOrchestrator && forwardSshAgentToggle}
 
       {/* A tool session's tddy-coder writes its own record, and main is named by its project:
           the daemon names neither, so neither offers a name. */}

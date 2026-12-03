@@ -162,6 +162,10 @@ export function buildStartSessionRequest(
     selectedBranchToWorkOn,
     daemonInstanceId,
     ...(form.target !== undefined ? { target: form.target } : {}),
+    // The operator's ssh agent is forwarded only together with the target it is forwarded to:
+    // the daemon refuses forwarding without one, and a stale tick must never reach a start on
+    // the daemon's own host (`#target-key` 2/3).
+    ...(form.target !== undefined && form.forwardSshAgent ? { forwardSshAgent: true } : {}),
     // Ask to be refused rather than silently given `<branch>-1` when another session owns the
     // branch: this form has an operator to prompt. See docs/ft/daemon/session-branch-conflict.md.
     onBranchConflict: "reject",

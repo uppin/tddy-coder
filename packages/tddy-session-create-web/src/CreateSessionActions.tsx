@@ -43,7 +43,11 @@ export function CreateSessionActions({
   return (
     <>
       {error !== null && (
-        <p data-testid="create-session-error" className="text-sm text-destructive">
+        <p
+          data-testid="create-session-error"
+          role="alert"
+          className="text-sm text-destructive whitespace-pre-line"
+        >
           {error}
         </p>
       )}
