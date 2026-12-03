@@ -85,6 +85,7 @@ its changeset wraps.
 | Stack git tools run by the daemon | [PR stacking § Merge and repoint](pr-stacking.md#merge-and-repoint) — merge, repoint, rebase and conflicts run daemon-side in each node's worktree, addressed by `queue_id`, offered to orchestrators alone |
 | [Work item groups](1-WIP/PRD-2026-12-03-work-item-groups.md) | [PR stacking](pr-stacking.md) — a work item groups gh stacks and free PRs as member items, with a rolled-up status and `work_group_*` tools (`#pr-groups` 1/5) |
 | [Work item group rows](../web/prstack-package.md) | [PR stacking § Web UI](pr-stacking.md) — the queue view shows a group as one collapsed row with its roll-up and expands it into its member PRs (`#pr-groups` 2/5) |
+| [A group follows its gh stack](1-WIP/PRD-2026-12-03-work-item-group-stack-follow.md) | [PR stacking](pr-stacking.md) — the GitHub inbox watches a grouped stack; upstream membership changes are applied to the group and announced (`#pr-groups` 4/5) |
 
 ## Integration Points
 
