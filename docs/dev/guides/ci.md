@@ -43,8 +43,15 @@ zipped without permissions.
 
 If you add a test that shells out to a workspace binary, add that binary to the
 artifact — otherwise it will pass locally and fail in CI with "not built". The e2e archive builds only the packages that own e2e tests, so a binary of any other package
-exists in the e2e shards only because it is staged. Tests find these beside their own executable
-(`std::env::current_exe()`), so search for `current_exe` as well as `target/debug/` when listing them.
+exists in the e2e shards only because it is staged. Tests reach these binaries through
+[`tddy-workspace-bins`](../../../packages/tddy-workspace-bins/src/lib.rs)
+(`workspace_bin` / `workspace_example` / `built_workspace_bin`), which resolves the profile
+directory of the test's own executable (`std::env::current_exe()`) — `target/debug` under
+`cargo test`, `target/release` under `--release` — or the directory `TDDY_WORKSPACE_BIN_DIR`
+names when a job stages the binaries elsewhere. Search for `current_exe` and
+`TDDY_WORKSPACE_BIN_DIR` as well as `target/debug/` when listing exec sites; the pin test
+`scripts/workspace-bin-paths.test.ts` fails a test that joins a literal `target/debug` path to
+reach a workspace binary.
 
 Worth being explicit about the limit of this: because the runners are separate,
 `Rust build` shares the *binaries*, not the compilation. `Rust tests` compiles its own test
