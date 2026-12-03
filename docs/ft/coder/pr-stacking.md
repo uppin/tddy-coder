@@ -475,6 +475,45 @@ The derived kinds (`needs-repoint`, `has-conflicts`, `ready-to-merge`, `up-to-da
 
 **Web UI.** A `done` item wears a green ✓; `on-hold` and `blocked` are compact chips with the reason as tooltip; `done`/`merged`/`closed` rows are dimmed, marked finished, and fold away behind a **Hide finished** checkbox. Each row carries a status menu: choosing a settable kind applies it at once, `blocked` asks for a reason first, and `derived` clears an explicit status.
 
+## Work item groups
+
+A work item can be a **group** (`#pr-groups` 1/5): one item over one or more GitHub stacks plus any
+number of free (unstacked) PRs. Each member PR is an ordinary work item that records
+`member_of: <group item id>`; the group item carries
+`group: WorkItemGroup { stacks: Vec<GroupStack>, free: Vec<String> }`, each
+`GroupStack { number: Option<u64>, members: Vec<String> }` bottom first, `number` GitHub's stack
+number when the stack is registered (`gh stack link`). The invariants the group ops keep: an item is
+a member of at most one group; a group is never a member; a member id appears once across the
+group's stacks and free list; a group owns no PR and no branch of its own.
+
+**Tools** (owner-only writes; `work_group_status` is also a read for an addressed session):
+
+| Tool | What it does |
+|---|---|
+| `work_group_create { title, description?, item_id?, stack_numbers?, pull_numbers? }` | creates a group; `item_id` turns an existing PR-less item into it (it keeps title, sessions, labels, badges and files), `stack_numbers` adds one stack per registered GitHub stack, `pull_numbers` adds free members |
+| `work_group_add_member { group_id, item_id \| pull_number \| stack_number, into?, position? }` | adds a member: an existing item, a PR, or a whole registered stack (its PRs bottom first, as a new stack); `into` is `free` (default), `new_stack` or a stack's 0-based index |
+| `work_group_remove_member { group_id, item_id }` | detaches a member; the item stays in the queue |
+| `work_group_move_member { group_id, item_id, into, position }` | reorders a member within its stack or the free list, or between them |
+| `work_group_status { group_id }` | the roll-up plus every member's own status, in group order |
+
+A PR number **reuses** the item that already holds that PR — by its assigned PR, else by its branch
+being the PR's head — else the PR is adopted as a new item, as `work_item_adopt` does.
+
+**Roll-up status** (`tddy_work_queue::group_rollup`), derived from the members on every read, never
+stored: phase `merged` only when every member is merged, `open` while any member is open, `planned`
+when none is open and some are planned, `closed` for the rest, `empty` with no members; member
+counts; checks summed over the members' heads; and one **attention** entry per member whose derived
+status is `has-conflicts`, `needs-repoint` or `blocked`, or whose checks failed. The status stream,
+`work_queue_status` (each group's `WorkItemStatus.group`) and `work_group_status` all carry it; each
+member keeps its own full status row.
+
+**Members are the units.** Dependencies, waves, readiness, schedules and landing act on member
+items; a group carries no needs and no schedule of its own — setting dependencies on a group, or
+naming one as a need, is refused; a group's wave is the highest wave among its members (0 with none);
+arming a merge on a group arms each open member in group order, and a propagation armed on a group
+is refused naming the members. A group reads no roll-up until `#pr-groups` 3/5's trunk-watch vaults
+back the daemon (the tests inject the inbox).
+
 ## Merge and repoint
 
 When the agent calls `work_item_merge` the daemon merges via the GitHub REST API, as the project account, on the daemon (`work_item_merge`). For each dependent node of the just-merged node:
