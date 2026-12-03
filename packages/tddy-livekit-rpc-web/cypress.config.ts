@@ -10,6 +10,7 @@ import { LivekitDockerTestkit } from "./cypress/support/livekitDockerTestkit.js"
 const log = createDebug("tddy:livekit-web:echo-server");
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const repoRoot = path.resolve(__dirname, "../..");
 
 const DEV_API_KEY = "devkey";
 const DEV_API_SECRET = "secret";
