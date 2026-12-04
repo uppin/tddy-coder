@@ -47,7 +47,7 @@ listener-leak suspicion is refuted (one loop, aborted on reconfigure).
 
 - `livekit_peer_discovery::sync_tick()` and its use in the discovery loop.
 - `CodebaseConnectionWatcher::OFFER_WAIT` and the bounded, ordered `offer` (a delivery thread owned by the watcher).
-- The pre-existing unused import in `tddy-session-activity/src/session_deletion.rs` (removed: it failed `-D warnings` for every crate depending on `tddy-session-activity`).
+- ~~The pre-existing unused import in `tddy-session-activity/src/session_deletion.rs` (removed: it failed `-D warnings` for every crate depending on `tddy-session-activity`).~~ Reversed during implementation by orchestrator ruling: the import (`use tddy_fs::Fs as _;`, exactly as on `master`) is used by Linux-only code that macOS clippy cannot see, so it stays; `git diff origin/master -- packages/tddy-session-activity/src/session_deletion.rs` is empty.
 
 ## Boundaries
 
@@ -189,7 +189,7 @@ _(none yet)_
 
 ### /validate-changes
 
-_(not run)_
+2026-12-05 — no gaps. Stack gate: standalone (base `master`), leak check clean (`origin/master..HEAD` = this PR's 3 commits only), 1 commit behind `master` with a clean merge probe — no rebase. Responsibility delivered: `sync_tick` skips missed ticks (1/1 paused-time test), bounded ordered `offer` (2/2 does-not-block tests, 20/20 acceptance regression). Boundaries held: no sync-content, `set_metadata`-cadence or registry change. Two recorded deviations from the guide above: (1) `sync_tick` + its tests live in the new `packages/tddy-daemon-livekit/src/sync_tick.rs` (`crate::sync_tick::sync_tick()` at the call site) so `livekit_peer_discovery.rs` does not grow — it is byte-identical to `master` except that one call-site line (2,311 lines both sides); (2) the `session_deletion.rs` import removal was reversed (see Responsibility). Scoped gates: `./test -p tddy-daemon-livekit` 202 passed / 0 failed; `./test -p tddy-session-activity` all suites ok; clippy `--no-deps` clean for `tddy-daemon-livekit`; for `tddy-session-activity` macOS clippy reports only the known Linux-only `tddy_fs::Fs` unused-import (Linux CI is the authority).
 
 ### /validate-tests
 
