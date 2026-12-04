@@ -12,7 +12,7 @@ use tddy_github::conditional::{ConditionalAnswer, GithubReadError};
 
 use crate::repo::{RepoInbox, RepoState};
 use crate::rows::Tally;
-use crate::{paths, RowKey};
+use crate::{paths, InboxError, RowKey};
 
 /// What the feed remembers between reads.
 #[derive(Default)]
@@ -131,13 +131,15 @@ fn invalidate_for(state: &mut RepoState, changes: &[Change]) {
 
 /// Advance one repository's feed to `now_ms`.
 pub(crate) async fn step_repo(inbox: &RepoInbox, now_ms: u64, tally: &mut Tally) {
-    let (feed_due, checks_due, sweep_due) = {
+    let (feed_due, checks_due, sweep_due, stacks_due) = {
         let mut state = inbox.state();
         let sweep_due = state.pacing.sweep_due(now_ms);
+        let stacks_due = !state.watched_stacks.is_empty() && state.pacing.stacks_due(now_ms);
         (
             state.pacing.feed_due(now_ms),
             state.pacing.pending_checks_due(now_ms),
             sweep_due,
+            stacks_due,
         )
     };
     if feed_due {
@@ -145,6 +147,9 @@ pub(crate) async fn step_repo(inbox: &RepoInbox, now_ms: u64, tally: &mut Tally)
     }
     if checks_due {
         poll_pending_checks(inbox, now_ms, tally).await;
+    }
+    if stacks_due {
+        poll_watched_stacks(inbox, now_ms, tally).await;
     }
     if sweep_due {
         sweep_updated_pulls(inbox, now_ms, tally).await;
@@ -244,6 +249,32 @@ async fn poll_pending_checks(inbox: &RepoInbox, now_ms: u64, tally: &mut Tally) 
             Ok((_, false)) => {}
             Err(error) => log::warn!(
                 "GitHub inbox: checks {key:?} of {}/{} unread: {error:?}",
+                inbox.repo.owner,
+                inbox.repo.name
+            ),
+        }
+    }
+}
+
+/// `#pr-groups` 4/5: revalidate every watched stack with its stored ETag — GitHub's events feed
+/// carries no stack event — and announce a changed one. A `304` costs no event.
+async fn poll_watched_stacks(inbox: &RepoInbox, now_ms: u64, tally: &mut Tally) {
+    let watched: Vec<u64> = inbox.state().watched_stacks.iter().copied().collect();
+    if watched.is_empty() {
+        return;
+    }
+    inbox.state().pacing.stacks_polled(now_ms);
+    for number in watched {
+        let key = RowKey::Stack { number };
+        let _turn = inbox.take_turn(&key).await;
+        match inbox.revalidate(&key, tally).await {
+            Ok((_, true)) => inbox.state().announce_changed(&key),
+            Ok((_, false)) => {}
+            // A stack GitHub no longer has changed too: the row cannot hold a value for it, so it
+            // is invalidated — its next read answers gone, and the follower unregisters the stack.
+            Err(InboxError::NotFound) => inbox.state().invalidate(&[key], &[]),
+            Err(error) => log::warn!(
+                "GitHub inbox: stack #{number} of {}/{} unread: {error:?}",
                 inbox.repo.owner,
                 inbox.repo.name
             ),

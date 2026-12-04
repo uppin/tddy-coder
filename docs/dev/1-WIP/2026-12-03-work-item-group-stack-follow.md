@@ -57,8 +57,8 @@ their own poll list, as pending checks have. The background queue writer pattern
 - **Inbox.**
   - The stack row and its event kind.
   - `GithubInbox::stack(repo, number) -> Result<Cached<GithubStack>, InboxError>`.
-  - `GithubInbox::watch_stack(repo, number)`, which keeps the row on the stack poll list while a
-    subscriber holds the returned guard.
+  - `GithubInbox::watch_stack(repo, number, now_unix_ms)`, which keeps the row on the stack poll
+    list while a subscriber holds the returned guard, anchoring the stack cadence at `now_unix_ms`.
   - A stack poll cadence (60 s, paused below the quota floor) that revalidates watched stack rows
     with their ETag and `announce_changed`s a changed one.
 - **Diff + apply.**
@@ -219,7 +219,14 @@ _(populated during development)_
 - **Flattened with n2.** n2 and n4 are independent. n4 sits above n2 only because `gh stack` is
   linear, so n4 cannot merge before n2. n2 is wave 1 (surface-only on n1) and n4 wave 2, so the line stays non-decreasing.
 - **The poll cadence is 60 s.** The events feed's default cadence is 60 s, and stack changes are
-  rare.
+  rare. The cadence is anchored at the watch: the first revalidation runs one interval after
+  `watch_stack` is taken, not at the first step that sees the watch — the acceptance pair
+  (`a_watched_stack_is_revalidated_with_its_etag_on_the_stack_cadence`,
+  `a_changed_stack_is_announced_once_and_an_unchanged_one_never`) pins exactly that, and the red
+  phase's "revalidates at once" note was wrong. The inbox has no clock of its own — every time
+  arrives through `step(now)` — so `watch_stack(repo, number, now_unix_ms)` carries the frame's
+  now: the real clock in production, the injected frame's in tests. A last watch dropped clears
+  the cadence, so a later watch anchors fresh.
 
 ## Refactoring Needed
 

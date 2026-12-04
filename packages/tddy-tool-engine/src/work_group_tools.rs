@@ -158,6 +158,9 @@ pub(crate) fn work_group_op_of(
         WORK_GROUP_STATUS => Ok(WorkGroupOp::Status {
             group_id: required(tool_name, args.group_id.clone(), "group_id")?,
         }),
+        WORK_GROUP_SYNC_STACK => Ok(WorkGroupOp::SyncStack {
+            group_id: required(tool_name, args.group_id.clone(), "group_id")?,
+        }),
         other => Err(format!("{other} is not a work item group tool")),
     }
 }

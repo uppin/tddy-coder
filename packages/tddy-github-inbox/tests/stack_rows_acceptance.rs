@@ -165,7 +165,7 @@ async fn a_watched_stack_is_revalidated_with_its_etag_on_the_stack_cadence() {
     let inbox = GithubInbox::new(Arc::new(ReadsThrough(github.clone())));
     let _subscriber = inbox.subscribe(&repo, &[EventKind::Stack]);
     inbox.stack(&repo, 1100).await.expect("the stack reads");
-    let _watch = inbox.watch_stack(&repo, 1100);
+    let _watch = inbox.watch_stack(&repo, 1100, T0);
 
     // When — a step before the cadence is due, then one after
     inbox.step(T0).await;
@@ -190,7 +190,7 @@ async fn a_changed_stack_is_announced_once_and_an_unchanged_one_never() {
     let inbox = GithubInbox::new(Arc::new(ReadsThrough(github)));
     let mut subscriber = inbox.subscribe(&repo, &[EventKind::Stack]);
     inbox.stack(&repo, 1100).await.expect("the stack reads");
-    let _watch = inbox.watch_stack(&repo, 1100);
+    let _watch = inbox.watch_stack(&repo, 1100, T0);
 
     // When
     inbox.step(T0 + STACK_POLL_INTERVAL_MS).await;
@@ -220,7 +220,7 @@ async fn an_unwatched_stack_is_not_polled() {
     let inbox = GithubInbox::new(Arc::new(ReadsThrough(github.clone())));
     let _subscriber = inbox.subscribe(&repo, &[EventKind::Stack]);
     inbox.stack(&repo, 1100).await.expect("the stack reads");
-    drop(inbox.watch_stack(&repo, 1100));
+    drop(inbox.watch_stack(&repo, 1100, T0));
 
     // When
     inbox.step(T0 + STACK_POLL_INTERVAL_MS).await;

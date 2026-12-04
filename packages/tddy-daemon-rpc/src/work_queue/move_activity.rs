@@ -111,7 +111,7 @@ impl ActivitySink {
     }
 }
 
-async fn publish(
+pub(crate) async fn publish(
     bus: Option<&Arc<SessionNotificationBus>>,
     queue: &MovedQueue<'_>,
     item_id: &str,

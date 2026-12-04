@@ -109,10 +109,13 @@ impl WorkQueueActivities {
     }
 }
 
-/// Whether `event` wakes its queue's owner: every change except one its own agent made.
-// TODO(stack-follow): implement — a `StackFollower` change wakes no one.
+/// Whether `event` wakes its queue's owner: every change except one its own agent made and one the
+/// stack follower made — a followed stack's change is recorded and watchable, never delivered.
 pub fn wakes_owner(event: &WorkQueueEvent) -> bool {
-    !matches!(&event.actor, Actor::Agent { session_id } if session_id == &event.queue_session_id)
+    !matches!(
+        &event.actor,
+        Actor::Agent { session_id } if session_id == &event.queue_session_id
+    ) && !matches!(&event.actor, Actor::StackFollower)
 }
 
 /// The one line a change is announced as, positions 1-based as the queue's view shows them.
@@ -121,8 +124,7 @@ fn describe(event: &WorkQueueEvent) -> String {
         Actor::User { login } => login.clone(),
         Actor::Agent { session_id } => format!("session {session_id}"),
         Actor::Schedule { armed_by } => format!("a schedule {armed_by} armed"),
-        // TODO(stack-follow): implement
-        Actor::StackFollower => unimplemented!("describing the stack follower"),
+        Actor::StackFollower => "the stack follower".to_string(),
     };
     let change = match &event.change {
         WorkQueueChange::Reordered { from, to } => {
@@ -137,9 +139,29 @@ fn describe(event: &WorkQueueEvent) -> String {
         WorkQueueChange::Propagated { onto } => format!("propagated onto {onto}"),
         WorkQueueChange::Refused { action, reason } => format!("{action} was refused: {reason}"),
         WorkQueueChange::ScheduleFired { action } => format!("had its armed {action} fire"),
-        // TODO(stack-follow): implement — e.g. "followed stack #1105: +#1110 −#1103".
-        WorkQueueChange::GroupStackChanged { .. } => {
-            unimplemented!("describing a group stack change")
+        WorkQueueChange::GroupStackChanged {
+            stack_number,
+            added,
+            removed,
+            reordered,
+            gone,
+        } => {
+            let mut parts: Vec<String> = added.iter().map(|n| format!("+#{n}")).collect();
+            parts.extend(removed.iter().map(|n| format!("\u{2212}#{n}")));
+            if *reordered {
+                parts.push("reordered".to_string());
+            }
+            if *gone {
+                parts.push("gone".to_string());
+            }
+            format!(
+                "followed stack #{stack_number}: {}",
+                if parts.is_empty() {
+                    "unchanged".to_string()
+                } else {
+                    parts.join(" ")
+                }
+            )
         }
     };
     format!(

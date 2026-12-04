@@ -42,12 +42,18 @@ pub const STACK_POLL_INTERVAL_MS: u64 = 60_000;
 
 /// Keeps one stack on the inbox's stack poll list; dropping it takes the stack off.
 pub struct StackWatch {
-    _private: (),
+    inbox: Arc<repo::RepoInbox>,
+    number: u64,
 }
 
 impl Drop for StackWatch {
     fn drop(&mut self) {
-        // TODO(stack-follow): implement — take the stack off the poll list.
+        let mut state = self.inbox.state();
+        state.watched_stacks.remove(&self.number);
+        // The last watch is gone: the next one anchors a fresh cadence.
+        if state.watched_stacks.is_empty() {
+            state.pacing.stacks_unwatched();
+        }
     }
 }
 
@@ -245,9 +251,10 @@ impl GithubInbox {
             }
             feed::step_repo(&inbox, now_unix_ms, &mut tally).await;
             let state = inbox.state();
-            let due = state
-                .pacing
-                .next_due(!state.pending_check_rows().is_empty());
+            let due = state.pacing.next_due(
+                !state.pending_check_rows().is_empty(),
+                !state.watched_stacks.is_empty(),
+            );
             next_step_at = Some(next_step_at.map_or(due, |earliest| earliest.min(due)));
         }
         StepReport {
@@ -358,13 +365,21 @@ impl GithubInbox {
     }
 
     /// `#pr-groups` 4/5: keep stack `number` of `repo` on the stack poll list while the returned
-    /// guard lives. The feed revalidates every watched stack on its own cadence
-    /// ([`STACK_POLL_INTERVAL_MS`]) — GitHub's events feed carries no stack event — and announces a
+    /// guard lives. The feed revalidates every watched stack on its own cadence — the first one
+    /// [`STACK_POLL_INTERVAL_MS`] after `now_unix_ms`, the moment this watch is taken, and then
+    /// after every poll — because GitHub's events feed carries no stack event — and announces a
     /// changed one as [`EventKind::Stack`]. A `304` costs no event.
-    pub fn watch_stack(&self, repo: &RepoSlug, number: u64) -> StackWatch {
-        let _ = (repo, number);
-        // TODO(stack-follow): implement
-        StackWatch { _private: () }
+    pub fn watch_stack(&self, repo: &RepoSlug, number: u64, now_unix_ms: u64) -> StackWatch {
+        let repo_inbox = self.repo(repo);
+        {
+            let mut state = repo_inbox.state();
+            state.watched_stacks.insert(number);
+            state.pacing.stack_watched(now_unix_ms);
+        }
+        StackWatch {
+            inbox: Arc::clone(&repo_inbox),
+            number,
+        }
     }
 
     /// `branch`'s newest commits, newest first (the trunk watch's source).
