@@ -107,6 +107,7 @@ tddy-session-files = { path = "../tddy-session-files" }
 tddy-session-activity = { path = "../tddy-session-activity" }
 # `svc_automations_wiring`: the host carries this daemon's automations store (`#automations` 2/4).
 tddy-automations = { path = "../tddy-automations" }
+tddy-metrics-store = { path = "../tddy-metrics-store" }
 # The session-agent roster, the agent-status mapping, its inference from ACP frames, and the clone
 # store and mirror — `#unbundle` node 7. The daemon keeps `clone_worktree_path`, which resolves a
 # checkout through `workspace_session`, and re-exports the rest through the same four module paths.

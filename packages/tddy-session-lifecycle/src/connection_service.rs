@@ -241,6 +241,8 @@ pub struct DaemonSessionHost {
     session_watches: Option<Arc<tddy_session_activity::session_watches::SessionWatchStore>>,
     /// This host's automations (`#automations` 2/4), installed by the composition root.
     automations: Option<Arc<tddy_automations::AutomationStore>>,
+    /// This host's recorded metrics (`#bounds` 12/13), installed by the composition root.
+    metrics_store: Option<Arc<tddy_metrics_store::MetricsStore>>,
     /// This host's notification relay once it starts, shared with the exec-tool handler that
     /// starts it (`n5`): the activity service asks its follow interests whether anything wants a
     /// session's `activity` events, and the relay itself starts later, on the daemon's wiring.
@@ -587,6 +589,7 @@ mod trunk_watch_wiring_unit_tests;
 pub use svc_list_exec_tools_wiring::start_choices;
 mod roster_keepalive;
 mod svc_automations_wiring;
+mod svc_metrics_store_wiring;
 mod svc_codebase_watch_wiring;
 mod svc_coding_agents_wiring;
 mod svc_metrics_wiring;

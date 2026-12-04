@@ -2,7 +2,7 @@
 
 **Date**: 2026-12-04
 **PRD Type**: Enhancement
-**Streak**: `#bounds` 13/14 (`feature/bounds/metrics-tools`)
+**Streak**: `#bounds` 12/13 (`feature/bounds/metrics-tools`)
 
 ## Affected Features
 
@@ -19,7 +19,7 @@ Two read-only tools are offered to **orchestrator (project-home) sessions only**
   are aggregated per step by `avg` (default), `min`, `max`, `last`, or `rate` (per-second increase, for
   counters).
 
-They read the daemon's metrics store (n8) through the existing `ExecToolService` — no new RPC.
+They read the daemon's metrics store (n7) through the existing `ExecToolService` — no new RPC.
 
 ## Background
 
