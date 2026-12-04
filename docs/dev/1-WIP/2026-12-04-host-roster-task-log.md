@@ -24,6 +24,7 @@
 
 - **tddy-task**: [README.md](../../../packages/tddy-task/README.md) — `task_log`, `logged_process`, `task_store` modules; labels, retention, filtered listing
 - **tddy-service**: `proto/tasks.proto` — fields, log channel kind, two RPCs
+- **tddy-client-web**, **tddy-rust-typescript-tests**: regenerated `tasks_pb.ts`
 - **tddy-daemon-sandbox**: `src/task_service.rs` — the handler
 - **tddy-daemon**: runtime wiring of the store root (`<tddy data dir>/tasks`) and restore at start
 
@@ -210,6 +211,8 @@ than `KEPT_TASK_TTL` and turns a non-terminal status into `Failed{DAEMON_RESTART
   retention, log, finished time), `registry.rs` (`spawn_with`, filter, store, kept tasks excluded from
   the cap and the 5 min TTL — they use `KEPT_TASK_TTL`); `Cargo.toml` + `regex = "1"`.
 - **tddy-service**: `proto/tasks.proto` as above.
+- **tddy-client-web** / **tddy-rust-typescript-tests**: regenerated `tasks_pb.ts` (committed generated
+  code, `scripts/generated-code.sh` is a CI gate).
 - **tddy-daemon-sandbox**: `task_service.rs` — filters, info fields, `from_offset`, two RPCs.
 - **Existing tests** (mechanical, for the new proto fields): `..Default::default()` on 11
   `ListTasksRequest` / `WatchTaskRequest` literals in `tddy-daemon-sandbox/tests/action_{service,sandbox}_acceptance.rs`
