@@ -282,7 +282,12 @@ pub fn stack_sync_badge_text(change: &StackChange) -> String {
         .iter()
         .map(|(_, pull)| format!("+#{}", pull.number))
         .collect();
-    parts.extend(change.removed.iter().map(|number| format!("\u{2212}#{number}")));
+    parts.extend(
+        change
+            .removed
+            .iter()
+            .map(|number| format!("\u{2212}#{number}")),
+    );
     if change.reordered {
         parts.push("reordered".to_string());
     }
