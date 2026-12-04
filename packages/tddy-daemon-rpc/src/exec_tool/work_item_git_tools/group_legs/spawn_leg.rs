@@ -17,6 +17,16 @@ use tddy_work_queue::group_session::{brief_members, first_unmerged_member, group
 use super::super::git_work;
 use super::{live_holder_of, the_branchs_worktree, DaemonStackGitTools};
 
+/// What the spawn needs settled before it may start anything: the queue as the preflight read it
+/// (the brief is built from that one read), the project's trunk (the brief's bases resolve
+/// against it) and the first unmerged member's branch — the branch the session starts on, whose
+/// worktree it adopts.
+struct SpawnPreflight {
+    queue: tddy_core::changeset::WorkQueue,
+    trunk: String,
+    branch: String,
+}
+
 impl DaemonStackGitTools {
     /// `work_group_spawn_session`: start the group's one session on its first unmerged member's
     /// branch and record it as the group's session.
@@ -29,6 +39,28 @@ impl DaemonStackGitTools {
         model: Option<String>,
         prompt: Option<String>,
     ) -> Result<Value, String> {
+        let preflight = self.spawn_preflight(caller, queue_id, group_id).await?;
+        self.start_and_record(
+            caller,
+            queue_id,
+            group_id,
+            preflight,
+            session_type,
+            model,
+            prompt,
+        )
+        .await
+    }
+
+    /// Every check the spawn makes before it starts anything: the group is a group here, it has a
+    /// member left to start on, no live session of its own, and no live member session holding
+    /// the worktree the group session would adopt.
+    async fn spawn_preflight(
+        &self,
+        caller: &tddy_tool_engine::work_queue_tools::WorkQueueCaller,
+        queue_id: &str,
+        group_id: &str,
+    ) -> Result<SpawnPreflight, String> {
         let refused = |why: String| format!("work_group_spawn_session: {why}");
         let queue = self
             .store
@@ -104,7 +136,33 @@ impl DaemonStackGitTools {
                 worktree.display()
             )));
         }
-        // The caller's own type and model are the defaults, as `work_item_spawn_session` does.
+        Ok(SpawnPreflight {
+            queue,
+            trunk,
+            branch,
+        })
+    }
+
+    /// Start the session the preflight allows and record it as the group's: the brief as the
+    /// initial prompt, the caller's own type and model as the defaults (as `work_item_spawn_session`
+    /// does), the start polled to its end, the session recorded on the group item.
+    #[allow(clippy::too_many_arguments)]
+    async fn start_and_record(
+        &self,
+        caller: &tddy_tool_engine::work_queue_tools::WorkQueueCaller,
+        queue_id: &str,
+        group_id: &str,
+        preflight: SpawnPreflight,
+        session_type: Option<String>,
+        model: Option<String>,
+        prompt: Option<String>,
+    ) -> Result<Value, String> {
+        let refused = |why: String| format!("work_group_spawn_session: {why}");
+        let SpawnPreflight {
+            queue,
+            trunk,
+            branch,
+        } = preflight;
         let caller_dir = tddy_core::session_lifecycle::unified_session_dir_path(
             &self.sessions_base,
             &caller.session_id,
@@ -142,8 +200,30 @@ impl DaemonStackGitTools {
             .start_session(&caller.project_id, &caller.session_id, args)
             .await
             .map_err(|e| refused(format!("{e:#}")))?;
+        let child = self.await_the_start(caller, group_id, &handle).await?;
+        // The group records its session the field a member does, so the session is addressed by
+        // the queue and offered the group-session tools alone.
+        self.store
+            .update(&caller.project_id, queue_id, |stack| {
+                if let Some(node) = stack.nodes.iter_mut().find(|node| node.node_id == group_id) {
+                    node.session_id = Some(child.clone());
+                }
+            })
+            .map_err(|e| refused(format!("recording the session on the group: {e}")))?;
+        Ok(json!({ "session_id": child, "group_id": group_id }))
+    }
+
+    /// Poll the started handle until it names its session — at most the same 120s the node spawn
+    /// waits — or the reason it failed.
+    async fn await_the_start(
+        &self,
+        caller: &tddy_tool_engine::work_queue_tools::WorkQueueCaller,
+        group_id: &str,
+        handle: &tddy_tool_engine::start_ledger::StartHandle,
+    ) -> Result<String, String> {
+        let refused = |why: String| format!("work_group_spawn_session: {why}");
         let deadline = tokio::time::Instant::now() + Duration::from_secs(120);
-        let child = loop {
+        loop {
             let started = self
                 .group_session_start
                 .get_session_start(&caller.session_id, &handle.start_id)
@@ -151,9 +231,9 @@ impl DaemonStackGitTools {
                 .map_err(|e| refused(format!("{e:#}")))?;
             match started.state {
                 StartState::Succeeded => {
-                    break started.session_id.ok_or_else(|| {
+                    return started.session_id.ok_or_else(|| {
                         refused("the start succeeded without naming its session".to_string())
-                    })?;
+                    });
                 }
                 StartState::Failed | StartState::Cancelled => {
                     return Err(refused(format!(
@@ -173,16 +253,6 @@ impl DaemonStackGitTools {
                     tokio::time::sleep(Duration::from_millis(50)).await;
                 }
             }
-        };
-        // The group records its session the field a member does, so the session is addressed by
-        // the queue and offered the group-session tools alone.
-        self.store
-            .update(&caller.project_id, queue_id, |stack| {
-                if let Some(node) = stack.nodes.iter_mut().find(|node| node.node_id == group_id) {
-                    node.session_id = Some(child.clone());
-                }
-            })
-            .map_err(|e| refused(format!("recording the session on the group: {e}")))?;
-        Ok(json!({ "session_id": child, "group_id": group_id }))
+        }
     }
 }
