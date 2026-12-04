@@ -2230,41 +2230,49 @@ impl SessionRoomPoll {
                     return;
                 }
             };
-            // Read before the announcement, which consumes the measurement: an empty delta has to
-            // name the commit the checkout is standing on *now*, and `self.previous` is deliberately
-            // left behind when a metadata write fails.
-            let head_commit = measured.snapshot.head_commit.clone();
-
-            // Before the change check, because a *quiet* session never reaches it. The WIP ref is
-            // what a participant restores its own copy of the checkout from, and until this ran it
-            // did not exist: `announce` publishes it, and `announce` only runs when the checkout has
-            // moved. A client that attached to a session nobody is editing therefore had nothing to
-            // restore from and stayed at whatever it happened to check out — indefinitely.
-            if self.previous_wip_tree.is_empty() && !self.seed_unavailable {
-                self.seed_uncommitted_state(&measured.snapshot).await;
-            }
-
-            // A tick that measured no change still tails the activity log — it just has nothing to
-            // announce, and leaves the metadata-failure count exactly where it was. A `Read`, a
-            // `Grep`, a `Bash` that printed something: none of them move the checkout, and every one
-            // of them is a call a participant in the room is entitled to hear about. Gating the log
-            // on the checkout would make "the agent did something that changed nothing"
-            // indistinguishable from silence.
-            let mut recorded_delta_seq = None;
-            if measured.snapshot != self.previous
-                || measured.attachments != self.previous_attachments
-            {
-                let announced = self.announce(measured, failed_metadata_writes).await;
-                recorded_delta_seq = announced.delta_seq;
-                if announced.metadata_written {
-                    failed_metadata_writes = 0;
-                } else {
-                    failed_metadata_writes = failed_metadata_writes.saturating_add(1);
-                }
-            }
-            self.broadcast_new_activity(log, recorded_delta_seq, &head_commit)
+            self.finish_measured_tick(&mut failed_metadata_writes, log, measured)
                 .await;
         }
+    }
+
+    async fn finish_measured_tick(
+        &mut self,
+        failed_metadata_writes: &mut u32,
+        log: Option<Vec<AgentActivityRecord>>,
+        measured: MeasuredWorktree,
+    ) {
+        // Read before the announcement, which consumes the measurement: an empty delta has to
+        // name the commit the checkout is standing on *now*, and `self.previous` is deliberately
+        // left behind when a metadata write fails.
+        let head_commit = measured.snapshot.head_commit.clone();
+
+        // Before the change check, because a *quiet* session never reaches it. The WIP ref is
+        // what a participant restores its own copy of the checkout from, and until this ran it
+        // did not exist: `announce` publishes it, and `announce` only runs when the checkout has
+        // moved. A client that attached to a session nobody is editing therefore had nothing to
+        // restore from and stayed at whatever it happened to check out — indefinitely.
+        if self.previous_wip_tree.is_empty() && !self.seed_unavailable {
+            self.seed_uncommitted_state(&measured.snapshot).await;
+        }
+
+        // A tick that measured no change still tails the activity log — it just has nothing to
+        // announce, and leaves the metadata-failure count exactly where it was. A `Read`, a
+        // `Grep`, a `Bash` that printed something: none of them move the checkout, and every one
+        // of them is a call a participant in the room is entitled to hear about. Gating the log
+        // on the checkout would make "the agent did something that changed nothing"
+        // indistinguishable from silence.
+        let mut recorded_delta_seq = None;
+        if measured.snapshot != self.previous || measured.attachments != self.previous_attachments {
+            let announced = self.announce(measured, *failed_metadata_writes).await;
+            recorded_delta_seq = announced.delta_seq;
+            if announced.metadata_written {
+                *failed_metadata_writes = 0;
+            } else {
+                *failed_metadata_writes = failed_metadata_writes.saturating_add(1);
+            }
+        }
+        self.broadcast_new_activity(log, recorded_delta_seq, &head_commit)
+            .await;
     }
 
     /// Publish one change: **metadata first, then the events**.
