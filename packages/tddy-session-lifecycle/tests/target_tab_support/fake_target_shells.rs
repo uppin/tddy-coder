@@ -134,6 +134,7 @@ impl AStandInTarget {
 
     fn unreachable(&self) -> RemoteShellError {
         RemoteShellError::Unreachable {
+            kind: tddy_remote_shell::UnreachableKind::Transport,
             address: self.address(),
             detail: UNREACHABLE.to_string(),
         }
