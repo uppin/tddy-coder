@@ -5,6 +5,7 @@
 **Type**: Feature
 **Complexity**: 4 — more than one package (tddy-workqueue-web, tddy-session-web, tddy-storybook), a removal of an existing UI path, in-memory RPC component tests
 **Streak**: `#host-roster` 10/10 — `feature/host-roster/roster-web`
+**PR**: [#1129](https://github.com/uppin/tddy-coder/pull/1129) (draft)
 
 ## Initial Discovery
 
@@ -39,7 +40,7 @@ of a running start/stop (n2's `TaskLogView`), Add host and Remove. Work item row
 - `tddy-workqueue-web`: `HostsRosterSection` (props `{ hosts: RosterHostRowView[]; candidates:
   AddableHostView[]; onAdd; onRemove; onStart; onStop; onExtend(hostId, byMs); onCancelShutdown;
   renderTaskOutput(taskRef) }`), `HostsRosterRow`, `AddRosterHostPicker`, `RosterHostRowView`,
-  `AddableHostView`, `rosterRowViewOf(RosterHost)`; test ids `hosts-roster`,
+  `AddableHostView`, `rosterRowViewOf(RosterHost)` (in `hostsRosterView.ts`), `EXTEND_STEP_MS`; test ids `hosts-roster`,
   `hosts-roster-row-<hostId>`, `…-state`, `…-shutdown`, `…-extend-1h`, `…-extend-4h`,
   `…-cancel-shutdown`, `…-start`, `…-stop`, `…-disk`, `…-remove`, `…-task-output`,
   `hosts-roster-add`.
@@ -95,7 +96,7 @@ the top of the line and merges last.
 
 ## Scope
 
-- [ ] Stories first (7)
+- [x] Stories first (7)
 - [ ] `HostsRosterSection` / row / picker
 - [ ] `useHostRoster` + mount at the top of `SessionWorkQueueTab`
 - [ ] Live output inline for a running task
@@ -150,19 +151,23 @@ render-checked. Cypress runs unsandboxed (memory: Electron never connects in the
 - `shows an unreachable host with its reason`
 - `marks low free disk and shows its age when stale`
 - `lists only hosts not yet on the roster in the add picker`
-- `calls back to remove a row`
+- `calls back to remove a row and shows a running task's output inline`
 
 **tddy-session-web** — `packages/tddy-session-web/cypress/component/SessionWorkQueueHostsRosterAcceptance.cy.tsx`
 - `the work queue pane opens with the hosts roster above pending waits, automations and the work items`
 - `extending a host's shutdown by one hour shows the deadline the daemon answered`
 - `starting a host shows its start task's live output in the row`
-
-**tddy-workqueue-web** — `packages/tddy-workqueue-web/cypress/component/WorkItemRowNoDiskAcceptance.cy.tsx`
 - `a work item row shows no worktree disk cell`
+
+(The planned `WorkItemRowNoDiskAcceptance.cy.tsx` is folded into the pane spec above as its last case,
+`a work item row shows no worktree disk cell`, over a stats stream that has a cached size for the item.)
 
 ## Technical Debt & Production Readiness
 
 _(populated during development)_
+
+**Red-step baseline (2026-12-04):** the two specs run alone (`bun run cypress:component --spec …`, unsandboxed):
+6 section specs and 4 pane specs failing because nothing renders or mounts yet. `tsc` is not a gate here.
 
 ## Decisions & Trade-offs
 
@@ -191,10 +196,10 @@ _(populated during development)_
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` for items this change touches (Step 2b)
 - [x] Create/update PRD documentation
 - [x] Create changeset (this document)
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
-- [ ] USER REVIEW — acceptance tests
-- [ ] TDD Red — write failing unit/integration tests
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
+- [x] USER REVIEW — acceptance tests
+- [x] TDD Red — write failing unit/integration tests
 - [ ] TDD Green — implement with quality code
 - [ ] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete

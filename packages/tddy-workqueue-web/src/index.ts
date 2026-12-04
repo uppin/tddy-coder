@@ -39,3 +39,12 @@ export {
   type AutomationLastRunView,
   type AutomationsSectionProps,
 } from "./AutomationsSection";
+export { HostsRosterSection, EXTEND_STEP_MS, type HostsRosterSectionProps } from "./HostsRosterSection";
+export {
+  rosterRowViewOf,
+  type AddableHostView,
+  type RosterHostKindView,
+  type RosterHostRowView,
+  type RosterOperationsView,
+  type RosterPowerView,
+} from "./hostsRosterView";
