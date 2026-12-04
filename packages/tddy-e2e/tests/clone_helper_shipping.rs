@@ -9,7 +9,7 @@
 
 use std::path::PathBuf;
 
-use tddy_e2e::dev_script_contract::{read_repo_file, RUNTIME_BINARIES_SCRIPT};
+use tddy_e2e::dev_script_contract::{read_repo_file, shell_code_lines, RUNTIME_BINARIES_SCRIPT};
 
 const HELPER: &str = "tddy-git-clone";
 
@@ -46,11 +46,27 @@ fn release_builds_the_clone_helper() {
 
 #[test]
 fn publish_packages_the_clone_helper_into_the_deb() {
+    // Given the packaging site — since #1115 the .deb is built by scripts/package-deb.sh, which
+    // derives the shipped set from ./install's INSTALLED_BINARIES, so the helper ships exactly
+    // when install names it (`install_ships_the_clone_helper_beside_the_daemon` pins that by
+    // name) — and publish.sh, which hands its packaging to that shared script.
+    let packaging = the_script("scripts/package-deb.sh");
     let publish = the_script("publish.sh");
+
+    // Then the .deb's binary set is derived, not restated, and lands in /usr/bin
+    let packaging_code = shell_code_lines(&packaging);
     assert!(
-        publish.contains(&format!("target/release/{HELPER}"))
-            && publish.contains(&format!("/usr/bin/{HELPER}")),
-        "`./publish.sh` does not stage {HELPER} into /usr/bin"
+        packaging_code.iter().any(|line| line.contains("INSTALLED_BINARIES")),
+        "`scripts/package-deb.sh` does not read the shipped set from install's INSTALLED_BINARIES"
+    );
+    assert!(
+        packaging_code.iter().any(|line| line.contains("/usr/bin")),
+        "`scripts/package-deb.sh` does not stage the binaries into /usr/bin"
+    );
+    let publish_code = shell_code_lines(&publish);
+    assert!(
+        publish_code.iter().any(|line| line.contains("scripts/package-deb.sh")),
+        "`./publish.sh` no longer calls the shared packaging script"
     );
 }
 

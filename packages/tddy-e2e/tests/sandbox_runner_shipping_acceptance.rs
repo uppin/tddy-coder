@@ -18,6 +18,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+use tddy_e2e::dev_script_contract::shell_code_lines;
+
 /// The binary under discussion.
 const RUNNER: &str = "tddy-sandbox-runner";
 
@@ -172,22 +174,30 @@ fn the_install_script_puts_the_sandbox_runner_beside_the_daemon() {
 /// the same broken start with no local build to mask it.
 #[test]
 fn the_publish_script_packages_the_sandbox_runner_into_the_deb() {
-    // Given
+    // Given the packaging site — since #1115 the .deb is built by scripts/package-deb.sh, which
+    // derives the shipped set from ./install's INSTALLED_BINARIES (so the runner ships exactly
+    // when install names it, which `the_install_script_puts_the_sandbox_runner_beside_the_daemon`
+    // pins), verifies
+    // every binary is present before staging anything, and installs into /usr/bin — and
+    // publish.sh, which hands its packaging to that shared script.
+    let packaging = read_script("scripts/package-deb.sh");
     let publish = read_script("publish.sh");
+    let packaging_code = shell_code_lines(&packaging);
+    let publish_code = shell_code_lines(&publish);
 
-    // When — the script both *verifies* each release binary exists and *installs* it into the
-    // staging tree; a runner in only one of the two lists is still a broken package.
-    let verified = publish.contains(&format!("target/release/{RUNNER}"));
-    let staged = publish.contains(&format!("${{STAGE}}/usr/bin/{RUNNER}"));
+    // When — every part of the chain: the set is derived, not restated; a missing binary is an
+    // error naming it; the staged binary lands in the package's /usr/bin; publish.sh delegates.
+    let derives = packaging_code.iter().any(|line| line.contains("INSTALLED_BINARIES"));
+    let verifies = packaging_code.iter().any(|line| line.contains("missing input"));
+    let staged = packaging_code.iter().any(|line| line.contains("/usr/bin"));
+    let delegates = publish_code.iter().any(|line| line.contains("scripts/package-deb.sh"));
 
     // Then
     assert!(
-        verified,
-        "`publish.sh` must verify target/release/{RUNNER} is present before packaging"
-    );
-    assert!(
-        staged,
-        "`publish.sh` must install {RUNNER} into the package's /usr/bin: every sandboxed session \
-         spawns it, and the .deb is how a host without a checkout gets the stack"
+        derives && verifies && staged && delegates,
+        "the .deb packaging must ship {RUNNER}: every sandboxed session spawns it, and the .deb \
+         is how a host without a checkout gets the stack — package-deb.sh must derive the set \
+         from install's INSTALLED_BINARIES, verify every binary before staging, install into \
+         /usr/bin, and publish.sh must call it"
     );
 }

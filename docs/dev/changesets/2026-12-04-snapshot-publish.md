@@ -32,7 +32,12 @@ just built and tested in release.
   packaging half (staging, control, conffiles, postinst/prerm, `dpkg-deb`), reading the shipped
   binary set from `install`'s `INSTALLED_BINARIES` — publish.sh's two hard-coded lists are gone,
   which closes that row of the shipped-binary-set TODO entry. `publish.sh` keeps its interface,
-  its build, the per-package signing and the upload.
+  its build, the per-package signing and the upload. The three e2e tests that pinned the old
+  lists by name (`askpass_helper_shipping`, `clone_helper_shipping`,
+  `sandbox_runner_shipping_acceptance`) now pin the packaging site itself: `package-deb.sh`
+  derives the set from `INSTALLED_BINARIES`, verifies every binary before staging, installs into
+  `/usr/bin`, and `publish.sh` calls it — the helper's name-pin stays on `install`, which the
+  suites' sibling tests already carry.
 - **The publisher is serialised and idempotent.** `.github/workflows/snapshot.yml` runs on
   `workflow_run` of CI and Web (completed, master) and by dispatch (`dry_run`, default true —
   computes everything and uploads nothing). Concurrency group `snapshot-release`,
