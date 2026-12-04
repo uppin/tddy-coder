@@ -55,14 +55,18 @@ pub trait SessionListing: Send + Sync {
 /// session, and is live in `live_sessions`. A stopped holder holds nothing: its checkout is free
 /// until it runs again. When several sessions match, the first live one is reported — one holder
 /// is enough to refuse a second, and which of them is named does not change the answer.
+///
+/// `fs` is the filesystem port this crate reaches disk through: both sides of the comparison are
+/// canonicalized through it.
 pub fn primary_checkout_holder(
+    fs: &dyn tddy_fs::Fs,
     projects: &[tddy_projects::project_storage::ProjectData],
     live_sessions: &LiveSessions,
     listing: &dyn SessionListing,
     path: &Path,
 ) -> Option<SessionClaim> {
     let is_a_primary_checkout = projects.iter().any(|project| {
-        std::fs::canonicalize(&project.main_repo_path)
+        fs.canonicalize(Path::new(&project.main_repo_path))
             .ok()
             .is_some_and(|primary| primary == path)
     });
@@ -75,7 +79,7 @@ pub fn primary_checkout_holder(
             && session
                 .repo_path
                 .as_ref()
-                .and_then(|repo_path| std::fs::canonicalize(repo_path).ok())
+                .and_then(|repo_path| fs.canonicalize(repo_path).ok())
                 .is_some_and(|recorded| recorded == path)
     })
 }
@@ -152,6 +156,7 @@ mod tests {
 
         // When
         let holder = primary_checkout_holder(
+            &tddy_fs::DiskFs,
             &projects,
             &LiveSessions::of(["the-holder"]),
             &sessions,
@@ -175,6 +180,7 @@ mod tests {
 
         // When
         let holder = primary_checkout_holder(
+            &tddy_fs::DiskFs,
             &projects,
             &LiveSessions::of(["the-holder"]),
             &sessions,
@@ -194,7 +200,7 @@ mod tests {
 
         // When
         let holder =
-            primary_checkout_holder(&projects, &LiveSessions::none(), &sessions, dir.path());
+            primary_checkout_holder(&tddy_fs::DiskFs, &projects, &LiveSessions::none(), &sessions, dir.path());
 
         // Then
         assert_eq!(holder, None);
@@ -209,6 +215,7 @@ mod tests {
 
         // When
         let holder = primary_checkout_holder(
+            &tddy_fs::DiskFs,
             &projects,
             &LiveSessions::of(["the-shell"]),
             &sessions,
@@ -230,6 +237,7 @@ mod tests {
 
         // When
         let holder = primary_checkout_holder(
+            &tddy_fs::DiskFs,
             &projects,
             &LiveSessions::of(["on-its-own-worktree"]),
             &sessions,
@@ -253,6 +261,7 @@ mod tests {
 
         // When
         let holder = primary_checkout_holder(
+            &tddy_fs::DiskFs,
             &projects,
             &LiveSessions::of(["the-holder"]),
             &sessions,

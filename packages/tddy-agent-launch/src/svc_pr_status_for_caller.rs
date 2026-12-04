@@ -384,11 +384,13 @@ impl LaunchSessions {
         let cuts_on_this_host = req.target.is_none() && req.ssh_config_host.trim().is_empty();
         let tddy_data_dir = self.tddy_data_dir.clone();
         let os_user = os_user.to_string();
+        let fs = Arc::clone(&self.fs);
         let held_by = service_util::spawn_blocking_with_timeout(
             self.config.spawn_worker_request_timeout(),
             "StartSession: the primary checkout a start would work in, and who holds it",
             move || {
                 let Some(held) = the_primary_checkout_of(
+                    &*fs,
                     &tddy_data_dir,
                     &os_user,
                     &repo_path,
@@ -405,7 +407,7 @@ impl LaunchSessions {
                 let listing = TheSessionsOnDisk { sessions_base };
                 Ok(
                     tddy_worktree_service::primary_checkout_claim::primary_checkout_holder(
-                        &projects, &live, &listing, &held,
+                        &*fs, &projects, &live, &listing, &held,
                     )
                     .map(|holder| (held, holder)),
                 )
@@ -431,6 +433,7 @@ impl LaunchSessions {
 /// reuses, which for the branch a primary checkout is on is the checkout itself. `None` for a
 /// start that works somewhere else.
 fn the_primary_checkout_of(
+    fs: &dyn tddy_fs::Fs,
     tddy_data_dir: &Path,
     os_user: &str,
     repo_path: &str,
@@ -440,7 +443,7 @@ fn the_primary_checkout_of(
     cuts_on_this_host: bool,
 ) -> Option<PathBuf> {
     if !repo_path.is_empty() {
-        return std::fs::canonicalize(repo_path).ok();
+        return fs.canonicalize(Path::new(repo_path)).ok();
     }
     if intent != "work_on_selected_branch"
         || selected_branch.is_empty()
@@ -456,8 +459,8 @@ fn the_primary_checkout_of(
         &repo_root,
         tddy_core::local_branch_name(selected_branch),
     )?;
-    let primary = std::fs::canonicalize(&project.main_repo_path).ok()?;
-    let reused = std::fs::canonicalize(reused).ok()?;
+    let primary = fs.canonicalize(Path::new(&project.main_repo_path)).ok()?;
+    let reused = fs.canonicalize(&reused).ok()?;
     (reused == primary).then_some(reused)
 }
 
