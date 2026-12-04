@@ -1212,6 +1212,207 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
+  # The Linux desktop app (#snapshot 4/4). Release runs only, like the packaging jobs above — but
+  # unlike them it builds OUTSIDE the nix shell on the runner's stock Ubuntu 22.04, the changeset's
+  # decided build environment (option A): the app links WebKitGTK/GTK, and a binary linked against
+  # nix's WebKitGTK would make the .deb depend on the host's libwebkit2gtk-4.1-0 matching nix's ABI
+  # and have the AppImage bundle nix-store libraries beside the host glibc. With apt's
+  # libwebkit2gtk-4.1-dev the .deb depends on the distro's own 4.1 package, the AppImage bundles a
+  # coherent Ubuntu 22.04 stack, and the glibc floor is 22.04's 2.35. rustup's stable is the dev
+  # shell's toolchain (flake.nix pins rust-bin.stable.latest). `tauri build --bundles
+  # deb,appimage` is the same call `./release --desktop --installers` makes; the publisher
+  # (scripts/snapshot-release.ts's DESKTOP_CHECKS) requires these checks beside the packaging ones.
+  snapshot-desktop-x86_64:
+    name: Snapshot desktop (x86_64-unknown-linux-gnu)
+    needs: gate
+    if: needs.gate.outputs.build == 'true' && needs.gate.outputs.profile == 'release'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 150
+    permissions:
+      contents: read
+      actions: read # the bundle it embeds is the Web workflow's artifact, another run's
+    env:
+      TRIPLE: x86_64-unknown-linux-gnu
+      DEB_ARCH: amd64
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Reclaim runner disk
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
+                      /usr/local/share/boost "${AGENT_TOOLSDIRECTORY:-/opt/hostedtoolcache}"
+          df -h /
+
+      # Tauri's documented Linux build prerequisites: the WebKitGTK 4.1 API the app links and the
+      # GTK stack it draws with. apt's packages, not nix's — option A, see the job comment above.
+      - name: Install the WebKitGTK build stack
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libwebkit2gtk-4.1-dev build-essential curl wget file \
+            libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      # LiveKit's prebuilt libwebrtc from the Actions cache (webrtc-sys reads LK_CUSTOM_WEBRTC).
+      - uses: ./.github/actions/webrtc-prebuilt
+
+      - uses: oven-sh/setup-bun@v2
+
+      # The app embeds the web bundle at build time — tauri.conf.json's frontendDist reads
+      # packages/tddy-web/dist — and one coherent commit per snapshot is the contract: the
+      # dashboard inside the desktop app is the same bundle the publisher ships as
+      # tddy-web-snapshot.tar.gz, so it is downloaded from the Web workflow's run of this same
+      # commit rather than rebuilt here (which is what the packaging jobs above do for the .deb's
+      # copy). CI and Web start together on a master push, so the run is awaited — the artifact
+      # only exists once that run has uploaded it, and a red Web run fails here instead of
+      # publishing a desktop app whose embedded dashboard was never green.
+      - name: Wait for the Web run and download its bundle
+        id: web-dist
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for _ in $(seq 1 60); do
+            run_id="$(gh run list --workflow Web --commit "$GITHUB_SHA" --limit 1 \
+                        --json databaseId --jq '.[0].databaseId // empty')"
+            [ -n "$run_id" ] && break
+            sleep 30
+          done
+          if [ -z "${run_id:-}" ]; then
+            echo "::error::no Web run for $GITHUB_SHA — the desktop app embeds its tddy-web-dist bundle"
+            exit 1
+          fi
+          gh run watch "$run_id" --exit-status --interval 30
+          echo "run_id=$run_id" >> "$GITHUB_OUTPUT"
+
+      - name: Download the web bundle
+        uses: actions/download-artifact@v7
+        with:
+          name: tddy-web-dist
+          run-id: ${{ steps.web-dist.outputs.run_id }}
+          github-token: ${{ github.token }}
+          path: packages/tddy-web/dist
+
+      - name: bun install
+        env:
+          CYPRESS_INSTALL_BINARY: "0" # nothing here launches a browser
+        run: bun install --frozen-lockfile
+
+      # AppImage's tooling cannot mount a FUSE loopback on a runner, so it extracts and runs
+      # instead. The bundles land under target/release/bundle and are renamed to the snapshot's
+      # stable names — asset names never contain the commit.
+      - name: tauri build (deb + AppImage)
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: "1"
+        run: |
+          set -euo pipefail
+          bun run desktop:build --bundles deb,appimage
+          deb="$(ls target/release/bundle/deb/*.deb)"
+          appimage="$(ls target/release/bundle/appimage/*.AppImage)"
+          appimage_arch="${TRIPLE%%-*}"
+          mv "$deb" "tddy-desktop-snapshot-${DEB_ARCH}.deb"
+          mv "$appimage" "tddy-desktop-snapshot-${appimage_arch}.AppImage"
+
+      - name: Upload the desktop bundles
+        uses: actions/upload-artifact@v7
+        with:
+          name: tddy-desktop-snapshot-x86_64-unknown-linux-gnu
+          path: |
+            tddy-desktop-snapshot-${{ env.DEB_ARCH }}.deb
+            tddy-desktop-snapshot-x86_64.AppImage
+          if-no-files-found: error
+          retention-days: 1
+
+  snapshot-desktop-aarch64:
+    name: Snapshot desktop (aarch64-unknown-linux-gnu)
+    needs: gate
+    if: needs.gate.outputs.build == 'true' && needs.gate.outputs.profile == 'release'
+    # Native arm64, like rust-build-arm64: the bundles are the arm64 ports of the same two assets.
+    runs-on: ubuntu-22.04-arm
+    timeout-minutes: 150
+    permissions:
+      contents: read
+      actions: read # the bundle it embeds is the Web workflow's artifact, another run's
+    env:
+      TRIPLE: aarch64-unknown-linux-gnu
+      DEB_ARCH: arm64
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Reclaim runner disk
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
+                      /usr/local/share/boost "${AGENT_TOOLSDIRECTORY:-/opt/hostedtoolcache}"
+          df -h /
+
+      - name: Install the WebKitGTK build stack
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libwebkit2gtk-4.1-dev build-essential curl wget file \
+            libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: ./.github/actions/webrtc-prebuilt
+
+      - uses: oven-sh/setup-bun@v2
+
+      - name: Wait for the Web run and download its bundle
+        id: web-dist
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for _ in $(seq 1 60); do
+            run_id="$(gh run list --workflow Web --commit "$GITHUB_SHA" --limit 1 \
+                        --json databaseId --jq '.[0].databaseId // empty')"
+            [ -n "$run_id" ] && break
+            sleep 30
+          done
+          if [ -z "${run_id:-}" ]; then
+            echo "::error::no Web run for $GITHUB_SHA — the desktop app embeds its tddy-web-dist bundle"
+            exit 1
+          fi
+          gh run watch "$run_id" --exit-status --interval 30
+          echo "run_id=$run_id" >> "$GITHUB_OUTPUT"
+
+      - name: Download the web bundle
+        uses: actions/download-artifact@v7
+        with:
+          name: tddy-web-dist
+          run-id: ${{ steps.web-dist.outputs.run_id }}
+          github-token: ${{ github.token }}
+          path: packages/tddy-web/dist
+
+      - name: bun install
+        env:
+          CYPRESS_INSTALL_BINARY: "0" # nothing here launches a browser
+        run: bun install --frozen-lockfile
+
+      - name: tauri build (deb + AppImage)
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: "1"
+        run: |
+          set -euo pipefail
+          bun run desktop:build --bundles deb,appimage
+          deb="$(ls target/release/bundle/deb/*.deb)"
+          appimage="$(ls target/release/bundle/appimage/*.AppImage)"
+          appimage_arch="${TRIPLE%%-*}"
+          mv "$deb" "tddy-desktop-snapshot-${DEB_ARCH}.deb"
+          mv "$appimage" "tddy-desktop-snapshot-${appimage_arch}.AppImage"
+
+      - name: Upload the desktop bundles
+        uses: actions/upload-artifact@v7
+        with:
+          name: tddy-desktop-snapshot-aarch64-unknown-linux-gnu
+          path: |
+            tddy-desktop-snapshot-${{ env.DEB_ARCH }}.deb
+            tddy-desktop-snapshot-aarch64.AppImage
+          if-no-files-found: error
+          retention-days: 1
+
   # Check-less debug compile jobs that keep the caches pull requests restore warm while master
   # itself builds and tests release. They write the same keys master's release jobs used to write
   # — `build`, `build-arm64`, `test-shard-<i>` — and run no test. They exist only on release runs:
