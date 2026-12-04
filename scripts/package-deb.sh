@@ -75,7 +75,7 @@ fi
 
 stage="$(mktemp -d "${out%.deb}.stage.XXXXXX")"
 trap 'rm -rf "$stage"' EXIT
-mkdir -p \
+mkdir -p "$(dirname "$out")" \
   "$stage/DEBIAN" \
   "$stage/usr/bin" \
   "$stage/usr/share/tddy/web" \

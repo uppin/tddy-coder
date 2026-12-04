@@ -166,7 +166,7 @@ jobs:
           cp snapshot/tddy-snapshot-x86_64-unknown-linux-gnu/tddy-snapshot-amd64.deb assets/
           cp snapshot/tddy-snapshot-aarch64-unknown-linux-gnu/tddy-snapshot-aarch64-unknown-linux-gnu.tar.gz assets/
           cp snapshot/tddy-snapshot-aarch64-unknown-linux-gnu/tddy-snapshot-arm64.deb assets/
-          tar -czf assets/tddy-web-snapshot.tar.gz -C web-dist/tddy-web-dist .
+          tar -czf assets/tddy-web-snapshot.tar.gz -C web-dist .
           (
             cd assets && sha256sum \
               tddy-snapshot-x86_64-unknown-linux-gnu.tar.gz \

@@ -12,6 +12,8 @@
  * Plan: docs/dev/1-WIP/2026-12-04-snapshot-publish.md (#snapshot 3/4)
  */
 
+import { readFileSync } from "node:fs";
+
 export type Platform = { triple: string; debArch: string };
 
 /** The Linux targets CI builds release binaries for. */
@@ -302,28 +304,25 @@ function runNotes(argv: string[]): void {
     throw new Error("notes: needs --sha, --built-at-seconds, --glibc-floor, --run-url and --sums");
   }
   // The SHA256SUMS the publisher just wrote, parsed back into (name, sha256) pairs.
-  const checksums = Bun.file(sumsFile)
-    .text()
-    .then((text) =>
-      text
-        .split("\n")
-        .filter((line) => line.trim() !== "")
-        .map((line) => {
-          const [sha256, name] = line.split(/ {2}/);
-          if (sha256 === undefined || name === undefined) {
-            throw new Error(`notes: not a sha256sum line: ${JSON.stringify(line)}`);
-          }
-          return { name, sha256 };
-        }),
-    );
-  const notes = renderReleaseNotes({
-    sha,
-    builtAt: new Date(Number(builtAtSeconds) * 1000),
-    glibcFloor,
-    runUrl,
-    checksums: await checksums,
-  });
-  console.log(notes);
+  const checksums = readFileSync(sumsFile, "utf8")
+    .split("\n")
+    .filter((line) => line.trim() !== "")
+    .map((line) => {
+      const [sha256, name] = line.split(/ {2}/);
+      if (sha256 === undefined || name === undefined) {
+        throw new Error(`notes: not a sha256sum line: ${JSON.stringify(line)}`);
+      }
+      return { name, sha256 };
+    });
+  console.log(
+    renderReleaseNotes({
+      sha,
+      builtAt: new Date(Number(builtAtSeconds) * 1000),
+      glibcFloor,
+      runUrl,
+      checksums,
+    }),
+  );
 }
 
 if (import.meta.main) {

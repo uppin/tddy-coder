@@ -1068,6 +1068,8 @@ jobs:
       # this same commit — the Web workflow's bundle is the publisher's separate
       # tddy-web-snapshot.tar.gz, and a CI job cannot wait on another workflow.
       - name: Build the .deb
+        env:
+          CYPRESS_INSTALL_BINARY: "0" # nothing here launches a browser
         run: |
           set -euo pipefail
           ./dev bun install --frozen-lockfile
@@ -1086,7 +1088,7 @@ jobs:
       - name: Upload the platform snapshot
         uses: actions/upload-artifact@v7
         with:
-          name: tddy-snapshot-${{ env.TRIPLE }}
+          name: tddy-snapshot-x86_64-unknown-linux-gnu
           path: |
             tddy-snapshot-${{ env.TRIPLE }}.tar.gz
             tddy-snapshot-${{ env.DEB_ARCH }}.deb
@@ -1182,6 +1184,8 @@ jobs:
           tar -czf "tddy-snapshot-${TRIPLE}.tar.gz" -C release-set .
 
       - name: Build the .deb
+        env:
+          CYPRESS_INSTALL_BINARY: "0" # nothing here launches a browser
         run: |
           set -euo pipefail
           ./dev bun install --frozen-lockfile
@@ -1200,7 +1204,7 @@ jobs:
       - name: Upload the platform snapshot
         uses: actions/upload-artifact@v7
         with:
-          name: tddy-snapshot-${{ env.TRIPLE }}
+          name: tddy-snapshot-aarch64-unknown-linux-gnu
           path: |
             tddy-snapshot-${{ env.TRIPLE }}.tar.gz
             tddy-snapshot-${{ env.DEB_ARCH }}.deb
