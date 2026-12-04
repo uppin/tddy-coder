@@ -115,19 +115,19 @@ See the PRD. In short:
 
 ## Scope
 
-- [ ] Proto: `StartSessionRequest.home_directory` (53 — master's #1103 took 52 for
+- [x] Proto: `StartSessionRequest.home_directory` (53 — master's #1103 took 52 for
       `forward_ssh_agent`); fix the stale `session_role` comment (43);
       regenerate the TS bindings
-- [ ] Daemon: a `workspace` start honours `target` (cut on the target, recorded, removed on delete)
-- [ ] Daemon: a `workspace` start honours `repo_path` (adopted as-is, never removed; project optional)
-- [ ] Daemon: a `workspace` start honours `home_directory` (the OS user's or the target user's home;
+- [x] Daemon: a `workspace` start honours `target` (cut on the target, recorded, removed on delete)
+- [x] Daemon: a `workspace` start honours `repo_path` (adopted as-is, never removed; project optional)
+- [x] Daemon: a `workspace` start honours `home_directory` (the OS user's or the target user's home;
       project optional; exclusive with `repo_path`, branch fields and other session types)
-- [ ] Daemon: the primary-checkout claim on `repo_path` and on `work_on_selected_branch` reuse
-- [ ] Web: `modelRoster.ts` and per-kind request builders
-- [ ] Web: `NewSessionModal` (dialog, kind picker with last-used memory, the four kinds' fields,
+- [x] Daemon: the primary-checkout claim on `repo_path` and on `work_on_selected_branch` reuse
+- [x] Web: `modelRoster.ts` and per-kind request builders
+- [x] Web: `NewSessionModal` (dialog, kind picker with last-used memory, the four kinds' fields,
       Shell tab follow-up, refusal text, More options)
-- [ ] Web: the drawer mounts the modal; `/sessions/new` takes the More-options pre-fill
-- [ ] Storybook: one story per kind, plus loading, no agents, error, refused and kind disabled
+- [x] Web: the drawer mounts the modal; `/sessions/new` takes the More-options pre-fill
+- [x] Storybook: one story per kind, plus loading, no agents, error, refused and kind disabled
 - [x] TODOs filed: daemon-side model roster, the forward-agent toggle, home-worktree reuse, claim on resume
 
 ## Technical Changes
@@ -262,14 +262,14 @@ See the PRD. In short:
 
 ## Implementation Milestones
 
-- [ ] Proto field + regenerated bindings compile (`cargo build -p tddy-service`, TS gen)
-- [ ] Workspace placement arms green (`./test -p tddy-session-lifecycle -- workspace_session_placement`)
-- [ ] Workspace on a target green (`./test -p tddy-session-lifecycle -- workspace_session_on_a_target`)
-- [ ] Primary-checkout claim green (`./test -p tddy-session-lifecycle -- primary_checkout_claim`)
-- [ ] Roster + request builders green (`bun test` in `tddy-session-create-web`)
-- [ ] Modal component specs green (single specs, unsandboxed)
-- [ ] Drawer wiring + More options green
-- [ ] Stories render (`bun test src/storiesRender.test.tsx` in `tddy-storybook`)
+- [x] Proto field + regenerated bindings compile (`cargo build -p tddy-service`, TS gen)
+- [x] Workspace placement arms green (`./test -p tddy-session-lifecycle -- workspace_session_placement`)
+- [x] Workspace on a target green (`./test -p tddy-session-lifecycle -- workspace_session_on_a_target`)
+- [x] Primary-checkout claim green (`./test -p tddy-session-lifecycle -- primary_checkout_claim`)
+- [x] Roster + request builders green (`bun test` in `tddy-session-create-web`)
+- [ ] Modal component specs green (single specs, unsandboxed) — no Xvfb on this host; CI runs them
+- [x] Drawer wiring + More options green
+- [x] Stories render (`bun test src/storiesRender.test.tsx` in `tddy-storybook`)
 
 ## Testing Plan
 
@@ -427,6 +427,37 @@ The verified red run on 2026-12-03 was scoped to the files listed.
 | `SessionMainPaneCreateInitialValues` (Cypress) | 0/1 | The form opens on Tool with a blank branch: `SessionMainPane` does not forward `createInitialValues` |
 | `bun test` (3 unit files) | 0/31 | Each stub throws `TODO(n34)` |
 ### From @validate-changes (Change Validation)
+
+Ran 2026-12-04 on the rebased branch (base `origin/master`, `home_directory` renumbered 52 → 53 in
+the rebase because #1103 took field 52 for `forward_ssh_agent`; the regenerated bindings and the
+PRD/changeset references updated with it).
+
+- **Diff scope**: `origin/master...HEAD` is n34-only — docs, proto + regenerated bindings, the
+  contract commit's failing tests, and the two green commits. No unrelated files.
+- **Daemon half** (`tddy-agent-launch`, `tddy-session-split`, `tddy-worktree-service`): built,
+  clippy `-D warnings` clean, `cargo fmt` clean; the three new suites green in their scoped runs —
+  `workspace_session_placement_acceptance` 8/8 (in-process), `remote_target_session_acceptance`
+  workspace subset 4/4 (serial SSH stand-in; full suite rerun 46/46), `primary_checkout_claim_acceptance`
+  4/4 (serial, live tmux agent — both refusals plus both guards). Regression sweep over the
+  workspace/session start/deletion/seed/roster suites: all passed. The claim check is one named
+  call (`refuse_a_held_primary_checkout`) beside `owned_branch_conflict`; the workspace arms live in
+  the two new modules the DURING prerequisites named; `remote_worktree_through` is `pub(crate)`,
+  reused, not copied.
+- **Web half** (`tddy-session-create-web`, `tddy-session-web`, `tddy-storybook`): `bun test src` in
+  `tddy-session-create-web` 121/121 (the 31 new unit tests among them); `tsc --noEmit` clean in
+  `src/` for all three packages (the remaining spec-fixture errors are the known
+  2026-11-07 TODO, unchanged); the storybook render test renders every story (19 files) including
+  the 10 new `NewSessionModal` stories.
+- **Not run locally**: the Cypress component specs (30) — this host has no Xvfb; CI runs
+  `cypress:component:ci`. No workspace-wide build or test ran (AGENTS.md § Verification); the
+  worktree's `target/` was deleted mid-run on the 25 G disk rule and not rebuilt.
+- **Issues found and fixed during validation**: `index.ts` had dropped the `ProjectSettingsPane`
+  export in the rewrite (restored); the new storybook fixture's `projectRows` did not typecheck
+  (built with `create(ProjectEntrySchema, …)`).
+- **Risk assessment**: no `TODO(n34)` stubs remain; no new dependencies; no fallbacks; no
+  stdout/stderr in TUI paths; `SessionMainPane.tsx` took exactly the one forwarded prop. The
+  orchestrator kind reuses `buildOrchestratorComposerRequest`, so the orchestrator wire contract is
+  unchanged.
 ### From @validate-tests (Test Quality)
 ### From @prod-ready (Production Readiness)
 ### From @analyze-clean-code (Code Quality)
@@ -449,9 +480,9 @@ The verified red run on 2026-12-03 was scoped to the files listed.
 - [x] Run acceptance tests (verify they fail)
 - [x] USER REVIEW — acceptance tests (approved 2026-12-03)
 - [x] TDD Red — write failing unit/integration tests
-- [ ] TDD Green — implement with quality code
-- [ ] Update documentation with progress
-- [ ] Repeat Red→Green→Update cycle until feature complete
+- [x] TDD Green — implement with quality code
+- [x] Update documentation with progress
+- [x] Repeat Red→Green→Update cycle until feature complete
 - [ ] Run the touched packages' tests (`./test -p {package}` per package) — verify 100% pass
 - [ ] Validate changes (/validate-changes)
 - [ ] Refactor issues from change validation
