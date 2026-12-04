@@ -104,6 +104,9 @@ pub enum ChannelKind {
     Combined,
     /// PTY byte stream label (actual PTY control lives in daemon PtyRegistry).
     Pty,
+    /// The task's line log, read with `ReadTaskOutput` / `GrepTaskOutput` and followed with
+    /// `WatchTask.from_offset`; the lines themselves live on the task's `TaskLog`.
+    Log,
 }
 
 /// Bounded broadcast capacity for task channel output.
@@ -337,6 +340,28 @@ impl TaskHandle {
         kind: String,
         channels: Vec<Arc<TaskChannel>>,
     ) -> (Arc<Self>, watch::Receiver<TaskStatus>) {
+        Self::with_spec(
+            id,
+            session_id,
+            kind,
+            channels,
+            TaskLabels::default(),
+            Retention::Default,
+            None,
+        )
+    }
+
+    /// A handle carrying everything [`TaskSpec`] asked for: labels, retention and an optional
+    /// line log.
+    pub(crate) fn with_spec(
+        id: TaskId,
+        session_id: String,
+        kind: String,
+        channels: Vec<Arc<TaskChannel>>,
+        labels: TaskLabels,
+        retention: Retention,
+        log: Option<Arc<TaskLog>>,
+    ) -> (Arc<Self>, watch::Receiver<TaskStatus>) {
         let created_unix_ms = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .map(|d| d.as_millis() as u64)
@@ -353,9 +378,9 @@ impl TaskHandle {
             cancel: CancellationToken::new(),
             pid_slot: Arc::new(Mutex::new(Vec::new())),
             result_json: Arc::new(Mutex::new(None)),
-            labels: TaskLabels::default(),
-            retention: Retention::Default,
-            log: None,
+            labels,
+            retention,
+            log,
             finished_unix_ms: Arc::new(Mutex::new(None)),
         });
         (handle, status_rx)
@@ -379,6 +404,15 @@ impl TaskHandle {
     /// When the task reached its terminal status.
     pub fn finished_unix_ms(&self) -> Option<u64> {
         *self.finished_unix_ms.lock().unwrap()
+    }
+
+    /// Pre-seed the finish time of a task restored from the store, before its terminal status is
+    /// set — so its retention counts from when it actually finished, not from the restore.
+    pub(crate) fn seed_finished_unix_ms(&self, unix_ms: u64) {
+        let mut finished = self.finished_unix_ms.lock().unwrap();
+        if finished.is_none() {
+            *finished = Some(unix_ms);
+        }
     }
 
     /// Current status snapshot.
@@ -419,6 +453,16 @@ impl TaskHandle {
         if !s.is_terminal() {
             *s = status.clone();
             let _ = self.status_tx.send(status);
+            drop(s);
+            let mut finished = self.finished_unix_ms.lock().unwrap();
+            if finished.is_none() {
+                *finished = Some(
+                    SystemTime::now()
+                        .duration_since(UNIX_EPOCH)
+                        .map(|d| d.as_millis() as u64)
+                        .unwrap_or(0),
+                );
+            }
         }
     }
 }

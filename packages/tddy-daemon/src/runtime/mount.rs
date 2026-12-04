@@ -123,6 +123,11 @@ impl BuildContext {
             handles.codebase_watcher = Some(Arc::clone(&shared.codebase_connections));
         }
         let hosted = self.install_session_host(connection_impl);
+        // The kept tasks of the last run outlive the restart: restore them (and their logs) from
+        // the store before anything serves — a restored task is failed when it never finished.
+        hosted.task_registry.restore_kept().await.map_err(|error| {
+            anyhow::anyhow!("restoring kept tasks from the task store: {error}")
+        })?;
         // The host owns the GitHub inbox the session inspector's PR tab reads through; the worktree
         // service is built before it, so the source is attached now.
         served

@@ -6,14 +6,20 @@ use std::time::Duration;
 
 use tokio::sync::{broadcast, watch, RwLock};
 
-use crate::task::{TaskBody, TaskContext, TaskHandle, TaskId, TaskSpec, TaskStatus};
-use crate::task_log::TaskLogError;
-use crate::task_store::TaskStore;
+use crate::task::{
+    ChannelKind, Retention, TaskBody, TaskChannel, TaskContext, TaskHandle, TaskId, TaskSpec,
+    TaskStatus,
+};
+use crate::task_log::{TaskLog, TaskLogError, DEFAULT_LOG_CAP_BYTES};
+use crate::task_store::{kept_task_record, TaskStore, DAEMON_RESTARTED, KEPT_TASK_TTL};
 
 /// Maximum number of terminal tasks retained before evicting oldest-first.
 const TERMINAL_TASK_CAP: usize = 200;
 /// TTL for terminal tasks before they are automatically evicted.
 const TERMINAL_TASK_TTL: Duration = Duration::from_secs(5 * 60);
+
+/// The channel id of a task's line log.
+const LOG_CHANNEL_ID: &str = "log";
 
 /// A task's lifecycle state, without its payload — what `TaskFilter::states` matches on.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -64,6 +70,7 @@ impl std::fmt::Debug for TaskRegistryEvent {
 pub struct TaskRegistry {
     tasks: Arc<RwLock<HashMap<TaskId, Arc<TaskHandle>>>>,
     task_events: Arc<broadcast::Sender<TaskRegistryEvent>>,
+    store: Option<Arc<TaskStore>>,
 }
 
 impl Default for TaskRegistry {
@@ -79,30 +86,142 @@ impl TaskRegistry {
         Self {
             tasks: Arc::new(RwLock::new(HashMap::new())),
             task_events: Arc::new(tx),
+            store: None,
         }
     }
 
     /// Write kept tasks to `store` and restore them from it (`restore_kept`).
-    pub fn with_store(self, store: Arc<TaskStore>) -> Self {
-        let _ = store;
-        todo!("TODO(task-log): implement")
+    pub fn with_store(mut self, store: Arc<TaskStore>) -> Self {
+        self.store = Some(store);
+        self
     }
 
     /// Spawn `body` with labels, retention and an optional line log, and register it.
+    ///
+    /// A kept task's record is written to the store right away — one still running at a restart
+    /// must be restorable — and rewritten just before its terminal status is published.
     pub async fn spawn_with<B: TaskBody>(&self, body: B, spec: TaskSpec) -> Arc<TaskHandle> {
-        let _ = (body, spec);
-        todo!("TODO(task-log): implement")
+        let id = TaskId::new();
+        let log = self.build_log(&id, &spec);
+        let mut channels = spec.channels.clone();
+        if log.is_some() {
+            channels.push(TaskChannel::output_only(
+                LOG_CHANNEL_ID,
+                "line log",
+                ChannelKind::Log,
+            ));
+        }
+        let (handle, status_rx) = TaskHandle::with_spec(
+            id,
+            spec.session_id.clone(),
+            spec.kind.clone(),
+            channels,
+            spec.labels.clone(),
+            spec.retention,
+            log,
+        );
+        if spec.retention == Retention::Kept {
+            if let Some(store) = &self.store {
+                let record = kept_task_record(&handle, &handle.status());
+                if let Err(error) = store.save_task(&record) {
+                    log::error!(
+                        target: "tddy_task::registry",
+                        "task {} not persisted: {error}",
+                        handle.id
+                    );
+                }
+            }
+        }
+        self.register_and_launch(handle, status_rx, body).await
+    }
+
+    /// The task's line log, when `spec` asks for one: mirrored to the store for a kept task,
+    /// in memory otherwise.
+    fn build_log(&self, id: &TaskId, spec: &TaskSpec) -> Option<Arc<TaskLog>> {
+        if !spec.with_log {
+            return None;
+        }
+        if spec.retention == Retention::Kept {
+            if let Some(store) = &self.store {
+                // A brand-new task id never has a stored log yet; a failure here means the store's
+                // file system is broken, which the kept-task write would surface too.
+                // TODO(task-log): surface the failure instead of degrading to memory once
+                // `spawn_with` can answer an error (its signature is pinned by the spec).
+                return match TaskLog::persisted(
+                    store.fs(),
+                    store.log_path(id),
+                    DEFAULT_LOG_CAP_BYTES,
+                ) {
+                    Ok(log) => Some(Arc::new(log)),
+                    Err(error) => {
+                        log::error!(
+                            target: "tddy_task::registry",
+                            "task {id} log not persisted: {error}"
+                        );
+                        Some(Arc::new(TaskLog::in_memory(DEFAULT_LOG_CAP_BYTES)))
+                    }
+                };
+            }
+        }
+        Some(Arc::new(TaskLog::in_memory(DEFAULT_LOG_CAP_BYTES)))
     }
 
     /// The registered tasks `filter` matches, oldest first.
     pub async fn list_matching(&self, filter: &TaskFilter) -> Vec<Arc<TaskHandle>> {
-        let _ = filter;
-        todo!("TODO(task-log): implement")
+        let mut matched: Vec<Arc<TaskHandle>> = self
+            .tasks
+            .read()
+            .await
+            .values()
+            .filter(|handle| filter_matches(filter, handle))
+            .cloned()
+            .collect();
+        matched.sort_by(|a, b| {
+            a.created_unix_ms
+                .cmp(&b.created_unix_ms)
+                .then_with(|| a.id.0.cmp(&b.id.0))
+        });
+        matched
     }
 
     /// Register the kept tasks found in the store as finished tasks; answers how many.
     pub async fn restore_kept(&self) -> Result<usize, TaskLogError> {
-        todo!("TODO(task-log): implement")
+        let store = self
+            .store
+            .clone()
+            .ok_or_else(|| TaskLogError::Io("the registry has no task store".to_string()))?;
+        let now_ms = crate::task_log::now_unix_ms();
+        let mut restored = 0usize;
+        for record in store.list_tasks()? {
+            let finished_ms = record.finished_unix_ms.unwrap_or(now_ms);
+            if now_ms.saturating_sub(finished_ms) >= KEPT_TASK_TTL.as_millis() as u64 {
+                store.drop_task(&record.task_id)?;
+                continue;
+            }
+            let log = Arc::new(TaskLog::persisted(
+                store.fs(),
+                store.log_path(&record.task_id),
+                DEFAULT_LOG_CAP_BYTES,
+            )?);
+            let channel = TaskChannel::output_only(LOG_CHANNEL_ID, "line log", ChannelKind::Log);
+            let (handle, status_rx) = TaskHandle::with_spec(
+                record.task_id.clone(),
+                record.session_id.clone(),
+                record.kind.clone(),
+                vec![channel],
+                record.labels.clone(),
+                Retention::Kept,
+                Some(log),
+            );
+            if let Some(finished_ms) = record.finished_unix_ms {
+                handle.seed_finished_unix_ms(finished_ms);
+            }
+            handle.set_running();
+            handle.set_terminal(restored_status(&record.status));
+            self.register_terminal(handle, status_rx).await;
+            restored += 1;
+        }
+        Ok(restored)
     }
 
     /// Register a task handle that was created externally.
@@ -153,6 +272,17 @@ impl TaskRegistry {
     ) -> Arc<TaskHandle> {
         let id = TaskId::new();
         let (handle, status_rx) = TaskHandle::new(id, session_id.into(), kind.into(), channels);
+        self.register_and_launch(handle, status_rx, body).await
+    }
+
+    /// Insert `handle`, run `body`, and monitor the exit for retention. The handle is inserted
+    /// **before** the body starts, so a racing `WatchTask` never misses the registration.
+    async fn register_and_launch<B: TaskBody>(
+        &self,
+        handle: Arc<TaskHandle>,
+        status_rx: watch::Receiver<TaskStatus>,
+        body: B,
+    ) -> Arc<TaskHandle> {
         self.tasks
             .write()
             .await
@@ -161,16 +291,33 @@ impl TaskRegistry {
             .task_events
             .send(TaskRegistryEvent::Added(Arc::clone(&handle)));
 
-        // Spawn the body and the exit-monitor.
         let handle_for_body = Arc::clone(&handle);
         let handle_for_monitor = Arc::clone(&handle);
         let registry_for_monitor = self.clone();
         let event_tx = Arc::clone(&self.task_events);
+        let store = self.store.clone();
+
+        // The task is launched — it is Running from here on, deterministically, so a caller that
+        // immediately lists tasks sees it as one.
+        handle.set_running();
 
         tokio::spawn(async move {
-            handle_for_body.set_running();
             let ctx = TaskContext::new(Arc::clone(&handle_for_body));
             let terminal = Box::new(body).run(ctx).await;
+            // The record is written before the terminal status is published, so a reader that
+            // observes the task terminal can restore it from the store.
+            if handle_for_body.retention() == Retention::Kept {
+                if let Some(store) = &store {
+                    let record = kept_task_record(&handle_for_body, &terminal);
+                    if let Err(error) = store.save_task(&record) {
+                        log::error!(
+                            target: "tddy_task::registry",
+                            "task {} not persisted: {error}",
+                            handle_for_body.id
+                        );
+                    }
+                }
+            }
             handle_for_body.set_terminal(terminal);
         });
 
@@ -251,14 +398,14 @@ impl TaskRegistry {
         true
     }
 
-    /// Evict the oldest terminal tasks beyond the cap.
+    /// Evict the oldest terminal tasks beyond the cap. Kept tasks live outside the cap.
     async fn evict_over_cap(&self) {
         let evicted = {
             let mut tasks = self.tasks.write().await;
             // Collect terminal task IDs with their creation timestamps.
             let mut terminal: Vec<(u64, TaskId)> = tasks
                 .values()
-                .filter(|h| h.status().is_terminal())
+                .filter(|h| h.status().is_terminal() && h.retention() != Retention::Kept)
                 .map(|h| (h.created_unix_ms, h.id.clone()))
                 .collect();
             if terminal.len() <= TERMINAL_TASK_CAP {
@@ -301,7 +448,8 @@ impl TaskRegistry {
 }
 
 /// Monitors a task's status watch and, once terminal:
-/// 1. Applies the TTL retention timer.
+/// 1. Applies the TTL retention timer (5 minutes by default; 24 hours after the finish time for
+///    kept tasks, which also live outside the cap).
 /// 2. Evicts the task (and over-cap siblings) after the TTL expires.
 async fn exit_monitor(
     handle: Arc<TaskHandle>,
@@ -323,12 +471,73 @@ async fn exit_monitor(
     // Emit a final Updated for the terminal status.
     let _ = event_tx.send(TaskRegistryEvent::Updated(Arc::clone(&handle)));
 
+    if handle.retention() == Retention::Kept {
+        // Kept tasks are evicted KEPT_TASK_TTL after they finished — for a task restored from the
+        // store, that time is already in the past.
+        let finished_ms = handle
+            .finished_unix_ms()
+            .unwrap_or_else(crate::task_log::now_unix_ms);
+        let elapsed_ms = crate::task_log::now_unix_ms().saturating_sub(finished_ms);
+        let remaining = KEPT_TASK_TTL.saturating_sub(Duration::from_millis(elapsed_ms));
+        tokio::time::sleep(remaining).await;
+        registry.remove(&handle.id).await;
+        return;
+    }
+
     // Trigger cap eviction immediately on completion (a new terminal task may push us over).
     registry.evict_over_cap().await;
 
     // Wait the TTL, then remove.
     tokio::time::sleep(TERMINAL_TASK_TTL).await;
     registry.remove(&handle.id).await;
+}
+
+/// Which tasks `filter` accepts.
+fn filter_matches(filter: &TaskFilter, handle: &TaskHandle) -> bool {
+    if let Some(kind_prefix) = &filter.kind_prefix {
+        if !handle.kind.starts_with(kind_prefix) {
+            return false;
+        }
+    }
+    if let Some(host) = &filter.host {
+        if handle.labels().get(crate::task::LABEL_HOST) != Some(host.as_str()) {
+            return false;
+        }
+    }
+    if let Some(session_id) = &filter.session_id {
+        if handle.session_id != *session_id {
+            return false;
+        }
+    }
+    if !filter.states.is_empty() {
+        let state = task_state_of(&handle.status());
+        if !filter.states.contains(&state) {
+            return false;
+        }
+    }
+    true
+}
+
+/// The lifecycle state of a status, what `TaskFilter::states` matches on.
+fn task_state_of(status: &TaskStatus) -> TaskState {
+    match status {
+        TaskStatus::Pending => TaskState::Pending,
+        TaskStatus::Running => TaskState::Running,
+        TaskStatus::Completed { .. } => TaskState::Completed,
+        TaskStatus::Failed { .. } => TaskState::Failed,
+        TaskStatus::Cancelled => TaskState::Cancelled,
+    }
+}
+
+/// The status a restored task registers with: what the store recorded, or `daemon restarted` when
+/// its registry stopped before the task finished.
+fn restored_status(stored: &TaskStatus) -> TaskStatus {
+    match stored {
+        TaskStatus::Pending | TaskStatus::Running => TaskStatus::Failed {
+            message: DAEMON_RESTARTED.to_string(),
+        },
+        terminal => terminal.clone(),
+    }
 }
 
 /// Safety-net escalation: if the task body does not report terminal within the grace period

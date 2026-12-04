@@ -6,11 +6,13 @@ use tddy_rpc::{Request, Response, Status};
 use tddy_service::proto::tasks::{
     task_list_event, CancelTaskRequest, CancelTaskResponse, GetTaskRequest, GetTaskResponse,
     GrepTaskOutputRequest, GrepTaskOutputResponse, ListTasksRequest, ListTasksResponse,
-    ReadTaskOutputRequest, ReadTaskOutputResponse, SendInputRequest, SendInputResponse,
-    TaskChannelInfo, TaskInfo, TaskListEvent, TaskOutputEvent, TaskService, TaskStatusProto,
-    WatchTaskListRequest, WatchTaskRequest,
+    LogStreamProto, ReadTaskOutputRequest, ReadTaskOutputResponse, SendInputRequest,
+    SendInputResponse, TaskChannelInfo, TaskGrepMatch, TaskInfo, TaskListEvent, TaskLogLine,
+    TaskOutputEvent, TaskService, TaskStatusProto, WatchTaskListRequest, WatchTaskRequest,
 };
-use tddy_task::TaskRegistry;
+use tddy_task::{
+    LogLine, LogStream, Retention, TaskFilter, TaskId, TaskRegistry, TaskState, MAX_READ_LINES,
+};
 use tokio_stream::wrappers::ReceiverStream;
 
 /// Implementation of the `tasks.TaskService` RPC service.
@@ -65,6 +67,34 @@ fn task_status_to_proto(status: &tddy_task::TaskStatus) -> i32 {
     }
 }
 
+fn task_state_from_proto(value: i32) -> Option<TaskState> {
+    match TaskStatusProto::try_from(value).ok()? {
+        TaskStatusProto::TaskStatusPending => Some(TaskState::Pending),
+        TaskStatusProto::TaskStatusRunning => Some(TaskState::Running),
+        TaskStatusProto::TaskStatusCompleted => Some(TaskState::Completed),
+        TaskStatusProto::TaskStatusFailed => Some(TaskState::Failed),
+        TaskStatusProto::TaskStatusCancelled => Some(TaskState::Cancelled),
+        _ => None,
+    }
+}
+
+fn log_stream_to_proto(stream: LogStream) -> i32 {
+    match stream {
+        LogStream::Stdout => LogStreamProto::LogStreamStdout as i32,
+        LogStream::Stderr => LogStreamProto::LogStreamStderr as i32,
+        LogStream::Info => LogStreamProto::LogStreamInfo as i32,
+    }
+}
+
+fn log_line_to_proto(line: &LogLine) -> TaskLogLine {
+    TaskLogLine {
+        offset: line.offset,
+        unix_ms: line.unix_ms,
+        stream: log_stream_to_proto(line.stream),
+        text: line.text.clone(),
+    }
+}
+
 fn handle_to_proto(handle: &tddy_task::TaskHandle) -> TaskInfo {
     let status = handle.status();
     let exit_code = match &status {
@@ -86,6 +116,7 @@ fn handle_to_proto(handle: &tddy_task::TaskHandle) -> TaskInfo {
                 tddy_task::ChannelKind::Stderr => 2,
                 tddy_task::ChannelKind::Combined => 3,
                 tddy_task::ChannelKind::Pty => 4,
+                tddy_task::ChannelKind::Log => 5,
             },
             accepts_input: ch.accepts_input(),
         })
@@ -96,6 +127,12 @@ fn handle_to_proto(handle: &tddy_task::TaskHandle) -> TaskInfo {
         .unwrap()
         .clone()
         .unwrap_or_default();
+    let labels = handle
+        .labels()
+        .0
+        .iter()
+        .map(|(key, value)| (key.clone(), value.clone()))
+        .collect();
     TaskInfo {
         task_id: handle.id.0.clone(),
         kind: handle.kind.clone(),
@@ -105,8 +142,11 @@ fn handle_to_proto(handle: &tddy_task::TaskHandle) -> TaskInfo {
         created_unix_ms: handle.created_unix_ms,
         channels,
         result_json,
-        // TODO(task-log): session_id, labels, finished_unix_ms, log_next_offset, kept.
-        ..Default::default()
+        session_id: handle.session_id.clone(),
+        labels,
+        finished_unix_ms: handle.finished_unix_ms().unwrap_or(0),
+        log_next_offset: handle.log().map(|log| log.next_offset()).unwrap_or(0),
+        kept: handle.retention() == Retention::Kept,
     }
 }
 
@@ -127,6 +167,108 @@ fn registry_event_to_list_event(event: tddy_task::TaskRegistryEvent) -> TaskList
     }
 }
 
+/// A request field that matches every task when left empty.
+fn non_empty(field: String) -> Option<String> {
+    if field.is_empty() {
+        None
+    } else {
+        Some(field)
+    }
+}
+
+/// Follow a task's line log: replay the window `from_offset` asks for as `is_replay` log-line
+/// events, then every live line, then the final status event as the byte path emits it.
+///
+/// The broadcast is subscribed before the replay is read, so no live line is missed; a line that
+/// arrives while the replay is being sent (already inside it) is filtered by offset.
+async fn follow_log(
+    handle: std::sync::Arc<tddy_task::TaskHandle>,
+    log: std::sync::Arc<tddy_task::TaskLog>,
+    channel_id: String,
+    from_offset: Option<u64>,
+    tx: tokio::sync::mpsc::Sender<Result<TaskOutputEvent, Status>>,
+) {
+    let mut live_rx = log.subscribe();
+    // Subscribe to status changes before the follow loop so a terminal transition that fires
+    // while live_rx.recv() is blocking unblocks the select immediately.
+    let mut status_rx = handle.status_watch();
+    let page = log.read(from_offset.unwrap_or(0), MAX_READ_LINES);
+    for line in &page.lines {
+        let event = TaskOutputEvent {
+            channel_id: channel_id.clone(),
+            data: vec![],
+            is_replay: true,
+            status: 0,
+            log_line: Some(log_line_to_proto(line)),
+        };
+        if tx.send(Ok(event)).await.is_err() {
+            return;
+        }
+    }
+    let mut next_offset = page.next_offset;
+
+    loop {
+        let status = handle.status();
+        if status.is_terminal() {
+            send_final_status(&tx, &channel_id, &status).await;
+            return;
+        }
+        tokio::select! {
+            received = live_rx.recv() => {
+                match received {
+                    Ok(line) => {
+                        if line.offset < next_offset {
+                            // Already answered in the replay.
+                            continue;
+                        }
+                        next_offset = line.offset + 1;
+                        let event = TaskOutputEvent {
+                            channel_id: channel_id.clone(),
+                            data: vec![],
+                            is_replay: false,
+                            status: 0,
+                            log_line: Some(log_line_to_proto(&line)),
+                        };
+                        if tx.send(Ok(event)).await.is_err() {
+                            return;
+                        }
+                    }
+                    Err(tokio::sync::broadcast::error::RecvError::Lagged(n)) => {
+                        log::warn!(
+                            "WatchTask: lagged by {n} log lines on channel {channel_id}"
+                        );
+                    }
+                    Err(tokio::sync::broadcast::error::RecvError::Closed) => {
+                        // The log is gone (its task evicted) — answer the last status and finish.
+                        let terminal_status = handle.status();
+                        send_final_status(&tx, &channel_id, &terminal_status).await;
+                        return;
+                    }
+                }
+            }
+            _ = status_rx.changed() => {
+                // Status changed — loop back to check is_terminal() at the top.
+            }
+        }
+    }
+}
+
+async fn send_final_status(
+    tx: &tokio::sync::mpsc::Sender<Result<TaskOutputEvent, Status>>,
+    channel_id: &str,
+    status: &tddy_task::TaskStatus,
+) {
+    let _ = tx
+        .send(Ok(TaskOutputEvent {
+            channel_id: channel_id.to_string(),
+            data: vec![],
+            is_replay: false,
+            status: task_status_to_proto(status),
+            log_line: None,
+        }))
+        .await;
+}
+
 #[async_trait]
 impl TaskService for TaskServiceImpl {
     type WatchTaskStream = ReceiverStream<Result<TaskOutputEvent, Status>>;
@@ -139,7 +281,17 @@ impl TaskService for TaskServiceImpl {
         let req = request.into_inner();
         let _user = self.authenticate(&req.session_token)?;
         // TODO(green): filter by session_id once per-session scoping is implemented.
-        let tasks = self.registry.list().await;
+        let filter = TaskFilter {
+            kind_prefix: non_empty(req.kind_prefix.clone()),
+            host: non_empty(req.host.clone()),
+            session_id: non_empty(req.session_id.clone()),
+            states: req
+                .states
+                .iter()
+                .filter_map(|state| task_state_from_proto(*state))
+                .collect(),
+        };
+        let tasks = self.registry.list_matching(&filter).await;
         let infos = tasks.iter().map(|h| handle_to_proto(h)).collect();
         Ok(Response::new(ListTasksResponse { tasks: infos }))
     }
@@ -192,8 +344,24 @@ impl TaskService for TaskServiceImpl {
 
         let (tx, rx) = tokio::sync::mpsc::channel(256);
         let channel_id = channel.channel_id.clone();
+        let log = if channel.kind == tddy_task::ChannelKind::Log {
+            Some(
+                handle
+                    .log()
+                    .ok_or_else(|| Status::failed_precondition("the task has no line log"))?,
+            )
+        } else {
+            None
+        };
+        let from_offset = req.from_offset;
 
         tokio::spawn(async move {
+            if let Some(log) = log {
+                // A log channel has no byte capture: replay log lines, then follow live ones.
+                follow_log(handle, log, channel_id, from_offset, tx).await;
+                return;
+            }
+
             // Subscribe FIRST so we don't miss any live bytes.
             let mut live_rx = channel.subscribe();
             // Subscribe to status changes before the live-stream loop so a terminal transition
@@ -306,18 +474,81 @@ impl TaskService for TaskServiceImpl {
         &self,
         request: Request<ReadTaskOutputRequest>,
     ) -> Result<Response<ReadTaskOutputResponse>, Status> {
-        let _ = request;
-        // TODO(task-log): implement
-        Err(Status::unimplemented("ReadTaskOutput"))
+        let req = request.into_inner();
+        let _user = self.authenticate(&req.session_token)?;
+        if !req.daemon_instance_id.is_empty() {
+            return Err(Status::failed_precondition(
+                "ReadTaskOutput does not support remote daemon_instance_id in this version",
+            ));
+        }
+        let task_id = TaskId(req.task_id);
+        let handle = self
+            .registry
+            .get(&task_id)
+            .await
+            .ok_or_else(|| Status::not_found("task not found"))?;
+        let log = handle
+            .log()
+            .ok_or_else(|| Status::failed_precondition("task has no line log"))?;
+        // With `from_offset`: up to `limit` lines forward from there. Without: the last `tail`.
+        let page = match req.from_offset {
+            Some(from_offset) => log.read(from_offset, req.limit as usize),
+            None => log.tail(req.tail as usize),
+        };
+        Ok(Response::new(ReadTaskOutputResponse {
+            task: Some(handle_to_proto(&handle)),
+            lines: page.lines.iter().map(log_line_to_proto).collect(),
+            first_offset: page.first_offset,
+            next_offset: page.next_offset,
+            truncated_before: page.truncated_before,
+        }))
     }
 
     async fn grep_task_output(
         &self,
         request: Request<GrepTaskOutputRequest>,
     ) -> Result<Response<GrepTaskOutputResponse>, Status> {
-        let _ = request;
-        // TODO(task-log): implement
-        Err(Status::unimplemented("GrepTaskOutput"))
+        let req = request.into_inner();
+        let _user = self.authenticate(&req.session_token)?;
+        if !req.daemon_instance_id.is_empty() {
+            return Err(Status::failed_precondition(
+                "GrepTaskOutput does not support remote daemon_instance_id in this version",
+            ));
+        }
+        let task_id = TaskId(req.task_id);
+        let handle = self
+            .registry
+            .get(&task_id)
+            .await
+            .ok_or_else(|| Status::not_found("task not found"))?;
+        let log = handle
+            .log()
+            .ok_or_else(|| Status::failed_precondition("task has no line log"))?;
+        let query = tddy_task::GrepQuery {
+            pattern: req.pattern.clone(),
+            case_insensitive: req.case_insensitive,
+            context_lines: req.context_lines,
+            max_matches: req.max_matches,
+        };
+        let result = log.grep(&query).map_err(|error| match error {
+            tddy_task::TaskLogError::InvalidPattern(_) => {
+                Status::invalid_argument(error.to_string())
+            }
+            other => Status::internal(other.to_string()),
+        })?;
+        let matches = result
+            .matches
+            .iter()
+            .map(|grep_match| TaskGrepMatch {
+                line: Some(log_line_to_proto(&grep_match.line)),
+                before: grep_match.before.iter().map(log_line_to_proto).collect(),
+                after: grep_match.after.iter().map(log_line_to_proto).collect(),
+            })
+            .collect();
+        Ok(Response::new(GrepTaskOutputResponse {
+            matches,
+            truncated: result.truncated,
+        }))
     }
 
     async fn send_input(

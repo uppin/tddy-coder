@@ -10,6 +10,7 @@
 pub mod capture_recording;
 pub mod child_exit;
 pub mod idle;
+mod json_wire;
 pub mod logged_process;
 pub mod registry;
 mod screen_dump;
@@ -29,7 +30,7 @@ pub use task::{
 };
 pub use task_log::{
     GrepMatch, GrepQuery, GrepResult, LogLine, LogPage, LogStream, TaskLog, TaskLogError,
-    DEFAULT_LOG_CAP_BYTES,
+    DEFAULT_LOG_CAP_BYTES, MAX_GREP_CONTEXT, MAX_GREP_MATCHES, MAX_READ_LINES,
 };
 pub use task_store::{TaskStore, DAEMON_RESTARTED, KEPT_TASK_TTL};
 pub use terminal_capture::{
