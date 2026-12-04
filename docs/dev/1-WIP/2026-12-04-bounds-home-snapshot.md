@@ -85,9 +85,9 @@ The streak's real dependency edges (behaviour needs marked `⇒`):
 
 ## Scope
 
-- [ ] Probe
-- [ ] Measurement + poll stop
-- [ ] Seed give-up
+- [x] Probe
+- [x] Measurement + poll stop
+- [x] Seed give-up
 
 ## Technical Changes
 
@@ -145,8 +145,8 @@ Do **not**: change `snapshot_worktree_within` (tddy-worktree-service), `GetWorkt
 
 ## Implementation Milestones
 
-- [ ] Probe + unit tests
-- [ ] Poll handling + acceptance tests
+- [x] Probe + unit tests
+- [x] Poll handling + acceptance tests
 
 ## Testing Plan
 
@@ -194,7 +194,16 @@ _(none yet)_
 
 ### /validate-changes
 
-_(not run)_
+2026-12-04 (Phase A, on `99ceba861`): no gaps. Leak check clean — `origin/master..HEAD` holds only
+this PR's three commits; standalone per `## Placement` (base `master`), so no stack gate applies.
+Every Scope item has code behind it (`checkout_probe.rs` probe; `LocalCheckout::measure`,
+`open_staged`, `SessionRoomPoll::run`, `seed_uncommitted_state` in `session_room.rs`); `## Boundaries`
+respected (no change to `snapshot_worktree_within`, `GetWorktreeSnapshot`, or the `Gone` arm). Both
+`Measurement` match sites handle `NotARepository`; no `TODO(home-snapshot)` remains in `src/`.
+Scoped gate: `./test -p tddy-daemon-livekit` — 16 suites, 0 failed; clippy `--no-deps --all-targets
+-D warnings` and `cargo fmt --check` clean. One info note: `probe_checkout` returns `Repository` on a
+non-`NotFound` metadata error, preserving the pre-change "let git decide" behaviour for a checkout
+whose `.git` cannot be stat'ed.
 
 ### /validate-tests
 
@@ -222,10 +231,10 @@ _(not run)_
 - [x] Run acceptance tests (verify they fail)
 - [x] USER REVIEW — acceptance tests
 - [x] TDD Red — write failing unit/integration tests
-- [ ] TDD Green — implement with quality code
-- [ ] Update documentation with progress
-- [ ] Repeat Red→Green→Update cycle until feature complete
-- [ ] Run the touched packages' tests (`./test -p tddy-daemon-livekit`) — verify 100% pass
+- [x] TDD Green — implement with quality code
+- [x] Update documentation with progress
+- [x] Repeat Red→Green→Update cycle until feature complete
+- [x] Run the touched packages' tests (`./test -p tddy-daemon-livekit`) — verify 100% pass
 - [ ] Validate changes (/validate-changes)
 - [ ] Refactor issues from change validation
 - [ ] USER REVIEW — development complete
