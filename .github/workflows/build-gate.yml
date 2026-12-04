@@ -55,7 +55,7 @@ jobs:
           # ones that then skip the build. The script is the unit-tested decision
           # (scripts/ci-profile.test.ts); it already prints the `profile=<value>` line $GITHUB_OUTPUT
           # wants, so its output is appended verbatim — re-emitting it here (`profile=$profile`)
-          # would double the prefix, and every `target/${{ … }}` consumer would join
+          # would double the prefix, and every `target/<profile>` consumer would join
           # `target/profile=debug`.
           profile_line=$(bash scripts/ci-profile.sh)
           echo "$profile_line" >> "$GITHUB_OUTPUT"
