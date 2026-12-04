@@ -116,11 +116,19 @@ jobs:
   #
   # An archive of every test target is tens of GB and does not fit a runner (ENOSPC while archiving
   # 983 binaries), so only the e2e targets — about a tenth — are archived.
+  #
+  # The cargo profile is the build gate's decision (needs.gate.outputs.profile: `debug` | `release`,
+  # also the target/ subdirectory): PRs and #forcebuild dispatches build and test debug, a push to
+  # or a dispatch on master builds and tests release — see docs/dev/guides/ci.md § Master builds
+  # release. A release run keeps no cargo cache at all (restore or save); the check-less
+  # `Cache feed` jobs at the bottom write the debug caches pull requests restore.
   rust-test-build:
     name: Rust e2e test archive
     needs: gate
     if: needs.gate.outputs.build == 'true'
     runs-on: ubuntu-latest
+    env:
+      PROFILE: ${{ needs.gate.outputs.profile }}
     # Independent of `Rust build` and of `Rust tests`: it needs no fixture binary to compile, so all
     # three compile side by side and the e2e shards wait for the slower of this and `Rust build`.
     #
@@ -154,8 +162,10 @@ jobs:
 
       # Reads the cache `Rust tests shard 1` writes (`test-shard-1`): the third-party dependency
       # graph, common to every shard. It never saves — each shard is the one writer of its own key,
-      # and two writers on one key would race.
+      # and two writers on one key would race. Debug runs only: a release run keeps no cargo cache
+      # (see the profile comment at the top of the jobs).
       - uses: Swatinem/rust-cache@v2
+        if: ${{ needs.gate.outputs.profile == 'debug' }}
         with:
           shared-key: test-shard-1
           save-if: false
@@ -172,10 +182,11 @@ jobs:
         id: archive
         run: |
           args="$(cat e2e-archive-args.txt)"
+          if [ "$PROFILE" = release ]; then profile_flags="--cargo-profile release"; else profile_flags=""; fi
           echo "::group::disk before the build"; df -h /; echo "::endgroup::"
           start=$(date +%s)
           # shellcheck disable=SC2086 # word-splitting the derived -p/--test list is the point
-          ./dev cargo nextest archive $args --locked --archive-file nextest-archive.tar.zst
+          ./dev cargo nextest archive $args --locked $profile_flags --archive-file nextest-archive.tar.zst
           seconds=$(( $(date +%s) - start ))
           echo "::group::disk after the build and the archive"; df -h /; du -sh target; echo "::endgroup::"
           echo "seconds=$seconds" >> "$GITHUB_OUTPUT"
@@ -222,6 +233,8 @@ jobs:
     name: Rust tests shard ${{ matrix.shard }}/${{ strategy.job-total }}
     runs-on: ubuntu-latest
     needs: rust-build
+    env:
+      PROFILE: ${{ needs.gate.outputs.profile }}
     strategy:
       fail-fast: false # a red shard must not hide the others' results
       matrix:
@@ -253,9 +266,12 @@ jobs:
       - uses: ./.github/actions/webrtc-prebuilt
 
       - uses: Swatinem/rust-cache@v2
+        if: ${{ needs.gate.outputs.profile == 'debug' }}
         with:
-          # The only writer of this shard's key. `test-shard-1` is also what the e2e archive job
-          # restores (read-only); see the comment on the job.
+          # The only writer of this shard's key — debug runs only: on master the check-less
+          # `Cache feed (test shard i/3)` job writes this key instead, and a release run keeps no
+          # cargo cache. `test-shard-1` is also what the e2e archive job restores (read-only); see
+          # the comment on the job.
           shared-key: test-shard-${{ matrix.shard }}
           save-if: ${{ github.ref == 'refs/heads/master' }}
 
@@ -269,13 +285,17 @@ jobs:
           name: rust-fixture-bins
           path: fixture-bins
 
-      - name: Install fixture binaries into target/debug
-        # Artifacts are zipped without permissions, so everything arrives 0644.
+      - name: Install fixture binaries into target/${{ needs.gate.outputs.profile }}
+        # Artifacts are zipped without permissions, so everything arrives 0644. The directory is
+        # the profile's own — the test targets nextest builds and these fixtures must sit in the
+        # same one for the profile-aware lookup (tddy_workspace_bins, TDDY_WORKSPACE_BIN_DIR) to
+        # find both.
         run: |
+          fixture_dir="target/${{ needs.gate.outputs.profile }}"
           find fixture-bins -type f -exec chmod +x {} +
-          mkdir -p target/debug/examples
-          find fixture-bins -maxdepth 1 -type f -exec cp -p {} target/debug/ \;
-          find fixture-bins/examples -maxdepth 1 -type f -exec cp -p {} target/debug/examples/ \;
+          mkdir -p "$fixture_dir/examples"
+          find fixture-bins -maxdepth 1 -type f -exec cp -p {} "$fixture_dir/" \;
+          find fixture-bins/examples -maxdepth 1 -type f -exec cp -p {} "$fixture_dir/examples/" \;
 
       # A sliding window over the workspace: batches of packages, each built, run, and its test
       # binaries deleted before the next. `cargo nextest run --workspace` builds all ~1,070 test
@@ -294,8 +314,9 @@ jobs:
         run: |
           e2e="$(cat .config/rust-e2e.filterset)"
           livekit="$(cat .config/rust-livekit-e2e.filterset)"
+          if [ "$PROFILE" = release ]; then profile_flags="--cargo-profile release"; else profile_flags=""; fi
           ./dev bun scripts/nextest-windowed.ts --batches 2 \
-            --shard "${{ matrix.shard }}/${{ strategy.job-total }}" -- --profile ci --locked -E "not (($e2e) or ($livekit))"
+            --shard "${{ matrix.shard }}/${{ strategy.job-total }}" -- $profile_flags --profile ci --locked -E "not (($e2e) or ($livekit))"
 
       - name: Disk after the tests
         if: always()
@@ -400,12 +421,13 @@ jobs:
           name: rust-fixture-bins
           path: fixture-bins
 
-      - name: Install fixture binaries into target/debug
+      - name: Install fixture binaries into target/${{ needs.gate.outputs.profile }}
         run: |
+          fixture_dir="target/${{ needs.gate.outputs.profile }}"
           find fixture-bins -type f -exec chmod +x {} +
-          mkdir -p target/debug/examples
-          find fixture-bins -maxdepth 1 -type f -exec cp -p {} target/debug/ \;
-          find fixture-bins/examples -maxdepth 1 -type f -exec cp -p {} target/debug/examples/ \;
+          mkdir -p "$fixture_dir/examples"
+          find fixture-bins -maxdepth 1 -type f -exec cp -p {} "$fixture_dir/" \;
+          find fixture-bins/examples -maxdepth 1 -type f -exec cp -p {} "$fixture_dir/examples/" \;
 
       - name: Fetch the nextest archive
         uses: actions/download-artifact@v7
@@ -553,6 +575,8 @@ jobs:
     needs: gate
     if: needs.gate.outputs.build == 'true'
     runs-on: ubuntu-latest
+    env:
+      PROFILE: ${{ needs.gate.outputs.profile }}
     timeout-minutes: 150
     steps:
       - uses: actions/checkout@v7
@@ -577,16 +601,21 @@ jobs:
       # LiveKit's prebuilt libwebrtc from the Actions cache (webrtc-sys reads LK_CUSTOM_WEBRTC).
       - uses: ./.github/actions/webrtc-prebuilt
 
-      # Read-only restore of the shared dependency graph, as the e2e archive job does.
+      # Read-only restore of the shared dependency graph, as the e2e archive job does. Debug runs
+      # only, like every cargo cache in a profile-bearing job.
       - uses: Swatinem/rust-cache@v2
+        if: ${{ needs.gate.outputs.profile == 'debug' }}
         with:
           shared-key: test-shard-1
           save-if: false
 
       # One suite (`terminal_service_livekit`) spawns the real `tddy-coder` binary by path from
-      # target/debug; nextest builds only test targets, so the binary is built explicitly here.
+      # the profile's target directory; nextest builds only test targets, so the binary is built
+      # explicitly here.
       - name: Build the tddy-coder fixture binary
-        run: ./dev cargo build -p tddy-coder-cli --locked
+        run: |
+          if [ "$PROFILE" = release ]; then profile_flags="--release"; else profile_flags=""; fi
+          ./dev cargo build $profile_flags -p tddy-coder-cli --locked
 
       # One shared pinned server for the whole leg (see docs/dev/guides/ci.md); the script exports
       # LIVEKIT_TESTKIT_WS_URL through $GITHUB_ENV.
@@ -599,7 +628,8 @@ jobs:
         # Keep going on failure so the JUnit still publishes; the last step of this job fails it.
         continue-on-error: true
         run: |
-          ./dev cargo nextest run --profile ci --locked \
+          if [ "$PROFILE" = release ]; then profile_flags="--cargo-profile release"; else profile_flags=""; fi
+          ./dev cargo nextest run $profile_flags --profile ci --locked \
             -p tddy-livekit-compat-tests -p tddy-livekit-testkit \
             -E "$(cat .config/rust-livekit-e2e.filterset)"
 
@@ -687,6 +717,8 @@ jobs:
     needs: gate
     if: needs.gate.outputs.build == 'true'
     runs-on: ubuntu-latest
+    env:
+      PROFILE: ${{ needs.gate.outputs.profile }}
     # Runs first. Both test checks depend on it, because several suites exec
     # workspace binaries rather than linking them, and jobs get separate
     # runners — the only way to share a built binary is to publish it.
@@ -722,15 +754,21 @@ jobs:
       # LiveKit's prebuilt libwebrtc from the Actions cache (webrtc-sys reads LK_CUSTOM_WEBRTC).
       - uses: ./.github/actions/webrtc-prebuilt
 
+      # Only debug runs touch the cargo cache. A PR restores master's copy without saving; on
+      # master this job builds release uncached and the check-less `Cache feed (build)` job keeps
+      # the debug cache warm instead — see docs/dev/guides/ci.md § Master builds release.
       - uses: Swatinem/rust-cache@v2
+        if: ${{ needs.gate.outputs.profile == 'debug' }}
         with:
           shared-key: build
           save-if: ${{ github.ref == 'refs/heads/master' }}
 
       - name: cargo build
-        run: ./dev cargo build --workspace --bins --examples --locked
+        run: |
+          if [ "$PROFILE" = release ]; then profile_flags="--release"; else profile_flags=""; fi
+          ./dev cargo build $profile_flags --workspace --bins --examples --locked
 
-      # Binaries that tests exec by path, not all of target/debug — the whole
+      # Binaries that tests exec by path, not all of target/<profile> — the whole
       # directory is many GB. Each belongs to a package other than the one whose
       # tests run it, so cargo never builds them as a side effect of those
       # tests, and `CARGO_BIN_EXE_*` is unset for them. The list is everything
@@ -743,13 +781,14 @@ jobs:
       # Stripped because these are execution fixtures; nothing reads symbols.
       - name: Stage test fixture binaries
         run: |
+          profile_dir="target/${{ needs.gate.outputs.profile }}"
           mkdir -p fixture-bins/examples
           for b in tddy-coder tddy-tools tddy-daemon tddy-demo tddy-demo-tui \
                    tddy-acp-stub tddy-sandbox-runner tddy-remote-git-repo \
                    tddy-askpass tddy-index-daemon; do
-            cp "target/debug/$b" fixture-bins/
+            cp "$profile_dir/$b" fixture-bins/
           done
-          cp target/debug/examples/echo_server fixture-bins/examples/
+          cp "$profile_dir/examples/echo_server" fixture-bins/examples/
           strip fixture-bins/* fixture-bins/examples/* 2>/dev/null || true
           du -sh fixture-bins
 
@@ -768,22 +807,22 @@ jobs:
       # rather than flattened under its own basename, which would land on top of
       # the tddy-daemon binary.
       #
-      # Debug binaries, deliberately. `./release` is a bare `cargo build
-      # --release` with no features or flags and no `[profile.release]` section
-      # behind it; `./install` never inspects what it installs; and the leg
-      # asserts wiring — the unit, the privilege drop, the daemon serving — none
-      # of which changes with opt-level. Compiling the workspace a second time in
-      # release bought none of that.
+      # The profile the run built: a PR stages debug, master stages release — since #snapshot 2/4
+      # master builds and tests release, so the VM chain leg installs exactly the profile this run
+      # proved. (`./release` is a bare `cargo build --release` with no features or flags and no
+      # `[profile.release]` section behind it, so "release" here is the same artifact `./release`
+      # produces; `./install` never inspects what it installs.)
       - name: Stage the deployment set
         run: |
           mkdir -p dist
+          profile_dir="target/${{ needs.gate.outputs.profile }}"
           # `recipes::deployed_binaries`, which is itself pinned against ./install's
           # INSTALLED_BINARIES by a unit test — the script refuses to run with any of
           # them missing, and a short list only announces itself after a bake and a boot.
           for b in tddy-supervisor tddy-daemon tddy-coder tddy-tools \
                    tddy-remote-git-repo tddy-askpass tddy-session-sync tddy-sandbox-runner \
                    tddy-index-daemon tddy-ios-emulator tddy-git-clone; do
-            cp "target/debug/$b" dist/
+            cp "$profile_dir/$b" dist/
           done
           cp install daemon.yaml.production supervisor.yaml.production dist/
           cp packages/tddy-daemon/apparmor/tddy-daemon dist/apparmor-tddy-daemon
@@ -818,11 +857,33 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
+      # The set the release pipeline hands on: exactly what ./install ships plus tddy-supervisor,
+      # read from install's INSTALLED_BINARIES by scripts/stage-release-set.sh — never restated
+      # here. This is what #snapshot 3/4 packages into the snapshot tarball and .deb, so the
+      # shipped set and the installed set can no longer drift. The artifact name is the contract
+      # the publisher reads; it stays a flat directory.
+      - name: Stage the release set
+        run: |
+          ./dev bash scripts/stage-release-set.sh "target/${{ needs.gate.outputs.profile }}" release-set
+          strip release-set/* 2>/dev/null || true
+          du -sh release-set
+
+      - name: Upload the release set
+        uses: actions/upload-artifact@v7
+        if: ${{ needs.gate.outputs.profile == 'release' }}
+        with:
+          name: tddy-release-x86_64-unknown-linux-gnu
+          path: release-set
+          if-no-files-found: error
+          retention-days: 1
+
   rust-build-arm64:
     name: Rust build (arm64)
     needs: gate
     if: needs.gate.outputs.build == 'true'
     runs-on: ubuntu-24.04-arm
+    env:
+      PROFILE: ${{ needs.gate.outputs.profile }}
     # The same build on the other architecture this project ships to. Native, not
     # emulated: GitHub's arm64 Linux runners are free for public repositories, and
     # `rustc` there is aarch64-unknown-linux-gnu, so nothing is cross-compiled.
@@ -858,13 +919,163 @@ jobs:
       # LiveKit's prebuilt libwebrtc from the Actions cache (webrtc-sys reads LK_CUSTOM_WEBRTC).
       - uses: ./.github/actions/webrtc-prebuilt
 
+      # Debug runs only, like every cargo cache in a profile-bearing job — on master the
+      # `Cache feed (build arm64)` job keeps this key warm instead.
       - uses: Swatinem/rust-cache@v2
+        if: ${{ needs.gate.outputs.profile == 'debug' }}
         with:
           shared-key: build-arm64
           save-if: ${{ github.ref == 'refs/heads/master' }}
 
       - name: cargo build
+        run: |
+          if [ "$PROFILE" = release ]; then profile_flags="--release"; else profile_flags=""; fi
+          ./dev cargo build $profile_flags --workspace --bins --examples --locked
+
+      # The arm64 half of the release pipeline's set, same contract as x86_64's above.
+      - name: Stage the release set
+        run: |
+          ./dev bash scripts/stage-release-set.sh "target/${{ needs.gate.outputs.profile }}" release-set
+          strip release-set/* 2>/dev/null || true
+          du -sh release-set
+
+      - name: Upload the release set
+        uses: actions/upload-artifact@v7
+        if: ${{ needs.gate.outputs.profile == 'release' }}
+        with:
+          name: tddy-release-aarch64-unknown-linux-gnu
+          path: release-set
+          if-no-files-found: error
+          retention-days: 1
+
+  # Check-less debug compile jobs that keep the caches pull requests restore warm while master
+  # itself builds and tests release. They write the same keys master's release jobs used to write
+  # — `build`, `build-arm64`, `test-shard-<i>` — and run no test. They exist only on release runs:
+  # a PR or a #forcebuild dispatch builds debug itself, exactly as before. A failure here is
+  # visible in the run but blocks nothing — none of them is a required check
+  # (docs/dev/guides/ci.md § Master builds release).
+  cache-feed-build:
+    name: Cache feed (build)
+    needs: gate
+    if: needs.gate.outputs.build == 'true' && needs.gate.outputs.profile == 'release'
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Reclaim runner disk
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
+                      /usr/local/share/boost "${AGENT_TOOLSDIRECTORY:-/opt/hostedtoolcache}"
+          df -h /
+
+      - uses: cachix/install-nix-action@v31
+        with:
+          extra_nix_config: |
+            accept-flake-config = true
+
+      - uses: nix-community/cache-nix-action@v7
+        with:
+          primary-key: nix-${{ runner.os }}-${{ hashFiles('flake.nix', 'flake.lock') }}
+          restore-prefixes-first-match: nix-${{ runner.os }}-
+          save: false # rust-build is the sole writer; see the comment there
+
+      # LiveKit's prebuilt libwebrtc from the Actions cache (webrtc-sys reads LK_CUSTOM_WEBRTC).
+      - uses: ./.github/actions/webrtc-prebuilt
+
+      # The key `Rust build` used to write on master, now written here: the workspace bins and
+      # examples, in debug.
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: build
+          save-if: true
+
+      - name: cargo build
         run: ./dev cargo build --workspace --bins --examples --locked
+
+  cache-feed-build-arm64:
+    name: Cache feed (build arm64)
+    needs: gate
+    if: needs.gate.outputs.build == 'true' && needs.gate.outputs.profile == 'release'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Reclaim runner disk
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
+                      /usr/local/share/boost "${AGENT_TOOLSDIRECTORY:-/opt/hostedtoolcache}"
+          df -h /
+
+      - uses: cachix/install-nix-action@v31
+        with:
+          extra_nix_config: |
+            accept-flake-config = true
+
+      - uses: nix-community/cache-nix-action@v7
+        with:
+          primary-key: nix-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('flake.nix', 'flake.lock') }}
+          restore-prefixes-first-match: nix-${{ runner.os }}-${{ runner.arch }}-
+          save: false # rust-build-arm64 is the sole writer; see the comment there
+
+      - uses: ./.github/actions/webrtc-prebuilt
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: build-arm64
+          save-if: true
+
+      - name: cargo build
+        run: ./dev cargo build --workspace --bins --examples --locked
+
+  cache-feed-test-shard:
+    name: Cache feed (test shard ${{ matrix.shard }}/3)
+    needs: gate
+    if: needs.gate.outputs.build == 'true' && needs.gate.outputs.profile == 'release'
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Reclaim runner disk
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
+                      /usr/local/share/boost "${AGENT_TOOLSDIRECTORY:-/opt/hostedtoolcache}"
+          df -h /
+
+      - uses: cachix/install-nix-action@v31
+        with:
+          extra_nix_config: |
+            accept-flake-config = true
+
+      - uses: nix-community/cache-nix-action@v7
+        with:
+          primary-key: nix-${{ runner.os }}-${{ hashFiles('flake.nix', 'flake.lock') }}
+          restore-prefixes-first-match: nix-${{ runner.os }}-
+          save: false # rust-build is the sole writer; see the comment there
+
+      - uses: ./.github/actions/webrtc-prebuilt
+
+      # The key the matching `Rust tests shard` used to write on master: the shared dependency
+      # graph plus this shard's slice of the windowed test targets, in debug.
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: test-shard-${{ matrix.shard }}
+          save-if: true
+
+      # The same windowed slice the matching shard compiles, built and not run — the feed exists
+      # to write the cache key, not to run anything.
+      - name: Build the shard's test targets
+        run: |
+          e2e="$(cat .config/rust-e2e.filterset)"
+          livekit="$(cat .config/rust-livekit-e2e.filterset)"
+          ./dev bun scripts/nextest-windowed.ts --batches 2 \
+            --shard "${{ matrix.shard }}/${{ strategy.job-total }}" -- --no-run --profile ci --locked -E "not (($e2e) or ($livekit))"
 
   generated-code:
     name: Generated code

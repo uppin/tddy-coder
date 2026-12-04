@@ -123,19 +123,21 @@ PR caches stay warm through a debug cache-feed.
 
 ## Scope
 
-- [ ] `build-gate.yml` outputs `profile` (from `scripts/ci-profile.sh`).
-- [ ] `rust-build`: release → `cargo build --release --workspace --bins --examples --locked`, no
+- [x] `build-gate.yml` outputs `profile` (from `scripts/ci-profile.sh`).
+- [x] `rust-build`: release → `cargo build --release --workspace --bins --examples --locked`, no
       rust-cache; `rust-fixture-bins` and `tddy-dist` staged from `target/release`; uploads
       `tddy-release-x86_64-unknown-linux-gnu` via `stage-release-set.sh`.
-- [ ] `rust-build-arm64`: same on arm64, uploads `tddy-release-aarch64-unknown-linux-gnu`.
-- [ ] `rust-test-build`, `rust-test-shard`, `rust-e2e-shard`, `rust-livekit-e2e`: release →
+- [x] `rust-build-arm64`: same on arm64, uploads `tddy-release-aarch64-unknown-linux-gnu`.
+- [x] `rust-test-build`, `rust-test-shard`, `rust-e2e-shard`, `rust-livekit-e2e`: release →
       `--cargo-profile release`, fixtures into `target/release/`, no rust-cache restore/save.
-- [ ] `web.yml` shards: release → `--release` fixtures, `TDDY_WORKSPACE_BIN_DIR=$PWD/target/release`.
-- [ ] Cache-feed jobs (release runs only): `Cache feed (build)`, `Cache feed (build arm64)`,
+- [x] `web.yml` shards: release → `--release` fixtures, `TDDY_WORKSPACE_BIN_DIR=$PWD/target/release`.
+- [x] Cache-feed jobs (release runs only): `Cache feed (build)`, `Cache feed (build arm64)`,
       `Cache feed (test shard i/3)` — debug compile only (`nextest-windowed … -- --no-run`), saving
       the same keys PRs restore today.
-- [ ] Suites that break only under release fixed (expected: the data-dir default, timing).
-- [ ] `ci.md` updated.
+- [ ] Suites that break only under release fixed (expected: the data-dir default, timing) —
+      the direct `default_tddy_data_dir` test usages are profile-aware already; the first master
+      release run is the designated detector for the indirect ones.
+- [x] `ci.md` updated.
 
 ## Technical Changes
 
@@ -166,8 +168,8 @@ the cargo flag is derived from it in the step.
 
 ## Implementation Milestones
 
-- [ ] Script contracts + failing tests pushed
-- [ ] Scripts implemented; their tests green
+- [x] Script contracts + failing tests pushed
+- [x] Scripts implemented; their tests green
 - [ ] Workflows changed; structure test green; PR CI (debug) still green
 - [ ] First master release run inspected (times, disk, failures) — after merge, by the operator
 
@@ -261,8 +263,8 @@ the cargo flag is derived from it in the step.
 - [x] Run acceptance tests (verify they fail)
 - [x] USER REVIEW — acceptance tests (approved 2026-12-04)
 - [x] TDD Red — write failing unit/integration tests (in the contract commit)
-- [ ] TDD Green — implement with quality code
-- [ ] Update documentation with progress
+- [x] TDD Green — implement with quality code
+- [x] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete
 - [ ] Run the CI script tests (`./dev bun test ./scripts/<name>.test.ts` per touched script) — verify 100% pass
 - [ ] Validate changes (/validate-changes)

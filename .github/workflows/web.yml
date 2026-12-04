@@ -123,6 +123,11 @@ jobs:
     if: needs.gate.outputs.build == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 90
+    env:
+      # The binaries the suites exec sit in this run's profile directory (the build gate's
+      # decision: debug on a PR, release on master) — the profile-aware lookup's override
+      # (scripts/workspace-bin-paths.test.ts, tddy-workspace-bins).
+      TDDY_WORKSPACE_BIN_DIR: ${{ github.workspace }}/target/${{ needs.gate.outputs.profile }}
     strategy:
       fail-fast: false
       matrix:
@@ -167,13 +172,20 @@ jobs:
       - uses: ./.github/actions/webrtc-prebuilt
         if: steps.plan.outputs.needs-tddy-coder == 'true' || steps.plan.outputs.needs-echo-server == 'true'
 
+      # release is the only non-default cargo profile; debug is cargo's own default for a build.
       - name: Build tddy-coder
         if: steps.plan.outputs.needs-tddy-coder == 'true'
-        run: ./dev cargo build --locked -p tddy-coder-cli --bin tddy-coder
+        run: |
+          profile_flags=""
+          if [ "${{ needs.gate.outputs.profile }}" = release ]; then profile_flags="--release"; fi
+          ./dev cargo build $profile_flags --locked -p tddy-coder-cli --bin tddy-coder
 
       - name: Build the echo_server fixture
         if: steps.plan.outputs.needs-echo-server == 'true'
-        run: ./dev cargo build --locked -p tddy-livekit --example echo_server
+        run: |
+          profile_flags=""
+          if [ "${{ needs.gate.outputs.profile }}" = release ]; then profile_flags="--release"; fi
+          ./dev cargo build $profile_flags --locked -p tddy-livekit --example echo_server
 
       # Cypress drives a bundled Electron, which needs these at runtime. Bun and node come from nix.
       - name: Install Cypress runtime libraries

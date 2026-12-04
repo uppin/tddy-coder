@@ -10,5 +10,11 @@
 # See docs/dev/guides/ci.md § Master builds release (#snapshot 2/4).
 set -euo pipefail
 
-echo "ci-profile: not implemented" >&2
-exit 1
+: "${EVENT:?EVENT must be set to the GitHub event name}"
+: "${REF:?REF must be set to the Git ref}"
+
+if [ "$REF" = "refs/heads/master" ] && { [ "$EVENT" = "push" ] || [ "$EVENT" = "workflow_dispatch" ]; }; then
+  echo "profile=release"
+else
+  echo "profile=debug"
+fi
