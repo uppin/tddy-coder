@@ -6,12 +6,34 @@ use std::time::Duration;
 
 use tokio::sync::{broadcast, watch, RwLock};
 
-use crate::task::{TaskBody, TaskContext, TaskHandle, TaskId, TaskStatus};
+use crate::task::{TaskBody, TaskContext, TaskHandle, TaskId, TaskSpec, TaskStatus};
+use crate::task_log::TaskLogError;
+use crate::task_store::TaskStore;
 
 /// Maximum number of terminal tasks retained before evicting oldest-first.
 const TERMINAL_TASK_CAP: usize = 200;
 /// TTL for terminal tasks before they are automatically evicted.
 const TERMINAL_TASK_TTL: Duration = Duration::from_secs(5 * 60);
+
+/// A task's lifecycle state, without its payload — what `TaskFilter::states` matches on.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TaskState {
+    Pending,
+    Running,
+    Completed,
+    Failed,
+    Cancelled,
+}
+
+/// Which tasks `TaskRegistry::list_matching` answers; an empty or `None` field matches every task.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct TaskFilter {
+    pub kind_prefix: Option<String>,
+    /// The task's `host` label.
+    pub host: Option<String>,
+    pub session_id: Option<String>,
+    pub states: Vec<TaskState>,
+}
 
 /// Event broadcast on task lifecycle changes in the registry.
 #[derive(Clone)]
@@ -58,6 +80,29 @@ impl TaskRegistry {
             tasks: Arc::new(RwLock::new(HashMap::new())),
             task_events: Arc::new(tx),
         }
+    }
+
+    /// Write kept tasks to `store` and restore them from it (`restore_kept`).
+    pub fn with_store(self, store: Arc<TaskStore>) -> Self {
+        let _ = store;
+        todo!("TODO(task-log): implement")
+    }
+
+    /// Spawn `body` with labels, retention and an optional line log, and register it.
+    pub async fn spawn_with<B: TaskBody>(&self, body: B, spec: TaskSpec) -> Arc<TaskHandle> {
+        let _ = (body, spec);
+        todo!("TODO(task-log): implement")
+    }
+
+    /// The registered tasks `filter` matches, oldest first.
+    pub async fn list_matching(&self, filter: &TaskFilter) -> Vec<Arc<TaskHandle>> {
+        let _ = filter;
+        todo!("TODO(task-log): implement")
+    }
+
+    /// Register the kept tasks found in the store as finished tasks; answers how many.
+    pub async fn restore_kept(&self) -> Result<usize, TaskLogError> {
+        todo!("TODO(task-log): implement")
     }
 
     /// Register a task handle that was created externally.
