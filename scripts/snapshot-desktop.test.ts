@@ -17,7 +17,7 @@ import {
  * platform, built by `tauri build` on master's release runs as `Snapshot desktop (<triple>)` checks,
  * which the publisher requires like every other packaging check.
  *
- * Plan: docs/dev/1-WIP/2026-12-04-snapshot-desktop-linux.md (#snapshot 4/4)
+ * Plan: docs/dev/changesets/2026-12-04-snapshot-desktop-linux.md (#snapshot 4/4)
  */
 
 type Step = { name?: string; uses?: string; run?: string; if?: string; with?: Record<string, unknown> };
