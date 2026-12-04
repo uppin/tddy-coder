@@ -113,6 +113,17 @@ service HostService {
   // it emits one HostStatsEvent immediately on subscribe, then refreshes CPU every 5 s and disk
   // every 60 s, pushing an event carrying the latest CPU and disk snapshot on each tick.
   rpc StreamHostStats(StreamHostStatsRequest) returns (stream HostStatsEvent);
+
+  // A host's lifecycle: which operations it supports, its power state, and its scheduled shutdown.
+  // Served by the host's parent daemon (the first segment of `host_id`), forwarded there.
+  rpc GetHostLifecycle(GetHostLifecycleRequest) returns (GetHostLifecycleResponse);
+
+  // Start a host that supports it; answers the start task (read its output with TaskService on
+  // `task_daemon_instance_id`). FAILED_PRECONDITION names why a host cannot be started.
+  rpc StartHost(HostLifecycleOpRequest) returns (HostLifecycleOpResponse);
+
+  // Stop a host that supports it; answers the stop task, as StartHost does.
+  rpc StopHost(HostLifecycleOpRequest) returns (HostLifecycleOpResponse);
 }
 
 // Why an add did not put a key in the agent. Every arm is something an operator can act on.
@@ -601,4 +612,60 @@ message StreamHostPromptsRequest {
 
 message StreamHostStatsRequest {
   string session_token = 1;
+}
+
+// ── Host lifecycle (#host-roster 3/10) ───────────────────────────────────────
+
+// Which lifecycle operations a host supports. A daemon host and an SSH host support none; a Coder
+// workspace supports start and stop (and the scheduled-shutdown operations from #host-roster 7/10).
+message HostLifecycleCapabilities {
+  bool start = 1;
+  bool stop = 2;
+  bool set_shutdown = 3;
+  bool extend_shutdown = 4;
+  bool cancel_shutdown = 5;
+}
+
+enum HostPowerState {
+  HOST_POWER_UNKNOWN = 0;
+  HOST_POWER_RUNNING = 1;
+  HOST_POWER_STOPPED = 2;
+  HOST_POWER_STARTING = 3;
+  HOST_POWER_STOPPING = 4;
+  HOST_POWER_FAILED = 5;
+}
+
+message HostLifecycleState {
+  string host_id = 1;
+  HostPowerState power = 2;
+  // The provider's own word for a FAILED / UNKNOWN state (e.g. Coder's build status).
+  string power_detail = 3;
+  // When the host is scheduled to shut down; absent when it is not.
+  optional uint64 shutdown_at_unix_ms = 4;
+  HostLifecycleCapabilities capabilities = 5;
+  uint64 observed_unix_ms = 6;
+}
+
+message GetHostLifecycleRequest {
+  string session_token = 1;
+  string host_id = 2;
+}
+
+message GetHostLifecycleResponse {
+  HostLifecycleState state = 1;
+}
+
+message HostLifecycleOpRequest {
+  string session_token = 1;
+  string host_id = 2;
+  // The session the start/stop task is recorded for (its `session_id`); empty for the operator.
+  string requested_by_session_id = 3;
+}
+
+message HostLifecycleOpResponse {
+  string task_id = 1;
+  // The daemon whose TaskService holds the task.
+  string task_daemon_instance_id = 2;
+  // The host's state right after the operation was started.
+  HostLifecycleState state = 3;
 }
