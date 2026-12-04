@@ -7,9 +7,12 @@ The project stack's screens:
   `null` when it is unreachable), keeping the newest copy by revision (`queueRevision`) across snapshots
   and mutation answers, with its load-error and live notices in `WorkQueueLiveStatus`: the
   planned-PR list (`WorkItemList`, the row, badges and details, `AddWorkItemForm`,
-  `DirtyWorktreeDialog`), "New stack", reorder and repoint, and the Start-session flow, which opens
+    `DirtyWorktreeDialog`), "New stack", reorder and repoint, and the Start-session flow, which opens
   `tddy-session-create-web`'s dialog pre-filled from the node (`startSessionInitialValues`). `StartPassphraseProvider` is the host
-  application's to mount (as for `CreateSessionPane`).
+  application's to mount (as for `CreateSessionPane`). A group item renders as one row with its
+  roll-up (`WorkItemGroupRow`), folding its members out of the top level (`groupedRows`) and back
+  into its expanded sections, each member a full row; the expansion is remembered per queue
+  (`useGroupExpansion`) and a collapsed group's members are not polled.
 - **Live status** — `useQueryBranch`, `branchQueries`, `queryBranchPacing`, `baseSyncStatus`, `orderWorkItems`,
   `parentTitles`, `boundChildSession`, `nodeChildSession`, `isNodeOrphaned`, `resolveNodeSession`,
   `workItemSessions` (joins children through `StackChildMetadata`, the three fields it reads),

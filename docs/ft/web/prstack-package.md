@@ -31,6 +31,13 @@ the web app or on LiveKit.
   a label selector above the list filters the queue to the items carrying a chosen label, and an
   expanded row edits its labels and clears a badge by key
   ([pr-stacking.md § Labels and badges on a work item](../coder/pr-stacking.md#labels-and-badges-on-a-work-item-added-2026-11-22)).
+- A group item (`#pr-groups` 2/5) renders as one collapsed row — its title, roll-up phase,
+  `merged/total`, the checks summed over its members' heads and an attention marker naming how many
+  members need action and why — and expands into its members: a sub-header per stack (`stack #N`, or
+  `stack` when unregistered) with its members bottom first, then `free PRs`, each member a full
+  `WorkItemRow`. The expansion is the viewer's, remembered per queue in browser storage; a collapsed
+  group's members issue no branch queries, and a member whose group is gone renders as a plain row
+  ([pr-stacking.md § Work item groups](../coder/pr-stacking.md#work-item-groups)).
 
 ## Acceptance criteria
 
