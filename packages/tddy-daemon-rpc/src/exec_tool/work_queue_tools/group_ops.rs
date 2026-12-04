@@ -68,9 +68,13 @@ impl DaemonStackTools {
             .ok();
         let mut rows = match site {
             Some(site) => {
-                tddy_work_queue::inbox_reads::work_queue_status_view(&site.inbox, &site.repo, &queue)
-                    .await
-                    .items
+                tddy_work_queue::inbox_reads::work_queue_status_view(
+                    &site.inbox,
+                    &site.repo,
+                    &queue,
+                )
+                .await
+                .items
             }
             None => {
                 let stored = queue.clone();
@@ -142,7 +146,10 @@ fn stored_status_rows(queue: &WorkQueue) -> Vec<WorkItemStatus> {
                 pr: Some(PrStatusView {
                     exists: pr_exists,
                     number: item.pr.as_ref().map_or(0, |pr| pr.number),
-                    url: item.pr.as_ref().map_or_else(String::new, |pr| pr.url.clone()),
+                    url: item
+                        .pr
+                        .as_ref()
+                        .map_or_else(String::new, |pr| pr.url.clone()),
                     ..Default::default()
                 }),
                 wave: derived
