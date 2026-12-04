@@ -20,6 +20,24 @@ use tddy_session_lifecycle::session_reader::DaemonSessionListing;
 use tddy_session_lifecycle::user_sessions_path::{projects_path_for_user, sessions_base_for_user};
 use tddy_worktree_service::branch_owner::find_session_owning_branch;
 
+/// What a `QueryBranch` leg's lane answered, as the leg reports it: a **refusal** — the lane was
+/// full, `Unavailable` — fails the whole query, because answering "no worktree" or "no remote" for a
+/// branch nobody looked at is a wrong answer the view would paint; anything else (a timeout, a git
+/// error) degrades this leg alone to its empty value, as before.
+pub(super) fn degrade_unless_refused<T: Default>(
+    leg: &str,
+    answered: Result<T, Status>,
+) -> Result<T, Status> {
+    // TODO(querybranch-pacing): implement — propagate `Code::Unavailable`, degrade the rest.
+    Ok(answered.unwrap_or_else(|status| {
+        log::warn!(
+            "QueryBranch: the {leg} leg did not complete: {}",
+            status.message()
+        );
+        T::default()
+    }))
+}
+
 impl WorkQueueRpcHandler {
     pub(super) async fn query_branch_rpc(
         &self,
@@ -48,8 +66,8 @@ impl WorkQueueRpcHandler {
         let branch = req.branch.trim().to_string();
 
         let session = self.branch_session_leg(&sessions_base, &branch).await?;
-        let worktree = self.branch_worktree_leg(repo_root.clone(), &branch).await;
-        let remote = self.branch_remote_leg(repo_root.clone(), &branch).await;
+        let worktree = self.branch_worktree_leg(repo_root.clone(), &branch).await?;
+        let remote = self.branch_remote_leg(repo_root.clone(), &branch).await?;
 
         // Base sync — how the branch stands against the base the caller named. Like every other leg
         // it never fails the call: an unnamed base, an unknown checkout, a probe that could not run
@@ -123,16 +141,17 @@ impl WorkQueueRpcHandler {
     /// is not a function of the two commits, and an operator's edit must show up on the next tick.
     ///
     /// Both halves are git subprocesses — a `worktree list` walk and a `status --porcelain` — so
-    /// they run in the lane like every other leg. A timeout or a full lane degrades this leg to
-    /// "no worktree" rather than failing the call, which is the same contract the other legs keep.
+    /// they run in the lane like every other leg. A timeout degrades this leg to "no worktree"; a
+    /// full lane fails the call ([`degrade_unless_refused`]).
     async fn branch_worktree_leg(
         &self,
         repo_root: Option<PathBuf>,
         branch: &str,
-    ) -> tddy_service::proto::work_queue::BranchWorktree {
+    ) -> Result<tddy_service::proto::work_queue::BranchWorktree, Status> {
         let key = format!("{repo_root:?}|{branch}");
         let branch_for_worktree = branch.to_string();
-        self.query_branch_lanes
+        let answered = self
+            .query_branch_lanes
             .worktree
             .run(
                 key,
@@ -140,14 +159,8 @@ impl WorkQueueRpcHandler {
                 "QueryBranch: read the branch's worktree",
                 move || wire_same_anyhow(&worktree_leg(repo_root.as_deref(), &branch_for_worktree)),
             )
-            .await
-            .unwrap_or_else(|status| {
-                log::warn!(
-                    "QueryBranch: the worktree leg did not complete: {}",
-                    status.message()
-                );
-                tddy_service::proto::work_queue::BranchWorktree::default()
-            })
+            .await;
+        degrade_unless_refused("worktree", answered)
     }
 
     /// Remote — `origin/<branch>` in the orchestrator's repo, which is what a descendant's worktree
@@ -160,11 +173,12 @@ impl WorkQueueRpcHandler {
         &self,
         repo_root: Option<PathBuf>,
         branch: &str,
-    ) -> tddy_service::proto::work_queue::BranchRemote {
+    ) -> Result<tddy_service::proto::work_queue::BranchRemote, Status> {
         use tddy_service::proto::work_queue::BranchRemote;
         let key = format!("{repo_root:?}|{branch}");
         let remote_branch = branch.to_string();
-        self.query_branch_lanes
+        let answered = self
+            .query_branch_lanes
             .remote
             .run(
                 key,
@@ -181,16 +195,10 @@ impl WorkQueueRpcHandler {
                     )
                 },
             )
-            .await
-            .unwrap_or_else(|status| {
-                // Degrades this leg alone — an absent remote ref only blocks a *descendant's* spawn,
-                // and reporting the RPC as failed would take the other legs down with it.
-                log::warn!(
-                    "QueryBranch: resolving the remote ref for '{branch}' did not complete: {}",
-                    status.message()
-                );
-                BranchRemote::default()
-            })
+            .await;
+        // Degrades this leg alone unless the lane refused — an absent remote ref only blocks a
+        // *descendant's* spawn, and reporting the RPC as failed would take the other legs down too.
+        degrade_unless_refused("remote", answered)
     }
 
     pub(super) async fn get_pr_status_rpc(

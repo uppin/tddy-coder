@@ -2,7 +2,7 @@
 
 **Date**: 2026-12-04
 **PRD Type**: Bug Fix
-**Streak**: `#bounds` 6/14 (`feature/bounds/querybranch-pacing`)
+**Streak**: `#bounds` 5/13 (`feature/bounds/querybranch-pacing`)
 
 ## Affected Features
 
@@ -56,6 +56,7 @@ One PR.
 - [ ] A row whose query was refused keeps its previous resolution.
 - [ ] Rounds that only differ by refusals count as unchanged, so the cadence steps down to 15 s and beyond.
 - [ ] A ten-branch stack never has more than four queries in flight.
+- [ ] A query that timed out (rather than being refused) still degrades its leg alone, as today.
 
 ## References
 

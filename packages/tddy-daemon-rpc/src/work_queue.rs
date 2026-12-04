@@ -5,6 +5,8 @@ mod blocking_lane;
 mod blocking_lane_unit_tests;
 mod branch_legs;
 mod branch_reads;
+#[cfg(test)]
+mod branch_reads_unit_tests;
 pub(crate) mod chain_health;
 mod guards;
 mod item_files;
