@@ -2,7 +2,7 @@
 
 **Date**: 2026-12-04
 **PRD Type**: Bug Fix
-**Streak**: `#bounds` 4/14 (`feature/bounds/home-snapshot`)
+**Streak**: `#bounds` 3/13 (`feature/bounds/home-snapshot`)
 
 ## Affected Features
 
@@ -13,7 +13,8 @@
 When a session room's local checkout exists but is not a usable git checkout — typically a
 project-home `homes/<id>` worktree whose `.git` file points at a pruned `.git/worktrees/<name>` — the
 room's first measurement says so (`Measurement::NotARepository`, logged once with the path and why) and
-the poll stops measuring git. It no longer runs five failing git commands every 2 s, and it no longer
+the poll stops measuring git while it keeps
+broadcasting the session's agent activity. It no longer runs five failing git commands every 2 s, and it no longer
 retries seeding the uncommitted state. A checkout that is a repository behaves as today.
 
 ## Background
@@ -51,7 +52,7 @@ One PR with tests over temp directories.
 
 ## Acceptance Criteria
 
-- [ ] A room over a plain directory measures it once as not a repository and runs no git command on later ticks.
+- [ ] A room over a plain directory measures it once as not a repository and runs no git command on later ticks; it still opens and still broadcasts agent activity.
 - [ ] A room over a linked worktree whose gitdir was pruned does the same, and the log names the missing gitdir.
 - [ ] A room over a real repository keeps measuring and announcing changes.
 

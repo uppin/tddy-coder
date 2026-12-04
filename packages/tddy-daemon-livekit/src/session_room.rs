@@ -1313,6 +1313,13 @@ impl SessionRoomRegistry {
                     hosting.worktree_root,
                 ))))
             }
+            // TODO(home-snapshot): open the room with an empty snapshot instead of refusing it.
+            Measurement::NotARepository { reason } => {
+                return Err(Elsewhere(Status::internal(format!(
+                    "worktree {:?} is not a git checkout ({reason})",
+                    hosting.worktree_root,
+                ))))
+            }
         };
 
         let metadata = create_room(&credentials, &room_name, &measured)
@@ -1833,6 +1840,12 @@ pub enum Measurement {
     /// a missing checkout answers every git question with silence, which read as a measurement
     /// would look like "HEAD moved to the empty sha" and announce a commit that never happened.
     Gone,
+    /// The checkout exists but is not a git checkout (no `.git`, or a `.git` naming a gitdir that
+    /// was pruned). Unlike [`Measurement::Gone`] the room keeps running — it still tails the
+    /// session's activity — but there is nothing for git to measure, so the poll stops asking.
+    NotARepository {
+        reason: String,
+    },
 }
 
 /// Where a room's picture of its checkout comes from.
@@ -1926,10 +1939,23 @@ impl WorktreeSource for RemoteCheckout {
 }
 
 /// A checkout on this host's filesystem, measured by shelling out to git.
-struct LocalCheckout {
+pub struct LocalCheckout {
     worktree_root: PathBuf,
     session_dir: PathBuf,
     git_timeout: Duration,
+}
+
+impl LocalCheckout {
+    /// Measure `worktree_root`, listing the attachments in `session_dir`, each git command bounded
+    /// by `git_timeout`.
+    #[must_use]
+    pub fn new(worktree_root: PathBuf, session_dir: PathBuf, git_timeout: Duration) -> Self {
+        Self {
+            worktree_root,
+            session_dir,
+            git_timeout,
+        }
+    }
 }
 
 #[async_trait::async_trait]
@@ -1947,6 +1973,8 @@ impl WorktreeSource for LocalCheckout {
         if !self.worktree_root.is_dir() {
             return Measurement::Gone;
         }
+        // TODO(home-snapshot): implement — return `NotARepository` when `probe_checkout` says so,
+        // before any git runs.
         let worktree_root = self.worktree_root.clone();
         let session_dir = self.session_dir.clone();
         let git_timeout = self.git_timeout;
@@ -2257,6 +2285,8 @@ impl SessionRoomPoll {
                 // read whole on the next tick anyway — nothing is lost by waiting for one that
                 // knows what the checkout looks like.
                 Measurement::Unavailable => continue,
+                // TODO(home-snapshot): stop measuring and keep tailing the activity log.
+                Measurement::NotARepository { .. } => continue,
                 // A checkout that is gone is not a checkout that changed: a missing directory
                 // answers every git question with silence, which would read as "HEAD moved to the
                 // empty sha" and broadcast a commit event for a commit that never happened.

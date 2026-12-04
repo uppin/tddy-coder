@@ -36,6 +36,7 @@
 //! ([`peer_signing_public_keys`]), and parses none of them.
 
 pub mod agent_room_ports;
+pub mod checkout_probe;
 mod codex_oauth_participant_metadata;
 pub mod common_room_supervisor;
 pub mod livekit_peer_discovery;

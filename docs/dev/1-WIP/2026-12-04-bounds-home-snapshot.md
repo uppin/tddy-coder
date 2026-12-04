@@ -4,7 +4,9 @@
 **Status**: 🚧 In Progress
 **Type**: Bug Fix
 **Complexity**: 3 — one crate (tddy-daemon-livekit), filesystem + git subprocess seam, poll-loop termination
-**Streak**: `#bounds` 4/14 — `feature/bounds/home-snapshot`
+**Streak**: `#bounds` 3/13 — `feature/bounds/home-snapshot`
+**PR**: #1135 — https://github.com/uppin/tddy-coder/pull/1135
+**Streak PRs**: n1 #1131 · n2 #1134 · n3 #1135 · n4 #1136 · n5 #1137 · n6 #1138 · n7 #1139 · n8 #1140 · n9 #1141 · n10 #1142 · n11 #1143 · n12 #1144 · n13 #1145 (n2 livekit-upgrade #1133 dropped 2026-12-04)
 
 ## Initial Discovery
 
@@ -14,7 +16,7 @@
 
 | Entry | Verdict |
 |---|---|
-| `packages/tddy-daemon-livekit/docs/code-issues/oversized-file-session-room.md`, `complexity-session-room-git-output.md` | **⚠ DURING.** The check is a small function in a new module `checkout_probe.rs`; `measure` calls it. Shared-file conflict with n2, n3, n12. |
+| `packages/tddy-daemon-livekit/docs/code-issues/oversized-file-session-room.md`, `complexity-session-room-git-output.md` | **⚠ DURING.** The check is a small function in a new module `checkout_probe.rs`; `measure` calls it. Shared-file conflict with n2, n11. |
 | [2026-11-29-delete-path-worktree-removal-has-no-live-session-guard.md](../todo/2026-11-29-delete-path-worktree-removal-has-no-live-session-guard.md) | **ℹ Reference.** A plausible way a hosted room's home worktree is pruned under it; this node makes the room stop measuring, it does not add the guard. |
 
 ## Affected Packages
@@ -28,10 +30,12 @@
 
 ## Summary
 
-`probe_checkout(dir)` reads `.git` without a subprocess: missing, a `gitdir:` file naming a directory that
-does not exist, or a valid git dir. `LocalCheckout::measure` returns `Measurement::NotARepository { reason }`
-for the first two; the poll logs it once and stops measuring git (as it does for `Gone`).
-`seed_uncommitted_state` stops retrying after an absolute-git-dir failure.
+`probe_checkout(fs, dir)` reads `.git` without a subprocess: missing (`NoGitDir`), a `gitdir:` file naming a
+directory that does not exist (`MissingGitDir`), or a usable git dir (`Repository`).
+`LocalCheckout::measure` returns `Measurement::NotARepository { reason }` for the first two, before any
+git runs. The room still opens (with an empty snapshot) and its poll keeps tailing the session's activity
+log, but stops measuring git and logs the reason once. `seed_uncommitted_state` stops retrying after an
+absolute-git-dir failure.
 
 ## Background
 
@@ -41,8 +45,9 @@ success so the seed retries every tick.
 
 ## Responsibility
 
-- `tddy_daemon_livekit::checkout_probe::{probe_checkout, CheckoutProbe}`.
-- `Measurement::NotARepository` and the poll's handling of it.
+- `tddy_daemon_livekit::checkout_probe::{probe_checkout, CheckoutProbe}` (`Repository`, `NoGitDir`, `MissingGitDir(PathBuf)`).
+- `Measurement::NotARepository { reason }` and its handling at room open (open with an empty snapshot) and in the poll (skip git, keep tailing activity, log once).
+- `LocalCheckout` made `pub` with `LocalCheckout::new(worktree_root, session_dir, git_timeout)` — the test seam.
 - The seed's give-up rule.
 
 ## Boundaries
@@ -52,7 +57,7 @@ success so the seed retries every tick.
 
 ## Placement
 
-**Streak:** `#bounds` — n4 of 14
+**Streak:** `#bounds` — n3 of 13
 **Unit:** standalone
 **Base:** `master`
 **Why standalone:** depends on no node of the streak, and no node depends on it.
@@ -70,14 +75,13 @@ First push: `probe_checkout` returning `Valid` always (`// TODO(home-snapshot): 
 
 **Wave:** 1 of 3
 **Greenable independently:** yes — its tests make their own temp directories and repositories.
-**Concurrent with:** n1, n2, n3, n5, n6, n7
+**Concurrent with:** n1, n2, n4, n5, n6
 **Blocks:** none.
 
 The streak's real dependency edges (behaviour needs marked `⇒`):
 
-    n1 ⇒ n8, n9, n10, n11, n12          n2 ⇒ n11, n12, n14
-    n8 ⇒ n13, n14
-    standalone: n3, n4, n5, n6, n7
+    n1 ⇒ n7, n8, n9, n10, n11          n7 ⇒ n12, n13
+    standalone: n2, n3, n4, n5, n6
 
 ## Scope
 
@@ -101,6 +105,44 @@ The streak's real dependency edges (behaviour needs marked `⇒`):
 
 - New module + tests; `session_room.rs` edits; new `tests/session_room_not_a_repository_acceptance.rs`.
 
+## Implementation guide (for the implementer)
+
+Written for an implementer who has not seen the planning. Fill the `// TODO(home-snapshot)` bodies; do
+not rename or re-shape the surface. Build tight (`CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0
+CARGO_PROFILE_TEST_DEBUG=0`), cargo through `./dev`. Tests:
+`packages/tddy-daemon-livekit/tests/session_room_not_a_repository_acceptance.rs`.
+
+1. **`probe_checkout`** — `packages/tddy-daemon-livekit/src/checkout_probe.rs`. `let dot_git =
+   checkout.join(".git")`. If `fs.metadata(&dot_git)` fails with NotFound → `NoGitDir`. If it is a
+   directory → `Repository`. If it is a file: read it, find the line starting `gitdir:`, trim, resolve a
+   relative path against `checkout`; if that directory exists (`fs.metadata(..).is_dir()`, check
+   `FsMetadata`'s API) → `Repository`, else `MissingGitDir(path)`. A `.git` file without a `gitdir:` line →
+   `NoGitDir`. No subprocess. (`tddy_core::git_head::git_dir_of` in `tddy-session-worktree` parses the
+   same file; reuse its parsing if it fits, but it does not check existence.)
+2. **`LocalCheckout::measure`** — `packages/tddy-daemon-livekit/src/session_room.rs` (≈ line 1960). After
+   the `is_dir()` check, call `probe_checkout(&tddy_fs::DiskFs, &self.worktree_root)`; on `NoGitDir` return
+   `NotARepository { reason: format!("{} has no .git", root) }`, on `MissingGitDir(gitdir)` return
+   `NotARepository { reason: format!("{}'s .git names {}, which does not exist (a pruned worktree)", root,
+   gitdir) }`. Only `Repository` goes on to the git measurement. The probe is a file read, so it may stay on
+   the async side; if you move it into the `spawn_blocking`, keep the order (probe before git).
+3. **Room open** (≈ line 1316, `open_staged`): replace the contract's refusal with opening the room on
+   `MeasuredWorktree { snapshot: WorktreeSnapshot::default(), attachments: attachment_basenames(..) }`
+   (check `WorktreeSnapshot` implements `Default`; add it if not) and log the reason at `info` once.
+4. **Poll** (`SessionRoomPoll::run`, ≈ line 2265): on the first `NotARepository`, log the reason at `info`
+   and set a `not_a_repository: bool` field; while it is set, skip `self.source.measure()` entirely and
+   run the activity part of the tick (`broadcast_new_activity`) the way a room with no checkout does
+   (`attribution_target` already handles `worktree_root == None` — follow that path). Do not `return`:
+   that would stop activity broadcasts for the session.
+5. **Seed** (`seed_uncommitted_state`, ≈ line 2416): when `write_wip_tree_within` fails because there is no
+   git dir, remember it (a field) and do not try again on later ticks.
+6. **Gates** — `./dev cargo test -p tddy-daemon-livekit --test session_room_not_a_repository_acceptance`;
+   `./test -p tddy-daemon-livekit`; `./dev cargo clippy --no-deps -p tddy-daemon-livekit --all-targets --
+   -D warnings`; `./dev cargo fmt`.
+
+Do **not**: change `snapshot_worktree_within` (tddy-worktree-service), `GetWorktreeSnapshot`, or the
+`Gone` behaviour; repair or delete worktrees; grow `session_room.rs` beyond the arms and fields above
+(over its file budget — `packages/tddy-daemon-livekit/docs/code-issues/oversized-file-session-room.md`).
+
 ## Implementation Milestones
 
 - [ ] Probe + unit tests
@@ -114,19 +156,21 @@ runner if one exists — otherwise by asserting the loop ends (`Measurement` seq
 
 ## Acceptance Tests
 
-**tddy-daemon-livekit** — `packages/tddy-daemon-livekit/tests/session_room_not_a_repository_acceptance.rs`
-- `a_room_over_a_plain_directory_measures_it_once_as_not_a_repository_and_stops`
-- `a_room_over_a_worktree_whose_gitdir_was_pruned_names_the_missing_gitdir`
-- `a_room_over_a_real_repository_keeps_measuring_and_announcing_changes`
-
-**tddy-daemon-livekit** — `packages/tddy-daemon-livekit/src/checkout_probe.rs` (unit)
-- `a_directory_without_dot_git_is_not_a_repository`
-- `a_gitdir_file_naming_a_missing_directory_is_not_a_repository`
-- `a_linked_worktree_with_its_gitdir_present_is_valid`
+**tddy-daemon-livekit** — `packages/tddy-daemon-livekit/tests/session_room_not_a_repository_acceptance.rs` (approved by the operator 2026-12-04)
+- `a_plain_directory_is_measured_as_not_a_repository` — ❌ until implemented
+- `a_worktree_whose_gitdir_was_pruned_is_not_a_repository_and_the_reason_names_the_gitdir` — ❌
+- `a_real_repository_is_still_measured` — ✅ regression guard
+- `a_directory_without_dot_git_probes_as_having_no_git_dir` — ❌
+- `a_gitdir_file_naming_a_missing_directory_probes_as_that_missing_gitdir` — ❌
+- `a_linked_worktree_with_its_gitdir_present_probes_as_a_repository` — ✅ regression guard
 
 ## Technical Debt & Production Readiness
 
-_(populated during development)_
+- **Link revision (6h):** a non-repo checkout does **not** stop the poll the way `Gone` does — the poll is
+  also the session's activity broadcaster, so stopping it would silence a project-home session's agent
+  activity. It skips git and keeps tailing; the room opens with an empty snapshot rather than being
+  refused. `LocalCheckout` is now `pub` with `new` as the test seam. Still standalone.
+- **Shared-file note:** `session_room.rs` is also edited by n2 (#1134) and n11 (#1143).
 
 ## Refactoring Needed
 
@@ -174,10 +218,10 @@ _(not run)_
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` for items this change touches (Step 2b)
 - [x] Create/update PRD documentation
 - [x] Create changeset (this document)
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
-- [ ] USER REVIEW — acceptance tests
-- [ ] TDD Red — write failing unit/integration tests
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
+- [x] USER REVIEW — acceptance tests
+- [x] TDD Red — write failing unit/integration tests
 - [ ] TDD Green — implement with quality code
 - [ ] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete
