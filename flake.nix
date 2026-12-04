@@ -119,6 +119,11 @@
             pkgs.qemu
             pkgs.xorriso
             pkgs.openssh
+            # CI's snapshot packaging (#snapshot 3/4) rewrites the ELF interpreter and RPATH of the
+            # release binaries with patchelf, and package-deb.sh builds the .deb with dpkg-deb —
+            # both declared here so the same commands run locally (package-deb.test.ts) and in CI.
+            pkgs.patchelf
+            pkgs.dpkg
           ];
           shellHook = ''
             echo "tddy-coder dev shell: rustc, cargo, rustfmt, clippy, rust-analyzer, bun, node, rg"

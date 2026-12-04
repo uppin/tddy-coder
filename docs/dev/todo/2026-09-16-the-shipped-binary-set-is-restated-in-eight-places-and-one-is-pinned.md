@@ -14,7 +14,7 @@ Where the shipped set is stated:
 |---|---|---|
 | `install:561` `INSTALLED_BINARIES` | **source of truth** | — |
 | `release:15` `cargo build --release -p …` | production | no |
-| `publish.sh:64`, `:120`, plus prose at `:24` and `:169` | production | no |
+| `scripts/package-deb.sh` (was `publish.sh:64` and `:120`; #1115 moved the packaging there and it reads `INSTALLED_BINARIES`, closing the row) | production | **yes** |
 | `packages/tddy-vm-testkit/src/recipes.rs` `deployed_binaries()` | production | **yes** |
 | `packages/tddy-e2e/tests/install_script.rs:140` `write_fake_release_binaries` | fixture | no |
 | `packages/tddy-e2e/tests/install_supervisor.rs:51` `an_install_tree` | fixture | no |

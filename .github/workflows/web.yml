@@ -69,6 +69,18 @@ jobs:
       - name: Build every package
         run: ./dev bun scripts/web-ci.ts build
 
+      # The dashboard bundle the snapshot publisher ships as tddy-web-snapshot.tar.gz, on release
+      # runs only (#snapshot 3/4) — a PR's bundle is not a release candidate. The .deb packaging
+      # builds its own bundle from the same commit in ci.yml, which cannot wait on this workflow.
+      - name: Upload the web bundle
+        uses: actions/upload-artifact@v7
+        if: ${{ needs.gate.outputs.profile == 'release' }}
+        with:
+          name: tddy-web-dist
+          path: packages/tddy-web/dist
+          if-no-files-found: error
+          retention-days: 1
+
   lint:
     name: Web lint
     needs: gate
