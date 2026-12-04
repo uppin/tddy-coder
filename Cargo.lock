@@ -15083,6 +15083,7 @@ dependencies = [
  "tddy-build",
  "tddy-build-qemu",
  "tddy-fs",
+ "tddy-host-service",
  "tddy-rpc",
  "tddy-service",
  "tddy-task",
