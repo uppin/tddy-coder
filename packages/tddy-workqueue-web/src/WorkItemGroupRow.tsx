@@ -1,5 +1,6 @@
 import type React from "react";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, MonitorPlay } from "lucide-react";
+import { Button } from "tddy-ui-web";
 import type { GroupSection } from "./groupedRows";
 import type { GroupRollupViewModel } from "./groupRollup";
 import type { WorkItem } from "./workQueue";
@@ -14,7 +15,8 @@ import { WorkItemAnnotations } from "./WorkItemAnnotations";
  * Test ids: `work-item-group-row-<id>`, `work-item-group-toggle-<id>`, `work-item-group-phase-<id>`
  * (`data-phase`), `work-item-group-count-<id>`, `work-item-group-checks-<id>`,
  * `work-item-group-attention-<id>` (its `title` lists each member and reason),
- * `work-item-group-section-<id>-<index>` (`data-kind` `stack` | `free`).
+ * `work-item-group-section-<id>-<index>` (`data-kind` `stack` | `free`),
+ * `work-item-group-start-session-<id>`, `work-item-group-session-<id>`.
  */
 export interface WorkItemGroupRowProps {
   group: WorkItem;
@@ -45,8 +47,19 @@ export function WorkItemGroupRow({
   expanded,
   onToggleExpanded,
   renderMember,
+  onStartGroupSession,
+  startGroupBlocker,
+  groupSession,
+  onOpenSession,
 }: WorkItemGroupRowProps): React.ReactElement | null {
   const toggleTestId = `work-item-group-toggle-${group.itemId}`;
+  // The live group session's chip — the same shape a member row's status chip takes, with the
+  // caller-supplied indicator (the drawer's dot) in place of the plain session icon.
+  const sessionChip = groupSession ? (
+    <span className="flex h-7 flex-shrink-0 items-center justify-center rounded-md border border-border bg-background px-2 text-muted-foreground">
+      {groupSession.indicator ?? <MonitorPlay className="h-4 w-4" />}
+    </span>
+  ) : null;
 
   return (
     <div
@@ -108,6 +121,36 @@ export function WorkItemGroupRow({
         ) : (
           <span className="flex-shrink-0 text-xs text-muted-foreground">waiting for status…</span>
         )}
+        {onStartGroupSession && (
+          <Button
+            data-testid={`work-item-group-start-session-${group.itemId}`}
+            size="sm"
+            variant="outline"
+            className="flex-shrink-0"
+            disabled={Boolean(startGroupBlocker)}
+            title={startGroupBlocker ?? "Start group session"}
+            onClick={() => onStartGroupSession(group.itemId)}
+          >
+            Start group session
+          </Button>
+        )}
+        {/* The group's live session, wrapped rather than relabelled — the same chip-in-button shape
+            a member row's status chip takes, so its indicator keeps its own contract. Without a way
+            to open sessions it stays a plain chip rather than becoming a control that goes nowhere. */}
+        {groupSession &&
+          (onOpenSession ? (
+            <button
+              type="button"
+              data-testid={`work-item-group-session-${group.itemId}`}
+              title={`Open group session ${groupSession.sessionId}`}
+              onClick={() => onOpenSession(groupSession.sessionId)}
+              className="flex flex-shrink-0 items-center"
+            >
+              {sessionChip}
+            </button>
+          ) : (
+            sessionChip
+          ))}
       </div>
       {expanded && (
         <div className="flex flex-col gap-2 pl-6">

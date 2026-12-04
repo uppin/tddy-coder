@@ -72,6 +72,10 @@ pub fn project_home_remote_tool_defs() -> Vec<RemoteToolDef> {
         .chain(project_home_git_tool_defs())
         .chain(stack_tool_defs())
         .chain(stack_git_tool_defs())
+        // The group-session tools (`#pr-groups` 5/5): the daemon serves the member-worktree tool
+        // to a group's own session alone, so it is registered for the dispatch and admitted only
+        // when the daemon's answer names it.
+        .chain(tddy_tool_engine::work_group_session_tools::work_group_session_tool_defs())
         .chain(session_message_tool_defs())
         .chain(session_file_tool_defs())
         .chain(base_freshness_tool_defs())

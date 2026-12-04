@@ -8,7 +8,7 @@
 //! Feature doc: docs/ft/coder/pr-stacking.md § Work item groups.
 
 use serde_json::json;
-use tddy_core::changeset::WorkQueue;
+use tddy_core::changeset::{WorkItem, WorkQueue};
 
 use crate::catalog::ToolDef;
 use crate::project_home_tools::{tool_def, TARGET_DAEMON_INSTANCE_ID};
@@ -23,19 +23,44 @@ pub fn is_work_group_session_tool(name: &str) -> bool {
     WORK_GROUP_SESSION_TOOL_NAMES.contains(&name)
 }
 
+/// Whether nothing is left to work on for `member`: its PR has merged or closed.
+fn settled(member: &WorkItem) -> bool {
+    matches!(
+        member
+            .pr_status
+            .as_ref()
+            .map(|status| status.phase.as_str())
+            .unwrap_or("planned"),
+        "merged" | "closed"
+    )
+}
+
+/// The branch to work the member on: its own, else its PR's head branch.
+fn branch_of(member: &tddy_core::changeset::WorkItem) -> Option<String> {
+    member
+        .branch
+        .clone()
+        .or_else(|| member.pr.as_ref().map(|pr| pr.head_branch.clone()))
+}
+
 /// The groups of `queue` whose session `caller` is, in queue order.
 pub fn groups_led_by(queue: &WorkQueue, caller: &str) -> Vec<String> {
-    let _ = (queue, caller);
-    // TODO(group-session): implement
-    unimplemented!("groups_led_by")
+    queue
+        .nodes
+        .iter()
+        .filter(|node| node.is_group() && node.session_id.as_deref() == Some(caller))
+        .map(|node| node.node_id.clone())
+        .collect()
 }
 
 /// The group-session tools `caller` is offered on `queue`: all of them when it leads a group, none
 /// otherwise.
 pub fn work_group_session_tools_offered_to(queue: &WorkQueue, caller: &str) -> Vec<ToolDef> {
-    let _ = (queue, caller);
-    // TODO(group-session): implement
-    unimplemented!("work_group_session_tools_offered_to")
+    if groups_led_by(queue, caller).is_empty() {
+        Vec::new()
+    } else {
+        work_group_session_tool_defs()
+    }
 }
 
 /// Why a member worktree was refused before any git ran.
@@ -59,17 +84,42 @@ pub fn member_worktree_branch(
     group_id: &str,
     item_id: &str,
 ) -> Result<String, MemberWorktreeRefusal> {
-    let _ = (queue, caller, group_id, item_id);
-    // TODO(group-session): implement
-    unimplemented!("member_worktree_branch")
+    let is_the_group_session =
+        |node: &WorkItem| node.is_group() && node.session_id.as_deref() == Some(caller);
+    if !queue.node(group_id).is_some_and(is_the_group_session) {
+        return Err(MemberWorktreeRefusal::NotTheGroupSession {
+            group_id: group_id.to_string(),
+        });
+    }
+    let member = queue
+        .node(item_id)
+        .filter(|node| node.member_of.as_deref() == Some(group_id))
+        .ok_or_else(|| MemberWorktreeRefusal::NotAMember {
+            item_id: item_id.to_string(),
+            group_id: group_id.to_string(),
+        })?;
+    if settled(member) {
+        return Err(MemberWorktreeRefusal::Merged {
+            item_id: item_id.to_string(),
+        });
+    }
+    branch_of(member).ok_or_else(|| MemberWorktreeRefusal::NoBranch {
+        item_id: item_id.to_string(),
+    })
 }
 
 /// Whether `free_bytes` of free space allow one more worktree, given the daemon's `floor`; the
 /// refusal names both, in GiB.
 pub fn disk_allows_a_worktree(free_bytes: u64, floor: u64) -> Result<(), String> {
-    let _ = (free_bytes, floor);
-    // TODO(group-session): implement
-    unimplemented!("disk_allows_a_worktree")
+    const BYTES_PER_GIB: f64 = 1024.0 * 1024.0 * 1024.0;
+    if free_bytes >= floor {
+        return Ok(());
+    }
+    Err(format!(
+        "only {:.0} GiB of the host's disk is free, and a new worktree needs {:.0} GiB",
+        free_bytes as f64 / BYTES_PER_GIB,
+        floor as f64 / BYTES_PER_GIB
+    ))
 }
 
 /// The group-session tools' definitions.

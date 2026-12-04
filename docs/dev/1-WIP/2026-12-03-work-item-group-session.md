@@ -117,11 +117,11 @@ behaviour, and the daemon tests exercise n1's membership for real.
 
 ## Scope
 
-- [ ] Spawn tool + leg + refusals
-- [ ] Brief + start files
-- [ ] Member worktree tool with reuse, holder refusal, disk gate
-- [ ] Group-session access rule (offer + serve)
-- [ ] Row control + indicator, stories first
+- [x] Spawn tool + leg + refusals
+- [x] Brief + start files
+- [x] Member worktree tool with reuse, holder refusal, disk gate
+- [x] Group-session access rule (offer + serve)
+- [x] Row control + indicator, stories first
 
 ## Technical Changes
 
@@ -232,12 +232,34 @@ _(populated during development)_
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` for items this change touches (Step 2b)
 - [x] Create/update PRD documentation
 - [x] Create changeset (this document)
-- [ ] Stories first (reviewed)
+- [x] Stories first (reviewed)
 - [x] Create failing acceptance tests
 - [x] Run acceptance tests (verify they fail)
 - [x] USER REVIEW — acceptance tests
 - [x] TDD Red — write failing unit/integration tests
-- [ ] TDD Green — implement with quality code
-- [ ] Run the touched packages' tests — verify 100% pass
+- [x] TDD Green — implement with quality code
+- [x] Run the touched packages' tests — verify 100% pass
 - [ ] Validate changes (/validate-changes)
 - [ ] Wrap docs (/pr-wrap)
+
+## Green-phase notes (2026-12-04)
+
+- The pure halves went in first and green: `tddy_work_queue::group_session` (start member, brief
+  members, the brief text) and the tool engine's group-session family (offering rule, the
+  member-worktree access rule, the disk floor).
+- Daemon: `exec_tool/work_item_git_tools/group_legs.rs` holds both legs beside the node legs. The
+  spawn runs through a late-bound `GroupSessionStarts` port (production impl wraps the caller's
+  project-home start), the disk gate through `WorktreeFreeSpace` (production impl is the host's
+  `df -Pk` measurement) — each one production impl, attached by the suites' doubles, no test
+  branches. `run_locally` serves both tool names ahead of the stack-tool dispatcher; the
+  member-worktree tool's only access rule is `member_worktree_branch`, so the queue owner is not
+  served it (a serve-time guard test pins that).
+- Reuse is pinned to a worktree actually checked out **on** the branch (`worktree_path_for_branch`
+  alone matches another session's worktree that merely sits at the branch's tip); a new worktree is
+  named after the member's branch, so a second call resolves the same path.
+- Offering: `caller_records::with_work_and_group_session_tools_offered_to` appends the family from
+  the records for the daemon's and the jail's `ListExecTools` alike; `with_work_tools_offered_to`
+  and its tests unchanged. `tddy-tools` dispatches the family to the daemon and admits it.
+- `tddy-daemon-rpc` gains the in-workspace dependency `tddy-git` (the worktree helpers).
+
+## Red-phase notes (2026-12-03)

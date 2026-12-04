@@ -89,7 +89,7 @@ use tddy_tool_engine::session_file_tools::is_session_file_tool;
 use tddy_tool_engine::session_message_tools::is_session_message_tool;
 use tddy_tool_engine::start_ledger::StartLedger;
 use tddy_tool_engine::work_item_git_tools::is_stack_git_tool;
-use tddy_tool_engine::work_queue_tools::caller_records::with_work_tools_offered_to;
+use tddy_tool_engine::work_queue_tools::caller_records::with_work_and_group_session_tools_offered_to;
 use tddy_tool_engine::work_queue_tools::is_stack_tool;
 use tddy_worktree_service::session_target::HomeCaller;
 use tddy_worktree_service::worktrees::WorktreeSizeCalculator;
@@ -110,7 +110,6 @@ use crate::exec_tool::project_home::caller::record_call;
 use crate::exec_tool::project_home::caller::refuse_a_spawner_outside_its_own_sessions;
 use crate::exec_tool::project_home::listing::session_rows;
 use crate::exec_tool::project_home::listing::SessionRow;
-use crate::exec_tool::work_queue_tools::work_queue_caller_of;
 use crate::families::ProviderAccountsPort;
 use crate::{CatalogRpcHandler, ProjectRpcHandler};
 
@@ -137,6 +136,14 @@ impl ExecToolRpcHandler {
     ) -> Result<ExecuteToolResponse, Status> {
         if is_stack_git_tool(&req.tool_name) {
             return self.run_stack_git_tool(req, sessions_base).await;
+        }
+        // The group-session tools (`#pr-groups` 5/5) are served ahead of the stack tools: the
+        // spawn parses as a stack tool but runs through the start port, not the blocking group
+        // dispatcher, and the member-worktree tool is never offered by queue access.
+        if tddy_tool_engine::work_group_session_tools::is_work_group_session_tool(&req.tool_name)
+            || req.tool_name == tddy_tool_engine::work_group_tools::WORK_GROUP_SPAWN_SESSION
+        {
+            return self.run_group_session_tool(req, sessions_base).await;
         }
         if is_stack_tool(&req.tool_name) {
             return self.run_stack_tool(req, sessions_base).await;
@@ -321,8 +328,8 @@ impl ExecToolRpcHandler {
                     .unwrap_or_else(|| empty_coding_agents()),
             ),
         );
-        let access = work_queue_caller_of(&sessions_base, session_id)?.map(|(_, access)| access);
-        Ok(with_work_tools_offered_to(catalogue, access))
+        with_work_and_group_session_tools_offered_to(catalogue, &sessions_base, session_id)
+            .map_err(|e| Status::permission_denied(format!("the work tools are refused: {e}")))
     }
 
     /// The OS user `session_token` maps to, as the start path resolves it.
@@ -337,6 +344,11 @@ impl ExecToolRpcHandler {
 
 /// [`ProjectHomePort`] over this host, for one caller: the host's session list and start run as the
 /// caller's token, and the session store is read for the worktrees the resolver needs.
+///
+/// Cloned to hand one to the group-session spawn's start port
+/// ([`HomeGroupSessionStarts`](crate::exec_tool::work_item_git_tools::group_legs::HomeGroupSessionStarts))
+/// beside the port the call itself runs through.
+#[derive(Clone)]
 pub(super) struct DaemonProjectHome {
     launch: LaunchSessions,
     session_token: String,

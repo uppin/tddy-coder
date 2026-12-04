@@ -2,6 +2,26 @@ import type { CreateSessionInitialValues } from "tddy-session-create-web";
 import type { WorkItem } from "./workQueue";
 import type { WorkQueueAddress } from "./WorkQueueView";
 
+/** Phases at which a member's PR needs no more work from a session. */
+const SETTLED_PHASES = new Set(["merged", "closed"]);
+
+/** The group's members, in group order — each stack bottom first, then the free ones. */
+function groupMembers(group: WorkItem, nodes: WorkItem[]): WorkItem[] {
+  const byId = new Map(nodes.map((node) => [node.itemId, node]));
+  const memberIds = [
+    ...(group.group?.stacks ?? []).flatMap((stack) => stack.members),
+    ...(group.group?.free ?? []),
+  ];
+  return memberIds
+    .map((itemId) => byId.get(itemId))
+    .filter((member): member is WorkItem => member !== undefined);
+}
+
+/** A member a group session could still open on: its PR has not settled and it owns a branch. */
+function workable(member: WorkItem): boolean {
+  return !SETTLED_PHASES.has(member.prStatus?.phase ?? "") && Boolean(member.branch);
+}
+
 /**
  * `#pr-groups` 5/5: why the group row's Start group session is disabled, or `null` when it may be
  * pressed — a live group session, or no member left to work on (every one merged, or none with a
@@ -12,11 +32,13 @@ export function startGroupSessionBlocker(
   nodes: WorkItem[],
   liveSessionIds: ReadonlySet<string>,
 ): string | null {
-  void group;
-  void nodes;
-  void liveSessionIds;
-  // TODO(group-session): implement
-  throw new Error("startGroupSessionBlocker is not implemented (#pr-groups 5/5)");
+  if (group.sessionId && liveSessionIds.has(group.sessionId)) {
+    return `group session ${group.sessionId} is running`;
+  }
+  if (groupMembers(group, nodes).every((member) => !workable(member))) {
+    return `every PR in ${group.title} is merged or has no branch yet — nothing left to start a session on`;
+  }
+  return null;
 }
 
 /**
@@ -29,10 +51,16 @@ export function groupSessionInitialValues(
   nodes: WorkItem[],
   { address, workQueueParent }: { address: WorkQueueAddress; workQueueParent: string },
 ): CreateSessionInitialValues {
-  void group;
-  void nodes;
-  void address;
-  void workQueueParent;
-  // TODO(group-session): implement
-  throw new Error("groupSessionInitialValues is not implemented (#pr-groups 5/5)");
+  const member = groupMembers(group, nodes).find(workable);
+  return {
+    projectId: address.projectId,
+    daemonInstanceId: address.daemonInstanceId,
+    workQueueParent,
+    workItemId: group.itemId,
+    branchIntent: "work_on_selected_branch",
+    selectedBranch: member?.branch ?? "",
+    newBranchName: "",
+    createRemoteBranch: true,
+    initialPrompt: [group.title, group.description].filter(Boolean).join("\n\n"),
+  };
 }

@@ -175,6 +175,12 @@ pub(crate) fn work_group_op_of(
         WORK_GROUP_SYNC_STACK => Ok(WorkGroupOp::SyncStack {
             group_id: required(tool_name, args.group_id.clone(), "group_id")?,
         }),
+        WORK_GROUP_SPAWN_SESSION => Ok(WorkGroupOp::SpawnSession {
+            group_id: required(tool_name, args.group_id.clone(), "group_id")?,
+            session_type: args.session_type.clone(),
+            model: args.model.clone(),
+            prompt: args.prompt.clone(),
+        }),
         other => Err(format!("{other} is not a work item group tool")),
     }
 }

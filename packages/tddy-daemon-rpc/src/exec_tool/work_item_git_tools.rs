@@ -38,7 +38,8 @@ use tddy_session_lifecycle::connection_service::session_acting_identity::Session
 use tddy_tool_engine::work_item_git_tools::{
     execute_stack_git_tool, WorkItemGitOp, WorkItemGitToolPort,
 };
-use tddy_tool_engine::work_queue_tools::{WorkQueueCaller, WorkQueueToolPort};
+use tddy_tool_engine::work_queue_access::WorkQueueAccess;
+use tddy_tool_engine::work_queue_tools::{addressed_stack_id, WorkQueueCaller, WorkQueueToolPort};
 use tddy_tool_engine::ToolOutcome;
 
 use super::project_home::caller::record_call;
@@ -110,6 +111,80 @@ impl ExecToolRpcHandler {
         }
     }
 
+    /// Serve `req`'s group-session tool (`#pr-groups` 5/5): `work_group_spawn_session`, the queue
+    /// owner's alone, and `work_group_member_worktree`, the session the group records alone — the
+    /// latter's access rule is the leg's own serve-time check, never queue access. A call naming
+    /// another host's queue is forwarded whole, like the stack tools'.
+    pub(super) async fn run_group_session_tool(
+        &self,
+        req: &ExecuteToolRequest,
+        sessions_base: &Path,
+    ) -> Result<ExecuteToolResponse, Status> {
+        if let Some(answered) = self
+            .forwarded_to_the_queues_host(req, sessions_base)
+            .await?
+        {
+            return Ok(answered);
+        }
+        let (caller, _) =
+            work_queue_caller_of(sessions_base, &req.session_id)?.ok_or_else(|| {
+                Status::permission_denied(format!(
+                    "tool {} is served only to a session a work queue owns or addresses",
+                    req.tool_name
+                ))
+            })?;
+        let response = match self.served_on_target_host(req).await? {
+            Some(answered) => answered,
+            None => {
+                let os_user = self.os_user_of(&req.session_token)?;
+                self.serve_group_session_tool(req, &caller, os_user, sessions_base)
+                    .await
+            }
+        };
+        record_call(sessions_base, req, &response);
+        Ok(response)
+    }
+
+    /// Serve a group-session tool called by a session another host holds — forwarded here by that
+    /// host, which confirmed the caller at its owner.
+    pub(super) async fn serve_group_session_tool_for_caller_held_elsewhere(
+        &self,
+        req: &ExecuteToolRequest,
+        caller: WorkQueueCaller,
+        os_user: String,
+        sessions_base: &Path,
+    ) -> ExecuteToolResponse {
+        self.serve_group_session_tool(req, &caller, os_user, sessions_base)
+            .await
+    }
+
+    /// Serve `req`'s group-session tool for `caller`: the arguments, the spawn's owner admission,
+    /// then the leg on this host's port.
+    async fn serve_group_session_tool(
+        &self,
+        req: &ExecuteToolRequest,
+        caller: &WorkQueueCaller,
+        os_user: String,
+        sessions_base: &Path,
+    ) -> ExecuteToolResponse {
+        let tool = &req.tool_name;
+        let args = match group_legs::group_session_tool_args_of(tool, &req.args_json) {
+            Ok(args) => args,
+            Err(status) => return refused_response(status),
+        };
+        if *tool == tddy_tool_engine::work_group_tools::WORK_GROUP_SPAWN_SESSION {
+            if let Err(status) = admit_the_queues_owner(sessions_base, caller, tool, &args) {
+                return refused_response(status);
+            }
+        }
+        match self.work_item_git_tool_port(req, os_user, sessions_base) {
+            Ok(port) => response_of_answer(
+                group_legs::execute_group_session_tool(&port, caller, tool, &args).await,
+            ),
+            Err(status) => refused_response(status),
+        }
+    }
+
     /// [`DaemonStackGitTools`] over this host for `req`'s caller.
     fn work_item_git_tool_port(
         &self,
@@ -124,6 +199,18 @@ impl ExecToolRpcHandler {
         let store = WorkQueueStore::new(sessions_base);
         Ok(DaemonStackGitTools {
             stacks,
+            group_session_start: self
+                .group_session_start_cell()
+                .get()
+                .cloned()
+                .unwrap_or_else(|| {
+                    Arc::new(group_legs::HomeGroupSessionStarts { home: home.clone() })
+                }),
+            worktree_free_space: self
+                .worktree_free_space_cell()
+                .get()
+                .cloned()
+                .unwrap_or_else(|| Arc::new(group_legs::DfWorktreeFreeSpace)),
             home,
             store: store.clone(),
             sessions_base: sessions_base.to_path_buf(),
@@ -157,6 +244,61 @@ fn response_of(outcome: ToolOutcome) -> ExecuteToolResponse {
     }
 }
 
+/// The answer a tool's JSON-or-refusal is on the wire.
+fn response_of_answer(answer: Result<Value, String>) -> ExecuteToolResponse {
+    match answer {
+        Ok(answer) => ExecuteToolResponse {
+            result_json: answer.to_string(),
+            is_error: false,
+            error_message: String::new(),
+            job_id: String::new(),
+            job_running: false,
+        },
+        Err(why) => error_response(why),
+    }
+}
+
+/// The refusal a daemon decision is on the wire.
+fn refused_response(status: Status) -> ExecuteToolResponse {
+    error_response(status.message().to_string())
+}
+
+fn error_response(message: String) -> ExecuteToolResponse {
+    ExecuteToolResponse {
+        result_json: String::new(),
+        is_error: true,
+        error_message: message,
+        job_id: String::new(),
+        job_running: false,
+    }
+}
+
+/// `work_group_spawn_session` is the queue owner's alone — the queue it names, checked explicitly
+/// rather than through queue access: the member-worktree tool must never be offered by queue
+/// access, so this family's admission is its own, per tool.
+fn admit_the_queues_owner(
+    sessions_base: &Path,
+    caller: &WorkQueueCaller,
+    tool: &str,
+    args: &group_legs::GroupSessionToolArgs,
+) -> Result<(), Status> {
+    let queue_id = addressed_stack_id(caller, tool, args.queue_id.as_deref())
+        .map_err(|why| Status::permission_denied(format!("tool {tool} is refused: {why}")))?
+        .ok_or_else(|| Status::permission_denied(format!("tool {tool} names no work queue")))?;
+    let access = tddy_tool_engine::work_queue_tools::caller_records::access_to_queue_here(
+        sessions_base,
+        caller,
+        &queue_id,
+    )
+    .map_err(|why| Status::permission_denied(format!("tool {tool} is refused: {why}")))?;
+    if access != WorkQueueAccess::Owner {
+        return Err(Status::permission_denied(format!(
+            "tool {tool} is served only to the session that owns work queue {queue_id}"
+        )));
+    }
+    Ok(())
+}
+
 mod item_git_legs;
 
 /// [`WorkItemGitToolPort`] over this host's stacks and the nodes' worktrees, for one caller: the plan
@@ -175,6 +317,12 @@ pub(super) struct DaemonStackGitTools {
     /// Where a change of a work item is published for its queue's owner (`#workqueue` 8/14, 14/14).
     notification_bus:
         Option<Arc<tddy_session_activity::session_notifications::SessionNotificationBus>>,
+    /// How the group session spawn starts the session (`#pr-groups` 5/5): this host's start path,
+    /// or the suite's recording double.
+    group_session_start: Arc<dyn group_legs::GroupSessionStarts>,
+    /// How the member-worktree leg reads the free space where the worktrees live: this host's
+    /// `df`, or the suite's fixed reading.
+    worktree_free_space: Arc<dyn group_legs::WorktreeFreeSpace>,
 }
 
 #[async_trait]
@@ -288,3 +436,4 @@ impl WorkItemGitToolPort for DaemonStackGitTools {
 }
 
 pub(crate) mod git_work;
+pub mod group_legs;
