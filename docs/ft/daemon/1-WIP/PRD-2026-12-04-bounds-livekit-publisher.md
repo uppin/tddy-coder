@@ -2,7 +2,7 @@
 
 **Date**: 2026-12-04
 **PRD Type**: Bug Fix
-**Streak**: `#bounds` 11/14 (`feature/bounds/livekit-publisher`)
+**Streak**: `#bounds` 10/13 (`feature/bounds/livekit-publisher`)
 
 ## Affected Features
 
@@ -49,7 +49,7 @@ are never pruned and trust the wire's `total_chunks`.
 
 ### Technical Impact
 
-`tddy-livekit` only (+ `tddy-limits`), written against livekit 0.12.2 (n2). Unit tests over doubles;
+`tddy-livekit` only (+ `tddy-limits`), on livekit 0.7.47 (the upgrade node was dropped). Unit tests over doubles;
 one compat test for room close.
 
 ### User Impact
@@ -63,10 +63,9 @@ One PR, one milestone per bullet above.
 ## Acceptance Criteria
 
 - [ ] A publish after the connection ended fails at once with `ConnectionEnded`.
-- [ ] A publish during a reconnect still succeeds once the connection is back.
+- [ ] Ending the connection releases a publish that was waiting on a retry.
 - [ ] Dropping a participant takes it out of the room (the other side sees it leave).
 - [ ] A message claiming more chunks than the cap is refused; an incomplete message is evicted after its deadline; a disconnected peer's partial messages are dropped.
-- [ ] Dropping the last `RpcClient` of a room ends its event loop; the factory holds no entry for a dropped room.
 - [ ] Retrying publishes and pending reassemblies read on their limits.
 
 ## References
