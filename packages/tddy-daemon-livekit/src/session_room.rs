@@ -1944,6 +1944,14 @@ impl WorktreeSource for RemoteCheckout {
     }
 }
 
+/// Whether `root` probes as a usable git checkout.
+fn checkout_is_repository(root: &Path) -> bool {
+    matches!(
+        probe_checkout(&tddy_fs::DiskFs, root),
+        CheckoutProbe::Repository
+    )
+}
+
 /// A checkout on this host's filesystem, measured by shelling out to git.
 pub struct LocalCheckout {
     worktree_root: PathBuf,
@@ -2203,7 +2211,11 @@ struct SessionRoomPoll {
     /// delta and no WIP ref, because both are made out of the objects of a repository this host
     /// does not have.
     worktree_root: Option<PathBuf>,
+    /// Set on the first `NotARepository` measurement: from then on the poll tails the activity log
+    /// only and never measures the checkout again, because there is nothing for git to measure.
     not_a_repository: bool,
+    /// Set when seeding the opening uncommitted state gave up after a definite no-git-dir probe:
+    /// the checkout is not a repository, so no later tick retries the seed.
     seed_unavailable: bool,
     /// The session directory holding the agent-activity log this loop tails. Local wherever the
     /// checkout is: the log is written beside the agent, which is on this host by definition —
@@ -2302,7 +2314,7 @@ impl SessionRoomPoll {
             // tick, whose measurement is later than the write they describe.
             let log = self.read_activity_log().await;
             if self.not_a_repository {
-                self.broadcast_new_activity(log, None, "").await;
+                self.broadcast_activity_without_checkout(log).await;
                 continue;
             }
             let measured = match self.source.measure().await {
@@ -2318,7 +2330,7 @@ impl SessionRoomPoll {
                         self.room_name
                     );
                     self.not_a_repository = true;
-                    self.broadcast_new_activity(log, None, "").await;
+                    self.broadcast_activity_without_checkout(log).await;
                     continue;
                 }
                 // A checkout that is gone is not a checkout that changed: a missing directory
@@ -2482,10 +2494,7 @@ impl SessionRoomPoll {
             // Split placement: the files are on the codebase daemon, and so is the ref.
             return;
         };
-        if !matches!(
-            probe_checkout(&tddy_fs::DiskFs, &worktree_root),
-            CheckoutProbe::Repository
-        ) {
+        if !checkout_is_repository(&worktree_root) {
             self.seed_unavailable = true;
             return;
         }
@@ -2521,10 +2530,7 @@ impl SessionRoomPoll {
         match staged {
             Ok(wip_tree) if !wip_tree.is_empty() => self.previous_wip_tree = wip_tree,
             Ok(_) => {
-                if !matches!(
-                    probe_checkout(&tddy_fs::DiskFs, &worktree_root),
-                    CheckoutProbe::Repository
-                ) {
+                if !checkout_is_repository(&worktree_root) {
                     self.seed_unavailable = true;
                 }
             }
@@ -2655,6 +2661,10 @@ impl SessionRoomPoll {
                 None
             }
         }
+    }
+
+    async fn broadcast_activity_without_checkout(&mut self, log: Option<Vec<AgentActivityRecord>>) {
+        self.broadcast_new_activity(log, None, "").await;
     }
 
     async fn broadcast_new_activity(

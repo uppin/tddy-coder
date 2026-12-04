@@ -33,7 +33,7 @@ pub fn probe_checkout(fs: &dyn tddy_fs::Fs, checkout: &Path) -> CheckoutProbe {
         return CheckoutProbe::Repository;
     }
     let Ok(pointer) = fs.read_to_string(&dot_git) else {
-        return CheckoutProbe::NoGitDir;
+        return CheckoutProbe::Repository;
     };
     let Some(gitdir) = pointer
         .lines()
@@ -44,8 +44,60 @@ pub fn probe_checkout(fs: &dyn tddy_fs::Fs, checkout: &Path) -> CheckoutProbe {
         return CheckoutProbe::NoGitDir;
     };
     let resolved = checkout.join(gitdir);
-    match fs.metadata(&resolved) {
+    match fs.metadata_follow(&resolved) {
         Ok(metadata) if metadata.kind == tddy_fs::FsKind::Dir => CheckoutProbe::Repository,
-        _ => CheckoutProbe::MissingGitDir(resolved),
+        Ok(_) => CheckoutProbe::MissingGitDir(resolved),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            CheckoutProbe::MissingGitDir(resolved)
+        }
+        Err(_) => CheckoutProbe::Repository,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn git_file_without_gitdir_line_probes_no_git_dir() {
+        // Given a checkout whose .git file names no gitdir
+        let checkout = tempfile::tempdir().unwrap();
+        std::fs::write(checkout.path().join(".git"), "not a gitdir pointer\n").unwrap();
+
+        // When it is probed
+        let probed = probe_checkout(&tddy_fs::DiskFs, checkout.path());
+
+        // Then it is no git checkout at all
+        assert_eq!(probed, CheckoutProbe::NoGitDir);
+    }
+
+    #[test]
+    fn git_file_naming_existing_relative_gitdir_probes_repository() {
+        // Given a checkout whose .git file names a relative gitdir that exists
+        let checkout = tempfile::tempdir().unwrap();
+        std::fs::create_dir(checkout.path().join("actual-gitdir")).unwrap();
+        std::fs::write(checkout.path().join(".git"), "gitdir: actual-gitdir\n").unwrap();
+
+        // When it is probed
+        let probed = probe_checkout(&tddy_fs::DiskFs, checkout.path());
+
+        // Then it is a repository
+        assert_eq!(probed, CheckoutProbe::Repository);
+    }
+
+    #[test]
+    fn git_file_naming_missing_relative_gitdir_probes_missing_git_dir() {
+        // Given a checkout whose .git file names a relative gitdir that does not exist
+        let checkout = tempfile::tempdir().unwrap();
+        std::fs::write(checkout.path().join(".git"), "gitdir: gone-gitdir\n").unwrap();
+
+        // When it is probed
+        let probed = probe_checkout(&tddy_fs::DiskFs, checkout.path());
+
+        // Then the pruned gitdir is named by its resolved path
+        assert_eq!(
+            probed,
+            CheckoutProbe::MissingGitDir(checkout.path().join("gone-gitdir"))
+        );
     }
 }
