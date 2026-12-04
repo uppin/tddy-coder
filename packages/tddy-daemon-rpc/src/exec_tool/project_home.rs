@@ -137,13 +137,8 @@ impl ExecToolRpcHandler {
         if is_stack_git_tool(&req.tool_name) {
             return self.run_stack_git_tool(req, sessions_base).await;
         }
-        // The group-session tools (`#pr-groups` 5/5) are served ahead of the stack tools: the
-        // spawn parses as a stack tool but runs through the start port, not the blocking group
-        // dispatcher, and the member-worktree tool is never offered by queue access.
-        if tddy_tool_engine::work_group_session_tools::is_work_group_session_tool(&req.tool_name)
-            || req.tool_name == tddy_tool_engine::work_group_tools::WORK_GROUP_SPAWN_SESSION
-        {
-            return self.run_group_session_tool(req, sessions_base).await;
+        if let Some(answered) = self.run_group_session_tool(req, sessions_base).await? {
+            return Ok(answered);
         }
         if is_stack_tool(&req.tool_name) {
             return self.run_stack_tool(req, sessions_base).await;

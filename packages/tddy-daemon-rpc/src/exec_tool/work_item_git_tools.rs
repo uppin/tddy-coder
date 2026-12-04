@@ -114,17 +114,24 @@ impl ExecToolRpcHandler {
     /// Serve `req`'s group-session tool (`#pr-groups` 5/5): `work_group_spawn_session`, the queue
     /// owner's alone, and `work_group_member_worktree`, the session the group records alone — the
     /// latter's access rule is the leg's own serve-time check, never queue access. A call naming
-    /// another host's queue is forwarded whole, like the stack tools'.
+    /// another host's queue is forwarded whole, like the stack tools'. Served ahead of the stack
+    /// tools: the spawn parses as a stack tool but runs through the start port, not the blocking
+    /// group dispatcher. Any other tool is `Ok(None)` — `run_locally` moves on.
     pub(super) async fn run_group_session_tool(
         &self,
         req: &ExecuteToolRequest,
         sessions_base: &Path,
-    ) -> Result<ExecuteToolResponse, Status> {
+    ) -> Result<Option<ExecuteToolResponse>, Status> {
+        if !tddy_tool_engine::work_group_session_tools::is_work_group_session_tool(&req.tool_name)
+            && req.tool_name != tddy_tool_engine::work_group_tools::WORK_GROUP_SPAWN_SESSION
+        {
+            return Ok(None);
+        }
         if let Some(answered) = self
             .forwarded_to_the_queues_host(req, sessions_base)
             .await?
         {
-            return Ok(answered);
+            return Ok(Some(answered));
         }
         let (caller, _) =
             work_queue_caller_of(sessions_base, &req.session_id)?.ok_or_else(|| {
@@ -142,7 +149,7 @@ impl ExecToolRpcHandler {
             }
         };
         record_call(sessions_base, req, &response);
-        Ok(response)
+        Ok(Some(response))
     }
 
     /// Serve a group-session tool called by a session another host holds — forwarded here by that
