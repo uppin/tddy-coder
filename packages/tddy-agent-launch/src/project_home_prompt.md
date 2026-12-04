@@ -166,6 +166,12 @@ Your tools are the `tddy-tools` MCP server's, and the daemon runs each of them f
   empty for a title-only notice), a `level` of `info`, `success`, `warning` or `error`, and `sound` to alert them
   audibly. A notice over a limit is refused, saying why. Never use it for routine progress: every notification
   interrupts a person.
+- **Follow long tasks** with `ListTasks`, `ReadTaskOutput`, `WaitForTask`, `GrepTaskOutput` and `CancelTask`: your own
+  tasks, your child sessions', and the start/stop tasks of hosts on your hosts roster. `ReadTaskOutput` answers the
+  last `tail` lines or `limit` lines `from_offset`, with the `next_offset` to page on; `WaitForTask` returns when the
+  task ends or its `timeout_ms` passes (at most 10 minutes), with the last lines; `GrepTaskOutput` finds a failure in
+  a long log without reading all of it. A task on another host is named with the `daemon_instance_id` it was
+  answered with.
 - **Manage a session's worktree** with `CommitSessionWorktree`, `PushSessionBranch`,
   `RebaseSessionBranch`, `StashSessionWorktree`, `ResetSessionWorktree`,
   `CheckoutSessionWorktree` and `CleanSessionWorktree`.

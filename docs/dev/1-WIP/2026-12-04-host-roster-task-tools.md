@@ -5,6 +5,7 @@
 **Type**: Feature
 **Complexity**: 4 — more than one crate (tddy-tool-engine, tddy-daemon-rpc, tddy-tools admission, tddy-agent-launch prompt), cross-host forwarding, wait semantics with a timeout
 **Streak**: `#host-roster` 5/10 — `feature/host-roster/task-tools`
+**PR**: [#1124](https://github.com/uppin/tddy-coder/pull/1124) (draft)
 
 ## Initial Discovery
 
@@ -41,11 +42,17 @@ lifecycle tasks of hosts on its roster (n4), reaching another daemon with `daemo
   `execute_task_tool(port, caller, name, args)`, argument types `TaskListArgs`, `TaskReadArgs`,
   `TaskWaitArgs`, `TaskGrepArgs`, result rendering, `NO_TASKS` refusal, limits
   (`MAX_WAIT_MS` = 10 min, `DEFAULT_TAIL` = 50).
-- `ProjectHomePort::{list_tasks, read_task_output, wait_for_task, cancel_task, grep_task_output}`.
-- `tddy_daemon_rpc` `DaemonTaskTools` (the port implementation): the scope rule, registry access,
-  cross-host forwarding.
-- Registration in catalogue, read-only list (`ListTasks`, `ReadTaskOutput`, `WaitForTask`,
-  `GrepTaskOutput` read-only; `CancelTask` not), admission, prompt.
+- trait `TaskToolPort` (standalone, every method defaulting to `NO_TASKS`) — not a `ProjectHomePort`
+  sub-trait, so its implementation is tested without the whole project-home port; `read_args_of`,
+  `wait_args_of`, `TaskReadWindow`.
+- `tddy_daemon_rpc::exec_tool::task_tools` — `DaemonTaskTools` (implements `TaskToolPort`; `run` forwards a
+  call naming another daemon through `TaskToolPeers`), `TaskScope` + `SessionTaskScope` (own, children by
+  `changeset.yaml`, roster-host lifecycle tasks through `RosterHostIds`), `TaskToolPeers`, `RosterHostIds`;
+  `ExecToolRpcHandler::attach_task_tools` and `run_task_tool` (the tools live in `ProjectHomeHost.task_tools`,
+  the handler being at its field budget).
+- Registration: `project_home_tool_defs` (hence the MCP admission list), `is_project_home_allowed_tool`,
+  the three pinned name lists (`read_only.rs`, `exec_tool_admission.rs` tests,
+  `project_home_session_tools_acceptance.rs`), and the prompt's *Follow long tasks* bullet.
 
 ## Boundaries
 
@@ -141,8 +148,9 @@ async fn grep_task_output(&self, caller: &HomeCaller, args: TaskGrepArgs) -> Res
 
 - **tddy-tool-engine**: `task_tools.rs` (new), `project_home_tools.rs`, `project_home_catalogue.rs`,
   `read_only.rs`, `lib.rs`.
-- **tddy-daemon-rpc**: `exec_tool/task_tools.rs` (new: `DaemonTaskTools`), `exec_tool/project_home.rs`
-  (dispatch), handler construction takes the shared `TaskRegistry` and a roster reader; fakes updated.
+- **tddy-daemon-rpc**: `exec_tool/task_tools.rs` (new), `exec_tool.rs` (`ProjectHomeHost.task_tools`,
+  `attach_task_tools`), `exec_tool/project_home.rs` (dispatch before the project-home tools); the daemon
+  attaches a `DaemonTaskTools` over the shared registry with a `RosterHostIds` over n4's `HostRoster`.
 - **tddy-tools**: `exec_tool_admission.rs`.
 - **tddy-agent-launch**: `project_home_prompt.md` — when to use the task tools (follow a
   `StartHost` task, grep a failure).
@@ -176,18 +184,29 @@ LiveKit).
 - `each_task_tool_reaches_a_task_on_another_daemon_with_daemon_instance_id`
 
 **tddy-tool-engine** — unit tests in `src/task_tools.rs`
-- argument parsing refusals (missing `task_id`, `tail` with `from_offset`, `timeout_ms` above the cap)
-- `CancelTask` is not read-only; the four others are
+- `read_task_output_defaults_to_the_last_fifty_lines`
+- `read_task_output_refuses_tail_together_with_from_offset`
+- `read_task_output_refuses_a_call_without_a_task_id`
+- `wait_for_task_refuses_a_timeout_above_the_cap`
+- `the_five_task_tools_are_listed_in_catalog_order`
 
 ## Technical Debt & Production Readiness
 
 _(populated during development)_
+
+**Red-step baseline (2026-12-04):** `./dev cargo clippy -p tddy-tool-engine -p tddy-daemon-rpc --all-targets --no-deps -- -D warnings`
+clean. Red: 8 acceptance tests (7 reach n1's `spawn_with` TODO first — the planned behaviour need — and the
+forwarding one `DaemonTaskTools::run`), 4 unit tests (`read_args_of` / `wait_args_of` / `execute_task_tool`);
+`the_five_task_tools_are_listed_in_catalog_order` passes (the definitions are this node's real surface). The
+`tddy-tools` admission list and the agent prompt were edited but not built locally (CI).
 
 ## Decisions & Trade-offs
 
 - **Scope = own + children + roster-host lifecycle tasks** (operator, 2026-12-04). A roster host's
   non-lifecycle tasks are not widened in, so the roster does not become a key to unrelated work.
 - **PascalCase names** like the other project-home tools (`CreateAutomation`, …).
+- **A roster host's non-lifecycle tasks stay out of scope**: the acceptance test pins it with a `shell` task
+  labelled with the devbox.
 
 ## Refactoring Needed
 
@@ -209,10 +228,10 @@ _(populated during development)_
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` for items this change touches (Step 2b)
 - [x] Create/update PRD documentation
 - [x] Create changeset (this document)
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
-- [ ] USER REVIEW — acceptance tests
-- [ ] TDD Red — write failing unit/integration tests
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
+- [x] USER REVIEW — acceptance tests
+- [x] TDD Red — write failing unit/integration tests
 - [ ] TDD Green — implement with quality code
 - [ ] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete
