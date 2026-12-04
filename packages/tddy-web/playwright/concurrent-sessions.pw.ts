@@ -34,11 +34,14 @@ const WEB_PORT = 8890;
 const BASE_URL = `http://127.0.0.1:${WEB_PORT}`;
 
 function getTddyCoderPath(): string {
-  const release = path.join(REPO_ROOT, "target", "release", "tddy-coder");
-  const debug = path.join(REPO_ROOT, "target", "debug", "tddy-coder");
-  if (fs.existsSync(debug)) return debug;
-  if (fs.existsSync(release)) return release;
-  throw new Error("tddy-coder binary not found. Run: cargo build -p tddy-coder-cli");
+  // CI stages the workspace binaries into TDDY_WORKSPACE_BIN_DIR; a local run finds them in the
+  // checkout's debug output (what a bare `cargo build` produces).
+  const binDir = process.env.TDDY_WORKSPACE_BIN_DIR ?? `${REPO_ROOT}/target/debug`;
+  const coder = path.join(binDir, "tddy-coder");
+  if (!fs.existsSync(coder)) {
+    throw new Error("tddy-coder binary not found. Run: cargo build -p tddy-coder-cli");
+  }
+  return coder;
 }
 
 function startTddyCoder(wsUrl: string): Promise<ChildProcess> {

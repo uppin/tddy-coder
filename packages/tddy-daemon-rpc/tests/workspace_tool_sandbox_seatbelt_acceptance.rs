@@ -37,17 +37,13 @@ const HOST_SECRET: &str = "a-host-file-the-jail-must-never-read";
 fn sandbox_runner_binary() -> PathBuf {
     std::env::var_os("CARGO_BIN_EXE_tddy-sandbox-runner")
         .map(PathBuf::from)
-        .unwrap_or_else(|| {
-            PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/debug/tddy-sandbox-runner")
-        })
+        .unwrap_or_else(|| tddy_workspace_bins::workspace_bin("tddy-sandbox-runner"))
 }
 
 fn tools_binary() -> PathBuf {
     std::env::var_os("CARGO_BIN_EXE_tddy-tools")
         .map(PathBuf::from)
-        .unwrap_or_else(|| {
-            PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/debug/tddy-tools")
-        })
+        .unwrap_or_else(|| tddy_workspace_bins::workspace_bin("tddy-tools"))
 }
 
 fn run_git(cwd: &Path, args: &[&str]) {

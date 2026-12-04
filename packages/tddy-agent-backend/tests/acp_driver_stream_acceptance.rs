@@ -14,8 +14,7 @@ use serial_test::serial;
 use tddy_agent_backend::{AcpDriver, AcpStopReason, NoHooks, OpenSession, PermissionDecision};
 
 fn stub_agent_path() -> PathBuf {
-    let manifest_dir = std::env::var("CARGO_MANIFEST_DIR").expect("CARGO_MANIFEST_DIR");
-    let stub = PathBuf::from(manifest_dir).join("../../target/debug/tddy-acp-stub");
+    let stub = tddy_workspace_bins::workspace_bin("tddy-acp-stub");
     assert!(
         stub.exists(),
         "tddy-acp-stub not built. Run: cargo build -p tddy-acp-stub"

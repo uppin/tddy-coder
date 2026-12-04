@@ -108,7 +108,7 @@ fn make_executable(path: &Path) {
 
 /// The real `tddy-tools`, built beside this test binary (`./test` builds it first).
 fn tddy_tools_binary() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/debug/tddy-tools")
+    tddy_workspace_bins::workspace_bin("tddy-tools")
 }
 
 /// A directory of stub agents — with the real `tddy-tools` linked in, it is the fixture host's

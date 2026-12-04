@@ -1,0 +1,9 @@
+[package]
+name = "tddy-workspace-bins"
+version = "0.1.0"
+edition = "2021"
+description = "Finds the workspace binaries a test executes, in the target directory of the test's own profile"
+
+# Deliberately no dependencies: every crate whose tests execute a workspace binary takes this as a
+# dev-dependency, including the sandbox crates `tddy-testing-commons` itself depends on.
+[dependencies]

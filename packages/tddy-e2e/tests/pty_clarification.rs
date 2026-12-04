@@ -8,12 +8,9 @@ use std::time::Duration;
 
 use termwright::prelude::*;
 
-/// Path to tddy-demo binary. Uses workspace target dir when built via cargo test.
+/// Path to tddy-demo binary, in the profile directory this test was built into.
 fn tddy_demo_binary() -> PathBuf {
-    let manifest_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-    // packages/tddy-e2e -> workspace root is ../..
-    let workspace_root = manifest_dir.join("../..");
-    workspace_root.join("target/debug/tddy-demo")
+    tddy_workspace_bins::workspace_bin("tddy-demo")
 }
 
 #[tokio::test]

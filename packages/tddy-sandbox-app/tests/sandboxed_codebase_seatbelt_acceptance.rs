@@ -42,17 +42,13 @@ const NETWORK_BANNER: &str = "reached-through-the-host-relay";
 fn sandbox_runner_binary() -> PathBuf {
     std::env::var_os("CARGO_BIN_EXE_tddy-sandbox-runner")
         .map(PathBuf::from)
-        .unwrap_or_else(|| {
-            PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/debug/tddy-sandbox-runner")
-        })
+        .unwrap_or_else(|| tddy_workspace_bins::workspace_bin("tddy-sandbox-runner"))
 }
 
 fn tools_binary() -> PathBuf {
     std::env::var_os("CARGO_BIN_EXE_tddy-tools")
         .map(PathBuf::from)
-        .unwrap_or_else(|| {
-            PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/debug/tddy-tools")
-        })
+        .unwrap_or_else(|| tddy_workspace_bins::workspace_bin("tddy-tools"))
 }
 
 /// A provisioned `sandboxed` session: a live Seatbelt jail holding the checkout, the host-side tool

@@ -426,10 +426,7 @@ mod tests {
     fn sandbox_runner_binary() -> PathBuf {
         std::env::var_os("CARGO_BIN_EXE_tddy-sandbox-runner")
             .map(PathBuf::from)
-            .unwrap_or_else(|| {
-                PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-                    .join("../../target/debug/tddy-sandbox-runner")
-            })
+            .unwrap_or_else(|| tddy_workspace_bins::workspace_bin("tddy-sandbox-runner"))
     }
 
     /// **dial_and_bridge_drives_run_host_relay_over_a_stdio_sandbox_client**: `dial_and_bridge`

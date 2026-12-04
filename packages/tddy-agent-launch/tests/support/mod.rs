@@ -27,21 +27,12 @@ pub fn current_os_user() -> String {
         .to_string()
 }
 
-/// A binary built into the workspace's `target/debug`, by name.
+/// A binary built into the workspace's profile directory, by name.
 ///
 /// The suite runs in a package that does not own `tddy-askpass`, so cargo sets no `CARGO_BIN_EXE_`
 /// for it and does not rebuild it on this package's behalf — the same situation the sandbox-runner
-/// suites are in, and `./test` builds it explicitly for the same reason. A missing binary is a
-/// stated failure, not a skip: a suite that passed without the helper would not be testing it.
+/// suites are in. A missing binary is a stated failure, not a skip: a suite that passed without the
+/// helper would not be testing it.
 pub fn built_binary(name: &str) -> PathBuf {
-    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../../target/debug")
-        .join(name);
-    assert!(
-        path.is_file(),
-        "{} is not built. `./test` builds it; a bare `cargo test -p tddy-agent-launch` does not — \
-         run `cargo build -p {name}` first",
-        path.display()
-    );
-    path
+    tddy_workspace_bins::built_workspace_bin(name)
 }

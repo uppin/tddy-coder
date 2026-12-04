@@ -12,6 +12,7 @@
 | Run | Lines | Note |
 |---|---|---|
 | 2026-11-07 | 1014 → 1014 | PR #842 re-points its generated-code imports to `tddy-client-web` without growing it; alert-only |
+| 2026-12-04 | 854 → 852 | PR #1113 replaced the debug/release guesswork helpers with `TDDY_WORKSPACE_BIN_DIR`-aware ones; two lines smaller; alert-only |
 
 ## What would close it
 
