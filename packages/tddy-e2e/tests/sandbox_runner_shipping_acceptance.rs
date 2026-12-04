@@ -187,10 +187,16 @@ fn the_publish_script_packages_the_sandbox_runner_into_the_deb() {
 
     // When — every part of the chain: the set is derived, not restated; a missing binary is an
     // error naming it; the staged binary lands in the package's /usr/bin; publish.sh delegates.
-    let derives = packaging_code.iter().any(|line| line.contains("INSTALLED_BINARIES"));
-    let verifies = packaging_code.iter().any(|line| line.contains("missing input"));
+    let derives = packaging_code
+        .iter()
+        .any(|line| line.contains("INSTALLED_BINARIES"));
+    let verifies = packaging_code
+        .iter()
+        .any(|line| line.contains("missing input"));
     let staged = packaging_code.iter().any(|line| line.contains("/usr/bin"));
-    let delegates = publish_code.iter().any(|line| line.contains("scripts/package-deb.sh"));
+    let delegates = publish_code
+        .iter()
+        .any(|line| line.contains("scripts/package-deb.sh"));
 
     // Then
     assert!(

@@ -68,7 +68,9 @@ fn publish_packages_the_helper_into_the_deb() {
     // Then the .deb's binary set is derived, not restated, and lands in /usr/bin
     let packaging_code = shell_code_lines(&packaging);
     assert!(
-        packaging_code.iter().any(|line| line.contains("INSTALLED_BINARIES")),
+        packaging_code
+            .iter()
+            .any(|line| line.contains("INSTALLED_BINARIES")),
         "`scripts/package-deb.sh` does not read the shipped set from install's INSTALLED_BINARIES"
     );
     assert!(
@@ -77,7 +79,9 @@ fn publish_packages_the_helper_into_the_deb() {
     );
     let publish_code = shell_code_lines(&publish);
     assert!(
-        publish_code.iter().any(|line| line.contains("scripts/package-deb.sh")),
+        publish_code
+            .iter()
+            .any(|line| line.contains("scripts/package-deb.sh")),
         "`./publish.sh` no longer calls the shared packaging script"
     );
 }
