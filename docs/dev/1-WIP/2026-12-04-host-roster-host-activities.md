@@ -5,6 +5,7 @@
 **Type**: Feature
 **Complexity**: 4 — more than one crate (kernel, session-activity, host-roster hook, tool-engine, tools, automations, telegram-control), ordering semantics (debounce, one event per transition)
 **Streak**: `#host-roster` 8/10 — `feature/host-roster/host-activities`
+**PR**: [#1127](https://github.com/uppin/tddy-coder/pull/1127) (draft)
 
 ## Initial Discovery
 
@@ -39,10 +40,15 @@ and from lifecycle-task endings; delivered to the roster's owner session.
 
 - `SessionNotificationSource::Host`; `WatchKind::Host` in `ALL`, `as_str` (`"host"`), `parse`,
   `of_parts`; the DTO variant and both `From` impls; `streams.rs` → `Unspecified`; the telegram skip arm.
-- `tddy_session_activity::host_activity` — `HostEvent` (the ten sub-types with their fields),
+- (moved to `tddy-host-roster`, see below) — `HostEvent` (the ten sub-types with their fields),
   `host_event_text(&HostEvent) -> String`, `host_activity(session_id, &HostEvent) -> SessionNotification`,
   `diff_roster_views(previous, current, now, debounce: &mut UnreachableDebounce) -> Vec<HostEvent>`,
   `UnreachableDebounce`, `DEFAULT_UNREACHABLE_DEBOUNCE_MS` (15 s, as #1089).
+- **`tddy_host_roster::activity` (revised before the red commit, approved 2026-12-04)** holds `HostEvent`,
+  `HostRef`, `host_event_text`, `host_activity`, `diff_roster_views`, `UnreachableDebounce`,
+  `DEFAULT_UNREACHABLE_DEBOUNCE_MS`, `SessionOwners` and `HostActivityPublisher` — beside the roster views it
+  diffs, so `tddy-session-activity` gains no dependency on the roster crate (the roster crate gains
+  `tddy-session-activity` + `tddy-daemon-kernel`).
 - `tddy_host_roster::HostActivityPublisher` — subscribes to `RosterUpdate`s and to lifecycle-task
   endings (registry events filtered by `host_start`/`host_stop` kinds and roster hosts), publishes.
 - `WATCH_KINDS`, the `CreateSessionWatch` description, monitor help, automations limits, wake rule.
@@ -89,7 +95,7 @@ need). The pure diff tests need nothing.
 
 ## Scope
 
-- [ ] Kind plumbing in every listed place
+- [x] Kind plumbing in every listed place (in the red commit — exhaustive matches force it)
 - [ ] `HostEvent`, text, notification
 - [ ] Diff with unreachable debounce, one event per transition
 - [ ] Publisher over roster updates + task endings
@@ -148,24 +154,31 @@ real `HostRoster` (n4) with fake lifecycle states and a manual clock, a real `Ta
 
 ## Acceptance Tests
 
-**tddy-session-activity** — `packages/tddy-session-activity/tests/host_activity_acceptance.rs`
+**tddy-host-roster** — `packages/tddy-host-roster/tests/host_activity_diff_acceptance.rs`
 - `a_deadline_moving_later_emits_one_shutdown_extended_with_the_old_and_new_times`
 - `a_deadline_appearing_emits_shutdown_scheduled_and_disappearing_emits_shutdown_cancelled`
 - `reaching_running_and_stopped_emits_started_and_stopped_once_each`
 - `a_host_failing_its_probe_past_the_debounce_emits_one_unreachable_with_the_reason`
-- `a_watch_on_host_receives_host_events_and_a_watch_on_other_kinds_does_not`
 
 **tddy-host-roster** — `packages/tddy-host-roster/tests/host_activity_publisher_acceptance.rs`
 - `a_manual_add_emits_added_manually_and_an_automatic_entry_appearing_emits_nothing`
 - `a_lifecycle_task_ending_emits_finished_or_failed_with_the_task_id`
 - `a_change_made_outside_tddy_is_seen_on_the_next_poll`
 
-**tddy-session-activity** — unit tests in `src/session_watches/matcher.rs`
-- `host` parses and prints; `WatchKind::ALL` lists it
+**tddy-session-activity** — unit tests in `src/session_watches/matcher.rs` (pass in the red commit: the kind
+plumbing is forced by exhaustive matches and implemented with it)
+- `host_is_a_kind_the_tools_take_and_a_host_record_is_a_host_event`
+- `the_roster_owners_self_watch_on_host_hears_its_hosts_and_a_watch_on_other_kinds_does_not`
 
 ## Technical Debt & Production Readiness
 
 _(populated during development)_
+
+**Red-step baseline (2026-12-04):** clippy `--all-targets --no-deps -D warnings` clean on tddy-host-roster,
+tddy-session-activity, tddy-daemon-kernel, tddy-automations, tddy-tool-engine, tddy-telegram-control — with
+`-A unused-imports` for the pre-existing master lint in `tddy-session-activity/src/session_deletion.rs:10`;
+`cargo check -p tddy-daemon-rpc -p tddy-tools` passes. Red: 7 host-roster tests at `TODO(host-activities)`;
+the kind-tie tests in tddy-tool-engine and tddy-automations pass.
 
 ## Decisions & Trade-offs
 
@@ -193,10 +206,10 @@ _(populated during development)_
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` for items this change touches (Step 2b)
 - [x] Create/update PRD documentation
 - [x] Create changeset (this document)
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
-- [ ] USER REVIEW — acceptance tests
-- [ ] TDD Red — write failing unit/integration tests
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
+- [x] USER REVIEW — acceptance tests
+- [x] TDD Red — write failing unit/integration tests
 - [ ] TDD Green — implement with quality code
 - [ ] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete

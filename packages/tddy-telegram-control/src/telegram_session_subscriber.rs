@@ -251,6 +251,7 @@ impl OperatorChannel for TelegramDaemonHooks {
                 // A PR change is its subscriber's own activity.
                 SessionNotificationSource::GithubPr => false,
                 SessionNotificationSource::CodebaseConnection => false,
+                SessionNotificationSource::Host => false,
                 // An idle/active transition is machine signal (`#automations` 1/4).
                 SessionNotificationSource::BecameIdle | SessionNotificationSource::BecameActive => {
                     false

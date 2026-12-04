@@ -64,6 +64,12 @@ pub enum SessionNotificationSource {
     /// the host and the transition. The operator surfaces it reaches are the watchers, the
     /// project log and the session's own agent.
     CodebaseConnection,
+    /// A host on the session's hosts roster changed (`#host-roster` 8/10): its shutdown was
+    /// scheduled, extended or cancelled; it was added by hand; it started, stopped, became
+    /// unreachable or reachable again; one of its start/stop tasks ended. The notification's
+    /// `session_id` is **the roster's owner**, so it is that session's own activity; `text` is one
+    /// line naming the host and the change. Not for the operator.
+    Host,
     /// `ReportSessionStatus` — the session's agent left a turn: it was active (`Running`,
     /// `ExecutingTool`) and now is not, or it just came up (`#automations` 1/4). Carries the
     /// reported status in `activity_status`. Machine signal for watches and automations, not for
@@ -82,7 +88,7 @@ impl SessionNotificationSource {
     pub fn is_a_sessions_own(self) -> bool {
         matches!(
             self,
-            Self::Message | Self::TrunkCommit | Self::WorkQueue | Self::GithubPr
+            Self::Message | Self::TrunkCommit | Self::WorkQueue | Self::GithubPr | Self::Host
         )
     }
 
