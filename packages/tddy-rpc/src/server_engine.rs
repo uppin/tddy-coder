@@ -108,6 +108,32 @@ pub struct ServerEngine<S: RpcService> {
     active_bidi_sessions: Mutex<HashMap<SessionKey, BidiSession>>,
     pending_multi_message: Mutex<HashMap<SessionKey, PendingMultiMessage>>,
     peer_forwards: Arc<PeerForwards>,
+    /// Counted into while a request's forward runs (`rpc.server.in_flight`).
+    in_flight_limit: tddy_limits::LimitHandle,
+}
+
+/// The limit in-flight server-side requests are counted under.
+pub const IN_FLIGHT_LIMIT: &str = "rpc.server.in_flight";
+
+fn in_flight_limit_spec() -> tddy_limits::LimitSpec {
+    tddy_limits::LimitSpec::new(IN_FLIGHT_LIMIT, tddy_limits::LimitKind::Pending)
+}
+
+/// The limit every engine that was not given its own registry counts its requests into.
+fn process_in_flight_limit() -> tddy_limits::LimitHandle {
+    static LIMIT: std::sync::OnceLock<tddy_limits::LimitHandle> = std::sync::OnceLock::new();
+    LIMIT
+        .get_or_init(|| tddy_limits::LimitRegistry::process().register(in_flight_limit_spec()))
+        .clone()
+}
+
+/// Dropping the engine — which is what its host does when the connection it served has ended —
+/// aborts every request task it spawned, so none of them keeps running for a connection that is gone.
+impl<S: RpcService> Drop for ServerEngine<S> {
+    fn drop(&mut self) {
+        // TODO(rpc-release): implement — abort every handle in `peer_forwards` (no await here:
+        // `JoinHandle::abort` is synchronous; take the map with `try_lock`).
+    }
 }
 
 impl<S: RpcService> ServerEngine<S> {
@@ -119,7 +145,16 @@ impl<S: RpcService> ServerEngine<S> {
             active_bidi_sessions: Mutex::new(HashMap::new()),
             pending_multi_message: Mutex::new(HashMap::new()),
             peer_forwards: Arc::new(PeerForwards::default()),
+            in_flight_limit: process_in_flight_limit(),
         }
+    }
+
+    /// Count this engine's in-flight requests into `limits` instead of the process registry.
+    #[must_use]
+    pub fn with_limits(mut self, limits: &tddy_limits::LimitRegistry) -> Self {
+        // TODO(rpc-release): implement — hold `in_flight_limit.enter()` for each spawned forward.
+        self.in_flight_limit = limits.register(in_flight_limit_spec());
+        self
     }
 
     /// The metadata a request this engine received carries: the transport its host named, and the
