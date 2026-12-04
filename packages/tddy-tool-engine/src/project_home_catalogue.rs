@@ -284,6 +284,7 @@ pub(crate) fn project_home_tool_defs_with(start_schema: Value) -> Vec<ToolDef> {
     defs.extend(project_home_watch_stream_tool_defs());
     defs.extend(automation_tool_defs());
     defs.extend(crate::task_tools::task_tool_defs());
+    defs.extend(crate::host_tools::host_tool_defs());
     defs.extend(project_home_turn_tool_defs());
     defs.extend(project_home_lifecycle_tool_defs());
     defs.extend(terminate_session_tool_def());

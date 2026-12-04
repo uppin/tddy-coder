@@ -184,6 +184,9 @@ impl ExecToolRpcHandler {
         if tddy_tool_engine::task_tools::is_task_tool(&req.tool_name) {
             return self.run_task_tool(req, sessions_base).await;
         }
+        if tddy_tool_engine::host_tools::is_host_tool(&req.tool_name) {
+            return self.run_host_tool(req, sessions_base).await;
+        }
         if !is_project_home_tool(&req.tool_name) && !is_project_home_git_tool(&req.tool_name) {
             return Ok(self
                 .local_exec_tools
