@@ -1,0 +1,245 @@
+name: Snapshot release
+
+# Publishes the rolling `snapshot` pre-release: after every push to master whose CI and Web runs
+# both finished green, release `snapshot` (a pre-release) points at that commit and carries the
+# platform tarballs, the .debs, the web bundle and SHA256SUMS, with notes naming the commit, the
+# build time, the glibc floor and every checksum (#snapshot 3/4).
+#
+# It runs on `workflow_run`, which GitHub always takes from the default branch — this file cannot
+# be exercised from a pull request. What it decides therefore lives in
+# scripts/snapshot-release.ts, pinned by scripts/snapshot-release.test.ts; this workflow only
+# gathers inputs and acts. A hand dispatch rehearses: dry_run (the default) computes everything —
+# decision, downloads, SHA256SUMS, notes — and uploads nothing; dry_run=false publishes the latest
+# green master push runs. See docs/dev/guides/ci.md § Snapshot release.
+#
+# PR runs are unaffected by design: `workflow_run` fires only for the default branch, and every
+# mutating step sits behind the decision.
+
+on:
+  workflow_run:
+    workflows: ["CI", "Web"]
+    types: [completed]
+    branches: [master]
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Compute everything and upload nothing. Set to false to publish for real.
+        required: false
+        default: "true"
+
+# Publishes are serialised and a publish in flight is never cancelled: two workflow_run triggers
+# (CI and Web each completing) queue two runs, and the second one's decision is a deliberate no-op
+# — `snapshot already at <sha>` — so nothing is rewritten.
+concurrency:
+  group: snapshot-release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    name: Publish snapshot
+    # The refusals here mirror publishDecision's order: this repository, a push run, no fork. The
+    # decision script re-checks all of it (and the check set) before anything is touched.
+    if: >-
+      github.repository == 'uppin/tddy-coder' &&
+      (
+        github.event_name == 'workflow_dispatch' ||
+        (
+          github.event.workflow_run.conclusion == 'success' &&
+          github.event.workflow_run.event == 'push' &&
+          github.event.workflow_run.head_repository.full_name == github.repository
+        )
+      )
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write # the snapshot release and its tag
+      actions: read # the release artifacts live on the CI and Web runs
+      checks: read # the decision script reads the commit's check runs
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      EVENT_NAME: ${{ github.event_name }}
+      # A workflow_run publish is real; a hand dispatch honours its dry_run input (default true).
+      DRY_RUN: ${{ github.event_name == 'workflow_run' && 'false' || inputs.dry_run }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - uses: cachix/install-nix-action@v31
+        with:
+          extra_nix_config: |
+            accept-flake-config = true
+
+      - uses: nix-community/cache-nix-action@v7
+        with:
+          primary-key: nix-${{ runner.os }}-${{ hashFiles('flake.nix', 'flake.lock') }}
+          restore-prefixes-first-match: nix-${{ runner.os }}-
+          save: false # ci.yml's rust-build is the sole writer; see the comment there
+
+      # The run whose artifacts get published: the triggering run, or the latest successful push
+      # run on master for a hand dispatch.
+      - name: Resolve the CI run to publish
+        id: ci-run
+        run: |
+          set -euo pipefail
+          if [ "$EVENT_NAME" = workflow_dispatch ]; then
+            read -r run_id sha <<< "$(gh run list --workflow CI --branch master --event push \
+              --status success --limit 1 --json databaseId,headSha --jq '.[0] | "\(.databaseId) \(.headSha)"')"
+          else
+            run_id="${{ github.event.workflow_run.id }}"
+            sha="${{ github.event.workflow_run.head_sha }}"
+          fi
+          echo "run_id=$run_id" >> "$GITHUB_OUTPUT"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+
+      # The decision before anything else: the script refuses a non-push, a fork, a non-master
+      # branch, an unfinished or red check set (the ruleset's required set plus the packaging
+      # checks), and a backwards or redundant tag move. Every refusal reason is pinned by
+      # scripts/snapshot-release.test.ts.
+      - name: Ask the decision script
+        id: decide
+        env:
+          SHA: ${{ steps.ci-run.outputs.sha }}
+        run: |
+          set -euo pipefail
+          ./dev bun scripts/snapshot-release.ts decide \
+            --event "${{ github.event_name == 'workflow_dispatch' && 'push' || github.event.workflow_run.event }}" \
+            --head-branch "${{ github.event.workflow_run.head_branch || 'master' }}" \
+            --head-repository "${{ github.event.workflow_run.head_repository.full_name || github.repository }}" \
+            --repository "$GITHUB_REPOSITORY" \
+            --sha "$SHA" | tee decision.json
+          echo "publish=$(jq -r .publish decision.json)" >> "$GITHUB_OUTPUT"
+          echo "reason=$(jq -r '.reason // ""' decision.json)" >> "$GITHUB_OUTPUT"
+
+      - name: Stop when the decision refuses
+        if: steps.decide.outputs.publish != 'true'
+        run: |
+          echo "snapshot not published: ${{ steps.decide.outputs.reason }}"
+
+      # The decision already proved every check on this sha green — including Web's — so a
+      # successful Web run for it exists; this names it so its bundle can be fetched.
+      - name: Resolve the Web run for the same commit
+        if: steps.decide.outputs.publish == 'true'
+        id: web-run
+        env:
+          SHA: ${{ steps.ci-run.outputs.sha }}
+        run: |
+          set -euo pipefail
+          web_id="$(gh run list --workflow Web --branch master --event push --status success \
+            --commit "$SHA" --limit 1 --json databaseId --jq '.[0].databaseId')"
+          if [ -z "$web_id" ]; then
+            echo "::error::no successful Web run for $SHA — its bundle is what tddy-web-snapshot.tar.gz ships"
+            exit 1
+          fi
+          echo "run_id=$web_id" >> "$GITHUB_OUTPUT"
+
+      # Artifacts are zipped without permissions; the packaging jobs' tarballs and .debs are re-read
+      # (uploaded) rather than executed, so the mode they arrive with does not matter here.
+      - name: Download the platform snapshots
+        if: steps.decide.outputs.publish == 'true'
+        uses: actions/download-artifact@v7
+        with:
+          pattern: tddy-snapshot-*
+          run-id: ${{ steps.ci-run.outputs.run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: snapshot
+
+      - name: Download the web bundle
+        if: steps.decide.outputs.publish == 'true'
+        uses: actions/download-artifact@v7
+        with:
+          name: tddy-web-dist
+          run-id: ${{ steps.web-run.outputs.run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: web-dist
+
+      - name: Assemble the assets
+        if: steps.decide.outputs.publish == 'true'
+        id: assets
+        run: |
+          set -euo pipefail
+          mkdir -p assets
+          cp snapshot/tddy-snapshot-x86_64-unknown-linux-gnu/tddy-snapshot-x86_64-unknown-linux-gnu.tar.gz assets/
+          cp snapshot/tddy-snapshot-x86_64-unknown-linux-gnu/tddy-snapshot-amd64.deb assets/
+          cp snapshot/tddy-snapshot-aarch64-unknown-linux-gnu/tddy-snapshot-aarch64-unknown-linux-gnu.tar.gz assets/
+          cp snapshot/tddy-snapshot-aarch64-unknown-linux-gnu/tddy-snapshot-arm64.deb assets/
+          tar -czf assets/tddy-web-snapshot.tar.gz -C web-dist/tddy-web-dist .
+          (
+            cd assets && sha256sum \
+              tddy-snapshot-x86_64-unknown-linux-gnu.tar.gz \
+              tddy-snapshot-amd64.deb \
+              tddy-snapshot-aarch64-unknown-linux-gnu.tar.gz \
+              tddy-snapshot-arm64.deb \
+              tddy-web-snapshot.tar.gz > SHA256SUMS
+          )
+          floor_x86_64="$(cat snapshot/tddy-snapshot-x86_64-unknown-linux-gnu/glibc-floor.txt)"
+          floor_aarch64="$(cat snapshot/tddy-snapshot-aarch64-unknown-linux-gnu/glibc-floor.txt)"
+          floor="$(printf '%s\n%s\n' "$floor_x86_64" "$floor_aarch64" | sort -V | tail -1)"
+          echo "floor=$floor" >> "$GITHUB_OUTPUT"
+
+      - name: Render the release notes
+        if: steps.decide.outputs.publish == 'true'
+        env:
+          SHA: ${{ steps.ci-run.outputs.sha }}
+          RUN_ID: ${{ steps.ci-run.outputs.run_id }}
+          FLOOR: ${{ steps.assets.outputs.floor }}
+        run: |
+          set -euo pipefail
+          ./dev bun scripts/snapshot-release.ts notes \
+            --sha "$SHA" \
+            --built-at-seconds "$(date -u +%s)" \
+            --glibc-floor "$FLOOR" \
+            --run-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$RUN_ID" \
+            --sums assets/SHA256SUMS > notes.md
+          cat notes.md
+
+      # A hand dispatch rehearses by default: everything above ran, nothing below does.
+      - name: Publish
+        if: steps.decide.outputs.publish == 'true' && env.DRY_RUN == 'false'
+        env:
+          SHA: ${{ steps.ci-run.outputs.sha }}
+        run: |
+          set -euo pipefail
+          if gh release view snapshot --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            # Edit in place and move the tag — the release is never deleted. Force-moving the tag
+            # is what re-points the release at the new commit; the notes and the pre-release flag
+            # are edited right after.
+            git tag -f snapshot "$SHA"
+            git push -f origin refs/tags/snapshot
+            gh release edit snapshot --repo "$GITHUB_REPOSITORY" --prerelease --notes-file notes.md
+          else
+            gh release create snapshot --repo "$GITHUB_REPOSITORY" --target "$SHA" \
+              --title snapshot --prerelease --notes-file notes.md
+          fi
+          # Same names, --clobber: the download URLs never change. An asset the new snapshot no
+          # longer produces is deleted, so nothing stale lingers.
+          produced="$(ls assets | sort)"
+          existing="$(gh release view snapshot --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' | sort)"
+          while IFS= read -r asset; do
+            [ -n "$asset" ] || continue
+            echo "deleting stale asset: $asset"
+            gh release delete-asset snapshot --repo "$GITHUB_REPOSITORY" "$asset" -y
+          done < <(comm -23 <(printf '%s\n' "$existing") <(printf '%s\n' "$produced"))
+          gh release upload snapshot --repo "$GITHUB_REPOSITORY" --clobber assets/*
+
+      - name: Dry run — what a publish would do
+        if: steps.decide.outputs.publish == 'true' && env.DRY_RUN != 'false'
+        env:
+          SHA: ${{ steps.ci-run.outputs.sha }}
+          FLOOR: ${{ steps.assets.outputs.floor }}
+        run: |
+          {
+            echo "### Snapshot dry run — nothing was uploaded"
+            echo
+            echo "- commit: $SHA"
+            echo "- glibc floor: $FLOOR"
+            echo
+            echo "The release notes that would be written:"
+            echo
+            echo '```markdown'
+            cat notes.md
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

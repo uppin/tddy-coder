@@ -952,6 +952,262 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
+  # Packaging the release set into the snapshot's per-platform assets (#snapshot 3/4). Release runs
+  # only: the set it packages is this run's own release build. Each job downloads its platform's
+  # `tddy-release-<triple>`, makes the binaries portable (the nix-shell ELF interpreter and RPATH
+  # point into this runner's /nix/store), smoke-runs every binary on stock Ubuntu 22.04 and 24.04 —
+  # the glibc floor the release notes state is measured here, not promised — and builds the tarball
+  # and the .deb with scripts/package-deb.sh, the same script publish.sh calls. One artifact per
+  # platform; the publisher (.github/workflows/snapshot.yml) collects both plus the web bundle.
+  #
+  # These jobs are part of the gate: their check names are the SNAPSHOT_CHECKS the publisher
+  # requires beside the ruleset's required set (scripts/snapshot-release.ts). A smoke failure fails
+  # the run, and nothing is published — a shipped binary that does not load is exactly what this
+  # check exists to catch. On a PR run they are skipped: packaging is master's job alone.
+  snapshot-package-x86_64:
+    name: Snapshot package (x86_64-unknown-linux-gnu)
+    needs: [gate, rust-build]
+    if: needs.gate.outputs.build == 'true' && needs.gate.outputs.profile == 'release'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      TRIPLE: x86_64-unknown-linux-gnu
+      DEB_ARCH: amd64
+      CODEX_ACP_CPU: x64
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: cachix/install-nix-action@v31
+        with:
+          extra_nix_config: |
+            accept-flake-config = true
+
+      - uses: nix-community/cache-nix-action@v7
+        with:
+          primary-key: nix-${{ runner.os }}-${{ hashFiles('flake.nix', 'flake.lock') }}
+          restore-prefixes-first-match: nix-${{ runner.os }}-
+          save: false # rust-build is the sole writer; see the comment there
+
+      - name: Download the release set
+        uses: actions/download-artifact@v7
+        with:
+          name: tddy-release-x86_64-unknown-linux-gnu
+          path: release-set
+
+      # The binaries were linked by the nix dev shell: their ELF interpreter and RPATH are absolute
+      # /nix/store paths that exist only on this runner. The interpreter becomes the system loader
+      # (read off a system binary) and the RPATH goes away entirely, so on a stock distribution
+      # every library resolves from the system — which the smoke step then proves, image by image.
+      - name: Make the binaries portable
+        run: |
+          set -euo pipefail
+          loader="$(./dev patchelf --print-interpreter /bin/bash)"
+          echo "system loader: $loader"
+          symbols=()
+          for b in release-set/tddy-*; do
+            ./dev patchelf --set-interpreter "$loader" --remove-rpath "$b"
+            symbols+=("$(grep -aoE 'GLIBC_[0-9]+(\.[0-9]+)+' "$b" || true)")
+          done
+          # The highest glibc symbol version any shipped binary requires — the floor the release
+          # notes state. No versioned symbol at all is not a floor anyone believes; refuse rather
+          # than publish a note that omits it.
+          floor="$(printf '%s\n' "${symbols[@]}" | sed -n 's/^GLIBC_//p' | sort -Vu | tail -1)"
+          [ -n "$floor" ] || { echo "::error::no versioned GLIBC symbol found in the release binaries"; exit 1; }
+          echo "glibc floor: $floor"
+          echo "$floor" > glibc-floor.txt
+
+      # The smoke proves the loader, interpreter and every needed shared library resolve on a stock
+      # distribution; what the binary thinks of `--version` is its own business — tddy-askpass
+      # refuses any non-askpass prompt and tddy-git-clone any non-clone command line, both by
+      # design. Exit 127 is exec/loader failure, and the only red this step raises on its own.
+      - name: Smoke the binaries on stock Ubuntu 22.04 and 24.04
+        run: |
+          set -euo pipefail
+          for image in ubuntu:22.04 ubuntu:24.04; do
+            for b in release-set/tddy-*; do
+              name="$(basename "$b")"
+              echo "::group::$image $name"
+              if ! docker run --rm -e BIN="$name" -v "$PWD/release-set:/set:ro" "$image" \
+                bash -c '
+                  ldd "/set/$BIN" > /tmp/ldd.txt 2>&1 || true
+                  if grep -qE "not found|not a dynamic executable" /tmp/ldd.txt; then
+                    echo "::error::$BIN does not resolve its shared libraries"
+                    cat /tmp/ldd.txt
+                    exit 1
+                  fi
+                  set +e
+                  timeout 10 "/set/$BIN" --version > /dev/null 2> /tmp/out.txt
+                  rc=$?
+                  set -e
+                  if [ "$rc" -eq 127 ]; then
+                    echo "::error::$BIN could not start (exit 127: interpreter or library missing)"
+                    cat /tmp/out.txt
+                    exit 1
+                  fi
+                  echo "$BIN loads (exit $rc on --version)"
+                '; then
+                echo "::error::$name failed the smoke on $image"
+                exit 1
+              fi
+              echo "::endgroup::"
+            done
+          done
+
+      # The tarball: every shipped binary (the release set) plus the files ./install reads out of a
+      # checkout — install itself, the two config templates, the AppArmor profile — flat, as the
+      # deployment set stages them.
+      - name: Build the snapshot tarball
+        run: |
+          set -euo pipefail
+          cp install daemon.yaml.production supervisor.yaml.production release-set/
+          cp packages/tddy-daemon/apparmor/tddy-daemon release-set/apparmor-tddy-daemon
+          tar -czf "tddy-snapshot-${TRIPLE}.tar.gz" -C release-set .
+
+      # The .deb: package-deb.sh reads the shipped set from install's INSTALLED_BINARIES, so the
+      # deb's binary list cannot drift from what ./install ships. The web bundle is built here from
+      # this same commit — the Web workflow's bundle is the publisher's separate
+      # tddy-web-snapshot.tar.gz, and a CI job cannot wait on another workflow.
+      - name: Build the .deb
+        run: |
+          set -euo pipefail
+          ./dev bun install --frozen-lockfile
+          ./dev bun run build
+          crate_version="$(grep -m1 '^version' packages/tddy-coder/Cargo.toml | sed -E 's/.*"([^"]+)".*/\1/')"
+          deb_version="$(./dev bun scripts/snapshot-release.ts deb-version \
+            --crate-version "$crate_version" --unix-seconds "$(date -u +%s)" --sha "$GITHUB_SHA")"
+          ./dev bash scripts/package-deb.sh \
+            --release-dir release-set \
+            --web-dist packages/tddy-web/dist \
+            --codex-acp "node_modules/@zed-industries/codex-acp-linux-${CODEX_ACP_CPU}/bin/codex-acp" \
+            --version "$deb_version" \
+            --arch "$DEB_ARCH" \
+            --out "tddy-snapshot-${DEB_ARCH}.deb"
+
+      - name: Upload the platform snapshot
+        uses: actions/upload-artifact@v7
+        with:
+          name: tddy-snapshot-${{ env.TRIPLE }}
+          path: |
+            tddy-snapshot-${{ env.TRIPLE }}.tar.gz
+            tddy-snapshot-${{ env.DEB_ARCH }}.deb
+            glibc-floor.txt
+          if-no-files-found: error
+          retention-days: 1
+
+  snapshot-package-aarch64:
+    name: Snapshot package (aarch64-unknown-linux-gnu)
+    needs: [gate, rust-build-arm64]
+    if: needs.gate.outputs.build == 'true' && needs.gate.outputs.profile == 'release'
+    # The arm64 packaging is native, like rust-build-arm64: the smoke images are the arm64 ports of
+    # the same Ubuntu releases, and package-deb.sh builds the arm64 .deb.
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    env:
+      TRIPLE: aarch64-unknown-linux-gnu
+      DEB_ARCH: arm64
+      CODEX_ACP_CPU: arm64
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: cachix/install-nix-action@v31
+        with:
+          extra_nix_config: |
+            accept-flake-config = true
+
+      - uses: nix-community/cache-nix-action@v7
+        with:
+          primary-key: nix-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('flake.nix', 'flake.lock') }}
+          restore-prefixes-first-match: nix-${{ runner.os }}-${{ runner.arch }}-
+          save: false # rust-build-arm64 is the sole writer; see the comment there
+
+      - name: Download the release set
+        uses: actions/download-artifact@v7
+        with:
+          name: tddy-release-aarch64-unknown-linux-gnu
+          path: release-set
+
+      - name: Make the binaries portable
+        run: |
+          set -euo pipefail
+          loader="$(./dev patchelf --print-interpreter /bin/bash)"
+          echo "system loader: $loader"
+          symbols=()
+          for b in release-set/tddy-*; do
+            ./dev patchelf --set-interpreter "$loader" --remove-rpath "$b"
+            symbols+=("$(grep -aoE 'GLIBC_[0-9]+(\.[0-9]+)+' "$b" || true)")
+          done
+          floor="$(printf '%s\n' "${symbols[@]}" | sed -n 's/^GLIBC_//p' | sort -Vu | tail -1)"
+          [ -n "$floor" ] || { echo "::error::no versioned GLIBC symbol found in the release binaries"; exit 1; }
+          echo "glibc floor: $floor"
+          echo "$floor" > glibc-floor.txt
+
+      - name: Smoke the binaries on stock Ubuntu 22.04 and 24.04
+        run: |
+          set -euo pipefail
+          for image in ubuntu:22.04 ubuntu:24.04; do
+            for b in release-set/tddy-*; do
+              name="$(basename "$b")"
+              echo "::group::$image $name"
+              if ! docker run --rm -e BIN="$name" -v "$PWD/release-set:/set:ro" "$image" \
+                bash -c '
+                  ldd "/set/$BIN" > /tmp/ldd.txt 2>&1 || true
+                  if grep -qE "not found|not a dynamic executable" /tmp/ldd.txt; then
+                    echo "::error::$BIN does not resolve its shared libraries"
+                    cat /tmp/ldd.txt
+                    exit 1
+                  fi
+                  set +e
+                  timeout 10 "/set/$BIN" --version > /dev/null 2> /tmp/out.txt
+                  rc=$?
+                  set -e
+                  if [ "$rc" -eq 127 ]; then
+                    echo "::error::$BIN could not start (exit 127: interpreter or library missing)"
+                    cat /tmp/out.txt
+                    exit 1
+                  fi
+                  echo "$BIN loads (exit $rc on --version)"
+                '; then
+                echo "::error::$name failed the smoke on $image"
+                exit 1
+              fi
+              echo "::endgroup::"
+            done
+          done
+
+      - name: Build the snapshot tarball
+        run: |
+          set -euo pipefail
+          cp install daemon.yaml.production supervisor.yaml.production release-set/
+          cp packages/tddy-daemon/apparmor/tddy-daemon release-set/apparmor-tddy-daemon
+          tar -czf "tddy-snapshot-${TRIPLE}.tar.gz" -C release-set .
+
+      - name: Build the .deb
+        run: |
+          set -euo pipefail
+          ./dev bun install --frozen-lockfile
+          ./dev bun run build
+          crate_version="$(grep -m1 '^version' packages/tddy-coder/Cargo.toml | sed -E 's/.*"([^"]+)".*/\1/')"
+          deb_version="$(./dev bun scripts/snapshot-release.ts deb-version \
+            --crate-version "$crate_version" --unix-seconds "$(date -u +%s)" --sha "$GITHUB_SHA")"
+          ./dev bash scripts/package-deb.sh \
+            --release-dir release-set \
+            --web-dist packages/tddy-web/dist \
+            --codex-acp "node_modules/@zed-industries/codex-acp-linux-${CODEX_ACP_CPU}/bin/codex-acp" \
+            --version "$deb_version" \
+            --arch "$DEB_ARCH" \
+            --out "tddy-snapshot-${DEB_ARCH}.deb"
+
+      - name: Upload the platform snapshot
+        uses: actions/upload-artifact@v7
+        with:
+          name: tddy-snapshot-${{ env.TRIPLE }}
+          path: |
+            tddy-snapshot-${{ env.TRIPLE }}.tar.gz
+            tddy-snapshot-${{ env.DEB_ARCH }}.deb
+            glibc-floor.txt
+          if-no-files-found: error
+          retention-days: 1
+
   # Check-less debug compile jobs that keep the caches pull requests restore warm while master
   # itself builds and tests release. They write the same keys master's release jobs used to write
   # — `build`, `build-arm64`, `test-shard-<i>` — and run no test. They exist only on release runs:

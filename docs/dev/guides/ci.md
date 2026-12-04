@@ -596,6 +596,59 @@ the workflows as data (`Bun.YAML`). The real proof of a release run is master's
 own run after merge; this gate's PR runs only prove the debug path did not
 change.
 
+## Snapshot release
+
+After every push to `master` whose CI and Web runs both finished green, GitHub
+carries a **pre-release tagged `snapshot`** — the rolling build of the newest
+green master commit (`.github/workflows/snapshot.yml`, #snapshot 3/4). Its
+assets have stable names, so the download URLs never change:
+
+```
+gh release download snapshot
+# or, per asset:
+https://github.com/uppin/tddy-coder/releases/download/snapshot/<asset>
+```
+
+Assets: `tddy-snapshot-x86_64-unknown-linux-gnu.tar.gz` and
+`tddy-snapshot-aarch64-unknown-linux-gnu.tar.gz` (every binary `./install`
+ships plus `tddy-supervisor`, `install` itself, the two config templates and
+the AppArmor profile), `tddy-snapshot-amd64.deb` and `tddy-snapshot-arm64.deb`
+(built by `scripts/package-deb.sh`, the same script `publish.sh` calls),
+`tddy-web-snapshot.tar.gz`, and `SHA256SUMS` over all of them. Asset names
+never contain the commit; the `.deb`'s *package version*
+(`<crate version>~snapshot.<UTC yyyymmddHHMM>.<sha7>`) does, so apt orders
+snapshots by build time and below the release they precede.
+
+**What is checked before a publish.** CI's `Snapshot package (<triple>)` jobs
+run on release runs only: they download the platform's
+`tddy-release-<triple>`, rewrite each binary's ELF interpreter to the system
+loader and drop the `/nix/store` RPATH (`patchelf`), smoke-run every binary on
+stock `ubuntu:22.04` and `ubuntu:24.04`, and measure the **glibc floor** — the
+highest `GLIBC_x.y` symbol version any shipped binary requires. The smoke
+proves the loader, the interpreter and every shared library resolve; a binary
+that cannot start (exit 127) fails the run and nothing is published. (It does
+not require `--version` to exit 0: `tddy-askpass` refuses any non-askpass
+prompt and `tddy-git-clone` any non-clone command line, both by design.)
+The Web workflow hands its bundle on as `tddy-web-dist`, release runs only.
+
+The publisher runs once CI *or* Web completes on master (runs are serialised;
+the second trigger's decision is a deliberate no-op). It refuses to publish a
+pull request, a fork, a non-master ref, a run whose checks did not all
+conclude `success` — the ruleset's required set (§ Making the checks required)
+plus `Snapshot package (<triple>)` per platform — and it never moves `snapshot`
+backwards: if the current snapshot's commit is not an ancestor of this one, or
+the snapshot already points at this commit, it does nothing. Every refusal
+reason is pinned by `scripts/snapshot-release.test.ts`. Publishing edits the
+release in place and force-moves the tag — the release is never deleted — and
+deletes assets the new snapshot no longer produces. Only this job holds
+`contents: write`; the workflow default is `contents: read`.
+
+**Rehearsing:** run the publisher by hand with `dry_run` (the default) — it
+computes the decision, downloads the artifacts, writes `SHA256SUMS` and the
+release notes into the run summary and uploads nothing. Dispatch it with
+`dry_run=false` to publish the latest green master push runs without waiting
+for a new push. macOS is not built or shipped yet (follow-up).
+
 ## Caching and the 10 GB budget
 
 GitHub gives the repo 10 GB of Actions cache, evicted LRU. Three things compete

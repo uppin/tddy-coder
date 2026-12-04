@@ -141,20 +141,20 @@ intermediate artifacts.
 
 ## Scope
 
-- [ ] `flake.nix`: `patchelf` and `dpkg` in the dev shell.
-- [ ] `ci.yml`: `Snapshot package (<triple>)` per platform (release runs): download
+- [x] `flake.nix`: `patchelf` and `dpkg` in the dev shell.
+- [x] `ci.yml`: `Snapshot package (<triple>)` per platform (release runs): download
       `tddy-release-<triple>`; patchelf interpreter → system loader, drop `/nix/store` RPATH; smoke
       every binary (`--version`/`--help`, exit 0) in `ubuntu:22.04` and `ubuntu:24.04`; record the
       glibc floor (highest `GLIBC_x.y` symbol version required); tarball with the install files;
       `bun install` + `package-deb.sh`; upload `tddy-snapshot-<triple>` (1 day).
-- [ ] `web.yml` `Web build`: upload `tddy-web-dist` on release runs (1 day).
-- [ ] `snapshot.yml`: `workflow_run` of `CI` and `Web` (completed, `master`) + `workflow_dispatch`
+- [x] `web.yml` `Web build`: upload `tddy-web-dist` on release runs (1 day).
+- [x] `snapshot.yml`: `workflow_run` of `CI` and `Web` (completed, `master`) + `workflow_dispatch`
       (`dry_run`, default true); serialised (`cancel-in-progress: false`); decide → download →
       `SHA256SUMS` → notes → `gh release` (create on first run; move tag; `upload --clobber`;
       delete stale; edit notes; `--prerelease`).
-- [ ] `scripts/snapshot-release.ts` + CLI entry used by `snapshot.yml`.
-- [ ] `scripts/package-deb.sh`; `publish.sh` calls it.
-- [ ] `ci.md` § Snapshot release (how to download, what is checked, how to rehearse with the dry run).
+- [x] `scripts/snapshot-release.ts` + CLI entry used by `snapshot.yml`.
+- [x] `scripts/package-deb.sh`; `publish.sh` calls it.
+- [x] `ci.md` § Snapshot release (how to download, what is checked, how to rehearse with the dry run).
 
 ## Technical Changes
 
@@ -262,6 +262,20 @@ stable names (URLs never change); notes rewritten per publish.
   binary needs, and the smoke step proves 22.04 (2.35) and 24.04 (2.39). If nixpkgs-unstable's
   glibc pushes the floor above 2.35, the 22.04 smoke fails and nothing publishes — that is the
   intended signal (the fix would be a build against an older glibc, a separate decision).
+- **The smoke requires the binary to load and start, not `--version` to exit 0** (implementation,
+  2026-12-04). Two shipped binaries refuse `--version`/`--help` by design: `tddy-askpass` rejects
+  any non-askpass prompt and `tddy-git-clone` any non-clone command line, so a strict exit-0 smoke
+  would fail on binaries that are exactly right. The smoke instead runs each binary with
+  `--version` under a timeout and treats only exit 127 — the loader's "interpreter or library
+  missing" — as failure, beside an `ldd` check that every shared library resolves. That is the
+  floor the smoke exists to prove (the loader, the interpreter, every library); behaviour is what
+  master's release tests already proved.
+- **The `.deb`'s web bundle is built inside the packaging job** (implementation, 2026-12-04). The
+  Web workflow's bundle is the publisher's separate `tddy-web-snapshot.tar.gz`, and a CI job
+  cannot wait on another workflow — downloading its artifact would race Web's finish and fail
+  CI whenever CI completes first. The packaging job builds the bundle from the same commit; both
+  bundles come from the same source tree, so the only difference between them is build
+  nondeterminism.
 
 ## Refactoring Needed
 
