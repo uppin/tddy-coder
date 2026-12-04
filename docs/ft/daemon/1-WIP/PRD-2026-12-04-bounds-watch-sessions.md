@@ -2,7 +2,7 @@
 
 **Date**: 2026-12-04
 **PRD Type**: Enhancement
-**Streak**: `#bounds` 7/14 (`feature/bounds/watch-sessions`)
+**Streak**: `#bounds` 6/13 (`feature/bounds/watch-sessions`)
 
 ## Affected Features
 
@@ -19,7 +19,8 @@ changes, and on a slow fallback — and fans it out to every subscriber, so the 
 open tabs. Peer daemons' sessions come from **one shared, paced listing per peer** (15 s, backing off to
 60 s while unchanged) merged into the same stream. The drawer subscribes instead of polling
 `ListSessions` every 2 s, pauses while the tab is hidden, and reconnects with backoff after a failure,
-clearing the error on the first event.
+clearing the error on the first event. A host too old to serve the stream is shown as
+needing an upgrade, naming it — the drawer does not fall back to polling.
 
 ## Background
 
@@ -63,6 +64,7 @@ One PR: proto + regen, feed, RPC, web manager, tripwire.
 - [ ] The drawer makes no `ListSessions` call while its stream is open and the tab is visible.
 - [ ] The drawer shows the stream's failure, reconnects with backoff, and clears the error on the next event.
 - [ ] A hidden tab closes its stream and resubscribes (fresh snapshot) when visible again.
+- [ ] A host that does not serve `WatchSessions` is shown as needing an upgrade, named, with no sessions listed — the drawer does not fall back to polling.
 
 ## References
 

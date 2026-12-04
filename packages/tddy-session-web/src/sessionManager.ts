@@ -15,7 +15,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import type { Client } from "@connectrpc/connect";
-import { SessionService, type SessionEntry } from "tddy-client-web/gen/session_pb";
+import { SessionService, type SessionEntry, type SessionListEvent } from "tddy-client-web/gen/session_pb";
 import type { SessionMetadata } from "./lib/sessionParticipantMetadata";
 import { sortSessionsByCreation } from "./utils/sessionSort";
 import { mergeActiveAndFetchedSessions, sessionParticipantsFromParticipants, type SessionParticipant } from "./utils/crossHostSessions";
@@ -36,7 +36,53 @@ export type SessionFetcher = () => Promise<SessionEntry[]>;
  */
 export const REFRESH_INTERVAL_MS = 2000;
 
+/**
+ * Follows the selected host's session list (typically `client.watchSessions(...)`): yields the
+ * stream's events until `signal` aborts. While a watcher is set and its stream is open, the manager
+ * does not pull `ListSessions` at all — the stream is the list.
+ */
+export type SessionWatcher = (signal: AbortSignal) => AsyncIterable<SessionListEvent>;
+
+/** How a failed `WatchSessions` stream is retried: the delay doubles from `firstMs` to `maxMs`. */
+export interface WatchReconnect {
+  firstMs: number;
+  maxMs: number;
+}
+
+export const DEFAULT_WATCH_RECONNECT: WatchReconnect = { firstMs: 1000, maxMs: 30_000 };
+
+export interface SessionManagerOptions {
+  watchReconnect?: WatchReconnect;
+}
+
 export class SessionManager {
+  private readonly watchReconnect: WatchReconnect;
+
+  constructor(options: SessionManagerOptions = {}) {
+    this.watchReconnect = options.watchReconnect ?? DEFAULT_WATCH_RECONNECT;
+  }
+
+  /**
+   * Follow the selected host's list through `watcher` instead of polling it: a `snapshot` replaces
+   * the list, `upsert` and `removed` patch it, `unreachable` names the silent peers. A stream that
+   * fails shows why in {@link loadError}, is opened again after the {@link WatchReconnect} delay, and
+   * the error clears on its next event. `null` stops watching and goes back to the fetcher.
+   */
+  setWatcher(watcher: SessionWatcher | null): void {
+    // TODO(watch-sessions): implement — open the stream, apply its events, reconnect on failure.
+    void watcher;
+    void this.watchReconnect;
+  }
+
+  /**
+   * Whether the drawer's tab is visible. A hidden tab closes its stream (nobody is looking); a tab
+   * shown again opens a new one and starts from its fresh snapshot.
+   */
+  setVisible(visible: boolean): void {
+    // TODO(watch-sessions): implement — close the stream while hidden, reopen when shown.
+    void visible;
+  }
+
   private selectedHostSessions: SessionEntry[] = [];
   private optimistic: SessionEntry[] = [];
   private activeParticipants: SessionParticipant[] = [];

@@ -12337,6 +12337,7 @@ dependencies = [
  "anyhow",
  "async-trait",
  "chrono",
+ "futures-util",
  "libc",
  "log",
  "pretty_assertions",

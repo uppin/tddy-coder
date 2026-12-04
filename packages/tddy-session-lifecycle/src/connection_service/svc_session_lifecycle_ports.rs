@@ -144,6 +144,7 @@ impl SessionHandler for DaemonSessionHost {
 impl SessionService for DaemonSessionHost {
     type StreamStartSessionStream = crate::SessionStartEventStream;
     type CloseSessionStream = crate::CloseSessionEventStream;
+    type WatchSessionsStream = crate::SessionListEventStream;
 
     async fn list_sessions(
         &self,
@@ -227,6 +228,13 @@ impl SessionService for DaemonSessionHost {
         request: Request<CloseSessionRequest>,
     ) -> Result<Response<Self::CloseSessionStream>, Status> {
         SessionHandler::close_session(self, request).await
+    }
+
+    async fn watch_sessions(
+        &self,
+        request: Request<tddy_service::proto::session::WatchSessionsRequest>,
+    ) -> Result<Response<Self::WatchSessionsStream>, Status> {
+        SessionHandler::watch_sessions(self, request).await
     }
 }
 

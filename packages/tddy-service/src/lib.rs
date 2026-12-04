@@ -267,6 +267,9 @@ pub mod proto {
     /// `SessionService`: a session's whole life. Split out of [`connection`] by `#unbundle` node 9 —
     /// the family whose needs made `DaemonSessionHost` a god object.
     #[allow(unused_imports, unused_variables)]
+    // Generated: `SessionListEvent`'s oneof carries a whole `SessionEntry` in its `upsert` arm, which
+    // is what the wire sends; boxing it would only change the generated Rust, not the message.
+    #[allow(clippy::large_enum_variant)]
     pub mod session {
         include!(concat!(env!("OUT_DIR"), "/session.rs"));
     }

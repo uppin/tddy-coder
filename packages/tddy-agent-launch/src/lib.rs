@@ -63,6 +63,7 @@ mod remote_hook_report;
 pub mod session_acting_identity;
 pub mod session_coordinate_handlers;
 pub mod session_git;
+pub mod session_list_feed;
 pub mod session_provider_route;
 pub mod session_worktree_observer;
 pub mod slot_files_over_shell;

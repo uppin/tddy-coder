@@ -605,7 +605,9 @@ const WORK_QUEUE_METHODS: [&str; 28] = [
 /// and eleventh.
 /// `SetProjectHomeAgent` (`#project-home` 1/7) joined and was removed again when main came to be
 /// set up with the New-session form.
-const RESIDUAL_METHODS: [&str; 29] = [
+/// `WatchSessions` (`#bounds` 6/13) joined so the sessions drawer follows a pushed list instead of
+/// polling `ListSessions`.
+const RESIDUAL_METHODS: [&str; 30] = [
     "ListSessions",
     "StartSession",
     "StreamStartSession",
@@ -618,6 +620,7 @@ const RESIDUAL_METHODS: [&str; 29] = [
     "GetWorktreeSnapshot",
     "PreviewCloseSession",
     "CloseSession",
+    "WatchSessions",
     "ListProjects",
     "CreateProject",
     "AddProjectToHost",
@@ -769,8 +772,9 @@ fn the_shared_types_file_holds_only_the_five_types_that_genuinely_cross() {
     }
 }
 
-const SESSION_METHODS: [&str; 9] = [
+const SESSION_METHODS: [&str; 10] = [
     "ListSessions",
+    "WatchSessions",
     "StartSession",
     "StreamStartSession",
     "ConnectSession",
