@@ -2,7 +2,7 @@
 
 **Date**: 2026-12-04
 **PRD Type**: Enhancement
-**Streak**: `#bounds` 8/14 (`feature/bounds/metrics-store`)
+**Streak**: `#bounds` 7/13 (`feature/bounds/metrics-store`)
 
 ## Affected Features
 
@@ -18,7 +18,7 @@ counter): process resident memory, open descriptors, threads and CPU time; live 
 `TaskRegistry` tasks by state; free and total disk of the data directory's filesystem and the metrics
 directory's own size; and every limit registered with `tddy-limits` (depth, high-water, rejected,
 dropped). The store answers "list the series recorded in a range" and "points of one series over a
-range, optionally aggregated per step" — the queries the orchestrator tools (n13) expose.
+range, optionally aggregated per step" — the queries the orchestrator tools (n12) expose.
 
 ## Background
 
@@ -54,7 +54,7 @@ New crate; `tddy-metrics`, `tddy-daemon-kernel` (config), `tddy-daemon` (runtime
 
 ### User Impact
 
-None in the UI. Operators and orchestrators (n13) can read a week of history.
+None in the UI. Operators and orchestrators (n12) can read a week of history.
 
 ## Implementation Plan
 

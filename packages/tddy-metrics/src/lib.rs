@@ -4,6 +4,8 @@
 //! daemons in a test never share counters). [`MetricsServer`] serves it as `GET /metrics` on a
 //! listener of its own — `metrics.listen` in `daemon.yaml` — never on the public web port.
 
+pub mod process_stats;
+
 use std::future::Future;
 use std::io;
 use std::net::SocketAddr;

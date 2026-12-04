@@ -182,6 +182,9 @@ impl BuildContext {
         DaemonRuntime {
             entries: self.identity.rpc_entries,
             metrics: self.metrics,
+            // TODO(metrics-store): open the store with `tddy_metrics_store::daemon_store` under the
+            // data dir when `config.metrics_store.enabled`, and run its sampler in `RuntimeTasks`.
+            metrics_store: None,
             config: self.config,
             cli_sessions: self.registries.shared_cli_manager,
             session_host: self.session_host,
