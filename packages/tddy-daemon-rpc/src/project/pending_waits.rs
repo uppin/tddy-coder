@@ -23,7 +23,7 @@ impl ProjectRpcHandler {
     }
 
     /// The OS user `session_token` maps to, as every project RPC resolves its caller.
-    fn os_user_of(&self, session_token: &str) -> Result<String, Status> {
+    pub(super) fn os_user_of(&self, session_token: &str) -> Result<String, Status> {
         let github_user = (self.user_resolver)(session_token)
             .ok_or_else(|| Status::unauthenticated("invalid or expired session"))?;
         self.config

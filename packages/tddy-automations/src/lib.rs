@@ -15,6 +15,7 @@ pub mod limits;
 pub mod model;
 pub mod schedule;
 pub mod store;
+pub mod summary;
 
 pub use engine::{
     AutomationEngine, AutomationPorts, SessionEvent, TargetState, NO_LIFECYCLE_ACTIONS,

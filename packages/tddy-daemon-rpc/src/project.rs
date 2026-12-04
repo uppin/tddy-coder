@@ -1,6 +1,7 @@
 //! Family D — `project.ProjectService`.
 
 mod add_to_host;
+mod automations;
 mod clone_destination;
 mod coordinate_handlers;
 mod coordinate_route;
@@ -42,6 +43,9 @@ pub struct ProjectRpcHandler {
     /// This host's session watches, whose pending waits the operator lists and cancels;
     /// `None` on a host with none installed.
     pub(super) session_watches: Option<Arc<SessionWatchStore>>,
+    /// This host's automations, which the operator lists (`#automations` 4/4); `None` on a host
+    /// with none installed.
+    pub(super) automations: Option<Arc<tddy_automations::AutomationStore>>,
 }
 
 /// Where a clone runs: the backend this daemon was started with, and the forked worker that backend
@@ -67,6 +71,7 @@ impl ProjectRpcHandler {
             common_room_livekit_room: host.common_room_livekit_room(),
             terminals: host.terminal_sessions(),
             session_watches: host.session_watches(),
+            automations: host.automations(),
         }
     }
 }

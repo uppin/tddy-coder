@@ -33,3 +33,9 @@ export {
   type PendingWaitView,
   type PendingWaitsIndicatorProps,
 } from "./PendingWaitsIndicator";
+export {
+  AutomationsSection,
+  type AutomationView,
+  type AutomationLastRunView,
+  type AutomationsSectionProps,
+} from "./AutomationsSection";

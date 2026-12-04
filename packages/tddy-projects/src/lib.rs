@@ -140,6 +140,17 @@ mod tests {
             > {
                 Err(tddy_rpc::Status::unimplemented("test stub"))
             }
+            async fn list_project_automations(
+                &self,
+                _request: tddy_rpc::Request<
+                    tddy_service::proto::project::ListProjectAutomationsRequest,
+                >,
+            ) -> Result<
+                tddy_rpc::Response<tddy_service::proto::project::ListProjectAutomationsResponse>,
+                tddy_rpc::Status,
+            > {
+                Err(tddy_rpc::Status::unimplemented("test stub"))
+            }
         }
 
         let entry = build_project_entry(ProjectServiceImpl::new(Arc::new(Noop)));

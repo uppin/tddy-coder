@@ -1,4 +1,4 @@
-//! Port the twelve `project.ProjectService` RPCs are implemented against.
+//! Port the thirteen `project.ProjectService` RPCs are implemented against.
 
 use async_trait::async_trait;
 use tddy_rpc::{Request, Response, Status};
@@ -16,7 +16,7 @@ use tddy_service::proto::project::{
     UpdateProjectRequest, UpdateProjectResponse,
 };
 
-/// What the twelve project RPCs need from the host process.
+/// What the thirteen project RPCs need from the host process.
 #[async_trait]
 pub trait ProjectHandler: Send + Sync {
     async fn list_projects(
@@ -91,4 +91,10 @@ pub trait ProjectHandler: Send + Sync {
         &self,
         request: Request<CancelPendingWaitRequest>,
     ) -> Result<Response<CancelPendingWaitResponse>, Status>;
+
+    /// The project's automations on this host, for the caller's OS user (`#automations` 4/4).
+    async fn list_project_automations(
+        &self,
+        request: Request<tddy_service::proto::project::ListProjectAutomationsRequest>,
+    ) -> Result<Response<tddy_service::proto::project::ListProjectAutomationsResponse>, Status>;
 }

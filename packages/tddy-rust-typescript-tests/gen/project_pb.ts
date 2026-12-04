@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file project.proto.
  */
 export const file_project: GenFile = /*@__PURE__*/
-  fileDesc("Cg1wcm9qZWN0LnByb3RvEgdwcm9qZWN0Ij0KD1VuY29uZmlybWVkSG9zdBIaChJkYWVtb25faW5zdGFuY2VfaWQYASABKAkSDgoGcmVhc29uGAIgASgJIlIKFE9yY2hlc3RyYXRvckRlZmF1bHRzEg0KBW1vZGVsGAEgASgJEg4KBmVmZm9ydBgCIAEoCRIbChNwcm92aWRlcl9hY2NvdW50X2lkGAMgASgJIjkKEUFjY291bnRBc3NpZ25tZW50EhAKCHByb3ZpZGVyGAEgASgJEhIKCmFjY291bnRfaWQYAiABKAkitAEKF0FkZFByb2plY3RUb0hvc3RSZXF1ZXN0EhUKDXNlc3Npb25fdG9rZW4YASABKAkSEgoKcHJvamVjdF9pZBgCIAEoCRIMCgRuYW1lGAMgASgJEg8KB2dpdF91cmwYBCABKAkSFwoPbWFpbl9icmFuY2hfcmVmGAUgASgJEhoKEmRhZW1vbl9pbnN0YW5jZV9pZBgGIAEoCRIaChJ1c2VyX3JlbGF0aXZlX3BhdGgYByABKAkiQgoYQWRkUHJvamVjdFRvSG9zdFJlc3BvbnNlEiYKB3Byb2plY3QYASABKAsyFS5wcm9qZWN0LlByb2plY3RFbnRyeSJoChRDcmVhdGVQcm9qZWN0UmVxdWVzdBIVCg1zZXNzaW9uX3Rva2VuGAEgASgJEgwKBG5hbWUYAiABKAkSDwoHZ2l0X3VybBgDIAEoCRIaChJ1c2VyX3JlbGF0aXZlX3BhdGgYBCABKAkiPwoVQ3JlYXRlUHJvamVjdFJlc3BvbnNlEiYKB3Byb2plY3QYASABKAsyFS5wcm9qZWN0LlByb2plY3RFbnRyeSJjChpMaXN0UHJvamVjdEJyYW5jaGVzUmVxdWVzdBIVCg1zZXNzaW9uX3Rva2VuGAEgASgJEhIKCnByb2plY3RfaWQYAiABKAkSGgoSZGFlbW9uX2luc3RhbmNlX2lkGAMgASgJIkcKG0xpc3RQcm9qZWN0QnJhbmNoZXNSZXNwb25zZRIQCghicmFuY2hlcxgBIAMoCRIWCg5kZWZhdWx0X3JlbW90ZRgCIAEoCSJZChNMaXN0UHJvamVjdHNSZXF1ZXN0EhUKDXNlc3Npb25fdG9rZW4YASABKAkSEgoKbG9jYWxfb25seRgCIAEoCBIXCg9pbmNsdWRlX2RlbGV0ZWQYAyABKAgiPwoUTGlzdFByb2plY3RzUmVzcG9uc2USJwoIcHJvamVjdHMYASADKAsyFS5wcm9qZWN0LlByb2plY3RFbnRyeSKMAwoMUHJvamVjdEVudHJ5EhIKCnByb2plY3RfaWQYASABKAkSDAoEbmFtZRgCIAEoCRIPCgdnaXRfdXJsGAMgASgJEhYKDm1haW5fcmVwb19wYXRoGAQgASgJEhoKEmRhZW1vbl9pbnN0YW5jZV9pZBgFIAEoCRIXCg9tYWluX2JyYW5jaF9yZWYYBiABKAkSFgoOZGVmYXVsdF9yZW1vdGUYByABKAkSLAoIYWNjb3VudHMYCCADKAsyGi5wcm9qZWN0LkFjY291bnRBc3NpZ25tZW50EhAKCGxvY2FsX2doGAkgASgIEhcKD2hvbWVfc2Vzc2lvbl9pZBgLIAEoCRI8ChVvcmNoZXN0cmF0b3JfZGVmYXVsdHMYDCABKAsyHS5wcm9qZWN0Lk9yY2hlc3RyYXRvckRlZmF1bHRzEhIKCmRlbGV0ZWRfYXQYDSABKAkSEgoKZGVsZXRlZF9ieRgOIAEoCRITCgtyZXN0b3JlZF9hdBgPIAEoCUoECAoQC1IKaG9tZV9hZ2VudCKAAQoeU2V0UHJvamVjdERlZmF1bHRCcmFuY2hSZXF1ZXN0EhUKDXNlc3Npb25fdG9rZW4YASABKAkSEgoKcHJvamVjdF9pZBgCIAEoCRIXCg9tYWluX2JyYW5jaF9yZWYYAyABKAkSGgoSZGFlbW9uX2luc3RhbmNlX2lkGAQgASgJIkkKH1NldFByb2plY3REZWZhdWx0QnJhbmNoUmVzcG9uc2USJgoHcHJvamVjdBgBIAEoCzIVLnByb2plY3QuUHJvamVjdEVudHJ5IqIBChlTZXRQcm9qZWN0QWNjb3VudHNSZXF1ZXN0EhUKDXNlc3Npb25fdG9rZW4YASABKAkSEgoKcHJvamVjdF9pZBgCIAEoCRIsCghhY2NvdW50cxgDIAMoCzIaLnByb2plY3QuQWNjb3VudEFzc2lnbm1lbnQSGgoSZGFlbW9uX2luc3RhbmNlX2lkGAQgASgJEhAKCGxvY2FsX2doGAUgASgIIkQKGlNldFByb2plY3RBY2NvdW50c1Jlc3BvbnNlEiYKB3Byb2plY3QYASABKAsyFS5wcm9qZWN0LlByb2plY3RFbnRyeSKfAQolU2V0UHJvamVjdE9yY2hlc3RyYXRvckRlZmF1bHRzUmVxdWVzdBIVCg1zZXNzaW9uX3Rva2VuGAEgASgJEhIKCnByb2plY3RfaWQYAiABKAkSGgoSZGFlbW9uX2luc3RhbmNlX2lkGAMgASgJEi8KCGRlZmF1bHRzGAQgASgLMh0ucHJvamVjdC5PcmNoZXN0cmF0b3JEZWZhdWx0cyJQCiZTZXRQcm9qZWN0T3JjaGVzdHJhdG9yRGVmYXVsdHNSZXNwb25zZRImCgdwcm9qZWN0GAEgASgLMhUucHJvamVjdC5Qcm9qZWN0RW50cnkijAEKFFVwZGF0ZVByb2plY3RSZXF1ZXN0EhUKDXNlc3Npb25fdG9rZW4YASABKAkSEgoKcHJvamVjdF9pZBgCIAEoCRIMCgRuYW1lGAMgASgJEhIKCmxvY2FsX29ubHkYBCABKAgSDwoHZ2l0X3VybBgFIAEoCRIWCg5tYWluX3JlcG9fcGF0aBgGIAEoCSKLAQoVVXBkYXRlUHJvamVjdFJlc3BvbnNlEiYKB3Byb2plY3QYASABKAsyFS5wcm9qZWN0LlByb2plY3RFbnRyeRIVCg1hcHBsaWVkX2hvc3RzGAIgAygJEjMKEXVuY29uZmlybWVkX2hvc3RzGAMgAygLMhgucHJvamVjdC5VbmNvbmZpcm1lZEhvc3QilQEKFERlbGV0ZVByb2plY3RSZXF1ZXN0EhUKDXNlc3Npb25fdG9rZW4YASABKAkSEgoKcHJvamVjdF9pZBgCIAEoCRISCgpsb2NhbF9vbmx5GAMgASgIEhYKDnByZWZsaWdodF9vbmx5GAQgASgIEhIKCmRlbGV0ZWRfYXQYBSABKAkSEgoKZGVsZXRlZF9ieRgGIAEoCSKoAQoVRGVsZXRlUHJvamVjdFJlc3BvbnNlEiYKB3Byb2plY3QYASABKAsyFS5wcm9qZWN0LlByb2plY3RFbnRyeRIVCg1hcHBsaWVkX2hvc3RzGAIgAygJEjMKEXVuY29uZmlybWVkX2hvc3RzGAMgAygLMhgucHJvamVjdC5VbmNvbmZpcm1lZEhvc3QSGwoTc3RvcHBlZF9zZXNzaW9uX2lkcxgEIAMoCSJrChVSZXN0b3JlUHJvamVjdFJlcXVlc3QSFQoNc2Vzc2lvbl90b2tlbhgBIAEoCRISCgpwcm9qZWN0X2lkGAIgASgJEhIKCmxvY2FsX29ubHkYAyABKAgSEwoLcmVzdG9yZWRfYXQYBCABKAkijAEKFlJlc3RvcmVQcm9qZWN0UmVzcG9uc2USJgoHcHJvamVjdBgBIAEoCzIVLnByb2plY3QuUHJvamVjdEVudHJ5EhUKDWFwcGxpZWRfaG9zdHMYAiADKAkSMwoRdW5jb25maXJtZWRfaG9zdHMYAyADKAsyGC5wcm9qZWN0LlVuY29uZmlybWVkSG9zdCJEChdMaXN0UGVuZGluZ1dhaXRzUmVxdWVzdBIVCg1zZXNzaW9uX3Rva2VuGAEgASgJEhIKCnByb2plY3RfaWQYAiABKAkitgEKC1BlbmRpbmdXYWl0Eg8KB3dhaXRfaWQYASABKAkSGAoQb3duZXJfc2Vzc2lvbl9pZBgCIAEoCRIPCgdvc191c2VyGAMgASgJEhEKCXdhdGNoX2lkcxgEIAMoCRITCgtzZXNzaW9uX2lkcxgFIAMoCRINCgVraW5kcxgGIAMoCRIaChJzdGFydGVkX2F0X3VuaXhfbXMYByABKAQSGAoQZGVhZGxpbmVfdW5peF9tcxgIIAEoBCI/ChhMaXN0UGVuZGluZ1dhaXRzUmVzcG9uc2USIwoFd2FpdHMYASADKAsyFC5wcm9qZWN0LlBlbmRpbmdXYWl0IlYKGENhbmNlbFBlbmRpbmdXYWl0UmVxdWVzdBIVCg1zZXNzaW9uX3Rva2VuGAEgASgJEhIKCnByb2plY3RfaWQYAiABKAkSDwoHd2FpdF9pZBgDIAEoCSIuChlDYW5jZWxQZW5kaW5nV2FpdFJlc3BvbnNlEhEKCWNhbmNlbGxlZBgBIAEoCDLhCAoOUHJvamVjdFNlcnZpY2USSwoMTGlzdFByb2plY3RzEhwucHJvamVjdC5MaXN0UHJvamVjdHNSZXF1ZXN0Gh0ucHJvamVjdC5MaXN0UHJvamVjdHNSZXNwb25zZRJOCg1DcmVhdGVQcm9qZWN0Eh0ucHJvamVjdC5DcmVhdGVQcm9qZWN0UmVxdWVzdBoeLnByb2plY3QuQ3JlYXRlUHJvamVjdFJlc3BvbnNlElcKEEFkZFByb2plY3RUb0hvc3QSIC5wcm9qZWN0LkFkZFByb2plY3RUb0hvc3RSZXF1ZXN0GiEucHJvamVjdC5BZGRQcm9qZWN0VG9Ib3N0UmVzcG9uc2USYAoTTGlzdFByb2plY3RCcmFuY2hlcxIjLnByb2plY3QuTGlzdFByb2plY3RCcmFuY2hlc1JlcXVlc3QaJC5wcm9qZWN0Lkxpc3RQcm9qZWN0QnJhbmNoZXNSZXNwb25zZRJsChdTZXRQcm9qZWN0RGVmYXVsdEJyYW5jaBInLnByb2plY3QuU2V0UHJvamVjdERlZmF1bHRCcmFuY2hSZXF1ZXN0GigucHJvamVjdC5TZXRQcm9qZWN0RGVmYXVsdEJyYW5jaFJlc3BvbnNlEl0KElNldFByb2plY3RBY2NvdW50cxIiLnByb2plY3QuU2V0UHJvamVjdEFjY291bnRzUmVxdWVzdBojLnByb2plY3QuU2V0UHJvamVjdEFjY291bnRzUmVzcG9uc2USgQEKHlNldFByb2plY3RPcmNoZXN0cmF0b3JEZWZhdWx0cxIuLnByb2plY3QuU2V0UHJvamVjdE9yY2hlc3RyYXRvckRlZmF1bHRzUmVxdWVzdBovLnByb2plY3QuU2V0UHJvamVjdE9yY2hlc3RyYXRvckRlZmF1bHRzUmVzcG9uc2USTgoNVXBkYXRlUHJvamVjdBIdLnByb2plY3QuVXBkYXRlUHJvamVjdFJlcXVlc3QaHi5wcm9qZWN0LlVwZGF0ZVByb2plY3RSZXNwb25zZRJOCg1EZWxldGVQcm9qZWN0Eh0ucHJvamVjdC5EZWxldGVQcm9qZWN0UmVxdWVzdBoeLnByb2plY3QuRGVsZXRlUHJvamVjdFJlc3BvbnNlElEKDlJlc3RvcmVQcm9qZWN0Eh4ucHJvamVjdC5SZXN0b3JlUHJvamVjdFJlcXVlc3QaHy5wcm9qZWN0LlJlc3RvcmVQcm9qZWN0UmVzcG9uc2USVwoQTGlzdFBlbmRpbmdXYWl0cxIgLnByb2plY3QuTGlzdFBlbmRpbmdXYWl0c1JlcXVlc3QaIS5wcm9qZWN0Lkxpc3RQZW5kaW5nV2FpdHNSZXNwb25zZRJaChFDYW5jZWxQZW5kaW5nV2FpdBIhLnByb2plY3QuQ2FuY2VsUGVuZGluZ1dhaXRSZXF1ZXN0GiIucHJvamVjdC5DYW5jZWxQZW5kaW5nV2FpdFJlc3BvbnNlYgZwcm90bzM");
+  fileDesc("Cg1wcm9qZWN0LnByb3RvEgdwcm9qZWN0Ij0KD1VuY29uZmlybWVkSG9zdBIaChJkYWVtb25faW5zdGFuY2VfaWQYASABKAkSDgoGcmVhc29uGAIgASgJIlIKFE9yY2hlc3RyYXRvckRlZmF1bHRzEg0KBW1vZGVsGAEgASgJEg4KBmVmZm9ydBgCIAEoCRIbChNwcm92aWRlcl9hY2NvdW50X2lkGAMgASgJIjkKEUFjY291bnRBc3NpZ25tZW50EhAKCHByb3ZpZGVyGAEgASgJEhIKCmFjY291bnRfaWQYAiABKAkitAEKF0FkZFByb2plY3RUb0hvc3RSZXF1ZXN0EhUKDXNlc3Npb25fdG9rZW4YASABKAkSEgoKcHJvamVjdF9pZBgCIAEoCRIMCgRuYW1lGAMgASgJEg8KB2dpdF91cmwYBCABKAkSFwoPbWFpbl9icmFuY2hfcmVmGAUgASgJEhoKEmRhZW1vbl9pbnN0YW5jZV9pZBgGIAEoCRIaChJ1c2VyX3JlbGF0aXZlX3BhdGgYByABKAkiQgoYQWRkUHJvamVjdFRvSG9zdFJlc3BvbnNlEiYKB3Byb2plY3QYASABKAsyFS5wcm9qZWN0LlByb2plY3RFbnRyeSJoChRDcmVhdGVQcm9qZWN0UmVxdWVzdBIVCg1zZXNzaW9uX3Rva2VuGAEgASgJEgwKBG5hbWUYAiABKAkSDwoHZ2l0X3VybBgDIAEoCRIaChJ1c2VyX3JlbGF0aXZlX3BhdGgYBCABKAkiPwoVQ3JlYXRlUHJvamVjdFJlc3BvbnNlEiYKB3Byb2plY3QYASABKAsyFS5wcm9qZWN0LlByb2plY3RFbnRyeSJjChpMaXN0UHJvamVjdEJyYW5jaGVzUmVxdWVzdBIVCg1zZXNzaW9uX3Rva2VuGAEgASgJEhIKCnByb2plY3RfaWQYAiABKAkSGgoSZGFlbW9uX2luc3RhbmNlX2lkGAMgASgJIkcKG0xpc3RQcm9qZWN0QnJhbmNoZXNSZXNwb25zZRIQCghicmFuY2hlcxgBIAMoCRIWCg5kZWZhdWx0X3JlbW90ZRgCIAEoCSJZChNMaXN0UHJvamVjdHNSZXF1ZXN0EhUKDXNlc3Npb25fdG9rZW4YASABKAkSEgoKbG9jYWxfb25seRgCIAEoCBIXCg9pbmNsdWRlX2RlbGV0ZWQYAyABKAgiPwoUTGlzdFByb2plY3RzUmVzcG9uc2USJwoIcHJvamVjdHMYASADKAsyFS5wcm9qZWN0LlByb2plY3RFbnRyeSKMAwoMUHJvamVjdEVudHJ5EhIKCnByb2plY3RfaWQYASABKAkSDAoEbmFtZRgCIAEoCRIPCgdnaXRfdXJsGAMgASgJEhYKDm1haW5fcmVwb19wYXRoGAQgASgJEhoKEmRhZW1vbl9pbnN0YW5jZV9pZBgFIAEoCRIXCg9tYWluX2JyYW5jaF9yZWYYBiABKAkSFgoOZGVmYXVsdF9yZW1vdGUYByABKAkSLAoIYWNjb3VudHMYCCADKAsyGi5wcm9qZWN0LkFjY291bnRBc3NpZ25tZW50EhAKCGxvY2FsX2doGAkgASgIEhcKD2hvbWVfc2Vzc2lvbl9pZBgLIAEoCRI8ChVvcmNoZXN0cmF0b3JfZGVmYXVsdHMYDCABKAsyHS5wcm9qZWN0Lk9yY2hlc3RyYXRvckRlZmF1bHRzEhIKCmRlbGV0ZWRfYXQYDSABKAkSEgoKZGVsZXRlZF9ieRgOIAEoCRITCgtyZXN0b3JlZF9hdBgPIAEoCUoECAoQC1IKaG9tZV9hZ2VudCKAAQoeU2V0UHJvamVjdERlZmF1bHRCcmFuY2hSZXF1ZXN0EhUKDXNlc3Npb25fdG9rZW4YASABKAkSEgoKcHJvamVjdF9pZBgCIAEoCRIXCg9tYWluX2JyYW5jaF9yZWYYAyABKAkSGgoSZGFlbW9uX2luc3RhbmNlX2lkGAQgASgJIkkKH1NldFByb2plY3REZWZhdWx0QnJhbmNoUmVzcG9uc2USJgoHcHJvamVjdBgBIAEoCzIVLnByb2plY3QuUHJvamVjdEVudHJ5IqIBChlTZXRQcm9qZWN0QWNjb3VudHNSZXF1ZXN0EhUKDXNlc3Npb25fdG9rZW4YASABKAkSEgoKcHJvamVjdF9pZBgCIAEoCRIsCghhY2NvdW50cxgDIAMoCzIaLnByb2plY3QuQWNjb3VudEFzc2lnbm1lbnQSGgoSZGFlbW9uX2luc3RhbmNlX2lkGAQgASgJEhAKCGxvY2FsX2doGAUgASgIIkQKGlNldFByb2plY3RBY2NvdW50c1Jlc3BvbnNlEiYKB3Byb2plY3QYASABKAsyFS5wcm9qZWN0LlByb2plY3RFbnRyeSKfAQolU2V0UHJvamVjdE9yY2hlc3RyYXRvckRlZmF1bHRzUmVxdWVzdBIVCg1zZXNzaW9uX3Rva2VuGAEgASgJEhIKCnByb2plY3RfaWQYAiABKAkSGgoSZGFlbW9uX2luc3RhbmNlX2lkGAMgASgJEi8KCGRlZmF1bHRzGAQgASgLMh0ucHJvamVjdC5PcmNoZXN0cmF0b3JEZWZhdWx0cyJQCiZTZXRQcm9qZWN0T3JjaGVzdHJhdG9yRGVmYXVsdHNSZXNwb25zZRImCgdwcm9qZWN0GAEgASgLMhUucHJvamVjdC5Qcm9qZWN0RW50cnkijAEKFFVwZGF0ZVByb2plY3RSZXF1ZXN0EhUKDXNlc3Npb25fdG9rZW4YASABKAkSEgoKcHJvamVjdF9pZBgCIAEoCRIMCgRuYW1lGAMgASgJEhIKCmxvY2FsX29ubHkYBCABKAgSDwoHZ2l0X3VybBgFIAEoCRIWCg5tYWluX3JlcG9fcGF0aBgGIAEoCSKLAQoVVXBkYXRlUHJvamVjdFJlc3BvbnNlEiYKB3Byb2plY3QYASABKAsyFS5wcm9qZWN0LlByb2plY3RFbnRyeRIVCg1hcHBsaWVkX2hvc3RzGAIgAygJEjMKEXVuY29uZmlybWVkX2hvc3RzGAMgAygLMhgucHJvamVjdC5VbmNvbmZpcm1lZEhvc3QilQEKFERlbGV0ZVByb2plY3RSZXF1ZXN0EhUKDXNlc3Npb25fdG9rZW4YASABKAkSEgoKcHJvamVjdF9pZBgCIAEoCRISCgpsb2NhbF9vbmx5GAMgASgIEhYKDnByZWZsaWdodF9vbmx5GAQgASgIEhIKCmRlbGV0ZWRfYXQYBSABKAkSEgoKZGVsZXRlZF9ieRgGIAEoCSKoAQoVRGVsZXRlUHJvamVjdFJlc3BvbnNlEiYKB3Byb2plY3QYASABKAsyFS5wcm9qZWN0LlByb2plY3RFbnRyeRIVCg1hcHBsaWVkX2hvc3RzGAIgAygJEjMKEXVuY29uZmlybWVkX2hvc3RzGAMgAygLMhgucHJvamVjdC5VbmNvbmZpcm1lZEhvc3QSGwoTc3RvcHBlZF9zZXNzaW9uX2lkcxgEIAMoCSJrChVSZXN0b3JlUHJvamVjdFJlcXVlc3QSFQoNc2Vzc2lvbl90b2tlbhgBIAEoCRISCgpwcm9qZWN0X2lkGAIgASgJEhIKCmxvY2FsX29ubHkYAyABKAgSEwoLcmVzdG9yZWRfYXQYBCABKAkijAEKFlJlc3RvcmVQcm9qZWN0UmVzcG9uc2USJgoHcHJvamVjdBgBIAEoCzIVLnByb2plY3QuUHJvamVjdEVudHJ5EhUKDWFwcGxpZWRfaG9zdHMYAiADKAkSMwoRdW5jb25maXJtZWRfaG9zdHMYAyADKAsyGC5wcm9qZWN0LlVuY29uZmlybWVkSG9zdCJEChdMaXN0UGVuZGluZ1dhaXRzUmVxdWVzdBIVCg1zZXNzaW9uX3Rva2VuGAEgASgJEhIKCnByb2plY3RfaWQYAiABKAkitgEKC1BlbmRpbmdXYWl0Eg8KB3dhaXRfaWQYASABKAkSGAoQb3duZXJfc2Vzc2lvbl9pZBgCIAEoCRIPCgdvc191c2VyGAMgASgJEhEKCXdhdGNoX2lkcxgEIAMoCRITCgtzZXNzaW9uX2lkcxgFIAMoCRINCgVraW5kcxgGIAMoCRIaChJzdGFydGVkX2F0X3VuaXhfbXMYByABKAQSGAoQZGVhZGxpbmVfdW5peF9tcxgIIAEoBCI/ChhMaXN0UGVuZGluZ1dhaXRzUmVzcG9uc2USIwoFd2FpdHMYASADKAsyFC5wcm9qZWN0LlBlbmRpbmdXYWl0IlYKGENhbmNlbFBlbmRpbmdXYWl0UmVxdWVzdBIVCg1zZXNzaW9uX3Rva2VuGAEgASgJEhIKCnByb2plY3RfaWQYAiABKAkSDwoHd2FpdF9pZBgDIAEoCSIuChlDYW5jZWxQZW5kaW5nV2FpdFJlc3BvbnNlEhEKCWNhbmNlbGxlZBgBIAEoCCJKCh1MaXN0UHJvamVjdEF1dG9tYXRpb25zUmVxdWVzdBIVCg1zZXNzaW9uX3Rva2VuGAEgASgJEhIKCnByb2plY3RfaWQYAiABKAkiSAoRQXV0b21hdGlvbkxhc3RSdW4SEgoKYXRfdW5peF9tcxgBIAEoBBIPCgdvdXRjb21lGAIgASgJEg4KBmRldGFpbBgDIAEoCSJNChRBdXRvbWF0aW9uUGVuZGluZ1J1bhIVCg1zaW5jZV91bml4X21zGAEgASgEEh4KFndhaXRpbmdfZm9yX3Nlc3Npb25faWQYAiABKAkizAIKEVByb2plY3RBdXRvbWF0aW9uEhUKDWF1dG9tYXRpb25faWQYASABKAkSDAoEbmFtZRgCIAEoCRIPCgdlbmFibGVkGAMgASgIEhcKD3RyaWdnZXJfc3VtbWFyeRgEIAEoCRIWCg5hY3Rpb25fc3VtbWFyeRgFIAEoCRIZChF0YXJnZXRfc2Vzc2lvbl9pZBgGIAEoCRIdChVjcmVhdGVkX2J5X3Nlc3Npb25faWQYByABKAkSIAoTbmV4dF9ydW5fYXRfdW5peF9tcxgIIAEoBEgAiAEBEiwKCGxhc3RfcnVuGAkgASgLMhoucHJvamVjdC5BdXRvbWF0aW9uTGFzdFJ1bhIuCgdwZW5kaW5nGAogASgLMh0ucHJvamVjdC5BdXRvbWF0aW9uUGVuZGluZ1J1bkIWChRfbmV4dF9ydW5fYXRfdW5peF9tcyJRCh5MaXN0UHJvamVjdEF1dG9tYXRpb25zUmVzcG9uc2USLwoLYXV0b21hdGlvbnMYASADKAsyGi5wcm9qZWN0LlByb2plY3RBdXRvbWF0aW9uMswJCg5Qcm9qZWN0U2VydmljZRJLCgxMaXN0UHJvamVjdHMSHC5wcm9qZWN0Lkxpc3RQcm9qZWN0c1JlcXVlc3QaHS5wcm9qZWN0Lkxpc3RQcm9qZWN0c1Jlc3BvbnNlEk4KDUNyZWF0ZVByb2plY3QSHS5wcm9qZWN0LkNyZWF0ZVByb2plY3RSZXF1ZXN0Gh4ucHJvamVjdC5DcmVhdGVQcm9qZWN0UmVzcG9uc2USVwoQQWRkUHJvamVjdFRvSG9zdBIgLnByb2plY3QuQWRkUHJvamVjdFRvSG9zdFJlcXVlc3QaIS5wcm9qZWN0LkFkZFByb2plY3RUb0hvc3RSZXNwb25zZRJgChNMaXN0UHJvamVjdEJyYW5jaGVzEiMucHJvamVjdC5MaXN0UHJvamVjdEJyYW5jaGVzUmVxdWVzdBokLnByb2plY3QuTGlzdFByb2plY3RCcmFuY2hlc1Jlc3BvbnNlEmwKF1NldFByb2plY3REZWZhdWx0QnJhbmNoEicucHJvamVjdC5TZXRQcm9qZWN0RGVmYXVsdEJyYW5jaFJlcXVlc3QaKC5wcm9qZWN0LlNldFByb2plY3REZWZhdWx0QnJhbmNoUmVzcG9uc2USXQoSU2V0UHJvamVjdEFjY291bnRzEiIucHJvamVjdC5TZXRQcm9qZWN0QWNjb3VudHNSZXF1ZXN0GiMucHJvamVjdC5TZXRQcm9qZWN0QWNjb3VudHNSZXNwb25zZRKBAQoeU2V0UHJvamVjdE9yY2hlc3RyYXRvckRlZmF1bHRzEi4ucHJvamVjdC5TZXRQcm9qZWN0T3JjaGVzdHJhdG9yRGVmYXVsdHNSZXF1ZXN0Gi8ucHJvamVjdC5TZXRQcm9qZWN0T3JjaGVzdHJhdG9yRGVmYXVsdHNSZXNwb25zZRJOCg1VcGRhdGVQcm9qZWN0Eh0ucHJvamVjdC5VcGRhdGVQcm9qZWN0UmVxdWVzdBoeLnByb2plY3QuVXBkYXRlUHJvamVjdFJlc3BvbnNlEk4KDURlbGV0ZVByb2plY3QSHS5wcm9qZWN0LkRlbGV0ZVByb2plY3RSZXF1ZXN0Gh4ucHJvamVjdC5EZWxldGVQcm9qZWN0UmVzcG9uc2USUQoOUmVzdG9yZVByb2plY3QSHi5wcm9qZWN0LlJlc3RvcmVQcm9qZWN0UmVxdWVzdBofLnByb2plY3QuUmVzdG9yZVByb2plY3RSZXNwb25zZRJXChBMaXN0UGVuZGluZ1dhaXRzEiAucHJvamVjdC5MaXN0UGVuZGluZ1dhaXRzUmVxdWVzdBohLnByb2plY3QuTGlzdFBlbmRpbmdXYWl0c1Jlc3BvbnNlEloKEUNhbmNlbFBlbmRpbmdXYWl0EiEucHJvamVjdC5DYW5jZWxQZW5kaW5nV2FpdFJlcXVlc3QaIi5wcm9qZWN0LkNhbmNlbFBlbmRpbmdXYWl0UmVzcG9uc2USaQoWTGlzdFByb2plY3RBdXRvbWF0aW9ucxImLnByb2plY3QuTGlzdFByb2plY3RBdXRvbWF0aW9uc1JlcXVlc3QaJy5wcm9qZWN0Lkxpc3RQcm9qZWN0QXV0b21hdGlvbnNSZXNwb25zZWIGcHJvdG8z");
 
 /**
  * A host that a fanned-out project write (UpdateProject, DeleteProject, RestoreProject) could not
@@ -998,6 +998,181 @@ export const CancelPendingWaitResponseSchema: GenMessage<CancelPendingWaitRespon
   messageDesc(file_project, 28);
 
 /**
+ * @generated from message project.ListProjectAutomationsRequest
+ */
+export type ListProjectAutomationsRequest = Message<"project.ListProjectAutomationsRequest"> & {
+  /**
+   * @generated from field: string session_token = 1;
+   */
+  sessionToken: string;
+
+  /**
+   * The project whose automations are listed.
+   *
+   * @generated from field: string project_id = 2;
+   */
+  projectId: string;
+};
+
+/**
+ * Describes the message project.ListProjectAutomationsRequest.
+ * Use `create(ListProjectAutomationsRequestSchema)` to create a new message.
+ */
+export const ListProjectAutomationsRequestSchema: GenMessage<ListProjectAutomationsRequest> = /*@__PURE__*/
+  messageDesc(file_project, 29);
+
+/**
+ * What an automation's last run did.
+ *
+ * @generated from message project.AutomationLastRun
+ */
+export type AutomationLastRun = Message<"project.AutomationLastRun"> & {
+  /**
+   * @generated from field: uint64 at_unix_ms = 1;
+   */
+  atUnixMs: bigint;
+
+  /**
+   * `delivered`, `failed`, `skipped` or `coalesced`.
+   *
+   * @generated from field: string outcome = 2;
+   */
+  outcome: string;
+
+  /**
+   * The refusal of a failed run, the reason of a skipped one (`target_stopped`,
+   * `already_running`); empty otherwise.
+   *
+   * @generated from field: string detail = 3;
+   */
+  detail: string;
+};
+
+/**
+ * Describes the message project.AutomationLastRun.
+ * Use `create(AutomationLastRunSchema)` to create a new message.
+ */
+export const AutomationLastRunSchema: GenMessage<AutomationLastRun> = /*@__PURE__*/
+  messageDesc(file_project, 30);
+
+/**
+ * A run held until its target becomes idle.
+ *
+ * @generated from message project.AutomationPendingRun
+ */
+export type AutomationPendingRun = Message<"project.AutomationPendingRun"> & {
+  /**
+   * @generated from field: uint64 since_unix_ms = 1;
+   */
+  sinceUnixMs: bigint;
+
+  /**
+   * The session the run waits for.
+   *
+   * @generated from field: string waiting_for_session_id = 2;
+   */
+  waitingForSessionId: string;
+};
+
+/**
+ * Describes the message project.AutomationPendingRun.
+ * Use `create(AutomationPendingRunSchema)` to create a new message.
+ */
+export const AutomationPendingRunSchema: GenMessage<AutomationPendingRun> = /*@__PURE__*/
+  messageDesc(file_project, 31);
+
+/**
+ * One automation of the project on this host.
+ *
+ * @generated from message project.ProjectAutomation
+ */
+export type ProjectAutomation = Message<"project.ProjectAutomation"> & {
+  /**
+   * @generated from field: string automation_id = 1;
+   */
+  automationId: string;
+
+  /**
+   * @generated from field: string name = 2;
+   */
+  name: string;
+
+  /**
+   * @generated from field: bool enabled = 3;
+   */
+  enabled: boolean;
+
+  /**
+   * The daemon's one-line wording of the trigger (`every 30 min`, `cron 0 9 * * 1-5`, ...).
+   *
+   * @generated from field: string trigger_summary = 4;
+   */
+  triggerSummary: string;
+
+  /**
+   * The daemon's one-line wording of the action (`send a turn to <session>`, ...).
+   *
+   * @generated from field: string action_summary = 5;
+   */
+  actionSummary: string;
+
+  /**
+   * @generated from field: string target_session_id = 6;
+   */
+  targetSessionId: string;
+
+  /**
+   * @generated from field: string created_by_session_id = 7;
+   */
+  createdBySessionId: string;
+
+  /**
+   * When it is next due; absent for a disabled or event-triggered automation.
+   *
+   * @generated from field: optional uint64 next_run_at_unix_ms = 8;
+   */
+  nextRunAtUnixMs?: bigint;
+
+  /**
+   * Absent until it first runs.
+   *
+   * @generated from field: project.AutomationLastRun last_run = 9;
+   */
+  lastRun?: AutomationLastRun;
+
+  /**
+   * Absent unless a run waits for its target to become idle.
+   *
+   * @generated from field: project.AutomationPendingRun pending = 10;
+   */
+  pending?: AutomationPendingRun;
+};
+
+/**
+ * Describes the message project.ProjectAutomation.
+ * Use `create(ProjectAutomationSchema)` to create a new message.
+ */
+export const ProjectAutomationSchema: GenMessage<ProjectAutomation> = /*@__PURE__*/
+  messageDesc(file_project, 32);
+
+/**
+ * @generated from message project.ListProjectAutomationsResponse
+ */
+export type ListProjectAutomationsResponse = Message<"project.ListProjectAutomationsResponse"> & {
+  /**
+   * @generated from field: repeated project.ProjectAutomation automations = 1;
+   */
+  automations: ProjectAutomation[];
+};
+
+/**
+ * Describes the message project.ListProjectAutomationsResponse.
+ * Use `create(ListProjectAutomationsResponseSchema)` to create a new message.
+ */
+export const ListProjectAutomationsResponseSchema: GenMessage<ListProjectAutomationsResponse> = /*@__PURE__*/
+  messageDesc(file_project, 33);
+
+/**
  * @generated from service project.ProjectService
  */
 export const ProjectService: GenService<{
@@ -1139,6 +1314,19 @@ export const ProjectService: GenService<{
     methodKind: "unary";
     input: typeof CancelPendingWaitRequestSchema;
     output: typeof CancelPendingWaitResponseSchema;
+  },
+  /**
+   * The project's automations on this host (`#automations` 4/4), read-only: each automation an
+   * orchestrator of the project created with `CreateAutomation`, with its run state. Local to this
+   * host, like the store it reads, and filtered to the caller's OS user. The Work queue pane's
+   * Automations section lists them.
+   *
+   * @generated from rpc project.ProjectService.ListProjectAutomations
+   */
+  listProjectAutomations: {
+    methodKind: "unary";
+    input: typeof ListProjectAutomationsRequestSchema;
+    output: typeof ListProjectAutomationsResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_project, 0);

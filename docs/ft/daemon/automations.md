@@ -112,6 +112,20 @@ naming the rule. The engine runs what is due whether or not any session is conne
 unless an automation is created. See [Project-home tools](project-concept.md#project-home-tools)
 for where the tools sit in the catalog.
 
+## On the web
+
+The dashboard lists a project's automations **read-only**: an **Automations** section of the Work
+queue pane, under the pending-waits indicator (`SessionWorkQueueTab` mounts `AutomationsSection` of
+`tddy-workqueue-web`, fed by the `useAutomations` hook of `tddy-session-web`). The hook polls
+`ProjectService.ListProjectAutomations` every few seconds — the pending waits' cadence — and names
+the session's project. One row per automation: its name, trigger and action as the daemon words
+them (`every 30 min`, `cron 0 9 * * 1-5`, `on became_idle of <session> + 10 min` —
+`Trigger::summary` / `Action::summary`), whether it is enabled (a disabled one dimmed), when it
+runs next and what its last run did, relative ("in 4 min", "12 min ago") with the absolute time as
+a tooltip. A pending run reads "pending — waiting for <session> to become idle". A project without
+automations shows "No automations"; a failed listing shows its error. Editing stays with the
+[tools](#the-tools).
+
 ## Boundaries
 
 - **Targets are this host's.** An automation never reaches a session on another host — the target,
@@ -124,7 +138,8 @@ for where the tools sit in the catalog.
 - **No event-session target.** An action names its target session explicitly; "the session of the
   event" as a placeholder target is not offered. See
   [`docs/dev/todo/2026-12-03-automations-event-session-target.md`](../../dev/todo/2026-12-03-automations-event-session-target.md).
-- **No web surface** — the dashboard neither lists nor edits automations yet.
+- **No web editing** — the dashboard lists automations read-only (see [On the web](#on-the-web));
+  create, edit and delete stay with the tools.
 - `SendSessionMessage`, `PostSessionMessage` and their refusals are unchanged — the engine calls the
   same ports — as are watches, waits and the idle wake, and the work-queue schedules
   (`work_item_schedule`), which are a different feature.

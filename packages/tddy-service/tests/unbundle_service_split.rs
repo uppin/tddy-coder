@@ -605,7 +605,7 @@ const WORK_QUEUE_METHODS: [&str; 28] = [
 /// and eleventh.
 /// `SetProjectHomeAgent` (`#project-home` 1/7) joined and was removed again when main came to be
 /// set up with the New-session form.
-const RESIDUAL_METHODS: [&str; 28] = [
+const RESIDUAL_METHODS: [&str; 29] = [
     "ListSessions",
     "StartSession",
     "StreamStartSession",
@@ -630,6 +630,7 @@ const RESIDUAL_METHODS: [&str; 28] = [
     "RestoreProject",
     "ListPendingWaits",
     "CancelPendingWait",
+    "ListProjectAutomations",
     "StartDemoVm",
     "StopDemoVm",
     "GetDemoVmStatus",
@@ -780,7 +781,7 @@ const SESSION_METHODS: [&str; 9] = [
     "GetWorktreeSnapshot",
 ];
 
-const PROJECT_METHODS: [&str; 10] = [
+const PROJECT_METHODS: [&str; 11] = [
     "ListProjects",
     "CreateProject",
     "AddProjectToHost",
@@ -791,6 +792,7 @@ const PROJECT_METHODS: [&str; 10] = [
     "RestoreProject",
     "ListPendingWaits",
     "CancelPendingWait",
+    "ListProjectAutomations",
 ];
 
 const DEMO_VM_METHODS: [&str; 3] = ["StartDemoVm", "StopDemoVm", "GetDemoVmStatus"];
