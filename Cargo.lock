@@ -13067,6 +13067,7 @@ dependencies = [
  "tddy-host-service",
  "tddy-limits",
  "tddy-livekit",
+ "tddy-metrics",
  "tddy-rpc",
  "tddy-service",
  "tddy-session-activity",

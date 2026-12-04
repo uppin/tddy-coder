@@ -99,10 +99,7 @@ impl BuildContext {
         // One metrics registry per runtime (never global), built exactly when the config asks
         // for the private listener that serves it. `tddy_build_info` carries this binary's
         // version, so a scrape tells which daemon it came from.
-        let metrics = config
-            .metrics
-            .as_ref()
-            .map(|_| Arc::new(tddy_metrics::DaemonMetrics::new(env!("CARGO_PKG_VERSION"))));
+        let metrics = super::daemon_metrics_for(&config);
         Self {
             config,
             options,
