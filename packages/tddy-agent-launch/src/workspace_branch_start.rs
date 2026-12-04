@@ -52,6 +52,7 @@ impl LaunchSessions {
         Ok(seed)
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub(super) async fn seed_and_start_workspace_session(
         &self,
         req: &StartSessionRequest,
