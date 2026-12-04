@@ -1,0 +1,217 @@
+//! A session's roster entries: automatic ones merged per host with the sessions they came from,
+//! manual ones kept in `host-roster.yaml`, any entry removable, a removed automatic entry never
+//! returning on its own, unknown ids and other people's sessions refused.
+//!
+//! Feature: docs/ft/daemon/1-WIP/PRD-2026-12-04-host-roster-host-roster.md
+
+mod support;
+
+use pretty_assertions::assert_eq;
+use support::*;
+use tddy_host_roster::{RosterEntry, RosterError, RosterHostKind, RosterOrigin};
+
+fn ids(entries: &[RosterEntry]) -> Vec<&str> {
+    entries.iter().map(|e| e.host_id.as_str()).collect()
+}
+
+#[tokio::test]
+async fn a_roster_lists_its_own_host_and_each_child_and_queue_item_host_once_with_the_sessions_it_came_from(
+) {
+    // Given — the session runs on the laptop; two children run on the devbox; a queue item on the laptop too
+    let world = a_roster_world(
+        TheSessions::default().with(
+            SESSION,
+            vec![
+                an_auto_host(LAPTOP, RosterHostKind::Daemon, SESSION),
+                an_auto_host(DEVBOX, RosterHostKind::Coder, "child-a"),
+                an_auto_host(DEVBOX, RosterHostKind::Coder, "child-b"),
+                an_auto_host(LAPTOP, RosterHostKind::Daemon, "queue-item-session"),
+            ],
+        ),
+        TheDirectory::default(),
+        TheLifecycles::default(),
+        TheDisks::default(),
+    );
+
+    // When
+    let entries = world
+        .roster()
+        .entries(&ada(), SESSION)
+        .await
+        .expect("the roster is listed");
+
+    // Then
+    assert_eq!(ids(&entries), vec![LAPTOP, DEVBOX]);
+    assert_eq!(
+        entries[1].origin,
+        RosterOrigin::Auto {
+            via_sessions: vec!["child-a".to_string(), "child-b".to_string()]
+        }
+    );
+    assert_eq!(
+        entries[0].origin,
+        RosterOrigin::Auto {
+            via_sessions: vec![SESSION.to_string(), "queue-item-session".to_string()]
+        }
+    );
+}
+
+#[tokio::test]
+async fn a_manually_added_host_is_listed_as_manual_and_survives_a_new_roster_over_the_same_session_dir(
+) {
+    // Given
+    let world = a_roster_world(
+        TheSessions::default(),
+        TheDirectory::default().knowing(BUILD_BOX, "build-box", RosterHostKind::Ssh),
+        TheLifecycles::default(),
+        TheDisks::default(),
+    );
+    let added = world
+        .roster()
+        .add(&ada(), SESSION, BUILD_BOX)
+        .await
+        .expect("the host is added");
+
+    // When — a new roster (a daemon restart) over the same dirs
+    let entries = world
+        .roster()
+        .entries(&ada(), SESSION)
+        .await
+        .expect("the roster is listed");
+
+    // Then
+    assert_eq!(added.origin, RosterOrigin::Manual { added_unix_ms: T0 });
+    assert_eq!(
+        entries,
+        vec![RosterEntry {
+            host_id: BUILD_BOX.to_string(),
+            label: "build-box".to_string(),
+            kind: RosterHostKind::Ssh,
+            origin: RosterOrigin::Manual { added_unix_ms: T0 },
+        }]
+    );
+    assert!(
+        world.session_dir().join("host-roster.yaml").exists(),
+        "kept in the session dir"
+    );
+}
+
+#[tokio::test]
+async fn a_removed_automatic_entry_stays_hidden_when_another_child_lands_on_that_host() {
+    // Given — the devbox is on the roster because of child-a, and is removed
+    let world = a_roster_world(
+        TheSessions::default().with(
+            SESSION,
+            vec![an_auto_host(DEVBOX, RosterHostKind::Coder, "child-a")],
+        ),
+        TheDirectory::default(),
+        TheLifecycles::default(),
+        TheDisks::default(),
+    );
+    let roster = world.roster();
+    assert!(
+        roster
+            .remove(&ada(), SESSION, DEVBOX)
+            .await
+            .expect("removed"),
+        "it was there"
+    );
+
+    // When — another child starts on the devbox
+    world.sessions.set(
+        SESSION,
+        vec![
+            an_auto_host(DEVBOX, RosterHostKind::Coder, "child-a"),
+            an_auto_host(DEVBOX, RosterHostKind::Coder, "child-c"),
+        ],
+    );
+    let entries = roster
+        .entries(&ada(), SESSION)
+        .await
+        .expect("the roster is listed");
+
+    // Then
+    assert!(
+        entries.is_empty(),
+        "the removed host stays off the roster: {entries:?}"
+    );
+}
+
+#[tokio::test]
+async fn adding_a_removed_automatic_host_manually_brings_it_back() {
+    // Given
+    let world = a_roster_world(
+        TheSessions::default().with(
+            SESSION,
+            vec![an_auto_host(DEVBOX, RosterHostKind::Coder, "child-a")],
+        ),
+        TheDirectory::default().knowing(DEVBOX, "devbox (work)", RosterHostKind::Coder),
+        TheLifecycles::default(),
+        TheDisks::default(),
+    );
+    let roster = world.roster();
+    roster
+        .remove(&ada(), SESSION, DEVBOX)
+        .await
+        .expect("removed");
+
+    // When
+    roster
+        .add(&ada(), SESSION, DEVBOX)
+        .await
+        .expect("added back");
+    let entries = roster
+        .entries(&ada(), SESSION)
+        .await
+        .expect("the roster is listed");
+
+    // Then
+    assert_eq!(ids(&entries), vec![DEVBOX]);
+    assert_eq!(
+        entries[0].origin,
+        RosterOrigin::Manual { added_unix_ms: T0 }
+    );
+}
+
+#[tokio::test]
+async fn adding_an_unknown_host_id_is_refused_naming_it() {
+    // Given
+    let world = a_roster_world(
+        TheSessions::default(),
+        TheDirectory::default(),
+        TheLifecycles::default(),
+        TheDisks::default(),
+    );
+
+    // When
+    let refused = world
+        .roster()
+        .add(&ada(), SESSION, "laptop/ssh/nowhere")
+        .await;
+
+    // Then
+    assert_eq!(
+        refused,
+        Err(RosterError::UnknownHost("laptop/ssh/nowhere".to_string()))
+    );
+}
+
+#[tokio::test]
+async fn a_caller_whose_sessions_do_not_hold_the_session_is_refused() {
+    // Given — the session is ada's; bob asks
+    let world = a_roster_world(
+        TheSessions::default(),
+        TheDirectory::default().knowing(BUILD_BOX, "build-box", RosterHostKind::Ssh),
+        TheLifecycles::default(),
+        TheDisks::default(),
+    );
+
+    // When
+    let refused = world.roster().add(&bob(), SESSION, BUILD_BOX).await;
+
+    // Then
+    assert_eq!(
+        refused,
+        Err(RosterError::NoSuchSession(SESSION.to_string()))
+    );
+}

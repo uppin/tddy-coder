@@ -5,6 +5,7 @@
 **Type**: Feature
 **Complexity**: 5 — a new crate, a new proto service, adapters over the session catalog and the work queue, a poller with ordering/cadence semantics, remote I/O (df over a remote shell)
 **Streak**: `#host-roster` 4/10 — `feature/host-roster/host-roster`
+**PR**: [#1123](https://github.com/uppin/tddy-coder/pull/1123) (draft)
 
 ## Initial Discovery
 
@@ -190,8 +191,9 @@ message GetHostDiskResponse { HostDisk disk = 1; }
 ### Delta
 
 - **tddy-host-roster** (new crate; deps: tddy-host-service, tddy-task, tddy-fs, tddy-remote-shell,
-  tddy-service, tddy-rpc; workspace crates `async-trait`, `serde`, `serde_yaml`, `tokio`; no new external crate).
+  tddy-service, tddy-rpc, tddy-core, tddy-worktree-service (`filesystem_space`); workspace crates `async-trait`, `serde`, `serde_yaml`, `tokio`; no new external crate).
 - **tddy-service**: `host.proto` (five RPCs and their messages).
+- **workspace**: `Cargo.toml` member `packages/tddy-host-roster`; the crate's `README.md` / `AGENTS.md`.
 - **tddy-host-service**: `host_roster_port.rs`, `service/host_roster.rs`, `service/host_disk.rs`, the builder.
 - **tddy-daemon**: `with_host_roster(RosterPort)` on the `HostServiceImpl` it mounts; the `HostDirectory`
   adapter over that service's known/derived hosts; `ShellForHost` over `shell_for_session_target`; spawn the poller.
@@ -216,6 +218,8 @@ for the poller (no sleeps). `RemoteShellDiskProbe` tested over `tddy-remote-shel
 
 **tddy-host-roster** — `packages/tddy-host-roster/tests/roster_entries_acceptance.rs`
 - `a_roster_lists_its_own_host_and_each_child_and_queue_item_host_once_with_the_sessions_it_came_from`
+- `a_caller_whose_sessions_do_not_hold_the_session_is_refused` (the owner check: the session dir must be
+  under the caller's OS user's sessions base)
 - `a_manually_added_host_is_listed_as_manual_and_survives_a_new_roster_over_the_same_session_dir`
 - `a_removed_automatic_entry_stays_hidden_when_another_child_lands_on_that_host`
 - `adding_a_removed_automatic_host_manually_brings_it_back`
@@ -224,18 +228,23 @@ for the poller (no sleeps). `RemoteShellDiskProbe` tested over `tddy-remote-shel
 **tddy-host-roster** — `packages/tddy-host-roster/tests/roster_live_view_acceptance.rs`
 - `an_entry_carries_its_hosts_lifecycle_state_and_scheduled_shutdown`
 - `an_entry_carries_the_running_lifecycle_task_of_its_host`
-- `a_running_coder_host_shows_free_disk_measured_over_its_remote_shell`
+- `a_running_coder_host_shows_its_free_disk_measured_through_the_disk_probe` (the remote `df` itself is
+  `RemoteShellDiskProbe`'s, exercised in green over `InMemoryShell`)
 - `a_failed_disk_probe_marks_the_host_unreachable_with_the_reason`
 - `a_stopped_host_keeps_its_last_disk_value_and_its_age`
-- `the_poller_refreshes_every_thirty_seconds_and_every_five_while_a_lifecycle_task_runs`
+- `the_poller_cadence_is_thirty_seconds_and_five_while_a_lifecycle_task_runs` (`HostRoster::refresh_due`
+  under a manual clock)
 - `a_roster_update_carries_the_previous_and_current_views`
 
 **tddy-host-service** — `packages/tddy-host-service/tests/host_roster_rpc_acceptance.rs`
+- `list_host_roster_asks_the_port_with_the_callers_subject_and_os_user`
 - `watch_host_roster_sends_the_snapshot_then_each_change`
-- `a_caller_who_does_not_own_the_session_cannot_change_its_roster`
+- `an_unknown_token_cannot_read_a_roster`
+- `get_host_disk_answers_this_daemons_free_and_total_disk`
 
 **tddy-host-roster** — `packages/tddy-host-roster/tests/session_dir_roster_source_acceptance.rs` (a tempdir
 sessions base written with `tddy-changeset`'s own writers)
+- `the_session_contributes_its_own_host`
 - `a_coder_target_child_session_contributes_its_coder_workspace_host`
 - `a_split_child_contributes_both_its_agent_host_and_its_codebase_host`
 - `a_queue_item_linked_to_a_session_on_another_daemon_contributes_that_daemon`
@@ -243,6 +252,10 @@ sessions base written with `tddy-changeset`'s own writers)
 ## Technical Debt & Production Readiness
 
 _(populated during development)_
+
+**Red-step baseline (2026-12-04):** `./dev cargo clippy -p tddy-host-roster -p tddy-host-service --all-targets --no-deps -- -D warnings`
+clean. Red: 17 `tddy-host-roster` tests (`roster.rs` / `session_source.rs` TODOs; the running-task test reaches
+n1's `spawn_with` TODO first — the planned behaviour need) and 4 host-service RPC tests (handlers `unimplemented`).
 
 ## Decisions & Trade-offs
 
@@ -278,10 +291,10 @@ _(populated during development)_
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` for items this change touches (Step 2b)
 - [x] Create/update PRD documentation
 - [x] Create changeset (this document)
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
-- [ ] USER REVIEW — acceptance tests
-- [ ] TDD Red — write failing unit/integration tests
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
+- [x] USER REVIEW — acceptance tests
+- [x] TDD Red — write failing unit/integration tests
 - [ ] TDD Green — implement with quality code
 - [ ] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete

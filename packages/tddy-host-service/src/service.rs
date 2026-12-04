@@ -25,8 +25,10 @@ use tddy_service::proto::host::{
     StreamHostStatsRequest,
 };
 use tddy_service::proto::host::{
+    AddRosterHostRequest, AddRosterHostResponse, GetHostDiskRequest, GetHostDiskResponse,
     GetHostLifecycleRequest, GetHostLifecycleResponse, HostLifecycleOpRequest,
-    HostLifecycleOpResponse,
+    HostLifecycleOpResponse, HostRosterEvent, ListHostRosterRequest, ListHostRosterResponse,
+    RemoveRosterHostRequest, RemoveRosterHostResponse, WatchHostRosterRequest,
 };
 use tddy_task::IdleTimeoutTracker;
 
@@ -123,6 +125,8 @@ pub struct HostServiceImpl {
     host_lifecycles: Option<Arc<dyn crate::host_lifecycle::HostLifecycleResolver>>,
     /// The registry start/stop tasks are spawned into (the daemon's shared one).
     task_registry: Option<tddy_task::TaskRegistry>,
+    /// The hosts rosters this daemon keeps, behind the roster RPCs.
+    host_roster: Arc<dyn crate::host_roster_port::HostRosterPort>,
 }
 
 mod peer_forwards;
@@ -133,6 +137,8 @@ mod builders;
 impl HostService for HostServiceImpl {
     type StreamHostPromptsStream = MpscHostPromptStream;
     type StreamHostStatsStream = MpscHostStatsStream;
+    type WatchHostRosterStream =
+        tokio_stream::wrappers::ReceiverStream<Result<HostRosterEvent, Status>>;
 
     async fn list_eligible_daemons(
         &self,
@@ -299,6 +305,41 @@ impl HostService for HostServiceImpl {
     ) -> Result<Response<HostLifecycleOpResponse>, Status> {
         self.stop_host_impl(request).await
     }
+
+    async fn list_host_roster(
+        &self,
+        request: Request<ListHostRosterRequest>,
+    ) -> Result<Response<ListHostRosterResponse>, Status> {
+        self.list_host_roster_impl(request).await
+    }
+
+    async fn watch_host_roster(
+        &self,
+        request: Request<WatchHostRosterRequest>,
+    ) -> Result<Response<Self::WatchHostRosterStream>, Status> {
+        self.watch_host_roster_impl(request).await
+    }
+
+    async fn add_roster_host(
+        &self,
+        request: Request<AddRosterHostRequest>,
+    ) -> Result<Response<AddRosterHostResponse>, Status> {
+        self.add_roster_host_impl(request).await
+    }
+
+    async fn remove_roster_host(
+        &self,
+        request: Request<RemoveRosterHostRequest>,
+    ) -> Result<Response<RemoveRosterHostResponse>, Status> {
+        self.remove_roster_host_impl(request).await
+    }
+
+    async fn get_host_disk(
+        &self,
+        request: Request<GetHostDiskRequest>,
+    ) -> Result<Response<GetHostDiskResponse>, Status> {
+        self.get_host_disk_impl(request).await
+    }
 }
 
 mod stats_stream;
@@ -317,4 +358,6 @@ mod coder_derived_hosts;
 mod derived_host_resolution;
 
 mod host_lifecycle;
+
+mod host_roster;
 pub use derived_host_resolution::{DerivedHostResolutionError, ResolvedDerivedHost};
