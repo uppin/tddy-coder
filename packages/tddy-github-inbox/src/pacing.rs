@@ -96,7 +96,9 @@ impl Pacing {
     /// the first watch anchored it, and again after every poll, paused while the quota is below
     /// the floor.
     pub(crate) fn stacks_due(&self, now_ms: u64) -> bool {
-        self.stacks_due_at.is_some_and(|due_at| now_ms >= due_at) && !self.paused_at(now_ms)
+        self.stacks_due_at
+            .is_some_and(|due_at| now_ms >= due_at)
+            && !self.paused_at(now_ms)
     }
 
     /// The first watch on a stack anchors the cadence one [`STACK_POLL_INTERVAL_MS`] out from
