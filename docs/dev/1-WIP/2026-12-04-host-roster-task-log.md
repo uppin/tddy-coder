@@ -5,6 +5,7 @@
 **Type**: Feature
 **Complexity**: 4 — three crates (tddy-task, tddy-service proto, tddy-daemon-sandbox), proto contract change, file persistence through the tddy-fs port, concurrent append/follow
 **Streak**: `#host-roster` 1/10 — `feature/host-roster/task-log`
+**PR**: [#1120](https://github.com/uppin/tddy-coder/pull/1120) (draft)
 
 ## Initial Discovery
 
@@ -210,6 +211,9 @@ than `KEPT_TASK_TTL` and turns a non-terminal status into `Failed{DAEMON_RESTART
   the cap and the 5 min TTL — they use `KEPT_TASK_TTL`); `Cargo.toml` + `regex = "1"`.
 - **tddy-service**: `proto/tasks.proto` as above.
 - **tddy-daemon-sandbox**: `task_service.rs` — filters, info fields, `from_offset`, two RPCs.
+- **Existing tests** (mechanical, for the new proto fields): `..Default::default()` on 11
+  `ListTasksRequest` / `WatchTaskRequest` literals in `tddy-daemon-sandbox/tests/action_{service,sandbox}_acceptance.rs`
+  and `tddy-session-lifecycle/tests/task_service_acceptance.rs`.
 - **tddy-daemon**: the shared registry gets `with_store(TaskStore::new(fs, data_dir/tasks))` and
   `restore_kept()` at runtime mount.
 
@@ -224,7 +228,8 @@ than `KEPT_TASK_TTL` and turns a non-terminal status into `Failed{DAEMON_RESTART
 
 ## Testing Plan
 
-Integration tests in `tddy-task/tests/` with a stub POSIX shell script for `LoggedProcess` (the
+Integration tests in `tddy-task/tests/` (they also pin the unit-level edges — tail, offset paging,
+grep windows, the cap — so no separate `#[cfg(test)]` module was written in the red step) with a stub POSIX shell script for `LoggedProcess` (the
 macOS first-exec warm-up applies — no timing asserts) and `MemFs`/tempdir for the store; the handler
 tested in-process against a real `TaskRegistry` (no transport). Unit tests for paging edges and grep
 windows inside `task_log.rs`.
@@ -256,6 +261,11 @@ windows inside `task_log.rs`.
 
 _(populated during development)_
 
+**Red-step baseline (2026-12-04):** `./dev cargo clippy -p tddy-task -p tddy-service -p tddy-daemon-sandbox --all-targets --no-deps -- -D warnings`
+is clean. Without `--no-deps` it stops on a pre-existing `unused import: tddy_fs::Fs` in
+`tddy-session-activity/src/session_deletion.rs:10` (on master, not this node's). Red: the 20 acceptance tests
+fail at `TODO(task-log)` (`registry.rs` `with_store`/`spawn_with`, `task_log.rs` `append`).
+
 ## Decisions & Trade-offs
 
 - **Line offsets, not byte offsets**: paging and grep are line-oriented; a line is the unit both the
@@ -284,10 +294,10 @@ _(populated during development)_
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` for items this change touches (Step 2b)
 - [x] Create/update PRD documentation
 - [x] Create changeset (this document)
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
-- [ ] USER REVIEW — acceptance tests
-- [ ] TDD Red — write failing unit/integration tests
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
+- [x] USER REVIEW — acceptance tests
+- [x] TDD Red — write failing unit/integration tests
 - [ ] TDD Green — implement with quality code
 - [ ] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete

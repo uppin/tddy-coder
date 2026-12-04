@@ -8,7 +8,45 @@ use bytes::Bytes;
 use tokio::sync::{broadcast, mpsc, watch};
 use tokio_util::sync::CancellationToken;
 
+use crate::task_log::TaskLog;
 use crate::terminal_capture::TerminalCapture;
+
+/// The label naming the host a task acts on (a host id such as `<parent>/coder/<account>/<owner>/<ws>`).
+pub const LABEL_HOST: &str = "host";
+
+/// Free-form labels a task carries; [`LABEL_HOST`] is the well-known one.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct TaskLabels(pub std::collections::BTreeMap<String, String>);
+
+impl TaskLabels {
+    /// The value of `key`, if set.
+    pub fn get(&self, key: &str) -> Option<&str> {
+        self.0.get(key).map(String::as_str)
+    }
+}
+
+/// How long a task is kept once it has finished.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Retention {
+    /// The registry's default: evicted 5 minutes after it ends, or past the 200-task cap.
+    #[default]
+    Default,
+    /// Kept 24 h outside the cap, written to the registry's store and restored at the next start.
+    Kept,
+}
+
+/// What a task is spawned with.
+#[derive(Clone, Default)]
+pub struct TaskSpec {
+    pub kind: String,
+    /// The session that owns the task; empty for daemon-internal tasks.
+    pub session_id: String,
+    pub labels: TaskLabels,
+    pub retention: Retention,
+    pub channels: Vec<Arc<TaskChannel>>,
+    /// Give the task a line log (exposed as channel `"log"`).
+    pub with_log: bool,
+}
 
 /// Unique identifier for a task, formatted as a UUIDv7 string.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -286,6 +324,10 @@ pub struct TaskHandle {
     pub pid_slot: Arc<Mutex<Vec<u32>>>,
     /// Terminal result payload (e.g. serialised `ToolOutcome.result_json`).
     pub result_json: Arc<Mutex<Option<String>>>,
+    labels: TaskLabels,
+    retention: Retention,
+    log: Option<Arc<TaskLog>>,
+    finished_unix_ms: Arc<Mutex<Option<u64>>>,
 }
 
 impl TaskHandle {
@@ -311,8 +353,32 @@ impl TaskHandle {
             cancel: CancellationToken::new(),
             pid_slot: Arc::new(Mutex::new(Vec::new())),
             result_json: Arc::new(Mutex::new(None)),
+            labels: TaskLabels::default(),
+            retention: Retention::Default,
+            log: None,
+            finished_unix_ms: Arc::new(Mutex::new(None)),
         });
         (handle, status_rx)
+    }
+
+    /// The labels the task was spawned with.
+    pub fn labels(&self) -> &TaskLabels {
+        &self.labels
+    }
+
+    /// How long the task is kept once it has finished.
+    pub fn retention(&self) -> Retention {
+        self.retention
+    }
+
+    /// The task's line log, when it was spawned with one.
+    pub fn log(&self) -> Option<Arc<TaskLog>> {
+        self.log.clone()
+    }
+
+    /// When the task reached its terminal status.
+    pub fn finished_unix_ms(&self) -> Option<u64> {
+        *self.finished_unix_ms.lock().unwrap()
     }
 
     /// Current status snapshot.
@@ -407,6 +473,11 @@ impl TaskContext {
     /// Task identifier for this execution context.
     pub fn task_id(&self) -> TaskId {
         self.handle.id.clone()
+    }
+
+    /// The task's line log, when it was spawned with one.
+    pub fn log(&self) -> Option<Arc<TaskLog>> {
+        self.handle.log()
     }
 }
 
