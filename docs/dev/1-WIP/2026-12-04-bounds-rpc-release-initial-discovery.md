@@ -1,4 +1,4 @@
-# Initial discovery — an abandoned RPC call or a closed connection releases everything it held (`#bounds` 9/14)
+# Initial discovery — an abandoned RPC call or a closed connection releases everything it held (`#bounds` 8/13)
 
 Companion of [2026-12-04-bounds-rpc-release.md](./2026-12-04-bounds-rpc-release.md). Exploration 1 is the streak's whole-work discovery, copied in
 full on 2026-12-04; later sections are this node's own follow-up.
@@ -13,14 +13,14 @@ Verdicts per gap of `desktop-memory-log-analysis.md` (2026-12-04), confirmed in 
 
 | Gap | Verdict | Node |
 |---|---|---|
-| LiveKit send/retry backlog | PARTLY: response queue bounded (256); unbounded process-wide roster outbox; publishers on ended connections retry 30×500 ms per frame; handler forwards outlive connections; `Room::close()` never called; reassemblers unbounded; client pending maps never evicted; SDK leaks a session per failed join (fixed upstream in 0.12.2, PR #1745) | n2, n9, n11, n12 |
-| Room-snapshot listeners | REFUTED as a leak; bursts = `MissedTickBehavior::Burst` on the 500 ms tick + runtime-worker stalls (`CodebaseConnectionWatcher::offer`, snapshot fsync) | n5 |
-| Coder retry storms | CONFIRMED: no failure classification; transcript follower polls `coder ssh` every 500 ms, no backoff; others back off but never give up | n10 (+ breaker/reset taken out: waits for #host-roster) |
-| Git snapshots in `homes/` | CONFIRMED: 5 failing git commands per 2 s tick forever on a present-but-not-repo checkout | n4 |
-| ListSessions polling | CONFIRMED: 2 s `setInterval`, no hidden pause, no in-flight guard, peer fan-out per poll | n7 |
-| ReportAgentActivity | REFUTED as polling (2 per tool call); real cost = full bodies stored + whole JSONL re-read every 2 s | n3 |
-| QueryBranch pool | CONFIRMED: 4 permits, parallel per-branch calls, refusals reset web backoff, degraded legs answer `Default` | n1 (visibility), n6 |
-| Oversized activity | CONFIRMED: 8 KiB broadcast limit, full bodies, drop → `SequenceGap` → full reconcile | n3 |
+| LiveKit send/retry backlog | PARTLY: response queue bounded (256); unbounded process-wide roster outbox; publishers on ended connections retry 30×500 ms per frame; handler forwards outlive connections; `Room::close()` never called; reassemblers unbounded; client pending maps never evicted; SDK leaks a session per failed join (fixed upstream in 0.12.2, PR #1745) | n8, n10, n11 |
+| Room-snapshot listeners | REFUTED as a leak; bursts = `MissedTickBehavior::Burst` on the 500 ms tick + runtime-worker stalls (`CodebaseConnectionWatcher::offer`, snapshot fsync) | n4 |
+| Coder retry storms | CONFIRMED: no failure classification; transcript follower polls `coder ssh` every 500 ms, no backoff; others back off but never give up | n9 (+ breaker/reset taken out: waits for #host-roster) |
+| Git snapshots in `homes/` | CONFIRMED: 5 failing git commands per 2 s tick forever on a present-but-not-repo checkout | n3 |
+| ListSessions polling | CONFIRMED: 2 s `setInterval`, no hidden pause, no in-flight guard, peer fan-out per poll | n6 |
+| ReportAgentActivity | REFUTED as polling (2 per tool call); real cost = full bodies stored + whole JSONL re-read every 2 s | n2 |
+| QueryBranch pool | CONFIRMED: 4 permits, parallel per-branch calls, refusals reset web backoff, degraded legs answer `Default` | n1 (visibility), n5 |
+| Oversized activity | CONFIRMED: 8 KiB broadcast limit, full bodies, drop → `SequenceGap` → full reconcile | n2 |
 
 Cross-cutting: no metric for memory/threads/queues/reconnects anywhere; `process_open_fds` is 0 on macOS;
 Desktop has no registry and counts no RPC; SQLite (`rusqlite 0.32` bundled) and `sysinfo 0.33` are already
@@ -31,6 +31,8 @@ Operator decisions (2026-12-04): `tddy-limits` registry crate; store 60 s / 7 da
 0.7.47 → 0.12.2 as a node in the stack below the LiveKit fixes; new `WatchSessions` stream with the
 daemon watching peers once; Coder breaker reset waits for `#host-roster`; QueryBranch pacing only (no
 batching); metrics tools offered to orchestrators only.
+
+**Revised 2026-12-04 (pass 2):** n2 livekit-upgrade (#1133) was dropped — the failed-join leak could not be reproduced on livekit 0.7.47 (tasks, threads, fds, server participants and signalling sockets flat; RSS over failed joins too noisy for a red test; forced reconnects with timed-out `set_metadata` flat). Findings are recorded in `docs/dev/todo/2026-11-13-livekit-failed-join-leaks-its-session.md` by the publisher node (n10, #1142). The streak is 13 nodes; labels after n1 moved down by one.
 
 ## Exploration 0 — starting facts
 
