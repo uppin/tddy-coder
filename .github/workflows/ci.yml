@@ -232,7 +232,10 @@ jobs:
   rust-test-shard:
     name: Rust tests shard ${{ matrix.shard }}/${{ strategy.job-total }}
     runs-on: ubuntu-latest
-    needs: rust-build
+    # `gate` is in needs because the job reads its profile output: referencing `needs.gate` without
+    # declaring it evaluates to the empty string, and the fixture binaries would be installed into
+    # `target/` instead of `target/<profile>`.
+    needs: [gate, rust-build]
     env:
       PROFILE: ${{ needs.gate.outputs.profile }}
     strategy:
@@ -389,7 +392,8 @@ jobs:
   rust-e2e-shard:
     name: Rust e2e shard ${{ matrix.shard }}/${{ strategy.job-total }}
     runs-on: ubuntu-latest
-    needs: [rust-build, rust-test-build]
+    # `gate` is in needs because the job reads its profile output (see rust-test-shard).
+    needs: [gate, rust-build, rust-test-build]
     strategy:
       fail-fast: false # a red shard must not hide the others' results
       matrix:

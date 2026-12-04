@@ -16,7 +16,7 @@ import { join } from "node:path";
  */
 
 type Step = { name?: string; uses?: string; run?: string; if?: string; with?: Record<string, unknown>; env?: Record<string, string> };
-type Job = { name?: string; if?: string; env?: Record<string, string>; strategy?: { matrix?: Record<string, unknown> }; steps?: Step[] };
+type Job = { name?: string; if?: string; needs?: string | string[]; env?: Record<string, string>; strategy?: { matrix?: Record<string, unknown> }; steps?: Step[] };
 type Workflow = { on: Record<string, unknown>; jobs: Record<string, Job> };
 
 const WORKFLOWS = join(import.meta.dir, "..", ".github", "workflows");
@@ -74,6 +74,27 @@ describe("master CI builds and tests release", () => {
 
     // Then
     expect(rustJobs().length).toBeGreaterThan(0);
+    expect(blind).toEqual([]);
+  });
+
+  test("every job that reads the gate's profile waits on the gate", () => {
+    // Given — a `needs.gate` reference in a job that does not declare gate in needs evaluates to
+    // the EMPTY string, not an error: the fixture binaries land in `target/` and every suite that
+    // execs one fails. (First seen live: `Rust e2e shard`, whose needs listed only the build jobs.)
+    const files = ["build-gate.yml", "ci.yml", "web.yml"];
+
+    // When
+    const blind = files.flatMap((file) =>
+      Object.entries(workflow(file).jobs)
+        .filter(([id, job]) => id !== "gate" && JSON.stringify(job).includes(PROFILE))
+        .filter(([, job]) => {
+          const needs = job.needs === undefined ? [] : Array.isArray(job.needs) ? job.needs : [job.needs];
+          return !needs.includes("gate");
+        })
+        .map(([id]) => `${file}:${id}`),
+    );
+
+    // Then
     expect(blind).toEqual([]);
   });
 
