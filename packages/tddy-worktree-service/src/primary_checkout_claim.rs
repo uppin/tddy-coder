@@ -199,8 +199,13 @@ mod tests {
         let sessions = TheSessions(vec![a_claim("stopped-holder", dir.path())]);
 
         // When
-        let holder =
-            primary_checkout_holder(&tddy_fs::DiskFs, &projects, &LiveSessions::none(), &sessions, dir.path());
+        let holder = primary_checkout_holder(
+            &tddy_fs::DiskFs,
+            &projects,
+            &LiveSessions::none(),
+            &sessions,
+            dir.path(),
+        );
 
         // Then
         assert_eq!(holder, None);

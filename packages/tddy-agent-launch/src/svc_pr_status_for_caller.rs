@@ -432,6 +432,7 @@ impl LaunchSessions {
 /// or — when the start works on a selected branch on this host — the existing worktree the cut
 /// reuses, which for the branch a primary checkout is on is the checkout itself. `None` for a
 /// start that works somewhere else.
+#[allow(clippy::too_many_arguments)] // one value per field the request names; a struct would name them twice
 fn the_primary_checkout_of(
     fs: &dyn tddy_fs::Fs,
     tddy_data_dir: &Path,
