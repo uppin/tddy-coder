@@ -1,0 +1,168 @@
+//! The orchestrator's view of the daemon's recorded metrics (`tddy-metrics-store`): which series
+//! were recorded, and one series' points over a range. Offered to orchestrator (project-home)
+//! sessions only, so an orchestrator diagnosing the next resource incident can read a week of
+//! history without shell access to the host.
+
+use std::collections::BTreeMap;
+use std::time::{Duration, SystemTime};
+
+use async_trait::async_trait;
+use serde_json::{json, Value};
+use tddy_worktree_service::session_target::HomeCaller;
+
+use crate::catalog::ToolDef;
+use crate::project_home_tools::{tool_def, ProjectHomePort};
+use crate::ToolOutcome;
+
+pub const LIST_METRIC_SERIES: &str = "ListMetricSeries";
+pub const QUERY_METRIC: &str = "QueryMetric";
+
+pub const METRICS_TOOL_NAMES: [&str; 2] = [LIST_METRIC_SERIES, QUERY_METRIC];
+
+/// What a host that records no metrics answers.
+pub const NO_METRICS: &str = "this host records no metrics (metrics_store is disabled)";
+
+/// The most points one `QueryMetric` answer carries; past it the answer says it was truncated.
+pub const MAX_POINTS: usize = 1_000;
+
+/// How far back a listing looks when no `from` is given.
+pub const DEFAULT_LOOKBACK: Duration = Duration::from_secs(24 * 3600);
+
+pub fn is_metrics_tool(name: &str) -> bool {
+    METRICS_TOOL_NAMES.contains(&name)
+}
+
+/// How a stepped query folds one step's points.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MetricAggregate {
+    Avg,
+    Min,
+    Max,
+    Last,
+    Rate,
+}
+
+/// `ListMetricSeries`, parsed.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SeriesListing {
+    pub from: SystemTime,
+    pub to: SystemTime,
+    pub prefix: Option<String>,
+}
+
+/// `QueryMetric`, parsed.
+#[derive(Debug, Clone, PartialEq)]
+pub struct MetricQuery {
+    pub series: String,
+    pub labels: BTreeMap<String, String>,
+    pub from: SystemTime,
+    pub to: SystemTime,
+    pub step: Option<Duration>,
+    pub aggregate: MetricAggregate,
+    pub max_points: usize,
+}
+
+fn time_description() -> &'static str {
+    "RFC 3339 (2026-12-04T09:00:00Z) or relative to now: -30m, -2h, -1d"
+}
+
+pub fn metrics_tool_defs() -> Vec<ToolDef> {
+    vec![
+        tool_def(
+            LIST_METRIC_SERIES,
+            "List the metric series this host recorded in a range (default: the last 24 hours): each with its labels, kind (gauge or counter), unit and first and last sample time. Process memory, descriptors, threads, tasks, disk, every bounded queue and pool (tddy_limit_*), LiveKit reconnects and RPC rates.",
+            json!({
+                "type": "object",
+                "properties": {
+                    "from": { "type": "string", "description": time_description() },
+                    "to": { "type": "string", "description": time_description() },
+                    "prefix": { "type": "string", "description": "Only series whose name starts with this." }
+                }
+            }),
+        ),
+        tool_def(
+            QUERY_METRIC,
+            "One series' points over a range, oldest first, at most 1000 (the answer says when it was truncated — widen step_secs). With step_secs the points are aggregated per step: avg (default), min, max, last, or rate (per-second increase, counters only).",
+            json!({
+                "type": "object",
+                "properties": {
+                    "series": { "type": "string", "description": "A name ListMetricSeries returned." },
+                    "labels": { "type": "object", "additionalProperties": { "type": "string" }, "description": "The series' labels, exactly." },
+                    "from": { "type": "string", "description": time_description() },
+                    "to": { "type": "string", "description": time_description() },
+                    "step_secs": { "type": "integer", "minimum": 1 },
+                    "aggregate": { "type": "string", "enum": ["avg", "min", "max", "last", "rate"] }
+                },
+                "required": ["series", "from"]
+            }),
+        ),
+    ]
+}
+
+/// What the daemon behind the tools does.
+#[async_trait]
+pub trait MetricsToolPort: ProjectHomePort {
+    async fn list_metric_series(
+        &self,
+        home: &HomeCaller,
+        listing: SeriesListing,
+    ) -> Result<Value, String> {
+        let _ = (home, listing);
+        Err(NO_METRICS.to_string())
+    }
+
+    async fn query_metric(&self, home: &HomeCaller, query: MetricQuery) -> Result<Value, String> {
+        let _ = (home, query);
+        Err(NO_METRICS.to_string())
+    }
+}
+
+/// Run a metrics tool, reading relative times against `now`.
+pub async fn execute_metrics_tool(
+    port: &dyn MetricsToolPort,
+    home: &HomeCaller,
+    tool_name: &str,
+    args_json: &str,
+    now: SystemTime,
+) -> ToolOutcome {
+    match answer(port, home, tool_name, args_json, now).await {
+        Ok(value) => ToolOutcome::ok(value.to_string()),
+        Err(message) => ToolOutcome::err(format!("{tool_name}: {message}")),
+    }
+}
+
+async fn answer(
+    port: &dyn MetricsToolPort,
+    home: &HomeCaller,
+    tool_name: &str,
+    args_json: &str,
+    now: SystemTime,
+) -> Result<Value, String> {
+    // TODO(metrics-tools): implement — parse `from`/`to` (RFC 3339 or relative), `prefix`, `series`,
+    // `labels`, `step_secs`, `aggregate`; refuse bad arguments naming them.
+    let _ = args_json;
+    let last_day = SeriesListing {
+        from: now - DEFAULT_LOOKBACK,
+        to: now,
+        prefix: None,
+    };
+    match tool_name {
+        LIST_METRIC_SERIES => port.list_metric_series(home, last_day).await,
+        QUERY_METRIC => {
+            port.query_metric(
+                home,
+                MetricQuery {
+                    series: String::new(),
+                    labels: BTreeMap::new(),
+                    from: last_day.from,
+                    to: now,
+                    step: None,
+                    aggregate: MetricAggregate::Avg,
+                    max_points: MAX_POINTS,
+                },
+            )
+            .await
+        }
+        _ => Err(format!("unknown metrics tool: {tool_name}")),
+    }
+}

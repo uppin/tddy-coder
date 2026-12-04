@@ -195,6 +195,8 @@ mod tests {
                 "ListAutomations",
                 "UpdateAutomation",
                 "DeleteAutomation",
+                "ListMetricSeries",
+                "QueryMetric",
                 "SendSessionMessage",
                 "ResumeSession",
                 "SetSessionMark",

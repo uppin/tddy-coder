@@ -137,6 +137,8 @@ mod tests {
                 "mcp__tddy-tools__ListAutomations",
                 "mcp__tddy-tools__UpdateAutomation",
                 "mcp__tddy-tools__DeleteAutomation",
+                "mcp__tddy-tools__ListMetricSeries",
+                "mcp__tddy-tools__QueryMetric",
                 "mcp__tddy-tools__SendSessionMessage",
                 "mcp__tddy-tools__ResumeSession",
                 "mcp__tddy-tools__SetSessionMark",

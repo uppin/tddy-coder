@@ -5,6 +5,7 @@ use crate::automation_tools::{
 use crate::base_freshness_tools::base_freshness_tool_defs;
 use crate::catalog::{tool_catalog, ToolDef};
 use crate::lsp_root_tools::{lsp_root_tool_defs, orchestrator_lsp_tool_defs};
+use crate::metrics_tools::{metrics_tool_defs, LIST_METRIC_SERIES, QUERY_METRIC};
 use crate::path_access_tools::request_path_access_tool_def;
 use crate::project_home_answer_tools::{
     project_home_answer_tool_defs, ANSWER_SESSION_PERMISSION, ANSWER_SESSION_QUESTION,
@@ -101,6 +102,8 @@ pub fn is_project_home_tool(name: &str) -> bool {
             | LIST_AUTOMATIONS
             | UPDATE_AUTOMATION
             | DELETE_AUTOMATION
+            | LIST_METRIC_SERIES
+            | QUERY_METRIC
     )
 }
 
@@ -283,6 +286,7 @@ pub(crate) fn project_home_tool_defs_with(start_schema: Value) -> Vec<ToolDef> {
     defs.extend(project_home_watch_tool_defs());
     defs.extend(project_home_watch_stream_tool_defs());
     defs.extend(automation_tool_defs());
+    defs.extend(metrics_tool_defs());
     defs.extend(project_home_turn_tool_defs());
     defs.extend(project_home_lifecycle_tool_defs());
     defs.extend(terminate_session_tool_def());

@@ -28,7 +28,10 @@ pub(crate) struct BlockingLane<T> {
     in_flight: Arc<Mutex<HashMap<String, watch::Receiver<Shared<T>>>>>,
     /// The visible limit of the permit set this lane draws on (shared by lanes sharing permits):
     /// permits in use as depth, refusals as rejections.
-    #[expect(dead_code, reason = "TODO(limits): fed by `join_or_start` once implemented")]
+    #[expect(
+        dead_code,
+        reason = "TODO(limits): fed by `join_or_start` once implemented"
+    )]
     limit: LimitHandle,
 }
 
