@@ -87,7 +87,11 @@ pub fn rpc_service_for(
 ) -> Arc<dyn tddy_rpc::RpcService> {
     let multi = MultiRpcService::new(entries);
     match metrics {
-        Some(metrics) => Arc::new(tddy_rpc::InstrumentedRpcService::new(multi, metrics)),
+        Some(metrics) => Arc::new(tddy_rpc::InstrumentedRpcService::new(
+            multi,
+            metrics,
+            tddy_metrics::listeners::WEB,
+        )),
         None => Arc::new(multi),
     }
 }

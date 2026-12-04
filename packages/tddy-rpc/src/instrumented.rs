@@ -20,12 +20,18 @@ use crate::status::Status;
 pub struct InstrumentedRpcService<S> {
     inner: S,
     metrics: Arc<DaemonMetrics>,
+    listener: &'static str,
 }
 
 impl<S> InstrumentedRpcService<S> {
-    /// Dispatch to `inner`, recording every call on `metrics`.
-    pub fn new(inner: S, metrics: Arc<DaemonMetrics>) -> Self {
-        Self { inner, metrics }
+    /// Dispatch to `inner`, recording every call on `metrics` under `listener`
+    /// ([`tddy_metrics::listeners`]).
+    pub fn new(inner: S, metrics: Arc<DaemonMetrics>, listener: &'static str) -> Self {
+        Self {
+            inner,
+            metrics,
+            listener,
+        }
     }
 
     /// The wrapped service, for the layers (reflection, tests) that name it directly.
@@ -38,6 +44,7 @@ impl<S> InstrumentedRpcService<S> {
             &RpcCall {
                 service,
                 method,
+                listener: self.listener,
                 code,
             },
             started.elapsed(),
@@ -140,7 +147,8 @@ mod instrumented_rpc_service_acceptance {
             name: "session.SessionService",
             service: Arc::new(OkService),
         }]);
-        let svc = InstrumentedRpcService::new(multi, Arc::clone(&metrics));
+        let svc =
+            InstrumentedRpcService::new(multi, Arc::clone(&metrics), tddy_metrics::listeners::WEB);
         (svc, metrics)
     }
 
