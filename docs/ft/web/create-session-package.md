@@ -45,6 +45,71 @@ shown while a start clones over SSH.
 - A start the daemon refuses shows its reason as plain text — announced as an alert, its line
   breaks kept, without the RPC code prefix — so a multi-line refusal (the target key check names
   the target, the key and the fixes) reads as it was written.
+- The form accepts `initialValues`: what NewSessionModal's **More options** hands over
+  (`SessionMainPaneCreateInitialValues`). Opened any other way, the form is unchanged.
+
+## New session modal
+
+The project header's **"+"** opens **NewSessionModal** (`packages/tddy-session-create-web/src/`),
+a dialog mounted over the drawer, that starts any of four kinds of session from one prompt box:
+
+| Kind | What it starts | Placement |
+|---|---|---|
+| **Coding** | A coding-agent CLI session with any served agent, model and provider | A new branch of the project, on a daemon or a target |
+| **Orchestrator** | An orchestrator (`session_role: orchestrator`) | Its own read-only home checkout, as before |
+| **Main checkout** | A coding-agent CLI session, **writable** | The project's primary checkout, held by one live session at a time |
+| **Shell** | A `workspace` session (no agent), with a Bash or tmux tab open | The home directory, a new worktree or an existing worktree, on a daemon or a target |
+
+- **Dialog.** `role="dialog"`, `aria-modal`, a "New session" heading, a **Close** button; Escape
+  and the backdrop close it. The screen returns to the route the modal opened over. A started
+  session is selected as a created session is; a Shell start whose tab failed to open still hands
+  the session over, with the reason as a notice on the pane.
+- **Kind picker** (`new-session-modal-kind-<kind>`), Coding · Orchestrator · Main checkout · Shell,
+  preselects the kind last started from the modal in this browser (`localStorage`, key
+  `tddy.newSessionModal.kind`, read and written through a try/catch-guarded
+  `readLastUsedKind`/`rememberLastUsedKind`); on first use, or when storage is unreadable, it
+  preselects **Orchestrator**. A kind the chosen host cannot serve is disabled with the reason on
+  its button — no served agent declares `project_home_main`, the project has no primary checkout on
+  this host, or the host is a target.
+- **Shared controls.** The prompt box, attachments and host sit above the kind's own fields. The
+  prompt box is the first prompt for an agent kind; Shell has none. Enter, or **Start**, starts the
+  session; a refusal is shown under the box (`new-session-modal-error`) with the daemon's reason,
+  and every value is kept.
+- **Coding** (`NewSessionModalCodingFields`): every served coding-agent CLI as the agent
+  (`new-session-modal-agent-select`), a roster-filtered **model**, the agent's **effort** levels,
+  a **provider** account, daemons and derived hosts as the host, an optional **branch name**
+  (`new-session-modal-branch-input`; blank means the daemon generates one), attachments, and
+  **More options**. The start always sends `new_branch_from_base` from the project's default base.
+- **Orchestrator:** only the agents that declare `project_home_main` are offered; any other served
+  agent is listed disabled with its reason ("cannot be held read-only",
+  `new-session-modal-agent-reason-<sessionType>`). Model, effort and provider pre-fill from the
+  project's saved orchestrator defaults for the chosen host; a change made here is for this start
+  only. Host offers daemons only, because an orchestrator refuses a target. The request is
+  `buildOrchestratorComposerRequest` plus the chosen agent's session type.
+- **Main checkout:** agent, model, effort and provider as Coding; daemons only, since the primary
+  checkout lives on a daemon. The start sends `repo_path` set to the project's `main_repo_path` on
+  that host plus the project, and no branch fields. When another live agent session holds the
+  checkout, the daemon's refusal names that session.
+- **Shell** (`NewSessionModalShellFields`): daemons and derived hosts; a **directory** —
+  **Home directory** (the default), **New worktree** (optional branch name) or **Existing
+  worktree** (from `ListWorktreesForProject`, daemon-only); a **terminal** — **Bash** or **tmux**
+  (a new tmux session, optional name). It starts a `workspace` session, then opens the terminal tab
+  on it: kind `""` or `tmux-new`, with wrappers `[target]` on a derived host.
+- **Model roster** (`modelRoster.ts`): the modal alone applies the harness ↔ model pairing —
+  see [Models and agents](models-and-agents.md#the-modals-roster). The daemon serves and accepts
+  any model; the roster is the modal's alone by decision
+  (see the daemon-side roster TODO in `docs/dev/todo/`).
+- **More options** (Coding only, `new-session-modal-more-options`) opens `/sessions/new`
+  pre-filled with the modal's Coding values (`moreOptionsValues`): session type, project, host,
+  model, effort, prompt, `new_branch_from_base` and the branch name. Attachments are not carried
+  over, and the link says so.
+
+Implementation: `NewSessionModal.tsx`, `NewSessionModalKindPicker.tsx`,
+`NewSessionModalCodingFields.tsx`, `NewSessionModalShellFields.tsx`,
+`NewSessionModalAgentField.tsx`, `modelRoster.ts`, `newSessionModalRequest.ts` (one request
+builder per kind, plus `shellTerminalRequest` and `moreOptionsValues`),
+`useNewSessionModalStart.ts` (the start and the Shell tab), `useNewSessionModalCatalog.ts`,
+`lastUsedKind.ts`.
 
 ## Acceptance criteria
 
@@ -66,5 +131,21 @@ shown while a start clones over SSH.
       (`CreateSessionForwardAgentAcceptance`).
 - [x] A refused start shows the daemon's reason without the RPC code prefix, announced as an alert
       (`CreateSessionForwardAgentAcceptance`).
+- [x] "+" opens NewSessionModal as a dialog with the last-used kind preselected (Orchestrator on
+      first use); Close and Escape return to the drawer (`NewSessionModalAcceptance`).
+- [x] Coding starts a CLI session with the chosen agent, model, effort, provider, host or target,
+      branch name and attachments (`NewSessionModalKindsAcceptance`).
+- [x] Orchestrator offers only `project_home_main` agents, lists the others disabled with a reason,
+      and pre-fills saved defaults for the host (`NewSessionModalKindsAcceptance`).
+- [x] Main checkout starts a writable session on the project's primary checkout, and shows the
+      daemon's claim refusal naming the holder (`NewSessionModalKindsAcceptance`).
+- [x] Shell starts a workspace session in the home directory, a new worktree or an existing
+      worktree (on a daemon) or on a target, then opens a Bash or tmux tab on it
+      (`NewSessionModalShellAcceptance`).
+- [x] The modal offers Claude models only to claude-cli, `gpt-*` only to codex-cli, and `glm-*`
+      plus `glm-5p3-flash` only to cursor-cli; Composer appears only after **Use Composer** is
+      ticked; unrostered harnesses keep their served models (`NewSessionModalRosterAcceptance`).
+- [x] More options opens `/sessions/new` pre-filled with the Coding values
+      (`SessionMainPaneCreateInitialValues`).
 
 Technical reference: [packages/tddy-session-create-web/docs/README.md](../../../packages/tddy-session-create-web/docs/README.md).

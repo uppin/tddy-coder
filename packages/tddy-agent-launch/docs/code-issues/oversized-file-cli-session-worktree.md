@@ -15,6 +15,7 @@
 |---|---|---|
 | 2026-11-30 | 544 | first detection. Was 547 on `master`; `fix/remote-clone-deadline` shrank it by 3 (the remote setup budget lives in `tddy-git`), so it was not grown here |
 | 2026-11-30 | 576 | `fix/remote-call-visibility-and-cleanup` grew it by 32: `ProgressCalls::started`/`output` (changeset step 6), the ≈30 the changeset planned and recorded as ⚠ DURING — a deferral, the engine-only moves being out of a bug fix's scope. The dependent PR #1083 also touches this file, so the split is deferred to a follow-up branch after the stack lands |
+| 2026-12-04 | 576 → 576 | touched by #1106 (n34) and **unchanged by it**: `remote_worktree_through` became `pub(crate)` so `workspace_placement.rs` reuses the remote cut instead of copying it; one line changed in place. Production lines counted to the first `#[cfg(test)]` on the merge-base and HEAD. Still open — the split (seam A) remains deferred |
 
 ## What would close it — candidate seams (not proven)
 

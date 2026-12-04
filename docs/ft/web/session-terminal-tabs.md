@@ -119,6 +119,12 @@ styled like the inspector tab strip (`InspectorTabs`).
     section lists the **target's** tmux sessions, attach and **New tmux session…** open with
     `wrappers: [target]`, and **<agent> in tmux** with `wrappers: [target, tmux]`
     (see [Terminal sessions § tmux terminals](../daemon/terminal-sessions.md#tmux-terminals)).
+- **A Shell start opens its tab itself** ([Create-session package § New session
+  modal](create-session-package.md#new-session-modal)): the New session modal's Shell kind starts a
+  `workspace` session and then calls `StartTerminalSession` on it — kind `""` (the login shell) for
+  **Bash**, or `tmux-new` with the typed name for **tmux** — wrapped in the session's target when
+  the start ran on a derived host. The two calls are not atomic: a tab that fails to open keeps the
+  session, and the reason shows on the pane as a notice; the operator can open a tab from the menu.
 - **Keep-alive**: the active tab's terminal is visible; the others are `display:none` but stay
   mounted and subscribed to their output stream, so switching back is instant and background
   terminals keep receiving bytes.

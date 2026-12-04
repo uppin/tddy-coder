@@ -145,6 +145,26 @@ unreachable daemon costs one error row rather than the page. "Not connected", "l
 and "genuinely empty" are four distinct states, never one blank panel. Models belonging to a provider
 whose last enumeration failed are marked stale, so a stale catalog is not read as current.
 
+## The new-session modal's roster
+
+Every session start pairs one agent harness with one model family, and the pairing is fixed
+(AGENTS.md § *Agents and models*: Claude Code runs only Claude models, Codex only GPT models,
+Cursor only GLM, Composer only when chosen explicitly). The **New session modal**
+([Create-session package](create-session-package.md#new-session-modal)) is the start surface that
+applies the rule: its `modelRoster.ts` offers, from what an agent serves —
+
+- `claude-cli`: the served models that are Claude models (`claude-*`, or `opus`, `sonnet`, `haiku`,
+  `fable`);
+- `codex-cli`: the served `gpt-*` models;
+- `cursor-cli`: the served `glm-*` models and **always** `glm-5p3-flash` — its default, offered
+  whether or not `agent --list-models` lists it — and `composer-*` only after the **Use Composer**
+  checkbox is ticked, which is unchecked on every open;
+- a harness the roster does not name (muse, opencode, warp, oz): every model it serves, unfiltered.
+
+The roster lives in the modal alone: the daemon serves and accepts any model on any harness, and
+every other start surface — the New-session form, the work-queue Start-session dialog — is
+unguarded. A daemon-side rule is filed debt (`docs/dev/todo/`).
+
 ## Design decisions
 
 - **Providers/Models/Assistants, not "Agents"** — reusing `Agent` would have meant renaming the
