@@ -1,11 +1,11 @@
 /**
- * Page object for starting an orchestrator from the drawer (`#orchestrators` 8/11): the "+" on a
- * project header, the composer it opens in the detail area, and the `StartSession` calls the daemon
- * double recorded.
+ * Page object for starting a session from the drawer (n34): the "+" on a project header, the New
+ * session modal it opens over the session pane, and the `StartSession` calls the daemon double
+ * recorded.
  *
  * All raw selectors and wire inspection live here; test bodies call named methods.
  *
- * Feature: docs/ft/web/session-drawer.md § Orchestrator composer
+ * Feature: docs/ft/web/session-drawer.md § New session modal
  */
 
 import type { InMemoryRpcBackend } from "tddy-connectrpc-testkit";
@@ -15,7 +15,6 @@ import {
   byTestId,
   sessionsDrawerProjectGroupHeader,
   sessionsDrawerProjectNew,
-  sessionsProjectComposer,
 } from "../testIds";
 
 /** How long a lookup waits for something the screen renders after an RPC answers. */
@@ -42,26 +41,27 @@ export const projectComposerPage = {
   },
 
   // ---------------------------------------------------------------------------
-  // Composer
+  // The modal
   // ---------------------------------------------------------------------------
 
-  composer: (projectId: string) => byTestId(sessionsProjectComposer(projectId), RENDER_WAIT),
+  /** The dialog the "+" opened, over the session pane. */
+  dialog: () => byTestId(TEST_IDS.newSessionModalDialog, RENDER_WAIT),
 
-  box: () => byTestId(TEST_IDS.sessionsProjectComposerInput, RENDER_WAIT),
+  box: () => byTestId(TEST_IDS.newSessionModalInput, RENDER_WAIT),
 
-  error: () => byTestId(TEST_IDS.sessionsProjectComposerError, RENDER_WAIT),
+  error: () => byTestId(TEST_IDS.newSessionModalError, RENDER_WAIT),
 
   write(text: string) {
     projectComposerPage.box().type(text);
   },
 
-  /** Picks an effort level from the composer's effort control (the New-session form's own). */
+  /** Picks an effort level from the modal's effort control (the New-session form's own). */
   chooseEffort(level: string) {
     byTestId(TEST_IDS.createSessionEffortSelect, RENDER_WAIT).select(level);
   },
 
   send() {
-    byTestId(TEST_IDS.sessionsProjectComposerSend).should("not.be.disabled").click();
+    byTestId(TEST_IDS.newSessionModalStart, RENDER_WAIT).should("not.be.disabled").click();
   },
 
   // ---------------------------------------------------------------------------

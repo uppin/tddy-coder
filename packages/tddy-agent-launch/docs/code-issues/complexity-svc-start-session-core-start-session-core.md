@@ -37,6 +37,7 @@
 
 | 2026-11-16 | `start_session_on_request` 79 → 80, `start_here_body` 274 → 274 | — | — | — | **worse by 1** in #917 (`#remote-shell` 3/7): the one `refuse_a_target_combination(&req)?` call the changeset allows; brace-matched on `origin/feature/remote-shell/coder-account` (`87e84fb27`) and HEAD; no coverage run. Kept open |
 | 2026-11-16 | 80 → 73 | 1 |  |  | #924 (`#remote-shell` 8/11) sweep: `start_session_on_request` restored to below its before-the-stack length (79). Still over 60, so this record stays open on the remainder |
+| 2026-12-04 | `start_session_on_request` 76 → 76, `start_here_body` 256 → 263 | — | — | — | touched by #1106 (n34), brace-matched against the merge-base with `origin/master` and HEAD: `start_session_on_request` **unchanged** — the two new admission rules joined it as one named call each (`refuse_home_directory_outside_workspace`, then `refuse_a_held_primary_checkout` beside `owned_branch_conflict`, whose body lives in `svc_pr_status_for_caller.rs`), net 0 after reflow. `start_here_body` +7: the NoAgent arm routes the workspace start's placement through `workspace_placement::resolve` (the resolution itself and the four placements live in `workspace_placement.rs` / `workspace_session.rs`). One call per rule, the ⚠ DURING constraint. Nesting, branches and exits not re-derived; no coverage run (the worktree's `target/` was deleted on the disk budget). Still open |
 
 ## What the tool found
 

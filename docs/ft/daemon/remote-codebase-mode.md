@@ -59,6 +59,31 @@ remote `tddy-daemon`) so that my agent can plan, read, write, and test code in a
    same way (`docs/dev/TODO.md`). Treat the remaining criteria here as claims to verify against
    the code, not as guarantees.
 
+### Workspace placement
+
+A `workspace` session runs in one of four placements, resolved from the start request before
+anything of the session exists:
+
+- **A new worktree** (the default): the project's `project_id` is required, the branch workflow
+  resolves from the request's branch fields, and the worktree is cut on this host.
+- **A worktree on the target**: with `target` (ssh or coder) and no `repo_path`, the worktree is
+  cut on the target through the same remote cut an agent session's target start uses — the shell
+  the target login gets, the remote `repo_path` and the `owner_subject` recorded with the session.
+  Deleting the session removes the worktree there. The refusals are the CLI ones: sandbox,
+  `managed_codebase`, split placement and `ssh_config_host`.
+- **An adopted directory**: `repo_path` names a directory of this host, which must exist and be a
+  directory; the session runs in it as-is. It records the directory as its `repo_path` and no
+  worktree of its own, so close and delete never remove it. `project_id` is optional, and the
+  branch fields are refused INVALID_ARGUMENT, naming the field.
+- **The home directory**: `home_directory` puts the session in the OS user's home directory on the
+  serving host, or — with `target` — in the target login's home directory on that machine,
+  probed through its shell. `project_id` is optional. It is refused INVALID_ARGUMENT, naming the
+  field, together with `repo_path`, any branch field, or any `session_type` other than
+  `workspace`. Close and delete never remove the directory.
+
+A `workspace` session is never held back by the [primary-checkout
+claim](project-concept.md#the-primary-checkout-claim) and never holds it.
+
 ### Remote daemon: tool execution
 
 4. `ListExecTools` returns a list of `ToolDef` records — one per supported tool — each with a non-empty

@@ -2,15 +2,16 @@ import React, { useState } from "react";
 import type { Client } from "@connectrpc/connect";
 import type { ProjectEntry } from "tddy-client-web/gen/project_pb";
 import type { SessionEntry } from "tddy-client-web/gen/session_pb";
-import { OrchestratorComposer, ProjectSettingsPane } from "tddy-session-create-web";
+import { NewSessionModal, ProjectSettingsPane } from "tddy-session-create-web";
 import { SessionsDrawerUnknownSession } from "./SessionsDrawerScreenParts";
 import { parseSessionsProjectNew, parseSessionsProjectSettings } from "tddy-client-web";
 import type { CatalogService } from "tddy-client-web/gen/catalog_pb";
+import type { CreateSessionInitialValues } from "tddy-session-create-web";
 import { registerSessionTypeOptions, sessionTypeOptions, useSelectableAgents } from "tddy-session-create-web";
 
 /**
  * The sessions drawer's detail pane (`#orchestrators` 12/12, B10): the route cases beside the
- * session list — the orchestrator composer, the project settings pane,
+ * session list — the NewSessionModal over the session pane, the project settings pane,
  * the unknown-session notice, and the session views themselves (passed in as `sessionPane`).
  * Split out of `SessionsDrawerScreen`, which keeps the drawer composition.
  */
@@ -21,7 +22,11 @@ export function SessionsDrawerDetailPane(props: {
   sortedSessions: SessionEntry[];
   projects: ProjectEntry[];
   selectedInstanceId: string;
-  onSessionCreated: (sessionId: string) => void;
+  onSessionCreated: (sessionId: string, notice?: string) => void;
+  /** Close, Escape or the backdrop: the screen returns to the route the modal opened over. */
+  onCloseComposer: () => void;
+  /** **More options**: the screen opens the New-session form with the modal's Coding values. */
+  onMoreOptions: (values: CreateSessionInitialValues) => void;
   onStartMainFor: (projectId: string, host: string, spec: Parameters<React.ComponentProps<typeof ProjectSettingsPane>["onStartMain"]>[0]) => Promise<void>;
   /** Read the registry again: the settings pane saved a change to the project (name, defaults) or deleted it. */
   onProjectChanged: () => void;
@@ -38,6 +43,8 @@ export function SessionsDrawerDetailPane(props: {
     projects,
     selectedInstanceId,
     onSessionCreated,
+    onCloseComposer,
+    onMoreOptions,
     onStartMainFor,
     onProjectChanged,
     onCloseSettings,
@@ -64,12 +71,17 @@ export function SessionsDrawerDetailPane(props: {
   return (
     <>
           {composerProjectId !== null ? (
-            <OrchestratorComposer
-              projectId={composerProjectId}
-              daemonInstanceId={selectedInstanceId ?? ""}
-              sessionToken={sessionToken}
-              onStarted={onSessionCreated}
-            />
+            <>
+              {sessionPane}
+              <NewSessionModal
+                projectId={composerProjectId}
+                daemonInstanceId={selectedInstanceId ?? ""}
+                sessionToken={sessionToken}
+                onStarted={onSessionCreated}
+                onClose={onCloseComposer}
+                onMoreOptions={onMoreOptions}
+              />
+            </>
           ) : settingsProjectId !== null ? (
             <ProjectSettingsPane
               projectId={settingsProjectId}

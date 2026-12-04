@@ -893,9 +893,12 @@ message StartSessionRequest {
   bool provider_built_in = 42;
   // The session's standing role, recorded in its initial `.session.yaml` before its agent is spawned
   // (so no window exists in which the role is unrecorded), and, for "project-home", the role the
-  // agent is pre-approved the project-home tool set for. Empty = an ordinary session. Set only by
-  // the daemon's own `EnsureProjectHomeSession`: a `StartSession` or `StreamStartSession` that names
-  // a role is refused with PERMISSION_DENIED, since the role reaches the project's other sessions.
+  // agent is pre-approved the project-home tool set for. Empty = an ordinary session. "project-home"
+  // is set only by the daemon's own `EnsureProjectHomeSession`: a `StartSession` or
+  // `StreamStartSession` naming it is refused with PERMISSION_DENIED, since the role reaches the
+  // project's other sessions. "orchestrator" may be named by a person, and by an agent only when its
+  // own session already holds the orchestrator role; it is placed on a home checkout of its own and
+  // held read-only (`#orchestrators` 1/11).
   string session_role = 43;
   // The session that started this one as its orchestrator, recorded in the new session's changeset
   // (`Changeset.orchestrator_session_id`) by the daemon that creates it — so a session an
@@ -945,6 +948,15 @@ message StartSessionRequest {
   // naming the target, the key and the fix. When on, that check is skipped. Saved with the
   // session's target and used again on resume. Refused with INVALID_ARGUMENT without a `target`.
   bool forward_ssh_agent = 52;
+  // `workspace` sessions only: run the session in its OS user's home directory on the serving
+  // daemon's host — or, with `target`, in the target login's home directory on that machine —
+  // instead of cutting a worktree. No project is needed, and close and delete never remove the
+  // directory (the session records it as its `repo_path`, never as a worktree it cut). Refused with
+  // INVALID_ARGUMENT, naming the field, together with `repo_path`, with any branch field
+  // (`branch_worktree_intent`, `new_branch_name`, `selected_branch_to_work_on`,
+  // `selected_integration_base_ref`), or with any `session_type` other than "workspace".
+  // (n34, docs/ft/web/1-WIP/PRD-2026-12-03-new-session-modal.md)
+  bool home_directory = 53;
   reserved 19, 20, 21, 22, 23;
 }
 

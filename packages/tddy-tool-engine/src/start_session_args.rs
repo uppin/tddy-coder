@@ -166,6 +166,10 @@ pub const INTERNAL_START_FIELDS: &[(&str, &str)] = &[
         "a local client's own checkout; a session's worktree comes from its project",
     ),
     (
+        "home_directory",
+        "a workspace shell's placement; the tool starts agent sessions, and the daemon refuses a home directory on those",
+    ),
+    (
         "claude_args",
         "raw CLI arguments from a local client's own config, not a form option",
     ),

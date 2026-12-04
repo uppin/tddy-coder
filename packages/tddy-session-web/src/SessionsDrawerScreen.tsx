@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useState } from "react";
+import React, { useCallback, useMemo, useRef, useState } from "react";
 import { create } from "@bufbuild/protobuf";
 import type { Client } from "@connectrpc/connect";
 import { SessionService, SessionEntrySchema } from "tddy-client-web/gen/session_pb";
@@ -32,12 +32,12 @@ import { AGENT_CLI_LAUNCH, knownSessionLaunch } from "tddy-session-create-web";
 import { registerSessionTypeOptions, sessionTypeOptions } from "tddy-session-create-web";
 import { useSelectableAgents } from "tddy-session-create-web";
 import { StartPassphrasePrompt } from "tddy-session-create-web";
+import type { CreateSessionInitialValues } from "tddy-session-create-web";
 import { CatalogService } from "tddy-client-web/gen/catalog_pb";
 import { defaultInspectorTab } from "./defaultInspectorTab";
 import { useSessionsDrawerInspector } from "./useSessionsDrawerInspector";
 import { useSessionsDrawerClients } from "./useSessionsDrawerClients";
 import { useProjectHomeSetup } from "./useProjectHomeSetup";
-import { OrchestratorComposer, ProjectSettingsPane } from "tddy-session-create-web";
 import { useSessionsDrawerAttachClaims } from "./useSessionsDrawerAttachClaims";
 import { useSessionsDrawerProjects } from "./useSessionsDrawerProjects";
 import { useSessionsDrawerProjectHomes } from "./useSessionsDrawerProjectHomes";
@@ -61,6 +61,7 @@ import {
   SessionsDrawerLoadNotices,
   SessionsDrawerPaneError,
   SessionsDrawerResumeNotice,
+  SessionsDrawerStartNotice,
   sessionsDrawerListNotices,
 } from "./SessionsDrawerNotices";
 import { useHostConnector, useHostLabel, useSelectedDaemon } from "tddy-client-web";
@@ -355,6 +356,40 @@ export function SessionsDrawerScreen({
     reloadProjects,
   });
 
+  // The New-session modal's screen-side state (n34): the route it opened over (Close returns
+  // there), the values its **More options** hands the New-session form, and what its start says
+  // after it left — a Shell start whose tab failed to open.
+  const newSessionReturnRef = useRef<{ path: string; params: Record<string, string> } | null>(null);
+  const [createNotice, setCreateNotice] = useState<string | null>(null);
+  const [createInitialValues, setCreateInitialValues] = useState<CreateSessionInitialValues | null>(null);
+  const openNewSessionModal = (projectId: string) => {
+    newSessionReturnRef.current = { path: location.path, params: { ...location.params } };
+    setCreateNotice(null);
+    handleNewOrchestrator(projectId);
+  };
+  const closeNewSessionModal = () => {
+    const back = newSessionReturnRef.current;
+    newSessionReturnRef.current = null;
+    setCreateNotice(null);
+    if (back) navigationPort.navigate({ path: back.path, params: back.params });
+    else navigate(SESSIONS_DRAWER_ROUTE);
+  };
+  const handleNewSessionStarted = (sessionId: string, notice?: string) => {
+    newSessionReturnRef.current = null;
+    setCreateInitialValues(null);
+    if (notice) setCreateNotice(notice);
+    handleSessionCreated(sessionId);
+  };
+  const handleNewSessionMoreOptions = (values: CreateSessionInitialValues) => {
+    newSessionReturnRef.current = null;
+    setCreateInitialValues(values);
+    navigate(SESSIONS_NEW_ROUTE);
+  };
+  const handleCancelCreateAndClear = () => {
+    setCreateInitialValues(null);
+    handleCancelCreate();
+  };
+
   return (
     <ActiveTabMemoryProvider>
     <UploadProgressProvider>
@@ -411,7 +446,7 @@ export function SessionsDrawerScreen({
             }
             onSetUpProjectHome={openProjectHomeSetup}
             onOpenProjectSettings={handleOpenProjectSettings}
-            onNewOrchestrator={handleNewOrchestrator}
+            onNewOrchestrator={openNewSessionModal}
             workQueueClient={drawerClients.workQueueClient}
             sessionToken={sessionToken}
             onOpenProjectStack={handleOpenProjectStack}
@@ -425,6 +460,9 @@ export function SessionsDrawerScreen({
           {!unknownSession && <SessionsDrawerPaneError message={paneError} />}
           {!unknownSession && !paneError && (
             <SessionsDrawerResumeNotice message={attachmentControls.resumeNotice} />
+          )}
+          {!unknownSession && !paneError && (
+            <SessionsDrawerStartNotice message={createNotice} />
           )}
           {/* A resume in flight may block on the session's host's passphrase question
               (`#target-key` 3/3): a target session whose key the target's agent lost. The pane is
@@ -446,7 +484,9 @@ export function SessionsDrawerScreen({
             sortedSessions={sortedSessions}
             projects={projects}
             selectedInstanceId={selectedInstanceId ?? ""}
-            onSessionCreated={handleSessionCreated}
+            onSessionCreated={handleNewSessionStarted}
+            onCloseComposer={closeNewSessionModal}
+            onMoreOptions={handleNewSessionMoreOptions}
             onStartMainFor={(projectId, host, spec) => startProjectHome(projectId, host, spec)}
             onProjectChanged={() => reloadProjects()}
             onCloseSettings={closeSettings}
@@ -473,7 +513,8 @@ export function SessionsDrawerScreen({
               host={activeHost}
               sessionToken={sessionToken}
               callerLogin={callerLogin}
-              onCancelCreate={handleCancelCreate}
+              createInitialValues={createInitialValues ?? undefined}
+              onCancelCreate={handleCancelCreateAndClear}
               onSessionCreated={handleSessionCreated}
               room={room}
               mobileShortcuts={mobileShortcuts}

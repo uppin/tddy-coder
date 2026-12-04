@@ -4,6 +4,7 @@
  */
 
 import type { Client } from "@connectrpc/connect";
+import type { CreateSessionInitialValues } from "tddy-session-create-web";
 import type { RoomHandle } from "tddy-client-web";
 import type { SessionService, SessionEntry } from "tddy-client-web/gen/session_pb";
 import type { ProjectService, ProjectEntry } from "tddy-client-web/gen/project_pb";
@@ -61,6 +62,9 @@ export interface SessionMainPaneProps {
   onTerminate: (sessionId: string) => void;
   // Create session mode
   isCreating?: boolean;
+  /** The New-session form's pre-fill: what NewSessionModal's **More options** handed over (n34).
+   *  Absent: the form opens at its own defaults. */
+  createInitialValues?: CreateSessionInitialValues;
   client?: ConnectionClient;
   /** `project.ProjectService` on the same host as `client` — create form project registry reads. */
   projectClient?: ProjectClient;

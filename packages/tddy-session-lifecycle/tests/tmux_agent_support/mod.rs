@@ -298,6 +298,11 @@ impl TmuxAgentDaemon {
         (session_id, name)
     }
 
+    /// The registered project's primary checkout — its `main_repo_path`, on `main`.
+    pub fn primary_checkout(&self) -> &Path {
+        self._repo.path()
+    }
+
     pub async fn deletes(&self, session_id: &str) {
         self.host
             .delete_session(Request::direct(DeleteSessionRequest {

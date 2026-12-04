@@ -19,7 +19,7 @@ A **Project** is a named configuration linking a **git URL** to a **main reposit
 | `accounts` | Optional. The accounts the project uses, as provider and account id pairs, at most one per provider. Ids are minted by the credential vault of the host that stored them. Empty means no account is assigned. Set from the Projects UI; see [Account assignment](#account-assignment). |
 | `local_gh` | Optional, off by default. The project's sessions take their GitHub identity from the host's own `gh` login instead of an account; see [Local gh](#local-gh). |
 | `home_session_id` | Optional, per host. The session the project runs as its **main** ([project-home session](#project-home-session)) on this host, recorded by `EnsureProjectHomeSession`. Absent means main is not set up. A `home_agent` key in an older row is ignored on read and not written back. |
-| `orchestrator_defaults` | Optional, per host. The defaults the orchestrator composer starts with: `model`, `effort` and `provider_account_id`, each optional (absent means the agent's default). Set by `SetProjectOrchestratorDefaults` to the one host the request names and listed on `ProjectEntry.orchestrator_defaults`; an all-default save clears the field. See [Session drawer § Project settings pane](../web/session-drawer.md#project-settings-pane). |
+| `orchestrator_defaults` | Optional, per host. The defaults the New-session modal's Orchestrator kind starts with: `model`, `effort` and `provider_account_id`, each optional (absent means the agent's default). Set by `SetProjectOrchestratorDefaults` to the one host the request names and listed on `ProjectEntry.orchestrator_defaults`; an all-default save clears the field. See [Session drawer § Project settings pane](../web/session-drawer.md#project-settings-pane). |
 | `host_repo_paths` | Per-host (or per-daemon-instance) checkout paths keyed by host key; see multi-host daemon docs. |
 | `deleted_at` | Optional. RFC 3339 time the project was soft-deleted; present means deleted. See [Renaming, deleting and restoring a project](#renaming-deleting-and-restoring-a-project). |
 | `deleted_by` | Optional. The GitHub user who deleted the project. |
@@ -176,6 +176,33 @@ A clone that fails or is stopped removes that directory, and a stopped clone end
 started (ssh, index-pack) as one process group. A destination therefore either does not exist or holds a
 complete clone, so a later start's "already present" check never mistakes a broken clone for a project. A
 failed clone's error carries git's last lines.
+
+## The primary-checkout claim
+
+One live agent session at a time works in a project's primary checkout (`main_repo_path` on the
+host that serves it). The primary checkout is the one directory every branch worktree is cut from,
+and two agents committing in it at once interleave more than their branches — they interleave the
+checkouts themselves.
+
+A start is refused **FAILED_PRECONDITION** when both hold: its agent session would work in a
+registered project's primary checkout, and another live session already works there. The refusal
+names the holding session's id and display name — "the project's primary checkout \<path\> is held
+by session \<id\> ( \<name\> )".
+
+- **How a start reaches the checkout**: a `repo_path` naming it (what the New session modal's Main
+  checkout kind sends), or `work_on_selected_branch` selecting the branch the checkout is on, whose
+  existing worktree the cut would reuse — the claim is judged by canonical path, so that reuse goes
+  through it too.
+- **Liveness** comes from `LiveSessions`: a stopped holder holds nothing, and its checkout is free
+  until it runs again. Resuming a stopped holder while another session took the checkout is not
+  checked at resume (filed debt; `docs/dev/todo/`).
+- **A `workspace` session neither takes the claim nor is refused by it**: a shell in the checkout
+  is not an agent committing to it, and the daemon did not create the directory for it.
+- A home worktree reused by `HEAD` match is not covered (filed debt).
+
+The rule is judged where the worktrees live, beside the branch-ownership check in the start
+pipeline, in `tddy-worktree-service`'s `primary_checkout_claim` module; the sessions it scans are
+the daemon's own recorded sessions, live or stopped.
 
 ## API (ConnectionService)
 

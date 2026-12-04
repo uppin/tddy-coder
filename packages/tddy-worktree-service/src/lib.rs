@@ -11,6 +11,7 @@ pub mod branch_intent;
 pub mod branch_owner;
 pub mod filesystem_space;
 pub mod home_worktree;
+pub mod primary_checkout_claim;
 pub mod pull_request_view;
 pub use tddy_projects::{project_provision, project_storage};
 pub mod remote_git_service;

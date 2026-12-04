@@ -119,3 +119,21 @@ export function SessionsDrawerResumeNotice({ message }: { message: string | null
     </div>
   );
 }
+
+/**
+ * What a NewSessionModal start says after it left the modal (n34): a session that started but whose
+ * follow-up — a Shell start's terminal tab — did not. Informational, like the resume notice: the
+ * session itself is fine.
+ */
+export function SessionsDrawerStartNotice({ message }: { message: string | null }) {
+  if (!message) return null;
+  return (
+    <div
+      data-testid="sessions-start-notice"
+      role="status"
+      className="absolute bottom-3 left-1/2 z-40 max-w-[min(90%,40rem)] -translate-x-1/2 rounded-md border border-border bg-background px-3 py-1.5 text-xs shadow-md"
+    >
+      {message}
+    </div>
+  );
+}

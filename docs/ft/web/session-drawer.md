@@ -186,7 +186,7 @@ decided by role, never by name: an orchestrator named "home" keeps the dot.
 
 Stacks are not listed inside project groups. One **Stacks** box (`sessions-drawer-stacks-box`, `SessionDrawerStacksBox` in `packages/tddy-session-web/src/ProjectWorkQueuesRow.tsx`) sits directly above the Select bar, showing the total; it is absent when no project has a stack. Clicking it opens a panel **upward** over the list (`sessions-drawer-stacks-panel`) with one section per project (`sessions-drawer-project-queues-<projectId>`, headed by the project's name) listing the project's work queues from `ListProjectWorkQueues` — one entry per queue, that is one per session that owns a queue (`sessions-drawer-project-queue-<queueId>`, where the queue id is the owning session's id), across hosts. An entry is named by the queue's title, else by the owning session's drawer label, and only as a last resort by the raw queue id. A project whose listing did not answer shows no section. Selecting a queue selects its **owning session** and opens on that session's [work queue sidebar](#work-queue-sidebar) (`#/sessions/<sessionId>`). See [PR stacking § Opening a session's work queue](../coder/pr-stacking.md#opening-a-sessions-work-queue).
 
-### Orchestrator composer
+### New session modal
 
 Each project group's header is a row: the collapse toggle, then a **"+"**
 (`sessions-drawer-project-new-<projectId>`, `SessionProjectGroupHeader` in
@@ -195,19 +195,23 @@ gets a group — even one with no session and no main — so the "+" is always r
 (`withEveryProjectGroup` in `packages/tddy-session-web/src/utils/projectHomeGroups.ts`, applied
 only when the drawer offers the "+"). The **Other** group has no "+".
 
-The "+" opens the **orchestrator composer** in the detail area at
-`#/sessions/project/<projectId>/new` (`sessionsProjectNewPath` / `parseSessionsProjectNew` in
-`packages/tddy-client-web/src/appRoutes.ts`, re-exported by `packages/tddy-web/src/routing/appRoutes.ts`;
-detail-area case in `SessionsDrawerScreen`). The composer (`OrchestratorComposer` in
-`packages/tddy-session-create-web/src/`) shows a heading and a prompt box centred vertically in
-the pane, and under the box only these controls: **model**, **effort**, **provider account**,
-**host** (`CreateSessionHostField`, split out of `CreateSessionHostAndProjectFields`) and
-**attachments** — the New-session form's own field pieces. Sending (Enter or the send button)
-starts an orchestrator for the project (`buildOrchestratorComposerRequest`: `session_role:
-orchestrator`, the first `project_home_main` agent on the chosen host as its session type, the
-text as its initial prompt, and the chosen model, effort, provider account, host and staged
-attachments) and selects it as a created session is. A refusal is shown under the box with the
-daemon's reason; the text is kept.
+The "+" opens the **New session modal** (`NewSessionModal` in
+`packages/tddy-session-create-web/src/`), a dialog mounted **over** the session pane — not in its
+place — at `#/sessions/project/<projectId>/new` (`sessionsProjectNewPath` /
+`parseSessionsProjectNew` in `packages/tddy-client-web/src/appRoutes.ts`, re-exported by
+`packages/tddy-web/src/routing/appRoutes.ts`; detail-area case in `SessionsDrawerScreen`). It is a
+hand-rolled overlay with `role="dialog"`, `aria-modal`, a "New session" heading and a **Close**
+button; Escape and the backdrop close it. Closing returns the drawer to the route the modal opened
+over.
+
+The modal starts any of four kinds of session from one prompt box — see
+[Create-session package § New session modal](create-session-package.md#new-session-modal) for the
+kinds, their fields and the model roster. The kind picker preselects the kind last started from the
+modal in this browser; on first use it preselects **Orchestrator**, so "+" first does what it has
+always done. Sending (Enter or **Start**) starts the session and selects it as a created session
+is; a refusal is shown under the box with the daemon's reason and every value is kept. A **More
+options** link (Coding) opens the [New-session form](create-session-package.md#the-new-session-form)
+pre-filled with the modal's values; attachments are not carried over, and the link says so.
 
 Implementation: `groupSessionsByProject` (`packages/tddy-session-web/src/utils/sessionProjectGroups.ts`),
 `SessionProjectGroup`, `SessionProjectGroupHeader` and `projectGroupCollapse.ts`
@@ -219,7 +223,7 @@ Each project group's header carries a **gear** (`sessions-drawer-project-setting
 
 - **Name** — the project's name with **Save**, which sends `UpdateProject`: the daemon renames the project on every host owning it, so the request names no host (`sessions-project-settings-name-<projectId>`). A refusal is shown under the field and the typed name is kept.
 - **Main** — the [setup form](#pinned-main-entry) (*Set up main*), or, when main is set up, its model and status and **Replace main**. Replace main lives only here; the pinned entry carries no Replace action.
-- **New orchestrators** — defaults the "+" [composer](#orchestrator-composer) starts with: **model**, **effort** and **provider account**, stored per project on the host (`SetProjectOrchestratorDefaults`, listed on `ProjectEntry.orchestrator_defaults`; see [Project concept § Data model](../daemon/project-concept.md#data-model)). The composer pre-fills them from its own `ListProjects` answer for the chosen project and host; changing them in the composer affects one start and never saves. A control at its agent-default value saves as absent, and saving every control at the default clears the saved defaults.
+- **New orchestrators** — defaults the [New session modal](#new-session-modal)'s Orchestrator kind starts with: **model**, **effort** and **provider account**, stored per project on the host (`SetProjectOrchestratorDefaults`, listed on `ProjectEntry.orchestrator_defaults`; see [Project concept § Data model](../daemon/project-concept.md#data-model)). The modal pre-fills them from its own `ListProjects` answer for the chosen project and host; changing them there affects one start and never saves. A control at its agent-default value saves as absent, and saving every control at the default clears the saved defaults.
 
 **Delete project** (`sessions-project-settings-delete-<projectId>`) asks first: the confirmation names the project and says its main checkout, worktrees, sessions and stacks are kept on disk and that it comes back with **Restore** on the [Projects screen](projects-screen-multi-host.md#deleted-projects). Confirming sends `DeleteProject`, re-reads the projects and closes the pane. A refusal — a session of the project still running, named with its host — is shown beside the confirmation.
 
@@ -260,7 +264,7 @@ the entry acts on that host.
   ordinary row.
 - **A project with no session yet** still gets its group when it has a main, so the pinned entry is
   how main is reached; it is placed among the others by the same name order. Every listed project
-  gets a group for its "+" (see [Orchestrator composer](#orchestrator-composer)), with or without
+  gets a group for its "+" (see [New session modal](#new-session-modal)), with or without
   a session or a main.
 - The **Other** group has no pinned entry.
 

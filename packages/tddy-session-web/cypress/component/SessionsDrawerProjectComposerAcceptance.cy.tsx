@@ -1,16 +1,16 @@
 /**
- * Acceptance: a "+" on each project header in the sessions drawer opens the **orchestrator
- * composer** for that project in the detail area (`#/sessions/project/<projectId>/new`). Sending
- * the text in its box starts an orchestrator for the project — `StartSession` with
- * `session_role: orchestrator` and the text as its first prompt — and selects it as a created
+ * Acceptance: a "+" on each project header in the sessions drawer opens the **New session modal**
+ * for that project over the session pane (`#/sessions/project/<projectId>/new`). Sending the text
+ * in its box starts an Orchestrator — the modal's default kind — for the project: `StartSession`
+ * with `session_role: orchestrator` and the text as its first prompt — and selects it as a created
  * session is; a refusal keeps the text and shows the daemon's reason. Every listed project has a
  * header and a "+", even one with no session and no main.
  *
  * The whole Sessions screen over the in-memory ConnectRPC backend (`mountWithRpc`), so the
  * assertions read the typed request the screen sent.
  *
- * Feature: docs/ft/web/session-drawer.md § Orchestrator composer
- * Changeset: docs/dev/changesets/2026-11-14-orchestrator-composer.md
+ * Feature: docs/ft/web/session-drawer.md § New session modal
+ * Changeset: docs/dev/changesets/2026-12-04-new-session-modal.md
  */
 
 import React from "react";
@@ -92,7 +92,7 @@ beforeEach(() => {
   window.location.hash = "#/sessions";
 });
 
-it("the plus on a project header opens the composer for that project", () => {
+it("the plus on a project header opens the modal for that project", () => {
   // Given
   theSessionsScreen();
 
@@ -101,7 +101,7 @@ it("the plus on a project header opens the composer for that project", () => {
 
   // Then
   composer.assertAtComposerFor(BETA);
-  composer.composer(BETA).should("be.visible");
+  composer.dialog().should("be.visible");
   composer.box().should("be.visible");
 });
 
@@ -134,7 +134,7 @@ it("sending starts an orchestrator with the text as its initial prompt and selec
     daemonInstanceId: DEFAULT_TEST_DAEMON.instanceId,
   });
   composer.assertSessionSelected(STARTED_ORCHESTRATOR);
-  composer.composer(BETA).should("not.exist");
+  composer.dialog().should("not.exist");
 });
 
 it("a refused start keeps the text and shows the daemon's reason", () => {
