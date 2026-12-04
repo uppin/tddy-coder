@@ -933,3 +933,129 @@ mod tmux_tabs;
 
 #[path = "remote_target_tmux_reconnect/mod.rs"]
 mod tmux_reconnect;
+
+// ---------------------------------------------------------------------------
+// A `workspace` session on a target (n34): the shell NewSessionModal starts on a derived host
+// ---------------------------------------------------------------------------
+
+/// A start of a `workspace` session — no agent — on [`the_ssh_target`]: its worktree is cut there.
+fn a_workspace_start_on_the_target() -> StartSessionRequest {
+    StartSessionRequest {
+        session_token: VALID_TOKEN.to_string(),
+        project_id: TEST_PROJECT_ID.to_string(),
+        session_type: "workspace".to_string(),
+        target: Some(the_ssh_target()),
+        ..Default::default()
+    }
+}
+
+#[tokio::test]
+#[serial_test::serial]
+async fn a_workspace_session_on_a_target_cuts_its_worktree_there() {
+    // Given
+    let daemon = a_daemon_reaching(StandInSshTarget::behind_ssh());
+
+    // When
+    let session_id = daemon
+        .start(a_workspace_start_on_the_target())
+        .await
+        .expect("a workspace start on a reachable target succeeds");
+
+    // Then the record names the target and the worktree cut on it, and the target holds it
+    let metadata =
+        read_session_metadata(&daemon.session_dir(&session_id)).expect(".session.yaml is written");
+    let worktree_on_the_target = daemon.target.worktree_of(&session_id);
+    assert_eq!(
+        (
+            metadata.target.clone(),
+            metadata.repo_path.clone(),
+            worktree_on_the_target.is_dir(),
+        ),
+        (
+            Some(tddy_core::SessionTarget::ssh(TARGET_ALIAS)),
+            Some(worktree_on_the_target.to_string_lossy().into_owned()),
+            true,
+        )
+    );
+}
+
+#[tokio::test]
+#[serial_test::serial]
+async fn deleting_a_workspace_session_on_a_target_removes_its_worktree_there() {
+    // Given a workspace session whose worktree is on the target
+    let daemon = a_daemon_reaching(StandInSshTarget::behind_ssh());
+    let session_id = daemon
+        .start(a_workspace_start_on_the_target())
+        .await
+        .expect("a workspace start on a reachable target succeeds");
+    let worktree = daemon.target.worktree_of(&session_id);
+    assert_eq!(
+        worktree.is_dir(),
+        true,
+        "the target holds the workspace session's worktree"
+    );
+
+    // When
+    daemon
+        .delete(&session_id)
+        .await
+        .expect("a workspace session on a target is deleted");
+
+    // Then nothing of the session is left on the target, nor on this host
+    assert_eq!(
+        (worktree.exists(), daemon.session_dir(&session_id).exists()),
+        (false, false)
+    );
+}
+
+#[tokio::test]
+#[serial_test::serial]
+async fn a_home_directory_workspace_on_a_target_runs_in_the_target_users_home() {
+    // Given
+    let daemon = a_daemon_reaching(StandInSshTarget::behind_ssh());
+
+    // When
+    let session_id = daemon
+        .start(StartSessionRequest {
+            project_id: String::new(),
+            home_directory: true,
+            ..a_workspace_start_on_the_target()
+        })
+        .await
+        .expect("a home-directory workspace start on a reachable target succeeds");
+
+    // Then the session runs in the target login's home — the stand-in machine's `$HOME` is its root
+    let metadata =
+        read_session_metadata(&daemon.session_dir(&session_id)).expect(".session.yaml is written");
+    assert_eq!(
+        (metadata.target.clone(), metadata.repo_path.clone()),
+        (
+            Some(tddy_core::SessionTarget::ssh(TARGET_ALIAS)),
+            Some(daemon.target.root.to_string_lossy().into_owned()),
+        )
+    );
+}
+
+#[tokio::test]
+#[serial_test::serial]
+async fn a_workspace_on_an_existing_directory_and_a_target_is_refused_naming_the_field() {
+    // Given
+    let daemon = a_daemon_reaching(StandInSshTarget::behind_ssh());
+    let directory = tempfile::tempdir().unwrap();
+
+    // When
+    let refusal = daemon
+        .refusal_of(StartSessionRequest {
+            repo_path: directory.path().to_string_lossy().into_owned(),
+            ..a_workspace_start_on_the_target()
+        })
+        .await
+        .expect_err("a workspace start naming both a directory of this host and a target is refused");
+
+    // Then
+    assert_eq!(
+        (refusal.0, refusal.1.contains("repo_path")),
+        (Code::InvalidArgument, true),
+        "{refusal:?}"
+    );
+}

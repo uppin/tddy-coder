@@ -115,7 +115,8 @@ See the PRD. In short:
 
 ## Scope
 
-- [ ] Proto: `StartSessionRequest.home_directory` (52); fix the stale `session_role` comment (43);
+- [ ] Proto: `StartSessionRequest.home_directory` (53 — master's #1103 took 52 for
+      `forward_ssh_agent`); fix the stale `session_role` comment (43);
       regenerate the TS bindings
 - [ ] Daemon: a `workspace` start honours `target` (cut on the target, recorded, removed on delete)
 - [ ] Daemon: a `workspace` start honours `repo_path` (adopted as-is, never removed; project optional)
@@ -221,7 +222,8 @@ See the PRD. In short:
 ### Delta (What's Changing)
 
 #### tddy-service
-- `session.proto`: field 52 `bool home_directory`, with its contract comment. Field 43's comment
+- `session.proto`: field 53 `bool home_directory`, with its contract comment (renumbered from 52
+  when the rebase onto master met #1103's `forward_ssh_agent = 52`). Field 43's comment
   becomes: a person may name `orchestrator`; `project-home` is the daemon's alone.
 
 #### tddy-agent-launch

@@ -312,3 +312,29 @@ export const sessionsProjectSettingsDeleteCancel = (projectId: string) =>
 /** `[data-testid="sessions-project-settings-delete-error-<projectId>"]` — the daemon's reason a delete was refused. */
 export const sessionsProjectSettingsDeleteError = (projectId: string) =>
   `sessions-project-settings-delete-error-${projectId}`;
+
+// ---------------------------------------------------------------------------
+// NewSessionModal (n34)
+// ---------------------------------------------------------------------------
+
+export const NEW_SESSION_MODAL_IDS = {
+  dialog: "new-session-modal",
+  input: "new-session-modal-input",
+  start: "new-session-modal-start",
+  error: "new-session-modal-error",
+  close: "new-session-modal-close",
+  moreOptions: "new-session-modal-more-options",
+  agentSelect: "new-session-modal-agent-select",
+  branchInput: "new-session-modal-branch-input",
+  useComposer: "new-session-modal-use-composer",
+  shellDirectory: "new-session-modal-shell-directory",
+  shellWorktree: "new-session-modal-shell-worktree",
+  shellTerminal: "new-session-modal-shell-terminal",
+  shellTmuxName: "new-session-modal-shell-tmux-name",
+} as const;
+
+/** The kind picker's button for `kind`. */
+export const newSessionModalKind = (kind: string) => `new-session-modal-kind-${kind}`;
+
+/** Why the agent `sessionType` cannot be chosen for the selected kind. */
+export const newSessionModalAgentReason = (sessionType: string) => `new-session-modal-agent-reason-${sessionType}`;

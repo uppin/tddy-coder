@@ -190,7 +190,8 @@ surface applies that rule. Cursor's spec defaults to `composer-2.5` and lists GP
   - `SessionsDrawerScreen` holds the More-options hand-off.
   - `SessionMainPane` forwards it. That file is at 504 of its 500-line budget, so the change must
     add no more than the prop it forwards.
-- **`tddy-service`:** `session.proto` gains `StartSessionRequest.home_directory` (field 52). The
+- **`tddy-service`:** `session.proto` gains `StartSessionRequest.home_directory` (field 53; master's
+  #1103 took field 52 for `forward_ssh_agent`). The
   stale comment on field 43 (`session_role`) is corrected.
 - **`tddy-agent-launch` / `tddy-session-split`:**
   - The workspace start gains a target branch, which reuses `remote_worktree_through` /

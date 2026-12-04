@@ -31,3 +31,8 @@ export * from "./useOrchestratorComposerStart";
 export * from "./orchestratorStartRequest";
 export * from "./ProjectSettingsPane";
 export * from "./orchestratorDefaults";
+export * from "./NewSessionModal";
+export * from "./newSessionKind";
+export * from "./lastUsedKind";
+export * from "./modelRoster";
+export * from "./newSessionModalRequest";
