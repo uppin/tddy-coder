@@ -292,6 +292,31 @@ fail at `TODO(task-log)` (`registry.rs` `with_store`/`spawn_with`, `task_log.rs`
   in scope; the store's two files carry only strings, integers and booleans, so the format is
   encoded and decoded in one private module, pinned by round-trip unit tests.
 
+## Restructuring (wrap step 3.5 — file-length gate)
+
+The gate measured four files at or over 500 production lines over `origin/master..HEAD`; three were
+decomposed here, engine-driven through `tddy-tools restructure` (item anchors, `check --deep` before
+each apply, `verify --against` after; green baseline before, same green after — 36 scoped targets,
+0 failed):
+
+| File | Before → after (production lines) | Split |
+|---|---|---|
+| `packages/tddy-task/src/task.rs` | 541 → 344 | `TaskChannel` + `AppliedOffset` → `task_channel.rs` (201); callers keep the `tddy_task::TaskChannel` facade |
+| `packages/tddy-task/src/registry.rs` | 601 → 465 | `restore_kept`/`restored_status` → `registry_restore.rs` (64); `exit_monitor`/`escalation_safety_net` → `registry_monitor.rs` (97) |
+| `packages/tddy-daemon-sandbox/src/task_service.rs` | 635 → ~415 | the free proto-mapping helpers and the log-follow machinery → `task_view.rs` (218); the RPC impl stays |
+| `packages/tddy-rust-typescript-tests/gen/tasks_pb.ts` | 606 → 967 | **not split** — committed generated code under the CI drift gate (`scripts/generated-code.manifest`); a split would be reverted by the next regeneration. Alert-only |
+
+Two supporting changes the engine required, recorded here because they touch files the changeset
+does not otherwise claim:
+
+- **`chore(daemon-sandbox)`: the `#[path]`-mounted tests modules** (`jail_exit_watch`,
+  `tab_jail_paths`, `tab_jails`) moved to their conventional `<module>/tests.rs` locations and the
+  attributes dropped — the restructure engine's module-tree reader refuses a crate that carries
+  them, which would have blocked this and every later node's engine-driven split in this package.
+- The engine's first `task_channel` attempt re-pointed cross-crate callers onto the new module path;
+  rolled back and re-applied with `reexport: "outside"` so callers outside `tddy-task` keep the
+  `lib.rs` facade and the diff stays in this package.
+
 ## Refactoring Needed
 
 ### From /validate-changes
