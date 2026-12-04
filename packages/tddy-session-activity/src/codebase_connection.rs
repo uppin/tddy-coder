@@ -529,6 +529,12 @@ impl CodebaseConnectionWatcher {
         }
     }
 
+    /// How long an announcement may hold its synchronous caller — a discovery tick on a runtime
+    /// worker — before the caller moves on and the delivery finishes in the background. A
+    /// subscriber that delivers over the network (an operator chat channel) can take seconds;
+    /// the tick that announced must not wait for it.
+    pub const OFFER_WAIT: std::time::Duration = std::time::Duration::from_millis(250);
+
     /// Offer one notification to the bus's subscribers from synchronous code: the watcher is
     /// driven from a discovery tick and a peer-call path, neither of which can await. Each offer
     /// is driven to completion on a dedicated current-thread runtime, the way a synchronous caller
@@ -536,6 +542,8 @@ impl CodebaseConnectionWatcher {
     /// delivery is file and channel work, never a timer, so nothing is left stranded. Announcements
     /// are rare by construction (a settled transition), so the runtime is not a hot path.
     fn offer(&self, notification: SessionNotification) {
+        // TODO(discovery-tick): implement — hand the delivery to the watcher's ordered delivery
+        // thread and wait at most `Self::OFFER_WAIT` for it.
         let delivered = std::thread::scope(|scope| {
             scope
                 .spawn(|| {

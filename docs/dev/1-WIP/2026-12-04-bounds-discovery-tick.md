@@ -4,7 +4,9 @@
 **Status**: 🚧 In Progress
 **Type**: Bug Fix
 **Complexity**: 4 — two crates (tddy-daemon-livekit, tddy-session-activity), tokio scheduling semantics (missed-tick behaviour, blocking on a worker), tested with paused time and a current-thread runtime
-**Streak**: `#bounds` 5/14 — `feature/bounds/discovery-tick`
+**Streak**: `#bounds` 4/13 — `feature/bounds/discovery-tick`
+**PR**: #1136 — https://github.com/uppin/tddy-coder/pull/1136
+**Streak PRs**: n1 #1131 · n2 #1134 · n3 #1135 · n4 #1136 · n5 #1137 · n6 #1138 · n7 #1139 · n8 #1140 · n9 #1141 · n10 #1142 · n11 #1143 · n12 #1144 · n13 #1145 (n2 livekit-upgrade #1133 dropped 2026-12-04)
 
 ## Initial Discovery
 
@@ -14,7 +16,7 @@
 
 | Entry | Verdict |
 |---|---|
-| `packages/tddy-daemon-livekit/docs/code-issues/oversized-file-livekit-peer-discovery.md` | **⚠ DURING.** The tick construction moves into a helper (so it is testable); no net growth. Shared-file conflict with n2 and n14. |
+| `packages/tddy-daemon-livekit/docs/code-issues/oversized-file-livekit-peer-discovery.md` | **⚠ DURING.** The tick construction moves into a helper (so it is testable); no net growth. Shared-file conflict with ~n2~ and n13. |
 | `packages/tddy-session-activity/docs/code-issues/complexity-service-stream-acp-replay.md` | **— Unrelated.** |
 
 ## Affected Packages
@@ -30,9 +32,11 @@
 ## Summary
 
 `sync_tick()` builds the 500 ms interval with `MissedTickBehavior::Skip`. `CodebaseConnectionWatcher::offer`
-stops joining a scoped thread that runs a fresh current-thread runtime on the caller's worker — it becomes
-async (or hands work to `spawn_blocking`), so the discovery task's worker is never parked. Recording the
-host-registry snapshot (file write + fsync) moves to the blocking pool.
+stops holding its caller — the discovery tick, on a runtime worker — until every bus subscriber has
+delivered: deliveries go to the watcher's own ordered delivery thread, and the caller waits at most
+`CodebaseConnectionWatcher::OFFER_WAIT` (250 ms). Fast subscribers still complete within the call, so the
+watcher's synchronous behaviour is unchanged for them; a subscriber delivering over a slow network (the
+operator chat channel) no longer stalls the tick.
 
 ## Background
 
@@ -41,15 +45,17 @@ listener-leak suspicion is refuted (one loop, aborted on reconfigure).
 
 ## Responsibility
 
-- `sync_tick()` and its use; the async (non-blocking) `offer`; snapshot recording on the blocking pool.
+- `livekit_peer_discovery::sync_tick()` and its use in the discovery loop.
+- `CodebaseConnectionWatcher::OFFER_WAIT` and the bounded, ordered `offer` (a delivery thread owned by the watcher).
+- The pre-existing unused import in `tddy-session-activity/src/session_deletion.rs` (removed: it failed `-D warnings` for every crate depending on `tddy-session-activity`).
 
 ## Boundaries
 
-- No change to sync content, `set_metadata` cadence, or registry semantics; no counters (n14).
+- No change to sync content, `set_metadata` cadence, or registry semantics; no counters (n13).
 
 ## Placement
 
-**Streak:** `#bounds` — n5 of 14
+**Streak:** `#bounds` — n4 of 13
 **Unit:** standalone
 **Base:** `master`
 **Why standalone:** depends on no node of the streak, and no node depends on it.
@@ -67,14 +73,13 @@ First push: `sync_tick()` returning today's Burst interval and `offer`'s new sig
 
 **Wave:** 1 of 3
 **Greenable independently:** yes — paused-time and current-thread-runtime tests of its own functions.
-**Concurrent with:** n1, n2, n3, n4, n6, n7
+**Concurrent with:** n1, n2, n3, n5, n6
 **Blocks:** none.
 
 The streak's real dependency edges (behaviour needs marked `⇒`):
 
-    n1 ⇒ n8, n9, n10, n11, n12          n2 ⇒ n11, n12, n14
-    n8 ⇒ n13, n14
-    standalone: n3, n4, n5, n6, n7
+    n1 ⇒ n7, n8, n9, n10, n11          n7 ⇒ n12, n13
+    standalone: n2, n3, n4, n5, n6
 
 ## Scope
 
@@ -91,17 +96,45 @@ The streak's real dependency edges (behaviour needs marked `⇒`):
 
 ### State B
 
-- A stall is followed by one sync; no worker blocks inside the tick.
+- A stall is followed by one sync; an announcement holds the tick for at most `OFFER_WAIT`.
 
 ### Delta
 
 - Helper + unit test in `livekit_peer_discovery.rs`; `offer` + `tests/codebase_connection_offer_does_not_block.rs` in tddy-session-activity.
 
+## Implementation guide (for the implementer)
+
+Written for an implementer who has not seen the planning. Fill the `// TODO(discovery-tick)` bodies; do
+not rename or re-shape the surface. Build tight (`CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0
+CARGO_PROFILE_TEST_DEBUG=0`), cargo through `./dev`.
+
+1. **`sync_tick`** — `packages/tddy-daemon-livekit/src/livekit_peer_discovery.rs`. Build the interval and
+   call `set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip)` before returning it. That is the
+   whole change. → `./dev cargo test -p tddy-daemon-livekit --lib sync_tick`
+2. **Bounded `offer`** — `packages/tddy-session-activity/src/codebase_connection.rs`.
+   - Give `CodebaseConnectionWatcher` a delivery queue: a `std::sync::mpsc::Sender<(SessionNotification,
+     std::sync::mpsc::Sender<()>)>` held in the struct (behind a `Mutex` if `Sender` is not `Sync` in
+     your toolchain), created in `new`, whose receiver lives on **one** `std::thread` spawned in `new`.
+     That thread builds one `tokio` current-thread runtime and loops: receive, `runtime.block_on(
+     bus.publish(notification))`, then send `()` on the per-offer done channel. One thread = deliveries
+     stay in order. It ends when the sender is dropped (watcher dropped).
+   - `offer`: create a done channel, send `(notification, done_tx)` to the queue, then
+     `done_rx.recv_timeout(Self::OFFER_WAIT)`. `Ok` → return. `Timeout` → `log::warn!` once per offer
+     ("an announcement is still being delivered after 250 ms; the discovery tick goes on") and return.
+     `Disconnected` → warn that the delivery thread is gone.
+   - Remove the old `std::thread::scope` + per-offer runtime.
+   → `./dev cargo test -p tddy-session-activity --test codebase_connection_offer_does_not_block` and the
+   regression gate `--test codebase_connection_acceptance` (fast subscribers must still be synchronous).
+3. **Gates** — `./test -p tddy-session-activity -p tddy-daemon-livekit`; `./dev cargo clippy --no-deps -p
+   tddy-session-activity -p tddy-daemon-livekit --all-targets -- -D warnings`; `./dev cargo fmt`.
+
+Do **not**: move `record_snapshot` off the worker (its doc comment explains why it stays), change the
+tick period or what a sync does, or touch the `set_metadata` cadence.
+
 ## Implementation Milestones
 
-- [ ] Tick helper
-- [ ] Async offer
-- [ ] Snapshot write
+- [ ] `sync_tick` skips missed ticks
+- [ ] Bounded, ordered `offer`
 
 ## Testing Plan
 
@@ -110,16 +143,29 @@ The streak's real dependency edges (behaviour needs marked `⇒`):
 
 ## Acceptance Tests
 
-**tddy-daemon-livekit** — `packages/tddy-daemon-livekit/src/livekit_peer_discovery.rs` (unit)
-- `a_six_second_stall_is_followed_by_one_sync_not_twelve`
+Approved by the operator 2026-12-04.
+
+**tddy-daemon-livekit** — `packages/tddy-daemon-livekit/src/livekit_peer_discovery.rs` (`sync_tick_tests`, paused time)
+- `a_six_second_stall_is_followed_by_one_sync_not_twelve` — ❌ (12 ready today)
 
 **tddy-session-activity** — `packages/tddy-session-activity/tests/codebase_connection_offer_does_not_block.rs`
-- `offering_peers_on_a_current_thread_runtime_lets_another_task_progress`
-- `an_offered_peer_set_is_still_settled_into_connection_events`
+- `an_announcement_returns_to_the_discovery_tick_while_a_slow_subscriber_is_still_delivering` — ❌
+- `an_announcement_held_back_by_a_slow_subscriber_is_still_delivered_once_it_answers` — ❌
+
+Regression gate: `packages/tddy-session-activity/tests/codebase_connection_acceptance.rs` (20 tests,
+synchronous delivery for fast subscribers) must stay green.
 
 ## Technical Debt & Production Readiness
 
-_(populated during development)_
+- **Link revisions (6h):** (1) "snapshot write off the worker" dropped — `record_snapshot`'s own doc
+  explains it runs only on real transitions and must keep ordering; not a stall source. (2) The stall
+  source behind `offer` is the bus awaiting every subscriber in turn, including the network-bound operator
+  channel; the fix is a bounded offer (ordered delivery thread + `OFFER_WAIT` 250 ms) rather than an
+  async offer, because the watcher's existing tests and callers rely on synchronous delivery for fast
+  subscribers. (3) `tokio` dev-dependency gains `test-util` (paused time) in `tddy-daemon-livekit` — a
+  feature, not a new crate. (4) Fixed the pre-existing unused import in
+  `tddy-session-activity/src/session_deletion.rs` (it failed `-D warnings` for every dependent crate).
+- **Shared-file note:** `livekit_peer_discovery.rs` is also edited by n13 (#1145).
 
 ## Refactoring Needed
 
@@ -167,10 +213,10 @@ _(not run)_
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` for items this change touches (Step 2b)
 - [x] Create/update PRD documentation
 - [x] Create changeset (this document)
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
-- [ ] USER REVIEW — acceptance tests
-- [ ] TDD Red — write failing unit/integration tests
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
+- [x] USER REVIEW — acceptance tests
+- [x] TDD Red — write failing unit/integration tests
 - [ ] TDD Green — implement with quality code
 - [ ] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete

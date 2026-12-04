@@ -2,7 +2,7 @@
 
 **Date**: 2026-12-04
 **PRD Type**: Bug Fix
-**Streak**: `#bounds` 5/14 (`feature/bounds/discovery-tick`)
+**Streak**: `#bounds` 4/13 (`feature/bounds/discovery-tick`)
 
 ## Affected Features
 
@@ -11,10 +11,10 @@
 ## Summary
 
 The common-room discovery loop's 500 ms sync tick **skips** missed ticks instead of bursting them, so a
-stall is followed by one sync, not dozens. The two things the tick reaches that block a runtime worker
-stop doing so: `CodebaseConnectionWatcher::offer` no longer joins a scoped thread running a fresh
-current-thread runtime on the async worker, and the host-registry snapshot write + fsync runs on the
-blocking pool.
+stall is followed by one sync, not dozens. An announcement from the codebase-connection watcher no longer
+holds the tick until every notification subscriber has delivered — a subscriber delivering over a slow
+network (the operator chat channel) could hold it for as long as the network took; the tick now waits at
+most 250 ms and the delivery finishes in order in the background.
 
 ## Background
 
@@ -27,9 +27,11 @@ analysis's "listeners never removed" suspicion is refuted: one loop, aborted on 
 
 ### What's Changing
 
-- `tddy-daemon-livekit`: `MissedTickBehavior::Skip` on the sync tick; snapshot recording via the
-  blocking pool.
-- `tddy-session-activity`: `CodebaseConnectionWatcher::offer` is non-blocking for its async caller.
+- `tddy-daemon-livekit`: `MissedTickBehavior::Skip` on the sync tick.
+- `tddy-session-activity`: `CodebaseConnectionWatcher::offer` waits at most 250 ms for delivery; an ordered
+  delivery thread owned by the watcher finishes the rest.
+- The host-registry snapshot write stays on the worker: it runs only on a real transition, and its code
+  documents why it is not moved (ordering, no unbounded queue).
 
 ### What's Staying the Same
 
@@ -52,8 +54,8 @@ One PR.
 ## Acceptance Criteria
 
 - [ ] After a 6 s stall of the sync branch, the loop syncs once, not twelve times.
-- [ ] Offering peers to the codebase watcher on a current-thread runtime lets another task on that runtime progress meanwhile.
-- [ ] Recording a registry snapshot does not run file I/O on the async worker.
+- [ ] With a notification subscriber that has not answered, a peer sighting returns to the discovery tick within 1 s.
+- [ ] That announcement is still delivered, in order, once the subscriber answers.
 
 ## References
 
