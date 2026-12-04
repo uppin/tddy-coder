@@ -525,5 +525,7 @@ impl WorkQueueToolPort for DaemonStackTools {
 
 pub(crate) mod pr_watch_sync;
 
+mod group_stack_sync;
+mod group_status;
 #[cfg(test)]
 mod tests;

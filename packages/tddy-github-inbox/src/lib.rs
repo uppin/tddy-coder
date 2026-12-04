@@ -37,6 +37,26 @@ use rows::{RowValue, Tally};
 
 pub use trunk::InboxTrunkFeed;
 
+/// `#pr-groups` 4/5: how often a watched stack is revalidated.
+pub const STACK_POLL_INTERVAL_MS: u64 = 60_000;
+
+/// Keeps one stack on the inbox's stack poll list; dropping it takes the stack off.
+pub struct StackWatch {
+    inbox: Arc<repo::RepoInbox>,
+    number: u64,
+}
+
+impl Drop for StackWatch {
+    fn drop(&mut self) {
+        let mut state = self.inbox.state();
+        state.watched_stacks.remove(&self.number);
+        // The last watch is gone: the next one anchors a fresh cadence.
+        if state.watched_stacks.is_empty() {
+            state.pacing.stacks_unwatched();
+        }
+    }
+}
+
 /// Below this many remaining requests the feed stops polling until the rate-limit window resets;
 /// reads keep answering from their cached rows.
 pub const LOW_QUOTA_REMAINING: u32 = 100;
@@ -52,17 +72,36 @@ pub enum EventKind {
     Comments,
     /// A branch moved.
     Push,
+    /// `#pr-groups` 4/5: a watched GitHub stack's membership or order changed.
+    Stack,
 }
 
 /// One cached row of a repository.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum RowKey {
-    Pr { number: u64 },
-    PrForHead { branch: String },
-    ChecksAt { sha: String },
-    Conversation { number: u64 },
-    PrCommits { number: u64, head_sha: String },
-    BranchCommits { branch: String },
+    Pr {
+        number: u64,
+    },
+    PrForHead {
+        branch: String,
+    },
+    ChecksAt {
+        sha: String,
+    },
+    Conversation {
+        number: u64,
+    },
+    PrCommits {
+        number: u64,
+        head_sha: String,
+    },
+    BranchCommits {
+        branch: String,
+    },
+    /// `#pr-groups` 4/5: a registered GitHub stack (`GET repos/{o}/{r}/stacks/{n}`).
+    Stack {
+        number: u64,
+    },
 }
 
 /// A row's value as last read, with the ETag that revalidates it.
@@ -212,9 +251,10 @@ impl GithubInbox {
             }
             feed::step_repo(&inbox, now_unix_ms, &mut tally).await;
             let state = inbox.state();
-            let due = state
-                .pacing
-                .next_due(!state.pending_check_rows().is_empty());
+            let due = state.pacing.next_due(
+                !state.pending_check_rows().is_empty(),
+                !state.watched_stacks.is_empty(),
+            );
             next_step_at = Some(next_step_at.map_or(due, |earliest| earliest.min(due)));
         }
         StepReport {
@@ -309,6 +349,37 @@ impl GithubInbox {
             RowValue::PrCommits(commits) => Some(commits),
             _ => None,
         })
+    }
+
+    /// `#pr-groups` 4/5: registered stack `number`, its pull requests bottom first.
+    pub async fn stack(
+        &self,
+        repo: &RepoSlug,
+        number: u64,
+    ) -> Result<Cached<tddy_github::stacks::GithubStack>, InboxError> {
+        let key = RowKey::Stack { number };
+        typed(self.repo(repo).read(&key).await?, |value| match value {
+            RowValue::Stack(stack) => Some(stack),
+            _ => None,
+        })
+    }
+
+    /// `#pr-groups` 4/5: keep stack `number` of `repo` on the stack poll list while the returned
+    /// guard lives. The feed revalidates every watched stack on its own cadence — the first one
+    /// [`STACK_POLL_INTERVAL_MS`] after `now_unix_ms`, the moment this watch is taken, and then
+    /// after every poll — because GitHub's events feed carries no stack event — and announces a
+    /// changed one as [`EventKind::Stack`]. A `304` costs no event.
+    pub fn watch_stack(&self, repo: &RepoSlug, number: u64, now_unix_ms: u64) -> StackWatch {
+        let repo_inbox = self.repo(repo);
+        {
+            let mut state = repo_inbox.state();
+            state.watched_stacks.insert(number);
+            state.pacing.stack_watched(now_unix_ms);
+        }
+        StackWatch {
+            inbox: Arc::clone(&repo_inbox),
+            number,
+        }
     }
 
     /// `branch`'s newest commits, newest first (the trunk watch's source).
