@@ -17,6 +17,13 @@ This document is the **WHAT**; the implementation lives in `packages/tddy-deskto
 > Replaces the Electrobun design ([tddy-desktop-electrobun.md](tddy-desktop-electrobun.md)), removed
 > on 2026-09-05.
 
+**Linux bundles are shipped** (2026-12-04, #snapshot 4/4): every green master
+push publishes `tddy-desktop-snapshot-<arch>.deb` and
+`tddy-desktop-snapshot-<arch>.AppImage` on the [snapshot
+pre-release](../build/snapshot-release.md) — built in CI outside the nix shell
+with apt's `libwebkit2gtk-4.1-dev`. Local Linux bundle builds remain
+`./release --desktop --installers`.
+
 ## Non-goals
 
 - Replacing the browser dashboard. `./web-dev`, the `--headless` daemon install and remote access

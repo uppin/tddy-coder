@@ -3,8 +3,8 @@
 **Type:** Refactor
 
 Stack `#snapshot` 1/4 (PR [#1113](https://github.com/uppin/tddy-coder/pull/1113), work item n37).
-The stack PRD lives in `docs/ft/build/1-WIP/PRD-2026-12-04-master-snapshot-release.md` until the
-last node wraps it.
+The stack PRD lives as [snapshot-release.md](../ft/build/snapshot-release.md) — the stack's
+last node (4/4) wrapped it.
 
 ## What changed
 
@@ -68,5 +68,5 @@ fixture builds and `scripts/nextest-windowed.ts` are untouched.
 
 ## Deferred
 
-- `docs/ft/build/1-WIP/PRD-2026-12-04-master-snapshot-release.md` is stack-wide (nodes 1–4) and
-  stays in `1-WIP` until the stack's last node wraps it.
+- The stack PRD was stack-wide (nodes 1–4); node 4/4 wrapped it as
+  [snapshot-release.md](../ft/build/snapshot-release.md).

@@ -2,8 +2,9 @@ name: Snapshot release
 
 # Publishes the rolling `snapshot` pre-release: after every push to master whose CI and Web runs
 # both finished green, release `snapshot` (a pre-release) points at that commit and carries the
-# platform tarballs, the .debs, the web bundle and SHA256SUMS, with notes naming the commit, the
-# build time, the glibc floor and every checksum (#snapshot 3/4).
+# platform tarballs, the .debs, the Linux desktop app's .debs and AppImages, the web bundle and
+# SHA256SUMS, with notes naming the commit, the build time, the glibc floor and every checksum
+# (#snapshot 3/4; the desktop assets #snapshot 4/4).
 #
 # It runs on `workflow_run`, which GitHub always takes from the default branch — this file cannot
 # be exercised from a pull request. What it decides therefore lives in
@@ -147,6 +148,17 @@ jobs:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           path: snapshot
 
+      # The desktop bundles the desktop jobs (#snapshot 4/4) built on this same run: the same
+      # commit, the same run the decision just proved green — desktop checks included.
+      - name: Download the desktop bundles
+        if: steps.decide.outputs.publish == 'true'
+        uses: actions/download-artifact@v7
+        with:
+          pattern: tddy-desktop-snapshot-*
+          run-id: ${{ steps.ci-run.outputs.run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: snapshot
+
       - name: Download the web bundle
         if: steps.decide.outputs.publish == 'true'
         uses: actions/download-artifact@v7
@@ -166,6 +178,10 @@ jobs:
           cp snapshot/tddy-snapshot-x86_64-unknown-linux-gnu/tddy-snapshot-amd64.deb assets/
           cp snapshot/tddy-snapshot-aarch64-unknown-linux-gnu/tddy-snapshot-aarch64-unknown-linux-gnu.tar.gz assets/
           cp snapshot/tddy-snapshot-aarch64-unknown-linux-gnu/tddy-snapshot-arm64.deb assets/
+          cp snapshot/tddy-desktop-snapshot-x86_64-unknown-linux-gnu/tddy-desktop-snapshot-amd64.deb assets/
+          cp snapshot/tddy-desktop-snapshot-x86_64-unknown-linux-gnu/tddy-desktop-snapshot-x86_64.AppImage assets/
+          cp snapshot/tddy-desktop-snapshot-aarch64-unknown-linux-gnu/tddy-desktop-snapshot-arm64.deb assets/
+          cp snapshot/tddy-desktop-snapshot-aarch64-unknown-linux-gnu/tddy-desktop-snapshot-aarch64.AppImage assets/
           tar -czf assets/tddy-web-snapshot.tar.gz -C web-dist .
           (
             cd assets && sha256sum \
@@ -173,6 +189,10 @@ jobs:
               tddy-snapshot-amd64.deb \
               tddy-snapshot-aarch64-unknown-linux-gnu.tar.gz \
               tddy-snapshot-arm64.deb \
+              tddy-desktop-snapshot-amd64.deb \
+              tddy-desktop-snapshot-x86_64.AppImage \
+              tddy-desktop-snapshot-arm64.deb \
+              tddy-desktop-snapshot-aarch64.AppImage \
               tddy-web-snapshot.tar.gz > SHA256SUMS
           )
           floor_x86_64="$(cat snapshot/tddy-snapshot-x86_64-unknown-linux-gnu/glibc-floor.txt)"

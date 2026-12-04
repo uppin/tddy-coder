@@ -16,7 +16,11 @@ Source changeset: the desktop app is `tddy-daemon` in one process. Features
 
 **Verification still owed**
 
-- **Linux is entirely unverified**: the `flake.nix` WebKitGTK inputs, the `deb`/`appimage` bundle targets, `cargo build --workspace` and CI on Linux.
+- **Linux is unverified as a running app**: the workspace compiles on Linux x86_64 and arm64 (CI's
+  `cargo build --workspace` builds `tddy-desktop` on every push), and the `deb`/`appimage` bundle
+  targets are now built in CI by every green master push (#snapshot 4/4,
+  [snapshot-release.md](../ft/build/snapshot-release.md)). Still owed: running the Linux app —
+  window, webview, IPC.
 - The macOS **`.dmg`** step fails locally — `bundle_dmg.sh` drives Finder over AppleScript and times out without Automation permission. The `.app` bundle itself is valid.
 - `packages/tddy-livekit-rpc-web/cypress/component/transport.cy.tsx` (the transport against a **real Rust echo server**) has not been run since the envelope engine was extracted; it needs Docker plus `target/debug/examples/echo_server`.
 - The daemon's Docker-dependent suites (`livekit_peer_daemons_acceptance`, `forward_to_peer_shared_registry`, `session_agent_remote_acceptance`, …) abort in harness setup without `/var/run/docker.sock`, so the **real** LiveKit join path inside `DaemonCommonRoomConnector` is unexercised; only the supervisor's lifecycle around it is proven. They do not *skip*, they **fail**: `LiveKitTestkit::start()` returns `Err` and every caller `.expect()`s it, so the gap is loud rather than silent. Four of them now live in `tddy-daemon-livekit` and contend with one another there — [2026-09-10-the-docker-backed-livekit-suites-contend-across-binaries.md](./2026-09-10-the-docker-backed-livekit-suites-contend-across-binaries.md).

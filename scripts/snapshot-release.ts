@@ -34,10 +34,19 @@ export const REQUIRED_CHECKS: string[] = [
   "Web tests shard 3/3",
 ];
 
-/** The packaging checks a snapshot additionally needs: at least one `Snapshot package (<triple>)` per platform. */
-export const SNAPSHOT_CHECKS: string[] = PLATFORMS.map(
-  ({ triple }) => `Snapshot package (${triple})`,
-); // later stack nodes add their own packaging checks here
+/** One `Snapshot desktop (<triple>)` check per platform (#snapshot 4/4). */
+export const DESKTOP_CHECKS: string[] = PLATFORMS.map(
+  ({ triple }) => `Snapshot desktop (${triple})`,
+);
+
+/**
+ * The packaging checks a snapshot additionally needs: at least one `Snapshot package (<triple>)`
+ * per platform, plus one `Snapshot desktop (<triple>)` per platform (#snapshot 4/4).
+ */
+export const SNAPSHOT_CHECKS: string[] = [
+  ...PLATFORMS.map(({ triple }) => `Snapshot package (${triple})`),
+  ...DESKTOP_CHECKS,
+];
 
 /** Per platform `tddy-snapshot-<triple>.tar.gz` and `tddy-snapshot-<debArch>.deb`, then `tddy-web-snapshot.tar.gz` and `SHA256SUMS`. */
 export function snapshotAssetNames(platforms: Platform[]): string[] {
@@ -348,4 +357,16 @@ if (import.meta.main) {
       );
       process.exit(2);
   }
+}
+
+/**
+ * Per platform `tddy-desktop-snapshot-<debArch>.deb` and `tddy-desktop-snapshot-<arch>.AppImage`, where
+ * `<arch>` is the triple's first component (AppImage's own architecture naming). Uploaded beside
+ * `snapshotAssetNames` and covered by `SHA256SUMS` (#snapshot 4/4).
+ */
+export function desktopAssetNames(platforms: Platform[]): string[] {
+  return platforms.flatMap(({ debArch, triple }) => [
+    `tddy-desktop-snapshot-${debArch}.deb`,
+    `tddy-desktop-snapshot-${triple.split("-")[0]}.AppImage`,
+  ]);
 }

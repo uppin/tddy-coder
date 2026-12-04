@@ -614,8 +614,11 @@ Assets: `tddy-snapshot-x86_64-unknown-linux-gnu.tar.gz` and
 ships plus `tddy-supervisor`, `install` itself, the two config templates and
 the AppArmor profile), `tddy-snapshot-amd64.deb` and `tddy-snapshot-arm64.deb`
 (built by `scripts/package-deb.sh`, the same script `publish.sh` calls),
-`tddy-web-snapshot.tar.gz`, and `SHA256SUMS` over all of them. Asset names
-never contain the commit; the `.deb`'s *package version*
+`tddy-desktop-snapshot-amd64.deb`, `tddy-desktop-snapshot-x86_64.AppImage`,
+`tddy-desktop-snapshot-arm64.deb` and `tddy-desktop-snapshot-aarch64.AppImage`
+(the Linux desktop app, #snapshot 4/4), `tddy-web-snapshot.tar.gz`, and
+`SHA256SUMS` over all of them. Asset names
+never contain the commit; the CLI `.deb`'s *package version*
 (`<crate version>~snapshot.<UTC yyyymmddHHMM>.<sha7>`) does, so apt orders
 snapshots by build time and below the release they precede.
 
@@ -631,11 +634,28 @@ not require `--version` to exit 0: `tddy-askpass` refuses any non-askpass
 prompt and `tddy-git-clone` any non-clone command line, both by design.)
 The Web workflow hands its bundle on as `tddy-web-dist`, release runs only.
 
+CI's `Snapshot desktop (<triple>)` jobs run on release runs too, one per
+platform on `ubuntu-22.04` / `ubuntu-22.04-arm`: the desktop app links
+WebKitGTK/GTK, so it builds **outside the nix shell** with apt's
+`libwebkit2gtk-4.1-dev` — the `.deb` then depends on the distro's own
+`libwebkit2gtk-4.1-0` and the AppImage bundles a coherent Ubuntu 22.04 stack,
+which a nix-linked build could not guarantee (a nix-linked app would need the
+host's WebKitGTK to match nix's ABI). The glibc floor of the desktop assets is
+22.04's 2.35. rustup's stable is the dev shell's toolchain
+(`flake.nix` pins `rust-bin.stable.latest`), LiveKit's prebuilt libwebrtc comes
+from the same Actions cache the other jobs use, and the embedded dashboard is
+the Web workflow's `tddy-web-dist` artifact for the same commit — the job waits
+for that run and downloads it, so the app carries the bundle the publisher
+ships rather than a rebuild. `tauri build --bundles deb,appimage` is the same
+call `./release --desktop --installers` makes; the bundles are renamed to the
+stable names and uploaded as one 1-day artifact per platform.
+
 The publisher runs once CI *or* Web completes on master (runs are serialised;
 the second trigger's decision is a deliberate no-op). It refuses to publish a
 pull request, a fork, a non-master ref, a run whose checks did not all
 conclude `success` — the ruleset's required set (§ Making the checks required)
-plus `Snapshot package (<triple>)` per platform — and it never moves `snapshot`
+plus `Snapshot package (<triple>)` and `Snapshot desktop (<triple>)` per
+platform — and it never moves `snapshot`
 backwards: if the current snapshot's commit is not an ancestor of this one, or
 the snapshot already points at this commit, it does nothing. Every refusal
 reason is pinned by `scripts/snapshot-release.test.ts`. Publishing edits the
