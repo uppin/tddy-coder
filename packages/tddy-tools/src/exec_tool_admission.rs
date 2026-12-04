@@ -199,6 +199,8 @@ mod tests {
                 "ListAutomations",
                 "UpdateAutomation",
                 "DeleteAutomation",
+                "ListMetricSeries",
+                "QueryMetric",
                 "ListTasks",
                 "ReadTaskOutput",
                 "WaitForTask",

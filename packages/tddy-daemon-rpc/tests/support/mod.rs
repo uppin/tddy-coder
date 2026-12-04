@@ -1288,3 +1288,14 @@ pub fn a_host_running_automations(
     let bus = bus.lock().unwrap().take().expect("the bus was installed");
     (host, bus)
 }
+
+/// A host whose daemon records metrics into `store` (`#bounds` 12/13).
+pub fn a_host_recording_metrics(
+    instance_id: &str,
+    peers: &Arc<InProcessPeers>,
+    store: Arc<tddy_metrics_store::MetricsStore>,
+) -> Host {
+    host_built_with(instance_id, peers, test_config(), move |host, _sessions| {
+        host.with_metrics_store(store)
+    })
+}
