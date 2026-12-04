@@ -254,6 +254,14 @@ impl WatchBackoff {
         self.next = self.next.saturating_mul(2).min(self.cap);
     }
 
+    /// The location cannot be asked for a reason that will not go away soon — a stopped workspace,
+    /// an expired session, a mismatched CLI: the next probe waits the full cap, and the grace runs
+    /// on as for any other unreachable probe.
+    pub fn on_terminal_unreachable(&mut self) {
+        // TODO(coder-kinds): implement — jump `next` to `cap`.
+        self.on_unreachable();
+    }
+
     pub fn grace_expired(&self) -> bool {
         self.grace_expired
     }
