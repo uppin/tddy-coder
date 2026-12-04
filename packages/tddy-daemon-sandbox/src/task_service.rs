@@ -5,9 +5,10 @@ use tddy_daemon_kernel::SessionUserResolver;
 use tddy_rpc::{Request, Response, Status};
 use tddy_service::proto::tasks::{
     task_list_event, CancelTaskRequest, CancelTaskResponse, GetTaskRequest, GetTaskResponse,
-    ListTasksRequest, ListTasksResponse, SendInputRequest, SendInputResponse, TaskChannelInfo,
-    TaskInfo, TaskListEvent, TaskOutputEvent, TaskService, TaskStatusProto, WatchTaskListRequest,
-    WatchTaskRequest,
+    GrepTaskOutputRequest, GrepTaskOutputResponse, ListTasksRequest, ListTasksResponse,
+    ReadTaskOutputRequest, ReadTaskOutputResponse, SendInputRequest, SendInputResponse,
+    TaskChannelInfo, TaskInfo, TaskListEvent, TaskOutputEvent, TaskService, TaskStatusProto,
+    WatchTaskListRequest, WatchTaskRequest,
 };
 use tddy_task::TaskRegistry;
 use tokio_stream::wrappers::ReceiverStream;
@@ -104,6 +105,8 @@ fn handle_to_proto(handle: &tddy_task::TaskHandle) -> TaskInfo {
         created_unix_ms: handle.created_unix_ms,
         channels,
         result_json,
+        // TODO(task-log): session_id, labels, finished_unix_ms, log_next_offset, kept.
+        ..Default::default()
     }
 }
 
@@ -206,6 +209,7 @@ impl TaskService for TaskServiceImpl {
                         data: replay,
                         is_replay: true,
                         status: 0,
+                        log_line: None,
                     }))
                     .await;
             }
@@ -221,6 +225,7 @@ impl TaskService for TaskServiceImpl {
                             data: vec![],
                             is_replay: false,
                             status: task_status_to_proto(&status),
+                            log_line: None,
                         }))
                         .await;
                     break;
@@ -235,6 +240,7 @@ impl TaskService for TaskServiceImpl {
                                         data: data.to_vec(),
                                         is_replay: false,
                                         status: 0,
+                                        log_line: None,
                                     }))
                                     .await;
                             }
@@ -250,6 +256,7 @@ impl TaskService for TaskServiceImpl {
                                         data: vec![],
                                         is_replay: false,
                                         status: task_status_to_proto(&terminal_status),
+                                        log_line: None,
                                     }))
                                     .await;
                                 break;
@@ -293,6 +300,24 @@ impl TaskService for TaskServiceImpl {
         } else {
             Err(Status::not_found("task not found"))
         }
+    }
+
+    async fn read_task_output(
+        &self,
+        request: Request<ReadTaskOutputRequest>,
+    ) -> Result<Response<ReadTaskOutputResponse>, Status> {
+        let _ = request;
+        // TODO(task-log): implement
+        Err(Status::unimplemented("ReadTaskOutput"))
+    }
+
+    async fn grep_task_output(
+        &self,
+        request: Request<GrepTaskOutputRequest>,
+    ) -> Result<Response<GrepTaskOutputResponse>, Status> {
+        let _ = request;
+        // TODO(task-log): implement
+        Err(Status::unimplemented("GrepTaskOutput"))
     }
 
     async fn send_input(

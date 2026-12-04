@@ -10,18 +10,28 @@
 pub mod capture_recording;
 pub mod child_exit;
 pub mod idle;
+pub mod logged_process;
 pub mod registry;
 mod screen_dump;
 pub mod task;
+pub mod task_log;
+pub mod task_store;
 pub mod terminal_capture;
 
 pub use capture_recording::{CaptureRecording, RECORDING_INTERVAL};
 pub use child_exit::{exit_channel, ChildExit, ExitReceiver, ExitSender, HolderGone};
 pub use idle::IdleTimeoutTracker;
-pub use registry::{TaskRegistry, TaskRegistryEvent};
+pub use logged_process::LoggedProcess;
+pub use registry::{TaskFilter, TaskRegistry, TaskRegistryEvent, TaskState};
 pub use task::{
-    AppliedOffset, ChannelKind, TaskBody, TaskChannel, TaskContext, TaskHandle, TaskId, TaskStatus,
+    AppliedOffset, ChannelKind, Retention, TaskBody, TaskChannel, TaskContext, TaskHandle, TaskId,
+    TaskLabels, TaskSpec, TaskStatus, LABEL_HOST,
 };
+pub use task_log::{
+    GrepMatch, GrepQuery, GrepResult, LogLine, LogPage, LogStream, TaskLog, TaskLogError,
+    DEFAULT_LOG_CAP_BYTES,
+};
+pub use task_store::{TaskStore, DAEMON_RESTARTED, KEPT_TASK_TTL};
 pub use terminal_capture::{
     crop, highlighted_rows, CaptureChunk, CroppedCursor, CroppedGrid, GridCursor, GridRegion,
     RowStyles, ScreenSnapshot, StyleRun, TerminalCapture, TerminalColour, TextGrid,
