@@ -7,7 +7,6 @@
 use std::path::{Path, PathBuf};
 
 use std::time::Duration;
-use tddy_fs::Fs as _;
 
 use tddy_core::read_session_metadata;
 use tddy_core::session_lifecycle::{unified_session_dir_path, validate_session_id_segment};
