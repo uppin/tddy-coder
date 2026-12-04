@@ -8,6 +8,8 @@
 //! disk, so the room's lifecycle at the bottom of this file is built on a layer that is already
 //! pinned without it.
 
+pub(crate) mod checkout_measurement;
+
 use std::collections::{BTreeMap, BTreeSet, HashMap, VecDeque};
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
@@ -24,7 +26,6 @@ use tddy_livekit::{
 };
 use tddy_rpc::Status;
 
-use crate::checkout_probe::{probe_checkout, CheckoutProbe};
 use tddy_daemon_kernel::config::{DaemonConfig, DEFAULT_SESSION_ROOM_GIT_TIMEOUT};
 use tddy_daemon_kernel::peer_forwarding::daemon_rpc_identity;
 use tddy_worktree_service::worktree_measurement::{git_output, git_stdout, git_stdout_with};
@@ -1829,41 +1830,7 @@ impl LiveKitCredentials {
     }
 }
 
-/// One measurement of the hosted checkout, and what the session shares alongside it.
-pub struct MeasuredWorktree {
-    pub snapshot: WorktreeSnapshot,
-    pub attachments: Vec<String>,
-}
-
-/// What one attempt to measure the checkout produced.
-pub enum Measurement {
-    Taken(MeasuredWorktree),
-    /// Nothing was measured this time, and the next tick should simply try again — the source's
-    /// own problem (a repository that did not answer, a host that could not be reached), not the
-    /// checkout's.
-    Unavailable,
-    /// The checkout is gone. Distinct from `Unavailable` because there is nothing to come back to:
-    /// a missing checkout answers every git question with silence, which read as a measurement
-    /// would look like "HEAD moved to the empty sha" and announce a commit that never happened.
-    Gone,
-    /// The checkout exists but is not a git checkout (no `.git`, or a `.git` naming a gitdir that
-    /// was pruned). Unlike [`Measurement::Gone`] the room keeps running — it still tails the
-    /// session's activity — but there is nothing for git to measure, so the poll stops asking.
-    NotARepository {
-        reason: String,
-    },
-}
-
-/// Where a room's picture of its checkout comes from.
-///
-/// A trait rather than a call to git, because the daemon hosting a room and the host holding the
-/// checkout need not be the same machine: the only source today measures a local checkout, and a
-/// remote one — asking the daemon that holds the worktree over RPC — is the shape this exists for.
-/// The poll loop below is written against this and knows nothing about git.
-#[async_trait::async_trait]
-pub trait WorktreeSource: Send + Sync {
-    async fn measure(&self) -> Measurement;
-}
+pub use crate::session_room::checkout_measurement::{Measurement, WorktreeSource};
 
 /// A checkout on another daemon, measured by asking it.
 ///
@@ -1887,6 +1854,8 @@ pub struct RemoteCheckout {
     session_dir: PathBuf,
 }
 
+use crate::session_room::checkout_measurement::checkout_is_repository;
+use crate::session_room::checkout_measurement::MeasuredWorktree;
 pub use tddy_daemon_extensions::split_rooms::{RemoteSnapshotSource, SessionTokenMinter};
 
 impl RemoteCheckout {
@@ -1944,93 +1913,8 @@ impl WorktreeSource for RemoteCheckout {
     }
 }
 
-/// Whether `root` probes as a usable git checkout.
-fn checkout_is_repository(root: &Path) -> bool {
-    matches!(
-        probe_checkout(&tddy_fs::DiskFs, root),
-        CheckoutProbe::Repository
-    )
-}
-
-/// A checkout on this host's filesystem, measured by shelling out to git.
-pub struct LocalCheckout {
-    worktree_root: PathBuf,
-    session_dir: PathBuf,
-    git_timeout: Duration,
-}
-
-impl LocalCheckout {
-    /// Measure `worktree_root`, listing the attachments in `session_dir`, each git command bounded
-    /// by `git_timeout`.
-    #[must_use]
-    pub fn new(worktree_root: PathBuf, session_dir: PathBuf, git_timeout: Duration) -> Self {
-        Self {
-            worktree_root,
-            session_dir,
-            git_timeout,
-        }
-    }
-}
-
-#[async_trait::async_trait]
-impl WorktreeSource for LocalCheckout {
-    /// Measure the checkout without ever making the caller wait on git.
-    ///
-    /// The measurement runs on the blocking pool and bounds *itself* by `git_timeout`
-    /// ([`snapshot_worktree_within`]), killing any `git` that overruns. That is the difference
-    /// between "the waiter gave up" and "the work stopped": a repository that has stopped answering
-    /// (a stale index lock, a filesystem that went away) costs this worktree its freshness for a
-    /// tick and nothing else, rather than leaving a pool thread and up to four `git` children
-    /// behind on every poll until the process-wide blocking pool is full and every other blocking
-    /// caller — the spawn worker, worktree removal — is stuck behind it (PRD NFR2).
-    async fn measure(&self) -> Measurement {
-        if !self.worktree_root.is_dir() {
-            return Measurement::Gone;
-        }
-        match probe_checkout(&tddy_fs::DiskFs, &self.worktree_root) {
-            CheckoutProbe::Repository => {}
-            CheckoutProbe::NoGitDir => {
-                return Measurement::NotARepository {
-                    reason: format!("{} has no .git", self.worktree_root.display()),
-                };
-            }
-            CheckoutProbe::MissingGitDir(gitdir) => {
-                return Measurement::NotARepository {
-                    reason: format!(
-                        "{}'s .git names {}, which does not exist (a pruned worktree)",
-                        self.worktree_root.display(),
-                        gitdir.display()
-                    ),
-                };
-            }
-        }
-        let worktree_root = self.worktree_root.clone();
-        let session_dir = self.session_dir.clone();
-        let git_timeout = self.git_timeout;
-        match tokio::task::spawn_blocking(move || MeasuredWorktree {
-            snapshot: snapshot_worktree_within(&worktree_root, git_timeout),
-            attachments: attachment_basenames(&session_dir),
-        })
-        .await
-        {
-            Ok(measured) => Measurement::Taken(measured),
-            Err(join_error) => {
-                // A panic in the measuring task is a bug, not a slow repository.
-                warn!("session_room: measuring the checkout panicked: {join_error}");
-                Measurement::Unavailable
-            }
-        }
-    }
-}
-
-/// The basenames of what the session shares, so a joining agent discovers them from the room's
-/// metadata instead of asking for a listing it would first have to know to request.
-fn attachment_basenames(session_dir: &Path) -> Vec<String> {
-    tddy_workflow::list_session_attachments(session_dir)
-        .into_iter()
-        .map(|attachment| attachment.basename)
-        .collect()
-}
+use crate::session_room::checkout_measurement::attachment_basenames;
+pub use crate::session_room::checkout_measurement::LocalCheckout;
 
 // ---------------------------------------------------------------------------
 // Attributing the agent's calls to the tick that covers them
