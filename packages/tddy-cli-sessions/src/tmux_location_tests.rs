@@ -122,3 +122,27 @@ fn an_unreachable_location_releases_the_hold_after_the_grace() {
     backoff.on_alive();
     assert!(!backoff.grace_expired());
 }
+
+#[test]
+fn a_detach_watcher_jumps_to_its_cap_on_a_stopped_workspace() {
+    // Given
+    let mut backoff = crate::cli_session_manager::WatchBackoff::new(Duration::from_secs(10));
+
+    // When the location says its workspace is stopped
+    backoff.on_terminal_unreachable();
+
+    // Then
+    assert_eq!(backoff.delay(), Duration::from_secs(300));
+}
+
+#[test]
+fn a_transport_failure_keeps_doubling_as_before() {
+    // Given
+    let mut backoff = crate::cli_session_manager::WatchBackoff::new(Duration::from_secs(10));
+
+    // When
+    backoff.on_unreachable();
+
+    // Then
+    assert_eq!(backoff.delay(), Duration::from_secs(20));
+}

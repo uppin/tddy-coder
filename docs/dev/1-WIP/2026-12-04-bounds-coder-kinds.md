@@ -4,7 +4,9 @@
 **Status**: 🚧 In Progress
 **Type**: Bug Fix
 **Complexity**: 4 — three crates (tddy-remote-shell, tddy-agent-launch, tddy-cli-sessions), retry timing semantics tested with paused time and scripted shells
-**Streak**: `#bounds` 10/14 — `feature/bounds/coder-kinds`
+**Streak**: `#bounds` 9/13 — `feature/bounds/coder-kinds`
+**PR**: #1141 — https://github.com/uppin/tddy-coder/pull/1141
+**Streak PRs**: n1 #1131 · n2 #1134 · n3 #1135 · n4 #1136 · n5 #1137 · n6 #1138 · n7 #1139 · n8 #1140 · n9 #1141 · n10 #1142 · n11 #1143 · n12 #1144 · n13 #1145 (n2 livekit-upgrade #1133 dropped 2026-12-04)
 
 ## Initial Discovery
 
@@ -50,10 +52,11 @@ shared breaker + reset wait for `#host-roster`; classification and paced callers
 
 ## Responsibility
 
-- `tddy_remote_shell::UnreachableKind` (+ `is_terminal()`), the `kind` field of `RemoteShellError::Unreachable`, `classify_coder_failure(&str) -> UnreachableKind`.
-- The follower and watcher pacing rules (`follow_polling`, `follow`, `WatchBackoff::on_unreachable(kind)`), using `tddy_limits::Backoff`.
-- Limit `coder.parked_followers` (`Breaker` kind; depth = parked count).
-- The new TODO file.
+- `tddy_remote_shell::{UnreachableKind (+ is_terminal, as_str), classify_coder_failure}` and the `kind` field of `RemoteShellError::Unreachable` (every construction site; `CoderShell::output_of` classifies).
+- `tddy_agent_launch::follow_pacing::{FollowPacing (polling, streaming, with_limits, after), FollowOutcome, PacingStep, PARK_CAP, PARKED_FOLLOWERS_LIMIT}` and `follow` / `follow_polling` driven by it (`file_size` stops swallowing the error).
+- `WatchBackoff::on_terminal_unreachable` (`tddy-cli-sessions`), and the kind carried through `TmuxUnreachable` to `watch_until_gone`.
+- Limit `coder.parked_followers` (`Breaker`; depth = followers currently parked).
+- `docs/dev/todo/2026-12-04-coder-breaker-follows-host-roster-state.md`.
 
 ## Boundaries
 
@@ -63,16 +66,16 @@ shared breaker + reset wait for `#host-roster`; classification and paced callers
 
 ## Placement
 
-**Streak:** `#bounds` — n10 of 14
-**Unit:** stack `limits` — position 5 of 9 (n1 · n2 · n8 · n9 · **n10** · n11 · n12 · n13 · n14)
-**Base:** `feature/bounds/rpc-release` (n9)
-**Why stacked:** uses n1's `Backoff` and registers a limit. Above n2/n8/n9 for line order only.
+**Streak:** `#bounds` — n9 of 13
+**Unit:** stack `limits` — position 4 of 8 (n1 · n7 · n8 · **n9** · n10 · n11 · n12 · n13)
+**Base:** `feature/bounds/rpc-release` (n8)
+**Why stacked:** uses n1's `Backoff` and registers a limit. Above n7/n8 for line order only.
 
 ## Dependencies
 
 | Node | What it delivers | How this PR consumes it | This PR does NOT |
 |---|---|---|---|
-| `n1` limits | `tddy_limits::Backoff`, `LimitRegistry`, `LimitHandle` | follower pacing uses `Backoff`; parked count is a limit | write its own backoff type or change `Backoff`'s API |
+| `n1` (#1131) limits | `tddy_limits::Backoff`, `LimitRegistry`, `LimitHandle` | follower pacing uses `Backoff`; parked count is a limit | write its own backoff type or change `Backoff`'s API |
 
 ## Draft PR contract
 
@@ -84,14 +87,13 @@ signatures, the TODO file, and the failing tests. Builds clean.
 
 **Wave:** 2 of 3
 **Greenable independently:** after n1 is green (the pacing tests drive `Backoff`).
-**Concurrent with:** n8, n9, n11, n12
+**Concurrent with:** n7, n8, n10, n11
 **Blocks:** none.
 
 The streak's real dependency edges (behaviour needs marked `⇒`):
 
-    n1 ⇒ n8, n9, n10, n11, n12          n2 ⇒ n11, n12, n14
-    n8 ⇒ n13, n14
-    standalone: n3, n4, n5, n6, n7
+    n1 ⇒ n7, n8, n9, n10, n11          n7 ⇒ n12, n13
+    standalone: n2, n3, n4, n5, n6
 
 ## Scope
 
@@ -123,6 +125,53 @@ The streak's real dependency edges (behaviour needs marked `⇒`):
 - tddy-agent-launch: `log_follower.rs` pacing + `tests/transcript_follower_acceptance.rs` and `tests/remote_hook_follower_acceptance.rs` additions.
 - tddy-cli-sessions: `tmux_location.rs` + `src/tmux_location_tests.rs` additions.
 
+## Implementation guide (for the implementer)
+
+Written for an implementer who has not seen the planning. Fill the `TODO(coder-kinds)` bodies; do not
+rename or re-shape the surface. Build tight (`CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0
+CARGO_PROFILE_TEST_DEBUG=0`), cargo through `./dev`.
+
+1. **Classify** — `packages/tddy-remote-shell/src/coder/unreachable.rs`. Lower-case the CLI output and
+   match substrings: `"must be started"` or `"is stopped"` → `WorkspaceStopped`; `"session has expired"`,
+   `"signed out"`, `"coder login"` → `AuthExpired`; `"version mismatch"` → `VersionMismatch`; else
+   `Transport`. `is_terminal` → `!matches!(self, Transport)`. (`CoderShell::output_of` already calls the
+   classifier.) → `./dev cargo test -p tddy-remote-shell`
+2. **`FollowPacing::after`** — `packages/tddy-agent-launch/src/follow_pacing.rs`. Keep a
+   `tddy_limits::Backoff::new(base * 2, max)` (n1's type) and an `Option<UnreachableKind>` "parked on"
+   plus an `Option<tddy_limits::InFlight>` guard. `Delivered`/`Quiet` → reset the backoff, drop the guard,
+   delay = `base`; log one line ("… answers again") only when leaving a parked state.
+   `Unreachable(Transport)` → delay = `backoff.next_delay()` (no log). `Unreachable(kind)` with
+   `kind.is_terminal()` → delay = `PARK_CAP`; on entering this kind (different from the stored one) take
+   `self.limit.enter()` and return `log: Some(format!("… {}: waiting {PARK_CAP:?} between probes",
+   kind.as_str()))`; otherwise `log: None`. → `./dev cargo test -p tddy-agent-launch --test
+   follow_pacing_acceptance`
+3. **Wire the followers** — `packages/tddy-agent-launch/src/log_follower.rs`.
+   - `follow_polling`: make `file_size` return `Result<Option<u64>, RemoteShellError>` (stop `.ok()?`);
+     map each poll to `FollowOutcome` (`Delivered` when bytes were delivered, `Quiet` when the size did
+     not grow, `Unreachable(kind)` from `RemoteShellError::Unreachable { kind, .. }`, `Unreachable(
+     Transport)` for any other error); sleep `pacing.after(outcome).delay`; `log::info!` the step's log.
+     Replace `POLL_INTERVAL` with `FollowPacing::polling()`.
+   - `follow`: replace the hand-rolled `REOPEN_BACKOFF` doubling with `FollowPacing::streaming()`: a
+     stream that delivered → `Delivered`; an `exec_streamed` error → `Unreachable(kind)`; a stream that
+     ended without delivering → `Quiet`… but keep today's doubling for that case by reporting
+     `Unreachable(Transport)` (an ended-empty stream is what an unreachable target looks like there).
+   → the follower suites `tests/transcript_follower_acceptance.rs`, `tests/remote_hook_follower_acceptance.rs`
+4. **The watcher** — `packages/tddy-cli-sessions/src/tmux_location.rs`: `on_terminal_unreachable` adds
+   `self.next` to `unreachable_for` (as `on_unreachable` does, so the grace still runs) and sets
+   `self.next = self.cap`. Carry the kind to the watcher: change `pub struct TmuxUnreachable(pub String)`
+   to `pub struct TmuxUnreachable { pub reason: String, pub terminal: bool }` with
+   `TmuxUnreachable::new(reason)` (terminal false) and `::terminal(reason)`, update the 14 construction
+   sites (`grep -rn "TmuxUnreachable(" packages`); in `tddy-agent-launch`'s `TargetTmux`
+   (`remote_agent_launch/target_tmux_location.rs`) build `terminal` from `RemoteShellError::Unreachable {
+   kind, .. }` with `kind.is_terminal()`; in `watch_until_gone`
+   (`cli_session_manager/tmux_reattach.rs:148-217`) call `on_terminal_unreachable` for a terminal one and
+   log the reason once per transition instead of on every probe.
+5. **Gates** — `./test -p tddy-remote-shell -p tddy-agent-launch -p tddy-cli-sessions -p
+   tddy-session-lifecycle`; clippy `--no-deps` on those four; `./dev cargo fmt`.
+
+Do **not**: add a shared per-workspace breaker or a reset from workspace state (the TODO this node
+writes, released by #host-roster #1122/#1123), or a connect deadline (TODO 2026-11-30).
+
 ## Implementation Milestones
 
 - [ ] Kinds + classifier
@@ -138,29 +187,37 @@ No real `coder` binary.
 
 ## Acceptance Tests
 
+Approved by the operator 2026-12-04.
+
 **tddy-remote-shell** — `packages/tddy-remote-shell/src/coder/unreachable.rs` (unit)
-- `a_workspace_that_must_be_started_is_classified_as_stopped`
-- `an_expired_coder_session_is_classified_as_auth_expired`
-- `a_client_server_version_mismatch_is_classified_as_version_mismatch`
-- `an_unrecognised_failure_is_classified_as_transport`
-- `only_transport_is_not_terminal`
+- `a_workspace_that_must_be_started_is_classified_as_stopped` — ❌
+- `an_expired_coder_session_is_classified_as_auth_expired` — ❌
+- `a_client_server_version_mismatch_is_classified_as_version_mismatch` — ❌
+- `an_unrecognised_failure_is_classified_as_transport` — ✅ guard
+- `only_transport_is_not_terminal` — ❌
+- (existing, now expecting `WorkspaceStopped`) `coder.rs` `an_unreachable_workspace_says_what_the_cli_printed_on_either_stream`; `tests/coder_shell_acceptance.rs` `a_stopped_workspace_is_unreachable_not_a_failed_command` — ❌
 
-**tddy-agent-launch** — `packages/tddy-agent-launch/tests/transcript_follower_acceptance.rs`
-- `a_transcript_follower_backs_off_while_its_target_is_unreachable`
-- `a_transcript_follower_whose_workspace_is_stopped_waits_its_park_cap_between_probes`
-- `a_transcript_follower_resumes_and_resets_its_delay_when_the_target_answers`
-
-**tddy-agent-launch** — `packages/tddy-agent-launch/tests/remote_hook_follower_acceptance.rs`
-- `a_hook_follower_whose_workspace_is_stopped_parks_at_its_cap_and_logs_the_kind_once`
-- `parked_followers_are_counted_on_the_parked_followers_limit`
+**tddy-agent-launch** — `packages/tddy-agent-launch/tests/follow_pacing_acceptance.rs`
+- `a_transcript_follower_backs_off_while_its_target_is_unreachable` — ❌
+- `a_transcript_follower_whose_workspace_is_stopped_waits_its_park_cap_between_probes` — ❌
+- `a_follower_says_why_it_parked_once_per_transition` — ❌
+- `a_follower_resumes_at_its_base_rate_when_the_target_answers` — ✅ guard
+- `a_quiet_poll_keeps_the_base_rate` — ✅ guard
+- `parked_followers_are_counted_on_the_parked_followers_limit` — ❌
 
 **tddy-cli-sessions** — `packages/tddy-cli-sessions/src/tmux_location_tests.rs`
-- `a_detach_watcher_jumps_to_its_cap_on_a_stopped_workspace`
-- `a_transport_failure_keeps_doubling_as_before`
+- `a_detach_watcher_jumps_to_its_cap_on_a_stopped_workspace` — ❌
+- `a_transport_failure_keeps_doubling_as_before` — ✅ guard
+
+Regression gates: `tddy-agent-launch/tests/{transcript_follower_acceptance,remote_hook_follower_acceptance}.rs`,
+`tddy-cli-sessions` tmux reattach tests, `tddy-session-lifecycle/tests/remote_target_tmux_reconnect`.
 
 ## Technical Debt & Production Readiness
 
-_(populated during development)_
+- **Link revisions (6h):** (1) the pacing is a pure state machine (`FollowPacing`) tested directly; the
+  follower suites are the regression gate for its wiring; (2) the watcher takes the kind through
+  `TmuxUnreachable` in green (14 mechanical sites), the contract adds `WatchBackoff::on_terminal_unreachable`;
+  (3) base moved from n2 (dropped) to n8 (#1140). Two existing tests now expect `WorkspaceStopped`.
 
 ## Refactoring Needed
 
@@ -209,10 +266,10 @@ _(not run)_
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` for items this change touches (Step 2b)
 - [x] Create/update PRD documentation
 - [x] Create changeset (this document)
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
-- [ ] USER REVIEW — acceptance tests
-- [ ] TDD Red — write failing unit/integration tests
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
+- [x] USER REVIEW — acceptance tests
+- [x] TDD Red — write failing unit/integration tests
 - [ ] TDD Green — implement with quality code
 - [ ] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete
