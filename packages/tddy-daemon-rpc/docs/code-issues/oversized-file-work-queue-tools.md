@@ -1,0 +1,30 @@
+# oversized-file: work_queue_tools.rs — the daemon's stack-tool port
+
+**Location:** `packages/tddy-daemon-rpc/src/exec_tool/work_queue_tools.rs`
+**Category:** oversized-file
+**Detected:** 2026-12-03 by the `/pr-wrap` file-length gate on #1107 (`#pr-groups` 1/5)
+**Metrics:** **527 production lines** (2026-12-03, #1107 at its wrap; 489 on `origin/master`), counted to the first `#[cfg(test)]` · budget 500 · ~1.05× over
+**Thresholds breached:** length 527 > 500
+**Restructure:** required — module seams (see below)
+**Status:** Open — split deferred with the operator's consent during #1107's run (the operator's brief pre-approved deferring splits of files this PR pushed past 500 to `docs/dev/todo/`), recorded in `docs/dev/todo/2026-12-03-pr-groups-group-model-deferred-oversized-file-splits.md`. `#pr-groups` 4/5 (stack follow) and 5/5 (group session) wire further tools through this port.
+
+## Measurement history
+
+| Run | Production lines | Note |
+|---|---|---|
+| 2026-12-03 | 489 → 527 | #1107: the `DaemonStackTools` struct grew the group tools' inputs (the stack clients port, the watch and armer fields already there) — the growth is `WorkQueueGithubClients::stacks_for`'s default refusal, its `RecordingGithubClient` forwarding, and the `WorkQueueOp::Group` dispatch arm in `run_stack_op`; the group logic itself lives in `work_queue_tools/group_ops.rs` |
+
+## Why it is not split in #1107
+
+The file is the port every stack tool is dispatched through; `#pr-groups` 4/5 and 5/5 edit the same
+dispatch and the same struct, so a split here would hand every later node a conflict.
+
+## What would close it
+
+Take the file under 500 with the `code-restructuring` skill, after the `#pr-groups` stack lands.
+Candidate seams (re-derive with `restructure anchors` against the tree of the day):
+
+| Seam | Items |
+|---|---|
+| A | the `DaemonStackTools` construction and its field plumbing into a `work_queue_tools/port.rs` |
+| B | the GitHub client ports (`WorkQueueGithub`, `WorkQueueGithubClients`, `RecordingGithubClient`) into `work_queue_tools/github_ports.rs` |

@@ -184,6 +184,12 @@ mod tests {
                 "mcp__tddy-tools__work_item_attach_file",
                 "mcp__tddy-tools__work_item_detach_file",
                 "mcp__tddy-tools__work_item_list_files",
+                // `#pr-groups` 1/5: the group tools.
+                "mcp__tddy-tools__work_group_create",
+                "mcp__tddy-tools__work_group_add_member",
+                "mcp__tddy-tools__work_group_remove_member",
+                "mcp__tddy-tools__work_group_move_member",
+                "mcp__tddy-tools__work_group_status",
                 "mcp__tddy-tools__work_item_merge",
                 "mcp__tddy-tools__work_item_close",
                 "mcp__tddy-tools__work_item_repoint",

@@ -292,13 +292,19 @@ mod tests {
             .chain(crate::work_item_commit_flow_tools::WORK_ITEM_COMMIT_FLOW_TOOL_NAMES.iter())
             .chain(crate::work_queue_schedule_tools::WORK_QUEUE_SCHEDULE_TOOL_NAMES.iter())
             .chain(crate::work_item_file_tools::WORK_ITEM_FILE_TOOL_NAMES.iter())
+            .chain(crate::work_group_tools::WORK_GROUP_TOOL_NAMES.iter())
             .chain(WORK_ITEM_GIT_TOOL_NAMES.iter())
             .map(|name| name.to_string())
             .collect();
         assert_eq!(owner, every);
         assert_eq!(
             addressed,
-            vec!["work_queue_status", "work_pr_read", "work_item_list_files"]
+            vec![
+                "work_queue_status",
+                "work_pr_read",
+                "work_item_list_files",
+                "work_group_status"
+            ]
         );
     }
 
@@ -328,7 +334,8 @@ mod tests {
                 "ListSessions",
                 "work_queue_status",
                 "work_pr_read",
-                "work_item_list_files"
+                "work_item_list_files",
+                "work_group_status"
             ]
         );
         assert_eq!(none, vec!["ListSessions"]);

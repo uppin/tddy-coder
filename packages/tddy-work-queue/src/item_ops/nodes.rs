@@ -4,6 +4,7 @@ use std::path::Path;
 
 use tddy_core::changeset::WorkItem;
 
+use super::groups;
 use super::order::assign_missing_display_order;
 use super::repoint::realign_node_to_effective_base;
 use super::{
@@ -215,8 +216,11 @@ pub fn delete_work_item(
 
     // Validate the stack the delete *would* produce before writing anything. `topo_order` ignores
     // parent ids that resolve to no node, so a delete is the one mutation that could leave the stack
-    // describing an edge nothing checks — the reparenting below is what keeps it whole.
+    // describing an edge nothing checks — the reparenting below is what keeps it whole. `#pr-groups`
+    // 1/5: keep the groups whole the same way — a deleted group detaches its members, a deleted
+    // member leaves its group.
     let mut candidate = stack.clone();
+    groups::forget_item(&mut candidate, node_id);
     remove_node_reparenting_children(&mut candidate, node_id);
     reject_if_cyclic(&candidate, "delete_work_item")?;
 
@@ -224,6 +228,7 @@ pub fn delete_work_item(
     session_dir
         .update_stack(|stack| {
             assign_missing_display_order(stack);
+            groups::forget_item(stack, node_id);
             removed = remove_node_reparenting_children(stack, node_id);
         })
         .map_err(|e| format!("delete_work_item: failed to write stack: {e}"))?;

@@ -20,6 +20,7 @@ pull requests.
 | `github_rest_common.rs` | shared REST constants (`Accept`, API version, user agents) and the token-taking `curl_github_*_with_token` entry points (the API root is a parameter) — a pure leaf; nothing reads a token from the environment |
 | `github_pr.rs` | the PR helpers `tddy-tools` exposes over MCP |
 | `pr_api.rs` | the `GithubPrApi` / `GithubPrInsightApi` traits and their DTOs — `PrState`, `PrDetail`, `PrFile`, `PrReview`, `CheckRun`, `PrLookupOutcome`, … — plus the live REST implementation |
+| `stacks.rs` | the registered PR stacks (`gh stack link`), read over REST (`GET repos/{o}/{r}/stacks/{n}`, `GET …/stacks?pull_request={n}`): `GithubStack` (pulls bottom first), `StackPull`, the `GithubStackApi` trait and `parse_stack` / `parse_stack_list`. Distinct from `gh_stack`, which reads the host's local `gh stack` tracking |
 | `pr_json.rs`, `check_runs.rs` | parsing of GitHub's PR, review, comment and check-run JSON, shared by `pr_api` and the GitHub inbox |
 | `conditional.rs` | `ConditionalRead` — a `GET` answering `304`/`2xx` with ETag, poll interval and rate-limit headers, over REST (`RestConditionalRead`) or `gh api -i` (`GhCliConditionalRead`). See [docs/conditional-read.md](docs/conditional-read.md) |
 | `trunk_feed.rs` | `TrunkFeed` / `TrunkPoller`, the trunk watch's polling rule. See [docs/trunk-feed.md](docs/trunk-feed.md) |

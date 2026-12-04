@@ -1,0 +1,53 @@
+{
+  "number": 1105,
+  "url": "https://api.github.com/repos/uppin/tddy-coder/stacks/1105",
+  "base": {
+    "ref": "master"
+  },
+  "open": true,
+  "created_at": "2026-12-03T07:46:18Z",
+  "pull_requests": [
+    {
+      "number": 1102,
+      "state": "open",
+      "draft": true,
+      "merged_at": null,
+      "html_url": "https://github.com/uppin/tddy-coder/pull/1102",
+      "head": {
+        "ref": "fix/remote-session-ssh-key-resolution",
+        "sha": "4f5fdfa1d9e8f7461b47a9e1e66574afbb650f97"
+      },
+      "base": {
+        "ref": "master"
+      }
+    },
+    {
+      "number": 1103,
+      "state": "open",
+      "draft": true,
+      "merged_at": null,
+      "html_url": "https://github.com/uppin/tddy-coder/pull/1103",
+      "head": {
+        "ref": "feature/target-key/forward-agent-checkbox",
+        "sha": "ecfe6c7745e2c48e6c14d5b55eb247eca5db15f0"
+      },
+      "base": {
+        "ref": "fix/remote-session-ssh-key-resolution"
+      }
+    },
+    {
+      "number": 1104,
+      "state": "open",
+      "draft": true,
+      "merged_at": null,
+      "html_url": "https://github.com/uppin/tddy-coder/pull/1104",
+      "head": {
+        "ref": "feature/target-key/key-passphrase",
+        "sha": "795281a3e0241d6f68b282fca3c0b9722d257c3f"
+      },
+      "base": {
+        "ref": "feature/target-key/forward-agent-checkbox"
+      }
+    }
+  ]
+}

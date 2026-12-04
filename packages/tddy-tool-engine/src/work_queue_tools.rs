@@ -82,6 +82,7 @@ pub fn is_stack_tool(name: &str) -> bool {
         || crate::work_queue_waves_tools::WORK_QUEUE_WAVES_TOOL_NAMES.contains(&name)
         || crate::work_item_commit_flow_tools::WORK_ITEM_COMMIT_FLOW_TOOL_NAMES.contains(&name)
         || crate::work_queue_schedule_tools::WORK_QUEUE_SCHEDULE_TOOL_NAMES.contains(&name)
+        || crate::work_group_tools::is_work_group_tool(name)
 }
 
 /// Whether `name` is one of the tools a node of a stack is offered for its own stack:
@@ -90,6 +91,7 @@ pub fn is_stack_tool(name: &str) -> bool {
 pub fn is_stack_read_tool(name: &str) -> bool {
     matches!(name, PR_STACK_STATUS | PR_READ)
         || name == crate::work_item_file_tools::WORK_ITEM_LIST_FILES
+        || crate::work_group_tools::is_work_group_read_tool(name)
 }
 
 /// The session calling a work tool, as the daemon read it from its own records. What it may do is
@@ -277,6 +279,8 @@ pub enum WorkQueueOp {
     ListFiles {
         item_id: String,
     },
+    /// `#pr-groups` 1/5: one of the `work_group_*` tools.
+    Group(crate::work_group_tools::WorkGroupOp),
 }
 
 /// Where an attach's bytes come from — a file the queue-owner host can already read.
@@ -351,7 +355,7 @@ pub async fn execute_stack_tool(
     }
 }
 
-mod args;
+pub(crate) mod args;
 #[cfg(test)]
 use args::work_queue_op_of;
 

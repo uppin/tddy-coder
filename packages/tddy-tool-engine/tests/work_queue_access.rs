@@ -88,6 +88,7 @@ fn the_owner_is_offered_every_work_tool_except_creation() {
         )
         .chain(tddy_tool_engine::work_queue_schedule_tools::WORK_QUEUE_SCHEDULE_TOOL_NAMES.iter())
         .chain(WORK_ITEM_FILE_TOOL_NAMES.iter())
+        .chain(tddy_tool_engine::work_group_tools::WORK_GROUP_TOOL_NAMES.iter())
         .chain(WORK_ITEM_GIT_TOOL_NAMES.iter())
         .map(|name| name.to_string())
         .collect();
@@ -103,6 +104,7 @@ fn an_addressed_session_is_offered_the_reads_and_nobody_else_anything() {
                 PR_STACK_STATUS.to_string(),
                 PR_READ.to_string(),
                 "work_item_list_files".to_string(),
+                "work_group_status".to_string(),
             ],
             Vec::<String>::new()
         )

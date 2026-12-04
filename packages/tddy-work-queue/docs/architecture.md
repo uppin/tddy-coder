@@ -61,6 +61,7 @@ fixtures the concern modules' tests share.
 | `nodes.rs` | `add_work_item`, `update_work_item`, `delete_work_item`, `set_work_item_parents`, with `AddWorkItemInput`, `UpdateWorkItemInput`, `DeletedNode` |
 | `repoint.rs` | `repoint_work_item`; `realign_node_to_effective_base` (`pub(super)`) — the rebase / force-push / PR re-target that `set_work_item_parents` shares with a repoint |
 | `adopt.rs` | `adopt_pr_as_stack_node`, `adopt_pr_as_work_item`, `sync_node_to_github_pr`, `AdoptedPrFacts`. An adopted draft PR records `pr_status.phase = "open"` |
+| `groups.rs` | work item groups (`#pr-groups` 1/5): `create_group`, `make_group`, `add_member`, `remove_member`, `move_member`, `members_in_order`, `member_for_pull` (reuse-or-adopt lookup) and `forget_item` (what delete calls), with `MemberPlacement` and the refusals in `GroupError`. The invariants: an item is a member of at most one group, a group is never a member and owns no PR or branch, a member id appears once across the group |
 | `pull_base.rs` | `pull_base_into_node_branch`, `BaseSyncStrategy`, `PullBaseReport` |
 | `item_files.rs` | a work item's files, as queue data: `record_attached_file` (duplicate basenames refused, at most `MAX_FILES_PER_ITEM`), `record_detached_file`, `files_of`, with `WorkItemFileError` — the pure list ops the attach/detach RPC and tools record through; the bytes live in `tddy_changeset::session_work_queue_files` |
 
@@ -103,7 +104,8 @@ number out of a node's `pr_status.url` — the one identity a node's PR has — 
 `line_edges_through_inbox` / `queue_graph` read each item's open PR base through `GithubInbox` and resolve it
 with `line_endpoint_of_base` (`LineEndpoint::{Item, Trunk, External}`); `planned_line_parent` /
 `planned_line_edges` give the planned base when no PR is readable. `set_dependencies` replaces an item's
-`needs` (refusing unknown items and cycles, `LineageError`), `dependencies_of` flattens them to sorted
+`needs` (refusing unknown items, cycles, and — since `#pr-groups` 1/5 — a group as the item or as a need,
+`LineageError::Group`: the members are the units), `dependencies_of` flattens them to sorted
 `DependencyEdge`s, `detect_cycle` returns the closing path. Line edges are never stored.
 
 ### `waves.rs` — waves, the derived line and readiness *(added 2026-11-23)*
@@ -112,7 +114,19 @@ Pure over the queue's items (in order) and its dependency edges: `waves` (cycle 
 `detect_cycle`), `derive_line`, `transitive_dependents`, `readiness` (binding needs minus the `done` items),
 `line_check`, and `queue_waves`, which derives them in one pass for the RPC, the tool and the status.
 `merged_items` names the items the stored record says have landed; the status stream adds the inbox's live
-merged PRs before calling `queue_waves`.
+merged PRs before calling `queue_waves`. Since `#pr-groups` 1/5 the waves are derived over `wave_items`
+(groups left out — a group has no needs and owns no PR), and `group_waves` reports each group's wave as the
+highest wave among its members, 0 for a group with none.
+
+### `group_rollup.rs` — a group's rolled-up status *(added 2026-12-03, `#pr-groups` 1/5)*
+
+Derived from the members on every read, never stored: `rollup(&[MemberFacts]) -> GroupRollup` folds each
+member's phase (`MemberPhase`, from the live PR state, else the recorded `pr_status`, else planned), derived
+internal status and check counts into the group's phase, counts, summed checks and the `MemberAttention`
+list (`conflicts`, `needs-repoint`, `blocked`, `checks-failed` — one entry per member and reason, in member
+then reason order). `member_facts` reads a member from the status view's `WorkItemStatus`; `rollup_view`
+puts the roll-up on the wire as `GroupRollupView`. `inbox_reads::work_queue_status_view` attaches it to each
+group's row, so the status stream and `work_queue_status` carry it without a second read.
 
 ### `commit_flow.rs` — own commits, inbox and outbox *(added 2026-11-23)*
 
@@ -138,7 +152,10 @@ checkout, reads `Unknown`. The status stream and the `work_queue_status` tool ov
 
 Pure over a `ScheduleSnapshot` of the item's facts: `evaluate` gives a `ScheduleView` of conditions
 (`Met`/`Waiting`/`Blocked`, with detail), the worst-condition status and `held_up_on`; `arm`, `disarm` and
-`arm_wave` edit `WorkQueue.schedules` (one per item; arming replaces). `check_verdict` and `review_verdict`
+`arm_wave` edit `WorkQueue.schedules` (one per item; arming replaces). `arm` refuses a group
+(`ScheduleError::Group`, naming its members — a group carries no schedule of its own), and `arm_group`
+(`#pr-groups` 1/5) arms a merge on each open member in group order, refusing a propagation the same way.
+`check_verdict` and `review_verdict`
 fold check runs and reviews into verdicts. The daemon (`tddy-daemon-rpc` `work_queue/schedules/`) gathers
 the snapshot — line parent (`lineage`), inbox predictions (`commit_flow`), checks and reviews through the
 GitHub inbox, worktree sync state — and the status stream re-evaluates every schedule on each update.

@@ -67,6 +67,9 @@ pub enum LineageError {
     NoSuchItem(String),
     /// The edges would close this cycle (item ids, first repeated last).
     Cycle(Vec<String>),
+    /// `#pr-groups` 1/5: the named item is a group. A group carries no needs of its own, and no
+    /// item may need a group — its members are the units.
+    Group(String),
 }
 
 impl std::fmt::Display for LineageError {
@@ -77,6 +80,11 @@ impl std::fmt::Display for LineageError {
                 f,
                 "these dependencies would close a cycle: {}",
                 path.join(" -> ")
+            ),
+            Self::Group(id) => write!(
+                f,
+                "item '{id}' is a group: a group has no needs of its own and cannot be needed — set \
+                 dependencies on its members"
             ),
         }
     }
@@ -184,6 +192,16 @@ pub fn set_dependencies(
     }
     if let Some(unknown) = needs.iter().find(|need| queue.node(need).is_none()) {
         return Err(LineageError::NoSuchItem(unknown.clone()));
+    }
+    // `#pr-groups` 1/5: the members are the units — a group carries no needs and is never one.
+    if queue.node(item_id).is_some_and(|item| item.is_group()) {
+        return Err(LineageError::Group(item_id.to_string()));
+    }
+    if let Some(group) = needs
+        .iter()
+        .find(|need| queue.node(need).is_some_and(|item| item.is_group()))
+    {
+        return Err(LineageError::Group(group.clone()));
     }
     let mut seen = BTreeSet::new();
     let needs: Vec<String> = needs

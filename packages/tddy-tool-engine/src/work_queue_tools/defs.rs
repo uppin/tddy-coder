@@ -143,6 +143,8 @@ pub fn stack_tool_defs() -> Vec<ToolDef> {
     defs.extend(crate::work_queue_schedule_tools::work_queue_schedule_tool_defs());
     // The work item file tools: what an item carries, attached and detached on the queue.
     defs.extend(crate::work_item_file_tools::work_item_file_tool_defs());
+    // `#pr-groups` 1/5: the group tools close the list.
+    defs.extend(crate::work_group_tools::work_group_tool_defs());
     defs
 }
 

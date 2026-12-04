@@ -15,6 +15,7 @@ pub mod commit_flow;
 pub mod docs;
 pub mod engine;
 pub mod git_ops;
+pub mod group_rollup;
 pub mod inbox_reads;
 pub mod internal_status;
 pub mod item_ops;

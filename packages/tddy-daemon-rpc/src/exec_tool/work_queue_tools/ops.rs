@@ -285,6 +285,10 @@ pub(super) fn run(env: &OpEnv, github: &GithubSource, op: WorkQueueOp) -> Result
             "the work item file tools are served on their own arm, not this blocking dispatcher"
                 .to_string(),
         ),
+        WorkQueueOp::Group(_) => Err(
+            "the work item group tools are served on their own arm, not this blocking dispatcher"
+                .to_string(),
+        ),
     }
 }
 
