@@ -76,6 +76,7 @@ pub struct DaemonMetrics {
     rpc_durations: Family<RpcLabels, Histogram, RpcDurationBuckets>,
     livekit_rooms: Gauge,
     open_fds: Gauge,
+    limits: Option<tddy_limits::LimitRegistry>,
 }
 
 impl DaemonMetrics {
@@ -146,7 +147,18 @@ impl DaemonMetrics {
             rpc_durations,
             livekit_rooms,
             open_fds,
+            limits: None,
         }
+    }
+
+    /// Serve every limit registered with `limits` as the `tddy_limit_*` families: capacity,
+    /// depth, high-water mark, rejected and dropped totals, labelled `limit` (plus the limit's own
+    /// labels), read at scrape time.
+    #[must_use]
+    pub fn with_limits(mut self, limits: tddy_limits::LimitRegistry) -> Self {
+        // TODO(limits): implement — encode `limits.readings()` in `encode`.
+        self.limits = Some(limits);
+        self
     }
 
     pub fn session_started(&self, result: StartResult) {

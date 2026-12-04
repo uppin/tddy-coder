@@ -16,6 +16,7 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
+use tddy_limits::{LimitHandle, LimitKind, LimitRegistry, LimitSpec};
 use tddy_rpc::Status;
 use tokio::sync::{watch, Semaphore};
 
@@ -25,15 +26,22 @@ type Shared<T> = Option<Result<T, String>>;
 pub(crate) struct BlockingLane<T> {
     permits: Arc<Semaphore>,
     in_flight: Arc<Mutex<HashMap<String, watch::Receiver<Shared<T>>>>>,
+    /// The visible limit of the permit set this lane draws on (shared by lanes sharing permits):
+    /// permits in use as depth, refusals as rejections.
+    #[expect(dead_code, reason = "TODO(limits): fed by `join_or_start` once implemented")]
+    limit: LimitHandle,
 }
 
 impl<T: Clone + Send + Sync + 'static> BlockingLane<T> {
     /// A lane drawing on `permits` — which several lanes may share, so their jobs are bounded
-    /// together.
-    pub(crate) fn new(permits: Arc<Semaphore>) -> Self {
+    /// together — and reporting them on `limit`.
+    pub(crate) fn new(permits: Arc<Semaphore>, limit: LimitHandle) -> Self {
+        // TODO(limits): implement — hold an `InFlight` beside each permit, `record_rejected` on a
+        // refusal.
         Self {
             permits,
             in_flight: Arc::new(Mutex::new(HashMap::new())),
+            limit,
         }
     }
 
@@ -129,6 +137,9 @@ async fn await_answer<T: Clone>(
 /// How many `QueryBranch` blocking jobs may run at once, across all of its legs.
 const QUERY_BRANCH_PERMITS: usize = 4;
 
+/// The limit the lanes' shared permits are reported under.
+pub(crate) const QUERY_BRANCH_LANE_LIMIT: &str = "work_queue.query_branch_lane";
+
 /// One lane per `QueryBranch` leg that runs on the blocking pool, all bounded by one shared set of
 /// [`QUERY_BRANCH_PERMITS`].
 pub(crate) struct QueryBranchLanes {
@@ -139,13 +150,23 @@ pub(crate) struct QueryBranchLanes {
 }
 
 impl QueryBranchLanes {
+    /// The lanes, reporting their shared permits in the process limit registry.
     pub(crate) fn new() -> Self {
+        Self::with_limits(&LimitRegistry::process())
+    }
+
+    /// The lanes, reporting their shared permits as [`QUERY_BRANCH_LANE_LIMIT`] in `limits`.
+    pub(crate) fn with_limits(limits: &LimitRegistry) -> Self {
         let permits = Arc::new(Semaphore::new(QUERY_BRANCH_PERMITS));
+        let limit = limits.register(
+            LimitSpec::new(QUERY_BRANCH_LANE_LIMIT, LimitKind::Pool)
+                .with_capacity(QUERY_BRANCH_PERMITS as u64),
+        );
         Self {
-            session: BlockingLane::new(Arc::clone(&permits)),
-            worktree: BlockingLane::new(Arc::clone(&permits)),
-            remote: BlockingLane::new(Arc::clone(&permits)),
-            base_sync: BlockingLane::new(permits),
+            session: BlockingLane::new(Arc::clone(&permits), limit.clone()),
+            worktree: BlockingLane::new(Arc::clone(&permits), limit.clone()),
+            remote: BlockingLane::new(Arc::clone(&permits), limit.clone()),
+            base_sync: BlockingLane::new(permits, limit),
         }
     }
 }
