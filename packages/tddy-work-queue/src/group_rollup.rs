@@ -7,7 +7,7 @@
 //! status is `has-conflicts`, `needs-repoint` or `blocked`, or when any of its checks failed — one
 //! entry per member and reason.
 
-use tddy_core::changeset::WorkItem;
+use tddy_core::changeset::{WorkItem, WorkQueue};
 use tddy_service::proto::work_queue::{GroupAttentionView, GroupRollupView, WorkItemStatus};
 
 /// Where one member's PR stands.
@@ -100,6 +100,47 @@ pub struct GroupRollup {
     pub checks: CheckCounts,
     /// In member order, then reason order (`Conflicts`, `NeedsRepoint`, `Blocked`, `ChecksFailed`).
     pub attention: Vec<MemberAttention>,
+}
+
+/// Fold each group's roll-up (`#pr-groups` 1/5) into its status row — `rows` in queue order, one
+/// per node, the way both status readers build them (through the inbox, or from the stored record
+/// when the daemon has no GitHub inbox). A group's wave is the highest wave among its members.
+///
+/// A group whose record names a member the queue no longer holds (a hand-edited record) reads no
+/// roll-up, the way a cycle in the edges reads wave 0 — a corrupt record never fails the whole
+/// status.
+pub fn attach_to_rows(
+    queue: &WorkQueue,
+    derived: Option<&crate::waves::QueueWaves>,
+    rows: &mut [WorkItemStatus],
+) {
+    for (index, item) in queue.nodes.iter().enumerate() {
+        if !item.is_group() {
+            continue;
+        }
+        let Ok(members) = crate::item_ops::groups::members_in_order(queue, &item.node_id) else {
+            continue;
+        };
+        let facts: Vec<MemberFacts> = members
+            .iter()
+            .filter_map(|member| {
+                let row = queue
+                    .nodes
+                    .iter()
+                    .position(|node| node.node_id == *member)?;
+                Some(member_facts(&queue.nodes[row], &rows[row]))
+            })
+            .collect();
+        if let Some(wave) = derived.and_then(|derived| {
+            crate::waves::group_waves(queue, &derived.waves)
+                .into_iter()
+                .find(|(group_id, _)| group_id == &item.node_id)
+                .map(|(_, wave)| wave)
+        }) {
+            rows[index].wave = wave;
+        }
+        rows[index].group = Some(rollup_view(&rollup(&facts)));
+    }
 }
 
 /// Roll `members` (in group order) up into the group's status.

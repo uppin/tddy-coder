@@ -10,7 +10,7 @@ use serde_json::{json, Value};
 use tddy_core::changeset::WorkQueue;
 use tddy_github::pr_api::{GithubPrInsightApi, PrDetail, PrState};
 use tddy_github::stacks::GithubStack;
-use tddy_service::proto::work_queue::{GroupRollupView, WorkItemStatus};
+use tddy_service::proto::work_queue::{GroupRollupView, PrStatusView, WorkItemStatus};
 use tddy_tool_engine::work_group_tools::{GroupSlot, MemberSource, WorkGroupOp};
 use tddy_work_queue::item_ops::groups::{
     add_member, create_group, make_group, member_for_pull, members_in_order, move_member,
@@ -54,6 +54,9 @@ impl DaemonStackTools {
         let queue = tokio::task::spawn_blocking(move || read_queue(&read_env))
             .await
             .map_err(|e| format!("the group status failed to finish: {e}"))??;
+        // The inbox the statuses are read through; a daemon without one answers from the stored
+        // record, the way `work_queue_status` does — the roll-up folds from whatever the members'
+        // rows read.
         let site = self
             .pull_requests
             .site_for_session(
@@ -62,26 +65,30 @@ impl DaemonStackTools {
                 &env.project_id,
                 &self.session_token,
             )
-            .map_err(|status| status.message().to_string())?;
-        let view =
-            tddy_work_queue::inbox_reads::work_queue_status_view(&site.inbox, &site.repo, &queue)
-                .await;
+            .ok();
+        let mut rows = match site {
+            Some(site) => {
+                tddy_work_queue::inbox_reads::work_queue_status_view(&site.inbox, &site.repo, &queue)
+                    .await
+                    .items
+            }
+            None => {
+                let stored = queue.clone();
+                tokio::task::spawn_blocking(move || stored_status_rows(&stored))
+                    .await
+                    .map_err(|e| format!("the group status failed to finish: {e}"))?
+            }
+        };
         let members =
             members_in_order(&queue, &group_id).map_err(|e| format!("work_group_status: {e}"))?;
-        let rollup = view
-            .items
+        let rollup = rows
             .iter()
             .find(|item| item.item_id == group_id)
             .and_then(|item| item.group.clone())
             .ok_or_else(|| format!("work_group_status: group '{group_id}' reads no roll-up"))?;
         let member_rows: Vec<Value> = members
             .iter()
-            .filter_map(|id| {
-                view.items
-                    .iter()
-                    .find(|item| &item.item_id == id)
-                    .map(member_row)
-            })
+            .filter_map(|id| rows.iter().find(|item| &item.item_id == id).map(member_row))
             .collect();
         let mut answer = json!({
             "group_id": group_id,
@@ -112,6 +119,54 @@ fn member_row(status: &WorkItemStatus) -> Value {
         "wave": status.wave,
         "binding_needs": status.binding_needs,
     })
+}
+
+/// The status rows of the stored record alone — the phase each item's recorded `pr_status` (or its
+/// assigned PR's existence) carries, its wave and binding needs, no live PR state and no checks —
+/// the way `work_queue_status` answers when the inbox is unavailable. Each group's roll-up is
+/// folded from these rows.
+fn stored_status_rows(queue: &WorkQueue) -> Vec<WorkItemStatus> {
+    let derived = tddy_work_queue::waves::queue_waves(
+        &tddy_work_queue::waves::wave_items(queue),
+        &tddy_work_queue::lineage::dependencies_of(queue),
+        &tddy_work_queue::waves::merged_items(queue),
+    )
+    .ok();
+    let mut rows: Vec<WorkItemStatus> = queue
+        .nodes
+        .iter()
+        .map(|item| {
+            let pr_exists = item.pr.is_some() || item.pr_status.is_some();
+            WorkItemStatus {
+                item_id: item.node_id.clone(),
+                pr: Some(PrStatusView {
+                    exists: pr_exists,
+                    number: item.pr.as_ref().map_or(0, |pr| pr.number),
+                    url: item.pr.as_ref().map_or_else(String::new, |pr| pr.url.clone()),
+                    ..Default::default()
+                }),
+                wave: derived
+                    .as_ref()
+                    .and_then(|derived| {
+                        derived
+                            .waves
+                            .iter()
+                            .position(|wave| wave.contains(&item.node_id))
+                    })
+                    .map_or(0, |index| index as u32 + 1),
+                binding_needs: derived
+                    .as_ref()
+                    .and_then(|derived| {
+                        derived.readiness.iter().find(|(id, _)| id == &item.node_id)
+                    })
+                    .map(|(_, needs)| needs.clone())
+                    .unwrap_or_default(),
+                ..Default::default()
+            }
+        })
+        .collect();
+    tddy_work_queue::group_rollup::attach_to_rows(queue, derived.as_ref(), &mut rows);
+    rows
 }
 
 /// The roll-up as the answer carries it.
@@ -392,7 +447,8 @@ fn adopt_pr(
     adopt_from(env, pull_number, &pr)
 }
 
-/// Adopt `pull_number` from the PR detail already read.
+/// Adopt `pull_number` from the PR detail already read, and record it as the new item's assigned
+/// PR (`WorkItem.pr`) — the group member's reads key on it.
 fn adopt_from(env: &OpEnv, pull_number: u64, pr: &PrDetail) -> Result<String, String> {
     let home = env.home()?;
     let node = adopt_pr_as_stack_node(
@@ -408,6 +464,23 @@ fn adopt_from(env: &OpEnv, pull_number: u64, pr: &PrDetail) -> Result<String, St
         vec![],
     )
     .map_err(|e| format!("adopting PR #{pull_number} as a work item: {e}"))?;
+    let assigned = tddy_core::changeset::AssignedPr {
+        number: pull_number,
+        url: pr.url.clone(),
+        head_branch: pr.head_branch.clone(),
+    };
+    let node_id = node.node_id.clone();
+    let mut failure: Option<String> = None;
+    home.update_stack(|queue| {
+        if let Err(e) = tddy_work_queue::item_ops::item_links::assign_pr(queue, &node_id, assigned)
+        {
+            failure = Some(e.to_string());
+        }
+    })
+    .map_err(|e| format!("adopting PR #{pull_number}: assigning it to the new item: {e}"))?;
+    if let Some(reason) = failure {
+        return Err(format!("adopting PR #{pull_number}: {reason}"));
+    }
     Ok(node.node_id)
 }
 

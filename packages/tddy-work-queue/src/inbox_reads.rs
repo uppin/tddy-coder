@@ -201,58 +201,12 @@ pub async fn work_queue_status_view(
             group: None,
         });
     }
-    attach_group_rollups(queue, derived.as_ref(), &mut items);
+    crate::group_rollup::attach_to_rows(queue, derived.as_ref(), &mut items);
     WorkQueueStatusView {
         items,
         unavailable_reason: String::new(),
         // Filled by the status stream, which evaluates the queue's schedules (`#workqueue` 13/14).
         schedules: Vec::new(),
-    }
-}
-
-/// Fold each group's roll-up (`#pr-groups` 1/5) into its status row: the members' own statuses,
-/// read in this same view, rolled up by `group_rollup`. A group's wave is the highest wave among
-/// its members.
-///
-/// A group whose record names a member the queue no longer holds (a hand-edited record) reads no
-/// roll-up, the way a cycle in the edges reads wave 0 — a corrupt record never fails the whole
-/// status.
-fn attach_group_rollups(
-    queue: &WorkQueue,
-    derived: Option<&crate::waves::QueueWaves>,
-    items: &mut [WorkItemStatus],
-) {
-    for (index, item) in queue.nodes.iter().enumerate() {
-        if !item.is_group() {
-            continue;
-        }
-        let Ok(members) = crate::item_ops::groups::members_in_order(queue, &item.node_id) else {
-            continue;
-        };
-        let facts: Vec<crate::group_rollup::MemberFacts> = members
-            .iter()
-            .filter_map(|member| {
-                let row = queue
-                    .nodes
-                    .iter()
-                    .position(|node| node.node_id == *member)?;
-                Some(crate::group_rollup::member_facts(
-                    &queue.nodes[row],
-                    &items[row],
-                ))
-            })
-            .collect();
-        if let Some(wave) = derived.and_then(|derived| {
-            crate::waves::group_waves(queue, &derived.waves)
-                .into_iter()
-                .find(|(group_id, _)| group_id == &item.node_id)
-                .map(|(_, wave)| wave)
-        }) {
-            items[index].wave = wave;
-        }
-        items[index].group = Some(crate::group_rollup::rollup_view(
-            &crate::group_rollup::rollup(&facts),
-        ));
     }
 }
 
