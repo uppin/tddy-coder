@@ -52,6 +52,7 @@ pub mod session_reach;
 pub mod session_room;
 pub mod session_rooms_port;
 pub mod split_rooms;
+mod sync_tick;
 pub mod terminal_exposure;
 
 pub use common_room_supervisor::{CommonRoomSupervisor, SupervisedCommonRoom};

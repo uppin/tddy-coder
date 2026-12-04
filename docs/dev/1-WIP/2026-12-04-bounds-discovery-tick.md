@@ -83,9 +83,9 @@ The streak's real dependency edges (behaviour needs marked `⇒`):
 
 ## Scope
 
-- [ ] Skip missed ticks
-- [ ] Non-blocking `offer`
-- [ ] Snapshot write off the worker
+- [x] Skip missed ticks
+- [x] Non-blocking `offer`
+- [ ] Snapshot write off the worker — dropped (see Technical Debt & Production Readiness: `record_snapshot` stays on the worker)
 
 ## Technical Changes
 
@@ -133,8 +133,8 @@ tick period or what a sync does, or touch the `set_metadata` cadence.
 
 ## Implementation Milestones
 
-- [ ] `sync_tick` skips missed ticks
-- [ ] Bounded, ordered `offer`
+- [x] `sync_tick` skips missed ticks
+- [x] Bounded, ordered `offer`
 
 ## Testing Plan
 

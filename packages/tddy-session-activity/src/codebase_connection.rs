@@ -388,10 +388,12 @@ pub fn follow_recovery_needed(newest_record_text: Option<&str>) -> bool {
 
 /// The daemon-wide watcher of every split session's codebase host.
 pub struct CodebaseConnectionWatcher {
-    bus: Arc<SessionNotificationBus>,
     liveness: Arc<dyn SubscriberLiveness>,
     debounce_ms: u64,
     inner: Mutex<Inner>,
+    /// The queue of the watcher's one ordered delivery thread (see [`Self::offer`]). The thread
+    /// ends when this sender is dropped with the watcher.
+    delivery: std::sync::mpsc::Sender<(SessionNotification, std::sync::mpsc::Sender<()>)>,
 }
 
 impl CodebaseConnectionWatcher {
@@ -400,11 +402,34 @@ impl CodebaseConnectionWatcher {
         liveness: Arc<dyn SubscriberLiveness>,
         debounce_ms: u64,
     ) -> Self {
+        let (delivery, deliveries) =
+            std::sync::mpsc::channel::<(SessionNotification, std::sync::mpsc::Sender<()>)>();
+        let delivery_bus = Arc::clone(&bus);
+        std::thread::spawn(move || {
+            let runtime = match tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+            {
+                Ok(runtime) => runtime,
+                Err(e) => {
+                    log::warn!(
+                        target: "tddy_daemon::codebase_connection",
+                        "the codebase-connection delivery thread could not start its runtime: {e}"
+                    );
+                    return;
+                }
+            };
+            // One thread, one runtime: deliveries stay in the order they were offered.
+            while let Ok((notification, delivered)) = deliveries.recv() {
+                runtime.block_on(delivery_bus.publish(notification));
+                let _ = delivered.send(());
+            }
+        });
         Self {
-            bus,
             liveness,
             debounce_ms,
             inner: Mutex::new(Inner::default()),
+            delivery,
         }
     }
 
@@ -536,35 +561,31 @@ impl CodebaseConnectionWatcher {
     pub const OFFER_WAIT: std::time::Duration = std::time::Duration::from_millis(250);
 
     /// Offer one notification to the bus's subscribers from synchronous code: the watcher is
-    /// driven from a discovery tick and a peer-call path, neither of which can await. Each offer
-    /// is driven to completion on a dedicated current-thread runtime, the way a synchronous caller
-    /// asks the session host for a token (`tddy-github`'s `ask_the_session_host`) — a subscriber's
-    /// delivery is file and channel work, never a timer, so nothing is left stranded. Announcements
-    /// are rare by construction (a settled transition), so the runtime is not a hot path.
+    /// driven from a discovery tick and a peer-call path, neither of which can await. The delivery
+    /// runs on the watcher's own ordered delivery thread (one thread, one current-thread
+    /// runtime), and the caller waits at most [`Self::OFFER_WAIT`] for it: a subscriber that
+    /// answers quickly still completes inside the call, while a subscriber delivering over a
+    /// slow network (an operator chat channel) finishes in the background instead of holding
+    /// the discovery tick — and with it a runtime worker — until it answers. Announcements are
+    /// rare by construction (a settled transition), so the thread is not a hot path.
     fn offer(&self, notification: SessionNotification) {
-        // TODO(discovery-tick): implement — hand the delivery to the watcher's ordered delivery
-        // thread and wait at most `Self::OFFER_WAIT` for it.
-        let delivered = std::thread::scope(|scope| {
-            scope
-                .spawn(|| {
-                    let runtime = tokio::runtime::Builder::new_current_thread()
-                        .enable_all()
-                        .build()
-                        .map_err(|e| e.to_string())?;
-                    runtime.block_on(self.bus.publish(notification));
-                    Ok::<(), String>(())
-                })
-                .join()
-        });
-        match delivered {
-            Ok(Ok(())) => {}
-            Ok(Err(e)) => log::warn!(
+        let (delivered, delivery_done) = std::sync::mpsc::channel::<()>();
+        if self.delivery.send((notification, delivered)).is_err() {
+            log::warn!(
                 target: "tddy_daemon::codebase_connection",
-                "a codebase-connection announcement could not be offered: {e}"
+                "the codebase-connection delivery thread is gone; the announcement was dropped"
+            );
+            return;
+        }
+        match delivery_done.recv_timeout(Self::OFFER_WAIT) {
+            Ok(()) => {}
+            Err(std::sync::mpsc::RecvTimeoutError::Timeout) => log::warn!(
+                target: "tddy_daemon::codebase_connection",
+                "an announcement is still being delivered after 250 ms; the discovery tick goes on"
             ),
-            Err(_) => log::warn!(
+            Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => log::warn!(
                 target: "tddy_daemon::codebase_connection",
-                "the thread offering a codebase-connection announcement panicked; the announcement was dropped"
+                "the codebase-connection delivery thread is gone; the announcement may have been dropped"
             ),
         }
     }
