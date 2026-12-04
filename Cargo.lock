@@ -13068,6 +13068,7 @@ dependencies = [
  "tddy-daemon-sandbox",
  "tddy-fs",
  "tddy-host-service",
+ "tddy-limits",
  "tddy-livekit",
  "tddy-rpc",
  "tddy-service",
