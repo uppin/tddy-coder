@@ -12,6 +12,9 @@ serde_yaml = "0.9"
 tokio = { version = "1", features = ["rt", "sync", "time", "macros"] }
 # `tddy_core::*` re-exports tddy-changeset's session metadata, changeset and work-queue readers.
 tddy-core = { path = "../tddy-core" }
+# `host` activities (#host-roster 8/10): the notification type and the bus they are published on.
+tddy-daemon-kernel = { path = "../tddy-daemon-kernel" }
+tddy-session-activity = { path = "../tddy-session-activity" }
 tddy-fs = { path = "../tddy-fs" }
 tddy-host-service = { path = "../tddy-host-service" }
 tddy-remote-shell = { path = "../tddy-remote-shell" }

@@ -106,6 +106,9 @@ impl SessionNotificationSubscriber for WakeTrigger {
         // away, which it must act on at once): the transitions are `AttentionRequired` anyway,
         // named here so the wake never depends on the kind alone.
             || notification.source == SessionNotificationSource::CodebaseConnection
+        // An idle orchestrator watching its own hosts roster is woken by a host change
+        // (`#host-roster` 8/10): a shutdown coming, a host gone, a start/stop finished.
+            || notification.source == SessionNotificationSource::Host
     }
 
     async fn deliver(&self, notification: &SessionNotification) -> anyhow::Result<()> {
