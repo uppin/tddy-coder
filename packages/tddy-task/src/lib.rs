@@ -13,6 +13,8 @@ pub mod idle;
 mod json_wire;
 pub mod logged_process;
 pub mod registry;
+mod registry_monitor;
+mod registry_restore;
 mod screen_dump;
 pub mod task;
 pub mod task_channel;

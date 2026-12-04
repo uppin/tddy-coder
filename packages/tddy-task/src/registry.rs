@@ -6,20 +6,22 @@ use std::time::Duration;
 
 use tokio::sync::{broadcast, watch, RwLock};
 
+use crate::registry_monitor::escalation_safety_net;
+use crate::registry_monitor::exit_monitor;
 use crate::task::{
     ChannelKind, Retention, TaskBody, TaskContext, TaskHandle, TaskId, TaskSpec, TaskStatus,
 };
 use crate::task_channel::TaskChannel;
 use crate::task_log::{TaskLog, TaskLogError, DEFAULT_LOG_CAP_BYTES};
-use crate::task_store::{kept_task_record, TaskStore, DAEMON_RESTARTED, KEPT_TASK_TTL};
+use crate::task_store::{kept_task_record, TaskStore};
 
 /// Maximum number of terminal tasks retained before evicting oldest-first.
 const TERMINAL_TASK_CAP: usize = 200;
 /// TTL for terminal tasks before they are automatically evicted.
-const TERMINAL_TASK_TTL: Duration = Duration::from_secs(5 * 60);
+pub(crate) const TERMINAL_TASK_TTL: Duration = Duration::from_secs(5 * 60);
 
 /// The channel id of a task's line log.
-const LOG_CHANNEL_ID: &str = "log";
+pub(crate) const LOG_CHANNEL_ID: &str = "log";
 
 /// A task's lifecycle state, without its payload — what `TaskFilter::states` matches on.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -70,7 +72,7 @@ impl std::fmt::Debug for TaskRegistryEvent {
 pub struct TaskRegistry {
     tasks: Arc<RwLock<HashMap<TaskId, Arc<TaskHandle>>>>,
     task_events: Arc<broadcast::Sender<TaskRegistryEvent>>,
-    store: Option<Arc<TaskStore>>,
+    pub(crate) store: Option<Arc<TaskStore>>,
 }
 
 impl Default for TaskRegistry {
@@ -199,46 +201,6 @@ impl TaskRegistry {
                 .then_with(|| a.id.0.cmp(&b.id.0))
         });
         matched
-    }
-
-    /// Register the kept tasks found in the store as finished tasks; answers how many.
-    pub async fn restore_kept(&self) -> Result<usize, TaskLogError> {
-        let store = self
-            .store
-            .clone()
-            .ok_or_else(|| TaskLogError::Io("the registry has no task store".to_string()))?;
-        let now_ms = crate::task_log::now_unix_ms();
-        let mut restored = 0usize;
-        for record in store.list_tasks()? {
-            let finished_ms = record.finished_unix_ms.unwrap_or(now_ms);
-            if now_ms.saturating_sub(finished_ms) >= KEPT_TASK_TTL.as_millis() as u64 {
-                store.drop_task(&record.task_id)?;
-                continue;
-            }
-            let log = Arc::new(TaskLog::persisted(
-                store.fs(),
-                store.log_path(&record.task_id),
-                DEFAULT_LOG_CAP_BYTES,
-            )?);
-            let channel = TaskChannel::output_only(LOG_CHANNEL_ID, "line log", ChannelKind::Log);
-            let (handle, status_rx) = TaskHandle::with_spec(
-                record.task_id.clone(),
-                record.session_id.clone(),
-                record.kind.clone(),
-                vec![channel],
-                record.labels.clone(),
-                Retention::Kept,
-                Some(log),
-            );
-            if let Some(finished_ms) = record.finished_unix_ms {
-                handle.seed_finished_unix_ms(finished_ms);
-            }
-            handle.set_running();
-            handle.set_terminal(restored_status(&record.status));
-            self.register_terminal(handle, status_rx).await;
-            restored += 1;
-        }
-        Ok(restored)
     }
 
     /// Register a task handle that was created externally.
@@ -416,7 +378,7 @@ impl TaskRegistry {
     }
 
     /// Evict the oldest terminal tasks beyond the cap. Kept tasks live outside the cap.
-    async fn evict_over_cap(&self) {
+    pub(crate) async fn evict_over_cap(&self) {
         let evicted = {
             let mut tasks = self.tasks.write().await;
             // Collect terminal task IDs with their creation timestamps.
@@ -464,51 +426,6 @@ impl TaskRegistry {
     }
 }
 
-/// Monitors a task's status watch and, once terminal:
-/// 1. Applies the TTL retention timer (5 minutes by default; 24 hours after the finish time for
-///    kept tasks, which also live outside the cap).
-/// 2. Evicts the task (and over-cap siblings) after the TTL expires.
-async fn exit_monitor(
-    handle: Arc<TaskHandle>,
-    mut status_rx: watch::Receiver<TaskStatus>,
-    registry: TaskRegistry,
-    event_tx: Arc<broadcast::Sender<TaskRegistryEvent>>,
-) {
-    // Wait until terminal, emitting Updated on each status change.
-    loop {
-        if status_rx.borrow().is_terminal() {
-            break;
-        }
-        if status_rx.changed().await.is_err() {
-            break;
-        }
-        let _ = event_tx.send(TaskRegistryEvent::Updated(Arc::clone(&handle)));
-    }
-
-    // Emit a final Updated for the terminal status.
-    let _ = event_tx.send(TaskRegistryEvent::Updated(Arc::clone(&handle)));
-
-    if handle.retention() == Retention::Kept {
-        // Kept tasks are evicted KEPT_TASK_TTL after they finished — for a task restored from the
-        // store, that time is already in the past.
-        let finished_ms = handle
-            .finished_unix_ms()
-            .unwrap_or_else(crate::task_log::now_unix_ms);
-        let elapsed_ms = crate::task_log::now_unix_ms().saturating_sub(finished_ms);
-        let remaining = KEPT_TASK_TTL.saturating_sub(Duration::from_millis(elapsed_ms));
-        tokio::time::sleep(remaining).await;
-        registry.remove(&handle.id).await;
-        return;
-    }
-
-    // Trigger cap eviction immediately on completion (a new terminal task may push us over).
-    registry.evict_over_cap().await;
-
-    // Wait the TTL, then remove.
-    tokio::time::sleep(TERMINAL_TASK_TTL).await;
-    registry.remove(&handle.id).await;
-}
-
 /// Which tasks `filter` accepts.
 fn filter_matches(filter: &TaskFilter, handle: &TaskHandle) -> bool {
     if let Some(kind_prefix) = &filter.kind_prefix {
@@ -543,59 +460,6 @@ fn task_state_of(status: &TaskStatus) -> TaskState {
         TaskStatus::Completed { .. } => TaskState::Completed,
         TaskStatus::Failed { .. } => TaskState::Failed,
         TaskStatus::Cancelled => TaskState::Cancelled,
-    }
-}
-
-/// The status a restored task registers with: what the store recorded, or `daemon restarted` when
-/// its registry stopped before the task finished.
-fn restored_status(stored: &TaskStatus) -> TaskStatus {
-    match stored {
-        TaskStatus::Pending | TaskStatus::Running => TaskStatus::Failed {
-            message: DAEMON_RESTARTED.to_string(),
-        },
-        terminal => terminal.clone(),
-    }
-}
-
-/// Safety-net escalation: if the task body does not report terminal within the grace period
-/// after cancellation, send SIGTERM then SIGKILL to all registered child PIDs.
-async fn escalation_safety_net(handle: Arc<TaskHandle>) {
-    const GRACE: Duration = Duration::from_secs(5);
-
-    // Wait GRACE for the body to report terminal on its own.
-    let grace_end = tokio::time::Instant::now() + GRACE;
-    loop {
-        if handle.status().is_terminal() {
-            return; // Body handled it cleanly.
-        }
-        if tokio::time::Instant::now() >= grace_end {
-            break;
-        }
-        tokio::time::sleep(Duration::from_millis(100)).await;
-    }
-
-    // Body did not terminate — escalate.
-    let pids: Vec<u32> = handle.pid_slot.lock().unwrap().clone();
-    if pids.is_empty() {
-        return;
-    }
-
-    #[cfg(unix)]
-    {
-        // SIGTERM
-        for &pid in &pids {
-            unsafe { libc::kill(pid as libc::pid_t, libc::SIGTERM) };
-        }
-
-        // Wait another 2s for SIGTERM to take effect.
-        tokio::time::sleep(Duration::from_secs(2)).await;
-
-        // SIGKILL if still running.
-        if !handle.status().is_terminal() {
-            for &pid in &pids {
-                unsafe { libc::kill(pid as libc::pid_t, libc::SIGKILL) };
-            }
-        }
     }
 }
 
