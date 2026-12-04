@@ -1,0 +1,206 @@
+# Changeset: a Coder host's scheduled shutdown can be set, extended and cancelled
+
+**Date**: 2026-12-04
+**Status**: 🚧 In Progress
+**Type**: Feature
+**Complexity**: 4 — a proto contract change (three RPCs) plus a REST adapter seam (two Coder endpoints), one crate otherwise
+**Streak**: `#host-roster` 7/10 — `feature/host-roster/coder-schedule`
+
+## Initial Discovery
+
+[2026-12-04-host-roster-coder-schedule-initial-discovery.md](./2026-12-04-host-roster-coder-schedule-initial-discovery.md)
+— Exploration 2 § Q2 (Coder) is the State A source.
+
+## Prerequisites
+
+| Entry | Verdict |
+|---|---|
+| [2026-11-16-coder-hosts-never-run-against-a-real-deployment.md](../todo/2026-11-16-coder-hosts-never-run-against-a-real-deployment.md) | **During.** Whether `PUT /ttl` also moves the running build's deadline differs between Coder versions; this node re-reads the state after every operation, so the answer is what Coder reports either way. The live run stays the entry's. |
+
+## Affected Packages
+
+- **tddy-host-service**: `coder_rest.rs` (two endpoints), `coder_lifecycle.rs` (three operations + capabilities), `service/host_lifecycle.rs` (three handlers)
+- **tddy-service**: `proto/host.proto` — three RPCs
+
+## Related Feature Documentation
+
+- PRD: [docs/ft/daemon/1-WIP/PRD-2026-12-04-host-roster-coder-schedule.md](../../ft/daemon/1-WIP/PRD-2026-12-04-host-roster-coder-schedule.md)
+
+## Summary
+
+Implements `set_shutdown` / `extend_shutdown` / `cancel_shutdown` for the Coder provider over
+`PUT /api/v2/workspaces/{id}/ttl` and `PUT /api/v2/workspaces/{id}/extend`, advertises them, and
+serves them as `SetHostShutdown` / `ExtendHostShutdown` / `CancelHostShutdown`.
+
+## Responsibility
+
+- `CoderWorkspaceApi::{put_ttl, put_extend}` — two methods **added to n3's trait with default bodies
+  that refuse** (`CoderRestError::Unusable("this client cannot change a workspace schedule")`), so n3's
+  test fakes keep compiling — and their `CoderRestClient` overrides.
+- `CoderHostLifecycle::{set_shutdown, extend_shutdown, cancel_shutdown}`; its capabilities with the
+  three schedule flags on.
+- `host.proto` `SetHostShutdown`, `ExtendHostShutdown`, `CancelHostShutdown` + messages; handlers.
+- `DEFAULT_TTL_WHEN_SETTING_MS` (the TTL turned on when a set finds auto-stop off — the distance to
+  `at`), `MAX_EXTEND_BY_MS` (24 h).
+
+## Boundaries
+
+- No change to the port trait (n3 owns it, incl. the `Unsupported` defaults that other providers keep).
+- No start/stop change. No roster, tools, activities or UI.
+
+## Placement
+
+**Streak:** `#host-roster` — n7 of 10
+**Unit:** stack `task-log` — position 7 of 10 (n1 · … · n6 · **n7** · n8 · n9 · n10)
+**Base:** `feature/host-roster/vm-lifecycle` (n6)
+**Why stacked:** implements the schedule half of n3's Coder provider and re-reads n3's `state()`.
+Above n6 only because the stack is a line.
+
+## Dependencies
+
+| Node | What it delivers | How this PR consumes it | This PR does NOT |
+|---|---|---|---|
+| `n3` coder-lifecycle (#1122) | `HostLifecycle` trait with schedule methods, `CoderHostLifecycle`, `CoderWorkspaceApi`, `CoderWorkspaceDetail` (incl. `id`, `deadline_unix_ms`, `max_deadline_unix_ms`, `ttl_ms`), `state()`, the handler module and routing | implements the three methods on the provider, extends the API trait, answers `state()` after each op | change the trait, the state mapping or start/stop |
+
+## Draft PR contract
+
+First push: the two `CoderWorkspaceApi` methods, the three provider methods and handlers (bodies
+`// TODO(coder-schedule): implement`), the proto RPCs, and the failing tests below.
+
+## Green wave
+
+**Wave:** 3 of 3
+**Greenable independently:** after n3 is green — every test asserts the state re-read through n3's
+`state()` (behaviour need).
+**Concurrent with:** n8, n9, n10
+**Blocks:** n9, n10 (surface: the RPCs)
+
+    n1 ⇒ n3, n4, n5, n6, n8, n9      n1 → n2
+    n3 ⇒ n7                          n3 → n4, n6, n8, n9, n10
+    n4 ⇒ n8, n9                      n4 → n5, n10
+    n5 ⇒ n9      n7 → n9, n10      n2 → n10
+
+## Scope
+
+- [ ] REST: `PUT /ttl {ttl_ms|null}`, `PUT /extend {deadline}`
+- [ ] Provider: set / extend / cancel with refusals; re-read after each
+- [ ] Capabilities advertise the three
+- [ ] Proto + handlers + routing
+
+## Technical Changes
+
+### State A
+
+n3: `CoderHostLifecycle` with schedule methods defaulting to `Unsupported`; `CoderWorkspaceApi::workspace`
+reads `id`, build status/transition, `deadline`, `max_deadline`, `ttl_ms`.
+
+### State B
+
+| Operation | Preconditions | Calls | Refusal |
+|---|---|---|---|
+| set `at` | running; `at` in the future | `PUT /ttl {ttl_ms: at − now}` when `ttl_ms` is null, then `PUT /extend {deadline: at}` | `NotApplicable("the workspace is not running")`, `NotApplicable("the time is in the past")` |
+| extend `by` | running; a deadline exists; `by ≤ 24 h` | `PUT /extend {deadline: deadline + by}` | `NotApplicable("the workspace has no scheduled shutdown to extend")` |
+| cancel | running | `PUT /ttl {ttl_ms: null}` | `NotApplicable("the workspace is not running")` |
+
+A Coder 400/403 → `Rejected(<Coder's message>)` (e.g. beyond `max_deadline`). After each call the
+provider answers `self.state()`.
+
+```rust
+#[async_trait] pub trait CoderWorkspaceApi {   // + two defaulted methods (n3 owns the trait and `workspace`)
+    async fn put_ttl(&self, creds: &CoderCredentials, workspace_id: &str, ttl_ms: Option<u64>) -> Result<(), CoderRestError>;
+    async fn put_extend(&self, creds: &CoderCredentials, workspace_id: &str, deadline_unix_ms: u64) -> Result<(), CoderRestError>;
+}
+```
+
+```proto
+rpc SetHostShutdown (SetHostShutdownRequest) returns (HostShutdownResponse);
+rpc ExtendHostShutdown (ExtendHostShutdownRequest) returns (HostShutdownResponse);
+rpc CancelHostShutdown (CancelHostShutdownRequest) returns (HostShutdownResponse);
+message SetHostShutdownRequest { string session_token = 1; string host_id = 2; uint64 at_unix_ms = 3; }
+message ExtendHostShutdownRequest { string session_token = 1; string host_id = 2; uint64 by_ms = 3; }
+message CancelHostShutdownRequest { string session_token = 1; string host_id = 2; }
+message HostShutdownResponse { HostLifecycleState state = 1; }
+```
+
+### Delta
+
+- **tddy-host-service**: `coder_rest.rs`, `coder_lifecycle.rs`, `service/host_lifecycle.rs`.
+- **tddy-service**: `host.proto`.
+
+## Implementation Milestones
+
+- [ ] REST endpoints
+- [ ] Provider operations + refusals
+- [ ] RPCs
+
+## Testing Plan
+
+Provider tests over a fake `CoderWorkspaceApi` that records calls and mutates its workspace detail
+the way Coder does; handler tests in-process; the two REST calls against the local HTTP stub n3
+introduced.
+
+## Acceptance Tests
+
+**tddy-host-service** — `packages/tddy-host-service/tests/coder_schedule_acceptance.rs`
+- `extending_a_running_workspace_moves_its_deadline_by_the_given_time_and_answers_the_new_one`
+- `setting_a_shutdown_on_a_manual_shutdown_workspace_turns_auto_stop_on_and_answers_the_time`
+- `cancelling_turns_auto_stop_off_and_answers_what_coder_now_reports`
+- `each_schedule_operation_on_a_stopped_workspace_is_refused_as_not_running`
+- `extending_a_workspace_with_no_deadline_is_refused`
+- `a_coder_refusal_is_returned_with_coders_message`
+- `a_coder_host_advertises_set_extend_and_cancel`
+
+**tddy-host-service** — `packages/tddy-host-service/tests/host_shutdown_rpc_acceptance.rs`
+- `extend_host_shutdown_answers_the_state_after_the_change`
+- `set_host_shutdown_on_an_ssh_host_is_refused_naming_the_host_kind`
+
+## Technical Debt & Production Readiness
+
+_(populated during development)_
+
+## Decisions & Trade-offs
+
+- **Re-read after every operation**: Coder versions differ in what `/ttl` does to the running build;
+  the answer is what Coder reports, not what was asked.
+- **Set turns auto-stop on first**: an `/extend` on a manual-shutdown workspace is refused by Coder.
+
+## Refactoring Needed
+
+### From /validate-changes
+### From /validate-tests
+### From /validate-prod-ready
+### From /analyze-clean-code
+
+## Validation Results
+
+### /validate-changes
+### /validate-tests
+### /validate-prod-ready
+### /analyze-clean-code
+
+## TODO
+
+- [x] Record initial discovery (`2026-12-04-host-roster-coder-schedule-initial-discovery.md`)
+- [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` for items this change touches (Step 2b)
+- [x] Create/update PRD documentation
+- [x] Create changeset (this document)
+- [ ] Create failing acceptance tests
+- [ ] Run acceptance tests (verify they fail)
+- [ ] USER REVIEW — acceptance tests
+- [ ] TDD Red — write failing unit/integration tests
+- [ ] TDD Green — implement with quality code
+- [ ] Update documentation with progress
+- [ ] Repeat Red→Green→Update cycle until feature complete
+- [ ] Run the touched packages' tests (`./test -p {package}` per package) — verify 100% pass
+- [ ] Validate changes (/validate-changes)
+- [ ] Refactor issues from change validation
+- [ ] USER REVIEW — development complete
+- [ ] Validate tests (/validate-tests)
+- [ ] Refactor test issues
+- [ ] Validate production readiness (/validate-prod-ready)
+- [ ] Refactor production readiness issues
+- [ ] Analyze code quality (/analyze-clean-code)
+- [ ] Refactor code quality issues
+- [ ] Final validation (/validate-changes)
+- [ ] Linting and formatting (`cargo clippy -p {package} -- -D warnings`, `cargo fmt`)
+- [ ] USER REVIEW — scope developed, every gap approved: ready to wrap
