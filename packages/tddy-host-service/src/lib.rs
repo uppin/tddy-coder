@@ -8,11 +8,14 @@
 
 pub mod askpass;
 pub mod coder_derived_hosts;
+pub mod coder_lifecycle;
+pub mod coder_rest;
 pub mod coder_workspaces;
 pub mod derived_hosts;
 pub mod github_cli;
 pub mod host_desktop_targets;
 pub mod host_keypair;
+pub mod host_lifecycle;
 pub mod host_messages;
 pub mod host_private_key;
 pub mod host_prompt_stream;

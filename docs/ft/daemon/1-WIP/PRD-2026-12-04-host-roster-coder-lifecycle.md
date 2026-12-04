@@ -68,7 +68,7 @@ stub `coder` binary.
       reports the build deadline as the scheduled shutdown, and advertises no schedule operation.
 - [ ] `StartHost` on a stopped workspace returns a task id; the task's log carries the CLI's output
       live, and it completes with exit 0; the next state read reports starting/running.
-- [ ] A `coder` exit non-zero fails the task with the exit code and its last lines readable.
+- [ ] A `coder` exit non-zero ends the task with that exit code, its stderr lines readable.
 - [ ] `StartHost`/`StopHost` on an SSH or daemon host is refused with a reason naming the host kind.
 - [ ] A host id on another daemon is served by that daemon.
 

@@ -5,6 +5,7 @@
 **Type**: Feature
 **Complexity**: 5 — more than one crate (tddy-host-service, tddy-service proto, daemon wiring), a proto contract change, two I/O seams (Coder REST over reqwest, a spawned `coder` CLI)
 **Streak**: `#host-roster` 3/10 — `feature/host-roster/coder-lifecycle`
+**PR**: [#1122](https://github.com/uppin/tddy-coder/pull/1122) (draft)
 
 ## Initial Discovery
 
@@ -45,10 +46,13 @@ start/stop as kept, `host`-labelled `LoggedProcess` tasks running `coder start <
   `HostLifecycles` (the resolver dispatching on the host id's kind segment), trait `HostLifecycleKind`
   (a per-kind provider factory: `fn resolve(&self, subject, host_id) -> Result<Arc<dyn HostLifecycle>, HostLifecycleError>`,
   how n6 registers `vm`), `NoLifecycle`
-  (daemon / SSH hosts), `HOST_START_TASK_KIND`, `HOST_STOP_TASK_KIND`, `host_kind_of(host_id)`.
+  (daemon / SSH hosts), `HOST_START_TASK_KIND`, `HOST_STOP_TASK_KIND`, `host_kind_of(host_id)`,
+  `parent_instance_of(host_id)`. Errors implement `Display` by hand (the crate has no `thiserror`).
 - `tddy_host_service::coder_rest` — `CoderRestClient`, `CoderWorkspaceDetail`, `CoderRestError`,
   trait `CoderWorkspaceApi` (the seam the provider is tested through).
-- `tddy_host_service::coder_lifecycle` — `CoderHostLifecycle`, `coder_power_of(status, transition)`.
+- `tddy_host_service::coder_lifecycle` — `CoderHostLifecycle`, `CoderLifecycleKind` (Coder ids → a provider
+  with the subject's credentials for the id's account), `coder_power_of(status, transition)`.
+- `tddy_host_service::coder_rest::workspace_detail_of(json)` — the answer reader the unit tests pin.
 - `host.proto` — `HostLifecycleCapabilities`, `HostPowerState`, `HostLifecycleState`,
   `GetHostLifecycle`, `StartHost`, `StopHost` and their messages; `HostServiceImpl::with_host_lifecycles`,
   `with_task_registry`, the three handlers.
@@ -197,6 +201,7 @@ the handler forwards with `rpc_served_by_peer` when it is not this daemon. `Unsu
   `src/service/host_lifecycle.rs` (handlers), `service/builders.rs` (two builders), `lib.rs` exports,
   `Cargo.toml` (+ `reqwest`; `tddy-task` is already a dependency).
 - **tddy-service**: `proto/host.proto`.
+- **tddy-client-web** / **tddy-rust-typescript-tests**: regenerated `host_pb.ts` (committed generated code).
 - **tddy-daemon**: mount `HostLifecycles::new(coder credentials, CoderRestClient, coder CLI path from
   tooling)` and the shared `TaskRegistry` into `HostServiceImpl`.
 
@@ -221,24 +226,34 @@ in the workspace; none is added without asking).
 **tddy-host-service** — `packages/tddy-host-service/tests/coder_lifecycle_acceptance.rs`
 - `a_running_coder_workspace_reports_running_its_deadline_and_start_stop_only`
 - `starting_a_stopped_workspace_returns_a_kept_task_whose_log_carries_the_cli_output`
-- `a_coder_cli_that_exits_non_zero_fails_the_task_with_its_exit_code_and_last_lines`
+- `stopping_a_running_workspace_runs_coder_stop_without_a_prompt`
+- `a_coder_cli_that_exits_non_zero_ends_the_task_with_its_exit_code_and_its_stderr_readable` — a
+  non-zero exit is `Completed{exit_code: Some(n)}` (n1's `LoggedProcess` status); n8 reads it as a failed
+  lifecycle task
 - `starting_a_running_workspace_is_refused_as_not_applicable`
 - `the_start_task_runs_coder_with_only_the_deployment_url_and_token_in_its_environment`
 
 **tddy-host-service** — `packages/tddy-host-service/tests/host_lifecycle_rpc_acceptance.rs`
 - `get_host_lifecycle_answers_the_coder_state_and_capabilities`
+- `stop_host_on_a_running_coder_host_answers_its_stop_task_on_this_daemon`
 - `start_host_on_an_ssh_host_is_refused_naming_the_host_kind`
 - `stop_host_on_a_daemon_host_is_refused_naming_the_host_kind`
 - `a_host_whose_parent_is_another_daemon_is_served_by_that_daemon`
-- `an_unknown_host_id_is_not_found`
+- `an_unknown_host_kind_is_not_found`
 
 **tddy-host-service** — unit tests in `src/coder_lifecycle.rs` / `src/coder_rest.rs`
 - `coder_power_of` table (each status/transition pair)
-- the workspace JSON → `CoderWorkspaceDetail` (deadline zero → `None`)
+- the workspace JSON → `CoderWorkspaceDetail` (deadline/ttl read; zero deadline and null ttl → `None`;
+  no `latest_build` → `Unusable`)
 
 ## Technical Debt & Production Readiness
 
 _(populated during development)_
+
+**Red-step baseline (2026-12-04):** `./dev cargo clippy -p tddy-host-service --all-targets --no-deps -- -D warnings`
+clean. Red: 6 provider acceptance tests (`coder_lifecycle.rs` / `coder_rest.rs` TODOs), 6 RPC acceptance tests
+(handlers `unimplemented`), 4 unit tests (`coder_power_of`, `workspace_detail_of`). Run the two test targets
+separately (`--no-fail-fast` or one `--test` each): the first failing binary stops cargo.
 
 ## Decisions & Trade-offs
 
@@ -269,10 +284,10 @@ _(populated during development)_
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` for items this change touches (Step 2b)
 - [x] Create/update PRD documentation
 - [x] Create changeset (this document)
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
-- [ ] USER REVIEW — acceptance tests
-- [ ] TDD Red — write failing unit/integration tests
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
+- [x] USER REVIEW — acceptance tests
+- [x] TDD Red — write failing unit/integration tests
 - [ ] TDD Green — implement with quality code
 - [ ] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete
