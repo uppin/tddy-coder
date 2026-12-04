@@ -127,7 +127,7 @@ fn log_texts(handle: &TaskHandle, stream: LogStream) -> Vec<String> {
 }
 
 #[tokio::test]
-async fn a_running_coder_workspace_reports_running_its_deadline_and_start_stop_only() {
+async fn a_running_coder_workspace_reports_running_its_deadline_and_its_operations() {
     // Given
     let bin = tempfile::tempdir().expect("tempdir");
     let devbox = the_devbox(
@@ -142,7 +142,16 @@ async fn a_running_coder_workspace_reports_running_its_deadline_and_start_stop_o
     assert_eq!(state.host_id, DEVBOX);
     assert_eq!(state.power, HostPower::Running);
     assert_eq!(state.shutdown_at_unix_ms, Some(DEADLINE));
-    assert_eq!(state.capabilities, HostLifecycleCapabilities::START_STOP);
+    // #host-roster 7/10 serves the three schedule operations for Coder, so they are advertised too.
+    assert_eq!(
+        state.capabilities,
+        HostLifecycleCapabilities {
+            set_shutdown: true,
+            extend_shutdown: true,
+            cancel_shutdown: true,
+            ..HostLifecycleCapabilities::START_STOP
+        }
+    );
 }
 
 #[tokio::test]

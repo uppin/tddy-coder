@@ -5,6 +5,7 @@
 **Type**: Feature
 **Complexity**: 4 — a proto contract change (three RPCs) plus a REST adapter seam (two Coder endpoints), one crate otherwise
 **Streak**: `#host-roster` 7/10 — `feature/host-roster/coder-schedule`
+**PR**: [#1126](https://github.com/uppin/tddy-coder/pull/1126) (draft)
 
 ## Initial Discovery
 
@@ -40,8 +41,12 @@ serves them as `SetHostShutdown` / `ExtendHostShutdown` / `CancelHostShutdown`.
 - `CoderHostLifecycle::{set_shutdown, extend_shutdown, cancel_shutdown}`; its capabilities with the
   three schedule flags on.
 - `host.proto` `SetHostShutdown`, `ExtendHostShutdown`, `CancelHostShutdown` + messages; handlers.
-- `DEFAULT_TTL_WHEN_SETTING_MS` (the TTL turned on when a set finds auto-stop off — the distance to
-  `at`), `MAX_EXTEND_BY_MS` (24 h).
+- `MAX_EXTEND_BY_MS` (24 h); `NO_SCHEDULE_CLIENT` (the defaults' refusal). A set that finds auto-stop off
+  turns it on with the distance to `at` as the TTL.
+- Handlers in a new `service/host_shutdown.rs` (n3's `service/host_lifecycle.rs` is not edited).
+- **Edits to n3's tests (6h, approved 2026-12-04):** a Coder host now advertises the schedule operations, so
+  the capability assertions in `coder_lifecycle_acceptance.rs` and `host_lifecycle_rpc_acceptance.rs` say so,
+  and `…_start_stop_only` is renamed `…_its_operations`.
 
 ## Boundaries
 
@@ -126,6 +131,7 @@ message HostShutdownResponse { HostLifecycleState state = 1; }
 
 - **tddy-host-service**: `coder_rest.rs`, `coder_lifecycle.rs`, `service/host_lifecycle.rs`.
 - **tddy-service**: `host.proto`.
+- **tddy-client-web** / **tddy-rust-typescript-tests**: regenerated `host_pb.ts`.
 
 ## Implementation Milestones
 
@@ -158,6 +164,10 @@ introduced.
 
 _(populated during development)_
 
+**Red-step baseline (2026-12-04):** `./dev cargo clippy -p tddy-host-service -p tddy-service --all-targets --no-deps -- -D warnings`
+clean. Red: 7 provider tests at `TODO(coder-schedule)` (one reaches n3's `capabilities` TODO — the planned behaviour
+need on n3), 2 RPC tests (handlers `unimplemented`).
+
 ## Decisions & Trade-offs
 
 - **Re-read after every operation**: Coder versions differ in what `/ttl` does to the running build;
@@ -184,10 +194,10 @@ _(populated during development)_
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` for items this change touches (Step 2b)
 - [x] Create/update PRD documentation
 - [x] Create changeset (this document)
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
-- [ ] USER REVIEW — acceptance tests
-- [ ] TDD Red — write failing unit/integration tests
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
+- [x] USER REVIEW — acceptance tests
+- [x] TDD Red — write failing unit/integration tests
 - [ ] TDD Green — implement with quality code
 - [ ] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete
