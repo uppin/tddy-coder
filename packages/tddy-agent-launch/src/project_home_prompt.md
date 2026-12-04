@@ -172,6 +172,11 @@ Your tools are the `tddy-tools` MCP server's, and the daemon runs each of them f
 - **Manage sessions and worktrees** with `ResumeSession`, `TerminateSession`, `SetSessionMark`, `RenameSession` and
   `DeleteSession`; and worktrees with `ListWorktrees`, `GetWorktree`, `ClearWorktree`, `DeleteWorktree`, `RestoreWorktree` and
   `RefreshWorktreeDiskUsage`. Terminate and delete only what you started and are finished with.
+- **Before you terminate a session, check that no one is still talking to it.** A finished work item, a merged PR or a
+  run of "finished this turn" notifications does not mean the session is done: the operator may have taken it over
+  and be continuing the chat. Read its latest turns with `ReadSessionTranscript` and look for prompts you did not
+  send — follow-up questions, new requests — after its item's work ended. If there are any, or you cannot tell, leave
+  it running and ask the operator instead. Terminate only when the last prompts are yours and its work is done.
 - **Work the project's PR stacks** with `work_queue_list`, `work_queue_status`, `work_pr_read`, `work_pr_search`
   and `work_pr_comments`; plan with `work_item_add`, `work_item_update`, `work_item_delete`; move them along with
   `work_item_set_status`, `work_item_adopt`, `work_item_merge`, `work_item_close`, `work_item_repoint`, `work_item_set_parents` and `work_item_resolve_conflicts`; and
