@@ -256,7 +256,11 @@ served only by the host that holds the queue, and the view opens it there, on th
 **PR reads go through the inbox.** `GetPrStatus`, `QueryBranch`'s PR leg and `work_queue_status` read
 each branch's PR through the daemon's GitHub inbox with the queue's project credential, so a second
 reader of the same branch costs no GitHub request; a read the inbox cannot make is *unavailable* with its
-reason, never "no PR". The inbox keeps one reader per repository, so two projects of one repository on
+reason, never "no PR". A vault-account project's credential is resolved from the host's credential
+vaults at every read — the vaults are found even when the daemon attaches them after it installs the
+GitHub inbox, because the inbox's project source reads the vaults the host holds when it reads, not a
+copy taken earlier — and a daemon that holds no vaults still refuses with the "no credential vault"
+reason. The inbox keeps one reader per repository, so two projects of one repository on
 one host share cached rows (`docs/dev/todo/2026-11-22-github-inbox-reads-a-repository-with-one-projects-credential.md`).
 
 ### Labels and badges on a work item *(added 2026-11-22)*

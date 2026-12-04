@@ -14,6 +14,7 @@ use std::sync::{Arc, Mutex, RwLock};
 use std::time::{Duration, Instant};
 
 use async_trait::async_trait;
+use tddy_daemon_auth::SessionVaults;
 use tddy_daemon_kernel::live_sessions::LiveSessions;
 use tddy_github::conditional::{
     ConditionalRead, GhCliConditionalRead, RestConditionalRead, GITHUB_API_BASE,
@@ -54,6 +55,9 @@ pub(crate) struct TrunkWatching {
     source: Arc<HostTrunkSource>,
     /// The pull requests assigned to work items, watched through the same inbox.
     pub(crate) pr_wiring: Arc<super::svc_pr_watch_wiring::PrWatchWiring>,
+    /// The host's credential vaults, late-bound: filled by [`DaemonSessionHost::
+    /// with_credential_vaults`] whenever the vaults are attached, whatever the builders' order.
+    pub(crate) vaults: Arc<HostVaults>,
 }
 
 /// The transport that reads each repository, registered as projects are subscribed. A repository
@@ -180,17 +184,37 @@ impl GhApi for HostGh {
     }
 }
 
+/// The host's credential vaults, late-bound: the daemon's assembly installs the trunk watch
+/// before it attaches its vaults, so the source cannot keep a copy of the host taken before they
+/// existed. The cell is filled by whichever builder attaches the vaults, and every project-account
+/// token resolution reads it — so a vault attached after [`DaemonSessionHost::with_trunk_watch`]
+/// is seen from the first read.
+#[derive(Default)]
+pub(crate) struct HostVaults(RwLock<Option<Arc<SessionVaults>>>);
+
+impl HostVaults {
+    pub(crate) fn put(&self, vaults: Arc<SessionVaults>) {
+        *self.0.write().unwrap_or_else(|e| e.into_inner()) = Some(vaults);
+    }
+
+    fn get(&self) -> Option<Arc<SessionVaults>> {
+        self.0.read().unwrap_or_else(|e| e.into_inner()).clone()
+    }
+}
+
 /// Builds a project's poller from its row on this host.
 struct HostTrunkSource {
     host: DaemonSessionHost,
     inbox: Arc<GithubInbox>,
     readers: Arc<HostRepoReaders>,
+    vaults: Arc<HostVaults>,
 }
 
 /// The GitHub token `subject`'s vault holds for the project's account, read from the project's
 /// row as it is now.
 fn project_account_token(
     host: &DaemonSessionHost,
+    vaults: &HostVaults,
     subscription: &TrunkSubscription,
     subject: &str,
 ) -> Result<String, String> {
@@ -201,7 +225,7 @@ fn project_account_token(
             &subscription.project_id,
         )
         .ok_or_else(|| "the project's row cannot be read".to_string())?;
-    SessionAccountAccess::for_subject(host.credential_vaults(), subject)
+    SessionAccountAccess::for_subject(vaults.get(), subject)
         .acting_token(&row.accounts)
         .map(|acting| acting.token)
         .map_err(|refusal| refusal.to_string())
@@ -243,12 +267,17 @@ impl HostTrunkSource {
                 .ok_or_else(|| "the session's GitHub user is unknown".to_string())?;
             // Resolved now, so a project with no usable account is left unwatched at once, and again
             // on every read, so a token rotated in the vault is picked up without a re-subscribe.
-            project_account_token(&self.host, subscription, &subject)?;
-            let (host, subscription) = (self.host.clone(), subscription.clone());
+            project_account_token(&self.host, &self.vaults, subscription, &subject)?;
+            let (host, vaults, subscription) = (
+                self.host.clone(),
+                Arc::clone(&self.vaults),
+                subscription.clone(),
+            );
             Arc::new(RestConditionalRead::new(
                 GITHUB_API_BASE,
                 Arc::new(move || {
-                    project_account_token(&host, &subscription, &subject).map_err(TrunkReadError)
+                    project_account_token(&host, &vaults, &subscription, &subject)
+                        .map_err(TrunkReadError)
                 }),
             ))
         };
@@ -301,6 +330,13 @@ impl DaemonSessionHost {
         liveness: Arc<HostLiveness>,
     ) -> Self {
         let readers = Arc::new(HostRepoReaders::default());
+        let vaults = Arc::new(HostVaults::default());
+        // The builders' order is not fixed: the daemon attaches its vaults after this, and a test
+        // may attach them before — start the cell with whatever the host already holds, so either
+        // order is read the same way.
+        if let Some(attached) = self.credential_vaults.clone() {
+            vaults.put(attached);
+        }
         let inbox = Arc::new(GithubInbox::new(
             Arc::clone(&readers) as Arc<dyn RepoReaders>
         ));
@@ -308,6 +344,7 @@ impl DaemonSessionHost {
             host: self.clone(),
             inbox: Arc::clone(&inbox),
             readers,
+            vaults: Arc::clone(&vaults),
         });
         let watcher = Arc::new(TrunkWatcher::new(
             Arc::clone(&source) as Arc<dyn TrunkSource>,
@@ -325,6 +362,7 @@ impl DaemonSessionHost {
             inbox,
             source,
             pr_wiring,
+            vaults,
         }));
         self
     }
