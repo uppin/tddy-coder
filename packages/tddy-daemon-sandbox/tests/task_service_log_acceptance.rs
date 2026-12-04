@@ -17,7 +17,7 @@ use tddy_service::proto::tasks::{
 };
 use tddy_task::{
     LogStream, Retention, TaskBody, TaskContext, TaskHandle, TaskLabels, TaskRegistry, TaskSpec,
-    TaskStatus, LABEL_HOST,
+    TaskStatus, LABEL_HOST, MAX_READ_LINES,
 };
 use tokio_stream::StreamExt;
 
@@ -189,6 +189,57 @@ async fn watch_task_from_an_offset_replays_from_it_then_follows_new_lines() {
     assert_eq!(
         (live_line.offset, live_line.text.as_str(), live.is_replay),
         (3, "d", false)
+    );
+    registry.cancel_task(&task.id).await;
+}
+
+#[tokio::test]
+async fn watching_a_log_longer_than_the_read_limit_replays_every_line_it_holds() {
+    // Given — a running task whose log holds one line past the published read limit
+    let registry = TaskRegistry::new();
+    let task = registry
+        .spawn_with(
+            WritesLines {
+                lines: vec![],
+                then_wait: true,
+            },
+            a_host_task_spec(DEVBOX, "orchestrator-1"),
+        )
+        .await;
+    let log = task.log().expect("spawned with a log");
+    for n in 0..(MAX_READ_LINES + 1) {
+        log.append(LogStream::Stdout, &format!("line {n}"));
+    }
+
+    // When — watching from the start
+    let mut stream = a_service(&registry)
+        .watch_task(Request::direct(WatchTaskRequest {
+            session_token: TOKEN.to_string(),
+            task_id: task.id.0.clone(),
+            channel_id: "log".to_string(),
+            ..Default::default()
+        }))
+        .await
+        .expect("WatchTask opens")
+        .into_inner();
+    let mut replayed = Vec::new();
+    for n in 0..(MAX_READ_LINES + 1) {
+        let event = tokio::time::timeout(WAIT, stream.next())
+            .await
+            .unwrap_or_else(|_| panic!("the replayed line {n} never arrived"))
+            .expect("the stream stays open")
+            .expect("the event is ok");
+        let line = event.log_line.expect("a log line event");
+        replayed.push((line.offset, event.is_replay));
+    }
+
+    // Then — every held line is replayed, in offset order, none skipped to the frontier
+    assert_eq!(
+        replayed,
+        (0..(MAX_READ_LINES + 1))
+            .map(|offset| (offset as u64, true))
+            .collect::<Vec<_>>(),
+        "the whole held log is replayed even past the read limit"
     );
     registry.cancel_task(&task.id).await;
 }

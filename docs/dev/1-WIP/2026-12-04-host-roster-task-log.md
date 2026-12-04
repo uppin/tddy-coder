@@ -321,8 +321,37 @@ does not otherwise claim:
 
 ### From /validate-changes
 ### From /validate-tests
+
+Run 2026-12-04; every finding below was either fixed in this run or carries the reason it was not.
+
+- ✅ **[MAJOR] Missing edge case — a log longer than one read page is never watched** (`task_service_log_acceptance.rs`). No test exercised `WatchTask` on a log holding more than `MAX_READ_LINES`; that gap hid a production bug (blocker 1 under `/validate-prod-ready`). **Fixed**: the bug fixed in production and covered by the new `watching_a_log_longer_than_the_read_limit_replays_every_line_it_holds`.
+- ✅ **[MINOR] The published limits are enforced but pinned by no test** (`task_log_acceptance.rs`). `read` clamps at `MAX_READ_LINES`, `grep` at `MAX_GREP_MATCHES` / `MAX_GREP_CONTEXT`; nothing failed if the clamps were dropped. **Fixed**: new `a_read_is_capped_at_the_published_line_limit_even_when_asked_for_more` and `a_grep_caps_its_matches_and_context_at_the_published_limits`.
+- ⏸ **[MINOR] The `_acceptance` file suffix** (`task_log_acceptance.rs`, `kept_tasks_acceptance.rs`, `task_service_log_acceptance.rs`). The fluent-tests guideline accepts `unit` / `integration` / `e2e` as scope markers and says `acceptance` partitions nothing. **Not applied**: the suffix is this repo's established convention (`action_service_acceptance.rs`, `task_service_acceptance.rs`, …) and this changeset's Acceptance-Tests contract names these exact files; renaming on a stack root churns every successor for a name. Deferred to a repo-wide renaming decision.
+- ⏸ **[MINOR] `wait_terminal` / `wait_for_line` helpers duplicated** across `task_log_acceptance.rs`, `kept_tasks_acceptance.rs` and (a variant in) `registry.rs` tests. **Not applied**: the third suite lives in `tddy-daemon-sandbox`, so sharing needs a test-support module; ~10 duplicated lines per file don't justify that churn on a stack root.
+- Reviewed, acceptable: `the_log_drops_its_oldest_lines_past_its_cap_and_advances_its_first_offset` bounds `first_offset > 0` and `held <= 100` loosely — justified by the comment: the exact drop count depends on byte accounting, and the exact anchors (last line text, `next_offset`) are asserted exactly.
+
 ### From /validate-prod-ready
+
+- ✅ **[BLOCKER] `WatchTask` replay dropped every held line past the first read page** (`task_view.rs` `follow_log`). The replay was one `read(from_offset, MAX_READ_LINES)` (2 000 lines) although the contract — this changeset's § Technical Changes and the proto doc comment — is `read(from_offset, ∞)`; the live filter was then seeded with the log's frontier (`page.next_offset`), so a follower on a log holding more than one page silently lost every held line between the replay's end and the frontier. **Fixed**: `replay_held_lines` pages through everything the log holds and the live filter is seeded with the last replayed line + 1.
+- ✅ **[MINOR] Channel kinds mapped to bare literals** (`task_view.rs` `handle_to_proto`): `1..5` duplicated the proto enum's values. **Fixed**: `ChannelKindProto::*` casts.
+- ✅ **[MINOR] Stale `TODO(green)` in `list_tasks`** (`task_service.rs`): "filter by session_id once per-session scoping is implemented" — the function now *does* filter by `session_id` (as a query). **Fixed**: the comment now names the actual gap (auth scoping; the field is a query filter, not scoping).
+- ✅ **[MINOR] `TaskStore::root()` referenced nowhere** (`task_store.rs`). **Fixed**: removed.
+- ⚠️ **Recorded — per-line persistence failure of a kept log is warn-logged, not fatal** (`task_log.rs` `append`): the line still lives in memory; a later-restored log may be missing it. Accepted: the mirror is best-effort by design and the failure is named in the log; failing the task for a mirror hiccup would stretch the "kept task whose log cannot be persisted ends Failed" decision past its scope (the log's construction, not per-line mirroring). Known debt.
+- ⚠️ **Recorded — a kept task on a store-less registry silently degrades** (`registry.rs` `build_log`): it gets an in-memory log and writes no record, while `restore_kept` on a store-less registry errors. Inconsistent strictness; the daemon always wires a store, and refusing kept spawns on a store-less registry would change `spawn_with`'s infallible signature. Needs an operator decision — deferred.
+- Acceptable: `restore_kept` fails the whole mount when one stored `log.jsonl` is unreadable — deliberate, matches the `Result`-returning no-fallback design (already recorded by `/validate-changes`).
+- Acceptable: `logged_process.rs` `expect("stdout was piped at spawn")` — a spawn invariant, the message names it.
+
 ### From /analyze-clean-code
+
+- ✅ **[MUST REFACTOR] `logged_process.rs` `run` — 66 lines.** **Fixed**: the command building extracted into `LoggedProcess::build_command`; `run` is now ~51 lines (needs-attention band; the select's two arms are the remaining bulk).
+- ✅ **[MUST REFACTOR] `task_store.rs` `decode_task_record` — 68 lines.** **Fixed**: the status decoding extracted into `decode_status`; the reader is now ~45 lines.
+- ✅ **[MUST REFACTOR] `task_view.rs` `follow_log` — ~85 lines** (after the replay fix). **Fixed**: the paging replay extracted into `replay_held_lines` in the same file — no file split; `follow_log` is now ~45 lines.
+- ⏸ **[MUST REFACTOR] `task_service.rs` `watch_task` — ~128 lines.** Not applied: the file is frozen for this stack (successor nodes rework the handler); the byte-follow loop belongs in `task_view.rs` beside `follow_log`, which is the successor's move. Deferred to the node that owns the handler.
+- ⏸ **[MUST REFACTOR] `task.rs` `TaskHandle::with_spec` — 7 parameters.** An options struct would fit, but `task.rs` is frozen for the stack. Deferred to a follow-up outside the stack.
+- ⚠️ **[NEEDS ATTENTION] recorded**: `logged_process.rs` `run` (~51), `task_view.rs` `handle_to_proto` (~55, and 5-parameter `follow_log`), `registry.rs` `spawn_with` (~55) and `register_and_launch` (~53), `json_wire.rs` `parse_string` (~47) — all in or beside frozen files, all inside the 41–60 band.
+- ⚠️ **[MINOR] Magic value recorded**: `registry.rs` `broadcast::channel(256)` (twice) — a pre-existing value now living in a frozen file; deferred with the file.
+- ⏸ **Duplication recorded**: the kept-record write (`kept_task_record` + `save_task` + error log) appears in both `spawn_with` and `register_and_launch` (`registry.rs`) — frozen file; deferred. Test-helper duplication is listed under `/validate-tests`.
+
 
 ## Validation Results
 
@@ -352,8 +381,71 @@ this PR's four commits only):
 - **Build validation**: `tddy-task`, `tddy-daemon-sandbox`, `tddy-daemon` build clean (clippy
   `--all-targets --no-deps -D warnings` clean; fmt clean).
 ### /validate-tests
+
+Ran 2026-12-04 on `origin/master..HEAD` (base verified current), against the fluent-tests standard
+(`generic-guidelines.md` + `rust/std-test.md` read first):
+
+- **Tests analyzed**: 24 — the three suites this PR adds
+  (`task_log_acceptance.rs` 12, `kept_tasks_acceptance.rs` 5, `task_service_log_acceptance.rs` 7),
+  plus the mechanical `..Default::default()` literal edits in three pre-existing acceptance files
+  and the four content-unchanged `tests.rs` moves.
+- **Compliance**: three-act Given/When/Then throughout; intent-revealing names; exact-value
+  assertions (tuples, exact offsets and texts); bounded waits on observable state (30 s deadline +
+  poll, never sleeps-as-sync); no `#[ignore]`, no skips, no branching; `BrokenFs` is a hand-written
+  in-memory fake, no mock ceremony; no wire-format handling in test bodies.
+- **Issues found**: 4 — 1 Major (fixed), 3 Minor (2 fixed, 2 deferred). Details and reasons under
+  **Refactoring Needed → From /validate-tests**.
+- **Verification after the fixes**: `./test -p tddy-task -p tddy-daemon-sandbox` — 36 targets,
+  0 failed (the pre-fix baseline plus the three new tests, all passing).
+
 ### /validate-prod-ready
+
+Ran 2026-12-04 on the diff's 16 production files (test files and `#[cfg(test)]` modules excluded;
+the four `tests.rs` moves are renames):
+
+| Category | Count | Status |
+|----------|-------|--------|
+| Mock code | 0 | ✅ |
+| Dev fallbacks | 0 | ✅ |
+| TODO/FIXME | 1 (clarified) | ✅ |
+| Unused code | 1 (removed) | ✅ |
+| Debug output | 0 | ✅ |
+
+- **Blockers**: 1 — the `WatchTask` replay dropped every held log line past the first 2 000-line
+  read page, and the live filter was seeded from the log's frontier, so the lines in between were
+  lost silently (`task_view.rs` `follow_log`). **Fixed**; covered by a new regression test.
+- **Warnings**: 4 fixed (channel-kind literals → proto enum casts, stale `TODO(green)` reworded,
+  `TaskStore::root()` removed), 2 recorded as known debt with reasons (per-line log-mirror
+  persistence failures are warn-logged; a kept task on a store-less registry silently degrades —
+  needs an operator decision). Details under **Refactoring Needed → From /validate-prod-ready**.
+- Status after fixes: ✅ Ready (the two recorded warnings are named, bounded and deliberate).
+
 ### /analyze-clean-code
+
+Ran 2026-12-04 on the diff's production files (whole-file lengths; the four `tests.rs` moves
+excluded as renames). **Overall score: C** — after this run's fixes, 2 must-refactor items remain,
+both in files frozen for the stack (recorded under **Refactoring Needed → From /analyze-clean-code**).
+
+| Metric | Excellent | Acceptable | Needs Attention | Must Refactor |
+|--------|-----------|------------|-----------------|---------------|
+| File length | — | 16 (all ≤ 500) | 0 | 0 |
+| Function length | most | 6 | 5 | 1 after fixes |
+| Nesting depth | all (≤ 3) | — | — | — |
+| Parameter count | most | — | 1 (`follow_log`, 5) | 1 (`TaskHandle::with_spec`, 7) |
+
+- **Priority fixes applied this run**: `logged_process.rs` `run` (66 → ~51, `build_command`
+  extracted), `task_store.rs` `decode_task_record` (68 → ~45, `decode_status` extracted),
+  `task_view.rs` `follow_log` (~85 → ~45, `replay_held_lines` extracted in the same file — no file
+  split).
+- **Oversized files**: none. Every changed production file is ≤ 500 lines (largest:
+  `registry.rs`, 465 production lines after the restructure). `terminal_capture.rs` (697) is *not*
+  changed by this PR and is covered by its own code-issue record.
+- **Magic values**: fixed this run — the channel-kind literals in `task_view.rs` and the 100 ms
+  poll / 2 s SIGTERM grace in `registry_monitor.rs` (`CANCEL_POLL_INTERVAL`, `SIGTERM_GRACE`).
+  One recorded: `broadcast::channel(256)` in the frozen `registry.rs`.
+- **Duplication**: the kept-record write appears twice in the frozen `registry.rs`; the test-helper
+  duplication is recorded under `/validate-tests`. Both deferred with reasons.
+
 
 ## TODO
 

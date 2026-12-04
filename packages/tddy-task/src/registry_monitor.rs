@@ -9,6 +9,12 @@ use std::sync::Arc;
 use std::time::Duration;
 use tokio::sync::{broadcast, watch};
 
+/// How often the escalation re-checks the task's status while the body has its grace.
+const CANCEL_POLL_INTERVAL: Duration = Duration::from_millis(100);
+
+/// How long SIGTERM gets to work before the escalation escalates to SIGKILL.
+const SIGTERM_GRACE: Duration = Duration::from_secs(2);
+
 /// Safety-net escalation: if the task body does not report terminal within the grace period
 /// after cancellation, send SIGTERM then SIGKILL to all registered child PIDs.
 pub(crate) async fn escalation_safety_net(handle: Arc<TaskHandle>) {
@@ -23,7 +29,7 @@ pub(crate) async fn escalation_safety_net(handle: Arc<TaskHandle>) {
         if tokio::time::Instant::now() >= grace_end {
             break;
         }
-        tokio::time::sleep(Duration::from_millis(100)).await;
+        tokio::time::sleep(CANCEL_POLL_INTERVAL).await;
     }
 
     // Body did not terminate — escalate.
@@ -39,8 +45,8 @@ pub(crate) async fn escalation_safety_net(handle: Arc<TaskHandle>) {
             unsafe { libc::kill(pid as libc::pid_t, libc::SIGTERM) };
         }
 
-        // Wait another 2s for SIGTERM to take effect.
-        tokio::time::sleep(Duration::from_secs(2)).await;
+        // Wait for SIGTERM to take effect.
+        tokio::time::sleep(SIGTERM_GRACE).await;
 
         // SIGKILL if still running.
         if !handle.status().is_terminal() {

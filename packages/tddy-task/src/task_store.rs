@@ -5,7 +5,7 @@
 //! still running when its registry stopped reads `Failed { DAEMON_RESTARTED }`. Entries older than
 //! [`KEPT_TASK_TTL`] are dropped at restore.
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -41,11 +41,6 @@ pub(crate) struct KeptTaskRecord {
 impl TaskStore {
     pub fn new(fs: Arc<dyn tddy_fs::Fs>, root: PathBuf) -> Self {
         Self { fs, root }
-    }
-
-    /// The root directory kept tasks are written under.
-    pub fn root(&self) -> &Path {
-        &self.root
     }
 
     /// The file-system port the store writes through.
@@ -162,6 +157,33 @@ fn encode_task_record(record: &KeptTaskRecord) -> String {
     format!("{{{}}}", fields.join(","))
 }
 
+/// The stored status: its name plus the optional fields a terminal status carries.
+fn decode_status(value: &Json) -> Result<TaskStatus, String> {
+    let name = value
+        .get("status")
+        .and_then(Json::as_str)
+        .ok_or("missing status")?;
+    match name {
+        "completed" => Ok(TaskStatus::Completed {
+            exit_code: value
+                .get("exit_code")
+                .and_then(Json::as_i64)
+                .map(|code| code as i32),
+        }),
+        "failed" => Ok(TaskStatus::Failed {
+            message: value
+                .get("message")
+                .and_then(Json::as_str)
+                .unwrap_or_default()
+                .to_string(),
+        }),
+        "cancelled" => Ok(TaskStatus::Cancelled),
+        "pending" => Ok(TaskStatus::Pending),
+        "running" => Ok(TaskStatus::Running),
+        other => Err(format!("unknown status {other:?}")),
+    }
+}
+
 fn decode_task_record(text: &str) -> Result<KeptTaskRecord, String> {
     let value = json_wire::parse(text)?;
     let task_id = value
@@ -191,29 +213,7 @@ fn decode_task_record(text: &str) -> Result<KeptTaskRecord, String> {
         .get("created_unix_ms")
         .and_then(Json::as_i64)
         .ok_or("missing created_unix_ms")?;
-    let status = match value
-        .get("status")
-        .and_then(Json::as_str)
-        .ok_or("missing status")?
-    {
-        "completed" => TaskStatus::Completed {
-            exit_code: value
-                .get("exit_code")
-                .and_then(Json::as_i64)
-                .map(|code| code as i32),
-        },
-        "failed" => TaskStatus::Failed {
-            message: value
-                .get("message")
-                .and_then(Json::as_str)
-                .unwrap_or_default()
-                .to_string(),
-        },
-        "cancelled" => TaskStatus::Cancelled,
-        "pending" => TaskStatus::Pending,
-        "running" => TaskStatus::Running,
-        other => return Err(format!("unknown status {other:?}")),
-    };
+    let status = decode_status(&value)?;
     let finished_unix_ms = value
         .get("finished_unix_ms")
         .and_then(Json::as_i64)

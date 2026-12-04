@@ -73,7 +73,8 @@ impl TaskService for TaskServiceImpl {
     ) -> Result<Response<ListTasksResponse>, Status> {
         let req = request.into_inner();
         let _user = self.authenticate(&req.session_token)?;
-        // TODO(green): filter by session_id once per-session scoping is implemented.
+        // TODO(green): scope listed tasks to the caller's own sessions once per-session scoping is
+        // implemented — the `session_id` field below is an operator's query filter, not scoping.
         let filter = TaskFilter {
             kind_prefix: non_empty(req.kind_prefix.clone()),
             host: non_empty(req.host.clone()),

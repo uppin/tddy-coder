@@ -1,7 +1,7 @@
 use tddy_rpc::Status;
 use tddy_service::proto::tasks::{
-    task_list_event, LogStreamProto, TaskChannelInfo, TaskInfo, TaskListEvent, TaskLogLine,
-    TaskOutputEvent, TaskStatusProto,
+    task_list_event, ChannelKindProto, LogStreamProto, TaskChannelInfo, TaskInfo, TaskListEvent,
+    TaskLogLine, TaskOutputEvent, TaskStatusProto,
 };
 use tddy_task::{LogLine, LogStream, Retention, TaskState, MAX_READ_LINES};
 
@@ -60,11 +60,11 @@ pub(crate) fn handle_to_proto(handle: &tddy_task::TaskHandle) -> TaskInfo {
             channel_id: ch.channel_id.clone(),
             name: ch.name.clone(),
             kind: match ch.kind {
-                tddy_task::ChannelKind::Stdout => 1,
-                tddy_task::ChannelKind::Stderr => 2,
-                tddy_task::ChannelKind::Combined => 3,
-                tddy_task::ChannelKind::Pty => 4,
-                tddy_task::ChannelKind::Log => 5,
+                tddy_task::ChannelKind::Stdout => ChannelKindProto::ChannelKindStdout as i32,
+                tddy_task::ChannelKind::Stderr => ChannelKindProto::ChannelKindStderr as i32,
+                tddy_task::ChannelKind::Combined => ChannelKindProto::ChannelKindCombined as i32,
+                tddy_task::ChannelKind::Pty => ChannelKindProto::ChannelKindPty as i32,
+                tddy_task::ChannelKind::Log => ChannelKindProto::ChannelKindLog as i32,
             },
             accepts_input: ch.accepts_input(),
         })
@@ -140,20 +140,10 @@ pub(crate) async fn follow_log(
     // Subscribe to status changes before the follow loop so a terminal transition that fires
     // while live_rx.recv() is blocking unblocks the select immediately.
     let mut status_rx = handle.status_watch();
-    let page = log.read(from_offset.unwrap_or(0), MAX_READ_LINES);
-    for line in &page.lines {
-        let event = TaskOutputEvent {
-            channel_id: channel_id.clone(),
-            data: vec![],
-            is_replay: true,
-            status: 0,
-            log_line: Some(log_line_to_proto(line)),
-        };
-        if tx.send(Ok(event)).await.is_err() {
-            return;
-        }
-    }
-    let mut next_offset = page.next_offset;
+    let mut next_offset = match replay_held_lines(&log, &channel_id, from_offset, &tx).await {
+        Some(offset) => offset,
+        None => return,
+    };
 
     loop {
         let status = handle.status();
@@ -197,6 +187,43 @@ pub(crate) async fn follow_log(
             _ = status_rx.changed() => {
                 // Status changed — loop back to check is_terminal() at the top.
             }
+        }
+    }
+}
+
+/// Replay every line the log holds from `from_offset` as `is_replay` events — the contract is
+/// `read(from_offset, ∞)` — paging at the read limit so a log longer than one page is answered
+/// whole. Answers the offset live following resumes at, or `None` when the client went away.
+async fn replay_held_lines(
+    log: &std::sync::Arc<tddy_task::TaskLog>,
+    channel_id: &str,
+    from_offset: Option<u64>,
+    tx: &tokio::sync::mpsc::Sender<Result<TaskOutputEvent, Status>>,
+) -> Option<u64> {
+    let mut replayed_to = from_offset.unwrap_or(0);
+    loop {
+        let page = log.read(replayed_to, MAX_READ_LINES);
+        // A full page may have more lines behind it; an empty or short page has reached the log's
+        // frontier — or, when the client asked to start past it, honours that request.
+        let resume = page
+            .lines
+            .last()
+            .map_or(page.next_offset.max(replayed_to), |last| last.offset + 1);
+        for line in &page.lines {
+            let event = TaskOutputEvent {
+                channel_id: channel_id.to_string(),
+                data: vec![],
+                is_replay: true,
+                status: 0,
+                log_line: Some(log_line_to_proto(line)),
+            };
+            if tx.send(Ok(event)).await.is_err() {
+                return None;
+            }
+        }
+        replayed_to = resume;
+        if page.lines.len() < MAX_READ_LINES {
+            return Some(replayed_to);
         }
     }
 }

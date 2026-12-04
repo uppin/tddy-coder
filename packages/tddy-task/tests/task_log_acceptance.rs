@@ -15,7 +15,7 @@ use std::time::Duration;
 
 use tddy_task::{
     GrepQuery, LogStream, LoggedProcess, Retention, TaskHandle, TaskLog, TaskLogError,
-    TaskRegistry, TaskSpec, TaskStatus,
+    TaskRegistry, TaskSpec, TaskStatus, MAX_GREP_CONTEXT, MAX_GREP_MATCHES, MAX_READ_LINES,
 };
 
 const WAIT: Duration = Duration::from_secs(30);
@@ -185,6 +185,23 @@ fn reading_from_an_offset_pages_forward_and_says_where_to_resume() {
 }
 
 #[test]
+fn a_read_is_capped_at_the_published_line_limit_even_when_asked_for_more() {
+    // Given — one line past the published read limit
+    let log = a_log_with_lines(MAX_READ_LINES + 1);
+
+    // When — asked for far more lines than the limit
+    let page = log.read(0, usize::MAX);
+
+    // Then — exactly the limit's worth, the frontier still told whole
+    assert_eq!(page.lines.len(), MAX_READ_LINES);
+    assert_eq!(
+        page.lines.last().map(|line| line.text.as_str()),
+        Some(format!("line {}", MAX_READ_LINES - 1).as_str())
+    );
+    assert_eq!(page.next_offset, (MAX_READ_LINES + 1) as u64);
+}
+
+#[test]
 fn grep_returns_each_match_with_its_context_and_stops_at_max_matches() {
     // Given
     let log = TaskLog::in_memory(tddy_task::DEFAULT_LOG_CAP_BYTES);
@@ -256,6 +273,39 @@ fn grep_matches_case_insensitively_when_asked() {
     assert_eq!(result.matches.len(), 1);
     assert_eq!(result.matches[0].line.stream, LogStream::Stderr);
     assert!(!result.truncated);
+}
+
+#[test]
+fn a_grep_caps_its_matches_and_context_at_the_published_limits() {
+    // Given — one matching line past the published match limit
+    let log = TaskLog::in_memory(tddy_task::DEFAULT_LOG_CAP_BYTES);
+    for n in 0..(MAX_GREP_MATCHES + 1) {
+        log.append(LogStream::Stdout, &format!("hit {n:03}"));
+    }
+
+    // When — asked for far more matches and context than the limits
+    let result = log
+        .grep(&GrepQuery {
+            pattern: "hit".to_string(),
+            case_insensitive: false,
+            context_lines: u32::MAX,
+            max_matches: u32::MAX,
+        })
+        .expect("a valid pattern");
+
+    // Then — exactly the limit's worth of matches, each with at most the context limit
+    assert_eq!(result.matches.len(), MAX_GREP_MATCHES as usize);
+    assert!(result.truncated, "the line past the limit was held back");
+    let mid = &result.matches[25];
+    assert_eq!(
+        mid.before.len(),
+        MAX_GREP_CONTEXT as usize,
+        "context is capped on each side"
+    );
+    assert_eq!(
+        mid.before[0].text,
+        format!("hit {:03}", 25 - MAX_GREP_CONTEXT)
+    );
 }
 
 #[test]

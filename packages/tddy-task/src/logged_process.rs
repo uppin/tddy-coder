@@ -31,21 +31,7 @@ pub struct LoggedProcess {
 #[async_trait]
 impl TaskBody for LoggedProcess {
     async fn run(self: Box<Self>, ctx: TaskContext) -> TaskStatus {
-        let mut command = tokio::process::Command::new(&self.program);
-        command.args(&self.args);
-        if self.env_clear {
-            command.env_clear();
-        }
-        for (name, value) in &self.env {
-            command.env(name, value);
-        }
-        if let Some(cwd) = &self.cwd {
-            command.current_dir(cwd);
-        }
-        command
-            .stdout(std::process::Stdio::piped())
-            .stderr(std::process::Stdio::piped());
-        let mut child = match command.spawn() {
+        let mut child = match self.build_command().spawn() {
             Ok(child) => child,
             Err(error) => {
                 return TaskStatus::Failed {
@@ -95,6 +81,28 @@ impl TaskBody for LoggedProcess {
                 TaskStatus::Cancelled
             }
         }
+    }
+}
+
+impl LoggedProcess {
+    /// The command to spawn, with both pipes piped. The environment is exactly what the caller
+    /// asked for — `env_clear` plus the explicit `env` — never the daemon's inherited one.
+    fn build_command(&self) -> tokio::process::Command {
+        let mut command = tokio::process::Command::new(&self.program);
+        command.args(&self.args);
+        if self.env_clear {
+            command.env_clear();
+        }
+        for (name, value) in &self.env {
+            command.env(name, value);
+        }
+        if let Some(cwd) = &self.cwd {
+            command.current_dir(cwd);
+        }
+        command
+            .stdout(std::process::Stdio::piped())
+            .stderr(std::process::Stdio::piped());
+        command
     }
 }
 
