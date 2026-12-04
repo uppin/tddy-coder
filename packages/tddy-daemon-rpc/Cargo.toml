@@ -60,6 +60,8 @@ tddy-tool-engine = { path = "../tddy-tool-engine" }
 # reads its screen as `TextGrid`s (`#home-inbox` 2/8).
 tddy-terminal-rpc = { path = "../tddy-terminal-rpc" }
 tddy-task = { path = "../tddy-task" }
+# The hosts roster the host tools work (#host-roster 9/10).
+tddy-host-roster = { path = "../tddy-host-roster" }
 tddy-worktree-service = { path = "../tddy-worktree-service" }
 anyhow = "1"
 async-trait = "0.1"

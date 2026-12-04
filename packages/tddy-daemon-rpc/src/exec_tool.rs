@@ -4,6 +4,7 @@ mod agent_token_renewal;
 pub mod automation_runner;
 mod base_freshness;
 pub mod home_terminal_leases;
+pub mod host_tools;
 mod lsp_roots;
 pub mod notification_relay;
 mod orchestrator_reach;
