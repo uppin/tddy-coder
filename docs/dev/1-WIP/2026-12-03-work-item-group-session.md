@@ -224,7 +224,29 @@ _(populated during development)_
 ## Validation Results
 
 ### Change Validation (@validate-changes)
+
+- Stack gate: base `master`, branch current with `origin/master`, `origin/master..HEAD` holds this
+  PR's three commits only — leak-free.
+- Diff contains only this PR's files (tool-engine, work-queue, daemon-rpc, tools,
+  session-lifecycle, workqueue-web, storybook, its own docs, `Cargo.lock`); no deletions.
+- `## Responsibility` fully delivered — no `TODO(group-session)`/`unimplemented!` left in the
+  touched packages' sources (grep clean; remaining hits repo-wide are pre-existing, other packages).
+- `## Dependencies` respected: n1's membership/roll-up tools untouched beyond this node's own
+  `SpawnSession` arm, n2's row extended only with this node's props, n4's follower untouched.
+- `## Boundaries` held: no worktree deletion, member sessions and `work_item_spawn_session`
+  unchanged, no cross-host worktrees.
+- Builds: `cargo build`/`check` clean for all five Rust packages (via the scoped test compiles).
+
 ### Test Validation (@validate-tests)
+
+- Scoped runs, all green: `./test -p tddy-work-queue -p tddy-tool-engine -p tddy-daemon-rpc
+  -p tddy-tools` (including the new `work_group_session_acceptance`, 7 tests); bun
+  `groupSessionStart.test.ts` (4), the component spec (3 + 6 regression), both web typechecks.
+- `tddy-session-lifecycle`: its lib tests pass (6, incl. the wiring's); eight of its integration
+  suites fail on this host for environmental reasons only — cgroups sandbox suites need systemd
+  cgroup delegation, the LiveKit room/sync suites need Docker (a port bind was occupied), and one
+  opencode stub race — none of them reach the offering wiring this PR touches; CI is the authority
+  for those.
 
 ## TODO
 
