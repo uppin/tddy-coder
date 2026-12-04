@@ -50,6 +50,7 @@ members = [
     "packages/tddy-session-tool-client",
     "packages/tddy-tui-testkit",
     "packages/tddy-e2e",
+    "packages/tddy-limits",
     "packages/tddy-livekit",
     "packages/tddy-codegen",
     "packages/tddy-coding-agent-specs",

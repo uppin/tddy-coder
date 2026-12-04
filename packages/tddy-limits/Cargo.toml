@@ -1,0 +1,10 @@
+[package]
+name = "tddy-limits"
+version = "0.1.0"
+edition = "2021"
+description = "Named, visible limits for the daemon's bounded resources, and the shared backoff policy."
+
+[dependencies]
+
+[dev-dependencies]
+tddy-fs = { path = "../tddy-fs", features = ["testing"] }

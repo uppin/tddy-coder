@@ -5,6 +5,8 @@
 **Type**: Feature
 **Complexity**: 4 — new crate plus two consuming crates (tddy-metrics, tddy-daemon-rpc), concurrent counters read while written, process-default registry with test isolation
 **Streak**: `#bounds` 1/14 — `feature/bounds/limits`
+**PR**: #1131 — https://github.com/uppin/tddy-coder/pull/1131
+**Streak PRs**: n1 #1131 · n2 #1133 · n3 #1134 · n4 #1135 · n5 #1136 · n6 #1137 · n7 #1138 · n8 #1139 · n9 #1140 · n10 #1141 · n11 #1142 · n12 #1143 · n13 #1144 · n14 #1145
 
 ## Initial Discovery
 
@@ -119,6 +121,55 @@ The streak's real dependency edges (behaviour needs marked `⇒`):
 - **tddy-daemon-rpc**: `BlockingLanes` takes a `LimitHandle` (from `LimitRegistry::process()` in production, injected in tests); `blocking_lane_unit_tests.rs` gains tests.
 - **Root `Cargo.toml`**: member.
 
+## Implementation guide (for the implementer)
+
+Written for an implementer who has not seen the planning. Do the steps in order; after each, run the
+named tests. Every surface below already exists with a `// TODO(limits): implement` body — fill the
+bodies, do not rename or re-shape anything. Build tight: `CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0
+CARGO_PROFILE_TEST_DEBUG=0`, and run cargo through `./dev`.
+
+1. **`LimitState` counters** — `packages/tddy-limits/src/registry.rs`. Give `LimitState` four
+   `AtomicU64` fields beside `spec`: `depth`, `high_water`, `rejected`, `dropped`. Use
+   `Ordering::Relaxed` for counters; update `high_water` with `fetch_max` after every depth increase
+   (`enter`, `set_depth`).
+2. **`LimitRegistry::register`** — push `Arc::downgrade(&state)` into `self.limits` (already a
+   `Mutex<Vec<Weak<LimitState>>>`) and return the handle holding the `Arc`.
+3. **`LimitRegistry::readings`** — lock, `retain` only `Weak`s that still upgrade (this is how a dropped
+   handle deregisters), map each upgraded state to a `LimitReading` (same mapping as `reading`), and
+   return them sorted by `(name, labels)` so output is stable.
+4. **`LimitHandle`** — `set_depth` stores and `fetch_max`es; `enter` does `fetch_add(1)` + `fetch_max`
+   and returns `InFlight`; `record_rejected` / `record_dropped` `fetch_add(1)`; `reading` reads all four.
+   `InFlight::drop` does `fetch_sub(1)` (saturating: use `fetch_update` with `checked_sub`, never wrap).
+   → `./dev cargo test -p tddy-limits --test limit_registry`
+5. **`Backoff`** — `packages/tddy-limits/src/backoff.rs`. Keep a `next: Duration` field (start =
+   `initial`). `next_delay`: if `budget == Some(b)` and `attempts >= b` → `None`; else return the current
+   `next`, then set `next = min(next * factor, max)` and `attempts += 1`. `reset`: `attempts = 0`,
+   `next = initial`. Use `Duration::saturating_mul`. → `./dev cargo test -p tddy-limits --test backoff`
+6. **`/metrics` families** — `packages/tddy-metrics/src/lib.rs`, in `encode()`. The registry is
+   built once in `new`, so limits are read at scrape time: build five `Family<LimitLabels, Gauge>` in a
+   *fresh* `prometheus_client::registry::Registry` inside `encode` (or register families in `new` and
+   `clear()` + refill them in `encode`), named `tddy_limit_capacity`, `tddy_limit_depth`,
+   `tddy_limit_high_water`, `tddy_limit_rejected_total`, `tddy_limit_dropped_total`. `LimitLabels` =
+   `limit` + `kind` + the spec's labels (use `Vec<(String, String)>` as the label set — it implements
+   `EncodeLabelSet`). Skip `tddy_limit_capacity` for a limit without a capacity. Append the encoded text
+   of the limit families to the existing buffer. → `./dev cargo test -p tddy-metrics --test endpoint
+   registered_limits_are_served_as_limit_families`
+7. **Lane adoption** — `packages/tddy-daemon-rpc/src/work_queue/blocking_lane.rs`. In
+   `join_or_start`: on a refused `try_acquire_owned`, call `self.limit.record_rejected()` before
+   returning the `Unavailable`. After acquiring, take `let in_flight = self.limit.enter();` and move it
+   into the `spawn_blocking` closure next to `permit`, dropping both when the job ends. Remove the
+   `#[expect(dead_code, …)]` on the `limit` field (clippy will then tell you if it is still unused).
+   → `./dev cargo test -p tddy-daemon-rpc --lib blocking_lane`
+8. **Production wiring** — nothing more: `QueryBranchLanes::new()` (called from
+   `packages/tddy-daemon-rpc/src/work_queue.rs:90`) already registers into `LimitRegistry::process()`.
+   The daemon attaching the process registry to `DaemonMetrics` is **n8's** (#1139) — do not add it here.
+9. **Gates** — `./dev cargo clippy --no-deps -p tddy-limits -p tddy-metrics -p tddy-daemon-rpc --all-targets
+   -- -D warnings` (`--no-deps`: `tddy-session-activity` has a pre-existing unused-import warning on
+   master), `./dev cargo fmt`, `./test -p tddy-limits -p tddy-metrics -p tddy-daemon-rpc`.
+
+Do **not**: add limits anywhere else (n8–n12 register their own), change the lane's size or refusal
+text, or touch `open_file_descriptors_are_sampled_at_scrape_time` (n8 fixes it).
+
 ## Implementation Milestones
 
 - [ ] Registry + handle + readings with unit tests
@@ -155,7 +206,13 @@ in-process lanes. No LiveKit, no daemon process.
 
 ## Technical Debt & Production Readiness
 
-_(populated during development)_
+- **Pre-existing failure (not this node's):** `packages/tddy-metrics/tests/endpoint.rs`
+  `open_file_descriptors_are_sampled_at_scrape_time` fails on macOS on master (`/proc/self/fd` does not
+  exist there). n8 (#1139) fixes it; it stays red here.
+- **Pre-existing lint:** `tddy-session-activity/src/session_deletion.rs:10` unused import fails
+  `-D warnings` for any crate depending on it unless clippy runs with `--no-deps`.
+- **Link revision (6h):** none — the contract confirmed n1 has no dependency and its consumers (n8–n12)
+  need exactly `LimitRegistry`, `LimitSpec`, `LimitKind`, `LimitHandle`, `InFlight`, `LimitReading`, `Backoff`.
 
 ## Refactoring Needed
 
@@ -206,10 +263,10 @@ _(not run)_
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` for items this change touches (Step 2b)
 - [x] Create/update PRD documentation
 - [x] Create changeset (this document)
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
-- [ ] USER REVIEW — acceptance tests
-- [ ] TDD Red — write failing unit/integration tests
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
+- [x] USER REVIEW — acceptance tests
+- [x] TDD Red — write failing unit/integration tests
 - [ ] TDD Green — implement with quality code
 - [ ] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete
