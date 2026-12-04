@@ -4,7 +4,9 @@
 **Status**: 🚧 In Progress
 **Type**: Bug Fix
 **Complexity**: 4 — one crate (tddy-daemon-livekit), concurrency: per-room drains, latest-wins coalescing, deregistration races; publisher doubles with paused time
-**Streak**: `#bounds` 12/14 — `feature/bounds/room-outbox`
+**Streak**: `#bounds` 11/13 — `feature/bounds/room-outbox`
+**PR**: #1143 — https://github.com/uppin/tddy-coder/pull/1143
+**Streak PRs**: n1 #1131 · n2 #1134 · n3 #1135 · n4 #1136 · n5 #1137 · n6 #1138 · n7 #1139 · n8 #1140 · n9 #1141 · n10 #1142 · n11 #1143 · n12 #1144 · n13 #1145 (n2 livekit-upgrade #1133 dropped 2026-12-04)
 
 ## Initial Discovery
 
@@ -14,7 +16,7 @@
 
 | Entry | Verdict |
 |---|---|
-| `packages/tddy-daemon-livekit/docs/code-issues/oversized-file-session-room.md` | **⚠ DURING.** The outbox is a new module `room_outbox.rs`; `session_room.rs` changes are the deregistration call only. Shared-file conflict with standalone n3/n4 (whichever merges second rebases). |
+| `packages/tddy-daemon-livekit/docs/code-issues/oversized-file-session-room.md` | **⚠ DURING.** The outbox is a new module `room_outbox.rs`; `session_room.rs` changes are the deregistration call only. Shared-file conflict with standalone n2/n3 (whichever merges second rebases). |
 | `packages/tddy-daemon-livekit/docs/code-issues/heavy-params-connect-common-room-publish-metadata.md` | **— Unrelated** (metadata publish params). |
 
 ## Affected Packages
@@ -46,28 +48,27 @@ quit `RunningCommonRoom` is dropped without `disconnect()` (`common_room_supervi
 
 ## Responsibility
 
-- `tddy_daemon_livekit::room_outbox::{RoomOutbox, OutboxSlot}` — per-room drains, latest-wins slots, deregistration.
-- `RoomBroadcast`'s use of it; session-room deregistration on close / connection loss.
-- `impl Drop for RunningCommonRoom`.
-- Limit `livekit.room_outbox` (`Queue`; depth = unsent slots, dropped = coalesced frames), labelled by room kind.
+- `tddy_daemon_livekit::room_outbox::{RoomOutbox (new, with_limits, offer, deregister), OutboxPublisher, ROOM_OUTBOX_LIMIT}` — per-room drains, latest-wins slots, deregistration.
+- `impl OutboxPublisher for BroadcastPublisher`; `RoomBroadcast for SessionRoomRegistry` offering into `RoomOutbox` (replacing the process-wide unbounded `QueuedBroadcast` channel); session-room deregistration on close / connection loss.
+- `impl Drop for RunningCommonRoom` (fields made `Option`, `disconnect` takes them — no behaviour change).
+- Limit `livekit.room_outbox` (`Queue`; depth = rooms with an unsent frame, dropped = frames replaced unsent).
 
 ## Boundaries
 
-- No rejoin of session rooms; no publisher change (n11); no counters (n14).
+- No rejoin of session rooms; no publisher change (n10); no counters (n13).
 
 ## Placement
 
-**Streak:** `#bounds` — n12 of 14
-**Unit:** stack `limits` — position 7 of 9 (n1 · n2 · n8 · n9 · n10 · n11 · **n12** · n13 · n14)
-**Base:** `feature/bounds/livekit-publisher` (n11)
-**Why stacked:** registers an n1 limit; written against n2's 0.12.2. Above n8–n11 for line order only (no dependency on n11: the drain uses the existing `BroadcastPublisher`).
+**Streak:** `#bounds` — n11 of 13
+**Unit:** stack `limits` — position 6 of 8 (n1 · n7 · n8 · n9 · n10 · **n11** · n12 · n13)
+**Base:** `feature/bounds/livekit-publisher` (n10)
+**Why stacked:** registers an n1 limit (written for livekit 0.7.47 — the n2 upgrade was dropped). Above n7–n10 for line order only (no dependency on n10: the drain uses the existing `BroadcastPublisher`).
 
 ## Dependencies
 
 | Node | What it delivers | How this PR consumes it | This PR does NOT |
 |---|---|---|---|
-| `n1` limits | `LimitRegistry`, `LimitHandle`, `InFlight` | the outbox registers its limit | change the registry, its kinds or `LimitReading` |
-| `n2` livekit-upgrade | the workspace on livekit 0.12.2 | room/participant types as of 0.12 | bump or pin any livekit crate, or patch the SDK |
+| `n1` (#1131) limits | `LimitRegistry`, `LimitHandle`, `InFlight` | the outbox registers its limit | change the registry, its kinds or `LimitReading` |
 
 ## Draft PR contract
 
@@ -77,15 +78,14 @@ outbox handle, an empty `Drop for RunningCommonRoom`, and the failing tests. Bui
 ## Green wave
 
 **Wave:** 2 of 3
-**Greenable independently:** after n1 and n2 are green.
-**Concurrent with:** n8, n9, n10, n11
+**Greenable independently:** after n1 is green (the limit test reads its registry).
+**Concurrent with:** n7, n8, n9, n10
 **Blocks:** none.
 
 The streak's real dependency edges (behaviour needs marked `⇒`):
 
-    n1 ⇒ n8, n9, n10, n11, n12          n2 ⇒ n11, n12, n14
-    n8 ⇒ n13, n14
-    standalone: n3, n4, n5, n6, n7
+    n1 ⇒ n7, n8, n9, n10, n11          n7 ⇒ n12, n13
+    standalone: n2, n3, n4, n5, n6
 
 ## Scope
 
@@ -112,6 +112,40 @@ The streak's real dependency edges (behaviour needs marked `⇒`):
 - New `src/room_outbox.rs`; `agent_room_ports.rs`; `session_room.rs` (deregistration); `common_room_supervisor.rs` (`Drop`).
 - New `tests/room_outbox_acceptance.rs`; unit test in `common_room_supervisor.rs`.
 
+## Implementation guide (for the implementer)
+
+Written for an implementer who has not seen the planning. Fill the `TODO(room-outbox)` bodies; do not
+rename or re-shape the surface. Build tight (`CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0
+CARGO_PROFILE_TEST_DEBUG=0`), cargo through `./dev`.
+
+1. **Per-room slots** — `packages/tddy-daemon-livekit/src/room_outbox.rs`. Replace the contract's single
+   `queue` with `rooms: Mutex<HashMap<String, RoomSlot>>` where `RoomSlot { latest: Option<(Arc<dyn
+   OutboxPublisher>, Vec<u8>)>, wake: Arc<Notify>, drain: JoinHandle<()> }`.
+   - `offer(room, publisher, payload)`: lock; get or create the room's slot (creating spawns its drain on
+     `self.runtime`); if `latest` is already `Some`, `self.limit.record_dropped()` (a roster replaced
+     unsent); set `latest = Some(..)`; `wake.notify_one()`; update depth with `self.limit.set_depth(number
+     of rooms whose latest is Some)`.
+   - The drain loop: wait on `wake`; take `latest` (under the lock; update depth); publish it outside the
+     lock; log a failure with the room name; loop.
+   - `deregister(room)`: remove the slot, abort its drain, update depth (this drops its publisher `Arc`).
+   → `./dev cargo test -p tddy-daemon-livekit --test room_outbox_acceptance`
+2. **Adopt it** — `packages/tddy-daemon-livekit/src/agent_room_ports.rs`: `impl OutboxPublisher for
+   BroadcastPublisher` (call its `publish`, map the error to `String`); replace `start_broadcast_outbox`
+   and the `agents_outbox: OnceLock<UnboundedSender<QueuedBroadcast>>` field (`session_room.rs:1140-1145`)
+   with a `OnceLock<RoomOutbox>` and `offer(session_id, publisher, payload)`. Delete `QueuedBroadcast`.
+3. **Deregister** — in `session_room.rs`, where a room is closed (`close`, `close_for_worktree`) and where
+   the serving task notices the connection ended (`:1479-1492`, the `TODO: rejoin instead` site), call the
+   outbox's `deregister(session_id)` and drop the room's `BroadcastPublisher`s.
+4. **`Drop for RunningCommonRoom`** — `packages/tddy-daemon-livekit/src/common_room_supervisor.rs`: set
+   `participant_shutdown`, `abort()` every `JoinHandle` still held (`discovery.take()`, `participant.take()`),
+   and if `peer_discovery` holds a room, spawn its `close()` on the current runtime (`Handle::try_current`).
+   `disconnect` already takes the fields, so after it `Drop` finds nothing to do.
+   → `./dev cargo test -p tddy-daemon-livekit --lib running_room_drop`
+5. **Gates** — `./test -p tddy-daemon-livekit`; `./dev cargo clippy --no-deps -p tddy-daemon-livekit
+   --all-targets -- -D warnings`; `./dev cargo fmt`.
+
+Do **not**: make session rooms rejoin, change topics/payloads or the 8 KiB limit, or add counters (n13 #1145).
+
 ## Implementation Milestones
 
 - [ ] Outbox + tests
@@ -126,18 +160,23 @@ notifications — no LiveKit server.
 
 ## Acceptance Tests
 
-**tddy-daemon-livekit** — `packages/tddy-daemon-livekit/tests/room_outbox_acceptance.rs`
-- `a_stalled_room_does_not_delay_another_room_s_broadcast`
-- `a_newer_roster_replaces_an_unsent_one_in_a_stalled_room`
-- `a_deregistered_room_s_unsent_broadcasts_are_dropped_and_its_publishers_released`
-- `outbox_depth_and_coalesced_frames_read_on_the_room_outbox_limit`
+Approved by the operator 2026-12-04.
 
-**tddy-daemon-livekit** — `packages/tddy-daemon-livekit/src/common_room_supervisor.rs` (unit)
-- `dropping_a_running_common_room_stops_its_discovery_and_participant_tasks`
+**tddy-daemon-livekit** — `packages/tddy-daemon-livekit/tests/room_outbox_acceptance.rs` (stalling publisher doubles)
+- `a_stalled_room_does_not_delay_another_room_s_broadcast` — ❌
+- `a_newer_roster_replaces_an_unsent_one_in_a_stalled_room` — ❌
+- `a_deregistered_room_s_unsent_broadcasts_are_dropped` — ❌
+- `outbox_depth_and_coalesced_frames_read_on_the_room_outbox_limit` — ❌ (also needs n1's registry green)
+
+**tddy-daemon-livekit** — `packages/tddy-daemon-livekit/src/common_room_supervisor.rs` (`running_room_drop_tests`)
+- `dropping_a_running_common_room_stops_its_discovery_and_participant_tasks` — ❌
 
 ## Technical Debt & Production Readiness
 
-_(populated during development)_
+- **Link revisions (6h):** (1) n2 (livekit-upgrade) dropped — targets livekit 0.7.47; base n10 (#1142);
+  (2) the outbox works over an `OutboxPublisher` port so its tests need no LiveKit; (3) `RunningCommonRoom`'s
+  `participant` became an `Option` and `disconnect` takes its fields, so the struct can have a `Drop`.
+- **Shared-file note:** `session_room.rs` is also edited by n2 (#1134) and n3 (#1135).
 
 ## Refactoring Needed
 
@@ -185,10 +224,10 @@ _(not run)_
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` for items this change touches (Step 2b)
 - [x] Create/update PRD documentation
 - [x] Create changeset (this document)
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
-- [ ] USER REVIEW — acceptance tests
-- [ ] TDD Red — write failing unit/integration tests
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
+- [x] USER REVIEW — acceptance tests
+- [x] TDD Red — write failing unit/integration tests
 - [ ] TDD Green — implement with quality code
 - [ ] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete
