@@ -158,12 +158,21 @@ impl Node {
 #[derive(Debug, Default)]
 pub struct MemFs {
     tree: Mutex<Tree>,
+    /// Bytes handed out by every read, so a test can tell an incremental reader from one that
+    /// re-reads a whole file.
+    bytes_read: std::sync::atomic::AtomicU64,
 }
 
 impl MemFs {
     #[must_use]
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// The bytes every read of this filesystem has returned so far.
+    #[must_use]
+    pub fn bytes_read(&self) -> u64 {
+        self.bytes_read.load(std::sync::atomic::Ordering::Relaxed)
     }
 
     /// Make the next write that reaches the tree fail with `kind` part-way through — after some
@@ -385,7 +394,11 @@ impl Fs for MemFs {
     fn read(&self, path: &Path) -> io::Result<Vec<u8>> {
         let key = normalized(path)?;
         match self.lock().nodes.get(&key) {
-            Some(Node::File { bytes, .. }) => Ok(bytes.clone()),
+            Some(Node::File { bytes, .. }) => {
+                self.bytes_read
+                    .fetch_add(bytes.len() as u64, std::sync::atomic::Ordering::Relaxed);
+                Ok(bytes.clone())
+            }
             Some(Node::Dir { .. }) => Err(is_a_directory(path)),
             Some(Node::Socket { .. }) => Err(socket_not_storage(path)),
             None => Err(not_found(path)),

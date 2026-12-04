@@ -2,7 +2,7 @@
 
 **Date**: 2026-12-04
 **PRD Type**: Bug Fix
-**Streak**: `#bounds` 3/14 (`feature/bounds/activity-frame`)
+**Streak**: `#bounds` 2/13 (`feature/bounds/activity-frame`)
 
 ## Affected Features
 
@@ -12,9 +12,8 @@
 ## Summary
 
 The session room broadcasts each new agent-activity record as a **metadata frame**: call id, tool name,
-status, times, head commit, activity sequence, changed paths, and the byte sizes of the omitted input and
-result — never the bodies. A frame is guaranteed to fit the 8 KiB broadcast limit (an oversized changed-
-path list is trimmed and flagged). The room's poll reads only the bytes appended to
+status, times, head commit, activity sequence and changed paths — never the input or result bodies. A
+frame is guaranteed to fit the 8 KiB broadcast limit (an oversized changed-path list is trimmed). The room's poll reads only the bytes appended to
 `agent-activity.jsonl` since its last tick instead of the whole file every 2 s.
 
 ## Background
@@ -53,10 +52,9 @@ One PR: frame builder, tail reader, adoption in the poll.
 
 ## Acceptance Criteria
 
-- [ ] A record whose result is 20 KiB is broadcast as a frame under 8 KiB carrying its call id, status, sequence and the result's byte size.
-- [ ] A record whose changed paths alone exceed the limit is broadcast with a trimmed list and `changed_paths_truncated`.
-- [ ] A mirror receiving consecutive frames, one of them for a 20 KiB call, sees no sequence gap.
-- [ ] A poll after N appended rows reads only those rows' bytes; a truncated or replaced file is re-read from the start.
+- [ ] A record whose result is 20 KiB is broadcast as a frame under 8 KiB carrying its call id, status and sequence, without its input and result.
+- [ ] A record whose changed paths alone exceed the limit is broadcast with the leading paths that fit.
+- [ ] A poll after N appended rows reads only those rows' bytes; a half-written row waits for the next poll; a truncated file is re-read from the start.
 
 ## References
 
