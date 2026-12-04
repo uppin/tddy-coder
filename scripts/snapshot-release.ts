@@ -122,6 +122,11 @@ export function sha256sums(files: { name: string; sha256: string }[]): string {
   return files.map(({ name, sha256 }) => `${sha256}  ${name}\n`).join("");
 }
 
+/** UTC ISO 8601 at whole-second precision, as the release notes and the .deb version stamp time. */
+const isoUtc = (d: Date): string =>
+  `${d.getUTCFullYear()}-${pad2(d.getUTCMonth() + 1)}-${pad2(d.getUTCDate())}` +
+  `T${pad2(d.getUTCHours())}:${pad2(d.getUTCMinutes())}:${pad2(d.getUTCSeconds())}Z`;
+
 /** The release body: commit, build time (UTC, ISO 8601), the glibc floor, the run, and every asset's checksum. */
 export function renderReleaseNotes(input: {
   sha: string;
@@ -133,7 +138,7 @@ export function renderReleaseNotes(input: {
   return [
     `Snapshot build of ${input.sha}.`,
     "",
-    `- Built: ${input.builtAt.toISOString()}`,
+    `- Built: ${isoUtc(input.builtAt)}`,
     `- glibc floor: glibc ${input.glibcFloor} — every binary smoke-ran on stock Ubuntu 22.04 and 24.04`,
     `- Build run: ${input.runUrl}`,
     "",
