@@ -15,6 +15,8 @@ use tddy_rpc::Response;
 
 use std::path::Path;
 
+use tddy_session_files::attachment_progress::AttachmentProgressSink;
+
 use crate::launch_ports::LaunchSessions;
 use tddy_service::proto::session::StartSessionRequest;
 
@@ -58,6 +60,7 @@ impl LaunchSessions {
         sessions_base: &Path,
         session_id: &str,
         seed: Vec<tddy_core::SessionAgentRecord>,
+        progress: &AttachmentProgressSink,
     ) -> Result<
         (
             Response<StartSessionResponse>,
@@ -66,11 +69,25 @@ impl LaunchSessions {
         ),
         Status,
     > {
+        let placement = crate::workspace_placement::resolve(
+            req,
+            session_id,
+            os_user,
+            &(self.user_resolver)(&req.session_token).unwrap_or_default(),
+            sessions_base,
+            &self.tddy_data_dir,
+            std::sync::Arc::clone(&self.fs),
+            self.coder_credentials.as_ref(),
+            progress,
+            self.config.spawn_worker_request_timeout(),
+        )
+        .await?;
         let started = workspace_session::start_workspace_session(
             os_user,
             session_id,
             sessions_base.to_path_buf(),
             req.project_id.trim(),
+            &placement,
             &workspace_session::WorkspaceBranchIntent {
                 branch_worktree_intent: req.branch_worktree_intent.trim(),
                 new_branch_name: req.new_branch_name.trim(),

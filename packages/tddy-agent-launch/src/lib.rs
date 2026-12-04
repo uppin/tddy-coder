@@ -108,6 +108,8 @@ pub mod work_queue_parent;
 pub mod workspace_branch_start;
 pub mod worktree_source;
 
+mod workspace_placement;
+
 mod cli_harness_jail;
 #[cfg(test)]
 mod cli_route_launch_tests;

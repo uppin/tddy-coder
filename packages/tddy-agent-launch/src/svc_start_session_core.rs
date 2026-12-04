@@ -213,6 +213,9 @@ impl LaunchSessions {
         if launch == SessionLaunch::TddyCoder {
             refuse_a_tool_path_the_daemon_does_not_allow(&req, &self.config)?;
         }
+        // `home_directory` names a place only a `workspace` session runs in: refused here, beside
+        // the other request-shape decisions, so a start of any other type never creates anything.
+        crate::workspace_placement::refuse_home_directory_outside_workspace(&req)?;
         // Checked here, alongside the other request-shape decisions, so a session type that does not
         // honour a caller-chosen id refuses it before anything is created rather than generating one
         // and leaving the caller pointing at a session that does not exist.
@@ -289,6 +292,9 @@ impl LaunchSessions {
                 ..Default::default()
             }));
         }
+        // The primary-checkout claim: one live agent session at a time works in a project's
+        // primary checkout. Checked beside the branch conflict, before anything is created.
+        self.refuse_a_held_primary_checkout(os_user, &req).await?;
 
         // --- no-agent branch: no LiveKit, no PTY; resolves project, creates a git worktree ---
         if launch == SessionLaunch::NoAgent {
@@ -358,6 +364,7 @@ impl LaunchSessions {
                         &sessions_base,
                         &session_id,
                         seed,
+                        progress,
                     )
                     .await?;
                 progress.end_phase(StartStep::Worktree);

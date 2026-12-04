@@ -384,7 +384,7 @@ impl tddy_remote_shell::RemoteCallSink for ProgressCalls {
 /// start or its stack parent named one, and otherwise from the clone's own default integration
 /// base, resolved on the target after its fetch (`tddy_core::worktree::DEFAULT_BASE_REFS`) — never
 /// from the clone's `HEAD`, which nothing moves after the clone.
-async fn remote_worktree_through(
+pub(crate) async fn remote_worktree_through(
     fs: &dyn tddy_fs::Fs,
     start: &CliWorktreeStart<'_>,
     git_url: &str,

@@ -37,6 +37,49 @@ pub struct PairedAgentSession {
     pub session_id: String,
 }
 
+/// Where a placement runs when it runs on a target: the target itself and who reached it, both
+/// recorded with the session — the record a delete reads to remove the checkout there, as it does
+/// for an agent session on a target.
+#[derive(Debug, Clone)]
+pub struct OnTarget {
+    pub target: tddy_core::SessionTarget,
+    pub owner_subject: String,
+}
+
+/// The cut of a workspace session's worktree on its target: `tddy-agent-launch`'s
+/// `remote_worktree_through`, which reads the changeset this module writes and records the branch
+/// it cut. A port because the shell that reaches the target and the start's progress sink it
+/// reports through live in the launcher, above this crate.
+#[async_trait::async_trait]
+pub trait RemoteWorkspaceCut: Send + Sync {
+    /// Cut the worktree from the project cloned at `git_url` on the target, on the branch the
+    /// session's changeset resolved, from `base_ref` when the start named one, and return its
+    /// path there.
+    async fn cut(&self, git_url: &str, base_ref: Option<String>) -> Result<PathBuf, Status>;
+}
+
+/// Where a `workspace` session runs, resolved from its request by the caller
+/// (`tddy-agent-launch`'s `workspace_placement`).
+///
+/// Two of the four placements need a registered project — a worktree is cut from its repository,
+/// on this host or on the target — and two adopt a directory the daemon did not create, which
+/// needs nothing looked up and is never removed by the daemon.
+pub enum WorkspacePlacement {
+    /// A worktree cut on this host from the project's repository.
+    Cut,
+    /// A worktree cut on the start's target through `cut`.
+    CutOnTarget {
+        on: OnTarget,
+        cut: std::sync::Arc<dyn RemoteWorkspaceCut>,
+    },
+    /// A directory adopted as it is: recorded as the session's `repo_path`, never removed by the
+    /// daemon — close and delete leave it with what it held.
+    Adopt(PathBuf),
+    /// The home directory, of the OS user or of the target's login when `on` names a target.
+    /// Recorded the way [`WorkspacePlacement::Adopt`] is: never removed by the daemon.
+    Home { path: PathBuf, on: Option<OnTarget> },
+}
+
 /// Create a workspace session: resolve the project, create a git worktree, write `.session.yaml`.
 ///
 /// **No room is opened here.** A session room belongs to the daemon running a session's *agent*
@@ -56,6 +99,7 @@ pub async fn start_workspace_session(
     session_id: &str,
     sessions_base: PathBuf,
     project_id: &str,
+    placement: &WorkspacePlacement,
     branch: &WorkspaceBranchIntent<'_>,
     paired_agent: Option<&PairedAgentSession>,
     sandbox: bool,
@@ -68,6 +112,7 @@ pub async fn start_workspace_session(
         session_id,
         sessions_base,
         project_id,
+        placement,
         branch,
         paired_agent,
         sandbox,
@@ -85,6 +130,7 @@ pub async fn start_workspace_session_on(
     session_id: &str,
     sessions_base: PathBuf,
     project_id: &str,
+    placement: &WorkspacePlacement,
     branch: &WorkspaceBranchIntent<'_>,
     paired_agent: Option<&PairedAgentSession>,
     sandbox: bool,
@@ -92,70 +138,112 @@ pub async fn start_workspace_session_on(
     orchestrator: Option<&crate::service_util::OrchestratorLink>,
 ) -> Result<Response<StartSessionResponse>, Status> {
     let project_id = project_id.trim();
-    if project_id.is_empty() {
-        return Err(Status::invalid_argument(
-            "project_id is required for workspace sessions",
-        ));
-    }
-
-    // Resolve project registry.
-    let (_, project) =
-        crate::service_util::find_registered_project(tddy_data_dir, os_user, project_id)?;
-    let repo_root = crate::service_util::project_repo_root(&project)?;
+    let session_dir = sessions_base.join(SESSIONS_SUBDIR).join(session_id);
 
     // Resolved before anything is created: a branch intent this daemon cannot honour is a malformed
     // request, and a request refused after a session directory exists leaves the caller — which for
-    // a split session is another daemon — to clean up something it never wanted.
-    let workflow = tddy_worktree_service::branch_intent::resolve_branch_workflow(
-        session_id,
-        &tddy_worktree_service::branch_intent::BranchIntentRequest {
-            branch_worktree_intent: branch.branch_worktree_intent,
-            new_branch_name: branch.new_branch_name,
-            selected_integration_base_ref: branch.selected_integration_base_ref,
-            selected_branch_to_work_on: branch.selected_branch_to_work_on,
-        },
-        tddy_worktree_service::branch_intent::BranchIntentPolicy::workspace(),
-        project.main_branch_ref.as_deref(),
-    )?
-    .workflow;
+    // a split session is another daemon — to clean up something it never wanted. The cut placements
+    // resolve a registered project: the worktree is cut from its repository, and its recorded
+    // default branch is a new branch's base. An adopted directory and the home directory resolve
+    // neither — the daemon did not create them, and nothing about them is looked up.
+    let (cut_from, workflow) = match placement {
+        WorkspacePlacement::Cut | WorkspacePlacement::CutOnTarget { .. } => {
+            if project_id.is_empty() {
+                return Err(Status::invalid_argument(
+                    "project_id is required for workspace sessions",
+                ));
+            }
+            let (_, project) =
+                crate::service_util::find_registered_project(tddy_data_dir, os_user, project_id)?;
+            let repo_root = crate::service_util::project_repo_root(&project)?;
+            let workflow = tddy_worktree_service::branch_intent::resolve_branch_workflow(
+                session_id,
+                &tddy_worktree_service::branch_intent::BranchIntentRequest {
+                    branch_worktree_intent: branch.branch_worktree_intent,
+                    new_branch_name: branch.new_branch_name,
+                    selected_integration_base_ref: branch.selected_integration_base_ref,
+                    selected_branch_to_work_on: branch.selected_branch_to_work_on,
+                },
+                tddy_worktree_service::branch_intent::BranchIntentPolicy::workspace(),
+                project.main_branch_ref.as_deref(),
+            )?
+            .workflow;
+            (Some((project, repo_root)), Some(workflow))
+        }
+        WorkspacePlacement::Adopt(_) | WorkspacePlacement::Home { .. } => (None, None),
+    };
 
     // Create session directory.
-    let session_dir = sessions_base.join(SESSIONS_SUBDIR).join(session_id);
     fs.create_dir_all(&session_dir)
         .map_err(|e| Status::internal(format!("failed to create session dir: {}", e)))?;
 
-    // Write a minimal changeset so `setup_worktree_for_session_with_optional_chain_base` can read it.
-    let cs = tddy_core::Changeset {
-        workflow: Some(workflow),
+    // The changeset the placement's cut reads — and what the session records about where it runs:
+    // a cut records the worktree the cut made (`setup_worktree_for_session…` and the remote cut's
+    // own recording), while an adopted directory records only its path — a directory the daemon
+    // did not create is never one it removes (`records_its_own_worktree`).
+    let mut cs = tddy_core::Changeset {
+        workflow: workflow.clone(),
         orchestrator_session_id: orchestrator.map(|link| link.session_id.clone()),
         orchestrator_daemon_instance_id: orchestrator
             .and_then(|link| link.daemon_instance_id.clone()),
         ..Default::default()
     };
+    match placement {
+        WorkspacePlacement::Adopt(adopted) | WorkspacePlacement::Home { path: adopted, .. } => {
+            cs.repo_path = Some(adopted.to_string_lossy().into_owned());
+        }
+        WorkspacePlacement::Cut | WorkspacePlacement::CutOnTarget { .. } => {}
+    }
     tddy_core::write_changeset(&session_dir, &cs)
         .map_err(|e| Status::internal(format!("failed to write changeset: {}", e)))?;
 
-    // Create the real git worktree (blocking: involves git fetch + git worktree add).
-    let repo_root_clone = repo_root.clone();
-    let session_dir_clone = session_dir.clone();
-    let base_ref = Some(branch.selected_integration_base_ref.trim())
-        .filter(|s| !s.is_empty())
-        .map(str::to_string);
-    let worktree_path = tokio::task::spawn_blocking(move || {
-        tddy_core::setup_worktree_for_session_with_optional_chain_base(
-            &repo_root_clone,
-            &session_dir_clone,
-            base_ref.as_deref(),
-        )
-        .map_err(|e| anyhow::anyhow!("worktree setup failed: {}", e))
-    })
-    .await
-    .map_err(|join_err| Status::internal(join_err.to_string()))?
-    .map_err(|e: anyhow::Error| Status::internal(e.to_string()))?;
+    // The checkout the session runs in: cut for it, or adopted as it is.
+    let repo_path = match placement {
+        WorkspacePlacement::Cut => {
+            let repo_root = cut_from
+                .as_ref()
+                .map(|(_, repo_root)| repo_root.clone())
+                .expect("a cut resolves its project");
+            // Create the real git worktree (blocking: involves git fetch + git worktree add).
+            let session_dir_clone = session_dir.clone();
+            let base_ref = Some(branch.selected_integration_base_ref.trim())
+                .filter(|s| !s.is_empty())
+                .map(str::to_string);
+            tokio::task::spawn_blocking(move || {
+                tddy_core::setup_worktree_for_session_with_optional_chain_base(
+                    &repo_root,
+                    &session_dir_clone,
+                    base_ref.as_deref(),
+                )
+                .map_err(|e| anyhow::anyhow!("worktree setup failed: {}", e))
+            })
+            .await
+            .map_err(|join_err| Status::internal(join_err.to_string()))?
+            .map_err(|e: anyhow::Error| Status::internal(e.to_string()))?
+        }
+        WorkspacePlacement::CutOnTarget { cut, .. } => {
+            let git_url = cut_from
+                .as_ref()
+                .map(|(project, _)| project.git_url.clone())
+                .expect("a cut resolves its project");
+            let base_ref = Some(branch.selected_integration_base_ref.trim())
+                .filter(|s| !s.is_empty())
+                .map(str::to_string);
+            cut.cut(&git_url, base_ref).await?
+        }
+        WorkspacePlacement::Adopt(adopted) | WorkspacePlacement::Home { path: adopted, .. } => {
+            adopted.clone()
+        }
+    };
 
     // Write .session.yaml — no PID (no agent process for workspace sessions).
+    let on = match placement {
+        WorkspacePlacement::CutOnTarget { on, .. } => Some(on),
+        WorkspacePlacement::Home { on, .. } => on.as_ref(),
+        WorkspacePlacement::Cut | WorkspacePlacement::Adopt(_) => None,
+    };
     let meta = tddy_core::SessionMetadata {
-        repo_path: Some(worktree_path.to_string_lossy().to_string()),
+        repo_path: Some(repo_path.to_string_lossy().to_string()),
         // `Some(true)` or nothing: an unsandboxed session is written the way every workspace
         // session was written before jails existed, so "no jail" reads the same whether the flag
         // was declined or predates it.
@@ -165,6 +253,10 @@ pub async fn start_workspace_session_on(
         // with and refuse the very withdrawal this placement exists to enforce.
         agent_daemon_instance_id: paired_agent.map(|a| a.daemon_instance_id.clone()),
         agent_session_id: paired_agent.map(|a| a.session_id.clone()),
+        // A target placement records the target and who reached it, so a delete removes the
+        // checkout there the way it does for an agent session on a target.
+        target: on.map(|on| on.target.clone()),
+        owner_subject: on.map(|on| on.owner_subject.clone()),
         ..crate::service_util::starting_session_metadata(
             session_id,
             project_id,
@@ -178,7 +270,7 @@ pub async fn start_workspace_session_on(
         target: "tddy_daemon::workspace_session",
         "started workspace session {} worktree={} user={}",
         session_id,
-        worktree_path.display(),
+        repo_path.display(),
         os_user
     );
 

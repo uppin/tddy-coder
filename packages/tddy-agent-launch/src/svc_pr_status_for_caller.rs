@@ -337,4 +337,152 @@ impl LaunchSessions {
             suggested_branch_name,
         }))
     }
+
+    /// The refusal a start that would put an agent session in a project's primary checkout is
+    /// answered with: `FAILED_PRECONDITION` naming the live session that holds it. Quiet when the
+    /// start works somewhere else, or nothing holds the checkout.
+    ///
+    /// Two shapes put an agent in a primary checkout: the start names it as its `repo_path` (the
+    /// web New-session form's Main checkout kind), and a `work_on_selected_branch` start whose
+    /// branch's existing worktree **is** the primary checkout — the reuse the worktree cut makes
+    /// when the branch is checked out there. Both are judged here, beside the branch conflict and
+    /// before anything is created: a cut that ran first would build a session whose checkout is
+    /// already held. The reuse is read with the same worktree lookup the cut makes
+    /// (`worktree_path_for_branch`), so what this check refuses is exactly what the cut would
+    /// have reused.
+    ///
+    /// A `workspace` session is never judged — the placement it adopts is its own, and a shell in
+    /// the checkout is not an agent committing to it.
+    pub(crate) async fn refuse_a_held_primary_checkout(
+        &self,
+        os_user: &str,
+        req: &StartSessionRequest,
+    ) -> Result<(), Status> {
+        let launch = crate::harness_from_spec::requested_session_launch(
+            &self.coding_agents,
+            &req.session_type,
+        )?;
+        if !matches!(launch, crate::harness_from_spec::SessionLaunch::AgentCli(_)) {
+            return Ok(());
+        }
+
+        let live = self.live_sessions().await;
+        let sessions_base = tddy_session_activity::user_sessions_path::sessions_base_for_user(
+            os_user,
+            Some(&self.tddy_data_dir),
+        )
+        .ok_or_else(|| Status::internal("could not resolve sessions path"))?;
+        let projects_dir = tddy_daemon_kernel::user_paths::projects_path_for_user(
+            os_user,
+            Some(&self.tddy_data_dir),
+        )
+        .ok_or_else(|| Status::internal("could not resolve projects path"))?;
+        let repo_path = req.repo_path.trim().to_string();
+        let intent = req.branch_worktree_intent.trim().to_string();
+        let selected_branch = req.selected_branch_to_work_on.trim().to_string();
+        let project_id = req.project_id.trim().to_string();
+        let cuts_on_this_host = req.target.is_none() && req.ssh_config_host.trim().is_empty();
+        let tddy_data_dir = self.tddy_data_dir.clone();
+        let os_user = os_user.to_string();
+        let held_by = service_util::spawn_blocking_with_timeout(
+            self.config.spawn_worker_request_timeout(),
+            "StartSession: the primary checkout a start would work in, and who holds it",
+            move || {
+                let Some(held) = the_primary_checkout_of(
+                    &tddy_data_dir,
+                    &os_user,
+                    &repo_path,
+                    &intent,
+                    &selected_branch,
+                    &project_id,
+                    cuts_on_this_host,
+                ) else {
+                    return Ok(None);
+                };
+                let projects = tddy_projects::project_storage::read_projects(&projects_dir)?;
+                // The listing reads every recorded session; which of them is live is the claim's
+                // own judgement, made over `live`.
+                let listing = TheSessionsOnDisk { sessions_base };
+                Ok(
+                    tddy_worktree_service::primary_checkout_claim::primary_checkout_holder(
+                        &projects, &live, &listing, &held,
+                    )
+                    .map(|holder| (held, holder)),
+                )
+            },
+        )
+        .await?;
+        if let Some((held, holder)) = held_by {
+            log::info!(
+                "StartSession: refusing a start on the primary checkout {}: held by session {}",
+                held.display(),
+                holder.session_id
+            );
+            return Err(tddy_worktree_service::primary_checkout_claim::refusal(
+                &held, &holder,
+            ));
+        }
+        Ok(())
+    }
+}
+
+/// The project primary checkout an agent session's start would work in: the `repo_path` it names,
+/// or — when the start works on a selected branch on this host — the existing worktree the cut
+/// reuses, which for the branch a primary checkout is on is the checkout itself. `None` for a
+/// start that works somewhere else.
+fn the_primary_checkout_of(
+    tddy_data_dir: &Path,
+    os_user: &str,
+    repo_path: &str,
+    intent: &str,
+    selected_branch: &str,
+    project_id: &str,
+    cuts_on_this_host: bool,
+) -> Option<PathBuf> {
+    if !repo_path.is_empty() {
+        return std::fs::canonicalize(repo_path).ok();
+    }
+    if intent != "work_on_selected_branch"
+        || selected_branch.is_empty()
+        || project_id.is_empty()
+        || !cuts_on_this_host
+    {
+        return None;
+    }
+    let (_, project) =
+        service_util::find_registered_project(tddy_data_dir, os_user, project_id).ok()?;
+    let repo_root = service_util::project_repo_root(&project).ok()?;
+    let reused = tddy_core::worktree_path_for_branch(
+        &repo_root,
+        tddy_core::local_branch_name(selected_branch),
+    )?;
+    let primary = std::fs::canonicalize(&project.main_repo_path).ok()?;
+    let reused = std::fs::canonicalize(reused).ok()?;
+    (reused == primary).then_some(reused)
+}
+
+/// The sessions this daemon serves, as the primary-checkout rule reads them.
+struct TheSessionsOnDisk {
+    sessions_base: PathBuf,
+}
+
+impl tddy_worktree_service::primary_checkout_claim::SessionListing for TheSessionsOnDisk {
+    fn sessions(
+        &self,
+    ) -> anyhow::Result<Vec<tddy_worktree_service::primary_checkout_claim::SessionClaim>> {
+        use tddy_worktree_service::primary_checkout_claim::SessionClaim;
+
+        Ok(tddy_session_activity::session_reader::list_sessions_in_dir(
+            &self.sessions_base,
+            &tddy_daemon_kernel::live_sessions::LiveSessions::none(),
+        )?
+        .into_iter()
+        .map(|session| SessionClaim {
+            session_id: session.session_id,
+            name: session.display_name,
+            repo_path: (!session.repo_path.is_empty()).then(|| PathBuf::from(session.repo_path)),
+            is_workspace: tddy_coding_agent_specs::is_no_agent_session_type(&session.session_type),
+        })
+        .collect())
+    }
 }
