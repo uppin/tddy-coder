@@ -6,11 +6,13 @@
 //!
 //! Feature: docs/ft/daemon/1-WIP/PRD-2026-12-04-host-roster-task-log.md
 
-use std::path::PathBuf;
+use std::io;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
 use async_trait::async_trait;
+use tddy_fs::FsMetadata;
 use tddy_task::{
     LogStream, Retention, TaskBody, TaskContext, TaskFilter, TaskHandle, TaskLabels, TaskRegistry,
     TaskSpec, TaskState, TaskStatus, TaskStore, DAEMON_RESTARTED, LABEL_HOST,
@@ -270,4 +272,139 @@ async fn list_matching_filters_by_kind_prefix_host_session_and_state() {
         running.iter().map(|h| h.id.clone()).collect::<Vec<_>>(),
         vec![vm_stop.id.clone()]
     );
+}
+
+/// A file system where nothing can be read or written: the store is broken.
+#[derive(Debug)]
+struct BrokenFs;
+
+/// Every operation refuses with the same named failure.
+fn the_store_is_broken() -> io::Error {
+    io::Error::other("the store's disk is broken")
+}
+
+impl tddy_fs::Fs for BrokenFs {
+    fn read(&self, _path: &Path) -> io::Result<Vec<u8>> {
+        Err(the_store_is_broken())
+    }
+
+    fn read_to_string(&self, _path: &Path) -> io::Result<String> {
+        Err(the_store_is_broken())
+    }
+
+    fn write(&self, _path: &Path, _contents: &[u8]) -> io::Result<()> {
+        Err(the_store_is_broken())
+    }
+
+    fn create_new(&self, _path: &Path, _contents: &[u8]) -> io::Result<()> {
+        Err(the_store_is_broken())
+    }
+
+    fn create_new_with_mode(&self, _path: &Path, _contents: &[u8], _mode: u32) -> io::Result<()> {
+        Err(the_store_is_broken())
+    }
+
+    fn append(&self, _path: &Path, _contents: &[u8]) -> io::Result<()> {
+        Err(the_store_is_broken())
+    }
+
+    fn write_atomic(
+        &self,
+        _path: &Path,
+        _contents: &[u8],
+        _mode: Option<u32>,
+    ) -> io::Result<()> {
+        Err(the_store_is_broken())
+    }
+
+    fn create_dir_all_with_mode(&self, _path: &Path, _mode: u32) -> io::Result<()> {
+        Err(the_store_is_broken())
+    }
+
+    fn create_dir_all(&self, _path: &Path) -> io::Result<()> {
+        Err(the_store_is_broken())
+    }
+
+    fn hard_link(&self, _original: &Path, _link: &Path) -> io::Result<()> {
+        Err(the_store_is_broken())
+    }
+
+    fn copy(&self, _from: &Path, _to: &Path) -> io::Result<()> {
+        Err(the_store_is_broken())
+    }
+
+    fn remove_file(&self, _path: &Path) -> io::Result<()> {
+        Err(the_store_is_broken())
+    }
+
+    fn remove_dir(&self, _path: &Path) -> io::Result<()> {
+        Err(the_store_is_broken())
+    }
+
+    fn remove_dir_all(&self, _path: &Path) -> io::Result<()> {
+        Err(the_store_is_broken())
+    }
+
+    fn rename(&self, _from: &Path, _to: &Path) -> io::Result<()> {
+        Err(the_store_is_broken())
+    }
+
+    fn metadata_follow(&self, _path: &Path) -> io::Result<FsMetadata> {
+        Err(the_store_is_broken())
+    }
+
+    fn metadata(&self, _path: &Path) -> io::Result<FsMetadata> {
+        Err(the_store_is_broken())
+    }
+
+    fn read_dir(&self, _path: &Path) -> io::Result<Vec<PathBuf>> {
+        Err(the_store_is_broken())
+    }
+
+    fn set_mode(&self, _path: &Path, _mode: u32) -> io::Result<()> {
+        Err(the_store_is_broken())
+    }
+
+    fn canonicalize(&self, _path: &Path) -> io::Result<PathBuf> {
+        Err(the_store_is_broken())
+    }
+}
+
+/// A store backed by the broken file system.
+fn a_broken_store() -> Arc<TaskStore> {
+    Arc::new(TaskStore::new(
+        Arc::new(BrokenFs),
+        PathBuf::from("/data/tasks"),
+    ))
+}
+
+#[tokio::test]
+async fn a_kept_task_ends_failed_naming_the_error_when_its_store_is_broken() {
+    // Given — a registry whose store cannot be written
+    let registry = TaskRegistry::new().with_store(a_broken_store());
+
+    // When — a kept task is spawned on it
+    let task = registry
+        .spawn_with(
+            WritesLinesThenCompletes {
+                lines: vec!["done"],
+            },
+            a_kept_spec("host_start", "laptop/coder/acct/ada/devbox"),
+        )
+        .await;
+    let end = wait_terminal(&task).await;
+
+    // Then — the task is registered and failed, the store's error named in its status
+    let registered = registry
+        .get(&task.id)
+        .await
+        .expect("the failed task is still registered");
+    match registered.status() {
+        TaskStatus::Failed { message } => assert!(
+            message.contains("the store's disk is broken"),
+            "the failure names the store's error, got {message:?}"
+        ),
+        other => panic!("expected a failed task, got {other:?}"),
+    }
+    assert_eq!(end, registered.status(), "the task ends Failed straight away");
 }

@@ -102,7 +102,30 @@ impl TaskRegistry {
     /// must be restorable — and rewritten just before its terminal status is published.
     pub async fn spawn_with<B: TaskBody>(&self, body: B, spec: TaskSpec) -> Arc<TaskHandle> {
         let id = TaskId::new();
-        let log = self.build_log(&id, &spec);
+        let log = match self.build_log(&id, &spec) {
+            Ok(log) => log,
+            Err(error) => {
+                // A kept task that cannot persist its log cannot keep what it promises: it
+                // registers and ends Failed straight away, the error in its status, and its
+                // body never runs. `register_terminal` also starts the exit monitor, so the
+                // failed task is still retired by its retention policy.
+                let (handle, status_rx) = TaskHandle::with_spec(
+                    id,
+                    spec.session_id.clone(),
+                    spec.kind.clone(),
+                    vec![],
+                    spec.labels.clone(),
+                    spec.retention,
+                    None,
+                );
+                handle.set_running();
+                handle.set_terminal(TaskStatus::Failed {
+                    message: error.to_string(),
+                });
+                self.register_terminal(Arc::clone(&handle), status_rx).await;
+                return handle;
+            }
+        };
         let mut channels = spec.channels.clone();
         if log.is_some() {
             channels.push(TaskChannel::output_only(
@@ -136,34 +159,30 @@ impl TaskRegistry {
     }
 
     /// The task's line log, when `spec` asks for one: mirrored to the store for a kept task,
-    /// in memory otherwise.
-    fn build_log(&self, id: &TaskId, spec: &TaskSpec) -> Option<Arc<TaskLog>> {
+    /// in memory otherwise. A kept task whose log cannot be persisted is an error — the caller
+    /// fails the task rather than silently dropping its persistence.
+    fn build_log(
+        &self,
+        id: &TaskId,
+        spec: &TaskSpec,
+    ) -> Result<Option<Arc<TaskLog>>, TaskLogError> {
         if !spec.with_log {
-            return None;
+            return Ok(None);
         }
         if spec.retention == Retention::Kept {
             if let Some(store) = &self.store {
-                // A brand-new task id never has a stored log yet; a failure here means the store's
-                // file system is broken, which the kept-task write would surface too.
-                // TODO(task-log): surface the failure instead of degrading to memory once
-                // `spawn_with` can answer an error (its signature is pinned by the spec).
-                return match TaskLog::persisted(
+                // A brand-new task id never has a stored log yet; a failure here means the
+                // store's file system is broken or its log file is unreadable.
+                return Ok(Some(Arc::new(TaskLog::persisted(
                     store.fs(),
                     store.log_path(id),
                     DEFAULT_LOG_CAP_BYTES,
-                ) {
-                    Ok(log) => Some(Arc::new(log)),
-                    Err(error) => {
-                        log::error!(
-                            target: "tddy_task::registry",
-                            "task {id} log not persisted: {error}"
-                        );
-                        Some(Arc::new(TaskLog::in_memory(DEFAULT_LOG_CAP_BYTES)))
-                    }
-                };
+                )?)));
             }
         }
-        Some(Arc::new(TaskLog::in_memory(DEFAULT_LOG_CAP_BYTES)))
+        Ok(Some(Arc::new(TaskLog::in_memory(
+            DEFAULT_LOG_CAP_BYTES,
+        ))))
     }
 
     /// The registered tasks `filter` matches, oldest first.
