@@ -21,7 +21,31 @@ pub enum CheckoutProbe {
 /// Probe `checkout` (a directory that exists) by reading its `.git`.
 #[must_use]
 pub fn probe_checkout(fs: &dyn tddy_fs::Fs, checkout: &Path) -> CheckoutProbe {
-    // TODO(home-snapshot): implement — read `.git`; a file's `gitdir:` line names the git dir.
-    let _ = (fs, checkout);
-    CheckoutProbe::Repository
+    let dot_git = checkout.join(".git");
+    let metadata = match fs.metadata_follow(&dot_git) {
+        Ok(metadata) => metadata,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            return CheckoutProbe::NoGitDir;
+        }
+        Err(_) => return CheckoutProbe::Repository,
+    };
+    if metadata.kind == tddy_fs::FsKind::Dir {
+        return CheckoutProbe::Repository;
+    }
+    let Ok(pointer) = fs.read_to_string(&dot_git) else {
+        return CheckoutProbe::NoGitDir;
+    };
+    let Some(gitdir) = pointer
+        .lines()
+        .find_map(|line| line.strip_prefix("gitdir:"))
+        .map(str::trim)
+        .filter(|gitdir| !gitdir.is_empty())
+    else {
+        return CheckoutProbe::NoGitDir;
+    };
+    let resolved = checkout.join(gitdir);
+    match fs.metadata(&resolved) {
+        Ok(metadata) if metadata.kind == tddy_fs::FsKind::Dir => CheckoutProbe::Repository,
+        _ => CheckoutProbe::MissingGitDir(resolved),
+    }
 }

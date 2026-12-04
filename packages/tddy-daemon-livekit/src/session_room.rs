@@ -24,6 +24,7 @@ use tddy_livekit::{
 };
 use tddy_rpc::Status;
 
+use crate::checkout_probe::{probe_checkout, CheckoutProbe};
 use tddy_daemon_kernel::config::{DaemonConfig, DEFAULT_SESSION_ROOM_GIT_TIMEOUT};
 use tddy_daemon_kernel::peer_forwarding::daemon_rpc_identity;
 use tddy_worktree_service::worktree_measurement::{git_output, git_stdout, git_stdout_with};
@@ -1313,12 +1314,15 @@ impl SessionRoomRegistry {
                     hosting.worktree_root,
                 ))))
             }
-            // TODO(home-snapshot): open the room with an empty snapshot instead of refusing it.
             Measurement::NotARepository { reason } => {
-                return Err(Elsewhere(Status::internal(format!(
-                    "worktree {:?} is not a git checkout ({reason})",
+                log::info!(
+                    "session_room: opening {room_name} for worktree {:?} with an empty snapshot: {reason}",
                     hosting.worktree_root,
-                ))))
+                );
+                MeasuredWorktree {
+                    snapshot: WorktreeSnapshot::default(),
+                    attachments: attachment_basenames(hosting.session_dir),
+                }
             }
         };
 
@@ -1504,6 +1508,8 @@ impl SessionRoomRegistry {
                 room_name: room_name.to_string(),
                 session_id: hosting.codebase_session_id.to_string(),
                 worktree_root: hosting.worktree_root.map(Path::to_path_buf),
+                not_a_repository: false,
+                seed_unavailable: false,
                 session_dir: hosting.session_dir.to_path_buf(),
                 git_timeout: hosting.config.session_room_git_timeout(),
                 source,
@@ -1973,8 +1979,23 @@ impl WorktreeSource for LocalCheckout {
         if !self.worktree_root.is_dir() {
             return Measurement::Gone;
         }
-        // TODO(home-snapshot): implement — return `NotARepository` when `probe_checkout` says so,
-        // before any git runs.
+        match probe_checkout(&tddy_fs::DiskFs, &self.worktree_root) {
+            CheckoutProbe::Repository => {}
+            CheckoutProbe::NoGitDir => {
+                return Measurement::NotARepository {
+                    reason: format!("{} has no .git", self.worktree_root.display()),
+                };
+            }
+            CheckoutProbe::MissingGitDir(gitdir) => {
+                return Measurement::NotARepository {
+                    reason: format!(
+                        "{}'s .git names {}, which does not exist (a pruned worktree)",
+                        self.worktree_root.display(),
+                        gitdir.display()
+                    ),
+                };
+            }
+        }
         let worktree_root = self.worktree_root.clone();
         let session_dir = self.session_dir.clone();
         let git_timeout = self.git_timeout;
@@ -2182,6 +2203,8 @@ struct SessionRoomPoll {
     /// delta and no WIP ref, because both are made out of the objects of a repository this host
     /// does not have.
     worktree_root: Option<PathBuf>,
+    not_a_repository: bool,
+    seed_unavailable: bool,
     /// The session directory holding the agent-activity log this loop tails. Local wherever the
     /// checkout is: the log is written beside the agent, which is on this host by definition —
     /// this daemon is the one hosting its room.
@@ -2278,6 +2301,10 @@ impl SessionRoomPoll {
             // declared show up in the residual instead. Cutting first leaves those rows for the next
             // tick, whose measurement is later than the write they describe.
             let log = self.read_activity_log().await;
+            if self.not_a_repository {
+                self.broadcast_new_activity(log, None, "").await;
+                continue;
+            }
             let measured = match self.source.measure().await {
                 Measurement::Taken(measured) => measured,
                 // Costs the whole tick, the activity log included: a call attributed to a window
@@ -2285,8 +2312,15 @@ impl SessionRoomPoll {
                 // read whole on the next tick anyway — nothing is lost by waiting for one that
                 // knows what the checkout looks like.
                 Measurement::Unavailable => continue,
-                // TODO(home-snapshot): stop measuring and keep tailing the activity log.
-                Measurement::NotARepository { .. } => continue,
+                Measurement::NotARepository { reason } => {
+                    log::info!(
+                        "session_room: {} stopped measuring its checkout: {reason}",
+                        self.room_name
+                    );
+                    self.not_a_repository = true;
+                    self.broadcast_new_activity(log, None, "").await;
+                    continue;
+                }
                 // A checkout that is gone is not a checkout that changed: a missing directory
                 // answers every git question with silence, which would read as "HEAD moved to the
                 // empty sha" and broadcast a commit event for a commit that never happened.
@@ -2310,7 +2344,7 @@ impl SessionRoomPoll {
             // did not exist: `announce` publishes it, and `announce` only runs when the checkout has
             // moved. A client that attached to a session nobody is editing therefore had nothing to
             // restore from and stayed at whatever it happened to check out — indefinitely.
-            if self.previous_wip_tree.is_empty() {
+            if self.previous_wip_tree.is_empty() && !self.seed_unavailable {
                 self.seed_uncommitted_state(&measured.snapshot).await;
             }
 
@@ -2448,14 +2482,22 @@ impl SessionRoomPoll {
             // Split placement: the files are on the codebase daemon, and so is the ref.
             return;
         };
+        if !matches!(
+            probe_checkout(&tddy_fs::DiskFs, &worktree_root),
+            CheckoutProbe::Repository
+        ) {
+            self.seed_unavailable = true;
+            return;
+        }
         let session_id = self.session_id.clone();
         let room_name = self.room_name.clone();
         let git_timeout = self.git_timeout;
         let head_commit = measured.head_commit.clone();
         let wip_ref_released = Arc::clone(&self.wip_ref_released);
+        let staged_root = worktree_root.clone();
 
         let staged = tokio::task::spawn_blocking(move || {
-            let wip_tree = write_wip_tree_within(&worktree_root, git_timeout);
+            let wip_tree = write_wip_tree_within(&staged_root, git_timeout);
             if wip_tree.is_empty() {
                 return String::new();
             }
@@ -2465,7 +2507,7 @@ impl SessionRoomPoll {
                 return String::new();
             }
             if let Err(reason) =
-                publish_wip_ref(&worktree_root, &session_id, &head_commit, &wip_tree)
+                publish_wip_ref(&staged_root, &session_id, &head_commit, &wip_tree)
             {
                 warn!(
                     "session_room: {room_name} could not publish its opening uncommitted state: {reason}"
@@ -2478,7 +2520,14 @@ impl SessionRoomPoll {
 
         match staged {
             Ok(wip_tree) if !wip_tree.is_empty() => self.previous_wip_tree = wip_tree,
-            Ok(_) => {}
+            Ok(_) => {
+                if !matches!(
+                    probe_checkout(&tddy_fs::DiskFs, &worktree_root),
+                    CheckoutProbe::Repository
+                ) {
+                    self.seed_unavailable = true;
+                }
+            }
             Err(join_error) => warn!(
                 "session_room: {} could not take its opening uncommitted state: {join_error}",
                 self.room_name
@@ -2667,7 +2716,7 @@ impl SessionRoomPoll {
         recorded_delta_seq: Option<u64>,
         head_commit: &str,
     ) -> TickAttributionTarget {
-        if self.worktree_root.is_none() {
+        if self.worktree_root.is_none() || self.not_a_repository {
             return TickAttributionTarget::NoCheckout;
         }
         match recorded_delta_seq {
