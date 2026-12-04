@@ -180,11 +180,22 @@ _(none yet)_
 
 ### From /validate-tests
 
-_(none yet)_
+Four warnings, all against the operator-approved acceptance file (indirect/loose assertions,
+two untested probe edge cases, `_acceptance` file naming). Approved test bodies and the file name
+were left exactly as approved; the two edge cases were covered instead by new unit tests in
+`checkout_probe.rs` (`.git` file without a `gitdir:` line; relative `gitdir:`, present and missing).
 
 ### From /validate-prod-ready
 
-_(none yet)_
+No blockers. Two probe misclassification warnings, both fixed in `d5eb8d2ea`: an unreadable `.git`
+file now probes `Repository` (git decides, as for other metadata errors), and the gitdir existence
+check uses `metadata_follow` and only reports `MissingGitDir` on `NotFound`.
+
+### From Phase B code-issues gate
+
+`complexity-session-room-run` (79 lines on master) grew to 92 with this PR's poll arms. Two
+engine `extract_method` attempts produced a non-compiling signature (tool defect); rolled back.
+🔴 Stopped for an operator decision — see the run report.
 
 ### From /analyze-clean-code
 
@@ -207,11 +218,17 @@ whose `.git` cannot be stat'ed.
 
 ### /validate-tests
 
-_(not run)_
+2026-12-04: 6 acceptance tests analyzed against fluent-tests — 0 critical, 4 warnings (see
+Refactoring Needed). Names and coverage match the operator-approved list verbatim.
 
 ### /validate-prod-ready
 
-_(not run)_
+2026-12-04: 0 blockers, 0 mock code, 0 TODO/FIXME added, 0 debug output. Two probe warnings
+fixed in `d5eb8d2ea`. File-length gate: `session_room.rs` 2,771 → 2,655 production lines after the
+engine-driven move of checkout measurement into `session_room::checkout_measurement` (`000b62538`;
+`restructure verify`: every statement accounted for; comment count 982 = 982). CRAP analysis
+(210 tests captured, 76.0% join): no finding in this PR's new code; `probe_checkout` and the moved
+measurement functions score below the report's floor.
 
 ### /analyze-clean-code
 
