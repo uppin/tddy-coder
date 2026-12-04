@@ -67,6 +67,7 @@ members = [
     "packages/tddy-daemon-extensions",
     "packages/tddy-room-client",
     "packages/tddy-host-service",
+    "packages/tddy-host-roster",
     "packages/tddy-worktree-service",
     "packages/tddy-model-registry",
     "packages/tddy-telegram",

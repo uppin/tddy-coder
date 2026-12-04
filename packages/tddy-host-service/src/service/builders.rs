@@ -96,6 +96,7 @@ impl HostServiceImpl {
             host_disk_interval: HOST_DISK_INTERVAL,
             host_lifecycles: None,
             task_registry: None,
+            host_roster: Arc::new(crate::host_roster_port::NoHostRoster),
             user_resolver,
             config,
         }
@@ -199,6 +200,16 @@ impl HostServiceImpl {
         resolver: Arc<dyn crate::host_lifecycle::HostLifecycleResolver>,
     ) -> Self {
         self.host_lifecycles = Some(resolver);
+        self
+    }
+
+    /// Serve the hosts-roster RPCs through `roster`.
+    #[must_use]
+    pub fn with_host_roster(
+        mut self,
+        roster: Arc<dyn crate::host_roster_port::HostRosterPort>,
+    ) -> Self {
+        self.host_roster = roster;
         self
     }
 

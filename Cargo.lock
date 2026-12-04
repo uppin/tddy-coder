@@ -13416,6 +13416,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "tddy-host-roster"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "log",
+ "pretty_assertions",
+ "serde",
+ "serde_yaml",
+ "tddy-core",
+ "tddy-fs",
+ "tddy-host-service",
+ "tddy-remote-shell",
+ "tddy-rpc",
+ "tddy-service",
+ "tddy-task",
+ "tddy-worktree-service",
+ "tempfile",
+ "tokio",
+]
+
+[[package]]
 name = "tddy-host-service"
 version = "0.1.0"
 dependencies = [
