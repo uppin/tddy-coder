@@ -7,9 +7,9 @@ use std::time::Duration;
 use tokio::sync::{broadcast, watch, RwLock};
 
 use crate::task::{
-    ChannelKind, Retention, TaskBody, TaskChannel, TaskContext, TaskHandle, TaskId, TaskSpec,
-    TaskStatus,
+    ChannelKind, Retention, TaskBody, TaskContext, TaskHandle, TaskId, TaskSpec, TaskStatus,
 };
+use crate::task_channel::TaskChannel;
 use crate::task_log::{TaskLog, TaskLogError, DEFAULT_LOG_CAP_BYTES};
 use crate::task_store::{kept_task_record, TaskStore, DAEMON_RESTARTED, KEPT_TASK_TTL};
 
@@ -285,7 +285,7 @@ impl TaskRegistry {
         body: B,
         kind: impl Into<String>,
         session_id: impl Into<String>,
-        channels: Vec<Arc<crate::task::TaskChannel>>,
+        channels: Vec<Arc<crate::task_channel::TaskChannel>>,
     ) -> Arc<TaskHandle> {
         let id = TaskId::new();
         let (handle, status_rx) = TaskHandle::new(id, session_id.into(), kind.into(), channels);
@@ -602,7 +602,8 @@ async fn escalation_safety_net(handle: Arc<TaskHandle>) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::task::{ChannelKind, TaskChannel, TaskStatus};
+    use crate::task::{ChannelKind, TaskStatus};
+    use crate::task_channel::TaskChannel;
     use async_trait::async_trait;
 
     // ── Test bodies ──────────────────────────────────────────────────────────
