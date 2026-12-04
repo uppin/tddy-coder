@@ -499,6 +499,7 @@ group's stacks and free list; a group owns no PR and no branch of its own.
 | `work_group_remove_member { group_id, item_id }` | detaches a member; the item stays in the queue |
 | `work_group_move_member { group_id, item_id, into, position }` | reorders a member within its stack or the free list, or between them |
 | `work_group_status { group_id }` | the roll-up plus every member's own status, in group order |
+| `work_group_sync_stack { group_id }` | re-reads the group's registered stacks now and applies what changed upstream, as the follower does on its own; answers the applied changes |
 
 A PR number **reuses** the item that already holds that PR — by its assigned PR, else by its branch
 being the PR's head — else the PR is adopted as a new item, as `work_item_adopt` does.
@@ -517,6 +518,22 @@ naming one as a need, is refused; a group's wave is the highest wave among its m
 arming a merge on a group arms each open member in group order, and a propagation armed on a group
 is refused naming the members. A group reads no roll-up until `#pr-groups` 3/5's trunk-watch vaults
 back the daemon (the tests inject the inbox).
+
+**The group follows its stack** (`#pr-groups` 4/5): while a group holds a registered stack, the
+daemon keeps one **stack follower** on its queue — re-attached at daemon start for every queue that
+still has one. The GitHub inbox watches each followed stack as its own row (`RowKey::Stack`),
+revalidating it with its ETag on a 60 s cadence anchored at the watch — GitHub's events feed
+carries no stack event, and the cadence pauses below the quota floor — and announces a change to
+it once. On each announcement, and once when it starts, the follower diffs the group's members
+against GitHub's stack (`tddy_work_queue::item_ops::group_stack_sync::stack_change`, pure) and
+applies the difference through the membership ops, never editing the group directly: an added PR
+joins at its GitHub position (its item reused, else the PR adopted, as the group tools adopt), a
+removed PR's member is detached and stays in the queue, the members follow GitHub's order, and a
+stack GitHub no longer has keeps its members and forgets its number. A stack whose read fails is
+refused, never treated as gone. Each applied change is published to the queue's owner as a
+`GroupStackChanged` activity — actor `StackFollower`, recorded and watchable, never delivered —
+and set as the group's `stack-sync` badge (`stack #N: +#X −Y`). The follower ends when no group
+stack has a number; a sync or a registration keeps one on the queue from then on.
 
 ## Merge and repoint
 

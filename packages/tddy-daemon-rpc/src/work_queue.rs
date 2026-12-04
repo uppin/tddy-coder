@@ -113,6 +113,7 @@ mod queue_watch;
 mod repoint_github_token_unit_tests;
 pub(crate) mod schedule_watch;
 pub(crate) mod schedules;
+pub(crate) mod stack_follow;
 mod status_stream;
 #[cfg(test)]
 mod status_stream_wake_unit_tests;

@@ -1,6 +1,6 @@
 //! One repository's inbox: its rows, subscribers and schedule, and the reads that fill the rows.
 
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::sync::{Arc, Mutex, MutexGuard};
 
 use tddy_github::trunk_feed::RepoSlug;
@@ -21,6 +21,9 @@ pub(crate) struct RepoState {
     pub subscribers: Subscribers,
     pub pacing: Pacing,
     pub feed: FeedMemory,
+    /// `#pr-groups` 4/5: the registered stacks some `StackWatch` guard keeps on the poll list,
+    /// ascending.
+    pub watched_stacks: BTreeSet<u64>,
 }
 
 impl RepoState {
@@ -106,6 +109,7 @@ impl RepoInbox {
                 subscribers: Subscribers::default(),
                 pacing: Pacing::default(),
                 feed: FeedMemory::default(),
+                watched_stacks: BTreeSet::new(),
             }),
             repo,
             readers,
