@@ -408,23 +408,22 @@ None of the three bakes an image chain by hand, and none needs a pre-baked one.
 
 ### Where the deployed binaries come from
 
-`Rust build` stages them, from the debug build it already performs: the five
-binaries `recipes::deployed_binaries` names plus the four files `./install`
-reads out of a checkout, uploaded flat as `tddy-dist`. The chain leg downloads
-it, points `TDDY_PREBUILT_DIST_DIR` at it, and `BuiltBinaries::from_dist_dir`
-checks it is complete before a guest boots.
+`Rust build` stages them from the build it already performs — in the run's own
+profile (debug on a PR, release on master, see [Master builds
+release](#master-builds-release)): the five binaries `recipes::deployed_binaries`
+names plus the four files `./install` reads out of a checkout, uploaded flat as
+`tddy-dist`. The chain leg downloads it, points `TDDY_PREBUILT_DIST_DIR` at it,
+and `BuiltBinaries::from_dist_dir` checks it is complete before a guest boots.
 
-**Debug binaries, deliberately.** `./release` is a bare `cargo build --release`
-with no features or flags and no `[profile.release]` section behind it;
-`./install` never inspects what it installs, and `TestHostVm::deploy` arranges
-the staged files into `target/release/` in the guest by placement rather than by
-profile. What the leg asserts — the unit, the privilege drop, the daemon serving
-— does not change with opt-level. A second full compile in release bought none
-of it. The gap this leaves is narrow and worth naming: nothing here proves the
-*shipped* artifact installs and serves, so a release-only failure (an
+The profile is deliberate. On a PR the leg asserts wiring — the unit, the
+privilege drop, the daemon serving — none of which changes with opt-level, and
+a second full compile in release bought none of it. On master the staged set is
+release, because master builds and tests release and the leg should install what
+the release pipeline will ship. The gap a PR run still leaves — nothing there
+proves the *shipped* artifact installs and serves, so a release-only failure (an
 optimisation-level miscompile, a bug masked by `debug_assertions`) would go
-unseen. The place for that is a release-artifact smoke test at publish time, not
-every PR.
+unseen on a PR — is closed by master's own run and by the release-artifact smoke
+test at publish time (#snapshot 3/4), not by compiling release on every PR.
 
 It deliberately does **not** use the testkit's builder guest either. That guest
 exists because a macOS host cannot emit Linux ELF — not a constraint on an
@@ -555,6 +554,48 @@ hold. **Anything a LiveKit test names on the shared server — a room, a session
 room — must be unique per process**, not just per test inside one process: `#[serial]` orders only
 the tests of one binary.
 
+## Master builds release
+
+Since #snapshot 2/4, a push to (or a manual dispatch on) `master` builds and
+tests the **release** profile: the build gate decides the profile once —
+`scripts/ci-profile.sh`, unit-tested by `scripts/ci-profile.test.ts` — and
+exposes it as its `profile` output (`debug` | `release`, also the `target/`
+subdirectory the profile builds into). Every job that compiles Rust reads
+`needs.gate.outputs.profile` and derives its cargo flags from it; a release run
+keeps **no cargo cache** — no restore, no save — and only its final binaries
+leave the jobs:
+
+- `Rust build` and `Rust build (arm64)` compile
+  `cargo build --release --workspace --bins --examples`, stage the fixture and
+  deployment sets from `target/release`, and upload the set the release pipeline
+  hands on as `tddy-release-x86_64-unknown-linux-gnu` /
+  `tddy-release-aarch64-unknown-linux-gnu` (1-day artifacts). The staged set is
+  exactly what `./install` ships plus `tddy-supervisor`, read from install's
+  `INSTALLED_BINARIES` by `scripts/stage-release-set.sh` (its own tests,
+  `scripts/stage-release-set.test.ts`) — the list is never restated in a
+  workflow.
+- `Rust tests`, `Rust e2e tests` and `Rust LiveKit e2e tests` build their test
+  targets with `--cargo-profile release`; the fixture binaries they exec are the
+  release builds from `Rust build`.
+- The web shards build their `tddy-coder` / `echo_server` fixtures with
+  `--release` and point the suites at them through `TDDY_WORKSPACE_BIN_DIR`.
+
+Master still keeps the debug caches pull requests restore warm: three
+**check-less `Cache feed` jobs** (`Cache feed (build)`, `Cache feed (build
+arm64)`, `Cache feed (test shard i/3)`) compile the debug workspace and the
+debug test targets — the same commands the release jobs replaced, with
+`--no-run` for the test shards — and save the same `build`, `build-arm64` and
+`test-shard-<i>` keys a PR restores. They run only on release runs, save
+unconditionally, and are not required checks: a failure there is visible in the
+run but blocks nothing.
+
+A PR run is unchanged: `profile=debug`, cargo caches restored and — for the
+`lint` key on master's lint job — written as before. The workflow-structure
+properties above are pinned by `scripts/master-release-ci.test.ts`, which reads
+the workflows as data (`Bun.YAML`). The real proof of a release run is master's
+own run after merge; this gate's PR runs only prove the debug path did not
+change.
+
 ## Caching and the 10 GB budget
 
 GitHub gives the repo 10 GB of Actions cache, evicted LRU. Three things compete
@@ -571,14 +612,18 @@ for it, so:
 - `purge` is deliberately unset. GitHub already evicts caches LRU past the
   budget and drops entries untouched for 7 days, so purging is a racier version
   of what the platform does for free.
-- Cargo artifacts are cached by `Swatinem/rust-cache` under three separate keys
-  — `lint`, `test`, `build`. They cannot share one: clippy, `cargo test` and
-  `cargo build` produce different artifacts for the same crate, so a shared key
-  would have each job evicting the others' work. Three keys is the main pressure
-  on the 10 GB budget; if caches start thrashing, dropping `cache-targets` on
-  the lint job is the first lever.
-- **Only pushes to `master` write caches.** PRs read master's copy. Otherwise
-  every branch evicts every other branch and nothing stays warm.
+- Cargo artifacts are cached by `Swatinem/rust-cache` under separate keys —
+  `lint`, `test-shard-<i>`, `build`, `build-arm64`. They cannot share one:
+  clippy, `cargo test` and `cargo build` produce different artifacts for the
+  same crate, so a shared key would have each job evicting the others' work.
+  These keys are the main pressure on the 10 GB budget; if caches start
+  thrashing, dropping `cache-targets` on the lint job is the first lever.
+- **Only pushes to `master` write the cargo caches — through the cache-feed
+  jobs.** PRs read master's copy. Otherwise every branch evicts every other
+  branch and nothing stays warm. On master the checked jobs build release and
+  keep no cargo cache at all; the check-less `Cache feed` jobs (see [Master
+  builds release](#master-builds-release)) compile the same debug work the
+  release jobs replaced and save the keys a PR restores.
 
 A PR that changes `Cargo.lock` or `flake.lock` therefore pays a cold build once,
 and master repopulates the cache on merge.
