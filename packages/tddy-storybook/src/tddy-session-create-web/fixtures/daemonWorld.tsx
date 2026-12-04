@@ -38,6 +38,7 @@ import { HostService, ListSshConfigHostsResponseSchema } from "tddy-client-web/g
 import {
   ListProjectBranchesResponseSchema,
   ListProjectsResponseSchema,
+  ProjectEntrySchema,
   ProjectService,
   type ProjectEntry,
 } from "tddy-client-web/gen/project_pb";
@@ -47,6 +48,11 @@ import {
   SessionTargetSchema,
   StartSessionResponseSchema,
 } from "tddy-client-web/gen/session_pb";
+import {
+  ListWorktreesForProjectResponseSchema,
+  WorktreeRowSchema,
+  WorktreeService,
+} from "tddy-client-web/gen/worktree_pb";
 
 // ---------------------------------------------------------------------------
 // Hosts
@@ -86,11 +92,14 @@ export const WORLD_HOSTS: DaemonHost[] = [
 export const PROJECT_TDDY = "p-tddy";
 export const PROJECT_QAPE = "p-qape";
 
-function projectRows(extra: Partial<ProjectEntry> = {}) {
+/** A `Partial` of the row fields a story may override — without the message's own `$` fields. */
+type ProjectRowOverride = Partial<Omit<ProjectEntry, "$typeName" | "$unknown">>;
+
+function projectRows(extra: ProjectRowOverride = {}): ProjectEntry[] {
   return [
-    { projectId: PROJECT_TDDY, name: "tddy-coder", mainRepoPath: "/home/dev/tddy-coder", daemonInstanceId: WORKSTATION, ...extra },
-    { projectId: PROJECT_QAPE, name: "qape-hq", mainRepoPath: "/home/dev/qape-hq", daemonInstanceId: WORKSTATION },
-    { projectId: PROJECT_TDDY, name: "tddy-coder", mainRepoPath: "/srv/tddy-coder", daemonInstanceId: SERVER },
+    create(ProjectEntrySchema, { projectId: PROJECT_TDDY, name: "tddy-coder", mainRepoPath: "/home/dev/tddy-coder", daemonInstanceId: WORKSTATION, ...extra }),
+    create(ProjectEntrySchema, { projectId: PROJECT_QAPE, name: "qape-hq", mainRepoPath: "/home/dev/qape-hq", daemonInstanceId: WORKSTATION }),
+    create(ProjectEntrySchema, { projectId: PROJECT_TDDY, name: "tddy-coder", mainRepoPath: "/srv/tddy-coder", daemonInstanceId: SERVER }),
   ];
 }
 
@@ -198,7 +207,7 @@ export interface DaemonWorldOptions {
   /** `StartSession` (and the streamed start) is refused with this reason. */
   startRefusal?: string;
   /** Fields added to {@link PROJECT_TDDY}'s row on {@link WORKSTATION} (saved orchestrator defaults). */
-  projectRow?: Partial<ProjectEntry>;
+  projectRow?: ProjectRowOverride;
 }
 
 /** The backend every host of {@link WORLD_HOSTS} answers from. */
@@ -242,6 +251,20 @@ export function aDaemonWorld(options: DaemonWorldOptions = {}): InMemoryRpcBacke
     .onUnary(AccountsService.method.listAccounts, () => create(ListAccountsResponseSchema, {}))
     .onUnary(HostService.method.listSshConfigHosts, () =>
       create(ListSshConfigHostsResponseSchema, { hosts: [{ alias: "devbox" }, { alias: "gpu-box" }] }),
+    )
+    .onUnary(WorktreeService.method.listWorktreesForProject, () =>
+      create(ListWorktreesForProjectResponseSchema, {
+        worktrees: [
+          create(WorktreeRowSchema, {
+            path: "/home/dev/worktrees/tddy-coder/fix-flaky-test",
+            branchLabel: "fix/flaky-test",
+          }),
+          create(WorktreeRowSchema, {
+            path: "/home/dev/worktrees/tddy-coder/spike-roster",
+            branchLabel: "spike/roster",
+          }),
+        ],
+      }),
     );
 
   if (options.agentsPending) {

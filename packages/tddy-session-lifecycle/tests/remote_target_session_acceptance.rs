@@ -1050,7 +1050,9 @@ async fn a_workspace_on_an_existing_directory_and_a_target_is_refused_naming_the
             ..a_workspace_start_on_the_target()
         })
         .await
-        .expect_err("a workspace start naming both a directory of this host and a target is refused");
+        .expect_err(
+            "a workspace start naming both a directory of this host and a target is refused",
+        );
 
     // Then
     assert_eq!(

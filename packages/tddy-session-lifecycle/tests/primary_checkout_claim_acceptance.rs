@@ -18,7 +18,9 @@ use pretty_assertions::assert_eq;
 use tddy_rpc::{Code, Request};
 use tddy_service::proto::session::{SessionService as SessionServiceTrait, StartSessionRequest};
 
-use tmux_agent_support::{a_claude_cli_start_request, a_daemon_with_a_private_tmux, TmuxAgentDaemon};
+use tmux_agent_support::{
+    a_claude_cli_start_request, a_daemon_with_a_private_tmux, TmuxAgentDaemon,
+};
 
 /// A start of a claude-cli session whose agent works in the project's primary checkout.
 fn a_start_on_the_primary_checkout(daemon: &TmuxAgentDaemon) -> StartSessionRequest {

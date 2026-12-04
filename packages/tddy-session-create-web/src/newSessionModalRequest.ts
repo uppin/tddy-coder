@@ -64,23 +64,70 @@ export interface ShellValues extends NewSessionPlacement {
 
 /** A Coding start: a CLI session on a new branch of the project, on a daemon or a target. */
 export function buildCodingRequest(values: CodingValues): StartSessionRequestInit {
-  // TODO(n34): implement — the contract is pinned by newSessionModalRequest.test.ts.
-  void values;
-  throw new Error("TODO(n34): buildCodingRequest is not implemented");
+  const request: StartSessionRequestInit = {
+    sessionToken: values.sessionToken,
+    projectId: values.projectId,
+    daemonInstanceId: values.daemonInstanceId,
+    sessionType: values.sessionType,
+    model: values.model,
+    effort: values.effort,
+    providerAccountId: values.providerAccountId,
+    providerBuiltIn: values.providerBuiltIn,
+    initialPrompt: values.initialPrompt,
+    attachments: values.attachments,
+  };
+  if (values.target !== undefined) request.target = values.target;
+  // A blank branch name sends no branch fields, so the daemon generates the branch.
+  if (values.branchName.trim() !== "") {
+    request.branchWorktreeIntent = "new_branch_from_base";
+    request.newBranchName = values.branchName;
+  }
+  return request;
 }
 
 /** A Main checkout start: a writable CLI session whose directory is the project's primary checkout. */
 export function buildMainCheckoutRequest(values: MainCheckoutValues): StartSessionRequestInit {
-  // TODO(n34): implement — the contract is pinned by newSessionModalRequest.test.ts.
-  void values;
-  throw new Error("TODO(n34): buildMainCheckoutRequest is not implemented");
+  const request: StartSessionRequestInit = {
+    sessionToken: values.sessionToken,
+    projectId: values.projectId,
+    daemonInstanceId: values.daemonInstanceId,
+    sessionType: values.sessionType,
+    model: values.model,
+    effort: values.effort,
+    providerAccountId: values.providerAccountId,
+    providerBuiltIn: values.providerBuiltIn,
+    initialPrompt: values.initialPrompt,
+    attachments: values.attachments,
+    repoPath: values.primaryCheckout,
+  };
+  if (values.target !== undefined) request.target = values.target;
+  return request;
 }
 
 /** A Shell start: a `workspace` session in the home directory, a new worktree or an existing one. */
 export function buildShellRequest(values: ShellValues): StartSessionRequestInit {
-  // TODO(n34): implement — the contract is pinned by newSessionModalRequest.test.ts.
-  void values;
-  throw new Error("TODO(n34): buildShellRequest is not implemented");
+  // Exactly one placement names itself: `home_directory` for the home, a branch for a new worktree,
+  // a path for an existing one.
+  const request: StartSessionRequestInit = {
+    sessionToken: values.sessionToken,
+    projectId: values.projectId,
+    daemonInstanceId: values.daemonInstanceId,
+    sessionType: "workspace",
+  };
+  if (values.target !== undefined) request.target = values.target;
+  switch (values.directory.kind) {
+    case "home":
+      request.homeDirectory = true;
+      break;
+    case "new-worktree":
+      request.branchWorktreeIntent = "new_branch_from_base";
+      request.newBranchName = values.directory.branchName;
+      break;
+    case "existing-worktree":
+      request.repoPath = values.directory.path;
+      break;
+  }
+  return request;
 }
 
 /**
@@ -93,17 +140,26 @@ export function shellTerminalRequest(
   terminal: ShellTerminal,
   onTarget: boolean,
 ): StartTerminalSessionRequestInit {
-  // TODO(n34): implement — the contract is pinned by newSessionModalRequest.test.ts.
-  void sessionToken;
-  void sessionId;
-  void terminal;
-  void onTarget;
-  throw new Error("TODO(n34): shellTerminalRequest is not implemented");
+  return {
+    sessionToken,
+    sessionId,
+    kind: terminal.kind === "bash" ? "" : "tmux-new",
+    tmuxSession: terminal.kind === "tmux" ? terminal.name : "",
+    wrappers: onTarget ? [{ kind: "target" }] : [],
+  };
 }
 
 /** What **More options** hands the New-session form: the Coding values it can show. */
 export function moreOptionsValues(values: CodingValues): CreateSessionInitialValues {
-  // TODO(n34): implement — the contract is pinned by newSessionModalRequest.test.ts.
-  void values;
-  throw new Error("TODO(n34): moreOptionsValues is not implemented");
+  const handed: CreateSessionInitialValues = {
+    sessionType: values.sessionType,
+    projectId: values.projectId,
+    daemonInstanceId: values.daemonInstanceId,
+    initialPrompt: values.initialPrompt,
+    branchIntent: "new_branch_from_base",
+    newBranchName: values.branchName,
+  };
+  // A control left at its default hands nothing over, so the form keeps its own default.
+  if (values.model !== "") handed.model = values.model;
+  return handed;
 }

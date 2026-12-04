@@ -283,7 +283,10 @@ async fn a_workspace_started_on_an_existing_directory_runs_in_it() {
         .expect("a workspace on an existing directory starts");
 
     // Then it runs there, not in a worktree cut for it
-    assert_eq!(daemon.directory_of(&session_id), Some(canonical(directory.path())));
+    assert_eq!(
+        daemon.directory_of(&session_id),
+        Some(canonical(directory.path()))
+    );
 }
 
 #[tokio::test]
@@ -326,7 +329,11 @@ async fn deleting_a_workspace_on_an_existing_directory_keeps_the_directory() {
     // Then the session is gone and the directory, with what it held, is not
     assert_eq!(
         (
-            daemon.sessions_base.join("sessions").join(&session_id).exists(),
+            daemon
+                .sessions_base
+                .join("sessions")
+                .join(&session_id)
+                .exists(),
             directory.path().join("KEEP.md").is_file(),
         ),
         (false, true)

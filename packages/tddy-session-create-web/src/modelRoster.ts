@@ -22,30 +22,41 @@ export interface RosterOptions {
   composer: boolean;
 }
 
+/** The session types whose models the roster filters, and the family each offers. */
+const ROSTER: Record<string, (id: string) => boolean> = {
+  "claude-cli": isClaudeModel,
+  "codex-cli": (id) => id.startsWith("gpt-"),
+  "cursor-cli": (id) => id.startsWith("glm-"),
+};
+
+function isClaudeModel(id: string): boolean {
+  return id.startsWith("claude-") || ["opus", "sonnet", "haiku", "fable"].includes(id);
+}
+
 /** The models the modal offers a `sessionType` session, from what its agent `served`. */
 export function rosterModels(
   sessionType: string,
   served: readonly RosterModel[],
   options: RosterOptions,
 ): RosterModel[] {
-  // TODO(n34): implement — the contract is pinned by modelRoster.test.ts.
-  void sessionType;
-  void served;
-  void options;
-  throw new Error("TODO(n34): rosterModels is not implemented");
+  const family = ROSTER[sessionType];
+  if (family === undefined) return [...served];
+  if (sessionType === "cursor-cli") {
+    // `agent --list-models` omits the TUI model today
+    // (docs/dev/todo/2026-11-24-cursor-model-list-lacks-tui-models.md): offer it always, first,
+    // and never twice.
+    const models = [CURSOR_ROSTER_MODEL, ...served.filter((m) => m.id !== CURSOR_ROSTER_MODEL.id && family(m.id))];
+    return options.composer ? [...models, ...served.filter((m) => m.id.startsWith("composer-"))] : models;
+  }
+  return served.filter((m) => family(m.id));
 }
 
 /** The model the modal preselects for `sessionType`, given the agent's own served default. */
 export function rosterDefaultModel(sessionType: string, servedDefault: string): string {
-  // TODO(n34): implement — the contract is pinned by modelRoster.test.ts.
-  void sessionType;
-  void servedDefault;
-  throw new Error("TODO(n34): rosterDefaultModel is not implemented");
+  return sessionType === "cursor-cli" ? CURSOR_ROSTER_MODEL.id : servedDefault;
 }
 
 /** Whether the modal shows **Use Composer** for `sessionType` (Cursor only). */
 export function offersComposerChoice(sessionType: string): boolean {
-  // TODO(n34): implement — the contract is pinned by modelRoster.test.ts.
-  void sessionType;
-  throw new Error("TODO(n34): offersComposerChoice is not implemented");
+  return sessionType === "cursor-cli";
 }

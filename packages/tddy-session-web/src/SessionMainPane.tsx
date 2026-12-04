@@ -38,6 +38,7 @@ export function SessionMainPane({
   onDelete,
   onTerminate,
   isCreating = false,
+  createInitialValues,
   client,
   projectClient,
   taskClient,
@@ -281,6 +282,7 @@ export function SessionMainPane({
           worktreeClient={worktreeClient}
           taskClient={taskClient}
           sessionToken={sessionToken}
+          initialValues={createInitialValues}
           onCancel={onCancelCreate ?? (() => undefined)}
           onCreated={onSessionCreated ?? (() => undefined)}
         />
