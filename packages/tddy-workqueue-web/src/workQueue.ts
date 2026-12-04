@@ -51,6 +51,25 @@ export interface WorkItem {
   badges: WorkItemBadge[];
   /** The files this item carries (`#workqueue` work item files); every session spawned for the item receives them. */
   files: WorkItemFile[];
+  /**
+   * `#pr-groups` 1/5: set on a **group** item — its members, each stack bottom first, then the free
+   * ones. Optional so fixtures written before groups stay valid; `parseWorkQueue` always sets it.
+   */
+  group?: WorkItemGroup | null;
+  /** `#pr-groups` 1/5: the group item this item is a member of. */
+  memberOf?: string | null;
+}
+
+/** A group's members: its stacks in order, then its free members (item ids). */
+export interface WorkItemGroup {
+  stacks: GroupStack[];
+  free: string[];
+}
+
+/** One stack of a group: GitHub's stack number when registered, its member ids bottom first. */
+export interface GroupStack {
+  number: number | null;
+  members: string[];
 }
 
 /** One file a work item carries: its store name and the size the store recorded. */
@@ -102,6 +121,21 @@ interface WireStackNode {
   labels?: string[];
   badges?: WorkItemBadge[];
   files?: { basename: string; size_bytes: number }[];
+  /** A group's members as the wire carries them — both legs optional. */
+  group?: { stacks?: { number?: number | null; members?: string[] }[]; free?: string[] } | null;
+  member_of?: string | null;
+}
+
+/** Normalize a wire node's `group` into a `WorkItemGroup`, `null` when the node is not a group. */
+function readGroup(wire: WireStackNode["group"]): WorkItemGroup | null {
+  if (!wire) return null;
+  return {
+    stacks: (wire.stacks ?? []).map((stack) => ({
+      number: stack.number ?? null,
+      members: stack.members ?? [],
+    })),
+    free: wire.free ?? [],
+  };
 }
 
 interface WireStack {
@@ -144,6 +178,8 @@ export function parseWorkQueue(workQueueJson: string | undefined | null): Stack 
       basename: file.basename,
       sizeBytes: file.size_bytes,
     })),
+    group: readGroup(n.group),
+    memberOf: n.member_of ?? null,
   }));
   return { version: parsed.version ?? 0, nodes };
 }
