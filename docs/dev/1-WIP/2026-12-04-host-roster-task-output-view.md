@@ -5,6 +5,7 @@
 **Type**: Feature
 **Complexity**: 2 — one web package plus its stories, in-memory RPC component tests, no proto change
 **Streak**: `#host-roster` 2/10 — `feature/host-roster/task-output-view`
+**PR**: [#1121](https://github.com/uppin/tddy-coder/pull/1121) (draft)
 
 ## Initial Discovery
 
@@ -37,7 +38,10 @@ for `CHANNEL_KIND_LOG`; the roster (n10) mounts it for a running start/stop.
 
 - `useTaskLog({ client, taskId, daemonInstanceId?, pageSize })` →
   `{ lines, firstOffset, hasEarlier, loadEarlier(), status, following, setFollowing(), error }`.
-- `TaskLogView` (props `{ taskId, daemonInstanceId?, pageSize?, maxLines? }`, test ids
+- `TaskLogLines` — the presentational log (props in, callbacks out); the stories render it, because
+  `tddy-storybook` stories are props-only (no RPC backend).
+- `TaskLogView` (props `{ taskId, daemonInstanceId?, pageSize?, maxLines? }`; `task-log-view` is the
+  scrolling element; test ids
   `task-log-view`, `task-log-line-<offset>`, `task-log-load-earlier`, `task-log-jump-latest`,
   `task-log-end-state`).
 - `TaskOutputPane` choosing `TaskLogView` for a log channel.
@@ -119,7 +123,9 @@ next_offset}` → append live lines (drop the oldest beyond `maxLines`, default 
 
 - **tddy-workspace-web**: `src/tasks/useTaskLog.ts`, `src/tasks/TaskLogView.tsx` (new),
   `TaskOutputPane.tsx` (switch), package exports.
-- **tddy-storybook**: `src/tddy-workspace-web/TaskLogView.stories.tsx`.
+- **tddy-storybook**: `src/tddy-workspace-web/TaskLogLines.stories.tsx`.
+- **cypress support**: `aTaskLogBackend`, `aLogLine`, `logLines` in `cypress/support/rpc/taskRpcs.ts` (a scripted
+  in-memory log: tail/offset reads, a follow the test appends to, an end state).
 
 ## Implementation Milestones
 
@@ -139,15 +145,21 @@ no `cy.intercept`. Stories render-checked by `tddy-storybook`'s `storiesRender.t
 - `opens a running task at its last lines and then shows each new line as it arrives`
 - `loads the previous page above the first line when Load earlier is pressed`
 - `marks stderr lines apart from stdout lines`
-- `shows exited 0 when the task completes and the failure message when it fails`
+- `shows exited 0 when the task completes`
+- `shows the failure message when the task fails`
 - `stops following when scrolled up and resumes on Jump to latest`
 
 **tddy-workspace-web** — `packages/tddy-workspace-web/cypress/component/TaskOutputPaneLogChannel.cy.tsx`
-- `shows the log view for a log channel and the terminal view for a pty channel`
+- `shows the log view for a log channel`
+- `shows the terminal view for a pty channel` — passes today; a regression guard for the PTY path
 
 ## Technical Debt & Production Readiness
 
 _(populated during development)_
+
+**Red-step baseline (2026-12-04):** the two specs, run alone (`bun run cypress:component --spec …`, unsandboxed):
+7 failing for the missing view (`task-log-line-*` / `task-log-view` never rendered), the PTY guard passing.
+`tddy-storybook` `storiesRender.test.tsx`: 19 pass. The `TaskOutputPane` switch is part of green (`TODO(task-output-view)`).
 
 ## Decisions & Trade-offs
 
@@ -176,10 +188,10 @@ _(populated during development)_
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` for items this change touches (Step 2b)
 - [x] Create/update PRD documentation
 - [x] Create changeset (this document)
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
-- [ ] USER REVIEW — acceptance tests
-- [ ] TDD Red — write failing unit/integration tests
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
+- [x] USER REVIEW — acceptance tests
+- [x] TDD Red — write failing unit/integration tests
 - [ ] TDD Green — implement with quality code
 - [ ] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete
