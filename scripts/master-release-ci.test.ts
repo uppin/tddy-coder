@@ -54,6 +54,18 @@ describe("master CI builds and tests release", () => {
     expect(JSON.stringify(gate.jobs.decide)).toContain("scripts/ci-profile.sh");
   });
 
+  test("the gate appends the profile script's own output line, not a re-prefixed value", () => {
+    // Given
+    const decide = stepNamed(workflow("build-gate.yml").jobs.decide, "Decide")?.run ?? "";
+
+    // When — ci-profile.sh already prints `profile=<value>`, ready for $GITHUB_OUTPUT.
+
+    // Then — re-emitting it (`echo "profile=$profile"`) would double the prefix, and every
+    // `target/${{ … }}` consumer would join `target/profile=debug`.
+    expect(decide).toContain("bash scripts/ci-profile.sh");
+    expect(decide).not.toContain('echo "profile=$profile"');
+  });
+
   test("every job that compiles Rust reads the gate's profile", () => {
     // When
     const blind = rustJobs()

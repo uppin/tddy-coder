@@ -52,10 +52,14 @@ jobs:
           set -euo pipefail
 
           # Decided before the early returns below: every caller reads the profile, including the
-          # ones that then skip the build. The script is the unit-tested decision (scripts/ci-profile.test.ts).
-          profile=$(bash scripts/ci-profile.sh)
-          echo "profile=$profile" >> "$GITHUB_OUTPUT"
-          echo "Profile: $profile"
+          # ones that then skip the build. The script is the unit-tested decision
+          # (scripts/ci-profile.test.ts); it already prints the `profile=<value>` line $GITHUB_OUTPUT
+          # wants, so its output is appended verbatim — re-emitting it here (`profile=$profile`)
+          # would double the prefix, and every `target/${{ … }}` consumer would join
+          # `target/profile=debug`.
+          profile_line=$(bash scripts/ci-profile.sh)
+          echo "$profile_line" >> "$GITHUB_OUTPUT"
+          echo "$profile_line"
 
           if [ "$EVENT" != pull_request ]; then
             echo "build=true" >> "$GITHUB_OUTPUT"
