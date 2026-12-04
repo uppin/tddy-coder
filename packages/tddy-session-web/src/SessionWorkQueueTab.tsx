@@ -6,8 +6,13 @@ import { useHostClient, useSelectedDaemon } from "tddy-client-web";
 import { ProjectService, type ProjectEntry } from "tddy-client-web/gen/project_pb";
 import type { CatalogService } from "tddy-client-web/gen/catalog_pb";
 import type { TaskService } from "tddy-client-web/gen/tasks_pb";
-import { PendingWaitsIndicator, WorkQueueView } from "tddy-workqueue-web";
+import {
+  AutomationsSection,
+  PendingWaitsIndicator,
+  WorkQueueView,
+} from "tddy-workqueue-web";
 import { cancelPendingWait, usePendingWaits } from "./usePendingWaits";
+import { useAutomations } from "./useAutomations";
 import { SessionIndicatorDot } from "./SessionIndicatorDot";
 import { SESSION_INDICATOR_DOT_STYLES } from "./sessionIndicatorDotStyles";
 
@@ -63,6 +68,11 @@ export function SessionWorkQueueTab({
     rest.sessionToken,
     session.projectId,
   );
+  const { automations, error: automationsError } = useAutomations(
+    projectHostClient ?? undefined,
+    rest.sessionToken,
+    session.projectId,
+  );
   // The indicator shows this orchestrator's own waits: the pane is mounted for a session that owns
   // a work queue, and the waits it lists are the ones that session holds.
   const ownWaits = waits.filter((wait) => wait.ownerSessionId === session.sessionId);
@@ -86,6 +96,15 @@ export function SessionWorkQueueTab({
         {waitsError && (
           <span className="ml-2 text-xs text-muted-foreground">{waitsError}</span>
         )}
+      </div>
+    )}
+    {projectHostClient && (
+      <div className="px-2">
+        <AutomationsSection
+          automations={automations}
+          nowUnixMs={Date.now()}
+          error={automationsError}
+        />
       </div>
     )}
     <WorkQueueView

@@ -701,6 +701,11 @@ on a line edge); a free task can be dragged, including between stack items, and 
 the view's Start-session dialog. A queue exists only because its session was started with one. See
 [PR stacking § Where a stack lives](../coder/pr-stacking.md#where-a-stack-lives).
 
+Above the queue, the pane shows the orchestrator's [pending waits](../daemon/project-concept.md)
+indicator and, under it, the project's **Automations** section — one read-only row per automation,
+fed by `ProjectService.ListProjectAutomations`. Details:
+[automations § On the web](../daemon/automations.md#on-the-web).
+
 ### Media tabs are offered only where the wire carries video
 
 **VNC** and **Screen Sharing** are published video tracks, so on a host reached over a wire that

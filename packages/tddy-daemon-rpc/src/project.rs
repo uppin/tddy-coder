@@ -1,6 +1,7 @@
 //! Family D — `project.ProjectService`.
 
 mod add_to_host;
+mod automations;
 mod clone_destination;
 mod coordinate_handlers;
 mod coordinate_route;
@@ -8,7 +9,6 @@ mod entries;
 mod fan_out;
 mod lifecycle_listing;
 mod orchestrator_defaults;
-mod automations;
 mod pending_waits;
 mod ports;
 mod project_sessions;
