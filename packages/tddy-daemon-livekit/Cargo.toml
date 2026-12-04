@@ -41,6 +41,7 @@ tddy-daemon-sandbox = { path = "../tddy-daemon-sandbox" }
 tddy-host-service = { path = "../tddy-host-service" }
 tddy-livekit = { path = "../tddy-livekit" }
 tddy-limits = { path = "../tddy-limits" }
+tddy-metrics = { path = "../tddy-metrics" }
 tddy-rpc = { path = "../tddy-rpc" }
 # Beside the proto surface: `session_activity::next_tick`, `FIRST_TICK` and `NO_TICK` — the rule
 # that numbers a session's activity deltas. Imported rather than restated because

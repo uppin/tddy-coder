@@ -2,7 +2,7 @@
 
 **Date**: 2026-12-04
 **PRD Type**: Enhancement
-**Streak**: `#bounds` 14/14 (`feature/bounds/connection-series`)
+**Streak**: `#bounds` 13/13 (`feature/bounds/connection-series`)
 
 ## Affected Features
 
@@ -11,7 +11,7 @@
 
 ## Summary
 
-The daemon counts its connection churn and its RPC traffic everywhere, and the metrics store (n8)
+The daemon counts its connection churn and its RPC traffic everywhere, and the metrics store (n7)
 records them:
 
 - `tddy_livekit_reconnects_total{room,phase}` (reconnecting / reconnected / disconnected events),

@@ -12,7 +12,7 @@ mod sources;
 mod store;
 
 pub use sampler::{daemon_store, MetricsSampler, SampleSource, TaskCounts, METRICS_DIR};
-pub use sources::{DiskSource, LimitsSource, ProcessSource, TaskSource};
+pub use sources::{DaemonMetricsSource, DiskSource, LimitsSource, ProcessSource, TaskSource};
 pub use store::{
     Aggregate, MetricsStore, Point, QueryAnswer, Sample, SeriesInfo, SeriesKind, SeriesQuery,
     StoreConfig, StoreError, TimeRange,

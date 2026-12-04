@@ -69,6 +69,7 @@ async fn only_the_metrics_path_is_served() {
 fn an_rpc_call_is_counted_by_service_method_and_code() {
     let metrics = DaemonMetrics::new("1.2.3");
     let call = RpcCall {
+        listener: tddy_metrics::listeners::WEB,
         service: "session.SessionService",
         method: "ListSessions",
         code: "ok",

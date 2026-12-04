@@ -190,3 +190,20 @@ async fn the_served_roster_answers_without_metrics_installed() {
         "{text}"
     );
 }
+
+#[test]
+fn the_registry_exists_with_the_store_on_and_no_metrics_listener() {
+    // Given a daemon.yaml with no `metrics:` listener, the metrics store on (its default)
+    let config: tddy_daemon_kernel::config::DaemonConfig =
+        serde_yaml::from_str("listen:\n  web_port: 8899\nmetrics_store:\n  enabled: true\n")
+            .expect("the config parses");
+
+    // When
+    let metrics = tddy_daemon::runtime::daemon_metrics_for(&config);
+
+    // Then — the store has counters to record even when nothing scrapes them
+    assert!(
+        metrics.is_some(),
+        "no registry for the metrics store to sample"
+    );
+}

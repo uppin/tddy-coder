@@ -29,11 +29,61 @@ pub enum StartResult {
     Failed,
 }
 
+/// The serving paths an RPC can arrive on, as the `listener` label names them.
+pub mod listeners {
+    /// The daemon's public web listener (`/rpc`).
+    pub const WEB: &str = "web";
+    /// Tddy Desktop's in-process service.
+    pub const DESKTOP: &str = "desktop";
+    /// The common room's LiveKit RPC participant.
+    pub const LIVEKIT_ROSTER: &str = "livekit";
+    /// The daemon's local Unix socket.
+    pub const LOCAL_SOCKET: &str = "local";
+    /// A session's agent-tool socket.
+    pub const AGENT_SOCKET: &str = "agent";
+}
+
+/// Which kind of LiveKit room an event belongs to — a kind, never a room name, so the label set
+/// stays bounded.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LiveKitRoomKind {
+    Common,
+    Session,
+    Terminal,
+}
+
+/// The phases of a LiveKit reconnect, as the SDK reports them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ReconnectPhase {
+    Reconnecting,
+    Reconnected,
+    Disconnected,
+}
+
+/// How a join attempt ended.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum JoinResult {
+    Joined,
+    Failed,
+}
+
+/// One value of the registry, for a sampler that records it elsewhere (`tddy-metrics-store`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct MetricSample {
+    pub name: String,
+    pub labels: Vec<(String, String)>,
+    pub value: f64,
+    /// A running total rather than a level.
+    pub counter: bool,
+}
+
 /// One RPC call, for `tddy_rpc_requests_total` and `tddy_rpc_request_duration_seconds`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RpcCall<'a> {
     pub service: &'a str,
     pub method: &'a str,
+    /// The serving path it arrived on ([`listeners`]).
+    pub listener: &'a str,
     /// The Connect / gRPC status code name, e.g. `ok`, `not_found`.
     pub code: &'a str,
 }
@@ -190,6 +240,37 @@ impl DaemonMetrics {
         self.rpc_durations
             .get_or_create(&labels)
             .observe(elapsed.as_secs_f64());
+    }
+
+    /// A LiveKit reconnect phase in a room of `room` kind (`tddy_livekit_reconnects_total{room,phase}`).
+    pub fn livekit_reconnect(&self, room: LiveKitRoomKind, phase: ReconnectPhase) {
+        // TODO(connection-series): implement
+        let _ = (room, phase);
+    }
+
+    /// A join attempt (`tddy_livekit_joins_total{room,result}`).
+    pub fn livekit_join(&self, room: LiveKitRoomKind, result: JoinResult) {
+        // TODO(connection-series): implement
+        let _ = (room, result);
+    }
+
+    /// A publish that failed (`tddy_livekit_publish_failures_total{topic}`).
+    pub fn livekit_publish_failed(&self, topic: &str) {
+        // TODO(connection-series): implement
+        let _ = topic;
+    }
+
+    /// A `set_metadata` that timed out (`tddy_livekit_set_metadata_timeouts_total{room}`).
+    pub fn livekit_set_metadata_timed_out(&self, room: LiveKitRoomKind) {
+        // TODO(connection-series): implement
+        let _ = room;
+    }
+
+    /// Every counter and gauge's current value, for the metrics store's sampler.
+    #[must_use]
+    pub fn samples(&self) -> Vec<MetricSample> {
+        // TODO(connection-series): implement
+        Vec::new()
     }
 
     pub fn set_livekit_rooms_connected(&self, count: i64) {
