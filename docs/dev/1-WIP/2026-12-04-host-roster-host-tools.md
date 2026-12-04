@@ -5,6 +5,7 @@
 **Type**: Feature
 **Complexity**: 4 — more than one crate (tddy-tool-engine, tddy-daemon-rpc, tddy-tools, tddy-agent-launch), cross-host forwarding, a removal from an existing tool's output
 **Streak**: `#host-roster` 9/10 — `feature/host-roster/host-tools`
+**PR**: [#1128](https://github.com/uppin/tddy-coder/pull/1128) (draft)
 
 ## Initial Discovery
 
@@ -41,8 +42,10 @@ operations are refused with the provider's reason. `work_queue_status` stops car
   `STOP_HOST`, `SCHEDULE_HOST_SHUTDOWN`, `HOST_TOOL_NAMES`), `is_host_tool`, `host_tool_defs()`,
   `execute_host_tool`, `ScheduleShutdownArgs` (exactly one of `at_unix_ms`, `extend_by_ms`,
   `cancel`), `NO_HOSTS`, `NOT_ON_ROSTER`.
-- `ProjectHomePort::{list_hosts, add_host, remove_host, start_host, stop_host, schedule_host_shutdown}`.
-- `tddy_daemon_rpc` `DaemonHostTools`: the caller's own roster; operations through the
+- trait `HostToolPort` (standalone, defaults `NO_HOSTS`, as n5's `TaskToolPort`), `ScheduleShutdown`,
+  `schedule_args_of`, `not_on_roster(host_id)`.
+- `tddy_daemon_rpc::exec_tool::host_tools::DaemonHostTools` (per caller: roster, lifecycle resolver, registry,
+  `RosterCaller`) and `run_host_tool`; `tddy-daemon-rpc` gains the `tddy-host-roster` dependency; operations through the
   lifecycle resolver / RPCs (routed to the host's parent daemon); refusals.
 - Removal of `worktree_disk` from `work_queue_status` (Rust + description); `worktree_disk.rs`
   deleted with its tests.
@@ -155,15 +158,20 @@ and a real `TaskRegistry`; cross-host via the in-memory peer RPC used by other p
 - `schedule_host_shutdown_on_a_vm_host_is_refused_with_the_reason`
 - `a_host_not_on_the_callers_roster_is_refused`
 
-**tddy-daemon-rpc** — `packages/tddy-daemon-rpc/tests/work_queue_status_no_worktree_disk.rs`
-- `work_queue_status_nodes_carry_no_worktree_disk`
+(No separate red test for the `worktree_disk` removal — approved 2026-12-04: its presence is pinned only by the
+unit tests inside `work_queue_tools/worktree_disk.rs`, which green deletes with the file; driving
+`work_queue_status` end to end needs the heavy queue harness. Green verifies the removal.)
 
 **tddy-tool-engine** — unit tests in `src/host_tools.rs`
-- `ScheduleHostShutdown` refuses zero or two of `at_unix_ms` / `extend_by_ms` / `cancel`
+- `schedule_host_shutdown_takes_exactly_one_change`
+- `the_six_host_tools_are_listed_in_catalog_order`
 
 ## Technical Debt & Production Readiness
 
 _(populated during development)_
+
+**Red-step baseline (2026-12-04):** `./dev cargo clippy -p tddy-tool-engine -p tddy-daemon-rpc --all-targets --no-deps -- -D warnings`
+clean. Red: 8 acceptance tests and 1 unit test at `TODO(host-tools)`; the catalog-order unit test passes.
 
 ## Decisions & Trade-offs
 
@@ -191,10 +199,10 @@ _(populated during development)_
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` for items this change touches (Step 2b)
 - [x] Create/update PRD documentation
 - [x] Create changeset (this document)
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
-- [ ] USER REVIEW — acceptance tests
-- [ ] TDD Red — write failing unit/integration tests
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
+- [x] USER REVIEW — acceptance tests
+- [x] TDD Red — write failing unit/integration tests
 - [ ] TDD Green — implement with quality code
 - [ ] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete

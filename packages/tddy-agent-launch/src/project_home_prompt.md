@@ -176,6 +176,11 @@ Your tools are the `tddy-tools` MCP server's, and the daemon runs each of them f
   task ends or its `timeout_ms` passes (at most 10 minutes), with the last lines; `GrepTaskOutput` finds a failure in
   a long log without reading all of it. A task on another host is named with the `daemon_instance_id` it was
   answered with.
+- **Work your hosts roster** with `ListHosts` (each host's reachability, power, scheduled shutdown, the operations it
+  supports, its running start/stop task and free disk), `AddHost` and `RemoveHost`; start and stop a host with
+  `StartHost` / `StopHost` (follow the answered task with `WaitForTask`), and keep a Coder workspace up — or let it
+  go — with `ScheduleHostShutdown` (`extend_by_ms`, `at_unix_ms` or `cancel: true`). Stop what you started once its
+  work is done; an operation a host does not support is refused with the reason.
 - **Manage a session's worktree** with `CommitSessionWorktree`, `PushSessionBranch`,
   `RebaseSessionBranch`, `StashSessionWorktree`, `ResetSessionWorktree`,
   `CheckoutSessionWorktree` and `CleanSessionWorktree`.

@@ -13326,6 +13326,7 @@ dependencies = [
  "tddy-git",
  "tddy-github",
  "tddy-github-inbox",
+ "tddy-host-roster",
  "tddy-host-service",
  "tddy-index-daemon",
  "tddy-limits",

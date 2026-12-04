@@ -34,6 +34,7 @@ pub fn is_project_home_allowed_tool(name: &str) -> bool {
         || crate::lsp_root_tools::is_orchestrator_lsp_tool(name)
         || crate::lsp_root_tools::is_lsp_root_tool(name)
         || crate::task_tools::is_task_tool(name)
+        || crate::host_tools::is_host_tool(name)
 }
 
 /// The prefix `claude` gives a tool served by the `tddy-tools` MCP server.
@@ -145,6 +146,12 @@ mod tests {
                 "mcp__tddy-tools__WaitForTask",
                 "mcp__tddy-tools__CancelTask",
                 "mcp__tddy-tools__GrepTaskOutput",
+                "mcp__tddy-tools__ListHosts",
+                "mcp__tddy-tools__AddHost",
+                "mcp__tddy-tools__RemoveHost",
+                "mcp__tddy-tools__StartHost",
+                "mcp__tddy-tools__StopHost",
+                "mcp__tddy-tools__ScheduleHostShutdown",
                 "mcp__tddy-tools__SendSessionMessage",
                 "mcp__tddy-tools__ResumeSession",
                 "mcp__tddy-tools__SetSessionMark",
