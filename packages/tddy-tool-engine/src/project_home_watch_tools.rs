@@ -28,7 +28,7 @@ pub const CANCEL_SESSION_WATCH: &str = "CancelSessionWatch";
 
 /// The kinds a watch can ask for, as the tools take them — `tddy_session_activity`'s `WatchKind`
 /// names, which a test there holds to this list.
-pub const WATCH_KINDS: [&str; 14] = [
+pub const WATCH_KINDS: [&str; 15] = [
     "question",
     "permission",
     "turn_finished",
@@ -53,6 +53,10 @@ pub const WATCH_KINDS: [&str; 14] = [
     // A split-repo session's codebase host disconnected, or answers again — the watched session's
     // activity, its own agent told through its self-watch to pause and resume repository work.
     "codebase_connection",
+    // A host on the session's hosts roster changed: shutdown scheduled / extended / cancelled,
+    // added by hand, started / stopped / unreachable / reachable, a start/stop task ended — its
+    // own activity (`#host-roster` 8/10).
+    "host",
     // A session's agent left a turn, or came up idle — machine signal for watches and
     // automations, never an operator notification (`#automations` 1/4).
     "became_idle",

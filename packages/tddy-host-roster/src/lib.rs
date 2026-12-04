@@ -5,6 +5,7 @@
 
 use std::time::Duration;
 
+pub mod activity;
 pub mod disk;
 pub mod model;
 pub mod poller;

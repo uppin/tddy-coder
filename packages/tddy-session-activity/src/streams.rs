@@ -71,6 +71,7 @@ pub fn session_notification_event(notification: SessionNotification) -> SessionN
             SessionNotificationSource::WorkQueue => ProtoSessionNotificationSource::Unspecified,
             SessionNotificationSource::GithubPr => ProtoSessionNotificationSource::Unspecified,
             SessionNotificationSource::CodebaseConnection
+            | SessionNotificationSource::Host
             | SessionNotificationSource::BecameIdle
             | SessionNotificationSource::BecameActive => {
                 ProtoSessionNotificationSource::Unspecified

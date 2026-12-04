@@ -14,7 +14,7 @@ pub const MAX_EVENT_DELAY_SECS: u64 = 86_400;
 /// high-volume or owner-only ones (`activity`, `trunk_commit`, `work_queue`, `github_pr`).
 /// `tddy_session_activity`'s `WatchKind` names; a test in `tddy-tool-engine` holds this list and
 /// [`EXCLUDED_EVENT_KINDS`] to the tools' `WATCH_KINDS`.
-pub const EVENT_KINDS: [&str; 10] = [
+pub const EVENT_KINDS: [&str; 11] = [
     "question",
     "permission",
     "turn_finished",
@@ -23,6 +23,7 @@ pub const EVENT_KINDS: [&str; 10] = [
     "ended",
     "message",
     "codebase_connection",
+    "host",
     "became_idle",
     "became_active",
 ];
