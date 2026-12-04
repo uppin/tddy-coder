@@ -874,13 +874,12 @@ mod tests {
             let inbox = Arc::new(GithubInbox::new(Arc::new(ReadsThrough(Arc::clone(
                 &github,
             )))));
-            let world = Self {
+            Self {
                 _data: data,
                 store,
                 inbox,
                 github,
-            };
-            world
+            }
         }
 
         /// Start a follower on the queue — as the daemon's re-attachment does. `Some` of the new
