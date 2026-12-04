@@ -97,7 +97,27 @@ impl HostLifecycle for CoderHostLifecycle {
         let _ = (tasks, requested_by);
         todo!("TODO(coder-lifecycle): implement")
     }
+
+    async fn set_shutdown(
+        &self,
+        at_unix_ms: u64,
+    ) -> Result<HostLifecycleState, HostLifecycleError> {
+        let _ = at_unix_ms;
+        todo!("TODO(coder-schedule): implement")
+    }
+
+    async fn extend_shutdown(&self, by_ms: u64) -> Result<HostLifecycleState, HostLifecycleError> {
+        let _ = by_ms;
+        todo!("TODO(coder-schedule): implement")
+    }
+
+    async fn cancel_shutdown(&self) -> Result<HostLifecycleState, HostLifecycleError> {
+        todo!("TODO(coder-schedule): implement")
+    }
 }
+
+/// The longest one `extend_shutdown` moves a deadline.
+pub const MAX_EXTEND_BY_MS: u64 = 24 * 60 * 60 * 1000;
 
 /// Resolves Coder host ids (`<parent>/coder/<account>/<owner>/<ws>`) to [`CoderHostLifecycle`]s
 /// with the subject's credentials for that account.

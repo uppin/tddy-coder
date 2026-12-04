@@ -211,7 +211,8 @@ async fn get_host_lifecycle_answers_the_coder_state_and_capabilities() {
             capabilities.stop,
             capabilities.extend_shutdown
         ),
-        (true, true, false)
+        // #host-roster 7/10 serves extending a Coder host's shutdown.
+        (true, true, true)
     );
 }
 

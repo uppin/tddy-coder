@@ -125,6 +125,16 @@ service HostService {
   // Stop a host that supports it; answers the stop task, as StartHost does.
   rpc StopHost(HostLifecycleOpRequest) returns (HostLifecycleOpResponse);
 
+  // Schedule a host that supports it to shut down at `at_unix_ms` (#host-roster 7/10). Answers the
+  // host's state after the change, as the provider reports it.
+  rpc SetHostShutdown(SetHostShutdownRequest) returns (HostShutdownResponse);
+
+  // Move a host's scheduled shutdown `by_ms` later.
+  rpc ExtendHostShutdown(ExtendHostShutdownRequest) returns (HostShutdownResponse);
+
+  // Cancel a host's scheduled shutdown.
+  rpc CancelHostShutdown(CancelHostShutdownRequest) returns (HostShutdownResponse);
+
   // A session's hosts roster: its own host, its children's and its work items' hosts (automatic),
   // and the hosts added to it by hand, each with its live state. Served by the daemon holding the
   // session (`daemon_instance_id`; empty is this one). Only the session's owner may read or change it.
@@ -782,4 +792,27 @@ message GetHostDiskRequest {
 
 message GetHostDiskResponse {
   HostDisk disk = 1;
+}
+
+// ── Scheduled shutdown (#host-roster 7/10) ───────────────────────────────────
+
+message SetHostShutdownRequest {
+  string session_token = 1;
+  string host_id = 2;
+  uint64 at_unix_ms = 3;
+}
+
+message ExtendHostShutdownRequest {
+  string session_token = 1;
+  string host_id = 2;
+  uint64 by_ms = 3;
+}
+
+message CancelHostShutdownRequest {
+  string session_token = 1;
+  string host_id = 2;
+}
+
+message HostShutdownResponse {
+  HostLifecycleState state = 1;
 }

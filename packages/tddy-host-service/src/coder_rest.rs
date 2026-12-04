@@ -61,7 +61,34 @@ pub trait CoderWorkspaceApi: Send + Sync {
         owner: &str,
         name: &str,
     ) -> Result<CoderWorkspaceDetail, CoderRestError>;
+
+    /// `PUT /api/v2/workspaces/{id}/ttl {ttl_ms}`: auto-stop after `ttl_ms`, or off with `None`
+    /// (#host-roster 7/10). Refuses by default: a client that cannot change a schedule.
+    async fn put_ttl(
+        &self,
+        credentials: &CoderCredentials,
+        workspace_id: &str,
+        ttl_ms: Option<u64>,
+    ) -> Result<(), CoderRestError> {
+        let _ = (credentials, workspace_id, ttl_ms);
+        Err(CoderRestError::Unusable(NO_SCHEDULE_CLIENT.to_string()))
+    }
+
+    /// `PUT /api/v2/workspaces/{id}/extend {deadline}`: move the running build's auto-stop
+    /// (#host-roster 7/10). Refuses by default, as [`Self::put_ttl`].
+    async fn put_extend(
+        &self,
+        credentials: &CoderCredentials,
+        workspace_id: &str,
+        deadline_unix_ms: u64,
+    ) -> Result<(), CoderRestError> {
+        let _ = (credentials, workspace_id, deadline_unix_ms);
+        Err(CoderRestError::Unusable(NO_SCHEDULE_CLIENT.to_string()))
+    }
 }
+
+/// The refusal of a [`CoderWorkspaceApi`] that cannot change a workspace schedule.
+pub const NO_SCHEDULE_CLIENT: &str = "this client cannot change a workspace schedule";
 
 /// The reqwest implementation.
 #[derive(Debug, Clone)]
@@ -85,6 +112,26 @@ impl CoderWorkspaceApi for CoderRestClient {
     ) -> Result<CoderWorkspaceDetail, CoderRestError> {
         let _ = (&self.client, credentials, owner, name);
         todo!("TODO(coder-lifecycle): implement")
+    }
+
+    async fn put_ttl(
+        &self,
+        credentials: &CoderCredentials,
+        workspace_id: &str,
+        ttl_ms: Option<u64>,
+    ) -> Result<(), CoderRestError> {
+        let _ = (&self.client, credentials, workspace_id, ttl_ms);
+        todo!("TODO(coder-schedule): implement")
+    }
+
+    async fn put_extend(
+        &self,
+        credentials: &CoderCredentials,
+        workspace_id: &str,
+        deadline_unix_ms: u64,
+    ) -> Result<(), CoderRestError> {
+        let _ = (&self.client, credentials, workspace_id, deadline_unix_ms);
+        todo!("TODO(coder-schedule): implement")
     }
 }
 

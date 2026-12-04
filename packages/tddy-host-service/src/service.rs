@@ -30,6 +30,10 @@ use tddy_service::proto::host::{
     HostLifecycleOpResponse, HostRosterEvent, ListHostRosterRequest, ListHostRosterResponse,
     RemoveRosterHostRequest, RemoveRosterHostResponse, WatchHostRosterRequest,
 };
+use tddy_service::proto::host::{
+    CancelHostShutdownRequest, ExtendHostShutdownRequest, HostShutdownResponse,
+    SetHostShutdownRequest,
+};
 use tddy_task::IdleTimeoutTracker;
 
 use crate::coder_workspaces::{CoderCredentialSource, CoderWorkspaceSource};
@@ -306,6 +310,27 @@ impl HostService for HostServiceImpl {
         self.stop_host_impl(request).await
     }
 
+    async fn set_host_shutdown(
+        &self,
+        request: Request<SetHostShutdownRequest>,
+    ) -> Result<Response<HostShutdownResponse>, Status> {
+        self.set_host_shutdown_impl(request).await
+    }
+
+    async fn extend_host_shutdown(
+        &self,
+        request: Request<ExtendHostShutdownRequest>,
+    ) -> Result<Response<HostShutdownResponse>, Status> {
+        self.extend_host_shutdown_impl(request).await
+    }
+
+    async fn cancel_host_shutdown(
+        &self,
+        request: Request<CancelHostShutdownRequest>,
+    ) -> Result<Response<HostShutdownResponse>, Status> {
+        self.cancel_host_shutdown_impl(request).await
+    }
+
     async fn list_host_roster(
         &self,
         request: Request<ListHostRosterRequest>,
@@ -360,4 +385,6 @@ mod derived_host_resolution;
 mod host_lifecycle;
 
 mod host_roster;
+
+mod host_shutdown;
 pub use derived_host_resolution::{DerivedHostResolutionError, ResolvedDerivedHost};
