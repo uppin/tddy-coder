@@ -100,13 +100,13 @@ The streak's dependency edges (behaviour needs `⇒`, surface only `→`):
 
 ## Scope
 
-- [ ] `TaskLog` in memory and persisted, bounded, with read / tail / grep / subscribe
-- [ ] `LoggedProcess` streams stdout and stderr lines live; exit status; cancel
-- [ ] Labels, retention, `spawn_with`, `list_matching`
-- [ ] `TaskStore`: kept tasks written and restored; running-at-restart reads failed
-- [ ] `tasks.proto` + `TaskServiceImpl`: filters, `from_offset`, log-line events, `ReadTaskOutput`, `GrepTaskOutput`
-- [ ] Daemon wiring: store root, restore at start
-- [ ] `regex` dependency in `tddy-task` (approved by the operator 2026-12-04)
+- [x] `TaskLog` in memory and persisted, bounded, with read / tail / grep / subscribe
+- [x] `LoggedProcess` streams stdout and stderr lines live; exit status; cancel
+- [x] Labels, retention, `spawn_with`, `list_matching`
+- [x] `TaskStore`: kept tasks written and restored; running-at-restart reads failed
+- [x] `tasks.proto` + `TaskServiceImpl`: filters, `from_offset`, log-line events, `ReadTaskOutput`, `GrepTaskOutput`
+- [x] Daemon wiring: store root, restore at start
+- [x] `regex` dependency in `tddy-task` (approved by the operator 2026-12-04)
 
 ## Technical Changes
 
@@ -207,9 +207,12 @@ than `KEPT_TASK_TTL` and turns a non-terminal status into `Failed{DAEMON_RESTART
 
 ### Delta
 
-- **tddy-task**: new `task_log.rs`, `logged_process.rs`, `task_store.rs`; `task.rs` (labels,
-  retention, log, finished time), `registry.rs` (`spawn_with`, filter, store, kept tasks excluded from
-  the cap and the 5 min TTL — they use `KEPT_TASK_TTL`); `Cargo.toml` + `regex = "1"`.
+- **tddy-task**: new `task_log.rs`, `logged_process.rs`, `task_store.rs`, `json_wire.rs` (🆕 during
+  green: the hand-rolled JSON codec the store's two files need, no `serde` in this crate);
+  `task.rs` (labels, retention, log, finished time, 🆕 `ChannelKind::Log`), `registry.rs`
+  (`spawn_with`, filter, store, kept tasks excluded from the cap and the 5 min TTL — they use
+  `KEPT_TASK_TTL`); `Cargo.toml` + `regex = "1"` (plus the `io-util` feature of the existing
+  `tokio` dependency, for the line reader).
 - **tddy-service**: `proto/tasks.proto` as above.
 - **tddy-client-web** / **tddy-rust-typescript-tests**: regenerated `tasks_pb.ts` (committed generated
   code, `scripts/generated-code.sh` is a CI gate).
@@ -222,12 +225,12 @@ than `KEPT_TASK_TTL` and turns a non-terminal status into `Failed{DAEMON_RESTART
 
 ## Implementation Milestones
 
-- [ ] `TaskLog` in memory: append/read/tail/grep/subscribe/cap
-- [ ] `TaskLog` persisted + `TaskStore` + `restore_kept`
-- [ ] Labels, retention, `spawn_with`, `list_matching`
-- [ ] `LoggedProcess`
-- [ ] Proto + handler
-- [ ] Daemon wiring
+- [x] `TaskLog` in memory: append/read/tail/grep/subscribe/cap
+- [x] `TaskLog` persisted + `TaskStore` + `restore_kept`
+- [x] Labels, retention, `spawn_with`, `list_matching`
+- [x] `LoggedProcess`
+- [x] Proto + handler
+- [x] Daemon wiring
 
 ## Testing Plan
 
@@ -241,10 +244,14 @@ windows inside `task_log.rs`.
 
 **tddy-task** — `packages/tddy-task/tests/task_log_acceptance.rs`
 - `a_logged_process_streams_its_stdout_and_stderr_lines_in_order_while_it_runs`
+- `a_logged_process_that_exits_non_zero_completes_with_its_exit_code`
 - `tail_returns_the_last_lines_and_the_offset_to_follow_from`
+- `reading_from_an_offset_pages_forward_and_says_where_to_resume`
 - `grep_returns_each_match_with_its_context_and_stops_at_max_matches`
+- `grep_matches_case_insensitively_when_asked`
 - `an_invalid_grep_pattern_is_refused_naming_the_error`
 - `the_log_drops_its_oldest_lines_past_its_cap_and_advances_its_first_offset`
+- `a_follower_receives_each_line_appended_after_it_subscribed`
 - `a_cancelled_logged_process_ends_cancelled_and_its_process_is_gone`
 
 **tddy-task** — `packages/tddy-task/tests/kept_tasks_acceptance.rs`
@@ -252,11 +259,13 @@ windows inside `task_log.rs`.
 - `a_kept_task_and_its_log_are_restored_by_a_new_registry_on_the_same_store`
 - `a_task_running_when_the_registry_stopped_is_restored_failed_daemon_restarted`
 - `list_matching_filters_by_kind_prefix_host_session_and_state`
+- `a_kept_task_ends_failed_naming_the_error_when_its_store_is_broken`
 
 **tddy-daemon-sandbox** — `packages/tddy-daemon-sandbox/tests/task_service_log_acceptance.rs`
 - `read_task_output_with_tail_answers_the_last_lines_and_next_offset`
 - `watch_task_from_an_offset_replays_from_it_then_follows_new_lines`
 - `grep_task_output_answers_matches_and_says_when_truncated`
+- `grep_task_output_refuses_an_invalid_pattern_as_invalid_argument`
 - `list_tasks_filters_by_host_label_and_state`
 - `task_info_carries_session_labels_and_the_log_channel`
 
@@ -276,6 +285,12 @@ fail at `TODO(task-log)` (`registry.rs` `with_store`/`spawn_with`, `task_log.rs`
 - **Kept = persisted**: the operator chose a file-backed log (2026-12-04); only kept tasks touch disk.
 - **`WatchTask` extended, not a new stream RPC** (operator choice): log lines ride `TaskOutputEvent.log_line`.
 - **#1119**: `LoggedProcess` never inherits the daemon's environment implicitly.
+- **A kept task whose log cannot be persisted ends Failed** (operator decision 2026-12-04, after
+  green): no degradation to an in-memory log — the task registers and ends `Failed` straight away,
+  the store's error named in its status, its body never run (`spawn_with` still answers the handle).
+- **`json_wire`, a hand-rolled JSON codec**: `tddy-task` has no `serde` and no new dependency was
+  in scope; the store's two files carry only strings, integers and booleans, so the format is
+  encoded and decoded in one private module, pinned by round-trip unit tests.
 
 ## Refactoring Needed
 
@@ -287,6 +302,30 @@ fail at `TODO(task-log)` (`registry.rs` `with_store`/`spawn_with`, `task_log.rs`
 ## Validation Results
 
 ### /validate-changes
+
+Ran 2026-12-04 on `origin/master..HEAD` (base verified current; leak check clean — the range is
+this PR's four commits only):
+
+- **Stack gate**: ✅ base `master`, branch contains `origin/master@174770510`; `origin/master..HEAD`
+  holds only this PR's commits.
+- **Diff scope**: ✅ only this PR's files — `tddy-task` (impl + its two acceptance suites),
+  `tddy-service` proto, regenerated `tasks_pb.ts` in `tddy-client-web` / `tddy-rust-typescript-tests`,
+  `tddy-daemon-sandbox` (handler + its acceptance suite + the two mechanical `..Default::default()`
+  test-literal files), `tddy-daemon` runtime wiring, the planning documents, `Cargo.lock`.
+- **Scope items**: 7/7 implemented; no silent drops.
+- **Responsibility delivered**: ✅ no `todo!` / `unimplemented` left in the touched crates
+  (`grep -rn 'todo!(' packages/tddy-task/src packages/tddy-daemon-sandbox/src` is clean).
+- **Dependencies**: none (stack root) — nothing parent-owned to trespass on.
+- **Boundaries held**: no agent tool, no web view, no host-label producer, no session scoping, no
+  git runner, no PTY/byte-channel change; `terminal_capture.rs` untouched (its code-issue record
+  requires it not to grow).
+- **No dependent's behaviour**: ✅ nothing asserts a later node's surface.
+- **No unplanned deletions**: ✅ none.
+- **Risks**: one INFO — `restore_kept` fails the whole call (and so the daemon's mount) when one
+  stored `log.jsonl` is unreadable; recorded for the wrap's attention, matches the changeset's
+  `Result`-returning design.
+- **Build validation**: `tddy-task`, `tddy-daemon-sandbox`, `tddy-daemon` build clean (clippy
+  `--all-targets --no-deps -D warnings` clean; fmt clean).
 ### /validate-tests
 ### /validate-prod-ready
 ### /analyze-clean-code
@@ -301,11 +340,11 @@ fail at `TODO(task-log)` (`registry.rs` `with_store`/`spawn_with`, `task_log.rs`
 - [x] Run acceptance tests (verify they fail)
 - [x] USER REVIEW — acceptance tests
 - [x] TDD Red — write failing unit/integration tests
-- [ ] TDD Green — implement with quality code
-- [ ] Update documentation with progress
-- [ ] Repeat Red→Green→Update cycle until feature complete
-- [ ] Run the touched packages' tests (`./test -p {package}` per package) — verify 100% pass
-- [ ] Validate changes (/validate-changes)
+- [x] TDD Green — implement with quality code
+- [x] Update documentation with progress
+- [x] Repeat Red→Green→Update cycle until feature complete
+- [x] Run the touched packages' tests (`./test -p {package}` per package) — verify 100% pass
+- [x] Validate changes (/validate-changes)
 - [ ] Refactor issues from change validation
 - [ ] USER REVIEW — development complete
 - [ ] Validate tests (/validate-tests)
