@@ -113,6 +113,13 @@ Each task declares zero or more named output channels. A channel:
 Fast synchronous tools (Read/Write/Grep…) declare 0 channels; their result lands in
 `TaskHandle.result_json`. The background-Shell tool declares 1 combined channel (stdout+stderr).
 
+A task spawned with a line log (`TaskSpec.with_log`) declares one `ChannelKind::Log` channel,
+`channel_id = "log"`: it carries no bytes — its content is the task's `TaskLog` of stdout / stderr /
+info lines with absolute offsets, read with `ReadTaskOutput` / `GrepTaskOutput` and followed with
+`WatchTask.from_offset`. A `LoggedProcess` body streams its child's stdout and stderr into that log
+live, taking its environment only from its caller (`env_clear` + explicit `env` — it never inherits
+the daemon's).
+
 ### Cancellation (per-task CancellationToken)
 
 Each `TaskHandle` holds a `tokio_util::sync::CancellationToken` (new dependency, approved).
@@ -177,25 +184,39 @@ bounded:
   `GetTask` still report the final status and replay buffer, then removed automatically.
 - Total terminal tasks are capped at 200 (evict oldest-first).
 - An exit-monitor task drives both the TTL timer and the cap eviction.
+- A task spawned with `Retention::Kept` sits outside both: it is kept 24 hours after it finished
+  (`KEPT_TASK_TTL`), never counts toward the 200 cap, and is written to the task store —
+  `<tddy data dir>/tasks/<task_id>/task.json` plus `log.jsonl` — through the `tddy-fs` port. The
+  daemon's registry mounts that store and restores the kept tasks at start (`restore_kept`); a kept
+  task that was still running when its registry stopped is restored `Failed { "daemon restarted" }`,
+  and entries older than the TTL are dropped at restore. A kept task whose log cannot be persisted
+  (a broken store) ends `Failed` straight away, the store's error named in its status — it never
+  silently degrades to an in-memory log.
 
 ## RPC surface
 
-New `tasks.TaskService` (5 methods):
+`tasks.TaskService` (7 methods):
 
 | Method | Shape | Purpose |
 |--------|-------|---------|
-| `ListTasks` | Unary | Enumerate tasks with status, kind, channels, created timestamp |
+| `ListTasks` | Unary | Enumerate tasks with status, kind, channels, created timestamp; filters by kind prefix, `host` label, session id and states |
 | `GetTask` | Unary | Fetch one `TaskInfo` by task ID |
-| `WatchTask` | **Server-stream** | Replay buffered channel output then stream live bytes; final event carries terminal status |
+| `WatchTask` | **Server-stream** | Replay buffered channel output then stream live bytes; final event carries terminal status. On a log channel, `from_offset` replays the log's held lines from there instead |
 | `CancelTask` | Unary | Cooperative cancel (signals the `CancellationToken`; escalates if body stalls) |
 | `SendInput` | Unary | Write bytes to a channel's `stdin_tx` (present only on input-capable channels) |
+| `ReadTaskOutput` | Unary | A log window: the last `tail` lines, or up to `limit` lines from `from_offset`, with the task's info, the window's first offset and where to resume |
+| `GrepTaskOutput` | Unary | Regex over a task's log with context lines, capped matches, case insensitivity; an invalid pattern is `INVALID_ARGUMENT` |
 
 All methods carry `session_token` for auth. Non-list methods scope visibility to the `session_id`
 embedded in `TaskHandle`. Each request also carries `daemon_instance_id` for multi-host routing. A
 `CancelTask` whose `daemon_instance_id` names another daemon is forwarded to that daemon over the
 common room (`tddy_daemon_kernel::peer_calls::forward_cancel_task`) and its answer returned; one naming
-this daemon, or none, cancels a local task. `WatchTask` is local-only and returns `failed_precondition`
-for remote IDs.
+this daemon, or none, cancels a local task. `WatchTask`, `ReadTaskOutput` and `GrepTaskOutput` are
+local-only and return `failed_precondition` for remote IDs.
+
+`TaskInfo` carries the task's `session_id`, its labels (the well-known one is `host`), when it
+finished, the log's next offset (`log_next_offset`), and whether it is kept; a task with a line log
+exposes one `CHANNEL_KIND_LOG` channel (`channel_id = "log"`).
 
 ### WatchTask replay contract
 
@@ -204,6 +225,11 @@ for remote IDs.
 3. Forward subsequent broadcast messages as `is_replay: false`.
 4. When `status_watch` flips terminal, emit a final `TaskOutputEvent { status: <terminal> }` and close
    the stream.
+
+On a `CHANNEL_KIND_LOG` channel with `from_offset`, the replay is the log instead of the byte capture:
+subscribe to the log's broadcast first, then replay `read(from_offset, ∞)` — paged at the read limit,
+so a log longer than one page is answered whole — as `is_replay` log-line events, forward every live
+line from the last replayed offset as `is_replay: false`, and end with the same final status event.
 
 ## Web UI
 
