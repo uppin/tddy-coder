@@ -8,6 +8,14 @@ export { ModelsScreen } from "./models/ModelsScreen";
 export { ModelsContent } from "./models/ModelsContent";
 export { useModelRegistryFanOut } from "./models/useModelRegistryFanOut";
 export { TasksScreen } from "./tasks/TasksScreen";
+export { TaskLogLines, TaskLogView, type TaskLogLinesProps, type TaskLogViewProps } from "./tasks/TaskLogView";
+export {
+  useTaskLog,
+  TASK_LOG_CHANNEL_ID,
+  type TaskLogLineView,
+  type TaskLogStream,
+  type UseTaskLog,
+} from "./tasks/useTaskLog";
 export { isTasksPath, parseTaskId, tasksPathForTask, TASKS_ROUTE } from "./tasks/tasksRoutes";
 export { WorktreesScreen } from "./worktrees/WorktreesScreen";
 export { WorktreesContent } from "./worktrees/WorktreesContent";
