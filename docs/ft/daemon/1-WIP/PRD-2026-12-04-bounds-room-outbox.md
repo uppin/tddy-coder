@@ -2,7 +2,7 @@
 
 **Date**: 2026-12-04
 **PRD Type**: Bug Fix
-**Streak**: `#bounds` 12/14 (`feature/bounds/room-outbox`)
+**Streak**: `#bounds` 11/13 (`feature/bounds/room-outbox`)
 
 ## Affected Features
 
@@ -44,7 +44,7 @@ At Desktop quit the common room's tasks are detached, not aborted.
 
 ### Technical Impact
 
-`tddy-daemon-livekit` (+ `tddy-limits`), on livekit 0.12.2 (n2). Concurrency-sensitive; tested with
+`tddy-daemon-livekit` (+ `tddy-limits`), on livekit 0.7.47. Concurrency-sensitive; tested with
 publisher doubles and paused time.
 
 ### User Impact

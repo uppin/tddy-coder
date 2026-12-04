@@ -45,6 +45,7 @@ pub mod livekit_rooms_stream;
 pub mod livekit_service;
 pub mod oauth_loopback_tunnel;
 pub mod peer_routing;
+pub mod room_outbox;
 pub mod room_tokens;
 pub mod session_admission_service;
 pub mod session_delta_stores;
