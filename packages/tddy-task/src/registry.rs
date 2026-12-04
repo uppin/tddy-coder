@@ -180,9 +180,7 @@ impl TaskRegistry {
                 )?)));
             }
         }
-        Ok(Some(Arc::new(TaskLog::in_memory(
-            DEFAULT_LOG_CAP_BYTES,
-        ))))
+        Ok(Some(Arc::new(TaskLog::in_memory(DEFAULT_LOG_CAP_BYTES))))
     }
 
     /// The registered tasks `filter` matches, oldest first.

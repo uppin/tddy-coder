@@ -308,12 +308,7 @@ impl tddy_fs::Fs for BrokenFs {
         Err(the_store_is_broken())
     }
 
-    fn write_atomic(
-        &self,
-        _path: &Path,
-        _contents: &[u8],
-        _mode: Option<u32>,
-    ) -> io::Result<()> {
+    fn write_atomic(&self, _path: &Path, _contents: &[u8], _mode: Option<u32>) -> io::Result<()> {
         Err(the_store_is_broken())
     }
 
@@ -406,5 +401,9 @@ async fn a_kept_task_ends_failed_naming_the_error_when_its_store_is_broken() {
         ),
         other => panic!("expected a failed task, got {other:?}"),
     }
-    assert_eq!(end, registered.status(), "the task ends Failed straight away");
+    assert_eq!(
+        end,
+        registered.status(),
+        "the task ends Failed straight away"
+    );
 }

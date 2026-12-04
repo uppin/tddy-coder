@@ -269,3 +269,41 @@ fn utf8_width(first: u8) -> usize {
         _ => 4,
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn round_trips_a_line_holding_quotes_backslashes_and_line_breaks() {
+        // Given — a log line with every character JSON escaping must survive
+        let line = "he said \"hi\\there\"\nand left\ttabbed\u{1}done";
+
+        // When — the line is quoted and parsed back
+        let parsed = parse(&quoted(line)).expect("the quoted line parses");
+
+        // Then
+        assert_eq!(parsed.as_str(), Some(line));
+    }
+
+    #[test]
+    fn round_trips_a_label_map_through_its_object_form() {
+        // Given — labels whose values carry characters the escaping must survive
+        let mut labels = BTreeMap::new();
+        labels.insert("host".to_string(), "laptop/vm\"build-box\"".to_string());
+        labels.insert("note".to_string(), "line one\nline two".to_string());
+
+        // When
+        let parsed = parse(&object_from_map(&labels)).expect("the object parses");
+
+        // Then
+        assert_eq!(
+            parsed.get("host").and_then(Json::as_str),
+            Some("laptop/vm\"build-box\"")
+        );
+        assert_eq!(
+            parsed.get("note").and_then(Json::as_str),
+            Some("line one\nline two")
+        );
+    }
+}
