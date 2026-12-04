@@ -66,7 +66,7 @@ impl DaemonStackTools {
                 &self.session_token,
             )
             .ok();
-        let mut rows = match site {
+        let rows = match site {
             Some(site) => {
                 tddy_work_queue::inbox_reads::work_queue_status_view(
                     &site.inbox,
