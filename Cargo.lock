@@ -12928,6 +12928,7 @@ dependencies = [
  "tddy-lsp",
  "tddy-lsp-executor",
  "tddy-metrics",
+ "tddy-metrics-store",
  "tddy-model-registry",
  "tddy-projects",
  "tddy-room-testkit",
@@ -13741,6 +13742,21 @@ dependencies = [
  "axum 0.8.9",
  "prometheus-client",
  "tddy-limits",
+ "tokio",
+]
+
+[[package]]
+name = "tddy-metrics-store"
+version = "0.1.0"
+dependencies = [
+ "log",
+ "rusqlite",
+ "serde_json",
+ "sysinfo",
+ "tddy-fs",
+ "tddy-limits",
+ "tddy-metrics",
+ "tempfile",
  "tokio",
 ]
 

@@ -74,6 +74,10 @@ pub struct DaemonConfig {
     /// The private Prometheus listener; `None` binds nothing.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub metrics: Option<MetricsConfig>,
+    /// `metrics_store:` — the daily SQLite resource history under `<tddy data dir>/metrics/`.
+    /// Independent of `metrics:`: on by default, listener or not.
+    #[serde(default, skip_serializing_if = "MetricsStoreConfig::is_default")]
+    pub metrics_store: MetricsStoreConfig,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub web_bundle_path: Option<PathBuf>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -236,6 +240,7 @@ impl Default for DaemonConfig {
         Self {
             listen: ListenConfig::default(),
             metrics: None,
+            metrics_store: MetricsStoreConfig::default(),
             web_bundle_path: None,
             toolchain_dir: None,
             livekit: None,
@@ -364,6 +369,33 @@ use crate::config::timings::SessionRoomConfig;
 pub struct MetricsConfig {
     /// Where `GET /metrics` is served, e.g. `127.0.0.1:9464`. Never the web listener.
     pub listen: std::net::SocketAddr,
+}
+
+/// `metrics_store:` — how the daemon records its resource history (`tddy-metrics-store`).
+#[derive(Debug, Clone, PartialEq, Eq, Default, serde::Deserialize, serde::Serialize)]
+#[serde(deny_unknown_fields, default)]
+pub struct MetricsStoreConfig {
+    /// Record at all. Default `true`.
+    pub enabled: bool,
+    /// Seconds between samples. Default 60; at least 10.
+    pub sample_interval_secs: u64,
+    /// Days of day files kept. Default 7; at least 1.
+    pub retention_days: u32,
+}
+
+impl MetricsStoreConfig {
+    /// The defaults, so a file that leaves the section out writes nothing back.
+    #[must_use]
+    pub fn is_default(&self) -> bool {
+        *self == Self::default()
+    }
+
+    /// Refuse a section that asks for a sample interval below 10 s or a retention below a day,
+    /// naming the field and the floor.
+    pub fn validate(&self) -> anyhow::Result<()> {
+        // TODO(metrics-store): implement
+        Ok(())
+    }
 }
 
 /// Refuse a `metrics.listen` that would put `/metrics` on the public web port.

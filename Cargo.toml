@@ -51,6 +51,7 @@ members = [
     "packages/tddy-tui-testkit",
     "packages/tddy-e2e",
     "packages/tddy-limits",
+    "packages/tddy-metrics-store",
     "packages/tddy-livekit",
     "packages/tddy-codegen",
     "packages/tddy-coding-agent-specs",
