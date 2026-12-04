@@ -9,19 +9,28 @@
 //! made to fit. The web Activity pane gets the bodies over the chunked `StreamSessionActivity`
 //! stream, not from here.
 
+use std::collections::HashMap;
 use std::io;
 use std::path::{Path, PathBuf};
 
+use prost::Message as _;
 use tddy_core::agent_activity::AgentActivityRecord;
 
 /// The `session.activity` broadcast of `record`, encoded: every field but `input` and `result`,
 /// with `changed_paths` trimmed from the end until the frame is at most `limit` bytes.
 #[must_use]
 pub fn activity_frame(record: AgentActivityRecord, limit: usize) -> Vec<u8> {
-    // TODO(activity-frame): implement — drop the bodies, trim changed_paths to fit `limit`.
-    use prost::Message as _;
-    let _ = limit;
-    tddy_service::agent_activity_to_proto(record).encode_to_vec()
+    let mut proto = tddy_service::agent_activity_to_proto(record);
+    proto.input = None;
+    proto.result = None;
+    let mut encoded = proto.encode_to_vec();
+    while encoded.len() > limit && !proto.changed_paths.is_empty() {
+        let len = proto.changed_paths.len();
+        let remove = if len <= 4 { 1 } else { len / 2 };
+        proto.changed_paths.truncate(len - remove);
+        encoded = proto.encode_to_vec();
+    }
+    encoded
 }
 
 /// A reader of a session's `agent-activity.jsonl` that returns only what was appended since its
@@ -48,12 +57,52 @@ impl ActivityTail {
     /// (truncated) is read again from its start; a trailing row without its newline is left for the
     /// next read.
     pub fn read_new(&mut self, fs: &dyn tddy_fs::Fs) -> io::Result<Vec<AgentActivityRecord>> {
-        // TODO(activity-frame): implement — read from `self.offset` with `Fs::read_from`.
-        let _ = self.offset;
         if !fs.exists(&self.log) {
             return Ok(Vec::new());
         }
-        let session_dir = self.log.parent().unwrap_or_else(|| Path::new("."));
-        tddy_core::agent_activity::read_agent_activity_on(fs, session_dir)
+        let len = fs.metadata(&self.log)?.len;
+        if len < self.offset {
+            self.offset = 0;
+        }
+        let bytes = fs.read_from(&self.log, self.offset)?;
+        let Some(last_newline) = bytes.iter().rposition(|&b| b == b'\n') else {
+            return Ok(Vec::new());
+        };
+        let complete_len = last_newline + 1;
+        self.offset += complete_len as u64;
+        let complete = &bytes[..complete_len];
+        let text = String::from_utf8_lossy(complete);
+
+        let mut order: Vec<String> = Vec::new();
+        let mut by_call: HashMap<String, AgentActivityRecord> = HashMap::new();
+        for line in text.lines() {
+            let trimmed = line.trim();
+            if trimmed.is_empty() {
+                continue;
+            }
+            match serde_json::from_str::<AgentActivityRecord>(trimmed) {
+                Ok(record) => match by_call.get_mut(&record.call_id) {
+                    Some(existing) => {
+                        *existing = tddy_core::agent_activity::superseded(existing, record);
+                    }
+                    None => {
+                        order.push(record.call_id.clone());
+                        by_call.insert(record.call_id.clone(), record);
+                    }
+                },
+                Err(e) => {
+                    log::warn!(
+                        "agent_activity: skipping malformed line in {}: {}",
+                        self.log.display(),
+                        e
+                    );
+                }
+            }
+        }
+
+        Ok(order
+            .into_iter()
+            .filter_map(|call_id| by_call.remove(&call_id))
+            .collect())
     }
 }

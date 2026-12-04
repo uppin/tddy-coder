@@ -405,6 +405,24 @@ impl Fs for MemFs {
         }
     }
 
+    fn read_from(&self, path: &Path, offset: u64) -> io::Result<Vec<u8>> {
+        let key = normalized(path)?;
+        match self.lock().nodes.get(&key) {
+            Some(Node::File { bytes, .. }) => {
+                let start = usize::try_from(offset)
+                    .unwrap_or(usize::MAX)
+                    .min(bytes.len());
+                let slice = bytes[start..].to_vec();
+                self.bytes_read
+                    .fetch_add(slice.len() as u64, std::sync::atomic::Ordering::Relaxed);
+                Ok(slice)
+            }
+            Some(Node::Dir { .. }) => Err(is_a_directory(path)),
+            Some(Node::Socket { .. }) => Err(socket_not_storage(path)),
+            None => Err(not_found(path)),
+        }
+    }
+
     fn read_to_string(&self, path: &Path) -> io::Result<String> {
         let bytes = self.read(path)?;
         String::from_utf8(bytes).map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))
@@ -766,5 +784,35 @@ impl Fs for MemFs {
         } else {
             Err(not_found(path))
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// `read_from` returns the bytes from the offset to the end, reads nothing past the end,
+    /// and counts only the slice it handed out in `bytes_read`.
+    #[test]
+    fn read_from_reads_from_the_offset_to_the_end() {
+        let fs = MemFs::new();
+        let path = Path::new("/log.txt");
+        fs.write(path, b"hello world").unwrap();
+
+        assert_eq!(fs.read_from(path, 0).unwrap(), b"hello world");
+        assert_eq!(fs.read_from(path, 6).unwrap(), b"world");
+        assert_eq!(fs.read_from(path, 11).unwrap(), b"");
+        assert_eq!(fs.read_from(path, 100).unwrap(), b"");
+        assert_eq!(fs.bytes_read(), 16);
+    }
+
+    /// A missing file fails the way `read` fails.
+    #[test]
+    fn read_from_a_missing_file_is_not_found() {
+        let fs = MemFs::new();
+
+        let err = fs.read_from(Path::new("/missing"), 0).unwrap_err();
+
+        assert_eq!(err.kind(), io::ErrorKind::NotFound);
     }
 }
