@@ -4,9 +4,9 @@
 **Status**: 🚧 In Progress
 **Type**: Feature
 **Complexity**: 4 — new crate plus two consuming crates (tddy-metrics, tddy-daemon-rpc), concurrent counters read while written, process-default registry with test isolation
-**Streak**: `#bounds` 1/14 — `feature/bounds/limits`
+**Streak**: `#bounds` 1/13 — `feature/bounds/limits`
 **PR**: #1131 — https://github.com/uppin/tddy-coder/pull/1131
-**Streak PRs**: n1 #1131 · n2 #1133 · n3 #1134 · n4 #1135 · n5 #1136 · n6 #1137 · n7 #1138 · n8 #1139 · n9 #1140 · n10 #1141 · n11 #1142 · n12 #1143 · n13 #1144 · n14 #1145
+**Streak PRs**: n1 #1131 · n2 #1134 · n3 #1135 · n4 #1136 · n5 #1137 · n6 #1138 · n7 #1139 · n8 #1140 · n9 #1141 · n10 #1142 · n11 #1143 · n12 #1144 · n13 #1145 (n2 livekit-upgrade #1133 dropped 2026-12-04)
 
 ## Initial Discovery
 
@@ -16,7 +16,7 @@
 
 | Entry | Verdict |
 |---|---|
-| [2026-11-28-pr-stack-querybranch-call-volume-follow-ups.md](../todo/2026-11-28-pr-stack-querybranch-call-volume-follow-ups.md) | **⚠ DURING — recorded, not fixed here.** This node only makes the lane's saturation visible; batching / server cache / push stay open (operator, 2026-12-04). n6 (standalone) fixes the web pacing. |
+| [2026-11-28-pr-stack-querybranch-call-volume-follow-ups.md](../todo/2026-11-28-pr-stack-querybranch-call-volume-follow-ups.md) | **⚠ DURING — recorded, not fixed here.** This node only makes the lane's saturation visible; batching / server cache / push stay open (operator, 2026-12-04). n5 (standalone) fixes the web pacing. |
 | `packages/tddy-daemon-rpc/docs/code-issues/` | No directory: the crate has not been analysed. Not run here; `blocking_lane.rs` gains ~20 lines. |
 | `packages/tddy-metrics/docs/code-issues/` | No directory (crate is 260 lines). |
 
@@ -58,16 +58,16 @@ crate over threading `DaemonMetrics` into each crate. Seven separate backoff imp
 
 ## Boundaries
 
-- No metrics store (n8), no other adopter (n9–n12 register their own limits), no web change (n6).
+- No metrics store (n7), no other adopter (n8–n11 register their own limits), no web change (n5).
 - Does not change the lane's size, coalescing or refusal semantics.
 - Does not replace any existing backoff implementation; later nodes adopt `Backoff` only where they already edit the code.
 
 ## Placement
 
-**Streak:** `#bounds` — n1 of 14
-**Unit:** stack `limits` — position 1 of 9 (**n1** · n2 · n8 · n9 · n10 · n11 · n12 · n13 · n14)
+**Streak:** `#bounds` — n1 of 13
+**Unit:** stack `limits` — position 1 of 8 (**n1** · n7 · n8 · n9 · n10 · n11 · n12 · n13)
 **Base:** `master`
-**Why stacked:** stack root — n8, n9, n10, n11, n12 and n14 consume `LimitRegistry` / `LimitHandle` / `Backoff`.
+**Why stacked:** stack root — n7, n8, n9, n10, n11 and n13 consume `LimitRegistry` / `LimitHandle` / `Backoff`.
 
 ## Dependencies
 
@@ -78,20 +78,19 @@ None — stack root. Every surface below is this PR's to create.
 The first push of this PR publishes the whole `tddy_limits` surface listed under Responsibility, with
 `// TODO(limits): implement` bodies, `DaemonMetrics::with_limits` (accepting and holding the registry, not
 yet serving it), the lane's `LimitHandle` field, and the failing tests below. The branch builds and lints
-clean on that surface so n2 and n8 can be cut on it.
+clean on that surface so n7 can be cut on it.
 
 ## Green wave
 
 **Wave:** 1 of 3
 **Greenable independently:** yes — every test uses this node's own registry and an in-process lane.
-**Concurrent with:** n2, n3, n4, n5, n6, n7
-**Blocks:** n8, n9, n10, n11, n12 (their limit assertions read this registry).
+**Concurrent with:** n2, n3, n4, n5, n6
+**Blocks:** n7, n8, n9, n10, n11 (their limit assertions read this registry).
 
 The streak's real dependency edges (behaviour needs marked `⇒`):
 
-    n1 ⇒ n8, n9, n10, n11, n12          n2 ⇒ n11, n12, n14
-    n8 ⇒ n13, n14
-    standalone: n3, n4, n5, n6, n7
+    n1 ⇒ n7, n8, n9, n10, n11          n7 ⇒ n12, n13
+    standalone: n2, n3, n4, n5, n6
 
 ## Scope
 
@@ -162,13 +161,13 @@ CARGO_PROFILE_TEST_DEBUG=0`, and run cargo through `./dev`.
    → `./dev cargo test -p tddy-daemon-rpc --lib blocking_lane`
 8. **Production wiring** — nothing more: `QueryBranchLanes::new()` (called from
    `packages/tddy-daemon-rpc/src/work_queue.rs:90`) already registers into `LimitRegistry::process()`.
-   The daemon attaching the process registry to `DaemonMetrics` is **n8's** (#1139) — do not add it here.
+   The daemon attaching the process registry to `DaemonMetrics` is **n7's** (#1139) — do not add it here.
 9. **Gates** — `./dev cargo clippy --no-deps -p tddy-limits -p tddy-metrics -p tddy-daemon-rpc --all-targets
    -- -D warnings` (`--no-deps`: `tddy-session-activity` has a pre-existing unused-import warning on
    master), `./dev cargo fmt`, `./test -p tddy-limits -p tddy-metrics -p tddy-daemon-rpc`.
 
-Do **not**: add limits anywhere else (n8–n12 register their own), change the lane's size or refusal
-text, or touch `open_file_descriptors_are_sampled_at_scrape_time` (n8 fixes it).
+Do **not**: add limits anywhere else (n7–n11 register their own), change the lane's size or refusal
+text, or touch `open_file_descriptors_are_sampled_at_scrape_time` (n7 fixes it).
 
 ## Implementation Milestones
 
@@ -208,10 +207,10 @@ in-process lanes. No LiveKit, no daemon process.
 
 - **Pre-existing failure (not this node's):** `packages/tddy-metrics/tests/endpoint.rs`
   `open_file_descriptors_are_sampled_at_scrape_time` fails on macOS on master (`/proc/self/fd` does not
-  exist there). n8 (#1139) fixes it; it stays red here.
+  exist there). n7 (#1139) fixes it; it stays red here.
 - **Pre-existing lint:** `tddy-session-activity/src/session_deletion.rs:10` unused import fails
   `-D warnings` for any crate depending on it unless clippy runs with `--no-deps`.
-- **Link revision (6h):** none — the contract confirmed n1 has no dependency and its consumers (n8–n12)
+- **Link revision (6h):** none — the contract confirmed n1 has no dependency and its consumers (n7–n11)
   need exactly `LimitRegistry`, `LimitSpec`, `LimitKind`, `LimitHandle`, `InFlight`, `LimitReading`, `Backoff`.
 
 ## Refactoring Needed
@@ -252,9 +251,9 @@ _(not run)_
 
 ## Decisions & Trade-offs
 
-- **Dependents:** 5 direct (n8–n12), 7 transitive (n13, n14 through n8) — why n1 leads wave 1.
+- **Dependents:** 5 direct (n7–n11), 7 in all (n12, n13 through n7) — why n1 leads wave 1.
 - **Process-default registry, injectable in tests** (operator, 2026-12-04): deep crates cannot be handed `DaemonMetrics`; a process registry is the `log`-facade shape. Tests never use `process()` for assertions.
-- **Readings are pulled, not pushed**: `/metrics` and the store (n8) read `readings()` at their own cadence; handles only touch atomics.
+- **Readings are pulled, not pushed**: `/metrics` and the store (n7) read `readings()` at their own cadence; handles only touch atomics.
 - **Five families with a `limit` label** rather than one family per limit, so the label set stays the only thing that grows.
 
 ## TODO

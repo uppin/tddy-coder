@@ -2,7 +2,7 @@
 
 **Date**: 2026-12-04
 **PRD Type**: Technical Improvement
-**Streak**: `#bounds` 1/14 (`feature/bounds/limits`)
+**Streak**: `#bounds` 1/13 (`feature/bounds/limits`)
 
 ## Affected Features
 
@@ -15,7 +15,7 @@ A new tiny crate, `tddy-limits`, lets any bounded resource in the daemon — a q
 map of pending calls, a breaker — register a **named limit** and report its depth, high-water mark,
 rejections and drops. The daemon's `/metrics` endpoint serves every registered limit as
 `tddy_limit_{capacity,depth,high_water,rejected_total,dropped_total}{limit=…}`, and the metrics store
-(n8) samples the same registry. The crate also carries the shared `Backoff` policy (exponential, capped,
+(n7) samples the same registry. The crate also carries the shared `Backoff` policy (exponential, capped,
 optionally budgeted) that later nodes use instead of their own copies. The QueryBranch blocking lane
 (4 permits, 6.2k refusals in the 2026-12-04 Desktop log) is the first adopter.
 
