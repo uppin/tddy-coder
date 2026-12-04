@@ -16,6 +16,10 @@ import { nodeChildSession, nodeChildSessionByIdentity } from "./nodeChildSession
 import { resolveRepointTarget, startBlockers } from "./startBlockers";
 import type { StackChildSession } from "./workItemSessions";
 import type { WorkItem } from "./workQueue";
+import { groupedRows } from "./groupedRows";
+import { WorkItemGroupRow } from "./WorkItemGroupRow";
+import { useWorkItemLinks } from "./workItemLinks";
+import type { GroupExpansion } from "./useGroupExpansion";
 
 export interface WorkItemListProps {
   nodes: WorkItem[];
@@ -95,6 +99,11 @@ export interface WorkItemListProps {
   /** The activity indicator for an attached session (the drawer's dot); absent: a plain session icon. */
   renderSessionIndicator?: (sessionId: string) => React.ReactNode;
   /**
+   * The groups the viewer has expanded, owned by the view (`#pr-groups` 2/5) — the same state that
+   * decides which members' branches are polled. Absent: every group renders collapsed.
+   */
+  groupExpansion?: GroupExpansion;
+  /**
    * Set an item's explicit lifecycle status (a `blocked` one carries its reason), or clear it with
    * kind `derived`. Absent: the rows offer no status menu.
    */
@@ -129,6 +138,7 @@ export function WorkItemList({
   branchQueries = [],
   connectors = [],
   onMove,
+  groupExpansion,
   renderSessionIndicator,
   onSetStatus,
 }: WorkItemListProps) {
@@ -144,10 +154,16 @@ export function WorkItemList({
   // `workItem` is gated on.
   const plannedNames = plannedNameBranches(branchQueries);
   const nodeById = new Map(nodes.map((n) => [n.itemId, n]));
+  const links = useWorkItemLinks();
   const [inner, setInner] = useState<HTMLDivElement | null>(null);
+  // Groups fold their members out of the top level (`#pr-groups` 2/5): the top rows are the plain
+  // items and the groups in reading order, and each group's members come back as its sections when
+  // it is expanded. Drag, reorder and connectors work on the top rows — a group moves as one.
+  const folded = groupedRows(shown);
+  const topRows = folded.top;
   const { drag, start: startDrag } = useItemDrag(
     inner,
-    shown.map((n) => n.itemId),
+    topRows.map((n) => n.itemId),
     (itemId, delta) => onMove?.(itemId, delta),
   );
   // A task on a line (either end of a line edge) belongs to its PR stack, as does one with a branch
@@ -167,6 +183,128 @@ export function WorkItemList({
       }
       return next;
     });
+  };
+
+  // One full row, shared by the top level and a group's expanded sections (`#pr-groups` 2/5). A
+  // member keeps every action its row offers, but the group owns its members' order — so a member
+  // row cannot be moved or dragged, and its handle says why.
+  const renderWorkItemRow = (node: WorkItem, movable: boolean, index: number, rowCount: number) => {
+    // In progress when a live session owns the node's branch.
+    const owner = resolveNodeSession(node, sessions);
+    const inProgress = Boolean(owner?.isActive);
+    const resolution = node.branch ? branchResolutionByBranch[node.branch] : undefined;
+    // The child working this node anywhere in the fleet — the row's only cross-host signal.
+    const childSession = nodeChildSession(node, childSessions, orchestratorSessionId);
+    // The same join without its branch-ownership leg. Only a session that claims *this node* —
+    // by node id, or by being the child the plan records — proves the node's own child still
+    // exists, and that is the only evidence allowed to override the orphan verdict (D40). A
+    // session that merely owns the branch now is a different session, and reading it as proof
+    // would hide the exact D7 orphan the recovery CTA exists for.
+    const identityChildSession = nodeChildSessionByIdentity(
+      node,
+      childSessions,
+      orchestratorSessionId,
+    );
+    // A node that owns no branch is polled on its planned name, and **only** that resolution's
+    // `pr` leg is read (D41): it is the one host-independent leg, and every other leg of it
+    // describes a ref that does not exist. Taking the leg here rather than the whole resolution
+    // is what keeps a planned name out of base resolution, the blockers and the branch line.
+    //
+    // Gated on the query's own kind, never on "this node has a suggestion and no branch": one
+    // name is polled once and an owned branch wins it, so a suggestion colliding with a branch
+    // another node created resolves to *that* node's ref — and its PR.
+    const plannedName = node.branchSuggestion ?? "";
+    const workItem = plannedNames.has(plannedName)
+      ? branchResolutionByBranch[plannedName]?.pr
+      : undefined;
+    // Every reason this node cannot be started right now — see `startBlockers` for the rules.
+    const blockers = startBlockers(node, nodes, branchResolutionByBranch);
+    // Repoint is offered for the original merged-predecessor case *and* whenever the base
+    // cannot be resolved right now for a cause the operator can act on (D17). The plan's own
+    // `pr_status` is written by the orchestrator agent and is stale in exactly the dead-end
+    // case — a merged predecessor whose branch was deleted — so gating on it alone left that
+    // node unrecoverable.
+    //
+    // `parent-has-no-branch` is not one of those causes: it is the normal waiting state of a
+    // planned child, and repointing it would drop its real parent (D17 amendment) — so it
+    // alone never makes a node repointable.
+    const canRepoint =
+      blockers.some((blocker) => blocker.kind !== "parent-has-no-branch") ||
+      node.parents.some((parentId) => nodeById.get(parentId)?.prStatus?.phase === "merged");
+
+    // The base branch as the row states it. `resolveWorkItemBase` distinguishes the three cases a
+    // plain name cannot: a concrete ancestor ref, the project default (a root or an all-merged
+    // chain), and a chain whose ancestors own no ref at all — which is named in words rather
+    // than with the blocked ancestor's *planned* branch, since that branch does not exist and
+    // would read as a base the child could be created from.
+    const base = resolveWorkItemBase(node, nodes);
+    const baseBranchLabel =
+      base.kind === "ancestor-branch"
+        ? base.branch
+        : base.kind === "default-branch"
+          ? // Empty for a legacy project with no stored `main_branch_ref` (D20).
+            defaultBranch || "default branch"
+          : "no predecessor branch yet";
+
+    return (
+      <WorkItemRow
+        key={node.itemId}
+        node={node}
+        onStartSession={onStartSession}
+        starting={startingNodeId === node.itemId}
+        inProgress={inProgress}
+        resolution={resolution}
+        canRepoint={canRepoint}
+        onRepoint={onRepoint}
+        repointTarget={resolveRepointTarget(
+          node,
+          nodes,
+          branchResolutionByBranch,
+          defaultBranch,
+        )}
+        repointError={repointErrorByNodeId[node.itemId]}
+        branchMutating={branchMutatingNodeIds.has(node.itemId)}
+        // The ends of the *rendered* order, which is the order the operator is looking at —
+        // the persisted positions themselves may be sparse or start anywhere.
+        canMoveUp={movable && index > 0}
+        canMoveDown={movable && index < rowCount - 1}
+        onReorder={onReorder}
+        reorderError={reorderErrorByNodeId[node.itemId]}
+        reordering={reorderingNodeIds.has(node.itemId)}
+        onSyncFromBase={onSyncFromBase}
+        syncError={syncErrorByNodeId[node.itemId]}
+        statusError={statusErrorByNodeId[node.itemId]}
+        blockers={blockers}
+        baseBranchLabel={baseBranchLabel}
+        expanded={expandedNodeIds.has(node.itemId)}
+        onToggleExpanded={toggleExpanded}
+        parentTitles={parentTitles(node, nodes)}
+        // A resolved child is a session the caller knows by construction, and it is the only
+        // one of the two that can name a session on another host — so it takes precedence.
+        // `boundChildSession` stays the fallback, keeping D23's ordering for a node no
+        // participant claims.
+        boundSessionId={
+          childSession?.sessionId || boundChildSession(node, resolution, sessions)
+        }
+        onOpenSession={onOpenSession}
+        workItem={workItem}
+        onSetStatus={onSetStatus}
+        childSession={childSession}
+        identityChildSession={identityChildSession}
+        sessionIndicator={(() => {
+          const sessionId = childSession?.sessionId || boundChildSession(node, resolution, sessions) || node.sessionId;
+          return sessionId ? renderSessionIndicator?.(sessionId) : undefined;
+        })()}
+        dragHandle={
+          <WorkItemDragHandle
+            itemId={node.itemId}
+            bound={!movable || isBound(node) || !onMove}
+            dragging={drag?.itemId === node.itemId}
+            onPointerDown={movable ? startDrag(node.itemId) : undefined}
+          />
+        }
+      />
+    );
   };
 
   return (
@@ -191,124 +329,23 @@ export function WorkItemList({
       {ordered.length === 0 ? (
         <p className="text-sm text-muted-foreground">No planned PRs yet.</p>
       ) : (
-        shown.map((node, index) => {
-          // In progress when a live session owns the node's branch.
-          const owner = resolveNodeSession(node, sessions);
-          const inProgress = Boolean(owner?.isActive);
-          const resolution = node.branch ? branchResolutionByBranch[node.branch] : undefined;
-          // The child working this node anywhere in the fleet — the row's only cross-host signal.
-          const childSession = nodeChildSession(node, childSessions, orchestratorSessionId);
-          // The same join without its branch-ownership leg. Only a session that claims *this node* —
-          // by node id, or by being the child the plan records — proves the node's own child still
-          // exists, and that is the only evidence allowed to override the orphan verdict (D40). A
-          // session that merely owns the branch now is a different session, and reading it as proof
-          // would hide the exact D7 orphan the recovery CTA exists for.
-          const identityChildSession = nodeChildSessionByIdentity(
-            node,
-            childSessions,
-            orchestratorSessionId,
-          );
-          // A node that owns no branch is polled on its planned name, and **only** that resolution's
-          // `pr` leg is read (D41): it is the one host-independent leg, and every other leg of it
-          // describes a ref that does not exist. Taking the leg here rather than the whole resolution
-          // is what keeps a planned name out of base resolution, the blockers and the branch line.
-          //
-          // Gated on the query's own kind, never on "this node has a suggestion and no branch": one
-          // name is polled once and an owned branch wins it, so a suggestion colliding with a branch
-          // another node created resolves to *that* node's ref — and its PR.
-          const plannedName = node.branchSuggestion ?? "";
-          const workItem = plannedNames.has(plannedName)
-            ? branchResolutionByBranch[plannedName]?.pr
-            : undefined;
-          // Every reason this node cannot be started right now — see `startBlockers` for the rules.
-          const blockers = startBlockers(node, nodes, branchResolutionByBranch);
-          // Repoint is offered for the original merged-predecessor case *and* whenever the base
-          // cannot be resolved right now for a cause the operator can act on (D17). The plan's own
-          // `pr_status` is written by the orchestrator agent and is stale in exactly the dead-end
-          // case — a merged predecessor whose branch was deleted — so gating on it alone left that
-          // node unrecoverable.
-          //
-          // `parent-has-no-branch` is not one of those causes: it is the normal waiting state of a
-          // planned child, and repointing it would drop its real parent (D17 amendment) — so it
-          // alone never makes a node repointable.
-          const canRepoint =
-            blockers.some((blocker) => blocker.kind !== "parent-has-no-branch") ||
-            node.parents.some((parentId) => nodeById.get(parentId)?.prStatus?.phase === "merged");
-
-          // The base branch as the row states it. `resolveWorkItemBase` distinguishes the three cases a
-          // plain name cannot: a concrete ancestor ref, the project default (a root or an all-merged
-          // chain), and a chain whose ancestors own no ref at all — which is named in words rather
-          // than with the blocked ancestor's *planned* branch, since that branch does not exist and
-          // would read as a base the child could be created from.
-          const base = resolveWorkItemBase(node, nodes);
-          const baseBranchLabel =
-            base.kind === "ancestor-branch"
-              ? base.branch
-              : base.kind === "default-branch"
-                ? // Empty for a legacy project with no stored `main_branch_ref` (D20).
-                  defaultBranch || "default branch"
-                : "no predecessor branch yet";
-
-          return (
-            <WorkItemRow
+        topRows.map((node, index) =>
+          node.group ? (
+            <WorkItemGroupRow
               key={node.itemId}
-              node={node}
-              onStartSession={onStartSession}
-              starting={startingNodeId === node.itemId}
-              inProgress={inProgress}
-              resolution={resolution}
-              canRepoint={canRepoint}
-              onRepoint={onRepoint}
-              repointTarget={resolveRepointTarget(
-                node,
-                nodes,
-                branchResolutionByBranch,
-                defaultBranch,
-              )}
-              repointError={repointErrorByNodeId[node.itemId]}
-              branchMutating={branchMutatingNodeIds.has(node.itemId)}
-              // The ends of the *rendered* order, which is the order the operator is looking at —
-              // the persisted positions themselves may be sparse or start anywhere.
-              canMoveUp={index > 0}
-              canMoveDown={index < shown.length - 1}
-              onReorder={onReorder}
-              reorderError={reorderErrorByNodeId[node.itemId]}
-              reordering={reorderingNodeIds.has(node.itemId)}
-              onSyncFromBase={onSyncFromBase}
-              syncError={syncErrorByNodeId[node.itemId]}
-              statusError={statusErrorByNodeId[node.itemId]}
-              blockers={blockers}
-              baseBranchLabel={baseBranchLabel}
-              expanded={expandedNodeIds.has(node.itemId)}
-              onToggleExpanded={toggleExpanded}
-              parentTitles={parentTitles(node, nodes)}
-              // A resolved child is a session the caller knows by construction, and it is the only
-              // one of the two that can name a session on another host — so it takes precedence.
-              // `boundChildSession` stays the fallback, keeping D23's ordering for a node no
-              // participant claims.
-              boundSessionId={
-                childSession?.sessionId || boundChildSession(node, resolution, sessions)
-              }
-              onOpenSession={onOpenSession}
-              workItem={workItem}
-              onSetStatus={onSetStatus}
-              childSession={childSession}
-              identityChildSession={identityChildSession}
-              sessionIndicator={(() => {
-                const sessionId = childSession?.sessionId || boundChildSession(node, resolution, sessions) || node.sessionId;
-                return sessionId ? renderSessionIndicator?.(sessionId) : undefined;
-              })()}
-              dragHandle={
-                <WorkItemDragHandle
-                  itemId={node.itemId}
-                  bound={isBound(node) || !onMove}
-                  dragging={drag?.itemId === node.itemId}
-                  onPointerDown={startDrag(node.itemId)}
-                />
-              }
+              group={node}
+              rollup={links?.rollupByItemId?.[node.itemId]}
+              sections={folded.sectionsByGroupId.get(node.itemId) ?? []}
+              expanded={groupExpansion?.isExpanded(node.itemId) ?? false}
+              onToggleExpanded={groupExpansion ? groupExpansion.toggle : () => undefined}
+              // A member is the same full row the top level renders, minus the movement controls —
+              // the group owns its members' order.
+              renderMember={(member) => renderWorkItemRow(member, false, index, topRows.length)}
             />
-          );
-        })
+          ) : (
+            renderWorkItemRow(node, true, index, topRows.length)
+          ),
+        )
       )}
       {drag && (
         <div
@@ -321,7 +358,11 @@ export function WorkItemList({
         <WorkItemConnectors
           container={inner}
           edges={connectors}
-          layoutKey={ordered.map((n) => n.itemId).join(",") + [...expandedNodeIds].join(",")}
+          layoutKey={
+            topRows.map((n) => n.itemId).join(",") +
+            [...expandedNodeIds].join(",") +
+            (groupExpansion ? [...groupExpansion.expandedGroupIds].sort().join(",") : "")
+          }
         />
       )}
     </div>

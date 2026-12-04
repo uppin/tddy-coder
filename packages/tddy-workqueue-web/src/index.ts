@@ -25,6 +25,7 @@ export type { WorkItem, WorkItemGroup, GroupStack } from "./workQueue";
 export { WorkItemGroupRow, type WorkItemGroupRowProps } from "./WorkItemGroupRow";
 export { groupedRows, type GroupSection, type GroupedRows } from "./groupedRows";
 export { groupRollupView, type GroupRollupViewModel } from "./groupRollup";
+export { useGroupExpansion, groupExpansionStorageKey, type GroupExpansion } from "./useGroupExpansion";
 export { revisionOf, supersedes } from "./queueRevision";
 export { WorkItemPrBadge, type PrBadgeSource } from "./WorkItemPrBadge";
 export {

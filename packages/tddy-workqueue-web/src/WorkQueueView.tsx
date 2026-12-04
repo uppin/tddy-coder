@@ -28,6 +28,7 @@ import { WorkItemCommitCountsContext, useWorkQueueCommitCounts } from "./workIte
 import { WorkItemWorktreeDiskContext, useWorkQueueWorktreeDisk, type ItemWorktreeDisk } from "./workItemWorktreeDisk";
 import { WorkItemLinksContext } from "./workItemLinks";
 import { useWorkItemLinksState } from "./useWorkItemLinksState";
+import { useGroupExpansion } from "./useGroupExpansion";
 import { useWorkQueueMutations } from "./useWorkQueueMutations";
 
 /** The fields of a `work_queue.WorkQueueAddress` the view is opened on. */
@@ -156,9 +157,20 @@ export function WorkQueueView(props: WorkQueueViewProps): React.ReactElement {
     () => (activeLabel ? nodes.filter((node) => node.labels.includes(activeLabel)) : nodes),
     [nodes, activeLabel],
   );
+  // The groups the viewer has expanded, remembered per queue in browser storage (`#pr-groups` 2/5).
+  // Decides both which member rows are rendered (through the list) and which members' branches are
+  // polled (below): a collapsed group costs no `QueryBranch` calls.
+  const groupExpansion = useGroupExpansion(address.queueId);
+  const branchQueryNodes = useMemo(
+    () =>
+      nodes.filter(
+        (node) => !node.memberOf || groupExpansion.expandedGroupIds.has(node.memberOf),
+      ),
+    [nodes, groupExpansion.expandedGroupIds],
+  );
   const branchQueries = useMemo(
-    () => buildBranchQueries(nodes, defaultBranch),
-    [nodes, defaultBranch],
+    () => buildBranchQueries(branchQueryNodes, defaultBranch),
+    [branchQueryNodes, defaultBranch],
   );
   const { resolutionByBranch: branchResolutionByBranch, setResolution } = useQueryBranch(
     workQueueClient,
@@ -333,6 +345,7 @@ export function WorkQueueView(props: WorkQueueViewProps): React.ReactElement {
         orchestratorSessionId={createdBySessionId}
         branchQueries={branchQueries}
         connectors={connectors}
+        groupExpansion={groupExpansion}
         renderSessionIndicator={renderSessionIndicator}
         onMove={labelFilter ? undefined : mutations.onMove}
       />

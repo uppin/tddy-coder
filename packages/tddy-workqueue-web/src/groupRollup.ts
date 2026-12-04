@@ -21,7 +21,21 @@ export interface GroupRollupViewModel {
 
 /** The row's view model of the stream's `GroupRollupView`. */
 export function groupRollupView(view: GroupRollupView): GroupRollupViewModel {
-  void view;
-  // TODO(group-rows): implement
-  throw new Error("groupRollupView is not implemented (#pr-groups 2/5)");
+  return {
+    phase: view.phase as GroupPhase,
+    memberCount: view.memberCount,
+    merged: view.merged,
+    open: view.open,
+    planned: view.planned,
+    closed: view.closed,
+    checks: {
+      running: view.checksRunning,
+      failed: view.checksFailed,
+      succeeded: view.checksSucceeded,
+    },
+    attention: view.attention.map((entry) => ({
+      itemId: entry.itemId,
+      reason: entry.reason as GroupAttentionReason,
+    })),
+  };
 }

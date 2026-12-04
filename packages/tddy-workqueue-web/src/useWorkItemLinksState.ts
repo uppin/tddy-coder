@@ -3,6 +3,7 @@ import type { Client } from "@connectrpc/connect";
 import type { SessionEntry } from "tddy-client-web/gen/session_pb";
 import type { WorkQueueService, WorkQueueAddress } from "tddy-client-web/gen/work_queue_pb";
 import type { ItemChecks, LinkableSession, WorkItemLinks } from "./workItemLinks";
+import { groupRollupView, type GroupRollupViewModel } from "./groupRollup";
 import type { ItemChainHealth } from "./WorkItemChainHealth";
 import { toScheduleViewModel, type ScheduleViewModel } from "./SchedulesPanel";
 
@@ -56,6 +57,7 @@ export function useWorkItemLinksState({
 }: UseWorkItemLinksStateArgs): WorkItemLinks | null {
   const [errorByItemId, setErrorByItemId] = useState<Record<string, string>>({});
   const [checksByItemId, setChecksByItemId] = useState<Readonly<Record<string, ItemChecks>>>({});
+  const [rollupByItemId, setRollupByItemId] = useState<Readonly<Record<string, GroupRollupViewModel>>>({});
 
   useEffect(() => {
     if (!statusClient?.streamWorkQueueStatus) return;
@@ -67,8 +69,12 @@ export function useWorkItemLinksState({
           { signal: abort.signal },
         )) {
           const next: Record<string, ItemChecks> = {};
+          const rollups: Record<string, GroupRollupViewModel> = {};
           const health = new Map<string, ItemChainHealth>();
           for (const item of view.items) {
+            if (item.group) {
+              rollups[item.itemId] = groupRollupView(item.group);
+            }
             if (item.line) {
               health.set(item.itemId, {
                 leaks: item.leaks.map((leak) => ({ sha: leak.sha, ancestor: leak.ancestor })),
@@ -88,6 +94,7 @@ export function useWorkItemLinksState({
             }
           }
           setChecksByItemId(next);
+          setRollupByItemId(rollups);
           onChainHealth?.(health);
           onSchedules?.(view.schedules.map(toScheduleViewModel));
           onWaveCount?.(view.items.reduce((most, item) => Math.max(most, item.wave), 0));
@@ -121,6 +128,7 @@ export function useWorkItemLinksState({
       }),
     ),
     checksByItemId,
+    rollupByItemId,
     errorByItemId,
     onAssignPr: (itemId, pullNumber) =>
       void runLinkCall(itemId, () =>

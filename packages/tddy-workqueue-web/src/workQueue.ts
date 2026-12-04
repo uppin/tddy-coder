@@ -121,8 +121,21 @@ interface WireStackNode {
   labels?: string[];
   badges?: WorkItemBadge[];
   files?: { basename: string; size_bytes: number }[];
+  /** A group's members as the wire carries them — both legs optional. */
   group?: { stacks?: { number?: number | null; members?: string[] }[]; free?: string[] } | null;
   member_of?: string | null;
+}
+
+/** Normalize a wire node's `group` into a `WorkItemGroup`, `null` when the node is not a group. */
+function readGroup(wire: WireStackNode["group"]): WorkItemGroup | null {
+  if (!wire) return null;
+  return {
+    stacks: (wire.stacks ?? []).map((stack) => ({
+      number: stack.number ?? null,
+      members: stack.members ?? [],
+    })),
+    free: wire.free ?? [],
+  };
 }
 
 interface WireStack {
@@ -165,9 +178,8 @@ export function parseWorkQueue(workQueueJson: string | undefined | null): Stack 
       basename: file.basename,
       sizeBytes: file.size_bytes,
     })),
-    // TODO(group-rows): implement — read `group` and `member_of` off the wire node.
-    group: null,
-    memberOf: null,
+    group: readGroup(n.group),
+    memberOf: n.member_of ?? null,
   }));
   return { version: parsed.version ?? 0, nodes };
 }
