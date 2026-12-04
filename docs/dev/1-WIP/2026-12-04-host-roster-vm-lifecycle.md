@@ -5,6 +5,7 @@
 **Type**: Feature
 **Complexity**: 4 — more than one crate (tddy-vm, tddy-host-service, tddy-service enum value), process state reconciled from disk, a spawned-process seam (qemu via the existing `Vm` backend)
 **Streak**: `#host-roster` 6/10 — `feature/host-roster/vm-lifecycle`
+**PR**: [#1125](https://github.com/uppin/tddy-coder/pull/1125) (draft)
 
 ## Initial Discovery
 
@@ -37,9 +38,10 @@ makes the VM's state survive a daemon restart.
 
 ## Responsibility
 
-- `tddy_vm::registry` — `VmRunRecord { pid, monitor_socket, ssh_host_port, login }` written on boot,
-  removed on stop; `VmManager::reconcile_run_records()` at load (pid alive → `Running` with the
-  restored `RunningVm`; else `Stopped`, record removed); a `ProcessProbe` seam for "is this pid alive".
+- `tddy_vm::run_record` — `VmRunRecord { pid, monitor_socket, ssh_host_port }` (`run.json`, written on boot,
+  removed on stop; the login comes from the manifest), `RUN_RECORD_FILE`, `ProcessProbe` + `OsProcessProbe`,
+  `VmManager::{reconcile_run_records(probe) -> restored count, run_record(name)}` (pid alive → `Running` with
+  the restored `RunningVm`; else `Stopped`, record removed).
 - `tddy_vm::host_lifecycle` — `VmHostLifecycle` (implements n3's `HostLifecycle`), `VmLifecycleKind`
   (implements n3's kind-provider), `vm_host_id(parent, name)`, `VM_HOST_SEGMENT = "vm"`.
 - `tddy_vm::derived` — `VmDerivedHosts` (a `DerivedHostSource` listing library VMs; usable while
@@ -129,6 +131,7 @@ manifest.
   `tddy-task` is already a dependency — no cycle: host-service does not depend on tddy-vm).
 - **tddy-host-service**: `derived_hosts.rs` `kind_segment` for `Vm`.
 - **tddy-service**: `host.proto` enum value.
+- **tddy-client-web** / **tddy-rust-typescript-tests**: regenerated `host_pb.ts`.
 - **tddy-daemon**: register `VmLifecycleKind` + `VmDerivedHosts`; call `reconcile_run_records` at mount.
 
 ## Implementation Milestones
@@ -147,7 +150,8 @@ a real `TaskRegistry`. No real qemu.
 
 **tddy-vm** — `packages/tddy-vm/tests/vm_host_lifecycle_acceptance.rs`
 - `starting_a_vm_host_returns_a_task_whose_log_shows_boot_progress_and_ends_completed`
-- `a_failed_boot_fails_the_task_with_the_qemu_log_tail`
+- `a_failed_boot_fails_the_task_with_the_boot_error` (and the error on stderr; the qemu stderr log tail is
+  green's addition over the real `QemuVm`)
 - `stopping_a_vm_host_returns_a_task_that_ends_when_its_process_is_gone`
 - `a_vm_host_advertises_start_and_stop_and_refuses_every_schedule_operation`
 
@@ -161,6 +165,9 @@ a real `TaskRegistry`. No real qemu.
 ## Technical Debt & Production Readiness
 
 _(populated during development)_
+
+**Red-step baseline (2026-12-04):** `./dev cargo clippy -p tddy-vm -p tddy-host-service --all-targets --no-deps -- -D warnings`
+clean. Red: 7 acceptance tests at `TODO(vm-lifecycle)` (`vm_host_id`, `reconcile_run_records`, `VmDerivedHosts::list`).
 
 ## Decisions & Trade-offs
 
@@ -188,10 +195,10 @@ _(populated during development)_
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` for items this change touches (Step 2b)
 - [x] Create/update PRD documentation
 - [x] Create changeset (this document)
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
-- [ ] USER REVIEW — acceptance tests
-- [ ] TDD Red — write failing unit/integration tests
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
+- [x] USER REVIEW — acceptance tests
+- [x] TDD Red — write failing unit/integration tests
 - [ ] TDD Green — implement with quality code
 - [ ] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete

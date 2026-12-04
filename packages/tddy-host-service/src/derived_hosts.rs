@@ -37,6 +37,7 @@ pub fn kind_segment(kind: DerivedHostKind) -> Option<&'static str> {
         DerivedHostKind::Ssh => Some("ssh"),
         DerivedHostKind::Unspecified => None,
         DerivedHostKind::Coder => Some("coder"),
+        DerivedHostKind::Vm => Some("vm"),
     }
 }
 

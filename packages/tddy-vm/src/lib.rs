@@ -1,10 +1,13 @@
 pub mod build;
 pub mod cloud_init;
+pub mod derived;
+pub mod host_lifecycle;
 pub mod image_import;
 pub mod library;
 pub mod mock;
 pub mod qemu;
 pub mod registry;
+pub mod run_record;
 pub mod serial_shell;
 pub mod service;
 pub mod tddy_host;
@@ -32,6 +35,7 @@ pub use qemu::{
     QemuVmArgs,
 };
 pub use registry::{VmManager, VmSpec, VmState};
+pub use run_record::{OsProcessProbe, ProcessProbe, VmRunRecord, RUN_RECORD_FILE};
 pub use service::{SessionUserResolver, VmServiceImpl};
 pub use vm::{
     ForwardHandle, PortForward, RunningVm, UefiFirmware, VerifyResult, Vm, VmAccel, VmArch,

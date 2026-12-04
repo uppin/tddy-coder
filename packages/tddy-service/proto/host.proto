@@ -492,6 +492,8 @@ enum DerivedHostKind {
   // A workspace of one of the caller's Coder accounts, reached through the `coder` CLI on the
   // parent daemon.
   DERIVED_HOST_KIND_CODER = 2;
+  // A VM of the parent daemon's VM library (#host-roster 6/10); start and stop only.
+  DERIVED_HOST_KIND_VM = 3;
 }
 
 // A machine a daemon reaches through a remote shell, offered wherever a host is chosen. It has no
