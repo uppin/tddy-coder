@@ -40,6 +40,8 @@ pub struct ActivityTail {
     log: PathBuf,
     /// Where the next read starts: the end of the last complete row read.
     offset: u64,
+    /// The calls coalesced from everything read so far, oldest first.
+    calls: Vec<AgentActivityRecord>,
 }
 
 impl ActivityTail {
@@ -49,6 +51,7 @@ impl ActivityTail {
         Self {
             log: session_dir.join(tddy_core::agent_activity::AGENT_ACTIVITY_FILENAME),
             offset: 0,
+            calls: Vec::new(),
         }
     }
 
@@ -104,5 +107,28 @@ impl ActivityTail {
             .into_iter()
             .filter_map(|call_id| by_call.remove(&call_id))
             .collect())
+    }
+
+    /// Every call read so far, coalesced: a newer row supersedes its call's stored row in place,
+    /// a new call is appended, and the oldest calls fall off past
+    /// [`tddy_core::agent_activity::AGENT_ACTIVITY_READ_CAP`].
+    pub fn read_coalesced(&mut self, fs: &dyn tddy_fs::Fs) -> io::Result<Vec<AgentActivityRecord>> {
+        let batch = self.read_new(fs)?;
+        for record in batch {
+            match self.calls.iter_mut().find(|r| r.call_id == record.call_id) {
+                Some(existing) => {
+                    *existing = tddy_core::agent_activity::superseded(existing, record);
+                }
+                None => self.calls.push(record),
+            }
+        }
+        let excess = self
+            .calls
+            .len()
+            .saturating_sub(tddy_core::agent_activity::AGENT_ACTIVITY_READ_CAP);
+        if excess > 0 {
+            self.calls.drain(..excess);
+        }
+        Ok(self.calls.clone())
     }
 }

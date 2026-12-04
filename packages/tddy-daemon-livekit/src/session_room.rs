@@ -19,7 +19,7 @@ use log::warn;
 use prost::Message as _;
 use tddy_core::agent_activity::{AgentActivityRecord, STATUS_RUNNING};
 
-use crate::session_activity_feed::ActivityTail;
+use crate::session_activity_feed::{activity_frame, ActivityTail};
 use tddy_livekit::{
     BroadcastPublisher, JoinedParticipant, LiveKitParticipant, RoomMetadataClient, RpcService,
     TokenGenerator,
@@ -1506,10 +1506,7 @@ impl SessionRoomRegistry {
                 activity: Arc::clone(&activity),
                 deltas: Arc::clone(&deltas),
                 broadcast_rows: BroadcastActivityRows::default(),
-                activity_tail: Arc::new(Mutex::new((
-                    ActivityTail::of_session(hosting.session_dir),
-                    Vec::new(),
-                ))),
+                activity_tail: Arc::new(Mutex::new(ActivityTail::of_session(hosting.session_dir))),
                 wip_ref_released: Arc::clone(&wip_ref_released),
                 interval: hosting.config.session_room_poll_interval(),
                 previous: measured.snapshot,
@@ -2177,10 +2174,9 @@ struct SessionRoomPoll {
     /// The rows of the activity log this loop has already broadcast. Held by the loop rather than by
     /// the room, because it is the loop's own place in a log nothing else reads.
     broadcast_rows: BroadcastActivityRows,
-    /// The incremental tail of this session's activity log and the calls coalesced from it so
-    /// far, capped at [`tddy_core::agent_activity::AGENT_ACTIVITY_READ_CAP`]. Behind a mutex
-    /// because [`Self::read_activity_log`] takes `&self` and runs the tail on the blocking pool.
-    activity_tail: Arc<Mutex<(ActivityTail, Vec<AgentActivityRecord>)>>,
+    /// The incremental tail of this session's activity log. Behind a mutex because
+    /// [`Self::read_activity_log`] takes `&self` and runs the tail on the blocking pool.
+    activity_tail: Arc<Mutex<ActivityTail>>,
     /// See [`WipRefRelease`]: held across this loop's publish so a tick cannot outlive the close
     /// that released its ref.
     wip_ref_released: WipRefRelease,
@@ -2536,52 +2532,22 @@ impl SessionRoomPoll {
         Some(recorded_seq)
     }
 
-    /// Put the calls the agent has made since the last tick into the room, each attributed to the
-    /// delta that covers it (AC4, AC5).
+    /// The session's coalesced calls as of now via [`ActivityTail::read_coalesced`], or `None`
+    /// when its log could not be read.
     ///
-    /// The log is the source, rather than the writer telling the room directly, for two reasons.
-    /// It is the one place every session type's calls meet — the daemon writes it for claude-cli
-    /// and sandbox sessions, the coder participant for tool and cursor-cli ones — so tailing it
-    /// makes this loop the single broadcaster instead of one per writer. And it is the only
-    /// ordering in which a record can name a delta that exists: a writer broadcasting as it records
-    /// publishes before the tick that measured the call has run, and a client looking that delta up
-    /// is told the call is unknown.
-    ///
-    /// A log that cannot be read costs this tick its attribution and nothing more — never an empty
-    /// reading, which would mark every call it holds as broadcast and lose them all silently.
-    ///
-    /// The session's coalesced activity calls as of now, or `None` when the tail could not be
-    /// read — in which case this tick attributes nothing and the next one retries from the same
-    /// offset, so nothing is lost and previously coalesced calls are kept.
-    ///
-    /// Each tick reads only what was appended since the last one through [`ActivityTail`], merging
-    /// it into the stored calls with the `superseded` rule and capping them at
-    /// [`tddy_core::agent_activity::AGENT_ACTIVITY_READ_CAP`].
-    ///
-    /// Called before the measurement, not after: see the note at the call site.
+    /// The log is the source because it is where every session type's calls meet and the only
+    /// ordering in which a record can name a delta that exists. A failed read attributes nothing
+    /// this tick — never an empty reading — and the next tick retries from the same offset.
+    /// Called before the measurement: see the note at the call site.
     async fn read_activity_log(&self) -> Option<Vec<AgentActivityRecord>> {
         // Blocking file I/O, on the blocking pool for the same reason the tick's git work is: this
         // runs on the runtime that serves every room's RPC.
         let activity_tail = Arc::clone(&self.activity_tail);
         match tokio::task::spawn_blocking(move || {
-            let mut guard = activity_tail.lock().unwrap_or_else(|e| e.into_inner());
-            let (tail, coalesced) = &mut *guard;
-            let batch = tail.read_new(&tddy_fs::DiskFs)?;
-            for record in batch {
-                match coalesced.iter_mut().find(|r| r.call_id == record.call_id) {
-                    Some(existing) => {
-                        *existing = tddy_core::agent_activity::superseded(existing, record);
-                    }
-                    None => coalesced.push(record),
-                }
-            }
-            let excess = coalesced
-                .len()
-                .saturating_sub(tddy_core::agent_activity::AGENT_ACTIVITY_READ_CAP);
-            if excess > 0 {
-                coalesced.drain(..excess);
-            }
-            Ok::<_, std::io::Error>(coalesced.clone())
+            activity_tail
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .read_coalesced(&tddy_fs::DiskFs)
         })
         .await
         {
@@ -2647,10 +2613,8 @@ impl SessionRoomPoll {
             // hold its change. A lost broadcast is a gap the client's own `seq` de-duplication
             // already describes; a re-attributed call is a wrong answer.
             self.broadcast_rows.mark_broadcast(&record);
-            let frame = crate::session_activity_feed::activity_frame(
-                record,
-                tddy_livekit::broadcast::MAX_BROADCAST_PAYLOAD_BYTES,
-            );
+            let frame =
+                activity_frame(record, tddy_livekit::broadcast::MAX_BROADCAST_PAYLOAD_BYTES);
             if let Err(e) = self.activity.publish(&frame).await {
                 warn!(
                     "session_room: {} could not broadcast an activity record: {e}",
