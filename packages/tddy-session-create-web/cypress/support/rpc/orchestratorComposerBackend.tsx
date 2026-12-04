@@ -1,14 +1,12 @@
 /**
- * The world an orchestrator composer (`#orchestrators` 8/11) is mounted in: two hosts in the common
- * room, both answering from one in-memory backend that serves Claude (which declares
+ * The world the project-settings pane is validated in (n34 repointed it here): two hosts in the
+ * common room, both answering from one in-memory backend that serves Claude (which declares
  * `project_home_main` and effort levels) and Cursor (which does neither), a usable provider account,
  * and `StartSession`.
  */
 
-import React from "react";
 import { create } from "@bufbuild/protobuf";
 import { anInMemoryRpcBackend, type InMemoryRpcBackend } from "tddy-connectrpc-testkit";
-import { aClientsPortDouble } from "tddy-client-web/testkit";
 import type { DaemonHost } from "tddy-client-web";
 import {
   AccountsService,
@@ -26,7 +24,6 @@ import {
 } from "tddy-client-web/gen/catalog_pb";
 import { ListProjectsResponseSchema, ProjectService, type ProjectEntry } from "tddy-client-web/gen/project_pb";
 import { ListSessionsResponseSchema, SessionService, StartSessionResponseSchema } from "tddy-client-web/gen/session_pb";
-import { OrchestratorComposer } from "../../../src/OrchestratorComposer";
 import { servedAgentWire, withDeclaredSessionTypes } from "../servedAgents";
 
 export const COMPOSER_PROJECT = "proj-beta";
@@ -37,9 +34,6 @@ export const COMPOSER_HOSTS: DaemonHost[] = [
   { instanceId: HOST_B, label: "server-2" },
 ];
 export const STARTED_ORCHESTRATOR = "orchestrator-1";
-
-/** The height of the detail pane the composer is mounted in. */
-export const PANE_HEIGHT = 760;
 
 /**
  * `projectRow` adds fields to {@link COMPOSER_PROJECT}'s `ListProjects` row on {@link HOST_A} — its
@@ -100,20 +94,4 @@ export function aDaemonServingAnOrchestratorAgent(
     .onUnary(SessionService.method.startSession, () =>
       create(StartSessionResponseSchema, { sessionId: STARTED_ORCHESTRATOR }),
     );
-}
-
-/** Mounts the composer for {@link COMPOSER_PROJECT} on {@link HOST_A}, in a pane {@link PANE_HEIGHT} tall. */
-export function mountTheComposer(backend: InMemoryRpcBackend, onStarted: (sessionId: string) => void = cy.stub()) {
-  cy.mountWithClients(
-    <div style={{ height: PANE_HEIGHT, display: "flex", flexDirection: "column" }}>
-      <OrchestratorComposer
-        projectId={COMPOSER_PROJECT}
-        daemonInstanceId={HOST_A}
-        sessionToken="tok-composer"
-        onStarted={onStarted}
-      />
-    </div>,
-    backend,
-    { clients: aClientsPortDouble(backend, { daemons: COMPOSER_HOSTS }) },
-  );
 }

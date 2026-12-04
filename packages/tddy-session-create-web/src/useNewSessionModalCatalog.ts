@@ -114,8 +114,11 @@ export function useNewSessionModalCatalog({
   const providerAccountId = providerChoice !== null && providerChoice !== BUILT_IN_PROVIDER ? providerChoice : "";
 
   // The roster, not the served list, decides what the modal offers (AGENTS.md § Agents and models).
-  const rosterList = rosterModels(sessionType ?? "", vendorModels.models, { composer });
-  const rosterDefault = rosterDefaultModel(sessionType ?? "", vendorModels.defaultModel);
+  // Both read the guarded view, not the probe's raw state: between choosing an agent and its probe
+  // answering, the raw state still holds the previous agent's models, and a roster computed from
+  // those would offer — and, on a start, send — one agent's models for another.
+  const rosterList = rosterModels(sessionType ?? "", servedModels.models, { composer });
+  const rosterDefault = rosterDefaultModel(sessionType ?? "", servedModels.defaultModel);
   const [modelChoice, setModelChoice] = useState<string | null>(null);
   useEffect(() => {
     setModelChoice(null);
@@ -129,8 +132,8 @@ export function useNewSessionModalCatalog({
   const agentModels: AgentModelsState = {
     models: rosterList.map((m) => create(ModelInfoSchema, { id: m.id, label: m.label })),
     defaultModel: rosterDefault,
-    loading: vendorModels.loading,
-    error: vendorModels.error,
+    loading: servedModels.loading,
+    error: servedModels.error,
   };
 
   const { effort, effortField } = useCreateSessionEffort(

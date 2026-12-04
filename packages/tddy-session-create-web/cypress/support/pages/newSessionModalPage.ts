@@ -81,9 +81,19 @@ export const newSessionModalPage = {
 
   modelSelect: () => byTestId(TEST_IDS.createSessionModelSelect, RENDER_WAIT),
 
-  /** The model ids offered, in order, once at least one is. */
+  /**
+   * The model ids offered, in order, once the chosen agent's list is served. The wait skips the
+   * loading window between choosing an agent and its probe answering, during which the list is
+   * empty — never another agent's models.
+   */
   offeredModels: () =>
-    optionValues(newSessionModalPage.modelSelect()).then((values) => values.filter((v) => v !== "")),
+    newSessionModalPage
+      .modelSelect()
+      .find("option[value!='']")
+      .should(($options) => {
+        expect($options.length, "the agent's model list is served").to.be.greaterThan(0);
+      })
+      .then(($options) => [...$options].map((o) => (o as HTMLOptionElement).value)),
 
   chooseModel(model: string) {
     newSessionModalPage.modelSelect().select(model);

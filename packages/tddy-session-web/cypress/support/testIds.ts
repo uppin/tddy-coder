@@ -406,14 +406,16 @@ export const TEST_IDS = {
   createSessionCancelBtn: "create-session-cancel-btn",
   createSessionSubmitBtn: "create-session-submit-btn",
   createSessionError: "create-session-error",
-  // Orchestrator composer (`#orchestrators` 8/11) — opened by a project header's "+" at
-  // `/sessions/project/:projectId/new`; the pane itself is `sessionsProjectComposer(projectId)`.
-  /** The composer's prompt box: the orchestrator's first prompt. */
-  sessionsProjectComposerInput: "sessions-project-composer-input",
-  /** Starts the orchestrator (as Enter in the box does). */
-  sessionsProjectComposerSend: "sessions-project-composer-send",
+  // NewSessionModal (n34) — opened by a project header's "+" at `/sessions/project/:projectId/new`,
+  // mounted over the session pane; the ids mirror `tddy-session-create-web`'s own constants.
+  /** The dialog itself. */
+  newSessionModalDialog: "new-session-modal",
+  /** The prompt box: an agent kind's first prompt. */
+  newSessionModalInput: "new-session-modal-input",
+  /** Starts the session (as Enter in the box does). */
+  newSessionModalStart: "new-session-modal-start",
   /** The daemon's reason a start was refused, shown under the box. */
-  sessionsProjectComposerError: "sessions-project-composer-error",
+  newSessionModalError: "new-session-modal-error",
   // Sessions drawer — branch-conflict prompt. Shown when the daemon refuses the creation because
   // another session already owns the requested branch (`StartSessionResponse.branch_conflict`).
   // See docs/ft/daemon/session-branch-conflict.md.
@@ -1266,13 +1268,8 @@ export const createSessionAgentSelectOption = (optionValue: string) =>
 export const createSessionAgentSelectHostError = (daemonInstanceId: string) =>
   `create-session-agent-select-host-error-${safeTestIdPart(daemonInstanceId)}`;
 
-/** `[data-testid="sessions-project-composer-<projectId>"]` — the orchestrator composer for a project
- *  (`#orchestrators` 8/11), opened by its header's "+" at `/sessions/project/:projectId/new`. */
-export const sessionsProjectComposer = (projectId: string) =>
-  `sessions-project-composer-${projectId}`;
-
 /** `[data-testid="sessions-drawer-project-new-<projectId>"]` — the "+" on a project group's header
- *  that opens the orchestrator composer for that project (`#orchestrators` 8/11). */
+ *  that opens the New session modal for that project (n34). */
 export const sessionsDrawerProjectNew = (projectId: string) =>
   `sessions-drawer-project-new-${projectId}`;
 
