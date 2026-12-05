@@ -104,6 +104,24 @@ pub fn serves_workspace(
     holds_a_file_a_server_serves(root, supports)
 }
 
+/// The languages whose servers a warm of `root` starts: Rust alone for a Rust workspace
+/// ([`is_rust_workspace`]) — an extension language's server starting later, on the first request
+/// about one of its files — otherwise every language of `supports` with a server whose files the
+/// tree holds, and none for a tree this index does not serve ([`serves_workspace`]).
+///
+/// Walks the tree as [`serves_workspace`] does, skipping `.git` and `target`; a support with no
+/// server (outline only) names no language, and a stray `.rs` file without a manifest names no Rust.
+#[must_use]
+pub fn languages_served_at(
+    root: &std::path::Path,
+    supports: Option<&tddy_code_restructuring::SupportRegistry>,
+) -> Vec<tddy_lsp::LanguageId> {
+    // TODO(docs/dev/1-WIP/2026-12-05-lazy-code-index.md): the API surface the failing tests pin;
+    // implemented with the change.
+    let _ = (root, supports);
+    todo!("languages_served_at")
+}
+
 /// Directories the walk of [`serves_workspace`] does not enter.
 const NOT_WALKED: [&str; 2] = [".git", "target"];
 
@@ -310,6 +328,91 @@ mod tests {
 
         // Then it is, as it always was
         assert!(served, "a Rust workspace stopped being served");
+    }
+
+    /// A tree with a Cargo manifest and a Rust source file.
+    fn a_rust_workspace() -> tempfile::TempDir {
+        let tree = tempfile::tempdir().expect("a temporary tree");
+        std::fs::write(tree.path().join(RUST_WORKSPACE_MANIFEST), "[workspace]\n")
+            .expect("a manifest");
+        std::fs::create_dir_all(tree.path().join("src")).expect("src dir");
+        std::fs::write(tree.path().join("src/lib.rs"), "pub fn f() {}\n").expect("a source file");
+        tree
+    }
+
+    fn a_toml_support_with_a_server() -> SupportRegistry {
+        supports_of(a_toml_support_launching(Some(LaunchSpec::new("/opt/fake-ls"))))
+    }
+
+    #[test]
+    fn a_rust_workspace_is_served_by_rust_analyzer_alone_even_holding_an_extension_file() {
+        // Given a Rust workspace that also holds a TOML file a support with a server claims
+        let tree = a_rust_workspace();
+        std::fs::write(tree.path().join("rustfmt.toml"), "edition = \"2021\"\n")
+            .expect("a toml file");
+        let supports = a_toml_support_with_a_server();
+
+        // When the index is asked which languages a warm of the tree starts
+        let languages = languages_served_at(tree.path(), Some(&supports));
+
+        // Then it is Rust alone: the TOML server waits for a request about a TOML file
+        assert_eq!(languages, vec![LanguageId::RUST]);
+    }
+
+    #[test]
+    fn an_extension_only_tree_is_served_by_its_language_s_server_alone() {
+        // Given a tree with no Cargo manifest, holding a TOML file a support with a server claims
+        let tree = an_extension_only_tree();
+        let supports = a_toml_support_with_a_server();
+
+        // When the index is asked which languages a warm of the tree starts
+        let languages = languages_served_at(tree.path(), Some(&supports));
+
+        // Then it is that language alone, and never Rust
+        assert_eq!(languages, vec![LanguageId::new("demo-toml")]);
+    }
+
+    #[test]
+    fn a_tree_claimed_only_by_a_support_without_a_server_is_served_by_none() {
+        // Given an extension-only tree, and an outline-only support claiming its TOML file
+        let tree = an_extension_only_tree();
+        let supports = supports_of(a_toml_support_launching(None));
+
+        // When the index is asked which languages a warm of the tree starts
+        let languages = languages_served_at(tree.path(), Some(&supports));
+
+        // Then it is none: there is no server to start
+        assert_eq!(languages, Vec::<LanguageId>::new());
+    }
+
+    #[test]
+    fn a_stray_rust_file_without_a_cargo_manifest_gets_no_rust_analyzer() {
+        // Given a tree holding a `.rs` file but no Cargo manifest
+        let tree = tempfile::tempdir().expect("a temporary tree");
+        std::fs::write(tree.path().join("script.rs"), "fn main() {}\n").expect("a rust file");
+
+        // When the index is asked which languages a warm of the tree starts
+        let languages = languages_served_at(tree.path(), Some(&a_toml_support_with_a_server()));
+
+        // Then it is none: rust-analyzer serves a workspace, not a file
+        assert_eq!(languages, Vec::<LanguageId>::new());
+    }
+
+    #[test]
+    fn files_under_target_and_git_do_not_make_a_language_served() {
+        // Given a tree whose only TOML files sit under `target/` and `.git/`
+        let tree = tempfile::tempdir().expect("a temporary tree");
+        for dir in ["target", ".git"] {
+            std::fs::create_dir_all(tree.path().join(dir)).expect("a skipped dir");
+            std::fs::write(tree.path().join(dir).join("config.toml"), "[x]\n")
+                .expect("a toml file");
+        }
+
+        // When the index is asked which languages a warm of the tree starts
+        let languages = languages_served_at(tree.path(), Some(&a_toml_support_with_a_server()));
+
+        // Then it is none: build output and git's own files are not the tree's code
+        assert_eq!(languages, Vec::<LanguageId>::new());
     }
 
     #[test]
