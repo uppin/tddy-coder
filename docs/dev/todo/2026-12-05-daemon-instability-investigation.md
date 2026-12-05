@@ -21,6 +21,69 @@ only explains what happened.
 | R6 | **Nothing bounds memory.** The index daemon starts one rust-analyzer per worktree root and never reaps them. There is no RSS limit on session children. On 12-05 17:32 one `node` child of a session reached **~125 GB**; macOS killed 2,836 processes, and the Desktop daemon stopped logging and was restarted. | 7 (the host death) |
 | R7 | **Misleading error text.** The 300 s *create worktree* error blames the spawner and `pre_exec`/`initgroups`, but the worktree cut runs on the tokio blocking pool and calls a network `git fetch` with no timeout. | 3 (misdiagnosis) |
 
+## Update: what triggers the stalls, and why they started on 12-04
+
+**Trigger: the screen was locked (display off) while Amphetamine kept the Mac awake.** Tddy Desktop
+hosts the daemon inside a GUI app process, so when its window is not visible macOS naps it:
+scheduler priority 4, with timers and I/O throttled. Display on/off times are from
+`pmset -g log`. Across runs E and F:
+
+| display | hours | log lines/min | silent gaps ≥45 s | LiveKit reconnecting |
+|---|---|---|---|---|
+| on | 15.1 | 411 | **0** | 2.8/h |
+| **off** (Mac awake) | 10.9 | 183 | **26 (45 min)** | 15.6/h |
+
+- On 12-05 the display went off at 18:32:18 and on at 19:55:17. Daemon CPU use collapsed at 18:33,
+  the stall ran 18:35–18:44 (the `os error 61` window), the process was at PRI 4 at 19:40 and back
+  at PRI 55 at 19:58.
+- The other display-off windows are 12-04 18:29–19:56 (the worktree timeouts and the 19:25
+  project-home refusal), 12-05 00:16–06:30 (the overnight stalls and the burst of calls over 120 s)
+  and 12-05 12:55–14:20.
+
+**Locking with Amphetamine is not new, but stalling under it is.** The display was off with the
+Mac awake for 5–6 h on the nights of 11-29 and 11-30, and on 12-02, 12-03 and 12-04. The old build
+(run A, 12-02 11:16 → 12-04 14:33) went through three such windows with **no** stall:
+
+| window (display off, Mac awake) | build | log lines/min | gaps ≥45 s | longest gap |
+|---|---|---|---|---|
+| 12-02 20:22–22:51 | A | 234 | 0 | 16 s |
+| 12-03 18:28–21:18 | A | 291 | 0 | 13 s |
+| 12-04 01:10–05:34 | A | 266 | 0 | 21 s |
+| 12-05 00:16–06:30 | E | 171 | **9** | **216 s** |
+
+macOS was not updated. What changed is the workload behind the napped daemon:
+
+1. **Six `./run-index-daemon` instances started by agents and never stopped.** Each holds a warm
+   rust-analyzer of ~6 GB, on a Mac with **32 GB** of RAM (`hw.memsize`). Their pid files in
+   `$TMPDIR` show when each was started, one per #bounds node worktree:
+
+   | pid file | checkout |
+   |---|---|
+   | 12-04 19:09 | `cursor-cli-01a240fa` |
+   | 12-04 21:42 | `feature-bounds-activity-frame` |
+   | 12-05 00:01 | `feature-bounds-home-snapshot` |
+   | 12-05 01:39 | `feature-bounds-discovery-tick` |
+   | 12-05 08:03 | `feature-bounds-metrics-store` |
+   | 12-05 11:58 | `feature-bounds-watch-sessions` |
+
+   `run-index-daemon` uses `setsid` and has no idle stop, so these sit outside the daemon's own
+   30-minute index-daemon reaper. Their logs all end at 17:37 on 12-05. The 05:14 Jetsam report
+   already shows ~14 GB in the compressor and under 1 GB free. These six rust-analyzers are the ~35 GB
+   seen in §7, not daemon-managed ones.
+2. **Main sessions are no longer auto-stopped when idle.** Since #automations 1/4 (#1096,
+   2026-12-03 06:31: *"main is no longer auto-stopped"*), run A stopped 27 sessions itself
+   (7 `project-home auto-stop` lines), while run E stopped 8 and started 64. More live sessions mean
+   more PTY threads, session-room git polls and agent processes running all night.
+
+A daemon at background priority keeps up on a lightly loaded Mac. It stops answering for minutes
+when the Mac is ~10× over capacity and swapping, which is what the overnight #bounds streak produced.
+
+**Add to the follow-ups:**
+- Opt Tddy Desktop out of App Nap. It hosts a server, so its priority must not follow window
+  visibility.
+- Give `run-index-daemon` an idle stop, or have agents stop it (`--stop`) when their stage ends, and
+  cap how many run at once per machine.
+
 ## 0. Host timeline (restarts)
 
 | Run | Log file | From → to | How it ended |
