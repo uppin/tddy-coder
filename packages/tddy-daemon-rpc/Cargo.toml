@@ -115,7 +115,7 @@ tddy-daemon-extensions = { path = "../tddy-daemon-extensions" }
 tddy-livekit = { path = "../tddy-livekit" }
 tddy-room-testkit = { path = "../tddy-room-testkit" }
 # The session-room exec-tool suite joins a room with the SDK directly; `src/` never names it.
-livekit = "0.7"
+livekit = "0.12"
 tddy-testing-commons = { path = "../tddy-testing-commons" }
 # The roster-stream suite serves the daemon's `/rpc` mount on a loopback port: `connect_router`
 # mounts it and `axum` serves it, as the daemon does. Both are existing workspace crates.

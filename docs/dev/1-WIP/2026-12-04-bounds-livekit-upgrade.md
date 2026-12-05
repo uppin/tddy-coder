@@ -94,10 +94,10 @@ The streak's real dependency edges (behaviour needs marked `⇒`):
 
 ## Scope
 
-- [ ] Versions bumped workspace-wide; workspace builds (`cargo check --workspace --all-targets`)
-- [ ] LiveKit compat suite green (`./test -p tddy-livekit-compat-tests`)
-- [ ] Repro asserts no leaked tasks
-- [ ] TODO 2026-11-13 narrowed (or resolved) with the verified upstream state
+- [x] Versions bumped workspace-wide; workspace builds (`cargo check --workspace --all-targets`)
+- [x] LiveKit compat suite green (`./test -p tddy-livekit-compat-tests`) — 76 passed, 0 failed (2026-12-05)
+- [x] Repro asserts no leaked tasks — `failed_joins_leave_no_session_tasks_behind` passes on 0.7.47 (regression guard; see TODO measured section) and on 0.12.2
+- [x] TODO 2026-11-13 narrowed (or resolved) with the verified upstream state
 
 ## Technical Changes
 
@@ -118,6 +118,14 @@ The streak's real dependency edges (behaviour needs marked `⇒`):
 - Cargo manifests + lock.
 - Per-crate compile fixes (catalogue them in this changeset as they are made, so reviewers can check each against the CHANGELOG's breaking-changes entries for 0.8.0, 0.9.0, 0.10.0, 0.11.0, 0.12.0).
 - `webrtc_runtime_bounded.rs`: new test.
+
+Catalogue as made (2026-12-05):
+
+- Manifests: `livekit "0.7" → "0.12"` in tddy-livekit, tddy-daemon-livekit, tddy-daemon (×2), tddy-coder-cli, tddy-daemon-rpc, tddy-session-lifecycle, tddy-e2e (optional), tddy-livekit-compat-tests, tddy-livekit-screen-capture, tddy-screenshare. Lock resolves livekit 0.12.2, webrtc-sys 0.3.55.
+- `livekit-api` stays on its `0.5` line (0.5.2; the matching server-API line for the 0.12 SDK — 0.5.6 was tried and rejects: it resolves a `livekit-protocol` whose added fields break its own generated structs). Its `livekit-protocol` 0.7 line is held at 0.7.8 in the lock for the same reason (0.7.13 added fields `livekit-api` 0.5.2 does not initialise).
+- `livekit-protocol` direct pin in tddy-livekit stays `"0.7"`: its only use (`room_roster.rs`) names the server-API type, which is the 0.7-line type. The SDK's own protocol (0.10.0) arrives transitively and is never named by tddy code.
+- Source compile fixes: none. Every crate compiled unchanged against 0.12.2 (`cargo check --all-targets` clean) — tddy's surface (Room, events, data publish, RPC) is source-compatible across 0.8–0.12.
+- Native: webrtc-sys 0.3.55 needs libwebrtc tag `webrtc-a545de4` (was `webrtc-51ef663`); CI downloads it, a local checkout needs its per-machine `LK_CUSTOM_WEBRTC` repointed.
 
 ## Implementation Milestones
 
