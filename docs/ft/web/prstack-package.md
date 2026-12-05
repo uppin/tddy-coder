@@ -38,6 +38,12 @@ the web app or on LiveKit.
   `WorkItemRow`. The expansion is the viewer's, remembered per queue in browser storage; a collapsed
   group's members issue no branch queries, and a member whose group is gone renders as a plain row
   ([pr-stacking.md § Work item groups](../coder/pr-stacking.md#work-item-groups)).
+- A group row offers **Start group session** (`#pr-groups` 5/5): pressed, it opens the start form
+  pre-filled for the group — the first unmerged member's branch to work on, the group item as the
+  session's work item, the group's title and description as the first prompt — and disabled with the
+  reason when a session cannot start (a live group session, or nothing left to work on), the same
+  refusals `work_group_spawn_session` serves. Once the group has a live session, the row shows its
+  chip (the same session indicator a member row renders) and clicking it opens that session.
 
 ## Acceptance criteria
 

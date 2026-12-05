@@ -19,6 +19,7 @@ use tddy_discovery::roster::seed_subagents_or_report;
 use tddy_discovery::subagent::{
     resolve_replaced_tools_for_defs, TurnRequest, SUBAGENT_MAX_TURNS_CEILING, SUBAGENT_MIN_TURNS,
 };
+use tddy_tool_engine::work_group_session_tools::is_work_group_session_tool;
 use tddy_tool_engine::work_item_git_tools::is_stack_git_tool;
 use tddy_tool_engine::work_queue_tools::is_stack_tool;
 // The conversation runtime the seven `subagent_*` tools drive: the table of open conversations, the
@@ -357,6 +358,11 @@ impl PermissionServer {
             // The git tools are the daemon's exec tools too (`#orchestrators` 10/11): forwarded
             // to it like any other exec tool, never run here.
             git_tool if is_stack_git_tool(git_tool) => dispatch_dynamic_tool(git_tool, args).await,
+            // The group-session tools (`#pr-groups` 5/5) are the daemon's exec tools as well: the
+            // daemon serves the member-worktree tool to a group's own session alone.
+            group_session_tool if is_work_group_session_tool(group_session_tool) => {
+                dispatch_dynamic_tool(group_session_tool, args).await
+            }
             "spawn_conversation" => self.spawn_conversation(Parameters(parse(args)?)).await,
             "spawn_conversation_status" => {
                 self.spawn_conversation_status(Parameters(parse(args)?))
