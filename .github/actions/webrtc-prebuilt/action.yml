@@ -7,8 +7,8 @@ description: >-
 # The tag is the one webrtc-sys-build hard-codes (WEBRTC_TAG). scripts/webrtc-prebuilt.test.ts fails
 # when Cargo.lock locks a different webrtc-sys-build than WEBRTC_SYS_BUILD_VERSION, so a bump has to
 # revisit both values here.
-#   WEBRTC_SYS_BUILD_VERSION: 0.3.18
-#   WEBRTC_TAG: webrtc-51ef663
+#   WEBRTC_SYS_BUILD_VERSION: 0.3.21
+#   WEBRTC_TAG: webrtc-a545de4
 
 runs:
   using: composite
@@ -20,7 +20,7 @@ runs:
         RUNNER_ARCH_NAME: ${{ runner.arch }}
       run: |
         set -euo pipefail
-        tag=webrtc-51ef663
+        tag=webrtc-a545de4
         case "$RUNNER_ARCH_NAME" in
           X64) arch=x64 ;;
           ARM64) arch=arm64 ;;
