@@ -140,6 +140,7 @@ async fn wait_for_terminal_task(
                 task_id: task_id.to_string(),
                 channel_id: String::new(),
                 daemon_instance_id: String::new(),
+                ..Default::default()
             },
         ),
     )
@@ -183,6 +184,7 @@ async fn watch_task_replay_bytes(
             task_id: task_id.to_string(),
             channel_id: String::new(),
             daemon_instance_id: String::new(),
+            ..Default::default()
         },
     )
     .await;
@@ -270,6 +272,7 @@ async fn sandboxed_bash_action_writes_to_output_dir() {
         ListTasksRequest {
             session_token: GOOD_TOKEN.to_string(),
             daemon_instance_id: String::new(),
+            ..Default::default()
         },
     )
     .await;

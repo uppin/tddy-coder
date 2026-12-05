@@ -22,6 +22,7 @@ import { buildBranchQueries } from "./branchQueries";
 import { DirtyWorktreeDialog } from "./DirtyWorktreeDialog";
 import { CreateSessionDialog } from "tddy-session-create-web";
 import { startSessionInitialValues } from "./startSessionInitialValues";
+import { groupSessionInitialValues, startGroupSessionBlocker } from "./groupSessionStart";
 import { WorkItemChainHealthContext, type ItemChainHealth } from "./WorkItemChainHealth";
 import { LandPropagateContext, LandWaves, useLandPropagate } from "./landPropagate";
 import { WorkItemCommitCountsContext, useWorkQueueCommitCounts } from "./workItemCommitCounts";
@@ -251,14 +252,42 @@ export function WorkQueueView(props: WorkQueueViewProps): React.ReactElement {
     setStartSessionNode(node);
   };
 
+  // A group's row starts its one session through the same dialog (`#pr-groups` 5/5) — the group
+  // item is the node the dialog opens for.
+  const handleStartGroupSession = (groupId: string) => {
+    const group = nodes.find((node) => node.itemId === groupId);
+    if (group) handleStartSession(group);
+  };
+
   const startSessionInitial = startSessionNode
-    ? startSessionInitialValues(startSessionNode, nodes, {
-        address,
-        defaultBranch,
-        remote: defaultRemote || "origin",
-        workQueueParent: createdBySessionId,
-      })
+    ? startSessionNode.group
+      ? groupSessionInitialValues(startSessionNode, nodes, {
+          address,
+          workQueueParent: createdBySessionId,
+        })
+      : startSessionInitialValues(startSessionNode, nodes, {
+          address,
+          defaultBranch,
+          remote: defaultRemote || "origin",
+          workQueueParent: createdBySessionId,
+        })
     : undefined;
+
+  // `#pr-groups` 5/5: the sessions the fleet reports running — the same liveness the member rows
+  // read off the session list (`resolveNodeSession`'s `isActive`).
+  const liveSessionIds = useMemo(
+    () => new Set(sessions.filter((session) => session.isActive).map((session) => session.sessionId)),
+    [sessions],
+  );
+  const startGroupBlockerByGroupId = useMemo(() => {
+    const byGroupId = new Map<string, string | null>();
+    for (const node of nodes) {
+      if (node.group) {
+        byGroupId.set(node.itemId, startGroupSessionBlocker(node, nodes, liveSessionIds));
+      }
+    }
+    return byGroupId;
+  }, [nodes, liveSessionIds]);
 
   const handleChildSessionCreated = (sessionId: string) => {
     const node = startSessionNode;
@@ -346,6 +375,8 @@ export function WorkQueueView(props: WorkQueueViewProps): React.ReactElement {
         branchQueries={branchQueries}
         connectors={connectors}
         groupExpansion={groupExpansion}
+        onStartGroupSession={handleStartGroupSession}
+        startGroupBlockerByGroupId={startGroupBlockerByGroupId}
         renderSessionIndicator={renderSessionIndicator}
         onMove={labelFilter ? undefined : mutations.onMove}
       />

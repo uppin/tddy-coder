@@ -19,8 +19,20 @@ jail that dies on its own is covered by the periodic write. Tests: `tests/jail_m
 
 | Module | Serves | Over |
 |---|---|---|
-| `task_service` | `tasks.TaskService` (`TaskServiceImpl`): list, get, watch, cancel and send input to the tasks in the daemon's `TaskRegistry` | the shared `tddy_task::TaskRegistry` |
+| `task_service` | `tasks.TaskService` (`TaskServiceImpl`): list (filtered by kind prefix, `host` label, session id and states), get, watch, cancel and send input to the tasks in the daemon's `TaskRegistry`; `ReadTaskOutput` and `GrepTaskOutput` over a task's line log | the shared `tddy_task::TaskRegistry` |
 | `action_service` | `actions.ActionService` (`ActionServiceImpl`): list the action kinds, start one, get its task | `tddy_actions`' catalog and runtimes, attaching a sandbox request through `sandbox_runtime` when the action asks for one |
+
+`task_view.rs` holds the mapping helpers the impl calls — the proto views of a `TaskHandle` (labels,
+session, finish time, log offset, the `CHANNEL_KIND_LOG` channel) and `follow_log`, the log-channel
+half of `WatchTask`: on a log channel with `from_offset` it replays `read(from_offset, ∞)` — paged at
+the read limit, so a log longer than one page is answered whole — as `is_replay` log-line events, then
+follows the log live, and ends with the same final status event the byte path emits. A log channel has
+no byte capture; the byte path is the rest of `WatchTask`.
+
+A task with a line log exposes it as a `CHANNEL_KIND_LOG` channel (`channel_id = "log"`); its content
+is read with `ReadTaskOutput` (the last `tail` lines, or up to `limit` lines from `from_offset`) and
+`GrepTaskOutput` (a regex with context and capped matches; an invalid pattern is
+`INVALID_ARGUMENT`).
 
 Both authenticate every call by resolving its session token with the daemon's
 `SessionUserResolver`; an unknown or expired token is `UNAUTHENTICATED`.
@@ -31,8 +43,12 @@ Both authenticate every call by resolving its session token with the daemon's
 daemon, or none, cancels in the local registry. `tddy-daemon`'s `mount_entries.rs` calls it when the
 daemon has a common room. Without it, every request is served locally.
 
-The registry they share is created by `tddy-session-lifecycle`'s `CliSessionManager`, which is why the
-services take it as a constructor argument rather than owning it. `tddy-daemon`'s `runtime.rs` builds
+The registry they share is built by `tddy-daemon`'s runtime: `TaskRegistry::new()` with
+`with_store(TaskStore::new(DiskFs, <tddy data dir>/tasks))`, handed to `tddy-session-lifecycle`'s
+`CliSessionManager::with_task_registry` — which is why the services take it as a constructor argument
+rather than owning it. `restore_kept()` runs at the runtime mount, before anything serves, so the
+kept tasks of the last run are back when the first request arrives. `tddy-daemon`'s `runtime.rs`
+builds
 both, and names them `tddy_session_lifecycle::task_service::…` and `…::action_service::…`: lifecycle
 re-exports this crate (`pub use tddy_daemon_sandbox::*;`), so those paths resolve here.
 

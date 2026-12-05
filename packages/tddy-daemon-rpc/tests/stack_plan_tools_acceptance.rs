@@ -481,7 +481,7 @@ fn pair(node_id: &str, title: &str) -> (String, String) {
     (node_id.to_string(), title.to_string())
 }
 
-const EVERY_STACK_TOOL: [&str; 35] = [
+const EVERY_STACK_TOOL: [&str; 36] = [
     "work_queue_list",
     "work_queue_status",
     "work_pr_read",
@@ -517,6 +517,7 @@ const EVERY_STACK_TOOL: [&str; 35] = [
     "work_group_move_member",
     "work_group_status",
     "work_group_sync_stack",
+    "work_group_spawn_session",
 ];
 
 fn names(names: &[&str]) -> Vec<String> {

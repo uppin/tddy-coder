@@ -219,6 +219,13 @@ fn group_mutation(env: &OpEnv, github: &GithubSource, op: WorkGroupOp) -> Result
             "work_group_sync_stack is served through the GitHub inbox, not this blocking dispatcher"
                 .to_string(),
         ),
+        // Served ahead of this blocking dispatcher, through the start port (`#pr-groups` 5/5):
+        // the daemon's `run_group_session_tool`.
+        WorkGroupOp::SpawnSession { .. } => Err(
+            "work_group_spawn_session is served through the session start, not this blocking \
+             dispatcher"
+                .to_string(),
+        ),
     }
 }
 

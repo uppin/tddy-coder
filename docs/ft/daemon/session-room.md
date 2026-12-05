@@ -185,6 +185,10 @@ same room are for.
 Today every receiver does exactly one thing with an event — emits a single `DEBUG` line through
 `tddy_service::worktree_activity::format_worktree_activity_for_log`. Nothing derives state from one.
 
+Agent-activity records are broadcast on `session.activity` as metadata frames: the record without
+its `input` and `result` bodies, with `changed_paths` trimmed to fit the 8 KiB broadcast limit. The
+poll reads only the bytes appended to `agent-activity.jsonl` since its last tick.
+
 ## Room metadata
 
 The room's metadata is the current working-tree summary: `head_commit`, `branch`, `changed_paths`,

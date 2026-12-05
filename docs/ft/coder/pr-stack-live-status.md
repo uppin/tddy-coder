@@ -243,10 +243,14 @@ was therefore invisible. The token the operator had already granted was discarde
   `GitHubOAuthProvider::issues_usable_access_token()`, which has **no default impl**, so every provider
   must state its answer rather than a test-environment branch deciding it.
 - The `head` filter is qualified `owner:branch` in **both** `get_open_pr` and `get_pr_by_head` (D15).
-- A failed lookup **degrades only the `pr` leg**: `QueryBranch` and `GetPrStatus` always succeed as
-  RPCs, so the session / worktree / remote legs stay usable. `get_pr_by_head` drops its `Result`
-  entirely — with no error channel, no caller can re-raise a failed lookup as `Status::internal`
-  (previously a GitHub error propagated and the web's `.catch()` discarded the whole resolution).
+- A failed PR lookup **degrades only the `pr` leg**: `QueryBranch` and `GetPrStatus` succeed as
+  RPCs for that failure, so the session / worktree / remote legs stay usable. A worktree or remote
+  leg that the blocking lane refuses (`Unavailable`) fails the whole `QueryBranch` as
+  `Unavailable` instead: an empty leg for a branch nobody looked at is painted as "no worktree" or
+  "no remote". Other leg errors (a timeout, a git error) degrade that leg alone to its empty
+  value (`degrade_unless_refused` in `tddy-daemon-rpc/src/work_queue/branch_reads.rs`).
+  `get_pr_by_head` drops its `Result` entirely — with no error channel, no caller can re-raise a
+  failed lookup as `Status::internal`.
 
 ### Operator migration: re-login required
 
@@ -642,25 +646,31 @@ ties by most-recently-updated), **worktree** via `tddy_core::worktree::worktree_
 ## QueryBranch polling cadence *(added 2026-11-28)*
 
 `QueryBranch` costs the daemon a session scan, a git comparison on its blocking lane and a GitHub
-PR lookup per branch per poll. A dashboard window left open on a quiet stack paid that cost all
-night: ~2,200 lookups an hour, 29k blocking-lane refusals and an 81 MB daemon log with nobody at
-the machine (investigation #1061). Two bound on the cost, without changing what a row shows:
+PR lookup per branch per poll. The polling cadence bounds that cost without affecting what a row
+shows:
 
-- **The web backs off while nothing changes.** `nextQueryBranchDelayMs` (`tddy-workqueue-web/src/queryBranchPacing.ts`)
-  maps the count of consecutive unchanged poll rounds — each round fingerprinted so an identical
-  answer is detected exactly — to the next wait: the 5 s base interval below three unchanged rounds,
-  15 s from the third, 30 s from the sixth, capped at 60 s. Any change (including a failed poll,
-  which answers differently from the real one) resets the count, so the view is back at the base
-  interval as soon as something moves.
+- **A round sends at most four `QueryBranch` calls at once.** `mapInFlightCapped` in
+  `useQueryBranch` caps each round at `QUERY_BRANCH_MAX_IN_FLIGHT` (4) in-flight calls
+  (`tddy-workqueue-web/src/queryBranchPacing.ts`), in query order. The daemon runs every leg of
+  every query on one blocking lane and refuses calls that do not fit, so a round that fires every
+  branch at once consists mostly of refusals.
+- **The web backs off while nothing changes.** `nextQueryBranchDelayMs`
+  (`tddy-workqueue-web/src/queryBranchPacing.ts`) maps the count of consecutive unchanged poll
+  rounds — each round fingerprinted so an identical answer is detected exactly — to the next
+  wait: the 5 s base interval below three unchanged rounds, 15 s from the third, 30 s from the
+  sixth, capped at 60 s. An answered change resets the count, so the view is back at the base
+  interval as soon as something moves. A refused or failed branch keeps its previous fingerprint
+  (`paceAfterRound`), so it never counts as a change and never resets the count. A round with any
+  refusal counts as unchanged and advances the backoff, whatever else the round answers.
 - **The poll loop pauses while nobody is looking.** `useQueryBranch` polls through `createPoller`
   (`tddy-react-commons/async`), which stops the timer while the document is hidden and polls at
   once when it is shown again — a minimised window polls for nobody.
-- **The daemon de-duplicates the unavailable warning.** A branch whose PR status cannot be looked up
-  used to log the same warning on every poll; `WarnGate` (`tddy-daemon-rpc`) warns once per branch
-  and reason, warns again when the reason changes or the condition clears. The row still renders
-  "PR status unavailable" with its reason tooltip on every poll — only the log line is gated.
+- **The daemon de-duplicates the unavailable warning.** `WarnGate` (`tddy-daemon-rpc`) warns once
+  per branch and reason for a branch whose PR status cannot be looked up, and warns again when
+  the reason differs or the condition clears. The row renders "PR status unavailable" with its
+  reason tooltip on every poll — only the log line is gated.
 
-Follow-ups that would cut the cost further are recorded in `docs/dev/todo/2026-11-28-pr-stack-querybranch-call-volume-follow-ups.md`.
+Follow-ups that cut the cost further are recorded in `docs/dev/todo/2026-11-28-pr-stack-querybranch-call-volume-follow-ups.md`.
 
 ## Panel UX: expandable rows, session links, persisted order, base sync *(added 2026-08-01)*
 
