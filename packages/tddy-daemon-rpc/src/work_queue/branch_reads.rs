@@ -9,7 +9,7 @@ use super::project_stacks::work_queue_target;
 use super::{wire_same_anyhow, WorkQueueRpcHandler};
 use std::path::PathBuf;
 use tddy_projects::project_storage;
-use tddy_rpc::{Request, Response, Status};
+use tddy_rpc::{Code, Request, Response, Status};
 use tddy_service::proto::types::BranchSession;
 use tddy_service::proto::work_queue::{
     GetPrStatusRequest, GetPrStatusResponse, QueryBranchRequest, QueryBranchResponse,
@@ -28,14 +28,23 @@ pub(super) fn degrade_unless_refused<T: Default>(
     leg: &str,
     answered: Result<T, Status>,
 ) -> Result<T, Status> {
-    // TODO(querybranch-pacing): implement — propagate `Code::Unavailable`, degrade the rest.
-    Ok(answered.unwrap_or_else(|status| {
-        log::warn!(
-            "QueryBranch: the {leg} leg did not complete: {}",
-            status.message()
-        );
-        T::default()
-    }))
+    match answered {
+        Ok(value) => Ok(value),
+        Err(status) if status.code() == Code::Unavailable => {
+            log::debug!(
+                "QueryBranch: the {leg} leg did not complete: {}",
+                status.message()
+            );
+            Err(status)
+        }
+        Err(status) => {
+            log::warn!(
+                "QueryBranch: the {leg} leg did not complete: {}",
+                status.message()
+            );
+            Ok(T::default())
+        }
+    }
 }
 
 impl WorkQueueRpcHandler {

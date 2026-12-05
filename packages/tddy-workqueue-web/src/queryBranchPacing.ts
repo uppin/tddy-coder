@@ -51,10 +51,15 @@ export const FIRST_POLL_PACE: PollPace = { slots: [], unchangedPolls: 0 };
  * a busy lane is told to slow down, not to try again in five seconds.
  */
 export function paceAfterRound(previous: PollPace, answers: ReadonlyArray<RoundAnswer>): PollPace {
-  // TODO(querybranch-pacing): implement — keep refused/failed slots, let a refusal advance the count.
-  const slots = answers.map((a) => (a.kind === "answered" ? a.fingerprint : "null"));
-  const same = JSON.stringify(slots) === JSON.stringify(previous.slots);
-  return { slots, unchangedPolls: same ? previous.unchangedPolls + 1 : 0 };
+  const slots = answers.map((a, i) => (a.kind === "answered" ? a.fingerprint : previous.slots[i]));
+  const changed = answers.some(
+    (a, i) => a.kind === "answered" && a.fingerprint !== previous.slots[i],
+  );
+  const refusedAny = answers.some((a) => a.kind === "refused");
+  return {
+    slots,
+    unchangedPolls: refusedAny || !changed ? previous.unchangedPolls + 1 : 0,
+  };
 }
 
 /** `run` over `items`, never more than `limit` at once, answers in `items`' order. */
@@ -63,7 +68,15 @@ export async function mapInFlightCapped<T, U>(
   limit: number,
   run: (item: T) => Promise<U>,
 ): Promise<U[]> {
-  // TODO(querybranch-pacing): implement — cap the in-flight calls at `limit`.
-  void limit;
-  return Promise.all(items.map(run));
+  const answers = new Array<U>(items.length);
+  let nextIndex = 0;
+  const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
+    for (;;) {
+      const i = nextIndex++;
+      if (i >= items.length) return;
+      answers[i] = await run(items[i]);
+    }
+  });
+  await Promise.all(workers);
+  return answers;
 }
