@@ -1,7 +1,7 @@
 # Changeset: orchestrator task tools list, read, wait for, cancel and grep tasks
 
 **Date**: 2026-12-04
-**Status**: 🚧 In Progress
+**Status**: 🚧 In Progress — green, validating
 **Type**: Feature
 **Complexity**: 4 — more than one crate (tddy-tool-engine, tddy-daemon-rpc, tddy-tools admission, tddy-agent-launch prompt), cross-host forwarding, wait semantics with a timeout
 **Streak**: `#host-roster` 5/10 — `feature/host-roster/task-tools`
@@ -96,11 +96,11 @@ daemon port skeleton (`// TODO(task-tools): implement`); registrations; the fail
 
 ## Scope
 
-- [ ] Tool family: names, schemas, args, rendering
-- [ ] Port methods + daemon implementation over the registry
-- [ ] Scope rule: own ∪ children ∪ roster-host lifecycle tasks; cancel within the same scope
-- [ ] Cross-host via `daemon_instance_id`
-- [ ] Registrations (catalogue, read-only, admission, prompt)
+- [x] Tool family: names, schemas, args, rendering
+- [x] Port methods + daemon implementation over the registry
+- [x] Scope rule: own ∪ children ∪ roster-host lifecycle tasks; cancel within the same scope
+- [x] Cross-host via `daemon_instance_id`
+- [x] Registrations (catalogue, read-only, admission, prompt)
 
 ## Technical Changes
 
@@ -157,11 +157,11 @@ async fn grep_task_output(&self, caller: &HomeCaller, args: TaskGrepArgs) -> Res
 
 ## Implementation Milestones
 
-- [ ] Family + schemas + arg parsing
-- [ ] Port + daemon implementation (list/read/grep/cancel)
-- [ ] `WaitForTask` with timeout
-- [ ] Scope rule incl. roster
-- [ ] Cross-host + registrations
+- [x] Family + schemas + arg parsing
+- [x] Port + daemon implementation (list/read/grep/cancel)
+- [x] `WaitForTask` with timeout
+- [x] Scope rule incl. roster
+- [x] Cross-host + registrations
 
 ## Testing Plan
 
@@ -232,10 +232,10 @@ forwarding one `DaemonTaskTools::run`), 4 unit tests (`read_args_of` / `wait_arg
 - [x] Run acceptance tests (verify they fail)
 - [x] USER REVIEW — acceptance tests
 - [x] TDD Red — write failing unit/integration tests
-- [ ] TDD Green — implement with quality code
+- [x] TDD Green — implement with quality code
 - [ ] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete
-- [ ] Run the touched packages' tests (`./test -p {package}` per package) — verify 100% pass
+- [x] Run the touched packages' tests (`./test -p {package}` per package) — verify 100% pass
 - [ ] Validate changes (/validate-changes)
 - [ ] Refactor issues from change validation
 - [ ] USER REVIEW — development complete
