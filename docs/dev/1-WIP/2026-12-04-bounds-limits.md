@@ -94,9 +94,9 @@ The streak's real dependency edges (behaviour needs marked `⇒`):
 
 ## Scope
 
-- [ ] `tddy-limits` crate with registry, handles, readings, `Backoff`, `tests/fs_port.rs`
-- [ ] `/metrics` serves registered limits
-- [ ] QueryBranch lane registers its limit
+- [x] `tddy-limits` crate with registry, handles, readings, `Backoff`, `tests/fs_port.rs`
+- [x] `/metrics` serves registered limits
+- [x] QueryBranch lane registers its limit
 - [ ] `docs/ft/daemon/daemon-settings.md` lists the families (at wrap)
 
 ## Technical Changes
@@ -171,10 +171,10 @@ text, or touch `open_file_descriptors_are_sampled_at_scrape_time` (n7 fixes it).
 
 ## Implementation Milestones
 
-- [ ] Registry + handle + readings with unit tests
-- [ ] `Backoff` with unit tests
-- [ ] `/metrics` export
-- [ ] Lane adoption
+- [x] Registry + handle + readings with unit tests
+- [x] `Backoff` with unit tests
+- [x] `/metrics` export
+- [x] Lane adoption
 
 ## Testing Plan
 
@@ -235,7 +235,7 @@ _(none yet)_
 
 ### /validate-changes
 
-_(not run)_
+✅ No gaps (2026-12-05). Stack gate: root on `master`, already current (`origin/master` ancestor of HEAD, leak check clean — `origin/master..HEAD` is this PR's commits only). Responsibility fully delivered (no `TODO(limits)` bodies remain); Boundaries held (no other adopter, no lane size/refusal change, no daemon wiring — n7's); Dependencies: none. Diff is exactly the 19 planned files. Builds: `cargo build -p tddy-limits -p tddy-metrics -p tddy-daemon-rpc` ✅. Tests: `tddy-limits` 12/12 ✅, lane 5/5 ✅, `tddy-metrics` 5/6 (pre-existing macOS `open_file_descriptors_are_sampled_at_scrape_time` red, n7 owns the fix — untouched per guide). Clippy scoped (`--no-deps`, `-D warnings`) ✅; fmt on touched files ✅ (whole-tree `cargo fmt --check` still red on the two known master files, untouched).
 
 ### /validate-tests
 
@@ -266,11 +266,11 @@ _(not run)_
 - [x] Run acceptance tests (verify they fail)
 - [x] USER REVIEW — acceptance tests
 - [x] TDD Red — write failing unit/integration tests
-- [ ] TDD Green — implement with quality code
-- [ ] Update documentation with progress
-- [ ] Repeat Red→Green→Update cycle until feature complete
+- [x] TDD Green — implement with quality code
+- [x] Update documentation with progress
+- [x] Repeat Red→Green→Update cycle until feature complete
 - [ ] Run the touched packages' tests (`./test -p tddy-limits`, `./test -p tddy-metrics`, `./test -p tddy-daemon-rpc`) — verify 100% pass
-- [ ] Validate changes (/validate-changes)
+- [x] Validate changes (/validate-changes)
 - [ ] Refactor issues from change validation
 - [ ] USER REVIEW — development complete
 - [ ] Validate tests (/validate-tests)

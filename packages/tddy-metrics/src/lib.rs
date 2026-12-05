@@ -221,37 +221,44 @@ fn gauge_value(value: u64) -> i64 {
     i64::try_from(value).unwrap_or(i64::MAX)
 }
 
+type LimitLabels = Vec<(String, String)>;
+
+fn register_limit_family(
+    registry: &mut Registry,
+    name: &str,
+    help: &str,
+) -> Family<LimitLabels, Gauge> {
+    let family = Family::<LimitLabels, Gauge>::default();
+    registry.register(name, help, family.clone());
+    family
+}
+
 fn encode_limits(readings: &[tddy_limits::LimitReading]) -> String {
     let mut registry = Registry::default();
-    let capacity = Family::<Vec<(String, String)>, Gauge>::default();
-    let depth = Family::<Vec<(String, String)>, Gauge>::default();
-    let high_water = Family::<Vec<(String, String)>, Gauge>::default();
-    let rejected = Family::<Vec<(String, String)>, Gauge>::default();
-    let dropped = Family::<Vec<(String, String)>, Gauge>::default();
-    registry.register(
+    let capacity = register_limit_family(
+        &mut registry,
         "tddy_limit_capacity",
         "Capacity of a registered limit, when it has one.",
-        capacity.clone(),
     );
-    registry.register(
+    let depth = register_limit_family(
+        &mut registry,
         "tddy_limit_depth",
         "Current depth of a registered limit.",
-        depth.clone(),
     );
-    registry.register(
+    let high_water = register_limit_family(
+        &mut registry,
         "tddy_limit_high_water",
         "Deepest depth seen for a registered limit.",
-        high_water.clone(),
     );
-    registry.register(
+    let rejected = register_limit_family(
+        &mut registry,
         "tddy_limit_rejected_total",
         "Work rejected because a registered limit was full.",
-        rejected.clone(),
     );
-    registry.register(
+    let dropped = register_limit_family(
+        &mut registry,
         "tddy_limit_dropped_total",
         "Accepted work later dropped for a registered limit.",
-        dropped.clone(),
     );
     for reading in readings {
         let labels = limit_labels(reading);
