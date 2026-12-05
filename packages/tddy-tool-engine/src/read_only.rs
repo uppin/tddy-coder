@@ -191,6 +191,7 @@ mod tests {
                 "mcp__tddy-tools__work_group_move_member",
                 "mcp__tddy-tools__work_group_status",
                 "mcp__tddy-tools__work_group_sync_stack",
+                "mcp__tddy-tools__work_group_spawn_session",
                 "mcp__tddy-tools__work_item_merge",
                 "mcp__tddy-tools__work_item_close",
                 "mcp__tddy-tools__work_item_repoint",

@@ -161,6 +161,7 @@ async fn list_tasks_with_bad_token_returns_unauthenticated() {
         ListTasksRequest {
             session_token: BAD_TOKEN.to_string(),
             daemon_instance_id: String::new(),
+            ..Default::default()
         }
         .encode_to_vec(),
     )
@@ -254,6 +255,7 @@ async fn list_and_get_reflect_registered_task() {
         ListTasksRequest {
             session_token: GOOD_TOKEN.to_string(),
             daemon_instance_id: String::new(),
+            ..Default::default()
         },
     )
     .await;
@@ -315,6 +317,7 @@ async fn watch_task_replays_then_streams_live() {
             task_id: task_id.clone(),
             channel_id: "0".to_string(),
             daemon_instance_id: String::new(),
+            ..Default::default()
         },
     )
     .await;
@@ -368,6 +371,7 @@ async fn watch_task_with_remote_daemon_instance_id_returns_failed_precondition()
         task_id,
         channel_id: String::new(),
         daemon_instance_id: "remote-daemon-123".to_string(),
+        ..Default::default()
     }
     .encode_to_vec();
     let msg = RpcMessage {
@@ -761,6 +765,7 @@ async fn bash_pty_terminal_appears_in_list_tasks_with_pty_channel() {
         ListTasksRequest {
             session_token: GOOD_TOKEN.to_string(),
             daemon_instance_id: String::new(),
+            ..Default::default()
         },
     )
     .await;
@@ -829,6 +834,7 @@ async fn list_tasks_includes_a_running_claude_cli_and_bash_task() {
         ListTasksRequest {
             session_token: GOOD_TOKEN.to_string(),
             daemon_instance_id: String::new(),
+            ..Default::default()
         },
     )
     .await;
@@ -886,6 +892,7 @@ async fn cancel_task_cancels_a_bash_pty_task() {
         ListTasksRequest {
             session_token: GOOD_TOKEN.to_string(),
             daemon_instance_id: String::new(),
+            ..Default::default()
         },
     )
     .await;
