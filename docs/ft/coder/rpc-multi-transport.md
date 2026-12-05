@@ -117,6 +117,8 @@ and closes the stream without delivering it as data, so callers never see a synt
 
 `ClientEngine` forgets a pending call whose future (unary) or stream receiver is dropped. Abandoned entries are pruned via `Sender::is_closed` on every `register_unary` / `register_stream` call and on `pending_calls`; a reply arriving for a pruned entry finds no entry and is ignored. `ServerEngine` aborts every spawned forward on drop, so no in-flight request task outlives the engine. Pending calls and in-flight requests are `tddy-limits` limits — `rpc.client.pending` and `rpc.server.in_flight` respectively — process-wide by default, with a per-engine registry supplied via `with_limits`.
 
+On the LiveKit serving side, a connection that has ended stops costing anything. `SharedPublisher::end()` marks the publisher ended when the participant's `serve` run finishes: a publish on an ended connection fails at once with `CONNECTION_ENDED`, publishes already waiting on a retry are released, and the bounded 30× retry loop runs only while the SDK is reconnecting. Publishes waiting on a retry count on the `livekit.publisher.retrying` (`Queue`) limit. Dropping a `LiveKitParticipant` closes its `Room` (the SDK `Room` has no `Drop`), so its engine, tasks and server-side presence go with it. Chunk reassembly in `participant/serve.rs` is per-sender via `PeerReassemblers`; a disconnected peer's reassembler is forgotten on `ParticipantDisconnected`.
+
 **A genuine pre-existing bug surfaced and fixed during this work:** the original hand-rolled
 `RpcClient` delivered stream items via `tx.try_send(...)` into a capacity-32 channel — silently
 dropping data if a caller sent a burst of requests before starting to drain responses. `ClientEngine`
@@ -164,12 +166,16 @@ outstanding.
 
 ### A lost chunk frame wedges the call — deadlines are the only escape
 
-Chunk reassembly is best-effort: both `ChunkReassembler`s (Rust `chunking.rs`, TS `chunking.ts`)
-hold a partially arrived message in `pending` with **no timeout and no eviction**. A data channel
-that drops one frame of a multi-frame message therefore leaves that message permanently incomplete —
-it is never delivered, never answered, and never fails. Observed in production on a browser file
-upload: 262 KB requests (5 frames each) stopped arriving mid-file while 2-second `ListSessions` calls
-on the same channel kept flowing, so the channel was healthy and only the big request vanished.
+Chunk reassembly is best-effort, and bounded. The Rust `ChunkReassembler` (`chunking.rs`) refuses a
+frame announcing more than `MAX_CHUNKS_PER_MESSAGE` (2,048) chunks with `ChunkError::TooManyChunks`,
+evicts an incomplete message once it is older than `INCOMPLETE_MESSAGE_DEADLINE` (60 s, on the next
+insert), and counts what is still waiting in `pending_messages()`; `PeerReassemblers` drops a peer's
+partial messages when that peer disconnects. The TS mirror (`chunking.ts`) evicts expired partial
+messages on its own clock. A data channel that drops one frame of a multi-frame message therefore
+leaves that message incomplete only until its deadline — it is never delivered, never answered, and
+never fails. Observed in production on a browser file upload: 262 KB requests (5 frames each)
+stopped arriving mid-file while 2-second `ListSessions` calls on the same channel kept flowing, so
+the channel was healthy and only the big request vanished.
 
 Two consequences, both now reflected in the code:
 
@@ -188,5 +194,6 @@ Two consequences, both now reflected in the code:
 **without awaiting** it, so an oversized message still bursts N frames with no SCTP backpressure —
 the exact condition under which those upload frames were lost. Payloads that are still oversized
 (large `StreamSessionActivity` snapshots, ACP replay) pass no `timeoutMs`, so a lost frame there
-still wedges that call silently. Fixing it properly means awaiting `publishData` per frame and/or an
-eviction/nack policy in `ChunkReassembler`; both touch the shared terminal I/O hot path.
+still wedges that call until the reassembler's deadline evicts the partial message. Fixing the burst
+properly means awaiting `publishData` per frame and/or a nack policy in `ChunkReassembler`; both
+touch the shared terminal I/O hot path.
