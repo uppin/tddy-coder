@@ -157,7 +157,7 @@ tddy-github = { path = "../tddy-github" }
 tddy-daemon-livekit = { path = "../tddy-daemon-livekit" }
 tddy-livekit = { path = "../tddy-livekit" }
 tddy-livekit-testkit = { path = "../tddy-livekit-testkit" }
-livekit = "0.7"
+livekit = "0.12"
 serial_test = "3"
 pretty_assertions = { workspace = true }
 reqwest = { version = "0.12", default-features = false, features = ["blocking", "json"] }

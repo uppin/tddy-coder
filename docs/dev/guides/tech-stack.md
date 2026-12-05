@@ -127,7 +127,7 @@ Put machine-specific settings in your **per-machine `~/.cargo/config.toml`** ins
 
 # Pre-extracted libwebrtc binaries for the livekit Rust SDK, so the native build
 # skips the GitHub download. The tag must match webrtc-sys-build's WEBRTC_TAG
-# (currently webrtc-51ef663). Point at the dir for YOUR platform:
+# (currently webrtc-a545de4). Point at the dir for YOUR platform:
 [env]
 # macOS:  LK_CUSTOM_WEBRTC = "/Users/<you>/.local/share/livekit-webrtc/mac-arm64-release"
 # Linux:  LK_CUSTOM_WEBRTC = "/home/<you>/.local/share/livekit-webrtc/linux-x64-release"

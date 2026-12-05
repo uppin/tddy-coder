@@ -17,12 +17,8 @@ pub(crate) struct SharedPublisher {
     notify: Arc<tokio::sync::Notify>,
     /// Set once the connection this publisher serves has ended: nothing will ever replace its
     /// participant again, so a publish fails at once instead of retrying against it.
-    // TODO(livekit-publisher): read by `publish_data` once implemented; drop this `allow` then.
-    #[cfg_attr(not(test), allow(dead_code))]
     ended: Arc<std::sync::atomic::AtomicBool>,
     /// Counted into while a publish waits on a retry (`livekit.publisher.retrying`).
-    // TODO(livekit-publisher): read by `publish_data` once implemented; drop this `allow` then.
-    #[cfg_attr(not(test), allow(dead_code))]
     retrying: tddy_limits::LimitHandle,
 }
 
@@ -30,13 +26,6 @@ pub(crate) struct SharedPublisher {
 pub const RETRYING_LIMIT: &str = "livekit.publisher.retrying";
 
 /// What a publish on an ended connection fails with.
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "TODO(livekit-publisher): wired into the serve loop by green"
-    )
-)]
 pub const CONNECTION_ENDED: &str = "the LiveKit connection this publisher served has ended";
 
 fn retrying_limit_spec() -> tddy_limits::LimitSpec {
@@ -64,10 +53,7 @@ impl SharedPublisher {
     #[must_use]
     #[cfg_attr(
         not(test),
-        expect(
-            dead_code,
-            reason = "TODO(livekit-publisher): wired into the serve loop by green"
-        )
+        expect(dead_code, reason = "test seam: exercised by connection_end_tests")
     )]
     pub(crate) fn with_limits(mut self, limits: &tddy_limits::LimitRegistry) -> Self {
         self.retrying = limits.register(retrying_limit_spec());
@@ -76,16 +62,9 @@ impl SharedPublisher {
 
     /// The connection this publisher served has ended: every publish from now on fails with
     /// [`CONNECTION_ENDED`] at once, and publishes waiting on a retry give up.
-    #[cfg_attr(
-        not(test),
-        expect(
-            dead_code,
-            reason = "TODO(livekit-publisher): wired into the serve loop by green"
-        )
-    )]
     pub(crate) fn end(&self) {
-        // TODO(livekit-publisher): implement — set `ended`, wake the waiters.
-        let _ = (&self.ended, &self.retrying);
+        self.ended.store(true, std::sync::atomic::Ordering::SeqCst);
+        self.notify.notify_waiters();
     }
 
     pub(super) async fn update(&self, lp: LocalParticipant) {
@@ -104,7 +83,14 @@ impl SharedPublisher {
         topic: &str,
         destination_identities: &[ParticipantIdentity],
     ) -> Result<(), String> {
+        if self.ended.load(std::sync::atomic::Ordering::SeqCst) {
+            return Err(CONNECTION_ENDED.to_string());
+        }
+        let mut waiting: Option<tddy_limits::InFlight> = None;
         for attempt in 0..30 {
+            if self.ended.load(std::sync::atomic::Ordering::SeqCst) {
+                return Err(CONNECTION_ENDED.to_string());
+            }
             let local = { self.local.lock().await.clone() };
             if let Some(lp) = local {
                 let packet = DataPacket {
@@ -120,9 +106,15 @@ impl SharedPublisher {
                     log::debug!("[reconnect] publish_data failed, waiting for new participant");
                 }
             }
+            if waiting.is_none() {
+                waiting = Some(self.retrying.enter());
+            }
             tokio::select! {
                 _ = self.notify.notified() => {}
                 _ = tokio::time::sleep(Duration::from_millis(500)) => {}
+            }
+            if self.ended.load(std::sync::atomic::Ordering::SeqCst) {
+                return Err(CONNECTION_ENDED.to_string());
             }
         }
         Err("publish_data failed after 30 retries during reconnection".to_string())
