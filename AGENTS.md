@@ -59,6 +59,10 @@ for CI, run `scripts/ci-status.sh --watch` in the background under `timeout`, ne
 (it polls every 3 s). Keep one watcher per PR. A foreground command that times out keeps running,
 so do not start another one.
 
+### Incremental compilation stays on
+
+Operator decision, 2026-12-05. **Never set `CARGO_INCREMENTAL=0`** in a build, script, brief or steer, not even to save disk — it makes every rebuild slow. Free disk by deleting a finished or idle worktree's `target/` instead (`./clean`, or `rm -rf target` in that worktree).
+
 ### Setup (one-time)
 
 ```bash
