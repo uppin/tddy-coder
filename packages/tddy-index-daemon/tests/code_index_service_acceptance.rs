@@ -140,8 +140,8 @@ async fn stream_at<Req: Message, Item: Message + Default>(
     }
 }
 
-#[test]
-fn names_the_service_the_wiring_layer_registers() {
+#[tokio::test]
+async fn names_the_service_the_wiring_layer_registers() {
     // Given the entry a host registers
     let entry = a_host_over_fake_language_servers();
 
@@ -149,8 +149,8 @@ fn names_the_service_the_wiring_layer_registers() {
     assert_eq!(entry.name, "code_index.CodeIndexService");
 }
 
-#[test]
-fn registers_at_the_coordinate_its_generated_server_answers_to() {
+#[tokio::test]
+async fn registers_at_the_coordinate_its_generated_server_answers_to() {
     // Given the entry a host registers
     let entry = a_host_over_fake_language_servers();
 

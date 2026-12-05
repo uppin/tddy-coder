@@ -17,9 +17,9 @@ export interface CodeIndexStatusStripProps {
  * several phases run at once it counts the others, listing every one in its tooltip.
  *
  * While the pane is open the session warms its index, so a root reported `notLoaded` (its server
- * was let go for sitting unused) is about to load again: it reads as starting, never as "not
- * loaded". While
- * the session's stream is being reopened it says so, with why it dropped.
+ * was let go for sitting unused) is about to load again: it reads — and is marked — as starting
+ * (`idle`), never as "not loaded". While the session's stream is being reopened it says so, with why
+ * it dropped.
  */
 export function CodeIndexStatusStrip({ status }: CodeIndexStatusStripProps) {
   const { summary, detail } = describe(status);
@@ -27,7 +27,7 @@ export function CodeIndexStatusStrip({ status }: CodeIndexStatusStripProps) {
   return (
     <div
       data-testid="worktree-code-index-status"
-      data-state={status.kind}
+      data-state={status.kind === "notLoaded" ? "idle" : status.kind}
       role="status"
       className={`flex shrink-0 items-baseline gap-2 border-t border-border px-3 py-1 text-xs ${
         status.kind === "failed" ? "text-destructive" : "text-muted-foreground"

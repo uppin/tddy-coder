@@ -56,8 +56,12 @@ pub struct CodeIndexPorts {
 /// `code_index.CodeIndexService`, over a registry of warm language servers.
 ///
 /// Lets go of a server unused for the registry's idle limit, checking every
-/// `min(60 s, idle limit)` for as long as the service lives. Built inside a Tokio runtime, which
-/// the reaper runs on.
+/// `min(60 s, idle limit)` for as long as the service lives.
+///
+/// # Panics
+///
+/// Built outside a Tokio runtime: the reaper is spawned on the runtime that builds the service,
+/// which is the one every host already serves it on.
 pub struct CodeIndexServiceImpl {
     index: WorkspaceIndex,
     /// Stops the reaper when this service is dropped.
