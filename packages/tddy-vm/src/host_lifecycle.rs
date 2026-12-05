@@ -21,7 +21,6 @@ use tddy_task::{
     LABEL_HOST,
 };
 
-use crate::qemu::QemuVmArgs;
 use crate::registry::{VmManager, VmState};
 use crate::run_record::ProcessProbe;
 use crate::vm::VmError;
@@ -74,24 +73,6 @@ struct VmStartBody {
     manager: Arc<VmManager>,
 }
 
-/// The last up to 10 non-empty lines of the emulator's stderr log for `image_path`.
-///
-/// Empty when there is no readable log: a missing file, an unreadable file, or a log
-/// with no non-empty lines all read back as nothing extra.
-fn stderr_log_tail(image_path: &str) -> Vec<String> {
-    let path = QemuVmArgs::console_stderr_log_path(image_path);
-    let Ok(contents) = std::fs::read_to_string(&path) else {
-        return Vec::new();
-    };
-    let lines: Vec<String> = contents
-        .lines()
-        .filter(|line| !line.trim().is_empty())
-        .map(str::to_string)
-        .collect();
-    let skip = lines.len().saturating_sub(10);
-    lines[skip..].to_vec()
-}
-
 #[async_trait]
 impl TaskBody for VmStartBody {
     async fn run(self: Box<Self>, ctx: TaskContext) -> TaskStatus {
@@ -113,7 +94,7 @@ impl TaskBody for VmStartBody {
                 if let Some(log) = ctx.log() {
                     log.append(LogStream::Stderr, &error.to_string());
                     if let Some(image_path) = self.image_path.as_deref() {
-                        for line in stderr_log_tail(image_path) {
+                        for line in self.manager.boot_stderr_tail(image_path, 10) {
                             log.append(LogStream::Stderr, &line);
                         }
                     }

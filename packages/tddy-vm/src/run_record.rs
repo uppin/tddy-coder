@@ -5,6 +5,7 @@
 //!
 //! Feature: docs/ft/vm/1-WIP/PRD-2026-12-04-host-roster-vm-lifecycle.md
 
+use crate::qemu::QemuVmArgs;
 use crate::registry::{VmManager, VmState};
 use crate::vm::{RunningVm, VmError, VmLogin};
 
@@ -95,5 +96,24 @@ impl VmManager {
         let path = self.run_record_path(name);
         let json = self.fs.read_to_string(&path).ok()?;
         serde_json::from_str(&json).ok()
+    }
+
+    /// The last up to `max_lines` non-empty lines of the emulator's stderr log for
+    /// `image_path`, read through the filesystem port.
+    ///
+    /// Empty when there is no readable log: a missing file, an unreadable file, or a
+    /// log with no non-empty lines all read back as nothing extra.
+    pub fn boot_stderr_tail(&self, image_path: &str, max_lines: usize) -> Vec<String> {
+        let path = QemuVmArgs::console_stderr_log_path(image_path);
+        let Ok(contents) = self.fs.read_to_string(&path) else {
+            return Vec::new();
+        };
+        let lines: Vec<String> = contents
+            .lines()
+            .filter(|line| !line.trim().is_empty())
+            .map(str::to_string)
+            .collect();
+        let skip = lines.len().saturating_sub(max_lines);
+        lines[skip..].to_vec()
     }
 }
