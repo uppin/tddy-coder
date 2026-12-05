@@ -6,11 +6,52 @@
 //! `tddy_metrics_dir_bytes`; and per limit `tddy_limit_{capacity,depth,high_water}` plus the
 //! counters `tddy_limit_{rejected,dropped}_total`, labelled `limit` and `kind`.
 
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::Arc;
 
 use crate::sampler::{SampleSource, TaskCounts};
-use crate::store::Sample;
+use crate::store::{Sample, SeriesKind};
+
+fn gauge(name: &str, unit: &str, value: f64) -> Sample {
+    Sample {
+        name: name.to_string(),
+        labels: BTreeMap::new(),
+        kind: SeriesKind::Gauge,
+        unit: unit.to_string(),
+        value,
+    }
+}
+
+fn limit_sample(
+    name: &str,
+    labels: &BTreeMap<String, String>,
+    kind: SeriesKind,
+    unit: &str,
+    value: f64,
+) -> Sample {
+    Sample {
+        name: name.to_string(),
+        labels: labels.clone(),
+        kind,
+        unit: unit.to_string(),
+        value,
+    }
+}
+
+/// True when every component of `prefix` matches the leading components of `target`, in order
+/// (the mount-selection rule of `tddy-host-service`'s `select_mount_for_path`, copied so this
+/// crate does not depend on it).
+fn is_component_prefix(prefix: &std::path::Path, target: &std::path::Path) -> bool {
+    let mut target_components = target.components();
+    for prefix_component in prefix.components() {
+        match target_components.next() {
+            Some(component) if component == prefix_component => {}
+            _ => return false,
+        }
+    }
+    true
+}
 
 /// This process: resident memory, descriptors, threads, CPU time.
 pub struct ProcessSource;
@@ -33,8 +74,24 @@ impl SampleSource for ProcessSource {
         "process"
     }
     fn sample(&self) -> Result<Vec<Sample>, String> {
-        // TODO(metrics-store): implement over `tddy_metrics::process_stats::ProcessStats::sample`.
-        Ok(Vec::new())
+        let snapshot = tddy_metrics::process_stats::ProcessStats::sample()
+            .map_err(|error| error.to_string())?;
+        Ok(vec![
+            gauge(
+                "process_resident_memory_bytes",
+                "bytes",
+                snapshot.resident_bytes as f64,
+            ),
+            gauge("process_open_fds", "count", snapshot.open_fds as f64),
+            gauge("process_threads", "count", snapshot.threads as f64),
+            Sample {
+                name: "process_cpu_seconds_total".to_string(),
+                labels: BTreeMap::new(),
+                kind: SeriesKind::Counter,
+                unit: "seconds".to_string(),
+                value: snapshot.cpu_seconds,
+            },
+        ])
     }
 }
 
@@ -55,9 +112,20 @@ impl SampleSource for TaskSource {
         "tasks"
     }
     fn sample(&self) -> Result<Vec<Sample>, String> {
-        // TODO(metrics-store): implement
-        let _ = &self.tasks;
-        Ok(Vec::new())
+        let mut samples = Vec::new();
+        if let Ok(handle) = tokio::runtime::Handle::try_current() {
+            samples.push(gauge(
+                "tokio_alive_tasks",
+                "count",
+                handle.metrics().num_alive_tasks() as f64,
+            ));
+        }
+        for (state, count) in (self.tasks)() {
+            let mut sample = gauge("tddy_tasks", "count", count as f64);
+            sample.labels.insert("state".to_string(), state);
+            samples.push(sample);
+        }
+        Ok(samples)
     }
 }
 
@@ -84,9 +152,36 @@ impl SampleSource for DiskSource {
         "disk"
     }
     fn sample(&self) -> Result<Vec<Sample>, String> {
-        // TODO(metrics-store): implement
-        let _ = (&self.fs, &self.data_dir, &self.metrics_dir);
-        Ok(Vec::new())
+        let disks = sysinfo::Disks::new_with_refreshed_list();
+        let data_dir = self.data_dir.clone();
+        let mount = disks
+            .list()
+            .iter()
+            .filter(|disk| is_component_prefix(disk.mount_point(), &data_dir))
+            .max_by_key(|disk| disk.mount_point().components().count())
+            .ok_or_else(|| format!("no filesystem mounts {}", data_dir.display()))?;
+        let mut samples = vec![
+            gauge("disk_free_bytes", "bytes", mount.available_space() as f64),
+            gauge("disk_total_bytes", "bytes", mount.total_space() as f64),
+        ];
+        let mut metrics_bytes: u64 = 0;
+        match self.fs.read_dir(&self.metrics_dir) {
+            Ok(entries) => {
+                for entry in entries {
+                    if let Ok(metadata) = self.fs.metadata(&entry) {
+                        metrics_bytes += metadata.len;
+                    }
+                }
+            }
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+            Err(error) => return Err(error.to_string()),
+        }
+        samples.push(gauge(
+            "tddy_metrics_dir_bytes",
+            "bytes",
+            metrics_bytes as f64,
+        ));
+        Ok(samples)
     }
 }
 
@@ -107,8 +202,52 @@ impl SampleSource for LimitsSource {
         "limits"
     }
     fn sample(&self) -> Result<Vec<Sample>, String> {
-        // TODO(metrics-store): implement
-        let _ = &self.limits;
-        Ok(Vec::new())
+        let mut samples = Vec::new();
+        for reading in self.limits.readings() {
+            let mut labels = BTreeMap::new();
+            labels.insert("limit".to_string(), reading.name.clone());
+            labels.insert("kind".to_string(), reading.kind.as_str().to_string());
+            for (key, value) in &reading.labels {
+                labels.insert(key.clone(), value.clone());
+            }
+            if let Some(capacity) = reading.capacity {
+                samples.push(limit_sample(
+                    "tddy_limit_capacity",
+                    &labels,
+                    SeriesKind::Gauge,
+                    "count",
+                    capacity as f64,
+                ));
+            }
+            samples.push(limit_sample(
+                "tddy_limit_depth",
+                &labels,
+                SeriesKind::Gauge,
+                "count",
+                reading.depth as f64,
+            ));
+            samples.push(limit_sample(
+                "tddy_limit_high_water",
+                &labels,
+                SeriesKind::Gauge,
+                "count",
+                reading.high_water as f64,
+            ));
+            samples.push(limit_sample(
+                "tddy_limit_rejected_total",
+                &labels,
+                SeriesKind::Counter,
+                "count",
+                reading.rejected_total as f64,
+            ));
+            samples.push(limit_sample(
+                "tddy_limit_dropped_total",
+                &labels,
+                SeriesKind::Counter,
+                "count",
+                reading.dropped_total as f64,
+            ));
+        }
+        Ok(samples)
     }
 }

@@ -100,11 +100,11 @@ The streak's real dependency edges (behaviour needs marked `⇒`):
 
 ## Scope
 
-- [ ] Store: day files, rotation, retention, list, query with step aggregates
-- [ ] Process reader (Linux + macOS) and the fd fix
-- [ ] Sampler + four sources
-- [ ] Config section with defaults and validation
-- [ ] Daemon runtime task + store handle (Desktop inherits)
+- [x] Store: day files, rotation, retention, list, query with step aggregates
+- [x] Process reader (Linux + macOS) and the fd fix
+- [x] Sampler + four sources
+- [x] Config section with defaults and validation
+- [x] Daemon runtime task + store handle (Desktop inherits)
 - [ ] Docs: `daemon-settings.md` section, `dev.daemon.yaml` example (at wrap)
 
 ## Technical Changes
@@ -197,12 +197,12 @@ Do **not**: register limits here, add RPC or LiveKit counters (n13 #1145), or to
 
 ## Implementation Milestones
 
-- [ ] Store write/list/query in one day file
-- [ ] Rotation + retention across day files
-- [ ] Step aggregates incl. `rate` on counters
-- [ ] Process reader on Linux and macOS; `process_open_fds` correct on macOS
-- [ ] Sampler and sources
-- [ ] Config + daemon wiring
+- [x] Store write/list/query in one day file
+- [x] Rotation + retention across day files
+- [x] Step aggregates incl. `rate` on counters
+- [x] Process reader on Linux and macOS; `process_open_fds` correct on macOS
+- [x] Sampler and sources
+- [x] Config + daemon wiring
 
 ## Testing Plan
 
@@ -216,31 +216,31 @@ No LiveKit.
 Approved by the operator 2026-12-04.
 
 **tddy-metrics-store** — `packages/tddy-metrics-store/tests/store_acceptance.rs` (explicit timestamps, temp dirs)
-- `samples_recorded_on_two_utc_days_land_in_two_day_files` — ❌
-- `a_range_query_across_midnight_returns_both_days_in_time_order` — ❌
-- `opening_the_store_deletes_day_files_older_than_the_retention_and_keeps_the_rest` — ❌ (keeps the last 7 UTC days, today included)
-- `a_day_change_while_recording_purges_the_expired_file` — ❌
-- `listing_names_every_series_in_the_range_with_its_labels_kind_and_first_and_last_sample` — ❌
-- `a_stepped_query_aggregates_each_step_by_max` — ❌
-- `rate_over_a_counter_returns_the_per_second_increase` — ❌
-- `rate_over_a_gauge_is_refused_naming_the_kind` — ❌
-- `labels_select_one_series_among_several_of_the_same_name` — ❌
-- `an_answer_past_its_point_limit_is_truncated_and_says_so` — ❌
+- `samples_recorded_on_two_utc_days_land_in_two_day_files` — ✅
+- `a_range_query_across_midnight_returns_both_days_in_time_order` — ✅
+- `opening_the_store_deletes_day_files_older_than_the_retention_and_keeps_the_rest` — ✅ (keeps the last 7 UTC days, today included)
+- `a_day_change_while_recording_purges_the_expired_file` — ✅
+- `listing_names_every_series_in_the_range_with_its_labels_kind_and_first_and_last_sample` — ✅
+- `a_stepped_query_aggregates_each_step_by_max` — ✅
+- `rate_over_a_counter_returns_the_per_second_increase` — ✅
+- `rate_over_a_gauge_is_refused_naming_the_kind` — ✅
+- `labels_select_one_series_among_several_of_the_same_name` — ✅
+- `an_answer_past_its_point_limit_is_truncated_and_says_so` — ✅
 
 **tddy-metrics-store** — `packages/tddy-metrics-store/tests/sampler_acceptance.rs`
-- `one_tick_records_process_task_disk_and_limit_series` — ❌
-- `the_daemon_store_writes_todays_metrics_file_on_its_first_tick` — ❌
-- `a_failing_source_does_not_stop_the_others_from_being_recorded` — ❌
+- `one_tick_records_process_task_disk_and_limit_series` — ✅
+- `the_daemon_store_writes_todays_metrics_file_on_its_first_tick` — ✅
+- `a_failing_source_does_not_stop_the_others_from_being_recorded` — ✅
 
 **tddy-metrics** — `packages/tddy-metrics/tests/process_stats.rs`
-- `the_process_reports_its_resident_memory_threads_and_descriptors` — ❌
-- `cpu_time_does_not_go_backwards` — ❌
-- (pre-existing, `tests/endpoint.rs`) `open_file_descriptors_are_sampled_at_scrape_time` — ❌ on macOS on master; this node fixes it
+- `the_process_reports_its_resident_memory_threads_and_descriptors` — ✅
+- `cpu_time_does_not_go_backwards` — ✅
+- (pre-existing, `tests/endpoint.rs`) `open_file_descriptors_are_sampled_at_scrape_time` — ✅ on macOS on master; this node fixes it
 
 **tddy-daemon-kernel** — `packages/tddy-daemon-kernel/tests/metrics_store_config_unit.rs`
-- `metrics_store_defaults_to_enabled_sixty_seconds_and_seven_days` — ❌
-- `a_sample_interval_below_ten_seconds_is_refused_by_name` — ❌
-- `a_retention_of_zero_days_is_refused_by_name` — ❌
+- `metrics_store_defaults_to_enabled_sixty_seconds_and_seven_days` — ✅
+- `a_sample_interval_below_ten_seconds_is_refused_by_name` — ✅
+- `a_retention_of_zero_days_is_refused_by_name` — ✅
 - `the_store_can_be_turned_off`, `an_unknown_key_under_metrics_store_is_refused` — ✅ guards
 
 ## Technical Debt & Production Readiness
@@ -276,7 +276,11 @@ _(none yet)_
 
 ### /validate-changes
 
-_(not run)_
+2026-12-05: stack gate clean (base merged in, `origin/feature/bounds/limits..HEAD` is this PR's
+commits plus the merge only); every `TODO(metrics-store)` body implemented, no parent-owned
+surface added, no boundary trespass. Scoped gates: `./test -p tddy-metrics-store -p tddy-metrics
+-p tddy-daemon-kernel -p tddy-daemon` all green; clippy `--all-targets -D warnings` on the four
+packages and `cargo fmt --check` clean.
 
 ### /validate-tests
 
@@ -307,10 +311,10 @@ _(not run)_
 - [x] Run acceptance tests (verify they fail)
 - [x] USER REVIEW — acceptance tests
 - [x] TDD Red — write failing unit/integration tests
-- [ ] TDD Green — implement with quality code
+- [x] TDD Green — implement with quality code
 - [ ] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete
-- [ ] Run the touched packages' tests (`./test -p tddy-metrics-store`, `./test -p tddy-metrics`, `./test -p tddy-daemon-kernel`, `./test -p tddy-daemon`) — verify 100% pass
+- [x] Run the touched packages' tests (`./test -p tddy-metrics-store`, `./test -p tddy-metrics`, `./test -p tddy-daemon-kernel`, `./test -p tddy-daemon`) — verify 100% pass
 - [ ] Validate changes (/validate-changes)
 - [ ] Refactor issues from change validation
 - [ ] USER REVIEW — development complete

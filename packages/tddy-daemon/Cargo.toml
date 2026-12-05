@@ -63,6 +63,7 @@ tddy-rpc = { path = "../tddy-rpc" }
 # The daemon's Prometheus metrics: built here, recorded through the RPC seam in
 # `server.rs`, served on the private listener `main.rs` starts.
 tddy-metrics = { path = "../tddy-metrics" }
+tddy-limits = { path = "../tddy-limits" }
 tddy-metrics-store = { path = "../tddy-metrics-store" }
 # The agent-facing tool socket wraps a UnixStream as a tddy-rpc endpoint (`StdioEndpoint::from_duplex`).
 tddy-service = { path = "../tddy-service" }

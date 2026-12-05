@@ -35,15 +35,30 @@ impl MetricsSampler {
     /// Read every source once and record the samples at `at`. A source that fails is logged and
     /// skipped; the others are still recorded. Answers how many samples were recorded.
     pub fn tick(&self, at: SystemTime) -> Result<usize, StoreError> {
-        // TODO(metrics-store): implement
-        let _ = (at, &self.store, &self.sources);
-        Ok(0)
+        let mut samples = Vec::new();
+        for source in &self.sources {
+            match source.sample() {
+                Ok(mut from_source) => samples.append(&mut from_source),
+                Err(error) => {
+                    log::warn!("metrics source {} failed: {error}", source.name());
+                }
+            }
+        }
+        let recorded = samples.len();
+        self.store.record(at, &samples)?;
+        Ok(recorded)
     }
 
     /// Tick every `interval` (missed ticks skipped) until the task is aborted.
     pub async fn run(self, interval: Duration) {
-        // TODO(metrics-store): implement
-        let _ = interval;
+        let mut ticker = tokio::time::interval(interval);
+        ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+        loop {
+            ticker.tick().await;
+            if let Err(error) = self.tick(SystemTime::now()) {
+                log::warn!("metrics sampler tick failed: {error}");
+            }
+        }
     }
 }
 

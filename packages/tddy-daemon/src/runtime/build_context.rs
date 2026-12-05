@@ -94,15 +94,18 @@ impl BuildContext {
             telegram_identity_check: telegram.identity_check,
             telegram_inbound: telegram.inbound,
             credential_sync_publish_watch: None,
+            metrics_sampler: None,
         };
         let agent_tool_sockets = agent_tool_sockets_for_host(&options);
         // One metrics registry per runtime (never global), built exactly when the config asks
         // for the private listener that serves it. `tddy_build_info` carries this binary's
         // version, so a scrape tells which daemon it came from.
-        let metrics = config
-            .metrics
-            .as_ref()
-            .map(|_| Arc::new(tddy_metrics::DaemonMetrics::new(env!("CARGO_PKG_VERSION"))));
+        let metrics = config.metrics.as_ref().map(|_| {
+            Arc::new(
+                tddy_metrics::DaemonMetrics::new(env!("CARGO_PKG_VERSION"))
+                    .with_limits(tddy_limits::LimitRegistry::process()),
+            )
+        });
         Self {
             config,
             options,
@@ -178,13 +181,39 @@ impl BuildContext {
             .install_roster(cloned_entries(&self.identity.rpc_entries));
     }
 
-    pub(super) fn into_runtime(self) -> DaemonRuntime {
+    pub(super) fn into_runtime(mut self) -> DaemonRuntime {
+        // The resource history (`metrics_store:`): open the store under the data dir and hand
+        // its sampler to the runtime tasks. A failed open logs and leaves the store `None` —
+        // the daemon still starts.
+        let mut metrics_store = None;
+        if self.config.metrics_store.enabled {
+            let tasks = task_counts(&self);
+            match tddy_metrics_store::daemon_store(
+                Arc::new(tddy_fs::DiskFs),
+                &self.identity.keys.tddy_data_dir,
+                tddy_metrics_store::StoreConfig {
+                    retention_days: self.config.metrics_store.retention_days,
+                },
+                tddy_limits::LimitRegistry::process(),
+                tasks,
+                std::time::SystemTime::now(),
+            ) {
+                Ok((store, sampler)) => {
+                    let interval = std::time::Duration::from_secs(
+                        self.config.metrics_store.sample_interval_secs,
+                    );
+                    self.tasks.metrics_sampler = Some((sampler, interval));
+                    metrics_store = Some(store);
+                }
+                Err(error) => {
+                    log::error!(target: "tddy_daemon", "metrics store failed to open: {error}");
+                }
+            }
+        }
         DaemonRuntime {
             entries: self.identity.rpc_entries,
             metrics: self.metrics,
-            // TODO(metrics-store): open the store with `tddy_metrics_store::daemon_store` under the
-            // data dir when `config.metrics_store.enabled`, and run its sampler in `RuntimeTasks`.
-            metrics_store: None,
+            metrics_store,
             config: self.config,
             cli_sessions: self.registries.shared_cli_manager,
             session_host: self.session_host,
@@ -195,6 +224,38 @@ impl BuildContext {
             credential_vaults: self.identity.credential_vaults,
         }
     }
+}
+
+/// The sampler's task counts: the session host's registry, counted by state. The registry's
+/// `list` is async and the sampler's closure is not, so the count runs on the runtime's
+/// blocking pool; with no host (or no runtime) there is nothing to count.
+fn task_counts(context: &BuildContext) -> tddy_metrics_store::TaskCounts {
+    let Some(host) = context.session_host.clone() else {
+        return Arc::new(Vec::new);
+    };
+    Arc::new(move || {
+        let registry = host.task_registry();
+        let Ok(handle) = tokio::runtime::Handle::try_current() else {
+            return Vec::new();
+        };
+        let handles = tokio::task::block_in_place(|| handle.block_on(registry.list()));
+        let mut counts: Vec<(String, u64)> = Vec::new();
+        for task in handles {
+            let state = match task.status() {
+                tddy_task::TaskStatus::Pending => "pending",
+                tddy_task::TaskStatus::Running => "running",
+                tddy_task::TaskStatus::Completed { .. } => "completed",
+                tddy_task::TaskStatus::Failed { .. } => "failed",
+                tddy_task::TaskStatus::Cancelled => "cancelled",
+            };
+            match counts.iter_mut().find(|(name, _)| name == state) {
+                Some((_, count)) => *count += 1,
+                None => counts.push((state.to_string(), 1)),
+            }
+        }
+        counts.sort();
+        counts
+    })
 }
 
 fn agent_tool_sockets_for_host(

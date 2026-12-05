@@ -372,15 +372,40 @@ pub struct MetricsConfig {
 }
 
 /// `metrics_store:` — how the daemon records its resource history (`tddy-metrics-store`).
-#[derive(Debug, Clone, PartialEq, Eq, Default, serde::Deserialize, serde::Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
 #[serde(deny_unknown_fields, default)]
 pub struct MetricsStoreConfig {
     /// Record at all. Default `true`.
+    #[serde(default = "default_metrics_store_enabled")]
     pub enabled: bool,
     /// Seconds between samples. Default 60; at least 10.
+    #[serde(default = "default_metrics_store_sample_interval_secs")]
     pub sample_interval_secs: u64,
     /// Days of day files kept. Default 7; at least 1.
+    #[serde(default = "default_metrics_store_retention_days")]
     pub retention_days: u32,
+}
+
+fn default_metrics_store_enabled() -> bool {
+    true
+}
+
+fn default_metrics_store_sample_interval_secs() -> u64 {
+    60
+}
+
+fn default_metrics_store_retention_days() -> u32 {
+    7
+}
+
+impl Default for MetricsStoreConfig {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            sample_interval_secs: 60,
+            retention_days: 7,
+        }
+    }
 }
 
 impl MetricsStoreConfig {
@@ -393,7 +418,15 @@ impl MetricsStoreConfig {
     /// Refuse a section that asks for a sample interval below 10 s or a retention below a day,
     /// naming the field and the floor.
     pub fn validate(&self) -> anyhow::Result<()> {
-        // TODO(metrics-store): implement
+        if self.sample_interval_secs < 10 {
+            anyhow::bail!(
+                "metrics_store.sample_interval_secs must be at least 10, got {}",
+                self.sample_interval_secs
+            );
+        }
+        if self.retention_days == 0 {
+            anyhow::bail!("metrics_store.retention_days must be at least 1, got 0");
+        }
         Ok(())
     }
 }

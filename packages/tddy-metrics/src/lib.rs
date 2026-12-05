@@ -305,17 +305,11 @@ fn encode_limits(readings: &[tddy_limits::LimitReading]) -> String {
     buffer
 }
 
-#[cfg(unix)]
 fn count_open_fds() -> u64 {
     // The read itself holds one fd while counting, so this reads one high — fine for a gauge.
-    std::fs::read_dir("/proc/self/fd")
-        .map(|entries| entries.count() as u64)
+    crate::process_stats::ProcessStats::sample()
+        .map(|snapshot| snapshot.open_fds)
         .unwrap_or(0)
-}
-
-#[cfg(not(unix))]
-fn count_open_fds() -> u64 {
-    0
 }
 
 /// The private metrics listener.
