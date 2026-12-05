@@ -341,7 +341,9 @@ mod tests {
     }
 
     fn a_toml_support_with_a_server() -> SupportRegistry {
-        supports_of(a_toml_support_launching(Some(LaunchSpec::new("/opt/fake-ls"))))
+        supports_of(a_toml_support_launching(Some(LaunchSpec::new(
+            "/opt/fake-ls",
+        ))))
     }
 
     #[test]

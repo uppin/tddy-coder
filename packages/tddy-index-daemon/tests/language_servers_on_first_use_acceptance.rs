@@ -35,7 +35,7 @@ use tddy_index_daemon::{
 };
 use tddy_lsp::{LanguageId, LaunchSpec, LspAllowList, LspKey, LspRegistry};
 use tddy_task::TaskRegistry;
-use tddy_zed_extensions::ExtensionsDir;
+use tddy_zed_extensions::{ExtensionsDir, InstalledExtensions};
 use tokio::sync::mpsc;
 
 /// The longest any one awaited event may take. It bounds a failure rather than paces a success:
@@ -153,7 +153,10 @@ fn root_of(workspace: &tempfile::TempDir) -> PathBuf {
 /// A plan in `root` renaming `port` under `[server]` — line 3 of [`APP_TOML`] — to `new_name`,
 /// anchored by item as `restructure anchors` writes it.
 fn a_plan_renaming_the_port_key_to(root: &Path, new_name: &str) -> PathBuf {
-    let port_line = APP_TOML.split('\n').nth(2).expect("line 3 of the app config");
+    let port_line = APP_TOML
+        .split('\n')
+        .nth(2)
+        .expect("line 3 of the app config");
     let op = json!({
         "id": "r1",
         "op": "rename_symbol",
@@ -219,8 +222,11 @@ fn a_data_dir_serving_demo_toml_with(arguments: &[&str]) -> tempfile::TempDir {
             "arguments": arguments,
         } } }
     });
-    std::fs::write(data.path().join("extensions/settings.json"), settings.to_string())
-        .expect("write the settings");
+    std::fs::write(
+        data.path().join("extensions/settings.json"),
+        settings.to_string(),
+    )
+    .expect("write the settings");
     data
 }
 
@@ -232,7 +238,10 @@ fn a_host_with_the_extensions_under(data: &Path) -> AHost {
     let failures = supports
         .with_installed_extensions(&ExtensionsDir::under_data_dir(data))
         .expect("the extensions register");
-    assert!(failures.is_empty(), "a grammar failed to load: {failures:?}");
+    assert!(
+        failures.is_empty(),
+        "a grammar failed to load: {failures:?}"
+    );
     let servers = LspRegistry::new(
         supports.allow_list(),
         TaskRegistry::new(),
@@ -418,7 +427,10 @@ fn a_message_carrying<Req: Message>(request: Req) -> tddy_rpc::RpcMessage {
 
 /// The operations a run applied, refusals panicking with the run's events.
 fn the_operations_applied(events: &[Result<RestructureEvent, tddy_rpc::Status>]) -> usize {
-    let refusals: Vec<_> = events.iter().filter_map(|event| event.as_ref().err()).collect();
+    let refusals: Vec<_> = events
+        .iter()
+        .filter_map(|event| event.as_ref().err())
+        .collect();
     assert!(refusals.is_empty(), "the apply was refused: {refusals:?}");
     events
         .iter()
@@ -452,7 +464,10 @@ impl ProgressStream {
                 });
             let payload = next
                 .unwrap_or_else(|| {
-                    panic!("{} ended without reporting {state:?}: {seen:#?}", self.method)
+                    panic!(
+                        "{} ended without reporting {state:?}: {seen:#?}",
+                        self.method
+                    )
                 })
                 .unwrap_or_else(|status| panic!("{} failed: {status:?}", self.method));
             let progress =
