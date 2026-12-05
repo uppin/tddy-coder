@@ -19,6 +19,7 @@
 | 2026-10-20 | 2,885 → 2,857 (−28) | `#satellite` 12/13 (#634): `SessionTokenMinter` and `RemoteSnapshotSource` move to `tddy_daemon_extensions::split_rooms` (re-exported here), and `WorktreeSnapshot` is defined there too (the kernel re-exports it). Smaller, still 5.7× over. Not split here: #633 and #635 in the same stack touch this file |
 | 2026-10-21 | 2,857 → 2,652 (−205) | `#satellite` 13/13 (#635): the measurement functions (`snapshot_worktree*`, `git_output`, `git_stdout*`, `numstat_within`, `untracked_file_count`) move to `tddy_worktree_service::worktree_measurement` (re-exported here), `session_type_is_facilitated_here` to `tddy-agent-launch`, `OpenedSessionRoom` becomes `OpenedRoom`. Smaller, still 5.3× over; seam A's measurement half is gone |
 | 2026-11-26 | 2,657 → 2,682 (+25) | **worse** by 25 in #1047 (`#fs-port` 3/13): the WIP scratch-index seeding through the port (`seed_scratch_index_on` + `MemFs` behaviour test). Not split here: only this node touches this file in the stack, but a 2,682-line split buries the migration diff — deferred to the sweep node after the stack lands |
+| 2026-12-04 | 2,682 → 2,676 (−6) | #1134 (`#bounds` 2/13): the poll's whole-file activity read is replaced by `ActivityTail` (owned by `session_activity_feed`), so `session_room.rs` net-shrinks as planned. Smaller, still over budget; unchanged in kind |
 
 ## What the gate found
 

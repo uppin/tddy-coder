@@ -17,7 +17,9 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use log::warn;
 use prost::Message as _;
-use tddy_core::agent_activity::{read_agent_activity, AgentActivityRecord, STATUS_RUNNING};
+use tddy_core::agent_activity::{AgentActivityRecord, STATUS_RUNNING};
+
+use crate::session_activity_feed::{activity_frame, ActivityTail};
 use tddy_livekit::{
     BroadcastPublisher, JoinedParticipant, LiveKitParticipant, RoomMetadataClient, RpcService,
     TokenGenerator,
@@ -1497,7 +1499,6 @@ impl SessionRoomRegistry {
                 room_name: room_name.to_string(),
                 session_id: hosting.codebase_session_id.to_string(),
                 worktree_root: hosting.worktree_root.map(Path::to_path_buf),
-                session_dir: hosting.session_dir.to_path_buf(),
                 git_timeout: hosting.config.session_room_git_timeout(),
                 source,
                 metadata,
@@ -1505,6 +1506,7 @@ impl SessionRoomRegistry {
                 activity: Arc::clone(&activity),
                 deltas: Arc::clone(&deltas),
                 broadcast_rows: BroadcastActivityRows::default(),
+                activity_tail: Arc::new(Mutex::new(ActivityTail::of_session(hosting.session_dir))),
                 wip_ref_released: Arc::clone(&wip_ref_released),
                 interval: hosting.config.session_room_poll_interval(),
                 previous: measured.snapshot,
@@ -1992,7 +1994,7 @@ fn attachment_basenames(session_dir: &Path) -> Vec<String> {
 
 /// Which rows of a session's activity log a room has already put on the wire.
 ///
-/// Keyed by call rather than by line, because [`read_agent_activity`] coalesces the log by
+/// Keyed by call rather than by line, because the activity log is coalesced by
 /// `call_id`: a call appears once, in its latest state, so "which rows are new" can never be a count
 /// of lines read. Each call is remembered together with whether the row that went out for it was its
 /// terminal one — a call is written twice, `running` when it starts and `completed`/`error` when it
@@ -2154,10 +2156,6 @@ struct SessionRoomPoll {
     /// delta and no WIP ref, because both are made out of the objects of a repository this host
     /// does not have.
     worktree_root: Option<PathBuf>,
-    /// The session directory holding the agent-activity log this loop tails. Local wherever the
-    /// checkout is: the log is written beside the agent, which is on this host by definition —
-    /// this daemon is the one hosting its room.
-    session_dir: PathBuf,
     /// The budget one tick's git work gets, the same `session_room.git_timeout_ms` the measurement
     /// spends.
     git_timeout: Duration,
@@ -2176,6 +2174,9 @@ struct SessionRoomPoll {
     /// The rows of the activity log this loop has already broadcast. Held by the loop rather than by
     /// the room, because it is the loop's own place in a log nothing else reads.
     broadcast_rows: BroadcastActivityRows,
+    /// The incremental tail of this session's activity log. Behind a mutex because
+    /// [`Self::read_activity_log`] takes `&self` and runs the tail on the blocking pool.
+    activity_tail: Arc<Mutex<ActivityTail>>,
     /// See [`WipRefRelease`]: held across this loop's publish so a tick cannot outlive the close
     /// that released its ref.
     wip_ref_released: WipRefRelease,
@@ -2253,9 +2254,9 @@ impl SessionRoomPoll {
             let measured = match self.source.measure().await {
                 Measurement::Taken(measured) => measured,
                 // Costs the whole tick, the activity log included: a call attributed to a window
-                // that was never measured would name a delta that does not exist, and the log is
-                // read whole on the next tick anyway — nothing is lost by waiting for one that
-                // knows what the checkout looks like.
+                // that was never measured would name a delta that does not exist, and the tail
+                // picks the rows up on the next tick anyway — nothing is lost by waiting for one
+                // that knows what the checkout looks like.
                 Measurement::Unavailable => continue,
                 // A checkout that is gone is not a checkout that changed: a missing directory
                 // answers every git question with silence, which would read as "HEAD moved to the
@@ -2531,33 +2532,25 @@ impl SessionRoomPoll {
         Some(recorded_seq)
     }
 
-    /// Put the calls the agent has made since the last tick into the room, each attributed to the
-    /// delta that covers it (AC4, AC5).
+    /// The session's coalesced calls as of now via [`ActivityTail::read_coalesced`], or `None`
+    /// when its log could not be read.
     ///
-    /// The log is the source, rather than the writer telling the room directly, for two reasons.
-    /// It is the one place every session type's calls meet — the daemon writes it for claude-cli
-    /// and sandbox sessions, the coder participant for tool and cursor-cli ones — so tailing it
-    /// makes this loop the single broadcaster instead of one per writer. And it is the only
-    /// ordering in which a record can name a delta that exists: a writer broadcasting as it records
-    /// publishes before the tick that measured the call has run, and a client looking that delta up
-    /// is told the call is unknown.
-    ///
-    /// A log that cannot be read costs this tick its attribution and nothing more — never an empty
-    /// reading, which would mark every call it holds as broadcast and lose them all silently.
-    ///
-    /// TODO(session-room): read only what was appended since the last tick. The file is read whole
-    /// every `session_room.poll_interval_ms`, and it carries the full input and full output of every
-    /// tool call, so a long session pays its own size twice a second for as long as its room is
-    /// open.
-    /// The session's activity log as of now, or `None` when it could not be read — in which case
-    /// this tick attributes nothing and the next one reads the log whole again, so nothing is lost.
-    ///
-    /// Called before the measurement, not after: see the note at the call site.
+    /// The log is the source because it is where every session type's calls meet and the only
+    /// ordering in which a record can name a delta that exists. A failed read attributes nothing
+    /// this tick — never an empty reading — and the next tick retries from the same offset.
+    /// Called before the measurement: see the note at the call site.
     async fn read_activity_log(&self) -> Option<Vec<AgentActivityRecord>> {
         // Blocking file I/O, on the blocking pool for the same reason the tick's git work is: this
         // runs on the runtime that serves every room's RPC.
-        let session_dir = self.session_dir.clone();
-        match tokio::task::spawn_blocking(move || read_agent_activity(&session_dir)).await {
+        let activity_tail = Arc::clone(&self.activity_tail);
+        match tokio::task::spawn_blocking(move || {
+            activity_tail
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .read_coalesced(&tddy_fs::DiskFs)
+        })
+        .await
+        {
             Ok(Ok(log)) => Some(log),
             Ok(Err(e)) => {
                 warn!(
@@ -2620,7 +2613,8 @@ impl SessionRoomPoll {
             // hold its change. A lost broadcast is a gap the client's own `seq` de-duplication
             // already describes; a re-attributed call is a wrong answer.
             self.broadcast_rows.mark_broadcast(&record);
-            let frame = tddy_service::agent_activity_to_proto(record).encode_to_vec();
+            let frame =
+                activity_frame(record, tddy_livekit::broadcast::MAX_BROADCAST_PAYLOAD_BYTES);
             if let Err(e) = self.activity.publish(&frame).await {
                 warn!(
                     "session_room: {} could not broadcast an activity record: {e}",

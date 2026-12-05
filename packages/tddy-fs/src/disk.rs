@@ -4,7 +4,7 @@
 //! moved here from `tddy-session-store/src/atomic_file.rs`, which re-exports it at its old path.
 
 use std::fs::{self, File};
-use std::io::{self, Write};
+use std::io::{self, Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 
 use crate::{Fs, FsKind, FsMetadata};
@@ -16,6 +16,14 @@ pub struct DiskFs;
 impl Fs for DiskFs {
     fn read(&self, path: &Path) -> io::Result<Vec<u8>> {
         fs::read(path)
+    }
+
+    fn read_from(&self, path: &Path, offset: u64) -> io::Result<Vec<u8>> {
+        let mut file = File::open(path)?;
+        file.seek(SeekFrom::Start(offset))?;
+        let mut bytes = Vec::new();
+        file.read_to_end(&mut bytes)?;
+        Ok(bytes)
     }
 
     fn read_to_string(&self, path: &Path) -> io::Result<String> {
@@ -396,6 +404,19 @@ mod tests {
             .map(|e| e.file_name().to_string_lossy().to_string())
             .filter(|n| n.ends_with(".swap"))
             .collect()
+    }
+
+    /// `read_from` returns the bytes from the offset to the end, and reads nothing past the end.
+    #[test]
+    fn read_from_reads_from_the_offset_to_the_end() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("log.txt");
+        DiskFs.write(&path, b"hello world").unwrap();
+
+        assert_eq!(DiskFs.read_from(&path, 0).unwrap(), b"hello world");
+        assert_eq!(DiskFs.read_from(&path, 6).unwrap(), b"world");
+        assert_eq!(DiskFs.read_from(&path, 11).unwrap(), b"");
+        assert_eq!(DiskFs.read_from(&path, 100).unwrap(), b"");
     }
 
     /// A fresh path gets the whole content, and the swap file it went through is gone.

@@ -9,7 +9,7 @@ it.
 
 `Fs` is object-safe; crates hold it as `Arc<dyn Fs>` (or `&dyn Fs` for one call):
 
-- reads: `read`, `read_to_string`
+- reads: `read`, `read_to_string`, `read_from` (bytes from an offset; the default slices a whole read, `DiskFs` seeks, `MemFs` slices and counts only sliced bytes in `bytes_read`)
 - writes: `write` (truncating), `append`, `write_atomic` / `write_atomic_with_mode` (below),
   `hard_link` (never replaces an existing link, so a first-boot race keeps one winner),
   `create_new` (exclusive create: fails with `AlreadyExists` when anything is already there, so
