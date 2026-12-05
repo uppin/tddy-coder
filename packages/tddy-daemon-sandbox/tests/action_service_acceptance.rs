@@ -145,6 +145,7 @@ async fn start_action_bash_returns_task_id_visible_in_list_tasks() {
         ListTasksRequest {
             session_token: GOOD_TOKEN.to_string(),
             daemon_instance_id: String::new(),
+            ..Default::default()
         },
     )
     .await;

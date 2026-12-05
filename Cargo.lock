@@ -14692,6 +14692,7 @@ dependencies = [
  "bytes",
  "libc",
  "log",
+ "regex",
  "serial_test",
  "tddy-fs",
  "tempfile",
