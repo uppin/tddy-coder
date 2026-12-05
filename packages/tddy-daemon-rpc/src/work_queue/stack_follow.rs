@@ -1018,14 +1018,16 @@ mod tests {
         world.ensure(Some(bus));
         world.wait_for_stack_reads(1).await;
 
-        // When — the cadence runs after #1110 joined upstream
+        // When — the cadence runs after #1110 joined upstream; the change is applied and then
+        // announced, so the wait is on the announcement — the last thing to happen, and proof
+        // the applied change it reports is already written
         world.step(T0).await;
         world
             .step(T0 + tddy_github_inbox::STACK_POLL_INTERVAL_MS)
             .await;
         until(
-            async || world.stack_members().len() == 3,
-            "#1110's adoption into the group",
+            async || !recorded.received().is_empty(),
+            "the GroupStackChanged activity",
         )
         .await;
 
