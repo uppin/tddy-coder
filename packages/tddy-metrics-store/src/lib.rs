@@ -6,6 +6,7 @@
 //! deletes day files older than the retention (7 days by default). The 2026-12-04 Desktop memory
 //! incident left only logs: this is the history that was missing.
 
+mod query;
 mod sampler;
 mod sources;
 mod store;

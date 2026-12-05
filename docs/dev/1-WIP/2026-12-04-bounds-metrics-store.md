@@ -254,6 +254,14 @@ Approved by the operator 2026-12-04.
 - **Pre-existing failure this node fixes:** `tddy-metrics/tests/endpoint.rs`
   `open_file_descriptors_are_sampled_at_scrape_time` on macOS.
 
+## Restructuring
+
+File-length gate (step 3.5): `store.rs` was created at 586 production lines. Split engine-driven
+(`tddy-tools restructure`, warm index; `check --deep` clean, `verify --against` before-tip: every
+statement accounted for, comment count unchanged 29 → 29): the day-math, connection and
+step-aggregation helpers moved to a new `src/query.rs` (177 lines) via one `move_item` intent.
+`store.rs` is now 428 total lines; `tddy-metrics-store` tests stay 14/14 green.
+
 ## Refactoring Needed
 
 ### From /validate-changes
