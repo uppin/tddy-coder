@@ -136,6 +136,13 @@ room — five coordinates (`session_files.SessionFilesService`, `session_agents.
 which holds the registry. That cycle is deliberate and is broken by `close` — called from
 `DeleteSession`, from the Telegram delete path, and from `RemoveWorktree` (by path).
 
+Roster snapshots leave through `room_outbox::RoomOutbox`: one drain task per room and, per room,
+only the latest unsent frame — a newer roster replaces an older unsent one, and a room whose
+publishes stall delays only itself. `close` and a serving task that notices its connection ended
+deregister the room, dropping its unsent frame and releasing its publishers. Unsent depth and
+replaced frames read on the `livekit.room_outbox` limit. Dropping a `RunningCommonRoom` without
+`disconnect` (Desktop quitting) aborts its discovery and participant tasks and closes its room.
+
 ## Reconstructing the checkout
 
 Three things the poll loop does beyond measuring, all so a participant can rebuild the worktree
