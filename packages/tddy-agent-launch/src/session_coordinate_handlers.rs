@@ -45,44 +45,6 @@ pub fn bridge_conn_resume_response(
 }
 
 impl LaunchSessions {
-    /// Authenticate `session_token` as `ListSessions` does: the GitHub user it names, mapped to
-    /// the OS user whose sessions it may list.
-    pub fn os_user_for_token(&self, session_token: &str) -> Result<String, Status> {
-        let github_user = (self.user_resolver)(session_token)
-            .ok_or_else(|| Status::unauthenticated("invalid or expired session"))?;
-        self.config
-            .os_user_for_github(&github_user)
-            .ok_or_else(|| Status::permission_denied("user not mapped to OS user"))
-    }
-
-    /// The sessions base of `os_user` on this host.
-    pub fn sessions_base_for_os_user(&self, os_user: &str) -> Result<PathBuf, Status> {
-        tddy_daemon_kernel::user_paths::sessions_base_for_user(os_user, Some(&self.tddy_data_dir))
-            .ok_or_else(|| Status::internal("could not resolve sessions path"))
-    }
-
-    /// This host's sessions for `os_user`, read and enriched — the own-host half of
-    /// `ListSessions`, shared with the `WatchSessions` feed's own lister.
-    pub async fn list_own_sessions_for_user(
-        &self,
-        os_user: &str,
-    ) -> Result<Vec<SessionEntry>, Status> {
-        let sessions_base = self.sessions_base_for_os_user(os_user)?;
-        let live = self.live_sessions().await;
-        read_and_enrich_own_sessions(
-            sessions_base,
-            local_instance_id_for_config(&self.config),
-            Arc::clone(&self.session_agent_inference),
-            Arc::clone(&self.agent_activity_hub),
-            Arc::clone(&self.coding_agents),
-            self.host.pull_requests(),
-            os_user.to_string(),
-            live,
-            self.config.spawn_worker_request_timeout(),
-        )
-        .await
-    }
-
     /// The caller's sessions on this host; with `include_peers`, also every other connected
     /// daemon's ([`PeerSessionListing`]).
     pub async fn list_sessions_at_session_coordinate(

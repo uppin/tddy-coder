@@ -289,8 +289,7 @@ pub struct DaemonSessionHost {
     /// The close running for each session (docs/ft/daemon/session-liveness.md § Closing a
     /// session): closes of different sessions run at once, a second of one session is refused.
     session_closes: Arc<svc_close_session::SessionCloses>,
-    /// The one `WatchSessions` feed per OS user, shared with every [`LaunchSessions`] built
-    /// from this host so a watcher on any clone follows the same feed.
+    /// The one `WatchSessions` feed per OS user, shared with every [`LaunchSessions`] of this host.
     session_list_feeds: Arc<tddy_agent_launch::session_list_feed_ports::SessionListFeeds>,
 }
 

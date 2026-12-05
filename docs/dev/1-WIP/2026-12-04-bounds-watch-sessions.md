@@ -285,6 +285,59 @@ _(not run)_
 - **Feed-level acceptance, bun unit tests for the drawer** (operator-approved pass-2 revisions): the behaviour lives in the feed and the store; the handler wiring is covered by the tripwire and the compiler; existing Cypress specs remain the component gate.
 - **Peers paced 15 s → 60 s** while unchanged; a peer's own session changes are not pushed across hosts in this node (that would need a forwarded stream per peer — the rejected option).
 
+## Restructuring
+
+Engine-driven decomposition (`tddy-tools restructure`, warm index daemon) of the two
+`tddy-agent-launch` files this PR pushed past 500 production lines (counted to the first
+`#[cfg(test)]` with the `awk` gate from the PR-wrap file-length check). No moved code was
+written by hand. Plans were anchored with `restructure anchors` (emitted JSON pasted, never
+hand-written ranges), proven with `restructure check --deep`, applied, and checked with
+`restructure verify --against HEAD`.
+
+| File | Before | After | Result |
+|---|---|---|---|
+| `packages/tddy-agent-launch/src/session_coordinate_handlers.rs` | 535 | 497 | ✅ Under 500 |
+| `packages/tddy-agent-launch/src/session_list_feed_ports.rs` (destination) | 276 | 314 | — |
+| `packages/tddy-agent-launch/src/session_list_feed.rs` | 528 | 528 | ⛔ STOP — engine defect, not hand-moved |
+
+**Applied (plan 1, `move_impl_members`):** the `LaunchSessions` WatchSessions-feed helpers
+`os_user_for_token`, `sessions_base_for_os_user` and `list_own_sessions_for_user` moved from
+`session_coordinate_handlers.rs` into the existing `session_list_feed_ports.rs`, the module
+that consumes them (`SessionListFeeds` / `OwnSessionLister` live there). They remain methods
+on `LaunchSessions`, so no caller changed. The companion `move_item` of the free fn
+`read_and_enrich_own_sessions` was dropped from the plan: the three methods alone bring the
+file to 497, and that `move_item` is blocked by the engine defect below.
+
+**Stopped (plan 2, `move_item`):** moving the listing-task half of `session_list_feed.rs`
+(`PeerPacingState`, `key`, `diff_events`, `send_all`, `list_own`, `peer_entries`,
+`set_peer_entries`, `list_peer`, `PeerOutcome`, `listing_task`) into a new sibling module
+`session_list_feed_task.rs` (created by a `move_item … name` line) was refused at
+`restructure check --deep` — nothing was written, so there was nothing to roll back, and the
+move was **not** written by hand. Engine refusal, verbatim:
+
+```text
+0: plan is malformed: `mod tests;` leads to neither `tests.rs` nor `tests/mod.rs` in packages/tddy-agent-launch/src/opencode_cli_spawn/restore_tabs
+```
+
+The engine's `move_item` caller survey resolves module files from the module directory and
+does not honour `#[path = "restore_tabs_tests.rs"]` on the `mod tests;` declaration in
+`opencode_cli_spawn/restore_tabs.rs`, so every `move_item` in this crate is refused. Filed as
+its own defect: [2026-12-05-restructure-move-item-ignores-path-attr.md](../todo/2026-12-05-restructure-move-item-ignores-path-attr.md).
+`session_list_feed.rs` stays at 528 until that engine defect is fixed; the intended layout
+when it is: public surface (`SessionListFeed`, `SessionLister`, `PeerSessionLister`,
+`FeedPacing`, `SessionListEvents`) in `session_list_feed.rs`, the listing task and its
+diff/pacing helpers in `session_list_feed_task.rs`.
+
+**Verification:** green baseline before the moves and after plan 1:
+`cargo test -p tddy-agent-launch --test session_list_feed_acceptance` 7/7 both times;
+`cargo check -p tddy-agent-launch` clean; `cargo clippy -p tddy-agent-launch --all-targets
+--no-deps -- -D warnings` clean (the macOS-only unused-import warning in
+`tddy-session-activity` is a dependency warning, outside the `--no-deps` bar);
+`cargo fmt -p tddy-agent-launch -- --check` clean. `restructure verify --against HEAD`
+accounts for every moved statement; its only lost/gained tokens are a comment reword in
+`packages/tddy-session-lifecycle/src/connection_service.rs`, an unrelated uncommitted edit
+in this worktree that is not part of this restructuring.
+
 ## TODO
 
 - [x] Record initial discovery (`2026-12-04-bounds-watch-sessions-initial-discovery.md`)
