@@ -22,6 +22,7 @@
 | 2026-12-04 | 2,682 → 2,663 (−19) | #1135 (`#bounds` 3/13): the PR's probe/poll code first took the file to 2,771; checkout measurement (`MeasuredWorktree`, `Measurement`, `WorktreeSource`, `LocalCheckout`) then moved to `session_room::checkout_measurement` and `SessionRoomPoll::finish_measured_tick` was extracted (engine moves; `restructure verify`: every statement accounted for), ending below master. Smaller, still 5.3× over; the standing split below is unchanged |
 | 2026-12-04 | 2,682 → 2,676 (−6) | #1134 (`#bounds` 2/13): the poll's whole-file activity read is replaced by `ActivityTail` (owned by `session_activity_feed`), so `session_room.rs` net-shrinks as planned. Smaller, still over budget; unchanged in kind |
 | 2026-12-05 | 2,663 + 2,676 → 2,657 | #1135 merge of master (with #1134 landed): both sides kept — `ActivityTail`/`activity_frame` adoption and the checkout probe (`Measurement::NotARepository`, `finish_measured_tick`, `session_room::checkout_measurement`); the poll's `session_dir` field, read only by the pre-`ActivityTail` log read, was then dead and removed (−5). Merged file is below both parents. Smaller, still 5.3× over; the standing split below is unchanged |
+| 2026-12-05 | 2,657 → 2,657 (±0) | #1143 (`#bounds` 11/13): outbox deregistration wiring (`agents_outbox` becomes `OnceLock<Arc<RoomOutbox>>`, `close` and the serve task deregister) offset by deleting `QueuedBroadcast`; the file did not grow. Unchanged in kind, still 5.3× over. Split deferred to the #bounds sweep node (operator 2026-12-05) |
 
 ## What the gate found
 

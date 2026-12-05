@@ -7,13 +7,24 @@ use tddy_daemon_extensions::{RoomAdmission, RoomBroadcast, RoomDirectory};
 use tddy_rpc::Status;
 
 use crate::livekit_rooms_stream::RoomRoster;
+use crate::room_outbox::OutboxPublisher;
 use crate::session_admission_service::SessionAdmissionRegistry;
-use crate::session_room::{QueuedBroadcast, SessionRoomRegistry};
+use crate::session_room::SessionRoomRegistry;
+use tddy_livekit::BroadcastPublisher;
+
+#[async_trait::async_trait]
+impl OutboxPublisher for BroadcastPublisher {
+    async fn publish(&self, payload: &[u8]) -> Result<(), String> {
+        BroadcastPublisher::publish(self, payload)
+            .await
+            .map_err(|e| e.to_string())
+    }
+}
 
 impl RoomBroadcast for SessionRoomRegistry {
-    /// Queues `payload` for the session's room and returns; the publish itself runs on a task that
-    /// drains the queue in order, so snapshots reach the room in the order they were handed over.
-    /// A failed publish is logged there, which is all the roster's best-effort broadcast ever did
+    /// Offers `payload` to the session's room and returns at once; the room's own drain in the
+    /// outbox publishes it, holding only the latest unsent snapshot for that room. A failed
+    /// publish is logged by the drain, which is all the roster's best-effort broadcast ever did
     /// with one.
     fn publish(&self, session_id: &str, topic: &str, payload: Vec<u8>) -> Result<(), Status> {
         let Some(publisher) = self.agents_publisher(session_id) else {
@@ -33,33 +44,14 @@ impl RoomBroadcast for SessionRoomRegistry {
                         "cannot publish to session {session_id}'s room outside a runtime: {e}"
                     ))
                 })?;
-                self.agents_outbox
-                    .get_or_init(|| start_broadcast_outbox(&runtime))
+                self.agents_outbox.get_or_init(|| {
+                    std::sync::Arc::new(crate::room_outbox::RoomOutbox::new(runtime))
+                })
             }
         };
-        outbox
-            .send((publisher, session_id.to_string(), payload))
-            .map_err(|_| Status::internal("the session-room broadcast queue has stopped"))
+        outbox.offer(session_id, publisher, payload);
+        Ok(())
     }
-}
-
-/// The one task that publishes queued roster snapshots, in the order they were queued, and the
-/// sender that queues them.
-fn start_broadcast_outbox(
-    runtime: &tokio::runtime::Handle,
-) -> tokio::sync::mpsc::UnboundedSender<QueuedBroadcast> {
-    let (outbox, mut queued) = tokio::sync::mpsc::unbounded_channel::<QueuedBroadcast>();
-    runtime.spawn(async move {
-        while let Some((publisher, session_id, payload)) = queued.recv().await {
-            if let Err(e) = publisher.publish(&payload).await {
-                log::warn!(
-                    "could not broadcast session {session_id}'s roster on {}: {e}",
-                    tddy_service::session_agents::SESSION_AGENTS_TOPIC
-                );
-            }
-        }
-    });
-    outbox
 }
 
 impl RoomAdmission for SessionAdmissionRegistry {

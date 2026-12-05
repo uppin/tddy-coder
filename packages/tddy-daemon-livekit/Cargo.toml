@@ -40,6 +40,7 @@ tddy-daemon-sandbox = { path = "../tddy-daemon-sandbox" }
 # daemon. The edge is one-directional — nothing in `tddy-host-service` names a LiveKit module.
 tddy-host-service = { path = "../tddy-host-service" }
 tddy-livekit = { path = "../tddy-livekit" }
+tddy-limits = { path = "../tddy-limits" }
 tddy-rpc = { path = "../tddy-rpc" }
 # Beside the proto surface: `session_activity::next_tick`, `FIRST_TICK` and `NO_TICK` — the rule
 # that numbers a session's activity deltas. Imported rather than restated because

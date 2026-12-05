@@ -349,7 +349,7 @@ impl CommonRoomConnector for DaemonCommonRoomConnector {
         ));
 
         Box::new(RunningCommonRoom {
-            participant,
+            participant: Some(participant),
             participant_shutdown: shutdown,
             discovery,
             peer_discovery: self.peer_discovery.clone(),
@@ -492,21 +492,60 @@ async fn serve_rpc_participant_until_shutdown(
 /// This daemon's live presence in a common room: the RPC participant, the discovery loop, and the
 /// handles they fill.
 struct RunningCommonRoom {
-    participant: JoinHandle<()>,
+    /// `Option`s so `disconnect` can take them while `Drop` still owns the struct.
+    participant: Option<JoinHandle<()>>,
     participant_shutdown: Arc<AtomicBool>,
     discovery: Option<JoinHandle<()>>,
     peer_discovery: Option<PeerDiscoveryHandles>,
 }
 
-#[async_trait]
-impl ConnectedCommonRoom for RunningCommonRoom {
-    async fn disconnect(self: Box<Self>) {
+/// A running common room that is dropped without `disconnect` — Desktop quitting, the supervisor
+/// task aborted — stops its discovery and participant tasks instead of leaving them detached.
+impl Drop for RunningCommonRoom {
+    fn drop(&mut self) {
+        self.participant_shutdown.store(true, Ordering::Relaxed);
         // Discovery reconnects for ever by design, so it is stopped before its room is closed —
         // otherwise it would simply rejoin the room this daemon is leaving.
-        if let Some(discovery) = self.discovery {
+        if let Some(discovery) = self.discovery.take() {
             discovery.abort();
         }
-        if let Some(handles) = self.peer_discovery {
+        if let Some(participant) = self.participant.take() {
+            participant.abort();
+        }
+        let Some(handles) = self.peer_discovery.take() else {
+            return;
+        };
+        // `Drop` cannot await the room slot, so a contended lock leaves the room to its owner;
+        // the close itself runs on the current runtime when there is one.
+        let Ok(mut room_slot) = handles.room_slot.try_write() else {
+            return;
+        };
+        let Some(room) = room_slot.take() else {
+            return;
+        };
+        drop(room_slot);
+        if let Ok(runtime) = tokio::runtime::Handle::try_current() {
+            runtime.spawn(async move {
+                if let Err(e) = room.close().await {
+                    log::warn!(
+                        target: "tddy_daemon::common_room",
+                        "closing the discovery participant's room: {e}"
+                    );
+                }
+            });
+        }
+    }
+}
+
+#[async_trait]
+impl ConnectedCommonRoom for RunningCommonRoom {
+    async fn disconnect(mut self: Box<Self>) {
+        // Discovery reconnects for ever by design, so it is stopped before its room is closed —
+        // otherwise it would simply rejoin the room this daemon is leaving.
+        if let Some(discovery) = self.discovery.take() {
+            discovery.abort();
+        }
+        if let Some(handles) = self.peer_discovery.take() {
             let room = handles.room_slot.write().await.take();
             if let Some(room) = room {
                 if let Err(e) = room.close().await {
@@ -521,7 +560,9 @@ impl ConnectedCommonRoom for RunningCommonRoom {
         }
 
         self.participant_shutdown.store(true, Ordering::Relaxed);
-        let mut participant = self.participant;
+        let Some(mut participant) = self.participant.take() else {
+            return;
+        };
         if tokio::time::timeout(PARTICIPANT_LEAVE_GRACE, &mut participant)
             .await
             .is_err()
@@ -1062,5 +1103,56 @@ mod tests {
         // And once a join succeeds and that connection is lost, the wait starts from the beginning
         assert_eq!(backoff.after_a_lost_connection(), REJOIN_BACKOFF_INITIAL);
         assert_eq!(backoff.after_a_failed_join(), REJOIN_BACKOFF_INITIAL * 2);
+    }
+}
+
+#[cfg(test)]
+mod running_room_drop_tests {
+    use super::RunningCommonRoom;
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::Arc;
+    use std::time::Duration;
+
+    /// Set when the task holding it is dropped — that is, when the task ends or is aborted.
+    struct Ended(Arc<AtomicBool>);
+
+    impl Drop for Ended {
+        fn drop(&mut self) {
+            self.0.store(true, Ordering::SeqCst);
+        }
+    }
+
+    fn a_task_that_never_ends(ended: &Arc<AtomicBool>) -> tokio::task::JoinHandle<()> {
+        let guard = Ended(Arc::clone(ended));
+        tokio::spawn(async move {
+            let _guard = guard;
+            std::future::pending::<()>().await;
+        })
+    }
+
+    #[tokio::test]
+    async fn dropping_a_running_common_room_stops_its_discovery_and_participant_tasks() {
+        // Given a running common room whose tasks would run for ever
+        let participant_ended = Arc::new(AtomicBool::new(false));
+        let discovery_ended = Arc::new(AtomicBool::new(false));
+        let running = RunningCommonRoom {
+            participant: Some(a_task_that_never_ends(&participant_ended)),
+            participant_shutdown: Arc::new(AtomicBool::new(false)),
+            discovery: Some(a_task_that_never_ends(&discovery_ended)),
+            peer_discovery: None,
+        };
+
+        // When it is dropped without `disconnect` (Desktop quitting)
+        drop(running);
+        tokio::time::sleep(Duration::from_millis(20)).await;
+
+        // Then
+        assert_eq!(
+            (
+                participant_ended.load(Ordering::SeqCst),
+                discovery_ended.load(Ordering::SeqCst)
+            ),
+            (true, true)
+        );
     }
 }
