@@ -78,7 +78,28 @@ macOS was not updated. What changed is the workload behind the napped daemon:
 A daemon at background priority keeps up on a lightly loaded Mac. It stops answering for minutes
 when the Mac is ~10× over capacity and swapping, which is what the overnight #bounds streak produced.
 
+**rust-analyzer is started eagerly, not on first use.** Two paths start it:
+
+- **The daemon warms every new session's worktree.**
+  - `IndexWarmupObserver::worktree_ready` (`packages/tddy-daemon-rpc/src/code_index_warmup.rs:140-149`,
+    wired in `packages/tddy-daemon/src/runtime/mount_host.rs:384-392`) fires `code_index.Warm` as
+    soon as a started session's worktree exists. That has been the case since #live-plan
+    (`af5020167`, 2026-10-04), so the session header can show index progress while the session
+    starts.
+  - Each warm spawns a rust-analyzer in the daemon's index daemon: 23 warms over 19 roots in run E,
+    21 of them on roots with no index yet.
+  - None is ever reaped on its own. The index daemon never calls `reap_idle`, so they live until
+    the whole index daemon has been idle for 30 minutes, which rarely happens while sessions keep
+    starting.
+  - This contradicts the start-on-first-use requirement. (`code_index.WatchRoot`, used by the
+    session header and the Code pane, is passive by design and starts nothing.)
+- **Agents start `./run-index-daemon` themselves.** The six long-lived instances above each began
+  with a `warm` and then `anchors` (the `tddy-tools restructure` flow). That is first use, but
+  nothing stops them afterwards.
+
 **Add to the follow-ups:**
+- Remove the start-time warm, or make it opt-in, so rust-analyzer starts on the first
+  code-navigation or restructure request. Reap idle roots inside the index daemon.
 - Opt Tddy Desktop out of App Nap. It hosts a server, so its priority must not follow window
   visibility.
 - Give `run-index-daemon` an idle stop, or have agents stop it (`--stop`) when their stage ends, and
