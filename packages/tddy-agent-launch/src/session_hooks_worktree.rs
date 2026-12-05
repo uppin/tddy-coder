@@ -165,5 +165,4 @@ fn remote_status(error: &RemoteShellError) -> Status {
 }
 
 #[cfg(test)]
-#[path = "session_hooks_worktree_tests.rs"]
 mod tests;

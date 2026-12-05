@@ -23,25 +23,19 @@ pub use plan::{restore_plan, LiveTabs, TabRestore, RESUMABLE_PROPERTY};
 pub use roster::{restore_tab_roster, RosterRestore};
 
 #[cfg(test)]
-#[path = "restore_tabs_tests.rs"]
 mod tests;
 
 #[cfg(test)]
-#[path = "restore_tabs_sandbox_tests.rs"]
 mod sandbox_tests;
 
 #[cfg(test)]
-#[path = "restore_tabs_sandbox_agent_tests.rs"]
 mod sandbox_agent_tests;
 
 #[cfg(test)]
-#[path = "restore_tabs_target_tests.rs"]
 mod target_tests;
 
 #[cfg(test)]
-#[path = "restore_tabs_target_agent_tests.rs"]
 mod target_agent_tests;
 
 #[cfg(test)]
-#[path = "restore_tabs_target_tmux_tests.rs"]
 mod target_tmux_tests;

@@ -121,5 +121,4 @@ pub(super) async fn spawn_tab_client(
 }
 
 #[cfg(test)]
-#[path = "target_tab_tests.rs"]
 mod tests;

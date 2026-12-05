@@ -293,5 +293,4 @@ pub async fn target_tmux_session_lives(
 }
 
 #[cfg(test)]
-#[path = "target_tmux_tab_tests.rs"]
 mod tests;
