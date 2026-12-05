@@ -65,3 +65,13 @@ fn the_prompt_has_the_orchestrator_ask_when_the_model_is_unspecified_and_verify_
         "the role prompt never tells the orchestrator to verify the started session's model on its status bar"
     );
 }
+
+#[test]
+fn the_prompt_has_the_orchestrator_check_for_follow_ups_before_it_terminates_a_session() {
+    assert!(
+        PROMPT.contains("Before you terminate a session, check that no one is still talking to it")
+            && PROMPT.contains("`ReadSessionTranscript`")
+            && PROMPT.contains("prompts you did not"),
+        "the role prompt never tells the orchestrator to look for the operator's follow-ups before TerminateSession"
+    );
+}
