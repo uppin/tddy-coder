@@ -59,6 +59,8 @@ pub(super) struct Shared {
 pub(super) struct Served {
     pub(super) host_service_impl: Arc<tddy_host_service::HostServiceImpl>,
     pub(super) worktree_service_impl: Arc<tddy_worktree_service::WorktreeServiceImpl>,
+    /// The session host roster behind the host service, for the task tools' `RosterHostIds`.
+    pub(super) host_roster: Arc<tddy_host_roster::HostRoster>,
 }
 
 /// What mounting the session host produced.
@@ -141,6 +143,33 @@ impl BuildContext {
         hosted
             .rpc_handlers
             .attach_host_service(Arc::clone(&served.host_service_impl));
+        // The orchestrator task tools over the shared registry, scoped to what the caller may
+        // follow (`#host-roster` 5/10): its own tasks, its children's, and the start/stop tasks
+        // of hosts on its roster. The sessions base is the daemon's data dir — the
+        // sessions-base resolver answers it for every user — and the roster ids come from the
+        // daemon's own `HostRoster`, behind the same host service above. Attached without peers:
+        // a call naming another daemon answers that daemon is unreachable rather than silently
+        // serving locally (see `DaemonTaskTools::run`).
+        {
+            use tddy_daemon_rpc::exec_tool::task_tools::{DaemonTaskTools, SessionTaskScope};
+            let roster_ids = Arc::new(crate::host_roster_wiring::RosterHostIdsOverRoster::new(
+                Arc::clone(&served.host_roster),
+                mount.sessions_base_resolver.clone(),
+                &mount.config_arc,
+            ));
+            let scope = Arc::new(SessionTaskScope::new(
+                self.identity.keys.tddy_data_dir.clone(),
+                roster_ids,
+            ));
+            let tools = DaemonTaskTools::new(
+                hosted.task_registry.clone(),
+                scope,
+                tddy_daemon_kernel::daemon_identity::local_instance_id_for_config(
+                    &mount.config_arc,
+                ),
+            );
+            hosted.rpc_handlers.attach_task_tools(Arc::new(tools));
+        }
         start_watch_waker(&shared, &hosted);
         start_automation_runner(&shared, &hosted);
         // The relay runs for the daemon's life, beside the log it reads (n5); its handle is not kept.
