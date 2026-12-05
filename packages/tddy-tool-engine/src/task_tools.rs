@@ -210,27 +210,226 @@ pub trait TaskToolPort: Send + Sync {
     }
 }
 
-/// Read `args_json` for `tool_name` and run it on `port`.
+/// Run one of the five task tools for `home`. A malformed argument — a missing `task_id`, a
+/// `tail` together with a `from_offset`, a `timeout_ms` above the cap — is refused naming it,
+/// and the port is not asked.
 pub async fn execute_task_tool(
     port: &dyn TaskToolPort,
     home: &HomeCaller,
     tool_name: &str,
     args_json: &str,
 ) -> ToolOutcome {
-    let _ = (port, home, tool_name, args_json);
-    todo!("TODO(task-tools): implement")
+    match answer(port, home, tool_name, args_json).await {
+        Ok(value) => ToolOutcome::ok(value.to_string()),
+        Err(message) => ToolOutcome::err(format!("{tool_name}: {message}")),
+    }
+}
+
+/// The JSON `tool_name` answers for `args_json`, from the port.
+async fn answer(
+    port: &dyn TaskToolPort,
+    home: &HomeCaller,
+    tool_name: &str,
+    args_json: &str,
+) -> Result<Value, String> {
+    if !is_task_tool(tool_name) {
+        return Err(format!("unknown task tool: {tool_name}"));
+    }
+    let args: Value =
+        serde_json::from_str(args_json).map_err(|e| format!("invalid args_json: {e}"))?;
+    match tool_name {
+        LIST_TASKS => {
+            let list = list_args_of(&args)?;
+            port.list_tasks(home, list).await
+        }
+        READ_TASK_OUTPUT => {
+            let read = read_args_of(&args)?;
+            port.read_task_output(home, read).await
+        }
+        WAIT_FOR_TASK => {
+            let wait = wait_args_of(&args)?;
+            port.wait_for_task(home, wait).await
+        }
+        CANCEL_TASK => {
+            let task_id = task_id_argument(&args)?;
+            let daemon_instance_id = daemon_argument(&args)?;
+            port.cancel_task(home, task_id, daemon_instance_id).await
+        }
+        _ => {
+            let grep = grep_args_of(&args)?;
+            port.grep_task_output(home, grep).await
+        }
+    }
+}
+
+/// `ListTasks`'s arguments from its JSON; refuses a `states` entry that is not a known state.
+fn list_args_of(args: &Value) -> Result<TaskListArgs, String> {
+    const STATES: &str = "pending, running, completed, failed, cancelled";
+    let states = match args.get("states") {
+        None | Some(Value::Null) => Vec::new(),
+        Some(Value::Array(items)) => items
+            .iter()
+            .map(|item| {
+                let state = item.as_str().ok_or_else(|| {
+                    format!("states must list one of {STATES}, not {item}")
+                })?;
+                if STATES.split(", ").any(|known| known == state) {
+                    Ok(state.to_string())
+                } else {
+                    Err(format!("unknown states entry {state:?}: states are {STATES}"))
+                }
+            })
+            .collect::<Result<Vec<_>, _>>()?,
+        Some(other) => {
+            return Err(format!(
+                "states must be a list of one of {STATES}, not {other}"
+            ));
+        }
+    };
+    Ok(TaskListArgs {
+        kind_prefix: string_argument(args, "kind_prefix")?,
+        host_id: string_argument(args, "host_id")?,
+        session_id: string_argument(args, "session_id")?,
+        states,
+        daemon_instance_id: daemon_argument(args)?,
+    })
 }
 
 /// `ReadTaskOutput`'s arguments from its JSON; refuses `tail` with `from_offset`, and a missing `task_id`.
 pub fn read_args_of(args: &Value) -> Result<TaskReadArgs, String> {
-    let _ = args;
-    todo!("TODO(task-tools): implement")
+    let task_id = task_id_argument(args)?;
+    let tail = u32_argument(args, "tail")?;
+    let from_offset = u64_argument(args, "from_offset")?;
+    let limit = u32_argument(args, "limit")?;
+    let window = match (tail, from_offset) {
+        (Some(_), Some(_)) => {
+            return Err(
+                "read one window: tail or from_offset, not tail with from_offset".to_string(),
+            );
+        }
+        (Some(tail), None) => TaskReadWindow::Tail(tail),
+        (None, Some(offset)) => TaskReadWindow::From {
+            offset,
+            limit: limit.unwrap_or(DEFAULT_TAIL),
+        },
+        (None, None) => TaskReadWindow::Tail(DEFAULT_TAIL),
+    };
+    Ok(TaskReadArgs {
+        task_id,
+        window,
+        daemon_instance_id: daemon_argument(args)?,
+    })
 }
 
 /// `WaitForTask`'s arguments from its JSON; refuses a `timeout_ms` above [`MAX_WAIT_MS`].
 pub fn wait_args_of(args: &Value) -> Result<TaskWaitArgs, String> {
-    let _ = args;
-    todo!("TODO(task-tools): implement")
+    let task_id = task_id_argument(args)?;
+    let timeout_ms = match u64_argument(args, "timeout_ms")? {
+        None => MAX_WAIT_MS,
+        Some(timeout_ms) if timeout_ms > MAX_WAIT_MS => {
+            return Err(format!(
+                "timeout_ms waits at most {MAX_WAIT_MS} ms, not {timeout_ms}"
+            ));
+        }
+        Some(timeout_ms) => timeout_ms,
+    };
+    Ok(TaskWaitArgs {
+        task_id,
+        timeout_ms,
+        tail: u32_argument(args, "tail")?.unwrap_or(DEFAULT_TAIL),
+        daemon_instance_id: daemon_argument(args)?,
+    })
+}
+
+/// `GrepTaskOutput`'s arguments from its JSON; refuses a missing `task_id` or `pattern`, and a
+/// `context_lines` above 20 or a `max_matches` above 500.
+fn grep_args_of(args: &Value) -> Result<TaskGrepArgs, String> {
+    let task_id = task_id_argument(args)?;
+    let pattern = match args.get("pattern").and_then(Value::as_str) {
+        Some(pattern) if !pattern.is_empty() => pattern.to_string(),
+        _ => {
+            return Err(
+                "pattern is required: the regular expression to search for".to_string(),
+            );
+        }
+    };
+    let case_insensitive = match args.get("case_insensitive") {
+        None | Some(Value::Null) => false,
+        Some(Value::Bool(case_insensitive)) => *case_insensitive,
+        Some(other) => {
+            return Err(format!(
+                "case_insensitive must be true or false, not {other}"
+            ));
+        }
+    };
+    let context_lines = u32_argument(args, "context_lines")?.unwrap_or(0);
+    if context_lines > 20 {
+        return Err(format!(
+            "context_lines shows at most 20 lines of context, not {context_lines}"
+        ));
+    }
+    let max_matches = u32_argument(args, "max_matches")?.unwrap_or(50);
+    if max_matches > 500 {
+        return Err(format!(
+            "max_matches answers at most 500 matches, not {max_matches}"
+        ));
+    }
+    Ok(TaskGrepArgs {
+        task_id,
+        pattern,
+        case_insensitive,
+        context_lines,
+        max_matches,
+        daemon_instance_id: daemon_argument(args)?,
+    })
+}
+
+/// `task_id`: the task the call names, as `ListTasks` returned it.
+fn task_id_argument(args: &Value) -> Result<String, String> {
+    match args.get("task_id").and_then(Value::as_str) {
+        Some(task_id) if !task_id.trim().is_empty() => Ok(task_id.to_string()),
+        _ => Err("task_id is required: the task_id ListTasks returned".to_string()),
+    }
+}
+
+/// `daemon_instance_id`: the daemon holding the task, as `StartHost` answered it; absent, `None`.
+fn daemon_argument(args: &Value) -> Result<Option<String>, String> {
+    string_argument(args, "daemon_instance_id")
+}
+
+/// A string argument: `None` when absent, `Some` when a string, a refusal naming `field` when a
+/// value of another type.
+fn string_argument(args: &Value, field: &str) -> Result<Option<String>, String> {
+    match args.get(field) {
+        None | Some(Value::Null) => Ok(None),
+        Some(Value::String(value)) => Ok(Some(value.clone())),
+        Some(other) => Err(format!("{field} must be text, not {other}")),
+    }
+}
+
+/// A whole-number argument: `None` when absent, `Some` when a whole number fitting a `u32`, a
+/// refusal naming `field` for anything else.
+fn u32_argument(args: &Value, field: &str) -> Result<Option<u32>, String> {
+    match args.get(field) {
+        None | Some(Value::Null) => Ok(None),
+        Some(value) => value
+            .as_u64()
+            .and_then(|n| u32::try_from(n).ok())
+            .map(Some)
+            .ok_or_else(|| format!("{field} must be a whole number, not {value}")),
+    }
+}
+
+/// A whole-number argument: `None` when absent, `Some` when a whole number, a refusal naming
+/// `field` for anything else.
+fn u64_argument(args: &Value, field: &str) -> Result<Option<u64>, String> {
+    match args.get(field) {
+        None | Some(Value::Null) => Ok(None),
+        Some(value) => value
+            .as_u64()
+            .map(Some)
+            .ok_or_else(|| format!("{field} must be a whole number, not {value}")),
+    }
 }
 
 #[cfg(test)]

@@ -7,14 +7,19 @@
 
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::time::Duration;
 
 use async_trait::async_trait;
-use serde_json::Value;
+use serde_json::{json, Value};
 use tddy_rpc::Status;
 use tddy_service::proto::exec_tools::{ExecuteToolRequest, ExecuteToolResponse};
-use tddy_task::{TaskHandle, TaskRegistry};
+use tddy_task::{
+    GrepQuery, LogLine, LogStream, TaskFilter, TaskHandle, TaskRegistry, TaskState, TaskStatus,
+    LABEL_HOST,
+};
 use tddy_tool_engine::task_tools::{
-    TaskGrepArgs, TaskListArgs, TaskReadArgs, TaskToolPort, TaskWaitArgs,
+    execute_task_tool, TaskGrepArgs, TaskListArgs, TaskReadArgs, TaskReadWindow, TaskToolPort,
+    TaskWaitArgs,
 };
 use tddy_tool_engine::ToolOutcome;
 use tddy_worktree_service::session_target::HomeCaller;
@@ -49,8 +54,33 @@ impl SessionTaskScope {
 #[async_trait]
 impl TaskScope for SessionTaskScope {
     async fn visible(&self, home: &HomeCaller, task: &TaskHandle) -> bool {
-        let _ = (home, task, &self.sessions_base, &self.roster);
-        todo!("TODO(task-tools): implement")
+        // The caller's own task.
+        if task.session_id == home.session_id {
+            return true;
+        }
+        // A task of a child session: one whose changeset names the caller as its orchestrator.
+        // A missing or unreadable changeset means the session is not a child — not an error.
+        let child_dir = tddy_core::unified_session_dir_path(&self.sessions_base, &task.session_id);
+        if let Ok(changeset) = tddy_core::read_changeset(&child_dir) {
+            if changeset.orchestrator_session_id.as_deref() == Some(home.session_id.as_str()) {
+                return true;
+            }
+        }
+        // A lifecycle task of a host on the caller's roster — and only a lifecycle task, so the
+        // roster does not become a key to unrelated work.
+        if task.kind == tddy_host_service::host_lifecycle::HOST_START_TASK_KIND
+            || task.kind == tddy_host_service::host_lifecycle::HOST_STOP_TASK_KIND
+        {
+            if let Some(host) = task.labels().get(LABEL_HOST) {
+                return self
+                    .roster
+                    .host_ids(&home.session_id)
+                    .await
+                    .iter()
+                    .any(|id| id == host);
+            }
+        }
+        false
     }
 }
 
@@ -97,22 +127,134 @@ impl DaemonTaskTools {
 
     /// Run `tool_name` for `home`: forwarded when `args_json` names another daemon, served here otherwise.
     pub async fn run(&self, home: &HomeCaller, tool_name: &str, args_json: &str) -> ToolOutcome {
-        let _ = (
-            home,
-            tool_name,
-            args_json,
-            &self.local_instance_id,
-            &self.peers,
-        );
-        todo!("TODO(task-tools): implement")
+        let daemon = serde_json::from_str::<Value>(args_json)
+            .ok()
+            .and_then(|args| {
+                args.get("daemon_instance_id")
+                    .and_then(Value::as_str)
+                    .map(str::to_string)
+            })
+            .filter(|daemon| !daemon.is_empty());
+        if let Some(daemon) = daemon {
+            if daemon != self.local_instance_id {
+                return match &self.peers {
+                    Some(peers) => peers.forward(&daemon, home, tool_name, args_json).await,
+                    None => {
+                        let message = format!(
+                            "task tool {tool_name} names daemon {daemon}, which this daemon \
+                             cannot reach: no peer to forward to"
+                        );
+                        ToolOutcome {
+                            result_json: json!({ "error": message }).to_string(),
+                            is_error: true,
+                            error_message: message,
+                            job_id: String::new(),
+                            job_running: false,
+                        }
+                    }
+                };
+            }
+        }
+        execute_task_tool(self, home, tool_name, args_json).await
+    }
+
+    /// The task `task_id` names when it is one of `home`'s tasks. Anything else — a task outside
+    /// the scope, or no task at all — is refused naming the task, not a missing-task error.
+    async fn scoped(&self, home: &HomeCaller, task_id: &str) -> Result<Arc<TaskHandle>, String> {
+        match self.registry.get_by_str(task_id).await {
+            Some(handle) if self.scope.visible(home, &handle).await => Ok(handle),
+            _ => Err(format!("task {task_id} is not one of this session's tasks")),
+        }
+    }
+}
+
+/// The lifecycle state `status` answers as.
+fn status_name(status: &TaskStatus) -> &'static str {
+    match status {
+        TaskStatus::Pending => "pending",
+        TaskStatus::Running => "running",
+        TaskStatus::Completed { .. } => "completed",
+        TaskStatus::Failed { .. } => "failed",
+        TaskStatus::Cancelled => "cancelled",
+    }
+}
+
+/// The stream a log line answers as.
+fn stream_name(stream: LogStream) -> &'static str {
+    match stream {
+        LogStream::Stdout => "stdout",
+        LogStream::Stderr => "stderr",
+        LogStream::Info => "info",
+    }
+}
+
+/// One log line as the tools answer it.
+fn line_json(line: &LogLine) -> Value {
+    json!({
+        "offset": line.offset,
+        "stream": stream_name(line.stream),
+        "text": line.text,
+    })
+}
+
+/// One task as the tools answer it.
+fn task_json(handle: &TaskHandle) -> Value {
+    let status = handle.status();
+    let mut task = json!({
+        "task_id": handle.id.0,
+        "kind": handle.kind,
+        "status": status_name(&status),
+        "session_id": handle.session_id,
+        "created_unix_ms": handle.created_unix_ms,
+        "log_next_offset": handle.log().map(|log| log.next_offset()).unwrap_or(0),
+    });
+    if let TaskStatus::Completed {
+        exit_code: Some(exit_code),
+    } = status
+    {
+        task["exit_code"] = json!(exit_code);
+    }
+    if let Some(host) = handle.labels().get(LABEL_HOST) {
+        task["host_id"] = json!(host);
+    }
+    if let Some(finished_unix_ms) = handle.finished_unix_ms() {
+        task["finished_unix_ms"] = json!(finished_unix_ms);
+    }
+    task
+}
+
+/// The `states` filter entry `state` names.
+fn task_state_of(state: &str) -> Option<TaskState> {
+    match state {
+        "pending" => Some(TaskState::Pending),
+        "running" => Some(TaskState::Running),
+        "completed" => Some(TaskState::Completed),
+        "failed" => Some(TaskState::Failed),
+        "cancelled" => Some(TaskState::Cancelled),
+        _ => None,
     }
 }
 
 #[async_trait]
 impl TaskToolPort for DaemonTaskTools {
     async fn list_tasks(&self, home: &HomeCaller, args: TaskListArgs) -> Result<Value, String> {
-        let _ = (home, args, &self.registry, &self.scope);
-        todo!("TODO(task-tools): implement")
+        let filter = TaskFilter {
+            kind_prefix: args.kind_prefix,
+            host: args.host_id,
+            session_id: args.session_id,
+            states: args
+                .states
+                .iter()
+                .filter_map(|state| task_state_of(state))
+                .collect(),
+        };
+        let mut tasks = Vec::new();
+        for handle in self.registry.list_matching(&filter).await {
+            if self.scope.visible(home, &handle).await {
+                tasks.push(task_json(&handle));
+            }
+        }
+        Ok(json!({ "tasks": tasks }))
     }
 
     async fn read_task_output(
@@ -120,13 +262,63 @@ impl TaskToolPort for DaemonTaskTools {
         home: &HomeCaller,
         args: TaskReadArgs,
     ) -> Result<Value, String> {
-        let _ = (home, args);
-        todo!("TODO(task-tools): implement")
+        let handle = self.scoped(home, &args.task_id).await?;
+        let task = task_json(&handle);
+        let Some(log) = handle.log() else {
+            return Ok(json!({
+                "task": task,
+                "lines": [],
+                "first_offset": 0,
+                "next_offset": 0,
+                "truncated_before": false,
+            }));
+        };
+        let page = match &args.window {
+            TaskReadWindow::Tail(tail) => log.tail(*tail as usize),
+            TaskReadWindow::From { offset, limit } => log.read(*offset, *limit as usize),
+        };
+        Ok(json!({
+            "task": task,
+            "lines": page.lines.iter().map(line_json).collect::<Vec<_>>(),
+            "first_offset": page.first_offset,
+            "next_offset": page.next_offset,
+            "truncated_before": page.truncated_before,
+        }))
     }
 
     async fn wait_for_task(&self, home: &HomeCaller, args: TaskWaitArgs) -> Result<Value, String> {
-        let _ = (home, args);
-        todo!("TODO(task-tools): implement")
+        let handle = self.scoped(home, &args.task_id).await?;
+        let finished = tokio::time::timeout(Duration::from_millis(args.timeout_ms), async {
+            let mut watch = handle.status_watch();
+            while !handle.status().is_terminal() {
+                if watch.changed().await.is_err() {
+                    break;
+                }
+            }
+        })
+        .await
+        .is_ok();
+        let last_lines = handle
+            .log()
+            .map(|log| log.tail(args.tail as usize).lines)
+            .unwrap_or_default()
+            .iter()
+            .map(line_json)
+            .collect::<Vec<_>>();
+        if finished {
+            Ok(json!({
+                "finished": true,
+                "task": task_json(&handle),
+                "last_lines": last_lines,
+            }))
+        } else {
+            Ok(json!({
+                "finished": false,
+                "task": task_json(&handle),
+                "last_lines": last_lines,
+                "next_offset": handle.log().map(|log| log.next_offset()).unwrap_or(0),
+            }))
+        }
     }
 
     async fn cancel_task(
@@ -135,8 +327,12 @@ impl TaskToolPort for DaemonTaskTools {
         task_id: String,
         daemon_instance_id: Option<String>,
     ) -> Result<Value, String> {
-        let _ = (home, task_id, daemon_instance_id);
-        todo!("TODO(task-tools): implement")
+        // A remote `daemon_instance_id` never reaches here: `run` forwards it before the port is
+        // asked.
+        let _ = daemon_instance_id;
+        let handle = self.scoped(home, &task_id).await?;
+        let cancelled = self.registry.cancel_task(&handle.id).await;
+        Ok(json!({ "cancelled": cancelled, "task": task_json(&handle) }))
     }
 
     async fn grep_task_output(
@@ -144,8 +340,27 @@ impl TaskToolPort for DaemonTaskTools {
         home: &HomeCaller,
         args: TaskGrepArgs,
     ) -> Result<Value, String> {
-        let _ = (home, args);
-        todo!("TODO(task-tools): implement")
+        let handle = self.scoped(home, &args.task_id).await?;
+        let Some(log) = handle.log() else {
+            return Ok(json!({ "matches": [], "truncated": false }));
+        };
+        let found = log
+            .grep(&GrepQuery {
+                pattern: args.pattern,
+                case_insensitive: args.case_insensitive,
+                context_lines: args.context_lines,
+                max_matches: args.max_matches,
+            })
+            .map_err(|e| e.to_string())?;
+        Ok(json!({
+            "matches": found.matches.iter().map(|m| json!({
+                "offset": m.line.offset,
+                "text": m.line.text,
+                "before": m.before.iter().map(line_json).collect::<Vec<_>>(),
+                "after": m.after.iter().map(line_json).collect::<Vec<_>>(),
+            })).collect::<Vec<_>>(),
+            "truncated": found.truncated,
+        }))
     }
 }
 
@@ -156,8 +371,63 @@ impl super::ExecToolRpcHandler {
         req: &ExecuteToolRequest,
         sessions_base: &std::path::Path,
     ) -> Result<ExecuteToolResponse, Status> {
-        let _ = (req, sessions_base, self.project_home_host.task_tools.get());
-        // TODO(task-tools): implement
-        Err(Status::unimplemented("task tools"))
+        let tools = self
+            .project_home_host
+            .task_tools
+            .get()
+            .ok_or_else(|| Status::unimplemented("task tools"))?;
+        let (home, _role) = task_tool_caller(sessions_base, &req.session_id, &req.tool_name)?;
+        let outcome = tools.run(&home, &req.tool_name, &req.args_json).await;
+        Ok(ExecuteToolResponse {
+            result_json: outcome.result_json,
+            is_error: outcome.is_error,
+            error_message: outcome.error_message,
+            job_id: outcome.job_id,
+            job_running: outcome.job_running,
+        })
     }
+}
+
+/// The calling session and its project, with the same gate as
+/// [`crate::exec_tool::project_home::caller::project_home_caller`]: a project-home session, or a
+/// session spawning conversations calling one of its tools. That function is not visible here, so
+/// the gate is repeated rather than reached for through a wider visibility.
+fn task_tool_caller(
+    sessions_base: &std::path::Path,
+    session_id: &str,
+    tool_name: &str,
+) -> Result<
+    (
+        HomeCaller,
+        tddy_tool_engine::project_home_tools::SessionToolRole,
+    ),
+    Status,
+> {
+    use tddy_tool_engine::project_home_tools::{
+        is_conversation_spawner_scoped_tool, is_conversation_spawner_tool, SessionToolRole,
+    };
+    let session_dir = tddy_core::unified_session_dir_path(sessions_base, session_id);
+    let metadata = tddy_core::read_session_metadata(&session_dir).map_err(|e| {
+        Status::permission_denied(format!(
+            "tool {tool_name} is refused: cannot read session {session_id}'s role ({e})"
+        ))
+    })?;
+    let role = tddy_agent_launch::conversation_spawn::session_tool_role(&metadata);
+    match role {
+        SessionToolRole::ProjectHome => {}
+        SessionToolRole::ConversationSpawner if is_conversation_spawner_tool(tool_name) => {}
+        SessionToolRole::ConversationSpawner if is_conversation_spawner_scoped_tool(tool_name) => {}
+        _ => {
+            return Err(Status::permission_denied(format!(
+                "tool {tool_name} is served only to a project-home session"
+            )));
+        }
+    }
+    Ok((
+        HomeCaller {
+            session_id: session_id.to_string(),
+            project_id: metadata.project_id,
+        },
+        role,
+    ))
 }

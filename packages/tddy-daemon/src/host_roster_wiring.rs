@@ -3,7 +3,8 @@
 //!
 //! One function, [`wire_host_roster`], called from `open_served` after the Coder wiring: it
 //! builds the directory, lifecycle, shell and disk adapters over the in-scope handles and returns
-//! the service with [`RosterPort`] installed. An unwired capability returns its real error — a
+//! the service with [`RosterPort`] installed, beside the roster itself for the task tools'
+//! `RosterHostIds`. An unwired capability returns its real error — a
 //! host that resolves to no shell says so, a disk that cannot be measured says so — never a
 //! placeholder value.
 
@@ -13,6 +14,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use async_trait::async_trait;
 use prost::Message as _;
+use tddy_daemon_rpc::exec_tool::task_tools::RosterHostIds;
 use tddy_host_roster::{
     DaemonDiskSource, HostDescription, HostDisk, HostRoster, HostRosterDeps, HostRosterStore,
     RosterClock, RosterError, RosterHostKind, RosterPoller, RosterPort, SessionDirRosterSource,
@@ -26,6 +28,7 @@ use tddy_host_service::derived_hosts::{DerivedHostKind, DerivedHostSource, SshCo
 use tddy_host_service::host_lifecycle::{HostLifecycleResolver, HostLifecycles};
 use tddy_host_service::host_private_key::SpawnedHostUserFiles;
 use tddy_host_service::host_registry::{local_host_sighting, now_unix_ms as registry_now_ms};
+use tddy_host_service::host_roster_port::RosterCaller;
 use tddy_host_service::multi_host::{EligibleDaemonSource, LocalOnlyEligibleDaemonSource};
 use tddy_remote_shell::RemoteShell;
 
@@ -407,13 +410,78 @@ fn build_roster_daemon_disk(
     })
 }
 
+/// The host ids on a session's roster, over the daemon's [`HostRoster`]: what the task tools'
+/// scope reads through `RosterHostIds`.
+///
+/// The caller is resolved the same way the roster's other daemon callers resolve one
+/// (`HostServiceImpl::roster_caller`): the signed-in person and the OS user their sessions run
+/// as. A task-tool call carries no session token — only the session id — so the owner is found
+/// by probing each mapped user's sessions dir for the session, then the same [`RosterCaller`]
+/// is built. No new caller concept: the first owner whose dir holds the session answers.
+pub struct RosterHostIdsOverRoster {
+    roster: Arc<HostRoster>,
+    sessions_base_of: tddy_daemon_kernel::SessionsBaseResolver,
+    config: tddy_daemon_kernel::config::DaemonConfig,
+}
+
+impl RosterHostIdsOverRoster {
+    pub fn new(
+        roster: Arc<HostRoster>,
+        sessions_base_of: tddy_daemon_kernel::SessionsBaseResolver,
+        config: &tddy_daemon_kernel::config::DaemonConfig,
+    ) -> Self {
+        Self {
+            roster,
+            sessions_base_of,
+            config: config.clone(),
+        }
+    }
+}
+
+#[async_trait]
+impl RosterHostIds for RosterHostIdsOverRoster {
+    async fn host_ids(&self, session_id: &str) -> Vec<String> {
+        for mapping in self.config.users.snapshot() {
+            let Some(base) = (self.sessions_base_of)(&mapping.os_user) else {
+                continue;
+            };
+            if !tddy_core::unified_session_dir_path(&base, session_id).is_dir() {
+                continue;
+            }
+            let caller = RosterCaller {
+                subject: mapping.github_user,
+                os_user: mapping.os_user,
+            };
+            match self.roster.entries(&caller, session_id).await {
+                Ok(entries) => {
+                    return entries.into_iter().map(|entry| entry.host_id).collect();
+                }
+                Err(error) => {
+                    log::warn!(
+                        "task tools: roster entries for session {session_id} are unreadable: {error}"
+                    );
+                    return Vec::new();
+                }
+            }
+        }
+        Vec::new()
+    }
+}
+
+/// What [`wire_host_roster`] built: the service with [`RosterPort`] installed, beside the roster
+/// itself for the task tools' `RosterHostIds`.
+pub struct WiredHostRoster {
+    pub host_service: tddy_host_service::HostServiceImpl,
+    pub roster: Arc<HostRoster>,
+}
+
 /// Install the host roster on `host_service`: the roster over the daemon's sessions dir, watched
 /// by a poller ticking every five seconds, served through [`RosterPort`].
 #[must_use]
 pub fn wire_host_roster(
     host_service: tddy_host_service::HostServiceImpl,
     wiring: HostRosterWiring,
-) -> tddy_host_service::HostServiceImpl {
+) -> WiredHostRoster {
     let HostRosterWiring {
         config,
         tddy_data_dir,
@@ -453,5 +521,9 @@ pub fn wire_host_roster(
     }));
     let poller = Arc::new(RosterPoller::new(Arc::clone(&roster)));
     poller.clone().spawn(Duration::from_secs(5));
-    host_service.with_host_roster(Arc::new(RosterPort::new(roster, poller)))
+    WiredHostRoster {
+        host_service: host_service
+            .with_host_roster(Arc::new(RosterPort::new(Arc::clone(&roster), poller))),
+        roster,
+    }
 }
