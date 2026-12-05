@@ -233,7 +233,7 @@ impl PrWatchWiring {
                 .into_iter()
                 .find(|(_, head)| head == sha)
                 .map(|(number, _)| number),
-            RowKey::PrCommits { .. } | RowKey::BranchCommits { .. } => None,
+            RowKey::PrCommits { .. } | RowKey::BranchCommits { .. } | RowKey::Stack { .. } => None,
         }
     }
 }

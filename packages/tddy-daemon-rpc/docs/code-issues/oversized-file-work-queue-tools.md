@@ -13,6 +13,7 @@
 | Run | Production lines | Note |
 |---|---|---|
 | 2026-12-03 | 489 → 527 | #1107: the `DaemonStackTools` struct grew the group tools' inputs (the stack clients port, the watch and armer fields already there) — the growth is `WorkQueueGithubClients::stacks_for`'s default refusal, its `RecordingGithubClient` forwarding, and the `WorkQueueOp::Group` dispatch arm in `run_stack_op`; the group logic itself lives in `work_queue_tools/group_ops.rs` |
+| 2026-12-03 | 527 → 529 | #1110 (`#pr-groups` 4/5): the two new submodule declarations (`mod group_stack_sync;`, `mod group_status;`) — the stack-follow serving went into `group_stack_sync.rs`, not this port; the group logic this PR added lives in `group_ops.rs` (which this PR split from 651 to 380 production lines) and its new modules. Touched, not closed — the split stays deferred to after the `#pr-groups` stack lands, as recorded above |
 
 ## Why it is not split in #1107
 

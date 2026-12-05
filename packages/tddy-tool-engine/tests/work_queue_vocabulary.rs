@@ -8,7 +8,7 @@ use std::path::Path;
 
 use tddy_tool_engine::project_home_tools::project_home_offered_catalog;
 
-const EVERY_WORK_QUEUE_TOOL: [&str; 24] = [
+const EVERY_WORK_QUEUE_TOOL: [&str; 25] = [
     "work_queue_list",
     "work_queue_status",
     "work_pr_read",
@@ -33,6 +33,7 @@ const EVERY_WORK_QUEUE_TOOL: [&str; 24] = [
     "work_group_remove_member",
     "work_group_move_member",
     "work_group_status",
+    "work_group_sync_stack",
 ];
 
 fn offered_tool_names() -> Vec<String> {

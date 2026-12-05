@@ -14,6 +14,7 @@ impl RowKey {
             RowKey::ChecksAt { .. } => EventKind::Checks,
             RowKey::Conversation { .. } => EventKind::Comments,
             RowKey::BranchCommits { .. } => EventKind::Push,
+            RowKey::Stack { .. } => EventKind::Stack,
         }
     }
 }
