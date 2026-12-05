@@ -13,7 +13,7 @@ use tddy_service::proto::exec_tools::{ListExecToolsRequest, ListExecToolsRespons
 use tddy_tool_engine::project_home_tools::session_offered_catalog_for;
 use tddy_tool_engine::start_session_args::{HostChoice, StartChoices};
 use tddy_tool_engine::work_queue_tools::caller_records::{
-    with_work_tools_offered_to, work_queue_caller_from_records,
+    with_work_and_group_session_tools_offered_to, with_work_tools_offered_to,
 };
 
 /// What `StartSession`'s schema offers on this daemon: every eligible host on `routing`'s roster,
@@ -105,21 +105,25 @@ pub(crate) fn list_exec_tools_from_jail(
         ))
     })?;
     let role = tddy_agent_launch::conversation_spawn::session_tool_role(&metadata);
-    let access = match bound.sessions_base() {
-        Some(sessions_base) => work_queue_caller_from_records(sessions_base, &bound.session_id)
-            .map_err(|e| Status::permission_denied(format!("the stack tools are refused: {e}")))?
-            .map(|(_, access)| access),
-        None => None,
-    };
-    let tools: Vec<ToolDef> =
-        with_work_tools_offered_to(session_offered_catalog_for(role, choices), access)
-            .into_iter()
-            .map(|tool| ToolDef {
-                name: tool.name,
-                description: tool.description,
-                input_schema_json: tool.input_schema_json,
-            })
-            .collect();
+    let catalogue = session_offered_catalog_for(role, choices);
+    // The work tools follow the queue alone — the queue reads on this host, and with them the
+    // group-session tools a group of one of its queues records this session as (`#pr-groups` 5/5).
+    let tools: Vec<ToolDef> = match bound.sessions_base() {
+        Some(sessions_base) => with_work_and_group_session_tools_offered_to(
+            catalogue,
+            sessions_base,
+            &bound.session_id,
+        )
+        .map_err(|e| Status::permission_denied(format!("the stack tools are refused: {e}")))?,
+        None => with_work_tools_offered_to(catalogue, None),
+    }
+    .into_iter()
+    .map(|tool| ToolDef {
+        name: tool.name,
+        description: tool.description,
+        input_schema_json: tool.input_schema_json,
+    })
+    .collect();
     Ok(ListExecToolsResponse { tools }.encode_to_vec())
 }
 

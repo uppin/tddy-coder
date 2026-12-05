@@ -54,6 +54,17 @@ pub enum FsKind {
 /// The filesystem port. Object safe: hold it as `Arc<dyn Fs>`.
 pub trait Fs: Send + Sync + Debug {
     fn read(&self, path: &Path) -> io::Result<Vec<u8>>;
+    /// The bytes of `path` from `offset` to its end — what a tail reads to pick up what was
+    /// appended since its last read, without reading the rest again. An `offset` past the end
+    /// reads nothing. The default reads the whole file and slices it; adapters that can seek
+    /// override it.
+    fn read_from(&self, path: &Path, offset: u64) -> io::Result<Vec<u8>> {
+        let bytes = self.read(path)?;
+        let start = usize::try_from(offset)
+            .unwrap_or(usize::MAX)
+            .min(bytes.len());
+        Ok(bytes[start..].to_vec())
+    }
     fn read_to_string(&self, path: &Path) -> io::Result<String>;
     /// Plain write (truncating). Prefer [`Fs::write_atomic`] for anything a crash must not lose.
     fn write(&self, path: &Path, contents: &[u8]) -> io::Result<()>;

@@ -148,6 +148,35 @@ impl RpcHandlers {
         }
     }
 
+    /// Start the group's session through `starts` instead of this host's start path
+    /// (`#pr-groups` 5/5) — a suite's recording double. A second attach keeps the first.
+    pub fn attach_group_session_start(
+        &self,
+        starts: Arc<dyn crate::exec_tool::GroupSessionStarts>,
+    ) {
+        if self
+            .exec_tool
+            .group_session_start_cell()
+            .set(starts)
+            .is_err()
+        {
+            log::error!("the group-session start was attached twice; keeping the first attachment");
+        }
+    }
+
+    /// Measure the free space a new member worktree needs through `space` instead of this host's
+    /// `df` (`#pr-groups` 5/5) — a suite's fixed reading. A second attach keeps the first.
+    pub fn attach_worktree_free_space(&self, space: Arc<dyn crate::exec_tool::WorktreeFreeSpace>) {
+        if self
+            .exec_tool
+            .worktree_free_space_cell()
+            .set(space)
+            .is_err()
+        {
+            log::error!("the worktree free space was attached twice; keeping the first attachment");
+        }
+    }
+
     /// The automations engine over the host's store (`#automations` 2/4), its ports this daemon's
     /// turn and message delivery; `None` on a host installed without automations. The daemon's
     /// runner ticks it; a test ticks it at a `now` of its own.

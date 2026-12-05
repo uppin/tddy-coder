@@ -500,6 +500,7 @@ group's stacks and free list; a group owns no PR and no branch of its own.
 | `work_group_move_member { group_id, item_id, into, position }` | reorders a member within its stack or the free list, or between them |
 | `work_group_status { group_id }` | the roll-up plus every member's own status, in group order |
 | `work_group_sync_stack { group_id }` | re-reads the group's registered stacks now and applies what changed upstream, as the follower does on its own; answers the applied changes |
+| `work_group_spawn_session { group_id, session_type?, model?, prompt? }` | starts the group's one session (`#pr-groups` 5/5): on the first unmerged member's branch, recorded as the group's `session_id` |
 
 A PR number **reuses** the item that already holds that PR — by its assigned PR, else by its branch
 being the PR's head — else the PR is adopted as a new item, as `work_item_adopt` does.
@@ -534,6 +535,32 @@ refused, never treated as gone. Each applied change is published to the queue's 
 `GroupStackChanged` activity — actor `StackFollower`, recorded and watchable, never delivered —
 and set as the group's `stack-sync` badge (`stack #N: +#X −Y`). The follower ends when no group
 stack has a number; a sync or a registration keeps one on the queue from then on.
+
+**The group owns one session** (`#pr-groups` 5/5): `work_group_spawn_session` — the queue owner's —
+starts one session whose scope is all of the group's PRs (a sweep, a cascade rebase, a fixer). It
+starts on the **first unmerged member's branch** (in group order: each stack bottom first, then the
+free members — the first member that is neither merged/closed nor branchless), with
+`work_on_selected_branch`, so it adopts that member's existing worktree or gets one on the same
+branch; `session_type` and `model` default to the caller's own, as `work_item_spawn_session` does.
+The initial prompt is the **group brief** (`tddy_work_queue::group_session::group_session_brief`):
+the group's title and description, one line per member (item, PR, branch, base, phase — a member's
+base is its nearest unmerged parent's branch, else the trunk), and how to get a member's worktree
+and read the group; the group's files ride in as start files through the same work-item-files seam
+every spawn shares. It is refused — each naming the reason — for a group with no member left to
+start on, a live group session (recorded on the group and still active), and a first member whose
+worktree a live member session holds. The started session is recorded as the group's `session_id`
+(the field a member records its own on, so the queue addresses it).
+
+That session alone is offered **`work_group_member_worktree { group_id, item_id }`** — never queue
+access, the owner included: the owner's work runs in the members' own sessions. It answers the
+member's existing worktree — one actually checked out **on** the member's branch, not merely at the
+branch's tip — or creates one behind two gates: a live member session holding that worktree is
+refused naming the holder, and the host's free disk under the daemon's low-space floor (25 GiB) is
+refused naming what is free and what is needed. A new worktree is named after the member's branch,
+so a second call for the same member resolves the same path. The family
+(`tddy_tool_engine::work_group_session_tools`) is kept out of `is_stack_tool`: a session is offered
+it when a queue's group records the session as its own, and served it only for that group's members
+(a non-member, a merged member and a branchless member are refused).
 
 ## Merge and repoint
 

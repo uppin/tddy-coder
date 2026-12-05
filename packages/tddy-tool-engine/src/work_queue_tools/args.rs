@@ -63,6 +63,10 @@ pub(crate) struct StackToolArgs {
     /// `"free"` or a stack index.
     pub(crate) into: Option<serde_json::Value>,
     pub(crate) position: Option<usize>,
+    /// `#pr-groups` 5/5: the group session spawn's arguments.
+    pub(crate) session_type: Option<String>,
+    pub(crate) model: Option<String>,
+    pub(crate) prompt: Option<String>,
 }
 
 /// The state a `work_pr_search` that expressed no preference is run with: the PRs still in play.

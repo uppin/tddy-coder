@@ -1208,7 +1208,7 @@ async fn run_common_room_registry_loop(
     meta_tick.tick().await;
 
     // 500 ms: safety net if participant events are delayed or missed; see module docs.
-    let mut tick = tokio::time::interval(Duration::from_millis(500));
+    let mut tick = crate::sync_tick::sync_tick();
     loop {
         tokio::select! {
             _ = async {

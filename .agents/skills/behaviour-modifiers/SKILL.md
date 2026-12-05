@@ -46,7 +46,7 @@ for every Rust build, test and clippy command in the session:
 
 ```bash
 MAIN="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")"
-export RUSTC_WRAPPER=sccache SCCACHE_DIR="$MAIN/.sccache" SCCACHE_CACHE_SIZE=20G CARGO_INCREMENTAL=0
+export RUSTC_WRAPPER=sccache SCCACHE_DIR="$MAIN/.sccache" SCCACHE_CACHE_SIZE=20G
 ```
 
 - **Where the cache lives.** `<main>/.sccache`, the main checkout's folder, so it outlives any
@@ -55,8 +55,9 @@ export RUSTC_WRAPPER=sccache SCCACHE_DIR="$MAIN/.sccache" SCCACHE_CACHE_SIZE=20G
 - **Prerequisite.** `sccache` on `PATH` (`nix profile install nixpkgs#sccache`). If it is missing,
   **stop and say so** — never drop the modifier silently and never build without the wrapper while
   claiming it ran.
-- **`CARGO_INCREMENTAL=0` is part of the modifier.** sccache skips incremental compilations, so
-  without it only third-party crates are cached.
+- **Incremental compilation stays on** — the modifier never sets `CARGO_INCREMENTAL=0` (see
+  AGENTS.md § Incremental compilation stays on). sccache skips incremental compilations, so only
+  third-party crates are cached; that is the accepted trade-off.
 - **What it does not cache:** build-script and binary crates, proc-macros and links. Hits on
   workspace crates are rare across worktrees because their source paths differ; the gain is mainly
   the ~1,500 third-party crates.

@@ -57,6 +57,8 @@ tddy-rpc = { path = "../tddy-rpc" }
 tddy-service = { path = "../tddy-service" }
 tddy-spawn = { path = "../tddy-spawn" }
 tddy-tool-engine = { path = "../tddy-tool-engine" }
+# The member-worktree leg's linked worktrees (`#pr-groups` 5/5): reuse, find and add.
+tddy-git = { path = "../tddy-git" }
 # `ReadSessionTerminal`'s port resolves a session's main terminal through the terminal store and
 # reads its screen as `TextGrid`s (`#home-inbox` 2/8).
 tddy-terminal-rpc = { path = "../tddy-terminal-rpc" }

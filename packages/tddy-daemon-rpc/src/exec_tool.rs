@@ -26,6 +26,11 @@ pub mod watch_wake;
 pub(crate) mod work_item_git_tools;
 pub mod work_queue_tools;
 
+/// The group-session legs' ports (`#pr-groups` 5/5), re-exported for the suites that attach doubles
+/// through [`crate::families::RpcHandlers::attach_group_session_start`] and
+/// [`crate::families::RpcHandlers::attach_worktree_free_space`].
+pub use work_item_git_tools::group_legs::{GroupSessionStarts, WorktreeFreeSpace};
+
 pub use result_frames::EXEC_TOOL_FRAME_BYTES;
 
 use std::path::PathBuf;
@@ -147,6 +152,16 @@ pub(crate) struct ProjectHomeHost {
     /// [`RpcHandlers::attach_stack_github`](crate::RpcHandlers::attach_stack_github); the GitHub REST
     /// API itself when nothing is attached.
     pub(crate) work_queue_github: Arc<OnceLock<Arc<dyn work_queue_tools::WorkQueueGithubClients>>>,
+    /// How the group session spawn starts the session (`#pr-groups` 5/5), late-bound by
+    /// [`RpcHandlers::attach_group_session_start`](crate::families::RpcHandlers::attach_group_session_start);
+    /// this host's start path when nothing is attached.
+    pub(crate) group_session_start:
+        Arc<OnceLock<Arc<dyn work_item_git_tools::group_legs::GroupSessionStarts>>>,
+    /// How the member-worktree leg reads the free space where the worktrees live, late-bound by
+    /// [`RpcHandlers::attach_worktree_free_space`](crate::families::RpcHandlers::attach_worktree_free_space);
+    /// this host's `df` when nothing is attached.
+    pub(crate) worktree_free_space:
+        Arc<OnceLock<Arc<dyn work_item_git_tools::group_legs::WorktreeFreeSpace>>>,
     /// This host's notification relay, set by
     /// [`ExecToolRpcHandler::start_notification_relay`]: what a peer's follow registers with (n5).
     /// Shared with the host, whose activity service reads its follow interests to decide what a
@@ -195,6 +210,8 @@ impl ExecToolRpcHandler {
                 activity: Arc::new(host.activity_service()),
                 automations: host.automations(),
                 work_queue_github: Arc::new(OnceLock::new()),
+                group_session_start: Arc::new(OnceLock::new()),
+                worktree_free_space: Arc::new(OnceLock::new()),
                 pull_requests: Arc::new(host.clone()),
                 pr_watcher: host.pr_watcher(),
                 session_token_signer: host.session_token_signer(),
@@ -264,6 +281,22 @@ impl ExecToolRpcHandler {
         &self,
     ) -> Arc<OnceLock<Arc<dyn work_queue_tools::WorkQueueGithubClients>>> {
         Arc::clone(&self.project_home_host.work_queue_github)
+    }
+
+    /// The late-bound group-session start cell, shared with the families that attach it
+    /// (`#pr-groups` 5/5).
+    pub(crate) fn group_session_start_cell(
+        &self,
+    ) -> Arc<OnceLock<Arc<dyn work_item_git_tools::group_legs::GroupSessionStarts>>> {
+        Arc::clone(&self.project_home_host.group_session_start)
+    }
+
+    /// The late-bound worktree free-space cell, shared with the families that attach it
+    /// (`#pr-groups` 5/5).
+    pub(crate) fn worktree_free_space_cell(
+        &self,
+    ) -> Arc<OnceLock<Arc<dyn work_item_git_tools::group_legs::WorktreeFreeSpace>>> {
+        Arc::clone(&self.project_home_host.worktree_free_space)
     }
 
     /// The late-bound provider-account cell, shared with the families that attach it.
