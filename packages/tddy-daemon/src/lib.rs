@@ -9,6 +9,7 @@ pub mod config;
 pub mod credential_sync;
 pub mod daemon_config_service;
 pub mod daemon_settings;
+pub mod host_roster_wiring;
 /// Lazy spawn, supervision, restart and idle stop of the `tddy-index-daemon` process this daemon
 /// manages — see [`index_daemon::IndexDaemonRegistry`].
 pub mod index_daemon;
