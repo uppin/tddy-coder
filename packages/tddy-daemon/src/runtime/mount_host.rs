@@ -81,6 +81,10 @@ impl BuildContext {
         let livekit_discovery = &mount.livekit_discovery;
         let idle_tracker = &self.idle_tracker;
         let shared_session_rooms = &self.registries.shared_session_rooms;
+        // One VM manager for the whole daemon: the VM service (mounted in
+        // `mount_vm_entry`) and the host wiring below share it, so a VM started over RPC is the
+        // VM the roster lists and the lifecycle resolves.
+        let vm_manager = super::mount::build_vm_manager(tddy_data_dir);
         // Built before `DaemonSessionHost` consumes `livekit_discovery`: the host service
         // routes on the same live roster and forwards over the same common room, so both take a
         // handle on the one set of discovery handles rather than each deriving its own.
@@ -130,6 +134,7 @@ impl BuildContext {
                     credential_vaults: self.identity.credential_vaults.clone(),
                     host_registry: Arc::clone(host_registry),
                     task_registry: self.registries.shared_cli_manager.task_registry(),
+                    vm_manager: Arc::clone(&vm_manager),
                 },
             );
             (Arc::new(wired.host_service), wired.roster)
@@ -162,6 +167,7 @@ impl BuildContext {
             host_service_impl,
             worktree_service_impl,
             host_roster,
+            vm_manager,
         }
     }
 

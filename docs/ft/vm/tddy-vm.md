@@ -35,6 +35,22 @@ Specs are persisted to a JSON file in the daemon's data directory so definitions
 
 `VmState` lifecycle: `Defined → Booting → Running → Stopped` (or `Error`).
 
+## VM hosts and restart-surviving state
+
+A library VM is also a **host**: `<parent>/vm/<name>`, a derived host of kind `vm` that a
+session's hosts roster can carry. Its lifecycle is start and stop only — every schedule
+operation is refused, because local VMs have no scheduled shutdown.
+
+Start and stop run as kept, `host`-labelled tasks. The start task's log narrates the boot
+(`booting <name>`, `waiting for SSH on port <p>`, `<name> is running`) and carries the boot
+error plus the tail of qemu's stderr log on failure; the stop task powers the VM down and
+ends when the qemu process has exited, failing past a 120-second wait without killing it.
+
+A booted VM leaves a **run record** (`run.json` beside its manifest: pid, monitor socket,
+SSH host port). The daemon reconciles the records when it mounts: a VM whose qemu is still
+alive reads `Running` again and can be stopped through its monitor socket; one whose qemu
+is gone reads `Stopped` and its record is removed.
+
 ## RPC surface
 
 New `vm.VmService` with 7 methods:

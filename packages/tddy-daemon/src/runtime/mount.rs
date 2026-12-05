@@ -61,6 +61,32 @@ pub(super) struct Served {
     pub(super) worktree_service_impl: Arc<tddy_worktree_service::WorktreeServiceImpl>,
     /// The session host roster behind the host service, for the task tools' `RosterHostIds`.
     pub(super) host_roster: Arc<tddy_host_roster::HostRoster>,
+    pub(super) vm_manager: Arc<tddy_vm::VmManager>,
+}
+
+/// The one VM manager for the whole daemon: the VM service and the host wiring share it, so a
+/// VM started over RPC is the VM the roster lists and the lifecycle resolves.
+pub(super) fn build_vm_manager(tddy_data_dir: &std::path::Path) -> Arc<tddy_vm::VmManager> {
+    let vm_library = {
+        let user = std::env::var("USER").unwrap_or_else(|_| "root".to_string());
+        let base = tddy_session_lifecycle::user_sessions_path::tddy_data_root_matching_child(
+            &user,
+            Some(tddy_data_dir),
+        )
+        .unwrap_or_else(|| std::path::PathBuf::from("/tmp"));
+        let library = tddy_vm::VmLibrary::new(base);
+        if let Err(e) = library.init() {
+            log::error!(
+                "Failed to initialize VM & Image Library at {}: {e}",
+                library.root().display()
+            );
+        }
+        library
+    };
+    Arc::new(tddy_vm::VmManager::from_library(
+        vm_library,
+        Box::new(tddy_vm::QemuVm),
+    ))
 }
 
 /// What mounting the session host produced.
@@ -101,6 +127,15 @@ impl BuildContext {
         let shared = self.open_shared(&mount.sessions_base_resolver).await?;
         self.forward_agent_ends(&mount, &shared);
         let served = self.open_served(&mount, &shared);
+        // A VM's run record outlives the daemon: reconcile before anything serves, so a VM
+        // whose qemu is still alive reads running and a dead one reads stopped.
+        if let Err(error) = served
+            .vm_manager
+            .reconcile_run_records(&tddy_vm::OsProcessProbe)
+            .await
+        {
+            log::error!("reconcile VM run records: {error}");
+        }
         self.manage_index_daemon(&mount.config_arc);
         let askpass_endpoint = self.bind_askpass(&shared, &served).await?;
         let connection_impl = self

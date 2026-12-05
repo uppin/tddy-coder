@@ -1,5 +1,6 @@
 use crate::library::VmLibrary;
 use crate::qemu::uefi_firmware_for;
+use crate::run_record::{VmRunRecord, RUN_RECORD_FILE};
 use crate::vm::{PortForward, Vm, VmAccel, VmArch, VmConfig, VmError, VmLogin};
 use crate::vm_manifest::{LoginPolicy, RunPolicy, VmManifest};
 use std::collections::HashMap;
@@ -26,9 +27,9 @@ pub enum VmState {
 }
 
 /// Handle to a running VM kept in the registry.
-struct VmHandle {
-    state: VmState,
-    running: Option<crate::vm::RunningVm>,
+pub(crate) struct VmHandle {
+    pub(crate) state: VmState,
+    pub(crate) running: Option<crate::vm::RunningVm>,
 }
 
 impl VmHandle {
@@ -52,8 +53,8 @@ enum Storage {
 pub struct VmManager {
     storage: Storage,
     backend: Arc<dyn Vm>,
-    vms: Mutex<HashMap<String, (VmSpec, VmHandle)>>,
-    fs: std::sync::Arc<dyn tddy_fs::Fs>,
+    pub(crate) vms: Mutex<HashMap<String, (VmSpec, VmHandle)>>,
+    pub(crate) fs: std::sync::Arc<dyn tddy_fs::Fs>,
 }
 
 impl VmManager {
@@ -181,7 +182,7 @@ impl VmManager {
     /// Where a VM's own runtime state — currently just its writable UEFI variables store —
     /// lives: its library directory, or a directory beside the JSON state file when this
     /// manager has no library.
-    fn vm_state_dir(&self, name: &str) -> PathBuf {
+    pub(crate) fn vm_state_dir(&self, name: &str) -> PathBuf {
         match &self.storage {
             Storage::Library(library) => library.vm_dir(name),
             Storage::Json(state_file) => state_file
@@ -241,7 +242,7 @@ impl VmManager {
     /// substitute: that substitute logs in as `root` with no key and its own resources, so
     /// silently using it would turn a corrupt manifest into an unexplainable SSH failure
     /// much later.
-    fn run_manifest_for(&self, spec: &VmSpec) -> Result<VmManifest, VmError> {
+    pub(crate) fn run_manifest_for(&self, spec: &VmSpec) -> Result<VmManifest, VmError> {
         match &self.storage {
             Storage::Library(library) => library.read_manifest(&spec.name),
             Storage::Json(_) => Ok(vm_manifest_from_spec(spec)),
@@ -344,8 +345,63 @@ impl VmManager {
             .ok_or_else(|| VmError::NotFound(name.to_string()))?;
         handle.state = VmState::Running;
         handle.running = Some(running_vm);
+        if let Some(running) = handle.running.as_ref() {
+            let record = VmRunRecord {
+                pid: running.pid,
+                monitor_socket: running.monitor_socket.clone(),
+                ssh_host_port: running.ssh_host_port,
+            };
+            self.write_run_record(name, &record);
+        }
 
         Ok(())
+    }
+
+    /// Path of `name`'s run record beside its other runtime state.
+    pub(crate) fn run_record_path(&self, name: &str) -> PathBuf {
+        self.vm_state_dir(name).join(RUN_RECORD_FILE)
+    }
+
+    /// Persist `record` for a freshly started VM, creating its state dir when needed.
+    /// A failure is logged, never returned: the VM is already running, and failing the
+    /// start for it would leave a running VM the caller believes failed to boot.
+    fn write_run_record(&self, name: &str, record: &VmRunRecord) {
+        let dir = self.vm_state_dir(name);
+        if let Err(e) = self.fs.create_dir_all(&dir) {
+            log::error!(
+                "VmManager: failed to create state dir {}: {e}",
+                dir.display()
+            );
+            return;
+        }
+        let path = dir.join(RUN_RECORD_FILE);
+        match serde_json::to_string_pretty(record) {
+            Ok(json) => {
+                if let Err(e) = self.fs.write(&path, json.as_bytes()) {
+                    log::error!(
+                        "VmManager: failed to write run record to {}: {e}",
+                        path.display()
+                    );
+                }
+            }
+            Err(e) => {
+                log::error!("VmManager: failed to serialize run record for '{name}': {e}");
+            }
+        }
+    }
+
+    /// Drop `name`'s run record after a successful stop. A missing record is fine —
+    /// the write may have failed while the VM itself still ran — anything else is logged.
+    pub(crate) fn remove_run_record(&self, name: &str) {
+        let path = self.run_record_path(name);
+        if let Err(e) = self.fs.remove_file(&path) {
+            if e.kind() != std::io::ErrorKind::NotFound {
+                log::error!(
+                    "VmManager: failed to remove run record {}: {e}",
+                    path.display()
+                );
+            }
+        }
     }
 
     /// Record `e` as the VM's state. Used on backend failures, where the VM must not be
@@ -384,6 +440,7 @@ impl VmManager {
                 if let Some((_, handle)) = vms.get_mut(name) {
                     handle.state = VmState::Stopped;
                 }
+                self.remove_run_record(name);
                 Ok(())
             }
             Err(e) => {
