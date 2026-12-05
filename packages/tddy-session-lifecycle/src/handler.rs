@@ -101,7 +101,8 @@ pub trait SessionHandler: Send + Sync {
         &self,
         request: Request<WatchSessionsRequest>,
     ) -> Result<Response<SessionListEventStream>, Status> {
-        // TODO(watch-sessions): implement on the daemon host over its `SessionListFeeds`.
+        // Default for hosts that serve no session list of their own: the daemon host
+        // overrides this over its one feed per OS user (`SessionListFeeds`).
         let _ = request;
         Err(Status::unimplemented(
             "WatchSessions is not served by this host yet",
