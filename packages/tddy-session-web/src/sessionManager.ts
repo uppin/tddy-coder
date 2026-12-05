@@ -14,8 +14,8 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from "react";
-import type { Client } from "@connectrpc/connect";
-import { SessionService, type SessionEntry } from "tddy-client-web/gen/session_pb";
+import { Code, ConnectError, type Client } from "@connectrpc/connect";
+import { SessionService, type SessionEntry, type SessionListEvent } from "tddy-client-web/gen/session_pb";
 import type { SessionMetadata } from "./lib/sessionParticipantMetadata";
 import { sortSessionsByCreation } from "./utils/sessionSort";
 import { mergeActiveAndFetchedSessions, sessionParticipantsFromParticipants, type SessionParticipant } from "./utils/crossHostSessions";
@@ -36,7 +36,183 @@ export type SessionFetcher = () => Promise<SessionEntry[]>;
  */
 export const REFRESH_INTERVAL_MS = 2000;
 
+/**
+ * Follows the selected host's session list (typically `client.watchSessions(...)`): yields the
+ * stream's events until `signal` aborts. While a watcher is set and its stream is open, the manager
+ * does not pull `ListSessions` at all — the stream is the list.
+ */
+export type SessionWatcher = (signal: AbortSignal) => AsyncIterable<SessionListEvent>;
+
+/** How a failed `WatchSessions` stream is retried: the delay doubles from `firstMs` to `maxMs`. */
+export interface WatchReconnect {
+  firstMs: number;
+  maxMs: number;
+}
+
+export const DEFAULT_WATCH_RECONNECT: WatchReconnect = { firstMs: 1000, maxMs: 30_000 };
+
+export interface SessionManagerOptions {
+  watchReconnect?: WatchReconnect;
+}
+
 export class SessionManager {
+  private readonly watchReconnect: WatchReconnect;
+
+  constructor(options: SessionManagerOptions = {}) {
+    this.watchReconnect = options.watchReconnect ?? DEFAULT_WATCH_RECONNECT;
+    this.reconnectDelayMs = this.watchReconnect.firstMs;
+  }
+
+  /**
+   * Follow the selected host's list through `watcher` instead of polling it: a `snapshot` replaces
+   * the list, `upsert` and `removed` patch it, `unreachable` names the silent peers. A stream that
+   * fails shows why in {@link loadError}, is opened again after the {@link WatchReconnect} delay, and
+   * the error clears on its next event. `null` stops watching and goes back to the fetcher.
+   */
+  setWatcher(watcher: SessionWatcher | null): void {
+    this.closeWatch();
+    this.watcher = watcher;
+    this.watchBlocked = false;
+    this.reconnectDelayMs = this.watchReconnect.firstMs;
+    if (watcher) {
+      this.stopPolling();
+      if (this.visible) this.openWatch();
+    } else {
+      this.resumePolling();
+    }
+  }
+
+  /**
+   * Whether the drawer's tab is visible. A hidden tab closes its stream (nobody is looking); a tab
+   * shown again opens a new one and starts from its fresh snapshot.
+   */
+  setVisible(visible: boolean): void {
+    if (visible === this.visible) return;
+    this.visible = visible;
+    if (!visible) {
+      this.closeWatch();
+    } else if (this.watcher && !this.watchBlocked) {
+      this.reconnectDelayMs = this.watchReconnect.firstMs;
+      this.openWatch();
+    }
+  }
+
+  private watcher: SessionWatcher | null = null;
+  private visible = true;
+  private watchController: AbortController | null = null;
+  private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+  private reconnectDelayMs = DEFAULT_WATCH_RECONNECT.firstMs;
+  private watchBlocked = false;
+  private started = false;
+
+  private closeWatch(): void {
+    if (this.reconnectTimer !== null) {
+      clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = null;
+    }
+    const controller = this.watchController;
+    this.watchController = null;
+    controller?.abort();
+  }
+
+  private openWatch(): void {
+    if (!this.watcher || !this.visible || this.watchBlocked) return;
+    if (this.watchController) return;
+    if (this.reconnectTimer !== null) {
+      clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = null;
+    }
+    const controller = new AbortController();
+    this.watchController = controller;
+    void this.runWatch(controller);
+  }
+
+  private async runWatch(controller: AbortController): Promise<void> {
+    const watcher = this.watcher;
+    if (!watcher) return;
+    try {
+      for await (const event of watcher(controller.signal)) {
+        if (controller.signal.aborted || this.watchController !== controller) return;
+        this.reconnectDelayMs = this.watchReconnect.firstMs;
+        this.applyWatchEvent(event);
+      }
+      // A stream that ends on its own is reopened after the reconnect delay.
+      if (controller.signal.aborted || this.watchController !== controller) return;
+      this.watchController = null;
+      this.scheduleReconnect();
+    } catch (err) {
+      if (controller.signal.aborted || this.watchController !== controller) return;
+      this.watchController = null;
+      if (ConnectError.from(err).code === Code.Unimplemented) {
+        this.watchBlocked = true;
+        this.selectedHostSessions = [];
+        const host = this.selectedInstanceId || "the selected host";
+        this.cachedLoadError = `${host} needs an upgrade to list sessions — this host does not serve WatchSessions.`;
+        this.recompute();
+        return;
+      }
+      this.setLoadError(rpcFailureText(err));
+      this.scheduleReconnect();
+    }
+  }
+
+  private scheduleReconnect(): void {
+    if (!this.watcher || !this.visible || this.watchBlocked) return;
+    if (this.reconnectTimer !== null) return;
+    const delay = this.reconnectDelayMs;
+    this.reconnectDelayMs = Math.min(this.reconnectDelayMs * 2, this.watchReconnect.maxMs);
+    this.reconnectTimer = setTimeout(() => {
+      this.reconnectTimer = null;
+      this.openWatch();
+    }, delay);
+  }
+
+  private applyWatchEvent(event: SessionListEvent): void {
+    switch (event.event.case) {
+      case "snapshot":
+        this.selectedHostSessions = [...event.event.value.sessions];
+        break;
+      case "upsert": {
+        const entry = event.event.value;
+        const index = this.selectedHostSessions.findIndex(
+          (s) => s.sessionId === entry.sessionId && s.daemonInstanceId === entry.daemonInstanceId,
+        );
+        if (index >= 0) {
+          const next = [...this.selectedHostSessions];
+          next[index] = entry;
+          this.selectedHostSessions = next;
+        } else {
+          this.selectedHostSessions = [...this.selectedHostSessions, entry];
+        }
+        break;
+      }
+      case "removed": {
+        const { sessionId, daemonInstanceId } = event.event.value;
+        this.selectedHostSessions = this.selectedHostSessions.filter(
+          (s) => !(s.sessionId === sessionId && s.daemonInstanceId === daemonInstanceId),
+        );
+        break;
+      }
+      case "unreachable":
+      case undefined:
+        break;
+    }
+    this.cachedLoadError = null;
+    this.recompute();
+  }
+
+  private stopPolling(): void {
+    if (this.refreshIntervalId !== null) {
+      window.clearInterval(this.refreshIntervalId);
+      this.refreshIntervalId = null;
+    }
+  }
+
+  private resumePolling(): void {
+    if (!this.started || this.refreshIntervalId !== null) return;
+    this.refreshIntervalId = window.setInterval(() => this.refresh(), REFRESH_INTERVAL_MS);
+  }
+
   private selectedHostSessions: SessionEntry[] = [];
   private optimistic: SessionEntry[] = [];
   private activeParticipants: SessionParticipant[] = [];
@@ -51,12 +227,16 @@ export class SessionManager {
 
   /** Start listening for window-bound refresh requests and periodic polling. Returns a disposer. */
   start(): () => void {
+    this.started = true;
     this.unsubscribeBridge ??= subscribeSessionsRefresh(() => this.refresh());
-    this.refreshIntervalId ??= window.setInterval(() => this.refresh(), REFRESH_INTERVAL_MS);
+    if (!this.watcher) {
+      this.refreshIntervalId ??= window.setInterval(() => this.refresh(), REFRESH_INTERVAL_MS);
+    }
     return () => this.stop();
   }
 
   stop(): void {
+    this.started = false;
     this.unsubscribeBridge?.();
     this.unsubscribeBridge = null;
     if (this.refreshIntervalId !== null) {
@@ -106,6 +286,7 @@ export class SessionManager {
    * succeeds clears it. Resolves once this pull has settled into the store; never rejects.
    */
   refresh(): Promise<void> {
+    if (this.watcher) return Promise.resolve();
     const fetcher = this.fetcher;
     if (!fetcher) return Promise.resolve();
     // A pull can outlast the poll interval (the selected host waits on its peers), so pulls
@@ -199,6 +380,21 @@ export function useSessionManager(
   const manager = managerRef.current;
 
   useEffect(() => manager.start(), [manager]);
+
+  useEffect(() => {
+    const applyVisibility = () => manager.setVisible(document.visibilityState !== "hidden");
+    applyVisibility();
+    document.addEventListener("visibilitychange", applyVisibility);
+    return () => document.removeEventListener("visibilitychange", applyVisibility);
+  }, [manager]);
+
+  useEffect(() => {
+    manager.setWatcher(
+      client
+        ? (signal) => client.watchSessions({ sessionToken, includePeers: true }, { signal })
+        : null,
+    );
+  }, [manager, client, sessionToken]);
 
   // No client is no wire to the selected host — said as such, naming it, rather than an empty list.
   const hostLabel = useHostLabel();

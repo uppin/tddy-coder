@@ -12,8 +12,9 @@ use tddy_service::proto::session::{
     ConnectSessionRequest, ConnectSessionResponse, DeleteSessionRequest, DeleteSessionResponse,
     EnsureProjectHomeSessionRequest, EnsureProjectHomeSessionResponse, GetWorktreeSnapshotRequest,
     GetWorktreeSnapshotResponse, ListSessionsRequest, ListSessionsResponse, RenameSessionRequest,
-    RenameSessionResponse, ResumeSessionRequest, ResumeSessionResponse, SignalSessionRequest,
-    SignalSessionResponse, StartSessionEvent, StartSessionRequest, StartSessionResponse,
+    RenameSessionResponse, ResumeSessionRequest, ResumeSessionResponse, SessionListEvent,
+    SignalSessionRequest, SignalSessionResponse, StartSessionEvent, StartSessionRequest,
+    StartSessionResponse, WatchSessionsRequest,
 };
 
 /// Server-streaming output for [`SessionHandler::stream_start_session`].
@@ -23,6 +24,10 @@ pub type SessionStartEventStream =
 /// Server-streaming output for [`SessionHandler::close_session`].
 pub type CloseSessionEventStream =
     Pin<Box<dyn Stream<Item = Result<CloseSessionEvent, Status>> + Send>>;
+
+/// Server-streaming output for [`SessionHandler::watch_sessions`].
+pub type SessionListEventStream =
+    Pin<Box<dyn Stream<Item = Result<SessionListEvent, Status>> + Send>>;
 
 /// What the nine session-lifecycle RPCs need from the host process.
 #[async_trait]
@@ -90,4 +95,17 @@ pub trait SessionHandler: Send + Sync {
         &self,
         request: Request<CloseSessionRequest>,
     ) -> Result<Response<CloseSessionEventStream>, Status>;
+
+    /// Follow the caller's session list: a snapshot, then upserts and removals (`WatchSessions`).
+    async fn watch_sessions(
+        &self,
+        request: Request<WatchSessionsRequest>,
+    ) -> Result<Response<SessionListEventStream>, Status> {
+        // Default for hosts that serve no session list of their own: the daemon host
+        // overrides this over its one feed per OS user (`SessionListFeeds`).
+        let _ = request;
+        Err(Status::unimplemented(
+            "WatchSessions is not served by this host yet",
+        ))
+    }
 }

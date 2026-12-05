@@ -129,5 +129,4 @@ impl TabJailAgentPlanner<'_> {
 }
 
 #[cfg(test)]
-#[path = "tab_jail_agent_tests.rs"]
 mod tests;

@@ -7,7 +7,13 @@
 
 import { describe, it, expect } from "bun:test";
 import { create, type MessageInitShape } from "@bufbuild/protobuf";
-import { SessionEntrySchema, type SessionEntry } from "tddy-client-web/gen/session_pb";
+import { Code, ConnectError } from "@connectrpc/connect";
+import {
+  SessionEntrySchema,
+  SessionListEventSchema,
+  type SessionEntry,
+  type SessionListEvent,
+} from "tddy-client-web/gen/session_pb";
 import { SessionManager } from "./sessionManager";
 
 const SELECTED = "workstation-1";
@@ -143,5 +149,175 @@ describe("SessionManager", () => {
 
     // Then the list is the newer pull's
     expect(manager.sessions.map((s) => s.sessionId)).toEqual([SID_ON_OTHER]);
+  });
+});
+
+/**
+ * `WatchSessions`: the drawer follows a pushed list instead of pulling `ListSessions` every two
+ * seconds (71k pulls in 51 h of the 2026-12-04 Desktop log).
+ */
+
+/** A `WatchSessions` stream the test drives: push events into it, fail it, and see whether it was closed. */
+function aWatchStream() {
+  const queued: Array<SessionListEvent | Error> = [];
+  let wake: (() => void) | null = null;
+  const stream = {
+    opened: 0,
+    closed: 0,
+    push(event: SessionListEvent) {
+      queued.push(event);
+      wake?.();
+    },
+    fail(reason: string) {
+      queued.push(new Error(reason));
+      wake?.();
+    },
+    watcher: (signal: AbortSignal): AsyncIterable<SessionListEvent> => {
+      stream.opened += 1;
+      signal.addEventListener("abort", () => {
+        stream.closed += 1;
+        wake?.();
+      });
+      return {
+        async *[Symbol.asyncIterator]() {
+          while (!signal.aborted) {
+            const next = queued.shift();
+            if (next instanceof Error) throw next;
+            if (next) {
+              yield next;
+              continue;
+            }
+            await new Promise<void>((resolve) => (wake = resolve));
+          }
+        },
+      };
+    },
+  };
+  return stream;
+}
+
+const aSnapshot = (sessions: SessionEntry[]): SessionListEvent =>
+  create(SessionListEventSchema, { event: { case: "snapshot", value: { sessions } } });
+const anUpsert = (session: SessionEntry): SessionListEvent =>
+  create(SessionListEventSchema, { event: { case: "upsert", value: session } });
+const aRemoval = (sessionId: string, daemonInstanceId: string): SessionListEvent =>
+  create(SessionListEventSchema, { event: { case: "removed", value: { sessionId, daemonInstanceId } } });
+
+const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
+const FAST_RECONNECT = { watchReconnect: { firstMs: 10, maxMs: 40 } };
+
+function aWatchingManager() {
+  const stream = aWatchStream();
+  const manager = new SessionManager(FAST_RECONNECT);
+  manager.setSelectedInstanceId(SELECTED);
+  manager.setWatcher(stream.watcher);
+  return { manager, stream };
+}
+
+describe("SessionManager following WatchSessions", () => {
+  it("lists the snapshot and applies the upserts and removals that follow it", async () => {
+    // Given
+    const { manager, stream } = aWatchingManager();
+
+    // When
+    stream.push(aSnapshot([aSession({ sessionId: "s-1", daemonInstanceId: SELECTED }), aSession({ sessionId: "s-2", daemonInstanceId: SELECTED })]));
+    stream.push(anUpsert(aSession({ sessionId: "s-3", daemonInstanceId: SELECTED })));
+    stream.push(aRemoval("s-1", SELECTED));
+    await settle();
+
+    // Then
+    expect(manager.sessions.map((s) => s.sessionId).sort()).toEqual(["s-2", "s-3"]);
+  });
+
+  it("makes no ListSessions call while its watch is open", async () => {
+    // Given
+    const { manager, stream } = aWatchingManager();
+    let pulls = 0;
+    manager.setFetcher(async () => {
+      pulls += 1;
+      return [];
+    });
+    stream.push(aSnapshot([]));
+
+    // When
+    await manager.refresh();
+    await settle();
+
+    // Then
+    expect({ opened: stream.opened, pulls }).toEqual({ opened: 1, pulls: 0 });
+  });
+
+  it("shows why a failed watch stopped, opens it again and clears the error on the next event", async () => {
+    // Given
+    const { manager, stream } = aWatchingManager();
+    stream.push(aSnapshot([]));
+    await settle();
+
+    // When the stream fails, and the reopened one answers
+    stream.fail("daemon is restarting");
+    await settle();
+    const errorWhileDown = manager.loadError;
+    stream.push(aSnapshot([aSession({ sessionId: "s-1", daemonInstanceId: SELECTED })]));
+    await settle();
+
+    // Then
+    expect({
+      errorWhileDown: errorWhileDown !== null,
+      opened: stream.opened,
+      errorAfter: manager.loadError,
+      sessions: manager.sessions.map((s) => s.sessionId),
+    }).toEqual({ errorWhileDown: true, opened: 2, errorAfter: null, sessions: ["s-1"] });
+  });
+
+  it("closes its watch while the tab is hidden and opens a fresh one when shown again", async () => {
+    // Given
+    const { manager, stream } = aWatchingManager();
+    stream.push(aSnapshot([]));
+    await settle();
+
+    // When
+    manager.setVisible(false);
+    await settle();
+    const whileHidden = { opened: stream.opened, closed: stream.closed };
+    manager.setVisible(true);
+    await settle();
+
+    // Then
+    expect({ whileHidden, afterShown: stream.opened }).toEqual({
+      whileHidden: { opened: 1, closed: 1 },
+      afterShown: 2,
+    });
+  });
+});
+
+describe("SessionManager watching a host that does not serve WatchSessions", () => {
+  it("says the host needs an upgrade, naming it, and lists no sessions — without falling back to ListSessions", async () => {
+    // Given a selected host too old to serve WatchSessions, whose ListSessions would still answer
+    const manager = new SessionManager(FAST_RECONNECT);
+    manager.setSelectedInstanceId(SELECTED);
+    let pulls = 0;
+    manager.setFetcher(async () => {
+      pulls += 1;
+      return [aSession({ sessionId: SID_ON_SELECTED, daemonInstanceId: SELECTED })];
+    });
+    await settle();
+    pulls = 0;
+
+    // When
+    manager.setWatcher((): AsyncIterable<SessionListEvent> => ({
+      async *[Symbol.asyncIterator]() {
+        throw new ConnectError("WatchSessions is not served by this host", Code.Unimplemented);
+      },
+    }));
+    await manager.refresh();
+    await settle();
+
+    // Then
+    expect({
+      namesTheHost: manager.loadError?.includes(SELECTED) ?? false,
+      saysUpgrade: /upgrade/i.test(manager.loadError ?? ""),
+      sessions: manager.sessions.map((s) => s.sessionId),
+      pulls,
+    }).toEqual({ namesTheHost: true, saysUpgrade: true, sessions: [], pulls: 0 });
   });
 });

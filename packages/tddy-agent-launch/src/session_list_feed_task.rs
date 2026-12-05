@@ -1,0 +1,235 @@
+use crate::session_list_feed::BroadcastItem;
+use crate::session_list_feed::FeedState;
+use crate::session_list_feed::SessionListFeed;
+use std::collections::HashMap;
+use std::sync::Arc;
+use std::time::Duration;
+use tddy_service::proto::session::session_list_event::Event;
+use tddy_service::proto::session::{
+    SessionEntry, SessionListEvent, SessionRemoved, UnreachableSessionHost, UnreachableSessionHosts,
+};
+
+pub(crate) struct PeerPacingState {
+    pub(crate) next_due: tokio::time::Instant,
+    pub(crate) interval: Duration,
+}
+
+fn key(entry: &SessionEntry) -> (String, String) {
+    (entry.daemon_instance_id.clone(), entry.session_id.clone())
+}
+
+fn diff_events(old: &[SessionEntry], new: &[SessionEntry], is_peer: bool) -> Vec<BroadcastItem> {
+    let old_map: HashMap<(String, String), &SessionEntry> =
+        old.iter().map(|e| (key(e), e)).collect();
+    let new_keys: std::collections::HashSet<(String, String)> = new.iter().map(key).collect();
+    let mut events = Vec::new();
+    for entry in new {
+        match old_map.get(&key(entry)) {
+            Some(prev) if *prev == entry => {}
+            _ => events.push((
+                SessionListEvent {
+                    event: Some(Event::Upsert(entry.clone())),
+                },
+                is_peer,
+            )),
+        }
+    }
+    for entry in old {
+        if !new_keys.contains(&key(entry)) {
+            events.push((
+                SessionListEvent {
+                    event: Some(Event::Removed(SessionRemoved {
+                        session_id: entry.session_id.clone(),
+                        daemon_instance_id: entry.daemon_instance_id.clone(),
+                    })),
+                },
+                is_peer,
+            ));
+        }
+    }
+    events
+}
+
+fn send_all(feed: &SessionListFeed, events: Vec<BroadcastItem>) {
+    for item in events {
+        let _ = feed.tx.send(item);
+    }
+}
+
+async fn list_own(feed: &Arc<SessionListFeed>) {
+    if let Ok(new) = feed.own.list_own().await {
+        let mut state = feed.state.lock().unwrap();
+        let events = diff_events(&state.own, &new, false);
+        state.own = new;
+        // Broadcast while holding the lock so a snapshot cannot
+        // interleave between the state update and its events.
+        send_all(feed, events);
+    }
+}
+
+fn peer_entries(state: &FeedState, peer: &str) -> Vec<SessionEntry> {
+    state
+        .peer_groups
+        .iter()
+        .find(|(id, _)| id == peer)
+        .map(|(_, entries)| entries.clone())
+        .unwrap_or_default()
+}
+
+fn set_peer_entries(state: &mut FeedState, peer: &str, entries: Vec<SessionEntry>) {
+    if let Some((_, slot)) = state.peer_groups.iter_mut().find(|(id, _)| id == peer) {
+        *slot = entries;
+    } else {
+        state.peer_groups.push((peer.to_string(), entries));
+    }
+}
+
+/// List one peer once. Returns whether its sessions changed.
+async fn list_peer(feed: &Arc<SessionListFeed>, peer: &str) -> PeerOutcome {
+    match feed.peers.list_peer(peer).await {
+        Ok(new) => {
+            let mut state = feed.state.lock().unwrap();
+            let old = peer_entries(&state, peer);
+            let changed = old != new;
+            let mut events = diff_events(&old, &new, true);
+            set_peer_entries(&mut state, peer, new);
+            if let Some(pos) = state
+                .unreachable
+                .iter()
+                .position(|h| h.daemon_instance_id == peer)
+            {
+                state.unreachable.remove(pos);
+                events.push((
+                    SessionListEvent {
+                        event: Some(Event::Unreachable(UnreachableSessionHosts {
+                            hosts: state.unreachable.clone(),
+                        })),
+                    },
+                    true,
+                ));
+            }
+            send_all(feed, events);
+            PeerOutcome::Answered { changed }
+        }
+        Err(reason) => {
+            let mut state = feed.state.lock().unwrap();
+            let already = state
+                .unreachable
+                .iter()
+                .any(|h| h.daemon_instance_id == peer);
+            if !already {
+                state.unreachable.push(UnreachableSessionHost {
+                    daemon_instance_id: peer.to_string(),
+                    reason,
+                });
+                let hosts = state.unreachable.clone();
+                send_all(
+                    feed,
+                    vec![(
+                        SessionListEvent {
+                            event: Some(Event::Unreachable(UnreachableSessionHosts { hosts })),
+                        },
+                        true,
+                    )],
+                );
+            }
+            PeerOutcome::Failed
+        }
+    }
+}
+
+enum PeerOutcome {
+    Answered { changed: bool },
+    Failed,
+}
+
+pub(crate) async fn listing_task(feed: Arc<SessionListFeed>) {
+    let pacing = feed.pacing;
+    let mut peer_pacing: HashMap<String, PeerPacingState> = HashMap::new();
+
+    // Initial listing: own, then peers while a watcher wants them.
+    list_own(&feed).await;
+    if feed.peer_watcher_count() > 0 {
+        for peer in feed.peers.peers() {
+            let _ = list_peer(&feed, &peer).await;
+            peer_pacing.insert(
+                peer,
+                PeerPacingState {
+                    next_due: tokio::time::Instant::now() + pacing.peer_first,
+                    interval: pacing.peer_first,
+                },
+            );
+        }
+        feed.state.lock().unwrap().peers_initialized = true;
+    }
+    {
+        let mut state = feed.state.lock().unwrap();
+        state.initialized = true;
+    }
+    feed.ready_notify.notify_waiters();
+
+    let mut own_deadline = tokio::time::Instant::now() + pacing.own_fallback;
+    loop {
+        // Next peer due, if peers are wanted right now.
+        let peer_due = if feed.peer_watcher_count() > 0 {
+            let now = tokio::time::Instant::now();
+            let mut earliest: Option<tokio::time::Instant> = None;
+            for peer in feed.peers.peers() {
+                let due = peer_pacing.get(&peer).map(|p| p.next_due).unwrap_or(now);
+                earliest = Some(earliest.map_or(due, |e: tokio::time::Instant| e.min(due)));
+            }
+            earliest
+        } else {
+            None
+        };
+        let peer_sleep = tokio::time::sleep_until(peer_due.unwrap_or(own_deadline));
+        tokio::pin!(peer_sleep);
+        let own_sleep = tokio::time::sleep_until(own_deadline);
+        tokio::pin!(own_sleep);
+        tokio::select! {
+            _ = feed.nudge_notify.notified() => {
+                list_own(&feed).await;
+                own_deadline = tokio::time::Instant::now() + pacing.own_fallback;
+            }
+            _ = &mut own_sleep => {
+                list_own(&feed).await;
+                own_deadline = tokio::time::Instant::now() + pacing.own_fallback;
+            }
+            _ = &mut peer_sleep, if peer_due.is_some() => {}
+        }
+        // List every due peer (a wake may also make a new peer due).
+        if feed.peer_watcher_count() > 0 {
+            let now = tokio::time::Instant::now();
+            for peer in feed.peers.peers() {
+                let due = peer_pacing
+                    .get(&peer)
+                    .map(|p| p.next_due <= now)
+                    .unwrap_or(true);
+                if !due {
+                    continue;
+                }
+                let outcome = list_peer(&feed, &peer).await;
+                let now = tokio::time::Instant::now();
+                let entry = peer_pacing.entry(peer).or_insert(PeerPacingState {
+                    next_due: now + pacing.peer_first,
+                    interval: pacing.peer_first,
+                });
+                match outcome {
+                    PeerOutcome::Answered { changed: true } => {
+                        entry.interval = pacing.peer_first;
+                    }
+                    PeerOutcome::Answered { changed: false } => {
+                        entry.interval = (entry.interval * 2).min(pacing.peer_max);
+                    }
+                    // A failed answer keeps its pacing.
+                    PeerOutcome::Failed => {}
+                }
+                entry.next_due = now + entry.interval;
+            }
+            if !feed.state.lock().unwrap().peers_initialized {
+                feed.state.lock().unwrap().peers_initialized = true;
+                feed.ready_notify.notify_waiters();
+            }
+        }
+    }
+}

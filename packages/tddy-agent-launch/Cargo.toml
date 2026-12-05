@@ -7,9 +7,11 @@ description = "Agent session launch: the start, resume, relaunch and spawn paths
 [dependencies]
 anyhow = "1"
 async-trait = "0.1"
+futures-util = "0.3"
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 libc = "0.2"
 log = "0.4"
+notify = "7"
 prost = "0.13"
 serde_json = "1"
 tddy-accounts = { path = "../tddy-accounts" }

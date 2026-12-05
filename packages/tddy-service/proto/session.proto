@@ -69,6 +69,14 @@ service SessionService {
   // owns, keeping its record and branch. The first event names the task; exactly one terminal
   // event follows — `needs_confirmation` (nothing more was done) or `outcome`.
   rpc CloseSession(CloseSessionRequest) returns (stream CloseSessionEvent);
+  // Follow the session list instead of polling ListSessions: the first event is a snapshot of
+  // every session ListSessions would return (with `include_peers`, peers' too), then one event per
+  // session that appears or changes (`upsert`) or goes (`removed`), and the unreachable peers whenever
+  // that set changes. The daemon keeps one list per OS user, re-listed when a session notification
+  // arrives, when the sessions directory changes, and on a slow fallback, and lists each peer once
+  // per pacing interval for every watcher together — so watching costs the same for one open tab as
+  // for ten. Ends only when the caller goes away or the daemon stops.
+  rpc WatchSessions(WatchSessionsRequest) returns (stream SessionListEvent);
 }
 
 message AgentClonePlacement {
@@ -239,6 +247,40 @@ message ListSessionsRequest {
   // `unreachable_hosts`. False lists this host only — what a peer is asked, so a listing never
   // travels more than one hop.
   bool include_peers = 2;
+}
+
+message WatchSessionsRequest {
+  string session_token = 1;
+  // As ListSessionsRequest.include_peers.
+  bool include_peers = 2;
+}
+
+message SessionListEvent {
+  oneof event {
+    // Every session, as ListSessions would answer — the state the following events change.
+    SessionListSnapshot snapshot = 1;
+    // A session that appeared, or whose entry changed: the whole new entry.
+    SessionEntry upsert = 2;
+    // A session that is no longer listed.
+    SessionRemoved removed = 3;
+    // The peers that do not answer, whenever that set changes.
+    UnreachableSessionHosts unreachable = 4;
+  }
+}
+
+message SessionListSnapshot {
+  repeated SessionEntry sessions = 1;
+  repeated UnreachableSessionHost unreachable_hosts = 2;
+}
+
+message SessionRemoved {
+  string session_id = 1;
+  // The host that listed it (SessionEntry.daemon_instance_id).
+  string daemon_instance_id = 2;
+}
+
+message UnreachableSessionHosts {
+  repeated UnreachableSessionHost hosts = 1;
 }
 
 message ListSessionsResponse {
