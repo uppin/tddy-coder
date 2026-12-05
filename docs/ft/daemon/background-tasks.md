@@ -239,6 +239,16 @@ A `/tasks` page in the dashboard, modeled on the `/vms` page (`VmsAppPage.tsx`):
 
 Minimal in scope — daemon observability is the focus.
 
+The pane's log-channel view is `TaskLogView` (`useTaskLog`, both in `tddy-workspace-web`):
+it opens at the tail with `ReadTaskOutput{tail}`, follows live lines with
+`WatchTask{channelId: "log", fromOffset: nextOffset}`, pages earlier windows with
+`ReadTaskOutput{fromOffset, limit}` while keeping the reader's place, marks stderr lines
+(`data-stream`), shows the end state (`exited N`, `failed: <message>`, `cancelled`), and offers
+Jump to latest while scrolled away. The in-memory window is bounded at 5 000 lines; older lines
+stay one Load earlier away. `TaskOutputPane` renders `TaskLogView` for `CHANNEL_KIND_LOG` and
+`TaskChannelOutput` otherwise; a stream the view abandoned is stopped by a per-subscription token
+because LiveKit ignores `AbortSignal`.
+
 ## Architecture
 
 ```
@@ -276,7 +286,8 @@ packages/tddy-vm
 └── src/service.rs  — BuildVmImage spawns a vm_build Task + adapts channel output
 
 packages/tddy-workspace-web
-└── src/tasks/TasksScreen.tsx  — /tasks content (tddy-web's TasksDrawerScreen is the shell)
+└── src/tasks/ — TasksScreen.tsx (/tasks content; tddy-web's TasksDrawerScreen is the shell),
+                 TaskLogView.tsx + useTaskLog.ts (the log-channel output view)
 ```
 
 ## Requirements
