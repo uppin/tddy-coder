@@ -1551,16 +1551,18 @@ async fn fails_only_the_agents_of_a_daemon_that_goes_away() {
     fleet.await_clone_ready(&explorer).await;
     fleet.await_clone_ready(&linter).await;
 
-    // When — daemon C leaves the room: the server drops both of its participants, its RPC one and
-    // the one that announces it, so A's roster sees it go. Aborting the RPC task alone would leave
-    // C announced and listed as active, and the next call would sit out the forward deadline.
+    // When — daemon C leaves the room: both of its participants, its RPC one and the one that
+    // announces it, are gone, so A's roster sees it go. Since livekit 0.12 an aborted participant
+    // leaves on its own (its cancelled signalling closes), so making C absent accepts a
+    // participant that has already left; on the old SDK the abort left it listed and the server
+    // removal did the work.
     fleet.peer(DAEMON_C).run.abort();
     for identity in [format!("daemon-{DAEMON_C}"), DAEMON_C.to_string()] {
         fleet
             ._livekit
-            .remove_participant(room(), &identity)
+            .ensure_participant_absent(room(), &identity)
             .await
-            .expect("the server removes daemon C's participant");
+            .expect("daemon C's participant is absent from the room");
     }
     fleet.await_peers_discovered(1).await;
 

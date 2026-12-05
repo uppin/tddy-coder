@@ -7,6 +7,7 @@
 use anyhow::Result;
 use livekit_api::access_token::{AccessToken, VideoGrants};
 use livekit_api::services::room::RoomClient;
+use livekit_api::services::{ServiceError, TwirpError, TwirpErrorCode};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use testcontainers::core::wait::{HttpWaitStrategy, WaitFor};
@@ -212,16 +213,45 @@ impl LiveKitTestkit {
     /// Evict `identity` from `room`, as the server does when it loses a participant: the participant
     /// leaves the room at once and everyone still in it is told.
     ///
-    /// Dropping or aborting a client task is not that. A client that vanishes without a clean leave
-    /// stays listed as `ACTIVE` until the server's own timeout expires (more than 12s on this server
-    /// image), so a test that wants "the daemon is gone" must ask the server to remove it — and a
-    /// daemon has more than one participant in the room, so every identity it joined with.
+    /// Dropping or aborting a client task was not that on the old SDK: a client that vanished
+    /// without a clean leave stayed listed as `ACTIVE` until the server's own timeout expired
+    /// (more than 12s on this server image). Since livekit 0.12 an aborted participant leaves
+    /// promptly, so which of the two makes a test's "the daemon is gone" true depends on the
+    /// participant's state — this strict removal, or [`Self::ensure_participant_absent`] when
+    /// already gone is good enough. A daemon has more than one participant in the room, so every
+    /// identity it joined with.
     pub async fn remove_participant(&self, room: &str, identity: &str) -> Result<()> {
         let http_url = format!("http://{}", self.ws_url.trim_start_matches("ws://"));
         RoomClient::with_api_key(&http_url, DEV_API_KEY, DEV_API_SECRET)
             .remove_participant(room, identity)
             .await
             .map_err(|e| anyhow::anyhow!("remove participant {identity} from {room}: {e}"))
+    }
+
+    /// Make sure `identity` is not in `room`: remove it if it is there, and accept the server's
+    /// `not_found` as proof it already left. Every other error fails.
+    ///
+    /// Since livekit 0.12 an aborted participant leaves the room on its own — the cancelled
+    /// signalling closes instead of lingering — so a caller whose intent is "this daemon is
+    /// gone" can find nobody to remove. That absence is the state it wants, not a failure to
+    /// hide; [`Self::remove_participant`] stays strict for callers that need the removal itself
+    /// to have happened.
+    pub async fn ensure_participant_absent(&self, room: &str, identity: &str) -> Result<()> {
+        let http_url = format!("http://{}", self.ws_url.trim_start_matches("ws://"));
+        match RoomClient::with_api_key(&http_url, DEV_API_KEY, DEV_API_SECRET)
+            .remove_participant(room, identity)
+            .await
+        {
+            Ok(()) => Ok(()),
+            Err(ServiceError::Twirp(TwirpError::Twirp(code)))
+                if code.code == TwirpErrorCode::NOT_FOUND =>
+            {
+                Ok(())
+            }
+            Err(e) => Err(anyhow::anyhow!(
+                "remove participant {identity} from {room}: {e}"
+            )),
+        }
     }
 
     /// The identities the server holds as `ACTIVE` in `room` right now: joined *and* with ICE
