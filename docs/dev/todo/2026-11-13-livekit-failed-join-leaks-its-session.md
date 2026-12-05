@@ -25,15 +25,21 @@ one set per failed join: memory only, slowly, but unbounded.
 
 ## What remains
 
-- Fix upstream: close the session on a failed `wait_pc_connection` (both in `try_connect` and in
-  `full_reconnect`), or give `RtcSession` a `Drop` that signals `close_tx`. File it against
-  `livekit/rust-sdks` with `packages/tddy-livekit-compat-tests/tests/webrtc_runtime_bounded.rs` as the
-  reproduction (relay-only ICE with no TURN server fails every join at `wait_pc_connection timed
-  out`).
-- Until it lands, a `[patch.crates-io]` on a fork is the only way to stop the memory growth; adding
-  one is a dependency decision for the developer, not taken here.
-- Deferred because the descriptor and thread growth — the part that took the daemon down — is
-  closed by the pin, and the remaining growth is memory at a few kilobytes per failed join.
+Narrowed 2026-12-05 by #bounds n2 (livekit 0.12.2 upgrade, PR #1151): upstream
+livekit/rust-sdks #1745 is in 0.12.2 and closes the signalling/session of a failed or cancelled
+join (including the failed `wait_pc_connection` path in `full_reconnect`). Measured on 0.7.47
+through tddy's own connect, the four session tasks already returned to baseline (see *Measured*
+below), so the failed-join half of this entry is closed by the upgrade and by the regression
+guard `failed_joins_leave_no_session_tasks_behind` in
+`packages/tddy-livekit-compat-tests/tests/webrtc_runtime_bounded.rs`.
+
+Still open upstream (not verified fixed in 0.12.2, per the #1745 description):
+
+- A `pending_requests` oneshot is left per timed-out signal request.
+- The signal queue is unbounded while reconnecting.
+
+A `[patch.crates-io]` fork is no longer the remedy for the failed-join leak; it would only be
+reconsidered if either remaining item is measured growing in the daemon.
 
 ## Measured 2026-12-04 (`#bounds`, the dropped n2 livekit-upgrade node)
 
