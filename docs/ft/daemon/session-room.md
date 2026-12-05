@@ -168,6 +168,13 @@ latency, never a different answer. A peer that cannot be reached costs the room 
 else: an unreachable measurement is *unavailable*, never an empty snapshot, because an empty
 `head_commit` would otherwise broadcast a commit to the empty sha on every network hiccup.
 
+A local checkout that exists but is not a git checkout — no `.git`, or a `.git` file naming a
+gitdir that was pruned, as under `.worktrees/<project>/homes/<id>` — is told apart before any git
+runs. The room opens with an empty snapshot, logs the reason once, and the poll stops measuring
+while it keeps broadcasting the session's agent activity; seeding the uncommitted state is not
+retried. A checkout that is a repository is measured as above, and a checkout directory that is
+gone altogether still stops the poll.
+
 Events are published **once**, on the reliable data channel, with no `destination_identities` — a
 true broadcast, independent of how many peers are connected. They carry `kind`, a monotonic `seq`, a
 timestamp, the changed-file count, `+`/`-` line counts and the HEAD sha, encoded as a binary
@@ -177,6 +184,10 @@ same room are for.
 
 Today every receiver does exactly one thing with an event — emits a single `DEBUG` line through
 `tddy_service::worktree_activity::format_worktree_activity_for_log`. Nothing derives state from one.
+
+Agent-activity records are broadcast on `session.activity` as metadata frames: the record without
+its `input` and `result` bodies, with `changed_paths` trimmed to fit the 8 KiB broadcast limit. The
+poll reads only the bytes appended to `agent-activity.jsonl` since its last tick.
 
 ## Room metadata
 

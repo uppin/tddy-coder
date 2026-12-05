@@ -12925,11 +12925,13 @@ dependencies = [
  "tddy-github",
  "tddy-host-service",
  "tddy-index-daemon",
+ "tddy-limits",
  "tddy-livekit",
  "tddy-livekit-testkit",
  "tddy-lsp",
  "tddy-lsp-executor",
  "tddy-metrics",
+ "tddy-metrics-store",
  "tddy-model-registry",
  "tddy-projects",
  "tddy-room-testkit",
@@ -13118,6 +13120,7 @@ dependencies = [
  "tddy-github-inbox",
  "tddy-host-service",
  "tddy-index-daemon",
+ "tddy-limits",
  "tddy-livekit",
  "tddy-lsp",
  "tddy-model-registry",
@@ -13432,6 +13435,7 @@ dependencies = [
  "pretty_assertions",
  "prost 0.13.5",
  "rand 0.8.6",
+ "reqwest 0.12.28",
  "rsa 0.9.10",
  "rstest 0.24.0",
  "serde",
@@ -13554,6 +13558,13 @@ dependencies = [
  "thiserror 2.0.18",
  "tokio",
  "xcap",
+]
+
+[[package]]
+name = "tddy-limits"
+version = "0.1.0"
+dependencies = [
+ "tddy-fs",
 ]
 
 [[package]]
@@ -13734,7 +13745,24 @@ name = "tddy-metrics"
 version = "0.1.0"
 dependencies = [
  "axum 0.8.9",
+ "libc",
  "prometheus-client",
+ "tddy-limits",
+ "tokio",
+]
+
+[[package]]
+name = "tddy-metrics-store"
+version = "0.1.0"
+dependencies = [
+ "log",
+ "rusqlite",
+ "serde_json",
+ "sysinfo",
+ "tddy-fs",
+ "tddy-limits",
+ "tddy-metrics",
+ "tempfile",
  "tokio",
 ]
 

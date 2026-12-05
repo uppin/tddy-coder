@@ -382,7 +382,10 @@ pub fn read_all_sequenced_agent_activity_on(
 
 /// `later`, a call's newer row, over `earlier`: what `later` leaves unset (no start time, no input)
 /// is kept from `earlier`.
-fn superseded(earlier: &AgentActivityRecord, later: AgentActivityRecord) -> AgentActivityRecord {
+pub fn superseded(
+    earlier: &AgentActivityRecord,
+    later: AgentActivityRecord,
+) -> AgentActivityRecord {
     AgentActivityRecord {
         started_unix_ms: if later.started_unix_ms == 0 {
             earlier.started_unix_ms

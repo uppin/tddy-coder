@@ -1,0 +1,90 @@
+//! The sampler and the daemon's assembly of it.
+
+use std::path::Path;
+use std::sync::Arc;
+use std::time::{Duration, SystemTime};
+
+use crate::sources::{DiskSource, LimitsSource, ProcessSource, TaskSource};
+use crate::store::{MetricsStore, Sample, StoreConfig, StoreError};
+
+/// Where the daemon's day files live, under its data directory.
+pub const METRICS_DIR: &str = "metrics";
+
+/// Something the sampler reads on every tick.
+pub trait SampleSource: Send + Sync {
+    /// For logs: which source failed.
+    fn name(&self) -> &'static str;
+    fn sample(&self) -> Result<Vec<Sample>, String>;
+}
+
+/// How many tasks the daemon's task registry holds, by state.
+pub type TaskCounts = Arc<dyn Fn() -> Vec<(String, u64)> + Send + Sync>;
+
+/// Reads every source and records what they answered.
+pub struct MetricsSampler {
+    store: Arc<MetricsStore>,
+    sources: Vec<Arc<dyn SampleSource>>,
+}
+
+impl MetricsSampler {
+    #[must_use]
+    pub fn new(store: Arc<MetricsStore>, sources: Vec<Arc<dyn SampleSource>>) -> Self {
+        Self { store, sources }
+    }
+
+    /// Read every source once and record the samples at `at`. A source that fails is logged and
+    /// skipped; the others are still recorded. Answers how many samples were recorded.
+    pub fn tick(&self, at: SystemTime) -> Result<usize, StoreError> {
+        let mut samples = Vec::new();
+        for source in &self.sources {
+            match source.sample() {
+                Ok(mut from_source) => samples.append(&mut from_source),
+                Err(error) => {
+                    log::warn!("metrics source {} failed: {error}", source.name());
+                }
+            }
+        }
+        let recorded = samples.len();
+        self.store.record(at, &samples)?;
+        Ok(recorded)
+    }
+
+    /// Tick every `interval` (missed ticks skipped) until the task is aborted.
+    pub async fn run(self, interval: Duration) {
+        let mut ticker = tokio::time::interval(interval);
+        ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+        loop {
+            ticker.tick().await;
+            if let Err(error) = self.tick(SystemTime::now()) {
+                log::warn!("metrics sampler tick failed: {error}");
+            }
+        }
+    }
+}
+
+/// The daemon's store under `<data_dir>/metrics`, and a sampler over the standard sources: the
+/// process, the task registry (`tasks`), the data directory's disk, and every limit in `limits`.
+pub fn daemon_store(
+    fs: Arc<dyn tddy_fs::Fs>,
+    data_dir: &Path,
+    config: StoreConfig,
+    limits: tddy_limits::LimitRegistry,
+    tasks: TaskCounts,
+    now: SystemTime,
+) -> Result<(Arc<MetricsStore>, MetricsSampler), StoreError> {
+    let metrics_dir = data_dir.join(METRICS_DIR);
+    let store = Arc::new(MetricsStore::open(
+        Arc::clone(&fs),
+        &metrics_dir,
+        config,
+        now,
+    )?);
+    let sources: Vec<Arc<dyn SampleSource>> = vec![
+        Arc::new(ProcessSource::new()),
+        Arc::new(TaskSource::new(tasks)),
+        Arc::new(DiskSource::new(fs, data_dir.to_path_buf(), metrics_dir)),
+        Arc::new(LimitsSource::new(limits)),
+    ];
+    let sampler = MetricsSampler::new(Arc::clone(&store), sources);
+    Ok((store, sampler))
+}

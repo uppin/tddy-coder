@@ -143,3 +143,50 @@ fn open_file_descriptors_are_sampled_at_scrape_time() {
         .expect("process_open_fds has a value");
     assert!(fds >= 3, "stdin/stdout/stderr at least, got {fds}");
 }
+
+/// The value of the sample line `<family>{…limit="<limit>"…} <value>` in `text`.
+fn the_sample(text: &str, family: &str, limit: &str) -> Option<String> {
+    text.lines()
+        .find(|l| {
+            l.starts_with(&format!("{family}{{")) && l.contains(&format!("limit=\"{limit}\""))
+        })
+        .and_then(|l| l.rsplit(' ').next())
+        .map(str::to_string)
+}
+
+#[test]
+fn registered_limits_are_served_as_limit_families() {
+    // Given a lane of four permits with two in use, one refusal and one drop
+    let limits = tddy_limits::LimitRegistry::new();
+    let lane = limits.register(
+        tddy_limits::LimitSpec::new("work_queue.query_branch_lane", tddy_limits::LimitKind::Pool)
+            .with_capacity(4),
+    );
+    let _jobs = (lane.enter(), lane.enter());
+    lane.record_rejected();
+    lane.record_dropped();
+    let metrics = DaemonMetrics::new("1.2.3").with_limits(limits);
+
+    // When
+    let text = metrics.encode();
+
+    // Then
+    let lane_name = "work_queue.query_branch_lane";
+    assert_eq!(
+        [
+            the_sample(&text, "tddy_limit_capacity", lane_name),
+            the_sample(&text, "tddy_limit_depth", lane_name),
+            the_sample(&text, "tddy_limit_high_water", lane_name),
+            the_sample(&text, "tddy_limit_rejected_total", lane_name),
+            the_sample(&text, "tddy_limit_dropped_total", lane_name),
+        ],
+        [
+            Some("4".to_string()),
+            Some("2".to_string()),
+            Some("2".to_string()),
+            Some("1".to_string()),
+            Some("1".to_string()),
+        ],
+        "{text}"
+    );
+}

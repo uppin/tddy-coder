@@ -28,6 +28,8 @@ tddy-rpc = { path = "../tddy-rpc" }
 # built from, so it is that crate's type rather than a second one here.
 tddy-remote-shell = { path = "../tddy-remote-shell" }
 tddy-task = { path = "../tddy-task" }
+# The Coder lifecycle REST client (`coder_rest`); approved by the operator 2026-12-04 (#host-roster).
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json"] }
 tokio-stream = "0.1"
 tddy-service = { path = "../tddy-service" }
 # The shared classification of ssh's askpass questions. `tddy-askpass` dev-depends back on this

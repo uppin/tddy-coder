@@ -198,6 +198,9 @@ pub struct DaemonRuntime {
     /// runtime so the binary (which starts the listener) and the serving path (which records)
     /// share the one registry, and a future session or LiveKit updater needs no new plumbing.
     pub metrics: Option<Arc<tddy_metrics::DaemonMetrics>>,
+    /// The daemon's resource history (`metrics_store:`), `None` when the store is disabled. Its
+    /// sampler runs as one of the runtime's tasks; this handle is what the orchestrator tools read.
+    pub metrics_store: Option<Arc<tddy_metrics_store::MetricsStore>>,
     /// The configuration this runtime was built from, after environment overrides.
     pub config: DaemonConfig,
     /// The claude-cli sessions this daemon owns. The host kills them when it is shutting down —

@@ -22,3 +22,7 @@ lookup, per branch, on whatever cadence the view polls. Three ways to cut the co
   `QueueChanges`. Delivering `BranchResolution`s (or the deltas that drive them) over that stream
   would remove the poll loop entirely: the view updates when something actually changes, instead
   of asking on an interval whether anything did.
+
+**Note (2026-12-05):** The "cache the PR status" bullet is largely answered already by the GitHub
+inbox, which keeps PR state current without a poll per lookup. Batching the branches into one
+call and pushing branch status through the status stream remain open.

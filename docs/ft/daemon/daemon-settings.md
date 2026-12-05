@@ -146,6 +146,33 @@ Initial families: `tddy_build_info{version}`, `process_open_fds` (sampled at scr
 `tddy_rpc_requests_total{service,method,code}`, `tddy_rpc_request_duration_seconds` (histogram),
 `tddy_livekit_rooms_connected`.
 
+Bounded resources register a named limit with `tddy_limits::LimitRegistry` (production code uses
+`LimitRegistry::process()`; tests use their own `LimitRegistry::new()`). When a registry is
+attached with `DaemonMetrics::with_limits`, each live limit is served at scrape time as five
+families labelled `limit` and `kind` (plus the limit's own labels): `tddy_limit_capacity`
+(absent for a limit with no capacity), `tddy_limit_depth`, `tddy_limit_high_water`,
+`tddy_limit_rejected_total` and `tddy_limit_dropped_total`. Dropping the last clone of a limit's
+handle removes it from the exposition. The QueryBranch blocking lane registers
+`work_queue.query_branch_lane` (`Pool`, capacity 4): permits in use as depth, each refusal as a
+rejection.
+
+## Resource history (`metrics_store:`)
+
+```yaml
+metrics_store:
+  enabled: true            # default; false records nothing
+  sample_interval_secs: 60 # default; at least 10
+  retention_days: 7        # default; at least 1
+```
+
+Independent of `metrics:`: every daemon, Tddy Desktop's embedded one included, samples itself
+into one SQLite file per UTC day under `<tddy data dir>/metrics/` (`YYYY-MM-DD.sqlite`) unless
+turned off. Each tick records the process (resident memory, open descriptors, threads, CPU
+time), task counts by state, the data directory's filesystem and the metrics directory's own
+size, and every registered limit. Day files older than the retention are deleted whole. An
+interval below 10 s or a retention of 0 refuses to load, naming the field. Like `metrics:`, the
+section applies at startup only.
+
 ## Runtime reconfiguration
 
 Only the LiveKit block applies live. A supervisor owns the running common-room connection and, when

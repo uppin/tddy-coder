@@ -1,9 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { Client } from "@connectrpc/connect";
+import { Code, ConnectError, type Client } from "@connectrpc/connect";
 import { WorkQueueService, type BranchResolution, type WorkQueueAddress } from "tddy-client-web/gen/work_queue_pb";
 import { createPoller } from "tddy-react-commons/async";
 import type { BranchQuery } from "./branchQueries";
-import { POLL_INTERVAL_MS, nextQueryBranchDelayMs } from "./queryBranchPacing";
+import {
+  FIRST_POLL_PACE,
+  POLL_INTERVAL_MS,
+  QUERY_BRANCH_MAX_IN_FLIGHT,
+  mapInFlightCapped,
+  nextQueryBranchDelayMs,
+  paceAfterRound,
+  type RoundAnswer,
+} from "./queryBranchPacing";
 
 export { POLL_INTERVAL_MS };
 
@@ -129,12 +137,13 @@ export function useQueryBranch(
     const fingerprint = (answers: Array<BranchResolution | null>): string =>
       JSON.stringify(answers, (_key, value) => (typeof value === "bigint" ? value.toString() : value));
 
-    let previousFingerprint: string | undefined;
-    let unchangedPolls = 0;
+    let pace = FIRST_POLL_PACE;
 
     const poll = async (): Promise<number> => {
-      const answers = await Promise.all(
-        activeQueries.map(async (query) => {
+      const answers = await mapInFlightCapped(
+        activeQueries,
+        QUERY_BRANCH_MAX_IN_FLIGHT,
+        async (query): Promise<RoundAnswer> => {
           // Taken before the call is issued, not when it answers: the response describes the refs as
           // they stood at this moment, so anything written later supersedes it however late it lands.
           const ticket = takeTicket();
@@ -145,19 +154,18 @@ export function useQueryBranch(
               branch: query.branch,
               baseBranch: query.baseBranch,
             });
-            if (cancelled || !res.resolution) return null;
+            if (cancelled || !res.resolution) return { kind: "failed" };
             applyResolution(query.branch, res.resolution, ticket);
-            return res.resolution;
-          } catch {
+            return { kind: "answered", fingerprint: fingerprint([res.resolution]) };
+          } catch (err) {
             // Leave the previous value in place; a transient failure must not clear the row.
-            return null;
+            const error = ConnectError.from(err);
+            return error.code === Code.Unavailable ? { kind: "refused" } : { kind: "failed" };
           }
-        }),
+        },
       );
-      const current = fingerprint(answers);
-      unchangedPolls = current === previousFingerprint ? unchangedPolls + 1 : 0;
-      previousFingerprint = current;
-      return unchangedPolls;
+      pace = paceAfterRound(pace, answers);
+      return pace.unchangedPolls;
     };
 
     // The poller drives the loop: it pauses while the document is hidden, polls at once when the
