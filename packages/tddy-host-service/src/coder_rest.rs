@@ -236,22 +236,7 @@ fn rfc3339_to_unix_ms(text: &str) -> Result<i64, String> {
         .split_once('T')
         .or_else(|| text.split_once('t'))
         .ok_or_else(|| err("no 'T' separator"))?;
-    let mut date = date.split('-');
-    let (year, month, day) = match (date.next(), date.next(), date.next(), date.next()) {
-        (Some(year), Some(month), Some(day), None) => (
-            year.parse::<i64>()
-                .map_err(|_| err("the year is not a number"))?,
-            month
-                .parse::<i64>()
-                .map_err(|_| err("the month is not a number"))?,
-            day.parse::<i64>()
-                .map_err(|_| err("the day is not a number"))?,
-        ),
-        _ => return Err(err("the date is not YYYY-MM-DD")),
-    };
-    if !(1..=12).contains(&month) || !(1..=31).contains(&day) {
-        return Err(err("the date is out of range"));
-    }
+    let (year, month, day) = date_of(date).map_err(|what| err(&what))?;
     let (clock, offset_secs) = match time.strip_suffix('Z').or_else(|| time.strip_suffix('z')) {
         Some(clock) => (clock, 0),
         // The date is already split off, so the first `+` / `-` left is the zone's sign.
@@ -264,10 +249,38 @@ fn rfc3339_to_unix_ms(text: &str) -> Result<i64, String> {
             (clock, offset_of(zone)?)
         }
     };
+    let (hour, minute, second, frac_ms) = clock_of(clock).map_err(|what| err(&what))?;
+    let days = days_from_civil(year, month, day);
+    Ok((days * 86_400 + hour * 3600 + minute * 60 + second - offset_secs) * 1000 + frac_ms)
+}
+
+/// The `YYYY-MM-DD` half of a timestamp.
+fn date_of(date: &str) -> Result<(i64, i64, i64), String> {
+    let mut parts = date.split('-');
+    let (year, month, day) = match (parts.next(), parts.next(), parts.next(), parts.next()) {
+        (Some(year), Some(month), Some(day), None) => (
+            year.parse::<i64>()
+                .map_err(|_| "the year is not a number".to_string())?,
+            month
+                .parse::<i64>()
+                .map_err(|_| "the month is not a number".to_string())?,
+            day.parse::<i64>()
+                .map_err(|_| "the day is not a number".to_string())?,
+        ),
+        _ => return Err("the date is not YYYY-MM-DD".to_string()),
+    };
+    if !(1..=12).contains(&month) || !(1..=31).contains(&day) {
+        return Err("the date is out of range".to_string());
+    }
+    Ok((year, month, day))
+}
+
+/// The `HH:MM:SS[.frac]` half of a timestamp, as `(hour, minute, second, frac_ms)`.
+fn clock_of(clock: &str) -> Result<(i64, i64, i64, i64), String> {
     let (hms, frac_ms) = match clock.split_once('.') {
         Some((hms, frac)) => {
             if frac.is_empty() || !frac.bytes().all(|byte| byte.is_ascii_digit()) {
-                return Err(err("the fractional seconds are not digits"));
+                return Err("the fractional seconds are not digits".to_string());
             }
             // Millisecond precision; extra digits truncate rather than round.
             let mut ms = frac.to_string();
@@ -278,37 +291,40 @@ fn rfc3339_to_unix_ms(text: &str) -> Result<i64, String> {
             (
                 hms,
                 ms.parse::<i64>()
-                    .map_err(|_| err("the fractional seconds are not digits"))?,
+                    .map_err(|_| "the fractional seconds are not digits".to_string())?,
             )
         }
         None => (clock, 0),
     };
-    let mut hms = hms.split(':');
-    let (hour, minute, second) = match (hms.next(), hms.next(), hms.next(), hms.next()) {
+    let mut parts = hms.split(':');
+    let (hour, minute, second) = match (parts.next(), parts.next(), parts.next(), parts.next()) {
         (Some(hour), Some(minute), Some(second), None) => (
             hour.parse::<i64>()
-                .map_err(|_| err("the hour is not a number"))?,
+                .map_err(|_| "the hour is not a number".to_string())?,
             minute
                 .parse::<i64>()
-                .map_err(|_| err("the minute is not a number"))?,
+                .map_err(|_| "the minute is not a number".to_string())?,
             second
                 .parse::<i64>()
-                .map_err(|_| err("the second is not a number"))?,
+                .map_err(|_| "the second is not a number".to_string())?,
         ),
-        _ => return Err(err("the time is not HH:MM:SS")),
+        _ => return Err("the time is not HH:MM:SS".to_string()),
     };
     if hour > 23 || minute > 59 || second > 60 {
-        return Err(err("the time is out of range"));
+        return Err("the time is out of range".to_string());
     }
-    let mut year = year;
-    year -= i64::from(month <= 2);
+    Ok((hour, minute, second, frac_ms))
+}
+
+/// Days since the unix epoch for a civil date (Howard Hinnant's days-from-civil).
+fn days_from_civil(year: i64, month: i64, day: i64) -> i64 {
+    let year = year - i64::from(month <= 2);
     let era = if year >= 0 { year } else { year - 399 } / 400;
     let year_of_era = year - era * 400;
     let month_prime = (month + 9) % 12;
     let day_of_year = (153 * month_prime + 2) / 5 + day - 1;
     let day_of_era = year_of_era * 365 + year_of_era / 4 - year_of_era / 100 + day_of_year;
-    let days = era * 146097 + day_of_era - 719468;
-    Ok((days * 86_400 + hour * 3600 + minute * 60 + second - offset_secs) * 1000 + frac_ms)
+    era * 146097 + day_of_era - 719468
 }
 
 /// A `±HH:MM` zone suffix to seconds east of UTC.

@@ -109,27 +109,11 @@ impl CoderHostLifecycle {
                 reason: reason.to_string(),
             });
         }
-        // The child sees only what the CLI needs: the caller's `PATH` and `HOME` plus the
-        // deployment and token — never the daemon's own environment.
-        let mut env: Vec<(OsString, OsString)> = Vec::new();
-        for key in ["PATH", "HOME"] {
-            if let Some(value) = std::env::var_os(key) {
-                env.push((OsString::from(key), value));
-            }
-        }
-        env.push((
-            OsString::from("CODER_URL"),
-            OsString::from(&self.credentials.url),
-        ));
-        env.push((
-            OsString::from("CODER_SESSION_TOKEN"),
-            OsString::from(self.credentials.token.expose()),
-        ));
         let process = LoggedProcess {
             program: self.coder_cli.clone(),
             args,
             env_clear: true,
-            env,
+            env: self.child_env(),
             cwd: None,
         };
         let spec = TaskSpec {
@@ -148,6 +132,26 @@ impl CoderHostLifecycle {
             task_id: handle.id.clone(),
             daemon_instance_id: self.daemon_instance_id.clone(),
         })
+    }
+
+    /// The child's whole environment: the caller's `PATH` and `HOME` plus the deployment and
+    /// token — never the daemon's own environment.
+    fn child_env(&self) -> Vec<(OsString, OsString)> {
+        let mut env: Vec<(OsString, OsString)> = Vec::new();
+        for key in ["PATH", "HOME"] {
+            if let Some(value) = std::env::var_os(key) {
+                env.push((OsString::from(key), value));
+            }
+        }
+        env.push((
+            OsString::from("CODER_URL"),
+            OsString::from(&self.credentials.url),
+        ));
+        env.push((
+            OsString::from("CODER_SESSION_TOKEN"),
+            OsString::from(self.credentials.token.expose()),
+        ));
+        env
     }
 }
 
