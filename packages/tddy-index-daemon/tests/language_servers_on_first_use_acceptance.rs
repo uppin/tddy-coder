@@ -1,5 +1,5 @@
 //! A language server is the price of a root's first use, paid for the code's own language and given
-//! back once the root goes unused (PRD: docs/ft/coder/1-WIP/PRD-2026-12-05-lazy-code-index.md).
+//! back once the root goes unused (feature doc: docs/ft/coder/warm-code-intelligence-daemon.md).
 //!
 //! - `Warm` starts the servers for the languages the root holds: rust-analyzer for a Rust workspace
 //!   (a `Cargo.toml` at its root), an extension language's server for a tree of that language — and

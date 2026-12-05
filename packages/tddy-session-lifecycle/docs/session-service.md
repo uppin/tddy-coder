@@ -57,31 +57,6 @@ write. Every other start records the name once, centrally, after a **local** sta
 session id (`record_the_started_sessions_name` in `start_session_on_request`); a forwarded start is
 named by the peer that creates it, and a start refused for an owned branch created nothing to name.
 
-## The worktree observer port
-
-What a daemon does with a started session's worktree lives in crates above this one, so the host
-reaches it through a port, `SessionWorktreeObserver` (`connection_service/session_worktree_observer.rs`):
-
-```rust
-pub trait SessionWorktreeObserver: Send + Sync {
-    fn worktree_ready(&self, session_id: &str, worktree: &Path);
-}
-```
-
-- `DaemonSessionHost::with_worktree_observer(Arc<dyn SessionWorktreeObserver>)` installs it. A host
-  with none installed announces nothing.
-- `announce_worktree_ready(sessions_base, session_id)` calls it once per successfully started
-  claude-cli, cursor-cli or workspace session, after the start has finished and from the start's own
-  task, for the unary and the streamed start alike. It reads the worktree back from the session's
-  `.session.yaml`, the one place every session type records it; a record that cannot be read is
-  logged, not failed, since the session already started.
-- An implementation must return promptly and put slow work on a task of its own: starting a session
-  never waits on it.
-
-`tddy-daemon-rpc`'s `IndexWarmupObserver` is the implementation the daemon installs, which warms the
-session's code index
-([code index warm-up](../../tddy-daemon-rpc/docs/architecture.md#code-index-warm-up)).
-
 ## Ownership
 
 This crate owns **`TaskRegistry`**, which originates in `CliSessionManager` and was previously
