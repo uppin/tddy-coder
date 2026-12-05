@@ -10,7 +10,6 @@ use serde_json::{json, Value};
 use tddy_core::changeset::WorkQueue;
 use tddy_github::pr_api::{GithubPrInsightApi, PrDetail, PrState};
 use tddy_github::stacks::GithubStack;
-use tddy_service::proto::work_queue::{GroupRollupView, PrStatusView, WorkItemStatus};
 use tddy_tool_engine::work_group_tools::{GroupSlot, MemberSource, WorkGroupOp};
 use tddy_work_queue::item_ops::groups::{
     add_member, create_group, make_group, member_for_pull, members_in_order, move_member,
@@ -33,167 +32,35 @@ impl DaemonStackTools {
         if let WorkGroupOp::Status { group_id } = op {
             return self.group_status_through_inbox(env, github, group_id).await;
         }
-        // The store's locks and GitHub are all blocking.
-        tokio::task::spawn_blocking(move || group_mutation(&env, &github, op))
-            .await
-            .map_err(|e| format!("the group operation failed to finish: {e}"))?
-    }
-
-    /// `work_group_status`: the members' statuses read through the inbox (after the same refresh
-    /// `work_queue_status` runs), the roll-up folded from them, and the members in group order.
-    /// A refresh that could not be made is `refresh_error` in the answer, never hidden.
-    async fn group_status_through_inbox(
-        &self,
-        env: OpEnv,
-        github: GithubSource,
-        group_id: String,
-    ) -> Result<Value, String> {
-        let refresh = self.refresh_through_inbox(&env, github).await;
-        let refresh_error = refresh.err();
-        let read_env = env.clone();
-        let queue = tokio::task::spawn_blocking(move || read_queue(&read_env))
-            .await
-            .map_err(|e| format!("the group status failed to finish: {e}"))??;
-        // The inbox the statuses are read through; a daemon without one answers from the stored
-        // record, the way `work_queue_status` does — the roll-up folds from whatever the members'
-        // rows read.
-        let site = self
-            .pull_requests
-            .site_for_session(
-                &self.os_user,
-                &self.caller_session_id,
-                &env.project_id,
-                &self.session_token,
-            )
-            .ok();
-        let rows = match site {
-            Some(site) => {
-                tddy_work_queue::inbox_reads::work_queue_status_view(
-                    &site.inbox,
-                    &site.repo,
-                    &queue,
-                )
-                .await
-                .items
+        if let WorkGroupOp::SyncStack { group_id } = op {
+            let answered = self.sync_stack_through_inbox(&env, github, &group_id).await;
+            // The sync may have applied changes without a follower running: keep one from here on.
+            if answered.is_ok() {
+                self.ensure_stack_follower(&env).await;
             }
-            None => {
-                let stored = queue.clone();
-                tokio::task::spawn_blocking(move || stored_status_rows(&stored))
-                    .await
-                    .map_err(|e| format!("the group status failed to finish: {e}"))?
-            }
-        };
-        let members =
-            members_in_order(&queue, &group_id).map_err(|e| format!("work_group_status: {e}"))?;
-        let rollup = rows
-            .iter()
-            .find(|item| item.item_id == group_id)
-            .and_then(|item| item.group.clone())
-            .ok_or_else(|| format!("work_group_status: group '{group_id}' reads no roll-up"))?;
-        let member_rows: Vec<Value> = members
-            .iter()
-            .filter_map(|id| rows.iter().find(|item| &item.item_id == id).map(member_row))
-            .collect();
-        let mut answer = json!({
-            "group_id": group_id,
-            "rollup": rollup_json(&rollup),
-            "members": member_rows,
-        });
-        if let Some(reason) = refresh_error {
-            answer["refresh_error"] = Value::String(reason);
+            return answered;
         }
-        Ok(answer)
+        let registers_a_stack = matches!(
+            op,
+            WorkGroupOp::Create { .. } | WorkGroupOp::AddMember { .. }
+        );
+        let follower_queue = registers_a_stack.then(|| self.followed_queue(&env));
+        // The store's locks and GitHub are all blocking.
+        let answered = tokio::task::spawn_blocking(move || group_mutation(&env, &github, op))
+            .await
+            .map_err(|e| format!("the group operation failed to finish: {e}"))?;
+        // `#pr-groups` 4/5: an op that registered a stack keeps a follower on the queue from here on.
+        if registers_a_stack && answered.is_ok() {
+            self.ensure_stack_follower_on(
+                follower_queue.expect("a queue was captured for a stack-registering op"),
+            )
+            .await;
+        }
+        answered
     }
 }
 
-/// One member's row, the shape a `work_queue_status` row carries.
-fn member_row(status: &WorkItemStatus) -> Value {
-    json!({
-        "item_id": status.item_id,
-        "pr": status.pr.as_ref().map(|pr| json!({
-            "exists": pr.exists,
-            "number": pr.number,
-            "url": pr.url,
-            "state": pr.state,
-        })),
-        "has_checks": status.has_checks,
-        "checks_running": status.checks_running,
-        "checks_failed": status.checks_failed,
-        "checks_succeeded": status.checks_succeeded,
-        "wave": status.wave,
-        "binding_needs": status.binding_needs,
-    })
-}
-
-/// The status rows of the stored record alone — the phase each item's recorded `pr_status` (or its
-/// assigned PR's existence) carries, its wave and binding needs, no live PR state and no checks —
-/// the way `work_queue_status` answers when the inbox is unavailable. Each group's roll-up is
-/// folded from these rows.
-fn stored_status_rows(queue: &WorkQueue) -> Vec<WorkItemStatus> {
-    let derived = tddy_work_queue::waves::queue_waves(
-        &tddy_work_queue::waves::wave_items(queue),
-        &tddy_work_queue::lineage::dependencies_of(queue),
-        &tddy_work_queue::waves::merged_items(queue),
-    )
-    .ok();
-    let mut rows: Vec<WorkItemStatus> = queue
-        .nodes
-        .iter()
-        .map(|item| {
-            let pr_exists = item.pr.is_some() || item.pr_status.is_some();
-            WorkItemStatus {
-                item_id: item.node_id.clone(),
-                pr: Some(PrStatusView {
-                    exists: pr_exists,
-                    number: item.pr.as_ref().map_or(0, |pr| pr.number),
-                    url: item
-                        .pr
-                        .as_ref()
-                        .map_or_else(String::new, |pr| pr.url.clone()),
-                    ..Default::default()
-                }),
-                wave: derived
-                    .as_ref()
-                    .and_then(|derived| {
-                        derived
-                            .waves
-                            .iter()
-                            .position(|wave| wave.contains(&item.node_id))
-                    })
-                    .map_or(0, |index| index as u32 + 1),
-                binding_needs: derived
-                    .as_ref()
-                    .and_then(|derived| {
-                        derived.readiness.iter().find(|(id, _)| id == &item.node_id)
-                    })
-                    .map(|(_, needs)| needs.clone())
-                    .unwrap_or_default(),
-                ..Default::default()
-            }
-        })
-        .collect();
-    tddy_work_queue::group_rollup::attach_to_rows(queue, derived.as_ref(), &mut rows);
-    rows
-}
-
-/// The roll-up as the answer carries it.
-fn rollup_json(view: &GroupRollupView) -> Value {
-    json!({
-        "phase": view.phase,
-        "member_count": view.member_count,
-        "merged": view.merged,
-        "open": view.open,
-        "planned": view.planned,
-        "closed": view.closed,
-        "checks_running": view.checks_running,
-        "checks_failed": view.checks_failed,
-        "checks_succeeded": view.checks_succeeded,
-        "attention": view.attention.iter().map(|attention| json!({
-            "item_id": attention.item_id,
-            "reason": attention.reason,
-        })).collect::<Vec<_>>(),
-    })
-}
+pub(super) mod status_rows;
 
 /// Run one membership edit on the queue `env` names, under its write lock.
 ///
@@ -223,7 +90,7 @@ fn edit_queue(
 }
 
 /// The queue `env` names, read under no lock (a caller that then edits re-reads under the lock).
-fn read_queue(env: &OpEnv) -> Result<WorkQueue, String> {
+pub(super) fn read_queue(env: &OpEnv) -> Result<WorkQueue, String> {
     env.stack()
 }
 
@@ -345,6 +212,18 @@ fn group_mutation(env: &OpEnv, github: &GithubSource, op: WorkGroupOp) -> Result
         }
         WorkGroupOp::Status { .. } => Err(
             "work_group_status is served through the GitHub inbox, not this blocking dispatcher"
+                .to_string(),
+        ),
+        // Served ahead of this blocking dispatcher, through the inbox: `sync_stack_through_inbox`.
+        WorkGroupOp::SyncStack { .. } => Err(
+            "work_group_sync_stack is served through the GitHub inbox, not this blocking dispatcher"
+                .to_string(),
+        ),
+        // Served ahead of this blocking dispatcher, through the start port (`#pr-groups` 5/5):
+        // the daemon's `run_group_session_tool`.
+        WorkGroupOp::SpawnSession { .. } => Err(
+            "work_group_spawn_session is served through the session start, not this blocking \
+             dispatcher"
                 .to_string(),
         ),
     }
@@ -504,3 +383,5 @@ fn pr_phase(state: PrState) -> &'static str {
         PrState::Closed => "closed",
     }
 }
+
+pub(super) mod through_tool_github;

@@ -41,6 +41,7 @@ pub mod start_ledger;
 pub mod start_options;
 pub mod start_session_args;
 pub mod terminal_keys;
+pub mod work_group_session_tools;
 pub mod work_group_tools;
 pub mod work_item_annotation_tools;
 pub mod work_item_commit_flow_tools;

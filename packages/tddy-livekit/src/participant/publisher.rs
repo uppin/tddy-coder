@@ -15,14 +15,56 @@ use tokio::sync::{mpsc, Mutex};
 pub(crate) struct SharedPublisher {
     local: Arc<Mutex<Option<LocalParticipant>>>,
     notify: Arc<tokio::sync::Notify>,
+    /// Set once the connection this publisher serves has ended: nothing will ever replace its
+    /// participant again, so a publish fails at once instead of retrying against it.
+    ended: Arc<std::sync::atomic::AtomicBool>,
+    /// Counted into while a publish waits on a retry (`livekit.publisher.retrying`).
+    retrying: tddy_limits::LimitHandle,
+}
+
+/// The limit publishes waiting on a retry are counted under.
+pub const RETRYING_LIMIT: &str = "livekit.publisher.retrying";
+
+/// What a publish on an ended connection fails with.
+pub const CONNECTION_ENDED: &str = "the LiveKit connection this publisher served has ended";
+
+fn retrying_limit_spec() -> tddy_limits::LimitSpec {
+    tddy_limits::LimitSpec::new(RETRYING_LIMIT, tddy_limits::LimitKind::Queue)
+}
+
+fn process_retrying_limit() -> tddy_limits::LimitHandle {
+    static LIMIT: std::sync::OnceLock<tddy_limits::LimitHandle> = std::sync::OnceLock::new();
+    LIMIT
+        .get_or_init(|| tddy_limits::LimitRegistry::process().register(retrying_limit_spec()))
+        .clone()
 }
 
 impl SharedPublisher {
-    pub(super) fn new() -> Self {
+    pub(crate) fn new() -> Self {
         Self {
             local: Arc::new(Mutex::new(None)),
             notify: Arc::new(tokio::sync::Notify::new()),
+            ended: Arc::new(std::sync::atomic::AtomicBool::new(false)),
+            retrying: process_retrying_limit(),
         }
+    }
+
+    /// Count this publisher's retrying publishes into `limits` instead of the process registry.
+    #[must_use]
+    #[cfg_attr(
+        not(test),
+        expect(dead_code, reason = "test seam: exercised by connection_end_tests")
+    )]
+    pub(crate) fn with_limits(mut self, limits: &tddy_limits::LimitRegistry) -> Self {
+        self.retrying = limits.register(retrying_limit_spec());
+        self
+    }
+
+    /// The connection this publisher served has ended: every publish from now on fails with
+    /// [`CONNECTION_ENDED`] at once, and publishes waiting on a retry give up.
+    pub(crate) fn end(&self) {
+        self.ended.store(true, std::sync::atomic::Ordering::SeqCst);
+        self.notify.notify_waiters();
     }
 
     pub(super) async fn update(&self, lp: LocalParticipant) {
@@ -41,7 +83,14 @@ impl SharedPublisher {
         topic: &str,
         destination_identities: &[ParticipantIdentity],
     ) -> Result<(), String> {
+        if self.ended.load(std::sync::atomic::Ordering::SeqCst) {
+            return Err(CONNECTION_ENDED.to_string());
+        }
+        let mut waiting: Option<tddy_limits::InFlight> = None;
         for attempt in 0..30 {
+            if self.ended.load(std::sync::atomic::Ordering::SeqCst) {
+                return Err(CONNECTION_ENDED.to_string());
+            }
             let local = { self.local.lock().await.clone() };
             if let Some(lp) = local {
                 let packet = DataPacket {
@@ -57,9 +106,15 @@ impl SharedPublisher {
                     log::debug!("[reconnect] publish_data failed, waiting for new participant");
                 }
             }
+            if waiting.is_none() {
+                waiting = Some(self.retrying.enter());
+            }
             tokio::select! {
                 _ = self.notify.notified() => {}
                 _ = tokio::time::sleep(Duration::from_millis(500)) => {}
+            }
+            if self.ended.load(std::sync::atomic::Ordering::SeqCst) {
+                return Err(CONNECTION_ENDED.to_string());
             }
         }
         Err("publish_data failed after 30 retries during reconnection".to_string())
@@ -167,4 +222,85 @@ pub(super) fn spawn_response_drain_reconnectable(
         }
         log::debug!("LiveKitParticipant: response drain task ended");
     });
+}
+
+#[cfg(test)]
+mod connection_end_tests {
+    use super::{SharedPublisher, CONNECTION_ENDED, RETRYING_LIMIT};
+    use std::time::Duration;
+    use tddy_limits::LimitRegistry;
+
+    fn retrying(limits: &LimitRegistry) -> u64 {
+        limits
+            .readings()
+            .into_iter()
+            .find(|r| r.name == RETRYING_LIMIT)
+            .map_or(0, |r| r.depth)
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_publish_after_the_connection_ended_fails_at_once() {
+        // Given a publisher whose connection has ended
+        let publisher = SharedPublisher::new();
+        publisher.end();
+        let started = tokio::time::Instant::now();
+
+        // When
+        let published = publisher
+            .publish_data(b"roster".to_vec(), "agents", &[])
+            .await;
+
+        // Then — not after thirty half-second retries
+        assert_eq!(
+            (published, started.elapsed() < Duration::from_secs(1)),
+            (Err(CONNECTION_ENDED.to_string()), true)
+        );
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn ending_the_connection_releases_a_publish_that_was_waiting_on_a_retry() {
+        // Given a publish waiting for a participant that will never come
+        let publisher = SharedPublisher::new();
+        let waiting = tokio::spawn({
+            let publisher = publisher.clone();
+            async move {
+                publisher
+                    .publish_data(b"roster".to_vec(), "agents", &[])
+                    .await
+            }
+        });
+        tokio::time::sleep(Duration::from_millis(600)).await;
+
+        // When the connection ends
+        publisher.end();
+        let started = tokio::time::Instant::now();
+        let published = waiting.await.expect("the publish task");
+
+        // Then
+        assert_eq!(
+            (published, started.elapsed() < Duration::from_secs(1)),
+            (Err(CONNECTION_ENDED.to_string()), true)
+        );
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn publishes_waiting_on_a_retry_read_on_the_retrying_limit() {
+        // Given a publisher counting into its own registry
+        let limits = LimitRegistry::new();
+        let publisher = SharedPublisher::new().with_limits(&limits);
+
+        // When one publish waits for a participant
+        let _waiting = tokio::spawn({
+            let publisher = publisher.clone();
+            async move {
+                publisher
+                    .publish_data(b"roster".to_vec(), "agents", &[])
+                    .await
+            }
+        });
+        tokio::time::sleep(Duration::from_millis(600)).await;
+
+        // Then
+        assert_eq!(retrying(&limits), 1);
+    }
 }

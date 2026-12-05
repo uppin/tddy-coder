@@ -117,11 +117,17 @@ pub enum ChunkError {
     /// The frame bytes could not be parsed as a chunk frame (too short, wrong magic, or an
     /// inconsistent header).
     Malformed(String),
+    /// The frame announced more chunks than [`MAX_CHUNKS_PER_MESSAGE`].
+    TooManyChunks { announced: usize },
 }
 
 impl std::fmt::Display for ChunkError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
+            ChunkError::TooManyChunks { announced } => write!(
+                f,
+                "a message announcing {announced} chunks exceeds the {MAX_CHUNKS_PER_MESSAGE}-chunk limit"
+            ),
             ChunkError::Malformed(msg) => write!(f, "malformed chunk frame: {msg}"),
         }
     }
@@ -133,13 +139,15 @@ impl std::error::Error for ChunkError {}
 struct PendingMessage {
     total_chunks: usize,
     chunks: HashMap<u32, Vec<u8>>,
+    first_seen: std::time::Instant,
 }
 
 impl PendingMessage {
-    fn new(total_chunks: usize) -> Self {
+    fn new(total_chunks: usize, now: std::time::Instant) -> Self {
         Self {
             total_chunks,
             chunks: HashMap::new(),
+            first_seen: now,
         }
     }
 }
@@ -159,14 +167,35 @@ pub struct ChunkReassembler {
     pending: HashMap<u32, PendingMessage>,
 }
 
+/// The most chunks one message may announce: 2,048 × [`MAX_CHUNK_FRAME_BYTES`] ≈ 120 MB, far above
+/// any real response. A frame announcing more is refused rather than trusted.
+pub const MAX_CHUNKS_PER_MESSAGE: usize = 2048;
+
+/// How long an incomplete message is kept waiting for its missing chunks. A sender that stopped
+/// mid-message (its connection ended) never sends them.
+pub const INCOMPLETE_MESSAGE_DEADLINE: std::time::Duration = std::time::Duration::from_secs(60);
+
 impl ChunkReassembler {
-    /// Accept one received chunk frame. Returns the completed payload when the final outstanding
-    /// chunk of its message arrives, otherwise `None`.
-    ///
-    /// A frame whose `total_chunks` disagrees with the message already buffered under its
-    /// `message_id` starts that message afresh: the id was reused by a restarted sender, and merging
-    /// the two generations would hand the caller a payload stitched from both.
-    pub fn accept(&mut self, frame: &[u8]) -> Result<Option<Vec<u8>>, ChunkError> {
+    /// [`Self::accept`] at `now`: also evicts every incomplete message older than
+    /// [`INCOMPLETE_MESSAGE_DEADLINE`], and refuses a frame announcing more than
+    /// [`MAX_CHUNKS_PER_MESSAGE`] chunks.
+    pub fn accept_at(
+        &mut self,
+        frame: &[u8],
+        now: std::time::Instant,
+    ) -> Result<Option<Vec<u8>>, ChunkError> {
+        self.pending
+            .retain(|_, p| now.duration_since(p.first_seen) < INCOMPLETE_MESSAGE_DEADLINE);
+        let (message_id, total_chunks, index) = Self::parse_header(frame)?;
+        if total_chunks > MAX_CHUNKS_PER_MESSAGE {
+            return Err(ChunkError::TooManyChunks {
+                announced: total_chunks,
+            });
+        }
+        self.accept_parsed(frame, now, message_id, total_chunks, index)
+    }
+
+    fn parse_header(frame: &[u8]) -> Result<(u32, usize, u32), ChunkError> {
         if frame.len() < HEADER_LEN {
             return Err(ChunkError::Malformed(format!(
                 "frame is {} bytes, shorter than the {HEADER_LEN}-byte header",
@@ -179,18 +208,27 @@ impl ChunkReassembler {
                 frame[0]
             )));
         }
-
         let message_id = u32::from_le_bytes(frame[1..5].try_into().expect("4 bytes"));
         let total_chunks = u32::from_le_bytes(frame[5..9].try_into().expect("4 bytes")) as usize;
         let index = u32::from_le_bytes(frame[9..13].try_into().expect("4 bytes"));
-        let data = frame[HEADER_LEN..].to_vec();
+        Ok((message_id, total_chunks, index))
+    }
 
+    fn accept_parsed(
+        &mut self,
+        frame: &[u8],
+        now: std::time::Instant,
+        message_id: u32,
+        total_chunks: usize,
+        index: u32,
+    ) -> Result<Option<Vec<u8>>, ChunkError> {
+        let data = frame[HEADER_LEN..].to_vec();
         let pending = self
             .pending
             .entry(message_id)
-            .or_insert_with(|| PendingMessage::new(total_chunks));
+            .or_insert_with(|| PendingMessage::new(total_chunks, now));
         if pending.total_chunks != total_chunks {
-            *pending = PendingMessage::new(total_chunks);
+            *pending = PendingMessage::new(total_chunks, now);
         }
         pending.chunks.insert(index, data);
 
@@ -207,6 +245,61 @@ impl ChunkReassembler {
             payload.extend_from_slice(&chunk);
         }
         Ok(Some(payload))
+    }
+
+    /// Messages still waiting for chunks.
+    #[must_use]
+    pub fn pending_messages(&self) -> usize {
+        self.pending.len()
+    }
+
+    /// Accept one received chunk frame. Returns the completed payload when the final outstanding
+    /// chunk of its message arrives, otherwise `None`.
+    ///
+    /// A frame whose `total_chunks` disagrees with the message already buffered under its
+    /// `message_id` starts that message afresh: the id was reused by a restarted sender, and merging
+    /// the two generations would hand the caller a payload stitched from both.
+    pub fn accept(&mut self, frame: &[u8]) -> Result<Option<Vec<u8>>, ChunkError> {
+        self.accept_at(frame, std::time::Instant::now())
+    }
+}
+
+/// One [`ChunkReassembler`] per sender, forgotten when the sender leaves.
+pub struct PeerReassemblers<K: std::hash::Hash + Eq> {
+    by_peer: HashMap<K, ChunkReassembler>,
+}
+
+impl<K: std::hash::Hash + Eq> Default for PeerReassemblers<K> {
+    fn default() -> Self {
+        Self {
+            by_peer: HashMap::new(),
+        }
+    }
+}
+
+impl<K: std::hash::Hash + Eq> PeerReassemblers<K> {
+    /// Accept `frame` from `peer` at `now` ([`ChunkReassembler::accept_at`]).
+    pub fn accept(
+        &mut self,
+        peer: K,
+        frame: &[u8],
+        now: std::time::Instant,
+    ) -> Result<Option<Vec<u8>>, ChunkError> {
+        self.by_peer.entry(peer).or_default().accept_at(frame, now)
+    }
+
+    /// `peer` left: drop whatever it had half-sent.
+    pub fn forget(&mut self, peer: &K) {
+        self.by_peer.remove(peer);
+    }
+
+    /// Incomplete messages across every peer.
+    #[must_use]
+    pub fn pending_messages(&self) -> usize {
+        self.by_peer
+            .values()
+            .map(ChunkReassembler::pending_messages)
+            .sum()
     }
 }
 
@@ -478,5 +571,102 @@ mod tests {
         assert!(is_chunk_frame(&frames[0]));
         let completed = feed_all(&mut ChunkReassembler::default(), &frames);
         assert_eq!(completed, vec![payload]);
+    }
+
+    // -- bounds (#bounds n10) ----------------------------------------------------------------
+
+    fn a_frame_announcing(total_chunks: u32) -> Vec<u8> {
+        let mut frame = vec![CHUNK_FRAME_MAGIC];
+        frame.extend_from_slice(&7u32.to_le_bytes());
+        frame.extend_from_slice(&total_chunks.to_le_bytes());
+        frame.extend_from_slice(&0u32.to_le_bytes());
+        frame.extend_from_slice(b"data");
+        frame
+    }
+
+    /// The first frame of a three-frame message, so the message stays incomplete.
+    fn the_first_of_three_frames(message_id: u32) -> Vec<u8> {
+        let payload = a_payload_of(3 * max_data_bytes_per_frame(MAX_CHUNK_FRAME_BYTES) - 10);
+        frame_for_transport(message_id, &payload).remove(0)
+    }
+
+    #[test]
+    fn a_message_claiming_more_chunks_than_the_cap_is_refused() {
+        // Given
+        let mut reassembler = ChunkReassembler::default();
+
+        // When a frame announces a million chunks
+        let accepted =
+            reassembler.accept_at(&a_frame_announcing(1_000_000), std::time::Instant::now());
+
+        // Then
+        assert!(
+            matches!(
+                accepted,
+                Err(ChunkError::TooManyChunks {
+                    announced: 1_000_000
+                })
+            ),
+            "{accepted:?}"
+        );
+    }
+
+    #[test]
+    fn an_incomplete_message_is_evicted_after_its_deadline() {
+        // Given a message that stopped mid-way
+        let mut reassembler = ChunkReassembler::default();
+        let then = std::time::Instant::now();
+        reassembler
+            .accept_at(&the_first_of_three_frames(1), then)
+            .unwrap();
+
+        // When a frame of another message arrives past the deadline
+        let later = then + INCOMPLETE_MESSAGE_DEADLINE + std::time::Duration::from_secs(1);
+        reassembler
+            .accept_at(&the_first_of_three_frames(2), later)
+            .unwrap();
+
+        // Then only the new message is waiting
+        assert_eq!(reassembler.pending_messages(), 1);
+    }
+
+    #[test]
+    fn an_incomplete_message_within_its_deadline_is_kept() {
+        // Given
+        let mut reassembler = ChunkReassembler::default();
+        let then = std::time::Instant::now();
+        reassembler
+            .accept_at(&the_first_of_three_frames(1), then)
+            .unwrap();
+
+        // When
+        reassembler
+            .accept_at(
+                &the_first_of_three_frames(2),
+                then + std::time::Duration::from_secs(5),
+            )
+            .unwrap();
+
+        // Then
+        assert_eq!(reassembler.pending_messages(), 2);
+    }
+
+    #[test]
+    fn a_forgotten_peer_s_partial_messages_are_dropped() {
+        // Given a peer that left half-way through a message
+        let mut reassemblers = PeerReassemblers::<String>::default();
+        let now = std::time::Instant::now();
+        reassemblers
+            .accept("web-alice".to_string(), &the_first_of_three_frames(1), now)
+            .unwrap();
+        reassemblers
+            .accept("web-bob".to_string(), &the_first_of_three_frames(1), now)
+            .unwrap();
+
+        // When
+        reassemblers.forget(&"web-alice".to_string());
+
+        // Then
+        assert_eq!(reassemblers.pending_messages(), 1);
     }
 }

@@ -126,9 +126,56 @@ pub fn with_work_tools_offered_to(
     catalogue.retain(|tool| {
         !super::is_stack_tool(&tool.name)
             && !crate::work_item_git_tools::is_stack_git_tool(&tool.name)
+            && !crate::work_group_session_tools::is_work_group_session_tool(&tool.name)
     });
     catalogue.extend(stack_and_git_tools_offered_to(access));
     catalogue
+}
+
+/// The group-session tools (`#pr-groups` 5/5) the queues of `caller`'s project offer it: all of
+/// them when one of the queues' groups records it as its session, none otherwise.
+pub fn group_session_tools_offered_to(
+    sessions_base: &Path,
+    caller: &WorkQueueCaller,
+) -> Result<Vec<ToolDef>, WorkQueueCallerUnreadable> {
+    let records = WorkQueueStore::new(sessions_base)
+        .list(&caller.project_id)
+        .map_err(|why| WorkQueueCallerUnreadable {
+            session_id: caller.session_id.clone(),
+            what: "work queue",
+            why: why.to_string(),
+        })?;
+    Ok(records
+        .iter()
+        .flat_map(|record| {
+            crate::work_group_session_tools::work_group_session_tools_offered_to(
+                &record.stack,
+                &caller.session_id,
+            )
+        })
+        .collect())
+}
+
+/// [`with_work_tools_offered_to`], plus the group-session tools the session's queues offer it
+/// (`#pr-groups` 5/5): what a session's `ListExecTools` answers on the daemon and in its jail
+/// alike. `Err` for a session whose records cannot be read — its access cannot be known, so
+/// neither can its tools.
+pub fn with_work_and_group_session_tools_offered_to(
+    catalogue: Vec<ToolDef>,
+    sessions_base: &Path,
+    session_id: &str,
+) -> Result<Vec<ToolDef>, WorkQueueCallerUnreadable> {
+    let (access, group_session_tools) =
+        match work_queue_caller_from_records(sessions_base, session_id)? {
+            Some((caller, access)) => {
+                let tools = group_session_tools_offered_to(sessions_base, &caller)?;
+                (Some(access), tools)
+            }
+            None => (None, Vec::new()),
+        };
+    let mut offered = with_work_tools_offered_to(catalogue, access);
+    offered.extend(group_session_tools);
+    Ok(offered)
 }
 
 #[cfg(test)]

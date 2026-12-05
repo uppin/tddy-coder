@@ -6,12 +6,42 @@ use std::time::Duration;
 
 use tokio::sync::{broadcast, watch, RwLock};
 
-use crate::task::{TaskBody, TaskContext, TaskHandle, TaskId, TaskStatus};
+use crate::registry_monitor::escalation_safety_net;
+use crate::registry_monitor::exit_monitor;
+use crate::task::{
+    ChannelKind, Retention, TaskBody, TaskContext, TaskHandle, TaskId, TaskSpec, TaskStatus,
+};
+use crate::task_channel::TaskChannel;
+use crate::task_log::{TaskLog, TaskLogError, DEFAULT_LOG_CAP_BYTES};
+use crate::task_store::{kept_task_record, TaskStore};
 
 /// Maximum number of terminal tasks retained before evicting oldest-first.
 const TERMINAL_TASK_CAP: usize = 200;
 /// TTL for terminal tasks before they are automatically evicted.
-const TERMINAL_TASK_TTL: Duration = Duration::from_secs(5 * 60);
+pub(crate) const TERMINAL_TASK_TTL: Duration = Duration::from_secs(5 * 60);
+
+/// The channel id of a task's line log.
+pub(crate) const LOG_CHANNEL_ID: &str = "log";
+
+/// A task's lifecycle state, without its payload — what `TaskFilter::states` matches on.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TaskState {
+    Pending,
+    Running,
+    Completed,
+    Failed,
+    Cancelled,
+}
+
+/// Which tasks `TaskRegistry::list_matching` answers; an empty or `None` field matches every task.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct TaskFilter {
+    pub kind_prefix: Option<String>,
+    /// The task's `host` label.
+    pub host: Option<String>,
+    pub session_id: Option<String>,
+    pub states: Vec<TaskState>,
+}
 
 /// Event broadcast on task lifecycle changes in the registry.
 #[derive(Clone)]
@@ -42,6 +72,7 @@ impl std::fmt::Debug for TaskRegistryEvent {
 pub struct TaskRegistry {
     tasks: Arc<RwLock<HashMap<TaskId, Arc<TaskHandle>>>>,
     task_events: Arc<broadcast::Sender<TaskRegistryEvent>>,
+    pub(crate) store: Option<Arc<TaskStore>>,
 }
 
 impl Default for TaskRegistry {
@@ -57,7 +88,119 @@ impl TaskRegistry {
         Self {
             tasks: Arc::new(RwLock::new(HashMap::new())),
             task_events: Arc::new(tx),
+            store: None,
         }
+    }
+
+    /// Write kept tasks to `store` and restore them from it (`restore_kept`).
+    pub fn with_store(mut self, store: Arc<TaskStore>) -> Self {
+        self.store = Some(store);
+        self
+    }
+
+    /// Spawn `body` with labels, retention and an optional line log, and register it.
+    ///
+    /// A kept task's record is written to the store right away — one still running at a restart
+    /// must be restorable — and rewritten just before its terminal status is published.
+    pub async fn spawn_with<B: TaskBody>(&self, body: B, spec: TaskSpec) -> Arc<TaskHandle> {
+        let id = TaskId::new();
+        let log = match self.build_log(&id, &spec) {
+            Ok(log) => log,
+            Err(error) => {
+                // A kept task that cannot persist its log cannot keep what it promises: it
+                // registers and ends Failed straight away, the error in its status, and its
+                // body never runs. `register_terminal` also starts the exit monitor, so the
+                // failed task is still retired by its retention policy.
+                let (handle, status_rx) = TaskHandle::with_spec(
+                    id,
+                    spec.session_id.clone(),
+                    spec.kind.clone(),
+                    vec![],
+                    spec.labels.clone(),
+                    spec.retention,
+                    None,
+                );
+                handle.set_running();
+                handle.set_terminal(TaskStatus::Failed {
+                    message: error.to_string(),
+                });
+                self.register_terminal(Arc::clone(&handle), status_rx).await;
+                return handle;
+            }
+        };
+        let mut channels = spec.channels.clone();
+        if log.is_some() {
+            channels.push(TaskChannel::output_only(
+                LOG_CHANNEL_ID,
+                "line log",
+                ChannelKind::Log,
+            ));
+        }
+        let (handle, status_rx) = TaskHandle::with_spec(
+            id,
+            spec.session_id.clone(),
+            spec.kind.clone(),
+            channels,
+            spec.labels.clone(),
+            spec.retention,
+            log,
+        );
+        if spec.retention == Retention::Kept {
+            if let Some(store) = &self.store {
+                let record = kept_task_record(&handle, &handle.status());
+                if let Err(error) = store.save_task(&record) {
+                    log::error!(
+                        target: "tddy_task::registry",
+                        "task {} not persisted: {error}",
+                        handle.id
+                    );
+                }
+            }
+        }
+        self.register_and_launch(handle, status_rx, body).await
+    }
+
+    /// The task's line log, when `spec` asks for one: mirrored to the store for a kept task,
+    /// in memory otherwise. A kept task whose log cannot be persisted is an error — the caller
+    /// fails the task rather than silently dropping its persistence.
+    fn build_log(
+        &self,
+        id: &TaskId,
+        spec: &TaskSpec,
+    ) -> Result<Option<Arc<TaskLog>>, TaskLogError> {
+        if !spec.with_log {
+            return Ok(None);
+        }
+        if spec.retention == Retention::Kept {
+            if let Some(store) = &self.store {
+                // A brand-new task id never has a stored log yet; a failure here means the
+                // store's file system is broken or its log file is unreadable.
+                return Ok(Some(Arc::new(TaskLog::persisted(
+                    store.fs(),
+                    store.log_path(id),
+                    DEFAULT_LOG_CAP_BYTES,
+                )?)));
+            }
+        }
+        Ok(Some(Arc::new(TaskLog::in_memory(DEFAULT_LOG_CAP_BYTES))))
+    }
+
+    /// The registered tasks `filter` matches, oldest first.
+    pub async fn list_matching(&self, filter: &TaskFilter) -> Vec<Arc<TaskHandle>> {
+        let mut matched: Vec<Arc<TaskHandle>> = self
+            .tasks
+            .read()
+            .await
+            .values()
+            .filter(|handle| filter_matches(filter, handle))
+            .cloned()
+            .collect();
+        matched.sort_by(|a, b| {
+            a.created_unix_ms
+                .cmp(&b.created_unix_ms)
+                .then_with(|| a.id.0.cmp(&b.id.0))
+        });
+        matched
     }
 
     /// Register a task handle that was created externally.
@@ -104,10 +247,21 @@ impl TaskRegistry {
         body: B,
         kind: impl Into<String>,
         session_id: impl Into<String>,
-        channels: Vec<Arc<crate::task::TaskChannel>>,
+        channels: Vec<Arc<crate::task_channel::TaskChannel>>,
     ) -> Arc<TaskHandle> {
         let id = TaskId::new();
         let (handle, status_rx) = TaskHandle::new(id, session_id.into(), kind.into(), channels);
+        self.register_and_launch(handle, status_rx, body).await
+    }
+
+    /// Insert `handle`, run `body`, and monitor the exit for retention. The handle is inserted
+    /// **before** the body starts, so a racing `WatchTask` never misses the registration.
+    async fn register_and_launch<B: TaskBody>(
+        &self,
+        handle: Arc<TaskHandle>,
+        status_rx: watch::Receiver<TaskStatus>,
+        body: B,
+    ) -> Arc<TaskHandle> {
         self.tasks
             .write()
             .await
@@ -116,16 +270,33 @@ impl TaskRegistry {
             .task_events
             .send(TaskRegistryEvent::Added(Arc::clone(&handle)));
 
-        // Spawn the body and the exit-monitor.
         let handle_for_body = Arc::clone(&handle);
         let handle_for_monitor = Arc::clone(&handle);
         let registry_for_monitor = self.clone();
         let event_tx = Arc::clone(&self.task_events);
+        let store = self.store.clone();
+
+        // The task is launched — it is Running from here on, deterministically, so a caller that
+        // immediately lists tasks sees it as one.
+        handle.set_running();
 
         tokio::spawn(async move {
-            handle_for_body.set_running();
             let ctx = TaskContext::new(Arc::clone(&handle_for_body));
             let terminal = Box::new(body).run(ctx).await;
+            // The record is written before the terminal status is published, so a reader that
+            // observes the task terminal can restore it from the store.
+            if handle_for_body.retention() == Retention::Kept {
+                if let Some(store) = &store {
+                    let record = kept_task_record(&handle_for_body, &terminal);
+                    if let Err(error) = store.save_task(&record) {
+                        log::error!(
+                            target: "tddy_task::registry",
+                            "task {} not persisted: {error}",
+                            handle_for_body.id
+                        );
+                    }
+                }
+            }
             handle_for_body.set_terminal(terminal);
         });
 
@@ -206,14 +377,14 @@ impl TaskRegistry {
         true
     }
 
-    /// Evict the oldest terminal tasks beyond the cap.
-    async fn evict_over_cap(&self) {
+    /// Evict the oldest terminal tasks beyond the cap. Kept tasks live outside the cap.
+    pub(crate) async fn evict_over_cap(&self) {
         let evicted = {
             let mut tasks = self.tasks.write().await;
             // Collect terminal task IDs with their creation timestamps.
             let mut terminal: Vec<(u64, TaskId)> = tasks
                 .values()
-                .filter(|h| h.status().is_terminal())
+                .filter(|h| h.status().is_terminal() && h.retention() != Retention::Kept)
                 .map(|h| (h.created_unix_ms, h.id.clone()))
                 .collect();
             if terminal.len() <= TERMINAL_TASK_CAP {
@@ -255,83 +426,48 @@ impl TaskRegistry {
     }
 }
 
-/// Monitors a task's status watch and, once terminal:
-/// 1. Applies the TTL retention timer.
-/// 2. Evicts the task (and over-cap siblings) after the TTL expires.
-async fn exit_monitor(
-    handle: Arc<TaskHandle>,
-    mut status_rx: watch::Receiver<TaskStatus>,
-    registry: TaskRegistry,
-    event_tx: Arc<broadcast::Sender<TaskRegistryEvent>>,
-) {
-    // Wait until terminal, emitting Updated on each status change.
-    loop {
-        if status_rx.borrow().is_terminal() {
-            break;
+/// Which tasks `filter` accepts.
+fn filter_matches(filter: &TaskFilter, handle: &TaskHandle) -> bool {
+    if let Some(kind_prefix) = &filter.kind_prefix {
+        if !handle.kind.starts_with(kind_prefix) {
+            return false;
         }
-        if status_rx.changed().await.is_err() {
-            break;
-        }
-        let _ = event_tx.send(TaskRegistryEvent::Updated(Arc::clone(&handle)));
     }
-
-    // Emit a final Updated for the terminal status.
-    let _ = event_tx.send(TaskRegistryEvent::Updated(Arc::clone(&handle)));
-
-    // Trigger cap eviction immediately on completion (a new terminal task may push us over).
-    registry.evict_over_cap().await;
-
-    // Wait the TTL, then remove.
-    tokio::time::sleep(TERMINAL_TASK_TTL).await;
-    registry.remove(&handle.id).await;
+    if let Some(host) = &filter.host {
+        if handle.labels().get(crate::task::LABEL_HOST) != Some(host.as_str()) {
+            return false;
+        }
+    }
+    if let Some(session_id) = &filter.session_id {
+        if handle.session_id != *session_id {
+            return false;
+        }
+    }
+    if !filter.states.is_empty() {
+        let state = task_state_of(&handle.status());
+        if !filter.states.contains(&state) {
+            return false;
+        }
+    }
+    true
 }
 
-/// Safety-net escalation: if the task body does not report terminal within the grace period
-/// after cancellation, send SIGTERM then SIGKILL to all registered child PIDs.
-async fn escalation_safety_net(handle: Arc<TaskHandle>) {
-    const GRACE: Duration = Duration::from_secs(5);
-
-    // Wait GRACE for the body to report terminal on its own.
-    let grace_end = tokio::time::Instant::now() + GRACE;
-    loop {
-        if handle.status().is_terminal() {
-            return; // Body handled it cleanly.
-        }
-        if tokio::time::Instant::now() >= grace_end {
-            break;
-        }
-        tokio::time::sleep(Duration::from_millis(100)).await;
-    }
-
-    // Body did not terminate — escalate.
-    let pids: Vec<u32> = handle.pid_slot.lock().unwrap().clone();
-    if pids.is_empty() {
-        return;
-    }
-
-    #[cfg(unix)]
-    {
-        // SIGTERM
-        for &pid in &pids {
-            unsafe { libc::kill(pid as libc::pid_t, libc::SIGTERM) };
-        }
-
-        // Wait another 2s for SIGTERM to take effect.
-        tokio::time::sleep(Duration::from_secs(2)).await;
-
-        // SIGKILL if still running.
-        if !handle.status().is_terminal() {
-            for &pid in &pids {
-                unsafe { libc::kill(pid as libc::pid_t, libc::SIGKILL) };
-            }
-        }
+/// The lifecycle state of a status, what `TaskFilter::states` matches on.
+fn task_state_of(status: &TaskStatus) -> TaskState {
+    match status {
+        TaskStatus::Pending => TaskState::Pending,
+        TaskStatus::Running => TaskState::Running,
+        TaskStatus::Completed { .. } => TaskState::Completed,
+        TaskStatus::Failed { .. } => TaskState::Failed,
+        TaskStatus::Cancelled => TaskState::Cancelled,
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::task::{ChannelKind, TaskChannel, TaskStatus};
+    use crate::task::{ChannelKind, TaskStatus};
+    use crate::task_channel::TaskChannel;
     use async_trait::async_trait;
 
     // ── Test bodies ──────────────────────────────────────────────────────────

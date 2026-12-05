@@ -8,6 +8,8 @@
 //! | `work_group_remove_member` | ✓ | — |
 //! | `work_group_move_member` | ✓ | — |
 //! | `work_group_status` | ✓ | ✓ (a read) |
+//! | `work_group_sync_stack` (`#pr-groups` 4/5) | ✓ | — |
+//! | `work_group_spawn_session` (`#pr-groups` 5/5) | ✓ | — |
 //!
 //! A member is an ordinary work item. One named by PR number reuses the item that already holds
 //! that PR (or its head branch), else the PR is adopted as a new item. One named by GitHub stack
@@ -25,14 +27,20 @@ pub const WORK_GROUP_ADD_MEMBER: &str = "work_group_add_member";
 pub const WORK_GROUP_REMOVE_MEMBER: &str = "work_group_remove_member";
 pub const WORK_GROUP_MOVE_MEMBER: &str = "work_group_move_member";
 pub const WORK_GROUP_STATUS: &str = "work_group_status";
+/// `#pr-groups` 4/5.
+pub const WORK_GROUP_SYNC_STACK: &str = "work_group_sync_stack";
+/// `#pr-groups` 5/5.
+pub const WORK_GROUP_SPAWN_SESSION: &str = "work_group_spawn_session";
 
-/// The five group tools, in the order they are advertised.
-pub const WORK_GROUP_TOOL_NAMES: [&str; 5] = [
+/// The group tools, in the order they are advertised.
+pub const WORK_GROUP_TOOL_NAMES: [&str; 7] = [
     WORK_GROUP_CREATE,
     WORK_GROUP_ADD_MEMBER,
     WORK_GROUP_REMOVE_MEMBER,
     WORK_GROUP_MOVE_MEMBER,
     WORK_GROUP_STATUS,
+    WORK_GROUP_SYNC_STACK,
+    WORK_GROUP_SPAWN_SESSION,
 ];
 
 /// Whether `name` is one of the group tools.
@@ -96,6 +104,18 @@ pub enum WorkGroupOp {
     },
     /// `work_group_status`: the roll-up and each member's status, in group order.
     Status { group_id: String },
+    /// `work_group_sync_stack` (`#pr-groups` 4/5): re-read the group's registered stacks from
+    /// GitHub now and apply what changed, as the stack follower does on its own.
+    SyncStack { group_id: String },
+    /// `work_group_spawn_session` (`#pr-groups` 5/5): start the group's one session on its first
+    /// unmerged member's branch and record it as the group's session. `session_type` and `model`
+    /// default to the caller's own, as `work_item_spawn_session` does.
+    SpawnSession {
+        group_id: String,
+        session_type: Option<String>,
+        model: Option<String>,
+        prompt: Option<String>,
+    },
 }
 
 /// The group operation `tool_name` asks for, its arguments checked: `work_group_add_member` takes
@@ -151,6 +171,15 @@ pub(crate) fn work_group_op_of(
         }),
         WORK_GROUP_STATUS => Ok(WorkGroupOp::Status {
             group_id: required(tool_name, args.group_id.clone(), "group_id")?,
+        }),
+        WORK_GROUP_SYNC_STACK => Ok(WorkGroupOp::SyncStack {
+            group_id: required(tool_name, args.group_id.clone(), "group_id")?,
+        }),
+        WORK_GROUP_SPAWN_SESSION => Ok(WorkGroupOp::SpawnSession {
+            group_id: required(tool_name, args.group_id.clone(), "group_id")?,
+            session_type: args.session_type.clone(),
+            model: args.model.clone(),
+            prompt: args.prompt.clone(),
         }),
         other => Err(format!("{other} is not a work item group tool")),
     }
@@ -212,7 +241,7 @@ fn slot_of(tool_name: &str, into: Option<&serde_json::Value>) -> Result<Option<G
     }
 }
 
-/// The five tools' definitions. Every one takes the optional queue and host.
+/// The group tools' definitions. Every one takes the optional queue and host.
 pub fn work_group_tool_defs() -> Vec<ToolDef> {
     let schema = |extra: Value, required: &[&str]| {
         let mut properties = json!({
@@ -283,7 +312,25 @@ pub fn work_group_tool_defs() -> Vec<ToolDef> {
         tool_def(
             WORK_GROUP_STATUS,
             "A group's rolled-up status (phase, member counts, checks summed over the members, members needing attention) and each member's own status, in group order: each stack bottom first, then the free members.",
+            schema(json!({ "group_id": group_id.clone() }), &["group_id"]),
+        ),
+        tool_def(
+            WORK_GROUP_SYNC_STACK,
+            "Re-read a group's registered GitHub stacks now and apply what changed: PRs added upstream join at their position (an item already holding one is reused), removed ones are detached and stay in the queue, the order follows GitHub's. The daemon does this on its own while it follows the stacks; this makes it happen immediately. Answers each stack's change.",
             schema(json!({ "group_id": group_id }), &["group_id"]),
+        ),
+        tool_def(
+            WORK_GROUP_SPAWN_SESSION,
+            "Start one session for a group, whose scope is all of its PRs (a sweep, a cascade rebase, a fixer). It starts on the first unmerged member's branch, reusing that member's worktree, and is recorded as the group's session; members keep their own sessions. That session asks for any other member's worktree with work_group_member_worktree. session_type and model default to yours. Refused for a group with a live session or no unmerged member, and while a live member session holds the first member's worktree.",
+            schema(
+                json!({
+                    "group_id": { "type": "string", "description": "The group item." },
+                    "session_type": { "type": "string", "description": "The agent harness (e.g. claude-cli); yours when omitted." },
+                    "model": { "type": "string", "description": "The model, of the harness's own family; yours when omitted." },
+                    "prompt": { "type": "string", "description": "What the session is to do, added to the group brief." }
+                }),
+                &["group_id"],
+            ),
         ),
     ]
 }

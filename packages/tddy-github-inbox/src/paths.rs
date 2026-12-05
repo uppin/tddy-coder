@@ -54,3 +54,8 @@ pub fn pr_commits(repo: &RepoSlug, number: u64) -> String {
 pub fn branch_commits(repo: &RepoSlug, branch: &str) -> String {
     format!("{}/commits?sha={branch}&per_page=100", repo_path(repo))
 }
+
+/// `#pr-groups` 4/5: registered stack `number`.
+pub fn stack(repo: &RepoSlug, number: u64) -> String {
+    format!("{}/stacks/{number}", repo_path(repo))
+}

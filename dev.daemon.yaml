@@ -37,6 +37,14 @@ listen:
 #metrics:
 #  listen: "127.0.0.1:9464"
 
+# Resource history: a sampler records this process, the task registry, the disk and every
+# registered limit into daily SQLite files under <tddy data dir>/metrics/, kept a week.
+# On by default; this block only overrides. Intervals below 10 s refuse to load.
+#metrics_store:
+#  enabled: true
+#  sample_interval_secs: 60
+#  retention_days: 7
+
 # Unique LiveKit identity per process in `livekit.common_room` (defaults to hostname, e.g. udoo).
 # Fixed to "dev" for local dev — avoids needing to look up udoo-XXXXX after each restart.
 # Set daemon_instance_id_append_startup_timestamp: true if running multiple daemons simultaneously.

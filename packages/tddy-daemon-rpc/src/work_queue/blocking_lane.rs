@@ -28,7 +28,6 @@ pub(crate) struct BlockingLane<T> {
     in_flight: Arc<Mutex<HashMap<String, watch::Receiver<Shared<T>>>>>,
     /// The visible limit of the permit set this lane draws on (shared by lanes sharing permits):
     /// permits in use as depth, refusals as rejections.
-    #[expect(dead_code, reason = "TODO(limits): fed by `join_or_start` once implemented")]
     limit: LimitHandle,
 }
 
@@ -36,8 +35,6 @@ impl<T: Clone + Send + Sync + 'static> BlockingLane<T> {
     /// A lane drawing on `permits` — which several lanes may share, so their jobs are bounded
     /// together — and reporting them on `limit`.
     pub(crate) fn new(permits: Arc<Semaphore>, limit: LimitHandle) -> Self {
-        // TODO(limits): implement — hold an `InFlight` beside each permit, `record_rejected` on a
-        // refusal.
         Self {
             permits,
             in_flight: Arc::new(Mutex::new(HashMap::new())),
@@ -74,11 +71,13 @@ impl<T: Clone + Send + Sync + 'static> BlockingLane<T> {
             return Ok(running.clone());
         }
         let permit = Arc::clone(&self.permits).try_acquire_owned().map_err(|_| {
+            self.limit.record_rejected();
             log::warn!("{op_label}: the blocking lane is full — refusing instead of queueing");
             Status::unavailable(format!(
                 "{op_label}: too many git reads are already running; try again shortly"
             ))
         })?;
+        let limit_guard = self.limit.enter();
         let (publish, answer) = watch::channel(None);
         in_flight.insert(key.clone(), answer.clone());
         drop(in_flight);
@@ -87,6 +86,7 @@ impl<T: Clone + Send + Sync + 'static> BlockingLane<T> {
         let running = tokio::task::spawn_blocking(move || {
             let result = job().map_err(|e| e.to_string());
             drop(permit);
+            drop(limit_guard);
             result
         });
         tokio::spawn(async move {

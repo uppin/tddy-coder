@@ -237,6 +237,57 @@ Injected for tests via `HostServiceImpl::with_host_prompts`, `with_host_keypair`
 `with_ssh_agent_key_adder` and `with_host_user_files` — the OS seams only. The prompt, the
 encryption, the decrypt and the key unlock run for real.
 
+## Host lifecycle — `GetHostLifecycle`, `StartHost`, `StopHost`
+
+A host advertises an optional **lifecycle** (`src/host_lifecycle.rs`): which operations it
+supports (`HostLifecycleCapabilities`: start, stop, and the scheduled-shutdown set / extend /
+cancel), its power state (`Running`, `Stopped`, `Starting`, `Stopping`, `Failed`, `Unknown`)
+and its scheduled shutdown time. The schedule operations default to `Unsupported` on the
+`HostLifecycle` trait; every provider answers them honestly until a later node serves them.
+
+`HostLifecycles` resolves a host id by its kind segment (`<parent>/coder/<account>/<owner>/<ws>`,
+`<parent>/ssh/<alias>`, `<parent>/vm/<name>`, or a bare daemon instance id): Coder ids go to
+the Coder provider, registered kinds to theirs (`with_kind_provider`), SSH and daemon hosts to
+`NoLifecycle` (capabilities `NONE`, each operation refused naming its kind), and an unknown
+kind is `UnknownHost`.
+
+The Coder provider (`src/coder_lifecycle.rs`, `src/coder_rest.rs`) reads state over REST —
+`CoderRestClient` asks `GET {url}/api/v2/users/{owner}/workspace/{name}` with the account's
+`Coder-Session-Token`; `coder_power_of` maps the build status/transition, and the build
+`deadline` is the scheduled shutdown only while the workspace runs. Start and stop run as
+kept, `host`-labelled `LoggedProcess` tasks (`host_start` / `host_stop`) executing
+`coder start <owner>/<ws>` / `coder stop -y <owner>/<ws>` with only `PATH`, `HOME`,
+`CODER_URL` and `CODER_SESSION_TOKEN` in the child's environment; starting a running or
+starting workspace (and stopping a stopped or stopping one) is refused `NotApplicable`.
+
+The three RPCs route to the host's parent daemon (the host id's first segment) before the
+caller is authenticated, like every per-host RPC. `Unsupported` / `NotApplicable` answer
+`FAILED_PRECONDITION` with the reason, `UnknownHost` answers `NOT_FOUND`, `Unreachable`
+answers `UNAVAILABLE` and `Rejected` answers `PERMISSION_DENIED`. The daemon wires the
+provider and the shared `TaskRegistry` through `wire_coder`
+(`tddy-daemon/src/coder_credential_source.rs`).
+
+## Hosts roster — `ListHostRoster`, `WatchHostRoster`, `AddRosterHost`, `RemoveRosterHost`, `GetHostDisk`
+
+Every session keeps a **hosts roster** (`tddy-host-roster`): automatic entries (its own
+host, its children's hosts, its work items' sessions' hosts) computed live, manual
+entries and removed ids persisted in `host-roster.yaml` in the session dir. Each entry
+carries live state: reachability with its reason, the lifecycle state above, the running
+lifecycle task, and free disk. This crate owns only the serving half: the
+`HostRosterPort` (`src/host_roster_port.rs`) in proto types, defined here because the
+roster crate depends on this one for the lifecycle types — the service holds the roster
+without a crate cycle. `NoHostRoster` refuses every call `FAILED_PRECONDITION` until the
+daemon wires the roster with `with_host_roster`.
+
+The four roster RPCs route to the daemon holding the session (`daemon_instance_id`)
+before the caller is authenticated, then serve through the port with the caller's
+subject and OS user; only the session's owner may change its roster. `WatchHostRoster`
+sends the current roster, then the whole roster on every change. `GetHostDisk` routes
+to the daemon it names and answers that daemon's own free disk, measured from its data
+dir's filesystem with `tddy-worktree-service`'s `df -Pk` reader. Roster errors answer
+`NOT_FOUND` (unknown host, no such session), `PERMISSION_DENIED` (not the owner) and
+`INTERNAL`, with the reason in the message.
+
 ## `PeerRouting` — which daemon serves an addressed request
 
 `PeerRouting::new(config, eligible, Option<CommonRoom>)` holds this daemon's routing identity, the
@@ -266,7 +317,7 @@ The suites travelled with the code they exercise:
 |---|---|
 | Unit | each module's own `#[cfg(test)]` — the probe classifications, the agent protocol, the registry's write policy |
 | Handler | `src/host_add_key_handler_tests.rs`, `host_stats_handler_unit_tests.rs`, `host_tooling_handler_unit_tests.rs`, `known_hosts_handler_unit_tests.rs`, `ssh_agent_block_handler_tests.rs` — driven through the `host.HostService` trait, which is what the service now answers on |
-| Integration | `tests/stream_host_prompts_rpc.rs`, `tests/peer_routing.rs` |
+| Integration | `tests/stream_host_prompts_rpc.rs`, `tests/peer_routing.rs`, `tests/coder_lifecycle_acceptance.rs`, `tests/host_lifecycle_rpc_acceptance.rs` |
 | Component | `packages/tddy-web/cypress/component/HostsScreen*.cy.tsx` |
 
 ## See also

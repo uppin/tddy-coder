@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file host.proto.
  */
 export const file_host: GenFile = /*@__PURE__*/
-  fileDesc("Cgpob3N0LnByb3RvEgRob3N0IlcKEUFkZEhvc3RLZXlSZXF1ZXN0EhUKDXNlc3Npb25fdG9rZW4YASABKAkSGgoSZGFlbW9uX2luc3RhbmNlX2lkGAIgASgJEg8KB3N1YmplY3QYAyABKAkiegoSQWRkSG9zdEtleVJlc3BvbnNlEg0KBWFkZGVkGAEgASgIEigKB291dGNvbWUYAiABKA4yFy5ob3N0LkFkZEhvc3RLZXlPdXRjb21lEhMKC2ZpbmdlcnByaW50GAMgASgJEhYKDmZhaWx1cmVfcmVhc29uGAQgASgJInkKF0Fuc3dlckhvc3RQcm9tcHRSZXF1ZXN0EhUKDXNlc3Npb25fdG9rZW4YASABKAkSGgoSZGFlbW9uX2luc3RhbmNlX2lkGAIgASgJEhEKCXByb21wdF9pZBgDIAEoCRIYChBlbmNyeXB0ZWRfYW5zd2VyGAQgASgMIkYKGEFuc3dlckhvc3RQcm9tcHRSZXNwb25zZRIQCghhY2NlcHRlZBgBIAEoCBIYChByZWplY3Rpb25fcmVhc29uGAIgASgJIk4KDkNvZGVyV29ya3NwYWNlEg0KBW93bmVyGAEgASgJEgwKBG5hbWUYAiABKAkSDgoGc3RhdHVzGAMgASgJEg8KB3J1bm5pbmcYBCABKAgiSwoTRWxpZ2libGVEYWVtb25FbnRyeRITCgtpbnN0YW5jZV9pZBgBIAEoCRINCgVsYWJlbBgCIAEoCRIQCghpc19sb2NhbBgDIAEoCCJjChVHZXRIb3N0VG9vbGluZ1JlcXVlc3QSFQoNc2Vzc2lvbl90b2tlbhgBIAEoCRIaChJkYWVtb25faW5zdGFuY2VfaWQYAiABKAkSFwoPZ2l0aHViX2hvc3RuYW1lGAMgASgJIoACChZHZXRIb3N0VG9vbGluZ1Jlc3BvbnNlEhoKEmRhZW1vbl9pbnN0YW5jZV9pZBgBIAEoCRIiCgNnaXQYAiABKAsyFS5ob3N0Lkhvc3RHaXRJZGVudGl0eRInCgpnaXRodWJfY2xpGAMgASgLMhMuaG9zdC5Ib3N0R2l0aHViQ2xpEiUKCXNzaF9hZ2VudBgEIAEoCzISLmhvc3QuSG9zdFNzaEFnZW50Ei8KDnJlbW90ZV9kZXNrdG9wGAUgAygLMhcuaG9zdC5Ib3N0UmVtb3RlRGVza3RvcBIlCgljb2Rlcl9jbGkYBiABKAsyEi5ob3N0Lkhvc3RDb2RlckNsaSIyCgxIb3N0Q29kZXJDbGkSEQoJaW5zdGFsbGVkGAEgASgIEg8KB3ZlcnNpb24YAiABKAkiPwoMSG9zdENwdVN0YXRzEhgKEHBlcl9jb3JlX3BlcmNlbnQYASADKAISFQoNbG9naWNhbF9jb3JlcxgCIAEoDSJSCg1Ib3N0RGlza1N0YXRzEhcKD2F2YWlsYWJsZV9ieXRlcxgBIAEoBBITCgt0b3RhbF9ieXRlcxgCIAEoBBITCgtwcm9qZWN0X2RpchgDIAEoCSKJAQoPSG9zdEdpdElkZW50aXR5EiMKB291dGNvbWUYASABKA4yEi5ob3N0LlByb2JlT3V0Y29tZRISCgpjb25maWd1cmVkGAIgASgIEhEKCXVzZXJfbmFtZRgDIAEoCRISCgp1c2VyX2VtYWlsGAQgASgJEhYKDmZhaWx1cmVfcmVhc29uGAUgASgJIoUBCg1Ib3N0R2l0aHViQ2xpEiMKB291dGNvbWUYASABKA4yEi5ob3N0LlByb2JlT3V0Y29tZRIRCglpbnN0YWxsZWQYAiABKAgSFQoNYXV0aGVudGljYXRlZBgDIAEoCBINCgVsb2dpbhgEIAEoCRIWCg5mYWlsdXJlX3JlYXNvbhgFIAEoCSJHChBIb3N0S2V5Q2FuZGlkYXRlEgwKBHBhdGgYASABKAkSEAoIa2V5X3R5cGUYAiABKAkSEwoLZmluZ2VycHJpbnQYAyABKAkiUgoNSG9zdExvYWRTdGF0cxISCgpvbmVfbWludXRlGAEgASgBEhQKDGZpdmVfbWludXRlcxgCIAEoARIXCg9maWZ0ZWVuX21pbnV0ZXMYAyABKAEiPwoPSG9zdE1lbW9yeVN0YXRzEhcKD2F2YWlsYWJsZV9ieXRlcxgBIAEoBBITCgt0b3RhbF9ieXRlcxgCIAEoBCLtAQoPSG9zdFByb21wdEV2ZW50EhEKCXByb21wdF9pZBgBIAEoCRIaChJkYWVtb25faW5zdGFuY2VfaWQYAiABKAkSIgoEa2luZBgDIAEoDjIULmhvc3QuSG9zdFByb21wdEtpbmQSDwoHc3ViamVjdBgEIAEoCRIXCg9ob3N0X3B1YmxpY19rZXkYBSABKAwSIwobaG9zdF9wdWJsaWNfa2V5X2ZpbmdlcnByaW50GAYgASgJEhoKEmV4cGlyZXNfYXRfdW5peF9tcxgHIAEoAxIcChRvZmZlcmVkX2F1dGhfbWV0aG9kcxgIIAMoBSKOAgoRSG9zdFJlbW90ZURlc2t0b3ASIwoHb3V0Y29tZRgBIAEoDjISLmhvc3QuUHJvYmVPdXRjb21lEhAKCHByb3RvY29sGAIgASgFEhIKCmNhbl9icmlkZ2UYAyABKAgSGQoRZGVza3RvcF9yZWFjaGFibGUYBCABKAgSDAoEcG9ydBgFIAEoDRIWCg5mYWlsdXJlX3JlYXNvbhgGIAEoCRISCgpjaGFubmVsX2lkGAcgASgJEiYKBGtpbmQYCCABKA4yGC5ob3N0LkRlc2t0b3BDaGFubmVsS2luZBIPCgdkaXNwbGF5GAkgASgNEg0KBWxhYmVsGAogASgJEhEKCWRldmljZV9pZBgLIAEoCSJ/CgxIb3N0U3NoQWdlbnQSIwoHb3V0Y29tZRgBIAEoDjISLmhvc3QuUHJvYmVPdXRjb21lEhEKCXJlYWNoYWJsZRgCIAEoCBIfCgRrZXlzGAMgAygLMhEuaG9zdC5Tc2hBZ2VudEtleRIWCg5mYWlsdXJlX3JlYXNvbhgEIAEoCSKeAQoOSG9zdFN0YXRzRXZlbnQSHwoDY3B1GAEgASgLMhIuaG9zdC5Ib3N0Q3B1U3RhdHMSIQoEZGlzaxgCIAEoCzITLmhvc3QuSG9zdERpc2tTdGF0cxIlCgZtZW1vcnkYAyABKAsyFS5ob3N0Lkhvc3RNZW1vcnlTdGF0cxIhCgRsb2FkGAQgASgLMhMuaG9zdC5Ib3N0TG9hZFN0YXRzIuEBCg5Lbm93bkhvc3RFbnRyeRITCgtpbnN0YW5jZV9pZBgBIAEoCRINCgVsYWJlbBgCIAEoCRIOCgZvbmxpbmUYAyABKAgSGgoSZmlyc3Rfc2Vlbl91bml4X21zGAQgASgDEhkKEWxhc3Rfc2Vlbl91bml4X21zGAUgASgDEhcKD3JlcG9zX2Jhc2VfcGF0aBgGIAEoCRIcChRtYXhfYXR0YWNobWVudF9ieXRlcxgHIAEoBBIQCghpc19sb2NhbBgIIAEoCBIbChNyb3V0aW5nX2luc3RhbmNlX2lkGAkgASgJImMKGkxpc3RDb2RlcldvcmtzcGFjZXNSZXF1ZXN0EhUKDXNlc3Npb25fdG9rZW4YASABKAkSGgoSZGFlbW9uX2luc3RhbmNlX2lkGAIgASgJEhIKCmFjY291bnRfaWQYAyABKAkihAEKG0xpc3RDb2RlcldvcmtzcGFjZXNSZXNwb25zZRIjCgdvdXRjb21lGAEgASgOMhIuaG9zdC5Qcm9iZU91dGNvbWUSFgoOZmFpbHVyZV9yZWFzb24YAiABKAkSKAoKd29ya3NwYWNlcxgDIAMoCzIULmhvc3QuQ29kZXJXb3Jrc3BhY2UiugEKC0Rlcml2ZWRIb3N0EgoKAmlkGAEgASgJEg0KBWxhYmVsGAIgASgJEiMKBGtpbmQYAyABKA4yFS5ob3N0LkRlcml2ZWRIb3N0S2luZBIaChJwYXJlbnRfaW5zdGFuY2VfaWQYBCABKAkSJgoGdGFyZ2V0GAUgASgLMhYuc2Vzc2lvbi5TZXNzaW9uVGFyZ2V0Eg4KBnVzYWJsZRgGIAEoCBIXCg91bnVzYWJsZV9yZWFzb24YByABKAkiTAoXTGlzdERlcml2ZWRIb3N0c1JlcXVlc3QSFQoNc2Vzc2lvbl90b2tlbhgBIAEoCRIaChJkYWVtb25faW5zdGFuY2VfaWQYAiABKAkieQoYTGlzdERlcml2ZWRIb3N0c1Jlc3BvbnNlEiMKB291dGNvbWUYASABKA4yEi5ob3N0LlByb2JlT3V0Y29tZRIWCg5mYWlsdXJlX3JlYXNvbhgCIAEoCRIgCgVob3N0cxgDIAMoCzIRLmhvc3QuRGVyaXZlZEhvc3QiMwoaTGlzdEVsaWdpYmxlRGFlbW9uc1JlcXVlc3QSFQoNc2Vzc2lvbl90b2tlbhgBIAEoCSJJChtMaXN0RWxpZ2libGVEYWVtb25zUmVzcG9uc2USKgoHZGFlbW9ucxgBIAMoCzIZLmhvc3QuRWxpZ2libGVEYWVtb25FbnRyeSJRChxMaXN0SG9zdEtleUNhbmRpZGF0ZXNSZXF1ZXN0EhUKDXNlc3Npb25fdG9rZW4YASABKAkSGgoSZGFlbW9uX2luc3RhbmNlX2lkGAIgASgJIksKHUxpc3RIb3N0S2V5Q2FuZGlkYXRlc1Jlc3BvbnNlEioKCmNhbmRpZGF0ZXMYASADKAsyFi5ob3N0Lkhvc3RLZXlDYW5kaWRhdGUiTgoZTGlzdFNzaENvbmZpZ0hvc3RzUmVxdWVzdBIVCg1zZXNzaW9uX3Rva2VuGAEgASgJEhoKEmRhZW1vbl9pbnN0YW5jZV9pZBgCIAEoCSIeCg1Tc2hDb25maWdIb3N0Eg0KBWFsaWFzGAEgASgJIn0KGkxpc3RTc2hDb25maWdIb3N0c1Jlc3BvbnNlEiMKB291dGNvbWUYASABKA4yEi5ob3N0LlByb2JlT3V0Y29tZRIWCg5mYWlsdXJlX3JlYXNvbhgCIAEoCRIiCgVob3N0cxgDIAMoCzITLmhvc3QuU3NoQ29uZmlnSG9zdCIuChVMaXN0S25vd25Ib3N0c1JlcXVlc3QSFQoNc2Vzc2lvbl90b2tlbhgBIAEoCSI9ChZMaXN0S25vd25Ib3N0c1Jlc3BvbnNlEiMKBWhvc3RzGAEgAygLMhQuaG9zdC5Lbm93bkhvc3RFbnRyeSJFCgtTc2hBZ2VudEtleRIQCghrZXlfdHlwZRgBIAEoCRITCgtmaW5nZXJwcmludBgCIAEoCRIPCgdjb21tZW50GAMgASgJIk0KGFN0cmVhbUhvc3RQcm9tcHRzUmVxdWVzdBIVCg1zZXNzaW9uX3Rva2VuGAEgASgJEhoKEmRhZW1vbl9pbnN0YW5jZV9pZBgCIAEoCSIvChZTdHJlYW1Ib3N0U3RhdHNSZXF1ZXN0EhUKDXNlc3Npb25fdG9rZW4YASABKAkq+QEKEUFkZEhvc3RLZXlPdXRjb21lEiQKIEFERF9IT1NUX0tFWV9PVVRDT01FX1VOU1BFQ0lGSUVEEAASHgoaQUREX0hPU1RfS0VZX09VVENPTUVfQURERUQQARIpCiVBRERfSE9TVF9LRVlfT1VUQ09NRV9XUk9OR19QQVNTUEhSQVNFEAISJwojQUREX0hPU1RfS0VZX09VVENPTUVfUFJPTVBUX0VYUElSRUQQAxIhCh1BRERfSE9TVF9LRVlfT1VUQ09NRV9OT19BR0VOVBAEEicKI0FERF9IT1NUX0tFWV9PVVRDT01FX0tFWV9VTlJFQURBQkxFEAUqrAEKDkhvc3RQcm9tcHRLaW5kEiAKHEhPU1RfUFJPTVBUX0tJTkRfVU5TUEVDSUZJRUQQABInCiNIT1NUX1BST01QVF9LSU5EX1NTSF9LRVlfUEFTU1BIUkFTRRABEiUKIUhPU1RfUFJPTVBUX0tJTkRfREVTS1RPUF9QQVNTV09SRBACEigKJEhPU1RfUFJPTVBUX0tJTkRfREVTS1RPUF9DUkVERU5USUFMUxADKqsBChJEZXNrdG9wQ2hhbm5lbEtpbmQSJAogREVTS1RPUF9DSEFOTkVMX0tJTkRfVU5TUEVDSUZJRUQQABIhCh1ERVNLVE9QX0NIQU5ORUxfS0lORF9FTkRQT0lOVBABEiQKIERFU0tUT1BfQ0hBTk5FTF9LSU5EX1gxMV9ESVNQTEFZEAISJgoiREVTS1RPUF9DSEFOTkVMX0tJTkRfSU9TX1NJTVVMQVRPUhADKmwKD0Rlcml2ZWRIb3N0S2luZBIhCh1ERVJJVkVEX0hPU1RfS0lORF9VTlNQRUNJRklFRBAAEhkKFURFUklWRURfSE9TVF9LSU5EX1NTSBABEhsKF0RFUklWRURfSE9TVF9LSU5EX0NPREVSEAIqfAoMUHJvYmVPdXRjb21lEh0KGVBST0JFX09VVENPTUVfVU5TUEVDSUZJRUQQABIUChBQUk9CRV9PVVRDT01FX09LEAESGAoUUFJPQkVfT1VUQ09NRV9GQUlMRUQQAhIdChlQUk9CRV9PVVRDT01FX1VOU1VQUE9SVEVEEAMymAcKC0hvc3RTZXJ2aWNlEloKE0xpc3RFbGlnaWJsZURhZW1vbnMSIC5ob3N0Lkxpc3RFbGlnaWJsZURhZW1vbnNSZXF1ZXN0GiEuaG9zdC5MaXN0RWxpZ2libGVEYWVtb25zUmVzcG9uc2USSwoOTGlzdEtub3duSG9zdHMSGy5ob3N0Lkxpc3RLbm93bkhvc3RzUmVxdWVzdBocLmhvc3QuTGlzdEtub3duSG9zdHNSZXNwb25zZRJLCg5HZXRIb3N0VG9vbGluZxIbLmhvc3QuR2V0SG9zdFRvb2xpbmdSZXF1ZXN0GhwuaG9zdC5HZXRIb3N0VG9vbGluZ1Jlc3BvbnNlEkwKEVN0cmVhbUhvc3RQcm9tcHRzEh4uaG9zdC5TdHJlYW1Ib3N0UHJvbXB0c1JlcXVlc3QaFS5ob3N0Lkhvc3RQcm9tcHRFdmVudDABElEKEEFuc3dlckhvc3RQcm9tcHQSHS5ob3N0LkFuc3dlckhvc3RQcm9tcHRSZXF1ZXN0Gh4uaG9zdC5BbnN3ZXJIb3N0UHJvbXB0UmVzcG9uc2USPwoKQWRkSG9zdEtleRIXLmhvc3QuQWRkSG9zdEtleVJlcXVlc3QaGC5ob3N0LkFkZEhvc3RLZXlSZXNwb25zZRJgChVMaXN0SG9zdEtleUNhbmRpZGF0ZXMSIi5ob3N0Lkxpc3RIb3N0S2V5Q2FuZGlkYXRlc1JlcXVlc3QaIy5ob3N0Lkxpc3RIb3N0S2V5Q2FuZGlkYXRlc1Jlc3BvbnNlElcKEkxpc3RTc2hDb25maWdIb3N0cxIfLmhvc3QuTGlzdFNzaENvbmZpZ0hvc3RzUmVxdWVzdBogLmhvc3QuTGlzdFNzaENvbmZpZ0hvc3RzUmVzcG9uc2USWgoTTGlzdENvZGVyV29ya3NwYWNlcxIgLmhvc3QuTGlzdENvZGVyV29ya3NwYWNlc1JlcXVlc3QaIS5ob3N0Lkxpc3RDb2RlcldvcmtzcGFjZXNSZXNwb25zZRJRChBMaXN0RGVyaXZlZEhvc3RzEh0uaG9zdC5MaXN0RGVyaXZlZEhvc3RzUmVxdWVzdBoeLmhvc3QuTGlzdERlcml2ZWRIb3N0c1Jlc3BvbnNlEkcKD1N0cmVhbUhvc3RTdGF0cxIcLmhvc3QuU3RyZWFtSG9zdFN0YXRzUmVxdWVzdBoULmhvc3QuSG9zdFN0YXRzRXZlbnQwAWIGcHJvdG8z", [file_session]);
+  fileDesc("Cgpob3N0LnByb3RvEgRob3N0IlcKEUFkZEhvc3RLZXlSZXF1ZXN0EhUKDXNlc3Npb25fdG9rZW4YASABKAkSGgoSZGFlbW9uX2luc3RhbmNlX2lkGAIgASgJEg8KB3N1YmplY3QYAyABKAkiegoSQWRkSG9zdEtleVJlc3BvbnNlEg0KBWFkZGVkGAEgASgIEigKB291dGNvbWUYAiABKA4yFy5ob3N0LkFkZEhvc3RLZXlPdXRjb21lEhMKC2ZpbmdlcnByaW50GAMgASgJEhYKDmZhaWx1cmVfcmVhc29uGAQgASgJInkKF0Fuc3dlckhvc3RQcm9tcHRSZXF1ZXN0EhUKDXNlc3Npb25fdG9rZW4YASABKAkSGgoSZGFlbW9uX2luc3RhbmNlX2lkGAIgASgJEhEKCXByb21wdF9pZBgDIAEoCRIYChBlbmNyeXB0ZWRfYW5zd2VyGAQgASgMIkYKGEFuc3dlckhvc3RQcm9tcHRSZXNwb25zZRIQCghhY2NlcHRlZBgBIAEoCBIYChByZWplY3Rpb25fcmVhc29uGAIgASgJIk4KDkNvZGVyV29ya3NwYWNlEg0KBW93bmVyGAEgASgJEgwKBG5hbWUYAiABKAkSDgoGc3RhdHVzGAMgASgJEg8KB3J1bm5pbmcYBCABKAgiSwoTRWxpZ2libGVEYWVtb25FbnRyeRITCgtpbnN0YW5jZV9pZBgBIAEoCRINCgVsYWJlbBgCIAEoCRIQCghpc19sb2NhbBgDIAEoCCJjChVHZXRIb3N0VG9vbGluZ1JlcXVlc3QSFQoNc2Vzc2lvbl90b2tlbhgBIAEoCRIaChJkYWVtb25faW5zdGFuY2VfaWQYAiABKAkSFwoPZ2l0aHViX2hvc3RuYW1lGAMgASgJIoACChZHZXRIb3N0VG9vbGluZ1Jlc3BvbnNlEhoKEmRhZW1vbl9pbnN0YW5jZV9pZBgBIAEoCRIiCgNnaXQYAiABKAsyFS5ob3N0Lkhvc3RHaXRJZGVudGl0eRInCgpnaXRodWJfY2xpGAMgASgLMhMuaG9zdC5Ib3N0R2l0aHViQ2xpEiUKCXNzaF9hZ2VudBgEIAEoCzISLmhvc3QuSG9zdFNzaEFnZW50Ei8KDnJlbW90ZV9kZXNrdG9wGAUgAygLMhcuaG9zdC5Ib3N0UmVtb3RlRGVza3RvcBIlCgljb2Rlcl9jbGkYBiABKAsyEi5ob3N0Lkhvc3RDb2RlckNsaSIyCgxIb3N0Q29kZXJDbGkSEQoJaW5zdGFsbGVkGAEgASgIEg8KB3ZlcnNpb24YAiABKAkiPwoMSG9zdENwdVN0YXRzEhgKEHBlcl9jb3JlX3BlcmNlbnQYASADKAISFQoNbG9naWNhbF9jb3JlcxgCIAEoDSJSCg1Ib3N0RGlza1N0YXRzEhcKD2F2YWlsYWJsZV9ieXRlcxgBIAEoBBITCgt0b3RhbF9ieXRlcxgCIAEoBBITCgtwcm9qZWN0X2RpchgDIAEoCSKJAQoPSG9zdEdpdElkZW50aXR5EiMKB291dGNvbWUYASABKA4yEi5ob3N0LlByb2JlT3V0Y29tZRISCgpjb25maWd1cmVkGAIgASgIEhEKCXVzZXJfbmFtZRgDIAEoCRISCgp1c2VyX2VtYWlsGAQgASgJEhYKDmZhaWx1cmVfcmVhc29uGAUgASgJIoUBCg1Ib3N0R2l0aHViQ2xpEiMKB291dGNvbWUYASABKA4yEi5ob3N0LlByb2JlT3V0Y29tZRIRCglpbnN0YWxsZWQYAiABKAgSFQoNYXV0aGVudGljYXRlZBgDIAEoCBINCgVsb2dpbhgEIAEoCRIWCg5mYWlsdXJlX3JlYXNvbhgFIAEoCSJHChBIb3N0S2V5Q2FuZGlkYXRlEgwKBHBhdGgYASABKAkSEAoIa2V5X3R5cGUYAiABKAkSEwoLZmluZ2VycHJpbnQYAyABKAkiUgoNSG9zdExvYWRTdGF0cxISCgpvbmVfbWludXRlGAEgASgBEhQKDGZpdmVfbWludXRlcxgCIAEoARIXCg9maWZ0ZWVuX21pbnV0ZXMYAyABKAEiPwoPSG9zdE1lbW9yeVN0YXRzEhcKD2F2YWlsYWJsZV9ieXRlcxgBIAEoBBITCgt0b3RhbF9ieXRlcxgCIAEoBCLtAQoPSG9zdFByb21wdEV2ZW50EhEKCXByb21wdF9pZBgBIAEoCRIaChJkYWVtb25faW5zdGFuY2VfaWQYAiABKAkSIgoEa2luZBgDIAEoDjIULmhvc3QuSG9zdFByb21wdEtpbmQSDwoHc3ViamVjdBgEIAEoCRIXCg9ob3N0X3B1YmxpY19rZXkYBSABKAwSIwobaG9zdF9wdWJsaWNfa2V5X2ZpbmdlcnByaW50GAYgASgJEhoKEmV4cGlyZXNfYXRfdW5peF9tcxgHIAEoAxIcChRvZmZlcmVkX2F1dGhfbWV0aG9kcxgIIAMoBSKOAgoRSG9zdFJlbW90ZURlc2t0b3ASIwoHb3V0Y29tZRgBIAEoDjISLmhvc3QuUHJvYmVPdXRjb21lEhAKCHByb3RvY29sGAIgASgFEhIKCmNhbl9icmlkZ2UYAyABKAgSGQoRZGVza3RvcF9yZWFjaGFibGUYBCABKAgSDAoEcG9ydBgFIAEoDRIWCg5mYWlsdXJlX3JlYXNvbhgGIAEoCRISCgpjaGFubmVsX2lkGAcgASgJEiYKBGtpbmQYCCABKA4yGC5ob3N0LkRlc2t0b3BDaGFubmVsS2luZBIPCgdkaXNwbGF5GAkgASgNEg0KBWxhYmVsGAogASgJEhEKCWRldmljZV9pZBgLIAEoCSJ/CgxIb3N0U3NoQWdlbnQSIwoHb3V0Y29tZRgBIAEoDjISLmhvc3QuUHJvYmVPdXRjb21lEhEKCXJlYWNoYWJsZRgCIAEoCBIfCgRrZXlzGAMgAygLMhEuaG9zdC5Tc2hBZ2VudEtleRIWCg5mYWlsdXJlX3JlYXNvbhgEIAEoCSKeAQoOSG9zdFN0YXRzRXZlbnQSHwoDY3B1GAEgASgLMhIuaG9zdC5Ib3N0Q3B1U3RhdHMSIQoEZGlzaxgCIAEoCzITLmhvc3QuSG9zdERpc2tTdGF0cxIlCgZtZW1vcnkYAyABKAsyFS5ob3N0Lkhvc3RNZW1vcnlTdGF0cxIhCgRsb2FkGAQgASgLMhMuaG9zdC5Ib3N0TG9hZFN0YXRzIuEBCg5Lbm93bkhvc3RFbnRyeRITCgtpbnN0YW5jZV9pZBgBIAEoCRINCgVsYWJlbBgCIAEoCRIOCgZvbmxpbmUYAyABKAgSGgoSZmlyc3Rfc2Vlbl91bml4X21zGAQgASgDEhkKEWxhc3Rfc2Vlbl91bml4X21zGAUgASgDEhcKD3JlcG9zX2Jhc2VfcGF0aBgGIAEoCRIcChRtYXhfYXR0YWNobWVudF9ieXRlcxgHIAEoBBIQCghpc19sb2NhbBgIIAEoCBIbChNyb3V0aW5nX2luc3RhbmNlX2lkGAkgASgJImMKGkxpc3RDb2RlcldvcmtzcGFjZXNSZXF1ZXN0EhUKDXNlc3Npb25fdG9rZW4YASABKAkSGgoSZGFlbW9uX2luc3RhbmNlX2lkGAIgASgJEhIKCmFjY291bnRfaWQYAyABKAkihAEKG0xpc3RDb2RlcldvcmtzcGFjZXNSZXNwb25zZRIjCgdvdXRjb21lGAEgASgOMhIuaG9zdC5Qcm9iZU91dGNvbWUSFgoOZmFpbHVyZV9yZWFzb24YAiABKAkSKAoKd29ya3NwYWNlcxgDIAMoCzIULmhvc3QuQ29kZXJXb3Jrc3BhY2UiugEKC0Rlcml2ZWRIb3N0EgoKAmlkGAEgASgJEg0KBWxhYmVsGAIgASgJEiMKBGtpbmQYAyABKA4yFS5ob3N0LkRlcml2ZWRIb3N0S2luZBIaChJwYXJlbnRfaW5zdGFuY2VfaWQYBCABKAkSJgoGdGFyZ2V0GAUgASgLMhYuc2Vzc2lvbi5TZXNzaW9uVGFyZ2V0Eg4KBnVzYWJsZRgGIAEoCBIXCg91bnVzYWJsZV9yZWFzb24YByABKAkiTAoXTGlzdERlcml2ZWRIb3N0c1JlcXVlc3QSFQoNc2Vzc2lvbl90b2tlbhgBIAEoCRIaChJkYWVtb25faW5zdGFuY2VfaWQYAiABKAkieQoYTGlzdERlcml2ZWRIb3N0c1Jlc3BvbnNlEiMKB291dGNvbWUYASABKA4yEi5ob3N0LlByb2JlT3V0Y29tZRIWCg5mYWlsdXJlX3JlYXNvbhgCIAEoCRIgCgVob3N0cxgDIAMoCzIRLmhvc3QuRGVyaXZlZEhvc3QiMwoaTGlzdEVsaWdpYmxlRGFlbW9uc1JlcXVlc3QSFQoNc2Vzc2lvbl90b2tlbhgBIAEoCSJJChtMaXN0RWxpZ2libGVEYWVtb25zUmVzcG9uc2USKgoHZGFlbW9ucxgBIAMoCzIZLmhvc3QuRWxpZ2libGVEYWVtb25FbnRyeSJRChxMaXN0SG9zdEtleUNhbmRpZGF0ZXNSZXF1ZXN0EhUKDXNlc3Npb25fdG9rZW4YASABKAkSGgoSZGFlbW9uX2luc3RhbmNlX2lkGAIgASgJIksKHUxpc3RIb3N0S2V5Q2FuZGlkYXRlc1Jlc3BvbnNlEioKCmNhbmRpZGF0ZXMYASADKAsyFi5ob3N0Lkhvc3RLZXlDYW5kaWRhdGUiTgoZTGlzdFNzaENvbmZpZ0hvc3RzUmVxdWVzdBIVCg1zZXNzaW9uX3Rva2VuGAEgASgJEhoKEmRhZW1vbl9pbnN0YW5jZV9pZBgCIAEoCSIeCg1Tc2hDb25maWdIb3N0Eg0KBWFsaWFzGAEgASgJIn0KGkxpc3RTc2hDb25maWdIb3N0c1Jlc3BvbnNlEiMKB291dGNvbWUYASABKA4yEi5ob3N0LlByb2JlT3V0Y29tZRIWCg5mYWlsdXJlX3JlYXNvbhgCIAEoCRIiCgVob3N0cxgDIAMoCzITLmhvc3QuU3NoQ29uZmlnSG9zdCIuChVMaXN0S25vd25Ib3N0c1JlcXVlc3QSFQoNc2Vzc2lvbl90b2tlbhgBIAEoCSI9ChZMaXN0S25vd25Ib3N0c1Jlc3BvbnNlEiMKBWhvc3RzGAEgAygLMhQuaG9zdC5Lbm93bkhvc3RFbnRyeSJFCgtTc2hBZ2VudEtleRIQCghrZXlfdHlwZRgBIAEoCRITCgtmaW5nZXJwcmludBgCIAEoCRIPCgdjb21tZW50GAMgASgJIk0KGFN0cmVhbUhvc3RQcm9tcHRzUmVxdWVzdBIVCg1zZXNzaW9uX3Rva2VuGAEgASgJEhoKEmRhZW1vbl9pbnN0YW5jZV9pZBgCIAEoCSIvChZTdHJlYW1Ib3N0U3RhdHNSZXF1ZXN0EhUKDXNlc3Npb25fdG9rZW4YASABKAkigAEKGUhvc3RMaWZlY3ljbGVDYXBhYmlsaXRpZXMSDQoFc3RhcnQYASABKAgSDAoEc3RvcBgCIAEoCBIUCgxzZXRfc2h1dGRvd24YAyABKAgSFwoPZXh0ZW5kX3NodXRkb3duGAQgASgIEhcKD2NhbmNlbF9zaHV0ZG93bhgFIAEoCCLrAQoSSG9zdExpZmVjeWNsZVN0YXRlEg8KB2hvc3RfaWQYASABKAkSIwoFcG93ZXIYAiABKA4yFC5ob3N0Lkhvc3RQb3dlclN0YXRlEhQKDHBvd2VyX2RldGFpbBgDIAEoCRIgChNzaHV0ZG93bl9hdF91bml4X21zGAQgASgESACIAQESNQoMY2FwYWJpbGl0aWVzGAUgASgLMh8uaG9zdC5Ib3N0TGlmZWN5Y2xlQ2FwYWJpbGl0aWVzEhgKEG9ic2VydmVkX3VuaXhfbXMYBiABKARCFgoUX3NodXRkb3duX2F0X3VuaXhfbXMiQQoXR2V0SG9zdExpZmVjeWNsZVJlcXVlc3QSFQoNc2Vzc2lvbl90b2tlbhgBIAEoCRIPCgdob3N0X2lkGAIgASgJIkMKGEdldEhvc3RMaWZlY3ljbGVSZXNwb25zZRInCgVzdGF0ZRgBIAEoCzIYLmhvc3QuSG9zdExpZmVjeWNsZVN0YXRlImEKFkhvc3RMaWZlY3ljbGVPcFJlcXVlc3QSFQoNc2Vzc2lvbl90b2tlbhgBIAEoCRIPCgdob3N0X2lkGAIgASgJEh8KF3JlcXVlc3RlZF9ieV9zZXNzaW9uX2lkGAMgASgJInQKF0hvc3RMaWZlY3ljbGVPcFJlc3BvbnNlEg8KB3Rhc2tfaWQYASABKAkSHwoXdGFza19kYWVtb25faW5zdGFuY2VfaWQYAiABKAkSJwoFc3RhdGUYAyABKAsyGC5ob3N0Lkhvc3RMaWZlY3ljbGVTdGF0ZSJaCghIb3N0RGlzaxISCgpmcmVlX2J5dGVzGAEgASgEEhMKC3RvdGFsX2J5dGVzGAIgASgEEgsKA2xvdxgDIAEoCBIYChBvYnNlcnZlZF91bml4X21zGAQgASgEIksKDlJ1bm5pbmdUYXNrUmVmEg8KB3Rhc2tfaWQYASABKAkSGgoSZGFlbW9uX2luc3RhbmNlX2lkGAIgASgJEgwKBGtpbmQYAyABKAkiuwIKClJvc3Rlckhvc3QSDwoHaG9zdF9pZBgBIAEoCRINCgVsYWJlbBgCIAEoCRInCgRraW5kGAMgASgOMhkuaG9zdC5Sb3N0ZXJIb3N0S2luZFByb3RvEg4KBm1hbnVhbBgEIAEoCBIXCg92aWFfc2Vzc2lvbl9pZHMYBSADKAkSFQoNYWRkZWRfdW5peF9tcxgGIAEoBBIRCglyZWFjaGFibGUYByABKAgSGgoSdW5yZWFjaGFibGVfcmVhc29uGAggASgJEisKCWxpZmVjeWNsZRgJIAEoCzIYLmhvc3QuSG9zdExpZmVjeWNsZVN0YXRlEioKDHJ1bm5pbmdfdGFzaxgKIAEoCzIULmhvc3QuUnVubmluZ1Rhc2tSZWYSHAoEZGlzaxgLIAEoCzIOLmhvc3QuSG9zdERpc2siXgoVTGlzdEhvc3RSb3N0ZXJSZXF1ZXN0EhUKDXNlc3Npb25fdG9rZW4YASABKAkSEgoKc2Vzc2lvbl9pZBgCIAEoCRIaChJkYWVtb25faW5zdGFuY2VfaWQYAyABKAkiOQoWTGlzdEhvc3RSb3N0ZXJSZXNwb25zZRIfCgVob3N0cxgBIAMoCzIQLmhvc3QuUm9zdGVySG9zdCJfChZXYXRjaEhvc3RSb3N0ZXJSZXF1ZXN0EhUKDXNlc3Npb25fdG9rZW4YASABKAkSEgoKc2Vzc2lvbl9pZBgCIAEoCRIaChJkYWVtb25faW5zdGFuY2VfaWQYAyABKAkiMgoPSG9zdFJvc3RlckV2ZW50Eh8KBWhvc3RzGAEgAygLMhAuaG9zdC5Sb3N0ZXJIb3N0Im4KFEFkZFJvc3Rlckhvc3RSZXF1ZXN0EhUKDXNlc3Npb25fdG9rZW4YASABKAkSEgoKc2Vzc2lvbl9pZBgCIAEoCRIPCgdob3N0X2lkGAMgASgJEhoKEmRhZW1vbl9pbnN0YW5jZV9pZBgEIAEoCSI3ChVBZGRSb3N0ZXJIb3N0UmVzcG9uc2USHgoEaG9zdBgBIAEoCzIQLmhvc3QuUm9zdGVySG9zdCJxChdSZW1vdmVSb3N0ZXJIb3N0UmVxdWVzdBIVCg1zZXNzaW9uX3Rva2VuGAEgASgJEhIKCnNlc3Npb25faWQYAiABKAkSDwoHaG9zdF9pZBgDIAEoCRIaChJkYWVtb25faW5zdGFuY2VfaWQYBCABKAkiKwoYUmVtb3ZlUm9zdGVySG9zdFJlc3BvbnNlEg8KB3JlbW92ZWQYASABKAgiRwoSR2V0SG9zdERpc2tSZXF1ZXN0EhUKDXNlc3Npb25fdG9rZW4YASABKAkSGgoSZGFlbW9uX2luc3RhbmNlX2lkGAIgASgJIjMKE0dldEhvc3REaXNrUmVzcG9uc2USHAoEZGlzaxgBIAEoCzIOLmhvc3QuSG9zdERpc2sq+QEKEUFkZEhvc3RLZXlPdXRjb21lEiQKIEFERF9IT1NUX0tFWV9PVVRDT01FX1VOU1BFQ0lGSUVEEAASHgoaQUREX0hPU1RfS0VZX09VVENPTUVfQURERUQQARIpCiVBRERfSE9TVF9LRVlfT1VUQ09NRV9XUk9OR19QQVNTUEhSQVNFEAISJwojQUREX0hPU1RfS0VZX09VVENPTUVfUFJPTVBUX0VYUElSRUQQAxIhCh1BRERfSE9TVF9LRVlfT1VUQ09NRV9OT19BR0VOVBAEEicKI0FERF9IT1NUX0tFWV9PVVRDT01FX0tFWV9VTlJFQURBQkxFEAUqrAEKDkhvc3RQcm9tcHRLaW5kEiAKHEhPU1RfUFJPTVBUX0tJTkRfVU5TUEVDSUZJRUQQABInCiNIT1NUX1BST01QVF9LSU5EX1NTSF9LRVlfUEFTU1BIUkFTRRABEiUKIUhPU1RfUFJPTVBUX0tJTkRfREVTS1RPUF9QQVNTV09SRBACEigKJEhPU1RfUFJPTVBUX0tJTkRfREVTS1RPUF9DUkVERU5USUFMUxADKqsBChJEZXNrdG9wQ2hhbm5lbEtpbmQSJAogREVTS1RPUF9DSEFOTkVMX0tJTkRfVU5TUEVDSUZJRUQQABIhCh1ERVNLVE9QX0NIQU5ORUxfS0lORF9FTkRQT0lOVBABEiQKIERFU0tUT1BfQ0hBTk5FTF9LSU5EX1gxMV9ESVNQTEFZEAISJgoiREVTS1RPUF9DSEFOTkVMX0tJTkRfSU9TX1NJTVVMQVRPUhADKmwKD0Rlcml2ZWRIb3N0S2luZBIhCh1ERVJJVkVEX0hPU1RfS0lORF9VTlNQRUNJRklFRBAAEhkKFURFUklWRURfSE9TVF9LSU5EX1NTSBABEhsKF0RFUklWRURfSE9TVF9LSU5EX0NPREVSEAIqfAoMUHJvYmVPdXRjb21lEh0KGVBST0JFX09VVENPTUVfVU5TUEVDSUZJRUQQABIUChBQUk9CRV9PVVRDT01FX09LEAESGAoUUFJPQkVfT1VUQ09NRV9GQUlMRUQQAhIdChlQUk9CRV9PVVRDT01FX1VOU1VQUE9SVEVEEAMqoQEKDkhvc3RQb3dlclN0YXRlEhYKEkhPU1RfUE9XRVJfVU5LTk9XThAAEhYKEkhPU1RfUE9XRVJfUlVOTklORxABEhYKEkhPU1RfUE9XRVJfU1RPUFBFRBACEhcKE0hPU1RfUE9XRVJfU1RBUlRJTkcQAxIXChNIT1NUX1BPV0VSX1NUT1BQSU5HEAQSFQoRSE9TVF9QT1dFUl9GQUlMRUQQBSqjAQoTUm9zdGVySG9zdEtpbmRQcm90bxIgChxST1NURVJfSE9TVF9LSU5EX1VOU1BFQ0lGSUVEEAASGwoXUk9TVEVSX0hPU1RfS0lORF9EQUVNT04QARIYChRST1NURVJfSE9TVF9LSU5EX1NTSBACEhoKFlJPU1RFUl9IT1NUX0tJTkRfQ09ERVIQAxIXChNST1NURVJfSE9TVF9LSU5EX1ZNEAQy9gsKC0hvc3RTZXJ2aWNlEloKE0xpc3RFbGlnaWJsZURhZW1vbnMSIC5ob3N0Lkxpc3RFbGlnaWJsZURhZW1vbnNSZXF1ZXN0GiEuaG9zdC5MaXN0RWxpZ2libGVEYWVtb25zUmVzcG9uc2USSwoOTGlzdEtub3duSG9zdHMSGy5ob3N0Lkxpc3RLbm93bkhvc3RzUmVxdWVzdBocLmhvc3QuTGlzdEtub3duSG9zdHNSZXNwb25zZRJLCg5HZXRIb3N0VG9vbGluZxIbLmhvc3QuR2V0SG9zdFRvb2xpbmdSZXF1ZXN0GhwuaG9zdC5HZXRIb3N0VG9vbGluZ1Jlc3BvbnNlEkwKEVN0cmVhbUhvc3RQcm9tcHRzEh4uaG9zdC5TdHJlYW1Ib3N0UHJvbXB0c1JlcXVlc3QaFS5ob3N0Lkhvc3RQcm9tcHRFdmVudDABElEKEEFuc3dlckhvc3RQcm9tcHQSHS5ob3N0LkFuc3dlckhvc3RQcm9tcHRSZXF1ZXN0Gh4uaG9zdC5BbnN3ZXJIb3N0UHJvbXB0UmVzcG9uc2USPwoKQWRkSG9zdEtleRIXLmhvc3QuQWRkSG9zdEtleVJlcXVlc3QaGC5ob3N0LkFkZEhvc3RLZXlSZXNwb25zZRJgChVMaXN0SG9zdEtleUNhbmRpZGF0ZXMSIi5ob3N0Lkxpc3RIb3N0S2V5Q2FuZGlkYXRlc1JlcXVlc3QaIy5ob3N0Lkxpc3RIb3N0S2V5Q2FuZGlkYXRlc1Jlc3BvbnNlElcKEkxpc3RTc2hDb25maWdIb3N0cxIfLmhvc3QuTGlzdFNzaENvbmZpZ0hvc3RzUmVxdWVzdBogLmhvc3QuTGlzdFNzaENvbmZpZ0hvc3RzUmVzcG9uc2USWgoTTGlzdENvZGVyV29ya3NwYWNlcxIgLmhvc3QuTGlzdENvZGVyV29ya3NwYWNlc1JlcXVlc3QaIS5ob3N0Lkxpc3RDb2RlcldvcmtzcGFjZXNSZXNwb25zZRJRChBMaXN0RGVyaXZlZEhvc3RzEh0uaG9zdC5MaXN0RGVyaXZlZEhvc3RzUmVxdWVzdBoeLmhvc3QuTGlzdERlcml2ZWRIb3N0c1Jlc3BvbnNlEkcKD1N0cmVhbUhvc3RTdGF0cxIcLmhvc3QuU3RyZWFtSG9zdFN0YXRzUmVxdWVzdBoULmhvc3QuSG9zdFN0YXRzRXZlbnQwARJRChBHZXRIb3N0TGlmZWN5Y2xlEh0uaG9zdC5HZXRIb3N0TGlmZWN5Y2xlUmVxdWVzdBoeLmhvc3QuR2V0SG9zdExpZmVjeWNsZVJlc3BvbnNlEkgKCVN0YXJ0SG9zdBIcLmhvc3QuSG9zdExpZmVjeWNsZU9wUmVxdWVzdBodLmhvc3QuSG9zdExpZmVjeWNsZU9wUmVzcG9uc2USRwoIU3RvcEhvc3QSHC5ob3N0Lkhvc3RMaWZlY3ljbGVPcFJlcXVlc3QaHS5ob3N0Lkhvc3RMaWZlY3ljbGVPcFJlc3BvbnNlEksKDkxpc3RIb3N0Um9zdGVyEhsuaG9zdC5MaXN0SG9zdFJvc3RlclJlcXVlc3QaHC5ob3N0Lkxpc3RIb3N0Um9zdGVyUmVzcG9uc2USSAoPV2F0Y2hIb3N0Um9zdGVyEhwuaG9zdC5XYXRjaEhvc3RSb3N0ZXJSZXF1ZXN0GhUuaG9zdC5Ib3N0Um9zdGVyRXZlbnQwARJICg1BZGRSb3N0ZXJIb3N0EhouaG9zdC5BZGRSb3N0ZXJIb3N0UmVxdWVzdBobLmhvc3QuQWRkUm9zdGVySG9zdFJlc3BvbnNlElEKEFJlbW92ZVJvc3Rlckhvc3QSHS5ob3N0LlJlbW92ZVJvc3Rlckhvc3RSZXF1ZXN0Gh4uaG9zdC5SZW1vdmVSb3N0ZXJIb3N0UmVzcG9uc2USQgoLR2V0SG9zdERpc2sSGC5ob3N0LkdldEhvc3REaXNrUmVxdWVzdBoZLmhvc3QuR2V0SG9zdERpc2tSZXNwb25zZWIGcHJvdG8z", [file_session]);
 
 /**
  * @generated from message host.AddHostKeyRequest
@@ -1377,6 +1377,556 @@ export const StreamHostStatsRequestSchema: GenMessage<StreamHostStatsRequest> = 
   messageDesc(file_host, 37);
 
 /**
+ * Which lifecycle operations a host supports. A daemon host and an SSH host support none; a Coder
+ * workspace supports start and stop (and the scheduled-shutdown operations from #host-roster 7/10).
+ *
+ * @generated from message host.HostLifecycleCapabilities
+ */
+export type HostLifecycleCapabilities = Message<"host.HostLifecycleCapabilities"> & {
+  /**
+   * @generated from field: bool start = 1;
+   */
+  start: boolean;
+
+  /**
+   * @generated from field: bool stop = 2;
+   */
+  stop: boolean;
+
+  /**
+   * @generated from field: bool set_shutdown = 3;
+   */
+  setShutdown: boolean;
+
+  /**
+   * @generated from field: bool extend_shutdown = 4;
+   */
+  extendShutdown: boolean;
+
+  /**
+   * @generated from field: bool cancel_shutdown = 5;
+   */
+  cancelShutdown: boolean;
+};
+
+/**
+ * Describes the message host.HostLifecycleCapabilities.
+ * Use `create(HostLifecycleCapabilitiesSchema)` to create a new message.
+ */
+export const HostLifecycleCapabilitiesSchema: GenMessage<HostLifecycleCapabilities> = /*@__PURE__*/
+  messageDesc(file_host, 38);
+
+/**
+ * @generated from message host.HostLifecycleState
+ */
+export type HostLifecycleState = Message<"host.HostLifecycleState"> & {
+  /**
+   * @generated from field: string host_id = 1;
+   */
+  hostId: string;
+
+  /**
+   * @generated from field: host.HostPowerState power = 2;
+   */
+  power: HostPowerState;
+
+  /**
+   * The provider's own word for a FAILED / UNKNOWN state (e.g. Coder's build status).
+   *
+   * @generated from field: string power_detail = 3;
+   */
+  powerDetail: string;
+
+  /**
+   * When the host is scheduled to shut down; absent when it is not.
+   *
+   * @generated from field: optional uint64 shutdown_at_unix_ms = 4;
+   */
+  shutdownAtUnixMs?: bigint;
+
+  /**
+   * @generated from field: host.HostLifecycleCapabilities capabilities = 5;
+   */
+  capabilities?: HostLifecycleCapabilities;
+
+  /**
+   * @generated from field: uint64 observed_unix_ms = 6;
+   */
+  observedUnixMs: bigint;
+};
+
+/**
+ * Describes the message host.HostLifecycleState.
+ * Use `create(HostLifecycleStateSchema)` to create a new message.
+ */
+export const HostLifecycleStateSchema: GenMessage<HostLifecycleState> = /*@__PURE__*/
+  messageDesc(file_host, 39);
+
+/**
+ * @generated from message host.GetHostLifecycleRequest
+ */
+export type GetHostLifecycleRequest = Message<"host.GetHostLifecycleRequest"> & {
+  /**
+   * @generated from field: string session_token = 1;
+   */
+  sessionToken: string;
+
+  /**
+   * @generated from field: string host_id = 2;
+   */
+  hostId: string;
+};
+
+/**
+ * Describes the message host.GetHostLifecycleRequest.
+ * Use `create(GetHostLifecycleRequestSchema)` to create a new message.
+ */
+export const GetHostLifecycleRequestSchema: GenMessage<GetHostLifecycleRequest> = /*@__PURE__*/
+  messageDesc(file_host, 40);
+
+/**
+ * @generated from message host.GetHostLifecycleResponse
+ */
+export type GetHostLifecycleResponse = Message<"host.GetHostLifecycleResponse"> & {
+  /**
+   * @generated from field: host.HostLifecycleState state = 1;
+   */
+  state?: HostLifecycleState;
+};
+
+/**
+ * Describes the message host.GetHostLifecycleResponse.
+ * Use `create(GetHostLifecycleResponseSchema)` to create a new message.
+ */
+export const GetHostLifecycleResponseSchema: GenMessage<GetHostLifecycleResponse> = /*@__PURE__*/
+  messageDesc(file_host, 41);
+
+/**
+ * @generated from message host.HostLifecycleOpRequest
+ */
+export type HostLifecycleOpRequest = Message<"host.HostLifecycleOpRequest"> & {
+  /**
+   * @generated from field: string session_token = 1;
+   */
+  sessionToken: string;
+
+  /**
+   * @generated from field: string host_id = 2;
+   */
+  hostId: string;
+
+  /**
+   * The session the start/stop task is recorded for (its `session_id`); empty for the operator.
+   *
+   * @generated from field: string requested_by_session_id = 3;
+   */
+  requestedBySessionId: string;
+};
+
+/**
+ * Describes the message host.HostLifecycleOpRequest.
+ * Use `create(HostLifecycleOpRequestSchema)` to create a new message.
+ */
+export const HostLifecycleOpRequestSchema: GenMessage<HostLifecycleOpRequest> = /*@__PURE__*/
+  messageDesc(file_host, 42);
+
+/**
+ * @generated from message host.HostLifecycleOpResponse
+ */
+export type HostLifecycleOpResponse = Message<"host.HostLifecycleOpResponse"> & {
+  /**
+   * @generated from field: string task_id = 1;
+   */
+  taskId: string;
+
+  /**
+   * The daemon whose TaskService holds the task.
+   *
+   * @generated from field: string task_daemon_instance_id = 2;
+   */
+  taskDaemonInstanceId: string;
+
+  /**
+   * The host's state right after the operation was started.
+   *
+   * @generated from field: host.HostLifecycleState state = 3;
+   */
+  state?: HostLifecycleState;
+};
+
+/**
+ * Describes the message host.HostLifecycleOpResponse.
+ * Use `create(HostLifecycleOpResponseSchema)` to create a new message.
+ */
+export const HostLifecycleOpResponseSchema: GenMessage<HostLifecycleOpResponse> = /*@__PURE__*/
+  messageDesc(file_host, 43);
+
+/**
+ * @generated from message host.HostDisk
+ */
+export type HostDisk = Message<"host.HostDisk"> & {
+  /**
+   * @generated from field: uint64 free_bytes = 1;
+   */
+  freeBytes: bigint;
+
+  /**
+   * @generated from field: uint64 total_bytes = 2;
+   */
+  totalBytes: bigint;
+
+  /**
+   * Below the low-free-space threshold (25 GiB).
+   *
+   * @generated from field: bool low = 3;
+   */
+  low: boolean;
+
+  /**
+   * When it was measured; a stopped host keeps its last value.
+   *
+   * @generated from field: uint64 observed_unix_ms = 4;
+   */
+  observedUnixMs: bigint;
+};
+
+/**
+ * Describes the message host.HostDisk.
+ * Use `create(HostDiskSchema)` to create a new message.
+ */
+export const HostDiskSchema: GenMessage<HostDisk> = /*@__PURE__*/
+  messageDesc(file_host, 44);
+
+/**
+ * A running lifecycle task of a host: read it with TaskService on `daemon_instance_id`.
+ *
+ * @generated from message host.RunningTaskRef
+ */
+export type RunningTaskRef = Message<"host.RunningTaskRef"> & {
+  /**
+   * @generated from field: string task_id = 1;
+   */
+  taskId: string;
+
+  /**
+   * @generated from field: string daemon_instance_id = 2;
+   */
+  daemonInstanceId: string;
+
+  /**
+   * @generated from field: string kind = 3;
+   */
+  kind: string;
+};
+
+/**
+ * Describes the message host.RunningTaskRef.
+ * Use `create(RunningTaskRefSchema)` to create a new message.
+ */
+export const RunningTaskRefSchema: GenMessage<RunningTaskRef> = /*@__PURE__*/
+  messageDesc(file_host, 45);
+
+/**
+ * @generated from message host.RosterHost
+ */
+export type RosterHost = Message<"host.RosterHost"> & {
+  /**
+   * @generated from field: string host_id = 1;
+   */
+  hostId: string;
+
+  /**
+   * @generated from field: string label = 2;
+   */
+  label: string;
+
+  /**
+   * @generated from field: host.RosterHostKindProto kind = 3;
+   */
+  kind: RosterHostKindProto;
+
+  /**
+   * Added by hand; otherwise automatic, from `via_session_ids`.
+   *
+   * @generated from field: bool manual = 4;
+   */
+  manual: boolean;
+
+  /**
+   * @generated from field: repeated string via_session_ids = 5;
+   */
+  viaSessionIds: string[];
+
+  /**
+   * When it was added by hand (0 for an automatic entry).
+   *
+   * @generated from field: uint64 added_unix_ms = 6;
+   */
+  addedUnixMs: bigint;
+
+  /**
+   * @generated from field: bool reachable = 7;
+   */
+  reachable: boolean;
+
+  /**
+   * Why it is not reachable, in the probe's or provider's words.
+   *
+   * @generated from field: string unreachable_reason = 8;
+   */
+  unreachableReason: string;
+
+  /**
+   * @generated from field: host.HostLifecycleState lifecycle = 9;
+   */
+  lifecycle?: HostLifecycleState;
+
+  /**
+   * @generated from field: host.RunningTaskRef running_task = 10;
+   */
+  runningTask?: RunningTaskRef;
+
+  /**
+   * @generated from field: host.HostDisk disk = 11;
+   */
+  disk?: HostDisk;
+};
+
+/**
+ * Describes the message host.RosterHost.
+ * Use `create(RosterHostSchema)` to create a new message.
+ */
+export const RosterHostSchema: GenMessage<RosterHost> = /*@__PURE__*/
+  messageDesc(file_host, 46);
+
+/**
+ * @generated from message host.ListHostRosterRequest
+ */
+export type ListHostRosterRequest = Message<"host.ListHostRosterRequest"> & {
+  /**
+   * @generated from field: string session_token = 1;
+   */
+  sessionToken: string;
+
+  /**
+   * @generated from field: string session_id = 2;
+   */
+  sessionId: string;
+
+  /**
+   * @generated from field: string daemon_instance_id = 3;
+   */
+  daemonInstanceId: string;
+};
+
+/**
+ * Describes the message host.ListHostRosterRequest.
+ * Use `create(ListHostRosterRequestSchema)` to create a new message.
+ */
+export const ListHostRosterRequestSchema: GenMessage<ListHostRosterRequest> = /*@__PURE__*/
+  messageDesc(file_host, 47);
+
+/**
+ * @generated from message host.ListHostRosterResponse
+ */
+export type ListHostRosterResponse = Message<"host.ListHostRosterResponse"> & {
+  /**
+   * @generated from field: repeated host.RosterHost hosts = 1;
+   */
+  hosts: RosterHost[];
+};
+
+/**
+ * Describes the message host.ListHostRosterResponse.
+ * Use `create(ListHostRosterResponseSchema)` to create a new message.
+ */
+export const ListHostRosterResponseSchema: GenMessage<ListHostRosterResponse> = /*@__PURE__*/
+  messageDesc(file_host, 48);
+
+/**
+ * @generated from message host.WatchHostRosterRequest
+ */
+export type WatchHostRosterRequest = Message<"host.WatchHostRosterRequest"> & {
+  /**
+   * @generated from field: string session_token = 1;
+   */
+  sessionToken: string;
+
+  /**
+   * @generated from field: string session_id = 2;
+   */
+  sessionId: string;
+
+  /**
+   * @generated from field: string daemon_instance_id = 3;
+   */
+  daemonInstanceId: string;
+};
+
+/**
+ * Describes the message host.WatchHostRosterRequest.
+ * Use `create(WatchHostRosterRequestSchema)` to create a new message.
+ */
+export const WatchHostRosterRequestSchema: GenMessage<WatchHostRosterRequest> = /*@__PURE__*/
+  messageDesc(file_host, 49);
+
+/**
+ * The whole roster; the first event is the snapshot.
+ *
+ * @generated from message host.HostRosterEvent
+ */
+export type HostRosterEvent = Message<"host.HostRosterEvent"> & {
+  /**
+   * @generated from field: repeated host.RosterHost hosts = 1;
+   */
+  hosts: RosterHost[];
+};
+
+/**
+ * Describes the message host.HostRosterEvent.
+ * Use `create(HostRosterEventSchema)` to create a new message.
+ */
+export const HostRosterEventSchema: GenMessage<HostRosterEvent> = /*@__PURE__*/
+  messageDesc(file_host, 50);
+
+/**
+ * @generated from message host.AddRosterHostRequest
+ */
+export type AddRosterHostRequest = Message<"host.AddRosterHostRequest"> & {
+  /**
+   * @generated from field: string session_token = 1;
+   */
+  sessionToken: string;
+
+  /**
+   * @generated from field: string session_id = 2;
+   */
+  sessionId: string;
+
+  /**
+   * @generated from field: string host_id = 3;
+   */
+  hostId: string;
+
+  /**
+   * @generated from field: string daemon_instance_id = 4;
+   */
+  daemonInstanceId: string;
+};
+
+/**
+ * Describes the message host.AddRosterHostRequest.
+ * Use `create(AddRosterHostRequestSchema)` to create a new message.
+ */
+export const AddRosterHostRequestSchema: GenMessage<AddRosterHostRequest> = /*@__PURE__*/
+  messageDesc(file_host, 51);
+
+/**
+ * @generated from message host.AddRosterHostResponse
+ */
+export type AddRosterHostResponse = Message<"host.AddRosterHostResponse"> & {
+  /**
+   * @generated from field: host.RosterHost host = 1;
+   */
+  host?: RosterHost;
+};
+
+/**
+ * Describes the message host.AddRosterHostResponse.
+ * Use `create(AddRosterHostResponseSchema)` to create a new message.
+ */
+export const AddRosterHostResponseSchema: GenMessage<AddRosterHostResponse> = /*@__PURE__*/
+  messageDesc(file_host, 52);
+
+/**
+ * @generated from message host.RemoveRosterHostRequest
+ */
+export type RemoveRosterHostRequest = Message<"host.RemoveRosterHostRequest"> & {
+  /**
+   * @generated from field: string session_token = 1;
+   */
+  sessionToken: string;
+
+  /**
+   * @generated from field: string session_id = 2;
+   */
+  sessionId: string;
+
+  /**
+   * @generated from field: string host_id = 3;
+   */
+  hostId: string;
+
+  /**
+   * @generated from field: string daemon_instance_id = 4;
+   */
+  daemonInstanceId: string;
+};
+
+/**
+ * Describes the message host.RemoveRosterHostRequest.
+ * Use `create(RemoveRosterHostRequestSchema)` to create a new message.
+ */
+export const RemoveRosterHostRequestSchema: GenMessage<RemoveRosterHostRequest> = /*@__PURE__*/
+  messageDesc(file_host, 53);
+
+/**
+ * @generated from message host.RemoveRosterHostResponse
+ */
+export type RemoveRosterHostResponse = Message<"host.RemoveRosterHostResponse"> & {
+  /**
+   * @generated from field: bool removed = 1;
+   */
+  removed: boolean;
+};
+
+/**
+ * Describes the message host.RemoveRosterHostResponse.
+ * Use `create(RemoveRosterHostResponseSchema)` to create a new message.
+ */
+export const RemoveRosterHostResponseSchema: GenMessage<RemoveRosterHostResponse> = /*@__PURE__*/
+  messageDesc(file_host, 54);
+
+/**
+ * @generated from message host.GetHostDiskRequest
+ */
+export type GetHostDiskRequest = Message<"host.GetHostDiskRequest"> & {
+  /**
+   * @generated from field: string session_token = 1;
+   */
+  sessionToken: string;
+
+  /**
+   * @generated from field: string daemon_instance_id = 2;
+   */
+  daemonInstanceId: string;
+};
+
+/**
+ * Describes the message host.GetHostDiskRequest.
+ * Use `create(GetHostDiskRequestSchema)` to create a new message.
+ */
+export const GetHostDiskRequestSchema: GenMessage<GetHostDiskRequest> = /*@__PURE__*/
+  messageDesc(file_host, 55);
+
+/**
+ * @generated from message host.GetHostDiskResponse
+ */
+export type GetHostDiskResponse = Message<"host.GetHostDiskResponse"> & {
+  /**
+   * @generated from field: host.HostDisk disk = 1;
+   */
+  disk?: HostDisk;
+};
+
+/**
+ * Describes the message host.GetHostDiskResponse.
+ * Use `create(GetHostDiskResponseSchema)` to create a new message.
+ */
+export const GetHostDiskResponseSchema: GenMessage<GetHostDiskResponse> = /*@__PURE__*/
+  messageDesc(file_host, 56);
+
+/**
  * Why an add did not put a key in the agent. Every arm is something an operator can act on.
  *
  * @generated from enum host.AddHostKeyOutcome
@@ -1592,6 +2142,83 @@ export const ProbeOutcomeSchema: GenEnum<ProbeOutcome> = /*@__PURE__*/
   enumDesc(file_host, 4);
 
 /**
+ * @generated from enum host.HostPowerState
+ */
+export enum HostPowerState {
+  /**
+   * @generated from enum value: HOST_POWER_UNKNOWN = 0;
+   */
+  HOST_POWER_UNKNOWN = 0,
+
+  /**
+   * @generated from enum value: HOST_POWER_RUNNING = 1;
+   */
+  HOST_POWER_RUNNING = 1,
+
+  /**
+   * @generated from enum value: HOST_POWER_STOPPED = 2;
+   */
+  HOST_POWER_STOPPED = 2,
+
+  /**
+   * @generated from enum value: HOST_POWER_STARTING = 3;
+   */
+  HOST_POWER_STARTING = 3,
+
+  /**
+   * @generated from enum value: HOST_POWER_STOPPING = 4;
+   */
+  HOST_POWER_STOPPING = 4,
+
+  /**
+   * @generated from enum value: HOST_POWER_FAILED = 5;
+   */
+  HOST_POWER_FAILED = 5,
+}
+
+/**
+ * Describes the enum host.HostPowerState.
+ */
+export const HostPowerStateSchema: GenEnum<HostPowerState> = /*@__PURE__*/
+  enumDesc(file_host, 5);
+
+/**
+ * @generated from enum host.RosterHostKindProto
+ */
+export enum RosterHostKindProto {
+  /**
+   * @generated from enum value: ROSTER_HOST_KIND_UNSPECIFIED = 0;
+   */
+  ROSTER_HOST_KIND_UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: ROSTER_HOST_KIND_DAEMON = 1;
+   */
+  ROSTER_HOST_KIND_DAEMON = 1,
+
+  /**
+   * @generated from enum value: ROSTER_HOST_KIND_SSH = 2;
+   */
+  ROSTER_HOST_KIND_SSH = 2,
+
+  /**
+   * @generated from enum value: ROSTER_HOST_KIND_CODER = 3;
+   */
+  ROSTER_HOST_KIND_CODER = 3,
+
+  /**
+   * @generated from enum value: ROSTER_HOST_KIND_VM = 4;
+   */
+  ROSTER_HOST_KIND_VM = 4,
+}
+
+/**
+ * Describes the enum host.RosterHostKindProto.
+ */
+export const RosterHostKindProtoSchema: GenEnum<RosterHostKindProto> = /*@__PURE__*/
+  enumDesc(file_host, 6);
+
+/**
  * @generated from service host.HostService
  */
 export const HostService: GenService<{
@@ -1779,6 +2406,90 @@ export const HostService: GenService<{
     methodKind: "server_streaming";
     input: typeof StreamHostStatsRequestSchema;
     output: typeof HostStatsEventSchema;
+  },
+  /**
+   * A host's lifecycle: which operations it supports, its power state, and its scheduled shutdown.
+   * Served by the host's parent daemon (the first segment of `host_id`), forwarded there.
+   *
+   * @generated from rpc host.HostService.GetHostLifecycle
+   */
+  getHostLifecycle: {
+    methodKind: "unary";
+    input: typeof GetHostLifecycleRequestSchema;
+    output: typeof GetHostLifecycleResponseSchema;
+  },
+  /**
+   * Start a host that supports it; answers the start task (read its output with TaskService on
+   * `task_daemon_instance_id`). FAILED_PRECONDITION names why a host cannot be started.
+   *
+   * @generated from rpc host.HostService.StartHost
+   */
+  startHost: {
+    methodKind: "unary";
+    input: typeof HostLifecycleOpRequestSchema;
+    output: typeof HostLifecycleOpResponseSchema;
+  },
+  /**
+   * Stop a host that supports it; answers the stop task, as StartHost does.
+   *
+   * @generated from rpc host.HostService.StopHost
+   */
+  stopHost: {
+    methodKind: "unary";
+    input: typeof HostLifecycleOpRequestSchema;
+    output: typeof HostLifecycleOpResponseSchema;
+  },
+  /**
+   * A session's hosts roster: its own host, its children's and its work items' hosts (automatic),
+   * and the hosts added to it by hand, each with its live state. Served by the daemon holding the
+   * session (`daemon_instance_id`; empty is this one). Only the session's owner may read or change it.
+   *
+   * @generated from rpc host.HostService.ListHostRoster
+   */
+  listHostRoster: {
+    methodKind: "unary";
+    input: typeof ListHostRosterRequestSchema;
+    output: typeof ListHostRosterResponseSchema;
+  },
+  /**
+   * The roster, then the whole roster again on every change.
+   *
+   * @generated from rpc host.HostService.WatchHostRoster
+   */
+  watchHostRoster: {
+    methodKind: "server_streaming";
+    input: typeof WatchHostRosterRequestSchema;
+    output: typeof HostRosterEventSchema;
+  },
+  /**
+   * Add a host to a session's roster by hand; an unknown host id is NOT_FOUND naming it.
+   *
+   * @generated from rpc host.HostService.AddRosterHost
+   */
+  addRosterHost: {
+    methodKind: "unary";
+    input: typeof AddRosterHostRequestSchema;
+    output: typeof AddRosterHostResponseSchema;
+  },
+  /**
+   * Remove any entry; a removed automatic entry never comes back on its own.
+   *
+   * @generated from rpc host.HostService.RemoveRosterHost
+   */
+  removeRosterHost: {
+    methodKind: "unary";
+    input: typeof RemoveRosterHostRequestSchema;
+    output: typeof RemoveRosterHostResponseSchema;
+  },
+  /**
+   * This daemon's free disk (the filesystem holding its data dir), routed by `daemon_instance_id`.
+   *
+   * @generated from rpc host.HostService.GetHostDisk
+   */
+  getHostDisk: {
+    methodKind: "unary";
+    input: typeof GetHostDiskRequestSchema;
+    output: typeof GetHostDiskResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_host, 0);

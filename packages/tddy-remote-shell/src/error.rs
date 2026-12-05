@@ -5,6 +5,40 @@ use std::time::Duration;
 
 use crate::ShellAddress;
 
+/// Why a target could not be reached — read from what its transport said, so a caller can tell a
+/// target that will not answer for hours (stopped, signed out, mismatched CLI) from a blip worth
+/// retrying soon.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum UnreachableKind {
+    /// A Coder workspace that is not running ("workspace must be started").
+    WorkspaceStopped,
+    /// The transport's session expired; someone has to sign in again.
+    AuthExpired,
+    /// The client and server versions do not match; the CLI has to be updated.
+    VersionMismatch,
+    /// Anything else: a network failure, a refused connection — retry with backoff.
+    Transport,
+}
+
+impl UnreachableKind {
+    /// Whether retrying soon cannot help: every kind but [`Self::Transport`].
+    #[must_use]
+    pub fn is_terminal(self) -> bool {
+        !matches!(self, Self::Transport)
+    }
+
+    /// The kind's name, for logs.
+    #[must_use]
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::WorkspaceStopped => "workspace stopped",
+            Self::AuthExpired => "session expired",
+            Self::VersionMismatch => "version mismatch",
+            Self::Transport => "unreachable",
+        }
+    }
+}
+
 /// The four things that can go wrong, kept apart so a caller can tell a dead host from a failed
 /// command.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -12,6 +46,8 @@ pub enum RemoteShellError {
     /// The transport could not reach the target: nothing ran there.
     Unreachable {
         address: ShellAddress,
+        /// Why, as far as the transport's words tell.
+        kind: UnreachableKind,
         /// What the transport said.
         detail: String,
     },
@@ -31,7 +67,9 @@ pub enum RemoteShellError {
 impl fmt::Display for RemoteShellError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Unreachable { address, detail } => {
+            Self::Unreachable {
+                address, detail, ..
+            } => {
                 write!(f, "{address} is unreachable: {detail}")
             }
             Self::TimedOut {
@@ -67,6 +105,7 @@ mod tests {
     fn an_unreachable_target_names_the_target_and_what_the_transport_said() {
         // Given
         let error = RemoteShellError::Unreachable {
+            kind: crate::UnreachableKind::Transport,
             address: buildbox(),
             detail: "Could not resolve hostname buildbox".to_string(),
         };

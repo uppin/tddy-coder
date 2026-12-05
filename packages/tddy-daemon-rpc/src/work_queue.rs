@@ -5,6 +5,8 @@ mod blocking_lane;
 mod blocking_lane_unit_tests;
 mod branch_legs;
 mod branch_reads;
+#[cfg(test)]
+mod branch_reads_unit_tests;
 pub(crate) mod chain_health;
 mod guards;
 mod item_files;
@@ -113,6 +115,7 @@ mod queue_watch;
 mod repoint_github_token_unit_tests;
 pub(crate) mod schedule_watch;
 pub(crate) mod schedules;
+pub(crate) mod stack_follow;
 mod status_stream;
 #[cfg(test)]
 mod status_stream_wake_unit_tests;

@@ -34,7 +34,7 @@ fn is_a_git_tool(name: &str) -> bool {
 /// The plan and read tools, `#workqueue` 6/14's four link tools, then 7/14's three annotation tools,
 /// then 9/14's two lineage tools, then the work item file tools, then `#pr-groups` 1/5's five group
 /// tools.
-const EVERY_PLAN_TOOL: [&str; 34] = [
+const EVERY_PLAN_TOOL: [&str; 36] = [
     "work_queue_list",
     "work_queue_status",
     "work_pr_read",
@@ -69,6 +69,8 @@ const EVERY_PLAN_TOOL: [&str; 34] = [
     "work_group_remove_member",
     "work_group_move_member",
     "work_group_status",
+    "work_group_sync_stack",
+    "work_group_spawn_session",
 ];
 
 #[test]

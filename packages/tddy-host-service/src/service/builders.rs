@@ -94,6 +94,9 @@ impl HostServiceImpl {
             coder_accounts: Arc::new(crate::coder_derived_hosts::NoCoderAccounts),
             host_cpu_interval: HOST_CPU_INTERVAL,
             host_disk_interval: HOST_DISK_INTERVAL,
+            host_lifecycles: None,
+            task_registry: None,
+            host_roster: Arc::new(crate::host_roster_port::NoHostRoster),
             user_resolver,
             config,
         }
@@ -187,6 +190,33 @@ impl HostServiceImpl {
         workspaces: Arc<dyn crate::coder_workspaces::CoderWorkspaceSource>,
     ) -> Self {
         self.coder_workspaces = workspaces;
+        self
+    }
+
+    /// Serve host lifecycles through `resolver`.
+    #[must_use]
+    pub fn with_host_lifecycles(
+        mut self,
+        resolver: Arc<dyn crate::host_lifecycle::HostLifecycleResolver>,
+    ) -> Self {
+        self.host_lifecycles = Some(resolver);
+        self
+    }
+
+    /// Serve the hosts-roster RPCs through `roster`.
+    #[must_use]
+    pub fn with_host_roster(
+        mut self,
+        roster: Arc<dyn crate::host_roster_port::HostRosterPort>,
+    ) -> Self {
+        self.host_roster = roster;
+        self
+    }
+
+    /// Spawn host start/stop tasks into `registry` (the daemon's shared one).
+    #[must_use]
+    pub fn with_task_registry(mut self, registry: tddy_task::TaskRegistry) -> Self {
+        self.task_registry = Some(registry);
         self
     }
 

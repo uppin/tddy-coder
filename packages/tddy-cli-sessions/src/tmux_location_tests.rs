@@ -9,7 +9,7 @@ use crate::tmux_location::{FakeTmuxLocation, HostTmux, TmuxClient, TmuxLocation,
 #[test]
 fn a_client_exit_whose_location_cannot_be_asked_keeps_the_session() {
     let exit = classify_main_exit(Some("tddy-1"), |_| {
-        Err(TmuxUnreachable("vault locked".into()))
+        Err(TmuxUnreachable::new("vault locked".into()))
     });
     assert_eq!(exit, MainExit::ClientOnly);
 }
@@ -18,7 +18,7 @@ fn a_client_exit_whose_location_cannot_be_asked_keeps_the_session() {
 fn a_refused_host_probe_no_longer_drops_the_session() {
     // D6: a refused probe (tmux missing, cannot become the user) is Err, never "gone".
     let exit = classify_main_exit(Some("tddy-1"), |_| {
-        Err(TmuxUnreachable("cannot run tmux as dev".into()))
+        Err(TmuxUnreachable::new("cannot run tmux as dev".into()))
     });
     assert_eq!(exit, MainExit::ClientOnly);
 }
@@ -61,7 +61,7 @@ async fn a_fake_location_reports_alive_gone_and_unreachable() {
     fake.set_reachable(false);
     assert_eq!(
         fake.session_lives("tddy-1").await,
-        Err(TmuxUnreachable(fake.unreachable_reason().to_string()))
+        Err(TmuxUnreachable::new(fake.unreachable_reason().to_string()))
     );
     fake.set_reachable(true);
     fake.kill("tddy-1").await.unwrap();
@@ -121,4 +121,28 @@ fn an_unreachable_location_releases_the_hold_after_the_grace() {
     assert!(backoff.grace_expired());
     backoff.on_alive();
     assert!(!backoff.grace_expired());
+}
+
+#[test]
+fn a_detach_watcher_jumps_to_its_cap_on_a_stopped_workspace() {
+    // Given
+    let mut backoff = crate::cli_session_manager::WatchBackoff::new(Duration::from_secs(10));
+
+    // When the location says its workspace is stopped
+    backoff.on_terminal_unreachable();
+
+    // Then
+    assert_eq!(backoff.delay(), Duration::from_secs(300));
+}
+
+#[test]
+fn a_transport_failure_keeps_doubling_as_before() {
+    // Given
+    let mut backoff = crate::cli_session_manager::WatchBackoff::new(Duration::from_secs(10));
+
+    // When
+    backoff.on_unreachable();
+
+    // Then
+    assert_eq!(backoff.delay(), Duration::from_secs(20));
 }

@@ -85,6 +85,10 @@ impl DaemonConfig {
             .session_room
             .validate()
             .map_err(|e| anyhow::anyhow!("{}: {e}", path.display()))?;
+        config
+            .metrics_store
+            .validate()
+            .map_err(|e| anyhow::anyhow!("{}: {e}", path.display()))?;
         // The mapping lives in users.yaml, filled here from the source this deployment reads:
         // the file the supervisor handed over, or the one beside this config. A missing
         // users.yaml is an error, never an empty mapping (user decision, 2026-11-07): every

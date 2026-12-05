@@ -12357,6 +12357,7 @@ dependencies = [
  "tddy-fs",
  "tddy-github",
  "tddy-host-service",
+ "tddy-limits",
  "tddy-metrics",
  "tddy-projects",
  "tddy-pty",
@@ -12921,15 +12922,19 @@ dependencies = [
  "tddy-discovery",
  "tddy-fs",
  "tddy-github",
+ "tddy-host-roster",
  "tddy-host-service",
  "tddy-index-daemon",
+ "tddy-limits",
  "tddy-livekit",
  "tddy-livekit-testkit",
  "tddy-lsp",
  "tddy-lsp-executor",
  "tddy-metrics",
+ "tddy-metrics-store",
  "tddy-model-registry",
  "tddy-projects",
+ "tddy-remote-shell",
  "tddy-room-testkit",
  "tddy-rpc",
  "tddy-sandbox",
@@ -13111,6 +13116,7 @@ dependencies = [
  "tddy-daemon-sandbox",
  "tddy-discovery",
  "tddy-fs",
+ "tddy-git",
  "tddy-github",
  "tddy-github-inbox",
  "tddy-host-service",
@@ -13417,6 +13423,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "tddy-host-roster"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "log",
+ "pretty_assertions",
+ "serde",
+ "serde_yaml",
+ "tddy-core",
+ "tddy-fs",
+ "tddy-host-service",
+ "tddy-remote-shell",
+ "tddy-rpc",
+ "tddy-service",
+ "tddy-task",
+ "tddy-worktree-service",
+ "tempfile",
+ "tokio",
+]
+
+[[package]]
 name = "tddy-host-service"
 version = "0.1.0"
 dependencies = [
@@ -13430,6 +13457,7 @@ dependencies = [
  "pretty_assertions",
  "prost 0.13.5",
  "rand 0.8.6",
+ "reqwest 0.12.28",
  "rsa 0.9.10",
  "rstest 0.24.0",
  "serde",
@@ -13450,6 +13478,7 @@ dependencies = [
  "tddy-service",
  "tddy-task",
  "tddy-testing-commons",
+ "tddy-worktree-service",
  "tempfile",
  "tokio",
  "tokio-stream",
@@ -13585,6 +13614,7 @@ dependencies = [
  "tddy-changeset",
  "tddy-core",
  "tddy-fs",
+ "tddy-limits",
  "tddy-room-client",
  "tddy-rpc",
  "tddy-service",
@@ -13739,8 +13769,24 @@ name = "tddy-metrics"
 version = "0.1.0"
 dependencies = [
  "axum 0.8.9",
+ "libc",
  "prometheus-client",
  "tddy-limits",
+ "tokio",
+]
+
+[[package]]
+name = "tddy-metrics-store"
+version = "0.1.0"
+dependencies = [
+ "log",
+ "rusqlite",
+ "serde_json",
+ "sysinfo",
+ "tddy-fs",
+ "tddy-limits",
+ "tddy-metrics",
+ "tempfile",
  "tokio",
 ]
 
@@ -13938,6 +13984,7 @@ dependencies = [
  "prost 0.13.5",
  "prost-build 0.13.5",
  "rstest 0.24.0",
+ "tddy-limits",
  "tddy-metrics",
  "tokio",
  "tonic 0.11.0",
@@ -14701,6 +14748,7 @@ dependencies = [
  "bytes",
  "libc",
  "log",
+ "regex",
  "serial_test",
  "tddy-fs",
  "tempfile",

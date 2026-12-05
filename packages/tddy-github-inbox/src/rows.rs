@@ -25,6 +25,8 @@ pub(crate) enum RowValue {
     Conversation(PrConversation),
     PrCommits(Vec<PrCommit>),
     BranchCommits(Vec<TrunkCommit>),
+    /// `#pr-groups` 4/5.
+    Stack(tddy_github::stacks::GithubStack),
 }
 
 /// A cached row.
@@ -122,6 +124,7 @@ fn paths_of(repo: &RepoSlug, key: &RowKey) -> Vec<String> {
         ],
         RowKey::PrCommits { number, .. } => vec![paths::pr_commits(repo, *number)],
         RowKey::BranchCommits { branch } => vec![paths::branch_commits(repo, branch)],
+        RowKey::Stack { number } => vec![paths::stack(repo, *number)],
     }
 }
 
@@ -190,6 +193,9 @@ fn parse(
         RowKey::PrCommits { .. } => RowValue::PrCommits(parse_pr_commits(required(body(0))?)?),
         RowKey::BranchCommits { .. } => {
             RowValue::BranchCommits(parse_commits(required(body(0))?).map_err(|e| e.to_string())?)
+        }
+        RowKey::Stack { .. } => {
+            RowValue::Stack(tddy_github::stacks::parse_stack(required(body(0))?)?)
         }
         RowKey::Conversation { .. } => {
             let kept = match previous {

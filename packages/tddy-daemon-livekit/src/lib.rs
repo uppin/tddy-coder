@@ -36,6 +36,7 @@
 //! ([`peer_signing_public_keys`]), and parses none of them.
 
 pub mod agent_room_ports;
+pub mod checkout_probe;
 mod codex_oauth_participant_metadata;
 pub mod common_room_supervisor;
 pub mod livekit_peer_discovery;
@@ -46,14 +47,17 @@ pub mod livekit_service;
 pub mod oauth_loopback_tunnel;
 pub mod peer_routing;
 pub mod room_tokens;
+pub mod session_activity_feed;
 pub mod session_admission_service;
 pub mod session_delta_stores;
 pub mod session_reach;
 pub mod session_room;
 pub mod session_rooms_port;
 pub mod split_rooms;
+mod sync_tick;
 pub mod terminal_exposure;
 
+pub use crate::session_room::checkout_measurement::WorktreeSource;
 pub use common_room_supervisor::{CommonRoomSupervisor, SupervisedCommonRoom};
 pub use livekit_peer_discovery::{
     daemon_rpc_identity, peer_signing_public_keys, AdvertisedSigningKey, CommonRoomPeerRegistry,
@@ -65,7 +69,6 @@ pub use livekit_service::{build_livekit_entry, build_livekit_service, LiveKitSer
 pub use session_reach::{livekit_integration_state, LiveKitSessionReach, LIVEKIT_INTEGRATION_ID};
 pub use session_room::{
     RemoteSnapshotSource, SessionRoomRegistry, SessionTerminalBridge, SessionTokenMinter,
-    WorktreeSource,
 };
 pub use split_rooms::LiveKitSplitRooms;
 /// How this process joins a room as a client, over LiveKit: the `RoomConnector` a session host's

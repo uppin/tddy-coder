@@ -110,8 +110,28 @@ impl BuildContext {
                     host_service,
                     vaults,
                     Arc::clone(user_resolver),
+                    self.registries.shared_cli_manager.task_registry(),
+                    tddy_daemon_kernel::daemon_identity::local_instance_id_for_config(config),
                 );
             }
+            host_service = crate::host_roster_wiring::wire_host_roster(
+                host_service,
+                crate::host_roster_wiring::HostRosterWiring {
+                    config: config.clone(),
+                    tddy_data_dir: tddy_data_dir.clone(),
+                    user_resolver: Arc::clone(user_resolver),
+                    sessions_base_resolver: mount.sessions_base_resolver.clone(),
+                    eligible_daemon_source: livekit_discovery
+                        .as_ref()
+                        .map(|handles| Arc::clone(&handles.eligible_daemon_source)),
+                    common_room_slot: livekit_discovery
+                        .as_ref()
+                        .map(|handles| Arc::clone(&handles.common_room_livekit_room)),
+                    credential_vaults: self.identity.credential_vaults.clone(),
+                    host_registry: Arc::clone(host_registry),
+                    task_registry: self.registries.shared_cli_manager.task_registry(),
+                },
+            );
             Arc::new(host_service)
         };
 

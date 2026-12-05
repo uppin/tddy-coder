@@ -1,15 +1,23 @@
 //! TaskServiceImpl — maps the `tasks.TaskService` RPC trait to the shared `TaskRegistry`.
 
+use crate::task_view::follow_log;
+use crate::task_view::handle_to_proto;
+use crate::task_view::log_line_to_proto;
+use crate::task_view::non_empty;
+use crate::task_view::registry_event_to_list_event;
+use crate::task_view::task_state_from_proto;
+use crate::task_view::task_status_to_proto;
 use async_trait::async_trait;
 use tddy_daemon_kernel::SessionUserResolver;
 use tddy_rpc::{Request, Response, Status};
 use tddy_service::proto::tasks::{
     task_list_event, CancelTaskRequest, CancelTaskResponse, GetTaskRequest, GetTaskResponse,
-    ListTasksRequest, ListTasksResponse, SendInputRequest, SendInputResponse, TaskChannelInfo,
-    TaskInfo, TaskListEvent, TaskOutputEvent, TaskService, TaskStatusProto, WatchTaskListRequest,
+    GrepTaskOutputRequest, GrepTaskOutputResponse, ListTasksRequest, ListTasksResponse,
+    ReadTaskOutputRequest, ReadTaskOutputResponse, SendInputRequest, SendInputResponse,
+    TaskGrepMatch, TaskListEvent, TaskOutputEvent, TaskService, WatchTaskListRequest,
     WatchTaskRequest,
 };
-use tddy_task::TaskRegistry;
+use tddy_task::{TaskFilter, TaskId, TaskRegistry};
 use tokio_stream::wrappers::ReceiverStream;
 
 /// Implementation of the `tasks.TaskService` RPC service.
@@ -54,76 +62,6 @@ impl TaskServiceImpl {
     }
 }
 
-fn task_status_to_proto(status: &tddy_task::TaskStatus) -> i32 {
-    match status {
-        tddy_task::TaskStatus::Pending => TaskStatusProto::TaskStatusPending as i32,
-        tddy_task::TaskStatus::Running => TaskStatusProto::TaskStatusRunning as i32,
-        tddy_task::TaskStatus::Completed { .. } => TaskStatusProto::TaskStatusCompleted as i32,
-        tddy_task::TaskStatus::Failed { .. } => TaskStatusProto::TaskStatusFailed as i32,
-        tddy_task::TaskStatus::Cancelled => TaskStatusProto::TaskStatusCancelled as i32,
-    }
-}
-
-fn handle_to_proto(handle: &tddy_task::TaskHandle) -> TaskInfo {
-    let status = handle.status();
-    let exit_code = match &status {
-        tddy_task::TaskStatus::Completed { exit_code } => exit_code.unwrap_or(0),
-        _ => 0,
-    };
-    let error_message = match &status {
-        tddy_task::TaskStatus::Failed { message } => message.clone(),
-        _ => String::new(),
-    };
-    let channels = handle
-        .channels()
-        .iter()
-        .map(|ch| TaskChannelInfo {
-            channel_id: ch.channel_id.clone(),
-            name: ch.name.clone(),
-            kind: match ch.kind {
-                tddy_task::ChannelKind::Stdout => 1,
-                tddy_task::ChannelKind::Stderr => 2,
-                tddy_task::ChannelKind::Combined => 3,
-                tddy_task::ChannelKind::Pty => 4,
-            },
-            accepts_input: ch.accepts_input(),
-        })
-        .collect();
-    let result_json = handle
-        .result_json
-        .lock()
-        .unwrap()
-        .clone()
-        .unwrap_or_default();
-    TaskInfo {
-        task_id: handle.id.0.clone(),
-        kind: handle.kind.clone(),
-        status: task_status_to_proto(&status),
-        exit_code,
-        error_message,
-        created_unix_ms: handle.created_unix_ms,
-        channels,
-        result_json,
-    }
-}
-
-fn registry_event_to_list_event(event: tddy_task::TaskRegistryEvent) -> TaskListEvent {
-    match event {
-        tddy_task::TaskRegistryEvent::Added(h) => TaskListEvent {
-            is_snapshot: false,
-            event: Some(task_list_event::Event::TaskAdded(handle_to_proto(&h))),
-        },
-        tddy_task::TaskRegistryEvent::Updated(h) => TaskListEvent {
-            is_snapshot: false,
-            event: Some(task_list_event::Event::TaskUpdated(handle_to_proto(&h))),
-        },
-        tddy_task::TaskRegistryEvent::Removed(id) => TaskListEvent {
-            is_snapshot: false,
-            event: Some(task_list_event::Event::TaskRemoved(id.0)),
-        },
-    }
-}
-
 #[async_trait]
 impl TaskService for TaskServiceImpl {
     type WatchTaskStream = ReceiverStream<Result<TaskOutputEvent, Status>>;
@@ -135,8 +73,19 @@ impl TaskService for TaskServiceImpl {
     ) -> Result<Response<ListTasksResponse>, Status> {
         let req = request.into_inner();
         let _user = self.authenticate(&req.session_token)?;
-        // TODO(green): filter by session_id once per-session scoping is implemented.
-        let tasks = self.registry.list().await;
+        // TODO(green): scope listed tasks to the caller's own sessions once per-session scoping is
+        // implemented — the `session_id` field below is an operator's query filter, not scoping.
+        let filter = TaskFilter {
+            kind_prefix: non_empty(req.kind_prefix.clone()),
+            host: non_empty(req.host.clone()),
+            session_id: non_empty(req.session_id.clone()),
+            states: req
+                .states
+                .iter()
+                .filter_map(|state| task_state_from_proto(*state))
+                .collect(),
+        };
+        let tasks = self.registry.list_matching(&filter).await;
         let infos = tasks.iter().map(|h| handle_to_proto(h)).collect();
         Ok(Response::new(ListTasksResponse { tasks: infos }))
     }
@@ -189,8 +138,24 @@ impl TaskService for TaskServiceImpl {
 
         let (tx, rx) = tokio::sync::mpsc::channel(256);
         let channel_id = channel.channel_id.clone();
+        let log = if channel.kind == tddy_task::ChannelKind::Log {
+            Some(
+                handle
+                    .log()
+                    .ok_or_else(|| Status::failed_precondition("the task has no line log"))?,
+            )
+        } else {
+            None
+        };
+        let from_offset = req.from_offset;
 
         tokio::spawn(async move {
+            if let Some(log) = log {
+                // A log channel has no byte capture: replay log lines, then follow live ones.
+                follow_log(handle, log, channel_id, from_offset, tx).await;
+                return;
+            }
+
             // Subscribe FIRST so we don't miss any live bytes.
             let mut live_rx = channel.subscribe();
             // Subscribe to status changes before the live-stream loop so a terminal transition
@@ -206,6 +171,7 @@ impl TaskService for TaskServiceImpl {
                         data: replay,
                         is_replay: true,
                         status: 0,
+                        log_line: None,
                     }))
                     .await;
             }
@@ -221,6 +187,7 @@ impl TaskService for TaskServiceImpl {
                             data: vec![],
                             is_replay: false,
                             status: task_status_to_proto(&status),
+                            log_line: None,
                         }))
                         .await;
                     break;
@@ -235,6 +202,7 @@ impl TaskService for TaskServiceImpl {
                                         data: data.to_vec(),
                                         is_replay: false,
                                         status: 0,
+                                        log_line: None,
                                     }))
                                     .await;
                             }
@@ -250,6 +218,7 @@ impl TaskService for TaskServiceImpl {
                                         data: vec![],
                                         is_replay: false,
                                         status: task_status_to_proto(&terminal_status),
+                                        log_line: None,
                                     }))
                                     .await;
                                 break;
@@ -293,6 +262,87 @@ impl TaskService for TaskServiceImpl {
         } else {
             Err(Status::not_found("task not found"))
         }
+    }
+
+    async fn read_task_output(
+        &self,
+        request: Request<ReadTaskOutputRequest>,
+    ) -> Result<Response<ReadTaskOutputResponse>, Status> {
+        let req = request.into_inner();
+        let _user = self.authenticate(&req.session_token)?;
+        if !req.daemon_instance_id.is_empty() {
+            return Err(Status::failed_precondition(
+                "ReadTaskOutput does not support remote daemon_instance_id in this version",
+            ));
+        }
+        let task_id = TaskId(req.task_id);
+        let handle = self
+            .registry
+            .get(&task_id)
+            .await
+            .ok_or_else(|| Status::not_found("task not found"))?;
+        let log = handle
+            .log()
+            .ok_or_else(|| Status::failed_precondition("task has no line log"))?;
+        // With `from_offset`: up to `limit` lines forward from there. Without: the last `tail`.
+        let page = match req.from_offset {
+            Some(from_offset) => log.read(from_offset, req.limit as usize),
+            None => log.tail(req.tail as usize),
+        };
+        Ok(Response::new(ReadTaskOutputResponse {
+            task: Some(handle_to_proto(&handle)),
+            lines: page.lines.iter().map(log_line_to_proto).collect(),
+            first_offset: page.first_offset,
+            next_offset: page.next_offset,
+            truncated_before: page.truncated_before,
+        }))
+    }
+
+    async fn grep_task_output(
+        &self,
+        request: Request<GrepTaskOutputRequest>,
+    ) -> Result<Response<GrepTaskOutputResponse>, Status> {
+        let req = request.into_inner();
+        let _user = self.authenticate(&req.session_token)?;
+        if !req.daemon_instance_id.is_empty() {
+            return Err(Status::failed_precondition(
+                "GrepTaskOutput does not support remote daemon_instance_id in this version",
+            ));
+        }
+        let task_id = TaskId(req.task_id);
+        let handle = self
+            .registry
+            .get(&task_id)
+            .await
+            .ok_or_else(|| Status::not_found("task not found"))?;
+        let log = handle
+            .log()
+            .ok_or_else(|| Status::failed_precondition("task has no line log"))?;
+        let query = tddy_task::GrepQuery {
+            pattern: req.pattern.clone(),
+            case_insensitive: req.case_insensitive,
+            context_lines: req.context_lines,
+            max_matches: req.max_matches,
+        };
+        let result = log.grep(&query).map_err(|error| match error {
+            tddy_task::TaskLogError::InvalidPattern(_) => {
+                Status::invalid_argument(error.to_string())
+            }
+            other => Status::internal(other.to_string()),
+        })?;
+        let matches = result
+            .matches
+            .iter()
+            .map(|grep_match| TaskGrepMatch {
+                line: Some(log_line_to_proto(&grep_match.line)),
+                before: grep_match.before.iter().map(log_line_to_proto).collect(),
+                after: grep_match.after.iter().map(log_line_to_proto).collect(),
+            })
+            .collect();
+        Ok(Response::new(GrepTaskOutputResponse {
+            matches,
+            truncated: result.truncated,
+        }))
     }
 
     async fn send_input(

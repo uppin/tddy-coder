@@ -6,10 +6,9 @@ use crate::participant::RPC_TOPIC;
 use crate::proto::RpcResponse;
 use crate::rpc_trace;
 use livekit::prelude::*;
-use std::collections::HashMap;
 use std::path::Path;
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use tddy_changeset::session_participant_metadata::merge_participant_metadata_json;
 use tddy_rpc::server_engine::ServerEngine;
 use tokio::sync::{mpsc, Mutex};
@@ -64,8 +63,7 @@ impl<S: crate::bridge::RpcService> LiveKitParticipant<S> {
         // Per-sender chunk reassembly. Frames arrive in order per sender on the reliable channel; a
         // raw (non-chunk) payload passes straight through. Keyed by sender identity because message
         // ids are unique only within one sender and several remotes may share this room.
-        let mut reassemblers: HashMap<Option<ParticipantIdentity>, chunking::ChunkReassembler> =
-            HashMap::new();
+        let mut reassemblers = chunking::PeerReassemblers::<Option<ParticipantIdentity>>::default();
         while let Some(event) = self.events.recv().await {
             match event {
                 RoomEvent::ConnectionStateChanged(state) => {
@@ -208,6 +206,7 @@ impl<S: crate::bridge::RpcService> LiveKitParticipant<S> {
                     // that identity is also the key under which the engine holds this peer's live
                     // bidi sessions, half-sent calls and in-flight streaming forwards. Without this
                     // a departed peer's forwards keep pumping frames nobody will ever read.
+                    reassemblers.forget(&Some(identity.clone()));
                     self.server.on_peer_disconnected(identity.as_str()).await;
                 }
                 _ => {}
@@ -285,18 +284,14 @@ impl<S: crate::bridge::RpcService> LiveKitParticipant<S> {
     /// message completes. Returns `None` while chunks are still outstanding, or when a frame is
     /// malformed (logged and dropped rather than crashing the loop).
     fn reassemble(
-        reassemblers: &mut HashMap<Option<ParticipantIdentity>, chunking::ChunkReassembler>,
+        reassemblers: &mut chunking::PeerReassemblers<Option<ParticipantIdentity>>,
         sender: &Option<ParticipantIdentity>,
         payload: Vec<u8>,
     ) -> Option<Vec<u8>> {
         if !chunking::is_chunk_frame(&payload) {
             return Some(payload);
         }
-        match reassemblers
-            .entry(sender.clone())
-            .or_default()
-            .accept(&payload)
-        {
+        match reassemblers.accept(sender.clone(), &payload, Instant::now()) {
             Ok(result) => result,
             Err(e) => {
                 log::warn!(

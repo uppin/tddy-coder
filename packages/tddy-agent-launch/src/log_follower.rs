@@ -24,27 +24,17 @@
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
-use std::time::Duration;
 
 use async_trait::async_trait;
-use tddy_remote_shell::RemoteShell;
+use tddy_remote_shell::{RemoteShell, RemoteShellError, UnreachableKind};
+
+use crate::follow_pacing::FollowOutcome;
 use tokio::io::AsyncReadExt as _;
 
 /// Quote `arg` as one single-quoted POSIX shell word (`'\''` for an embedded quote).
 pub(crate) fn shell_quote(arg: &str) -> String {
     format!("'{}'", arg.replace('\'', r"'\''"))
 }
-
-/// How long a follower first waits before reopening a stream that ended or could not be opened.
-/// Each reopen that delivers nothing doubles it, up to [`REOPEN_BACKOFF_MAX`]; a stream that
-/// delivered a line resets it. A follower outlives a tmux client's exit, so an unreachable target
-/// must not cost a remote command every 200 ms.
-const REOPEN_BACKOFF: Duration = Duration::from_millis(200);
-const REOPEN_BACKOFF_MAX: Duration = Duration::from_secs(30);
-
-/// How often a polling follower asks for its file's size (an agent's transcript, n2): half a
-/// second costs one cheap `wc` per session between prompts and delays the feed imperceptibly.
-const POLL_INTERVAL: Duration = Duration::from_millis(500);
 
 /// The longest line a follower holds while waiting for its newline: a followed file is untrusted,
 /// and one that never writes a newline must not grow the daemon without bound. A longer line is
@@ -266,7 +256,7 @@ impl FileFollower {
     /// it to `sink`: for a file its writer rewrites atomically (an agent's transcript, n2), where
     /// a `tail -F` would replay from the start. Must be called inside a tokio runtime.
     ///
-    /// Every [`POLL_INTERVAL`] the file's size is asked for with one `wc`; grown, its new suffix
+    /// The file's size is asked for with one `wc` on each poll; grown, its new suffix
     /// is read with one `tail -c` and delivered. A file that does not exist yet (a transcript
     /// before its first prompt) reads as empty until it appears. `alive_while` is not watched: a
     /// poll is one-shot commands that exit at once, so nothing runs on past an abort.
@@ -309,7 +299,7 @@ async fn follow(
 ) {
     let target = shell.address();
     let mut delivered = offset.load(&file.path);
-    let mut backoff = REOPEN_BACKOFF;
+    let mut pacing = crate::follow_pacing::FollowPacing::streaming();
     log::info!(
         "following the {} {} on {target} from byte {delivered}",
         file.label,
@@ -332,7 +322,7 @@ async fn follow(
             file.waits_for_file,
         );
         let reached = delivered;
-        match shell.exec_streamed(&command).await {
+        let outcome = match shell.exec_streamed(&command).await {
             Ok(mut streamed) => {
                 let ended =
                     read_stream(&mut streamed, &mut delivered, (&offset, &file.path), &sink).await;
@@ -341,19 +331,29 @@ async fn follow(
                     file.label,
                     file.path
                 );
+                if delivered > reached {
+                    FollowOutcome::Delivered
+                } else {
+                    FollowOutcome::Unreachable(UnreachableKind::Transport)
+                }
             }
-            Err(error) => log::warn!(
-                "the {} {} on {target} could not be followed from byte {delivered}: {error}",
-                file.label,
-                file.path
-            ),
-        }
-        backoff = if delivered > reached {
-            REOPEN_BACKOFF
-        } else {
-            (backoff * 2).min(REOPEN_BACKOFF_MAX)
+            Err(error) => {
+                log::warn!(
+                    "the {} {} on {target} could not be followed from byte {delivered}: {error}",
+                    file.label,
+                    file.path
+                );
+                match error {
+                    RemoteShellError::Unreachable { kind, .. } => FollowOutcome::Unreachable(kind),
+                    _ => FollowOutcome::Unreachable(UnreachableKind::Transport),
+                }
+            }
         };
-        tokio::time::sleep(backoff).await;
+        let step = pacing.after(outcome);
+        if let Some(line) = &step.log {
+            log::info!("{line}");
+        }
+        tokio::time::sleep(step.delay).await;
     }
 }
 
@@ -367,26 +367,36 @@ async fn follow_polling(
 ) {
     let target = shell.address();
     let mut delivered = offset.load(&file.path);
+    let mut pacing = crate::follow_pacing::FollowPacing::polling();
     log::info!(
         "polling the {} {} on {target} from byte {delivered}",
         file.label,
         file.path
     );
     loop {
-        match file_size(shell.as_ref(), &file.path).await {
-            Some(size) if size < delivered => {
+        let outcome = match file_size(shell.as_ref(), &file.path).await {
+            Err(RemoteShellError::Unreachable { kind, .. }) => FollowOutcome::Unreachable(kind),
+            Err(_) => FollowOutcome::Unreachable(UnreachableKind::Transport),
+            Ok(Some(size)) if size < delivered => {
                 log::warn!(
                     "the {} {} on {target} shrank from byte {delivered} to {size}: reading from the start",
                     file.label,
                     file.path
                 );
                 delivered = 0;
+                FollowOutcome::Quiet
             }
-            Some(size) if size > delivered => {
+            Ok(Some(size)) if size > delivered => {
+                let before = delivered;
                 match read_suffix(shell.as_ref(), &file.path, delivered).await {
                     Some(bytes) => {
                         deliver_whole_lines(&bytes, &mut delivered, (&offset, &file.path), &sink)
                             .await;
+                        if delivered > before {
+                            FollowOutcome::Delivered
+                        } else {
+                            FollowOutcome::Quiet
+                        }
                     }
                     None => {
                         log::warn!(
@@ -394,29 +404,33 @@ async fn follow_polling(
                             file.label,
                             file.path
                         );
+                        FollowOutcome::Unreachable(UnreachableKind::Transport)
                     }
                 }
             }
-            _ => {}
+            Ok(_) => FollowOutcome::Quiet,
+        };
+        let step = pacing.after(outcome);
+        if let Some(line) = &step.log {
+            log::info!("{line}");
         }
-        tokio::time::sleep(POLL_INTERVAL).await;
+        tokio::time::sleep(step.delay).await;
     }
 }
 
-/// The size of `path` on `shell`'s machine in bytes: `None` for a file that does not exist yet
-/// or cannot be asked for.
-async fn file_size(shell: &dyn RemoteShell, path: &str) -> Option<u64> {
+/// The size of `path` on `shell`'s machine in bytes: `Ok(None)` for a file that does not exist
+/// yet or whose size cannot be parsed; `Err` when the target could not be asked.
+async fn file_size(shell: &dyn RemoteShell, path: &str) -> Result<Option<u64>, RemoteShellError> {
     let output = shell
         .exec(tddy_remote_shell::ExecRequest::new(format!(
             "wc -c < {}",
             shell_quote(path)
         )))
-        .await
-        .ok()?;
+        .await?;
     if output.status != 0 {
-        return None;
+        return Ok(None);
     }
-    String::from_utf8_lossy(&output.stdout).trim().parse().ok()
+    Ok(String::from_utf8_lossy(&output.stdout).trim().parse().ok())
 }
 
 /// The bytes of `path` from `from` on, `None` when they cannot be read.

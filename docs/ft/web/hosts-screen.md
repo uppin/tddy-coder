@@ -87,6 +87,12 @@ account whose workspaces cannot be listed is one unavailable row standing for th
 carrying the reason and no target; the other accounts' workspaces are listed as usual. A locked
 vault fails the listing with its reason and still carries the SSH hosts.
 
+Behind the row, a Coder workspace host has a **lifecycle**: `HostService.GetHostLifecycle`
+reports its power state and scheduled shutdown, and `StartHost` / `StopHost` run
+`coder start` / `coder stop -y` as kept, `host`-labelled tasks whose output is read through
+the task surface. A daemon host and an SSH host advertise no lifecycle operation, and each
+operation they are asked for is refused with the reason.
+
 ## Scope
 
 - The screen does **not** change how a host is named, selected or reached. The host directory, the

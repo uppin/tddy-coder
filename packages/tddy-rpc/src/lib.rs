@@ -5,6 +5,7 @@ pub mod client_engine;
 pub mod envelope;
 pub mod instrumented;
 pub mod message;
+mod peer_forwards;
 pub mod server_engine;
 pub mod status;
 pub mod transport;

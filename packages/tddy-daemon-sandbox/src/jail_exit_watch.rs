@@ -232,5 +232,4 @@ impl SandboxSessionManager {
 }
 
 #[cfg(all(test, unix))]
-#[path = "jail_exit_watch_tests.rs"]
 mod tests;

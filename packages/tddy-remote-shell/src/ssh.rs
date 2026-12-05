@@ -131,6 +131,7 @@ impl RemoteShell for SshShell {
         .await?;
         if output.code == 255 {
             return Err(RemoteShellError::Unreachable {
+                kind: crate::UnreachableKind::Transport,
                 address: self.address(),
                 detail: String::from_utf8_lossy(&output.stderr).trim().to_string(),
             });

@@ -594,6 +594,8 @@ async fn a_project_home_session_is_offered_its_read_only_tools_and_the_project_h
             "work_group_remove_member",
             "work_group_move_member",
             "work_group_status",
+            "work_group_sync_stack",
+            "work_group_spawn_session",
             "work_item_merge",
             "work_item_close",
             "work_item_repoint",

@@ -113,6 +113,34 @@ service HostService {
   // it emits one HostStatsEvent immediately on subscribe, then refreshes CPU every 5 s and disk
   // every 60 s, pushing an event carrying the latest CPU and disk snapshot on each tick.
   rpc StreamHostStats(StreamHostStatsRequest) returns (stream HostStatsEvent);
+
+  // A host's lifecycle: which operations it supports, its power state, and its scheduled shutdown.
+  // Served by the host's parent daemon (the first segment of `host_id`), forwarded there.
+  rpc GetHostLifecycle(GetHostLifecycleRequest) returns (GetHostLifecycleResponse);
+
+  // Start a host that supports it; answers the start task (read its output with TaskService on
+  // `task_daemon_instance_id`). FAILED_PRECONDITION names why a host cannot be started.
+  rpc StartHost(HostLifecycleOpRequest) returns (HostLifecycleOpResponse);
+
+  // Stop a host that supports it; answers the stop task, as StartHost does.
+  rpc StopHost(HostLifecycleOpRequest) returns (HostLifecycleOpResponse);
+
+  // A session's hosts roster: its own host, its children's and its work items' hosts (automatic),
+  // and the hosts added to it by hand, each with its live state. Served by the daemon holding the
+  // session (`daemon_instance_id`; empty is this one). Only the session's owner may read or change it.
+  rpc ListHostRoster(ListHostRosterRequest) returns (ListHostRosterResponse);
+
+  // The roster, then the whole roster again on every change.
+  rpc WatchHostRoster(WatchHostRosterRequest) returns (stream HostRosterEvent);
+
+  // Add a host to a session's roster by hand; an unknown host id is NOT_FOUND naming it.
+  rpc AddRosterHost(AddRosterHostRequest) returns (AddRosterHostResponse);
+
+  // Remove any entry; a removed automatic entry never comes back on its own.
+  rpc RemoveRosterHost(RemoveRosterHostRequest) returns (RemoveRosterHostResponse);
+
+  // This daemon's free disk (the filesystem holding its data dir), routed by `daemon_instance_id`.
+  rpc GetHostDisk(GetHostDiskRequest) returns (GetHostDiskResponse);
 }
 
 // Why an add did not put a key in the agent. Every arm is something an operator can act on.
@@ -601,4 +629,155 @@ message StreamHostPromptsRequest {
 
 message StreamHostStatsRequest {
   string session_token = 1;
+}
+
+// ── Host lifecycle (#host-roster 3/10) ───────────────────────────────────────
+
+// Which lifecycle operations a host supports. A daemon host and an SSH host support none; a Coder
+// workspace supports start and stop (and the scheduled-shutdown operations from #host-roster 7/10).
+message HostLifecycleCapabilities {
+  bool start = 1;
+  bool stop = 2;
+  bool set_shutdown = 3;
+  bool extend_shutdown = 4;
+  bool cancel_shutdown = 5;
+}
+
+enum HostPowerState {
+  HOST_POWER_UNKNOWN = 0;
+  HOST_POWER_RUNNING = 1;
+  HOST_POWER_STOPPED = 2;
+  HOST_POWER_STARTING = 3;
+  HOST_POWER_STOPPING = 4;
+  HOST_POWER_FAILED = 5;
+}
+
+message HostLifecycleState {
+  string host_id = 1;
+  HostPowerState power = 2;
+  // The provider's own word for a FAILED / UNKNOWN state (e.g. Coder's build status).
+  string power_detail = 3;
+  // When the host is scheduled to shut down; absent when it is not.
+  optional uint64 shutdown_at_unix_ms = 4;
+  HostLifecycleCapabilities capabilities = 5;
+  uint64 observed_unix_ms = 6;
+}
+
+message GetHostLifecycleRequest {
+  string session_token = 1;
+  string host_id = 2;
+}
+
+message GetHostLifecycleResponse {
+  HostLifecycleState state = 1;
+}
+
+message HostLifecycleOpRequest {
+  string session_token = 1;
+  string host_id = 2;
+  // The session the start/stop task is recorded for (its `session_id`); empty for the operator.
+  string requested_by_session_id = 3;
+}
+
+message HostLifecycleOpResponse {
+  string task_id = 1;
+  // The daemon whose TaskService holds the task.
+  string task_daemon_instance_id = 2;
+  // The host's state right after the operation was started.
+  HostLifecycleState state = 3;
+}
+
+// ── Hosts roster (#host-roster 4/10) ─────────────────────────────────────────
+
+enum RosterHostKindProto {
+  ROSTER_HOST_KIND_UNSPECIFIED = 0;
+  ROSTER_HOST_KIND_DAEMON = 1;
+  ROSTER_HOST_KIND_SSH = 2;
+  ROSTER_HOST_KIND_CODER = 3;
+  ROSTER_HOST_KIND_VM = 4;
+}
+
+message HostDisk {
+  uint64 free_bytes = 1;
+  uint64 total_bytes = 2;
+  // Below the low-free-space threshold (25 GiB).
+  bool low = 3;
+  // When it was measured; a stopped host keeps its last value.
+  uint64 observed_unix_ms = 4;
+}
+
+// A running lifecycle task of a host: read it with TaskService on `daemon_instance_id`.
+message RunningTaskRef {
+  string task_id = 1;
+  string daemon_instance_id = 2;
+  string kind = 3;
+}
+
+message RosterHost {
+  string host_id = 1;
+  string label = 2;
+  RosterHostKindProto kind = 3;
+  // Added by hand; otherwise automatic, from `via_session_ids`.
+  bool manual = 4;
+  repeated string via_session_ids = 5;
+  // When it was added by hand (0 for an automatic entry).
+  uint64 added_unix_ms = 6;
+  bool reachable = 7;
+  // Why it is not reachable, in the probe's or provider's words.
+  string unreachable_reason = 8;
+  HostLifecycleState lifecycle = 9;
+  RunningTaskRef running_task = 10;
+  HostDisk disk = 11;
+}
+
+message ListHostRosterRequest {
+  string session_token = 1;
+  string session_id = 2;
+  string daemon_instance_id = 3;
+}
+
+message ListHostRosterResponse {
+  repeated RosterHost hosts = 1;
+}
+
+message WatchHostRosterRequest {
+  string session_token = 1;
+  string session_id = 2;
+  string daemon_instance_id = 3;
+}
+
+// The whole roster; the first event is the snapshot.
+message HostRosterEvent {
+  repeated RosterHost hosts = 1;
+}
+
+message AddRosterHostRequest {
+  string session_token = 1;
+  string session_id = 2;
+  string host_id = 3;
+  string daemon_instance_id = 4;
+}
+
+message AddRosterHostResponse {
+  RosterHost host = 1;
+}
+
+message RemoveRosterHostRequest {
+  string session_token = 1;
+  string session_id = 2;
+  string host_id = 3;
+  string daemon_instance_id = 4;
+}
+
+message RemoveRosterHostResponse {
+  bool removed = 1;
+}
+
+message GetHostDiskRequest {
+  string session_token = 1;
+  string daemon_instance_id = 2;
+}
+
+message GetHostDiskResponse {
+  HostDisk disk = 1;
 }

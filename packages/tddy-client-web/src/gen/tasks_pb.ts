@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file tasks.proto.
  */
 export const file_tasks: GenFile = /*@__PURE__*/
-  fileDesc("Cgt0YXNrcy5wcm90bxIFdGFza3MicQoPVGFza0NoYW5uZWxJbmZvEhIKCmNoYW5uZWxfaWQYASABKAkSDAoEbmFtZRgCIAEoCRIlCgRraW5kGAMgASgOMhcudGFza3MuQ2hhbm5lbEtpbmRQcm90bxIVCg1hY2NlcHRzX2lucHV0GAQgASgIItMBCghUYXNrSW5mbxIPCgd0YXNrX2lkGAEgASgJEgwKBGtpbmQYAiABKAkSJgoGc3RhdHVzGAMgASgOMhYudGFza3MuVGFza1N0YXR1c1Byb3RvEhEKCWV4aXRfY29kZRgEIAEoBRIVCg1lcnJvcl9tZXNzYWdlGAUgASgJEhcKD2NyZWF0ZWRfdW5peF9tcxgGIAEoBBIoCghjaGFubmVscxgHIAMoCzIWLnRhc2tzLlRhc2tDaGFubmVsSW5mbxITCgtyZXN1bHRfanNvbhgIIAEoCSJFChBMaXN0VGFza3NSZXF1ZXN0EhUKDXNlc3Npb25fdG9rZW4YASABKAkSGgoSZGFlbW9uX2luc3RhbmNlX2lkGAIgASgJIjMKEUxpc3RUYXNrc1Jlc3BvbnNlEh4KBXRhc2tzGAEgAygLMg8udGFza3MuVGFza0luZm8iVAoOR2V0VGFza1JlcXVlc3QSFQoNc2Vzc2lvbl90b2tlbhgBIAEoCRIPCgd0YXNrX2lkGAIgASgJEhoKEmRhZW1vbl9pbnN0YW5jZV9pZBgDIAEoCSIwCg9HZXRUYXNrUmVzcG9uc2USHQoEdGFzaxgBIAEoCzIPLnRhc2tzLlRhc2tJbmZvImoKEFdhdGNoVGFza1JlcXVlc3QSFQoNc2Vzc2lvbl90b2tlbhgBIAEoCRIPCgd0YXNrX2lkGAIgASgJEhIKCmNoYW5uZWxfaWQYAyABKAkSGgoSZGFlbW9uX2luc3RhbmNlX2lkGAQgASgJIm4KD1Rhc2tPdXRwdXRFdmVudBISCgpjaGFubmVsX2lkGAEgASgJEgwKBGRhdGEYAiABKAwSEQoJaXNfcmVwbGF5GAMgASgIEiYKBnN0YXR1cxgEIAEoDjIWLnRhc2tzLlRhc2tTdGF0dXNQcm90byJXChFDYW5jZWxUYXNrUmVxdWVzdBIVCg1zZXNzaW9uX3Rva2VuGAEgASgJEg8KB3Rhc2tfaWQYAiABKAkSGgoSZGFlbW9uX2luc3RhbmNlX2lkGAMgASgJIjEKEkNhbmNlbFRhc2tSZXNwb25zZRIKCgJvaxgBIAEoCBIPCgdtZXNzYWdlGAIgASgJIngKEFNlbmRJbnB1dFJlcXVlc3QSFQoNc2Vzc2lvbl90b2tlbhgBIAEoCRIPCgd0YXNrX2lkGAIgASgJEhIKCmNoYW5uZWxfaWQYAyABKAkSDAoEZGF0YRgEIAEoDBIaChJkYWVtb25faW5zdGFuY2VfaWQYBSABKAkiMAoRU2VuZElucHV0UmVzcG9uc2USCgoCb2sYASABKAgSDwoHbWVzc2FnZRgCIAEoCSJJChRXYXRjaFRhc2tMaXN0UmVxdWVzdBIVCg1zZXNzaW9uX3Rva2VuGAEgASgJEhoKEmRhZW1vbl9pbnN0YW5jZV9pZBgCIAEoCSKVAQoNVGFza0xpc3RFdmVudBITCgtpc19zbmFwc2hvdBgBIAEoCBIlCgp0YXNrX2FkZGVkGAIgASgLMg8udGFza3MuVGFza0luZm9IABInCgx0YXNrX3VwZGF0ZWQYAyABKAsyDy50YXNrcy5UYXNrSW5mb0gAEhYKDHRhc2tfcmVtb3ZlZBgEIAEoCUgAQgcKBWV2ZW50KqoBCg9UYXNrU3RhdHVzUHJvdG8SFwoTVEFTS19TVEFUVVNfVU5LTk9XThAAEhcKE1RBU0tfU1RBVFVTX1BFTkRJTkcQARIXChNUQVNLX1NUQVRVU19SVU5OSU5HEAISGQoVVEFTS19TVEFUVVNfQ09NUExFVEVEEAMSFgoSVEFTS19TVEFUVVNfRkFJTEVEEAQSGQoVVEFTS19TVEFUVVNfQ0FOQ0VMTEVEEAUqjwEKEENoYW5uZWxLaW5kUHJvdG8SGAoUQ0hBTk5FTF9LSU5EX1VOS05PV04QABIXChNDSEFOTkVMX0tJTkRfU1RET1VUEAESFwoTQ0hBTk5FTF9LSU5EX1NUREVSUhACEhkKFUNIQU5ORUxfS0lORF9DT01CSU5FRBADEhQKEENIQU5ORUxfS0lORF9QVFkQBDKQAwoLVGFza1NlcnZpY2USPgoJTGlzdFRhc2tzEhcudGFza3MuTGlzdFRhc2tzUmVxdWVzdBoYLnRhc2tzLkxpc3RUYXNrc1Jlc3BvbnNlEjgKB0dldFRhc2sSFS50YXNrcy5HZXRUYXNrUmVxdWVzdBoWLnRhc2tzLkdldFRhc2tSZXNwb25zZRI+CglXYXRjaFRhc2sSFy50YXNrcy5XYXRjaFRhc2tSZXF1ZXN0GhYudGFza3MuVGFza091dHB1dEV2ZW50MAESQQoKQ2FuY2VsVGFzaxIYLnRhc2tzLkNhbmNlbFRhc2tSZXF1ZXN0GhkudGFza3MuQ2FuY2VsVGFza1Jlc3BvbnNlEj4KCVNlbmRJbnB1dBIXLnRhc2tzLlNlbmRJbnB1dFJlcXVlc3QaGC50YXNrcy5TZW5kSW5wdXRSZXNwb25zZRJECg1XYXRjaFRhc2tMaXN0EhsudGFza3MuV2F0Y2hUYXNrTGlzdFJlcXVlc3QaFC50YXNrcy5UYXNrTGlzdEV2ZW50MAFiBnByb3RvMw");
+  fileDesc("Cgt0YXNrcy5wcm90bxIFdGFza3MicQoPVGFza0NoYW5uZWxJbmZvEhIKCmNoYW5uZWxfaWQYASABKAkSDAoEbmFtZRgCIAEoCRIlCgRraW5kGAMgASgOMhcudGFza3MuQ2hhbm5lbEtpbmRQcm90bxIVCg1hY2NlcHRzX2lucHV0GAQgASgIIoQDCghUYXNrSW5mbxIPCgd0YXNrX2lkGAEgASgJEgwKBGtpbmQYAiABKAkSJgoGc3RhdHVzGAMgASgOMhYudGFza3MuVGFza1N0YXR1c1Byb3RvEhEKCWV4aXRfY29kZRgEIAEoBRIVCg1lcnJvcl9tZXNzYWdlGAUgASgJEhcKD2NyZWF0ZWRfdW5peF9tcxgGIAEoBBIoCghjaGFubmVscxgHIAMoCzIWLnRhc2tzLlRhc2tDaGFubmVsSW5mbxITCgtyZXN1bHRfanNvbhgIIAEoCRISCgpzZXNzaW9uX2lkGAkgASgJEisKBmxhYmVscxgKIAMoCzIbLnRhc2tzLlRhc2tJbmZvLkxhYmVsc0VudHJ5EhgKEGZpbmlzaGVkX3VuaXhfbXMYCyABKAQSFwoPbG9nX25leHRfb2Zmc2V0GAwgASgEEgwKBGtlcHQYDSABKAgaLQoLTGFiZWxzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ASKkAQoQTGlzdFRhc2tzUmVxdWVzdBIVCg1zZXNzaW9uX3Rva2VuGAEgASgJEhoKEmRhZW1vbl9pbnN0YW5jZV9pZBgCIAEoCRITCgtraW5kX3ByZWZpeBgDIAEoCRIMCgRob3N0GAQgASgJEhIKCnNlc3Npb25faWQYBSABKAkSJgoGc3RhdGVzGAYgAygOMhYudGFza3MuVGFza1N0YXR1c1Byb3RvIjMKEUxpc3RUYXNrc1Jlc3BvbnNlEh4KBXRhc2tzGAEgAygLMg8udGFza3MuVGFza0luZm8iVAoOR2V0VGFza1JlcXVlc3QSFQoNc2Vzc2lvbl90b2tlbhgBIAEoCRIPCgd0YXNrX2lkGAIgASgJEhoKEmRhZW1vbl9pbnN0YW5jZV9pZBgDIAEoCSIwCg9HZXRUYXNrUmVzcG9uc2USHQoEdGFzaxgBIAEoCzIPLnRhc2tzLlRhc2tJbmZvIpQBChBXYXRjaFRhc2tSZXF1ZXN0EhUKDXNlc3Npb25fdG9rZW4YASABKAkSDwoHdGFza19pZBgCIAEoCRISCgpjaGFubmVsX2lkGAMgASgJEhoKEmRhZW1vbl9pbnN0YW5jZV9pZBgEIAEoCRIYCgtmcm9tX29mZnNldBgFIAEoBEgAiAEBQg4KDF9mcm9tX29mZnNldCKUAQoPVGFza091dHB1dEV2ZW50EhIKCmNoYW5uZWxfaWQYASABKAkSDAoEZGF0YRgCIAEoDBIRCglpc19yZXBsYXkYAyABKAgSJgoGc3RhdHVzGAQgASgOMhYudGFza3MuVGFza1N0YXR1c1Byb3RvEiQKCGxvZ19saW5lGAUgASgLMhIudGFza3MuVGFza0xvZ0xpbmUiVwoRQ2FuY2VsVGFza1JlcXVlc3QSFQoNc2Vzc2lvbl90b2tlbhgBIAEoCRIPCgd0YXNrX2lkGAIgASgJEhoKEmRhZW1vbl9pbnN0YW5jZV9pZBgDIAEoCSIxChJDYW5jZWxUYXNrUmVzcG9uc2USCgoCb2sYASABKAgSDwoHbWVzc2FnZRgCIAEoCSJ4ChBTZW5kSW5wdXRSZXF1ZXN0EhUKDXNlc3Npb25fdG9rZW4YASABKAkSDwoHdGFza19pZBgCIAEoCRISCgpjaGFubmVsX2lkGAMgASgJEgwKBGRhdGEYBCABKAwSGgoSZGFlbW9uX2luc3RhbmNlX2lkGAUgASgJIjAKEVNlbmRJbnB1dFJlc3BvbnNlEgoKAm9rGAEgASgIEg8KB21lc3NhZ2UYAiABKAkiSQoUV2F0Y2hUYXNrTGlzdFJlcXVlc3QSFQoNc2Vzc2lvbl90b2tlbhgBIAEoCRIaChJkYWVtb25faW5zdGFuY2VfaWQYAiABKAkilQEKDVRhc2tMaXN0RXZlbnQSEwoLaXNfc25hcHNob3QYASABKAgSJQoKdGFza19hZGRlZBgCIAEoCzIPLnRhc2tzLlRhc2tJbmZvSAASJwoMdGFza191cGRhdGVkGAMgASgLMg8udGFza3MuVGFza0luZm9IABIWCgx0YXNrX3JlbW92ZWQYBCABKAlIAEIHCgVldmVudCJjCgtUYXNrTG9nTGluZRIOCgZvZmZzZXQYASABKAQSDwoHdW5peF9tcxgCIAEoBBIlCgZzdHJlYW0YAyABKA4yFS50YXNrcy5Mb2dTdHJlYW1Qcm90bxIMCgR0ZXh0GAQgASgJIqIBChVSZWFkVGFza091dHB1dFJlcXVlc3QSFQoNc2Vzc2lvbl90b2tlbhgBIAEoCRIPCgd0YXNrX2lkGAIgASgJEhoKEmRhZW1vbl9pbnN0YW5jZV9pZBgDIAEoCRIYCgtmcm9tX29mZnNldBgEIAEoBEgAiAEBEg0KBWxpbWl0GAUgASgNEgwKBHRhaWwYBiABKA1CDgoMX2Zyb21fb2Zmc2V0Ip8BChZSZWFkVGFza091dHB1dFJlc3BvbnNlEh0KBHRhc2sYASABKAsyDy50YXNrcy5UYXNrSW5mbxIhCgVsaW5lcxgCIAMoCzISLnRhc2tzLlRhc2tMb2dMaW5lEhQKDGZpcnN0X29mZnNldBgDIAEoBBITCgtuZXh0X29mZnNldBgEIAEoBBIYChB0cnVuY2F0ZWRfYmVmb3JlGAUgASgIIrIBChVHcmVwVGFza091dHB1dFJlcXVlc3QSFQoNc2Vzc2lvbl90b2tlbhgBIAEoCRIPCgd0YXNrX2lkGAIgASgJEhoKEmRhZW1vbl9pbnN0YW5jZV9pZBgDIAEoCRIPCgdwYXR0ZXJuGAQgASgJEhgKEGNhc2VfaW5zZW5zaXRpdmUYBSABKAgSFQoNY29udGV4dF9saW5lcxgGIAEoDRITCgttYXhfbWF0Y2hlcxgHIAEoDSJ4Cg1UYXNrR3JlcE1hdGNoEiAKBGxpbmUYASABKAsyEi50YXNrcy5UYXNrTG9nTGluZRIiCgZiZWZvcmUYAiADKAsyEi50YXNrcy5UYXNrTG9nTGluZRIhCgVhZnRlchgDIAMoCzISLnRhc2tzLlRhc2tMb2dMaW5lIlIKFkdyZXBUYXNrT3V0cHV0UmVzcG9uc2USJQoHbWF0Y2hlcxgBIAMoCzIULnRhc2tzLlRhc2tHcmVwTWF0Y2gSEQoJdHJ1bmNhdGVkGAIgASgIKqoBCg9UYXNrU3RhdHVzUHJvdG8SFwoTVEFTS19TVEFUVVNfVU5LTk9XThAAEhcKE1RBU0tfU1RBVFVTX1BFTkRJTkcQARIXChNUQVNLX1NUQVRVU19SVU5OSU5HEAISGQoVVEFTS19TVEFUVVNfQ09NUExFVEVEEAMSFgoSVEFTS19TVEFUVVNfRkFJTEVEEAQSGQoVVEFTS19TVEFUVVNfQ0FOQ0VMTEVEEAUqpQEKEENoYW5uZWxLaW5kUHJvdG8SGAoUQ0hBTk5FTF9LSU5EX1VOS05PV04QABIXChNDSEFOTkVMX0tJTkRfU1RET1VUEAESFwoTQ0hBTk5FTF9LSU5EX1NUREVSUhACEhkKFUNIQU5ORUxfS0lORF9DT01CSU5FRBADEhQKEENIQU5ORUxfS0lORF9QVFkQBBIUChBDSEFOTkVMX0tJTkRfTE9HEAUqawoOTG9nU3RyZWFtUHJvdG8SFgoSTE9HX1NUUkVBTV9VTktOT1dOEAASFQoRTE9HX1NUUkVBTV9TVERPVVQQARIVChFMT0dfU1RSRUFNX1NUREVSUhACEhMKD0xPR19TVFJFQU1fSU5GTxADMq4ECgtUYXNrU2VydmljZRI+CglMaXN0VGFza3MSFy50YXNrcy5MaXN0VGFza3NSZXF1ZXN0GhgudGFza3MuTGlzdFRhc2tzUmVzcG9uc2USOAoHR2V0VGFzaxIVLnRhc2tzLkdldFRhc2tSZXF1ZXN0GhYudGFza3MuR2V0VGFza1Jlc3BvbnNlEj4KCVdhdGNoVGFzaxIXLnRhc2tzLldhdGNoVGFza1JlcXVlc3QaFi50YXNrcy5UYXNrT3V0cHV0RXZlbnQwARJBCgpDYW5jZWxUYXNrEhgudGFza3MuQ2FuY2VsVGFza1JlcXVlc3QaGS50YXNrcy5DYW5jZWxUYXNrUmVzcG9uc2USPgoJU2VuZElucHV0EhcudGFza3MuU2VuZElucHV0UmVxdWVzdBoYLnRhc2tzLlNlbmRJbnB1dFJlc3BvbnNlEkQKDVdhdGNoVGFza0xpc3QSGy50YXNrcy5XYXRjaFRhc2tMaXN0UmVxdWVzdBoULnRhc2tzLlRhc2tMaXN0RXZlbnQwARJNCg5SZWFkVGFza091dHB1dBIcLnRhc2tzLlJlYWRUYXNrT3V0cHV0UmVxdWVzdBodLnRhc2tzLlJlYWRUYXNrT3V0cHV0UmVzcG9uc2USTQoOR3JlcFRhc2tPdXRwdXQSHC50YXNrcy5HcmVwVGFza091dHB1dFJlcXVlc3QaHS50YXNrcy5HcmVwVGFza091dHB1dFJlc3BvbnNlYgZwcm90bzM");
 
 /**
  * Summary of a task channel.
@@ -97,6 +97,41 @@ export type TaskInfo = Message<"tasks.TaskInfo"> & {
    * @generated from field: string result_json = 8;
    */
   resultJson: string;
+
+  /**
+   * The session that owns the task; empty for daemon-internal tasks.
+   *
+   * @generated from field: string session_id = 9;
+   */
+  sessionId: string;
+
+  /**
+   * Labels; `host` names the host a lifecycle task acts on.
+   *
+   * @generated from field: map<string, string> labels = 10;
+   */
+  labels: { [key: string]: string };
+
+  /**
+   * 0 while the task has not finished.
+   *
+   * @generated from field: uint64 finished_unix_ms = 11;
+   */
+  finishedUnixMs: bigint;
+
+  /**
+   * The offset the next log line will get (0 without a log).
+   *
+   * @generated from field: uint64 log_next_offset = 12;
+   */
+  logNextOffset: bigint;
+
+  /**
+   * Kept 24 h outside the registry's cap, and restored after a daemon restart.
+   *
+   * @generated from field: bool kept = 13;
+   */
+  kept: boolean;
 };
 
 /**
@@ -121,6 +156,30 @@ export type ListTasksRequest = Message<"tasks.ListTasksRequest"> & {
    * @generated from field: string daemon_instance_id = 2;
    */
   daemonInstanceId: string;
+
+  /**
+   * Filters; an empty field matches every task.
+   *
+   * @generated from field: string kind_prefix = 3;
+   */
+  kindPrefix: string;
+
+  /**
+   * The task's `host` label.
+   *
+   * @generated from field: string host = 4;
+   */
+  host: string;
+
+  /**
+   * @generated from field: string session_id = 5;
+   */
+  sessionId: string;
+
+  /**
+   * @generated from field: repeated tasks.TaskStatusProto states = 6;
+   */
+  states: TaskStatusProto[];
 };
 
 /**
@@ -219,6 +278,14 @@ export type WatchTaskRequest = Message<"tasks.WatchTaskRequest"> & {
    * @generated from field: string daemon_instance_id = 4;
    */
   daemonInstanceId: string;
+
+  /**
+   * A log channel only: replay from this line offset (clamped to the oldest line held), then
+   * follow. Absent: replay every line held.
+   *
+   * @generated from field: optional uint64 from_offset = 5;
+   */
+  fromOffset?: bigint;
 };
 
 /**
@@ -258,6 +325,13 @@ export type TaskOutputEvent = Message<"tasks.TaskOutputEvent"> & {
    * @generated from field: tasks.TaskStatusProto status = 4;
    */
   status: TaskStatusProto;
+
+  /**
+   * A line of a log channel (`CHANNEL_KIND_LOG`); `data` is empty for these events.
+   *
+   * @generated from field: tasks.TaskLogLine log_line = 5;
+   */
+  logLine?: TaskLogLine;
 };
 
 /**
@@ -449,6 +523,233 @@ export const TaskListEventSchema: GenMessage<TaskListEvent> = /*@__PURE__*/
   messageDesc(file_tasks, 13);
 
 /**
+ * @generated from message tasks.TaskLogLine
+ */
+export type TaskLogLine = Message<"tasks.TaskLogLine"> & {
+  /**
+   * @generated from field: uint64 offset = 1;
+   */
+  offset: bigint;
+
+  /**
+   * @generated from field: uint64 unix_ms = 2;
+   */
+  unixMs: bigint;
+
+  /**
+   * @generated from field: tasks.LogStreamProto stream = 3;
+   */
+  stream: LogStreamProto;
+
+  /**
+   * @generated from field: string text = 4;
+   */
+  text: string;
+};
+
+/**
+ * Describes the message tasks.TaskLogLine.
+ * Use `create(TaskLogLineSchema)` to create a new message.
+ */
+export const TaskLogLineSchema: GenMessage<TaskLogLine> = /*@__PURE__*/
+  messageDesc(file_tasks, 14);
+
+/**
+ * @generated from message tasks.ReadTaskOutputRequest
+ */
+export type ReadTaskOutputRequest = Message<"tasks.ReadTaskOutputRequest"> & {
+  /**
+   * @generated from field: string session_token = 1;
+   */
+  sessionToken: string;
+
+  /**
+   * @generated from field: string task_id = 2;
+   */
+  taskId: string;
+
+  /**
+   * @generated from field: string daemon_instance_id = 3;
+   */
+  daemonInstanceId: string;
+
+  /**
+   * Read forward from this offset (clamped to the oldest line held).
+   *
+   * @generated from field: optional uint64 from_offset = 4;
+   */
+  fromOffset?: bigint;
+
+  /**
+   * Lines read forward at most (capped at 2000).
+   *
+   * @generated from field: uint32 limit = 5;
+   */
+  limit: number;
+
+  /**
+   * Without `from_offset`: the last `tail` lines.
+   *
+   * @generated from field: uint32 tail = 6;
+   */
+  tail: number;
+};
+
+/**
+ * Describes the message tasks.ReadTaskOutputRequest.
+ * Use `create(ReadTaskOutputRequestSchema)` to create a new message.
+ */
+export const ReadTaskOutputRequestSchema: GenMessage<ReadTaskOutputRequest> = /*@__PURE__*/
+  messageDesc(file_tasks, 15);
+
+/**
+ * @generated from message tasks.ReadTaskOutputResponse
+ */
+export type ReadTaskOutputResponse = Message<"tasks.ReadTaskOutputResponse"> & {
+  /**
+   * @generated from field: tasks.TaskInfo task = 1;
+   */
+  task?: TaskInfo;
+
+  /**
+   * @generated from field: repeated tasks.TaskLogLine lines = 2;
+   */
+  lines: TaskLogLine[];
+
+  /**
+   * The oldest line the log still holds.
+   *
+   * @generated from field: uint64 first_offset = 3;
+   */
+  firstOffset: bigint;
+
+  /**
+   * Where a follower resumes.
+   *
+   * @generated from field: uint64 next_offset = 4;
+   */
+  nextOffset: bigint;
+
+  /**
+   * Lines before the requested offset were dropped past the log's cap.
+   *
+   * @generated from field: bool truncated_before = 5;
+   */
+  truncatedBefore: boolean;
+};
+
+/**
+ * Describes the message tasks.ReadTaskOutputResponse.
+ * Use `create(ReadTaskOutputResponseSchema)` to create a new message.
+ */
+export const ReadTaskOutputResponseSchema: GenMessage<ReadTaskOutputResponse> = /*@__PURE__*/
+  messageDesc(file_tasks, 16);
+
+/**
+ * @generated from message tasks.GrepTaskOutputRequest
+ */
+export type GrepTaskOutputRequest = Message<"tasks.GrepTaskOutputRequest"> & {
+  /**
+   * @generated from field: string session_token = 1;
+   */
+  sessionToken: string;
+
+  /**
+   * @generated from field: string task_id = 2;
+   */
+  taskId: string;
+
+  /**
+   * @generated from field: string daemon_instance_id = 3;
+   */
+  daemonInstanceId: string;
+
+  /**
+   * A regular expression.
+   *
+   * @generated from field: string pattern = 4;
+   */
+  pattern: string;
+
+  /**
+   * @generated from field: bool case_insensitive = 5;
+   */
+  caseInsensitive: boolean;
+
+  /**
+   * Context lines on each side (capped at 20).
+   *
+   * @generated from field: uint32 context_lines = 6;
+   */
+  contextLines: number;
+
+  /**
+   * Matches answered at most (capped at 500).
+   *
+   * @generated from field: uint32 max_matches = 7;
+   */
+  maxMatches: number;
+};
+
+/**
+ * Describes the message tasks.GrepTaskOutputRequest.
+ * Use `create(GrepTaskOutputRequestSchema)` to create a new message.
+ */
+export const GrepTaskOutputRequestSchema: GenMessage<GrepTaskOutputRequest> = /*@__PURE__*/
+  messageDesc(file_tasks, 17);
+
+/**
+ * @generated from message tasks.TaskGrepMatch
+ */
+export type TaskGrepMatch = Message<"tasks.TaskGrepMatch"> & {
+  /**
+   * @generated from field: tasks.TaskLogLine line = 1;
+   */
+  line?: TaskLogLine;
+
+  /**
+   * @generated from field: repeated tasks.TaskLogLine before = 2;
+   */
+  before: TaskLogLine[];
+
+  /**
+   * @generated from field: repeated tasks.TaskLogLine after = 3;
+   */
+  after: TaskLogLine[];
+};
+
+/**
+ * Describes the message tasks.TaskGrepMatch.
+ * Use `create(TaskGrepMatchSchema)` to create a new message.
+ */
+export const TaskGrepMatchSchema: GenMessage<TaskGrepMatch> = /*@__PURE__*/
+  messageDesc(file_tasks, 18);
+
+/**
+ * @generated from message tasks.GrepTaskOutputResponse
+ */
+export type GrepTaskOutputResponse = Message<"tasks.GrepTaskOutputResponse"> & {
+  /**
+   * @generated from field: repeated tasks.TaskGrepMatch matches = 1;
+   */
+  matches: TaskGrepMatch[];
+
+  /**
+   * More lines matched than `max_matches`.
+   *
+   * @generated from field: bool truncated = 2;
+   */
+  truncated: boolean;
+};
+
+/**
+ * Describes the message tasks.GrepTaskOutputResponse.
+ * Use `create(GrepTaskOutputResponseSchema)` to create a new message.
+ */
+export const GrepTaskOutputResponseSchema: GenMessage<GrepTaskOutputResponse> = /*@__PURE__*/
+  messageDesc(file_tasks, 19);
+
+/**
  * @generated from enum tasks.TaskStatusProto
  */
 export enum TaskStatusProto {
@@ -517,6 +818,13 @@ export enum ChannelKindProto {
    * @generated from enum value: CHANNEL_KIND_PTY = 4;
    */
   CHANNEL_KIND_PTY = 4,
+
+  /**
+   * A line log: read with ReadTaskOutput / GrepTaskOutput, followed with WatchTask.from_offset.
+   *
+   * @generated from enum value: CHANNEL_KIND_LOG = 5;
+   */
+  CHANNEL_KIND_LOG = 5,
 }
 
 /**
@@ -524,6 +832,39 @@ export enum ChannelKindProto {
  */
 export const ChannelKindProtoSchema: GenEnum<ChannelKindProto> = /*@__PURE__*/
   enumDesc(file_tasks, 1);
+
+/**
+ * @generated from enum tasks.LogStreamProto
+ */
+export enum LogStreamProto {
+  /**
+   * @generated from enum value: LOG_STREAM_UNKNOWN = 0;
+   */
+  LOG_STREAM_UNKNOWN = 0,
+
+  /**
+   * @generated from enum value: LOG_STREAM_STDOUT = 1;
+   */
+  LOG_STREAM_STDOUT = 1,
+
+  /**
+   * @generated from enum value: LOG_STREAM_STDERR = 2;
+   */
+  LOG_STREAM_STDERR = 2,
+
+  /**
+   * A line the task wrote about its own progress.
+   *
+   * @generated from enum value: LOG_STREAM_INFO = 3;
+   */
+  LOG_STREAM_INFO = 3,
+}
+
+/**
+ * Describes the enum tasks.LogStreamProto.
+ */
+export const LogStreamProtoSchema: GenEnum<LogStreamProto> = /*@__PURE__*/
+  enumDesc(file_tasks, 2);
 
 /**
  * Task management service — manage, observe, and cancel long-running background tasks.
@@ -600,6 +941,26 @@ export const TaskService: GenService<{
     methodKind: "server_streaming";
     input: typeof WatchTaskListRequestSchema;
     output: typeof TaskListEventSchema;
+  },
+  /**
+   * A window of a task's line log: the last `tail` lines, or `limit` lines from `from_offset`.
+   *
+   * @generated from rpc tasks.TaskService.ReadTaskOutput
+   */
+  readTaskOutput: {
+    methodKind: "unary";
+    input: typeof ReadTaskOutputRequestSchema;
+    output: typeof ReadTaskOutputResponseSchema;
+  },
+  /**
+   * The lines of a task's log matching a regular expression, with context; bounded.
+   *
+   * @generated from rpc tasks.TaskService.GrepTaskOutput
+   */
+  grepTaskOutput: {
+    methodKind: "unary";
+    input: typeof GrepTaskOutputRequestSchema;
+    output: typeof GrepTaskOutputResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_tasks, 0);

@@ -93,7 +93,7 @@ pub fn spawn_local_participant_metadata_watcher(
 
 /// A LiveKit room participant that routes RPC traffic to a [`ServerEngine`].
 pub struct LiveKitParticipant<S: crate::bridge::RpcService> {
-    room: Room,
+    room: Arc<Room>,
     server: Arc<ServerEngine<S>>,
     events: mpsc::UnboundedReceiver<RoomEvent>,
     /// Sender half of the channel drained by the response-drain task (see [`spawn_response_drain`]
@@ -116,6 +116,20 @@ pub struct LiveKitParticipant<S: crate::bridge::RpcService> {
 /// handler tasks rather than letting memory grow unbounded.
 const OUTGOING_QUEUE_CAPACITY: usize = 256;
 
+/// Dropping a participant takes it out of its room: the SDK's `Room` has no `Drop`, and a room that
+/// is never closed keeps its engine, its tasks and its server-side presence for as long as the
+/// process lives.
+impl<S: crate::bridge::RpcService> Drop for LiveKitParticipant<S> {
+    fn drop(&mut self) {
+        let room = self.room.clone();
+        if let Ok(handle) = tokio::runtime::Handle::try_current() {
+            handle.spawn(async move {
+                let _ = room.close().await;
+            });
+        }
+    }
+}
+
 impl<S: crate::bridge::RpcService> LiveKitParticipant<S> {
     /// Connect to a LiveKit room and create a participant that will serve RPC.
     pub async fn connect(
@@ -131,6 +145,7 @@ impl<S: crate::bridge::RpcService> LiveKitParticipant<S> {
         let server = Arc::new(ServerEngine::new(service, RequestTransport::LiveKit));
         crate::pin_webrtc_runtime();
         let (room, events) = Room::connect(url, token, room_options).await?;
+        let room = Arc::new(room);
         log::info!(
             "[echo_server] LiveKitParticipant connected, identity={:?}",
             room.local_participant().identity()
@@ -166,6 +181,7 @@ impl<S: crate::bridge::RpcService> LiveKitParticipant<S> {
         log::debug!("LiveKitParticipant::connect_for_reconnect url={}", url);
         crate::pin_webrtc_runtime();
         let (room, events) = Room::connect(url, token, room_options).await?;
+        let room = Arc::new(room);
         log::info!(
             "[echo_server] LiveKitParticipant connected (reconnect), identity={:?}",
             room.local_participant().identity()
@@ -324,7 +340,7 @@ impl<S: crate::bridge::RpcService> LiveKitParticipant<S> {
 
     /// Access the underlying room.
     pub fn room(&self) -> &Room {
-        &self.room
+        self.room.as_ref()
     }
 
     /// Lock shared with [`spawn_local_participant_metadata_watcher`] and internal metadata publishers; pass to the watcher when wiring manually.
@@ -390,6 +406,8 @@ impl<S: crate::bridge::RpcService> JoinedParticipant<S> {
                 log::info!("[livekit] shutdown requested");
             }
         }
+
+        self.shared_publisher.end();
 
         if let Some(t) = metadata_task {
             t.abort();

@@ -28,7 +28,11 @@ pub(super) struct Registries {
 }
 
 impl Registries {
-    pub(super) fn open(config: &DaemonConfig, user_resolver: Option<&SessionUserResolver>) -> Self {
+    pub(super) fn open(
+        config: &DaemonConfig,
+        user_resolver: Option<&SessionUserResolver>,
+        tddy_data_dir: &std::path::Path,
+    ) -> Self {
         // The handle the config service reconfigures the LiveKit connection through. Built before the
         // roster because the roster holds it; the connection it supervises is assembled at the end,
         // once there is a roster to serve on the room.
@@ -43,8 +47,16 @@ impl Registries {
 
         // Create one shared CliSessionManager — injected into both the Telegram spawn path and
         // DaemonSessionHost so that Telegram-launched sessions are attachable via the terminal RPCs.
-        let shared_cli_manager =
-            Arc::new(tddy_session_lifecycle::cli_session_manager::CliSessionManager::new());
+        // Its task registry is the daemon's one shared registry; kept tasks live under the data
+        // directory and are restored by the runtime mount (`restore_kept`).
+        let task_registry = tddy_task::TaskRegistry::new().with_store(Arc::new(
+            tddy_task::TaskStore::new(Arc::new(tddy_fs::DiskFs), tddy_data_dir.join("tasks")),
+        ));
+        let shared_cli_manager = Arc::new(
+            tddy_session_lifecycle::cli_session_manager::CliSessionManager::with_task_registry(
+                task_registry,
+            ),
+        );
 
         // One registry of hosted session rooms for the whole daemon: `StartSession` opens rooms in it
         // and both deletion paths — the `DeleteSession` RPC and Telegram's Delete button — close them
