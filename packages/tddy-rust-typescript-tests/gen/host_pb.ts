@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file host.proto.
  */
 export const file_host: GenFile = /*@__PURE__*/
-  fileDesc("Cgpob3N0LnByb3RvEgRob3N0IlcKEUFkZEhvc3RLZXlSZXF1ZXN0EhUKDXNlc3Npb25fdG9rZW4YASABKAkSGgoSZGFlbW9uX2luc3RhbmNlX2lkGAIgASgJEg8KB3N1YmplY3QYAyABKAkiegoSQWRkSG9zdEtleVJlc3BvbnNlEg0KBWFkZGVkGAEgASgIEigKB291dGNvbWUYAiABKA4yFy5ob3N0LkFkZEhvc3RLZXlPdXRjb21lEhMKC2ZpbmdlcnByaW50GAMgASgJEhYKDmZhaWx1cmVfcmVhc29uGAQgASgJInkKF0Fuc3dlckhvc3RQcm9tcHRSZXF1ZXN0EhUKDXNlc3Npb25fdG9rZW4YASABKAkSGgoSZGFlbW9uX2luc3RhbmNlX2lkGAIgASgJEhEKCXByb21wdF9pZBgDIAEoCRIYChBlbmNyeXB0ZWRfYW5zd2VyGAQgASgMIkYKGEFuc3dlckhvc3RQcm9tcHRSZXNwb25zZRIQCghhY2NlcHRlZBgBIAEoCBIYChByZWplY3Rpb25fcmVhc29uGAIgASgJIk4KDkNvZGVyV29ya3NwYWNlEg0KBW93bmVyGAEgASgJEgwKBG5hbWUYAiABKAkSDgoGc3RhdHVzGAMgASgJEg8KB3J1bm5pbmcYBCABKAgiSwoTRWxpZ2libGVEYWVtb25FbnRyeRITCgtpbnN0YW5jZV9pZBgBIAEoCRINCgVsYWJlbBgCIAEoCRIQCghpc19sb2NhbBgDIAEoCCJjChVHZXRIb3N0VG9vbGluZ1JlcXVlc3QSFQoNc2Vzc2lvbl90b2tlbhgBIAEoCRIaChJkYWVtb25faW5zdGFuY2VfaWQYAiABKAkSFwoPZ2l0aHViX2hvc3RuYW1lGAMgASgJIoACChZHZXRIb3N0VG9vbGluZ1Jlc3BvbnNlEhoKEmRhZW1vbl9pbnN0YW5jZV9pZBgBIAEoCRIiCgNnaXQYAiABKAsyFS5ob3N0Lkhvc3RHaXRJZGVudGl0eRInCgpnaXRodWJfY2xpGAMgASgLMhMuaG9zdC5Ib3N0R2l0aHViQ2xpEiUKCXNzaF9hZ2VudBgEIAEoCzISLmhvc3QuSG9zdFNzaEFnZW50Ei8KDnJlbW90ZV9kZXNrdG9wGAUgAygLMhcuaG9zdC5Ib3N0UmVtb3RlRGVza3RvcBIlCgljb2Rlcl9jbGkYBiABKAsyEi5ob3N0Lkhvc3RDb2RlckNsaSIyCgxIb3N0Q29kZXJDbGkSEQoJaW5zdGFsbGVkGAEgASgIEg8KB3ZlcnNpb24YAiABKAkiPwoMSG9zdENwdVN0YXRzEhgKEHBlcl9jb3JlX3BlcmNlbnQYASADKAISFQoNbG9naWNhbF9jb3JlcxgCIAEoDSJSCg1Ib3N0RGlza1N0YXRzEhcKD2F2YWlsYWJsZV9ieXRlcxgBIAEoBBITCgt0b3RhbF9ieXRlcxgCIAEoBBITCgtwcm9qZWN0X2RpchgDIAEoCSKJAQoPSG9zdEdpdElkZW50aXR5EiMKB291dGNvbWUYASABKA4yEi5ob3N0LlByb2JlT3V0Y29tZRISCgpjb25maWd1cmVkGAIgASgIEhEKCXVzZXJfbmFtZRgDIAEoCRISCgp1c2VyX2VtYWlsGAQgASgJEhYKDmZhaWx1cmVfcmVhc29uGAUgASgJIoUBCg1Ib3N0R2l0aHViQ2xpEiMKB291dGNvbWUYASABKA4yEi5ob3N0LlByb2JlT3V0Y29tZRIRCglpbnN0YWxsZWQYAiABKAgSFQoNYXV0aGVudGljYXRlZBgDIAEoCBINCgVsb2dpbhgEIAEoCRIWCg5mYWlsdXJlX3JlYXNvbhgFIAEoCSJHChBIb3N0S2V5Q2FuZGlkYXRlEgwKBHBhdGgYASABKAkSEAoIa2V5X3R5cGUYAiABKAkSEwoLZmluZ2VycHJpbnQYAyABKAkiUgoNSG9zdExvYWRTdGF0cxISCgpvbmVfbWludXRlGAEgASgBEhQKDGZpdmVfbWludXRlcxgCIAEoARIXCg9maWZ0ZWVuX21pbnV0ZXMYAyABKAEiPwoPSG9zdE1lbW9yeVN0YXRzEhcKD2F2YWlsYWJsZV9ieXRlcxgBIAEoBBITCgt0b3RhbF9ieXRlcxgCIAEoBCLtAQoPSG9zdFByb21wdEV2ZW50EhEKCXByb21wdF9pZBgBIAEoCRIaChJkYWVtb25faW5zdGFuY2VfaWQYAiABKAkSIgoEa2luZBgDIAEoDjIULmhvc3QuSG9zdFByb21wdEtpbmQSDwoHc3ViamVjdBgEIAEoCRIXCg9ob3N0X3B1YmxpY19rZXkYBSABKAwSIwobaG9zdF9wdWJsaWNfa2V5X2ZpbmdlcnByaW50GAYgASgJEhoKEmV4cGlyZXNfYXRfdW5peF9tcxgHIAEoAxIcChRvZmZlcmVkX2F1dGhfbWV0aG9kcxgIIAMoBSKOAgoRSG9zdFJlbW90ZURlc2t0b3ASIwoHb3V0Y29tZRgBIAEoDjISLmhvc3QuUHJvYmVPdXRjb21lEhAKCHByb3RvY29sGAIgASgFEhIKCmNhbl9icmlkZ2UYAyABKAgSGQoRZGVza3RvcF9yZWFjaGFibGUYBCABKAgSDAoEcG9ydBgFIAEoDRIWCg5mYWlsdXJlX3JlYXNvbhgGIAEoCRISCgpjaGFubmVsX2lkGAcgASgJEiYKBGtpbmQYCCABKA4yGC5ob3N0LkRlc2t0b3BDaGFubmVsS2luZBIPCgdkaXNwbGF5GAkgASgNEg0KBWxhYmVsGAogASgJEhEKCWRldmljZV9pZBgLIAEoCSJ/CgxIb3N0U3NoQWdlbnQSIwoHb3V0Y29tZRgBIAEoDjISLmhvc3QuUHJvYmVPdXRjb21lEhEKCXJlYWNoYWJsZRgCIAEoCBIfCgRrZXlzGAMgAygLMhEuaG9zdC5Tc2hBZ2VudEtleRIWCg5mYWlsdXJlX3JlYXNvbhgEIAEoCSKeAQoOSG9zdFN0YXRzRXZlbnQSHwoDY3B1GAEgASgLMhIuaG9zdC5Ib3N0Q3B1U3RhdHMSIQoEZGlzaxgCIAEoCzITLmhvc3QuSG9zdERpc2tTdGF0cxIlCgZtZW1vcnkYAyABKAsyFS5ob3N0Lkhvc3RNZW1vcnlTdGF0cxIhCgRsb2FkGAQgASgLMhMuaG9zdC5Ib3N0TG9hZFN0YXRzIuEBCg5Lbm93bkhvc3RFbnRyeRITCgtpbnN0YW5jZV9pZBgBIAEoCRINCgVsYWJlbBgCIAEoCRIOCgZvbmxpbmUYAyABKAgSGgoSZmlyc3Rfc2Vlbl91bml4X21zGAQgASgDEhkKEWxhc3Rfc2Vlbl91bml4X21zGAUgASgDEhcKD3JlcG9zX2Jhc2VfcGF0aBgGIAEoCRIcChRtYXhfYXR0YWNobWVudF9ieXRlcxgHIAEoBBIQCghpc19sb2NhbBgIIAEoCBIbChNyb3V0aW5nX2luc3RhbmNlX2lkGAkgASgJImMKGkxpc3RDb2RlcldvcmtzcGFjZXNSZXF1ZXN0EhUKDXNlc3Npb25fdG9rZW4YASABKAkSGgoSZGFlbW9uX2luc3RhbmNlX2lkGAIgASgJEhIKCmFjY291bnRfaWQYAyABKAkihAEKG0xpc3RDb2RlcldvcmtzcGFjZXNSZXNwb25zZRIjCgdvdXRjb21lGAEgASgOMhIuaG9zdC5Qcm9iZU91dGNvbWUSFgoOZmFpbHVyZV9yZWFzb24YAiABKAkSKAoKd29ya3NwYWNlcxgDIAMoCzIULmhvc3QuQ29kZXJXb3Jrc3BhY2UiugEKC0Rlcml2ZWRIb3N0EgoKAmlkGAEgASgJEg0KBWxhYmVsGAIgASgJEiMKBGtpbmQYAyABKA4yFS5ob3N0LkRlcml2ZWRIb3N0S2luZBIaChJwYXJlbnRfaW5zdGFuY2VfaWQYBCABKAkSJgoGdGFyZ2V0GAUgASgLMhYuc2Vzc2lvbi5TZXNzaW9uVGFyZ2V0Eg4KBnVzYWJsZRgGIAEoCBIXCg91bnVzYWJsZV9yZWFzb24YByABKAkiTAoXTGlzdERlcml2ZWRIb3N0c1JlcXVlc3QSFQoNc2Vzc2lvbl90b2tlbhgBIAEoCRIaChJkYWVtb25faW5zdGFuY2VfaWQYAiABKAkieQoYTGlzdERlcml2ZWRIb3N0c1Jlc3BvbnNlEiMKB291dGNvbWUYASABKA4yEi5ob3N0LlByb2JlT3V0Y29tZRIWCg5mYWlsdXJlX3JlYXNvbhgCIAEoCRIgCgVob3N0cxgDIAMoCzIRLmhvc3QuRGVyaXZlZEhvc3QiMwoaTGlzdEVsaWdpYmxlRGFlbW9uc1JlcXVlc3QSFQoNc2Vzc2lvbl90b2tlbhgBIAEoCSJJChtMaXN0RWxpZ2libGVEYWVtb25zUmVzcG9uc2USKgoHZGFlbW9ucxgBIAMoCzIZLmhvc3QuRWxpZ2libGVEYWVtb25FbnRyeSJRChxMaXN0SG9zdEtleUNhbmRpZGF0ZXNSZXF1ZXN0EhUKDXNlc3Npb25fdG9rZW4YASABKAkSGgoSZGFlbW9uX2luc3RhbmNlX2lkGAIgASgJIksKHUxpc3RIb3N0S2V5Q2FuZGlkYXRlc1Jlc3BvbnNlEioKCmNhbmRpZGF0ZXMYASADKAsyFi5ob3N0Lkhvc3RLZXlDYW5kaWRhdGUiTgoZTGlzdFNzaENvbmZpZ0hvc3RzUmVxdWVzdBIVCg1zZXNzaW9uX3Rva2VuGAEgASgJEhoKEmRhZW1vbl9pbnN0YW5jZV9pZBgCIAEoCSIeCg1Tc2hDb25maWdIb3N0Eg0KBWFsaWFzGAEgASgJIn0KGkxpc3RTc2hDb25maWdIb3N0c1Jlc3BvbnNlEiMKB291dGNvbWUYASABKA4yEi5ob3N0LlByb2JlT3V0Y29tZRIWCg5mYWlsdXJlX3JlYXNvbhgCIAEoCRIiCgVob3N0cxgDIAMoCzITLmhvc3QuU3NoQ29uZmlnSG9zdCIuChVMaXN0S25vd25Ib3N0c1JlcXVlc3QSFQoNc2Vzc2lvbl90b2tlbhgBIAEoCSI9ChZMaXN0S25vd25Ib3N0c1Jlc3BvbnNlEiMKBWhvc3RzGAEgAygLMhQuaG9zdC5Lbm93bkhvc3RFbnRyeSJFCgtTc2hBZ2VudEtleRIQCghrZXlfdHlwZRgBIAEoCRITCgtmaW5nZXJwcmludBgCIAEoCRIPCgdjb21tZW50GAMgASgJIk0KGFN0cmVhbUhvc3RQcm9tcHRzUmVxdWVzdBIVCg1zZXNzaW9uX3Rva2VuGAEgASgJEhoKEmRhZW1vbl9pbnN0YW5jZV9pZBgCIAEoCSIvChZTdHJlYW1Ib3N0U3RhdHNSZXF1ZXN0EhUKDXNlc3Npb25fdG9rZW4YASABKAkq+QEKEUFkZEhvc3RLZXlPdXRjb21lEiQKIEFERF9IT1NUX0tFWV9PVVRDT01FX1VOU1BFQ0lGSUVEEAASHgoaQUREX0hPU1RfS0VZX09VVENPTUVfQURERUQQARIpCiVBRERfSE9TVF9LRVlfT1VUQ09NRV9XUk9OR19QQVNTUEhSQVNFEAISJwojQUREX0hPU1RfS0VZX09VVENPTUVfUFJPTVBUX0VYUElSRUQQAxIhCh1BRERfSE9TVF9LRVlfT1VUQ09NRV9OT19BR0VOVBAEEicKI0FERF9IT1NUX0tFWV9PVVRDT01FX0tFWV9VTlJFQURBQkxFEAUqrAEKDkhvc3RQcm9tcHRLaW5kEiAKHEhPU1RfUFJPTVBUX0tJTkRfVU5TUEVDSUZJRUQQABInCiNIT1NUX1BST01QVF9LSU5EX1NTSF9LRVlfUEFTU1BIUkFTRRABEiUKIUhPU1RfUFJPTVBUX0tJTkRfREVTS1RPUF9QQVNTV09SRBACEigKJEhPU1RfUFJPTVBUX0tJTkRfREVTS1RPUF9DUkVERU5USUFMUxADKqsBChJEZXNrdG9wQ2hhbm5lbEtpbmQSJAogREVTS1RPUF9DSEFOTkVMX0tJTkRfVU5TUEVDSUZJRUQQABIhCh1ERVNLVE9QX0NIQU5ORUxfS0lORF9FTkRQT0lOVBABEiQKIERFU0tUT1BfQ0hBTk5FTF9LSU5EX1gxMV9ESVNQTEFZEAISJgoiREVTS1RPUF9DSEFOTkVMX0tJTkRfSU9TX1NJTVVMQVRPUhADKmwKD0Rlcml2ZWRIb3N0S2luZBIhCh1ERVJJVkVEX0hPU1RfS0lORF9VTlNQRUNJRklFRBAAEhkKFURFUklWRURfSE9TVF9LSU5EX1NTSBABEhsKF0RFUklWRURfSE9TVF9LSU5EX0NPREVSEAIqfAoMUHJvYmVPdXRjb21lEh0KGVBST0JFX09VVENPTUVfVU5TUEVDSUZJRUQQABIUChBQUk9CRV9PVVRDT01FX09LEAESGAoUUFJPQkVfT1VUQ09NRV9GQUlMRUQQAhIdChlQUk9CRV9PVVRDT01FX1VOU1VQUE9SVEVEEAMymAcKC0hvc3RTZXJ2aWNlEloKE0xpc3RFbGlnaWJsZURhZW1vbnMSIC5ob3N0Lkxpc3RFbGlnaWJsZURhZW1vbnNSZXF1ZXN0GiEuaG9zdC5MaXN0RWxpZ2libGVEYWVtb25zUmVzcG9uc2USSwoOTGlzdEtub3duSG9zdHMSGy5ob3N0Lkxpc3RLbm93bkhvc3RzUmVxdWVzdBocLmhvc3QuTGlzdEtub3duSG9zdHNSZXNwb25zZRJLCg5HZXRIb3N0VG9vbGluZxIbLmhvc3QuR2V0SG9zdFRvb2xpbmdSZXF1ZXN0GhwuaG9zdC5HZXRIb3N0VG9vbGluZ1Jlc3BvbnNlEkwKEVN0cmVhbUhvc3RQcm9tcHRzEh4uaG9zdC5TdHJlYW1Ib3N0UHJvbXB0c1JlcXVlc3QaFS5ob3N0Lkhvc3RQcm9tcHRFdmVudDABElEKEEFuc3dlckhvc3RQcm9tcHQSHS5ob3N0LkFuc3dlckhvc3RQcm9tcHRSZXF1ZXN0Gh4uaG9zdC5BbnN3ZXJIb3N0UHJvbXB0UmVzcG9uc2USPwoKQWRkSG9zdEtleRIXLmhvc3QuQWRkSG9zdEtleVJlcXVlc3QaGC5ob3N0LkFkZEhvc3RLZXlSZXNwb25zZRJgChVMaXN0SG9zdEtleUNhbmRpZGF0ZXMSIi5ob3N0Lkxpc3RIb3N0S2V5Q2FuZGlkYXRlc1JlcXVlc3QaIy5ob3N0Lkxpc3RIb3N0S2V5Q2FuZGlkYXRlc1Jlc3BvbnNlElcKEkxpc3RTc2hDb25maWdIb3N0cxIfLmhvc3QuTGlzdFNzaENvbmZpZ0hvc3RzUmVxdWVzdBogLmhvc3QuTGlzdFNzaENvbmZpZ0hvc3RzUmVzcG9uc2USWgoTTGlzdENvZGVyV29ya3NwYWNlcxIgLmhvc3QuTGlzdENvZGVyV29ya3NwYWNlc1JlcXVlc3QaIS5ob3N0Lkxpc3RDb2RlcldvcmtzcGFjZXNSZXNwb25zZRJRChBMaXN0RGVyaXZlZEhvc3RzEh0uaG9zdC5MaXN0RGVyaXZlZEhvc3RzUmVxdWVzdBoeLmhvc3QuTGlzdERlcml2ZWRIb3N0c1Jlc3BvbnNlEkcKD1N0cmVhbUhvc3RTdGF0cxIcLmhvc3QuU3RyZWFtSG9zdFN0YXRzUmVxdWVzdBoULmhvc3QuSG9zdFN0YXRzRXZlbnQwAWIGcHJvdG8z", [file_session]);
+  fileDesc("Cgpob3N0LnByb3RvEgRob3N0IlcKEUFkZEhvc3RLZXlSZXF1ZXN0EhUKDXNlc3Npb25fdG9rZW4YASABKAkSGgoSZGFlbW9uX2luc3RhbmNlX2lkGAIgASgJEg8KB3N1YmplY3QYAyABKAkiegoSQWRkSG9zdEtleVJlc3BvbnNlEg0KBWFkZGVkGAEgASgIEigKB291dGNvbWUYAiABKA4yFy5ob3N0LkFkZEhvc3RLZXlPdXRjb21lEhMKC2ZpbmdlcnByaW50GAMgASgJEhYKDmZhaWx1cmVfcmVhc29uGAQgASgJInkKF0Fuc3dlckhvc3RQcm9tcHRSZXF1ZXN0EhUKDXNlc3Npb25fdG9rZW4YASABKAkSGgoSZGFlbW9uX2luc3RhbmNlX2lkGAIgASgJEhEKCXByb21wdF9pZBgDIAEoCRIYChBlbmNyeXB0ZWRfYW5zd2VyGAQgASgMIkYKGEFuc3dlckhvc3RQcm9tcHRSZXNwb25zZRIQCghhY2NlcHRlZBgBIAEoCBIYChByZWplY3Rpb25fcmVhc29uGAIgASgJIk4KDkNvZGVyV29ya3NwYWNlEg0KBW93bmVyGAEgASgJEgwKBG5hbWUYAiABKAkSDgoGc3RhdHVzGAMgASgJEg8KB3J1bm5pbmcYBCABKAgiSwoTRWxpZ2libGVEYWVtb25FbnRyeRITCgtpbnN0YW5jZV9pZBgBIAEoCRINCgVsYWJlbBgCIAEoCRIQCghpc19sb2NhbBgDIAEoCCJjChVHZXRIb3N0VG9vbGluZ1JlcXVlc3QSFQoNc2Vzc2lvbl90b2tlbhgBIAEoCRIaChJkYWVtb25faW5zdGFuY2VfaWQYAiABKAkSFwoPZ2l0aHViX2hvc3RuYW1lGAMgASgJIoACChZHZXRIb3N0VG9vbGluZ1Jlc3BvbnNlEhoKEmRhZW1vbl9pbnN0YW5jZV9pZBgBIAEoCRIiCgNnaXQYAiABKAsyFS5ob3N0Lkhvc3RHaXRJZGVudGl0eRInCgpnaXRodWJfY2xpGAMgASgLMhMuaG9zdC5Ib3N0R2l0aHViQ2xpEiUKCXNzaF9hZ2VudBgEIAEoCzISLmhvc3QuSG9zdFNzaEFnZW50Ei8KDnJlbW90ZV9kZXNrdG9wGAUgAygLMhcuaG9zdC5Ib3N0UmVtb3RlRGVza3RvcBIlCgljb2Rlcl9jbGkYBiABKAsyEi5ob3N0Lkhvc3RDb2RlckNsaSIyCgxIb3N0Q29kZXJDbGkSEQoJaW5zdGFsbGVkGAEgASgIEg8KB3ZlcnNpb24YAiABKAkiPwoMSG9zdENwdVN0YXRzEhgKEHBlcl9jb3JlX3BlcmNlbnQYASADKAISFQoNbG9naWNhbF9jb3JlcxgCIAEoDSJSCg1Ib3N0RGlza1N0YXRzEhcKD2F2YWlsYWJsZV9ieXRlcxgBIAEoBBITCgt0b3RhbF9ieXRlcxgCIAEoBBITCgtwcm9qZWN0X2RpchgDIAEoCSKJAQoPSG9zdEdpdElkZW50aXR5EiMKB291dGNvbWUYASABKA4yEi5ob3N0LlByb2JlT3V0Y29tZRISCgpjb25maWd1cmVkGAIgASgIEhEKCXVzZXJfbmFtZRgDIAEoCRISCgp1c2VyX2VtYWlsGAQgASgJEhYKDmZhaWx1cmVfcmVhc29uGAUgASgJIoUBCg1Ib3N0R2l0aHViQ2xpEiMKB291dGNvbWUYASABKA4yEi5ob3N0LlByb2JlT3V0Y29tZRIRCglpbnN0YWxsZWQYAiABKAgSFQoNYXV0aGVudGljYXRlZBgDIAEoCBINCgVsb2dpbhgEIAEoCRIWCg5mYWlsdXJlX3JlYXNvbhgFIAEoCSJHChBIb3N0S2V5Q2FuZGlkYXRlEgwKBHBhdGgYASABKAkSEAoIa2V5X3R5cGUYAiABKAkSEwoLZmluZ2VycHJpbnQYAyABKAkiUgoNSG9zdExvYWRTdGF0cxISCgpvbmVfbWludXRlGAEgASgBEhQKDGZpdmVfbWludXRlcxgCIAEoARIXCg9maWZ0ZWVuX21pbnV0ZXMYAyABKAEiPwoPSG9zdE1lbW9yeVN0YXRzEhcKD2F2YWlsYWJsZV9ieXRlcxgBIAEoBBITCgt0b3RhbF9ieXRlcxgCIAEoBCLtAQoPSG9zdFByb21wdEV2ZW50EhEKCXByb21wdF9pZBgBIAEoCRIaChJkYWVtb25faW5zdGFuY2VfaWQYAiABKAkSIgoEa2luZBgDIAEoDjIULmhvc3QuSG9zdFByb21wdEtpbmQSDwoHc3ViamVjdBgEIAEoCRIXCg9ob3N0X3B1YmxpY19rZXkYBSABKAwSIwobaG9zdF9wdWJsaWNfa2V5X2ZpbmdlcnByaW50GAYgASgJEhoKEmV4cGlyZXNfYXRfdW5peF9tcxgHIAEoAxIcChRvZmZlcmVkX2F1dGhfbWV0aG9kcxgIIAMoBSKOAgoRSG9zdFJlbW90ZURlc2t0b3ASIwoHb3V0Y29tZRgBIAEoDjISLmhvc3QuUHJvYmVPdXRjb21lEhAKCHByb3RvY29sGAIgASgFEhIKCmNhbl9icmlkZ2UYAyABKAgSGQoRZGVza3RvcF9yZWFjaGFibGUYBCABKAgSDAoEcG9ydBgFIAEoDRIWCg5mYWlsdXJlX3JlYXNvbhgGIAEoCRISCgpjaGFubmVsX2lkGAcgASgJEiYKBGtpbmQYCCABKA4yGC5ob3N0LkRlc2t0b3BDaGFubmVsS2luZBIPCgdkaXNwbGF5GAkgASgNEg0KBWxhYmVsGAogASgJEhEKCWRldmljZV9pZBgLIAEoCSJ/CgxIb3N0U3NoQWdlbnQSIwoHb3V0Y29tZRgBIAEoDjISLmhvc3QuUHJvYmVPdXRjb21lEhEKCXJlYWNoYWJsZRgCIAEoCBIfCgRrZXlzGAMgAygLMhEuaG9zdC5Tc2hBZ2VudEtleRIWCg5mYWlsdXJlX3JlYXNvbhgEIAEoCSKeAQoOSG9zdFN0YXRzRXZlbnQSHwoDY3B1GAEgASgLMhIuaG9zdC5Ib3N0Q3B1U3RhdHMSIQoEZGlzaxgCIAEoCzITLmhvc3QuSG9zdERpc2tTdGF0cxIlCgZtZW1vcnkYAyABKAsyFS5ob3N0Lkhvc3RNZW1vcnlTdGF0cxIhCgRsb2FkGAQgASgLMhMuaG9zdC5Ib3N0TG9hZFN0YXRzIuEBCg5Lbm93bkhvc3RFbnRyeRITCgtpbnN0YW5jZV9pZBgBIAEoCRINCgVsYWJlbBgCIAEoCRIOCgZvbmxpbmUYAyABKAgSGgoSZmlyc3Rfc2Vlbl91bml4X21zGAQgASgDEhkKEWxhc3Rfc2Vlbl91bml4X21zGAUgASgDEhcKD3JlcG9zX2Jhc2VfcGF0aBgGIAEoCRIcChRtYXhfYXR0YWNobWVudF9ieXRlcxgHIAEoBBIQCghpc19sb2NhbBgIIAEoCBIbChNyb3V0aW5nX2luc3RhbmNlX2lkGAkgASgJImMKGkxpc3RDb2RlcldvcmtzcGFjZXNSZXF1ZXN0EhUKDXNlc3Npb25fdG9rZW4YASABKAkSGgoSZGFlbW9uX2luc3RhbmNlX2lkGAIgASgJEhIKCmFjY291bnRfaWQYAyABKAkihAEKG0xpc3RDb2RlcldvcmtzcGFjZXNSZXNwb25zZRIjCgdvdXRjb21lGAEgASgOMhIuaG9zdC5Qcm9iZU91dGNvbWUSFgoOZmFpbHVyZV9yZWFzb24YAiABKAkSKAoKd29ya3NwYWNlcxgDIAMoCzIULmhvc3QuQ29kZXJXb3Jrc3BhY2UiugEKC0Rlcml2ZWRIb3N0EgoKAmlkGAEgASgJEg0KBWxhYmVsGAIgASgJEiMKBGtpbmQYAyABKA4yFS5ob3N0LkRlcml2ZWRIb3N0S2luZBIaChJwYXJlbnRfaW5zdGFuY2VfaWQYBCABKAkSJgoGdGFyZ2V0GAUgASgLMhYuc2Vzc2lvbi5TZXNzaW9uVGFyZ2V0Eg4KBnVzYWJsZRgGIAEoCBIXCg91bnVzYWJsZV9yZWFzb24YByABKAkiTAoXTGlzdERlcml2ZWRIb3N0c1JlcXVlc3QSFQoNc2Vzc2lvbl90b2tlbhgBIAEoCRIaChJkYWVtb25faW5zdGFuY2VfaWQYAiABKAkieQoYTGlzdERlcml2ZWRIb3N0c1Jlc3BvbnNlEiMKB291dGNvbWUYASABKA4yEi5ob3N0LlByb2JlT3V0Y29tZRIWCg5mYWlsdXJlX3JlYXNvbhgCIAEoCRIgCgVob3N0cxgDIAMoCzIRLmhvc3QuRGVyaXZlZEhvc3QiMwoaTGlzdEVsaWdpYmxlRGFlbW9uc1JlcXVlc3QSFQoNc2Vzc2lvbl90b2tlbhgBIAEoCSJJChtMaXN0RWxpZ2libGVEYWVtb25zUmVzcG9uc2USKgoHZGFlbW9ucxgBIAMoCzIZLmhvc3QuRWxpZ2libGVEYWVtb25FbnRyeSJRChxMaXN0SG9zdEtleUNhbmRpZGF0ZXNSZXF1ZXN0EhUKDXNlc3Npb25fdG9rZW4YASABKAkSGgoSZGFlbW9uX2luc3RhbmNlX2lkGAIgASgJIksKHUxpc3RIb3N0S2V5Q2FuZGlkYXRlc1Jlc3BvbnNlEioKCmNhbmRpZGF0ZXMYASADKAsyFi5ob3N0Lkhvc3RLZXlDYW5kaWRhdGUiTgoZTGlzdFNzaENvbmZpZ0hvc3RzUmVxdWVzdBIVCg1zZXNzaW9uX3Rva2VuGAEgASgJEhoKEmRhZW1vbl9pbnN0YW5jZV9pZBgCIAEoCSIeCg1Tc2hDb25maWdIb3N0Eg0KBWFsaWFzGAEgASgJIn0KGkxpc3RTc2hDb25maWdIb3N0c1Jlc3BvbnNlEiMKB291dGNvbWUYASABKA4yEi5ob3N0LlByb2JlT3V0Y29tZRIWCg5mYWlsdXJlX3JlYXNvbhgCIAEoCRIiCgVob3N0cxgDIAMoCzITLmhvc3QuU3NoQ29uZmlnSG9zdCIuChVMaXN0S25vd25Ib3N0c1JlcXVlc3QSFQoNc2Vzc2lvbl90b2tlbhgBIAEoCSI9ChZMaXN0S25vd25Ib3N0c1Jlc3BvbnNlEiMKBWhvc3RzGAEgAygLMhQuaG9zdC5Lbm93bkhvc3RFbnRyeSJFCgtTc2hBZ2VudEtleRIQCghrZXlfdHlwZRgBIAEoCRITCgtmaW5nZXJwcmludBgCIAEoCRIPCgdjb21tZW50GAMgASgJIk0KGFN0cmVhbUhvc3RQcm9tcHRzUmVxdWVzdBIVCg1zZXNzaW9uX3Rva2VuGAEgASgJEhoKEmRhZW1vbl9pbnN0YW5jZV9pZBgCIAEoCSIvChZTdHJlYW1Ib3N0U3RhdHNSZXF1ZXN0EhUKDXNlc3Npb25fdG9rZW4YASABKAkigAEKGUhvc3RMaWZlY3ljbGVDYXBhYmlsaXRpZXMSDQoFc3RhcnQYASABKAgSDAoEc3RvcBgCIAEoCBIUCgxzZXRfc2h1dGRvd24YAyABKAgSFwoPZXh0ZW5kX3NodXRkb3duGAQgASgIEhcKD2NhbmNlbF9zaHV0ZG93bhgFIAEoCCLrAQoSSG9zdExpZmVjeWNsZVN0YXRlEg8KB2hvc3RfaWQYASABKAkSIwoFcG93ZXIYAiABKA4yFC5ob3N0Lkhvc3RQb3dlclN0YXRlEhQKDHBvd2VyX2RldGFpbBgDIAEoCRIgChNzaHV0ZG93bl9hdF91bml4X21zGAQgASgESACIAQESNQoMY2FwYWJpbGl0aWVzGAUgASgLMh8uaG9zdC5Ib3N0TGlmZWN5Y2xlQ2FwYWJpbGl0aWVzEhgKEG9ic2VydmVkX3VuaXhfbXMYBiABKARCFgoUX3NodXRkb3duX2F0X3VuaXhfbXMiQQoXR2V0SG9zdExpZmVjeWNsZVJlcXVlc3QSFQoNc2Vzc2lvbl90b2tlbhgBIAEoCRIPCgdob3N0X2lkGAIgASgJIkMKGEdldEhvc3RMaWZlY3ljbGVSZXNwb25zZRInCgVzdGF0ZRgBIAEoCzIYLmhvc3QuSG9zdExpZmVjeWNsZVN0YXRlImEKFkhvc3RMaWZlY3ljbGVPcFJlcXVlc3QSFQoNc2Vzc2lvbl90b2tlbhgBIAEoCRIPCgdob3N0X2lkGAIgASgJEh8KF3JlcXVlc3RlZF9ieV9zZXNzaW9uX2lkGAMgASgJInQKF0hvc3RMaWZlY3ljbGVPcFJlc3BvbnNlEg8KB3Rhc2tfaWQYASABKAkSHwoXdGFza19kYWVtb25faW5zdGFuY2VfaWQYAiABKAkSJwoFc3RhdGUYAyABKAsyGC5ob3N0Lkhvc3RMaWZlY3ljbGVTdGF0ZSr5AQoRQWRkSG9zdEtleU91dGNvbWUSJAogQUREX0hPU1RfS0VZX09VVENPTUVfVU5TUEVDSUZJRUQQABIeChpBRERfSE9TVF9LRVlfT1VUQ09NRV9BRERFRBABEikKJUFERF9IT1NUX0tFWV9PVVRDT01FX1dST05HX1BBU1NQSFJBU0UQAhInCiNBRERfSE9TVF9LRVlfT1VUQ09NRV9QUk9NUFRfRVhQSVJFRBADEiEKHUFERF9IT1NUX0tFWV9PVVRDT01FX05PX0FHRU5UEAQSJwojQUREX0hPU1RfS0VZX09VVENPTUVfS0VZX1VOUkVBREFCTEUQBSqsAQoOSG9zdFByb21wdEtpbmQSIAocSE9TVF9QUk9NUFRfS0lORF9VTlNQRUNJRklFRBAAEicKI0hPU1RfUFJPTVBUX0tJTkRfU1NIX0tFWV9QQVNTUEhSQVNFEAESJQohSE9TVF9QUk9NUFRfS0lORF9ERVNLVE9QX1BBU1NXT1JEEAISKAokSE9TVF9QUk9NUFRfS0lORF9ERVNLVE9QX0NSRURFTlRJQUxTEAMqqwEKEkRlc2t0b3BDaGFubmVsS2luZBIkCiBERVNLVE9QX0NIQU5ORUxfS0lORF9VTlNQRUNJRklFRBAAEiEKHURFU0tUT1BfQ0hBTk5FTF9LSU5EX0VORFBPSU5UEAESJAogREVTS1RPUF9DSEFOTkVMX0tJTkRfWDExX0RJU1BMQVkQAhImCiJERVNLVE9QX0NIQU5ORUxfS0lORF9JT1NfU0lNVUxBVE9SEAMqbAoPRGVyaXZlZEhvc3RLaW5kEiEKHURFUklWRURfSE9TVF9LSU5EX1VOU1BFQ0lGSUVEEAASGQoVREVSSVZFRF9IT1NUX0tJTkRfU1NIEAESGwoXREVSSVZFRF9IT1NUX0tJTkRfQ09ERVIQAip8CgxQcm9iZU91dGNvbWUSHQoZUFJPQkVfT1VUQ09NRV9VTlNQRUNJRklFRBAAEhQKEFBST0JFX09VVENPTUVfT0sQARIYChRQUk9CRV9PVVRDT01FX0ZBSUxFRBACEh0KGVBST0JFX09VVENPTUVfVU5TVVBQT1JURUQQAyqhAQoOSG9zdFBvd2VyU3RhdGUSFgoSSE9TVF9QT1dFUl9VTktOT1dOEAASFgoSSE9TVF9QT1dFUl9SVU5OSU5HEAESFgoSSE9TVF9QT1dFUl9TVE9QUEVEEAISFwoTSE9TVF9QT1dFUl9TVEFSVElORxADEhcKE0hPU1RfUE9XRVJfU1RPUFBJTkcQBBIVChFIT1NUX1BPV0VSX0ZBSUxFRBAFMv4ICgtIb3N0U2VydmljZRJaChNMaXN0RWxpZ2libGVEYWVtb25zEiAuaG9zdC5MaXN0RWxpZ2libGVEYWVtb25zUmVxdWVzdBohLmhvc3QuTGlzdEVsaWdpYmxlRGFlbW9uc1Jlc3BvbnNlEksKDkxpc3RLbm93bkhvc3RzEhsuaG9zdC5MaXN0S25vd25Ib3N0c1JlcXVlc3QaHC5ob3N0Lkxpc3RLbm93bkhvc3RzUmVzcG9uc2USSwoOR2V0SG9zdFRvb2xpbmcSGy5ob3N0LkdldEhvc3RUb29saW5nUmVxdWVzdBocLmhvc3QuR2V0SG9zdFRvb2xpbmdSZXNwb25zZRJMChFTdHJlYW1Ib3N0UHJvbXB0cxIeLmhvc3QuU3RyZWFtSG9zdFByb21wdHNSZXF1ZXN0GhUuaG9zdC5Ib3N0UHJvbXB0RXZlbnQwARJRChBBbnN3ZXJIb3N0UHJvbXB0Eh0uaG9zdC5BbnN3ZXJIb3N0UHJvbXB0UmVxdWVzdBoeLmhvc3QuQW5zd2VySG9zdFByb21wdFJlc3BvbnNlEj8KCkFkZEhvc3RLZXkSFy5ob3N0LkFkZEhvc3RLZXlSZXF1ZXN0GhguaG9zdC5BZGRIb3N0S2V5UmVzcG9uc2USYAoVTGlzdEhvc3RLZXlDYW5kaWRhdGVzEiIuaG9zdC5MaXN0SG9zdEtleUNhbmRpZGF0ZXNSZXF1ZXN0GiMuaG9zdC5MaXN0SG9zdEtleUNhbmRpZGF0ZXNSZXNwb25zZRJXChJMaXN0U3NoQ29uZmlnSG9zdHMSHy5ob3N0Lkxpc3RTc2hDb25maWdIb3N0c1JlcXVlc3QaIC5ob3N0Lkxpc3RTc2hDb25maWdIb3N0c1Jlc3BvbnNlEloKE0xpc3RDb2RlcldvcmtzcGFjZXMSIC5ob3N0Lkxpc3RDb2RlcldvcmtzcGFjZXNSZXF1ZXN0GiEuaG9zdC5MaXN0Q29kZXJXb3Jrc3BhY2VzUmVzcG9uc2USUQoQTGlzdERlcml2ZWRIb3N0cxIdLmhvc3QuTGlzdERlcml2ZWRIb3N0c1JlcXVlc3QaHi5ob3N0Lkxpc3REZXJpdmVkSG9zdHNSZXNwb25zZRJHCg9TdHJlYW1Ib3N0U3RhdHMSHC5ob3N0LlN0cmVhbUhvc3RTdGF0c1JlcXVlc3QaFC5ob3N0Lkhvc3RTdGF0c0V2ZW50MAESUQoQR2V0SG9zdExpZmVjeWNsZRIdLmhvc3QuR2V0SG9zdExpZmVjeWNsZVJlcXVlc3QaHi5ob3N0LkdldEhvc3RMaWZlY3ljbGVSZXNwb25zZRJICglTdGFydEhvc3QSHC5ob3N0Lkhvc3RMaWZlY3ljbGVPcFJlcXVlc3QaHS5ob3N0Lkhvc3RMaWZlY3ljbGVPcFJlc3BvbnNlEkcKCFN0b3BIb3N0EhwuaG9zdC5Ib3N0TGlmZWN5Y2xlT3BSZXF1ZXN0Gh0uaG9zdC5Ib3N0TGlmZWN5Y2xlT3BSZXNwb25zZWIGcHJvdG8z", [file_session]);
 
 /**
  * @generated from message host.AddHostKeyRequest
@@ -1377,6 +1377,191 @@ export const StreamHostStatsRequestSchema: GenMessage<StreamHostStatsRequest> = 
   messageDesc(file_host, 37);
 
 /**
+ * Which lifecycle operations a host supports. A daemon host and an SSH host support none; a Coder
+ * workspace supports start and stop (and the scheduled-shutdown operations from #host-roster 7/10).
+ *
+ * @generated from message host.HostLifecycleCapabilities
+ */
+export type HostLifecycleCapabilities = Message<"host.HostLifecycleCapabilities"> & {
+  /**
+   * @generated from field: bool start = 1;
+   */
+  start: boolean;
+
+  /**
+   * @generated from field: bool stop = 2;
+   */
+  stop: boolean;
+
+  /**
+   * @generated from field: bool set_shutdown = 3;
+   */
+  setShutdown: boolean;
+
+  /**
+   * @generated from field: bool extend_shutdown = 4;
+   */
+  extendShutdown: boolean;
+
+  /**
+   * @generated from field: bool cancel_shutdown = 5;
+   */
+  cancelShutdown: boolean;
+};
+
+/**
+ * Describes the message host.HostLifecycleCapabilities.
+ * Use `create(HostLifecycleCapabilitiesSchema)` to create a new message.
+ */
+export const HostLifecycleCapabilitiesSchema: GenMessage<HostLifecycleCapabilities> = /*@__PURE__*/
+  messageDesc(file_host, 38);
+
+/**
+ * @generated from message host.HostLifecycleState
+ */
+export type HostLifecycleState = Message<"host.HostLifecycleState"> & {
+  /**
+   * @generated from field: string host_id = 1;
+   */
+  hostId: string;
+
+  /**
+   * @generated from field: host.HostPowerState power = 2;
+   */
+  power: HostPowerState;
+
+  /**
+   * The provider's own word for a FAILED / UNKNOWN state (e.g. Coder's build status).
+   *
+   * @generated from field: string power_detail = 3;
+   */
+  powerDetail: string;
+
+  /**
+   * When the host is scheduled to shut down; absent when it is not.
+   *
+   * @generated from field: optional uint64 shutdown_at_unix_ms = 4;
+   */
+  shutdownAtUnixMs?: bigint;
+
+  /**
+   * @generated from field: host.HostLifecycleCapabilities capabilities = 5;
+   */
+  capabilities?: HostLifecycleCapabilities;
+
+  /**
+   * @generated from field: uint64 observed_unix_ms = 6;
+   */
+  observedUnixMs: bigint;
+};
+
+/**
+ * Describes the message host.HostLifecycleState.
+ * Use `create(HostLifecycleStateSchema)` to create a new message.
+ */
+export const HostLifecycleStateSchema: GenMessage<HostLifecycleState> = /*@__PURE__*/
+  messageDesc(file_host, 39);
+
+/**
+ * @generated from message host.GetHostLifecycleRequest
+ */
+export type GetHostLifecycleRequest = Message<"host.GetHostLifecycleRequest"> & {
+  /**
+   * @generated from field: string session_token = 1;
+   */
+  sessionToken: string;
+
+  /**
+   * @generated from field: string host_id = 2;
+   */
+  hostId: string;
+};
+
+/**
+ * Describes the message host.GetHostLifecycleRequest.
+ * Use `create(GetHostLifecycleRequestSchema)` to create a new message.
+ */
+export const GetHostLifecycleRequestSchema: GenMessage<GetHostLifecycleRequest> = /*@__PURE__*/
+  messageDesc(file_host, 40);
+
+/**
+ * @generated from message host.GetHostLifecycleResponse
+ */
+export type GetHostLifecycleResponse = Message<"host.GetHostLifecycleResponse"> & {
+  /**
+   * @generated from field: host.HostLifecycleState state = 1;
+   */
+  state?: HostLifecycleState;
+};
+
+/**
+ * Describes the message host.GetHostLifecycleResponse.
+ * Use `create(GetHostLifecycleResponseSchema)` to create a new message.
+ */
+export const GetHostLifecycleResponseSchema: GenMessage<GetHostLifecycleResponse> = /*@__PURE__*/
+  messageDesc(file_host, 41);
+
+/**
+ * @generated from message host.HostLifecycleOpRequest
+ */
+export type HostLifecycleOpRequest = Message<"host.HostLifecycleOpRequest"> & {
+  /**
+   * @generated from field: string session_token = 1;
+   */
+  sessionToken: string;
+
+  /**
+   * @generated from field: string host_id = 2;
+   */
+  hostId: string;
+
+  /**
+   * The session the start/stop task is recorded for (its `session_id`); empty for the operator.
+   *
+   * @generated from field: string requested_by_session_id = 3;
+   */
+  requestedBySessionId: string;
+};
+
+/**
+ * Describes the message host.HostLifecycleOpRequest.
+ * Use `create(HostLifecycleOpRequestSchema)` to create a new message.
+ */
+export const HostLifecycleOpRequestSchema: GenMessage<HostLifecycleOpRequest> = /*@__PURE__*/
+  messageDesc(file_host, 42);
+
+/**
+ * @generated from message host.HostLifecycleOpResponse
+ */
+export type HostLifecycleOpResponse = Message<"host.HostLifecycleOpResponse"> & {
+  /**
+   * @generated from field: string task_id = 1;
+   */
+  taskId: string;
+
+  /**
+   * The daemon whose TaskService holds the task.
+   *
+   * @generated from field: string task_daemon_instance_id = 2;
+   */
+  taskDaemonInstanceId: string;
+
+  /**
+   * The host's state right after the operation was started.
+   *
+   * @generated from field: host.HostLifecycleState state = 3;
+   */
+  state?: HostLifecycleState;
+};
+
+/**
+ * Describes the message host.HostLifecycleOpResponse.
+ * Use `create(HostLifecycleOpResponseSchema)` to create a new message.
+ */
+export const HostLifecycleOpResponseSchema: GenMessage<HostLifecycleOpResponse> = /*@__PURE__*/
+  messageDesc(file_host, 43);
+
+/**
  * Why an add did not put a key in the agent. Every arm is something an operator can act on.
  *
  * @generated from enum host.AddHostKeyOutcome
@@ -1592,6 +1777,47 @@ export const ProbeOutcomeSchema: GenEnum<ProbeOutcome> = /*@__PURE__*/
   enumDesc(file_host, 4);
 
 /**
+ * @generated from enum host.HostPowerState
+ */
+export enum HostPowerState {
+  /**
+   * @generated from enum value: HOST_POWER_UNKNOWN = 0;
+   */
+  HOST_POWER_UNKNOWN = 0,
+
+  /**
+   * @generated from enum value: HOST_POWER_RUNNING = 1;
+   */
+  HOST_POWER_RUNNING = 1,
+
+  /**
+   * @generated from enum value: HOST_POWER_STOPPED = 2;
+   */
+  HOST_POWER_STOPPED = 2,
+
+  /**
+   * @generated from enum value: HOST_POWER_STARTING = 3;
+   */
+  HOST_POWER_STARTING = 3,
+
+  /**
+   * @generated from enum value: HOST_POWER_STOPPING = 4;
+   */
+  HOST_POWER_STOPPING = 4,
+
+  /**
+   * @generated from enum value: HOST_POWER_FAILED = 5;
+   */
+  HOST_POWER_FAILED = 5,
+}
+
+/**
+ * Describes the enum host.HostPowerState.
+ */
+export const HostPowerStateSchema: GenEnum<HostPowerState> = /*@__PURE__*/
+  enumDesc(file_host, 5);
+
+/**
  * @generated from service host.HostService
  */
 export const HostService: GenService<{
@@ -1779,6 +2005,38 @@ export const HostService: GenService<{
     methodKind: "server_streaming";
     input: typeof StreamHostStatsRequestSchema;
     output: typeof HostStatsEventSchema;
+  },
+  /**
+   * A host's lifecycle: which operations it supports, its power state, and its scheduled shutdown.
+   * Served by the host's parent daemon (the first segment of `host_id`), forwarded there.
+   *
+   * @generated from rpc host.HostService.GetHostLifecycle
+   */
+  getHostLifecycle: {
+    methodKind: "unary";
+    input: typeof GetHostLifecycleRequestSchema;
+    output: typeof GetHostLifecycleResponseSchema;
+  },
+  /**
+   * Start a host that supports it; answers the start task (read its output with TaskService on
+   * `task_daemon_instance_id`). FAILED_PRECONDITION names why a host cannot be started.
+   *
+   * @generated from rpc host.HostService.StartHost
+   */
+  startHost: {
+    methodKind: "unary";
+    input: typeof HostLifecycleOpRequestSchema;
+    output: typeof HostLifecycleOpResponseSchema;
+  },
+  /**
+   * Stop a host that supports it; answers the stop task, as StartHost does.
+   *
+   * @generated from rpc host.HostService.StopHost
+   */
+  stopHost: {
+    methodKind: "unary";
+    input: typeof HostLifecycleOpRequestSchema;
+    output: typeof HostLifecycleOpResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_host, 0);
