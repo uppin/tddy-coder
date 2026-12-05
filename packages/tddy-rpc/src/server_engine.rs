@@ -57,13 +57,16 @@ impl PeerForwards {
     async fn spawn(
         self: &Arc<Self>,
         peer: String,
+        in_flight_limit: &tddy_limits::LimitHandle,
         forward: impl Future<Output = ()> + Send + 'static,
     ) {
+        let in_flight = in_flight_limit.enter();
         let forward_id = self.next_id.fetch_add(1, Ordering::Relaxed);
         let mut by_peer = self.by_peer.lock().await;
         let registry = self.clone();
         let forward_peer = peer.clone();
         let handle = tokio::spawn(async move {
+            let _in_flight = in_flight;
             forward.await;
             registry.forget(&forward_peer, forward_id).await;
         });
@@ -131,8 +134,16 @@ fn process_in_flight_limit() -> tddy_limits::LimitHandle {
 /// aborts every request task it spawned, so none of them keeps running for a connection that is gone.
 impl<S: RpcService> Drop for ServerEngine<S> {
     fn drop(&mut self) {
-        // TODO(rpc-release): implement — abort every handle in `peer_forwards` (no await here:
-        // `JoinHandle::abort` is synchronous; take the map with `try_lock`).
+        if let Ok(mut by_peer) = self.peer_forwards.by_peer.try_lock() {
+            for handle in by_peer.drain().flat_map(|(_, f)| f.into_values()) {
+                handle.abort();
+            }
+        } else {
+            log::debug!(
+                "[rpc] engine dropped while a forward was deregistering itself; \
+                 its task ends with the connection"
+            );
+        }
     }
 }
 
@@ -152,7 +163,6 @@ impl<S: RpcService> ServerEngine<S> {
     /// Count this engine's in-flight requests into `limits` instead of the process registry.
     #[must_use]
     pub fn with_limits(mut self, limits: &tddy_limits::LimitRegistry) -> Self {
-        // TODO(rpc-release): implement — hold `in_flight_limit.enter()` for each spawned forward.
         self.in_flight_limit = limits.register(in_flight_limit_spec());
         self
     }
@@ -361,7 +371,7 @@ impl<S: RpcService> ServerEngine<S> {
         let bridge = self.bridge.clone();
         let forward_peer = peer.clone();
         self.peer_forwards
-            .spawn(peer, async move {
+            .spawn(peer, &self.in_flight_limit, async move {
                 let result = bridge.handle_messages(&service, &method, &messages).await;
                 match result {
                     Ok(body) => {
@@ -409,7 +419,7 @@ impl<S: RpcService> ServerEngine<S> {
         let bridge = self.bridge.clone();
         let peer_owned = peer.to_string();
         self.peer_forwards
-            .spawn(peer.to_string(), async move {
+            .spawn(peer.to_string(), &self.in_flight_limit, async move {
                 match bridge
                     .start_bidi_stream(&meta.service, &meta.method, metadata, input_rx)
                     .await

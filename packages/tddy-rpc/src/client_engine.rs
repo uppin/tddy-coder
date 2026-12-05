@@ -115,11 +115,23 @@ impl ClientEngine {
         self
     }
 
+    /// Forget every pending call whose caller has dropped its receiver, so its entry — and the
+    /// limit guard it holds — does not wait for a reply nobody is listening for.
+    fn prune_abandoned(&self) {
+        self.pending_unary
+            .lock()
+            .expect("pending_unary mutex poisoned")
+            .retain(|_, pending| !pending.sender.is_closed());
+        self.pending_streams
+            .lock()
+            .expect("pending_streams mutex poisoned")
+            .retain(|_, pending| !pending.sender.is_closed());
+    }
+
     /// The calls still waiting for an answer — not counting any whose caller dropped its future or
     /// its stream receiver: those are forgotten, and a late reply for one is ignored.
     pub fn pending_calls(&self) -> usize {
-        // TODO(rpc-release): implement — prune entries whose receiver is gone (`Sender::is_closed`)
-        // before counting; prune on every `register_*` too.
+        self.prune_abandoned();
         self.pending_unary
             .lock()
             .expect("pending_unary mutex poisoned")
@@ -150,6 +162,7 @@ impl ClientEngine {
         service: &str,
         method: &str,
     ) -> (i32, oneshot::Receiver<Result<Vec<u8>, Status>>) {
+        self.prune_abandoned();
         let id = self.next_id();
         let (tx, rx) = oneshot::channel();
         self.pending_unary
@@ -160,7 +173,7 @@ impl ClientEngine {
                 Pending {
                     call: a_call(service, method),
                     sender: tx,
-                    _in_flight: None, // TODO(rpc-release): `Some(self.pending_limit.enter())`
+                    _in_flight: Some(self.pending_limit.enter()),
                 },
             );
         (id, rx)
@@ -173,6 +186,7 @@ impl ClientEngine {
         service: &str,
         method: &str,
     ) -> (i32, mpsc::Receiver<Result<Vec<u8>, Status>>) {
+        self.prune_abandoned();
         let id = self.next_id();
         let (tx, rx) = mpsc::channel(32);
         self.pending_streams
@@ -183,7 +197,7 @@ impl ClientEngine {
                 Pending {
                     call: a_call(service, method),
                     sender: tx,
-                    _in_flight: None, // TODO(rpc-release): `Some(self.pending_limit.enter())`
+                    _in_flight: Some(self.pending_limit.enter()),
                 },
             );
         (id, rx)
