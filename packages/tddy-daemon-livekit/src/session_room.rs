@@ -1482,7 +1482,9 @@ impl SessionRoomRegistry {
         let serve_stopped = Arc::clone(&stopped);
         let serve_room = room_name.to_string();
         let outbox = Arc::clone(self.agents_outbox.get_or_init(|| {
-            Arc::new(crate::room_outbox::RoomOutbox::new(tokio::runtime::Handle::current()))
+            Arc::new(crate::room_outbox::RoomOutbox::new(
+                tokio::runtime::Handle::current(),
+            ))
         }));
         let outbox_session = hosting.codebase_session_id.to_string();
         let serve = tokio::spawn(async move {

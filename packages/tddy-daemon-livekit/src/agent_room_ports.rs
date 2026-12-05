@@ -44,8 +44,9 @@ impl RoomBroadcast for SessionRoomRegistry {
                         "cannot publish to session {session_id}'s room outside a runtime: {e}"
                     ))
                 })?;
-                self.agents_outbox
-                    .get_or_init(|| std::sync::Arc::new(crate::room_outbox::RoomOutbox::new(runtime)))
+                self.agents_outbox.get_or_init(|| {
+                    std::sync::Arc::new(crate::room_outbox::RoomOutbox::new(runtime))
+                })
             }
         };
         outbox.offer(session_id, publisher, payload);
