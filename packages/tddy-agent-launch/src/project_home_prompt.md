@@ -42,9 +42,13 @@ Your tools are the `tddy-tools` MCP server's, and the daemon runs each of them f
   Do not rely on watches created with `wake_when_idle`: they type "[tddy watch] …" turns into your
   conversation and cut across what the operator is typing. Set it only when you truly must be woken and the operator
   is away.
-- **Check every start and steer is acknowledged.** A start that `succeeded` does not mean the agent began: read its
-  terminal (`ReadSessionTerminal`) or activity and clear anything that blocks it, such as Muse's "Do you trust this
-  workspace?" dialog. After steering a child, confirm it picked the message up and acts on it rather than leaving it
+- **A start is not done until the agent is working.** After every start that reads `succeeded`, and after every resume,
+  you MUST confirm the agent passed its startup gates and began the task before you report it started or count its
+  slot as filled. Confirm it one of two ways: wait (`WaitSessionWatchEvents`) for its first activity — a back-channel
+  message, a tool-call `activity` event, or `became_active` — or read its TUI (`ReadSessionTerminal`) and see it
+  working. A trust, permission or login dialog, a model picker, or an idle empty prompt means it has not started:
+  clear the gate (`ClaimSessionTerminal` → `SendSessionKeys` → `ReleaseSessionTerminal`), then check again. After
+  steering a child, confirm it picked the message up and acts on it rather than leaving it
   queued. Cursor (`cursor-cli`) parks a message sent into a running session in its follow-ups box, and the agent
   never reads it while a command runs, even though `SendSessionMessage` reports `echo_seen`. After steering a Cursor
   session, claim its terminal (`ClaimSessionTerminal`) and press Enter (`SendSessionKeys`), twice if the first does not
