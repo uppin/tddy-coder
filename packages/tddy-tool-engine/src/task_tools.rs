@@ -270,13 +270,15 @@ fn list_args_of(args: &Value) -> Result<TaskListArgs, String> {
         Some(Value::Array(items)) => items
             .iter()
             .map(|item| {
-                let state = item.as_str().ok_or_else(|| {
-                    format!("states must list one of {STATES}, not {item}")
-                })?;
+                let state = item
+                    .as_str()
+                    .ok_or_else(|| format!("states must list one of {STATES}, not {item}"))?;
                 if STATES.split(", ").any(|known| known == state) {
                     Ok(state.to_string())
                 } else {
-                    Err(format!("unknown states entry {state:?}: states are {STATES}"))
+                    Err(format!(
+                        "unknown states entry {state:?}: states are {STATES}"
+                    ))
                 }
             })
             .collect::<Result<Vec<_>, _>>()?,
@@ -348,9 +350,7 @@ fn grep_args_of(args: &Value) -> Result<TaskGrepArgs, String> {
     let pattern = match args.get("pattern").and_then(Value::as_str) {
         Some(pattern) if !pattern.is_empty() => pattern.to_string(),
         _ => {
-            return Err(
-                "pattern is required: the regular expression to search for".to_string(),
-            );
+            return Err("pattern is required: the regular expression to search for".to_string());
         }
     };
     let case_insensitive = match args.get("case_insensitive") {
