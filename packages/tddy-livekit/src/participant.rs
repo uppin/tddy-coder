@@ -116,6 +116,16 @@ pub struct LiveKitParticipant<S: crate::bridge::RpcService> {
 /// handler tasks rather than letting memory grow unbounded.
 const OUTGOING_QUEUE_CAPACITY: usize = 256;
 
+/// Dropping a participant takes it out of its room: the SDK's `Room` has no `Drop`, and a room that
+/// is never closed keeps its engine, its tasks and its server-side presence for as long as the
+/// process lives.
+impl<S: crate::bridge::RpcService> Drop for LiveKitParticipant<S> {
+    fn drop(&mut self) {
+        // TODO(livekit-publisher): implement — close the room (spawn `room.close()` on the current
+        // runtime; the room handle is cheap to clone).
+    }
+}
+
 impl<S: crate::bridge::RpcService> LiveKitParticipant<S> {
     /// Connect to a LiveKit room and create a participant that will serve RPC.
     pub async fn connect(

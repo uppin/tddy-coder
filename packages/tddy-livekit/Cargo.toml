@@ -9,6 +9,7 @@ name = "tddy_livekit"
 path = "src/lib.rs"
 
 [dependencies]
+tddy-limits = { path = "../tddy-limits" }
 tddy-fs = { path = "../tddy-fs", features = ["tokio"] }
 # The client-side ports this crate implements (`room_connector`).
 tddy-room-client = { path = "../tddy-room-client" }
@@ -42,7 +43,7 @@ tddy-rpc = { path = "../tddy-rpc" }
 # The workspace's polling waits: `docs/dev/guides/testing.md` mandates them over hand-rolled
 # sleep-poll loops, so a timeout reports what it last observed instead of only that it gave up.
 tddy-testing-commons = { path = "../tddy-testing-commons" }
-tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "test-util"] }
 tokio-stream = "0.1"
 futures-util = "0.3"
 async-trait = "0.1"
