@@ -103,12 +103,12 @@ with a labelled task (behaviour need on n1). n3 is consumed through an injected 
 
 ## Scope
 
-- [ ] Record + store (`host-roster.yaml`, single writer, unknown keys kept)
-- [ ] Auto derivation: own host, `orchestrator_session_id` children, queue-item sessions (agent host, codebase host, SSH/Coder target)
-- [ ] Manual add (validated through `HostDirectory`) and remove (any entry; removed auto entries never return automatically)
-- [ ] Live view + poller cadences + disk probes (local df / remote `df -Pk ~` / `GetHostDisk` for another daemon)
-- [ ] Roster RPCs on `HostService` through `HostRosterPort` (+ owner check) and `GetHostDisk`
-- [ ] Adapters + wiring
+- [x] Record + store (`host-roster.yaml`, single writer, unknown keys kept)
+- [x] Auto derivation: own host, `orchestrator_session_id` children, queue-item sessions (agent host, codebase host, SSH/Coder target)
+- [x] Manual add (validated through `HostDirectory`) and remove (any entry; removed auto entries never return automatically)
+- [x] Live view + poller cadences + disk probes (local df / remote `df -Pk ~` / `GetHostDisk` for another daemon)
+- [x] Roster RPCs on `HostService` through `HostRosterPort` (+ owner check) and `GetHostDisk`
+- [x] Adapters + wiring
 
 ## Technical Changes
 
@@ -200,12 +200,12 @@ message GetHostDiskResponse { HostDisk disk = 1; }
 
 ## Implementation Milestones
 
-- [ ] Record + store
-- [ ] Auto derivation + manual add/remove semantics
-- [ ] Live view: lifecycle + running task + reachability
-- [ ] Disk probes + cadences
-- [ ] Service + `GetHostDisk`
-- [ ] Adapters + wiring
+- [x] Record + store
+- [x] Auto derivation + manual add/remove semantics
+- [x] Live view: lifecycle + running task + reachability
+- [x] Disk probes + cadences
+- [x] Service + `GetHostDisk`
+- [x] Adapters + wiring
 
 ## Testing Plan
 
@@ -251,7 +251,12 @@ sessions base written with `tddy-changeset`'s own writers)
 
 ## Technical Debt & Production Readiness
 
-_(populated during development)_
+- `packages/tddy-rust-typescript-tests/gen/host_pb.ts` (generated, 2,496 lines) is over the
+  500-line budget like every generated proto binding in the repo; it is owned by the
+  generated-code drift gate, not split by hand.
+- The peer `GetHostDisk` forward carries no session token (the common-room forward attests
+  the caller daemon, not the person), so a peer that requires a token refuses; the refusal
+  is the roster's honest unreachable reason for that daemon's disk.
 
 **Red-step baseline (2026-12-04):** `./dev cargo clippy -p tddy-host-roster -p tddy-host-service --all-targets --no-deps -- -D warnings`
 clean. Red: 17 `tddy-host-roster` tests (`roster.rs` / `session_source.rs` TODOs; the running-task test reaches
@@ -281,9 +286,35 @@ n1's `spawn_with` TODO first — the planned behaviour need) and 4 host-service 
 ## Validation Results
 
 ### /validate-changes
+
+✅ No gaps (2026-12-05). Stack gate: base restacked to `master`; `origin/master..HEAD`
+holds only this PR's commits. Every `## Responsibility` item is implemented and covered by
+the 21 acceptance tests; `## Boundaries` held (no tools, activities or UI; no start/stop —
+the roster only reads lifecycle state; `worktree_disk` untouched); nothing under
+`## Dependencies` was implemented here (n1's registry and n3's resolver are consumed, not
+changed). New functions over the 60-line budget and the 539-line `roster.rs` were split
+before wrap; scoped clippy with `-D warnings` is clean for `tddy-host-roster`,
+`tddy-host-service` and `tddy-daemon`.
+
 ### /validate-tests
+
+✅ The acceptance suites are the planned ones, unchanged since the red step: 6 + 7 + 4 in
+`tddy-host-roster`, 4 in `tddy-host-service`, all passing with fake ports, a manual clock
+and a real `TaskRegistry` (no sleeps).
+
 ### /validate-prod-ready
+
+✅ No stubs, `todo!()`, mocks or test-only branches in production code; an unwired
+capability returns its real error (no Coder vaults → the vault refusal; no shell for a
+daemon host id; no common room → the connection refusal). The poller task is spawned once
+at daemon mount.
+
 ### /analyze-clean-code
+
+Pre-existing records in the touched packages name symbols this change did not touch
+(`unlock_and_add`; `operator_workspace_roots`) and are unchanged. The
+`build_session_host` record's file was touched by the wiring call in `open_served`; the
+function itself is unchanged and its record gains a measurement row saying so.
 
 ## TODO
 
@@ -295,10 +326,10 @@ n1's `spawn_with` TODO first — the planned behaviour need) and 4 host-service 
 - [x] Run acceptance tests (verify they fail)
 - [x] USER REVIEW — acceptance tests
 - [x] TDD Red — write failing unit/integration tests
-- [ ] TDD Green — implement with quality code
+- [x] TDD Green — implement with quality code
 - [ ] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete
-- [ ] Run the touched packages' tests (`./test -p {package}` per package) — verify 100% pass
+- [x] Run the touched packages' tests (`./test -p {package}` per package) — verify 100% pass
 - [ ] Validate changes (/validate-changes)
 - [ ] Refactor issues from change validation
 - [ ] USER REVIEW — development complete

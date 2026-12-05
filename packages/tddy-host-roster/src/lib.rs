@@ -10,6 +10,7 @@ pub mod model;
 pub mod poller;
 pub mod port_adapter;
 pub mod ports;
+mod probe;
 pub mod roster;
 pub mod session_source;
 pub mod store;
