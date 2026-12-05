@@ -233,48 +233,70 @@ fn register_limit_family(
     family
 }
 
-fn encode_limits(readings: &[tddy_limits::LimitReading]) -> String {
-    let mut registry = Registry::default();
-    let capacity = register_limit_family(
-        &mut registry,
-        "tddy_limit_capacity",
-        "Capacity of a registered limit, when it has one.",
-    );
-    let depth = register_limit_family(
-        &mut registry,
-        "tddy_limit_depth",
-        "Current depth of a registered limit.",
-    );
-    let high_water = register_limit_family(
-        &mut registry,
-        "tddy_limit_high_water",
-        "Deepest depth seen for a registered limit.",
-    );
-    let rejected = register_limit_family(
-        &mut registry,
-        "tddy_limit_rejected_total",
-        "Work rejected because a registered limit was full.",
-    );
-    let dropped = register_limit_family(
-        &mut registry,
-        "tddy_limit_dropped_total",
-        "Accepted work later dropped for a registered limit.",
-    );
-    for reading in readings {
+struct LimitFamilies {
+    capacity: Family<LimitLabels, Gauge>,
+    depth: Family<LimitLabels, Gauge>,
+    high_water: Family<LimitLabels, Gauge>,
+    rejected: Family<LimitLabels, Gauge>,
+    dropped: Family<LimitLabels, Gauge>,
+}
+
+impl LimitFamilies {
+    fn register(registry: &mut Registry) -> Self {
+        Self {
+            capacity: register_limit_family(
+                registry,
+                "tddy_limit_capacity",
+                "Capacity of a registered limit, when it has one.",
+            ),
+            depth: register_limit_family(
+                registry,
+                "tddy_limit_depth",
+                "Current depth of a registered limit.",
+            ),
+            high_water: register_limit_family(
+                registry,
+                "tddy_limit_high_water",
+                "Deepest depth seen for a registered limit.",
+            ),
+            rejected: register_limit_family(
+                registry,
+                "tddy_limit_rejected_total",
+                "Work rejected because a registered limit was full.",
+            ),
+            dropped: register_limit_family(
+                registry,
+                "tddy_limit_dropped_total",
+                "Accepted work later dropped for a registered limit.",
+            ),
+        }
+    }
+
+    fn record(&self, reading: &tddy_limits::LimitReading) {
         let labels = limit_labels(reading);
         if let Some(value) = reading.capacity {
-            capacity.get_or_create(&labels).set(gauge_value(value));
+            self.capacity.get_or_create(&labels).set(gauge_value(value));
         }
-        depth.get_or_create(&labels).set(gauge_value(reading.depth));
-        high_water
+        self.depth
+            .get_or_create(&labels)
+            .set(gauge_value(reading.depth));
+        self.high_water
             .get_or_create(&labels)
             .set(gauge_value(reading.high_water));
-        rejected
+        self.rejected
             .get_or_create(&labels)
             .set(gauge_value(reading.rejected_total));
-        dropped
+        self.dropped
             .get_or_create(&labels)
             .set(gauge_value(reading.dropped_total));
+    }
+}
+
+fn encode_limits(readings: &[tddy_limits::LimitReading]) -> String {
+    let mut registry = Registry::default();
+    let families = LimitFamilies::register(&mut registry);
+    for reading in readings {
+        families.record(reading);
     }
     let mut buffer = String::new();
     encode(&mut buffer, &registry).expect("encoding limit metrics to a string cannot fail");
