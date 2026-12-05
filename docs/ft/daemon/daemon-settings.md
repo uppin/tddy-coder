@@ -146,6 +146,16 @@ Initial families: `tddy_build_info{version}`, `process_open_fds` (sampled at scr
 `tddy_rpc_requests_total{service,method,code}`, `tddy_rpc_request_duration_seconds` (histogram),
 `tddy_livekit_rooms_connected`.
 
+Bounded resources register a named limit with `tddy_limits::LimitRegistry` (production code uses
+`LimitRegistry::process()`; tests use their own `LimitRegistry::new()`). When a registry is
+attached with `DaemonMetrics::with_limits`, each live limit is served at scrape time as five
+families labelled `limit` and `kind` (plus the limit's own labels): `tddy_limit_capacity`
+(absent for a limit with no capacity), `tddy_limit_depth`, `tddy_limit_high_water`,
+`tddy_limit_rejected_total` and `tddy_limit_dropped_total`. Dropping the last clone of a limit's
+handle removes it from the exposition. The QueryBranch blocking lane registers
+`work_queue.query_branch_lane` (`Pool`, capacity 4): permits in use as depth, each refusal as a
+rejection.
+
 ## Runtime reconfiguration
 
 Only the LiveKit block applies live. A supervisor owns the running common-room connection and, when

@@ -13116,6 +13116,7 @@ dependencies = [
  "tddy-github-inbox",
  "tddy-host-service",
  "tddy-index-daemon",
+ "tddy-limits",
  "tddy-livekit",
  "tddy-lsp",
  "tddy-model-registry",
@@ -13555,6 +13556,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "tddy-limits"
+version = "0.1.0"
+dependencies = [
+ "tddy-fs",
+]
+
+[[package]]
 name = "tddy-livekit"
 version = "0.1.0"
 dependencies = [
@@ -13733,6 +13741,7 @@ version = "0.1.0"
 dependencies = [
  "axum 0.8.9",
  "prometheus-client",
+ "tddy-limits",
  "tokio",
 ]
 

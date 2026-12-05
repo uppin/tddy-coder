@@ -52,6 +52,7 @@ tddy-projects = { path = "../tddy-projects" }
 # The stack tools' operations (`item_ops`, `pr_insight`, `assess`) run over the host's stack store
 # (`#orchestrators` 7/11); already in this crate's tree through `tddy-agent-launch`.
 tddy-work-queue = { path = "../tddy-work-queue" }
+tddy-limits = { path = "../tddy-limits" }
 tddy-rpc = { path = "../tddy-rpc" }
 tddy-service = { path = "../tddy-service" }
 tddy-spawn = { path = "../tddy-spawn" }
