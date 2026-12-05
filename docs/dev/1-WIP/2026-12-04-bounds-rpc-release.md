@@ -85,10 +85,10 @@ The streak's real dependency edges (behaviour needs marked `⇒`):
 
 ## Scope
 
-- [ ] Client drop guards
-- [ ] Server abort on drop
-- [ ] Limits
-- [ ] TODO 2026-11-07 narrowed
+- [x] Client drop guards
+- [x] Server abort on drop
+- [x] Limits
+- [ ] TODO 2026-11-07 narrowed (at wrap)
 
 ## Technical Changes
 
@@ -147,10 +147,10 @@ outgoing queue (`tddy-livekit`, n10 #1142). The idempotency half of
 
 ## Implementation Milestones
 
-- [ ] Unary drop guard
-- [ ] Stream drop guard
-- [ ] Server abort on drop
-- [ ] Limits
+- [x] Unary drop guard
+- [x] Stream drop guard
+- [x] Server abort on drop
+- [x] Limits
 
 ## Testing Plan
 
@@ -162,14 +162,14 @@ use (confirm the helper in pass 2). Ordering assertions use explicit synchronisa
 Approved by the operator 2026-12-04.
 
 **tddy-rpc** — `packages/tddy-rpc/tests/client_engine_dropped_call.rs`
-- `a_unary_call_dropped_before_its_reply_leaves_no_pending_entry` — ❌
-- `a_server_stream_whose_receiver_is_dropped_leaves_no_pending_entry` — ❌
+- `a_unary_call_dropped_before_its_reply_leaves_no_pending_entry` — ✅
+- `a_server_stream_whose_receiver_is_dropped_leaves_no_pending_entry` — ✅
 - `a_reply_arriving_after_its_call_was_dropped_is_ignored_and_forgets_nothing_else` — ✅ regression guard
-- `pending_calls_read_on_the_client_pending_limit` — ❌
+- `pending_calls_read_on_the_client_pending_limit` — ✅
 
 **tddy-rpc** — `packages/tddy-rpc/tests/server_engine_connection_end.rs`
-- `dropping_the_server_engine_aborts_its_in_flight_streams` — ❌
-- `in_flight_requests_read_on_the_server_limit_and_return_to_zero` — ❌
+- `dropping_the_server_engine_aborts_its_in_flight_streams` — ✅
+- `in_flight_requests_read_on_the_server_limit_and_return_to_zero` — ✅
 
 ## Technical Debt & Production Readiness
 
@@ -198,7 +198,13 @@ _(none yet)_
 
 ### /validate-changes
 
-_(not run)_
+2026-12-05 — ✅ no gaps. Diff vs `origin/master` is only this PR's files (tddy-rpc engines + two
+acceptance suites, Cargo.toml/Cargo.lock for the tddy-limits dep, own docs). `## Responsibility`
+fully delivered: no `TODO(rpc-release)`, `unimplemented!` or `todo!` left in `packages/tddy-rpc/src`.
+`## Dependencies` clean: no tddy-limits file touched. `## Boundaries` held: no daemon idempotency
+work, no tddy-livekit publisher change. No unplanned deletions. Build/tests: `./test -p tddy-rpc`
+green (13 suites), `./test -p tddy-livekit` smoke green, clippy `--all-targets -D warnings` clean,
+`cargo fmt --check` clean.
 
 ### /validate-tests
 
@@ -227,11 +233,11 @@ _(not run)_
 - [x] Run acceptance tests (verify they fail)
 - [x] USER REVIEW — acceptance tests
 - [x] TDD Red — write failing unit/integration tests
-- [ ] TDD Green — implement with quality code
-- [ ] Update documentation with progress
-- [ ] Repeat Red→Green→Update cycle until feature complete
-- [ ] Run the touched packages' tests (`./test -p tddy-rpc`) — verify 100% pass
-- [ ] Validate changes (/validate-changes)
+- [x] TDD Green — implement with quality code
+- [x] Update documentation with progress
+- [x] Repeat Red→Green→Update cycle until feature complete
+- [x] Run the touched packages' tests (`./test -p tddy-rpc`) — verify 100% pass
+- [x] Validate changes (/validate-changes)
 - [ ] Refactor issues from change validation
 - [ ] USER REVIEW — development complete
 - [ ] Validate tests (/validate-tests)
