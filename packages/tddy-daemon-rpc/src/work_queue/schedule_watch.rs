@@ -297,7 +297,7 @@ impl super::WorkQueueRpcHandler {
     }
 
     /// Each mapped OS user once (its first `users[]` row), with the sessions base its queues are under.
-    fn sessions_bases_of(
+    pub(crate) fn sessions_bases_of(
         &self,
         users: &[tddy_daemon_kernel::config::UserMapping],
     ) -> Vec<(tddy_daemon_kernel::config::UserMapping, PathBuf)> {

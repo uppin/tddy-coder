@@ -104,6 +104,15 @@ export interface WorkItemListProps {
    */
   groupExpansion?: GroupExpansion;
   /**
+   * Start a group's one session (`#pr-groups` 5/5); absent: no group row offers the control.
+   */
+  onStartGroupSession?: (groupId: string) => void;
+  /**
+   * Why each group's Start group session is disabled, keyed by group id (`startGroupSessionBlocker`);
+   * `null` for a group that may start one.
+   */
+  startGroupBlockerByGroupId?: ReadonlyMap<string, string | null>;
+  /**
    * Set an item's explicit lifecycle status (a `blocked` one carries its reason), or clear it with
    * kind `derived`. Absent: the rows offer no status menu.
    */
@@ -139,6 +148,8 @@ export function WorkItemList({
   connectors = [],
   onMove,
   groupExpansion,
+  onStartGroupSession,
+  startGroupBlockerByGroupId,
   renderSessionIndicator,
   onSetStatus,
 }: WorkItemListProps) {
@@ -329,8 +340,15 @@ export function WorkItemList({
       {ordered.length === 0 ? (
         <p className="text-sm text-muted-foreground">No planned PRs yet.</p>
       ) : (
-        topRows.map((node, index) =>
-          node.group ? (
+        topRows.map((node, index) => {
+          if (!node.group) return renderWorkItemRow(node, true, index, topRows.length);
+          // The group's live session (`#pr-groups` 5/5): the session the plan links to the group
+          // item, when the session list reports it active — the same liveness the member rows read
+          // off the list (`resolveNodeSession`'s `isActive`), with the same drawer indicator.
+          const sessionId = node.sessionId;
+          const isLive =
+            sessionId !== null && sessions.some((s) => s.sessionId === sessionId && s.isActive);
+          return (
             <WorkItemGroupRow
               key={node.itemId}
               group={node}
@@ -338,14 +356,20 @@ export function WorkItemList({
               sections={folded.sectionsByGroupId.get(node.itemId) ?? []}
               expanded={groupExpansion?.isExpanded(node.itemId) ?? false}
               onToggleExpanded={groupExpansion ? groupExpansion.toggle : () => undefined}
+              onStartGroupSession={onStartGroupSession}
+              startGroupBlocker={startGroupBlockerByGroupId?.get(node.itemId) ?? null}
+              groupSession={
+                isLive && sessionId
+                  ? { sessionId, indicator: renderSessionIndicator?.(sessionId) }
+                  : undefined
+              }
+              onOpenSession={onOpenSession}
               // A member is the same full row the top level renders, minus the movement controls —
               // the group owns its members' order.
               renderMember={(member) => renderWorkItemRow(member, false, index, topRows.length)}
             />
-          ) : (
-            renderWorkItemRow(node, true, index, topRows.length)
-          ),
-        )
+          );
+        })
       )}
       {drag && (
         <div

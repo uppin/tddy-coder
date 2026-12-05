@@ -34,6 +34,7 @@ use tddy_tool_engine::project_home_tools::{
     target_daemon_instance_id, ListProjectSessionsResult, UnreachableHost,
 };
 use tddy_tool_engine::session_file_tools::is_session_file_tool;
+use tddy_tool_engine::work_group_session_tools::is_work_group_session_tool;
 use tddy_tool_engine::work_item_git_tools::is_stack_git_tool;
 use tddy_tool_engine::work_queue_tools::{is_stack_tool, WorkQueueCaller};
 use tddy_tool_engine::EXEC_TOOL_SERVICE;
@@ -61,6 +62,8 @@ impl ExecToolRpcHandler {
             && !is_project_home_git_tool(&req.tool_name)
             && !is_stack_tool(&req.tool_name)
             && !is_stack_git_tool(&req.tool_name)
+            && !is_work_group_session_tool(&req.tool_name)
+            && req.tool_name != tddy_tool_engine::work_group_tools::WORK_GROUP_SPAWN_SESSION
             && !is_session_file_tool(&req.tool_name)
         {
             return Ok(None);
@@ -82,6 +85,26 @@ impl ExecToolRpcHandler {
                  this host's sessions, and it names host {host}",
                 req.tool_name, req.session_id
             )));
+        }
+        if tddy_tool_engine::work_group_session_tools::is_work_group_session_tool(&req.tool_name)
+            || req.tool_name == tddy_tool_engine::work_group_tools::WORK_GROUP_SPAWN_SESSION
+        {
+            // The group-session tools (`#pr-groups` 5/5): the member-worktree tool's access rule
+            // is the leg's own serve-time check against the queue this host holds; the spawn's
+            // owner admission runs there too.
+            let caller = WorkQueueCaller {
+                session_id: home.session_id,
+                project_id: home.project_id,
+            };
+            return Ok(Some(
+                self.serve_group_session_tool_for_caller_held_elsewhere(
+                    req,
+                    caller,
+                    os_user,
+                    &sessions_base,
+                )
+                .await,
+            ));
         }
         if is_stack_tool(&req.tool_name) || is_stack_git_tool(&req.tool_name) {
             // The owner's row is confirmed; what the session may do is decided here, per queue,
@@ -223,6 +246,7 @@ impl ExecToolRpcHandler {
         if !is_project_home_target_tool(&req.tool_name)
             && !is_stack_tool(&req.tool_name)
             && !is_stack_git_tool(&req.tool_name)
+            && !is_work_group_session_tool(&req.tool_name)
         {
             return Ok(None);
         }
@@ -307,6 +331,9 @@ fn other_hosts(routing: &PeerRouting, local_id: &str) -> impl Iterator<Item = St
 /// traced to the host that failed to list it.
 const LOG_CROSS_HOST_LISTING: &str = "tddy_daemon::project_home_listing";
 
+/// The project-home tools' fan-out list over the other hosts, for one call. Cloned to hand a copy
+/// to a cloned project-home port.
+#[derive(Clone)]
 pub(super) struct PeerSessionLists {
     pub(super) routing: PeerRouting,
     pub(super) local_id: String,

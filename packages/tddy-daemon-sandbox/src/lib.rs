@@ -56,6 +56,7 @@ mod sandbox_session_stop_all_tests;
 pub mod tab_jail_paths;
 pub mod tab_jails;
 pub mod task_service;
+mod task_view;
 pub mod tool_jail;
 pub mod workspace_tool_sandbox;
 
