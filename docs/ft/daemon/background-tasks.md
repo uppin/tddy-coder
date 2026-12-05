@@ -231,6 +231,27 @@ subscribe to the log's broadcast first, then replay `read(from_offset, ∞)` —
 so a log longer than one page is answered whole — as `is_replay` log-line events, forward every live
 line from the last replayed offset as `is_replay: false`, and end with the same final status event.
 
+## Orchestrator task tools
+
+Any project-home session has five tools over the task log:
+
+| Tool | Arguments | Answers |
+|---|---|---|
+| `ListTasks` | `kind_prefix?`, `host_id?`, `session_id?`, `states?[]`, `daemon_instance_id?` | `tasks[]: {task_id, kind, status, exit_code?, session_id, host_id?, created_unix_ms, finished_unix_ms?, log_next_offset}` |
+| `ReadTaskOutput` | `task_id`, `tail?` (default 50) or `from_offset` + `limit?`, `daemon_instance_id?` | `{task, lines[]: {offset, stream, text}, first_offset, next_offset, truncated_before}` |
+| `WaitForTask` | `task_id`, `timeout_ms?` (at most 10 min), `tail?`, `daemon_instance_id?` | `{finished: bool, task, last_lines[]}` — `finished: false` with `next_offset` on timeout |
+| `CancelTask` | `task_id`, `daemon_instance_id?` | `{cancelled: bool, task}` |
+| `GrepTaskOutput` | `task_id`, `pattern`, `case_insensitive?`, `context_lines?` (at most 20), `max_matches?` (at most 500, default 50), `daemon_instance_id?` | `{matches[]: {offset, text, before[], after[]}, truncated}` |
+
+A session sees the tasks it started, the tasks of its child sessions (sessions whose
+`orchestrator_session_id` names it, or bound to one of its work items), and the lifecycle
+tasks (`host_start`/`host_stop`) of the hosts on its roster. A task outside that scope is
+refused naming the task.
+
+A tool call carrying a `daemon_instance_id` that names another daemon is forwarded whole
+to that daemon at the RPC layer, carrying the session token; the remote daemon applies
+the same scope rule with the caller's identity.
+
 ## Web UI
 
 A `/tasks` page in the dashboard, modeled on the `/vms` page (`VmsAppPage.tsx`):

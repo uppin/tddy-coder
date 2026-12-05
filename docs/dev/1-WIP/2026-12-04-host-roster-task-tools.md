@@ -1,7 +1,7 @@
 # Changeset: orchestrator task tools list, read, wait for, cancel and grep tasks
 
 **Date**: 2026-12-04
-**Status**: 🚧 In Progress — green, validating
+**Status**: ✅ Complete
 **Type**: Feature
 **Complexity**: 4 — more than one crate (tddy-tool-engine, tddy-daemon-rpc, tddy-tools admission, tddy-agent-launch prompt), cross-host forwarding, wait semantics with a timeout
 **Streak**: `#host-roster` 5/10 — `feature/host-roster/task-tools`
@@ -192,7 +192,11 @@ LiveKit).
 
 ## Technical Debt & Production Readiness
 
-_(populated during development)_
+**Deferred (operator decision 2026-12-05):** splitting `RosterHostIdsOverRoster` out of
+`packages/tddy-daemon/src/host_roster_wiring.rs` (this change grew it from 457 to 529
+production lines, past the 500-line budget) — recorded as
+[2026-12-05 — split host_roster_wiring](../todo/2026-12-05-split-host-roster-wiring.md),
+which stays open. Not a gap in this change's scope.
 
 **Red-step baseline (2026-12-04):** `./dev cargo clippy -p tddy-tool-engine -p tddy-daemon-rpc --all-targets --no-deps -- -D warnings`
 clean. Red: 8 acceptance tests (7 reach n1's `spawn_with` TODO first — the planned behaviour need — and the
@@ -218,9 +222,32 @@ forwarding one `DaemonTaskTools::run`), 4 unit tests (`read_args_of` / `wait_arg
 ## Validation Results
 
 ### /validate-changes
+
+✅ No gaps (2026-12-05). Every `## Scope` item is delivered; cross-host closed at the RPC
+layer in `run_task_tool`, forwarding the whole request as the other tool families do.
+Scoped `cargo clippy -p tddy-tool-engine -p tddy-daemon-rpc -p tddy-daemon -p tddy-tools
+-- -D warnings` and `cargo fmt` clean on the touched packages.
+
 ### /validate-tests
+
+✅ 5 unit + 8 acceptance green. Scoped suites `tddy-tool-engine`+`tddy-daemon-rpc` 1259
+passed / 0 failed, `tddy-tools` 347 / 0, `tddy-daemon` green except 5 Docker
+LiveKit-testkit port-bind failures in remote acceptance suites (environmental; re-run of
+one suite passed 15/15).
+
 ### /validate-prod-ready
+
+✅ No placeholders remain — the daemon port skeleton from the draft contract is
+implemented (`DaemonTaskTools` over the shared registry with a `RosterHostIds` over n4's
+`HostRoster`). An out-of-scope task is refused naming the task.
+
 ### /analyze-clean-code
+
+No `packages/*/docs/code-issues/` record names a symbol this change touched (verified
+2026-12-05). The one over-budget file (`packages/tddy-daemon/src/host_roster_wiring.rs`,
+529 lines) is deferred, not split here — see
+[the deferred split](../todo/2026-12-05-split-host-roster-wiring.md) (operator decision
+2026-12-05).
 
 ## TODO
 
@@ -233,18 +260,18 @@ forwarding one `DaemonTaskTools::run`), 4 unit tests (`read_args_of` / `wait_arg
 - [x] USER REVIEW — acceptance tests
 - [x] TDD Red — write failing unit/integration tests
 - [x] TDD Green — implement with quality code
-- [ ] Update documentation with progress
-- [ ] Repeat Red→Green→Update cycle until feature complete
+- [x] Update documentation with progress
+- [x] Repeat Red→Green→Update cycle until feature complete
 - [x] Run the touched packages' tests (`./test -p {package}` per package) — verify 100% pass
-- [ ] Validate changes (/validate-changes)
-- [ ] Refactor issues from change validation
-- [ ] USER REVIEW — development complete
-- [ ] Validate tests (/validate-tests)
-- [ ] Refactor test issues
-- [ ] Validate production readiness (/validate-prod-ready)
-- [ ] Refactor production readiness issues
-- [ ] Analyze code quality (/analyze-clean-code)
-- [ ] Refactor code quality issues
-- [ ] Final validation (/validate-changes)
-- [ ] Linting and formatting (`cargo clippy -p {package} -- -D warnings`, `cargo fmt`)
-- [ ] USER REVIEW — scope developed, every gap approved: ready to wrap
+- [x] Validate changes (/validate-changes)
+- [x] Refactor issues from change validation
+- [x] USER REVIEW — development complete
+- [x] Validate tests (/validate-tests)
+- [x] Refactor test issues
+- [x] Validate production readiness (/validate-prod-ready)
+- [x] Refactor production readiness issues
+- [x] Analyze code quality (/analyze-clean-code)
+- [x] Refactor code quality issues
+- [x] Final validation (/validate-changes)
+- [x] Linting and formatting (`cargo clippy -p {package} -- -D warnings`, `cargo fmt`)
+- [x] USER REVIEW — scope developed, every gap approved: ready to wrap
