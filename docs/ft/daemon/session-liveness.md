@@ -41,7 +41,10 @@ processes.
   from 10 s to at most 5 min between probes, and holds the session live for at most 15 min of
   consecutive unreachability. Past that it releases the hold — the session lists inactive, its
   agent is not announced ended and no state is dropped — and keeps probing at the cap, so a
-  location that answers alive again holds the session live once more.
+  location that answers alive again holds the session live once more. A location that cannot be
+  asked for a terminal reason — its Coder workspace is stopped, its session has expired, or its
+  CLI version mismatches (`UnreachableKind::is_terminal`) — is probed at the 5 min cap from the
+  first failure, and the reason is logged once per change of reason.
 - A sandboxed session's liveness is read off the runner process its entry owns, never off the recorded
   pid. A main jail that dies on its own leaves the registry (see
   [A dead main jail](#a-dead-main-jail)), so the entry never outlives its runner.

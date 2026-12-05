@@ -40,7 +40,21 @@ impl TargetTmux {
     fn target(&self) -> Result<crate::tab_target_shell::TabTarget, TmuxUnreachable> {
         self.shells
             .target_of(&self.session_dir, &self.subject)
-            .map_err(|status| TmuxUnreachable(status.message().to_string()))
+            .map_err(|status| TmuxUnreachable::new(status.message().to_string()))
+    }
+}
+
+fn tmux_unreachable(error: crate::remote_agent_launch::RemoteLaunchError) -> TmuxUnreachable {
+    let terminal = matches!(
+        &error,
+        crate::remote_agent_launch::RemoteLaunchError::Shell(
+            tddy_remote_shell::RemoteShellError::Unreachable { kind, .. }
+        ) if kind.is_terminal()
+    );
+    if terminal {
+        TmuxUnreachable::terminal(error.to_string())
+    } else {
+        TmuxUnreachable::new(error.to_string())
     }
 }
 
@@ -59,7 +73,7 @@ impl TmuxLocation for TargetTmux {
         let target = self.target()?;
         target_tmux_session_lives(target.shell.as_ref(), name)
             .await
-            .map_err(|error| TmuxUnreachable(error.to_string()))
+            .map_err(tmux_unreachable)
     }
 
     async fn attach_client(&self, name: &str) -> Result<TmuxClient, TmuxUnreachable> {
@@ -79,7 +93,7 @@ impl TmuxLocation for TargetTmux {
         let target = self.target()?;
         end_target_tmux_session_named(target.shell.as_ref(), name)
             .await
-            .map_err(|error| TmuxUnreachable(error.to_string()))
+            .map_err(tmux_unreachable)
     }
 }
 

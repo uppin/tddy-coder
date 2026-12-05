@@ -299,6 +299,7 @@ async fn a_stopped_workspace_is_unreachable_not_a_failed_command() {
     assert_eq!(
         outcome,
         Err(RemoteShellError::Unreachable {
+            kind: tddy_remote_shell::UnreachableKind::WorkspaceStopped,
             address: ShellAddress::new("coder", "ada/devbox.main"),
             detail: "workspace must be started".to_string(),
         })

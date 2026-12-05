@@ -207,6 +207,7 @@ impl InMemoryShell {
         state.calls.push(call);
         match state.unreachable.clone() {
             Some(detail) => Err(RemoteShellError::Unreachable {
+                kind: crate::UnreachableKind::Transport,
                 address: self.address.clone(),
                 detail,
             }),
@@ -493,6 +494,7 @@ mod tests {
             .has_file("/etc/motd", "hello", FileMode::TargetDefault)
             .is_unreachable("Connection refused");
         let unreachable = RemoteShellError::Unreachable {
+            kind: crate::UnreachableKind::Transport,
             address: ShellAddress::new("in-memory", "buildbox"),
             detail: "Connection refused".to_string(),
         };

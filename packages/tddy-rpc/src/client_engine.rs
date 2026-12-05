@@ -19,7 +19,24 @@ use crate::status::{Code, Status};
 struct Pending<T> {
     call: CallMetadata,
     sender: T,
+    /// Counted into the engine's `rpc.client.pending` limit while the call is pending.
+    _in_flight: Option<tddy_limits::InFlight>,
 }
+
+/// The limit every engine that was not given its own registry counts its pending calls into.
+fn process_pending_limit() -> tddy_limits::LimitHandle {
+    static LIMIT: std::sync::OnceLock<tddy_limits::LimitHandle> = std::sync::OnceLock::new();
+    LIMIT
+        .get_or_init(|| tddy_limits::LimitRegistry::process().register(pending_limit_spec()))
+        .clone()
+}
+
+fn pending_limit_spec() -> tddy_limits::LimitSpec {
+    tddy_limits::LimitSpec::new(PENDING_LIMIT, tddy_limits::LimitKind::Pending)
+}
+
+/// The limit pending client calls (unary and streaming) are counted under.
+pub const PENDING_LIMIT: &str = "rpc.client.pending";
 
 type PendingUnary = HashMap<i32, Pending<oneshot::Sender<Result<Vec<u8>, Status>>>>;
 type PendingStreams = HashMap<i32, Pending<mpsc::Sender<Result<Vec<u8>, Status>>>>;
@@ -69,6 +86,7 @@ pub struct ClientEngine {
     client_epoch: u32,
     pending_unary: Mutex<PendingUnary>,
     pending_streams: Mutex<PendingStreams>,
+    pending_limit: tddy_limits::LimitHandle,
 }
 
 impl ClientEngine {
@@ -85,7 +103,44 @@ impl ClientEngine {
             client_epoch,
             pending_unary: Mutex::new(HashMap::new()),
             pending_streams: Mutex::new(HashMap::new()),
+            pending_limit: process_pending_limit(),
         }
+    }
+
+    /// Count this engine's pending calls into `limits` (tests, or a host with a registry of its own)
+    /// instead of the process registry.
+    #[must_use]
+    pub fn with_limits(mut self, limits: &tddy_limits::LimitRegistry) -> Self {
+        self.pending_limit = limits.register(pending_limit_spec());
+        self
+    }
+
+    /// Forget every pending call whose caller has dropped its receiver, so its entry — and the
+    /// limit guard it holds — does not wait for a reply nobody is listening for.
+    fn prune_abandoned(&self) {
+        self.pending_unary
+            .lock()
+            .expect("pending_unary mutex poisoned")
+            .retain(|_, pending| !pending.sender.is_closed());
+        self.pending_streams
+            .lock()
+            .expect("pending_streams mutex poisoned")
+            .retain(|_, pending| !pending.sender.is_closed());
+    }
+
+    /// The calls still waiting for an answer — not counting any whose caller dropped its future or
+    /// its stream receiver: those are forgotten, and a late reply for one is ignored.
+    pub fn pending_calls(&self) -> usize {
+        self.prune_abandoned();
+        self.pending_unary
+            .lock()
+            .expect("pending_unary mutex poisoned")
+            .len()
+            + self
+                .pending_streams
+                .lock()
+                .expect("pending_streams mutex poisoned")
+                .len()
     }
 
     pub fn local_identity(&self) -> &str {
@@ -107,6 +162,7 @@ impl ClientEngine {
         service: &str,
         method: &str,
     ) -> (i32, oneshot::Receiver<Result<Vec<u8>, Status>>) {
+        self.prune_abandoned();
         let id = self.next_id();
         let (tx, rx) = oneshot::channel();
         self.pending_unary
@@ -117,6 +173,7 @@ impl ClientEngine {
                 Pending {
                     call: a_call(service, method),
                     sender: tx,
+                    _in_flight: Some(self.pending_limit.enter()),
                 },
             );
         (id, rx)
@@ -129,6 +186,7 @@ impl ClientEngine {
         service: &str,
         method: &str,
     ) -> (i32, mpsc::Receiver<Result<Vec<u8>, Status>>) {
+        self.prune_abandoned();
         let id = self.next_id();
         let (tx, rx) = mpsc::channel(32);
         self.pending_streams
@@ -139,6 +197,7 @@ impl ClientEngine {
                 Pending {
                     call: a_call(service, method),
                     sender: tx,
+                    _in_flight: Some(self.pending_limit.enter()),
                 },
             );
         (id, rx)

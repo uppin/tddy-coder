@@ -155,6 +155,7 @@ impl DetachWatch {
         let mut backoff =
             WatchBackoff::with_limits(self.interval, self.watch_cap, self.watch_grace);
         let mut holding = true;
+        let mut last_logged_reason: Option<String> = None;
         loop {
             tokio::time::sleep(backoff.delay()).await;
             if self.terminal_is_registered(&session_id).await {
@@ -167,6 +168,7 @@ impl DetachWatch {
             }
             match location.session_lives(&session).await {
                 Ok(true) => {
+                    last_logged_reason = None;
                     backoff.on_alive();
                     if !holding {
                         holding = true;
@@ -191,13 +193,20 @@ impl DetachWatch {
                     return;
                 }
                 Err(error) => {
-                    log::warn!(
-                        target: "tddy_daemon::claude_cli_session",
-                        "could not tell whether tmux session {session:?} is alive at {}: {error}",
-                        location.describe()
-                    );
+                    if last_logged_reason.as_deref() != Some(error.reason.as_str()) {
+                        log::warn!(
+                            target: "tddy_daemon::claude_cli_session",
+                            "could not tell whether tmux session {session:?} is alive at {}: {error}",
+                            location.describe()
+                        );
+                        last_logged_reason = Some(error.reason.clone());
+                    }
                     let was_expired = backoff.grace_expired();
-                    backoff.on_unreachable();
+                    if error.terminal {
+                        backoff.on_terminal_unreachable();
+                    } else {
+                        backoff.on_unreachable();
+                    }
                     if backoff.grace_expired() && !was_expired && holding {
                         holding = false;
                         log::warn!(

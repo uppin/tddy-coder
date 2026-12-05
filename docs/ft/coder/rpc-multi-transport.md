@@ -113,6 +113,10 @@ send time under this scheme, closure is signaled by a separate, payload-free fra
 `ClientEngine::on_response` recognizes this frame (empty payload, no error, `end_of_stream=true`)
 and closes the stream without delivering it as data, so callers never see a synthetic empty item.
 
+### Engine lifetime: abandoned calls and ended connections
+
+`ClientEngine` forgets a pending call whose future (unary) or stream receiver is dropped. Abandoned entries are pruned via `Sender::is_closed` on every `register_unary` / `register_stream` call and on `pending_calls`; a reply arriving for a pruned entry finds no entry and is ignored. `ServerEngine` aborts every spawned forward on drop, so no in-flight request task outlives the engine. Pending calls and in-flight requests are `tddy-limits` limits — `rpc.client.pending` and `rpc.server.in_flight` respectively — process-wide by default, with a per-engine registry supplied via `with_limits`.
+
 **A genuine pre-existing bug surfaced and fixed during this work:** the original hand-rolled
 `RpcClient` delivered stream items via `tx.try_send(...)` into a capacity-32 channel — silently
 dropping data if a caller sent a burst of requests before starting to drain responses. `ClientEngine`

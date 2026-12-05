@@ -40,8 +40,9 @@ pub mod contract;
 mod in_memory;
 
 pub use agent_forwarding::AgentForwarding;
+pub use coder::unreachable::classify_coder_failure;
 pub use coder::{CoderCredentials, CoderShell, CoderWorkspaceRef};
-pub use error::RemoteShellError;
+pub use error::{RemoteShellError, UnreachableKind};
 pub use local::LocalShell;
 pub use pinned_agent::{command_with_pinned_agent, PinnedAgentShell, TDDY_AGENT_LINK};
 pub use recorded::{
