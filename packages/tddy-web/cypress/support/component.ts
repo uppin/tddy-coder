@@ -83,8 +83,9 @@ registerUnaryBackedStream({
 
 /** The sessions drawer follows its list over `WatchSessions`. Specs that stub only the unary
  *  `listSessions` keep working: the watch answers that stub's sessions as its first snapshot and
- *  then stays open, as the daemon's does until something changes. A spec that implements the
- *  watch wins. */
+ *  then stays open, as the daemon's does until something changes. Like the daemon feed, it re-lists
+ *  (`relistMs`) so a stub whose answer flips — in a handler, a `cy.then`, or on a timer — is pushed
+ *  to the drawer without a reload. A spec that implements the watch wins. */
 registerUnaryBackedStream({
   unary: SessionService.method.listSessions,
   stream: SessionService.method.watchSessions,
@@ -96,4 +97,5 @@ registerUnaryBackedStream({
       },
     }),
   holdOpen: true,
+  relistMs: 300,
 });
