@@ -12,7 +12,7 @@ path = "src/lib.rs"
 
 [dev-dependencies]
 anyhow = "1"
-livekit = { version = "0.7", features = ["rustls-tls-native-roots"] }
+livekit = { version = "0.12", features = ["rustls-tls-native-roots"] }
 prost = "0.13"
 serial_test = "3"
 tddy-core = { path = "../tddy-core" }
