@@ -176,6 +176,16 @@ Approved by the operator 2026-12-04.
 - **Link revision (6h):** no drop-guard wrapper type — abandoned entries are pruned by `Sender::is_closed`, so
   no caller's signature changes (operator-approved). Base moved from n2 (dropped) through n7 (#1139).
 
+## Restructuring
+
+File-length gate (pr-wrap step 3.5): this PR pushed `packages/tddy-rpc/src/server_engine.rs` from
+489 to 534 production lines. Decomposed engine-driven (`tddy-tools restructure`, warm index, one
+`move_item` operation, `check --deep` clean, `verify --against 45f639a03`: every statement
+accounted for): `ForwardId`, `PeerForwards` and its impls moved to a new crate-root module
+`packages/tddy-rpc/src/peer_forwards.rs` (71 lines, `pub(crate)`), leaving `server_engine.rs` at
+467 production lines. No hand-moved code, no hand compile fixes, no engine defects. Same scoped
+green before and after (`./test -p tddy-rpc`, clippy `-D warnings`, fmt).
+
 ## Refactoring Needed
 
 ### From /validate-changes
