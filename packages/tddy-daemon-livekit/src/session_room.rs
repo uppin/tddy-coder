@@ -1513,7 +1513,6 @@ impl SessionRoomRegistry {
                 worktree_root: hosting.worktree_root.map(Path::to_path_buf),
                 not_a_repository: false,
                 seed_unavailable: false,
-                session_dir: hosting.session_dir.to_path_buf(),
                 git_timeout: hosting.config.session_room_git_timeout(),
                 source,
                 metadata,
@@ -2104,10 +2103,6 @@ struct SessionRoomPoll {
     /// Set when seeding the opening uncommitted state gave up after a definite no-git-dir probe:
     /// the checkout is not a repository, so no later tick retries the seed.
     seed_unavailable: bool,
-    /// The session directory holding the agent-activity log this loop tails. Local wherever the
-    /// checkout is: the log is written beside the agent, which is on this host by definition —
-    /// this daemon is the one hosting its room.
-    session_dir: PathBuf,
     /// The budget one tick's git work gets, the same `session_room.git_timeout_ms` the measurement
     /// spends.
     git_timeout: Duration,
