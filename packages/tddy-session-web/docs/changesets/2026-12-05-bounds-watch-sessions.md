@@ -10,4 +10,7 @@ resubscribes on a fresh snapshot when shown. A failed stream shows why, reopens 
 answering `Unimplemented` is shown as needing an upgrade, naming it, with no sessions and no
 polling fallback. The Cypress in-memory backends serve `watchSessions` from the same sessions
 their `listSessions` returns; the two `SessionsDrawerVisibleErrorsAcceptance` tests that drove
-the old poll mechanics were migrated to stream mechanics with equal assertions.
+the old poll mechanics were migrated to stream mechanics with equal assertions. A failed
+attach (and a re-attach after the terminal feed drops) retries on a bounded backoff
+(`attachRetry.ts`, sharing `reconnectBackoff.ts` with the watch reconnect) rather than waiting
+for the next list snapshot, which a quiet live session may never produce.

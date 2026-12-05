@@ -22,6 +22,11 @@ import { mergeActiveAndFetchedSessions, sessionParticipantsFromParticipants, typ
 import { subscribeSessionsRefresh } from "./lib/sessionsRefreshBridge";
 import { hostNotConnectedText, rpcFailureText } from "tddy-client-web";
 import { useHostLabel } from "tddy-client-web";
+import {
+  DEFAULT_RECONNECT_BACKOFF,
+  nextReconnectDelay,
+  type ReconnectBackoff,
+} from "./reconnectBackoff";
 
 /**
  * Pulls the sessions the selected host lists — its own and, with `includePeers`, every connected
@@ -43,13 +48,13 @@ export const REFRESH_INTERVAL_MS = 2000;
  */
 export type SessionWatcher = (signal: AbortSignal) => AsyncIterable<SessionListEvent>;
 
-/** How a failed `WatchSessions` stream is retried: the delay doubles from `firstMs` to `maxMs`. */
-export interface WatchReconnect {
-  firstMs: number;
-  maxMs: number;
-}
+/**
+ * How a failed `WatchSessions` stream is retried: the delay doubles from `firstMs` to `maxMs`.
+ * The shape and the doubling live in `reconnectBackoff.ts`, shared with the attach retry.
+ */
+export type WatchReconnect = ReconnectBackoff;
 
-export const DEFAULT_WATCH_RECONNECT: WatchReconnect = { firstMs: 1000, maxMs: 30_000 };
+export const DEFAULT_WATCH_RECONNECT: WatchReconnect = DEFAULT_RECONNECT_BACKOFF;
 
 export interface SessionManagerOptions {
   watchReconnect?: WatchReconnect;
@@ -160,7 +165,7 @@ export class SessionManager {
     if (!this.watcher || !this.visible || this.watchBlocked) return;
     if (this.reconnectTimer !== null) return;
     const delay = this.reconnectDelayMs;
-    this.reconnectDelayMs = Math.min(this.reconnectDelayMs * 2, this.watchReconnect.maxMs);
+    this.reconnectDelayMs = nextReconnectDelay(this.reconnectDelayMs, this.watchReconnect);
     this.reconnectTimer = setTimeout(() => {
       this.reconnectTimer = null;
       this.openWatch();

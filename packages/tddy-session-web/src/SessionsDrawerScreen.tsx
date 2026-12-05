@@ -124,8 +124,16 @@ export function SessionsDrawerScreen({
   } = useSessionsDrawerInspector();
 
   const claims = useSessionsDrawerAttachClaims();
-  const { attachClaimRef, settleAttach, listGenerationRef, awaitingCreatedSessionIdRef, unknownSession, setUnknownSession } =
-    claims;
+  const {
+    attachClaimRef,
+    settleAttach,
+    scheduleAttachRetry,
+    cancelAttachRetry,
+    listGenerationRef,
+    awaitingCreatedSessionIdRef,
+    unknownSession,
+    setUnknownSession,
+  } = claims;
 
   const {
     projects,
@@ -217,6 +225,8 @@ export function SessionsDrawerScreen({
     sortedSessions,
     selectedSession,
     attachClaimRef,
+    scheduleAttachRetry,
+    cancelAttachRetry,
   });
 
   const owningHost = useSessionsDrawerOwningHost(selectedSession, selectedInstanceId);

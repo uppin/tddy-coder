@@ -30,6 +30,9 @@ hidden tab closes its stream and resubscribes on a fresh snapshot when shown aga
 stream shows why, reopens with backoff (1 s doubling to 30 s, reset on the first event), and
 clears the error on the next event. A host that answers `WatchSessions` with `Unimplemented`
 is shown as needing an upgrade, naming the host, with no sessions — the drawer never falls
-back to polling.
+back to polling. A failed attach, or a re-attach after the terminal feed drops, retries on the
+same bounded backoff (doubling from 1 s to 30 s, at most five retries, stopped by success,
+deselection, the session ending, or the tab hiding) instead of waiting for the next list
+change.
 
 `ListSessions` is unchanged and remains the one-shot listing for tools and catalogs.
