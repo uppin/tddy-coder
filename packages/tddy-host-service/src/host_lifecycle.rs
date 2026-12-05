@@ -13,6 +13,7 @@
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use async_trait::async_trait;
 use tddy_task::{TaskId, TaskRegistry};
@@ -194,14 +195,20 @@ pub trait HostLifecycleKind: Send + Sync {
 
 /// The kind segment of a host id: `"coder"`, `"ssh"`, `"vm"`, … — `None` for a bare daemon id.
 pub fn host_kind_of(host_id: &str) -> Option<&str> {
-    let _ = host_id;
-    todo!("TODO(coder-lifecycle): implement")
+    host_id.split('/').nth(1)
 }
 
 /// The daemon a host id belongs to: its first segment (a daemon host is its own parent).
 pub fn parent_instance_of(host_id: &str) -> &str {
-    let _ = host_id;
-    todo!("TODO(coder-lifecycle): implement")
+    host_id.split('/').next().unwrap_or(host_id)
+}
+
+/// Milliseconds since the Unix epoch; 0 when the clock is before it.
+fn now_unix_ms() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_millis() as u64)
+        .unwrap_or(0)
 }
 
 /// The resolver: Coder ids to the Coder provider, registered kinds to theirs, daemon and SSH ids to
@@ -239,8 +246,21 @@ impl HostLifecycleResolver for HostLifecycles {
         subject: &str,
         host_id: &str,
     ) -> Result<Arc<dyn HostLifecycle>, HostLifecycleError> {
-        let _ = (subject, host_id, &self.coder, &self.kinds);
-        todo!("TODO(coder-lifecycle): implement")
+        match host_kind_of(host_id) {
+            Some("coder") => self.coder.resolve(subject, host_id).await,
+            Some("ssh") => Ok(Arc::new(NoLifecycle::new(
+                host_id,
+                "SSH hosts have no lifecycle",
+            ))),
+            Some(kind) => match self.kinds.get(kind) {
+                Some(provider) => provider.resolve(subject, host_id).await,
+                None => Err(HostLifecycleError::UnknownHost(host_id.to_string())),
+            },
+            None => Ok(Arc::new(NoLifecycle::new(
+                host_id,
+                "a tddy daemon host has no lifecycle",
+            ))),
+        }
     }
 }
 
@@ -267,12 +287,17 @@ impl HostLifecycle for NoLifecycle {
     }
 
     fn capabilities(&self) -> HostLifecycleCapabilities {
-        todo!("TODO(coder-lifecycle): implement")
+        HostLifecycleCapabilities::NONE
     }
 
     async fn state(&self) -> Result<HostLifecycleState, HostLifecycleError> {
-        let _ = &self.reason;
-        todo!("TODO(coder-lifecycle): implement")
+        Ok(HostLifecycleState {
+            host_id: self.host_id.clone(),
+            power: HostPower::Unknown(self.reason.clone()),
+            shutdown_at_unix_ms: None,
+            capabilities: HostLifecycleCapabilities::NONE,
+            observed_unix_ms: now_unix_ms(),
+        })
     }
 
     async fn start(
@@ -281,7 +306,10 @@ impl HostLifecycle for NoLifecycle {
         requested_by: &str,
     ) -> Result<StartedTask, HostLifecycleError> {
         let _ = (tasks, requested_by);
-        todo!("TODO(coder-lifecycle): implement")
+        Err(HostLifecycleError::Unsupported {
+            op: LifecycleOp::Start,
+            reason: self.reason.clone(),
+        })
     }
 
     async fn stop(
@@ -290,6 +318,9 @@ impl HostLifecycle for NoLifecycle {
         requested_by: &str,
     ) -> Result<StartedTask, HostLifecycleError> {
         let _ = (tasks, requested_by);
-        todo!("TODO(coder-lifecycle): implement")
+        Err(HostLifecycleError::Unsupported {
+            op: LifecycleOp::Stop,
+            reason: self.reason.clone(),
+        })
     }
 }

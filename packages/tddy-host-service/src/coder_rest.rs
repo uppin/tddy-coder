@@ -6,6 +6,8 @@
 //!
 //! Feature: docs/ft/daemon/1-WIP/PRD-2026-12-04-host-roster-coder-lifecycle.md
 
+use std::time::Duration;
+
 use async_trait::async_trait;
 use tddy_remote_shell::CoderCredentials;
 
@@ -75,23 +77,263 @@ impl CoderRestClient {
     }
 }
 
+/// How long one workspace read may take before it is `Unreachable`.
+const WORKSPACE_TIMEOUT: Duration = Duration::from_secs(20);
+/// How much of a refusal body an error carries.
+const REFUSAL_BODY_LIMIT: usize = 300;
+
 #[async_trait]
 impl CoderWorkspaceApi for CoderRestClient {
+    /// `GET {url}/api/v2/users/{owner}/workspace/{name}` with the account's session token.
+    /// A 401/403 is the deployment refusing the token in its own words; anything else the
+    /// lifecycle cannot read names what was seen.
     async fn workspace(
         &self,
         credentials: &CoderCredentials,
         owner: &str,
         name: &str,
     ) -> Result<CoderWorkspaceDetail, CoderRestError> {
-        let _ = (&self.client, credentials, owner, name);
-        todo!("TODO(coder-lifecycle): implement")
+        let response = self
+            .client
+            .get(format!(
+                "{}/api/v2/users/{owner}/workspace/{name}",
+                credentials.url.trim_end_matches('/')
+            ))
+            .header("Coder-Session-Token", credentials.token.expose())
+            .timeout(WORKSPACE_TIMEOUT)
+            .send()
+            .await
+            .map_err(|error| CoderRestError::Unreachable(error.to_string()))?;
+        let status = response.status();
+        let body = response
+            .text()
+            .await
+            .unwrap_or_else(|error| format!("(its body could not be read: {error})"));
+        if status == reqwest::StatusCode::UNAUTHORIZED || status == reqwest::StatusCode::FORBIDDEN {
+            return Err(CoderRestError::Rejected(rejection_message(&body)));
+        }
+        if status == reqwest::StatusCode::NOT_FOUND {
+            return Err(CoderRestError::NotFound(format!("{owner}/{name}")));
+        }
+        if !status.is_success() {
+            let seen: String = body.trim().chars().take(REFUSAL_BODY_LIMIT).collect();
+            return Err(CoderRestError::Unusable(if seen.is_empty() {
+                status.to_string()
+            } else {
+                format!("{status}: {seen}")
+            }));
+        }
+        workspace_detail_of(&body)
     }
 }
 
+/// The deployment's reason for refusing a token: its JSON `message`, or the body itself.
+fn rejection_message(body: &str) -> String {
+    serde_json::from_str::<serde_json::Value>(body)
+        .ok()
+        .and_then(|value| {
+            value
+                .get("message")
+                .and_then(|message| message.as_str())
+                .map(str::to_string)
+        })
+        .filter(|message| !message.is_empty())
+        .unwrap_or_else(|| body.trim().chars().take(REFUSAL_BODY_LIMIT).collect())
+}
+
 /// Read a workspace JSON answer (`codersdk.Workspace`) into its detail.
+///
+/// `deadline` / `max_deadline` read as `None` when zero or absent (manual shutdown). A
+/// missing `latest_build`, a missing field the lifecycle needs, or an unreadable answer is
+/// `Unusable`, naming what was seen.
 pub fn workspace_detail_of(json: &str) -> Result<CoderWorkspaceDetail, CoderRestError> {
-    let _ = json;
-    todo!("TODO(coder-lifecycle): implement")
+    let value: serde_json::Value = serde_json::from_str(json).map_err(|error| {
+        CoderRestError::Unusable(format!("unparseable workspace JSON: {error}"))
+    })?;
+    let seen = || shortened(json);
+    let id = string_field(&value, "id", &seen)?;
+    let owner = string_field(&value, "owner_name", &seen)?;
+    let name = string_field(&value, "name", &seen)?;
+    let build = value
+        .get("latest_build")
+        .filter(|build| build.is_object())
+        .ok_or_else(|| CoderRestError::Unusable(format!("missing latest_build: {}", seen())))?;
+    let build_status = string_field(build, "status", &seen)?;
+    let build_transition = string_field(build, "transition", &seen)?;
+    Ok(CoderWorkspaceDetail {
+        id,
+        owner,
+        name,
+        build_status,
+        build_transition,
+        deadline_unix_ms: deadline_field(build, "deadline", &seen)?,
+        max_deadline_unix_ms: deadline_field(build, "max_deadline", &seen)?,
+        ttl_ms: ttl_of(&value, &seen)?,
+    })
+}
+
+/// The first characters of what was seen, so an `Unusable` names the answer, not just the field.
+fn shortened(json: &str) -> String {
+    json.trim().chars().take(REFUSAL_BODY_LIMIT).collect()
+}
+
+fn string_field(
+    value: &serde_json::Value,
+    field: &str,
+    seen: &dyn Fn() -> String,
+) -> Result<String, CoderRestError> {
+    value
+        .get(field)
+        .and_then(|raw| raw.as_str())
+        .map(str::to_string)
+        .ok_or_else(|| CoderRestError::Unusable(format!("missing {field}: {}", seen())))
+}
+
+/// `ttl_ms`: a number, or `None` when auto-stop is off (`null` / absent).
+fn ttl_of(
+    value: &serde_json::Value,
+    seen: &dyn Fn() -> String,
+) -> Result<Option<u64>, CoderRestError> {
+    match value.get("ttl_ms") {
+        None | Some(serde_json::Value::Null) => Ok(None),
+        Some(ttl) => ttl
+            .as_u64()
+            .map(Some)
+            .ok_or_else(|| CoderRestError::Unusable(format!("unusable ttl_ms {ttl}: {}", seen()))),
+    }
+}
+
+/// A build `deadline` / `max_deadline`: `None` when zero (`0001-01-01T00:00:00Z`) or absent
+/// (manual shutdown). An unreadable timestamp is `Unusable` rather than a silent manual.
+fn deadline_field(
+    build: &serde_json::Value,
+    field: &str,
+    seen: &dyn Fn() -> String,
+) -> Result<Option<u64>, CoderRestError> {
+    match build.get(field) {
+        None | Some(serde_json::Value::Null) => Ok(None),
+        Some(raw) => {
+            let text = raw.as_str().ok_or_else(|| {
+                CoderRestError::Unusable(format!("unusable {field} {raw}: {}", seen()))
+            })?;
+            if text.is_empty() {
+                return Ok(None);
+            }
+            let ms = rfc3339_to_unix_ms(text).map_err(|why| {
+                CoderRestError::Unusable(format!("unusable {field} {text:?}: {why}"))
+            })?;
+            Ok(if ms <= 0 { None } else { Some(ms as u64) })
+        }
+    }
+}
+
+/// RFC3339 (`YYYY-MM-DDTHH:MM:SS[.frac][Z|±HH:MM]`) to unix milliseconds, without a datetime
+/// crate — the build deadlines are the only timestamps this client reads. Days via Howard
+/// Hinnant's days-from-civil, so no table of month lengths or leap years.
+fn rfc3339_to_unix_ms(text: &str) -> Result<i64, String> {
+    let err = |what: &str| format!("{what} in {text:?}");
+    let (date, time) = text
+        .split_once('T')
+        .or_else(|| text.split_once('t'))
+        .ok_or_else(|| err("no 'T' separator"))?;
+    let mut date = date.split('-');
+    let (year, month, day) = match (date.next(), date.next(), date.next(), date.next()) {
+        (Some(year), Some(month), Some(day), None) => (
+            year.parse::<i64>()
+                .map_err(|_| err("the year is not a number"))?,
+            month
+                .parse::<i64>()
+                .map_err(|_| err("the month is not a number"))?,
+            day.parse::<i64>()
+                .map_err(|_| err("the day is not a number"))?,
+        ),
+        _ => return Err(err("the date is not YYYY-MM-DD")),
+    };
+    if !(1..=12).contains(&month) || !(1..=31).contains(&day) {
+        return Err(err("the date is out of range"));
+    }
+    let (clock, offset_secs) = match time.strip_suffix('Z').or_else(|| time.strip_suffix('z')) {
+        Some(clock) => (clock, 0),
+        // The date is already split off, so the first `+` / `-` left is the zone's sign.
+        None => {
+            let at = time
+                .find('+')
+                .or_else(|| time.find('-'))
+                .ok_or_else(|| err("no timezone"))?;
+            let (clock, zone) = time.split_at(at);
+            (clock, offset_of(zone)?)
+        }
+    };
+    let (hms, frac_ms) = match clock.split_once('.') {
+        Some((hms, frac)) => {
+            if frac.is_empty() || !frac.bytes().all(|byte| byte.is_ascii_digit()) {
+                return Err(err("the fractional seconds are not digits"));
+            }
+            // Millisecond precision; extra digits truncate rather than round.
+            let mut ms = frac.to_string();
+            ms.truncate(3);
+            while ms.len() < 3 {
+                ms.push('0');
+            }
+            (
+                hms,
+                ms.parse::<i64>()
+                    .map_err(|_| err("the fractional seconds are not digits"))?,
+            )
+        }
+        None => (clock, 0),
+    };
+    let mut hms = hms.split(':');
+    let (hour, minute, second) = match (hms.next(), hms.next(), hms.next(), hms.next()) {
+        (Some(hour), Some(minute), Some(second), None) => (
+            hour.parse::<i64>()
+                .map_err(|_| err("the hour is not a number"))?,
+            minute
+                .parse::<i64>()
+                .map_err(|_| err("the minute is not a number"))?,
+            second
+                .parse::<i64>()
+                .map_err(|_| err("the second is not a number"))?,
+        ),
+        _ => return Err(err("the time is not HH:MM:SS")),
+    };
+    if hour > 23 || minute > 59 || second > 60 {
+        return Err(err("the time is out of range"));
+    }
+    let mut year = year;
+    year -= i64::from(month <= 2);
+    let era = if year >= 0 { year } else { year - 399 } / 400;
+    let year_of_era = year - era * 400;
+    let month_prime = (month + 9) % 12;
+    let day_of_year = (153 * month_prime + 2) / 5 + day - 1;
+    let day_of_era = year_of_era * 365 + year_of_era / 4 - year_of_era / 100 + day_of_year;
+    let days = era * 146097 + day_of_era - 719468;
+    Ok((days * 86_400 + hour * 3600 + minute * 60 + second - offset_secs) * 1000 + frac_ms)
+}
+
+/// A `±HH:MM` zone suffix to seconds east of UTC.
+fn offset_of(zone: &str) -> Result<i64, String> {
+    let sign = match zone.as_bytes().first() {
+        Some(b'+') => 1,
+        Some(b'-') => -1,
+        _ => return Err(format!("bad timezone in {zone:?}")),
+    };
+    let mut parts = zone[1..].split(':');
+    let (hours, minutes) = match (parts.next(), parts.next(), parts.next()) {
+        (Some(hours), Some(minutes), None) => (
+            hours
+                .parse::<i64>()
+                .map_err(|_| format!("bad timezone hour in {zone:?}"))?,
+            minutes
+                .parse::<i64>()
+                .map_err(|_| format!("bad timezone minute in {zone:?}"))?,
+        ),
+        _ => return Err(format!("the timezone is not ±HH:MM in {zone:?}")),
+    };
+    if hours > 23 || minutes > 59 {
+        return Err(format!("bad timezone in {zone:?}"));
+    }
+    Ok(sign * (hours * 3600 + minutes * 60))
 }
 
 #[cfg(test)]

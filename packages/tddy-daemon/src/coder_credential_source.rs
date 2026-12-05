@@ -4,6 +4,7 @@
 //! The one place `tddy-accounts`' account and `tddy-remote-shell`'s are converted: the listing
 //! and the shell take the latter, the vault holds the former.
 
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use tddy_accounts::{AccountsError, CoderAccount, CoderAccountError, CoderAccounts};
@@ -102,12 +103,15 @@ pub fn worktree_target_shells(
 }
 
 /// Wire a host service for Coder: its accounts read from `vaults` as the user a session token
-/// resolves to, and its listings asked of each account's deployment over HTTP. Kept here, with
+/// resolves to, its listings asked of each account's deployment over HTTP, and its Coder
+/// lifecycle provider sharing the one credential source with the service. Kept here, with
 /// the credential source it installs, rather than in the host mounting that calls it.
 pub fn wire_coder(
     host_service: tddy_host_service::HostServiceImpl,
     vaults: Arc<tddy_credentials::SessionVaults>,
     user_resolver: tddy_daemon_kernel::SessionUserResolver,
+    task_registry: tddy_task::TaskRegistry,
+    daemon_instance_id: String,
 ) -> tddy_host_service::HostServiceImpl {
     let coder_accounts = Arc::new(CoderAccounts::new(
         Arc::clone(&vaults),
@@ -116,12 +120,30 @@ pub fn wire_coder(
             crate::coder_deployment_probe::HttpCoderDeploymentProbe::new(reqwest::Client::new()),
         ),
     ));
+    // The one credential source both the service and the lifecycle provider read: a Coder
+    // account's credentials from the vault, resolved as the user a session token names.
+    let credential_source: Arc<dyn CoderCredentialSource> =
+        Arc::new(VaultCoderCredentialSource::new(coder_accounts));
     host_service
         .with_coder_accounts(Arc::new(VaultCoderAccountSource::new(vaults)))
-        .with_coder_credentials(Arc::new(VaultCoderCredentialSource::new(coder_accounts)))
+        .with_coder_credentials(Arc::clone(&credential_source))
         .with_coder_workspaces(Arc::new(
             crate::coder_workspace_source::HttpCoderWorkspaceSource::new(reqwest::Client::new()),
         ))
+        .with_host_lifecycles(Arc::new(
+            tddy_host_service::host_lifecycle::HostLifecycles::new(Arc::new(
+                tddy_host_service::coder_lifecycle::CoderLifecycleKind::new(
+                    credential_source,
+                    Arc::new(tddy_host_service::coder_rest::CoderRestClient::new(
+                        reqwest::Client::new(),
+                    )),
+                    // The CLI on PATH, as `CoderShell` resolves it.
+                    PathBuf::from("coder"),
+                    daemon_instance_id,
+                ),
+            )),
+        ))
+        .with_task_registry(task_registry)
 }
 
 impl CoderCredentialSource for VaultCoderCredentialSource {

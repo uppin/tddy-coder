@@ -9,24 +9,50 @@
 //!
 //! Feature: docs/ft/daemon/1-WIP/PRD-2026-12-04-host-roster-coder-lifecycle.md
 
+use std::collections::BTreeMap;
+use std::ffi::OsString;
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use async_trait::async_trait;
 use tddy_remote_shell::{CoderCredentials, CoderWorkspaceRef};
-use tddy_task::TaskRegistry;
+use tddy_task::{LoggedProcess, Retention, TaskLabels, TaskRegistry, TaskSpec, LABEL_HOST};
 
-use crate::coder_rest::CoderWorkspaceApi;
-use crate::coder_workspaces::CoderCredentialSource;
+use crate::coder_rest::{CoderRestError, CoderWorkspaceApi};
+use crate::coder_workspaces::{CoderCredentialError, CoderCredentialSource};
 use crate::host_lifecycle::{
     HostLifecycle, HostLifecycleCapabilities, HostLifecycleError, HostLifecycleKind,
-    HostLifecycleState, HostPower, StartedTask,
+    HostLifecycleState, HostPower, LifecycleOp, StartedTask, HOST_START_TASK_KIND,
+    HOST_STOP_TASK_KIND,
 };
 
 /// The power state a Coder build `status` / `transition` pair reads as.
+///
+/// `pending` carries no direction on its own, so it reads through its transition; every other
+/// status names its power outright.
 pub fn coder_power_of(status: &str, transition: &str) -> HostPower {
-    let _ = (status, transition);
-    todo!("TODO(coder-lifecycle): implement")
+    match status {
+        "running" => HostPower::Running,
+        "stopped" => HostPower::Stopped,
+        "starting" => HostPower::Starting,
+        "stopping" => HostPower::Stopping,
+        "pending" => match transition {
+            "start" => HostPower::Starting,
+            "stop" => HostPower::Stopping,
+            _ => HostPower::Unknown(status.to_string()),
+        },
+        "failed" => HostPower::Failed("the last build failed".to_string()),
+        _ => HostPower::Unknown(status.to_string()),
+    }
+}
+
+/// Now, as the `observed_unix_ms` a state answer carries.
+fn observed_unix_ms() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_millis() as u64)
+        .unwrap_or(0)
 }
 
 /// One Coder workspace host.
@@ -58,6 +84,71 @@ impl CoderHostLifecycle {
             daemon_instance_id: daemon_instance_id.into(),
         }
     }
+
+    /// Refuse `op` when the workspace is already where it would go, then run `coder` with `args`
+    /// as a kept `host`-labelled task.
+    async fn run_op(
+        &self,
+        tasks: &TaskRegistry,
+        requested_by: &str,
+        op: LifecycleOp,
+        kind: &str,
+        args: Vec<OsString>,
+    ) -> Result<StartedTask, HostLifecycleError> {
+        let current = self.state().await?;
+        let refusal = match (op, &current.power) {
+            (LifecycleOp::Start, HostPower::Running) => Some("the workspace is already running"),
+            (LifecycleOp::Start, HostPower::Starting) => Some("the workspace is already starting"),
+            (LifecycleOp::Stop, HostPower::Stopped) => Some("the workspace is already stopped"),
+            (LifecycleOp::Stop, HostPower::Stopping) => Some("the workspace is already stopping"),
+            _ => None,
+        };
+        if let Some(reason) = refusal {
+            return Err(HostLifecycleError::NotApplicable {
+                op,
+                reason: reason.to_string(),
+            });
+        }
+        // The child sees only what the CLI needs: the caller's `PATH` and `HOME` plus the
+        // deployment and token — never the daemon's own environment.
+        let mut env: Vec<(OsString, OsString)> = Vec::new();
+        for key in ["PATH", "HOME"] {
+            if let Some(value) = std::env::var_os(key) {
+                env.push((OsString::from(key), value));
+            }
+        }
+        env.push((
+            OsString::from("CODER_URL"),
+            OsString::from(&self.credentials.url),
+        ));
+        env.push((
+            OsString::from("CODER_SESSION_TOKEN"),
+            OsString::from(self.credentials.token.expose()),
+        ));
+        let process = LoggedProcess {
+            program: self.coder_cli.clone(),
+            args,
+            env_clear: true,
+            env,
+            cwd: None,
+        };
+        let spec = TaskSpec {
+            kind: kind.to_string(),
+            session_id: requested_by.to_string(),
+            labels: TaskLabels(BTreeMap::from([(
+                LABEL_HOST.to_string(),
+                self.host_id.clone(),
+            )])),
+            retention: Retention::Kept,
+            channels: vec![],
+            with_log: true,
+        };
+        let handle = tasks.spawn_with(process, spec).await;
+        Ok(StartedTask {
+            task_id: handle.id.clone(),
+            daemon_instance_id: self.daemon_instance_id.clone(),
+        })
+    }
 }
 
 #[async_trait]
@@ -67,12 +158,41 @@ impl HostLifecycle for CoderHostLifecycle {
     }
 
     fn capabilities(&self) -> HostLifecycleCapabilities {
-        todo!("TODO(coder-lifecycle): implement")
+        HostLifecycleCapabilities::START_STOP
     }
 
     async fn state(&self) -> Result<HostLifecycleState, HostLifecycleError> {
-        let _ = (&self.workspace, &self.credentials, &self.api);
-        todo!("TODO(coder-lifecycle): implement")
+        let detail = self
+            .api
+            .workspace(
+                &self.credentials,
+                &self.workspace.owner,
+                &self.workspace.name,
+            )
+            .await
+            .map_err(|error| match error {
+                CoderRestError::Rejected(why) => HostLifecycleError::Rejected(why),
+                CoderRestError::NotFound(_) => {
+                    HostLifecycleError::UnknownHost(self.host_id.clone())
+                }
+                CoderRestError::Unreachable(why) | CoderRestError::Unusable(why) => {
+                    HostLifecycleError::Unreachable(why)
+                }
+            })?;
+        let power = coder_power_of(&detail.build_status, &detail.build_transition);
+        // The build deadline is only a shutdown time while the workspace is up; a stopped build
+        // keeps its last deadline around, which is not a shutdown to come.
+        let shutdown_at_unix_ms = match power {
+            HostPower::Running => detail.deadline_unix_ms.filter(|ms| *ms > 0),
+            _ => None,
+        };
+        Ok(HostLifecycleState {
+            host_id: self.host_id.clone(),
+            power,
+            shutdown_at_unix_ms,
+            capabilities: self.capabilities(),
+            observed_unix_ms: observed_unix_ms(),
+        })
     }
 
     async fn start(
@@ -80,13 +200,17 @@ impl HostLifecycle for CoderHostLifecycle {
         tasks: &TaskRegistry,
         requested_by: &str,
     ) -> Result<StartedTask, HostLifecycleError> {
-        let _ = (
+        self.run_op(
             tasks,
             requested_by,
-            &self.coder_cli,
-            &self.daemon_instance_id,
-        );
-        todo!("TODO(coder-lifecycle): implement")
+            LifecycleOp::Start,
+            HOST_START_TASK_KIND,
+            vec![
+                OsString::from("start"),
+                OsString::from(format!("{}/{}", self.workspace.owner, self.workspace.name)),
+            ],
+        )
+        .await
     }
 
     async fn stop(
@@ -94,8 +218,18 @@ impl HostLifecycle for CoderHostLifecycle {
         tasks: &TaskRegistry,
         requested_by: &str,
     ) -> Result<StartedTask, HostLifecycleError> {
-        let _ = (tasks, requested_by);
-        todo!("TODO(coder-lifecycle): implement")
+        self.run_op(
+            tasks,
+            requested_by,
+            LifecycleOp::Stop,
+            HOST_STOP_TASK_KIND,
+            vec![
+                OsString::from("stop"),
+                OsString::from("-y"),
+                OsString::from(format!("{}/{}", self.workspace.owner, self.workspace.name)),
+            ],
+        )
+        .await
     }
 }
 
@@ -131,15 +265,39 @@ impl HostLifecycleKind for CoderLifecycleKind {
         subject: &str,
         host_id: &str,
     ) -> Result<Arc<dyn HostLifecycle>, HostLifecycleError> {
-        let _ = (
-            subject,
+        // `<parent>/coder/<account>/<owner>/<ws>`; anything else is not a Coder host.
+        let parts: Vec<&str> = host_id.split('/').collect();
+        let is_coder = parts.len() == 5
+            && parts[1] == "coder"
+            && !parts[2].is_empty()
+            && !parts[3].is_empty()
+            && !parts[4].is_empty();
+        if !is_coder {
+            return Err(HostLifecycleError::UnknownHost(host_id.to_string()));
+        }
+        let (account, owner, name) = (parts[2], parts[3], parts[4]);
+        // A missing account reads as an unknown host: there is no workspace to act on without it.
+        let credentials = self
+            .credentials
+            .credentials_for(subject, account)
+            .map_err(|error| match error {
+                CoderCredentialError::NoSuchAccount(_) => {
+                    HostLifecycleError::UnknownHost(host_id.to_string())
+                }
+                _ => HostLifecycleError::Rejected(error.to_string()),
+            })?;
+        Ok(Arc::new(CoderHostLifecycle::new(
             host_id,
-            &self.credentials,
-            &self.api,
-            &self.coder_cli,
-            &self.daemon_instance_id,
-        );
-        todo!("TODO(coder-lifecycle): implement")
+            CoderWorkspaceRef {
+                owner: owner.to_string(),
+                name: name.to_string(),
+                agent: None,
+            },
+            credentials,
+            Arc::clone(&self.api),
+            self.coder_cli.clone(),
+            self.daemon_instance_id.clone(),
+        )))
     }
 }
 
