@@ -49,6 +49,10 @@ pub struct RosterRecord {
     /// Removed entries; an automatic entry whose id is here is not listed.
     #[serde(default)]
     pub removed: Vec<String>,
+    /// Keys a newer writer left that this version does not know; carried through
+    /// a rewrite so an update never drops them.
+    #[serde(default, flatten)]
+    pub extra: serde_yaml::Mapping,
 }
 
 /// One automatic host, as a session source reports it.

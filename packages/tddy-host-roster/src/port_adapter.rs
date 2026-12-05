@@ -5,19 +5,98 @@
 use std::sync::Arc;
 
 use async_trait::async_trait;
+use tddy_host_service::host_lifecycle::{HostLifecycleState, HostPower};
 use tddy_host_service::host_roster_port::{HostRosterPort, RosterCaller};
 use tddy_rpc::Status;
-use tddy_service::proto::host::{HostRosterEvent, RosterHost};
+use tddy_service::proto::host::{
+    HostDisk as ProtoDisk, HostLifecycleCapabilities as ProtoCapabilities,
+    HostLifecycleState as ProtoState, HostPowerState, HostRosterEvent, RosterHost,
+    RosterHostKindProto, RunningTaskRef as ProtoTask,
+};
 use tokio::sync::mpsc;
 
-use crate::model::RosterHostView;
+use crate::model::{Reachability, RosterError, RosterHostKind, RosterHostView, RosterOrigin};
 use crate::poller::RosterPoller;
 use crate::roster::HostRoster;
 
 /// The proto form of one live entry.
 pub fn roster_host_of(view: &RosterHostView) -> RosterHost {
-    let _ = view;
-    todo!("TODO(host-roster): implement")
+    let kind = match view.entry.kind {
+        RosterHostKind::Daemon => RosterHostKindProto::RosterHostKindDaemon,
+        RosterHostKind::Ssh => RosterHostKindProto::RosterHostKindSsh,
+        RosterHostKind::Coder => RosterHostKindProto::RosterHostKindCoder,
+        RosterHostKind::Vm => RosterHostKindProto::RosterHostKindVm,
+    };
+    // A manual entry carries when it was added; an automatic one carries the sessions it came from.
+    let (manual, via_session_ids, added_unix_ms) = match &view.entry.origin {
+        RosterOrigin::Manual { added_unix_ms } => (true, Vec::new(), *added_unix_ms),
+        RosterOrigin::Auto { via_sessions } => (false, via_sessions.clone(), 0),
+    };
+    // Unknown means never probed, which reads as unreachable with nothing yet to say why.
+    let (reachable, unreachable_reason) = match &view.reachability {
+        Reachability::Reachable => (true, String::new()),
+        Reachability::Unreachable(reason) => (false, reason.clone()),
+        Reachability::Unknown => (false, String::new()),
+    };
+    RosterHost {
+        host_id: view.entry.host_id.clone(),
+        label: view.entry.label.clone(),
+        kind: kind as i32,
+        manual,
+        via_session_ids,
+        added_unix_ms,
+        reachable,
+        unreachable_reason,
+        lifecycle: view.lifecycle.as_ref().map(proto_state_of),
+        running_task: view.running_task.as_ref().map(|task| ProtoTask {
+            task_id: task.task_id.clone(),
+            daemon_instance_id: task.daemon_instance_id.clone(),
+            kind: task.kind.clone(),
+        }),
+        disk: view.disk.as_ref().map(|disk| ProtoDisk {
+            free_bytes: disk.free_bytes,
+            total_bytes: disk.total_bytes,
+            low: disk.low,
+            observed_unix_ms: disk.observed_unix_ms,
+        }),
+    }
+}
+
+/// The last-observed lifecycle as the wire names it, like
+/// `tddy-host-service`'s own `proto_state`: the provider's words travel in `power_detail`.
+fn proto_state_of(state: &HostLifecycleState) -> ProtoState {
+    let (power, power_detail) = match &state.power {
+        HostPower::Running => (HostPowerState::HostPowerRunning, String::new()),
+        HostPower::Stopped => (HostPowerState::HostPowerStopped, String::new()),
+        HostPower::Starting => (HostPowerState::HostPowerStarting, String::new()),
+        HostPower::Stopping => (HostPowerState::HostPowerStopping, String::new()),
+        HostPower::Failed(detail) => (HostPowerState::HostPowerFailed, detail.clone()),
+        HostPower::Unknown(word) => (HostPowerState::HostPowerUnknown, word.clone()),
+    };
+    ProtoState {
+        host_id: state.host_id.clone(),
+        power: power as i32,
+        power_detail,
+        shutdown_at_unix_ms: state.shutdown_at_unix_ms,
+        capabilities: Some(ProtoCapabilities {
+            start: state.capabilities.start,
+            stop: state.capabilities.stop,
+            set_shutdown: state.capabilities.set_shutdown,
+            extend_shutdown: state.capabilities.extend_shutdown,
+            cancel_shutdown: state.capabilities.cancel_shutdown,
+        }),
+        observed_unix_ms: state.observed_unix_ms,
+    }
+}
+
+/// A roster refusal as its RPC status; the reason travels in the message.
+fn roster_status(error: RosterError) -> Status {
+    match error {
+        RosterError::UnknownHost(_) => Status::not_found(error.to_string()),
+        RosterError::NotOwner(_) => Status::permission_denied(error.to_string()),
+        RosterError::NoSuchSession(_) => Status::not_found(error.to_string()),
+        RosterError::Store(_) | RosterError::Source(_) => Status::internal(error.to_string()),
+    }
 }
 
 /// [`HostRosterPort`] over a [`HostRoster`]; a watch also keeps the session on the poller.
@@ -39,8 +118,12 @@ impl HostRosterPort for RosterPort {
         caller: &RosterCaller,
         session_id: &str,
     ) -> Result<Vec<RosterHost>, Status> {
-        let _ = (caller, session_id, &self.roster, &self.poller);
-        todo!("TODO(host-roster): implement")
+        let view = self
+            .roster
+            .view(caller, session_id)
+            .await
+            .map_err(roster_status)?;
+        Ok(view.iter().map(roster_host_of).collect())
     }
 
     async fn watch(
@@ -48,8 +131,59 @@ impl HostRosterPort for RosterPort {
         caller: &RosterCaller,
         session_id: &str,
     ) -> Result<mpsc::Receiver<Result<HostRosterEvent, Status>>, Status> {
-        let _ = (caller, session_id);
-        todo!("TODO(host-roster): implement")
+        self.poller.watch(caller.clone(), session_id);
+        // Subscribe before the snapshot so no change between the two is missed.
+        let mut updates = self.roster.subscribe();
+        let snapshot = self
+            .roster
+            .view(caller, session_id)
+            .await
+            .map_err(roster_status)?;
+        let (tx, rx) = mpsc::channel(64);
+        let roster = Arc::clone(&self.roster);
+        let caller = caller.clone();
+        let session_id = session_id.to_string();
+        tokio::spawn(async move {
+            let snapshot = HostRosterEvent {
+                hosts: snapshot.iter().map(roster_host_of).collect(),
+            };
+            if tx.send(Ok(snapshot)).await.is_err() {
+                return;
+            }
+            loop {
+                tokio::select! {
+                    update = updates.recv() => match update {
+                        Ok(update) => {
+                            if update.session_id != session_id {
+                                continue;
+                            }
+                            let event = HostRosterEvent {
+                                hosts: update.current.iter().map(roster_host_of).collect(),
+                            };
+                            if tx.send(Ok(event)).await.is_err() {
+                                break;
+                            }
+                        }
+                        // Missed updates: the snapshot above is stale, so re-read the whole view.
+                        Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => {
+                            let event = match roster.view(&caller, &session_id).await {
+                                Ok(view) => Ok(HostRosterEvent {
+                                    hosts: view.iter().map(roster_host_of).collect(),
+                                }),
+                                Err(error) => Err(roster_status(error)),
+                            };
+                            if tx.send(event).await.is_err() {
+                                break;
+                            }
+                        }
+                        Err(tokio::sync::broadcast::error::RecvError::Closed) => break,
+                    },
+                    // The subscriber is gone; without this the pump would idle forever.
+                    _ = tx.closed() => break,
+                }
+            }
+        });
+        Ok(rx)
     }
 
     async fn add(
@@ -58,8 +192,27 @@ impl HostRosterPort for RosterPort {
         session_id: &str,
         host_id: &str,
     ) -> Result<RosterHost, Status> {
-        let _ = (caller, session_id, host_id);
-        todo!("TODO(host-roster): implement")
+        let entry = self
+            .roster
+            .add(caller, session_id, host_id)
+            .await
+            .map_err(roster_status)?;
+        let view = self
+            .roster
+            .view(caller, session_id)
+            .await
+            .map_err(roster_status)?;
+        match view.into_iter().find(|seen| seen.entry.host_id == host_id) {
+            Some(seen) => Ok(roster_host_of(&seen)),
+            // Added but not yet probed: answer the entry itself, without live state.
+            None => Ok(roster_host_of(&RosterHostView {
+                entry,
+                reachability: Reachability::Unknown,
+                lifecycle: None,
+                running_task: None,
+                disk: None,
+            })),
+        }
     }
 
     async fn remove(
@@ -68,7 +221,9 @@ impl HostRosterPort for RosterPort {
         session_id: &str,
         host_id: &str,
     ) -> Result<bool, Status> {
-        let _ = (caller, session_id, host_id);
-        todo!("TODO(host-roster): implement")
+        self.roster
+            .remove(caller, session_id, host_id)
+            .await
+            .map_err(roster_status)
     }
 }

@@ -13475,6 +13475,7 @@ dependencies = [
  "tddy-service",
  "tddy-task",
  "tddy-testing-commons",
+ "tddy-worktree-service",
  "tempfile",
  "tokio",
  "tokio-stream",
