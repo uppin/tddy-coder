@@ -60,6 +60,14 @@ Related: [`2026-09-24-lifecycle-files-over-the-400-line-target`](../../../../doc
 `connection_service/svc_askpass_wiring.rs`. Not claimed by any PR; deferred with the other oversized files this change touched in
 `docs/dev/todo/2026-10-17-oversized-files-this-change-grew-by-wiring.md`.
 
+## Measurement update 2026-12-05 — WatchSessions feed registry (`#bounds` 6/13, #1138)
+
+By `git diff --numstat` against `origin/master`: **+2, 0 removed** — the `session_list_feeds:
+Arc<SessionListFeeds>` field on `DaemonSessionHost` with its one-line doc. The registry state must
+persist per host across the per-call `LaunchSessions` clones that share it, and the struct lives
+in this file, so the field is the unavoidable minimum (operator-accepted 2026-12-05); every feed
+behaviour lives in `tddy-agent-launch`'s own modules. Still over 500; not claimed.
+
 ## Measurement update 2026-11-20 — tmux tab re-attach (`#session-liveness` 2/4)
 
 By `tddy-tools restructure lines`: **434 → 437**. The three lines are `mod svc_reattach_live_tmux_tabs;` and its

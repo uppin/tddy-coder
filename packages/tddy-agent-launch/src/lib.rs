@@ -146,3 +146,4 @@ mod tool_session_route_tests;
 
 #[cfg(test)]
 mod codebase_connection_guidance_tests;
+mod session_list_feed_task;
