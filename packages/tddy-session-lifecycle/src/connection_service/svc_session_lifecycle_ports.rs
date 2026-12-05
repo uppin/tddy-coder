@@ -137,6 +137,45 @@ impl SessionHandler for DaemonSessionHost {
     ) -> Result<Response<crate::CloseSessionEventStream>, Status> {
         self.close_session_at_host(request).await
     }
+
+    async fn watch_sessions(
+        &self,
+        request: Request<tddy_service::proto::session::WatchSessionsRequest>,
+    ) -> Result<Response<crate::SessionListEventStream>, Status> {
+        use futures_util::StreamExt as _;
+
+        let req = request.into_inner();
+        let launch = self.launch_sessions();
+        let os_user = launch.os_user_for_token(&req.session_token)?;
+        let (feed, created) = launch.session_list_feed_for_user(&os_user, &req.session_token)?;
+        if created {
+            // Nudge the new feed from this host's notification bus: a notification for this
+            // user means their list may have changed. Held weakly so the forwarder ends with
+            // the feed; without a client relay on the bus there is nothing to subscribe to
+            // and the feed's 30 s fallback covers it.
+            if let Some(mut notifications) = self
+                .session_notification_bus()
+                .and_then(|bus| bus.subscribe_clients())
+            {
+                let weak = std::sync::Arc::downgrade(&feed);
+                tokio::spawn(async move {
+                    loop {
+                        match notifications.recv().await {
+                            Ok(notification) if notification.os_user == os_user => {
+                                let Some(feed) = weak.upgrade() else { return };
+                                feed.nudge();
+                            }
+                            Ok(_) => {}
+                            Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => {}
+                            Err(tokio::sync::broadcast::error::RecvError::Closed) => return,
+                        }
+                    }
+                });
+            }
+        }
+        let stream = feed.watch(req.include_peers).map(Ok);
+        Ok(Response::new(Box::pin(stream)))
+    }
 }
 
 /// Legacy direct calls on [`DaemonSessionHost`] in acceptance tests and internal helpers.

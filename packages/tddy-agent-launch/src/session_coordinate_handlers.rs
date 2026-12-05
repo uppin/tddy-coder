@@ -45,6 +45,44 @@ pub fn bridge_conn_resume_response(
 }
 
 impl LaunchSessions {
+    /// Authenticate `session_token` as `ListSessions` does: the GitHub user it names, mapped to
+    /// the OS user whose sessions it may list.
+    pub fn os_user_for_token(&self, session_token: &str) -> Result<String, Status> {
+        let github_user = (self.user_resolver)(session_token)
+            .ok_or_else(|| Status::unauthenticated("invalid or expired session"))?;
+        self.config
+            .os_user_for_github(&github_user)
+            .ok_or_else(|| Status::permission_denied("user not mapped to OS user"))
+    }
+
+    /// The sessions base of `os_user` on this host.
+    pub fn sessions_base_for_os_user(&self, os_user: &str) -> Result<PathBuf, Status> {
+        tddy_daemon_kernel::user_paths::sessions_base_for_user(os_user, Some(&self.tddy_data_dir))
+            .ok_or_else(|| Status::internal("could not resolve sessions path"))
+    }
+
+    /// This host's sessions for `os_user`, read and enriched — the own-host half of
+    /// `ListSessions`, shared with the `WatchSessions` feed's own lister.
+    pub async fn list_own_sessions_for_user(
+        &self,
+        os_user: &str,
+    ) -> Result<Vec<SessionEntry>, Status> {
+        let sessions_base = self.sessions_base_for_os_user(os_user)?;
+        let live = self.live_sessions().await;
+        read_and_enrich_own_sessions(
+            sessions_base,
+            local_instance_id_for_config(&self.config),
+            Arc::clone(&self.session_agent_inference),
+            Arc::clone(&self.agent_activity_hub),
+            Arc::clone(&self.coding_agents),
+            self.host.pull_requests(),
+            os_user.to_string(),
+            live,
+            self.config.spawn_worker_request_timeout(),
+        )
+        .await
+    }
+
     /// The caller's sessions on this host; with `include_peers`, also every other connected
     /// daemon's ([`PeerSessionListing`]).
     pub async fn list_sessions_at_session_coordinate(
@@ -52,55 +90,13 @@ impl LaunchSessions {
         request: Request<ListSessionsRequest>,
     ) -> Result<Response<ListSessionsResponse>, Status> {
         let req = request.into_inner();
-        let github_user = (self.user_resolver)(&req.session_token)
-            .ok_or_else(|| Status::unauthenticated("invalid or expired session"))?;
-        let os_user = &self
-            .config
-            .os_user_for_github(&github_user)
-            .ok_or_else(|| Status::permission_denied("user not mapped to OS user"))?;
-        let sessions_base = tddy_daemon_kernel::user_paths::sessions_base_for_user(
-            os_user,
-            Some(&self.tddy_data_dir),
-        )
-        .ok_or_else(|| Status::internal("could not resolve sessions path"))?;
-        let timeout = self.config.spawn_worker_request_timeout();
-        let sessions_base_blocking = sessions_base.clone();
+        let os_user = self.os_user_for_token(&req.session_token)?;
         let local_daemon_id = local_instance_id_for_config(&self.config);
         // Asked once the caller is authenticated, answering while this host's own read runs.
         let peers = req.include_peers.then(|| {
             PeerSessionListing::ask(&self.peer_routing, &local_daemon_id, &req.session_token)
         });
-        // Tailing a session reads its transcript once, on the listing that first sees it, so the
-        // seed is paid for on this blocking thread rather than on the reactor.
-        let session_agent_inference = Arc::clone(&self.session_agent_inference);
-        let agent_activity_hub = Arc::clone(&self.agent_activity_hub);
-        let coding_agents = self.coding_agents.clone();
-        let pull_requests = self.host.pull_requests();
-        let os_user = os_user.clone();
-        let live = self.live_sessions().await;
-        let entries = service_util::spawn_blocking_with_timeout(
-            timeout,
-            "ListSessions: read and enrich",
-            move || {
-                let sessions = session_reader::list_sessions_in_dir(&sessions_base_blocking, &live)
-                    .map_err(|e| anyhow::anyhow!(e))?;
-                let mut out = Vec::with_capacity(sessions.len());
-                for s in sessions {
-                    let entry = session_entry_from_listing(
-                        &sessions_base_blocking,
-                        &local_daemon_id,
-                        &session_agent_inference,
-                        &agent_activity_hub,
-                        Some(&*coding_agents),
-                        (&*pull_requests, &os_user),
-                        s,
-                    )?;
-                    out.push(entry);
-                }
-                Ok(out)
-            },
-        )
-        .await?;
+        let entries = self.list_own_sessions_for_user(&os_user).await?;
         Ok(Response::new(
             PeerSessionListing::listed_with(entries, peers).await,
         ))
@@ -378,6 +374,46 @@ impl LaunchSessions {
             .await;
         Ok(Response::new(MpscResultStream::from(rx)))
     }
+}
+
+/// Read and enrich this host's sessions for `os_user`: the own-host listing both
+/// `ListSessions` and the `WatchSessions` feed's own lister run, on the blocking pool under
+/// `timeout`. Tailing a session reads its transcript once, on the listing that first sees it,
+/// so the seed is paid for on the blocking thread rather than on the reactor.
+#[allow(clippy::too_many_arguments)]
+pub(crate) async fn read_and_enrich_own_sessions(
+    sessions_base: PathBuf,
+    local_daemon_id: String,
+    session_agent_inference: Arc<
+        tddy_session_agents::session_agent_inference::SessionAgentInferenceStore,
+    >,
+    agent_activity_hub: Arc<tddy_daemon_kernel::AgentActivityHub>,
+    coding_agents: Arc<crate::spec_launch::HostCodingAgents>,
+    pull_requests: Arc<dyn SessionPullRequests>,
+    os_user: String,
+    live: tddy_daemon_kernel::live_sessions::LiveSessions,
+    timeout: std::time::Duration,
+) -> Result<Vec<SessionEntry>, Status> {
+    let sessions_base_blocking = sessions_base;
+    service_util::spawn_blocking_with_timeout(timeout, "ListSessions: read and enrich", move || {
+        let sessions = session_reader::list_sessions_in_dir(&sessions_base_blocking, &live)
+            .map_err(|e| anyhow::anyhow!(e))?;
+        let mut out = Vec::with_capacity(sessions.len());
+        for s in sessions {
+            let entry = session_entry_from_listing(
+                &sessions_base_blocking,
+                &local_daemon_id,
+                &session_agent_inference,
+                &agent_activity_hub,
+                Some(&*coding_agents),
+                (&*pull_requests, &os_user),
+                s,
+            )?;
+            out.push(entry);
+        }
+        Ok(out)
+    })
+    .await
 }
 
 /// The entry a listed session starts as: what its `.session.yaml` says, and nothing else.

@@ -16,7 +16,7 @@ import { Code, ConnectError, createClient } from "@connectrpc/connect";
 import { anInMemoryRpcBackend } from "tddy-connectrpc-testkit";
 import {
   DeleteSessionResponseSchema,
-  ListSessionsResponseSchema,
+  SessionListEventSchema,
   SessionService,
   SessionEntrySchema,
 } from "tddy-client-web/gen/session_pb";
@@ -28,7 +28,6 @@ import {
   type SessionTerminalOutput,
 } from "tddy-client-web/gen/terminal_session_pb";
 import { SessionsDrawerScreen } from "../../src/SessionsDrawerScreen";
-import { REFRESH_INTERVAL_MS } from "../../src/sessionManager";
 import { SessionRuntime } from "../../src/SessionRuntime";
 import { GrpcSessionTerminal } from "../../src/GrpcSessionTerminal";
 import { TerminalControlOverlay } from "../../src/TerminalControlOverlay";
@@ -113,48 +112,60 @@ describe("the session list", () => {
   });
 
   it("keeps the last good list beside the error when a later poll fails", () => {
-    // Given a list that answers once, then fails
-    cy.clock(Date.now(), ["setInterval", "clearInterval"]);
-    let calls = 0;
-    const backend = aSessionServiceBackend({ sessions: [DORMANT] }).onUnary(
-      SessionService.method.listSessions,
-      () => {
-        calls += 1;
-        if (calls > 1) throw new ConnectError("daemon is restarting", Code.Unavailable);
-        return create(ListSessionsResponseSchema, { sessions: [create(SessionEntrySchema, DORMANT)] });
-      },
+    // Given a watch that yields a snapshot, then fails — and every reopened watch fails the same way
+    let watchCalls = 0;
+    const watchSessions = async function* () {
+      watchCalls += 1;
+      if (watchCalls === 1) {
+        yield create(SessionListEventSchema, {
+          event: { case: "snapshot", value: { sessions: [create(SessionEntrySchema, DORMANT)] } },
+        });
+      }
+      throw new ConnectError("daemon is restarting", Code.Unavailable);
+    };
+    const backend = aSessionServiceBackend({ sessions: [DORMANT] }).implement(SessionService, { watchSessions });
+    // `aSessionServiceBackend` already registered `SessionService` once, and the testkit's
+    // unary-backed-stream detection reads that first registration — so the same generator is
+    // also registered as the method entry that detection checks first, or the unary-backed
+    // watch (a snapshot, then held open) would serve instead and never fail.
+    (backend as unknown as { onUnary(method: unknown, handler: unknown): void }).onUnary(
+      SessionService.method.watchSessions,
+      watchSessions,
     );
 
     mountDrawer(backend);
     sessionsDrawerPage.drawerItem(DORMANT.sessionId).should("exist");
 
-    // When the next poll runs
-    cy.tick(REFRESH_INTERVAL_MS);
-
-    // Then
+    // Then the stream's failure lands beside the last good list
     errors.listLoadError().should("contain.text", "daemon is restarting");
     sessionsDrawerPage.drawerItem(DORMANT.sessionId).should("exist");
   });
 
   it("clears the list error once a later poll succeeds", () => {
-    // Given a list that fails once, then answers
-    cy.clock(Date.now(), ["setInterval", "clearInterval"]);
-    let calls = 0;
-    const backend = aSessionServiceBackend({ sessions: [DORMANT] }).onUnary(
-      SessionService.method.listSessions,
-      () => {
-        calls += 1;
-        if (calls === 1) throw new ConnectError("daemon is busy", Code.Unavailable);
-        return create(ListSessionsResponseSchema, { sessions: [create(SessionEntrySchema, DORMANT)] });
-      },
+    // Given a watch that fails before any event; the manager reconnects after ~1s (real timers)
+    // and the second watch yields a snapshot and stays open
+    let watchCalls = 0;
+    const watchSessions = async function* (_req: unknown, context: { signal: AbortSignal }) {
+      watchCalls += 1;
+      if (watchCalls === 1) throw new ConnectError("daemon is busy", Code.Unavailable);
+      yield create(SessionListEventSchema, {
+        event: { case: "snapshot", value: { sessions: [create(SessionEntrySchema, DORMANT)] } },
+      });
+      await new Promise<void>((resolve) =>
+        context.signal.addEventListener("abort", () => resolve(), { once: true }),
+      );
+    };
+    const backend = aSessionServiceBackend({ sessions: [DORMANT] }).implement(SessionService, { watchSessions });
+    // As above: the method entry is what the testkit's unary-backed-stream detection checks
+    // first, so the explicit watch — not the held-open unary-backed one — serves.
+    (backend as unknown as { onUnary(method: unknown, handler: unknown): void }).onUnary(
+      SessionService.method.watchSessions,
+      watchSessions,
     );
     mountDrawer(backend);
     errors.listLoadError().should("contain.text", "daemon is busy");
 
-    // When the next poll runs
-    cy.tick(REFRESH_INTERVAL_MS);
-
-    // Then
+    // Then the reconnected watch's snapshot clears the error
     sessionsDrawerPage.drawerItem(DORMANT.sessionId).should("exist");
     errors.listLoadError().should("not.exist");
   });

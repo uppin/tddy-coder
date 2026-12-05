@@ -12340,6 +12340,7 @@ dependencies = [
  "futures-util",
  "libc",
  "log",
+ "notify",
  "pretty_assertions",
  "prost 0.13.5",
  "serde_json",
