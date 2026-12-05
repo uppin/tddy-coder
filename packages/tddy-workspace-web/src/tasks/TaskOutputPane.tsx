@@ -1,6 +1,7 @@
 import React from "react";
-import type { TaskInfo } from "tddy-client-web/gen/tasks_pb";
+import { ChannelKindProto, type TaskInfo } from "tddy-client-web/gen/tasks_pb";
 import { TaskChannelOutput } from "./TaskChannelOutput";
+import { TaskLogView } from "./TaskLogView";
 import { useAppLocation } from "tddy-client-web";
 import { PARAM_CHANNEL } from "tddy-client-web";
 
@@ -53,11 +54,16 @@ export function TaskOutputPane({ task, sessionToken }: TaskOutputPaneProps) {
           ))}
         </div>
       )}
-      <TaskChannelOutput
-        taskId={task.taskId}
-        channelId={effectiveChannelId}
-        sessionToken={sessionToken}
-      />
+      {channels.find((ch) => ch.channelId === effectiveChannelId)?.kind ===
+      ChannelKindProto.CHANNEL_KIND_LOG ? (
+        <TaskLogView taskId={task.taskId} />
+      ) : (
+        <TaskChannelOutput
+          taskId={task.taskId}
+          channelId={effectiveChannelId}
+          sessionToken={sessionToken}
+        />
+      )}
     </div>
   );
 }
