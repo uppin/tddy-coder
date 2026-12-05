@@ -3,7 +3,9 @@
 mod handler;
 mod service;
 
-pub use handler::{CloseSessionEventStream, SessionHandler, SessionStartEventStream};
+pub use handler::{
+    CloseSessionEventStream, SessionHandler, SessionListEventStream, SessionStartEventStream,
+};
 pub use service::{build_session_entry, SessionServiceImpl};
 
 /// Why a session operation could not be completed.

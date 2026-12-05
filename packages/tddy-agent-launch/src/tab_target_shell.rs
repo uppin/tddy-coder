@@ -106,5 +106,4 @@ impl LaunchSessions {
 }
 
 #[cfg(test)]
-#[path = "tab_target_shell_tests.rs"]
 mod tests;

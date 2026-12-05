@@ -214,5 +214,4 @@ impl LaunchSessions {
 }
 
 #[cfg(test)]
-#[path = "target_start_agent_tests.rs"]
 mod tests;

@@ -2,7 +2,7 @@ import { mount } from "cypress/react";
 import { createElement, type ReactElement } from "react";
 import { create } from "@bufbuild/protobuf";
 import { anInMemoryRpcBackend, registerUnaryBackedStream, type InMemoryRpcBackend } from "tddy-connectrpc-testkit";
-import { SessionService, StartSessionEventSchema } from "tddy-client-web/gen/session_pb";
+import { SessionListEventSchema, SessionListSnapshotSchema, SessionService, StartSessionEventSchema } from "tddy-client-web/gen/session_pb";
 import { GetWorkQueueRequestSchema, WorkQueueService, WorkQueueSnapshotSchema } from "tddy-client-web/gen/work_queue_pb";
 import { revisionOf } from "tddy-workqueue-web";
 import { MediaPortProvider, PresencePortProvider, RoomRpcPortProvider } from "tddy-client-web";
@@ -91,6 +91,25 @@ registerUnaryBackedStream({
   unary: SessionService.method.startSession,
   stream: SessionService.method.streamStartSession,
   toEvent: (result) => create(StartSessionEventSchema, { event: { case: "result", value: result } }),
+});
+
+/** The sessions drawer follows its list over `WatchSessions`. Specs that stub only the unary
+ *  `listSessions` keep working: the watch answers that stub's sessions as its first snapshot and
+ *  then stays open, as the daemon's does until something changes. Like the daemon feed, it re-lists
+ *  (`relistMs`) so a stub whose answer flips — in a handler, a `cy.then`, or on a timer — is pushed
+ *  to the drawer without a reload. A spec that implements the watch wins. */
+registerUnaryBackedStream({
+  unary: SessionService.method.listSessions,
+  stream: SessionService.method.watchSessions,
+  toEvent: (answer) =>
+    create(SessionListEventSchema, {
+      event: {
+        case: "snapshot",
+        value: create(SessionListSnapshotSchema, { sessions: answer.sessions, unreachableHosts: [] }),
+      },
+    }),
+  holdOpen: true,
+  relistMs: 300,
 });
 
 /** The work-queue view watches its queue over `WatchWorkQueue`. Specs that stub only the unary

@@ -270,6 +270,7 @@ impl Deref for TestDaemon {
 impl SessionService for TestDaemon {
     type StreamStartSessionStream = crate::SessionStartEventStream;
     type CloseSessionStream = crate::CloseSessionEventStream;
+    type WatchSessionsStream = crate::SessionListEventStream;
 
     async fn list_sessions(
         &self,
@@ -388,6 +389,16 @@ impl SessionService for TestDaemon {
         self.inner
             .session_lifecycle_service()
             .close_session(request)
+            .await
+    }
+
+    async fn watch_sessions(
+        &self,
+        request: Request<tddy_service::proto::session::WatchSessionsRequest>,
+    ) -> Result<Response<Self::WatchSessionsStream>, Status> {
+        self.inner
+            .session_lifecycle_service()
+            .watch_sessions(request)
             .await
     }
 }

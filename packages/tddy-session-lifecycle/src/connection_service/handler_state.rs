@@ -281,6 +281,7 @@ impl DaemonSessionHost {
             session_closes: Arc::clone(&self.session_closes) as _,
             metrics: self.metrics(),
             fs: Arc::new(tddy_fs::DiskFs),
+            session_list_feeds: Arc::clone(&self.session_list_feeds),
         }
     }
 }

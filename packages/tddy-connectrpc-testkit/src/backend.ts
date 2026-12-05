@@ -76,6 +76,15 @@ export interface UnaryBackedStream<
    */
   readonly holdOpen?: boolean;
   /**
+   * Re-list while the stream is open, only on the production feed's triggers: after a unary RPC
+   * through the same transport settles (its notification) and every `relistMs` (its fallback poll,
+   * shortened). A fresh `toEvent` snapshot is yielded only when the re-asked answer changed.
+   * Implies the stream stays open until the client cancels it. Re-asks are the fake re-reading its
+   * stub, not client calls: they are never recorded, so `callsTo(unary)` keeps counting only the
+   * first ask. Opt-in: streams registered without it answer once and behave exactly as before.
+   */
+  readonly relistMs?: number;
+  /**
    * The unary request the stream's request stands for, when the two differ in shape (a watch naming
    * its queue as `queue` where the unary read names it `stack`). The unary handler receives — and
    * `callsTo(unary)` records — what this returns. Default: the stream's request as it is.
@@ -187,16 +196,49 @@ export class InMemoryRpcBackend {
     if (this.cachedTransport) return this.cachedTransport;
 
     const recording = this.recorded;
+    // Settle wake for relisting backed streams on this transport: a waiting stream is woken when a
+    // unary RPC through this same transport settles — the production feed's notification trigger —
+    // so a state flip made inside a handler is re-read at once rather than at the next tick.
+    const unarySettledListeners = new Set<() => void>();
+    const notifyUnarySettled = (): void => {
+      for (const listener of [...unarySettledListeners]) listener();
+    };
+    const waitForRelistWake = (
+      signal: HandlerContext["signal"],
+      relistMs: number,
+    ): Promise<void> =>
+      new Promise((resolve) => {
+        let done = false;
+        let timer: unknown;
+        const onSettle = (): void => finish();
+        const onAbort = (): void => finish();
+        const finish = (): void => {
+          if (done) return;
+          done = true;
+          if (timer !== undefined) hostTimers.clearTimeout(timer);
+          unarySettledListeners.delete(onSettle);
+          signal.removeEventListener("abort", onAbort);
+          resolve();
+        };
+        timer = hostTimers.setTimeout(() => finish(), relistMs);
+        unarySettledListeners.add(onSettle);
+        signal.addEventListener("abort", onAbort, { once: true });
+        if (signal.aborted) finish();
+      });
+
     const recordingInterceptor: Interceptor = (next) => async (req) => {
       // Record unary request messages.  Streaming messages are not captured in
       // v1 — the stream itself is passed through unchanged.
-      if (!req.stream) {
-        const key = requestKey(req.service.typeName, req.method.name);
-        const bucket = recording.get(key) ?? [];
-        bucket.push(req.message);
-        recording.set(key, bucket);
+      if (req.stream) return next(req);
+      const key = requestKey(req.service.typeName, req.method.name);
+      const bucket = recording.get(key) ?? [];
+      bucket.push(req.message);
+      recording.set(key, bucket);
+      try {
+        return await next(req);
+      } finally {
+        notifyUnarySettled();
       }
-      return next(req);
     };
 
     const services = [...this.services];
@@ -227,9 +269,34 @@ export class InMemoryRpcBackend {
             const bucket = recording.get(key) ?? [];
             bucket.push(unaryRequest);
             recording.set(key, bucket);
-            const answer = await (unaryImpl as (r: unknown, c: unknown) => unknown)(unaryRequest, ctx);
+            const ask = unaryImpl as (r: unknown, c: unknown) => unknown;
+            const answer = await ask(unaryRequest, ctx);
             yield backed.toEvent(answer as never);
-            if (backed.holdOpen) await untilAborted((ctx as HandlerContext).signal);
+            const relistMs = backed.relistMs;
+            if (relistMs === undefined) {
+              if (backed.holdOpen) await untilAborted((ctx as HandlerContext).signal);
+              return;
+            }
+            // Relist only on the production feed's triggers — a unary settle through this
+            // transport and the fallback tick — and push only what changed. Re-asks are not
+            // client calls, so nothing is recorded past the first ask above.
+            const signal = (ctx as HandlerContext).signal;
+            let lastAnswer = stableStringify(answer);
+            while (!signal.aborted) {
+              await waitForRelistWake(signal, relistMs);
+              if (signal.aborted) return;
+              let nextAnswer: unknown;
+              try {
+                nextAnswer = await ask(unaryRequest, ctx);
+              } catch {
+                // A re-list that fails keeps the last snapshot and the stream; the next wake retries.
+                continue;
+              }
+              const fingerprint = stableStringify(nextAnswer);
+              if (fingerprint === lastAnswer) continue;
+              lastAnswer = fingerprint;
+              yield backed.toEvent(nextAnswer as never);
+            }
           } as unknown as MethodImpl<DescMethod>);
         }
       },
@@ -313,6 +380,30 @@ function findImpl(
 function requestKey(serviceTypeName: string, methodName: string): string {
   return `${serviceTypeName}/${methodName}`;
 }
+
+/**
+ * Deterministic fingerprint of a unary answer for change detection: object keys are sorted, and
+ * the shapes protobuf answers carry (bigint, bytes) get a stable spelling `JSON.stringify` lacks.
+ */
+function stableStringify(value: unknown): string {
+  if (typeof value === "bigint") return `bigint:${value.toString()}`;
+  if (value === null || typeof value !== "object") {
+    return JSON.stringify(value) ?? "undefined";
+  }
+  if (value instanceof Date) return `date:${value.toISOString()}`;
+  if (value instanceof Uint8Array) return `bytes:${Array.from(value).join(",")}`;
+  if (Array.isArray(value)) return `[${value.map((item) => stableStringify(item)).join(",")}]`;
+  const entries = Object.keys(value)
+    .sort()
+    .map((key) => `${JSON.stringify(key)}:${stableStringify((value as Record<string, unknown>)[key])}`);
+  return `{${entries.join(",")}}`;
+}
+
+/** The host's timers, spelled structurally: this package's lib declares no DOM or Node globals. */
+const hostTimers = globalThis as unknown as {
+  setTimeout: (callback: () => void, ms: number) => unknown;
+  clearTimeout: (handle: unknown) => void;
+};
 
 /** Resolves once `signal` aborts — immediately when it already has. */
 function untilAborted(signal: HandlerContext["signal"]): Promise<void> {

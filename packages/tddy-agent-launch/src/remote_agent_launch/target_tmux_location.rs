@@ -132,5 +132,4 @@ pub fn tmux_location_of(
 }
 
 #[cfg(test)]
-#[path = "target_tmux_location_tests.rs"]
 mod tests;

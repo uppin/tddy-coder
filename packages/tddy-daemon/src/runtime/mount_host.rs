@@ -84,7 +84,7 @@ impl BuildContext {
         // Built before `DaemonSessionHost` consumes `livekit_discovery`: the host service
         // routes on the same live roster and forwards over the same common room, so both take a
         // handle on the one set of discovery handles rather than each deriving its own.
-        let host_service_impl = {
+        let (host_service_impl, host_roster) = {
             let mut host_service = tddy_host_service::HostServiceImpl::new(
                 config.clone(),
                 tddy_data_dir,
@@ -114,7 +114,7 @@ impl BuildContext {
                     tddy_daemon_kernel::daemon_identity::local_instance_id_for_config(config),
                 );
             }
-            host_service = crate::host_roster_wiring::wire_host_roster(
+            let wired = crate::host_roster_wiring::wire_host_roster(
                 host_service,
                 crate::host_roster_wiring::HostRosterWiring {
                     config: config.clone(),
@@ -132,7 +132,7 @@ impl BuildContext {
                     task_registry: self.registries.shared_cli_manager.task_registry(),
                 },
             );
-            Arc::new(host_service)
+            (Arc::new(wired.host_service), wired.roster)
         };
 
         // The rooms this daemon hosts per worktree, closed by path before a checkout is removed.
@@ -161,6 +161,7 @@ impl BuildContext {
         Served {
             host_service_impl,
             worktree_service_impl,
+            host_roster,
         }
     }
 
