@@ -87,5 +87,4 @@ pub fn tab_ipc_socket_path(session_id: &str, terminal_id: &str) -> PathBuf {
 }
 
 #[cfg(test)]
-#[path = "tab_jail_paths_tests.rs"]
 mod tests;

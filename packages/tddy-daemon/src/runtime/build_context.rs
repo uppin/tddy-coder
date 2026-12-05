@@ -68,7 +68,11 @@ impl BuildContext {
         index_supports: Arc<tddy_daemon_rpc::code_navigation::SupportRegistry>,
         coding_agents: Arc<tddy_agent_launch::spec_launch::HostCodingAgents>,
     ) -> Self {
-        let registries = Registries::open(&config, identity.user_resolver.as_ref());
+        let registries = Registries::open(
+            &config,
+            identity.user_resolver.as_ref(),
+            &identity.keys.tddy_data_dir,
+        );
         let plugins = Plugins::open(
             &config,
             &registries.shared_session_rooms,

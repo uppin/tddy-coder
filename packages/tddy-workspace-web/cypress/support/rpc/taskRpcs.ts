@@ -12,6 +12,11 @@ import { anInMemoryRpcBackend, type InMemoryRpcBackend } from "tddy-connectrpc-t
 import { AuthService } from "tddy-client-web/gen/auth_pb";
 import {
   CancelTaskResponseSchema,
+  LogStreamProto,
+  ReadTaskOutputResponseSchema,
+  TaskLogLineSchema,
+  type ReadTaskOutputRequest,
+  type TaskLogLine,
   TaskChannelInfoSchema,
   TaskInfoSchema,
   TaskListEventSchema,
@@ -119,4 +124,108 @@ export function aTaskServiceBackend(options: {
       },
     });
   return Object.assign(backend, { cancelTaskCalls });
+}
+
+// ---------------------------------------------------------------------------
+// Scripted task line log (#host-roster 2/10)
+// ---------------------------------------------------------------------------
+
+/** A log line at `offset`. */
+export function aLogLine(
+  offset: number,
+  text: string,
+  stream: LogStreamProto = LogStreamProto.LOG_STREAM_STDOUT,
+): TaskLogLine {
+  return create(TaskLogLineSchema, { offset: BigInt(offset), unixMs: 1_796_000_000_000n + BigInt(offset), stream, text });
+}
+
+/** `count` stdout lines `line 0` … `line <count-1>`. */
+export function logLines(count: number): TaskLogLine[] {
+  return Array.from({ length: count }, (_, n) => aLogLine(n, `line ${n}`));
+}
+
+/** The task's log as the in-memory backend serves it; the test appends lines and ends the task. */
+export interface ScriptedTaskLog {
+  lines: TaskLogLine[];
+  readCalls: ReadTaskOutputRequest[];
+  append(text: string, stream?: LogStreamProto): void;
+  finish(status: TaskStatusProto, exitCode?: number, errorMessage?: string): void;
+}
+
+/**
+ * A `TaskService` serving one task's line log: `readTaskOutput` answers a tail or an offset window
+ * of `log.lines`; `watchTask` on channel `log` replays from `fromOffset`, then yields each line the
+ * test `append`s, then the status event `finish` sends; `watchTaskList` lists the task.
+ */
+export function aTaskLogBackend(
+  task: TaskInfo,
+  initialLines: TaskLogLine[],
+): InMemoryRpcBackend & { log: ScriptedTaskLog } {
+  const waiters: Array<() => void> = [];
+  const wake = () => waiters.splice(0).forEach((w) => w());
+  let ended: { status: TaskStatusProto; exitCode: number; errorMessage: string } | undefined;
+  const log: ScriptedTaskLog = {
+    lines: [...initialLines],
+    readCalls: [],
+    append(text, stream = LogStreamProto.LOG_STREAM_STDOUT) {
+      log.lines.push(aLogLine(log.lines.length, text, stream));
+      wake();
+    },
+    finish(status, exitCode = 0, errorMessage = "") {
+      ended = { status, exitCode, errorMessage };
+      wake();
+    },
+  };
+  const nextOffset = () => BigInt(log.lines.length);
+  const infoNow = () =>
+    create(TaskInfoSchema, {
+      ...task,
+      status: ended?.status ?? task.status,
+      exitCode: ended?.exitCode ?? task.exitCode,
+      errorMessage: ended?.errorMessage ?? task.errorMessage,
+      logNextOffset: nextOffset(),
+    });
+  const backend = anInMemoryRpcBackend()
+    .implement(AuthService, {
+      getAuthStatus: async () => ({ authenticated: true, user: aGitHubUser() }),
+    })
+    .implement(TaskService, {
+      watchTaskList: async function* () {
+        yield snapshotTaskAdded(infoNow());
+      },
+      readTaskOutput: async (req) => {
+        log.readCalls.push(req);
+        const all = log.lines;
+        const window =
+          req.fromOffset !== undefined
+            ? all.filter((l) => l.offset >= req.fromOffset!).slice(0, req.limit || all.length)
+            : all.slice(Math.max(all.length - req.tail, 0));
+        return create(ReadTaskOutputResponseSchema, {
+          task: infoNow(),
+          lines: window,
+          firstOffset: 0n,
+          nextOffset: nextOffset(),
+          truncatedBefore: false,
+        });
+      },
+      watchTask: async function* (req) {
+        let sent = Number(req.fromOffset ?? 0n);
+        for (;;) {
+          while (sent < log.lines.length) {
+            yield create(TaskOutputEventSchema, {
+              channelId: req.channelId,
+              isReplay: false,
+              logLine: log.lines[sent],
+            });
+            sent += 1;
+          }
+          if (ended) {
+            yield create(TaskOutputEventSchema, { channelId: req.channelId, status: ended.status });
+            return;
+          }
+          await new Promise<void>((resolve) => waiters.push(resolve));
+        }
+      },
+    });
+  return Object.assign(backend, { log });
 }

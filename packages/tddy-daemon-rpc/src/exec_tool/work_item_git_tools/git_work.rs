@@ -205,23 +205,7 @@ impl GitEnv {
     }
 
     pub(crate) fn default_branch(&self, project: &ProjectData) -> String {
-        let reference = tddy_projects::project_storage::effective_integration_base_ref_for_project(
-            &self.projects_dir,
-            &self.project_id,
-        )
-        .ok()
-        .or_else(|| project.main_branch_ref.clone());
-        match reference
-            .as_deref()
-            .map(str::trim)
-            .filter(|value| !value.is_empty())
-        {
-            Some(reference) => reference
-                .rsplit_once('/')
-                .map(|(_, branch)| branch.to_string())
-                .unwrap_or_else(|| reference.to_string()),
-            None => "main".to_string(),
-        }
+        project_default_branch(&self.projects_dir, project)
     }
 
     pub(crate) fn target_for(&self, node: &WorkItem) -> Option<SessionTarget> {
@@ -446,6 +430,29 @@ pub(super) fn node_of<'a>(stack: &'a WorkQueue, node_id: &str) -> Result<&'a Wor
     stack
         .node(node_id)
         .ok_or_else(|| format!("node '{node_id}' not found"))
+}
+
+/// The project's default branch — the trunk a group's brief bases its members against
+/// (`#pr-groups` 5/5), and the base every git step falls back to. The same resolution
+/// [`GitEnv::default_branch`] answers, over the project row read here.
+pub(crate) fn project_default_branch(projects_dir: &Path, project: &ProjectData) -> String {
+    let reference = tddy_projects::project_storage::effective_integration_base_ref_for_project(
+        projects_dir,
+        &project.project_id,
+    )
+    .ok()
+    .or_else(|| project.main_branch_ref.clone());
+    match reference
+        .as_deref()
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+    {
+        Some(reference) => reference
+            .rsplit_once('/')
+            .map(|(_, branch)| branch.to_string())
+            .unwrap_or_else(|| reference.to_string()),
+        None => "main".to_string(),
+    }
 }
 
 pub(crate) fn run_git_work(env: &GitEnv, work: GitWork) -> Result<Value, String> {

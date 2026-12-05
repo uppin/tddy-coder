@@ -30,6 +30,12 @@ service TaskService {
   // Emits a snapshot of existing tasks (is_snapshot=true) before live events.
   // Returns FAILED_PRECONDITION if daemon_instance_id refers to a remote host.
   rpc WatchTaskList (WatchTaskListRequest) returns (stream TaskListEvent);
+
+  // A window of a task's line log: the last `tail` lines, or `limit` lines from `from_offset`.
+  rpc ReadTaskOutput (ReadTaskOutputRequest) returns (ReadTaskOutputResponse);
+
+  // The lines of a task's log matching a regular expression, with context; bounded.
+  rpc GrepTaskOutput (GrepTaskOutputRequest) returns (GrepTaskOutputResponse);
 }
 
 // ──────────────────────────────────────────────────────────── enums ──────────
@@ -49,6 +55,8 @@ enum ChannelKindProto {
   CHANNEL_KIND_STDERR = 2;
   CHANNEL_KIND_COMBINED = 3;
   CHANNEL_KIND_PTY = 4;
+  // A line log: read with ReadTaskOutput / GrepTaskOutput, followed with WatchTask.from_offset.
+  CHANNEL_KIND_LOG = 5;
 }
 
 // ──────────────────────────────────────────────────────────── messages ───────
@@ -74,6 +82,16 @@ message TaskInfo {
   repeated TaskChannelInfo channels = 7;
   // Terminal result payload (e.g. JSON-encoded tool output). Empty for in-progress tasks.
   string result_json = 8;
+  // The session that owns the task; empty for daemon-internal tasks.
+  string session_id = 9;
+  // Labels; `host` names the host a lifecycle task acts on.
+  map<string, string> labels = 10;
+  // 0 while the task has not finished.
+  uint64 finished_unix_ms = 11;
+  // The offset the next log line will get (0 without a log).
+  uint64 log_next_offset = 12;
+  // Kept 24 h outside the registry's cap, and restored after a daemon restart.
+  bool kept = 13;
 }
 
 // ListTasks ──────────────────────────────────────────────────────────────────
@@ -82,6 +100,12 @@ message ListTasksRequest {
   string session_token = 1;
   // If set, forward to the identified daemon instance (for multi-host deployments).
   string daemon_instance_id = 2;
+  // Filters; an empty field matches every task.
+  string kind_prefix = 3;
+  // The task's `host` label.
+  string host = 4;
+  string session_id = 5;
+  repeated TaskStatusProto states = 6;
 }
 
 message ListTasksResponse {
@@ -110,6 +134,9 @@ message WatchTaskRequest {
   // WatchTask only supports local daemons this changeset. Setting this field returns
   // FAILED_PRECONDITION.
   string daemon_instance_id = 4;
+  // A log channel only: replay from this line offset (clamped to the oldest line held), then
+  // follow. Absent: replay every line held.
+  optional uint64 from_offset = 5;
 }
 
 message TaskOutputEvent {
@@ -121,6 +148,8 @@ message TaskOutputEvent {
   // Set on the final event when the task reaches a terminal status. Zero value (UNKNOWN)
   // means the task is still running.
   TaskStatusProto status = 4;
+  // A line of a log channel (`CHANNEL_KIND_LOG`); `data` is empty for these events.
+  TaskLogLine log_line = 5;
 }
 
 // CancelTask ─────────────────────────────────────────────────────────────────
@@ -168,4 +197,69 @@ message TaskListEvent {
     TaskInfo task_updated = 3;   // status or fields changed
     string   task_removed = 4;   // task_id, evicted from registry
   }
+}
+
+// ── Line logs (#host-roster 1/10) ─────────────────────────────────────────────
+
+enum LogStreamProto {
+  LOG_STREAM_UNKNOWN = 0;
+  LOG_STREAM_STDOUT = 1;
+  LOG_STREAM_STDERR = 2;
+  // A line the task wrote about its own progress.
+  LOG_STREAM_INFO = 3;
+}
+
+message TaskLogLine {
+  uint64 offset = 1;
+  uint64 unix_ms = 2;
+  LogStreamProto stream = 3;
+  string text = 4;
+}
+
+message ReadTaskOutputRequest {
+  string session_token = 1;
+  string task_id = 2;
+  string daemon_instance_id = 3;
+  // Read forward from this offset (clamped to the oldest line held).
+  optional uint64 from_offset = 4;
+  // Lines read forward at most (capped at 2000).
+  uint32 limit = 5;
+  // Without `from_offset`: the last `tail` lines.
+  uint32 tail = 6;
+}
+
+message ReadTaskOutputResponse {
+  TaskInfo task = 1;
+  repeated TaskLogLine lines = 2;
+  // The oldest line the log still holds.
+  uint64 first_offset = 3;
+  // Where a follower resumes.
+  uint64 next_offset = 4;
+  // Lines before the requested offset were dropped past the log's cap.
+  bool truncated_before = 5;
+}
+
+message GrepTaskOutputRequest {
+  string session_token = 1;
+  string task_id = 2;
+  string daemon_instance_id = 3;
+  // A regular expression.
+  string pattern = 4;
+  bool case_insensitive = 5;
+  // Context lines on each side (capped at 20).
+  uint32 context_lines = 6;
+  // Matches answered at most (capped at 500).
+  uint32 max_matches = 7;
+}
+
+message TaskGrepMatch {
+  TaskLogLine line = 1;
+  repeated TaskLogLine before = 2;
+  repeated TaskLogLine after = 3;
+}
+
+message GrepTaskOutputResponse {
+  repeated TaskGrepMatch matches = 1;
+  // More lines matched than `max_matches`.
+  bool truncated = 2;
 }

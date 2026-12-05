@@ -47,6 +47,8 @@ Membership in the configured LiveKit room (same project credentials and **`commo
 - **Remote rows:** Parsed from peer metadata JSON; a participant with no valid advertisement is not a peer (there is no identity fallback), and one under a non-daemon identity prefix is not a peer even with one.
 - **Duplicates:** The list contains at most one row per **`instance_id`**; the local id is never duplicated as a remote row.
 - **Disconnects:** The registry refreshes on participant events and on a short periodic resync so disconnected peers drop out within a bounded window after LiveKit signals leave.
+- **Resync tick:** The periodic resync runs on a 500 ms tick that skips missed ticks (`MissedTickBehavior::Skip`): a stall of the sync branch — it awaits `set_metadata`, up to the SDK's 5 s request timeout — is followed by one sync, never by a replay of every missed tick.
+- **Announcements:** A codebase-connection announcement waits at most 250 ms (`CodebaseConnectionWatcher::OFFER_WAIT`) for its notification subscribers; delivery finishes in order on the watcher's own delivery thread, so a subscriber delivering over a slow network does not hold the discovery tick.
 
 ## StartSession routing
 
