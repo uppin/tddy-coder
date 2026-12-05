@@ -63,52 +63,59 @@ struct CoderDerivedParts {
     workspaces: Arc<dyn tddy_host_service::coder_workspaces::CoderWorkspaceSource>,
 }
 
-#[async_trait]
-impl tddy_host_roster::HostDirectory for RosterHostDirectory {
-    async fn describe(&self, subject: &str, host_id: &str) -> Result<HostDescription, RosterError> {
-        let os_user = self
-            .config
-            .os_user_for_github(subject)
-            .ok_or_else(|| RosterError::UnknownHost(host_id.to_string()))?;
-        // The known daemons: the durable registry intersected with the live roster, the same join
-        // `list_known_hosts` serves, so a hand-added daemon is one the Hosts screen knows.
+impl RosterHostDirectory {
+    // A hand-added daemon is one the Hosts screen knows, so it is checked first: the durable
+    // registry joined with the live roster, the same join `list_known_hosts` serves.
+    fn known_daemon_description(&self, host_id: &str) -> Option<HostDescription> {
         let known = self.host_registry.known_hosts(
             &self.eligible.list_eligible_daemons(),
             &local_host_sighting(&self.config),
             registry_now_ms(),
         );
-        if let Some(view) = known.iter().find(|view| view.host.instance_id == host_id) {
-            return Ok(HostDescription {
+        known
+            .iter()
+            .find(|view| view.host.instance_id == host_id)
+            .map(|view| HostDescription {
                 label: view.host.label.clone(),
                 kind: RosterHostKind::Daemon,
-            });
-        }
-        // The derived hosts of this daemon: its SSH config aliases, then — when vaults are wired
-        // — the subject's Coder workspaces. A source that cannot be read contributes nothing; what
-        // matches nothing known is unknown.
+            })
+    }
+
+    // The CLI the service asks with, probed per call because the tooling cache is the service's
+    // own. A manual add is rare, so freshness beats caching here.
+    async fn coder_cli_status(
+        &self,
+        os_user: &str,
+    ) -> tddy_host_service::host_tooling::CoderCliStatus {
+        let probe_config = self.config.clone();
+        let probe_user = os_user.to_string();
+        tokio::task::spawn_blocking(move || {
+            use tddy_host_service::host_tooling::HostToolingProbe as _;
+            tddy_host_service::host_tooling::SubprocessHostToolingProbe::for_config(&probe_config)
+                .probe(&probe_user, None)
+                .coder_cli
+        })
+        .await
+        .unwrap_or_else(|_| tddy_host_service::host_tooling::CoderCliStatus::not_installed())
+    }
+
+    // The derived hosts of this daemon: its SSH config aliases, then — when vaults are wired —
+    // the subject's Coder workspaces. A source that cannot be read contributes nothing.
+    async fn derived_hosts_for(
+        &self,
+        subject: &str,
+        os_user: &str,
+    ) -> Vec<tddy_service::proto::host::DerivedHost> {
         let mut derived = SshConfigDerivedHosts::new(
             Arc::new(SpawnedHostUserFiles)
                 as Arc<dyn tddy_host_service::host_private_key::HostUserFiles>,
             self.local_id.clone(),
         )
-        .list(&os_user)
+        .list(os_user)
         .await
         .unwrap_or_default();
         if let Some(coder) = &self.coder {
-            let probe_config = self.config.clone();
-            let probe_user = os_user.clone();
-            // The CLI reading the service asks with; probed per call because the tooling cache is
-            // the service's own. A manual add is rare, so freshness beats caching here.
-            let coder_cli = tokio::task::spawn_blocking(move || {
-                use tddy_host_service::host_tooling::HostToolingProbe as _;
-                tddy_host_service::host_tooling::SubprocessHostToolingProbe::for_config(
-                    &probe_config,
-                )
-                .probe(&probe_user, None)
-                .coder_cli
-            })
-            .await
-            .unwrap_or_else(|_| tddy_host_service::host_tooling::CoderCliStatus::not_installed());
+            let coder_cli = self.coder_cli_status(os_user).await;
             let source = CoderDerivedHosts::new(
                 self.local_id.clone(),
                 subject,
@@ -117,25 +124,50 @@ impl tddy_host_roster::HostDirectory for RosterHostDirectory {
                 Arc::clone(&coder.workspaces),
                 coder_cli,
             );
-            derived.extend(source.list(&os_user).await.unwrap_or_default());
+            derived.extend(source.list(os_user).await.unwrap_or_default());
         }
         derived
-            .into_iter()
-            .find(|host| host.id == host_id)
-            .and_then(|host| {
-                let kind = if host.kind == DerivedHostKind::Ssh as i32 {
-                    RosterHostKind::Ssh
-                } else if host.kind == DerivedHostKind::Coder as i32 {
-                    RosterHostKind::Coder
-                } else {
-                    return None;
-                };
-                Some(HostDescription {
-                    label: host.label,
-                    kind,
-                })
+    }
+}
+
+// What an SSH or Coder host reads as: only those two kinds are derived here, so anything else
+// is not a host this directory knows — never a guessed kind.
+fn describe_derived_host(
+    derived: Vec<tddy_service::proto::host::DerivedHost>,
+    host_id: &str,
+) -> Result<HostDescription, RosterError> {
+    derived
+        .into_iter()
+        .find(|host| host.id == host_id)
+        .and_then(|host| {
+            let kind = if host.kind == DerivedHostKind::Ssh as i32 {
+                RosterHostKind::Ssh
+            } else if host.kind == DerivedHostKind::Coder as i32 {
+                RosterHostKind::Coder
+            } else {
+                return None;
+            };
+            Some(HostDescription {
+                label: host.label,
+                kind,
             })
-            .ok_or_else(|| RosterError::UnknownHost(host_id.to_string()))
+        })
+        .ok_or_else(|| RosterError::UnknownHost(host_id.to_string()))
+}
+
+#[async_trait]
+impl tddy_host_roster::HostDirectory for RosterHostDirectory {
+    async fn describe(&self, subject: &str, host_id: &str) -> Result<HostDescription, RosterError> {
+        let os_user = self
+            .config
+            .os_user_for_github(subject)
+            .ok_or_else(|| RosterError::UnknownHost(host_id.to_string()))?;
+        if let Some(description) = self.known_daemon_description(host_id) {
+            return Ok(description);
+        }
+        // What matches nothing known is unknown: the SSH aliases, then the Coder workspaces.
+        let derived = self.derived_hosts_for(subject, &os_user).await;
+        describe_derived_host(derived, host_id)
     }
 }
 
@@ -266,6 +298,115 @@ pub struct HostRosterWiring {
     pub task_registry: tddy_task::TaskRegistry,
 }
 
+// One `CoderAccounts` behind the one credential source, so the account reads and the
+// credential reads cannot disagree — mirroring `wire_coder`.
+fn resolve_coder_credential_source(
+    credential_vaults: &Option<Arc<tddy_credentials::SessionVaults>>,
+    user_resolver: &tddy_daemon_kernel::SessionUserResolver,
+) -> Arc<dyn CoderCredentialSource> {
+    match credential_vaults {
+        Some(vaults) => {
+            let coder_accounts = Arc::new(tddy_accounts::CoderAccounts::new(
+                Arc::clone(vaults),
+                user_resolver.clone(),
+                Arc::new(
+                    crate::coder_deployment_probe::HttpCoderDeploymentProbe::new(
+                        reqwest::Client::new(),
+                    ),
+                ),
+            ));
+            Arc::new(
+                crate::coder_credential_source::VaultCoderCredentialSource::new(coder_accounts),
+            )
+        }
+        None => Arc::new(NoCoderVaults),
+    }
+}
+
+// The Coder half of the directory, when vaults are wired: the accounts listing reads the
+// vaults directly (`VaultCoderAccountSource` holds vaults, not `CoderAccounts`, so there is
+// no second construction to share), the credentials and workspaces are the shared ones.
+fn coder_derived_parts_for(
+    credential_vaults: Option<&Arc<tddy_credentials::SessionVaults>>,
+    credential_source: &Arc<dyn CoderCredentialSource>,
+) -> Option<CoderDerivedParts> {
+    credential_vaults.map(|vaults| CoderDerivedParts {
+        accounts: Arc::new(
+            crate::coder_credential_source::VaultCoderAccountSource::new(Arc::clone(vaults)),
+        ),
+        credentials: Arc::clone(credential_source),
+        workspaces: Arc::new(
+            crate::coder_workspace_source::HttpCoderWorkspaceSource::new(reqwest::Client::new()),
+        ),
+    })
+}
+
+// The lifecycles the roster resolves, over the one shared credential source.
+fn roster_lifecycles(
+    credential_source: Arc<dyn CoderCredentialSource>,
+    local_id: &str,
+) -> Arc<dyn HostLifecycleResolver> {
+    Arc::new(HostLifecycles::new(Arc::new(CoderLifecycleKind::new(
+        credential_source,
+        Arc::new(CoderRestClient::new(reqwest::Client::new())),
+        PathBuf::from("coder"),
+        local_id.to_string(),
+    ))))
+}
+
+// The directory over the in-scope handles: the known daemons plus this daemon's derived hosts.
+fn build_roster_directory(
+    config: &tddy_daemon_kernel::config::DaemonConfig,
+    local_id: &str,
+    host_registry: Arc<dyn tddy_host_service::host_registry::HostRegistry>,
+    eligible_daemon_source: Option<Arc<dyn EligibleDaemonSource>>,
+    coder: Option<CoderDerivedParts>,
+) -> Arc<RosterHostDirectory> {
+    Arc::new(RosterHostDirectory {
+        config: config.clone(),
+        local_id: local_id.to_string(),
+        host_registry,
+        eligible: eligible_daemon_source
+            .unwrap_or_else(|| Arc::new(LocalOnlyEligibleDaemonSource::for_config(config))),
+        coder,
+    })
+}
+
+// The shells the roster probes derived hosts through: the worktree target shells over the
+// daemon's vaults, so a derived host resolves as a session start on it resolves.
+fn build_roster_shells(
+    credential_vaults: Option<Arc<tddy_credentials::SessionVaults>>,
+    user_resolver: tddy_daemon_kernel::SessionUserResolver,
+) -> Arc<RosterShells> {
+    Arc::new(RosterShells {
+        shells: crate::coder_credential_source::worktree_target_shells(
+            credential_vaults,
+            user_resolver,
+        ),
+    })
+}
+
+// A daemon host's disk: this daemon's own from its data dir's filesystem, another's through
+// `GetHostDisk` forwarded over the common room — the peer authenticates the token itself, so
+// this forward carries none and a refusal there is the honest answer.
+fn build_roster_daemon_disk(
+    config: &tddy_daemon_kernel::config::DaemonConfig,
+    local_id: &str,
+    tddy_data_dir: &std::path::Path,
+    common_room_slot: Option<tddy_daemon_livekit::livekit_peer_forwarder::CommonRoomSlot>,
+) -> Arc<RosterDaemonDisk> {
+    Arc::new(RosterDaemonDisk {
+        local_id: local_id.to_string(),
+        tddy_data_dir: tddy_data_dir.to_path_buf(),
+        common_room: common_room_slot.map(|slot| {
+            tddy_daemon_kernel::peer_forwarding::CommonRoom::new(
+                tddy_daemon_livekit::LiveKitPeerForwarder::new(slot),
+                config,
+            )
+        }),
+    })
+}
+
 /// Install the host roster on `host_service`: the roster over the daemon's sessions dir, watched
 /// by a poller ticking every five seconds, served through [`RosterPort`].
 #[must_use]
@@ -287,68 +428,18 @@ pub fn wire_host_roster(
     let config = &config;
     let tddy_data_dir = tddy_data_dir.as_path();
     let local_id = tddy_daemon_kernel::daemon_identity::local_instance_id_for_config(config);
-    // The lifecycles the roster resolves, mirroring `wire_coder`: one `CoderAccounts` behind the
-    // one credential source, so the account reads and the credential reads cannot disagree.
-    let credential_source: Arc<dyn CoderCredentialSource> = match &credential_vaults {
-        Some(vaults) => {
-            let coder_accounts = Arc::new(tddy_accounts::CoderAccounts::new(
-                Arc::clone(vaults),
-                user_resolver.clone(),
-                Arc::new(
-                    crate::coder_deployment_probe::HttpCoderDeploymentProbe::new(
-                        reqwest::Client::new(),
-                    ),
-                ),
-            ));
-            Arc::new(
-                crate::coder_credential_source::VaultCoderCredentialSource::new(coder_accounts),
-            )
-        }
-        None => Arc::new(NoCoderVaults),
-    };
-    // The Coder half of the directory, when vaults are wired: the accounts listing reads the
-    // vaults directly (`VaultCoderAccountSource` holds vaults, not `CoderAccounts`, so there is
-    // no second construction to share), the credentials and workspaces are the shared ones.
-    let coder = credential_vaults.as_ref().map(|vaults| CoderDerivedParts {
-        accounts: Arc::new(
-            crate::coder_credential_source::VaultCoderAccountSource::new(Arc::clone(vaults)),
-        ),
-        credentials: Arc::clone(&credential_source),
-        workspaces: Arc::new(
-            crate::coder_workspace_source::HttpCoderWorkspaceSource::new(reqwest::Client::new()),
-        ),
-    });
-    let lifecycles: Arc<dyn HostLifecycleResolver> =
-        Arc::new(HostLifecycles::new(Arc::new(CoderLifecycleKind::new(
-            credential_source,
-            Arc::new(CoderRestClient::new(reqwest::Client::new())),
-            PathBuf::from("coder"),
-            local_id.clone(),
-        ))));
-    let directory = Arc::new(RosterHostDirectory {
-        config: config.clone(),
-        local_id: local_id.clone(),
+    let credential_source = resolve_coder_credential_source(&credential_vaults, &user_resolver);
+    let coder = coder_derived_parts_for(credential_vaults.as_ref(), &credential_source);
+    let lifecycles = roster_lifecycles(credential_source, &local_id);
+    let directory = build_roster_directory(
+        config,
+        &local_id,
         host_registry,
-        eligible: eligible_daemon_source
-            .unwrap_or_else(|| Arc::new(LocalOnlyEligibleDaemonSource::for_config(config))),
+        eligible_daemon_source,
         coder,
-    });
-    let shells = Arc::new(RosterShells {
-        shells: crate::coder_credential_source::worktree_target_shells(
-            credential_vaults,
-            user_resolver,
-        ),
-    });
-    let daemons = Arc::new(RosterDaemonDisk {
-        local_id: local_id.clone(),
-        tddy_data_dir: tddy_data_dir.to_path_buf(),
-        common_room: common_room_slot.map(|slot| {
-            tddy_daemon_kernel::peer_forwarding::CommonRoom::new(
-                tddy_daemon_livekit::LiveKitPeerForwarder::new(slot),
-                config,
-            )
-        }),
-    });
+    );
+    let shells = build_roster_shells(credential_vaults, user_resolver);
+    let daemons = build_roster_daemon_disk(config, &local_id, tddy_data_dir, common_room_slot);
     let roster = Arc::new(HostRoster::new(HostRosterDeps {
         sessions_base_of: sessions_base_resolver,
         store: HostRosterStore::new(Arc::new(tddy_fs::DiskFs)),

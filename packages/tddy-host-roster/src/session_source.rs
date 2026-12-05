@@ -29,6 +29,102 @@ impl SessionDirRosterSource {
             local_daemon_instance_id: local_daemon_instance_id.into(),
         }
     }
+
+    /// The session's own metadata names its host; without it there is nothing to attribute.
+    fn own_hosts(
+        &self,
+        sessions_base: &Path,
+        session_id: &str,
+    ) -> Result<Vec<AutoHost>, RosterError> {
+        let own_dir = unified_session_dir_path(sessions_base, session_id);
+        let own =
+            read_session_metadata(&own_dir).map_err(|why| RosterError::Source(why.to_string()))?;
+        Ok(hosts_of_metadata(
+            self.local_daemon_instance_id.as_str(),
+            session_id,
+            &own,
+        ))
+    }
+
+    /// Children are the sessions whose changeset names this session as their orchestrator.
+    /// Anything unreadable here belongs to nobody's roster: a session without a changeset is
+    /// not a child, and one whose metadata cannot be read names no host.
+    fn children_hosts(
+        &self,
+        sessions_base: &Path,
+        session_id: &str,
+    ) -> Result<Vec<AutoHost>, RosterError> {
+        let local = self.local_daemon_instance_id.as_str();
+        let mut hosts = Vec::new();
+        let sessions_dir = sessions_base.join("sessions");
+        match std::fs::read_dir(&sessions_dir) {
+            Ok(entries) => {
+                for entry in entries.flatten() {
+                    let dir = entry.path();
+                    let Some(name) = dir
+                        .file_name()
+                        .map(|name| name.to_string_lossy().into_owned())
+                    else {
+                        continue;
+                    };
+                    if name == session_id || !dir.is_dir() {
+                        continue;
+                    }
+                    let Ok(changeset) = read_changeset(&dir) else {
+                        continue;
+                    };
+                    if changeset.orchestrator_session_id.as_deref() != Some(session_id) {
+                        continue;
+                    }
+                    let Ok(meta) = read_session_metadata(&dir) else {
+                        continue;
+                    };
+                    hosts.extend(hosts_of_metadata(local, &name, &meta));
+                }
+            }
+            // No sessions dir yet: the session stands alone with its queue.
+            Err(io) if io.kind() == std::io::ErrorKind::NotFound => {}
+            Err(io) => return Err(RosterError::Source(io.to_string())),
+        }
+        Ok(hosts)
+    }
+
+    /// The session's own work items: linked sessions name their daemon directly, and a node
+    /// naming a session held locally contributes that session's hosts the same way.
+    fn queue_hosts(
+        &self,
+        sessions_base: &Path,
+        session_id: &str,
+    ) -> Result<Vec<AutoHost>, RosterError> {
+        let local = self.local_daemon_instance_id.as_str();
+        let mut hosts = Vec::new();
+        let queue = SessionWorkQueues::new(sessions_base.join("sessions"))
+            .read(session_id)
+            .map_err(|why| RosterError::Source(why.to_string()))?;
+        if let Some(record) = queue {
+            for node in &record.queue.nodes {
+                for linked in &node.linked_sessions {
+                    let daemon = linked.daemon_instance_id.trim();
+                    let daemon = if daemon.is_empty() { local } else { daemon };
+                    hosts.push(AutoHost {
+                        host_id: daemon.to_string(),
+                        label: daemon.to_string(),
+                        kind: RosterHostKind::Daemon,
+                        via_session: linked.session_id.clone(),
+                    });
+                }
+                if let Some(child_id) = node.session_id.as_deref() {
+                    let dir = unified_session_dir_path(sessions_base, child_id);
+                    if dir.is_dir() {
+                        if let Ok(meta) = read_session_metadata(&dir) {
+                            hosts.extend(hosts_of_metadata(local, child_id, &meta));
+                        }
+                    }
+                }
+            }
+        }
+        Ok(hosts)
+    }
 }
 
 /// The hosts session metadata `meta` contributes, attributed to `via_session`.
@@ -82,6 +178,17 @@ fn hosts_of_metadata(local: &str, via_session: &str, meta: &SessionMetadata) -> 
     }
 }
 
+/// One entry per host per attributing session; a split session naming the same daemon
+/// twice still lists it once.
+fn deduped_hosts(mut hosts: Vec<AutoHost>) -> Vec<AutoHost> {
+    let mut seen = std::collections::HashSet::new();
+    hosts.retain(|host| seen.insert((host.host_id.clone(), host.via_session.clone())));
+    hosts.sort_by(|left, right| {
+        (&left.via_session, &left.host_id).cmp(&(&right.via_session, &right.host_id))
+    });
+    hosts
+}
+
 #[async_trait]
 impl RosterSessionSource for SessionDirRosterSource {
     async fn auto_hosts(
@@ -89,84 +196,9 @@ impl RosterSessionSource for SessionDirRosterSource {
         sessions_base: &Path,
         session_id: &str,
     ) -> Result<Vec<AutoHost>, RosterError> {
-        let local = self.local_daemon_instance_id.as_str();
-        let mut hosts = Vec::new();
-
-        // The session's own metadata names its host; without it there is nothing to attribute.
-        let own_dir = unified_session_dir_path(sessions_base, session_id);
-        let own =
-            read_session_metadata(&own_dir).map_err(|why| RosterError::Source(why.to_string()))?;
-        hosts.extend(hosts_of_metadata(local, session_id, &own));
-
-        // Children are the sessions whose changeset names this session as their orchestrator.
-        // Anything unreadable here belongs to nobody's roster: a session without a changeset is
-        // not a child, and one whose metadata cannot be read names no host.
-        let sessions_dir = sessions_base.join("sessions");
-        match std::fs::read_dir(&sessions_dir) {
-            Ok(entries) => {
-                for entry in entries.flatten() {
-                    let dir = entry.path();
-                    let Some(name) = dir
-                        .file_name()
-                        .map(|name| name.to_string_lossy().into_owned())
-                    else {
-                        continue;
-                    };
-                    if name == session_id || !dir.is_dir() {
-                        continue;
-                    }
-                    let Ok(changeset) = read_changeset(&dir) else {
-                        continue;
-                    };
-                    if changeset.orchestrator_session_id.as_deref() != Some(session_id) {
-                        continue;
-                    }
-                    let Ok(meta) = read_session_metadata(&dir) else {
-                        continue;
-                    };
-                    hosts.extend(hosts_of_metadata(local, &name, &meta));
-                }
-            }
-            // No sessions dir yet: the session stands alone with its queue.
-            Err(io) if io.kind() == std::io::ErrorKind::NotFound => {}
-            Err(io) => return Err(RosterError::Source(io.to_string())),
-        }
-
-        // The session's own work items: linked sessions name their daemon directly, and a node
-        // naming a session held locally contributes that session's hosts the same way.
-        let queue = SessionWorkQueues::new(sessions_base.join("sessions"))
-            .read(session_id)
-            .map_err(|why| RosterError::Source(why.to_string()))?;
-        if let Some(record) = queue {
-            for node in &record.queue.nodes {
-                for linked in &node.linked_sessions {
-                    let daemon = linked.daemon_instance_id.trim();
-                    let daemon = if daemon.is_empty() { local } else { daemon };
-                    hosts.push(AutoHost {
-                        host_id: daemon.to_string(),
-                        label: daemon.to_string(),
-                        kind: RosterHostKind::Daemon,
-                        via_session: linked.session_id.clone(),
-                    });
-                }
-                if let Some(child_id) = node.session_id.as_deref() {
-                    let dir = unified_session_dir_path(sessions_base, child_id);
-                    if dir.is_dir() {
-                        if let Ok(meta) = read_session_metadata(&dir) {
-                            hosts.extend(hosts_of_metadata(local, child_id, &meta));
-                        }
-                    }
-                }
-            }
-        }
-
-        // One entry per host per attributing session; a split session naming the same daemon
-        // twice still lists it once.
-        let mut seen = std::collections::HashSet::new();
-        hosts.retain(|host| seen.insert((host.host_id.clone(), host.via_session.clone())));
-        hosts.sort_by(|left, right| {
-            (&left.via_session, &left.host_id).cmp(&(&right.via_session, &right.host_id))
-        });
-        Ok(hosts)
+        let mut hosts = self.own_hosts(sessions_base, session_id)?;
+        hosts.extend(self.children_hosts(sessions_base, session_id)?);
+        hosts.extend(self.queue_hosts(sessions_base, session_id)?);
+        Ok(deduped_hosts(hosts))
     }
 }

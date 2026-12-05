@@ -174,6 +174,166 @@ impl HostRoster {
             })
     }
 
+    /// How often a host's lifecycle is re-resolved: faster while one of its lifecycle tasks
+    /// runs, so the view follows an operation instead of lagging a full poll behind it.
+    fn state_interval_ms(running_task: &Option<RunningTaskRef>) -> u64 {
+        if running_task.is_some() {
+            ACTIVE_TASK_POLL_INTERVAL
+        } else {
+            POLL_INTERVAL
+        }
+        .as_millis() as u64
+    }
+
+    /// The last probe's findings for a host; a missing entry means never probed, so every
+    /// cadence reads as due.
+    fn cached_host(&self, host_id: &str) -> HostCache {
+        self.hosts
+            .lock()
+            .expect("host cache is only held briefly")
+            .get(host_id)
+            .cloned()
+            .unwrap_or_default()
+    }
+
+    /// Keep what this probe learned for the next cadence check.
+    fn store_host(
+        &self,
+        host_id: &str,
+        lifecycle: &Option<HostLifecycleState>,
+        disk: Option<HostDisk>,
+        state_probed_ms: Option<u64>,
+        disk_probed_ms: Option<u64>,
+    ) {
+        self.hosts
+            .lock()
+            .expect("host cache is only held briefly")
+            .insert(
+                host_id.to_string(),
+                HostCache {
+                    lifecycle: lifecycle.clone(),
+                    disk,
+                    state_probed_ms,
+                    disk_probed_ms,
+                },
+            );
+    }
+
+    /// Resolve a host's lifecycle. Any failure (resolving the host or reading its state) means
+    /// the host does not answer: no lifecycle, unreachable, and the disk probe is skipped
+    /// (the `bool`). Reachability carries the provider's words for diagnostics.
+    async fn probe_state(
+        &self,
+        caller: &RosterCaller,
+        host_id: &str,
+    ) -> (Option<HostLifecycleState>, Reachability, bool) {
+        match self.deps.lifecycles.resolve(&caller.subject, host_id).await {
+            Ok(lifecycle_of) => match lifecycle_of.state().await {
+                Ok(state) => (Some(state), Reachability::Reachable, false),
+                Err(HostLifecycleError::Unreachable(why)) => {
+                    (None, Reachability::Unreachable(why), true)
+                }
+                Err(other) => (None, Reachability::Unreachable(other.to_string()), true),
+            },
+            Err(other) => (None, Reachability::Unreachable(other.to_string()), true),
+        }
+    }
+
+    /// Measure a host's disk when its power allows it and its cadence is due (`force` measures
+    /// any running host); otherwise keep the last measurement untouched.
+    async fn probe_disk(
+        &self,
+        caller: &RosterCaller,
+        entry: &RosterEntry,
+        lifecycle: &Option<HostLifecycleState>,
+        current: (Option<HostDisk>, Option<u64>, Reachability),
+        now: u64,
+        force: bool,
+    ) -> (Option<HostDisk>, Option<u64>, Reachability) {
+        let (disk, disk_probed_ms, reachability) = current;
+        let allowed = matches!(
+            lifecycle.as_ref().map(|state| &state.power),
+            Some(HostPower::Running) | Some(HostPower::Unknown(_))
+        );
+        let due = allowed
+            && (force
+                || disk_probed_ms.is_none_or(|last| {
+                    now.saturating_sub(last) >= DISK_PROBE_INTERVAL.as_millis() as u64
+                }));
+        if !due {
+            return (disk, disk_probed_ms, reachability);
+        }
+        match self
+            .deps
+            .disk
+            .free_disk(&caller.subject, &entry.host_id, entry.kind)
+            .await
+        {
+            Ok(measured) => (Some(measured), Some(now), reachability),
+            // A failed measurement keeps the last disk but marks the host unreachable; the
+            // attempt still records its timestamp so a failing host does not spin the probe.
+            Err(why) => (disk, Some(now), Reachability::Unreachable(why)),
+        }
+    }
+
+    /// Probe one host: refresh the lifecycle when its cadence is due, then the disk unless
+    /// the lifecycle probe just failed. Timestamps are recorded even on failure, so the next
+    /// cadence is measured from the attempt, not the last success.
+    async fn probe_one(
+        &self,
+        caller: &RosterCaller,
+        entry: RosterEntry,
+        now: u64,
+        force: bool,
+    ) -> RosterHostView {
+        let running_task = self.running_task_of(&entry.host_id).await;
+        let interval_ms = Self::state_interval_ms(&running_task);
+        let cached = self.cached_host(&entry.host_id);
+        let state_due = force
+            || cached
+                .state_probed_ms
+                .is_none_or(|last| now.saturating_sub(last) >= interval_ms);
+        let mut lifecycle = cached.lifecycle.clone();
+        let mut reachability = Reachability::Reachable;
+        let mut skip_disk = false;
+        let mut state_probed_ms = cached.state_probed_ms;
+        if state_due {
+            state_probed_ms = Some(now);
+            let probed = self.probe_state(caller, &entry.host_id).await;
+            lifecycle = probed.0;
+            reachability = probed.1;
+            skip_disk = probed.2;
+        }
+        let probed = if skip_disk {
+            (cached.disk, cached.disk_probed_ms, reachability)
+        } else {
+            self.probe_disk(
+                caller,
+                &entry,
+                &lifecycle,
+                (cached.disk, cached.disk_probed_ms, reachability),
+                now,
+                force,
+            )
+            .await
+        };
+        let (disk, disk_probed_ms, reachability) = probed;
+        self.store_host(
+            &entry.host_id,
+            &lifecycle,
+            disk,
+            state_probed_ms,
+            disk_probed_ms,
+        );
+        RosterHostView {
+            entry,
+            reachability,
+            lifecycle,
+            running_task,
+            disk,
+        }
+    }
+
     /// The entries with live state, probing each host whose cadence is due (`force` probes all).
     async fn probe_view(
         &self,
@@ -188,106 +348,7 @@ impl HostRoster {
         let now = self.deps.clock.now_unix_ms();
         let mut views = Vec::with_capacity(entries.len());
         for entry in entries {
-            let running_task = self.running_task_of(&entry.host_id).await;
-            let state_interval_ms = if running_task.is_some() {
-                ACTIVE_TASK_POLL_INTERVAL
-            } else {
-                POLL_INTERVAL
-            }
-            .as_millis() as u64;
-            let cached: HostCache = self
-                .hosts
-                .lock()
-                .expect("host cache is only held briefly")
-                .get(&entry.host_id)
-                .cloned()
-                .unwrap_or_default();
-            let state_due = force
-                || cached
-                    .state_probed_ms
-                    .is_none_or(|last| now.saturating_sub(last) >= state_interval_ms);
-            let mut lifecycle = cached.lifecycle.clone();
-            let mut disk = cached.disk;
-            let mut reachability = Reachability::Reachable;
-            let mut skip_disk = false;
-            let mut state_probed_ms = cached.state_probed_ms;
-            let mut disk_probed_ms = cached.disk_probed_ms;
-            if state_due {
-                state_probed_ms = Some(now);
-                match self
-                    .deps
-                    .lifecycles
-                    .resolve(&caller.subject, &entry.host_id)
-                    .await
-                {
-                    Ok(lifecycle_of) => match lifecycle_of.state().await {
-                        Ok(state) => {
-                            lifecycle = Some(state);
-                        }
-                        Err(HostLifecycleError::Unreachable(why)) => {
-                            reachability = Reachability::Unreachable(why);
-                            lifecycle = None;
-                            skip_disk = true;
-                        }
-                        Err(other) => {
-                            reachability = Reachability::Unreachable(other.to_string());
-                            lifecycle = None;
-                            skip_disk = true;
-                        }
-                    },
-                    Err(other) => {
-                        reachability = Reachability::Unreachable(other.to_string());
-                        lifecycle = None;
-                        skip_disk = true;
-                    }
-                }
-            }
-            if !skip_disk {
-                let disk_allowed = matches!(
-                    lifecycle.as_ref().map(|state| &state.power),
-                    Some(HostPower::Running) | Some(HostPower::Unknown(_))
-                );
-                let disk_due = disk_allowed
-                    && (force
-                        || cached.disk_probed_ms.is_none_or(|last| {
-                            now.saturating_sub(last) >= DISK_PROBE_INTERVAL.as_millis() as u64
-                        }));
-                if disk_due {
-                    disk_probed_ms = Some(now);
-                    match self
-                        .deps
-                        .disk
-                        .free_disk(&caller.subject, &entry.host_id, entry.kind)
-                        .await
-                    {
-                        Ok(measured) => {
-                            disk = Some(measured);
-                        }
-                        Err(why) => {
-                            reachability = Reachability::Unreachable(why);
-                        }
-                    }
-                }
-            }
-            self.hosts
-                .lock()
-                .expect("host cache is only held briefly")
-                .insert(
-                    entry.host_id.clone(),
-                    HostCache {
-                        lifecycle: lifecycle.clone(),
-                        disk,
-                        state_probed_ms,
-                        disk_probed_ms,
-                    },
-                );
-            views.push(RosterHostView {
-                entry,
-                reachability,
-                lifecycle,
-                running_task,
-                disk,
-            });
+            views.push(self.probe_one(caller, entry, now, force).await);
         }
         Ok(views)
     }
