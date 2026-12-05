@@ -1,5 +1,6 @@
-import { useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { AttachClaim } from "./attachClaim";
+import { AttachRetryTracker } from "./attachRetry";
 
 /**
  * The bookkeeping the sessions drawer's activation, liveness and resume paths share: the attach
@@ -16,25 +17,105 @@ export function useSessionsDrawerAttachClaims() {
   // changing, and each revival owes a fresh attach — a claim that only reset on selection change
   // would strand every resume after the first on an empty pane.
   const attachClaimRef = useRef<AttachClaim | null>(null);
-  // The session whose last attach failed and was already given its one automatic retry.
-  const retriedAttachSessionRef = useRef<string | null>(null);
+  // The bounded backoff a failed attach (or a dropped terminal feed) is retried with. The drawer
+  // follows `WatchSessions`, so a quiet live session produces no next list snapshot to retry on:
+  // this tracker is what re-triggers the attach instead. It doubles the shared reconnect delay
+  // and stops at its bound — see `attachRetry.ts`.
+  const attachRetryRef = useRef<AttachRetryTracker | null>(null);
+  attachRetryRef.current ??= new AttachRetryTracker();
+  const attachRetry = attachRetryRef.current;
+  const attachRetryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Bumped when a retry timer comes due, so the liveness effect re-runs and re-attaches a session
+  // whose claim the failure gave back — no list snapshot needs to arrive for it.
+  const [attachRetryGeneration, setAttachRetryGeneration] = useState(0);
+
+  const clearAttachRetryTimer = () => {
+    if (attachRetryTimerRef.current !== null) {
+      clearTimeout(attachRetryTimerRef.current);
+      attachRetryTimerRef.current = null;
+    }
+  };
+
+  /** Stop any owed retry, for `sessionId` when named, or for whichever session is pending. */
+  const cancelAttachRetry = useCallback((sessionId?: string) => {
+    if (sessionId !== undefined && attachRetry.pendingSessionId !== sessionId) return;
+    clearAttachRetryTimer();
+    attachRetry.cancel(sessionId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const scheduleAttachRetryTimer = useCallback((sessionId: string, delayMs: number) => {
+    clearAttachRetryTimer();
+    if (typeof document !== "undefined" && document.visibilityState === "hidden") {
+      attachRetry.cancel(sessionId);
+      return;
+    }
+    attachRetryTimerRef.current = setTimeout(() => {
+      attachRetryTimerRef.current = null;
+      if (typeof document !== "undefined" && document.visibilityState === "hidden") {
+        attachRetry.cancel(sessionId);
+        return;
+      }
+      setAttachRetryGeneration((generation) => generation + 1);
+    }, delayMs);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  /**
+   * Owed a re-attach for `sessionId` — its terminal feed dropped while it stays live — on the
+   * same bounded backoff a failed attach gets. Gives the claim back (when this session holds
+   * it) so the liveness effect the timer re-triggers is free to attach.
+   */
+  const scheduleAttachRetry = useCallback(
+    (sessionId: string) => {
+      const delay = attachRetry.recordFailure(sessionId);
+      if (delay === null) return;
+      if (attachClaimRef.current?.sessionId === sessionId) attachClaimRef.current = null;
+      scheduleAttachRetryTimer(sessionId, delay);
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [scheduleAttachRetryTimer],
+  );
+
   /**
    * What a finished `ConnectSession` owes the attach claim.
    *
-   * A failed attach took nothing, so its claim is given back and the liveness effect re-attaches on
-   * the next list snapshot — a live session offers no Resume to recover by. That is allowed once per
-   * session: a second consecutive failure keeps the claim, so a persistent failure stays on the
-   * `error` status and inspector instead of spinning a `ConnectSession` per poll.
+   * A failed attach took nothing, so its claim is given back and the attach is retried on the
+   * bounded backoff — a live session offers no Resume to recover by, and under `WatchSessions`
+   * no next list snapshot is owed to a quiet session. Past the bound the claim is kept, so a
+   * persistent failure stays on the `error` status and inspector instead of spinning a
+   * `ConnectSession` per delay. A landed attach resets the backoff.
    */
-  const settleAttach = (sessionId: string, attached: boolean) => {
-    if (attached) {
-      retriedAttachSessionRef.current = null;
-      return;
-    }
-    if (retriedAttachSessionRef.current === sessionId) return;
-    retriedAttachSessionRef.current = sessionId;
-    if (attachClaimRef.current?.sessionId === sessionId) attachClaimRef.current = null;
-  };
+  const settleAttach = useCallback(
+    (sessionId: string, attached: boolean) => {
+      if (attached) {
+        clearAttachRetryTimer();
+        attachRetry.recordSuccess(sessionId);
+        return;
+      }
+      const delay = attachRetry.recordFailure(sessionId);
+      if (delay === null) return;
+      if (attachClaimRef.current?.sessionId === sessionId) attachClaimRef.current = null;
+      scheduleAttachRetryTimer(sessionId, delay);
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [scheduleAttachRetryTimer],
+  );
+
+  // A hidden tab stops the retry: nobody is looking, and a tab shown again opens a fresh watch
+  // whose snapshot re-runs the liveness effect for a claim already given back. Timers also die
+  // with the hook.
+  useEffect(() => {
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "hidden") cancelAttachRetry();
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      clearAttachRetryTimer();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   // Bumped once per session-list snapshot, so an attach claim can record which snapshot it was taken
   // under. Without it a resume could not be told apart from a stale dormant reading: `ResumeSession`
   // returns before the daemon's next `ListSessions`, so the list keeps reporting the session dormant
@@ -60,6 +141,10 @@ export function useSessionsDrawerAttachClaims() {
   return {
     attachClaimRef,
     settleAttach,
+    scheduleAttachRetry,
+    cancelAttachRetry,
+    attachRetryGeneration,
+    attachRetry,
     listGenerationRef,
     activatedSessionIdRef,
     firstActivationPendingRef,

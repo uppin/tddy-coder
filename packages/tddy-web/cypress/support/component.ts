@@ -10,7 +10,7 @@ import { hashNavigationPort } from "../../src/routing/useAppLocation";
 import { livekitPorts } from "tddy-livekit-web";
 import { create } from "@bufbuild/protobuf";
 import { registerUnaryBackedStream } from "tddy-connectrpc-testkit";
-import { SessionService, StartSessionEventSchema } from "tddy-client-web/gen/session_pb";
+import { SessionListEventSchema, SessionListSnapshotSchema, SessionService, StartSessionEventSchema } from "tddy-client-web/gen/session_pb";
 
 /** The Agent Activity and session-notification stores are app-lifetime module singletons; component
  *  tests share one JS context across cases, so clear their per-session state before each test to keep
@@ -79,4 +79,23 @@ registerUnaryBackedStream({
   unary: SessionService.method.startSession,
   stream: SessionService.method.streamStartSession,
   toEvent: (result) => create(StartSessionEventSchema, { event: { case: "result", value: result } }),
+});
+
+/** The sessions drawer follows its list over `WatchSessions`. Specs that stub only the unary
+ *  `listSessions` keep working: the watch answers that stub's sessions as its first snapshot and
+ *  then stays open, as the daemon's does until something changes. Like the daemon feed, it re-lists
+ *  (`relistMs`) so a stub whose answer flips — in a handler, a `cy.then`, or on a timer — is pushed
+ *  to the drawer without a reload. A spec that implements the watch wins. */
+registerUnaryBackedStream({
+  unary: SessionService.method.listSessions,
+  stream: SessionService.method.watchSessions,
+  toEvent: (answer) =>
+    create(SessionListEventSchema, {
+      event: {
+        case: "snapshot",
+        value: create(SessionListSnapshotSchema, { sessions: answer.sessions, unreachableHosts: [] }),
+      },
+    }),
+  holdOpen: true,
+  relistMs: 300,
 });

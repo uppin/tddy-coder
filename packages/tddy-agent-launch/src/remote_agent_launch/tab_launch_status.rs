@@ -39,5 +39,4 @@ pub fn tab_launch_status(error: &RemoteLaunchError) -> Status {
 }
 
 #[cfg(test)]
-#[path = "tab_launch_status_tests.rs"]
 mod tests;

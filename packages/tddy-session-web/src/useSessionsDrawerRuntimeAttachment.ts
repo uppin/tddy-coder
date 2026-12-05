@@ -14,6 +14,10 @@ export interface UseSessionsDrawerRuntimeAttachmentArgs {
   sortedSessions: SessionEntry[];
   selectedSession: SessionEntry | null;
   attachClaimRef: MutableRefObject<AttachClaim | null>;
+  /** Owed a re-attach for a live session whose feed dropped, on the bounded attach backoff. */
+  scheduleAttachRetry: (sessionId: string) => void;
+  /** Stop any owed retry for a session that is gone from the list. */
+  cancelAttachRetry: (sessionId: string) => void;
 }
 
 /**
@@ -30,6 +34,8 @@ export function useSessionsDrawerRuntimeAttachment({
   sortedSessions,
   selectedSession,
   attachClaimRef,
+  scheduleAttachRetry,
+  cancelAttachRetry,
 }: UseSessionsDrawerRuntimeAttachmentArgs) {
   // Disconnect a runtime terminal. Evicts the session's runtime; what the claim and the attachment
   // owe that eviction is `claimAfterFeedEnd`'s and `shouldResetAttachmentOnFeedEnd`'s to say, read
@@ -55,17 +61,25 @@ export function useSessionsDrawerRuntimeAttachment({
       runtimeRegistry.disconnect(sessionId);
       const session = sortedSessions.find((s) => s.sessionId === sessionId);
       if (!session) {
-        // The list no longer carries the session, so there is no pane to hold an attach for.
+        // The list no longer carries the session, so there is no pane to hold an attach for,
+        // and no retry is owed to it either.
+        cancelAttachRetry(sessionId);
         if (attachClaimRef.current?.sessionId === sessionId) attachClaimRef.current = null;
         if (sessionId === connectedSessionId) resetAttachment();
         return;
       }
+      const claimBefore = attachClaimRef.current;
       attachClaimRef.current = claimAfterFeedEnd({ claim: attachClaimRef.current, session });
+      // A terminal-owned live session whose feed just ended is owed a re-attach on the bounded
+      // backoff (the claim above is its trigger being given back), not a wait for the next list
+      // snapshot — under `WatchSessions` a quiet live session produces none.
+      const claimReleased = claimBefore?.sessionId === sessionId && attachClaimRef.current === null;
+      if (claimReleased && session.isActive) scheduleAttachRetry(sessionId);
       if (releasedTheAttachedConnection || shouldResetAttachmentOnFeedEnd({ session, connectedSessionId })) {
         resetAttachment();
       }
     },
-    [runtimeRegistry, sortedSessions, connectedSessionId, resetAttachment],
+    [runtimeRegistry, sortedSessions, connectedSessionId, resetAttachment, scheduleAttachRetry, cancelAttachRetry],
   );
 
   // Register a session in the runtime registry on successful attach, storing the connection

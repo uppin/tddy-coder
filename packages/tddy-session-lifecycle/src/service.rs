@@ -33,6 +33,7 @@ impl<H> SessionServiceImpl<H> {
 impl<H: SessionHandler + 'static> SessionService for SessionServiceImpl<H> {
     type StreamStartSessionStream = SessionStartEventStream;
     type CloseSessionStream = crate::CloseSessionEventStream;
+    type WatchSessionsStream = crate::SessionListEventStream;
 
     async fn list_sessions(
         &self,
@@ -116,6 +117,13 @@ impl<H: SessionHandler + 'static> SessionService for SessionServiceImpl<H> {
         request: Request<CloseSessionRequest>,
     ) -> Result<Response<Self::CloseSessionStream>, Status> {
         self.host.close_session(request).await
+    }
+
+    async fn watch_sessions(
+        &self,
+        request: Request<tddy_service::proto::session::WatchSessionsRequest>,
+    ) -> Result<Response<Self::WatchSessionsStream>, Status> {
+        self.host.watch_sessions(request).await
     }
 }
 

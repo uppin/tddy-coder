@@ -72,6 +72,9 @@ export function useSessionsDrawerActivation({
   const {
     attachClaimRef,
     settleAttach,
+    cancelAttachRetry,
+    attachRetryGeneration,
+    attachRetry,
     activatedSessionIdRef,
     firstActivationPendingRef,
     awaitingCreatedSessionIdRef,
@@ -89,6 +92,7 @@ export function useSessionsDrawerActivation({
   useEffect(() => {
     if (!selectedSessionId) {
       activatedSessionIdRef.current = null;
+      cancelAttachRetry();
       setUnknownSession(false);
       // `inspector` / `full` / `code` describe a session's panes; with no session selected they
       // describe nothing. Drop them so "back to sessions" cannot leave a URL claiming an open
@@ -100,6 +104,11 @@ export function useSessionsDrawerActivation({
         );
       }
       return;
+    }
+    // A retry owed to a session the operator has moved away from is stopped, not fired.
+    const pendingRetry = attachRetry.pendingSessionId;
+    if (pendingRetry !== null && pendingRetry !== selectedSessionId) {
+      cancelAttachRetry(pendingRetry);
     }
     if (activatedSessionIdRef.current === selectedSessionId) return;
     if (sortedSessions.length === 0) return; // list not loaded yet — retry on the next change
@@ -191,6 +200,8 @@ export function useSessionsDrawerActivation({
    */
   useEffect(() => {
     if (!selectedSession) return;
+    // A session that has ended owes no retry: the bounded backoff stops with its liveness.
+    if (!selectedSession.isActive) cancelAttachRetry(selectedSession.sessionId);
     const action = attachActionForSnapshot({
       session: selectedSession,
       claim: attachClaimRef.current,
@@ -200,10 +211,17 @@ export function useSessionsDrawerActivation({
       case "hold":
         return;
       case "release":
+        cancelAttachRetry(selectedSession.sessionId);
         attachClaimRef.current = null;
         return;
       case "attach":
         break;
+    }
+    // A retry that comes due while the tab is hidden does not fire: showing the tab again
+    // opens a fresh watch whose snapshot re-runs this effect.
+    if (typeof document !== "undefined" && document.visibilityState === "hidden") {
+      cancelAttachRetry(selectedSession.sessionId);
+      return;
     }
     const owner = owningHostForSession(selectedSession, selectedInstanceId ?? "");
     const owningHost = connectHost(owner);
@@ -218,7 +236,7 @@ export function useSessionsDrawerActivation({
       settleAttach(attachedId, attached),
     );
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedSession, selectedInstanceId, connectHost, listGeneration]);
+  }, [selectedSession, selectedInstanceId, connectHost, listGeneration, attachRetryGeneration]);
 
   // React to attachment status changes: an attach **error** opens the inspector so the operator sees
   // the problem — that is a failure to surface, not a liveness state. Every other status leaves the

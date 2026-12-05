@@ -137,6 +137,9 @@ impl DaemonSessionHost {
             split_rooms: Arc::new(tddy_daemon_extensions::NoSplitRooms),
             askpass: None,
             session_closes: Arc::new(super::svc_close_session::SessionCloses::default()),
+            session_list_feeds: Arc::new(
+                tddy_agent_launch::session_list_feed_ports::SessionListFeeds::new(),
+            ),
         }
     }
 

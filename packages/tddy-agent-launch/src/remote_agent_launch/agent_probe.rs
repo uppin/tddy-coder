@@ -63,5 +63,4 @@ pub async fn probe_tmux_on_target(
 }
 
 #[cfg(test)]
-#[path = "agent_probe_tests.rs"]
 mod tests;
