@@ -265,33 +265,12 @@ impl BuildContext {
     }
 
     pub(super) fn mount_vm_entry(&mut self, m: &Mounted) {
-        let tddy_data_dir = &self.identity.keys.tddy_data_dir;
         let vm_user_resolver = m.mount.user_resolver.clone();
         let task_registry = m.hosted.task_registry.clone();
         // VM lifecycle service — gated on auth being configured (same as ConnectionService).
-        // Per-VM manifest files under the VM & Image Library are the source of truth
-        // (superseding the old single shared vm-registry.json); rooted at the same
-        // config-only tddy data dir every other per-user store here resolves from.
-        let vm_library = {
-            let user = std::env::var("USER").unwrap_or_else(|_| "root".to_string());
-            let base = tddy_session_lifecycle::user_sessions_path::tddy_data_root_matching_child(
-                &user,
-                Some(tddy_data_dir),
-            )
-            .unwrap_or_else(|| std::path::PathBuf::from("/tmp"));
-            let library = tddy_vm::VmLibrary::new(base);
-            if let Err(e) = library.init() {
-                log::error!(
-                    "Failed to initialize VM & Image Library at {}: {e}",
-                    library.root().display()
-                );
-            }
-            library
-        };
-        let vm_manager = Arc::new(tddy_vm::VmManager::from_library(
-            vm_library,
-            Box::new(tddy_vm::QemuVm),
-        ));
+        // Served from the one VM manager `open_served` built, so the VM service, the roster
+        // directory and the lifecycle kind all see the same library.
+        let vm_manager = Arc::clone(&m.served.vm_manager);
         let vm_service_impl =
             tddy_vm::VmServiceImpl::new(Arc::clone(&vm_manager), vm_user_resolver, task_registry);
         let vm_server = tddy_service::VmServiceServer::new(vm_service_impl);

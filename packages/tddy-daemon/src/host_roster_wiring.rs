@@ -56,6 +56,7 @@ struct RosterHostDirectory {
     host_registry: Arc<dyn tddy_host_service::host_registry::HostRegistry>,
     eligible: Arc<dyn EligibleDaemonSource>,
     coder: Option<CoderDerivedParts>,
+    vm_manager: Arc<tddy_vm::VmManager>,
 }
 
 /// The Coder half of the directory: this daemon's vaults read as one subject's accounts, with the
@@ -103,7 +104,8 @@ impl RosterHostDirectory {
     }
 
     // The derived hosts of this daemon: its SSH config aliases, then — when vaults are wired —
-    // the subject's Coder workspaces. A source that cannot be read contributes nothing.
+    // the subject's Coder workspaces — then this daemon's library VMs. A source that cannot be
+    // read contributes nothing.
     async fn derived_hosts_for(
         &self,
         subject: &str,
@@ -129,12 +131,17 @@ impl RosterHostDirectory {
             );
             derived.extend(source.list(os_user).await.unwrap_or_default());
         }
+        let vms = tddy_vm::derived::VmDerivedHosts::new(
+            self.local_id.clone(),
+            Arc::clone(&self.vm_manager),
+        );
+        derived.extend(vms.list(os_user).await.unwrap_or_default());
         derived
     }
 }
 
-// What an SSH or Coder host reads as: only those two kinds are derived here, so anything else
-// is not a host this directory knows — never a guessed kind.
+// What an SSH, Coder or VM host reads as: only those three kinds are derived here, so
+// anything else is not a host this directory knows — never a guessed kind.
 fn describe_derived_host(
     derived: Vec<tddy_service::proto::host::DerivedHost>,
     host_id: &str,
@@ -147,6 +154,8 @@ fn describe_derived_host(
                 RosterHostKind::Ssh
             } else if host.kind == DerivedHostKind::Coder as i32 {
                 RosterHostKind::Coder
+            } else if host.kind == DerivedHostKind::Vm as i32 {
+                RosterHostKind::Vm
             } else {
                 return None;
             };
@@ -299,6 +308,7 @@ pub struct HostRosterWiring {
     pub credential_vaults: Option<Arc<tddy_credentials::SessionVaults>>,
     pub host_registry: Arc<dyn tddy_host_service::host_registry::HostRegistry>,
     pub task_registry: tddy_task::TaskRegistry,
+    pub vm_manager: Arc<tddy_vm::VmManager>,
 }
 
 // One `CoderAccounts` behind the one credential source, so the account reads and the
@@ -344,17 +354,29 @@ fn coder_derived_parts_for(
     })
 }
 
-// The lifecycles the roster resolves, over the one shared credential source.
+// The lifecycles the roster resolves, over the one shared credential source — plus this
+// daemon's library VMs, resolved through the shared VM manager.
 fn roster_lifecycles(
     credential_source: Arc<dyn CoderCredentialSource>,
+    vm_manager: Arc<tddy_vm::VmManager>,
     local_id: &str,
 ) -> Arc<dyn HostLifecycleResolver> {
-    Arc::new(HostLifecycles::new(Arc::new(CoderLifecycleKind::new(
-        credential_source,
-        Arc::new(CoderRestClient::new(reqwest::Client::new())),
-        PathBuf::from("coder"),
-        local_id.to_string(),
-    ))))
+    Arc::new(
+        HostLifecycles::new(Arc::new(CoderLifecycleKind::new(
+            credential_source,
+            Arc::new(CoderRestClient::new(reqwest::Client::new())),
+            PathBuf::from("coder"),
+            local_id.to_string(),
+        )))
+        .with_kind_provider(
+            tddy_vm::host_lifecycle::VM_HOST_SEGMENT,
+            Arc::new(tddy_vm::host_lifecycle::VmLifecycleKind::new(
+                vm_manager,
+                Arc::new(tddy_vm::OsProcessProbe) as Arc<dyn tddy_vm::ProcessProbe>,
+                local_id.to_string(),
+            )),
+        ),
+    )
 }
 
 // The directory over the in-scope handles: the known daemons plus this daemon's derived hosts.
@@ -364,6 +386,7 @@ fn build_roster_directory(
     host_registry: Arc<dyn tddy_host_service::host_registry::HostRegistry>,
     eligible_daemon_source: Option<Arc<dyn EligibleDaemonSource>>,
     coder: Option<CoderDerivedParts>,
+    vm_manager: Arc<tddy_vm::VmManager>,
 ) -> Arc<RosterHostDirectory> {
     Arc::new(RosterHostDirectory {
         config: config.clone(),
@@ -372,6 +395,7 @@ fn build_roster_directory(
         eligible: eligible_daemon_source
             .unwrap_or_else(|| Arc::new(LocalOnlyEligibleDaemonSource::for_config(config))),
         coder,
+        vm_manager,
     })
 }
 
@@ -492,19 +516,21 @@ pub fn wire_host_roster(
         credential_vaults,
         host_registry,
         task_registry,
+        vm_manager,
     } = wiring;
     let config = &config;
     let tddy_data_dir = tddy_data_dir.as_path();
     let local_id = tddy_daemon_kernel::daemon_identity::local_instance_id_for_config(config);
     let credential_source = resolve_coder_credential_source(&credential_vaults, &user_resolver);
     let coder = coder_derived_parts_for(credential_vaults.as_ref(), &credential_source);
-    let lifecycles = roster_lifecycles(credential_source, &local_id);
+    let lifecycles = roster_lifecycles(credential_source, Arc::clone(&vm_manager), &local_id);
     let directory = build_roster_directory(
         config,
         &local_id,
         host_registry,
         eligible_daemon_source,
         coder,
+        Arc::clone(&vm_manager),
     );
     let shells = build_roster_shells(credential_vaults, user_resolver);
     let daemons = build_roster_daemon_disk(config, &local_id, tddy_data_dir, common_room_slot);
@@ -517,12 +543,20 @@ pub fn wire_host_roster(
         tasks: task_registry,
         disk: Arc::new(tddy_host_roster::RemoteShellDiskProbe::new(shells, daemons)),
         clock: Arc::new(SystemRosterClock),
-        local_daemon_instance_id: local_id,
+        local_daemon_instance_id: local_id.clone(),
     }));
     let poller = Arc::new(RosterPoller::new(Arc::clone(&roster)));
     poller.clone().spawn(Duration::from_secs(5));
+    // The roster directory above lists this daemon's VMs, and the lifecycles resolve them — so
+    // the service must also serve them as derived hosts, not only the SSH and Coder sources it
+    // always builds.
+    let vm_hosts = Arc::new(tddy_vm::derived::VmDerivedHosts::new(
+        local_id.clone(),
+        vm_manager,
+    ));
     WiredHostRoster {
         host_service: host_service
+            .with_derived_host_source(vm_hosts)
             .with_host_roster(Arc::new(RosterPort::new(Arc::clone(&roster), poller))),
         roster,
     }

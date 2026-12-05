@@ -9,7 +9,8 @@ use async_trait::async_trait;
 use tddy_host_service::derived_hosts::DerivedHostSource;
 use tddy_service::proto::host::{DerivedHost, DerivedHostKind};
 
-use crate::registry::VmManager;
+use crate::host_lifecycle::vm_host_id;
+use crate::registry::{VmManager, VmState};
 
 /// [`DerivedHostSource`] over this daemon's VM library.
 pub struct VmDerivedHosts {
@@ -32,8 +33,33 @@ impl DerivedHostSource for VmDerivedHosts {
         DerivedHostKind::Vm
     }
 
-    async fn list(&self, os_user: &str) -> Result<Vec<DerivedHost>, String> {
-        let _ = (os_user, &self.parent_instance_id, &self.manager);
-        todo!("TODO(vm-lifecycle): implement")
+    async fn list(&self, _os_user: &str) -> Result<Vec<DerivedHost>, String> {
+        Ok(self
+            .manager
+            .list()
+            .await
+            .into_iter()
+            .map(|(spec, state)| {
+                let usable = state == VmState::Running;
+                let unusable_reason = if usable {
+                    String::new()
+                } else {
+                    match state {
+                        VmState::Booting => "the VM is starting".to_string(),
+                        VmState::Error(e) => format!("the VM failed: {e}"),
+                        _ => "the VM is stopped".to_string(),
+                    }
+                };
+                DerivedHost {
+                    id: vm_host_id(&self.parent_instance_id, &spec.name),
+                    label: spec.name.clone(),
+                    kind: DerivedHostKind::Vm as i32,
+                    parent_instance_id: self.parent_instance_id.clone(),
+                    target: None,
+                    usable,
+                    unusable_reason,
+                }
+            })
+            .collect())
     }
 }

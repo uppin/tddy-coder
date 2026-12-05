@@ -742,8 +742,15 @@ impl Vm for QemuVm {
     /// outlives this call and runs until [`shutdown`][Self::shutdown] is called.
     async fn boot(&self, config: &VmConfig) -> Result<RunningVm, VmError> {
         let args = QemuVmArgs::build(config);
-        let (vm, child) =
-            spawn_emulator(config, &args, Stdio::null(), Stdio::null(), Stdio::null())?;
+        let stderr_log_path = QemuVmArgs::console_stderr_log_path(&config.qcow2_path);
+        let stderr_log = create_stderr_log(&stderr_log_path)?;
+        let (vm, child) = spawn_emulator(
+            config,
+            &args,
+            Stdio::null(),
+            Stdio::null(),
+            Stdio::from(stderr_log),
+        )?;
 
         // Drop the Child without awaiting: the process runs as a detached daemon
         // until shutdown() sends system_powerdown to the monitor socket.

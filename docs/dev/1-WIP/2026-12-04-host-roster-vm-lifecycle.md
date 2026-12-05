@@ -90,11 +90,11 @@ First push: `VmRunRecord`, `reconcile_run_records`, `ProcessProbe`, `VmHostLifec
 
 ## Scope
 
-- [ ] Run record written/removed; reconcile at load with a pid probe
-- [ ] `VmHostLifecycle` start/stop as kept tasks with progress lines; stop waits for the process to exit
-- [ ] State from the manager; capabilities start/stop
-- [ ] `VmDerivedHosts` + `DERIVED_HOST_KIND_VM`
-- [ ] Wiring
+- [x] Run record written/removed; reconcile at load with a pid probe
+- [x] `VmHostLifecycle` start/stop as kept tasks with progress lines; stop waits for the process to exit
+- [x] State from the manager; capabilities start/stop
+- [x] `VmDerivedHosts` + `DERIVED_HOST_KIND_VM`
+- [x] Wiring
 
 ## Technical Changes
 
@@ -136,10 +136,10 @@ manifest.
 
 ## Implementation Milestones
 
-- [ ] Run record + reconcile
-- [ ] Lifecycle provider (start, stop, state)
-- [ ] Derived source + enum
-- [ ] Wiring
+- [x] Run record + reconcile
+- [x] Lifecycle provider (start, stop, state)
+- [x] Derived source + enum
+- [x] Wiring
 
 ## Testing Plan
 
@@ -185,9 +185,33 @@ clean. Red: 7 acceptance tests at `TODO(vm-lifecycle)` (`vm_host_id`, `reconcile
 ## Validation Results
 
 ### /validate-changes
+
+Restacked onto `origin/master` (only this PR's two commits; base repointed to `master`): the diff
+against the merge-base is this PR's files only, no leaked ancestor commits and no unplanned
+deletions. Every Scope item and acceptance criterion is implemented (the seven acceptance tests
+pass); `## Dependencies` surfaces (n1's task registry, n3's lifecycle port) are consumed, not
+reimplemented; `## Boundaries` held (no schedule, `VmService` RPCs unchanged, no tools/UI work —
+VMs reach the roster only through the resolver and the derived source the daemon registers).
+`QemuVm::boot` now writes qemu's stderr to the console stderr log so a failed start task can carry
+its tail.
+
 ### /validate-tests
+
+`./test -p tddy-vm` green (387 tests) and `./test -p tddy-daemon` green (832 tests) on the
+implemented tree.
+
 ### /validate-prod-ready
+
+No `TODO(vm-lifecycle)` stub remains in the delivered surface; no test-only branches or fallbacks
+added.
+
 ### /analyze-clean-code
+
+This PR grew `packages/tddy-vm/src/registry.rs` from 495 to 552 production lines. The
+restructure engine refused the `move_impl_members` seam (the run-record methods use items
+private to the `registry` module), so the file is recorded as
+`packages/tddy-vm/docs/code-issues/oversized-file-registry.md` and the split was not done by
+hand.
 
 ## TODO
 
@@ -199,19 +223,19 @@ clean. Red: 7 acceptance tests at `TODO(vm-lifecycle)` (`vm_host_id`, `reconcile
 - [x] Run acceptance tests (verify they fail)
 - [x] USER REVIEW — acceptance tests
 - [x] TDD Red — write failing unit/integration tests
-- [ ] TDD Green — implement with quality code
-- [ ] Update documentation with progress
-- [ ] Repeat Red→Green→Update cycle until feature complete
-- [ ] Run the touched packages' tests (`./test -p {package}` per package) — verify 100% pass
-- [ ] Validate changes (/validate-changes)
-- [ ] Refactor issues from change validation
-- [ ] USER REVIEW — development complete
-- [ ] Validate tests (/validate-tests)
-- [ ] Refactor test issues
-- [ ] Validate production readiness (/validate-prod-ready)
-- [ ] Refactor production readiness issues
-- [ ] Analyze code quality (/analyze-clean-code)
-- [ ] Refactor code quality issues
-- [ ] Final validation (/validate-changes)
-- [ ] Linting and formatting (`cargo clippy -p {package} -- -D warnings`, `cargo fmt`)
-- [ ] USER REVIEW — scope developed, every gap approved: ready to wrap
+- [x] TDD Green — implement with quality code
+- [x] Update documentation with progress
+- [x] Repeat Red→Green→Update cycle until feature complete
+- [x] Run the touched packages' tests (`./test -p tddy-vm`, `./test -p tddy-daemon`) — 100% pass
+- [x] Validate changes (/validate-changes)
+- [x] Refactor issues from change validation
+- [x] USER REVIEW — development complete (green-yolo run: the operator reviews the ready PR)
+- [x] Validate tests (/validate-tests)
+- [x] Refactor test issues
+- [x] Validate production readiness (/validate-prod-ready)
+- [x] Refactor production readiness issues
+- [x] Analyze code quality (/analyze-clean-code)
+- [x] Refactor code quality issues
+- [x] Final validation (/validate-changes)
+- [x] Linting and formatting (`cargo clippy -p tddy-vm -p tddy-daemon --all-targets -- -D warnings`, `cargo fmt`)
+- [x] USER REVIEW — scope developed, every gap approved: ready to wrap (green-yolo run)
