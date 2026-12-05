@@ -115,6 +115,42 @@ fn pipe_descriptor_count() -> usize {
 
 #[tokio::test(flavor = "multi_thread")]
 #[serial]
+async fn failed_joins_leave_no_session_tasks_behind() {
+    // Given
+    let livekit = LiveKitTestkit::start().await.expect("a LiveKit server");
+    let room = LiveKitTestkit::unique_room("failed-join-tasks");
+    a_join_that_fails_at_ice(&livekit, &room).await;
+    // Let the first failure's teardown finish, then take the baseline.
+    tokio::time::sleep(Duration::from_secs(2)).await;
+    let baseline = tokio::runtime::Handle::current().metrics().num_alive_tasks();
+
+    // When ten more joins fail at ICE
+    for _ in 0..10 {
+        a_join_that_fails_at_ice(&livekit, &room).await;
+    }
+
+    // Then no tokio task of a failed join is left behind
+    eventually(
+        "failed joins leave no tokio tasks behind",
+        SETTLE,
+        || {
+            let now = tokio::runtime::Handle::current()
+                .metrics()
+                .num_alive_tasks();
+            if now <= baseline {
+                Ok(now)
+            } else {
+                Err(format!(
+                    "{now} alive tasks, {baseline} after the first failed join"
+                ))
+            }
+        },
+    )
+    .await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[serial]
 async fn joins_that_fail_at_ice_leave_the_thread_and_pipe_counts_where_the_first_one_did() {
     // Given
     let livekit = LiveKitTestkit::start().await.expect("a LiveKit server");
