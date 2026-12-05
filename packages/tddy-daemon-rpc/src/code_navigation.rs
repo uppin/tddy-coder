@@ -512,4 +512,72 @@ mod tests {
         let accepted = validate_rel_path_shape("src/main.rs").expect("a relative path");
         assert_eq!(Path::new(&accepted), Path::new("src/main.rs"));
     }
+
+    /// An installed extension's TOML support with a configured server, standing in for one so
+    /// [`has_an_index`] is pinned without loading a grammar.
+    struct ATomlSupportWithAServer {
+        id: tddy_lsp::LanguageId,
+    }
+
+    impl tddy_code_restructuring::LanguageSupport for ATomlSupportWithAServer {
+        fn id(&self) -> &tddy_lsp::LanguageId {
+            &self.id
+        }
+
+        fn claims(&self, path: &Path) -> bool {
+            path.extension()
+                .is_some_and(|extension| extension == "toml")
+        }
+
+        fn launch(&self) -> Option<tddy_lsp::LaunchSpec> {
+            Some(tddy_lsp::LaunchSpec::new("/opt/fake-ls"))
+        }
+
+        fn workspace_root(
+            &self,
+            _file: &Path,
+            root: &Path,
+        ) -> Result<std::path::PathBuf, tddy_lsp::LspError> {
+            Ok(root.to_path_buf())
+        }
+
+        fn backend(
+            &self,
+            _server: tddy_code_restructuring::ServerHandle<'_>,
+            _root: &Path,
+        ) -> Box<dyn tddy_code_restructuring::LanguageBackend> {
+            unreachable!("asking whether a tree has an index builds no backend")
+        }
+    }
+
+    fn supports_serving_toml() -> SupportRegistry {
+        let mut supports = SupportRegistry::new();
+        supports.register(Box::new(ATomlSupportWithAServer {
+            id: tddy_lsp::LanguageId::new("demo-toml"),
+        }));
+        supports
+    }
+
+    /// A worktree with no `Cargo.toml`, holding `config/app.toml`.
+    fn an_extension_only_worktree() -> tempfile::TempDir {
+        let worktree = tempfile::tempdir().expect("a temporary worktree");
+        std::fs::create_dir_all(worktree.path().join("config")).expect("config dir");
+        std::fs::write(worktree.path().join("config/app.toml"), "[server]\n").expect("a toml file");
+        worktree
+    }
+
+    #[test]
+    fn an_extension_only_worktree_whose_language_has_a_server_is_not_reported_none() {
+        // Given an extension-only worktree, and a host serving its TOML file
+        let worktree = an_extension_only_worktree();
+
+        // When a code session or `WatchCodeIndex` asks whether it has an index
+        let indexed = has_an_index(worktree.path(), Some(&supports_serving_toml()));
+
+        // Then it has one: the session follows it rather than reporting `NONE`
+        assert!(
+            indexed,
+            "an extension-only worktree was reported as having no index"
+        );
+    }
 }

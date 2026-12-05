@@ -16,8 +16,9 @@ export interface CodeIndexStatusStripProps {
  * and while loading it adds the message of the phase it names (the crate being indexed); when
  * several phases run at once it counts the others, listing every one in its tooltip.
  *
- * While the pane is open the session warms its index, so a root reported `idle` (its server was let
- * go for sitting unused) is about to load again: it reads as starting, never as "not loaded". While
+ * While the pane is open the session warms its index, so a root reported `notLoaded` (its server
+ * was let go for sitting unused) is about to load again: it reads as starting, never as "not
+ * loaded". While
  * the session's stream is being reopened it says so, with why it dropped.
  */
 export function CodeIndexStatusStrip({ status }: CodeIndexStatusStripProps) {
@@ -61,6 +62,7 @@ function describe(status: CodeIndexStatus): { summary: string; detail: string } 
   switch (status.kind) {
     case "waiting":
       return { summary: "Code index: checking…", detail: "" };
+    case "notLoaded":
     case "idle":
       return { summary: "Code index starting…", detail: "" };
     case "none":

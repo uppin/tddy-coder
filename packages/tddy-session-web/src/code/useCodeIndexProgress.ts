@@ -13,8 +13,9 @@ import { StreamReopener, streamEndOf, type StreamEnd } from "./streamReopening";
  * `WatchCodeIndex(session)` or the Code pane's `CodeSession`.
  *
  * - `waiting` — nothing heard yet.
- * - `idle` — nothing holds the index (no server for the worktree), or the header's watch ended and
- *   the next has not reported yet.
+ * - `notLoaded` — the worktree has an index, but nothing holds it loaded: no language server for
+ *   it, because nothing has used it yet or its server was let go for sitting unused.
+ * - `idle` — the header's watch ended and the next has not reported yet: nothing is known.
  * - `none` — the worktree has no code index at all (not a Rust worktree); why.
  * - `progress` — loading: the latest progress message, naming the phase reported most recently,
  *   its percentage, and every phase running now.
@@ -25,6 +26,7 @@ import { StreamReopener, streamEndOf, type StreamEnd } from "./streamReopening";
  */
 export type CodeIndexStatus =
   | { kind: "waiting" }
+  | { kind: "notLoaded" }
   | { kind: "idle" }
   | { kind: "none"; reason: string }
   | { kind: "progress"; progress: CodeIndexProgress }
@@ -48,7 +50,7 @@ export function codeIndexStatusOf(progress: CodeIndexProgress): CodeIndexStatus 
     case CodeIndexState.READY:
       return { kind: "ready" };
     case CodeIndexState.IDLE:
-      return { kind: "idle" };
+      return { kind: "notLoaded" };
     case CodeIndexState.NONE:
       return { kind: "none", reason: progress.error };
     case CodeIndexState.LOADING:

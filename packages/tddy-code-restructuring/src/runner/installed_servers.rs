@@ -57,17 +57,25 @@ impl InstalledServers {
     pub(crate) fn backends<'s>(
         &'s self,
         root: &Path,
-        built_in: &LiveServer<'s>,
+        server_over: impl Fn(&'s Arc<LspClient>) -> LiveServer<'s>,
     ) -> BackendRegistry {
         self.supports
             .backends_over(root, |language| match self.client_of(language) {
-                Some(client) => ServerHandle::live(LiveServer {
-                    client,
-                    ..*built_in
-                }),
+                Some(client) => ServerHandle::live(server_over(client)),
                 None => ServerHandle::none(),
             })
     }
+}
+
+/// Whether a file `plan`'s operations anchor on is claimed by a built-in support — whether a run of
+/// it reaches the built-in server at all. A plan of installed languages' files alone does not, so its
+/// run starts no rust-analyzer.
+pub fn names_a_built_in_file(plan: &Plan) -> bool {
+    let built_ins = SupportRegistry::with_builtins();
+    plan.ops
+        .iter()
+        .flat_map(|op| op.anchors())
+        .any(|anchor| built_ins.support_of(Path::new(anchor.file())).is_some())
 }
 
 /// The languages of `installed` that launch a server and claim a file `plan` names, each once with

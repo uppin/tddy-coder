@@ -183,15 +183,43 @@ pub fn registry_for_waiting(
     wait_heartbeat: Duration,
     installed: &InstalledServers,
 ) -> BackendRegistry {
-    let server = LiveServer {
-        client: &client,
+    registry_for_waiting_on(
+        root,
+        Some(client),
+        cancel,
+        progress,
+        trace,
+        wait_heartbeat,
+        installed,
+    )
+}
+
+/// [`registry_for_waiting`] for a run that may hold no built-in server: with `client` absent, the
+/// built-ins answer only what text alone can tell, while each of `installed`'s supports is still
+/// built over the server started for its language. What a run whose plan names no Rust file routes
+/// by, so that it never starts rust-analyzer for nothing.
+pub fn registry_for_waiting_on(
+    root: &Path,
+    client: Option<Arc<LspClient>>,
+    cancel: CancellationToken,
+    progress: ProgressSink,
+    trace: fn(&str),
+    wait_heartbeat: Duration,
+    installed: &InstalledServers,
+) -> BackendRegistry {
+    let trace = wants_trace(std::env::var_os(TRACE_VARIABLE).as_deref()).then_some(trace);
+    let server_over = |client| LiveServer {
+        client,
         cancel: &cancel,
         progress: &progress,
-        trace: wants_trace(std::env::var_os(TRACE_VARIABLE).as_deref()).then_some(trace),
+        trace,
         wait_heartbeat,
     };
-    let mut registry = SupportRegistry::with_builtins().backends(ServerHandle::live(server), root);
-    registry.extend(installed.backends(root, &server));
+    let built_in = client.as_ref().map_or_else(ServerHandle::none, |client| {
+        ServerHandle::live(server_over(client))
+    });
+    let mut registry = SupportRegistry::with_builtins().backends(built_in, root);
+    registry.extend(installed.backends(root, server_over));
     registry
 }
 

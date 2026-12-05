@@ -52,6 +52,9 @@ subcommand nor a transport is an error rather than a default.
   `export TDDY_INDEX_SOCKET=…`. It launches the daemon with the dev shell's **whole** environment
   (not only its `PATH`), because rust-analyzer builds every build script and proc macro in it, and
   with a temporary directory that outlives the shell that started it. `TDDY_INDEX_DAEMON_BIN` runs a
-  prebuilt daemon instead (nothing is built; a path that is not executable is an error). The script also
-  **warms** its checkout once the daemon answers, by running `tddy-tools restructure warm` (the one beside
-  the daemon binary); `--no-warm` skips it
+  prebuilt daemon instead (nothing is built; a path that is not executable is an error). The script
+  leaves the crate graph unloaded — the index loads on first use — unless asked with `--warm`, which
+  warms its checkout once the daemon answers by running `tddy-tools restructure warm` (the one beside
+  the daemon binary); `--no-warm` is accepted as the default's spelling. The daemon lets a language
+  server go after 10 minutes unused (checked every `min(60 s, idle limit)`), and the root's next use
+  loads it again

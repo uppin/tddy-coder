@@ -88,8 +88,8 @@ const BELONGS_HERE: [&str; 42] = [
     // Names `tddy_daemon::code_navigation` and `tddy_daemon::index_daemon`, which this crate defines.
     "code_navigation_acceptance.rs",
     // Names `tddy_daemon::index_daemon`, which this crate defines, to put the registry behind the
-    // port `tddy_daemon_rpc::code_index_warmup` warms through.
-    "code_index_warmup_acceptance.rs",
+    // port `code_navigation.WatchCodeIndex` follows the index through.
+    "code_index_watch_acceptance.rs",
     // Names `tddy_daemon::code_navigation` and `tddy_daemon::index_daemon`, which this crate defines.
     "plan_dialog_acceptance.rs",
     // Names `tddy_daemon::index_daemon`, which this crate defines, to put the registry behind the

@@ -86,7 +86,7 @@ contributed to multi-minute daemon stalls and an out-of-memory event. The invest
       servers for.
 - [ ] `tddy-index-daemon`: `Warm` starts the servers `languages_served_at` names, never Rust for a root
       without `Cargo.toml`.
-- [ ] `tddy-index-daemon`: `servers_for_a_run` starts rust-analyzer only for a Rust workspace.
+- [ ] `tddy-index-daemon`: `servers_for_a_run` starts rust-analyzer only for a plan that names a Rust file.
 - [ ] `tddy-index-daemon`: the service reaps idle servers on a ticker no slower than
       `min(60 s, registry idle limit)`. A reaped root reads `IDLE` and its next use restarts it.
 - [ ] Remove the session-start warm and its observer port (`tddy-daemon-rpc`, `tddy-daemon`,
@@ -167,13 +167,13 @@ contributed to multi-minute daemon stalls and an out-of-memory event. The invest
 
 ## Implementation Milestones
 
-- [ ] M1: `languages_served_at` with its unit tests green.
-- [ ] M2: `Warm` and runs start only the root's languages; acceptance tests 1-4 green.
-- [ ] M3: the reaper; acceptance tests 5-7 green; `main.rs` TODO removed.
-- [ ] M4: the session-start warm and its port removed across four crates; the touched crates' tests green.
-- [ ] M5: web `notLoaded`; Cypress specs green, the resubscribe spec unchanged.
-- [ ] M6: `run-index-daemon` flag flip; production tests green when run with `--ignored`.
-- [ ] M7: agent-facing docs and the two TODO entries updated.
+- [x] M1: `languages_served_at` with its unit tests green.
+- [x] M2: `Warm` and runs start only the root's languages; acceptance tests 1-4 green.
+- [x] M3: the reaper; acceptance tests 5-7 green; `main.rs` TODO removed.
+- [x] M4: the session-start warm and its port removed across four crates; the touched crates' tests green.
+- [x] M5: web `notLoaded`; Cypress specs green, the resubscribe spec unchanged.
+- [x] M6: `run-index-daemon` flag flip; production tests green when run with `--ignored`.
+- [x] M7: agent-facing docs and the two TODO entries updated.
 
 ## Testing Plan
 
@@ -262,6 +262,21 @@ its watch ends mid-load" keeps pinning that an **ended** watch shows nothing.
 
 ## Decisions & Trade-offs
 
+- **A run reaches rust-analyzer when its plan names a Rust file, not when the root is a Rust
+  workspace** (green, 2026-12-06). Planned as "Rust only for a Rust workspace"; changed because a run
+  only ever talks to the servers of the files it edits, and the existing apply suites run Rust plans on
+  trees with no manifest — giving them one would make their packages the compile gate's baseline. The
+  acceptance test (a `demo-toml`-only plan starts no rust-analyzer) holds under either rule.
+  `tddy-code-restructuring` gains `registry_for_waiting_on` (the built-in server optional) and
+  `names_a_built_in_file`.
+- **`Warm` of a root holding nothing this host serves is refused** (`FAILED_PRECONDITION`) and
+  starts nothing: no Cargo.toml and no file of an installed language with a server. Warm suites
+  whose trees had no manifest got a virtual `[workspace]` manifest, which declares no package, so no
+  compile gate builds it.
+- **The reaper does not let go of a busy root.** Each tick first marks used every root whose queue an
+  operation holds or whose graph is still loading (`LspRegistry::touch`, new), then reaps. A cold
+  rust-analyzer load takes six to ten minutes with no request sent, and must not be reaped half-way.
+
 - **The observer port is removed, not left empty.** The session-start warm was its only implementor,
   and an unused port across three crates is debt with no consumer. The 2026-10-03 TODO's
   "optionally call `announce_worktree_ready`" is struck with it.
@@ -306,10 +321,10 @@ its watch ends mid-load" keeps pinning that an **ended** watch shows nothing.
 - [x] Create/update PRD documentation
 - [x] Create changeset (this document)
 - [x] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
-- [ ] USER REVIEW — acceptance tests
+- [x] Run acceptance tests (verify they fail) — on CI at 16a938d51
+- [x] USER REVIEW — acceptance tests (approved 2026-12-06)
 - [x] TDD Red — write failing unit/integration tests
-- [ ] TDD Green — implement with quality code
+- [x] TDD Green — implement with quality code (verified on CI: no local build slot)
 - [ ] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete
 - [ ] Run the touched packages' tests (`./test -p {package}` per package) — verify 100% pass

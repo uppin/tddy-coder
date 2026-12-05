@@ -15,6 +15,7 @@
 //! it loaded are still in memory, perhaps changed and not yet written back, and dropping them with
 //! the root's record would lose that.
 
+mod reaping;
 pub(crate) mod routing;
 
 use std::collections::{BTreeMap, HashSet};

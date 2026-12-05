@@ -116,10 +116,23 @@ pub fn languages_served_at(
     root: &std::path::Path,
     supports: Option<&tddy_code_restructuring::SupportRegistry>,
 ) -> Vec<tddy_lsp::LanguageId> {
-    // TODO(docs/dev/1-WIP/2026-12-05-lazy-code-index.md): the API surface the failing tests pin;
-    // implemented with the change.
-    let _ = (root, supports);
-    todo!("languages_served_at")
+    if is_rust_workspace(root) {
+        return vec![tddy_lsp::LanguageId::RUST];
+    }
+    let Some(supports) = supports else {
+        return Vec::new();
+    };
+    let mut languages = Vec::new();
+    // The visitor never breaks, so the walk always completes.
+    let _ = walk_files_on(&tddy_fs::DiskFs, root, &mut |path| {
+        if let Some(language) = extension_language_with_a_server(supports, path) {
+            if !languages.contains(&language) {
+                languages.push(language);
+            }
+        }
+        std::ops::ControlFlow::Continue(())
+    });
+    languages
 }
 
 /// Directories the walk of [`serves_workspace`] does not enter.
@@ -140,11 +153,34 @@ fn holds_a_file_a_server_serves_on(
     root: &std::path::Path,
     supports: &tddy_code_restructuring::SupportRegistry,
 ) -> bool {
-    let served = |path: &std::path::Path| {
-        supports.support_of(path).is_some_and(|support| {
-            support.id() != &tddy_lsp::LanguageId::RUST && support.launch().is_some()
-        })
-    };
+    walk_files_on(fs, root, &mut |path| {
+        if extension_language_with_a_server(supports, path).is_some() {
+            std::ops::ControlFlow::Break(())
+        } else {
+            std::ops::ControlFlow::Continue(())
+        }
+    })
+    .is_break()
+}
+
+/// The language other than Rust whose support claims `path` and launches a server, if any. Rust is
+/// served by its manifest alone, so a stray `.rs` file names no language.
+fn extension_language_with_a_server(
+    supports: &tddy_code_restructuring::SupportRegistry,
+    path: &std::path::Path,
+) -> Option<tddy_lsp::LanguageId> {
+    supports
+        .support_of(path)
+        .filter(|support| support.id() != &tddy_lsp::LanguageId::RUST && support.launch().is_some())
+        .map(|support| support.id().clone())
+}
+
+/// Visits every file under `root`, skipping [`NOT_WALKED`] directories, until `visit` breaks.
+fn walk_files_on(
+    fs: &dyn tddy_fs::Fs,
+    root: &std::path::Path,
+    visit: &mut dyn FnMut(&std::path::Path) -> std::ops::ControlFlow<()>,
+) -> std::ops::ControlFlow<()> {
     let mut pending = vec![root.to_path_buf()];
     while let Some(dir) = pending.pop() {
         // A directory that cannot be read holds nothing this walk can see.
@@ -163,12 +199,12 @@ fn holds_a_file_a_server_serves_on(
                 {
                     pending.push(path);
                 }
-            } else if kind == tddy_fs::FsKind::File && served(&path) {
-                return true;
+            } else if kind == tddy_fs::FsKind::File {
+                visit(&path)?;
             }
         }
     }
-    false
+    std::ops::ControlFlow::Continue(())
 }
 
 /// [`host_supports_launching`] with the built-in Rust support launching `rust-analyzer` from `PATH`.
