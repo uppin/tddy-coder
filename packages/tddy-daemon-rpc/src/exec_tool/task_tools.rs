@@ -17,11 +17,12 @@ use tddy_task::{
     GrepQuery, LogLine, LogStream, TaskFilter, TaskHandle, TaskRegistry, TaskState, TaskStatus,
     LABEL_HOST,
 };
+use tddy_tool_engine::project_home_tools::target_daemon_instance_id;
 use tddy_tool_engine::task_tools::{
     execute_task_tool, TaskGrepArgs, TaskListArgs, TaskReadArgs, TaskReadWindow, TaskToolPort,
     TaskWaitArgs,
 };
-use tddy_tool_engine::ToolOutcome;
+use tddy_tool_engine::{ToolOutcome, EXEC_TOOL_SERVICE};
 use tddy_worktree_service::session_target::HomeCaller;
 
 /// Whether a caller may follow a task.
@@ -366,11 +367,30 @@ impl TaskToolPort for DaemonTaskTools {
 
 impl super::ExecToolRpcHandler {
     /// Serve `req`'s task tool for its project-home caller through the attached `DaemonTaskTools`.
+    /// A call naming another daemon is forwarded to it whole, the way every other project-home
+    /// tool family forwards its target calls. The transport lives here — not in
+    /// `DaemonTaskTools::run`, which forwards between attached registries — because the forward
+    /// must carry the caller's session token, which that `run` does not hold.
     pub(super) async fn run_task_tool(
         &self,
         req: &ExecuteToolRequest,
         sessions_base: &std::path::Path,
     ) -> Result<ExecuteToolResponse, Status> {
+        let local = tddy_daemon_kernel::daemon_identity::local_instance_id_for_config(&self.config);
+        if let Some(host) = target_daemon_instance_id(&req.args_json).filter(|host| *host != local)
+        {
+            let addressed = ExecuteToolRequest {
+                daemon_instance_id: host.clone(),
+                ..req.clone()
+            };
+            if let Some(answered) = self
+                .peer_routing
+                .rpc_served_by_peer(EXEC_TOOL_SERVICE, "ExecuteTool", &host, &addressed)
+                .await?
+            {
+                return Ok(answered);
+            }
+        }
         let tools = self
             .project_home_host
             .task_tools

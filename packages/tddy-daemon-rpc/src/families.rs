@@ -247,10 +247,7 @@ impl RpcHandlers {
 
     /// Attach the orchestrator task tools the project-home task tools are served from — the
     /// composition root's tools over its shared task registry. A second attach keeps the first.
-    pub fn attach_task_tools(
-        &self,
-        tools: Arc<crate::exec_tool::task_tools::DaemonTaskTools>,
-    ) {
+    pub fn attach_task_tools(&self, tools: Arc<crate::exec_tool::task_tools::DaemonTaskTools>) {
         self.exec_tool.attach_task_tools(tools);
     }
 
