@@ -13982,6 +13982,7 @@ dependencies = [
  "prost 0.13.5",
  "prost-build 0.13.5",
  "rstest 0.24.0",
+ "tddy-limits",
  "tddy-metrics",
  "tokio",
  "tonic 0.11.0",
