@@ -1,0 +1,3 @@
+# 2026-12-05 — A LiveKit connection that has ended stops costing anything
+
+A publish on an ended LiveKit connection fails at once instead of retrying thirty times against a participant that will never come back; only a connection the SDK is still reconnecting keeps its bounded retries. Dropping a participant closes its room, so the participant leaves the room and its engine and tasks go with it. Chunk reassembly is bounded: a message announcing more chunks than the cap is refused, an incomplete message is evicted after its deadline, and a disconnected peer's partial messages are dropped. Publishes waiting on a retry read on the `livekit.publisher.retrying` limit.
