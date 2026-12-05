@@ -1135,7 +1135,6 @@ pub struct SessionRoomRegistry {
     /// `tokio::sync::Mutex` rather than `std`: the section it guards creates a room and joins it,
     /// both `await`s.
     openings: Mutex<HashMap<String, Arc<tokio::sync::Mutex<()>>>>,
-    /// Roster snapshots offered here: per-room drains, latest unsent frame only. See `room_outbox`.
     pub(crate) agents_outbox: std::sync::OnceLock<Arc<crate::room_outbox::RoomOutbox>>,
 }
 
@@ -1481,11 +1480,11 @@ impl SessionRoomRegistry {
 
         let serve_stopped = Arc::clone(&stopped);
         let serve_room = room_name.to_string();
-        let outbox = Arc::clone(self.agents_outbox.get_or_init(|| {
-            Arc::new(crate::room_outbox::RoomOutbox::new(
-                tokio::runtime::Handle::current(),
-            ))
-        }));
+        let runtime = tokio::runtime::Handle::current();
+        let outbox = Arc::clone(
+            self.agents_outbox
+                .get_or_init(|| Arc::new(crate::room_outbox::RoomOutbox::new(runtime))),
+        );
         let outbox_session = hosting.codebase_session_id.to_string();
         let serve = tokio::spawn(async move {
             joined.serve(Arc::clone(&serve_stopped)).await;
