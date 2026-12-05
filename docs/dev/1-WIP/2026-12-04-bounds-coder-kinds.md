@@ -97,11 +97,11 @@ The streak's real dependency edges (behaviour needs marked `⇒`):
 
 ## Scope
 
-- [ ] Classification + kinds
-- [ ] Transcript follower backoff, hook follower park
-- [ ] Detach watcher jump-to-cap
-- [ ] Limit + once-per-transition logging
-- [ ] TODO for the breaker
+- [x] Classification + kinds
+- [x] Transcript follower backoff, hook follower park
+- [x] Detach watcher jump-to-cap
+- [x] Limit + once-per-transition logging
+- [x] TODO for the breaker
 
 ## Technical Changes
 
@@ -174,10 +174,10 @@ writes, released by #host-roster #1122/#1123), or a connect deadline (TODO 2026-
 
 ## Implementation Milestones
 
-- [ ] Kinds + classifier
-- [ ] `follow_polling` backoff
-- [ ] Terminal-kind parking in `follow` and `WatchBackoff`
-- [ ] Limit + logging
+- [x] Kinds + classifier
+- [x] `follow_polling` backoff
+- [x] Terminal-kind parking in `follow` and `WatchBackoff`
+- [x] Limit + logging
 
 ## Testing Plan
 
@@ -241,7 +241,16 @@ _(none yet)_
 
 ### /validate-changes
 
-_(not run)_
+2026-12-05 — no gaps. Stack gate: base `feature/bounds/rpc-release` merged (7c1e47941, no
+conflicts); `origin/<base>..HEAD` holds only this PR's commits. Every `## Responsibility` item is
+implemented (`classify_coder_failure`, `is_terminal`, `FollowPacing::after`, both followers wired,
+`WatchBackoff::on_terminal_unreachable`, the kind carried through `TmuxUnreachable` to
+`watch_until_gone`, `coder.parked_followers`, once-per-transition logging); no `## Dependencies`
+surface implemented here (`tddy_limits::Backoff` used as-is); `## Boundaries` held (no breaker, no
+connect deadline, `SshShell` stays `Transport`). Scoped gates: `./test -p tddy-remote-shell -p
+tddy-agent-launch -p tddy-cli-sessions` 847 passed / 0 failed; clippy `--no-deps --all-targets -D
+warnings` clean on the three packages (the `tddy-session-activity` unused-import error on macOS is
+pre-existing and that import is Linux-only — left alone); `cargo fmt --check` clean.
 
 ### /validate-tests
 
@@ -270,11 +279,11 @@ _(not run)_
 - [x] Run acceptance tests (verify they fail)
 - [x] USER REVIEW — acceptance tests
 - [x] TDD Red — write failing unit/integration tests
-- [ ] TDD Green — implement with quality code
-- [ ] Update documentation with progress
-- [ ] Repeat Red→Green→Update cycle until feature complete
-- [ ] Run the touched packages' tests (`./test -p tddy-remote-shell`, `./test -p tddy-agent-launch`, `./test -p tddy-cli-sessions`) — verify 100% pass
-- [ ] Validate changes (/validate-changes)
+- [x] TDD Green — implement with quality code
+- [x] Update documentation with progress
+- [x] Repeat Red→Green→Update cycle until feature complete
+- [x] Run the touched packages' tests (`./test -p tddy-remote-shell`, `./test -p tddy-agent-launch`, `./test -p tddy-cli-sessions`) — verify 100% pass
+- [x] Validate changes (/validate-changes)
 - [ ] Refactor issues from change validation
 - [ ] USER REVIEW — development complete
 - [ ] Validate tests (/validate-tests)
