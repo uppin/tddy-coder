@@ -503,8 +503,37 @@ struct RunningCommonRoom {
 /// task aborted — stops its discovery and participant tasks instead of leaving them detached.
 impl Drop for RunningCommonRoom {
     fn drop(&mut self) {
-        // TODO(room-outbox): implement — abort `discovery` and `participant`, set
-        // `participant_shutdown`, close the discovery room if one is held.
+        self.participant_shutdown.store(true, Ordering::Relaxed);
+        // Discovery reconnects for ever by design, so it is stopped before its room is closed —
+        // otherwise it would simply rejoin the room this daemon is leaving.
+        if let Some(discovery) = self.discovery.take() {
+            discovery.abort();
+        }
+        if let Some(participant) = self.participant.take() {
+            participant.abort();
+        }
+        let Some(handles) = self.peer_discovery.take() else {
+            return;
+        };
+        // `Drop` cannot await the room slot, so a contended lock leaves the room to its owner;
+        // the close itself runs on the current runtime when there is one.
+        let Ok(mut room_slot) = handles.room_slot.try_write() else {
+            return;
+        };
+        let Some(room) = room_slot.take() else {
+            return;
+        };
+        drop(room_slot);
+        if let Ok(runtime) = tokio::runtime::Handle::try_current() {
+            runtime.spawn(async move {
+                if let Err(e) = room.close().await {
+                    log::warn!(
+                        target: "tddy_daemon::common_room",
+                        "closing the discovery participant's room: {e}"
+                    );
+                }
+            });
+        }
     }
 }
 

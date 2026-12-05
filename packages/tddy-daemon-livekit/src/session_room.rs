@@ -1135,18 +1135,9 @@ pub struct SessionRoomRegistry {
     /// `tokio::sync::Mutex` rather than `std`: the section it guards creates a room and joins it,
     /// both `await`s.
     openings: Mutex<HashMap<String, Arc<tokio::sync::Mutex<()>>>>,
-    /// Where roster snapshots queue to be published, in the order they were handed over.
-    ///
-    /// Started by the first [`RoomBroadcast::publish`](tddy_daemon_extensions::RoomBroadcast::publish)
-    /// and drained by one task, because that port is synchronous while a publish is not, and a task
-    /// per publish would let two snapshots of one roster overtake each other — leaving subscribers
-    /// on the older one. See `agent_room_ports`.
-    pub(crate) agents_outbox:
-        std::sync::OnceLock<tokio::sync::mpsc::UnboundedSender<QueuedBroadcast>>,
+    /// Roster snapshots offered here: per-room drains, latest unsent frame only. See `room_outbox`.
+    pub(crate) agents_outbox: std::sync::OnceLock<Arc<crate::room_outbox::RoomOutbox>>,
 }
-
-/// One roster snapshot waiting to be published: where, for which session, and what.
-pub(crate) type QueuedBroadcast = (Arc<BroadcastPublisher>, String, Vec<u8>);
 
 /// Whether a session's WIP ref has been released, shared between the tick that publishes it and the
 /// close that deletes it.
@@ -1490,6 +1481,10 @@ impl SessionRoomRegistry {
 
         let serve_stopped = Arc::clone(&stopped);
         let serve_room = room_name.to_string();
+        let outbox = Arc::clone(self.agents_outbox.get_or_init(|| {
+            Arc::new(crate::room_outbox::RoomOutbox::new(tokio::runtime::Handle::current()))
+        }));
+        let outbox_session = hosting.codebase_session_id.to_string();
         let serve = tokio::spawn(async move {
             joined.serve(Arc::clone(&serve_stopped)).await;
             // Reached only when the connection ended on its own — `close` aborts this task instead.
@@ -1500,6 +1495,7 @@ impl SessionRoomRegistry {
             // (`common_room_supervisor::serve_rpc_participant_until_shutdown`) — keeping the
             // broadcast publishers above pointed at the new connection.
             if !serve_stopped.swap(true, Ordering::Relaxed) {
+                outbox.deregister(&outbox_session);
                 log::error!(
                     "session_room: {serve_room} lost its host; file access and activity in that room have stopped until the session is restarted"
                 );
@@ -1653,6 +1649,9 @@ impl SessionRoomRegistry {
         let Some(room) = removed else {
             return;
         };
+        if let Some(outbox) = self.agents_outbox.get() {
+            outbox.deregister(codebase_session_id);
+        }
         log::info!(
             "session_room: closed {} with its session",
             session_room_name(codebase_session_id)
