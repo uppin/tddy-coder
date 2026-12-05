@@ -33,7 +33,11 @@ the QEMU guest path, neither of which runs a command on a session's target).
   and prints the command's status last, right after `marker`). The port opens no PTY of its own;
   `tddy-agent-launch` hands `ReportedLast` to the PTY as `tddy_pty::ExitCodeInOutput`.
 - **`RemoteShellError`** — `Unreachable`, `TimedOut`, `Exited`, `Spawn`: which of four things
-  happened, each carrying the address it happened on. `TimedOut { address, after, command }` names
+  happened, each carrying the address it happened on. `Unreachable` carries a `kind`
+  (`UnreachableKind`: `WorkspaceStopped`, `AuthExpired`, `VersionMismatch`, `Transport`)
+  classified from the transport's words by `classify_coder_failure`; every kind but `Transport`
+  is terminal — retrying soon cannot help. The ssh transport reports `Transport` for every
+  failure. `TimedOut { address, after, command }` names
   the caller's command (its `command_head`), so the error says what hung:
   `` <address>: `<command>` gave no answer within <after>; the command was stopped ``.
 

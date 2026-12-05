@@ -6,6 +6,7 @@
 
 mod one_shot;
 mod remote_group;
+pub(crate) mod unreachable;
 
 use std::ffi::OsString;
 use std::fmt;
@@ -376,13 +377,15 @@ impl CoderShell {
             });
         }
         let detail = String::from_utf8_lossy(&stderr).trim().to_string();
+        let detail = if detail.is_empty() {
+            String::from_utf8_lossy(&stdout).trim().to_string()
+        } else {
+            detail
+        };
         Err(RemoteShellError::Unreachable {
+            kind: unreachable::classify_coder_failure(&detail),
             address: self.address(),
-            detail: if detail.is_empty() {
-                String::from_utf8_lossy(&stdout).trim().to_string()
-            } else {
-                detail
-            },
+            detail,
         })
     }
 }
@@ -630,10 +633,11 @@ mod tests {
         // When the finished command's output is read
         let output = shell.output_of(1, b"workspace must be started\n".to_vec(), Vec::new());
 
-        // Then the workspace is unreachable, with what the CLI said
+        // Then the workspace is unreachable because it is stopped, with what the CLI said
         assert_eq!(
             output,
             Err(RemoteShellError::Unreachable {
+                kind: crate::UnreachableKind::WorkspaceStopped,
                 address: ShellAddress::new("coder", "ada/devbox"),
                 detail: "workspace must be started".to_string(),
             })
