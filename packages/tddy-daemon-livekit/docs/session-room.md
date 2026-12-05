@@ -26,7 +26,8 @@ lower layer knows about LiveKit.
 | **`snapshot_worktree`** / **`snapshot_worktree_within`** | Measure a local checkout; the `_within` form bounds the whole sequence of git commands by one deadline, not each command separately. Re-exported from `tddy_worktree_service::worktree_measurement`, where they live beside the deadline-bounded `git_output` / `git_stdout` this module's WIP-ref writers also run through; `GetWorktreeSnapshot` (`tddy-agent-launch`) measures with the same function. |
 | **`activity_between`** | Two snapshots plus a starting `seq` → the events that announce the difference. Pure. |
 | **`room_metadata_json`** | The room's metadata document, `changed_paths` capped at **`MAX_METADATA_CHANGED_PATHS`** (200) with `changed_paths_truncated` when it is. |
-| **`WorktreeSource`** | One measurement, however obtained. Implemented by `LocalCheckout` and **`RemoteCheckout`**. |
+| **`WorktreeSource`** | One measurement, however obtained. Implemented by `LocalCheckout` (in `session_room::checkout_measurement`, with `Measurement` and `MeasuredWorktree`) and **`RemoteCheckout`**. |
+| **`probe_checkout`** / **`CheckoutProbe`** (`checkout_probe.rs`) | What a checkout's `.git` says about it, read without a subprocess: `Repository`, `NoGitDir`, or `MissingGitDir` (a `.git` file naming a gitdir that does not exist — a pruned worktree). |
 | **`RemoteSnapshotSource`**, **`SessionTokenMinter`** | One `GetWorktreeSnapshot` call, and the per-poll credential it carries. Re-exported from `tddy_daemon_extensions::split_rooms`; session-split supplies the implementations. |
 | **`RemoteCheckout`** | A `WorktreeSource` that measures by asking the codebase daemon. |
 | **`LiveKitSplitRooms`** (`split_rooms.rs`) | The plugin's `SplitRoomHosting`: `host_remote_worktree` opens the split session's room in this registry, measured by a `RemoteCheckout` (no LiveKit credentials → no room, `Ok`); `agent_join` takes the common room's URL and mints through the `RoomTokenMinter`, refusing with `FailedPrecondition` when the common room cannot be resolved. `tests/split_rooms.rs` verifies the join with LiveKit's own verifier and checks no field carries the API secret. |
@@ -54,6 +55,13 @@ Worktrees screen reads — so a room and that screen can never quote different t
 
 A checkout git cannot read snapshots as empty rather than failing: this feeds a periodic poll whose
 only recourse is the next tick.
+
+A local checkout is probed before any git runs (`probe_checkout`): with no `.git`, or a `.git`
+file naming a gitdir that does not exist, `LocalCheckout` measures `Measurement::NotARepository`
+with the reason instead of shelling out. The room opens with an empty snapshot; its poll logs the
+reason once, stops measuring, and keeps tailing the session's activity log, and seeding the
+uncommitted state is not retried. A directory that does not exist at all measures `Gone` and stops
+the poll.
 
 `RemoteCheckout` returns `Measurement::Unavailable` when the peer cannot be reached, never an empty
 snapshot. An empty `head_commit` differs from the previous one, so reporting it would broadcast a

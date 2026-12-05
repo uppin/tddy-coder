@@ -8,6 +8,8 @@
 //! disk, so the room's lifecycle at the bottom of this file is built on a layer that is already
 //! pinned without it.
 
+pub(crate) mod checkout_measurement;
+
 use std::collections::{BTreeMap, BTreeSet, HashMap, VecDeque};
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
@@ -1315,6 +1317,16 @@ impl SessionRoomRegistry {
                     hosting.worktree_root,
                 ))))
             }
+            Measurement::NotARepository { reason } => {
+                log::info!(
+                    "session_room: opening {room_name} for worktree {:?} with an empty snapshot: {reason}",
+                    hosting.worktree_root,
+                );
+                MeasuredWorktree {
+                    snapshot: WorktreeSnapshot::default(),
+                    attachments: attachment_basenames(hosting.session_dir),
+                }
+            }
         };
 
         let metadata = create_room(&credentials, &room_name, &measured)
@@ -1499,6 +1511,8 @@ impl SessionRoomRegistry {
                 room_name: room_name.to_string(),
                 session_id: hosting.codebase_session_id.to_string(),
                 worktree_root: hosting.worktree_root.map(Path::to_path_buf),
+                not_a_repository: false,
+                seed_unavailable: false,
                 git_timeout: hosting.config.session_room_git_timeout(),
                 source,
                 metadata,
@@ -1818,35 +1832,7 @@ impl LiveKitCredentials {
     }
 }
 
-/// One measurement of the hosted checkout, and what the session shares alongside it.
-pub struct MeasuredWorktree {
-    pub snapshot: WorktreeSnapshot,
-    pub attachments: Vec<String>,
-}
-
-/// What one attempt to measure the checkout produced.
-pub enum Measurement {
-    Taken(MeasuredWorktree),
-    /// Nothing was measured this time, and the next tick should simply try again — the source's
-    /// own problem (a repository that did not answer, a host that could not be reached), not the
-    /// checkout's.
-    Unavailable,
-    /// The checkout is gone. Distinct from `Unavailable` because there is nothing to come back to:
-    /// a missing checkout answers every git question with silence, which read as a measurement
-    /// would look like "HEAD moved to the empty sha" and announce a commit that never happened.
-    Gone,
-}
-
-/// Where a room's picture of its checkout comes from.
-///
-/// A trait rather than a call to git, because the daemon hosting a room and the host holding the
-/// checkout need not be the same machine: the only source today measures a local checkout, and a
-/// remote one — asking the daemon that holds the worktree over RPC — is the shape this exists for.
-/// The poll loop below is written against this and knows nothing about git.
-#[async_trait::async_trait]
-pub trait WorktreeSource: Send + Sync {
-    async fn measure(&self) -> Measurement;
-}
+pub use crate::session_room::checkout_measurement::{Measurement, WorktreeSource};
 
 /// A checkout on another daemon, measured by asking it.
 ///
@@ -1870,6 +1856,8 @@ pub struct RemoteCheckout {
     session_dir: PathBuf,
 }
 
+use crate::session_room::checkout_measurement::checkout_is_repository;
+use crate::session_room::checkout_measurement::MeasuredWorktree;
 pub use tddy_daemon_extensions::split_rooms::{RemoteSnapshotSource, SessionTokenMinter};
 
 impl RemoteCheckout {
@@ -1927,55 +1915,8 @@ impl WorktreeSource for RemoteCheckout {
     }
 }
 
-/// A checkout on this host's filesystem, measured by shelling out to git.
-struct LocalCheckout {
-    worktree_root: PathBuf,
-    session_dir: PathBuf,
-    git_timeout: Duration,
-}
-
-#[async_trait::async_trait]
-impl WorktreeSource for LocalCheckout {
-    /// Measure the checkout without ever making the caller wait on git.
-    ///
-    /// The measurement runs on the blocking pool and bounds *itself* by `git_timeout`
-    /// ([`snapshot_worktree_within`]), killing any `git` that overruns. That is the difference
-    /// between "the waiter gave up" and "the work stopped": a repository that has stopped answering
-    /// (a stale index lock, a filesystem that went away) costs this worktree its freshness for a
-    /// tick and nothing else, rather than leaving a pool thread and up to four `git` children
-    /// behind on every poll until the process-wide blocking pool is full and every other blocking
-    /// caller — the spawn worker, worktree removal — is stuck behind it (PRD NFR2).
-    async fn measure(&self) -> Measurement {
-        if !self.worktree_root.is_dir() {
-            return Measurement::Gone;
-        }
-        let worktree_root = self.worktree_root.clone();
-        let session_dir = self.session_dir.clone();
-        let git_timeout = self.git_timeout;
-        match tokio::task::spawn_blocking(move || MeasuredWorktree {
-            snapshot: snapshot_worktree_within(&worktree_root, git_timeout),
-            attachments: attachment_basenames(&session_dir),
-        })
-        .await
-        {
-            Ok(measured) => Measurement::Taken(measured),
-            Err(join_error) => {
-                // A panic in the measuring task is a bug, not a slow repository.
-                warn!("session_room: measuring the checkout panicked: {join_error}");
-                Measurement::Unavailable
-            }
-        }
-    }
-}
-
-/// The basenames of what the session shares, so a joining agent discovers them from the room's
-/// metadata instead of asking for a listing it would first have to know to request.
-fn attachment_basenames(session_dir: &Path) -> Vec<String> {
-    tddy_workflow::list_session_attachments(session_dir)
-        .into_iter()
-        .map(|attachment| attachment.basename)
-        .collect()
-}
+use crate::session_room::checkout_measurement::attachment_basenames;
+pub use crate::session_room::checkout_measurement::LocalCheckout;
 
 // ---------------------------------------------------------------------------
 // Attributing the agent's calls to the tick that covers them
@@ -2156,6 +2097,12 @@ struct SessionRoomPoll {
     /// delta and no WIP ref, because both are made out of the objects of a repository this host
     /// does not have.
     worktree_root: Option<PathBuf>,
+    /// Set on the first `NotARepository` measurement: from then on the poll tails the activity log
+    /// only and never measures the checkout again, because there is nothing for git to measure.
+    not_a_repository: bool,
+    /// Set when seeding the opening uncommitted state gave up after a definite no-git-dir probe:
+    /// the checkout is not a repository, so no later tick retries the seed.
+    seed_unavailable: bool,
     /// The budget one tick's git work gets, the same `session_room.git_timeout_ms` the measurement
     /// spends.
     git_timeout: Duration,
@@ -2251,6 +2198,10 @@ impl SessionRoomPoll {
             // declared show up in the residual instead. Cutting first leaves those rows for the next
             // tick, whose measurement is later than the write they describe.
             let log = self.read_activity_log().await;
+            if self.not_a_repository {
+                self.broadcast_activity_without_checkout(log).await;
+                continue;
+            }
             let measured = match self.source.measure().await {
                 Measurement::Taken(measured) => measured,
                 // Costs the whole tick, the activity log included: a call attributed to a window
@@ -2258,6 +2209,15 @@ impl SessionRoomPoll {
                 // picks the rows up on the next tick anyway — nothing is lost by waiting for one
                 // that knows what the checkout looks like.
                 Measurement::Unavailable => continue,
+                Measurement::NotARepository { reason } => {
+                    log::info!(
+                        "session_room: {} stopped measuring its checkout: {reason}",
+                        self.room_name
+                    );
+                    self.not_a_repository = true;
+                    self.broadcast_activity_without_checkout(log).await;
+                    continue;
+                }
                 // A checkout that is gone is not a checkout that changed: a missing directory
                 // answers every git question with silence, which would read as "HEAD moved to the
                 // empty sha" and broadcast a commit event for a commit that never happened.
@@ -2271,41 +2231,49 @@ impl SessionRoomPoll {
                     return;
                 }
             };
-            // Read before the announcement, which consumes the measurement: an empty delta has to
-            // name the commit the checkout is standing on *now*, and `self.previous` is deliberately
-            // left behind when a metadata write fails.
-            let head_commit = measured.snapshot.head_commit.clone();
-
-            // Before the change check, because a *quiet* session never reaches it. The WIP ref is
-            // what a participant restores its own copy of the checkout from, and until this ran it
-            // did not exist: `announce` publishes it, and `announce` only runs when the checkout has
-            // moved. A client that attached to a session nobody is editing therefore had nothing to
-            // restore from and stayed at whatever it happened to check out — indefinitely.
-            if self.previous_wip_tree.is_empty() {
-                self.seed_uncommitted_state(&measured.snapshot).await;
-            }
-
-            // A tick that measured no change still tails the activity log — it just has nothing to
-            // announce, and leaves the metadata-failure count exactly where it was. A `Read`, a
-            // `Grep`, a `Bash` that printed something: none of them move the checkout, and every one
-            // of them is a call a participant in the room is entitled to hear about. Gating the log
-            // on the checkout would make "the agent did something that changed nothing"
-            // indistinguishable from silence.
-            let mut recorded_delta_seq = None;
-            if measured.snapshot != self.previous
-                || measured.attachments != self.previous_attachments
-            {
-                let announced = self.announce(measured, failed_metadata_writes).await;
-                recorded_delta_seq = announced.delta_seq;
-                if announced.metadata_written {
-                    failed_metadata_writes = 0;
-                } else {
-                    failed_metadata_writes = failed_metadata_writes.saturating_add(1);
-                }
-            }
-            self.broadcast_new_activity(log, recorded_delta_seq, &head_commit)
+            self.finish_measured_tick(&mut failed_metadata_writes, log, measured)
                 .await;
         }
+    }
+
+    async fn finish_measured_tick(
+        &mut self,
+        failed_metadata_writes: &mut u32,
+        log: Option<Vec<AgentActivityRecord>>,
+        measured: MeasuredWorktree,
+    ) {
+        // Read before the announcement, which consumes the measurement: an empty delta has to
+        // name the commit the checkout is standing on *now*, and `self.previous` is deliberately
+        // left behind when a metadata write fails.
+        let head_commit = measured.snapshot.head_commit.clone();
+
+        // Before the change check, because a *quiet* session never reaches it. The WIP ref is
+        // what a participant restores its own copy of the checkout from, and until this ran it
+        // did not exist: `announce` publishes it, and `announce` only runs when the checkout has
+        // moved. A client that attached to a session nobody is editing therefore had nothing to
+        // restore from and stayed at whatever it happened to check out — indefinitely.
+        if self.previous_wip_tree.is_empty() && !self.seed_unavailable {
+            self.seed_uncommitted_state(&measured.snapshot).await;
+        }
+
+        // A tick that measured no change still tails the activity log — it just has nothing to
+        // announce, and leaves the metadata-failure count exactly where it was. A `Read`, a
+        // `Grep`, a `Bash` that printed something: none of them move the checkout, and every one
+        // of them is a call a participant in the room is entitled to hear about. Gating the log
+        // on the checkout would make "the agent did something that changed nothing"
+        // indistinguishable from silence.
+        let mut recorded_delta_seq = None;
+        if measured.snapshot != self.previous || measured.attachments != self.previous_attachments {
+            let announced = self.announce(measured, *failed_metadata_writes).await;
+            recorded_delta_seq = announced.delta_seq;
+            if announced.metadata_written {
+                *failed_metadata_writes = 0;
+            } else {
+                *failed_metadata_writes = failed_metadata_writes.saturating_add(1);
+            }
+        }
+        self.broadcast_new_activity(log, recorded_delta_seq, &head_commit)
+            .await;
     }
 
     /// Publish one change: **metadata first, then the events**.
@@ -2419,14 +2387,19 @@ impl SessionRoomPoll {
             // Split placement: the files are on the codebase daemon, and so is the ref.
             return;
         };
+        if !checkout_is_repository(&worktree_root) {
+            self.seed_unavailable = true;
+            return;
+        }
         let session_id = self.session_id.clone();
         let room_name = self.room_name.clone();
         let git_timeout = self.git_timeout;
         let head_commit = measured.head_commit.clone();
         let wip_ref_released = Arc::clone(&self.wip_ref_released);
+        let staged_root = worktree_root.clone();
 
         let staged = tokio::task::spawn_blocking(move || {
-            let wip_tree = write_wip_tree_within(&worktree_root, git_timeout);
+            let wip_tree = write_wip_tree_within(&staged_root, git_timeout);
             if wip_tree.is_empty() {
                 return String::new();
             }
@@ -2436,7 +2409,7 @@ impl SessionRoomPoll {
                 return String::new();
             }
             if let Err(reason) =
-                publish_wip_ref(&worktree_root, &session_id, &head_commit, &wip_tree)
+                publish_wip_ref(&staged_root, &session_id, &head_commit, &wip_tree)
             {
                 warn!(
                     "session_room: {room_name} could not publish its opening uncommitted state: {reason}"
@@ -2449,7 +2422,11 @@ impl SessionRoomPoll {
 
         match staged {
             Ok(wip_tree) if !wip_tree.is_empty() => self.previous_wip_tree = wip_tree,
-            Ok(_) => {}
+            Ok(_) => {
+                if !checkout_is_repository(&worktree_root) {
+                    self.seed_unavailable = true;
+                }
+            }
             Err(join_error) => warn!(
                 "session_room: {} could not take its opening uncommitted state: {join_error}",
                 self.room_name
@@ -2571,6 +2548,10 @@ impl SessionRoomPoll {
         }
     }
 
+    async fn broadcast_activity_without_checkout(&mut self, log: Option<Vec<AgentActivityRecord>>) {
+        self.broadcast_new_activity(log, None, "").await;
+    }
+
     async fn broadcast_new_activity(
         &mut self,
         log: Option<Vec<AgentActivityRecord>>,
@@ -2631,7 +2612,7 @@ impl SessionRoomPoll {
         recorded_delta_seq: Option<u64>,
         head_commit: &str,
     ) -> TickAttributionTarget {
-        if self.worktree_root.is_none() {
+        if self.worktree_root.is_none() || self.not_a_repository {
             return TickAttributionTarget::NoCheckout;
         }
         match recorded_delta_seq {
