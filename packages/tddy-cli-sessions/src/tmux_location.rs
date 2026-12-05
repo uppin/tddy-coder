@@ -15,11 +15,30 @@ use crate::tmux::{kill_tmux_session, tmux_attach_argv, tmux_binary, tmux_session
 
 /// Why a location cannot be asked: never read as "gone".
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct TmuxUnreachable(pub String);
+pub struct TmuxUnreachable {
+    pub reason: String,
+    pub terminal: bool,
+}
+
+impl TmuxUnreachable {
+    pub fn new(reason: String) -> Self {
+        Self {
+            reason,
+            terminal: false,
+        }
+    }
+
+    pub fn terminal(reason: String) -> Self {
+        Self {
+            reason,
+            terminal: true,
+        }
+    }
+}
 
 impl std::fmt::Display for TmuxUnreachable {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(&self.0)
+        f.write_str(&self.reason)
     }
 }
 
@@ -81,8 +100,10 @@ impl TmuxLocation for HostTmux {
         let (user, name) = (self.os_user.clone(), name.to_string());
         tokio::task::spawn_blocking(move || tmux_session_lives(&user, &name))
             .await
-            .map_err(|error| TmuxUnreachable(format!("the tmux probe did not finish: {error}")))?
-            .map_err(|error| TmuxUnreachable(error.to_string()))
+            .map_err(|error| {
+                TmuxUnreachable::new(format!("the tmux probe did not finish: {error}"))
+            })?
+            .map_err(|error| TmuxUnreachable::new(error.to_string()))
     }
 
     async fn attach_client(&self, name: &str) -> Result<TmuxClient, TmuxUnreachable> {
@@ -98,8 +119,10 @@ impl TmuxLocation for HostTmux {
         let (user, name) = (self.os_user.clone(), name.to_string());
         tokio::task::spawn_blocking(move || kill_tmux_session(&user, &name))
             .await
-            .map_err(|error| TmuxUnreachable(format!("the tmux kill did not finish: {error}")))?
-            .map_err(|error| TmuxUnreachable(error.to_string()))
+            .map_err(|error| {
+                TmuxUnreachable::new(format!("the tmux kill did not finish: {error}"))
+            })?
+            .map_err(|error| TmuxUnreachable::new(error.to_string()))
     }
 }
 
@@ -171,7 +194,7 @@ impl TmuxLocation for FakeTmuxLocation {
         let mut state = self.state.lock().unwrap();
         state.probes.push(tokio::time::Instant::now());
         if !state.reachable {
-            return Err(TmuxUnreachable(self.unreachable_reason().to_string()));
+            return Err(TmuxUnreachable::new(self.unreachable_reason().to_string()));
         }
         Ok(state.alive.contains(name))
     }
@@ -179,7 +202,7 @@ impl TmuxLocation for FakeTmuxLocation {
     async fn attach_client(&self, name: &str) -> Result<TmuxClient, TmuxUnreachable> {
         let state = self.state.lock().unwrap();
         if !state.reachable {
-            return Err(TmuxUnreachable(self.unreachable_reason().to_string()));
+            return Err(TmuxUnreachable::new(self.unreachable_reason().to_string()));
         }
         let _ = name;
         Ok(TmuxClient {
@@ -197,7 +220,7 @@ impl TmuxLocation for FakeTmuxLocation {
     async fn kill(&self, name: &str) -> Result<(), TmuxUnreachable> {
         let mut state = self.state.lock().unwrap();
         if !state.reachable {
-            return Err(TmuxUnreachable(self.unreachable_reason().to_string()));
+            return Err(TmuxUnreachable::new(self.unreachable_reason().to_string()));
         }
         state.kills.push(name.to_string());
         state.alive.remove(name);
@@ -258,8 +281,11 @@ impl WatchBackoff {
     /// an expired session, a mismatched CLI: the next probe waits the full cap, and the grace runs
     /// on as for any other unreachable probe.
     pub fn on_terminal_unreachable(&mut self) {
-        // TODO(coder-kinds): implement — jump `next` to `cap`.
-        self.on_unreachable();
+        self.unreachable_for += self.next;
+        if self.unreachable_for >= self.grace {
+            self.grace_expired = true;
+        }
+        self.next = self.cap;
     }
 
     pub fn grace_expired(&self) -> bool {

@@ -9,10 +9,19 @@ use crate::UnreachableKind;
 /// Classify what the `coder` CLI printed when it exited without running the command.
 #[must_use]
 pub fn classify_coder_failure(cli_output: &str) -> UnreachableKind {
-    // TODO(coder-kinds): implement — "workspace must be started" / "is stopped" → WorkspaceStopped;
-    // an expired or missing session → AuthExpired; "version mismatch" → VersionMismatch.
-    let _ = cli_output;
-    UnreachableKind::Transport
+    let lower = cli_output.to_lowercase();
+    if lower.contains("must be started") || lower.contains("is stopped") {
+        UnreachableKind::WorkspaceStopped
+    } else if lower.contains("session has expired")
+        || lower.contains("signed out")
+        || lower.contains("coder login")
+    {
+        UnreachableKind::AuthExpired
+    } else if lower.contains("version mismatch") {
+        UnreachableKind::VersionMismatch
+    } else {
+        UnreachableKind::Transport
+    }
 }
 
 #[cfg(test)]

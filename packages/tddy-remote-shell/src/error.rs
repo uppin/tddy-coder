@@ -24,8 +24,7 @@ impl UnreachableKind {
     /// Whether retrying soon cannot help: every kind but [`Self::Transport`].
     #[must_use]
     pub fn is_terminal(self) -> bool {
-        // TODO(coder-kinds): implement
-        false
+        !matches!(self, Self::Transport)
     }
 
     /// The kind's name, for logs.

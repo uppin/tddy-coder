@@ -41,6 +41,9 @@ pub struct FollowPacing {
     base: Duration,
     max: Duration,
     limit: tddy_limits::LimitHandle,
+    backoff: tddy_limits::Backoff,
+    parked_on: Option<UnreachableKind>,
+    guard: Option<tddy_limits::InFlight>,
 }
 
 impl FollowPacing {
@@ -62,6 +65,9 @@ impl FollowPacing {
             base,
             max,
             limit: process_parked_limit(),
+            backoff: tddy_limits::Backoff::new(base * 2, max),
+            parked_on: None,
+            guard: None,
         }
     }
 
@@ -74,12 +80,39 @@ impl FollowPacing {
 
     /// The wait after `outcome`.
     pub fn after(&mut self, outcome: FollowOutcome) -> PacingStep {
-        // TODO(coder-kinds): implement — back off on Transport, park at PARK_CAP on a terminal kind
-        // (counted on the limit, logged once per transition), reset on Delivered/Quiet.
-        let _ = (outcome, self.max, &self.limit);
-        PacingStep {
-            delay: self.base,
-            log: None,
+        match outcome {
+            FollowOutcome::Delivered | FollowOutcome::Quiet => {
+                let was_parked = self.parked_on.is_some();
+                self.backoff.reset();
+                self.parked_on = None;
+                self.guard = None;
+                PacingStep {
+                    delay: self.base,
+                    log: was_parked.then(|| "target answers again".to_string()),
+                }
+            }
+            FollowOutcome::Unreachable(kind) if kind.is_terminal() => {
+                if self.parked_on == Some(kind) {
+                    PacingStep {
+                        delay: PARK_CAP,
+                        log: None,
+                    }
+                } else {
+                    self.parked_on = Some(kind);
+                    self.guard = Some(self.limit.enter());
+                    PacingStep {
+                        delay: PARK_CAP,
+                        log: Some(format!(
+                            "target {}: waiting {PARK_CAP:?} between probes",
+                            kind.as_str()
+                        )),
+                    }
+                }
+            }
+            FollowOutcome::Unreachable(_) => PacingStep {
+                delay: self.backoff.next_delay().unwrap_or(self.max),
+                log: None,
+            },
         }
     }
 }

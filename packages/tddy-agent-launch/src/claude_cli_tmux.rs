@@ -163,7 +163,7 @@ async fn reattach_target_main(
     match location.session_lives(&name).await {
         Ok(true) => {}
         Ok(false) => return Err(ReattachSkip::TmuxSessionGone),
-        Err(error) => return Err(ReattachSkip::TargetUnreachable(error.0)),
+        Err(error) => return Err(ReattachSkip::TargetUnreachable(error.reason)),
     }
     let kind = recorded_cli_agent(agents, meta.session_type.as_deref(), session_id)?;
     manager
