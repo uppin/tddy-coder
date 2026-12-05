@@ -156,7 +156,6 @@ impl DaemonMetrics {
     /// labels), read at scrape time.
     #[must_use]
     pub fn with_limits(mut self, limits: tddy_limits::LimitRegistry) -> Self {
-        // TODO(limits): implement — encode `limits.readings()` in `encode`.
         self.limits = Some(limits);
         self
     }
@@ -202,8 +201,77 @@ impl DaemonMetrics {
         self.open_fds.set(count_open_fds() as i64);
         let mut buffer = String::new();
         encode(&mut buffer, &self.registry).expect("encoding metrics to a string cannot fail");
+        if let Some(limits) = &self.limits {
+            buffer.push_str(&encode_limits(&limits.readings()));
+        }
         buffer
     }
+}
+
+fn limit_labels(reading: &tddy_limits::LimitReading) -> Vec<(String, String)> {
+    let mut labels = vec![
+        ("limit".to_string(), reading.name.clone()),
+        ("kind".to_string(), reading.kind.as_str().to_string()),
+    ];
+    labels.extend(reading.labels.iter().cloned());
+    labels
+}
+
+fn gauge_value(value: u64) -> i64 {
+    i64::try_from(value).unwrap_or(i64::MAX)
+}
+
+fn encode_limits(readings: &[tddy_limits::LimitReading]) -> String {
+    let mut registry = Registry::default();
+    let capacity = Family::<Vec<(String, String)>, Gauge>::default();
+    let depth = Family::<Vec<(String, String)>, Gauge>::default();
+    let high_water = Family::<Vec<(String, String)>, Gauge>::default();
+    let rejected = Family::<Vec<(String, String)>, Gauge>::default();
+    let dropped = Family::<Vec<(String, String)>, Gauge>::default();
+    registry.register(
+        "tddy_limit_capacity",
+        "Capacity of a registered limit, when it has one.",
+        capacity.clone(),
+    );
+    registry.register(
+        "tddy_limit_depth",
+        "Current depth of a registered limit.",
+        depth.clone(),
+    );
+    registry.register(
+        "tddy_limit_high_water",
+        "Deepest depth seen for a registered limit.",
+        high_water.clone(),
+    );
+    registry.register(
+        "tddy_limit_rejected_total",
+        "Work rejected because a registered limit was full.",
+        rejected.clone(),
+    );
+    registry.register(
+        "tddy_limit_dropped_total",
+        "Accepted work later dropped for a registered limit.",
+        dropped.clone(),
+    );
+    for reading in readings {
+        let labels = limit_labels(reading);
+        if let Some(value) = reading.capacity {
+            capacity.get_or_create(&labels).set(gauge_value(value));
+        }
+        depth.get_or_create(&labels).set(gauge_value(reading.depth));
+        high_water
+            .get_or_create(&labels)
+            .set(gauge_value(reading.high_water));
+        rejected
+            .get_or_create(&labels)
+            .set(gauge_value(reading.rejected_total));
+        dropped
+            .get_or_create(&labels)
+            .set(gauge_value(reading.dropped_total));
+    }
+    let mut buffer = String::new();
+    encode(&mut buffer, &registry).expect("encoding limit metrics to a string cannot fail");
+    buffer
 }
 
 #[cfg(unix)]

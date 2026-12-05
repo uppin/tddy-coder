@@ -11,6 +11,7 @@ pub struct Backoff {
     factor: u32,
     budget: Option<u32>,
     attempts: u32,
+    next: Duration,
 }
 
 impl Backoff {
@@ -23,6 +24,7 @@ impl Backoff {
             factor: 2,
             budget: None,
             attempts: 0,
+            next: initial,
         }
     }
 
@@ -41,13 +43,21 @@ impl Backoff {
 
     /// The delay before the next retry, or `None` when the budget is spent.
     pub fn next_delay(&mut self) -> Option<Duration> {
-        // TODO(limits): implement
-        Some(self.initial)
+        if let Some(budget) = self.budget {
+            if self.attempts >= budget {
+                return None;
+            }
+        }
+        let delay = self.next;
+        self.next = self.next.saturating_mul(self.factor).min(self.max);
+        self.attempts += 1;
+        Some(delay)
     }
 
     /// Start again from `initial` (call after a success).
     pub fn reset(&mut self) {
-        // TODO(limits): implement
+        self.attempts = 0;
+        self.next = self.initial;
     }
 
     /// How many delays have been handed out since the last reset.

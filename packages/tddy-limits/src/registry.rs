@@ -1,6 +1,7 @@
 //! The limit registry, its handles and readings.
 
-use std::sync::{Arc, Mutex, OnceLock};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
 /// What kind of bounded resource a limit describes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -84,6 +85,35 @@ pub struct LimitReading {
 #[derive(Debug)]
 struct LimitState {
     spec: LimitSpec,
+    depth: AtomicU64,
+    high_water: AtomicU64,
+    rejected: AtomicU64,
+    dropped: AtomicU64,
+}
+
+impl LimitState {
+    fn new(spec: LimitSpec) -> Self {
+        Self {
+            spec,
+            depth: AtomicU64::new(0),
+            high_water: AtomicU64::new(0),
+            rejected: AtomicU64::new(0),
+            dropped: AtomicU64::new(0),
+        }
+    }
+
+    fn reading(&self) -> LimitReading {
+        LimitReading {
+            name: self.spec.name.clone(),
+            kind: self.spec.kind,
+            labels: self.spec.labels.clone(),
+            capacity: self.spec.capacity,
+            depth: self.depth.load(Ordering::Relaxed),
+            high_water: self.high_water.load(Ordering::Relaxed),
+            rejected_total: self.rejected.load(Ordering::Relaxed),
+            dropped_total: self.dropped.load(Ordering::Relaxed),
+        }
+    }
 }
 
 /// A set of registered limits.
@@ -109,18 +139,26 @@ impl LimitRegistry {
     /// Register `spec`; the limit is reported until the last clone of the handle is dropped.
     #[must_use]
     pub fn register(&self, spec: LimitSpec) -> LimitHandle {
-        // TODO(limits): implement — record the limit so `readings` reports it.
-        LimitHandle {
-            state: Arc::new(LimitState { spec }),
-        }
+        let state = Arc::new(LimitState::new(spec));
+        self.limits
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .push(Arc::downgrade(&state));
+        LimitHandle { state }
     }
 
     /// Every live limit's current reading.
     #[must_use]
     pub fn readings(&self) -> Vec<LimitReading> {
-        // TODO(limits): implement
-        let _ = &self.limits;
-        Vec::new()
+        let mut limits = self.limits.lock().unwrap_or_else(PoisonError::into_inner);
+        limits.retain(|weak| weak.strong_count() > 0);
+        let mut readings: Vec<LimitReading> = limits
+            .iter()
+            .filter_map(|weak| weak.upgrade())
+            .map(|state| state.reading())
+            .collect();
+        readings.sort_by(|a, b| a.name.cmp(&b.name).then_with(|| a.labels.cmp(&b.labels)));
+        readings
     }
 }
 
@@ -133,14 +171,15 @@ pub struct LimitHandle {
 impl LimitHandle {
     /// Set the depth outright (for resources that know their size, e.g. a map's length).
     pub fn set_depth(&self, depth: u64) {
-        // TODO(limits): implement
-        let _ = depth;
+        self.state.depth.store(depth, Ordering::Relaxed);
+        self.state.high_water.fetch_max(depth, Ordering::Relaxed);
     }
 
     /// Count one unit of work in; the depth drops again when the guard is dropped.
     #[must_use]
     pub fn enter(&self) -> InFlight {
-        // TODO(limits): implement
+        let depth = self.state.depth.fetch_add(1, Ordering::Relaxed) + 1;
+        self.state.high_water.fetch_max(depth, Ordering::Relaxed);
         InFlight {
             state: Arc::clone(&self.state),
         }
@@ -148,29 +187,18 @@ impl LimitHandle {
 
     /// Count one piece of work refused because the limit was full.
     pub fn record_rejected(&self) {
-        // TODO(limits): implement
+        self.state.rejected.fetch_add(1, Ordering::Relaxed);
     }
 
     /// Count one piece of accepted work later discarded.
     pub fn record_dropped(&self) {
-        // TODO(limits): implement
+        self.state.dropped.fetch_add(1, Ordering::Relaxed);
     }
 
     /// This limit's current values.
     #[must_use]
     pub fn reading(&self) -> LimitReading {
-        // TODO(limits): implement — read the live counters.
-        let spec = &self.state.spec;
-        LimitReading {
-            name: spec.name.clone(),
-            kind: spec.kind,
-            labels: spec.labels.clone(),
-            capacity: spec.capacity,
-            depth: 0,
-            high_water: 0,
-            rejected_total: 0,
-            dropped_total: 0,
-        }
+        self.state.reading()
     }
 }
 
@@ -182,7 +210,11 @@ pub struct InFlight {
 
 impl Drop for InFlight {
     fn drop(&mut self) {
-        // TODO(limits): implement — lower the depth.
-        let _ = &self.state;
+        let _ = self
+            .state
+            .depth
+            .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |depth| {
+                depth.checked_sub(1)
+            });
     }
 }
