@@ -156,6 +156,23 @@ handle removes it from the exposition. The QueryBranch blocking lane registers
 `work_queue.query_branch_lane` (`Pool`, capacity 4): permits in use as depth, each refusal as a
 rejection.
 
+## Resource history (`metrics_store:`)
+
+```yaml
+metrics_store:
+  enabled: true            # default; false records nothing
+  sample_interval_secs: 60 # default; at least 10
+  retention_days: 7        # default; at least 1
+```
+
+Independent of `metrics:`: every daemon, Tddy Desktop's embedded one included, samples itself
+into one SQLite file per UTC day under `<tddy data dir>/metrics/` (`YYYY-MM-DD.sqlite`) unless
+turned off. Each tick records the process (resident memory, open descriptors, threads, CPU
+time), task counts by state, the data directory's filesystem and the metrics directory's own
+size, and every registered limit. Day files older than the retention are deleted whole. An
+interval below 10 s or a retention of 0 refuses to load, naming the field. Like `metrics:`, the
+section applies at startup only.
+
 ## Runtime reconfiguration
 
 Only the LiveKit block applies live. A supervisor owns the running common-room connection and, when

@@ -12923,11 +12923,13 @@ dependencies = [
  "tddy-github",
  "tddy-host-service",
  "tddy-index-daemon",
+ "tddy-limits",
  "tddy-livekit",
  "tddy-livekit-testkit",
  "tddy-lsp",
  "tddy-lsp-executor",
  "tddy-metrics",
+ "tddy-metrics-store",
  "tddy-model-registry",
  "tddy-projects",
  "tddy-room-testkit",
@@ -13740,8 +13742,24 @@ name = "tddy-metrics"
 version = "0.1.0"
 dependencies = [
  "axum 0.8.9",
+ "libc",
  "prometheus-client",
  "tddy-limits",
+ "tokio",
+]
+
+[[package]]
+name = "tddy-metrics-store"
+version = "0.1.0"
+dependencies = [
+ "log",
+ "rusqlite",
+ "serde_json",
+ "sysinfo",
+ "tddy-fs",
+ "tddy-limits",
+ "tddy-metrics",
+ "tempfile",
  "tokio",
 ]
 

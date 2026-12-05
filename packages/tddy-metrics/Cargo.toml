@@ -8,6 +8,7 @@ description = "The daemon's Prometheus metrics: a per-instance registry and the 
 # The official Prometheus Rust client (OpenMetrics text encoding, typed families, no global
 # registry) — approved as a new external dependency for #fs-port 2/13 on 2026-11-26.
 prometheus-client = "0.23"
+libc = "0.2"
 tddy-limits = { path = "../tddy-limits" }
 axum = "0.8"
 tokio = { version = "1", features = ["rt", "net", "sync"] }

@@ -62,6 +62,9 @@ pub struct RuntimeTasks {
     /// `#keyring` 6/9's peer-join watch, when a common room and an open-vault population exist to
     /// sync over. See `credential_sync::run_publish_watch`.
     pub(super) credential_sync_publish_watch: Option<CredentialSyncPublishWatch>,
+    /// The resource-history sampler (`metrics_store:`), with its sample interval. Started here
+    /// like every other background loop, so `abort_all` stops it with the rest.
+    pub(super) metrics_sampler: Option<(tddy_metrics_store::MetricsSampler, Duration)>,
 }
 
 /// What `#keyring` 6/9's peer-join watch needs to run, assembled in [`build`] and started by
@@ -272,6 +275,10 @@ impl RuntimeTasks {
         handles.extend(
             self.credential_sync_publish_watch
                 .map(spawn_credential_sync_publish_watch),
+        );
+        handles.extend(
+            self.metrics_sampler
+                .map(|(sampler, interval)| tokio::spawn(sampler.run(interval))),
         );
         handles.extend(spawn_telegram(
             self.telegram_identity_check,
