@@ -267,6 +267,27 @@ answers `UNAVAILABLE` and `Rejected` answers `PERMISSION_DENIED`. The daemon wir
 provider and the shared `TaskRegistry` through `wire_coder`
 (`tddy-daemon/src/coder_credential_source.rs`).
 
+## Hosts roster — `ListHostRoster`, `WatchHostRoster`, `AddRosterHost`, `RemoveRosterHost`, `GetHostDisk`
+
+Every session keeps a **hosts roster** (`tddy-host-roster`): automatic entries (its own
+host, its children's hosts, its work items' sessions' hosts) computed live, manual
+entries and removed ids persisted in `host-roster.yaml` in the session dir. Each entry
+carries live state: reachability with its reason, the lifecycle state above, the running
+lifecycle task, and free disk. This crate owns only the serving half: the
+`HostRosterPort` (`src/host_roster_port.rs`) in proto types, defined here because the
+roster crate depends on this one for the lifecycle types — the service holds the roster
+without a crate cycle. `NoHostRoster` refuses every call `FAILED_PRECONDITION` until the
+daemon wires the roster with `with_host_roster`.
+
+The four roster RPCs route to the daemon holding the session (`daemon_instance_id`)
+before the caller is authenticated, then serve through the port with the caller's
+subject and OS user; only the session's owner may change its roster. `WatchHostRoster`
+sends the current roster, then the whole roster on every change. `GetHostDisk` routes
+to the daemon it names and answers that daemon's own free disk, measured from its data
+dir's filesystem with `tddy-worktree-service`'s `df -Pk` reader. Roster errors answer
+`NOT_FOUND` (unknown host, no such session), `PERMISSION_DENIED` (not the owner) and
+`INTERNAL`, with the reason in the message.
+
 ## `PeerRouting` — which daemon serves an addressed request
 
 `PeerRouting::new(config, eligible, Option<CommonRoom>)` holds this daemon's routing identity, the
