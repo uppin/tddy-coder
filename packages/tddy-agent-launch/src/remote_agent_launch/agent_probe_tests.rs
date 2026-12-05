@@ -88,6 +88,7 @@ async fn a_probe_of_a_target_its_transport_cannot_reach_fails_with_the_transport
     assert_eq!(
         probed,
         Err(RemoteLaunchError::Shell(RemoteShellError::Unreachable {
+            kind: tddy_remote_shell::UnreachableKind::Transport,
             address: ShellAddress::new(InMemoryShell::TRANSPORT, "buildbox"),
             detail: "Could not resolve hostname buildbox".to_string(),
         }))

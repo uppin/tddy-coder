@@ -26,6 +26,7 @@ fn buildbox() -> ShellAddress {
 fn a_target_its_transport_cannot_reach_is_unavailable_in_the_transports_words() {
     // Given
     let error = RemoteLaunchError::Shell(RemoteShellError::Unreachable {
+        kind: tddy_remote_shell::UnreachableKind::Transport,
         address: buildbox(),
         detail: "Could not resolve hostname buildbox".to_string(),
     });
@@ -140,6 +141,7 @@ fn a_target_that_cannot_be_made_ready_stays_a_failed_precondition() {
 fn a_target_unreachable_while_it_is_made_ready_is_unavailable() {
     // Given the shell failed while pre-trusting the clone on the target
     let error = RemoteLaunchError::Trust(TargetTrustError::Shell(RemoteShellError::Unreachable {
+        kind: tddy_remote_shell::UnreachableKind::Transport,
         address: buildbox(),
         detail: "Connection refused".to_string(),
     }));

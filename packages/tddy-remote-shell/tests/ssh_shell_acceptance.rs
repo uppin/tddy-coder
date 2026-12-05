@@ -138,6 +138,7 @@ async fn an_unreachable_target_is_reported_as_unreachable_not_as_a_failed_comman
     assert_eq!(
         outcome,
         Err(RemoteShellError::Unreachable {
+            kind: tddy_remote_shell::UnreachableKind::Transport,
             address: ShellAddress::new("ssh", "buildbox"),
             detail: "ssh: Could not resolve hostname buildbox: nodename nor servname provided"
                 .to_string(),
