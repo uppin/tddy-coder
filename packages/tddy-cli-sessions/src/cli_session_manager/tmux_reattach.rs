@@ -180,7 +180,6 @@ impl DetachWatch {
                     }
                 }
                 Ok(false) => {
-                    last_logged_reason = None;
                     log::info!(
                         target: "tddy_daemon::claude_cli_session",
                         "the agent of detached session {session_id} ended (tmux session {session:?} is gone): cleaning up"

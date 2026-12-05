@@ -73,7 +73,7 @@ impl TmuxLocation for TargetTmux {
         let target = self.target()?;
         target_tmux_session_lives(target.shell.as_ref(), name)
             .await
-            .map_err(|error| tmux_unreachable(error))
+            .map_err(tmux_unreachable)
     }
 
     async fn attach_client(&self, name: &str) -> Result<TmuxClient, TmuxUnreachable> {
@@ -93,7 +93,7 @@ impl TmuxLocation for TargetTmux {
         let target = self.target()?;
         end_target_tmux_session_named(target.shell.as_ref(), name)
             .await
-            .map_err(|error| tmux_unreachable(error))
+            .map_err(tmux_unreachable)
     }
 }
 
