@@ -32,6 +32,9 @@ tddy-task = { path = "../tddy-task" }
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json"] }
 tokio-stream = "0.1"
 tddy-service = { path = "../tddy-service" }
+# `filesystem_space`: this daemon's own free disk for `GetHostDisk`, measured the same way the
+# roster measures every other host's.
+tddy-worktree-service = { path = "../tddy-worktree-service" }
 # The shared classification of ssh's askpass questions. `tddy-askpass` dev-depends back on this
 # crate to test the helper against the real endpoint; a cycle through a dev-dependency is allowed.
 tddy-askpass = { path = "../tddy-askpass" }

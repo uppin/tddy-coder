@@ -80,7 +80,7 @@ fn the_self_handle_that_only_the_god_object_needed_is_gone() {
 /// set exact.
 #[test]
 fn every_module_left_in_the_daemon_is_one_of_the_endpoint_set() {
-    const ENDPOINT: [&str; 40] = [
+    const ENDPOINT: [&str; 41] = [
         "main.rs",
         "lib.rs",
         "server.rs",
@@ -167,6 +167,13 @@ fn every_module_left_in_the_daemon_is_one_of_the_endpoint_set() {
         // `runtime.rs` and by the suites that stand a host up the way the daemon does, so the two
         // cannot wire the plugin differently.
         "livekit_host_ports.rs",
+        // `#host-roster` 4/10's roster wiring: `tddy-host-roster`'s ports (host directory,
+        // lifecycle resolver, remote shells, daemon disk) implemented over the daemon's
+        // registry, vaults, target shells and common room. Wiring by the same criterion —
+        // no RPC method, no session state, built only by `runtime/mount_host.rs`
+        // (`wire_host_roster`) — and it lives here because only the crate that holds those
+        // handles can join them.
+        "host_roster_wiring.rs",
         // `runtime.rs` as a directory (`#satellite` 16/16): its pieces, each wiring by the same
         // criterion as `runtime.rs` itself — no RPC method, no session state, built and called
         // only by `runtime::build` and the host that starts the `RuntimeTasks` it hands back.

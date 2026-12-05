@@ -1,0 +1,18 @@
+# tddy-host-roster
+
+A session's **hosts roster**: the hosts it works with, and what each is doing.
+
+- **Automatic entries** — the session's own host, the hosts of the sessions it spawned
+  (`orchestrator_session_id`) and of the sessions bound to its work items (an agent or codebase daemon,
+  or the SSH / Coder target a session runs on). Computed from the sessions dir every time; never stale.
+- **Manual entries** — hosts added by hand, kept in `host-roster.yaml` in the session's dir with the ids
+  of removed entries. Any entry can be removed; a removed automatic entry never comes back on its own.
+- **Live view** — per entry: reachability, the lifecycle state and scheduled shutdown
+  (`tddy-host-service::host_lifecycle`), the running start/stop task (`tddy-task`, by `host` label) and
+  free disk (local `df`, `GetHostDisk` of another daemon, or `df -Pk ~` over the host's remote shell).
+- **Poller** — 30 s per watched host, 5 s while a lifecycle task runs, immediately after a change.
+
+`RosterPort` implements `tddy_host_service::host_roster_port::HostRosterPort`, which `HostService`
+serves the roster RPCs through.
+
+Feature: [PRD-2026-12-04-host-roster-host-roster](../../docs/ft/daemon/1-WIP/PRD-2026-12-04-host-roster-host-roster.md)

@@ -1,0 +1,29 @@
+[package]
+name = "tddy-host-roster"
+version = "0.1.0"
+edition = "2021"
+description = "A session's hosts roster: its own, its children's and its work items' hosts plus manual ones, with live state and free disk"
+
+[dependencies]
+async-trait = "0.1"
+log = "0.4"
+serde = { version = "1", features = ["derive"] }
+serde_yaml = "0.9"
+tokio = { version = "1", features = ["rt", "sync", "time", "macros"] }
+# `tddy_core::*` re-exports tddy-changeset's session metadata, changeset and work-queue readers.
+tddy-core = { path = "../tddy-core" }
+tddy-fs = { path = "../tddy-fs" }
+tddy-host-service = { path = "../tddy-host-service" }
+tddy-remote-shell = { path = "../tddy-remote-shell" }
+tddy-rpc = { path = "../tddy-rpc" }
+tddy-service = { path = "../tddy-service" }
+tddy-task = { path = "../tddy-task" }
+# `filesystem_space`: `df -Pk` parsing and the low-free-space threshold, shared with the worktree UI.
+tddy-worktree-service = { path = "../tddy-worktree-service" }
+
+[dev-dependencies]
+tddy-fs = { path = "../tddy-fs", features = ["testing"] }
+tddy-remote-shell = { path = "../tddy-remote-shell", features = ["test-support"] }
+pretty_assertions = { workspace = true }
+tempfile = "3"
+tokio = { version = "1", features = ["rt", "rt-multi-thread", "sync", "time", "macros"] }

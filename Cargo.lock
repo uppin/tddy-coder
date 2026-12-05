@@ -12921,6 +12921,7 @@ dependencies = [
  "tddy-discovery",
  "tddy-fs",
  "tddy-github",
+ "tddy-host-roster",
  "tddy-host-service",
  "tddy-index-daemon",
  "tddy-limits",
@@ -12932,6 +12933,7 @@ dependencies = [
  "tddy-metrics-store",
  "tddy-model-registry",
  "tddy-projects",
+ "tddy-remote-shell",
  "tddy-room-testkit",
  "tddy-rpc",
  "tddy-sandbox",
@@ -13420,6 +13422,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "tddy-host-roster"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "log",
+ "pretty_assertions",
+ "serde",
+ "serde_yaml",
+ "tddy-core",
+ "tddy-fs",
+ "tddy-host-service",
+ "tddy-remote-shell",
+ "tddy-rpc",
+ "tddy-service",
+ "tddy-task",
+ "tddy-worktree-service",
+ "tempfile",
+ "tokio",
+]
+
+[[package]]
 name = "tddy-host-service"
 version = "0.1.0"
 dependencies = [
@@ -13454,6 +13477,7 @@ dependencies = [
  "tddy-service",
  "tddy-task",
  "tddy-testing-commons",
+ "tddy-worktree-service",
  "tempfile",
  "tokio",
  "tokio-stream",
