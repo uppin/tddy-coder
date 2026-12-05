@@ -24,6 +24,10 @@ use tddy_service::proto::host::{
     ListSshConfigHostsRequest, ListSshConfigHostsResponse, StreamHostPromptsRequest,
     StreamHostStatsRequest,
 };
+use tddy_service::proto::host::{
+    GetHostLifecycleRequest, GetHostLifecycleResponse, HostLifecycleOpRequest,
+    HostLifecycleOpResponse,
+};
 use tddy_task::IdleTimeoutTracker;
 
 use crate::coder_workspaces::{CoderCredentialSource, CoderWorkspaceSource};
@@ -114,6 +118,11 @@ pub struct HostServiceImpl {
     coder_accounts: Arc<dyn crate::coder_derived_hosts::CoderAccountSource>,
     host_cpu_interval: Duration,
     host_disk_interval: Duration,
+    /// Resolves a host id to its lifecycle, behind `GetHostLifecycle` / `StartHost` / `StopHost`.
+    /// `None` until the daemon wires one: every lifecycle call is then refused, saying so.
+    host_lifecycles: Option<Arc<dyn crate::host_lifecycle::HostLifecycleResolver>>,
+    /// The registry start/stop tasks are spawned into (the daemon's shared one).
+    task_registry: Option<tddy_task::TaskRegistry>,
 }
 
 mod peer_forwards;
@@ -269,6 +278,27 @@ impl HostService for HostServiceImpl {
     ) -> Result<Response<Self::StreamHostStatsStream>, Status> {
         self.stream_host_stats_impl(request).await
     }
+
+    async fn get_host_lifecycle(
+        &self,
+        request: Request<GetHostLifecycleRequest>,
+    ) -> Result<Response<GetHostLifecycleResponse>, Status> {
+        self.get_host_lifecycle_impl(request).await
+    }
+
+    async fn start_host(
+        &self,
+        request: Request<HostLifecycleOpRequest>,
+    ) -> Result<Response<HostLifecycleOpResponse>, Status> {
+        self.start_host_impl(request).await
+    }
+
+    async fn stop_host(
+        &self,
+        request: Request<HostLifecycleOpRequest>,
+    ) -> Result<Response<HostLifecycleOpResponse>, Status> {
+        self.stop_host_impl(request).await
+    }
 }
 
 mod stats_stream;
@@ -285,4 +315,6 @@ mod derived_hosts;
 
 mod coder_derived_hosts;
 mod derived_host_resolution;
+
+mod host_lifecycle;
 pub use derived_host_resolution::{DerivedHostResolutionError, ResolvedDerivedHost};
