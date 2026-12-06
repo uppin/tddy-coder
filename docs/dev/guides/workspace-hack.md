@@ -61,16 +61,23 @@ bindings. Unified, every member would compile them, tiny shims like `tddy-askpas
 is the heavy-dependency spread this workspace splits crates to avoid. They sit near the top of the
 graph, so letting their features vary rebuilds only them and their few dependents.
 
-What is still unified from dev-dependencies is additive only, 10 crates on 2026-12-06: extra APIs
-and codecs (`hyper` `full`, `hyper-rustls` `http2`, `tower` `timeout`, `half`'s `rand_distr`, …).
-Production builds compile a little more and behave the same.
+Build scripts and proc-macros are kept apart too (`unify-target-host = "none"`). On hakari's default
+a feature only a build script's dependency asks for reached runtime code: `serde_json`'s
+`preserve_order` (from tree-sitter's build-dependencies) would have made every member's JSON
+objects keep insertion order instead of sorting, and it grew `serde_json::Value` enough to trip
+clippy's `large_enum_variant`.
 
-**Re-check when a dev-dependency changes.** Compare production features with and without the hack —
-metadata only, nothing is compiled:
+What is still unified into runtime code is additive only, 11 crates on 2026-12-06 on both Linux and
+macOS: extra APIs and codecs (`hyper` `full`, `hyper-rustls` `http2`, `tower` `timeout`, `half`'s
+`rand_distr`, …). Production builds compile a little more and behave the same.
+
+**Re-check when a dependency changes.** Compare the features runtime code is built with, with and
+without the hack — metadata only, nothing is compiled. `no-proc-macro` and leaving out `build` keep
+host builds out, which is the side that may differ:
 
 ```bash
-cargo tree --workspace -e normal,build --prefix none -f '{p}|{f}' --target x86_64-unknown-linux-gnu \
-  | grep -v "$PWD" | sort -u > /tmp/prod.txt
+cargo tree --workspace -e normal,no-proc-macro --prefix none -f '{p}|{f}' \
+  --target x86_64-unknown-linux-gnu | grep -v "$PWD" | sort -u > /tmp/runtime.txt
 ```
 
 Run it on this branch and on one where the members' `tddy-workspace-hack` lines are removed, and

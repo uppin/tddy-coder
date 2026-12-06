@@ -26,6 +26,12 @@ platforms = [
 # `{ workspace = true }` lines in the members, matching the rest of the workspace.
 workspace-hack-line-style = "workspace-dotted"
 
+# Keep build-script and proc-macro (host) features out of normal (target) code. On "auto" a feature
+# only a build script's dependency asks for — `serde_json`'s `preserve_order`, via tree-sitter's
+# build-dependencies — reached every member's runtime `serde_json`: JSON objects would keep
+# insertion order instead of sorting, and `Value` grew enough to trip clippy's large_enum_variant.
+unify-target-host = "none"
+
 # Write out exact versions rather than a semver range. (Defaults to false.)
 # exact-versions = true
 
