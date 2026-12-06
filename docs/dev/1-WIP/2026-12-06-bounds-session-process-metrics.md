@@ -322,12 +322,20 @@ Series (labels `session`, `source=walk`; top-N add `pid`, `ppid`, `command`):
 ## Testing Plan
 
 **Levels.** The behaviour is a read of real kernel state, so the core tests spawn real process trees
-(`sh`, `sleep`, `awk`) and read them — no fake `/proc`, which would only test the parser against our
-own idea of the kernel. Readiness is a marker file each process writes after it has spawned its
-children, so no test sleeps for a guessed time. Totals and ordering are also pinned exactly through
+(`sh`, `cat`, `awk`) and read them — no fake `/proc`, which would only test the parser against our
+own idea of the kernel. Readiness is a line each script prints once it has spawned its children, so no test
+sleeps for a guessed time. Totals and ordering are also pinned exactly through
 `ProcessTree::from_readings`. The session-root adapter is tested with a real `CliSessionManager`
 (real PTY children) and a session directory written by the test; tmux itself is not needed, because
 the pane is identified from what the directory records.
+
+**No hold-outs** (operator, acceptance-test review 2026-12-06: *"Make sure the tests will be running
+as soon as they can, without artificial hold-outs. You have to control when things are starting and
+when they finish"*). Every long-lived process in a test is a `cat` the test holds on a stdin pipe:
+a script reports each pid as a line on its stdout, which the test reads blocking (it continues the
+instant the process exists — no polling, no timeout), and the test finishes the tree by closing that
+stdin, after which every `cat` exits and the root is reaped — no `sleep N`, no kill timer. Agent
+mains in the session-root tests are `/bin/cat` on their PTY, stopped by `CliSessionManager::kill_all`.
 
 **Ranges.** Memory and CPU of real processes are uncontrollable quantities; those assertions are
 lower bounds derived from what the test made the process do (≥ 200 MiB after dirtying 256 MiB of
@@ -345,8 +353,8 @@ File names carry no `acceptance` suffix (fluent-tests § *File names*).
 
 | Test | Validates |
 |---|---|
-| `a_sessions_agent_children_and_grandchildren_are_counted_with_their_parents` | 4-process tree (sh → subshell → `sleep 31`, sh → `sleep 32`): `session_process_count` = 4 labelled `source=walk`; the top-N series' `(pid, ppid)` labels are exactly the four parent links |
-| `each_recorded_process_is_labelled_with_its_pid_parent_and_command` | a `sleep` root: labels are exactly `{session, source=walk, pid, ppid=<test pid>, command=sleep}` |
+| `a_sessions_agent_children_and_grandchildren_are_counted_with_their_parents` | 4-process tree (sh → subshell → `cat`, sh → `cat`): `session_process_count` = 4 labelled `source=walk`; the top-N series' `(pid, ppid)` labels are exactly the four parent links |
+| `each_recorded_process_is_labelled_with_its_pid_parent_and_command` | a held `cat` root: labels are exactly `{session, source=walk, pid, ppid=<test pid>, command=cat}` |
 | `a_sessions_totals_are_the_sums_of_its_processes` | with ≤ 5 processes, footprint and RSS totals equal the per-process sums exactly (one walk feeds both) |
 | `cpu_time_of_a_child_that_exited_stays_in_the_session_total` | after a reaped `awk` loop (~0.4 s CPU), `session_cpu_seconds_total` ≥ 0.1 s |
 | `only_the_five_largest_processes_are_recorded_individually` | 7-process tree: count = 7, exactly 5 pids per top-N series, the same 5 in both |
@@ -383,11 +391,11 @@ The field is real in the contract (config parsing is not deferred), so these pas
 ### Unit / integration — `tddy-metrics`
 
 `packages/tddy-metrics/tests/process_tree.rs` (support: `tests/support/mod.rs`, a `ProcessFamily`
-whose script reports pids through files, killed as a process group on drop):
+whose script reports pids as stdout lines and whose processes are held on a stdin pipe the test closes):
 
 | Test | Validates |
 |---|---|
-| `reading_a_child_names_its_parent_and_command` | `(pid, ppid, command)` = `(child, test pid, "sleep")` |
+| `reading_a_child_names_its_parent_and_command` | `(pid, ppid, command)` = `(child, test pid, "cat")` |
 | `a_live_process_has_resident_memory_and_a_footprint` | both > 0 |
 | `reading_a_reaped_pid_is_not_found` | `ErrorKind::NotFound` |
 | `reading_a_process_of_another_user_is_permission_denied` *(macOS)* | pid 1 → `ErrorKind::PermissionDenied` |
@@ -479,8 +487,12 @@ the footprint by ≥ 200 MiB.
 | `tddy-session-lifecycle --test session_process_roots` | 2 / 9 pass | `tmux_pane_root` → `Unreadable("…not implemented")`, roots empty. **Pass by construction:** `a_target_session_is_left_out`, `a_tmux_run_session_whose_pane_pid_was_reused_is_left_out` (empty is expected; they gain meaning once the PTY/tmux tests are green) |
 | `tddy-daemon-kernel --test metrics_store_config_unit` | 6 / 6 pass | the config field is real in the contract |
 
+- **Re-run after the no-hold-out rework (commit 3, same day):** identical counts — `process_tree` 0/11,
+  `process_footprint` 0/1, `session_process_metrics` 1/9, `session_process_roots` 2/9 (the PTY and
+  tmux root tests reach their assertion: `left: {}`); `cargo check`/`clippy --no-deps -D warnings`
+  clean for the three test crates.
 - Harness finding: an agent main starts from a **cleared environment** (`PtyEnvBase::Cleared`), so a
-  test's main must name its program by absolute path (`/bin/sleep`).
+  test's main must name its program by absolute path (`/bin/cat`).
 
 ## TODO
 
@@ -490,7 +502,7 @@ the footprint by ≥ 200 MiB.
 - [x] Create changeset (this document)
 - [x] Create failing acceptance tests
 - [x] Run acceptance tests (verify they fail)
-- [ ] USER REVIEW — acceptance tests
+- [x] USER REVIEW — acceptance tests
 - [x] TDD Red — write failing unit/integration tests
 - [ ] TDD Green — implement with quality code
 - [ ] Update documentation with progress
