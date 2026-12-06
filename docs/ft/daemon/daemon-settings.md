@@ -182,6 +182,7 @@ metrics_store:
   enabled: true            # default; false records nothing
   sample_interval_secs: 60 # default; at least 10
   retention_days: 7        # default; at least 1
+  session_processes: true  # default; false walks no session process tree
 ```
 
 Independent of `metrics:`: every daemon, Tddy Desktop's embedded one included, samples itself
@@ -194,6 +195,39 @@ rooms connected, session starts and active sessions — the same numbers a `metr
 would scrape. Day files older than the retention are deleted whole. An
 interval below 10 s or a retention of 0 refuses to load, naming the field. Like `metrics:`, the
 section applies at startup only.
+
+With `session_processes: true` (the default), each tick also records, **per live local session**,
+the memory and CPU of the processes that session runs — the agent and everything it started:
+shells, builds, tests, language servers. All are labelled `session=<session id>` and
+`source=walk`:
+
+| Series | Kind | Unit | Meaning |
+|---|---|---|---|
+| `session_memory_footprint_bytes` | gauge | bytes | **The primary memory signal.** macOS: Σ `ri_phys_footprint` (resident + compressed + swapped dirty memory — Activity Monitor's figure). Linux: Σ (`RssAnon` + `VmSwap`) |
+| `session_rss_bytes` | gauge | bytes | Σ resident set size |
+| `session_cpu_seconds_total` | counter | seconds | Σ (user + system) of the live processes, plus the time of the children they have already reaped |
+| `session_process_count` | gauge | count | processes in the tree |
+| `session_process_footprint_bytes` | gauge | bytes | the 5 largest processes by footprint, each labelled additionally `pid`, `ppid`, `command` |
+| `session_process_rss_bytes` | gauge | bytes | the same 5 processes' resident size, same labels |
+
+A session's roots are its agent plus its own shell terminals: a PTY-run agent's main process; a
+tmux-run agent's **pane** process — read from the session's `.session.yaml` `pid` and accepted
+only when its start time equals the pane start `tabs.yaml` recorded at launch, so a reused pid is
+never trusted (the main handle of a tmux-run session is only the tmux client); a tool session's
+process-tab pid; a sandboxed session's runner pid; and every `bash` terminal of the session.
+Sessions whose agent runs on another machine (a `target:` session) are not sampled — the local
+process is only the transport client. The whole descendant tree is walked from the roots: on macOS
+with `proc_listchildpids` per level, on Linux with one scan of `/proc` per tick.
+
+A session whose root has exited, or whose tree cannot be read, records nothing that tick and is
+logged; the other sessions and the daemon's own series are unaffected. A process that exits
+between being listed and being read is simply no longer in the tree. Known limit: a process that
+double-forks out of the tree (a build-server daemon) is not counted — a session's cgroup scope
+would see it, and making the scope the metrics root is the follow-up recorded on
+`docs/dev/todo/2026-11-09-daemon-creates-no-cgroup-scope-for-supervised-spawns.md`.
+
+With `session_processes: false` the sampler walks no process tree and asks the session host for
+no roots; no `session_*` series is recorded and the daemon's own series are unaffected.
 
 ### Reading the history — the orchestrator's metrics tools
 
