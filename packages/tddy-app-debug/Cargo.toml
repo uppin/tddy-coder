@@ -1,0 +1,29 @@
+[package]
+name = "tddy-app-debug"
+version = "0.1.0"
+edition = "2021"
+description = "App debug tools (#app-debug): eligibility, operator grants, the operator's attached dashboard windows, the gate every AppDebug* tool passes, and its write-ahead audit — served as app_debug.AppDebugService"
+
+[lib]
+name = "tddy_app_debug"
+path = "src/lib.rs"
+
+[dependencies]
+async-trait = "0.1"
+log = "0.4"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+tokio = { version = "1", features = ["rt", "macros", "sync", "time"] }
+tokio-stream = "0.1"
+tddy-core = { path = "../tddy-core" }
+tddy-daemon-auth = { path = "../tddy-daemon-auth" }
+tddy-daemon-kernel = { path = "../tddy-daemon-kernel" }
+tddy-github = { path = "../tddy-github" }
+tddy-projects = { path = "../tddy-projects" }
+tddy-rpc = { path = "../tddy-rpc" }
+tddy-service = { path = "../tddy-service" }
+
+[dev-dependencies]
+tempfile = "3"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time"] }

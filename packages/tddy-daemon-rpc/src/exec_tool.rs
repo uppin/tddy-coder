@@ -142,6 +142,10 @@ pub(crate) struct ProjectHomeHost {
     /// The task tools (`#host-roster` 5/10), late-bound by [`ExecToolRpcHandler::attach_task_tools`];
     /// unset until attached, and a task tool then refuses.
     pub(crate) task_tools: Arc<OnceLock<Arc<task_tools::DaemonTaskTools>>>,
+    /// The app debug tools (`#app-debug` n1), late-bound by
+    /// [`ExecToolRpcHandler::attach_app_debug`]; unset until attached, and then no session is
+    /// offered them and every call refuses.
+    pub(crate) app_debug: Arc<OnceLock<Arc<tddy_app_debug::AppDebug>>>,
     /// The session watches the watch tools keep and every orchestrator's answer carries the events
     /// of (`#activity-wake` 2/3). `None` on a host with none.
     pub(crate) session_watches:
@@ -223,6 +227,7 @@ impl ExecToolRpcHandler {
                 relay: host.notification_relay_handle(),
                 relayed_cues: OnceLock::new(),
                 task_tools: Arc::new(OnceLock::new()),
+                app_debug: Arc::new(OnceLock::new()),
             },
             automation_engine: host.automations().map(|store| {
                 Arc::new(tddy_automations::AutomationEngine::new(
@@ -239,6 +244,13 @@ impl ExecToolRpcHandler {
     /// Serve the task tools through `tools` (`#host-roster` 5/10). A second attach is ignored.
     pub fn attach_task_tools(&self, tools: Arc<task_tools::DaemonTaskTools>) {
         let _ = self.project_home_host.task_tools.set(tools);
+    }
+
+    /// Serve the app debug tools through `tools` (`#app-debug` n1). A second attach is ignored.
+    pub fn attach_app_debug(&self, tools: Arc<tddy_app_debug::AppDebug>) {
+        let _ = tools;
+        // TODO(windows): implement
+        unimplemented!("TODO(windows): implement ExecToolRpcHandler::attach_app_debug")
     }
 
     /// Answer approvals through `routes` (builder). Without it every approval is refused.

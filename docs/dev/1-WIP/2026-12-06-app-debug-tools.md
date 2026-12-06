@@ -337,10 +337,10 @@ for the same `audit_id`. A gate test without the audit assertion is incomplete.
   - `a_stored_enabled_flag_reads_back_effectively_off_without_an_eligible_project`
   - `the_url_list_is_seeded_with_the_canonical_remotes_and_kept_when_the_toggle_goes_off`
   - `an_agent_token_cannot_change_the_debug_tools_section`: `permission_denied`.
-  - `a_peers_project_never_makes_this_daemon_eligible`
 - [ ] **Unit** `packages/tddy-app-debug/src/eligibility.rs`:
   - `ssh_https_and_dot_git_forms_of_one_remote_normalise_to_the_same_entry`
   - `a_soft_deleted_project_is_not_eligible`
+  - `the_registry_source_lists_only_this_daemons_own_projects`: restated from the planned peer test (operator, 2026-12-06). Peer rows exist only in `ListProjects`' fan-out, which eligibility never calls.
 - [ ] **Integration** `packages/tddy-daemon-rpc/tests/app_debug_gate_acceptance.rs`:
   - `an_eligible_projects_session_is_offered_no_app_debug_tool_until_the_operator_grants_it`
   - `revoking_the_grant_removes_the_tools_from_the_next_listing_and_refuses_the_next_call`
@@ -453,7 +453,7 @@ meets it lands:
 - [x] Pass 2 commit 1 — node documents, draft PR #1160, stack registered
 - [x] Operator decisions D1–D10 recorded (open decisions resolved 2026-12-06)
 - [x] USER REVIEW — streak map (approved 2026-12-06)
-- [ ] Pass 2 commit 2 — API surface + failing tests (waits for the build slot)
+- [ ] Pass 2 commit 2 — API surface + failing tests. 🚧 WIP commit pushed 2026-12-06: the surface checks clean; 9 `tddy-app-debug` acceptance tests are proven failing on `TODO(windows)`; 11 daemon/daemon-rpc tests are unverified (local `webrtc-sys` libwebrtc mismatch, operator fixing); 10 web tests are unverified (CI, by operator decision); `*_pb.ts` is not regenerated yet. Paused for #bounds.
 - [ ] Create failing acceptance tests
 - [ ] Run acceptance tests (verify they fail)
 - [ ] USER REVIEW — acceptance tests

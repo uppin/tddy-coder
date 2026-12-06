@@ -31,6 +31,28 @@ message GetConfigResponse {
   // Absolute path of the YAML file this configuration was loaded from, and the one an update
   // writes back to. Empty when the daemon was started with no config file.
   string config_path = 2;
+  // Whether this daemon may offer the app debug tools at all, and which projects make it so.
+  // Read-only: what `settings.app_debug_tools` means right now.
+  AppDebugToolsStatus app_debug_tools = 3;
+}
+
+// The app debug tools' standing on this daemon (`#app-debug`).
+message AppDebugToolsStatus {
+  // True when at least one of this daemon's own projects matches the URL list. The settings
+  // screen renders the section only when this is true, and an update turning the tools on is
+  // refused when it is false.
+  bool eligible = 1;
+  // Stored `enabled` AND `eligible`: what the tools actually are. A stored `true` on an
+  // ineligible daemon reads back as off here.
+  bool effective = 2;
+  // The local projects whose git URL matched the list.
+  repeated EligibleProject eligible_projects = 3;
+}
+
+message EligibleProject {
+  string project_id = 1;
+  string name = 2;
+  string git_url = 3;
 }
 
 message UpdateConfigRequest {
@@ -101,6 +123,18 @@ message ClientAllowedAgent {
 message DaemonSettings {
   LiveKitSettings livekit = 1;
   ListenSettings listen = 2;
+  // Absent on an update from a client that does not render the section: the stored section is
+  // then left exactly as it was.
+  AppDebugToolsSettings app_debug_tools = 3;
+}
+
+// `app_debug_tools:` — the operator's master switch and the git URLs that make a project a
+// tddy-coder project. Refused from a token carrying the agent principal.
+message AppDebugToolsSettings {
+  bool enabled = 1;
+  // Kept when `enabled` goes false. Seeded with the canonical remotes when the YAML has no
+  // `app_debug_tools:` section.
+  repeated string project_urls = 2;
 }
 
 message LiveKitSettings {
