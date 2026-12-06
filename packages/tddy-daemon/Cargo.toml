@@ -97,6 +97,8 @@ rsa = "=0.9.10"
 # The moved host and worktree services. A runtime dependency, not a dev one: `runtime.rs` builds
 # and registers both, and `session_reader` implements the worktree crate's session-listing port.
 tddy-host-service = { path = "../tddy-host-service" }
+# The app debug tools (`#app-debug`): the settings section, the gate, `AppDebugService`.
+tddy-app-debug = { path = "../tddy-app-debug" }
 # The session hosts roster on the host service (`host_roster_wiring`).
 tddy-host-roster = { path = "../tddy-host-roster" }
 # `host_roster_wiring` names the remote shell in its `ShellForHost` port.

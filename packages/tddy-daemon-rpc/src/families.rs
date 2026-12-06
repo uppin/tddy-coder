@@ -251,6 +251,12 @@ impl RpcHandlers {
         self.exec_tool.attach_task_tools(tools);
     }
 
+    /// Attach the app debug tools (`#app-debug` n1) — the composition root's one instance, shared
+    /// with the settings service and `AppDebugService`. A second attach keeps the first.
+    pub fn attach_app_debug(&self, tools: Arc<tddy_app_debug::AppDebug>) {
+        self.exec_tool.attach_app_debug(tools);
+    }
+
     /// `project.ProjectService`, answered by the shared [`ProjectRpcHandler`].
     #[must_use]
     pub fn project_service(&self) -> ProjectServiceImpl<ProjectRpcHandler> {

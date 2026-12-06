@@ -72,6 +72,17 @@ impl DaemonConfigServiceImpl {
         self
     }
 
+    /// Serve the `app_debug_tools:` section through `tools` (builder, `#app-debug` n1): `GetConfig`
+    /// reports its eligibility and effective state, and an `UpdateConfig` carrying the section is
+    /// validated and adopted by `tools` — refused from an agent principal, and refused turning the
+    /// tools on while no project matches. Without it the section is neither reported nor accepted.
+    #[must_use]
+    pub fn with_app_debug(self, tools: Arc<tddy_app_debug::AppDebug>) -> Self {
+        let _ = tools;
+        // TODO(windows): implement
+        unimplemented!("TODO(windows): implement DaemonConfigServiceImpl::with_app_debug")
+    }
+
     /// Admit the caller, or refuse the call. The daemon's configuration holds its LiveKit
     /// credentials, so an unauthenticated read is a credential leak and an unauthenticated write is
     /// a takeover.
