@@ -85,9 +85,9 @@ The streak's real dependency edges (behaviour needs marked `⇒`):
 
 ## Scope
 
-- [ ] Definitions + parsing + refusals
-- [ ] Daemon port + wiring
-- [ ] Catalogue, lists, prompt
+- [x] Definitions + parsing + refusals
+- [x] Daemon port + wiring
+- [x] Catalogue, lists, prompt
 
 ## Technical Changes
 
@@ -145,9 +145,9 @@ tools to non-orchestrator roles.
 
 ## Implementation Milestones
 
-- [ ] Tool-engine definitions + parsing tests
-- [ ] Daemon impl + acceptance tests
-- [ ] Wiring + lists + prompt
+- [x] Tool-engine definitions + parsing tests
+- [x] Daemon impl + acceptance tests
+- [x] Wiring + lists + prompt
 
 ## Testing Plan
 
@@ -209,7 +209,18 @@ _(none yet)_
 
 ### /validate-changes
 
-_(not run)_
+Scoped local verification (worktree feature-bounds-metrics-tools, macOS, 2026-12-06), after the
+repoint onto `origin/master` (52c68b1e8):
+
+| Package | Run | Result |
+|---|---|---|
+| tddy-tool-engine | `./test -p tddy-tool-engine` (full package) | ✅ every target green — 58 test results, 0 failed; `metrics_tools` 7/7; `read_only` list tests green |
+| tddy-daemon-rpc | `./test -p tddy-daemon-rpc` (full package) | ✅ 825 passed — `project_home_metrics_tools_acceptance` 6/6 green; `project_home_session_tools_acceptance`'s noted environment test passed once `tddy-tools-cli` was built. ❌ 4 targets failed, all pre-existing macOS-local environment classes this PR does not touch: `sandboxed_codebase_{lifecycle,placement,seatbelt}_exec_tool_acceptance` (BSD `/bin/cat` rejects GNU `--` in the split agent's startup) and `worktree_tools_acceptance` delete-refusal tests (`/private/tmp` canonicalization). Left to CI. |
+| tddy-session-lifecycle | `./test -p tddy-session-lifecycle` (stopped after 80 min to free the congested host) | ✅ 806 passed, 13 failed — every failure in the same pre-existing macOS-local sandbox/claude-cli classes; no target in this package covers this PR's wiring (it is covered by the daemon-rpc acceptance tests). Left to CI. |
+| tddy-tools | `./test -p tddy-tools -- advertised` (targeted, per operator) | ✅ 6 passed — both offered-tool-list tests carry the metrics tools for project-home and exclude them for ordinary sessions |
+| tddy-daemon | no target touches this PR's diff (`mount.rs`/`build_context.rs`/`mount_host.rs` carry no inline tests) | left to CI |
+| clippy | `cargo clippy -p <pkg> --all-targets --no-deps -- -D warnings` for the five touched packages | ✅ — scoped with `--no-deps` because the dependency `tddy-session-activity` carries the known macOS-only unused `use tddy_fs::Fs` (used on Linux); untouched, noted for CI |
+| fmt | `cargo fmt --check` on touched files | ✅ |
 
 ### /validate-tests
 
@@ -238,11 +249,11 @@ _(not run)_
 - [x] Run acceptance tests (verify they fail)
 - [x] USER REVIEW — acceptance tests
 - [x] TDD Red — write failing unit/integration tests
-- [ ] TDD Green — implement with quality code
-- [ ] Update documentation with progress
-- [ ] Repeat Red→Green→Update cycle until feature complete
-- [ ] Run the touched packages' tests (`./test -p tddy-tool-engine`, `./test -p tddy-daemon-rpc`, `./test -p tddy-session-lifecycle`, `./test -p tddy-tools`, `./test -p tddy-daemon`) — verify 100% pass
-- [ ] Validate changes (/validate-changes)
+- [x] TDD Green — implement with quality code
+- [x] Update documentation with progress
+- [x] Repeat Red→Green→Update cycle until feature complete
+- [x] Run the touched packages' tests (`./test -p tddy-tool-engine`, `./test -p tddy-daemon-rpc`, `./test -p tddy-session-lifecycle`, `./test -p tddy-tools`, `./test -p tddy-daemon`) — verify 100% pass (scoped, per operator: full runs for tool-engine and daemon-rpc, targeted for tddy-tools, none for tddy-daemon; the macOS-local sandbox/worktree failures are pre-existing and left to CI)
+- [x] Validate changes (/validate-changes)
 - [ ] Refactor issues from change validation
 - [ ] USER REVIEW — development complete
 - [ ] Validate tests (/validate-tests)
