@@ -30,7 +30,7 @@ A session event is what a [session watch](session-notifications.md) names a reco
 the project on this host. `kinds` takes every kind a watch offers except the four high-volume or
 owner-only ones (`activity`, `trunk_commit`, `work_queue`, `github_pr`): `question`, `permission`,
 `turn_finished`, `waiting_for_input`, `agent_notification`, `ended`, `message`,
-`codebase_connection`, `became_idle` and `became_active`. An unknown or excluded kind, no `kinds`,
+`codebase_connection`, `host`, `became_idle` and `became_active`. An unknown or excluded kind, no `kinds`,
 no `session_ids`, an empty session id, or a `delay_secs` above 86 400 (a day) is refused naming the
 problem.
 

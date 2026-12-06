@@ -303,6 +303,16 @@ dir's filesystem with `tddy-worktree-service`'s `df -Pk` reader. Roster errors a
 `NOT_FOUND` (unknown host, no such session), `PERMISSION_DENIED` (not the owner) and
 `INTERNAL`, with the reason in the message.
 
+The roster's changes are watchable: the daemon's host-activity publisher (in the roster
+crate, wired in `tddy-daemon` beside the poller) turns each roster update and each
+lifecycle task's ending into one `host` notification of the roster owner's own session —
+`shutdown scheduled for HH:MM` / `shutdown extended to HH:MM (was HH:MM)` /
+`shutdown cancelled (was HH:MM)`, `added to the roster`, `started` / `stopped`,
+`unreachable: <reason>` / `reachable again after 3m` (an outage is told once, 15 s after
+it began), `start task <id> finished (exit 0)` / `stop task <id> failed: <message>` — so
+a watch of the kind `host`, an automation trigger or `tddy-tools monitor` sees a host
+change made anywhere, including in Coder's own UI, on the next poll.
+
 ## `PeerRouting` — which daemon serves an addressed request
 
 `PeerRouting::new(config, eligible, Option<CommonRoom>)` holds this daemon's routing identity, the

@@ -1,0 +1,52 @@
+//! Who a session's roster belongs to, answered from the daemon's sessions dirs:
+//! [`ConfiguredSessionOwners`] implements [`SessionOwners`] by scanning the configured OS users'
+//! sessions bases for the session's directory, so the `host` activities reach their owner.
+
+use std::sync::Arc;
+
+use tddy_session_activity::session_notification_publishing::resolve_session_label;
+
+use crate::activity::SessionOwners;
+use crate::roster::SessionsBaseOf;
+
+/// The OS users whose sessions this daemon holds, read fresh at every lookup.
+pub type OsUsersOf = Arc<dyn Fn() -> Vec<String> + Send + Sync>;
+
+/// [`SessionOwners`] resolved from the configured OS users' sessions dirs.
+///
+/// A session belongs to the first OS user (in the configured order) whose sessions dir holds it.
+/// Reading the directories instead of remembering owners as roster calls arrive keeps the answer
+/// working with no roster call having happened — in particular for a lifecycle task's ending
+/// delivered after a restart, where no roster memory exists to read.
+///
+/// The label comes from [`resolve_session_label`], the shared rule: a session whose metadata is
+/// unreadable is still owned (its directory proves it) and is named by the short session id, the
+/// same grace a notification raised on a hook outracing session creation gets.
+pub struct ConfiguredSessionOwners {
+    os_users_of: OsUsersOf,
+    sessions_base_of: SessionsBaseOf,
+}
+
+impl ConfiguredSessionOwners {
+    pub fn new(os_users_of: OsUsersOf, sessions_base_of: SessionsBaseOf) -> Self {
+        Self {
+            os_users_of,
+            sessions_base_of,
+        }
+    }
+}
+
+impl SessionOwners for ConfiguredSessionOwners {
+    fn owner_of(&self, session_id: &str) -> Option<(String, String)> {
+        for os_user in (self.os_users_of)() {
+            let Some(base) = (self.sessions_base_of)(&os_user) else {
+                continue;
+            };
+            if !tddy_core::unified_session_dir_path(&base, session_id).is_dir() {
+                continue;
+            }
+            return Some((os_user, resolve_session_label(None, &base, session_id)));
+        }
+        None
+    }
+}

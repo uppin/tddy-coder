@@ -5,6 +5,7 @@
 
 use std::time::Duration;
 
+pub mod activity;
 pub mod disk;
 pub mod model;
 pub mod poller;
@@ -12,6 +13,7 @@ pub mod port_adapter;
 pub mod ports;
 mod probe;
 pub mod roster;
+pub mod session_owners;
 pub mod session_source;
 pub mod store;
 
@@ -26,6 +28,7 @@ pub use ports::{
     DaemonDiskSource, DiskProbe, HostDirectory, RosterClock, RosterSessionSource, ShellForHost,
 };
 pub use roster::{HostRoster, HostRosterDeps, SessionsBaseOf};
+pub use session_owners::{ConfiguredSessionOwners, OsUsersOf};
 pub use session_source::SessionDirRosterSource;
 pub use store::{HostRosterStore, ROSTER_FILE};
 

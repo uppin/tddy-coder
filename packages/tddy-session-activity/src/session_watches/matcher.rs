@@ -45,6 +45,9 @@ pub enum WatchKind {
     /// session's activity, selected like any other kind — and the one a session's own agent is
     /// told through its own self-watch, so it pauses and resumes repository work.
     CodebaseConnection,
+    /// A host on the watched session's hosts roster changed (`#host-roster` 8/10) — that session's
+    /// own activity.
+    Host,
     /// A session's agent left a turn, or came up idle (`#automations` 1/4).
     BecameIdle,
     /// A session's agent started a turn (`#automations` 1/4).
@@ -53,7 +56,7 @@ pub enum WatchKind {
 
 impl WatchKind {
     /// Every kind, in the order the tools list them.
-    pub const ALL: [WatchKind; 14] = [
+    pub const ALL: [WatchKind; 15] = [
         WatchKind::Question,
         WatchKind::Permission,
         WatchKind::TurnFinished,
@@ -66,6 +69,7 @@ impl WatchKind {
         WatchKind::GithubPr,
         WatchKind::Activity,
         WatchKind::CodebaseConnection,
+        WatchKind::Host,
         WatchKind::BecameIdle,
         WatchKind::BecameActive,
     ];
@@ -85,6 +89,7 @@ impl WatchKind {
             WatchKind::GithubPr => "github_pr",
             WatchKind::Activity => "activity",
             WatchKind::CodebaseConnection => "codebase_connection",
+            WatchKind::Host => "host",
             WatchKind::BecameIdle => "became_idle",
             WatchKind::BecameActive => "became_active",
         }
@@ -145,6 +150,7 @@ impl WatchKind {
             SessionNotificationSource::WorkQueue => Some(Self::WorkQueue),
             SessionNotificationSource::GithubPr => Some(Self::GithubPr),
             SessionNotificationSource::CodebaseConnection => Some(Self::CodebaseConnection),
+            SessionNotificationSource::Host => Some(Self::Host),
             SessionNotificationSource::BecameIdle => Some(Self::BecameIdle),
             SessionNotificationSource::BecameActive => Some(Self::BecameActive),
         }
@@ -205,6 +211,8 @@ pub(super) fn watch_matches(
             // kind `github_pr` reads it.
             SessionNotificationSource::GithubPr => true,
             SessionNotificationSource::CodebaseConnection => true,
+            // A change of a host on its own roster is the owner's own activity (`#host-roster` 8/10).
+            SessionNotificationSource::Host => true,
             SessionNotificationSource::WorkQueue => {
                 record.kind == SessionNotificationKind::AttentionRequired
             }
@@ -511,6 +519,37 @@ mod codebase_connection_tests {
             origin_seq: None,
             relay_lost: 0,
         }
+    }
+
+    fn a_host_change_for(owner_session_id: &str) -> ProjectNotificationRecord {
+        ProjectNotificationRecord {
+            source: SessionNotificationSource::Host,
+            text: "host ada/devbox (coder) shutdown extended to 18:30 (was 17:30)".to_string(),
+            ..a_disconnect_of(owner_session_id)
+        }
+    }
+
+    #[test]
+    fn host_is_a_kind_the_tools_take_and_a_host_record_is_a_host_event() {
+        assert_eq!(WatchKind::parse("host"), Some(WatchKind::Host));
+        assert_eq!(
+            WatchKind::of(&a_host_change_for(ORCHESTRATOR)),
+            Some(WatchKind::Host)
+        );
+    }
+
+    #[test]
+    fn the_roster_owners_self_watch_on_host_hears_its_hosts_and_a_watch_on_other_kinds_does_not() {
+        // The orchestrator owns the roster: a host change is its own activity.
+        let on_host = an_orchestrator_watching(ORCHESTRATOR, vec![WatchKind::Host]);
+        let on_messages = an_orchestrator_watching(ORCHESTRATOR, vec![WatchKind::Message]);
+
+        assert!(watch_matches(&on_host, &a_host_change_for(ORCHESTRATOR), 0));
+        assert!(!watch_matches(
+            &on_messages,
+            &a_host_change_for(ORCHESTRATOR),
+            0
+        ));
     }
 
     #[test]

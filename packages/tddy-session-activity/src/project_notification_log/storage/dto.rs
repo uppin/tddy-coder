@@ -172,6 +172,7 @@ enum SourceDto {
     WorkQueue,
     GithubPr,
     CodebaseConnection,
+    Host,
     BecameIdle,
     BecameActive,
 }
@@ -307,6 +308,7 @@ impl From<SessionNotificationSource> for SourceDto {
             SessionNotificationSource::WorkQueue => Self::WorkQueue,
             SessionNotificationSource::GithubPr => Self::GithubPr,
             SessionNotificationSource::CodebaseConnection => Self::CodebaseConnection,
+            SessionNotificationSource::Host => Self::Host,
             SessionNotificationSource::BecameIdle => Self::BecameIdle,
             SessionNotificationSource::BecameActive => Self::BecameActive,
         }
@@ -327,6 +329,7 @@ impl From<SourceDto> for SessionNotificationSource {
             SourceDto::WorkQueue => Self::WorkQueue,
             SourceDto::GithubPr => Self::GithubPr,
             SourceDto::CodebaseConnection => Self::CodebaseConnection,
+            SourceDto::Host => Self::Host,
             SourceDto::BecameIdle => Self::BecameIdle,
             SourceDto::BecameActive => Self::BecameActive,
         }

@@ -154,9 +154,9 @@ opens it over the data dir before the bus is assembled and installs the same `Ar
 ## Session watches (`session_watches`)
 
 An orchestrator's watches over the sessions it can see (`#activity-wake` 2/3): a filter — sessions
-by id and/or `started_by_me`, fourteen kinds (`WatchKind`: `question`, `permission`, `turn_finished`,
+by id and/or `started_by_me`, fifteen kinds (`WatchKind`: `question`, `permission`, `turn_finished`,
 `waiting_for_input`, `agent_notification`, `ended`, `message`, `trunk_commit`, `work_queue`,
-`github_pr`, `activity`, `codebase_connection`, `became_idle`, `became_active`) — with its own position in the project
+`github_pr`, `activity`, `codebase_connection`, `host`, `became_idle`, `became_active`) — with its own position in the project
 notification log and a required TTL of at most 24 hours (`MAX_WATCH_TTL_SECS` = 86 400, at most
 `MAX_LIVE_WATCHES` = 16 live per orchestrator).
 
@@ -166,7 +166,8 @@ notification log and a required TTL of at most 24 hours (`MAX_WATCH_TTL_SECS` = 
   `waiting_for_input` (an activity-status record carrying a question matches nothing — its
   `pending_question` record already announced that prompt), an `agent` record is
   `agent_notification`, a `session_ended` record is `ended`, and an `agent_tool_call` record — a
-  tool call's end, carrying an `ActivityItemNotice` — is `activity`, and a `became_idle` / `became_active` record is the kind of the same name. A record is selected when its
+  tool call's end, carrying an `ActivityItemNotice` — is `activity`, and a `became_idle` / `became_active` record is the kind of the same name. A `Host`-source record — a host of the watched
+  session's hosts roster changed — is `host`, the roster owner's own activity (`session_watches/matcher.rs` matches it like its own trunk or message records). A record is selected when its
   session is named, or `started_by_me` and its `orchestrator_session_id` is the owner — always
   within the owner's project and OS user (the log's `records_after(project, os_user, seq)`, which
   excludes no session, so a watch can read its own orchestrator's end), and never the owner's own
