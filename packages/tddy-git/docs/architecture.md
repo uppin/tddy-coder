@@ -106,7 +106,12 @@ Worktrees live in `.worktrees/` relative to the repository root (**worktree_dir*
   non-erroring display wrapper, collapsing every error to `None`.
 - Tier 1 spans **every** registered worktree, wherever it lives — a worktree outside `.worktrees/`
   that `git worktree list` reports is found by branch name. Tier 2, the tip-commit match, looks only
-  under `.worktrees/`.
+  under `.worktrees/`. Neither tier ever returns a **home checkout**
+  (**is_home_checkout**: `.worktrees/<project>/homes/<session_id>`, or the legacy shared
+  `<project>/home`): a home belongs to the project-home or orchestrator session it was cut for, so a
+  start asked to work on a branch is never placed in another session's read-only home.
+  **home_checkout_session_id** reads the session id a `homes/` path names, for the refusal the start
+  paths answer with when a request adopts a home checkout as its `repo_path`.
 - **remove_worktree**: `git worktree remove --force`.
 - **list_worktrees**: The main worktree and every linked one, as **WorktreeInfo**.
 

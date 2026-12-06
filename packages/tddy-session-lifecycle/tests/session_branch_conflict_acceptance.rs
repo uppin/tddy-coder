@@ -563,12 +563,17 @@ async fn start_session_work_on_selected_branch_shares_the_owning_sessions_worktr
         .join(&resp.session_id);
     let cs = read_changeset(&session_dir).expect("changeset must be written");
     assert_eq!(
-        cs.worktree.as_deref(),
+        cs.repo_path.as_deref(),
         Some(
             as_the_daemon_records_it(&owner_worktree)
                 .to_string_lossy()
                 .as_ref()
         ),
         "the second agent must share the owning session's worktree"
+    );
+    assert_eq!(
+        cs.worktree, None,
+        "the shared worktree is never recorded as the second agent's own: a teardown of it must \
+         never force-remove the checkout the owning session works in"
     );
 }

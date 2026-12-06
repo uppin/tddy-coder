@@ -103,7 +103,10 @@ pub fn setup_worktree_for_session_with_integration_base(
                             existing.display(),
                             branch_name
                         );
-                        cs.worktree = Some(existing.to_string_lossy().to_string());
+                        // A reused worktree is where the session runs, never the session's own:
+                        // the daemon did not cut it, so no teardown of this session may remove it
+                        // (`records_its_own_worktree` reads `changeset.worktree` as exactly the
+                        // worktree the daemon cut).
                         cs.branch = Some(branch_name.clone());
                         cs.repo_path = Some(existing.to_string_lossy().to_string());
                         write_changeset(session_dir, &cs).map_err(|e| e.to_string())?;
@@ -151,7 +154,9 @@ pub fn setup_worktree_for_session_with_integration_base(
             existing.display(),
             branch
         );
-        cs.worktree = Some(existing.to_string_lossy().to_string());
+        // A reused worktree is where the session runs, never the session's own: the daemon did
+        // not cut it, so no teardown of this session may remove it (`records_its_own_worktree`
+        // reads `changeset.worktree` as exactly the worktree the daemon cut).
         cs.branch = Some(branch.clone());
         cs.repo_path = Some(existing.to_string_lossy().to_string());
         write_changeset(session_dir, &cs).map_err(|e| e.to_string())?;
@@ -313,7 +318,10 @@ pub fn setup_worktree_for_session_with_optional_chain_base(
                             existing.display(),
                             branch_name
                         );
-                        cs.worktree = Some(existing.to_string_lossy().to_string());
+                        // A reused worktree is where the session runs, never the session's own:
+                        // the daemon did not cut it, so no teardown of this session may remove it
+                        // (`records_its_own_worktree` reads `changeset.worktree` as exactly the
+                        // worktree the daemon cut).
                         cs.branch = Some(branch_name.clone());
                         cs.repo_path = Some(existing.to_string_lossy().to_string());
                         cs.effective_worktree_integration_base_ref =
@@ -371,7 +379,9 @@ pub fn setup_worktree_for_session_with_optional_chain_base(
             existing.display(),
             branch
         );
-        cs.worktree = Some(existing.to_string_lossy().to_string());
+        // A reused worktree is where the session runs, never the session's own: the daemon did
+        // not cut it, so no teardown of this session may remove it (`records_its_own_worktree`
+        // reads `changeset.worktree` as exactly the worktree the daemon cut).
         cs.branch = Some(branch.clone());
         cs.repo_path = Some(existing.to_string_lossy().to_string());
         cs.effective_worktree_integration_base_ref = Some(integration_base_ref.clone());
