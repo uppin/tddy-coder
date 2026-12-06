@@ -89,7 +89,7 @@ mod platform {
 }
 
 #[cfg(target_os = "macos")]
-mod platform {
+pub(crate) mod platform {
     use super::ProcessSnapshot;
     use std::io;
 
@@ -109,8 +109,9 @@ mod platform {
 
     /// `mach_timebase_info` ratio converting mach absolute time units to nanoseconds.
     /// Declared directly: `libc`'s binding is deprecated in favour of a crate this change
-    /// does not add.
-    fn timebase_ratio() -> f64 {
+    /// does not add. Shared with `process_tree`, whose `rusage_info_v4` times are mach
+    /// absolute units too.
+    pub(crate) fn timebase_ratio() -> f64 {
         let mut info = MachTimebaseInfo { numer: 0, denom: 0 };
         let result = unsafe { mach_timebase_info(&mut info) };
         if result == 0 && info.denom != 0 {

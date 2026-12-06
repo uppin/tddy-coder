@@ -21,6 +21,9 @@ use tokio::sync::{broadcast, watch};
 
 use crate::cli_session_manager::{CliSessionManager, PtyHandle};
 
+mod session_process_roots;
+pub use session_process_roots::{tmux_pane_root, PaneRootRefusal};
+
 /// A live claude-cli terminal exposed to the unified bridge.
 pub struct DaemonTerminalSession {
     handle: Arc<PtyHandle>,

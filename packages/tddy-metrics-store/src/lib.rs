@@ -8,10 +8,15 @@
 
 mod query;
 mod sampler;
+mod session_processes;
 mod sources;
 mod store;
 
 pub use sampler::{daemon_store, MetricsSampler, SampleSource, TaskCounts, METRICS_DIR};
+pub use session_processes::{
+    SessionProcessMetrics, SessionProcessRoots, SessionProcessSource, SessionRootsProvider,
+    TOP_PROCESSES_PER_SESSION,
+};
 pub use sources::{DaemonMetricsSource, DiskSource, LimitsSource, ProcessSource, TaskSource};
 pub use store::{
     Aggregate, MetricsStore, Point, QueryAnswer, Sample, SeriesInfo, SeriesKind, SeriesQuery,
