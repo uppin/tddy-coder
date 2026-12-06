@@ -58,10 +58,7 @@ pub fn redacted_settings(config: &DaemonConfig) -> DaemonSettings {
 /// The daemon's stored `app_debug_tools:` section: what the YAML names, or the default an absent
 /// key stands for — off, with the canonical remotes as the list.
 fn the_app_debug_tools(config: &DaemonConfig) -> AppDebugToolsConfig {
-    config
-        .app_debug_tools
-        .clone()
-        .unwrap_or_else(AppDebugToolsConfig::default)
+    config.app_debug_tools.clone().unwrap_or_default()
 }
 
 /// The section an update carries, as the configuration stores it. The wire message and the
