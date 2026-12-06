@@ -19,7 +19,9 @@ investigation (see below). The `hook_token` in `.session.yaml` is not reproduced
    `TerminateSession` reached it. The agent runs on the Coder workspace inside tmux. The process the
    daemon tracks on the Mac is only the **`coder ssh … tmux attach` client**. That client exited with
    **code 1** twice, each time because the Coder SSH channel dropped:
-   - **17:13:17**: a transient drop. The daemon re-attached 15 s later, and the agent kept working.
+   - **17:13:17**: a drop **1.8 s after the operator force-quit a memory-hungry `node` process in
+     Activity Monitor** (see *The force-quit* below). The daemon re-attached 15 s later, and the
+     agent kept working.
    - **17:44:29**: the drop that stuck (`error: run command: wait: remote command exited without
      exit status or exit signal`). From **17:43** the Mac lost every Coder workspace (`remote-big`,
      `remote-dev`, `bazel`). At 18:04 a DNS lookup of the Coder server
@@ -34,8 +36,11 @@ investigation (see below). The `hook_token` in `.session.yaml` is not reproduced
    transport gives up after 60 s, and the probe returns `UNAVAILABLE`. The daemon does **not log** a
    failed resume's status, so the exact text the operator saw is not on disk.
 3. **Today's other suspects are not involved.**
-   - **Mac freezes / SIGKILL:** this session's client always exited with code 1. The one
-     `Killed: 9` today belongs to a different session (`01a24c46…`, 17:27).
+   - **Mac freezes / SIGKILL:** the force-quit lines up with the **first** drop, which recovered on
+     its own. It did not kill the client directly: the client exited with code 1, not a signal, and
+     the node process was not its ancestor. Nothing was force-quit near the second drop, the one
+     that left the session down. The one `Killed: 9` in the daemon log today belongs to a different
+     session (`01a24c46…`, 17:27).
    - **Daemon restart:** the Desktop daemon has one start in today's log, at 12:22:40 UTC, and ran
      without a restart past 18:02 UTC. The session was created afterwards, at 15:38–15:43. A restart
      around 15:00 UTC, if there was one, was not this daemon.
@@ -52,7 +57,9 @@ investigation (see below). The `hook_token` in `.session.yaml` is not reproduced
 | 15:43:47 | The session starts, and the daemon follows the hook log on the target | `[17:43:47] started claude-cli session 01a24c01… pid=28276 worktree=/home/coder/.tddy/repos/KiCad/.worktrees/01a24c01…` |
 | 15:44:52 → | Every ConnectSession warns that the worktree "does not exist". This is a side defect: it checks the target path on the Mac's disk (see F5) | `session_reach: could not open the room of session 01a24c01…: worktree Some("/home/coder/…") does not exist` |
 | 15:43–17:43 | The agent works steadily: KiCad IPC research, docker probes, then cutting the kibridge PR stack | `agent-activity.jsonl`, 152 tool calls |
-| **17:13:17** | **First client drop.** The `coder ssh` attach exits after 5401.7 s; no other Coder connection fails at that moment | `[19:13:17] main exited: session=01a24c01… pid=28276 outcome=exit code 1 ran=5401.7s` |
+| 17:13:12–15.6 | The operator force-quits a memory-hungry `node` (`~/.nvm/versions/node/v20.19.5/bin/node`) in Activity Monitor | unified log: `Activity Monitor … (AppKit) sendAction:` at 19:13:12.41 and 19:13:15.66 |
+| 17:13:15.7–16.2 | Two nvm `node` processes exit: pid 58251 (started 16:57:25) and pid 62258 | `DNSServiceCreateConnection STOP PID[58251](node)`; `[anon<node>(501):62258] termination reported by proc_exit`; `loginwindow … appDeath … bundle path: /Users/mantasi/.nvm/versions/node/v20.19.5/bin/node` |
+| **17:13:17** | **First client drop**, 1.2 s after the node died. The `coder ssh` attach exits after 5401.7 s; no other Coder connection fails at that moment | `[19:13:17] main exited: session=01a24c01… pid=28276 outcome=exit code 1 ran=5401.7s` |
 | 17:13:32 | Recovered: the client re-attaches as pid 73989, and the agent was still running in tmux | `[19:13:32] re-attach of 01a24c01… finished: Reattached` / `its client exited and its agent still runs in tmux session "tddy-01a24c01-…" on the target: its followers keep reading` |
 | 17:22 | The hook-log follower starts seeing short stream ends and reopens; the transport is flaky | `[19:22:21] the hook log … stopped streaming at byte 763724: end of stream` |
 | 17:43:09 | The agent's last tool call starts and never completes: `gh stack add pr-3-kibridge …; git add … && git commit …; git push …` | `agent-activity.jsonl`, status `running` |
@@ -87,9 +94,33 @@ so its session is kept"). The agent may still be running in tmux on `remote-big`
 tool call at 17:43:09, and nothing on the Mac could have killed it. That cannot be confirmed until
 the target answers.
 
-The 17:13 drop happened while every other Coder connection stayed up, and recovered by itself. It
-looks like an ordinary `coder ssh` channel loss. Its run time (5401.7 s, about 90 min) is probably a
-coincidence: other client drops today and yesterday show no common duration.
+### The force-quit and the 17:13 drop
+
+The operator remembered force-quitting a `node` process that was eating memory, and seeing this
+session quit at the same moment. The macOS unified log confirms the timing. Activity Monitor
+records two button actions, at 19:13:12.41 and 19:13:15.66 local, which match selecting the stop
+button and confirming "Force Quit". Two nvm `node` processes exit by 19:13:16.2, and the session's
+client exits at 19:13:17.4.
+
+The kill did not take the client down directly:
+
+- **Different process tree.** The client (pid 28276) was started by the daemon at 15:43, before
+  either node process existed (58251 started at 16:57). Killing a non-ancestor sends nothing to the
+  client.
+- **Different exit.** A killed client would show `terminated by signal Killed: 9`. This one exited
+  with code 1, which is `coder ssh`'s exit on a lost channel.
+- **Not the daemon's process.** The daemon did not start either node; the nvm node processes
+  running now are qape-hq Nx daemons and MCP servers.
+
+The likely link is memory pressure. Swap stood at 11.0 of 12 GiB used when checked afterwards
+(`vm.swapusage`). A Mac paging that hard can stall `coder ssh` long enough for the remote side to
+drop the channel, and the client only reports it once the memory comes back. This is unproven: the
+log shows no kernel memorystatus event, and Activity Monitor kept its 5-second refresh, so there was
+no full freeze. Either way, this drop recovered by itself 15 s later.
+
+No Activity Monitor action and no node exit appear between 19:38:25 and 19:47:49 local, so the
+**second** drop (17:44 UTC), the one that left the session down, is the network loss and not the
+force-quit.
 
 ### R2 — Resume needs the target, and refuses with UNAVAILABLE after 60 s per call
 
