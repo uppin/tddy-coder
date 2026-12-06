@@ -12,7 +12,7 @@ import { createLogCapture } from "./logCapture";
 import { createMaskControl } from "./maskControl";
 
 function aCaptureWithLines(count: number) {
-  const silent = () => {};
+  const silent = (..._: unknown[]) => {};
   const page = {
     console: { debug: silent, log: silent, info: silent, warn: silent, error: silent },
     debug: { log: silent },

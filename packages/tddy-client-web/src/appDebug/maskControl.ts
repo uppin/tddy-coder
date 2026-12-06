@@ -9,6 +9,9 @@
 /** Thrown for a mask naming a namespace outside `tddy:*`. */
 export class ForeignNamespaceError extends Error {}
 
+/** The only namespace prefix a tool may set. */
+const TOOL_NAMESPACE_PREFIX = "tddy:";
+
 export interface MaskControlOptions {
   /** The mask this page loaded with — what a reset restores. */
   readonly configured: () => string;
@@ -26,7 +29,27 @@ export interface MaskControl {
 }
 
 export function createMaskControl(options: MaskControlOptions): MaskControl {
-  void options;
-  // TODO(logs): implement
-  throw new Error("TODO(logs): implement createMaskControl");
+  let running = options.configured();
+  return {
+    current: () => running,
+    set(mask: string) {
+      // Validated before anything changes, so a refused mask leaves the running mask and the
+      // apply history alone.
+      const foreign = mask
+        .split(",")
+        .find((namespace) => namespace !== "" && !namespace.startsWith(TOOL_NAMESPACE_PREFIX));
+      if (foreign !== undefined) {
+        throw new ForeignNamespaceError(
+          `namespace ${foreign} is outside ${TOOL_NAMESPACE_PREFIX}*; a tool may set only ` +
+            `${TOOL_NAMESPACE_PREFIX}* namespaces`,
+        );
+      }
+      running = mask;
+      options.apply(mask);
+    },
+    reset() {
+      running = options.configured();
+      options.apply(running);
+    },
+  };
 }

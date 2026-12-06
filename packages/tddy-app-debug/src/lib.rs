@@ -67,8 +67,9 @@ pub struct AppDebug {
     windows: WindowRegistry,
     audit: AuditLog,
     callers: Arc<dyn CallerResolver>,
-    /// The request path to attached windows (`#app-debug` n2).
-    pump: RequestPump,
+    /// The request path to attached windows (`#app-debug` n2), shared with the attach-stream
+    /// forwarding tasks that close a window's route when its source stream ends.
+    pump: Arc<RequestPump>,
 }
 
 impl AppDebug {
@@ -81,7 +82,7 @@ impl AppDebug {
             sessions: parts.sessions,
             grants: GrantStore::new(),
             windows: WindowRegistry::new(),
-            pump: RequestPump::new(PumpLimits::default(), parts.audit.clone()),
+            pump: Arc::new(RequestPump::new(PumpLimits::default(), parts.audit.clone())),
             audit: parts.audit,
             callers: parts.callers,
         }

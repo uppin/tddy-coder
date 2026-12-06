@@ -54,17 +54,102 @@ export interface LogCapture {
   namespacesSeen(): readonly string[];
 }
 
+/** The console method names the capture hooks, each also a captured level. */
+const CONSOLE_LEVELS = ["debug", "log", "info", "warn", "error"] as const;
+
+/** A console call's line: not a `debug` namespace. */
+const CONSOLE_NAMESPACE = "console";
+
+/** A `v2.…` daemon session token, redacted before a line is stored. */
+const DAEMON_TOKEN = /v2\.\S+/g;
+
+/** A `Bearer …` credential, redacted after its word is kept. */
+const BEARER_TOKEN = /Bearer \S+/g;
+
 /** A capture over `targets`, holding at most `capacity` lines. */
 export function createLogCapture(targets: CaptureTargets, capacity: number = LOG_CAPTURE_CAPACITY): LogCapture {
-  void targets;
-  void capacity;
-  // TODO(logs): implement
-  throw new Error("TODO(logs): implement createLogCapture");
+  const lines: CapturedLine[] = [];
+  const namespaces = new Set<string>();
+  let started = false;
+  let nextSeq = 0;
+  let hooked: {
+    console: Partial<Record<(typeof CONSOLE_LEVELS)[number], unknown>>;
+    debugLog: unknown;
+  } | null = null;
+
+  const capture = (level: CapturedLevel, namespace: string, args: unknown[]) => {
+    if (!started) return;
+    const text = redactSecrets(args.map(String).join(" "));
+    if (namespace !== CONSOLE_NAMESPACE) namespaces.add(namespace);
+    lines.push({
+      seq: nextSeq,
+      atUnixMs: targets.now?.() ?? Date.now(),
+      level,
+      namespace,
+      text,
+    });
+    nextSeq += 1;
+    if (lines.length > capacity) lines.splice(0, lines.length - capacity);
+  };
+
+  const captureConsole = (level: CapturedLevel) => (...args: unknown[]) => {
+    capture(level, CONSOLE_NAMESPACE, args);
+    const original = hooked?.console[level] as ((...args: unknown[]) => void) | undefined;
+    original?.(...args);
+  };
+
+  const captureDebug = (...args: unknown[]) => {
+    const formatted = args.map(String).join(" ");
+    capture("debug", firstToken(formatted), [formatted]);
+    const original = hooked?.debugLog as ((...args: unknown[]) => void) | undefined;
+    original?.(...args);
+  };
+
+  return {
+    start() {
+      if (started) return;
+      started = true;
+      const console = {} as Partial<Record<(typeof CONSOLE_LEVELS)[number], unknown>>;
+      for (const level of CONSOLE_LEVELS) {
+        console[level] = targets.console[level];
+        targets.console[level] = captureConsole(level);
+      }
+      const debugLog = targets.debug.log;
+      targets.debug.log = captureDebug;
+      hooked = { console, debugLog };
+    },
+    stop() {
+      if (!started) return;
+      for (const level of CONSOLE_LEVELS) {
+        targets.console[level] = hooked?.console[level] as (typeof targets.console)[typeof level];
+      }
+      targets.debug.log = hooked?.debugLog as typeof targets.debug.log;
+      hooked = null;
+      started = false;
+      lines.length = 0;
+      namespaces.clear();
+    },
+    read(cursor: number, limit: number): CapturedPage {
+      const kept = lines.filter((line) => line.seq >= cursor).slice(0, limit);
+      const last = kept.at(-1);
+      return {
+        lines: kept,
+        // The cursor never goes backwards, so a reader can always resume from what it got.
+        nextCursor: last ? Math.max(cursor, last.seq + 1) : cursor,
+      };
+    },
+    namespacesSeen(): readonly string[] {
+      return [...namespaces].sort();
+    },
+  };
+}
+
+/** A formatted line's first whitespace-separated token — the `debug` namespace that prefixes it. */
+function firstToken(formatted: string): string {
+  return formatted.split(/\s/, 1)[0] ?? "";
 }
 
 /** `text` with daemon session tokens (`v2.…`) and `Bearer …` values replaced by `<redacted>`. */
 export function redactSecrets(text: string): string {
-  void text;
-  // TODO(logs): implement
-  throw new Error("TODO(logs): implement redactSecrets");
+  return text.replace(DAEMON_TOKEN, "<redacted>").replace(BEARER_TOKEN, "Bearer <redacted>");
 }
