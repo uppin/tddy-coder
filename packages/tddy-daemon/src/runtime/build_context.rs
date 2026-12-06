@@ -225,6 +225,11 @@ impl BuildContext {
         }
         self.metrics_store_attempted = true;
         let tasks = task_counts(self);
+        let sessions = if self.config.metrics_store.session_processes {
+            tddy_metrics_store::SessionProcessMetrics::On(session_roots(self))
+        } else {
+            tddy_metrics_store::SessionProcessMetrics::Off
+        };
         match tddy_metrics_store::daemon_store(
             Arc::new(tddy_fs::DiskFs),
             &self.identity.keys.tddy_data_dir,
@@ -233,9 +238,7 @@ impl BuildContext {
             },
             tddy_limits::LimitRegistry::process(),
             tasks,
-            // TODO(session-process-metrics): implement — `On(session_roots(self))` when
-            // `self.config.metrics_store.session_processes`, mirroring `task_counts`.
-            tddy_metrics_store::SessionProcessMetrics::Off,
+            sessions,
             std::time::SystemTime::now(),
         ) {
             Ok((store, sampler)) => {
@@ -313,6 +316,30 @@ fn task_counts(context: &BuildContext) -> tddy_metrics_store::TaskCounts {
         }
         counts.sort();
         counts
+    })
+}
+
+/// The sampler's per-session process roots: every live local session's agent and shell
+/// terminals, answered by the session host on each tick. The host's answer is async and the
+/// sampler's closure is not, so it runs on the runtime's blocking pool; with no host (or no
+/// runtime) there is nothing to walk.
+fn session_roots(context: &BuildContext) -> tddy_metrics_store::SessionRootsProvider {
+    // The store is opened before the session host exists, so the closure reads the host
+    // through the slot `install_session_host` fills; before that there is nothing to walk.
+    let slot = Arc::clone(&context.session_host_slot);
+    Arc::new(move || {
+        let Some(host) = slot.get().cloned() else {
+            return Vec::new();
+        };
+        let Ok(handle) = tokio::runtime::Handle::try_current() else {
+            return Vec::new();
+        };
+        tokio::task::block_in_place(|| {
+            handle.block_on(
+                host.terminal_sessions()
+                    .session_process_roots(host.tddy_data_dir()),
+            )
+        })
     })
 }
 

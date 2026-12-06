@@ -94,9 +94,13 @@ pub fn daemon_store(
         Arc::new(DiskSource::new(fs, data_dir.to_path_buf(), metrics_dir)),
         Arc::new(LimitsSource::new(limits)),
     ];
-    // TODO(session-process-metrics): implement — `On(roots)` adds
-    // `SessionProcessSource::new(roots)`; `Off` adds nothing.
-    let _ = (sessions, SessionProcessSource::new);
+    let sources = match sessions {
+        SessionProcessMetrics::Off => sources,
+        SessionProcessMetrics::On(roots) => {
+            sources.push(Arc::new(SessionProcessSource::new(roots)));
+            sources
+        }
+    };
     let sampler = MetricsSampler::new(Arc::clone(&store), sources);
     Ok((store, sampler))
 }
