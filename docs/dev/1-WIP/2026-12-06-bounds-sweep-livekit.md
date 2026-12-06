@@ -1,7 +1,7 @@
 # Changeset: `#bounds` sweep (2 of 3): split `session_room.rs`, `livekit_peer_discovery.rs` and `common_room_supervisor.rs`, and extract from participant `run`
 
 **Date**: 2026-12-06
-**Status**: 🚧 In Progress (plan approved in shape; contract review pending)
+**Status**: 🚧 In Progress (plan approved by the operator 2026-12-06; execution awaits the build slot)
 **Type**: Refactor
 **Complexity**: 4/5. About 4,800 production lines across three files, plus one extract set.
 `session_room.rs` alone takes 8 plans and 2 `move_impl_members`. Participant `run` meets a known
@@ -17,8 +17,8 @@ approximate until execution re-anchors them with `restructure anchors`.
 | PR | Branch | Items | Changeset |
 |---|---|---|---|
 | #1172 | `feature/bounds/sweep` | 5 metrics, 6 coder, 7 log_follower, 8 tmux_reattach, 10 mount, 12 desktop lib | `2026-12-06-bounds-sweep-small-crates.md` |
-| **this** | `feature/bounds/sweep-livekit` | 1 session_room, 2 peer discovery, 3 supervisor, 4 participant `run` | this file |
-| Daemon host | `feature/bounds/sweep-daemon-host` | engine `#[path]` fix, 9, 11, 13, 14 | `2026-12-06-bounds-sweep-daemon-host.md` |
+| **#1173 (this)** | `feature/bounds/sweep-livekit` | 1 session_room, 2 peer discovery, 3 supervisor, 4 participant `run` | this file |
+| #1174 | `feature/bounds/sweep-daemon-host` | engine `#[path]` fix, 9, 11, 13, 14 | `2026-12-06-bounds-sweep-daemon-host.md` |
 
 Each PR is standalone off `master`, and they run serially through the one build slot. This PR runs
 second, after #1172's unblocked items.
@@ -141,7 +141,7 @@ counts and the failing test names. LiveKit suites depend on the testkit containe
 
 - PR shape: three PRs by area (operator, 2026-12-06).
 - `run`'s fallback, if extraction leaves it over budget: ask at execution (see above).
-- Behavioural tests: none planned. Pending the operator's confirmation in the plan review.
+- Behavioural tests: none beyond the baseline and gates (operator 2026-12-06: "No extra tests").
 
 ## Scope
 
