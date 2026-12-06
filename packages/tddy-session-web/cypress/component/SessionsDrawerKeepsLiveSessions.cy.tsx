@@ -197,7 +197,6 @@ function aProjectWorld() {
       driver.group().find("button[data-testid^='sessions-drawer-item-']:not([data-testid^='sessions-drawer-item-close-']):not([data-testid^='sessions-drawer-item-remove-worktree-'])"),
     row: (sessionId: string) => sessionsDrawerPage.drawerItem(sessionId),
     rowVisible: (sessionId: string) => sessionsDrawerPage.drawerItem(sessionId).should("be.visible"),
-    rowAbsent: (sessionId: string) => sessionsDrawerPage.drawerItem(sessionId).should("not.exist"),
     /** The project's **More** fold header, inside the group. */
     moreFold: () => driver.group().find("[data-testid='sessions-drawer-separator-remaining']"),
   };
@@ -230,9 +229,10 @@ describe("SessionsDrawerKeepsLiveSessions — clicking in a project's area never
   });
 
   it("collapsing and re-expanding the project group keeps every live row", () => {
-    // Given
+    // Given — the whole project listed, its two ended sessions folded under **More**
     const drawer = aProjectWorld().mount();
     drawer.groupRows().should("have.length", EXPECTED_ROWS.length);
+    drawer.moreFold().should("contain", "More (2)");
 
     // When — the group is collapsed, then expanded again
     drawer.groupHeader().click();
