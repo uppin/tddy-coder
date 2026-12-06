@@ -4,7 +4,7 @@
  * The daemon is an in-memory `AppDebugService`; what the window reports is asserted through the
  * `onChange` it was given.
  *
- * PRD: docs/ft/coder/1-WIP/PRD-2026-12-06-app-debug-tools.md (§ The windows).
+ * PRD: docs/ft/coder/app-debug-tools.md (§ The windows).
  */
 
 import { describe, it, expect } from "bun:test";

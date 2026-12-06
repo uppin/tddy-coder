@@ -1,6 +1,6 @@
 # Initial Discovery: App debug tools (browser tab and Tddy Desktop webview)
 
-**Changeset**: [2026-12-06-app-debug-tools.md](./2026-12-06-app-debug-tools.md)
+**Changeset**: wrapped 2026-12-06 — [2026-12-06-app-debug-windows-node-one.md](../changesets/2026-12-06-app-debug-windows-node-one.md) (its feature content lives in `docs/ft/coder/app-debug-tools.md`)
 **Date**: 2026-12-06
 **Passes**: 4
 

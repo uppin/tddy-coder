@@ -6,7 +6,7 @@
  * the daemon to grant or revoke the session — an operator-only call the daemon refuses from an
  * agent's token. Grants live in the daemon's memory, so after a restart every switch reads off.
  *
- * PRD: docs/ft/coder/1-WIP/PRD-2026-12-06-app-debug-tools.md (§ The per-session switch).
+ * PRD: docs/ft/coder/app-debug-tools.md (§ The per-session switch).
  */
 
 import { useState, type ReactElement } from "react";

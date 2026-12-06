@@ -5,7 +5,7 @@
 //! Only the operator may change it — never a token carrying the agent principal. Every refusal is
 //! written to the daemon-owned audit trail.
 //!
-//! PRD: docs/ft/coder/1-WIP/PRD-2026-12-06-app-debug-tools.md (§ The Settings section, § Gate).
+//! PRD: docs/ft/coder/app-debug-tools.md (§ The Settings section, § Gate).
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;

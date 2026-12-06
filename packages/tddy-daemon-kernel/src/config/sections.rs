@@ -213,7 +213,7 @@ pub const CANONICAL_TDDY_CODER_REMOTES: [&str; 2] = [
 
 /// `app_debug_tools:` — the app debug tools' master switch and the git URLs that make one of this
 /// daemon's projects a tddy-coder project (`#app-debug` n1). Feature doc:
-/// `docs/ft/coder/1-WIP/PRD-2026-12-06-app-debug-tools.md`.
+/// `docs/ft/coder/app-debug-tools.md`.
 ///
 /// `enabled` is the *stored* switch: the tools are effectively on only while a local project also
 /// matches `project_urls`. The list is kept when `enabled` goes false.

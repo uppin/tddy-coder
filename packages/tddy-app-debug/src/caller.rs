@@ -1,8 +1,9 @@
 //! Who is calling: the login and OS user a session token resolves to, and whether the token
 //! carries the agent principal.
 //!
-//! The daemon's per-RPC resolver ignores the principal (`docs/dev/1-WIP/2026-12-06-app-debug-tools.md`
-//! § Technical Debt 1), so the app debug tools read it themselves, from the signed claims.
+//! The daemon's per-RPC resolver ignores the principal (feature doc
+//! `docs/ft/coder/app-debug-tools.md`, § Open technical debt), so the app debug tools read it
+//! themselves, from the signed claims.
 
 use async_trait::async_trait;
 

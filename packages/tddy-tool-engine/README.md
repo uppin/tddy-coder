@@ -72,6 +72,19 @@ routes them to `execute_project_home_git_tool`, which resolves the target throug
 `read_only::is_project_home_allowed_tool` admits the seven names. See
 [project concept § Git tools](../../docs/ft/daemon/project-concept.md#git-tools).
 
+## App debug tools
+
+`app_debug_tools` defines the `AppDebug*` family — session tools that reach the operator's running
+dashboard window, a browser tab or the Tddy Desktop webview
+([app debug tools](../../docs/ft/coder/app-debug-tools.md)). The engine owns the names and schemas
+only: `app_debug_tool_defs()` (`AppDebugListWindows` first; later nodes of the `#app-debug` streak
+add their tools here), `is_app_debug_tool(name)`, `AppDebugCall` and `execute_app_debug_tool`.
+Whether a session is offered the tools, and whether a call is served at all, is the daemon's gate
+(`tddy-app-debug`), reached through the `AppDebugPort` trait: `offers(session_token, session_id)`
+answers the offered catalog, and `call` answers an admitted call — the daemon's implementation
+decides past the gate before handing the call to the port, so the port's refusal reason becomes the
+tool's error message and its answer the result. The engine adds nothing to either decision.
+
 ## One catalog
 
 `tool_catalog()` is the only exec-tool catalog in the workspace. `tddy-tools` used to hold a

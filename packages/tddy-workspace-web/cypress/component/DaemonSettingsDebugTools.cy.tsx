@@ -5,7 +5,7 @@
  * tools on reveals the list (seeded with the canonical remotes); switching them off hides it but
  * keeps it in what is saved. Uses the in-memory `DaemonConfigService`, never `cy.intercept`.
  *
- * PRD: docs/ft/coder/1-WIP/PRD-2026-12-06-app-debug-tools.md (§ The Settings section).
+ * PRD: docs/ft/coder/app-debug-tools.md (§ The Settings section).
  */
 
 import {

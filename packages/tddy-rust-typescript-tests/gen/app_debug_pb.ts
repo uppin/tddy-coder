@@ -368,7 +368,7 @@ export const WindowTargetSchema: GenEnum<WindowTarget> = /*@__PURE__*/
 /**
  * App debug tools (`#app-debug`): the operator's own dashboard windows — a browser tab or the
  * Tddy Desktop webview — attach to their daemon so that sessions the operator switched on can
- * reach them. Feature doc: docs/ft/coder/1-WIP/PRD-2026-12-06-app-debug-tools.md.
+ * reach them. Feature doc: docs/ft/coder/app-debug-tools.md.
  *
  * Every method here refuses a token carrying the agent principal: only the operator, from a
  * dashboard, attaches a window, grants a session or reads the audit trail.

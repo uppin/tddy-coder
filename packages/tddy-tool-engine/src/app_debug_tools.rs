@@ -4,7 +4,7 @@
 //!
 //! The engine owns the names and schemas only. Whether a session is offered the tools, and whether a
 //! call is served, is the daemon's gate (`tddy-app-debug`), reached through [`AppDebugPort`].
-//! Feature doc: docs/ft/coder/1-WIP/PRD-2026-12-06-app-debug-tools.md.
+//! Feature doc: docs/ft/coder/app-debug-tools.md.
 
 use async_trait::async_trait;
 

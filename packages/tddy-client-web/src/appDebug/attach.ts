@@ -6,7 +6,7 @@
  *
  * The window shows a banner while the daemon reports the tools effectively on, and nothing else.
  *
- * PRD: docs/ft/coder/1-WIP/PRD-2026-12-06-app-debug-tools.md (§ The windows).
+ * PRD: docs/ft/coder/app-debug-tools.md (§ The windows).
  */
 
 import type { Client } from "@connectrpc/connect";

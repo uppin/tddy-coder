@@ -12,7 +12,7 @@
 //! - [`audit`] — the daemon-owned, write-ahead audit trail;
 //! - [`service`] — `app_debug.AppDebugService`.
 //!
-//! Feature doc: `docs/ft/coder/1-WIP/PRD-2026-12-06-app-debug-tools.md`. Node n1 (`windows`)
+//! Feature doc: `docs/ft/coder/app-debug-tools.md`. Node n1 (`windows`)
 //! publishes this surface; its bodies are implemented in the same PR.
 
 use std::sync::Arc;

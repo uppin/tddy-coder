@@ -4,7 +4,7 @@
  * The switch is mounted on its own against an in-memory `AppDebugService`, so each test asserts the
  * typed `SetSessionGrant` request the switch actually sent.
  *
- * PRD: docs/ft/coder/1-WIP/PRD-2026-12-06-app-debug-tools.md (§ The per-session switch).
+ * PRD: docs/ft/coder/app-debug-tools.md (§ The per-session switch).
  */
 
 import React from "react";

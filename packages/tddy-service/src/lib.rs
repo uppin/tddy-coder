@@ -353,7 +353,7 @@ pub mod proto {
     }
     /// `AppDebugService` — the operator's dashboard windows attach here so sessions the operator
     /// switched on can reach them (`#app-debug`). See
-    /// `docs/ft/coder/1-WIP/PRD-2026-12-06-app-debug-tools.md`.
+    /// `docs/ft/coder/app-debug-tools.md`.
     #[allow(unused_imports, unused_variables)]
     pub mod app_debug {
         include!(concat!(env!("OUT_DIR"), "/app_debug.rs"));
