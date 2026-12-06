@@ -17,4 +17,9 @@ export const terminalControlPage = {
   /** The text element naming the screen currently holding control. */
   terminalControlHolder: (options?: Parameters<typeof cy.get>[1]) =>
     byTestId(TEST_IDS.terminalControlHolder, { timeout: 5000, ...options }),
+
+  /** What the toast says while nobody holds the lease — the claim's failure, or that one is in
+   *  flight. Absent while a holder is named. */
+  terminalControlClaimNotice: (options?: Parameters<typeof cy.get>[1]) =>
+    byTestId(TEST_IDS.terminalControlClaimNotice, { timeout: 5000, ...options }),
 };
