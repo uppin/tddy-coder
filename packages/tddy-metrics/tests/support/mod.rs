@@ -1,94 +1,119 @@
-//! Real process trees for tests: a `sh` script whose processes report their pids through files, so
-//! a test reads exact pids and never sleeps for a guessed time.
+//! Real process trees whose start and finish the test controls.
+//!
+//! A [`ProcessFamily`] is a `sh -c` script. It **reports** each pid it starts as a line on its
+//! stdout (`report NAME VALUE`), and the test reads those lines with blocking reads, so it continues
+//! the moment a process exists: no polling, no guessed wait. Every long-lived process in a script is
+//! a `cat` reading the family's stdin (`exec 3<&0` keeps it reachable from background jobs, whose
+//! own stdin a non-interactive sh points at `/dev/null`). [`ProcessFamily::finish`] — or dropping the
+//! family — closes that stdin: every `cat` sees end-of-file and exits, the script's `wait` returns,
+//! and the root is reaped. Nothing is killed and nothing waits on a clock.
 
 #![allow(dead_code)] // each test binary uses its own subset
 
-use std::os::unix::process::CommandExt;
-use std::path::PathBuf;
-use std::process::{Child, Command};
-use std::sync::atomic::{AtomicU32, Ordering};
-use std::time::{Duration, Instant};
+use std::collections::HashMap;
+use std::io::{BufRead, BufReader, Lines};
+use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
 
-static NEXT_FAMILY: AtomicU32 = AtomicU32::new(0);
-
-/// How long a script may take to report: the first exec of a fresh process on macOS has been seen
-/// to take ~2.4 s on a loaded host, and the awk loop some scripts run costs ~0.5 s of CPU.
-const REPORT_TIMEOUT: Duration = Duration::from_secs(10);
-
-/// A `sh -c` script in its own process group, killed as a group when dropped.
+/// A `sh -c` script whose processes live until the test closes their shared stdin.
 pub struct ProcessFamily {
     root: Child,
-    dir: PathBuf,
+    hold: Option<ChildStdin>,
+    reports: Lines<BufReader<ChildStdout>>,
+    seen: HashMap<String, u32>,
 }
 
 impl ProcessFamily {
-    /// Run `script`. It may call `report NAME VALUE` to publish a pid (or a readiness mark) that
-    /// [`Self::reported`] waits for.
+    /// Run `script`. `report NAME VALUE` publishes a number [`Self::reported`] reads;
+    /// `cat <&3 >/dev/null` is a process that runs until [`Self::finish`].
     pub fn spawn(script: &str) -> Self {
-        let dir = std::env::temp_dir().join(format!(
-            "tddy-process-family-{}-{}",
-            std::process::id(),
-            NEXT_FAMILY.fetch_add(1, Ordering::SeqCst)
-        ));
-        std::fs::create_dir_all(&dir).expect("the family's report directory");
-        let prelude = r#"report() { echo "$2" > "$DIR/$1.tmp" && mv "$DIR/$1.tmp" "$DIR/$1"; }"#;
-        let root = Command::new("sh")
+        let prelude = "exec 3<&0\nreport() { echo \"$1 $2\"; }\n";
+        let mut root = Command::new("sh")
             .arg("-c")
-            .arg(format!("{prelude}\n{script}"))
-            .env("DIR", &dir)
-            .process_group(0)
+            .arg(format!("{prelude}{script}"))
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
             .spawn()
             .expect("sh spawns");
-        Self { root, dir }
+        let hold = root.stdin.take();
+        let reports = BufReader::new(root.stdout.take().expect("piped stdout")).lines();
+        Self {
+            root,
+            hold,
+            reports,
+            seen: HashMap::new(),
+        }
     }
 
     pub fn root_pid(&self) -> u32 {
         self.root.id()
     }
 
-    /// The number the script reported as `name`, once it has.
-    pub fn reported(&self, name: &str) -> u32 {
-        let path = self.dir.join(name);
-        let deadline = Instant::now() + REPORT_TIMEOUT;
-        loop {
-            if let Ok(text) = std::fs::read_to_string(&path) {
-                return text.trim().parse().expect("a reported number");
-            }
-            assert!(
-                Instant::now() < deadline,
-                "the script never reported {name}"
-            );
-            std::thread::sleep(Duration::from_millis(10));
+    /// The number the script reported as `name` — read as soon as the script reports it.
+    pub fn reported(&mut self, name: &str) -> u32 {
+        while !self.seen.contains_key(name) {
+            let line = self
+                .reports
+                .next()
+                .unwrap_or_else(|| panic!("the script ended without reporting {name}"))
+                .expect("a report line");
+            let (reported, value) = line
+                .split_once(' ')
+                .unwrap_or_else(|| panic!("a report is `NAME VALUE`, got {line:?}"));
+            let value = value.trim().parse().expect("a reported number");
+            self.seen.insert(reported.to_string(), value);
         }
+        self.seen[name]
+    }
+
+    /// Release every held process and reap the root.
+    pub fn finish(mut self) {
+        self.release();
+    }
+
+    fn release(&mut self) {
+        drop(self.hold.take());
+        let _ = self.root.wait();
     }
 }
 
 impl Drop for ProcessFamily {
     fn drop(&mut self) {
-        let group = format!("-{}", self.root.id());
-        let _ = Command::new("kill").args(["-KILL", "--", &group]).status();
-        let _ = self.root.wait();
-        let _ = std::fs::remove_dir_all(&self.dir);
+        self.release();
     }
 }
 
-/// A sh whose subshell runs a grandchild, beside a direct child — four processes:
-/// root → subshell → grandchild (`sleep 31`), root → child (`sleep 32`).
+/// Four processes: root → subshell → grandchild, root → child; the leaves are held `cat`s.
 pub const FOUR_PROCESS_TREE: &str = r#"
-( sleep 31 & report grandchild $!; wait ) &
+( cat <&3 >/dev/null & report grandchild $!; wait ) &
 report subshell $!
-sleep 32 &
+cat <&3 >/dev/null &
 report child $!
 wait
 "#;
 
-/// A sh that runs a CPU-bound child to completion (~0.4 s on an M-series Mac), reaps it, reports
-/// `done`, and waits.
+/// A sh that runs a CPU-bound child to completion (~0.4 s of CPU on an M-series Mac) and reaps it,
+/// reports `done`, then holds.
 pub const REAPED_CPU_CHILD: &str = r#"
 awk 'BEGIN { for (i = 0; i < 10000000; i++) s += i; print s > "/dev/null" }'
 report done 1
-sleep 30
+cat <&3 >/dev/null
 "#;
+
+/// A `cat` the test holds: it runs until [`release`] closes its stdin. `spawn` returns once the
+/// child has exec'd, so it is already `cat`.
+pub fn a_held_child() -> Child {
+    Command::new("cat")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .spawn()
+        .expect("cat spawns")
+}
+
+/// Close a held child's stdin and reap it.
+pub fn release(mut child: Child) {
+    drop(child.stdin.take());
+    child.wait().expect("the held child exits");
+}
 
 /// A pid no process holds: a child that has exited and been reaped.
 pub fn a_reaped_pid() -> u32 {

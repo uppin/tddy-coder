@@ -6,12 +6,13 @@ mod support;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
-use std::process::{Child, Command};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use support::{a_reaped_pid, ProcessFamily, FOUR_PROCESS_TREE, REAPED_CPU_CHILD};
+use support::{
+    a_held_child, a_reaped_pid, release, ProcessFamily, FOUR_PROCESS_TREE, REAPED_CPU_CHILD,
+};
 use tddy_limits::LimitRegistry;
 use tddy_metrics_store::{
     daemon_store, Aggregate, MetricsSampler, MetricsStore, SeriesQuery, SessionProcessMetrics,
@@ -140,23 +141,10 @@ fn sessions_recorded(all: &[Recorded]) -> BTreeSet<String> {
         .collect()
 }
 
-fn a_sleeping_child() -> Child {
-    // `spawn` returns once the child has exec'd, so it is already `sleep`
-    Command::new("sleep")
-        .arg("30")
-        .spawn()
-        .expect("sleep spawns")
-}
-
-fn stop(mut child: Child) {
-    child.kill().expect("kill");
-    child.wait().expect("reap");
-}
-
 #[test]
 fn a_sessions_agent_children_and_grandchildren_are_counted_with_their_parents() {
     // Given
-    let family = ProcessFamily::spawn(FOUR_PROCESS_TREE);
+    let mut family = ProcessFamily::spawn(FOUR_PROCESS_TREE);
     let (root, subshell, grandchild, child) = (
         family.root_pid(),
         family.reported("subshell"),
@@ -195,12 +183,12 @@ fn a_sessions_agent_children_and_grandchildren_are_counted_with_their_parents() 
 #[test]
 fn each_recorded_process_is_labelled_with_its_pid_parent_and_command() {
     // Given
-    let sleeper = a_sleeping_child();
+    let held = a_held_child();
     let dir = tempfile::tempdir().expect("tempdir");
     let store = a_store_in(dir.path());
 
     // When
-    one_tick_of(&store, sessions(&[("s1", &[sleeper.id()])]));
+    one_tick_of(&store, sessions(&[("s1", &[held.id()])]));
 
     // Then
     let all = recorded(&store);
@@ -210,18 +198,18 @@ fn each_recorded_process_is_labelled_with_its_pid_parent_and_command() {
     let expected = BTreeMap::from([
         ("session".to_string(), "s1".to_string()),
         ("source".to_string(), "walk".to_string()),
-        ("pid".to_string(), sleeper.id().to_string()),
+        ("pid".to_string(), held.id().to_string()),
         ("ppid".to_string(), std::process::id().to_string()),
-        ("command".to_string(), "sleep".to_string()),
+        ("command".to_string(), "cat".to_string()),
     ]);
-    stop(sleeper);
+    release(held);
     assert_eq!(labels, expected);
 }
 
 #[test]
 fn a_sessions_totals_are_the_sums_of_its_processes() {
     // Given a tree of four — fewer than five, so every process is recorded individually
-    let family = ProcessFamily::spawn(FOUR_PROCESS_TREE);
+    let mut family = ProcessFamily::spawn(FOUR_PROCESS_TREE);
     family.reported("subshell");
     family.reported("grandchild");
     family.reported("child");
@@ -249,7 +237,7 @@ fn a_sessions_totals_are_the_sums_of_its_processes() {
 #[test]
 fn cpu_time_of_a_child_that_exited_stays_in_the_session_total() {
     // Given a session whose sh ran a CPU-bound awk to completion and reaped it
-    let family = ProcessFamily::spawn(REAPED_CPU_CHILD);
+    let mut family = ProcessFamily::spawn(REAPED_CPU_CHILD);
     family.reported("done");
     let dir = tempfile::tempdir().expect("tempdir");
     let store = a_store_in(dir.path());
@@ -265,9 +253,9 @@ fn cpu_time_of_a_child_that_exited_stays_in_the_session_total() {
 #[test]
 fn only_the_five_largest_processes_are_recorded_individually() {
     // Given a sh with six children — seven processes
-    let family = ProcessFamily::spawn(
+    let mut family = ProcessFamily::spawn(
         r#"
-for i in 1 2 3 4 5 6; do sleep 3$i & done
+for i in 1 2 3 4 5 6; do cat <&3 >/dev/null & done
 report started 1
 wait
 "#,
@@ -305,16 +293,16 @@ wait
 fn a_session_whose_root_has_exited_records_nothing_while_others_are_recorded() {
     // Given
     let gone = a_reaped_pid();
-    let sleeper = a_sleeping_child();
+    let held = a_held_child();
     let dir = tempfile::tempdir().expect("tempdir");
     let store = a_store_in(dir.path());
 
     // When
     one_tick_of(
         &store,
-        sessions(&[("s-gone", &[gone]), ("s-live", &[sleeper.id()])]),
+        sessions(&[("s-gone", &[gone]), ("s-live", &[held.id()])]),
     );
-    stop(sleeper);
+    release(held);
 
     // Then
     assert_eq!(
@@ -327,16 +315,16 @@ fn a_session_whose_root_has_exited_records_nothing_while_others_are_recorded() {
 #[test]
 fn a_session_with_a_process_the_daemon_may_not_inspect_records_nothing() {
     // Given launchd (pid 1, root's) as one session's root — these tests run unprivileged
-    let sleeper = a_sleeping_child();
+    let held = a_held_child();
     let dir = tempfile::tempdir().expect("tempdir");
     let store = a_store_in(dir.path());
 
     // When
     one_tick_of(
         &store,
-        sessions(&[("s-launchd", &[1]), ("s-live", &[sleeper.id()])]),
+        sessions(&[("s-launchd", &[1]), ("s-live", &[held.id()])]),
     );
-    stop(sleeper);
+    release(held);
 
     // Then
     assert_eq!(
@@ -381,8 +369,8 @@ fn with_session_processes_off_no_session_series_is_recorded() {
 #[test]
 fn with_session_processes_on_the_daemon_store_records_the_sessions_its_provider_reports() {
     // Given
-    let sleeper = a_sleeping_child();
-    let pid = sleeper.id();
+    let held = a_held_child();
+    let pid = held.id();
     let asked = Arc::new(AtomicUsize::new(0));
     let provider: SessionRootsProvider = {
         let asked = Arc::clone(&asked);
@@ -408,7 +396,7 @@ fn with_session_processes_on_the_daemon_store_records_the_sessions_its_provider_
 
     // When
     sampler.tick(noon()).expect("a tick");
-    stop(sleeper);
+    release(held);
 
     // Then
     let all = recorded(&store);

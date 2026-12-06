@@ -5,9 +5,9 @@ mod support;
 
 use std::collections::BTreeSet;
 use std::io::ErrorKind;
-use std::process::Command;
-
-use support::{a_reaped_pid, ProcessFamily, FOUR_PROCESS_TREE, REAPED_CPU_CHILD};
+use support::{
+    a_held_child, a_reaped_pid, release, ProcessFamily, FOUR_PROCESS_TREE, REAPED_CPU_CHILD,
+};
 use tddy_metrics::process_tree::{read_process, ProcessReading, ProcessTree};
 
 fn a_reading(pid: u32, footprint_bytes: u64) -> ProcessReading {
@@ -31,39 +31,32 @@ fn parent_links(tree: &ProcessTree) -> BTreeSet<(u32, u32)> {
 
 #[test]
 fn reading_a_child_names_its_parent_and_command() {
-    // Given — `spawn` returns once the child has exec'd, so it is already `sleep`
-    let mut child = Command::new("sleep")
-        .arg("30")
-        .spawn()
-        .expect("sleep spawns");
+    // Given
+    let child = a_held_child();
+    let pid = child.id();
 
     // When
-    let reading = read_process(child.id());
-    child.kill().expect("kill");
-    child.wait().expect("reap");
+    let reading = read_process(pid);
+    release(child);
 
     // Then
     let reading = reading.expect("a live child is readable");
     assert_eq!(
         (reading.pid, reading.ppid, reading.command.as_str()),
-        (child.id(), std::process::id(), "sleep")
+        (pid, std::process::id(), "cat")
     );
 }
 
 #[test]
 fn a_live_process_has_resident_memory_and_a_footprint() {
     // Given
-    let mut child = Command::new("sleep")
-        .arg("30")
-        .spawn()
-        .expect("sleep spawns");
+    let child = a_held_child();
 
     // When
     let reading = read_process(child.id());
-    child.kill().expect("kill");
-    child.wait().expect("reap");
+    release(child);
 
-    // Then — how many pages the kernel keeps for `sleep` is the kernel's choice; only "some" is ours
+    // Then — how many pages the kernel keeps for `cat` is the kernel's choice; only "some" is ours
     let reading = reading.expect("a live child is readable");
     assert!(
         reading.resident_bytes > 0 && reading.footprint_bytes > 0,
@@ -101,7 +94,7 @@ fn reading_a_process_of_another_user_is_permission_denied() {
 #[test]
 fn the_cpu_time_of_a_reaped_child_is_read_on_its_parent() {
     // Given a sh that ran a CPU-bound awk to completion and reaped it
-    let family = ProcessFamily::spawn(REAPED_CPU_CHILD);
+    let mut family = ProcessFamily::spawn(REAPED_CPU_CHILD);
     family.reported("done");
 
     // When
@@ -118,7 +111,7 @@ fn the_cpu_time_of_a_reaped_child_is_read_on_its_parent() {
 #[test]
 fn a_walk_lists_every_descendant_with_its_parent() {
     // Given
-    let family = ProcessFamily::spawn(FOUR_PROCESS_TREE);
+    let mut family = ProcessFamily::spawn(FOUR_PROCESS_TREE);
     let (root, subshell, grandchild, child) = (
         family.root_pid(),
         family.reported("subshell"),
@@ -144,7 +137,7 @@ fn a_walk_lists_every_descendant_with_its_parent() {
 #[test]
 fn a_root_inside_another_roots_tree_is_counted_once() {
     // Given
-    let family = ProcessFamily::spawn(FOUR_PROCESS_TREE);
+    let mut family = ProcessFamily::spawn(FOUR_PROCESS_TREE);
     let subshell = family.reported("subshell");
     family.reported("grandchild");
     family.reported("child");

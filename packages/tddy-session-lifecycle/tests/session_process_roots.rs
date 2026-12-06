@@ -5,7 +5,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command};
+use std::process::{Child, Command, Stdio};
 use std::sync::Arc;
 
 use tddy_changeset::tab_roster::{
@@ -57,17 +57,19 @@ fn started_at(pid: u32) -> u64 {
         .epoch_secs()
 }
 
+/// A pane the test holds: `cat` runs until [`release`] closes its stdin. `spawn` returns once the
+/// child has exec'd.
 fn a_pane() -> Child {
-    // `spawn` returns once the child has exec'd
-    Command::new("sleep")
-        .arg("30")
+    Command::new("cat")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
         .spawn()
-        .expect("sleep spawns")
+        .expect("cat spawns")
 }
 
-fn stop(mut child: Child) {
-    child.kill().expect("kill");
-    child.wait().expect("reap");
+fn release(mut child: Child) {
+    drop(child.stdin.take());
+    child.wait().expect("the held pane exits");
 }
 
 /// A pid no process holds: a child that has exited and been reaped.
@@ -85,8 +87,9 @@ async fn an_agent_main(manager: &CliSessionManager, session_id: &str, worktree: 
             "cursor-cli",
             worktree.to_path_buf(),
             "",
-            // an agent main starts from a cleared environment, so no PATH lookup
-            vec!["/bin/sleep".to_string(), "30".to_string()],
+            // an agent main starts from a cleared environment, so no PATH lookup; `cat` reads its PTY
+            // until `kill_all` stops it
+            vec!["/bin/cat".to_string()],
             Vec::new(),
             None,
             None,
@@ -159,7 +162,7 @@ async fn a_tmux_run_session_is_rooted_at_its_pane_not_the_tmux_client() {
     let roots = roots_by_session(&a_store_over(&manager), data_dir.path()).await;
     manager.kill_all().await;
     let pane_pid = pane.id();
-    stop(pane);
+    release(pane);
 
     // Then
     assert_eq!(
@@ -188,7 +191,7 @@ async fn a_tmux_run_session_whose_pane_pid_was_reused_is_left_out() {
     // When
     let roots = roots_by_session(&a_store_over(&manager), data_dir.path()).await;
     manager.kill_all().await;
-    stop(pane);
+    release(pane);
 
     // Then
     assert_eq!(roots, BTreeMap::new());
@@ -246,7 +249,7 @@ fn a_pane_whose_recorded_start_matches_is_the_root() {
     // When
     let root = tmux_pane_root(&dir);
     let pane_pid = pane.id();
-    stop(pane);
+    release(pane);
 
     // Then
     assert_eq!(root, Ok(Some(pane_pid)));
@@ -269,7 +272,7 @@ fn a_pane_whose_pid_now_names_a_later_process_is_refused_as_reused() {
     // When
     let root = tmux_pane_root(&dir);
     let pane_pid = pane.id();
-    stop(pane);
+    release(pane);
 
     // Then
     assert_eq!(
@@ -316,7 +319,7 @@ fn a_tmux_run_session_without_a_recorded_start_is_refused_as_not_recorded() {
 
     // When
     let root = tmux_pane_root(&dir);
-    stop(pane);
+    release(pane);
 
     // Then
     assert_eq!(root, Err(PaneRootRefusal::NotRecorded));
