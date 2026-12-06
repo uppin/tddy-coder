@@ -159,8 +159,19 @@ impl CoderWorkspaceApi for CoderRestClient {
         workspace_id: &str,
         ttl_ms: Option<u64>,
     ) -> Result<(), CoderRestError> {
-        let _ = (&self.client, credentials, workspace_id, ttl_ms);
-        todo!("TODO(coder-schedule): implement")
+        let response = self
+            .client
+            .put(format!(
+                "{}/api/v2/workspaces/{workspace_id}/ttl",
+                credentials.url.trim_end_matches('/')
+            ))
+            .header("Coder-Session-Token", credentials.token.expose())
+            .timeout(WORKSPACE_TIMEOUT)
+            .json(&serde_json::json!({ "ttl_ms": ttl_ms }))
+            .send()
+            .await
+            .map_err(|error| CoderRestError::Unreachable(error.to_string()))?;
+        change_outcome(workspace_id, response).await
     }
 
     async fn put_extend(
@@ -169,9 +180,55 @@ impl CoderWorkspaceApi for CoderRestClient {
         workspace_id: &str,
         deadline_unix_ms: u64,
     ) -> Result<(), CoderRestError> {
-        let _ = (&self.client, credentials, workspace_id, deadline_unix_ms);
-        todo!("TODO(coder-schedule): implement")
+        let response = self
+            .client
+            .put(format!(
+                "{}/api/v2/workspaces/{workspace_id}/extend",
+                credentials.url.trim_end_matches('/')
+            ))
+            .header("Coder-Session-Token", credentials.token.expose())
+            .timeout(WORKSPACE_TIMEOUT)
+            .json(&serde_json::json!({
+                "deadline": unix_ms_to_rfc3339(deadline_unix_ms)
+            }))
+            .send()
+            .await
+            .map_err(|error| CoderRestError::Unreachable(error.to_string()))?;
+        change_outcome(workspace_id, response).await
     }
+}
+
+/// A schedule change's answer: success is an empty `Ok`; the deployment refusing the change —
+/// a 400 (e.g. a deadline beyond the template's max) or a 401/403 — is `Rejected` in its own
+/// words, a missing workspace is `NotFound`, any other non-success is `Unusable`, an unreachable
+/// deployment was already mapped by the caller.
+async fn change_outcome(
+    workspace_id: &str,
+    response: reqwest::Response,
+) -> Result<(), CoderRestError> {
+    let status = response.status();
+    let body = response
+        .text()
+        .await
+        .unwrap_or_else(|error| format!("(its body could not be read: {error})"));
+    if status == reqwest::StatusCode::BAD_REQUEST
+        || status == reqwest::StatusCode::UNAUTHORIZED
+        || status == reqwest::StatusCode::FORBIDDEN
+    {
+        return Err(CoderRestError::Rejected(rejection_message(&body)));
+    }
+    if status == reqwest::StatusCode::NOT_FOUND {
+        return Err(CoderRestError::NotFound(workspace_id.to_string()));
+    }
+    if !status.is_success() {
+        let seen: String = body.trim().chars().take(REFUSAL_BODY_LIMIT).collect();
+        return Err(CoderRestError::Unusable(if seen.is_empty() {
+            status.to_string()
+        } else {
+            format!("{status}: {seen}")
+        }));
+    }
+    Ok(())
 }
 
 /// The deployment's reason for refusing a token: its JSON `message`, or the body itself.
@@ -374,6 +431,47 @@ fn days_from_civil(year: i64, month: i64, day: i64) -> i64 {
     era * 146097 + day_of_era - 719468
 }
 
+/// Unix milliseconds as the RFC3339 UTC string Coder reads a build deadline as
+/// (`YYYY-MM-DDTHH:MM:SS[.mmm]Z`) — the inverse of [`rfc3339_to_unix_ms`]'s read, by the same
+/// no-datetime-crate approach: civil-from-days is days-from-civil's inverse.
+fn unix_ms_to_rfc3339(unix_ms: u64) -> String {
+    let secs = (unix_ms / 1000) as i64;
+    let millis = (unix_ms % 1000) as i64;
+    let days = secs.div_euclid(86_400);
+    let second_of_day = secs.rem_euclid(86_400);
+    let (year, month, day) = civil_from_days(days);
+    let (hour, minute, second) = (
+        second_of_day / 3600,
+        (second_of_day % 3600) / 60,
+        second_of_day % 60,
+    );
+    let clock = format!("{hour:02}:{minute:02}:{second:02}");
+    if millis == 0 {
+        format!("{year:04}-{month:02}-{day:02}T{clock}Z")
+    } else {
+        format!("{year:04}-{month:02}-{day:02}T{clock}.{millis:03}Z")
+    }
+}
+
+/// The civil date of a count of days since the unix epoch (Howard Hinnant's civil-from-days).
+fn civil_from_days(days: i64) -> (i64, i64, i64) {
+    let z = days + 719_468;
+    let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
+    let day_of_era = z - era * 146_097;
+    let year_of_era =
+        (day_of_era - day_of_era / 1460 + day_of_era / 36_524 - day_of_era / 146_096) / 365;
+    let year = year_of_era + era * 400;
+    let day_of_year = day_of_era - (365 * year_of_era + year_of_era / 4 - year_of_era / 100);
+    let month_prime = (5 * day_of_year + 2) / 153;
+    let day = day_of_year - (153 * month_prime + 2) / 5 + 1;
+    let month = if month_prime < 10 {
+        month_prime + 3
+    } else {
+        month_prime - 9
+    };
+    (year + i64::from(month <= 2), month, day)
+}
+
 /// A `±HH:MM` zone suffix to seconds east of UTC.
 fn offset_of(zone: &str) -> Result<i64, String> {
     let sign = match zone.as_bytes().first() {
@@ -471,5 +569,29 @@ mod tests {
             matches!(refused, Err(CoderRestError::Unusable(_))),
             "got {refused:?}"
         );
+    }
+
+    #[test]
+    fn a_rfc3339_deadline_survives_a_round_trip_through_its_millisecond_encoding() {
+        // Given
+        let deadline = "2026-12-04T18:30:00.500Z";
+
+        // When
+        let encoded = unix_ms_to_rfc3339(rfc3339_to_unix_ms(deadline).expect("a deadline") as u64);
+
+        // Then
+        assert_eq!(encoded, deadline);
+    }
+
+    #[test]
+    fn a_whole_second_deadline_is_encoded_without_a_fraction() {
+        // Given
+        let deadline = "2026-12-04T18:30:00Z";
+
+        // When
+        let encoded = unix_ms_to_rfc3339(rfc3339_to_unix_ms(deadline).expect("a deadline") as u64);
+
+        // Then
+        assert_eq!(encoded, deadline);
     }
 }

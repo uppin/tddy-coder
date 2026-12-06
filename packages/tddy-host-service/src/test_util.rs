@@ -316,3 +316,19 @@ pub fn a_coder_workspace(
         status: status.to_string(),
     }
 }
+
+const DAY_MS: u64 = 24 * 60 * 60 * 1000;
+
+/// Milliseconds since the unix epoch — the clock the schedule fixtures hang their times off.
+pub fn now_unix_ms() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis() as u64)
+        .unwrap_or(0)
+}
+
+/// A build deadline a day out from this run: a readable offset whose every use in a schedule
+/// test stays in the future however the calendar moves.
+pub fn a_deadline() -> u64 {
+    now_unix_ms() + DAY_MS
+}

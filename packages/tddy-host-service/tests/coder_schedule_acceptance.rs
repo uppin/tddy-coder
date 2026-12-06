@@ -18,11 +18,11 @@ use tddy_host_service::coder_lifecycle::CoderHostLifecycle;
 use tddy_host_service::coder_rest::{CoderRestError, CoderWorkspaceApi, CoderWorkspaceDetail};
 use tddy_host_service::coder_workspaces::CoderCredentials;
 use tddy_host_service::host_lifecycle::{HostLifecycle, HostLifecycleError, LifecycleOp};
+use tddy_host_service::test_util::{a_deadline, now_unix_ms};
 use tddy_remote_shell::CoderWorkspaceRef;
 
 const DEVBOX: &str = "laptop/coder/coder-3f1c9a52@coder.example.com/ada/devbox";
 const WS_ID: &str = "0f7e2b8c-1b7a-4b6e-9a11-3c2d1e0f9a88";
-const DEADLINE: u64 = 1_796_409_000_000;
 const HOUR: u64 = 60 * 60 * 1000;
 
 /// One workspace that answers like a deployment: `/extend` moves its deadline (or refuses past
@@ -120,19 +120,20 @@ fn the_devbox(deployment: Arc<ADeployment>) -> CoderHostLifecycle {
 async fn extending_a_running_workspace_moves_its_deadline_by_the_given_time_and_answers_the_new_one(
 ) {
     // Given
-    let deployment = a_deployment("running", Some(DEADLINE), Some(8 * HOUR));
+    let deadline = a_deadline();
+    let deployment = a_deployment("running", Some(deadline), Some(8 * HOUR));
     let devbox = the_devbox(deployment.clone());
 
     // When
     let state = devbox.extend_shutdown(HOUR).await.expect("extended");
 
     // Then
-    assert_eq!(state.shutdown_at_unix_ms, Some(DEADLINE + HOUR));
+    assert_eq!(state.shutdown_at_unix_ms, Some(deadline + HOUR));
     assert_eq!(
         deployment.calls.lock().unwrap().clone(),
         vec![format!(
             "PUT /workspaces/{WS_ID}/extend {}",
-            DEADLINE + HOUR
+            deadline + HOUR
         )]
     );
 }
@@ -141,9 +142,10 @@ async fn extending_a_running_workspace_moves_its_deadline_by_the_given_time_and_
 async fn setting_a_shutdown_on_a_manual_shutdown_workspace_turns_auto_stop_on_and_answers_the_time()
 {
     // Given — running with auto-stop off
+    let deadline = a_deadline();
     let deployment = a_deployment("running", None, None);
     let devbox = the_devbox(deployment.clone());
-    let at = DEADLINE + 3 * HOUR;
+    let at = deadline + 3 * HOUR;
 
     // When
     let state = devbox.set_shutdown(at).await.expect("set");
@@ -162,7 +164,7 @@ async fn setting_a_shutdown_on_a_manual_shutdown_workspace_turns_auto_stop_on_an
 #[tokio::test]
 async fn cancelling_turns_auto_stop_off_and_answers_what_coder_now_reports() {
     // Given
-    let deployment = a_deployment("running", Some(DEADLINE), Some(8 * HOUR));
+    let deployment = a_deployment("running", Some(a_deadline()), Some(8 * HOUR));
     let devbox = the_devbox(deployment.clone());
 
     // When
@@ -184,7 +186,10 @@ async fn each_schedule_operation_on_a_stopped_workspace_is_refused_as_not_runnin
 
     // When
     let refusals = [
-        devbox.set_shutdown(DEADLINE).await.expect_err("stopped"),
+        devbox
+            .set_shutdown(a_deadline())
+            .await
+            .expect_err("stopped"),
         devbox.extend_shutdown(HOUR).await.expect_err("stopped"),
         devbox.cancel_shutdown().await.expect_err("stopped"),
     ];
@@ -230,9 +235,10 @@ async fn extending_a_workspace_with_no_deadline_is_refused() {
 #[tokio::test]
 async fn a_coder_refusal_is_returned_with_coders_message() {
     // Given — the template's max deadline is one hour out
+    let deadline = a_deadline();
     let deployment = Arc::new(ADeployment {
-        refuse_beyond: Some(DEADLINE + HOUR),
-        ..Arc::try_unwrap(a_deployment("running", Some(DEADLINE), Some(8 * HOUR)))
+        refuse_beyond: Some(deadline + HOUR),
+        ..Arc::try_unwrap(a_deployment("running", Some(deadline), Some(8 * HOUR)))
             .ok()
             .expect("unshared")
     });
@@ -256,7 +262,7 @@ async fn a_coder_refusal_is_returned_with_coders_message() {
 #[tokio::test]
 async fn a_coder_host_advertises_set_extend_and_cancel() {
     // Given
-    let devbox = the_devbox(a_deployment("running", Some(DEADLINE), Some(8 * HOUR)));
+    let devbox = the_devbox(a_deployment("running", Some(a_deadline()), Some(8 * HOUR)));
 
     // When
     let capabilities = devbox.capabilities();
@@ -264,5 +270,29 @@ async fn a_coder_host_advertises_set_extend_and_cancel() {
     // Then
     assert!(
         capabilities.set_shutdown && capabilities.extend_shutdown && capabilities.cancel_shutdown
+    );
+}
+
+#[tokio::test]
+async fn setting_a_shutdown_in_the_past_is_refused_and_nothing_is_sent_to_coder() {
+    // Given — a running workspace and a time an hour behind this run
+    let deployment = a_deployment("running", Some(a_deadline()), Some(8 * HOUR));
+    let devbox = the_devbox(deployment.clone());
+    let at = now_unix_ms() - HOUR;
+
+    // When
+    let refused = devbox.set_shutdown(at).await.expect_err("in the past");
+
+    // Then
+    assert_eq!(
+        refused,
+        HostLifecycleError::NotApplicable {
+            op: LifecycleOp::SetShutdown,
+            reason: "the time is in the past".to_string(),
+        }
+    );
+    assert!(
+        deployment.calls.lock().unwrap().is_empty(),
+        "nothing was sent to Coder"
     );
 }

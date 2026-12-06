@@ -16,14 +16,13 @@ use tddy_host_service::coder_workspaces::CoderCredentials;
 use tddy_host_service::host_lifecycle::{
     HostLifecycle, HostLifecycleError, HostLifecycleKind, HostLifecycles,
 };
-use tddy_host_service::test_util::{test_config, test_user_resolver, TEST_TOKEN};
+use tddy_host_service::test_util::{a_deadline, test_config, test_user_resolver, TEST_TOKEN};
 use tddy_host_service::HostServiceImpl;
 use tddy_remote_shell::CoderWorkspaceRef;
 use tddy_rpc::{Code, Request};
 use tddy_service::proto::host::{ExtendHostShutdownRequest, HostService, SetHostShutdownRequest};
 
 const DEVBOX: &str = "laptop/coder/coder-3f1c9a52@coder.example.com/ada/devbox";
-const DEADLINE: u64 = 1_796_409_000_000;
 const HOUR: u64 = 60 * 60 * 1000;
 
 struct ARunningDevbox(Mutex<Option<u64>>);
@@ -86,7 +85,7 @@ impl HostLifecycleKind for TheDevboxKind {
     }
 }
 
-fn a_host_service(data: &tempfile::TempDir) -> HostServiceImpl {
+fn a_host_service(data: &tempfile::TempDir, deadline: u64) -> HostServiceImpl {
     HostServiceImpl::new(
         DaemonConfig {
             daemon_instance_id: Some("laptop".to_string()),
@@ -96,15 +95,16 @@ fn a_host_service(data: &tempfile::TempDir) -> HostServiceImpl {
         test_user_resolver(),
     )
     .with_host_lifecycles(Arc::new(HostLifecycles::new(Arc::new(TheDevboxKind(
-        Arc::new(ARunningDevbox(Mutex::new(Some(DEADLINE)))),
+        Arc::new(ARunningDevbox(Mutex::new(Some(deadline)))),
     )))))
 }
 
 #[tokio::test]
 async fn extend_host_shutdown_answers_the_state_after_the_change() {
     // Given
+    let deadline = a_deadline();
     let data = tempfile::tempdir().unwrap();
-    let service = a_host_service(&data);
+    let service = a_host_service(&data, deadline);
 
     // When
     let state = service
@@ -120,21 +120,21 @@ async fn extend_host_shutdown_answers_the_state_after_the_change() {
         .expect("a state");
 
     // Then
-    assert_eq!(state.shutdown_at_unix_ms, Some(DEADLINE + HOUR));
+    assert_eq!(state.shutdown_at_unix_ms, Some(deadline + HOUR));
 }
 
 #[tokio::test]
 async fn set_host_shutdown_on_an_ssh_host_is_refused_naming_the_host_kind() {
     // Given
     let data = tempfile::tempdir().unwrap();
-    let service = a_host_service(&data);
+    let service = a_host_service(&data, a_deadline());
 
     // When
     let refused = service
         .set_host_shutdown(Request::direct(SetHostShutdownRequest {
             session_token: TEST_TOKEN.to_string(),
             host_id: "laptop/ssh/build-box".to_string(),
-            at_unix_ms: DEADLINE,
+            at_unix_ms: a_deadline(),
         }))
         .await
         .expect_err("SSH hosts have no schedule");
