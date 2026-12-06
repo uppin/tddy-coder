@@ -13489,6 +13489,7 @@ dependencies = [
  "tauri-plugin-notification",
  "tauri-plugin-opener",
  "tauri-plugin-wdio-webdriver",
+ "tddy-app-debug",
  "tddy-core",
  "tddy-daemon",
  "tddy-daemon-kernel",

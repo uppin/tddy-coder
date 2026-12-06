@@ -66,8 +66,20 @@ registered stack is linear (flattening cost: it cannot merge before n4).
 
 ## Draft PR contract
 
-Commit 2 (pending the build slot) publishes the `AppDebugNativeEvaluator` trait and the failing tests
-below.
+Published (commit 2, pass 2):
+- `tddy-app-debug::native`: `AppDebugNativeEvaluator::start(run_request_id, script)`, `EvalSite`
+  (`InPage` / `Native` / `Unavailable`) and `eval_site(target, has_native_evaluator)`;
+  `AppDebug::with_native_evaluator` and `native_evaluator()`. These are a builder and an accessor, not
+  a new `AppDebugParts` field, because a new field would change n1's symbol.
+- `tddy-daemon`: `RuntimeOptions::with_app_debug_native_evaluator` and its field (consumed in `build`
+  at green: `TODO(eval-desktop)`).
+- `tddy-desktop`: `app_debug_evaluator.rs` (`TauriNativeEvaluator`, `wrapper_script`, `PAGE_HOOK`);
+  `tddy-app-debug` added as a dependency (a workspace crate).
+- `tddy-client-web` `appDebug/nativeEvalHook.ts`: `installNativeEvalHook(target, runner, answer)`,
+  `NATIVE_EVAL_HOOK` (`window.__tddyAppDebug`).
+- **Refined by pass 2:** following n3's two-request approval, the native call starts the script under
+  the `RunApprovedEval` request id. The page's `runApproved` refuses any other id.
+- 2 acceptance and 7 unit tests, listed below.
 
 ## Green wave
 
@@ -119,9 +131,26 @@ below.
 
 - [ ] **Unit** `packages/tddy-desktop/src-tauri/src/app_debug_evaluator.rs`:
   - `the_wrapper_returns_a_thrown_error_as_a_value`
-  - `a_desktop_target_routes_eval_to_the_native_evaluator`
-- [ ] **E2E (wdio)** `packages/tddy-desktop/e2e/appDebugEval.e2e.ts`:
-  - with the release CSP, an approved eval whose script `await`s returns its settled value.
+- [ ] **Unit** `packages/tddy-app-debug/src/native.rs`:
+  - `a_desktop_target_routes_eval_to_the_native_evaluator` (moved here from the desktop crate:
+    routing is the daemon's decision, `eval_site`).
+- [ ] **E2E (wdio)** `packages/tddy-desktop/e2e/appDebugEval.e2e.ts` ⚠️ **written, not run locally**
+  (needs `bun run e2e`, a wdio build of the app):
+  - the release CSP blocks in-page evaluation;
+  - the page exposes the hook the native wrapper calls, which settles an awaiting function.
+  - The full daemon path (sign-in, a granted session, the agent's `AppDebugEval`, the Run click) needs
+    an e2e fixture that can sign in. Today the harness reaches only the start of GitHub sign-in, so
+    that path is a TODO below.
+
+### Unit tests (6f)
+
+- `packages/tddy-desktop/src-tauri/src/app_debug_evaluator.rs`: the wrapper hands the script to
+  `runApproved` as an async function; a run id is embedded as a JSON string.
+- `packages/tddy-app-debug/src/native.rs`: a browser tab runs its approved script itself whatever the
+  host; a desktop window without a native evaluator is never sent an in-page run.
+- `packages/tddy-client-web/src/appDebug/nativeEvalHook.test.ts`: the hook runs an awaiting function
+  and answers its settled value; it answers the runner's refusal for an unapproved run; uninstalling
+  removes the global.
 
 ## Decisions & Trade-offs
 
@@ -130,6 +159,10 @@ Inherits D1–D10 from n1's PRD (#1160): D10 (awaited results on both targets) i
   the page evaluate code.
 
 ## Technical Debt & Production Readiness
+
+- **TODO(eval-desktop)**: the wdio e2e covers the CSP premise and the page hook only. An end-to-end of
+  an agent's `AppDebugEval` through the daemon to the native evaluator needs a sign-in-capable e2e
+  fixture (`packages/tddy-desktop/e2e/fixtures/e2e.daemon.yaml` has none).
 
 ## Refactoring Needed
 
@@ -155,11 +188,11 @@ Inherits D1–D10 from n1's PRD (#1160): D10 (awaited results on both targets) i
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` for items this change touches (Step 2b)
 - [x] Create/update PRD documentation
 - [x] Create changeset (this document)
-- [ ] Pass 2 commit 2 — API surface + failing tests (waits for the build slot)
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
-- [ ] USER REVIEW — acceptance tests
-- [ ] TDD Red — write failing unit/integration tests
+- [x] Pass 2 commit 2 — contract published: surface + 2 acceptance + 7 unit tests failing on `TODO(eval-desktop)`; the wdio e2e (2 tests) is written but not run locally
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
+- [x] USER REVIEW — acceptance tests (pre-approved by the operator 2026-12-06)
+- [x] TDD Red — write failing unit/integration tests
 - [ ] TDD Green — implement with quality code
 - [ ] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete

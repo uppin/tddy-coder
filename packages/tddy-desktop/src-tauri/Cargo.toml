@@ -33,6 +33,8 @@ async-trait = "0.1"
 tddy-daemon-kernel = { path = "../../tddy-daemon-kernel" }
 # The daemon this application is a host for: one process, one service roster.
 tddy-daemon = { path = "../../tddy-daemon" }
+# `#app-debug` n5: the native evaluator port the hosted daemon calls for a desktop eval.
+tddy-app-debug = { path = "../../tddy-app-debug" }
 # `CliSessionManager` is defined here, and was reached as `tddy_daemon::cli_session_manager`
 # until `#carve` 4/10 removed that facade.
 tddy-session-lifecycle = { path = "../../tddy-session-lifecycle" }
