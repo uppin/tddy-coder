@@ -65,6 +65,9 @@ impl tddy_tool_engine::exec_tool_service::ExecToolHandler for ExecToolRpcHandler
         self.rpc_activity.record();
         let req = request.into_inner();
         super::notification_relay::refuse_a_relay_name_on_a_stream(&req.tool_name)?;
+        // An app debug tool call is never forwarded to or from a peer (`#app-debug` n1): refused,
+        // audited, here — the same refusal the unary path gives ahead of its forward.
+        self.refuse_a_peer_addressed_app_debug_call(&req).await?;
         let req_conn = wire_same::<ExecuteToolRequest, ConnExecuteToolRequest>(&req)?;
 
         if let PeerRoute::Forward { peer_instance_id } = self
