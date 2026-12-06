@@ -39,19 +39,37 @@ function aDaemonReportingTheTools(on: boolean): { backend: InMemoryRpcBackend; e
 /** Attach through `backend`, collecting every reported change. */
 function attachThrough(backend: InMemoryRpcBackend) {
   const changes: WindowAttachment[] = [];
+  // The page's own `onChange` is the signal the async work is done — no timer guesses when.
+  let awaken: () => void = () => {};
+  /**
+   * Resolves once the page has reported `count` times. The deadline only bounds failure: the
+   * resolution is the report itself, and 1s is far above what an in-memory transport needs.
+   */
+  const reported = (count: number): Promise<void> =>
+    changes.length >= count
+      ? Promise.resolve()
+      : new Promise<void>((resolve, reject) => {
+          awaken = () => {
+            if (changes.length >= count) resolve();
+          };
+          setTimeout(
+            () => reject(new Error(`the page reported ${changes.length} times, expected ${count}`)),
+            1_000,
+          );
+        });
+
   const handle = attachThisWindow({
     client: createClient(AppDebugService, backend.transport()),
     sessionToken: OPERATOR_TOKEN,
     userAgent: "a browser",
     pagePath: "/",
     capabilities: ["list"],
-    onChange: (attachment) => changes.push(attachment),
+    onChange: (attachment) => {
+      changes.push(attachment);
+      awaken();
+    },
   });
-  return { handle, changes };
-}
-
-async function settled(): Promise<void> {
-  await new Promise((resolve) => setTimeout(resolve, 20));
+  return { handle, changes, reported };
 }
 
 describe("attaching this window for the app debug tools", () => {
@@ -60,8 +78,8 @@ describe("attaching this window for the app debug tools", () => {
     const { backend } = aDaemonReportingTheTools(true);
 
     // When this window attaches
-    const { changes } = attachThrough(backend);
-    await settled();
+    const { changes, reported } = attachThrough(backend);
+    await reported(2);
 
     // Then it went from detached to attached-and-on, with the daemon's window id and target
     expect(changes).toEqual([
@@ -75,8 +93,8 @@ describe("attaching this window for the app debug tools", () => {
     const { backend } = aDaemonReportingTheTools(false);
 
     // When this window attaches
-    const { changes } = attachThrough(backend);
-    await settled();
+    const { changes, reported } = attachThrough(backend);
+    await reported(2);
 
     // Then the window knows it is attached, and that nothing may be captured or shown
     expect(changes.at(-1)).toEqual({
@@ -90,8 +108,8 @@ describe("attaching this window for the app debug tools", () => {
   it("detaching ends the stream and reports the window detached", async () => {
     // Given an attached window
     const { backend, ended } = aDaemonReportingTheTools(true);
-    const { handle, changes } = attachThrough(backend);
-    await settled();
+    const { handle, changes, reported } = attachThrough(backend);
+    await reported(2);
 
     // When the operator detaches it
     handle.detach();
@@ -110,8 +128,8 @@ describe("attaching this window for the app debug tools", () => {
     );
 
     // When this window attaches
-    const { changes } = attachThrough(backend);
-    await settled();
+    const { changes, reported } = attachThrough(backend);
+    await reported(1);
 
     // Then it never left `detached`
     expect(changes).toEqual([{ kind: "detached" }]);

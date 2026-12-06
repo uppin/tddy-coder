@@ -146,6 +146,7 @@ impl AppDebugService for AppDebugServiceImpl {
             None => {
                 let mut record =
                     AuditRecord::base(crate::audit::mint_audit_id(), AuditOutcome::Refused, "", "");
+                record.tool = "SetSessionGrant".to_string();
                 record.session_id = request.session_id.clone();
                 let refusal = Refusal::new(
                     RefusalCode::PermissionDenied,
@@ -239,14 +240,14 @@ impl AppDebugService for AppDebugServiceImpl {
         let caller = match self.tools.callers().resolve(&request.session_token).await {
             Some(caller) => caller,
             None => {
+                let mut record =
+                    AuditRecord::base(crate::audit::mint_audit_id(), AuditOutcome::Refused, "", "");
+                record.tool = "ListSessionGrants".to_string();
                 let refusal = Refusal::new(
                     RefusalCode::PermissionDenied,
                     "the session token does not resolve to a caller this daemon knows",
                 );
-                return Err(self.audited_refusal(
-                    AuditRecord::base(crate::audit::mint_audit_id(), AuditOutcome::Refused, "", ""),
-                    refusal,
-                ));
+                return Err(self.audited_refusal(record, refusal));
             }
         };
         if caller.is_agent() {
@@ -286,14 +287,14 @@ impl AppDebugService for AppDebugServiceImpl {
         let caller = match self.tools.callers().resolve(&request.session_token).await {
             Some(caller) => caller,
             None => {
+                let mut record =
+                    AuditRecord::base(crate::audit::mint_audit_id(), AuditOutcome::Refused, "", "");
+                record.tool = "ListAuditEntries".to_string();
                 let refusal = Refusal::new(
                     RefusalCode::PermissionDenied,
                     "the session token does not resolve to a caller this daemon knows",
                 );
-                return Err(self.audited_refusal(
-                    AuditRecord::base(crate::audit::mint_audit_id(), AuditOutcome::Refused, "", ""),
-                    refusal,
-                ));
+                return Err(self.audited_refusal(record, refusal));
             }
         };
         if caller.is_agent() {

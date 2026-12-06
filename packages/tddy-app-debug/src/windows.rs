@@ -15,6 +15,7 @@ use tddy_service::proto::app_debug::AppDebugFrame;
 use tokio::sync::mpsc::UnboundedReceiver;
 use tokio_stream::Stream;
 
+use crate::audit::unix_ms_now;
 use crate::caller::Caller;
 use crate::refusal::{Refusal, RefusalCode};
 
@@ -115,13 +116,6 @@ fn next_window_serial() -> u64 {
     use std::sync::atomic::{AtomicU64, Ordering};
     static NEXT: AtomicU64 = AtomicU64::new(1);
     NEXT.fetch_add(1, Ordering::Relaxed)
-}
-
-fn unix_ms_now() -> i64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_millis() as i64)
-        .unwrap_or_default()
 }
 
 fn availability_frame(info: &WindowInfo, on: bool) -> AppDebugFrame {

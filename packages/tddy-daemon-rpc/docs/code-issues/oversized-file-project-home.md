@@ -20,6 +20,7 @@ gate asks for one, write a deferral record instead"), recorded in
 |---|---|---|
 | 2026-12-06 | 501 → 515 | #1144 (`#bounds` 12/13): the metrics tools' dispatch arm and the `metrics_store` field added 14 production lines to a file already one over budget |
 | 2026-12-06 | 515 → 518 | #1128 (`#host-roster` 9/10): the host tools' dispatch arm beside the task tools' one; the split stays deferred (operator instruction, both runs) |
+| 2026-12-06 | 518 → 534 (+16) | #1160 (`#app-debug` n1): the app-debug dispatch arm at the top of the family chain and the offered-catalog widening that appends its defs when the gate offers them. The split stays deferred (operator 2026-12-06, same standing instruction), recorded in `docs/dev/todo/2026-12-06-app-debug-deferred-oversized-file-splits.md` |
 
 ## What would close it — candidate seams (not proven)
 

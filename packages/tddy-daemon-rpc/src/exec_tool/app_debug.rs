@@ -15,7 +15,7 @@
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use tddy_app_debug::{Admitted, AppDebug, AuditOutcome, Target, WindowInfo};
+use tddy_app_debug::{Admitted, AppDebug, AuditOutcome, WindowInfo};
 use tddy_daemon_kernel::daemon_identity::{
     local_base_instance_id_for_config, local_instance_id_for_config,
 };
@@ -168,10 +168,7 @@ fn the_windows_answer(windows: &[WindowInfo]) -> String {
                 "window_id": window.window_id,
                 "owner_login": window.owner_login,
                 "owner_os_user": window.owner_os_user,
-                "target": match window.target {
-                    Target::Browser => "browser",
-                    Target::Desktop => "desktop",
-                },
+                "target": window.target.as_audit_str(),
                 "user_agent": window.page.user_agent,
                 "page_path": window.page.page_path,
                 "capabilities": window.page.capabilities,

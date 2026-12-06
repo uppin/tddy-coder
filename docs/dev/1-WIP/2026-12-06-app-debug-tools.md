@@ -458,18 +458,40 @@ meets it lands:
   leaves the running daemon ahead of its file until restart — the only seam the published
   `apply_settings` API allows.
 ### From /validate-changes
-### From /validate-tests
-### From /validate-prod-ready
-### From /analyze-clean-code
+### From /validate-tests (2026-12-06 — deferred, operator rule: no restructuring in this node)
+- Nothing deferred: the one finding (a fixed-sleep synchronisation in
+  `packages/tddy-client-web/src/appDebug/attach.test.ts`) was fixed in place — the waits now
+  resolve on the page's own `onChange` report with a 1 s failure deadline, assertions untouched.
+### From /validate-prod-ready (2026-12-06 — deferred, operator rule: no restructuring in this node)
+- `packages/tddy-app-debug/src/audit.rs:149` `AuditLog::rotate_at_startup` with
+  `iso_8601_timestamp` + `civil_from_days` reimplements the startup-rotation policy
+  `tddy-log/src/log_backend.rs:729` (`rotate_log_files`) already implements — the changeset's
+  AuditLog row says "reuse `tddy-log`'s rotation helper rather than a second policy", but that
+  helper is private and coupled to `LogConfig`'s own file outputs. Sharing it means exporting a
+  `rotate(dir, stem, ext, max_rotated)`-shaped helper from `tddy-log` — a cross-package change,
+  so the audit trail keeps its second policy for now.
+- `packages/tddy-daemon/src/runtime/mount_app_debug.rs:34` `unwrap_or(5)` repeats `tddy-log`'s
+  private `default_max_rotated()` (`log_backend.rs:218`) as a literal — fold it into the same
+  shared helper as the bullet above.
+### From /analyze-clean-code (2026-12-06 — deferred, operator rule: no restructuring in this node)
+- `packages/tddy-app-debug/src/gate.rs:210` `AppDebugGate::check_conditions` — 110 lines (budget
+  60); one linear guard list of conditions 1–6 — extract per-condition helpers (`the_tools_are_
+  on`, `the_grant_holds`, `the_caller_is_bound`, …).
+- `packages/tddy-app-debug/src/gate.rs:102` `AppDebugGate::decide` — 63 lines; shares the same
+  extraction (its resolve/refuse and refused-record blocks are the repeated construction the
+  /green bullet below already names).
+- `packages/tddy-app-debug/src/service.rs:66` `attach_window` (~70 lines) and
+  `service.rs:139` `set_session_grant` (~95 lines) — over the 60-line budget; the extractable
+  part is the same refusal-record + audited-refusal construction the /green bullet names.
 
 ## Validation Results
 
 | Validation | Last Run | Status |
 |---|---|---|
 | /validate-changes | 2026-12-06 | ✅ Pass — leak check clean (`origin/master..HEAD` carries this PR's commits only); no `TODO(windows)`/`unimplemented!` stubs remain in the node's surface; scope = this PR's packages only; two operator decisions recorded (streamed peer refusal added; Settings audit view implemented) |
-| /validate-tests | Not yet run | Pending |
-| /validate-prod-ready | Not yet run | Pending |
-| /analyze-clean-code | Not yet run | Pending |
+| /validate-tests | 2026-12-06 | ✅ Pass — 68 tests across the branch's test files reviewed against fluent-tests (16 tddy-app-debug integration + 13 unit, 7 daemon-rpc + 4 daemon acceptance, 4 attach unit, 2 + 6 cypress component, 16 settings-form unit); 0 critical, 0 deferred; 1 warning fixed in place — `attach.test.ts`'s fixed-sleep synchronisation replaced by waiting on the page's own `onChange` report (`reported(n)`, 1 s failure deadline), assertions untouched. Verified: `./test -p tddy-app-debug` 29 pass / 0 fail; `bun test src` client-web 163, workspace-web 75, session-web 418 — all 0 fail |
+| /validate-prod-ready | 2026-12-06 | ✅ Ready — 38 production files checked (12 test files excluded; no mock code, no dev fallbacks, no debug output in production paths; the 4 TODO markers in touched files sit on pre-existing, untouched lines); 0 blockers; 2 warnings deferred to Refactoring Needed (the audit rotation policy not shared with `tddy-log`'s private helper; the literal max-rotated default beside it), 2 fixed in place (the `ListSessionGrants` / `ListAuditEntries` / `SetSessionGrant` unresolved-token refusal records now name their tool; the duplicate `unix_ms_now` in `windows.rs` removed). Verified: `cargo check -p tddy-daemon-rpc -p tddy-daemon -p tddy-tool-engine` clean, no warnings; `cargo fmt --check` clean |
+| /analyze-clean-code | 2026-12-06 | D — 4 must-refactor items, all function length and all deferred under the operator's no-restructuring rule (`gate.rs:102` `decide` 63 lines, `gate.rs:210` `check_conditions` 110, `service.rs:66` `attach_window` ~70, `service.rs:139` `set_session_grant` ~95); 5 needs-attention (41–60-line functions); 2 duplication findings fixed in place (`windows.rs` duplicate `unix_ms_now`; `the_windows_answer`'s inline target match → `Target::as_audit_str`); the 3 oversized files (>500 production lines) are pre-existing with open records — `ports.rs` 508 (+9 here), `project_home.rs` 534 (pre-existing), `runtime/mount.rs` 519 (+4 here) |
 
 ## TODO
 
