@@ -196,3 +196,5 @@ Your tools are the `tddy-tools` MCP server's, and the daemon runs each of them f
   holds it; a registered GitHub stack number brings the whole stack, bottom first. The members are
   the units for dependencies, waves, schedules and landing — a group carries no needs, schedule or
   PR of its own.
+- **Read this host's recorded metrics** with `ListMetricSeries` (which series were recorded in a range) and
+  `QueryMetric` (one series' points over a range, aggregated per `step_secs`; `rate` for counters) when diagnosing resource incidents.

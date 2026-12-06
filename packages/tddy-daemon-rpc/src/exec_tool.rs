@@ -152,6 +152,8 @@ pub(crate) struct ProjectHomeHost {
     /// This host's automations store, which the four automation tools keep and the engine runs
     /// (`#automations` 2/4). `None` on a host with none installed.
     pub(crate) automations: Option<Arc<tddy_automations::AutomationStore>>,
+    /// This host's recorded metrics, which the two metrics tools read (`#bounds` 12/13).
+    pub(crate) metrics_store: Option<Arc<tddy_metrics_store::MetricsStore>>,
     /// How the stack tools reach GitHub (`#orchestrators` 7/11), late-bound by
     /// [`RpcHandlers::attach_stack_github`](crate::RpcHandlers::attach_stack_github); the GitHub REST
     /// API itself when nothing is attached.
@@ -213,6 +215,7 @@ impl ExecToolRpcHandler {
                 session_watches: host.session_watches(),
                 activity: Arc::new(host.activity_service()),
                 automations: host.automations(),
+                metrics_store: host.metrics_store(),
                 work_queue_github: Arc::new(OnceLock::new()),
                 group_session_start: Arc::new(OnceLock::new()),
                 worktree_free_space: Arc::new(OnceLock::new()),

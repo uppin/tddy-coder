@@ -138,6 +138,8 @@ mod tests {
                 "mcp__tddy-tools__ListAutomations",
                 "mcp__tddy-tools__UpdateAutomation",
                 "mcp__tddy-tools__DeleteAutomation",
+                "mcp__tddy-tools__ListMetricSeries",
+                "mcp__tddy-tools__QueryMetric",
                 "mcp__tddy-tools__ListTasks",
                 "mcp__tddy-tools__ReadTaskOutput",
                 "mcp__tddy-tools__WaitForTask",

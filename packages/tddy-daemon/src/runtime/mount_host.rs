@@ -406,6 +406,9 @@ impl BuildContext {
         let connection_arc = Arc::new(connection_impl);
         connection_arc.install_sandbox_rpc_bridge();
         self.bind_late_bound_ports(&connection_arc);
+        // Fill the slot the metrics sampler's task-count closure reads (the store was opened
+        // before this host existed).
+        let _ = self.session_host_slot.set(Arc::clone(&connection_arc));
         self.session_host = Some(Arc::clone(&connection_arc));
         // And the tmux agents the last run left alive are attached again through it.
         self.tasks.tmux_tab_reattach = Some(Arc::clone(&connection_arc));

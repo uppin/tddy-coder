@@ -35,6 +35,7 @@
 | 2026-11-27 | +2 (whole file, `git diff --numstat`: 3 added, 1 removed) | #1048 (`#fs-port` 4/13): `mod svc_close_session` becomes `pub mod` with its two-line port-seam comment, so the `fs_port` integration suite can drive `conversation_directory_names_on` through it. Touched, grown by two; still over 500 by the record's counter. Not split here — no other `#fs-port` node touches this file, but the file's own follow-up (group the facade blocks by receiver) owns the seam |
 | 2026-12-03 | ±0 (whole file; one `mod` line, `svc_automations_wiring`, moved to its alphabetical place by `cargo fmt`) | #1097 (`#automations` 2/4): the automations accessors live in `connection_service/svc_automations_wiring.rs` as this record's DURING condition asked; the file itself only carries the declaration. Unchanged, still over 500 |
 | 2026-12-06 | −7 (604 → 597 whole file, `wc -l` on the merge base `4d38462e8` and HEAD; `git diff --numstat`: 2 added, 11 removed) | #1155 (lazy code index): the worktree-observer field, its doc comment and `mod svc_worktree_observer_wiring` are gone with the session-start warm. Narrowed, still over 500 |
+| 2026-12-06 | ±0 (whole file; one `mod` line, `svc_metrics_store_wiring`, moved to its alphabetical place by `cargo fmt`) | #1144 (`#bounds` 12/13): the metrics store's accessors live in `connection_service/svc_metrics_store_wiring.rs` (+21 there); the facade carries only the declaration. Unchanged, still over 500 — deferred to the #bounds sweep node (operator 2026-12-05) |
 
 ## What grew it
 

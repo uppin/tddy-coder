@@ -26,6 +26,7 @@ mod automations;
 pub(in crate::exec_tool) mod caller;
 mod lifecycle;
 mod listing;
+mod metrics;
 mod notify;
 mod port;
 mod terminal;
@@ -56,6 +57,7 @@ use tddy_tool_engine::automation_tools::{execute_automation_tool, is_automation_
 use tddy_tool_engine::base_freshness_tools::is_base_freshness_tool;
 use tddy_tool_engine::catalog::ToolDef;
 use tddy_tool_engine::lsp_root_tools::is_lsp_root_tool;
+use tddy_tool_engine::metrics_tools::{execute_metrics_tool, is_metrics_tool};
 use tddy_tool_engine::path_access_tools::is_path_access_tool;
 use tddy_tool_engine::project_home_answer_tools::{
     execute_project_home_answer_tool, is_project_home_answer_tool,
@@ -268,6 +270,7 @@ impl ExecToolRpcHandler {
             session_watches: self.project_home_host.session_watches.clone(),
             activity: Arc::clone(&self.project_home_host.activity),
             automations: self.project_home_host.automations.clone(),
+            metrics_store: self.project_home_host.metrics_store.clone(),
         })
     }
 
@@ -409,6 +412,8 @@ pub(super) struct DaemonProjectHome {
     /// This host's automations store, which the four automation tools keep (`#automations` 2/4);
     /// `None` on a host with none installed.
     pub(super) automations: Option<Arc<tddy_automations::AutomationStore>>,
+    /// This host's recorded metrics (`#bounds` 12/13); `None` on a host that records none.
+    pub(super) metrics_store: Option<Arc<tddy_metrics_store::MetricsStore>>,
 }
 
 impl DaemonProjectHome {
@@ -430,6 +435,15 @@ impl DaemonProjectHome {
             execute_project_home_watch_tool(self, home, &req.tool_name, &req.args_json).await
         } else if is_automation_tool(&req.tool_name) {
             execute_automation_tool(self, home, &req.tool_name, &req.args_json).await
+        } else if is_metrics_tool(&req.tool_name) {
+            execute_metrics_tool(
+                self,
+                home,
+                &req.tool_name,
+                &req.args_json,
+                std::time::SystemTime::now(),
+            )
+            .await
         } else if is_project_home_turn_tool(&req.tool_name) {
             execute_project_home_turn_tool(self, home, &req.tool_name, &req.args_json).await
         } else if is_project_home_lifecycle_tool(&req.tool_name) {

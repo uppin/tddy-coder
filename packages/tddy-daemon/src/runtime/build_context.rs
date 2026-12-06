@@ -57,6 +57,21 @@ pub(super) struct BuildContext {
     /// The daemon's Prometheus metrics — one registry for this runtime, `None` when no `metrics:`
     /// section asked for a listener. Built here so the serving path and the session host share it.
     pub(super) metrics: Option<Arc<tddy_metrics::DaemonMetrics>>,
+    /// The metrics store opened once for this runtime (`metrics_store:`): the same `Arc` is
+    /// handed to the session host (for the orchestrator metrics tools) at mount time and to
+    /// the runtime at `into_runtime`. Opened before the host is built, so it is opened only
+    /// once — a second open would start a second sampler over the same day files.
+    pub(super) metrics_store: Option<Arc<tddy_metrics_store::MetricsStore>>,
+    /// Whether opening the metrics store was already attempted (at mount time), so
+    /// `into_runtime` does not retry — and log — a failed open a second time. A daemon built
+    /// without authentication never mounts, so its `into_runtime` fallback is the attempt.
+    pub(super) metrics_store_attempted: bool,
+    /// The session host once `install_session_host` has `Arc`'d it, shared with the metrics
+    /// sampler's task-count closure: the store is opened before the host exists, but the
+    /// closure only runs on sampler ticks, by which time this is filled.
+    pub(super) session_host_slot: Arc<
+        std::sync::OnceLock<Arc<tddy_session_lifecycle::connection_service::DaemonSessionHost>>,
+    >,
     pub(super) tasks: RuntimeTasks,
 }
 
@@ -128,6 +143,9 @@ impl BuildContext {
             session_host: None,
             agent_tool_sockets,
             metrics,
+            metrics_store: None,
+            metrics_store_attempted: false,
+            session_host_slot: Arc::new(std::sync::OnceLock::new()),
             tasks,
         }
     }
@@ -185,35 +203,44 @@ impl BuildContext {
             .install_roster(cloned_entries(&self.identity.rpc_entries));
     }
 
-    pub(super) fn into_runtime(mut self) -> DaemonRuntime {
-        // The resource history (`metrics_store:`): open the store under the data dir and hand
-        // its sampler to the runtime tasks. A failed open logs and leaves the store `None` —
-        // the daemon still starts.
-        let mut metrics_store = None;
-        if self.config.metrics_store.enabled {
-            let tasks = task_counts(&self);
-            match tddy_metrics_store::daemon_store(
-                Arc::new(tddy_fs::DiskFs),
-                &self.identity.keys.tddy_data_dir,
-                tddy_metrics_store::StoreConfig {
-                    retention_days: self.config.metrics_store.retention_days,
-                },
-                tddy_limits::LimitRegistry::process(),
-                tasks,
-                std::time::SystemTime::now(),
-            ) {
-                Ok((store, sampler)) => {
-                    let interval = std::time::Duration::from_secs(
-                        self.config.metrics_store.sample_interval_secs,
-                    );
-                    self.tasks.metrics_sampler = Some((sampler, interval));
-                    metrics_store = Some(store);
-                }
-                Err(error) => {
-                    log::error!(target: "tddy_daemon", "metrics store failed to open: {error}");
-                }
+    /// Open the resource-history store (`metrics_store:`) once, under the data dir, and hand
+    /// its sampler to the runtime tasks. Called at mount time — before the session host is
+    /// built, so the same `Arc` can be handed to it — and, for a daemon that never mounts
+    /// (no authentication), from `into_runtime` as the fallback. A failed open logs and
+    /// leaves the store `None` — the daemon still starts.
+    pub(super) fn open_metrics_store(&mut self) {
+        if self.metrics_store_attempted || !self.config.metrics_store.enabled {
+            return;
+        }
+        self.metrics_store_attempted = true;
+        let tasks = task_counts(self);
+        match tddy_metrics_store::daemon_store(
+            Arc::new(tddy_fs::DiskFs),
+            &self.identity.keys.tddy_data_dir,
+            tddy_metrics_store::StoreConfig {
+                retention_days: self.config.metrics_store.retention_days,
+            },
+            tddy_limits::LimitRegistry::process(),
+            tasks,
+            std::time::SystemTime::now(),
+        ) {
+            Ok((store, sampler)) => {
+                let interval =
+                    std::time::Duration::from_secs(self.config.metrics_store.sample_interval_secs);
+                self.tasks.metrics_sampler = Some((sampler, interval));
+                self.metrics_store = Some(store);
+            }
+            Err(error) => {
+                log::error!(target: "tddy_daemon", "metrics store failed to open: {error}");
             }
         }
+    }
+
+    pub(super) fn into_runtime(mut self) -> DaemonRuntime {
+        // Normally already opened at mount time (so the session host shares the `Arc`);
+        // this is the attempt for a daemon that mounted nothing.
+        self.open_metrics_store();
+        let metrics_store = self.metrics_store.take();
         DaemonRuntime {
             entries: self.identity.rpc_entries,
             metrics: self.metrics,
@@ -234,10 +261,13 @@ impl BuildContext {
 /// `list` is async and the sampler's closure is not, so the count runs on the runtime's
 /// blocking pool; with no host (or no runtime) there is nothing to count.
 fn task_counts(context: &BuildContext) -> tddy_metrics_store::TaskCounts {
-    let Some(host) = context.session_host.clone() else {
-        return Arc::new(Vec::new);
-    };
+    // The store is opened before the session host exists, so the closure reads the host
+    // through the slot `install_session_host` fills; before that there is nothing to count.
+    let slot = Arc::clone(&context.session_host_slot);
     Arc::new(move || {
+        let Some(host) = slot.get().cloned() else {
+            return Vec::new();
+        };
         let registry = host.task_registry();
         let Ok(handle) = tokio::runtime::Handle::try_current() else {
             return Vec::new();
