@@ -10,12 +10,11 @@
  */
 
 import React from "react";
-import { create } from "@bufbuild/protobuf";
+import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import {
   SessionEntrySchema,
   SessionListEventSchema,
   SessionService,
-  type SessionEntry,
 } from "tddy-client-web/gen/session_pb";
 import { SessionsDrawerScreen } from "../../src/SessionsDrawerScreen";
 import { withSelectedDaemon } from "../support/rpc/withSelectedDaemon";
@@ -29,6 +28,9 @@ import { sessionsDrawerPage } from "../support/pages/sessionsDrawerPage";
 // ---------------------------------------------------------------------------
 // World: a drawer whose `WatchSessions` feed has gone quiet
 // ---------------------------------------------------------------------------
+
+/** A message init for one `SessionEntry` fixture. */
+type SessionInit = MessageInitShape<typeof SessionEntrySchema>;
 
 /** A running session the quiet feed already delivered. */
 const RUNNING = {
@@ -54,7 +56,7 @@ const STARTED_ELSEWHERE = {
   pendingElicitation: false,
 };
 
-const snapshotEvent = (sessions: Partial<SessionEntry>[]) =>
+const snapshotEvent = (sessions: SessionInit[]) =>
   create(SessionListEventSchema, {
     event: { case: "snapshot", value: { sessions: sessions.map((s) => create(SessionEntrySchema, s)) } },
   });
@@ -64,10 +66,14 @@ const snapshotEvent = (sessions: Partial<SessionEntry>[]) =>
  * its snapshot, and now delivers nothing — the shape a stalled stream leaves. `hostAnswer` is what
  * the host would say to a fresh watch; `holdsNextSnapshot` keeps a reopened watch's snapshot in
  * flight so a test can observe the repair mid-run.
+ *
+ * The world's state changes are driver methods that enqueue on Cypress's command queue (a bare
+ * synchronous assignment would run before the queued mount has opened the watch — the feed would
+ * not be quiet, and the hold would arm the *first* watch rather than the reopened one).
  */
 function aQuietWatchWorld() {
   const world = {
-    hostAnswer: [RUNNING] as Partial<SessionEntry>[],
+    hostAnswer: [RUNNING] as SessionInit[],
     watchOpens: 0,
     holdNextSnapshot: false,
     releaseSnapshot: () => {},
@@ -84,9 +90,9 @@ function aQuietWatchWorld() {
       context.signal.addEventListener("abort", () => resolve(), { once: true }),
     );
   };
-  const backend: SessionServiceBackend = aSessionServiceBackend({
-    sessions: world.hostAnswer,
-  }).implement(SessionService, { watchSessions });
+  const backend: SessionServiceBackend = aSessionServiceBackend({}).implement(SessionService, {
+    watchSessions,
+  });
   // `aSessionServiceBackend` already registered `SessionService` once, and the testkit's
   // unary-backed-stream detection reads that first registration — so the same generator is also
   // registered as the method entry that detection checks first, or the held-open unary-backed
@@ -105,17 +111,21 @@ function aQuietWatchWorld() {
       return driver;
     },
     /** The host's answer changes behind the quiet feed — a session started elsewhere. */
-    hostAnswers(answer: Partial<SessionEntry>[]) {
-      world.hostAnswer = answer;
+    hostAnswers(answer: SessionInit[]) {
+      cy.wrap(world).then(() => {
+        world.hostAnswer = answer;
+      });
       return driver;
     },
     /** The next reopened watch keeps its fresh snapshot in flight until `releaseHeldSnapshot`. */
     holdsNextSnapshot() {
-      world.holdNextSnapshot = true;
+      cy.wrap(world).then(() => {
+        world.holdNextSnapshot = true;
+      });
       return driver;
     },
     releaseHeldSnapshot() {
-      world.releaseSnapshot();
+      cy.wrap(world).then(() => world.releaseSnapshot());
       return driver;
     },
     /** The drawer's manual refresh button, beneath the session list. */

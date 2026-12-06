@@ -196,6 +196,7 @@ export function SessionsDrawerScreen({
     selectedSession,
     listGeneration,
     drawerSessions,
+    manualRefresh,
   } = useSessionsDrawerSessionList({
     client,
     sessionToken,
@@ -461,6 +462,7 @@ export function SessionsDrawerScreen({
             workQueueClient={drawerClients.workQueueClient}
             sessionToken={sessionToken}
             onOpenProjectStack={handleOpenProjectStack}
+            onManualRefresh={manualRefresh}
           />
           <CloseSessionDialog
             request={sessionCloses.dialog}

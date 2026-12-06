@@ -118,11 +118,28 @@ export class SessionManager {
     const controller = this.watchController;
     this.watchController = null;
     controller?.abort();
+    this.settleRepair();
   }
 
-  private openWatch(): void {
-    if (!this.watcher || !this.visible || this.watchBlocked) return;
-    if (this.watchController) return;
+  /** The watch a pending repair is settled by, and what settles it. */
+  private repairWatch: AbortController | null = null;
+  private repairSettle: (() => void) | null = null;
+
+  /** A repair settles the moment its watch is closed again, no matter why. */
+  private settleRepair(): void {
+    this.repairWatch = null;
+    const settle = this.repairSettle;
+    this.repairSettle = null;
+    settle?.();
+  }
+
+  /**
+   * Open a watch, returning its controller — or `null` when nothing was opened (no watcher, a
+   * hidden tab, a blocked host, or a watch already open).
+   */
+  private openWatch(): AbortController | null {
+    if (!this.watcher || !this.visible || this.watchBlocked) return null;
+    if (this.watchController) return null;
     if (this.reconnectTimer !== null) {
       clearTimeout(this.reconnectTimer);
       this.reconnectTimer = null;
@@ -130,6 +147,7 @@ export class SessionManager {
     const controller = new AbortController();
     this.watchController = controller;
     void this.runWatch(controller);
+    return controller;
   }
 
   private async runWatch(controller: AbortController): Promise<void> {
@@ -140,9 +158,12 @@ export class SessionManager {
         if (controller.signal.aborted || this.watchController !== controller) return;
         this.reconnectDelayMs = this.watchReconnect.firstMs;
         this.applyWatchEvent(event);
+        // The repair's first applied event is its snapshot: the repair has settled into the store.
+        if (this.repairWatch === controller) this.settleRepair();
       }
       // A stream that ends on its own is reopened after the reconnect delay.
       if (controller.signal.aborted || this.watchController !== controller) return;
+      if (this.repairWatch === controller) this.settleRepair();
       this.watchController = null;
       this.scheduleReconnect();
     } catch (err) {
@@ -154,9 +175,11 @@ export class SessionManager {
         const host = this.selectedInstanceId || "the selected host";
         this.cachedLoadError = `${host} needs an upgrade to list sessions — this host does not serve WatchSessions.`;
         this.recompute();
+        if (this.repairWatch === controller) this.settleRepair();
         return;
       }
       this.setLoadError(rpcFailureText(err));
+      if (this.repairWatch === controller) this.settleRepair();
       this.scheduleReconnect();
     }
   }
@@ -314,7 +337,15 @@ export class SessionManager {
     if (this.watcher) {
       if (this.visible && !this.watchBlocked) {
         this.closeWatch();
-        this.openWatch();
+        const controller = this.openWatch();
+        if (controller) {
+          // The repair settles when the reopened watch applies its first event, fails, ends, or
+          // is closed again — never on a quiet reopened stream.
+          this.repairWatch = controller;
+          return new Promise<void>((resolve) => {
+            this.repairSettle = resolve;
+          });
+        }
       }
       return Promise.resolve();
     }
@@ -405,6 +436,8 @@ export function useSessionManager(
   sessionMetadataBySessionId: ReadonlyMap<string, SessionMetadata>;
   /** Why the selected host's list could not be loaded; the last good list stays in `sessions`. */
   loadError: string | null;
+  /** Ask for the manager's repair (a pull, or a watch re-open). Resolves once it has settled. */
+  refresh: () => Promise<void>;
 } {
   const managerRef = useRef<SessionManager | null>(null);
   managerRef.current ??= new SessionManager();
@@ -479,5 +512,7 @@ export function useSessionManager(
     [manager],
   );
 
-  return { sessions, addOptimisticSession, sessionMetadataBySessionId, loadError };
+  const refresh = useCallback(() => manager.refresh(), [manager]);
+
+  return { sessions, addOptimisticSession, sessionMetadataBySessionId, loadError, refresh };
 }
