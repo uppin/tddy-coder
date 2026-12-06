@@ -12609,6 +12609,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "tddy-app-debug"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "log",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "tddy-core",
+ "tddy-daemon-auth",
+ "tddy-daemon-kernel",
+ "tddy-github",
+ "tddy-projects",
+ "tddy-rpc",
+ "tddy-service",
+ "tempfile",
+ "tokio",
+ "tokio-stream",
+]
+
+[[package]]
 name = "tddy-askpass"
 version = "0.1.0"
 dependencies = [
@@ -13113,6 +13134,7 @@ dependencies = [
  "tddy-accounts",
  "tddy-actions",
  "tddy-agent-launch",
+ "tddy-app-debug",
  "tddy-bsp",
  "tddy-coder",
  "tddy-coding-agent-specs",
@@ -13311,6 +13333,7 @@ dependencies = [
  "tddy-accounts",
  "tddy-actions",
  "tddy-agent-launch",
+ "tddy-app-debug",
  "tddy-automations",
  "tddy-changeset",
  "tddy-code-restructuring",

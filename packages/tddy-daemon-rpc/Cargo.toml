@@ -48,6 +48,8 @@ tddy-index-daemon = { path = "../tddy-index-daemon" }
 # do not describe operation by operation.
 tddy-code-restructuring = { path = "../tddy-code-restructuring" }
 tddy-host-service = { path = "../tddy-host-service" }
+# The app debug tools' gate, grants, windows and audit (`#app-debug`).
+tddy-app-debug = { path = "../tddy-app-debug" }
 tddy-model-registry = { path = "../tddy-model-registry" }
 tddy-projects = { path = "../tddy-projects" }
 # The stack tools' operations (`item_ops`, `pr_insight`, `assess`) run over the host's stack store
