@@ -676,7 +676,10 @@ for it, so:
 
 - The nix store is cached by `nix-community/cache-nix-action`, keyed on
   `flake.nix` + `flake.lock`, capped at 5 GB. **`Rust build` is the only job
-  that writes it**; the other three restore with `save: false`. All four jobs
+  that writes it**; the other x86_64 jobs restore with `save: false`. **The arm64
+  jobs keep no nix cache** and substitute the dev shell from the binary caches: a
+  store of their own was a second ~1.5 GB entry, and it was evicting the test
+  shards' cargo caches. All four jobs
   need the identical devShell closure, so letting several of them save the same
   key just means they race for it — and the loser does not fail, it does the
   whole job first (garbage-collect the store, tar all of `/nix`) and only then
@@ -689,8 +692,11 @@ for it, so:
   `lint`, `test-shard-<i>`, `build`, `build-arm64`. They cannot share one:
   clippy, `cargo test` and `cargo build` produce different artifacts for the
   same crate, so a shared key would have each job evicting the others' work.
-  These keys are the main pressure on the 10 GB budget; if caches start
-  thrashing, dropping `cache-targets` on the lint job is the first lever.
+  These keys are the main pressure on the 10 GB budget. **The lint key caches
+  the registry only (`cache-targets: false`)**: on 2026-12-06 the budget was
+  over by a few GB, and an evicted `test-shard-2` key made that shard rebuild the
+  whole dependency graph, once per window — 41 minutes against 16–24 for the
+  shards that restored their keys.
 - **Only pushes to `master` write the cargo caches — through the cache-feed
   jobs.** PRs read master's copy. Otherwise every branch evicts every other
   branch and nothing stays warm. On master the checked jobs build release and
@@ -702,8 +708,12 @@ A PR that changes `Cargo.lock` or `flake.lock` therefore pays a cold build once,
 and master repopulates the cache on merge.
 
 Runners guarantee only ~14 GB of disk, so each Rust job deletes the preinstalled
-dotnet/android/ghc toolchains first, and debuginfo is reduced to
-`line-tables-only` — enough for `file:line` in backtraces, a fraction of the size.
+dotnet/android/ghc toolchains first, and CI builds carry **no debuginfo**
+(`CARGO_PROFILE_DEV_DEBUG` / `CARGO_PROFILE_TEST_DEBUG` = `false`, which also has
+Cargo strip the toolchain's own). A failing test still reports its `file:line` —
+panic and assertion locations are compiled in, not read from debuginfo — but the
+frames of a backtrace lose their line numbers; reproduce locally, where
+`Cargo.toml` keeps `line-tables-only`, when you need them.
 
 ### Prebuilt libwebrtc
 

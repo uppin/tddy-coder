@@ -41,11 +41,14 @@ permissions:
 env:
   CARGO_TERM_COLOR: always
   RUST_BACKTRACE: 1
-  # Full debuginfo is the bulk of target/, and the runner only has ~14 GB of
-  # guaranteed disk. Line tables keep file:line in backtraces at a fraction of
-  # the size.
-  CARGO_PROFILE_DEV_DEBUG: line-tables-only
-  CARGO_PROFILE_TEST_DEBUG: line-tables-only
+  # No debuginfo at all in CI. It is the bulk of target/, every test binary links the crate's
+  # whole dependency graph, and the runner's disk is what windows the test run and what the
+  # 10 GB cache budget pays for. With `debug = false` Cargo also strips the toolchain's own
+  # debuginfo. A failing test still names its file:line (panic and assert locations do not come
+  # from debuginfo); only the frames of a backtrace lose their line numbers. Local builds keep
+  # `line-tables-only` from Cargo.toml.
+  CARGO_PROFILE_DEV_DEBUG: "false"
+  CARGO_PROFILE_TEST_DEBUG: "false"
   # Incremental state is per-crate scratch a one-shot CI build never reuses — it only costs disk and
   # cache size. Off for every job (Swatinem/rust-cache also defaults it off; this says so for all).
   CARGO_INCREMENTAL: 0
@@ -86,9 +89,14 @@ jobs:
       # Only master writes the Rust cache. PRs read master's copy, which keeps
       # the repo under GitHub's 10 GB cache budget instead of every branch
       # evicting every other branch.
+      #
+      # The registry only, not target/: clippy's artifacts are a cache key of their own that no
+      # other job reads, and at ~1.1 GB they were the cheapest entry to give up when the shards'
+      # caches started evicting each other (docs/dev/guides/ci.md § Caching and the 10 GB budget).
       - uses: Swatinem/rust-cache@v2
         with:
           shared-key: lint
+          cache-targets: false
           save-if: ${{ github.ref == 'refs/heads/master' }}
 
       - name: cargo fmt
@@ -910,15 +918,10 @@ jobs:
           extra_nix_config: |
             accept-flake-config = true
 
-      # Keyed on the architecture as well as the OS. `runner.os` is "Linux" on both,
-      # so sharing the x86_64 job's key would restore a store full of the wrong
-      # architecture's paths — useless here, and a race to save over each other.
-      - uses: nix-community/cache-nix-action@v7
-        with:
-          primary-key: nix-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('flake.nix', 'flake.lock') }}
-          restore-prefixes-first-match: nix-${{ runner.os }}-${{ runner.arch }}-
-          gc-max-store-size-linux: 5G
-          save: ${{ github.ref == 'refs/heads/master' }}
+      # No nix-store cache on arm64: the dev shell is substituted from the binary caches. A store of
+      # its own would be a second ~1.5 GB entry in the 10 GB budget (it cannot share the x86_64
+      # key — `runner.os` is "Linux" on both), and it was evicting the test shards' cargo caches
+      # (docs/dev/guides/ci.md § Caching and the 10 GB budget).
 
       # LiveKit's prebuilt libwebrtc from the Actions cache (webrtc-sys reads LK_CUSTOM_WEBRTC).
       - uses: ./.github/actions/webrtc-prebuilt
@@ -1115,12 +1118,6 @@ jobs:
         with:
           extra_nix_config: |
             accept-flake-config = true
-
-      - uses: nix-community/cache-nix-action@v7
-        with:
-          primary-key: nix-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('flake.nix', 'flake.lock') }}
-          restore-prefixes-first-match: nix-${{ runner.os }}-${{ runner.arch }}-
-          save: false # rust-build-arm64 is the sole writer; see the comment there
 
       - name: Download the release set
         uses: actions/download-artifact@v7
@@ -1477,12 +1474,6 @@ jobs:
         with:
           extra_nix_config: |
             accept-flake-config = true
-
-      - uses: nix-community/cache-nix-action@v7
-        with:
-          primary-key: nix-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('flake.nix', 'flake.lock') }}
-          restore-prefixes-first-match: nix-${{ runner.os }}-${{ runner.arch }}-
-          save: false # rust-build-arm64 is the sole writer; see the comment there
 
       - uses: ./.github/actions/webrtc-prebuilt
 

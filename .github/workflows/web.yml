@@ -33,9 +33,9 @@ permissions:
   pull-requests: read # the build gate reads a draft's comments for #forcebuild
 
 env:
-  # Incremental state and full debuginfo are per-crate scratch a one-shot CI build never reuses; see ci.yml.
+  # Incremental state and debuginfo are scratch a one-shot CI build never reuses; see ci.yml.
   CARGO_INCREMENTAL: 0
-  CARGO_PROFILE_DEV_DEBUG: line-tables-only
+  CARGO_PROFILE_DEV_DEBUG: "false"
 
 jobs:
   gate:
