@@ -100,6 +100,10 @@ pub fn load_signing_key(config: &DaemonConfig) -> anyhow::Result<DaemonSigningKe
 }
 
 /// This daemon's Ed25519 identity: generated once, persisted, and never leaving the host.
+///
+/// `Clone` because the identity is cheap key bytes — the wiring layer holds one and hands clones
+/// to the surfaces that sign with it (the credential-sync engine among them).
+#[derive(Clone)]
 pub struct DaemonSigningKey {
     signing_key: SigningKey,
     key_id: KeyId,

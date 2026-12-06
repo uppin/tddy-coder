@@ -2,7 +2,7 @@
 //! signing identity, the room-token minter and the auth entries every other service is gated by.
 
 use super::*;
-use tddy_daemon_auth::{AuthBuildResult, DaemonSigningKey, SessionTokens, SessionVaults};
+use tddy_daemon_auth::{DaemonSigningKey, SessionTokens, SessionVaults};
 use tddy_daemon_kernel::SessionUserResolver;
 use tddy_daemon_livekit::common_room_supervisor::CommonRoomTarget;
 use tddy_daemon_livekit::livekit_peer_discovery::{AdvertisedSigningKey, CommonRoomPeerRegistry};
@@ -16,17 +16,19 @@ pub(super) struct Keys {
     pub(super) auth_config: DaemonConfig,
     pub(super) host_registry: Arc<dyn tddy_session_lifecycle::host_registry::HostRegistry>,
     pub(super) common_room_peers: Option<(CommonRoomTarget, Arc<CommonRoomPeerRegistry>)>,
-    pub(super) signing_key: Option<DaemonSigningKey>,
     pub(super) room_tokens: Arc<dyn tddy_daemon_extensions::RoomTokenMinter>,
 }
 
-/// [`Keys`] and what authenticating with them produced.
+/// [`Keys`] and what was built on the session identity.
 pub(super) struct Identity {
     pub(super) keys: Keys,
-    pub(super) user_resolver: Option<SessionUserResolver>,
-    pub(super) session_tokens: Option<SessionTokens>,
+    /// This daemon's Ed25519 identity — loaded (or generated on first boot) unconditionally, with
+    /// or without a `github:` block. What `#keyring`'s peer advertisements are signed with.
+    pub(super) signing_key: DaemonSigningKey,
+    pub(super) user_resolver: SessionUserResolver,
+    pub(super) session_tokens: SessionTokens,
     pub(super) credential_vaults: Option<Arc<SessionVaults>>,
-    pub(super) advertised_signing_key: Option<AdvertisedSigningKey>,
+    pub(super) advertised_signing_key: AdvertisedSigningKey,
     pub(super) rpc_entries: Vec<tddy_rpc::ServiceEntry>,
 }
 
@@ -35,32 +37,67 @@ impl Identity {
         config: &DaemonConfig,
         options: &RuntimeOptions,
     ) -> anyhow::Result<Self> {
-        let web = web_address(config)?;
+        let (web_host, web_port) = web_address(config)?;
         let keys = Keys::resolve(config, options)?;
-        let auth_result = keys.auth_entries(config, options, web)?;
-        let room_tokens = &keys.room_tokens;
-        let signing_key = &keys.signing_key;
-        // What the common room is told about this daemon's key, so a peer holding one of its tokens
-        // can find the key that verifies it.
-        let advertised_signing_key = signing_key
-            .as_ref()
-            .map(crate::common_room_key_directory::advertised_signing_key);
-        let mut rpc_entries = auth_result.entries;
+        let room_tokens = Arc::clone(&keys.room_tokens);
+        // The session identity every daemon holds, `github:` or not: the key is loaded — or
+        // generated on first boot — unconditionally, and the verifier, the resolver and the
+        // room-JWT mint are built on it. The key directory resolves a peer's key from the common
+        // room's roster, or nothing at all on a daemon that joined no room.
+        let directory: Arc<dyn tddy_daemon_auth::KeyDirectory> = match &keys.common_room_peers {
+            Some((_, registry)) => Arc::new(
+                crate::common_room_key_directory::CommonRoomKeyDirectory::new(Arc::clone(registry)),
+            ),
+            None => Arc::new(tddy_daemon_auth::StandaloneKeyDirectory),
+        };
+        let session = tddy_daemon_auth::build_session_identity(
+            &keys.auth_config,
+            directory,
+            Arc::clone(&room_tokens),
+        )?;
+        log::info!(
+            target: tddy_daemon_auth::AUTH_LOG_TARGET,
+            "signing session tokens as key {}",
+            session.signing_key.key_id()
+        );
+        // What `github:` turns on — and what its absence leaves off — said once at startup,
+        // naming the block an operator would add to turn it on.
+        if keys.auth_config.github.is_none() {
+            log::info!(
+                target: tddy_daemon_auth::AUTH_LOG_TARGET,
+                "no `github:` block — GitHub sign-in, the credential vault and first-login \
+                 enrolment are off; session tokens are signed with key {}",
+                session.signing_key.key_id()
+            );
+        }
+        let auth_result = tddy_daemon_auth::build_auth_entries_admitting(
+            &keys.auth_config,
+            (web_host.as_str(), web_port),
+            &session.tokens,
+            first_login_enrolment(config, options)?,
+        )?;
 
         // The room-JWT mint the web UI joins rooms through. Gated on the same session token as every
         // other daemon RPC — anything that can reach `/rpc` can call it, and a JWT it minted is
         // admission to a LiveKit room. See `tddy_session_lifecycle::auth::build_token_service_entry`.
+        let mut rpc_entries = session.entries;
+        rpc_entries.extend(auth_result.entries);
         if let Some(entry) = tddy_session_lifecycle::auth::build_token_service_entry(
             config,
-            auth_result.user_resolver.as_ref(),
-            Arc::clone(room_tokens),
+            Some(&session.user_resolver),
+            room_tokens,
         ) {
             rpc_entries.push(entry);
         }
+        // What the common room is told about this daemon's key, so a peer holding one of its tokens
+        // can find the key that verifies it.
+        let advertised_signing_key =
+            crate::common_room_key_directory::advertised_signing_key(&session.signing_key);
         Ok(Self {
             keys,
-            user_resolver: auth_result.user_resolver,
-            session_tokens: auth_result.session_tokens,
+            signing_key: session.signing_key.clone(),
+            user_resolver: session.user_resolver,
+            session_tokens: session.tokens,
             credential_vaults: auth_result.credential_vaults,
             advertised_signing_key,
             rpc_entries,
@@ -121,8 +158,8 @@ impl Keys {
                 tddy_session_lifecycle::host_registry::host_registry_dir(&tddy_data_dir),
             ),
         );
-        // The common room this daemon joins, if any, and its roster. Built before auth because the
-        // roster is also where peers' session-token keys are read from: a token a peer minted is
+        // The common room this daemon joins, if any, and its roster. Built before the identity because
+        // the roster is also where peers' session-token keys are read from: a token a peer minted is
         // verified against the key that peer advertises here. Resolved once, so the key directory and
         // peer discovery below cannot disagree about whether there is a room.
         let common_room_peers =
@@ -133,68 +170,18 @@ impl Keys {
                 );
                 (target, registry)
             });
-        // This daemon's signing identity, loaded — or generated on first boot — only when it has
-        // someone to authenticate: with no `github:` block nothing here signs or verifies a token.
-        // `mut`: `#keyring` 6/9's sync engine below takes ownership of it with `.take()`, the last use.
-        let signing_key = match &auth_config.github {
-            Some(_) => Some(tddy_daemon_auth::load_signing_key(&auth_config)?),
-            None => None,
-        };
         // Decided once, here, from the `livekit:` block: everything that mints a room token — the two
         // auth mints and screen sharing's bridges — asks this one minter.
         let room_tokens =
             tddy_daemon_livekit::room_tokens::room_token_minter(config.livekit.as_ref());
+        // The signing key itself is [`tddy_daemon_auth::build_session_identity`]'s to load — one
+        // load, once — and is carried on [`Identity`].
         Ok(Self {
             tddy_data_dir,
             auth_config,
             host_registry,
             common_room_peers,
-            signing_key,
             room_tokens,
         })
-    }
-
-    fn auth_entries(
-        &self,
-        config: &DaemonConfig,
-        options: &RuntimeOptions,
-        web: (String, u16),
-    ) -> anyhow::Result<AuthBuildResult> {
-        let (web_host, web_port) = web;
-        let auth_config = &self.auth_config;
-        let signing_key = &self.signing_key;
-        let common_room_peers = &self.common_room_peers;
-        let room_tokens = &self.room_tokens;
-        let auth_result = match &signing_key {
-            Some(key) => {
-                let directory: Arc<dyn tddy_daemon_auth::KeyDirectory> = match &common_room_peers {
-                    Some((_, registry)) => Arc::new(
-                        crate::common_room_key_directory::CommonRoomKeyDirectory::new(Arc::clone(
-                            registry,
-                        )),
-                    ),
-                    None => Arc::new(tddy_daemon_auth::StandaloneKeyDirectory),
-                };
-                log::info!(
-                    target: tddy_daemon_auth::AUTH_LOG_TARGET,
-                    "signing session tokens as key {}",
-                    key.key_id()
-                );
-                tddy_daemon_auth::build_auth_entries_admitting(
-                    auth_config,
-                    (web_host.as_str(), web_port),
-                    &tddy_daemon_auth::SessionTokens::new(key, directory),
-                    first_login_enrolment(config, options)?,
-                    Arc::clone(room_tokens),
-                )?
-            }
-            None => tddy_session_lifecycle::auth::build_auth_entries(
-                auth_config,
-                web_host.as_str(),
-                web_port,
-                Arc::clone(room_tokens),
-            )?,
-        };
-        Ok(auth_result)
     }
 }

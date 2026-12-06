@@ -67,16 +67,10 @@ pub fn signing_test_host_as(
         SIGNING_CONFIG_YAML,
         &format!("- github_user: \"{TEST_USER}\"\n  os_user: \"{os_user}\"\n"),
     );
-    let user_resolver = crate::auth::build_auth_entries_with(
-        &config,
-        "127.0.0.1",
-        0,
-        &tokens,
-        Arc::new(tddy_daemon_extensions::room_tokens::NoRoomTokens),
-    )
-    .expect("the auth wiring builds")
-    .user_resolver
-    .expect("the auth wiring resolves session tokens");
+    let user_resolver = crate::auth::build_auth_entries_with(&config, "127.0.0.1", 0, &tokens)
+        .expect("the auth wiring builds")
+        .user_resolver
+        .expect("the auth wiring resolves session tokens");
     let operator = tddy_github::GitHubUser {
         id: 7,
         login: TEST_USER.to_string(),

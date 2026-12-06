@@ -36,6 +36,8 @@ pub mod dev_vault;
 pub mod first_login_admission;
 pub mod github_pr_credentials;
 mod local_token;
+pub mod mapped_login;
+pub mod session_identity;
 pub mod signing_key;
 pub mod token_provider;
 pub mod vault_lifetimes;
@@ -46,9 +48,10 @@ pub use agent_token_renewal::{AgentTokenRenewalRefusal, RenewedAgentToken};
 /// four things the daemon's wiring layer needs and reaches into a module for nothing else.
 ///
 /// `AuthBuildResult::user_resolver` is the daemon's single identity function: every other service,
-/// in every other crate, authenticates with a clone of it. It is `Option` because a daemon with no
-/// GitHub configuration has no way to resolve a token — and in that state `runtime.rs` registers
-/// **no session services at all**, which is a deliberate refusal rather than an oversight.
+/// in every other crate, authenticates with a clone of it. It is `Option` because a daemon that
+/// can verify no session token at all — [`build_auth_entries`] with no `github:` block, the
+/// standalone shape — has no way to resolve one; the daemon's own session identity
+/// ([`SessionIdentity`]) is built unconditionally and never is `None`.
 pub use auth::{
     build_auth_entries, build_auth_entries_admitting, build_auth_entries_with,
     build_token_service_entry, session_token_authenticator, AuthBuildResult,
@@ -56,6 +59,10 @@ pub use auth::{
 };
 pub use first_login_admission::FirstLoginEnrolment;
 pub use local_token::{build_local_token_entry, mint_local_token, LocalTokenError};
+pub use mapped_login::{mapped_login_authenticator, mapped_login_gate};
+pub use session_identity::{
+    build_session_identity, github_sign_in_state, SessionIdentity, GITHUB_INTEGRATION_ID,
+};
 
 /// The daemon's own signing identity and the port that resolves peers' keys.
 ///
@@ -83,41 +90,58 @@ pub const AUTH_LOG_TARGET: &str = "tddy_daemon::auth";
 mod tests {
     use super::*;
 
-    /// A daemon with no GitHub configuration registers no session services at all. That is a
-    /// refusal, and the caller has to be able to see it rather than receive an empty success.
+    /// A daemon whose `daemon.yaml` carries no `github:` block at all — the state a fresh install
+    /// starts in. Its session identity stands anyway: the key is unconditional.
     #[test]
-    fn refuses_to_build_an_identity_function_with_no_github_configuration() {
-        // Given
+    fn builds_the_session_identity_even_with_no_github_configuration() {
+        // Given a daemon with no `github:` block, but a data directory the key can live in
         let (config, _dir) = a_daemon_with_no_github_block();
 
-        // When
-        let outcome = build_auth_entries(
-            &config,
-            "127.0.0.1",
-            8080,
-            tddy_daemon_livekit::room_tokens::room_token_minter(config.livekit.as_ref()),
-        );
+        // When the identity is built
+        let built = build_auth_entries(&config, "127.0.0.1", 8080)
+            .expect("a data directory is all the session identity needs");
 
-        // Then
-        let built = outcome.expect("building the entries themselves does not fail");
+        // Then the resolver is real — a token the daemon's own key minted resolves through it —
+        // while no GitHub sign-in is served
+        let resolver = built
+            .user_resolver
+            .expect("no `github:` block means no sign-in, never no identity function");
+        let token = load_signing_key(&config)
+            .expect("the daemon's signing key loads")
+            .signer()
+            .mint_access(&a_github_user("operator"));
+        assert_eq!(resolver(&token).as_deref(), Some("operator"));
         assert!(
-            built.user_resolver.is_none(),
-            "no configuration means no identity function, not a permissive one"
+            built.entries.is_empty(),
+            "no `github:` block registers no auth service"
         );
     }
 
     /// A daemon whose `daemon.yaml` carries no `github:` block at all — the state a fresh install
-    /// starts in, and the one this crate has to refuse rather than paper over.
+    /// starts in.
     fn a_daemon_with_no_github_block(
     ) -> (tddy_daemon_kernel::config::DaemonConfig, tempfile::TempDir) {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("config.yaml");
-        std::fs::write(&path, "{}\n").unwrap();
+        std::fs::write(
+            &path,
+            format!("tddy_data_dir: \"{}\"\n", dir.path().join("tddy").display()),
+        )
+        .unwrap();
         std::fs::write(dir.path().join("users.yaml"), "[]\n").unwrap();
         (
             tddy_daemon_kernel::config::DaemonConfig::load(&path).unwrap(),
             dir,
         )
+    }
+
+    fn a_github_user(login: &str) -> tddy_github::GitHubUser {
+        tddy_github::GitHubUser {
+            id: 1,
+            login: login.to_string(),
+            avatar_url: String::new(),
+            name: login.to_string(),
+        }
     }
 }
 

@@ -41,9 +41,7 @@ use crate::daemon_config_service::{CommonRoomSupervisor, DaemonConfigServiceImpl
 use crate::runtime::tasks::CredentialSyncPublishWatch;
 use crate::runtime::tasks::LocalSocketTransport;
 use crate::runtime::tasks::OauthLoopbackTunnel;
-use tddy_daemon_livekit::common_room_supervisor::{
-    cloned_entries, DaemonCommonRoomConnector, PeerDiscoveryHandles,
-};
+use tddy_daemon_livekit::common_room_supervisor::{cloned_entries, PeerDiscoveryHandles};
 use tddy_telegram_control::telegram_notifier::TelegramSender;
 
 /// Which process is hosting this runtime.
@@ -183,7 +181,6 @@ impl RuntimeOptions {
     /// Join the common room through `connectors` instead of LiveKit — an in-memory room hub in a
     /// suite, so a daemon built by this very `build` can be discovered and forwarded to without a
     /// LiveKit server.
-    // TODO(optional-github-config): not yet asked by `serve_common_room` — wired in the green step.
     pub fn with_common_room_connector(
         mut self,
         connectors: Arc<dyn tddy_daemon_livekit::common_room_connector::CommonRoomConnectorFactory>,

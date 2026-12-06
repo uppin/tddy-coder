@@ -111,17 +111,12 @@ pub(super) struct Mounted {
 }
 
 impl BuildContext {
-    /// Mount the services that need a session identity; a daemon with no way to authenticate
-    /// mounts none of them.
+    /// Mount the services that need a session identity. Every daemon holds one — the signing key
+    /// is loaded with or without a `github:` block — so every daemon mounts them.
     pub(super) async fn mount_session_services(&mut self) -> anyhow::Result<()> {
-        let identity = &mut self.identity;
-        let (Some(user_resolver), Some(session_tokens), Some(advertised_signing_key)) = (
-            identity.user_resolver.take(),
-            identity.session_tokens.take(),
-            identity.advertised_signing_key.take(),
-        ) else {
-            return Ok(());
-        };
+        let user_resolver = self.identity.user_resolver.clone();
+        let session_tokens = self.identity.session_tokens.clone();
+        let advertised_signing_key = self.identity.advertised_signing_key.clone();
         let config_arc = Arc::new(self.config.clone());
         self.record_own_host();
         let livekit_discovery = self.join_peer_discovery(&config_arc, advertised_signing_key);

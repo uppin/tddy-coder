@@ -1,6 +1,6 @@
 //! Build AuthService from daemon config.
 
-mod entry_parts;
+pub(crate) mod entry_parts;
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -23,10 +23,10 @@ use tddy_service::AuthServiceServer;
 use tddy_daemon_kernel::config::{DaemonConfig, GitHubConfig, LiveKitConfig};
 use tddy_daemon_kernel::SessionUserResolver;
 
-use crate::auth::entry_parts::livekit_token_service_entry;
 use crate::auth::entry_parts::probed_credential_vaults;
 use crate::auth::entry_parts::provider_auth_entry;
-use crate::auth::entry_parts::session_user_resolver;
+use crate::mapped_login::mapped_login_gate;
+use crate::session_identity::session_user_resolver;
 use crate::signing_key::{load_signing_key, SessionTokens, StandaloneKeyDirectory};
 
 /// Result of building auth: RPC entries, a resolver for session token -> GitHub login, and the
@@ -109,20 +109,23 @@ pub fn github_auth_flow(config: &DaemonConfig) -> Option<GitHubAuthFlow> {
 }
 
 impl AuthBuildResult {
-    /// A daemon with no way to authenticate anybody.
-    fn unauthenticated() -> Self {
+    /// GitHub sign-in serves nothing, but the session identity stands: no entries and no vaults,
+    /// with the resolver and tokens the caller already built.
+    fn without_sign_in(user_resolver: SessionUserResolver, tokens: &SessionTokens) -> Self {
         Self {
             entries: vec![],
-            user_resolver: None,
+            user_resolver: Some(user_resolver),
             credential_vaults: None,
-            session_tokens: None,
+            session_tokens: Some(tokens.clone()),
         }
     }
 }
 
-/// Build RPC entries for AuthService when GitHub is configured, for a daemon that belongs to no
-/// fleet: it signs with its own key (loaded from, or generated into, [`signing_key_path`]) and
-/// verifies only the tokens it minted itself.
+/// Build RPC entries for AuthService for a daemon that belongs to no fleet: it signs with its own
+/// key (loaded from, or generated into, [`signing_key_path`]) and verifies only the tokens it
+/// minted itself. The key loads with or without a `github:` block — the session identity is
+/// unconditional — so the resolver is returned on every path; only `auth.AuthService` needs
+/// `github:`.
 ///
 /// A daemon in a common room verifies its peers' tokens too, and is assembled with
 /// [`build_auth_entries_with`] and a key directory that can resolve them.
@@ -130,14 +133,10 @@ pub fn build_auth_entries(
     config: &DaemonConfig,
     web_host: &str,
     web_port: u16,
-    minter: Arc<dyn RoomTokenMinter>,
 ) -> anyhow::Result<AuthBuildResult> {
-    if config.github.is_none() {
-        return Ok(AuthBuildResult::unauthenticated());
-    }
     let key = load_signing_key(config)?;
     let tokens = SessionTokens::new(&key, Arc::new(StandaloneKeyDirectory));
-    build_auth_entries_with(config, web_host, web_port, &tokens, minter)
+    build_auth_entries_with(config, web_host, web_port, &tokens)
 }
 
 /// Build RPC entries for AuthService when GitHub is configured, signing and verifying with
@@ -159,15 +158,19 @@ pub fn build_auth_entries_with(
     web_host: &str,
     web_port: u16,
     tokens: &SessionTokens,
-    minter: Arc<dyn RoomTokenMinter>,
 ) -> anyhow::Result<AuthBuildResult> {
-    build_auth_entries_admitting(config, (web_host, web_port), tokens, None, minter)
+    build_auth_entries_admitting(config, (web_host, web_port), tokens, None)
 }
 
 /// [`build_auth_entries_with`], with `admission` asked about every completed login before a
 /// session is minted for it — how an embedded desktop enrols its first login (see
 /// [`crate::first_login_admission`]). `None` admits every login GitHub vouches for, exactly as
 /// [`build_auth_entries_with`] does.
+///
+/// Only GitHub sign-in is built here — the session identity (the resolver and the
+/// `auth.LiveKitTokenService` mint) is [`crate::session_identity::build_session_identity`]'s, and
+/// a daemon holds it whether or not `github:` turns sign-in on. So a caller with no usable
+/// `github:` block gets no entries but still gets the working resolver.
 // TODO(restructure-engine): `web` folds `web_host` and `web_port` into one parameter by hand to reach
 // the five-parameter limit; the engine has no operation that changes a signature.
 pub fn build_auth_entries_admitting(
@@ -175,10 +178,13 @@ pub fn build_auth_entries_admitting(
     web: (&str, u16),
     tokens: &SessionTokens,
     admission: Option<Arc<dyn LoginAdmission>>,
-    minter: Arc<dyn RoomTokenMinter>,
 ) -> anyhow::Result<AuthBuildResult> {
+    // Verify the token's signature/expiry under the key it names and extract the login. Only
+    // access-kind tokens authenticate an RPC — a long-lived refresh token is rejected here so it
+    // cannot be used as an RPC credential.
+    let user_resolver = session_user_resolver(tokens);
     let Some(github) = &config.github else {
-        return Ok(AuthBuildResult::unauthenticated());
+        return Ok(AuthBuildResult::without_sign_in(user_resolver, tokens));
     };
     let lifetimes = crate::vault_lifetimes::VaultLifetimes::of(github)?; // refused past its ceiling
     crate::dev_vault::vaults_without_passphrase(github)?; // refused without a stub provider
@@ -209,21 +215,13 @@ pub fn build_auth_entries_admitting(
         credential_vaults.clone(),
         admission,
     ) else {
-        return Ok(AuthBuildResult::unauthenticated());
+        // No provider on the block: no auth service, and the vaults stay unopened — no login
+        // could ever complete to fill one. The board reports this block `Misconfigured`.
+        return Ok(AuthBuildResult::without_sign_in(user_resolver, tokens));
     };
 
-    // Verify the token's signature/expiry under the key it names and extract the login. Only
-    // access-kind tokens authenticate an RPC — a long-lived refresh token is rejected here so it
-    // cannot be used as an RPC credential.
-    let user_resolver = session_user_resolver(tokens);
-
-    // The room-JWT mint. It is an entry of its own rather than a method on `auth.AuthService`
-    // because it needs the daemon's own config (LiveKit endpoint, common room, `users:` map),
-    // which `AuthServiceImpl` — a tddy-github type that knows only about OAuth — does not have.
-    let livekit_token_entry = livekit_token_service_entry(config, minter, &user_resolver);
-
     Ok(AuthBuildResult {
-        entries: vec![auth_entry, livekit_token_entry],
+        entries: vec![auth_entry],
         user_resolver: Some(user_resolver),
         credential_vaults,
         session_tokens: Some(tokens.clone()),
@@ -262,14 +260,15 @@ pub fn session_token_authenticator(
 /// Unlike [`LiveKitTokenServiceImpl`], this mint takes the room *and* the identity from the
 /// request — the web UI joins presenter, session and lobby rooms through it, and there is no
 /// room-ownership model on which to authorize one room over another (see `docs/dev/TODO.md`).
-/// What it does enforce is that the caller is somebody: the same resolver that gates every other
-/// daemon RPC, so a caller that could not call `ListSessions` cannot mint a room JWT either. The
-/// service refuses `daemon-*` identities on its own, on every registration.
+/// What it does enforce is that the caller is somebody acting for a user this daemon serves: a
+/// session token it can verify **whose login its `users:` maps** (see
+/// [`crate::mapped_login`]). The service refuses `daemon-*` identities on its own, on every
+/// registration.
 ///
-/// `user_resolver` is `None` when the daemon has no GitHub auth configured, and then *nothing* on
-/// this daemon can authenticate a caller. The mint is still registered — so a client gets a
-/// refusal it can read rather than an unimplemented method — but it admits nobody, and says so at
-/// startup. Serving it open in that case would be the exact hole this closes.
+/// `user_resolver` is `None` only on a daemon that can verify no session token at all, and then
+/// *nothing* on this daemon can authenticate a caller. The mint is still registered — so a client
+/// gets a refusal it can read rather than an unimplemented method — but it admits nobody, and says
+/// so at startup. Serving it open in that case would be the exact hole this closes.
 pub fn build_token_service_entry(
     config: &DaemonConfig,
     user_resolver: Option<&SessionUserResolver>,
@@ -279,7 +278,7 @@ pub fn build_token_service_entry(
     livekit.api_key.as_ref()?;
     livekit.api_secret.as_ref()?;
 
-    let authenticate = session_token_authenticator(user_resolver, "token.TokenService");
+    let authenticate = mapped_login_gate(config, user_resolver, "token.TokenService");
 
     let service = tddy_service::TokenServiceImpl::authenticated(
         crate::token_provider::MinterTokenProvider::new(
@@ -292,7 +291,7 @@ pub fn build_token_service_entry(
         mint: service,
         // The same gate the mint behind it applies, so the switch speaks only to callers that
         // would otherwise be admitted — see `CommonRoomSwitch`.
-        authenticate: session_token_authenticator(user_resolver, "token.TokenService"),
+        authenticate: mapped_login_gate(config, user_resolver, "token.TokenService"),
         switched_off_common_room: switched_off_common_room(livekit),
     };
     Some(ServiceEntry {
@@ -642,15 +641,10 @@ mod tests {
     fn the_resolver_accepts_a_token_this_daemon_signed() {
         // Given auth wired for a daemon
         let (config, _dir) = a_config();
-        let resolver = build_auth_entries(
-            &config,
-            "127.0.0.1",
-            0,
-            tddy_daemon_livekit::room_tokens::room_token_minter(config.livekit.as_ref()),
-        )
-        .expect("auth should build")
-        .user_resolver
-        .expect("auth should produce a resolver");
+        let resolver = build_auth_entries(&config, "127.0.0.1", 0)
+            .expect("auth should build")
+            .user_resolver
+            .expect("auth should produce a resolver");
         // and a token minted with that daemon's own key
         let token = the_daemons_key(&config)
             .signer()
@@ -667,15 +661,10 @@ mod tests {
     fn the_resolver_rejects_a_token_signed_by_a_daemon_it_has_never_heard_of() {
         // Given auth wired for a daemon that belongs to no fleet
         let (config, _dir) = a_config();
-        let resolver = build_auth_entries(
-            &config,
-            "127.0.0.1",
-            0,
-            tddy_daemon_livekit::room_tokens::room_token_minter(config.livekit.as_ref()),
-        )
-        .expect("auth should build")
-        .user_resolver
-        .expect("auth should produce a resolver");
+        let resolver = build_auth_entries(&config, "127.0.0.1", 0)
+            .expect("auth should build")
+            .user_resolver
+            .expect("auth should produce a resolver");
         // and a token minted by some other daemon's key
         let (stranger, _home) = a_stranger_daemon();
         let token = stranger
@@ -693,15 +682,10 @@ mod tests {
     fn the_resolver_accepts_an_access_kind_token() {
         // Given auth wired for a daemon
         let (config, _dir) = a_config();
-        let resolver = build_auth_entries(
-            &config,
-            "127.0.0.1",
-            0,
-            tddy_daemon_livekit::room_tokens::room_token_minter(config.livekit.as_ref()),
-        )
-        .expect("auth should build")
-        .user_resolver
-        .expect("auth should produce a resolver");
+        let resolver = build_auth_entries(&config, "127.0.0.1", 0)
+            .expect("auth should build")
+            .user_resolver
+            .expect("auth should produce a resolver");
         // and an access-kind token minted with its key
         let token = the_daemons_key(&config)
             .signer()
@@ -718,15 +702,10 @@ mod tests {
     fn the_resolver_rejects_a_refresh_kind_token() {
         // Given auth wired for a daemon
         let (config, _dir) = a_config();
-        let resolver = build_auth_entries(
-            &config,
-            "127.0.0.1",
-            0,
-            tddy_daemon_livekit::room_tokens::room_token_minter(config.livekit.as_ref()),
-        )
-        .expect("auth should build")
-        .user_resolver
-        .expect("auth should produce a resolver");
+        let resolver = build_auth_entries(&config, "127.0.0.1", 0)
+            .expect("auth should build")
+            .user_resolver
+            .expect("auth should produce a resolver");
         // and a *refresh*-kind token minted with its own key
         let refresh = the_daemons_key(&config)
             .signer()
@@ -746,25 +725,15 @@ mod tests {
     fn a_token_issued_before_a_restart_still_authenticates_after_it() {
         // Given a daemon that issued a token, and then restarted
         let (config, _dir) = a_config();
-        let before_restart = build_auth_entries(
-            &config,
-            "127.0.0.1",
-            0,
-            tddy_daemon_livekit::room_tokens::room_token_minter(config.livekit.as_ref()),
-        )
-        .expect("auth should build")
-        .session_tokens
-        .expect("a daemon with github configured signs tokens");
+        let before_restart = build_auth_entries(&config, "127.0.0.1", 0)
+            .expect("auth should build")
+            .session_tokens
+            .expect("a daemon with github configured signs tokens");
         let token = before_restart.signer().mint_access(&a_github_user("u"));
-        let after_restart = build_auth_entries(
-            &config,
-            "127.0.0.1",
-            0,
-            tddy_daemon_livekit::room_tokens::room_token_minter(config.livekit.as_ref()),
-        )
-        .expect("auth should build after a restart")
-        .user_resolver
-        .expect("auth should produce a resolver");
+        let after_restart = build_auth_entries(&config, "127.0.0.1", 0)
+            .expect("auth should build after a restart")
+            .user_resolver
+            .expect("auth should produce a resolver");
 
         // When the restarted daemon resolves the token
         let login = (after_restart)(&token);
@@ -787,15 +756,10 @@ mod tests {
         let (config, _dir) = a_config_storing_tokens_in(&auth_storage);
 
         // When auth is wired
-        let vaults = build_auth_entries(
-            &config,
-            "127.0.0.1",
-            0,
-            tddy_daemon_livekit::room_tokens::room_token_minter(config.livekit.as_ref()),
-        )
-        .expect("a writable auth_storage should let the daemon start")
-        .credential_vaults
-        .expect("a configured auth_storage should produce the credential vaults");
+        let vaults = build_auth_entries(&config, "127.0.0.1", 0)
+            .expect("a writable auth_storage should let the daemon start")
+            .credential_vaults
+            .expect("a configured auth_storage should produce the credential vaults");
 
         // Then each operator's vault lives where the operator configured, and the probe left
         // nothing of its own behind
@@ -819,14 +783,9 @@ mod tests {
         let (config, _config_dir) = a_config_storing_tokens_in(&occupied.join("auth"));
 
         // When auth is wired
-        let failure = build_auth_entries(
-            &config,
-            "127.0.0.1",
-            0,
-            tddy_daemon_livekit::room_tokens::room_token_minter(config.livekit.as_ref()),
-        )
-        .err()
-        .map(|e| e.to_string());
+        let failure = build_auth_entries(&config, "127.0.0.1", 0)
+            .err()
+            .map(|e| e.to_string());
 
         // Then startup fails naming the setting at fault, rather than the daemon serving an auth
         // surface on which every login would fail one operator at a time
@@ -885,15 +844,10 @@ mod tests {
 
     /// The mint, wired to the same resolver every other token-gated RPC uses.
     fn a_mint(config: &DaemonConfig) -> LiveKitTokenServiceImpl {
-        let user_resolver = build_auth_entries(
-            config,
-            "127.0.0.1",
-            0,
-            tddy_daemon_livekit::room_tokens::room_token_minter(config.livekit.as_ref()),
-        )
-        .expect("auth should build")
-        .user_resolver
-        .expect("auth should produce a resolver");
+        let user_resolver = build_auth_entries(config, "127.0.0.1", 0)
+            .expect("auth should build")
+            .user_resolver
+            .expect("auth should produce a resolver");
         LiveKitTokenServiceImpl::new(
             user_resolver,
             Arc::new(config.clone()),
@@ -1102,14 +1056,9 @@ mod tests {
     /// The daemon's own registration of the mint, wired to the same resolver every other
     /// token-gated RPC uses.
     fn a_registered_mint(config: &DaemonConfig) -> ServiceEntry {
-        let user_resolver = build_auth_entries(
-            config,
-            "127.0.0.1",
-            0,
-            tddy_daemon_livekit::room_tokens::room_token_minter(config.livekit.as_ref()),
-        )
-        .expect("auth should build")
-        .user_resolver;
+        let user_resolver = build_auth_entries(config, "127.0.0.1", 0)
+            .expect("auth should build")
+            .user_resolver;
         build_token_service_entry(
             config,
             user_resolver.as_ref(),
@@ -1303,23 +1252,47 @@ mod tests {
 
     #[test]
     fn serves_the_mint_alongside_the_oauth_surface_so_both_transports_carry_it() {
-        // Given auth wired for a daemon serving a common room
+        // Given a daemon serving a common room: its session identity, and GitHub sign-in over it
         let (config, _dir) = a_daemon_serving_a_common_room();
 
-        // When
-        let entries = build_auth_entries(
+        // When both halves of the roster are built — the session identity the daemon holds
+        // whether or not `github:` is set, and the sign-in surface that block turns on
+        let session = crate::session_identity::build_session_identity(
             &config,
-            "127.0.0.1",
-            0,
+            Arc::new(crate::StandaloneKeyDirectory),
             tddy_daemon_livekit::room_tokens::room_token_minter(config.livekit.as_ref()),
         )
-        .expect("auth should build")
-        .entries;
+        .expect("the session identity builds");
+        let sign_in = build_auth_entries(&config, "127.0.0.1", 0)
+            .expect("auth should build")
+            .entries;
 
-        // Then both services are registered — `main.rs` seeds `rpc_entries` from these, and that
-        // one list feeds Connect-HTTP, the local socket and the common room alike
+        // Then both services are registered — the roster is the session identity's entries and
+        // the sign-in entries concatenated, and that one list feeds Connect-HTTP, the local
+        // socket and the common room alike
+        let names: Vec<&str> = session
+            .entries
+            .iter()
+            .chain(sign_in.iter())
+            .map(|e| e.name)
+            .collect();
+        assert_eq!(names, vec!["auth.LiveKitTokenService", "auth.AuthService"]);
+    }
+
+    #[test]
+    fn registers_only_the_sign_in_surface_and_leaves_the_mint_to_the_session_identity() {
+        // Given a daemon serving a common room
+        let (config, _dir) = a_daemon_serving_a_common_room();
+
+        // When GitHub sign-in is built on its own
+        let entries = build_auth_entries(&config, "127.0.0.1", 0)
+            .expect("auth should build")
+            .entries;
+
+        // Then it registers `auth.AuthService` and nothing else — `auth.LiveKitTokenService`
+        // belongs to the session identity, which every daemon holds
         let names: Vec<&str> = entries.iter().map(|e| e.name).collect();
-        assert_eq!(names, vec!["auth.AuthService", "auth.LiveKitTokenService"]);
+        assert_eq!(names, vec!["auth.AuthService"]);
     }
 
     // -------------------------------------------------------------------------
@@ -1336,15 +1309,10 @@ mod tests {
     fn keeps_authenticating_gated_rpcs_when_the_common_room_is_switched_off() {
         // Given a daemon whose common room the operator switched off
         let (config, _dir) = a_daemon_with_its_common_room_switched_off();
-        let resolver = build_auth_entries(
-            &config,
-            "127.0.0.1",
-            0,
-            tddy_daemon_livekit::room_tokens::room_token_minter(config.livekit.as_ref()),
-        )
-        .expect("auth should build")
-        .user_resolver
-        .expect("auth should produce a resolver");
+        let resolver = build_auth_entries(&config, "127.0.0.1", 0)
+            .expect("auth should build")
+            .user_resolver
+            .expect("auth should produce a resolver");
         // and an operator's access token that daemon issued
         let token = an_access_token_for(&config, "operator");
 

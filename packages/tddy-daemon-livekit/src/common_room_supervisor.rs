@@ -330,13 +330,13 @@ impl CommonRoomConnector for DaemonCommonRoomConnector {
                 ),
             ),
             None => {
-                // TODO: peer discovery is assembled at startup and only when the daemon starts with
-                // a joinable common room, so a daemon that gains one at runtime serves its roster
-                // on the room without discovering the other daemons in it until it is restarted.
+                // TODO: discovery is assembled at startup; a daemon that gains a common room at runtime serves
+                // its roster without discovering peers until it is restarted — reconnect TODO 2026-09-05.
                 log::warn!(
                     target: "tddy_daemon::common_room",
-                    "serving the RPC roster on common room {} with no peer discovery: this daemon \
-                     assembled none at startup. Restart it to discover the other daemons in the room.",
+                    "serving the RPC roster on common room {} with no peer discovery: the common \
+                     room was configured after this daemon started, so discovery was never \
+                     assembled. Restart it to discover the other daemons in the room.",
                     target.room()
                 );
                 None
