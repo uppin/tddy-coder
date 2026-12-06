@@ -173,6 +173,27 @@ size, and every registered limit. Day files older than the retention are deleted
 interval below 10 s or a retention of 0 refuses to load, naming the field. Like `metrics:`, the
 section applies at startup only.
 
+### Reading the history — the orchestrator's metrics tools
+
+An orchestrator (project-home) session reads the recorded history through two exec tools, without
+shell access to the host:
+
+- `ListMetricSeries { from?, to?, prefix? }` answers the series recorded in the range — each with
+  its labels, kind (`gauge` or `counter`), unit, and first and last sample time. The range defaults
+  to the last 24 hours; `prefix` narrows by name. Times are RFC 3339 or relative (`-30m`, `-2h`,
+  `-1d`).
+- `QueryMetric { series, labels?, from, to?, step_secs?, aggregate? }` answers one series' points,
+  oldest first, at most 1,000 (the answer says `truncated` when it capped — widen `step_secs`).
+  With `step_secs` the points are folded per step by `aggregate`: `avg` (default), `min`, `max`,
+  `last`, or `rate` (the per-second increase; counters only). A query for a series the store does
+  not hold in the range is refused naming it; `rate` on a gauge is refused by the store.
+
+A host that records no metrics (`metrics_store.enabled: false`) refuses both tools, naming why.
+The answers come from the same store the sampler writes, so a tool answer and the Prometheus or
+day-file views of the same instant agree. See
+[Project concept § Project-home tools](project-concept.md#project-home-tools) for the
+table rows.
+
 ## Runtime reconfiguration
 
 Only the LiveKit block applies live. A supervisor owns the running common-room connection and, when

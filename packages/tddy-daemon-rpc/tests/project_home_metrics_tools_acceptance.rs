@@ -232,6 +232,29 @@ async fn an_unknown_series_is_refused_naming_it() {
 }
 
 #[tokio::test]
+async fn rate_over_a_gauge_is_refused_naming_the_kind() {
+    // Given a gauge series (resident memory) and a counter alongside it
+    let world = a_world().await;
+    world.has_recorded_for(5);
+
+    // When rate is asked of the gauge
+    let refused = world
+        .call_as(
+            &world.main,
+            QUERY_METRIC,
+            json!({ "series": "process_resident_memory_bytes", "from": "-5m", "aggregate": "rate" }),
+        )
+        .await;
+
+    // Then — the store names the kind the series has
+    assert!(
+        refused.is_error && refused.error_message.contains("is a gauge"),
+        "{}",
+        refused.error_message
+    );
+}
+
+#[tokio::test]
 async fn an_answer_over_a_thousand_points_is_capped_and_says_so() {
     // Given twenty hours of minute samples
     let world = a_world().await;
