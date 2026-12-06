@@ -101,8 +101,11 @@ cat <&3 >/dev/null
 
 /// A `cat` the test holds: it runs until [`release`] closes its stdin. `spawn` returns once the
 /// child has exec'd, so it is already `cat`.
+///
+/// By absolute path: under the nix dev shell `cat` resolves to a symlink of the coreutils
+/// multicall binary, whose `comm` reads `coreutils`.
 pub fn a_held_child() -> Child {
-    Command::new("cat")
+    Command::new("/bin/cat")
         .stdin(Stdio::piped())
         .stdout(Stdio::null())
         .spawn()
