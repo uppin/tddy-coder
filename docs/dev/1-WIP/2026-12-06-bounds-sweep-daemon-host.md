@@ -1,7 +1,7 @@
 # Changeset: `#bounds` sweep (3 of 3): fix the engine's `#[path]` refusal, then split the daemon-host files and shorten `DaemonSessionHost::new`
 
 **Date**: 2026-12-06
-**Status**: 🚧 In Progress (plan approved in shape; contract review pending)
+**Status**: 🚧 In Progress (plan approved by the operator 2026-12-06; execution awaits the build slot)
 **Type**: Refactor, with one engine fix that carries its own failing test
 **Complexity**: 4/5. An engine behaviour fix (TDD) in `tddy-code-restructuring`, two engine
 splits it unblocks, one engine move, and one **operator-consented hand regrouping** of the
@@ -16,8 +16,8 @@ splits it unblocks, one engine move, and one **operator-consented hand regroupin
 | PR | Branch | Items | Changeset |
 |---|---|---|---|
 | #1172 | `feature/bounds/sweep` | 5 metrics, 6 coder, 7 log_follower, 8 tmux_reattach, 10 mount, 12 desktop lib | `2026-12-06-bounds-sweep-small-crates.md` |
-| LiveKit | `feature/bounds/sweep-livekit` | 1 session_room, 2 peer discovery, 3 supervisor, 4 participant `run` | `2026-12-06-bounds-sweep-livekit.md` |
-| **this** | `feature/bounds/sweep-daemon-host` | engine `#[path]` fix, 9 project_home, 11 agent_tool_sockets, 13 connection_service, 14 `DaemonSessionHost::new` | this file |
+| #1173 | `feature/bounds/sweep-livekit` | 1 session_room, 2 peer discovery, 3 supervisor, 4 participant `run` | `2026-12-06-bounds-sweep-livekit.md` |
+| **#1174 (this)** | `feature/bounds/sweep-daemon-host` | engine `#[path]` fix, 9 project_home, 11 agent_tool_sockets, 13 connection_service, 14 `DaemonSessionHost::new` | this file |
 
 Each PR is standalone off `master`, and they run serially through the one build slot. This PR runs
 third.
@@ -137,7 +137,7 @@ red, then green. After Step 5:
 - **`connection_service.rs`**: *"Close on restructure lines"*.
 - **`DaemonSessionHost::new`**: *"Hand-group the defaults"*. This is the one place in the sweep where
   code is moved by hand, with consent.
-- Behavioural tests: Step 1's engine test only. Pending the operator's confirmation in the plan review.
+- Behavioural tests: none beyond the baseline and gates (operator 2026-12-06: "No extra tests").
 
 ## Scope
 
