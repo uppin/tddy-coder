@@ -13,15 +13,13 @@
  * no React or RPC dependency of its own — those are fed in — so it is unit-testable in isolation.
  */
 
-import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from "react";
-import { Code, ConnectError, type Client } from "@connectrpc/connect";
-import { SessionService, type SessionEntry, type SessionListEvent } from "tddy-client-web/gen/session_pb";
+import { Code, ConnectError } from "@connectrpc/connect";
+import { type SessionEntry, type SessionListEvent } from "tddy-client-web/gen/session_pb";
 import type { SessionMetadata } from "./lib/sessionParticipantMetadata";
 import { sortSessionsByCreation } from "./utils/sessionSort";
-import { mergeActiveAndFetchedSessions, sessionParticipantsFromParticipants, type SessionParticipant } from "./utils/crossHostSessions";
+import { mergeActiveAndFetchedSessions, type SessionParticipant } from "./utils/crossHostSessions";
 import { subscribeSessionsRefresh } from "./lib/sessionsRefreshBridge";
-import { hostNotConnectedText, rpcFailureText } from "tddy-client-web";
-import { useHostLabel } from "tddy-client-web";
+import { rpcFailureText } from "tddy-client-web";
 import {
   DEFAULT_RECONNECT_BACKOFF,
   nextReconnectDelay,
@@ -118,11 +116,28 @@ export class SessionManager {
     const controller = this.watchController;
     this.watchController = null;
     controller?.abort();
+    this.settleRepair();
   }
 
-  private openWatch(): void {
-    if (!this.watcher || !this.visible || this.watchBlocked) return;
-    if (this.watchController) return;
+  /** The watch a pending repair is settled by, and what settles it. */
+  private repairWatch: AbortController | null = null;
+  private repairSettle: (() => void) | null = null;
+
+  /** A repair settles the moment its watch is closed again, no matter why. */
+  private settleRepair(): void {
+    this.repairWatch = null;
+    const settle = this.repairSettle;
+    this.repairSettle = null;
+    settle?.();
+  }
+
+  /**
+   * Open a watch, returning its controller — or `null` when nothing was opened (no watcher, a
+   * hidden tab, a blocked host, or a watch already open).
+   */
+  private openWatch(): AbortController | null {
+    if (!this.watcher || !this.visible || this.watchBlocked) return null;
+    if (this.watchController) return null;
     if (this.reconnectTimer !== null) {
       clearTimeout(this.reconnectTimer);
       this.reconnectTimer = null;
@@ -130,6 +145,7 @@ export class SessionManager {
     const controller = new AbortController();
     this.watchController = controller;
     void this.runWatch(controller);
+    return controller;
   }
 
   private async runWatch(controller: AbortController): Promise<void> {
@@ -140,9 +156,12 @@ export class SessionManager {
         if (controller.signal.aborted || this.watchController !== controller) return;
         this.reconnectDelayMs = this.watchReconnect.firstMs;
         this.applyWatchEvent(event);
+        // The repair's first applied event is its snapshot: the repair has settled into the store.
+        if (this.repairWatch === controller) this.settleRepair();
       }
       // A stream that ends on its own is reopened after the reconnect delay.
       if (controller.signal.aborted || this.watchController !== controller) return;
+      if (this.repairWatch === controller) this.settleRepair();
       this.watchController = null;
       this.scheduleReconnect();
     } catch (err) {
@@ -154,9 +173,11 @@ export class SessionManager {
         const host = this.selectedInstanceId || "the selected host";
         this.cachedLoadError = `${host} needs an upgrade to list sessions — this host does not serve WatchSessions.`;
         this.recompute();
+        if (this.repairWatch === controller) this.settleRepair();
         return;
       }
       this.setLoadError(rpcFailureText(err));
+      if (this.repairWatch === controller) this.settleRepair();
       this.scheduleReconnect();
     }
   }
@@ -314,7 +335,15 @@ export class SessionManager {
     if (this.watcher) {
       if (this.visible && !this.watchBlocked) {
         this.closeWatch();
-        this.openWatch();
+        const controller = this.openWatch();
+        if (controller) {
+          // The repair settles when the reopened watch applies its first event, fails, ends, or
+          // is closed again — never on a quiet reopened stream.
+          this.repairWatch = controller;
+          return new Promise<void>((resolve) => {
+            this.repairSettle = resolve;
+          });
+        }
       }
       return Promise.resolve();
     }
@@ -387,97 +416,4 @@ export class SessionManager {
     this.cachedSessionMetadata = meta;
     for (const listener of this.listeners) listener();
   }
-}
-
-/**
- * React binding for a per-screen {@link SessionManager}: wires the RPC client, common-room
- * participants, and selected host into the manager, and returns its reactive merged list plus a way
- * to add optimistic entries.
- */
-export function useSessionManager(
-  client: Client<typeof SessionService> | null,
-  sessionToken: string,
-  participants: ReadonlyArray<{ identity: string; metadata?: string }>,
-  selectedInstanceId: string,
-): {
-  sessions: SessionEntry[];
-  addOptimisticSession: (entry: SessionEntry) => void;
-  sessionMetadataBySessionId: ReadonlyMap<string, SessionMetadata>;
-  /** Why the selected host's list could not be loaded; the last good list stays in `sessions`. */
-  loadError: string | null;
-} {
-  const managerRef = useRef<SessionManager | null>(null);
-  managerRef.current ??= new SessionManager();
-  const manager = managerRef.current;
-
-  useEffect(() => manager.start(), [manager]);
-
-  useEffect(() => {
-    const applyVisibility = () => manager.setVisible(document.visibilityState !== "hidden");
-    applyVisibility();
-    document.addEventListener("visibilitychange", applyVisibility);
-    return () => document.removeEventListener("visibilitychange", applyVisibility);
-  }, [manager]);
-
-  useEffect(() => {
-    manager.setWatcher(
-      client
-        ? (signal) => client.watchSessions({ sessionToken, includePeers: true }, { signal })
-        : null,
-    );
-  }, [manager, client, sessionToken]);
-
-  // No client is no wire to the selected host — said as such, naming it, rather than an empty list.
-  const hostLabel = useHostLabel();
-  const unavailableReason = hostNotConnectedText(hostLabel(selectedInstanceId));
-  useEffect(() => {
-    manager.setFetcher(
-      client
-        ? () =>
-            // The selected host fans out to the hosts it is connected to, so an inactive session on
-            // another host is listed too; the browser itself asks only the selected host.
-            client
-              .listSessions({ sessionToken, includePeers: true })
-              .then((resp) => resp.sessions as SessionEntry[])
-        : null,
-      unavailableReason,
-    );
-  }, [manager, client, sessionToken, unavailableReason]);
-
-  const activeParticipants = useMemo(
-    () => sessionParticipantsFromParticipants(participants),
-    [participants],
-  );
-  useEffect(() => {
-    manager.setActiveParticipants(activeParticipants);
-  }, [manager, activeParticipants]);
-
-  useEffect(() => {
-    manager.setSelectedInstanceId(selectedInstanceId);
-  }, [manager, selectedInstanceId]);
-
-  const sessions = useSyncExternalStore(
-    (listener) => manager.subscribe(listener),
-    () => manager.sessions,
-    () => manager.sessions,
-  );
-
-  const sessionMetadataBySessionId = useSyncExternalStore(
-    (listener) => manager.subscribe(listener),
-    () => manager.sessionMetadataBySessionId,
-    () => manager.sessionMetadataBySessionId,
-  );
-
-  const loadError = useSyncExternalStore(
-    (listener) => manager.subscribe(listener),
-    () => manager.loadError,
-    () => manager.loadError,
-  );
-
-  const addOptimisticSession = useCallback(
-    (entry: SessionEntry) => manager.addOptimisticSession(entry),
-    [manager],
-  );
-
-  return { sessions, addOptimisticSession, sessionMetadataBySessionId, loadError };
 }

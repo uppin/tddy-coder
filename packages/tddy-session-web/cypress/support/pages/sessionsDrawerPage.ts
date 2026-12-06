@@ -695,6 +695,28 @@ export const sessionsDrawerPage = {
   newSessionBtn: (options?: Parameters<typeof cy.get>[1]) =>
     byTestId(TEST_IDS.sessionsDrawerNewBtn, { timeout: 5000, ...options }),
 
+  /**
+   * The manual refresh button beneath the session list — the temporary stop-gap for a quiet
+   * `WatchSessions` feed (`TODO(temporary)` in `SessionDrawer`; removed once the feed is proven
+   * reliable).
+   */
+  drawerRefreshBtn: (options?: Parameters<typeof cy.get>[1]) =>
+    byTestId(TEST_IDS.sessionsDrawerRefreshBtn, { timeout: 5000, ...options }),
+
+  /** The refresh is in flight: the button's spinner shows and it no longer accepts clicks. */
+  expectRefreshInFlight: () => {
+    byTestId(TEST_IDS.sessionsDrawerRefreshBtn, { timeout: 5000 })
+      .should("have.attr", "data-refreshing", "true")
+      .and("be.disabled");
+  },
+
+  /** The refresh has settled: no spinner, and the button answers again. */
+  expectRefreshIdle: () => {
+    byTestId(TEST_IDS.sessionsDrawerRefreshBtn, { timeout: 5000 })
+      .should("have.attr", "data-refreshing", "false")
+      .and("not.be.disabled");
+  },
+
   /** The shared session-creation pane (rendered inline or in a dialog). */
   createSessionPane: (options?: Parameters<typeof cy.get>[1]) =>
     byTestId(TEST_IDS.createSessionPane, { timeout: 5000, ...options }),

@@ -3,7 +3,8 @@
 **Location:** `packages/tddy-session-web/src/SessionsDrawerScreen.tsx`
 **Category:** oversized-file
 **Detected:** 2026-12-06 by `/pr-wrap` 3.5 file-length gate
-**Metrics:** 561 → 570 production lines (this PR's growth: the resume retry notice wiring, ~9 lines)
+**Metrics:** 561 → 570 → 572 production lines (this file keeps absorbing per-PR wiring: the resume
+retry notice grew it 9 lines, the manual-refresh prop wiring 2 more)
 **Restructure:** required — a split into drawer-screen composition units, `/code-restructuring` territory
 **Status:** Open
 
@@ -12,6 +13,7 @@
 | Run | Production lines | Note |
 |---|---|---|
 | 2026-12-06 | 561 → 570 | first detection, at the gate; the PR that crossed it grew it by 9 lines of wiring |
+| 2026-12-06 | 570 → 572 | the manual refresh button's wiring (`manualRefresh` from the session-list hook, the `onManualRefresh` prop) — +2 lines; still deferred by the standing instruction below |
 
 ## What the tool found
 

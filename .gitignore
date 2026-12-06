@@ -57,8 +57,8 @@ dist/
 storybook-static/
 
 # Cypress
-cypress/screenshots/
-cypress/videos/
+**/cypress/screenshots/
+**/cypress/videos/
 cypress-debug.log
 
 # Environment

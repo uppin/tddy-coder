@@ -4,7 +4,7 @@ import type { Client } from "@connectrpc/connect";
 import { SessionService } from "tddy-client-web/gen/session_pb";
 import { useCapabilityAvailability } from "tddy-client-web";
 import { useRoomParticipants } from "tddy-client-web";
-import { useSessionManager } from "./sessionManager";
+import { useSessionManager } from "./useSessionManager";
 import { withoutJailedCodebaseHalves } from "./jailedCodebaseHalf";
 import { useHostConnection } from "tddy-client-web";
 
@@ -49,6 +49,7 @@ export function useSessionsDrawerSessionList({
     addOptimisticSession,
     sessionMetadataBySessionId,
     loadError: listLoadError,
+    refresh: manualRefresh,
   } = useSessionManager(
     client,
     sessionToken,
@@ -100,5 +101,6 @@ export function useSessionsDrawerSessionList({
     selectedSession,
     listGeneration,
     drawerSessions,
+    manualRefresh,
   };
 }

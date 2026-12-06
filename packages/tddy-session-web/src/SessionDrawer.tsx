@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { ChevronLeft, ChevronRight, Settings } from "lucide-react";
+import { ChevronLeft, ChevronRight, Loader2, RefreshCw, Settings } from "lucide-react";
 import type { SessionEntry } from "tddy-client-web/gen/session_pb";
 import type { SessionMetadata } from "./lib/sessionParticipantMetadata";
 import { groupSessionsByProject } from "./utils/sessionProjectGroups";
@@ -107,6 +107,13 @@ interface SessionDrawerProps {
    * Replace main, and the defaults a new orchestrator starts with. Absent, no header shows a gear.
    */
   onOpenProjectSettings?: (projectId: string) => void;
+  /**
+   * TODO(temporary): ask for the list's repair — the stop-gap for a `WatchSessions` feed that has
+   * gone quiet, until the feed itself is proven reliable (the quiet-stream watchdog was declined;
+   * see docs/dev/todo/2026-12-06-drawer-list-has-no-watchdog-for-a-quiet-stream.md). Resolves once
+   * the repair has settled; while it runs the button shows its spinner and refuses further clicks.
+   */
+  onManualRefresh?: () => Promise<void>;
 }
 
 export type { ProjectHomeInfo } from "./utils/projectHomeGroups";
@@ -143,12 +150,20 @@ export function SessionDrawer({
   sessionToken = "",
   onOpenProjectStack,
   onOpenProjectSettings,
+  onManualRefresh,
 }: SessionDrawerProps) {
   const owningHost: OwningHostInfo = {
     selectedInstanceId,
     hostLabelForInstance,
   };
   const [collapsedProjects, setCollapsedProjects] = useState<Set<string>>(readCollapsedProjects);
+  // The refresh button's spinner: in flight from the ask until the repair's promise settles.
+  const [manualRefreshing, setManualRefreshing] = useState(false);
+  const handleManualRefresh = () => {
+    if (manualRefreshing) return;
+    setManualRefreshing(true);
+    void onManualRefresh?.().finally(() => setManualRefreshing(false));
+  };
   // A project with a main but no listed session still gets its group, when its entry can act.
   const homeGroups = withProjectHomeGroups(
     groupSessionsByProject(sessions, projects),
@@ -348,6 +363,29 @@ export function SessionDrawer({
           )}
         </div>
       </ScrollArea>
+      {onManualRefresh && (
+        <div className="border-t border-border px-2 py-1 flex justify-center">
+          {/* TODO(temporary): the manual repair for a quiet WatchSessions feed — removed once the
+              feed is proven reliable; the watchdog was declined, the feed is to be fixed instead
+              (docs/dev/todo/2026-12-06-drawer-list-has-no-watchdog-for-a-quiet-stream.md). */}
+          <button
+            type="button"
+            data-testid="sessions-drawer-refresh-btn"
+            data-refreshing={manualRefreshing ? "true" : "false"}
+            onClick={handleManualRefresh}
+            disabled={manualRefreshing}
+            className="p-1.5 rounded hover:bg-muted transition-colors text-muted-foreground hover:text-foreground disabled:opacity-50 disabled:pointer-events-none"
+            title="Refresh sessions"
+            aria-label="Refresh sessions"
+          >
+            {manualRefreshing ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
+            ) : (
+              <RefreshCw className="h-3.5 w-3.5" aria-hidden />
+            )}
+          </button>
+        </div>
+      )}
       {onOpenProjectStack && (
         <SessionDrawerStacksBox
           projectStacks={projectStacks}

@@ -426,6 +426,14 @@ does not get — its upgrade notice stands instead of re-erroring. Without a wat
 not serve one) the manager re-pulls `ListSessions` on the bridge and on a two-second poll. (Active
 cross-host rows need no refresh — presence updates them live.)
 
+**Manual refresh** *(2026-12-06, temporary)* — a refresh icon button beneath the session list
+(`sessions-drawer-refresh-btn`) asks for that repair by hand: the watch is re-opened and its fresh
+snapshot reconciles the list, with a spinner and a disabled button while the repair runs. It is a
+stop-gap for a feed that can go quiet with no repair ask, marked `TODO(temporary)` in
+`SessionDrawer` — removed once the `WatchSessions` feed is proven reliable; the quiet-stream
+watchdog was declined and the feed's root cause is to be fixed instead
+([the TODO record](../../docs/dev/todo/2026-12-06-drawer-list-has-no-watchdog-for-a-quiet-stream.md)).
+
 **Owning-host badge** — a drawer item whose owning host differs from the selected host renders a
 small muted host-label badge (`DaemonHost.label`, with the `" (this daemon)"` suffix stripped).
 

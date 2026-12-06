@@ -240,7 +240,7 @@ describe("SessionManager following WatchSessions", () => {
     stream.push(aSnapshot([]));
 
     // When — a repair is asked for: under a watch that is a re-open, never a pull
-    await manager.refresh();
+    manager.refresh();
     await settle();
 
     // Then — the stream was reconciled by being opened again, and no pull was made
@@ -278,13 +278,56 @@ describe("SessionManager following WatchSessions", () => {
 
     // When — a repair is asked for, the signal `requestSessionsRefresh` (a created, closed,
     // terminated or bulk-deleted session) fires
-    await manager.refresh();
+    manager.refresh();
 
     // Then — the watch is opened again, and its next snapshot is the list
     expect(stream.opened).toBe(2);
     stream.push(aSnapshot([aSession({ sessionId: "s-2", daemonInstanceId: SELECTED })]));
     await settle();
     expect(manager.sessions.map((s) => s.sessionId)).toEqual(["s-2"]);
+  });
+
+  it("settles a repair's promise only once the reopened watch's snapshot is applied", async () => {
+    // Given — a watch whose snapshot arrived and whose feed has since gone quiet
+    const { manager, stream } = aWatchingManager();
+    stream.push(aSnapshot([aSession({ sessionId: "s-1", daemonInstanceId: SELECTED })]));
+    await settle();
+
+    // When — a repair is asked for, and its fresh snapshot is still in flight
+    let settled = false;
+    void manager.refresh().then(() => (settled = true));
+    await settle();
+
+    // Then — the repair has not settled: the snapshot has not arrived yet
+    expect(settled).toBe(false);
+
+    // When — the reopened watch's snapshot arrives
+    stream.push(aSnapshot([aSession({ sessionId: "s-2", daemonInstanceId: SELECTED })]));
+    await settle();
+
+    // Then — the repair settled with the snapshot as the list
+    expect({ settled, sessions: manager.sessions.map((s) => s.sessionId) }).toEqual({
+      settled: true,
+      sessions: ["s-2"],
+    });
+  });
+
+  it("settles a repair whose reopened watch fails, leaving the failure said", async () => {
+    // Given — a watch whose snapshot arrived and whose feed has since gone quiet
+    const { manager, stream } = aWatchingManager();
+    stream.push(aSnapshot([aSession({ sessionId: "s-1", daemonInstanceId: SELECTED })]));
+    await settle();
+
+    // When — a repair is asked for, and its reopened watch fails
+    const repair = manager.refresh();
+    stream.fail("daemon is restarting");
+    await repair;
+
+    // Then — the repair settled with the failure said beside the last good list
+    expect({ errorSaid: manager.loadError !== null, sessions: manager.sessions.map((s) => s.sessionId) }).toEqual({
+      errorSaid: true,
+      sessions: ["s-1"],
+    });
   });
 
   it("asks no repair while the tab is hidden, and reconciles when it is shown again", async () => {
