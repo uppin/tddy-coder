@@ -137,7 +137,7 @@ red, then green. After Step 5:
 - **`connection_service.rs`**: *"Close on restructure lines"*.
 - **`DaemonSessionHost::new`**: *"Hand-group the defaults"*. This is the one place in the sweep where
   code is moved by hand, with consent.
-- Behavioural tests: none beyond the baseline and gates (operator 2026-12-06: "No extra tests").
+- Behavioural tests: Step 1's engine acceptance test only; none for the moves or the regroup (operator 2026-12-06: "No extra tests").
 
 ## Scope
 
