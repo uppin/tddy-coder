@@ -370,9 +370,12 @@ the **union** of two sources:
   `unreachable` event naming a peer that did not answer (on the wire; the drawer does not show it
   yet). The daemon feeds the stream from one shared listing per OS user: this host is re-listed on
   a nudge (a session notification, a sessions-directory change) or at least every 30 s, and each
-  peer on its own pacing — 15 s, stretching to 60 s while its answer does not change. The drawer
-  keeps the last good list beside any stream error, and reconnects with backoff (1 s doubling to
-  30 s, reset on the first event).
+  peer on its own pacing — 15 s, stretching to 60 s while its answer does not change. A watch
+  opened mid-life nudges the feed and snapshots a listing made after it attached, so a repair's
+  first snapshot is the host's current answer. The feed never goes quiet: one that can no longer
+  vouch for the list it pushed — its listing task died, or listing this host failed twice in a
+  row — ends the stream with the error that says why. The drawer keeps the last good list beside
+  any stream error, and reconnects with backoff (1 s doubling to 30 s, reset on the first event).
 - **Live cross-host sessions** — every session with a coder participant in the common room, across
   all hosts. A session both listed and live is one row: the listed one, deduplicated by session id.
 
@@ -420,7 +423,10 @@ Refresh is decoupled from React through a **window-bound bridge** (`lib/sessions
 mirroring `terminalZoomBridge`): any screen calls `requestSessionsRefresh()` and the manager makes
 the list current. While the drawer follows `WatchSessions`, the stream is the list — no pull runs
 behind it — so a repair reconciles through the stream itself: the watch is closed and opened fresh,
-and its first snapshot is the host's current answer. That is also what a tab shown again gets (a
+and its first snapshot is the host's current answer — the reopened watch asks the feed to re-list,
+so the snapshot reflects a listing made after the reopen, not the previous one (2026-12-06; before
+that, a repair re-served the last listing and a session started without a notification seemed not
+to appear). That is also what a tab shown again gets (a
 hidden tab closes its stream and asks for nothing), and what a host that answered `Unimplemented`
 does not get — its upgrade notice stands instead of re-erroring. Without a watch (a host that does
 not serve one) the manager re-pulls `ListSessions` on the bridge and on a two-second poll. (Active
