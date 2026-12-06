@@ -315,6 +315,18 @@ impl RequestPump {
         }
     }
 
+    /// [`RequestPump::send`] with its own deadline instead of [`PumpLimits::deadline`]
+    /// (`#app-debug` n3: an eval's approval waits 60 s, its run 10 s).
+    pub async fn send_with_deadline(
+        &self,
+        outgoing: Outgoing,
+        deadline: Duration,
+    ) -> Result<WindowAnswer, Refusal> {
+        let _ = (outgoing, deadline);
+        // TODO(eval-browser): implement
+        unimplemented!("TODO(eval-browser): implement RequestPump::send_with_deadline")
+    }
+
     /// Deliver a page's answer. Refuses (`permission_denied`) an answer from another window than the
     /// request's, and (`not_found`) an unknown or already-answered request.
     pub fn answer(

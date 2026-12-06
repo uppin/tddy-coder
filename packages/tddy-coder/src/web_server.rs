@@ -140,6 +140,8 @@ where
         app = app.merge(rpc);
     }
     app = app.fallback_service(service);
+    // TODO(eval-browser): forbid framing the dashboard — `Content-Security-Policy: frame-ancestors
+    // 'none'` and `X-Frame-Options: DENY` on every response (`#app-debug` n3, threat T8).
     let addr = (host, port);
     let listener = tokio::net::TcpListener::bind(addr)
         .await
