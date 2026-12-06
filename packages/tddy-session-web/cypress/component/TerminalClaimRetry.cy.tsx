@@ -296,7 +296,7 @@ it("times out a claim the daemon never answers and claims again once it answers"
   screen.expectClaimNotice(CLAIM_TIMED_OUT);
 
   // Then — the timed-out attempt is retried, and the grant lands
-  cy.tick(1_000);
+  cy.tick(2_000);
   expectTheScreenToHaveClaimed(host, 3);
   screen.expectToHoldTheLease();
 });

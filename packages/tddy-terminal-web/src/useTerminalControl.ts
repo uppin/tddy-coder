@@ -280,6 +280,10 @@ export function useTerminalControl(
   }, []);
 
   const requestClaimRun = useCallback(() => {
+    // A feed verdict that the lease is free means nothing while this screen holds the lease
+    // itself — that is a stale or superseded subscription's snapshot, not a freed lease (the
+    // daemon reports a steal as a named holder). Only an unheld screen restarts the loop.
+    if (heldRef.current) return;
     leaseFreeSeenRef.current = true;
     // A running loop re-checks the lease facts itself when it wakes; only a stopped one needs
     // restarting.
