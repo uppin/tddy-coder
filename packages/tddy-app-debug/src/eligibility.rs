@@ -45,9 +45,39 @@ impl RegistryProjectSource {
 
 impl ProjectSource for RegistryProjectSource {
     fn projects(&self) -> Vec<ProjectRef> {
-        let _ = (&self.tddy_data_dir, &self.users);
-        // TODO(windows): implement
-        unimplemented!("TODO(windows): implement RegistryProjectSource::projects")
+        let mut projects = Vec::new();
+        let mut read_dirs: std::collections::HashSet<PathBuf> = std::collections::HashSet::new();
+        for mapping in self.users.snapshot() {
+            let Some(base) = tddy_daemon_kernel::user_paths::sessions_base_for_user(
+                &mapping.os_user,
+                self.tddy_data_dir.as_deref(),
+            ) else {
+                continue;
+            };
+            let projects_dir = base.join("projects");
+            if !read_dirs.insert(projects_dir.clone()) {
+                continue;
+            }
+            let rows = match tddy_projects::project_storage::read_projects(&projects_dir) {
+                Ok(rows) => rows,
+                Err(e) => {
+                    log::warn!(
+                        "app debug eligibility: the project registry at {} is unreadable, so none \
+                         of its projects count: {e}",
+                        projects_dir.display()
+                    );
+                    continue;
+                }
+            };
+            projects.extend(rows.into_iter().map(|row| ProjectRef {
+                project_id: row.project_id,
+                name: row.name,
+                git_url: row.git_url,
+                os_user: mapping.os_user.clone(),
+                deleted: row.lifecycle.is_deleted(),
+            }));
+        }
+        projects
     }
 }
 
@@ -56,9 +86,44 @@ impl ProjectSource for RegistryProjectSource {
 /// names no host and path.
 #[must_use]
 pub fn normalise_git_url(url: &str) -> Option<String> {
-    let _ = url;
-    // TODO(windows): implement
-    unimplemented!("TODO(windows): implement normalise_git_url")
+    // Drop the scheme.
+    let rest = match url.split_once("://") {
+        Some((_, rest)) => rest,
+        None => url,
+    };
+    // Drop the `user@` — only when it stands before the host, never an `@` inside the path.
+    let rest = match rest.find('/') {
+        Some(slash) if rest[..slash].contains('@') => {
+            &rest[rest.find('@').expect("the '@' the slice above found") + 1..]
+        }
+        _ => rest,
+    };
+    // Split host from path. The colon is either an scp-style `host:path` separator or a port.
+    let (host, path) = match (rest.find(':'), rest.find('/')) {
+        (Some(colon), Some(slash)) if colon < slash => {
+            let port_or_path = &rest[colon + 1..slash];
+            if !port_or_path.is_empty() && port_or_path.bytes().all(|b| b.is_ascii_digit()) {
+                (&rest[..colon], &rest[slash + 1..])
+            } else {
+                (&rest[..colon], &rest[colon + 1..])
+            }
+        }
+        (Some(colon), None) => (&rest[..colon], &rest[colon + 1..]),
+        (None, Some(slash)) => (&rest[..slash], &rest[slash + 1..]),
+        _ => return None,
+    };
+    if host.is_empty() || path.is_empty() {
+        return None;
+    }
+    // Trim the trailing slashes, then the trailing `.git`.
+    let mut path = path.trim_end_matches('/');
+    if path.len() >= 4 && path[path.len() - 4..].eq_ignore_ascii_case(".git") {
+        path = &path[..path.len() - 4];
+    }
+    if path.is_empty() {
+        return None;
+    }
+    Some(format!("{}/{}", host.to_ascii_lowercase(), path))
 }
 
 /// Decides which projects are eligible against a URL list.
@@ -75,17 +140,25 @@ impl Eligibility {
     /// The live, non-deleted projects whose normalised `git_url` is in `project_urls`.
     #[must_use]
     pub fn eligible_projects(&self, project_urls: &[String]) -> Vec<ProjectRef> {
-        let _ = (&self.projects, project_urls);
-        // TODO(windows): implement
-        unimplemented!("TODO(windows): implement Eligibility::eligible_projects")
+        let listed: std::collections::HashSet<&str> =
+            project_urls.iter().map(String::as_str).collect();
+        self.projects
+            .projects()
+            .into_iter()
+            .filter(|project| {
+                !project.deleted
+                    && normalise_git_url(&project.git_url)
+                        .is_some_and(|normalised| listed.contains(normalised.as_str()))
+            })
+            .collect()
     }
 
     /// Whether `project_id` is eligible against `project_urls` right now.
     #[must_use]
     pub fn is_eligible(&self, project_urls: &[String], project_id: &str) -> bool {
-        let _ = (project_urls, project_id);
-        // TODO(windows): implement
-        unimplemented!("TODO(windows): implement Eligibility::is_eligible")
+        self.eligible_projects(project_urls)
+            .iter()
+            .any(|project| project.project_id == project_id)
     }
 }
 

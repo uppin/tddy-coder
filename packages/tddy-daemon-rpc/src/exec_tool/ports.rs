@@ -206,7 +206,9 @@ impl tddy_tool_engine::exec_tool_service::ExecToolHandler for ExecToolRpcHandler
         }
 
         // Minimal auth, then the set a session-scoped caller's agent is offered.
-        let tools = self.offered_catalog(&req.session_token, &req.session_id)?;
+        let tools = self
+            .offered_catalog(&req.session_token, &req.session_id)
+            .await?;
         Ok(Response::new(ListExecToolsResponse {
             tools: tools
                 .into_iter()
@@ -443,6 +445,10 @@ impl ExecToolRpcHandler {
     ) -> Result<ExecuteToolResponse, Status> {
         self.rpc_activity.record();
         let req_conn = wire_same::<ExecuteToolRequest, ConnExecuteToolRequest>(&req)?;
+
+        // An app debug tool is never forwarded to or from a peer: its gate decides here, and a
+        // call addressed at another daemon is refused before any forward (`#app-debug` n1).
+        self.refuse_a_peer_addressed_app_debug_call(&req).await?;
 
         // Route BEFORE session lookup so a relay (which has no local sessions) can forward.
         if let Some(answered) = self

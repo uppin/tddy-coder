@@ -29,6 +29,15 @@ impl Caller {
     pub fn is_agent(&self) -> bool {
         matches!(self.principal, Principal::Agent { .. })
     }
+
+    /// `agent` or `user` — how the audit record names the principal.
+    #[must_use]
+    pub fn principal_as_str(&self) -> &'static str {
+        match self.principal {
+            Principal::User => "user",
+            Principal::Agent { .. } => "agent",
+        }
+    }
 }
 
 /// Resolves a session token to its caller; `None` for a token that does not verify or whose login
@@ -58,8 +67,35 @@ impl TokenCallerResolver {
 #[async_trait]
 impl CallerResolver for TokenCallerResolver {
     async fn resolve(&self, session_token: &str) -> Option<Caller> {
-        let _ = (&self.tokens, &self.users, session_token);
-        // TODO(windows): implement
-        unimplemented!("TODO(windows): implement TokenCallerResolver::resolve")
+        let claims = match self.tokens.verifier().verify(session_token).await {
+            Ok(claims) => claims,
+            Err(e) => {
+                log::debug!("app debug tools: the session token does not verify: {e}");
+                return None;
+            }
+        };
+        // A refresh token mints access tokens; it never authenticates an RPC.
+        if claims.kind != tddy_github::TokenKind::Access {
+            log::debug!("app debug tools: a refresh token is not an RPC credential");
+            return None;
+        }
+        let principal = match claims.principal {
+            None => Principal::User,
+            Some(tddy_github::TokenPrincipal::Agent) => {
+                let session_id = claims.session_id.clone()?;
+                Principal::Agent { session_id }
+            }
+            // A relay token is a daemon's, never a person's and never an agent's.
+            Some(tddy_github::TokenPrincipal::Relay) => {
+                log::debug!("app debug tools: a relay token is not a caller");
+                return None;
+            }
+        };
+        let os_user = self.users.os_user_for_github(&claims.login)?;
+        Some(Caller {
+            login: claims.login,
+            os_user,
+            principal,
+        })
     }
 }

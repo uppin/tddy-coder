@@ -75,6 +75,10 @@ pub(super) struct BuildContext {
     pub(super) session_host_slot: Arc<
         std::sync::OnceLock<Arc<tddy_session_lifecycle::connection_service::DaemonSessionHost>>,
     >,
+    /// The daemon's app debug tools (`#app-debug` n1), built once at mount and shared by the
+    /// exec-tool handler, the settings service and `AppDebugService`. `None` for a daemon built
+    /// without authentication, which mounts no session services to build them from.
+    pub(super) app_debug: Option<Arc<tddy_app_debug::AppDebug>>,
     pub(super) tasks: RuntimeTasks,
 }
 
@@ -155,6 +159,7 @@ impl BuildContext {
             metrics_store: None,
             metrics_store_attempted: false,
             session_host_slot: Arc::new(std::sync::OnceLock::new()),
+            app_debug: None,
             tasks,
         }
     }
@@ -165,19 +170,25 @@ impl BuildContext {
         let common_room = &self.registries.common_room;
         let config_service_authenticator = self.registries.config_service_authenticator.clone();
         let integration_board = Arc::clone(&self.plugins.integration_board);
+        let app_debug = self.app_debug.clone();
         let rpc_entries = &mut self.identity.rpc_entries;
         // The daemon's own settings, read and written by its UI. Registered for every host — a desktop
         // application embedding the daemon is the one that most needs to configure it — and gated on the
         // same session token as every other daemon RPC.
-        let config_service = DaemonConfigServiceServer::new(
-            DaemonConfigServiceImpl::new(
-                options.config_path.clone(),
-                Arc::new(Mutex::new(config.clone())),
-                Arc::clone(common_room) as Arc<dyn CommonRoomSupervisor>,
-                config_service_authenticator,
-            )
-            .with_integration_status(integration_board),
-        );
+        let config_service_impl = DaemonConfigServiceImpl::new(
+            options.config_path.clone(),
+            Arc::new(Mutex::new(config.clone())),
+            Arc::clone(common_room) as Arc<dyn CommonRoomSupervisor>,
+            config_service_authenticator,
+        )
+        .with_integration_status(integration_board);
+        // The app debug tools, when this daemon built any — a daemon with no way to
+        // authenticate built none, and its settings section is neither reported nor accepted.
+        let config_service_impl = match app_debug {
+            Some(tools) => config_service_impl.with_app_debug(tools),
+            None => config_service_impl,
+        };
+        let config_service = DaemonConfigServiceServer::new(config_service_impl);
         rpc_entries.push(tddy_rpc::ServiceEntry {
             name: DaemonConfigServiceServer::<DaemonConfigServiceImpl>::NAME,
             service: Arc::new(config_service) as Arc<dyn tddy_rpc::RpcService>,

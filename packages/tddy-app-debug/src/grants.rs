@@ -30,31 +30,42 @@ impl GrantStore {
 
     /// Record `grant`, replacing any earlier grant of the same session.
     pub fn grant(&self, grant: Grant) {
-        let _ = (&self.grants, grant);
-        // TODO(windows): implement
-        unimplemented!("TODO(windows): implement GrantStore::grant")
+        self.grants
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .insert(grant.session_id.clone(), grant);
     }
 
     /// Revoke `session_id`'s grant, returning it.
     pub fn revoke(&self, session_id: &str) -> Option<Grant> {
-        let _ = session_id;
-        // TODO(windows): implement
-        unimplemented!("TODO(windows): implement GrantStore::revoke")
+        self.grants
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .remove(session_id)
     }
 
     /// `session_id`'s grant, if the operator switched it on since the daemon started.
     #[must_use]
     pub fn get(&self, session_id: &str) -> Option<Grant> {
-        let _ = session_id;
-        // TODO(windows): implement
-        unimplemented!("TODO(windows): implement GrantStore::get")
+        self.grants
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .get(session_id)
+            .cloned()
     }
 
     /// Every grant, ordered by session id.
     #[must_use]
     pub fn list(&self) -> Vec<Grant> {
-        // TODO(windows): implement
-        unimplemented!("TODO(windows): implement GrantStore::list")
+        let mut grants: Vec<Grant> = self
+            .grants
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .values()
+            .cloned()
+            .collect();
+        grants.sort_by(|a, b| a.session_id.cmp(&b.session_id));
+        grants
     }
 }
 

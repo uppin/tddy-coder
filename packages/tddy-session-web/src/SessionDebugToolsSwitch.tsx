@@ -9,8 +9,12 @@
  * PRD: docs/ft/coder/1-WIP/PRD-2026-12-06-app-debug-tools.md (§ The per-session switch).
  */
 
+import { useState, type ReactElement } from "react";
 import type { Client } from "@connectrpc/connect";
+import { tddyDebug } from "tddy-client-web";
 import type { AppDebugService } from "tddy-client-web/gen/app_debug_pb";
+
+const dSwitch = tddyDebug("tddy:session:debug-tools");
 
 /** The switch's `data-testid`, suffixed with the session id. */
 export const SESSION_DEBUG_TOOLS_SWITCH_TEST_ID = "session-debug-tools-switch";
@@ -31,8 +35,45 @@ export interface SessionDebugToolsSwitchProps {
   readonly onGrantChanged?: (granted: boolean) => void;
 }
 
-export function SessionDebugToolsSwitch(props: SessionDebugToolsSwitchProps): JSX.Element | null {
-  void props;
-  // TODO(windows): implement
-  return null;
+export function SessionDebugToolsSwitch(props: SessionDebugToolsSwitchProps): ReactElement | null {
+  const { sessionId, orchestrator, projectEligible, toolsEffectivelyOn, granted, client, sessionToken, onGrantChanged } =
+    props;
+  // What the daemon holds, as this switch last heard it. A grant is made and revoked through this
+  // very RPC, so the switch owns its reading until the daemon answers; a `granted` prop that moves
+  // underneath it (the drawer re-reading the daemon) re-syncs it.
+  const [held, setHeld] = useState(granted);
+  const [seenGranted, setSeenGranted] = useState(granted);
+  if (granted !== seenGranted) {
+    setSeenGranted(granted);
+    setHeld(granted);
+  }
+  if (orchestrator || !projectEligible || !toolsEffectivelyOn) return null;
+
+  const flip = (enabled: boolean) => {
+    void client
+      .setSessionGrant({ sessionToken, sessionId, enabled })
+      .then((reply) => {
+        const nowHeld = reply.grant !== undefined;
+        setHeld(nowHeld);
+        onGrantChanged?.(nowHeld);
+      })
+      .catch((err) => {
+        // The daemon refused the flip (an agent's token, an unknown session); the checkbox keeps
+        // reading `held`, what the daemon actually holds.
+        dSwitch("setSessionGrant %s enabled=%o refused: %o", sessionId, enabled, err);
+      });
+  };
+
+  return (
+    <label className="flex items-center gap-2 text-sm text-muted-foreground">
+      <input
+        data-testid={`${SESSION_DEBUG_TOOLS_SWITCH_TEST_ID}-${sessionId}`}
+        type="checkbox"
+        className="h-4 w-4 rounded border-input"
+        checked={held}
+        onChange={(e) => flip(e.target.checked)}
+      />
+      Debug tools
+    </label>
+  );
 }

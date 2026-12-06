@@ -126,8 +126,16 @@ impl AppDebug {
 
     /// What the settings screen shows: stored switch, effective switch, list, eligible projects.
     pub fn status(&self) -> AppDebugStatus {
-        // TODO(windows): implement
-        unimplemented!("TODO(windows): implement AppDebug::status")
+        let current = self.settings.current();
+        let eligible_projects = self.eligibility.eligible_projects(&current.project_urls);
+        let eligible = !eligible_projects.is_empty();
+        AppDebugStatus {
+            enabled: current.enabled,
+            eligible,
+            effective: current.enabled && eligible,
+            project_urls: current.project_urls,
+            eligible_projects,
+        }
     }
 
     /// Validate and adopt `requested` from `caller`, returning the section to persist. Refuses an
@@ -138,9 +146,71 @@ impl AppDebug {
         caller: &Caller,
         requested: tddy_daemon_kernel::config::AppDebugToolsConfig,
     ) -> Result<tddy_daemon_kernel::config::AppDebugToolsConfig, Refusal> {
-        let _ = (caller, requested);
-        // TODO(windows): implement
-        unimplemented!("TODO(windows): implement AppDebug::apply_settings")
+        let outcome = |phase| {
+            AuditRecord::base(
+                crate::audit::mint_audit_id(),
+                phase,
+                caller.principal_as_str(),
+                &caller.login,
+            )
+        };
+        if caller.is_agent() {
+            let record = outcome(AuditOutcome::Refused);
+            let refusal = Refusal::new(
+                RefusalCode::PermissionDenied,
+                "a session's agent cannot change the app debug tools settings; only the operator may",
+            );
+            self.audit_refused(record, &refusal);
+            return Err(refusal);
+        }
+        let current = self.settings.current();
+        if requested.enabled
+            && self
+                .eligibility
+                .eligible_projects(&requested.project_urls)
+                .is_empty()
+        {
+            let mut record = outcome(AuditOutcome::Refused);
+            record.git_url = requested.project_urls.join(" ");
+            let refusal = Refusal::new(
+                RefusalCode::FailedPrecondition,
+                "no local, live project matches the URL list, so the app debug tools cannot be \
+                 enabled",
+            );
+            self.audit_refused(record, &refusal);
+            return Err(refusal);
+        }
+        if requested != current {
+            let phase = if requested.enabled != current.enabled {
+                AuditOutcome::Toggle
+            } else {
+                AuditOutcome::UrlList
+            };
+            let mut record = outcome(phase);
+            record.git_url = requested.project_urls.join(" ");
+            self.audit.append(&record)?;
+        }
+        self.settings.replace(requested.clone());
+        if current.enabled && !requested.enabled {
+            self.windows.detach_all();
+        } else if requested != current {
+            self.windows.broadcast_availability(self.status().effective);
+        }
+        Ok(requested)
+    }
+
+    /// Write `record` out for a refusal being returned anyway; a trail that cannot record the
+    /// refusal is reported, but the refusal itself stands.
+    fn audit_refused(&self, mut record: AuditRecord, refusal: &Refusal) {
+        record.reason = refusal.reason.clone();
+        if let Err(e) = self.audit.append(&record) {
+            log::error!(
+                "the app debug audit trail could not record the refusal ({}); the refusal \
+                 returned to the caller is: {}",
+                e.reason,
+                refusal.reason
+            );
+        }
     }
 
     /// `app_debug.AppDebugService` over this instance.

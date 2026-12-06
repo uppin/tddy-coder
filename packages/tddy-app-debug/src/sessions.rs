@@ -36,8 +36,28 @@ impl SessionsDirSource {
 
 impl SessionSource for SessionsDirSource {
     fn session(&self, os_user: &str, session_id: &str) -> Option<SessionFacts> {
-        let _ = (&self.tddy_data_dir, os_user, session_id);
-        // TODO(windows): implement
-        unimplemented!("TODO(windows): implement SessionsDirSource::session")
+        let base = tddy_daemon_kernel::user_paths::sessions_base_for_user(
+            os_user,
+            self.tddy_data_dir.as_deref(),
+        )?;
+        let session_dir = tddy_core::session_lifecycle::unified_session_dir_path(&base, session_id);
+        let metadata = match tddy_core::read_session_metadata(&session_dir) {
+            Ok(metadata) => metadata,
+            Err(e) => {
+                log::debug!(
+                    "app debug tools: session {session_id} of {os_user} has no readable \
+                     .session.yaml: {e}"
+                );
+                return None;
+            }
+        };
+        Some(SessionFacts {
+            session_id: session_id.to_string(),
+            project_id: metadata.project_id,
+            os_user: os_user.to_string(),
+            orchestrator: tddy_core::session_metadata::is_orchestrator_role(
+                metadata.session_role.as_deref().unwrap_or_default(),
+            ),
+        })
     }
 }

@@ -52,11 +52,14 @@ pub trait AppDebugPort: Send + Sync {
     async fn call(&self, call: &AppDebugCall) -> Result<String, String>;
 }
 
-/// Run an app debug tool through `port`.
+/// Run an app debug tool through `port`: the port's answer is the tool's result, and its refusal
+/// reason is the tool's error message. Whether the call is served at all is the port's gate; the
+/// engine adds nothing to either.
 pub async fn execute_app_debug_tool(port: &dyn AppDebugPort, call: &AppDebugCall) -> ToolOutcome {
-    let _ = (port, call);
-    // TODO(windows): implement
-    unimplemented!("TODO(windows): implement execute_app_debug_tool")
+    match port.call(call).await {
+        Ok(result_json) => ToolOutcome::ok(result_json),
+        Err(reason) => ToolOutcome::err(reason),
+    }
 }
 
 #[cfg(test)]

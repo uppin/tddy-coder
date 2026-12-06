@@ -24,16 +24,18 @@ impl SettingsHandle {
     /// The section as stored. Unreadable state reads as the default — off.
     #[must_use]
     pub fn current(&self) -> AppDebugToolsConfig {
-        let _ = &self.current;
-        // TODO(windows): implement
-        unimplemented!("TODO(windows): implement SettingsHandle::current")
+        self.current
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone()
     }
 
     /// Adopt `next` as the running section.
     pub fn replace(&self, next: AppDebugToolsConfig) {
-        let _ = next;
-        // TODO(windows): implement
-        unimplemented!("TODO(windows): implement SettingsHandle::replace")
+        *self
+            .current
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = next;
     }
 }
 

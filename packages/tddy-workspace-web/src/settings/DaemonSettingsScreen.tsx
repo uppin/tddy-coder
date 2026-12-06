@@ -36,6 +36,8 @@ export function DaemonSettingsScreen({ client, sessionToken }: DaemonSettingsScr
   const [liveKitStatusText, setLiveKitStatusText] = useState<string | null>(null);
   // The same for Telegram: a daemon that reports no `telegram` entry shows no Telegram line.
   const [telegramStatusText, setTelegramStatusText] = useState<string | null>(null);
+  // What the operator is typing into the Debug tools "add a URL" field; blank adds nothing.
+  const [newDebugToolsUrl, setNewDebugToolsUrl] = useState("");
 
   useEffect(() => {
     let cancelled = false;
@@ -97,6 +99,15 @@ export function DaemonSettingsScreen({ client, sessionToken }: DaemonSettingsScr
     field: Field,
     value: DaemonSettingsFormState[Field],
   ) => setForm((current) => (current ? { ...current, [field]: value } : current));
+
+  // Appending a URL is one edit like any other: it goes into the form's list and reaches the
+  // daemon at the next save, together with whatever else the operator changed.
+  const addDebugToolsUrl = () => {
+    const url = newDebugToolsUrl.trim();
+    if (url === "" || form === null) return;
+    edit("debugToolsProjectUrls", [...form.debugToolsProjectUrls, url]);
+    setNewDebugToolsUrl("");
+  };
 
   const save = async () => {
     if (!form) return;
@@ -221,6 +232,60 @@ export function DaemonSettingsScreen({ client, sessionToken }: DaemonSettingsScr
               </span>
             </label>
           </div>
+
+          {/* The Debug tools exist only on a daemon hosting a project the URL list matches; on
+              any other daemon there is nothing here to configure. */}
+          {form.debugToolsEligibleProjects.length > 0 ? (
+            <div
+              data-testid="daemon-settings-debug-tools"
+              className="flex max-w-md flex-col gap-3 rounded-md border border-border p-4"
+            >
+              <div className="font-medium">Debug tools</div>
+              <div
+                data-testid="daemon-settings-debug-tools-eligible-projects"
+                className="text-sm text-muted-foreground"
+              >
+                Matching projects: {form.debugToolsEligibleProjects.join(", ")}
+              </div>
+              {/* The operator's switch. Off keeps the URL list below it, so switching the tools
+                  back on is this one checkbox rather than the URLs retyped. */}
+              <label className="flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  data-testid="daemon-settings-debug-tools-enabled"
+                  checked={form.debugToolsEnabled}
+                  onChange={(e) => edit("debugToolsEnabled", e.target.checked)}
+                />
+                <span>Enable debug tools</span>
+              </label>
+              {form.debugToolsEnabled ? (
+                <div data-testid="daemon-settings-debug-tools-url-list" className="flex flex-col gap-1">
+                  {form.debugToolsProjectUrls.map((url) => (
+                    <div key={url} data-testid="daemon-settings-debug-tools-url" className="text-sm">
+                      {url}
+                    </div>
+                  ))}
+                </div>
+              ) : null}
+              <label>
+                <span className={labelClass}>Project URL</span>
+                <input
+                  data-testid="daemon-settings-debug-tools-new-url"
+                  className={inputClass}
+                  value={newDebugToolsUrl}
+                  onChange={(e) => setNewDebugToolsUrl(e.target.value)}
+                />
+              </label>
+              <button
+                type="button"
+                data-testid="daemon-settings-debug-tools-add-url"
+                className="self-start rounded-md border border-border px-3 py-2 text-sm font-medium"
+                onClick={addDebugToolsUrl}
+              >
+                Add URL
+              </button>
+            </div>
+          ) : null}
 
           {/* Telegram is configured in the YAML file; only its live state is shown here. */}
           {telegramStatusText === null ? null : (

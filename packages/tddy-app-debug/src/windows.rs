@@ -16,7 +16,7 @@ use tokio::sync::mpsc::UnboundedReceiver;
 use tokio_stream::Stream;
 
 use crate::caller::Caller;
-use crate::refusal::Refusal;
+use crate::refusal::{Refusal, RefusalCode};
 
 /// Where a window runs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -32,9 +32,34 @@ impl Target {
     /// attach a window.
     #[must_use]
     pub fn attested_by(transport: RequestTransport) -> Option<Self> {
-        let _ = transport;
-        // TODO(windows): implement
-        unimplemented!("TODO(windows): implement Target::attested_by")
+        match transport {
+            RequestTransport::Http => Some(Self::Browser),
+            RequestTransport::InProcess => Some(Self::Desktop),
+            RequestTransport::LiveKit
+            | RequestTransport::UnixSocket
+            | RequestTransport::Pipe
+            | RequestTransport::Grpc
+            | RequestTransport::Direct => None,
+        }
+    }
+
+    /// The target as the proto spells it.
+    #[must_use]
+    pub fn to_wire(self) -> tddy_service::proto::app_debug::WindowTarget {
+        use tddy_service::proto::app_debug::WindowTarget;
+        match self {
+            Self::Browser => WindowTarget::Browser,
+            Self::Desktop => WindowTarget::Desktop,
+        }
+    }
+
+    /// The target as the audit record spells it.
+    #[must_use]
+    pub fn as_audit_str(self) -> &'static str {
+        match self {
+            Self::Browser => "browser",
+            Self::Desktop => "desktop",
+        }
     }
 }
 
@@ -77,7 +102,39 @@ impl Unpin for AttachedWindowStream {}
 /// The attached windows of one running daemon.
 #[derive(Default)]
 pub struct WindowRegistry {
-    windows: Mutex<HashMap<String, WindowInfo>>,
+    /// Each window with the sender its attach stream answers on; dropping the sender ends the
+    /// stream, so detaching is dropping the entry.
+    windows: Mutex<HashMap<String, (WindowInfo, WindowSender)>>,
+}
+
+/// What one attached window's stream answers on.
+type WindowSender = tokio::sync::mpsc::UnboundedSender<Result<AppDebugFrame, Status>>;
+
+/// Monotonic suffix for daemon-minted window ids.
+fn next_window_serial() -> u64 {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static NEXT: AtomicU64 = AtomicU64::new(1);
+    NEXT.fetch_add(1, Ordering::Relaxed)
+}
+
+fn unix_ms_now() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis() as i64)
+        .unwrap_or_default()
+}
+
+fn availability_frame(info: &WindowInfo, on: bool) -> AppDebugFrame {
+    use tddy_service::proto::app_debug::app_debug_frame::Frame;
+    AppDebugFrame {
+        frame: Some(Frame::Availability(
+            tddy_service::proto::app_debug::Availability {
+                window_id: info.window_id.clone(),
+                target: info.target.to_wire() as i32,
+                on,
+            },
+        )),
+    }
 }
 
 impl WindowRegistry {
@@ -96,30 +153,101 @@ impl WindowRegistry {
         page: PageDescription,
         on: bool,
     ) -> Result<(WindowInfo, AttachedWindowStream), Refusal> {
-        let _ = (&self.windows, caller, transport, page, on);
-        // TODO(windows): implement
-        unimplemented!("TODO(windows): implement WindowRegistry::attach")
+        if caller.is_agent() {
+            return Err(Refusal::new(
+                RefusalCode::PermissionDenied,
+                "a session's agent cannot attach a window; only the operator's own signed-in page \
+                 may",
+            ));
+        }
+        let Some(target) = Target::attested_by(transport) else {
+            return Err(Refusal::new(
+                RefusalCode::FailedPrecondition,
+                "this transport cannot attach a window; only the dashboard over HTTP or the desktop \
+                 webview over its IPC bridge may",
+            ));
+        };
+        let info = WindowInfo {
+            window_id: format!("window-{}-{:04}", unix_ms_now(), next_window_serial()),
+            owner_login: caller.login.clone(),
+            owner_os_user: caller.os_user.clone(),
+            target,
+            page,
+            attached_at_unix_ms: unix_ms_now(),
+        };
+        let (tx, rx) = tokio::sync::mpsc::unbounded_channel();
+        // The first frame carries the availability the page starts with.
+        if tx.send(Ok(availability_frame(&info, on))).is_err() {
+            return Err(Refusal::new(
+                RefusalCode::Unavailable,
+                "the attach stream ended before the window could be told its availability",
+            ));
+        }
+        self.windows
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .insert(info.window_id.clone(), (info.clone(), tx));
+        Ok((info, AttachedWindowStream { rx }))
     }
 
     /// The windows `os_user` has attached, oldest first. Another user's windows are never listed.
     #[must_use]
     pub fn windows_of(&self, os_user: &str) -> Vec<WindowInfo> {
-        let _ = os_user;
-        // TODO(windows): implement
-        unimplemented!("TODO(windows): implement WindowRegistry::windows_of")
+        let mut owned: Vec<WindowInfo> = self
+            .windows
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .values()
+            .map(|(info, _)| info)
+            .filter(|info| info.owner_os_user == os_user)
+            .cloned()
+            .collect();
+        owned.sort_by(|a, b| {
+            a.attached_at_unix_ms
+                .cmp(&b.attached_at_unix_ms)
+                .then_with(|| a.window_id.cmp(&b.window_id))
+        });
+        owned
+    }
+
+    /// The attached window named `window_id`, whichever user owns it — so the gate can tell a
+    /// window that does not exist from one that belongs to someone else.
+    #[must_use]
+    pub fn get(&self, window_id: &str) -> Option<WindowInfo> {
+        self.windows
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .get(window_id)
+            .map(|(info, _)| info.clone())
     }
 
     /// Tell every attached window whether the tools are effectively on.
     pub fn broadcast_availability(&self, on: bool) {
-        let _ = on;
-        // TODO(windows): implement
-        unimplemented!("TODO(windows): implement WindowRegistry::broadcast_availability")
+        let mut windows = self
+            .windows
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let detached: Vec<String> = windows
+            .iter()
+            .filter_map(|(window_id, (info, tx))| {
+                if tx.send(Ok(availability_frame(info, on))).is_err() {
+                    Some(window_id.clone())
+                } else {
+                    None
+                }
+            })
+            .collect();
+        for window_id in detached {
+            windows.remove(&window_id);
+        }
     }
 
     /// End every attach stream: the tools went effectively off.
     pub fn detach_all(&self) {
-        // TODO(windows): implement
-        unimplemented!("TODO(windows): implement WindowRegistry::detach_all")
+        self.windows
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clear();
     }
 }
 

@@ -1,6 +1,7 @@
 //! Family L — `exec_tools.ExecToolService`.
 
 mod agent_token_renewal;
+mod app_debug;
 pub mod automation_runner;
 mod base_freshness;
 pub mod home_terminal_leases;
@@ -150,9 +151,6 @@ pub(crate) struct ProjectHomeHost {
     /// The app debug tools (`#app-debug` n1), late-bound by
     /// [`ExecToolRpcHandler::attach_app_debug`]; unset until attached, and then no session is
     /// offered them and every call refuses.
-    // TODO(windows): implement — read by the offered-catalog hook and the `run_locally` arm; the
-    // allow goes with them.
-    #[allow(dead_code)]
     pub(crate) app_debug: Arc<OnceLock<Arc<tddy_app_debug::AppDebug>>>,
     /// The session watches the watch tools keep and every orchestrator's answer carries the events
     /// of (`#activity-wake` 2/3). `None` on a host with none.
@@ -264,11 +262,11 @@ impl ExecToolRpcHandler {
         let _ = self.project_home_host.host_tools.set(sources);
     }
 
-    /// Serve the app debug tools through `tools` (`#app-debug` n1). A second attach is ignored.
+    /// Serve the app debug tools through `tools` (`#app-debug` n1): the offered-catalog widening
+    /// and the app debug arm read them, and `AppDebugService` shares the same instance. A second
+    /// attach is ignored.
     pub fn attach_app_debug(&self, tools: Arc<tddy_app_debug::AppDebug>) {
-        let _ = tools;
-        // TODO(windows): implement
-        unimplemented!("TODO(windows): implement ExecToolRpcHandler::attach_app_debug")
+        let _ = self.project_home_host.app_debug.set(tools);
     }
 
     /// Answer approvals through `routes` (builder). Without it every approval is refused.
