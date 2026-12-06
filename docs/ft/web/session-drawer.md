@@ -705,7 +705,19 @@ on a line edge); a free task can be dragged, including between stack items, and 
 the view's Start-session dialog. A queue exists only because its session was started with one. See
 [PR stacking § Where a stack lives](../coder/pr-stacking.md#where-a-stack-lives).
 
-Above the queue, the pane shows the orchestrator's [pending waits](../daemon/project-concept.md)
+Above the queue, the pane opens on the session's **Hosts** section (`HostsRosterSection`,
+`hosts-roster`, mounted first in `SessionWorkQueueTab`): one row per host of the session's roster,
+streamed whole by `HostService.WatchHostRoster` on the daemon that holds the session (`useHostRoster`)
+— label, kind, origin ("auto · N sessions" for a host the roster derived through sessions, "manual"
+for one added by hand), state (running / stopped / starting / stopping / failed, or `unreachable`
+with the probe's reason), its scheduled shutdown ("stops 18:30 · in 2 h") with **Extend** +1 h / +4 h
+and **Cancel** where the host's lifecycle advertises them, **Start** / **Stop** where advertised and
+applicable to the state, the host's free disk (low marked; a reading older than 30 min is worded with
+its age) and **Remove**; a host with a running start/stop shows the task's live output inline
+(`TaskLogView`). **Add host** offers the daemon's known hosts and derived hosts that are not on the
+roster yet (`ListKnownHosts` / `ListDerivedHosts`). A work item row carries no disk cell — free disk
+is a property of a host, shown on its roster row. Under the Hosts section, the pane shows the
+orchestrator's [pending waits](../daemon/project-concept.md)
 indicator and, under it, the project's **Automations** section — one read-only row per automation,
 fed by `ProjectService.ListProjectAutomations`. Details:
 [automations § On the web](../daemon/automations.md#on-the-web).

@@ -13,6 +13,14 @@ The project stack's screens:
   roll-up (`WorkItemGroupRow`), folding its members out of the top level (`groupedRows`) and back
   into its expanded sections, each member a full row; the expansion is remembered per queue
   (`useGroupExpansion`) and a collapsed group's members are not polled.
+- **Hosts roster** — `HostsRosterSection` (`hosts-roster`), the section the Work Queue pane opens
+  with: one `HostsRosterRow` per roster host — label, kind, origin, state chip, the scheduled
+  shutdown with **Extend** +1 h / +4 h and **Cancel** where advertised, **Start** / **Stop** where
+  advertised and applicable to the state, free disk (low marked with `data-low`, a stale reading
+  worded with its age) and **Remove**, and a running start/stop's output rendered through the
+  pane-provided `renderTaskOutput`; `AddRosterHostPicker` offers the candidates not already on the
+  roster. `hostsRosterView.ts` maps `HostService.WatchHostRoster`'s `RosterHost`s to the row views
+  (`rosterRowViewOf`); the section is pure — props in, callbacks out.
 - **Live status** — `useQueryBranch`, `branchQueries`, `queryBranchPacing`, `baseSyncStatus`, `orderWorkItems`,
   `parentTitles`, `boundChildSession`, `nodeChildSession`, `isNodeOrphaned`, `resolveNodeSession`,
   `workItemSessions` (joins children through `StackChildMetadata`, the three fields it reads),
