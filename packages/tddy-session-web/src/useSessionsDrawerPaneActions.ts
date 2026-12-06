@@ -9,6 +9,7 @@ import { owningHostForSession } from "./utils/crossHostSessions";
 import type { AttachClaim } from "./attachClaim";
 import type { UseSessionAttachmentResult } from "./useSessionAttachment";
 import { useHostLabel } from "tddy-client-web";
+import { useResumeRetryCycle, type ResumeRetryCycle } from "./resumeRetryCycle";
 
 export interface SessionsDrawerPaneActionsOptions {
   selectedSession: SessionEntry | null;
@@ -46,6 +47,10 @@ export interface SessionsDrawerPaneActions {
   readonly handleResume: (sessionId: string) => void;
   /** Resume `sessionId`. Resolves once it is attached; rejects with why it did not land. */
   readonly resume: (sessionId: string) => Promise<void>;
+  /** The resume retry cycle (n59 point 5): a failed resume re-fires on the claim's back-off
+   *  until it lands, the selection changes, or the operator cancels it — saying the current
+   *  error and when the next attempt is due while it waits. */
+  readonly resumeRetry: ResumeRetryCycle;
   readonly handleDelete: (sessionId: string) => void;
   readonly handleTerminate: (sessionId: string) => void;
 }
@@ -134,11 +139,17 @@ export function useSessionsDrawerPaneActions({
     }
   };
 
-  // The top bar's and the inspector's Resume. Its failure is already the pane's error (`paneError`:
-  // the attachment's `error` state, or the host-not-connected report `resume` makes), so the
-  // rejection has nothing further to say.
+  // The failed resume's retry cycle (n59 point 5), one per selected session — `handleResume`
+  // starts it, the selection changing cancels it.
+  const resumeRetry = useResumeRetryCycle(resume, selectedSessionId);
+
+  // The top bar's and the inspector's Resume. A failed resume is not a dead end: the retry cycle
+  // re-fires the attempt on the shared back-off until it lands, the selection changes, or the
+  // operator cancels it — saying the current error and when the next attempt is due while it
+  // waits (the drawer renders `ResumeRetryNotice` from `resumeRetry`). `resume`'s own rejection
+  // is the cycle's failure, not the pane's: nothing further to swallow here.
   const handleResume = (sessionId: string) => {
-    void resume(sessionId).catch(() => undefined);
+    resumeRetry.start(sessionId);
   };
 
   const handleDelete = (sessionId: string) => {
@@ -168,7 +179,12 @@ export function useSessionsDrawerPaneActions({
       });
   };
 
-  const paneError = paneFailure.error ?? (state.status === "error" ? state.error : null);
+  // While the resume retry cycle has a failure to show, that notice is the failure's one place:
+  // the pane's error slot stays quiet so the operator is not shown the same rejection twice.
+  const paneError =
+    resumeRetry.error !== null
+      ? null
+      : (paneFailure.error ?? (state.status === "error" ? state.error : null));
 
-  return { paneError, resuming, reportAttachFailure, handleResume, resume, handleDelete, handleTerminate };
+  return { paneError, resuming, reportAttachFailure, handleResume, resume, resumeRetry, handleDelete, handleTerminate };
 }

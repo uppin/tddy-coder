@@ -52,6 +52,9 @@ interface SessionInspectorDrawerProps {
   onExpand: () => void;
   onRestore: () => void;
   onResume: (sessionId: string) => void;
+  /** Whether a resume attempt is running for this session (n59 point 5): the details tab's
+   *  Resume button spins and is disabled. */
+  resumeInFlight?: boolean;
   onDelete: (sessionId: string) => void;
   onTerminate: (sessionId: string) => void;
   client?: Client<typeof SessionService>;
@@ -118,6 +121,7 @@ export function SessionInspectorDrawer({
   onExpand,
   onRestore,
   onResume,
+  resumeInFlight = false,
   onDelete,
   onTerminate,
   client,
@@ -235,6 +239,7 @@ export function SessionInspectorDrawer({
             pendingDelete={pendingDelete}
             onPendingDeleteChange={setPendingDelete}
             onResume={onResume}
+            resumeInFlight={resumeInFlight}
             onDelete={onDelete}
             onTerminate={onTerminate}
             onRename={renameSession}

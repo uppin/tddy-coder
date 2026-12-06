@@ -3,6 +3,7 @@ import { Code, ConnectError, type Client } from "@connectrpc/connect";
 import { TerminalSessionService } from "tddy-client-web/gen/terminal_session_pb";
 import type { ClaimTerminalControlResponse } from "tddy-client-web/gen/terminal_session_pb";
 import { getScreenId } from "./lib/screenId";
+import { retryBackoffMs } from "./lib/retryBackoff";
 import { hostNotConnected, rpcFailureText } from "tddy-client-web";
 import {
   type TerminalControlState,
@@ -67,19 +68,9 @@ export interface UseTerminalControlResult {
 // Retry cadence
 // ---------------------------------------------------------------------------
 
-const FIRST_RETRY_MS = 1_000;
-const RETRY_CAP_MS = 30_000;
 /** How long a claim RPC may take before the attempt is failed and retried like any other. */
 const CLAIM_TIMEOUT_MS = 10_000;
 const CLAIM_TIMED_OUT = "the claim timed out before the daemon answered";
-
-/** The wait before the `attempt`-th retry (attempts are 1-based): double the last wait, capped,
- *  with ±50% jitter so a fleet of screens that all lost the daemon at once do not retry in
- *  lockstep. */
-function backoffMs(attempt: number): number {
-  const base = Math.min(FIRST_RETRY_MS * 2 ** (attempt - 1), RETRY_CAP_MS);
-  return Math.round(base * (0.5 + Math.random()));
-}
 
 /** A wait that ends early when `signal` aborts (the effect was torn down); it never rejects. */
 function sleepMs(ms: number, signal: AbortSignal): Promise<void> {
@@ -188,7 +179,7 @@ async function runAutoClaimLoop(
       if (signal.aborted) return;
       onState({ isController: false, holderScreenId: "", failure: rpcFailureText(err) });
     }
-    await sleepMs(backoffMs(attempt), signal);
+    await sleepMs(retryBackoffMs(attempt), signal);
   }
 }
 
@@ -230,7 +221,7 @@ async function watchControlLease(
       // A refused or dropped feed is one that ended — subscribed again below.
     }
     if (signal.aborted) return;
-    await sleepMs(backoffMs(attempt), signal);
+    await sleepMs(retryBackoffMs(attempt), signal);
   }
 }
 

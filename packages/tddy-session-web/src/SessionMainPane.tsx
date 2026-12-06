@@ -8,6 +8,7 @@ import { useAppLocation } from "tddy-client-web";
 import { SessionWithActivitySidebar } from "./SessionWithActivitySidebar";
 import { SessionWorkQueueTab } from "./SessionWorkQueueTab";
 import { Button } from "tddy-ui-web";
+import { ResumeButton } from "./ResumeButton";
 import { CreateSessionPane } from "tddy-session-create-web";
 import { AgentPicker } from "./AgentPicker";
 import { SessionRuntime } from "./SessionRuntime";
@@ -35,6 +36,7 @@ export function SessionMainPane({
   onInspectorRestore,
   onResume,
   onResumeSession,
+  resumeInFlight = false,
   onDelete,
   onTerminate,
   isCreating = false,
@@ -331,16 +333,14 @@ export function SessionMainPane({
                       position — including the ones whose base view (PR-Stack, workflow chat) is left
                       alone. It calls the same handler as the inspector's own Resume. */}
                   {dormant && (
-                    <Button
-                      data-testid={`sessions-main-resume-${selectedSession.sessionId}`}
+                    <ResumeButton
+                      testId={`sessions-main-resume-${selectedSession.sessionId}`}
+                      resuming={resumeInFlight}
                       variant="ghost"
-                      size="sm"
                       className="h-6 px-2 text-xs"
-                      onClick={() => onResume(selectedSession.sessionId)}
                       title="Resume this session"
-                    >
-                      Resume
-                    </Button>
+                      onResume={() => onResume(selectedSession.sessionId)}
+                    />
                   )}
                   {/* Attaches a specialized agent from the roster catalog to THIS session and opens a
                       conversation tab with it. It does not spawn a peer session, which is what it used
