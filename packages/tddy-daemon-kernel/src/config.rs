@@ -384,6 +384,10 @@ pub struct MetricsStoreConfig {
     /// Days of day files kept. Default 7; at least 1.
     #[serde(default = "default_metrics_store_retention_days")]
     pub retention_days: u32,
+    /// Record every live session's process tree (`session_*` series). Default `true`; `false`
+    /// walks no tree and asks the session host for nothing.
+    #[serde(default = "default_metrics_store_session_processes")]
+    pub session_processes: bool,
 }
 
 fn default_metrics_store_enabled() -> bool {
@@ -398,12 +402,17 @@ fn default_metrics_store_retention_days() -> u32 {
     7
 }
 
+fn default_metrics_store_session_processes() -> bool {
+    true
+}
+
 impl Default for MetricsStoreConfig {
     fn default() -> Self {
         Self {
             enabled: true,
             sample_interval_secs: 60,
             retention_days: 7,
+            session_processes: true,
         }
     }
 }

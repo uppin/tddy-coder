@@ -16,7 +16,7 @@ fn a_daemon_loaded_from(yaml: &str) -> anyhow::Result<DaemonConfig> {
 }
 
 #[test]
-fn metrics_store_defaults_to_enabled_sixty_seconds_and_seven_days() {
+fn metrics_store_defaults_to_enabled_sixty_seconds_seven_days_and_session_processes() {
     // Given a daemon.yaml that does not mention the store
     let config = parsed("listen:\n  web_port: 8899\n").expect("parses");
 
@@ -27,6 +27,7 @@ fn metrics_store_defaults_to_enabled_sixty_seconds_and_seven_days() {
             enabled: true,
             sample_interval_secs: 60,
             retention_days: 7,
+            session_processes: true,
         }
     );
 }
@@ -38,6 +39,21 @@ fn the_store_can_be_turned_off() {
 
     // Then
     assert!(!config.metrics_store.enabled);
+}
+
+#[test]
+fn session_process_metrics_can_be_turned_off_leaving_the_rest_at_its_defaults() {
+    // Given
+    let config = parsed("metrics_store:\n  session_processes: false\n").expect("parses");
+
+    // Then
+    assert_eq!(
+        config.metrics_store,
+        MetricsStoreConfig {
+            session_processes: false,
+            ..MetricsStoreConfig::default()
+        }
+    );
 }
 
 #[test]
