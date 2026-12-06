@@ -420,5 +420,7 @@ impl RpcClientTransport for HubClient {
     }
 }
 
+mod connector;
 mod peer;
+pub use connector::HubCommonRoomConnectors;
 pub use peer::{HubEligibleDaemonSource, HubPeerForwarder};

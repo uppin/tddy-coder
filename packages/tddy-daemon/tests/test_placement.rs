@@ -107,6 +107,9 @@ const BELONGS_HERE: [&str; 44] = [
     // Mounts `runtime::build` with a subscriber registered on its options, which is this crate's own
     // seam for an embedding host (`RuntimeOptions::with_notification_subscriber`).
     "runtime_notification_subscriber_acceptance.rs",
+    // Mounts `runtime::build` with no `github:` block, over this crate's own common-room seam
+    // (`RuntimeOptions::with_common_room_connector`).
+    "optional_github_acceptance.rs",
     // Mounts `runtime::build`, whose one coding-agent registry load refuses a broken tool file, and
     // reads the instance Telegram was given through this crate's `RuntimeTasks::telegram_coding_agents`.
     "host_registry_load.rs",

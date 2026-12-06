@@ -290,6 +290,27 @@ by `tddy-livekit-compat-tests` and `runtime_signing_identity_acceptance.rs`.
 ## Refactoring Needed
 
 ### From @ft-dev (Acceptance Test Creation)
+
+The test commit publishes the surface the acceptance tests compile against. Only test support
+behaves; production behaviour is unchanged:
+
+- `tddy-daemon-livekit::common_room_connector`: `CommonRoomParts`, `CommonRoomConnectorFactory`,
+  `LiveKitCommonRoomConnectors` (a one-line delegation to `DaemonCommonRoomConnector::new`).
+- `tddy-daemon::runtime::RuntimeOptions::common_room_connectors` (defaults to LiveKit) and
+  `with_common_room_connector`. **Stored but not yet asked** by `serve_common_room`, which still
+  builds `DaemonCommonRoomConnector` itself (`TODO(optional-github-config)` at the builder). Wiring
+  it is milestone M1.
+- `tddy-room-testkit::HubCommonRoomConnectors`: complete test support (registry synced before
+  advertising, RPC participant serving the roster, teardown on disconnect).
+- `packages/tddy-daemon/tests/optional_github_acceptance.rs`: the 10 tests above, registered in
+  `test_placement.rs`'s `BELONGS_HERE`.
+
+Expected failures before green: the roster, key, in-process start and board tests fail because a
+no-`github:` runtime mounts nothing and generates no key. The hub tests time out at discovery
+(the seam is unwired and the daemon has no discovery). The two gate tests fail because an unmapped
+login is admitted. `a_daemon_with_a_github_block_still_serves_github_sign_in` fails only on the
+missing `github` board entry. **None of them has been run.** They compile under `cargo check`
+only, because the build slot is contended.
 ### From @red (TDD Red Phase)
 ### From @validate-changes (Change Validation)
 ### From @validate-tests (Test Quality)
@@ -311,7 +332,7 @@ by `tddy-livekit-compat-tests` and `runtime_signing_identity_acceptance.rs`.
 - [x] Create/update PRD documentation
 - [x] Create changeset (this document)
 - [x] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail): compiled with `cargo check` only; not run (build slot contended)
+- [ ] Run acceptance tests (verify they fail) — ⚠️ compiled with `cargo check -p tddy-daemon --test optional_github_acceptance --test test_placement` only (clean); not run, build slot contended
 - [ ] USER REVIEW — acceptance tests
 - [ ] TDD Red — write failing unit/integration tests
 - [ ] TDD Green — implement with quality code

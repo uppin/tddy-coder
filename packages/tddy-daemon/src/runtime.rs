@@ -93,6 +93,10 @@ pub struct RuntimeOptions {
     /// hands it over so a desktop window's approved scripts run outside the page's CSP. `None` for
     /// every other host.
     pub app_debug_native_evaluator: Option<Arc<dyn tddy_app_debug::AppDebugNativeEvaluator>>,
+    /// What this daemon joins its common room through: LiveKit unless a host substitutes another
+    /// transport with [`RuntimeOptions::with_common_room_connector`].
+    pub common_room_connectors:
+        Arc<dyn tddy_daemon_livekit::common_room_connector::CommonRoomConnectorFactory>,
 }
 
 impl std::fmt::Debug for RuntimeOptions {
@@ -130,6 +134,9 @@ impl RuntimeOptions {
             config_path: None,
             notification_subscribers: Vec::new(),
             app_debug_native_evaluator: None,
+            common_room_connectors: Arc::new(
+                tddy_daemon_livekit::common_room_connector::LiveKitCommonRoomConnectors,
+            ),
         }
     }
 
@@ -144,6 +151,9 @@ impl RuntimeOptions {
             config_path: None,
             notification_subscribers: Vec::new(),
             app_debug_native_evaluator: None,
+            common_room_connectors: Arc::new(
+                tddy_daemon_livekit::common_room_connector::LiveKitCommonRoomConnectors,
+            ),
         }
     }
 
@@ -167,6 +177,18 @@ impl RuntimeOptions {
     /// written back to it.
     pub fn with_config_path(mut self, config_path: Option<PathBuf>) -> Self {
         self.config_path = config_path;
+        self
+    }
+
+    /// Join the common room through `connectors` instead of LiveKit — an in-memory room hub in a
+    /// suite, so a daemon built by this very `build` can be discovered and forwarded to without a
+    /// LiveKit server.
+    // TODO(optional-github-config): not yet asked by `serve_common_room` — wired in the green step.
+    pub fn with_common_room_connector(
+        mut self,
+        connectors: Arc<dyn tddy_daemon_livekit::common_room_connector::CommonRoomConnectorFactory>,
+    ) -> Self {
+        self.common_room_connectors = connectors;
         self
     }
 
