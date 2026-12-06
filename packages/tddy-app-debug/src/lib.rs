@@ -174,8 +174,8 @@ impl AppDebug {
             record.git_url = requested.project_urls.join(" ");
             let refusal = Refusal::new(
                 RefusalCode::FailedPrecondition,
-                "no local, live project matches the URL list, so the app debug tools cannot be \
-                 enabled",
+                "no project of this daemon matches the URL list, so the app debug tools cannot \
+                 be enabled",
             );
             self.audit_refused(record, &refusal);
             return Err(refusal);

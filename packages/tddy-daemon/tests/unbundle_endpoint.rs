@@ -190,6 +190,10 @@ fn every_module_left_in_the_daemon_is_one_of_the_endpoint_set() {
         "runtime/identity.rs",
         "runtime/integrations.rs",
         "runtime/mount.rs",
+        // `mount_host`'s app-debug sibling: builds the one `AppDebug` instance, attaches it and
+        // registers its service entry — wiring by the same criterion as the `mount*` files
+        // (`#app-debug` n1).
+        "runtime/mount_app_debug.rs",
         "runtime/mount_accounts.rs",
         "runtime/mount_entries.rs",
         "runtime/mount_host.rs",

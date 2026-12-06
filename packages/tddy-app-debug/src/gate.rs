@@ -224,7 +224,7 @@ impl<'a> AppDebugGate<'a> {
         {
             return Err(Refusal::new(
                 RefusalCode::FailedPrecondition,
-                "no local, live project matches the URL list, so the app debug tools are \
+                "no project of this daemon matches the URL list, so the app debug tools are \
                  effectively off",
             ));
         }
