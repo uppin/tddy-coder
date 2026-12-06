@@ -415,7 +415,6 @@ impl LaunchSessions {
                         return Err(status);
                     }
                 }
-                self.announce_worktree_ready(&sessions_base, &session_id);
                 return Ok(started);
             };
             let started = self

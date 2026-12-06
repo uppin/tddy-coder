@@ -45,19 +45,11 @@ pub(crate) const MAIN: &str = "tddy_index_daemon::main";
 /// The language server run when `--rust-analyzer` names none: looked up on this process's `PATH`.
 const RUST_ANALYZER_ON_PATH: &str = "rust-analyzer";
 
-/// How long a language server may sit unused before its host is entitled to reap it.
+/// How long a language server may sit unused before this process lets it go.
 ///
-/// Nothing in *this* process reaps: the PRD puts the index's lifecycle in `tddy-daemon`, which
-/// "stops it when every workspace root has gone idle". This is the registry's own constructor
-/// argument, set to what the one-shot command line already uses, so a root abandoned mid-session is
-/// not pinned warm forever by a host that never asks.
-///
-/// TODO(M6): once `tddy-daemon` owns this process's lifecycle, decide whether the index daemon
-/// should drive `LspRegistry::reap_idle` itself. Nothing in *this* process calls it yet, so the
-/// timeout currently only bounds what a caller of that method would find stale. Both existing hosts
-/// pair it with a 60-second ticker — `tddy-daemon/src/runtime.rs:310` and
-/// `tddy-sandbox-app/src/main.rs:607` — so the pattern to copy already exists; the open question is
-/// whether the reaper belongs here or in the host that owns this process's lifetime.
+/// The service reaps on its own ticker ([`tddy_index_daemon::CodeIndexServiceImpl`]), every
+/// `min(60 s, this)`, so a root abandoned mid-session does not hold a rust-analyzer for as long as
+/// the process lives — and its next use loads it again.
 const A_SERVER_MAY_SIT_UNUSED_FOR: Duration = Duration::from_secs(600);
 
 #[tokio::main]

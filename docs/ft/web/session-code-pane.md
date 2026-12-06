@@ -135,17 +135,20 @@ stream keyed by the project and worktree. Opening the pane opens it, and closing
 
 ## Indexing indicator
 
-The host loads a Rust worktree's index when the Code pane opens on it, when the session agent first
-calls a code tool, and in the background when a workspace or non-sandboxed claude-cli / cursor-cli
-session's worktree becomes ready. The session is usable at once. The **session header** (the row above
-the base view, left of the toggles) shows the load, whoever started it:
+The host loads a worktree's index on first use: when the Code pane opens on it, when a navigation
+request is made against it, and when the session agent first calls a code tool. Starting a session
+loads nothing. The session is usable at once. The **session header** (the row above the base view, left
+of the toggles) shows the index, whoever started a load:
 
+- **Not loaded** — *Index not loaded*, quiet, for a worktree that has an index but whose language
+  server nothing holds: nothing has used it yet, or its server was let go after ten minutes unused. It
+  gives way to *Indexing* when a first use starts the load.
 - **Loading** — *Indexing — `<phase>` `<n>`%*, following the index's own phase and percentage.
 - **Ready** — nothing. The indicator disappears.
 - **Failed** — *Indexing failed — `<reason>`*. The session is unaffected.
-- **Nothing loading** — nothing. A host without an `index_daemon:` section, a worktree that is not a
-  Rust workspace (no `Cargo.toml` at its root), a worktree that does not exist yet, and a worktree no
-  one has asked about show no indicator at all.
+- **Nothing known** — nothing. A host without an `index_daemon:` section, a worktree with no code
+  index (no `Cargo.toml` at its root and no file of an installed extension language), a worktree that
+  does not exist yet, and a watch that ended show no indicator at all.
 
 The header only **watches**: it never starts a load, nor the index daemon. When its watch ends — no
 index daemon is running, or it stopped — it shows nothing and watches again after 1 s, 2 s, 4 s … up
@@ -156,7 +159,8 @@ The **Code pane** ends in a status strip that follows its code session in more d
 
 - **Checking** — *Code index: checking…* until the host answers.
 - **Starting** — *Code index starting…*: the pane's warm has not reached the index yet, or the index
-  was let go and is being warmed again.
+  was not loaded or was let go and is being warmed again. An unloaded root reads this way here and is
+  marked `idle`, because the open pane loads it.
 - **Loading** — *Indexing — `<phase>` `<n>`%* followed by that phase's own message (e.g. the crate
   being indexed), truncated with the full text on hover. When several phases run at once the strip
   adds *+`N` more*, and its tooltip lists every running phase with its percentage and message.

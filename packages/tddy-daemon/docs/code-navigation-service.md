@@ -22,11 +22,9 @@ The wire contract is [`tddy-service/proto/code_navigation.proto`](../../tddy-ser
 `IndexChannelSource` port, which `index_daemon/registry.rs` implements — and registers the entry
 beside the worktree service it borrows. The daemon holds no RPC method of its own for this service.
 
-When an `index_daemon:` section exists, `runtime.rs` also installs an `IndexWarmupObserver` on the
-session host (`DaemonSessionHost::with_worktree_observer`) holding the same registry. The index-daemon
-block therefore precedes the session host's construction in `build`, so the observer can hold the
-registry. Without the section nothing is installed: no session is warmed at start, `CodeSession` and the
-navigation calls answer `FailedPrecondition`, and `WatchCodeIndex` ends empty.
+Without the section `CodeSession` and the navigation calls answer `FailedPrecondition`, and
+`WatchCodeIndex` ends empty. The session host installs nothing for the index: a session start loads no
+code index.
 
 ## The path every request takes
 
@@ -86,19 +84,19 @@ of them starts the index daemon):
 - **The Code pane opening** — its `CodeSession` calls `code_index.Warm` for the worktree;
 - **the session agent's first code-tool call** (`Lsp*`, `restructure_*`), which reaches the index through
   the executor and spawns its language server;
-- **a session start** — a started claude-cli, cursor-cli or workspace session announces its worktree to
-  the host's `SessionWorktreeObserver`, and the daemon's observer runs `code_index.Warm` for it in the
-  background. Starting a session never waits on it, and a failed warm is only logged.
+- **a navigation request** — go to definition, references or hover reaches the index through
+  `connect_index`.
+
+A session start loads nothing.
 
 Only a worktree the index serves is warmed: a `Cargo.toml` at its root, or a file an installed extension
 language with a configured server claims (`runtime.rs`'s `build` builds the host's registry once into `BuildContext::index_supports`,
-`code_navigation::host_supports()`, and hands it to the warm-up observer and the navigation service). Nothing records
+`code_navigation::host_supports()`, and hands it to the navigation service). Nothing records
 the progress per session: it is kept per worktree root by the index daemon and followed through
 `code_index.WatchRoot`, by `WatchCodeIndex` and `CodeSession` alike, whoever started the load — so a
-session the host no longer remembers (after a restart) or whose start announced no worktree (sandboxed,
-tool and split starts, PR-stack and grill-me children) shows its load as soon as anything starts one. The
+session the host no longer remembers (after a restart) shows its load as soon as anything starts one. The
 mechanics are in
-[tddy-daemon-rpc's code index warm-up](../../tddy-daemon-rpc/docs/architecture.md#code-index-warm-up).
+[tddy-daemon-rpc's code index loading](../../tddy-daemon-rpc/docs/architecture.md#loading-the-code-index).
 
 ## Who may watch
 
@@ -152,12 +150,10 @@ the project + session fixture, and `AN_EVENT_IS_DUE_WITHIN` (15 s — 5 s timed 
 | an open code session keeps the index daemon running and lets it go once closed | 1 s idle timeout: not stopped over 2.5 s open, stopped once closed |
 | an open code session keeps its loaded root in use by warming it again | the heartbeat re-warms a `READY` root |
 
-`tests/code_index_warmup_acceptance.rs`:
+`tests/code_index_watch_acceptance.rs`:
 
 | Test | Pins |
 |---|---|
-| a session's Rust worktree handed to the warm-up is warmed through the index daemon | `warm_for_session` runs `Warm` for the worktree |
-| without an index daemon no warm starts | no warm, and `WatchCodeIndex` ends empty |
 | `WatchCodeIndex` follows a load another caller started and never warms | it relays `WatchRoot` and sends no `Warm` |
 | `WatchCodeIndex` for a session after a restart follows its worktree | no in-memory record is needed |
 | `WatchCodeIndex` reports an index that failed with its reason | `FAILED` with `error` |

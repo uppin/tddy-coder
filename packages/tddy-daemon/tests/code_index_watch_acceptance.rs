@@ -1,22 +1,17 @@
-//! What the daemon owes the session header's indexing indicator: once a session's worktree exists,
-//! start warming its code index in the background through the index daemon this daemon manages;
-//! and over `code_navigation.WatchCodeIndex`, follow that worktree's index — **whoever** started its
-//! load (a session start, the code pane, the agent's code tools) — without ever starting one, nor
-//! the index daemon itself. With nothing to follow the watch ends at once with no message.
+//! What the daemon owes the session header's indexing indicator: over
+//! `code_navigation.WatchCodeIndex`, follow a session worktree's index — **whoever** started its
+//! load (the code pane, a navigation request, the agent's code tools) — without ever starting one,
+//! nor the index daemon itself. With nothing to follow the watch ends at once with no message. A
+//! session start loads nothing: the index is loaded on its first use.
 //!
-//! Feature docs: docs/ft/web/session-drawer.md (Start progress), docs/ft/web/session-code-pane.md
-//! (Indexing indicator) and docs/ft/web/session-code-pane.md
+//! Feature docs: docs/ft/web/session-code-pane.md (Indexing indicator) and
+//! docs/ft/coder/warm-code-intelligence-daemon.md
 //!
 //! The index daemon is real process management over a stand-in (see `support`): the registry
 //! starts a shell script that points the socket it was told to bind at a `code_index` server this
 //! test hosts, which holds one root's progress the test moves. So the lazy start, the readiness
-//! wait and the dial are the production ones.
-//!
-//! The warm is started by calling `code_index_warmup::warm_for_session` directly — the seam a
-//! started session's worktree reaches — rather than by starting a session: the session start lives
-//! in `tddy-session-lifecycle`, and what that crate streams while it starts is pinned there
-//! (`start_phase_acceptance.rs`). The watch reads the session's worktree from its `.session.yaml`,
-//! so no warm — and no record of one — is needed for a session to be watched.
+//! wait and the dial are the production ones. The watch reads the session's worktree from its
+//! `.session.yaml`, so no warm — and no record of one — is needed for a session to be watched.
 
 #![cfg(unix)]
 
@@ -32,7 +27,6 @@ use support::{
     TEST_TOKEN, THE_SESSION,
 };
 use tddy_daemon::index_daemon::IndexDaemonRegistry;
-use tddy_daemon_rpc::code_index_warmup::warm_for_session;
 use tddy_daemon_rpc::code_navigation::{
     build_code_navigation_entry, CodeNavigationServiceImpl, IndexChannelSource,
 };
@@ -41,19 +35,6 @@ use tddy_service::proto::code_navigation::{CodeIndexProgress, WatchCodeIndexRequ
 use tddy_worktree_service::test_util::test_service;
 use tempfile::TempDir;
 use tokio::sync::mpsc;
-
-// ---------------------------------------------------------------------------------------------
-// Starting a warm
-
-/// Warm `project`'s session worktree for [`THE_SESSION`] and expect a warm to have started.
-fn a_warm_of(
-    project: &AProjectWithASession,
-    registry: &IndexDaemonRegistry,
-) -> tokio::task::JoinHandle<()> {
-    let port = Arc::new(registry.clone()) as Arc<dyn IndexChannelSource>;
-    warm_for_session(Some(&port), THE_SESSION, &project.worktree())
-        .expect("a session on a Rust worktree starts a warm")
-}
 
 // ---------------------------------------------------------------------------------------------
 // Watching the session's code index
@@ -146,42 +127,6 @@ const THE_SERVER_WENT_AWAY: &str =
     "the language server holding the worktree went away before its crate graph was loaded";
 
 // ---------------------------------------------------------------------------------------------
-
-#[tokio::test(flavor = "multi_thread")]
-async fn a_session_s_rust_worktree_handed_to_the_warm_up_is_warmed_through_the_index_daemon() {
-    // Given a session's Rust worktree and a managed index daemon whose index of it is loaded
-    let project = a_project_with_a_session_on_its_worktree();
-    let index = a_scripted_index();
-    let host = an_index_daemon_host_serving(index.clone()).await;
-    index.reports(the_index_is_ready());
-
-    // When the session's worktree is handed to the warm-up
-    let warming = a_warm_of(&project, &host.registry());
-    tokio::time::timeout(AN_EVENT_IS_DUE_WITHIN, warming)
-        .await
-        .expect("the warm finishes within the timeout")
-        .expect("the warm's task does not panic");
-
-    // Then the index daemon was asked to warm exactly that worktree
-    assert_eq!(
-        index.warms_it_was_asked_for(),
-        vec![index::WarmRequest {
-            workspace_root: project.worktree_path.clone(),
-        }]
-    );
-}
-
-#[tokio::test(flavor = "multi_thread")]
-async fn without_an_index_daemon_no_warm_starts() {
-    // Given a daemon configured without an `index_daemon:` section
-    let project = a_project_with_a_session_on_its_worktree();
-
-    // When the session's worktree is handed to the warm-up
-    let warming = warm_for_session(None, THE_SESSION, &project.worktree());
-
-    // Then nothing is started
-    assert!(warming.is_none(), "no warm starts without an index daemon");
-}
 
 #[tokio::test(flavor = "multi_thread")]
 async fn watch_code_index_follows_a_load_another_caller_started_and_never_warms() {

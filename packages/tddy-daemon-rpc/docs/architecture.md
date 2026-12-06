@@ -72,8 +72,7 @@ pane's bidirectional `CodeSession`.
   `UNAVAILABLE`.
 - **No index.** A worktree the index does not serve (`without_an_index.rs`) — no `Cargo.toml` at its root,
   and no file an installed extension language with a configured server claims (`has_an_index`, asking
-  `tddy_index_daemon::serves_workspace` over the registry `CodeNavigationServiceImpl::with_supports` and
-  `IndexWarmupObserver::with_supports` were given; the host hands both `code_navigation::host_supports()`) —
+  `tddy_index_daemon::serves_workspace` over the registry `CodeNavigationServiceImpl::with_supports` was given; the host hands it `code_navigation::host_supports()`) —
   neither dials the
   index daemon nor warms or follows anything: it sends one `NONE` progress carrying why, and answers every
   query with that `error`.
@@ -129,23 +128,15 @@ message begins ``group `<name>` does not compile``; `run_failure` reads the grou
 and lists the ids of every row in that group as `rolled_back`, since the group is restored together. Any
 other stream error is a `failure` with no group.
 
-## Code index warm-up
+## Loading the code index
 
-`code_index_warmup.rs` starts a session's code-index load in the background once its worktree exists. It
-is a **trigger** only: what the index is doing is kept per worktree root in the index daemon, which
-`WatchCodeIndex` and `CodeSession` follow through `WatchRoot`, whoever started the load. Nothing is
-recorded here.
-
-| Item | What it is |
-|---|---|
-| `warm_for_session(index_daemon, session_id, worktree)` | starts `code_index.Warm` for `worktree` on its own task and returns its `JoinHandle`, or `None` when nothing was started: no `IndexChannelSource`, or not a Rust workspace. The warm dials through `IndexChannelSource::connect`, which starts the index daemon on first use, and drains the stream (`drain_warm`). A failed or short warm (the stream ends before `ready`) is logged; it never fails the session |
-| `drain_warm(stream)` | reads a `Warm` stream to its end and answers whether its last message said `ready`; shared with `CodeSession` |
-| `IndexWarmupObserver` | the implementation of `tddy-session-lifecycle`'s [`SessionWorktreeObserver`](../../tddy-session-lifecycle/docs/session-service.md#the-worktree-observer-port) port: `worktree_ready` calls `warm_for_session` and detaches the task |
-
-"Ready" is the index daemon's `Warm` `ready`, which waits for the graph; the registry's own readiness
-(its socket is bound) is not used for it. Without an `index_daemon:` section nothing warms. A session
-started by a path that does not announce its worktree (see the session host's not-covered list) is not
-warmed at start; its index loads when its Code pane opens or its agent first calls a code tool.
+A session start loads no code index. The index loads on first use: the code pane's `CodeSession` calls
+`code_index.Warm` when it opens (drained through `drain_warm`, a trigger only), a navigation request
+reaches the index through `connect_index`, and an agent's code tool reaches it through the executor.
+What the index is doing is kept per worktree root in the index daemon, which `WatchCodeIndex` and
+`CodeSession` follow through `WatchRoot`, whoever started the load; nothing is recorded here. "Ready" is
+the index daemon's `Warm` `ready`, which waits for the graph. Without an `index_daemon:` section nothing
+loads.
 
 ## Why a crate above the lifecycle crate
 

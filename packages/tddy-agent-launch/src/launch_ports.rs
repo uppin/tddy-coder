@@ -32,7 +32,6 @@ use tddy_spawn::supervisor_client::SpawnBackendChoice;
 use tddy_task::TaskRegistry;
 
 use crate::host_session_socket::HostSessionSockets;
-use crate::session_worktree_observer::SessionWorktreeObserver;
 use tddy_cli_sessions::cli_session_manager::CliSessionManager;
 use tddy_session_activity::presenter_observer_spawn::PresenterObserverDeps;
 use tddy_session_agents::agent_host_callbacks::AgentRoster;
@@ -147,9 +146,6 @@ pub struct LaunchSessions {
     /// for the session.
     pub hosted_agent_clones: Arc<HostedAgentClones>,
     pub session_admissions: Arc<dyn RoomAdmission>,
-    /// Told of each started session's worktree. `None` on a host whose embedder acts on nothing of
-    /// the kind.
-    pub worktree_observer: Option<Arc<dyn SessionWorktreeObserver>>,
     /// The coding agents declared as tools (`#agent-tools 2/12`). Every launch has them
     /// (`#agent-tools 19/19`): a host that installed none is given an empty registry, whose every
     /// agent session is refused for naming no spec — nothing is launched by hand.

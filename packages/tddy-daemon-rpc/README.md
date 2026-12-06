@@ -34,10 +34,8 @@ definition, references and hover forwarded to the warm index with its state; `Wa
 header's passive follow of a session's worktree index (never starts the index daemon); and the plan
 calls (`OpenPlan`, `WatchPlan`, `RunPlan`) that show and run a restructure plan, see
 [Restructure plans](./docs/architecture.md#restructure-plans).
-`code_index_warmup` triggers a load when a session's worktree appears (`IndexWarmupObserver`, the
-daemon's end of `tddy-session-lifecycle`'s `SessionWorktreeObserver` port); it records nothing. See
-[Code navigation](./docs/architecture.md#code-navigation) and
-[Code index warm-up](./docs/architecture.md#code-index-warm-up).
+A session start loads no index: the code pane's `CodeSession`, a navigation request or an agent's
+code tool loads it on first use. See [Code navigation](./docs/architecture.md#code-navigation).
 
 ### Conversation worktrees
 

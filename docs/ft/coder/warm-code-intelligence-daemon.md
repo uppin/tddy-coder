@@ -2,7 +2,7 @@
 
 **Product area:** Coder / tddy-tools
 **Status:** Active
-**Updated:** 2026-10-05
+**Updated:** 2026-12-05
 
 ## Summary
 
@@ -153,26 +153,27 @@ transports as two different codes and a new error variant is a compile error:
 ## Running it
 
 ```bash
-eval $(./run-index-daemon | grep '^export ')   # starts or reuses, warms, then exports TDDY_INDEX_SOCKET
+eval $(./run-index-daemon --warm | grep '^export ')   # starts or reuses, warms, then exports TDDY_INDEX_SOCKET
 tddy-tools restructure check plan.jsonl        # now costs the assist, not the index
-./run-index-daemon --no-warm                   # start or reuse, but leave the crate graph unloaded
+eval $(./run-index-daemon | grep '^export ')   # start or reuse, leaving the crate graph unloaded
 tddy-tools restructure warm                    # load this tree's crate graph into the daemon by hand
 ./run-index-daemon --status                    # dials the socket; non-zero if nothing answers
 ./run-index-daemon --stop
 TDDY_INDEX_DAEMON_BIN=/path/to/tddy-index-daemon ./run-index-daemon   # run a prebuilt daemon
 ```
 
-**The script warms its checkout by default.** Once the daemon answers (whether it was just started or
-reused), the script runs `tddy-tools restructure warm` with the daemon's socket, from the checkout root,
-and returns when the crate graph is queryable. Without it the first real request waits for the load
-silently, for more than five minutes on this workspace. The `tddy-tools` it runs is the one beside the
-daemon binary, built with the daemon (`cargo build -p tddy-index-daemon -p tddy-tools-cli`) unless
-`--no-warm` is given, and, with `TDDY_INDEX_DAEMON_BIN`, whatever sits next to that binary: when it is
-not an executable file the script says so and does not warm. The client's output goes to stderr with the
-rest of the narration, so stdout stays the one `export` line. A warm that fails is reported and changes
-nothing else: the daemon is running, so the `export` line is still printed and the exit code is the one
-the start earned. `--no-warm` is the script's first argument, and loading the graph unasked is what it
-opts out of.
+**The script does not warm its checkout unless asked.** Started or reused, the daemon holds no
+language server until something uses it: the first request of a `tddy-tools restructure` run loads the
+graph, and `tddy-tools restructure warm` loads it by hand. With `--warm`, once the daemon answers the
+script runs `tddy-tools restructure warm` with the daemon's socket, from the checkout root, and returns
+when the crate graph is queryable, so the first real request does not wait for the load silently (more
+than five minutes on this workspace). The `tddy-tools` it runs is the one beside the daemon binary,
+built with the daemon (`cargo build -p tddy-index-daemon -p tddy-tools-cli`), and, with
+`TDDY_INDEX_DAEMON_BIN`, whatever sits next to that binary: when it is not an executable file the script
+says so and does not warm. The client's output goes to stderr with the rest of the narration, so stdout
+stays the one `export` line. A warm that fails is reported and changes nothing else: the daemon is
+running, so the `export` line is still printed and the exit code is the one the start earned. `--warm`
+and `--no-warm` are arguments of the script; `--no-warm` is accepted as the spelling of the default.
 
 `tddy-tools restructure warm` dials the daemon like any other command and is refused naming
 `./run-index-daemon` when `TDDY_INDEX_SOCKET` is unset, because a crate graph loaded by a process that
@@ -281,17 +282,35 @@ The daemon registers the executor only when `index_daemon:` is configured, and e
 advertises the tools to a session's jail only then, so a session is never offered a tool that cannot be
 served.
 
-A worktree's index is **warmed on demand**. Opening a session's Code pane warms its worktree, and so does
-the session agent's first code-tool call; in addition, when a Claude CLI, Cursor CLI or workspace
-session's worktree exists and holds a Rust workspace (a `Cargo.toml` at its root), tddy-daemon calls
-`Warm` for it in the background. Each starts the index daemon if nothing has. The index keeps its
-progress **per worktree root**, folded from rust-analyzer's own notifications from the moment its server
-starts, and `WatchRoot` follows it without starting anything — so the web's session header and Code pane
-show a load whoever started it, including after the host restarted
-([Indexing indicator](../web/session-code-pane.md#indexing-indicator)). Starting a session never waits
-on it, and a warm that fails is reported with its reason and leaves the session usable. Navigation
-answers carry whether the index had loaded, so an empty answer while loading is never read as "no
-definition"; an agent's `Lsp*` call answered while loading says so.
+A worktree's index is **loaded on first use**, never at session start. Starting a session starts no
+language server and no index daemon. These load a worktree's index, starting the index daemon if
+nothing has: opening the session's Code pane, a go-to-definition, references or hover request, the
+session agent's first code-tool call, and `tddy-tools restructure` against `TDDY_INDEX_SOCKET`. The
+index keeps its progress **per worktree root**, folded from rust-analyzer's own notifications from the
+moment its server starts, and `WatchRoot` follows it without starting anything — so the web's session
+header and Code pane show a load whoever started it, including after the host restarted
+([Indexing indicator](../web/session-code-pane.md#indexing-indicator)). A warm that fails is reported
+with its reason. Navigation answers carry whether the index had loaded, so an empty answer while loading
+is never read as "no definition"; an agent's `Lsp*` call answered while loading says so.
+
+**A root's language servers are the ones its code needs.** `Warm` starts the servers
+`languages_served_at(root, supports)` names:
+
+- rust-analyzer alone for a Rust workspace (a `Cargo.toml` at the root), even when it holds files of
+  an extension language: those servers start on their first request, which navigation routes by file;
+- otherwise the server of each installed extension language that has one and whose files the root
+  holds (the walk skips `.git` and `target`), reported `ready` once those servers are up;
+- otherwise none: a root holding nothing this host serves is refused with `FailedPrecondition` and
+  starts nothing.
+
+A root with no Rust workspace never starts rust-analyzer. A restructure run reaches rust-analyzer only
+when its plan names a `.rs` file; a plan touching only an extension language's files starts none.
+
+**Idle servers are released.** The service reaps its registry's idle language servers on a ticker
+every `min(60 s, idle limit)`; the limit is 600 s in production. Before each tick it marks as used every
+root that is busy, meaning an operation holds its queue or its graph is still loading, so a cold load
+that takes minutes without a request is never reaped half-way. A released root reads `IDLE` to anyone
+watching it, and its next use loads it again. An open Code pane keeps its root in use.
 
 A developer can equally start the same binary by hand with `run-index-daemon`, which is the only
 path that exists without a daemon installed.
@@ -327,7 +346,8 @@ path that exists without a daemon installed.
   file and the service's own path check both refuse `..` and absolute paths by their text; neither
   resolves symlinks.
 - **Warming several worktrees at once narrows the per-root benefit**, because the resident
-  rust-analyzers compete for CPU.
+  rust-analyzers compete for CPU. The first use of a worktree pays its cold load, minutes on this
+  workspace.
 - **An orchestrator's added root is not warmed through `Warm`.** `AddLspRoot` starts the load with an
   empty symbol query through the session's `Lsp*` executor, which has no warm call; the root's first
   real query may still wait for its graph. There is no unload RPC either: a removed root is unloaded

@@ -227,8 +227,10 @@ async fn a_run_queued_behind_another_on_its_root_says_so_and_for_how_long() {
 /// `indexed` dies with its request.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_cancelled_wait_leaves_the_root_not_ready_and_the_next_warm_still_waits_for_the_graph() {
-    // Given a first apply that its caller hung up on after waiting on a server that never loads
+    // Given a Rust workspace whose first apply its caller hung up on, after waiting on a server
+    // that never loads
     let workspace = a_workspace_with_a_plan_renaming_foo();
+    std::fs::write(workspace.path().join("Cargo.toml"), "[workspace]\n").expect("a manifest");
     let entry = a_host_over_a_server_that_never_becomes_ready();
     let mut first =
         open_stream_at(&entry, "Apply", an_apply_of_the_plan_in(workspace.path())).await;

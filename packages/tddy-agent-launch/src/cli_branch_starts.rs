@@ -162,7 +162,6 @@ impl LaunchSessions {
             self.require_sandbox_placement(kind.name)?;
         }
         let start = self.cli_start_prelude(req, progress, os_user).await?;
-        let sessions_base = start.sessions_base.clone();
         let session_id = start.session_id.clone();
         let started = if req.sandbox {
             self.start_sandboxed_cli_harness_from_request(
@@ -177,7 +176,6 @@ impl LaunchSessions {
             self.start_cli_harness_from_request(&session_agent, req, os_user, start, progress)
                 .await?
         };
-        self.announce_worktree_ready(&sessions_base, &session_id);
         // A started orchestrator watches its project's trunk (`#orchestra` 5/9).
         if is_orchestrator_role(req.session_role.trim()) {
             self.host.orchestrator_running(

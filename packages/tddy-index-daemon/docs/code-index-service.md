@@ -25,21 +25,22 @@ code path rather than a second one.
 
 | Module | Responsibility |
 |---|---|
-| `service.rs` | The generated trait's methods, each a one-line delegation. `CodeIndexPorts`, `build_code_index_entry`, `EventStream` |
+| `service.rs` | The generated trait's methods, each a one-line delegation. `CodeIndexPorts`, `build_code_index_entry`, `EventStream`. Building a service spawns the idle reaper on the current Tokio runtime and stops it when the service is dropped; the production limit is 600 s |
 | `index.rs` | `WorkspaceIndex`: root validation, the per-root request queue, warm-root enumeration, the process-wide complexity cache, and telling a warm server what changed on disk before a request reaches it (`client_for`), then handing the same changes to `plan_upkeep`. Holds the root `RootSignals` (`signals()`), fired from `client_for` when a root gains a server or its start fails. Holds the installed languages `Verify` judges beyond Rust (`with_verified_languages`) |
-| `index/routing.rs` | Routing a file to the server that answers it (`route_of` → `Route::{Rust, Extension}`, `client_for_route` → `ServedFile`), and whether the registry holds a server for a root (`holds_a_server_for`, `warmth_of`) — see [Extension languages](#extension-languages) |
+| `index/reaping.rs` | The idle reaper: `spawn_reaper` ticks every `min(60 s, the registry's idle limit)` until its stop token fires, and each tick first marks as used (`LspRegistry::touch`) every server of a busy root — one whose queue an operation holds, or whose graph is still loading — then lets go of every server unused past the limit. A reaped root's progress sender drops with its server, so its watchers read `IDLE`, and its next use starts a server again |
+| `index/routing.rs` | Routing a file to the server that answers it (`route_of` → `Route::{Rust, Extension}`, `route_to` for a language named rather than a file, `client_for_route` → `ServedFile`), and whether the registry holds a server for a root (`holds_a_server_for`, `warmth_of`) — see [Extension languages](#extension-languages) |
 | `readiness.rs` | `Readiness { ServerStatus, AfterInitialize }` (`of_launch`): how a server says it is ready, read from whether its launch asks for `experimental/serverStatus`; `index_state_of(client, readiness)` |
-| `lib.rs` | `serves_workspace(root, supports)`: whether a root gets an index — a Rust workspace, or a tree holding a file an installed language with a server claims; the `SupportRegistry` re-export and `host_supports` |
+| `lib.rs` | `serves_workspace(root, supports)`: whether a root gets an index — a Rust workspace, or a tree holding a file an installed language with a server claims; `languages_served_at(root, supports)`: the languages a root's warm starts servers for; the `SupportRegistry` re-export and `host_supports` |
 | `plan_flush.rs` | The per-root plan stores (`SharedPlanStore`, `PlanStores`) and their debounced write-back: a changed plan waits `PLAN_FLUSH_DEBOUNCE` (1 s), checked every `PLAN_FLUSH_TICK` (250 ms), and `flush_eventually` writes it back without queueing behind a run that holds its store, stopping once the index is gone. Its log lines keep the target `tddy_index_daemon::index` so existing filters match |
 | `graph.rs` | `GraphLoad`: the root's progress publisher, a `watch<RootProgress>` folded by an unthrottled `ServerChatter` for the server's whole life — see [Root progress](#root-progress). `state_of_quiescence` |
-| `warm.rs` | `Warm`: start the root's server through `client_for`, then forward the root's progress until its graph is loaded |
+| `warm.rs` | `Warm`: start the servers of the root's languages (`languages_served_at`), then forward the root's progress until its graph is loaded |
 | `watch_root.rs` | `WatchRoot`, and what it shares with `Warm`: `RootSignals` (a `watch<()>` fired when a root is served or fails to start, plus the per-root start-failure record), `next_change` / `Gone` (the one wait on "progress changed, server gone, or caller gone"), and `reported` (a `RootProgress` as the wire's `IndexProgress`) |
 | `plan_upkeep.rs` | Keeping the root's loaded plans current when the tree changes behind the daemon: the Rust files `tree_changes` reports changed are passed to `PlanStore::reresolve_files`, which skips the files the daemon's own runs wrote. A deleted file is not passed on |
 | `tree_changes.rs` | The per-root snapshot of the source tree (`*.rs`, `Cargo.toml`, `Cargo.lock`) and the `workspace/didChangeWatchedFiles` notification built from its difference |
 | `operations.rs` | `Workspaces`, `Check`, `Apply` — the streaming half, the event channel, the per-request progress sink. `Check` and `Apply` run the root's loaded plan; `Apply` loads one that is not loaded. A run **queued** behind another on the same root says so on its own stream every heartbeat (`still waiting (Ns) — queued behind another operation on …`), and a send that fails means the caller hung up, which drops the request out of the queue without taking the gate |
 | `queries.rs` | `Anchors`, `Snapshot`, `PlanStatus`, `Verify`, and the plan store's `LoadPlans`, `UnloadPlans`, `ListPlans` — the unary half. `Snapshot` takes the root's queue (it writes the plan file and reads the tree), acquires a language server through `client_for` **only** when `item_anchor::plan_file_has_item_anchors` says the plan has item anchors, and runs `runner::snapshot_resolving` on a blocking task with a cancellation token that fires when the request is dropped; it answers `{paths, rewritten, stale}`, the stale list as `StaleOp`s in plan order. `PlanStatus` reads the loaded plan and, like `ListPlans`, lists its stale operations (`StaleOp { op, reason }`). `Verify` lives in `queries/verify.rs` (see below). `Anchors` returns the anchor a plan carries as `anchor_json` (`items` for named items, or the `item` anchor of the innermost item enclosing `AnchorsRequest.at`) beside its absolute span as `range`. It resolves on the warm server through `tddy_code_restructuring::runner::item_anchors` with a cancellation token that fires when the request is dropped, so an outline that stays empty does not outlive its caller. `cli.rs` carries `--at` into the request |
 | `queries/verify.rs` | `Verify`: the three excused-statement counts (`repointed`, `visibility_normalised`, `cfg_test_gates`), and the findings of every other changed file an installed language claims (`source_findings`, field 9, rendered lines; any finding makes `holds` false). The changed files are read once (`runner::changed_sources`); each touched language's warm server is reached through `client_for_route`, started if this process holds none, and handed to its `ExtensionVerify`, then `runner::verify_with_sources` answers both |
-| `apply.rs` | `servers_for_a_run`: the root's rust-analyzer and the warm server of every installed language a file of the held plan belongs to, handed to the run as `Options::installed_clients`. The host-driven apply loop over `runner::open_plan_run` (plan-scoped `StatePaths`, item-anchor resolution, the resume check) / `restore_ledger` / `commit_operation`, refreshing and flushing the plan after each operation (`runner::record_applied_op` also folds the operation into every other loaded plan), refusing a stale operation before anything is read or written (`runner::refuse_a_stale_pending_op`, `StaleOperation`, `FailedPrecondition`), refusing a move of a file git does not track right after each operation is resolved and before its dry-run branch, group entry and in-flight record (`runner::preflight_moves`, `UntrackedMoveSource`), bracketed by the library's compile gate (`refuse_a_broken_baseline` before anything is written, `refuse_a_broken_result` before the outcome event), and gating and rolling back transactional groups through `runner::group_gate` (`GroupRun`), so a group's `OperationApplied` events, each carrying `group`, are sent only once the group compiled |
+| `apply.rs` | `servers_for_a_run`: the root's rust-analyzer, only when the plan names a `.rs` file (`runner::names_a_built_in_file`), and the warm server of every installed language a file of the held plan belongs to, handed to the run as `Options::installed_clients`. The host-driven apply loop over `runner::open_plan_run` (plan-scoped `StatePaths`, item-anchor resolution, the resume check) / `restore_ledger` / `commit_operation`, refreshing and flushing the plan after each operation (`runner::record_applied_op` also folds the operation into every other loaded plan), refusing a stale operation before anything is read or written (`runner::refuse_a_stale_pending_op`, `StaleOperation`, `FailedPrecondition`), refusing a move of a file git does not track right after each operation is resolved and before its dry-run branch, group entry and in-flight record (`runner::preflight_moves`, `UntrackedMoveSource`), bracketed by the library's compile gate (`refuse_a_broken_baseline` before anything is written, `refuse_a_broken_result` before the outcome event), and gating and rolling back transactional groups through `runner::group_gate` (`GroupRun`), so a group's `OperationApplied` events, each carrying `group`, are sent only once the group compiled |
 | `navigation.rs` | `Definition`, `References`, `Hover` — one `LspClient` query each on the root's warm server, the translation either side of it, and the index state the answer was given in (`index_state_of`). Also the checks every file-taking query shares: `served_source` (the path is inside the root and a Rust source) and `synced_document` (the file's contents sent to the root's server, and its URI), plus the `wire_position` and `code_location` translations |
 | `symbols.rs` | `Symbols`, `Diagnostics` — the same shape as navigation, built on its shared checks and translations |
 | `analyze.rs` | `Coverage`, `Report`, `DuplicateTests`, `Complexity` |
@@ -80,7 +81,7 @@ enclosing one. An unreadable manifest on the walk is a `FailedPrecondition`, not
 
 | State | Held by |
 |---|---|
-| rust-analyzer process and its `LspClient` | `tddy_lsp::LspRegistry`, keyed `(root, Rust)`, idle-reaped, respawned when its task dies |
+| rust-analyzer process and its `LspClient` | `tddy_lsp::LspRegistry`, keyed `(root, Rust)`, let go by the service's reaper once unused for the idle limit, respawned when its task dies |
 | `BackendRegistry` / `RustBackend` | rebuilt per request through `runner::registry_for` — so the readiness probe is re-paid even against a warm server, and holds the same quiescence and health rules as the cold path |
 | rust-analyzer's latest `experimental/serverStatus` | `LspClient::server_status`, kept on the client for every reader. A status is sent only on a transition, so without it a request arriving after another had drained the transition would never learn the index is degraded |
 | Open-document versions | `LspClient`, per URI |
@@ -162,10 +163,11 @@ every change after, until the caller leaves:
 - a held root forwards every change of its `RootProgress`, deduplicated; the progress sender dropping is
   the server going away, after which the root reports `IDLE` (or `FAILED`) again.
 
-**`Warm` is "start the server, then follow the root until loaded".** It calls `client_for(root)` and
-forwards the root's progress through the same `next_change` wait until `loaded`, which it sends with
+**`Warm` is "start the servers, then follow the root until loaded".** It starts the servers
+`languages_served_at(root, supports)` names and forwards the root's progress through the same `next_change` wait until `loaded`, which it sends with
 `ready: true`; a server that goes away mid-load ends it `UNAVAILABLE`, and a start that fails is refused
-with the reason (and recorded for `WatchRoot`). Idempotent: a loaded root answers `ready` at once. Three
+with the reason (and recorded for `WatchRoot`). A root holding nothing this host serves is refused
+`FAILED_PRECONDITION` and starts nothing. Idempotent: a loaded root answers `ready` at once. Three
 things end it — the graph loading, the server going away, the caller hanging up.
 
 The printed progress of the single-shot console is throttled to one line per token every two seconds;
@@ -228,8 +230,14 @@ document asked about is announced with its current text on every request.
 Rust workspace is served; with `supports` handed over, so is a tree holding a file an installed language
 with a launch claims. With `None` (no extension language registered) a non-Rust tree is not.
 
-`Apply` reaches the same servers: `servers_for_a_run` spawns one per installed language a file of the
-plan belongs to (`runner::installed_launches_for`), the run's `Options` carry them, and the registry the
+`languages_served_at(root, supports)` answers which servers a root's `Warm` starts: `[RUST]` for a Rust
+workspace (a `Cargo.toml` at its root), even when it holds files of an extension language, whose servers
+start on their first request; otherwise each installed language with a server whose files the root holds,
+found by the walk `serves_workspace` makes (`.git` and `target` skipped); otherwise none. An
+extension-only root reads `ready` once its servers are up, under `Readiness::AfterInitialize`.
+
+`Apply` reaches the servers its plan needs: `servers_for_a_run` spawns rust-analyzer only when the plan
+names a `.rs` file, and one server per installed language a file of the plan belongs to (`runner::installed_launches_for`), the run's `Options` carry them, and the registry the
 loop resolves through builds each installed support's backend over its own server — so an extension
 language's `rename_symbol` goes to `textDocument/rename` on that server. A server that will not start
 refuses the run before anything is written.

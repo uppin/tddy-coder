@@ -68,7 +68,7 @@ outside an inline `#[cfg(test)] mod x { … }` block, excluding `*_tests.rs`.
 (`config`, `tddy_data_dir`, `staging_base_dir`, `peer_routing`, `claude_cli_manager`, `sandbox_manager`,
 `task_registry`, `session_stdio`, `agent_activity_hub`, `user_resolver`, `spawn_client`,
 `workspace_sandboxes`, `rpc_activity`, `session_agent_inference`, `session_rooms`, `hosted_agent_clones`,
-`session_admissions`, `worktree_observer`, `session_reach`, `reachable_sessions`, `host_session_sockets`, `agent_tool_sockets`, and the agent topic's `AgentRoster` and
+`session_admissions`, `session_reach`, `reachable_sessions`, `host_session_sockets`, `agent_tool_sockets`, and the agent topic's `AgentRoster` and
 the split topic's `SplitSessions` handles), and `trait LaunchHost`, the four callbacks the host implements:
 `sandbox_rpc_handler` (the dispatch a jail relays family B to, bound to a session), `work_queue` (the PR-stack
 handler, or `FAILED_PRECONDITION` when the host has no RPC families), `session_account_access` (what a
@@ -493,7 +493,6 @@ forwards a start with `tddy_daemon_kernel::peer_calls`, and measures a checkout 
 | `session_acting_identity.rs` | `SessionAccountAccess::session_identity`, `SessionIdentity`, `SessionGithubCredential` (pinned to the start's outcome) and `project_github_token`; see [session identity](../../tddy-session-lifecycle/docs/session-identity.md) |
 | `host_session_socket.rs` | `HostSessionSockets`: the registry and session probe of the host-session service. On a server daemon `serve_on(agent_tool_sockets)` serves it on each OS user's one daemon socket, registered as a `UserScopedService` (`HostSessionUserService`), and `ensure_bound` answers that socket's path; an embedded host binds its own `<data dir>/run/<user>/host.sock` through `tddy_daemon_kernel::owner_socket::bind_owner_only` (`OwnerSocketKind::HOST_SESSION`). The supervisor hands a daemon only its `user.<os user>` sockets, so there is no inherited host-session socket to adopt |
 | (agent-tool socket) | not here: `LaunchSessions.agent_tool_sockets` is `tddy_daemon_kernel::agent_tool_sockets::AgentToolSockets`. `LaunchSessions::agent_tool_socket_of(os_user)` (`cli_agent_steps.rs`) resolves the session user's daemon socket (`<data dir>/run/<user>/daemon.sock`, or the one `tddy-supervisor` handed over) with `ensure_bound` **before anything is cut**, mapping a refusal to `FAILED_PRECONDITION`; every CLI start and resume (`cli_branch_starts.rs`, `opencode_cli_spawn.rs` via `CliSessionStart.agent_tool_socket`, `resumed_session_wiring`) passes the path down to the hooks, the notify pairs and the project-home main's `TDDY_REMOTE_DAEMON_SOCKET` (`project_home_launch.rs`). `hooks_report_over_the_agent_tool_socket(spec)` probes the spec's adapter alone |
-| `session_worktree_observer.rs` | the `SessionWorktreeObserver` port and `announce_worktree_ready` |
 
 ## Edges
 
