@@ -13,6 +13,7 @@
     "./container": "./src/container/index.tsx",
     "./ports": "./src/ports/index.ts",
     "./async": "./src/async/index.ts",
+    "./debug": "./src/debug/stateReaders.ts",
     "./testkit": "./src/testkit/index.tsx",
     "./package.json": "./package.json"
   },
