@@ -1,12 +1,16 @@
-# Changeset: App debug tools — gated session tools that reach the running dashboard
+# Changeset: App debug tools — n1 `windows`: eligibility, grants, attached windows, audit (#app-debug 1/5)
 
 **Date**: 2026-12-06
-**Status**: 🚧 In Progress (planning — streak pass 1; no code)
+**Status**: 🚧 In Progress (pass 2 — planning docs committed; surface + failing tests pending a build slot)
 **Type**: Feature
-**Complexity**: 5 — several crates and web packages, a new proto service, a security gate with
-concurrency (request/answer pump, deadlines, live revocation), and a design that crosses the browser,
-the daemon and the Tauri host. A whole-feature score of 5 is the warning the rubric names: the work
-is decomposed into five nodes below, and each node is scored on its own.
+**Complexity**: 5 — new crate plus a proto service, six-plus packages (daemon, tool engine, daemon RPC,
+three web packages), and the security gate every later node relies on. That 5 is the rubric's
+warning. Every gate condition except eval approval has to land together, because a half gate fails
+open, so this node cannot be split further without shipping a gate that does nothing.
+
+This changeset is also the **feature-level design of record** for the streak `#app-debug`. State A,
+the feature-wide State B, the decisions and the threat model live here and in this node's PRD. Each
+later node's changeset covers only its own slice and refers back to n1 by its PR (#1160).
 
 ## Initial Discovery
 
@@ -33,18 +37,21 @@ they have not been analysed. That is not the same as clean.
 
 ## Affected Packages
 
+Rows marked with a later node are listed so the feature's whole footprint is visible here; **n1 does not
+touch them**.
+
 | Package | Change |
 |---|---|
 | **new** `tddy-app-debug` (Rust library) | eligibility, gate, grant store, window registry, request/answer pump, audit, `AppDebugService` impl |
 | [`tddy-service`](../../../packages/tddy-service/) | `proto/app_debug.proto`; `daemon_config.proto` gains `app_debug_tools` |
 | [`tddy-daemon-kernel`](../../../packages/tddy-daemon-kernel/) | `DaemonConfig.app_debug_tools` (`enabled`, `project_urls` seeded) |
 | [`tddy-daemon`](../../../packages/tddy-daemon/) | wiring only; `daemon_settings.rs` / `daemon_config_service.rs` apply, redact, refuse and report eligibility; security headers on the served page (n3) |
-| [`tddy-coder`](../../../packages/tddy-coder/) | `web_server.rs`: `frame-ancestors 'none'` + `X-Frame-Options: DENY` on the served bundle (n3) |
+| [`tddy-coder`](../../../packages/tddy-coder/) — **n3** | `web_server.rs`: `frame-ancestors 'none'` + `X-Frame-Options: DENY` on the served bundle (n3) |
 | [`tddy-tool-engine`](../../../packages/tddy-tool-engine/) | `app_debug_tools` family module: defs, predicate, port-driven executor |
 | [`tddy-daemon-rpc`](../../../packages/tddy-daemon-rpc/) | offered-catalog widening and a `run_locally` arm that call into `tddy-app-debug` |
-| [`tddy-desktop`](../../../packages/tddy-desktop/) | native evaluation port (`eval_with_callback` on window `main`) handed to the hosted daemon (n5) |
+| [`tddy-desktop`](../../../packages/tddy-desktop/) — **n5** | native evaluation port (`eval_with_callback` on window `main`) handed to the hosted daemon (n5) |
 | [`tddy-client-web`](../../../packages/tddy-client-web/) | `src/appDebug/`: attach client, log capture ring buffer, mask control, state-reader registry, DOM query, eval runner |
-| [`tddy-react-commons`](../../../packages/tddy-react-commons/) | `registerDebugStateReader` (n4), consumed by stores that opt in |
+| [`tddy-react-commons`](../../../packages/tddy-react-commons/) — **n4** | `registerDebugStateReader` (n4), consumed by stores that opt in |
 | [`tddy-web`](../../../packages/tddy-web/) | mounts the debug agent; banner; eval approval modal |
 | [`tddy-workspace-web`](../../../packages/tddy-workspace-web/) | Settings **Debug tools** section |
 | [`tddy-session-web`](../../../packages/tddy-session-web/) | per-session **Debug tools** switch on drawer rows under an eligible project |
@@ -73,16 +80,77 @@ Every call is written ahead to a daemon-owned audit log, and every failure refus
 
 ## Scope
 
-- [ ] Eligibility by a Settings URL list (seeded, normalised, local projects only); the toggle renders
-      and is settable only when eligible, and is effectively off otherwise
-- [ ] Per-session operator grant, held in daemon memory only (no restart survives it), refusing agent tokens
-- [ ] Window attach over the existing transports, scoped to the session's OS user, target attested by
-      transport
-- [ ] `AppDebugListWindows`, `AppDebugReadLogs`, `AppDebugGetLogLevel`, `AppDebugSetLogLevel`,
-      `AppDebugReadState`, `AppDebugQueryDom`, `AppDebugEval`
-- [ ] Per-call eval approval in the target window; browser in-page; desktop through the native webview
-- [ ] Daemon-owned write-ahead audit and its Settings view
-- [ ] Threat-model mitigations T1–T14 as listed in the PRD
+The feature scope is in the PRD. **This node (n1)** delivers:
+
+- [ ] Eligibility by a Settings URL list (seeded, normalised, local projects only). The toggle
+      renders and is settable only when eligible, and is effectively off otherwise
+- [ ] Per-session operator grant, held in daemon memory only (no restart keeps it), refusing agent
+      tokens; the drawer switch
+- [ ] Window attach over the existing transports (HTTP and IPC), scoped to the session's OS user, with
+      the target attested by the transport; the in-window banner
+- [ ] `AppDebugListWindows` behind gate conditions 1–7
+- [ ] The daemon-owned write-ahead audit and its Settings view
+- [ ] Threat-model mitigations T1–T6, T12–T14 (T7–T11 land with the nodes that add those capabilities)
+
+## Responsibility
+
+n1 owns the **gate** and everything a later node calls through it:
+- `tddy-app-debug`'s `Eligibility`, `GrantStore`, `WindowRegistry`, `AppDebugGate::decide` (conditions
+  1–7) and `AuditLog`;
+- the `AppDebugService` RPCs `AttachWindow`, `SetSessionGrant`, `ListSessionGrants` and
+  `ListAuditEntries`, plus the `Availability` frame;
+- the `app_debug_tools` section of `DaemonSettings` / `GetConfigResponse`;
+- the `tddy-tool-engine::app_debug_tools` family module with `AppDebugListWindows`;
+- the offered-catalog hook and the `run_locally` arm;
+- on the web: the attach client, the banner, the Settings section and the drawer switch.
+
+## Boundaries
+
+n1 does **not**:
+- send a request to a window. Its only tool reads the daemon's own registry. The daemon→page request
+  path (`Request` frames, `AnswerRequest`, deadlines, queues) is n2's.
+- capture logs, set masks, read state, query the DOM or evaluate anything (n2, n4, n3, n5).
+- add the served page's frame headers (n3).
+- touch `tddy-desktop`. The desktop attaches over IPC with no desktop change.
+
+## Placement
+
+**Streak:** `#app-debug` — n1 of 5
+**Unit:** stack `windows` — position 1 of 5 (**n1** · n2 · n3 · n4 · n5)
+**Base:** `master`
+**Branch:** `plan/app-debug-tools`. It keeps its planning name: the operator made #1160 node n1, and
+renaming a PR's head branch closes the PR.
+**Why stacked:** every later node calls n1's gate and audit, and attaches through n1's window registry.
+
+## Dependencies
+
+None in the streak: n1 is the stack root.
+
+## Draft PR contract
+
+Commit 2 of this PR (pending the build slot) publishes:
+- `proto/app_debug.proto` with the n1 RPCs and the `Availability` frame;
+- the `daemon_config.proto` section;
+- `tddy-app-debug`'s public types with `TODO(windows)` bodies: `Eligibility`,
+  `AppDebugGate::decide`, `GrantStore`, `WindowRegistry`, `AuditLog`;
+- `app_debug_tools::{app_debug_tool_defs, is_app_debug_tool}`;
+- the failing acceptance tests listed below.
+
+## Green wave
+
+**Wave:** 1 of 4
+**Greenable independently:** yes. Its tests attach an in-memory window through its own service.
+**Concurrent with:** none (wave 1 has only n1).
+**Blocks:** n2 (`feature/app-debug/logs`), whose tests attach a window and pass n1's gate.
+
+The streak's dependency edges (behaviour needs marked `⇒`):
+
+    n1 ⇒ n2      n2 ⇒ n3      n2 ⇒ n4      n3 ⇒ n5
+
+- Stack `windows`: n1 · n2 · n3 · n4 · n5, waves 1 2 3 3 4.
+- Flattening cost: n5 sits above n4, which it does not need.
+- Ownership: n1 owns the gate, n2 the request path, n3 the approval phase, `AppDebugEval`'s schema and
+  the page's `runApproved`, n4 `registerDebugStateReader`, n5 the native-evaluator port only.
 
 ## Technical Changes
 
@@ -115,7 +183,10 @@ Every call is written ahead to a daemon-owned audit log, and every failure refus
 - **Audit:** per-session `tool-calls.jsonl`. It has no actor field, and a write failure is
   non-fatal.
 
-### State B (target)
+### State B (feature target)
+
+The whole feature's target, so each node's slice reads against one design. Pieces a later node owns
+are marked with that node; the rest is n1's.
 
 #### Settings and eligibility (daemon)
 
@@ -148,7 +219,7 @@ app_debug_tools:
 | `Eligibility` | the rule above, read per call from the live config and project registries |
 | `GrantStore` | **in memory only** (D8): `{session_id → {project_id, granted_by, granted_at}}`; nothing is written to disk, so a daemon restart revokes every grant; kept but inert while the toggle is off; dropped when its session is deleted or ends |
 | `WindowRegistry` | attached windows: `window_id` (daemon-minted), owner OS user + login, target (`browser` from HTTP, `desktop` from IPC), user agent, page path, capabilities, attached-at, the stream sender |
-| `RequestPump` | bounded per-window queue; per-request deadline (10 s, eval approval 60 s); one pending eval per window; per-session rate limit; answers matched by request id, single use |
+| `RequestPump` (**n2**) | bounded per-window queue; per-request deadline (10 s, eval approval 60 s); one pending eval per window; per-session rate limit; answers matched by request id, single use |
 | `AppDebugGate` | one `decide(caller, session_id, tool, window?) -> Result<Admitted, Refusal>` used by both the offered-catalog hook and dispatch, with conditions 1–8 of the PRD |
 | `AuditLog` | `<tddy data dir>/audit/app-debug.jsonl` (dir `0700`), its own writer (failures must be detectable — the `log` crate swallows them); write-ahead `requested` + outcome, refuse-on-failure; retention = the daemon's regular log retention (D9): rotated at startup to `app-debug.<ISO-8601>.jsonl`, keeping `log.rotation.max_rotated` (default 5) earlier files — reuse `tddy-log`'s rotation helper rather than a second policy |
 | `AppDebugServiceImpl` | the proto service below |
@@ -157,7 +228,7 @@ app_debug_tools:
 service AppDebugService {
   // A signed-in page attaches with a USER token; agent tokens refused. Stream frames: Availability, Request.
   rpc AttachWindow(AttachWindowRequest) returns (stream AppDebugFrame);
-  rpc AnswerRequest(AnswerRequestRequest) returns (AnswerRequestResponse);
+  rpc AnswerRequest(AnswerRequestRequest) returns (AnswerRequestResponse);   // n2
   rpc SetSessionGrant(SetSessionGrantRequest) returns (SetSessionGrantResponse);   // user token only
   rpc ListSessionGrants(ListSessionGrantsRequest) returns (ListSessionGrantsResponse);
   rpc ListAuditEntries(ListAuditEntriesRequest) returns (ListAuditEntriesResponse); // user token only
@@ -177,7 +248,7 @@ service AppDebugService {
 - `run_locally`: an `is_app_debug_tool` arm that calls `gate.decide` and then the port.
 - Peer-forwarded app-debug calls are refused before forwarding.
 
-#### Page agent (`tddy-client-web/src/appDebug/`)
+#### Page agent (`tddy-client-web/src/appDebug/`) — attach + banner n1; capture n2; eval runner n3; DOM / state n4
 
 - **Attach:** after sign-in, `AttachWindow` over the page's own daemon transport. A
   `failed_precondition` (not eligible, or off) ends the attempt until the next Settings save or reload.
@@ -187,7 +258,7 @@ service AppDebugService {
   - answer `Request` frames by capability.
 - **On off or detach:** stop capturing, clear the buffer, remove the banner.
 
-#### Desktop
+#### Desktop (**n5**)
 
 - `tddy-desktop` hands the hosted daemon an `AppDebugNativeEvaluator`, the same way it hands it the
   notification subscriber.
@@ -200,6 +271,8 @@ service AppDebugService {
 - The CSP, the capability file and the IPC command set are unchanged.
 
 ### Delta (per package)
+
+As for State B: rows owned by a later node are marked; everything else is n1's.
 
 #### tddy-service
 - **API**:
@@ -225,10 +298,10 @@ service AppDebugService {
 - **API**: the family module.
 - **Integration**: one offered-catalog hook and one `run_locally` arm.
 
-#### tddy-coder
+#### tddy-coder (**n3**)
 - **Implementation**: security headers on the served bundle (n3).
 
-#### tddy-desktop
+#### tddy-desktop (**n5**)
 - **Integration**: the native evaluator port (n5).
 
 #### Web packages
@@ -239,71 +312,12 @@ service AppDebugService {
   - debug agent (`tddy-client-web`);
   - state-reader registration (`tddy-react-commons`).
 
-## Decomposition — streak `#app-debug` (plan-streak pass 1)
-
-**This is pass 1's prediction.** Pass 2 cuts the branches and writes each node's own PRD, changeset
-and discovery companion. It is expected to revise some links.
-
-### Nodes
-
-| Label | Node (branch `feature/app-debug/<node>`) | Scope (vertical slice) | Owns | Complexity |
-|---|---|---|---|---|
-| **n1** | `windows` | Eligibility; Settings section (toggle + URL list, effective-off, refusal when ineligible); per-session grant + drawer switch; `AttachWindow` + banner; `AppDebugListWindows`; gate conditions 1–7; write-ahead audit + Settings audit view; agent-principal refusal on every setter | `tddy-app-debug` crate skeleton → `Eligibility`, `GrantStore`, `WindowRegistry`, `AppDebugGate`, `AuditLog`; `app_debug.proto` (`AttachWindow`, `SetSessionGrant`, `ListSessionGrants`, `ListAuditEntries`); `daemon_config.proto` section; `tddy-tool-engine::app_debug_tools` module with `AppDebugListWindows`; the offered-catalog hook + `run_locally` arm; web attach client, banner, Settings section, drawer switch | 5 — proto, 6+ packages, security gate |
-| **n2** | `logs` | The request/answer path (`Request` frames, `AnswerRequest`, deadlines, bounded queues, rate limit); page log capture + redaction; `AppDebugReadLogs`, `AppDebugGetLogLevel`, `AppDebugSetLogLevel` | `RequestPump`; `AnswerRequest` RPC; capture ring buffer; mask control | 4 — concurrency, proto, two packages |
-| **n3** | `eval-browser` | Approval modal (top-level only, Deny default, 60 s, one pending per window); in-page eval in a browser tab as an async function (settled value answered); the page agent's `runApproved(request_id, fn)` that n5 reuses; `AppDebugEval`; full-script audit; `frame-ancestors 'none'` + `X-Frame-Options: DENY` on the served page | approval protocol (an `approval` phase in the request), eval runner, served-page headers | 4 — security semantics across daemon + web |
-| **n4** | `inspect` | State-reader registry + `AppDebugReadState`; `AppDebugQueryDom` (read-only, capped, redacted) | `registerDebugStateReader`, the DOM query runner, two tool defs | 3 — mostly one web package plus two tool defs on n2's path |
-| **n5** | `eval-desktop` | Desktop eval: `eval_with_callback` starts the approved script inside n3's `runApproved`, so awaited results come back;  target-dependent routing of `AppDebugEval`; the desktop row of the capability matrix | `AppDebugNativeEvaluator` port + the `tddy-desktop` adapter | 3 — one adapter seam (Tauri) |
-
-### Dependencies (behaviour needs marked ⇒)
-
-```
-n1 ⇒ n2      n2 ⇒ n3      n2 ⇒ n4      n3 ⇒ n5
-```
-
-- **n1 ⇒ n2:** n2's tests attach a window and pass the gate.
-- **n2 ⇒ n3, n4:** both send `Request` frames and await answers through n2's pump.
-- **n3 ⇒ n5:** n5 reuses n3's approval phase, `AppDebugEval` tool and `runApproved` (the awaited-result path); only the execution site
-  differs.
-
-### Placement and green waves
-
-- **Units:** one stack, `stack windows`, with line n1 · n2 · n3 · n4 · n5. No node is standalone,
-  because every node needs n1's gate.
-- **Waves:** 1: n1 · 2: n2 · 3: n3, n4 · 4: n5.
-- **Order inside wave 3:** blockers lead. n3 has 1 transitive dependent (n5); n4 has none.
-- **Waves along the line:** 1 2 3 3 4. Non-decreasing ✓.
-- **Flattening cost:** the real graph branches at n2 (n3 and n4). On the line, n4 sits under n5,
-  which does not need it, so n5 cannot merge before n4. Accepted: n4 is the smallest node.
-  - The alternative was to take n4 out into a follow-up PR once n2 merges, as its own one-node stack.
-    That saves nothing while every node waits on n1/n2 anyway.
-
-### Ownership rules (duplicate-development guard)
-
-- **n1** owns every gate condition except the eval approval. Later nodes **must not** re-check
-  eligibility, grants or the principal; they call `AppDebugGate::decide`.
-- **n2** owns the only daemon→page request path. **n3, n4 and n5 must not** add another stream or
-  RPC to carry requests.
-- **n3** owns the approval phase, `AppDebugEval`'s schema and the page's `runApproved`. **n5** adds
-  an execution site only: it starts scripts inside `runApproved` and never answers results itself.
-- **n4** owns `registerDebugStateReader`. Stores opt in **in n4**, and only with non-secret slices.
-
-### Draft PR contract (what pass 2 publishes first per node)
-
-| Node | Commit 2 surface | Failing tests |
-|---|---|---|
-| n1 | `app_debug.proto` (n1 RPCs), `daemon_config.proto` section, `tddy-app-debug` public types (`Eligibility`, `AppDebugGate::decide`, `GrantStore`, `WindowRegistry`, `AuditLog`), `app_debug_tools::{app_debug_tool_defs, is_app_debug_tool}` | settings, gate, grant, routing, audit and web acceptance tests listed under n1 below |
-| n2 | `AnswerRequest`, `Request` frame variants, `RequestPump` API, the page `LogCapture` API | pump deadlines/limits; log tail + redaction; mask set/reset |
-| n3 | the approval phase in `Request`, the `AppDebugEval` schema, the page `EvalApproval` component props | approve/deny/timeout/framed; served-page headers |
-| n4 | `registerDebugStateReader`, `AppDebugReadState` / `AppDebugQueryDom` schemas | reader allow-list; DOM query shape + redaction |
-| n5 | `AppDebugNativeEvaluator` trait | desktop routing picks the native evaluator; a synchronous throw in the wrapper comes back as a value; an awaited result comes back settled |
-
 ## Implementation Milestones
 
-- [ ] n1: eligibility + Settings section + grants + attach + list windows + audit, gate conditions 1–7
-- [ ] n2: request/answer pump + logs + mask
-- [ ] n3: eval approval + browser eval + served-page frame headers
-- [ ] n4: state readers + DOM/CSS query
-- [ ] n5: desktop eval through the native webview
+- [ ] Eligibility + the Settings section (toggle, URL list, effective-off, agent refusal)
+- [ ] In-memory grants + the drawer switch
+- [ ] Window attach + banner + `AppDebugListWindows` through the gate (conditions 1–7)
+- [ ] Write-ahead audit + its Settings view
 
 ## Testing Plan
 
@@ -318,7 +332,6 @@ for the same `audit_id`. A gate test without the audit assertion is incomplete.
 
 ### Acceptance tests
 
-#### n1 `windows`
 - [ ] **Integration** `packages/tddy-daemon/tests/app_debug_settings_acceptance.rs`:
   - `the_debug_tools_cannot_be_enabled_when_no_project_matches_the_url_list`: `failed_precondition`, YAML bytes unchanged.
   - `a_stored_enabled_flag_reads_back_effectively_off_without_an_eligible_project`
@@ -357,53 +370,7 @@ for the same `audit_id`. A gate test without the audit assertion is incomplete.
   - the banner and capture start only on `Availability.on`;
   - detach clears the buffer.
 
-#### n2 `logs`
-- [ ] **Integration** `packages/tddy-app-debug/tests/request_pump.rs`:
-  - `an_unanswered_request_times_out_after_its_deadline_and_is_audited_timed_out`
-  - `a_window_queue_beyond_its_bound_refuses_new_requests`
-  - `an_answer_is_accepted_once_and_only_from_the_window_it_was_sent_to`
-- [ ] **Integration** `packages/tddy-daemon-rpc/tests/app_debug_logs_acceptance.rs`:
-  - `read_logs_returns_a_tddy_debug_line_logged_after_attach`
-  - `set_log_level_changes_the_windows_mask_and_rejects_non_tddy_namespaces`
-- [ ] **Unit** `packages/tddy-client-web/src/appDebug/logCapture.test.ts`:
-  - `a_daemon_token_in_a_console_line_is_redacted`
-  - `the_ring_buffer_keeps_the_newest_2000_lines_with_a_monotonic_cursor`
-  - `a_mask_set_by_a_tool_is_not_persisted_across_reload`
-
-#### n3 `eval-browser`
-- [ ] **Component** `packages/tddy-web/cypress/component/AppDebugEvalApproval.cy.tsx`:
-  - shows the script, the session and the warning;
-  - Deny is focused;
-  - Run runs it;
-  - Deny refuses it;
-  - 60 s refuses it (clock);
-  - a framed mount auto-denies;
-  - a second eval is refused while one waits.
-- [ ] **Integration** `packages/tddy-daemon-rpc/tests/app_debug_eval_acceptance.rs`:
-  - `an_eval_returns_only_after_the_window_approves_it`
-  - `an_eval_that_awaits_returns_its_settled_value_and_a_rejection_as_an_error`
-  - `a_denied_eval_is_refused_and_audited_with_the_full_script_and_its_hash`
-- [ ] **Integration** `packages/tddy-coder/tests/web_server_frame_headers.rs`:
-  - `the_served_dashboard_forbids_framing`
-
-#### n4 `inspect`
-- [ ] **Unit** `packages/tddy-client-web/src/appDebug/domQuery.test.ts`:
-  - `a_selector_query_returns_tag_classes_box_and_the_requested_computed_styles`
-  - `a_password_inputs_value_and_a_data_debug_redact_subtree_are_redacted`
-  - `results_are_capped_at_the_requested_limit_with_the_total_match_count`
-- [ ] **Unit** `packages/tddy-react-commons/src/debug/stateReaders.test.ts`:
-  - `only_registered_readers_are_listed_and_readable`
-  - `a_reader_result_over_the_cap_is_truncated_with_a_marker`
-- [ ] **Integration** `packages/tddy-daemon-rpc/tests/app_debug_inspect_acceptance.rs`:
-  - `query_dom_and_read_state_round_trip_through_an_attached_window`
-
-#### n5 `eval-desktop`
-- [ ] **Unit** `packages/tddy-desktop/src-tauri/src/app_debug_evaluator.rs`:
-  - `the_wrapper_returns_a_thrown_error_as_a_value`
-  - `a_desktop_target_routes_eval_to_the_native_evaluator`
-  - `run_approved_refuses_a_request_id_that_is_not_an_approved_pending_eval` (in `packages/tddy-client-web/src/appDebug/evalRunner.test.ts`, owned by n3, exercised by n5's wrapper)
-- [ ] **E2E (wdio)** `packages/tddy-desktop/e2e/appDebugEval.e2e.ts`:
-  - with the release CSP, an approved eval whose script `await`s returns its settled value.
+The acceptance tests of n2–n5 live in those nodes' own changesets.
 
 ### Test level decisions
 
@@ -483,9 +450,10 @@ meets it lands:
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` for items this change touches (Step 2b)
 - [x] Create/update PRD documentation
 - [x] Create changeset (this document) with the streak decomposition (pass 1)
+- [x] Pass 2 commit 1 — node documents, draft PR #1160, stack registered
 - [x] Operator decisions D1–D10 recorded (open decisions resolved 2026-12-06)
-- [ ] USER REVIEW — streak map
-- [ ] Pass 2 — per node: branch, own PRD/changeset/discovery, draft PR, surface + failing tests, `gh stack link`
+- [x] USER REVIEW — streak map (approved 2026-12-06)
+- [ ] Pass 2 commit 2 — API surface + failing tests (waits for the build slot)
 - [ ] Create failing acceptance tests
 - [ ] Run acceptance tests (verify they fail)
 - [ ] USER REVIEW — acceptance tests
