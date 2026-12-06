@@ -75,7 +75,7 @@ Every call is written ahead to a daemon-owned audit log, and every failure refus
 
 - [ ] Eligibility by a Settings URL list (seeded, normalised, local projects only); the toggle renders
       and is settable only when eligible, and is effectively off otherwise
-- [ ] Per-session operator grant, in a daemon-owned store, refusing agent tokens
+- [ ] Per-session operator grant, held in daemon memory only (no restart survives it), refusing agent tokens
 - [ ] Window attach over the existing transports, scoped to the session's OS user, target attested by
       transport
 - [ ] `AppDebugListWindows`, `AppDebugReadLogs`, `AppDebugGetLogLevel`, `AppDebugSetLogLevel`,
@@ -146,11 +146,11 @@ app_debug_tools:
 | Piece | Responsibility |
 |---|---|
 | `Eligibility` | the rule above, read per call from the live config and project registries |
-| `GrantStore` | `<tddy data dir>/app-debug/grants.json` (daemon-owned, `0600`, atomic writes): `{session_id → {project_id, granted_by, granted_at}}`; kept but inert while the toggle is off; dropped when its session is deleted |
+| `GrantStore` | **in memory only** (D8): `{session_id → {project_id, granted_by, granted_at}}`; nothing is written to disk, so a daemon restart revokes every grant; kept but inert while the toggle is off; dropped when its session is deleted or ends |
 | `WindowRegistry` | attached windows: `window_id` (daemon-minted), owner OS user + login, target (`browser` from HTTP, `desktop` from IPC), user agent, page path, capabilities, attached-at, the stream sender |
 | `RequestPump` | bounded per-window queue; per-request deadline (10 s, eval approval 60 s); one pending eval per window; per-session rate limit; answers matched by request id, single use |
 | `AppDebugGate` | one `decide(caller, session_id, tool, window?) -> Result<Admitted, Refusal>` used by both the offered-catalog hook and dispatch, with conditions 1–8 of the PRD |
-| `AuditLog` | `<tddy data dir>/audit/app-debug/YYYY-MM-DD.jsonl` (dir `0700`), write-ahead `requested` + outcome, 30-day retention, refuse-on-failure |
+| `AuditLog` | `<tddy data dir>/audit/app-debug.jsonl` (dir `0700`), its own writer (failures must be detectable — the `log` crate swallows them); write-ahead `requested` + outcome, refuse-on-failure; retention = the daemon's regular log retention (D9): rotated at startup to `app-debug.<ISO-8601>.jsonl`, keeping `log.rotation.max_rotated` (default 5) earlier files — reuse `tddy-log`'s rotation helper rather than a second policy |
 | `AppDebugServiceImpl` | the proto service below |
 
 ```proto
@@ -191,8 +191,12 @@ service AppDebugService {
 
 - `tddy-desktop` hands the hosted daemon an `AppDebugNativeEvaluator`, the same way it hands it the
   notification subscriber.
-- `evaluate(script) -> result JSON` runs `WebviewWindow::eval_with_callback` on window `main`. The
-  script is wrapped so that a thrown error comes back as a value.
+- `start(request_id, script)` runs `WebviewWindow::eval_with_callback` on window `main` with a wrapper
+  that hands the script, as an async function, to the page debug agent
+  (`appDebug.runApproved(request_id, fn)`). The agent accepts only a request id it holds as an
+  **approved, pending** eval, awaits the function, and answers the settled value (or the rejection)
+  through n2's `AnswerRequest`, exactly as the browser path does (D10). The callback reports only
+  whether the start succeeded; a synchronous throw in the wrapper comes back as a value.
 - The CSP, the capability file and the IPC command set are unchanged.
 
 ### Delta (per package)
@@ -246,9 +250,9 @@ and discovery companion. It is expected to revise some links.
 |---|---|---|---|---|
 | **n1** | `windows` | Eligibility; Settings section (toggle + URL list, effective-off, refusal when ineligible); per-session grant + drawer switch; `AttachWindow` + banner; `AppDebugListWindows`; gate conditions 1–7; write-ahead audit + Settings audit view; agent-principal refusal on every setter | `tddy-app-debug` crate skeleton → `Eligibility`, `GrantStore`, `WindowRegistry`, `AppDebugGate`, `AuditLog`; `app_debug.proto` (`AttachWindow`, `SetSessionGrant`, `ListSessionGrants`, `ListAuditEntries`); `daemon_config.proto` section; `tddy-tool-engine::app_debug_tools` module with `AppDebugListWindows`; the offered-catalog hook + `run_locally` arm; web attach client, banner, Settings section, drawer switch | 5 — proto, 6+ packages, security gate |
 | **n2** | `logs` | The request/answer path (`Request` frames, `AnswerRequest`, deadlines, bounded queues, rate limit); page log capture + redaction; `AppDebugReadLogs`, `AppDebugGetLogLevel`, `AppDebugSetLogLevel` | `RequestPump`; `AnswerRequest` RPC; capture ring buffer; mask control | 4 — concurrency, proto, two packages |
-| **n3** | `eval-browser` | Approval modal (top-level only, Deny default, 60 s, one pending per window); in-page eval in a browser tab; `AppDebugEval`; full-script audit; `frame-ancestors 'none'` + `X-Frame-Options: DENY` on the served page | approval protocol (an `approval` phase in the request), eval runner, served-page headers | 4 — security semantics across daemon + web |
+| **n3** | `eval-browser` | Approval modal (top-level only, Deny default, 60 s, one pending per window); in-page eval in a browser tab as an async function (settled value answered); the page agent's `runApproved(request_id, fn)` that n5 reuses; `AppDebugEval`; full-script audit; `frame-ancestors 'none'` + `X-Frame-Options: DENY` on the served page | approval protocol (an `approval` phase in the request), eval runner, served-page headers | 4 — security semantics across daemon + web |
 | **n4** | `inspect` | State-reader registry + `AppDebugReadState`; `AppDebugQueryDom` (read-only, capped, redacted) | `registerDebugStateReader`, the DOM query runner, two tool defs | 3 — mostly one web package plus two tool defs on n2's path |
-| **n5** | `eval-desktop` | Desktop eval through `eval_with_callback`; target-dependent routing of `AppDebugEval`; the desktop row of the capability matrix | `AppDebugNativeEvaluator` port + the `tddy-desktop` adapter | 3 — one adapter seam (Tauri) |
+| **n5** | `eval-desktop` | Desktop eval: `eval_with_callback` starts the approved script inside n3's `runApproved`, so awaited results come back;  target-dependent routing of `AppDebugEval`; the desktop row of the capability matrix | `AppDebugNativeEvaluator` port + the `tddy-desktop` adapter | 3 — one adapter seam (Tauri) |
 
 ### Dependencies (behaviour needs marked ⇒)
 
@@ -258,7 +262,7 @@ n1 ⇒ n2      n2 ⇒ n3      n2 ⇒ n4      n3 ⇒ n5
 
 - **n1 ⇒ n2:** n2's tests attach a window and pass the gate.
 - **n2 ⇒ n3, n4:** both send `Request` frames and await answers through n2's pump.
-- **n3 ⇒ n5:** n5 reuses n3's approval phase and `AppDebugEval` tool; only the execution site
+- **n3 ⇒ n5:** n5 reuses n3's approval phase, `AppDebugEval` tool and `runApproved` (the awaited-result path); only the execution site
   differs.
 
 ### Placement and green waves
@@ -279,7 +283,8 @@ n1 ⇒ n2      n2 ⇒ n3      n2 ⇒ n4      n3 ⇒ n5
   eligibility, grants or the principal; they call `AppDebugGate::decide`.
 - **n2** owns the only daemon→page request path. **n3, n4 and n5 must not** add another stream or
   RPC to carry requests.
-- **n3** owns the approval phase and `AppDebugEval`'s schema. **n5** adds an execution site only.
+- **n3** owns the approval phase, `AppDebugEval`'s schema and the page's `runApproved`. **n5** adds
+  an execution site only: it starts scripts inside `runApproved` and never answers results itself.
 - **n4** owns `registerDebugStateReader`. Stores opt in **in n4**, and only with non-secret slices.
 
 ### Draft PR contract (what pass 2 publishes first per node)
@@ -290,7 +295,7 @@ n1 ⇒ n2      n2 ⇒ n3      n2 ⇒ n4      n3 ⇒ n5
 | n2 | `AnswerRequest`, `Request` frame variants, `RequestPump` API, the page `LogCapture` API | pump deadlines/limits; log tail + redaction; mask set/reset |
 | n3 | the approval phase in `Request`, the `AppDebugEval` schema, the page `EvalApproval` component props | approve/deny/timeout/framed; served-page headers |
 | n4 | `registerDebugStateReader`, `AppDebugReadState` / `AppDebugQueryDom` schemas | reader allow-list; DOM query shape + redaction |
-| n5 | `AppDebugNativeEvaluator` trait | desktop routing picks the native evaluator; the wrapper returns thrown errors as values |
+| n5 | `AppDebugNativeEvaluator` trait | desktop routing picks the native evaluator; a synchronous throw in the wrapper comes back as a value; an awaited result comes back settled |
 
 ## Implementation Milestones
 
@@ -327,6 +332,7 @@ for the same `audit_id`. A gate test without the audit assertion is incomplete.
   - `an_eligible_projects_session_is_offered_no_app_debug_tool_until_the_operator_grants_it`
   - `revoking_the_grant_removes_the_tools_from_the_next_listing_and_refuses_the_next_call`
   - `a_session_yaml_claiming_an_eligible_project_without_a_grant_is_refused`
+  - `a_daemon_restart_leaves_no_session_granted`: grants are in memory only.
   - `an_agent_token_for_session_a_cannot_use_session_bs_grant`
   - `a_call_forwarded_by_a_peer_daemon_is_refused`
   - `turning_the_toggle_off_detaches_every_window_and_withdraws_the_tools`
@@ -338,6 +344,7 @@ for the same `audit_id`. A gate test without the audit assertion is incomplete.
   - `every_call_writes_a_requested_record_before_dispatch_and_an_outcome_after`
   - `an_unwritable_audit_directory_refuses_the_call`
   - `grants_revokes_and_toggle_changes_are_audited_with_their_actor`
+  - `the_audit_file_is_rotated_at_startup_keeping_the_logs_max_rotated_count`
 - [ ] **Component** `packages/tddy-workspace-web/cypress/component/DaemonSettingsDebugTools.cy.tsx`:
   - the section is absent when ineligible;
   - the toggle reveals the seeded list;
@@ -374,6 +381,7 @@ for the same `audit_id`. A gate test without the audit assertion is incomplete.
   - a second eval is refused while one waits.
 - [ ] **Integration** `packages/tddy-daemon-rpc/tests/app_debug_eval_acceptance.rs`:
   - `an_eval_returns_only_after_the_window_approves_it`
+  - `an_eval_that_awaits_returns_its_settled_value_and_a_rejection_as_an_error`
   - `a_denied_eval_is_refused_and_audited_with_the_full_script_and_its_hash`
 - [ ] **Integration** `packages/tddy-coder/tests/web_server_frame_headers.rs`:
   - `the_served_dashboard_forbids_framing`
@@ -393,8 +401,9 @@ for the same `audit_id`. A gate test without the audit assertion is incomplete.
 - [ ] **Unit** `packages/tddy-desktop/src-tauri/src/app_debug_evaluator.rs`:
   - `the_wrapper_returns_a_thrown_error_as_a_value`
   - `a_desktop_target_routes_eval_to_the_native_evaluator`
+  - `run_approved_refuses_a_request_id_that_is_not_an_approved_pending_eval` (in `packages/tddy-client-web/src/appDebug/evalRunner.test.ts`, owned by n3, exercised by n5's wrapper)
 - [ ] **E2E (wdio)** `packages/tddy-desktop/e2e/appDebugEval.e2e.ts`:
-  - with the release CSP, an approved eval returns its value.
+  - with the release CSP, an approved eval whose script `await`s returns its settled value.
 
 ### Test level decisions
 
@@ -413,29 +422,28 @@ for the same `audit_id`. A gate test without the audit assertion is incomplete.
 - **The project comes from the grant, not from `.session.yaml`.** The session file is writable by the
   session's OS user.
 - **The target is attested by the transport** (HTTP vs IPC), never self-reported.
-- **Grants persist in a daemon-owned file.** The alternative was in-memory grants, which are
-  fail-closed on restart but force the operator to re-grant after every daemon restart. Persisted
-  grants are inert while the toggle is off and die with their session.
+- **Grants are in memory only (D8, operator).** No restart survives them: fail-closed, and there is
+  no grant file for same-uid code to forge. The cost is re-granting after every daemon or desktop
+  restart.
 - **Desktop eval is native, not in-page.** Adding `unsafe-eval` to the release CSP would open eval
   to anything injected into the page. `eval_with_callback` stays under the daemon's control and the
-  approval step. Limitation: a script's top-level `await` is not awaited. The wrapper returns the
-  synchronous value or a pending-promise marker. Recorded as TODO 3.
+  approval step. Awaited results (D10, operator) come back because the native call only *starts* the
+  script inside the page agent, which answers the settled value over the shared answer path.
 - **The mask a tool sets is window-scoped and not persisted.** The agent's experiments do not outlive
   the page.
 - **The operator may also invoke the tools** from the Inspector Tools tab with a user token. This is
   allowed and audited as the operator. Eval still needs the click.
 - **Orchestrator and project-home sessions get no switch.** Their `--allowedTools` is fixed at spawn,
   and they are read-only by design.
+- **Audit retention follows the daemon's regular log retention (D9, operator)**: startup rotation and
+  `log.rotation.max_rotated`, no separate setting.
 - **The served page gains frame-blocking headers** (n3). They are needed for the approval modal (T8),
   and they also harden the dashboard generally.
 
 ## Open decisions (for the operator)
 
-1. **Grant persistence**: daemon-owned file (planned) or in-memory only (re-grant after every daemon
-   restart)?
-2. **Audit retention**: 30 days, fixed (planned), or a config key?
-3. **Async eval on desktop**: accept the synchronous-result limitation in n5 (planned), or let n5
-   also install a page-side completion hook so awaited results come back?
+None. Resolved 2026-12-06: grants in memory only (D8), audit on the daemon's regular log retention
+(D9), awaited eval results on both targets (D10).
 
 ## Technical Debt & Production Readiness
 
@@ -446,10 +454,9 @@ meets it lands:
    This feature checks the principal itself; every other RPC still treats an agent as the operator.
 2. **`UpdateProject` / `CreateProject` accept agent tokens and unverified `git_url`s**, which feeds
    threat T4. Neither should accept the agent principal.
-3. **Desktop eval returns synchronous results only** (n5).
-4. **Rust daemon/desktop log tail and runtime level** were deferred by decision D5. They need a
+3. **Rust daemon/desktop log tail and runtime level** were deferred by decision D5. They need a
    runtime setter in `tddy-log` and per-user filtering of a shared log.
-5. **Doc drift**: `project-concept.md` § Renaming says only the name is editable, but the code also
+4. **Doc drift**: `project-concept.md` § Renaming says only the name is editable, but the code also
    accepts `git_url` and `main_repo_path`.
 
 ## Refactoring Needed
@@ -476,7 +483,8 @@ meets it lands:
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` for items this change touches (Step 2b)
 - [x] Create/update PRD documentation
 - [x] Create changeset (this document) with the streak decomposition (pass 1)
-- [ ] USER REVIEW — streak map and open decisions
+- [x] Operator decisions D1–D10 recorded (open decisions resolved 2026-12-06)
+- [ ] USER REVIEW — streak map
 - [ ] Pass 2 — per node: branch, own PRD/changeset/discovery, draft PR, surface + failing tests, `gh stack link`
 - [ ] Create failing acceptance tests
 - [ ] Run acceptance tests (verify they fail)
