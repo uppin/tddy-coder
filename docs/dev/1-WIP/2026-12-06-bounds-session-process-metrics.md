@@ -462,11 +462,50 @@ the footprint by ≥ 200 MiB.
 
 ### From /validate-changes
 
+- **2026-12-06 (green, udoo):** No critical or warning findings. The diff contains only this PR's
+  files (22 paths, all claimed by the changeset). `Responsibility` fully delivered — no
+  `unimplemented!`/`TODO(...)` stub in the new surface (the one `TODO(restructure-engine)` in
+  `build_context.rs` is pre-existing and unrelated). Nothing from `Dependencies` implemented here
+  (none open). Boundaries respected: no cgroup reader, no cap/alert/watchdog, no
+  `ListMetricSeries`/`QueryMetric` change, no launch/reattach/signal change, no
+  `connection_service.rs` edit, no restructuring (`ProcessStats` unchanged but for the
+  `pub(crate)` visibility the guide allowed). The wiring mirrors `task_counts` line for line.
+  Build validation: `tddy-metrics`, `tddy-metrics-store`, `tddy-daemon-kernel` build and test
+  green locally; `tddy-session-lifecycle` `cargo check --tests` clean; `tddy-daemon` left to CI
+  (heavy for this shared host). File-length gate: `tddy-metrics/src/lib.rs` 716 → 717 (this PR's
+  `pub mod process_tree;` line) — already over budget, deferred to the #bounds sweep node
+  (operator 2026-12-05), recorded as a new measurement-history row on
+  `packages/tddy-metrics/docs/code-issues/oversized-file-lib.md`.
+
 ### From /validate-tests
+
+- **2026-12-06 (green, udoo):** No critical or warning findings. 25 tests analyzed across
+  `tddy-metrics/tests/{process_tree,process_footprint}.rs`, `tddy-metrics-store/tests/{session_process_metrics,sampler_acceptance}.rs`
+  and `tddy-session-lifecycle/tests/session_process_roots.rs`. Fluent-tests compliant: three-act
+  Given/When/Then structure in every test, intent-revealing names, one behaviour per test, named
+  helpers (`a_pane`, `a_held_child`, `a_reaped_pid`, `ProcessFamily`, `roots_by_session`), no
+  sleeps (processes are held on stdin pipes and reported by stdout lines the test blocks on), no
+  `#[ignore]`, no branching, serial-guarded where a shared manager is used. Loose assertions only
+  where the quantity is uncontrollable (resident/footprint > 0, CPU ≥ 0.1 s), each with a comment
+  saying why; everything structural is exact.
 
 ### From /validate-prod-ready
 
+- **2026-12-06 (green, udoo):** ✅ Ready. No mock/fake/stub code outside `#[cfg(test)]`, no
+  fallbacks, no environment-conditional production branches, no `println!`/`eprintln!`/`dbg!`, no
+  dead code, no new TODO/FIXME markers (the `TODO(restructure-engine)` in `build_context.rs` is
+  pre-existing, from the restructure engine, and not this PR's). Unsafe blocks (macOS libproc
+  calls) are minimal and commented.
+
 ### From /analyze-clean-code
+
+- **2026-12-06 (green, udoo):** No critical findings. New production code is small and flat:
+  `process_tree.rs` 380 lines (the 500-line budget applies per file; three `platform` modules are
+  its intended seam), `session_processes.rs` 139, `session_process_roots.rs` 141. The two longest
+  functions (`series_for` ~60 lines, `session_process_roots` ~65) are linear data assembly and
+  one branch per root source respectively — under the nesting and duplication thresholds; no
+  action. The only touched-file finding is the pre-existing `tddy-metrics/src/lib.rs` length
+  (recorded above and on its code-issue record, deferred to the #bounds sweep node).
 
 ## Validation Results
 
