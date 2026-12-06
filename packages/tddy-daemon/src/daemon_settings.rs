@@ -42,6 +42,8 @@ pub fn redacted_settings(config: &DaemonConfig) -> DaemonSettings {
             web_port: config.listen.web_port.map(u32::from),
             web_host: config.listen.web_host.clone(),
         }),
+        // TODO(windows): implement — the stored `app_debug_tools:` section (enabled, URL list).
+        app_debug_tools: None,
     }
 }
 
@@ -302,6 +304,7 @@ listen:
                     web_port: Some(self.web_port),
                     web_host: Some(self.web_host),
                 }),
+                app_debug_tools: None,
             }
         }
     }

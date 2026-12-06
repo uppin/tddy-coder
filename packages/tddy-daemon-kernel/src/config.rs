@@ -65,7 +65,8 @@ fn default_codex_oauth_loopback_proxy_eligible() -> bool {
 }
 
 pub use crate::config::sections::{
-    AppDebugToolsConfig, IndexDaemonConfig, ProjectHomeConfig, RelayConfig, CANONICAL_TDDY_CODER_REMOTES,
+    AppDebugToolsConfig, IndexDaemonConfig, ProjectHomeConfig, RelayConfig,
+    CANONICAL_TDDY_CODER_REMOTES,
 };
 
 #[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]

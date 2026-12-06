@@ -164,7 +164,11 @@ mod tests {
         // with a second one on the same remote
         let this_daemon = tempfile::tempdir().expect("this daemon's data dir");
         let a_peer = tempfile::tempdir().expect("a peer daemon's data dir");
-        a_registry_with_one_project(this_daemon.path(), "local", "git@github.com:uppin/tddy-coder.git");
+        a_registry_with_one_project(
+            this_daemon.path(),
+            "local",
+            "git@github.com:uppin/tddy-coder.git",
+        );
         a_registry_with_one_project(a_peer.path(), "peer", "git@github.com:uppin/tddy-coder.git");
         let source = RegistryProjectSource::new(
             Some(this_daemon.path().to_path_buf()),

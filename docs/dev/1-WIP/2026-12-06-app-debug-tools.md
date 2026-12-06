@@ -453,7 +453,7 @@ meets it lands:
 - [x] Pass 2 commit 1 — node documents, draft PR #1160, stack registered
 - [x] Operator decisions D1–D10 recorded (open decisions resolved 2026-12-06)
 - [x] USER REVIEW — streak map (approved 2026-12-06)
-- [ ] Pass 2 commit 2 — API surface + failing tests. 🚧 WIP commit pushed 2026-12-06: the surface checks clean; 9 `tddy-app-debug` acceptance tests are proven failing on `TODO(windows)`; 11 daemon/daemon-rpc tests are unverified (local `webrtc-sys` libwebrtc mismatch, operator fixing); 10 web tests are unverified (CI, by operator decision); `*_pb.ts` is not regenerated yet. Paused for #bounds.
+- [ ] Pass 2 commit 2 — API surface + failing tests. 🚧 Verified 2026-12-06, awaiting the 6e review: all 31 n1 acceptance tests compile or mount, and every one fails on the missing implementation. That is 10 in `tddy-app-debug`, 4 in `tddy-daemon`, 7 in `tddy-daemon-rpc` and 4 bun tests, each panicking or throwing on `TODO(windows)`, plus 6 Cypress tests failing because the stub components render nothing. The `*_pb.ts` files are regenerated, and `scripts/generated-code.sh check` passes. 6f unit tests are not written yet.
 - [ ] Create failing acceptance tests
 - [ ] Run acceptance tests (verify they fail)
 - [ ] USER REVIEW — acceptance tests

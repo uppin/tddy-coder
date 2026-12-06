@@ -185,6 +185,9 @@ impl DaemonConfigServiceTrait for DaemonConfigServiceImpl {
                 .as_ref()
                 .map(|path| path.to_string_lossy().to_string())
                 .unwrap_or_default(),
+            // TODO(windows): implement — report the section's eligibility and effective value
+            // from the attached app debug tools.
+            app_debug_tools: None,
         }))
     }
 

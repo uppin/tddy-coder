@@ -101,7 +101,8 @@ fn write_the_tddy_coder_project(projects_dir: &Path) {
 }
 
 fn seed_session(sessions_base: &Path, session_id: &str, project_id: &str) {
-    let session_dir = tddy_core::session_lifecycle::unified_session_dir_path(sessions_base, session_id);
+    let session_dir =
+        tddy_core::session_lifecycle::unified_session_dir_path(sessions_base, session_id);
     std::fs::create_dir_all(&session_dir).expect("session dir");
     let metadata = a_session_metadata()
         .with_session_id(session_id)
@@ -207,7 +208,10 @@ async fn an_eligible_projects_session_is_offered_no_app_debug_tool_until_the_ope
     // Given a session of the tddy-coder project, with the tools switched on in Settings
     let daemon = a_daemon_hosting_tddy_coder();
     assert!(
-        !daemon.offered_to(SESSION_A).await.contains(&LIST_WINDOWS.to_string()),
+        !daemon
+            .offered_to(SESSION_A)
+            .await
+            .contains(&LIST_WINDOWS.to_string()),
         "no session is offered the tools before the operator switches it on"
     );
 
@@ -215,8 +219,14 @@ async fn an_eligible_projects_session_is_offered_no_app_debug_tool_until_the_ope
     daemon.operator_sets_grant(SESSION_A, true).await;
 
     // Then its agent's next listing offers the tool, and only to that session
-    assert!(daemon.offered_to(SESSION_A).await.contains(&LIST_WINDOWS.to_string()));
-    assert!(!daemon.offered_to(SESSION_B).await.contains(&LIST_WINDOWS.to_string()));
+    assert!(daemon
+        .offered_to(SESSION_A)
+        .await
+        .contains(&LIST_WINDOWS.to_string()));
+    assert!(!daemon
+        .offered_to(SESSION_B)
+        .await
+        .contains(&LIST_WINDOWS.to_string()));
 }
 
 #[tokio::test]
@@ -233,7 +243,10 @@ async fn revoking_the_grant_removes_the_tools_from_the_next_listing_and_refuses_
     daemon.operator_sets_grant(SESSION_A, false).await;
 
     // Then the tool leaves the next listing, and the next call is refused and audited
-    assert!(!daemon.offered_to(SESSION_A).await.contains(&LIST_WINDOWS.to_string()));
+    assert!(!daemon
+        .offered_to(SESSION_A)
+        .await
+        .contains(&LIST_WINDOWS.to_string()));
     let refused = daemon
         .list_windows(&daemon.agent_token(SESSION_A), SESSION_A, "")
         .await
@@ -246,7 +259,11 @@ async fn a_session_yaml_claiming_an_eligible_project_without_a_grant_is_refused(
     // Given a session whose own `.session.yaml` names the tddy-coder project — something the
     // session's OS user can write — but which the operator never switched on
     let daemon = a_daemon_hosting_tddy_coder();
-    seed_session(&daemon.data_dir, "a-session-claiming-tddy-coder", TDDY_CODER_PROJECT);
+    seed_session(
+        &daemon.data_dir,
+        "a-session-claiming-tddy-coder",
+        TDDY_CODER_PROJECT,
+    );
 
     // When its agent calls the tool
     let refused = daemon
@@ -259,7 +276,11 @@ async fn a_session_yaml_claiming_an_eligible_project_without_a_grant_is_refused(
         .expect_err("a claim in the session's own file grants nothing");
 
     // Then the call is refused and audited
-    daemon.expect_audited_refusal(&refused, Code::PermissionDenied, "a-session-claiming-tddy-coder");
+    daemon.expect_audited_refusal(
+        &refused,
+        Code::PermissionDenied,
+        "a-session-claiming-tddy-coder",
+    );
 }
 
 #[tokio::test]
@@ -318,7 +339,11 @@ async fn turning_the_toggle_off_detaches_every_window_and_withdraws_the_tools() 
         .await
         .expect("the operator's tab attaches")
         .into_inner();
-    window.next().await.expect("the first availability frame");
+    window
+        .next()
+        .await
+        .expect("the first availability frame")
+        .expect("the first frame is not an error");
     daemon.operator_sets_grant(SESSION_A, true).await;
 
     // When the operator switches the tools off in Settings
@@ -347,8 +372,14 @@ async fn turning_the_toggle_off_detaches_every_window_and_withdraws_the_tools() 
         }
     })
     .await;
-    assert!(ended.is_ok(), "the attach stream must end when the tools go off");
-    assert!(!daemon.offered_to(SESSION_A).await.contains(&LIST_WINDOWS.to_string()));
+    assert!(
+        ended.is_ok(),
+        "the attach stream must end when the tools go off"
+    );
+    assert!(!daemon
+        .offered_to(SESSION_A)
+        .await
+        .contains(&LIST_WINDOWS.to_string()));
 }
 
 #[tokio::test]
@@ -356,7 +387,10 @@ async fn a_daemon_restart_leaves_no_session_granted() {
     // Given a session the operator switched on
     let before = a_daemon_hosting_tddy_coder();
     before.operator_sets_grant(SESSION_A, true).await;
-    assert!(before.offered_to(SESSION_A).await.contains(&LIST_WINDOWS.to_string()));
+    assert!(before
+        .offered_to(SESSION_A)
+        .await
+        .contains(&LIST_WINDOWS.to_string()));
 
     // When the daemon restarts: the same data directory, its tools built again from nothing
     let (host, credentials) = signing_test_host(before.data_dir.clone());
