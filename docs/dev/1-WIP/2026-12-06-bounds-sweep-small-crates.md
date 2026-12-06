@@ -1,7 +1,7 @@
 # Changeset: `#bounds` sweep (1 of 3): split the five small oversized files and `tddy-metrics/src/lib.rs`
 
 **Date**: 2026-12-06
-**Status**: 🚧 In Progress (plan approved in shape; contract review pending)
+**Status**: 🚧 In Progress (plan approved by the operator 2026-12-06; execution awaits the build slot)
 **Type**: Refactor
 **Complexity**: 2/5. Six files, each one or two seams, all engine `move_item`. Item 5 waits for #1168.
 
@@ -19,8 +19,8 @@ area**, each standalone off `master`. They run serially through the one build sl
 | PR | Branch | Items | Changeset |
 |---|---|---|---|
 | **#1172 (this)** | `feature/bounds/sweep` | 5 metrics, 6 coder, 7 log_follower, 8 tmux_reattach, 10 mount, 12 desktop lib | this file |
-| LiveKit | `feature/bounds/sweep-livekit` | 1 session_room, 2 peer discovery, 3 supervisor, 4 participant `run` | `2026-12-06-bounds-sweep-livekit.md` |
-| Daemon host | `feature/bounds/sweep-daemon-host` | engine `#[path]` fix, 9 project_home, 11 agent_tool_sockets, 13 connection_service, 14 `DaemonSessionHost::new` | `2026-12-06-bounds-sweep-daemon-host.md` |
+| #1173 | `feature/bounds/sweep-livekit` | 1 session_room, 2 peer discovery, 3 supervisor, 4 participant `run` | `2026-12-06-bounds-sweep-livekit.md` |
+| #1174 | `feature/bounds/sweep-daemon-host` | engine `#[path]` fix, 9 project_home, 11 agent_tool_sockets, 13 connection_service, 14 `DaemonSessionHost::new` | `2026-12-06-bounds-sweep-daemon-host.md` |
 
 **Execution order**: items 6, 7, 8, 10, 12 of this PR first, because they are cheap and prove the
 engine path. Then LiveKit, then daemon host. This PR's item 5 comes last, after #1168 merges.
@@ -106,7 +106,7 @@ Record the counts and the failing test **names**. Item 5 re-baselines `tddy-metr
 ## Decisions & Trade-offs
 
 - PR shape: three PRs by area (operator, 2026-12-06).
-- Behavioural tests: none planned. The contract is the baseline, green before and after, plus the
+- Behavioural tests: none beyond the baseline and gates (operator 2026-12-06: "No extra tests").
   gates. Pending the operator's confirmation in the plan review.
 
 ## Scope
