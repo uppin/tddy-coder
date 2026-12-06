@@ -67,16 +67,25 @@ linear: it neither consumes nor is consumed by n3.
 
 ## Draft PR contract
 
-Commit 2 (pending the build slot) publishes:
-- `registerDebugStateReader`;
-- the `AppDebugReadState` and `AppDebugQueryDom` schemas;
-- the `domQuery` signature;
-- the failing tests below.
+Published (commit 2, pass 2):
+- `app_debug.proto`: `WindowRequest.read_state = 7` (`ReadState { name }`, empty lists the readers),
+  `WindowRequest.query_dom = 8` (`QueryDom { selector, root, limit, styles }`); answers
+  `StateReaders`, `StateValue { name, json, truncated }`, `DomMatches { total, elements }` with
+  `DomElement { tag, id, classes, attributes, text, box, visible, styles }`; regenerated `*_pb.ts`.
+- `app_debug_tools`: `AppDebugReadState`, `AppDebugQueryDom`.
+- `tddy-react-commons/debug` (new export): `registerDebugStateReader`, `listDebugStateReaders`,
+  `readDebugState`, `DEBUG_STATE_CAP`, `DEBUG_STATE_TRUNCATION_MARKER`.
+- `tddy-client-web` `appDebug/domQuery.ts`: `queryDom(document, query)`, the limit/style/excerpt
+  constants and `REDACTED`.
+- The store opt-ins and the page's answering of `ReadState`/`QueryDom` are implementation (green).
+- 6 acceptance and 5 unit tests, listed below.
 
 ## Green wave
 
 **Wave:** 3 of 4
-**Greenable independently:** no. It needs n2's request path (⇒ n2).
+**Greenable independently:** partly. The DOM query and the reader registry exercise only n4's own
+code and can go green alone. `app_debug_inspect_acceptance.rs` runs end to end, so it fails in n1's
+`TODO(windows)` setup until n1 and n2 are green (behaviour need ⇒ n2 ⇒ n1).
 **Concurrent with:** n3 (`feature/app-debug/eval-browser`). It does not need n3, so it can be greened
 alongside it.
 **Blocks:** none. n5 sits above it only by linearisation.
@@ -136,6 +145,13 @@ alongside it.
 - [ ] **Integration** `packages/tddy-daemon-rpc/tests/app_debug_inspect_acceptance.rs`:
   - `query_dom_and_read_state_round_trip_through_an_attached_window`
 
+### Unit tests (6f)
+
+- `packages/tddy-client-web/src/appDebug/domQuery.test.ts`: a query inside the root selector only;
+  a long text is cut to the excerpt; an invalid selector throws `SyntaxError` and changes nothing.
+- `packages/tddy-react-commons/src/debug/stateReaders.test.ts`: unregistering removes a reader and a
+  second registration replaces the first; a throwing reader answers an error value.
+
 ## Decisions & Trade-offs
 
 Inherits D1–D10 from n1's PRD (#1160): D7 (CSS/DOM queries) in particular.
@@ -168,11 +184,11 @@ Inherits D1–D10 from n1's PRD (#1160): D7 (CSS/DOM queries) in particular.
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` for items this change touches (Step 2b)
 - [x] Create/update PRD documentation
 - [x] Create changeset (this document)
-- [ ] Pass 2 commit 2 — API surface + failing tests (waits for the build slot)
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
-- [ ] USER REVIEW — acceptance tests
-- [ ] TDD Red — write failing unit/integration tests
+- [x] Pass 2 commit 2 — contract published: surface + 6 acceptance + 5 unit tests, each failing on `TODO(inspect)` (the `tddy-daemon-rpc` acceptance test fails in n1's `TODO(windows)` setup until n1 is green)
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
+- [x] USER REVIEW — acceptance tests (pre-approved by the operator 2026-12-06)
+- [x] TDD Red — write failing unit/integration tests
 - [ ] TDD Green — implement with quality code
 - [ ] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete

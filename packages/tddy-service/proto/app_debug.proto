@@ -67,7 +67,27 @@ message WindowRequest {
     ApproveEval approve_eval = 5;
     // `#app-debug` n3: run the script the operator approved under `approval_request_id`.
     RunApprovedEval run_approved_eval = 6;
+    // `#app-debug` n4: list the registered state readers, or read one.
+    ReadState read_state = 7;
+    // `#app-debug` n4: a read-only CSS selector query.
+    QueryDom query_dom = 8;
   }
+}
+
+// Read a state reader the app registered (`#app-debug` n4); an empty `name` lists them.
+message ReadState {
+  string name = 1;
+}
+
+// A read-only CSS query (`#app-debug` n4). Nothing in the page is changed.
+message QueryDom {
+  string selector = 1;
+  // Query inside the first element this selector matches; empty means the whole document.
+  string root = 2;
+  // At most this many elements (1–50); 0 means the page's default.
+  uint32 limit = 3;
+  // Computed-style properties to report per element (at most 20).
+  repeated string styles = 4;
 }
 
 // The approval prompt's content (`#app-debug` n3). The page shows all of it, warns that the script
@@ -117,6 +137,12 @@ message AnswerRequestRequest {
     EvalApproval eval_approval = 6;
     // `#app-debug` n3.
     EvalResult eval_result = 7;
+    // `#app-debug` n4.
+    StateReaders state_readers = 8;
+    // `#app-debug` n4.
+    StateValue state_value = 9;
+    // `#app-debug` n4.
+    DomMatches dom_matches = 10;
     // The page could not answer; the reason is returned to the agent.
     string error = 15;
   }
@@ -135,6 +161,43 @@ message EvalResult {
     // The thrown or rejected error's message.
     string error = 2;
   }
+}
+
+message StateReaders {
+  repeated string names = 1;
+}
+
+message StateValue {
+  string name = 1;
+  string json = 2;
+  // True when the value was cut at the page's cap; `json` then ends with a truncation marker.
+  bool truncated = 3;
+}
+
+message DomMatches {
+  // Every element the selector matched, before the limit.
+  uint32 total = 1;
+  repeated DomElement elements = 2;
+}
+
+message DomElement {
+  string tag = 1;
+  string id = 2;
+  repeated string classes = 3;
+  // Attribute values truncated by the page; a password input's `value` is redacted.
+  map<string, string> attributes = 4;
+  // At most 200 characters; empty inside a `data-debug-redact` subtree.
+  string text = 5;
+  DomBox box = 6;
+  bool visible = 7;
+  map<string, string> styles = 8;
+}
+
+message DomBox {
+  double x = 1;
+  double y = 2;
+  double width = 3;
+  double height = 4;
 }
 
 message LogLines {
