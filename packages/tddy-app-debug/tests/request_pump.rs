@@ -116,7 +116,7 @@ async fn an_unanswered_request_times_out_after_its_deadline_and_is_audited_timed
 #[tokio::test]
 async fn a_window_queue_beyond_its_bound_refuses_new_requests() {
     // Given a window that may hold two unanswered requests, and already holds two
-    let (pump, window, _audit, _dir) = a_pump_with_one_window(PumpLimits {
+    let (pump, window, audit, _dir) = a_pump_with_one_window(PumpLimits {
         deadline: Duration::from_secs(30),
         max_pending_per_window: 2,
         max_requests_per_session_per_second: 100,
@@ -125,9 +125,13 @@ async fn a_window_queue_beyond_its_bound_refuses_new_requests() {
         let pump = Arc::clone(&pump);
         tokio::spawn(async move { pump.send(a_get_log_level(audit_id, WINDOW)).await });
     }
-    while window.request_ids().len() < 2 {
-        tokio::task::yield_now().await;
-    }
+    tokio::time::timeout(Duration::from_secs(1), async {
+        while window.request_ids().len() < 2 {
+            tokio::task::yield_now().await;
+        }
+    })
+    .await
+    .expect("the request never reached the window");
 
     // When a third is sent
     let refused = pump
@@ -135,7 +139,8 @@ async fn a_window_queue_beyond_its_bound_refuses_new_requests() {
         .await
         .expect_err("a full window queue must refuse");
 
-    // Then it is refused without reaching the window
+    // Then it is refused without reaching the window, and the refusal is audited under the
+    // call's audit id
     assert_eq!(
         refused.code,
         RefusalCode::FailedPrecondition,
@@ -144,6 +149,14 @@ async fn a_window_queue_beyond_its_bound_refuses_new_requests() {
     );
     assert_eq!(window.request_ids().len(), 2);
     assert_eq!(pump.pending(WINDOW), 2);
+    let audited = audit
+        .latest(1)
+        .expect("the audit trail is readable")
+        .remove(0);
+    assert_eq!(
+        (audited.audit_id.as_str(), audited.phase),
+        ("audit-3", AuditOutcome::Refused)
+    );
 }
 
 #[tokio::test]
@@ -154,9 +167,13 @@ async fn an_answer_is_accepted_once_and_only_from_the_window_it_was_sent_to() {
         let pump = Arc::clone(&pump);
         tokio::spawn(async move { pump.send(a_get_log_level("audit-1", WINDOW)).await })
     };
-    while window.request_ids().is_empty() {
-        tokio::task::yield_now().await;
-    }
+    tokio::time::timeout(Duration::from_secs(1), async {
+        while window.request_ids().is_empty() {
+            tokio::task::yield_now().await;
+        }
+    })
+    .await
+    .expect("the request never reached the window");
     let request_id = window.request_ids().remove(0);
 
     // When another window answers it, then its own window answers twice

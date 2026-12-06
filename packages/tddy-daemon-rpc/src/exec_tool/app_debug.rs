@@ -60,7 +60,12 @@ impl ExecToolRpcHandler {
             .await
             .map_err(Status::from)?;
         if req.tool_name == APP_DEBUG_SET_LOG_LEVEL {
-            if let Err(reason) = foreign_mask_reason(&req.args_json) {
+            // A missing or non-string mask is the same class of malformed call as a missing
+            // window_id, so it is refused here, before the port, as the RPC's own status.
+            let refused = a_mask_or_reset_reason(&req.args_json)
+                .and_then(|()| foreign_mask_reason(&req.args_json))
+                .err();
+            if let Some(reason) = refused {
                 if let Err(e) = tools
                     .gate()
                     .finish(&admitted, AuditOutcome::Refused, &reason)
@@ -257,14 +262,8 @@ fn the_window_request(
 ) -> Result<WindowRequest, String> {
     let body = match call.tool_name.as_str() {
         APP_DEBUG_READ_LOGS => Body::ReadLogs(ReadLogs {
-            cursor: args
-                .get("cursor")
-                .and_then(serde_json::Value::as_u64)
-                .unwrap_or(0),
-            limit: args
-                .get("limit")
-                .and_then(serde_json::Value::as_u64)
-                .unwrap_or(0) as u32,
+            cursor: an_optional_u64(args, "cursor")?.unwrap_or(0),
+            limit: an_optional_u64(args, "limit")?.unwrap_or(0) as u32,
         }),
         APP_DEBUG_GET_LOG_LEVEL => Body::GetLogLevel(GetLogLevel {}),
         APP_DEBUG_SET_LOG_LEVEL => Body::SetLogLevel(SetLogLevel {
@@ -287,9 +286,40 @@ fn the_window_request(
     })
 }
 
+/// An optional non-negative integer argument: `None` when the key is absent, and an error naming
+/// the field when it is present but not a non-negative integer — the tool schema types it as an
+/// integer, so the daemon enforces the type instead of coercing a wrong one to the default.
+fn an_optional_u64(args: &serde_json::Value, field: &str) -> Result<Option<u64>, String> {
+    match args.get(field) {
+        None => Ok(None),
+        Some(value) => value
+            .as_u64()
+            .map(Some)
+            .ok_or_else(|| format!("{field} must be a non-negative integer, not {value}")),
+    }
+}
+
 /// Whether a `SetLogLevel` call resets the mask to the configured one rather than setting one.
 fn resets_mask(args: &serde_json::Value) -> bool {
     args.get("reset").and_then(serde_json::Value::as_bool) == Some(true)
+}
+
+/// The reason a `SetLogLevel` call carries no mask the tool can set, or `Ok` when it resets or
+/// names one: `mask` must be a string — an empty one is allowed — unless the call resets with
+/// `reset: true`. Refused before the port, as the same class of malformed call as a missing
+/// `window_id`, so the caller sees the RPC's own `invalid_argument`.
+fn a_mask_or_reset_reason(args_json: &str) -> Result<(), String> {
+    let args: serde_json::Value = serde_json::from_str(args_json)
+        .map_err(|e| format!("the arguments are not JSON the tool can read: {e}"))?;
+    if resets_mask(&args) {
+        return Ok(());
+    }
+    args.get("mask")
+        .and_then(serde_json::Value::as_str)
+        .map(|_| ())
+        .ok_or_else(|| {
+            format!("tool {APP_DEBUG_SET_LOG_LEVEL} needs mask (a string) or reset: true")
+        })
 }
 
 /// The window a log tool's arguments name.

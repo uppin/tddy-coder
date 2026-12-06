@@ -188,23 +188,43 @@ Inherits the feature decisions D1–D10 from n1's PRD (#1160).
 
 ## Technical Debt & Production Readiness
 
+## Technical Debt & Production Readiness
+
+- The daemon bounds neither the size nor the shape of a page's `AnswerRequest` body — recorded as
+  [`docs/dev/todo/2026-12-06-app-debug-n2-page-answer-size-bound.md`](../../todo/2026-12-06-app-debug-n2-page-answer-size-bound.md).
+- Redaction is scoped to daemon token shapes (`v2.…`) and `Bearer …` values, as the PRD specifies;
+  other secret shapes pass through. Widening the scope is a separate decision, not this node's.
+
 ## Refactoring Needed
 
 ### From /ft-dev (acceptance test creation)
 ### From /red (TDD red phase)
 ### From /validate-changes
 ### From /validate-tests
+- 6 INFO findings recorded by the run, left as the approved tests wrote them: the `Recording` helper
+  in `pump.rs`'s test module could expose `request_ids()` like the acceptance file's; the rate test
+  spells out `PumpLimits` fields the sibling test collapses with `..PumpLimits::default()`; the
+  window/session fixtures `"w"`/`"s"` carry no meaning; `answerLogRequests.test.ts` builds proto
+  requests inline three times and narrows with an inline type guard; the mask-reload test lives in
+  `logCapture.test.ts` where the changeset's test list places it (plan and code agree; the file
+  subject disagrees).
 ### From /validate-prod-ready
+- The two warnings that code could fix were fixed in this PR (strict arg parsing; `limits()`
+  removed). The remaining warning is the answer-size bound above.
 ### From /analyze-clean-code
+- All function-extraction and file-split findings **deferred by operator instruction** — see
+  [`docs/dev/todo/2026-12-06-app-debug-n2-function-extractions-deferred.md`](../../todo/2026-12-06-app-debug-n2-function-extractions-deferred.md).
+  The oversized-file alert is the generated `tddy-rust-typescript-tests/gen/app_debug_pb.ts`
+  (423 → 720 lines), which `buf generate` owns and the drift gate rewrites; it is never split.
 
 ## Validation Results
 
 | Validation | Last Run | Status |
 |---|---|---|
 | /validate-changes | 2026-12-06 | ✅ Passed — stack gate clean (`origin/plan/app-debug-tools..HEAD` is this PR's 3 commits only), diff holds only this PR's files across tddy-app-debug, tddy-service, tddy-tool-engine, tddy-daemon-rpc (dispatch only, `stream_execute_tool` untouched), tddy-client-web, generated pb; no deletions, no leftover stubs, boundaries respected |
-| /validate-tests | Not yet run | Pending |
-| /validate-prod-ready | Not yet run | Pending |
-| /analyze-clean-code | Not yet run | Pending |
+| /validate-tests | 2026-12-06 | ✅ Passed with fixes applied — 24 tests analysed, 0 critical; 2 warnings fixed in this PR (the five unbounded `yield_now` poll loops in the pump tests are now bounded by a 1 s `tokio::time::timeout`, and the three non-timeout refusal tests now assert their audit record per the Testing Plan); 6 INFO items cosmetic, left as the approved tests wrote them |
+| /validate-prod-ready | 2026-12-06 | ✅ Ready (0 blockers, warnings resolved or recorded) — no mock code, no debug output, no TODO/FIXME markers; the silent arg coercions in the daemon dispatch are now strict (`invalid_argument`), the unused `RequestPump::limits()` is removed; the page-answer size bound is recorded debt (see `docs/dev/todo/2026-12-06-app-debug-n2-page-answer-size-bound.md`) |
+| /analyze-clean-code | 2026-12-06 | ⚠️ F — 4 must-refactor function extractions introduced here and 2 pre-existing ones **deferred by operator instruction** (no restructuring in this run): `docs/dev/todo/2026-12-06-app-debug-n2-function-extractions-deferred.md`; `pump.rs` sits at ~430 production lines (under the 500 budget); the only file over budget in the diff is the **generated** `tddy-rust-typescript-tests/gen/app_debug_pb.ts` (423 → 720), which the drift gate regenerates and which is never split |
 
 ## TODO
 

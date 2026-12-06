@@ -106,11 +106,6 @@ impl RequestPump {
         }
     }
 
-    #[must_use]
-    pub fn limits(&self) -> PumpLimits {
-        self.limits
-    }
-
     /// Route `window_id`'s requests to `sink` until [`RequestPump::close`].
     pub fn open(&self, window_id: &str, sink: Arc<dyn FrameSink>) {
         self.lock().windows.insert(
@@ -460,13 +455,12 @@ mod tests {
         }
     }
 
-    fn a_pump(limits: PumpLimits) -> (Arc<RequestPump>, tempfile::TempDir) {
+    fn a_pump(limits: PumpLimits) -> (Arc<RequestPump>, AuditLog, tempfile::TempDir) {
         let dir = tempfile::tempdir().expect("audit dir");
+        let audit = AuditLog::at(dir.path().to_path_buf());
         (
-            Arc::new(RequestPump::new(
-                limits,
-                AuditLog::at(dir.path().to_path_buf()),
-            )),
+            Arc::new(RequestPump::new(limits, audit.clone())),
+            audit,
             dir,
         )
     }
@@ -486,7 +480,7 @@ mod tests {
     #[tokio::test]
     async fn a_request_to_a_window_that_is_not_open_is_refused_as_not_found() {
         // Given a pump with no window open
-        let (pump, _dir) = a_pump(PumpLimits::default());
+        let (pump, audit, _dir) = a_pump(PumpLimits::default());
 
         // When a request is sent
         let refused = pump
@@ -494,14 +488,22 @@ mod tests {
             .await
             .expect_err("no such window");
 
-        // Then it is refused as not found
+        // Then it is refused as not found, and the refusal is audited under the call's audit id
         assert_eq!(refused.code, RefusalCode::NotFound);
+        let audited = audit
+            .latest(1)
+            .expect("the audit trail is readable")
+            .remove(0);
+        assert_eq!(
+            (audited.audit_id.as_str(), audited.phase),
+            ("audit-window-gone-s", AuditOutcome::Refused)
+        );
     }
 
     #[tokio::test]
     async fn closing_a_window_fails_its_pending_requests_at_once() {
         // Given a request waiting on an open window
-        let (pump, _dir) = a_pump(PumpLimits {
+        let (pump, _audit, _dir) = a_pump(PumpLimits {
             deadline: Duration::from_secs(30),
             ..PumpLimits::default()
         });
@@ -511,9 +513,13 @@ mod tests {
             let pump = Arc::clone(&pump);
             tokio::spawn(async move { pump.send(to("w", "s")).await })
         };
-        while window.requests() == 0 {
-            tokio::task::yield_now().await;
-        }
+        tokio::time::timeout(Duration::from_secs(1), async {
+            while window.requests() == 0 {
+                tokio::task::yield_now().await;
+            }
+        })
+        .await
+        .expect("the request never reached the window");
 
         // When the window closes
         pump.close("w");
@@ -533,7 +539,7 @@ mod tests {
     #[tokio::test]
     async fn a_session_over_its_rate_is_refused_without_reaching_the_window() {
         // Given a pump allowing one request per session per second, and one already sent
-        let (pump, _dir) = a_pump(PumpLimits {
+        let (pump, audit, _dir) = a_pump(PumpLimits {
             deadline: Duration::from_secs(30),
             max_pending_per_window: 16,
             max_requests_per_session_per_second: 1,
@@ -544,9 +550,13 @@ mod tests {
             let pump = Arc::clone(&pump);
             tokio::spawn(async move { pump.send(to("w", "s")).await });
         }
-        while window.requests() == 0 {
-            tokio::task::yield_now().await;
-        }
+        tokio::time::timeout(Duration::from_secs(1), async {
+            while window.requests() == 0 {
+                tokio::task::yield_now().await;
+            }
+        })
+        .await
+        .expect("the request never reached the window");
 
         // When the same session sends again within the second
         let refused = pump.send(to("w", "s")).await.expect_err("over its rate");
@@ -554,12 +564,20 @@ mod tests {
         // Then it is refused and the window received only the first
         assert_eq!(refused.code, RefusalCode::FailedPrecondition);
         assert_eq!(window.requests(), 1);
+        let audited = audit
+            .latest(1)
+            .expect("the audit trail is readable")
+            .remove(0);
+        assert_eq!(
+            (audited.audit_id.as_str(), audited.phase),
+            ("audit-w-s", AuditOutcome::Refused)
+        );
     }
 
     #[tokio::test]
     async fn every_request_gets_its_own_minted_request_id() {
         // Given an open window
-        let (pump, _dir) = a_pump(PumpLimits::default());
+        let (pump, _audit, _dir) = a_pump(PumpLimits::default());
         let window = Arc::new(Recording::default());
         pump.open("w", window.clone());
 
@@ -568,9 +586,13 @@ mod tests {
             let pump = Arc::clone(&pump);
             tokio::spawn(async move { pump.send(to("w", session)).await });
         }
-        while window.requests() < 2 {
-            tokio::task::yield_now().await;
-        }
+        tokio::time::timeout(Duration::from_secs(1), async {
+            while window.requests() < 2 {
+                tokio::task::yield_now().await;
+            }
+        })
+        .await
+        .expect("the request never reached the window");
 
         // Then each carries a distinct, non-empty request id
         let ids: Vec<String> = window
