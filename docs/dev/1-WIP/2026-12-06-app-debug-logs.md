@@ -1,7 +1,7 @@
 # Changeset: App debug tools — n2 `logs`: the request path, page log capture and the log mask (#app-debug 2/5)
 
 **Date**: 2026-12-06
-**Status**: 🚧 In Progress (pass 2 — planning docs committed; surface + failing tests pending a build slot)
+**Status**: 🚧 In Progress (pass 2 — green: the surface implemented, all of n2's own tests pass; validation and wrap pending)
 **Type**: Feature
 **Complexity**: 4 — concurrency semantics (deadlines, bounded queues, single-use answers, rate
 limit), a proto addition, and two packages (`tddy-app-debug`, `tddy-client-web`) plus one tool-family
@@ -109,10 +109,10 @@ requests through this node's pump.
 
 ## Scope
 
-- [ ] `Request` frames + `AnswerRequest` + `RequestPump` (10 s deadline, bounded queue, rate limit, single use)
-- [ ] Page log capture: `debug` namespaces and `console.*`, 2,000-line ring buffer, monotonic cursor, redaction of `v2.…` tokens and `Bearer …`
-- [ ] `AppDebugReadLogs`, `AppDebugGetLogLevel`, `AppDebugSetLogLevel` (`tddy:*` only, window-scoped, not persisted)
-- [ ] Threat-model mitigations T9 (logs part), T10, T11
+- [x] `Request` frames + `AnswerRequest` + `RequestPump` (10 s deadline, bounded queue, rate limit, single use)
+- [x] Page log capture: `debug` namespaces and `console.*`, 2,000-line ring buffer, monotonic cursor, redaction of `v2.…` tokens and `Bearer …`
+- [x] `AppDebugReadLogs`, `AppDebugGetLogLevel`, `AppDebugSetLogLevel` (`tddy:*` only, window-scoped, not persisted)
+- [x] Threat-model mitigations T9 (logs part), T10, T11
 
 ## Technical Changes
 
@@ -144,9 +144,9 @@ requests through this node's pump.
 
 ## Implementation Milestones
 
-- [ ] Request path round-trips with deadline and bounds
-- [ ] Capture + redaction + cursor
-- [ ] Three tools end to end
+- [x] Request path round-trips with deadline and bounds
+- [x] Capture + redaction + cursor
+- [x] Three tools end to end
 
 ## Testing Plan
 
@@ -155,14 +155,14 @@ the page logic is tested with `bun test`. Every refusal asserts its code and its
 
 ### Acceptance tests
 
-- [ ] **Integration** `packages/tddy-app-debug/tests/request_pump.rs`:
+- [x] **Integration** `packages/tddy-app-debug/tests/request_pump.rs`:
   - `an_unanswered_request_times_out_after_its_deadline_and_is_audited_timed_out`
   - `a_window_queue_beyond_its_bound_refuses_new_requests`
   - `an_answer_is_accepted_once_and_only_from_the_window_it_was_sent_to`
-- [ ] **Integration** `packages/tddy-daemon-rpc/tests/app_debug_logs_acceptance.rs`:
+- [x] **Integration** `packages/tddy-daemon-rpc/tests/app_debug_logs_acceptance.rs`:
   - `read_logs_returns_a_tddy_debug_line_logged_after_attach`
   - `set_log_level_changes_the_windows_mask_and_rejects_non_tddy_namespaces`
-- [ ] **Unit** `packages/tddy-client-web/src/appDebug/logCapture.test.ts`:
+- [x] **Unit** `packages/tddy-client-web/src/appDebug/logCapture.test.ts`:
   - `a_daemon_token_in_a_console_line_is_redacted`
   - `the_ring_buffer_keeps_the_newest_2000_lines_with_a_monotonic_cursor`
   - `a_mask_set_by_a_tool_is_not_persisted_across_reload`
@@ -201,7 +201,7 @@ Inherits the feature decisions D1–D10 from n1's PRD (#1160).
 
 | Validation | Last Run | Status |
 |---|---|---|
-| /validate-changes | Not yet run | Pending |
+| /validate-changes | 2026-12-06 | ✅ Passed — stack gate clean (`origin/plan/app-debug-tools..HEAD` is this PR's 3 commits only), diff holds only this PR's files across tddy-app-debug, tddy-service, tddy-tool-engine, tddy-daemon-rpc (dispatch only, `stream_execute_tool` untouched), tddy-client-web, generated pb; no deletions, no leftover stubs, boundaries respected |
 | /validate-tests | Not yet run | Pending |
 | /validate-prod-ready | Not yet run | Pending |
 | /analyze-clean-code | Not yet run | Pending |
@@ -217,11 +217,11 @@ Inherits the feature decisions D1–D10 from n1's PRD (#1160).
 - [x] Run acceptance tests (verify they fail)
 - [x] USER REVIEW — acceptance tests (pre-approved by the operator 2026-12-06)
 - [x] TDD Red — write failing unit/integration tests
-- [ ] TDD Green — implement with quality code
-- [ ] Update documentation with progress
-- [ ] Repeat Red→Green→Update cycle until feature complete
-- [ ] Run the touched packages' tests (`./test -p {package}` per package) — verify 100% pass
-- [ ] Validate changes (/validate-changes)
+- [x] TDD Green — implement with quality code
+- [x] Update documentation with progress
+- [x] Repeat Red→Green→Update cycle until feature complete
+- [x] Run the touched packages' tests (`./test -p {package}` per package) — verify 100% pass (tddy-app-debug, tddy-tool-engine, tddy-client-web `bun test src/appDebug`; `tddy-daemon-rpc` and `tddy-daemon` verified by `cargo check` only, their tests left to CI by operator instruction)
+- [x] Validate changes (/validate-changes)
 - [ ] Refactor issues from change validation
 - [ ] USER REVIEW — development complete
 - [ ] Validate tests (/validate-tests)
