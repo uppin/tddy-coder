@@ -212,4 +212,53 @@ mod tests {
         assert_eq!(eligible, vec!["live".to_string()]);
         assert!(!eligibility.is_eligible(&the_canonical_list(), "deleted"));
     }
+
+    #[test]
+    fn a_string_naming_no_host_and_path_normalises_to_nothing() {
+        // Given strings that name no remote
+        // When each is normalised
+        // Then none becomes a list entry
+        assert_eq!(
+            ["", "not a url", "https://", "github.com"].map(normalise_git_url),
+            [None, None, None, None]
+        );
+    }
+
+    #[test]
+    fn an_ssh_url_with_a_port_keeps_only_host_and_path() {
+        // Given an ssh:// remote naming its port
+        // When it is normalised
+        // Then the port is dropped like the scheme and user
+        assert_eq!(
+            normalise_git_url("ssh://git@github.com:22/uppin/tddy-coder.git"),
+            Some("github.com/uppin/tddy-coder".to_string())
+        );
+    }
+
+    #[test]
+    fn the_host_is_lower_cased_and_the_path_keeps_its_case() {
+        // Given a remote with an upper-case host and a mixed-case path
+        // When it is normalised
+        // Then only the host is lowered
+        assert_eq!(
+            normalise_git_url("https://GitHub.COM/Uppin/Tddy-Coder/"),
+            Some("github.com/Uppin/Tddy-Coder".to_string())
+        );
+    }
+
+    #[test]
+    fn a_project_on_a_remote_outside_the_list_is_not_eligible() {
+        // Given a project on an unrelated remote
+        let eligibility = Eligibility::new(Arc::new(Projects(vec![a_project(
+            "other",
+            "git@github.com:someone/elsewhere.git",
+        )])));
+
+        // When it is checked against the canonical list
+        // Then it does not count
+        assert!(eligibility
+            .eligible_projects(&the_canonical_list())
+            .is_empty());
+        assert!(!eligibility.is_eligible(&the_canonical_list(), "other"));
+    }
 }

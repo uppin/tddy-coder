@@ -122,3 +122,73 @@ impl WindowRegistry {
         unimplemented!("TODO(windows): implement WindowRegistry::detach_all")
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::caller::Principal;
+    use tokio_stream::StreamExt;
+
+    fn the_operator() -> Caller {
+        Caller {
+            login: "operator".to_string(),
+            os_user: "testdev".to_string(),
+            principal: Principal::User,
+        }
+    }
+
+    #[test]
+    fn only_http_and_the_in_process_bridge_attest_a_target() {
+        // Given every transport a request can arrive on
+        // When each is asked which target it attests
+        // Then HTTP is a browser tab, the bridge is the desktop, and nothing else is a window
+        assert_eq!(
+            [
+                RequestTransport::Http,
+                RequestTransport::InProcess,
+                RequestTransport::LiveKit,
+                RequestTransport::UnixSocket,
+                RequestTransport::Pipe,
+            ]
+            .map(Target::attested_by),
+            [
+                Some(Target::Browser),
+                Some(Target::Desktop),
+                None,
+                None,
+                None
+            ]
+        );
+    }
+
+    #[tokio::test]
+    async fn detaching_all_windows_ends_every_attach_stream_and_empties_the_listing() {
+        // Given two windows of the operator attached
+        let registry = WindowRegistry::new();
+        let (_, mut first) = registry
+            .attach(
+                &the_operator(),
+                RequestTransport::Http,
+                PageDescription::default(),
+                true,
+            )
+            .expect("a browser tab attaches");
+        let (_, mut second) = registry
+            .attach(
+                &the_operator(),
+                RequestTransport::InProcess,
+                PageDescription::default(),
+                true,
+            )
+            .expect("the desktop webview attaches");
+        let _ = (first.next().await, second.next().await);
+
+        // When the tools go effectively off
+        registry.detach_all();
+
+        // Then both streams end and no window is listed
+        assert!(first.next().await.is_none());
+        assert!(second.next().await.is_none());
+        assert!(registry.windows_of("testdev").is_empty());
+    }
+}

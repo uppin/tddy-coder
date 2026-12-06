@@ -102,7 +102,15 @@ n1 owns the **gate** and everything a later node calls through it:
 - the `app_debug_tools` section of `DaemonSettings` / `GetConfigResponse`;
 - the `tddy-tool-engine::app_debug_tools` family module with `AppDebugListWindows`;
 - the offered-catalog hook and the `run_locally` arm;
-- on the web: the attach client, the banner, the Settings section and the drawer switch.
+- on the web: the attach client, the banner, the Settings section and the drawer switch;
+- the `SessionSource` port (found in pass 2): a grant reads the session's project and orchestrator flag
+  **once, at grant time**, from the operator's action; the gate later reads the project from the grant;
+- `CallerResolver` / `TokenCallerResolver`: reads the token's signed principal itself, because the
+  per-RPC resolver ignores it.
+
+`tddy-app-debug` depends only on workspace crates: `tddy-service`, `tddy-rpc`, `tddy-daemon-kernel`,
+`tddy-daemon-auth`, `tddy-github`, `tddy-projects`, `tddy-core` (plus `sha2`, `tokio-stream` and
+`async-trait`, already in the tree). `tddy-daemon` and `tddy-daemon-rpc` depend on it; there is no cycle.
 
 ## Boundaries
 
@@ -128,13 +136,18 @@ None in the streak: n1 is the stack root.
 
 ## Draft PR contract
 
-Commit 2 of this PR (pending the build slot) publishes:
-- `proto/app_debug.proto` with the n1 RPCs and the `Availability` frame;
-- the `daemon_config.proto` section;
-- `tddy-app-debug`'s public types with `TODO(windows)` bodies: `Eligibility`,
-  `AppDebugGate::decide`, `GrantStore`, `WindowRegistry`, `AuditLog`;
-- `app_debug_tools::{app_debug_tool_defs, is_app_debug_tool}`;
-- the failing acceptance tests listed below.
+Published (commit 2, pass 2):
+- `proto/app_debug.proto` with the n1 RPCs and the `Availability` frame; regenerated `*_pb.ts`;
+- the `daemon_config.proto` section (`DaemonSettings.app_debug_tools`, `GetConfigResponse.app_debug_tools`);
+- `tddy-app-debug`'s public types with `TODO(windows)` bodies: `AppDebug` + `AppDebugParts`,
+  `Eligibility`/`normalise_git_url`/`ProjectSource`, `SessionSource`, `CallerResolver`, `GrantStore`,
+  `WindowRegistry`/`Target::attested_by`, `AppDebugGate::{offers, decide, finish, windows_for}`,
+  `AuditLog`, `Refusal`, `AppDebugServiceImpl`;
+- `app_debug_tools::{app_debug_tool_defs, is_app_debug_tool, AppDebugPort, execute_app_debug_tool}`;
+- seams: `ExecToolRpcHandler::attach_app_debug`, `RpcHandlers::attach_app_debug`,
+  `DaemonConfigServiceImpl::with_app_debug`;
+- web signatures: `attachThisWindow`, `SessionDebugToolsSwitch`, the Settings section's test ids;
+- 31 approved acceptance tests and 24 unit tests, every one failing on `TODO(windows)`.
 
 ## Green wave
 
@@ -453,11 +466,11 @@ meets it lands:
 - [x] Pass 2 commit 1 — node documents, draft PR #1160, stack registered
 - [x] Operator decisions D1–D10 recorded (open decisions resolved 2026-12-06)
 - [x] USER REVIEW — streak map (approved 2026-12-06)
-- [ ] Pass 2 commit 2 — API surface + failing tests. 🚧 Verified 2026-12-06, awaiting the 6e review: all 31 n1 acceptance tests compile or mount, and every one fails on the missing implementation. That is 10 in `tddy-app-debug`, 4 in `tddy-daemon`, 7 in `tddy-daemon-rpc` and 4 bun tests, each panicking or throwing on `TODO(windows)`, plus 6 Cypress tests failing because the stub components render nothing. The `*_pb.ts` files are regenerated, and `scripts/generated-code.sh check` passes. 6f unit tests are not written yet.
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
-- [ ] USER REVIEW — acceptance tests
-- [ ] TDD Red — write failing unit/integration tests
+- [x] Pass 2 commit 2 — contract published: surface + 31 acceptance tests + 24 unit tests, all failing on `TODO(windows)`; `*_pb.ts` regenerated, `scripts/generated-code.sh check` clean
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
+- [x] USER REVIEW — acceptance tests (31 tests approved 2026-12-06, f417d50b5)
+- [x] TDD Red — write failing unit/integration tests
 - [ ] TDD Green — implement with quality code
 - [ ] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete

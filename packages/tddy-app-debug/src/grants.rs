@@ -57,3 +57,62 @@ impl GrantStore {
         unimplemented!("TODO(windows): implement GrantStore::list")
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn a_grant_of(session_id: &str, project_id: &str) -> Grant {
+        Grant {
+            session_id: session_id.to_string(),
+            project_id: project_id.to_string(),
+            granted_by: "operator".to_string(),
+            granted_at_unix_ms: 1,
+        }
+    }
+
+    #[test]
+    fn a_grant_is_read_back_and_listed_until_it_is_revoked() {
+        // Given a grant for one session
+        let store = GrantStore::new();
+        store.grant(a_grant_of("s-1", "p"));
+
+        // When it is read, listed, then revoked
+        let read = store.get("s-1");
+        let listed = store.list();
+        let revoked = store.revoke("s-1");
+
+        // Then it was there until revoked, and is gone after
+        assert_eq!(read, Some(a_grant_of("s-1", "p")));
+        assert_eq!(listed, vec![a_grant_of("s-1", "p")]);
+        assert_eq!(revoked, Some(a_grant_of("s-1", "p")));
+        assert_eq!((store.get("s-1"), store.list()), (None, vec![]));
+    }
+
+    #[test]
+    fn granting_a_session_again_replaces_its_earlier_grant() {
+        // Given a session granted twice, the second time on another project
+        let store = GrantStore::new();
+        store.grant(a_grant_of("s-1", "first"));
+        store.grant(a_grant_of("s-1", "second"));
+
+        // When the grants are listed
+        // Then only the latest one is held
+        assert_eq!(store.list(), vec![a_grant_of("s-1", "second")]);
+    }
+
+    #[test]
+    fn grants_are_listed_by_session_id_and_an_unknown_revoke_is_nothing() {
+        // Given grants made out of order
+        let store = GrantStore::new();
+        store.grant(a_grant_of("s-b", "p"));
+        store.grant(a_grant_of("s-a", "p"));
+
+        // When listed, and when an unknown session is revoked
+        let listed: Vec<String> = store.list().into_iter().map(|g| g.session_id).collect();
+
+        // Then they are ordered by session id, and the unknown revoke returns nothing
+        assert_eq!(listed, vec!["s-a".to_string(), "s-b".to_string()]);
+        assert_eq!(store.revoke("s-unknown"), None);
+    }
+}
