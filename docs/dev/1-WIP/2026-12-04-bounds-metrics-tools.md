@@ -56,7 +56,7 @@ daemon port implementation and wiring (#1097 pattern), not a proto change.
 
 **Streak:** `#bounds` — n12 of 13
 **Unit:** stack `limits` — position 7 of 8 (n1 · n7 · n8 · n9 · n10 · n11 · **n12** · n13)
-**Base:** `feature/bounds/room-outbox` (n11)
+**Base:** `master` — repointed 2026-12-06; n11 (#1143) and n10 (#1142) landed in `master`, along with every other listed dependency
 **Why stacked:** consumes n7's `MetricsStore`. Above n8–n11 for line order only.
 
 ## Dependencies
