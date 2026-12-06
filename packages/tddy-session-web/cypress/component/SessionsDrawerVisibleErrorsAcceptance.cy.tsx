@@ -199,8 +199,9 @@ describe("the selected session's actions", () => {
     sessionsDrawerPage.inspectorDetailsTab().click();
     sessionsDrawerPage.inspectorResumeBtn(DORMANT_ELSEWHERE.sessionId).click();
 
-    // Then
-    errors.paneError().should("contain.text", "Resume failed").and("contain.text", `Not connected to ${UNREACHABLE_HOST}`);
+    // Then — the failure is said on the resume retry notice (the failure's one place while the
+    // cycle runs), and the cycle retries on the claim's back-off
+    errors.resumeRetryError().should("contain.text", "Resume failed").and("contain.text", `Not connected to ${UNREACHABLE_HOST}`);
   });
 
   it("says the owning host is not connected when deleting a session on it", () => {
@@ -256,8 +257,9 @@ describe("the selected session's actions", () => {
     sessionsDrawerPage.inspectorDetailsTab().click();
     sessionsDrawerPage.inspectorResumeBtn(DORMANT.sessionId).click();
 
-    // Then — the daemon's words, without the transport's `[code]`
-    errors.paneError().should("have.text", "the session's worktree was removed");
+    // Then — the daemon's words, without the transport's `[code]`, on the resume retry notice
+    // (the failure's one place while the cycle runs)
+    errors.resumeRetryError().should("have.text", "Resume failed: the session's worktree was removed");
   });
 
   it("shows the daemon's reason when a delete fails", () => {

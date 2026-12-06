@@ -7,6 +7,7 @@ import { UploadProgressProvider } from "tddy-terminal-web";
 import { requestSessionsRefresh } from "./lib/sessionsRefreshBridge";
 import { sessionNotificationRegistry } from "./lib/sessionNotificationRegistry";
 import { useSessionNotifications } from "./rpc/useSessionNotifications";
+import { ResumeRetryNotice } from "./ResumeRetryNotice";
 import { useAuth } from "tddy-client-web";
 import { hostNotConnected } from "tddy-client-web";
 import { TooltipProvider, detectIsMobile, useIsMobile } from "tddy-ui-web";
@@ -239,7 +240,7 @@ export function SessionsDrawerScreen({
   // A successful resume reads the session as live until the listing says so (the pane only).
   const { liveSelectedSession, markSessionResumed } = useResumedSessionLiveness(sortedSessions, selectedSession);
 
-  const { paneError, resuming, reportAttachFailure, handleResume, resume, handleDelete, handleTerminate } =
+  const { paneError, resuming, reportAttachFailure, handleResume, resume, resumeRetry, handleDelete, handleTerminate } =
     useSessionsDrawerPaneActions({
       selectedSession,
       selectedSessionId,
@@ -468,6 +469,13 @@ export function SessionsDrawerScreen({
             onConfirm={sessionCloses.confirmDialog}
           />
           {!unknownSession && <SessionsDrawerPaneError message={paneError} />}
+          {!unknownSession && resumeRetry.error !== null && (
+            <ResumeRetryNotice
+              error={resumeRetry.error}
+              nextAttemptInSeconds={resumeRetry.nextAttemptInSeconds}
+              onCancel={resumeRetry.cancel}
+            />
+          )}
           {!unknownSession && !paneError && (
             <SessionsDrawerResumeNotice message={attachmentControls.resumeNotice} />
           )}
@@ -516,6 +524,7 @@ export function SessionsDrawerScreen({
               onInspectorRestore={handleInspectorRestore}
               onResume={handleResume}
               onResumeSession={resume}
+              resumeInFlight={resuming !== null && resuming.sessionId === selectedSession?.sessionId}
               onDelete={handleDelete}
               onTerminate={handleTerminate}
               isCreating={mode === "creating"}

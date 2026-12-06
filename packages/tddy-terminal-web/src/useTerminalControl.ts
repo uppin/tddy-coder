@@ -1,10 +1,13 @@
-import { useState, useEffect, useCallback } from "react";
-import type { Client } from "@connectrpc/connect";
+import { useState, useEffect, useCallback, useRef } from "react";
+import { Code, ConnectError, type Client } from "@connectrpc/connect";
 import { TerminalSessionService } from "tddy-client-web/gen/terminal_session_pb";
+import type { ClaimTerminalControlResponse } from "tddy-client-web/gen/terminal_session_pb";
 import { getScreenId } from "./lib/screenId";
+import { retryBackoffMs } from "./lib/retryBackoff";
 import { hostNotConnected, rpcFailureText } from "tddy-client-web";
 import {
   type TerminalControlState,
+  type TerminalControlEventData,
   initialTerminalControlState,
   applyTerminalControlEvent,
 } from "./terminalControlState";
@@ -62,54 +65,163 @@ export interface UseTerminalControlResult {
 }
 
 // ---------------------------------------------------------------------------
+// Retry cadence
+// ---------------------------------------------------------------------------
+
+/** How long a claim RPC may take before the attempt is failed and retried like any other. */
+const CLAIM_TIMEOUT_MS = 10_000;
+const CLAIM_TIMED_OUT = "the claim timed out before the daemon answered";
+
+/** A wait that ends early when `signal` aborts (the effect was torn down); it never rejects. */
+function sleepMs(ms: number, signal: AbortSignal): Promise<void> {
+  return new Promise((resolve) => {
+    const finish = () => {
+      clearTimeout(timer);
+      signal.removeEventListener("abort", finish);
+      resolve();
+    };
+    const timer = setTimeout(finish, ms);
+    signal.addEventListener("abort", finish, { once: true });
+  });
+}
+
+/**
+ * A claim RPC bounded by {@link CLAIM_TIMEOUT_MS}: the daemon's answer must arrive inside the
+ * window or the attempt fails with {@link CLAIM_TIMED_OUT} and is retried like any other
+ * failure — a hung daemon must not hang the screen. The wire call is aborted at the timeout and
+ * at `signal`'s teardown too, where the transport honours it.
+ */
+async function claimWithTimeout(
+  client: ControlClient,
+  request: { sessionToken: string; sessionId: string; screenId: string; steal: boolean },
+  signal?: AbortSignal,
+): Promise<ClaimTerminalControlResponse> {
+  const attempt = new AbortController();
+  const forwardAbort = () => attempt.abort();
+  signal?.addEventListener("abort", forwardAbort, { once: true });
+  try {
+    return await new Promise<ClaimTerminalControlResponse>((resolve, reject) => {
+      let settled = false;
+      const settle = (fn: () => void) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        fn();
+      };
+      const timer = setTimeout(() => {
+        attempt.abort();
+        settle(() => reject(new ConnectError(CLAIM_TIMED_OUT, Code.DeadlineExceeded)));
+      }, CLAIM_TIMEOUT_MS);
+      client.claimTerminalControl(request, { signal: attempt.signal }).then(
+        (resp) => settle(() => resolve(resp)),
+        (err) => settle(() => reject(err)),
+      );
+    });
+  } finally {
+    signal?.removeEventListener("abort", forwardAbort);
+  }
+}
+
+// ---------------------------------------------------------------------------
 // Claim loop
 // ---------------------------------------------------------------------------
 
-async function autoClaimControl(
+/** What the claim loop must respect between attempts, kept current by every state write. */
+interface LeaseFacts {
+  holderNamed: () => boolean;
+  held: () => boolean;
+}
+
+/**
+ * The auto-claim as a loop: while nobody holds the lease, claim it (`steal:false`) again and
+ * again on a capped exponential back-off with jitter, until it is granted. A denial naming a
+ * holder stops the loop — a `steal:false` claim cannot win against one; the "Claim terminal"
+ * button (steal:true) is the way in, and a free-lease report from the feed restarts the loop.
+ * A failure (RPC or the claim's timeout) is said and retried.
+ */
+async function runAutoClaimLoop(
   sessionId: string,
   sessionToken: string,
   screenId: string,
   client: ControlClient,
   onConnected: (connected: ConnectedSession) => void,
   onState: (s: TerminalControlState) => void,
-  isCancelled: () => boolean,
+  leaseFacts: LeaseFacts,
+  signal: AbortSignal,
 ): Promise<void> {
-  const resp = await client.claimTerminalControl({
-    sessionToken,
-    sessionId,
-    screenId,
-    steal: false,
-  });
-  if (isCancelled()) return;
-  if (resp.granted) {
-    onConnected({ sessionId, controlToken: resp.controlToken });
-    onState({ isController: true, holderScreenId: screenId });
-  } else {
-    onState({ isController: false, holderScreenId: resp.currentHolderScreenId });
+  let attempt = 0;
+  while (!signal.aborted && !leaseFacts.held() && !leaseFacts.holderNamed()) {
+    attempt += 1;
+    try {
+      const resp = await claimWithTimeout(
+        client,
+        { sessionToken, sessionId, screenId, steal: false },
+        signal,
+      );
+      if (signal.aborted) return;
+      if (resp.granted) {
+        onConnected({ sessionId, controlToken: resp.controlToken });
+        onState({ isController: true, holderScreenId: screenId, failure: null });
+        return;
+      }
+      if (resp.currentHolderScreenId !== "") {
+        onState({ isController: false, holderScreenId: resp.currentHolderScreenId, failure: null });
+        return;
+      }
+      // A denial that names no holder says nothing about who holds the lease — treated like a
+      // failed attempt: said, and retried.
+      onState({
+        isController: false,
+        holderScreenId: "",
+        failure: "the daemon denied the claim without naming a holder",
+      });
+    } catch (err) {
+      if (signal.aborted) return;
+      onState({ isController: false, holderScreenId: "", failure: rpcFailureText(err) });
+    }
+    await sleepMs(retryBackoffMs(attempt), signal);
   }
 }
 
+// ---------------------------------------------------------------------------
+// Lease watch
+// ---------------------------------------------------------------------------
+
+/**
+ * The lease feed, kept alive for as long as the screen is mounted: a stream that ends — cleanly
+ * (the daemon dropped the feed) or with an error — is subscribed again after the same capped
+ * exponential back-off with jitter the claim loop uses, instead of leaving the control state
+ * stale until a reload.
+ */
 async function watchControlLease(
   sessionId: string,
   sessionToken: string,
   controlToken: string,
   client: ControlClient,
-  onState: (s: TerminalControlState) => void,
+  onEvent: (event: TerminalControlEventData) => void,
   signal: AbortSignal,
 ): Promise<void> {
-  for await (const event of client.watchTerminalControl(
-    { sessionToken, sessionId, controlToken },
-    { signal },
-  )) {
-    // A superseded subscription (a steal-claim minted a new token and this effect was replaced)
-    // must not clobber the current state with a stale-token verdict.
-    if (signal.aborted) break;
-    onState(
-      applyTerminalControlEvent(initialTerminalControlState, {
-        holderScreenId: event.holderScreenId,
-        youAreController: event.youAreController,
-      }),
-    );
+  let attempt = 0;
+  while (!signal.aborted) {
+    attempt += 1;
+    try {
+      for await (const event of client.watchTerminalControl(
+        { sessionToken, sessionId, controlToken },
+        { signal },
+      )) {
+        // A superseded subscription (a steal-claim minted a new token and this effect was replaced)
+        // must not clobber the current state with a stale-token verdict.
+        if (signal.aborted) break;
+        onEvent({
+          holderScreenId: event.holderScreenId,
+          youAreController: event.youAreController,
+        });
+      }
+    } catch {
+      // A refused or dropped feed is one that ended — subscribed again below.
+    }
+    if (signal.aborted) return;
+    await sleepMs(retryBackoffMs(attempt), signal);
   }
 }
 
@@ -138,46 +250,99 @@ export function useTerminalControl(
   );
   const [connected, setConnected] = useState<ConnectedSession | null>(null);
   const [claimError, setClaimError] = useState<string | null>(null);
+  // Bumped when the lease feed reports the lease free after a holder was named: the claim loop,
+  // which stopped because retrying against a holder cannot win, starts again.
+  const [claimRunId, setClaimRunId] = useState(0);
   const screenId = getScreenId();
+
+  // Mirrors of the lease facts the claim loop must respect between attempts, kept current by
+  // every state write below (synchronously, so an in-flight loop never acts on a stale fact).
+  const holderNamedRef = useRef(false);
+  const heldRef = useRef(false);
+  // Whether the claim loop is between attempts right now, and whether a free-lease report has
+  // landed since the running loop last looked — read together when the loop ends, so a free
+  // report that races the loop's exit is not lost.
+  const claimLoopActiveRef = useRef(false);
+  const leaseFreeSeenRef = useRef(false);
+  // Mirror of `controlState`, so the feed folds each event into the state as it stands.
+  const controlStateRef = useRef(initialTerminalControlState);
+
+  const updateControlState = useCallback((next: TerminalControlState) => {
+    holderNamedRef.current = next.holderScreenId !== "" || next.isController;
+    if (next.isController) heldRef.current = true;
+    controlStateRef.current = next;
+    setControlState(next);
+  }, []);
+
+  const connect = useCallback((connectedSession: ConnectedSession) => {
+    heldRef.current = true;
+    setConnected(connectedSession);
+  }, []);
+
+  const requestClaimRun = useCallback(() => {
+    // A feed verdict that the lease is free means nothing while this screen holds the lease
+    // itself — that is a stale or superseded subscription's snapshot, not a freed lease (the
+    // daemon reports a steal as a named holder). Only an unheld screen restarts the loop.
+    if (heldRef.current) return;
+    leaseFreeSeenRef.current = true;
+    // A running loop re-checks the lease facts itself when it wakes; only a stopped one needs
+    // restarting.
+    if (!claimLoopActiveRef.current) setClaimRunId((n) => n + 1);
+  }, []);
+
+  const applyLeaseEvent = useCallback(
+    (event: TerminalControlEventData) => {
+      updateControlState(applyTerminalControlEvent(controlStateRef.current, event));
+      if (event.holderScreenId === "" && !event.youAreController) requestClaimRun();
+    },
+    [updateControlState, requestClaimRun],
+  );
 
   // On session attach (or when the owning client becomes available): drop any stale lease from a
   // previous session so the new session's terminal input never leaks the previous session's token,
-  // then claim control (steal=false). `connected` stays null until the claim is granted — the
-  // terminal gates input on it.
+  // then claim control (steal=false) — retrying for as long as nobody holds the lease.
+  // `connected` stays null until the claim is granted — the terminal gates input on it.
   useEffect(() => {
     if (!sessionId || !client) return;
+    holderNamedRef.current = false;
+    heldRef.current = false;
+    leaseFreeSeenRef.current = false;
     setConnected(null);
-    setControlState(initialTerminalControlState);
+    updateControlState(initialTerminalControlState);
     setClaimError(null);
-    let cancelled = false;
+    claimLoopActiveRef.current = true;
+    const abortController = new AbortController();
 
-    void autoClaimControl(
+    void runAutoClaimLoop(
       sessionId,
       sessionToken,
       screenId,
       client,
-      setConnected,
-      setControlState,
-      () => cancelled,
-    ).catch(() => {
-      // Deliberately quiet: this claim is the page's own, not the operator's. It leaves this screen
-      // a watcher, which the "Claim terminal" overlay already shows — and a failure of *that* claim
-      // is said there (`claimError`).
+      connect,
+      updateControlState,
+      { holderNamed: () => holderNamedRef.current, held: () => heldRef.current },
+      abortController.signal,
+    ).finally(() => {
+      claimLoopActiveRef.current = false;
+      // A free-lease report may have landed between the loop's last look and this exit — honour
+      // it, or a loop stopped by a now-gone holder would stay stopped until a reload.
+      if (leaseFreeSeenRef.current && !heldRef.current) setClaimRunId((n) => n + 1);
     });
 
     return () => {
-      cancelled = true;
+      abortController.abort();
     };
     // `session` is intentionally decomposed into `sessionId`/`client` so the effect is keyed on the
     // stable primitives, not the `Session` object identity (which the caller rebuilds each render).
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sessionId, sessionToken, client, screenId]);
+  }, [sessionId, sessionToken, client, screenId, claimRunId]);
 
   // Subscribe to lease changes using the token this screen currently holds ("" while it holds none).
   // Keyed on `heldToken` so a steal-claim (which mints a new token) re-subscribes: the daemon
   // re-validates the *current* token, so a post-steal change event reports `youAreController: true`
   // instead of flipping control back against the stale (denied) token — the bug that made the
-  // "Claim terminal" click take effect only on the second press.
+  // "Claim terminal" click take effect only on the second press. The subscription is also kept
+  // alive across feed drops: a stream that ends is subscribed again with back-off.
   const heldToken = connected?.controlToken ?? "";
   useEffect(() => {
     if (!sessionId || !client) return;
@@ -188,30 +353,29 @@ export function useTerminalControl(
       sessionToken,
       heldToken,
       client,
-      setControlState,
+      applyLeaseEvent,
       abortController.signal,
-    ).catch(() => {
-      // AbortError on cleanup, or stream ended — expected
-    });
+    );
 
     return () => abortController.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sessionId, sessionToken, client, screenId, heldToken]);
+  }, [sessionId, sessionToken, client, screenId, heldToken, applyLeaseEvent]);
 
   const claim = useCallback(async () => {
     if (!sessionId) return;
     setClaimError(null);
     try {
       if (!client) throw hostNotConnected(null);
-      const resp = await client.claimTerminalControl({
+      const resp = await claimWithTimeout(client, {
         sessionToken,
         sessionId,
         screenId,
         steal: true,
       });
       if (resp.granted) {
-        setConnected({ sessionId, controlToken: resp.controlToken });
-        setControlState({ isController: true, holderScreenId: screenId });
+        connect({ sessionId, controlToken: resp.controlToken });
+        updateControlState({ isController: true, holderScreenId: screenId, failure: null });
+        setClaimError(null);
       } else {
         setClaimError(`The daemon did not grant control${resp.currentHolderScreenId ? ` — ${resp.currentHolderScreenId} still holds it` : ""}.`);
       }
@@ -219,13 +383,15 @@ export function useTerminalControl(
       // State remains isController:false and the overlay keeps its button, so the operator may retry.
       setClaimError(rpcFailureText(err));
     }
-  }, [sessionId, sessionToken, client, screenId]);
+  }, [sessionId, sessionToken, client, screenId, connect, updateControlState]);
 
   const reset = useCallback(() => {
+    holderNamedRef.current = false;
+    heldRef.current = false;
     setConnected(null);
-    setControlState(initialTerminalControlState);
+    updateControlState(initialTerminalControlState);
     setClaimError(null);
-  }, []);
+  }, [updateControlState]);
 
   return { controlState, connected, claim, claimError, reset };
 }

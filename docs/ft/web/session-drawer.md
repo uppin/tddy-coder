@@ -1504,9 +1504,13 @@ greyed out.
 - The grey-out is applied to the terminal panes themselves (the runtime's `paneClass` adds
   `opacity-60 grayscale` while this screen is not the controller) — the toast carries the
   explanation, the grey-out the state.
-- Contains:
+- Contains, when a holder is named:
   - A brief message: "Controlled by another screen".
   - The holder screen identifier (`data-testid="terminal-control-holder"`).
+- When **nobody holds the lease**, the toast says the claim's state instead of naming a phantom
+  holder (`data-testid="terminal-control-claim-notice"`): why the last claim failed — an RPC
+  failure or the claim's timeout — while the claim keeps retrying underneath, or that a claim is
+  in flight. The holder line renders only when a holder exists.
   - A primary `<Button>` labelled **"Claim terminal"** (`data-testid="terminal-claim-btn"`).
 - Clicking the button calls `onClaim()` → `ClaimTerminalControl({steal: true})`.
 - When this screen holds control (`isController === true`), no toast is rendered and the panes are
@@ -1521,10 +1525,19 @@ greyed out.
 ### Data flow
 
 1. `SessionsDrawerScreen` owns `useTerminalControl(connectedSessionId, sessionToken)`.
-2. On session attach, the hook calls `ClaimTerminalControl({steal: false})` to try to become
-   the controller. If denied, `controlState.isController = false` and the CTA shows.
+2. On session attach, the hook claims control (`steal: false`) and keeps claiming while nobody
+   holds the lease: the attempt re-fires on a capped exponential back-off (1 s doubling to 30 s,
+   ±50% jitter — the shared `retryBackoffMs`, the same helper the resume's retry cycle uses)
+   until the claim is granted or the daemon names a holder, which stops the loop — a
+   `steal:false` claim cannot win against one, and the CTA's steal-claim is the way in. Every
+   claim RPC is bounded by a timeout, so a hung daemon fails the attempt like any other failure.
+   The loop restarts when the session changes, the connection is replaced, or the lease feed
+   reports the lease free after a holder was named. A failure is said on the toast
+   (`controlState.failure`) instead of swallowed.
 3. The hook then subscribes via `WatchTerminalControl` (reconnecting `for await` loop, same
-   pattern as `useTaskListStream`). Each `TerminalControlEvent` is folded through
+   pattern as `useTaskListStream`; a stream that ends — cleanly or with an error — is
+   subscribed again with the same capped back-off and jitter for as long as the screen is
+   mounted). Each `TerminalControlEvent` is folded through
    `applyTerminalControlEvent` (pure reducer, `terminalControlState.ts`).
 4. `SessionsDrawerScreen` passes `{ ...controlState, onClaim }` as the `terminalControl` prop
    to `SessionMainPane`.
@@ -1543,6 +1556,25 @@ ids, so they do not share a lease.
   "Claim terminal" click: both claims address the owning daemon's registry, the one the terminal
   input is verified against.
 - `TerminalSessionService.WatchTerminalControl` — live stream of lease changes.
+
+---
+
+## Resume — spinner and retry cycle
+
+> Added: 2026-12-06.
+
+The **Resume** action — the main pane toolbar's button and the inspector's Details tab — shows a
+spinner and is disabled while a resume attempt runs (`ResumeButton`), so a resume in flight is
+visible instead of a click that seems to do nothing.
+
+While a resume fails, a retry cycle (`useResumeRetryCycle`) re-fires the attempt on the same
+capped exponential back-off with jitter the "Claim terminal" claim uses (`retryBackoffMs`, 1 s
+doubling to 30 s) until it lands, the selection moves to another session — the cycle does not
+follow — or the operator cancels it. While the cycle runs the drawer shows a notice
+(`ResumeRetryNotice`, `data-testid="resume-retry-notice"`) with the current error, a
+"retrying in Ns" countdown to the next attempt, and a **Cancel** button; the pane's error slot
+stays quiet so the failure is said in one place. A direct `resume()` call — the stopped Agent
+tab's toast action — keeps its immediate, no-cycle behaviour.
 
 ---
 

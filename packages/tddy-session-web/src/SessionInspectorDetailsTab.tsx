@@ -2,6 +2,7 @@ import { Button, ScrollArea } from "tddy-ui-web";
 import type { SessionEntry } from "tddy-client-web/gen/session_pb";
 import { formatLastDataReceived } from "./lastDataReceivedFormat";
 import { SessionNameEditor } from "./SessionNameEditor";
+import { ResumeButton } from "./ResumeButton";
 import { formatBytes } from "tddy-ui-web";
 
 /** Inspector I/O traffic: byte counters and the last time data arrived. */
@@ -21,6 +22,9 @@ export interface SessionInspectorDetailsTabProps {
   pendingDelete: boolean;
   onPendingDeleteChange: (pending: boolean) => void;
   onResume: (sessionId: string) => void;
+  /** Whether a resume attempt is running for this session: the button spins and
+   *  is disabled. */
+  resumeInFlight?: boolean;
   onDelete: (sessionId: string) => void;
   onTerminate: (sessionId: string) => void;
   /**
@@ -47,6 +51,7 @@ export function SessionInspectorDetailsTab({
   pendingDelete,
   onPendingDeleteChange,
   onResume,
+  resumeInFlight = false,
   onDelete,
   onTerminate,
   onRename,
@@ -91,16 +96,14 @@ export function SessionInspectorDetailsTab({
         {/* Controls */}
         <div className="flex flex-col gap-2">
           {!session.isActive && (
-            <Button
-              data-testid={`sessions-inspector-resume-${session.sessionId}`}
-              size="sm"
-              onClick={() => {
+            <ResumeButton
+              testId={`sessions-inspector-resume-${session.sessionId}`}
+              resuming={resumeInFlight}
+              onResume={() => {
                 onPendingDeleteChange(false);
                 onResume(session.sessionId);
               }}
-            >
-              Resume
-            </Button>
+            />
           )}
 
           {!session.isActive && !pendingDelete && (

@@ -292,6 +292,22 @@ export const TEST_IDS = {
   sessionsPaneError: "sessions-pane-error",
   /** Why a manual "Claim terminal" did not take control. */
   terminalClaimError: "terminal-claim-error",
+  /** What the control toast says while nobody holds the lease: the claim's failure, or that a
+   *  claim is in flight. Absent while a holder is named — that is its own line. */
+  terminalControlClaimNotice: "terminal-control-claim-notice",
+  /** Reconnect control of the claim-retry harness — replaces the session's client in place. */
+  terminalClaimReconnect: "terminal-claim-reconnect",
+  // Resume retry cycle — a failed resume retries on the claim's back-off
+  /** The notice shown while a resume retry cycle is active: error, countdown, Cancel. */
+  resumeRetryNotice: "resume-retry-notice",
+  /** The notice's current error — why the last resume attempt failed. */
+  resumeRetryError: "resume-retry-error",
+  /** The notice's "retrying in Ns" countdown to the next attempt. */
+  resumeRetryCountdown: "resume-retry-countdown",
+  /** The notice's Cancel control — stops the cycle. */
+  resumeRetryCancelBtn: "resume-retry-cancel-btn",
+  /** Switch-session control of the resume-retry harness — changes the cycle's session. */
+  resumeRetrySwitchSession: "resume-retry-switch-session",
   // Sessions drawer — active / remaining partition separators (collapsible headers)
   /** Former "Active (N)" header — no longer rendered; active rows have no header. */
   sessionsDrawerSeparatorActive: "sessions-drawer-separator-active",

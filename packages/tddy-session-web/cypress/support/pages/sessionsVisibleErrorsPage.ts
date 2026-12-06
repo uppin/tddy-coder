@@ -33,6 +33,10 @@ export const sessionsVisibleErrorsPage = {
   /** Why a manual "Claim terminal" did not take control. */
   claimError: () => byTestId(TEST_IDS.terminalClaimError, { timeout: 8000 }),
 
+  /** Why the last resume attempt failed, while its retry cycle runs (the failure's one place —
+   *  the pane's error slot stays quiet while the cycle shows it). */
+  resumeRetryError: () => byTestId(TEST_IDS.resumeRetryError, { timeout: 8000 }),
+
   /** The terminal's "input not delivered" indicator. */
   inputError: () => byTestId(TEST_IDS.terminalInputError, { timeout: 8000 }),
 
