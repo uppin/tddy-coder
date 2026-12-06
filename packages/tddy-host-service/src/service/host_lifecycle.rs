@@ -137,7 +137,7 @@ impl HostServiceImpl {
 }
 
 /// A provider refusal as the RPC's status: the reason travels in the message.
-fn lifecycle_status(error: HostLifecycleError) -> Status {
+pub(crate) fn lifecycle_status(error: HostLifecycleError) -> Status {
     match error {
         HostLifecycleError::Unsupported { .. } | HostLifecycleError::NotApplicable { .. } => {
             Status::failed_precondition(error.to_string())
@@ -149,7 +149,7 @@ fn lifecycle_status(error: HostLifecycleError) -> Status {
 }
 
 /// The last-observed lifecycle as the wire names it.
-fn proto_state(state: &HostLifecycleState) -> ProtoState {
+pub(crate) fn proto_state(state: &HostLifecycleState) -> ProtoState {
     let (power, power_detail) = match &state.power {
         HostPower::Running => (HostPowerState::HostPowerRunning, String::new()),
         HostPower::Stopped => (HostPowerState::HostPowerStopped, String::new()),

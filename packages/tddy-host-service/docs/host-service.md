@@ -237,13 +237,15 @@ Injected for tests via `HostServiceImpl::with_host_prompts`, `with_host_keypair`
 `with_ssh_agent_key_adder` and `with_host_user_files` — the OS seams only. The prompt, the
 encryption, the decrypt and the key unlock run for real.
 
-## Host lifecycle — `GetHostLifecycle`, `StartHost`, `StopHost`
+## Host lifecycle — `GetHostLifecycle`, `StartHost`, `StopHost`, `SetHostShutdown`, `ExtendHostShutdown`, `CancelHostShutdown`
 
 A host advertises an optional **lifecycle** (`src/host_lifecycle.rs`): which operations it
 supports (`HostLifecycleCapabilities`: start, stop, and the scheduled-shutdown set / extend /
-cancel), its power state (`Running`, `Stopped`, `Starting`, `Stopping`, `Failed`, `Unknown`)
-and its scheduled shutdown time. The schedule operations default to `Unsupported` on the
-`HostLifecycle` trait; every provider answers them honestly until a later node serves them.
+cancel — `NONE`, `START_STOP`, `ALL_OPS`), its power state (`Running`, `Stopped`, `Starting`,
+`Stopping`, `Failed`, `Unknown`) and its scheduled shutdown time. The schedule operations
+default to `Unsupported` on the `HostLifecycle` trait; a provider that cannot schedule keeps
+that refusal, and `NoLifecycle` overrides them to refuse naming its kind, as it already does
+for start and stop.
 
 `HostLifecycles` resolves a host id by its kind segment (`<parent>/coder/<account>/<owner>/<ws>`,
 `<parent>/ssh/<alias>`, `<parent>/vm/<name>`, or a bare daemon instance id): Coder ids go to
@@ -260,7 +262,20 @@ kept, `host`-labelled `LoggedProcess` tasks (`host_start` / `host_stop`) executi
 `CODER_URL` and `CODER_SESSION_TOKEN` in the child's environment; starting a running or
 starting workspace (and stopping a stopped or stopping one) is refused `NotApplicable`.
 
-The three RPCs route to the host's parent daemon (the host id's first segment) before the
+The Coder provider also serves the scheduled shutdown. `set_shutdown` turns auto-stop on
+first when it is off — `PUT /api/v2/workspaces/{id}/ttl` with the distance to `at` as the
+ttl, because Coder refuses an `/extend` on a manual-shutdown workspace — and then extends,
+`PUT /api/v2/workspaces/{id}/extend` with the deadline as an RFC3339 UTC string (the same
+encoding the workspace reader parses, written back without a datetime crate). `extend_shutdown`
+moves the running build's deadline by at most `MAX_EXTEND_BY_MS` (24 h); `cancel_shutdown`
+turns auto-stop off (`ttl` with `null`). Each operation reads the workspace first and refuses
+before any change call — not running, the time in the past, nothing to extend, more than the
+cap — maps a Coder 400/403 refusal to `Rejected` in Coder's own words (a 404 is `NotFound`,
+anything else `Unusable` naming what was seen), and answers `state()` re-read after the
+change: what is reported is what Coder now says, not what was asked. The provider's
+capabilities advertise all five operations (`ALL_OPS`).
+
+The six RPCs route to the host's parent daemon (the host id's first segment) before the
 caller is authenticated, like every per-host RPC. `Unsupported` / `NotApplicable` answer
 `FAILED_PRECONDITION` with the reason, `UnknownHost` answers `NOT_FOUND`, `Unreachable`
 answers `UNAVAILABLE` and `Rejected` answers `PERMISSION_DENIED`. The daemon wires the

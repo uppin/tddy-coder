@@ -3,8 +3,8 @@
 **Location:** `packages/tddy-rust-typescript-tests/gen/host_pb.ts`
 **Category:** oversized-file
 **Detected:** 2026-11-16 by `/pr-wrap` step 3.5 file-length gate (structural audit)
-**Metrics:** 1,771 production lines (whole file; TypeScript has no `#[cfg(test)]` cut) — 1,402 at the base of #918, grown by that PR's and #919's regenerations
-**Thresholds breached:** 1,771 > 500 production-line budget
+**Metrics:** 2,627 whole-file lines (2026-12-06; TypeScript has no `#[cfg(test)]` cut) — grown by each regeneration of `host.proto` since 1,402 at the base of #918
+**Thresholds breached:** 2,627 > 500 production-line budget
 **Restructure:** none — generated output
 **Status:** Open — alert only; do not split
 
@@ -15,6 +15,7 @@
 | 2026-11-16 | 1,402 → 1,571 | #918 (`#remote-shell` 4/7): `host.proto` gained `ListCoderWorkspaces` and `HostCoderCli`; both `gen/host_pb.ts` copies regenerated |
 | 2026-11-16 | 1,571 → 1,734 | #919 (`#remote-shell` 5/7): `host.proto` gained `ListDerivedHosts`, `DerivedHost` and `DerivedHostKind`; both `gen/host_pb.ts` copies regenerated. Alert only — generated, and successors #920/#921 also modify this file |
 | 2026-11-16 | 1,762 → 1,771 | #925 (`#remote-shell` 9/11): `host.proto` gained `KnownHostEntry.routing_instance_id = 9`; both `gen/host_pb.ts` copies regenerated, drift gate clean. Alert only — generated; not split |
+| 2026-12-06 | 2,503 → 2,627 | #1126 (`#host-roster` 7/10): `host.proto` gained `SetHostShutdown` / `ExtendHostShutdown` / `CancelHostShutdown` and their messages; both `gen/host_pb.ts` copies regenerated. Alert only — generated; not split |
 
 ## What the tool found
 
@@ -40,3 +41,6 @@ layout changes. Leave it; re-measure at each wrap that regenerates it.
 their own diffs (`git diff origin/feature/remote-shell/coder-shell...origin/<successor>`).
 2026-11-16 (#919 wrap): re-measured with the step 3.5 gate loop — 1,571 → 1,734, the
 `ListDerivedHosts` regeneration. Same conclusion: alert only, do not split.
+2026-12-06 (#1126 wrap): re-measured with the step 3.5 gate loop — 2,503 → 2,627, the
+three scheduled-shutdown RPCs' regeneration (the file had also grown through intervening
+merges without a wrap row). Same conclusion: alert only, do not split.

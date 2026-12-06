@@ -19,7 +19,7 @@ use async_trait::async_trait;
 use tddy_remote_shell::{CoderCredentials, CoderWorkspaceRef};
 use tddy_task::{LoggedProcess, Retention, TaskLabels, TaskRegistry, TaskSpec, LABEL_HOST};
 
-use crate::coder_rest::{CoderRestError, CoderWorkspaceApi};
+use crate::coder_rest::{CoderRestError, CoderWorkspaceApi, CoderWorkspaceDetail};
 use crate::coder_workspaces::{CoderCredentialError, CoderCredentialSource};
 use crate::host_lifecycle::{
     HostLifecycle, HostLifecycleCapabilities, HostLifecycleError, HostLifecycleKind,
@@ -134,6 +134,34 @@ impl CoderHostLifecycle {
         })
     }
 
+    /// The workspace as the deployment currently reports it, with the same error mapping every
+    /// lifecycle answer has gone through.
+    async fn detail(&self) -> Result<CoderWorkspaceDetail, HostLifecycleError> {
+        self.api
+            .workspace(
+                &self.credentials,
+                &self.workspace.owner,
+                &self.workspace.name,
+            )
+            .await
+            .map_err(|error| rest_error_of(&self.host_id, error))
+    }
+
+    /// The workspace as Coder reports it now, refused as not applicable when it is not running.
+    async fn a_running_workspace(
+        &self,
+        op: LifecycleOp,
+    ) -> Result<CoderWorkspaceDetail, HostLifecycleError> {
+        let detail = self.detail().await?;
+        if coder_power_of(&detail.build_status, &detail.build_transition) != HostPower::Running {
+            return Err(HostLifecycleError::NotApplicable {
+                op,
+                reason: "the workspace is not running".to_string(),
+            });
+        }
+        Ok(detail)
+    }
+
     /// The child's whole environment: the caller's `PATH` and `HOME` plus the deployment and
     /// token — never the daemon's own environment.
     fn child_env(&self) -> Vec<(OsString, OsString)> {
@@ -162,27 +190,11 @@ impl HostLifecycle for CoderHostLifecycle {
     }
 
     fn capabilities(&self) -> HostLifecycleCapabilities {
-        HostLifecycleCapabilities::START_STOP
+        HostLifecycleCapabilities::ALL_OPS
     }
 
     async fn state(&self) -> Result<HostLifecycleState, HostLifecycleError> {
-        let detail = self
-            .api
-            .workspace(
-                &self.credentials,
-                &self.workspace.owner,
-                &self.workspace.name,
-            )
-            .await
-            .map_err(|error| match error {
-                CoderRestError::Rejected(why) => HostLifecycleError::Rejected(why),
-                CoderRestError::NotFound(_) => {
-                    HostLifecycleError::UnknownHost(self.host_id.clone())
-                }
-                CoderRestError::Unreachable(why) | CoderRestError::Unusable(why) => {
-                    HostLifecycleError::Unreachable(why)
-                }
-            })?;
+        let detail = self.detail().await?;
         let power = coder_power_of(&detail.build_status, &detail.build_transition);
         // The build deadline is only a shutdown time while the workspace is up; a stopped build
         // keeps its last deadline around, which is not a shutdown to come.
@@ -235,7 +247,94 @@ impl HostLifecycle for CoderHostLifecycle {
         )
         .await
     }
+
+    async fn set_shutdown(
+        &self,
+        at_unix_ms: u64,
+    ) -> Result<HostLifecycleState, HostLifecycleError> {
+        let detail = self.a_running_workspace(LifecycleOp::SetShutdown).await?;
+        if at_unix_ms <= observed_unix_ms() {
+            return Err(HostLifecycleError::NotApplicable {
+                op: LifecycleOp::SetShutdown,
+                reason: "the time is in the past".to_string(),
+            });
+        }
+        if detail.ttl_ms.is_none() {
+            // Auto-stop is off, and Coder refuses an `/extend` on a manual-shutdown workspace:
+            // turn it on first, with the distance to `at` as the ttl.
+            let ttl_ms = at_unix_ms.saturating_sub(observed_unix_ms());
+            self.api
+                .put_ttl(&self.credentials, &detail.id, Some(ttl_ms))
+                .await
+                .map_err(|error| rest_error_of(&self.host_id, error))?;
+        }
+        // Whether a future `at` is a time this deployment accepts is Coder's judgement, not this
+        // provider's: a deadline it will not honour (one beyond the template's max, say) is
+        // refused in Coder's own words, and the answer below is what Coder reports either way.
+        self.api
+            .put_extend(&self.credentials, &detail.id, at_unix_ms)
+            .await
+            .map_err(|error| rest_error_of(&self.host_id, error))?;
+        self.state().await
+    }
+
+    async fn extend_shutdown(&self, by_ms: u64) -> Result<HostLifecycleState, HostLifecycleError> {
+        let detail = self
+            .a_running_workspace(LifecycleOp::ExtendShutdown)
+            .await?;
+        // A stopped build keeps its last deadline around, but a running one without a deadline
+        // has nothing to extend.
+        let deadline = detail
+            .deadline_unix_ms
+            .filter(|ms| *ms > 0)
+            .ok_or_else(|| HostLifecycleError::NotApplicable {
+                op: LifecycleOp::ExtendShutdown,
+                reason: "the workspace has no scheduled shutdown to extend".to_string(),
+            })?;
+        if by_ms > MAX_EXTEND_BY_MS {
+            return Err(HostLifecycleError::NotApplicable {
+                op: LifecycleOp::ExtendShutdown,
+                reason: format!(
+                    "the extension is more than the {} hours a shutdown can be extended by",
+                    MAX_EXTEND_BY_MS / HOUR_MS
+                ),
+            });
+        }
+        self.api
+            .put_extend(&self.credentials, &detail.id, deadline + by_ms)
+            .await
+            .map_err(|error| rest_error_of(&self.host_id, error))?;
+        self.state().await
+    }
+
+    async fn cancel_shutdown(&self) -> Result<HostLifecycleState, HostLifecycleError> {
+        let detail = self
+            .a_running_workspace(LifecycleOp::CancelShutdown)
+            .await?;
+        self.api
+            .put_ttl(&self.credentials, &detail.id, None)
+            .await
+            .map_err(|error| rest_error_of(&self.host_id, error))?;
+        self.state().await
+    }
 }
+
+/// A Coder REST error as the lifecycle error it answers as — the same mapping [`CoderHostLifecycle::state`]
+/// has always read a workspace through.
+fn rest_error_of(host_id: &str, error: CoderRestError) -> HostLifecycleError {
+    match error {
+        CoderRestError::Rejected(why) => HostLifecycleError::Rejected(why),
+        CoderRestError::NotFound(_) => HostLifecycleError::UnknownHost(host_id.to_string()),
+        CoderRestError::Unreachable(why) | CoderRestError::Unusable(why) => {
+            HostLifecycleError::Unreachable(why)
+        }
+    }
+}
+
+const HOUR_MS: u64 = 60 * 60 * 1000;
+
+/// The longest one `extend_shutdown` moves a deadline.
+pub const MAX_EXTEND_BY_MS: u64 = 24 * HOUR_MS;
 
 /// Resolves Coder host ids (`<parent>/coder/<account>/<owner>/<ws>`) to [`CoderHostLifecycle`]s
 /// with the subject's credentials for that account.

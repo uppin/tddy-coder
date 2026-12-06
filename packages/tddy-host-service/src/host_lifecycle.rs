@@ -52,6 +52,16 @@ impl HostLifecycleCapabilities {
         extend_shutdown: false,
         cancel_shutdown: false,
     };
+
+    /// Every operation: a Coder workspace — start and stop plus setting, extending and
+    /// cancelling its scheduled shutdown.
+    pub const ALL_OPS: Self = Self {
+        start: true,
+        stop: true,
+        set_shutdown: true,
+        extend_shutdown: true,
+        cancel_shutdown: true,
+    };
 }
 
 /// A host's power state.
@@ -320,6 +330,32 @@ impl HostLifecycle for NoLifecycle {
         let _ = (tasks, requested_by);
         Err(HostLifecycleError::Unsupported {
             op: LifecycleOp::Stop,
+            reason: self.reason.clone(),
+        })
+    }
+
+    async fn set_shutdown(
+        &self,
+        at_unix_ms: u64,
+    ) -> Result<HostLifecycleState, HostLifecycleError> {
+        let _ = at_unix_ms;
+        Err(HostLifecycleError::Unsupported {
+            op: LifecycleOp::SetShutdown,
+            reason: self.reason.clone(),
+        })
+    }
+
+    async fn extend_shutdown(&self, by_ms: u64) -> Result<HostLifecycleState, HostLifecycleError> {
+        let _ = by_ms;
+        Err(HostLifecycleError::Unsupported {
+            op: LifecycleOp::ExtendShutdown,
+            reason: self.reason.clone(),
+        })
+    }
+
+    async fn cancel_shutdown(&self) -> Result<HostLifecycleState, HostLifecycleError> {
+        Err(HostLifecycleError::Unsupported {
+            op: LifecycleOp::CancelShutdown,
             reason: self.reason.clone(),
         })
     }
