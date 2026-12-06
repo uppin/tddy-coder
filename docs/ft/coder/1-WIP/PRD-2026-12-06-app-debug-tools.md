@@ -4,6 +4,8 @@
 **PRD Type**: Enhancement (new capability)
 **Work item**: n60
 **Status**: WIP — planning only
+**Streak**: `#app-debug` — this PRD is the **feature design of record** and node **n1** (`windows`, #1160)
+delivers its first slice. Nodes n2–n5 each carry a PRD of their own slice, with its acceptance criteria.
 
 ## Affected Features
 
@@ -311,6 +313,9 @@ A streak of five stacked PRs (`#app-debug`), in the changeset's decomposition:
 
 ## Acceptance Criteria
 
+These are **n1's**. The criteria for logs and mask (n2), browser eval (n3), state and DOM (n4) and
+desktop eval (n5) are in those nodes' PRDs.
+
 - [ ] With no project matching the list, Settings renders no **Debug tools** section. `UpdateConfig`
       setting `enabled: true` is refused with `failed_precondition` and the file is unchanged. A stored
       `enabled: true` reads back as effectively off.
@@ -325,21 +330,11 @@ A streak of five stacked PRs (`#app-debug`), in the changeset's decomposition:
       A grant for session A does not serve a call bound to session B.
 - [ ] `AppDebugListWindows` lists only windows of the session's OS user that attached directly. A
       LiveKit-reached tab and a peer-forwarded call are refused.
-- [ ] `AppDebugReadLogs` returns a `tddy:*` debug line logged in the window after attach, with a
-      daemon token in it redacted. `AppDebugSetLogLevel` changes the window's mask until reload.
-- [ ] `AppDebugReadState` reads a registered reader. `AppDebugQueryDom` returns matched elements with
-      the requested computed styles and redacts a password input's value.
-- [ ] `AppDebugEval` runs only after **Run** in the target window. **Deny** and a 60 s timeout are
-      refusals. A framed dashboard auto-denies. In the desktop the release CSP is unchanged and the
-      eval still returns its result.
 - [ ] Every call, refusal, toggle change, list edit, grant and revoke appears in the daemon-owned audit
       with actor and outcome. If the write-ahead record cannot be written, the call is refused.
 - [ ] After a daemon restart no session holds a grant: every drawer switch reads off and no
       session is offered an `AppDebug*` tool until the operator switches it on again.
-- [ ] An approved `AppDebugEval` whose script `await`s returns the settled value (and a rejection as
-      an error) in **both** a browser tab and the desktop.
-- [ ] Turning the toggle off detaches every window, fails pending requests and removes the tools from
-      every session.
+- [ ] Turning the toggle off detaches every window and removes the tools from every session.
 
 ## References
 
