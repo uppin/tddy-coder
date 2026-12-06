@@ -132,5 +132,7 @@ operation they are asked for is refused with the reason.
 - [host-stats-footer.md](./host-stats-footer.md) — host telemetry for the selected daemon
 - [hosts-screen-add-key.md](./hosts-screen-add-key.md) — loading a key into a host's ssh-agent
   from a row
+- [session-drawer.md § Work queue sidebar](./session-drawer.md#work-queue-sidebar) — the session's
+  hosts roster at the top of the Work Queue pane, the same roster kinds and ids this screen shows
 - Technical: [hosts-screen.md](../../../packages/tddy-hosts-web/docs/hosts-screen.md),
   [host-registry.md](../../../packages/tddy-host-service/docs/host-registry.md)

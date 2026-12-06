@@ -51,11 +51,12 @@ worktree**, measured where the worktree lives — `df -Pk` beside the `du -sk`, 
 on an SSH/Coder target alike, read by one parser (`tddy_worktree_service::filesystem_space`) so a
 local row and a target row can never disagree on units. It is persisted with the size, triggered by
 the same RPCs, and `WorktreeRow.filesystem_free_bytes` / `filesystem_total_bytes` are `0` when
-nothing could be measured — **unknown, never a guess** (the UI renders "Unknown", the queue row
-omits the free part, and no caller ever falls back to the daemon's own disk). Free space below
-**25 GiB** is low (`filesystem_space::LOW_FREE_SPACE_BYTES`), flagged in the session Worktree tab,
-in the planned-PR queue rows, and in the agent-facing answers (`ListWorktrees` / `GetWorktree`
-`filesystem_space_low`, `work_queue_status` per-node `worktree_disk`).
+nothing could be measured — **unknown, never a guess** (the UI renders "Unknown" and no caller ever
+falls back to the daemon's own disk). Free space below **25 GiB** is low
+(`filesystem_space::LOW_FREE_SPACE_BYTES`), flagged in the session Worktree tab and in the
+agent-facing answers (`ListWorktrees` / `GetWorktree` `filesystem_space_low`, `work_queue_status`
+per-node `worktree_disk`) — the planned-PR queue rows no longer render it; a host's free disk is
+shown on its roster row in the session's Work Queue pane.
 
 ## Acceptance criteria
 
