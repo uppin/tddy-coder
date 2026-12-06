@@ -147,9 +147,7 @@ fn errno_to_io_error() -> io::Error {
     let error = io::Error::last_os_error();
     match error.raw_os_error() {
         Some(libc::ESRCH) => io::Error::from(io::ErrorKind::NotFound),
-        Some(libc::EPERM) | Some(libc::EACCES) => {
-            io::Error::from(io::ErrorKind::PermissionDenied)
-        }
+        Some(libc::EPERM) | Some(libc::EACCES) => io::Error::from(io::ErrorKind::PermissionDenied),
         _ => error,
     }
 }
@@ -205,8 +203,7 @@ mod platform {
             footprint_bytes: rusage.ri_phys_footprint,
             cpu_seconds: (rusage.ri_user_time + rusage.ri_system_time) as f64 * ratio
                 / 1_000_000_000.0,
-            reaped_children_cpu_seconds: (rusage.ri_child_user_time
-                + rusage.ri_child_system_time)
+            reaped_children_cpu_seconds: (rusage.ri_child_user_time + rusage.ri_child_system_time)
                 as f64
                 * ratio
                 / 1_000_000_000.0,
@@ -282,8 +279,7 @@ mod platform {
     }
 
     pub fn read_process(pid: u32) -> io::Result<ProcessReading> {
-        let stat = std::fs::read_to_string(format!("/proc/{pid}/stat"))
-            .map_err(contract_error)?;
+        let stat = std::fs::read_to_string(format!("/proc/{pid}/stat")).map_err(contract_error)?;
         // After the comm (which may contain spaces and parentheses): fields[0] is field 3
         // (state); ppid is field 4, utime 14, stime 15, cutime 16, cstime 17.
         let after_comm = stat
@@ -305,8 +301,8 @@ mod platform {
 
         // A kernel thread (or a process this one may not inspect) reports no Vm* fields at all:
         // the kernel's answer is zero.
-        let status = std::fs::read_to_string(format!("/proc/{pid}/status"))
-            .map_err(contract_error)?;
+        let status =
+            std::fs::read_to_string(format!("/proc/{pid}/status")).map_err(contract_error)?;
         let kb = |name: &str| status_kb_field(&status, name).unwrap_or(0) * 1024;
         let resident_bytes = kb("VmRSS");
         let footprint_bytes = kb("RssAnon") + kb("VmSwap");

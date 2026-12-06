@@ -79,18 +79,17 @@ impl DaemonTerminalSessionStore {
             .collect::<Vec<_>>()
         {
             let session_dir = tddy_data_dir.join("sessions").join(&session_id);
-            let metadata =
-                match tddy_core::session_metadata::read_session_metadata(&session_dir) {
-                    Ok(metadata) => metadata,
-                    Err(error) => {
-                        log::warn!(
-                            target: "tddy_session_lifecycle",
-                            "session {session_id}: its `.session.yaml` is unreadable, so its \
-                             process roots are unknown: {error}"
-                        );
-                        continue;
-                    }
-                };
+            let metadata = match tddy_core::session_metadata::read_session_metadata(&session_dir) {
+                Ok(metadata) => metadata,
+                Err(error) => {
+                    log::warn!(
+                        target: "tddy_session_lifecycle",
+                        "session {session_id}: its `.session.yaml` is unreadable, so its \
+                         process roots are unknown: {error}"
+                    );
+                    continue;
+                }
+            };
             // The agent runs on another host: the local process is only the transport client.
             if metadata.target.is_some() {
                 continue;
