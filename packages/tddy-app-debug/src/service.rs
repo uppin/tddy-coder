@@ -6,9 +6,9 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use tddy_rpc::{Request, Response, Status};
 use tddy_service::proto::app_debug::{
-    AppDebugService, AttachWindowRequest, ListAuditEntriesRequest, ListAuditEntriesResponse,
-    ListSessionGrantsRequest, ListSessionGrantsResponse, SessionGrant, SetSessionGrantRequest,
-    SetSessionGrantResponse,
+    AnswerRequestRequest, AnswerRequestResponse, AppDebugService, AttachWindowRequest,
+    ListAuditEntriesRequest, ListAuditEntriesResponse, ListSessionGrantsRequest,
+    ListSessionGrantsResponse, SessionGrant, SetSessionGrantRequest, SetSessionGrantResponse,
 };
 
 use crate::audit::{unix_ms_now, AuditOutcome, AuditRecord};
@@ -336,5 +336,15 @@ impl AppDebugService for AppDebugServiceImpl {
             })
             .collect();
         Ok(Response::new(ListAuditEntriesResponse { entries }))
+    }
+
+    /// `#app-debug` n2: a page's answer to a `WindowRequest`, delivered through the pump.
+    async fn answer_request(
+        &self,
+        request: Request<AnswerRequestRequest>,
+    ) -> Result<Response<AnswerRequestResponse>, Status> {
+        let _ = request;
+        // TODO(logs): implement
+        unimplemented!("TODO(logs): implement AppDebugService::answer_request")
     }
 }
