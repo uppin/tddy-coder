@@ -251,3 +251,47 @@ impl SampleSource for LimitsSource {
         Ok(samples)
     }
 }
+
+/// Every counter and gauge of the daemon's Prometheus registry — RPC calls per listener, LiveKit
+/// reconnects, joins, publish failures, `set_metadata` timeouts.
+pub struct DaemonMetricsSource {
+    metrics: Arc<tddy_metrics::DaemonMetrics>,
+}
+
+impl DaemonMetricsSource {
+    #[must_use]
+    pub fn new(metrics: Arc<tddy_metrics::DaemonMetrics>) -> Self {
+        Self { metrics }
+    }
+}
+
+impl SampleSource for DaemonMetricsSource {
+    fn name(&self) -> &'static str {
+        "daemon-metrics"
+    }
+    fn sample(&self) -> Result<Vec<Sample>, String> {
+        Ok(self
+            .metrics
+            .samples()
+            .into_iter()
+            .map(
+                |tddy_metrics::MetricSample {
+                     name,
+                     labels,
+                     value,
+                     counter,
+                 }| Sample {
+                    name,
+                    labels: labels.into_iter().collect(),
+                    kind: if counter {
+                        SeriesKind::Counter
+                    } else {
+                        SeriesKind::Gauge
+                    },
+                    unit: "count".to_string(),
+                    value,
+                },
+            )
+            .collect())
+    }
+}

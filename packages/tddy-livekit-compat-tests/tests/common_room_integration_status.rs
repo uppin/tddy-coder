@@ -62,6 +62,7 @@ fn the_discovery_loop_for(
         Default::default(),
         board.reporter(LIVEKIT_INTEGRATION_ID, "LiveKit"),
         None,
+        None,
     );
     (board, handle)
 }

@@ -26,6 +26,7 @@ use tokio::sync::watch;
 use tokio::task::JoinHandle;
 
 use tddy_daemon_kernel::config::{DaemonConfig, LiveKitConfig};
+use tddy_metrics::{JoinResult, LiveKitRoomKind};
 
 /// Applies a new LiveKit configuration to the running common-room connection.
 ///
@@ -251,6 +252,12 @@ pub struct PeerDiscoveryHandles {
     /// `None` on a host that watches none (a daemon with no session-notification bus).
     pub codebase_watcher:
         Option<Arc<tddy_session_activity::codebase_connection::CodebaseConnectionWatcher>>,
+    /// The daemon's metrics, when the runtime built a registry — reconnects, joins and the
+    /// open-room count are counted only then.
+    pub metrics: Option<Arc<tddy_metrics::DaemonMetrics>>,
+    /// The daemon's one open-rooms counter, shared with the session rooms so the
+    /// `tddy_livekit_rooms_connected` gauge reads every room this daemon holds, not one surface's.
+    pub open_rooms: Arc<crate::connection_counters::OpenRooms>,
 }
 
 /// The real thing: joins the common room as this daemon, serving its RPC roster and running peer
@@ -262,6 +269,12 @@ pub struct DaemonCommonRoomConnector {
     entries: Vec<tddy_rpc::ServiceEntry>,
     /// `None` when this daemon assembled no peer discovery — see [`Self::connect`].
     peer_discovery: Option<PeerDiscoveryHandles>,
+    /// The daemon's metrics, when the runtime built a registry — the RPC participant's calls,
+    /// joins and the open-room count are counted only then.
+    metrics: Option<Arc<tddy_metrics::DaemonMetrics>>,
+    /// The daemon's one open-rooms counter, shared with the session rooms and the discovery
+    /// side, so the gauge reads every room this daemon holds.
+    open_rooms: Arc<crate::connection_counters::OpenRooms>,
 }
 
 impl DaemonCommonRoomConnector {
@@ -269,11 +282,15 @@ impl DaemonCommonRoomConnector {
         config: DaemonConfig,
         entries: Vec<tddy_rpc::ServiceEntry>,
         peer_discovery: Option<PeerDiscoveryHandles>,
+        metrics: Option<Arc<tddy_metrics::DaemonMetrics>>,
+        open_rooms: Arc<crate::connection_counters::OpenRooms>,
     ) -> Self {
         Self {
             config,
             entries,
             peer_discovery,
+            metrics,
+            open_rooms,
         }
     }
 }
@@ -309,6 +326,7 @@ impl CommonRoomConnector for DaemonCommonRoomConnector {
                     handles.signing_key.clone(),
                     handles.status.clone(),
                     handles.codebase_watcher.clone(),
+                    handles.metrics.clone(),
                 ),
             ),
             None => {
@@ -346,6 +364,8 @@ impl CommonRoomConnector for DaemonCommonRoomConnector {
             cloned_entries(&self.entries),
             shutdown.clone(),
             target.livekit().ice_gathering,
+            self.metrics.clone(),
+            Some(Arc::clone(&self.open_rooms)),
         ));
 
         Box::new(RunningCommonRoom {
@@ -430,6 +450,9 @@ async fn wait_unless_shutdown(wait: Duration, shutdown: &AtomicBool) -> bool {
 /// unchanged: this task is the one participant claiming `daemon-{instance}`, it runs one connection
 /// at a time, and [`RunningCommonRoom::disconnect`] stopping it stops every rejoin with it. The
 /// identity is fixed by `token_generator`, which mints a fresh token for every attempt.
+// The two counting handles are arguments like the rest; the crate's own `LiveKitParticipant::join`
+// carries the same allowance.
+#[allow(clippy::too_many_arguments)]
 async fn serve_rpc_participant_until_shutdown(
     url: String,
     room: String,
@@ -437,12 +460,23 @@ async fn serve_rpc_participant_until_shutdown(
     entries: Vec<tddy_rpc::ServiceEntry>,
     shutdown: Arc<AtomicBool>,
     ice_gathering: tddy_daemon_kernel::config::IceGathering,
+    metrics: Option<Arc<tddy_metrics::DaemonMetrics>>,
+    open_rooms: Option<Arc<crate::connection_counters::OpenRooms>>,
 ) {
     let mut backoff = RejoinBackoff::new();
     loop {
         // A roster per connection: joining consumes the service it serves, and every one is a list
-        // of the same `Arc`ed implementations.
-        let roster = tddy_rpc::MultiRpcService::new(cloned_entries(&entries));
+        // of the same `Arc`ed implementations. Instrumented when the runtime built a registry, so
+        // the calls this room serves are counted under the `livekit` listener.
+        let multi = tddy_rpc::MultiRpcService::new(cloned_entries(&entries));
+        let roster: Arc<dyn tddy_rpc::RpcService> = match &metrics {
+            Some(metrics) => Arc::new(tddy_rpc::InstrumentedRpcService::new(
+                multi,
+                Arc::clone(metrics),
+                tddy_metrics::listeners::LIVEKIT_ROSTER,
+            )),
+            None => Arc::new(multi),
+        };
         let joined = tddy_livekit::LiveKitParticipant::join(
             &url,
             &token_generator,
@@ -455,6 +489,12 @@ async fn serve_rpc_participant_until_shutdown(
         .await;
         let wait = match joined {
             Ok(joined) => {
+                if let Some(metrics) = &metrics {
+                    metrics.livekit_join(LiveKitRoomKind::Common, JoinResult::Joined);
+                }
+                // This connection is the daemon's presence in the common room; the guard's drop
+                // (connection ended, or shutdown) takes the room back out of the count.
+                let _open_room = open_rooms.as_ref().map(|rooms| rooms.opened());
                 joined.serve(shutdown.clone()).await;
                 if shutdown.load(Ordering::Relaxed) {
                     return;
@@ -467,6 +507,9 @@ async fn serve_rpc_participant_until_shutdown(
                 wait
             }
             Err(e) => {
+                if let Some(metrics) = &metrics {
+                    metrics.livekit_join(LiveKitRoomKind::Common, JoinResult::Failed);
+                }
                 if shutdown.load(Ordering::Relaxed) {
                     return;
                 }

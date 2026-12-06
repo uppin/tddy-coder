@@ -60,6 +60,12 @@ impl MetricsSampler {
             }
         }
     }
+
+    /// Add one source beyond the standard set the daemon's wiring provides.
+    pub fn with_source(mut self, source: Arc<dyn SampleSource>) -> Self {
+        self.sources.push(source);
+        self
+    }
 }
 
 /// The daemon's store under `<data_dir>/metrics`, and a sampler over the standard sources: the

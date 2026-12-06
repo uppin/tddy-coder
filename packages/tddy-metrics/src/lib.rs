@@ -6,10 +6,11 @@
 
 pub mod process_stats;
 
+use std::collections::BTreeSet;
 use std::future::Future;
 use std::io;
 use std::net::SocketAddr;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 
 use axum::{http::StatusCode, routing::get, Router};
@@ -29,30 +30,194 @@ pub enum StartResult {
     Failed,
 }
 
+/// The serving paths an RPC can arrive on, as the `listener` label names them.
+pub mod listeners {
+    /// The daemon's public web listener (`/rpc`).
+    pub const WEB: &str = "web";
+    /// Tddy Desktop's in-process service.
+    pub const DESKTOP: &str = "desktop";
+    /// The common room's LiveKit RPC participant.
+    pub const LIVEKIT_ROSTER: &str = "livekit";
+    /// The daemon's local Unix socket.
+    pub const LOCAL_SOCKET: &str = "local";
+    /// A session's agent-tool socket.
+    pub const AGENT_SOCKET: &str = "agent";
+}
+
+/// Which kind of LiveKit room an event belongs to — a kind, never a room name, so the label set
+/// stays bounded.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LiveKitRoomKind {
+    Common,
+    Session,
+    Terminal,
+}
+
+impl LiveKitRoomKind {
+    fn as_label(self) -> &'static str {
+        match self {
+            Self::Common => "common",
+            Self::Session => "session",
+            Self::Terminal => "terminal",
+        }
+    }
+}
+
+/// The phases of a LiveKit reconnect, as the SDK reports them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ReconnectPhase {
+    Reconnecting,
+    Reconnected,
+    Disconnected,
+}
+
+impl ReconnectPhase {
+    fn as_label(self) -> &'static str {
+        match self {
+            Self::Reconnecting => "reconnecting",
+            Self::Reconnected => "reconnected",
+            Self::Disconnected => "disconnected",
+        }
+    }
+}
+
+/// How a join attempt ended.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum JoinResult {
+    Joined,
+    Failed,
+}
+
+impl JoinResult {
+    fn as_label(self) -> &'static str {
+        match self {
+            Self::Joined => "joined",
+            Self::Failed => "failed",
+        }
+    }
+}
+
+impl StartResult {
+    fn as_label(self) -> &'static str {
+        match self {
+            Self::Started => "started",
+            Self::Failed => "failed",
+        }
+    }
+}
+
+/// One value of the registry, for a sampler that records it elsewhere (`tddy-metrics-store`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct MetricSample {
+    pub name: String,
+    pub labels: Vec<(String, String)>,
+    pub value: f64,
+    /// A running total rather than a level.
+    pub counter: bool,
+}
+
 /// One RPC call, for `tddy_rpc_requests_total` and `tddy_rpc_request_duration_seconds`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RpcCall<'a> {
     pub service: &'a str,
     pub method: &'a str,
+    /// The serving path it arrived on ([`listeners`]).
+    pub listener: &'a str,
     /// The Connect / gRPC status code name, e.g. `ok`, `not_found`.
     pub code: &'a str,
 }
 
-#[derive(Clone, Debug, Hash, PartialEq, Eq, EncodeLabelSet)]
+#[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd, EncodeLabelSet)]
 struct StartLabels {
     result: &'static str,
 }
 
-#[derive(Clone, Debug, Hash, PartialEq, Eq, EncodeLabelSet)]
+#[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd, EncodeLabelSet)]
 struct ActiveLabels {
     kind: String,
 }
 
-#[derive(Clone, Debug, Hash, PartialEq, Eq, EncodeLabelSet)]
+#[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd, EncodeLabelSet)]
 struct RpcLabels {
     service: String,
     method: String,
     code: String,
+    listener: String,
+}
+
+#[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd, EncodeLabelSet)]
+struct ReconnectLabels {
+    room: &'static str,
+    phase: &'static str,
+}
+
+#[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd, EncodeLabelSet)]
+struct JoinLabels {
+    room: &'static str,
+    result: &'static str,
+}
+
+#[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd, EncodeLabelSet)]
+struct PublishLabels {
+    topic: String,
+}
+
+#[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd, EncodeLabelSet)]
+struct RoomKindLabels {
+    room: &'static str,
+}
+
+impl LabelPairs for StartLabels {
+    fn pairs(&self) -> Vec<(String, String)> {
+        vec![("result".to_string(), self.result.to_string())]
+    }
+}
+
+impl LabelPairs for ActiveLabels {
+    fn pairs(&self) -> Vec<(String, String)> {
+        vec![("kind".to_string(), self.kind.clone())]
+    }
+}
+
+impl LabelPairs for RpcLabels {
+    fn pairs(&self) -> Vec<(String, String)> {
+        vec![
+            ("service".to_string(), self.service.clone()),
+            ("method".to_string(), self.method.clone()),
+            ("code".to_string(), self.code.clone()),
+            ("listener".to_string(), self.listener.clone()),
+        ]
+    }
+}
+
+impl LabelPairs for ReconnectLabels {
+    fn pairs(&self) -> Vec<(String, String)> {
+        vec![
+            ("room".to_string(), self.room.to_string()),
+            ("phase".to_string(), self.phase.to_string()),
+        ]
+    }
+}
+
+impl LabelPairs for JoinLabels {
+    fn pairs(&self) -> Vec<(String, String)> {
+        vec![
+            ("room".to_string(), self.room.to_string()),
+            ("result".to_string(), self.result.to_string()),
+        ]
+    }
+}
+
+impl LabelPairs for PublishLabels {
+    fn pairs(&self) -> Vec<(String, String)> {
+        vec![("topic".to_string(), self.topic.clone())]
+    }
+}
+
+impl LabelPairs for RoomKindLabels {
+    fn pairs(&self) -> Vec<(String, String)> {
+        vec![("room".to_string(), self.room.to_string())]
+    }
 }
 
 /// The RPC-duration buckets (Go-client defaults): 5 ms to 10 s, covering a fast local call to a
@@ -68,14 +233,110 @@ impl MetricConstructor<Histogram> for RpcDurationBuckets {
     }
 }
 
+/// The (label, value) pairs of a label set, in declaration order — what [`DaemonMetrics::samples`]
+/// reports.
+trait LabelPairs: Sized + Clone + Ord {
+    fn pairs(&self) -> Vec<(String, String)>;
+}
+
+/// A counter family plus every label set it has counted, so `samples()` can enumerate the series
+/// it holds — the registry has no iteration API.
+#[derive(Debug)]
+struct Counted<L> {
+    family: Family<L, Counter>,
+    seen: Mutex<BTreeSet<L>>,
+}
+
+impl<L> Counted<L>
+where
+    L: EncodeLabelSet + Clone + Ord + std::hash::Hash + LabelPairs,
+{
+    fn new(family: Family<L, Counter>) -> Self {
+        Self {
+            family,
+            seen: Mutex::new(BTreeSet::new()),
+        }
+    }
+
+    fn bump(&self, labels: &L) {
+        self.family.get_or_create(labels).inc();
+        let mut seen = self.lock_seen();
+        seen.insert(labels.clone());
+    }
+
+    fn samples(&self, name: &str) -> Vec<MetricSample> {
+        let seen = self.lock_seen();
+        seen.iter()
+            .map(|labels| MetricSample {
+                name: name.to_string(),
+                labels: labels.pairs(),
+                value: self.family.get_or_create(labels).get() as f64,
+                counter: true,
+            })
+            .collect()
+    }
+
+    fn lock_seen(&self) -> MutexGuard<'_, BTreeSet<L>> {
+        self.seen
+            .lock()
+            .expect("a counter family's seen-set lock cannot be poisoned by a panic in a caller")
+    }
+}
+
+/// A gauge family labelled the same way, with the label sets it has been set for.
+#[derive(Debug)]
+struct SeenGauge<L> {
+    family: Family<L, Gauge>,
+    seen: Mutex<BTreeSet<L>>,
+}
+
+impl<L> SeenGauge<L>
+where
+    L: EncodeLabelSet + Clone + Ord + std::hash::Hash + LabelPairs,
+{
+    fn new(family: Family<L, Gauge>) -> Self {
+        Self {
+            family,
+            seen: Mutex::new(BTreeSet::new()),
+        }
+    }
+
+    fn set(&self, labels: &L, value: i64) {
+        self.family.get_or_create(labels).set(value);
+        self.seen
+            .lock()
+            .expect("a gauge family's seen-set lock cannot be poisoned by a panic in a caller")
+            .insert(labels.clone());
+    }
+
+    fn samples(&self, name: &str) -> Vec<MetricSample> {
+        let seen = self
+            .seen
+            .lock()
+            .expect("a gauge family's seen-set lock cannot be poisoned by a panic in a caller");
+        seen.iter()
+            .map(|labels| MetricSample {
+                name: name.to_string(),
+                labels: labels.pairs(),
+                value: self.family.get_or_create(labels).get() as f64,
+                counter: false,
+            })
+            .collect()
+    }
+}
+
 /// The daemon's metric families.
 #[derive(Debug)]
 pub struct DaemonMetrics {
     registry: Registry,
-    session_starts: Family<StartLabels, Counter>,
-    sessions_active: Family<ActiveLabels, Gauge>,
-    rpc_requests: Family<RpcLabels, Counter>,
+    session_starts: Counted<StartLabels>,
+    sessions_active: SeenGauge<ActiveLabels>,
+    rpc_requests: Counted<RpcLabels>,
     rpc_durations: Family<RpcLabels, Histogram, RpcDurationBuckets>,
+    livekit_reconnects: Counted<ReconnectLabels>,
+    livekit_joins: Counted<JoinLabels>,
+    livekit_publish_failures: Counted<PublishLabels>,
+    livekit_set_metadata_timeouts: Counted<RoomKindLabels>,
     livekit_rooms: Gauge,
     open_fds: Gauge,
     limits: Option<tddy_limits::LimitRegistry>,
@@ -103,7 +364,7 @@ impl DaemonMetrics {
 
         let session_starts = Family::<StartLabels, Counter>::default();
         registry.register(
-            "tddy_session_starts_total",
+            "tddy_session_starts",
             "Session starts by outcome.",
             session_starts.clone(),
         );
@@ -117,8 +378,8 @@ impl DaemonMetrics {
 
         let rpc_requests = Family::<RpcLabels, Counter>::default();
         registry.register(
-            "tddy_rpc_requests_total",
-            "RPC calls by service, method and status code.",
+            "tddy_rpc_requests",
+            "RPC calls by service, method, status code and serving listener.",
             rpc_requests.clone(),
         );
 
@@ -129,9 +390,37 @@ impl DaemonMetrics {
             );
         registry.register_with_unit(
             "tddy_rpc_request_duration",
-            "RPC dispatch latency by service, method and status code.",
+            "RPC dispatch latency by service, method, status code and serving listener.",
             Unit::Seconds,
             rpc_durations.clone(),
+        );
+
+        let livekit_reconnects = Family::<ReconnectLabels, Counter>::default();
+        registry.register(
+            "tddy_livekit_reconnects",
+            "LiveKit reconnect phases by room kind.",
+            livekit_reconnects.clone(),
+        );
+
+        let livekit_joins = Family::<JoinLabels, Counter>::default();
+        registry.register(
+            "tddy_livekit_joins",
+            "LiveKit room join attempts by room kind and outcome.",
+            livekit_joins.clone(),
+        );
+
+        let livekit_publish_failures = Family::<PublishLabels, Counter>::default();
+        registry.register(
+            "tddy_livekit_publish_failures",
+            "Failed LiveKit data publishes by topic.",
+            livekit_publish_failures.clone(),
+        );
+
+        let livekit_set_metadata_timeouts = Family::<RoomKindLabels, Counter>::default();
+        registry.register(
+            "tddy_livekit_set_metadata_timeouts",
+            "LiveKit set_metadata calls that timed out, by room kind.",
+            livekit_set_metadata_timeouts.clone(),
         );
 
         let livekit_rooms = Gauge::default();
@@ -143,10 +432,14 @@ impl DaemonMetrics {
 
         Self {
             registry,
-            session_starts,
-            sessions_active,
-            rpc_requests,
+            session_starts: Counted::new(session_starts),
+            sessions_active: SeenGauge::new(sessions_active),
+            rpc_requests: Counted::new(rpc_requests),
             rpc_durations,
+            livekit_reconnects: Counted::new(livekit_reconnects),
+            livekit_joins: Counted::new(livekit_joins),
+            livekit_publish_failures: Counted::new(livekit_publish_failures),
+            livekit_set_metadata_timeouts: Counted::new(livekit_set_metadata_timeouts),
             livekit_rooms,
             open_fds,
             limits: None,
@@ -163,21 +456,18 @@ impl DaemonMetrics {
     }
 
     pub fn session_started(&self, result: StartResult) {
-        let result = match result {
-            StartResult::Started => "started",
-            StartResult::Failed => "failed",
-        };
-        self.session_starts
-            .get_or_create(&StartLabels { result })
-            .inc();
+        self.session_starts.bump(&StartLabels {
+            result: result.as_label(),
+        });
     }
 
     pub fn set_sessions_active(&self, kind: &str, count: i64) {
-        self.sessions_active
-            .get_or_create(&ActiveLabels {
+        self.sessions_active.set(
+            &ActiveLabels {
                 kind: kind.to_string(),
-            })
-            .set(count);
+            },
+            count,
+        );
     }
 
     pub fn rpc_completed(&self, call: &RpcCall<'_>, elapsed: Duration) {
@@ -185,11 +475,73 @@ impl DaemonMetrics {
             service: call.service.to_string(),
             method: call.method.to_string(),
             code: call.code.to_string(),
+            listener: call.listener.to_string(),
         };
-        self.rpc_requests.get_or_create(&labels).inc();
+        self.rpc_requests.bump(&labels);
         self.rpc_durations
             .get_or_create(&labels)
             .observe(elapsed.as_secs_f64());
+    }
+
+    /// A LiveKit reconnect phase in a room of `room` kind (`tddy_livekit_reconnects_total{room,phase}`).
+    pub fn livekit_reconnect(&self, room: LiveKitRoomKind, phase: ReconnectPhase) {
+        self.livekit_reconnects.bump(&ReconnectLabels {
+            room: room.as_label(),
+            phase: phase.as_label(),
+        });
+    }
+
+    /// A join attempt (`tddy_livekit_joins_total{room,result}`).
+    pub fn livekit_join(&self, room: LiveKitRoomKind, result: JoinResult) {
+        self.livekit_joins.bump(&JoinLabels {
+            room: room.as_label(),
+            result: result.as_label(),
+        });
+    }
+
+    /// A publish that failed (`tddy_livekit_publish_failures_total{topic}`).
+    pub fn livekit_publish_failed(&self, topic: &str) {
+        self.livekit_publish_failures.bump(&PublishLabels {
+            topic: topic.to_string(),
+        });
+    }
+
+    /// A `set_metadata` that timed out (`tddy_livekit_set_metadata_timeouts_total{room}`).
+    pub fn livekit_set_metadata_timed_out(&self, room: LiveKitRoomKind) {
+        self.livekit_set_metadata_timeouts.bump(&RoomKindLabels {
+            room: room.as_label(),
+        });
+    }
+
+    /// Every counter and gauge of this registry's own families, for the metrics store's sampler —
+    /// the scrape-time gauges (`process_open_fds`), the latency histogram and the limit families
+    /// are recorded by their own sources.
+    #[must_use]
+    pub fn samples(&self) -> Vec<MetricSample> {
+        let mut samples = Vec::new();
+        samples.extend(self.session_starts.samples("tddy_session_starts_total"));
+        samples.extend(self.sessions_active.samples("tddy_sessions_active"));
+        samples.extend(self.rpc_requests.samples("tddy_rpc_requests_total"));
+        samples.extend(
+            self.livekit_reconnects
+                .samples("tddy_livekit_reconnects_total"),
+        );
+        samples.extend(self.livekit_joins.samples("tddy_livekit_joins_total"));
+        samples.extend(
+            self.livekit_publish_failures
+                .samples("tddy_livekit_publish_failures_total"),
+        );
+        samples.extend(
+            self.livekit_set_metadata_timeouts
+                .samples("tddy_livekit_set_metadata_timeouts_total"),
+        );
+        samples.push(MetricSample {
+            name: "tddy_livekit_rooms_connected".to_string(),
+            labels: Vec::new(),
+            value: self.livekit_rooms.get() as f64,
+            counter: false,
+        });
+        samples
     }
 
     pub fn set_livekit_rooms_connected(&self, count: i64) {

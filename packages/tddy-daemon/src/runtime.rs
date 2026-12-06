@@ -188,6 +188,20 @@ impl RuntimeOptions {
     }
 }
 
+/// The daemon's Prometheus registry, one per runtime (never global): built when the config asks
+/// for the private listener that serves it, or for the metrics store that records it (a store
+/// with no registry would have nothing to record). `tddy_build_info` carries this binary's
+/// version.
+pub fn daemon_metrics_for(config: &DaemonConfig) -> Option<Arc<tddy_metrics::DaemonMetrics>> {
+    if config.metrics.is_none() && !config.metrics_store.enabled {
+        return None;
+    }
+    Some(Arc::new(
+        tddy_metrics::DaemonMetrics::new(env!("CARGO_PKG_VERSION"))
+            .with_limits(tddy_limits::LimitRegistry::process()),
+    ))
+}
+
 /// An assembled daemon: every service it hosts, plus the configuration it was built from.
 pub struct DaemonRuntime {
     /// The RPC roster, ready to hand to `MultiRpcService` — over HTTP, over LiveKit, or over a

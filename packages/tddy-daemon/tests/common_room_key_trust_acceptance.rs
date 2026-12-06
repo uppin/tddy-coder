@@ -202,6 +202,7 @@ impl Fleet {
             tddy_daemon_extensions::IntegrationStatusBoard::new()
                 .reporter(tddy_daemon_livekit::LIVEKIT_INTEGRATION_ID, "LiveKit"),
             None,
+            None,
         );
         Daemon {
             instance_id: local_instance_id_for_config(&config),

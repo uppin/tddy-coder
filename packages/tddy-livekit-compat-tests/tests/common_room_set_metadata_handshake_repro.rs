@@ -77,6 +77,7 @@ fn spawn_common_room_discovery(
             "LiveKit",
         ),
         None,
+        None,
     );
     room_slot
 }

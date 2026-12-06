@@ -32,6 +32,8 @@ impl Registries {
         config: &DaemonConfig,
         user_resolver: Option<&SessionUserResolver>,
         tddy_data_dir: &std::path::Path,
+        metrics: Option<Arc<tddy_metrics::DaemonMetrics>>,
+        open_rooms: Arc<tddy_daemon_livekit::connection_counters::OpenRooms>,
     ) -> Self {
         // The handle the config service reconfigures the LiveKit connection through. Built before the
         // roster because the roster holds it; the connection it supervises is assembled at the end,
@@ -61,8 +63,15 @@ impl Registries {
         // One registry of hosted session rooms for the whole daemon: `StartSession` opens rooms in it
         // and both deletion paths — the `DeleteSession` RPC and Telegram's Delete button — close them
         // there. Two registries would mean a room only one of them could ever stop hosting.
-        let shared_session_rooms =
-            Arc::new(tddy_daemon_livekit::session_room::SessionRoomRegistry::new());
+        // Counted on the daemon's metrics when it built a registry: publish failures and the
+        // rooms this daemon holds.
+        let shared_session_rooms = match metrics {
+            Some(metrics) => Arc::new(
+                tddy_daemon_livekit::session_room::SessionRoomRegistry::new()
+                    .with_metrics(metrics, open_rooms),
+            ),
+            None => Arc::new(tddy_daemon_livekit::session_room::SessionRoomRegistry::new()),
+        };
         // The owning daemons admitted to those rooms: the host records the first admit, the admission
         // service served on the common room refreshes it, and the delete paths revoke against the same
         // set.

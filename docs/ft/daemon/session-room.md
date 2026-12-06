@@ -154,6 +154,12 @@ consecutive snapshots:
 - a changed tracked-diff summary is a **`files_changed`** event;
 - an identical snapshot publishes nothing.
 
+A publish that fails — the room's connection dropped under it — is counted as
+`tddy_livekit_publish_failures_total{topic}` (the topics are `worktree.activity` and
+`session.activity`), beside the log warning the failure already carried; each hosted room also
+holds one open-room slot in `tddy_livekit_rooms_connected` for as long as the daemon hosts it. See
+[daemon-settings § Prometheus metrics](daemon-settings.md#prometheus-metrics).
+
 A change in the **untracked** file count alone produces no event but does refresh room metadata. The
 event schema carries numstat counts, which are all zero for an untracked path, so such an event would
 be a notification with no content — and every write is untracked for the moment between the file

@@ -194,6 +194,9 @@ fn start_local_socket_server(
                 exec_tools: exec_tool_adapter,
                 work_queue: work_queue_adapter,
             },
+            // This harness asserts the mount, not the metrics; the counting layer's own tests
+            // cover the recording.
+            None,
             shutdown,
         )
         .await

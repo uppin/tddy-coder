@@ -13,6 +13,7 @@ impl BuildContext {
         if self.options.host == RuntimeHost::Binary {
             self.tasks.local_socket = Some(LocalSocketTransport {
                 socket_path: m.mount.config_arc.local_socket_path(),
+                metrics: self.metrics.clone(),
                 services: local_socket_services(m),
             });
         }

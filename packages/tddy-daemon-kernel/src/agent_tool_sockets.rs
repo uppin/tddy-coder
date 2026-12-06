@@ -197,6 +197,9 @@ pub struct AgentToolSockets {
     /// Services served per user beside the roster, on that user's one socket (the host-session
     /// service, `#agent-tools` 31/32).
     user_scoped: Arc<std::sync::Mutex<Vec<Arc<dyn UserScopedService>>>>,
+    /// The daemon's metrics, when the runtime built a registry — the calls the sockets serve are
+    /// counted under the `agent` listener only then. Installed by the composition root.
+    metrics: std::sync::OnceLock<Arc<tddy_metrics::DaemonMetrics>>,
 }
 
 impl AgentToolSockets {
@@ -208,7 +211,14 @@ impl AgentToolSockets {
             servers: std::sync::Mutex::default(),
             inherited: std::sync::Mutex::default(),
             user_scoped: Arc::default(),
+            metrics: std::sync::OnceLock::new(),
         }
+    }
+
+    /// Count the calls the sockets serve on the daemon's metrics, under the `agent` listener.
+    /// Called by the composition root once, before any socket is served.
+    pub fn install_metrics(&self, metrics: Arc<tddy_metrics::DaemonMetrics>) {
+        let _ = self.metrics.set(metrics);
     }
 
     /// How this daemon's sessions are told where to report.
@@ -338,6 +348,7 @@ impl AgentToolSockets {
             os_user.to_string(),
             Arc::clone(&self.roster),
             Arc::clone(&self.user_scoped),
+            self.metrics.get().cloned(),
         ));
         servers.insert(
             os_user.to_string(),
@@ -446,6 +457,7 @@ async fn serve(
     owner: String,
     roster: Arc<std::sync::Mutex<Vec<ServiceEntry>>>,
     user_scoped: Arc<std::sync::Mutex<Vec<Arc<dyn UserScopedService>>>>,
+    metrics: Option<Arc<tddy_metrics::DaemonMetrics>>,
 ) {
     loop {
         let stream = match listener.accept().await {
@@ -477,10 +489,21 @@ async fn serve(
                 .map(|service| service.entry_for(&owner)),
         );
         let (reader, writer) = tokio::io::split(stream);
+        // Instrumented when the runtime built a registry, so the calls an agent makes over this
+        // socket are counted under the `agent` listener.
+        let multi = MultiRpcService::new(entries);
+        let dispatch: Arc<dyn tddy_rpc::RpcService> = match &metrics {
+            Some(metrics) => Arc::new(tddy_rpc::InstrumentedRpcService::new(
+                multi,
+                Arc::clone(metrics),
+                tddy_metrics::listeners::AGENT_SOCKET,
+            )),
+            None => Arc::new(multi),
+        };
         let (_client, endpoint) = tddy_stdio::StdioEndpoint::from_duplex(
             reader,
             writer,
-            MultiRpcService::new(entries),
+            dispatch,
             tddy_rpc::RequestTransport::UnixSocket,
         );
         tokio::spawn(endpoint.run());

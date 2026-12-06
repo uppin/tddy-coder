@@ -34,6 +34,7 @@ tddy-discovery = { path = "../tddy-discovery" }
 # the sandbox crate's, and the daemon's YAML block is a serde mirror of it.
 tddy-sandbox = { path = "../tddy-sandbox" }
 tddy-rpc = { path = "../tddy-rpc" }
+tddy-metrics = { path = "../tddy-metrics" }
 # `PeerForwarder`: the transport `CommonRoom` forwards through.
 tddy-daemon-extensions = { path = "../tddy-daemon-extensions" }
 tddy-service = { path = "../tddy-service" }

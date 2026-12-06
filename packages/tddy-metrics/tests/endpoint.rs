@@ -7,14 +7,23 @@ use std::time::Duration;
 use tddy_metrics::{DaemonMetrics, MetricsServer, RpcCall, StartResult};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
-const INITIAL_FAMILIES: [&str; 7] = [
-    "tddy_build_info",
-    "process_open_fds",
-    "tddy_sessions_active",
-    "tddy_session_starts_total",
-    "tddy_rpc_requests_total",
-    "tddy_rpc_request_duration_seconds",
-    "tddy_livekit_rooms_connected",
+/// Every family the registry starts with: its registered name, its metric type as the `# TYPE`
+/// line names it, and — when a fresh registry already carries a sample — the exact name that
+/// sample line carries. The exporter appends `_total` to counter sample names itself, so the
+/// registered stem and the exposed sample name differ on purpose; a family registered with
+/// `_total` would expose a doubled name.
+const INITIAL_FAMILIES: [(&str, &str, Option<&str>); 7] = [
+    ("tddy_build_info", "info", Some("tddy_build_info_info")),
+    ("process_open_fds", "gauge", Some("process_open_fds")),
+    ("tddy_sessions_active", "gauge", None),
+    ("tddy_session_starts", "counter", None),
+    ("tddy_rpc_requests", "counter", None),
+    ("tddy_rpc_request_duration_seconds", "histogram", None),
+    (
+        "tddy_livekit_rooms_connected",
+        "gauge",
+        Some("tddy_livekit_rooms_connected"),
+    ),
 ];
 
 async fn a_running_metrics_listener(metrics: Arc<DaemonMetrics>) -> SocketAddr {
@@ -47,12 +56,25 @@ async fn the_metrics_listener_serves_every_initial_family() {
     let response = get(addr, "/metrics").await;
 
     assert!(response.starts_with("HTTP/1.1 200"), "{response}");
-    for family in INITIAL_FAMILIES {
+    for (family, kind, sample) in INITIAL_FAMILIES {
         assert!(
-            response.contains(family),
-            "missing {family} in:\n{response}"
+            response.contains(&format!("# TYPE {family} {kind}")),
+            "missing `# TYPE {family} {kind}` in:\n{response}"
         );
+        if let Some(sample) = sample {
+            assert!(
+                response.lines().any(|l| {
+                    l.starts_with(sample)
+                        && matches!(l[sample.len()..].chars().next(), Some('{') | Some(' '))
+                }),
+                "missing a `{sample}` sample line in:\n{response}"
+            );
+        }
     }
+    assert!(
+        !response.contains("_total_total"),
+        "a counter's exposed name is doubled:\n{response}"
+    );
     assert!(response.contains("version=\"1.2.3\""), "{response}");
 }
 
@@ -69,6 +91,7 @@ async fn only_the_metrics_path_is_served() {
 fn an_rpc_call_is_counted_by_service_method_and_code() {
     let metrics = DaemonMetrics::new("1.2.3");
     let call = RpcCall {
+        listener: tddy_metrics::listeners::WEB,
         service: "session.SessionService",
         method: "ListSessions",
         code: "ok",
@@ -80,7 +103,7 @@ fn an_rpc_call_is_counted_by_service_method_and_code() {
     let text = metrics.encode();
     assert!(
         text.lines()
-            .any(|l| l.starts_with("tddy_rpc_requests_total")
+            .any(|l| l.starts_with("tddy_rpc_requests_total{")
                 && l.contains("service=\"session.SessionService\"")
                 && l.contains("method=\"ListSessions\"")
                 && l.contains("code=\"ok\"")
@@ -105,27 +128,27 @@ fn session_starts_and_active_sessions_are_reported() {
     let text = metrics.encode();
     assert!(
         text.lines()
-            .any(|l| l.starts_with("tddy_session_starts_total")
+            .any(|l| l.starts_with("tddy_session_starts_total{")
                 && l.contains("result=\"started\"")
                 && l.ends_with(" 1")),
         "{text}"
     );
     assert!(
         text.lines()
-            .any(|l| l.starts_with("tddy_session_starts_total")
+            .any(|l| l.starts_with("tddy_session_starts_total{")
                 && l.contains("result=\"failed\"")
                 && l.ends_with(" 1")),
         "{text}"
     );
     assert!(
-        text.lines().any(|l| l.starts_with("tddy_sessions_active")
+        text.lines().any(|l| l.starts_with("tddy_sessions_active{")
             && l.contains("kind=\"agent\"")
             && l.ends_with(" 3")),
         "{text}"
     );
     assert!(
         text.lines()
-            .any(|l| l.starts_with("tddy_livekit_rooms_connected") && l.ends_with(" 1")),
+            .any(|l| l.starts_with("tddy_livekit_rooms_connected ") && l.ends_with(" 1")),
         "{text}"
     );
 }

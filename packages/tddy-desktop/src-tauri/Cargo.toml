@@ -40,6 +40,7 @@ tddy-session-lifecycle = { path = "../../tddy-session-lifecycle" }
 # the reason it happens before the daemon builds its own. Extracted from `tddy-daemon`.
 tddy-spawn = { path = "../../tddy-spawn" }
 tddy-rpc = { path = "../../tddy-rpc" }
+tddy-metrics = { path = "../../tddy-metrics" }
 tddy-tauri-rpc = { path = "../../tddy-tauri-rpc" }
 tddy-core = { path = "../../tddy-core" }
 # The runtime itself is Tauri's (`tauri::async_runtime`), which is tokio. "time" bounds a quit
