@@ -87,10 +87,10 @@ First push: the two `CoderWorkspaceApi` methods, the three provider methods and 
 
 ## Scope
 
-- [ ] REST: `PUT /ttl {ttl_ms|null}`, `PUT /extend {deadline}`
-- [ ] Provider: set / extend / cancel with refusals; re-read after each
-- [ ] Capabilities advertise the three
-- [ ] Proto + handlers + routing
+- [x] REST: `PUT /ttl {ttl_ms|null}`, `PUT /extend {deadline}`
+- [x] Provider: set / extend / cancel with refusals; re-read after each
+- [x] Capabilities advertise the three
+- [x] Proto + handlers + routing
 
 ## Technical Changes
 
@@ -135,9 +135,9 @@ message HostShutdownResponse { HostLifecycleState state = 1; }
 
 ## Implementation Milestones
 
-- [ ] REST endpoints
-- [ ] Provider operations + refusals
-- [ ] RPCs
+- [x] REST endpoints
+- [x] Provider operations + refusals
+- [x] RPCs
 
 ## Testing Plan
 
@@ -168,11 +168,33 @@ _(populated during development)_
 clean. Red: 7 provider tests at `TODO(coder-schedule)` (one reaches n3's `capabilities` TODO — the planned behaviour
 need on n3), 2 RPC tests (handlers `unimplemented`).
 
+**Green-step result (2026-12-06):** all red tests green. `./test -p tddy-host-service`: 21/21 targets ok, 0 failed
+(217 lib tests + 13 acceptance targets incl. the 8 schedule, 6 REST and 2 RPC tests). Clippy (`-p tddy-host-service
+-p tddy-service --all-targets --no-deps -D warnings`) clean; `cargo fmt` clean. Added beyond the red set: 6 REST
+stub tests (`tests/coder_schedule_rest_acceptance.rs`, per the Testing Plan — red first at the `todo!`s) and 1
+planned-behaviour test (`setting_a_shutdown_in_the_past_is_refused_and_nothing_is_sent_to_coder`), both coverable
+once the fixtures went clock-relative (below).
+
 ## Decisions & Trade-offs
 
 - **Re-read after every operation**: Coder versions differ in what `/ttl` does to the running build;
   the answer is what Coder reports, not what was asked.
 - **Set turns auto-stop on first**: an `/extend` on a manual-shutdown workspace is refused by Coder.
+- **The provider polices the past; Coder judges the future** (green, 2026-12-06): `set_shutdown` refuses
+  `at` in the past itself ("the time is in the past") before any call; whether a *future* time is
+  acceptable (e.g. beyond the template's max deadline) is Coder's judgement, arriving as `Rejected` in
+  its own words. This is the same split the re-read decision already draws.
+- **Schedule fixtures are clock-relative** (green, 2026-12-06): the red fixtures pinned absolute
+  timestamps authored 2026-12-04, which the calendar overtook and which the past-time refusal would
+  refuse. `coder_schedule_acceptance.rs` / `host_shutdown_rpc_acceptance.rs` now derive their deadline
+  from a shared `a_deadline()` helper (now + 24 h) — same assertions, same semantics; the REST wire
+  tests keep an absolute value because they pin the exact RFC3339 string.
+- **`NoLifecycle` refuses the schedule ops naming its kind** (green, 2026-12-06): start/stop already
+  refused with the kind's reason; the schedule ops fell through to the port trait's generic default,
+  which the reviewed SSH refusal test rejects. The trait and its defaults are untouched; no test pins
+  the generic wording, and `tddy-vm`'s provider keeps its own kind-naming override.
+- **A 400/403 on a change endpoint is `Rejected`, not `Unusable`**: a change refusal is the deployment
+  saying no, not an answer the client cannot read; `workspace()`'s generic mapping stays for reads.
 
 ## Refactoring Needed
 
@@ -184,6 +206,26 @@ need on n3), 2 RPC tests (handlers `unimplemented`).
 ## Validation Results
 
 ### /validate-changes
+
+Run 2026-12-06 against `origin/master` (base repointed after #1125 squash-merged; leak check clean —
+3 commits, all this PR's own):
+
+| Package | Build | Notes |
+|---|---|---|
+| tddy-host-service | ✅ Pass | also `./test -p tddy-host-service` 21/21 targets ok |
+| tddy-service | ✅ Pass | proto unchanged in green; consumers compile |
+
+- Stack boundary: ✅ clean — only this PR's files; port trait untouched (additive `ALL_OPS` const +
+  `NoLifecycle` overrides required by the reviewed SSH refusal test); no `## Dependencies` symbol
+  implemented here; no unplanned deletions.
+- Stubs: no `TODO(coder-schedule)` / `todo!` / `unimplemented!` left in `tddy-host-service/src`
+  (the three remaining `TODO` hits are pre-existing `host-stats-footer` / `host-desktops` markers).
+- Changeset sync: Scope and Milestones marked complete; 🆕 items recorded (REST suite, past-time
+  refusal + clock-relative fixtures, `NoLifecycle` overrides) — all claimed by this document's
+  Testing Plan / reviewed red tests, none deferred.
+- Risks: no Critical, no Warning. Info: the live-deployment question (`PUT /ttl` vs the running
+  build's deadline) stays with `docs/dev/todo/2026-11-16-coder-hosts-never-run-against-a-real-deployment.md`,
+  as its Prerequisites verdict already records.
 ### /validate-tests
 ### /validate-prod-ready
 ### /analyze-clean-code
@@ -198,11 +240,11 @@ need on n3), 2 RPC tests (handlers `unimplemented`).
 - [x] Run acceptance tests (verify they fail)
 - [x] USER REVIEW — acceptance tests
 - [x] TDD Red — write failing unit/integration tests
-- [ ] TDD Green — implement with quality code
-- [ ] Update documentation with progress
+- [x] TDD Green — implement with quality code
+- [x] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete
-- [ ] Run the touched packages' tests (`./test -p {package}` per package) — verify 100% pass
-- [ ] Validate changes (/validate-changes)
+- [x] Run the touched packages' tests (`./test -p {package}` per package) — verify 100% pass
+- [x] Validate changes (/validate-changes)
 - [ ] Refactor issues from change validation
 - [ ] USER REVIEW — development complete
 - [ ] Validate tests (/validate-tests)
