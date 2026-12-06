@@ -30,3 +30,15 @@ from the daemon's YAML clamped to the supervisor's ceilings), passes its name on
 spawn, every relayed agent of that session and its clone, and destroys it when the session ends
 (`DestroyScope`). A daemon-side test with a fake supervisor pins that each request names the scope it
 created, and that a session start whose `CreateScope` fails is refused rather than run unscoped.
+
+## Concurrent changes
+
+- **2026-12-06, `#bounds` n17 (per-session process metrics,
+  `docs/dev/1-WIP/2026-12-06-bounds-session-process-metrics.md`)** — records each live session's
+  memory, CPU and processes by walking its process tree (`source=walk`). Its operator-approved design
+  also reads a session's scope (`memory.current`, `memory.peak`, `cpu.stat`, labelled `source=cgroup`),
+  deferred to **this** record because no scope exists to read (operator, 2026-12-06: *"Walk only;
+  cgroup later"*). Closing this record therefore also means: the session's scope becomes its metrics
+  root — `SessionProcessRoots` (`tddy-metrics-store`) gains the scope, and `SessionProcessSource`
+  reads the scope's files instead of walking — so the subtree a scope sees (double-forked build
+  servers included) is counted. The walk stays for sessions without a scope (macOS, `--user`).
