@@ -229,3 +229,51 @@ async fn an_unknown_workspace_is_not_found() {
         "got {refused:?}"
     );
 }
+
+#[tokio::test]
+async fn a_forbidden_call_is_rejected_with_coders_message() {
+    // Given — Coder refusing with its own words in a JSON body
+    let deployment = a_deployment((
+        StatusCode::FORBIDDEN,
+        json!({ "message": "you do not have permission to extend this workspace" }),
+    ))
+    .await;
+    let client = the_client();
+
+    // When
+    let refused = client
+        .put_extend(&the_credentials(&deployment.url), WS_ID, DEADLINE)
+        .await
+        .expect_err("the deployment refuses the call");
+
+    // Then
+    assert_eq!(
+        refused,
+        CoderRestError::Rejected("you do not have permission to extend this workspace".to_string())
+    );
+}
+
+#[tokio::test]
+async fn a_server_failure_is_unusable_naming_what_was_seen() {
+    // Given — a deployment failing with a body that is not a refusal's message
+    let deployment = a_deployment((
+        StatusCode::INTERNAL_SERVER_ERROR,
+        json!({ "detail": "internal error" }),
+    ))
+    .await;
+    let client = the_client();
+
+    // When
+    let refused = client
+        .put_ttl(&the_credentials(&deployment.url), WS_ID, None)
+        .await
+        .expect_err("the deployment failed");
+
+    // Then
+    assert_eq!(
+        refused,
+        CoderRestError::Unusable(
+            "500 Internal Server Error: {\"detail\":\"internal error\"}".to_string()
+        )
+    );
+}

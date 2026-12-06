@@ -143,12 +143,7 @@ impl CoderWorkspaceApi for CoderRestClient {
             return Err(CoderRestError::NotFound(format!("{owner}/{name}")));
         }
         if !status.is_success() {
-            let seen: String = body.trim().chars().take(REFUSAL_BODY_LIMIT).collect();
-            return Err(CoderRestError::Unusable(if seen.is_empty() {
-                status.to_string()
-            } else {
-                format!("{status}: {seen}")
-            }));
+            return Err(unusable_response(status, &body));
         }
         workspace_detail_of(&body)
     }
@@ -221,14 +216,20 @@ async fn change_outcome(
         return Err(CoderRestError::NotFound(workspace_id.to_string()));
     }
     if !status.is_success() {
-        let seen: String = body.trim().chars().take(REFUSAL_BODY_LIMIT).collect();
-        return Err(CoderRestError::Unusable(if seen.is_empty() {
-            status.to_string()
-        } else {
-            format!("{status}: {seen}")
-        }));
+        return Err(unusable_response(status, &body));
     }
     Ok(())
+}
+
+/// The error for a status this client cannot read: what the deployment answered, truncated to
+/// the body limit an error carries.
+fn unusable_response(status: reqwest::StatusCode, body: &str) -> CoderRestError {
+    let seen: String = body.trim().chars().take(REFUSAL_BODY_LIMIT).collect();
+    CoderRestError::Unusable(if seen.is_empty() {
+        status.to_string()
+    } else {
+        format!("{status}: {seen}")
+    })
 }
 
 /// The deployment's reason for refusing a token: its JSON `message`, or the body itself.

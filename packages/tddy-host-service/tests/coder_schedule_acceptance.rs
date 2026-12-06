@@ -14,7 +14,7 @@ use std::sync::{Arc, Mutex};
 use async_trait::async_trait;
 use pretty_assertions::assert_eq;
 use tddy_credentials::SecretString;
-use tddy_host_service::coder_lifecycle::CoderHostLifecycle;
+use tddy_host_service::coder_lifecycle::{CoderHostLifecycle, MAX_EXTEND_BY_MS};
 use tddy_host_service::coder_rest::{CoderRestError, CoderWorkspaceApi, CoderWorkspaceDetail};
 use tddy_host_service::coder_workspaces::CoderCredentials;
 use tddy_host_service::host_lifecycle::{HostLifecycle, HostLifecycleError, LifecycleOp};
@@ -154,6 +154,7 @@ async fn setting_a_shutdown_on_a_manual_shutdown_workspace_turns_auto_stop_on_an
     assert_eq!(state.shutdown_at_unix_ms, Some(at));
     let calls = deployment.calls.lock().unwrap().clone();
     assert_eq!(calls.len(), 2, "{calls:?}");
+    // The ttl it asked for is `at − now` — clock-derived, so only its presence is pinned here.
     assert!(
         calls[0].starts_with(&format!("PUT /workspaces/{WS_ID}/ttl Some(")),
         "{calls:?}"
@@ -259,8 +260,8 @@ async fn a_coder_refusal_is_returned_with_coders_message() {
     );
 }
 
-#[tokio::test]
-async fn a_coder_host_advertises_set_extend_and_cancel() {
+#[test]
+fn a_coder_host_advertises_set_extend_and_cancel() {
     // Given
     let devbox = the_devbox(a_deployment("running", Some(a_deadline()), Some(8 * HOUR)));
 
@@ -268,9 +269,9 @@ async fn a_coder_host_advertises_set_extend_and_cancel() {
     let capabilities = devbox.capabilities();
 
     // Then
-    assert!(
-        capabilities.set_shutdown && capabilities.extend_shutdown && capabilities.cancel_shutdown
-    );
+    assert!(capabilities.set_shutdown, "set_shutdown");
+    assert!(capabilities.extend_shutdown, "extend_shutdown");
+    assert!(capabilities.cancel_shutdown, "cancel_shutdown");
 }
 
 #[tokio::test]
@@ -289,6 +290,33 @@ async fn setting_a_shutdown_in_the_past_is_refused_and_nothing_is_sent_to_coder(
         HostLifecycleError::NotApplicable {
             op: LifecycleOp::SetShutdown,
             reason: "the time is in the past".to_string(),
+        }
+    );
+    assert!(
+        deployment.calls.lock().unwrap().is_empty(),
+        "nothing was sent to Coder"
+    );
+}
+
+#[tokio::test]
+async fn extending_by_more_than_24_hours_is_refused_and_nothing_is_sent_to_coder() {
+    // Given
+    let deployment = a_deployment("running", Some(a_deadline()), Some(8 * HOUR));
+    let devbox = the_devbox(deployment.clone());
+
+    // When
+    let refused = devbox
+        .extend_shutdown(MAX_EXTEND_BY_MS + 1)
+        .await
+        .expect_err("beyond the limit");
+
+    // Then
+    assert_eq!(
+        refused,
+        HostLifecycleError::NotApplicable {
+            op: LifecycleOp::ExtendShutdown,
+            reason: "the extension is more than the 24 hours a shutdown can be extended by"
+                .to_string(),
         }
     );
     assert!(

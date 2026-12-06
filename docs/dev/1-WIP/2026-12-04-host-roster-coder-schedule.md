@@ -169,11 +169,13 @@ clean. Red: 7 provider tests at `TODO(coder-schedule)` (one reaches n3's `capabi
 need on n3), 2 RPC tests (handlers `unimplemented`).
 
 **Green-step result (2026-12-06):** all red tests green. `./test -p tddy-host-service`: 21/21 targets ok, 0 failed
-(217 lib tests + 13 acceptance targets incl. the 8 schedule, 6 REST and 2 RPC tests). Clippy (`-p tddy-host-service
--p tddy-service --all-targets --no-deps -D warnings`) clean; `cargo fmt` clean. Added beyond the red set: 6 REST
-stub tests (`tests/coder_schedule_rest_acceptance.rs`, per the Testing Plan — red first at the `todo!`s) and 1
-planned-behaviour test (`setting_a_shutdown_in_the_past_is_refused_and_nothing_is_sent_to_coder`), both coverable
-once the fixtures went clock-relative (below).
+(217 lib tests + 13 acceptance targets incl. the 9 schedule, 8 REST and 4 RPC tests — the REST and RPC suites grew
+during validation: two more REST status cases, two RPC happy paths for `set`/`cancel`, and the 24 h extend-cap
+provider test). Clippy (`-p tddy-host-service -p tddy-service --all-targets --no-deps -D warnings`) clean;
+`cargo fmt` clean. Added beyond the red set: the REST suite (`tests/coder_schedule_rest_acceptance.rs`, per the
+Testing Plan — red first at the `todo!`s) and the planned-behaviour tests the red set could not carry
+(`setting_a_shutdown_in_the_past_is_refused_and_nothing_is_sent_to_coder` once the fixtures went clock-relative;
+the 24 h cap from validation).
 
 ## Decisions & Trade-offs
 
@@ -199,9 +201,29 @@ once the fixtures went clock-relative (below).
 ## Refactoring Needed
 
 ### From /validate-changes
+
+None — no critical, no warning (2026-12-06 run).
+
 ### From /validate-tests
+
+Run 2026-12-06 over the 18 new/changed tests (read against `fluent-tests` generic + rust/std-test references). 0 critical, 2 warnings, 5 minor:
+
+- ⚠️ `tests/coder_schedule_acceptance.rs` `each_schedule_operation_on_a_stopped_workspace_is_refused_as_not_running` drives three operations through one loop — one behaviour per test would want `#[rstest]` cases or three tests. **Left as reviewed**: the test is user-reviewed, its single assertion is exact per op via the `op` field, and restructuring it is a style change, not a fix. Recorded here and in the PR body.
+- ⚠️ the 24 h extend cap had no test → closed in this PR: `extending_by_more_than_24_hours_is_refused_and_nothing_is_sent_to_coder` (below).
+- Minor, applied: justification comment on the deliberately loose `starts_with` ttl assertion; `a_coder_host_advertises_set_extend_and_cancel` now `#[test]` with three attributed asserts; +2 REST cases (403 → `Rejected`, server failure → `Unusable`); +2 RPC happy paths (`set`/`cancel`) with the `ARunningDevbox` fake extended Coder-like; `HOUR` stays per-file (two files, one constant each — no drift risk while both mirror the production `HOUR_MS`).
+- Minor, recorded not applied: `*_acceptance.rs` file naming follows n3's local convention in this directory; a repo-wide rename is not this PR's.
+
 ### From /validate-prod-ready
+
+Run 2026-12-06 over the seven production files (+ proto). 0 blockers. The one warning (the untested 24 h cap) is closed by the new provider test. Everything else verified deliberate and documented: the defaulted `put_ttl`/`put_extend` refusals (designed seam, not a fallback), `saturating_sub` + double clock read (guarded by the past refusal), the `>0` deadline re-guard, 400/401/403 → `Rejected` on change endpoints. No mock code in production paths, no debug output, no TODO/FIXME added.
+
 ### From /analyze-clean-code
+
+Run 2026-12-06. **Score B** — no must-refactor items.
+
+- File length: `coder_rest.rs` 597 whole-file lines (+169 this PR) — **under the 500 production-line budget** (≈404 before `#[cfg(test)]`; the step 3.5 gate did not flag it). Needs-attention proposal on record: split `coder_schedule_rest.rs` (the two `put_*` + `change_outcome`) and `coder_timestamp.rs` (the RFC3339 codec) when the file warrants its own PR; nothing entangled. Not split mid-PR.
+- Duplication: the three RPC handlers mirror `service/host_lifecycle.rs`'s idiom (one explicit handler per RPC, each differing in its one distinctive line) — acceptable at three instances; factor if a fourth lifecycle RPC lands (n9/n10 surface). `put_ttl`/`put_extend` client twins — acceptable at two. The truncated-body `Unusable` construction was hoisted into `unusable_response()` beside `rejection_message()` in this PR.
+- Magic value fixed: `MAX_EXTEND_BY_MS` now derives from a named `HOUR_MS`.
 
 ## Validation Results
 

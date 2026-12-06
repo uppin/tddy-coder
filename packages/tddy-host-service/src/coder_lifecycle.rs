@@ -296,7 +296,7 @@ impl HostLifecycle for CoderHostLifecycle {
                 op: LifecycleOp::ExtendShutdown,
                 reason: format!(
                     "the extension is more than the {} hours a shutdown can be extended by",
-                    MAX_EXTEND_BY_MS / (60 * 60 * 1000)
+                    MAX_EXTEND_BY_MS / HOUR_MS
                 ),
             });
         }
@@ -331,8 +331,10 @@ fn rest_error_of(host_id: &str, error: CoderRestError) -> HostLifecycleError {
     }
 }
 
+const HOUR_MS: u64 = 60 * 60 * 1000;
+
 /// The longest one `extend_shutdown` moves a deadline.
-pub const MAX_EXTEND_BY_MS: u64 = 24 * 60 * 60 * 1000;
+pub const MAX_EXTEND_BY_MS: u64 = 24 * HOUR_MS;
 
 /// Resolves Coder host ids (`<parent>/coder/<account>/<owner>/<ws>`) to [`CoderHostLifecycle`]s
 /// with the subject's credentials for that account.

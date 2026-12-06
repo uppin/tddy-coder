@@ -20,12 +20,19 @@ use tddy_host_service::test_util::{a_deadline, test_config, test_user_resolver, 
 use tddy_host_service::HostServiceImpl;
 use tddy_remote_shell::CoderWorkspaceRef;
 use tddy_rpc::{Code, Request};
-use tddy_service::proto::host::{ExtendHostShutdownRequest, HostService, SetHostShutdownRequest};
+use tddy_service::proto::host::{
+    CancelHostShutdownRequest, ExtendHostShutdownRequest, HostService, SetHostShutdownRequest,
+};
 
 const DEVBOX: &str = "laptop/coder/coder-3f1c9a52@coder.example.com/ada/devbox";
 const HOUR: u64 = 60 * 60 * 1000;
 
-struct ARunningDevbox(Mutex<Option<u64>>);
+/// One running devbox whose schedule the deployment's extend and ttl calls move the way Coder's
+/// do: `/extend` sets the deadline, `/ttl` sets auto-stop and, turned off, clears the deadline.
+struct ARunningDevbox {
+    deadline: Mutex<Option<u64>>,
+    ttl_ms: Mutex<Option<u64>>,
+}
 
 #[async_trait]
 impl CoderWorkspaceApi for ARunningDevbox {
@@ -41,10 +48,23 @@ impl CoderWorkspaceApi for ARunningDevbox {
             name: "devbox".to_string(),
             build_status: "running".to_string(),
             build_transition: "start".to_string(),
-            deadline_unix_ms: *self.0.lock().unwrap(),
+            deadline_unix_ms: *self.deadline.lock().unwrap(),
             max_deadline_unix_ms: None,
-            ttl_ms: Some(8 * HOUR),
+            ttl_ms: *self.ttl_ms.lock().unwrap(),
         })
+    }
+
+    async fn put_ttl(
+        &self,
+        _c: &CoderCredentials,
+        _id: &str,
+        ttl_ms: Option<u64>,
+    ) -> Result<(), CoderRestError> {
+        *self.ttl_ms.lock().unwrap() = ttl_ms;
+        if ttl_ms.is_none() {
+            *self.deadline.lock().unwrap() = None;
+        }
+        Ok(())
     }
 
     async fn put_extend(
@@ -53,7 +73,7 @@ impl CoderWorkspaceApi for ARunningDevbox {
         _id: &str,
         deadline_unix_ms: u64,
     ) -> Result<(), CoderRestError> {
-        *self.0.lock().unwrap() = Some(deadline_unix_ms);
+        *self.deadline.lock().unwrap() = Some(deadline_unix_ms);
         Ok(())
     }
 }
@@ -95,7 +115,10 @@ fn a_host_service(data: &tempfile::TempDir, deadline: u64) -> HostServiceImpl {
         test_user_resolver(),
     )
     .with_host_lifecycles(Arc::new(HostLifecycles::new(Arc::new(TheDevboxKind(
-        Arc::new(ARunningDevbox(Mutex::new(Some(deadline)))),
+        Arc::new(ARunningDevbox {
+            deadline: Mutex::new(Some(deadline)),
+            ttl_ms: Mutex::new(Some(8 * HOUR)),
+        }),
     )))))
 }
 
@@ -121,6 +144,54 @@ async fn extend_host_shutdown_answers_the_state_after_the_change() {
 
     // Then
     assert_eq!(state.shutdown_at_unix_ms, Some(deadline + HOUR));
+}
+
+#[tokio::test]
+async fn set_host_shutdown_answers_the_state_after_the_change() {
+    // Given
+    let deadline = a_deadline();
+    let data = tempfile::tempdir().unwrap();
+    let service = a_host_service(&data, deadline);
+    let at = deadline + 2 * HOUR;
+
+    // When
+    let state = service
+        .set_host_shutdown(Request::direct(SetHostShutdownRequest {
+            session_token: TEST_TOKEN.to_string(),
+            host_id: DEVBOX.to_string(),
+            at_unix_ms: at,
+        }))
+        .await
+        .expect("set")
+        .into_inner()
+        .state
+        .expect("a state");
+
+    // Then
+    assert_eq!(state.shutdown_at_unix_ms, Some(at));
+}
+
+#[tokio::test]
+async fn cancel_host_shutdown_answers_the_state_after_the_change() {
+    // Given
+    let deadline = a_deadline();
+    let data = tempfile::tempdir().unwrap();
+    let service = a_host_service(&data, deadline);
+
+    // When
+    let state = service
+        .cancel_host_shutdown(Request::direct(CancelHostShutdownRequest {
+            session_token: TEST_TOKEN.to_string(),
+            host_id: DEVBOX.to_string(),
+        }))
+        .await
+        .expect("cancelled")
+        .into_inner()
+        .state
+        .expect("a state");
+
+    // Then — the ttl went off, and Coder now reports no deadline for the running build
+    assert_eq!(state.shutdown_at_unix_ms, None);
 }
 
 #[tokio::test]
