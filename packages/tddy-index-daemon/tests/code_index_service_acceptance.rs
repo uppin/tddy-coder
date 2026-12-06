@@ -80,6 +80,14 @@ fn a_workspace_holding(source: &str) -> tempfile::TempDir {
     workspace
 }
 
+/// [`a_workspace_holding`] with a virtual workspace manifest at its root: a Rust workspace, which a
+/// warm loads, with no package for an apply's compile check to build.
+fn a_rust_workspace_holding(source: &str) -> tempfile::TempDir {
+    let workspace = a_workspace_holding(source);
+    std::fs::write(workspace.path().join("Cargo.toml"), "[workspace]\n").expect("a manifest");
+    workspace
+}
+
 /// Dispatch one unary request at the registered coordinate and decode its answer.
 async fn unary_at<Req: Message, Res: Message + Default>(
     entry: &tddy_rpc::ServiceEntry,
@@ -132,8 +140,8 @@ async fn stream_at<Req: Message, Item: Message + Default>(
     }
 }
 
-#[test]
-fn names_the_service_the_wiring_layer_registers() {
+#[tokio::test]
+async fn names_the_service_the_wiring_layer_registers() {
     // Given the entry a host registers
     let entry = a_host_over_fake_language_servers();
 
@@ -141,8 +149,8 @@ fn names_the_service_the_wiring_layer_registers() {
     assert_eq!(entry.name, "code_index.CodeIndexService");
 }
 
-#[test]
-fn registers_at_the_coordinate_its_generated_server_answers_to() {
+#[tokio::test]
+async fn registers_at_the_coordinate_its_generated_server_answers_to() {
     // Given the entry a host registers
     let entry = a_host_over_fake_language_servers();
 
@@ -219,7 +227,7 @@ async fn refuses_an_unknown_method_on_its_own_coordinate() {
 #[tokio::test(flavor = "multi_thread")]
 async fn warms_a_workspace_root_and_reports_it_ready() {
     // Given a workspace root and a host holding no index for it
-    let workspace = a_workspace_holding("pub fn foo() -> u32 {\n    1\n}\n");
+    let workspace = a_rust_workspace_holding("pub fn foo() -> u32 {\n    1\n}\n");
     let entry = a_host_over_fake_language_servers_that_load_a_graph();
 
     // When that root is warmed
@@ -248,7 +256,7 @@ async fn warms_a_workspace_root_and_reports_it_ready() {
 #[tokio::test(flavor = "multi_thread")]
 async fn warming_a_root_forwards_the_servers_phases_and_reports_ready_only_once_it_is_quiescent() {
     // Given a workspace root whose server narrates a crate-graph load before it goes quiescent
-    let workspace = a_workspace_holding("pub fn foo() -> u32 {\n    1\n}\n");
+    let workspace = a_rust_workspace_holding("pub fn foo() -> u32 {\n    1\n}\n");
     let entry = a_host_over_fake_language_servers_that_load_a_graph();
 
     // When that root is warmed
@@ -308,7 +316,7 @@ async fn warming_a_root_forwards_the_servers_phases_and_reports_ready_only_once_
 #[tokio::test(flavor = "multi_thread")]
 async fn warming_a_root_whose_graph_is_already_loaded_answers_ready_without_waiting_again() {
     // Given a root this process has already warmed to a loaded graph
-    let workspace = a_workspace_holding("pub fn foo() -> u32 {\n    1\n}\n");
+    let workspace = a_rust_workspace_holding("pub fn foo() -> u32 {\n    1\n}\n");
     let entry = a_host_over_fake_language_servers_that_load_a_graph();
     let root = workspace.path().to_string_lossy().to_string();
     stream_at::<_, IndexProgress>(
@@ -343,8 +351,8 @@ async fn warming_a_root_whose_graph_is_already_loaded_answers_ready_without_wait
 #[tokio::test(flavor = "multi_thread")]
 async fn warms_two_workspace_roots_independently() {
     // Given two workspace roots and one host
-    let one = a_workspace_holding("pub fn foo() -> u32 {\n    1\n}\n");
-    let other = a_workspace_holding("pub fn bar() -> u32 {\n    2\n}\n");
+    let one = a_rust_workspace_holding("pub fn foo() -> u32 {\n    1\n}\n");
+    let other = a_rust_workspace_holding("pub fn bar() -> u32 {\n    2\n}\n");
     let entry = a_host_over_fake_language_servers_that_load_a_graph();
 
     // When only the first is warmed

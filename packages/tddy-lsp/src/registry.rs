@@ -251,6 +251,24 @@ impl LspRegistry {
         Ok(service)
     }
 
+    /// How long a server may sit unused before [`LspRegistry::reap_idle`] lets it go.
+    pub fn idle_timeout(&self) -> Duration {
+        self.idle_timeout
+    }
+
+    /// Refresh `key`'s idle timer as a use of its server would, without spawning one: for a host
+    /// that knows a server is busy on work that sends it nothing — a load it is waiting out, or a
+    /// run between requests. Returns whether a server is held for `key`.
+    pub async fn touch(&self, key: &LspKey) -> bool {
+        match self.services.lock().await.get(key) {
+            Some((_, tracker)) => {
+                tracker.record_activity();
+                true
+            }
+            None => false,
+        }
+    }
+
     /// Cancel and drop every server idle for at least the idle timeout; returns the
     /// keys that were reaped.
     pub async fn reap_idle(&self) -> Vec<LspKey> {

@@ -49,7 +49,6 @@ use tokio_stream::wrappers::ReceiverStream;
 use tokio_stream::StreamExt;
 use tonic::transport::Channel;
 
-use crate::code_index_warmup::drain_warm;
 use crate::code_navigation::convert::web_progress;
 use crate::code_navigation::{connect_index, has_an_index, index_source, IndexChannelSource};
 use tddy_code_restructuring::SupportRegistry;
@@ -162,6 +161,19 @@ async fn start_warm(
             );
         }
     }))
+}
+
+/// Reads a `Warm` stream to its end — the warm is the trigger, its messages are not the progress
+/// anyone reads — and answers whether its last message said the index is ready. An `Err` is the
+/// status the stream broke off with.
+async fn drain_warm(
+    mut stream: tonic::Streaming<index::IndexProgress>,
+) -> Result<bool, tonic::Status> {
+    let mut ready = false;
+    while let Some(update) = stream.message().await? {
+        ready = update.ready;
+    }
+    Ok(ready)
 }
 
 /// A query's task's result, with how many progress messages had arrived when it was asked.

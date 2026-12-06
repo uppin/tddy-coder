@@ -24,6 +24,7 @@ Deferred by the user, 2026-11-10 (#876 sweep): the restructure engine refused th
 | 2026-11-17 | 73 → 73 | 1 | #931 (`#activity-wake` 3/5): re-measured at its wrap — `build_session_host` unchanged; the wake trigger registration is in `open_shared`, and the waker starts from its own `start_watch_waker` in `runtime/mount.rs`. Touched, not closed |
 | 2026-12-02 | 74 → 74 | 1 | #1096 (`#automations` 1/4): the project-home reaper's wiring line left `mount_host.rs` from a later function in the file (it was at line 382; `build_session_host` ends at 263). `build_session_host` is unchanged by brace matching (fn line to closing brace) on `origin/master` and on HEAD. Touched file, not closed |
 | 2026-12-05 | 74 → 74 | 1 | #1123 (`#host-roster` 4/10): re-measured at its wrap — `build_session_host` unchanged by brace matching; the hosts-roster wiring call landed in `open_served`. Touched file, not closed |
+| 2026-12-06 | 74 → 74 | 1 | #1155 (lazy code index): re-measured at its wrap — `build_session_host` unchanged by brace matching on the merge base `4d38462e8` and HEAD; the worktree-observer install left `install_session_host`, so the file shrank 493 → 482 lines. Touched file, not closed |
 
 ## What would close it
 

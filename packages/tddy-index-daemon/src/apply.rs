@@ -71,7 +71,7 @@ pub(crate) fn apply_plan(
     root: &Path,
     held: &HeldPlan,
     options: &Options,
-    client: Arc<LspClient>,
+    client: Option<Arc<LspClient>>,
     cancel: CancellationToken,
     progress: ProgressSink,
     events: &EventSender<RestructureEvent>,
@@ -79,25 +79,30 @@ pub(crate) fn apply_plan(
     apply_held_plan(root, held, options, client, &cancel, progress, events)
 }
 
-/// The servers a run of `held` under `root` reaches: the root's warm rust-analyzer, and the warm
-/// server of every installed language a file of the plan belongs to — the clients an apply routes
-/// those languages' operations to (`#reshape` extension-language-server, R6–R7). Each is spawned if
-/// this process holds none yet; a server that will not start refuses the run before anything is
-/// written.
+/// The servers a run of `held` under `root` reaches: the root's warm rust-analyzer when the plan
+/// names a Rust file ([`runner::names_a_built_in_file`]), and the warm server of every installed
+/// language a file of the plan belongs to — the clients an apply routes those languages' operations
+/// to (`#reshape` extension-language-server, R6–R7). Each is spawned if this process holds none
+/// yet; a server that will not start refuses the run before anything is written. A plan of an
+/// installed language's files alone starts no rust-analyzer.
 ///
-/// Answers the client of the built-in server, and `options` routing the root's installed languages
-/// ([`Options::installed`]) to the servers started for them ([`Options::installed_clients`]).
+/// Answers the client of the built-in server, if one was reached, and `options` routing the root's
+/// installed languages ([`Options::installed`]) to the servers started for them
+/// ([`Options::installed_clients`]).
 pub(crate) async fn servers_for_a_run(
     index: &WorkspaceIndex,
     root: &Path,
     held: &HeldPlan,
     options: Options,
-) -> std::result::Result<(Arc<LspClient>, Options), Status> {
-    let rust = index.client_for(root).await?;
+) -> std::result::Result<(Option<Arc<LspClient>>, Options), Status> {
+    let plan = held.plan();
+    let rust = match &plan {
+        Some(plan) if runner::names_a_built_in_file(plan) => Some(index.client_for(root).await?),
+        _ => None,
+    };
     let installed = index.supports();
     let mut clients = Vec::new();
-    let launches = held
-        .plan()
+    let launches = plan
         .map(|plan| runner::installed_launches_for(&plan, &installed))
         .unwrap_or_default();
     for (language, launch) in launches {
@@ -157,7 +162,7 @@ fn apply_held_plan(
     root: &Path,
     held: &HeldPlan,
     options: &Options,
-    client: Arc<LspClient>,
+    client: Option<Arc<LspClient>>,
     cancel: &CancellationToken,
     progress: ProgressSink,
     events: &EventSender<RestructureEvent>,
@@ -166,7 +171,7 @@ fn apply_held_plan(
 
     // The gates run on a copy of the plan, outside the store's lock: the baseline compile check
     // takes minutes.
-    let mut registry = runner::registry_for_waiting(
+    let mut registry = runner::registry_for_waiting_on(
         root,
         client,
         cancel.clone(),

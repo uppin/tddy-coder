@@ -1,5 +1,5 @@
 //! Scaffolding shared by the suites that follow a worktree's code index through this daemon:
-//! `code_index_warmup_acceptance.rs` (the session header's `WatchCodeIndex`) and
+//! `code_index_watch_acceptance.rs` (the session header's `WatchCodeIndex`) and
 //! `code_session_acceptance.rs` (the code pane's `CodeSession`).
 //!
 //! - [`AScriptedIndex`] — an in-memory `code_index` server holding **one root's progress**, which the
@@ -174,7 +174,7 @@ impl AProjectWithASession {
 
     /// [`THE_SESSION`]'s record names no worktree — as for a session whose worktree is still being
     /// created.
-    #[allow(dead_code)] // code_index_warmup_acceptance only
+    #[allow(dead_code)] // code_index_watch_acceptance only
     pub fn whose_session_has_no_worktree_yet(self) -> Self {
         tddy_core::write_session_metadata(
             &self.session_dir,
@@ -188,7 +188,7 @@ impl AProjectWithASession {
     }
 
     /// [`THE_SESSION`]'s `.session.yaml` holds something that is not a session record.
-    #[allow(dead_code)] // code_index_warmup_acceptance only
+    #[allow(dead_code)] // code_index_watch_acceptance only
     pub fn whose_session_record_is_unreadable(self) -> Self {
         std::fs::write(
             self.session_dir.join(".session.yaml"),
@@ -323,7 +323,7 @@ pub fn the_web_sees_ready() -> CodeIndexProgress {
 }
 
 /// [`the_index_failed`] as the web receives it.
-#[allow(dead_code)] // code_index_warmup_acceptance only
+#[allow(dead_code)] // code_index_watch_acceptance only
 pub fn the_web_sees_failed(reason: &str) -> CodeIndexProgress {
     CodeIndexProgress {
         state: CodeIndexState::Failed as i32,
@@ -476,7 +476,7 @@ impl AScriptedIndex {
         }
     }
 
-    #[allow(dead_code)] // code_index_warmup_acceptance only
+    #[allow(dead_code)] // code_index_watch_acceptance only
     pub fn roots_it_was_asked_to_watch(&self) -> Vec<index::WatchRootRequest> {
         self.watches_asked.lock().expect("the request log").clone()
     }
@@ -788,7 +788,7 @@ impl AnIndexDaemonHost {
 
     /// The registry an `index_daemon:` section pointing at this host would build, with its index
     /// daemon already started — as once anything has asked it something.
-    #[allow(dead_code)] // code_index_warmup_acceptance only
+    #[allow(dead_code)] // code_index_watch_acceptance only
     pub async fn a_running_registry(&self) -> IndexDaemonRegistry {
         let registry = self.registry();
         registry

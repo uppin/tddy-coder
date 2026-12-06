@@ -385,19 +385,8 @@ impl BuildContext {
         &mut self,
         mut connection_impl: DaemonSessionHost,
     ) -> Hosted {
-        let index_daemon_registry = &self.index_daemon_registry;
         let idle_tracker = &self.idle_tracker;
         let shared_session_admissions = &self.registries.shared_session_admissions;
-        // A started session's worktree starts its warm-up in the background; the host cannot name
-        // this crate, so it is told through its observer port. Without an index daemon there is
-        // nothing to warm, so nothing is installed.
-        if let Some(registry) = index_daemon_registry.clone() {
-            connection_impl = connection_impl.with_worktree_observer(Arc::new(
-                tddy_daemon_rpc::code_index_warmup::IndexWarmupObserver::new(Arc::new(registry)
-                    as Arc<dyn tddy_daemon_rpc::code_navigation::IndexChannelSource>)
-                .with_supports(Arc::clone(&self.index_supports)),
-            ));
-        }
         if let Some(ref tracker) = idle_tracker {
             connection_impl = connection_impl.with_idle_tracker(tracker.clone());
         }

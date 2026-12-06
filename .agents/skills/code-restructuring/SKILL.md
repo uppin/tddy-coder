@@ -219,10 +219,12 @@ seconds; against a cold one an apply costs six to ten minutes before it can refu
   tddy-tools restructure check plan.jsonl        # now costs the assist, not the index
   ```
 
-  `./run-index-daemon` **warms its checkout by default**: after the daemon answers it runs
-  `tddy-tools restructure warm` for the checkout root and returns when the crate graph is queryable
-  (more than five minutes on a cold start of this workspace), so the first request does not pay for it.
-  `--no-warm` (first argument) skips that. A warm that fails is reported on stderr and changes
+  `./run-index-daemon` **does not warm by default**: the index loads on the first request, and a
+  rust-analyzer loaded for nothing holds gigabytes. `--warm` (first argument) runs
+  `tddy-tools restructure warm` for the checkout root once the daemon answers and returns when the crate
+  graph is queryable (more than five minutes on a cold start of this workspace) — use it right before a
+  restructure you are about to run. `--no-warm` is still accepted. The daemon lets a server go after
+  10 minutes unused; the next request loads it again. A warm that fails is reported on stderr and changes
   nothing else. `tddy-tools restructure warm` does the same on its own, for a daemon started another way, and
   is refused naming `./run-index-daemon` when `TDDY_INDEX_SOCKET` names none.
 

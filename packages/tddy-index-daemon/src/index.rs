@@ -15,6 +15,7 @@
 //! it loaded are still in memory, perhaps changed and not yet written back, and dropping them with
 //! the root's record would lose that.
 
+mod reaping;
 pub(crate) mod routing;
 
 use std::collections::{BTreeMap, HashSet};
@@ -305,14 +306,11 @@ impl WorkspaceIndex {
     /// Wait for this root's turn, and hold it until the returned guard is dropped.
     ///
     /// Every operation that reads the tree or writes `.restructure/` takes this, so two clients on
-    /// one root queue rather than edit one tree at once. The journal is keyed by plan, so this is
-    /// about the tree: two runs of different plans would still interleave their edits to it.
-    /// Loading and listing plans do not take it, for the reason warming does not — neither touches
-    /// the tree, and "which plans are held?" should be answerable while a run is going.
-    /// [`Self::client_for`] and [`Self::warm_workspaces`] deliberately do not: warming is
-    /// documented idempotent and reaching a server touches neither the tree nor the journal, so
-    /// queueing them behind a seven-minute apply would make "is this root warm?" unanswerable for
-    /// as long as the apply runs.
+    /// one root queue rather than edit one tree at once (the journal is keyed by plan, so this is
+    /// about the tree), and the reaper keeps a held root's servers. Loading and listing plans do
+    /// not take it, nor do [`Self::client_for`] and [`Self::warm_workspaces`]: none touches the
+    /// tree or the journal, and queueing "which plans are held?" or "is this root warm?" behind a
+    /// seven-minute apply would leave them unanswerable for as long as it runs.
     pub async fn hold(&self, root: &Path) -> OwnedMutexGuard<()> {
         let gate = {
             let mut roots = self.roots.lock().await;

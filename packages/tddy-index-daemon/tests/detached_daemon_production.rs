@@ -375,15 +375,16 @@ impl APrebuiltDaemonWithAStandInClient {
 
 #[test]
 #[ignore = "runs the real script — nix develop, so minutes and a toolchain; needs the daemon built"]
-fn warms_the_checkout_on_the_daemon_it_started_and_still_exports_when_the_warm_fails() {
+fn warms_the_checkout_when_asked_and_still_exports_when_the_warm_fails() {
     let root = repo_root();
     let runtime = ASuiteRuntime::new();
 
     // Given a prebuilt daemon beside a client whose warm fails
     let prebuilt = APrebuiltDaemonWithAStandInClient::exiting_with(1);
 
-    // When the script starts the daemon
+    // When the script starts the daemon with `--warm`
     let started = Command::new("./run-index-daemon")
+        .arg("--warm")
         .current_dir(&root)
         .env("TDDY_INDEX_RUNTIME_DIR", runtime.path())
         .env("TDDY_INDEX_DAEMON_BIN", prebuilt.daemon())
@@ -415,6 +416,37 @@ fn warms_the_checkout_on_the_daemon_it_started_and_still_exports_when_the_warm_f
         stderr.contains("The warm failed"),
         "the failed warm was not reported on stderr: {stderr}"
     );
+}
+
+#[test]
+#[ignore = "runs the real script — nix develop, so minutes and a toolchain; needs the daemon built"]
+fn starts_without_warming_the_checkout_by_default() {
+    let root = repo_root();
+    let runtime = ASuiteRuntime::new();
+
+    // Given a prebuilt daemon beside a client that would record being run
+    let prebuilt = APrebuiltDaemonWithAStandInClient::exiting_with(0);
+
+    // When the script starts the daemon with no argument
+    let started = Command::new("./run-index-daemon")
+        .current_dir(&root)
+        .env("TDDY_INDEX_RUNTIME_DIR", runtime.path())
+        .env("TDDY_INDEX_DAEMON_BIN", prebuilt.daemon())
+        .stdin(Stdio::null())
+        .output()
+        .expect("start the script");
+    let stdout = String::from_utf8_lossy(&started.stdout);
+    let socket = exported_socket(&stdout);
+
+    // Then the daemon answers on the exported socket, and the client never ran: the crate graph
+    // waits for the first request that needs it
+    assert!(
+        started.status.success(),
+        "the script failed: {}",
+        String::from_utf8_lossy(&started.stderr)
+    );
+    assert!(ping_succeeds(&socket), "the daemon does not answer");
+    assert_eq!(prebuilt.invocations(), "", "the script warmed unasked");
 }
 
 #[test]

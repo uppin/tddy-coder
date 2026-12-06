@@ -130,7 +130,6 @@ impl DaemonSessionHost {
             // Installed by the composition root once the handlers above this crate are built
             // from this host (`with_rpc_families`).
             rpc_families: None,
-            worktree_observer: None,
             coding_agents,
             session_reach: Arc::new(tddy_daemon_extensions::NoSessionReach),
             terminal_exposure: Arc::new(tddy_daemon_extensions::NoTerminalExposure),

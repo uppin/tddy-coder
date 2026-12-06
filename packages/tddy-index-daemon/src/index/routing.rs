@@ -64,6 +64,28 @@ impl WorkspaceIndex {
         })
     }
 
+    /// What serves `language` at a root: the built-in Rust server, or the server the installed
+    /// support registered under `language` launches. A language with no server here is refused.
+    pub(crate) fn route_to(&self, language: &LanguageId) -> Result<Route, Status> {
+        if language == &LanguageId::RUST {
+            return Ok(Route::Rust);
+        }
+        let allowed = self.supports.allow_list();
+        let Some(launch) = allowed.launch_spec(language) else {
+            return Err(Status::failed_precondition(format!(
+                "{language} has no language server configured on this host"
+            )));
+        };
+        let mut launch = launch.clone();
+        if launch.language_id.is_empty() {
+            launch.language_id = language.as_str().to_string();
+        }
+        Ok(Route::Extension {
+            language: language.clone(),
+            launch: Box::new(launch),
+        })
+    }
+
     /// The root's warm server for `route`, spawning one if this process holds none yet.
     ///
     /// Rust's is [`Self::client_for`]. An extension language's is handed out as it is, with no

@@ -1,6 +1,10 @@
 import type { Client } from "@connectrpc/connect";
 import type { CodeNavigationService } from "tddy-client-web/gen/code_navigation_pb";
-import { currentPhaseHeadline, useCodeIndexProgress } from "./useCodeIndexProgress";
+import {
+  currentPhaseHeadline,
+  useCodeIndexProgress,
+  type CodeIndexStatus,
+} from "./useCodeIndexProgress";
 
 export interface SessionIndexingIndicatorProps {
   /** `code_navigation.CodeNavigationService` on the host that owns the session. */
@@ -11,8 +15,9 @@ export interface SessionIndexingIndicatorProps {
 
 /**
  * The session header's code-index indicator: "Indexing — <phase> <n>%" while the session's
- * worktree index loads, the failure's reason if it fails, and nothing once the index is ready — or
- * while nothing holds it — so a session without a loading index shows no indicator at all.
+ * worktree index loads, the failure's reason if it fails, "Index not loaded" while nothing holds
+ * an index the worktree has — it loads on first use — and nothing once the index is ready, or once
+ * the watch has ended and nothing is known.
  *
  * Follows `code_navigation.WatchCodeIndex(session)` (`useCodeIndexProgress`), which only watches:
  * it shows loads the Code pane or the agent's code tools started, and never starts one itself.
@@ -27,14 +32,29 @@ export function SessionIndexingIndicator({
 }: SessionIndexingIndicatorProps) {
   const status = useCodeIndexProgress(client, sessionToken, sessionId);
 
-  if (status.kind !== "progress" && status.kind !== "failed") return null;
-  const text =
-    status.kind === "failed"
-      ? `Indexing failed — ${status.reason}`
-      : `Indexing — ${currentPhaseHeadline(status.progress)}`;
+  const shown = headerLineOf(status);
+  if (shown === null) return null;
   return (
-    <span data-testid="session-indexing-indicator" className="mr-auto text-xs text-muted-foreground">
-      {text}
+    <span
+      data-testid="session-indexing-indicator"
+      data-state={shown.state}
+      className="mr-auto text-xs text-muted-foreground"
+    >
+      {shown.text}
     </span>
   );
+}
+
+/** What the header says for `status`, and the state it marks; `null` when it says nothing. */
+function headerLineOf(status: CodeIndexStatus): { state: string; text: string } | null {
+  switch (status.kind) {
+    case "progress":
+      return { state: "loading", text: `Indexing — ${currentPhaseHeadline(status.progress)}` };
+    case "failed":
+      return { state: "failed", text: `Indexing failed — ${status.reason}` };
+    case "notLoaded":
+      return { state: "not-loaded", text: "Index not loaded" };
+    default:
+      return null;
+  }
 }

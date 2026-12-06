@@ -78,6 +78,7 @@ fn a_workspace_root() -> tempfile::TempDir {
     let workspace = tempfile::tempdir().expect("a temporary workspace");
     std::fs::create_dir_all(workspace.path().join("src")).expect("src");
     std::fs::write(workspace.path().join("src/lib.rs"), "pub fn foo() {}\n").expect("a source");
+    std::fs::write(workspace.path().join("Cargo.toml"), "[workspace]\n").expect("a manifest");
     workspace
 }
 

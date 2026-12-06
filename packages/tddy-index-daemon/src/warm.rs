@@ -53,13 +53,13 @@ async fn warm_root(
         activity.cancelled();
         return;
     }
-    // The client is held for the whole wait, which is what keeps the server — and the progress
+    // The clients are held for the whole wait, which is what keeps the servers — and the progress
     // followed below — alive under this task rather than under whoever asked first.
-    let _client = match index.client_for(&root).await {
-        Ok(client) => client,
+    let _clients = match servers_of_its_languages(&index, &root).await {
+        Ok(clients) => clients,
         Err(refusal) => return refuse(&activity, &events, refusal).await,
     };
-    // Attached by `client_for`, from the moment the server was reached. Absent only if no
+    // Attached when a server was reached, from that moment. Absent only if no
     // server was ever reached for this root, which the arm above has already refused.
     let Some(graph) = index.graph_load_of(&root).await else {
         let refusal = Status::internal(format!(
@@ -83,6 +83,38 @@ async fn warm_root(
         }
         Err(Gone::Caller) => activity.cancelled(),
     }
+}
+
+/// Reach the server of every language `root` is served in ([`crate::languages_served_at`]):
+/// rust-analyzer alone for a Rust workspace, an extension-only tree's own languages otherwise. A
+/// root holding nothing this host serves is refused, and starts no server.
+async fn servers_of_its_languages(
+    index: &WorkspaceIndex,
+    root: &Path,
+) -> Result<Vec<std::sync::Arc<tddy_lsp::client::LspClient>>, Status> {
+    let supports = index.supports();
+    let walked = root.to_path_buf();
+    // The walk reads the whole tree of a root that is not a Rust workspace, so it runs off the
+    // async runtime.
+    let languages =
+        tokio::task::spawn_blocking(move || crate::languages_served_at(&walked, Some(&supports)))
+            .await
+            .map_err(|failure| {
+                Status::internal(format!("the walk of the tree failed: {failure}"))
+            })?;
+    if languages.is_empty() {
+        return Err(Status::failed_precondition(format!(
+            "`{}` holds no code a language server here serves: it has no Cargo.toml, and no file \
+             of an installed language with a server",
+            root.display()
+        )));
+    }
+    let mut clients = Vec::with_capacity(languages.len());
+    for language in &languages {
+        let route = index.route_to(language)?;
+        clients.push(index.client_for_route(root, &route).await?.client);
+    }
+    Ok(clients)
 }
 
 /// End a warm with `refusal`: recorded on `activity`, and sent to the caller if it is still there.

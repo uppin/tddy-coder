@@ -22,9 +22,8 @@ workspace** starts only. These starts report no phases:
   `AttachmentProgressSink::discarding()`).
 
 A session of one of those kinds shows no start phase in the create pane — the Create button stays
-disabled with no step text until the start ends. These starts also do not call
-`DaemonSessionHost::announce_worktree_ready`, so they get no background warm at start; that is now only a
-head start, since the Code pane and the agent's code tools warm on demand.
+disabled with no step text until the start ends. (No start warms the code index any
+more — it loads on first use, `2026-12-05-lazy-code-index` — so these starts miss nothing there.)
 
 ## Why it was deferred
 
@@ -37,6 +36,5 @@ stacked PR across six more start paths also puts more files in front of the node
 ## What would close it
 
 For each path above: report `begin_phase` / `end_phase` for the steps it actually has (a failed step
-sends no END), optionally call `DaemonSessionHost::announce_worktree_ready` once the worktree exists (a
-background warm head start), and add a `start_phase_acceptance.rs` case beside the existing two. The
+sends no END), and add a `start_phase_acceptance.rs` case beside the existing two. The
 `TODO(indexing-indicators)` in `svc_start_session_core.rs` points here and goes away with the last path.

@@ -263,7 +263,6 @@ impl DaemonSessionHost {
             session_rooms: Arc::clone(&self.session_rooms),
             hosted_agent_clones: Arc::clone(&self.hosted_agent_clones),
             session_admissions: Arc::clone(&self.session_admissions),
-            worktree_observer: self.worktree_observer.clone(),
             coding_agents: self.launch_coding_agents(),
             host: Arc::new(self.clone()),
             session_reach: Arc::clone(&self.session_reach),

@@ -264,9 +264,6 @@ pub struct DaemonSessionHost {
     /// than serving a room without them — see [`crate::rpc_families`], which owns it (hence
     /// `pub(crate)`).
     pub(crate) rpc_families: Option<Arc<dyn crate::rpc_families::DaemonRpcFamilies>>,
-    /// Told of each started session's worktree — see [`SessionWorktreeObserver`]. `None` on a host
-    /// whose embedder acts on nothing of the kind.
-    worktree_observer: Option<Arc<dyn SessionWorktreeObserver>>,
     /// The daemon's one coding-agent registry, given at construction and read by every launch, gate
     /// and listing; a host with none gets `no_coding_agents()`, refusing every agent start.
     coding_agents: Arc<tddy_agent_launch::spec_launch::HostCodingAgents>,
@@ -292,8 +289,6 @@ pub struct DaemonSessionHost {
     /// The one `WatchSessions` feed per OS user, shared with every [`LaunchSessions`] of this host.
     session_list_feeds: Arc<tddy_agent_launch::session_list_feed_ports::SessionListFeeds>,
 }
-
-pub use session_worktree_observer::SessionWorktreeObserver;
 
 pub use seed_codebase::*;
 
@@ -325,9 +320,8 @@ pub use tddy_agent_launch::{
     claude_cli_spawn, conversation_spawn, conversation_spawn_handler, conversation_worktree_op,
     family_proto_bridge, hooks_and_urls, host_session_socket, jail_relaunch, launch_ports,
     managed_launch, session_acting_identity, session_coordinate_handlers,
-    session_worktree_observer, svc_ensure_project_available_for_start,
-    svc_index_workspace_worktree, svc_pr_status_for_caller, svc_relaunch_sandboxed_runner,
-    svc_resume_claude_cli_session, svc_start_claude_cli_session,
+    svc_ensure_project_available_for_start, svc_index_workspace_worktree, svc_pr_status_for_caller,
+    svc_relaunch_sandboxed_runner, svc_resume_claude_cli_session, svc_start_claude_cli_session,
     svc_start_sandboxed_claude_cli_session, svc_start_session_core, work_queue_parent,
     worktree_source,
 };
@@ -598,7 +592,6 @@ mod svc_reachable_sessions;
 mod svc_session_identity_wiring;
 mod svc_session_watches_wiring;
 mod svc_trunk_watch_wiring;
-mod svc_worktree_observer_wiring;
 
 pub use svc_codebase_watch_wiring::a_codebase_connection_watcher;
 pub use svc_trunk_watch_wiring::HostLiveness;

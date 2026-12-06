@@ -54,16 +54,24 @@ pub struct CodeIndexPorts {
 }
 
 /// `code_index.CodeIndexService`, over a registry of warm language servers.
+///
+/// Lets go of a server unused for the registry's idle limit, checking every
+/// `min(60 s, idle limit)` for as long as the service lives.
+///
+/// # Panics
+///
+/// Built outside a Tokio runtime: the reaper is spawned on the runtime that builds the service,
+/// which is the one every host already serves it on.
 pub struct CodeIndexServiceImpl {
     index: WorkspaceIndex,
+    /// Stops the reaper when this service is dropped.
+    _reaper: tokio_util::sync::DropGuard,
 }
 
 impl CodeIndexServiceImpl {
     #[must_use]
     pub fn new(ports: CodeIndexPorts) -> Self {
-        Self {
-            index: WorkspaceIndex::new(ports.servers).with_wait_heartbeat(ports.wait_heartbeat),
-        }
+        Self::reaping(WorkspaceIndex::new(ports.servers).with_wait_heartbeat(ports.wait_heartbeat))
     }
 
     /// [`CodeIndexServiceImpl::new`] for a host that registered languages beyond Rust: the files
@@ -74,10 +82,20 @@ impl CodeIndexServiceImpl {
         ports: CodeIndexPorts,
         supports: Arc<tddy_code_restructuring::SupportRegistry>,
     ) -> Self {
-        Self {
-            index: WorkspaceIndex::new(ports.servers)
+        Self::reaping(
+            WorkspaceIndex::new(ports.servers)
                 .with_wait_heartbeat(ports.wait_heartbeat)
                 .with_supports(supports),
+        )
+    }
+
+    /// A service over `index`, its idle servers reaped until it is dropped.
+    fn reaping(index: WorkspaceIndex) -> Self {
+        let stop = tokio_util::sync::CancellationToken::new();
+        index.spawn_reaper(stop.clone());
+        Self {
+            index,
+            _reaper: stop.drop_guard(),
         }
     }
 
@@ -91,6 +109,7 @@ impl CodeIndexServiceImpl {
     ) -> Self {
         Self {
             index: self.index.with_verified_languages(languages),
+            _reaper: self._reaper,
         }
     }
 
