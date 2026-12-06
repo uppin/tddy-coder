@@ -9,7 +9,6 @@ import type { StackChildSession } from "./workItemSessions";
 import { WorkItemFilesBadge } from "./WorkItemFiles";
 import { WorkItemBehindBadge } from "./WorkItemChainHealth";
 import { WorkItemCommitCounts } from "./workItemCommitCounts";
-import { WorkItemWorktreeDisk } from "./workItemWorktreeDisk";
 import { WorkItemPrBadge } from "./WorkItemPrBadge";
 import { WorkItemRowBadges, isFinishedStatus } from "./WorkItemRowBadges";
 import { WorkItemRowDetails } from "./WorkItemRowDetails";
@@ -307,7 +306,6 @@ export function WorkItemRow({
           onSetStatus={onSetStatus}
         />
         <WorkItemCommitCounts itemId={node.itemId} />
-        <WorkItemWorktreeDisk itemId={node.itemId} />
         {node.branch && <PropagateControl itemId={node.itemId} />}
         {canRepoint && (
           <Button

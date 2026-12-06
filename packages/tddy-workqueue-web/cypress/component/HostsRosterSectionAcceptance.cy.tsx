@@ -64,11 +64,13 @@ beforeEach(() => {
 });
 
 it("shows a coder host's deadline with extend and cancel and calls back with the chosen extension", () => {
-  // Given — stops at 18:30, two hours from now
+  // Given — stops at :30, two hours from now
+  const deadline = new Date(NOW + 2 * 60 * 60 * 1000);
+  const hhmm = `${String(deadline.getHours()).padStart(2, "0")}:${String(deadline.getMinutes()).padStart(2, "0")}`;
   mountTheSection([aHost({ shutdownAtUnixMs: NOW + 2 * 60 * 60 * 1000 })]);
 
   // Then
-  row(DEVBOX, "-shutdown").should("contain.text", "18:30").and("contain.text", "in 2 h");
+  row(DEVBOX, "-shutdown").should("contain.text", hhmm).and("contain.text", "in 2 h");
   row(DEVBOX, "-cancel-shutdown").should("be.visible");
 
   // When

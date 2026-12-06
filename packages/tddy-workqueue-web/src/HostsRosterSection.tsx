@@ -13,10 +13,13 @@
  */
 
 import type React from "react";
-import type { AddableHostView, RosterHostRowView } from "./hostsRosterView";
+import { useMemo } from "react";
+import { AddRosterHostPicker } from "./AddRosterHostPicker";
+import { HostsRosterRow } from "./HostsRosterRow";
+import { EXTEND_STEP_MS, type AddableHostView, type RosterHostRowView } from "./hostsRosterView";
 
 /** One hour, the smaller Extend step. */
-export const EXTEND_STEP_MS = 60 * 60 * 1000;
+export { EXTEND_STEP_MS };
 
 export interface HostsRosterSectionProps {
   hosts: ReadonlyArray<RosterHostRowView>;
@@ -36,8 +39,60 @@ export interface HostsRosterSectionProps {
   renderTaskOutput(task: { taskId: string; daemonInstanceId: string }): React.ReactNode;
 }
 
-export function HostsRosterSection(props: HostsRosterSectionProps) {
-  void props;
-  // TODO(roster-web): implement
-  return <section data-testid="hosts-roster" />;
+export function HostsRosterSection(props: HostsRosterSectionProps): React.ReactElement {
+  const {
+    hosts,
+    candidates,
+    nowUnixMs,
+    error,
+    onAdd,
+    onRemove,
+    onStart,
+    onStop,
+    onExtend,
+    onCancelShutdown,
+    renderTaskOutput,
+  } = props;
+  // A candidate already on the roster is never offered: the pane's hook filters its listing, and
+  // this repeats the subtraction so the picker stays honest between a listing and the roster event
+  // that follows an add.
+  const rosterHostIds = useMemo(() => new Set(hosts.map((host) => host.hostId)), [hosts]);
+  const addable = useMemo(
+    () => candidates.filter((candidate) => !rosterHostIds.has(candidate.hostId)),
+    [candidates, rosterHostIds],
+  );
+  return (
+    <section data-testid="hosts-roster" className="mt-3">
+      <div className="flex items-center justify-between px-2">
+        <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Hosts</h3>
+        <AddRosterHostPicker candidates={addable} onAdd={onAdd} />
+      </div>
+      {error !== null && (
+        <div data-testid="hosts-roster-error" className="px-2 py-1 text-xs text-destructive">
+          {error}
+        </div>
+      )}
+      {hosts.length === 0 ? (
+        <div data-testid="hosts-roster-empty" className="px-2 py-1 text-xs text-muted-foreground">
+          No hosts
+        </div>
+      ) : (
+        <ul className="px-1">
+          {hosts.map((host) => (
+            <HostsRosterRow
+              key={host.hostId}
+              host={host}
+              nowUnixMs={nowUnixMs}
+              onRemove={onRemove}
+              onStart={onStart}
+              onStop={onStop}
+              onExtend={onExtend}
+              onCancelShutdown={onCancelShutdown}
+              renderTaskOutput={renderTaskOutput}
+            />
+          ))}
+        </ul>
+      )}
+    </section>
+  );
 }

@@ -8,11 +8,14 @@ import type { CatalogService } from "tddy-client-web/gen/catalog_pb";
 import type { TaskService } from "tddy-client-web/gen/tasks_pb";
 import {
   AutomationsSection,
+  HostsRosterSection,
   PendingWaitsIndicator,
   WorkQueueView,
 } from "tddy-workqueue-web";
+import { TaskLogView } from "tddy-workspace-web";
 import { cancelPendingWait, usePendingWaits } from "./usePendingWaits";
 import { useAutomations } from "./useAutomations";
+import { useHostRoster } from "./useHostRoster";
 import { SessionIndicatorDot } from "./SessionIndicatorDot";
 import { SESSION_INDICATOR_DOT_STYLES } from "./sessionIndicatorDotStyles";
 
@@ -79,6 +82,9 @@ export function SessionWorkQueueTab({
   return (
     <>
     <style>{SESSION_INDICATOR_DOT_STYLES}</style>
+    {/* The roster first in the pane: the hosts the session's work runs on, above everything the
+     * work itself is shown with. */}
+    <SessionWorkQueueRoster sessionId={session.sessionId} daemonInstanceId={session.daemonInstanceId} />
     {projectHostClient && (
       <div className="flex items-start px-2 pt-2">
         <PendingWaitsIndicator
@@ -133,5 +139,41 @@ export function SessionWorkQueueTab({
       {...rest}
     />
     </>
+  );
+}
+
+/**
+ * The pane's Hosts section (`#host-roster` 10/10), fed from the session's daemon's roster — its own
+ * component boundary so the tab above stays thin. The live output of a running start/stop is the
+ * task log the pane already reads tasks through.
+ */
+function SessionWorkQueueRoster({
+  sessionId,
+  daemonInstanceId,
+}: {
+  sessionId: string;
+  daemonInstanceId: string;
+}): React.ReactElement {
+  const roster = useHostRoster(sessionId, daemonInstanceId);
+  // One clock per render, worded against by every relative moment in the section.
+  const nowUnixMs = Date.now();
+  return (
+    <div className="px-2">
+      <HostsRosterSection
+        hosts={roster.hosts}
+        candidates={roster.candidates}
+        nowUnixMs={nowUnixMs}
+        error={roster.error}
+        onAdd={(hostId) => void roster.add(hostId)}
+        onRemove={(hostId) => void roster.remove(hostId)}
+        onStart={(hostId) => void roster.start(hostId)}
+        onStop={(hostId) => void roster.stop(hostId)}
+        onExtend={(hostId, byMs) => void roster.extend(hostId, byMs)}
+        onCancelShutdown={(hostId) => void roster.cancelShutdown(hostId)}
+        renderTaskOutput={(task) => (
+          <TaskLogView taskId={task.taskId} daemonInstanceId={task.daemonInstanceId} />
+        )}
+      />
+    </div>
   );
 }

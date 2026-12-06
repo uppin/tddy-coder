@@ -6,9 +6,9 @@
  * Changeset: docs/dev/1-WIP/2026-12-04-host-roster-roster-web.md
  */
 
-import type { RosterHost } from "tddy-client-web/gen/host_pb";
+import { HostPowerState, RosterHostKindProto, type RosterHost } from "tddy-client-web/gen/host_pb";
 
-export type RosterHostKindView = "daemon" | "ssh" | "coder" | "vm";
+export type RosterHostKindView = "daemon" | "ssh" | "coder" | "vm" | "unknown";
 
 export type RosterPowerView = "running" | "stopped" | "starting" | "stopping" | "failed" | "unknown";
 
@@ -45,9 +45,73 @@ export interface AddableHostView {
   kind: RosterHostKindView;
 }
 
+/** One hour, the smaller Extend step. */
+export const EXTEND_STEP_MS = 60 * 60 * 1000;
+
+const NO_OPERATIONS: RosterOperationsView = {
+  start: false,
+  stop: false,
+  setShutdown: false,
+  extendShutdown: false,
+  cancelShutdown: false,
+};
+
+const POWER_VIEW: Record<HostPowerState, RosterPowerView> = {
+  [HostPowerState.HOST_POWER_UNKNOWN]: "unknown",
+  [HostPowerState.HOST_POWER_RUNNING]: "running",
+  [HostPowerState.HOST_POWER_STOPPED]: "stopped",
+  [HostPowerState.HOST_POWER_STARTING]: "starting",
+  [HostPowerState.HOST_POWER_STOPPING]: "stopping",
+  [HostPowerState.HOST_POWER_FAILED]: "failed",
+};
+
+const KIND_VIEW: Record<RosterHostKindProto, RosterHostKindView> = {
+  // The proto leaves the kind unspecified only for a roster entry the daemon has not classified
+  // yet; the row shows it as unknown rather than naming a kind it does not know.
+  [RosterHostKindProto.ROSTER_HOST_KIND_UNSPECIFIED]: "unknown",
+  [RosterHostKindProto.ROSTER_HOST_KIND_DAEMON]: "daemon",
+  [RosterHostKindProto.ROSTER_HOST_KIND_SSH]: "ssh",
+  [RosterHostKindProto.ROSTER_HOST_KIND_CODER]: "coder",
+  [RosterHostKindProto.ROSTER_HOST_KIND_VM]: "vm",
+};
+
 /** One `RosterHost` as the section shows it. */
 export function rosterRowViewOf(host: RosterHost): RosterHostRowView {
-  void host;
-  // TODO(roster-web): implement
-  throw new Error("rosterRowViewOf is not implemented");
+  const lifecycle = host.lifecycle;
+  return {
+    hostId: host.hostId,
+    label: host.label,
+    kind: KIND_VIEW[host.kind],
+    manual: host.manual,
+    viaSessionIds: [...host.viaSessionIds],
+    reachable: host.reachable,
+    unreachableReason: host.unreachableReason,
+    power: lifecycle ? POWER_VIEW[lifecycle.power] : "unknown",
+    shutdownAtUnixMs:
+      lifecycle?.shutdownAtUnixMs === undefined ? null : Number(lifecycle.shutdownAtUnixMs),
+    operations: lifecycle?.capabilities
+      ? {
+          start: lifecycle.capabilities.start,
+          stop: lifecycle.capabilities.stop,
+          setShutdown: lifecycle.capabilities.setShutdown,
+          extendShutdown: lifecycle.capabilities.extendShutdown,
+          cancelShutdown: lifecycle.capabilities.cancelShutdown,
+        }
+      : NO_OPERATIONS,
+    runningTask: host.runningTask
+      ? {
+          taskId: host.runningTask.taskId,
+          daemonInstanceId: host.runningTask.daemonInstanceId,
+          kind: host.runningTask.kind,
+        }
+      : null,
+    disk: host.disk
+      ? {
+          freeBytes: Number(host.disk.freeBytes),
+          totalBytes: Number(host.disk.totalBytes),
+          low: host.disk.low,
+          observedUnixMs: Number(host.disk.observedUnixMs),
+        }
+      : null,
+  };
 }

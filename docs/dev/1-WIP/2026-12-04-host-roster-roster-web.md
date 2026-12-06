@@ -97,10 +97,10 @@ the top of the line and merges last.
 ## Scope
 
 - [x] Stories first (7)
-- [ ] `HostsRosterSection` / row / picker
-- [ ] `useHostRoster` + mount at the top of `SessionWorkQueueTab`
-- [ ] Live output inline for a running task
-- [ ] Remove the work-item disk cell, hook and spec
+- [x] `HostsRosterSection` / row / picker
+- [x] `useHostRoster` + mount at the top of `SessionWorkQueueTab`
+- [x] Live output inline for a running task
+- [x] Remove the work-item disk cell, hook and spec
 
 ## Technical Changes
 
@@ -131,10 +131,10 @@ hosts and derived hosts not on the roster.
 
 ## Implementation Milestones
 
-- [ ] Stories + presentational components
-- [ ] Hook + mount
-- [ ] Live output
-- [ ] Disk cell removal
+- [x] Stories + presentational components
+- [x] Hook + mount
+- [x] Live output
+- [x] Disk cell removal
 
 ## Testing Plan
 
@@ -169,6 +169,22 @@ _(populated during development)_
 **Red-step baseline (2026-12-04):** the two specs run alone (`bun run cypress:component --spec …`, unsandboxed):
 6 section specs and 4 pane specs failing because nothing renders or mounts yet. `tsc` is not a gate here.
 
+**Green-step result (2026-12-06):** all 10 acceptance specs pass (`HostsRosterSectionAcceptance.cy.tsx` 6/6,
+`SessionWorkQueueHostsRosterAcceptance.cy.tsx` 4/4), bun unit suites green (`tddy-workqueue-web` 183 pass /
+0 fail, `tddy-session-web` 412 pass / 0 fail), `tsc --noEmit` clean for `tddy-workqueue-web` and
+`tddy-storybook` (`tddy-session-web`'s cypress fixtures carry the pre-existing `$typeName` errors the
+changeset already noted as not-a-gate; `src/` is clean). The section spec's hardcoded `18:30` clock was
+made TZ-agnostic (derived from the deadline, the way the pane spec already does) — a test-infrastructure
+fix, not an assertion change. No TODO/FIXME markers left in the touched sources.
+
+**Deferred (user-consented, 2026-12-06):** no restructuring and no file splits in this run — the
+operator's instruction for this PR. The 500-production-line gate needs no deferral: every file this PR
+touched is under budget (`HostsRosterRow.tsx` 211, `WorkItemRow.tsx` 481 after the disk cell left it,
+`WorkQueueView.tsx` 405 after losing the disk wiring, `useHostRoster.ts` 186, `SessionWorkQueueTab.tsx`
+179, everything else ≤ 117), and the PR grew no file toward it — the disk removal took lines out of the
+two largest files it touched. Any cleanup a later validation pass would express as a restructure is
+recorded here as deferred instead.
+
 ## Decisions & Trade-offs
 
 - **Extend presets (+1 h / +4 h)**, no free-time Set in the UI: the common act is "keep it up a bit
@@ -186,9 +202,38 @@ _(populated during development)_
 ## Validation Results
 
 ### /validate-changes
-### /validate-tests
-### /validate-prod-ready
-### /analyze-clean-code
+
+Run 2026-12-06 over `origin/master..HEAD` + working tree (this run's stack gate: base is `master`
+after the restack, `origin/master..HEAD` holds only this PR's two commits).
+
+**Stack Gate**
+
+| Check | Result |
+|-------|--------|
+| Stack branch | Yes — planned node n10 of `#host-roster`; base repointed to `master` after #1128 squash-merged |
+| Rebase | ✅ Rebased onto `origin/master` (`63df378f3`), force-pushed with lease |
+| Leak check | ✅ Clean — only this PR's commits |
+
+**Stack Boundary**
+
+| Check | Result |
+|-------|--------|
+| Changeset items implemented or deferred | ✅ All five scope items delivered |
+| `## Responsibility` delivered | ✅ Complete — no `TODO(roster-web)` stub remains |
+| `## Dependencies` not implemented here | ✅ Clean — proto/daemon untouched; `TaskLogView` mounted, not changed |
+| `## Boundaries` respected | ✅ Clean — Hosts screen and VMs page untouched; shared `LOW_FREE_SPACE_BYTES` kept |
+| No dependent's behaviour | ✅ Clean |
+| Diff contains only this PR's files | ✅ Clean — `tddy-workqueue-web`, `tddy-session-web`, `tddy-storybook` only |
+| No unplanned deletions | ✅ Clean — the two deleted paths (`workItemWorktreeDisk.tsx`, its spec) are changeset scope |
+
+**Build validation**: web-only change — no Rust package affected; Rust health is CI's. Scoped web
+gates: the two acceptance specs 10/10, bun units 183 + 412 pass, `tsc --noEmit` clean on
+`tddy-workqueue-web` and `tddy-storybook`.
+
+**Risk summary**: Critical 0 · Warning 0 · Info 2 — (1) the section spec's clock assertion was
+TZ-brittle (hardcoded `18:30` for a UTC deadline); fixed by deriving the expected clock like the pane
+spec, assertion strength unchanged; (2) `rosterRowViewOf` narrows proto bigints to numbers — safe for
+the byte/ms magnitudes involved (< 2^53).
 
 ## TODO
 
@@ -200,12 +245,12 @@ _(populated during development)_
 - [x] Run acceptance tests (verify they fail)
 - [x] USER REVIEW — acceptance tests
 - [x] TDD Red — write failing unit/integration tests
-- [ ] TDD Green — implement with quality code
-- [ ] Update documentation with progress
-- [ ] Repeat Red→Green→Update cycle until feature complete
-- [ ] Run the touched packages' tests (`./test -p {package}` per package) — verify 100% pass
-- [ ] Validate changes (/validate-changes)
-- [ ] Refactor issues from change validation
+- [x] TDD Green — implement with quality code
+- [x] Update documentation with progress
+- [x] Repeat Red→Green→Update cycle until feature complete
+- [x] Run the touched packages' tests (`./test -p {package}` per package) — verify 100% pass (web-only PR: the touched Cypress specs + bun unit suites + `tsc`; Rust is CI's)
+- [x] Validate changes (/validate-changes)
+- [x] Refactor issues from change validation (none needed — one test-infrastructure fix: the section spec's TZ-brittle clock assertion made TZ-agnostic)
 - [ ] USER REVIEW — development complete
 - [ ] Validate tests (/validate-tests)
 - [ ] Refactor test issues
