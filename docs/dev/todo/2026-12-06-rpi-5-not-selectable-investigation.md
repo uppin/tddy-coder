@@ -3,50 +3,100 @@
 **Category:** Known defect (investigation)
 **Source:** Operator report: host `rpi-5` is missing from the new-session host picker and the
 eligible-daemon roster. Read-only investigation of the Mac daemon (`LT-R1VXTH2V6H`, Tddy Desktop)
-logs and state under `~/.tddy`, `~/Code/qape-hq`, and this repository's discovery code.
+logs and state under `~/.tddy`, rpi-5's `/etc/tddy` and `/var/log/tddy-daemon` (over SSH),
+`~/Code/qape-hq`, and this repository's discovery code.
 
 ## Summary
 
 rpi-5's daemon **is running and does reach the common room**: same LiveKit server, same API key
 pair (the server admitted its self-minted token), same room `tddy-lobby`. But it joined **only as its
 RPC participant `daemon-rpi-5`**. Its **discovery participant**, the bare identity `rpi-5` that
-publishes the daemon advertisement, never appeared in the room. Peer discovery builds the eligible
-list from advertisements on bare-id participants only, so rpi-5 is never listed. Every view built on
-that list (host picker, roster, peer routing, project fan-out) leaves it out.
+publishes the daemon advertisement, is never started. The eligible list is built only from
+advertisements on bare-id participants, so rpi-5 is never listed. Every view built on that list (host
+picker, roster, peer routing, project fan-out) leaves it out.
 
-**Root cause (high confidence, not yet confirmed from rpi-5's own log).** A daemon starts peer
-discovery only if its `livekit:` block names a joinable common room **at startup**. A daemon that
-starts without one and **gains** it at runtime through `config.DaemonConfigService/UpdateConfig`
-(the settings page) joins the room with its RPC participant but **never starts discovery**. Nothing
-tells the operator: `UpdateConfig` reports `restart_required: []` for a LiveKit-only change. This
-matches what the Mac saw exactly: `daemon-rpi-5` present, `rpi-5` absent.
+**Root cause (confirmed on rpi-5).** `/etc/tddy/daemon.yaml` on rpi-5 has **no `github:` block**:
+the template's example block is still commented out, and `/etc/tddy/users.yaml` is `[]`. With no
+`github:` block the daemon has no signing key, so `BuildContext::mount_session_services`
+(`packages/tddy-daemon/src/runtime/mount.rs:117`) returns early. That function is where **peer
+discovery** is assembled, together with every session service. The common-room supervisor is built
+elsewhere and does not depend on auth, so it still joins `tddy-lobby` and serves the RPC roster as
+`daemon-rpi-5`. It logs one WARN with the wrong reason, "assembled none at startup. Restart it", and
+restarting does not help.
 
-Not the cause: version or capability checks, project or user matching, the LiveKit URL, the keys or
-the room name. See [Hypotheses checked](#hypotheses-checked).
+Not the cause: the LiveKit URL, keys or room name; version or capability checks (none exist);
+project or user matching. See [Hypotheses checked](#hypotheses-checked).
 
 ## Evidence
 
-### 1. rpi-5 joined `tddy-lobby` as `daemon-rpi-5` only
+### 1. rpi-5's config: complete `livekit:` block, no `github:` block
 
-From `~/.tddy/logs/daemon.2026-12-06T14-22-40`, the Mac daemon's log for 2026-12-05 17:52 →
-2026-12-06 14:22. These are the only `rpi` lines in any Mac daemon or webrtc log:
+On `rpi-5` (`/etc/tddy`, read over SSH; secrets redacted):
+
+```
+-rw-r--r--  1 root root 11065 Dec  6 11:35 daemon.yaml      # mtime 2026-12-06 11:35:47.420 +0200
+-rw-r--r--  1 root root  7882 Dec  6 00:20 supervisor.yaml
+-rw-r--r--  1 root root     3 Dec  6 00:20 users.yaml       # contents: []
+```
+
+Top-level keys in `daemon.yaml` are `log`, `listen`, `web_bundle_path`, `auth_storage`, `local`,
+`livekit`, `telegram` and `allowed_tools`. There is **no** `github` key. The template's example block
+is still commented out (`107:# github:`, with placeholder `redirect_uri:
+"https://your-host:8899/auth/callback"`). The `livekit:` block is complete and matches the Mac:
+
+```yaml
+livekit:
+  enabled: true
+  url: wss://livekit.indrasius.lt:7883
+  api_key: <redacted>
+  api_secret: <redacted>
+  public_url: wss://livekit.indrasius.lt:7883
+  common_room: tddy-lobby
+```
+
+No `daemon_instance_id` is set, so the instance id is the hostname, `rpi-5`.
+
+### 2. rpi-5's daemon started with that config and skipped discovery at startup
+
+Processes (`ps -eo pid,lstart,args`): `tddy-supervisor` pid 2913 and `tddy-daemon -c
+/etc/tddy/daemon.yaml` pid 2921, both started `Sun Dec 6 11:35:47 2026`. The config file is
+0.4 s older than the daemon, so this is not a common room gained at runtime.
+
+`/var/log/tddy-daemon/daemon`:
+
+```
+11:35:47.865 [INFO] [tddy_daemon] tddy-daemon loaded config from /etc/tddy/daemon.yaml
+11:35:47.866 [WARN] [tddy_daemon::auth] serving token.TokenService with no way to verify a session token — every call will be refused. Configure `github:` to make it usable.
+11:35:47.871 [WARN] [tddy_daemon::auth] serving daemon_config.DaemonConfigService with no way to verify a session token — every call will be refused. Configure `github:` to make it usable.
+11:35:47.894 [INFO] [tddy_daemon] tddy-daemon listening on 0.0.0.0:8899
+11:35:47.895 [INFO] [tddy_daemon::common_room] joining common room tddy-lobby at wss://livekit.indrasius.lt:7883
+11:35:47.895 [WARN] [tddy_daemon::common_room] serving the RPC roster on common room tddy-lobby with no peer discovery: this daemon assembled none at startup. Restart it to discover the other daemons in the room.
+11:35:48.384 [INFO] [tddy_livekit::participant] [echo_server] LiveKitParticipant connected (reconnect), identity=ParticipantIdentity("daemon-rpi-5")
+11:35:48.384 [INFO] [tddy_livekit::participant::serve] [LiveKit] Connected (24 remote participant(s) with tracks)
+```
+
+There is no `LiveKit common-room peer discovery configured` line and no `common_room_discovery:` line
+anywhere in the log (1,011 lines as of 18:38). The two earlier runs that minute
+(`daemon.2026-12-06T11-35-05`, `daemon.2026-12-06T11-35-47`) predate the `livekit:` block: each
+logged `no joinable common room is configured — this daemon stays disconnected`. That fits a
+provisioning sequence that installed the template, then filled in `livekit:` and `telegram:` and
+restarted, but never filled in `github:`.
+
+### 3. The Mac saw rpi-5 join as `daemon-rpi-5` only
+
+From `~/.tddy/logs/daemon.2026-12-06T14-22-40` (the Mac daemon's log for 2026-12-05 17:52 →
+2026-12-06 14:22). These are the only `rpi` lines in any Mac daemon or webrtc log:
 
 ```
 11:35:50.156 [INFO] [tddy_livekit::participant::serve] [LiveKit] ParticipantConnected ParticipantIdentity("daemon-rpi-5")
 11:35:50.184 [INFO] [tddy_daemon_livekit::livekit_peer_discovery] common_room_discovery: ParticipantConnected identity=ParticipantIdentity("daemon-rpi-5")
 11:35:50.186 [INFO] [tddy_daemon_livekit::livekit_peer_discovery] CommonRoomPeerRegistry: synced 1 remote daemon(s) from LiveKit room snapshot
-```
-
-The registry count stays at **1** (the udoo) straight after rpi-5 joins. That one remote daemon is
-`mantas-udoo-ros`, which the Mac serves `ListSessions` for in the same seconds.
-
-### 2. A routing attempt to rpi-5 was refused 22 minutes later
-
-```
 11:58:18.533 [INFO] [tddy_host_service::peer_routing] ExecuteTool: rejected daemon routing: unknown or not connected daemon_instance_id "rpi-5": peer is not in the current eligible daemon list (configure livekit.common_room and ensure the peer is in the same LiveKit room)
 ```
 
-### 3. A healthy peer shows both identities; rpi-5 shows one
+The registry count stays at **1** (the udoo, `mantas-udoo-ros`) straight after rpi-5 joins.
+
+### 4. A healthy peer shows both identities; rpi-5 shows one
 
 Distinct `common_room_discovery` participant identities per Mac log file (session suffixes and
 browser ids collapsed):
@@ -58,43 +108,28 @@ browser ids collapsed):
 | `daemon.2026-12-05T17-52-32` | 7 | 7 | **0** | 0 |
 | `daemon.2026-12-04T17-27-42` | 0 | 0 | **0** | 0 |
 
-The udoo answers RPCs as `mantas-udoo-ros` (for example `17:52:38.807 … RPC received from
-Some(ParticipantIdentity("mantas-udoo-ros"))`) and advertises under that bare id. rpi-5 never had a
-bare-id participant in the room.
+(Participants already in the room raise no event when the Mac rejoins, at 14:22:44. `daemon-rpi-5`
+is very likely still in the room: the rpi-5 log shows no disconnect.)
 
-### 4. rpi-5 was never registered, in any log
+### 5. rpi-5 was never registered on the Mac
 
-`CommonRoomPeerRegistry: synced N remote daemon(s)` across every retained log:
-
-| Log file | N = 0 | N = 1 | N ≥ 2 |
-|---|---|---|---|
-| `daemon` | 17 | 28,711 | 0 |
-| `daemon.2026-12-06T14-22-40` | 213 | 122,005 | 0 |
-| `daemon.2026-12-05T17-52-32` | 1,600 | 155,149 | 0 |
-| `daemon.2026-12-04T17-27-42` | 0 | 14,095 | 0 |
-
-The durable host registry agrees. `~/.tddy/hosts/known-hosts.json` holds `LT-R1VXTH2V6H` and
-`mantas-udoo-ros` only. A discovered peer is recorded there on every registry snapshot
-(`CommonRoomPeerRegistry::record_snapshot`), so rpi-5 was never discovered at all.
-
-### 5. The Mac daemon's side is configured correctly
-
-`~/.tddy/desktop.yaml` (secrets not read out): `livekit.url: wss://livekit.indrasius.lt:7883/`,
-`livekit.common_room: tddy-lobby`. At startup it logs
-`14:22:41.292 … LiveKit common-room peer discovery configured (room "tddy-lobby")` and
-`14:22:44.204 … common_room_discovery: LiveKit connected room=tddy-lobby identity=LT-R1VXTH2V6H`.
+`CommonRoomPeerRegistry: synced N remote daemon(s)` never exceeds 1 in any retained Mac log
+(`daemon`: 17 × 0, 28,711 × 1; `daemon.2026-12-06T14-22-40`: 213 × 0, 122,005 × 1;
+`daemon.2026-12-05T17-52-32`: 1,600 × 0, 155,149 × 1; `daemon.2026-12-04T17-27-42`: 14,095 × 1).
+`~/.tddy/hosts/known-hosts.json`, which `CommonRoomPeerRegistry::record_snapshot` writes for every
+discovered peer, holds only `LT-R1VXTH2V6H` and `mantas-udoo-ros`.
 
 ### 6. qape-hq has no rpi-5 state
 
-Nothing under `~/Code/qape-hq` names rpi-5 (`grep -ril 'rpi-5|rpi5|raspberry'`, excluding
-`node_modules`, `.git` and `.venv`). It has no tddy daemon YAML; its `.tddy` directories (one per
-worktree) hold only hooks, and `tmp/tc-roster.log` and `tmp/tc-tc.log` are unrelated Nx output.
+Nothing under `~/Code/qape-hq` names rpi-5. It has no tddy daemon YAML; its `.tddy` directories
+(one per worktree) hold only hooks.
 
-### 7. rpi-5 itself could not be inspected
+### 7. Side finding: Telegram polling conflict on rpi-5
 
-`rpi-5.local` resolves over mDNS on the LAN. The Mac has no SSH host key for it and no
-`~/.ssh/config` entry. Accepting a new host key would change local state, so nothing was read from
-rpi-5's own log or config.
+rpi-5's log repeats `An error from the update listener: Api(TerminatedByOtherGetUpdates)` from
+11:35:52 onward. Another process, presumably another daemon with the same `telegram:` bot token, is
+long-polling the same bot, and Telegram allows only one poller per bot. This is unrelated to
+discovery, but it means rpi-5's Telegram control does not work reliably either.
 
 ## How the code produces exactly this
 
@@ -108,85 +143,86 @@ rpi-5's own log or config.
    `tddy_service::may_be_daemon_discovery_identity` rejects
    (`packages/tddy-service/src/participant_identity.rs:79`). `daemon-` is a reserved non-daemon
    prefix, deliberately: discovery reads signing keys from advertisements and must never take one
-   from a client-mintable identity. So `daemon-rpi-5` is always skipped, by design.
-3. **Discovery is decided once, at startup.** `runtime/identity.rs:129` resolves
-   `CommonRoomTarget::from_livekit(config.livekit)` once. With no complete block (`url`, `api_key`,
-   `api_secret`, `common_room`, `enabled`), `common_room_peers` is `None`, `join_peer_discovery`
-   (`runtime/mount.rs:284`) builds no `PeerDiscoveryHandles`, and the connector's `peer_discovery`
-   is `None`.
-4. **A runtime LiveKit edit joins the room without discovery.** `UpdateConfig`
-   (`daemon_config_service.rs:180`) calls `common_room.reconfigure(livekit)` when the room changed.
-   `DaemonCommonRoomConnector::connect` (`common_room_supervisor.rs:312`) then serves the RPC
-   participant, but with `peer_discovery == None` it only logs:
+   from a client-mintable identity.
+3. **No `github:` means no signing key.** `runtime/identity.rs` loads the signing key only when
+   `auth_config.github` is `Some`. `advertised_signing_key`, `session_tokens` and `user_resolver` are
+   all `None` without it.
+4. **Discovery is mounted with the session services, behind auth.**
+   `BuildContext::mount_session_services` (`runtime/mount.rs:117`) begins:
+
+   ```rust
+   let (Some(user_resolver), Some(session_tokens), Some(advertised_signing_key)) = (...) else {
+       return Ok(());
+   };
+   ...
+   let livekit_discovery = self.join_peer_discovery(&config_arc, advertised_signing_key);
+   ```
+
+   So `join_peer_discovery` (`runtime/mount.rs:284`) is never called, and `PeerDiscoveryHandles`
+   is never built.
+5. **The RPC participant joins regardless.** The common-room supervisor
+   (`DaemonCommonRoomConnector`, built in `runtime/build_context.rs:199`) does not depend on auth.
+   `connect` (`common_room_supervisor.rs:312`) sees `peer_discovery == None` and only warns. The
+   warning and its TODO assume one cause, a room gained at runtime, so they tell the operator to
+   restart. That is wrong for this cause:
 
    ```
    // TODO: peer discovery is assembled at startup and only when the daemon starts with
    // a joinable common room, so a daemon that gains one at runtime serves its roster
    // on the room without discovering the other daemons in it until it is restarted.
-   warn: "serving the RPC roster on common room {room} with no peer discovery: this daemon
-          assembled none at startup. Restart it to discover the other daemons in the room."
    ```
 
-   The TODO speaks of the daemon not discovering *others*. The worse half, shown here, is that
-   **others cannot discover it**, because its advertisement is never published.
-5. **The operator is told nothing is needed.** `daemon_settings.rs` `restart_required` names no
-   LiveKit field. The test `names_nothing_as_restart_required_when_only_livekit_changes`
-   (`daemon_settings.rs:572`) pins that, so the settings page reports success with no restart
-   prompt.
-6. **The ordinary install path hits this.** `./install --desktop` renders a config with `livekit:`
-   unset, so the app opens on its settings (see `2026-09-18-desktop-install-configures-no-identity.md`).
-   Any daemon set up that way, by entering LiveKit in settings, ends up like rpi-5 until it restarts.
+6. **Making it discoverable would not be enough.** Without `github:`, rpi-5 has no session-token
+   verifier: `TokenService` and `DaemonConfigService` refuse every call (rpi-5's own WARN lines), and
+   no session services are mounted. A peer forwarding `StartSession` to it would be refused. The
+   operator fix is configuration, not discovery alone.
 
-Side effect of the same gate: `runtime/identity.rs:166` builds the session-token **key directory**
-from `common_room_peers`. A daemon in this state therefore also cannot verify tokens minted by its
-peers, even after it is in the room.
+A second, still-real path to the same symptom: a daemon that *does* have `github:` but starts with
+no `livekit:` block, and gains it through `UpdateConfig` (the settings page), also joins with no
+discovery. `UpdateConfig` reports `restart_required: []` for a LiveKit-only change (pinned by
+`daemon_settings.rs:572` `names_nothing_as_restart_required_when_only_livekit_changes`). That is not
+what happened to rpi-5.
 
 ## Hypotheses checked
 
 | Question | Answer | Evidence |
 |---|---|---|
-| Is rpi-5's daemon running? | **Yes** at 2026-12-06 11:35:50, since its RPC participant joined. Whether it is up *now* cannot be seen from the Mac: participants already in the room raise no event when the Mac rejoins (14:22:44), and `daemon-*` never counts toward the registry. | §1, §4 |
-| Same LiveKit URL? | **Yes.** It reached the same server the Mac is connected to. | §1 |
-| Same keys? | **Yes.** The server admitted the token rpi-5 minted for itself into `tddy-lobby`. A wrong key pair is refused at join. | §1 |
-| Same room name? | **Yes.** The Mac's discovery task saw it in `tddy-lobby`. | §1 |
-| Matching project or user? | **Not reached.** Project and user matching runs per daemon *after* it is eligible (`peer_project_entries`). rpi-5 never enters the registry, so no project filter ever sees it. | code §2 |
-| Version or capability filter? | **None exists.** `parse_peer_daemon_json` (`livekit_peer_discovery.rs:300`) requires only a non-empty `instance_id` and `label`; `sandboxed_codebase` and the signing key are optional. There is no version gate. rpi-5 was dropped before metadata parsing, by the identity rule. | code §2 |
-| Older rpi-5 build? | **Unlikely.** The bare-id discovery identity dates from #177 (2026-04-12), and the reserved `daemon-` prefix rule from #508 (2026-09-23). An older build would still join under its bare id. | `git log -S` |
-| Discovery connect failing on rpi-5 (ICE, `DuplicateIdentity`)? | **Possible but less likely.** Discovery and the RPC participant connect with the same URL, keys, room and ICE policy from the same `connect()` call, and the RPC one worked. A `DuplicateIdentity` fight would show bare `rpi-5` joining and leaving on the Mac, which it never did. | §3 |
-
-**To confirm on rpi-5** (read-only): grep its daemon log for
-`serving the RPC roster on common room` (confirms this root cause) versus
-`common_room_discovery_cycle ended` or `LiveKit peer discovery configured` (would point to a
-connect failure instead). Also check whether its config file's mtime is later than the daemon's
-start time.
+| Is rpi-5's daemon running? | **Yes.** `tddy-daemon` pid 2921, up since 11:35:47; `tddy-supervisor` active. | §2 |
+| Same LiveKit URL? | **Yes.** `wss://livekit.indrasius.lt:7883` on both, and the join succeeded. | §1, §2 |
+| Same keys? | **Yes.** The server admitted the token rpi-5 minted for itself into `tddy-lobby`. A wrong key pair is refused at join. | §2, §3 |
+| Same room name? | **Yes.** `tddy-lobby`; the Mac's discovery task saw `daemon-rpi-5` in it. | §1, §3 |
+| Matching project or user? | **Not reached for discovery**, since project matching runs only after a daemon is eligible. Separately, rpi-5 has no users (`users.yaml: []`) and no auth, so it could not admit a session even if listed. | §1, code §6 |
+| Version or capability filter? | **None exists.** `parse_peer_daemon_json` (`livekit_peer_discovery.rs:300`) requires only a non-empty `instance_id` and `label`. rpi-5 publishes no advertisement at all. | code §2, §4 |
+| Common room gained at runtime? | **No.** The config predates the daemon start by 0.4 s, and the first log lines show the room joined at startup. | §2 |
+| Discovery connect failure (ICE, `DuplicateIdentity`)? | **No.** Discovery was never attempted: no `common_room_discovery:` line in rpi-5's log. | §2 |
 
 ## Fix options
 
-**Immediate workaround (operator):** restart rpi-5's daemon. With the `livekit:` block now in its
-config file, startup builds discovery and the bare `rpi-5` participant joins and advertises.
+**Operator fix (rpi-5):** in `/etc/tddy/daemon.yaml`, configure a `github:` block (the same GitHub
+OAuth app the other daemons use, with a `redirect_uri` that is reachable for rpi-5) and enrol the
+operator in `users.yaml`, then restart `tddy-supervisor`. Expect to see `LiveKit common-room peer
+discovery configured (room "tddy-lobby")` at startup, and `rpi-5` (bare) joining on the Mac. Also
+give rpi-5 its own Telegram bot token, or drop its `telegram:` block, to end the
+`TerminatedByOtherGetUpdates` fight (§7).
 
 **Code fixes**, from smallest to most complete:
 
-1. **Say "restart required".** Have `restart_required` name `livekit` whenever a change makes the
-   common room joinable on a daemon that started without discovery (none → some). The settings page
-   then tells the operator. Cheap, and stops the silent state, but keeps the restart.
-2. **Promote the warning to operator-visible status.** Report the "no peer discovery" condition
-   through the LiveKit `IntegrationReporter` (for example `Misconfigured` / "restart to be
-   discoverable"), so the settings page and the hosts screen show it instead of only a log line.
-   Pairs well with option 1.
-3. **Build discovery lazily (the real fix; resolves the TODO).** Always construct the
-   `CommonRoomPeerRegistry`, room slot and key directory at startup, even with no room configured,
-   and let `DaemonCommonRoomConnector::connect` spawn `spawn_common_room_discovery_loop` whenever a
-   target appears. The startup and runtime paths then behave the same. This touches
-   `runtime/identity.rs`, `runtime/mount.rs` and `runtime/mount_host.rs`: the eligible-daemon
-   source and key directory must exist whether or not a room is configured, and must tolerate an
-   empty room slot (they already do between reconnects). Most of the work belongs in
-   `tddy-daemon-livekit`. `tddy-daemon` should only gain the wiring.
-4. **Defence in depth (optional):** when a `daemon-<id>` RPC participant is present with no
-   matching bare `<id>` advertiser, have the observing daemon log it once at WARN ("peer `<id>`
-   serves RPC in the room but publishes no advertisement — restart it"). This must **not** make the
-   peer eligible: the identity rule exists so signing keys are never read from a `daemon-*`
-   identity.
+1. **Tell the truth in the warning.** In `DaemonCommonRoomConnector::connect`, the
+   "no peer discovery" WARN should name the actual reason. Pass the reason in with the absent
+   handles: "no `github:` block — no signing identity, so this daemon is not discoverable and
+   serves no sessions" versus "the common room was configured after startup — restart". Today it
+   always says "restart", which does nothing for a daemon with no auth.
+2. **Don't join the room half-way.** If a daemon has no session auth, the supervisor should not
+   serve the RPC roster in the common room either, or should report the LiveKit integration as
+   `Misconfigured` through the `IntegrationReporter` (shown on the settings page and hosts screen).
+   A daemon peers can see in the room but cannot route to is the confusing state here.
+3. **Fail fast at startup** for a config that sets `livekit.common_room` but no `github:`, since
+   that daemon can never be a usable peer. Optional, and arguably too strict for a headless
+   relay-only daemon. Needs an operator decision.
+4. **Close the runtime-reconfigure path too** (the TODO in `common_room_supervisor.rs:333`): always
+   construct the peer registry and room slot, and let `connect` spawn discovery whenever a target
+   appears and session auth exists. Or, at minimum, report `livekit` in `restart_required` when the
+   room becomes joinable on a daemon that started without one.
 
 Minor, found along the way: `common_room_changed` (`daemon_settings.rs:150`) compares `enabled`,
 `url`, `common_room` and `ice_gathering` only. An `api_key`- or `api_secret`-only edit is written to
