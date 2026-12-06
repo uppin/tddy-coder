@@ -15,6 +15,7 @@ async-trait = "0.1"
 # below (test support, but a real bin target) uses #[tokio::main] and is built under `cargo
 # build`/`cargo clippy` too, which don't pull in dev-dependencies the way `cargo test` does.
 tokio = { version = "1", features = ["io-util", "io-std", "process", "sync", "rt", "macros"] }
+tddy-workspace-hack.workspace = true
 
 [dev-dependencies]
 tokio = { version = "1", features = ["rt-multi-thread", "time"] }

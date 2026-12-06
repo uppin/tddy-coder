@@ -29,6 +29,7 @@ tddy-workflow = { path = "../tddy-workflow" }
 # depends on `tddy-core`, so these add no cycle.
 tddy-actions = { path = "../tddy-actions" }
 tddy-task = { path = "../tddy-task" }
+tddy-workspace-hack.workspace = true
 
 [dev-dependencies]
 serial_test = "3"

@@ -24,6 +24,7 @@ tddy-coding-agent-specs = { path = "../tddy-coding-agent-specs" }
 tddy-discovery = { path = "../tddy-discovery" }
 # `account`: a conversation's totals are read through its agent's `usage:` binding (`#usage-binding 3/5`).
 tddy-usage = { path = "../tddy-usage" }
+tddy-workspace-hack.workspace = true
 
 [dev-dependencies]
 tddy-workspace-bins = { path = "../tddy-workspace-bins" }

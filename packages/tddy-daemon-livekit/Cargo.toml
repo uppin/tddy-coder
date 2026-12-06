@@ -61,6 +61,7 @@ tddy-fs = { path = "../tddy-fs" }
 # touches the worktree's own `.git/index`.
 tempfile = "3"
 tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros", "fs", "sync", "net", "time", "process", "io-util"] }
+tddy-workspace-hack.workspace = true
 
 [dev-dependencies]
 # `#fs-port`: the direct-disk-io guard and `MemFs` for this crate's tests.

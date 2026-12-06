@@ -22,6 +22,7 @@ base64 = "0.22"
 # drop by the workspace's one secret type, not by a second copy of it.
 tddy-credentials = { path = "../tddy-credentials" }
 tokio = { version = "1", features = ["rt", "macros", "sync", "time", "process", "io-util"] }
+tddy-workspace-hack.workspace = true
 
 [dev-dependencies]
 pretty_assertions = { workspace = true }

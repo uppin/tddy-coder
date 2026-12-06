@@ -26,6 +26,7 @@ uuid = { version = "1", features = ["v4"] }
 # `rpc::WorkQueueStatusStream`: the channel-backed stream the status RPC answers with.
 tokio = { version = "1", features = ["sync"] }
 futures-util = "0.3"
+tddy-workspace-hack.workspace = true
 
 [dev-dependencies]
 # `#fs-port`: the direct-disk-io guard and `MemFs` for this crate's tests.

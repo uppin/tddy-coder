@@ -34,6 +34,7 @@ subtle = "2.6"
 poly1305 = { version = "0.8", features = ["zeroize"] }
 zeroize = "1.9"
 rand = "0.8"
+tddy-workspace-hack.workspace = true
 
 [dev-dependencies]
 # `#fs-port`: the direct-disk-io guard and `MemFs` for this crate's tests.

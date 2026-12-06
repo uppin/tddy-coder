@@ -24,6 +24,7 @@ tddy-workflow = { path = "../tddy-workflow" }
 tddy-agent-backend = { path = "../tddy-agent-backend" }
 # The usage binding model and its agent-agnostic evaluation (`#usage-binding`).
 tddy-usage = { path = "../tddy-usage" }
+tddy-workspace-hack.workspace = true
 
 [dev-dependencies]
 # `#fs-port`: the direct-disk-io guard and `MemFs` for this crate's tests.

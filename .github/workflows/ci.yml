@@ -97,6 +97,13 @@ jobs:
       - name: cargo clippy
         run: ./dev cargo clippy --workspace --all-targets --locked -- -D warnings
 
+      # packages/tddy-workspace-hack pins one feature set per third-party crate, so any package
+      # selection (`-p`, a test window, a shard) builds the same artifacts. It goes stale silently
+      # when a dependency or a feature changes; regenerate with `cargo hakari generate && cargo
+      # hakari manage-deps` (docs/dev/guides/workspace-hack.md).
+      - name: workspace-hack is current
+        run: ./dev bash -c 'cargo hakari generate --diff && cargo hakari manage-deps --dry-run'
+
   # The Rust suite runs as three checks. They split it by what a test needs to run, not by how long
   # it takes (docs/dev/guides/ci.md):
   #

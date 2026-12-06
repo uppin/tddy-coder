@@ -25,6 +25,7 @@ tddy-rpc = { path = "../tddy-rpc" }
 tddy-service = { path = "../tddy-service" }
 # `bridge_readiness`: the start report `run_bridge` writes to stdout, re-exported at the crate root.
 tddy-daemon-extensions = { path = "../tddy-daemon-extensions" }
+tddy-workspace-hack.workspace = true
 
 [dev-dependencies]
 rstest = { workspace = true }

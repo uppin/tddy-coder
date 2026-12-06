@@ -10,6 +10,7 @@ path = "src/main.rs"
 
 [dependencies]
 tddy-fs = { path = "../tddy-fs" }
+tddy-workspace-hack.workspace = true
 
 [dev-dependencies]
 # `#fs-port`: the direct-disk-io guard and `MemFs` for this crate's tests.

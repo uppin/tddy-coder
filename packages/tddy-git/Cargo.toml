@@ -13,6 +13,7 @@ tddy-fs = { path = "../tddy-fs" }
 async-trait = "0.1"
 log = "0.4"
 tddy-remote-shell = { path = "../tddy-remote-shell" }
+tddy-workspace-hack.workspace = true
 
 [dev-dependencies]
 # `#fs-port`: the direct-disk-io guard and `MemFs` for this crate's tests.

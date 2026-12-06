@@ -20,6 +20,7 @@ prost = "0.13"
 tddy-metrics = { path = "../tddy-metrics" }
 tokio = { version = "1", features = ["rt", "sync"] }
 tonic = { version = "0.11", optional = true }
+tddy-workspace-hack.workspace = true
 
 [build-dependencies]
 prost-build = "0.13"

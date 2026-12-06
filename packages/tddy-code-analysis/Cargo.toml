@@ -20,6 +20,7 @@ syn = { version = "2", features = ["full", "visit"] }
 thiserror = "2"
 walkdir = "2"
 which = "6"
+tddy-workspace-hack.workspace = true
 
 [dev-dependencies]
 # `#fs-port`: the direct-disk-io guard and `MemFs` for this crate's tests.

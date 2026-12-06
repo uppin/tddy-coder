@@ -7,3 +7,4 @@ description = "Finds the workspace binaries a test executes, in the target direc
 # Deliberately no dependencies: every crate whose tests execute a workspace binary takes this as a
 # dev-dependency, including the sandbox crates `tddy-testing-commons` itself depends on.
 [dependencies]
+tddy-workspace-hack.workspace = true

@@ -39,6 +39,7 @@ tddy-worktree-service = { path = "../tddy-worktree-service" }
 tddy-daemon-kernel = { path = "../tddy-daemon-kernel" }
 tddy-fs = { path = "../tddy-fs" }
 futures-util = "0.3"
+tddy-workspace-hack.workspace = true
 
 # Signalling a timed-out shell's whole *process group* — `kill(-pid, …)`, which neither `std` nor
 # `tokio` exposes. Same escalation `tddy-daemon-sandbox` applies to a jail leader.

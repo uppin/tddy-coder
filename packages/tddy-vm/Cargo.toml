@@ -26,6 +26,7 @@ tddy-rpc = { path = "../tddy-rpc" }
 tddy-task = { path = "../tddy-task" }
 # The host lifecycle port and derived-host source a VM host implements (#host-roster 6/10).
 tddy-host-service = { path = "../tddy-host-service" }
+tddy-workspace-hack.workspace = true
 
 [dev-dependencies]
 # `#fs-port`: the direct-disk-io guard and `MemFs` for this crate's tests.

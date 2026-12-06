@@ -32,6 +32,7 @@ tokio = { version = "1", features = ["rt", "sync", "time"] }
 # The channel type `IndexChannel::connect` hands out — the one `tddy-index-daemon`'s generated
 # client takes.
 tonic = "0.12"
+tddy-workspace-hack.workspace = true
 
 [dev-dependencies]
 # `#fs-port`: the direct-disk-io guard and `MemFs` for this crate's tests.

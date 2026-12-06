@@ -12,6 +12,7 @@ libc = "0.2"
 tddy-limits = { path = "../tddy-limits" }
 axum = "0.8"
 tokio = { version = "1", features = ["rt", "net", "sync"] }
+tddy-workspace-hack.workspace = true
 
 [dev-dependencies]
 tokio = { version = "1", features = ["rt", "macros", "net", "io-util", "time"] }

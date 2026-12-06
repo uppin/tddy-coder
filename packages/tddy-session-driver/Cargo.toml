@@ -39,6 +39,7 @@ tddy-task = { path = "../tddy-task" }
 # `encode_keys` and the screen answer: what `SendSessionKeys` types and `ReadSessionTerminal`
 # answers, so the driver's tools mean what the orchestrator's do.
 tddy-tool-engine = { path = "../tddy-tool-engine" }
+tddy-workspace-hack.workspace = true
 
 [dev-dependencies]
 # `#fs-port`: the direct-disk-io guard and `MemFs` for this crate's tests.

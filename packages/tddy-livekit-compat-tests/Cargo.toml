@@ -9,6 +9,7 @@ name = "tddy_livekit_compat_tests"
 path = "src/lib.rs"
 
 [dependencies]
+tddy-workspace-hack.workspace = true
 
 [dev-dependencies]
 anyhow = "1"

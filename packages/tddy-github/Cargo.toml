@@ -28,6 +28,7 @@ tempfile = "3"
 # `sync` for the unlock semaphore; `rt` for `spawn_blocking`, which keeps Argon2id off RPC workers.
 tokio = { version = "1", features = ["sync", "rt"] }
 uuid = { version = "1", features = ["v4"] }
+tddy-workspace-hack.workspace = true
 
 [dev-dependencies]
 # `#fs-port`: the direct-disk-io guard and `MemFs` for this crate's tests.

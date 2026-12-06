@@ -10,6 +10,7 @@ description = "Workflow artifact layout and manifest wiring (decouples tddy-core
 tddy-fs = { path = "../tddy-fs" }
 log = "0.4"
 serde = { version = "1", features = ["derive"] }
+tddy-workspace-hack.workspace = true
 
 [dev-dependencies]
 # `#fs-port`: the direct-disk-io guard and `MemFs` for this crate's tests.

@@ -12,6 +12,7 @@ publish = false
 tddy-vm = { path = "../tddy-vm" }
 anyhow = "1"
 tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros", "sync", "net", "process", "fs", "time"] }
+tddy-workspace-hack.workspace = true
 
 [dev-dependencies]
 rstest = { workspace = true }

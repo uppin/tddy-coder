@@ -12456,6 +12456,7 @@ dependencies = [
  "tddy-credentials",
  "tddy-rpc",
  "tddy-service",
+ "tddy-workspace-hack",
  "tempfile",
  "tokio",
 ]
@@ -12470,6 +12471,7 @@ dependencies = [
  "tddy-core",
  "tddy-discovery",
  "tddy-testing-commons",
+ "tddy-workspace-hack",
  "tokio",
 ]
 
@@ -12482,6 +12484,7 @@ dependencies = [
  "serde",
  "serde_json",
  "tddy-fs",
+ "tddy-workspace-hack",
  "tokio",
  "tokio-util",
 ]
@@ -12501,6 +12504,7 @@ dependencies = [
  "serial_test",
  "tddy-fs",
  "tddy-task",
+ "tddy-workspace-hack",
  "tempfile",
  "thiserror 1.0.69",
  "tokio",
@@ -12529,6 +12533,7 @@ dependencies = [
  "tddy-usage",
  "tddy-workflow",
  "tddy-workspace-bins",
+ "tddy-workspace-hack",
  "tempfile",
  "tokio",
  "tokio-util",
@@ -12591,6 +12596,7 @@ dependencies = [
  "tddy-workflow",
  "tddy-workflow-recipes",
  "tddy-workspace-bins",
+ "tddy-workspace-hack",
  "tddy-worktree-service",
  "tempfile",
  "tokio",
@@ -12606,6 +12612,7 @@ dependencies = [
  "serde",
  "serde_yaml",
  "tddy-fs",
+ "tddy-workspace-hack",
 ]
 
 [[package]]
@@ -12616,6 +12623,7 @@ dependencies = [
  "reqwest 0.12.28",
  "tddy-host-service",
  "tddy-service",
+ "tddy-workspace-hack",
  "tempfile",
  "tokio",
 ]
@@ -12632,6 +12640,7 @@ dependencies = [
  "rstest 0.24.0",
  "serde",
  "serde_json",
+ "tddy-workspace-hack",
  "tempfile",
  "thiserror 2.0.18",
  "tokio",
@@ -12662,6 +12671,7 @@ dependencies = [
  "tddy-service",
  "tddy-session-catalog",
  "tddy-task",
+ "tddy-workspace-hack",
  "tempfile",
  "tokio",
 ]
@@ -12687,6 +12697,7 @@ dependencies = [
  "tddy-fs",
  "tddy-task",
  "tddy-testing-commons",
+ "tddy-workspace-hack",
  "tempfile",
  "thiserror 2.0.18",
  "tokio",
@@ -12703,6 +12714,7 @@ dependencies = [
  "serde_yaml",
  "tddy-build",
  "tddy-testing-commons",
+ "tddy-workspace-hack",
  "tempfile",
  "tokio",
 ]
@@ -12717,6 +12729,7 @@ dependencies = [
  "serde_yaml",
  "tddy-build",
  "tddy-testing-commons",
+ "tddy-workspace-hack",
  "tempfile",
  "tokio",
 ]
@@ -12731,6 +12744,7 @@ dependencies = [
  "serde_yaml",
  "tddy-build",
  "tddy-testing-commons",
+ "tddy-workspace-hack",
  "tempfile",
  "tokio",
 ]
@@ -12745,6 +12759,7 @@ dependencies = [
  "serde_yaml",
  "tddy-build",
  "tddy-testing-commons",
+ "tddy-workspace-hack",
  "tempfile",
  "tokio",
 ]
@@ -12759,6 +12774,7 @@ dependencies = [
  "serde_yaml",
  "tddy-build",
  "tddy-testing-commons",
+ "tddy-workspace-hack",
  "tempfile",
  "tokio",
 ]
@@ -12780,6 +12796,7 @@ dependencies = [
  "tddy-session-store",
  "tddy-testing-commons",
  "tddy-workflow",
+ "tddy-workspace-hack",
  "tempfile",
  "thiserror 2.0.18",
  "uuid",
@@ -12811,6 +12828,7 @@ dependencies = [
  "tddy-task",
  "tddy-terminal-rpc",
  "tddy-testing-commons",
+ "tddy-workspace-hack",
  "tempfile",
  "tokio",
  "uuid",
@@ -12831,6 +12849,7 @@ dependencies = [
  "serde_json",
  "syn 2.0.118",
  "tddy-fs",
+ "tddy-workspace-hack",
  "tempfile",
  "thiserror 2.0.18",
  "walkdir",
@@ -12854,6 +12873,7 @@ dependencies = [
  "tddy-fs",
  "tddy-lsp",
  "tddy-task",
+ "tddy-workspace-hack",
  "tempfile",
  "thiserror 2.0.18",
  "tokio",
@@ -12865,6 +12885,7 @@ name = "tddy-codegen"
 version = "0.1.0"
 dependencies = [
  "prost-build 0.13.5",
+ "tddy-workspace-hack",
  "tonic 0.12.3",
 ]
 
@@ -12917,6 +12938,7 @@ dependencies = [
  "tddy-tool-engine",
  "tddy-tui",
  "tddy-workflow-recipes",
+ "tddy-workspace-hack",
  "tempfile",
  "tokio",
  "tokio-stream",
@@ -12954,6 +12976,7 @@ dependencies = [
  "tddy-terminal-rpc",
  "tddy-tool-engine",
  "tddy-workflow-recipes",
+ "tddy-workspace-hack",
  "tempfile",
  "tokio",
 ]
@@ -12972,6 +12995,7 @@ dependencies = [
  "tddy-fs",
  "tddy-usage",
  "tddy-workflow",
+ "tddy-workspace-hack",
  "tempfile",
  "thiserror 1.0.69",
 ]
@@ -12993,6 +13017,7 @@ dependencies = [
  "tddy-fs",
  "tddy-usage",
  "tddy-workspace-bins",
+ "tddy-workspace-hack",
  "tempfile",
  "tokio",
 ]
@@ -13015,6 +13040,7 @@ dependencies = [
  "serde_json",
  "tddy-rpc",
  "tddy-service",
+ "tddy-workspace-hack",
  "tokio",
  "tokio-stream",
  "tower 0.5.3",
@@ -13037,6 +13063,7 @@ dependencies = [
  "tddy-toolcall",
  "tddy-workflow",
  "tddy-workflow-engine",
+ "tddy-workspace-hack",
 ]
 
 [[package]]
@@ -13054,6 +13081,7 @@ dependencies = [
  "subtle",
  "tddy-credentials",
  "tddy-fs",
+ "tddy-workspace-hack",
  "thiserror 2.0.18",
  "x25519-dalek 2.0.1",
  "zeroize",
@@ -13074,6 +13102,7 @@ dependencies = [
  "sha2 0.11.0",
  "subtle",
  "tddy-fs",
+ "tddy-workspace-hack",
  "tempfile",
  "thiserror 2.0.18",
  "zeroize",
@@ -13159,6 +13188,7 @@ dependencies = [
  "tddy-testing-commons",
  "tddy-tool-engine",
  "tddy-vm",
+ "tddy-workspace-hack",
  "tddy-worktree-service",
  "teloxide",
  "tempfile",
@@ -13196,6 +13226,7 @@ dependencies = [
  "tddy-rpc",
  "tddy-service",
  "tddy-testing-commons",
+ "tddy-workspace-hack",
  "tempfile",
  "thiserror 2.0.18",
  "tokio",
@@ -13213,6 +13244,7 @@ dependencies = [
  "serde_json",
  "tddy-rpc",
  "tddy-testing-commons",
+ "tddy-workspace-hack",
  "tokio",
 ]
 
@@ -13242,6 +13274,7 @@ dependencies = [
  "tddy-stdio",
  "tddy-task",
  "tddy-users-file",
+ "tddy-workspace-hack",
  "tempfile",
  "tokio",
  "toml 0.9.12+spec-1.1.0",
@@ -13281,6 +13314,7 @@ dependencies = [
  "tddy-session-activity",
  "tddy-testing-commons",
  "tddy-workflow",
+ "tddy-workspace-hack",
  "tddy-worktree-service",
  "tempfile",
  "tokio",
@@ -13349,6 +13383,7 @@ dependencies = [
  "tddy-work-queue",
  "tddy-workflow-recipes",
  "tddy-workspace-bins",
+ "tddy-workspace-hack",
  "tddy-worktree-service",
  "tempfile",
  "tokio",
@@ -13392,6 +13427,7 @@ dependencies = [
  "tddy-tool-engine",
  "tddy-tools",
  "tddy-workspace-bins",
+ "tddy-workspace-hack",
  "tempfile",
  "tokio",
  "tokio-stream",
@@ -13411,6 +13447,7 @@ dependencies = [
  "pretty_assertions",
  "rstest 0.24.0",
  "tddy-coder",
+ "tddy-workspace-hack",
 ]
 
 [[package]]
@@ -13421,6 +13458,7 @@ dependencies = [
  "log",
  "tddy-vm",
  "tddy-workflow-recipes",
+ "tddy-workspace-hack",
  "tempfile",
  "thiserror 1.0.69",
  "tokio",
@@ -13432,6 +13470,7 @@ version = "0.1.0"
 dependencies = [
  "clap",
  "libc",
+ "tddy-workspace-hack",
 ]
 
 [[package]]
@@ -13447,6 +13486,7 @@ dependencies = [
  "tddy-session-activity",
  "tddy-vm",
  "tddy-workflow-recipes",
+ "tddy-workspace-hack",
  "tokio",
 ]
 
@@ -13473,6 +13513,7 @@ dependencies = [
  "tddy-session-lifecycle",
  "tddy-spawn",
  "tddy-tauri-rpc",
+ "tddy-workspace-hack",
  "tempfile",
  "tokio",
 ]
@@ -13498,6 +13539,7 @@ dependencies = [
  "tddy-session-tool-client",
  "tddy-subagent-worktree",
  "tddy-testing-commons",
+ "tddy-workspace-hack",
  "tempfile",
  "tokio",
  "uuid",
@@ -13537,6 +13579,7 @@ dependencies = [
  "tddy-vm-testkit",
  "tddy-workflow-recipes",
  "tddy-workspace-bins",
+ "tddy-workspace-hack",
  "tempfile",
  "termwright",
  "tokio",
@@ -13550,6 +13593,7 @@ name = "tddy-fs"
 version = "0.1.0"
 dependencies = [
  "tddy-fs",
+ "tddy-workspace-hack",
  "tempfile",
  "tokio",
  "uuid",
@@ -13564,6 +13608,7 @@ dependencies = [
  "pretty_assertions",
  "tddy-fs",
  "tddy-remote-shell",
+ "tddy-workspace-hack",
  "tokio",
 ]
 
@@ -13572,6 +13617,7 @@ name = "tddy-git-clone"
 version = "0.1.0"
 dependencies = [
  "tddy-fs",
+ "tddy-workspace-hack",
  "tempfile",
 ]
 
@@ -13597,6 +13643,7 @@ dependencies = [
  "tddy-fs",
  "tddy-rpc",
  "tddy-service",
+ "tddy-workspace-hack",
  "tempfile",
  "tokio",
  "uuid",
@@ -13611,6 +13658,7 @@ dependencies = [
  "pretty_assertions",
  "serde_json",
  "tddy-github",
+ "tddy-workspace-hack",
  "tokio",
 ]
 
@@ -13625,6 +13673,7 @@ dependencies = [
  "serde",
  "serde_json",
  "tddy-fs",
+ "tddy-workspace-hack",
  "tokio",
  "uuid",
 ]
@@ -13645,6 +13694,7 @@ dependencies = [
  "tddy-rpc",
  "tddy-service",
  "tddy-task",
+ "tddy-workspace-hack",
  "tddy-worktree-service",
  "tempfile",
  "tokio",
@@ -13685,6 +13735,7 @@ dependencies = [
  "tddy-service",
  "tddy-task",
  "tddy-testing-commons",
+ "tddy-workspace-hack",
  "tddy-worktree-service",
  "tempfile",
  "tokio",
@@ -13716,6 +13767,7 @@ dependencies = [
  "tddy-service",
  "tddy-stdio",
  "tddy-task",
+ "tddy-workspace-hack",
  "tddy-zed-extensions",
  "tempfile",
  "tokio",
@@ -13758,6 +13810,7 @@ dependencies = [
  "tddy-workflow",
  "tddy-workflow-recipes",
  "tddy-workspace-bins",
+ "tddy-workspace-hack",
  "tempfile",
  "tokio",
  "tokio-rustls",
@@ -13785,6 +13838,7 @@ dependencies = [
  "serde",
  "serde_json",
  "tddy-screenshare",
+ "tddy-workspace-hack",
  "thiserror 2.0.18",
  "tokio",
  "xcap",
@@ -13795,6 +13849,7 @@ name = "tddy-limits"
 version = "0.1.0"
 dependencies = [
  "tddy-fs",
+ "tddy-workspace-hack",
 ]
 
 [[package]]
@@ -13827,6 +13882,7 @@ dependencies = [
  "tddy-service",
  "tddy-testing-commons",
  "tddy-workflow-recipes",
+ "tddy-workspace-hack",
  "tempfile",
  "tokio",
  "tokio-stream",
@@ -13869,6 +13925,7 @@ dependencies = [
  "tddy-tool-engine",
  "tddy-tui-testkit",
  "tddy-workflow-recipes",
+ "tddy-workspace-hack",
  "tempfile",
  "tokio",
  "tokio-stream",
@@ -13896,6 +13953,7 @@ dependencies = [
  "serde_yaml",
  "tddy-fs",
  "tddy-livekit",
+ "tddy-workspace-hack",
  "tempfile",
  "tokio",
  "xcap",
@@ -13911,6 +13969,7 @@ dependencies = [
  "pretty_assertions",
  "rstest 0.24.0",
  "serial_test",
+ "tddy-workspace-hack",
  "testcontainers",
  "tokio",
 ]
@@ -13927,6 +13986,7 @@ dependencies = [
  "serde",
  "serde_yaml",
  "tddy-fs",
+ "tddy-workspace-hack",
  "tempfile",
 ]
 
@@ -13942,6 +14002,7 @@ dependencies = [
  "serde_json",
  "tddy-fs",
  "tddy-task",
+ "tddy-workspace-hack",
  "thiserror 1.0.69",
  "tokio",
 ]
@@ -13964,6 +14025,7 @@ dependencies = [
  "tddy-lsp",
  "tddy-rpc",
  "tddy-task",
+ "tddy-workspace-hack",
  "tempfile",
  "tokio",
  "tokio-stream",
@@ -13979,6 +14041,7 @@ dependencies = [
  "libc",
  "prometheus-client",
  "tddy-limits",
+ "tddy-workspace-hack",
  "tokio",
 ]
 
@@ -13993,6 +14056,7 @@ dependencies = [
  "tddy-fs",
  "tddy-limits",
  "tddy-metrics",
+ "tddy-workspace-hack",
  "tempfile",
  "tokio",
 ]
@@ -14021,6 +14085,7 @@ dependencies = [
  "tddy-task",
  "tddy-testing-commons",
  "tddy-tool-engine",
+ "tddy-workspace-hack",
  "tempfile",
  "tokio",
  "tokio-stream",
@@ -14046,6 +14111,7 @@ dependencies = [
  "tddy-toolcall",
  "tddy-workflow",
  "tddy-workflow-engine",
+ "tddy-workspace-hack",
  "tempfile",
  "tokio",
  "uuid",
@@ -14067,6 +14133,7 @@ dependencies = [
  "tddy-fs",
  "tddy-rpc",
  "tddy-service",
+ "tddy-workspace-hack",
  "tempfile",
  "thiserror 2.0.18",
  "uuid",
@@ -14082,6 +14149,7 @@ dependencies = [
  "log",
  "portable-pty 0.9.0",
  "tddy-task",
+ "tddy-workspace-hack",
  "tokio",
 ]
 
@@ -14109,6 +14177,7 @@ dependencies = [
  "rstest 0.24.0",
  "serde_json",
  "tddy-screenshare",
+ "tddy-workspace-hack",
  "tokio",
 ]
 
@@ -14125,6 +14194,7 @@ dependencies = [
  "serde_json",
  "tddy-room-client",
  "tddy-service",
+ "tddy-workspace-hack",
  "tokio",
 ]
 
@@ -14136,6 +14206,7 @@ dependencies = [
  "env_logger",
  "tddy-livekit",
  "tddy-remote-git-repo",
+ "tddy-workspace-hack",
  "tokio",
 ]
 
@@ -14149,6 +14220,7 @@ dependencies = [
  "pretty_assertions",
  "tddy-credentials",
  "tddy-remote-shell",
+ "tddy-workspace-hack",
  "tempfile",
  "tokio",
 ]
@@ -14160,6 +14232,7 @@ dependencies = [
  "async-trait",
  "pretty_assertions",
  "tddy-rpc",
+ "tddy-workspace-hack",
  "tokio",
 ]
 
@@ -14176,6 +14249,7 @@ dependencies = [
  "tddy-host-service",
  "tddy-rpc",
  "tddy-service",
+ "tddy-workspace-hack",
  "tempfile",
  "tokio",
 ]
@@ -14193,6 +14267,7 @@ dependencies = [
  "rstest 0.24.0",
  "tddy-limits",
  "tddy-metrics",
+ "tddy-workspace-hack",
  "tokio",
  "tonic 0.11.0",
 ]
@@ -14209,6 +14284,7 @@ dependencies = [
  "rstest 0.24.0",
  "sha2 0.10.9",
  "tddy-fs",
+ "tddy-workspace-hack",
  "tempfile",
  "walkdir",
 ]
@@ -14251,6 +14327,7 @@ dependencies = [
  "tddy-tool-engine",
  "tddy-usage",
  "tddy-workspace-bins",
+ "tddy-workspace-hack",
  "tempfile",
  "tokio",
  "tokio-stream",
@@ -14268,6 +14345,7 @@ dependencies = [
  "nix 0.30.1",
  "tddy-fs",
  "tddy-sandbox",
+ "tddy-workspace-hack",
  "tempfile",
 ]
 
@@ -14294,6 +14372,7 @@ dependencies = [
  "tddy-session-tool-client",
  "tddy-testing-commons",
  "tddy-workspace-bins",
+ "tddy-workspace-hack",
  "tempfile",
  "tokio",
  "tokio-stream",
@@ -14317,6 +14396,7 @@ dependencies = [
  "tddy-fs",
  "tddy-sandbox",
  "tddy-sandbox-runner",
+ "tddy-workspace-hack",
  "tempfile",
  "tokio",
 ]
@@ -14330,6 +14410,7 @@ dependencies = [
  "tddy-core",
  "tddy-fs",
  "tddy-sandbox",
+ "tddy-workspace-hack",
  "tempfile",
  "thiserror 1.0.69",
 ]
@@ -14364,6 +14445,7 @@ dependencies = [
  "tddy-stdio",
  "tddy-task",
  "tddy-tool-engine",
+ "tddy-workspace-hack",
  "tempfile",
  "tokio",
  "tokio-stream",
@@ -14398,6 +14480,7 @@ dependencies = [
  "tddy-rpc",
  "tddy-service",
  "tddy-testing-commons",
+ "tddy-workspace-hack",
  "tempfile",
  "tokio",
  "uuid",
@@ -14422,6 +14505,7 @@ dependencies = [
  "tddy-livekit",
  "tddy-rpc",
  "tddy-service",
+ "tddy-workspace-hack",
  "tokio",
  "tokio-stream",
 ]
@@ -14441,6 +14525,7 @@ dependencies = [
  "sqlite-vec",
  "tddy-fs",
  "tddy-task",
+ "tddy-workspace-hack",
  "tempfile",
  "tokenizers",
  "tokio",
@@ -14470,6 +14555,7 @@ dependencies = [
  "tddy-tui",
  "tddy-workflow",
  "tddy-workflow-recipes",
+ "tddy-workspace-hack",
  "tempfile",
  "tokio",
  "tokio-stream",
@@ -14494,6 +14580,7 @@ dependencies = [
  "tddy-session-store",
  "tddy-task",
  "tddy-testing-commons",
+ "tddy-workspace-hack",
  "tempfile",
  "thiserror 2.0.18",
 ]
@@ -14531,6 +14618,7 @@ dependencies = [
  "tddy-tool-engine",
  "tddy-usage",
  "tddy-workflow",
+ "tddy-workspace-hack",
  "tddy-worktree-service",
  "tempfile",
  "tokio",
@@ -14568,6 +14656,7 @@ dependencies = [
  "tddy-subagent-worktree",
  "tddy-testing-commons",
  "tddy-usage",
+ "tddy-workspace-hack",
  "tddy-worktree-service",
  "tempfile",
  "tokio",
@@ -14587,6 +14676,7 @@ dependencies = [
  "tddy-fs",
  "tddy-session-store",
  "tddy-task",
+ "tddy-workspace-hack",
  "tempfile",
  "thiserror 2.0.18",
  "tokio",
@@ -14617,6 +14707,7 @@ dependencies = [
  "tddy-task",
  "tddy-testing-commons",
  "tddy-tool-engine",
+ "tddy-workspace-hack",
  "tempfile",
  "tokio",
  "uuid",
@@ -14644,6 +14735,7 @@ dependencies = [
  "tddy-work-queue",
  "tddy-workflow",
  "tddy-workflow-recipes",
+ "tddy-workspace-hack",
  "tddy-worktree-service",
  "tempfile",
  "tokio",
@@ -14726,6 +14818,7 @@ dependencies = [
  "tddy-workflow",
  "tddy-workflow-recipes",
  "tddy-workspace-bins",
+ "tddy-workspace-hack",
  "tddy-worktree-service",
  "tempfile",
  "thiserror 2.0.18",
@@ -14769,6 +14862,7 @@ dependencies = [
  "tddy-session-agents",
  "tddy-session-files",
  "tddy-task",
+ "tddy-workspace-hack",
  "tddy-worktree-service",
  "tempfile",
  "tokio",
@@ -14792,6 +14886,7 @@ dependencies = [
  "tddy-fs",
  "tddy-task",
  "tddy-workflow",
+ "tddy-workspace-hack",
  "tempfile",
  "thiserror 2.0.18",
  "tokio",
@@ -14816,6 +14911,7 @@ dependencies = [
  "tddy-service",
  "tddy-testing-commons",
  "tddy-workflow",
+ "tddy-workspace-hack",
  "tempfile",
  "tokio",
 ]
@@ -14829,6 +14925,7 @@ dependencies = [
  "tddy-fs",
  "tddy-livekit",
  "tddy-session-sync",
+ "tddy-workspace-hack",
  "tokio",
 ]
 
@@ -14851,6 +14948,7 @@ dependencies = [
  "tddy-sandbox",
  "tddy-service",
  "tddy-stdio",
+ "tddy-workspace-hack",
  "tokio",
 ]
 
@@ -14865,6 +14963,7 @@ dependencies = [
  "tddy-remote-shell",
  "tddy-session-store",
  "tddy-workflow",
+ "tddy-workspace-hack",
  "tempfile",
  "tokio",
 ]
@@ -14889,6 +14988,7 @@ dependencies = [
  "tddy-task",
  "tddy-testing-commons",
  "tddy-usage",
+ "tddy-workspace-hack",
  "tempfile",
  "tokio",
  "uuid",
@@ -14901,6 +15001,7 @@ dependencies = [
  "async-trait",
  "futures",
  "tddy-rpc",
+ "tddy-workspace-hack",
  "tokio",
 ]
 
@@ -14916,6 +15017,7 @@ dependencies = [
  "tddy-fs",
  "tddy-task",
  "tddy-tool-engine",
+ "tddy-workspace-hack",
  "tempfile",
  "tokio",
 ]
@@ -14942,6 +15044,7 @@ dependencies = [
  "tddy-rpc",
  "tddy-stdio",
  "tddy-users-file",
+ "tddy-workspace-hack",
  "tempfile",
  "tokio",
 ]
@@ -14958,6 +15061,7 @@ dependencies = [
  "regex",
  "serial_test",
  "tddy-fs",
+ "tddy-workspace-hack",
  "tempfile",
  "thiserror 1.0.69",
  "tokio",
@@ -14973,6 +15077,7 @@ dependencies = [
  "async-trait",
  "log",
  "tddy-rpc",
+ "tddy-workspace-hack",
  "tokio",
 ]
 
@@ -14998,6 +15103,7 @@ dependencies = [
  "tddy-github",
  "tddy-rpc",
  "tddy-service",
+ "tddy-workspace-hack",
  "teloxide",
  "tempfile",
  "tokio",
@@ -15034,6 +15140,7 @@ dependencies = [
  "tddy-telegram",
  "tddy-testing-commons",
  "tddy-workspace-bins",
+ "tddy-workspace-hack",
  "teloxide",
  "tempfile",
  "tokio",
@@ -15065,6 +15172,7 @@ dependencies = [
  "tddy-service",
  "tddy-task",
  "tddy-testing-commons",
+ "tddy-workspace-hack",
  "tempfile",
  "tokio",
  "tokio-stream",
@@ -15079,6 +15187,7 @@ version = "0.1.0"
 dependencies = [
  "pretty_assertions",
  "tddy-actions",
+ "tddy-workspace-hack",
  "tempfile",
 ]
 
@@ -15099,6 +15208,7 @@ dependencies = [
  "tddy-sandbox-runner",
  "tddy-service",
  "tddy-task",
+ "tddy-workspace-hack",
  "tempfile",
  "tokio",
  "tokio-stream",
@@ -15137,6 +15247,7 @@ dependencies = [
  "tddy-testing-commons",
  "tddy-work-queue",
  "tddy-workflow",
+ "tddy-workspace-hack",
  "tddy-worktree-service",
  "tempfile",
  "tokio",
@@ -15156,6 +15267,7 @@ dependencies = [
  "tddy-session-actions",
  "tddy-stdio",
  "tddy-workflow",
+ "tddy-workspace-hack",
  "tempfile",
  "tokio",
  "uuid",
@@ -15200,6 +15312,7 @@ dependencies = [
  "tddy-tool-engine",
  "tddy-workflow",
  "tddy-workflow-recipes",
+ "tddy-workspace-hack",
  "tempfile",
  "tokio",
  "tonic 0.12.3",
@@ -15240,6 +15353,7 @@ dependencies = [
  "tddy-tool-engine",
  "tddy-tools",
  "tddy-workflow-recipes",
+ "tddy-workspace-hack",
  "tddy-zed-extensions",
  "tempfile",
  "tokio",
@@ -15261,6 +15375,7 @@ dependencies = [
  "tddy-core",
  "tddy-fs",
  "tddy-testing-commons",
+ "tddy-workspace-hack",
  "tokio",
  "tui-markdown",
 ]
@@ -15278,6 +15393,7 @@ dependencies = [
  "tddy-core",
  "tddy-service",
  "tddy-workflow-recipes",
+ "tddy-workspace-hack",
  "tokio",
  "uuid",
  "vt100",
@@ -15295,6 +15411,7 @@ dependencies = [
  "serde_json",
  "serde_yaml",
  "tddy-fs",
+ "tddy-workspace-hack",
  "tempfile",
 ]
 
@@ -15304,6 +15421,7 @@ version = "0.1.0"
 dependencies = [
  "serde",
  "serde_yaml",
+ "tddy-workspace-hack",
 ]
 
 [[package]]
@@ -15329,6 +15447,7 @@ dependencies = [
  "tddy-service",
  "tddy-task",
  "tddy-vm-testkit",
+ "tddy-workspace-hack",
  "tempfile",
  "thiserror 1.0.69",
  "tokio",
@@ -15353,6 +15472,7 @@ dependencies = [
  "tddy-core",
  "tddy-fs",
  "tddy-vm",
+ "tddy-workspace-hack",
  "tempfile",
  "tokio",
 ]
@@ -15365,6 +15485,7 @@ dependencies = [
  "pretty_assertions",
  "rstest 0.24.0",
  "tddy-vm",
+ "tddy-workspace-hack",
  "tempfile",
  "tokio",
 ]
@@ -15391,6 +15512,7 @@ dependencies = [
  "serde",
  "serde_json",
  "tddy-screenshare",
+ "tddy-workspace-hack",
  "tempfile",
  "thiserror 2.0.18",
  "tokio",
@@ -15419,6 +15541,7 @@ dependencies = [
  "tddy-service",
  "tddy-session-worktree",
  "tddy-workflow",
+ "tddy-workspace-hack",
  "tempfile",
  "tokio",
  "uuid",
@@ -15433,6 +15556,7 @@ dependencies = [
  "rstest 0.24.0",
  "serde",
  "tddy-fs",
+ "tddy-workspace-hack",
 ]
 
 [[package]]
@@ -15452,6 +15576,7 @@ dependencies = [
  "tddy-testing-commons",
  "tddy-toolcall",
  "tddy-workflow",
+ "tddy-workspace-hack",
  "tempfile",
  "uuid",
 ]
@@ -15480,6 +15605,7 @@ dependencies = [
  "tddy-testing-commons",
  "tddy-work-queue",
  "tddy-workflow",
+ "tddy-workspace-hack",
  "tempfile",
  "tokio",
  "uuid",
@@ -15488,6 +15614,164 @@ dependencies = [
 [[package]]
 name = "tddy-workspace-bins"
 version = "0.1.0"
+dependencies = [
+ "tddy-workspace-hack",
+]
+
+[[package]]
+name = "tddy-workspace-hack"
+version = "0.1.0"
+dependencies = [
+ "ahash",
+ "aho-corasick",
+ "anstream",
+ "arrayvec",
+ "axum 0.8.9",
+ "axum-core 0.5.6",
+ "base64 0.22.1",
+ "base64ct",
+ "bit-set 0.8.0",
+ "bitflags 2.13.0",
+ "bitvec",
+ "block-buffer 0.12.1",
+ "bytemuck",
+ "bytes",
+ "cc",
+ "chrono",
+ "cipher 0.4.4",
+ "cipher 0.5.2",
+ "clap",
+ "clap_builder",
+ "concurrent-queue",
+ "const-oid 0.9.6",
+ "crossbeam-utils",
+ "crypto-common 0.1.7",
+ "crypto-common 0.2.2",
+ "ctutils",
+ "curve25519-dalek 4.1.3",
+ "der 0.7.10",
+ "deranged",
+ "derive_more 2.1.1",
+ "derive_more-impl 2.1.1",
+ "digest 0.10.7",
+ "digest 0.11.3",
+ "displaydoc",
+ "ed25519 2.2.3",
+ "ed25519-dalek 2.2.0",
+ "either",
+ "errno",
+ "fastrand",
+ "flate2",
+ "foldhash 0.2.0",
+ "form_urlencoded",
+ "futures-channel",
+ "futures-core",
+ "futures-executor",
+ "futures-io",
+ "futures-sink",
+ "futures-task",
+ "futures-util",
+ "generic-array",
+ "getrandom 0.2.17",
+ "getrandom 0.3.4",
+ "getrandom 0.4.3",
+ "half",
+ "hashbrown 0.14.5",
+ "hashbrown 0.15.5",
+ "hashbrown 0.17.1",
+ "hmac 0.12.1",
+ "hmac 0.13.0",
+ "hybrid-array",
+ "hyper 1.10.1",
+ "hyper-rustls",
+ "icu_properties",
+ "idna",
+ "indexmap 1.9.3",
+ "indexmap 2.14.0",
+ "inout 0.1.4",
+ "inout 0.2.2",
+ "itertools 0.11.0",
+ "lazy_static",
+ "libc",
+ "linux-raw-sys 0.12.1",
+ "log",
+ "memchr",
+ "memmap2",
+ "miniz_oxide",
+ "mio",
+ "nix 0.30.1",
+ "nix 0.31.3",
+ "nom 7.1.3",
+ "num",
+ "num-bigint 0.4.6",
+ "num-complex",
+ "num-integer",
+ "num-rational",
+ "num-traits",
+ "object",
+ "once_cell",
+ "parking_lot",
+ "pem-rfc7468 0.7.0",
+ "percent-encoding",
+ "phf_shared 0.13.1",
+ "pkcs1 0.7.5",
+ "pkcs8 0.10.2",
+ "proc-macro2",
+ "prost 0.12.6",
+ "prost 0.13.5",
+ "prost-types 0.13.5",
+ "quote",
+ "rand 0.10.1",
+ "rand 0.8.6",
+ "rand_distr 0.5.1",
+ "regex",
+ "regex-automata",
+ "regex-syntax",
+ "rgb",
+ "rustix 0.38.44",
+ "rustix 1.1.4",
+ "rustls-webpki",
+ "schemars 0.8.22",
+ "schemars 1.2.1",
+ "scopeguard",
+ "security-framework-sys",
+ "semver",
+ "serde",
+ "serde_core",
+ "serde_json",
+ "serde_spanned 1.1.1",
+ "sha2 0.10.9",
+ "sha2 0.11.0",
+ "signature 2.2.0",
+ "simd-adler32",
+ "slab",
+ "smallvec",
+ "spin",
+ "spki 0.7.3",
+ "stable_deref_trait",
+ "subtle",
+ "syn 1.0.109",
+ "syn 2.0.118",
+ "sync_wrapper 1.0.2",
+ "time",
+ "tokio-rustls",
+ "tokio-stream",
+ "tokio-util",
+ "toml 1.1.2+spec-1.1.0",
+ "toml_datetime 1.1.1+spec-1.1.0",
+ "toml_parser",
+ "tower 0.4.13",
+ "tower 0.5.3",
+ "tower-http",
+ "tracing",
+ "typenum",
+ "url",
+ "uuid",
+ "winnow 1.0.3",
+ "zerocopy",
+ "zerofrom",
+ "zeroize",
+]
 
 [[package]]
 name = "tddy-worktree-service"
@@ -15523,6 +15807,7 @@ dependencies = [
  "tddy-session-lifecycle",
  "tddy-task",
  "tddy-testing-commons",
+ "tddy-workspace-hack",
  "tempfile",
  "tokio",
  "tokio-stream",
@@ -15546,6 +15831,7 @@ dependencies = [
  "tddy-lsp",
  "tddy-session-store",
  "tddy-task",
+ "tddy-workspace-hack",
  "tempfile",
  "thiserror 2.0.18",
  "tokio",

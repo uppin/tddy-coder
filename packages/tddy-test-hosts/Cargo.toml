@@ -9,6 +9,7 @@ description = "Test fixtures for tool resolution: one ToolHost a test declares (
 # already there; `tddy-testing-commons` (which pulls in `tddy-sandbox-darwin` and the runner) is not.
 [dependencies]
 tddy-actions = { path = "../tddy-actions" }
+tddy-workspace-hack.workspace = true
 
 [dev-dependencies]
 pretty_assertions = { workspace = true }

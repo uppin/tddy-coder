@@ -27,6 +27,7 @@ tonic = "0.12"
 url = "2"
 uuid = { version = "1", features = ["v4", "v7"] }
 reqwest = { version = "0.12", default-features = false, features = ["blocking", "rustls-tls"] }
+tddy-workspace-hack.workspace = true
 
 [build-dependencies]
 prost-build = "0.13"

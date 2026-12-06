@@ -73,6 +73,7 @@ tonic = { version = "0.12", default-features = false, features = ["transport"] }
 # An activity filter's `text` is a regular expression matched per line over a call's input and
 # output (`^REPORT:`) — the same crate the work-queue and discovery filters already use.
 regex = "1"
+tddy-workspace-hack.workspace = true
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"

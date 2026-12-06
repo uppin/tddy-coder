@@ -27,6 +27,7 @@ reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"
 # The client room transport port: a split session's worktree is on another host, and the room that
 # reaches it is joined through this. The binary installs the transport.
 tddy-room-client = { path = "../tddy-room-client" }
+tddy-workspace-hack.workspace = true
 
 [dev-dependencies]
 pretty_assertions = { workspace = true }

@@ -20,6 +20,7 @@ tddy-service = { path = "../tddy-service" }
 tddy-task = { path = "../tddy-task" }
 # `filesystem_space`: `df -Pk` parsing and the low-free-space threshold, shared with the worktree UI.
 tddy-worktree-service = { path = "../tddy-worktree-service" }
+tddy-workspace-hack.workspace = true
 
 [dev-dependencies]
 tddy-fs = { path = "../tddy-fs", features = ["testing"] }

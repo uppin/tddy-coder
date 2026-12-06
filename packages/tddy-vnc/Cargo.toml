@@ -36,6 +36,7 @@ des = "0.9"
 
 # Workspace deps
 tddy-screenshare = { path = "../tddy-screenshare" }
+tddy-workspace-hack.workspace = true
 
 [dev-dependencies]
 rstest = { workspace = true }

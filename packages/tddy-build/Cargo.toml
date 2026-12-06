@@ -26,6 +26,7 @@ tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros", "process
 futures = "0.3"
 tddy-actions = { path = "../tddy-actions" }
 tddy-task = { path = "../tddy-task" }
+tddy-workspace-hack.workspace = true
 
 [dev-dependencies]
 # `#fs-port`: the direct-disk-io guard and `MemFs` for this crate's tests.

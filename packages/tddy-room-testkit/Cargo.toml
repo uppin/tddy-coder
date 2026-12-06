@@ -18,6 +18,7 @@ tddy-daemon-livekit = { path = "../tddy-daemon-livekit" }
 tddy-host-service = { path = "../tddy-host-service" }
 tddy-service = { path = "../tddy-service" }
 tddy-rpc = { path = "../tddy-rpc" }
+tddy-workspace-hack.workspace = true
 
 [dev-dependencies]
 async-trait = "0.1"

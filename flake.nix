@@ -92,6 +92,8 @@
             # Test runner used by CI (.github/workflows/ci.yml) and available
             # locally so a CI failure can be reproduced with the same command.
             pkgs.cargo-nextest
+            # Keeps packages/tddy-workspace-hack in step with the dependency graph (.config/hakari.toml).
+            pkgs.cargo-hakari
             pkgs.buf
             pkgs.protobuf
             # `cargo tauri dev` / `cargo tauri build` for packages/tddy-desktop.

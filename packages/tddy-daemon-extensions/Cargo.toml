@@ -20,6 +20,7 @@ serde_json = "1"
 tddy-rpc = { path = "../tddy-rpc" }
 # `mpsc::Receiver` — the shape a forwarded server stream is handed back in.
 tokio = { version = "1", features = ["sync", "rt"] }
+tddy-workspace-hack.workspace = true
 
 [dev-dependencies]
 tokio = { version = "1", features = ["macros", "rt", "rt-multi-thread"] }

@@ -15,6 +15,7 @@ tddy-limits = { path = "../tddy-limits" }
 tddy-metrics = { path = "../tddy-metrics" }
 tokio = { version = "1", features = ["rt", "time"] }
 log = "0.4"
+tddy-workspace-hack.workspace = true
 
 [dev-dependencies]
 tddy-fs = { path = "../tddy-fs", features = ["testing"] }

@@ -37,6 +37,7 @@ tddy-stdio = { path = "../tddy-stdio" }
 # goes through `spawn_broker::ForkBroker`'s own thread with `std::process::Command`, because a fork
 # must not happen on a runtime worker that may hold an allocator lock.
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "io-util", "sync", "time", "signal"] }
+tddy-workspace-hack.workspace = true
 
 [build-dependencies]
 prost-build = "0.13"

@@ -13,6 +13,7 @@ path = "src/lib.rs"
 async-trait = "0.1"
 tddy-rpc = { path = "../tddy-rpc" }
 tokio = { version = "1", features = ["sync"] }
+tddy-workspace-hack.workspace = true
 
 [features]
 # `in_memory`: a connector for tests of code that joins rooms.

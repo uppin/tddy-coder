@@ -54,6 +54,7 @@ tddy-terminal-rpc = { path = "../tddy-terminal-rpc" }
 # Reached directly; `tddy_daemon::tool_engine` was only a re-export of this crate.
 tddy-tool-engine = { path = "../tddy-tool-engine" }
 tonic = { version = "0.12", default-features = false, features = ["transport"] }
+tddy-workspace-hack.workspace = true
 
 # macOS spawns the Seatbelt jail in-process via this crate; the Linux path talks to a running
 # tddy-daemon over gRPC instead and never links it. The RPC trio below is the same story: only the

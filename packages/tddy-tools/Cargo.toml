@@ -70,6 +70,7 @@ tddy-room-client = { path = "../tddy-room-client" }
 tonic = { version = "0.12", default-features = false, features = ["transport", "codegen", "prost"] }
 # Relay dispatch: HTTP forwarding for dispatch_dynamic_tool.
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json"] }
+tddy-workspace-hack.workspace = true
 
 [dev-dependencies]
 # `#fs-port`: the direct-disk-io guard and `MemFs` for this crate's tests.

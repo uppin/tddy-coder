@@ -56,6 +56,7 @@ tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros", "sync", 
 tokio-stream = { version = "0.1", features = ["net"] }
 tokio-util = { version = "0.7", features = ["rt"] }
 tonic = "0.12"
+tddy-workspace-hack.workspace = true
 
 [build-dependencies]
 prost-build = "0.13"

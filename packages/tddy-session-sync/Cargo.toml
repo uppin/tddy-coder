@@ -32,6 +32,7 @@ serde_json = "1"
 # `#fs-port`: production disk I/O goes through the port.
 tddy-fs = { path = "../tddy-fs" }
 tokio = { version = "1", features = ["full"] }
+tddy-workspace-hack.workspace = true
 
 [dev-dependencies]
 # `#fs-port`: the direct-disk-io guard and `MemFs` for this crate's tests.

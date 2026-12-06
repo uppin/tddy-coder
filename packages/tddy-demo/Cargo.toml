@@ -13,6 +13,7 @@ clap = { version = "4", features = ["derive"] }
 tddy-coder = { path = "../tddy-coder" }
 ctrlc = { version = "3", features = ["termination"] }
 crossterm = "0.29"
+tddy-workspace-hack.workspace = true
 
 [dev-dependencies]
 rstest = { workspace = true }

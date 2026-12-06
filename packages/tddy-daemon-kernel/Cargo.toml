@@ -45,6 +45,7 @@ tddy-task = { path = "../tddy-task" }
 tddy-stdio = { path = "../tddy-stdio" }
 tddy-github = { path = "../tddy-github" }
 tonic = { version = "0.12", default-features = false, features = ["transport"] }
+tddy-workspace-hack.workspace = true
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"

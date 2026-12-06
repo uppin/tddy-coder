@@ -1,0 +1,82 @@
+# This file contains settings for `cargo hakari`.
+# See https://docs.rs/cargo-hakari/latest/cargo_hakari/config for a full list of options.
+
+hakari-package = "tddy-workspace-hack"
+
+# Format version for hakari's output. Version 4 requires cargo-hakari 0.9.22 or above.
+dep-format-version = "4"
+
+# Setting workspace.resolver = "2" or higher in the root Cargo.toml is HIGHLY recommended.
+# Hakari works much better with the v2 resolver. (The v2 and v3 resolvers are identical from
+# hakari's perspective, so you're welcome to set either.)
+#
+# For more about the new feature resolver, see:
+# https://blog.rust-lang.org/2021/03/25/Rust-1.51.0.html#cargos-new-feature-resolver
+resolver = "2"
+
+# Add triples corresponding to platforms commonly used by developers here.
+# https://doc.rust-lang.org/rustc/platform-support.html
+# CI's two Linux runners and the developers' Macs.
+platforms = [
+    "x86_64-unknown-linux-gnu",
+    "aarch64-unknown-linux-gnu",
+    "aarch64-apple-darwin",
+]
+
+# `{ workspace = true }` lines in the members, matching the rest of the workspace.
+workspace-hack-line-style = "workspace-dotted"
+
+# Write out exact versions rather than a semver range. (Defaults to false.)
+# exact-versions = true
+
+# Hakari unifies over `cargo test --workspace`, so a feature that only a dev-dependency asks for
+# would reach every production binary through the hack. These crates are left to Cargo, so their
+# production features stay what production code asks for:
+# - `reqwest`, `hyper-util`: dev-dependencies turn on `system-proxy` / `client-proxy-system`, which
+#   would make production clients follow the OS proxy settings.
+# - `rustls`: the LiveKit test kits turn on its `default` features, a second crypto provider.
+# - `ironrdp-tokio`: its `reqwest` feature would pull `reqwest` back in with those defaults.
+# - `tokio`: dev-dependencies add `test-util`; `predicates` is a test-only assertion library.
+# The rest of the dev-only additions are additive APIs (hyper `full`, hyper-rustls `http2`,
+# ironrdp-pdu `qoi`) and are unified. Re-check with the leak comparison in
+# docs/dev/guides/workspace-hack.md when a dev-dependency changes.
+[final-excludes]
+third-party = [
+    { name = "reqwest" },
+    { name = "hyper-util" },
+    { name = "rustls" },
+    { name = "ironrdp-tokio" },
+    { name = "tokio" },
+    { name = "predicates" },
+    # Subsystems only a few members use. Unified, every member's build would compile them — tiny
+    # shims like tddy-askpass included — which is the heavy-dependency spread this workspace splits
+    # crates to avoid. They sit near the top of the graph, so letting their features vary costs
+    # little: only they and their few dependents rebuild between selections.
+    { name = "sqlx-core" },
+    { name = "sqlx-sqlite" },
+    { name = "rusqlite" },
+    { name = "libsqlite3-sys" },
+    { name = "glib" },
+    { name = "glib-sys" },
+    { name = "gio-sys" },
+    { name = "gobject-sys" },
+    { name = "cairo-rs" },
+    { name = "cairo-sys-rs" },
+    { name = "tauri-utils" },
+    { name = "image" },
+    { name = "ironrdp-pdu" },
+    { name = "wasmparser" },
+    { name = "pulley-interpreter" },
+    { name = "cranelift-bitset" },
+    { name = "objc2" },
+    { name = "objc2-app-kit" },
+    { name = "objc2-core-foundation" },
+    { name = "objc2-core-graphics" },
+    { name = "objc2-core-image" },
+    { name = "objc2-core-video" },
+    { name = "objc2-foundation" },
+    { name = "objc2-quartz-core" },
+    { name = "objc2-web-kit" },
+    { name = "block2" },
+    { name = "dispatch2" },
+]

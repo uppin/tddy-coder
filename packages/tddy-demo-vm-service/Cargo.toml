@@ -15,3 +15,4 @@ tddy-session-activity = { path = "../tddy-session-activity" }
 tddy-vm = { path = "../tddy-vm" }
 tddy-workflow-recipes = { path = "../tddy-workflow-recipes" }
 tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros", "fs", "sync", "net", "time", "signal", "process", "io-util"] }
+tddy-workspace-hack.workspace = true

@@ -14,6 +14,7 @@ testing = []
 # Unique swap-file names for the atomic write.
 uuid = { version = "1", features = ["v7"] }
 tokio = { version = "1", features = ["rt"], optional = true }
+tddy-workspace-hack.workspace = true
 
 [dev-dependencies]
 # The crate itself with `tokio`, so `AsyncFs` is tested by a plain `./test -p tddy-fs`.

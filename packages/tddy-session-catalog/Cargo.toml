@@ -23,6 +23,7 @@ thiserror = "2"
 tddy-fs = { path = "../tddy-fs" }
 tddy-session-store = { path = "../tddy-session-store" }
 tddy-task = { path = "../tddy-task" }
+tddy-workspace-hack.workspace = true
 
 [dev-dependencies]
 # `#fs-port`: the direct-disk-io guard and `MemFs` for this crate's tests.

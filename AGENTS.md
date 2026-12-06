@@ -232,6 +232,7 @@ When a feature includes a demo (e.g. `demo-plan.md`), the demo must run **via a 
 - [Technology stack](docs/dev/guides/tech-stack.md) — core technologies, integration patterns
 - [Changelog and changeset hygiene](docs/dev/guides/changelog-merge-hygiene.md) — one file per entry in `changelog/`, `changesets/`; no index
 - [Continuous integration](docs/dev/guides/ci.md) — what each PR check runs, how to query results, what the gate deliberately skips
+- [Workspace-hack crate](docs/dev/guides/workspace-hack.md) — one feature set per third-party crate, so `-p` selections and test windows share artifacts; regenerate with `cargo hakari generate && cargo hakari manage-deps`
 
 ## Documentation Hierarchy
 

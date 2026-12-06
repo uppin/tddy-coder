@@ -27,6 +27,7 @@ include_dir = "0.7"
 jsonschema = { version = "0.44", default-features = false }
 tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros", "fs", "process", "sync"] }
 uuid = { version = "1", features = ["v7"] }
+tddy-workspace-hack.workspace = true
 
 [dev-dependencies]
 # `#fs-port`: the direct-disk-io guard and `MemFs` for this crate's tests.

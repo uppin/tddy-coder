@@ -19,6 +19,7 @@ tddy-fs = { path = "../tddy-fs" }
 tddy-session-store = { path = "../tddy-session-store" }
 # The task registry an action job is tracked in. Depends on no crate above this one.
 tddy-task = { path = "../tddy-task" }
+tddy-workspace-hack.workspace = true
 
 [dev-dependencies]
 # `#fs-port`: the direct-disk-io guard and `MemFs` for this crate's tests.

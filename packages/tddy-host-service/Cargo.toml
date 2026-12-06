@@ -52,6 +52,7 @@ rsa = "=0.9.10"
 rand = "0.8"
 sha2 = "0.10"
 uuid = { version = "1", features = ["v4", "v7"] }
+tddy-workspace-hack.workspace = true
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"

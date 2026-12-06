@@ -25,6 +25,7 @@ tokenizers = { version = "0.20", default-features = false, features = ["onig"], 
 hf-hub = { version = "0.3", optional = true }
 serde_json = { version = "1", optional = true }
 tokio = { version = "1", features = ["rt"], optional = true }
+tddy-workspace-hack.workspace = true
 
 # The production local embedding model (candle BERT + tokenizers) lives behind this
 # non-default feature so ordinary `cargo test` / `./test` never pull heavy ML deps.

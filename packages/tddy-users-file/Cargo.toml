@@ -13,3 +13,4 @@ path = "src/lib.rs"
 [dependencies]
 serde = { version = "1", features = ["derive"] }
 serde_yaml = "0.9"
+tddy-workspace-hack.workspace = true

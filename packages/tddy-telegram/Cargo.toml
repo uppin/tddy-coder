@@ -38,6 +38,7 @@ tddy-github = { path = "../tddy-github" }
 tddy-daemon-kernel = { path = "../tddy-daemon-kernel" }
 # `status` reports Telegram's state on the daemon's `IntegrationStatusBoard`, as LiveKit does.
 tddy-daemon-extensions = { path = "../tddy-daemon-extensions" }
+tddy-workspace-hack.workspace = true
 
 [dev-dependencies]
 # `#fs-port`: the direct-disk-io guard and `MemFs` for this crate's tests.

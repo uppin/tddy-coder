@@ -27,6 +27,7 @@ serde_yaml = "0.9"
 tddy-livekit = { path = "../tddy-livekit" }
 tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros", "signal", "sync", "time"] }
 xcap = "0.9"
+tddy-workspace-hack.workspace = true
 
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2-core-graphics = { version = "0.3.2", features = ["CGWindow"] }

@@ -16,6 +16,7 @@ tddy-service = { path = "../tddy-service" }
 async-trait = "0.1"
 log = "0.4"
 prost = "0.13"
+tddy-workspace-hack.workspace = true
 
 [dev-dependencies]
 pretty_assertions = { workspace = true }

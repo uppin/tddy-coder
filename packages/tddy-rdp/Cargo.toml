@@ -30,6 +30,7 @@ ironrdp-pdu       = "0.8"
 
 # Shared screen-sharing bridge infrastructure
 tddy-screenshare = { path = "../tddy-screenshare" }
+tddy-workspace-hack.workspace = true
 
 [dev-dependencies]
 rstest = { workspace = true }

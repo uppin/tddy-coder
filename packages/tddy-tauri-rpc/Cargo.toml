@@ -15,6 +15,7 @@ log = "0.4"
 # responses onto the sink. Deliberately no `tauri` dependency — the sink is a trait, so the whole
 # flavour is exercised without a webview (see tests/rpc_over_webview_ipc.rs).
 tokio = { version = "1", features = ["rt", "sync"] }
+tddy-workspace-hack.workspace = true
 
 [dev-dependencies]
 async-trait = "0.1"

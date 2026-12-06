@@ -26,6 +26,7 @@ tonic = { version = "0.12", default-features = false, features = ["transport"] }
 tokio-stream = "0.1"
 prost = "0.13"
 libc = "0.2"
+tddy-workspace-hack.workspace = true
 
 [dev-dependencies]
 tddy-workspace-bins = { path = "../tddy-workspace-bins" }

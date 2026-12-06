@@ -50,6 +50,7 @@ tddy-spawn = { path = "../tddy-spawn" }
 tddy-rpc = { path = "../tddy-rpc" }
 tddy-telegram = { path = "../tddy-telegram" }
 tddy-session-lifecycle = { path = "../tddy-session-lifecycle" }
+tddy-workspace-hack.workspace = true
 
 [dev-dependencies]
 tddy-workspace-bins = { path = "../tddy-workspace-bins" }

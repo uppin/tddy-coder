@@ -37,6 +37,7 @@ tddy-projects = { path = "../tddy-projects" }
 tddy-remote-shell = { path = "../tddy-remote-shell" }
 # `SessionRooms`: the port a removal closes the checkout's rooms through.
 tddy-daemon-extensions = { path = "../tddy-daemon-extensions" }
+tddy-workspace-hack.workspace = true
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"

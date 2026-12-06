@@ -17,6 +17,7 @@ prost = "0.13"
 # Blocking client: the helper makes one request and exits, so it needs no runtime of its own.
 reqwest = { version = "0.12", default-features = false, features = ["blocking", "rustls-tls"] }
 tddy-service = { path = "../tddy-service" }
+tddy-workspace-hack.workspace = true
 
 [dev-dependencies]
 # The helper is tested against the daemon's real endpoint, so the wire it speaks is whatever the

@@ -79,6 +79,7 @@ tokio-stream = "0.1"
 # `Channel`, the port's product; the version the daemon and the index daemon dial with.
 tonic = { version = "0.12", default-features = false, features = ["transport"] }
 uuid = { version = "1", features = ["v4"] }
+tddy-workspace-hack.workspace = true
 
 [dev-dependencies]
 tddy-workspace-bins = { path = "../tddy-workspace-bins" }

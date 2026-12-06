@@ -51,6 +51,7 @@ tree-sitter = { version = "0.26.13", features = ["wasm"] }
 # `wasmtime-c-api` leaves off) and so `component::bindgen!`; cargo unifies it to one wasmtime, and
 # `cargo tree -p tddy-zed-extensions -i wasmtime` must keep showing exactly one version.
 wasmtime = { version = "36.0.19", default-features = false, features = ["component-model", "cranelift", "runtime", "std"] }
+tddy-workspace-hack.workspace = true
 
 [features]
 # `testkit`: the `demo-toml` fixture builders dependents' suites share. Std only; enabled from

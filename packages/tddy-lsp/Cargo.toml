@@ -25,6 +25,7 @@ serde_json = "1"
 thiserror = "1"
 tddy-fs = { path = "../tddy-fs" }
 tokio = { version = "1", features = ["rt", "sync", "time", "process", "io-util", "macros"] }
+tddy-workspace-hack.workspace = true
 
 [dev-dependencies]
 # `#fs-port`: the direct-disk-io guard and `MemFs` for this crate's tests.
