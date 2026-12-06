@@ -52,7 +52,7 @@ interface SessionInspectorDrawerProps {
   onExpand: () => void;
   onRestore: () => void;
   onResume: (sessionId: string) => void;
-  /** Whether a resume attempt is running for this session (n59 point 5): the details tab's
+  /** Whether a resume attempt is running for this session: the details tab's
    *  Resume button spins and is disabled. */
   resumeInFlight?: boolean;
   onDelete: (sessionId: string) => void;

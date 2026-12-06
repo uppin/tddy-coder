@@ -33,7 +33,7 @@ A deliberate split — extract the notice strip (pane error, resume notice, star
 resume retry notice) into a `SessionsDrawerNotices` composition, and the pane-action wiring
 into its own hook module — as a `/code-restructuring` (TypeScript: hand-split under the same
 discipline) job of its own. Deferred here by the operator's standing instruction for this work
-item (n59): no restructuring or file splits — record deferrals instead.
+item: no restructuring or file splits — record deferrals instead.
 
 ## Verified by hand
 

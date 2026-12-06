@@ -22,7 +22,7 @@ export interface SessionInspectorDetailsTabProps {
   pendingDelete: boolean;
   onPendingDeleteChange: (pending: boolean) => void;
   onResume: (sessionId: string) => void;
-  /** Whether a resume attempt is running for this session (n59 point 5): the button spins and
+  /** Whether a resume attempt is running for this session: the button spins and
    *  is disabled. */
   resumeInFlight?: boolean;
   onDelete: (sessionId: string) => void;

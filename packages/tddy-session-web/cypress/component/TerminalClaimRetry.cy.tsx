@@ -1,7 +1,7 @@
 /**
  * The auto-claim keeps trying until the terminal is this screen's, and says why while it cannot.
  *
- * Work item n59: a screen attaching to a session used to make exactly one `steal:false` claim,
+ * A screen attaching to a session used to make exactly one `steal:false` claim,
  * swallow its failure, and leave the operator a watcher — the toast then read "Controlled by
  * another screen" against an empty id, because the overlay could not tell "held by someone"
  * from "my claim failed". A claim the daemon never answered hung forever, and a lease feed that

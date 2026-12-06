@@ -47,7 +47,7 @@ export interface SessionsDrawerPaneActions {
   readonly handleResume: (sessionId: string) => void;
   /** Resume `sessionId`. Resolves once it is attached; rejects with why it did not land. */
   readonly resume: (sessionId: string) => Promise<void>;
-  /** The resume retry cycle (n59 point 5): a failed resume re-fires on the claim's back-off
+  /** The resume retry cycle: a failed resume re-fires on the claim's back-off
    *  until it lands, the selection changes, or the operator cancels it — saying the current
    *  error and when the next attempt is due while it waits. */
   readonly resumeRetry: ResumeRetryCycle;
@@ -139,7 +139,7 @@ export function useSessionsDrawerPaneActions({
     }
   };
 
-  // The failed resume's retry cycle (n59 point 5), one per selected session — `handleResume`
+  // The failed resume's retry cycle, one per selected session — `handleResume`
   // starts it, the selection changing cancels it.
   const resumeRetry = useResumeRetryCycle(resume, selectedSessionId);
 

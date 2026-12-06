@@ -297,7 +297,7 @@ export const TEST_IDS = {
   terminalControlClaimNotice: "terminal-control-claim-notice",
   /** Reconnect control of the claim-retry harness — replaces the session's client in place. */
   terminalClaimReconnect: "terminal-claim-reconnect",
-  // Resume retry cycle (n59 point 5) — a failed resume retries on the claim's back-off
+  // Resume retry cycle — a failed resume retries on the claim's back-off
   /** The notice shown while a resume retry cycle is active: error, countdown, Cancel. */
   resumeRetryNotice: "resume-retry-notice",
   /** The notice's current error — why the last resume attempt failed. */

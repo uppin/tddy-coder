@@ -10,7 +10,7 @@ export interface ResumeRetryNoticeProps {
 }
 
 /**
- * What a failing resume says while its retry cycle runs (n59 point 5): the current error, when
+ * What a failing resume says while its retry cycle runs: the current error, when
  * the next attempt is due, and a Cancel that stops the cycle. Rendered by the drawer beside its
  * other notices, in the pane-error's place — the failure is said in one place, not two.
  */

@@ -1,7 +1,7 @@
 /**
  * A failed resume retries itself on the claim's back-off, says why, and can be stopped.
  *
- * Work item n59 (point 5): the session "Resume" button used to give no sign a resume was running,
+ * The session "Resume" button used to give no sign a resume was running,
  * and a failed resume was a dead end — one rejection, and the operator had to notice and click
  * again. Now the button spins while an attempt runs, and while a resume fails the cycle re-fires
  * the attempt on the same capped exponential back-off with jitter the terminal claim uses,

@@ -14,7 +14,7 @@ export interface ResumeButtonProps {
 }
 
 /**
- * The session "Resume" button (n59 point 5): spins and is disabled while a resume attempt runs,
+ * The session "Resume" button: spins and is disabled while a resume attempt runs,
  * so a resume in flight is visible at every surface that offers it instead of a click that
  * seems to do nothing.
  */

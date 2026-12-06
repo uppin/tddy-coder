@@ -1561,7 +1561,7 @@ ids, so they do not share a lease.
 
 ## Resume — spinner and retry cycle
 
-> Added: 2026-12-06 (n59 point 5).
+> Added: 2026-12-06.
 
 The **Resume** action — the main pane toolbar's button and the inspector's Details tab — shows a
 spinner and is disabled while a resume attempt runs (`ResumeButton`), so a resume in flight is

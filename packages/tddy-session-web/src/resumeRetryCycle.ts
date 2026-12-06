@@ -3,7 +3,7 @@ import { rpcFailureText } from "tddy-client-web";
 import { retryBackoffMs } from "tddy-terminal-web";
 
 /**
- * The resume retry cycle (n59 point 5): a failed resume is not a dead end. The attempt re-fires
+ * The resume retry cycle: a failed resume is not a dead end. The attempt re-fires
  * on the same capped exponential back-off with jitter the terminal claim uses — 1 s doubling to
  * 30 s — until it lands, the selection moves to another session, or the operator cancels it.
  * While the cycle runs it says where it stands: the current error and when the next attempt is

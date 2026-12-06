@@ -1,8 +1,8 @@
-# 2026-12-06 — The terminal claim and the session resume retry instead of going quiet (n59)
+# 2026-12-06 — The terminal claim and the session resume retry instead of going quiet
 
 **Type:** Bug Fix
 
-Work item n59. Three defects in `tddy-terminal-web`'s `useTerminalControl` combined into the
+Three defects in `tddy-terminal-web`'s `useTerminalControl` combined into the
 session view showing "Controlled by another screen" with an empty screen id and a "Claim
 terminal" button that seemed to do nothing until a reload: the auto-claim swallowed its error,
 made one attempt and never retried, and the lease watch ended quietly with no re-subscribe;

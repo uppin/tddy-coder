@@ -58,7 +58,7 @@ export interface SessionMainPaneProps {
   /** The same Resume as `onResume`, but it rejects with why the session did not come back — the
    *  stopped Agent tab's toast shows that reason. */
   onResumeSession: (sessionId: string) => Promise<void>;
-  /** Whether a resume attempt is running for the selected session (n59 point 5): the Resume
+  /** Whether a resume attempt is running for the selected session: the Resume
    *  button spins and is disabled, here and in the inspector. */
   resumeInFlight?: boolean;
   onDelete: (sessionId: string) => void;
