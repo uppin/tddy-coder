@@ -319,6 +319,8 @@ export const TEST_IDS = {
   sessionsDrawerOpenOverlayBtn: "sessions-drawer-open-overlay-btn",
   // Sessions drawer — create session
   sessionsDrawerNewBtn: "sessions-drawer-new-btn",
+  /** The manual refresh button beneath the session list (the temporary quiet-feed stop-gap). */
+  sessionsDrawerRefreshBtn: "sessions-drawer-refresh-btn",
   createSessionPane: "create-session-pane",
   /** The start's step list (`StartPhase`, `CloneProgress`), shown while a creation is streaming. */
   createSessionStartProgress: "create-session-start-progress",
