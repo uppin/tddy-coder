@@ -138,31 +138,192 @@ async fn answer(
     args_json: &str,
     now: SystemTime,
 ) -> Result<Value, String> {
-    // TODO(metrics-tools): implement — parse `from`/`to` (RFC 3339 or relative), `prefix`, `series`,
-    // `labels`, `step_secs`, `aggregate`; refuse bad arguments naming them.
-    let _ = args_json;
-    let last_day = SeriesListing {
-        from: now - DEFAULT_LOOKBACK,
-        to: now,
-        prefix: None,
-    };
+    if !is_metrics_tool(tool_name) {
+        return Err(format!("unknown metrics tool: {tool_name}"));
+    }
+    let args: Value =
+        serde_json::from_str(args_json).map_err(|e| format!("invalid args_json: {e}"))?;
+    if !args.is_object() {
+        return Err(format!("args_json must be a JSON object, not {args}"));
+    }
     match tool_name {
-        LIST_METRIC_SERIES => port.list_metric_series(home, last_day).await,
-        QUERY_METRIC => {
+        LIST_METRIC_SERIES => {
+            let from = time_argument(&args, "from", now)?.unwrap_or(now - DEFAULT_LOOKBACK);
+            let to = time_argument(&args, "to", now)?.unwrap_or(now);
+            refuse_from_after_to(from, to)?;
+            let prefix = optional_string(&args, "prefix")?;
+            port.list_metric_series(home, SeriesListing { from, to, prefix })
+                .await
+        }
+        _ => {
+            let series = match args.get("series") {
+                Some(Value::String(value)) if !value.trim().is_empty() => value.clone(),
+                Some(Value::String(_)) => {
+                    return Err("series is required: a name ListMetricSeries returned".to_string())
+                }
+                Some(other) => {
+                    return Err(format!(
+                        "series must be a string naming a series, not {other}"
+                    ))
+                }
+                _ => return Err("series is required: a name ListMetricSeries returned".to_string()),
+            };
+            let labels = labels_argument(&args)?;
+            let from = time_argument(&args, "from", now)?.ok_or_else(|| {
+                "from is required: RFC 3339 or relative to now (-30m, -2h, -1d)".to_string()
+            })?;
+            let to = time_argument(&args, "to", now)?.unwrap_or(now);
+            refuse_from_after_to(from, to)?;
+            let step = step_argument(&args)?;
+            let aggregate = aggregate_argument(&args)?;
             port.query_metric(
                 home,
                 MetricQuery {
-                    series: String::new(),
-                    labels: BTreeMap::new(),
-                    from: last_day.from,
-                    to: now,
-                    step: None,
-                    aggregate: MetricAggregate::Avg,
+                    series,
+                    labels,
+                    from,
+                    to,
+                    step,
+                    aggregate,
                     max_points: MAX_POINTS,
                 },
             )
             .await
         }
-        _ => Err(format!("unknown metrics tool: {tool_name}")),
+    }
+}
+
+fn refuse_from_after_to(from: SystemTime, to: SystemTime) -> Result<(), String> {
+    if from > to {
+        return Err("from must not be after to: `from` is after `to`".to_string());
+    }
+    Ok(())
+}
+
+fn optional_string(args: &Value, field: &str) -> Result<Option<String>, String> {
+    match args.get(field) {
+        None | Some(Value::Null) => Ok(None),
+        Some(Value::String(value)) => Ok(Some(value.clone())),
+        Some(other) => Err(format!("{field} must be a string, not {other}")),
+    }
+}
+
+fn time_argument(args: &Value, field: &str, now: SystemTime) -> Result<Option<SystemTime>, String> {
+    match args.get(field) {
+        None | Some(Value::Null) => Ok(None),
+        Some(Value::String(value)) => parse_time(field, value, now).map(Some),
+        Some(other) => Err(format!(
+            "`{field}` must be RFC 3339 or relative to now (-30m, -2h, -1d), not {other}"
+        )),
+    }
+}
+
+fn parse_time(field: &str, raw: &str, now: SystemTime) -> Result<SystemTime, String> {
+    let value = raw.trim();
+    if let Some(instant) = parse_relative(field, value, now)? {
+        return Ok(instant);
+    }
+    if let Ok(parsed) = chrono::DateTime::parse_from_rfc3339(value) {
+        return Ok(system_time_from_chrono(parsed));
+    }
+    Err(format!(
+        "`{field}` must be RFC 3339 or relative to now (-30m, -2h, -1d), not {raw}"
+    ))
+}
+
+fn parse_relative(field: &str, value: &str, now: SystemTime) -> Result<Option<SystemTime>, String> {
+    let Some(rest) = value.strip_prefix('-') else {
+        return Ok(None);
+    };
+    if rest.len() < 2 || !rest.is_ascii() {
+        return Ok(None);
+    }
+    let (digits, unit) = rest.split_at(rest.len() - 1);
+    if digits.is_empty() || !digits.bytes().all(|b| b.is_ascii_digit()) {
+        return Ok(None);
+    }
+    let unit_secs: u64 = match unit {
+        "s" => 1,
+        "m" => 60,
+        "h" => 3600,
+        "d" => 24 * 3600,
+        _ => return Ok(None),
+    };
+    let amount: u64 = digits.parse().map_err(|_| {
+        format!("`{field}` must be RFC 3339 or relative to now (-30m, -2h, -1d), not {value}")
+    })?;
+    let secs = amount.checked_mul(unit_secs).ok_or_else(|| {
+        format!("`{field}` must be RFC 3339 or relative to now (-30m, -2h, -1d), not {value}")
+    })?;
+    now.checked_sub(Duration::from_secs(secs))
+        .map(Some)
+        .ok_or_else(|| {
+            format!("`{field}` must be RFC 3339 or relative to now (-30m, -2h, -1d), not {value}")
+        })
+}
+
+fn system_time_from_chrono(parsed: chrono::DateTime<chrono::FixedOffset>) -> SystemTime {
+    let secs = parsed.timestamp();
+    let nanos = parsed.timestamp_subsec_nanos();
+    if secs >= 0 {
+        SystemTime::UNIX_EPOCH + Duration::new(secs as u64, nanos)
+    } else if nanos == 0 {
+        SystemTime::UNIX_EPOCH - Duration::from_secs(secs.unsigned_abs())
+    } else {
+        SystemTime::UNIX_EPOCH - Duration::new(secs.unsigned_abs() - 1, 1_000_000_000 - nanos)
+    }
+}
+
+fn labels_argument(args: &Value) -> Result<BTreeMap<String, String>, String> {
+    match args.get("labels") {
+        None | Some(Value::Null) => Ok(BTreeMap::new()),
+        Some(Value::Object(entries)) => {
+            let mut labels = BTreeMap::new();
+            for (key, value) in entries {
+                match value {
+                    Value::String(text) => {
+                        labels.insert(key.clone(), text.clone());
+                    }
+                    other => {
+                        return Err(format!(
+                            "labels must be an object of strings, not {other} for label {key:?}"
+                        ))
+                    }
+                }
+            }
+            Ok(labels)
+        }
+        Some(other) => Err(format!("labels must be an object of strings, not {other}")),
+    }
+}
+
+fn step_argument(args: &Value) -> Result<Option<Duration>, String> {
+    match args.get("step_secs") {
+        None | Some(Value::Null) => Ok(None),
+        Some(value) => match value.as_u64() {
+            Some(secs) if secs >= 1 => Ok(Some(Duration::from_secs(secs))),
+            _ => Err(format!(
+                "step_secs must be a whole number of seconds >= 1, not {value}"
+            )),
+        },
+    }
+}
+
+fn aggregate_argument(args: &Value) -> Result<MetricAggregate, String> {
+    match args.get("aggregate") {
+        None | Some(Value::Null) => Ok(MetricAggregate::Avg),
+        Some(Value::String(value)) => match value.as_str() {
+            "avg" => Ok(MetricAggregate::Avg),
+            "min" => Ok(MetricAggregate::Min),
+            "max" => Ok(MetricAggregate::Max),
+            "last" => Ok(MetricAggregate::Last),
+            "rate" => Ok(MetricAggregate::Rate),
+            other => Err(format!(
+                "unknown aggregate {other:?}: aggregate must be one of avg, min, max, last, rate"
+            )),
+        },
+        Some(other) => Err(format!(
+            "aggregate must be one of avg, min, max, last, rate, not {other}"
+        )),
     }
 }

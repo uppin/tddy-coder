@@ -413,10 +413,6 @@ pub(super) struct DaemonProjectHome {
     /// `None` on a host with none installed.
     pub(super) automations: Option<Arc<tddy_automations::AutomationStore>>,
     /// This host's recorded metrics (`#bounds` 12/13); `None` on a host that records none.
-    #[expect(
-        dead_code,
-        reason = "TODO(metrics-tools): read by the MetricsToolPort impl once implemented"
-    )]
     pub(super) metrics_store: Option<Arc<tddy_metrics_store::MetricsStore>>,
 }
 

@@ -138,8 +138,16 @@ impl BuildContext {
         }
         self.manage_index_daemon(&mount.config_arc);
         let askpass_endpoint = self.bind_askpass(&shared, &served).await?;
-        let connection_impl = self
-            .build_session_host(&mut mount, &shared, &served, askpass_endpoint)?
+        // Open the metrics store before the host is built so the host and the runtime share
+        // the one `Arc` (and its one sampler); `into_runtime` reuses this store.
+        self.open_metrics_store();
+        let connection_impl =
+            self.build_session_host(&mut mount, &shared, &served, askpass_endpoint)?;
+        let connection_impl = match self.metrics_store.clone() {
+            Some(store) => connection_impl.with_metrics_store(store),
+            None => connection_impl,
+        };
+        let connection_impl = connection_impl
             .with_session_watches(Arc::clone(&shared.session_watches))
             .with_trunk_watch(
                 Arc::clone(&shared.session_notification_bus),
