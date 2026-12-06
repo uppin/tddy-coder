@@ -28,8 +28,11 @@ documented where they live.
   fails with an error naming the failed fetch), then puts the worktree on the **local** form of
   `workflow.selected_branch_to_work_on`, reusing an existing worktree for that branch. With no intent
   it derives the branch from `branch_suggestion` → `branch` → `feature/<slug of name>`, reuses an
-  existing worktree for it, else creates one from the ref via the retry helper. Records `worktree`,
-  `branch` and `repo_path` on the changeset.
+  existing worktree for it, else creates one from the ref via the retry helper. A **cut** worktree
+  is recorded as the session's own (`worktree`, `branch` and `repo_path` on the changeset); a
+  **reused** one is recorded as where the session runs (`repo_path` and `branch` only, never
+  `worktree`) — the field `records_its_own_worktree` reads as "the daemon cut this for the
+  session", so no teardown of the session force-removes a checkout the daemon did not create.
 - **setup_worktree_for_session_with_optional_chain_base**: Optional chain-PR base: with `None`,
   resolves the default base, fetches, creates the worktree, sets
   **effective_worktree_integration_base_ref** on the changeset; with `Some(ref)`, validates and

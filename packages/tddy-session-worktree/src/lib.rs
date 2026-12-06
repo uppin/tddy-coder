@@ -23,9 +23,10 @@ pub use session_chain::{
 pub use worktree::DOCUMENTED_DEFAULT_INTEGRATION_BASE_REF;
 pub use worktree::{
     create_worktree, detect_default_remote_name, fetch_integration_base, fetch_origin_master,
-    list_recent_remote_branches, list_recent_remote_branches_skip, list_worktrees,
-    local_branch_name, local_branch_name_for_remote, push_new_branch_to_origin,
-    push_new_branch_to_remote, remove_worktree, resolve_default_integration_base_ref,
+    home_checkout_session_id, is_home_checkout, list_recent_remote_branches,
+    list_recent_remote_branches_skip, list_worktrees, local_branch_name,
+    local_branch_name_for_remote, push_new_branch_to_origin, push_new_branch_to_remote,
+    remove_worktree, resolve_default_integration_base_ref,
     resolve_default_integration_base_ref_with_remote,
     resolve_persisted_worktree_integration_base_for_session, set_git_ssh_command,
     setup_remote_worktree, setup_worktree_for_session,

@@ -159,6 +159,54 @@ fn registered_worktree_paths(repo_root: &Path) -> Result<Vec<PathBuf>, String> {
     Ok(paths)
 }
 
+/// The path segments of `path` after its `.worktrees` component: `Some` with the project segment
+/// and the components after it when the path names something under a `.worktrees/<project>/` area,
+/// `None` otherwise.
+fn segments_under_a_worktrees_project(
+    path: &Path,
+) -> Option<(std::ffi::OsString, std::path::Components<'_>)> {
+    let mut components = path.components();
+    while let Some(component) = components.next() {
+        if component.as_os_str() == ".worktrees" {
+            let project = components.next()?;
+            return Some((project.as_os_str().to_os_string(), components));
+        }
+    }
+    None
+}
+
+/// Whether `path` sits inside a project's home area — a session's own detached checkout at
+/// `<repo>/.worktrees/<project>/homes/<session_id>`, or the legacy shared `<repo>/.worktrees/
+/// <project>/home`. A home checkout belongs to the session it was cut for, so branch resolution
+/// never returns one and a start never places another session in it.
+pub fn is_home_checkout(path: &Path) -> bool {
+    let Some((_, mut after_project)) = segments_under_a_worktrees_project(path) else {
+        return false;
+    };
+    let Some(area) = after_project.next() else {
+        return false;
+    };
+    match area.as_os_str().to_str() {
+        Some("homes") => after_project.next().is_some(),
+        Some("home") => true,
+        _ => false,
+    }
+}
+
+/// The id of the session whose own home checkout `path` is (`…/.worktrees/<project>/homes/
+/// <session_id>`), `None` for the legacy shared home (`…/home`) and for anything that is not a
+/// home checkout.
+pub fn home_checkout_session_id(path: &Path) -> Option<String> {
+    let (_, mut after_project) = segments_under_a_worktrees_project(path)?;
+    let area = after_project.next()?;
+    if area.as_os_str() != "homes" {
+        return None;
+    }
+    after_project
+        .next()
+        .map(|id| id.as_os_str().to_string_lossy().into_owned())
+}
+
 /// Finds a worktree to reuse for `branch_ref`:
 /// 1. **Name match**: a registered worktree whose current branch name equals `git rev-parse
 ///    --abbrev-ref` of `branch_ref` in `repo_root` (e.g. `feature/x` checked out for `feature/x`).
@@ -167,6 +215,10 @@ fn registered_worktree_paths(repo_root: &Path) -> Result<Vec<PathBuf>, String> {
 ///    checkout without matching the **primary** checkout when it sits on another branch (e.g.
 ///    `master`) while an unused local branch exists at the same commit as `master` — the primary
 ///    is not under `.worktrees/` and is excluded from tier 2.
+///
+/// Neither tier ever returns a **home checkout** (`is_home_checkout`): a home belongs to the
+/// project-home or orchestrator session it was cut for, and a start asked to work on a branch is
+/// never placed in another session's read-only home.
 ///
 /// Preference order within a tier: paths under **`.worktrees/`** first, then others, then
 /// lexicographic path order for stability.
@@ -182,6 +234,9 @@ pub fn find_existing_worktree_for_branch_ref(
 
     for p in registered_worktree_paths(repo_root)? {
         if !p.exists() {
+            continue;
+        }
+        if is_home_checkout(&p) {
             continue;
         }
         if let Some(ref w) = want_branch {

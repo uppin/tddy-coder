@@ -12,7 +12,9 @@ use tddy_session_files::attachment_progress::AttachmentProgressSink;
 
 use crate::hooks_and_urls::{effective_spawn_branch, spawned_branch_of_session};
 use crate::work_queue_parent::SpawnWorkQueueParent;
-use crate::worktree_source::{session_worktree_source, WorktreeSource};
+use crate::worktree_source::{
+    refuse_a_home_checkout_path, session_worktree_source, WorktreeSource,
+};
 
 /// What a start needs to provision its worktree.
 pub(crate) struct CliWorktreeStart<'a> {
@@ -137,6 +139,7 @@ pub(crate) async fn provision_cli_worktree(
                     canonical.display()
                 )));
             }
+            refuse_a_home_checkout_path(&canonical)?;
             log::info!(
                 target: "tddy_daemon::cli_session_worktree",
                 "{session_type} {}: using client-supplied repo_path {} directly as worktree (not daemon-managed; not removed on session end)",
@@ -1138,6 +1141,32 @@ mod provision_tests {
                 tddy_rpc::Code::InvalidArgument,
                 "project_id is required for claude-cli sessions".to_string()
             )
+        );
+    }
+
+    #[tokio::test]
+    async fn a_repo_path_under_a_projects_home_area_is_refused() {
+        // Given — a start naming another session's home checkout as its repo_path
+        let directories = a_daemons_directories();
+        let home = directories
+            .session_dir
+            .path()
+            .join(".worktrees")
+            .join("qape")
+            .join("homes")
+            .join("orch-01a2b3c4");
+        std::fs::create_dir_all(&home).expect("the home checkout exists");
+        let named = home.to_string_lossy().into_owned();
+        let start = directories.a_start("proj-1", &named);
+
+        // When
+        let (code, message) = refusal(provisioned(&start).await);
+
+        // Then the start is refused naming the home's session, never placed there
+        assert_eq!(code, tddy_rpc::Code::InvalidArgument, "{message}");
+        assert!(
+            message.contains("orch-01a2b3c4") && message.contains("home checkout"),
+            "the refusal names the session whose home was named: {message}"
         );
     }
 }

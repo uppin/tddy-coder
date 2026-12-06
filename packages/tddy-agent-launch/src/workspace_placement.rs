@@ -22,6 +22,7 @@ use tddy_session_split::workspace_session::{OnTarget, RemoteWorkspaceCut, Worksp
 
 use crate::cli_session_worktree::{remote_worktree_through, CliWorktreeStart};
 use crate::opencode_cli_spawn::session_start::shell_for_session_target;
+use crate::worktree_source::refuse_a_home_checkout_path;
 
 /// `home_directory` names a place only a `workspace` session runs in: an agent works where its
 /// worktree is, so a start of any other session type asking for the home directory is refused
@@ -159,6 +160,7 @@ pub(crate) async fn resolve(
                 canonical.display()
             )));
         }
+        refuse_a_home_checkout_path(&canonical)?;
         return Ok(WorkspacePlacement::Adopt(canonical));
     }
     match on_target {
