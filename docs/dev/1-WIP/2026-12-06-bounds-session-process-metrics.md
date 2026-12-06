@@ -69,7 +69,8 @@ Linux. A `metrics_store.session_processes` switch (default on) turns it off.
 
 ## Placement
 
-**Streak:** `#bounds` — n17 (standalone addition to the 13-node streak planned 2026-12-04)
+**Streak:** `#bounds` — n17, titled `(#bounds 17)` (the streak has grown past its planned 13 nodes; no denominator, per the orchestrator)
+**PR:** [#1168](https://github.com/uppin/tddy-coder/pull/1168) — draft
 **Unit:** standalone
 **Base:** `master`
 **Why standalone:** builds on #1139 (metrics store) and #1144 (metrics tools), both merged; no open
@@ -313,7 +314,7 @@ Series (labels `session`, `source=walk`; top-N add `pid`, `ppid`, `command`):
 
 - [ ] M1 `tddy-metrics::process_tree` green on macOS (`./test -p tddy-metrics`)
 - [ ] M2 `SessionProcessSource` + `daemon_store` green (`./test -p tddy-metrics-store`)
-- [ ] M3 `session_process_roots` + `tmux_pane_root` green (`./dev cargo test -p tddy-session-lifecycle --test session_process_roots_acceptance`)
+- [ ] M3 `session_process_roots` + `tmux_pane_root` green (`./dev cargo test -p tddy-session-lifecycle --test session_process_roots`)
 - [ ] M4 config switch green (`./test -p tddy-daemon-kernel -- metrics_store`)
 - [ ] M5 daemon wiring; `./dev cargo check -p tddy-daemon --all-targets`
 - [ ] M6 Linux paths proven by CI (the Mac cannot run them)
@@ -338,48 +339,69 @@ inspectable by a non-root user there; on Linux it is).
 
 ## Acceptance Tests
 
-### `tddy-metrics-store` — `packages/tddy-metrics-store/tests/session_process_acceptance.rs`
+File names carry no `acceptance` suffix (fluent-tests § *File names*).
+
+### `tddy-metrics-store` — `packages/tddy-metrics-store/tests/session_process_metrics.rs`
 
 | Test | Validates |
 |---|---|
-| `a_sessions_agent_children_and_grandchildren_are_counted_with_their_parents` | 4-process tree (sh → subshell → sleep, sh → sleep): `session_process_count` = 4, `source=walk`; each process's top-N series carries its exact `ppid`; sleeps' `command` = `sleep` |
-| `cpu_time_of_a_child_that_exited_stays_in_the_session_total` | after a reaped `awk` loop, `session_cpu_seconds_total` ≥ 0.2 s while the live processes alone hold < 0.1 s |
-| `only_the_five_largest_processes_are_recorded_individually` | 7-process tree: count = 7, exactly 5 distinct pids under each top-N series |
-| `a_session_whose_root_has_exited_records_nothing_while_others_are_recorded` | dead root → no series labelled with it; the live session and `process_*` recorded |
-| `with_session_processes_off_no_session_series_is_recorded` | `daemon_store(… Off …)` → no `session_*`, `process_*` present |
-| `with_session_processes_on_the_daemon_store_records_the_sessions_its_provider_reports` | `On(provider)` → provider asked once per tick; the session's six series present |
-| `a_session_with_a_process_the_daemon_may_not_inspect_records_nothing` *(macOS)* | root pid 1 → nothing for that session, others recorded |
+| `a_sessions_agent_children_and_grandchildren_are_counted_with_their_parents` | 4-process tree (sh → subshell → `sleep 31`, sh → `sleep 32`): `session_process_count` = 4 labelled `source=walk`; the top-N series' `(pid, ppid)` labels are exactly the four parent links |
+| `each_recorded_process_is_labelled_with_its_pid_parent_and_command` | a `sleep` root: labels are exactly `{session, source=walk, pid, ppid=<test pid>, command=sleep}` |
+| `a_sessions_totals_are_the_sums_of_its_processes` | with ≤ 5 processes, footprint and RSS totals equal the per-process sums exactly (one walk feeds both) |
+| `cpu_time_of_a_child_that_exited_stays_in_the_session_total` | after a reaped `awk` loop (~0.4 s CPU), `session_cpu_seconds_total` ≥ 0.1 s |
+| `only_the_five_largest_processes_are_recorded_individually` | 7-process tree: count = 7, exactly 5 pids per top-N series, the same 5 in both |
+| `a_session_whose_root_has_exited_records_nothing_while_others_are_recorded` | reaped root → no `session_*` series for it; the live session recorded |
+| `a_session_with_a_process_the_daemon_may_not_inspect_records_nothing` *(macOS)* | root pid 1 → nothing for that session; the live one recorded |
+| `with_session_processes_off_no_session_series_is_recorded` | `daemon_store(… Off …)` → no `session_*`, `process_resident_memory_bytes` present |
+| `with_session_processes_on_the_daemon_store_records_the_sessions_its_provider_reports` | `On(provider)` → provider asked exactly once per tick; the session has exactly the six series |
 
-### `tddy-session-lifecycle` — `packages/tddy-session-lifecycle/tests/session_process_roots_acceptance.rs`
+### `tddy-session-lifecycle` — `packages/tddy-session-lifecycle/tests/session_process_roots.rs`
+
+Real `CliSessionManager` PTY children; session directories written by the test (no tmux needed).
 
 | Test | Validates |
 |---|---|
 | `a_pty_run_session_is_rooted_at_its_agent_and_its_shell_terminals` | roots = {main pid, bash terminal pid} |
-| `a_tmux_run_session_is_rooted_at_its_pane_not_the_tmux_client` | `.session.yaml` `tmux_session` + `pid` = a live process, `tabs.yaml` start matches → roots = {pane}, the main (client) pid absent |
+| `a_tmux_run_session_is_rooted_at_its_pane_not_the_tmux_client` | `.session.yaml` `tmux_session` + `pid` of a live process, `tabs.yaml` start matching → roots = {pane}; the main (client) pid absent |
 | `a_tmux_run_session_whose_pane_pid_was_reused_is_left_out` | recorded start ≠ actual → session absent |
-| `a_target_session_is_left_out` | `.session.yaml` `target` set → session absent |
+| `a_target_session_is_left_out` | `.session.yaml` `target: {kind: ssh}` → session absent |
+| `a_session_that_is_not_tmux_run_has_no_pane_root` | `tmux_pane_root` → `Ok(None)` |
+| `a_pane_whose_recorded_start_matches_is_the_root` | → `Ok(Some(pane))` |
+| `a_pane_whose_pid_now_names_a_later_process_is_refused_as_reused` | → `Err(Reused { pid, recorded_start, actual_start })`, exact |
+| `a_pane_whose_process_is_gone_is_refused_as_gone` | → `Err(Gone { pid })` |
+| `a_tmux_run_session_without_a_recorded_start_is_refused_as_not_recorded` | no `tabs.yaml` → `Err(NotRecorded)` |
 
 ### `tddy-daemon-kernel` — `packages/tddy-daemon-kernel/tests/metrics_store_config_unit.rs`
 
+The field is real in the contract (config parsing is not deferred), so these pass from commit 2.
+
 | Test | Validates |
 |---|---|
-| `metrics_store_defaults_to_enabled_sixty_seconds_and_seven_days` (updated) | defaults include `session_processes: true` |
-| `session_process_metrics_can_be_turned_off` | `session_processes: false` parses to `false`, the rest default |
+| `metrics_store_defaults_to_enabled_sixty_seconds_seven_days_and_session_processes` (renamed, literal extended) | defaults include `session_processes: true` |
+| `session_process_metrics_can_be_turned_off_leaving_the_rest_at_its_defaults` | `session_processes: false` → `false`, everything else default |
 
-### Unit / integration
+### Unit / integration — `tddy-metrics`
 
-`packages/tddy-metrics/tests/process_tree.rs`:
-`reading_this_process_names_its_parent_and_command`, `reading_a_reaped_pid_is_not_found`,
-`a_walk_lists_every_descendant_with_its_parent`, `a_root_inside_another_roots_tree_is_counted_once`,
-`a_walk_whose_root_has_exited_is_not_found`, `totals_sum_every_reading_including_reaped_children_cpu`,
-`the_largest_by_footprint_come_first_and_ties_go_to_the_lower_pid`,
-`reading_a_process_of_another_user_is_permission_denied` *(macOS)*.
+`packages/tddy-metrics/tests/process_tree.rs` (support: `tests/support/mod.rs`, a `ProcessFamily`
+whose script reports pids through files, killed as a process group on drop):
 
-`packages/tddy-metrics/tests/process_footprint.rs` (own binary — nothing else allocates in it):
-`dirtied_memory_shows_in_the_footprint`.
+| Test | Validates |
+|---|---|
+| `reading_a_child_names_its_parent_and_command` | `(pid, ppid, command)` = `(child, test pid, "sleep")` |
+| `a_live_process_has_resident_memory_and_a_footprint` | both > 0 |
+| `reading_a_reaped_pid_is_not_found` | `ErrorKind::NotFound` |
+| `reading_a_process_of_another_user_is_permission_denied` *(macOS)* | pid 1 → `ErrorKind::PermissionDenied` |
+| `the_cpu_time_of_a_reaped_child_is_read_on_its_parent` | parent's `reaped_children_cpu_seconds` ≥ 0.1, own `cpu_seconds` < 0.1 |
+| `a_walk_lists_every_descendant_with_its_parent` | exact `(pid, ppid)` set of the 4-process tree |
+| `a_root_inside_another_roots_tree_is_counted_once` | roots {root, subshell} → 4 processes |
+| `a_walk_whose_root_has_exited_is_not_found` | `ErrorKind::NotFound` |
+| `totals_sum_every_reading_including_reaped_children_cpu` | exact sums via `from_readings` |
+| `the_largest_by_footprint_come_first_and_ties_go_to_the_lower_pid` | `[10, 20, 30]` |
+| `asking_for_more_of_the_largest_than_the_tree_holds_answers_the_whole_tree` | `[2, 1]` |
 
-`packages/tddy-session-lifecycle` — `tmux_pane_root` unit cases in the acceptance file above plus
-`a_session_that_is_not_tmux_run_has_no_pane_root`, `a_pane_root_whose_process_is_gone_is_refused_as_gone`.
+`packages/tddy-metrics/tests/process_footprint.rs` (its own binary — nothing else allocates in it):
+`memory_this_process_dirties_shows_in_its_footprint` — dirtying 256 MiB of incompressible bytes grows
+the footprint by ≥ 200 MiB.
 
 ## Implementation guide (for `/green`)
 
@@ -439,16 +461,37 @@ inspectable by a non-root user there; on Linux it is).
 
 ## Validation Results
 
+### Contract commit (red), 2026-12-06 — macOS, scoped
+
+- `./dev cargo check -p <pkg> --all-targets`: clean for `tddy-metrics`, `tddy-metrics-store`,
+  `tddy-daemon-kernel`, `tddy-session-lifecycle`, `tddy-daemon`.
+- `./dev cargo clippy --no-deps -p <pkg> --all-targets -- -D warnings`: clean for all five.
+  **Pre-existing, not this PR's:** without `--no-deps`, `-D warnings` fails on an unused import
+  `tddy_fs::Fs` at `packages/tddy-session-activity/src/session_deletion.rs:10` (on `master` 63df378f3).
+- Red runs (only the new binaries):
+
+| Binary | Result | Why each fails |
+|---|---|---|
+| `tddy-metrics --test process_tree` | 0 / 11 pass | `read_process`/`walk` answer `Unsupported`; sums/ranking answer 0 / empty |
+| `tddy-metrics --test process_footprint` | 0 / 1 pass | `read_process` → `Unsupported` |
+| `tddy-metrics-store --test session_process_metrics` | 1 / 9 pass | the source records nothing. **Passes by construction:** `with_session_processes_off_no_session_series_is_recorded` (nothing is recorded yet) — a guard that green must keep green while the `On` test turns green |
+| `tddy-metrics-store --test sampler_acceptance` | 3 / 3 pass | unchanged behaviour; callers pass `Off` |
+| `tddy-session-lifecycle --test session_process_roots` | 2 / 9 pass | `tmux_pane_root` → `Unreadable("…not implemented")`, roots empty. **Pass by construction:** `a_target_session_is_left_out`, `a_tmux_run_session_whose_pane_pid_was_reused_is_left_out` (empty is expected; they gain meaning once the PTY/tmux tests are green) |
+| `tddy-daemon-kernel --test metrics_store_config_unit` | 6 / 6 pass | the config field is real in the contract |
+
+- Harness finding: an agent main starts from a **cleared environment** (`PtyEnvBase::Cleared`), so a
+  test's main must name its program by absolute path (`/bin/sleep`).
+
 ## TODO
 
 - [x] Record initial discovery (`2026-12-06-bounds-session-process-metrics-initial-discovery.md`)
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` for items this change touches (Step 2b)
 - [x] Create/update PRD documentation
 - [x] Create changeset (this document)
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
 - [ ] USER REVIEW — acceptance tests
-- [ ] TDD Red — write failing unit/integration tests
+- [x] TDD Red — write failing unit/integration tests
 - [ ] TDD Green — implement with quality code
 - [ ] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete

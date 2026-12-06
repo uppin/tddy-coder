@@ -5,6 +5,7 @@
 //! listener of its own — `metrics.listen` in `daemon.yaml` — never on the public web port.
 
 pub mod process_stats;
+pub mod process_tree;
 
 use std::collections::BTreeSet;
 use std::future::Future;

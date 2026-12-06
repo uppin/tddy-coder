@@ -233,6 +233,9 @@ impl BuildContext {
             },
             tddy_limits::LimitRegistry::process(),
             tasks,
+            // TODO(session-process-metrics): implement — `On(session_roots(self))` when
+            // `self.config.metrics_store.session_processes`, mirroring `task_counts`.
+            tddy_metrics_store::SessionProcessMetrics::Off,
             std::time::SystemTime::now(),
         ) {
             Ok((store, sampler)) => {

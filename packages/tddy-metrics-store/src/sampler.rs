@@ -4,6 +4,7 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
+use crate::session_processes::{SessionProcessMetrics, SessionProcessSource};
 use crate::sources::{DiskSource, LimitsSource, ProcessSource, TaskSource};
 use crate::store::{MetricsStore, Sample, StoreConfig, StoreError};
 
@@ -69,13 +70,15 @@ impl MetricsSampler {
 }
 
 /// The daemon's store under `<data_dir>/metrics`, and a sampler over the standard sources: the
-/// process, the task registry (`tasks`), the data directory's disk, and every limit in `limits`.
+/// process, the task registry (`tasks`), the data directory's disk, every limit in `limits`, and —
+/// when `sessions` is [`SessionProcessMetrics::On`] — every live session's process tree.
 pub fn daemon_store(
     fs: Arc<dyn tddy_fs::Fs>,
     data_dir: &Path,
     config: StoreConfig,
     limits: tddy_limits::LimitRegistry,
     tasks: TaskCounts,
+    sessions: SessionProcessMetrics,
     now: SystemTime,
 ) -> Result<(Arc<MetricsStore>, MetricsSampler), StoreError> {
     let metrics_dir = data_dir.join(METRICS_DIR);
@@ -91,6 +94,9 @@ pub fn daemon_store(
         Arc::new(DiskSource::new(fs, data_dir.to_path_buf(), metrics_dir)),
         Arc::new(LimitsSource::new(limits)),
     ];
+    // TODO(session-process-metrics): implement — `On(roots)` adds
+    // `SessionProcessSource::new(roots)`; `Off` adds nothing.
+    let _ = (sessions, SessionProcessSource::new);
     let sampler = MetricsSampler::new(Arc::clone(&store), sources);
     Ok((store, sampler))
 }
