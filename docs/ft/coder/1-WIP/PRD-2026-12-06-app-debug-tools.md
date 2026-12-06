@@ -57,6 +57,9 @@ daemon, and is explicit about what it cannot defend against.
 | D5 | Log scope | **Page logs only** (JS); Rust daemon/desktop log tail and level are a follow-up |
 | D6 | Toggle visibility | The Settings toggle renders and is settable **only when a tddy-coder repo is among this daemon's projects**; otherwise the server refuses to set it and treats any stored value as **off** |
 | D7 | DOM | The agent can run **CSS/DOM queries** (read-only) |
+| D8 | Grant lifetime | Grants are **in memory only** and survive **no** restart: a daemon restart (or a desktop app restart) revokes every grant |
+| D9 | Audit retention | The daemon's **regular log retention**: rotated at startup, keeping `log.rotation.max_rotated` earlier files (5 by default), like the daemon's own log files. There is no separate setting |
+| D10 | Awaited eval results | Eval returns **awaited** results on **both** targets: a script may `await`, and the settled value (or rejection) is what comes back |
 
 ## Proposed Changes
 
@@ -95,10 +98,11 @@ daemon, and is explicit about what it cannot defend against.
   project-home or orchestrator session) carries a **Debug tools** switch, off by default, visible
   only while the toggle is effectively on.
 - Switching it on records a **grant**: session id, the project id **as the daemon sees it at grant
-  time**, the operator's login, the time. Grants live in a **daemon-owned store**, never in the
-  session directory or `.session.yaml`.
-- Switching off revokes at once. A grant dies with its session (deleted or ended) and is void while
-  its project is not eligible. Grant and revoke are audited.
+  time**, the operator's login, the time. Grants live **only in the daemon's memory**: never on
+  disk, never in the session directory or `.session.yaml` (D8).
+- Switching off revokes at once. A grant dies with its session (deleted or ended), is void while
+  its project is not eligible, and **does not survive a daemon restart**: after any restart every
+  switch reads off and the operator switches sessions on again. Grant and revoke are audited.
 
 #### 4. The tools
 
@@ -113,7 +117,7 @@ disappearing live — the daemon's offered set is read on every tool listing.
 | `AppDebugSetLogLevel` | Set or reset the window's mask (`tddy:*` namespaces only). Window-scoped and **not persisted**: a reload restores the configured mask |
 | `AppDebugReadState` | List the registered state readers, or read one (JSON, size-capped). Only readers the app registers explicitly; never token stores |
 | `AppDebugQueryDom` | Read-only CSS selector query (optional root): match count, plus per element up to the limit: tag, id, classes, attributes, text excerpt, bounding box, visibility, and up to 20 computed-style properties the caller names. Password inputs' values and `data-debug-redact` subtrees are redacted |
-| `AppDebugEval` | Evaluate a script in the window **after the operator clicks Run there**; returns its JSON result (size-capped) or the thrown error |
+| `AppDebugEval` | Evaluate a script in the window **after the operator clicks Run there**. The script is an async function body, so it may `await`. Returns the **settled** JSON result (size-capped), or the thrown or rejected error, within 10 s of Run |
 
 #### 5. The windows (scoping to the operator's own)
 
@@ -137,14 +141,20 @@ disappearing live — the daemon's offered set is read on every tool listing.
   is refused ("an eval is already awaiting approval").
 - The approval only renders in a **top-level** window: a framed dashboard auto-denies. The daemon's
   served page gains `frame-ancestors 'none'` / `X-Frame-Options: DENY`.
-- **Browser tab**: the approved script runs in the page. **Desktop**: the release CSP stays
-  unchanged, and the approved script runs through the native webview's evaluation, which the page CSP
-  does not govern.
+- **Browser tab**: the approved script runs in the page as an async function, and its settled value
+  is answered. **Desktop**: the release CSP stays unchanged. The approved script runs through the
+  native webview's evaluation, which the page CSP does not govern. The native evaluation only starts
+  the script and hands its promise to the page's debug agent under the daemon-minted request id. The
+  agent answers with the settled value over the same answer path every other request uses, so
+  awaited results come back on both targets (D10).
 
 #### 7. Audit trail
 
-- **Daemon-owned**, append-only, one JSONL file per UTC day under `<tddy data dir>/audit/app-debug/`
-  (directory `0700`), kept 30 days.
+- **Daemon-owned**, append-only JSONL at `<tddy data dir>/audit/app-debug.jsonl` (directory
+  `0700`). It is written by its own writer, because write failures must be detectable. Retention is
+  the daemon's **regular log retention** (D9): the file is rotated at daemon startup to
+  `app-debug.<ISO-8601>.jsonl`, and `log.rotation.max_rotated` earlier files are kept (5 by default),
+  exactly as for the daemon's own log files.
 - Each request writes a `requested` record **before** dispatch. If that write fails, the call is
   **refused**. When the request ends, a second record with the same `audit_id` records the outcome:
   `completed`, `refused`, `denied`, `timed_out` or `failed`.
@@ -197,7 +207,7 @@ disappearing live — the daemon's offered set is read on every tool listing.
 The tools are offered and served only when **all** hold. Any unreadable input means **no**.
 
 1. **Effective on**: stored `app_debug_tools.enabled` **and** the daemon is eligible.
-2. **Grant**: the operator granted this session (daemon-owned grant store).
+2. **Grant**: the operator granted this session since the daemon last started (in-memory grants).
 3. **Project**: the grant's project is eligible *now*: local, not deleted, `git_url` in the list. The
    session's project is taken from the grant, never from `.session.yaml`.
 4. **Caller is bound to the session**: either the token's signed `principal: agent` with
@@ -242,15 +252,15 @@ users' windows on a shared daemon.
 | T9 | Secrets leak through logs, state or DOM into the agent's transcript | A1, A2 | Captured lines redact daemon token shapes (`v2.…`) and `Bearer …`. State readers are an allow-list that excludes token and vault stores. DOM redacts password values and `data-debug-redact` | An app log line that prints a secret in another shape |
 | T10 | Page content steers the agent (prompt injection via DOM text or logs) | A2 | Returned as data in a tool result, never as instructions. Sizes capped | Inherent to reading untrusted text |
 | T11 | Flood: requests or stacked eval prompts | A2 | Per-session rate limit, bounded pending queue per window, one pending eval per window, every request has a deadline | — |
-| T12 | **Unsandboxed agent as the operator's OS user** mints a user token via the local peer-trust socket, edits the daemon YAML, grant store or audit (desktop: all under `~/.tddy`), or attaches a fake window | A5 | Guard-rail only (D1): every step it takes is outside the tools and leaves an audit record where the store is daemon-owned (supervised daemon: not writable by the session's user). A fake window it attaches only answers its own requests. It cannot click Run in the operator's real window | **Not a boundary.** Same-uid code can already drive the operator's browser profile. Documented; sandboxed sessions are the boundary |
-| T13 | Stale access after the toggle goes off or a session ends | A1 | Off closes every attach stream and fails pending requests; grants die with the session; the page stops capturing and clears its buffer on detach | — |
+| T12 | **Unsandboxed agent as the operator's OS user** mints a user token via the local peer-trust socket, edits the daemon YAML or audit (desktop: all under `~/.tddy`); grants are in memory, so no file grants anything, or attaches a fake window | A5 | Guard-rail only (D1): every step it takes is outside the tools and leaves an audit record where the store is daemon-owned (supervised daemon: not writable by the session's user). A fake window it attaches only answers its own requests. It cannot click Run in the operator's real window | **Not a boundary.** Same-uid code can already drive the operator's browser profile. Documented; sandboxed sessions are the boundary |
+| T13 | Stale access after the toggle goes off or a session ends | A1 | Off closes every attach stream and fails pending requests; grants die with the session and with any daemon restart (in memory only); the page stops capturing and clears its buffer on detach | — |
 | T14 | The audit trail is lost or forged | A2, A5 | Write-ahead, and refuse on write failure. The directory is daemon-owned | Same-uid on desktop (T12) |
 
 ## Fail-closed behaviour
 
 Every one of these refuses the call. The error names the reason, and the reason is audited:
 
-- config or grant store unreadable
+- config unreadable
 - audit write failure
 - window gone or detached
 - no answer within 10 s (60 s for eval approval)
@@ -324,6 +334,10 @@ A streak of five stacked PRs (`#app-debug`), in the changeset's decomposition:
       eval still returns its result.
 - [ ] Every call, refusal, toggle change, list edit, grant and revoke appears in the daemon-owned audit
       with actor and outcome. If the write-ahead record cannot be written, the call is refused.
+- [ ] After a daemon restart no session holds a grant: every drawer switch reads off and no
+      session is offered an `AppDebug*` tool until the operator switches it on again.
+- [ ] An approved `AppDebugEval` whose script `await`s returns the settled value (and a rejection as
+      an error) in **both** a browser tab and the desktop.
 - [ ] Turning the toggle off detaches every window, fails pending requests and removes the tools from
       every session.
 
