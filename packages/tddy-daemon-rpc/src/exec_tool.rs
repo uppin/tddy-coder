@@ -4,6 +4,7 @@ mod agent_token_renewal;
 pub mod automation_runner;
 mod base_freshness;
 pub mod home_terminal_leases;
+pub mod host_tools;
 mod lsp_roots;
 pub mod notification_relay;
 mod orchestrator_reach;
@@ -142,6 +143,10 @@ pub(crate) struct ProjectHomeHost {
     /// The task tools (`#host-roster` 5/10), late-bound by [`ExecToolRpcHandler::attach_task_tools`];
     /// unset until attached, and a task tool then refuses.
     pub(crate) task_tools: Arc<OnceLock<Arc<task_tools::DaemonTaskTools>>>,
+    /// The host tools (`#host-roster` 9/10), late-bound by
+    /// [`ExecToolRpcHandler::attach_host_tools`]; unset until attached, and a host tool then
+    /// refuses (see [`ExecToolRpcHandler::host_tools`]).
+    pub(crate) host_tools: Arc<OnceLock<Arc<host_tools::HostToolSources>>>,
     /// The session watches the watch tools keep and every orchestrator's answer carries the events
     /// of (`#activity-wake` 2/3). `None` on a host with none.
     pub(crate) session_watches:
@@ -226,6 +231,7 @@ impl ExecToolRpcHandler {
                 relay: host.notification_relay_handle(),
                 relayed_cues: OnceLock::new(),
                 task_tools: Arc::new(OnceLock::new()),
+                host_tools: Arc::new(OnceLock::new()),
             },
             automation_engine: host.automations().map(|store| {
                 Arc::new(tddy_automations::AutomationEngine::new(
@@ -242,6 +248,12 @@ impl ExecToolRpcHandler {
     /// Serve the task tools through `tools` (`#host-roster` 5/10). A second attach is ignored.
     pub fn attach_task_tools(&self, tools: Arc<task_tools::DaemonTaskTools>) {
         let _ = self.project_home_host.task_tools.set(tools);
+    }
+
+    /// Serve the host tools through `sources` (`#host-roster` 9/10): the composition root's
+    /// roster and lifecycle resolver. A second attach is ignored.
+    pub fn attach_host_tools(&self, sources: Arc<host_tools::HostToolSources>) {
+        let _ = self.project_home_host.host_tools.set(sources);
     }
 
     /// Answer approvals through `routes` (builder). Without it every approval is refused.
@@ -280,6 +292,23 @@ impl ExecToolRpcHandler {
                 Status::failed_precondition(
                     "this daemon's host service was never attached to its exec-tool handler, \
                  so the host's derived hosts cannot be listed or resolved",
+                )
+            })
+    }
+
+    /// The host tools' sources the composition root attached — its hosts roster and lifecycle
+    /// resolver. When none was attached the tool is refused, naming the missing wiring: a host
+    /// tool answered from nothing would report every host off the roster rather than the
+    /// caller's own.
+    pub(crate) fn host_tools(&self) -> Result<Arc<host_tools::HostToolSources>, Status> {
+        self.project_home_host
+            .host_tools
+            .get()
+            .cloned()
+            .ok_or_else(|| {
+                Status::failed_precondition(
+                    "this daemon's hosts roster was never attached to its exec-tool handler, \
+                 so its hosts cannot be listed, added, removed, started or rescheduled",
                 )
             })
     }

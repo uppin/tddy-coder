@@ -88,7 +88,7 @@ impl BuildContext {
         // Built before `DaemonSessionHost` consumes `livekit_discovery`: the host service
         // routes on the same live roster and forwards over the same common room, so both take a
         // handle on the one set of discovery handles rather than each deriving its own.
-        let (host_service_impl, host_roster) = {
+        let (host_service_impl, host_roster, host_lifecycles) = {
             let mut host_service = tddy_host_service::HostServiceImpl::new(
                 config.clone(),
                 tddy_data_dir,
@@ -138,7 +138,7 @@ impl BuildContext {
                     session_notification_bus: Arc::clone(&shared.session_notification_bus),
                 },
             );
-            (Arc::new(wired.host_service), wired.roster)
+            (Arc::new(wired.host_service), wired.roster, wired.lifecycles)
         };
 
         // The rooms this daemon hosts per worktree, closed by path before a checkout is removed.
@@ -168,6 +168,7 @@ impl BuildContext {
             host_service_impl,
             worktree_service_impl,
             host_roster,
+            host_lifecycles,
             vm_manager,
         }
     }

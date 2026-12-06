@@ -359,8 +359,9 @@ Each queue row also shows its item's worktree as the daemon last measured it —
 space of the filesystem holding that worktree, from the same `StreamWorktreeStats` measurement the
 Worktrees screen quotes, joined by the item's session worktree path. A row whose worktree's free
 space is below **25 GiB** is marked low; free space that could not be measured is simply omitted,
-and an item whose worktree was never measured shows nothing. `work_queue_status` returns the same
-figures per node as `worktree_disk`.
+and an item whose worktree was never measured shows nothing. The figures ride the measurement
+stream and the Worktrees screen, not `work_queue_status` — a session reads a host's free disk with
+`ListHosts`.
 
 ### Leaked commits and non-linear items *(added 2026-11-23)*
 

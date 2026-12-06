@@ -51,30 +51,6 @@ impl DaemonStackTools {
             )
             .await;
         }
-        // Each node's worktree disk context: its session worktree's latest cached size and
-        // the free space of the filesystem holding it. Blocking file and store reads.
-        let calculator = Arc::clone(&self.worktree_sizes);
-        let answer_json = answer.clone();
-        let sessions_for_disk = sessions_base.clone();
-        let disk_project = project_id.clone();
-        let disk_by_node = tokio::task::spawn_blocking(move || {
-            super::worktree_disk::worktree_disk_by_node(
-                &answer_json,
-                &sessions_for_disk,
-                &disk_project,
-                &calculator,
-            )
-        })
-        .await
-        .map_err(|e| format!("the stack operation failed to finish: {e}"))?;
-        if let Some(nodes) = answer.get_mut("nodes").and_then(Value::as_array_mut) {
-            for node in nodes {
-                let id = node.get("node_id").and_then(Value::as_str).unwrap_or("");
-                if let Some(disk) = disk_by_node.get(id) {
-                    node["worktree_disk"] = disk.clone();
-                }
-            }
-        }
         Ok(answer)
     }
 

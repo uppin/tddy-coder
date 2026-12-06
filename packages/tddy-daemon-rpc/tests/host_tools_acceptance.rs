@@ -1,0 +1,546 @@
+//! The host tools over a real hosts roster (fakes behind it) and a fake lifecycle resolver:
+//! listing with state, schedule, operations and disk; adding and removing; starting a Coder host
+//! (its task read back with `ReadTaskOutput`); refusals for SSH and VM hosts and for hosts off the
+//! caller's roster; extending a shutdown.
+//!
+//! Feature: docs/ft/daemon/1-WIP/PRD-2026-12-04-host-roster-host-tools.md
+
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
+
+use async_trait::async_trait;
+use pretty_assertions::assert_eq;
+use serde_json::{json, Value};
+use tddy_daemon_rpc::exec_tool::host_tools::DaemonHostTools;
+use tddy_daemon_rpc::exec_tool::task_tools::{DaemonTaskTools, RosterHostIds, SessionTaskScope};
+use tddy_host_roster::{
+    AutoHost, DiskProbe, HostDescription, HostDirectory, HostDisk, HostRoster, HostRosterDeps,
+    HostRosterStore, RosterClock, RosterError, RosterHostKind, RosterSessionSource,
+};
+use tddy_host_service::host_lifecycle::{
+    HostLifecycle, HostLifecycleCapabilities, HostLifecycleError, HostLifecycleResolver,
+    HostLifecycleState, HostPower, LifecycleOp, NoLifecycle, StartedTask, HOST_START_TASK_KIND,
+};
+use tddy_host_service::host_roster_port::RosterCaller;
+use tddy_task::{
+    LogStream, Retention, TaskBody, TaskContext, TaskLabels, TaskRegistry, TaskSpec, TaskStatus,
+    LABEL_HOST,
+};
+use tddy_tool_engine::host_tools::{
+    execute_host_tool, ADD_HOST, LIST_HOSTS, REMOVE_HOST, SCHEDULE_HOST_SHUTDOWN, START_HOST,
+};
+use tddy_tool_engine::task_tools::{execute_task_tool, READ_TASK_OUTPUT};
+use tddy_tool_engine::ToolOutcome;
+use tddy_worktree_service::session_target::HomeCaller;
+
+const SESSION: &str = "orchestrator-1";
+const LAPTOP: &str = "laptop";
+const DEVBOX: &str = "laptop/coder/coder-3f1c9a52@coder.example.com/ada/devbox";
+const BUILD_BOX: &str = "laptop/ssh/build-box";
+const VM: &str = "laptop/vm/ci-runner";
+const GPU: &str = "laptop/ssh/gpu";
+const T0: u64 = 1_796_400_000_000;
+const DEADLINE: u64 = T0 + 2 * 60 * 60 * 1000;
+const HOUR: u64 = 60 * 60 * 1000;
+const GIB: u64 = 1024 * 1024 * 1024;
+
+fn ada() -> RosterCaller {
+    RosterCaller {
+        subject: "ada-gh".to_string(),
+        os_user: "ada".to_string(),
+    }
+}
+
+fn the_orchestrator() -> HomeCaller {
+    HomeCaller {
+        session_id: SESSION.to_string(),
+        project_id: "tddy-coder".to_string(),
+    }
+}
+
+struct TheSessions;
+
+#[async_trait]
+impl RosterSessionSource for TheSessions {
+    async fn auto_hosts(
+        &self,
+        _base: &std::path::Path,
+        session_id: &str,
+    ) -> Result<Vec<AutoHost>, RosterError> {
+        let host = |host_id: &str, kind, via: &str| AutoHost {
+            host_id: host_id.to_string(),
+            label: host_id.rsplit('/').next().unwrap().to_string(),
+            kind,
+            via_session: via.to_string(),
+        };
+        Ok(if session_id == SESSION {
+            vec![
+                host(LAPTOP, RosterHostKind::Daemon, SESSION),
+                host(DEVBOX, RosterHostKind::Coder, "child-a"),
+                host(BUILD_BOX, RosterHostKind::Ssh, "child-b"),
+                host(VM, RosterHostKind::Vm, "child-c"),
+            ]
+        } else {
+            vec![]
+        })
+    }
+}
+
+struct TheDirectory;
+
+#[async_trait]
+impl HostDirectory for TheDirectory {
+    async fn describe(
+        &self,
+        _subject: &str,
+        host_id: &str,
+    ) -> Result<HostDescription, RosterError> {
+        match host_id {
+            GPU => Ok(HostDescription {
+                label: "gpu".to_string(),
+                kind: RosterHostKind::Ssh,
+            }),
+            other => Err(RosterError::UnknownHost(other.to_string())),
+        }
+    }
+}
+
+struct FourHundredGibFree;
+
+#[async_trait]
+impl DiskProbe for FourHundredGibFree {
+    async fn free_disk(&self, _s: &str, _h: &str, _k: RosterHostKind) -> Result<HostDisk, String> {
+        Ok(HostDisk {
+            free_bytes: 400 * GIB,
+            total_bytes: 1000 * GIB,
+            low: false,
+            observed_unix_ms: T0,
+        })
+    }
+}
+
+struct AtT0;
+
+impl RosterClock for AtT0 {
+    fn now_unix_ms(&self) -> u64 {
+        T0
+    }
+}
+
+/// A start task that prints the CLI's last line and completes.
+struct PrintsRunning;
+
+#[async_trait]
+impl TaskBody for PrintsRunning {
+    async fn run(self: Box<Self>, ctx: TaskContext) -> TaskStatus {
+        ctx.log()
+            .expect("a log")
+            .append(LogStream::Stdout, "Workspace ada/devbox is running");
+        TaskStatus::Completed { exit_code: Some(0) }
+    }
+}
+
+/// The devbox: stopped or running, with a deadline that `extend_shutdown` moves.
+struct TheDevbox {
+    power: Mutex<HostPower>,
+    deadline: AtomicU64,
+}
+
+#[async_trait]
+impl HostLifecycle for TheDevbox {
+    fn host_id(&self) -> &str {
+        DEVBOX
+    }
+
+    fn capabilities(&self) -> HostLifecycleCapabilities {
+        HostLifecycleCapabilities {
+            set_shutdown: true,
+            extend_shutdown: true,
+            cancel_shutdown: true,
+            ..HostLifecycleCapabilities::START_STOP
+        }
+    }
+
+    async fn state(&self) -> Result<HostLifecycleState, HostLifecycleError> {
+        Ok(HostLifecycleState {
+            host_id: DEVBOX.to_string(),
+            power: self.power.lock().unwrap().clone(),
+            shutdown_at_unix_ms: Some(self.deadline.load(Ordering::SeqCst)),
+            capabilities: self.capabilities(),
+            observed_unix_ms: T0,
+        })
+    }
+
+    async fn start(
+        &self,
+        tasks: &TaskRegistry,
+        requested_by: &str,
+    ) -> Result<StartedTask, HostLifecycleError> {
+        let mut labels = TaskLabels::default();
+        labels.0.insert(LABEL_HOST.to_string(), DEVBOX.to_string());
+        let task = tasks
+            .spawn_with(
+                PrintsRunning,
+                TaskSpec {
+                    kind: HOST_START_TASK_KIND.to_string(),
+                    session_id: requested_by.to_string(),
+                    labels,
+                    retention: Retention::Kept,
+                    with_log: true,
+                    ..Default::default()
+                },
+            )
+            .await;
+        Ok(StartedTask {
+            task_id: task.id.clone(),
+            daemon_instance_id: LAPTOP.to_string(),
+        })
+    }
+
+    async fn stop(
+        &self,
+        _tasks: &TaskRegistry,
+        _by: &str,
+    ) -> Result<StartedTask, HostLifecycleError> {
+        unreachable!("not stopped in these tests")
+    }
+
+    async fn extend_shutdown(&self, by_ms: u64) -> Result<HostLifecycleState, HostLifecycleError> {
+        self.deadline.fetch_add(by_ms, Ordering::SeqCst);
+        self.state().await
+    }
+}
+
+/// The VM: start/stop only.
+struct TheVm;
+
+#[async_trait]
+impl HostLifecycle for TheVm {
+    fn host_id(&self) -> &str {
+        VM
+    }
+
+    fn capabilities(&self) -> HostLifecycleCapabilities {
+        HostLifecycleCapabilities::START_STOP
+    }
+
+    async fn state(&self) -> Result<HostLifecycleState, HostLifecycleError> {
+        Ok(HostLifecycleState {
+            host_id: VM.to_string(),
+            power: HostPower::Running,
+            shutdown_at_unix_ms: None,
+            capabilities: HostLifecycleCapabilities::START_STOP,
+            observed_unix_ms: T0,
+        })
+    }
+
+    async fn start(&self, _t: &TaskRegistry, _by: &str) -> Result<StartedTask, HostLifecycleError> {
+        unreachable!("not started in these tests")
+    }
+
+    async fn stop(&self, _t: &TaskRegistry, _by: &str) -> Result<StartedTask, HostLifecycleError> {
+        unreachable!("not stopped in these tests")
+    }
+
+    async fn extend_shutdown(&self, _by_ms: u64) -> Result<HostLifecycleState, HostLifecycleError> {
+        Err(HostLifecycleError::Unsupported {
+            op: LifecycleOp::ExtendShutdown,
+            reason: "local VMs have no scheduled shutdown".to_string(),
+        })
+    }
+}
+
+struct TheLifecycles {
+    devbox: Arc<TheDevbox>,
+}
+
+#[async_trait]
+impl HostLifecycleResolver for TheLifecycles {
+    async fn resolve(
+        &self,
+        _subject: &str,
+        host_id: &str,
+    ) -> Result<Arc<dyn HostLifecycle>, HostLifecycleError> {
+        Ok(match host_id {
+            DEVBOX => self.devbox.clone(),
+            VM => Arc::new(TheVm),
+            BUILD_BOX | GPU => Arc::new(NoLifecycle::new(host_id, "SSH hosts have no lifecycle")),
+            other => Arc::new(NoLifecycle::new(
+                other,
+                "a tddy daemon host has no lifecycle",
+            )),
+        })
+    }
+}
+
+struct RosterIdsOver(Arc<HostRoster>);
+
+#[async_trait]
+impl RosterHostIds for RosterIdsOver {
+    async fn host_ids(&self, session_id: &str) -> Vec<String> {
+        self.0
+            .entries(&ada(), session_id)
+            .await
+            .unwrap_or_default()
+            .into_iter()
+            .map(|e| e.host_id)
+            .collect()
+    }
+}
+
+struct AWorld {
+    base: tempfile::TempDir,
+    roster: Arc<HostRoster>,
+    devbox: Arc<TheDevbox>,
+    tasks: TaskRegistry,
+}
+
+fn a_world(devbox_power: HostPower) -> AWorld {
+    let base = tempfile::tempdir().expect("tempdir");
+    std::fs::create_dir_all(base.path().join("ada/sessions").join(SESSION)).expect("session dir");
+    let tasks = TaskRegistry::new();
+    let devbox = Arc::new(TheDevbox {
+        power: Mutex::new(devbox_power),
+        deadline: AtomicU64::new(DEADLINE),
+    });
+    let users_base: PathBuf = base.path().to_path_buf();
+    let roster = Arc::new(HostRoster::new(HostRosterDeps {
+        sessions_base_of: Arc::new(move |os_user: &str| Some(users_base.join(os_user))),
+        store: HostRosterStore::new(Arc::new(tddy_fs::DiskFs)),
+        sessions: Arc::new(TheSessions),
+        directory: Arc::new(TheDirectory),
+        lifecycles: Arc::new(TheLifecycles {
+            devbox: devbox.clone(),
+        }),
+        tasks: tasks.clone(),
+        disk: Arc::new(FourHundredGibFree),
+        clock: Arc::new(AtT0),
+        local_daemon_instance_id: LAPTOP.to_string(),
+    }));
+    AWorld {
+        base,
+        roster,
+        devbox,
+        tasks,
+    }
+}
+
+impl AWorld {
+    fn tools(&self) -> DaemonHostTools {
+        DaemonHostTools::new(
+            self.roster.clone(),
+            Arc::new(TheLifecycles {
+                devbox: self.devbox.clone(),
+            }),
+            self.tasks.clone(),
+            ada(),
+        )
+    }
+
+    async fn call(&self, tool: &str, args: Value) -> ToolOutcome {
+        execute_host_tool(&self.tools(), &the_orchestrator(), tool, &args.to_string()).await
+    }
+}
+
+fn answer(outcome: &ToolOutcome) -> Value {
+    assert!(
+        !outcome.is_error,
+        "the tool answered an error: {}",
+        outcome.error_message
+    );
+    serde_json::from_str(&outcome.result_json).expect("a JSON answer")
+}
+
+fn host<'a>(listed: &'a Value, host_id: &str) -> &'a Value {
+    listed["hosts"]
+        .as_array()
+        .expect("hosts")
+        .iter()
+        .find(|h| h["host_id"] == json!(host_id))
+        .expect("listed")
+}
+
+#[tokio::test]
+async fn list_hosts_answers_the_roster_with_state_schedule_operations_and_disk_per_host() {
+    // Given
+    let world = a_world(HostPower::Running);
+
+    // When
+    let listed = answer(&world.call(LIST_HOSTS, json!({})).await);
+
+    // Then
+    let devbox = host(&listed, DEVBOX);
+    assert_eq!(devbox["kind"], json!("coder"));
+    assert_eq!(devbox["power"], json!("running"));
+    assert_eq!(devbox["shutdown_at_unix_ms"], json!(DEADLINE));
+    assert_eq!(
+        devbox["operations"],
+        json!([
+            "start",
+            "stop",
+            "set_shutdown",
+            "extend_shutdown",
+            "cancel_shutdown"
+        ])
+    );
+    assert_eq!(devbox["disk"]["free_bytes"], json!(400 * GIB));
+    assert_eq!(host(&listed, BUILD_BOX)["operations"], json!([]));
+}
+
+#[tokio::test]
+async fn add_host_adds_a_known_host_and_refuses_an_unknown_id_naming_it() {
+    // Given
+    let world = a_world(HostPower::Running);
+
+    // When
+    let added = answer(&world.call(ADD_HOST, json!({ "host_id": GPU })).await);
+    let refused = world
+        .call(ADD_HOST, json!({ "host_id": "laptop/ssh/nowhere" }))
+        .await;
+
+    // Then
+    assert_eq!(added["host_id"], json!(GPU));
+    assert!(
+        refused.is_error && refused.error_message.contains("laptop/ssh/nowhere"),
+        "{}",
+        refused.error_message
+    );
+}
+
+#[tokio::test]
+async fn remove_host_removes_an_automatic_entry_too() {
+    // Given
+    let world = a_world(HostPower::Running);
+
+    // When
+    let removed = answer(
+        &world
+            .call(REMOVE_HOST, json!({ "host_id": BUILD_BOX }))
+            .await,
+    );
+    let listed = answer(&world.call(LIST_HOSTS, json!({})).await);
+
+    // Then
+    assert_eq!(removed["removed"], json!(true));
+    assert!(listed["hosts"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .all(|h| h["host_id"] != json!(BUILD_BOX)));
+}
+
+#[tokio::test]
+async fn start_host_on_a_coder_host_answers_a_task_id_readable_with_read_task_output() {
+    // Given — the devbox is stopped
+    let world = a_world(HostPower::Stopped);
+
+    // When
+    let started = answer(&world.call(START_HOST, json!({ "host_id": DEVBOX })).await);
+    let task_tools = DaemonTaskTools::new(
+        world.tasks.clone(),
+        Arc::new(SessionTaskScope::new(
+            world.base.path().join("ada"),
+            Arc::new(RosterIdsOver(world.roster.clone())),
+        )),
+        LAPTOP,
+    );
+    let read = execute_task_tool(
+        &task_tools,
+        &the_orchestrator(),
+        READ_TASK_OUTPUT,
+        &json!({ "task_id": started["task_id"], "tail": 5 }).to_string(),
+    )
+    .await;
+
+    // Then
+    assert_eq!(started["daemon_instance_id"], json!(LAPTOP));
+    let read = answer(&read);
+    assert_eq!(
+        read["lines"][0]["text"],
+        json!("Workspace ada/devbox is running")
+    );
+}
+
+#[tokio::test]
+async fn start_host_on_an_ssh_host_is_refused_with_the_reason() {
+    // Given
+    let world = a_world(HostPower::Running);
+
+    // When
+    let refused = world
+        .call(START_HOST, json!({ "host_id": BUILD_BOX }))
+        .await;
+
+    // Then
+    assert!(refused.is_error);
+    assert!(
+        refused
+            .error_message
+            .contains("SSH hosts have no lifecycle"),
+        "{}",
+        refused.error_message
+    );
+}
+
+#[tokio::test]
+async fn schedule_host_shutdown_with_extend_by_answers_the_new_deadline() {
+    // Given
+    let world = a_world(HostPower::Running);
+
+    // When
+    let changed = answer(
+        &world
+            .call(
+                SCHEDULE_HOST_SHUTDOWN,
+                json!({ "host_id": DEVBOX, "extend_by_ms": HOUR }),
+            )
+            .await,
+    );
+
+    // Then
+    assert_eq!(
+        changed["state"]["shutdown_at_unix_ms"],
+        json!(DEADLINE + HOUR)
+    );
+}
+
+#[tokio::test]
+async fn schedule_host_shutdown_on_a_vm_host_is_refused_with_the_reason() {
+    // Given
+    let world = a_world(HostPower::Running);
+
+    // When
+    let refused = world
+        .call(
+            SCHEDULE_HOST_SHUTDOWN,
+            json!({ "host_id": VM, "extend_by_ms": HOUR }),
+        )
+        .await;
+
+    // Then
+    assert!(refused.is_error);
+    assert!(
+        refused
+            .error_message
+            .contains("local VMs have no scheduled shutdown"),
+        "{}",
+        refused.error_message
+    );
+}
+
+#[tokio::test]
+async fn a_host_not_on_the_callers_roster_is_refused() {
+    // Given — GPU is known but not on the roster
+    let world = a_world(HostPower::Running);
+
+    // When
+    let refused = world.call(START_HOST, json!({ "host_id": GPU })).await;
+
+    // Then
+    assert!(refused.is_error);
+    assert_eq!(
+        refused.error_message,
+        format!("{GPU} is not on this session's hosts roster")
+    );
+}

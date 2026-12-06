@@ -170,7 +170,7 @@ impl DaemonTaskTools {
 }
 
 /// The lifecycle state `status` answers as.
-fn status_name(status: &TaskStatus) -> &'static str {
+pub(in crate::exec_tool) fn status_name(status: &TaskStatus) -> &'static str {
     match status {
         TaskStatus::Pending => "pending",
         TaskStatus::Running => "running",
@@ -411,8 +411,9 @@ impl super::ExecToolRpcHandler {
 /// The calling session and its project, with the same gate as
 /// [`crate::exec_tool::project_home::caller::project_home_caller`]: a project-home session, or a
 /// session spawning conversations calling one of its tools. That function is not visible here, so
-/// the gate is repeated rather than reached for through a wider visibility.
-fn task_tool_caller(
+/// the gate is repeated rather than reached for through a wider visibility. The host tools share
+/// the same gate for their calls.
+pub(in crate::exec_tool) fn task_tool_caller(
     sessions_base: &std::path::Path,
     session_id: &str,
     tool_name: &str,

@@ -511,10 +511,11 @@ impl RosterHostIds for RosterHostIdsOverRoster {
 }
 
 /// What [`wire_host_roster`] built: the service with [`RosterPort`] installed, beside the roster
-/// itself for the task tools' `RosterHostIds`.
+/// itself for the task tools' `RosterHostIds`, and the lifecycles the host tools resolve through.
 pub struct WiredHostRoster {
     pub host_service: tddy_host_service::HostServiceImpl,
     pub roster: Arc<HostRoster>,
+    pub lifecycles: Arc<dyn HostLifecycleResolver>,
 }
 
 /// Install the host roster on `host_service`: the roster over the daemon's sessions dir, watched
@@ -559,7 +560,7 @@ pub fn wire_host_roster(
         store: HostRosterStore::new(Arc::new(tddy_fs::DiskFs)),
         sessions: Arc::new(SessionDirRosterSource::new(local_id.clone())),
         directory,
-        lifecycles,
+        lifecycles: Arc::clone(&lifecycles),
         tasks: task_registry.clone(),
         disk: Arc::new(tddy_host_roster::RemoteShellDiskProbe::new(shells, daemons)),
         clock: Arc::new(SystemRosterClock),
@@ -593,5 +594,6 @@ pub fn wire_host_roster(
             .with_derived_host_source(vm_hosts)
             .with_host_roster(Arc::new(RosterPort::new(Arc::clone(&roster), poller))),
         roster,
+        lifecycles,
     }
 }

@@ -251,6 +251,12 @@ impl RpcHandlers {
         self.exec_tool.attach_task_tools(tools);
     }
 
+    /// Attach the orchestrator host tools the project-home host tools are served from — the
+    /// composition root's roster and lifecycle resolver. A second attach keeps the first.
+    pub fn attach_host_tools(&self, sources: Arc<crate::exec_tool::host_tools::HostToolSources>) {
+        self.exec_tool.attach_host_tools(sources);
+    }
+
     /// `project.ProjectService`, answered by the shared [`ProjectRpcHandler`].
     #[must_use]
     pub fn project_service(&self) -> ProjectServiceImpl<ProjectRpcHandler> {

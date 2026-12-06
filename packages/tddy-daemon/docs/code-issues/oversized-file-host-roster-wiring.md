@@ -12,6 +12,7 @@
 | Run | Production lines | Note |
 |---|---|---|
 | 2026-12-06 | 597 (was 563) | #1127 (`#host-roster` 8/10) grew it by 34: the `HostActivityPublisher` wiring, the `session_notification_bus` field and `os_users_of` |
+| 2026-12-06 | 597 → 599 | #1128 (`#host-roster` 9/10): grew by 2 at `origin/master` as the base — `WiredHostRoster` now also carries the wired lifecycles, which the host tools resolve a host's start, stop and scheduled shutdown through. The split stays deferred (operator instruction, both runs) |
 
 ## What the tool found
 
