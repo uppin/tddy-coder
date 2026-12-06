@@ -1,7 +1,7 @@
 # Changeset: The sessions drawer's manual refresh button — a stop-gap for a quiet watch
 
 **Date**: 2026-12-06
-**Status**: 🚧 In Progress
+**Status**: ✅ Complete
 **Type**: Feature
 
 ## Affected Packages
@@ -34,14 +34,14 @@ is separate work. Until then the operator gets a manual trigger for the repair t
 
 ## Scope
 
-- [ ] A refresh icon button beneath the drawer's session list (`SessionDrawer`), marked
+- [x] A refresh icon button beneath the drawer's session list (`SessionDrawer`), marked
       `TODO(temporary)`.
-- [ ] Clicking it triggers `SessionManager.refresh()`'s watch repair; the button shows a spinner
+- [x] Clicking it triggers `SessionManager.refresh()`'s watch repair; the button shows a spinner
       while the repair runs and is disabled meanwhile.
-- [ ] `SessionManager.refresh()`'s watch-path promise settles when the reopened watch's snapshot is
-      applied (or the reopened watch fails) — the documented "resolves once this pull has settled
+- [x] `SessionManager.refresh()`'s watch-path promise settles when the reopened watch applies its
+      snapshot (or the reopened watch fails) — the documented "resolves once this pull has settled
       into the store" contract, which the watch path did not honor (it resolved immediately).
-- [ ] TODO doc updated: the watchdog is rejected by the operator; the root cause is to be fixed;
+- [x] TODO doc updated: the watchdog is rejected by the operator; the root cause is to be fixed;
       the button is the stop-gap.
 
 ## Technical Changes
@@ -55,17 +55,19 @@ reopening, so a caller could not observe the repair.
 `onManualRefresh`; `SessionsDrawerScreen` wires it to the manager's `refresh()` through
 `useSessionsDrawerSessionList`. The button holds a local in-flight state fed by the repair's
 promise. `SessionManager.refresh()`'s watch path resolves when the reopened watch applies its
-snapshot, when it fails, when it ends, when the host is `Unimplemented`, or when the watch is
-closed again — never hangs on a quiet reopened stream.
+first event, when it fails, when it ends, when the host is `Unimplemented`, or when the watch is
+closed again — never hangs on a quiet reopened stream. The React binding for the manager moved
+from `sessionManager.ts` into its own `useSessionManager.ts` (the 500-production-line file-length
+gate; mechanical move, no behaviour change).
 
 ## Implementation Milestones
 
-- [ ] Red: `SessionsDrawerManualRefresh.cy.tsx` — clicking the button reopens the watch and the
+- [x] Red: `SessionsDrawerManualRefresh.cy.tsx` — clicking the button reopens the watch and the
       list reconciles; the spinner shows and the button is disabled while the repair is held in
       flight.
-- [ ] Red: `sessionManager.test.ts` — a repair's promise settles only when the fresh snapshot is
+- [x] Red: `sessionManager.test.ts` — a repair's promise settles only when the fresh snapshot is
       applied; it settles when the reopened watch fails.
-- [ ] Green: implement the button, the wiring and the settle semantics.
+- [x] Green: implement the button, the wiring and the settle semantics.
 
 ## Acceptance Tests
 
@@ -87,7 +89,28 @@ closed again — never hangs on a quiet reopened stream.
 
 ## Validation Results
 
-(pending)
+- **Unit** (`sessionManager.test.ts`, scoped run): 23 pass / 0 fail — the two new repair-settle
+  tests pin that the promise waits for the reopened watch's snapshot and settles when it fails.
+- **Component** (`SessionsDrawerManualRefresh.cy.tsx`, scoped run): 2 pass / 0 fail. Red was
+  confirmed for the right reason with the implementation stashed: both scenarios fail with
+  `sessions-drawer-refresh-btn` never found. The spec's first draft failed for the wrong reason —
+  its world's synchronous mutators (`hostAnswers`, `holdsNextSnapshot`) ran ahead of Cypress's
+  queued mount, so the feed was never quiet and the hold armed the first watch; the driver now
+  enqueues its state changes on the command queue.
+- **Typecheck** (`tsc --noEmit`, package-scoped): 185 errors, none in the files this changeset
+  touches — all pre-existing on files this branch does not modify.
+
+## Restructuring
+
+- `sessionManager.ts` crossed the 500-production-line file-length gate in this PR (483 → 518).
+  The React binding for the store (`useSessionManager`, ~95 lines) moved mechanically into
+  `src/useSessionManager.ts` — imports re-pointed, no behaviour change — bringing the store back
+  to 419 production lines and leaving the new module at 114. Re-run after the move: the same 23
+  unit tests and the same 2 component scenarios pass.
+- `SessionsDrawerScreen.tsx` grew 570 → 572 (`manualRefresh` wiring). It was already over budget
+  and carries a standing operator instruction to defer splits
+  (`packages/tddy-session-web/docs/code-issues/oversized-file-sessions-drawer-screen.md`) — the
+  record's measurement history now carries the new row.
 
 ## References
 
