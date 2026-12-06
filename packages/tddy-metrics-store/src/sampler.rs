@@ -88,7 +88,7 @@ pub fn daemon_store(
         config,
         now,
     )?);
-    let sources: Vec<Arc<dyn SampleSource>> = vec![
+    let mut sources: Vec<Arc<dyn SampleSource>> = vec![
         Arc::new(ProcessSource::new()),
         Arc::new(TaskSource::new(tasks)),
         Arc::new(DiskSource::new(fs, data_dir.to_path_buf(), metrics_dir)),

@@ -60,7 +60,8 @@ fn started_at(pid: u32) -> u64 {
 /// A pane the test holds: `cat` runs until [`release`] closes its stdin. `spawn` returns once the
 /// child has exec'd.
 fn a_pane() -> Child {
-    Command::new("cat")
+    // under the nix dev shell `cat` is a coreutils multicall symlink, so comm reads `coreutils`
+    Command::new("/bin/cat")
         .stdin(Stdio::piped())
         .stdout(Stdio::null())
         .spawn()

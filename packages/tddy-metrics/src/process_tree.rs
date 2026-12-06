@@ -265,7 +265,7 @@ mod platform {
     fn clock_ticks_per_second() -> f64 {
         let ticks = unsafe { libc::sysconf(libc::_SC_CLK_TCK) };
         if ticks > 0 {
-            f64::from(ticks)
+            ticks as f64
         } else {
             100.0
         }
@@ -297,7 +297,8 @@ mod platform {
                 .and_then(|field| field.parse().ok())
                 .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "stat field missing"))
         };
-        let ppid = parse(1)?;
+        let ppid = u32::try_from(parse(1)?)
+            .map_err(|_| io::Error::new(io::ErrorKind::InvalidData, "ppid out of range"))?;
         let ticks = parse(11)? + parse(12)?;
         let reaped_ticks = parse(13)? + parse(14)?;
         let ticks_per_second = clock_ticks_per_second();
@@ -321,8 +322,8 @@ mod platform {
             command,
             resident_bytes,
             footprint_bytes,
-            cpu_seconds: f64::from(ticks) / ticks_per_second,
-            reaped_children_cpu_seconds: f64::from(reaped_ticks) / ticks_per_second,
+            cpu_seconds: ticks as f64 / ticks_per_second,
+            reaped_children_cpu_seconds: reaped_ticks as f64 / ticks_per_second,
         })
     }
 
