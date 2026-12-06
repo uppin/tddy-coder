@@ -3,9 +3,7 @@
 
 mod support;
 
-use support::{
-    a_daemon_hosting_tddy_coder, agent_token_for, OPERATOR, TDDY_CODER_SESSION,
-};
+use support::{a_daemon_hosting_tddy_coder, agent_token_for, OPERATOR, TDDY_CODER_SESSION};
 use tddy_app_debug::audit::AUDIT_FILE_NAME;
 use tddy_app_debug::{AuditLog, AuditOutcome, Caller, Principal, RefusalCode, ToolCall};
 use tddy_daemon_kernel::config::AppDebugToolsConfig;
@@ -129,7 +127,12 @@ async fn grants_revokes_and_toggle_changes_are_audited_with_their_actor() {
     assert_eq!(
         records
             .iter()
-            .map(|r| (r.phase, r.login.as_str(), r.principal.as_str(), r.session_id.as_str()))
+            .map(|r| (
+                r.phase,
+                r.login.as_str(),
+                r.principal.as_str(),
+                r.session_id.as_str()
+            ))
             .collect::<Vec<_>>(),
         vec![
             (AuditOutcome::Toggle, OPERATOR, "user", ""),
@@ -161,7 +164,13 @@ fn the_audit_file_is_rotated_at_startup_keeping_the_logs_max_rotated_count() {
     // Then the current file was rotated aside, and only the two newest rotations remain
     let mut names: Vec<String> = std::fs::read_dir(dir.path())
         .expect("the audit directory is readable")
-        .map(|entry| entry.expect("a directory entry").file_name().to_string_lossy().to_string())
+        .map(|entry| {
+            entry
+                .expect("a directory entry")
+                .file_name()
+                .to_string_lossy()
+                .to_string()
+        })
         .collect();
     names.sort();
     assert_eq!(names.len(), 2, "two rotations are kept: {names:?}");

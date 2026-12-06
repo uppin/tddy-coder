@@ -47,7 +47,10 @@ pub struct TokenCallerResolver {
 
 impl TokenCallerResolver {
     #[must_use]
-    pub fn new(tokens: tddy_daemon_auth::SessionTokens, users: tddy_daemon_kernel::config::LiveUsers) -> Self {
+    pub fn new(
+        tokens: tddy_daemon_auth::SessionTokens,
+        users: tddy_daemon_kernel::config::LiveUsers,
+    ) -> Self {
         Self { tokens, users }
     }
 }

@@ -142,7 +142,8 @@ fn write_projects(projects_dir: &Path, projects: &[(String, String, bool)]) {
             yaml.push_str("    deleted_at: \"2026-12-01T00:00:00Z\"\n");
         }
     }
-    std::fs::write(projects_dir.join("projects.yaml"), yaml).expect("projects.yaml was not written");
+    std::fs::write(projects_dir.join("projects.yaml"), yaml)
+        .expect("projects.yaml was not written");
 }
 
 struct RunningDaemon {
@@ -242,7 +243,11 @@ async fn the_debug_tools_cannot_be_enabled_when_no_project_matches_the_url_list(
     assert_eq!(daemon.config_file(), file_before);
     let audited = daemon.latest_audit();
     assert_eq!(
-        (audited.phase, audited.login.as_str(), audited.principal.as_str()),
+        (
+            audited.phase,
+            audited.login.as_str(),
+            audited.principal.as_str()
+        ),
         (AuditOutcome::Refused, OPERATOR_LOGIN, "user")
     );
     assert_eq!(audited.reason, refused.message);
@@ -266,7 +271,9 @@ async fn a_stored_enabled_flag_reads_back_effectively_off_without_an_eligible_pr
         .settings
         .and_then(|settings| settings.app_debug_tools)
         .expect("the stored section is reported");
-    let status = config.app_debug_tools.expect("the section's status is reported");
+    let status = config
+        .app_debug_tools
+        .expect("the section's status is reported");
     assert_eq!(
         (section.enabled, status.eligible, status.effective),
         (true, false, false)
@@ -287,7 +294,9 @@ async fn the_url_list_is_seeded_with_the_canonical_remotes_and_kept_when_the_tog
         .settings
         .and_then(|settings| settings.app_debug_tools)
         .expect("the seeded section is reported");
-    let status = config.app_debug_tools.expect("the section's status is reported");
+    let status = config
+        .app_debug_tools
+        .expect("the section's status is reported");
     assert_eq!(section.project_urls, the_canonical_list());
     assert_eq!((section.enabled, status.eligible), (false, true));
     assert_eq!(
@@ -313,7 +322,9 @@ async fn the_url_list_is_seeded_with_the_canonical_remotes_and_kept_when_the_tog
         .expect("the operator turns the tools off");
 
     // Then the file keeps the edited list with the switch off
-    let stored = daemon.stored_section().expect("the section is written to the file");
+    let stored = daemon
+        .stored_section()
+        .expect("the section is written to the file");
     assert_eq!(
         stored,
         AppDebugToolsConfig {

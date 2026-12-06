@@ -55,9 +55,13 @@ async fn the_target_is_taken_from_the_transport_not_the_page() {
     let service = daemon.tools.service();
 
     // When the same page attaches over HTTP and over the in-process IPC bridge
-    let over_http = attach_over(&service, RequestTransport::Http, a_page_claiming_to_be_the_desktop())
-        .await
-        .expect("a browser tab attaches over HTTP");
+    let over_http = attach_over(
+        &service,
+        RequestTransport::Http,
+        a_page_claiming_to_be_the_desktop(),
+    )
+    .await
+    .expect("a browser tab attaches over HTTP");
     let over_ipc = attach_over(
         &service,
         RequestTransport::InProcess,
@@ -114,7 +118,11 @@ async fn an_agent_token_cannot_attach_a_window() {
         .expect("the audit trail is readable")
         .remove(0);
     assert_eq!(
-        (audited.phase, audited.principal.as_str(), audited.login.as_str()),
+        (
+            audited.phase,
+            audited.principal.as_str(),
+            audited.login.as_str()
+        ),
         (AuditOutcome::Refused, "agent", OPERATOR)
     );
     assert_eq!(audited.reason, refused.message);
@@ -125,9 +133,13 @@ async fn list_windows_returns_only_windows_of_the_sessions_os_user() {
     // Given the operator's tab and another user's tab, both attached over HTTP
     let daemon = a_daemon_hosting_tddy_coder().start();
     let service = daemon.tools.service();
-    let operators = attach_over(&service, RequestTransport::Http, a_page_claiming_to_be_the_desktop())
-        .await
-        .expect("the operator's tab attaches");
+    let operators = attach_over(
+        &service,
+        RequestTransport::Http,
+        a_page_claiming_to_be_the_desktop(),
+    )
+    .await
+    .expect("the operator's tab attaches");
     attach_over(
         &service,
         RequestTransport::Http,

@@ -206,8 +206,10 @@ pub struct ProjectHomeConfig {
 
 /// The canonical tddy-coder remotes, normalised: what `app_debug_tools.project_urls` holds when the
 /// YAML has no `app_debug_tools:` section (`#app-debug`).
-pub const CANONICAL_TDDY_CODER_REMOTES: [&str; 2] =
-    ["github.com/uppin/tddy-coder", "github.com/wix-private/tddy-coder"];
+pub const CANONICAL_TDDY_CODER_REMOTES: [&str; 2] = [
+    "github.com/uppin/tddy-coder",
+    "github.com/wix-private/tddy-coder",
+];
 
 /// `app_debug_tools:` — the app debug tools' master switch and the git URLs that make one of this
 /// daemon's projects a tddy-coder project (`#app-debug` n1). Feature doc:

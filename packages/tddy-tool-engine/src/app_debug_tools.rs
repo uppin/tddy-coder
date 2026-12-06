@@ -22,11 +22,12 @@ pub fn is_app_debug_tool(name: &str) -> bool {
 pub fn app_debug_tool_defs() -> Vec<ToolDef> {
     vec![ToolDef {
         name: APP_DEBUG_LIST_WINDOWS.to_string(),
-        description: "List the operator's dashboard windows attached to this daemon — browser tabs \
+        description:
+            "List the operator's dashboard windows attached to this daemon — browser tabs \
                       and the Tddy Desktop window — with each window's id, target, transport, user \
                       agent, page path, when it attached and what it supports. Only the operator's \
                       own windows are listed."
-            .to_string(),
+                .to_string(),
         input_schema_json: serde_json::json!({ "type": "object", "properties": {} }).to_string(),
     }]
 }

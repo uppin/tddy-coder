@@ -30,8 +30,10 @@ pub mod windows;
 
 pub use audit::{AuditLog, AuditOutcome, AuditRecord};
 pub use caller::{Caller, CallerResolver, Principal, TokenCallerResolver};
-pub use eligibility::{normalise_git_url, Eligibility, ProjectRef, ProjectSource, RegistryProjectSource};
-pub use gate::{AppDebugGate, Admitted, ToolCall};
+pub use eligibility::{
+    normalise_git_url, Eligibility, ProjectRef, ProjectSource, RegistryProjectSource,
+};
+pub use gate::{Admitted, AppDebugGate, ToolCall};
 pub use grants::{Grant, GrantStore};
 pub use refusal::{Refusal, RefusalCode};
 pub use service::AppDebugServiceImpl;

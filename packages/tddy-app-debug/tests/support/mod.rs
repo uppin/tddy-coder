@@ -109,9 +109,7 @@ impl ADaemon {
 
     pub fn start(self) -> RunningTools {
         let temp = tempfile::tempdir().expect("no temp dir");
-        let audit_dir = self
-            .audit_dir
-            .unwrap_or_else(|| temp.path().join("audit"));
+        let audit_dir = self.audit_dir.unwrap_or_else(|| temp.path().join("audit"));
         let mut sessions = HashMap::new();
         sessions.insert(
             TDDY_CODER_SESSION.to_string(),
