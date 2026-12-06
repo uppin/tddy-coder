@@ -143,8 +143,27 @@ of the file (this section included) through unchanged.
 
 Initial families: `tddy_build_info{version}`, `process_open_fds` (sampled at scrape time),
 `tddy_sessions_active{kind}`, `tddy_session_starts_total{result}` (`started` / `failed`),
-`tddy_rpc_requests_total{service,method,code}`, `tddy_rpc_request_duration_seconds` (histogram),
-`tddy_livekit_rooms_connected`.
+`tddy_rpc_requests_total{service,method,code,listener}`,
+`tddy_rpc_request_duration_seconds{service,method,code,listener}` (histogram),
+`tddy_livekit_rooms_connected`, `tddy_livekit_reconnects_total{room,phase}`
+(`reconnecting` / `reconnected` / `disconnected`), `tddy_livekit_joins_total{room,result}`
+(`joined` / `failed`), `tddy_livekit_publish_failures_total{topic}` and
+`tddy_livekit_set_metadata_timeouts_total{room}`. `room` is the room **kind** — `common`,
+`session`, `terminal` — never a room name, so the label set stays bounded however many sessions
+come and go.
+
+Every RPC the daemon answers is counted with the serving path it arrived on, as the `listener`
+label: the web listener (`web`), Tddy Desktop's in-process service (`desktop`), the common room's
+RPC participant (`livekit`), the local Unix socket (`local`) and the agent-tool sockets (`agent`).
+The counters travel with whichever registry the runtime built, and the runtime builds one whenever
+`metrics_store` is on even with no `metrics:` listener — so a daemon that only records its history
+still records its RPC rates and LiveKit churn, and the Prometheus listener, when there is one,
+serves the same numbers.
+
+The LiveKit families are fed where the events happen: the common room's discovery loop counts the
+reconnect phases it is told about, its join attempts and the `set_metadata` rounds that overrun
+their budget; the RPC participant counts its joins; the session rooms count failed data publishes
+by topic and hold the open-room count for as long as they host.
 
 Bounded resources register a named limit with `tddy_limits::LimitRegistry` (production code uses
 `LimitRegistry::process()`; tests use their own `LimitRegistry::new()`). When a registry is
@@ -169,7 +188,10 @@ Independent of `metrics:`: every daemon, Tddy Desktop's embedded one included, s
 into one SQLite file per UTC day under `<tddy data dir>/metrics/` (`YYYY-MM-DD.sqlite`) unless
 turned off. Each tick records the process (resident memory, open descriptors, threads, CPU
 time), task counts by state, the data directory's filesystem and the metrics directory's own
-size, and every registered limit. Day files older than the retention are deleted whole. An
+size, every registered limit, and the daemon's own counters: RPC calls per service, method, code
+and listener, the LiveKit reconnect phases, joins, publish failures and `set_metadata` timeouts,
+rooms connected, session starts and active sessions — the same numbers a `metrics:` listener
+would scrape. Day files older than the retention are deleted whole. An
 interval below 10 s or a retention of 0 refuses to load, naming the field. Like `metrics:`, the
 section applies at startup only.
 

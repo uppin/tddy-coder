@@ -5,13 +5,14 @@
 **Detected:** 2026-12-05 — `/pr-wrap` file-length gate on #1143 (`#bounds` 11/13), production lines counted before the first `#[cfg(test)]` with the gate's awk counter
 **Metrics:** **578 production lines** · budget 500 · **1.2× over**
 **Restructure:** required — split the supervisor lifecycle from the rejoin loop and the drop/disconnect teardown, not applied
-**Status:** Open — regressed 2026-12-05 (+41 in #1143, `#bounds` 11/13; the `RunningCommonRoom` drop the node owns); **unclaimed** · pre-existing overage (537 at the PR's merge-base) grown by required behaviour. Deferred to the #bounds sweep node (operator 2026-12-05)
+**Status:** Open — regressed 2026-12-06 (+43 in #1145, `#bounds` 13/13; the participant's counting and the instrumented wrap); regressed 2026-12-05 (+41 in #1143, `#bounds` 11/13; the `RunningCommonRoom` drop the node owns); **unclaimed** · pre-existing overage (537 at the PR's merge-base) grown by required behaviour. Deferred to the #bounds sweep node (operator 2026-12-05)
 
 ## Measurement history
 
 | Run | Production lines | Note |
 |---|---|---|
 | 2026-12-05 | 537 → 578 (+41) | #1143 (`#bounds` 11/13): `Drop for RunningCommonRoom` (shutdown flag, aborting both task handles, closing the discovery room on the current runtime) replaces the empty TODO body. First record for this file; it was already over budget before this PR |
+| 2026-12-06 | 578 → 621 (+43) | #1145 (`#bounds` 13/13): the RPC participant's join counting, the instrumented roster wrap (`livekit` listener) and the connector's metrics/open-rooms handles; `PeerDiscoveryHandles` gains the two counting fields. Deferred to the #bounds sweep node (operator 2026-12-05) |
 
 ## What the gate found
 
