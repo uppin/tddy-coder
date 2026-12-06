@@ -2,8 +2,8 @@
 
 **Type**: Enhancement (new capability)
 **Work item**: n60
-**Status**: Shipped — node n1 (`windows`, #1160) of the `#app-debug` streak; nodes n2–n5 add the
-request path, browser eval, state/DOM and desktop eval
+**Status**: Shipped — nodes n1 (`windows`, #1160) and n2 (`logs`, #1161) of the `#app-debug`
+streak; nodes n3–n5 add browser eval, state/DOM and desktop eval
 
 ## Affected features
 
@@ -127,6 +127,53 @@ disappearing live — the daemon's offered set is read on every tool listing.
   users' windows are never listed and never addressed.
 - Tabs reaching this daemon through LiveKit (a peer daemon's UI, the common room) **cannot attach**,
   and requests forwarded from a peer daemon are refused.
+
+## The request path (node n2)
+
+Every tool that asks a window something — the log tools today, eval and state/DOM in later nodes —
+goes over the window's own attach stream: the daemon pushes a `Request` frame onto it, and the page
+answers with `AnswerRequest` over the same service. `RequestPump` (in `tddy-app-debug`) is that one
+path:
+
+- **Deadline.** A request waits up to 10 s for its answer; an unanswered one is refused as timed
+  out, and the timeout is audited under the call's `audit_id`.
+- **Bounds.** A window holds at most 16 unanswered requests — one more is refused. A session sends
+  at most 10 requests per second (a sliding one-second window), refused before anything reaches the
+  window.
+- **Single use, addressed.** An answer is accepted once, and only from the window the request went
+  to; a second answer, or one from a different window attached by the same user, is rejected.
+- **Every outcome audited.** The pump writes the request path's own outcome records — `timed_out`
+  for deadlines, `refused` for the bounds — so an outcome is never audited twice.
+- **A window that walks away fails at once.** When the page drops its attach stream, or the tools
+  go effectively off, the window's pending requests fail immediately instead of waiting out their
+  deadlines.
+
+The page answers log requests from its own capture and mask (below); a request it does not own is
+left for the node that owns it.
+
+The page answers log requests from its own capture and mask (below); a request it does not own is
+left for the node that owns it.
+
+## Log capture and the log mask (node n2)
+
+While a window is attached with the tools effectively on, its page captures:
+
+- **What**: every `debug`-namespace line the page logs and every `console.*` call it makes, each
+  with its level, namespace, time and text.
+- **The buffer**: a 2,000-line ring buffer that keeps the newest lines; the cursor is monotonic
+  across the page's lifetime, so `AppDebugReadLogs` tails from where a previous read stopped.
+  Detaching clears the buffer. A `ReadLogs` without a limit answers with a 200-line default page.
+- **Redaction**: a line is redacted **before it is stored** — daemon session tokens (`v2.…`) and
+  `Bearer …` values become `<redacted>`; a line without secrets is stored verbatim.
+
+The mask (`AppDebugGetLogLevel` / `AppDebugSetLogLevel`):
+
+- A tool may set only `tddy:*` namespaces — the daemon refuses anything else (`invalid_argument`)
+  before the window is reached, and the page refuses again at its own boundary.
+- The mask is **window-scoped and not persisted**: it never touches `localStorage`, so a reload
+  restores the configured mask (config `debug:`, `?debug=`, or the per-browser override). `reset`
+  restores it without a reload.
+- The empty mask is valid and switches every namespace off — until reload.
 
 ## Eval approval (D2)
 

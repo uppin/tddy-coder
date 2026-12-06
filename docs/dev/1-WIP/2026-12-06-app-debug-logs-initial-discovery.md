@@ -1,6 +1,6 @@
 # Initial Discovery: App debug tools (browser tab and Tddy Desktop webview)
 
-**Changeset**: [2026-12-06-app-debug-logs.md](./2026-12-06-app-debug-logs.md) — n2 `logs` of `#app-debug` (copied from the streak's whole-work discovery on n1, #1160)
+**Changeset**: wrapped 2026-12-06 — [2026-12-06-app-debug-logs-node-two.md](../changesets/2026-12-06-app-debug-logs-node-two.md) (its feature content lives in `docs/ft/coder/app-debug-tools.md`) — n2 `logs` of `#app-debug` (copied from the streak's whole-work discovery on n1, #1160)
 **Date**: 2026-12-06
 **Passes**: 4
 
