@@ -76,17 +76,31 @@ create**; implementing one here collides with the PR that owns it.
 
 ## Draft PR contract
 
-Commit 2 (pending the build slot) publishes:
-- the `Request` frame variant and `AnswerRequest` in `app_debug.proto`;
-- the `RequestPump` API with `TODO(logs)` bodies;
-- the schemas of the three tools;
-- the page `LogCapture` / `MaskControl` API;
-- the failing tests below.
+Published (commit 2, pass 2):
+- `app_debug.proto`: `AppDebugFrame.request = 2` (`WindowRequest { request_id, ReadLogs | GetLogLevel
+  | SetLogLevel }`, named `WindowRequest` so it never clashes with `tddy_rpc::Request`), the
+  `AnswerRequest` RPC (`LogLines`, `LogLevel` or `error`); regenerated `*_pb.ts`;
+- `tddy-app-debug::pump`: `FrameSink`, `PumpLimits` (10 s, 16 pending per window, 10/s per session),
+  `Outgoing`, `WindowAnswer`, `RequestPump::{new, open, close, send, answer, pending}` with
+  `TODO(logs)` bodies; `AppDebug::pump()`; `AppDebugServiceImpl::answer_request`;
+- `app_debug_tools`: `AppDebugReadLogs`, `AppDebugGetLogLevel`, `AppDebugSetLogLevel` (names and
+  schemas);
+- web: `logCapture.ts` (`createLogCapture`, `redactSecrets`), `maskControl.ts` (`createMaskControl`,
+  `ForeignNamespaceError`), `answerLogRequests.ts` (`answerLogRequest`), and the optional `answer`
+  hook on n1's `attachThisWindow` options;
+- 8 acceptance tests and 12 unit tests, listed below.
+
+**How n2 extends n1** (all additive, as planned; no n1 signature changes): a new oneof variant on
+`AppDebugFrame`, a new RPC on `AppDebugService`, a private `pump` field and a `pump()` accessor on
+`AppDebug`, three names in `is_app_debug_tool`, and one optional field on `AttachThisWindowOptions`.
+`RequestPump` reaches a window through its own `FrameSink` seam, so its tests need nothing of n1's.
 
 ## Green wave
 
 **Wave:** 2 of 4
-**Greenable independently:** no. It needs n1's gate and window registry green (behaviour need ⇒ n1).
+**Greenable independently:** partly. `request_pump.rs` and the web tests exercise only n2's own code
+and can go green on n1's surface. `app_debug_logs_acceptance.rs` runs end to end through n1's gate and
+window attach, so it fails in n1's code until n1 is green (behaviour need ⇒ n1).
 **Concurrent with:** none (wave 2 has only n2).
 **Blocks:** n3 (`feature/app-debug/eval-browser`) and n4 (`feature/app-debug/inspect`). Both send
 requests through this node's pump.
@@ -153,6 +167,18 @@ the page logic is tested with `bun test`. Every refusal asserts its code and its
   - `the_ring_buffer_keeps_the_newest_2000_lines_with_a_monotonic_cursor`
   - `a_mask_set_by_a_tool_is_not_persisted_across_reload`
 
+### Unit tests (6f)
+
+- `packages/tddy-app-debug/src/pump.rs`: a window that is not open is not found; closing a window
+  fails its pending requests at once; a session over its rate is refused; every request gets its own
+  minted id.
+- `packages/tddy-client-web/src/appDebug/maskControl.test.ts`: a foreign namespace is refused; reset
+  restores the configured mask; the empty mask is accepted.
+- `packages/tddy-client-web/src/appDebug/answerLogRequests.test.ts`: `ReadLogs` with limit 0 returns
+  the default page; a foreign `SetLogLevel` is an error; a request without a log body is declined.
+- `packages/tddy-client-web/src/appDebug/logCapture.test.ts`: namespaces seen, nothing captured
+  outside start/stop; a clean line is stored verbatim.
+
 ## Decisions & Trade-offs
 
 Inherits the feature decisions D1–D10 from n1's PRD (#1160).
@@ -186,11 +212,11 @@ Inherits the feature decisions D1–D10 from n1's PRD (#1160).
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` for items this change touches (Step 2b)
 - [x] Create/update PRD documentation
 - [x] Create changeset (this document)
-- [ ] Pass 2 commit 2 — API surface + failing tests (waits for the build slot)
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
-- [ ] USER REVIEW — acceptance tests
-- [ ] TDD Red — write failing unit/integration tests
+- [x] Pass 2 commit 2 — contract published: surface + 8 acceptance + 12 unit tests, each failing on `TODO(logs)` (the 2 `tddy-daemon-rpc` acceptance tests fail in n1's `TODO(windows)` setup until n1 is green)
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
+- [x] USER REVIEW — acceptance tests (pre-approved by the operator 2026-12-06)
+- [x] TDD Red — write failing unit/integration tests
 - [ ] TDD Green — implement with quality code
 - [ ] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete

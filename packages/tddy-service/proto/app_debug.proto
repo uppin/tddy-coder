@@ -20,6 +20,9 @@ service AppDebugService {
   rpc ListSessionGrants(ListSessionGrantsRequest) returns (ListSessionGrantsResponse);
   // The latest audit entries, newest first.
   rpc ListAuditEntries(ListAuditEntriesRequest) returns (ListAuditEntriesResponse);
+  // A page's answer to a `WindowRequest` it received on its attach stream (`#app-debug` n2). An
+  // answer is accepted once, and only from the window the request was sent to.
+  rpc AnswerRequest(AnswerRequestRequest) returns (AnswerRequestResponse);
 }
 
 enum WindowTarget {
@@ -46,7 +49,79 @@ message AppDebugFrame {
   oneof frame {
     // Sent first, and again whenever the tools' effective state changes.
     Availability availability = 1;
+    // Something a granted session's agent asks of this window (`#app-debug` n2). The page answers
+    // with `AnswerRequest` before the request's deadline.
+    WindowRequest request = 2;
   }
+}
+
+// One question for an attached window (`#app-debug` n2).
+message WindowRequest {
+  // Minted by the daemon; the page echoes it in its answer.
+  string request_id = 1;
+  oneof body {
+    ReadLogs read_logs = 2;
+    GetLogLevel get_log_level = 3;
+    SetLogLevel set_log_level = 4;
+  }
+}
+
+// Tail the window's captured log lines from `cursor` (0 = the oldest still held).
+message ReadLogs {
+  uint64 cursor = 1;
+  // At most this many lines; 0 means the page's default.
+  uint32 limit = 2;
+}
+
+message GetLogLevel {}
+
+// Set the window's `debug` mask (`tddy:*` namespaces only), or reset it to the configured one. The
+// change lives until the page reloads.
+message SetLogLevel {
+  oneof change {
+    string mask = 1;
+    bool reset = 2;
+  }
+}
+
+message AnswerRequestRequest {
+  // The operator's own token, as the attached page holds it. An agent token is refused.
+  string session_token = 1;
+  string window_id = 2;
+  string request_id = 3;
+  oneof answer {
+    LogLines log_lines = 4;
+    LogLevel log_level = 5;
+    // The page could not answer; the reason is returned to the agent.
+    string error = 15;
+  }
+}
+
+message AnswerRequestResponse {}
+
+message LogLines {
+  repeated LogLine lines = 1;
+  // The cursor to read from next.
+  uint64 next_cursor = 2;
+}
+
+message LogLine {
+  // Monotonic within one page load.
+  uint64 seq = 1;
+  int64 at_unix_ms = 2;
+  // `debug`, `log`, `info`, `warn` or `error`.
+  string level = 3;
+  // The `debug` namespace, or `console` for a console call.
+  string namespace = 4;
+  // Already redacted by the page.
+  string text = 5;
+}
+
+message LogLevel {
+  // The window's current `debug` mask.
+  string mask = 1;
+  // Every `debug` namespace the window has seen since it loaded.
+  repeated string namespaces_seen = 2;
 }
 
 message Availability {

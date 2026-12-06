@@ -10,7 +10,12 @@
  */
 
 import type { Client } from "@connectrpc/connect";
-import type { AppDebugService, WindowTarget } from "../gen/app_debug_pb";
+import type {
+  AnswerRequestRequest,
+  AppDebugService,
+  WindowRequest,
+  WindowTarget,
+} from "../gen/app_debug_pb";
 
 /** Where this window stands with its daemon. */
 export type WindowAttachment =
@@ -31,6 +36,11 @@ export interface AttachThisWindowOptions {
   readonly capabilities: readonly string[];
   /** Called with every change, starting with `detached`. */
   readonly onChange: (attachment: WindowAttachment) => void;
+  /**
+   * `#app-debug` n2: answers a `WindowRequest` that arrived on the attach stream; the attach
+   * client sends the result back with `AnswerRequest`. Without it, requests are left unanswered.
+   */
+  readonly answer?: (request: WindowRequest) => Promise<AnswerRequestRequest["answer"]>;
 }
 
 export interface AttachedWindowHandle {
