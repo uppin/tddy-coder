@@ -25,7 +25,7 @@ Every code issue and `docs/dev/todo/` entry this change runs into, with a verdic
 | Record | Verdict | Note |
 |---|---|---|
 | [`complexity-exec-tool-ports-list-exec-tools.md`](../../../packages/tddy-daemon-rpc/docs/code-issues/complexity-exec-tool-ports-list-exec-tools.md) (unclaimed) | ⚠ During | The new family must not add a branch to `list_exec_tools`. It joins through `offered_catalog`'s existing widening step (beside `with_work_and_group_session_tools_offered_to`) |
-| [`complexity-exec-tool-ports-stream-execute-tool.md`](../../../packages/tddy-daemon-rpc/docs/code-issues/complexity-exec-tool-ports-stream-execute-tool.md) (unclaimed, regressed once) | ⚠ During | Dispatch goes through one `run_locally` family predicate. `stream_execute_tool` gains no lines |
+| [`complexity-exec-tool-ports-stream-execute-tool.md`](../../../packages/tddy-daemon-rpc/docs/code-issues/complexity-exec-tool-ports-stream-execute-tool.md) (unclaimed, regressed once) | ⚠ During | Dispatch goes through one `run_locally` family predicate. `stream_execute_tool` gains the one pre-forward app-debug refusal guard (3 lines, operator decision 2026-12-06 — a streamed call addressed at a peer is refused here, not answered by the peer's own gate) |
 | [`oversized-file-server.md`](../../../packages/tddy-tools/docs/code-issues/oversized-file-server.md) (`tddy-tools`, Restructure required) | ⚠ During | No code in `server.rs`. The new names reach agents as daemon-served tools in the **admitted** set (`project_home_remote_tool_defs` / `is_advertised`), never in the always-advertised set |
 | [`oversized-file-mount-host.md`](../../../packages/tddy-daemon/docs/code-issues/oversized-file-mount-host.md) | ⚠ During | The new service is mounted from a sibling module, not by growing `runtime/mount_host.rs` |
 | [`2026-11-21-jails-run-as-the-daemons-uid.md`](../todo/2026-11-21-jails-run-as-the-daemons-uid.md) | ℹ Answered (for this feature) | On Linux a jailed agent runs as the daemon's uid, which can write a daemon-owned store. Recorded under threat T12: the per-call eval approval in the operator's window holds regardless |
@@ -82,15 +82,15 @@ Every call is written ahead to a daemon-owned audit log, and every failure refus
 
 The feature scope is in the PRD. **This node (n1)** delivers:
 
-- [ ] Eligibility by a Settings URL list (seeded, normalised, local projects only). The toggle
+- [x] Eligibility by a Settings URL list (seeded, normalised, local projects only). The toggle
       renders and is settable only when eligible, and is effectively off otherwise
-- [ ] Per-session operator grant, held in daemon memory only (no restart keeps it), refusing agent
+- [x] Per-session operator grant, held in daemon memory only (no restart keeps it), refusing agent
       tokens; the drawer switch
-- [ ] Window attach over the existing transports (HTTP and IPC), scoped to the session's OS user, with
+- [x] Window attach over the existing transports (HTTP and IPC), scoped to the session's OS user, with
       the target attested by the transport; the in-window banner
-- [ ] `AppDebugListWindows` behind gate conditions 1–7
-- [ ] The daemon-owned write-ahead audit and its Settings view
-- [ ] Threat-model mitigations T1–T6, T12–T14 (T7–T11 land with the nodes that add those capabilities)
+- [x] `AppDebugListWindows` behind gate conditions 1–7
+- [x] The daemon-owned write-ahead audit and its Settings view
+- [x] Threat-model mitigations T1–T6, T12–T14 (T7–T11 land with the nodes that add those capabilities)
 
 ## Responsibility
 
@@ -327,10 +327,10 @@ As for State B: rows owned by a later node are marked; everything else is n1's.
 
 ## Implementation Milestones
 
-- [ ] Eligibility + the Settings section (toggle, URL list, effective-off, agent refusal)
-- [ ] In-memory grants + the drawer switch
-- [ ] Window attach + banner + `AppDebugListWindows` through the gate (conditions 1–7)
-- [ ] Write-ahead audit + its Settings view
+- [x] Eligibility + the Settings section (toggle, URL list, effective-off, agent refusal)
+- [x] In-memory grants + the drawer switch
+- [x] Window attach + banner + `AppDebugListWindows` through the gate (conditions 1–7)
+- [x] Write-ahead audit + its Settings view
 
 ## Testing Plan
 
@@ -423,7 +423,10 @@ The acceptance tests of n2–n5 live in those nodes' own changesets.
 ## Open decisions (for the operator)
 
 None. Resolved 2026-12-06: grants in memory only (D8), audit on the daemon's regular log retention
-(D9), awaited eval results on both targets (D10).
+(D9), awaited eval results on both targets (D10). During green (2026-12-06): a streamed
+`ExecuteTool` call addressed at a peer is refused pre-forward like the unary one (guard lines in
+`stream_execute_tool`, against its complexity record); the Settings audit view ships in n1, with its
+own component tests.
 
 ## Technical Debt & Production Readiness
 
@@ -443,6 +446,17 @@ meets it lands:
 
 ### From /ft-dev (acceptance test creation)
 ### From /red (TDD red phase)
+### From /green (implementation, 2026-12-06 — deferred, operator rule: no restructuring in this node)
+- `service.rs` repeats the refusal-record + audited-refusal construction four times; one helper would
+  serve all four (the `audited_refusal` method already exists — the record building is what repeats).
+- `RegistryProjectSource` / `SessionsDirSource` duplicate the `sessions_base_for_user`-based path
+  resolution both read their registries through.
+- The five `Refusal → audited → Status` paths across `gate`/`service`/`lib.rs` could share one
+  audited-refusal helper.
+- Known wart, not a restructure: `AppDebug::apply_settings` adopts the section into the running
+  daemon before the settings service writes the file, so a write failure after an accepted section
+  leaves the running daemon ahead of its file until restart — the only seam the published
+  `apply_settings` API allows.
 ### From /validate-changes
 ### From /validate-tests
 ### From /validate-prod-ready
@@ -452,7 +466,7 @@ meets it lands:
 
 | Validation | Last Run | Status |
 |---|---|---|
-| /validate-changes | Not yet run | Pending |
+| /validate-changes | 2026-12-06 | ✅ Pass — leak check clean (`origin/master..HEAD` carries this PR's commits only); no `TODO(windows)`/`unimplemented!` stubs remain in the node's surface; scope = this PR's packages only; two operator decisions recorded (streamed peer refusal added; Settings audit view implemented) |
 | /validate-tests | Not yet run | Pending |
 | /validate-prod-ready | Not yet run | Pending |
 | /analyze-clean-code | Not yet run | Pending |
@@ -471,10 +485,10 @@ meets it lands:
 - [x] Run acceptance tests (verify they fail)
 - [x] USER REVIEW — acceptance tests (31 tests approved 2026-12-06, f417d50b5)
 - [x] TDD Red — write failing unit/integration tests
-- [ ] TDD Green — implement with quality code
-- [ ] Update documentation with progress
-- [ ] Repeat Red→Green→Update cycle until feature complete
-- [ ] Run the touched packages' tests (`./test -p {package}` per package) — verify 100% pass
+- [x] TDD Green — implement with quality code
+- [x] Update documentation with progress
+- [x] Repeat Red→Green→Update cycle until feature complete
+- [x] Run the touched packages' tests (`./test -p {package}` per package) — verify 100% pass
 - [ ] Validate changes (/validate-changes)
 - [ ] Refactor issues from change validation
 - [ ] USER REVIEW — development complete

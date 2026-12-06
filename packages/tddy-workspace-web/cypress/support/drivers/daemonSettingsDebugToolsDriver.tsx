@@ -6,7 +6,11 @@
 
 import React from "react";
 import { createClient } from "@connectrpc/connect";
+import { create } from "@bufbuild/protobuf";
 import { anInMemoryRpcBackend } from "tddy-connectrpc-testkit";
+import { ClientsProvider } from "tddy-client-web";
+import { aClientsPortDouble } from "tddy-client-web/testkit";
+import { AppDebugService, AuditEntrySchema, ListAuditEntriesResponseSchema } from "tddy-client-web/gen/app_debug_pb";
 import { DaemonConfigService } from "tddy-client-web/gen/daemon_config_pb";
 import { DaemonSettingsScreen } from "../../../src/settings/DaemonSettingsScreen";
 import { aDaemonConfiguration, SESSION_TOKEN } from "./daemonSettingsDriver";
@@ -19,6 +23,8 @@ export const DEBUG_TOOLS_TEST_IDS = {
   newUrl: "daemon-settings-debug-tools-new-url",
   addUrl: "daemon-settings-debug-tools-add-url",
   eligibleProjects: "daemon-settings-debug-tools-eligible-projects",
+  audit: "daemon-settings-debug-tools-audit",
+  auditEntry: "daemon-settings-debug-tools-audit-entry",
   save: "daemon-settings-save",
 } as const;
 
@@ -46,8 +52,36 @@ export function aDaemonWithDebugTools(fields: { enabled: boolean; eligible: bool
           : [],
       },
     }))
-    .onUnary(DaemonConfigService.method.updateConfig, () => ({ restartRequired: [] }));
+    .onUnary(DaemonConfigService.method.updateConfig, () => ({ restartRequired: [] }))
+    .onUnary(AppDebugService.method.listAuditEntries, () =>
+      create(ListAuditEntriesResponseSchema, { entries: THE_AUDIT_ENTRIES }));
 }
+
+/** The trail the fixture daemon answers `ListAuditEntries` with: a grant the operator made, and an
+ *  attach an agent's token was refused with its reason. */
+export const THE_AUDIT_ENTRIES = [
+  create(AuditEntrySchema, {
+    auditId: "audit-grant",
+    atUnixMs: 1000n,
+    phase: "grant",
+    sessionId: "session-1",
+    projectId: "tddy-coder",
+    principal: "user",
+    login: "mantas",
+  }),
+  create(AuditEntrySchema, {
+    auditId: "audit-refused",
+    atUnixMs: 2000n,
+    phase: "refused",
+    sessionId: "session-2",
+    projectId: "tddy-coder",
+    principal: "agent",
+    login: "claude-cli",
+    tool: "AttachWindow",
+    windowId: "window-7",
+    reason: "the tools are off",
+  }),
+];
 
 type Backend = ReturnType<typeof aDaemonWithDebugTools>;
 
@@ -55,10 +89,12 @@ export function theDebugToolsSection(backend: Backend) {
   const driver = {
     mount() {
       cy.mount(
-        <DaemonSettingsScreen
-          client={createClient(DaemonConfigService, backend.transport())}
-          sessionToken={SESSION_TOKEN}
-        />,
+        <ClientsProvider port={aClientsPortDouble(backend)}>
+          <DaemonSettingsScreen
+            client={createClient(DaemonConfigService, backend.transport())}
+            sessionToken={SESSION_TOKEN}
+          />
+        </ClientsProvider>,
       );
       return driver;
     },
@@ -101,6 +137,27 @@ export function theDebugToolsSection(backend: Backend) {
     },
     expectUrlListHidden() {
       byTestId(DEBUG_TOOLS_TEST_IDS.urlList).should("not.exist");
+      return driver;
+    },
+    expectAuditRows(expected: string[]) {
+      byTestId(DEBUG_TOOLS_TEST_IDS.audit)
+        .find(`[data-testid="${DEBUG_TOOLS_TEST_IDS.auditEntry}"]`)
+        .should(($rows) => {
+          expect($rows.toArray().map((row) => row.textContent?.trim())).to.deep.equal(expected);
+        });
+      return driver;
+    },
+    /** Saves, then asserts the screen asked for the trail again — the refetch is async, so the
+     *  growth is retried like every Cypress assertion. */
+    saveAndExpectTheTrailReread() {
+      let callsBeforeSave = 0;
+      cy.wrap(null).then(() => {
+        callsBeforeSave = backend.callsTo(AppDebugService.method.listAuditEntries).length;
+      });
+      driver.save();
+      cy.wrap(null).should(() => {
+        expect(backend.callsTo(AppDebugService.method.listAuditEntries).length).to.be.greaterThan(callsBeforeSave);
+      });
       return driver;
     },
     expectLastUpdate(expected: { enabled: boolean; projectUrls: string[] }) {

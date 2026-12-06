@@ -9,9 +9,13 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Code, ConnectError, type Client } from "@connectrpc/connect";
+import { tddyDebug, useHttpClient } from "tddy-client-web";
 import type { DaemonConfigService } from "tddy-client-web/gen/daemon_config_pb";
+import { AppDebugService, type AuditEntry } from "tddy-client-web/gen/app_debug_pb";
 import { integrationStatusText } from "./integrationStatusText";
 import { toFormState, toUpdateSettings, type DaemonSettingsFormState, type LivekitIceGathering } from "./settingsForm";
+
+const dSettings = tddyDebug("tddy:workspace:settings");
 
 export interface DaemonSettingsScreenProps {
   client: Client<typeof DaemonConfigService>;
@@ -24,6 +28,63 @@ const labelClass = "block text-sm mb-1 text-muted-foreground";
 
 /** How often the integration status lines are re-read while the screen is open. */
 const INTEGRATION_STATUS_POLL_MS = 5000;
+
+/** One audit line: who, what (the tool, or the settings event itself), which window, the outcome. */
+function auditLineOf(entry: AuditEntry): string {
+  const who = entry.principal === "agent" ? `${entry.login} (agent)` : entry.login;
+  const on = entry.windowId === "" ? "" : ` (${entry.windowId})`;
+  const refused = entry.reason === "" ? "" : `: ${entry.reason}`;
+  // A settings event (`toggle`, `grant`, …) has no tool: its phase is both the action and the outcome.
+  return entry.tool === ""
+    ? `${who} — ${entry.phase}`
+    : `${who} — ${entry.tool}${on} — ${entry.phase}${refused}`;
+}
+
+/**
+ * The app debug audit trail, as the serving daemon holds it.
+ *
+ * The audit is served by the same daemon that serves this page's configuration, so the section
+ * reads it through the clients port rather than taking a second client prop — the port's HTTP
+ * transport is the page's own daemon in the browser and the host application's IPC bridge in the
+ * desktop app, which is exactly who holds the trail.
+ *
+ * Display only: the trail is never edited from here. A failed read costs the list, not the section.
+ */
+function DebugToolsAudit({ sessionToken, refresh }: { sessionToken: string; refresh: number }) {
+  const client = useHttpClient(AppDebugService);
+  const [entries, setEntries] = useState<AuditEntry[]>([]);
+
+  useEffect(() => {
+    let cancelled = false;
+    client
+      .listAuditEntries({ sessionToken, limit: 0 })
+      .then((reply) => {
+        if (!cancelled) setEntries(reply.entries);
+      })
+      .catch((err) => {
+        if (!cancelled) dSettings("listAuditEntries failed: %o", ConnectError.from(err).rawMessage);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [client, sessionToken, refresh]);
+
+  if (entries.length === 0) return null;
+  return (
+    <div data-testid="daemon-settings-debug-tools-audit" className="flex flex-col gap-1">
+      <div className="text-sm text-muted-foreground">Latest audit entries:</div>
+      {entries.map((entry) => (
+        <div
+          key={entry.auditId}
+          data-testid="daemon-settings-debug-tools-audit-entry"
+          className="text-sm text-muted-foreground"
+        >
+          {auditLineOf(entry)}
+        </div>
+      ))}
+    </div>
+  );
+}
 
 export function DaemonSettingsScreen({ client, sessionToken }: DaemonSettingsScreenProps) {
   // Null until the daemon has answered: a blank form would read as a daemon with no configuration.
@@ -38,6 +99,8 @@ export function DaemonSettingsScreen({ client, sessionToken }: DaemonSettingsScr
   const [telegramStatusText, setTelegramStatusText] = useState<string | null>(null);
   // What the operator is typing into the Debug tools "add a URL" field; blank adds nothing.
   const [newDebugToolsUrl, setNewDebugToolsUrl] = useState("");
+  // Bumped by every successful save: the audit view re-reads what the save just recorded.
+  const [auditRefresh, setAuditRefresh] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -121,6 +184,8 @@ export function DaemonSettingsScreen({ client, sessionToken }: DaemonSettingsScr
       setError(null);
       // The save is the operator's cue to look at whether the daemon can now reach the new server.
       void readIntegrationStatus();
+      // The save just recorded itself in the audit trail; the view re-reads it.
+      setAuditRefresh((n) => n + 1);
     } catch (err) {
       // The form keeps what was entered: a refused value is the one the operator has to correct.
       setError(ConnectError.from(err).rawMessage);
@@ -284,6 +349,7 @@ export function DaemonSettingsScreen({ client, sessionToken }: DaemonSettingsScr
               >
                 Add URL
               </button>
+              <DebugToolsAudit sessionToken={sessionToken} refresh={auditRefresh} />
             </div>
           ) : null}
 

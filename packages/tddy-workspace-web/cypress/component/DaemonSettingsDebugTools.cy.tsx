@@ -16,6 +16,12 @@ import {
 
 const A_FORK = "github.com/a-fork/tddy-coder";
 
+/** The trail's two fixture entries, as the section renders them: who, what, window, outcome. */
+const AUDIT_ROWS = [
+  "mantas — grant",
+  "claude-cli (agent) — AttachWindow (window-7) — refused: the tools are off",
+];
+
 describe("Daemon settings — Debug tools", () => {
   beforeEach(() => {
     cy.viewport(1280, 800);
@@ -68,5 +74,24 @@ describe("Daemon settings — Debug tools", () => {
 
     // Then the list is still sent, so switching back on needs no retyping
     section.expectLastUpdate({ enabled: false, projectUrls: CANONICAL_REMOTES });
+  });
+
+  it("lists the audit trail: who, what, which window and the outcome", () => {
+    // Given an eligible daemon whose audit trail holds a grant the operator made and an attach an
+    // agent's token was refused with its reason
+    const section = theDebugToolsSection(aDaemonWithDebugTools({ enabled: true, eligible: true })).mount();
+
+    // Then the entries are listed with who, what, which window and the outcome
+    section.expectAuditRows(AUDIT_ROWS);
+  });
+
+  it("re-reads the audit trail after a save", () => {
+    // Given an eligible daemon whose audit trail the screen has already read
+    const section = theDebugToolsSection(aDaemonWithDebugTools({ enabled: true, eligible: true })).mount();
+    section.expectAuditRows(AUDIT_ROWS);
+
+    // When the operator saves
+    // Then the screen asks the daemon for the trail again
+    section.saveAndExpectTheTrailReread();
   });
 });
