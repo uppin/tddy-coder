@@ -3,8 +3,10 @@
 //! Used when --web-port and --web-bundle-path are both provided.
 
 use std::path::PathBuf;
+use std::time::Duration;
 
 use axum::routing::get;
+use axum::serve::ListenerExt as _;
 use axum::{Json, Router};
 use tower_http::services::{ServeDir, ServeFile};
 
@@ -148,11 +150,40 @@ where
         host,
         port
     );
-    axum::serve(listener, app)
+    axum::serve(listener.tap_io(configure_connection), app)
         .with_graceful_shutdown(shutdown)
         .await
         .map_err(|e| anyhow::anyhow!("web server error: {}", e))?;
     Ok(())
+}
+
+/// How long an accepted web connection may sit silent before the kernel starts probing
+/// it, how often it probes, and how many unanswered probes end it.
+///
+/// A client that goes silent without ending its streams — a laptop asleep, a dropped NAT
+/// or proxy mapping — otherwise leaves every stream it held open on both ends with no end
+/// and no error: the drawer's `WatchSessions` feed would stand still until a reload. The
+/// kernel probing is what turns that dead connection into a closed one, so every stream
+/// it carried ends and is reopened, at about two minutes in the worst case.
+const WEB_CONNECTION_KEEPALIVE_IDLE: Duration = Duration::from_secs(60);
+const WEB_CONNECTION_KEEPALIVE_INTERVAL: Duration = Duration::from_secs(10);
+const WEB_CONNECTION_KEEPALIVE_RETRIES: u32 = 5;
+
+/// The TCP settings every connection the web listener accepts carries: TCP keepalive so a
+/// dead client's connection — and every stream it held — ends instead of standing open.
+fn configure_connection(stream: &mut tokio::net::TcpStream) {
+    let keepalive = socket2::TcpKeepalive::new()
+        .with_time(WEB_CONNECTION_KEEPALIVE_IDLE)
+        .with_interval(WEB_CONNECTION_KEEPALIVE_INTERVAL)
+        .with_retries(WEB_CONNECTION_KEEPALIVE_RETRIES);
+    let socket = socket2::SockRef::from(&*stream);
+    if let Err(e) = socket.set_tcp_keepalive(&keepalive) {
+        // The connection still serves; only the dead-client detection is lost.
+        log::warn!("web server: could not enable TCP keepalive on a connection: {e}");
+    }
+    if let Err(e) = stream.set_nodelay(true) {
+        log::warn!("web server: could not disable Nagle on a connection: {e}");
+    }
 }
 
 #[cfg(test)]
@@ -180,6 +211,52 @@ mod tests {
         assert!(
             json.get("debug").is_none(),
             "debug must be skipped when None: {json}"
+        );
+    }
+
+    #[tokio::test]
+    async fn an_accepted_web_connection_keeps_alive_so_a_dead_client_ends_its_streams() {
+        // Given a connected TCP pair, the way the web listener and a browser connect
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+            .await
+            .expect("bind");
+        let _client = tokio::net::TcpStream::connect(listener.local_addr().expect("local addr"))
+            .await
+            .expect("connect");
+        let (mut accepted, _) = listener.accept().await.expect("accept");
+
+        // When the web server's accept path configures the connection
+        configure_connection(&mut accepted);
+
+        // Then the connection carries the keepalive deadline: a client that goes silent
+        // without ending its streams — a laptop asleep, a dropped NAT mapping — is
+        // detected by the kernel, the connection is closed, and every stream it held
+        // ends instead of standing quiet.
+        let accepted = socket2::SockRef::from(&accepted);
+        assert!(
+            accepted.keepalive().expect("read SO_KEEPALIVE"),
+            "keepalive must be on"
+        );
+        assert_eq!(
+            accepted
+                .tcp_keepalive_time()
+                .expect("read keepalive idle time"),
+            WEB_CONNECTION_KEEPALIVE_IDLE,
+            "idle time before the first keepalive probe"
+        );
+        assert_eq!(
+            accepted
+                .tcp_keepalive_interval()
+                .expect("read keepalive interval"),
+            WEB_CONNECTION_KEEPALIVE_INTERVAL,
+            "interval between keepalive probes"
+        );
+        assert_eq!(
+            accepted
+                .tcp_keepalive_retries()
+                .expect("read keepalive retries"),
+            WEB_CONNECTION_KEEPALIVE_RETRIES,
+            "unanswered probes before the connection is declared dead"
         );
     }
 

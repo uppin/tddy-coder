@@ -1,3 +1,4 @@
+use crate::session_list_feed::feed_lock;
 use crate::session_list_feed::BroadcastItem;
 use crate::session_list_feed::FeedState;
 use crate::session_list_feed::SessionListFeed;
@@ -57,15 +58,49 @@ fn send_all(feed: &SessionListFeed, events: Vec<BroadcastItem>) {
 }
 
 async fn list_own(feed: &Arc<SessionListFeed>) {
-    if let Ok(new) = feed.own.list_own().await {
-        let mut state = feed.state.lock().unwrap();
-        let events = diff_events(&state.own, &new, false);
-        state.own = new;
-        // Broadcast while holding the lock so a snapshot cannot
-        // interleave between the state update and its events.
-        send_all(feed, events);
+    match feed.own.list_own().await {
+        Ok(new) => {
+            feed.own_listing_failures
+                .store(0, std::sync::atomic::Ordering::Release);
+            feed.clear_broken();
+            let mut state = feed_lock(&feed.state);
+            let events = diff_events(&state.own, &new, false);
+            state.own = new;
+            // Broadcast while holding the lock so a snapshot cannot
+            // interleave between the state update and its events. The listing's
+            // generation is bumped under the same lock, so a watcher woken by it
+            // snapshots the state this listing just wrote.
+            send_all(feed, events);
+            // Bind the generation before sending: a `borrow()` held across the
+            // `send_replace` would hold the watch's read lock against its own write lock.
+            let listed = *feed.listing_generation.borrow();
+            feed.listing_generation.send_replace(listed + 1);
+        }
+        Err(status) => {
+            log::warn!(
+                target: "tddy_agent_launch::session_list_feed",
+                "WatchSessions: listing this host's sessions failed: {status}"
+            );
+            let failures = feed
+                .own_listing_failures
+                .fetch_add(1, std::sync::atomic::Ordering::AcqRel)
+                + 1;
+            // One failed listing may be a passing hiccup — the next fallback retries it,
+            // and the watchers' list only lags. A second consecutive failure means the
+            // feed can no longer vouch for the list it pushed: the watchers are told,
+            // instead of being left on a quiet stream showing a stale list.
+            if failures >= CONSECUTIVE_FAILURES_THAT_BREAK_THE_WATCHERS {
+                feed.break_watchers(&format!(
+                    "the WatchSessions feed cannot list this host's sessions: {status}"
+                ));
+            }
+        }
     }
 }
+
+/// Failed listings of this host in a row that break the feed's watchers: one may pass; a
+/// second says the feed cannot list.
+const CONSECUTIVE_FAILURES_THAT_BREAK_THE_WATCHERS: usize = 2;
 
 fn peer_entries(state: &FeedState, peer: &str) -> Vec<SessionEntry> {
     state
@@ -88,7 +123,7 @@ fn set_peer_entries(state: &mut FeedState, peer: &str, entries: Vec<SessionEntry
 async fn list_peer(feed: &Arc<SessionListFeed>, peer: &str) -> PeerOutcome {
     match feed.peers.list_peer(peer).await {
         Ok(new) => {
-            let mut state = feed.state.lock().unwrap();
+            let mut state = feed_lock(&feed.state);
             let old = peer_entries(&state, peer);
             let changed = old != new;
             let mut events = diff_events(&old, &new, true);
@@ -112,7 +147,7 @@ async fn list_peer(feed: &Arc<SessionListFeed>, peer: &str) -> PeerOutcome {
             PeerOutcome::Answered { changed }
         }
         Err(reason) => {
-            let mut state = feed.state.lock().unwrap();
+            let mut state = feed_lock(&feed.state);
             let already = state
                 .unreachable
                 .iter()
@@ -160,10 +195,10 @@ pub(crate) async fn listing_task(feed: Arc<SessionListFeed>) {
                 },
             );
         }
-        feed.state.lock().unwrap().peers_initialized = true;
+        feed_lock(&feed.state).peers_initialized = true;
     }
     {
-        let mut state = feed.state.lock().unwrap();
+        let mut state = feed_lock(&feed.state);
         state.initialized = true;
     }
     feed.ready_notify.notify_waiters();
@@ -226,8 +261,8 @@ pub(crate) async fn listing_task(feed: Arc<SessionListFeed>) {
                 }
                 entry.next_due = now + entry.interval;
             }
-            if !feed.state.lock().unwrap().peers_initialized {
-                feed.state.lock().unwrap().peers_initialized = true;
+            if !feed_lock(&feed.state).peers_initialized {
+                feed_lock(&feed.state).peers_initialized = true;
                 feed.ready_notify.notify_waiters();
             }
         }

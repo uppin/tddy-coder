@@ -12890,6 +12890,7 @@ dependencies = [
  "serde_json",
  "serde_yaml",
  "serial_test",
+ "socket2 0.6.4",
  "tddy-acp",
  "tddy-actions",
  "tddy-bsp",
