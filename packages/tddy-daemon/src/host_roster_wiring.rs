@@ -4,7 +4,9 @@
 //! One function, [`wire_host_roster`], called from `open_served` after the Coder wiring: it
 //! builds the directory, lifecycle, shell and disk adapters over the in-scope handles and returns
 //! the service with [`RosterPort`] installed, beside the roster itself for the task tools'
-//! `RosterHostIds`. An unwired capability returns its real error — a
+//! `RosterHostIds`. It also starts the [`HostActivityPublisher`], which turns the roster's updates
+//! and lifecycle-task endings into `host` activities on the session-notification bus for each
+//! roster's owner. An unwired capability returns its real error — a
 //! host that resolves to no shell says so, a disk that cannot be measured says so — never a
 //! placeholder value.
 
@@ -15,10 +17,11 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use async_trait::async_trait;
 use prost::Message as _;
 use tddy_daemon_rpc::exec_tool::task_tools::RosterHostIds;
+use tddy_host_roster::activity::HostActivityPublisher;
 use tddy_host_roster::{
-    DaemonDiskSource, HostDescription, HostDisk, HostRoster, HostRosterDeps, HostRosterStore,
-    RosterClock, RosterError, RosterHostKind, RosterPoller, RosterPort, SessionDirRosterSource,
-    ShellForHost,
+    ConfiguredSessionOwners, DaemonDiskSource, HostDescription, HostDisk, HostRoster,
+    HostRosterDeps, HostRosterStore, OsUsersOf, RosterClock, RosterError, RosterHostKind,
+    RosterPoller, RosterPort, SessionDirRosterSource, ShellForHost,
 };
 use tddy_host_service::coder_derived_hosts::{CoderAccountSource, CoderDerivedHosts};
 use tddy_host_service::coder_lifecycle::CoderLifecycleKind;
@@ -309,6 +312,9 @@ pub struct HostRosterWiring {
     pub host_registry: Arc<dyn tddy_host_service::host_registry::HostRegistry>,
     pub task_registry: tddy_task::TaskRegistry,
     pub vm_manager: Arc<tddy_vm::VmManager>,
+    /// The bus the roster's `host` activities are published on, for each roster's owner.
+    pub session_notification_bus:
+        Arc<tddy_session_activity::session_notifications::SessionNotificationBus>,
 }
 
 // One `CoderAccounts` behind the one credential source, so the account reads and the
@@ -434,6 +440,18 @@ fn build_roster_daemon_disk(
     })
 }
 
+// The OS users whose sessions this daemon holds, read live at every lookup so an enrolment made
+// while the daemon runs is answered too — the snapshot is taken per lookup, not once at wiring.
+fn os_users_of(users: tddy_daemon_kernel::config::LiveUsers) -> OsUsersOf {
+    Arc::new(move || {
+        users
+            .snapshot()
+            .into_iter()
+            .map(|mapping| mapping.os_user)
+            .collect()
+    })
+}
+
 /// The host ids on a session's roster, over the daemon's [`HostRoster`]: what the task tools'
 /// scope reads through `RosterHostIds`.
 ///
@@ -500,7 +518,8 @@ pub struct WiredHostRoster {
 }
 
 /// Install the host roster on `host_service`: the roster over the daemon's sessions dir, watched
-/// by a poller ticking every five seconds, served through [`RosterPort`].
+/// by a poller ticking every five seconds, served through [`RosterPort`], with the
+/// [`HostActivityPublisher`] publishing its changes and lifecycle-task endings on the bus.
 #[must_use]
 pub fn wire_host_roster(
     host_service: tddy_host_service::HostServiceImpl,
@@ -517,6 +536,7 @@ pub fn wire_host_roster(
         host_registry,
         task_registry,
         vm_manager,
+        session_notification_bus,
     } = wiring;
     let config = &config;
     let tddy_data_dir = tddy_data_dir.as_path();
@@ -535,18 +555,32 @@ pub fn wire_host_roster(
     let shells = build_roster_shells(credential_vaults, user_resolver);
     let daemons = build_roster_daemon_disk(config, &local_id, tddy_data_dir, common_room_slot);
     let roster = Arc::new(HostRoster::new(HostRosterDeps {
-        sessions_base_of: sessions_base_resolver,
+        sessions_base_of: sessions_base_resolver.clone(),
         store: HostRosterStore::new(Arc::new(tddy_fs::DiskFs)),
         sessions: Arc::new(SessionDirRosterSource::new(local_id.clone())),
         directory,
         lifecycles,
-        tasks: task_registry,
+        tasks: task_registry.clone(),
         disk: Arc::new(tddy_host_roster::RemoteShellDiskProbe::new(shells, daemons)),
         clock: Arc::new(SystemRosterClock),
         local_daemon_instance_id: local_id.clone(),
     }));
     let poller = Arc::new(RosterPoller::new(Arc::clone(&roster)));
     poller.clone().spawn(Duration::from_secs(5));
+    // The publisher rides the same runtime context the poller's tick does: it subscribes to the
+    // roster's updates and to the lifecycle-task endings, and publishes each as a `host` activity
+    // on the bus, addressed to the roster's owner — the first configured OS user whose sessions
+    // dir holds the session, resolved live from the users map and the sessions bases.
+    HostActivityPublisher::new(
+        Arc::clone(&roster),
+        task_registry,
+        session_notification_bus,
+        Arc::new(ConfiguredSessionOwners::new(
+            os_users_of(config.users.clone()),
+            sessions_base_resolver,
+        )),
+    )
+    .spawn();
     // The roster directory above lists this daemon's VMs, and the lifecycles resolve them — so
     // the service must also serve them as derived hosts, not only the SSH and Coder sources it
     // always builds.

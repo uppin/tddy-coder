@@ -135,6 +135,7 @@ impl BuildContext {
                     host_registry: Arc::clone(host_registry),
                     task_registry: self.registries.shared_cli_manager.task_registry(),
                     vm_manager: Arc::clone(&vm_manager),
+                    session_notification_bus: Arc::clone(&shared.session_notification_bus),
                 },
             );
             (Arc::new(wired.host_service), wired.roster)

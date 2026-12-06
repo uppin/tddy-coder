@@ -325,6 +325,17 @@ impl HostRoster {
         Ok(current)
     }
 
+    /// The host `host_id` of session `session_id`'s last view, as the activity publisher
+    /// describes a lifecycle task's ending for it.
+    pub(crate) fn last_view_of(&self, session_id: &str, host_id: &str) -> Option<RosterHostView> {
+        self.last_views
+            .lock()
+            .expect("last views are only held briefly")
+            .get(session_id)
+            .and_then(|views| views.iter().find(|view| view.entry.host_id == host_id))
+            .cloned()
+    }
+
     /// Every roster change from now on.
     pub fn subscribe(&self) -> broadcast::Receiver<RosterUpdate> {
         self.updates.subscribe()

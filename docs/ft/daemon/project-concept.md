@@ -548,7 +548,7 @@ than a refused RPC (see [Automations](automations.md)).
 | `RefreshHome` | — | the same answer after fetching and fast-forwarding the caller's home worktree to the trunk tip. A home with commits of its own is refused, the error naming where it stands, and left untouched. Orchestrator roles only |
 | `WaitProjectNotifications` | `cursor?`, `timeout_ms?` (at most 20000, the default), `started_by_me?`, `daemon_instance_id?` | `{items, next_cursor, has_more, timed_out, lost?}`: returns at once when the project's notification log holds records after `cursor`, otherwise holds until one arrives or `timeout_ms` passes. Without a cursor it waits for the next new record. See [Waiting for notifications](#waiting-for-notifications) |
 | `ReadProjectNotifications` | `cursor?`, `limit?` (50 by default, at most 200), `started_by_me?`, `daemon_instance_id?` | `{items, next_cursor, has_more, clamped_to?, lost?}`: up to `limit` records after `cursor`, oldest first, without waiting; without a cursor, the newest page. See [Waiting for notifications](#waiting-for-notifications) |
-| `CreateSessionWatch` | `session_ids?`, `started_by_me?`, `kinds?`, `activity?`, `ttl_seconds` (required, 1 to 86400), `wake_when_idle?` (default `false`) | `{watch_id, session_ids, started_by_me, kinds, activity?, wake_when_idle, created_at_unix_ms, expires_at_unix_ms}`: a watch over the sessions it names, or every session the caller started, for the kinds named (every kind when none: `question`, `permission`, `turn_finished`, `waiting_for_input`, `agent_notification`, `ended`, `message`, `trunk_commit`, `work_queue`, `github_pr`, `activity`, `codebase_connection`, `became_idle`, `became_active`). A cross-host session whose host cannot be followed does not fail the watch: the refusal is recorded as the session's own `codebase_connection` record, and the follow is retried on each renew. The kind `message` alone with no session selected is the caller's inbox watch — the one watch a session that is not an orchestrator may hold. `activity` narrows kind `activity` (`tool_names`, `statuses`, `text` — a regular expression matched per line over a call's input and output, `paths` — path prefixes); every field given narrows further, an omitted one matches everything, and a `text` that is no regular expression refuses the watch. See [Watching sessions](#watching-sessions) |
+| `CreateSessionWatch` | `session_ids?`, `started_by_me?`, `kinds?`, `activity?`, `ttl_seconds` (required, 1 to 86400), `wake_when_idle?` (default `false`) | `{watch_id, session_ids, started_by_me, kinds, activity?, wake_when_idle, created_at_unix_ms, expires_at_unix_ms}`: a watch over the sessions it names, or every session the caller started, for the kinds named (every kind when none: `question`, `permission`, `turn_finished`, `waiting_for_input`, `agent_notification`, `ended`, `message`, `trunk_commit`, `work_queue`, `github_pr`, `activity`, `codebase_connection`, `host`, `became_idle`, `became_active`). A cross-host session whose host cannot be followed does not fail the watch: the refusal is recorded as the session's own `codebase_connection` record, and the follow is retried on each renew. The kind `message` alone with no session selected is the caller's inbox watch — the one watch a session that is not an orchestrator may hold. `activity` narrows kind `activity` (`tool_names`, `statuses`, `text` — a regular expression matched per line over a call's input and output, `paths` — path prefixes); every field given narrows further, an omitted one matches everything, and a `text` that is no regular expression refuses the watch. See [Watching sessions](#watching-sessions) |
 | `ListSessionWatches` | — | `{watches}`: the caller's live watches, each with its filter, expiry and how many matched events wait (`waiting`) |
 | `RenewSessionWatch` | `watch_id`, `ttl_seconds` (required, 1 to 86400), `wake_when_idle?` | the watch, expiring `ttl_seconds` from now; `wake_when_idle` turns its idle wake on or off, kept when omitted |
 | `CancelSessionWatch` | `watch_id` | `{watch_id, cancelled: true}`: the watch ends; nothing more is delivered for it |
@@ -1081,7 +1081,7 @@ interrupts it unless it opts into the idle wake.
 
 - **Creation.** `CreateSessionWatch` names sessions by `session_ids`, or every session the caller
   started with `started_by_me`, or both — at least one of the two, except the **inbox watch**,
-  which selects no session and is the caller's own (below). `kinds` names which of the fourteen kinds
+  which selects no session and is the caller's own (below). `kinds` names which of the fifteen kinds
   match (all of them when none is named): a `question` or `permission` prompt, a `turn_finished`
   (`Done`), a `waiting_for_input` (`WaitingForInput` with no question — an activity-status record
   carrying a question matches nothing, since its `pending_question` record already announced that
@@ -1097,7 +1097,11 @@ interrupts it unless it opts into the idle wake.
   watch, and again on one wait, intersected with the watch's) narrows the events by `tool_names`,
   `statuses` (`completed`, `error`), `text` (a regular expression matched, per line, over the input
   and the output — `^REPORT:` catches a child that reports on stdout) and `paths` (path prefixes of
-  what the call changed). `ttl_seconds` is
+  what the call changed). A `host` event is one line about a host on the watched session's hosts
+  roster: its scheduled shutdown set (or moved earlier), extended or cancelled, the host added to
+  the roster by hand, started, stopped, unreachable or reachable again, or one of its start/stop
+  tasks ending — the roster owner's own activity, so the owner's self-watch hears it and an idle
+  wake reaches it. `ttl_seconds` is
   required, from 1 to 86400 (24 hours); `RenewSessionWatch` restarts it for one of the caller's
   watches. `wake_when_idle` (default `false`) opts the watch into the idle wake (below);
   `RenewSessionWatch` turns it on or off, and keeps it when the call names none. Every watch answer

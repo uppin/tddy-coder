@@ -1,0 +1,36 @@
+# oversized-file: `packages/tddy-daemon/src/host_roster_wiring.rs`
+
+**Location:** `packages/tddy-daemon/src/host_roster_wiring.rs`
+**Category:** oversized-file
+**Detected:** 2026-12-06 by `/pr-wrap` step 3.5 file-length gate
+**Metrics:** 597 production lines (563 at the merge-base) — measured `awk '/#[cfg(.*test/{exit}{n++}END{print n}'` over the whole PR range `origin/feature/host-roster/coder-schedule...HEAD`
+**Restructure:** required — split the adapter constructions (`roster_lifecycles`, `build_roster_directory`, `build_roster_shells`, `build_roster_daemon_disk`, `resolve_coder_credential_source`) from the `wire_host_roster` composition and the `RosterHostIdsOverRoster` port adapter, `/code-restructuring` territory
+**Status:** Open
+
+## Measurement history
+
+| Run | Production lines | Note |
+|---|---|---|
+| 2026-12-06 | 597 (was 563) | #1127 (`#host-roster` 8/10) grew it by 34: the `HostActivityPublisher` wiring, the `session_notification_bus` field and `os_users_of` |
+
+## What the tool found
+
+The file was already over the 500-production-line budget at the merge-base and #1127 grew it
+further while wiring the publisher in.
+
+## Why it matters here
+
+This is the daemon's composition root for the roster: every new port the roster grows lands here as
+another construction helper, and the file grows on every roster feature (n4, n7, n8 all touched it).
+
+## What would close it
+
+A `/code-restructuring` split moving the adapter builders into a sibling module, leaving
+`wire_host_roster` and the wiring struct as the composition root. Deferred **by operator
+instruction** in #1127's wrap ("no code restructuring or large-file split — write a deferral record
+instead"); the next roster node that touches this file should take the split first.
+
+## Verified by hand
+
+2026-12-06 — counted at HEAD (`a39a04572`) and at the merge-base (`53e377307`); the growth is
+exactly the publisher wiring described above.
