@@ -229,6 +229,9 @@ impl BuildContext {
             ));
             hosted.rpc_handlers.attach_host_tools(sources);
         }
+        // The daemon's app debug tools (`#app-debug` n1): one instance shared by the exec-tool
+        // handler, the settings service and the `AppDebugService` entry mounted below.
+        self.build_app_debug(&mount, &hosted);
         start_watch_waker(&shared, &hosted);
         start_automation_runner(&shared, &hosted);
         // The relay runs for the daemon's life, beside the log it reads (n5); its handle is not kept.
@@ -256,6 +259,7 @@ impl BuildContext {
         self.mount_local_socket(&mounted);
         self.mount_session_entries(&mounted);
         self.mount_family_entries(&mounted);
+        self.mount_app_debug_entry();
         self.mount_host_entries(&mounted);
         self.mount_model_entries(&mounted);
         self.mount_remote_entries(&mounted);

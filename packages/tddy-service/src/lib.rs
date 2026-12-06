@@ -351,6 +351,13 @@ pub mod proto {
     pub mod daemon_config {
         include!(concat!(env!("OUT_DIR"), "/daemon_config.rs"));
     }
+    /// `AppDebugService` — the operator's dashboard windows attach here so sessions the operator
+    /// switched on can reach them (`#app-debug`). See
+    /// `docs/ft/coder/1-WIP/PRD-2026-12-06-app-debug-tools.md`.
+    #[allow(unused_imports, unused_variables)]
+    pub mod app_debug {
+        include!(concat!(env!("OUT_DIR"), "/app_debug.rs"));
+    }
     /// `SessionRoomService` — the LiveKit integration's "open this session's room or fail" call,
     /// registered only when that integration is wired. See `docs/ft/daemon/session-room.md`.
     #[allow(unused_imports, unused_variables)]

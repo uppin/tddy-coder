@@ -11,6 +11,19 @@ pub(super) fn compile_descriptors_1() -> Result<(), Box<dyn std::error::Error>> 
         }))
         .compile_protos(&["proto/daemon_config.proto"], &["proto"])?;
 
+    // App debug tools (`#app-debug`): window attach, session grants, the audit listing (async trait
+    // + RpcService server). Served over the daemon's `/rpc` and the desktop's IPC route only — the
+    // service refuses every other transport itself — so no tonic pass.
+    prost_build::Config::new()
+        .out_dir(std::env::var("OUT_DIR")?)
+        .service_generator(Box::new(tddy_codegen::TddyServiceGenerator {
+            generate_rpc_server: true,
+            generate_tonic_adapter: false,
+            rpc_crate_path: "tddy_rpc".to_string(),
+            ..Default::default()
+        }))
+        .compile_protos(&["proto/app_debug.proto"], &["proto"])?;
+
     // `SessionRoomService` — the LiveKit integration's "open this session's room or fail" call
     // (async trait + RpcService server). Served over the daemon's `/rpc` and IPC routes; no tonic
     // pass, since nothing reaches it over gRPC.
@@ -82,6 +95,7 @@ pub(super) fn compile_descriptors_2() -> Result<(), Box<dyn std::error::Error>> 
                 "proto/screen_sharing_input.proto",
                 "proto/sandbox.proto",
                 "proto/daemon_config.proto",
+                "proto/app_debug.proto",
                 "proto/session_room.proto",
                 "proto/grpc/reflection/v1/reflection.proto",
             ],

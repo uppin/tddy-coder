@@ -53,6 +53,7 @@ use tddy_session_lifecycle::connection_service::PeerRoutedActivity;
 use tddy_session_lifecycle::terminal_session_adapter::DaemonTerminalSessionStore;
 use tddy_session_lifecycle::user_sessions_path::sessions_base_for_user;
 use tddy_terminal_rpc::TerminalControl;
+use tddy_tool_engine::app_debug_tools::{app_debug_tool_defs, is_app_debug_tool};
 use tddy_tool_engine::automation_tools::{execute_automation_tool, is_automation_tool};
 use tddy_tool_engine::base_freshness_tools::is_base_freshness_tool;
 use tddy_tool_engine::catalog::ToolDef;
@@ -136,6 +137,12 @@ impl ExecToolRpcHandler {
         sessions_base: &Path,
         worktree_root: &Path,
     ) -> Result<ExecuteToolResponse, Status> {
+        // The app debug tools are served through the daemon's own gate (`#app-debug` n1); the
+        // unary dispatch has already refused a call addressed at a peer, so this arm answers the
+        // calls addressed here.
+        if is_app_debug_tool(&req.tool_name) {
+            return self.run_app_debug_tool(req).await;
+        }
         if is_stack_git_tool(&req.tool_name) {
             return self.run_stack_git_tool(req, sessions_base).await;
         }
@@ -291,7 +298,7 @@ impl ExecToolRpcHandler {
     /// The exec tools a `ListExecTools` caller is answered, once `session_token` is verified to map
     /// to an OS user: the set `session_id`'s agent is offered, or the daemon-wide catalog when the
     /// caller names no session.
-    pub(super) fn offered_catalog(
+    pub(super) async fn offered_catalog(
         &self,
         session_token: &str,
         session_id: &str,
@@ -300,7 +307,16 @@ impl ExecToolRpcHandler {
         if session_id.trim().is_empty() {
             return Ok(tddy_tool_engine::tool_catalog());
         }
-        self.session_tool_catalog(&os_user, session_id)
+        let mut catalogue = self.session_tool_catalog(&os_user, session_id)?;
+        // The app debug tools join the offered set past the daemon's own gate, beside the work
+        // and group-session widening the session's catalog was built with — and only when the
+        // composition root attached the tools at all (`#app-debug` n1).
+        if let Some(tools) = self.project_home_host.app_debug.get() {
+            if tools.gate().offers(session_token, session_id).await {
+                catalogue.extend(app_debug_tool_defs());
+            }
+        }
+        Ok(catalogue)
     }
 
     /// The exec tools `session_id`'s agent is offered. The role is read from the session's own record:

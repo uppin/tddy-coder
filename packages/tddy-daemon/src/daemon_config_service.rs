@@ -12,15 +12,15 @@ use tokio::sync::Mutex;
 
 use tddy_rpc::{Request, Response, Status};
 use tddy_service::proto::daemon_config::{
-    ClientAllowedAgent, DaemonConfigService as DaemonConfigServiceTrait, GetClientConfigRequest,
-    GetClientConfigResponse, GetConfigRequest, GetConfigResponse, GetIntegrationStatusRequest,
-    GetIntegrationStatusResponse, IntegrationState as WireIntegrationState,
-    IntegrationStatus as WireIntegrationStatus, SandboxedCodebaseSupport, UpdateConfigRequest,
-    UpdateConfigResponse,
+    AppDebugToolsStatus, ClientAllowedAgent, DaemonConfigService as DaemonConfigServiceTrait,
+    EligibleProject, GetClientConfigRequest, GetClientConfigResponse, GetConfigRequest,
+    GetConfigResponse, GetIntegrationStatusRequest, GetIntegrationStatusResponse,
+    IntegrationState as WireIntegrationState, IntegrationStatus as WireIntegrationStatus,
+    SandboxedCodebaseSupport, UpdateConfigRequest, UpdateConfigResponse,
 };
 
 use crate::config::DaemonConfig;
-use crate::daemon_settings::{apply_update, redacted_settings};
+use crate::daemon_settings::{apply_update, redacted_settings, the_requested_app_debug_tools};
 
 /// Applies a new LiveKit configuration to the running common-room connection.
 ///
@@ -44,6 +44,10 @@ pub struct DaemonConfigServiceImpl {
     /// The board the daemon's integrations report their live state on; `None` until the
     /// composition root installs it with [`Self::with_integration_status`].
     integration_status: Option<Arc<tddy_daemon_extensions::IntegrationStatusBoard>>,
+    /// The daemon's app debug tools (`#app-debug` n1); `None` until the composition root
+    /// attaches them with [`Self::with_app_debug`]. Without them the section is neither
+    /// reported as a status nor accepted, and a daemon with no way to authenticate mounts none.
+    app_debug: Option<Arc<tddy_app_debug::AppDebug>>,
 }
 
 impl DaemonConfigServiceImpl {
@@ -59,6 +63,7 @@ impl DaemonConfigServiceImpl {
             common_room,
             authenticate,
             integration_status: None,
+            app_debug: None,
         }
     }
 
@@ -69,6 +74,16 @@ impl DaemonConfigServiceImpl {
         board: Arc<tddy_daemon_extensions::IntegrationStatusBoard>,
     ) -> Self {
         self.integration_status = Some(board);
+        self
+    }
+
+    /// Serve the `app_debug_tools:` section through `tools` (builder, `#app-debug` n1): `GetConfig`
+    /// reports its eligibility and effective state, and an `UpdateConfig` carrying the section is
+    /// validated and adopted by `tools` — refused from an agent principal, and refused turning the
+    /// tools on while no project matches. Without it the section is neither reported nor accepted.
+    #[must_use]
+    pub fn with_app_debug(mut self, tools: Arc<tddy_app_debug::AppDebug>) -> Self {
+        self.app_debug = Some(tools);
         self
     }
 
@@ -93,6 +108,36 @@ impl DaemonConfigServiceImpl {
                 "this daemon was started without a config file, so there is nowhere to persist an update",
             )
         })
+    }
+
+    /// The app debug tools the composition root attached, or a refusal naming the missing
+    /// wiring: a section update answered with no tools to validate it against would be accepted
+    /// unvalidated, unaudited and unread back.
+    fn attached_app_debug(&self) -> Result<&Arc<tddy_app_debug::AppDebug>, Status> {
+        self.app_debug.as_ref().ok_or_else(|| {
+            Status::failed_precondition(
+                "this daemon's app debug tools were never attached to its settings service, so \
+                 the app_debug_tools section can be neither validated nor adopted",
+            )
+        })
+    }
+}
+
+/// The section's standing, as the attached tools report it (`#app-debug` n1).
+fn the_app_debug_status(tools: &tddy_app_debug::AppDebug) -> AppDebugToolsStatus {
+    let status = tools.status();
+    AppDebugToolsStatus {
+        eligible: status.eligible,
+        effective: status.effective,
+        eligible_projects: status
+            .eligible_projects
+            .into_iter()
+            .map(|project| EligibleProject {
+                project_id: project.project_id,
+                name: project.name,
+                git_url: project.git_url,
+            })
+            .collect(),
     }
 }
 
@@ -174,6 +219,12 @@ impl DaemonConfigServiceTrait for DaemonConfigServiceImpl {
                 .as_ref()
                 .map(|path| path.to_string_lossy().to_string())
                 .unwrap_or_default(),
+            // What the stored section means right now, as the attached tools report it —
+            // eligibility, effective state and the projects that make them (`#app-debug` n1).
+            app_debug_tools: self
+                .app_debug
+                .as_ref()
+                .map(|tools| the_app_debug_status(tools)),
         }))
     }
 
@@ -192,7 +243,27 @@ impl DaemonConfigServiceTrait for DaemonConfigServiceImpl {
         // the configuration they read would leave the file and the running daemon disagreeing.
         let mut config = self.config.lock().await;
         // Validated before the file is touched, so a refused update leaves it untouched.
-        let update = apply_update(&config, &settings)?;
+        let mut update = apply_update(&config, &settings)?;
+        // The section is validated, audited and adopted by the tools themselves: a change from an
+        // agent principal is refused, and so is turning the tools on while no project matches —
+        // every refusal before the file is touched (`#app-debug` n1).
+        if let Some(section) = settings.app_debug_tools {
+            let tools = self.attached_app_debug()?;
+            let caller = tools
+                .callers()
+                .resolve(&request.session_token)
+                .await
+                .ok_or_else(|| {
+                    Status::unauthenticated(
+                        "the session token does not resolve to a caller on this daemon",
+                    )
+                })?;
+            let persisted = tools
+                .apply_settings(&caller, the_requested_app_debug_tools(&section))
+                .await
+                .map_err(Status::from)?;
+            update.config.app_debug_tools = Some(persisted);
+        }
         // Only this file is written. It never carries a `users:` key (the mapping is never
         // serialised into it), and `UpdateConfig` writes no `users.yaml`: its wire message
         // carries no mapping, so first-login enrolment is that file's one writer. Serialised

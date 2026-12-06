@@ -203,3 +203,42 @@ pub struct ProjectHomeConfig {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub idle_stop_secs: Option<u64>,
 }
+
+/// The canonical tddy-coder remotes, normalised: what `app_debug_tools.project_urls` holds when the
+/// YAML has no `app_debug_tools:` section (`#app-debug`).
+pub const CANONICAL_TDDY_CODER_REMOTES: [&str; 2] = [
+    "github.com/uppin/tddy-coder",
+    "github.com/wix-private/tddy-coder",
+];
+
+/// `app_debug_tools:` — the app debug tools' master switch and the git URLs that make one of this
+/// daemon's projects a tddy-coder project (`#app-debug` n1). Feature doc:
+/// `docs/ft/coder/1-WIP/PRD-2026-12-06-app-debug-tools.md`.
+///
+/// `enabled` is the *stored* switch: the tools are effectively on only while a local project also
+/// matches `project_urls`. The list is kept when `enabled` goes false.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct AppDebugToolsConfig {
+    #[serde(default)]
+    pub enabled: bool,
+    #[serde(default = "canonical_tddy_coder_remotes")]
+    pub project_urls: Vec<String>,
+}
+
+fn canonical_tddy_coder_remotes() -> Vec<String> {
+    CANONICAL_TDDY_CODER_REMOTES
+        .iter()
+        .map(|url| (*url).to_string())
+        .collect()
+}
+
+impl Default for AppDebugToolsConfig {
+    /// Off, with the canonical remotes as the list.
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            project_urls: canonical_tddy_coder_remotes(),
+        }
+    }
+}
