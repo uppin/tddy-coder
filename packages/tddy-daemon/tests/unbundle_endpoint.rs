@@ -80,7 +80,7 @@ fn the_self_handle_that_only_the_god_object_needed_is_gone() {
 /// set exact.
 #[test]
 fn every_module_left_in_the_daemon_is_one_of_the_endpoint_set() {
-    const ENDPOINT: [&str; 41] = [
+    const ENDPOINT: [&str; 42] = [
         "main.rs",
         "lib.rs",
         "server.rs",
@@ -90,6 +90,11 @@ fn every_module_left_in_the_daemon_is_one_of_the_endpoint_set() {
         "daemon_settings.rs",
         "daemon_config_service.rs",
         "local_socket_server.rs",
+        // `#bounds` 13/13's counting layer over the local socket's tonic server: no RPC method,
+        // no session state, mounted only by `local_socket_server::serve_connection_uds` — it
+        // records the calls the socket answers on the daemon's registry and answers nothing
+        // itself.
+        "metrics_grpc.rs",
         "user_sessions_path.rs",
         "tddy_user_config.rs",
         "relay_idle.rs",
