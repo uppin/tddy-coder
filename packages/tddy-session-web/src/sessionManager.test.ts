@@ -239,12 +239,12 @@ describe("SessionManager following WatchSessions", () => {
     });
     stream.push(aSnapshot([]));
 
-    // When
+    // When — a repair is asked for: under a watch that is a re-open, never a pull
     await manager.refresh();
     await settle();
 
-    // Then
-    expect({ opened: stream.opened, pulls }).toEqual({ opened: 1, pulls: 0 });
+    // Then — the stream was reconciled by being opened again, and no pull was made
+    expect({ opened: stream.opened, pulls }).toEqual({ opened: 2, pulls: 0 });
   });
 
   it("shows why a failed watch stopped, opens it again and clears the error on the next event", async () => {
@@ -267,6 +267,88 @@ describe("SessionManager following WatchSessions", () => {
       errorAfter: manager.loadError,
       sessions: manager.sessions.map((s) => s.sessionId),
     }).toEqual({ errorWhileDown: true, opened: 2, errorAfter: null, sessions: ["s-1"] });
+  });
+
+  it("reconciles by reopening its watch when a repair is asked for while the stream has gone quiet", async () => {
+    // Given — a watch whose snapshot arrived and whose feed has since gone quiet (no error, no
+    // end: frames stopped arriving, the shape a dropped data channel leaves)
+    const { manager, stream } = aWatchingManager();
+    stream.push(aSnapshot([aSession({ sessionId: "s-1", daemonInstanceId: SELECTED })]));
+    await settle();
+
+    // When — a repair is asked for, the signal `requestSessionsRefresh` (a created, closed,
+    // terminated or bulk-deleted session) fires
+    await manager.refresh();
+
+    // Then — the watch is opened again, and its next snapshot is the list
+    expect(stream.opened).toBe(2);
+    stream.push(aSnapshot([aSession({ sessionId: "s-2", daemonInstanceId: SELECTED })]));
+    await settle();
+    expect(manager.sessions.map((s) => s.sessionId)).toEqual(["s-2"]);
+  });
+
+  it("asks no repair while the tab is hidden, and reconciles when it is shown again", async () => {
+    // Given — a watch whose feed has gone quiet, over a hidden tab
+    const { manager, stream } = aWatchingManager();
+    stream.push(aSnapshot([aSession({ sessionId: "s-1", daemonInstanceId: SELECTED })]));
+    await settle();
+    manager.setVisible(false);
+    await settle();
+
+    // When — a repair is asked for while nobody is looking, and the tab is then shown
+    await manager.refresh();
+    const whileHidden = stream.opened;
+    manager.setVisible(true);
+    await settle();
+
+    // Then — the hidden ask did nothing; showing the tab opened the fresh watch
+    expect({ whileHidden, afterShown: stream.opened }).toEqual({ whileHidden: 1, afterShown: 2 });
+  });
+
+  it("asks no repair of a host that does not serve WatchSessions — its upgrade notice stands", async () => {
+    // Given a selected host too old to serve WatchSessions
+    const manager = new SessionManager(FAST_RECONNECT);
+    manager.setSelectedInstanceId(SELECTED);
+    manager.setFetcher(async () => []);
+    let opens = 0;
+    manager.setWatcher((): AsyncIterable<SessionListEvent> => {
+      opens += 1;
+      return {
+        async *[Symbol.asyncIterator]() {
+          throw new ConnectError("WatchSessions is not served by this host", Code.Unimplemented);
+        },
+      };
+    });
+    await settle();
+
+    // When — a repair is asked for
+    await manager.refresh();
+
+    // Then — the upgrade notice stands and no stream is reopened against it
+    expect({ opens, namesUpgrade: /upgrade/i.test(manager.loadError ?? "") }).toEqual({
+      opens: 1,
+      namesUpgrade: true,
+    });
+  });
+
+  it("closes its stream when stopped, and starting again opens a fresh one", async () => {
+    // Given
+    const { manager, stream } = aWatchingManager();
+    stream.push(aSnapshot([]));
+    await settle();
+
+    // When — the manager is stopped (its screen unmounted) and started again (it remounted)
+    manager.stop();
+    await settle();
+    const whileStopped = { opened: stream.opened, closed: stream.closed };
+    manager.start();
+    await settle();
+
+    // Then — stopping closed the stream; starting opened a fresh one
+    expect({ whileStopped, afterStart: stream.opened }).toEqual({
+      whileStopped: { opened: 1, closed: 1 },
+      afterStart: 2,
+    });
   });
 
   it("closes its watch while the tab is hidden and opens a fresh one when shown again", async () => {

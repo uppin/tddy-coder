@@ -364,13 +364,15 @@ sessions it started). Components: `SessionDrawerSeparator`
 The drawer shows the sessions of **every connected host**, each labelled with its host. The list is
 the **union** of two sources:
 
-- **Every connected host's sessions** — from the selected host's `ListSessions` with
-  `include_peers`: its own rows (active *and* inactive/history), then every other eligible daemon's
-  own rows, each naming its host in `daemon_instance_id`. The selected host asks its peers at once
-  with `include_peers: false` (one hop), keeps only the rows a peer reports for itself, and waits at
-  most 3 s in all — the drawer polls every 2 s; a peer that has not answered by then is named in
-  `unreachable_hosts` for that poll (on the wire; the drawer does not show it yet). A poll that
-  answers after a newer one is dropped rather than reverting the list.
+- **Every connected host's sessions** — the drawer follows the selected host's `WatchSessions`
+  stream: its first event is a snapshot of every session `ListSessions` would return (with
+  `include_peers`, peers' too), then one event per session that appears, changes or goes, and an
+  `unreachable` event naming a peer that did not answer (on the wire; the drawer does not show it
+  yet). The daemon feeds the stream from one shared listing per OS user: this host is re-listed on
+  a nudge (a session notification, a sessions-directory change) or at least every 30 s, and each
+  peer on its own pacing — 15 s, stretching to 60 s while its answer does not change. The drawer
+  keeps the last good list beside any stream error, and reconnects with backoff (1 s doubling to
+  30 s, reset on the first event).
 - **Live cross-host sessions** — every session with a coder participant in the common room, across
   all hosts. A session both listed and live is one row: the listed one, deduplicated by session id.
 
@@ -415,8 +417,14 @@ newest-first. `useSessionManager` binds the RPC client, common-room participants
 into it and exposes the reactive list via `useSyncExternalStore`.
 
 Refresh is decoupled from React through a **window-bound bridge** (`lib/sessionsRefreshBridge.ts`,
-mirroring `terminalZoomBridge`): any screen calls `requestSessionsRefresh()` and the manager re-pulls
-the selected host's sessions. (Active cross-host rows need no refresh — presence updates them live.)
+mirroring `terminalZoomBridge`): any screen calls `requestSessionsRefresh()` and the manager makes
+the list current. While the drawer follows `WatchSessions`, the stream is the list — no pull runs
+behind it — so a repair reconciles through the stream itself: the watch is closed and opened fresh,
+and its first snapshot is the host's current answer. That is also what a tab shown again gets (a
+hidden tab closes its stream and asks for nothing), and what a host that answered `Unimplemented`
+does not get — its upgrade notice stands instead of re-erroring. Without a watch (a host that does
+not serve one) the manager re-pulls `ListSessions` on the bridge and on a two-second poll. (Active
+cross-host rows need no refresh — presence updates them live.)
 
 **Owning-host badge** — a drawer item whose owning host differs from the selected host renders a
 small muted host-label badge (`DaemonHost.label`, with the `" (this daemon)"` suffix stripped).

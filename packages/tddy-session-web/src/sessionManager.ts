@@ -236,6 +236,11 @@ export class SessionManager {
     this.unsubscribeBridge ??= subscribeSessionsRefresh(() => this.refresh());
     if (!this.watcher) {
       this.refreshIntervalId ??= window.setInterval(() => this.refresh(), REFRESH_INTERVAL_MS);
+    } else if (this.visible && !this.watchBlocked) {
+      // A watcher held across a stop (React keeps the hook's ref across a StrictMode remount)
+      // opens its stream here: `stop` below closed it, and the fresh open's first snapshot is the
+      // reconciliation.
+      this.openWatch();
     }
     return () => this.stop();
   }
@@ -248,6 +253,10 @@ export class SessionManager {
       window.clearInterval(this.refreshIntervalId);
       this.refreshIntervalId = null;
     }
+    // A stopped manager has no subscribers: its screen is gone. Its stream would keep receiving
+    // events into state nobody reads — one more open watch per remount against the daemon's
+    // one-feed-per-user registry — so it is closed here, and `start` opens a fresh one.
+    this.closeWatch();
   }
 
   /**
@@ -259,7 +268,9 @@ export class SessionManager {
   setFetcher(fetcher: SessionFetcher | null, unavailableReason: string | null = null): void {
     this.fetcher = fetcher;
     if (!fetcher) this.setLoadError(unavailableReason);
-    void this.refresh();
+    // A watch open is the list — nothing to pull behind it, and no reason to churn it. The fetcher
+    // primes the list only when there is no watch to reconcile through.
+    if (!this.watcher) void this.refresh();
   }
 
   setActiveParticipants(participants: SessionParticipant[]): void {
@@ -287,11 +298,26 @@ export class SessionManager {
   /**
    * Re-pull the selected host's sessions. No-op until a fetcher is set.
    *
+   * While a watch is open the stream is the list — a pull behind its back would race it — so a
+   * repair is instead the stream's own reconciliation: the watch is closed and opened fresh, and
+   * its first snapshot is the host's current answer. That is what a tab shown again gets, and what
+   * a stream that has gone quiet — frames that stopped arriving, an event lost in transit — would
+   * otherwise never see again: with the watcher set, polling is stopped, and a stream that neither
+   * ends nor errors never reconnects, so the drawer's list would stand still until a reload.
+   * A hidden tab asks no repair (its show reopens); a host that answered `Unimplemented` keeps its
+   * upgrade notice rather than re-erroring against it.
+   *
    * A failed pull keeps the last good list and records why in {@link loadError}; the next pull that
    * succeeds clears it. Resolves once this pull has settled into the store; never rejects.
    */
   refresh(): Promise<void> {
-    if (this.watcher) return Promise.resolve();
+    if (this.watcher) {
+      if (this.visible && !this.watchBlocked) {
+        this.closeWatch();
+        this.openWatch();
+      }
+      return Promise.resolve();
+    }
     const fetcher = this.fetcher;
     if (!fetcher) return Promise.resolve();
     // A pull can outlast the poll interval (the selected host waits on its peers), so pulls
