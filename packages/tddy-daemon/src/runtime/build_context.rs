@@ -57,6 +57,9 @@ pub(super) struct BuildContext {
     /// The daemon's Prometheus metrics — one registry for this runtime, `None` when no `metrics:`
     /// section asked for a listener. Built here so the serving path and the session host share it.
     pub(super) metrics: Option<Arc<tddy_metrics::DaemonMetrics>>,
+    /// The one open-rooms counter this runtime counts every LiveKit room it holds in, shared by
+    /// the common room's surfaces and the session rooms.
+    pub(super) open_rooms: Arc<tddy_daemon_livekit::connection_counters::OpenRooms>,
     /// The metrics store opened once for this runtime (`metrics_store:`): the same `Arc` is
     /// handed to the session host (for the orchestrator metrics tools) at mount time and to
     /// the runtime at `into_runtime`. Opened before the host is built, so it is opened only
@@ -83,10 +86,21 @@ impl BuildContext {
         index_supports: Arc<tddy_daemon_rpc::code_navigation::SupportRegistry>,
         coding_agents: Arc<tddy_agent_launch::spec_launch::HostCodingAgents>,
     ) -> Self {
+        // One metrics registry per runtime (never global), built exactly when the config asks
+        // for the private listener that serves it, or when the metrics store needs one to
+        // record from. `tddy_build_info` carries this binary's version, so a scrape tells
+        // which daemon it came from. Built first so the registries that count share it.
+        let metrics = super::daemon_metrics_for(&config);
+        // The one open-rooms counter this runtime counts every LiveKit room it holds in — the
+        // common room's surfaces and the session rooms share it, so the gauge reads the daemon's
+        // rooms, not one surface's.
+        let open_rooms = tddy_daemon_livekit::connection_counters::OpenRooms::new(metrics.clone());
         let registries = Registries::open(
             &config,
             identity.user_resolver.as_ref(),
             &identity.keys.tddy_data_dir,
+            metrics.clone(),
+            Arc::clone(&open_rooms),
         );
         let plugins = Plugins::open(
             &config,
@@ -116,10 +130,9 @@ impl BuildContext {
             metrics_sampler: None,
         };
         let agent_tool_sockets = agent_tool_sockets_for_host(&options);
-        // One metrics registry per runtime (never global), built exactly when the config asks
-        // for the private listener that serves it. `tddy_build_info` carries this binary's
-        // version, so a scrape tells which daemon it came from.
-        let metrics = super::daemon_metrics_for(&config);
+        if let Some(metrics) = &metrics {
+            agent_tool_sockets.install_metrics(Arc::clone(metrics));
+        }
         Self {
             config,
             options,
@@ -138,6 +151,7 @@ impl BuildContext {
             session_host: None,
             agent_tool_sockets,
             metrics,
+            open_rooms,
             metrics_store: None,
             metrics_store_attempted: false,
             session_host_slot: Arc::new(std::sync::OnceLock::new()),
@@ -186,6 +200,8 @@ impl BuildContext {
                 self.config.clone(),
                 cloned_entries(&self.identity.rpc_entries),
                 self.peer_discovery.take(),
+                self.metrics.clone(),
+                Arc::clone(&self.open_rooms),
             ),
         )));
 
@@ -220,6 +236,16 @@ impl BuildContext {
             std::time::SystemTime::now(),
         ) {
             Ok((store, sampler)) => {
+                // The registry exists whenever the store is enabled (`daemon_metrics_for`
+                // builds it for the store even with no `metrics:` listener), so the sampler
+                // always has the daemon's own counters to record.
+                let metrics = self
+                    .metrics
+                    .clone()
+                    .expect("the metrics registry exists whenever the metrics store is enabled");
+                let sampler = sampler.with_source(Arc::new(
+                    tddy_metrics_store::DaemonMetricsSource::new(metrics),
+                ));
                 let interval =
                     std::time::Duration::from_secs(self.config.metrics_store.sample_interval_secs);
                 self.tasks.metrics_sampler = Some((sampler, interval));

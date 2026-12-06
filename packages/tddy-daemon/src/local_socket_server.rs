@@ -14,6 +14,7 @@
 use std::future::Future;
 use std::os::unix::io::{FromRawFd, RawFd};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use anyhow::Context;
 use tokio_stream::wrappers::UnixListenerStream;
@@ -137,6 +138,7 @@ pub struct LocalSocketServices<Sess, Proj, Dm, Lk, H, W, T, Sa, A, Cat, E, P> {
 pub async fn serve_connection_uds<Sess, Proj, Dm, Lk, H, W, T, Sa, A, Cat, E, P>(
     socket_path: &Path,
     services: LocalSocketServices<Sess, Proj, Dm, Lk, H, W, T, Sa, A, Cat, E, P>,
+    metrics: Option<Arc<tddy_metrics::DaemonMetrics>>,
     shutdown: impl Future<Output = ()> + Send + 'static,
 ) -> anyhow::Result<()>
 where
@@ -213,7 +215,20 @@ where
         }
     };
 
+    let incoming = UnixListenerStream::new(listener);
+    // The counting layer is on when the runtime built a registry and an identity (a no-op) when
+    // it did not — one serving body either way, so the two configurations cannot drift.
+    let counting: tower::util::Either<
+        crate::metrics_grpc::CountGrpcCalls,
+        tower::layer::util::Identity,
+    > = match metrics {
+        Some(metrics) => {
+            tower::util::Either::Left(crate::metrics_grpc::CountGrpcCalls::new(metrics))
+        }
+        None => tower::util::Either::Right(tower::layer::util::Identity::new()),
+    };
     Server::builder()
+        .layer(counting)
         .add_service(SessionServiceServer::new(services.session))
         .add_service(ProjectServiceServer::new(services.project))
         .add_service(DemoVmServiceServer::new(services.demo_vm))
@@ -227,10 +242,9 @@ where
         .add_service(CatalogServiceServer::new(services.catalog))
         .add_service(ExecToolServiceServer::new(services.exec_tools))
         .add_service(WorkQueueServiceServer::new(services.work_queue))
-        .serve_with_incoming_shutdown(UnixListenerStream::new(listener), shutdown)
+        .serve_with_incoming_shutdown(incoming, shutdown)
         .await
-        .context("serve the local-socket services")?;
-    Ok(())
+        .context("serve the local-socket services")
 }
 
 #[cfg(test)]

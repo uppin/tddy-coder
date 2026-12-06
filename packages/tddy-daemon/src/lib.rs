@@ -16,6 +16,7 @@ pub mod index_daemon;
 mod index_daemon_body;
 pub mod livekit_host_ports;
 pub mod local_socket_server;
+pub mod metrics_grpc;
 pub mod provider_model_probe;
 pub mod provider_route_support;
 pub mod runtime;

@@ -20,6 +20,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use log::warn;
 use prost::Message as _;
 use tddy_core::agent_activity::{AgentActivityRecord, STATUS_RUNNING};
+use tddy_metrics::DaemonMetrics;
 
 use crate::session_activity_feed::{activity_frame, ActivityTail};
 use tddy_livekit::{
@@ -1136,6 +1137,13 @@ pub struct SessionRoomRegistry {
     /// both `await`s.
     openings: Mutex<HashMap<String, Arc<tokio::sync::Mutex<()>>>>,
     pub(crate) agents_outbox: std::sync::OnceLock<Arc<crate::room_outbox::RoomOutbox>>,
+    /// The daemon's metrics, when the runtime built a registry — publish failures and the room
+    /// count are counted only then. Installed by the composition root; a registry built without
+    /// it (tests, a daemon with no metrics) counts nothing.
+    metrics: Option<Arc<DaemonMetrics>>,
+    /// The daemon's one open-rooms counter, shared with the common room's surfaces so the
+    /// `tddy_livekit_rooms_connected` gauge reads every room this daemon holds.
+    open_rooms: Option<Arc<crate::connection_counters::OpenRooms>>,
 }
 
 /// Whether a session's WIP ref has been released, shared between the tick that publishes it and the
@@ -1185,6 +1193,9 @@ struct SessionRoomTask {
     /// measuring a checkout it can no longer broadcast about, and the serving task reads it to tell
     /// "the operator closed this room" from "this daemon fell out of it".
     stopped: Arc<AtomicBool>,
+    /// This room's place in the daemon's `tddy_livekit_rooms_connected` count, held until the
+    /// hosting ends.
+    _open_room: Option<crate::connection_counters::OpenRoom>,
 }
 
 impl Drop for SessionRoomTask {
@@ -1205,6 +1216,18 @@ impl Drop for SessionRoomTask {
 impl SessionRoomRegistry {
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// Count this registry's publish failures and hosted rooms on the daemon's metrics, with
+    /// `open_rooms` the one counter the daemon's other LiveKit surfaces share.
+    pub fn with_metrics(
+        mut self,
+        metrics: Arc<DaemonMetrics>,
+        open_rooms: Arc<crate::connection_counters::OpenRooms>,
+    ) -> Self {
+        self.metrics = Some(metrics);
+        self.open_rooms = Some(open_rooms);
+        self
     }
 
     /// Create the worktree's room, publish its opening metadata, and join it serving `service`.
@@ -1506,6 +1529,7 @@ impl SessionRoomRegistry {
         let poll = tokio::spawn(
             SessionRoomPoll {
                 room_name: room_name.to_string(),
+                metrics: self.metrics.clone(),
                 session_id: hosting.codebase_session_id.to_string(),
                 worktree_root: hosting.worktree_root.map(Path::to_path_buf),
                 not_a_repository: false,
@@ -1545,6 +1569,7 @@ impl SessionRoomRegistry {
                 serve,
                 poll,
                 stopped,
+                _open_room: self.open_rooms.as_ref().map(|rooms| rooms.opened()),
             },
         );
         drop(previous);
@@ -2088,6 +2113,9 @@ const METADATA_WRITE_FAILURES_BEFORE_QUIET: u32 = 3;
 /// The loop that keeps a room's metadata and its participants current with the checkout.
 struct SessionRoomPoll {
     room_name: String,
+    /// The daemon's metrics, when the runtime built a registry — publish failures are counted
+    /// only then.
+    metrics: Option<Arc<DaemonMetrics>>,
     /// The session the room belongs to, which is what its WIP ref is named after — a room name
     /// would not do: a client fetches `refs/tddy/session/{session_id}/wip` from the project's
     /// repository, where rooms do not exist.
@@ -2133,8 +2161,7 @@ struct SessionRoomPoll {
     previous: WorktreeSnapshot,
     /// The WIP tree of the last tick that produced one — the tree every next delta is taken from.
     ///
-    /// Beside [`Self::previous`] rather than inside it, because `previous` is compared against a
-    /// fresh measurement to decide whether a tick has anything to say at all, and a measurement
+    /// Beside [`Self::previous`] rather than inside it, because `previous` is compared against a    /// fresh measurement to decide whether a tick has anything to say at all, and a measurement
     /// deliberately carries no tree ([`snapshot_worktree_within`]). Folding the tree into it would
     /// make every measurement differ from it and turn an idle room into one that rewrites its
     /// metadata, stages the whole checkout and publishes a ref at the poll rate.
@@ -2339,6 +2366,9 @@ impl SessionRoomPoll {
             // monotonic with gaps meaning "an event was lost", so a receiver can tell that from a
             // renumbered stream in which nothing appears to have gone missing.
             if let Err(e) = self.publisher.publish(&event.encode_to_vec()).await {
+                if let Some(metrics) = &self.metrics {
+                    metrics.livekit_publish_failed(WORKTREE_ACTIVITY_TOPIC);
+                }
                 warn!(
                     "session_room: {} could not broadcast activity seq={}: {e}",
                     self.room_name, event.seq
@@ -2597,6 +2627,9 @@ impl SessionRoomPoll {
             let frame =
                 activity_frame(record, tddy_livekit::broadcast::MAX_BROADCAST_PAYLOAD_BYTES);
             if let Err(e) = self.activity.publish(&frame).await {
+                if let Some(metrics) = &self.metrics {
+                    metrics.livekit_publish_failed(SESSION_ACTIVITY_TOPIC);
+                }
                 warn!(
                     "session_room: {} could not broadcast an activity record: {e}",
                     self.room_name

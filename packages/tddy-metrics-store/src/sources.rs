@@ -270,8 +270,28 @@ impl SampleSource for DaemonMetricsSource {
         "daemon-metrics"
     }
     fn sample(&self) -> Result<Vec<Sample>, String> {
-        // TODO(connection-series): implement over `DaemonMetrics::samples`.
-        let _ = &self.metrics;
-        Ok(Vec::new())
+        Ok(self
+            .metrics
+            .samples()
+            .into_iter()
+            .map(
+                |tddy_metrics::MetricSample {
+                     name,
+                     labels,
+                     value,
+                     counter,
+                 }| Sample {
+                    name,
+                    labels: labels.into_iter().collect(),
+                    kind: if counter {
+                        SeriesKind::Counter
+                    } else {
+                        SeriesKind::Gauge
+                    },
+                    unit: "count".to_string(),
+                    value,
+                },
+            )
+            .collect())
     }
 }

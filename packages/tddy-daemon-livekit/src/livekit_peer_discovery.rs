@@ -76,6 +76,7 @@ use livekit::prelude::{ConnectionState, RemoteParticipant, Room, RoomError, Room
 use livekit::DisconnectReason;
 use prost::Message;
 use serde::Deserialize;
+use tddy_metrics::{DaemonMetrics, JoinResult, LiveKitRoomKind, ReconnectPhase};
 use tddy_service::proto::project::{
     ListProjectsRequest, ListProjectsResponse, ProjectEntry as ProtoProjectEntry,
 };
@@ -853,6 +854,7 @@ pub fn spawn_common_room_discovery_loop(
     codebase_connections: Option<
         Arc<tddy_session_activity::codebase_connection::CodebaseConnectionWatcher>,
     >,
+    metrics: Option<Arc<DaemonMetrics>>,
 ) -> tokio::task::JoinHandle<()> {
     tokio::spawn(async move {
         status.report(livekit_integration_state(config.livekit.as_ref()));
@@ -865,6 +867,7 @@ pub fn spawn_common_room_discovery_loop(
                 signing_key.clone(),
                 &status,
                 codebase_connections.clone(),
+                metrics.clone(),
             )
             .await;
             status.report(match &outcome {
@@ -1085,6 +1088,7 @@ async fn advance_daemon_adv_publish_on_tick(
     intent: &str,
     budget: Duration,
     st: &mut DaemonAdvPublishState,
+    metrics: Option<&DaemonMetrics>,
 ) {
     if st.on_server {
         return;
@@ -1108,6 +1112,9 @@ async fn advance_daemon_adv_publish_on_tick(
             budget.as_secs(),
             SET_METADATA_RETRY_INTERVAL_SECS
         );
+        if let Some(metrics) = metrics {
+            metrics.livekit_set_metadata_timed_out(LiveKitRoomKind::Common);
+        }
         st.round_deadline = None;
         return;
     }
@@ -1172,6 +1179,7 @@ async fn run_common_room_registry_loop(
     codebase_connections: Option<
         Arc<tddy_session_activity::codebase_connection::CodebaseConnectionWatcher>,
     >,
+    metrics: Option<Arc<DaemonMetrics>>,
 ) -> Option<DisconnectReason> {
     let visible = registry.sync_from_room(room.as_ref(), &local_id);
     if let Some(watcher) = &codebase_connections {
@@ -1224,6 +1232,7 @@ async fn run_common_room_registry_loop(
                     &daemon_adv_metadata,
                     set_metadata_budget,
                     &mut publish_st,
+                    metrics.as_deref(),
                 )
                 .await;
             } => {}
@@ -1268,6 +1277,12 @@ async fn run_common_room_registry_loop(
                             room_name,
                             local_id
                         );
+                        if let Some(metrics) = &metrics {
+                            metrics.livekit_reconnect(
+                                LiveKitRoomKind::Common,
+                                ReconnectPhase::Reconnecting,
+                            );
+                        }
                     }
                     RoomEvent::Reconnected => {
                         log::info!(
@@ -1275,6 +1290,12 @@ async fn run_common_room_registry_loop(
                             room_name,
                             local_id
                         );
+                        if let Some(metrics) = &metrics {
+                            metrics.livekit_reconnect(
+                                LiveKitRoomKind::Common,
+                                ReconnectPhase::Reconnected,
+                            );
+                        }
                         publish_st.on_server = false;
                         publish_st.round_deadline = Some(Instant::now() + set_metadata_budget);
                         publish_st.last_sdk_call = None;
@@ -1326,6 +1347,12 @@ async fn run_common_room_registry_loop(
                                 reason
                             );
                         }
+                        if let Some(metrics) = &metrics {
+                            metrics.livekit_reconnect(
+                                LiveKitRoomKind::Common,
+                                ReconnectPhase::Disconnected,
+                            );
+                        }
                         let _ = room.close().await;
                         return Some(reason);
                     }
@@ -1368,6 +1395,7 @@ async fn common_room_discovery_cycle(
     codebase_connections: Option<
         Arc<tddy_session_activity::codebase_connection::CodebaseConnectionWatcher>,
     >,
+    metrics: Option<Arc<DaemonMetrics>>,
 ) -> anyhow::Result<Option<DisconnectReason>> {
     let (room_name, url, api_key, api_secret) = livekit_common_room_connect_strings(&config)?;
     let set_metadata_budget = config.common_room_set_metadata_attempt_budget();
@@ -1399,19 +1427,34 @@ async fn common_room_discovery_cycle(
         signing_key_id: signing_key.key_id,
         signing_public_key: signing_key.public_key,
     };
-    let (room, events, event_buffer, daemon_adv_metadata) = connect_common_room_publish_metadata(
-        &room_name,
-        &url,
-        &token,
-        &advertisement,
-        &host_id,
-        config
-            .livekit
-            .as_ref()
-            .map(|lk| lk.ice_gathering)
-            .unwrap_or_default(),
-    )
-    .await?;
+    let (room, events, event_buffer, daemon_adv_metadata) =
+        match connect_common_room_publish_metadata(
+            &room_name,
+            &url,
+            &token,
+            &advertisement,
+            &host_id,
+            config
+                .livekit
+                .as_ref()
+                .map(|lk| lk.ice_gathering)
+                .unwrap_or_default(),
+        )
+        .await
+        {
+            Ok(connected) => {
+                if let Some(metrics) = &metrics {
+                    metrics.livekit_join(LiveKitRoomKind::Common, JoinResult::Joined);
+                }
+                connected
+            }
+            Err(error) => {
+                if let Some(metrics) = &metrics {
+                    metrics.livekit_join(LiveKitRoomKind::Common, JoinResult::Failed);
+                }
+                return Err(error);
+            }
+        };
     {
         let mut g = room_slot.write().await;
         *g = Some(room.clone());
@@ -1432,6 +1475,7 @@ async fn common_room_discovery_cycle(
         daemon_adv_metadata,
         set_metadata_budget,
         codebase_connections,
+        metrics,
     )
     .await;
     Ok(end)

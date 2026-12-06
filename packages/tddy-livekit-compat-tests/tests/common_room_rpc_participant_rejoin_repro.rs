@@ -128,7 +128,13 @@ livekit:
 /// connector, with no peer discovery, so only the RPC participant is in play.
 fn a_daemon_supervising_its_common_room(config: DaemonConfig) -> SupervisedCommonRoom {
     let supervisor = SupervisedCommonRoom::new(config.livekit.as_ref());
-    let connector = Arc::new(DaemonCommonRoomConnector::new(config, Vec::new(), None));
+    let connector = Arc::new(DaemonCommonRoomConnector::new(
+        config,
+        Vec::new(),
+        None,
+        None,
+        tddy_daemon_livekit::connection_counters::OpenRooms::new(None),
+    ));
     tokio::spawn(supervisor.task(connector).run());
     supervisor
 }

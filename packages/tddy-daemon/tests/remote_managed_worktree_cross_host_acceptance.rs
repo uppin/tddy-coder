@@ -272,6 +272,7 @@ async fn a_daemon(
         room_slot.clone(),
         advertised,
         None,
+        None,
     );
     let eligible: Arc<dyn tddy_host_service::multi_host::EligibleDaemonSource> = Arc::new(
         LiveKitEligibleDaemonSource::new(config_arc, registry, room_slot.clone()),

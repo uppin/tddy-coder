@@ -10,14 +10,18 @@ use tddy_metrics::{DaemonMetrics, ReconnectPhase};
 /// The reconnect phase `event` reports, if it is one.
 #[must_use]
 pub fn reconnect_phase_of(event: &RoomEvent) -> Option<ReconnectPhase> {
-    // TODO(connection-series): implement — Reconnecting, Reconnected, Disconnected.
-    let _ = event;
-    None
+    match event {
+        RoomEvent::Reconnecting => Some(ReconnectPhase::Reconnecting),
+        RoomEvent::Reconnected => Some(ReconnectPhase::Reconnected),
+        RoomEvent::Disconnected { .. } => Some(ReconnectPhase::Disconnected),
+        _ => None,
+    }
 }
 
 /// The rooms this daemon has open, kept in `tddy_livekit_rooms_connected`.
 pub struct OpenRooms {
     metrics: Option<Arc<DaemonMetrics>>,
+    count: std::sync::atomic::AtomicI64,
 }
 
 /// Held while one room is open; dropping it closes the room in the count.
@@ -25,19 +29,35 @@ pub struct OpenRoom {
     _rooms: Arc<OpenRooms>,
 }
 
+impl Drop for OpenRoom {
+    fn drop(&mut self) {
+        self._rooms.change_by(-1);
+    }
+}
+
 impl OpenRooms {
     #[must_use]
     pub fn new(metrics: Option<Arc<DaemonMetrics>>) -> Arc<Self> {
-        Arc::new(Self { metrics })
+        Arc::new(Self {
+            metrics,
+            count: std::sync::atomic::AtomicI64::new(0),
+        })
     }
 
     /// Count one more open room until the returned guard is dropped.
     #[must_use]
     pub fn opened(self: &Arc<Self>) -> OpenRoom {
-        // TODO(connection-series): implement — increment, set the gauge; decrement on drop.
-        let _ = &self.metrics;
+        self.change_by(1);
         OpenRoom {
             _rooms: Arc::clone(self),
+        }
+    }
+
+    fn change_by(&self, delta: i64) {
+        use std::sync::atomic::Ordering;
+        let count = self.count.fetch_add(delta, Ordering::Relaxed) + delta;
+        if let Some(metrics) = &self.metrics {
+            metrics.set_livekit_rooms_connected(count);
         }
     }
 }

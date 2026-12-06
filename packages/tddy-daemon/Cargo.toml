@@ -143,6 +143,7 @@ tddy-projects = { path = "../tddy-projects" }
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
 hyper-util = { version = "0.1", features = ["tokio"] }
+http-body = "1"
 http = "1"
 tower = "0.5"
 tokio-stream = "0.1"
