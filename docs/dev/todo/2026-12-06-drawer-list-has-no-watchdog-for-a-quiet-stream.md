@@ -22,9 +22,40 @@ exists (`SessionManager.refresh()` re-opens the watch so its fresh snapshot reco
 and shows a spinner until the repair settles. It is to be **removed once the feed is proven
 reliable** — or earlier, when the root cause below is fixed.
 
-## What would close it
+## Root causes found and fixed (2026-12-06, `fix/watch-sessions-never-stalls`)
 
-The root cause fixed: a `WatchSessions` feed can no longer go quiet without ending or erroring —
-the stalled frame is detected and the stream is closed (or re-opened) by the layer that owns the
-stream, not by a client-side polling fallback. Once the feed is proven reliable in production, the
-manual refresh button (`TODO(temporary)` in `SessionDrawer`) and this record are removed together.
+Each reproduced by a failing test first; recorded in full in the changeset
+`docs/dev/1-WIP/2026-12-06-watch-sessions-feed-never-stalls.md`:
+
+1. **Lifecycle race** — a watcher that attached while the last watcher left was left on a feed
+   whose listing task was then aborted, with nothing to respawn it. The drawer's repair
+   (close + reopen back-to-back) orders exactly that interleave. Fixed at
+   `tddy-agent-launch::session_list_feed`: the departure's decision and the attach are each
+   one critical section.
+2. **A dead listing task** left every watcher quiet forever (`ensure_task` only checked
+   `is_some`). Fixed: the task catches its own panic, breaks its watchers' streams with the
+   reason, and the next watch replaces it.
+3. **A failed listing was swallowed silently** (`if let Ok`). Fixed: logged, and a second
+   consecutive failure breaks the watchers' streams with the reason.
+4. **A lagged subscription replayed stale events after its recovery snapshot** (`drain()`
+   broke on the lag notice). Fixed: the drain empties the backlog; nothing older than the
+   snapshot replays.
+5. **A repaired watch re-served the last listing**, not the current answer (a watch on a live
+   feed never re-listed). Fixed: the feed carries a `listing_generation`; a watch opened
+   mid-life nudges the feed and snapshots a listing made after it attached.
+6. **A dead transport** left the stream quiet on both ends (no TCP keepalive on the daemon's
+   web listener). Fixed (`tddy-coder::web_server`): every accepted connection carries TCP
+   keepalive, so a dead client's connection — and every stream it held — ends at about two
+   minutes in the worst case and the drawer's reconnect reopens them.
+
+A feed can no longer go quiet without ending or erroring: what breaks it ends its watchers'
+streams with the reason, which the client already handles (kept list, backoff reconnect,
+error cleared on the next event).
+
+## What would close it now
+
+The feed **proven reliable in production** (a stretch of real use with no quiet stream and no
+missing cross-host / other-orchestrator session), then the manual refresh button
+(`TODO(temporary)` in `SessionDrawer`) and this record are removed together. Until then the
+button stays: it is the consented stop-gap, and its repair now asks the feed to re-list, so
+its snapshot is the host's current answer.

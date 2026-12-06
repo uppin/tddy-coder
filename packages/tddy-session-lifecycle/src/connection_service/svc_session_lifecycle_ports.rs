@@ -142,8 +142,6 @@ impl SessionHandler for DaemonSessionHost {
         &self,
         request: Request<tddy_service::proto::session::WatchSessionsRequest>,
     ) -> Result<Response<crate::SessionListEventStream>, Status> {
-        use futures_util::StreamExt as _;
-
         let req = request.into_inner();
         let launch = self.launch_sessions();
         let os_user = launch.os_user_for_token(&req.session_token)?;
@@ -173,7 +171,9 @@ impl SessionHandler for DaemonSessionHost {
                 });
             }
         }
-        let stream = feed.watch(req.include_peers).map(Ok);
+        // The feed's stream already carries the error a broken feed ends with — the
+        // watcher's own layer, which owns the stream, surfaces it; no mapping needed.
+        let stream = feed.watch(req.include_peers);
         Ok(Response::new(Box::pin(stream)))
     }
 }
