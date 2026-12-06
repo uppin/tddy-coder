@@ -67,17 +67,29 @@ n3 does **not**:
 
 ## Draft PR contract
 
-Commit 2 (pending the build slot) publishes:
-- the approval phase in the request model;
-- the `AppDebugEval` schema;
-- the `runApproved` signature;
-- the `AppDebugEvalApproval` component props;
-- the failing tests below.
+Published (commit 2, pass 2):
+- **The approval phase is two requests on n2's path**, each single-use, as pass 2 found it must be: a
+  request is answered once (n2), so one request cannot carry both the decision and the result.
+  `WindowRequest.approve_eval` (`ApproveEval { script, session_id, session_name, project_id,
+  principal }`) is answered with `EvalApproval { approved }`; only when approved does
+  `WindowRequest.run_approved_eval` (`RunApprovedEval { approval_request_id }`) follow, answered with
+  `EvalResult { value_json | error }`. Regenerated `*_pb.ts`.
+- `tddy-app-debug::eval`: `run_eval(tools, admitted, EvalCall)`, `APPROVAL_DEADLINE` (60 s),
+  `RUN_DEADLINE` (10 s), `RESULT_CAP_BYTES` (64 KiB); `RequestPump::send_with_deadline`, a new method,
+  because adding a field to n2's `PumpLimits` would change n2's symbol.
+- `app_debug_tools`: `AppDebugEval` (`window_id`, `script` ≤ 16 KiB).
+- `tddy-coder` `web_server.rs`: a `TODO(eval-browser)` marking where the frame headers go.
+- web: `tddy-client-web` `appDebug/evalRunner.ts` (`createEvalRunner`: `approve`, `expectRun`,
+  `runApproved`, `runApprovedScript`; `EVAL_RESULT_CAP`), exported as `tddy-client-web/appDebug/*`;
+  `tddy-web` `components/appDebug/AppDebugEvalApproval.tsx` (props + test ids, renders nothing yet).
+- 11 acceptance and 6 unit tests, listed below.
 
 ## Green wave
 
 **Wave:** 3 of 4
-**Greenable independently:** no. It needs n2's request path (⇒ n2), and through it n1's gate.
+**Greenable independently:** partly. The runner, the prompt, the frame headers and `eval_calls.rs`
+exercise only n3's own code. `app_debug_eval_acceptance.rs` runs end to end, so it fails in n1's
+`TODO(windows)` setup until n1 and n2 are green (behaviour needs ⇒ n2 ⇒ n1).
 **Concurrent with:** n4 (`feature/app-debug/inspect`).
 **Blocks:** n5 (`feature/app-debug/eval-desktop`), which reuses the approval phase, `AppDebugEval` and
 `runApproved`.
@@ -134,8 +146,9 @@ Commit 2 (pending the build slot) publishes:
   - Run runs it;
   - Deny refuses it;
   - 60 s refuses it (clock);
-  - a framed mount auto-denies;
-  - a second eval is refused while one waits.
+  - a framed mount auto-denies.
+  - ("A second eval is refused while one waits" is the runner's rule, not the prompt's: it moved to
+    `evalRunner.test.ts` as a unit test.)
 - [ ] **Integration** `packages/tddy-daemon-rpc/tests/app_debug_eval_acceptance.rs`:
   - `an_eval_returns_only_after_the_window_approves_it`
   - `an_eval_that_awaits_returns_its_settled_value_and_a_rejection_as_an_error`
@@ -144,6 +157,14 @@ Commit 2 (pending the build slot) publishes:
   - `run_approved_refuses_a_request_id_that_is_not_an_approved_pending_eval`
 - [ ] **Integration** `packages/tddy-coder/tests/web_server_frame_headers.rs`:
   - `the_served_dashboard_forbids_framing`
+
+### Unit tests (6f)
+
+- `packages/tddy-app-debug/tests/eval_calls.rs`: a script over 16 KiB is refused before the operator
+  is asked; an eval on a window that never attached is not found.
+- `packages/tddy-client-web/src/appDebug/evalRunner.test.ts`: a framed window denies without asking;
+  a second prompt is refused while one waits; an awaiting script settles and a rejection reports its
+  message; a result over the cap is an error.
 
 ## Decisions & Trade-offs
 
@@ -177,11 +198,11 @@ Inherits D1–D10 from n1's PRD (#1160): D2 (per-call approval) and D10 (awaited
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` for items this change touches (Step 2b)
 - [x] Create/update PRD documentation
 - [x] Create changeset (this document)
-- [ ] Pass 2 commit 2 — API surface + failing tests (waits for the build slot)
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
-- [ ] USER REVIEW — acceptance tests
-- [ ] TDD Red — write failing unit/integration tests
+- [x] Pass 2 commit 2 — contract published: surface + 11 acceptance + 6 unit tests, each failing on `TODO(eval-browser)` or on the missing headers (the 3 `tddy-daemon-rpc` acceptance tests fail in n1's `TODO(windows)` setup until n1 is green)
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
+- [x] USER REVIEW — acceptance tests (pre-approved by the operator 2026-12-06)
+- [x] TDD Red — write failing unit/integration tests
 - [ ] TDD Green — implement with quality code
 - [ ] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete

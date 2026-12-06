@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file app_debug.proto.
  */
 export const file_app_debug: GenFile = /*@__PURE__*/
-  fileDesc("Cg9hcHBfZGVidWcucHJvdG8SCWFwcF9kZWJ1ZyJpChNBdHRhY2hXaW5kb3dSZXF1ZXN0EhUKDXNlc3Npb25fdG9rZW4YASABKAkSEgoKdXNlcl9hZ2VudBgCIAEoCRIRCglwYWdlX3BhdGgYAyABKAkSFAoMY2FwYWJpbGl0aWVzGAQgAygJInYKDUFwcERlYnVnRnJhbWUSLwoMYXZhaWxhYmlsaXR5GAEgASgLMhcuYXBwX2RlYnVnLkF2YWlsYWJpbGl0eUgAEisKB3JlcXVlc3QYAiABKAsyGC5hcHBfZGVidWcuV2luZG93UmVxdWVzdEgAQgcKBWZyYW1lIrcBCg1XaW5kb3dSZXF1ZXN0EhIKCnJlcXVlc3RfaWQYASABKAkSKAoJcmVhZF9sb2dzGAIgASgLMhMuYXBwX2RlYnVnLlJlYWRMb2dzSAASLwoNZ2V0X2xvZ19sZXZlbBgDIAEoCzIWLmFwcF9kZWJ1Zy5HZXRMb2dMZXZlbEgAEi8KDXNldF9sb2dfbGV2ZWwYBCABKAsyFi5hcHBfZGVidWcuU2V0TG9nTGV2ZWxIAEIGCgRib2R5IikKCFJlYWRMb2dzEg4KBmN1cnNvchgBIAEoBBINCgVsaW1pdBgCIAEoDSINCgtHZXRMb2dMZXZlbCI4CgtTZXRMb2dMZXZlbBIOCgRtYXNrGAEgASgJSAASDwoFcmVzZXQYAiABKAhIAEIICgZjaGFuZ2UiwwEKFEFuc3dlclJlcXVlc3RSZXF1ZXN0EhUKDXNlc3Npb25fdG9rZW4YASABKAkSEQoJd2luZG93X2lkGAIgASgJEhIKCnJlcXVlc3RfaWQYAyABKAkSKAoJbG9nX2xpbmVzGAQgASgLMhMuYXBwX2RlYnVnLkxvZ0xpbmVzSAASKAoJbG9nX2xldmVsGAUgASgLMhMuYXBwX2RlYnVnLkxvZ0xldmVsSAASDwoFZXJyb3IYDyABKAlIAEIICgZhbnN3ZXIiFwoVQW5zd2VyUmVxdWVzdFJlc3BvbnNlIkIKCExvZ0xpbmVzEiEKBWxpbmVzGAEgAygLMhIuYXBwX2RlYnVnLkxvZ0xpbmUSEwoLbmV4dF9jdXJzb3IYAiABKAQiWgoHTG9nTGluZRILCgNzZXEYASABKAQSEgoKYXRfdW5peF9tcxgCIAEoAxINCgVsZXZlbBgDIAEoCRIRCgluYW1lc3BhY2UYBCABKAkSDAoEdGV4dBgFIAEoCSIxCghMb2dMZXZlbBIMCgRtYXNrGAEgASgJEhcKD25hbWVzcGFjZXNfc2VlbhgCIAMoCSJWCgxBdmFpbGFiaWxpdHkSEQoJd2luZG93X2lkGAEgASgJEicKBnRhcmdldBgCIAEoDjIXLmFwcF9kZWJ1Zy5XaW5kb3dUYXJnZXQSCgoCb24YAyABKAgiVAoWU2V0U2Vzc2lvbkdyYW50UmVxdWVzdBIVCg1zZXNzaW9uX3Rva2VuGAEgASgJEhIKCnNlc3Npb25faWQYAiABKAkSDwoHZW5hYmxlZBgDIAEoCCJQChdTZXRTZXNzaW9uR3JhbnRSZXNwb25zZRIrCgVncmFudBgBIAEoCzIXLmFwcF9kZWJ1Zy5TZXNzaW9uR3JhbnRIAIgBAUIICgZfZ3JhbnQiMQoYTGlzdFNlc3Npb25HcmFudHNSZXF1ZXN0EhUKDXNlc3Npb25fdG9rZW4YASABKAkiRAoZTGlzdFNlc3Npb25HcmFudHNSZXNwb25zZRInCgZncmFudHMYASADKAsyFy5hcHBfZGVidWcuU2Vzc2lvbkdyYW50ImYKDFNlc3Npb25HcmFudBISCgpzZXNzaW9uX2lkGAEgASgJEhIKCnByb2plY3RfaWQYAiABKAkSEgoKZ3JhbnRlZF9ieRgDIAEoCRIaChJncmFudGVkX2F0X3VuaXhfbXMYBCABKAMiPwoXTGlzdEF1ZGl0RW50cmllc1JlcXVlc3QSFQoNc2Vzc2lvbl90b2tlbhgBIAEoCRINCgVsaW1pdBgCIAEoDSJCChhMaXN0QXVkaXRFbnRyaWVzUmVzcG9uc2USJgoHZW50cmllcxgBIAMoCzIVLmFwcF9kZWJ1Zy5BdWRpdEVudHJ5IrwBCgpBdWRpdEVudHJ5EhAKCGF1ZGl0X2lkGAEgASgJEhIKCmF0X3VuaXhfbXMYAiABKAMSDQoFcGhhc2UYAyABKAkSEgoKc2Vzc2lvbl9pZBgEIAEoCRISCgpwcm9qZWN0X2lkGAUgASgJEhEKCXByaW5jaXBhbBgGIAEoCRINCgVsb2dpbhgHIAEoCRIMCgR0b29sGAggASgJEhEKCXdpbmRvd19pZBgJIAEoCRIOCgZyZWFzb24YCiABKAkqYwoMV2luZG93VGFyZ2V0Eh0KGVdJTkRPV19UQVJHRVRfVU5TUEVDSUZJRUQQABIZChVXSU5ET1dfVEFSR0VUX0JST1dTRVIQARIZChVXSU5ET1dfVEFSR0VUX0RFU0tUT1AQAjLIAwoPQXBwRGVidWdTZXJ2aWNlEkoKDEF0dGFjaFdpbmRvdxIeLmFwcF9kZWJ1Zy5BdHRhY2hXaW5kb3dSZXF1ZXN0GhguYXBwX2RlYnVnLkFwcERlYnVnRnJhbWUwARJYCg9TZXRTZXNzaW9uR3JhbnQSIS5hcHBfZGVidWcuU2V0U2Vzc2lvbkdyYW50UmVxdWVzdBoiLmFwcF9kZWJ1Zy5TZXRTZXNzaW9uR3JhbnRSZXNwb25zZRJeChFMaXN0U2Vzc2lvbkdyYW50cxIjLmFwcF9kZWJ1Zy5MaXN0U2Vzc2lvbkdyYW50c1JlcXVlc3QaJC5hcHBfZGVidWcuTGlzdFNlc3Npb25HcmFudHNSZXNwb25zZRJbChBMaXN0QXVkaXRFbnRyaWVzEiIuYXBwX2RlYnVnLkxpc3RBdWRpdEVudHJpZXNSZXF1ZXN0GiMuYXBwX2RlYnVnLkxpc3RBdWRpdEVudHJpZXNSZXNwb25zZRJSCg1BbnN3ZXJSZXF1ZXN0Eh8uYXBwX2RlYnVnLkFuc3dlclJlcXVlc3RSZXF1ZXN0GiAuYXBwX2RlYnVnLkFuc3dlclJlcXVlc3RSZXNwb25zZWIGcHJvdG8z");
+  fileDesc("Cg9hcHBfZGVidWcucHJvdG8SCWFwcF9kZWJ1ZyJpChNBdHRhY2hXaW5kb3dSZXF1ZXN0EhUKDXNlc3Npb25fdG9rZW4YASABKAkSEgoKdXNlcl9hZ2VudBgCIAEoCRIRCglwYWdlX3BhdGgYAyABKAkSFAoMY2FwYWJpbGl0aWVzGAQgAygJInYKDUFwcERlYnVnRnJhbWUSLwoMYXZhaWxhYmlsaXR5GAEgASgLMhcuYXBwX2RlYnVnLkF2YWlsYWJpbGl0eUgAEisKB3JlcXVlc3QYAiABKAsyGC5hcHBfZGVidWcuV2luZG93UmVxdWVzdEgAQgcKBWZyYW1lIqACCg1XaW5kb3dSZXF1ZXN0EhIKCnJlcXVlc3RfaWQYASABKAkSKAoJcmVhZF9sb2dzGAIgASgLMhMuYXBwX2RlYnVnLlJlYWRMb2dzSAASLwoNZ2V0X2xvZ19sZXZlbBgDIAEoCzIWLmFwcF9kZWJ1Zy5HZXRMb2dMZXZlbEgAEi8KDXNldF9sb2dfbGV2ZWwYBCABKAsyFi5hcHBfZGVidWcuU2V0TG9nTGV2ZWxIABIuCgxhcHByb3ZlX2V2YWwYBSABKAsyFi5hcHBfZGVidWcuQXBwcm92ZUV2YWxIABI3ChFydW5fYXBwcm92ZWRfZXZhbBgGIAEoCzIaLmFwcF9kZWJ1Zy5SdW5BcHByb3ZlZEV2YWxIAEIGCgRib2R5Im4KC0FwcHJvdmVFdmFsEg4KBnNjcmlwdBgBIAEoCRISCgpzZXNzaW9uX2lkGAIgASgJEhQKDHNlc3Npb25fbmFtZRgDIAEoCRISCgpwcm9qZWN0X2lkGAQgASgJEhEKCXByaW5jaXBhbBgFIAEoCSIuCg9SdW5BcHByb3ZlZEV2YWwSGwoTYXBwcm92YWxfcmVxdWVzdF9pZBgBIAEoCSIpCghSZWFkTG9ncxIOCgZjdXJzb3IYASABKAQSDQoFbGltaXQYAiABKA0iDQoLR2V0TG9nTGV2ZWwiOAoLU2V0TG9nTGV2ZWwSDgoEbWFzaxgBIAEoCUgAEg8KBXJlc2V0GAIgASgISABCCAoGY2hhbmdlIqMCChRBbnN3ZXJSZXF1ZXN0UmVxdWVzdBIVCg1zZXNzaW9uX3Rva2VuGAEgASgJEhEKCXdpbmRvd19pZBgCIAEoCRISCgpyZXF1ZXN0X2lkGAMgASgJEigKCWxvZ19saW5lcxgEIAEoCzITLmFwcF9kZWJ1Zy5Mb2dMaW5lc0gAEigKCWxvZ19sZXZlbBgFIAEoCzITLmFwcF9kZWJ1Zy5Mb2dMZXZlbEgAEjAKDWV2YWxfYXBwcm92YWwYBiABKAsyFy5hcHBfZGVidWcuRXZhbEFwcHJvdmFsSAASLAoLZXZhbF9yZXN1bHQYByABKAsyFS5hcHBfZGVidWcuRXZhbFJlc3VsdEgAEg8KBWVycm9yGA8gASgJSABCCAoGYW5zd2VyIhcKFUFuc3dlclJlcXVlc3RSZXNwb25zZSIgCgxFdmFsQXBwcm92YWwSEAoIYXBwcm92ZWQYASABKAgiPgoKRXZhbFJlc3VsdBIUCgp2YWx1ZV9qc29uGAEgASgJSAASDwoFZXJyb3IYAiABKAlIAEIJCgdvdXRjb21lIkIKCExvZ0xpbmVzEiEKBWxpbmVzGAEgAygLMhIuYXBwX2RlYnVnLkxvZ0xpbmUSEwoLbmV4dF9jdXJzb3IYAiABKAQiWgoHTG9nTGluZRILCgNzZXEYASABKAQSEgoKYXRfdW5peF9tcxgCIAEoAxINCgVsZXZlbBgDIAEoCRIRCgluYW1lc3BhY2UYBCABKAkSDAoEdGV4dBgFIAEoCSIxCghMb2dMZXZlbBIMCgRtYXNrGAEgASgJEhcKD25hbWVzcGFjZXNfc2VlbhgCIAMoCSJWCgxBdmFpbGFiaWxpdHkSEQoJd2luZG93X2lkGAEgASgJEicKBnRhcmdldBgCIAEoDjIXLmFwcF9kZWJ1Zy5XaW5kb3dUYXJnZXQSCgoCb24YAyABKAgiVAoWU2V0U2Vzc2lvbkdyYW50UmVxdWVzdBIVCg1zZXNzaW9uX3Rva2VuGAEgASgJEhIKCnNlc3Npb25faWQYAiABKAkSDwoHZW5hYmxlZBgDIAEoCCJQChdTZXRTZXNzaW9uR3JhbnRSZXNwb25zZRIrCgVncmFudBgBIAEoCzIXLmFwcF9kZWJ1Zy5TZXNzaW9uR3JhbnRIAIgBAUIICgZfZ3JhbnQiMQoYTGlzdFNlc3Npb25HcmFudHNSZXF1ZXN0EhUKDXNlc3Npb25fdG9rZW4YASABKAkiRAoZTGlzdFNlc3Npb25HcmFudHNSZXNwb25zZRInCgZncmFudHMYASADKAsyFy5hcHBfZGVidWcuU2Vzc2lvbkdyYW50ImYKDFNlc3Npb25HcmFudBISCgpzZXNzaW9uX2lkGAEgASgJEhIKCnByb2plY3RfaWQYAiABKAkSEgoKZ3JhbnRlZF9ieRgDIAEoCRIaChJncmFudGVkX2F0X3VuaXhfbXMYBCABKAMiPwoXTGlzdEF1ZGl0RW50cmllc1JlcXVlc3QSFQoNc2Vzc2lvbl90b2tlbhgBIAEoCRINCgVsaW1pdBgCIAEoDSJCChhMaXN0QXVkaXRFbnRyaWVzUmVzcG9uc2USJgoHZW50cmllcxgBIAMoCzIVLmFwcF9kZWJ1Zy5BdWRpdEVudHJ5IrwBCgpBdWRpdEVudHJ5EhAKCGF1ZGl0X2lkGAEgASgJEhIKCmF0X3VuaXhfbXMYAiABKAMSDQoFcGhhc2UYAyABKAkSEgoKc2Vzc2lvbl9pZBgEIAEoCRISCgpwcm9qZWN0X2lkGAUgASgJEhEKCXByaW5jaXBhbBgGIAEoCRINCgVsb2dpbhgHIAEoCRIMCgR0b29sGAggASgJEhEKCXdpbmRvd19pZBgJIAEoCRIOCgZyZWFzb24YCiABKAkqYwoMV2luZG93VGFyZ2V0Eh0KGVdJTkRPV19UQVJHRVRfVU5TUEVDSUZJRUQQABIZChVXSU5ET1dfVEFSR0VUX0JST1dTRVIQARIZChVXSU5ET1dfVEFSR0VUX0RFU0tUT1AQAjLIAwoPQXBwRGVidWdTZXJ2aWNlEkoKDEF0dGFjaFdpbmRvdxIeLmFwcF9kZWJ1Zy5BdHRhY2hXaW5kb3dSZXF1ZXN0GhguYXBwX2RlYnVnLkFwcERlYnVnRnJhbWUwARJYCg9TZXRTZXNzaW9uR3JhbnQSIS5hcHBfZGVidWcuU2V0U2Vzc2lvbkdyYW50UmVxdWVzdBoiLmFwcF9kZWJ1Zy5TZXRTZXNzaW9uR3JhbnRSZXNwb25zZRJeChFMaXN0U2Vzc2lvbkdyYW50cxIjLmFwcF9kZWJ1Zy5MaXN0U2Vzc2lvbkdyYW50c1JlcXVlc3QaJC5hcHBfZGVidWcuTGlzdFNlc3Npb25HcmFudHNSZXNwb25zZRJbChBMaXN0QXVkaXRFbnRyaWVzEiIuYXBwX2RlYnVnLkxpc3RBdWRpdEVudHJpZXNSZXF1ZXN0GiMuYXBwX2RlYnVnLkxpc3RBdWRpdEVudHJpZXNSZXNwb25zZRJSCg1BbnN3ZXJSZXF1ZXN0Eh8uYXBwX2RlYnVnLkFuc3dlclJlcXVlc3RSZXF1ZXN0GiAuYXBwX2RlYnVnLkFuc3dlclJlcXVlc3RSZXNwb25zZWIGcHJvdG8z");
 
 /**
  * @generated from message app_debug.AttachWindowRequest
@@ -121,6 +121,22 @@ export type WindowRequest = Message<"app_debug.WindowRequest"> & {
      */
     value: SetLogLevel;
     case: "setLogLevel";
+  } | {
+    /**
+     * `#app-debug` n3: ask the operator, in this window, to approve a script.
+     *
+     * @generated from field: app_debug.ApproveEval approve_eval = 5;
+     */
+    value: ApproveEval;
+    case: "approveEval";
+  } | {
+    /**
+     * `#app-debug` n3: run the script the operator approved under `approval_request_id`.
+     *
+     * @generated from field: app_debug.RunApprovedEval run_approved_eval = 6;
+     */
+    value: RunApprovedEval;
+    case: "runApprovedEval";
   } | { case: undefined; value?: undefined };
 };
 
@@ -130,6 +146,68 @@ export type WindowRequest = Message<"app_debug.WindowRequest"> & {
  */
 export const WindowRequestSchema: GenMessage<WindowRequest> = /*@__PURE__*/
   messageDesc(file_app_debug, 2);
+
+/**
+ * The approval prompt's content (`#app-debug` n3). The page shows all of it, warns that the script
+ * runs with the operator's sign-in, focuses Deny, and answers `EvalApproval` — or nothing, which the
+ * daemon treats as denied after 60 s. A framed page denies at once.
+ *
+ * @generated from message app_debug.ApproveEval
+ */
+export type ApproveEval = Message<"app_debug.ApproveEval"> & {
+  /**
+   * @generated from field: string script = 1;
+   */
+  script: string;
+
+  /**
+   * @generated from field: string session_id = 2;
+   */
+  sessionId: string;
+
+  /**
+   * @generated from field: string session_name = 3;
+   */
+  sessionName: string;
+
+  /**
+   * @generated from field: string project_id = 4;
+   */
+  projectId: string;
+
+  /**
+   * `agent` or `user`.
+   *
+   * @generated from field: string principal = 5;
+   */
+  principal: string;
+};
+
+/**
+ * Describes the message app_debug.ApproveEval.
+ * Use `create(ApproveEvalSchema)` to create a new message.
+ */
+export const ApproveEvalSchema: GenMessage<ApproveEval> = /*@__PURE__*/
+  messageDesc(file_app_debug, 3);
+
+/**
+ * Run the approved script as an async function body; answer `EvalResult` with its settled value.
+ *
+ * @generated from message app_debug.RunApprovedEval
+ */
+export type RunApprovedEval = Message<"app_debug.RunApprovedEval"> & {
+  /**
+   * @generated from field: string approval_request_id = 1;
+   */
+  approvalRequestId: string;
+};
+
+/**
+ * Describes the message app_debug.RunApprovedEval.
+ * Use `create(RunApprovedEvalSchema)` to create a new message.
+ */
+export const RunApprovedEvalSchema: GenMessage<RunApprovedEval> = /*@__PURE__*/
+  messageDesc(file_app_debug, 4);
 
 /**
  * Tail the window's captured log lines from `cursor` (0 = the oldest still held).
@@ -155,7 +233,7 @@ export type ReadLogs = Message<"app_debug.ReadLogs"> & {
  * Use `create(ReadLogsSchema)` to create a new message.
  */
 export const ReadLogsSchema: GenMessage<ReadLogs> = /*@__PURE__*/
-  messageDesc(file_app_debug, 3);
+  messageDesc(file_app_debug, 5);
 
 /**
  * @generated from message app_debug.GetLogLevel
@@ -168,7 +246,7 @@ export type GetLogLevel = Message<"app_debug.GetLogLevel"> & {
  * Use `create(GetLogLevelSchema)` to create a new message.
  */
 export const GetLogLevelSchema: GenMessage<GetLogLevel> = /*@__PURE__*/
-  messageDesc(file_app_debug, 4);
+  messageDesc(file_app_debug, 6);
 
 /**
  * Set the window's `debug` mask (`tddy:*` namespaces only), or reset it to the configured one. The
@@ -200,7 +278,7 @@ export type SetLogLevel = Message<"app_debug.SetLogLevel"> & {
  * Use `create(SetLogLevelSchema)` to create a new message.
  */
 export const SetLogLevelSchema: GenMessage<SetLogLevel> = /*@__PURE__*/
-  messageDesc(file_app_debug, 5);
+  messageDesc(file_app_debug, 7);
 
 /**
  * @generated from message app_debug.AnswerRequestRequest
@@ -240,6 +318,22 @@ export type AnswerRequestRequest = Message<"app_debug.AnswerRequestRequest"> & {
     case: "logLevel";
   } | {
     /**
+     * `#app-debug` n3.
+     *
+     * @generated from field: app_debug.EvalApproval eval_approval = 6;
+     */
+    value: EvalApproval;
+    case: "evalApproval";
+  } | {
+    /**
+     * `#app-debug` n3.
+     *
+     * @generated from field: app_debug.EvalResult eval_result = 7;
+     */
+    value: EvalResult;
+    case: "evalResult";
+  } | {
+    /**
      * The page could not answer; the reason is returned to the agent.
      *
      * @generated from field: string error = 15;
@@ -254,7 +348,7 @@ export type AnswerRequestRequest = Message<"app_debug.AnswerRequestRequest"> & {
  * Use `create(AnswerRequestRequestSchema)` to create a new message.
  */
 export const AnswerRequestRequestSchema: GenMessage<AnswerRequestRequest> = /*@__PURE__*/
-  messageDesc(file_app_debug, 6);
+  messageDesc(file_app_debug, 8);
 
 /**
  * @generated from message app_debug.AnswerRequestResponse
@@ -267,7 +361,57 @@ export type AnswerRequestResponse = Message<"app_debug.AnswerRequestResponse"> &
  * Use `create(AnswerRequestResponseSchema)` to create a new message.
  */
 export const AnswerRequestResponseSchema: GenMessage<AnswerRequestResponse> = /*@__PURE__*/
-  messageDesc(file_app_debug, 7);
+  messageDesc(file_app_debug, 9);
+
+/**
+ * @generated from message app_debug.EvalApproval
+ */
+export type EvalApproval = Message<"app_debug.EvalApproval"> & {
+  /**
+   * @generated from field: bool approved = 1;
+   */
+  approved: boolean;
+};
+
+/**
+ * Describes the message app_debug.EvalApproval.
+ * Use `create(EvalApprovalSchema)` to create a new message.
+ */
+export const EvalApprovalSchema: GenMessage<EvalApproval> = /*@__PURE__*/
+  messageDesc(file_app_debug, 10);
+
+/**
+ * @generated from message app_debug.EvalResult
+ */
+export type EvalResult = Message<"app_debug.EvalResult"> & {
+  /**
+   * @generated from oneof app_debug.EvalResult.outcome
+   */
+  outcome: {
+    /**
+     * The settled value, as JSON (capped by the page at 64 KiB).
+     *
+     * @generated from field: string value_json = 1;
+     */
+    value: string;
+    case: "valueJson";
+  } | {
+    /**
+     * The thrown or rejected error's message.
+     *
+     * @generated from field: string error = 2;
+     */
+    value: string;
+    case: "error";
+  } | { case: undefined; value?: undefined };
+};
+
+/**
+ * Describes the message app_debug.EvalResult.
+ * Use `create(EvalResultSchema)` to create a new message.
+ */
+export const EvalResultSchema: GenMessage<EvalResult> = /*@__PURE__*/
+  messageDesc(file_app_debug, 11);
 
 /**
  * @generated from message app_debug.LogLines
@@ -291,7 +435,7 @@ export type LogLines = Message<"app_debug.LogLines"> & {
  * Use `create(LogLinesSchema)` to create a new message.
  */
 export const LogLinesSchema: GenMessage<LogLines> = /*@__PURE__*/
-  messageDesc(file_app_debug, 8);
+  messageDesc(file_app_debug, 12);
 
 /**
  * @generated from message app_debug.LogLine
@@ -336,7 +480,7 @@ export type LogLine = Message<"app_debug.LogLine"> & {
  * Use `create(LogLineSchema)` to create a new message.
  */
 export const LogLineSchema: GenMessage<LogLine> = /*@__PURE__*/
-  messageDesc(file_app_debug, 9);
+  messageDesc(file_app_debug, 13);
 
 /**
  * @generated from message app_debug.LogLevel
@@ -362,7 +506,7 @@ export type LogLevel = Message<"app_debug.LogLevel"> & {
  * Use `create(LogLevelSchema)` to create a new message.
  */
 export const LogLevelSchema: GenMessage<LogLevel> = /*@__PURE__*/
-  messageDesc(file_app_debug, 10);
+  messageDesc(file_app_debug, 14);
 
 /**
  * @generated from message app_debug.Availability
@@ -395,7 +539,7 @@ export type Availability = Message<"app_debug.Availability"> & {
  * Use `create(AvailabilitySchema)` to create a new message.
  */
 export const AvailabilitySchema: GenMessage<Availability> = /*@__PURE__*/
-  messageDesc(file_app_debug, 11);
+  messageDesc(file_app_debug, 15);
 
 /**
  * @generated from message app_debug.SetSessionGrantRequest
@@ -422,7 +566,7 @@ export type SetSessionGrantRequest = Message<"app_debug.SetSessionGrantRequest">
  * Use `create(SetSessionGrantRequestSchema)` to create a new message.
  */
 export const SetSessionGrantRequestSchema: GenMessage<SetSessionGrantRequest> = /*@__PURE__*/
-  messageDesc(file_app_debug, 12);
+  messageDesc(file_app_debug, 16);
 
 /**
  * @generated from message app_debug.SetSessionGrantResponse
@@ -441,7 +585,7 @@ export type SetSessionGrantResponse = Message<"app_debug.SetSessionGrantResponse
  * Use `create(SetSessionGrantResponseSchema)` to create a new message.
  */
 export const SetSessionGrantResponseSchema: GenMessage<SetSessionGrantResponse> = /*@__PURE__*/
-  messageDesc(file_app_debug, 13);
+  messageDesc(file_app_debug, 17);
 
 /**
  * @generated from message app_debug.ListSessionGrantsRequest
@@ -458,7 +602,7 @@ export type ListSessionGrantsRequest = Message<"app_debug.ListSessionGrantsReque
  * Use `create(ListSessionGrantsRequestSchema)` to create a new message.
  */
 export const ListSessionGrantsRequestSchema: GenMessage<ListSessionGrantsRequest> = /*@__PURE__*/
-  messageDesc(file_app_debug, 14);
+  messageDesc(file_app_debug, 18);
 
 /**
  * @generated from message app_debug.ListSessionGrantsResponse
@@ -475,7 +619,7 @@ export type ListSessionGrantsResponse = Message<"app_debug.ListSessionGrantsResp
  * Use `create(ListSessionGrantsResponseSchema)` to create a new message.
  */
 export const ListSessionGrantsResponseSchema: GenMessage<ListSessionGrantsResponse> = /*@__PURE__*/
-  messageDesc(file_app_debug, 15);
+  messageDesc(file_app_debug, 19);
 
 /**
  * @generated from message app_debug.SessionGrant
@@ -509,7 +653,7 @@ export type SessionGrant = Message<"app_debug.SessionGrant"> & {
  * Use `create(SessionGrantSchema)` to create a new message.
  */
 export const SessionGrantSchema: GenMessage<SessionGrant> = /*@__PURE__*/
-  messageDesc(file_app_debug, 16);
+  messageDesc(file_app_debug, 20);
 
 /**
  * @generated from message app_debug.ListAuditEntriesRequest
@@ -533,7 +677,7 @@ export type ListAuditEntriesRequest = Message<"app_debug.ListAuditEntriesRequest
  * Use `create(ListAuditEntriesRequestSchema)` to create a new message.
  */
 export const ListAuditEntriesRequestSchema: GenMessage<ListAuditEntriesRequest> = /*@__PURE__*/
-  messageDesc(file_app_debug, 17);
+  messageDesc(file_app_debug, 21);
 
 /**
  * @generated from message app_debug.ListAuditEntriesResponse
@@ -550,7 +694,7 @@ export type ListAuditEntriesResponse = Message<"app_debug.ListAuditEntriesRespon
  * Use `create(ListAuditEntriesResponseSchema)` to create a new message.
  */
 export const ListAuditEntriesResponseSchema: GenMessage<ListAuditEntriesResponse> = /*@__PURE__*/
-  messageDesc(file_app_debug, 18);
+  messageDesc(file_app_debug, 22);
 
 /**
  * @generated from message app_debug.AuditEntry
@@ -619,7 +763,7 @@ export type AuditEntry = Message<"app_debug.AuditEntry"> & {
  * Use `create(AuditEntrySchema)` to create a new message.
  */
 export const AuditEntrySchema: GenMessage<AuditEntry> = /*@__PURE__*/
-  messageDesc(file_app_debug, 19);
+  messageDesc(file_app_debug, 23);
 
 /**
  * @generated from enum app_debug.WindowTarget
