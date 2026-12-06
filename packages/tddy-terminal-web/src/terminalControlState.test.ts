@@ -51,6 +51,7 @@ describe("applyTerminalControlEvent", () => {
       const state: TerminalControlState = {
         isController: true,
         holderScreenId: "my-screen-id",
+        failure: null,
       };
       const event: TerminalControlEventData = {
         holderScreenId: "new-controller-screen",
@@ -72,12 +73,12 @@ describe("applyTerminalControlEvent", () => {
       const state: TerminalControlState = {
         isController: false,
         holderScreenId: "other-screen",
+        failure: null,
       };
       const event: TerminalControlEventData = {
         holderScreenId: "my-screen-id",
         youAreController: true,
       };
-
       // When
       const next = applyTerminalControlEvent(state, event);
 
@@ -87,10 +88,57 @@ describe("applyTerminalControlEvent", () => {
     });
   });
 
+  describe("an event naming a holder after a failed claim", () => {
+    it("clears the recorded claim failure — the holder supersedes it", () => {
+      // Given — the last claim failed while nobody held the lease
+      const state: TerminalControlState = {
+        isController: false,
+        holderScreenId: "",
+        failure: "the daemon is unreachable",
+      };
+      const event: TerminalControlEventData = {
+        holderScreenId: "other-screen-xyz",
+        youAreController: false,
+      };
+
+      // When
+      const next = applyTerminalControlEvent(state, event);
+
+      // Then
+      expect(next.failure).toBe(null);
+      expect(next.holderScreenId).toBe("other-screen-xyz");
+    });
+  });
+
+  describe("an event reporting the lease free after a failed claim", () => {
+    it("keeps the recorded claim failure — the screen is still trying to take the lease", () => {
+      // Given — the last claim failed while nobody held the lease
+      const state: TerminalControlState = {
+        isController: false,
+        holderScreenId: "",
+        failure: "the daemon is unreachable",
+      };
+      const event: TerminalControlEventData = {
+        holderScreenId: "",
+        youAreController: false,
+      };
+
+      // When
+      const next = applyTerminalControlEvent(state, event);
+
+      // Then
+      expect(next.failure).toBe("the daemon is unreachable");
+    });
+  });
+
   describe("immutability", () => {
     it("does not mutate the input state", () => {
       // Given
-      const state: TerminalControlState = { isController: true, holderScreenId: "screen-a" };
+      const state: TerminalControlState = {
+        isController: true,
+        holderScreenId: "screen-a",
+        failure: null,
+      };
       const event: TerminalControlEventData = { holderScreenId: "screen-b", youAreController: false };
       const stateBefore = { ...state };
 

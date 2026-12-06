@@ -403,6 +403,7 @@ export function SessionRuntime({
                 ? {
                     isController: controlState.isController,
                     holderScreenId: controlState.holderScreenId,
+                    claimFailure: controlState.failure,
                     onClaim: claimControl,
                     claimError,
                   }
