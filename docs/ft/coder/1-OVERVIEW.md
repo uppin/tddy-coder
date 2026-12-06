@@ -84,6 +84,7 @@ its changeset wraps.
 | [App debug tools — logs and mask](1-WIP/PRD-2026-12-06-app-debug-logs.md) | `#app-debug` n2 — see the row above for the feature |
 | [App debug tools — browser eval](1-WIP/PRD-2026-12-06-app-debug-eval-browser.md) | `#app-debug` n3 — see the row above for the feature |
 | [App debug tools — state and DOM](1-WIP/PRD-2026-12-06-app-debug-inspect.md) | `#app-debug` n4 — see the row above for the feature |
+| [App debug tools — desktop eval](1-WIP/PRD-2026-12-06-app-debug-eval-desktop.md) | `#app-debug` n5 — see the row above for the feature |
 | [Restructure refusal truth and authoring gates](1-WIP/PRD-2026-09-17-restructure-refusal-truth-and-authoring-gates.md) | [Rust code restructuring](rust-code-restructuring.md) — refusal classes, import restoration, a leftover-reference preflight, `restructure snapshot`, and the authoring gates |
 | Stack tools served by the daemon | [PR stacking § PR-management tools](pr-stacking.md#pr-management-tools) — the eleven plan and read tools are daemon exec tools addressed by `queue_id`, offered by role: orchestrators all eleven, a stack's node sessions status and read for their stack |
 | Stack git tools run by the daemon | [PR stacking § Merge and repoint](pr-stacking.md#merge-and-repoint) — merge, repoint, rebase and conflicts run daemon-side in each node's worktree, addressed by `queue_id`, offered to orchestrators alone |
