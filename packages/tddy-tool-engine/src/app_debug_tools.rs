@@ -58,3 +58,64 @@ pub async fn execute_app_debug_tool(port: &dyn AppDebugPort, call: &AppDebugCall
     // TODO(windows): implement
     unimplemented!("TODO(windows): implement execute_app_debug_tool")
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A port that refuses every call with one reason, or answers every call with one result.
+    struct APort(Result<String, String>);
+
+    #[async_trait]
+    impl AppDebugPort for APort {
+        async fn offers(&self, _session_token: &str, _session_id: &str) -> bool {
+            true
+        }
+
+        async fn call(&self, _call: &AppDebugCall) -> Result<String, String> {
+            self.0.clone()
+        }
+    }
+
+    fn a_list_windows_call() -> AppDebugCall {
+        AppDebugCall {
+            session_token: "agent-token".to_string(),
+            session_id: "session".to_string(),
+            tool_name: APP_DEBUG_LIST_WINDOWS.to_string(),
+            args_json: "{}".to_string(),
+            daemon_instance_id: String::new(),
+        }
+    }
+
+    #[tokio::test]
+    async fn an_answer_from_the_port_is_the_tools_result() {
+        // Given a port that answers
+        let port = APort(Ok(r#"{"windows":[]}"#.to_string()));
+
+        // When the tool runs through it
+        let outcome = execute_app_debug_tool(&port, &a_list_windows_call()).await;
+
+        // Then the answer is the result, and it is not an error
+        assert_eq!(
+            (outcome.is_error, outcome.result_json.as_str()),
+            (false, r#"{"windows":[]}"#)
+        );
+    }
+
+    #[tokio::test]
+    async fn a_refusal_from_the_port_is_an_error_naming_its_reason() {
+        // Given a port whose gate refuses
+        let port = APort(Err(
+            "the operator has not switched this session on".to_string()
+        ));
+
+        // When the tool runs through it
+        let outcome = execute_app_debug_tool(&port, &a_list_windows_call()).await;
+
+        // Then the outcome is an error carrying the refusal's reason
+        assert_eq!(
+            (outcome.is_error, outcome.error_message.as_str()),
+            (true, "the operator has not switched this session on")
+        );
+    }
+}

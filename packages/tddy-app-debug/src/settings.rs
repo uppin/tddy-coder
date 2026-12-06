@@ -49,3 +49,25 @@ pub struct AppDebugStatus {
     pub project_urls: Vec<String>,
     pub eligible_projects: Vec<ProjectRef>,
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_running_section_is_the_one_last_adopted() {
+        // Given the tools started off with the canonical list
+        let handle = SettingsHandle::new(AppDebugToolsConfig::default());
+
+        // When the operator's accepted update is adopted
+        let next = AppDebugToolsConfig {
+            enabled: true,
+            project_urls: vec!["github.com/uppin/tddy-coder".to_string()],
+        };
+        handle.replace(next.clone());
+
+        // Then every reader sees it, including a clone of the handle
+        assert_eq!(handle.current(), next);
+        assert_eq!(handle.clone().current(), next);
+    }
+}
