@@ -61,6 +61,9 @@ pub(super) struct Served {
     pub(super) worktree_service_impl: Arc<tddy_worktree_service::WorktreeServiceImpl>,
     /// The session host roster behind the host service, for the task tools' `RosterHostIds`.
     pub(super) host_roster: Arc<tddy_host_roster::HostRoster>,
+    /// The lifecycles the roster was wired with, which the host tools resolve a host's
+    /// start, stop and scheduled shutdown through (`#host-roster` 9/10).
+    pub(super) host_lifecycles: Arc<dyn tddy_host_service::host_lifecycle::HostLifecycleResolver>,
     pub(super) vm_manager: Arc<tddy_vm::VmManager>,
 }
 
@@ -212,6 +215,19 @@ impl BuildContext {
                 ),
             );
             hosted.rpc_handlers.attach_task_tools(Arc::new(tools));
+        }
+        // The orchestrator host tools over the daemon's roster and the lifecycles it was
+        // wired with (`#host-roster` 9/10): listing, adding and removing roster hosts,
+        // starting and stopping them, and rescheduling a scheduled shutdown — every
+        // operation on a host the caller's own roster holds.
+        {
+            use tddy_daemon_rpc::exec_tool::host_tools::HostToolSources;
+            let sources = Arc::new(HostToolSources::new(
+                Arc::clone(&served.host_roster),
+                Arc::clone(&served.host_lifecycles),
+                hosted.task_registry.clone(),
+            ));
+            hosted.rpc_handlers.attach_host_tools(sources);
         }
         start_watch_waker(&shared, &hosted);
         start_automation_runner(&shared, &hosted);

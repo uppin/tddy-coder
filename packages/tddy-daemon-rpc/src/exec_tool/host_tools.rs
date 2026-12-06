@@ -5,17 +5,61 @@
 //! Feature: docs/ft/daemon/1-WIP/PRD-2026-12-04-host-roster-host-tools.md
 
 use std::sync::Arc;
+use std::time::Duration;
 
 use async_trait::async_trait;
-use serde_json::Value;
+use serde_json::{json, Value};
 use tddy_host_roster::HostRoster;
-use tddy_host_service::host_lifecycle::HostLifecycleResolver;
+use tddy_host_roster::{Reachability, RosterEntry, RosterHostView, RosterOrigin};
+use tddy_host_service::host_lifecycle::{
+    HostLifecycle, HostLifecycleCapabilities, HostLifecycleResolver, HostLifecycleState, HostPower,
+    StartedTask,
+};
 use tddy_host_service::host_roster_port::RosterCaller;
 use tddy_rpc::Status;
 use tddy_service::proto::exec_tools::{ExecuteToolRequest, ExecuteToolResponse};
-use tddy_task::TaskRegistry;
-use tddy_tool_engine::host_tools::{HostToolPort, ScheduleShutdown};
+use tddy_task::{TaskHandle, TaskRegistry};
+use tddy_tool_engine::host_tools::{
+    execute_host_tool, not_on_roster, HostToolPort, ScheduleShutdown,
+};
 use tddy_worktree_service::session_target::HomeCaller;
+
+/// How long a start or stop answer waits for its task to begin — its first log line, or its
+/// end — so the answer's "follow it with ReadTaskOutput / WaitForTask" holds at once: the task
+/// the answer names is already producing its output. A task that has begun by neither within
+/// the bound is answered as it stands, and the orchestrator follows it from there.
+const TASK_BEGIN_WAIT: Duration = Duration::from_secs(10);
+
+/// The sources the daemon's host tools run over, attached once by the composition root.
+pub struct HostToolSources {
+    roster: Arc<HostRoster>,
+    lifecycles: Arc<dyn HostLifecycleResolver>,
+    tasks: TaskRegistry,
+}
+
+impl HostToolSources {
+    pub fn new(
+        roster: Arc<HostRoster>,
+        lifecycles: Arc<dyn HostLifecycleResolver>,
+        tasks: TaskRegistry,
+    ) -> Self {
+        Self {
+            roster,
+            lifecycles,
+            tasks,
+        }
+    }
+
+    /// The host tools for one caller.
+    pub fn tools_for(&self, caller: RosterCaller) -> DaemonHostTools {
+        DaemonHostTools::new(
+            Arc::clone(&self.roster),
+            Arc::clone(&self.lifecycles),
+            self.tasks.clone(),
+            caller,
+        )
+    }
+}
 
 /// The host tools of this daemon, for one caller.
 pub struct DaemonHostTools {
@@ -39,33 +83,225 @@ impl DaemonHostTools {
             caller,
         }
     }
+
+    /// The caller's roster holds `host_id`, or the operation is refused: a host tool works only
+    /// on the caller's own roster.
+    async fn on_roster(&self, home: &HomeCaller, host_id: &str) -> Result<(), String> {
+        let entries = self
+            .roster
+            .entries(&self.caller, &home.session_id)
+            .await
+            .map_err(|error| error.to_string())?;
+        if entries.iter().any(|entry| entry.host_id == host_id) {
+            Ok(())
+        } else {
+            Err(not_on_roster(host_id))
+        }
+    }
+
+    /// The lifecycle of `host_id`, resolved for the caller's subject.
+    async fn lifecycle_of(&self, host_id: &str) -> Result<Arc<dyn HostLifecycle>, String> {
+        self.lifecycles
+            .resolve(&self.caller.subject, host_id)
+            .await
+            .map_err(|error| error.to_string())
+    }
+
+    /// The answer a start or stop gives: the task to follow, the daemon holding it, and the
+    /// task's state now — answered once the task has begun, so following it with
+    /// `ReadTaskOutput` reads what the host is already saying.
+    async fn started_json(&self, started: &StartedTask) -> Result<Value, String> {
+        let handle = self
+            .tasks
+            .get_by_str(&started.task_id.0)
+            .await
+            .ok_or_else(|| {
+                format!(
+                    "the start task the host answered, {}, cannot be read",
+                    started.task_id.0
+                )
+            })?;
+        wait_until_begun(&handle).await;
+        Ok(json!({
+            "task_id": started.task_id.0,
+            "daemon_instance_id": started.daemon_instance_id,
+            "state": super::task_tools::status_name(&handle.status()),
+        }))
+    }
+}
+
+/// Wait until `handle`'s task has begun: its log carries its first line, or it has already
+/// ended. A task that has done neither within [`TASK_BEGIN_WAIT`] is answered as it stands —
+/// the orchestrator follows it from there.
+async fn wait_until_begun(handle: &TaskHandle) {
+    let Some(log) = handle.log() else {
+        return;
+    };
+    let _ = tokio::time::timeout(TASK_BEGIN_WAIT, async {
+        loop {
+            if log.next_offset() > 0 || handle.status().is_terminal() {
+                return;
+            }
+            tokio::time::sleep(Duration::from_millis(25)).await;
+        }
+    })
+    .await;
+}
+
+/// One roster entry as the tools answer it.
+fn entry_json(entry: &RosterEntry) -> Value {
+    let mut host = json!({
+        "host_id": entry.host_id,
+        "label": entry.label,
+        "kind": entry.kind,
+    });
+    match &entry.origin {
+        RosterOrigin::Auto { via_sessions } => {
+            host["origin"] = json!("auto");
+            host["via_session_ids"] = json!(via_sessions);
+        }
+        RosterOrigin::Manual { added_unix_ms } => {
+            host["origin"] = json!("manual");
+            host["added_unix_ms"] = json!(added_unix_ms);
+        }
+    }
+    host
+}
+
+/// One live entry as the tools answer it: the entry, its reachability, and the live state it
+/// was last probed at. A key with nothing to say is left out.
+fn host_json(view: &RosterHostView) -> Value {
+    let mut host = entry_json(&view.entry);
+    host["reachable"] = json!(matches!(view.reachability, Reachability::Reachable));
+    if let Reachability::Unreachable(reason) = &view.reachability {
+        host["unreachable_reason"] = json!(reason);
+    }
+    if let Some(lifecycle) = &view.lifecycle {
+        let rendered = lifecycle_json(lifecycle);
+        let rendered = rendered
+            .as_object()
+            .expect("a lifecycle renders as an object");
+        for (key, value) in rendered {
+            host[key.as_str()] = value.clone();
+        }
+    }
+    if let Some(task) = &view.running_task {
+        host["running_task"] = json!({
+            "task_id": task.task_id,
+            "daemon_instance_id": task.daemon_instance_id,
+            "kind": task.kind,
+        });
+    }
+    if let Some(disk) = &view.disk {
+        host["disk"] = json!({
+            "free_bytes": disk.free_bytes,
+            "total_bytes": disk.total_bytes,
+            "low": disk.low,
+            "observed_unix_ms": disk.observed_unix_ms,
+        });
+    }
+    host
+}
+
+/// The power state as the tools name it.
+fn power_name(power: &HostPower) -> &'static str {
+    match power {
+        HostPower::Running => "running",
+        HostPower::Stopped => "stopped",
+        HostPower::Starting => "starting",
+        HostPower::Stopping => "stopping",
+        HostPower::Failed(_) => "failed",
+        HostPower::Unknown(_) => "unknown",
+    }
+}
+
+/// The supported operations, in the order the catalogue lists them.
+fn operations_of(capabilities: &HostLifecycleCapabilities) -> Vec<&'static str> {
+    let mut operations = Vec::new();
+    if capabilities.start {
+        operations.push("start");
+    }
+    if capabilities.stop {
+        operations.push("stop");
+    }
+    if capabilities.set_shutdown {
+        operations.push("set_shutdown");
+    }
+    if capabilities.extend_shutdown {
+        operations.push("extend_shutdown");
+    }
+    if capabilities.cancel_shutdown {
+        operations.push("cancel_shutdown");
+    }
+    operations
+}
+
+/// A host's last-observed lifecycle as the tools answer it: the power state with the provider's
+/// reason when it has one, the scheduled shutdown when one is set, and the supported operations.
+fn lifecycle_json(state: &HostLifecycleState) -> Value {
+    let mut lifecycle = json!({
+        "power": power_name(&state.power),
+    });
+    if let HostPower::Failed(reason) | HostPower::Unknown(reason) = &state.power {
+        lifecycle["power_reason"] = json!(reason);
+    }
+    if let Some(shutdown_at_unix_ms) = state.shutdown_at_unix_ms {
+        lifecycle["shutdown_at_unix_ms"] = json!(shutdown_at_unix_ms);
+    }
+    lifecycle["operations"] = json!(operations_of(&state.capabilities));
+    lifecycle
 }
 
 #[async_trait]
 impl HostToolPort for DaemonHostTools {
     async fn list_hosts(&self, home: &HomeCaller) -> Result<Value, String> {
-        let _ = (home, &self.roster, &self.caller);
-        todo!("TODO(host-tools): implement")
+        let views = self
+            .roster
+            .view(&self.caller, &home.session_id)
+            .await
+            .map_err(|error| error.to_string())?;
+        Ok(json!({
+            "hosts": views.iter().map(host_json).collect::<Vec<_>>(),
+        }))
     }
 
     async fn add_host(&self, home: &HomeCaller, host_id: &str) -> Result<Value, String> {
-        let _ = (home, host_id);
-        todo!("TODO(host-tools): implement")
+        let entry = self
+            .roster
+            .add(&self.caller, &home.session_id, host_id)
+            .await
+            .map_err(|error| error.to_string())?;
+        Ok(entry_json(&entry))
     }
 
     async fn remove_host(&self, home: &HomeCaller, host_id: &str) -> Result<Value, String> {
-        let _ = (home, host_id);
-        todo!("TODO(host-tools): implement")
+        self.on_roster(home, host_id).await?;
+        let removed = self
+            .roster
+            .remove(&self.caller, &home.session_id, host_id)
+            .await
+            .map_err(|error| error.to_string())?;
+        Ok(json!({ "removed": removed }))
     }
 
     async fn start_host(&self, home: &HomeCaller, host_id: &str) -> Result<Value, String> {
-        let _ = (home, host_id, &self.lifecycles, &self.tasks);
-        todo!("TODO(host-tools): implement")
+        self.on_roster(home, host_id).await?;
+        let lifecycle = self.lifecycle_of(host_id).await?;
+        let started = lifecycle
+            .start(&self.tasks, &home.session_id)
+            .await
+            .map_err(|error| error.to_string())?;
+        self.started_json(&started).await
     }
 
     async fn stop_host(&self, home: &HomeCaller, host_id: &str) -> Result<Value, String> {
-        let _ = (home, host_id);
-        todo!("TODO(host-tools): implement")
+        self.on_roster(home, host_id).await?;
+        let lifecycle = self.lifecycle_of(host_id).await?;
+        let stopped = lifecycle
+            .stop(&self.tasks, &home.session_id)
+            .await
+            .map_err(|error| error.to_string())?;
+        self.started_json(&stopped).await
     }
 
     async fn schedule_host_shutdown(
@@ -74,8 +310,15 @@ impl HostToolPort for DaemonHostTools {
         host_id: &str,
         change: ScheduleShutdown,
     ) -> Result<Value, String> {
-        let _ = (home, host_id, change);
-        todo!("TODO(host-tools): implement")
+        self.on_roster(home, host_id).await?;
+        let lifecycle = self.lifecycle_of(host_id).await?;
+        let state = match change {
+            ScheduleShutdown::At(at_unix_ms) => lifecycle.set_shutdown(at_unix_ms).await,
+            ScheduleShutdown::ExtendBy(by_ms) => lifecycle.extend_shutdown(by_ms).await,
+            ScheduleShutdown::Cancel => lifecycle.cancel_shutdown().await,
+        }
+        .map_err(|error| error.to_string())?;
+        Ok(json!({ "state": lifecycle_json(&state) }))
     }
 }
 
@@ -86,8 +329,26 @@ impl super::ExecToolRpcHandler {
         req: &ExecuteToolRequest,
         sessions_base: &std::path::Path,
     ) -> Result<ExecuteToolResponse, Status> {
-        let _ = (req, sessions_base);
-        // TODO(host-tools): implement
-        Err(Status::unimplemented("host tools"))
+        let sources = self.host_tools()?;
+        let (home, _role) =
+            super::task_tools::task_tool_caller(sessions_base, &req.session_id, &req.tool_name)?;
+        // The roster caller, the way `HostServiceImpl::roster_caller` builds one: the signed-in
+        // person and the OS user their sessions run as. A call carrying no session, or one whose
+        // person maps to no OS user here, has no roster to answer.
+        let subject = (self.user_resolver)(&req.session_token)
+            .ok_or_else(|| Status::unauthenticated("invalid or expired session"))?;
+        let os_user = self
+            .config
+            .os_user_for_github(&subject)
+            .ok_or_else(|| Status::permission_denied("user not mapped to OS user"))?;
+        let tools = sources.tools_for(RosterCaller { subject, os_user });
+        let outcome = execute_host_tool(&tools, &home, &req.tool_name, &req.args_json).await;
+        Ok(ExecuteToolResponse {
+            result_json: outcome.result_json,
+            is_error: outcome.is_error,
+            error_message: outcome.error_message,
+            job_id: outcome.job_id,
+            job_running: outcome.job_running,
+        })
     }
 }

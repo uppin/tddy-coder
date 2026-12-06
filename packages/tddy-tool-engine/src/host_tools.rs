@@ -55,8 +55,52 @@ pub enum ScheduleShutdown {
 /// `ScheduleHostShutdown`'s arguments: `host_id` and exactly one of `at_unix_ms`, `extend_by_ms`,
 /// `cancel: true`.
 pub fn schedule_args_of(args: &Value) -> Result<(String, ScheduleShutdown), String> {
-    let _ = args;
-    todo!("TODO(host-tools): implement")
+    let host_id = host_id_argument(args)?;
+    let at_unix_ms = match args.get("at_unix_ms") {
+        None | Some(Value::Null) => None,
+        Some(value) => Some(value.as_u64().ok_or_else(|| {
+            format!("at_unix_ms must be a whole number of milliseconds, not {value}")
+        })?),
+    };
+    let extend_by_ms = match args.get("extend_by_ms") {
+        None | Some(Value::Null) => None,
+        Some(value) => {
+            let by_ms = value.as_u64().ok_or_else(|| {
+                format!("extend_by_ms must be a whole number of milliseconds, not {value}")
+            })?;
+            if by_ms == 0 {
+                return Err(
+                    "extend_by_ms moves the shutdown at least 1 ms later, not 0".to_string()
+                );
+            }
+            Some(by_ms)
+        }
+    };
+    let cancel = match args.get("cancel") {
+        None | Some(Value::Null) => false,
+        Some(Value::Bool(cancel)) => *cancel,
+        Some(other) => return Err(format!("cancel must be true or false, not {other}")),
+    };
+    let change = match (at_unix_ms, extend_by_ms, cancel) {
+        (Some(at_unix_ms), None, false) => ScheduleShutdown::At(at_unix_ms),
+        (None, Some(extend_by_ms), false) => ScheduleShutdown::ExtendBy(extend_by_ms),
+        (None, None, true) => ScheduleShutdown::Cancel,
+        _ => {
+            return Err(
+                "ScheduleHostShutdown takes exactly one of at_unix_ms, extend_by_ms, cancel"
+                    .to_string(),
+            );
+        }
+    };
+    Ok((host_id, change))
+}
+
+/// `host_id`: the host the operation names, as `ListHosts` answers it.
+fn host_id_argument(args: &Value) -> Result<String, String> {
+    match args.get("host_id").and_then(Value::as_str) {
+        Some(host_id) if !host_id.trim().is_empty() => Ok(host_id.to_string()),
+        _ => Err("host_id is required: the host as ListHosts answers it".to_string()),
+    }
 }
 
 /// The six tools' definitions.
@@ -144,15 +188,57 @@ pub trait HostToolPort: Send + Sync {
     }
 }
 
-/// Read `args_json` for `tool_name` and run it on `port`.
+/// Read `args_json` for `tool_name` and run it on `port`. A malformed call — an unknown tool, an
+/// unparseable `args_json`, a missing `host_id`, a `ScheduleHostShutdown` without exactly one
+/// change — is refused naming it, and the port is not asked. A refusal the port answers travels
+/// verbatim: the provider's reason is the answer.
 pub async fn execute_host_tool(
     port: &dyn HostToolPort,
     home: &HomeCaller,
     tool_name: &str,
     args_json: &str,
 ) -> ToolOutcome {
-    let _ = (port, home, tool_name, args_json);
-    todo!("TODO(host-tools): implement")
+    match answer(port, home, tool_name, args_json).await {
+        Ok(value) => ToolOutcome::ok(value.to_string()),
+        Err(message) => ToolOutcome::err(message),
+    }
+}
+
+/// The JSON `tool_name` answers for `args_json`, from the port.
+async fn answer(
+    port: &dyn HostToolPort,
+    home: &HomeCaller,
+    tool_name: &str,
+    args_json: &str,
+) -> Result<Value, String> {
+    if !is_host_tool(tool_name) {
+        return Err(format!("unknown host tool: {tool_name}"));
+    }
+    let args: Value =
+        serde_json::from_str(args_json).map_err(|e| format!("invalid args_json: {e}"))?;
+    match tool_name {
+        LIST_HOSTS => port.list_hosts(home).await,
+        ADD_HOST => {
+            let host_id = host_id_argument(&args)?;
+            port.add_host(home, &host_id).await
+        }
+        REMOVE_HOST => {
+            let host_id = host_id_argument(&args)?;
+            port.remove_host(home, &host_id).await
+        }
+        START_HOST => {
+            let host_id = host_id_argument(&args)?;
+            port.start_host(home, &host_id).await
+        }
+        STOP_HOST => {
+            let host_id = host_id_argument(&args)?;
+            port.stop_host(home, &host_id).await
+        }
+        _ => {
+            let (host_id, change) = schedule_args_of(&args)?;
+            port.schedule_host_shutdown(home, &host_id, change).await
+        }
+    }
 }
 
 #[cfg(test)]
