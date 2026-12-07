@@ -22,6 +22,13 @@ in `daemon_settings.rs`.
 | `GetClientConfig` | **no** | the payload a browser gets unauthenticated at `GET /api/config` |
 | `GetIntegrationStatus` | yes | the live state of each optional integration the daemon has wired — see [Integration status](#integration-status) |
 
+**The gate is a mapped login, not just a verified token.** Every gated method admits a caller only
+when their session token verifies **and** its login is mapped in the daemon's `users.yaml` — the same
+rule every other gated RPC resolves an OS user by, read live so a supervisor reload applies. A valid
+token for a login no row maps is refused, naming `users.yaml`; there is no default OS user and no
+fallback. This is what keeps a login any peer vouches for from reading or rewriting a daemon's
+configuration — its LiveKit secret included — or minting room JWTs through it.
+
 `GetClientConfig` is deliberately ungated: it is read *before* sign-in, because it is what tells a
 page there is a daemon to sign in to. It carries a LiveKit URL and room name, the agent allowlist,
 the debug mask, the instance id and `auth_flow` — which GitHub sign-in this daemon serves
@@ -31,11 +38,11 @@ bootstrap at all.
 
 ## Integration status
 
-An optional integration — LiveKit and Telegram — has one answer to "is it configured, is it up", and
-`GetIntegrationStatus` returns it: a list with one entry per wired integration, ordered by id, each
-with its label, its state and when it entered that state. The call is gated like `GetConfig`, and is
-served by the daemon itself rather than by the integration, so it stays readable when the
-integration is the thing that is down.
+An optional integration — LiveKit, Telegram and GitHub sign-in — has one answer to "is it configured,
+is it up", and `GetIntegrationStatus` returns it: a list with one entry per wired integration, ordered
+by id, each with its label, its state and when it entered that state. The call is gated like
+`GetConfig`, and is served by the daemon itself rather than by the integration, so it stays readable
+when the integration is the thing that is down.
 
 | State | Means |
 |---|---|
@@ -67,6 +74,15 @@ The daemon checks the bot's identity with Telegram before it starts listening fo
 a revoked token shows as `Unreachable` before any message is due. **No reported Telegram error
 contains the bot token**: Telegram's API addresses embed it, and it is replaced with `<bot-token>`
 before the error is recorded. The `telegram:` block gains no field for any of this.
+
+GitHub sign-in reports as `github`, labelled **GitHub sign-in**, from the `github:` block alone —
+read once at wiring, since the block is what turns the surface on:
+
+| Config | State |
+|---|---|
+| no `github:` block | `Disabled` — no sign-in is served; the daemon still holds its signing key and serves its session services |
+| a block naming a provider (`stub: true`, or a `client_id`) | `Connected` — the provider is registered, which is all the wiring can know at startup |
+| a block naming neither | `Misconfigured` — missing `github.client_id`; the daemon starts no auth service for it, and the vaults stay unopened |
 
 ### On the settings screen
 

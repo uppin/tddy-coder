@@ -44,7 +44,7 @@ fn test_binaries_of(crate_name: &str) -> BTreeSet<String> {
 /// kind cannot move at all, because `CARGO_MANIFEST_DIR` would then name whichever crate it landed
 /// in and the assertion would silently be about something else. `tddy-workflow-recipes`'
 /// `proto_workflow_contracts.rs` is the same shape and stays put for the same reason.
-const BELONGS_HERE: [&str; 44] = [
+const BELONGS_HERE: [&str; 45] = [
     "session_agent_remote_acceptance.rs",
     "remote_managed_worktree_cross_host_acceptance.rs",
     "split_session_resume_acceptance.rs",
@@ -107,6 +107,9 @@ const BELONGS_HERE: [&str; 44] = [
     // Mounts `runtime::build` with a subscriber registered on its options, which is this crate's own
     // seam for an embedding host (`RuntimeOptions::with_notification_subscriber`).
     "runtime_notification_subscriber_acceptance.rs",
+    // Mounts `runtime::build` with no `github:` block, over this crate's own common-room seam
+    // (`RuntimeOptions::with_common_room_connector`).
+    "optional_github_acceptance.rs",
     // Mounts `runtime::build`, whose one coding-agent registry load refuses a broken tool file, and
     // reads the instance Telegram was given through this crate's `RuntimeTasks::telegram_coding_agents`.
     "host_registry_load.rs",

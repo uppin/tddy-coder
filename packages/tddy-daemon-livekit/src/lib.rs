@@ -38,6 +38,7 @@
 pub mod agent_room_ports;
 pub mod checkout_probe;
 mod codex_oauth_participant_metadata;
+pub mod common_room_connector;
 pub mod common_room_supervisor;
 pub mod connection_counters;
 pub mod livekit_peer_discovery;

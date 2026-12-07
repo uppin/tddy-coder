@@ -113,9 +113,10 @@ it. No `auth_storage` means none of this — no vaults, no accounts entry, `cred
    its `CommonRoomPeerRegistry`, before auth — the roster is also where peers' session-token keys
    are read from, so the key directory and peer discovery cannot disagree about whether there is a
    room.
-2. With a `github:` block, `tddy_daemon_auth::load_signing_key` loads — or on first boot generates —
-   the `DaemonSigningKey`, against a config whose `tddy_data_dir` the runtime has already pinned.
-   With no `github:` block nothing signs or verifies, and no key is loaded.
+2. `tddy_daemon_auth::load_signing_key` loads — or on first boot generates — the `DaemonSigningKey`,
+   against a config whose `tddy_data_dir` the runtime has already pinned. The key is unconditional:
+   every daemon signs and verifies session tokens, `github:` block or not — `github:` turns on
+   GitHub sign-in, the credential vaults and first-login enrolment, not the identity beneath them.
 3. The key directory is `CommonRoomKeyDirectory` over that registry when there is a room, else
    `StandaloneKeyDirectory`. One `SessionTokens` is built from key + directory and passed to
    `build_auth_entries_admitting`, with the host's [first-login admission](#first-login-admission);

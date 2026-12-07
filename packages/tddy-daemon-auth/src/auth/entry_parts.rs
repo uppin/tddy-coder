@@ -9,7 +9,7 @@ use tddy_credentials::SessionVaults;
 use tddy_daemon_extensions::RoomTokenMinter;
 use tddy_daemon_kernel::config::{DaemonConfig, GitHubConfig};
 use tddy_daemon_kernel::SessionUserResolver;
-use tddy_github::{LoginAdmission, RealGitHubProvider, StubGitHubProvider, TokenKind};
+use tddy_github::{LoginAdmission, RealGitHubProvider, StubGitHubProvider};
 use tddy_rpc::ServiceEntry;
 use tddy_service::LiveKitTokenServiceServer;
 
@@ -97,19 +97,7 @@ pub(super) fn probed_credential_vaults_on(
     Ok(credential_vaults)
 }
 
-pub(super) fn session_user_resolver(tokens: &SessionTokens) -> SessionUserResolver {
-    let verifier = Arc::clone(tokens.verifier());
-    let user_resolver: SessionUserResolver = Arc::new(move |token: &str| {
-        verifier
-            .verify_now(token)
-            .ok()
-            .filter(|c| c.kind == TokenKind::Access)
-            .map(|c| c.login)
-    });
-    user_resolver
-}
-
-pub(super) fn livekit_token_service_entry(
+pub(crate) fn livekit_token_service_entry(
     config: &DaemonConfig,
     minter: Arc<dyn RoomTokenMinter + 'static>,
     user_resolver: &SessionUserResolver,

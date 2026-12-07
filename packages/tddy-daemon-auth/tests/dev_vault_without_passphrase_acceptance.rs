@@ -135,12 +135,7 @@ fn a_daemon_signing_in_with_real_github_does_not_start_with_the_switch() {
     ));
 
     // When auth is wired at startup
-    let built = tddy_daemon_auth::build_auth_entries(
-        &config,
-        "127.0.0.1",
-        8080,
-        tddy_daemon_livekit::room_tokens::room_token_minter(None),
-    );
+    let built = tddy_daemon_auth::build_auth_entries(&config, "127.0.0.1", 8080);
 
     // Then the daemon refuses to start, naming the setting and what it needs
     let error = built

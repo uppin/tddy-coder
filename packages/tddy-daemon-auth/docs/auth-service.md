@@ -51,12 +51,15 @@ without a breaking change riding along.
 | `stub: true` | `StubGitHubProvider::new_with_callback`, with `stub_codes` registered through `register_code_mappings` | both; declared as `redirect` |
 | `client_id` **and** `client_secret` | `RealGitHubProvider::new(client_id, client_secret, redirect_uri)` — a confidential client | redirect (the device flow works too, and never sends the secret) |
 | `client_id` and **no** `client_secret` | `RealGitHubProvider::new_public(client_id)` — a public client | device |
-| neither a stub nor a `client_id`, or no `github:` block | none — `AuthBuildResult::unauthenticated()` | none |
+| neither a stub nor a `client_id`, or no `github:` block | none — no entries; the resolver from the session identity is still handed back | none |
 
 These are two configurations, not a fallback: a deployment declares which one it is by what it
 supplies. A secret inside a downloadable application is public the day it ships, so a desktop
 install is the public-client row. `redirect_uri` defaults to `http://{web_host}:{web_port}/auth/callback`
-and feeds only the stub and the confidential client; a public client holds no callback.
+and feeds only the stub and the confidential client; a public client holds no callback. A block
+naming neither a stub nor a `client_id` registers no auth service, and the integration board reports
+GitHub sign-in `Misconfigured` naming `github.client_id` — the vaults stay unopened, because no
+login can ever complete to fill one.
 
 **A public client refuses the redirect flow.** Its `GetAuthUrl` and `ExchangeCode` both answer
 `failed_precondition`, naming the device flow, so an operator is never sent to GitHub and back for an
@@ -301,12 +304,15 @@ A future I/O-backed directory must keep a local view that a background task refr
 from it; one that awaited inside `public_key_for` would refuse every peer token as unknown, with a
 warning naming the key id rather than a loud failure.
 
-**`SessionTokens`** is one signer plus one verifier, built **once per daemon** in `runtime::build`
-and handed to `build_auth_entries_admitting`, the local socket, `local_token.LocalTokenService` and the
-session host's split and jailed-codebase agent credentials. No path may construct a second key —
-that would be an identity no peer was told about. `build_auth_entries(config, …)` remains for a
-daemon with no signing identity (no `github:` block), and answers it with `user_resolver: None`, so
-the wiring layer registers no session services — a refusal, not a permissive default.
+**`SessionTokens`** is one signer plus one verifier, built **once per daemon** in `runtime::build` —
+by [`session_identity.rs`](../../../tddy-daemon-auth/src/session_identity.rs)'s
+`build_session_identity`, which loads the key with or without a `github:` block — and handed to
+`build_auth_entries_admitting`, the local socket, `local_token.LocalTokenService` and the session
+host's split and jailed-codebase agent credentials. No path may construct a second key — that would
+be an identity no peer was told about. `build_auth_entries(config, …)` is the standalone shape of the
+same build for a daemon that belongs to no fleet: it loads the key unconditionally too and returns
+the working resolver on every path; only `auth.AuthService` needs a `github:` block, and with none
+the result carries no entries.
 
 **`SessionTokens::renew_agent(current, session_id)`** re-mints a session agent's own token: the
 agent's `tddy-tools --mcp` calls it through the reserved `tddy.token.RenewAgentSession` exec-tool

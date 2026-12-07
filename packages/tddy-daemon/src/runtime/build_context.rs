@@ -66,8 +66,7 @@ pub(super) struct BuildContext {
     /// once — a second open would start a second sampler over the same day files.
     pub(super) metrics_store: Option<Arc<tddy_metrics_store::MetricsStore>>,
     /// Whether opening the metrics store was already attempted (at mount time), so
-    /// `into_runtime` does not retry — and log — a failed open a second time. A daemon built
-    /// without authentication never mounts, so its `into_runtime` fallback is the attempt.
+    /// `into_runtime` does not retry — and log — a failed open a second time.
     pub(super) metrics_store_attempted: bool,
     /// The session host once `install_session_host` has `Arc`'d it, shared with the metrics
     /// sampler's task-count closure: the store is opened before the host exists, but the
@@ -101,7 +100,7 @@ impl BuildContext {
         let open_rooms = tddy_daemon_livekit::connection_counters::OpenRooms::new(metrics.clone());
         let registries = Registries::open(
             &config,
-            identity.user_resolver.as_ref(),
+            &identity.user_resolver,
             &identity.keys.tddy_data_dir,
             metrics.clone(),
             Arc::clone(&open_rooms),
@@ -206,15 +205,20 @@ impl BuildContext {
         // room can invoke every service without an HTTP origin — and keep serving them on whatever
         // room the configuration names next. Joining is the host's to start: assembling a runtime
         // dials nothing.
-        self.tasks.common_room = Some(self.registries.common_room.task(Arc::new(
-            DaemonCommonRoomConnector::new(
-                self.config.clone(),
-                cloned_entries(&self.identity.rpc_entries),
-                self.peer_discovery.take(),
-                self.metrics.clone(),
-                Arc::clone(&self.open_rooms),
-            ),
-        )));
+        // The connector itself is the host's choice, made once in `RuntimeOptions` — LiveKit in
+        // production, a hub in a suite.
+        let parts = tddy_daemon_livekit::common_room_connector::CommonRoomParts {
+            config: self.config.clone(),
+            entries: cloned_entries(&self.identity.rpc_entries),
+            peer_discovery: self.peer_discovery.take(),
+            metrics: self.metrics.clone(),
+            open_rooms: Arc::clone(&self.open_rooms),
+        };
+        self.tasks.common_room = Some(
+            self.registries
+                .common_room
+                .task(self.options.common_room_connectors.connector(parts)),
+        );
 
         // The roster every agent-tool socket serves, so a tool call over one reaches the very
         // handlers the UI does. A server daemon serves it on each session OS user's own socket; an
@@ -275,8 +279,8 @@ impl BuildContext {
     }
 
     pub(super) fn into_runtime(mut self) -> DaemonRuntime {
-        // Normally already opened at mount time (so the session host shares the `Arc`);
-        // this is the attempt for a daemon that mounted nothing.
+        // Normally already opened at mount time (so the session host shares the `Arc`); this
+        // second attempt is a no-op then, and a safety net for a mount path that skipped it.
         self.open_metrics_store();
         let metrics_store = self.metrics_store.take();
         DaemonRuntime {

@@ -30,7 +30,7 @@ pub(super) struct Registries {
 impl Registries {
     pub(super) fn open(
         config: &DaemonConfig,
-        user_resolver: Option<&SessionUserResolver>,
+        user_resolver: &SessionUserResolver,
         tddy_data_dir: &std::path::Path,
         metrics: Option<Arc<tddy_metrics::DaemonMetrics>>,
         open_rooms: Arc<tddy_daemon_livekit::connection_counters::OpenRooms>,
@@ -39,13 +39,14 @@ impl Registries {
         // roster because the roster holds it; the connection it supervises is assembled at the end,
         // once there is a roster to serve on the room.
         let common_room = Arc::new(SupervisedCommonRoom::new(config.livekit.as_ref()));
-        // The same rule that admits a caller to every other gated daemon RPC — this one reads and
-        // writes the daemon's own LiveKit credentials.
-        let config_service_authenticator =
-            tddy_session_lifecycle::auth::session_token_authenticator(
-                user_resolver,
-                DaemonConfigServiceServer::<DaemonConfigServiceImpl>::NAME,
-            );
+        // The rule that admits a caller to every other gated daemon RPC — the token verifies and
+        // its login is mapped in this daemon's `users:` — applied to the one that reads and writes
+        // the daemon's own LiveKit credentials.
+        let config_service_authenticator = tddy_daemon_auth::mapped_login_authenticator(
+            user_resolver,
+            config.users.clone(),
+            DaemonConfigServiceServer::<DaemonConfigServiceImpl>::NAME,
+        );
 
         // Create one shared CliSessionManager — injected into both the Telegram spawn path and
         // DaemonSessionHost so that Telegram-launched sessions are attachable via the terminal RPCs.
@@ -124,6 +125,11 @@ impl Plugins {
         telegram_status.report(tddy_telegram::status::configured_state(
             config.telegram.as_ref(),
         ));
+        // GitHub sign-in's entry, said once at wiring: what the `github:` block alone implies —
+        // sign-in off, the provider registered, or a block that names neither.
+        integration_board
+            .reporter(tddy_daemon_auth::GITHUB_INTEGRATION_ID, "GitHub sign-in")
+            .report(tddy_daemon_auth::github_sign_in_state(config));
         let livekit_reach = tddy_daemon_livekit::LiveKitSessionReach::new(
             config.clone(),
             Arc::clone(shared_session_rooms),

@@ -14,6 +14,17 @@ of the host's own GitHub CLI, with no vault account involved.
 The process environment is not a credential. `GITHUB_TOKEN` and `GH_TOKEN` are never read, in the
 daemon or in a session, and exporting them rescues nothing.
 
+## What the `github:` block turns on
+
+The block is GitHub **sign-in** and what is built on it, nothing more: the `auth.AuthService` surface
+the dashboard signs in through (redirect or device flow), the credential vaults a completed login
+retains its token in, and first-login enrolment on a desktop. The signing identity beneath it — the
+per-daemon Ed25519 key, the verifier, the session-user resolver, the local-token and room-token
+mints — is unconditional and loads on every daemon, so a host with no `github:` block (a headless
+peer in a fleet) still signs and verifies session tokens and serves every session service; it simply
+has no sign-in, no vault and no enrolment, and says so once at startup naming the block. See
+[Cross-daemon session authentication](session-auth.md#security--configuration).
+
 ## What a session acts as
 
 | What | Source |

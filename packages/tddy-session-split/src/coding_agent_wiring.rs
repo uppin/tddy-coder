@@ -44,7 +44,7 @@ impl CodingAgentToolHost {
         let tokens = self.tokens.as_ref().ok_or_else(|| {
             Status::failed_precondition(
                 "this daemon signs no session tokens, so a coding agent's tool calls could not be \
-                 authenticated: configure `github:` — which gives the daemon its signing identity",
+                 authenticated",
             )
         })?;
         let tddy_tools = resolve_tddy_tools_path(&self.config)?;

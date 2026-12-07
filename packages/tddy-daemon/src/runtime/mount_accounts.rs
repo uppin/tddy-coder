@@ -97,10 +97,7 @@ impl BuildContext {
                 tddy_daemon_livekit::LiveKitPeerForwarder::new(room_slot.clone()),
                 config,
             );
-            let daemon_signing_key = Arc::new(self.identity.keys.signing_key.take().expect(
-                "signing_key is set whenever session_tokens is set (both come from the \
-                 same `Some(key)` branch above)",
-            ));
+            let daemon_signing_key = Arc::new(self.identity.signing_key.clone());
             match crate::credential_sync::build(
                 config,
                 daemon_signing_key,
