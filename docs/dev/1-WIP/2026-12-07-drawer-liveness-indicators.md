@@ -5,6 +5,7 @@
 **Type**: Feature
 **Complexity**: 2 — one package (`tddy-session-web`), a handful of owned symbols, unit and component tests
 **Base**: `feature/live-truth/liveness-states` (n3, #1182)
+**PR**: [#1183](https://github.com/uppin/tddy-coder/pull/1183)
 
 ## Initial Discovery
 
@@ -40,7 +41,10 @@ All three non-stopped states sit in the Active group. An `UNSPECIFIED` listing (
 - `SessionIndicatorDot` draws both states, in the dot shape and the house shape.
 - `connectionStatusForSession` distinguishes the states, and the Active/Remaining partition puts the three non-stopped states in Active.
 - The orchestrator painting rule (`useSessionsDrawerSessionList.ts:85-92`) counts `LIVE` children only.
-- `livenessOf(session)` maps `UNSPECIFIED` from `isActive`, marked `TODO(remove once every daemon sends liveness)`.
+- `livenessOf(session)` (`utils/sessionLiveness.ts`) maps `UNSPECIFIED` from `isActive`, marked `TODO(remove once every daemon sends liveness)`.
+- `ConnectionStatus` gains `"unreachable"` and `"was-live"`, plus the helper `isLiveStatus(status)`.
+  - `sessionBaseView.ts`'s `isDormant` must read `!isLiveStatus(…)`, so a was-live or unreachable session still gets the dormant pane and Resume.
+  - The guard test pins that.
 
 ## Boundaries
 
@@ -122,9 +126,21 @@ Unit tests:
 | Test | File |
 |---|---|
 | `sessionIndicatorFor` maps each `liveness`, and `UNSPECIFIED` from `isActive` | `packages/tddy-session-web/src/lib/sessionIndicator.test.ts` |
+| a was-live or unreachable session keeps the dormant pane and Resume (guard) | `packages/tddy-session-web/src/sessionBaseView.test.ts` |
 | the partition by `liveness` | `packages/tddy-session-web/src/utils/sessionStackGroups.test.ts` |
 
 ## Technical Debt & Production Readiness
+
+- **Acceptance-test review:** the operator waived it for nodes 3–5 (2026-12-08).
+
+## Red state (contract commit)
+
+| Test | Fails with |
+|---|---|
+| `SessionDrawerLivenessIndicators.cy.tsx` (3 of 4) | no `unreachable` or `was-live` `data-status`; was-live and unreachable rows fold under More (the orchestrator guard passes) |
+| `sessionIndicator.test.ts` (2 of 4 new) | `"disconnected"` where `"unreachable"` or `"was-live"` was wanted (the stopped and `UNSPECIFIED` guards pass) |
+| `sessionStackGroups.test.ts` (1) | was-live and unreachable rows land in the remaining partition |
+| `sessionBaseView.test.ts` guard | passes, and must keep passing through green |
 
 - `TODO(remove once every daemon sends liveness)` on `livenessOf`'s `UNSPECIFIED` mapping (consented compat).
 
@@ -148,10 +164,10 @@ Unit tests:
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` for items this change touches (Step 2b)
 - [x] Create/update PRD documentation
 - [x] Create changeset (this document)
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
-- [ ] USER REVIEW — acceptance tests
-- [ ] TDD Red — write failing unit/integration tests
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
+- [x] USER REVIEW — acceptance tests
+- [x] TDD Red — write failing unit/integration tests
 - [ ] TDD Green — implement with quality code
 - [ ] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete

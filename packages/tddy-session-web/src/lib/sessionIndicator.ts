@@ -9,7 +9,15 @@ import type { SessionEntry } from "tddy-client-web/gen/session_pb";
  *
  * PRD: docs/ft/daemon/session-notifications.md § Indicator model.
  */
-export type SessionIndicator = "disconnected" | "connected" | "working" | "needs-input";
+export type SessionIndicator =
+  | "disconnected"
+  | "connected"
+  | "working"
+  | "needs-input"
+  /** Held while its target cannot be asked: a broken-connection icon (`#live-truth` 4/5). */
+  | "unreachable"
+  /** Running before the daemon stopped; reactivated on click: a hollow green ring. */
+  | "was-live";
 
 /**
  * How long a session keeps blinking after its last reported activity.
@@ -62,10 +70,11 @@ const NOTHING_RECORDED: SessionNotificationState = {
  * the row, and so the decay is testable without waiting 30 seconds for it.
  */
 export function sessionIndicatorFor(
-  session: Pick<SessionEntry, "isActive" | "pendingElicitation">,
+  session: Pick<SessionEntry, "isActive" | "pendingElicitation" | "liveness">,
   state: SessionNotificationState | undefined,
   nowMs: number,
 ): SessionIndicator {
+  // TODO(drawer-liveness): implement — "unreachable" and "was-live" from `livenessOf(session)`
   if (!session.isActive) {
     return "disconnected";
   }

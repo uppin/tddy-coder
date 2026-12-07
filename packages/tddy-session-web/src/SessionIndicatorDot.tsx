@@ -32,6 +32,9 @@ export const SESSION_INDICATOR_COLOR: Record<SessionIndicator, string> = {
   working: "bg-green-500",
   disconnected: "bg-gray-400",
   "needs-input": "bg-yellow-500",
+  // TODO(drawer-liveness): implement — a hollow green ring, and the broken-connection icon
+  unreachable: "bg-gray-400",
+  "was-live": "bg-gray-400",
 };
 
 /** The same colours for the house icon, which is drawn in text colour rather than filled. */
@@ -40,6 +43,9 @@ export const SESSION_INDICATOR_TEXT_COLOR: Record<SessionIndicator, string> = {
   working: "text-green-500",
   disconnected: "text-gray-400",
   "needs-input": "text-yellow-500",
+  // TODO(drawer-liveness): implement
+  unreachable: "text-gray-400",
+  "was-live": "text-gray-400",
 };
 
 /** The class carrying the fade-in/fade-out animation; see `sessionIndicatorDotStyles.ts`. */
