@@ -28,7 +28,6 @@ use crate::labels::StartLabels;
 use crate::limits::encode_limits;
 use axum::{http::StatusCode, routing::get, Router};
 use prometheus_client::encoding::text::encode;
-use prometheus_client::encoding::EncodeLabelSet;
 use prometheus_client::metrics::counter::Counter;
 use prometheus_client::metrics::family::Family;
 use prometheus_client::metrics::gauge::Gauge;

@@ -1,9 +1,10 @@
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
-use tokio::io::AsyncReadExt as _;
-use tokio::io::AsyncReadExt as _;
-use tokio::io::AsyncReadExt as _;
+// TODO(bounds-sweep): the three duplicated `use tokio::io::AsyncReadExt as _;` lines the move's
+// import pass wrote here (one per moved item) were removed by hand — none of the moved code reads
+// a stream, and `clippy -D warnings` rejects the unused imports. Build fix after a move, not moved
+// code.
 
 /// How far a follower has delivered a file: kept in memory, or persisted to a file of this host so
 /// a follower that replaces it reads on from the same byte. A persisted offset names the file it

@@ -115,7 +115,13 @@ impl MetricConstructor<Histogram> for RpcDurationBuckets {
 
 /// The (label, value) pairs of a label set, in declaration order — what [`DaemonMetrics::samples`]
 /// reports.
-trait LabelPairs: Sized + Clone + Ord {
+//
+// TODO(bounds-sweep): widened from private to `pub(crate)` by hand after the labels split — the
+// engine widened `Counted`/`SeenGauge` and their methods to `pub(crate)` (their callers stayed in
+// lib.rs) but left this bounding trait private, which `clippy -D warnings` rejects as
+// `private_bounds`. The engine's compile gate runs `cargo check`, not clippy, so it missed it.
+// This is a build fix after a move, not moved code.
+pub(crate) trait LabelPairs: Sized + Clone + Ord {
     fn pairs(&self) -> Vec<(String, String)>;
 }
 
