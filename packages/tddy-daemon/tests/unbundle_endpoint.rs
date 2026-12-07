@@ -190,6 +190,10 @@ fn every_module_left_in_the_daemon_is_one_of_the_endpoint_set() {
         "runtime/identity.rs",
         "runtime/integrations.rs",
         "runtime/mount.rs",
+        // The 2026-12-07 bounds-sweep split of `runtime/mount.rs`: the workspace-root and runner
+        // helpers that served `BuildContext` moved here. Wiring by the same criterion as the
+        // `mount*` files — no RPC method, no session state, called only by `runtime::mount`.
+        "runtime/mount/workspace_roots.rs",
         // `mount_host`'s app-debug sibling: builds the one `AppDebug` instance, attaches it and
         // registers its service entry — wiring by the same criterion as the `mount*` files
         // (`#app-debug` n1).
