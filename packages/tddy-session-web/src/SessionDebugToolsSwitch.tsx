@@ -1,5 +1,6 @@
 /**
- * The per-session **Debug tools** switch on a drawer row (`#app-debug` n1).
+ * The per-session **Debug tools** switch (`#app-debug` n1), a bug icon in the session's top bar
+ * beside Agent activity: red while the daemon holds a grant for the session, muted otherwise.
  *
  * Rendered only for an ordinary session (never an orchestrator or project-home session) of a project
  * that matches the Settings URL list, and only while the tools are effectively on. Flipping it asks
@@ -9,10 +10,15 @@
  * PRD: docs/ft/coder/app-debug-tools.md (§ The per-session switch).
  */
 
-import { useState, type ReactElement } from "react";
+import { useEffect, useState, type ReactElement } from "react";
+import { Bug } from "lucide-react";
+import { Button } from "tddy-ui-web";
 import type { Client } from "@connectrpc/connect";
-import { tddyDebug } from "tddy-client-web";
-import type { AppDebugService } from "tddy-client-web/gen/app_debug_pb";
+import { tddyDebug, useHttpClient } from "tddy-client-web";
+import { DaemonConfigService } from "tddy-client-web/gen/daemon_config_pb";
+import type { SessionEntry } from "tddy-client-web/gen/session_pb";
+import { ORCHESTRATOR_ROLE, PROJECT_HOME_ROLE } from "./utils/projectHomeGroups";
+import { AppDebugService } from "tddy-client-web/gen/app_debug_pb";
 
 const dSwitch = tddyDebug("tddy:session:debug-tools");
 
@@ -65,15 +71,66 @@ export function SessionDebugToolsSwitch(props: SessionDebugToolsSwitchProps): Re
   };
 
   return (
-    <label className="flex items-center gap-2 text-sm text-muted-foreground">
-      <input
-        data-testid={`${SESSION_DEBUG_TOOLS_SWITCH_TEST_ID}-${sessionId}`}
-        type="checkbox"
-        className="h-4 w-4 rounded border-input"
-        checked={held}
-        onChange={(e) => flip(e.target.checked)}
-      />
-      Debug tools
-    </label>
+    <Button
+      data-testid={`${SESSION_DEBUG_TOOLS_SWITCH_TEST_ID}-${sessionId}`}
+      variant="ghost"
+      size="icon-sm"
+      title={held ? "Debug tools on for this session — click to turn off" : "Debug tools: let this session reach the dashboard"}
+      aria-pressed={held}
+      onClick={() => flip(!held)}
+    >
+      <Bug className={held ? "h-4 w-4 text-red-500" : "h-4 w-4"} />
+    </Button>
+  );
+}
+
+/**
+ * The switch with its inputs read from the daemon: whether the tools are effectively on and which
+ * projects are eligible (`GetConfig`), and whether this session holds a grant (`ListSessionGrants`).
+ * A failed read hides the switch — the daemon's refusal stands, nothing is guessed.
+ */
+export function SessionDebugToolsToggle(props: { session: SessionEntry; sessionToken: string }): ReactElement | null {
+  const { session, sessionToken } = props;
+  const configClient = useHttpClient(DaemonConfigService);
+  const client = useHttpClient(AppDebugService);
+  const [standing, setStanding] = useState<{ on: boolean; eligible: boolean; granted: boolean } | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    const read = () => {
+      void Promise.all([configClient.getConfig({ sessionToken }), client.listSessionGrants({ sessionToken })])
+        .then(([config, grants]) => {
+          if (cancelled) return;
+          const status = config.appDebugTools;
+          setStanding({
+            on: status?.effective ?? false,
+            eligible: (status?.eligibleProjects ?? []).some((p) => p.projectId === session.projectId),
+            granted: grants.grants.some((g) => g.sessionId === session.sessionId),
+          });
+        })
+        .catch((err) => {
+          dSwitch("reading the debug tools standing failed: %o", err);
+          if (!cancelled) setStanding(null);
+        });
+    };
+    read();
+    window.addEventListener("focus", read);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("focus", read);
+    };
+  }, [configClient, client, sessionToken, session.sessionId, session.projectId]);
+
+  if (!standing) return null;
+  return (
+    <SessionDebugToolsSwitch
+      sessionId={session.sessionId}
+      orchestrator={session.sessionRole === ORCHESTRATOR_ROLE || session.sessionRole === PROJECT_HOME_ROLE}
+      projectEligible={standing.eligible}
+      toolsEffectivelyOn={standing.on}
+      granted={standing.granted}
+      client={client}
+      sessionToken={sessionToken}
+    />
   );
 }

@@ -73,8 +73,8 @@ describe("Session debug tools switch", () => {
       { ...anOrdinarySession("tools-off"), toolsEffectivelyOn: false },
     ]);
 
-    // Then exactly the ordinary session of the eligible project carries an unchecked switch
-    theSwitchOf("ordinary").should("exist").and("not.be.checked");
+    // Then exactly the ordinary session of the eligible project carries an switch that is off
+    theSwitchOf("ordinary").should("exist").and("have.attr", "aria-pressed", "false");
     cy.get(`[data-testid^="${SESSION_DEBUG_TOOLS_SWITCH_TEST_ID}-"]`).should("have.length", 1);
   });
 
@@ -84,9 +84,9 @@ describe("Session debug tools switch", () => {
     mountRows(backend, [anOrdinarySession("session-1")]);
 
     // When the operator switches it on and off again
-    theSwitchOf("session-1").check();
-    theSwitchOf("session-1").should("be.checked");
-    theSwitchOf("session-1").uncheck();
+    theSwitchOf("session-1").click();
+    theSwitchOf("session-1").should("have.attr", "aria-pressed", "true").find("svg").should("have.class", "text-red-500");
+    theSwitchOf("session-1").click();
 
     // Then the daemon was asked to grant, then revoke, exactly that session
     cy.wrap(null).should(() => {

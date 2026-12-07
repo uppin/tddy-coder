@@ -7,6 +7,7 @@ import type { SessionEntry } from "tddy-client-web/gen/session_pb";
 import { PathAccessRequests } from "./PathAccessRequests";
 import { ORCHESTRATOR_ROLE, PROJECT_HOME_ROLE } from "./utils/projectHomeGroups";
 import { SessionActivitySidebar } from "./SessionActivitySidebar";
+import { SessionDebugToolsToggle } from "./SessionDebugToolsSwitch";
 import { SessionWorkQueueSidebar } from "./SessionWorkQueueSidebar";
 import { defaultActivitySidebarOpen } from "./activitySidebarState";
 import { useHttpClient } from "tddy-client-web";
@@ -169,13 +170,15 @@ export function SessionWithActivitySidebar(props: {
       <ListTree className="h-4 w-4" />
     </Button>
   ) : null;
-  const toggle =
-    activityToggle || queueToggle ? (
-      <>
-        {queueToggle}
-        {activityToggle}
-      </>
-    ) : null;
+  // Beside Agent activity, whichever view is up: the grant is about the session, not its transcript.
+  const debugToggle = <SessionDebugToolsToggle session={session} sessionToken={sessionToken} />;
+  const toggle = (
+    <>
+      {queueToggle}
+      {activityToggle}
+      {debugToggle}
+    </>
+  );
 
   return (
     <div style={ROOT_STYLE}>
