@@ -148,7 +148,11 @@ write-ahead audit trail — and shares it three ways: the exec-tool handler
 `app_debug.AppDebugService` entry, registered beside the daemon's other entries so it rides HTTP
 `/rpc` and the desktop's IPC bridge. Grants and windows start empty by design: nothing survives a
 restart. A daemon built without a way to authenticate builds none, mounts nothing, and neither
-reports the section as a status nor accepts it. The gate, eligibility, grants, windows and audit
+reports the section as a status nor accepts it. `RuntimeOptions` may carry the host's native webview
+evaluation for the tools (`app_debug_native_evaluator`, `#app-debug` n5) — Tddy Desktop hands
+`TauriNativeEvaluator` over, so a desktop window's approved scripts start through the webview;
+every other host leaves it unset and the eval routing refuses a desktop window before the operator
+is asked. The gate, eligibility, grants, windows and audit
 are [tddy-app-debug's](../../tddy-app-debug/docs/architecture.md); the feature is
 [app debug tools](../../../docs/ft/coder/app-debug-tools.md).
 
