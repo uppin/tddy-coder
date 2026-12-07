@@ -31,9 +31,11 @@ pub enum EvalSite {
 /// The site for a window of `target`, given whether this daemon holds a native evaluator.
 #[must_use]
 pub fn eval_site(target: Target, has_native_evaluator: bool) -> EvalSite {
-    let _ = (target, has_native_evaluator);
-    // TODO(eval-desktop): implement
-    unimplemented!("TODO(eval-desktop): implement eval_site")
+    match target {
+        Target::Browser => EvalSite::InPage,
+        Target::Desktop if has_native_evaluator => EvalSite::Native,
+        Target::Desktop => EvalSite::Unavailable,
+    }
 }
 
 #[cfg(test)]

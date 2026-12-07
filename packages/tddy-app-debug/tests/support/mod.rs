@@ -9,8 +9,8 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use tddy_app_debug::{
-    AppDebug, AppDebugParts, AuditLog, Caller, CallerResolver, Principal, ProjectRef,
-    ProjectSource, SessionFacts, SessionSource,
+    AppDebug, AppDebugNativeEvaluator, AppDebugParts, AuditLog, Caller, CallerResolver, Principal,
+    ProjectRef, ProjectSource, SessionFacts, SessionSource,
 };
 use tddy_daemon_kernel::config::AppDebugToolsConfig;
 
@@ -85,12 +85,56 @@ impl CallerResolver for Tokens {
 pub struct ADaemon {
     enabled: bool,
     audit_dir: Option<PathBuf>,
+    native_evaluator: Option<RecordedNativeEvals>,
 }
 
 pub fn a_daemon_hosting_tddy_coder() -> ADaemon {
     ADaemon {
         enabled: true,
         audit_dir: None,
+        native_evaluator: None,
+    }
+}
+
+/// A native evaluator that records every start and answers nothing itself — the tests' stand-in
+/// for Tddy Desktop's `TauriNativeEvaluator` (`#app-debug` n5). The page's answer is the test's to
+/// give, over the same request path.
+#[derive(Clone, Default)]
+pub struct RecordedNativeEvals(Arc<Recorded>);
+
+#[derive(Default)]
+struct Recorded {
+    starts: std::sync::Mutex<Vec<(String, String)>>,
+    started: tokio::sync::Notify,
+}
+
+impl RecordedNativeEvals {
+    /// The starts recorded so far, as `(run_request_id, script)`.
+    pub fn starts(&self) -> Vec<(String, String)> {
+        self.0.starts.lock().expect("starts lock").clone()
+    }
+
+    /// Waits until at least one start was recorded, then returns them all.
+    pub async fn wait_for_a_start(&self) -> Vec<(String, String)> {
+        loop {
+            let started = self.starts();
+            if !started.is_empty() {
+                return started;
+            }
+            self.0.started.notified().await;
+        }
+    }
+}
+
+impl AppDebugNativeEvaluator for RecordedNativeEvals {
+    fn start(&self, run_request_id: &str, script: &str) -> Result<(), String> {
+        self.0
+            .starts
+            .lock()
+            .expect("starts lock")
+            .push((run_request_id.to_string(), script.to_string()));
+        self.0.started.notify_one();
+        Ok(())
     }
 }
 
@@ -104,6 +148,13 @@ impl ADaemon {
     /// The audit trail lives in `dir`.
     pub fn auditing_into(mut self, dir: PathBuf) -> Self {
         self.audit_dir = Some(dir);
+        self
+    }
+
+    /// The daemon holds this native evaluator, the way Tddy Desktop hands one over
+    /// (`#app-debug` n5).
+    pub fn with_native_evaluator(mut self, evaluator: RecordedNativeEvals) -> Self {
+        self.native_evaluator = Some(evaluator);
         self
     }
 
@@ -121,7 +172,7 @@ impl ADaemon {
                 name: TDDY_CODER_SESSION.to_string(),
             },
         );
-        let tools = Arc::new(AppDebug::new(AppDebugParts {
+        let app_debug = AppDebug::new(AppDebugParts {
             settings: AppDebugToolsConfig {
                 enabled: self.enabled,
                 ..AppDebugToolsConfig::default()
@@ -136,7 +187,12 @@ impl ADaemon {
             sessions: Arc::new(Sessions(sessions)),
             callers: Arc::new(Tokens),
             audit: AuditLog::at(audit_dir.clone()),
-        }));
+        });
+        let app_debug = match self.native_evaluator.clone() {
+            Some(evaluator) => app_debug.with_native_evaluator(Arc::new(evaluator)),
+            None => app_debug,
+        };
+        let tools = Arc::new(app_debug);
         RunningTools {
             tools,
             audit_dir,

@@ -92,7 +92,6 @@ pub struct RuntimeOptions {
     /// The host's native webview evaluation for the app debug tools (`#app-debug` n5): Tddy Desktop
     /// hands it over so a desktop window's approved scripts run outside the page's CSP. `None` for
     /// every other host.
-    // TODO(eval-desktop): hand it to the runtime's `AppDebug` (`with_native_evaluator`) in `build`.
     pub app_debug_native_evaluator: Option<Arc<dyn tddy_app_debug::AppDebugNativeEvaluator>>,
 }
 

@@ -39,7 +39,7 @@ impl BuildContext {
         if let Err(error) = audit.rotate_at_startup(max_rotated) {
             log::error!("the app debug audit trail did not rotate at startup: {error}");
         }
-        let tools = Arc::new(AppDebug::new(AppDebugParts {
+        let app_debug = AppDebug::new(AppDebugParts {
             settings: self.config.app_debug_tools.clone().unwrap_or_default(),
             projects: Arc::new(RegistryProjectSource::new(
                 Some(tddy_data_dir.clone()),
@@ -51,7 +51,13 @@ impl BuildContext {
                 users,
             )),
             audit,
-        }));
+        });
+        let tools = Arc::new(match self.options.app_debug_native_evaluator.take() {
+            // `#app-debug` n5: the host (Tddy Desktop) hands its native webview evaluation over,
+            // so a desktop window's approved scripts start outside the page's CSP.
+            Some(evaluator) => app_debug.with_native_evaluator(evaluator),
+            None => app_debug,
+        });
         hosted.rpc_handlers.attach_app_debug(Arc::clone(&tools));
         self.app_debug = Some(tools);
     }

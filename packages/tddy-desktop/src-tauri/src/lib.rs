@@ -22,6 +22,7 @@ mod oauth_callback;
 use std::path::PathBuf;
 use std::sync::Arc;
 
+use crate::app_debug_evaluator::TauriNativeEvaluator;
 use crate::native_notifications::{
     DesktopContext, DesktopNotificationSubscriber, TauriDashboardWindow, TauriNotifier,
 };
@@ -36,7 +37,7 @@ use tddy_rpc::MultiRpcService;
 use tddy_tauri_rpc::MultiConnectionHost;
 
 /// The window the dashboard is loaded into.
-const MAIN_WINDOW_LABEL: &str = "main";
+pub(crate) const MAIN_WINDOW_LABEL: &str = "main";
 
 /// What the application has to stop when it exits: the daemon's own children, and the tasks its
 /// runtime started. The `tddy-daemon` binary does exactly this on `SIGTERM` — a claude-cli session
@@ -330,7 +331,12 @@ fn start_daemon(
                 // update writes back.
                 .with_oauth_redirect(callback_url)
                 .with_spawn_worker(spawn_client)
-                .with_notification_subscriber(Arc::new(notifications)),
+                .with_notification_subscriber(Arc::new(notifications))
+                // `#app-debug` n5: the hosted daemon starts an approved script in this window
+                // through the webview's own evaluation, which the page's CSP does not govern.
+                .with_app_debug_native_evaluator(Arc::new(TauriNativeEvaluator::new(
+                    handle.clone(),
+                ))),
         )
         .await?;
         log::info!(

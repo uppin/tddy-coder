@@ -35,6 +35,9 @@ tddy-daemon-kernel = { path = "../../tddy-daemon-kernel" }
 tddy-daemon = { path = "../../tddy-daemon" }
 # `#app-debug` n5: the native evaluator port the hosted daemon calls for a desktop eval.
 tddy-app-debug = { path = "../../tddy-app-debug" }
+# `wrapper_script` embeds the run request id as a JSON string, so a quote in it cannot close the
+# call. Already in this crate's tree via tauri — declaring it adds no crate.
+serde_json = "1"
 # `CliSessionManager` is defined here, and was reached as `tddy_daemon::cli_session_manager`
 # until `#carve` 4/10 removed that facade.
 tddy-session-lifecycle = { path = "../../tddy-session-lifecycle" }

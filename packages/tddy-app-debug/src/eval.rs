@@ -17,6 +17,7 @@ use tddy_service::proto::app_debug::{
 
 use crate::audit::AuditOutcome;
 use crate::gate::Admitted;
+use crate::native::{eval_site, EvalSite};
 use crate::refusal::{Refusal, RefusalCode};
 use crate::AppDebug;
 
@@ -61,6 +62,28 @@ pub async fn run_eval(
             AuditOutcome::Refused,
             RefusalCode::FailedPrecondition,
             reason,
+        ));
+    }
+
+    // Where the approved script may run (`#app-debug` n5): the window's target decides. A desktop
+    // window on a daemon without a native evaluator is refused before the operator is asked — an
+    // approval for a script that cannot run is a prompt clicked for nothing. A window that has
+    // gone is left to the approval send's own refusal.
+    let site = tools
+        .windows()
+        .get(&call.window_id)
+        .map(|window| eval_site(window.target, tools.native_evaluator().is_some()));
+    if site == Some(EvalSite::Unavailable) {
+        return Err(audited_refusal(
+            tools,
+            admitted,
+            AuditOutcome::Refused,
+            RefusalCode::FailedPrecondition,
+            format!(
+                "window {} is the Tddy Desktop webview and this daemon was given no native \
+                 evaluator, so an approved script cannot run in its page",
+                call.window_id
+            ),
         ));
     }
 
@@ -114,7 +137,40 @@ pub async fn run_eval(
             approval_request_id: approve_request.request_id,
         })),
     };
-    let (_run_request, answer) = send(tools, admitted, &call, run_request, RUN_DEADLINE).await?;
+    let (_run_request, answer) = match site {
+        Some(EvalSite::Native) => {
+            let evaluator = tools
+                .native_evaluator()
+                .expect("a native site is chosen only when the daemon holds an evaluator");
+            let outgoing = crate::pump::Outgoing {
+                audit_id: admitted.audit_id.clone(),
+                session_id: admitted.grant.session_id.clone(),
+                window_id: call.window_id.clone(),
+                request: run_request,
+            };
+            // The request reaches the page first — its handler records the run — then the host's
+            // native evaluation starts the script under the run's id, which the page's `runApproved`
+            // refuses for any other. The page answers the settled value over the pump exactly as a
+            // browser tab does; a start that failed leaves the run to its deadline, and the
+            // refusal here is what the caller sees.
+            let dispatched = tools.pump().dispatch_outgoing(outgoing)?;
+            if let Err(reason) = evaluator.start(&dispatched.request.request_id, &call.script) {
+                return Err(audited_refusal(
+                    tools,
+                    admitted,
+                    AuditOutcome::Refused,
+                    RefusalCode::FailedPrecondition,
+                    format!(
+                        "the desktop's native evaluation could not start the approved script in \
+                         window {}: {reason}",
+                        call.window_id
+                    ),
+                ));
+            }
+            tools.pump().await_answer(dispatched, RUN_DEADLINE).await?
+        }
+        _ => send(tools, admitted, &call, run_request, RUN_DEADLINE).await?,
+    };
     match answer {
         Answer::EvalResult(EvalResult {
             outcome: Some(Outcome::ValueJson(json)),
@@ -200,9 +256,9 @@ async fn send(
         audit_id: admitted.audit_id.clone(),
         session_id: admitted.grant.session_id.clone(),
         window_id: call.window_id.clone(),
-        request: request.clone(),
+        request,
     };
-    let answer = tools.pump().send_with_deadline(outgoing, deadline).await?;
+    let (request, answer) = tools.pump().send_with_deadline(outgoing, deadline).await?;
     Ok((request, answer))
 }
 

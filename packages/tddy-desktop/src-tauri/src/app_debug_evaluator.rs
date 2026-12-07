@@ -9,8 +9,10 @@
 //!
 //! Feature doc: docs/ft/coder/1-WIP/PRD-2026-12-06-app-debug-eval-desktop.md.
 
-use tauri::AppHandle;
+use tauri::{AppHandle, Manager};
 use tddy_app_debug::AppDebugNativeEvaluator;
+
+use crate::MAIN_WINDOW_LABEL;
 
 /// The page's hook the wrapper calls (installed by `tddy-client-web` while a window is attached).
 pub const PAGE_HOOK: &str = "window.__tddyAppDebug";
@@ -31,18 +33,38 @@ impl TauriNativeEvaluator {
 /// arrow function handed to the page hook's `runApproved`, the request id as a JSON string, and the
 /// whole wrapped so a synchronous throw (a missing hook, a syntax error) is returned as
 /// `{ "error": … }` rather than lost.
+/// The run id as a JSON string literal. Infallible for a `&str`: there is no string it cannot
+/// serialize.
+fn json_string(run_request_id: &str) -> String {
+    serde_json::to_string(run_request_id)
+        .expect("a string is always serializable to a JSON string literal")
+}
+
 #[must_use]
 pub fn wrapper_script(run_request_id: &str, script: &str) -> String {
-    let _ = (run_request_id, script);
-    // TODO(eval-desktop): implement
-    unimplemented!("TODO(eval-desktop): implement wrapper_script")
+    format!(
+        "(() => {{\n  try {{\n    {PAGE_HOOK}.runApproved({}, async () => {{\n{script}\n    }});\n  \
+         }} catch (e) {{ return {{ error: String(e) }}; }}\n}})()",
+        json_string(run_request_id)
+    )
 }
 
 impl AppDebugNativeEvaluator for TauriNativeEvaluator {
     fn start(&self, run_request_id: &str, script: &str) -> Result<(), String> {
-        let _ = (&self.app, run_request_id, script);
-        // TODO(eval-desktop): implement
-        unimplemented!("TODO(eval-desktop): implement TauriNativeEvaluator::start")
+        let Some(window) = self.app.get_webview_window(MAIN_WINDOW_LABEL) else {
+            return Err("the dashboard window `main` does not exist".to_string());
+        };
+        window
+            .eval_with_callback(wrapper_script(run_request_id, script), |returned| {
+                // The hand-over's own outcome: `{"error":…}` is the wrapper's catch, everything
+                // else the hook's acknowledgement. The script's real outcome is answered by the
+                // page over the daemon's request path, never here.
+                log::debug!(
+                    "[tddy-desktop] the native evaluation starting an approved app debug script \
+                     returned {returned}"
+                );
+            })
+            .map_err(|error| format!("the webview could not evaluate the wrapper: {error}"))
     }
 }
 

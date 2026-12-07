@@ -25,9 +25,13 @@ export function installNativeEvalHook(
   runner: EvalRunner,
   answer: (runRequestId: string, outcome: Awaited<ReturnType<EvalRunner["runApproved"]>>) => void,
 ): () => void {
-  void target;
-  void runner;
-  void answer;
-  // TODO(eval-desktop): implement
-  throw new Error("TODO(eval-desktop): implement installNativeEvalHook");
+  const hook: NativeEvalHook = {
+    runApproved: async (runRequestId, fn) => {
+      answer(runRequestId, await runner.runApproved(runRequestId, fn));
+    },
+  };
+  target[NATIVE_EVAL_HOOK] = hook;
+  return () => {
+    delete target[NATIVE_EVAL_HOOK];
+  };
 }
