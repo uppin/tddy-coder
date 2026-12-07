@@ -2,8 +2,8 @@
 
 **Type**: Enhancement (new capability)
 **Work item**: n60
-**Status**: Shipped — nodes n1 (`windows`, #1160), n2 (`logs`, #1161) and n3 (`eval-browser`,
-#1162) of the `#app-debug` streak; nodes n4–n5 add state/DOM and desktop eval
+**Status**: Shipped — nodes n1 (`windows`, #1160), n2 (`logs`, #1161), n3 (`eval-browser`,
+#1162) and n4 (`inspect`, #1163) of the `#app-debug` streak; node n5 adds desktop eval
 
 ## Affected features
 
@@ -130,7 +130,7 @@ disappearing live — the daemon's offered set is read on every tool listing.
 
 ## The request path (node n2)
 
-Every tool that asks a window something — the log tools today, eval and state/DOM in later nodes —
+Every tool that asks a window something — the log tools, the inspect tools and the eval —
 goes over the window's own attach stream: the daemon pushes a `Request` frame onto it, and the page
 answers with `AnswerRequest` over the same service. `RequestPump` (in `tddy-app-debug`) is that one
 path:
@@ -151,8 +151,30 @@ path:
 The page answers log requests from its own capture and mask (below); a request it does not own is
 left for the node that owns it.
 
-The page answers log requests from its own capture and mask (below); a request it does not own is
-left for the node that owns it.
+## App state and the DOM query (node n4)
+
+- The state readers are an **allow-list**: a store registers a named reader returning its non-secret
+  slice (`registerDebugStateReader` in `tddy-react-commons/debug`); nothing is reachable by walking
+  objects, and token, vault and credential stores never register. A second registration of a name
+  replaces the first; the unregister function removes it.
+- `AppDebugReadState` without a name lists the registered readers, sorted; with a name it reads one:
+  the slice as JSON, capped at 64 KiB — a longer result is cut and ends with a truncation marker. A
+  reader that throws answers an error value, so one broken store does not fail the tool.
+- The first readers: `sessions.runtime` (the mounted session runtimes — which are attached, which is
+  focused, and each one's byte counters), `connections.providers` (the registered connection wires,
+  in precedence order), `notifications.registry` (each session's activity, attention and seen
+  moments), `agent.activity` (each session's activity counts and transcript cursors — never message
+  bodies).
+- `AppDebugQueryDom` runs a **read-only** CSS selector query, optionally inside the first element
+  another selector matches. It answers the total match count and, per element up to the limit
+  (default 20, at most 50): tag, id, classes, attributes (values cut to 200 characters; a password
+  input's `value` redacted), a text excerpt (≤ 200 characters), the bounding box, visibility, and up
+  to 20 computed-style properties the caller names. A `data-debug-redact` subtree reports no text
+  and no attribute values. An invalid selector is refused (`SyntaxError`), and nothing in the page
+  changes.
+- The page answers both from its own document and reader registry (`tddy-client-web`'s answerer); the
+  same page code serves a browser tab and the desktop webview, because neither capability evaluates
+  code.
 
 ## Log capture and the log mask (node n2)
 

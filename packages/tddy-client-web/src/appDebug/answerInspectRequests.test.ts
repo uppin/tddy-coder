@@ -95,6 +95,7 @@ describe("answering inspect requests", () => {
     expect(item.text).toBe("Fix the drawer");
     expect(item.visible).toBe(true);
     expect(item.styles.display).toBe("block");
+    // Box values are engine-dependent (happy-dom reports zeros), so only the type is asserted.
     expect(item.box?.width).toBeTypeOf("number");
   });
 
