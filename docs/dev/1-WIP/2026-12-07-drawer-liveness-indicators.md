@@ -1,0 +1,170 @@
+# Changeset: the drawer draws live, broken-connection and was-live sessions apart
+
+**Date**: 2026-12-07
+**Status**: 🚧 In Progress
+**Type**: Feature
+**Complexity**: 2 — one package (`tddy-session-web`), a handful of owned symbols, unit and component tests
+**Base**: `feature/live-truth/liveness-states` (n3, #1182)
+
+## Initial Discovery
+
+[2026-12-07-drawer-liveness-indicators-initial-discovery.md](./2026-12-07-drawer-liveness-indicators-initial-discovery.md)
+
+## Prerequisites
+
+| Record | Verdict |
+|---|---|
+| `packages/tddy-session-web/docs/code-issues/oversized-file-sessions-drawer-screen.md` (572) | **Unrelated.** The indicator, grouping and connection-status files are separate. This node does not edit `SessionsDrawerScreen.tsx`. |
+
+## Affected Packages
+
+- `tddy-session-web`: `lib/sessionIndicator.ts`, `SessionIndicatorDot.tsx`, `utils/connectionStatusForSession.ts`, `utils/sessionStackGroups.ts`, `useSessionsDrawerSessionList.ts`, `ProjectHomeEntry.tsx`.
+
+## Related Feature Documentation
+
+- [PRD-2026-12-07-drawer-liveness-indicators.md](../../ft/web/1-WIP/PRD-2026-12-07-drawer-liveness-indicators.md)
+
+## Summary
+
+The dot follows `SessionEntry.liveness`:
+- **live** is a solid green dot, as today;
+- **unreachable** is a broken-connection icon;
+- **was-live** is a hollow green ring;
+- **stopped** is grey.
+
+All three non-stopped states sit in the Active group. An `UNSPECIFIED` listing (an older peer) is read from `isActive`, as consented on 2026-12-07.
+
+## Responsibility
+
+- `SessionIndicator` gains `"unreachable"` and `"was-live"`. `sessionIndicatorFor` takes `liveness`.
+- `SessionIndicatorDot` draws both states, in the dot shape and the house shape.
+- `connectionStatusForSession` distinguishes the states, and the Active/Remaining partition puts the three non-stopped states in Active.
+- The orchestrator painting rule (`useSessionsDrawerSessionList.ts:85-92`) counts `LIVE` children only.
+- `livenessOf(session)` maps `UNSPECIFIED` from `isActive`, marked `TODO(remove once every daemon sends liveness)`.
+
+## Boundaries
+
+This node does **not**:
+- start anything on selection (n5);
+- change the dormant pane or the toast;
+- change any daemon or proto code (n3 owns the field).
+
+## Placement
+
+**Streak:** `#live-truth`, n4 of 5.
+**Unit:** stack `agent-run-record`, position 4 of 5 (n1 · n2 · n3 · **n4** · n5).
+**Base:** `feature/live-truth/liveness-states` (n3).
+**Why stacked:** it compiles against n3's generated `SessionLiveness` and `SessionEntry.liveness`.
+
+## Dependencies
+
+| Node | What it delivers | How this PR consumes it | This PR does NOT |
+|---|---|---|---|
+| n3 liveness-states (#1182) | `SessionLiveness` + `SessionEntry.liveness` (generated TS) | reads `liveness` to pick the indicator and group | change the proto or the daemon derivation |
+
+## Draft PR contract
+
+The first push is the new `SessionIndicator` members and `livenessOf`, declared with `// TODO(drawer-liveness): implement` bodies, plus the failing tests below.
+
+## Green wave
+
+**Wave:** 2 of 3 (lifted from 1; it needs only n3's **surface**, but sits above n3).
+**Greenable independently:** yes, once n3's proto is published. Its tests build `SessionEntry` fixtures with `liveness`.
+**Concurrent with:** n3.
+**Blocks:** n5, whose selection reads this node's connection status.
+
+## Scope
+
+- [ ] Indicator states and their drawing, dot and house.
+- [ ] Active group holds live, unreachable and was-live.
+- [ ] Orchestrator painting counts `LIVE` only.
+- [ ] `UNSPECIFIED` read from `isActive` (consented compat).
+
+## Technical Changes
+
+### State A
+
+- `sessionIndicator.ts:69`: `!isActive` → `"disconnected"`.
+- `SessionIndicatorDot.tsx:30-35`: four colours, with no hollow or broken shape.
+- `sessionStackGroups.ts:54-61` partitions the sessions by `connectionStatusForSession`, which is `isActive` only.
+
+### State B
+
+Each row's indicator and group follow `liveness`. A `LIVE` row looks as it does today.
+
+### Delta
+
+Per the Responsibility section.
+
+## Implementation Milestones
+
+- [ ] `sessionIndicatorFor` returns the right indicator for each state.
+- [ ] The dot and the house draw the hollow ring and the broken icon, each with its tooltip.
+- [ ] The partition puts was-live and unreachable rows in Active.
+- [ ] An orchestrator with only a `WAS_LIVE` child is not painted active.
+
+## Testing Plan
+
+- `bun test` for `sessionIndicator.test.ts` and `sessionStackGroups.test.ts`.
+- One Cypress component spec for the drawer's rendering (`mountWithRpc` + `anInMemoryRpcBackend`, listing fixtures carrying each `liveness`).
+
+## Acceptance Tests
+
+| Test | File |
+|---|---|
+| `each liveness state draws its own indicator in the drawer` | `packages/tddy-session-web/cypress/component/SessionDrawerLivenessIndicators.cy.tsx` |
+| `unreachable and was-live sessions sit in the Active group, stopped ones in Remaining` | same |
+| `the project main entry's house follows the main's liveness` | same |
+| `an orchestrator whose only session is was-live is not painted live` | same |
+
+Unit tests:
+
+| Test | File |
+|---|---|
+| `sessionIndicatorFor` maps each `liveness`, and `UNSPECIFIED` from `isActive` | `packages/tddy-session-web/src/lib/sessionIndicator.test.ts` |
+| the partition by `liveness` | `packages/tddy-session-web/src/utils/sessionStackGroups.test.ts` |
+
+## Technical Debt & Production Readiness
+
+- `TODO(remove once every daemon sends liveness)` on `livenessOf`'s `UNSPECIFIED` mapping (consented compat).
+
+## Decisions & Trade-offs
+
+- **Hollow green ring for was-live** (operator, 2026-12-07). Solid green stays strictly "running now".
+- **The broken-connection rows sit next to the active ones** (operator, 2026-12-07).
+
+## Refactoring Needed
+
+### From /validate-changes
+### From /validate-tests
+### From /validate-prod-ready
+### From /analyze-clean-code
+
+## Validation Results
+
+## TODO
+
+- [x] Record initial discovery (`2026-12-07-drawer-liveness-indicators-initial-discovery.md`)
+- [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` for items this change touches (Step 2b)
+- [x] Create/update PRD documentation
+- [x] Create changeset (this document)
+- [ ] Create failing acceptance tests
+- [ ] Run acceptance tests (verify they fail)
+- [ ] USER REVIEW — acceptance tests
+- [ ] TDD Red — write failing unit/integration tests
+- [ ] TDD Green — implement with quality code
+- [ ] Update documentation with progress
+- [ ] Repeat Red→Green→Update cycle until feature complete
+- [ ] Run the touched packages' tests (`./test -p {package}` per package) — verify 100% pass
+- [ ] Validate changes (/validate-changes)
+- [ ] Refactor issues from change validation
+- [ ] USER REVIEW — development complete
+- [ ] Validate tests (/validate-tests)
+- [ ] Refactor test issues
+- [ ] Validate production readiness (/validate-prod-ready)
+- [ ] Refactor production readiness issues
+- [ ] Analyze code quality (/analyze-clean-code)
+- [ ] Refactor code quality issues
+- [ ] Final validation (/validate-changes)
+- [ ] Linting and formatting (`cargo clippy -p {package} -- -D warnings`, `cargo fmt`)
+- [ ] USER REVIEW — scope developed, every gap approved: ready to wrap
