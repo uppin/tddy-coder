@@ -183,9 +183,9 @@ Inherits D1–D10 from n1's PRD (#1160): D7 (CSS/DOM queries) in particular.
 | Validation | Last Run | Status |
 |---|---|---|
 | /validate-changes | 2026-12-07 | ✅ Passed — stack gate clean (`origin/master..HEAD` is this PR's 3 commits only); every changeset item implemented; `## Responsibility` complete (no `TODO(inspect)`/stubs remain); `## Dependencies` untouched (gate, pump, eval serving); `## Boundaries` held; diff contains only this node's files; no unplanned deletions. Scope additions recorded above (tddy-chat-web opt-in, eval.rs classifier arms). Scoped builds/tests green (see the run notes in the TODO list) |
-| /validate-tests | Not yet run | Pending |
-| /validate-prod-ready | Not yet run | Pending |
-| /analyze-clean-code | Not yet run | Pending |
+| /validate-tests | 2026-12-07 | ✅ Passed — 11 test files analyzed across the touched packages (the contract's 11 tests + the 5 added in green); fluent-tests compliant (Given/When/Then, intent-revealing names, one behavior per test, named helpers); no skipped/focused tests, no timing dependence, no order dependence (every reader test unregisters what it registers). One warning-level note: `answerInspectRequests.test.ts` asserts `box.width` by type rather than value — box values are engine-dependent in happy-dom, and a comment says so is worth adding if it ever confuses |
+| /validate-prod-ready | 2026-12-07 | ✅ Passed — no mocks or test-only branches in production code; no TODO/FIXME added; no unused code; the reader allow-list explicitly excludes token/vault/credential stores (the four registered readers are the non-secret slices); `expect` uses in the Rust arm are pattern-guarded invariants, matching the file's existing style |
+| /analyze-clean-code | 2026-12-07 | ✅ Passed — functions small (queryDom ≈ 20 lines, helpers smaller); constants over magic values; the inspect helpers live in their own `app_debug_inspect.rs` module (130 lines) keeping `app_debug.rs` at 492 production lines, under the 500 budget; the answer-glue module mirrors `answerLogRequests.ts` by design, not by duplication |
 
 ## TODO
 
