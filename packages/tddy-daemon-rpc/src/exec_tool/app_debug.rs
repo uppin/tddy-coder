@@ -15,7 +15,7 @@
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use tddy_app_debug::{run_eval, Admitted, AppDebug, AuditOutcome, EvalCall, Outgoing, WindowInfo};
+use tddy_app_debug::{Admitted, AppDebug, AuditOutcome, Outgoing, WindowInfo};
 use tddy_daemon_kernel::daemon_identity::{
     local_base_instance_id_for_config, local_instance_id_for_config,
 };
@@ -30,6 +30,7 @@ use tddy_tool_engine::app_debug_tools::{
     APP_DEBUG_GET_LOG_LEVEL, APP_DEBUG_LIST_WINDOWS, APP_DEBUG_READ_LOGS, APP_DEBUG_SET_LOG_LEVEL,
 };
 
+use super::app_debug_eval::{a_script_reason, run_the_eval};
 use super::ExecToolRpcHandler;
 
 impl ExecToolRpcHandler {
@@ -399,55 +400,6 @@ fn is_a_log_tool(tool_name: &str) -> bool {
 /// `AppDebugListWindows` names none.
 fn names_a_window(tool_name: &str) -> bool {
     is_a_log_tool(tool_name) || tool_name == APP_DEBUG_EVAL
-}
-
-/// The script an eval carries: a string argument, whatever its length — the length cap is the
-/// eval's own refusal (`run_eval`), not a malformed call.
-fn a_script_reason(args: &serde_json::Value) -> Result<String, String> {
-    args.get("script")
-        .and_then(serde_json::Value::as_str)
-        .map(str::to_string)
-        .ok_or_else(|| {
-            format!("tool {APP_DEBUG_EVAL} needs script (a string) to evaluate in the window")
-        })
-}
-
-/// Serve an admitted `AppDebugEval`: ask the operator in the window (`run_eval`), then answer the
-/// tool with the settled value — or the refusal as the RPC's own status, with the class the
-/// refusal carries. A script that settled to an error is the tool's error, not a refusal.
-async fn run_the_eval(
-    tools: &AppDebug,
-    admitted: &Admitted,
-    window_id: String,
-    script: String,
-) -> Result<ExecuteToolResponse, Status> {
-    let session_name = tools
-        .sessions()
-        .session(&admitted.caller.os_user, &admitted.grant.session_id)
-        .map(|facts| facts.name)
-        .unwrap_or_else(|| admitted.grant.session_id.clone());
-    let call = EvalCall {
-        window_id,
-        script,
-        session_name,
-    };
-    match run_eval(tools, admitted, call).await {
-        Ok(Ok(result_json)) => Ok(ExecuteToolResponse {
-            result_json,
-            is_error: false,
-            error_message: String::new(),
-            job_id: String::new(),
-            job_running: false,
-        }),
-        Ok(Err(message)) => Ok(ExecuteToolResponse {
-            result_json: String::new(),
-            is_error: true,
-            error_message: message,
-            job_id: String::new(),
-            job_running: false,
-        }),
-        Err(refusal) => Err(Status::from(refusal)),
-    }
 }
 
 /// The reason a `SetLogLevel` call must be refused before it reaches a window, or `Ok` when it
