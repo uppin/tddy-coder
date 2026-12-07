@@ -182,7 +182,7 @@ Inherits D1–D10 from n1's PRD (#1160): D7 (CSS/DOM queries) in particular.
 
 | Validation | Last Run | Status |
 |---|---|---|
-| /validate-changes | Not yet run | Pending |
+| /validate-changes | 2026-12-07 | ✅ Passed — stack gate clean (`origin/master..HEAD` is this PR's 3 commits only); every changeset item implemented; `## Responsibility` complete (no `TODO(inspect)`/stubs remain); `## Dependencies` untouched (gate, pump, eval serving); `## Boundaries` held; diff contains only this node's files; no unplanned deletions. Scope additions recorded above (tddy-chat-web opt-in, eval.rs classifier arms). Scoped builds/tests green (see the run notes in the TODO list) |
 | /validate-tests | Not yet run | Pending |
 | /validate-prod-ready | Not yet run | Pending |
 | /analyze-clean-code | Not yet run | Pending |
