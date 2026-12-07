@@ -31,6 +31,7 @@ use tddy_tool_engine::app_debug_tools::{
 };
 
 use super::app_debug_eval::{a_script_reason, run_the_eval};
+use super::app_debug_inspect::{is_an_inspect_tool, the_inspect_request, the_result};
 use super::ExecToolRpcHandler;
 
 impl ExecToolRpcHandler {
@@ -223,10 +224,13 @@ impl AppDebugPort for ServedAppDebug {
 }
 
 impl ServedAppDebug {
-    /// Send a log tool's request to its window through the pump and turn the page's answer into the
-    /// tool's result. The pump audits every refusal it produces itself, so a refusal of the pump's
-    /// is returned bare; an answer is recorded under the admission's audit id.
+    /// Send a window tool's request — a log tool's or an inspect tool's — to its window through the
+    /// pump and turn the page's answer into the tool's result. The pump audits every refusal it
+    /// produces itself, so a refusal of the pump's is returned bare; an answer is recorded under
+    /// the admission's audit id, and an answer that is not what the tool asked for is refused,
+    /// audited, rather than misread.
     async fn ask_the_window(&self, call: &AppDebugCall) -> Result<String, String> {
+        let inspect = is_an_inspect_tool(&call.tool_name);
         let args: serde_json::Value = serde_json::from_str(&call.args_json)
             .map_err(|e| format!("the arguments are not JSON the tool can read: {e}"))?;
         let Some(window_id) = args.get("window_id").and_then(serde_json::Value::as_str) else {
@@ -242,7 +246,7 @@ impl ServedAppDebug {
             request: the_window_request(call, &args)?,
         };
         match self.tools.pump().send(outgoing).await {
-            Ok(Answer::LogLines(lines)) => {
+            Ok(Answer::LogLines(lines)) if !inspect => {
                 let result = serde_json::json!({
                     "lines": lines
                         .lines
@@ -264,12 +268,25 @@ impl ServedAppDebug {
                     .map_err(|refusal| refusal.reason)?;
                 Ok(result)
             }
-            Ok(Answer::LogLevel(level)) => {
+            Ok(Answer::LogLevel(level)) if !inspect => {
                 let result = serde_json::json!({
                     "mask": level.mask,
                     "namespaces_seen": level.namespaces_seen,
                 })
                 .to_string();
+                self.tools
+                    .gate()
+                    .finish(&self.admitted, AuditOutcome::Completed, &result)
+                    .map_err(|refusal| refusal.reason)?;
+                Ok(result)
+            }
+            // An inspect answer to an inspect tool is this call's answer: mapped to the tool's
+            // result, recorded under the admission's audit id, returned.
+            Ok(
+                answer @ (Answer::StateReaders(_) | Answer::StateValue(_) | Answer::DomMatches(_)),
+            ) if inspect => {
+                let result =
+                    the_result(&answer).expect("the arm matched only the three inspect answers");
                 self.tools
                     .gate()
                     .finish(&self.admitted, AuditOutcome::Completed, &result)
@@ -283,17 +300,15 @@ impl ServedAppDebug {
                     .map_err(|refusal| refusal.reason)?;
                 Err(reason)
             }
-            // A log question answered with an eval's answer is not this call's answer: the page
-            // answered the wrong request, so the call is refused, audited, rather than misread.
-            Ok(answer @ (Answer::EvalApproval(_) | Answer::EvalResult(_))) => {
+            // A question answered with another kind's answer is not this call's answer: the page
+            // answered the wrong request, so the call is refused, audited, rather than misread —
+            // a log answer to an inspect tool just as an eval's to a log tool.
+            Ok(answer) => {
                 let reason = format!(
-                    "tool {} was answered with {}, not the log answer it asked for",
+                    "tool {} was answered with {}, not the {} answer it asked for",
                     call.tool_name,
-                    match &answer {
-                        Answer::EvalApproval(_) => "an approval decision",
-                        Answer::EvalResult(_) => "an eval result",
-                        _ => unreachable!("the arm matched only the two eval answers"),
-                    }
+                    what_the_answer_says(&answer),
+                    if inspect { "inspect" } else { "log" },
                 );
                 self.tools
                     .gate()
@@ -307,7 +322,8 @@ impl ServedAppDebug {
     }
 }
 
-/// The `WindowRequest` a log tool's arguments ask for; the pump mints its `request_id`.
+/// The `WindowRequest` a window tool's arguments ask for — a log tool's or an inspect tool's; the
+/// pump mints its `request_id`.
 fn the_window_request(
     call: &AppDebugCall,
     args: &serde_json::Value,
@@ -330,7 +346,8 @@ fn the_window_request(
                 )
             }),
         }),
-        other => return Err(format!("tool {other} does not ask a window a log question")),
+        other if is_an_inspect_tool(other) => the_inspect_request(other, args)?,
+        other => return Err(format!("tool {other} does not ask a window a question")),
     };
     Ok(WindowRequest {
         request_id: String::new(),
@@ -341,7 +358,10 @@ fn the_window_request(
 /// An optional non-negative integer argument: `None` when the key is absent, and an error naming
 /// the field when it is present but not a non-negative integer — the tool schema types it as an
 /// integer, so the daemon enforces the type instead of coercing a wrong one to the default.
-fn an_optional_u64(args: &serde_json::Value, field: &str) -> Result<Option<u64>, String> {
+pub(super) fn an_optional_u64(
+    args: &serde_json::Value,
+    field: &str,
+) -> Result<Option<u64>, String> {
     match args.get(field) {
         None => Ok(None),
         Some(value) => value
@@ -396,10 +416,24 @@ fn is_a_log_tool(tool_name: &str) -> bool {
     )
 }
 
-/// Whether `tool_name` addresses one window: the three log tools and `AppDebugEval` do;
-/// `AppDebugListWindows` names none.
+/// Whether `tool_name` addresses one window: the three log tools, the eval and the two inspect
+/// tools do; `AppDebugListWindows` names none.
 fn names_a_window(tool_name: &str) -> bool {
-    is_a_log_tool(tool_name) || tool_name == APP_DEBUG_EVAL
+    is_a_log_tool(tool_name) || tool_name == APP_DEBUG_EVAL || is_an_inspect_tool(tool_name)
+}
+
+/// What an answer says, for the refusal naming one that is not the answering tool's own kind.
+fn what_the_answer_says(answer: &Answer) -> &'static str {
+    match answer {
+        Answer::LogLines(_) => "a log-lines answer",
+        Answer::LogLevel(_) => "a log-level answer",
+        Answer::EvalApproval(_) => "an approval decision",
+        Answer::EvalResult(_) => "an eval result",
+        Answer::StateReaders(_) => "a state-readers answer",
+        Answer::StateValue(_) => "a state-value answer",
+        Answer::DomMatches(_) => "a DOM-matches answer",
+        Answer::Error(_) => unreachable!("an error answer is refused above, as its own reason"),
+    }
 }
 
 /// The reason a `SetLogLevel` call must be refused before it reaches a window, or `Ok` when it

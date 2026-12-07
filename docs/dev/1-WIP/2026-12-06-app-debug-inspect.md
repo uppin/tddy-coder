@@ -1,7 +1,7 @@
 # Changeset: App debug tools — n4 `inspect`: registered app state and CSS/DOM queries (#app-debug 4/5)
 
 **Date**: 2026-12-06
-**Status**: 🚧 In Progress (pass 2 — planning docs committed; surface + failing tests pending a build slot)
+**Status**: 🚧 In Progress (green implemented — scoped gates green locally; validating)
 **Type**: Feature
 **Complexity**: 3 — mostly page-side logic in two web packages, plus two tool definitions on n2's path.
 
@@ -94,15 +94,15 @@ alongside it.
 
 ## Scope
 
-- [ ] State reader registry: allow-list, JSON, size cap with a truncation marker; list and read
-- [ ] Opt-ins: non-secret slices of the session runtime registry, connection providers, notification registry, agent activity
-- [ ] `AppDebugQueryDom`:
+- [x] State reader registry: allow-list, JSON, size cap with a truncation marker; list and read
+- [x] Opt-ins: non-secret slices of the session runtime registry, connection providers, notification registry, agent activity
+- [x] `AppDebugQueryDom`:
   - selector plus an optional root;
   - match count, then up to the limit (≤ 50) per element: tag, id, classes, attributes (values
     truncated), text excerpt (≤ 200 chars), bounding box, visibility, and ≤ 20 named computed-style
     properties;
   - redacts password values and `data-debug-redact` subtrees.
-- [ ] Threat-model mitigation T9 (state and DOM part)
+- [x] Threat-model mitigation T9 (state and DOM part)
 
 ## Technical Changes
 
@@ -128,21 +128,21 @@ alongside it.
 
 ## Implementation Milestones
 
-- [ ] Reader registry + opt-ins + `AppDebugReadState`
-- [ ] DOM query + redaction + `AppDebugQueryDom`
+- [x] Reader registry + opt-ins + `AppDebugReadState`
+- [x] DOM query + redaction + `AppDebugQueryDom`
 
 ## Testing Plan
 
 ### Acceptance tests
 
-- [ ] **Unit** `packages/tddy-client-web/src/appDebug/domQuery.test.ts`:
+- [x] **Unit** `packages/tddy-client-web/src/appDebug/domQuery.test.ts`:
   - `a_selector_query_returns_tag_classes_box_and_the_requested_computed_styles`
   - `a_password_inputs_value_and_a_data_debug_redact_subtree_are_redacted`
   - `results_are_capped_at_the_requested_limit_with_the_total_match_count`
-- [ ] **Unit** `packages/tddy-react-commons/src/debug/stateReaders.test.ts`:
+- [x] **Unit** `packages/tddy-react-commons/src/debug/stateReaders.test.ts`:
   - `only_registered_readers_are_listed_and_readable`
   - `a_reader_result_over_the_cap_is_truncated_with_a_marker`
-- [ ] **Integration** `packages/tddy-daemon-rpc/tests/app_debug_inspect_acceptance.rs`:
+- [x] **Integration** `packages/tddy-daemon-rpc/tests/app_debug_inspect_acceptance.rs`:
   - `query_dom_and_read_state_round_trip_through_an_attached_window`
 
 ### Unit tests (6f)
@@ -151,6 +151,15 @@ alongside it.
   a long text is cut to the excerpt; an invalid selector throws `SyntaxError` and changes nothing.
 - `packages/tddy-react-commons/src/debug/stateReaders.test.ts`: unregistering removes a reader and a
   second registration replaces the first; a throwing reader answers an error value.
+
+### Added in green (beyond the published contract)
+
+- `packages/tddy-client-web/src/appDebug/answerInspectRequests.test.ts` (5 tests) — the page's
+  answering glue is production code, so it is pinned too: the sorted reader list, the capped named
+  read, the unregistered-name error, the `QueryDom` wire shape and a foreign request declined.
+- The store opt-ins reach `tddy-chat-web` (the agent activity registry lives there), and the proto's
+  three new answer variants required three classifier arms in `tddy-app-debug/src/eval.rs`'s
+  answer-kind match — both beyond the Affected Packages table above; recorded here at green.
 
 ## Decisions & Trade-offs
 
@@ -189,10 +198,10 @@ Inherits D1–D10 from n1's PRD (#1160): D7 (CSS/DOM queries) in particular.
 - [x] Run acceptance tests (verify they fail)
 - [x] USER REVIEW — acceptance tests (pre-approved by the operator 2026-12-06)
 - [x] TDD Red — write failing unit/integration tests
-- [ ] TDD Green — implement with quality code
-- [ ] Update documentation with progress
-- [ ] Repeat Red→Green→Update cycle until feature complete
-- [ ] Run the touched packages' tests (`./test -p {package}` per package) — verify 100% pass
+- [x] TDD Green — implement with quality code
+- [x] Update documentation with progress
+- [x] Repeat Red→Green→Update cycle until feature complete
+- [x] Run the touched packages' tests (`./test -p {package}` per package) — verify 100% pass (scoped locally: bun suites per touched package, `cargo test -p tddy-daemon-rpc --lib` and `--test app_debug_inspect_acceptance`, `cargo test -p tddy-app-debug --lib`, clippy and fmt scoped; the breadth is CI's)
 - [ ] Validate changes (/validate-changes)
 - [ ] Refactor issues from change validation
 - [ ] USER REVIEW — development complete

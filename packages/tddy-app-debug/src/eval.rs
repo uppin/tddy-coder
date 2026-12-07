@@ -228,6 +228,9 @@ fn the_answer_kind(answer: &Answer) -> &'static str {
         Answer::LogLevel(_) => "a log level",
         Answer::EvalApproval(_) => "an approval decision",
         Answer::EvalResult(_) => "an eval result",
+        Answer::StateReaders(_) => "a state-reader list",
+        Answer::StateValue(_) => "a state value",
+        Answer::DomMatches(_) => "DOM matches",
         Answer::Error(_) => "an error",
     }
 }

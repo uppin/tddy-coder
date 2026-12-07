@@ -43,8 +43,87 @@ export interface DomQueryResult {
 
 /** Run `query` against `document`. An invalid selector throws a `SyntaxError`. */
 export function queryDom(document: Document, query: DomQuery): DomQueryResult {
-  void document;
-  void query;
-  // TODO(inspect): implement
-  throw new Error("TODO(inspect): implement queryDom");
+  const limit = Math.min(query.limit && query.limit > 0 ? query.limit : DEFAULT_DOM_LIMIT, MAX_DOM_LIMIT);
+  let matches: NodeListOf<Element>;
+  try {
+    const root = query.root ? document.querySelector(query.root) : document;
+    // A root that matches nothing has no elements inside it to report.
+    if (!root) return { total: 0, elements: [] };
+    matches = root.querySelectorAll(query.selector);
+  } catch (error) {
+    // Engines disagree on the exception a bad selector throws (a DOMException named SyntaxError on
+    // some); the documented contract is a `SyntaxError`, so it is re-thrown as one everywhere.
+    throw new SyntaxError(error instanceof Error ? error.message : String(error));
+  }
+
+  const elements: DomElementReport[] = [];
+  for (const element of Array.from(matches).slice(0, limit)) {
+    elements.push(theElementReport(element, query.styles ?? []));
+  }
+  return { total: matches.length, elements };
+}
+
+/** One element's report: its shape, its text and attributes (redacted where they must not be
+ *  inspectable), its box, its visibility and the computed-style properties the query named. */
+function theElementReport(element: Element, requestedStyles: readonly string[]): DomElementReport {
+  const redacted = element.closest("[data-debug-redact]") !== null;
+  const box = element.getBoundingClientRect();
+  return {
+    tag: element.tagName.toLowerCase(),
+    id: element.id,
+    classes: [...element.classList],
+    attributes: redacted ? {} : theAttributes(element),
+    text: redacted ? "" : theText(element),
+    box: { x: box.x, y: box.y, width: box.width, height: box.height },
+    visible: theVisibility(element),
+    styles: theStyles(element, requestedStyles),
+  };
+}
+
+/** Every attribute, its value cut to the excerpt length — except a password input's `value`,
+ *  which is never inspectable. */
+function theAttributes(element: Element): Record<string, string> {
+  const attributes: Record<string, string> = {};
+  const password = element.tagName.toLowerCase() === "input" && element.getAttribute("type")?.toLowerCase() === "password";
+  for (const attribute of element.attributes) {
+    attributes[attribute.name] =
+      password && attribute.name === "value" ? REDACTED : excerpt(attribute.value);
+  }
+  return attributes;
+}
+
+/** The element's own text, trimmed and cut to the excerpt length. */
+function theText(element: Element): string {
+  return excerpt((element.textContent ?? "").trim());
+}
+
+/** Cut `value` to the excerpt length. */
+function excerpt(value: string): string {
+  return value.slice(0, DOM_TEXT_EXCERPT);
+}
+
+/** Whether the element is shown: rendered (`display`) and not explicitly hidden (`visibility`). */
+function theVisibility(element: Element): boolean {
+  const style = theComputedStyle(element);
+  if (!style) return true;
+  return (
+    style.display !== "none" &&
+    style.visibility !== "hidden" &&
+    style.visibility !== "collapse"
+  );
+}
+
+/** The first `MAX_DOM_STYLES` requested properties, as the element computes them. */
+function theStyles(element: Element, requestedStyles: readonly string[]): Record<string, string> {
+  const computed = theComputedStyle(element);
+  const styles: Record<string, string> = {};
+  for (const name of requestedStyles.slice(0, MAX_DOM_STYLES)) {
+    styles[name] = computed ? computed.getPropertyValue(name) : "";
+  }
+  return styles;
+}
+
+/** The element's computed style, or `undefined` where there is no window to compute it with. */
+function theComputedStyle(element: Element): CSSStyleDeclaration | undefined {
+  return typeof window === "undefined" ? undefined : window.getComputedStyle(element);
 }

@@ -179,6 +179,34 @@ export class SessionRuntimeRegistry {
     return this.cachedRuntimes;
   }
 
+  /**
+   * The registry's non-secret slice, as the app debug state reader reads it (`#app-debug` n4):
+   * which sessions are mounted, which is focused, and each one's byte counters. The connections
+   * and callbacks are deliberately left out — routing internals and live handles are not a
+   * non-secret slice.
+   */
+  debugState(): {
+    focusedSessionId: string | null;
+    runtimes: ReadonlyArray<{
+      sessionId: string;
+      attached: boolean;
+      bytesIn: number;
+      bytesOut: number;
+      lastDataReceivedAt: number | null;
+    }>;
+  } {
+    return {
+      focusedSessionId: this.focusedId,
+      runtimes: this.runtimes.map((runtime) => ({
+        sessionId: runtime.sessionId,
+        attached: runtime.attached,
+        bytesIn: runtime.bytesIn,
+        bytesOut: runtime.bytesOut,
+        lastDataReceivedAt: runtime.lastDataReceivedAt,
+      })),
+    };
+  }
+
   private rebuildRuntimes(): void {
     const focused = this.focusedId;
     const entries = Array.from(this.runtimeBySessionId.values());
