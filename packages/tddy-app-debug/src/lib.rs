@@ -23,6 +23,7 @@ pub mod eligibility;
 pub mod eval;
 pub mod gate;
 pub mod grants;
+pub mod native;
 pub mod pump;
 pub mod refusal;
 pub mod service;
@@ -38,6 +39,7 @@ pub use eligibility::{
 pub use eval::{run_eval, EvalCall, APPROVAL_DEADLINE, RESULT_CAP_BYTES, RUN_DEADLINE};
 pub use gate::{Admitted, AppDebugGate, ToolCall};
 pub use grants::{Grant, GrantStore};
+pub use native::{eval_site, AppDebugNativeEvaluator, EvalSite};
 pub use pump::{FrameSink, Outgoing, PumpLimits, RequestPump, WindowAnswer};
 pub use refusal::{Refusal, RefusalCode};
 pub use service::AppDebugServiceImpl;
@@ -72,6 +74,8 @@ pub struct AppDebug {
     /// The request path to attached windows (`#app-debug` n2), shared with the attach-stream
     /// forwarding tasks that close a window's route when its source stream ends.
     pump: Arc<RequestPump>,
+    /// The desktop host's native evaluation (`#app-debug` n5); `None` off the desktop.
+    native: Option<Arc<dyn AppDebugNativeEvaluator>>,
 }
 
 impl AppDebug {
@@ -85,6 +89,7 @@ impl AppDebug {
             grants: GrantStore::new(),
             windows: WindowRegistry::new(),
             pump: Arc::new(RequestPump::new(PumpLimits::default(), parts.audit.clone())),
+            native: None,
             audit: parts.audit,
             callers: parts.callers,
         }
@@ -130,6 +135,19 @@ impl AppDebug {
     #[must_use]
     pub fn pump(&self) -> &RequestPump {
         &self.pump
+    }
+
+    /// `#app-debug` n5: evaluate a desktop window's approved scripts through `evaluator`.
+    #[must_use]
+    pub fn with_native_evaluator(mut self, evaluator: Arc<dyn AppDebugNativeEvaluator>) -> Self {
+        self.native = Some(evaluator);
+        self
+    }
+
+    /// The native evaluator, when the host provided one (`#app-debug` n5).
+    #[must_use]
+    pub fn native_evaluator(&self) -> Option<&Arc<dyn AppDebugNativeEvaluator>> {
+        self.native.as_ref()
     }
 
     /// The gate over this instance's state.

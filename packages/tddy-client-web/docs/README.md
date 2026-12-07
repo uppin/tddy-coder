@@ -27,7 +27,11 @@ throws `SyntaxError`) and `answerInspectRequests.ts` (`answerInspectRequest` —
 from the app state readers stores registered via `tddy-react-commons/debug`
 (`registerDebugStateReader`: the non-secret allow-list, capped at 64 KiB with a truncation marker, a
 throwing reader answered as an error value) and `QueryDom` answered from this window's document,
-anything else left for its own node). [App debug tools § The windows](../../../docs/ft/coder/app-debug-tools.md#the-windows-scoping-to-the-operators-own) |
+anything else left for its own node). `#app-debug` n5 (`eval-desktop`) adds `nativeEvalHook.ts`
+(`installNativeEvalHook` — `window.__tddyAppDebug` installed while the window is attached, the hook
+Tddy Desktop's native evaluation calls to start an approved script through the eval runner and have
+its settled outcome answered; the uninstall removes the global).
+[App debug tools § The windows](../../../docs/ft/coder/app-debug-tools.md#the-windows-scoping-to-the-operators-own) |
 | `src/hostDirectory/` | `DaemonHost` and host-directory types, `daemonHost`, `useHostDirectory` (lowered from `tddy-web` in #843) |
 | `src/capability/`, `src/connections/useHasCapability.ts` | `capabilityAvailability` / `useCapabilityAvailability`, `useHasCapability` (#843) |
 | `src/connections/sessionAttachment.ts` | `attachmentHintFromReply`, `capabilitiesForHint` (#843) |

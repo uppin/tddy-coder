@@ -155,7 +155,8 @@ request at once.
 | Operation | Behaviour |
 |---|---|
 | `send(Outgoing)` | admits the request (window open, the session under its rate, the window's queue under its bound), mints a unique `request_id`, pushes the `Request` frame through the window's sink and waits for the matching answer up to `PumpLimits::deadline` (10 s). A deadline is refused `unavailable` ("timed out") and audited `timed_out` under the call's `audit_id`; the rate and bounds are refused `failed_precondition`; an unknown window is `not_found`. Every refusal the pump produces itself is audited by the pump, exactly once — the caller writes no second record |
-| `send_with_deadline(Outgoing, deadline)` | `send` under its own deadline instead of `PumpLimits::deadline` (`#app-debug` n3: an eval's approval waits 60 s, its run 10 s); every other rule — the queue, the rate, the single-use answer, the auditing — is the pump's own, unchanged. `send` delegates to it |
+| `send_with_deadline(Outgoing, deadline)` | `send` under its own deadline instead of `PumpLimits::deadline` (`#app-debug` n3: an eval's approval waits 60 s, its run 10 s); every other rule — the queue, the rate, the single-use answer, the auditing — is the pump's own, unchanged. `send` delegates to it. Returns the request as the window received it, its id minted, alongside the answer: the eval's two phases name each other's ids, and the desktop's native evaluation starts the approved script under the run's (`#app-debug` n5) |
+| `dispatch_outgoing(Outgoing)` / `await_answer(dispatched, deadline)` (crate-private) | the two halves of `send_with_deadline` (`#app-debug` n5): the native eval's run phase dispatches the run to the page, starts the host's evaluation under the minted id, then awaits under the same deadline, single-use and auditing rules |
 | `answer(window_id, request_id, answer)` | delivers a page's answer: looked up by `request_id` across all windows, accepted once, and **only from the window the request was sent to** — another window's answer is `permission_denied`, an unknown or already-answered id is `not_found` |
 | `pending(window_id)` | how many requests the window has not answered |
 
@@ -190,6 +191,24 @@ it audits only the outcomes it produces itself, under the admission's `audit_id`
 - **The prompt's session name.** `SessionFacts` (`sessions.rs`) carries the session's display
   name — the `.session.yaml` `display_name`, or the session id when it carries none — so the
   approval prompt names the session that asks.
+- **The run's site (`native.rs`, `#app-debug` n5).** Before the operator is asked, the window's
+  target picks the site: a browser tab runs its approved script in the page (unchanged); a desktop
+  window runs it through the native evaluation when the daemon holds one — the `RunApprovedEval`
+  request is dispatched to the page first, then the evaluator starts the script under the run's
+  minted id, and the page answers over the pump exactly as a browser tab; a desktop window without
+  a native evaluator is refused `failed_precondition` up front, before any prompt.
+
+## The native evaluation port (`native.rs`, `#app-debug` n5)
+
+`AppDebugNativeEvaluator::start(run_request_id, script)` is the host application's native webview
+evaluation, handed to the embedded daemon by Tddy Desktop: it starts `script` in the dashboard
+window as the approved run `run_request_id`, `Err` when the window could not evaluate at all — the
+script's own outcome arrives as the page's answer, never through the port. `EvalSite` names where
+an approved script runs (`InPage`, `Native`, `Unavailable`), and `eval_site(target,
+has_native_evaluator)` decides: the browser is always `InPage`, a desktop window is `Native` only
+with an evaluator and otherwise `Unavailable`. `AppDebug::with_native_evaluator` and
+`native_evaluator()` are a builder and an accessor — not a new `AppDebugParts` field, so n1's
+symbol is unchanged.
 
 ## The service (`service.rs`)
 
@@ -212,9 +231,11 @@ stands.
 `runtime/mount_app_debug.rs` builds the one `AppDebug` — settings from the config section (or its
 default), `RegistryProjectSource`, `SessionsDirSource`, `TokenCallerResolver` over the daemon's
 `SessionTokens` and user mapping, and an `AuditLog` whose `max_rotated` is read from
-`log.rotation.max_rotated` (5 without the key) before `rotate_at_startup` runs — attaches it to the
-RPC handlers, keeps it for the settings service, and mounts the `AppDebugService` entry beside the
-other families, so it rides HTTP `/rpc` and the desktop's IPC bridge. See
+`log.rotation.max_rotated` (5 without the key) before `rotate_at_startup` runs — applies the host's
+native evaluator from `RuntimeOptions` (`#app-debug` n5; `None` for every host but Tddy Desktop),
+attaches it to the RPC handlers, keeps it for the settings service, and mounts the
+`AppDebugService` entry beside the other families, so it rides HTTP `/rpc` and the desktop's IPC
+bridge. See
 [tddy-daemon's daemon-endpoint.md](../tddy-daemon/docs/daemon-endpoint.md) and
 [tddy-daemon-rpc's architecture.md](../tddy-daemon-rpc/docs/architecture.md) for the two sides.
 

@@ -89,6 +89,10 @@ pub struct RuntimeOptions {
     /// either. Empty for a host that listens to nothing — the `tddy-daemon` binary among them.
     pub notification_subscribers:
         Vec<Arc<dyn tddy_session_lifecycle::session_notifications::SessionNotificationSubscriber>>,
+    /// The host's native webview evaluation for the app debug tools (`#app-debug` n5): Tddy Desktop
+    /// hands it over so a desktop window's approved scripts run outside the page's CSP. `None` for
+    /// every other host.
+    pub app_debug_native_evaluator: Option<Arc<dyn tddy_app_debug::AppDebugNativeEvaluator>>,
 }
 
 impl std::fmt::Debug for RuntimeOptions {
@@ -125,6 +129,7 @@ impl RuntimeOptions {
             spawn_backend,
             config_path: None,
             notification_subscribers: Vec::new(),
+            app_debug_native_evaluator: None,
         }
     }
 
@@ -138,6 +143,7 @@ impl RuntimeOptions {
             spawn_backend,
             config_path: None,
             notification_subscribers: Vec::new(),
+            app_debug_native_evaluator: None,
         }
     }
 
@@ -176,6 +182,16 @@ impl RuntimeOptions {
         >,
     ) -> Self {
         self.notification_subscribers.push(subscriber);
+        self
+    }
+
+    /// `#app-debug` n5: the host's native webview evaluation, for a desktop window's approved
+    /// scripts.
+    pub fn with_app_debug_native_evaluator(
+        mut self,
+        evaluator: Arc<dyn tddy_app_debug::AppDebugNativeEvaluator>,
+    ) -> Self {
+        self.app_debug_native_evaluator = Some(evaluator);
         self
     }
 

@@ -3,7 +3,7 @@
 **Type**: Enhancement (new capability)
 **Work item**: n60
 **Status**: Shipped — nodes n1 (`windows`, #1160), n2 (`logs`, #1161), n3 (`eval-browser`,
-#1162) and n4 (`inspect`, #1163) of the `#app-debug` streak; node n5 adds desktop eval
+#1162), n4 (`inspect`, #1163) and n5 (`eval-desktop`, #1164) of the `#app-debug` streak
 
 ## Affected features
 
@@ -235,6 +235,30 @@ without code running.
 The dashboard the daemon serves carries `Content-Security-Policy: frame-ancestors 'none'` and
 `X-Frame-Options: DENY` on **every** response — the bundle, the SPA routes, `/api/config` and
 `/rpc` — so a hostile page cannot frame an eval prompt into invisible clicks (T8).
+
+## Desktop eval (node n5)
+
+In the Tddy Desktop webview the release CSP keeps `script-src 'self'` with no `unsafe-eval`, so the
+page cannot compile the approved script. Where an approved script runs is the **target's** decision
+(`eval_site` in `tddy-app-debug`), made before the operator is asked:
+
+- **A browser tab runs it in the page** (n3) — whatever the daemon holds.
+- **A desktop window runs it through the host's native evaluation** when the host handed one over:
+  Tddy Desktop hands `TauriNativeEvaluator` to the embedded daemon at startup
+  (`RuntimeOptions::with_app_debug_native_evaluator`), and the run phase sends the
+  `RunApprovedEval` request first — the page records the run — then starts the script through
+  `eval_with_callback` on window `main`. The evaluated wrapper calls the page's
+  `window.__tddyAppDebug.runApproved(<run id>, async () => { …script… })` (the hook
+  `tddy-client-web` installs while the window is attached), a synchronous throw comes back as an
+  error value rather than lost, and the run id is embedded as a JSON string so a quote in it cannot
+  close the call. The page answers the settled value over the same request path as a browser tab,
+  so awaited results come back identically (D10).
+- **A desktop window on a daemon without a native evaluator is refused** (`failed_precondition`)
+  before the operator is asked — an approval for a script that cannot run is a prompt clicked for
+  nothing, and the page is never sent an in-page run its CSP would block.
+
+The native call only *starts* the script; the native callback reports the hand-over's own outcome
+only. The script's real outcome is the page's answer, gated and audited exactly like n3's.
 
 ## Audit trail
 

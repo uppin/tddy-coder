@@ -72,6 +72,18 @@ struct PendingRequest {
     answer: tokio::sync::oneshot::Sender<WindowAnswer>,
 }
 
+/// A request the pump dispatched to its window, whose answer has not arrived yet
+/// (`#app-debug` n5). Awaited with [`RequestPump::await_answer`], under the same deadline,
+/// single-use and auditing rules as [`RequestPump::send_with_deadline`].
+pub(crate) struct Dispatched {
+    /// The request as the window received it, its id minted.
+    pub request: WindowRequest,
+    answer: tokio::sync::oneshot::Receiver<WindowAnswer>,
+    audit_id: String,
+    session_id: String,
+    window_id: String,
+}
+
 /// One open window: where its frames go, and what it has not answered yet.
 struct WindowEntry {
     sink: Arc<dyn FrameSink>,
@@ -135,16 +147,29 @@ impl RequestPump {
     pub async fn send(&self, outgoing: Outgoing) -> Result<WindowAnswer, Refusal> {
         self.send_with_deadline(outgoing, self.limits.deadline)
             .await
+            .map(|(_request, answer)| answer)
     }
 
     /// [`RequestPump::send`] under `deadline` instead of [`PumpLimits::deadline`]
     /// (`#app-debug` n3: an eval's approval waits 60 s, its run 10 s). Every other rule — the
     /// queue, the rate, the single-use answer, the auditing — is the pump's own, unchanged.
+    /// Returns the request as the window received it, its id minted: the eval's two phases name
+    /// each other's ids, and the desktop's native evaluation starts the approved script under the
+    /// run's (`#app-debug` n5).
     pub async fn send_with_deadline(
         &self,
         outgoing: Outgoing,
         deadline: Duration,
-    ) -> Result<WindowAnswer, Refusal> {
+    ) -> Result<(WindowRequest, WindowAnswer), Refusal> {
+        let dispatched = self.dispatch_outgoing(outgoing)?;
+        self.await_answer(dispatched, deadline).await
+    }
+
+    /// Dispatch `outgoing`'s request to its window without waiting for the answer
+    /// (`#app-debug` n5): the native eval's run phase starts the host's evaluation once the page
+    /// has the run, then awaits under the same deadline, single-use and auditing rules as
+    /// [`RequestPump::send_with_deadline`] — see [`RequestPump::await_answer`].
+    pub(crate) fn dispatch_outgoing(&self, outgoing: Outgoing) -> Result<Dispatched, Refusal> {
         let Outgoing {
             audit_id,
             session_id,
@@ -152,9 +177,8 @@ impl RequestPump {
             mut request,
         } = outgoing;
         let (sink, answer) = self.dispatch(&audit_id, &session_id, &window_id, &mut request)?;
-        let request_id = request.request_id.clone();
         let frame = AppDebugFrame {
-            frame: Some(app_debug_frame::Frame::Request(request)),
+            frame: Some(app_debug_frame::Frame::Request(request.clone())),
         };
         if !sink.send(frame) {
             // The window's stream has gone: everything it held pending fails at once, this request
@@ -173,8 +197,35 @@ impl RequestPump {
             );
             return Err(refusal);
         }
+        Ok(Dispatched {
+            request,
+            answer,
+            audit_id,
+            session_id,
+            window_id,
+        })
+    }
+
+    /// Wait for [`RequestPump::dispatch_outgoing`]'s request to be answered, under `deadline`,
+    /// returning the request as the window received it alongside the answer. A window that closed
+    /// fails its waiting request at once, and a deadline that passes forgets the pending request,
+    /// both audited under the call's audit id — the same rules [`RequestPump::send_with_deadline`]
+    /// applies.
+    pub(crate) async fn await_answer(
+        &self,
+        dispatched: Dispatched,
+        deadline: Duration,
+    ) -> Result<(WindowRequest, WindowAnswer), Refusal> {
+        let Dispatched {
+            request,
+            answer,
+            audit_id,
+            session_id,
+            window_id,
+        } = dispatched;
+        let request_id = request.request_id.clone();
         match tokio::time::timeout(deadline, answer).await {
-            Ok(Ok(answer)) => Ok(answer),
+            Ok(Ok(answer)) => Ok((request, answer)),
             // The oneshot's sender is gone: the window closed and its pending requests failed.
             Ok(Err(_closed)) => {
                 let refusal = Refusal::new(
@@ -440,7 +491,7 @@ mod tests {
     use super::*;
     use std::sync::Mutex;
     use tddy_service::proto::app_debug::{
-        app_debug_frame::Frame, window_request::Body, GetLogLevel,
+        app_debug_frame::Frame, window_request::Body, GetLogLevel, LogLevel,
     };
 
     use crate::refusal::RefusalCode;
@@ -619,5 +670,58 @@ mod tests {
         assert_eq!(ids.len(), 2);
         assert!(ids.iter().all(|id| !id.is_empty()));
         assert_ne!(ids[0], ids[1]);
+    }
+
+    #[tokio::test]
+    async fn send_returns_the_request_the_window_received_with_its_minted_id() {
+        // Given an open window and a request waiting on it
+        let (pump, _audit, _dir) = a_pump(PumpLimits::default());
+        let window = Arc::new(Recording::default());
+        pump.open("w", window.clone());
+        let waiting = {
+            let pump = Arc::clone(&pump);
+            tokio::spawn(async move {
+                pump.send_with_deadline(to("w", "s"), Duration::from_secs(30))
+                    .await
+            })
+        };
+        tokio::time::timeout(Duration::from_secs(1), async {
+            while window.requests() == 0 {
+                tokio::task::yield_now().await;
+            }
+        })
+        .await
+        .expect("the request never reached the window");
+        let sent_id = window
+            .0
+            .lock()
+            .expect("lock")
+            .iter()
+            .filter_map(|frame| match &frame.frame {
+                Some(Frame::Request(request)) => Some(request.request_id.clone()),
+                _ => None,
+            })
+            .next()
+            .expect("the window received the request");
+
+        // When its window answers it
+        pump.answer("w", &sent_id, a_log_level_answer())
+            .expect("the answer is accepted");
+
+        // Then the send returns that very request, its id minted, alongside the answer — the eval
+        // names the ids of its two phases, and the desktop's native evaluation starts the
+        // approved script under the run's
+        let (request, _answer) = waiting
+            .await
+            .expect("the waiting call finishes")
+            .expect("the waiting call is answered");
+        assert_eq!(request.request_id, sent_id);
+    }
+
+    fn a_log_level_answer() -> WindowAnswer {
+        WindowAnswer::LogLevel(LogLevel {
+            mask: "tddy:*".to_string(),
+            namespaces_seen: Vec::new(),
+        })
     }
 }
