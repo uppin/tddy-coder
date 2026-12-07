@@ -23,7 +23,8 @@ use async_trait::async_trait;
 use tddy_coding_agent_specs::{TranscriptPathVars, TranscriptSource};
 use tddy_remote_shell::{ExecRequest, RemoteShell};
 
-use crate::log_follower::{FileFollower, FollowOffset, FollowedFile, LineSink};
+use crate::log_follower::offset::FollowOffset;
+use crate::log_follower::{FileFollower, FollowedFile, LineSink};
 use crate::remote_hook_delivery::HookReportDelivery;
 
 /// Where a session's follower state is kept in its directory.

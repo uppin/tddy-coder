@@ -28,8 +28,8 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use tddy_remote_shell::{ExecRequest, FileMode, RemoteShell, RemoteShellError};
 
+pub use crate::log_follower::offset::FollowOffset;
 pub(crate) use crate::log_follower::shell_quote;
-pub use crate::log_follower::FollowOffset;
 use crate::log_follower::{FileFollower, FollowedFile, LineSink};
 
 /// Whether `event` is one a followed log may carry: installed by a hooks adapter (Claude Code,
