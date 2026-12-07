@@ -13,6 +13,7 @@
 |---|---|---|
 | 2026-12-05 | 537 → 578 (+41) | #1143 (`#bounds` 11/13): `Drop for RunningCommonRoom` (shutdown flag, aborting both task handles, closing the discovery room on the current runtime) replaces the empty TODO body. First record for this file; it was already over budget before this PR |
 | 2026-12-06 | 578 → 621 (+43) | #1145 (`#bounds` 13/13): the RPC participant's join counting, the instrumented roster wrap (`livekit` listener) and the connector's metrics/open-rooms handles; `PeerDiscoveryHandles` gains the two counting fields. Deferred to the #bounds sweep node (operator 2026-12-05) |
+| 2026-12-06, #1177 gate | 621 → 621 (0) | #1177 (optional `github:`): only the no-peer-discovery warning text is reworded (it now names a common room gained at runtime as the cause); the connector factory it implies lives in the new `common_room_connector.rs`. Unchanged, still over; the split stays deferred to the #bounds sweep node (operator: no restructuring in this PR) |
 
 ## What the gate found
 

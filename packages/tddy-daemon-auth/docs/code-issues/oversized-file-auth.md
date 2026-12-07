@@ -24,6 +24,7 @@
 | 2026-10-25 | 569 → 579 | #765, +10, measured at its wrap against `origin/master` `a618ef29d`: the `dev_vault::vaults_without_passphrase` check beside `VaultLifetimes::of`, and `auth_service_entry`'s `vaults_without_passphrase` parameter and doc. The check itself lives in its own module, `dev_vault.rs`. Not split there; the next seam is still the `mint_live_kit_token` / `build_token_service_entry` group |
 | 2026-11-09 | 579 → 579 | unchanged by #859 (`#agent-tools` 31/32), which touched only this file's tests (fixtures write `users.yaml`) |
 | 2026-11-26 | 579 → 567 (−12) | **better** by 12 in #1047 (`#fs-port` 3/13): `probe_writable` and `ensure_owner_only_dir` collapse into one `probe_writable_on` through `create_dir_all_with_mode`. Improved, still over; the next seam is still the `mint_live_kit_token` / `build_token_service_entry` group |
+| 2026-12-06, #1177 gate | 567 → 566 (−1) | #1177 (optional `github:`): the two no-sign-in exits share one `AuthBuildResult::without_sign_in` constructor, the dead `unauthenticated()` is deleted, and `build_auth_entries` loads its key unconditionally (D1) — the session identity moved to `session_identity.rs` and the token-service gate to `mapped_login.rs`. Improved, still over; the next seam is still the `mint_live_kit_token` / `build_token_service_entry` group |
 
 ## Why it grew, and why it is not split in #510
 
