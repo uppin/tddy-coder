@@ -16,8 +16,8 @@ use std::time::Duration;
 use tddy_task::{TaskId, TerminalCapture};
 use tokio::sync::watch;
 
-use super::tmux_reattach::MainExit;
 use super::{CliSessionManager, ExitHook, ExitSettlements, MAIN_TERMINAL_ID};
+use crate::cli_session_manager::tmux_reattach::main_exit::MainExit;
 use crate::tmux::pane::{capture_final_screen, pane_state, PaneState};
 use crate::tmux::{kill_tmux_session, TmuxError};
 

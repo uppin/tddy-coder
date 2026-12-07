@@ -12,7 +12,9 @@ use tddy_task::TaskHandle;
 
 use super::{ExitSettlements, TerminalEntry};
 
-use super::tmux_reattach::{classify_ended_main, MainExit, TmuxRun};
+use super::tmux_reattach::TmuxRun;
+use crate::cli_session_manager::tmux_reattach::main_exit::classify_ended_main;
+use crate::cli_session_manager::tmux_reattach::main_exit::MainExit;
 
 use tddy_terminal_rpc::pty_runtime::PtyRuntime;
 
