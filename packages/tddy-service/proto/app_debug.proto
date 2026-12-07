@@ -63,7 +63,28 @@ message WindowRequest {
     ReadLogs read_logs = 2;
     GetLogLevel get_log_level = 3;
     SetLogLevel set_log_level = 4;
+    // `#app-debug` n3: ask the operator, in this window, to approve a script.
+    ApproveEval approve_eval = 5;
+    // `#app-debug` n3: run the script the operator approved under `approval_request_id`.
+    RunApprovedEval run_approved_eval = 6;
   }
+}
+
+// The approval prompt's content (`#app-debug` n3). The page shows all of it, warns that the script
+// runs with the operator's sign-in, focuses Deny, and answers `EvalApproval` — or nothing, which the
+// daemon treats as denied after 60 s. A framed page denies at once.
+message ApproveEval {
+  string script = 1;
+  string session_id = 2;
+  string session_name = 3;
+  string project_id = 4;
+  // `agent` or `user`.
+  string principal = 5;
+}
+
+// Run the approved script as an async function body; answer `EvalResult` with its settled value.
+message RunApprovedEval {
+  string approval_request_id = 1;
 }
 
 // Tail the window's captured log lines from `cursor` (0 = the oldest still held).
@@ -92,12 +113,29 @@ message AnswerRequestRequest {
   oneof answer {
     LogLines log_lines = 4;
     LogLevel log_level = 5;
+    // `#app-debug` n3.
+    EvalApproval eval_approval = 6;
+    // `#app-debug` n3.
+    EvalResult eval_result = 7;
     // The page could not answer; the reason is returned to the agent.
     string error = 15;
   }
 }
 
 message AnswerRequestResponse {}
+
+message EvalApproval {
+  bool approved = 1;
+}
+
+message EvalResult {
+  oneof outcome {
+    // The settled value, as JSON (capped by the page at 64 KiB).
+    string value_json = 1;
+    // The thrown or rejected error's message.
+    string error = 2;
+  }
+}
 
 message LogLines {
   repeated LogLine lines = 1;

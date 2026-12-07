@@ -14,6 +14,10 @@ pub struct SessionFacts {
     pub os_user: String,
     /// True for an orchestrator or project-home session.
     pub orchestrator: bool,
+    /// The session's display name, as its `.session.yaml` records it — or the session id when it
+    /// carries none, so a prompt naming the session is never blank (`#app-debug` n3: the eval
+    /// approval prompt shows it).
+    pub name: String,
 }
 
 /// The sessions of this daemon.
@@ -58,6 +62,9 @@ impl SessionSource for SessionsDirSource {
             orchestrator: tddy_core::session_metadata::is_orchestrator_role(
                 metadata.session_role.as_deref().unwrap_or_default(),
             ),
+            name: metadata
+                .display_name
+                .unwrap_or_else(|| session_id.to_string()),
         })
     }
 }

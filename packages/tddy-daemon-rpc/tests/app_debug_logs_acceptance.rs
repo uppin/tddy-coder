@@ -164,6 +164,11 @@ async fn attach_the_page(service: &AppDebugServiceImpl, user_token: &str, page: 
                         namespaces_seen: vec![],
                     })
                 }
+                // This fake page answers log questions only; an eval prompt reaching it is not a
+                // scenario these tests set up.
+                Some(Body::ApproveEval(_) | Body::RunApprovedEval(_)) => {
+                    Answer::Error("this fake page answers log questions only".to_string())
+                }
                 None => Answer::Error("an empty request".to_string()),
             };
             let _ = service

@@ -2,8 +2,8 @@
 
 **Type**: Enhancement (new capability)
 **Work item**: n60
-**Status**: Shipped — nodes n1 (`windows`, #1160) and n2 (`logs`, #1161) of the `#app-debug`
-streak; nodes n3–n5 add browser eval, state/DOM and desktop eval
+**Status**: Shipped — nodes n1 (`windows`, #1160), n2 (`logs`, #1161) and n3 (`eval-browser`,
+#1162) of the `#app-debug` streak; nodes n4–n5 add state/DOM and desktop eval
 
 ## Affected features
 
@@ -20,7 +20,7 @@ streak; nodes n3–n5 add browser eval, state/DOM and desktop eval
 - [Session auth](../daemon/session-auth.md) — RPCs that refuse an **agent-principal** token, the
   first ones outside token renewal to do so.
 - [Local web dev](../web/local-web-dev.md) — the browser `debug:` mask becomes readable and
-  settable per window by a tool.
+  settable per window by a tool, and the served dashboard forbids framing.
 
 ## Summary
 
@@ -180,8 +180,8 @@ The mask (`AppDebugGetLogLevel` / `AppDebugSetLogLevel`):
 - The target window shows a modal with the full script, the session name and id, the project and the
   requesting principal, and a warning that the script runs with the operator's sign-in. The buttons
   are **Run** and **Deny**, and **Deny** is focused.
-- If there is no answer in 60 s the request is **denied**. Only one eval may wait per window; a second
-  is refused ("an eval is already awaiting approval").
+- If there is no answer in 60 s the request is **denied**. Only one eval may wait per window; a
+  second is refused at once by the page's eval runner while one waits for the operator.
 - The approval only renders in a **top-level** window: a framed dashboard auto-denies. The daemon's
   served page carries `frame-ancestors 'none'` / `X-Frame-Options: DENY`.
 - **Browser tab**: the approved script runs in the page as an async function, and its settled value
@@ -190,6 +190,29 @@ The mask (`AppDebugGetLogLevel` / `AppDebugSetLogLevel`):
   the script and hands its promise to the page's debug agent under the daemon-minted request id. The
   agent answers with the settled value over the same answer path every other request uses, so
   awaited results come back on both targets (D10).
+
+## Browser eval (node n3)
+
+The approval and the run are **two requests on n2's path, each single-use** — a request is answered
+once, so one request cannot carry both the decision and the result:
+
+1. `ApproveEval` (the script, the session id and name, the project id, the principal) is answered
+   with `EvalApproval { approved }` under the 60 s approval deadline; the pump's timeout counts as a
+   denial.
+2. Only when approved does `RunApprovedEval { approval_request_id }` follow — naming the approval's
+   own minted request id, so a run is bound to the one approval that carried it — answered with
+   `EvalResult` (`value_json | error`) under the 10 s run deadline.
+
+The daemon refuses a script over 16 KiB before the operator is asked, and a result over 64 KiB of
+JSON instead of truncating it; the page enforces the same cap at its own boundary. A denial is
+audited `denied` and refused `permission_denied` to the agent; a script that threw or rejected is
+the tool's error (audited `failed`), not a refusal of the eval. The page's runner runs only what an
+approved, pending run names — exactly once — so a replayed or unapproved run request id is an error
+without code running.
+
+The dashboard the daemon serves carries `Content-Security-Policy: frame-ancestors 'none'` and
+`X-Frame-Options: DENY` on **every** response — the bundle, the SPA routes, `/api/config` and
+`/rpc` — so a hostile page cannot frame an eval prompt into invisible clicks (T8).
 
 ## Audit trail
 

@@ -10,6 +10,8 @@
     ".": "./src/index.ts",
     "./gen/*": "./src/gen/*.ts",
     "./connections/*": "./src/connections/*.ts",
+    "./appDebug": "./src/appDebug/index.ts",
+    "./appDebug/*": "./src/appDebug/*.ts",
     "./testkit": "./src/testkit/index.tsx",
     "./package.json": "./package.json"
   },

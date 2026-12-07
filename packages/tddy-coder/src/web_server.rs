@@ -5,6 +5,10 @@
 use std::path::PathBuf;
 use std::time::Duration;
 
+use axum::extract::Request;
+use axum::http::HeaderValue;
+use axum::middleware::Next;
+use axum::response::Response;
 use axum::routing::get;
 use axum::serve::ListenerExt as _;
 use axum::{Json, Router};
@@ -87,6 +91,21 @@ pub struct ClientConfig {
     pub auth_flow: Option<String>,
 }
 
+/// Add the frame-blocking headers to every response the web server answers with.
+async fn forbid_framing(request: Request, next: Next) -> Response {
+    let mut response = next.run(request).await;
+    let headers = response.headers_mut();
+    headers.insert(
+        axum::http::header::CONTENT_SECURITY_POLICY,
+        HeaderValue::from_static("frame-ancestors 'none'"),
+    );
+    headers.insert(
+        axum::http::header::X_FRAME_OPTIONS,
+        HeaderValue::from_static("DENY"),
+    );
+    response
+}
+
 /// Serve static files from `bundle_path` on the given `host` and `port`.
 /// When `rpc_router` is provided, it is merged before the static file fallback (e.g. ConnectRPC at /rpc).
 /// When `client_config` is provided, it is served at GET /api/config.
@@ -140,6 +159,11 @@ where
         app = app.merge(rpc);
     }
     app = app.fallback_service(service);
+    // Forbid framing the dashboard (`#app-debug` n3, threat T8): an app debug eval prompt shown
+    // inside a frame is auto-denied by the page, so a clickjacking page can never run a script
+    // with the operator's sign-in. Every response — the bundle, the SPA routes, /api/config and
+    // /rpc — carries both headers, the modern CSP directive and the legacy header.
+    let app = app.layer(axum::middleware::from_fn(forbid_framing));
     let addr = (host, port);
     let listener = tokio::net::TcpListener::bind(addr)
         .await

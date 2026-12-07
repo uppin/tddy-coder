@@ -20,6 +20,7 @@ use std::sync::Arc;
 pub mod audit;
 pub mod caller;
 pub mod eligibility;
+pub mod eval;
 pub mod gate;
 pub mod grants;
 pub mod pump;
@@ -34,6 +35,7 @@ pub use caller::{Caller, CallerResolver, Principal, TokenCallerResolver};
 pub use eligibility::{
     normalise_git_url, Eligibility, ProjectRef, ProjectSource, RegistryProjectSource,
 };
+pub use eval::{run_eval, EvalCall, APPROVAL_DEADLINE, RESULT_CAP_BYTES, RUN_DEADLINE};
 pub use gate::{Admitted, AppDebugGate, ToolCall};
 pub use grants::{Grant, GrantStore};
 pub use pump::{FrameSink, Outgoing, PumpLimits, RequestPump, WindowAnswer};

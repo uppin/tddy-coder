@@ -18,6 +18,8 @@ pub const APP_DEBUG_READ_LOGS: &str = "AppDebugReadLogs";
 pub const APP_DEBUG_GET_LOG_LEVEL: &str = "AppDebugGetLogLevel";
 /// `#app-debug` n2.
 pub const APP_DEBUG_SET_LOG_LEVEL: &str = "AppDebugSetLogLevel";
+/// `#app-debug` n3.
+pub const APP_DEBUG_EVAL: &str = "AppDebugEval";
 
 /// Whether `name` is one of the app debug tools.
 pub fn is_app_debug_tool(name: &str) -> bool {
@@ -27,6 +29,7 @@ pub fn is_app_debug_tool(name: &str) -> bool {
             | APP_DEBUG_READ_LOGS
             | APP_DEBUG_GET_LOG_LEVEL
             | APP_DEBUG_SET_LOG_LEVEL
+            | APP_DEBUG_EVAL
     )
 }
 
@@ -44,6 +47,7 @@ pub fn app_debug_tool_defs() -> Vec<ToolDef> {
     }]
     .into_iter()
     .chain(log_tool_defs())
+    .chain(eval_tool_defs())
     .collect()
 }
 
@@ -100,6 +104,27 @@ fn log_tool_defs() -> Vec<ToolDef> {
             .to_string(),
         },
     ]
+}
+
+/// `#app-debug` n3: evaluate a script in a dashboard window after the operator approves it there.
+fn eval_tool_defs() -> Vec<ToolDef> {
+    vec![ToolDef {
+        name: APP_DEBUG_EVAL.to_string(),
+        description: "Evaluate a script in a dashboard window. The operator sees the full script \
+                      in that window and must click Run within 60 s; Deny or no answer refuses it. \
+                      The script is an async function body, so it may await; return a \
+                      JSON-serialisable value. The script runs with the operator's sign-in."
+            .to_string(),
+        input_schema_json: serde_json::json!({
+            "type": "object",
+            "properties": {
+                "window_id": { "type": "string", "description": "The window, from AppDebugListWindows." },
+                "script": { "type": "string", "maxLength": 16384 }
+            },
+            "required": ["window_id", "script"]
+        })
+        .to_string(),
+    }]
 }
 
 /// One app debug tool call as the daemon receives it.
