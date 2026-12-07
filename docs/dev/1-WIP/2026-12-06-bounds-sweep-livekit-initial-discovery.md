@@ -1,6 +1,6 @@
 # Initial discovery: `#bounds` sweep (2 of 3): LiveKit
 
-**Date**: 2026-12-06 · **Tree**: `origin/master` `86f52d386`
+**Date**: 2026-12-06 · **Tree**: `origin/master` `6da8884cd` (rebased 2026-12-08; #1177 re-checked, see the changeset § Rebase re-check)
 **Method**: text outlines only. No cargo and no rust-analyzer, because the build slot was held.
 
 ## Re-measurement (`/pr-wrap` 3.5 counter: lines before the first `#[cfg(test)]`)

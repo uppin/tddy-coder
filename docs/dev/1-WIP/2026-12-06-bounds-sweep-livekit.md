@@ -1,7 +1,7 @@
 # Changeset: `#bounds` sweep (2 of 3): split `session_room.rs`, `livekit_peer_discovery.rs` and `common_room_supervisor.rs`, and extract from participant `run`
 
 **Date**: 2026-12-06
-**Status**: 🚧 In Progress (plan approved by the operator 2026-12-06; execution awaits the build slot)
+**Status**: 🚧 In Progress (plan approved by the operator 2026-12-06; execution started 2026-12-08 after the rebase)
 **Type**: Refactor
 **Complexity**: 4/5. About 4,800 production lines across three files, plus one extract set.
 `session_room.rs` alone takes 8 plans and 2 `move_impl_members`. Participant `run` meets a known
@@ -27,7 +27,20 @@ second, after #1172's unblocked items.
 
 `#bounds` sweep node n15. Stack #1147 has fully merged, so this PR is standalone off `master`.
 Dependencies: every `#bounds` node is inherited, all merged. No open PR touches these files
-(`gh pr diff --name-only` over the open PRs, 2026-12-06).
+(`gh pr diff --name-only` over the open PRs, 2026-12-06; re-checked 2026-12-08 after rebasing on
+`6da8884cd` — still none, and #1172 touches none of them).
+
+### Rebase re-check (2026-12-08, against `d0212e6e0` #1177)
+
+The branch was rebased onto `origin/master` before any move. #1177 (optional `github:`) changed
+`common_room_supervisor.rs` by rewording the no-peer-discovery TODO comment and warning inside
+`DaemonCommonRoomConnector`'s `CommonRoomConnector` impl — a span in the **lifecycle** section this
+PR leaves in the parent file — so both planned supervisor seams (rejoin, teardown) are unaffected
+and the file's production-line count is unchanged (621). It also added `common_room_connector.rs`,
+a new in-crate consumer importing
+`crate::common_room_supervisor::{CommonRoomConnector, DaemonCommonRoomConnector, PeerDiscoveryHandles}`;
+every named item stays in the parent, so that import survives the split untouched. The discovery
+doc's line numbers stand; they are re-anchored with `restructure anchors` at execution either way.
 
 ## Affected Packages
 
