@@ -14,3 +14,4 @@
 |---|---|---|
 | 2026-12-06 | 493 → 503 (+10) | #1145 (`#bounds` 13/13): the instrumented in-process roster. First record for this file; it crossed the budget in this PR. Deferred to the #bounds sweep node (operator 2026-12-05) |
 | 2026-12-07 | 503 → 510 (+7) | #1164 (`#app-debug` 5/5): the native evaluator handed to the hosted daemon. Deferred with the same #bounds sweep node |
+| 2026-12-07 | 510 → 510 | the #bounds sweep's turn came (PR #1172) and the split was **refused by the restructure engine at anchor emission**: the two `this_process_os_user` variants under `#[cfg(unix)]`/`#[cfg(not(unix))]` make the item path ambiguous, the `#N` disambiguator exists only for impl blocks, and `anchors --at` resolves by name before it reads a range. `start_daemon`, `exit_on_sigterm` and `stop_daemon` are anchorable and await the operator's decision on moving them without the pair. Not hand-moved per the sweep's execution rules |

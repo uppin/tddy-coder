@@ -23,7 +23,8 @@ shared session managers, LiveKit's ports, Telegram, relay mode), mount the sessi
 (`runtime/mount.rs`, with `mount_host.rs` for the session host and its code-intelligence executors,
 `mount_entries.rs` for the RPC families above it, `mount_app_debug.rs` for the app debug tools,
 `mount_accounts.rs` for screen sharing, accounts and
-credential sync, and `mount_socket.rs` for the binary host's tonic local socket), mount the daemon's own
+credential sync, and `mount_socket.rs` for the binary host's tonic local socket; the workspace-root
+and runner helpers live beside them in `runtime/mount/workspace_roots.rs`), mount the daemon's own
 settings service, and serve the common room. The rest of the directory is what `build` hands back or
 reads: `runtime/tasks.rs` (`RuntimeTasks` and the children they start, unstarted until the host calls
 `spawn`), `runtime/env.rs` (`apply_env_overrides` and the data-directory rule) and
