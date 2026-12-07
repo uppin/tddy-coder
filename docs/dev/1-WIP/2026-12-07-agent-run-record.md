@@ -5,6 +5,7 @@
 **Type**: Bug Fix
 **Complexity**: 4 — four crates (changeset, cli-sessions, session-lifecycle, daemon), shutdown-vs-end ordering semantics, an on-disk per-session record
 **Base**: `master` (stack root)
+**PR**: [#1180](https://github.com/uppin/tddy-coder/pull/1180)
 
 ## Initial Discovery
 
@@ -90,7 +91,7 @@ The first push is the owned surface, compiling with `// TODO(agent-run-record): 
 
 **Wave:** 1 of 3.
 **Greenable independently:** yes. Every test drives this node's own record, announcements and re-attach skip, over fake tmux locations and an in-memory filesystem or tempdir.
-**Concurrent with:** n2.
+**Concurrent with:** n2 (PR number in its own changeset).
 **Blocks:** n3, whose `WAS_LIVE` test needs a running record written by this node's forwarder.
 
 Edges (`⇒` = behaviour need): `n1 ⇒ n3`, `n3 → n4`, `n2 ⇒ n5`, `n4 ⇒ n5`.
@@ -172,7 +173,22 @@ Unit and integration tests:
 
 ## Technical Debt & Production Readiness
 
-(Populated during development.)
+- **Pre-existing on master:** `cargo clippy -D warnings` on any crate depending on `tddy-session-activity` stops at `packages/tddy-session-activity/src/session_deletion.rs:10` (`use tddy_fs::Fs as _;` is unused). The contract commit was linted on `tddy-changeset` only (clean). Builds of all four crates' tests pass.
+- **Scoped test runs need** `./dev cargo build -p tddy-tools-cli -p tddy-sandbox-runner -p tddy-sandbox-darwin --bins` first. Without it the target suites fail with "tddy-tools is unavailable", which is not this node's red.
+
+## Red state (contract commit)
+
+| Test | Fails with |
+|---|---|
+| `agent_run_record::tests::{a_running_agent_reads_back_running, an_ended_agent_reads_back_ended_with_its_outcome, an_end_after_a_running_record_stamps_updated_at, a_resume_after_an_end_reads_back_running_again}` | the record reads `None` (2 guards pass) |
+| `agent_end::{a_main_registration_announces_its_agent_start, a_main_cancelled_by_the_daemons_shutdown_…, a_main_stopped_by_the_daemon_announces_its_end_as_stopped}` | no start is announced; cause `Exited` instead of `Shutdown` or `Stopped` |
+| `tmux_reattach::a_stop_without_hold_releases_a_session_a_watcher_holds_while_its_target_cannot_be_asked` | "a watcher still holds the session" (the hold is proven first) |
+| `agent_run_record_acceptance::*` (3) | "the record reads None" |
+| `tmux_reconnect::daemon_start_does_not_probe_a_{target_session_recorded_ended,closed_target_session}` | left with "its target could not be reached" |
+| `tmux_reconnect::daemon_start_reattaches_a_target_session_recorded_running` | passes (guard: `running` never skips) |
+| `close_target_session::a_close_releases_a_session_a_watcher_holds_while_its_target_tmux_cannot_be_asked` | "a watcher still holds the session" after 20 s |
+| `claude_cli_tmux_reattach_acceptance::the_first_stream_does_not_reattach_a_session_whose_agent_is_recorded_ended` | `Reattached`, not `Skipped(AgentEnded)` |
+
 
 ## Decisions & Trade-offs
 
@@ -196,10 +212,10 @@ Unit and integration tests:
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` for items this change touches (Step 2b)
 - [x] Create/update PRD documentation
 - [x] Create changeset (this document)
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
-- [ ] USER REVIEW — acceptance tests
-- [ ] TDD Red — write failing unit/integration tests
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
+- [x] USER REVIEW — acceptance tests
+- [x] TDD Red — write failing unit/integration tests
 - [ ] TDD Green — implement with quality code
 - [ ] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete

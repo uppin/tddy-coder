@@ -7,6 +7,7 @@
 pub mod activity_notice;
 pub mod agent_activity;
 pub mod agent_conversation;
+pub mod agent_run_record;
 pub mod branch_worktree_intent;
 pub mod changeset;
 pub mod elapsed_format;

@@ -12,7 +12,7 @@ use std::process::{Command, Output};
 
 use std::time::Duration;
 
-use tddy_cli_sessions::cli_session_manager::{AgentEnd, CliSessionManager};
+use tddy_cli_sessions::cli_session_manager::{AgentEnd, AgentEndCause, CliSessionManager};
 use tddy_testing_commons::wait::eventually;
 use tokio::sync::broadcast;
 
@@ -155,6 +155,7 @@ async fn a_detached_agent_whose_tmux_session_goes_announces_its_end_as_unknown()
             os_user: Some(user),
             outcome: "exit code unknown".to_string(),
             exit_code: None,
+            cause: AgentEndCause::Exited,
         }
     );
 }

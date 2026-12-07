@@ -251,6 +251,7 @@ impl DetachWatch {
             os_user: Some(os_user.to_string()),
             outcome: "exit code unknown".to_string(),
             exit_code: None,
+            cause: super::AgentEndCause::Exited,
         });
     }
 

@@ -4,9 +4,13 @@
 use std::cell::Cell;
 use std::process::Command;
 
-use tddy_cli_sessions::cli_session_manager::{classify_main_exit, CliSessionManager, MainExit};
+use tddy_cli_sessions::cli_session_manager::{
+    classify_main_exit, CliSessionManager, ClientMain, MainExit, TmuxRun,
+};
 use tddy_cli_sessions::tmux::tmux_attach_argv;
+use tddy_cli_sessions::tmux_location::{TmuxClient, TmuxLocation, TmuxUnreachable};
 use tddy_testing_commons::wait::eventually;
+use tddy_testing_commons::wait::eventually_awaiting;
 
 #[test]
 fn a_tmux_run_main_whose_tmux_session_is_alive_ended_as_a_client_only() {
@@ -102,4 +106,103 @@ async fn kill_all_ends_a_tmux_run_mains_client_but_not_its_tmux_session() {
     )
     .await;
     let _ = tmux(&["kill-server"]);
+}
+
+/// A tmux location that can never be asked — a Coder workspace that is down, a vault that is locked.
+struct AnUnreachableTarget;
+
+#[async_trait::async_trait]
+impl TmuxLocation for AnUnreachableTarget {
+    fn describe(&self) -> String {
+        "an unreachable target".to_string()
+    }
+
+    async fn session_lives(&self, _name: &str) -> Result<bool, TmuxUnreachable> {
+        Err(TmuxUnreachable::new(
+            "the target cannot be reached".to_string(),
+        ))
+    }
+
+    async fn attach_client(&self, _name: &str) -> Result<TmuxClient, TmuxUnreachable> {
+        Err(TmuxUnreachable::new(
+            "the target cannot be reached".to_string(),
+        ))
+    }
+
+    async fn kill(&self, _name: &str) -> Result<(), TmuxUnreachable> {
+        Err(TmuxUnreachable::new(
+            "the target cannot be reached".to_string(),
+        ))
+    }
+}
+
+/// Whether `manager` holds `session_id` live.
+async fn holds(manager: &CliSessionManager, session_id: &str) -> bool {
+    manager.live_agent_sessions().await.contains(session_id)
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_stop_without_hold_releases_a_session_a_watcher_holds_while_its_target_cannot_be_asked() {
+    // Given a tmux-run main — the local client of an agent on a target that cannot be asked
+    let worktree = tempfile::tempdir().unwrap();
+    let manager = CliSessionManager::new();
+    let user = std::env::var("USER").expect("USER names the OS user running the test");
+    manager
+        .spawn_rendered_client_main(
+            "session-1",
+            ClientMain {
+                session_type: "claude-cli".to_string(),
+                worktree_path: worktree.path().to_path_buf(),
+                model: String::new(),
+                argv: vec!["sleep".to_string(), "300".to_string()],
+                env: vec![("PATH".to_string(), std::env::var("PATH").unwrap())],
+                os_user: None,
+                on_exit: None,
+                exit_code_in_output: None,
+                tmux_run: TmuxRun::with_location(
+                    Some("tddy-session-1"),
+                    Some(&user),
+                    Some(std::sync::Arc::new(AnUnreachableTarget)),
+                ),
+            },
+        )
+        .await
+        .expect("the client main spawned");
+    // … whose client dropped, as a lost connection drops it, so a watcher holds the session
+    let pid = manager
+        .get("session-1")
+        .await
+        .expect("the main is registered")
+        .pid;
+    // SAFETY: a plain kill(2) of the client this test spawned.
+    unsafe { libc::kill(pid as i32, libc::SIGKILL) };
+    eventually_awaiting(
+        "the dropped client's watcher to hold the session",
+        std::time::Duration::from_secs(10),
+        || async {
+            if manager.get("session-1").await.is_none() && holds(&manager, "session-1").await {
+                Ok(())
+            } else {
+                Err("the client is still registered, or nothing holds the session".to_string())
+            }
+        },
+    )
+    .await;
+
+    // When a close stops the session without a hold
+    manager.stop_session_unheld("session-1").await;
+
+    // Then nothing holds the session any more
+    eventually_awaiting(
+        "nothing to hold the session",
+        std::time::Duration::from_secs(10),
+        || async {
+            if holds(&manager, "session-1").await {
+                Err("a watcher still holds the session".to_string())
+            } else {
+                Ok(())
+            }
+        },
+    )
+    .await;
 }

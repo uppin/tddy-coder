@@ -217,6 +217,14 @@ impl CliSessionManager {
         }
     }
 
+    /// [`Self::stop_session`] for a stop that owns the session's fate — a close: the client it
+    /// cancels is never handed to a detach watcher, whether or not its tmux session can be asked,
+    /// and the session's own watchers are stopped with it (`#live-truth` 1/5).
+    pub async fn stop_session_unheld(&self, session_id: &str) {
+        // TODO(agent-run-record): implement — stop the watchers and skip the hold
+        self.stop_session(session_id).await;
+    }
+
     /// Empty the terminal index, returning every terminal's task. A tmux-run main is only a tmux
     /// *client*: stopping its task detaches the client and leaves its tmux session, and with it the
     /// agent, running (`#tmux-agent` 2/3); a tmux tab's session is the user's own and is never

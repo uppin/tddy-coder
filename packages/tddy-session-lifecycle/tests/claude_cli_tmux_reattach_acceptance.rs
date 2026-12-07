@@ -836,3 +836,33 @@ async fn a_tmux_run_agent_whose_client_detached_lists_active_while_the_daemon_wa
     // Then it is active: the daemon still watches its agent's tmux session
     assert!(active, "a watched detached agent is a live agent");
 }
+
+#[tokio::test]
+#[serial_test::serial]
+async fn the_first_stream_does_not_reattach_a_session_whose_agent_is_recorded_ended() {
+    // Given a tmux-run session that outlived its daemon, whose agent's end was recorded
+    let daemon = a_daemon_with_a_private_tmux().await;
+    let (session_id, _) = daemon.is_running_in_tmux().await;
+    daemon.host.shut_down_children().await;
+    tddy_core::agent_run_record::record_agent_ended_on(
+        &tddy_fs::DiskFs,
+        &daemon.sessions_base.join("sessions").join(&session_id),
+        "exit code 0",
+    )
+    .unwrap();
+    let fresh = daemon.restarted();
+    let mut finished = fresh.watching_reattaches();
+
+    // When a client first streams the session's main terminal from the fresh daemon
+    let _refused = first_stream_of_the_main_terminal(&fresh, &session_id).await;
+
+    // Then the re-attach is skipped as ended, and nothing is attached or relaunched
+    assert_eq!(
+        (
+            the_reattach_of(&mut finished, &session_id).await,
+            has_a_main_terminal(&fresh, &session_id).await,
+            daemon.launch_count(),
+        ),
+        (ReattachOutcome::Skipped(ReattachSkip::AgentEnded), false, 1)
+    );
+}

@@ -734,3 +734,126 @@ async fn daemon_start_restarts_the_hook_log_follower_of_a_reattached_target_main
     )
     .await;
 }
+
+/// What a fresh daemon's startup pass reports for `session_id`'s main: re-attached, or left with
+/// its reason.
+fn the_mains_startup_outcome(
+    report: &tddy_session_lifecycle::connection_service::ReattachReport,
+    session_id: &str,
+) -> String {
+    if report
+        .reattached
+        .iter()
+        .any(|tab| tab.session_id == session_id && tab.terminal_id == MAIN)
+    {
+        return "re-attached".to_string();
+    }
+    report
+        .left
+        .iter()
+        .find(|tab| tab.session_id == session_id && tab.terminal_id == MAIN)
+        .map(|tab| tab.reason.clone())
+        .unwrap_or_else(|| "not reported".to_string())
+}
+
+#[tokio::test]
+#[serial_test::serial]
+async fn daemon_start_does_not_probe_a_target_session_recorded_ended() {
+    // Given a target session whose agent's end was recorded before the daemon went away
+    let daemon = a_daemon_with_a_reachable_target();
+    let session_id = daemon
+        .start(a_tmux_start_on_the_target())
+        .await
+        .expect("a tmux start on a target succeeds");
+    daemon.the_agent_on_the_target(&session_id).await;
+    daemon.the_main_client_drops(&session_id).await;
+    tddy_core::agent_run_record::record_agent_ended_on(
+        &tddy_fs::DiskFs,
+        &daemon.session_dir(&session_id),
+        "exit code 0",
+    )
+    .unwrap();
+
+    // When a fresh daemon whose target cannot be reached re-attaches at startup
+    let shells: Arc<dyn TabTargetShell> = Arc::new(RefusingShells {
+        reason: "the stand-in target cannot be reached: ssh: connect failed".to_string(),
+    });
+    let (fresh, fresh_manager) = daemon.a_fresh_daemon_with(Some(shells));
+    let report = fresh.reattach_live_tmux_tabs().await;
+
+    // Then the main is left as ended without asking the target, and nothing holds it live
+    assert_eq!(
+        (
+            the_mains_startup_outcome(&report, &session_id),
+            fresh_manager
+                .live_agent_sessions()
+                .await
+                .contains(&session_id),
+        ),
+        ("its agent is recorded as ended".to_string(), false)
+    );
+}
+
+#[tokio::test]
+#[serial_test::serial]
+async fn daemon_start_does_not_probe_a_closed_target_session() {
+    // Given a target session a close removed the worktree of
+    let daemon = a_daemon_with_a_reachable_target();
+    let session_id = daemon
+        .start(a_tmux_start_on_the_target())
+        .await
+        .expect("a tmux start on a target succeeds");
+    daemon.the_agent_on_the_target(&session_id).await;
+    daemon.the_main_client_drops(&session_id).await;
+    tddy_worktree_service::worktree_removed_marker::record_worktree_removed(
+        &daemon.session_dir(&session_id),
+    )
+    .unwrap();
+
+    // When a fresh daemon whose target cannot be reached re-attaches at startup
+    let shells: Arc<dyn TabTargetShell> = Arc::new(RefusingShells {
+        reason: "the stand-in target cannot be reached: ssh: connect failed".to_string(),
+    });
+    let (fresh, fresh_manager) = daemon.a_fresh_daemon_with(Some(shells));
+    let report = fresh.reattach_live_tmux_tabs().await;
+
+    // Then the main is left as closed without asking the target, and nothing holds it live
+    assert_eq!(
+        (
+            the_mains_startup_outcome(&report, &session_id),
+            fresh_manager
+                .live_agent_sessions()
+                .await
+                .contains(&session_id),
+        ),
+        ("it was closed".to_string(), false)
+    );
+}
+
+#[tokio::test]
+#[serial_test::serial]
+async fn daemon_start_reattaches_a_target_session_recorded_running() {
+    // Given a target session recorded running, its client gone, its agent alive on the target
+    let daemon = a_daemon_with_a_reachable_target();
+    let session_id = daemon
+        .start(a_tmux_start_on_the_target())
+        .await
+        .expect("a tmux start on a target succeeds");
+    daemon.the_agent_on_the_target(&session_id).await;
+    daemon.the_main_client_drops(&session_id).await;
+    tddy_core::agent_run_record::record_agent_running_on(
+        &tddy_fs::DiskFs,
+        &daemon.session_dir(&session_id),
+    )
+    .unwrap();
+
+    // When a fresh daemon re-attaches at startup
+    let (fresh, _fresh_manager) = daemon.a_fresh_daemon();
+    let report = fresh.reattach_live_tmux_tabs().await;
+
+    // Then the running session is re-attached as before the record existed
+    assert_eq!(
+        the_mains_startup_outcome(&report, &session_id),
+        "re-attached".to_string()
+    );
+}

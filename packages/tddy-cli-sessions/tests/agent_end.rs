@@ -9,7 +9,9 @@ use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use tddy_cli_sessions::cli_session_manager::{AgentEnd, CliSessionManager};
+use tddy_cli_sessions::cli_session_manager::{
+    AgentEnd, AgentEndCause, AgentStart, CliSessionManager,
+};
 use tddy_testing_commons::wait::eventually_awaiting;
 use tokio::sync::broadcast;
 
@@ -81,6 +83,7 @@ async fn a_main_whose_agent_exits_announces_its_end_once_with_the_exit_code() {
             os_user: None,
             outcome: "exit code 3".to_string(),
             exit_code: Some(3),
+            cause: AgentEndCause::Exited,
         }
     );
     assert_nothing_more(&mut ends).await;
@@ -106,6 +109,7 @@ async fn a_main_stopped_by_the_daemon_announces_its_end_as_stopped() {
             os_user: None,
             outcome: "stopped by the daemon".to_string(),
             exit_code: None,
+            cause: AgentEndCause::Stopped,
         }
     );
 }
@@ -133,4 +137,46 @@ async fn a_tab_ending_announces_nothing() {
 
     // Then no agent end is announced: a tab is a client of nothing the session keeps
     assert_nothing_more(&mut ends).await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_main_registration_announces_its_agent_start() {
+    // Given a stub agent that runs until it is stopped
+    let dir = tempfile::tempdir().unwrap();
+    let agent = a_stub_agent(dir.path(), "exec sleep 300");
+    let manager = CliSessionManager::new();
+    let mut starts = manager.agent_starts();
+
+    // When it is spawned as the session's main
+    runs_as_main(&manager, dir.path(), &agent).await;
+
+    // Then the session's agent start is announced
+    let start = tokio::time::timeout(END_OBSERVE, starts.recv())
+        .await
+        .expect("no agent start was announced")
+        .expect("the announcement channel closed");
+    assert_eq!(
+        start,
+        AgentStart {
+            session_id: SESSION.to_string(),
+            os_user: None,
+        }
+    );
+    manager.stop_session(SESSION).await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_main_cancelled_by_the_daemons_shutdown_announces_its_end_as_caused_by_the_shutdown() {
+    // Given a stub agent that runs until it is stopped
+    let dir = tempfile::tempdir().unwrap();
+    let agent = a_stub_agent(dir.path(), "exec sleep 300");
+    let manager = CliSessionManager::new();
+    let mut ends = manager.agent_ends();
+    runs_as_main(&manager, dir.path(), &agent).await;
+
+    // When the daemon shuts down
+    manager.kill_all().await;
+
+    // Then its end is announced as the shutdown's, not as the agent's own end
+    assert_eq!(the_next_end(&mut ends).await.cause, AgentEndCause::Shutdown);
 }
