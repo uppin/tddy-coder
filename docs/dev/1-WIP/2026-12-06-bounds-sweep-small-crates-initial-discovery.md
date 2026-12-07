@@ -24,6 +24,21 @@ awk '/^[[:space:]]*#\[cfg\(.*test[),]/ {exit} {n++} END {print n+0}' <file>   # 
 
 None of these files has changed since its record was written.
 
+## Re-measurement at execution (2026-12-07, after rebasing onto master with #1177 + #1168)
+
+| # | File | Recorded | Discovery (86f52d386) | Now (prod / whole) | Changed by |
+|---|---|---|---|---|---|
+| 5 | `tddy-metrics/src/lib.rs` | 716 | 716 / 716 | 717 / 717 | #1168: `pub mod process_tree;` (+1); new code lives in its own module |
+| 6 | `tddy-remote-shell/src/coder.rs` | 549 | 549 / 663 | 549 / 663 | — |
+| 7 | `tddy-agent-launch/src/log_follower.rs` | 536 | 536 / 624 | 536 / 624 | — |
+| 8 | `tddy-cli-sessions/src/cli_session_manager/tmux_reattach.rs` | 534 | 534 / 704 | 534 / 704 | — |
+| 10 | `tddy-daemon/src/runtime/mount.rs` | 515 | 515 / 515 | 514 / 514 | #1177: reworked `mount_session_services` inside the `impl` that stays |
+| 12 | `tddy-desktop/src-tauri/src/lib.rs` | 503 | 503 / 560 | 510 / 567 | #1160/#1164 (app-debug) grew the window/sign-in helpers between `run` and the daemon-hosting group |
+
+All six planned seams re-checked against current master by outline; each item's moved set is
+unchanged in shape. Line numbers below are still the discovery-time ones — anchors are re-emitted at
+execution.
+
 ## Outlines (top-level item spans, production part)
 
 - **`coder.rs`**: `impl CoderShell` (L141, 253 lines), `impl RemoteShell for CoderShell` (L394,

@@ -1,9 +1,9 @@
 # Changeset: `#bounds` sweep (1 of 3): split the five small oversized files and `tddy-metrics/src/lib.rs`
 
 **Date**: 2026-12-06
-**Status**: 🚧 In Progress (plan approved by the operator 2026-12-06; execution awaits the build slot)
+**Status**: 🚧 In Progress (plan approved by the operator 2026-12-06; execution started 2026-12-07)
 **Type**: Refactor
-**Complexity**: 2/5. Six files, each one or two seams, all engine `move_item`. Item 5 waits for #1168.
+**Complexity**: 2/5. Six files, each one or two seams, all engine `move_item`. Item 5 unblocked (#1168 merged 2026-12-07).
 
 ## Initial Discovery
 
@@ -23,15 +23,19 @@ area**, each standalone off `master`. They run serially through the one build sl
 | #1174 | `feature/bounds/sweep-daemon-host` | engine `#[path]` fix, 9 project_home, 11 agent_tool_sockets, 13 connection_service, 14 `DaemonSessionHost::new` | `2026-12-06-bounds-sweep-daemon-host.md` |
 
 **Execution order**: items 6, 7, 8, 10, 12 of this PR first, because they are cheap and prove the
-engine path. Then LiveKit, then daemon host. This PR's item 5 comes last, after #1168 merges.
+engine path. Then LiveKit, then daemon host. This PR's item 5 comes last.
 
 ## Placement
 
 - **Streak**: `#bounds`, sweep node n15. All of gh stack #1147 has merged, so there is no tail to sit
   on, and this PR is standalone off `master`.
-- **Dependencies**: every `#bounds` node is inherited, all merged. **#1168 (n17, open)** edits
-  `packages/tddy-metrics/src/lib.rs`, so item 5 is applied only after #1168 merges (rebase first, then
-  re-measure). n17's own growth of that file is deferred here as well.
+- **Dependencies**: every `#bounds` node is inherited, all merged. **#1168 (n17) has merged**
+  (2026-12-07): it added `pub mod process_tree;` to `packages/tddy-metrics/src/lib.rs` (+1 line);
+  the new process-tree code lives in its own module, so the two metrics plans below stand. **#1177
+  has merged** (2026-12-07): it reworked `BuildContext::mount_session_services` inside
+  `runtime/mount.rs` (that `impl` stays), and the five private free functions this item moves are
+  unchanged in shape. **#1160/#1164 (app-debug) grew the desktop `lib.rs`** (+7) between `run` and
+  the daemon-hosting group; the five moved items are unchanged in shape.
 
 ## Affected Packages
 
@@ -53,7 +57,7 @@ Callers keep their paths.
 
 | # | Record (`packages/…/docs/code-issues/`) | Master (prod lines) | Deferred by |
 |---|---|---|---|
-| 5 | `tddy-metrics/…/oversized-file-lib.md` | 716 (1.43×), before #1168 | #1145 (`#bounds` 13/13) |
+| 5 | `tddy-metrics/…/oversized-file-lib.md` | 717 (1.43×), after #1168 | #1145 (`#bounds` 13/13) |
 | 6 | `tddy-remote-shell/…/oversized-file-coder.md` | 549 | 2026-11-30, then `#bounds` |
 | 7 | `tddy-agent-launch/…/oversized-file-log-follower.md` | 536 | #1141 (`#bounds` 9/13) |
 | 8 | `tddy-cli-sessions/…/oversized-file-tmux-reattach.md` | 534 | #1141 (`#bounds` 9/13) |
@@ -80,20 +84,31 @@ There is one plan per file (and two for metrics), with `check --deep`, then an a
   and the operator is asked.
 - **Item 12**: two same-named items sit under `#[cfg(target_os)]`. Anchor each with `--at`. If the
   engine refuses, stop and ask.
-- **Item 5**: re-plan after rebasing onto the merged #1168. The new process-tree families may need a
-  third seam.
+- **Item 5**: re-anchored on the tree #1168 left (it added `pub mod process_tree;` and nothing else
+  to this file). The new process-tree families live in `process_tree.rs`, so no third seam is needed.
 
 ## Callers
 
 All moves go into child modules of the file being split, in the same crate. External paths are
 kept by `outside` re-exports. Expected rewrites outside the target files: **none**.
 
-## Baseline (at execution, once the build slot is granted)
+## Baseline (recorded 2026-12-07)
 
-Before the first plan, run once:
-`./test -p tddy-remote-shell -p tddy-agent-launch -p tddy-cli-sessions -p tddy-daemon -p tddy-desktop -p tddy-metrics`.
-Record the counts and the failing test **names**. Item 5 re-baselines `tddy-metrics` after the
-#1168 rebase. After the last plan:
+Per the operator's build-slot rules: the small packages are tested locally one at a time; **tddy-daemon's
+test suites are not built locally** (they fill ~90G) — its baseline is `cargo check -p tddy-daemon
+--tests` compiling clean, and its test run is CI's authority alone.
+
+| Package | Baseline (2026-12-07, pre-move) |
+|---|---|
+| `tddy-remote-shell` | 90 passed / 0 failed — failing set ∅ |
+| `tddy-agent-launch` | 653 passed / 0 failed / 1 ignored — failing set ∅ |
+| `tddy-cli-sessions` | 123 passed / 0 failed — failing set ∅ |
+| `tddy-metrics` | 24 passed / 0 failed — failing set ∅ |
+| `tddy-desktop` | 88 passed / 0 failed — failing set ∅ |
+| `tddy-daemon` | `cargo check --tests` clean (9m06s); its tests run on CI only |
+
+**The failing set is empty on every touched package** — after the last plan it must still be empty,
+by name. After the last plan:
 
 1. `./dev cargo fmt --check`
 2. `./dev cargo clippy -p … --all-targets -- -D warnings`
@@ -111,9 +126,9 @@ Record the counts and the failing test **names**. Item 5 re-baselines `tddy-metr
 
 ## Scope
 
-- [ ] Baseline recorded (needs the build slot)
+- [x] Baseline recorded (2026-12-07; failing set ∅ on all five local packages, tddy-daemon compiles with `--tests`)
 - [ ] Items 6, 7, 8, 10, 12: plan, check --deep, apply, verify, commit
-- [ ] Item 5 after #1168 merges: rebase, re-measure, plan, apply
+- [x] Item 5 after #1168 merges: rebased, re-measured (717; `process_tree.rs` is its own module — no third seam)
 - [ ] Gate passes; each closed record deleted, with its final measurement in the changelog entry
 
 ## Final Checklist
