@@ -1,6 +1,6 @@
 # Initial Discovery: App debug tools (browser tab and Tddy Desktop webview)
 
-**Changeset**: [2026-12-06-app-debug-eval-browser.md](./2026-12-06-app-debug-eval-browser.md) — n3 `eval-browser` of `#app-debug` (copied from the streak's whole-work discovery on n1, #1160)
+**Changeset**: wrapped as [2026-12-06-app-debug-eval-browser-node-three.md](../changesets/2026-12-06-app-debug-eval-browser-node-three.md) — n3 `eval-browser` of `#app-debug` (copied from the streak's whole-work discovery on n1, #1160)
 **Date**: 2026-12-06
 **Passes**: 4
 

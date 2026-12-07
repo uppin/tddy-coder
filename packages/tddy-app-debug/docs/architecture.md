@@ -155,6 +155,7 @@ request at once.
 | Operation | Behaviour |
 |---|---|
 | `send(Outgoing)` | admits the request (window open, the session under its rate, the window's queue under its bound), mints a unique `request_id`, pushes the `Request` frame through the window's sink and waits for the matching answer up to `PumpLimits::deadline` (10 s). A deadline is refused `unavailable` ("timed out") and audited `timed_out` under the call's `audit_id`; the rate and bounds are refused `failed_precondition`; an unknown window is `not_found`. Every refusal the pump produces itself is audited by the pump, exactly once — the caller writes no second record |
+| `send_with_deadline(Outgoing, deadline)` | `send` under its own deadline instead of `PumpLimits::deadline` (`#app-debug` n3: an eval's approval waits 60 s, its run 10 s); every other rule — the queue, the rate, the single-use answer, the auditing — is the pump's own, unchanged. `send` delegates to it |
 | `answer(window_id, request_id, answer)` | delivers a page's answer: looked up by `request_id` across all windows, accepted once, and **only from the window the request was sent to** — another window's answer is `permission_denied`, an unknown or already-answered id is `not_found` |
 | `pending(window_id)` | how many requests the window has not answered |
 
@@ -162,6 +163,33 @@ The bounds live in `PumpLimits`: 10 s deadline, 16 pending per window, 10 reques
 second (a sliding one-second window). Request ids are minted the way audit ids are — wall-clock
 millis plus a process-wide counter. The pump holds all state behind one `Mutex` whose critical
 sections never await; waiting happens on a `tokio::sync::oneshot` per request.
+
+## The eval approval phase (`eval.rs`, `#app-debug` n3)
+
+`run_eval(tools, admitted, EvalCall)` runs one approved-per-call script evaluation in a window. The
+gate has already admitted the call and written its `requested` record — the eval never re-decides;
+it audits only the outcomes it produces itself, under the admission's `audit_id`.
+
+- **Script cap.** A script over `SCRIPT_CAP_BYTES` (16 KiB) is refused `failed_precondition`,
+  naming the cap, before the operator is asked anything.
+- **Two single-use requests.** The approval is `ApproveEval` (script, session id and name, project
+  id, principal) answered `EvalApproval { approved }` under `APPROVAL_DEADLINE` (60 s); only an
+  approval runs `RunApprovedEval { approval_request_id }` — the approval's own minted request id,
+  so the run is bound to the one approval that carried it — answered `EvalResult`
+  (`value_json | error`) under `RUN_DEADLINE` (10 s). A prompt the window does not answer in time
+  is the pump's `timed_out` refusal.
+- **A denial is an outcome, not a fault.** `approved: false` is audited `denied` and refused
+  `permission_denied`. An answer that is not an approval decision (or not an eval result in the run
+  phase) is audited `refused` and refused `failed_precondition` — a page answering the wrong
+  request is never misread.
+- **The result.** A settled value over `RESULT_CAP_BYTES` (64 KiB) is refused
+  `failed_precondition`, naming the cap — the daemon never truncates and never trusts the page's
+  own cap. A value within it is audited `completed` and returned as the tool's JSON result. A
+  script that threw or rejected is the eval's outcome too: audited `failed`, and returned as the
+  tool's error message — a refusal of the eval it is not.
+- **The prompt's session name.** `SessionFacts` (`sessions.rs`) carries the session's display
+  name — the `.session.yaml` `display_name`, or the session id when it carries none — so the
+  approval prompt names the session that asks.
 
 ## The service (`service.rs`)
 
