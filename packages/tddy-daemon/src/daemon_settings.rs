@@ -7,9 +7,11 @@
 //! file: the service authenticates, calls in here, persists, and applies.
 
 use tddy_rpc::Status;
-use tddy_service::proto::daemon_config::{self, DaemonSettings, ListenSettings, LiveKitSettings};
+use tddy_service::proto::daemon_config::{
+    self, AppDebugToolsSettings, DaemonSettings, ListenSettings, LiveKitSettings,
+};
 
-use crate::config::{DaemonConfig, LiveKitConfig};
+use crate::config::{AppDebugToolsConfig, DaemonConfig, LiveKitConfig};
 
 /// The only URL schemes a LiveKit client can connect with.
 const LIVEKIT_URL_SCHEMES: [&str; 2] = ["ws://", "wss://"];
@@ -27,6 +29,7 @@ pub struct AppliedUpdate {
 
 /// `config` as the UI may see it: an API secret is reported as *set* rather than returned.
 pub fn redacted_settings(config: &DaemonConfig) -> DaemonSettings {
+    let app_debug_tools = the_app_debug_tools(config);
     DaemonSettings {
         livekit: config.livekit.as_ref().map(|livekit| LiveKitSettings {
             url: livekit.url.clone(),
@@ -42,6 +45,30 @@ pub fn redacted_settings(config: &DaemonConfig) -> DaemonSettings {
             web_port: config.listen.web_port.map(u32::from),
             web_host: config.listen.web_host.clone(),
         }),
+        // The section as stored, with the seeded list an absent key reads as — the operator
+        // edits what the daemon runs with, eligibility and effective state are reported beside
+        // it (`#app-debug` n1).
+        app_debug_tools: Some(AppDebugToolsSettings {
+            enabled: app_debug_tools.enabled,
+            project_urls: app_debug_tools.project_urls,
+        }),
+    }
+}
+
+/// The daemon's stored `app_debug_tools:` section: what the YAML names, or the default an absent
+/// key stands for — off, with the canonical remotes as the list.
+fn the_app_debug_tools(config: &DaemonConfig) -> AppDebugToolsConfig {
+    config.app_debug_tools.clone().unwrap_or_default()
+}
+
+/// The section an update carries, as the configuration stores it. The wire message and the
+/// section hold the same two fields; the wire one is what the settings form sends.
+pub(crate) fn the_requested_app_debug_tools(
+    settings: &AppDebugToolsSettings,
+) -> AppDebugToolsConfig {
+    AppDebugToolsConfig {
+        enabled: settings.enabled,
+        project_urls: settings.project_urls.clone(),
     }
 }
 
@@ -302,6 +329,7 @@ listen:
                     web_port: Some(self.web_port),
                     web_host: Some(self.web_host),
                 }),
+                app_debug_tools: None,
             }
         }
     }

@@ -1,0 +1,113 @@
+syntax = "proto3";
+
+package app_debug;
+
+// App debug tools (`#app-debug`): the operator's own dashboard windows — a browser tab or the
+// Tddy Desktop webview — attach to their daemon so that sessions the operator switched on can
+// reach them. Feature doc: docs/ft/coder/app-debug-tools.md.
+//
+// Every method here refuses a token carrying the agent principal: only the operator, from a
+// dashboard, attaches a window, grants a session or reads the audit trail.
+service AppDebugService {
+  // A signed-in page attaches itself. The daemon takes the window's target from the transport the
+  // stream arrived on (HTTP: a browser tab; the in-process IPC bridge: the desktop webview) and
+  // refuses every other transport. The stream carries `Availability` frames while it is open; it
+  // ends when the page detaches, the tools go effectively off, or the daemon stops.
+  rpc AttachWindow(AttachWindowRequest) returns (stream AppDebugFrame);
+  // Switch the debug tools on or off for one session. Grants live in the daemon's memory only and
+  // survive no restart.
+  rpc SetSessionGrant(SetSessionGrantRequest) returns (SetSessionGrantResponse);
+  rpc ListSessionGrants(ListSessionGrantsRequest) returns (ListSessionGrantsResponse);
+  // The latest audit entries, newest first.
+  rpc ListAuditEntries(ListAuditEntriesRequest) returns (ListAuditEntriesResponse);
+}
+
+enum WindowTarget {
+  WINDOW_TARGET_UNSPECIFIED = 0;
+  // A browser tab reaching the daemon over HTTP.
+  WINDOW_TARGET_BROWSER = 1;
+  // The Tddy Desktop webview, over the host application's in-process IPC bridge.
+  WINDOW_TARGET_DESKTOP = 2;
+}
+
+message AttachWindowRequest {
+  // The operator's own access token. A token carrying the agent principal is refused.
+  string session_token = 1;
+  // Informational only: the page's `navigator.userAgent`.
+  string user_agent = 2;
+  // Informational only: the page's URL path (no query, no fragment).
+  string page_path = 3;
+  // The capabilities this page build answers (e.g. `list`). Informational: the daemon never
+  // widens what a target supports because a page claims it.
+  repeated string capabilities = 4;
+}
+
+message AppDebugFrame {
+  oneof frame {
+    // Sent first, and again whenever the tools' effective state changes.
+    Availability availability = 1;
+  }
+}
+
+message Availability {
+  // The window id the daemon minted for this attach.
+  string window_id = 1;
+  // The target the daemon attested from the transport.
+  WindowTarget target = 2;
+  // True while the debug tools are effectively on. A page captures nothing while it is false.
+  bool on = 3;
+}
+
+message SetSessionGrantRequest {
+  string session_token = 1;
+  string session_id = 2;
+  bool enabled = 3;
+}
+
+message SetSessionGrantResponse {
+  // The grant as it now stands; absent after a revoke.
+  optional SessionGrant grant = 1;
+}
+
+message ListSessionGrantsRequest {
+  string session_token = 1;
+}
+
+message ListSessionGrantsResponse {
+  repeated SessionGrant grants = 1;
+}
+
+message SessionGrant {
+  string session_id = 1;
+  // The project the session belonged to when the operator granted it.
+  string project_id = 2;
+  string granted_by = 3;
+  int64 granted_at_unix_ms = 4;
+}
+
+message ListAuditEntriesRequest {
+  string session_token = 1;
+  // At most this many entries; 0 means the daemon's default.
+  uint32 limit = 2;
+}
+
+message ListAuditEntriesResponse {
+  repeated AuditEntry entries = 1;
+}
+
+message AuditEntry {
+  string audit_id = 1;
+  int64 at_unix_ms = 2;
+  // `requested`, `completed`, `refused`, `denied`, `timed_out`, `failed`, or a settings event
+  // (`toggle`, `url_list`, `grant`, `revoke`).
+  string phase = 3;
+  string session_id = 4;
+  string project_id = 5;
+  // `agent` or `user`.
+  string principal = 6;
+  string login = 7;
+  string tool = 8;
+  string window_id = 9;
+  // Why a call was refused; empty otherwise.
+  string reason = 10;
+}

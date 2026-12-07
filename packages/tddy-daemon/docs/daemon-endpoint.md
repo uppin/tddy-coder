@@ -21,7 +21,8 @@ dials, or runs forever is started there.
 entries), open the context's registries and integrations (`runtime/integrations.rs` — common room,
 shared session managers, LiveKit's ports, Telegram, relay mode), mount the session-bound services
 (`runtime/mount.rs`, with `mount_host.rs` for the session host and its code-intelligence executors,
-`mount_entries.rs` for the RPC families above it, `mount_accounts.rs` for screen sharing, accounts and
+`mount_entries.rs` for the RPC families above it, `mount_app_debug.rs` for the app debug tools,
+`mount_accounts.rs` for screen sharing, accounts and
 credential sync, and `mount_socket.rs` for the binary host's tonic local socket), mount the daemon's own
 settings service, and serve the common room. The rest of the directory is what `build` hands back or
 reads: `runtime/tasks.rs` (`RuntimeTasks` and the children they start, unstarted until the host calls
@@ -137,6 +138,34 @@ key it signs with.
 the service authenticates with. With no `auth_storage` there are no vaults, no target store, and the
 target calls refuse; the host-scoped calls and the bridge paths are unaffected. No key cache is held
 by the daemon. See [screen-sharing-service.md](../../tddy-screen-sharing/docs/screen-sharing-service.md).
+
+## App debug tools
+
+`runtime/mount_app_debug.rs` builds the daemon's one `tddy-app-debug` `AppDebug` instance — the
+`app_debug_tools:` switch, the operator's session grants, the attached dashboard windows and the
+write-ahead audit trail — and shares it three ways: the exec-tool handler
+(`RpcHandlers::attach_app_debug`), the settings service (`with_app_debug` below) and the
+`app_debug.AppDebugService` entry, registered beside the daemon's other entries so it rides HTTP
+`/rpc` and the desktop's IPC bridge. Grants and windows start empty by design: nothing survives a
+restart. A daemon built without a way to authenticate builds none, mounts nothing, and neither
+reports the section as a status nor accepts it. The gate, eligibility, grants, windows and audit
+are [tddy-app-debug's](../../tddy-app-debug/docs/architecture.md); the feature is
+[app debug tools](../../../docs/ft/coder/app-debug-tools.md).
+
+The settings service carries the section both ways:
+
+- **Report.** `GetConfig` returns the section's stored `enabled` and `project_urls` beside the
+  status the tools compute — whether the daemon is eligible, the effective value
+  (`enabled && eligible`) and the eligible projects themselves, so the screen can render the
+  section only where it applies.
+- **Apply.** An `UpdateConfig` carrying the section is handed to `AppDebug::apply_settings`, which
+  refuses an agent principal (`permission_denied`) and turning the tools on while no project
+  matches (`failed_precondition`, config file unchanged), audits what it accepts, and returns the
+  section to persist. Refused updates write no byte of the file. Without attached tools the section
+  is neither validated nor adopted — a section update answered with no tools to validate it against
+  would be accepted unvalidated, unaudited and unread back.
+- **Refuse.** The service built without the tools answers `failed_precondition` naming the missing
+  wiring, exactly as an exec-tool call does on a handler nothing was attached to.
 
 ## Credential sync
 

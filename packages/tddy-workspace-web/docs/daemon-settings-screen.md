@@ -2,6 +2,27 @@
 
 Feature doc: [Daemon settings § On the settings screen](../../../docs/ft/daemon/daemon-settings.md#on-the-settings-screen).
 
+## Debug tools
+
+The **Debug tools** section
+(`data-testid="daemon-settings-debug-tools"`,
+[app debug tools](../../../docs/ft/coder/app-debug-tools.md)) renders only when the daemon reports
+eligible projects — `GetConfigResponse.app_debug_tools.eligible_projects` names them under
+`daemon-settings-debug-tools-eligible-projects`, and on any other daemon there is nothing here to
+configure. Inside it:
+
+| Piece | Role |
+|---|---|
+| the toggle (`daemon-settings-debug-tools-enabled`) | the master switch, saved as the `app_debug_tools.enabled` field of `UpdateConfig` through `settingsForm` |
+| the URL list (`daemon-settings-debug-tools-url-list`, one `daemon-settings-debug-tools-url` per entry) | shown while the toggle is on; off hides the list but keeps it in the config file, so switching back on is the toggle alone |
+| the URL field (`daemon-settings-debug-tools-new-url`) and **Add URL** (`daemon-settings-debug-tools-add-url`) | append a project URL to the saved list |
+| `DebugToolsAudit` (`daemon-settings-debug-tools-audit`, one `daemon-settings-debug-tools-audit-entry` per entry) | the latest audit entries of the app debug tools — who, what, which window and the outcome — read through `AppDebugService.ListAuditEntries` on mount and refreshed after every successful save |
+
+A refused save (an agent's token, or turning the tools on with no matching project) surfaces in the
+screen's save error slot (`daemon-settings-error`) like any other.
+
+## Integration status lines
+
 `src/settings/DaemonSettingsScreen.tsx` renders two status lines from
 `DaemonConfigService.GetIntegrationStatus`: the LiveKit block's
 (`data-testid="daemon-settings-livekit-status"`, from the `livekit` entry) and a **Telegram** block
@@ -18,6 +39,9 @@ reports no `telegram` entry.
 ## Tests
 
 - `integrationStatusText.test.ts` (bun) — one case per state plus the duration units.
+- `cypress/component/DaemonSettingsDebugTools.cy.tsx` — the Debug tools section: absent when the
+  daemon reports no eligible project, the toggle revealing the seeded list, edits saved, and the
+  list hidden again on off.
 - `cypress/component/DaemonSettingsIntegrationStatus.cy.tsx` — each LiveKit state, refresh after
   save, `Unimplemented` (no line, form works), a failing read; Telegram's state beside LiveKit's, a
   misconfigured Telegram's missing token, no Telegram line without a `telegram` entry, and the

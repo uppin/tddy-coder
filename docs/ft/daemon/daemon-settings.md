@@ -125,6 +125,25 @@ It governs the **common room only**:
   `#/livekit` rooms panel read the same block for their own purposes and are not governed by the
   flag.
 
+## The app debug tools section
+
+**`app_debug_tools.enabled` switches the session debug tools on**, and the settings screen renders
+the section only when this daemon hosts a project whose normalised `git_url` is in the section's
+`project_urls` — the canonical remotes of this repository are seeded the first time the key is read,
+and the list survives the switch going off. A stored `enabled: true` with no matching project reads
+back as stored on, effective off.
+
+The screen shows the effective state, the URL list (editable while on, still sent while off, so
+switching back on needs no retyping) and the eligible projects the daemon computed. The same view
+lists the latest entries of the daemon-owned audit trail the tools write ahead to — who, what, which
+window and the outcome — read through `ListAuditEntries` and re-read after every save.
+
+Only the operator may change the section: an update from a token carrying the agent principal is
+refused `permission_denied`, and so is turning the tools on while no project matches
+(`failed_precondition`) — every refusal before the config file is touched, and every one audited.
+The gate the tools enforce, the per-session grant and the attached windows are described in
+[app-debug-tools](../coder/app-debug-tools.md).
+
 ## Prometheus metrics
 
 ```yaml

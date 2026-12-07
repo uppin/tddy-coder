@@ -23,3 +23,9 @@ A session's main jail and its tab jails are spawned by the daemon, so the Linux 
 
 **Why deferred:** testable only with a VM (the cgroups jail and a root supervisor), which waits for VM-backed testing
 ([`2026-11-02-ci-runs-no-linux-jail`](2026-11-02-ci-runs-no-linux-jail.md)).
+
+**Answered for the app-debug feature (2026-12-06, #1160):** on Linux a jailed agent runs as the
+daemon's uid, which can write a daemon-owned store — recorded under threat T12 of
+[app debug tools](../../../docs/ft/coder/app-debug-tools.md): the per-call eval approval in the
+operator's window holds regardless. The entry itself stays open; the answer scopes this feature
+only.

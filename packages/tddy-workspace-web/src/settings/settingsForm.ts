@@ -39,6 +39,15 @@ export interface DaemonSettingsFormState {
    * (livekit/rust-sdks#1512).
    */
   livekitIceGathering: LivekitIceGathering;
+  /**
+   * The app debug tools' stored master switch (`#app-debug`). Edited like LiveKit's: off keeps
+   * the URL list, so switching back on needs no retyping.
+   */
+  debugToolsEnabled: boolean;
+  /** The git URLs a project matches to be a tddy-coder project, as the daemon holds them. */
+  debugToolsProjectUrls: string[];
+  /** Display only: the names of the projects this daemon hosts that match the URL list. */
+  debugToolsEligibleProjects: string[];
   webPort: string;
   webHost: string;
 }
@@ -68,6 +77,14 @@ export function toFormState(response: GetConfigResponse): DaemonSettingsFormStat
         : "gather_once",
     webPort: listen?.webPort === undefined ? "" : String(listen.webPort),
     webHost: listen?.webHost ?? "",
+    // A daemon with no `app_debug_tools:` block runs with the tools off and an empty list, which
+    // is the message's own default — an update sends it back the same way.
+    debugToolsEnabled: response.settings?.appDebugTools?.enabled ?? false,
+    debugToolsProjectUrls: response.settings?.appDebugTools?.projectUrls ?? [],
+    // The section renders only while the daemon hosts a project the URL list matches; this is the
+    // read-only status that says which ones.
+    debugToolsEligibleProjects:
+      response.appDebugTools?.eligibleProjects.map((project) => project.name) ?? [],
   };
 }
 
@@ -96,6 +113,12 @@ export function toUpdateSettings(form: DaemonSettingsFormState): DaemonSettings 
     listen: {
       webPort: form.webPort === "" ? undefined : Number(form.webPort),
       webHost: form.webHost,
+    },
+    // Always sent, list included: the daemon assigns what the update carries, so the list survives
+    // the tools being switched off and switching back on needs no retyping.
+    appDebugTools: {
+      enabled: form.debugToolsEnabled,
+      projectUrls: form.debugToolsProjectUrls,
     },
   });
 }

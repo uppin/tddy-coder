@@ -64,7 +64,10 @@ fn default_codex_oauth_loopback_proxy_eligible() -> bool {
     true
 }
 
-pub use crate::config::sections::{IndexDaemonConfig, ProjectHomeConfig, RelayConfig};
+pub use crate::config::sections::{
+    AppDebugToolsConfig, IndexDaemonConfig, ProjectHomeConfig, RelayConfig,
+    CANONICAL_TDDY_CODER_REMOTES,
+};
 
 #[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]
 #[serde(deny_unknown_fields)]
@@ -219,6 +222,12 @@ pub struct DaemonConfig {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub debug: Option<String>,
 
+    /// `app_debug_tools:` — the master switch of the app debug tools and the git URLs that make a
+    /// project a tddy-coder project (`#app-debug`, see [`AppDebugToolsConfig`]). Absent =
+    /// [`AppDebugToolsConfig::default`]: off, with the canonical remotes as the list.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub app_debug_tools: Option<AppDebugToolsConfig>,
+
     /// Largest single session attachment this host will serve or materialize, in bytes. Bounds
     /// `StreamReadHostDocument` and is advertised to clients so a picker can refuse an oversized
     /// document before uploading it. A host setting rather than a constant: hosts differ in disk
@@ -275,6 +284,7 @@ impl Default for DaemonConfig {
             index_daemon: None,
             project_home: None,
             debug: None,
+            app_debug_tools: None,
             max_attachment_bytes: default_max_attachment_bytes(),
         }
     }

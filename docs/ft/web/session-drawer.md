@@ -61,6 +61,17 @@ The New-session form offers a **Session orchestrator** switch (`create-session-o
 for an agent whose spec declares `project_home_main`. On, the start asks for `session_role:
 "orchestrator"` and the form hides placement, branch and stack, which the daemon owns.
 
+### The per-session Debug tools switch
+
+A drawer row of an **ordinary** session whose project matches the daemon's app debug URL list
+carries a **Debug tools** switch (`session-debug-tools-switch-<sessionId>`) while the daemon reports
+the tools effectively on — never on an orchestrator or project-home session, whose allowed tools are
+fixed at spawn. Flipping it sends `SetSessionGrant` with the operator's own token; the checkbox reads
+what the daemon now holds, never an optimistic flip, and a refused flip leaves the daemon's truth
+standing. Grants live in the daemon's memory only: after a daemon restart every switch reads off
+again. The gate this grant opens is described in
+[app-debug-tools](../coder/app-debug-tools.md).
+
 ### Session names
 
 A session has no name until someone gives it one; until then it is called by the derived label

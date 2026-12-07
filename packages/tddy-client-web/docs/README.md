@@ -17,6 +17,7 @@ Product description: [client-ports-package.md](../../../docs/ft/web/client-ports
 | `src/appLocation.ts` | the pure `AppLocation` model (parse/format, `withPath`, `withParams`) |
 | `src/hostFanOut.ts`, `src/hostLabel.ts` | `useHostFanOut`, `hostLabelOf` |
 | `src/ports/media.tsx` | `RoomHandle` (opaque), `RoomStatus`, `RoomParticipant`; `PresencePort`, `RoomRpcPort`, `MediaPort`, their providers and hooks (#843) |
+| `src/appDebug/` | the page-side app-debug agent: `attach.ts` — `attachThisWindow` attaches this dashboard window to its own daemon over its own transport (HTTP in a browser, the IPC bridge in Tddy Desktop) with the operator's token, consumes the attach stream's `Availability` frames and reports every change through `onChange`, ending detached when the daemon refuses (no eligible project, tools off) or closes the stream — and `AttachedWindowHandle.detach()`. A window shows a banner while the daemon reports the tools effectively on; capture, mask, state, DOM and eval join in later `#app-debug` nodes. [App debug tools § The windows](../../../docs/ft/coder/app-debug-tools.md#the-windows-scoping-to-the-operators-own) |
 | `src/hostDirectory/` | `DaemonHost` and host-directory types, `daemonHost`, `useHostDirectory` (lowered from `tddy-web` in #843) |
 | `src/capability/`, `src/connections/useHasCapability.ts` | `capabilityAvailability` / `useCapabilityAvailability`, `useHasCapability` (#843) |
 | `src/connections/sessionAttachment.ts` | `attachmentHintFromReply`, `capabilitiesForHint` (#843) |

@@ -198,6 +198,7 @@ impl SettingsBuilder {
                 web_port: Some(self.web_port),
                 web_host: Some("127.0.0.1".to_string()),
             }),
+            app_debug_tools: None,
         }
     }
 }

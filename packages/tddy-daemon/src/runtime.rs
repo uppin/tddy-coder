@@ -20,6 +20,7 @@ mod integrations;
 mod last_run_sweep;
 mod mount;
 mod mount_accounts;
+mod mount_app_debug;
 mod mount_entries;
 mod mount_host;
 mod mount_socket;

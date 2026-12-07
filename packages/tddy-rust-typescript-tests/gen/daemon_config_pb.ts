@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file daemon_config.proto.
  */
 export const file_daemon_config: GenFile = /*@__PURE__*/
-  fileDesc("ChNkYWVtb25fY29uZmlnLnByb3RvEg1kYWVtb25fY29uZmlnIikKEEdldENvbmZpZ1JlcXVlc3QSFQoNc2Vzc2lvbl90b2tlbhgBIAEoCSJZChFHZXRDb25maWdSZXNwb25zZRIvCghzZXR0aW5ncxgBIAEoCzIdLmRhZW1vbl9jb25maWcuRGFlbW9uU2V0dGluZ3MSEwoLY29uZmlnX3BhdGgYAiABKAkiXQoTVXBkYXRlQ29uZmlnUmVxdWVzdBIVCg1zZXNzaW9uX3Rva2VuGAEgASgJEi8KCHNldHRpbmdzGAIgASgLMh0uZGFlbW9uX2NvbmZpZy5EYWVtb25TZXR0aW5ncyIwChRVcGRhdGVDb25maWdSZXNwb25zZRIYChByZXN0YXJ0X3JlcXVpcmVkGAEgAygJIi8KFkdldENsaWVudENvbmZpZ1JlcXVlc3QSFQoNc2Vzc2lvbl90b2tlbhgBIAEoCSKNBAoXR2V0Q2xpZW50Q29uZmlnUmVzcG9uc2USGAoLbGl2ZWtpdF91cmwYASABKAlIAIgBARIZCgxsaXZla2l0X3Jvb20YAiABKAlIAYgBARIYCgtjb21tb25fcm9vbRgDIAEoCUgCiAEBEhgKC2RhZW1vbl9tb2RlGAQgASgISAOIAQESOQoOYWxsb3dlZF9hZ2VudHMYBSADKAsyIS5kYWVtb25fY29uZmlnLkNsaWVudEFsbG93ZWRBZ2VudBISCgVkZWJ1ZxgGIAEoCUgEiAEBEh8KEmRhZW1vbl9pbnN0YW5jZV9pZBgHIAEoCUgFiAEBEhwKD2xpdmVraXRfZW5hYmxlZBgIIAEoCEgGiAEBEkgKEnNhbmRib3hlZF9jb2RlYmFzZRgJIAEoCzInLmRhZW1vbl9jb25maWcuU2FuZGJveGVkQ29kZWJhc2VTdXBwb3J0SAeIAQESFgoJYXV0aF9mbG93GAogASgJSAiIAQFCDgoMX2xpdmVraXRfdXJsQg8KDV9saXZla2l0X3Jvb21CDgoMX2NvbW1vbl9yb29tQg4KDF9kYWVtb25fbW9kZUIICgZfZGVidWdCFQoTX2RhZW1vbl9pbnN0YW5jZV9pZEISChBfbGl2ZWtpdF9lbmFibGVkQhUKE19zYW5kYm94ZWRfY29kZWJhc2VCDAoKX2F1dGhfZmxvdyI3ChhTYW5kYm94ZWRDb2RlYmFzZVN1cHBvcnQSGwoTY29uZmluZXNfZmlsZXN5c3RlbRgBIAEoCCIvChJDbGllbnRBbGxvd2VkQWdlbnQSCgoCaWQYASABKAkSDQoFbGFiZWwYAiABKAkicAoORGFlbW9uU2V0dGluZ3MSLwoHbGl2ZWtpdBgBIAEoCzIeLmRhZW1vbl9jb25maWcuTGl2ZUtpdFNldHRpbmdzEi0KBmxpc3RlbhgCIAEoCzIdLmRhZW1vbl9jb25maWcuTGlzdGVuU2V0dGluZ3MipAIKD0xpdmVLaXRTZXR0aW5ncxIQCgN1cmwYASABKAlIAIgBARIXCgpwdWJsaWNfdXJsGAIgASgJSAGIAQESFAoHYXBpX2tleRgDIAEoCUgCiAEBEhcKCmFwaV9zZWNyZXQYBCABKAlIA4gBARIYCgtjb21tb25fcm9vbRgFIAEoCUgEiAEBEhYKDmFwaV9zZWNyZXRfc2V0GAYgASgIEg8KB2VuYWJsZWQYByABKAgSMgoNaWNlX2dhdGhlcmluZxgIIAEoDjIbLmRhZW1vbl9jb25maWcuSWNlR2F0aGVyaW5nQgYKBF91cmxCDQoLX3B1YmxpY191cmxCCgoIX2FwaV9rZXlCDQoLX2FwaV9zZWNyZXRCDgoMX2NvbW1vbl9yb29tIlgKDkxpc3RlblNldHRpbmdzEhUKCHdlYl9wb3J0GAEgASgNSACIAQESFQoId2ViX2hvc3QYAiABKAlIAYgBAUILCglfd2ViX3BvcnRCCwoJX3dlYl9ob3N0IjQKG0dldEludGVncmF0aW9uU3RhdHVzUmVxdWVzdBIVCg1zZXNzaW9uX3Rva2VuGAEgASgJIlYKHEdldEludGVncmF0aW9uU3RhdHVzUmVzcG9uc2USNgoMaW50ZWdyYXRpb25zGAEgAygLMiAuZGFlbW9uX2NvbmZpZy5JbnRlZ3JhdGlvblN0YXR1cyKcAQoRSW50ZWdyYXRpb25TdGF0dXMSCgoCaWQYASABKAkSDQoFbGFiZWwYAiABKAkSLgoFc3RhdGUYAyABKA4yHy5kYWVtb25fY29uZmlnLkludGVncmF0aW9uU3RhdGUSDQoFZXJyb3IYBCABKAkSFgoObWlzc2luZ19maWVsZHMYBSADKAkSFQoNc2luY2VfdW5peF9tcxgGIAEoAypWCgxJY2VHYXRoZXJpbmcSHQoZSUNFX0dBVEhFUklOR19VTlNQRUNJRklFRBAAEg8KC0dBVEhFUl9PTkNFEAESFgoSR0FUSEVSX0NPTlRJTlVBTExZEAIq4AEKEEludGVncmF0aW9uU3RhdGUSIQodSU5URUdSQVRJT05fU1RBVEVfVU5TUEVDSUZJRUQQABIeChpJTlRFR1JBVElPTl9TVEFURV9ESVNBQkxFRBABEiMKH0lOVEVHUkFUSU9OX1NUQVRFX01JU0NPTkZJR1VSRUQQAhIgChxJTlRFR1JBVElPTl9TVEFURV9DT05ORUNUSU5HEAMSHwobSU5URUdSQVRJT05fU1RBVEVfQ09OTkVDVEVEEAQSIQodSU5URUdSQVRJT05fU1RBVEVfVU5SRUFDSEFCTEUQBTKRAwoTRGFlbW9uQ29uZmlnU2VydmljZRJOCglHZXRDb25maWcSHy5kYWVtb25fY29uZmlnLkdldENvbmZpZ1JlcXVlc3QaIC5kYWVtb25fY29uZmlnLkdldENvbmZpZ1Jlc3BvbnNlElcKDFVwZGF0ZUNvbmZpZxIiLmRhZW1vbl9jb25maWcuVXBkYXRlQ29uZmlnUmVxdWVzdBojLmRhZW1vbl9jb25maWcuVXBkYXRlQ29uZmlnUmVzcG9uc2USYAoPR2V0Q2xpZW50Q29uZmlnEiUuZGFlbW9uX2NvbmZpZy5HZXRDbGllbnRDb25maWdSZXF1ZXN0GiYuZGFlbW9uX2NvbmZpZy5HZXRDbGllbnRDb25maWdSZXNwb25zZRJvChRHZXRJbnRlZ3JhdGlvblN0YXR1cxIqLmRhZW1vbl9jb25maWcuR2V0SW50ZWdyYXRpb25TdGF0dXNSZXF1ZXN0GisuZGFlbW9uX2NvbmZpZy5HZXRJbnRlZ3JhdGlvblN0YXR1c1Jlc3BvbnNlYgZwcm90bzM");
+  fileDesc("ChNkYWVtb25fY29uZmlnLnByb3RvEg1kYWVtb25fY29uZmlnIikKEEdldENvbmZpZ1JlcXVlc3QSFQoNc2Vzc2lvbl90b2tlbhgBIAEoCSKWAQoRR2V0Q29uZmlnUmVzcG9uc2USLwoIc2V0dGluZ3MYASABKAsyHS5kYWVtb25fY29uZmlnLkRhZW1vblNldHRpbmdzEhMKC2NvbmZpZ19wYXRoGAIgASgJEjsKD2FwcF9kZWJ1Z190b29scxgDIAEoCzIiLmRhZW1vbl9jb25maWcuQXBwRGVidWdUb29sc1N0YXR1cyJ1ChNBcHBEZWJ1Z1Rvb2xzU3RhdHVzEhAKCGVsaWdpYmxlGAEgASgIEhEKCWVmZmVjdGl2ZRgCIAEoCBI5ChFlbGlnaWJsZV9wcm9qZWN0cxgDIAMoCzIeLmRhZW1vbl9jb25maWcuRWxpZ2libGVQcm9qZWN0IkQKD0VsaWdpYmxlUHJvamVjdBISCgpwcm9qZWN0X2lkGAEgASgJEgwKBG5hbWUYAiABKAkSDwoHZ2l0X3VybBgDIAEoCSJdChNVcGRhdGVDb25maWdSZXF1ZXN0EhUKDXNlc3Npb25fdG9rZW4YASABKAkSLwoIc2V0dGluZ3MYAiABKAsyHS5kYWVtb25fY29uZmlnLkRhZW1vblNldHRpbmdzIjAKFFVwZGF0ZUNvbmZpZ1Jlc3BvbnNlEhgKEHJlc3RhcnRfcmVxdWlyZWQYASADKAkiLwoWR2V0Q2xpZW50Q29uZmlnUmVxdWVzdBIVCg1zZXNzaW9uX3Rva2VuGAEgASgJIo0EChdHZXRDbGllbnRDb25maWdSZXNwb25zZRIYCgtsaXZla2l0X3VybBgBIAEoCUgAiAEBEhkKDGxpdmVraXRfcm9vbRgCIAEoCUgBiAEBEhgKC2NvbW1vbl9yb29tGAMgASgJSAKIAQESGAoLZGFlbW9uX21vZGUYBCABKAhIA4gBARI5Cg5hbGxvd2VkX2FnZW50cxgFIAMoCzIhLmRhZW1vbl9jb25maWcuQ2xpZW50QWxsb3dlZEFnZW50EhIKBWRlYnVnGAYgASgJSASIAQESHwoSZGFlbW9uX2luc3RhbmNlX2lkGAcgASgJSAWIAQESHAoPbGl2ZWtpdF9lbmFibGVkGAggASgISAaIAQESSAoSc2FuZGJveGVkX2NvZGViYXNlGAkgASgLMicuZGFlbW9uX2NvbmZpZy5TYW5kYm94ZWRDb2RlYmFzZVN1cHBvcnRIB4gBARIWCglhdXRoX2Zsb3cYCiABKAlICIgBAUIOCgxfbGl2ZWtpdF91cmxCDwoNX2xpdmVraXRfcm9vbUIOCgxfY29tbW9uX3Jvb21CDgoMX2RhZW1vbl9tb2RlQggKBl9kZWJ1Z0IVChNfZGFlbW9uX2luc3RhbmNlX2lkQhIKEF9saXZla2l0X2VuYWJsZWRCFQoTX3NhbmRib3hlZF9jb2RlYmFzZUIMCgpfYXV0aF9mbG93IjcKGFNhbmRib3hlZENvZGViYXNlU3VwcG9ydBIbChNjb25maW5lc19maWxlc3lzdGVtGAEgASgIIi8KEkNsaWVudEFsbG93ZWRBZ2VudBIKCgJpZBgBIAEoCRINCgVsYWJlbBgCIAEoCSKvAQoORGFlbW9uU2V0dGluZ3MSLwoHbGl2ZWtpdBgBIAEoCzIeLmRhZW1vbl9jb25maWcuTGl2ZUtpdFNldHRpbmdzEi0KBmxpc3RlbhgCIAEoCzIdLmRhZW1vbl9jb25maWcuTGlzdGVuU2V0dGluZ3MSPQoPYXBwX2RlYnVnX3Rvb2xzGAMgASgLMiQuZGFlbW9uX2NvbmZpZy5BcHBEZWJ1Z1Rvb2xzU2V0dGluZ3MiPgoVQXBwRGVidWdUb29sc1NldHRpbmdzEg8KB2VuYWJsZWQYASABKAgSFAoMcHJvamVjdF91cmxzGAIgAygJIqQCCg9MaXZlS2l0U2V0dGluZ3MSEAoDdXJsGAEgASgJSACIAQESFwoKcHVibGljX3VybBgCIAEoCUgBiAEBEhQKB2FwaV9rZXkYAyABKAlIAogBARIXCgphcGlfc2VjcmV0GAQgASgJSAOIAQESGAoLY29tbW9uX3Jvb20YBSABKAlIBIgBARIWCg5hcGlfc2VjcmV0X3NldBgGIAEoCBIPCgdlbmFibGVkGAcgASgIEjIKDWljZV9nYXRoZXJpbmcYCCABKA4yGy5kYWVtb25fY29uZmlnLkljZUdhdGhlcmluZ0IGCgRfdXJsQg0KC19wdWJsaWNfdXJsQgoKCF9hcGlfa2V5Qg0KC19hcGlfc2VjcmV0Qg4KDF9jb21tb25fcm9vbSJYCg5MaXN0ZW5TZXR0aW5ncxIVCgh3ZWJfcG9ydBgBIAEoDUgAiAEBEhUKCHdlYl9ob3N0GAIgASgJSAGIAQFCCwoJX3dlYl9wb3J0QgsKCV93ZWJfaG9zdCI0ChtHZXRJbnRlZ3JhdGlvblN0YXR1c1JlcXVlc3QSFQoNc2Vzc2lvbl90b2tlbhgBIAEoCSJWChxHZXRJbnRlZ3JhdGlvblN0YXR1c1Jlc3BvbnNlEjYKDGludGVncmF0aW9ucxgBIAMoCzIgLmRhZW1vbl9jb25maWcuSW50ZWdyYXRpb25TdGF0dXMinAEKEUludGVncmF0aW9uU3RhdHVzEgoKAmlkGAEgASgJEg0KBWxhYmVsGAIgASgJEi4KBXN0YXRlGAMgASgOMh8uZGFlbW9uX2NvbmZpZy5JbnRlZ3JhdGlvblN0YXRlEg0KBWVycm9yGAQgASgJEhYKDm1pc3NpbmdfZmllbGRzGAUgAygJEhUKDXNpbmNlX3VuaXhfbXMYBiABKAMqVgoMSWNlR2F0aGVyaW5nEh0KGUlDRV9HQVRIRVJJTkdfVU5TUEVDSUZJRUQQABIPCgtHQVRIRVJfT05DRRABEhYKEkdBVEhFUl9DT05USU5VQUxMWRACKuABChBJbnRlZ3JhdGlvblN0YXRlEiEKHUlOVEVHUkFUSU9OX1NUQVRFX1VOU1BFQ0lGSUVEEAASHgoaSU5URUdSQVRJT05fU1RBVEVfRElTQUJMRUQQARIjCh9JTlRFR1JBVElPTl9TVEFURV9NSVNDT05GSUdVUkVEEAISIAocSU5URUdSQVRJT05fU1RBVEVfQ09OTkVDVElORxADEh8KG0lOVEVHUkFUSU9OX1NUQVRFX0NPTk5FQ1RFRBAEEiEKHUlOVEVHUkFUSU9OX1NUQVRFX1VOUkVBQ0hBQkxFEAUykQMKE0RhZW1vbkNvbmZpZ1NlcnZpY2USTgoJR2V0Q29uZmlnEh8uZGFlbW9uX2NvbmZpZy5HZXRDb25maWdSZXF1ZXN0GiAuZGFlbW9uX2NvbmZpZy5HZXRDb25maWdSZXNwb25zZRJXCgxVcGRhdGVDb25maWcSIi5kYWVtb25fY29uZmlnLlVwZGF0ZUNvbmZpZ1JlcXVlc3QaIy5kYWVtb25fY29uZmlnLlVwZGF0ZUNvbmZpZ1Jlc3BvbnNlEmAKD0dldENsaWVudENvbmZpZxIlLmRhZW1vbl9jb25maWcuR2V0Q2xpZW50Q29uZmlnUmVxdWVzdBomLmRhZW1vbl9jb25maWcuR2V0Q2xpZW50Q29uZmlnUmVzcG9uc2USbwoUR2V0SW50ZWdyYXRpb25TdGF0dXMSKi5kYWVtb25fY29uZmlnLkdldEludGVncmF0aW9uU3RhdHVzUmVxdWVzdBorLmRhZW1vbl9jb25maWcuR2V0SW50ZWdyYXRpb25TdGF0dXNSZXNwb25zZWIGcHJvdG8z");
 
 /**
  * @generated from message daemon_config.GetConfigRequest
@@ -49,6 +49,14 @@ export type GetConfigResponse = Message<"daemon_config.GetConfigResponse"> & {
    * @generated from field: string config_path = 2;
    */
   configPath: string;
+
+  /**
+   * Whether this daemon may offer the app debug tools at all, and which projects make it so.
+   * Read-only: what `settings.app_debug_tools` means right now.
+   *
+   * @generated from field: daemon_config.AppDebugToolsStatus app_debug_tools = 3;
+   */
+  appDebugTools?: AppDebugToolsStatus;
 };
 
 /**
@@ -57,6 +65,71 @@ export type GetConfigResponse = Message<"daemon_config.GetConfigResponse"> & {
  */
 export const GetConfigResponseSchema: GenMessage<GetConfigResponse> = /*@__PURE__*/
   messageDesc(file_daemon_config, 1);
+
+/**
+ * The app debug tools' standing on this daemon (`#app-debug`).
+ *
+ * @generated from message daemon_config.AppDebugToolsStatus
+ */
+export type AppDebugToolsStatus = Message<"daemon_config.AppDebugToolsStatus"> & {
+  /**
+   * True when at least one of this daemon's own projects matches the URL list. The settings
+   * screen renders the section only when this is true, and an update turning the tools on is
+   * refused when it is false.
+   *
+   * @generated from field: bool eligible = 1;
+   */
+  eligible: boolean;
+
+  /**
+   * Stored `enabled` AND `eligible`: what the tools actually are. A stored `true` on an
+   * ineligible daemon reads back as off here.
+   *
+   * @generated from field: bool effective = 2;
+   */
+  effective: boolean;
+
+  /**
+   * The local projects whose git URL matched the list.
+   *
+   * @generated from field: repeated daemon_config.EligibleProject eligible_projects = 3;
+   */
+  eligibleProjects: EligibleProject[];
+};
+
+/**
+ * Describes the message daemon_config.AppDebugToolsStatus.
+ * Use `create(AppDebugToolsStatusSchema)` to create a new message.
+ */
+export const AppDebugToolsStatusSchema: GenMessage<AppDebugToolsStatus> = /*@__PURE__*/
+  messageDesc(file_daemon_config, 2);
+
+/**
+ * @generated from message daemon_config.EligibleProject
+ */
+export type EligibleProject = Message<"daemon_config.EligibleProject"> & {
+  /**
+   * @generated from field: string project_id = 1;
+   */
+  projectId: string;
+
+  /**
+   * @generated from field: string name = 2;
+   */
+  name: string;
+
+  /**
+   * @generated from field: string git_url = 3;
+   */
+  gitUrl: string;
+};
+
+/**
+ * Describes the message daemon_config.EligibleProject.
+ * Use `create(EligibleProjectSchema)` to create a new message.
+ */
+export const EligibleProjectSchema: GenMessage<EligibleProject> = /*@__PURE__*/
+  messageDesc(file_daemon_config, 3);
 
 /**
  * @generated from message daemon_config.UpdateConfigRequest
@@ -81,7 +154,7 @@ export type UpdateConfigRequest = Message<"daemon_config.UpdateConfigRequest"> &
  * Use `create(UpdateConfigRequestSchema)` to create a new message.
  */
 export const UpdateConfigRequestSchema: GenMessage<UpdateConfigRequest> = /*@__PURE__*/
-  messageDesc(file_daemon_config, 2);
+  messageDesc(file_daemon_config, 4);
 
 /**
  * @generated from message daemon_config.UpdateConfigResponse
@@ -101,7 +174,7 @@ export type UpdateConfigResponse = Message<"daemon_config.UpdateConfigResponse">
  * Use `create(UpdateConfigResponseSchema)` to create a new message.
  */
 export const UpdateConfigResponseSchema: GenMessage<UpdateConfigResponse> = /*@__PURE__*/
-  messageDesc(file_daemon_config, 3);
+  messageDesc(file_daemon_config, 5);
 
 /**
  * @generated from message daemon_config.GetClientConfigRequest
@@ -122,7 +195,7 @@ export type GetClientConfigRequest = Message<"daemon_config.GetClientConfigReque
  * Use `create(GetClientConfigRequestSchema)` to create a new message.
  */
 export const GetClientConfigRequestSchema: GenMessage<GetClientConfigRequest> = /*@__PURE__*/
-  messageDesc(file_daemon_config, 4);
+  messageDesc(file_daemon_config, 6);
 
 /**
  * Mirror of `tddy_coder::web_server::ClientConfig`, the payload served at `GET /api/config`.
@@ -203,7 +276,7 @@ export type GetClientConfigResponse = Message<"daemon_config.GetClientConfigResp
  * Use `create(GetClientConfigResponseSchema)` to create a new message.
  */
 export const GetClientConfigResponseSchema: GenMessage<GetClientConfigResponse> = /*@__PURE__*/
-  messageDesc(file_daemon_config, 5);
+  messageDesc(file_daemon_config, 7);
 
 /**
  * What a daemon's workspace jail confines, as that daemon describes itself. Mirrors the
@@ -228,7 +301,7 @@ export type SandboxedCodebaseSupport = Message<"daemon_config.SandboxedCodebaseS
  * Use `create(SandboxedCodebaseSupportSchema)` to create a new message.
  */
 export const SandboxedCodebaseSupportSchema: GenMessage<SandboxedCodebaseSupport> = /*@__PURE__*/
-  messageDesc(file_daemon_config, 6);
+  messageDesc(file_daemon_config, 8);
 
 /**
  * @generated from message daemon_config.ClientAllowedAgent
@@ -250,7 +323,7 @@ export type ClientAllowedAgent = Message<"daemon_config.ClientAllowedAgent"> & {
  * Use `create(ClientAllowedAgentSchema)` to create a new message.
  */
 export const ClientAllowedAgentSchema: GenMessage<ClientAllowedAgent> = /*@__PURE__*/
-  messageDesc(file_daemon_config, 7);
+  messageDesc(file_daemon_config, 9);
 
 /**
  * The subset of the daemon's YAML the UI reads and writes. Sections not represented here are
@@ -268,6 +341,14 @@ export type DaemonSettings = Message<"daemon_config.DaemonSettings"> & {
    * @generated from field: daemon_config.ListenSettings listen = 2;
    */
   listen?: ListenSettings;
+
+  /**
+   * Absent on an update from a client that does not render the section: the stored section is
+   * then left exactly as it was.
+   *
+   * @generated from field: daemon_config.AppDebugToolsSettings app_debug_tools = 3;
+   */
+  appDebugTools?: AppDebugToolsSettings;
 };
 
 /**
@@ -275,7 +356,35 @@ export type DaemonSettings = Message<"daemon_config.DaemonSettings"> & {
  * Use `create(DaemonSettingsSchema)` to create a new message.
  */
 export const DaemonSettingsSchema: GenMessage<DaemonSettings> = /*@__PURE__*/
-  messageDesc(file_daemon_config, 8);
+  messageDesc(file_daemon_config, 10);
+
+/**
+ * `app_debug_tools:` — the operator's master switch and the git URLs that make a project a
+ * tddy-coder project. Refused from a token carrying the agent principal.
+ *
+ * @generated from message daemon_config.AppDebugToolsSettings
+ */
+export type AppDebugToolsSettings = Message<"daemon_config.AppDebugToolsSettings"> & {
+  /**
+   * @generated from field: bool enabled = 1;
+   */
+  enabled: boolean;
+
+  /**
+   * Kept when `enabled` goes false. Seeded with the canonical remotes when the YAML has no
+   * `app_debug_tools:` section.
+   *
+   * @generated from field: repeated string project_urls = 2;
+   */
+  projectUrls: string[];
+};
+
+/**
+ * Describes the message daemon_config.AppDebugToolsSettings.
+ * Use `create(AppDebugToolsSettingsSchema)` to create a new message.
+ */
+export const AppDebugToolsSettingsSchema: GenMessage<AppDebugToolsSettings> = /*@__PURE__*/
+  messageDesc(file_daemon_config, 11);
 
 /**
  * @generated from message daemon_config.LiveKitSettings
@@ -343,7 +452,7 @@ export type LiveKitSettings = Message<"daemon_config.LiveKitSettings"> & {
  * Use `create(LiveKitSettingsSchema)` to create a new message.
  */
 export const LiveKitSettingsSchema: GenMessage<LiveKitSettings> = /*@__PURE__*/
-  messageDesc(file_daemon_config, 9);
+  messageDesc(file_daemon_config, 12);
 
 /**
  * @generated from message daemon_config.ListenSettings
@@ -365,7 +474,7 @@ export type ListenSettings = Message<"daemon_config.ListenSettings"> & {
  * Use `create(ListenSettingsSchema)` to create a new message.
  */
 export const ListenSettingsSchema: GenMessage<ListenSettings> = /*@__PURE__*/
-  messageDesc(file_daemon_config, 10);
+  messageDesc(file_daemon_config, 13);
 
 /**
  * @generated from message daemon_config.GetIntegrationStatusRequest
@@ -384,7 +493,7 @@ export type GetIntegrationStatusRequest = Message<"daemon_config.GetIntegrationS
  * Use `create(GetIntegrationStatusRequestSchema)` to create a new message.
  */
 export const GetIntegrationStatusRequestSchema: GenMessage<GetIntegrationStatusRequest> = /*@__PURE__*/
-  messageDesc(file_daemon_config, 11);
+  messageDesc(file_daemon_config, 14);
 
 /**
  * @generated from message daemon_config.GetIntegrationStatusResponse
@@ -403,7 +512,7 @@ export type GetIntegrationStatusResponse = Message<"daemon_config.GetIntegration
  * Use `create(GetIntegrationStatusResponseSchema)` to create a new message.
  */
 export const GetIntegrationStatusResponseSchema: GenMessage<GetIntegrationStatusResponse> = /*@__PURE__*/
-  messageDesc(file_daemon_config, 12);
+  messageDesc(file_daemon_config, 15);
 
 /**
  * @generated from message daemon_config.IntegrationStatus
@@ -455,7 +564,7 @@ export type IntegrationStatus = Message<"daemon_config.IntegrationStatus"> & {
  * Use `create(IntegrationStatusSchema)` to create a new message.
  */
 export const IntegrationStatusSchema: GenMessage<IntegrationStatus> = /*@__PURE__*/
-  messageDesc(file_daemon_config, 13);
+  messageDesc(file_daemon_config, 16);
 
 /**
  * How the ICE agent gathers host candidates. Mirrors `tddy_daemon_kernel::config::IceGathering`.

@@ -65,6 +65,9 @@ impl tddy_tool_engine::exec_tool_service::ExecToolHandler for ExecToolRpcHandler
         self.rpc_activity.record();
         let req = request.into_inner();
         super::notification_relay::refuse_a_relay_name_on_a_stream(&req.tool_name)?;
+        // An app debug tool call is never forwarded to or from a peer (`#app-debug` n1): refused,
+        // audited, here — the same refusal the unary path gives ahead of its forward.
+        self.refuse_a_peer_addressed_app_debug_call(&req).await?;
         let req_conn = wire_same::<ExecuteToolRequest, ConnExecuteToolRequest>(&req)?;
 
         if let PeerRoute::Forward { peer_instance_id } = self
@@ -206,7 +209,9 @@ impl tddy_tool_engine::exec_tool_service::ExecToolHandler for ExecToolRpcHandler
         }
 
         // Minimal auth, then the set a session-scoped caller's agent is offered.
-        let tools = self.offered_catalog(&req.session_token, &req.session_id)?;
+        let tools = self
+            .offered_catalog(&req.session_token, &req.session_id)
+            .await?;
         Ok(Response::new(ListExecToolsResponse {
             tools: tools
                 .into_iter()
@@ -443,6 +448,10 @@ impl ExecToolRpcHandler {
     ) -> Result<ExecuteToolResponse, Status> {
         self.rpc_activity.record();
         let req_conn = wire_same::<ExecuteToolRequest, ConnExecuteToolRequest>(&req)?;
+
+        // An app debug tool is never forwarded to or from a peer: its gate decides here, and a
+        // call addressed at another daemon is refused before any forward (`#app-debug` n1).
+        self.refuse_a_peer_addressed_app_debug_call(&req).await?;
 
         // Route BEFORE session lookup so a relay (which has no local sessions) can forward.
         if let Some(answered) = self

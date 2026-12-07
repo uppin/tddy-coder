@@ -22,6 +22,7 @@
 | 2026-10-24 | 80 | — | — | — | **Not touched** by `fix-main-agent-harness-se-e79c8de0` (`c1df8e142..4348f160a`): 80 at both, fn line to closing brace (`exec_tool/ports.rs:100`). `/analyze-code-issues` re-run on `tddy-daemon-rpc` (287 tests across 85 files, join 66.8%): entered, CRAP < 6 |
 | 2026-10-25 | 86 | 5 | — | — | **Regressed** by `#start-parity` 1/9 (#750): the local arm became a `match` on `serve_project_home_for_caller_held_elsewhere` (a caller another host holds), one level deeper. fn line to closing brace (`exec_tool/ports.rs:112`–`197`), structural scan. Fix deferred by developer instruction for this stack |
 | 2026-11-28 | 87 | — | — | — | **Unchanged** — file `exec_tool/ports.rs` touched by #1064 (agent-token renewal), but only `execute_tool` grew (the reserved-name intercept, 4 lines); this function's body untouched, 87-line span at base and head |
+| 2026-12-06 | 90 | — | — | — | **Grew by 3** — #1160 (`#app-debug` n1) added the pre-forward app-debug peer-addressed refusal (operator decision: a streamed call addressed at a peer is refused here, not answered by the peer's own gate). The added lines are one early-exit guard, no nesting change. The split stays deferred (operator 2026-12-06, no restructuring in this node), recorded in `docs/dev/todo/2026-12-06-app-debug-deferred-oversized-file-splits.md` |
 
 ## What the tool found
 

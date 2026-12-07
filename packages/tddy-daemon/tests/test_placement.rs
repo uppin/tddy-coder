@@ -44,7 +44,7 @@ fn test_binaries_of(crate_name: &str) -> BTreeSet<String> {
 /// kind cannot move at all, because `CARGO_MANIFEST_DIR` would then name whichever crate it landed
 /// in and the assertion would silently be about something else. `tddy-workflow-recipes`'
 /// `proto_workflow_contracts.rs` is the same shape and stays put for the same reason.
-const BELONGS_HERE: [&str; 43] = [
+const BELONGS_HERE: [&str; 44] = [
     "session_agent_remote_acceptance.rs",
     "remote_managed_worktree_cross_host_acceptance.rs",
     "split_session_resume_acceptance.rs",
@@ -52,6 +52,9 @@ const BELONGS_HERE: [&str; 43] = [
     "local_token_uds.rs",
     "session_room_cross_host_acceptance.rs",
     "daemon_config_service.rs",
+    // Drives this crate's own `daemon_config_service` and `daemon_settings` through the real
+    // `DaemonConfigServiceImpl` over a config file on disk (`#app-debug` n1).
+    "app_debug_settings_acceptance.rs",
     "multi_host_acceptance.rs",
     "staging_forwarding_acceptance.rs",
     "relay_e2e_acceptance.rs",
