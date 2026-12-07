@@ -18,7 +18,7 @@ import { tddyDebug, useHttpClient } from "tddy-client-web";
 import { DaemonConfigService } from "tddy-client-web/gen/daemon_config_pb";
 import type { SessionEntry } from "tddy-client-web/gen/session_pb";
 import { ORCHESTRATOR_ROLE, PROJECT_HOME_ROLE } from "./utils/projectHomeGroups";
-import type { AppDebugService } from "tddy-client-web/gen/app_debug_pb";
+import { AppDebugService } from "tddy-client-web/gen/app_debug_pb";
 
 const dSwitch = tddyDebug("tddy:session:debug-tools");
 
