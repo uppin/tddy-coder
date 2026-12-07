@@ -6,7 +6,9 @@
 **Metrics:** **541 production lines** · budget 500 · **1.08× over**
 **Thresholds breached:** length 541 > 500
 **Restructure:** not designed
-**Status:** Open — **unclaimed**
+**Status:** Open — claimed
+**Claimed by:** #1181 — `#live-truth 2/5` (the streamed resume threads a progress sink through `resume.rs`, which grows it, so its `/pr-wrap` splits the file)
+**Lands after:** #1180
 
 **Verified:** ⚠ **not hand-verified** — the line count is machine-measured; the seams are a first reading of the item list
 

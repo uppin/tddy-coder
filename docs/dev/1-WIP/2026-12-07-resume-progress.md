@@ -16,7 +16,7 @@
 | Record | Verdict |
 |---|---|
 | [2026-11-22-coder-target-resume-shows-no-progress.md](../todo/2026-11-22-coder-target-resume-shows-no-progress.md) | ✅ **RESOLVED HERE**, for the "visible" half. The batching half ("fewer `coder ssh` calls") stays open; the entry is edited down to it at wrap. |
-| `packages/tddy-agent-launch/docs/code-issues/oversized-file-opencode-cli-spawn-resume.md` (541, unclaimed) | **During.** Threading the sink grows `resume.rs`, so `/pr-wrap` 3.5 splits it. |
+| `packages/tddy-agent-launch/docs/code-issues/oversized-file-opencode-cli-spawn-resume.md` (541) | **During, claimed by this PR (#1181).** Threading the sink grows `resume.rs`, so `/pr-wrap` 3.5 splits it. |
 | `packages/tddy-agent-launch/docs/code-issues/complexity-svc-resume-session-resume-session-at-session-coordinate.md` (CRAP 462, unclaimed) | **During.** The sink parameter touches the function. Its record must not get worse, and the streamed path's tests cover it for the first time. |
 | `packages/tddy-session-web/docs/code-issues/oversized-file-sessions-drawer-screen.md` (572) | **Unrelated.** This node does not edit `SessionsDrawerScreen.tsx`. |
 
