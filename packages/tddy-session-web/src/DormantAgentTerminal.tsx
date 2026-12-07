@@ -10,6 +10,7 @@ import { rpcFailureText } from "tddy-client-web";
 import { useIsMobile, Toast, InlineError } from "tddy-ui-web";
 import type { TerminalClient } from "./sessionRuntimeProps";
 import { AGENT_TERMINAL_ID } from "./useSessionTerminals";
+import type { ResumeProgressListener } from "./resumeProgress";
 
 /**
  * The Agent tab of a session whose agent is not running: what the agent terminal last printed,
@@ -27,8 +28,9 @@ export interface DormantAgentTerminalProps {
   sessionToken: string;
   /** The owning daemon's terminal client — where the recorded history is read. */
   terminalClient?: TerminalClient | null;
-  /** Resume the session. A rejection is shown in the toast and the greyed view stays. */
-  onResume: () => Promise<void>;
+  /** Resume the session, reporting each streamed event to `onProgress` (`#live-truth` 2/5). A
+   *  rejection is shown in the toast and the greyed view stays. */
+  onResume: (onProgress?: ResumeProgressListener) => Promise<void>;
 }
 
 /** A stopped session's whole recording stays scrollable, as the history view's does. */
@@ -114,7 +116,9 @@ function useRecordedOutput(
 }
 
 /** The toast's Resume: busy while it runs, and the rejection's text once it fails. */
-function useResumeAction(onResume: () => Promise<void>) {
+function useResumeAction(onResume: (onProgress?: ResumeProgressListener) => Promise<void>) {
+  // TODO(resume-progress): implement — fold the streamed events into a `ResumeProgressState` for
+  // the toast's `ResumeProgress` list
   const [resuming, setResuming] = useState(false);
   const [resumeError, setResumeError] = useState<string | null>(null);
 

@@ -857,3 +857,54 @@ async fn daemon_start_reattaches_a_target_session_recorded_running() {
         "re-attached".to_string()
     );
 }
+
+#[tokio::test]
+#[serial_test::serial]
+async fn a_streamed_resume_of_a_target_session_reports_each_remote_call_it_ran() {
+    use futures_util::StreamExt;
+    use tddy_service::proto::session::resume_session_event::Event;
+    // Given a target session whose daemon went away and whose tmux session on the target is gone
+    let daemon = a_daemon_with_a_reachable_target();
+    let session_id = daemon
+        .start(a_tmux_start_on_the_target())
+        .await
+        .expect("a tmux start on a target succeeds");
+    daemon.the_agent_on_the_target(&session_id).await;
+    daemon.the_main_client_drops(&session_id).await;
+    let name = tmux_session_of(&session_id);
+    assert!(daemon
+        .target
+        .tmux(&["kill-session", "-t", &name])
+        .status
+        .success());
+    let (fresh, _fresh_manager) = daemon.a_fresh_daemon();
+
+    // When it is resumed as a stream
+    let mut stream = fresh
+        .stream_resume_session(Request::direct(
+            tddy_service::proto::session::StreamResumeSessionRequest {
+                session_token: VALID_TOKEN.to_string(),
+                session_id: session_id.clone(),
+                mode: tddy_service::proto::session::ResumeMode::Resume as i32,
+            },
+        ))
+        .await
+        .expect("StreamResumeSession starts")
+        .into_inner();
+    let mut remote_calls = 0;
+    let mut result = None;
+    while let Some(event) = stream.next().await {
+        match event.expect("the streamed resume succeeds").event {
+            Some(Event::RemoteCall(_)) => remote_calls += 1,
+            Some(Event::Result(done)) => result = Some(done.session_id),
+            _ => {}
+        }
+    }
+
+    // Then every command it ran on the target was reported, before the resumed session
+    assert!(
+        remote_calls > 0,
+        "a target resume reports the commands it ran there"
+    );
+    assert_eq!(result, Some(session_id));
+}

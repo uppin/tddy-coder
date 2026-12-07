@@ -36,6 +36,8 @@ import {
   SessionService,
   ConnectSessionResponseSchema,
   ResumeSessionResponseSchema,
+  ResumeSessionEventSchema,
+  type ResumeSessionEvent,
   SessionEntrySchema,
   StartSessionResponseSchema,
   type ConnectSessionResponse,
@@ -188,6 +190,12 @@ export interface SessionServiceScenario
   resumeSession?:
     | Partial<ResumeSessionResponse>
     | ((sessionId: string) => Partial<ResumeSessionResponse> | Promise<Partial<ResumeSessionResponse>>);
+  /**
+   * StreamResumeSession (`#live-truth` 2/5): the events it streams for a session, in order. A thrown
+   * error ends the stream with it. Absent: the stream answers with `resumeSession`'s response as its
+   * one result, so a spec that only cares about the outcome needs nothing more.
+   */
+  streamResumeSession?: (sessionId: string, mode: number) => AsyncIterable<ResumeSessionEvent>;
   /** StartSession response. A function derives it per-request; a plain object is static. */
   startSession?:
     | Partial<StartSessionResponse>
@@ -227,6 +235,8 @@ export interface SessionServiceBackend
   readonly attachesAddressed: () => { sessionId: string; daemonInstanceId: string }[];
   /** Every `sessionId` passed to `DeleteSession`, in call order. */
   readonly deletedSessionIds: string[];
+  /** Every `StreamResumeSession` call, in order: its session and its `ResumeMode`. */
+  readonly streamedResumes: { sessionId: string; mode: number }[];
   /** Every `{ sessionId, signal }` passed to `SignalSession`, in call order. */
   readonly signalCalls: { sessionId: string; signal: number }[];
   /** Every `sessionId` passed to `ExecuteTool`, in call order. */
@@ -248,6 +258,7 @@ export function aSessionServiceBackend(
   scenario: SessionServiceScenario = {},
 ): SessionServiceBackend {
   const deletedSessionIds: string[] = [];
+  const streamedResumes: { sessionId: string; mode: number }[] = [];
   const signalCalls: { sessionId: string; signal: number }[] = [];
   const executedToolSessionIds: string[] = [];
   const connectedSessionIds: string[] = [];
@@ -393,6 +404,29 @@ export function aSessionServiceBackend(
           ...overrides,
         });
       },
+      streamResumeSession: async function* (req): AsyncGenerator<ResumeSessionEvent> {
+        streamedResumes.push({ sessionId: req.sessionId, mode: req.mode });
+        if (scenario.streamResumeSession) {
+          yield* scenario.streamResumeSession(req.sessionId, req.mode);
+          return;
+        }
+        const overrides =
+          typeof scenario.resumeSession === "function"
+            ? await scenario.resumeSession(req.sessionId)
+            : scenario.resumeSession;
+        yield create(ResumeSessionEventSchema, {
+          event: {
+            case: "result",
+            value: create(ResumeSessionResponseSchema, {
+              sessionId: req.sessionId,
+              livekitRoom: "resume-room-ct",
+              livekitUrl: "ws://127.0.0.1:7880",
+              livekitServerIdentity: "server",
+              ...overrides,
+            }),
+          },
+        });
+      },
       startSession: async (req) => {
         const overrides =
           typeof scenario.startSession === "function"
@@ -422,6 +456,7 @@ export function aSessionServiceBackend(
 
   return Object.assign(backend, {
     deletedSessionIds,
+    streamedResumes,
     signalCalls,
     executedToolSessionIds,
     connectedSessionIds,

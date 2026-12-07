@@ -57,3 +57,22 @@ describe("Toast", () => {
     byTestId(`${TOAST}-error`).should("have.attr", "role", "alert").and("contain.text", "the daemon refused the resume");
   });
 });
+
+describe("Toast progress", () => {
+  it("shows what its action is doing under its message", () => {
+    // Given / When
+    cy.mount(
+      <Toast
+        testId={TOAST}
+        message="Resuming…"
+        action={{ label: "Resume", onClick: cy.stub(), busy: true }}
+        progress={<ol data-testid="a-toast-steps"><li>Re-attaching tmux session</li></ol>}
+      />,
+    );
+
+    // Then
+    byTestId(TOAST).within(() => {
+      byTestId("a-toast-steps").should("be.visible").and("contain.text", "Re-attaching tmux session");
+    });
+  });
+});

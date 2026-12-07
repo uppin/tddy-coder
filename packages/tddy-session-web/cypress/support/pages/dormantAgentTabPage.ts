@@ -28,6 +28,13 @@ export const dormantAgentTabPage = {
   toastResume: (options?: GetOptions) =>
     byTestId(TEST_IDS.dormantAgentToastAction, { timeout: 10000, ...options }),
 
+  /** The resume's steps, listed in the toast while it runs (`#live-truth` 2/5). */
+  toastProgress: (options?: GetOptions) => byTestId("resume-progress", { timeout: 10000, ...options }),
+
+  /** The toast's listed step reading `label`; carries `data-state` running / done. */
+  toastProgressStep: (label: string, options?: GetOptions) =>
+    byTestId("resume-progress-step", { timeout: 10000, ...options }).filter(`:contains("${label}")`),
+
   /** Why the last Resume from the toast failed. */
   toastError: (options?: GetOptions) =>
     byTestId(TEST_IDS.dormantAgentToastError, { timeout: 10000, ...options }),

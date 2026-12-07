@@ -5,6 +5,7 @@
 **Type**: Feature
 **Complexity**: 4 — proto contract (two streaming RPCs), several crates (service, agent-launch, session-lifecycle, ui-web, session-web), progress sink through the remote launch steps
 **Base**: `feature/live-truth/agent-run-record` (n1, #1180)
+**PR**: [#1181](https://github.com/uppin/tddy-coder/pull/1181)
 
 ## Initial Discovery
 
@@ -52,10 +53,16 @@
   - `REATTACH_ONLY` refuses with `FAILED_PRECONDITION` and never relaunches.
 - **`tddy-ui-web`.** `Toast` gains `progress?: React.ReactNode`.
 - **`tddy-session-web`.**
-  - `resumeProgress.ts`: the reducer `resumeProgressAfter(state, event)`.
-  - `ResumeProgress.tsx`: the list component.
-  - `useSessionAttachment.streamResume(sessionId, mode, onEvent)`.
-  - `DormantAgentTerminal`'s Resume uses the stream and shows the list.
+  - `resumeProgress.ts`: `ResumeProgressState`, `RESUME_STEP_LABELS`, `NO_RESUME_PROGRESS`, `ResumeProgressListener`, and the reducer `resumeProgressAfter(state, event, nowMs)`.
+  - `ResumeProgressList.tsx`: the list component. It is not named `ResumeProgress.tsx`, because on a case-insensitive filesystem that name shadows `resumeProgress.ts`.
+  - `useSessionAttachment.resumeSession(…, onProgress?)` streams the resume and reports each event.
+  - `DormantAgentTerminal`'s `onResume(onProgress?)` feeds the list in the toast.
+  - The in-memory test backend serves `StreamResumeSession`: scenario `streamResumeSession`, control `streamedResumes`. Its default answers with the unary resume's result.
+- **Compile-only touches that the proto change forces:**
+  - `tddy-tool-engine` `start_ledger/progress_fold.rs` names the two new steps.
+  - The `SessionService` implementors forward the two RPCs (`service.rs`, `test_util.rs`, and the `tddy-tools-cli` wire fixture).
+  - `tddy-service/tests/unbundle_service_split.rs` registers them in `RESIDUAL_METHODS`.
+  - The regenerated `session_pb.ts` files in `tddy-client-web` and `tddy-rust-typescript-tests`.
 
 ## Boundaries
 
@@ -90,7 +97,7 @@ The first push is:
 
 **Wave:** 1 of 3.
 **Greenable independently:** yes. The daemon tests run the stand-in target and fake tmux, and the web tests use `mountWithRpc` + `anInMemoryRpcBackend` streaming fixtures.
-**Concurrent with:** n1.
+**Concurrent with:** n1 (#1180).
 **Blocks:** n5, whose reactivation tests exercise this node's streamed resume and progress toast.
 
 ## Scope
@@ -136,12 +143,15 @@ Per the Responsibility section. The handlers live next to the unary ones.
 
 | Test | File |
 |---|---|
-| `a_streamed_resume_reports_reattach_files_and_agent_phases_then_the_unary_result` | `packages/tddy-session-lifecycle/tests/stream_resume_session_acceptance.rs` |
-| `a_streamed_target_resume_reports_each_remote_call` | same |
-| `reattach_only_on_a_gone_tmux_session_fails_and_launches_no_agent` | same |
-| `a_streamed_project_home_ensure_reports_worktree_and_resume_phases` | same |
-| `the_stopped_agent_tabs_resume_toast_lists_the_resume_steps_as_they_arrive` | `packages/tddy-session-web/cypress/component/DormantAgentTabAcceptance.cy.tsx` |
-| `the_resume_toast_keeps_the_failure_after_a_failed_streamed_resume` | same |
+| `a_streamed_resume_of_a_live_tmux_session_reports_its_reattach_then_the_result` | `packages/tddy-session-lifecycle/tests/claude_cli_tmux_reattach_acceptance.rs` |
+| `a_streamed_resume_of_a_session_whose_tmux_is_gone_reports_its_files_and_agent_then_the_result` | same |
+| `a_reattach_only_resume_of_a_session_whose_tmux_is_gone_fails_and_launches_no_agent` | same |
+| `a_streamed_resume_of_a_target_session_reports_each_remote_call_it_ran` | `packages/tddy-session-lifecycle/tests/remote_target_tmux_reconnect/mod.rs` |
+| `a_streamed_ensure_of_a_stopped_main_reports_the_worktree_and_resume_phases_then_resumed` | `packages/tddy-session-lifecycle/tests/ensure_project_home_session_acceptance.rs` |
+| "lists the resume's steps as the daemon reports them" | `packages/tddy-session-web/cypress/component/DormantAgentTabAcceptance.cy.tsx` |
+| "keeps the failure, and the step it failed in, after a streamed resume fails" | same |
+
+The daemon tests live in the harnesses that already make a resumable session (private tmux, stand-in target, project-home world) rather than in a new file.
 
 Unit tests:
 
@@ -151,6 +161,18 @@ Unit tests:
 | `Toast` renders its progress slot under the message | `packages/tddy-ui-web/cypress/component/Toast.cy.tsx` |
 
 ## Technical Debt & Production Readiness
+
+- **Pre-existing on master:** clippy on crates that depend on `tddy-session-activity` stops at that crate's unused import (see #1180's changeset). Builds of `tddy-service`, `tddy-session-lifecycle`, `tddy-tools-cli` and `tddy-tool-engine` (with tests) pass.
+
+## Red state (contract commit)
+
+| Test | Fails with |
+|---|---|
+| the five daemon acceptance tests | `Unimplemented: StreamResumeSession is not implemented yet` (and the `StreamEnsureProjectHomeSession` equivalent) |
+| `DormantAgentTabAcceptance` (2 new) | the toast's unary resume finishes at once: no step list and no error. The 8 existing specs still pass |
+| `Toast.cy.tsx` "shows what its action is doing under its message" | the progress slot is not rendered |
+| `resumeProgress.test.ts` (3) | the reducer returns its input |
+| `unbundle_service_split` | passes, with the two RPCs registered |
 
 ## Decisions & Trade-offs
 
@@ -173,10 +195,10 @@ Unit tests:
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` for items this change touches (Step 2b)
 - [x] Create/update PRD documentation
 - [x] Create changeset (this document)
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
-- [ ] USER REVIEW — acceptance tests
-- [ ] TDD Red — write failing unit/integration tests
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
+- [x] USER REVIEW — acceptance tests
+- [x] TDD Red — write failing unit/integration tests
 - [ ] TDD Green — implement with quality code
 - [ ] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete

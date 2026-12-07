@@ -937,3 +937,53 @@ async fn two_concurrent_set_ups_record_one_main_and_the_other_is_replaced() {
         "the replaced main is no longer served"
     );
 }
+
+#[tokio::test]
+async fn a_streamed_ensure_of_a_stopped_main_reports_the_worktree_and_resume_phases_then_resumed() {
+    use futures_util::StreamExt;
+    use tddy_service::proto::session::ensure_project_home_session_event::Event;
+    use tddy_service::proto::session::start_phase::{Boundary, Step};
+    use tddy_service::proto::session::{EnsureProjectHomeSessionRequest, SessionService as _};
+    // Given main has stopped
+    let world = a_daemon_with_a_project();
+    let main = world.a_running_main().await;
+    world.stop(&main.session_id).await;
+
+    // When main is ensured as a stream
+    let mut stream = world
+        .home
+        .service
+        .stream_ensure_project_home_session(Request::direct(EnsureProjectHomeSessionRequest {
+            session_token: a_caller_token().to_string(),
+            project_id: PROJECT_ID.to_string(),
+            daemon_instance_id: String::new(),
+            start: None,
+        }))
+        .await
+        .expect("StreamEnsureProjectHomeSession starts")
+        .into_inner();
+    let mut phases = Vec::new();
+    let mut outcome = None;
+    while let Some(event) = stream.next().await {
+        match event.expect("the streamed ensure succeeds").event {
+            Some(Event::Phase(phase)) => phases.push((phase.step(), phase.boundary())),
+            Some(Event::Result(done)) => outcome = Some(done.outcome),
+            _ => {}
+        }
+    }
+
+    // Then it reports fast-forwarding the home worktree and the resume, then "resumed"
+    assert_eq!(
+        (
+            phases.first().copied(),
+            phases.contains(&(Step::Agent, Boundary::End)),
+            outcome
+        ),
+        (
+            Some((Step::Worktree, Boundary::Begin)),
+            true,
+            Some("resumed".to_string())
+        ),
+        "phases: {phases:?}"
+    );
+}

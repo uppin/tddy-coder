@@ -22,6 +22,7 @@ import { attachmentHintFromReply } from "tddy-client-web";
 import type { SessionAttachmentHint, SessionAttachmentState } from "tddy-client-web/connections/session";
 import type { HostConnection } from "tddy-client-web/connections/types";
 import { rpcFailureText } from "tddy-client-web";
+import type { ResumeProgressListener } from "./resumeProgress";
 import { restoredTabsNotice } from "./lib/restoredTabsNotice";
 
 export type { SessionAttachmentState } from "tddy-client-web/connections/session";
@@ -141,7 +142,15 @@ export function useSessionAttachment(): UseSessionAttachmentResult {
   );
 
   const resumeSession = useCallback(
-    async (sessionId: string, sessionToken: string, host: HostConnection) => {
+    async (
+      sessionId: string,
+      sessionToken: string,
+      host: HostConnection,
+      // TODO(resume-progress): implement — stream the resume (`StreamResumeSession`) and report
+      // each event here
+      onProgress?: ResumeProgressListener,
+    ) => {
+      void onProgress;
       setResumeNotice(null);
       const failure = await attach(sessionId, host, async (client) => {
         const reply = await client.resumeSession({ sessionToken, sessionId });

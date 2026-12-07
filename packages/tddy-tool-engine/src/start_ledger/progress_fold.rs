@@ -95,6 +95,9 @@ fn step_of(phase: &StartPhase) -> Option<StartStep> {
         Step::SemanticIndex => "semantic_index",
         Step::Agent => "agent",
         Step::Clone => "clone",
+        // A resume's steps (`#live-truth` 2/5); a start never reports them.
+        Step::Reattach => "reattach",
+        Step::SessionFiles => "session_files",
         Step::Unspecified => return None,
     };
     let status = match Boundary::try_from(phase.boundary).ok()? {

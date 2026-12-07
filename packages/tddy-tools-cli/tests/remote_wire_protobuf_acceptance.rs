@@ -41,6 +41,23 @@ impl SessionService for StartRecordingSessionService {
     type StreamStartSessionStream = Streaming<StartSessionEvent>;
     type CloseSessionStream = Streaming<tddy_service::proto::session::CloseSessionEvent>;
     type WatchSessionsStream = Streaming<tddy_service::proto::session::SessionListEvent>;
+    type StreamResumeSessionStream = Streaming<tddy_service::proto::session::ResumeSessionEvent>;
+    type StreamEnsureProjectHomeSessionStream =
+        Streaming<tddy_service::proto::session::EnsureProjectHomeSessionEvent>;
+
+    async fn stream_resume_session(
+        &self,
+        _request: Request<tddy_service::proto::session::StreamResumeSessionRequest>,
+    ) -> Result<Response<Self::StreamResumeSessionStream>, Status> {
+        Err(Status::unimplemented("not served by this fixture"))
+    }
+
+    async fn stream_ensure_project_home_session(
+        &self,
+        _request: Request<tddy_service::proto::session::EnsureProjectHomeSessionRequest>,
+    ) -> Result<Response<Self::StreamEnsureProjectHomeSessionStream>, Status> {
+        Err(Status::unimplemented("not served by this fixture"))
+    }
 
     async fn list_sessions(
         &self,

@@ -88,6 +88,28 @@ impl SessionHandler for DaemonSessionHost {
             .await
     }
 
+    async fn stream_resume_session(
+        &self,
+        request: Request<tddy_service::proto::session::StreamResumeSessionRequest>,
+    ) -> Result<Response<crate::ResumeSessionEventStream>, Status> {
+        // TODO(resume-progress): implement — the resume, reporting to a streaming progress sink
+        let _ = request;
+        Err(Status::unimplemented(
+            "StreamResumeSession is not implemented yet",
+        ))
+    }
+
+    async fn stream_ensure_project_home_session(
+        &self,
+        request: Request<EnsureProjectHomeSessionRequest>,
+    ) -> Result<Response<crate::EnsureProjectHomeSessionEventStream>, Status> {
+        // TODO(resume-progress): implement — the ensure, reporting to a streaming progress sink
+        let _ = request;
+        Err(Status::unimplemented(
+            "StreamEnsureProjectHomeSession is not implemented yet",
+        ))
+    }
+
     async fn signal_session(
         &self,
         request: Request<tddy_service::proto::session::SignalSessionRequest>,
@@ -184,6 +206,8 @@ impl SessionService for DaemonSessionHost {
     type StreamStartSessionStream = crate::SessionStartEventStream;
     type CloseSessionStream = crate::CloseSessionEventStream;
     type WatchSessionsStream = crate::SessionListEventStream;
+    type StreamResumeSessionStream = crate::ResumeSessionEventStream;
+    type StreamEnsureProjectHomeSessionStream = crate::EnsureProjectHomeSessionEventStream;
 
     async fn list_sessions(
         &self,
@@ -225,6 +249,20 @@ impl SessionService for DaemonSessionHost {
         request: Request<EnsureProjectHomeSessionRequest>,
     ) -> Result<Response<EnsureProjectHomeSessionResponse>, Status> {
         SessionHandler::ensure_project_home_session(self, request).await
+    }
+
+    async fn stream_resume_session(
+        &self,
+        request: Request<tddy_service::proto::session::StreamResumeSessionRequest>,
+    ) -> Result<Response<Self::StreamResumeSessionStream>, Status> {
+        SessionHandler::stream_resume_session(self, request).await
+    }
+
+    async fn stream_ensure_project_home_session(
+        &self,
+        request: Request<EnsureProjectHomeSessionRequest>,
+    ) -> Result<Response<Self::StreamEnsureProjectHomeSessionStream>, Status> {
+        SessionHandler::stream_ensure_project_home_session(self, request).await
     }
 
     async fn signal_session(
