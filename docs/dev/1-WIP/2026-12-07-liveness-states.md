@@ -1,0 +1,204 @@
+# Changeset: an unreachable session lists as UNREACHABLE, never live
+
+**Date**: 2026-12-07
+**Status**: 🚧 In Progress
+**Type**: Bug Fix
+**Complexity**: 5. It reaches several row-4 signals at once:
+- a proto contract (`SessionLiveness`);
+- detach-watcher state semantics across concurrent probes;
+- several crates (cli-sessions, session-activity, agent-launch, service);
+- a superseded shipped decision (the `#target-reconnect` hold).
+
+**Base**: `feature/live-truth/resume-progress` (n2, #1181)
+
+## Initial Discovery
+
+[2026-12-07-liveness-states-initial-discovery.md](./2026-12-07-liveness-states-initial-discovery.md)
+
+## Prerequisites
+
+| Record | Verdict |
+|---|---|
+| [2026-12-07-unreachable-coder-sessions-listed-active-after-restart.md](../todo/2026-12-07-unreachable-coder-sessions-listed-active-after-restart.md) | ✅ **RESOLVED HERE.** This node claims the entry. Fix 3 (unreachable is not live) is done here; fixes 1, 2 and 4 landed in n1 (`#live-truth` 1/5), below this node. |
+| `packages/tddy-cli-sessions/docs/code-issues/oversized-file-tmux-reattach.md` | **During.** n1 splits the file at its wrap. This node's watcher-state change lands in whichever part holds `DetachWatch`, and must not push that part over 500. |
+
+## Affected Packages
+
+- `tddy-cli-sessions`: the watcher's held-alive and unreachable sets, `unreachable_agent_sessions`.
+- `tddy-daemon-kernel`: `LiveSessions` gains the unreachable set and `may_be_running`.
+- `tddy-agent-launch`: the live-set assembly (`svc_signal_session.rs:136-142`), and branch ownership.
+- `tddy-session-activity`: `session_reader` derives `liveness`.
+- `tddy-service`: `SessionLiveness`, `SessionEntry.liveness = 46`.
+
+## Related Feature Documentation
+
+- [PRD-2026-12-07-liveness-states.md](../../ft/daemon/1-WIP/PRD-2026-12-07-liveness-states.md)
+- [session-liveness.md](../../ft/daemon/session-liveness.md) (§ The rule is superseded)
+
+## Summary
+
+A detach watcher whose last probe could not be asked holds its session **unreachable**, not live. The listing reports:
+- `LIVE` (held: a terminal, a sandbox, a tab jail, a process tab, or a held-alive watcher);
+- `UNREACHABLE` (an unreachable watcher);
+- `WAS_LIVE` (n1's record says `running`, and nothing holds the session);
+- `STOPPED` (anything else).
+
+`is_active` is true for `LIVE` only. Branch ownership and the project soft-delete refusal treat `UNREACHABLE` as possibly running.
+
+## Responsibility
+
+- **`tddy-cli-sessions`.**
+  - `DetachWatchers` keeps `held` (alive) and `unreachable` sets.
+  - `watch_detached` and an errored-probe `hold_detached_agent` start in `unreachable`.
+  - `Ok(true)` moves the session to `held`, and `Err` to `unreachable`.
+  - The grace-release is removed.
+  - It owns `CliSessionManager::unreachable_agent_sessions()`.
+- **`tddy-daemon-kernel`.** It owns `LiveSessions::unreachable()` and `LiveSessions::may_be_running(id)`.
+- **`tddy-agent-launch`.** It assembles the unreachable set beside the live one. Branch ownership (`session-branch-conflict`) and the project soft-delete refusal use `may_be_running`.
+- **`tddy-session-activity`.** `SessionEntry` (the Rust struct) gains `liveness`, which `list_sessions_in_dir_on` derives.
+- **Proto.** `enum SessionLiveness { SESSION_LIVENESS_UNSPECIFIED = 0; SESSION_LIVENESS_LIVE = 1; SESSION_LIVENESS_UNREACHABLE = 2; SESSION_LIVENESS_WAS_LIVE = 3; SESSION_LIVENESS_STOPPED = 4; }` and `SessionEntry.liveness = 46`, copied in `read_and_enrich_own_sessions` and the peer forwarding.
+
+## Boundaries
+
+This node does **not**:
+- touch the web (n4);
+- write the run record (n1 owns it);
+- change probes, backoff caps, or what ends an agent;
+- change the project-home `running` answer or the orchestrator tools, which keep reading `LIVE`.
+
+## Placement
+
+**Streak:** `#live-truth`, n3 of 5.
+**Unit:** stack `agent-run-record`, position 3 of 5 (n1 · n2 · **n3** · n4 · n5).
+**Base:** `feature/live-truth/resume-progress` (n2).
+**Why stacked:** `WAS_LIVE` reads n1's `agent_run_on`, and its test needs n1's forwarder to have written `running`. It sits above n2 only because of the flattening.
+
+## Dependencies
+
+What each node below delivers that this one consumes. These surfaces are **theirs**.
+
+| Node | What it delivers | How this PR consumes it | This PR does NOT |
+|---|---|---|---|
+| n1 agent-run-record (#1180) | `tddy_changeset::agent_run_record::{agent_run_on, AgentRun}`, and the forwarder writing `running` on a main start | `session_reader` reads `agent_run_on` to tell `WAS_LIVE` from `STOPPED` | write or clear the record, or change `AgentEnd` |
+
+## Draft PR contract
+
+The first push is:
+- the proto enum and field;
+- `LiveSessions::{unreachable, may_be_running}`;
+- `unreachable_agent_sessions()`;
+- `SessionEntry.liveness` with `// TODO(liveness-states): implement` derivations;
+- the failing tests below.
+
+## Green wave
+
+**Wave:** 2 of 3.
+**Greenable independently:** after n1 is green. The `WAS_LIVE` acceptance test needs n1's forwarder behaviour. The watcher and `UNREACHABLE` tests need only this node.
+**Concurrent with:** n4. It needs only this node's published proto field.
+**Blocks:** n4 (surface only) and n5 (through n4).
+
+## Scope
+
+- [ ] The watcher keeps separate held-alive and unreachable sets, with no grace-release.
+- [ ] The live set excludes unreachable; the unreachable set is reported.
+- [ ] Listing derives `liveness`; `is_active` = `LIVE`.
+- [ ] Branch ownership and the soft-delete refusal read `may_be_running`.
+- [ ] Proto field copied through ListSessions, WatchSessions and peer forwarding.
+- [ ] `session-liveness.md` rule rewritten (at wrap).
+
+## Technical Changes
+
+### State A
+
+- `watched_sessions()` (`tmux_reattach.rs:64-72`) feeds the live set (`terminals.rs:165`).
+- The watcher loop (`tmux_reattach.rs:148-226`) holds a session through 900 s of failed probes.
+- `session_reader.rs:104` sets `is_active` from the live set.
+
+### State B
+
+| Session | `liveness` | `is_active` |
+|---|---|---|
+| Nothing can be asked about it | `UNREACHABLE` | false |
+| It answers alive | `LIVE` | true |
+| It is recorded running but nothing holds it | `WAS_LIVE` | false |
+
+### Delta
+
+Per the Responsibility section.
+
+## Implementation Milestones
+
+- [ ] Watcher tests: errored start → unreachable, alive → held, error → unreachable, gone → ended.
+- [ ] `live_agent_sessions` excludes unreachable, and `unreachable_agent_sessions` lists it.
+- [ ] Reader derives all four states.
+- [ ] Branch conflict on an `UNREACHABLE` owner.
+- [ ] A restarted daemon with an unreachable target lists `UNREACHABLE`, then `LIVE` once the target answers.
+
+## Testing Plan
+
+- `tddy-cli-sessions/tests/tmux_reattach.rs` over `FakeTmuxLocation`.
+- Reader unit tests in `tddy-session-activity`.
+- Daemon acceptance tests in `tddy-session-lifecycle/tests/session_liveness_acceptance.rs` and `remote_target_tmux_reconnect`, with a stand-in target that can be switched unreachable.
+
+## Acceptance Tests
+
+| Test | File |
+|---|---|
+| `a_restarted_daemon_lists_an_unreachable_target_session_unreachable_not_active` | `packages/tddy-session-lifecycle/tests/remote_target_tmux_reconnect/mod.rs` |
+| `an_unreachable_target_session_lists_live_once_its_target_answers_alive` | same |
+| `a_dropped_client_whose_probe_errors_lists_unreachable_not_live` | `packages/tddy-session-lifecycle/tests/session_liveness_acceptance.rs` |
+| `a_session_recorded_running_that_nothing_holds_lists_was_live` | same |
+| `a_session_recorded_ended_or_unrecorded_lists_stopped` | same |
+| `a_start_on_the_branch_of_an_unreachable_session_is_a_branch_conflict` | `packages/tddy-session-lifecycle/tests/session_branch_conflict_acceptance.rs` |
+
+Unit and integration tests:
+
+| Test | File |
+|---|---|
+| `watch_detached_starts_unreachable`, `an_alive_probe_moves_a_session_to_held`, `a_failed_probe_moves_a_held_session_to_unreachable`, `unreachability_never_releases_into_live` | `packages/tddy-cli-sessions/tests/tmux_reattach.rs` |
+| `liveness_is_live_for_a_held_session`, `…_unreachable_for_an_unreachable_hold`, `…_was_live_for_a_running_record`, `…_stopped_otherwise` | `packages/tddy-session-activity/tests/session_liveness_states.rs` |
+| `may_be_running_includes_unreachable` | `packages/tddy-daemon-kernel/src/live_sessions.rs` |
+
+## Technical Debt & Production Readiness
+
+## Decisions & Trade-offs
+
+- **Supersedes `#target-reconnect`'s 15-minute live hold.** The operator decided on 2026-12-07 that "cannot be asked" is never "live". The watcher still probes forever, so a target that answers alive turns `LIVE` within one probe.
+- **Some consumers stay conservative.** Branch ownership and the soft-delete refusal treat `UNREACHABLE` as possibly running, so a start cannot take the branch of an agent that may still run on its target.
+- **Complexity 5 warning.** The boundary was checked: splitting the watcher change from the listing would leave `is_active` false with no state to tell an unreachable session from a stopped one in between. That is a worse intermediate state than one larger node.
+
+## Refactoring Needed
+
+### From /validate-changes
+### From /validate-tests
+### From /validate-prod-ready
+### From /analyze-clean-code
+
+## Validation Results
+
+## TODO
+
+- [x] Record initial discovery (`2026-12-07-liveness-states-initial-discovery.md`)
+- [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` for items this change touches (Step 2b)
+- [x] Create/update PRD documentation
+- [x] Create changeset (this document)
+- [ ] Create failing acceptance tests
+- [ ] Run acceptance tests (verify they fail)
+- [ ] USER REVIEW — acceptance tests
+- [ ] TDD Red — write failing unit/integration tests
+- [ ] TDD Green — implement with quality code
+- [ ] Update documentation with progress
+- [ ] Repeat Red→Green→Update cycle until feature complete
+- [ ] Run the touched packages' tests (`./test -p {package}` per package) — verify 100% pass
+- [ ] Validate changes (/validate-changes)
+- [ ] Refactor issues from change validation
+- [ ] USER REVIEW — development complete
+- [ ] Validate tests (/validate-tests)
+- [ ] Refactor test issues
+- [ ] Validate production readiness (/validate-prod-ready)
+- [ ] Refactor production readiness issues
+- [ ] Analyze code quality (/analyze-clean-code)
+- [ ] Refactor code quality issues
+- [ ] Final validation (/validate-changes)
+- [ ] Linting and formatting (`cargo clippy -p {package} -- -D warnings`, `cargo fmt`)
+- [ ] USER REVIEW — scope developed, every gap approved: ready to wrap
