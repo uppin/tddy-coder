@@ -54,12 +54,16 @@ script runs only after the operator clicks **Run** in that tab (D2, threat T7). 
   warning; Deny focused; 60 s without a decision is a denial; renders only in a top-level window),
   both exported through the new `tddy-client-web/appDebug` barrel.
 
-## Operator decisions at green (2026-12-07)
+## Decisions at green (2026-12-07)
+
+The implementer's calls at green, made without an operator decision — each stands until the
+operator reviews the PR:
 
 - The approval modal lives in **`tddy-client-web`**, beside the eval runner it serves — not in
-  `tddy-web` as the planning draft first placed it: `tddy-web` is the wiring package
-  (`wiringBoundary.test.ts` holds no feature component outside `*AppPage.tsx`), and the feature's
-  page-side code is `tddy-client-web`'s. The test ids, props and behaviour are the contract's,
+  `tddy-web` as the planning draft first placed it. The forcing constraint is `tddy-web`'s own
+  `wiringBoundary.test.ts`, which holds no feature component outside `*AppPage.tsx`, and the
+  feature's page-side code is `tddy-client-web`'s; the placement is the implementer's choice,
+  **pending operator review** of this PR. The test ids, props and behaviour are the contract's,
   unchanged; the cypress spec mounts it through the `tddy-client-web/appDebug` barrel.
 - A script that settles to an error is the **eval's outcome, not a refusal**: audited `failed`,
   returned as the tool's error message — the eval ran, and its answer is the script's.

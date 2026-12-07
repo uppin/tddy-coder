@@ -21,4 +21,5 @@ The page side of an app debug eval (`#app-debug` n3, decision D2, threats T7 and
   `./appDebug`, and `./appDebug/*` stays file-per-module).
 
 The component lives here rather than in `tddy-web`: that package is wiring only
-(`wiringBoundary.test.ts`), and this is the feature's page-side code.
+(`wiringBoundary.test.ts`), and this is the feature's page-side code — the implementer's placement
+at green, pending operator review of the PR.
