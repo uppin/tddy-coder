@@ -12,10 +12,22 @@ use crate::catalog::ToolDef;
 use crate::ToolOutcome;
 
 pub const APP_DEBUG_LIST_WINDOWS: &str = "AppDebugListWindows";
+/// `#app-debug` n2.
+pub const APP_DEBUG_READ_LOGS: &str = "AppDebugReadLogs";
+/// `#app-debug` n2.
+pub const APP_DEBUG_GET_LOG_LEVEL: &str = "AppDebugGetLogLevel";
+/// `#app-debug` n2.
+pub const APP_DEBUG_SET_LOG_LEVEL: &str = "AppDebugSetLogLevel";
 
 /// Whether `name` is one of the app debug tools.
 pub fn is_app_debug_tool(name: &str) -> bool {
-    matches!(name, APP_DEBUG_LIST_WINDOWS)
+    matches!(
+        name,
+        APP_DEBUG_LIST_WINDOWS
+            | APP_DEBUG_READ_LOGS
+            | APP_DEBUG_GET_LOG_LEVEL
+            | APP_DEBUG_SET_LOG_LEVEL
+    )
 }
 
 /// The app debug tools' definitions.
@@ -30,6 +42,64 @@ pub fn app_debug_tool_defs() -> Vec<ToolDef> {
                 .to_string(),
         input_schema_json: serde_json::json!({ "type": "object", "properties": {} }).to_string(),
     }]
+    .into_iter()
+    .chain(log_tool_defs())
+    .collect()
+}
+
+/// `#app-debug` n2: the window's captured DEBUG logs and its `debug` mask.
+fn log_tool_defs() -> Vec<ToolDef> {
+    let window_id = serde_json::json!({
+        "type": "string",
+        "description": "The window to ask, from AppDebugListWindows."
+    });
+    vec![
+        ToolDef {
+            name: APP_DEBUG_READ_LOGS.to_string(),
+            description: "Tail a dashboard window's captured log lines (its `debug` namespaces and \
+                          console calls) from a cursor. Secrets are redacted by the page. Pass the \
+                          returned next_cursor to read on."
+                .to_string(),
+            input_schema_json: serde_json::json!({
+                "type": "object",
+                "properties": {
+                    "window_id": window_id,
+                    "cursor": { "type": "integer", "minimum": 0, "description": "0 reads from the oldest line still held." },
+                    "limit": { "type": "integer", "minimum": 1, "maximum": 2000 }
+                },
+                "required": ["window_id"]
+            })
+            .to_string(),
+        },
+        ToolDef {
+            name: APP_DEBUG_GET_LOG_LEVEL.to_string(),
+            description: "A dashboard window's current `debug` mask and every namespace it has \
+                          seen since it loaded."
+                .to_string(),
+            input_schema_json: serde_json::json!({
+                "type": "object",
+                "properties": { "window_id": window_id },
+                "required": ["window_id"]
+            })
+            .to_string(),
+        },
+        ToolDef {
+            name: APP_DEBUG_SET_LOG_LEVEL.to_string(),
+            description: "Set a dashboard window's `debug` mask (`tddy:*` namespaces only), or \
+                          reset it to the configured one. The change lasts until the page reloads."
+                .to_string(),
+            input_schema_json: serde_json::json!({
+                "type": "object",
+                "properties": {
+                    "window_id": window_id,
+                    "mask": { "type": "string", "description": "Comma-separated `tddy:*` namespaces, e.g. tddy:rpc:*,tddy:term:*" },
+                    "reset": { "type": "boolean" }
+                },
+                "required": ["window_id"]
+            })
+            .to_string(),
+        },
+    ]
 }
 
 /// One app debug tool call as the daemon receives it.

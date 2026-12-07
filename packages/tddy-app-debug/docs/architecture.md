@@ -34,6 +34,7 @@ nor accepted.
 | `SettingsHandle` | the live `app_debug_tools:` section, shared by every reader; the settings service replaces it after persisting an accepted update |
 | `GrantStore` | the operator's per-session switches, **in memory only** — nothing is written to disk, so a restart revokes every grant and no file exists for same-uid code to forge |
 | `WindowRegistry` | the operator's attached dashboard windows, the target attested by the transport |
+| `RequestPump` | the daemon→page request path: per-window bounded queues, deadlines, the per-session rate limit and single-use answers (`#app-debug` n2) |
 | `AppDebugGate` | `decide` / `offers` / `finish` / `windows_for` — the one decision (below) |
 | `AuditLog` | the daemon-owned, write-ahead audit trail |
 | `AppDebugServiceImpl` | the `app_debug.AppDebugService` RPCs over the instance |
@@ -143,20 +144,40 @@ Retention is the daemon's regular log retention (D9): `rotate_at_startup` rename
 `app-debug.<ISO-8601>.jsonl` and keeps `max_rotated` earlier files, the same count the daemon's own
 log files keep. `latest(limit)` reads the newest entries for the Settings view.
 
+## The request pump (`pump.rs`)
+
+`RequestPump` is the only path by which the daemon asks an attached window something and waits for
+its answer (`#app-debug` n2; eval and state/DOM reuse it in later nodes). A window is **open** on
+the pump from the moment its attach stream is handed back, with a sink that pushes frames onto that
+stream; `close` — called when the page's stream ends or stops being read — fails every pending
+request at once.
+
+| Operation | Behaviour |
+|---|---|
+| `send(Outgoing)` | admits the request (window open, the session under its rate, the window's queue under its bound), mints a unique `request_id`, pushes the `Request` frame through the window's sink and waits for the matching answer up to `PumpLimits::deadline` (10 s). A deadline is refused `unavailable` ("timed out") and audited `timed_out` under the call's `audit_id`; the rate and bounds are refused `failed_precondition`; an unknown window is `not_found`. Every refusal the pump produces itself is audited by the pump, exactly once — the caller writes no second record |
+| `answer(window_id, request_id, answer)` | delivers a page's answer: looked up by `request_id` across all windows, accepted once, and **only from the window the request was sent to** — another window's answer is `permission_denied`, an unknown or already-answered id is `not_found` |
+| `pending(window_id)` | how many requests the window has not answered |
+
+The bounds live in `PumpLimits`: 10 s deadline, 16 pending per window, 10 requests per session per
+second (a sliding one-second window). Request ids are minted the way audit ids are — wall-clock
+millis plus a process-wide counter. The pump holds all state behind one `Mutex` whose critical
+sections never await; waiting happens on a `tokio::sync::oneshot` per request.
+
 ## The service (`service.rs`)
 
 `AppDebugServiceImpl` serves `app_debug.AppDebugService`:
 
 | RPC | Behaviour |
 |---|---|
-| `AttachWindow` | the operator's signed-in page attaches itself over its daemon transport; the target is read from the transport before anything the page sent, and the page's user agent, page path and capabilities are recorded as informational only |
+| `AttachWindow` | the operator's signed-in page attaches itself over its daemon transport; the target is read from the transport before anything the page sent, and the page's user agent, page path and capabilities are recorded as informational only. The window is opened on the request pump at attach: the registry's stream is drained into a fresh channel the page reads, the pump pushes its requests onto that channel, and the stream's end (the page left, or the tools went off) closes the window's route and fails its pending requests at once |
+| `AnswerRequest` | a page's answer to a `WindowRequest` the pump sent it — user token only, delivered through the pump, which enforces the single-use, same-window rule |
 | `SetSessionGrant` | grant or revoke one session — user token only, the session must be the caller OS user's ordinary session; the grant (or revoke) is audited |
 | `ListSessionGrants` | the grants this running daemon holds — user token only |
 | `ListAuditEntries` | the newest audit entries (default limit 100) — user token only |
 
-`AnswerRequest` joins the service in node n2 with the request/answer path. Every method refuses a
-token carrying the agent principal, and every refusal is audited before it is returned; an audit
-write that fails while recording a refusal is logged, but the refusal itself stands.
+Every method refuses a token carrying the agent principal, and every refusal is audited before it
+is returned; an audit write that fails while recording a refusal is logged, but the refusal itself
+stands.
 
 ## Composition (`tddy-daemon`)
 
@@ -171,8 +192,10 @@ other families, so it rides HTTP `/rpc` and the desktop's IPC bridge. See
 
 ## Tests
 
-- `tests/gate_conditions.rs`, `tests/window_routing.rs`, `tests/audit.rs` — integration suites over
-  the gate's conditions, the window registry's transport attestation and the audit's write-ahead
-  ordering, rotation and refuse-on-failure, with in-memory sources.
+- `tests/gate_conditions.rs`, `tests/window_routing.rs`, `tests/audit.rs`,
+  `tests/request_pump.rs` — integration suites over the gate's conditions, the window registry's
+  transport attestation, the audit's write-ahead ordering, rotation and refuse-on-failure, and the
+  request pump's deadline, bounds and single-use answers, with in-memory sources.
 - Unit tests beside the code: `eligibility.rs` (normalisation, eligibility, the own-registries-only
-  source), `grants.rs`, `windows.rs`, `settings.rs`.
+  source), `grants.rs`, `windows.rs`, `settings.rs`, `pump.rs` (the not-found, close, rate and
+  minted-id behaviours of the request path).

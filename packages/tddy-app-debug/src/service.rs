@@ -6,13 +6,16 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use tddy_rpc::{Request, Response, Status};
 use tddy_service::proto::app_debug::{
-    AppDebugService, AttachWindowRequest, ListAuditEntriesRequest, ListAuditEntriesResponse,
+    AnswerRequestRequest, AnswerRequestResponse, AppDebugFrame, AppDebugService,
+    AttachWindowRequest, ListAuditEntriesRequest, ListAuditEntriesResponse,
     ListSessionGrantsRequest, ListSessionGrantsResponse, SessionGrant, SetSessionGrantRequest,
     SetSessionGrantResponse,
 };
+use tokio_stream::StreamExt;
 
 use crate::audit::{unix_ms_now, AuditOutcome, AuditRecord};
 use crate::grants::Grant;
+use crate::pump::FrameSink;
 use crate::refusal::{Refusal, RefusalCode};
 use crate::windows::{AttachedWindowStream, PageDescription, Target};
 use crate::AppDebug;
@@ -24,6 +27,24 @@ const DEFAULT_AUDIT_LIMIT: usize = 100;
 #[derive(Clone)]
 pub struct AppDebugServiceImpl {
     tools: Arc<AppDebug>,
+}
+
+/// A window's frames as [`FrameSink`] sees them: an unbounded channel the page's attach stream
+/// reads from.
+struct ChannelSink {
+    frames: tokio::sync::mpsc::UnboundedSender<Result<AppDebugFrame, Status>>,
+}
+
+impl ChannelSink {
+    fn new(frames: tokio::sync::mpsc::UnboundedSender<Result<AppDebugFrame, Status>>) -> Self {
+        Self { frames }
+    }
+}
+
+impl FrameSink for ChannelSink {
+    fn send(&self, frame: AppDebugFrame) -> bool {
+        self.frames.send(Ok(frame)).is_ok()
+    }
 }
 
 impl AppDebugServiceImpl {
@@ -56,6 +77,36 @@ impl AppDebugServiceImpl {
             );
         }
         refusal.into()
+    }
+
+    /// Hand an attached window's stream to the page with its requests routed through the pump
+    /// (`#app-debug` n2), leaving the attach surface itself unchanged.
+    ///
+    /// The registry's own stream is drained by a forwarding task into a fresh channel: the pump
+    /// pushes onto that channel through a [`ChannelSink`], the page reads from it, and when the
+    /// registry's stream ends (the window was detached) or the page has stopped reading, the
+    /// window's route is closed and its pending requests fail at once.
+    fn route_requests(
+        &self,
+        window_id: &str,
+        stream: AttachedWindowStream,
+    ) -> AttachedWindowStream {
+        let (tx, rx) = tokio::sync::mpsc::unbounded_channel();
+        self.tools
+            .pump()
+            .open(window_id, Arc::new(ChannelSink::new(tx.clone())));
+        let tools = Arc::clone(&self.tools);
+        let window_id = window_id.to_string();
+        tokio::spawn(async move {
+            let mut source = stream;
+            while let Some(frame) = source.next().await {
+                if tx.send(frame).is_err() {
+                    break; // the page dropped its attach stream
+                }
+            }
+            tools.pump().close(&window_id);
+        });
+        AttachedWindowStream { rx }
     }
 }
 
@@ -122,7 +173,7 @@ impl AppDebugService for AppDebugServiceImpl {
             .windows()
             .attach(&caller, transport, page, self.effectively_on())
         {
-            Ok((_, stream)) => Ok(Response::new(stream)),
+            Ok((info, stream)) => Ok(Response::new(self.route_requests(&info.window_id, stream))),
             Err(refusal) => {
                 let mut record = AuditRecord::base(
                     crate::audit::mint_audit_id(),
@@ -336,5 +387,64 @@ impl AppDebugService for AppDebugServiceImpl {
             })
             .collect();
         Ok(Response::new(ListAuditEntriesResponse { entries }))
+    }
+
+    /// `#app-debug` n2: a page's answer to a `WindowRequest`, delivered through the pump.
+    async fn answer_request(
+        &self,
+        request: Request<AnswerRequestRequest>,
+    ) -> Result<Response<AnswerRequestResponse>, Status> {
+        let request = request.into_inner();
+        let caller = match self.tools.callers().resolve(&request.session_token).await {
+            Some(caller) => caller,
+            None => {
+                let mut record =
+                    AuditRecord::base(crate::audit::mint_audit_id(), AuditOutcome::Refused, "", "");
+                record.tool = "AnswerRequest".to_string();
+                record.window_id = request.window_id.clone();
+                let refusal = Refusal::new(
+                    RefusalCode::PermissionDenied,
+                    "the session token does not resolve to a caller this daemon knows",
+                );
+                return Err(self.audited_refusal(record, refusal));
+            }
+        };
+        if caller.is_agent() {
+            let mut record = AuditRecord::base(
+                crate::audit::mint_audit_id(),
+                AuditOutcome::Refused,
+                caller.principal_as_str(),
+                &caller.login,
+            );
+            record.tool = "AnswerRequest".to_string();
+            record.window_id = request.window_id.clone();
+            let refusal = Refusal::new(
+                RefusalCode::PermissionDenied,
+                "a session's agent cannot answer a window request; the page does",
+            );
+            return Err(self.audited_refusal(record, refusal));
+        }
+        let Some(answer) = request.answer else {
+            let mut record = AuditRecord::base(
+                crate::audit::mint_audit_id(),
+                AuditOutcome::Refused,
+                caller.principal_as_str(),
+                &caller.login,
+            );
+            record.tool = "AnswerRequest".to_string();
+            record.window_id = request.window_id.clone();
+            let refusal = Refusal::new(
+                RefusalCode::FailedPrecondition,
+                "the answer carries no answer at all",
+            );
+            return Err(self.audited_refusal(record, refusal));
+        };
+        // The pump owns the request path's records, refusals included — writing a second one here
+        // would audit the same outcome twice.
+        self.tools
+            .pump()
+            .answer(&request.window_id, &request.request_id, answer)
+            .map_err(Status::from)?;
+        Ok(Response::new(AnswerRequestResponse {}))
     }
 }

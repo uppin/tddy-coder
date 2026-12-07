@@ -22,6 +22,7 @@ pub mod caller;
 pub mod eligibility;
 pub mod gate;
 pub mod grants;
+pub mod pump;
 pub mod refusal;
 pub mod service;
 pub mod sessions;
@@ -35,6 +36,7 @@ pub use eligibility::{
 };
 pub use gate::{Admitted, AppDebugGate, ToolCall};
 pub use grants::{Grant, GrantStore};
+pub use pump::{FrameSink, Outgoing, PumpLimits, RequestPump, WindowAnswer};
 pub use refusal::{Refusal, RefusalCode};
 pub use service::AppDebugServiceImpl;
 pub use sessions::{SessionFacts, SessionSource, SessionsDirSource};
@@ -65,6 +67,9 @@ pub struct AppDebug {
     windows: WindowRegistry,
     audit: AuditLog,
     callers: Arc<dyn CallerResolver>,
+    /// The request path to attached windows (`#app-debug` n2), shared with the attach-stream
+    /// forwarding tasks that close a window's route when its source stream ends.
+    pump: Arc<RequestPump>,
 }
 
 impl AppDebug {
@@ -77,6 +82,7 @@ impl AppDebug {
             sessions: parts.sessions,
             grants: GrantStore::new(),
             windows: WindowRegistry::new(),
+            pump: Arc::new(RequestPump::new(PumpLimits::default(), parts.audit.clone())),
             audit: parts.audit,
             callers: parts.callers,
         }
@@ -116,6 +122,12 @@ impl AppDebug {
     #[must_use]
     pub fn callers(&self) -> &Arc<dyn CallerResolver> {
         &self.callers
+    }
+
+    /// The request path to attached windows (`#app-debug` n2).
+    #[must_use]
+    pub fn pump(&self) -> &RequestPump {
+        &self.pump
     }
 
     /// The gate over this instance's state.
