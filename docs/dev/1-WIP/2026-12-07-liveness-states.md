@@ -10,6 +10,7 @@
 - a superseded shipped decision (the `#target-reconnect` hold).
 
 **Base**: `feature/live-truth/resume-progress` (n2, #1181)
+**PR**: [#1182](https://github.com/uppin/tddy-coder/pull/1182)
 
 ## Initial Discovery
 
@@ -144,12 +145,10 @@ Per the Responsibility section.
 
 | Test | File |
 |---|---|
-| `a_restarted_daemon_lists_an_unreachable_target_session_unreachable_not_active` | `packages/tddy-session-lifecycle/tests/remote_target_tmux_reconnect/mod.rs` |
-| `an_unreachable_target_session_lists_live_once_its_target_answers_alive` | same |
-| `a_dropped_client_whose_probe_errors_lists_unreachable_not_live` | `packages/tddy-session-lifecycle/tests/session_liveness_acceptance.rs` |
-| `a_session_recorded_running_that_nothing_holds_lists_was_live` | same |
-| `a_session_recorded_ended_or_unrecorded_lists_stopped` | same |
-| `a_start_on_the_branch_of_an_unreachable_session_is_a_branch_conflict` | `packages/tddy-session-lifecycle/tests/session_branch_conflict_acceptance.rs` |
+| `daemon_start_leaves_an_unreachable_target_and_watches_it` (expectation reversed: unreachable, not active; then live once reachable) | `packages/tddy-session-lifecycle/tests/remote_target_tmux_reconnect/mod.rs` |
+| `a_restarted_daemon_lists_a_session_recorded_running_that_nothing_holds_as_was_live` | same |
+| `a_watcher_that_cannot_ask_its_target_holds_the_session_unreachable_not_live`, `an_unreachable_session_turns_live_once_its_target_answers_alive`, `a_live_session_turns_unreachable_when_its_target_stops_answering`, `a_client_that_drops_while_its_target_cannot_be_asked_leaves_its_session_unreachable_not_live` | `packages/tddy-cli-sessions/tests/tmux_reattach.rs` |
+| the four states, plus `a_branch_claim_of_a_session_held_unreachable_counts_as_possibly_running` | `packages/tddy-session-activity/tests/session_liveness_states.rs` |
 
 Unit and integration tests:
 
@@ -160,6 +159,22 @@ Unit and integration tests:
 | `may_be_running_includes_unreachable` | `packages/tddy-daemon-kernel/src/live_sessions.rs` |
 
 ## Technical Debt & Production Readiness
+
+- **Acceptance-test review:** the operator waived the per-node review for nodes 3–5 ("finish the remaining ones without stopping", 2026-12-08).
+- **Existing tests this node changes on purpose:**
+  - `tmux_reconnect::daemon_start_leaves_an_unreachable_target_and_watches_it` now expects `is_active: false` and `UNREACHABLE` (the 15-minute live hold is superseded).
+  - The in-crate `tmux_reattach::tests::an_unreachable_watcher_releases_its_hold_after_the_grace_without_ending_the_agent` must be rewritten in green. There is no grace-release any more.
+- **The branch-conflict acceptance test was narrowed** to the claim level (`a_branch_claim_of_a_session_held_unreachable_counts_as_possibly_running`). Building an unreachable owner inside `session_branch_conflict_acceptance` needs a target harness that suite lacks.
+
+## Red state (contract commit)
+
+| Test | Fails with |
+|---|---|
+| `live_sessions::liveness_tests` (2) | `with_unreachable` records nothing |
+| `session_liveness_states` (3 of 6) | `Stopped` read where `Unreachable` or `WasLive` was wanted; the unreachable claim reads inactive (3 guards pass: live, ended, no record) |
+| `tmux_reattach` watcher-state tests (4) | `(live, unreachable) = (false, false)`: `unreachable_agent_sessions` is empty |
+| `tmux_reconnect::daemon_start_leaves_an_unreachable_target_and_watches_it` | listed active, not `UNREACHABLE` |
+| `tmux_reconnect::a_restarted_daemon_lists_a_session_recorded_running_that_nothing_holds_as_was_live` | `STOPPED`, not `WAS_LIVE` |
 
 ## Decisions & Trade-offs
 
@@ -182,10 +197,10 @@ Unit and integration tests:
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` for items this change touches (Step 2b)
 - [x] Create/update PRD documentation
 - [x] Create changeset (this document)
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
-- [ ] USER REVIEW — acceptance tests
-- [ ] TDD Red — write failing unit/integration tests
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
+- [x] USER REVIEW — acceptance tests
+- [x] TDD Red — write failing unit/integration tests
 - [ ] TDD Green — implement with quality code
 - [ ] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete

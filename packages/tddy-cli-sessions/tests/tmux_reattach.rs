@@ -206,3 +206,189 @@ async fn a_stop_without_hold_releases_a_session_a_watcher_holds_while_its_target
     )
     .await;
 }
+
+/// A tmux location whose reachability and whose one session's life the test switches.
+struct ASwitchableTarget {
+    reachable: std::sync::atomic::AtomicBool,
+    alive: std::sync::atomic::AtomicBool,
+}
+
+impl ASwitchableTarget {
+    fn unreachable() -> std::sync::Arc<Self> {
+        std::sync::Arc::new(Self {
+            reachable: std::sync::atomic::AtomicBool::new(false),
+            alive: std::sync::atomic::AtomicBool::new(true),
+        })
+    }
+
+    fn answers_again(&self) {
+        self.reachable
+            .store(true, std::sync::atomic::Ordering::SeqCst);
+    }
+
+    fn stops_answering(&self) {
+        self.reachable
+            .store(false, std::sync::atomic::Ordering::SeqCst);
+    }
+}
+
+#[async_trait::async_trait]
+impl TmuxLocation for ASwitchableTarget {
+    fn describe(&self) -> String {
+        "a switchable target".to_string()
+    }
+
+    async fn session_lives(&self, _name: &str) -> Result<bool, TmuxUnreachable> {
+        if self.reachable.load(std::sync::atomic::Ordering::SeqCst) {
+            Ok(self.alive.load(std::sync::atomic::Ordering::SeqCst))
+        } else {
+            Err(TmuxUnreachable::new(
+                "the target cannot be reached".to_string(),
+            ))
+        }
+    }
+
+    async fn attach_client(&self, _name: &str) -> Result<TmuxClient, TmuxUnreachable> {
+        Err(TmuxUnreachable::new(
+            "not attachable in this test".to_string(),
+        ))
+    }
+
+    async fn kill(&self, _name: &str) -> Result<(), TmuxUnreachable> {
+        Ok(())
+    }
+}
+
+/// A manager whose watchers probe every few milliseconds.
+fn a_quickly_probing_manager() -> CliSessionManager {
+    CliSessionManager::new().with_detach_watch_backoff(
+        std::time::Duration::from_millis(10),
+        std::time::Duration::from_millis(20),
+        std::time::Duration::from_millis(60),
+    )
+}
+
+/// Wait until `session_id` is (`live`, `unreachable`) on `manager`.
+async fn until_it_reads(manager: &CliSessionManager, session_id: &str, wanted: (bool, bool)) {
+    eventually_awaiting(
+        &format!("{session_id} to read (live, unreachable) = {wanted:?}"),
+        std::time::Duration::from_secs(10),
+        || async {
+            let now = (
+                manager.live_agent_sessions().await.contains(session_id),
+                manager
+                    .unreachable_agent_sessions()
+                    .await
+                    .contains(&session_id.to_string()),
+            );
+            (now == wanted)
+                .then_some(())
+                .ok_or_else(|| format!("(live, unreachable) = {now:?}"))
+        },
+    )
+    .await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_watcher_that_cannot_ask_its_target_holds_the_session_unreachable_not_live() {
+    // Given a detached agent on a target that cannot be asked
+    let manager = a_quickly_probing_manager();
+    let target = ASwitchableTarget::unreachable();
+
+    // When a watcher takes it over
+    manager
+        .watch_detached("session-1", "main", "tddy-session-1", target, "user")
+        .await;
+
+    // Then the session is held unreachable, and is not live
+    until_it_reads(&manager, "session-1", (false, true)).await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_unreachable_session_turns_live_once_its_target_answers_alive() {
+    // Given a session held unreachable
+    let manager = a_quickly_probing_manager();
+    let target = ASwitchableTarget::unreachable();
+    manager
+        .watch_detached(
+            "session-1",
+            "main",
+            "tddy-session-1",
+            target.clone(),
+            "user",
+        )
+        .await;
+    until_it_reads(&manager, "session-1", (false, true)).await;
+
+    // When its target answers that the tmux session lives
+    target.answers_again();
+
+    // Then it is live, and no longer unreachable
+    until_it_reads(&manager, "session-1", (true, false)).await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_live_session_turns_unreachable_when_its_target_stops_answering() {
+    // Given a session held live by a watcher whose target answers alive
+    let manager = a_quickly_probing_manager();
+    let target = ASwitchableTarget::unreachable();
+    target.answers_again();
+    manager
+        .watch_detached(
+            "session-1",
+            "main",
+            "tddy-session-1",
+            target.clone(),
+            "user",
+        )
+        .await;
+    until_it_reads(&manager, "session-1", (true, false)).await;
+
+    // When its target stops answering
+    target.stops_answering();
+
+    // Then it is unreachable, and no longer live — however long that lasts
+    until_it_reads(&manager, "session-1", (false, true)).await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_client_that_drops_while_its_target_cannot_be_asked_leaves_its_session_unreachable_not_live(
+) {
+    // Given a tmux-run main — the local client of an agent on a target that cannot be asked
+    let worktree = tempfile::tempdir().unwrap();
+    let manager = a_quickly_probing_manager();
+    let user = std::env::var("USER").expect("USER names the OS user running the test");
+    manager
+        .spawn_rendered_client_main(
+            "session-1",
+            ClientMain {
+                session_type: "claude-cli".to_string(),
+                worktree_path: worktree.path().to_path_buf(),
+                model: String::new(),
+                argv: vec!["sleep".to_string(), "300".to_string()],
+                env: vec![("PATH".to_string(), std::env::var("PATH").unwrap())],
+                os_user: None,
+                on_exit: None,
+                exit_code_in_output: None,
+                tmux_run: TmuxRun::with_location(
+                    Some("tddy-session-1"),
+                    Some(&user),
+                    Some(ASwitchableTarget::unreachable()),
+                ),
+            },
+        )
+        .await
+        .expect("the client main spawned");
+
+    // When its client drops, as a lost connection drops it
+    let pid = manager
+        .get("session-1")
+        .await
+        .expect("the main is registered")
+        .pid;
+    // SAFETY: a plain kill(2) of the client this test spawned.
+    unsafe { libc::kill(pid as i32, libc::SIGKILL) };
+
+    // Then the session is held unreachable, not live — its agent may run, nobody can tell
+    until_it_reads(&manager, "session-1", (false, true)).await;
+}

@@ -15,6 +15,9 @@ use std::collections::HashSet;
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct LiveSessions {
     ids: HashSet<String>,
+    /// Sessions a detach watcher holds while it cannot ask their location (`#live-truth` 3/5):
+    /// never live, but possibly running.
+    unreachable: HashSet<String>,
 }
 
 impl LiveSessions {
@@ -31,7 +34,32 @@ impl LiveSessions {
     {
         Self {
             ids: ids.into_iter().map(Into::into).collect(),
+            unreachable: HashSet::new(),
         }
+    }
+
+    /// The same snapshot, with `ids` held while their location cannot be asked.
+    pub fn with_unreachable<I, S>(mut self, ids: I) -> Self
+    where
+        I: IntoIterator<Item = S>,
+        S: Into<String>,
+    {
+        // TODO(liveness-states): implement
+        let _ = ids.into_iter().map(Into::into).count();
+        self.unreachable = HashSet::new();
+        self
+    }
+
+    /// Whether a detach watcher holds `session_id` while it cannot ask its location.
+    pub fn is_unreachable(&self, session_id: &str) -> bool {
+        self.unreachable.contains(session_id)
+    }
+
+    /// Whether `session_id`'s agent may be running: live, or held while unreachable. What a surface
+    /// that must not act on a possibly-running agent reads (branch ownership, project soft delete).
+    pub fn may_be_running(&self, session_id: &str) -> bool {
+        // TODO(liveness-states): implement — live or unreachable
+        self.contains(session_id)
     }
 
     /// Whether `session_id` has a live agent tab.
@@ -42,6 +70,7 @@ impl LiveSessions {
     /// The sessions live in either snapshot.
     pub fn union(mut self, other: LiveSessions) -> Self {
         self.ids.extend(other.ids);
+        self.unreachable.extend(other.unreachable);
         self
     }
 
@@ -178,5 +207,44 @@ mod tests {
 
         // Then
         assert_eq!(live, LiveSessions::of(["pty-session", "jailed-session"]));
+    }
+}
+
+#[cfg(test)]
+mod liveness_tests {
+    use super::*;
+
+    #[test]
+    fn a_session_held_while_unreachable_may_be_running_but_is_not_live() {
+        // Given
+        let live = LiveSessions::of(["held"]).with_unreachable(["lost"]);
+
+        // When / Then
+        assert_eq!(
+            (
+                live.contains("lost"),
+                live.is_unreachable("lost"),
+                live.may_be_running("lost"),
+                live.may_be_running("held"),
+                live.may_be_running("gone"),
+            ),
+            (false, true, true, true, false)
+        );
+    }
+
+    #[test]
+    fn a_union_keeps_both_snapshots_unreachable_sessions() {
+        // Given
+        let one = LiveSessions::none().with_unreachable(["a"]);
+        let other = LiveSessions::none().with_unreachable(["b"]);
+
+        // When
+        let both = one.union(other);
+
+        // Then
+        assert_eq!(
+            (both.is_unreachable("a"), both.is_unreachable("b")),
+            (true, true)
+        );
     }
 }

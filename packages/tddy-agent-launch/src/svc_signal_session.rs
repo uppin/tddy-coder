@@ -139,6 +139,7 @@ impl LaunchSessions {
             .await
             .union(self.sandbox_manager.live_sessions().await)
             .union(self.tab_jails.live_agent_sessions().await)
+            .with_unreachable(self.cli_manager.unreachable_agent_sessions().await)
     }
 
     /// Sends `signal` to the main agent this daemon holds for the session in `session_dir`; see
