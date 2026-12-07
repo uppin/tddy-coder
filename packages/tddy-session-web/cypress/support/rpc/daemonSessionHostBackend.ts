@@ -37,6 +37,7 @@ import {
   ConnectSessionResponseSchema,
   ResumeSessionResponseSchema,
   ResumeSessionEventSchema,
+  type EnsureProjectHomeSessionEvent,
   type ResumeSessionEvent,
   SessionEntrySchema,
   StartSessionResponseSchema,
@@ -196,6 +197,11 @@ export interface SessionServiceScenario
    * one result, so a spec that only cares about the outcome needs nothing more.
    */
   streamResumeSession?: (sessionId: string, mode: number) => AsyncIterable<ResumeSessionEvent>;
+  /**
+   * StreamEnsureProjectHomeSession (`#live-truth` 2/5): the events it streams for a project's main.
+   * Absent: the method is unimplemented, as a spec that does not reach main expects.
+   */
+  streamEnsureProjectHomeSession?: (projectId: string) => AsyncIterable<EnsureProjectHomeSessionEvent>;
   /** StartSession response. A function derives it per-request; a plain object is static. */
   startSession?:
     | Partial<StartSessionResponse>
@@ -426,6 +432,12 @@ export function aSessionServiceBackend(
             }),
           },
         });
+      },
+      streamEnsureProjectHomeSession: async function* (req): AsyncGenerator<EnsureProjectHomeSessionEvent> {
+        if (!scenario.streamEnsureProjectHomeSession) {
+          throw new ConnectError("StreamEnsureProjectHomeSession is not served here", Code.Unimplemented);
+        }
+        yield* scenario.streamEnsureProjectHomeSession(req.projectId);
       },
       startSession: async (req) => {
         const overrides =

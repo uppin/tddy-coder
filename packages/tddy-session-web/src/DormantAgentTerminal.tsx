@@ -12,6 +12,7 @@ import type { TerminalClient } from "./sessionRuntimeProps";
 import { AGENT_TERMINAL_ID } from "./useSessionTerminals";
 import { NO_RESUME_PROGRESS, resumeProgressAfter, type ResumeProgressListener } from "./resumeProgress";
 import { ResumeProgressList } from "./ResumeProgressList";
+import type { ReactivationState } from "./useSessionReactivation";
 
 /**
  * The Agent tab of a session whose agent is not running: what the agent terminal last printed,
@@ -32,6 +33,11 @@ export interface DormantAgentTerminalProps {
   /** Resume the session, reporting each streamed event to `onProgress` (`#live-truth` 2/5). A
    *  rejection is shown in the toast and the greyed view stays. */
   onResume: (onProgress?: ResumeProgressListener) => Promise<void>;
+  /** A reactivation started by selecting this session (`#live-truth` 5/5): when set, the toast shows
+   *  its message, progress and error, and its action is Retry. */
+  reactivation?: ReactivationState | null;
+  /** Start `reactivation` again after it failed. */
+  onRetryReactivation?: () => void;
 }
 
 /** A stopped session's whole recording stays scrollable, as the history view's does. */

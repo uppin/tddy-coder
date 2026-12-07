@@ -5,6 +5,7 @@
 **Type**: Feature
 **Complexity**: 4 — one package, but ordering semantics: one reactivation per selection, cancelled on reselection, and racing the listing refresh. It also touches the oversized `SessionsDrawerScreen.tsx`.
 **Base**: `feature/live-truth/drawer-liveness` (n4, #1183)
+**PR**: [#1184](https://github.com/uppin/tddy-coder/pull/1184)
 
 ## Initial Discovery
 
@@ -127,9 +128,27 @@ Cypress component tests with `mountWithRpc` + `anInMemoryRpcBackend`:
 | `a failed reconnect names the reason and offers Retry` | same |
 | `selecting a stopped session starts nothing and offers Resume` | same |
 | `selecting another session cancels a running reactivation` | same |
-| `clicking the project main entry shows the main before the ensure answers, with its progress` | `packages/tddy-session-web/cypress/component/SessionsDrawerProjectHomeAcceptance.cy.tsx` |
+| `shows main's pane before the ensure answers, with the ensure's progress in the toast` | same file (`SessionReactivateOnSelectAcceptance.cy.tsx`, its own `describe`) |
 
 ## Technical Debt & Production Readiness
+
+- **Acceptance-test review:** the operator waived it for nodes 3–5 (2026-12-08).
+- **Surface published in the contract:**
+  - `useSessionReactivation(selected, reactivate)` returns `{ reactivation, retry }`, with the `ReactivationState` and `Reactivate` types (an `AbortSignal` cancels).
+  - `DormantAgentTerminal` gains `reactivation` and `onRetryReactivation`.
+  - The in-memory backend's `streamEnsureProjectHomeSession` scenario is `Unimplemented` when absent.
+- **For green:** once the main entry streams its ensure, the existing home specs that stub only the unary `EnsureProjectHomeSession` (`ProjectHomeReplaceAcceptance`, `ProjectHomeSetupPaneAcceptance`, `SessionsDrawerProjectSettingsAcceptance`, `SessionsDrawerProjectHomeAcceptance`) need a streamed fixture. A `setup`/replace (with `start`) may stay unary, which is green's call to record.
+
+## Red state (contract commit)
+
+| Test | Fails with |
+|---|---|
+| was-live selection | the toast reads "This session is not running": nothing streams |
+| disconnected selection | no "Reconnecting", no re-attach-only call |
+| failed reconnect | no error and no Retry: nothing ran |
+| reselection cancels | the first session's stream was never opened, so it was never let go |
+| project main entry | the entry is not `aria-current` before the ensure answers |
+| stopped selection (guard) | passes: nothing streams, Resume offered |
 
 ## Decisions & Trade-offs
 
@@ -152,10 +171,10 @@ Cypress component tests with `mountWithRpc` + `anInMemoryRpcBackend`:
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` for items this change touches (Step 2b)
 - [x] Create/update PRD documentation
 - [x] Create changeset (this document)
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
-- [ ] USER REVIEW — acceptance tests
-- [ ] TDD Red — write failing unit/integration tests
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
+- [x] USER REVIEW — acceptance tests
+- [x] TDD Red — write failing unit/integration tests
 - [ ] TDD Green — implement with quality code
 - [ ] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete
