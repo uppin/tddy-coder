@@ -269,21 +269,25 @@ async fn a_served_project(suffix: &str) -> AServedProject {
     .unwrap();
     let config = DaemonConfig::load(&config_path).expect("config must parse");
 
-    // The daemon's own auth wiring — the OAuth service, the room-token mint, and the resolver both
-    // they and `RemoteGitService` verify tokens with. One resolver, as in production.
+    // The daemon's own surfaces, composed the way `runtime::build` composes them: the session
+    // identity (whose `auth.LiveKitTokenService` is the mint the git transport calls), GitHub
+    // sign-in over it, and one resolver both they and `RemoteGitService` verify tokens with.
+    let session = tddy_daemon_auth::build_session_identity(
+        &config,
+        Arc::new(tddy_daemon_auth::StandaloneKeyDirectory),
+        tddy_daemon_livekit::room_tokens::room_token_minter(config.livekit.as_ref()),
+    )
+    .expect("the session identity builds");
     let auth = tddy_daemon_auth::auth::build_auth_entries(&config, "127.0.0.1", 0)
         .expect("auth must build");
-    let user_resolver: UserResolver = auth
-        .user_resolver
-        .clone()
-        .expect("auth must produce a resolver");
-    let tokens = auth
-        .session_tokens
-        .clone()
-        .expect("a daemon with github configured signs session tokens");
+    let user_resolver: UserResolver = session.user_resolver.clone();
+    let tokens = session.tokens.clone();
+
+    let mut roster = session.entries;
+    roster.extend(auth.entries);
 
     let daemon_http_router = tddy_connectrpc::connect_router(tddy_rpc::RpcBridge::new(
-        tddy_rpc::MultiRpcService::new(auth.entries),
+        tddy_rpc::MultiRpcService::new(roster),
     ));
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
         .await

@@ -15546,6 +15546,7 @@ dependencies = [
  "tddy-daemon-auth",
  "tddy-daemon-extensions",
  "tddy-daemon-kernel",
+ "tddy-daemon-livekit",
  "tddy-fs",
  "tddy-github",
  "tddy-github-inbox",
