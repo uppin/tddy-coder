@@ -20,6 +20,10 @@ pub const APP_DEBUG_GET_LOG_LEVEL: &str = "AppDebugGetLogLevel";
 pub const APP_DEBUG_SET_LOG_LEVEL: &str = "AppDebugSetLogLevel";
 /// `#app-debug` n3.
 pub const APP_DEBUG_EVAL: &str = "AppDebugEval";
+/// `#app-debug` n4.
+pub const APP_DEBUG_READ_STATE: &str = "AppDebugReadState";
+/// `#app-debug` n4.
+pub const APP_DEBUG_QUERY_DOM: &str = "AppDebugQueryDom";
 
 /// Whether `name` is one of the app debug tools.
 pub fn is_app_debug_tool(name: &str) -> bool {
@@ -30,6 +34,8 @@ pub fn is_app_debug_tool(name: &str) -> bool {
             | APP_DEBUG_GET_LOG_LEVEL
             | APP_DEBUG_SET_LOG_LEVEL
             | APP_DEBUG_EVAL
+            | APP_DEBUG_READ_STATE
+            | APP_DEBUG_QUERY_DOM
     )
 }
 
@@ -48,6 +54,7 @@ pub fn app_debug_tool_defs() -> Vec<ToolDef> {
     .into_iter()
     .chain(log_tool_defs())
     .chain(eval_tool_defs())
+    .chain(inspect_tool_defs())
     .collect()
 }
 
@@ -125,6 +132,52 @@ fn eval_tool_defs() -> Vec<ToolDef> {
         })
         .to_string(),
     }]
+}
+
+/// `#app-debug` n4: registered app state and read-only CSS/DOM queries.
+fn inspect_tool_defs() -> Vec<ToolDef> {
+    let window_id = serde_json::json!({
+        "type": "string",
+        "description": "The window to ask, from AppDebugListWindows."
+    });
+    vec![
+        ToolDef {
+            name: APP_DEBUG_READ_STATE.to_string(),
+            description: "Read app state a dashboard window explicitly exposes. Without a name, \
+                          lists the registered readers; with one, returns its JSON (size-capped). \
+                          Token, vault and credential stores are never readable."
+                .to_string(),
+            input_schema_json: serde_json::json!({
+                "type": "object",
+                "properties": {
+                    "window_id": window_id,
+                    "name": { "type": "string" }
+                },
+                "required": ["window_id"]
+            })
+            .to_string(),
+        },
+        ToolDef {
+            name: APP_DEBUG_QUERY_DOM.to_string(),
+            description: "Run a read-only CSS selector query in a dashboard window: the match \
+                          count, and per element (up to the limit) its tag, id, classes, \
+                          attributes, a text excerpt, its box, whether it is visible, and the \
+                          computed-style properties you name. Nothing in the page changes."
+                .to_string(),
+            input_schema_json: serde_json::json!({
+                "type": "object",
+                "properties": {
+                    "window_id": window_id,
+                    "selector": { "type": "string" },
+                    "root": { "type": "string", "description": "Query inside the first match of this selector." },
+                    "limit": { "type": "integer", "minimum": 1, "maximum": 50 },
+                    "styles": { "type": "array", "items": { "type": "string" }, "maxItems": 20 }
+                },
+                "required": ["window_id", "selector"]
+            })
+            .to_string(),
+        },
+    ]
 }
 
 /// One app debug tool call as the daemon receives it.

@@ -3,7 +3,19 @@ import type { Client } from "@connectrpc/connect";
 import { ActivityService } from "tddy-client-web/gen/activity_pb";
 import { ExecToolService } from "tddy-client-web/gen/exec_tools_pb";
 import { joinQuotedPaths } from "tddy-terminal-web";
+import { registerDebugStateReader } from "tddy-react-commons/debug";
 import { SessionRuntimeRegistry, makeByteTap, type ByteDelta } from "./sessionRuntimeRegistry";
+
+/**
+ * A runtime registry with its non-secret slice registered as a debug state reader (`#app-debug`
+ * n4). Registering replaces any previous reader of the name — the reader registry's documented
+ * semantics — so a re-mounted screen re-points the reader at the live instance.
+ */
+function aRuntimeRegistry(): SessionRuntimeRegistry {
+  const registry = new SessionRuntimeRegistry();
+  registerDebugStateReader("sessions.runtime", () => registry.debugState());
+  return registry;
+}
 
 /**
  * The sessions drawer's per-session runtime registry, its reactive `runtimes` snapshot, and the
@@ -17,7 +29,7 @@ export function useSessionsDrawerRuntimeRegistry(connectedSessionId: string | nu
   // across renders — must be instantiated before any callback that touches it (buildSessionClient,
   // onSessionDisconnect).
   const runtimeRegistryRef = useRef<SessionRuntimeRegistry | null>(null);
-  runtimeRegistryRef.current ??= new SessionRuntimeRegistry();
+  runtimeRegistryRef.current ??= aRuntimeRegistry();
   const runtimeRegistry = runtimeRegistryRef.current;
   const runtimes = useSyncExternalStore(
     (listener) => runtimeRegistry.subscribe(listener),

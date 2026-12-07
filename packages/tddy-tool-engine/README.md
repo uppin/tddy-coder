@@ -78,7 +78,8 @@ routes them to `execute_project_home_git_tool`, which resolves the target throug
 dashboard window, a browser tab or the Tddy Desktop webview
 ([app debug tools](../../docs/ft/coder/app-debug-tools.md)). The engine owns the names and schemas
 only: `app_debug_tool_defs()` (`AppDebugListWindows`, `AppDebugReadLogs`, `AppDebugGetLogLevel` and
-`AppDebugSetLogLevel` — n2 added the three log tools — and `AppDebugEval`, n3),
+`AppDebugSetLogLevel` — n2 added the three log tools — `AppDebugEval`, n3, and `AppDebugReadState`
+and `AppDebugQueryDom`, n4),
 `is_app_debug_tool(name)`, `AppDebugCall` and `execute_app_debug_tool`.
 Whether a session is offered the tools, and whether a call is served at all, is the daemon's gate
 (`tddy-app-debug`), reached through the `AppDebugPort` trait: `offers(session_token, session_id)`

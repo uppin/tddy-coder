@@ -18,6 +18,7 @@
  * PRD: docs/ft/web/agent-activity-pane.md § Persisted, lazily-counted activity (§1 persistence).
  */
 
+import { registerDebugStateReader } from "tddy-react-commons/debug";
 import type { ChatMessage } from "./useAgentChat";
 
 /** One tool call's bodies, as `SessionService.GetAcpToolCallDetail` resolved them. Either side may
@@ -252,8 +253,40 @@ export class AgentActivityRegistry {
   private notify(): void {
     for (const listener of this.listeners) listener();
   }
+
+  /**
+   * The registry's non-secret slice, as the app debug state reader reads it (`#app-debug` n4):
+   * each session's counts and cursors. The message bodies are deliberately left out — conversation
+   * text is not a non-secret slice.
+   */
+  debugState(): ReadonlyArray<{
+    sessionId: string;
+    count: number;
+    countLoaded: boolean;
+    oldestSeq: number | null;
+    atOldest: boolean;
+    seenCount: number;
+    snapshotLoaded: boolean;
+    notRecorded: boolean;
+  }> {
+    return [...this.bySessionId].map(([sessionId, state]) => ({
+      sessionId,
+      count: state.count,
+      countLoaded: state.countLoaded,
+      oldestSeq: state.oldestSeq,
+      atOldest: state.atOldest,
+      seenCount: state.seenCount,
+      snapshotLoaded: state.snapshotLoaded,
+      notRecorded: state.notRecorded,
+    }));
+  }
 }
 
 /** App-lifetime singleton — the overlay and `useAcpReplay` share this one store so per-session
  *  activity survives a session switch. */
 export const agentActivityRegistry = new AgentActivityRegistry();
+
+// The singleton module is the store's owner, so it registers the store's non-secret slice as a
+// debug state reader (`#app-debug` n4). Registering replaces any previous reader of the name, which
+// is the reader registry's documented semantics.
+registerDebugStateReader("agent.activity", () => agentActivityRegistry.debugState());

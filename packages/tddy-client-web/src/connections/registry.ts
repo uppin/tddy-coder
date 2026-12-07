@@ -201,6 +201,15 @@ export class ConnectionProviderRegistry {
   revision(): number {
     return this.currentRevision;
   }
+
+  /**
+   * The registry's non-secret slice, as the app debug state reader reads it (`#app-debug` n4):
+   * which wires are registered, in precedence order, and how often that changed. The providers
+   * themselves are left out — transports and clients are not a non-secret slice.
+   */
+  debugState(): { providers: readonly string[]; revision: number } {
+    return { providers: this.providerIds(), revision: this.revision() };
+  }
 }
 
 function sameMembers(a: readonly HostConnection[], b: readonly HostConnection[]): boolean {

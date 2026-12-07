@@ -9,9 +9,21 @@
 
 import { createContext, useContext, useRef, type ReactNode } from "react";
 import { ConnectionProviderRegistry } from "tddy-client-web";
+import { registerDebugStateReader } from "tddy-react-commons/debug";
 import { AppClientsPorts } from "../appClientsPorts";
 
 const ConnectionProviderContext = createContext<ConnectionProviderRegistry | null>(null);
+
+/**
+ * A connection-provider registry with its non-secret slice registered as a debug state reader
+ * (`#app-debug` n4). Registering replaces any previous reader of the name — the reader registry's
+ * documented semantics.
+ */
+function aConnectionRegistry(): ConnectionProviderRegistry {
+  const registry = new ConnectionProviderRegistry();
+  registerDebugStateReader("connections.providers", () => registry.debugState());
+  return registry;
+}
 
 /**
  * Whether a host has been announced yet — `null` when nothing in scope restricts it.
@@ -52,7 +64,7 @@ export interface ConnectionProvidersProps {
 /** Provide a connection-provider registry to the component subtree. Mount once near the app root. */
 export function ConnectionProviders({ registry, children }: ConnectionProvidersProps) {
   const ownRef = useRef<ConnectionProviderRegistry | null>(null);
-  ownRef.current ??= new ConnectionProviderRegistry();
+  ownRef.current ??= aConnectionRegistry();
   const value = registry ?? ownRef.current;
   return (
     <ConnectionProviderContext.Provider value={value}>
@@ -79,6 +91,6 @@ export function useConnectionProviders(): ConnectionProviderRegistry {
   // Only when there is nothing in scope, so a component under a provider does not carry a second,
   // unreachable registry around for its lifetime.
   if (inScope) return inScope;
-  ownRef.current ??= new ConnectionProviderRegistry();
+  ownRef.current ??= aConnectionRegistry();
   return ownRef.current;
 }

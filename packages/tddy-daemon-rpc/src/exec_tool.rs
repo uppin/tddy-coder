@@ -3,6 +3,7 @@
 mod agent_token_renewal;
 mod app_debug;
 mod app_debug_eval;
+mod app_debug_inspect;
 pub mod automation_runner;
 mod base_freshness;
 pub mod home_terminal_leases;

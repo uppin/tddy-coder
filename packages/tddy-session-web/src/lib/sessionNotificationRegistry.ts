@@ -18,6 +18,7 @@
  */
 
 import type { SessionNotificationState } from "./sessionIndicator";
+import { registerDebugStateReader } from "tddy-react-commons/debug";
 
 export type { SessionNotificationState };
 
@@ -99,8 +100,31 @@ export class SessionNotificationRegistry {
   private notify(): void {
     for (const listener of this.listeners) listener();
   }
+
+  /**
+   * The registry's non-secret slice, as the app debug state reader reads it (`#app-debug` n4):
+   * each session's three moments. Nothing else the store holds — it holds moments only anyway.
+   */
+  debugState(): ReadonlyArray<{
+    sessionId: string;
+    lastActivityAtMs: number;
+    attentionAtMs: number;
+    seenAtMs: number;
+  }> {
+    return [...this.bySessionId].map(([sessionId, state]) => ({
+      sessionId,
+      lastActivityAtMs: state.lastActivityAtMs,
+      attentionAtMs: state.attentionAtMs,
+      seenAtMs: state.seenAtMs,
+    }));
+  }
 }
 
 /** App-lifetime singleton — the notification stream writes to it and every drawer row reads from
  *  it, so one subscription serves the whole drawer (NFR1). */
 export const sessionNotificationRegistry = new SessionNotificationRegistry();
+
+// The singleton module is the store's owner, so it registers the store's non-secret slice as a
+// debug state reader (`#app-debug` n4). Registering replaces any previous reader of the name, which
+// is the reader registry's documented semantics.
+registerDebugStateReader("notifications.registry", () => sessionNotificationRegistry.debugState());
