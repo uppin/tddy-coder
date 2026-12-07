@@ -133,6 +133,18 @@ impl RequestPump {
     /// is full, the session is over its rate, or the window is not open; refuses with the
     /// `timed_out` reason (audited) when the deadline passes; `not_found` for an unknown window.
     pub async fn send(&self, outgoing: Outgoing) -> Result<WindowAnswer, Refusal> {
+        self.send_with_deadline(outgoing, self.limits.deadline)
+            .await
+    }
+
+    /// [`RequestPump::send`] under `deadline` instead of [`PumpLimits::deadline`]
+    /// (`#app-debug` n3: an eval's approval waits 60 s, its run 10 s). Every other rule — the
+    /// queue, the rate, the single-use answer, the auditing — is the pump's own, unchanged.
+    pub async fn send_with_deadline(
+        &self,
+        outgoing: Outgoing,
+        deadline: Duration,
+    ) -> Result<WindowAnswer, Refusal> {
         let Outgoing {
             audit_id,
             session_id,
@@ -161,7 +173,7 @@ impl RequestPump {
             );
             return Err(refusal);
         }
-        match tokio::time::timeout(self.limits.deadline, answer).await {
+        match tokio::time::timeout(deadline, answer).await {
             Ok(Ok(answer)) => Ok(answer),
             // The oneshot's sender is gone: the window closed and its pending requests failed.
             Ok(Err(_closed)) => {
@@ -183,9 +195,8 @@ impl RequestPump {
                 let refusal = Refusal::new(
                     RefusalCode::Unavailable,
                     format!(
-                        "window {window_id} did not answer request {request_id} within {:?} — \
-                         timed out",
-                        self.limits.deadline
+                        "window {window_id} did not answer request {request_id} within {deadline:?} \
+                         — timed out"
                     ),
                 );
                 self.audit_outcome(
@@ -313,18 +324,6 @@ impl RequestPump {
                 entry.pending.remove(at);
             }
         }
-    }
-
-    /// [`RequestPump::send`] with its own deadline instead of [`PumpLimits::deadline`]
-    /// (`#app-debug` n3: an eval's approval waits 60 s, its run 10 s).
-    pub async fn send_with_deadline(
-        &self,
-        outgoing: Outgoing,
-        deadline: Duration,
-    ) -> Result<WindowAnswer, Refusal> {
-        let _ = (outgoing, deadline);
-        // TODO(eval-browser): implement
-        unimplemented!("TODO(eval-browser): implement RequestPump::send_with_deadline")
     }
 
     /// Deliver a page's answer. Refuses (`permission_denied`) an answer from another window than the

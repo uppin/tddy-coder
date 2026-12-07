@@ -118,6 +118,7 @@ impl ADaemon {
                 project_id: TDDY_CODER_PROJECT.to_string(),
                 os_user: OPERATOR_OS_USER.to_string(),
                 orchestrator: false,
+                name: TDDY_CODER_SESSION.to_string(),
             },
         );
         let tools = Arc::new(AppDebug::new(AppDebugParts {

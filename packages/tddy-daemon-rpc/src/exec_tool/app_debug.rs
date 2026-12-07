@@ -15,7 +15,7 @@
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use tddy_app_debug::{Admitted, AppDebug, AuditOutcome, Outgoing, WindowInfo};
+use tddy_app_debug::{run_eval, Admitted, AppDebug, AuditOutcome, EvalCall, Outgoing, WindowInfo};
 use tddy_daemon_kernel::daemon_identity::{
     local_base_instance_id_for_config, local_instance_id_for_config,
 };
@@ -26,8 +26,8 @@ use tddy_service::proto::app_debug::{
 };
 use tddy_service::proto::exec_tools::{ExecuteToolRequest, ExecuteToolResponse};
 use tddy_tool_engine::app_debug_tools::{
-    execute_app_debug_tool, is_app_debug_tool, AppDebugCall, AppDebugPort, APP_DEBUG_GET_LOG_LEVEL,
-    APP_DEBUG_LIST_WINDOWS, APP_DEBUG_READ_LOGS, APP_DEBUG_SET_LOG_LEVEL,
+    execute_app_debug_tool, is_app_debug_tool, AppDebugCall, AppDebugPort, APP_DEBUG_EVAL,
+    APP_DEBUG_GET_LOG_LEVEL, APP_DEBUG_LIST_WINDOWS, APP_DEBUG_READ_LOGS, APP_DEBUG_SET_LOG_LEVEL,
 };
 
 use super::ExecToolRpcHandler;
@@ -43,16 +43,22 @@ impl ExecToolRpcHandler {
     ) -> Result<ExecuteToolResponse, Status> {
         let tools = self.attached_app_debug(&req.tool_name)?;
         let mut gate_call = self.app_debug_tool_call(req);
-        if is_a_log_tool(&req.tool_name) {
-            // The call names the window it asks, so the gate can weigh condition 6 — the window
-            // belongs to the session's OS user — before anything is dispatched.
-            let args: serde_json::Value = serde_json::from_str(&req.args_json).map_err(|e| {
-                Status::invalid_argument(format!(
-                    "tool {} needs a JSON object naming the window it asks: {e}",
-                    req.tool_name
-                ))
-            })?;
-            gate_call.window_id = Some(the_window_id(&req.tool_name, &args)?);
+        // The call names the window it asks, so the gate can weigh condition 6 — the window
+        // belongs to the session's OS user — before anything is dispatched.
+        let args = if names_a_window(&req.tool_name) {
+            Some(
+                serde_json::from_str::<serde_json::Value>(&req.args_json).map_err(|e| {
+                    Status::invalid_argument(format!(
+                        "tool {} needs a JSON object naming the window it asks: {e}",
+                        req.tool_name
+                    ))
+                })?,
+            )
+        } else {
+            None
+        };
+        if let Some(args) = &args {
+            gate_call.window_id = Some(the_window_id(&req.tool_name, args)?);
         }
         let admitted = tools
             .gate()
@@ -78,6 +84,33 @@ impl ExecToolRpcHandler {
                 }
                 return Err(Status::invalid_argument(reason));
             }
+        }
+        if req.tool_name == APP_DEBUG_EVAL {
+            // The eval is served on the handler, not through the port: its approval phase refuses
+            // with a class — `permission_denied` for a denial, `unavailable` for an unanswered
+            // prompt — and the exec-tool surface returns that class as the RPC's own status, the
+            // way the gate's refusals above already do.
+            let args = args.expect("the eval names a window, so its arguments were parsed");
+            let script = a_script_reason(&args).map_err(|reason| {
+                if let Err(e) = tools
+                    .gate()
+                    .finish(&admitted, AuditOutcome::Refused, &reason)
+                {
+                    log::error!(
+                        "the app debug audit trail could not record the refusal ({}); the refusal \
+                         returned to the caller is: {reason}",
+                        e.reason
+                    );
+                }
+                Status::invalid_argument(reason)
+            })?;
+            return run_the_eval(
+                &tools,
+                &admitted,
+                gate_call.window_id.expect("the eval names a window"),
+                script,
+            )
+            .await;
         }
         let port = ServedAppDebug { tools, admitted };
         let outcome = execute_app_debug_tool(&port, &the_app_debug_call(req)).await;
@@ -249,6 +282,24 @@ impl ServedAppDebug {
                     .map_err(|refusal| refusal.reason)?;
                 Err(reason)
             }
+            // A log question answered with an eval's answer is not this call's answer: the page
+            // answered the wrong request, so the call is refused, audited, rather than misread.
+            Ok(answer @ (Answer::EvalApproval(_) | Answer::EvalResult(_))) => {
+                let reason = format!(
+                    "tool {} was answered with {}, not the log answer it asked for",
+                    call.tool_name,
+                    match &answer {
+                        Answer::EvalApproval(_) => "an approval decision",
+                        Answer::EvalResult(_) => "an eval result",
+                        _ => unreachable!("the arm matched only the two eval answers"),
+                    }
+                );
+                self.tools
+                    .gate()
+                    .finish(&self.admitted, AuditOutcome::Refused, &reason)
+                    .map_err(|refusal| refusal.reason)?;
+                Err(reason)
+            }
             // The pump wrote this refusal's record itself; a second one would audit it twice.
             Err(refusal) => Err(refusal.reason),
         }
@@ -342,6 +393,61 @@ fn is_a_log_tool(tool_name: &str) -> bool {
         tool_name,
         APP_DEBUG_READ_LOGS | APP_DEBUG_GET_LOG_LEVEL | APP_DEBUG_SET_LOG_LEVEL
     )
+}
+
+/// Whether `tool_name` addresses one window: the three log tools and `AppDebugEval` do;
+/// `AppDebugListWindows` names none.
+fn names_a_window(tool_name: &str) -> bool {
+    is_a_log_tool(tool_name) || tool_name == APP_DEBUG_EVAL
+}
+
+/// The script an eval carries: a string argument, whatever its length — the length cap is the
+/// eval's own refusal (`run_eval`), not a malformed call.
+fn a_script_reason(args: &serde_json::Value) -> Result<String, String> {
+    args.get("script")
+        .and_then(serde_json::Value::as_str)
+        .map(str::to_string)
+        .ok_or_else(|| {
+            format!("tool {APP_DEBUG_EVAL} needs script (a string) to evaluate in the window")
+        })
+}
+
+/// Serve an admitted `AppDebugEval`: ask the operator in the window (`run_eval`), then answer the
+/// tool with the settled value — or the refusal as the RPC's own status, with the class the
+/// refusal carries. A script that settled to an error is the tool's error, not a refusal.
+async fn run_the_eval(
+    tools: &AppDebug,
+    admitted: &Admitted,
+    window_id: String,
+    script: String,
+) -> Result<ExecuteToolResponse, Status> {
+    let session_name = tools
+        .sessions()
+        .session(&admitted.caller.os_user, &admitted.grant.session_id)
+        .map(|facts| facts.name)
+        .unwrap_or_else(|| admitted.grant.session_id.clone());
+    let call = EvalCall {
+        window_id,
+        script,
+        session_name,
+    };
+    match run_eval(tools, admitted, call).await {
+        Ok(Ok(result_json)) => Ok(ExecuteToolResponse {
+            result_json,
+            is_error: false,
+            error_message: String::new(),
+            job_id: String::new(),
+            job_running: false,
+        }),
+        Ok(Err(message)) => Ok(ExecuteToolResponse {
+            result_json: String::new(),
+            is_error: true,
+            error_message: message,
+            job_id: String::new(),
+            job_running: false,
+        }),
+        Err(refusal) => Err(Status::from(refusal)),
+    }
 }
 
 /// The reason a `SetLogLevel` call must be refused before it reaches a window, or `Ok` when it

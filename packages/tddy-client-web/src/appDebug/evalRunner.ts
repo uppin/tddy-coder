@@ -45,8 +45,83 @@ export interface EvalRunner {
   runApprovedScript(runRequestId: string): Promise<EvalOutcome>;
 }
 
+/** The error's message, as the page reports it: an Error by its type and message, anything else as stringified. */
+function messageOf(error: unknown): string {
+  return error instanceof Error ? `${error.name}: ${error.message}` : String(error);
+}
+
 export function createEvalRunner(options: EvalRunnerOptions): EvalRunner {
-  void options;
-  // TODO(eval-browser): implement
-  throw new Error("TODO(eval-browser): implement createEvalRunner");
+  const { ask, isTopLevel } = options;
+
+  /** The prompt an approval approved, by its request id — the only scripts that may run. */
+  const approvedPrompts = new Map<string, EvalPrompt>();
+  /** A run that arrived, by its request id: the approval it names, and whether it already ran. */
+  const runs = new Map<string, { approvalRequestId: string; used: boolean }>();
+  /** The approval waiting for the operator, if any — one per window. */
+  let waitingApproval: symbol | null = null;
+
+  async function approve(approvalRequestId: string, prompt: EvalPrompt): Promise<boolean> {
+    if (!isTopLevel()) return false;
+    if (waitingApproval !== null) return false;
+    waitingApproval = Symbol("approval");
+    try {
+      const approved = await ask(prompt);
+      if (approved) approvedPrompts.set(approvalRequestId, prompt);
+      return approved;
+    } finally {
+      waitingApproval = null;
+    }
+  }
+
+  function expectRun(runRequestId: string, approvalRequestId: string): void {
+    runs.set(runRequestId, { approvalRequestId, used: false });
+  }
+
+  /** Run `makeFn` as `runRequestId` if that run is approved and still pending, exactly once. */
+  async function runOnce(
+    runRequestId: string,
+    makeFn: (prompt: EvalPrompt) => () => unknown,
+  ): Promise<EvalOutcome> {
+    const run = runs.get(runRequestId);
+    const prompt = run && approvedPrompts.get(run.approvalRequestId);
+    if (!run || run.used || !prompt) {
+      return {
+        kind: "error",
+        message: `run ${runRequestId} is not an approved, pending eval run`,
+      };
+    }
+    run.used = true;
+    let value: unknown;
+    try {
+      value = makeFn(prompt)();
+    } catch (error) {
+      return { kind: "error", message: messageOf(error) };
+    }
+    let settled: unknown;
+    try {
+      settled = await value;
+    } catch (error) {
+      return { kind: "error", message: messageOf(error) };
+    }
+    const json = JSON.stringify(settled) ?? "null";
+    if (json.length > EVAL_RESULT_CAP) {
+      return {
+        kind: "error",
+        message: `the result is ${json.length} characters of JSON, over the ${EVAL_RESULT_CAP} cap`,
+      };
+    }
+    return { kind: "value", json };
+  }
+
+  return {
+    approve,
+    expectRun,
+    runApproved: (runRequestId, fn) => runOnce(runRequestId, () => fn),
+    async runApprovedScript(runRequestId) {
+      return runOnce(runRequestId, (prompt) => {
+        const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
+        return () => new AsyncFunction(prompt.script)();
+      });
+    },
+  };
 }

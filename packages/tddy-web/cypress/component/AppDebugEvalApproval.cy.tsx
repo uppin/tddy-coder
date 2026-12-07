@@ -8,7 +8,7 @@ import React from "react";
 import {
   AppDebugEvalApproval,
   APP_DEBUG_EVAL_APPROVAL_TEST_IDS as IDS,
-} from "../../src/components/appDebug/AppDebugEvalApproval";
+} from "tddy-client-web/appDebug";
 
 const A_PROMPT = {
   script: "return localStorage.getItem('tddy_refresh_token');",
