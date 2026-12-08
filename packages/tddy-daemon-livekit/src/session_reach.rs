@@ -22,10 +22,14 @@ use tddy_service::proto::session_room::{
     OpenSessionRoomRequest, OpenSessionRoomResponse, SessionRoomService, SessionRoomServiceServer,
 };
 
-use crate::session_room::{
-    session_room_name, DaemonRoomHosting, RoomOpenFailure, SessionRoomRegistry,
-    SessionTerminalBridge,
-};
+// One `use` per path: the engine's move_item re-pointing cannot rewrite a name inside a `use`
+// group, and the registry items move to `session_room::registry` in the #bounds sweep (its own
+// refusal prescribes this split).
+use crate::session_room::registry::DaemonRoomHosting;
+use crate::session_room::registry::RoomOpenFailure;
+use crate::session_room::registry::SessionRoomRegistry;
+use crate::session_room::registry::SessionTerminalBridge;
+use crate::session_room::session_room_name;
 
 /// LiveKit's id on the integration status board.
 pub const LIVEKIT_INTEGRATION_ID: &str = "livekit";

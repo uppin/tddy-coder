@@ -25,13 +25,13 @@ use tddy_credential_sync::{
 };
 use tddy_daemon_kernel::peer_forwarding::CommonRoom;
 
-use crate::livekit_peer_discovery::CommonRoomPeerRegistry;
+use crate::livekit_peer_discovery::peer_registry::CommonRoomPeerRegistry;
 
 /// The participant **attribute** (`LocalParticipant::set_attributes` /
 /// `RemoteParticipant::attributes`) this daemon's advertisement rides under.
 ///
 /// Attributes, not `metadata` — LiveKit gives a participant both, and `metadata` is already
-/// `livekit_peer_discovery`'s single-writer channel for [`crate::livekit_peer_discovery::DaemonAdvertisement`],
+/// `livekit_peer_discovery`'s single-writer channel for [`crate::livekit_peer_discovery::advertisement::DaemonAdvertisement`],
 /// republished on its own eventual-consistency loop. Riding that same string would make this
 /// adapter a second writer racing the first; attributes are untouched by anything else in this
 /// crate, so this is additive in the way the module's own docs ask for, not a second place the one

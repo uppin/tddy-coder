@@ -9,7 +9,7 @@ use tddy_rpc::Status;
 use crate::livekit_rooms_stream::RoomRoster;
 use crate::room_outbox::OutboxPublisher;
 use crate::session_admission_service::SessionAdmissionRegistry;
-use crate::session_room::SessionRoomRegistry;
+use crate::session_room::registry::SessionRoomRegistry;
 use tddy_livekit::BroadcastPublisher;
 
 #[async_trait::async_trait]

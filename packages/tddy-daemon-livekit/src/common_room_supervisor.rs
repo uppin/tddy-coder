@@ -17,16 +17,23 @@
 //! is exercised without a LiveKit server — and so `tddy-daemon`'s `runtime` stays assembly: it builds the
 //! supervisor and hands the task to its host, which starts it with the rest.
 
-use std::sync::atomic::{AtomicBool, Ordering};
+mod rejoin;
+mod running;
+
+use std::sync::atomic::AtomicBool;
+#[cfg(test)]
+use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use std::time::Duration;
 
 use async_trait::async_trait;
 use tokio::sync::watch;
+#[cfg(test)]
 use tokio::task::JoinHandle;
 
+use crate::common_room_supervisor::rejoin::serve_rpc_participant_until_shutdown;
+use crate::common_room_supervisor::running::RunningCommonRoom;
 use tddy_daemon_kernel::config::{DaemonConfig, LiveKitConfig};
-use tddy_metrics::{JoinResult, LiveKitRoomKind};
 
 /// Applies a new LiveKit configuration to the running common-room connection.
 ///
@@ -240,11 +247,11 @@ impl CommonRoomSupervisorTask {
 /// that replaced them would leave every forwarding path pointing at a room nobody is in.
 #[derive(Clone)]
 pub struct PeerDiscoveryHandles {
-    pub registry: Arc<crate::livekit_peer_discovery::CommonRoomPeerRegistry>,
+    pub registry: Arc<crate::livekit_peer_discovery::peer_registry::CommonRoomPeerRegistry>,
     pub room_slot: Arc<tokio::sync::RwLock<Option<Arc<livekit::Room>>>>,
     /// What this daemon advertises as its signing identity, so peers can verify the session tokens
     /// it mints. Built by whoever owns the keypair and handed in, never derived here.
-    pub signing_key: crate::livekit_peer_discovery::AdvertisedSigningKey,
+    pub signing_key: crate::livekit_peer_discovery::advertisement::AdvertisedSigningKey,
     /// LiveKit's entry on the integration status board, which the discovery loop reports on — the
     /// same entry the session-room plugin reports on, so the board has one LiveKit answer.
     pub status: tddy_daemon_extensions::IntegrationReporter,
@@ -319,7 +326,7 @@ impl CommonRoomConnector for DaemonCommonRoomConnector {
 
         let discovery = match &self.peer_discovery {
             Some(handles) => Some(
-                crate::livekit_peer_discovery::spawn_common_room_discovery_loop(
+                crate::livekit_peer_discovery::discovery_loop::spawn_common_room_discovery_loop(
                     config.clone(),
                     handles.registry.clone(),
                     handles.room_slot.clone(),
@@ -377,252 +384,14 @@ impl CommonRoomConnector for DaemonCommonRoomConnector {
     }
 }
 
-/// The first wait before rejoining a common room the RPC participant lost, and the wait after a
-/// connection that did join and then ended: one second is long enough not to hammer a server that
-/// just dropped this daemon, and short next to how long a remote client tolerates a silent host.
-const REJOIN_BACKOFF_INITIAL: Duration = Duration::from_secs(1);
-
-/// The longest wait between two attempts to rejoin. Join failures double the wait up to this, so a
-/// server that is down for hours costs one attempt every half minute rather than a tight loop, and
-/// a server that comes back is rejoined within half a minute.
-const REJOIN_BACKOFF_MAX: Duration = Duration::from_secs(30);
-
-/// How often a backoff wait looks at the shutdown flag — the same cadence the serve loop checks it
-/// at, so a departing participant leaves well inside [`PARTICIPANT_LEAVE_GRACE`] whichever of the
-/// two it is in.
-const SHUTDOWN_POLL_INTERVAL: Duration = Duration::from_millis(100);
-
-/// The wait before the next attempt to rejoin, growing while joins keep failing.
-#[derive(Debug)]
-struct RejoinBackoff {
-    next: Duration,
-}
-
-impl RejoinBackoff {
-    fn new() -> Self {
-        Self {
-            next: REJOIN_BACKOFF_INITIAL,
-        }
-    }
-
-    /// The wait after a failed join: the current one, doubling the next up to
-    /// [`REJOIN_BACKOFF_MAX`].
-    fn after_a_failed_join(&mut self) -> Duration {
-        let wait = self.next;
-        self.next = (self.next * 2).min(REJOIN_BACKOFF_MAX);
-        wait
-    }
-
-    /// The wait after a connection that joined and then ended: the server was reachable, so the
-    /// growth a run of failed joins built up no longer describes it.
-    fn after_a_lost_connection(&mut self) -> Duration {
-        self.next = REJOIN_BACKOFF_INITIAL;
-        self.after_a_failed_join()
-    }
-}
-
-/// Sleep for `wait`, or less if `shutdown` is set first. Returns whether shutdown was requested.
-async fn wait_unless_shutdown(wait: Duration, shutdown: &AtomicBool) -> bool {
-    let deadline = tokio::time::Instant::now() + wait;
-    loop {
-        if shutdown.load(Ordering::Relaxed) {
-            return true;
-        }
-        let now = tokio::time::Instant::now();
-        if now >= deadline {
-            return false;
-        }
-        tokio::time::sleep((deadline - now).min(SHUTDOWN_POLL_INTERVAL)).await;
-    }
-}
-
-/// Serve the RPC roster in `room` as this daemon's RPC participant until `shutdown` is set,
-/// rejoining whenever the connection ends or a join fails.
-///
-/// A LiveKit connection ends on its own more often than the daemon asks it to: the SDK gives up
-/// reconnecting after a long enough network outage, and the server removes participants. Nothing
-/// below this rejoins — [`tddy_livekit::JoinedParticipant::serve`] returns when its connection ends
-/// and leaves saying so to its caller — while the discovery loop *does* reconnect for ever, so
-/// without this loop the daemon would stay advertised in the room with nobody there to answer the
-/// RPCs its advertisement invites.
-///
-/// The loop lives here rather than in `tddy-livekit` so the supervisor's down-then-up rule holds
-/// unchanged: this task is the one participant claiming `daemon-{instance}`, it runs one connection
-/// at a time, and [`RunningCommonRoom::disconnect`] stopping it stops every rejoin with it. The
-/// identity is fixed by `token_generator`, which mints a fresh token for every attempt.
-// The two counting handles are arguments like the rest; the crate's own `LiveKitParticipant::join`
-// carries the same allowance.
-#[allow(clippy::too_many_arguments)]
-async fn serve_rpc_participant_until_shutdown(
-    url: String,
-    room: String,
-    token_generator: tddy_livekit::TokenGenerator,
-    entries: Vec<tddy_rpc::ServiceEntry>,
-    shutdown: Arc<AtomicBool>,
-    ice_gathering: tddy_daemon_kernel::config::IceGathering,
-    metrics: Option<Arc<tddy_metrics::DaemonMetrics>>,
-    open_rooms: Option<Arc<crate::connection_counters::OpenRooms>>,
-) {
-    let mut backoff = RejoinBackoff::new();
-    loop {
-        // A roster per connection: joining consumes the service it serves, and every one is a list
-        // of the same `Arc`ed implementations. Instrumented when the runtime built a registry, so
-        // the calls this room serves are counted under the `livekit` listener.
-        let multi = tddy_rpc::MultiRpcService::new(cloned_entries(&entries));
-        let roster: Arc<dyn tddy_rpc::RpcService> = match &metrics {
-            Some(metrics) => Arc::new(tddy_rpc::InstrumentedRpcService::new(
-                multi,
-                Arc::clone(metrics),
-                tddy_metrics::listeners::LIVEKIT_ROSTER,
-            )),
-            None => Arc::new(multi),
-        };
-        let joined = tddy_livekit::LiveKitParticipant::join(
-            &url,
-            &token_generator,
-            roster,
-            tddy_livekit::tddy_room_options(crate::ice_gathering_policy(ice_gathering)),
-            None,
-            None,
-            None,
-        )
-        .await;
-        let wait = match joined {
-            Ok(joined) => {
-                if let Some(metrics) = &metrics {
-                    metrics.livekit_join(LiveKitRoomKind::Common, JoinResult::Joined);
-                }
-                // This connection is the daemon's presence in the common room; the guard's drop
-                // (connection ended, or shutdown) takes the room back out of the count.
-                let _open_room = open_rooms.as_ref().map(|rooms| rooms.opened());
-                joined.serve(shutdown.clone()).await;
-                if shutdown.load(Ordering::Relaxed) {
-                    return;
-                }
-                let wait = backoff.after_a_lost_connection();
-                log::warn!(
-                    target: "tddy_daemon::common_room",
-                    "the RPC participant lost common room {room} at {url} — rejoining in {wait:?}"
-                );
-                wait
-            }
-            Err(e) => {
-                if let Some(metrics) = &metrics {
-                    metrics.livekit_join(LiveKitRoomKind::Common, JoinResult::Failed);
-                }
-                if shutdown.load(Ordering::Relaxed) {
-                    return;
-                }
-                let wait = backoff.after_a_failed_join();
-                log::warn!(
-                    target: "tddy_daemon::common_room",
-                    "the RPC participant could not join common room {room} at {url}: {e:#} — \
-                     retrying in {wait:?}"
-                );
-                wait
-            }
-        };
-        if wait_unless_shutdown(wait, &shutdown).await {
-            return;
-        }
-        log::info!(
-            target: "tddy_daemon::common_room",
-            "the RPC participant is rejoining common room {room} at {url}"
-        );
-    }
-}
-
-/// This daemon's live presence in a common room: the RPC participant, the discovery loop, and the
-/// handles they fill.
-struct RunningCommonRoom {
-    /// `Option`s so `disconnect` can take them while `Drop` still owns the struct.
-    participant: Option<JoinHandle<()>>,
-    participant_shutdown: Arc<AtomicBool>,
-    discovery: Option<JoinHandle<()>>,
-    peer_discovery: Option<PeerDiscoveryHandles>,
-}
-
-/// A running common room that is dropped without `disconnect` — Desktop quitting, the supervisor
-/// task aborted — stops its discovery and participant tasks instead of leaving them detached.
-impl Drop for RunningCommonRoom {
-    fn drop(&mut self) {
-        self.participant_shutdown.store(true, Ordering::Relaxed);
-        // Discovery reconnects for ever by design, so it is stopped before its room is closed —
-        // otherwise it would simply rejoin the room this daemon is leaving.
-        if let Some(discovery) = self.discovery.take() {
-            discovery.abort();
-        }
-        if let Some(participant) = self.participant.take() {
-            participant.abort();
-        }
-        let Some(handles) = self.peer_discovery.take() else {
-            return;
-        };
-        // `Drop` cannot await the room slot, so a contended lock leaves the room to its owner;
-        // the close itself runs on the current runtime when there is one.
-        let Ok(mut room_slot) = handles.room_slot.try_write() else {
-            return;
-        };
-        let Some(room) = room_slot.take() else {
-            return;
-        };
-        drop(room_slot);
-        if let Ok(runtime) = tokio::runtime::Handle::try_current() {
-            runtime.spawn(async move {
-                if let Err(e) = room.close().await {
-                    log::warn!(
-                        target: "tddy_daemon::common_room",
-                        "closing the discovery participant's room: {e}"
-                    );
-                }
-            });
-        }
-    }
-}
-
-#[async_trait]
-impl ConnectedCommonRoom for RunningCommonRoom {
-    async fn disconnect(mut self: Box<Self>) {
-        // Discovery reconnects for ever by design, so it is stopped before its room is closed —
-        // otherwise it would simply rejoin the room this daemon is leaving.
-        if let Some(discovery) = self.discovery.take() {
-            discovery.abort();
-        }
-        if let Some(handles) = self.peer_discovery.take() {
-            let room = handles.room_slot.write().await.take();
-            if let Some(room) = room {
-                if let Err(e) = room.close().await {
-                    log::warn!(
-                        target: "tddy_daemon::common_room",
-                        "closing the discovery participant's room: {e}"
-                    );
-                }
-            }
-            // The peers in the room being left are not the peers in the room being joined.
-            handles.registry.clear();
-        }
-
-        self.participant_shutdown.store(true, Ordering::Relaxed);
-        let Some(mut participant) = self.participant.take() else {
-            return;
-        };
-        if tokio::time::timeout(PARTICIPANT_LEAVE_GRACE, &mut participant)
-            .await
-            .is_err()
-        {
-            log::warn!(
-                target: "tddy_daemon::common_room",
-                "the RPC participant did not leave its room within {PARTICIPANT_LEAVE_GRACE:?} — dropping it"
-            );
-            participant.abort();
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
 
+    use crate::common_room_supervisor::rejoin::wait_unless_shutdown;
+    use crate::common_room_supervisor::rejoin::RejoinBackoff;
+    use crate::common_room_supervisor::rejoin::REJOIN_BACKOFF_INITIAL;
+    use crate::common_room_supervisor::rejoin::REJOIN_BACKOFF_MAX;
     use rstest::rstest;
     use tokio::sync::mpsc;
     use tokio::time::timeout;
@@ -1151,7 +920,7 @@ mod tests {
 
 #[cfg(test)]
 mod running_room_drop_tests {
-    use super::RunningCommonRoom;
+    use crate::common_room_supervisor::running::RunningCommonRoom;
     use std::sync::atomic::{AtomicBool, Ordering};
     use std::sync::Arc;
     use std::time::Duration;
