@@ -496,6 +496,15 @@ async fn holds(daemon: &ADaemonWithATarget, session_id: &str) -> bool {
         .contains(session_id)
 }
 
+/// Whether a watcher holds `session_id` while it cannot ask its location (`#live-truth` 3/5).
+async fn holds_unreachable(daemon: &ADaemonWithATarget, session_id: &str) -> bool {
+    daemon
+        .manager
+        .unreachable_agent_sessions()
+        .await
+        .contains(&session_id.to_string())
+}
+
 #[tokio::test]
 #[serial_test::serial]
 async fn a_close_releases_a_session_a_watcher_holds_while_its_target_tmux_cannot_be_asked() {
@@ -515,13 +524,21 @@ async fn a_close_releases_a_session_a_watcher_holds_while_its_target_tmux_cannot
         .pid;
     // SAFETY: a plain kill(2) of the local client this test's daemon spawned.
     unsafe { libc::kill(pid as i32, libc::SIGKILL) };
-    eventually_awaiting("a watcher to hold the dropped session", OBSERVE, || async {
-        if daemon.manager.get(&session_id).await.is_none() && holds(&daemon, &session_id).await {
-            Ok(())
-        } else {
-            Err("the client is still registered, or nothing holds the session".to_string())
-        }
-    })
+    // A watcher holds the dropped session unreachable, never live (`#live-truth` 3/5 superseded
+    // the live hold this test used to wait for)
+    eventually_awaiting(
+        "a watcher to hold the dropped session unreachable",
+        OBSERVE,
+        || async {
+            if daemon.manager.get(&session_id).await.is_none()
+                && holds_unreachable(&daemon, &session_id).await
+            {
+                Ok(())
+            } else {
+                Err("the client is still registered, or no watcher holds the session".to_string())
+            }
+        },
+    )
     .await;
 
     // When the session is closed, and its agent's tmux session cannot be ended
@@ -529,9 +546,9 @@ async fn a_close_releases_a_session_a_watcher_holds_while_its_target_tmux_cannot
         .closes_confirming(&session_id, &preview.fingerprint)
         .await;
 
-    // Then nothing holds the closed session live
+    // Then nothing holds the closed session — live or unreachable
     eventually_awaiting("nothing to hold the closed session", OBSERVE, || async {
-        if holds(&daemon, &session_id).await {
+        if holds(&daemon, &session_id).await || holds_unreachable(&daemon, &session_id).await {
             Err("a watcher still holds the session".to_string())
         } else {
             Ok(())

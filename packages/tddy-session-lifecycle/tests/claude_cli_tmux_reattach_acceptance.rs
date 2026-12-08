@@ -837,9 +837,9 @@ async fn a_tmux_run_agent_whose_client_detached_lists_active_while_the_daemon_wa
         OBSERVE,
         || async {
             let active = is_listed_active_on(&daemon.host, &session_id).await;
-            active.then_some(active).ok_or_else(|| {
-                "the detached agent is not listed active yet".to_string()
-            })
+            active
+                .then_some(active)
+                .ok_or_else(|| "the detached agent is not listed active yet".to_string())
         },
     )
     .await;
