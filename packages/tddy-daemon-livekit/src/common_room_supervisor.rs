@@ -244,7 +244,7 @@ pub struct PeerDiscoveryHandles {
     pub room_slot: Arc<tokio::sync::RwLock<Option<Arc<livekit::Room>>>>,
     /// What this daemon advertises as its signing identity, so peers can verify the session tokens
     /// it mints. Built by whoever owns the keypair and handed in, never derived here.
-    pub signing_key: crate::livekit_peer_discovery::AdvertisedSigningKey,
+    pub signing_key: crate::livekit_peer_discovery::advertisement::AdvertisedSigningKey,
     /// LiveKit's entry on the integration status board, which the discovery loop reports on — the
     /// same entry the session-room plugin reports on, so the board has one LiveKit answer.
     pub status: tddy_daemon_extensions::IntegrationReporter,

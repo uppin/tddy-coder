@@ -60,13 +60,13 @@ pub mod split_rooms;
 mod sync_tick;
 pub mod terminal_exposure;
 
+pub use crate::livekit_peer_discovery::advertisement::peer_signing_public_keys;
+pub use crate::livekit_peer_discovery::advertisement::AdvertisedSigningKey;
 pub use crate::session_room::checkout_measurement::WorktreeSource;
 pub use crate::session_room::registry::SessionRoomRegistry;
 pub use crate::session_room::registry::SessionTerminalBridge;
 pub use common_room_supervisor::{CommonRoomSupervisor, SupervisedCommonRoom};
-pub use livekit_peer_discovery::{
-    daemon_rpc_identity, peer_signing_public_keys, AdvertisedSigningKey, CommonRoomPeerRegistry,
-};
+pub use livekit_peer_discovery::{daemon_rpc_identity, CommonRoomPeerRegistry};
 pub use livekit_peer_forwarder::LiveKitPeerForwarder;
 pub use livekit_peer_transport::LiveKitPeerTransport;
 pub use livekit_rooms_stream::{RoomRoster, RosterError};
