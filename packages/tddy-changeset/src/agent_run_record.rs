@@ -28,9 +28,10 @@ pub enum AgentRun {
 
 /// Record in `session_dir` that its session's main agent runs, from now.
 pub fn record_agent_running_on(fs: &dyn tddy_fs::Fs, session_dir: &Path) -> std::io::Result<()> {
-    // TODO(agent-run-record): implement
-    let _ = (fs, session_dir);
-    Ok(())
+    fs.write(
+        &session_dir.join(AGENT_RUN_RECORD),
+        format!("running {}\n", chrono::Utc::now().to_rfc3339()).as_bytes(),
+    )
 }
 
 /// Record in `session_dir` that its session's main agent ended, now, with `outcome`. When the
@@ -41,18 +42,38 @@ pub fn record_agent_ended_on(
     session_dir: &Path,
     outcome: &str,
 ) -> std::io::Result<()> {
-    // TODO(agent-run-record): implement
-    let _ = (fs, session_dir, outcome);
-    Ok(())
+    let at = chrono::Utc::now().to_rfc3339();
+    if matches!(agent_run_on(fs, session_dir), Some(AgentRun::Running { .. })) {
+        let mut metadata = crate::session_metadata::read_session_metadata_on(fs, session_dir)
+            .map_err(|error| std::io::Error::other(error.to_string()))?;
+        metadata.updated_at = at.clone();
+        crate::session_metadata::write_session_metadata_on(fs, session_dir, &metadata)
+            .map_err(|error| std::io::Error::other(error.to_string()))?;
+    }
+    fs.write(
+        &session_dir.join(AGENT_RUN_RECORD),
+        format!("ended {at} {outcome}\n").as_bytes(),
+    )
 }
 
 /// What `session_dir` records of its agent's run; `None` when it holds no record (a session
 /// written by a daemon that predates it) or the record cannot be read.
 #[must_use]
 pub fn agent_run_on(fs: &dyn tddy_fs::Fs, session_dir: &Path) -> Option<AgentRun> {
-    // TODO(agent-run-record): implement
-    let _ = (fs, session_dir);
-    None
+    let contents = fs
+        .read_to_string(&session_dir.join(AGENT_RUN_RECORD))
+        .ok()?;
+    let mut words = contents.split_whitespace();
+    match words.next()? {
+        "running" => Some(AgentRun::Running {
+            since: words.next()?.to_string(),
+        }),
+        "ended" => Some(AgentRun::Ended {
+            at: words.next()?.to_string(),
+            outcome: words.collect::<Vec<_>>().join(" "),
+        }),
+        _ => None,
+    }
 }
 
 #[cfg(test)]
