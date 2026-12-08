@@ -223,9 +223,11 @@ mod tmux_main;
 
 mod tmux_terminal;
 
-mod tmux_reattach;
+pub(crate) mod tmux_reattach;
+pub use crate::cli_session_manager::tmux_reattach::main_exit::classify_main_exit;
+pub use crate::cli_session_manager::tmux_reattach::main_exit::MainExit;
 pub use crate::tmux_location::WatchBackoff;
-pub use tmux_reattach::{classify_main_exit, MainExit, TmuxRun};
+pub use tmux_reattach::TmuxRun;
 
 mod tmux_exit_hook;
 pub use tmux_exit_hook::exit_hook_capture;

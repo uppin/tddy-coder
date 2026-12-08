@@ -3,7 +3,8 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use crate::cli_session_manager::{classify_main_exit, MainExit};
+use crate::cli_session_manager::tmux_reattach::main_exit::classify_main_exit;
+use crate::cli_session_manager::tmux_reattach::main_exit::MainExit;
 use crate::tmux_location::{FakeTmuxLocation, HostTmux, TmuxClient, TmuxLocation, TmuxUnreachable};
 
 #[test]

@@ -1,7 +1,10 @@
 # crap: operator_workspace_roots
 
-**Location:** `packages/tddy-daemon/src/runtime/mount.rs:344` — `operator_workspace_roots` (reached
-through the `chat_workspace_roots` closure at `mount.rs:300`)
+**Location:** `packages/tddy-daemon/src/runtime/mount/workspace_roots.rs` — `operator_workspace_roots`
+(reached through the `chat_workspace_roots` closure in the same module)
+**Moved:** 2026-12-07 — the `#bounds` sweep split `runtime/mount.rs`; the function moved (body
+byte-identical) to `runtime/mount/workspace_roots.rs`. Renamed per the deferred-work rule: the
+finding is elsewhere, not gone.
 **Category:** crap
 **Detected:** 2026-12-04 by `tddy-tools analyze` (coverage + CRAP) during PR #1120's wrap
 **Metrics:** CRAP 56 · complexity 7 · partially uncovered (the error paths — an unmapped GitHub user,
@@ -14,6 +17,7 @@ an unresolvable sessions base, an invalid session id segment — have no test dr
 | Run | CRAP | Complexity | Note |
 |---|---|---|---|
 | 2026-12-04 | 56 | 7 | first detection — coverage run over `tddy-daemon` (342 tests captured, join 72%) during PR #1120's wrap scan; the PR itself touched only `mount.rs`'s `restore_kept` call, ~120 lines above |
+| 2026-12-07 | 56 | 7 | re-measured by hand after the `#bounds` sweep split: the body moved byte-identical to `runtime/mount/workspace_roots.rs`, so the numbers carry over unchanged (no fresh coverage run — the move is behaviour-preserving and the full CRAP re-run is CI-sized) |
 
 ## What the tool found
 
