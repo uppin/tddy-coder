@@ -104,6 +104,13 @@ joins its `_on` sibling: the seam must be contiguous and the pair is one unit.) 
 is `outside`. The file's own `#[path = "agent_tool_sockets_tests.rs"]` test module (L514) is the
 exact shape Step 1 fixes, so this item is that fix's live proof.
 
+Executed 2026-12-08 as two engine plans (`bind-1` creates `bind` and moves `user_socket_fds`;
+`bind-2` moves the rest into it): `check --deep` clean, apply clean, `verify --against HEAD` clean.
+The engine left the `outside` facades (`pub use …::bind::user_socket_fds;` and the grouped one),
+re-pointed the placed test module's reference with an explicit import, and widened
+`acquire_agent_tool_socket_on` to `pub(super)` for its one caller in the origin. Result:
+`agent_tool_sockets.rs` 515 → 387 whole lines (~384 production), `bind.rs` 145.
+
 ### Step 3: item 9, `exec_tool/project_home.rs` (518 → ~355)
 
 `move_item` with `name` → `project_home/daemon_home.rs`. It moves `DaemonProjectHome` + impl and

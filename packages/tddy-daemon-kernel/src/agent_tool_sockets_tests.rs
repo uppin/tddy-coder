@@ -19,6 +19,8 @@ use std::os::unix::fs::{FileTypeExt, MetadataExt, PermissionsExt};
 use std::sync::Arc;
 use std::time::Duration;
 
+use crate::agent_tool_sockets::bind::user_socket_fds;
+use crate::agent_tool_sockets::bind::InheritedAgentToolSocket;
 use tddy_rpc::bridge::{RpcResult, RpcService};
 use tddy_rpc::{RpcClientTransport, RpcMessage, ServiceEntry, Status};
 
