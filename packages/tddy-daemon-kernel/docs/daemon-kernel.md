@@ -505,6 +505,11 @@ user, or adopted from `tddy-supervisor`. It lives in this crate because its cons
 
 ### `agent_tool_sockets` — the user daemon socket
 
+The socket acquisition lives in the child module `agent_tool_sockets/bind.rs` (`user_socket_fds`,
+the inherited-socket adoption, `acquire_agent_tool_socket_on`, `bind_embedded_socket_on`), reached
+through the `pub use` facades `agent_tool_sockets.rs` keeps for the callers in `tddy-daemon` and
+`tddy-session-lifecycle`.
+
 `AgentToolSockets::new(AgentToolSocketPlacement)`:
 
 - **`Embedded`** (Tddy Desktop) — one socket per application **instance**,
