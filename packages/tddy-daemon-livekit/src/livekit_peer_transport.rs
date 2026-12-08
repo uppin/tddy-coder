@@ -25,7 +25,7 @@ use tddy_credential_sync::{
 };
 use tddy_daemon_kernel::peer_forwarding::CommonRoom;
 
-use crate::livekit_peer_discovery::CommonRoomPeerRegistry;
+use crate::livekit_peer_discovery::peer_registry::CommonRoomPeerRegistry;
 
 /// The participant **attribute** (`LocalParticipant::set_attributes` /
 /// `RemoteParticipant::attributes`) this daemon's advertisement rides under.

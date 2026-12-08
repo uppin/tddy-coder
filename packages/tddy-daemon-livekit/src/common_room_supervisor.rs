@@ -240,7 +240,7 @@ impl CommonRoomSupervisorTask {
 /// that replaced them would leave every forwarding path pointing at a room nobody is in.
 #[derive(Clone)]
 pub struct PeerDiscoveryHandles {
-    pub registry: Arc<crate::livekit_peer_discovery::CommonRoomPeerRegistry>,
+    pub registry: Arc<crate::livekit_peer_discovery::peer_registry::CommonRoomPeerRegistry>,
     pub room_slot: Arc<tokio::sync::RwLock<Option<Arc<livekit::Room>>>>,
     /// What this daemon advertises as its signing identity, so peers can verify the session tokens
     /// it mints. Built by whoever owns the keypair and handed in, never derived here.
