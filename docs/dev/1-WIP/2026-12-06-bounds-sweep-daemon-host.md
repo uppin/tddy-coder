@@ -134,6 +134,17 @@ is green on `tddy-daemon-rpc`, so the post-move failing set must be empty on CI.
 (operator 2026-12-06: *"Close on restructure lines"*). The expected count is ~385, so the record is
 deleted with that measurement. The 22 `#[cfg(test)] mod *_tests;` declarations stay where they are.
 
+Executed 2026-12-08 as one engine plan: `check --deep` clean, apply clean (the engine widened
+`DaemonRpcHandler` and its two fields to `pub(super)` for the builder that constructs it, copied
+the moved text's imports, and tidied the destination's now-redundant `use super::DaemonRpcHandler;`),
+`verify --against HEAD` reports the re-pointed construction in `svc_host_builders.rs` as the one
+delta — rustfmt collapsed the multi-line struct literal onto one line, so the accounting reads six
+statements lost and one gained for what is the same rewritten statement. Result:
+`connection_service.rs` 600 → 557 whole lines; `daemon_rpc_handler.rs` 300 → 347. Scoped gates:
+`clippy -p tddy-session-lifecycle --all-targets -- -D warnings`, `cargo fmt` — clean; the apply's
+own compile gate ran `cargo check --all-targets` over the package. The test run is CI's (disk, see
+Step 3).
+
 ### Step 5: item 14, `DaemonSessionHost::new` (108 → ≤ 60)
 
 **Operator consent, 2026-12-06:** *"Hand-group the defaults"*. This is a hand-authored regrouping,

@@ -164,13 +164,15 @@ impl DaemonSessionHost {
         let conn = self.sandbox_rpc_bridge.get().cloned().expect(
             "sandbox RPC bridge not installed — runtime must call install_sandbox_rpc_bridge",
         );
-        Arc::new(super::DaemonRpcHandler {
-            conn,
-            bound: super::daemon_rpc_handler::BoundJailSession {
-                session_id: session_id.to_string(),
-                session_dir: session_dir.to_path_buf(),
+        Arc::new(
+            crate::connection_service::daemon_rpc_handler::DaemonRpcHandler {
+                conn,
+                bound: super::daemon_rpc_handler::BoundJailSession {
+                    session_id: session_id.to_string(),
+                    session_dir: session_dir.to_path_buf(),
+                },
             },
-        })
+        )
     }
 
     /// Install the worktree size calculator this host reads (builder). The daemon passes the one its

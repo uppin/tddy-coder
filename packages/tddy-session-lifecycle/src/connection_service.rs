@@ -432,49 +432,6 @@ pub use svc_session_files_ports::PeerRoutedSessionFiles;
 pub use svc_activity_ports::PeerRoutedActivity;
 pub use svc_session_agent_ports::PeerRoutedSessionAgents;
 
-/// The host-side RPC dispatch for a sandboxed session's `SessionChannel`: routes the roster and
-/// conversation RPCs the in-jail `tddy-tools` issues (forwarded by the runner as `RpcRequest`s)
-/// to this daemon's `DaemonSessionHost`. The runner's `ToolExecService` forwards
-/// `StreamSessionAgents` / `OpenAgentConversation` / `PromptAgentConversation` /
-/// `CancelAgentConversation` / `ReportAgentConversationState`; this handler decodes each, calls the
-/// matching typed method on the
-/// `Arc<DaemonSessionHost>` it holds, and returns the encoded response — unary for the two
-/// unary RPCs, a server stream of encoded frames for the two streaming ones. `tonic::Status`
-/// errors are carried back to the in-jail caller as a single terminal `RpcStreamFrame` with
-/// `error` set, which the runner's relay turns into the `tddy_rpc::Status` the caller sees.
-///
-/// The reference back to the host is **weak**. `sandbox_rpc_bridge` is a field *of*
-/// `DaemonSessionHost`, so a strong `Arc` here would close a cycle the host could never escape:
-/// the daemon would never drop, its `WorkspaceSandboxRegistry` would never drop, and every jail
-/// it holds would outlive it as an orphaned `tddy-sandbox-runner` on the host. The host owns the
-/// bridge; the bridge only borrows the host.
-///
-/// Each jail gets its own handler, **bound to the session the jail was built for**: a
-/// `ConversationWorktree` request naming any other session is refused, and the session's worktree
-/// is read from the session directory the daemon itself resolved for that jail — never from an id
-/// the request carries.
-struct DaemonRpcHandler {
-    conn: std::sync::Weak<DaemonSessionHost>,
-    bound: daemon_rpc_handler::BoundJailSession,
-}
-
-impl DaemonRpcHandler {
-    /// The daemon this bridge serves, or the refusal to answer with when it is gone.
-    ///
-    /// An upgrade that fails is not a transient condition to retry or to paper over: the daemon
-    /// that owned the jail has been dropped, so there is no host left to serve the call and no
-    /// safe place to serve it from instead. The caller is told so explicitly rather than handed a
-    /// silent empty answer it would read as "no agents".
-    fn host(&self) -> Result<Arc<DaemonSessionHost>, tddy_rpc::Status> {
-        self.conn.upgrade().ok_or_else(|| {
-            tddy_rpc::Status::unavailable(
-                "the daemon that owns this sandboxed session has been shut down; its host RPC \
-                 bridge cannot serve calls from inside the jail any more",
-            )
-        })
-    }
-}
-
 mod daemon_rpc_handler;
 
 mod svc_demo_vm_ports;
