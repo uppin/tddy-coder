@@ -1,5 +1,5 @@
+use crate::session_room::delta_store::ActivityDelta;
 use crate::session_room::diff_between;
-use crate::session_room::ActivityDelta;
 use log::warn;
 use std::ffi::OsStr;
 use std::path::Path;
