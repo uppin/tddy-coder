@@ -30,6 +30,29 @@ Dependencies: every `#bounds` node is inherited, all merged. No open PR touches 
 (`gh pr diff --name-only` over the open PRs, 2026-12-06; re-checked 2026-12-08 after rebasing on
 `6da8884cd` — still none, and #1172 touches none of them).
 
+### Execution notes (2026-12-08, live)
+
+- **A failed `apply` leaves the plan loaded in the index daemon**, and a later `apply` by the same
+  path re-runs the loaded version, not the edited file — two identical compile-gate failures were
+  caused by this, not by the plan. Remedy used: `restructure unload <plan>` after every failed
+  apply before re-running. Worth an engine fix: a run should re-read the file (or refuse naming the
+  drift) rather than silently re-running the loaded text.
+- **`check --deep` resolves each operation against the tree the plan starts on**, so a later op
+  whose `to` is a module an earlier op of the same plan creates is refused (`… does not exist`).
+  `apply --dry-run` resolves operations in order and is the gate for such plans. (Plan 1, 5, 7b.)
+- **Plan 3's module is `patch_parse`, not `patch_sections`**: the destination module may not share
+  its name with a moved item — the parent would bind `mod patch_sections` and the facade's
+  `patch_sections` fn at the same name (`E0428` preflight). No plan field renames the moved fn, so
+  the module took a different name.
+- **One engine defect hit and hand-fixed** (build-fix only, code untouched):
+  `docs/dev/todo/2026-12-08-restructure-visibility-survey-misses-closure-leaked-types.md` —
+  `select_sections`'s closure-bound signature leaks the private `PatchSection` to the sibling
+  `delta_store`; the survey widens the fn and the method but not the struct, and the compile gate
+  ends the run. The fix is `pub(super) struct PatchSection<'a>` with a comment naming the entry.
+- **Callers re-pointed by the engine beyond the target file** (expected "none" in the plan;
+  `outside` facades kept every cross-crate path, these are in-crate): `session_delta_stores.rs`
+  (plan 2), `split_rooms.rs` (plan 5), `wip_ref.rs` import tidy (plans 2–4).
+
 ### Rebase re-check (2026-12-08, against `d0212e6e0` #1177)
 
 The branch was rebased onto `origin/master` before any move. #1177 (optional `github:`) changed
@@ -78,7 +101,7 @@ across crates, and `glob` where an in-file `#[cfg(test)]` module reaches private
 |---|---|---|
 | 1 | WIP ref / worktree measurement (`write_wip_tree_by` … `delete_wip_ref`) → `session_room/wip_ref.rs` | 280 |
 | 2 | delta ring (`ActivityDelta`, `DeltaScope`, `SessionDeltaStore` + impl) → `session_room/delta_store.rs` | 274 |
-| 3 | patch parsing (`select_sections` … `side_name_terminator_trimmed`) → `session_room/patch_sections.rs` | 262 |
+| 3 | patch parsing (`select_sections` … `side_name_terminator_trimmed`) → `session_room/patch_parse.rs` | 262 |
 | 4 | git plumbing (`diff_between`, `changed_paths_between`, `activity_between`, `room_metadata_json`, `activity_event`) → `session_room/git_diff.rs` | 180 |
 | 5 | remote checkout (`LiveKitCredentials` impl, `RemoteCheckout` + impls) → `session_room/remote_checkout.rs` | 140 |
 | 6 | tick (`BroadcastActivityRows`, `TickAttributionTarget`, `TickActivity`, `tick_activity`) → `session_room/tick.rs` | 134 |
@@ -134,12 +157,18 @@ Every move goes into a child module of the file it leaves. Cross-crate consumers
 `outside` re-exports. Expected rewrites outside the target files: **none**. Any caller the engine
 re-points shows up in the per-plan commit.
 
-## Baseline (at execution, once the build slot is granted)
+## Baseline (recorded 2026-12-08, before the first plan)
 
-Before the first plan, run once `./test -p tddy-daemon-livekit -p tddy-livekit`, and record the
-counts and the failing test names. LiveKit suites depend on the testkit container: use
-`./run-livekit-testkit-server` and export `LIVEKIT_TESTKIT_WS_URL`. Known flake:
-`wait_pc_connection` (memory `livekit-testkit-wait-pc-connection-flake`). After the last plan:
+`LIVEKIT_TESTKIT_WS_URL` pointed at the reused testkit container. Run one package at a time:
+
+| Package | Result |
+|---|---|
+| `tddy-livekit` | **58 passed / 0 failed / 1 ignored** across 6 targets — **no failing tests** |
+| `tddy-daemon-livekit` | **225 passed / 0 failed** across 18 targets — **no failing tests** |
+
+Known flake `wait_pc_connection` did not fire. Free disk at the baseline: 80G. The acceptance
+criterion after the last plan is the same runs with the failing set equal by name — i.e. zero
+failures again. After the last plan the gates, in order:
 
 1. `./dev cargo fmt --check`
 2. `./dev cargo clippy -p tddy-daemon-livekit -p tddy-livekit --all-targets -- -D warnings`
@@ -158,7 +187,7 @@ counts and the failing test names. LiveKit suites depend on the testkit containe
 
 ## Scope
 
-- [ ] Baseline recorded (needs the build slot)
+- [x] Baseline recorded (2026-12-08: zero failing tests in both packages)
 - [ ] `session_room.rs`: plans 1–8b
 - [ ] `livekit_peer_discovery.rs`: plans 1–4
 - [ ] `common_room_supervisor.rs`: plans 1–2
