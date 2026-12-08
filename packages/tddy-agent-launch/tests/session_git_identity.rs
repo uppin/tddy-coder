@@ -83,14 +83,23 @@ fn the_session_s_git_environment_carries_the_identity_and_nothing_else() {
 /// A tripwire, green from the moment it is written: the snapshot identity is what this node
 /// promised **not** to change, and the promise is worth a test that fails if somebody later
 /// attributes a machine-made measurement to a person's GitHub account.
+///
+/// Reads `session_room.rs` *and* `session_room/wip_ref.rs`: the WIP-ref publishing moved into the
+/// child module in #1173 (`#bounds` sweep 2/3), and the guard follows the move without narrowing —
+/// the parent stays watched for `session_git_environment` reaching where it must not.
 #[test]
 fn a_work_in_progress_snapshot_is_still_signed_by_the_daemon_itself() {
-    // Given the module that publishes work-in-progress refs
-    let source = std::fs::read_to_string(
-        std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../tddy-daemon-livekit/src/session_room.rs"),
-    )
-    .expect("session_room.rs");
+    // Given the module that publishes work-in-progress refs (its parent included)
+    let source = ["src/session_room.rs", "src/session_room/wip_ref.rs"]
+        .map(|relative| {
+            std::fs::read_to_string(
+                std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                    .join("../tddy-daemon-livekit")
+                    .join(relative),
+            )
+            .unwrap_or_else(|e| panic!("{relative} readable: {e}"))
+        })
+        .join("\n");
 
     // Then it signs them as the daemon
     assert!(
