@@ -35,6 +35,11 @@ pub(crate) type DetachedWatchers = Arc<RwLock<Watchers>>;
 #[derive(Default)]
 pub(crate) struct Watchers {
     closed: bool,
+    /// The sessions a stop that owns their fate — a close — is stopping without a hold
+    /// ([`CliSessionManager::stop_session_unheld`]): no watcher starts for their cancelled
+    /// clients, and their existing watchers are stopped with the stop. A main registering for a
+    /// session again takes its name off it.
+    unheld: std::collections::HashSet<String>,
     /// `session_id → (terminal_id → watcher)`: a session's main and each of its tmux-wrapped tabs
     /// are watched on their own.
     by_session: HashMap<String, HashMap<String, tokio::task::AbortHandle>>,
@@ -73,6 +78,29 @@ impl Watchers {
             .collect::<std::collections::HashSet<_>>()
             .into_iter()
             .collect()
+    }
+
+    /// Stop every watcher of `session_id` — its main's and each watched tab's — and release
+    /// their holds: a stop that owns the session's fate leaves nothing holding it.
+    pub(crate) fn stop_all_of(&mut self, session_id: &str) {
+        self.held.retain(|(held, _)| held != session_id);
+        if let Some(terminals) = self.by_session.remove(session_id) {
+            for (_, watcher) in terminals {
+                watcher.abort();
+            }
+        }
+    }
+
+    /// Mark `session_id` as being stopped without a hold, and stop its watchers with it: the
+    /// mark is what refuses a watcher for the clients the stop then cancels.
+    pub(crate) fn begin_unheld_stop(&mut self, session_id: &str) {
+        self.unheld.insert(session_id.to_string());
+        self.stop_all_of(session_id);
+    }
+
+    /// `session_id`'s run is registered again: a later stop of its clients holds them again.
+    pub(crate) fn end_unheld_stop(&mut self, session_id: &str) {
+        self.unheld.remove(session_id);
     }
 
     /// Stop every watcher and refuse new ones.
@@ -132,7 +160,7 @@ impl DetachWatch {
         let watchers = Arc::clone(&self.watchers);
         // Held across the spawn, so a concurrent `close` either sees this watcher or stops it first.
         let mut registry = watchers.write().await;
-        if registry.closed {
+        if registry.closed || registry.unheld.contains(&key) {
             return;
         }
         registry.stop(&key, &terminal_id);
@@ -285,8 +313,18 @@ impl DetachWatch {
 
     /// Hold `session_id` from the moment its tmux client ended until [`Self::settled`]: whether the
     /// agent ended with its client is only known after a probe, and the session stays live until
-    /// then.
+    /// then. A session being stopped without a hold — a close — is held by nothing, not even for
+    /// the probe (`#live-truth` 1/5).
     pub(crate) async fn settling(&self, session_id: &str) {
+        if self
+            .watchers
+            .read()
+            .await
+            .unheld
+            .contains(&session_id.to_string())
+        {
+            return;
+        }
         log::debug!(
             target: "tddy_cli_sessions::reattach",
             "{session_id}: tmux client ended; holding the session while its agent is probed"

@@ -67,6 +67,7 @@ impl AgentEnd {
         session_id: String,
         tmux_run: &TmuxRun,
         status: &TaskStatus,
+        cause: AgentEndCause,
     ) -> Self {
         let is_tmux_run = tmux_run.is_tmux_run();
         Self {
@@ -82,8 +83,7 @@ impl AgentEnd {
             } else {
                 super::main_exit::exit_code_of(status)
             },
-            // TODO(agent-run-record): implement — `Stopped` for a stop, `Shutdown` during `kill_all`
-            cause: AgentEndCause::Exited,
+            cause,
         }
     }
 }
@@ -114,7 +114,6 @@ impl CliSessionManager {
 
     /// Every session's main agent starting — spawned, resumed or re-attached — from now on.
     pub fn agent_starts(&self) -> broadcast::Receiver<AgentStart> {
-        // TODO(agent-run-record): implement — announce from the main's registration
         self.agent_start_tx.subscribe()
     }
 }
