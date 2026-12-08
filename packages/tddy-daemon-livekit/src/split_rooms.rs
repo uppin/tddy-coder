@@ -19,7 +19,8 @@ use tddy_daemon_kernel::daemon_identity::local_instance_id_for_config;
 use tddy_rpc::Status;
 
 use crate::livekit_peer_discovery::livekit_common_room_connect_strings;
-use crate::session_room::{DaemonRoomHosting, RemoteCheckout, SessionRoomRegistry};
+use crate::session_room::remote_checkout::RemoteCheckout;
+use crate::session_room::{DaemonRoomHosting, SessionRoomRegistry};
 
 /// Split rooms, hosted in this daemon's room registry and joined with tokens from its minter.
 pub struct LiveKitSplitRooms {
