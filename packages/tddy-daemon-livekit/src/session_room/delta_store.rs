@@ -1,4 +1,4 @@
-use crate::session_room::select_sections;
+use crate::session_room::patch_parse::select_sections;
 use std::collections::{BTreeMap, BTreeSet, HashMap, VecDeque};
 
 /// One patch, and what a client needs to place it.
