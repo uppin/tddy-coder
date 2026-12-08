@@ -1,7 +1,7 @@
 # Changeset: `#bounds` sweep (3 of 3): fix the engine's `#[path]` refusal, then split the daemon-host files and shorten `DaemonSessionHost::new`
 
 **Date**: 2026-12-06
-**Status**: 🚧 In Progress (plan approved by the operator 2026-12-06; execution awaits the build slot)
+**Status**: 🚧 In Progress (plan approved by the operator 2026-12-06; execution started 2026-12-08)
 **Type**: Refactor, with one engine fix that carries its own failing test
 **Complexity**: 4/5. An engine behaviour fix (TDD) in `tddy-code-restructuring`, two engine
 splits it unblocks, one engine move, and one **operator-consented hand regrouping** of the
@@ -65,11 +65,42 @@ not by a PRD.
   fix goes into the resolver they share, or into both if they share none.
 - The TODO is **deleted by the fixing commit**.
 
+#### Execution notes (2026-12-08)
+
+- **The defect was *not* already fixed on master** — the earlier report was wrong. All three
+  acceptance tests of `tests/move_item_path_attribute_acceptance.rs` were run against `master`-equivalent
+  code and failed with the refusal the TODO records. The fix therefore lands here, per the plan.
+- **The fix**: the scanner (`crate_move/source_scan`) now reads a `#[path = "…"]` attribute attached
+  to a `mod` declaration into `ChildModule.path` (walked from the masked tokens, so comments and
+  literals are invisible; the value is read from the raw text between the `=` token's end and the
+  `]` token's start), and `crate_move/module_files.rs` resolves such a child against the **declaring
+  file's own directory**, not the module's children directory — for an inline module, against the
+  directory the inline module would be a `mod.rs` of, which is rustc's rule. The resolution lives in
+  the shared `declared_file`, used by the crate-wide file walk every `move_item` survey and
+  `reparent_module`/cross-crate move runs.
+- **The second message site** (`backends/rust/module_reparent/survey.rs:215`) needed **no fix**: it
+  fires for a `reparent_module` whose *moved* module is itself `#[path]`-placed, and that refusal is
+  by design (`reparent_module` cannot follow the attribute) — the survey's `cannot_be_followed`
+  reports it before the file lookup runs.
+- **The static-check acceptance test's expectation was corrected, not weakened**: a plain `check`
+  of an item-anchored plan reports, by design, exactly one finding — the deep-check note
+  (`static_check_item_anchors.rs` pins that shape) — so `findings.is_empty()` could never hold on
+  any engine. The test now asserts the finding set is exactly that note, which pins what it meant
+  to pin: the `#[path]` module no longer refuses the static check.
+- **Scope of the fix**: only *finding* files honours `#[path]`. Every relocation path
+  (`move_module_to_crate`'s carried set, `reparent_module`) keeps its own deliberate `#[path]`
+  refusals, so no move can silently misplace an attribute-placed file.
+- The two acceptance **apply** tests and the focused unit tests
+  (`finds_a_child_placed_with_a_path_attribute_beside_its_declaring_file`,
+  `refuses_a_child_whose_path_attribute_leads_to_no_file`) went green with the fix.
+
 ### Step 2: item 11, `agent_tool_sockets.rs` (512 → ~367)
 
 `move_item` with `name` → `agent_tool_sockets/bind.rs`. It moves `user_socket_fds`,
-`InheritedAgentToolSocket`, `adopt_user_sockets_from_environment`, `adopt_user_descriptors_on`,
-`acquire_agent_tool_socket_on` and `bind_embedded_socket_on` (~145), the record's own seam. Re-export
+`InheritedAgentToolSocket`, `adopt_user_sockets_from_environment`, `adopt_user_descriptors`,
+`adopt_user_descriptors_on`, `acquire_agent_tool_socket_on` and `bind_embedded_socket_on` (~145),
+the record's own seam. (`adopt_user_descriptors`, the `DiskFs` wrapper the original list left out,
+joins its `_on` sibling: the seam must be contiguous and the pair is one unit.) Re-export
 is `outside`. The file's own `#[path = "agent_tool_sockets_tests.rs"]` test module (L514) is the
 exact shape Step 1 fixes, so this item is that fix's live proof.
 

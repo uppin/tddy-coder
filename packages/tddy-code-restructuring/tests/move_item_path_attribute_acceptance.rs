@@ -110,7 +110,7 @@ fn a_crate_whose_origin_file_places_its_tests() -> AFixtureWorkspace {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_static_check_finds_nothing_wrong_with_a_placed_test_module_elsewhere_in_the_crate() {
+async fn a_static_check_does_not_refuse_a_placed_test_module_elsewhere_in_the_crate() {
     // Given a crate whose `other` module places its tests with `#[path]`
     let workspace = a_crate_with_a_placed_test_module_elsewhere();
     let anchor = the_anchor_over(&workspace, "src/pairing.rs", &["peer_has_no_such_session"]).await;
@@ -122,9 +122,15 @@ async fn a_static_check_finds_nothing_wrong_with_a_placed_test_module_elsewhere_
     )
     .await;
 
-    // Then the `#[path]` declaration is not read as a missing module file
-    assert!(
-        findings.is_empty(),
+    // Then the only finding is the deep-check note an item anchor always earns: the `#[path]`
+    // declaration is not read as a missing module file, which would refuse before it
+    assert_eq!(
+        findings,
+        vec![format!(
+            "MoveItem in `src/pairing.rs` anchors by item, which only a deep check can resolve: \
+             its module prefix matches the file, and whether the item is there, unambiguous and \
+             unchanged needs `check --deep`"
+        )],
         "the static check refused a crate holding a `#[path]` module:\n{}",
         findings.join("\n")
     );

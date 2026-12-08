@@ -1,14 +1,16 @@
 //! The files a module spans: its own, and every file its `mod` declarations lead to below it.
 //!
 //! A Rust 2018 module `a` is `a.rs` or `a/mod.rs`, and the files of its children sit in the
-//! directory `a/` either way. Moving the module means moving all of them, which is the part a move
-//! of the module's own file alone leaves behind. Read from the text of the tree (through the
-//! workspace, so an earlier operation's pending edits are seen), with no server.
+//! directory `a/` either way. A child declared with `#[path = "…"]` is read where the attribute
+//! says, relative to the declaring file's own directory, as rustc resolves it. Moving the module
+//! means moving all of them, which is the part a move of the module's own file alone leaves
+//! behind. Read from the text of the tree (through the workspace, so an earlier operation's
+//! pending edits are seen), with no server.
 
 use std::path::{Path, PathBuf};
 
 use super::malformed;
-use super::source_scan::items_of_module;
+use super::source_scan::{items_of_module, ChildModule};
 use crate::registry::Workspace;
 
 use super::Result;
@@ -56,9 +58,19 @@ pub(crate) fn files_of(workspace: &Workspace<'_>, file: &str) -> Result<Vec<Stri
         &text,
         0..text.len(),
         &children_directory(file),
+        &own_directory(file),
         &mut files,
     )?;
     Ok(files)
+}
+
+/// The directory the file that declares a module lives in, which a `#[path = "…"]` attribute on
+/// that declaration resolves against — the declaring file's own directory, not its children's.
+fn own_directory(file: &str) -> PathBuf {
+    Path::new(file)
+        .parent()
+        .unwrap_or_else(|| Path::new(""))
+        .to_path_buf()
 }
 
 fn below(
@@ -66,35 +78,66 @@ fn below(
     text: &str,
     scope: std::ops::Range<usize>,
     directory: &Path,
+    declaring_directory: &Path,
     files: &mut Vec<String>,
 ) -> Result<()> {
     for child in items_of_module(&text[scope.clone()]).children {
         if let Some(body) = child.body {
             let inside = scope.start + body.start..scope.start + body.end;
-            below(workspace, text, inside, &directory.join(&child.name), files)?;
+            // An inline module's own directory is its children's: rustc resolves a `#[path]`
+            // inside it against the directory the inline module would be a `mod.rs` of.
+            let inline = directory.join(&child.name);
+            below(workspace, text, inside, &inline, &inline, files)?;
             continue;
         }
-        let (file, child_text) =
-            file_of_child(workspace, directory, &child.name).ok_or_else(|| {
-                malformed(format!(
-                    "`mod {};` leads to neither `{}.rs` nor `{}/mod.rs` in {}",
-                    child.name,
-                    child.name,
-                    child.name,
-                    directory.display()
-                ))
-            })?;
+        let (file, child_text) = declared_file(workspace, directory, declaring_directory, &child)?;
         let child_directory = children_directory(&file);
+        let child_declaring_directory = own_directory(&file);
         files.push(file);
         below(
             workspace,
             &child_text,
             0..child_text.len(),
             &child_directory,
+            &child_declaring_directory,
             files,
         )?;
     }
     Ok(())
+}
+
+/// Where a child module declared in a module whose children live in `directory`, by a file whose
+/// own directory is `own_directory`, is on disk, with its text: the file a `#[path]` attribute on
+/// the declaration names, relative to the declaring file's directory as rustc resolves it, or the
+/// one the module's name leads to beside its siblings.
+fn declared_file(
+    workspace: &Workspace<'_>,
+    directory: &Path,
+    own_directory: &Path,
+    child: &ChildModule,
+) -> Result<(String, String)> {
+    match child.path.as_deref() {
+        Some(value) => {
+            let candidate = own_directory.join(value);
+            let relative = candidate.to_string_lossy().to_string();
+            workspace.read(&relative).map(|text| (relative, text)).map_err(|_| {
+                malformed(format!(
+                    "`mod {};` is placed with `#[path = \"{value}\"]`, which leads to no file in {}",
+                    child.name,
+                    own_directory.display()
+                ))
+            })
+        }
+        None => file_of_child(workspace, directory, &child.name).ok_or_else(|| {
+            malformed(format!(
+                "`mod {};` leads to neither `{}.rs` nor `{}/mod.rs` in {}",
+                child.name,
+                child.name,
+                child.name,
+                directory.display()
+            ))
+        }),
+    }
 }
 
 /// One file of a moved module, and where it lands.
@@ -211,6 +254,45 @@ mod tests {
         let refusal = files_below(&root, "src/a.rs").unwrap_err().to_string();
 
         assert!(refusal.contains("missing"), "{refusal}");
+    }
+
+    #[test]
+    fn finds_a_child_placed_with_a_path_attribute_beside_its_declaring_file() {
+        // Given a module whose test child is placed beside it with `#[path]`, and that child's
+        // own children beside it in turn
+        let root = a_tree_holding(&[
+            (
+                "src/a.rs",
+                "#[cfg(test)]\n#[path = \"a_tests.rs\"]\nmod tests;\n",
+            ),
+            ("src/a_tests.rs", "mod inner;\n"),
+            ("src/a_tests/inner.rs", ""),
+        ]);
+
+        // When the files below `a.rs` are read
+        let files = files_below(&root, "src/a.rs").unwrap();
+
+        // Then the placed file is read where the attribute says, relative to the declaring
+        // file's directory, and its own children beside it
+        assert_eq!(
+            files,
+            ["src/a.rs", "src/a_tests.rs", "src/a_tests/inner.rs"]
+        );
+    }
+
+    #[test]
+    fn refuses_a_child_whose_path_attribute_leads_to_no_file() {
+        // Given a module whose child is placed where no file is
+        let root = a_tree_holding(&[("src/a.rs", "#[path = \"gone.rs\"]\nmod tests;\n")]);
+
+        // When the files below `a.rs` are read
+        let refusal = files_below(&root, "src/a.rs").unwrap_err().to_string();
+
+        // Then the refusal names the attribute and the directory it was resolved against
+        assert!(
+            refusal.contains("#[path = \"gone.rs\"]") && refusal.contains("src"),
+            "{refusal}"
+        );
     }
 
     #[test]

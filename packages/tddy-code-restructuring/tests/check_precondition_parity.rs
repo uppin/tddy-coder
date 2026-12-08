@@ -661,13 +661,12 @@ fn a_static_check_reports_a_carried_mod_line_that_leads_to_no_file() {
 /// A child placed with `#[path]` lives wherever the attribute says, which a move cannot follow.
 #[test]
 fn a_static_check_reports_a_carried_child_placed_with_a_path_attribute() {
-    // Given `workspace_session` placing a child with `#[path]`
+    // Given `workspace_session` placing a child with `#[path]` — beside `workspace_session.rs`
+    // itself, where rustc resolves the attribute, with a same-named `part.rs` decoy in the module
+    // directory that the attribute must win over
     let workspace = an_origin_whose_moving_module_holds(
         "#[path = \"elsewhere.rs\"]\nmod part;\n\npub fn start() {}\n",
-        &[
-            ("crates/origin/src/workspace_session/elsewhere.rs", ""),
-            (A_CARRIED_PART, ""),
-        ],
+        &[("crates/origin/src/elsewhere.rs", ""), (A_CARRIED_PART, "")],
     );
 
     // When its move is checked
