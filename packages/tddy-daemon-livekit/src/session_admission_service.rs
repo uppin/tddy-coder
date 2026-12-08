@@ -25,7 +25,8 @@ use tddy_service::proto::session_admission::{
     AdmitOwningDaemonRequest, AdmitOwningDaemonResponse, SessionAdmissionService,
 };
 
-use crate::livekit_peer_discovery::{daemon_rpc_identity, livekit_common_room_connect_strings};
+use crate::livekit_peer_discovery::daemon_rpc_identity;
+use crate::livekit_peer_discovery::metadata_publish::livekit_common_room_connect_strings;
 use crate::session_room::session_room_name;
 use tddy_daemon_kernel::config::DaemonConfig;
 

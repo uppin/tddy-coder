@@ -18,7 +18,7 @@ use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_daemon_kernel::daemon_identity::local_instance_id_for_config;
 use tddy_rpc::Status;
 
-use crate::livekit_peer_discovery::livekit_common_room_connect_strings;
+use crate::livekit_peer_discovery::metadata_publish::livekit_common_room_connect_strings;
 use crate::session_room::remote_checkout::RemoteCheckout;
 // One `use` per path: the engine's move_item re-pointing cannot rewrite a name inside a `use`
 // group, and the registry items move to `session_room::registry` in the #bounds sweep (its own
