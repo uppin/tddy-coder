@@ -13,7 +13,7 @@ impl DaemonSessionHost {
     #[must_use]
     pub fn with_terminal_exposure(mut self, exposure: Arc<dyn TerminalExposure>) -> Self {
         self.debug_assert_rpc_families_not_installed("with_terminal_exposure");
-        self.terminal_exposure = exposure;
+        self.ports.terminal_exposure = exposure;
         self
     }
 }
@@ -44,7 +44,7 @@ impl DaemonSessionHost {
         };
         match self
             .cli_manager
-            .ensure_exposed_terminal(session_id, &at, self.terminal_exposure.as_ref())
+            .ensure_exposed_terminal(session_id, &at, self.ports.terminal_exposure.as_ref())
             .await
         {
             Ok(true) => log::info!(

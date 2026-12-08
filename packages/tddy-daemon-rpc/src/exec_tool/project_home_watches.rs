@@ -25,8 +25,8 @@ use tddy_tool_engine::project_home_watch_tools::{
 use tddy_worktree_service::session_target::{HomeCaller, SessionTarget};
 
 use super::project_home::turn::terminal_submit_key;
-use super::project_home::DaemonProjectHome;
 use super::project_home_remote::PeerSessionLists;
+use crate::exec_tool::project_home::daemon_home::DaemonProjectHome;
 
 /// Where a watch's follow decision (who follows whom, who cannot be seen) is logged.
 const LOG_WATCH_VISIBILITY: &str = "tddy_daemon::project_home_watches";

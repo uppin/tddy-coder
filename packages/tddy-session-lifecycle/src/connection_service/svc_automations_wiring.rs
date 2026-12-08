@@ -11,7 +11,7 @@ use super::DaemonSessionHost;
 impl DaemonSessionHost {
     /// Install this host's automations store (builder pattern).
     pub fn with_automations(mut self, automations: Arc<AutomationStore>) -> Self {
-        self.automations = Some(automations);
+        self.installs.automations = Some(automations);
         self
     }
 
@@ -29,6 +29,6 @@ impl DaemonSessionHost {
 
     /// The store installed with [`Self::with_automations`], or `None` on a host with none.
     pub fn automations(&self) -> Option<Arc<AutomationStore>> {
-        self.automations.clone()
+        self.installs.automations.clone()
     }
 }

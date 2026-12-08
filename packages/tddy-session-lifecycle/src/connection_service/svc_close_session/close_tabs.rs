@@ -80,6 +80,7 @@ impl DaemonSessionHost {
         session_token: &str,
     ) -> Vec<ClosedConversation> {
         let (closed, mut loops) = self
+            .registries
             .agent_conversations
             .close_every_conversation_of(session_id)
             .await;
@@ -125,15 +126,16 @@ impl DaemonSessionHost {
             sandbox.stop();
         }
         self.sandbox_manager.remove(session_id).await;
-        self.tab_jails.stop_session(session_id).await;
+        self.registries.tab_jails.stop_session(session_id).await;
         if let Some(jail) = self.workspace_sandboxes.remove(session_id).await {
             jail.stop();
         }
         tddy_session_activity::session_deletion::close_session_room(
-            &*self.session_rooms,
+            &*self.ports.session_rooms,
             session_id,
         );
-        self.remote_hook_followers
+        self.registries
+            .remote_hook_followers
             .stop_and_remove_log(session_id)
             .await;
     }
@@ -262,7 +264,8 @@ impl DaemonSessionHost {
             Err(reason) => Some(reason),
         };
         tabs.extend(
-            self.agent_conversations
+            self.registries
+                .agent_conversations
                 .conversations_of(&ctx.session_id)
                 .await
                 .into_iter()

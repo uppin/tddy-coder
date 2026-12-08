@@ -17,6 +17,11 @@ pub(crate) struct ChildModule {
     /// Whether it is written plain `pub mod`, which is what makes it nameable from another crate.
     /// `pub(crate)`, `pub(super)`, `pub(in …)` and no visibility at all all read as not `pub`.
     pub(crate) is_public: bool,
+    /// The value of a `#[path = "…"]` attribute attached to the declaration, read from the raw
+    /// text. rustc resolves such a module's file relative to the directory of the file that
+    /// declares it, not to the module's own children directory, so the file lookup needs the
+    /// attribute rather than the name alone.
+    pub(crate) path: Option<String>,
 }
 
 /// What a module's own text declares at its top level.
@@ -99,8 +104,69 @@ fn record_child_module(
             body,
             // Plain `pub`: a `pub(…)` writes `)` right before the keyword.
             is_public: at > 0 && scan.ident(at - 1) == Some("pub"),
+            path: path_attribute_before(scan, at),
         });
     }
+}
+
+/// The value of a `#[path = "…"]` attribute attached to the item whose `mod` keyword is at token
+/// `at`, read from the raw text between the `=` and the `]` the tokens delimit.
+///
+/// The scan masks literals and comments, so the attribute groups before the keyword are visible in
+/// the tokens while their string values are not: the walk goes backwards over the item's `#[…]`
+/// groups — a masked string contributes no tokens — until the token before a group is not another
+/// group's `]`, which is where the previous item ends. A value holding `"` or `]`, an escape
+/// sequence, and a `#[cfg_attr(…, path = …)]` spelling are outside what a module declaration here
+/// writes: the first is refused (no value read), the last is left unread, and the module resolves
+/// by name or the move is refused as it was before.
+fn path_attribute_before(scan: &Scan<'_>, at: usize) -> Option<String> {
+    let mut cursor = at;
+    loop {
+        cursor = cursor.checked_sub(1)?;
+        if !scan.is_punct(cursor, b']') {
+            return None; // the previous item ends here; nothing is attached to this one
+        }
+        let close = cursor;
+        let mut depth = 0usize;
+        loop {
+            cursor = cursor.checked_sub(1)?;
+            if scan.is_punct(cursor, b']') {
+                depth += 1;
+            } else if scan.is_punct(cursor, b'[') {
+                if depth == 0 {
+                    break;
+                }
+                depth -= 1;
+            }
+        }
+        cursor = cursor.checked_sub(1)?;
+        if !scan.is_punct(cursor, b'#') {
+            return None;
+        }
+        let open = cursor + 1;
+        if scan.ident(open + 1) == Some("path") && scan.is_punct(open + 2, b'=') {
+            let written = &scan.text[scan.tokens[open + 2].end..scan.tokens[close].start];
+            return string_literal_value(written.trim());
+        }
+    }
+}
+
+/// The value of the string literal `literal`, plain or raw, as a path attribute writes it.
+fn string_literal_value(literal: &str) -> Option<String> {
+    literal
+        .strip_prefix("r#\"")
+        .and_then(|rest| rest.strip_suffix("\"#"))
+        .or_else(|| {
+            literal
+                .strip_prefix("r\"")
+                .and_then(|rest| rest.strip_suffix('"'))
+        })
+        .or_else(|| {
+            literal
+                .strip_prefix('"')
+                .and_then(|rest| rest.strip_suffix('"'))
+        })
+        .map(str::to_string)
 }
 
 /// Read the top-level `use` item whose keyword is at token `at` into `items`, each leaf stamped with

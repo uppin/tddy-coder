@@ -56,7 +56,7 @@ impl DaemonSessionHost {
             Arc::clone(&self.cli_manager),
             Arc::clone(&self.sandbox_manager),
         )
-        .with_tab_jails(Arc::clone(&self.tab_jails))
+        .with_tab_jails(Arc::clone(&self.registries.tab_jails))
     }
 
     /// Start every jailed shell tab's jail through `spawn` instead of the launch topic's own jail
@@ -66,7 +66,7 @@ impl DaemonSessionHost {
         mut self,
         spawn: Arc<dyn tddy_daemon_sandbox::tab_jails::TabJailSpawn>,
     ) -> Self {
-        self.tab_jail_spawn = Some(spawn);
+        self.installs.tab_jail_spawn = Some(spawn);
         self
     }
 
@@ -77,7 +77,7 @@ impl DaemonSessionHost {
         mut self,
         shells: Arc<dyn tddy_agent_launch::tab_target_shell::TabTargetShell>,
     ) -> Self {
-        self.tab_target_shell = Some(shells);
+        self.installs.tab_target_shell = Some(shells);
         self
     }
 
@@ -183,10 +183,10 @@ impl DaemonSessionHost {
             self.launch_coding_agents(),
             self.tddy_data_dir.clone(),
             tmux,
-            Arc::clone(&self.session_closes),
+            Arc::clone(&self.registries.session_closes),
         )
         .with_tab_jails(
-            Arc::clone(&self.tab_jails),
+            Arc::clone(&self.registries.tab_jails),
             self.launch_sessions().tab_jail_spawn(),
         )
         .with_tab_target_shell(self.launch_sessions().tab_target_shell())

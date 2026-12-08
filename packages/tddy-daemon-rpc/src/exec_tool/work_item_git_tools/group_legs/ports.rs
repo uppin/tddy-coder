@@ -13,7 +13,7 @@ use tddy_tool_engine::start_ledger::{StartHandle, StartLedgerRecord};
 use tddy_tool_engine::start_session_args::StartSessionArgs;
 use tddy_worktree_service::filesystem_space::local_filesystem_space;
 
-use crate::exec_tool::project_home::DaemonProjectHome;
+use crate::exec_tool::project_home::daemon_home::DaemonProjectHome;
 
 /// How the spawn leg starts the group's session and reads its start: the daemon's start path,
 /// late-bound ([`crate::families::RpcHandlers::attach_group_session_start`]) so a suite records the

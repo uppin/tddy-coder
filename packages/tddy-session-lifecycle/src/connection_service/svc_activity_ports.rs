@@ -121,13 +121,13 @@ impl DaemonSessionHost {
             tddy_data_dir: self.tddy_data_dir.clone(),
             // The same `Arc` the sandbox tool handler and the hook path publish into, so an in-jail
             // tool call and a `claude` hook reach one stream.
-            activity: Arc::clone(&self.agent_activity_hub),
-            conversation_frames: Arc::clone(&self.agent_conversation_frames),
+            activity: Arc::clone(&self.registries.agent_activity_hub),
+            conversation_frames: Arc::clone(&self.registries.agent_conversation_frames),
             session_labels: Arc::new(SessionsNamedAsListSessionsNamesThem {
                 agents: self.coding_agents.agents_shared(),
             }),
-            deltas: Arc::clone(&self.session_delta_stores),
-            notifications: self.session_notification_bus.clone(),
+            deltas: Arc::clone(&self.ports.session_delta_stores),
+            notifications: self.installs.session_notification_bus.clone(),
             // The routing id, as `svc_session_files_ports` hands it: the one a web client names in
             // `?host=` to reach a session on this daemon.
             daemon_instance_id: tddy_daemon_kernel::daemon_identity::local_instance_id_for_config(

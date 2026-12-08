@@ -8,9 +8,11 @@ surface is [session-service.md](session-service.md); the test suites are [test-s
 
 ## Sizes, and how they are counted
 
-About **5.6k production lines** in 38 non-test `src/*.rs` files. The largest is `connection_service.rs`
-(525, in [`code-issues/`](code-issues/oversized-file-connection-service.md)); every other file is under
-500. One function is over 150 lines, `handle_rpc` in `daemon_rpc_handler.rs` (185, the RPC dispatch table),
+About **5.6k production lines** in 39 non-test `src/*.rs` files. The largest whole file is
+`coding_agent_launcher.rs` (1,071 lines); `connection_service.rs` came under budget with the
+`#bounds` daemon-host sweep (413 whole lines, 288 by `tddy-tools restructure lines`), which closed
+its [`code-issues/`](code-issues/oversized-file-connection-service.md) record. One function is over 150
+lines, `handle_rpc` in `daemon_rpc_handler.rs` (185, the RPC dispatch table),
 in [`code-issues/`](code-issues/complexity-daemon-rpc-handler-handle-rpc.md). The size is above the ~4.5k the
 wiring definition projected, by the 366-line `test_util` (ungated: the tests of `tddy-daemon` and
 `tddy-daemon-rpc` name `tddy_session_lifecycle::test_util`, so a `test-util` feature would put feature lines
@@ -35,11 +37,12 @@ module, so it reads the host's private fields directly and needs `pub(super)` at
 
 | File | Holds |
 |---|---|
-| `connection_service.rs` | the struct, the `mod` lines, the facade blocks ([facades](#modules-that-live-below-this-crate-and-their-facades)), the re-export of `ROSTER_KEEPALIVE_INTERVAL` (the constant itself is in `connection_service/roster_keepalive.rs`) and the compile-time check that two keepalives fit inside a relay's idle deadline |
+| `connection_service.rs` | the struct — its 43 constant fields regrouped into `svc_host_groups.rs`'s `HostPorts` (`ports`), `HostInstalls` (`pub(crate) installs`) and `HostRegistries` (`registries`), one field per group, every other field as it was — the `mod` lines, the facade blocks ([facades](#modules-that-live-below-this-crate-and-their-facades)), the re-export of `ROSTER_KEEPALIVE_INTERVAL` (the constant itself is in `connection_service/roster_keepalive.rs`) and the compile-time check that two keepalives fit inside a relay's idle deadline |
+| `svc_host_groups.rs` | the host's constant field groups, regrouped out of the struct by the `#bounds` daemon-host sweep (operator-consented hand regrouping): `HostPorts::unwired()` (the no-op ports), `HostInstalls` (the `None` slots the `with_*` builders fill; its `rpc_families` field is `pub(crate)`, the reach the field had on the host) and `HostRegistries` (the fresh in-memory stores) — the fields' doc comments moved with them |
 | `svc_host_builders.rs` (children `rpc_activity.rs`, `svc_room_builders.rs`, `stores.rs`, `svc_credential_builders.rs`) | `DaemonSessionHost::new(…, coding_agents)` (its `agent_tool_sockets` defaults to a `PerOsUser` `AgentToolSockets`; `with_agent_tool_sockets` installs the runtime's, `agent_tool_sockets()` shares it; `with_host_sessions_merged(merged)` serves the host-session service on those per-user sockets for a binary host, while an embedded host keeps binding its own host sockets) and every `with_*` / `set_*` builder — the five room-port builders (`with_room_admission`, `_directory`, `_broadcast`, `_tokens`, `_connector`) in `svc_room_builders.rs` — and the "sandbox RPC bridge not installed" refusal a sandboxed start meets when the runtime never called `install_sandbox_rpc_bridge` |
 | `svc_reachable_sessions.rs` | `with_session_reach` and `impl ReachableSessions for DaemonSessionHost`, the host as a [session-reach extension](../../tddy-daemon-extensions/docs/extension-ports.md) sees it |
 | `handler_state.rs` | the per-topic builders: `agent_roster()`, `split_sessions()`, `launch_sessions()`, `attachment_state()`, `presenter_observer_deps()`, `demo_vm_service_state()`, and the free-function delegate `session_dir_for` |
-| `daemon_rpc_handler.rs` | `DaemonRpcHandler`'s `HostRpcHandler` impl: `handle_rpc` dispatches what a jail's bridge relays (family B, `SessionAgentService`), and `BoundJailSession` names the session the jail serves |
+| `daemon_rpc_handler.rs` | `DaemonRpcHandler` — the struct and its `host()` upgrade (moved here from `connection_service.rs` by the `#bounds` daemon-host sweep; `pub(super)`, constructed by `svc_host_builders.rs`) — and its `HostRpcHandler` impl: `handle_rpc` dispatches what a jail's bridge relays (family B, `SessionAgentService`), and `BoundJailSession` names the session the jail serves |
 | `svc_agent_host_ports.rs` (child `session_room_opening.rs`) | the one `impl AgentHostCallbacks`, `impl SplitHost` and `impl LaunchHost` for the host, and the host's `ensure_session_room` |
 | `svc_agent_roster_wiring.rs`, `svc_conversation_worktree_wiring.rs`, `svc_session_identity_wiring.rs` | the host's `RemoteSnapshotSource` impl, its serving of a jail-relayed `ConversationWorktree` request, and the session-identity methods (up to 57 lines each) |
 | `svc_list_exec_tools_wiring.rs` | `list_exec_tools_from_jail`: a jail-relayed `ListExecTools`, answered by the jail's own session's recorded role (`session_offered_catalog`); a request naming another session is `PERMISSION_DENIED` |

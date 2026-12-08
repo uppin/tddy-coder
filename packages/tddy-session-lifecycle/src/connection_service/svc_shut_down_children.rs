@@ -32,7 +32,7 @@ impl DaemonSessionHost {
                 main_jails.len()
             );
         }
-        let tab_jails = self.tab_jails.stop_all().await;
+        let tab_jails = self.registries.tab_jails.stop_all().await;
         if !tab_jails.is_empty() {
             log::info!(
                 "shutdown: stopped {} tab jail(s): {tab_jails:?}",

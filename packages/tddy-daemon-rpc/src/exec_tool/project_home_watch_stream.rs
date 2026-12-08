@@ -28,8 +28,8 @@ use tddy_tool_engine::project_home_watch_tools::NO_SESSION_WATCHES;
 use tddy_worktree_service::session_target::HomeCaller;
 use tokio::time::Instant;
 
-use super::project_home::DaemonProjectHome;
 use super::watch_wake::wake_event_text;
+use crate::exec_tool::project_home::daemon_home::DaemonProjectHome;
 
 /// How often a held call re-takes its batch: it renews the stream's lease while it waits, well
 /// inside the shortest lease a host is built with.

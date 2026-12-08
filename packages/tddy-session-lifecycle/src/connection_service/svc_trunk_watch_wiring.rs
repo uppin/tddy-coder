@@ -334,7 +334,7 @@ impl DaemonSessionHost {
         // The builders' order is not fixed: the daemon attaches its vaults after this, and a test
         // may attach them before — start the cell with whatever the host already holds, so either
         // order is read the same way.
-        if let Some(attached) = self.credential_vaults.clone() {
+        if let Some(attached) = self.installs.credential_vaults.clone() {
             vaults.put(attached);
         }
         let inbox = Arc::new(GithubInbox::new(
@@ -356,7 +356,7 @@ impl DaemonSessionHost {
             Arc::clone(&liveness) as Arc<dyn SubscriberLiveness>,
             bus,
         ));
-        self.trunk_watching = Some(Arc::new(TrunkWatching {
+        self.installs.trunk_watching = Some(Arc::new(TrunkWatching {
             watcher,
             liveness,
             inbox,
@@ -369,7 +369,8 @@ impl DaemonSessionHost {
 
     /// The trunk watcher installed with [`Self::with_trunk_watch`], or `None` on a host with none.
     pub fn trunk_watcher(&self) -> Option<Arc<TrunkWatcher>> {
-        self.trunk_watching
+        self.installs
+            .trunk_watching
             .as_ref()
             .map(|watching| Arc::clone(&watching.watcher))
     }
@@ -383,7 +384,7 @@ impl DaemonSessionHost {
         session_id: &str,
         session_token: &str,
     ) {
-        let Some(watching) = &self.trunk_watching else {
+        let Some(watching) = &self.installs.trunk_watching else {
             return;
         };
         watching.liveness.note_started(session_id);
@@ -403,7 +404,7 @@ impl DaemonSessionHost {
     /// The task that drives the trunk watcher on the deadline it returns, or `None` on a host
     /// with no watcher.
     pub fn spawn_trunk_watch(&self) -> Option<tokio::task::JoinHandle<()>> {
-        let watching = Arc::clone(self.trunk_watching.as_ref()?);
+        let watching = Arc::clone(self.installs.trunk_watching.as_ref()?);
         let host = self.clone();
         Some(tokio::spawn(async move {
             loop {
@@ -435,6 +436,7 @@ impl SessionPullRequests for DaemonSessionHost {
         session_token: &str,
     ) -> Result<PullRequestSite, Status> {
         let watching = self
+            .installs
             .trunk_watching
             .as_ref()
             .ok_or_else(|| Status::failed_precondition("this daemon has no GitHub inbox"))?;
@@ -464,7 +466,7 @@ impl SessionPullRequests for DaemonSessionHost {
         project_id: &str,
         branch: &str,
     ) -> Option<PullRequestSummary> {
-        let watching = self.trunk_watching.as_ref()?;
+        let watching = self.installs.trunk_watching.as_ref()?;
         let (_, row) =
             super::service_util::find_registered_project(&self.tddy_data_dir, os_user, project_id)
                 .ok()?;

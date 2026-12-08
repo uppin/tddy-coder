@@ -22,7 +22,7 @@ use tddy_tool_engine::ToolOutcome;
 use tddy_worktree_service::session_target::HomeCaller;
 
 use super::super::ExecToolRpcHandler;
-use super::DaemonProjectHome;
+use crate::exec_tool::project_home::daemon_home::DaemonProjectHome;
 
 #[async_trait]
 impl AutomationToolPort for DaemonProjectHome {

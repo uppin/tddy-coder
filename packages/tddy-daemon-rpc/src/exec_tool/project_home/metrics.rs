@@ -12,7 +12,7 @@ use tddy_tool_engine::metrics_tools::{
 };
 use tddy_worktree_service::session_target::HomeCaller;
 
-use super::DaemonProjectHome;
+use crate::exec_tool::project_home::daemon_home::DaemonProjectHome;
 
 #[async_trait]
 impl MetricsToolPort for DaemonProjectHome {

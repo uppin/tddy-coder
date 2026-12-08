@@ -43,9 +43,9 @@ use tddy_tool_engine::work_queue_tools::{addressed_stack_id, WorkQueueCaller, Wo
 use tddy_tool_engine::ToolOutcome;
 
 use super::project_home::caller::record_call;
-use super::project_home::DaemonProjectHome;
 use super::work_queue_tools::{work_queue_caller_of, DaemonStackTools, WorkQueueGithubClients};
 use super::ExecToolRpcHandler;
+use crate::exec_tool::project_home::daemon_home::DaemonProjectHome;
 
 impl ExecToolRpcHandler {
     /// Serve `req`'s stack git tool: read the caller's records (the owner of its own queue and

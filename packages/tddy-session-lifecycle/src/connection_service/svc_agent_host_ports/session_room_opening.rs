@@ -24,7 +24,8 @@ impl DaemonSessionHost {
         session_dir: &Path,
         worktree_root: &Path,
     ) -> Result<Option<OpenedRoom>, Status> {
-        self.session_reach
+        self.ports
+            .session_reach
             .open_now(
                 ReachedSession {
                     session_id: session_id.to_string(),

@@ -21,7 +21,7 @@ use tddy_worktree_service::worktrees::{
     clean_worktree_under_repo, remove_worktree_under_repo, CleanWorktreeError, RemoveWorktreeError,
 };
 
-use crate::exec_tool::project_home::DaemonProjectHome;
+use crate::exec_tool::project_home::daemon_home::DaemonProjectHome;
 
 #[async_trait]
 impl ProjectHomeLifecyclePort for DaemonProjectHome {
