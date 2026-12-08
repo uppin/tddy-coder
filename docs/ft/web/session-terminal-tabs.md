@@ -182,6 +182,11 @@ without resuming the agent first.
   - A **toast** over it reads "This session is not running" with a **Resume** action. While the
     resume runs the action shows a spinner and cannot be pressed again; a refused resume shows its
     reason in the toast, and the greyed view stays.
+  - While the resume runs, the toast lists the steps the daemon reports (`StreamResumeSession`):
+    each step's words in the order it began — re-attaching the tmux session, placing the session's
+    files, starting the agent, updating the worktree — a check once a step is done, the running
+    step's elapsed seconds, and the remote command the resume last ran on its target. A resume that
+    fails keeps the list with the step it stopped at still marked running, next to the error.
   - The recorded ACP transcript is the inspector's **Activity** tab — see
     [Inactive session activities](inactive-session-activities.md#inspector-activity-tab).
 - **Terminal tabs**: the terminals the daemon already runs for the session (`ListTerminalSessions`),
@@ -229,6 +234,10 @@ without resuming the agent first.
     toast with **Resume**; the terminals the daemon lists for it; its agent conversations; and `+`.
     Its terminals start in the session's recorded worktree and are still in the strip, the same
     terminals, after Resume. Resume goes live at once, not at the next session-list poll.
+    While the resume runs, the toast lists the steps the daemon reports (`StreamResumeSession`):
+    each step's words in the order it began, a check once done, the running step's elapsed seconds
+    and the remote command in flight; a failure keeps the list with the step it stopped at running,
+    next to the error.
 11. The menu lists the host's tmux sessions for the session's OS user when it opens; choosing one
     opens a **tmux: <name>** tab attached to it, which every viewer lists under the same label.
     Closing it detaches, leaving the tmux session running. The section shows **No tmux sessions**

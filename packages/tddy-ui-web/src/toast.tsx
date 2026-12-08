@@ -1,3 +1,4 @@
+import type React from "react"
 import { Loader2 } from "lucide-react"
 import { Button } from "./button"
 import { InlineError } from "./inline-error"
@@ -23,11 +24,14 @@ interface ToastProps {
   action?: ToastAction
   /** Why the action last failed; rendered with `role="alert"`. */
   error?: string | null
+  /** What the action is doing while it runs — a step list — rendered under the message
+   *  (`#live-truth` 2/5). */
+  progress?: React.ReactNode
   /** The toast's test id; its action is `<testId>-action`, its error `<testId>-error`. */
   testId: string
 }
 
-function Toast({ message, action, error = null, testId }: ToastProps) {
+function Toast({ message, action, error = null, progress = null, testId }: ToastProps) {
   return (
     <div
       data-testid={testId}
@@ -48,6 +52,7 @@ function Toast({ message, action, error = null, testId }: ToastProps) {
           </Button>
         )}
       </div>
+      {progress != null && <div className="w-full px-3">{progress}</div>}
       <InlineError testId={`${testId}-error`} message={error} className="mt-2 max-w-md text-center" />
     </div>
   )

@@ -244,12 +244,16 @@ describe("the selected session's actions", () => {
   });
 
   it("shows the daemon's reason when a resume fails", () => {
-    // Given
-    const backend = aSessionServiceBackend({ sessions: [DORMANT] }).failWith(
-      SessionService.method.resumeSession,
-      Code.FailedPrecondition,
-      "the session's worktree was removed",
-    );
+    // Given — a daemon that refuses the streamed resume
+    const backend = aSessionServiceBackend({
+      sessions: [DORMANT],
+      streamResumeSession: async function* () {
+        throw new ConnectError(
+          "the session's worktree was removed",
+          Code.FailedPrecondition,
+        );
+      },
+    });
     mountDrawer(backend);
     sessionsDrawerPage.selectEndedSession(DORMANT.sessionId);
 

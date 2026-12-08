@@ -607,13 +607,17 @@ const WORK_QUEUE_METHODS: [&str; 28] = [
 /// set up with the New-session form.
 /// `WatchSessions` (`#bounds` 6/13) joined so the sessions drawer follows a pushed list instead of
 /// polling `ListSessions`.
-const RESIDUAL_METHODS: [&str; 30] = [
+/// `StreamResumeSession` and `StreamEnsureProjectHomeSession` (`#live-truth` 2/5) joined as the
+/// streaming twins of `ResumeSession` and `EnsureProjectHomeSession`, so a resume shows its progress.
+const RESIDUAL_METHODS: [&str; 32] = [
     "ListSessions",
     "StartSession",
     "StreamStartSession",
     "ConnectSession",
     "ResumeSession",
+    "StreamResumeSession",
     "EnsureProjectHomeSession",
+    "StreamEnsureProjectHomeSession",
     "SignalSession",
     "DeleteSession",
     "RenameSession",

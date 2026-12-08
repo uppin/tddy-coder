@@ -866,3 +866,173 @@ async fn the_first_stream_does_not_reattach_a_session_whose_agent_is_recorded_en
         (ReattachOutcome::Skipped(ReattachSkip::AgentEnded), false, 1)
     );
 }
+
+/// Every event of `session_id`'s streamed resume on `host` in `mode`, or the status that ended it.
+async fn the_streamed_resume_of(
+    host: &DaemonSessionHost,
+    session_id: &str,
+    mode: tddy_service::proto::session::ResumeMode,
+) -> Result<Vec<tddy_service::proto::session::ResumeSessionEvent>, tddy_rpc::Status> {
+    use futures_util::StreamExt;
+    use tddy_service::proto::session::SessionService as _;
+    let stream = host
+        .stream_resume_session(Request::direct(
+            tddy_service::proto::session::StreamResumeSessionRequest {
+                session_token: VALID_TOKEN.to_string(),
+                session_id: session_id.to_string(),
+                mode: mode as i32,
+            },
+        ))
+        .await?
+        .into_inner();
+    let mut events = Vec::new();
+    let mut stream = stream;
+    while let Some(event) = stream.next().await {
+        events.push(event?);
+    }
+    Ok(events)
+}
+
+/// The `(step, boundary)` of every phase event, in order.
+fn phases_in(
+    events: &[tddy_service::proto::session::ResumeSessionEvent],
+) -> Vec<(
+    tddy_service::proto::session::start_phase::Step,
+    tddy_service::proto::session::start_phase::Boundary,
+)> {
+    use tddy_service::proto::session::resume_session_event::Event;
+    events
+        .iter()
+        .filter_map(|event| match &event.event {
+            Some(Event::Phase(phase)) => Some((phase.step(), phase.boundary())),
+            _ => None,
+        })
+        .collect()
+}
+
+/// The session id of the stream's last event, when it is the result.
+fn result_session_of(
+    events: &[tddy_service::proto::session::ResumeSessionEvent],
+) -> Option<String> {
+    use tddy_service::proto::session::resume_session_event::Event;
+    match events.last().and_then(|event| event.event.as_ref()) {
+        Some(Event::Result(result)) => Some(result.session_id.clone()),
+        _ => None,
+    }
+}
+
+#[tokio::test]
+#[serial_test::serial]
+async fn a_streamed_resume_of_a_live_tmux_session_reports_its_reattach_then_the_result() {
+    use tddy_service::proto::session::start_phase::{Boundary, Step};
+    // Given a tmux-run session that outlived its daemon
+    let daemon = a_daemon_with_a_private_tmux().await;
+    let (session_id, _) = daemon.is_running_in_tmux().await;
+    daemon.host.shut_down_children().await;
+    let fresh = daemon.restarted();
+
+    // When it is resumed as a stream
+    let events = the_streamed_resume_of(
+        &fresh,
+        &session_id,
+        tddy_service::proto::session::ResumeMode::Resume,
+    )
+    .await
+    .expect("StreamResumeSession succeeds");
+
+    // Then it reports the re-attach as it begins and ends, then the resumed session, launching
+    // nothing
+    assert_eq!(
+        (
+            phases_in(&events),
+            result_session_of(&events),
+            daemon.launch_count()
+        ),
+        (
+            vec![
+                (Step::Reattach, Boundary::Begin),
+                (Step::Reattach, Boundary::End)
+            ],
+            Some(session_id.clone()),
+            1
+        )
+    );
+}
+
+#[tokio::test]
+#[serial_test::serial]
+async fn a_streamed_resume_of_a_session_whose_tmux_is_gone_reports_its_files_and_agent_then_the_result(
+) {
+    use tddy_service::proto::session::start_phase::{Boundary, Step};
+    // Given a tmux-run session whose daemon and tmux session are both gone
+    let daemon = a_daemon_with_a_private_tmux().await;
+    let (session_id, _) = daemon.is_running_in_tmux().await;
+    let name = daemon.tmux_session_of(&session_id);
+    daemon.host.shut_down_children().await;
+    assert!(daemon
+        .tmux
+        .tmux(&["kill-session", "-t", &name])
+        .status
+        .success());
+    let fresh = daemon.restarted();
+
+    // When it is resumed as a stream
+    let events = the_streamed_resume_of(
+        &fresh,
+        &session_id,
+        tddy_service::proto::session::ResumeMode::Resume,
+    )
+    .await
+    .expect("StreamResumeSession succeeds");
+
+    // Then it reports placing the session's files and launching the agent, then the session
+    assert_eq!(
+        (phases_in(&events), result_session_of(&events)),
+        (
+            vec![
+                (Step::Reattach, Boundary::Begin),
+                (Step::SessionFiles, Boundary::Begin),
+                (Step::SessionFiles, Boundary::End),
+                (Step::Agent, Boundary::Begin),
+                (Step::Agent, Boundary::End)
+            ],
+            Some(session_id.clone())
+        )
+    );
+}
+
+#[tokio::test]
+#[serial_test::serial]
+async fn a_reattach_only_resume_of_a_session_whose_tmux_is_gone_fails_and_launches_no_agent() {
+    // Given a tmux-run session whose daemon and tmux session are both gone
+    let daemon = a_daemon_with_a_private_tmux().await;
+    let (session_id, _) = daemon.is_running_in_tmux().await;
+    let name = daemon.tmux_session_of(&session_id);
+    daemon.host.shut_down_children().await;
+    assert!(daemon
+        .tmux
+        .tmux(&["kill-session", "-t", &name])
+        .status
+        .success());
+    let fresh = daemon.restarted();
+
+    // When it is resumed as a stream that may only re-attach
+    let resumed = the_streamed_resume_of(
+        &fresh,
+        &session_id,
+        tddy_service::proto::session::ResumeMode::ReattachOnly,
+    )
+    .await;
+
+    // Then it fails naming the gone tmux session, and claude is not launched again
+    let refusal = resumed.expect_err("a re-attach-only resume of a gone tmux session fails");
+    assert_eq!(
+        (
+            refusal.code(),
+            refusal.message().contains("tmux session is gone"),
+            daemon.launch_count()
+        ),
+        (tddy_rpc::Code::FailedPrecondition, true, 1),
+        "refusal: {refusal:?}"
+    );
+}

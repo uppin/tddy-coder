@@ -5,7 +5,7 @@
  */
 
 import React from "react";
-import { SessionService, Signal } from "tddy-client-web/gen/session_pb";
+import { ResumeMode, SessionService, Signal } from "tddy-client-web/gen/session_pb";
 import { SessionsDrawerScreen } from "../../src/SessionsDrawerScreen";
 import { withSelectedDaemon } from "../support/rpc/withSelectedDaemon";
 import { aSessionServiceBackend } from "../support/rpc/daemonSessionHostBackend";
@@ -205,10 +205,10 @@ describe("SessionInspectorAcceptance — inspector drawer open/expand/close and 
   });
 
   // -------------------------------------------------------------------------
-  // AC7: Resume calls ResumeSession with correct id
+  // AC7: Resume streams the resume with the correct session id (`#live-truth` 2/5)
   // -------------------------------------------------------------------------
 
-  it("calls ResumeSession with the disconnected session id when Resume is clicked in the inspector", () => {
+  it("streams the resume with the disconnected session id when Resume is clicked in the inspector", () => {
     // Given
     const backend = aSessionServiceBackend({ sessions: [DISCONNECTED_SESSION] });
 
@@ -220,9 +220,9 @@ describe("SessionInspectorAcceptance — inspector drawer open/expand/close and 
 
     // Then
     cy.wrap(backend).should((b) => {
-      const calls = b.callsTo(SessionService.method.resumeSession);
-      expect(calls).to.have.length(1);
-      expect(calls[0].sessionId).to.equal(DISCONNECTED_SESSION.sessionId);
+      expect(b.streamedResumes).to.deep.equal([
+        { sessionId: DISCONNECTED_SESSION.sessionId, mode: ResumeMode.RESUME },
+      ]);
     });
   });
 
@@ -404,10 +404,9 @@ describe("SessionInspectorAcceptance — the attachment does not drive the inspe
     // drawer is still as the operator left it. Asserting the RPC rather than a terminal because the
     // base view follows the daemon's session list, which still reports this fixture dormant.
     cy.wrap(null).should(() => {
-      const resumed = backend
-        .callsTo(SessionService.method.resumeSession)
-        .map((c) => c.sessionId);
-      expect(resumed, "ResumeSession calls").to.deep.equal([DISCONNECTED_SESSION.sessionId]);
+      expect(backend.streamedResumes, "Resume streams").to.deep.equal([
+        { sessionId: DISCONNECTED_SESSION.sessionId, mode: ResumeMode.RESUME },
+      ]);
     });
     sessionsDrawerPage.inspectorDrawer().should("have.attr", "data-state", "open");
   });

@@ -36,6 +36,13 @@ service SessionService {
   rpc StreamStartSession(StartSessionRequest) returns (stream StartSessionEvent);
   rpc ConnectSession(ConnectSessionRequest) returns (ConnectSessionResponse);
   rpc ResumeSession(ResumeSessionRequest) returns (ResumeSessionResponse);
+  // Streaming twin of ResumeSession (`#live-truth` 2/5): reports each slow step of the resume as a
+  // StartPhase (STEP_REATTACH, STEP_SESSION_FILES, STEP_AGENT), every command it ran on a target
+  // (StartRemoteCall / StartRemoteCallActivity) and keep-alives, then exactly one terminal
+  // ResumeSessionResponse equal to the unary call's. A failure terminates the stream with the error
+  // and never emits a result. RESUME_MODE_REATTACH_ONLY re-attaches a living tmux session or fails
+  // FAILED_PRECONDITION naming why — it never relaunches the agent.
+  rpc StreamResumeSession(StreamResumeSessionRequest) returns (stream ResumeSessionEvent);
   // Set up, replace, resume, or return the project's main (project-home session): one managed,
   // read-only claude-cli session per project on a dedicated home worktree at the project's main
   // branch ref, recorded on the project as `ProjectEntry.home_session_id`. With a `start` spec it
@@ -44,6 +51,10 @@ service SessionService {
   // (invalid_argument), and so is a requested role (permission_denied). Without one it reaches the
   // recorded main, not_found when none is recorded or the recorded one no longer exists.
   rpc EnsureProjectHomeSession(EnsureProjectHomeSessionRequest) returns (EnsureProjectHomeSessionResponse);
+  // Streaming twin of EnsureProjectHomeSession (`#live-truth` 2/5): the resume's progress events, plus
+  // STEP_WORKTREE while a stopped main's home worktree fast-forwards, then exactly one terminal
+  // EnsureProjectHomeSessionResponse.
+  rpc StreamEnsureProjectHomeSession(EnsureProjectHomeSessionRequest) returns (stream EnsureProjectHomeSessionEvent);
   rpc SignalSession(SignalSessionRequest) returns (SignalSessionResponse);
   rpc DeleteSession(DeleteSessionRequest) returns (DeleteSessionResponse);
   // Give a session a name, or clear it: the name is recorded as `display_name` in the session's
@@ -136,6 +147,10 @@ message StartPhase {
     STEP_AGENT = 3;
     // Cloning the session's project onto this host; only when the project is not here yet.
     STEP_CLONE = 4;
+    // Re-attaching the agent's living tmux session; a resume only (`#live-truth` 2/5).
+    STEP_REATTACH = 5;
+    // Placing the session's hooks, settings, prompt and pointer for its agent; a resume only.
+    STEP_SESSION_FILES = 6;
   }
   enum Boundary {
     BOUNDARY_UNSPECIFIED = 0;
@@ -297,6 +312,44 @@ message UnreachableSessionHost {
 message ResumeSessionRequest {
   string session_token = 1;
   string session_id = 2;
+}
+
+// How a streamed resume may bring a session back (`#live-truth` 2/5).
+enum ResumeMode {
+  // Re-attach the agent's tmux session when it lives, relaunch the agent otherwise: ResumeSession's
+  // own behaviour.
+  RESUME_MODE_RESUME = 0;
+  // Re-attach a living tmux session only; anything else fails FAILED_PRECONDITION naming why, and no
+  // agent is ever launched — for a session whose agent may still run where it cannot be asked.
+  RESUME_MODE_REATTACH_ONLY = 1;
+}
+
+message StreamResumeSessionRequest {
+  string session_token = 1;
+  string session_id = 2;
+  ResumeMode mode = 3;
+}
+
+// One event of a streamed resume: progress, then exactly one result.
+message ResumeSessionEvent {
+  oneof event {
+    StartPhase phase = 1;
+    StartKeepAlive keep_alive = 2;
+    StartRemoteCall remote_call = 3;
+    StartRemoteCallActivity remote_call_activity = 4;
+    ResumeSessionResponse result = 5;
+  }
+}
+
+// One event of a streamed project-home ensure: progress, then exactly one result.
+message EnsureProjectHomeSessionEvent {
+  oneof event {
+    StartPhase phase = 1;
+    StartKeepAlive keep_alive = 2;
+    StartRemoteCall remote_call = 3;
+    StartRemoteCallActivity remote_call_activity = 4;
+    EnsureProjectHomeSessionResponse result = 5;
+  }
 }
 
 message ResumeSessionResponse {

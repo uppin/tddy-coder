@@ -30,6 +30,8 @@ consumer tracks "the last BEGIN without its END".
 | `STEP_WORKTREE` | fetching the project and cutting the session's git worktree |
 | `STEP_SEMANTIC_INDEX` | building the session's semantic index over that worktree; only when the request asked for one |
 | `STEP_AGENT` | launching the session's agent in the worktree |
+| `STEP_REATTACH` | probing and re-attaching a resume's tmux session; only a streamed resume or ensure reports it |
+| `STEP_SESSION_FILES` | placing a relaunched agent's files again — its hooks, settings, system prompt and session pointer; only a streamed resume or ensure reports it |
 
 `BOUNDARY_BEGIN` and `BOUNDARY_END` bracket each step. **A step that fails sends no END**: the stream
 terminates with the failure, so the last BEGIN a consumer saw names the step that failed.
@@ -116,3 +118,22 @@ the start code is described in
 [tddy-session-lifecycle's session-service.md](../../tddy-session-lifecycle/docs/session-service.md#start-phases).
 The web's rendering is in
 [tddy-session-create-web's start-progress.md](../../tddy-session-create-web/docs/start-progress.md).
+
+## The streamed resume and ensure
+
+`StreamResumeSession` and `StreamEnsureProjectHomeSession` are the streaming twins of `ResumeSession`
+and `EnsureProjectHomeSession`. They report the same progress vocabulary — `phase`, `keep_alive`,
+`remote_call` and `remote_call_activity` — as `ResumeSessionEvent` and
+`EnsureProjectHomeSessionEvent`, each ending with exactly one `result` equal to the unary call's
+answer; a failure terminates the stream with the error and never emits one.
+
+A resume reports `STEP_REATTACH` while it probes and re-attaches the session's tmux session — ended
+only when the agent is re-attached, left open when the resume goes on to relaunch — then, when it
+relaunches, `STEP_SESSION_FILES` and `STEP_AGENT` around the files and the launch, with keep-alives
+while the launch runs. On a target, every command the resume runs there is a `remote_call`. A resume
+of a sandboxed session or a `tool` session reports nothing yet. `RESUME_MODE_REATTACH_ONLY` refuses
+anything it cannot re-attach to with `FAILED_PRECONDITION` and never launches an agent.
+
+A streamed ensure of a stopped project main reports `STEP_WORKTREE` while the home worktree
+fast-forwards to the project's main branch ref, then the resume's own steps, then the `resumed`
+outcome; a streamed ensure with a start spec reports the start's phases as `StreamStartSession` does.

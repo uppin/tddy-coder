@@ -8,6 +8,7 @@ import { actionFailed, hostNotConnected } from "tddy-client-web";
 import { owningHostForSession } from "./utils/crossHostSessions";
 import type { AttachClaim } from "./attachClaim";
 import type { UseSessionAttachmentResult } from "./useSessionAttachment";
+import type { ResumeProgressListener } from "./resumeProgress";
 import { useHostLabel } from "tddy-client-web";
 import { useResumeRetryCycle, type ResumeRetryCycle } from "./resumeRetryCycle";
 
@@ -46,7 +47,7 @@ export interface SessionsDrawerPaneActions {
   /** Resume `sessionId` and say nothing of a failure: the pane's error shows it. */
   readonly handleResume: (sessionId: string) => void;
   /** Resume `sessionId`. Resolves once it is attached; rejects with why it did not land. */
-  readonly resume: (sessionId: string) => Promise<void>;
+  readonly resume: (sessionId: string, onProgress?: ResumeProgressListener) => Promise<void>;
   /** The resume retry cycle: a failed resume re-fires on the claim's back-off
    *  until it lands, the selection changes, or the operator cancels it — saying the current
    *  error and when the next attempt is due while it waits. */
@@ -101,8 +102,9 @@ export function useSessionsDrawerPaneActions({
   }, [state.status, clearPaneFailure]);
 
   // The one Resume action: the top bar's and the Agent tab's toast both call it. Resolves once the
-  // session is attached; rejects with why the resume did not land, which the toast shows.
-  const resume = async (sessionId: string): Promise<void> => {
+  // session is attached; rejects with why the resume did not land, which the toast shows. An
+  // Agent tab's toast reports each streamed event to its `onProgress` (`#live-truth` 2/5).
+  const resume = async (sessionId: string, onProgress?: ResumeProgressListener): Promise<void> => {
     clearPaneFailure();
     if (!activeHost) {
       const failure = actionFailed("Resume", hostNotConnected(owningHostLabel()));
@@ -126,7 +128,7 @@ export function useSessionsDrawerPaneActions({
         : (selectedInstanceId ?? ""),
     });
     try {
-      const failure = await resumeSession(sessionId, sessionToken, activeHost);
+      const failure = await resumeSession(sessionId, sessionToken, activeHost, onProgress);
       if (failure !== null) {
         // The resume never landed, so no attach was taken after all — release the claim so the
         // liveness effect can still attach if the session turns out to be alive.

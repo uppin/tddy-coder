@@ -21,6 +21,20 @@ use tddy_service::proto::session::{
 pub type SessionStartEventStream =
     Pin<Box<dyn Stream<Item = Result<StartSessionEvent, Status>> + Send>>;
 
+/// Server-streaming output for [`SessionHandler::stream_resume_session`] (`#live-truth` 2/5).
+pub type ResumeSessionEventStream = Pin<
+    Box<dyn Stream<Item = Result<tddy_service::proto::session::ResumeSessionEvent, Status>> + Send>,
+>;
+
+/// Server-streaming output for [`SessionHandler::stream_ensure_project_home_session`].
+pub type EnsureProjectHomeSessionEventStream = Pin<
+    Box<
+        dyn Stream<
+                Item = Result<tddy_service::proto::session::EnsureProjectHomeSessionEvent, Status>,
+            > + Send,
+    >,
+>;
+
 /// Server-streaming output for [`SessionHandler::close_session`].
 pub type CloseSessionEventStream =
     Pin<Box<dyn Stream<Item = Result<CloseSessionEvent, Status>> + Send>>;
@@ -56,6 +70,18 @@ pub trait SessionHandler: Send + Sync {
         &self,
         request: Request<ResumeSessionRequest>,
     ) -> Result<Response<ResumeSessionResponse>, Status>;
+
+    /// [`Self::resume_session`], streaming its progress, then its result (`#live-truth` 2/5).
+    async fn stream_resume_session(
+        &self,
+        request: Request<tddy_service::proto::session::StreamResumeSessionRequest>,
+    ) -> Result<Response<ResumeSessionEventStream>, Status>;
+
+    /// [`Self::ensure_project_home_session`], streaming its progress, then its result.
+    async fn stream_ensure_project_home_session(
+        &self,
+        request: Request<EnsureProjectHomeSessionRequest>,
+    ) -> Result<Response<EnsureProjectHomeSessionEventStream>, Status>;
 
     /// Start, resume, or return the project's project-home session (`#project-home` 4/7).
     async fn ensure_project_home_session(

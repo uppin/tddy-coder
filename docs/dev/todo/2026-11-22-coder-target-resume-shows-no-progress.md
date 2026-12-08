@@ -7,12 +7,18 @@ A resume of a session whose agent runs on a Coder workspace took about 2 minutes
 (the original start took about as long): it re-renders and re-places the hooks, settings, system
 prompt and session pointer over some 25 `coder ssh` round-trips, each paying a connection set-up. It
 does not redo the clone. The web UI shows nothing in that window, so an operator who clicked Resume
-sees no effect — which is how a double click launched two agents before #998 refused the second.
+    10|sees no effect — which is how a double click launched two agents before #998 refused the second.
 
-**Why deferred:** #998 fixed the duplicate launch and logs the resume's start and end; making the
-resume fast, or visible, is a separate change touching the remote launch steps another branch was
-editing at the time (`investigate/coder-target-back-channel`).
+**Resolved here (#1181, `#live-truth` 2/5):** the visible half. A resume can now be streamed
+(`StreamResumeSession`): it reports the tmux probe, the session files and the agent launch as
+`StartPhase` steps, and every `coder ssh` call it makes as a `remote_call`, and the Resume toast lists
+them as they arrive. The operator sees the resume in flight, step by step.
 
-**What would close it:** either batch the resume's remote steps into fewer `coder ssh` calls (skip
-re-placing files whose content is unchanged since the start), or report start progress to the UI the
-way a start's progress is reported, so a long resume reads as in flight; ideally both.
+**What still remains — the batching half:** the resume still makes one `coder ssh` round trip per
+step, roughly 25 of them per resume. Skipping re-placing files whose content is unchanged since the
+start — batching the remote steps into fewer calls — is the remaining work; the streamed progress made
+each visible call legible, not fewer.
+
+**What would close it:** batch the resume's remote steps into fewer `coder ssh` calls (skip re-placing
+files whose content is unchanged since the start), so a Coder-target resume takes round trips
+proportional to what actually changed rather than to how many steps it runs.

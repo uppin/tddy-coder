@@ -70,6 +70,19 @@ As a developer, I want to start a raw Claude Code CLI session from the tddy web 
     start and on resume, and a stopped session's `GetTerminalHistory(main)` is served from it — see
     [Terminal sessions § History of a stopped agent terminal](terminal-sessions.md#history-of-a-stopped-agent-terminal).
 
+### The resume's progress, streamed
+
+`StreamResumeSession` is the streaming twin of `ResumeSession`: the same resume, with each slow step
+reported as it runs — the tmux probe (`REATTACH`), placing the session's files (`SESSION_FILES`) and
+launching the agent (`AGENT`) as `StartPhase` begin/end pairs, every command the resume runs on its
+target as `remote_call`, and keep-alives while a launch runs — then exactly one result equal to the
+unary call's. A resume of a session whose tmux session lives re-attaches and reports only the
+re-attach step; one whose tmux session is gone reports the files and the agent. `RESUME_MODE_REATTACH_ONLY`
+re-attaches a living tmux session and refuses anything else with `FAILED_PRECONDITION` naming why —
+it never relaunches the agent. The web's Resume toast over a stopped session's Agent tab lists these
+steps as they arrive
+([session-terminal-tabs](../web/session-terminal-tabs.md#stopped-sessions)).
+
 ### Resume after `/clear`
 
 17. When the agent runs `/clear`, its `SessionEnd` hook reports the session's current conversation

@@ -36,6 +36,8 @@ use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_core::session_metadata::PROJECT_HOME_ROLE;
 use tddy_projects::project_storage::{self, ProjectData};
 use tddy_rpc::{Request, Response, Status};
+use tddy_service::proto::session::start_phase::Step as StartStep;
+use tddy_service::proto::session::ResumeMode;
 use tddy_service::proto::session::{
     EnsureProjectHomeSessionRequest, EnsureProjectHomeSessionResponse, ListSessionsRequest,
     ResumeSessionRequest, SessionEntry, StartSessionRequest,
@@ -100,13 +102,63 @@ impl LaunchSessions {
         {
             return Ok(Response::new(answered));
         }
+        self.ensure_project_home_served_locally(req, &AttachmentProgressSink::discarding())
+            .await
+    }
+
+    /// [`Self::ensure_project_home_session_at_session_coordinate`], streaming its progress
+    /// (`#live-truth` 2/5): the ensure runs as a task reporting to `progress_tx` as the
+    /// start-shaped events the progress sink emits, and the task's own result is the unary
+    /// ensure's outcome, for the serving layer to end the stream with. Answered by the daemon
+    /// the request names — a streamed ensure is not relayed through a peer, which would carry
+    /// the result but none of the progress it exists to report.
+    pub async fn spawn_ensure_project_home_reporting_to(
+        &self,
+        req: EnsureProjectHomeSessionRequest,
+        progress_tx: tokio::sync::mpsc::UnboundedSender<
+            Result<tddy_service::proto::session::StartSessionEvent, tddy_rpc::Status>,
+        >,
+    ) -> Result<
+        tokio::task::JoinHandle<Result<Response<EnsureProjectHomeSessionResponse>, Status>>,
+        Status,
+    > {
+        if let tddy_daemon_kernel::peer_forwarding::PeerRoute::Forward { peer_instance_id } = self
+            .peer_routing
+            .classify_daemon_route(&req.daemon_instance_id)?
+        {
+            return Err(Status::unimplemented(format!(
+                "{ENSURE_RPC} streams its progress from the daemon holding the session; ask {peer_instance_id} directly"
+            )));
+        }
+        let service = self.clone();
+        Ok(tokio::spawn(async move {
+            let sink = AttachmentProgressSink::streaming(progress_tx);
+            let ensured = service.ensure_project_home_served_locally(req, &sink).await;
+            drop(sink);
+            ensured
+        }))
+    }
+
+    /// The ensure itself, once the request's route has been decided: it is this daemon's to
+    /// answer, and its progress goes to `progress`.
+    async fn ensure_project_home_served_locally(
+        &self,
+        req: EnsureProjectHomeSessionRequest,
+        progress: &AttachmentProgressSink,
+    ) -> Result<Response<EnsureProjectHomeSessionResponse>, Status> {
         // Held before the project is read: what an ensure decides from `home_session_id` must not
         // go stale while a concurrent ensure starts or replaces main.
         let _one_ensure_at_a_time = ENSURE_LOCK.lock().await;
         let scope = self.caller_home_scope(&req)?;
         let (session_id, outcome) = match req.start {
-            Some(spec) => self.set_up_main(&req.session_token, &scope, spec).await?,
-            None => self.reach_recorded_main(&req.session_token, &scope).await?,
+            Some(spec) => {
+                self.set_up_main(&req.session_token, &scope, spec, progress)
+                    .await?
+            }
+            None => {
+                self.reach_recorded_main(&req.session_token, &scope, progress)
+                    .await?
+            }
         };
         let session = self.listed_session(&req.session_token, &session_id).await?;
         Ok(Response::new(EnsureProjectHomeSessionResponse {
@@ -150,6 +202,7 @@ impl LaunchSessions {
         &self,
         session_token: &str,
         scope: &HomeScope,
+        progress: &AttachmentProgressSink,
     ) -> Result<(String, EnsureOutcome), Status> {
         let Some(main) = self.recorded_main(scope).await? else {
             return Err(Status::not_found(format!(
@@ -160,7 +213,7 @@ impl LaunchSessions {
         if self.is_running(&main) {
             return Ok((main.session_id, EnsureOutcome::Running));
         }
-        self.resume_stopped_home(session_token, scope, &main)
+        self.resume_stopped_home(session_token, scope, &main, progress)
             .await?;
         Ok((main.session_id, EnsureOutcome::Resumed))
     }
@@ -173,6 +226,7 @@ impl LaunchSessions {
         session_token: &str,
         scope: &HomeScope,
         spec: StartSessionRequest,
+        progress: &AttachmentProgressSink,
     ) -> Result<(String, EnsureOutcome), Status> {
         let project = &scope.project;
         refuse_what_main_cannot_honour(&spec)?;
@@ -188,7 +242,7 @@ impl LaunchSessions {
         if let Some(previous) = &previous {
             self.stop_previous_main(project, previous).await?;
         }
-        let started = self.start_and_record_main(scope, start).await?;
+        let started = self.start_and_record_main(scope, start, progress).await?;
         let outcome = match previous {
             Some(_) => EnsureOutcome::Replaced,
             None => EnsureOutcome::Started,
@@ -222,14 +276,11 @@ impl LaunchSessions {
         &self,
         scope: &HomeScope,
         start: StartSessionRequest,
+        progress: &AttachmentProgressSink,
     ) -> Result<String, Status> {
         let project_id = &scope.project.project_id;
         let started = self
-            .start_session_with_role(
-                start,
-                &AttachmentProgressSink::discarding(),
-                &tddy_task::CancellationToken::new(),
-            )
+            .start_session_with_role(start, progress, &tddy_task::CancellationToken::new())
             .await?
             .into_inner()
             .session_id;
@@ -293,12 +344,14 @@ impl LaunchSessions {
     }
 
     /// Fast-forward a stopped main's home worktree to the project's main branch ref, then resume
-    /// it in the same conversation.
+    /// it in the same conversation. The fast-forward is the ensure's own step of the progress
+    /// (`#live-truth` 2/5); the resume reports its own after it.
     async fn resume_stopped_home(
         &self,
         session_token: &str,
         scope: &HomeScope,
         stopped: &session_reader::SessionEntry,
+        progress: &AttachmentProgressSink,
     ) -> Result<(), Status> {
         let session_dir = unified_session_dir_path(&scope.sessions_base, &stopped.session_id);
         let metadata = read_session_metadata(&session_dir)
@@ -306,11 +359,17 @@ impl LaunchSessions {
         let home = metadata.repo_path.map(PathBuf::from).ok_or_else(|| {
             Status::failed_precondition("the home session has no worktree to resume in")
         })?;
+        progress.begin_phase(StartStep::Worktree);
         fast_forward_home(&scope.projects_dir, &home, &scope.project)?;
-        self.resume_session_at_session_coordinate(Request::direct(ResumeSessionRequest {
-            session_token: session_token.to_string(),
-            session_id: stopped.session_id.clone(),
-        }))
+        progress.end_phase(StartStep::Worktree);
+        self.resume_session_reporting_to(
+            ResumeSessionRequest {
+                session_token: session_token.to_string(),
+                session_id: stopped.session_id.clone(),
+            },
+            progress,
+            ResumeMode::Resume,
+        )
         .await
         .map(|_| ())
     }

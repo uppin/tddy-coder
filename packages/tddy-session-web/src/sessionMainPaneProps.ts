@@ -18,6 +18,7 @@ import type { CodeNavigationService } from "tddy-client-web/gen/code_navigation_
 import type { WorktreeService } from "tddy-client-web/gen/worktree_pb";
 import type { TaskService } from "tddy-client-web/gen/tasks_pb";
 import type { SessionAttachmentState } from "./useSessionAttachment";
+import type { ResumeProgressListener } from "./resumeProgress";
 import type { SessionAttachmentHint } from "tddy-client-web/connections/session";
 import type { HostConnection } from "tddy-client-web/connections/types";
 import type { InspectorDrawerState } from "./SessionInspectorDrawer";
@@ -56,8 +57,9 @@ export interface SessionMainPaneProps {
   onInspectorRestore: () => void;
   onResume: (sessionId: string) => void;
   /** The same Resume as `onResume`, but it rejects with why the session did not come back — the
-   *  stopped Agent tab's toast shows that reason. */
-  onResumeSession: (sessionId: string) => Promise<void>;
+   *  stopped Agent tab's toast shows that reason, and each streamed event the resume reports
+   *  goes to its `onProgress` (`#live-truth` 2/5). */
+  onResumeSession: (sessionId: string, onProgress?: ResumeProgressListener) => Promise<void>;
   /** Whether a resume attempt is running for the selected session: the Resume
    *  button spins and is disabled, here and in the inspector. */
   resumeInFlight?: boolean;

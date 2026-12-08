@@ -34,6 +34,8 @@ impl<H: SessionHandler + 'static> SessionService for SessionServiceImpl<H> {
     type StreamStartSessionStream = SessionStartEventStream;
     type CloseSessionStream = crate::CloseSessionEventStream;
     type WatchSessionsStream = crate::SessionListEventStream;
+    type StreamResumeSessionStream = crate::ResumeSessionEventStream;
+    type StreamEnsureProjectHomeSessionStream = crate::EnsureProjectHomeSessionEventStream;
 
     async fn list_sessions(
         &self,
@@ -68,6 +70,20 @@ impl<H: SessionHandler + 'static> SessionService for SessionServiceImpl<H> {
         request: Request<ResumeSessionRequest>,
     ) -> Result<Response<ResumeSessionResponse>, Status> {
         self.host.resume_session(request).await
+    }
+
+    async fn stream_resume_session(
+        &self,
+        request: Request<tddy_service::proto::session::StreamResumeSessionRequest>,
+    ) -> Result<Response<Self::StreamResumeSessionStream>, Status> {
+        self.host.stream_resume_session(request).await
+    }
+
+    async fn stream_ensure_project_home_session(
+        &self,
+        request: Request<EnsureProjectHomeSessionRequest>,
+    ) -> Result<Response<Self::StreamEnsureProjectHomeSessionStream>, Status> {
+        self.host.stream_ensure_project_home_session(request).await
     }
 
     async fn ensure_project_home_session(

@@ -17,11 +17,13 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Client } from "@connectrpc/connect";
-import { SessionService } from "tddy-client-web/gen/session_pb";
+import { ResumeMode, SessionService } from "tddy-client-web/gen/session_pb";
+import type { ResumeSessionResponse } from "tddy-client-web/gen/session_pb";
 import { attachmentHintFromReply } from "tddy-client-web";
 import type { SessionAttachmentHint, SessionAttachmentState } from "tddy-client-web/connections/session";
 import type { HostConnection } from "tddy-client-web/connections/types";
 import { rpcFailureText } from "tddy-client-web";
+import type { ResumeProgressListener } from "./resumeProgress";
 import { restoredTabsNotice } from "./lib/restoredTabsNotice";
 
 export type { SessionAttachmentState } from "tddy-client-web/connections/session";
@@ -43,6 +45,36 @@ export interface SessionAttachment {
 
 const NOT_ATTACHED: SessionAttachment = { state: { status: "idle" }, hint: null };
 
+/**
+ * The resume's reply, streamed (`#live-truth` 2/5): each event the daemon reports goes to
+ * `onProgress` as it arrives, and the stream's one terminal result is the reply the attach reads.
+ * A stream that ends without a result, or errors, is a failed resume — the error propagates to
+ * the attach, which shows it.
+ */
+async function theStreamedResume(
+  client: ConnectionClient,
+  sessionId: string,
+  sessionToken: string,
+  onProgress?: ResumeProgressListener,
+): Promise<ResumeSessionResponse> {
+  let reply: ResumeSessionResponse | null = null;
+  for await (const event of client.streamResumeSession({
+    sessionToken,
+    sessionId,
+    mode: ResumeMode.RESUME,
+  })) {
+    if (event.event.case === "result") {
+      reply = event.event.value;
+    } else {
+      onProgress?.(event);
+    }
+  }
+  if (reply === null) {
+    throw new Error("the daemon ended the resume stream without a result");
+  }
+  return reply;
+}
+
 export interface UseSessionAttachmentResult {
   state: SessionAttachmentState;
   /** The routing behind {@link state}'s connection; `null` unless connected. */
@@ -51,8 +83,14 @@ export interface UseSessionAttachmentResult {
   resumeNotice: string | null;
   /** Resolves `true` once the attach is settled, `false` when it failed (the state is then `error`). */
   connectSession(sessionId: string, sessionToken: string, host: HostConnection): Promise<boolean>;
-  /** Resolves `null` once the resume is settled; otherwise the failure's text (the state is then `error`). */
-  resumeSession(sessionId: string, sessionToken: string, host: HostConnection): Promise<string | null>;
+  /** Resolves `null` once the resume is settled; otherwise the failure's text (the state is then `error`).
+   *  Each event the streamed resume reports goes to `onProgress` as it arrives (`#live-truth` 2/5). */
+  resumeSession(
+    sessionId: string,
+    sessionToken: string,
+    host: HostConnection,
+    onProgress?: ResumeProgressListener,
+  ): Promise<string | null>;
   deleteSession(
     sessionId: string,
     sessionToken: string,
@@ -141,10 +179,15 @@ export function useSessionAttachment(): UseSessionAttachmentResult {
   );
 
   const resumeSession = useCallback(
-    async (sessionId: string, sessionToken: string, host: HostConnection) => {
+    async (
+      sessionId: string,
+      sessionToken: string,
+      host: HostConnection,
+      onProgress?: ResumeProgressListener,
+    ) => {
       setResumeNotice(null);
       const failure = await attach(sessionId, host, async (client) => {
-        const reply = await client.resumeSession({ sessionToken, sessionId });
+        const reply = await theStreamedResume(client, sessionId, sessionToken, onProgress);
         setResumeNotice(restoredTabsNotice(reply.restoredTabs));
         return reply;
       });

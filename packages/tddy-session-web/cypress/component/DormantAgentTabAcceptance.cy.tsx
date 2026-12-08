@@ -25,6 +25,15 @@ import { dormantAgentTabPage } from "../support/pages/dormantAgentTabPage";
 import { agentChatPage } from "../support/pages/agentChatPage";
 import { replayAgentText } from "../support/rpc/acpReplay";
 import { byTestId, TEST_IDS } from "../support/testIds";
+import { create } from "@bufbuild/protobuf";
+import {
+  ResumeSessionEventSchema,
+  ResumeSessionResponseSchema,
+  StartPhase_Boundary,
+  StartPhase_Step,
+  StartPhaseSchema,
+  type ResumeSessionEvent,
+} from "tddy-client-web/gen/session_pb";
 
 const STOPPED = {
   sessionId: "stopped-agent-aaaaaaaa-0000-0000-0000-000000000001",
@@ -41,7 +50,21 @@ const STOPPED = {
 
 const RECORDED_OUTPUT = new TextEncoder().encode("Rewrote the tokenizer.\r\n$ ");
 
-const { terminal: dormantTerminal, toast, toastResume, toastError } = dormantAgentTabPage;
+const { terminal: dormantTerminal, toast, toastResume, toastError, toastProgressStep } = dormantAgentTabPage;
+
+/** A streamed resume's phase event. */
+function aResumePhase(step: StartPhase_Step, boundary: StartPhase_Boundary): ResumeSessionEvent {
+  return create(ResumeSessionEventSchema, {
+    event: { case: "phase", value: create(StartPhaseSchema, { step, boundary }) },
+  });
+}
+
+/** A streamed resume's result for `sessionId`. */
+function aResumeResult(sessionId: string): ResumeSessionEvent {
+  return create(ResumeSessionEventSchema, {
+    event: { case: "result", value: create(ResumeSessionResponseSchema, { sessionId }) },
+  });
+}
 
 /**
  * A daemon serving the stopped session: `history` decides whether its agent terminal was recorded,
@@ -51,7 +74,14 @@ function aStoppedSessionBackend({
   history = "recorded",
   resume = "succeeds",
   transcript = false,
-}: { history?: "recorded" | "none"; resume?: "succeeds" | "fails"; transcript?: boolean } = {}) {
+  streamedResume,
+}: {
+  history?: "recorded" | "none";
+  resume?: "succeeds" | "fails";
+  transcript?: boolean;
+  /** What `StreamResumeSession` streams; absent, it answers with the unary resume's result. */
+  streamedResume?: (sessionId: string) => AsyncIterable<ResumeSessionEvent>;
+} = {}) {
   const resumes: string[] = [];
   const backend = aSessionServiceBackend({
     sessions: [STOPPED],
@@ -71,6 +101,7 @@ function aStoppedSessionBackend({
       }
       return { sessionId, livekitRoom: "", livekitUrl: "", livekitServerIdentity: "" };
     },
+    streamResumeSession: streamedResume,
   });
   return { backend, resumes };
 }
@@ -207,5 +238,63 @@ describe("A stopped session's Agent tab", () => {
     sessionActivitiesPage.pane().should("exist");
     agentChatPage.chatMessage(0).should("have.text", "Rewrote the tokenizer.");
     dormantTerminal().should("have.attr", "data-color-scheme", "history");
+  });
+});
+
+describe("A stopped session's Resume toast while the resume runs (#live-truth 2/5)", () => {
+  beforeEach(() => {
+    cy.viewport(1280, 800);
+    cy.clearLocalStorage();
+    cy.clearAllSessionStorage();
+    window.localStorage.setItem("tddy_session_token", "fake-token");
+  });
+
+  it("lists the resume's steps as the daemon reports them", () => {
+    // Given a resume that re-attached and now places the session's files, until the spec lets it on
+    let letItFinish: () => void = () => {};
+    const placing = new Promise<void>((resolve) => {
+      letItFinish = resolve;
+    });
+    const { backend } = aStoppedSessionBackend({
+      streamedResume: async function* (sessionId) {
+        yield aResumePhase(StartPhase_Step.REATTACH, StartPhase_Boundary.BEGIN);
+        yield aResumePhase(StartPhase_Step.REATTACH, StartPhase_Boundary.END);
+        yield aResumePhase(StartPhase_Step.SESSION_FILES, StartPhase_Boundary.BEGIN);
+        await placing;
+        yield aResumePhase(StartPhase_Step.SESSION_FILES, StartPhase_Boundary.END);
+        yield aResumeResult(sessionId);
+      },
+    });
+    selectTheStoppedSession(backend);
+
+    // When Resume is pressed in the toast
+    toastResume().click();
+
+    // Then the toast lists the re-attach done and the files being placed
+    toast().within(() => {
+      toastProgressStep("Re-attaching the tmux session").should("have.attr", "data-state", "done");
+      toastProgressStep("Placing the session's files").should("have.attr", "data-state", "running");
+    });
+    cy.then(() => letItFinish());
+  });
+
+  it("keeps the failure, and the step it failed in, after a streamed resume fails", () => {
+    // Given a resume that fails while re-attaching
+    const { backend } = aStoppedSessionBackend({
+      streamedResume: async function* () {
+        yield aResumePhase(StartPhase_Step.REATTACH, StartPhase_Boundary.BEGIN);
+        throw new ConnectError("the target cannot be reached", Code.Unavailable);
+      },
+    });
+    selectTheStoppedSession(backend);
+
+    // When Resume is pressed in the toast
+    toastResume().click();
+
+    // Then the toast says why, next to the step that was running
+    toastError().should("contain.text", "the target cannot be reached");
+    toast().within(() => {
+      toastProgressStep("Re-attaching the tmux session").should("have.attr", "data-state", "running");
+    });
   });
 });

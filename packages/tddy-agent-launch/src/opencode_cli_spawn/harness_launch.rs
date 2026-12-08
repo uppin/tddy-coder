@@ -20,11 +20,14 @@ use crate::spec_launch::{
 use tddy_core::session_pointer::SessionPointer;
 
 /// How a harness is run: as the PTY child, or inside tmux — and whether the launch starts the
-/// session's agent or resumes it.
+/// session's agent or resumes it. A re-attach-only resume's tmux probe refuses a gone session
+/// instead of starting the harness afresh, so the mode never relaunches the agent
+/// (`#live-truth` 2/5).
 #[derive(Clone, Copy)]
 pub(super) struct HarnessRun {
     in_tmux: bool,
     resume: bool,
+    reattach_only: bool,
 }
 
 impl HarnessRun {
@@ -32,13 +35,17 @@ impl HarnessRun {
         Self {
             in_tmux,
             resume: false,
+            reattach_only: false,
         }
     }
 
-    pub(super) fn resume(in_tmux: bool) -> Self {
+    /// A resume's run: re-attach the agent's tmux session when it lives. A re-attach-only
+    /// resume refuses a gone one instead of starting the harness afresh.
+    pub(super) fn resume(in_tmux: bool, reattach_only: bool) -> Self {
         Self {
             in_tmux,
             resume: true,
+            reattach_only,
         }
     }
 }
@@ -340,7 +347,8 @@ async fn start_or_resume_in_tmux(
     tmux_launch: crate::cli_harness_tmux::HarnessTmuxLaunch<'_>,
 ) -> Result<crate::claude_cli_tmux::TmuxLaunched, Status> {
     let launched = if run.resume {
-        crate::cli_harness_tmux::resume_harness_in_tmux(cli_manager, tmux_launch).await?
+        crate::cli_harness_tmux::resume_harness_in_tmux(cli_manager, tmux_launch, run.reattach_only)
+            .await?
     } else {
         crate::cli_harness_tmux::start_harness_in_tmux(cli_manager, tmux_launch).await?
     };

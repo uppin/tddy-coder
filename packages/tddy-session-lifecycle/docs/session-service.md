@@ -16,6 +16,9 @@ deletion are `tddy-session-activity`'s modules, reached here through facades.
 | `StreamStartSession` | server stream | Same start path, reporting attachment materialization and the start's phases (worktree, semantic index, agent) before the one terminal result |
 | `ConnectSession` | unary | Dial-in metadata for an existing session; reports the reach through the [`SessionReach` port](../../tddy-daemon-extensions/docs/extension-ports.md) and never awaits LiveKit for a caller that did not arrive over it |
 | `ResumeSession` | unary | Resume a stopped session |
+| `StreamResumeSession` | server stream | Same resume path, reporting the resume's phases (re-attach, session files, agent), the remote calls it runs on a target and keep-alives before the one terminal result. `RESUME_MODE_REATTACH_ONLY` re-attaches a living tmux session and refuses anything else — it never relaunches the agent |
+| `EnsureProjectHomeSession` | unary | Start, replace, resume, or return the project's project-home session |
+| `StreamEnsureProjectHomeSession` | server stream | Same ensure path, reporting the home worktree's fast-forward and then the resume's phases before the one terminal result; answered by the daemon the request names |
 | `SignalSession` | unary | Deliver a signal to a running session |
 | `DeleteSession` | unary | Tear down a session |
 | `RenameSession` | unary | Record or clear the session's name (`display_name` in `.session.yaml`) on the daemon holding it — a client sends it to the session's owning host, as it does `DeleteSession`. `NOT_FOUND` for a session this daemon does not hold, `INVALID_ARGUMENT` for a name over 80 characters or with a control character (`tddy_agent_launch::svc_rename_session`) |

@@ -18,7 +18,7 @@
 mod harness_followers;
 mod harness_launch;
 pub mod restore_tabs;
-mod resume;
+pub(crate) mod resume;
 mod resume_guard;
 pub(crate) mod session_start;
 mod start_steps;
