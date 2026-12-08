@@ -1,7 +1,7 @@
 # Changeset: `#bounds` sweep (2 of 3): split `session_room.rs`, `livekit_peer_discovery.rs` and `common_room_supervisor.rs`, and extract from participant `run`
 
 **Date**: 2026-12-06
-**Status**: 🚧 In Progress (plan approved by the operator 2026-12-06; execution started 2026-12-08 after the rebase)
+**Status**: ✅ Wrapped 2026-12-08 (PR #1173; CI and merge tracked on the PR, not here)
 **Type**: Refactor
 **Complexity**: 4/5. About 4,800 production lines across three files, plus one extract set.
 `session_room.rs` alone takes 8 plans and 2 `move_impl_members`. Participant `run` meets a known
@@ -246,8 +246,10 @@ failures again. After the last plan the gates, in order:
 
 ## Final Checklist
 
-- [ ] All 4 records deleted (the `run` record narrows instead — see Reconciling)
-- [ ] No new code-issue record
-- [ ] Every engine defect hit at execution has a `docs/dev/todo/` entry; no hand-moved code (hand
+- [x] All 4 records deleted (the `run` record narrows instead — see Reconciling)
+- [x] No new code-issue record
+- [x] Every engine defect hit at execution has a `docs/dev/todo/` entry; no hand-moved code (hand
       compile-fixes and engine-prescribed precondition edits are listed in Decisions)
-- [ ] `docs/dev/changesets/2026-12-06-bounds-sweep-livekit.md` at wrap
+- [x] `docs/dev/changesets/2026-12-06-bounds-sweep-livekit.md` at wrap (this file); changelog
+      entries `packages/tddy-daemon-livekit/docs/changesets/2026-12-08-bounds-file-splits.md` and
+      `packages/tddy-livekit/docs/changesets/2026-12-08-bounds-participant-run-extraction.md`

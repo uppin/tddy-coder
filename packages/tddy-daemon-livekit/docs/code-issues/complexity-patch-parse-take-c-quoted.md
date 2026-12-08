@@ -1,6 +1,7 @@
 # complexity: take_c_quoted
 
-**Location:** `packages/tddy-daemon-livekit/src/session_room.rs:834` — `take_c_quoted`
+**Location:** `packages/tddy-daemon-livekit/src/session_room/patch_parse.rs:198` — `take_c_quoted`
+**Moved:** 2026-12-08 — by #1173 (`#bounds` sweep 2/3, plan PD3/plan 3 of session_room), unchanged, from `session_room.rs` into `session_room/patch_parse.rs` with the patch parsing it belongs to.
 **Category:** complexity
 **Detected:** 2026-09-18 — targeted by `/jev-restructuring` sweep, measured by structural scan
 **Metrics:** **46 lines** · **nesting depth 8** · 1 parameters · 4 branch/match lines · 4 early exits

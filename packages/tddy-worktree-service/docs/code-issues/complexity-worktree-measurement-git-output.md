@@ -1,6 +1,7 @@
 # complexity: git_output
 
-**Location:** `packages/tddy-daemon-livekit/src/session_room.rs:1144` — `git_output`
+**Location:** `packages/tddy-worktree-service/src/worktree_measurement.rs:125` — `git_output`
+**Moved:** 2026-12-08 — the record follows the symbol. The function left `session_room.rs` for `tddy_worktree_service::worktree_measurement` in #635 (`#satellite` 13/13, 2026-10-21), which never renamed this record; #1173's wrap (`#bounds` sweep 2/3) reconciles the location and the package. The function itself did not move in #1173.
 **Category:** complexity
 **Detected:** 2026-09-18 — targeted by `/jev-restructuring` sweep, measured by structural scan
 **Metrics:** **84 lines** · **nesting depth 3** · 4 parameters · 6 branch/match lines · 3 early exits

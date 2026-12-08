@@ -275,13 +275,13 @@ one way: `tddy-daemon-livekit → tddy-host-service`.
 
 ## Files over budget
 
-`session_room.rs` (2,992), `livekit_peer_discovery.rs` (2,060), `common_room_supervisor.rs` (881)
-and `livekit_rooms_stream.rs` (779) all stand over the 500-line budget, and every one crossed as a
-whole module rather than being written here. The one authored file, `livekit_service.rs`, is 127.
-Splitting them belongs to its own branch: `move_module_to_crate` operates on whole
-`<crate>/src/<module>.rs` files, so a split has to happen either before the move — churning the diff
-a reviewer reads as "did any logic change?" — or after it, and each restructure plan costs a
-40-minute rust-analyzer index on this workspace.
+None, since the `#bounds` sweep (#1173, 2026-12-08): the three files this section used to name —
+`session_room.rs` (2,690 → a ≈154-line facade parent with ten topic modules under
+`session_room/`), `livekit_peer_discovery.rs` (1,500 → a 75-line parent with four topic modules)
+and `common_room_supervisor.rs` (621 → ≈387 with `rejoin.rs` and `running.rs`) — were split into
+topic modules, every one of them ≤ 473 production lines. `livekit_rooms_stream.rs` (779 at the
+time of the previous version of this section) was split earlier and is 308. No file in this crate
+crosses the 500-line budget.
 
 ## Log targets still name `tddy_daemon`
 

@@ -1,6 +1,7 @@
 # heavy-params: connect_common_room_publish_metadata
 
-**Location:** `packages/tddy-daemon-livekit/src/livekit_peer_discovery.rs` — `connect_common_room_publish_metadata`
+**Location:** `packages/tddy-daemon-livekit/src/livekit_peer_discovery/metadata_publish.rs:70` — `connect_common_room_publish_metadata`
+**Moved:** 2026-12-08 — by #1173 (`#bounds` sweep 2/3, plan PD3), unchanged, from `livekit_peer_discovery.rs` into `livekit_peer_discovery/metadata_publish.rs` with the metadata publishing it belongs to.
 **Category:** heavy-params
 **Detected:** 2026-09-19 — `/analyze-clean-code` on PR #518
 **Metrics:** **11 parameters** · 65 lines · nesting 6 · budget 5 / 60 / 4
