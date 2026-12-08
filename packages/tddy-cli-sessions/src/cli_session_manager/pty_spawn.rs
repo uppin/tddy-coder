@@ -44,14 +44,33 @@ fn ended_agent_announcement(
     session_id: &str,
     tmux_run: &TmuxRun,
     status: &TaskStatus,
+    cause: super::AgentEndCause,
 ) -> Option<super::AgentEnd> {
     match exit {
         MainExit::AgentEnded => Some(super::AgentEnd::for_ended_main(
             session_id.to_string(),
             tmux_run,
             status,
+            cause,
         )),
         MainExit::ClientOnly => None,
+    }
+}
+
+/// What ended a main terminal's agent, from the manager's state at its end: the daemon's own
+/// shutdown cancels it without ending its run; a stop it asked for names itself; anything else
+/// ended on its own.
+fn cause_of_end(
+    shutting_down: &std::sync::atomic::AtomicBool,
+    status: &TaskStatus,
+) -> super::AgentEndCause {
+    use super::AgentEndCause;
+    if shutting_down.load(std::sync::atomic::Ordering::Relaxed) {
+        AgentEndCause::Shutdown
+    } else if status == &TaskStatus::Cancelled {
+        AgentEndCause::Stopped
+    } else {
+        AgentEndCause::Exited
     }
 }
 
@@ -190,6 +209,19 @@ impl CliSessionManager {
         self.register_spawned_terminal(session_id, terminal_id, &handle)
             .await;
 
+        // A main registering is its agent's run starting — a spawn, a resume or a re-attach —
+        // announced for the run record, and it clears a close's no-hold mark (`#live-truth` 1/5).
+        if terminal_id == MAIN_TERMINAL_ID {
+            self.detached_watchers
+                .write()
+                .await
+                .end_unheld_stop(session_id);
+            let _ = self.agent_start_tx.send(super::AgentStart {
+                session_id: session_id.to_string(),
+                os_user: os_user.map(str::to_string),
+            });
+        }
+
         let on_exit = match on_exit {
             Some(hook) => Some(
                 self.pending_exit(session_id, terminal_id, &handle.task_id, hook)
@@ -310,6 +342,7 @@ impl CliSessionManager {
         let exit_settlements = Arc::clone(&self.exit_settlements);
         let task_registry = self.task_registry.clone();
         let detach_watch = self.detach_watch().for_terminal(&terminal_id);
+        let shutting_down = Arc::clone(&self.shutting_down);
         tokio::spawn(async move {
             let task = match task_registry.get(&task_id).await {
                 Some(t) => t,
@@ -351,7 +384,8 @@ impl CliSessionManager {
             }
             // A tab's agent ending leaves the session's own agent state, and is not the session's end.
             if let Some(exit) = main_exit.filter(|_| terminal_id == MAIN_TERMINAL_ID) {
-                let end = ended_agent_announcement(exit, &session_id, &tmux_run, &status);
+                let cause = cause_of_end(&shutting_down, &status);
+                let end = ended_agent_announcement(exit, &session_id, &tmux_run, &status, cause);
                 detach_watch.main_ended(session_id, exit, end).await;
             }
         });

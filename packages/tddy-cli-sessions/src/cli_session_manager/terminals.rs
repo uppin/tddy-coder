@@ -3,6 +3,7 @@ use super::CliSessionManager;
 use tddy_task::TaskId;
 
 use std::path::PathBuf;
+use std::sync::atomic::Ordering;
 
 use super::{RecordedTerminal, MAIN_TERMINAL_ID};
 
@@ -217,6 +218,17 @@ impl CliSessionManager {
         }
     }
 
+    /// [`Self::stop_session`] for a stop that owns the session's fate — a close: the client it
+    /// cancels is never handed to a detach watcher, whether or not its tmux session can be asked,
+    /// and the session's own watchers are stopped with it (`#live-truth` 1/5).
+    pub async fn stop_session_unheld(&self, session_id: &str) {
+        self.detached_watchers
+            .write()
+            .await
+            .begin_unheld_stop(session_id);
+        self.stop_session(session_id).await;
+    }
+
     /// Empty the terminal index, returning every terminal's task. A tmux-run main is only a tmux
     /// *client*: stopping its task detaches the client and leaves its tmux session, and with it the
     /// agent, running (`#tmux-agent` 2/3); a tmux tab's session is the user's own and is never
@@ -249,6 +261,9 @@ impl CliSessionManager {
     /// Called during daemon shutdown so that spawned `claude` / shell processes do not
     /// outlive the daemon as orphans.
     pub async fn kill_all(&self) {
+        // Set before the clients are cancelled: every end they announce from here reads as the
+        // shutdown's, which is not the run's end (`#live-truth` 1/5).
+        self.shutting_down.store(true, Ordering::Relaxed);
         // Closed before the clients are cancelled: each cancelled tmux-run main exits as a client
         // only, and a watcher started for it now would outlive the shutdown.
         self.close_tmux_watchers().await;

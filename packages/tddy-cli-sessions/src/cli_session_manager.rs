@@ -8,6 +8,7 @@
 
 use std::collections::HashMap;
 use std::path::PathBuf;
+use std::sync::atomic::AtomicBool;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -129,6 +130,11 @@ pub struct CliSessionManager {
     exit_hook_watched: tmux_exit_hook::ExitHookWatched,
     /// Where agent ends are announced — [`Self::agent_ends`].
     agent_end_tx: agent_end::AgentEndSender,
+    /// Where main agent starts are announced — [`Self::agent_starts`].
+    agent_start_tx: agent_end::AgentStartSender,
+    /// Whether the daemon's own shutdown has cancelled its agents ([`Self::kill_all`]): the ends
+    /// it causes announce [`AgentEndCause::Shutdown`], which is not the run's end.
+    shutting_down: Arc<AtomicBool>,
     /// Where finished re-attach attempts are announced — [`Self::reattach_finished`].
     reattach_tx: reattach_outcome::ReattachSender,
     /// The one writer of every session's `tabs.yaml` — [`Self::tab_rosters`].
@@ -171,6 +177,8 @@ impl CliSessionManager {
             detached_watchers: tmux_reattach::DetachedWatchers::default(),
             exit_hook_watched: tmux_exit_hook::ExitHookWatched::default(),
             agent_end_tx: agent_end::agent_end_channel(),
+            agent_start_tx: agent_end::agent_start_channel(),
+            shutting_down: Arc::new(AtomicBool::new(false)),
             reattach_tx: reattach_outcome::reattach_channel(),
             tab_rosters: crate::tab_roster_store::TabRosterStore::new(),
             process_tabs: process_tab::ProcessTabs::default(),
@@ -187,7 +195,7 @@ impl CliSessionManager {
 }
 
 mod agent_end;
-pub use agent_end::{AgentEnd, AGENT_END_CAPACITY};
+pub use agent_end::{AgentEnd, AgentEndCause, AgentStart, AGENT_END_CAPACITY};
 
 mod reattach_outcome;
 pub use reattach_outcome::{ReattachFinished, ReattachOutcome, ReattachSkip, REATTACH_CAPACITY};

@@ -22,7 +22,7 @@ use tddy_service::proto::session::{
 use tddy_session_lifecycle::claude_cli_session::CliSessionManager;
 use tddy_session_lifecycle::connection_service::DaemonSessionHost;
 use tddy_testing_commons::remote_target::{write_executable, StandInSshTarget};
-use tddy_testing_commons::wait::eventually;
+use tddy_testing_commons::wait::{eventually, eventually_awaiting};
 
 mod agent_registry_support;
 #[allow(dead_code)] // the resume check is the resume suites'
@@ -71,7 +71,7 @@ struct ADaemonWithATarget {
     sessions_base: PathBuf,
     runs: PathBuf,
     target: StandInSshTarget,
-    _manager: Arc<CliSessionManager>,
+    manager: Arc<CliSessionManager>,
     _repo_dir: tempfile::TempDir,
     _sessions_dir: tempfile::TempDir,
     _stub_dir: tempfile::TempDir,
@@ -113,7 +113,7 @@ fn a_daemon_with_a_reachable_target() -> ADaemonWithATarget {
         sessions_base,
         runs,
         target,
-        _manager: manager,
+        manager,
         _repo_dir: repo_dir,
         _sessions_dir: sessions_dir,
         _stub_dir: stub_dir,
@@ -198,6 +198,22 @@ impl ADaemonWithATarget {
         write_executable(
             &self.target.root.join("bin/ssh"),
             &format!("#!/bin/sh\necho '{UNREACHABLE}' >&2\nexit 255\n"),
+        );
+    }
+
+    /// The target's tmux can no longer be asked or told anything — its probes and its kills are
+    /// refused, as a dropped Coder connection refuses them — while the rest of the target (the
+    /// worktree's git) still answers.
+    fn the_targets_tmux_becomes_unreachable(&self) {
+        let ssh = self.target.root.join("bin/ssh");
+        let real = self.target.root.join("bin/ssh.real");
+        std::fs::rename(&ssh, &real).unwrap();
+        write_executable(
+            &ssh,
+            &format!(
+                "#!/bin/sh\ncase \"$*\" in\n  *has-session*|*kill-session*) echo '{UNREACHABLE}' >&2; exit 255 ;;\nesac\nexec '{}' \"$@\"\n",
+                real.display()
+            ),
         );
     }
 
@@ -469,4 +485,57 @@ async fn a_target_worktree_that_cannot_be_looked_at_is_listed_as_unreadable_not_
         (true, 1, false),
         "{preview:?}"
     );
+}
+
+/// Whether `daemon`'s manager holds `session_id` live.
+async fn holds(daemon: &ADaemonWithATarget, session_id: &str) -> bool {
+    daemon
+        .manager
+        .live_agent_sessions()
+        .await
+        .contains(session_id)
+}
+
+#[tokio::test]
+#[serial_test::serial]
+async fn a_close_releases_a_session_a_watcher_holds_while_its_target_tmux_cannot_be_asked() {
+    // Given a tmux-run session on the target whose tmux stops answering and whose client then
+    // drops — a lost Coder connection — so a detach watcher holds it
+    let daemon = a_daemon_with_a_reachable_target();
+    let (session_id, _agent) = daemon
+        .a_running_session_started_with(a_tmux_start_on_the_target())
+        .await;
+    let preview = daemon.previews_closing(&session_id).await;
+    daemon.the_targets_tmux_becomes_unreachable();
+    let pid = daemon
+        .manager
+        .get(&session_id)
+        .await
+        .expect("the main is registered")
+        .pid;
+    // SAFETY: a plain kill(2) of the local client this test's daemon spawned.
+    unsafe { libc::kill(pid as i32, libc::SIGKILL) };
+    eventually_awaiting("a watcher to hold the dropped session", OBSERVE, || async {
+        if daemon.manager.get(&session_id).await.is_none() && holds(&daemon, &session_id).await {
+            Ok(())
+        } else {
+            Err("the client is still registered, or nothing holds the session".to_string())
+        }
+    })
+    .await;
+
+    // When the session is closed, and its agent's tmux session cannot be ended
+    daemon
+        .closes_confirming(&session_id, &preview.fingerprint)
+        .await;
+
+    // Then nothing holds the closed session live
+    eventually_awaiting("nothing to hold the closed session", OBSERVE, || async {
+        if holds(&daemon, &session_id).await {
+            Err("a watcher still holds the session".to_string())
+        } else {
+            Ok(())
+        }
+    })
+    .await;
 }

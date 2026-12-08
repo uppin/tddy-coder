@@ -32,6 +32,30 @@ pub struct AgentEnd {
     /// The agent's exit code, when one was seen. `None` for a failure, a stop, or an agent whose
     /// end only the detach watcher saw.
     pub exit_code: Option<i32>,
+    /// What ended it — the agent itself, a person's stop, or the daemon's own shutdown, which is
+    /// not the run's end (`#live-truth` 1/5).
+    pub cause: AgentEndCause,
+}
+
+/// What ended a session's agent.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AgentEndCause {
+    /// The agent's process exited, or its tmux session went away, on its own.
+    Exited,
+    /// The daemon stopped it on someone's ask: a stop, a delete, a close.
+    Stopped,
+    /// The daemon's own shutdown cancelled it ([`CliSessionManager::kill_all`]): the agent did not
+    /// end its run, and a restarted daemon may reactivate it.
+    Shutdown,
+}
+
+/// One session's main agent having started — spawned, resumed or re-attached — announced to
+/// whoever subscribed ([`CliSessionManager::agent_starts`]).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AgentStart {
+    pub session_id: String,
+    /// The OS user the main runs as; `None` when it runs as the daemon's own user.
+    pub os_user: Option<String>,
 }
 
 impl AgentEnd {
@@ -43,6 +67,7 @@ impl AgentEnd {
         session_id: String,
         tmux_run: &TmuxRun,
         status: &TaskStatus,
+        cause: AgentEndCause,
     ) -> Self {
         let is_tmux_run = tmux_run.is_tmux_run();
         Self {
@@ -58,12 +83,20 @@ impl AgentEnd {
             } else {
                 super::main_exit::exit_code_of(status)
             },
+            cause,
         }
     }
 }
 
 /// The sending half every announcing site holds a clone of.
 pub(crate) type AgentEndSender = broadcast::Sender<AgentEnd>;
+
+pub(crate) type AgentStartSender = broadcast::Sender<AgentStart>;
+
+pub(crate) fn agent_start_channel() -> AgentStartSender {
+    let (tx, _) = broadcast::channel(AGENT_END_CAPACITY);
+    tx
+}
 
 /// A fresh channel for a new manager. The initial receiver is dropped: an end nobody subscribed to
 /// yet is not kept.
@@ -77,5 +110,10 @@ impl CliSessionManager {
     /// after its exit hook ran and its terminal was deregistered.
     pub fn agent_ends(&self) -> broadcast::Receiver<AgentEnd> {
         self.agent_end_tx.subscribe()
+    }
+
+    /// Every session's main agent starting — spawned, resumed or re-attached — from now on.
+    pub fn agent_starts(&self) -> broadcast::Receiver<AgentStart> {
+        self.agent_start_tx.subscribe()
     }
 }

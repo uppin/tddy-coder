@@ -45,6 +45,11 @@ Unifying those is a tracked follow-up.
 | `ACTIVITY` | `Started` / `Running` / `ExecutingTool`, an agent tool call, a workflow state change | — | blinking green |
 | `ATTENTION_REQUIRED` | the session's agent ending (source `SESSION_ENDED`, carrying `ended { outcome, exit_code }`; text `⏹ Session {label} ended: {outcome}`) | — | — *(an ended session already reads as stopped)* |
 
+The end announcement names **what ended it** (`cause`): the agent itself (`exited`), a stop, delete
+or close someone asked for (`stopped`), or the daemon's own shutdown (`shutdown`) — the last is not
+the run's end, and the session's [agent-run record](session-liveness.md#the-agent-run-record) leaves
+it `running` for the next daemon to reactivate. The notification itself is unchanged.
+
 **One notification per question.** A report that records a question publishes one
 `PENDING_QUESTION` notification and no separate status one; its drawer text is
 `🔔 Session {label} wants to run {tool}: {summary}` or `🔔 Session {label} asks: {first question}`.

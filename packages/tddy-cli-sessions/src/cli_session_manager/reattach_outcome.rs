@@ -37,6 +37,12 @@ pub enum ReattachSkip {
     /// The session's target could not be resolved or reached, naming why (a locked vault, a
     /// stopped workspace, a dropped connection).
     TargetUnreachable(String),
+    /// The session's directory records its agent's run as ended (`#live-truth` 1/5): nothing is
+    /// probed for a session whose agent is known to be gone.
+    AgentEnded,
+    /// A close removed the session's worktree (`worktree-removed`): a closed session is never
+    /// re-attached.
+    Closed,
 }
 
 impl std::fmt::Display for ReattachSkip {
@@ -56,6 +62,8 @@ impl std::fmt::Display for ReattachSkip {
             Self::TargetUnreachable(reason) => {
                 write!(f, "its target could not be reached: {reason}")
             }
+            Self::AgentEnded => f.write_str("its agent is recorded as ended"),
+            Self::Closed => f.write_str("it was closed"),
         }
     }
 }

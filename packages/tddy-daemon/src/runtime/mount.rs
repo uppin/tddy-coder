@@ -130,6 +130,7 @@ impl BuildContext {
         mount.livekit_discovery = livekit_discovery;
         let shared = self.open_shared(&mount.sessions_base_resolver).await?;
         self.forward_agent_ends(&mount, &shared);
+        self.record_agent_runs(&mount);
         let served = self.open_served(&mount, &shared);
         // A VM's run record outlives the daemon: reconcile before anything serves, so a VM
         // whose qemu is still alive reads running and a dead one reads stopped.

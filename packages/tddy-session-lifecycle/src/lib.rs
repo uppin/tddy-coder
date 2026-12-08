@@ -41,6 +41,7 @@ pub use tddy_projects::{project_provision, project_storage};
 pub use tddy_worktree_service::{
     base_sync_cache, branch_intent, branch_owner, remote_git_service, worktree_files, worktrees,
 };
+pub mod agent_run_records;
 pub mod claude_cli_session;
 pub mod coding_agent_as_user;
 pub mod coding_agent_launcher;
