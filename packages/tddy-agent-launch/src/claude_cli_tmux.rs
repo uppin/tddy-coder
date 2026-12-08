@@ -87,6 +87,11 @@ async fn reattach_when_recorded(
     use tddy_core::session_lifecycle::{unified_session_dir_path, validate_session_id_segment};
     validate_session_id_segment(session_id).map_err(|_| ReattachSkip::InvalidSessionId)?;
     let session_dir = unified_session_dir_path(tddy_data_dir, session_id);
+    // An ended or closed session is never re-attached: its records say its agent is gone, so
+    // nothing is probed and nothing is attached (`#live-truth` 1/5).
+    if let Some(skip) = skip_of_records(&session_dir) {
+        return Err(skip);
+    }
     let meta = tddy_core::read_session_metadata(&session_dir)
         .map_err(|_| ReattachSkip::UnreadableRecord)?;
     match crate::tmux_main_roster::main_ran_in_tmux(&session_dir, &meta) {
@@ -185,6 +190,19 @@ async fn reattach_target_main(
         })?;
     crate::claude_cli_spawn::record_main_terminal(manager, tddy_data_dir, session_id).await;
     Ok(())
+}
+
+/// The re-attach skip `session_dir`'s own records name — its agent's end, then its close — and
+/// `None` for a session neither records, which re-attaches as before the record existed.
+fn skip_of_records(session_dir: &Path) -> Option<ReattachSkip> {
+    if matches!(
+        tddy_core::agent_run_record::agent_run_on(&tddy_fs::DiskFs, session_dir),
+        Some(tddy_core::agent_run_record::AgentRun::Ended { .. })
+    ) {
+        return Some(ReattachSkip::AgentEnded);
+    }
+    tddy_worktree_service::worktree_removed_marker::worktree_removal_recorded(session_dir)
+        .then_some(ReattachSkip::Closed)
 }
 
 /// Whether `session_id`'s agent still runs in its tmux session; the skip that says why not.

@@ -72,6 +72,26 @@ impl BuildContext {
         );
     }
 
+    /// Record every announced agent start and end in its session's directory (`#live-truth` 1/5):
+    /// `running` from a start, `ended` from an end the shutdown did not cause — what a restart
+    /// reads to never re-attach a session whose agent is gone. Started next to
+    /// [`Self::forward_agent_ends`], off the same manager's channels.
+    pub(super) fn record_agent_runs(&self, mount: &Mount) {
+        let Some(daemon_os_user) = super::this_process_os_user() else {
+            log::warn!(
+                target: "tddy_daemon::session_notifications",
+                "this process's OS user does not resolve: a session's agent run is not recorded"
+            );
+            return;
+        };
+        tddy_session_lifecycle::agent_run_records::record_agent_runs(
+            self.registries.shared_cli_manager.agent_starts(),
+            self.registries.shared_cli_manager.agent_ends(),
+            Arc::clone(&mount.sessions_base_resolver),
+            daemon_os_user,
+        );
+    }
+
     pub(super) fn open_served(&self, mount: &Mount, shared: &Shared) -> Served {
         let config = &self.config;
         let tddy_data_dir = &self.identity.keys.tddy_data_dir;

@@ -23,7 +23,7 @@ mod target_chains;
 
 use super::svc_terminal_ports::TmuxMainReattach;
 use super::DaemonSessionHost;
-use crate::cli_session_manager::{ReattachOutcome, MAIN_TERMINAL_ID};
+use crate::cli_session_manager::{ReattachOutcome, ReattachSkip, MAIN_TERMINAL_ID};
 
 /// What one startup re-attach did, session by session and tab by tab.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -99,6 +99,19 @@ fn session_ids_under(tddy_data_dir: &Path) -> Vec<String> {
     session_ids_under_on(&tddy_fs::DiskFs, tddy_data_dir)
 }
 
+/// The re-attach skip `session_dir`'s own records name — its agent's end, then its close — and
+/// `None` for a session neither records, which re-attaches as before the record existed.
+fn skip_of_records(session_dir: &Path) -> Option<ReattachSkip> {
+    if matches!(
+        tddy_core::agent_run_record::agent_run_on(&tddy_fs::DiskFs, session_dir),
+        Some(tddy_core::agent_run_record::AgentRun::Ended { .. })
+    ) {
+        return Some(ReattachSkip::AgentEnded);
+    }
+    tddy_worktree_service::worktree_removed_marker::worktree_removal_recorded(session_dir)
+        .then_some(ReattachSkip::Closed)
+}
+
 /// [`session_ids_under`] through the filesystem port.
 fn session_ids_under_on(fs: &dyn tddy_fs::Fs, tddy_data_dir: &Path) -> Vec<String> {
     let dir = tddy_data_dir.join(SESSIONS_SUBDIR);
@@ -143,6 +156,12 @@ impl Reattach<'_> {
     /// Re-attach what `session_id`'s roster records as tmux-wrapped, and its pre-roster main.
     async fn session(&self, session_id: &str, report: &mut ReattachReport) {
         let session_dir = unified_session_dir_path(&self.host.tddy_data_dir, session_id);
+        // An ended or closed session is never re-attached: its records say its agent is gone,
+        // so nothing is probed and nothing holds it (`#live-truth` 1/5).
+        if let Some(skip) = skip_of_records(&session_dir) {
+            report.leave(session_id, MAIN_TERMINAL_ID, &skip.to_string());
+            return;
+        }
         let roster = match read_tab_roster(&session_dir) {
             Ok(roster) => roster,
             Err(error) => {

@@ -119,9 +119,10 @@ impl DaemonSessionHost {
 
     /// Stop what holds the session's worktree open once its tabs ended: its terminals' tasks, its
     /// sandbox, its jailed tabs and workspace jail, the room polling its checkout, and the follower
-    /// of a target session's hook log.
+    /// of a target session's hook log. A close owns the session's fate, so the client it cancels
+    /// is never handed to a detach watcher (`#live-truth` 1/5).
     pub(super) async fn stop_what_holds_the_worktree(&self, session_id: &str) {
-        self.cli_manager.stop_session(session_id).await;
+        self.cli_manager.stop_session_unheld(session_id).await;
         if let Some(sandbox) = self.sandbox_manager.get(session_id).await {
             sandbox.stop();
         }
