@@ -101,11 +101,7 @@ fn record_running(
     }
 }
 
-fn record_end(
-    sessions_base_for: &SessionsBaseResolver,
-    daemon_os_user: &str,
-    end: &AgentEnd,
-) {
+fn record_end(sessions_base_for: &SessionsBaseResolver, daemon_os_user: &str, end: &AgentEnd) {
     // The daemon's own shutdown is not the run's end: the next daemon reactivates the session.
     if end.cause == AgentEndCause::Shutdown {
         return;

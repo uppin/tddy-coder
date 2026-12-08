@@ -316,13 +316,7 @@ impl DetachWatch {
     /// then. A session being stopped without a hold — a close — is held by nothing, not even for
     /// the probe (`#live-truth` 1/5).
     pub(crate) async fn settling(&self, session_id: &str) {
-        if self
-            .watchers
-            .read()
-            .await
-            .unheld
-            .contains(&session_id.to_string())
-        {
+        if self.watchers.read().await.unheld.contains(session_id) {
             return;
         }
         log::debug!(

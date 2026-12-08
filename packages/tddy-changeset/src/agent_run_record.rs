@@ -43,7 +43,10 @@ pub fn record_agent_ended_on(
     outcome: &str,
 ) -> std::io::Result<()> {
     let at = chrono::Utc::now().to_rfc3339();
-    if matches!(agent_run_on(fs, session_dir), Some(AgentRun::Running { .. })) {
+    if matches!(
+        agent_run_on(fs, session_dir),
+        Some(AgentRun::Running { .. })
+    ) {
         let mut metadata = crate::session_metadata::read_session_metadata_on(fs, session_dir)
             .map_err(|error| std::io::Error::other(error.to_string()))?;
         metadata.updated_at = at.clone();

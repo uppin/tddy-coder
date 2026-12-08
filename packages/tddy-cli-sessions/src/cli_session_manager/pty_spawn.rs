@@ -60,7 +60,10 @@ fn ended_agent_announcement(
 /// What ended a main terminal's agent, from the manager's state at its end: the daemon's own
 /// shutdown cancels it without ending its run; a stop it asked for names itself; anything else
 /// ended on its own.
-fn cause_of_end(shutting_down: &std::sync::atomic::AtomicBool, status: &TaskStatus) -> super::AgentEndCause {
+fn cause_of_end(
+    shutting_down: &std::sync::atomic::AtomicBool,
+    status: &TaskStatus,
+) -> super::AgentEndCause {
     use super::AgentEndCause;
     if shutting_down.load(std::sync::atomic::Ordering::Relaxed) {
         AgentEndCause::Shutdown
