@@ -158,12 +158,16 @@ pub fn liveness_of(
     session_id: &str,
     live: &LiveSessions,
 ) -> SessionLiveness {
-    // TODO(liveness-states): implement — unreachable, and was-live from the run record
-    let _ = (fs, session_dir);
+    use tddy_core::agent_run_record::{agent_run_on, AgentRun};
     if live.contains(session_id) {
-        SessionLiveness::Live
-    } else {
-        SessionLiveness::Stopped
+        return SessionLiveness::Live;
+    }
+    if live.is_unreachable(session_id) {
+        return SessionLiveness::Unreachable;
+    }
+    match agent_run_on(fs, session_dir) {
+        Some(AgentRun::Running { .. }) => SessionLiveness::WasLive,
+        Some(AgentRun::Ended { .. }) | None => SessionLiveness::Stopped,
     }
 }
 
@@ -190,11 +194,16 @@ impl tddy_worktree_service::branch_owner::SessionListing for DaemonSessionListin
     ) -> anyhow::Result<Vec<tddy_worktree_service::branch_owner::SessionClaim>> {
         Ok(list_sessions_in_dir(sessions_base, &self.live)?
             .into_iter()
-            .map(|s| tddy_worktree_service::branch_owner::SessionClaim {
-                session_id: s.session_id,
-                is_active: s.is_active,
-                status: s.status,
-                updated_at: s.updated_at,
+            .map(|s| {
+                // A session held while its location cannot be asked claims its branch as an
+                // active owner would: its agent may still run there (`#live-truth` 3/5).
+                let possibly_running = self.live.may_be_running(&s.session_id);
+                tddy_worktree_service::branch_owner::SessionClaim {
+                    session_id: s.session_id,
+                    is_active: possibly_running,
+                    status: s.status,
+                    updated_at: s.updated_at,
+                }
             })
             .collect())
     }

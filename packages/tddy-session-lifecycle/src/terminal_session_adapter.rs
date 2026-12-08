@@ -250,15 +250,19 @@ impl DaemonTerminalSessionStore {
         .await
     }
 
-    /// The sessions this daemon holds a live agent for: its terminals', its sandboxed runners' and its
-    /// jailed agent tabs'.
-    /// The live set every session listing reads (`list_sessions_in_dir`).
+    /// The sessions this daemon holds a live agent for: its terminals', its sandboxed runners' and
+    /// its jailed agent tabs'. The live set every session listing reads (`list_sessions_in_dir`).
+    /// It also carries the sessions a detach watcher holds while it cannot ask their location:
+    /// never in `ids` — they are not live — but in its unreachable set, so a surface that must
+    /// not act on a possibly-running agent reads [`LiveSessions::may_be_running`]
+    /// (`#live-truth` 3/5).
     pub async fn live_sessions(&self) -> tddy_daemon_kernel::live_sessions::LiveSessions {
         self.manager
             .live_agent_sessions()
             .await
             .union(self.sandboxes.live_sessions().await)
             .union(self.tab_jails.live_agent_sessions().await)
+            .with_unreachable(self.manager.unreachable_agent_sessions().await)
     }
 }
 

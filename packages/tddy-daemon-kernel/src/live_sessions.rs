@@ -44,9 +44,7 @@ impl LiveSessions {
         I: IntoIterator<Item = S>,
         S: Into<String>,
     {
-        // TODO(liveness-states): implement
-        let _ = ids.into_iter().map(Into::into).count();
-        self.unreachable = HashSet::new();
+        self.unreachable.extend(ids.into_iter().map(Into::into));
         self
     }
 
@@ -58,8 +56,7 @@ impl LiveSessions {
     /// Whether `session_id`'s agent may be running: live, or held while unreachable. What a surface
     /// that must not act on a possibly-running agent reads (branch ownership, project soft delete).
     pub fn may_be_running(&self, session_id: &str) -> bool {
-        // TODO(liveness-states): implement — live or unreachable
-        self.contains(session_id)
+        self.ids.contains(session_id) || self.unreachable.contains(session_id)
     }
 
     /// Whether `session_id` has a live agent tab.

@@ -21,7 +21,7 @@
 | Record | Verdict |
 |---|---|
 | [2026-12-07-unreachable-coder-sessions-listed-active-after-restart.md](../todo/2026-12-07-unreachable-coder-sessions-listed-active-after-restart.md) | ✅ **RESOLVED HERE.** This node claims the entry. Fix 3 (unreachable is not live) is done here; fixes 1, 2 and 4 landed in n1 (`#live-truth` 1/5), below this node. |
-| `packages/tddy-cli-sessions/docs/code-issues/oversized-file-tmux-reattach.md` | **During.** n1 splits the file at its wrap. This node's watcher-state change lands in whichever part holds `DetachWatch`, and must not push that part over 500. |
+| `packages/tddy-cli-sessions/docs/code-issues/oversized-file-tmux-reattach.md` | **Closed by n1** — its wrap split the file and deleted the record. This node's watcher-state change keeps the part holding `DetachWatch` under the budget (490 production lines). |
 
 ## Affected Packages
 
@@ -100,11 +100,11 @@ The first push is:
 
 ## Scope
 
-- [ ] The watcher keeps separate held-alive and unreachable sets, with no grace-release.
-- [ ] The live set excludes unreachable; the unreachable set is reported.
-- [ ] Listing derives `liveness`; `is_active` = `LIVE`.
-- [ ] Branch ownership and the soft-delete refusal read `may_be_running`.
-- [ ] Proto field copied through ListSessions, WatchSessions and peer forwarding.
+- [x] The watcher keeps separate held-alive and unreachable sets, with no grace-release.
+- [x] The live set excludes unreachable; the unreachable set is reported.
+- [x] Listing derives `liveness`; `is_active` = `LIVE`.
+- [x] Branch ownership and the soft-delete refusal read `may_be_running`.
+- [x] Proto field copied through ListSessions, WatchSessions and peer forwarding.
 - [ ] `session-liveness.md` rule rewritten (at wrap).
 
 ## Technical Changes
@@ -129,11 +129,11 @@ Per the Responsibility section.
 
 ## Implementation Milestones
 
-- [ ] Watcher tests: errored start → unreachable, alive → held, error → unreachable, gone → ended.
-- [ ] `live_agent_sessions` excludes unreachable, and `unreachable_agent_sessions` lists it.
-- [ ] Reader derives all four states.
-- [ ] Branch conflict on an `UNREACHABLE` owner.
-- [ ] A restarted daemon with an unreachable target lists `UNREACHABLE`, then `LIVE` once the target answers.
+- [x] Watcher tests: errored start → unreachable, alive → held, error → unreachable, gone → ended.
+- [x] `live_agent_sessions` excludes unreachable, and `unreachable_agent_sessions` lists it.
+- [x] Reader derives all four states.
+- [x] Branch conflict on an `UNREACHABLE` owner.
+- [x] A restarted daemon with an unreachable target lists `UNREACHABLE`, then `LIVE` once the target answers.
 
 ## Testing Plan
 
@@ -154,9 +154,11 @@ Unit and integration tests:
 
 | Test | File |
 |---|---|
-| `watch_detached_starts_unreachable`, `an_alive_probe_moves_a_session_to_held`, `a_failed_probe_moves_a_held_session_to_unreachable`, `unreachability_never_releases_into_live` | `packages/tddy-cli-sessions/tests/tmux_reattach.rs` |
-| `liveness_is_live_for_a_held_session`, `…_unreachable_for_an_unreachable_hold`, `…_was_live_for_a_running_record`, `…_stopped_otherwise` | `packages/tddy-session-activity/tests/session_liveness_states.rs` |
-| `may_be_running_includes_unreachable` | `packages/tddy-daemon-kernel/src/live_sessions.rs` |
+| `a_watcher_that_cannot_ask_its_target_holds_the_session_unreachable_not_live`, `an_unreachable_session_turns_live_once_its_target_answers_alive`, `a_live_session_turns_unreachable_when_its_target_stops_answering`, `a_client_that_drops_while_its_target_cannot_be_asked_leaves_its_session_unreachable_not_live` | `packages/tddy-cli-sessions/tests/tmux_reattach.rs` |
+| `unreachability_never_releases_into_live` (the grace-release test, rewritten: there is no release) | `packages/tddy-cli-sessions/src/cli_session_manager/tmux_reattach.rs` |
+| `a_session_held_while_unreachable_may_be_running_but_is_not_live`, `a_union_keeps_both_snapshots_unreachable_sessions` | `packages/tddy-daemon-kernel/src/live_sessions.rs` |
+| `may_be_running_includes_unreachable` — folded into `a_session_held_while_unreachable_may_be_running_but_is_not_live` | `packages/tddy-daemon-kernel/src/live_sessions.rs` |
+| the six `session_liveness_states` tests | `packages/tddy-session-activity/tests/session_liveness_states.rs` |
 
 ## Technical Debt & Production Readiness
 
@@ -164,6 +166,8 @@ Unit and integration tests:
 - **Existing tests this node changes on purpose:**
   - `tmux_reconnect::daemon_start_leaves_an_unreachable_target_and_watches_it` now expects `is_active: false` and `UNREACHABLE` (the 15-minute live hold is superseded).
   - The in-crate `tmux_reattach::tests::an_unreachable_watcher_releases_its_hold_after_the_grace_without_ending_the_agent` must be rewritten in green. There is no grace-release any more.
+  - `tmux_reattach::a_stop_without_hold_releases_a_session_a_watcher_holds_while_its_target_cannot_be_asked` waits for the watcher's **unreachable** hold (the live hold it waited for is the superseded `#target-reconnect` behaviour); its intent — a stop without a hold releases what the watcher holds — is unchanged, and the release covers the unreachable set too.
+  - `claude_cli_tmux_reattach_acceptance::a_tmux_run_agent_whose_client_detached_lists_active_while_the_daemon_watches_it` waits for the watcher's first probe: a watcher begins unable to say whether its agent lives, so a detached agent lists `UNREACHABLE` for up to one probe interval before it reads live. The in-crate `WatchBackoff` grace tests are rewritten for the same reason — the grace is gone from the cadence.
 - **The branch-conflict acceptance test was narrowed** to the claim level (`a_branch_claim_of_a_session_held_unreachable_counts_as_possibly_running`). Building an unreachable owner inside `session_branch_conflict_acceptance` needs a target harness that suite lacks.
 
 ## Red state (contract commit)
@@ -191,6 +195,23 @@ Unit and integration tests:
 
 ## Validation Results
 
+**Validated 2026-12-08, scoped to the touched packages (local gates only; the full workspace run is CI's):**
+
+| Gate | Result |
+|---|---|
+| `cargo check` over tddy-cli-sessions, tddy-daemon-kernel, tddy-session-activity, tddy-agent-launch, tddy-daemon-rpc, tddy-session-lifecycle (with tests) | ✅ clean |
+| `cargo clippy` over the same, `--tests -- -D warnings` | ✅ clean |
+| `cargo fmt -p <each>` | ✅ applied |
+| `--test tmux_reattach` (9, incl. the 4 new watcher-state tests and the rewritten release test) | ✅ pass |
+| `--test session_liveness_states` (6) | ✅ pass |
+| `--lib live_sessions` (6, incl. the 2 new `may_be_running`/union tests) | ✅ pass |
+| `--test remote_target_session_acceptance` (51, incl. the reversed unreachable expectation and the was-live test) | ✅ pass |
+| `--test claude_cli_tmux_reattach_acceptance` (17, incl. the one-probe-window adaptation) | ✅ pass |
+| `--test session_liveness_acceptance` (10), `--test tool_session_liveness_acceptance` (6), `--test cli_harness_tmux_acceptance` (8) | ✅ pass |
+| `--lib session_list` (4) | ✅ pass |
+
+**Stack boundary (base `origin/master`):** leak check clean — `origin/master..HEAD` is this PR's two commits plus green; no deletions; every touched package is one the changeset names. No `TODO(liveness-states)` stub remains.
+
 ## TODO
 
 - [x] Record initial discovery (`2026-12-07-liveness-states-initial-discovery.md`)
@@ -201,10 +222,10 @@ Unit and integration tests:
 - [x] Run acceptance tests (verify they fail)
 - [x] USER REVIEW — acceptance tests
 - [x] TDD Red — write failing unit/integration tests
-- [ ] TDD Green — implement with quality code
-- [ ] Update documentation with progress
-- [ ] Repeat Red→Green→Update cycle until feature complete
-- [ ] Run the touched packages' tests (`./test -p {package}` per package) — verify 100% pass
+- [x] TDD Green — implement with quality code
+- [x] Update documentation with progress
+- [x] Repeat Red→Green→Update cycle until feature complete
+- [x] Run the touched packages' tests (`./test -p {package}` per package) — verify 100% pass
 - [ ] Validate changes (/validate-changes)
 - [ ] Refactor issues from change validation
 - [ ] USER REVIEW — development complete

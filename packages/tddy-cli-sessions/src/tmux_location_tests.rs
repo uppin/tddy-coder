@@ -107,21 +107,19 @@ fn a_location_that_comes_back_alive_resets_the_backoff() {
     assert_eq!(backoff.delay(), Duration::from_secs(40));
     backoff.on_alive();
     assert_eq!(backoff.delay(), Duration::from_secs(10));
-    assert!(!backoff.grace_expired());
 }
 
 #[test]
-fn an_unreachable_location_releases_the_hold_after_the_grace() {
+fn an_unreachable_location_probes_at_its_cap_for_as_long_as_it_last() {
     let mut backoff = crate::cli_session_manager::WatchBackoff::new(Duration::from_secs(10));
-    // 10+20+40+80+160+300+300 = 910 s of consecutive unreachability crosses 15 min.
+    // 10+20+40+80+160+300+300 …: the cadence doubles to the cap and stays there — there is no
+    // grace state to expire, and nothing a probe could release (`#live-truth` 3/5).
     for _ in 0..6 {
         backoff.on_unreachable();
-        assert!(!backoff.grace_expired());
     }
-    backoff.on_unreachable();
-    assert!(backoff.grace_expired());
+    assert_eq!(backoff.delay(), Duration::from_secs(300));
     backoff.on_alive();
-    assert!(!backoff.grace_expired());
+    assert_eq!(backoff.delay(), Duration::from_secs(10));
 }
 
 #[test]

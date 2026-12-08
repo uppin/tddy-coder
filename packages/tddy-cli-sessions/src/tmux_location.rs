@@ -228,31 +228,26 @@ impl TmuxLocation for FakeTmuxLocation {
     }
 }
 
-/// The probe cadence of one detach watcher: the base interval while the location answers,
-/// doubling to the cap while it cannot be asked, and the hold grace that cadence accumulates.
+/// The probe cadence of one detach watcher: the base interval while the location answers, doubling
+/// to the cap while it cannot be asked. There is no grace any more (`#live-truth` 3/5): an
+/// unreachable hold is a state of the watcher, not of this cadence, and is never released.
 #[derive(Debug, Clone)]
 pub struct WatchBackoff {
     base: Duration,
     cap: Duration,
-    grace: Duration,
     next: Duration,
-    unreachable_for: Duration,
-    grace_expired: bool,
 }
 
 impl WatchBackoff {
     pub fn new(base: Duration) -> Self {
-        Self::with_limits(base, Duration::from_secs(300), Duration::from_secs(900))
+        Self::with_limits(base, Duration::from_secs(300))
     }
 
-    pub fn with_limits(base: Duration, cap: Duration, grace: Duration) -> Self {
+    pub fn with_limits(base: Duration, cap: Duration) -> Self {
         Self {
             base,
             cap,
-            grace,
             next: base,
-            unreachable_for: Duration::ZERO,
-            grace_expired: false,
         }
     }
 
@@ -264,32 +259,17 @@ impl WatchBackoff {
     /// The location answered alive: the next probe is due after the base interval again.
     pub fn on_alive(&mut self) {
         self.next = self.base;
-        self.unreachable_for = Duration::ZERO;
-        self.grace_expired = false;
     }
 
-    /// The location could not be asked: back off, and expire the hold once the grace is spent.
+    /// The location could not be asked: back off, up to the cap.
     pub fn on_unreachable(&mut self) {
-        self.unreachable_for += self.next;
-        if self.unreachable_for >= self.grace {
-            self.grace_expired = true;
-        }
         self.next = self.next.saturating_mul(2).min(self.cap);
     }
 
     /// The location cannot be asked for a reason that will not go away soon — a stopped workspace,
-    /// an expired session, a mismatched CLI: the next probe waits the full cap, and the grace runs
-    /// on as for any other unreachable probe.
+    /// an expired session, a mismatched CLI: the next probe waits the full cap.
     pub fn on_terminal_unreachable(&mut self) {
-        self.unreachable_for += self.next;
-        if self.unreachable_for >= self.grace {
-            self.grace_expired = true;
-        }
         self.next = self.cap;
-    }
-
-    pub fn grace_expired(&self) -> bool {
-        self.grace_expired
     }
 }
 

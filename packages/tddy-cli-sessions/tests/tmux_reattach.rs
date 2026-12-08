@@ -141,6 +141,14 @@ async fn holds(manager: &CliSessionManager, session_id: &str) -> bool {
     manager.live_agent_sessions().await.contains(session_id)
 }
 
+/// Whether a watcher holds `session_id` while it cannot ask its location (`#live-truth` 3/5).
+async fn holds_unreachable(manager: &CliSessionManager, session_id: &str) -> bool {
+    manager
+        .unreachable_agent_sessions()
+        .await
+        .contains(&session_id.to_string())
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_stop_without_hold_releases_a_session_a_watcher_holds_while_its_target_cannot_be_asked() {
     // Given a tmux-run main — the local client of an agent on a target that cannot be asked
@@ -168,7 +176,8 @@ async fn a_stop_without_hold_releases_a_session_a_watcher_holds_while_its_target
         )
         .await
         .expect("the client main spawned");
-    // … whose client dropped, as a lost connection drops it, so a watcher holds the session
+    // … whose client dropped, as a lost connection drops it, so a watcher holds the session —
+    // unreachable, never live (`#live-truth` 3/5 superseded the hold this test used to wait for)
     let pid = manager
         .get("session-1")
         .await
@@ -177,13 +186,15 @@ async fn a_stop_without_hold_releases_a_session_a_watcher_holds_while_its_target
     // SAFETY: a plain kill(2) of the client this test spawned.
     unsafe { libc::kill(pid as i32, libc::SIGKILL) };
     eventually_awaiting(
-        "the dropped client's watcher to hold the session",
+        "the dropped client's watcher to hold the session unreachable",
         std::time::Duration::from_secs(10),
         || async {
-            if manager.get("session-1").await.is_none() && holds(&manager, "session-1").await {
+            if manager.get("session-1").await.is_none()
+                && holds_unreachable(&manager, "session-1").await
+            {
                 Ok(())
             } else {
-                Err("the client is still registered, or nothing holds the session".to_string())
+                Err("the client is still registered, or no watcher holds the session".to_string())
             }
         },
     )
@@ -192,12 +203,13 @@ async fn a_stop_without_hold_releases_a_session_a_watcher_holds_while_its_target
     // When a close stops the session without a hold
     manager.stop_session_unheld("session-1").await;
 
-    // Then nothing holds the session any more
+    // Then nothing holds the session any more — live or unreachable
     eventually_awaiting(
         "nothing to hold the session",
         std::time::Duration::from_secs(10),
         || async {
-            if holds(&manager, "session-1").await {
+            if holds(&manager, "session-1").await || holds_unreachable(&manager, "session-1").await
+            {
                 Err("a watcher still holds the session".to_string())
             } else {
                 Ok(())

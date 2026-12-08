@@ -24,9 +24,6 @@ pub const DETACH_WATCH_INTERVAL: Duration = Duration::from_secs(10);
 /// The longest a watcher waits between probes while its location cannot be asked (D4).
 pub const DETACH_WATCH_MAX_INTERVAL: Duration = Duration::from_secs(300);
 
-/// How long a watcher holds a session live while its location cannot be asked (D4).
-pub const DETACH_UNREACHABLE_GRACE: Duration = Duration::from_secs(900);
-
 /// The watchers of detached tmux-run agents, by session and terminal.
 pub(crate) type DetachedWatchers = Arc<RwLock<Watchers>>;
 
@@ -47,16 +44,22 @@ pub(crate) struct Watchers {
     /// been told apart from the client: held, so the session is never between its terminal and its
     /// watcher.
     settling: std::collections::HashSet<(String, String)>,
-    /// `(session_id, terminal_id)` a watcher currently holds live. A watcher whose location stays
-    /// unreachable past the grace releases its hold but keeps probing (D4), so this — not the
-    /// watcher's presence — is what counts as live.
+    /// `(session_id, terminal_id)` a watcher holds live: its last probe found the agent's tmux
+    /// session alive.
     held: std::collections::HashSet<(String, String)>,
+    /// `(session_id, terminal_id)` a watcher holds while it cannot ask its location
+    /// (`#live-truth` 3/5): never live, but possibly running — the agent may run where nobody can
+    /// tell. There is no release back into live: a target that answers alive moves the session to
+    /// `held` within one probe.
+    unreachable: std::collections::HashSet<(String, String)>,
 }
 
 impl Watchers {
     /// Stop the watcher of `session_id`'s terminal `terminal_id`, if one runs.
     pub(crate) fn stop(&mut self, session_id: &str, terminal_id: &str) {
         self.held
+            .remove(&(session_id.to_string(), terminal_id.to_string()));
+        self.unreachable
             .remove(&(session_id.to_string(), terminal_id.to_string()));
         let Some(terminals) = self.by_session.get_mut(session_id) else {
             return;
@@ -80,10 +83,21 @@ impl Watchers {
             .collect()
     }
 
+    /// The sessions a watcher holds while it cannot ask their location (`#live-truth` 3/5).
+    pub(crate) fn unreachable_sessions(&self) -> Vec<String> {
+        self.unreachable
+            .iter()
+            .map(|(session_id, _)| session_id.clone())
+            .collect::<std::collections::HashSet<_>>()
+            .into_iter()
+            .collect()
+    }
+
     /// Stop every watcher of `session_id` — its main's and each watched tab's — and release
     /// their holds: a stop that owns the session's fate leaves nothing holding it.
     pub(crate) fn stop_all_of(&mut self, session_id: &str) {
         self.held.retain(|(held, _)| held != session_id);
+        self.unreachable.retain(|(held, _)| held != session_id);
         if let Some(terminals) = self.by_session.remove(session_id) {
             for (_, watcher) in terminals {
                 watcher.abort();
@@ -107,6 +121,7 @@ impl Watchers {
     pub(crate) fn close(&mut self) {
         self.closed = true;
         self.held.clear();
+        self.unreachable.clear();
         for (_, terminals) in self.by_session.drain() {
             for (_, watcher) in terminals {
                 watcher.abort();
@@ -127,7 +142,6 @@ pub(crate) struct DetachWatch {
     terminal_id: String,
     interval: Duration,
     watch_cap: Duration,
-    watch_grace: Duration,
     /// Where an agent end is announced — read by both announcing sites: a main ending with its
     /// agent (`main_ended`) and a detached agent whose tmux session is gone (`start`).
     agent_ends: super::agent_end::AgentEndSender,
@@ -164,7 +178,11 @@ impl DetachWatch {
             return;
         }
         registry.stop(&key, &terminal_id);
-        registry.held.insert((key.clone(), terminal_id.clone()));
+        // A watcher begins unable to say whether its agent lives: until its first probe answers,
+        // the session is unreachable, never live (`#live-truth` 3/5).
+        registry
+            .unreachable
+            .insert((key.clone(), terminal_id.clone()));
         let watcher = tokio::spawn(self.watch_until_gone(session_id, session, location, os_user));
         registry
             .by_session
@@ -175,8 +193,10 @@ impl DetachWatch {
 
     /// The watcher [`Self::start`] spawns: probe `session` at the backoff's cadence until it is
     /// gone — and clean up — or the terminal is registered again. A location that cannot be
-    /// asked tears nothing down: the watcher backs off, and past the grace it releases its hold
-    /// without ending the agent, but keeps probing at the cap (D4).
+    /// asked tears nothing down and releases nothing: the session stays unreachable for as long
+    /// as the unreachability lasts, however long that is (`#live-truth` 3/5 — "cannot be asked"
+    /// is never live), and keeps probing, so a target that answers alive moves the session to
+    /// live within one probe.
     async fn watch_until_gone(
         self,
         session_id: String,
@@ -184,17 +204,17 @@ impl DetachWatch {
         location: SharedTmuxLocation,
         os_user: String,
     ) {
-        let mut backoff =
-            WatchBackoff::with_limits(self.interval, self.watch_cap, self.watch_grace);
-        let mut holding = true;
+        let mut backoff = WatchBackoff::with_limits(self.interval, self.watch_cap);
         let mut last_logged_reason: Option<String> = None;
         loop {
             tokio::time::sleep(backoff.delay()).await;
             if self.terminal_is_registered(&session_id).await {
-                self.watchers
-                    .write()
-                    .await
+                let mut registry = self.watchers.write().await;
+                registry
                     .held
+                    .remove(&(session_id.clone(), self.terminal_id.clone()));
+                registry
+                    .unreachable
                     .remove(&(session_id.clone(), self.terminal_id.clone()));
                 return;
             }
@@ -202,14 +222,13 @@ impl DetachWatch {
                 Ok(true) => {
                     last_logged_reason = None;
                     backoff.on_alive();
-                    if !holding {
-                        holding = true;
-                        self.watchers
-                            .write()
-                            .await
-                            .held
-                            .insert((session_id.clone(), self.terminal_id.clone()));
-                    }
+                    let mut registry = self.watchers.write().await;
+                    registry
+                        .unreachable
+                        .remove(&(session_id.clone(), self.terminal_id.clone()));
+                    registry
+                        .held
+                        .insert((session_id.clone(), self.terminal_id.clone()));
                 }
                 Ok(false) => {
                     log::info!(
@@ -217,10 +236,12 @@ impl DetachWatch {
                         "the agent of detached session {session_id} ended (tmux session {session:?} is gone): cleaning up"
                     );
                     self.detached_agent_ended(&session_id, &os_user).await;
-                    self.watchers
-                        .write()
-                        .await
+                    let mut registry = self.watchers.write().await;
+                    registry
                         .held
+                        .remove(&(session_id.clone(), self.terminal_id.clone()));
+                    registry
+                        .unreachable
                         .remove(&(session_id.clone(), self.terminal_id.clone()));
                     return;
                 }
@@ -233,25 +254,18 @@ impl DetachWatch {
                         );
                         last_logged_reason = Some(error.reason.clone());
                     }
-                    let was_expired = backoff.grace_expired();
                     if error.terminal {
                         backoff.on_terminal_unreachable();
                     } else {
                         backoff.on_unreachable();
                     }
-                    if backoff.grace_expired() && !was_expired && holding {
-                        holding = false;
-                        log::warn!(
-                            target: "tddy_daemon::claude_cli_session",
-                            "detached session {session_id} has been unreachable past the grace at {}; releasing its hold without ending its agent",
-                            location.describe()
-                        );
-                        self.watchers
-                            .write()
-                            .await
-                            .held
-                            .remove(&(session_id.clone(), self.terminal_id.clone()));
-                    }
+                    let mut registry = self.watchers.write().await;
+                    registry
+                        .held
+                        .remove(&(session_id.clone(), self.terminal_id.clone()));
+                    registry
+                        .unreachable
+                        .insert((session_id.clone(), self.terminal_id.clone()));
                 }
             }
         }
@@ -391,17 +405,18 @@ impl CliSessionManager {
         self
     }
 
-    /// The same manager, with the detach watcher's backoff cap and unreachable grace (D4).
+    /// The same manager, with the detach watcher's backoff cap and unreachable grace (D4). The
+    /// grace is accepted and unused since `#live-truth` 3/5: an unreachable hold is never
+    /// released back into live, so there is no grace to spend.
     #[must_use]
     pub fn with_detach_watch_backoff(
         mut self,
         interval: Duration,
         cap: Duration,
-        grace: Duration,
+        _grace: Duration,
     ) -> Self {
         self.detach_watch_interval = interval;
         self.detach_watch_cap = cap;
-        self.detach_watch_grace = grace;
         self
     }
 
@@ -437,7 +452,6 @@ impl CliSessionManager {
             terminal_id: MAIN_TERMINAL_ID.to_string(),
             interval: self.detach_watch_interval,
             watch_cap: self.detach_watch_cap,
-            watch_grace: self.detach_watch_grace,
             agent_ends: self.agent_end_tx.clone(),
             control: Arc::clone(&self.control),
         }
@@ -535,9 +549,9 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn an_unreachable_watcher_releases_its_hold_after_the_grace_without_ending_the_agent() {
+    async fn unreachability_never_releases_into_live() {
         use crate::tmux_location::FakeTmuxLocation;
-        // Given a watcher whose location cannot be asked, with a short grace for the test
+        // Given a watcher whose location cannot be asked
         let manager = CliSessionManager::new().with_detach_watch_backoff(
             Duration::from_millis(10),
             Duration::from_millis(20),
@@ -555,17 +569,18 @@ mod tests {
                 "user".into(),
             )
             .await;
+
+        // When the unreachability lasts far past any grace
+        tokio::time::sleep(Duration::from_millis(300)).await;
+
+        // Then the session is still held — unreachable, never live — no agent end is announced,
+        // and probing continues
         assert!(manager
             .detached_watchers
             .read()
             .await
-            .watched_sessions()
+            .unreachable_sessions()
             .contains(&"session-1".to_string()));
-
-        // When the grace passes
-        tokio::time::sleep(Duration::from_millis(300)).await;
-
-        // Then the hold is released, no agent end is announced, and probing continues
         assert!(!manager
             .detached_watchers
             .read()

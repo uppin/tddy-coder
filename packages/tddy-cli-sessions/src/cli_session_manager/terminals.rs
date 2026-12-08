@@ -172,8 +172,7 @@ impl CliSessionManager {
     /// (`#live-truth` 3/5): not live — [`Self::live_agent_sessions`] leaves them out — but possibly
     /// running.
     pub async fn unreachable_agent_sessions(&self) -> Vec<String> {
-        // TODO(liveness-states): implement — the watchers' unreachable set
-        Vec::new()
+        self.detached_watchers.read().await.unreachable_sessions()
     }
 
     /// Stop a started tool: cancel its task and remove it from the registry.
