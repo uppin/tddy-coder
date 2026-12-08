@@ -9,7 +9,6 @@ use crate::livekit_peer_discovery::peer_registry::CommonRoomPeerRegistry;
 use crate::session_reach::livekit_integration_state;
 use livekit::prelude::{ConnectionState, Room, RoomEvent};
 use livekit::DisconnectReason;
-use prost::Message;
 use std::collections::VecDeque;
 use std::sync::Arc;
 use std::time::{Duration, Instant};

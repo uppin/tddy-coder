@@ -11,7 +11,6 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
-use tddy_daemon_extensions::split_rooms::RemoteSnapshotSource;
 use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_daemon_kernel::peer_forwarding::session_room_name;
 use tddy_livekit::{

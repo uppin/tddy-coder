@@ -20,7 +20,6 @@ use crate::session_room::tick::BroadcastActivityRows;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
-use tddy_daemon_extensions::split_rooms::RemoteSnapshotSource;
 use tddy_daemon_extensions::OpenedRoom;
 use tddy_daemon_kernel::peer_forwarding::daemon_rpc_identity;
 use tddy_daemon_kernel::peer_forwarding::session_room_name;

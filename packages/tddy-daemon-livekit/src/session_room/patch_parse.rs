@@ -1,42 +1,5 @@
-use crate::session_activity_feed::{activity_frame, ActivityTail};
-use crate::session_room::checkout_measurement::attachment_basenames;
-use crate::session_room::checkout_measurement::checkout_is_repository;
-use crate::session_room::checkout_measurement::LocalCheckout;
-use crate::session_room::checkout_measurement::MeasuredWorktree;
-use crate::session_room::checkout_measurement::{Measurement, WorktreeSource};
-use crate::session_room::delta_store::{
-    ActivityDelta, DeltaLookupError, DeltaScope, SessionDeltaStore, SESSION_DELTA_RING_BYTES,
-    SESSION_DELTA_RING_TICKS,
-};
-use crate::session_room::wip_ref::{delete_wip_ref, publish_wip_ref, tick_delta, wip_ref_name};
-use crate::session_room::wip_ref::{seed_scratch_index_on, write_wip_tree_within};
 use log::warn;
-use prost::Message as _;
-use std::collections::{BTreeSet, HashMap};
-use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard};
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
-use tddy_core::agent_activity::{AgentActivityRecord, STATUS_RUNNING};
-use tddy_core::git_head::read_head_commit;
-use tddy_daemon_extensions::split_rooms::{RemoteSnapshotSource, SessionTokenMinter};
-use tddy_daemon_extensions::OpenedRoom;
-use tddy_daemon_kernel::config::{DaemonConfig, DEFAULT_SESSION_ROOM_GIT_TIMEOUT};
-use tddy_daemon_kernel::peer_forwarding::daemon_rpc_identity;
-use tddy_daemon_kernel::peer_forwarding::session_room_name;
-use tddy_daemon_kernel::worktree_snapshot::WorktreeSnapshot;
-use tddy_livekit::{
-    BroadcastPublisher, JoinedParticipant, LiveKitParticipant, RoomMetadataClient, RpcService,
-    TokenGenerator,
-};
-use tddy_metrics::DaemonMetrics;
-use tddy_rpc::Status;
-use tddy_service::proto::worktree_activity::{WorktreeActivityEvent, WorktreeActivityKind};
-use tddy_service::session_activity::SESSION_ACTIVITY_TOPIC;
-use tddy_service::session_agents::SESSION_AGENTS_TOPIC;
-use tddy_service::worktree_activity::WORKTREE_ACTIVITY_TOPIC;
-use tddy_worktree_service::worktree_measurement::git_output;
-use tddy_worktree_service::worktree_measurement::{snapshot_worktree, snapshot_worktree_within};
+use std::collections::BTreeSet;
 
 /// The line each file's section of a git patch begins with.
 const PATCH_SECTION_HEADER: &[u8] = b"diff --git ";

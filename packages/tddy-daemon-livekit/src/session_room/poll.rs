@@ -14,7 +14,6 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use tddy_core::agent_activity::AgentActivityRecord;
-use tddy_daemon_extensions::split_rooms::RemoteSnapshotSource;
 use tddy_daemon_kernel::worktree_snapshot::WorktreeSnapshot;
 use tddy_livekit::{BroadcastPublisher, RoomMetadataClient};
 use tddy_metrics::DaemonMetrics;
