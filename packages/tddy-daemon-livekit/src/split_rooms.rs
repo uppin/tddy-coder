@@ -20,7 +20,11 @@ use tddy_rpc::Status;
 
 use crate::livekit_peer_discovery::livekit_common_room_connect_strings;
 use crate::session_room::remote_checkout::RemoteCheckout;
-use crate::session_room::{DaemonRoomHosting, SessionRoomRegistry};
+// One `use` per path: the engine's move_item re-pointing cannot rewrite a name inside a `use`
+// group, and the registry items move to `session_room::registry` in the #bounds sweep (its own
+// refusal prescribes this split).
+use crate::session_room::registry::DaemonRoomHosting;
+use crate::session_room::registry::SessionRoomRegistry;
 
 /// Split rooms, hosted in this daemon's room registry and joined with tokens from its minter.
 pub struct LiveKitSplitRooms {

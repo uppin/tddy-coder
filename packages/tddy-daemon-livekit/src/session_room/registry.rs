@@ -1,0 +1,846 @@
+use crate::session_activity_feed::ActivityTail;
+use crate::session_room::checkout_measurement::attachment_basenames;
+use crate::session_room::checkout_measurement::LocalCheckout;
+use crate::session_room::checkout_measurement::MeasuredWorktree;
+use crate::session_room::checkout_measurement::{Measurement, WorktreeSource};
+use crate::session_room::delta_store::{
+    SessionDeltaStore, SESSION_DELTA_RING_BYTES, SESSION_DELTA_RING_TICKS,
+};
+use crate::session_room::git_diff::room_metadata_json;
+use crate::session_room::poll::unix_ms;
+use crate::session_room::poll::SessionRoomPoll;
+use crate::session_room::remote_checkout::LiveKitCredentials;
+use crate::session_room::tick::BroadcastActivityRows;
+use crate::session_room::wip_ref::{delete_wip_ref, wip_ref_name};
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard};
+use std::time::Duration;
+use tddy_daemon_extensions::split_rooms::RemoteSnapshotSource;
+use tddy_daemon_extensions::OpenedRoom;
+use tddy_daemon_kernel::config::DaemonConfig;
+use tddy_daemon_kernel::peer_forwarding::daemon_rpc_identity;
+use tddy_daemon_kernel::peer_forwarding::session_room_name;
+use tddy_daemon_kernel::worktree_snapshot::WorktreeSnapshot;
+use tddy_livekit::{
+    BroadcastPublisher, JoinedParticipant, LiveKitParticipant, RoomMetadataClient, RpcService,
+    TokenGenerator,
+};
+use tddy_metrics::DaemonMetrics;
+use tddy_rpc::Status;
+use tddy_service::session_activity::SESSION_ACTIVITY_TOPIC;
+use tddy_service::session_agents::SESSION_AGENTS_TOPIC;
+use tddy_service::worktree_activity::WORKTREE_ACTIVITY_TOPIC;
+
+use crate::session_room::same_worktree;
+use crate::session_room::SESSION_ROOM_TOKEN_TTL;
+
+/// This daemon, as configured, in its capacity as a host of session rooms.
+///
+/// One parameter rather than three because they are one fact, and because the registry is what
+/// keeps a room open after the response that announced it has gone out.
+pub struct DaemonRoomHosting<'a> {
+    pub config: &'a DaemonConfig,
+    /// This daemon's instance id: a room's RPC surface is served on `daemon-{instance_id}`, the
+    /// same identity it answers on in the common room, so a caller addresses one daemon by one name
+    /// wherever it meets it.
+    pub instance_id: &'a str,
+    pub rooms: &'a SessionRoomRegistry,
+}
+
+impl<'a> DaemonRoomHosting<'a> {
+    /// This daemon hosting the room of one particular checkout. The overlap between the two lives
+    /// here, so a caller naming a checkout cannot accidentally describe a different daemon than the
+    /// registry it opens the room in belongs to.
+    pub fn for_worktree(
+        &self,
+        codebase_session_id: &'a str,
+        worktree_root: &'a Path,
+        session_dir: &'a Path,
+    ) -> SessionRoomHosting<'a> {
+        SessionRoomHosting {
+            config: self.config,
+            instance_id: self.instance_id,
+            codebase_session_id,
+            worktree_root: Some(worktree_root),
+            session_dir,
+        }
+    }
+
+    /// This daemon hosting the room of a session whose checkout is on another daemon.
+    ///
+    /// The room is still this daemon's — it runs the agent — so everything but the measurement is
+    /// identical to [`Self::for_worktree`]. There is no local path to record, which is exactly why
+    /// `worktree_root` is optional.
+    pub fn for_remote_worktree(
+        &self,
+        session_id: &'a str,
+        session_dir: &'a Path,
+    ) -> SessionRoomHosting<'a> {
+        SessionRoomHosting {
+            config: self.config,
+            instance_id: self.instance_id,
+            codebase_session_id: session_id,
+            worktree_root: None,
+            session_dir,
+        }
+    }
+}
+
+/// The checkout a room is being opened for, and the daemon opening it. Built by
+/// [`DaemonRoomHosting::for_worktree`].
+pub struct SessionRoomHosting<'a> {
+    pub config: &'a DaemonConfig,
+    /// See [`DaemonRoomHosting::instance_id`].
+    pub instance_id: &'a str,
+    /// The session that owns the checkout — the room's name is derived from it.
+    pub codebase_session_id: &'a str,
+    /// The checkout on *this* host, when there is one. `None` under split placement, where the
+    /// files live on the codebase daemon and this daemon reaches them by asking. Only logging and
+    /// `close_for_worktree` read it, so a remote room simply never matches a local path — which is
+    /// correct: no local path names it.
+    pub worktree_root: Option<&'a Path>,
+    /// The session directory, read for the attachments the room advertises in its metadata.
+    pub session_dir: &'a Path,
+}
+
+/// What makes a session's terminal drivable over LiveKit, named here so [`SessionRoomRegistry`] can
+/// establish it in the same breath as the room without knowing what a PTY is.
+///
+/// The room and the terminal bridge are two participants serving one session, and they are wanted
+/// at the same moment: when something reaches that session *over LiveKit*. The desktop's own host
+/// is reached over IPC and needs neither, which is why neither is created when a session starts.
+#[async_trait::async_trait]
+pub trait SessionTerminalBridge: Send + Sync {
+    /// Put a participant serving `session_id`'s terminal into the room a remote client drives it
+    /// from, unless one is already there or this session has no terminal to bridge.
+    ///
+    /// A session with no terminal is not a failure — not every session type has one, and the room
+    /// is not the terminal's to refuse. A session that has one and could not be bridged is.
+    async fn bridge(&self, session_id: &str) -> Result<(), Status>;
+}
+
+/// Which stage of opening a session's room failed.
+///
+/// The LiveKit server's reachability is a fact about the integration; the rest — the session's
+/// services, its checkout, its terminal — is a fact about the session. A caller that reports on
+/// the integration needs the first kind alone, so the two are told apart where they happen rather
+/// than recovered from a message.
+#[derive(Debug)]
+pub enum RoomOpenFailure {
+    /// Creating the room on the LiveKit server, or joining it, failed.
+    Server(Status),
+    /// Everything else: the services the room serves, the checkout it describes, the terminal
+    /// bridged into it, the session going away while it opened.
+    Elsewhere(Status),
+}
+
+impl RoomOpenFailure {
+    pub fn into_status(self) -> Status {
+        match self {
+            Self::Server(status) | Self::Elsewhere(status) => status,
+        }
+    }
+}
+
+/// The live rooms this daemon hosts, keyed by the session that owns each checkout.
+///
+/// Owns the joined participant: a `LiveKitParticipant` that is dropped leaves the room, so a room
+/// whose handle lived only as long as `StartSession` would be empty by the time the agent arrived.
+///
+/// TODO(session-room): re-open the rooms of surviving workspace sessions at daemon startup. The
+/// registry is built empty, so a daemon restart leaves an existing checkout's room without its
+/// host — and a split agent resumed against it would find no `daemon-{instance_id}` to call.
+#[derive(Default)]
+pub struct SessionRoomRegistry {
+    rooms: Mutex<HashMap<String, SessionRoomTask>>,
+    /// One opening at a time per session, for [`SessionRoomRegistry::ensure_open`].
+    ///
+    /// A lock rather than a lookup, because "is this session's room open?" followed by "open it" is
+    /// two steps and the answer can change between them. Two clients connecting to the same session
+    /// at once would each find no room, each create one, and each join it as
+    /// `daemon-{instance_id}` — and LiveKit resolves a second participant under an identity that is
+    /// already present by disconnecting the first, so the room the winner registered would be
+    /// served by a connection the loser had already been dropped from.
+    ///
+    /// `tokio::sync::Mutex` rather than `std`: the section it guards creates a room and joins it,
+    /// both `await`s.
+    openings: Mutex<HashMap<String, Arc<tokio::sync::Mutex<()>>>>,
+    pub(crate) agents_outbox: std::sync::OnceLock<Arc<crate::room_outbox::RoomOutbox>>,
+    /// The daemon's metrics, when the runtime built a registry — publish failures and the room
+    /// count are counted only then. Installed by the composition root; a registry built without
+    /// it (tests, a daemon with no metrics) counts nothing.
+    metrics: Option<Arc<DaemonMetrics>>,
+    /// The daemon's one open-rooms counter, shared with the common room's surfaces so the
+    /// `tddy_livekit_rooms_connected` gauge reads every room this daemon holds.
+    open_rooms: Option<Arc<crate::connection_counters::OpenRooms>>,
+}
+
+/// Whether a session's WIP ref has been released, shared between the tick that publishes it and the
+/// close that deletes it.
+///
+/// A lock rather than a flag, and held across the git call on both sides, because the two orderings
+/// are not equally survivable. A tick that was already measuring when its room closed would
+/// otherwise publish the ref *after* the release deleted it — and nothing would ever delete it
+/// again, pinning a whole worktree of blobs in the repository every checkout of the project shares.
+/// Holding the lock makes the two whole operations interleave: a tick that finds it released
+/// publishes nothing, and a release that finds a publish in flight waits for it and then deletes
+/// what it wrote.
+pub(super) type WipRefRelease = Arc<Mutex<bool>>;
+
+/// [`WipRefRelease`], taking a poisoned lock's contents rather than panicking: what it guards is one
+/// `bool`, so a thread that panicked while holding it left nothing to be inconsistent about — and a
+/// room whose ref could no longer be released would leak exactly what the lock exists to prevent.
+pub(super) fn lock_wip_ref(released: &WipRefRelease) -> MutexGuard<'_, bool> {
+    released.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// One hosted room: the task serving RPC in it, and the task measuring the checkout it describes.
+struct SessionRoomTask {
+    /// The checkout this room describes. Kept so a caller holding only a path — `RemoveWorktree`,
+    /// which never learns a session id — can close the room before the directory goes.
+    /// The local checkout this room measures, when there is one; `None` under split placement.
+    worktree_root: Option<PathBuf>,
+    /// The ring of tick deltas this room's poll loop records into and its RPC surface serves slices
+    /// of. Held here rather than by either of them, because they are two tasks and one ring: the
+    /// loop writes it, `ReportAgentActivity` attributes calls into it, and
+    /// `StreamAgentActivityDelta` reads it — all found by the same session id.
+    deltas: Arc<Mutex<SessionDeltaStore>>,
+    /// Where this room's `session.activity` records go out. An `Arc` because the publisher is not
+    /// clonable and a broadcast is made from an RPC handler that holds the registry, not from the
+    /// task that took it.
+    activity: Arc<BroadcastPublisher>,
+    /// Where this room's `session.agents` snapshots go out. Taken here for the same reason
+    /// `activity` is — the publisher has to be built on the connection before it is consumed by the
+    /// serving task — but published from the roster's own handlers rather than from the poll loop:
+    /// a roster changes when an operator attaches an agent, not on a timer.
+    agents: Arc<BroadcastPublisher>,
+    /// Whether this session's WIP ref has been released. See [`WipRefRelease`].
+    wip_ref_released: WipRefRelease,
+    serve: tokio::task::JoinHandle<()>,
+    poll: tokio::task::JoinHandle<()>,
+    /// Set when hosting ends, by whichever side ended it. The poll loop reads it so it stops
+    /// measuring a checkout it can no longer broadcast about, and the serving task reads it to tell
+    /// "the operator closed this room" from "this daemon fell out of it".
+    stopped: Arc<AtomicBool>,
+    /// This room's place in the daemon's `tddy_livekit_rooms_connected` count, held until the
+    /// hosting ends.
+    _open_room: Option<crate::connection_counters::OpenRoom>,
+}
+
+impl Drop for SessionRoomTask {
+    /// Stop hosting. Aborting the serving task drops the `LiveKitParticipant` it owns, and with it
+    /// the `Room` — which is what actually takes this daemon out of the room.
+    ///
+    /// In `Drop` rather than in a method, because everything that ends a room's life ends by
+    /// dropping this: `close`, a replacement under the same session id, and the registry itself
+    /// going away. A task pair that outlived its entry would hold a LiveKit connection open and
+    /// keep shelling out to git for a session nothing points at any more.
+    fn drop(&mut self) {
+        self.stopped.store(true, Ordering::Relaxed);
+        self.serve.abort();
+        self.poll.abort();
+    }
+}
+
+impl SessionRoomRegistry {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Count this registry's publish failures and hosted rooms on the daemon's metrics, with
+    /// `open_rooms` the one counter the daemon's other LiveKit surfaces share.
+    pub fn with_metrics(
+        mut self,
+        metrics: Arc<DaemonMetrics>,
+        open_rooms: Arc<crate::connection_counters::OpenRooms>,
+    ) -> Self {
+        self.metrics = Some(metrics);
+        self.open_rooms = Some(open_rooms);
+        self
+    }
+
+    /// Create the worktree's room, publish its opening metadata, and join it serving `service`.
+    ///
+    /// `Ok(None)` means this daemon has no LiveKit credentials, so **nothing** was created: the
+    /// room is an addition to a worktree-serving daemon, not a prerequisite for one, and an
+    /// operator who never configured LiveKit keeps the daemon they had (PRD NFR4).
+    ///
+    /// A configured daemon that *cannot* host the room fails instead. The agent's join token is
+    /// minted for this room and no other, so a session that started with an empty room field would
+    /// be a session whose agent has no route to its own checkout — reported as an error rather than
+    /// returned as a success with the room quietly missing.
+    ///
+    /// The order is the point. The room exists, carries its metadata, and has this daemon in it
+    /// before the call that opens it answers — and a participant learns where the room is from that
+    /// same answer, so the facilitating daemon being the first participant is a consequence of
+    /// sequencing rather than a race it hopes to win (PRD FR2). Which call that is depends on the
+    /// placement: a split start opens the room itself, because the agent it is about to spawn is
+    /// handed a token for it; every other session's room is opened by the connect that first
+    /// reaches for it ([`Self::ensure_open`]).
+    pub async fn open<S: RpcService>(
+        &self,
+        hosting: &SessionRoomHosting<'_>,
+        service: S,
+    ) -> Result<Option<OpenedRoom>, Status> {
+        self.open_measured_by(hosting, move || Ok(service), Self::local_checkout(hosting)?)
+            .await
+    }
+
+    /// The source that measures a checkout this daemon holds — what [`Self::open`] and
+    /// [`Self::ensure_open`] measure a room's worktree with.
+    fn local_checkout(hosting: &SessionRoomHosting<'_>) -> Result<Arc<dyn WorktreeSource>, Status> {
+        let worktree_root = hosting.worktree_root.ok_or_else(|| {
+            Status::internal(format!(
+                "session {} has no checkout on this host, so it cannot be measured locally; open its room with a remote source instead",
+                hosting.codebase_session_id
+            ))
+        })?;
+        Ok(Arc::new(LocalCheckout {
+            worktree_root: worktree_root.to_path_buf(),
+            session_dir: hosting.session_dir.to_path_buf(),
+            git_timeout: hosting.config.session_room_git_timeout(),
+        }))
+    }
+
+    /// [`Self::open`] for a checkout this daemon does not hold.
+    ///
+    /// Only the measurement differs: the room, its RPC surface and its identity are the same, so a
+    /// participant cannot tell a split placement from a local one — which is the whole reason the
+    /// room lives with the agent rather than with the files (PRD FR3).
+    ///
+    /// `service` builds what the room serves, and is called only once a room will actually open —
+    /// after the credentials check, before anything is created. A daemon with no LiveKit
+    /// credentials hosts no room, so it is never asked for a service it could not build; a failure
+    /// to build one where a room *would* open is this call's failure, reported before the room
+    /// exists.
+    pub async fn open_measured_by<S: RpcService>(
+        &self,
+        hosting: &SessionRoomHosting<'_>,
+        service: impl FnOnce() -> Result<S, Status>,
+        source: Arc<dyn WorktreeSource>,
+    ) -> Result<Option<OpenedRoom>, Status> {
+        self.open_staged(hosting, service, source)
+            .await
+            .map_err(RoomOpenFailure::into_status)
+    }
+
+    /// [`Self::open_measured_by`], saying which stage failed.
+    async fn open_staged<S: RpcService>(
+        &self,
+        hosting: &SessionRoomHosting<'_>,
+        service: impl FnOnce() -> Result<S, Status>,
+        source: Arc<dyn WorktreeSource>,
+    ) -> Result<Option<OpenedRoom>, RoomOpenFailure> {
+        // Full path: the engine's move_item re-pointing cannot rewrite a bare head inside a `use`
+        // (`RoomOpenFailure` moves to `session_room::registry` in the #bounds sweep; its own
+        // refusal prescribes writing the path in full).
+        use crate::session_room::registry::RoomOpenFailure::{Elsewhere, Server};
+        let Some(credentials) = LiveKitCredentials::from_config(hosting.config) else {
+            log::debug!(
+                "session_room: no LiveKit credentials configured; session {} keeps its worktree and hosts no room",
+                hosting.codebase_session_id
+            );
+            return Ok(None);
+        };
+        let service = service().map_err(Elsewhere)?;
+        let room_name = session_room_name(hosting.codebase_session_id);
+        let identity = daemon_rpc_identity(hosting.instance_id);
+
+        // Measured before the room exists so its opening metadata already describes the checkout: a
+        // participant that joins in the same instant the daemon does still reads a real summary.
+        let measured = match source.measure().await {
+            Measurement::Taken(measured) => measured,
+            Measurement::Unavailable => {
+                return Err(Elsewhere(Status::internal(format!(
+                    "worktree {:?} could not be measured; its room cannot be opened with a summary of it",
+                    hosting.worktree_root,
+                ))))
+            }
+            Measurement::Gone => {
+                return Err(Elsewhere(Status::internal(format!(
+                    "worktree {:?} does not exist, so there is no checkout for {room_name} to be about",
+                    hosting.worktree_root,
+                ))))
+            }
+            Measurement::NotARepository { reason } => {
+                log::info!(
+                    "session_room: opening {room_name} for worktree {:?} with an empty snapshot: {reason}",
+                    hosting.worktree_root,
+                );
+                MeasuredWorktree {
+                    snapshot: WorktreeSnapshot::default(),
+                    attachments: attachment_basenames(hosting.session_dir),
+                }
+            }
+        };
+
+        let metadata = create_room(&credentials, &room_name, &measured)
+            .await
+            .map_err(Server)?;
+        let joined = join_room(&credentials, &room_name, &identity, service)
+            .await
+            .map_err(Server)?;
+        self.register(hosting, &room_name, joined, metadata, measured, source);
+        self.abandon_if_session_is_gone(hosting, &room_name)
+            .map_err(Elsewhere)?;
+
+        log::info!(
+            "session_room: hosting {room_name} as {identity} for worktree {:?}",
+            hosting.worktree_root
+        );
+        Ok(Some(OpenedRoom {
+            room: room_name,
+            url: credentials.url,
+            server_identity: identity,
+        }))
+    }
+
+    /// [`Self::open`] unless this session's room is already open, and where it is either way.
+    ///
+    /// The lazy counterpart to `open`, and the one every caller outside a split start uses. A room
+    /// is opened when something first needs to reach the session *over LiveKit* — a client
+    /// connecting to it, an agent from another daemon attaching to it — rather than when the
+    /// session is created. Creating a session is local work over a git checkout, and making it wait
+    /// on a room made it cost whatever reaching LiveKit cost: nothing when the server answered, and
+    /// the caller's whole patience when the server was configured and unreachable.
+    ///
+    /// Idempotent and single-flight: concurrent callers for one session take turns, and all but the
+    /// first find the room already open and take that answer. See [`Self::openings`] for why
+    /// re-checking under a lock is not the same as checking twice.
+    ///
+    /// Failure here is still failure. A caller that asked to reach a session over LiveKit and
+    /// cannot get a room gets the error — what has been removed is the *session's* dependence on
+    /// one, not the room's dependence on a reachable server.
+    ///
+    /// `service` is built only when a room is actually opened here — see [`Self::open_measured_by`].
+    pub async fn ensure_open<S: RpcService>(
+        &self,
+        hosting: &SessionRoomHosting<'_>,
+        service: impl FnOnce() -> Result<S, Status>,
+        terminal: &dyn SessionTerminalBridge,
+    ) -> Result<Option<OpenedRoom>, Status> {
+        self.ensure_open_staged(hosting, service, terminal)
+            .await
+            .map_err(RoomOpenFailure::into_status)
+    }
+
+    /// [`Self::ensure_open`], saying which stage failed — for a caller that reports on the
+    /// LiveKit server and must tell a failure to reach it from a failure that is the session's.
+    pub async fn ensure_open_staged<S: RpcService>(
+        &self,
+        hosting: &SessionRoomHosting<'_>,
+        service: impl FnOnce() -> Result<S, Status>,
+        terminal: &dyn SessionTerminalBridge,
+    ) -> Result<Option<OpenedRoom>, RoomOpenFailure> {
+        let opening = self.opening_lock(hosting.codebase_session_id);
+        let _opening_this_session = opening.lock().await;
+        let room = match self.already_open(hosting) {
+            Some(already) => {
+                log::debug!(
+                    "session_room: {} is already open; reusing it rather than creating a second",
+                    already.room
+                );
+                Some(already)
+            }
+            None => {
+                self.open_staged(
+                    hosting,
+                    service,
+                    Self::local_checkout(hosting).map_err(RoomOpenFailure::Elsewhere)?,
+                )
+                .await?
+            }
+        };
+        // The room says where the session is; the bridge is what makes its terminal usable once
+        // something is there. Both under this one lock, so a session cannot end up with a room a
+        // remote client can find and a terminal it cannot type at.
+        //
+        // Asked on every pass rather than only on the pass that created the room, because "already
+        // open" is a fact about the room alone: a connect whose bridge failed after its room
+        // succeeded leaves the next connect to finish the job. That is the same ensure this
+        // function is — the work happens when it is wanted — and not a retry: nothing here loops,
+        // waits or comes back on its own.
+        if room.is_some() {
+            terminal
+                .bridge(hosting.codebase_session_id)
+                .await
+                .map_err(RoomOpenFailure::Elsewhere)?;
+        }
+        Ok(room)
+    }
+
+    /// The lock that serialises openings of one session's room. Created on first use and dropped
+    /// with the room in [`Self::close`], so the map holds one entry per session that has ever been
+    /// connected to rather than one per session this daemon has ever seen.
+    fn opening_lock(&self, session_id: &str) -> Arc<tokio::sync::Mutex<()>> {
+        Arc::clone(
+            self.openings
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .entry(session_id.to_string())
+                .or_default(),
+        )
+    }
+
+    /// Where this session's room is, when this daemon is already hosting it.
+    ///
+    /// Derived rather than remembered: the name comes from the session id, the identity from this
+    /// daemon's instance id and the URL from its configuration, so a room reported here is
+    /// described exactly as the call that opened it described it. Storing the answer would be a
+    /// second copy of three values that cannot disagree.
+    fn already_open(&self, hosting: &SessionRoomHosting<'_>) -> Option<OpenedRoom> {
+        if !self.hosts(hosting.codebase_session_id) {
+            return None;
+        }
+        let credentials = LiveKitCredentials::from_config(hosting.config)?;
+        Some(OpenedRoom {
+            room: session_room_name(hosting.codebase_session_id),
+            url: credentials.url,
+            server_identity: daemon_rpc_identity(hosting.instance_id),
+        })
+    }
+
+    /// Hold the joined connection and start measuring the checkout, under the session's id.
+    ///
+    /// Registering is what keeps the room alive past this call *and* what makes it closable: the
+    /// tasks are spawned here, in the same step that stores the handle, so there is no window in
+    /// which a live connection and a git-polling loop exist that nothing can reach.
+    fn register<S: RpcService>(
+        &self,
+        hosting: &SessionRoomHosting<'_>,
+        room_name: &str,
+        joined: JoinedParticipant<S>,
+        metadata: RoomMetadataClient,
+        measured: MeasuredWorktree,
+        source: Arc<dyn WorktreeSource>,
+    ) {
+        let stopped = Arc::new(AtomicBool::new(false));
+        // Both taken before `serve` consumes the connection: the poll loop broadcasts on the same
+        // connection that serves RPC, because a second connection would mean a second participant
+        // in a room whose whole claim is that only this daemon is in it. Two topics on that one
+        // connection — the checkout's movements and the agent's own calls — because a receiver that
+        // wants only commits should not have to decode every tool call to discover that.
+        let publisher = joined.broadcast_on(WORKTREE_ACTIVITY_TOPIC);
+        let activity = Arc::new(joined.broadcast_on(SESSION_ACTIVITY_TOPIC));
+        // A third topic, for the same reason there are two: a consumer that wants the roster should
+        // not have to decode every tool call and every commit to find it, and the three carry
+        // different schemas.
+        let agents = Arc::new(joined.broadcast_on(SESSION_AGENTS_TOPIC));
+
+        let deltas = Arc::new(Mutex::new(SessionDeltaStore::new(
+            SESSION_DELTA_RING_TICKS,
+            SESSION_DELTA_RING_BYTES,
+        )));
+        let wip_ref_released: WipRefRelease = Arc::new(Mutex::new(false));
+
+        let serve_stopped = Arc::clone(&stopped);
+        let serve_room = room_name.to_string();
+        let runtime = tokio::runtime::Handle::current();
+        let outbox = Arc::clone(
+            self.agents_outbox
+                .get_or_init(|| Arc::new(crate::room_outbox::RoomOutbox::new(runtime))),
+        );
+        let outbox_session = hosting.codebase_session_id.to_string();
+        let serve = tokio::spawn(async move {
+            joined.serve(Arc::clone(&serve_stopped)).await;
+            // Reached only when the connection ended on its own — `close` aborts this task instead.
+            // Loud, because from here on the room has no RPC server: every `ExecuteTool` an agent
+            // in it makes will wait for a participant that is no longer there, and nothing else in
+            // the system notices.
+            // TODO: rejoin instead, the way the common room's RPC participant does
+            // (`common_room_supervisor::serve_rpc_participant_until_shutdown`) — keeping the
+            // broadcast publishers above pointed at the new connection.
+            if !serve_stopped.swap(true, Ordering::Relaxed) {
+                outbox.deregister(&outbox_session);
+                log::error!(
+                    "session_room: {serve_room} lost its host; file access and activity in that room have stopped until the session is restarted"
+                );
+            }
+        });
+
+        let poll = tokio::spawn(
+            SessionRoomPoll {
+                room_name: room_name.to_string(),
+                metrics: self.metrics.clone(),
+                session_id: hosting.codebase_session_id.to_string(),
+                worktree_root: hosting.worktree_root.map(Path::to_path_buf),
+                not_a_repository: false,
+                seed_unavailable: false,
+                git_timeout: hosting.config.session_room_git_timeout(),
+                source,
+                metadata,
+                publisher,
+                activity: Arc::clone(&activity),
+                deltas: Arc::clone(&deltas),
+                broadcast_rows: BroadcastActivityRows::default(),
+                activity_tail: Arc::new(Mutex::new(ActivityTail::of_session(hosting.session_dir))),
+                wip_ref_released: Arc::clone(&wip_ref_released),
+                interval: hosting.config.session_room_poll_interval(),
+                previous: measured.snapshot,
+                previous_wip_tree: String::new(),
+                previous_attachments: measured.attachments,
+                next_seq: 0,
+                last_delta_seq: None,
+                stopped: Arc::clone(&stopped),
+            }
+            .run(),
+        );
+
+        // A session id names one session on one daemon, so a second room under the same id is a
+        // room the first one's tasks are still holding open — replaced rather than left running
+        // beside it. The previous entry is dropped outside the lock: dropping it aborts two tasks,
+        // and no other caller of this registry should wait behind that.
+        let previous = self.lock_rooms().insert(
+            hosting.codebase_session_id.to_string(),
+            SessionRoomTask {
+                worktree_root: hosting.worktree_root.map(Path::to_path_buf),
+                deltas,
+                activity,
+                agents,
+                wip_ref_released,
+                serve,
+                poll,
+                stopped,
+                _open_room: self.open_rooms.as_ref().map(|rooms| rooms.opened()),
+            },
+        );
+        drop(previous);
+    }
+
+    /// Undo the open when the session it belongs to was deleted while it was being opened.
+    ///
+    /// A caller that fails a split start tears the codebase session down immediately, which can
+    /// land while this daemon is still inside `StartSession` — its `DeleteSession` then finds
+    /// nothing registered, and the room would go on being hosted for a session directory that no
+    /// longer exists, for the life of the daemon. Checked *after* registering, so the window is
+    /// closed from both ends: a delete arriving later finds the entry, and one that arrived earlier
+    /// is caught here.
+    fn abandon_if_session_is_gone(
+        &self,
+        hosting: &SessionRoomHosting<'_>,
+        room_name: &str,
+    ) -> Result<(), Status> {
+        if hosting.session_dir.is_dir() {
+            return Ok(());
+        }
+        self.close(hosting.codebase_session_id);
+        Err(Status {
+            code: tddy_rpc::Code::Aborted,
+            message: format!(
+                "session {} was deleted while {room_name} was being opened; the room was closed again",
+                hosting.codebase_session_id
+            ),
+        })
+    }
+
+    /// The ring of tick deltas of the room hosted for `codebase_session_id`, or `None` when this
+    /// daemon hosts none.
+    ///
+    /// `None` rather than an empty ring, because the two are different answers: an empty ring
+    /// reports every call as unknown — a defect on one side or the other — where "no room here"
+    /// is the fact, and the only one a caller can route on.
+    pub fn delta_store(&self, codebase_session_id: &str) -> Option<Arc<Mutex<SessionDeltaStore>>> {
+        self.lock_rooms()
+            .get(codebase_session_id)
+            .map(|room| Arc::clone(&room.deltas))
+    }
+
+    /// Where a session's activity records are broadcast, or `None` when this daemon hosts no room
+    /// for it — which is ordinary: a record is persisted whether or not there is a room to carry it,
+    /// and a session whose agent runs on another daemon has its room over there.
+    pub fn activity_publisher(&self, codebase_session_id: &str) -> Option<Arc<BroadcastPublisher>> {
+        self.lock_rooms()
+            .get(codebase_session_id)
+            .map(|room| Arc::clone(&room.activity))
+    }
+
+    /// Where a session's roster snapshots are broadcast, or `None` when this daemon hosts no room
+    /// for it.
+    ///
+    /// `None` is ordinary and is not an error: a roster is persisted and served over
+    /// `ListSessionAgents`/`StreamSessionAgents` whether or not a room is open to carry it, and a
+    /// daemon with no LiveKit credentials hosts no rooms at all.
+    pub fn agents_publisher(&self, session_id: &str) -> Option<Arc<BroadcastPublisher>> {
+        self.lock_rooms()
+            .get(session_id)
+            .map(|room| Arc::clone(&room.agents))
+    }
+
+    /// Whether this daemon currently hosts `session_id`'s room.
+    ///
+    /// Asked before admitting an owning daemon to it: a peer told to join a room nobody opened
+    /// waits out its deadline against a participant that never arrives.
+    pub fn hosts(&self, session_id: &str) -> bool {
+        self.lock_rooms().contains_key(session_id)
+    }
+
+    // There is deliberately no `broadcast_activity` here, and adding one back would reintroduce a
+    // bug this feature already shipped once.
+    //
+    // The poll loop is the **sole** broadcaster: it attributes each new record to the tick whose
+    // delta covers it, stamps `activity_seq`, and publishes through its own clone of this
+    // publisher. A second door — an RPC handler pushing a record the moment it arrives — publishes
+    // *before* the tick holding that record's delta exists, so a client reacting to it looks the
+    // delta up and is told `UnknownCall`; and once both doors are open, every claude-cli record
+    // goes out twice, the early copy carrying `activity_seq: 0`.
+    //
+    // `activity_publisher` stays because the registry has to hand the poll loop its clone, and
+    // because answering `None` for an unhosted session is the branch an RPC route tests.
+
+    /// Whether this daemon currently hosts the room for `codebase_session_id`. The room-admission
+    /// handshake (PRD § "What attach does" step 3) consults this to refuse admitting an owning daemon
+    /// to a session this daemon does not control — an unknown id is `NOT_FOUND`, never a token for a
+    /// room nobody hosts.
+    pub fn contains(&self, codebase_session_id: &str) -> bool {
+        self.lock_rooms().contains_key(codebase_session_id)
+    }
+
+    /// Stop hosting the room belonging to `codebase_session_id`, if this daemon hosts one.
+    pub fn close(&self, codebase_session_id: &str) {
+        // Dropped with the room rather than kept: an entry per session this daemon ever connected
+        // to is a map that only grows for the life of the process.
+        self.openings
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .remove(codebase_session_id);
+        let removed = self.lock_rooms().remove(codebase_session_id);
+        let Some(room) = removed else {
+            return;
+        };
+        if let Some(outbox) = self.agents_outbox.get() {
+            outbox.deregister(codebase_session_id);
+        }
+        log::info!(
+            "session_room: closed {} with its session",
+            session_room_name(codebase_session_id)
+        );
+
+        // Before the tasks are dropped and before this returns, because both callers act on that
+        // ordering: `DeleteSession` removes the session directory next, and `RemoveWorktree` the
+        // checkout — and `git update-ref -d` in a directory that has gone deletes nothing and
+        // reports why. Blocking here rather than on the blocking pool for the same reason: a
+        // deletion that had merely been *scheduled* would race the removal it must precede.
+        //
+        // Deliberately not in `SessionRoomTask::drop`, which also runs when a room is replaced
+        // under the same session id and when the registry itself goes away at shutdown. Neither
+        // means the session is over: a replacement's client may be fetching the ref this instant
+        // and the new room only republishes on its next tick, and a daemon restart leaves every
+        // workspace session alive — dropping their refs there would unpin the uncommitted state of
+        // every one of them until each room is opened again.
+        if let Some(worktree_root) = room.worktree_root.as_deref() {
+            // Taken for the whole release, so a tick that was already measuring when this ran
+            // either published before it and is deleted here, or finds the ref released and
+            // publishes nothing. What it costs is that a close waits out a publish already in
+            // flight, bounded by that tick's own git budget.
+            let mut released = lock_wip_ref(&room.wip_ref_released);
+            *released = true;
+            if let Err(reason) = delete_wip_ref(worktree_root, codebase_session_id) {
+                // Loud, because what is left behind is a whole worktree of blobs pinned in a
+                // repository shared by every checkout of the project, for as long as the ref lives.
+                log::error!(
+                    "session_room: {} still pins its uncommitted state: {reason}",
+                    wip_ref_name(codebase_session_id)
+                );
+            }
+        }
+
+        // Dropped here rather than inside the lock: `Drop` aborts the room's two tasks, and holding
+        // the registry across that would make every other opener and closer queue behind it.
+        drop(room);
+    }
+
+    /// Stop hosting the room of the checkout at `worktree_root`, whichever session owns it.
+    ///
+    /// `RemoveWorktree` deletes a checkout by path and knows nothing about sessions or rooms; a room
+    /// left behind polls a directory that is gone, warning at the poll rate forever.
+    pub fn close_for_worktree(&self, worktree_root: &Path) {
+        let owning: Vec<String> = self
+            .lock_rooms()
+            .iter()
+            .filter(|(_, task)| {
+                task.worktree_root
+                    .as_deref()
+                    .is_some_and(|held| same_worktree(held, worktree_root))
+            })
+            .map(|(session_id, _)| session_id.clone())
+            .collect();
+        for session_id in owning {
+            log::info!(
+                "session_room: closing {} because its checkout {worktree_root:?} is being removed",
+                session_room_name(&session_id)
+            );
+            self.close(&session_id);
+        }
+    }
+
+    /// The registry map, taking a poisoned lock's contents rather than panicking.
+    ///
+    /// Every critical section here is a plain map insert/remove/scan, so a poisoned lock means some
+    /// other thread panicked mid-map — recoverable state for this map, and not worth turning a
+    /// `StartSession` or a `DeleteSession` into a failure over.
+    fn lock_rooms(&self) -> MutexGuard<'_, HashMap<String, SessionRoomTask>> {
+        self.rooms.lock().unwrap_or_else(|e| e.into_inner())
+    }
+}
+
+/// Create the room with its opening metadata, returning the client that keeps that metadata current.
+async fn create_room(
+    credentials: &LiveKitCredentials,
+    room_name: &str,
+    measured: &MeasuredWorktree,
+) -> Result<RoomMetadataClient, Status> {
+    const CREATE_ROOM_TIMEOUT: Duration = Duration::from_secs(30);
+    let metadata = RoomMetadataClient::with_api_key(
+        &credentials.url,
+        &credentials.api_key,
+        &credentials.api_secret,
+    );
+    tokio::time::timeout(
+        CREATE_ROOM_TIMEOUT,
+        metadata.create_with_metadata(
+            room_name,
+            &room_metadata_json(&measured.snapshot, &measured.attachments, unix_ms()),
+        ),
+    )
+    .await
+    .map_err(|_| {
+        Status::deadline_exceeded(format!(
+            "creating session room {room_name} timed out after {}s",
+            CREATE_ROOM_TIMEOUT.as_secs()
+        ))
+    })?
+    .map_err(|e| Status::internal(format!("creating session room {room_name}: {e}")))?;
+    Ok(metadata)
+}
+
+/// Mint this daemon's own join token for the room and join it, serving `service` there.
+///
+/// Awaited by the caller — that is what makes the facilitating daemon the first participant rather
+/// than the likeliest one (PRD FR2).
+async fn join_room<S: RpcService>(
+    credentials: &LiveKitCredentials,
+    room_name: &str,
+    identity: &str,
+    service: S,
+) -> Result<JoinedParticipant<S>, Status> {
+    let token_generator = TokenGenerator::new(
+        credentials.api_key.clone(),
+        credentials.api_secret.clone(),
+        room_name.to_string(),
+        identity.to_string(),
+        SESSION_ROOM_TOKEN_TTL,
+    );
+    LiveKitParticipant::join(
+        &credentials.url,
+        &token_generator,
+        service,
+        tddy_livekit::tddy_room_options(crate::ice_gathering_policy(credentials.ice_gathering)),
+        None,
+        None,
+        None,
+    )
+    .await
+    .map_err(|e| Status::internal(format!("joining session room {room_name}: {e:#}")))
+}

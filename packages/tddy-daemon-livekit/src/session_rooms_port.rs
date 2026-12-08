@@ -6,7 +6,7 @@ use std::path::Path;
 
 use tddy_daemon_extensions::SessionRooms;
 
-use crate::session_room::SessionRoomRegistry;
+use crate::session_room::registry::SessionRoomRegistry;
 
 impl SessionRooms for SessionRoomRegistry {
     fn hosts(&self, session_id: &str) -> bool {

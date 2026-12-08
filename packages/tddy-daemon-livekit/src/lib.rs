@@ -61,6 +61,8 @@ mod sync_tick;
 pub mod terminal_exposure;
 
 pub use crate::session_room::checkout_measurement::WorktreeSource;
+pub use crate::session_room::registry::SessionRoomRegistry;
+pub use crate::session_room::registry::SessionTerminalBridge;
 pub use common_room_supervisor::{CommonRoomSupervisor, SupervisedCommonRoom};
 pub use livekit_peer_discovery::{
     daemon_rpc_identity, peer_signing_public_keys, AdvertisedSigningKey, CommonRoomPeerRegistry,
@@ -70,9 +72,7 @@ pub use livekit_peer_transport::LiveKitPeerTransport;
 pub use livekit_rooms_stream::{RoomRoster, RosterError};
 pub use livekit_service::{build_livekit_entry, build_livekit_service, LiveKitServiceImpl};
 pub use session_reach::{livekit_integration_state, LiveKitSessionReach, LIVEKIT_INTEGRATION_ID};
-pub use session_room::{
-    RemoteSnapshotSource, SessionRoomRegistry, SessionTerminalBridge, SessionTokenMinter,
-};
+pub use session_room::{RemoteSnapshotSource, SessionTokenMinter};
 pub use split_rooms::LiveKitSplitRooms;
 /// How this process joins a room as a client, over LiveKit: the `RoomConnector` a session host's
 /// agent roster is wired with.

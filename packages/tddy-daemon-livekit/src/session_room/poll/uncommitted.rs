@@ -1,6 +1,6 @@
 use crate::session_room::checkout_measurement::checkout_is_repository;
-use crate::session_room::lock_wip_ref;
 use crate::session_room::poll::SessionRoomPoll;
+use crate::session_room::registry::lock_wip_ref;
 use crate::session_room::wip_ref::write_wip_tree_within;
 use crate::session_room::wip_ref::{publish_wip_ref, tick_delta};
 use log::warn;

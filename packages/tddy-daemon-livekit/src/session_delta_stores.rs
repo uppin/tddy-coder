@@ -9,7 +9,7 @@ use crate::session_room::delta_store::ActivityDelta;
 use crate::session_room::delta_store::DeltaLookupError;
 use crate::session_room::delta_store::DeltaScope as RoomDeltaScope;
 use crate::session_room::delta_store::SessionDeltaStore;
-use crate::session_room::SessionRoomRegistry;
+use crate::session_room::registry::SessionRoomRegistry;
 use tddy_rpc::Status;
 use tddy_session_activity::service::{DeltaLookup, DeltaScope, MeasuredDelta, SessionDeltaStores};
 
