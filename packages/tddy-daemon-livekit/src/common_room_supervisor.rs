@@ -319,7 +319,7 @@ impl CommonRoomConnector for DaemonCommonRoomConnector {
 
         let discovery = match &self.peer_discovery {
             Some(handles) => Some(
-                crate::livekit_peer_discovery::spawn_common_room_discovery_loop(
+                crate::livekit_peer_discovery::discovery_loop::spawn_common_room_discovery_loop(
                     config.clone(),
                     handles.registry.clone(),
                     handles.room_slot.clone(),
