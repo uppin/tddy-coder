@@ -117,6 +117,16 @@ re-pointed the placed test module's reference with an explicit import, and widen
 `registered_project` (~163). Re-export is none (`pub(super)`). `project_home/` already has 10 children.
 The crate's `#[path]` module is `work_queue/project_stacks.rs:309`, which is unblocked by Step 1.
 
+Executed 2026-12-08 as two engine plans (`daemon_home-1` creates `daemon_home` and moves
+`DaemonProjectHome` with its impl; `daemon_home-2` moves `registered_project` into it):
+`check --deep` clean, apply clean, `verify --against HEAD` clean. The engine widened the moved
+private members to `pub(super)` for the sibling-module callers and re-pointed the callers in the
+`project_home` children and `work_item_git_tools`. Result: `project_home.rs` 534 → 327 whole lines
+(~325 production), `daemon_home.rs` 217. Scoped gates: `cargo check -p tddy-daemon-rpc --tests`,
+`clippy -p tddy-daemon-rpc --all-targets -- -D warnings`, `cargo fmt` — clean. The package's test
+run is CI's: the local baseline build exceeded this host's disk (recorded in the PR body); master
+is green on `tddy-daemon-rpc`, so the post-move failing set must be empty on CI.
+
 ### Step 4: item 13, `connection_service.rs`
 
 `move_item` of `DaemonRpcHandler` (struct + doc + impl, L425–476, ~52) into the existing

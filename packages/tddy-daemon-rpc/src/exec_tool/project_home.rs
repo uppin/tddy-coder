@@ -24,6 +24,7 @@
 mod answer;
 mod automations;
 pub(in crate::exec_tool) mod caller;
+pub(super) mod daemon_home;
 mod lifecycle;
 mod listing;
 mod metrics;
@@ -32,7 +33,7 @@ mod port;
 mod terminal;
 pub(in crate::exec_tool) mod turn;
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::Arc;
 
 use tddy_agent_launch::conversation_spawn::session_tool_role;
@@ -41,63 +42,25 @@ use tddy_daemon_kernel::daemon_identity::{
     local_base_instance_id_for_config, local_instance_id_for_config,
 };
 use tddy_daemon_kernel::user_paths::projects_path_for_user;
-use tddy_host_service::HostServiceImpl;
 use tddy_rpc::Status;
 use tddy_service::proto::exec_tools::{ExecuteToolRequest, ExecuteToolResponse};
-use tddy_session_activity::pending_answers::PendingAnswers;
-use tddy_session_activity::project_notification_log::ProjectNotificationLog;
 use tddy_session_lifecycle::connection_service::launch_ports::LaunchSessions;
 use tddy_session_lifecycle::connection_service::session_acting_identity::SessionAccountAccess;
 use tddy_session_lifecycle::connection_service::start_choices;
-use tddy_session_lifecycle::connection_service::PeerRoutedActivity;
-use tddy_session_lifecycle::terminal_session_adapter::DaemonTerminalSessionStore;
 use tddy_session_lifecycle::user_sessions_path::sessions_base_for_user;
-use tddy_terminal_rpc::TerminalControl;
 use tddy_tool_engine::app_debug_tools::{app_debug_tool_defs, is_app_debug_tool};
-use tddy_tool_engine::automation_tools::{execute_automation_tool, is_automation_tool};
+use tddy_tool_engine::automation_tools::is_automation_tool;
 use tddy_tool_engine::base_freshness_tools::is_base_freshness_tool;
 use tddy_tool_engine::catalog::ToolDef;
 use tddy_tool_engine::lsp_root_tools::is_lsp_root_tool;
-use tddy_tool_engine::metrics_tools::{execute_metrics_tool, is_metrics_tool};
 use tddy_tool_engine::path_access_tools::is_path_access_tool;
-use tddy_tool_engine::project_home_answer_tools::{
-    execute_project_home_answer_tool, is_project_home_answer_tool,
-};
 use tddy_tool_engine::project_home_git_tools::is_project_home_git_tool;
-use tddy_tool_engine::project_home_inbox_tools::{
-    execute_project_home_inbox_tool, is_project_home_inbox_tool,
-};
-use tddy_tool_engine::project_home_lifecycle_tools::{
-    execute_project_home_lifecycle_tool, is_project_home_lifecycle_tool,
-};
-use tddy_tool_engine::project_home_notify_tools::{
-    execute_project_home_notify_tool, is_project_home_notify_tool,
-};
-use tddy_tool_engine::project_home_terminal_tools::{
-    execute_project_home_terminal_tool, is_project_home_terminal_tool,
-};
-use tddy_tool_engine::project_home_tools::{
-    execute_project_home_tool, is_project_home_tool, session_offered_catalog_for,
-};
-use tddy_tool_engine::project_home_turn_tools::{
-    execute_project_home_turn_tool, is_project_home_turn_tool,
-};
-use tddy_tool_engine::project_home_watch_stream_tools::{
-    execute_project_home_watch_stream_tool, is_project_home_watch_stream_tool,
-};
-use tddy_tool_engine::project_home_watch_tools::{
-    execute_project_home_watch_tool, is_project_home_watch_tool,
-};
+use tddy_tool_engine::project_home_tools::{is_project_home_tool, session_offered_catalog_for};
 use tddy_tool_engine::session_file_tools::is_session_file_tool;
 use tddy_tool_engine::session_message_tools::is_session_message_tool;
-use tddy_tool_engine::start_ledger::StartLedger;
 use tddy_tool_engine::work_item_git_tools::is_stack_git_tool;
 use tddy_tool_engine::work_queue_tools::caller_records::with_work_and_group_session_tools_offered_to;
 use tddy_tool_engine::work_queue_tools::is_stack_tool;
-use tddy_worktree_service::session_target::HomeCaller;
-use tddy_worktree_service::worktrees::WorktreeSizeCalculator;
-
-use super::home_terminal_leases::{HomeTerminalClaimKey, HomeTerminalLeases};
 
 /// No coding agents, for a handler whose launch sessions were never attached: its start
 /// choices then offer no agent.
@@ -111,10 +74,7 @@ use super::ExecToolRpcHandler;
 use crate::exec_tool::project_home::caller::project_home_caller;
 use crate::exec_tool::project_home::caller::record_call;
 use crate::exec_tool::project_home::caller::refuse_a_spawner_outside_its_own_sessions;
-use crate::exec_tool::project_home::listing::session_rows;
-use crate::exec_tool::project_home::listing::SessionRow;
-use crate::families::ProviderAccountsPort;
-use crate::{CatalogRpcHandler, ProjectRpcHandler};
+use crate::exec_tool::project_home::daemon_home::DaemonProjectHome;
 
 impl ExecToolRpcHandler {
     /// Refuse a project-home tool whose caller's project is soft-deleted on this host.
@@ -362,173 +322,6 @@ impl ExecToolRpcHandler {
     }
 }
 
-/// [`ProjectHomePort`] over this host, for one caller: the host's session list and start run as the
-/// caller's token, and the session store is read for the worktrees the resolver needs.
-///
-/// Cloned to hand one to the group-session spawn's start port
-/// ([`HomeGroupSessionStarts`](crate::exec_tool::work_item_git_tools::group_legs::HomeGroupSessionStarts))
-/// beside the port the call itself runs through.
-#[derive(Clone)]
-pub(super) struct DaemonProjectHome {
-    launch: LaunchSessions,
-    session_token: String,
-    /// The OS user the caller's sessions belong to; the notification log is read for it
-    /// (`#home-inbox` 7/8).
-    pub(super) os_user: String,
-    pub(super) sessions_base: PathBuf,
-    tddy_data_dir: PathBuf,
-    /// Reads the signed-in person's vault for a target's GitHub identity, as a session start does.
-    identity: SessionAccountAccess,
-    /// This host, as the eligible-daemon roster names it; every session it lists carries it.
-    pub(super) daemon_instance_id: String,
-    /// This host, by the id that survives this process — what a start records as the
-    /// orchestrator's host, so the started session's back channel to it survives this daemon's
-    /// restart, which mints the routing id again.
-    pub(super) durable_instance_id: String,
-    /// The `gh` a Local gh project's push token is asked of (`#orchestrators` 10/11).
-    pub(super) github_cli: tddy_host_service::GithubCli,
-    /// The other hosts' listings, for a caller held here; `None` for one held elsewhere, whose own
-    /// host fans out.
-    pub(super) peers: Option<PeerSessionLists>,
-    /// The GitHub login the caller's OS user maps to here: what a follow registered on another host
-    /// names the watch's owner by (n5).
-    pub(super) github_user: Option<String>,
-    /// What a follow registered on another host is asked with (n5).
-    pub(super) relay_credentials: super::notification_relay::RelayCredentials,
-    /// The daemon's worktree size calculator, the one the Worktrees screen reads.
-    worktree_sizes: Arc<WorktreeSizeCalculator>,
-    /// The host's catalogue, project and host RPCs, which `DescribeSessionStartOptions` answers its
-    /// lists from in-process (`#start-parity` 5/9).
-    catalog: Arc<CatalogRpcHandler>,
-    projects: Arc<ProjectRpcHandler>,
-    host_service: Arc<HostServiceImpl>,
-    /// The provider accounts this host's vaults hold; `None` on a host with no credential vaults.
-    provider_accounts: Option<Arc<dyn ProviderAccountsPort>>,
-    /// The terminals `ReadSessionTerminal` reads a session's main terminal through, and
-    /// `SendSessionKeys` writes to.
-    terminals: DaemonTerminalSessionStore,
-    /// The calling home session's id, as the caller's own session record names it. Half of the key
-    /// its terminal claims are remembered under (`#home-inbox` 5/8).
-    home_session_id: String,
-    /// The daemon instance that owns the calling home session: this host for a caller held here, the
-    /// peer that confirmed it otherwise. The other half of that key.
-    caller_daemon_instance_id: String,
-    /// The control lease of every terminal this host serves, the one the browsers claim and steal.
-    terminal_control: Arc<dyn TerminalControl>,
-    /// The control tokens this host's project-home sessions hold on its terminals.
-    leases: Arc<HomeTerminalLeases>,
-    /// The permission prompts this host's hooks hold open, which `AnswerSessionPermission` answers.
-    pending_answers: Arc<PendingAnswers>,
-    /// This host's project notification log, which the two inbox tools read (`#home-inbox` 7/8);
-    /// `None` on a host with none installed.
-    pub(super) notification_log: Option<Arc<ProjectNotificationLog>>,
-    /// This host's session watches, which the four watch tools keep (`#activity-wake` 2/3);
-    /// `None` on a host with none installed.
-    pub(super) session_watches:
-        Option<Arc<tddy_session_activity::session_watches::SessionWatchStore>>,
-    /// This host's activity surface, which `NotifyOperator` reports through (`#home-inbox` 11/11).
-    activity: Arc<PeerRoutedActivity>,
-    /// This host's automations store, which the four automation tools keep (`#automations` 2/4);
-    /// `None` on a host with none installed.
-    pub(super) automations: Option<Arc<tddy_automations::AutomationStore>>,
-    /// This host's recorded metrics (`#bounds` 12/13); `None` on a host that records none.
-    pub(super) metrics_store: Option<Arc<tddy_metrics_store::MetricsStore>>,
-}
-
-impl DaemonProjectHome {
-    /// Run `req`'s project-home tool for `home`.
-    pub(super) async fn execute(
-        &self,
-        home: &HomeCaller,
-        req: &ExecuteToolRequest,
-    ) -> ExecuteToolResponse {
-        let outcome = if is_project_home_notify_tool(&req.tool_name) {
-            execute_project_home_notify_tool(self, home, &req.tool_name, &req.args_json).await
-        } else if is_project_home_answer_tool(&req.tool_name) {
-            execute_project_home_answer_tool(self, home, &req.tool_name, &req.args_json).await
-        } else if is_project_home_inbox_tool(&req.tool_name) {
-            execute_project_home_inbox_tool(self, home, &req.tool_name, &req.args_json).await
-        } else if is_project_home_watch_stream_tool(&req.tool_name) {
-            execute_project_home_watch_stream_tool(self, home, &req.tool_name, &req.args_json).await
-        } else if is_project_home_watch_tool(&req.tool_name) {
-            execute_project_home_watch_tool(self, home, &req.tool_name, &req.args_json).await
-        } else if is_automation_tool(&req.tool_name) {
-            execute_automation_tool(self, home, &req.tool_name, &req.args_json).await
-        } else if is_metrics_tool(&req.tool_name) {
-            execute_metrics_tool(
-                self,
-                home,
-                &req.tool_name,
-                &req.args_json,
-                std::time::SystemTime::now(),
-            )
-            .await
-        } else if is_project_home_turn_tool(&req.tool_name) {
-            execute_project_home_turn_tool(self, home, &req.tool_name, &req.args_json).await
-        } else if is_project_home_lifecycle_tool(&req.tool_name) {
-            execute_project_home_lifecycle_tool(self, home, &req.tool_name, &req.args_json).await
-        } else if is_project_home_terminal_tool(&req.tool_name) {
-            execute_project_home_terminal_tool(self, home, &req.tool_name, &req.args_json).await
-        } else {
-            execute_project_home_tool(self, home, &req.tool_name, &req.args_json).await
-        };
-        ExecuteToolResponse {
-            result_json: outcome.result_json,
-            is_error: outcome.is_error,
-            error_message: outcome.error_message,
-            job_id: outcome.job_id,
-            job_running: outcome.job_running,
-        }
-    }
-
-    /// The key this caller's claim on `target_session_id`'s terminal is remembered under.
-    fn claim_key(&self, target_session_id: &str) -> HomeTerminalClaimKey {
-        HomeTerminalClaimKey {
-            caller_daemon_instance_id: self.caller_daemon_instance_id.clone(),
-            caller_session_id: self.home_session_id.clone(),
-            target_session_id: target_session_id.to_string(),
-        }
-    }
-
-    /// The start ledger of `home_session_id`. The first time this daemon process loads it, the
-    /// starts it still records as running are recovered: a start is only ever begun in a ledger after
-    /// that, so a record still running is one an earlier daemon was draining when it stopped
-    /// (`#start-parity` 4/9).
-    fn start_ledger_of(&self, home_session_id: &str) -> anyhow::Result<StartLedger> {
-        validate_session_id_segment(home_session_id)
-            .map_err(|e| anyhow::anyhow!("{}", e.message()))?;
-        StartLedger::recovered_in_session_dir(&unified_session_dir_path(
-            &self.sessions_base,
-            home_session_id,
-        ))
-    }
-
-    async fn rows(&self) -> anyhow::Result<Vec<SessionRow>> {
-        let sessions_base = self.sessions_base.clone();
-        let tddy_data_dir = self.tddy_data_dir.clone();
-        let os_user = self.os_user.clone();
-        let live = self.terminals.live_sessions().await;
-        tokio::task::spawn_blocking(move || {
-            session_rows(&sessions_base, &tddy_data_dir, &os_user, &live)
-        })
-        .await
-        .map_err(|e| anyhow::anyhow!("reading the sessions failed: {e}"))?
-    }
-}
-
 pub(super) fn status_error(status: Status) -> anyhow::Error {
     anyhow::anyhow!(status.message().to_string())
-}
-
-/// The project `project_id` registered for `os_user`, or why it could not be read.
-fn registered_project(
-    tddy_data_dir: &Path,
-    os_user: &str,
-    project_id: &str,
-) -> Result<tddy_projects::project_storage::ProjectData, String> {
-    let projects_dir = projects_path_for_user(os_user, Some(tddy_data_dir))
-        .ok_or_else(|| "could not resolve projects path".to_string())?;
-    tddy_projects::project_storage::find_project(&projects_dir, project_id)
-        .map_err(|e| e.to_string())?
-        .ok_or_else(|| "project not found".to_string())
 }

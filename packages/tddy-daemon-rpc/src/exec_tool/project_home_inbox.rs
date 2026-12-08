@@ -18,7 +18,7 @@ use tddy_tool_engine::project_home_inbox_tools::{
 use tddy_tool_engine::session_follow::FollowPage;
 use tddy_worktree_service::session_target::HomeCaller;
 
-use super::project_home::DaemonProjectHome;
+use crate::exec_tool::project_home::daemon_home::DaemonProjectHome;
 
 impl DaemonProjectHome {
     /// The log this host keeps, or a refusal when none is installed.

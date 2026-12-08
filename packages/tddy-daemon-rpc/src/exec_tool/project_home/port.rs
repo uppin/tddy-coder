@@ -1,6 +1,6 @@
-use crate::exec_tool::project_home::registered_project;
+use crate::exec_tool::project_home::daemon_home::registered_project;
+use crate::exec_tool::project_home::daemon_home::DaemonProjectHome;
 use crate::exec_tool::project_home::status_error;
-use crate::exec_tool::project_home::DaemonProjectHome;
 use crate::exec_tool::project_home_session_follow;
 use crate::exec_tool::project_home_start_options::{describe_start_options, StartOptionsSources};
 use async_trait::async_trait;
