@@ -79,8 +79,8 @@ impl DaemonSessionHost {
             roster_keepalive: self.roster_keepalive_interval,
             rosters: Arc::clone(&self.session_agent_rosters),
             clones: Arc::clone(&self.session_agent_clones),
-            conversations: Arc::clone(&self.agent_conversations),
-            conversation_frames: Arc::clone(&self.agent_conversation_frames),
+            conversations: Arc::clone(&self.registries.agent_conversations),
+            conversation_frames: Arc::clone(&self.registries.agent_conversation_frames),
             activity: self.agent_activity_hub(),
             admission: Arc::new(
                 svc_session_agent_port_adapters::ClonesClaimedOnOwningPeers {
@@ -98,7 +98,7 @@ impl DaemonSessionHost {
             sessions: Arc::new(
                 svc_session_agent_port_adapters::TurnLoopsThisDaemonCanOpen {
                     roster: self.agent_roster(),
-                    session_tokens: self.session_tokens.clone(),
+                    session_tokens: self.installs.session_tokens.clone(),
                 },
             ),
             peers: Arc::new(

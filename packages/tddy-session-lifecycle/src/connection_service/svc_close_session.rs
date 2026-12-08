@@ -54,7 +54,7 @@ impl DaemonSessionHost {
     pub(crate) fn open_agent_conversations(
         &self,
     ) -> &Arc<tddy_session_agents::OpenAgentConversations> {
-        &self.agent_conversations
+        &self.registries.agent_conversations
     }
 
     /// What closing `request.session_id` would lose, per worktree it owns, and the tabs it would end.
@@ -75,7 +75,7 @@ impl DaemonSessionHost {
     ) -> Result<Response<crate::CloseSessionEventStream>, Status> {
         let req = request.into_inner();
         let ctx = self.close_context(&req.session_token, &req.session_id)?;
-        let reservation = self.session_closes.reserve(&ctx.session_id)?;
+        let reservation = self.registries.session_closes.reserve(&ctx.session_id)?;
         let (events, received) = tokio::sync::mpsc::unbounded_channel();
         let progress =
             TaskChannel::output_only(PROGRESS_CHANNEL_ID, "progress", ChannelKind::Combined);

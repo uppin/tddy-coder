@@ -62,7 +62,7 @@ impl DaemonSessionHost {
                     tmux: None,
                 });
         }
-        for terminal_id in self.tab_jails.live(session_id).await {
+        for terminal_id in self.registries.tab_jails.live(session_id).await {
             tabs.entry(terminal_id.clone())
                 .or_insert_with(|| SessionTab {
                     terminal_id,
@@ -112,6 +112,7 @@ impl DaemonSessionHost {
             return Some("its terminal is still live".to_string());
         }
         if self
+            .registries
             .tab_jails
             .live(session_id)
             .await

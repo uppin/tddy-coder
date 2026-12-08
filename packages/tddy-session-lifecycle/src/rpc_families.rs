@@ -51,9 +51,9 @@ impl DaemonSessionHost {
     #[must_use]
     pub fn with_rpc_families(mut self, families: Arc<dyn DaemonRpcFamilies>) -> Self {
         let mut snapshot = self.clone();
-        snapshot.rpc_families = Some(Arc::new(WeakRpcFamilies(Arc::downgrade(&families))));
+        snapshot.installs.rpc_families = Some(Arc::new(WeakRpcFamilies(Arc::downgrade(&families))));
         families.attach_session_start(snapshot.launch_sessions());
-        self.rpc_families = Some(families);
+        self.installs.rpc_families = Some(families);
         self
     }
 
@@ -62,7 +62,7 @@ impl DaemonSessionHost {
     /// host and its handlers. A wiring-order bug, caught where it is made.
     pub(crate) fn debug_assert_rpc_families_not_installed(&self, setter: &str) {
         debug_assert!(
-            self.rpc_families.is_none(),
+            self.installs.rpc_families.is_none(),
             "`{setter}` applied after `with_rpc_families`: apply every `with_*` before the RPC \
              families are installed; the handlers were built from the earlier state"
         );
@@ -70,7 +70,7 @@ impl DaemonSessionHost {
 
     /// The installed families, or `FAILED_PRECONDITION` naming the missing wiring.
     pub fn rpc_families(&self) -> Result<&Arc<dyn DaemonRpcFamilies>, Status> {
-        self.rpc_families.as_ref().ok_or_else(|| {
+        self.installs.rpc_families.as_ref().ok_or_else(|| {
             Status::failed_precondition(
                 "this daemon's RPC families were never wired: the composition root did not install \
                  `DaemonRpcFamilies` on its session host (`with_rpc_families`), so a session room \

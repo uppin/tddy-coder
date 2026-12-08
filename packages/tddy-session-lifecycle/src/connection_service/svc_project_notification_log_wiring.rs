@@ -13,14 +13,14 @@ impl DaemonSessionHost {
     /// [`Self::with_session_notification_bus`]: this only lets the exec-tool handler reach it
     /// (`#home-inbox` 7/8).
     pub fn with_project_notification_log(mut self, log: Arc<ProjectNotificationLog>) -> Self {
-        self.project_notification_log = Some(log);
+        self.installs.project_notification_log = Some(log);
         self
     }
 
     /// The project notification log installed with [`Self::with_project_notification_log`], or
     /// `None` on a host with none.
     pub fn project_notification_log(&self) -> Option<Arc<ProjectNotificationLog>> {
-        self.project_notification_log.clone()
+        self.installs.project_notification_log.clone()
     }
 
     /// The notification bus installed with [`Self::with_session_notification_bus`], or `None` on a
@@ -29,6 +29,6 @@ impl DaemonSessionHost {
     pub fn session_notification_bus(
         &self,
     ) -> Option<Arc<crate::session_notifications::SessionNotificationBus>> {
-        self.session_notification_bus.clone()
+        self.installs.session_notification_bus.clone()
     }
 }

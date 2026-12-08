@@ -34,14 +34,15 @@ impl DaemonSessionHost {
         watcher: Arc<CodebaseConnectionWatcher>,
         liveness: Arc<HostLiveness>,
     ) -> Self {
-        self.codebase_watching = Some(Arc::new(CodebaseWatching { watcher, liveness }));
+        self.installs.codebase_watching = Some(Arc::new(CodebaseWatching { watcher, liveness }));
         self
     }
 
     /// The codebase-connection watcher installed with [`Self::with_codebase_watch`], or `None` on
     /// a host with none.
     pub fn codebase_watcher(&self) -> Option<Arc<CodebaseConnectionWatcher>> {
-        self.codebase_watching
+        self.installs
+            .codebase_watching
             .as_ref()
             .map(|w| Arc::clone(&w.watcher))
     }
@@ -50,7 +51,7 @@ impl DaemonSessionHost {
     /// [`SETTLE_TICK`] — the daemon's own announcements of a host that stopped answering without
     /// another discovery snapshot or call ever saying so. `None` on a host with no watcher.
     pub fn spawn_codebase_settle(&self) -> Option<tokio::task::JoinHandle<()>> {
-        let (watcher, liveness) = match &self.codebase_watching {
+        let (watcher, liveness) = match &self.installs.codebase_watching {
             Some(watching) => (
                 Arc::clone(&watching.watcher),
                 Arc::clone(&watching.liveness),

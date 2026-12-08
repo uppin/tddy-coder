@@ -1,3 +1,4 @@
+use super::svc_host_groups::{HostInstalls, HostPorts, HostRegistries};
 use super::DaemonSessionHost;
 
 use std::time::Duration;
@@ -10,10 +11,7 @@ use crate::{
     connection_service::ROSTER_KEEPALIVE_INTERVAL, multi_host::EligibleDaemonSource,
     CliSessionManager,
 };
-use tddy_daemon_extensions::{
-    NoRoomAdmission, NoRoomBroadcast, NoRoomDirectory, NoRoomTokens, NoSessionRooms, SessionRooms,
-};
-use tddy_session_agents::agent_host_callbacks::NoRoomTransport;
+use tddy_daemon_extensions::SessionRooms;
 
 use std::sync::Arc;
 
@@ -69,77 +67,26 @@ impl DaemonSessionHost {
             sandbox_manager: Arc::new(
                 tddy_daemon_sandbox::sandbox_session::SandboxSessionManager::new(),
             ),
-            tab_jails: Arc::new(tddy_daemon_sandbox::tab_jails::TabJails::new()),
-            tab_jail_spawn: None,
-            tab_target_shell: None,
             workspace_sandboxes: Arc::new(
                 tddy_daemon_sandbox::workspace_tool_sandbox::WorkspaceSandboxRegistry::new(),
             ),
             workspace_sandbox_provisioner: Arc::new(workspace_sandbox_provisioner),
-            jail_relaunch: Arc::new(super::jail_relaunch::JailRelaunch::default()),
             task_registry,
-            rpc_activity: crate::relay_idle::RpcActivity::default(),
-            room_directory: Arc::new(NoRoomDirectory),
-            room_tokens: Arc::new(NoRoomTokens),
-            room_connector: Arc::new(NoRoomTransport),
-            session_delta_stores: Arc::new(tddy_session_activity::NoSessionDeltaStores),
-            room_broadcast: Arc::new(NoRoomBroadcast),
             roster_keepalive_interval: ROSTER_KEEPALIVE_INTERVAL,
             demo_vm_state,
             host_session_sockets,
             // A server daemon's placement; `runtime::build` replaces it on an embedded host
             // (`with_agent_tool_sockets`).
             agent_tool_sockets: default_agent_tool_sockets(),
-            agent_activity_hub: Arc::new(tddy_daemon_kernel::AgentActivityHub::default()),
-            agent_conversation_frames: Arc::new(
-                tddy_daemon_kernel::conversation_frames::ConversationFrames::default(),
-            ),
-            pending_answers: Arc::new(tddy_session_activity::pending_answers::PendingAnswers::new()),
-            path_access_requests: tddy_session_activity::path_access::PathAccessRequests::new(),
             worktree_size_calculator,
-            session_agent_inference: Arc::new(
-                crate::session_agent_inference::SessionAgentInferenceStore::new(),
-            ),
-            remote_hook_followers:
-                tddy_agent_launch::remote_hook_follower::RemoteHookFollowers::new(),
-            credential_vaults: None,
             github_cli: tddy_host_service::GithubCli::on_spawn_child_path(),
-            coder_credentials: Arc::new(tddy_agent_launch::coder_target::NoCoderAccounts),
-            session_tokens: None,
             staging_base_dir: crate::session_attachment_staging::default_staging_base_dir(),
-            session_rooms: Arc::new(NoSessionRooms),
-            coding_agent_launcher: None,
-            approval_routes: None,
-            model_registry: None,
             session_agent_rosters: default_session_agent_rosters(&session_agent_clones),
             session_agent_clones,
-            hosted_agent_clones: Arc::new(crate::session_agent_clone::HostedAgentClones::new()),
-            session_admissions: Arc::new(NoRoomAdmission),
-            agent_conversations: Arc::new(tddy_session_agents::OpenAgentConversations::new()),
-            // No bus until one is installed with `with_session_notification_bus`: the subscribers
-            // are the daemon's to choose, and this service names none of them.
-            session_notification_bus: None,
-            project_notification_log: None,
-            session_watches: None,
-            automations: None,
-            metrics_store: None,
-            notification_relay: Arc::new(std::sync::OnceLock::new()),
-            trunk_watching: None,
-            codebase_watching: None, // No metrics until the composition root installs them with `with_metrics`.
-            metrics: None,
-            sandbox_rpc_bridge: Arc::new(std::sync::OnceLock::new()),
-            // Installed by the composition root once the handlers above this crate are built
-            // from this host (`with_rpc_families`).
-            rpc_families: None,
             coding_agents,
-            session_reach: Arc::new(tddy_daemon_extensions::NoSessionReach),
-            terminal_exposure: Arc::new(tddy_daemon_extensions::NoTerminalExposure),
-            split_rooms: Arc::new(tddy_daemon_extensions::NoSplitRooms),
-            askpass: None,
-            session_closes: Arc::new(super::svc_close_session::SessionCloses::default()),
-            session_list_feeds: Arc::new(
-                tddy_agent_launch::session_list_feed_ports::SessionListFeeds::new(),
-            ),
+            ports: HostPorts::unwired(),
+            installs: HostInstalls::default(),
+            registries: HostRegistries::default(),
         }
     }
 
@@ -150,7 +97,7 @@ impl DaemonSessionHost {
     /// strong reference would be a cycle that keeps the daemon — and therefore every jail in its
     /// `WorkspaceSandboxRegistry` — alive forever.
     pub fn install_sandbox_rpc_bridge(self: &Arc<Self>) {
-        let _ = self.sandbox_rpc_bridge.set(Arc::downgrade(self));
+        let _ = self.registries.sandbox_rpc_bridge.set(Arc::downgrade(self));
     }
 
     /// The host-side dispatch the jail built for `session_id` relays family B to, bound to that
@@ -161,7 +108,7 @@ impl DaemonSessionHost {
         session_id: &str,
         session_dir: &std::path::Path,
     ) -> Arc<dyn tddy_sandbox_runner::HostRpcHandler> {
-        let conn = self.sandbox_rpc_bridge.get().cloned().expect(
+        let conn = self.registries.sandbox_rpc_bridge.get().cloned().expect(
             "sandbox RPC bridge not installed — runtime must call install_sandbox_rpc_bridge",
         );
         Arc::new(
@@ -204,7 +151,7 @@ impl DaemonSessionHost {
         registry: Arc<tddy_model_registry::ModelRegistryStore>,
     ) -> Self {
         self.debug_assert_rpc_families_not_installed("with_model_registry");
-        self.model_registry = Some(registry);
+        self.installs.model_registry = Some(registry);
         self
     }
 
@@ -213,7 +160,7 @@ impl DaemonSessionHost {
     /// admission service against this daemon's rooms can build the same checker `main.rs` does
     /// without reaching into private fields.
     pub fn hosts_session(&self, session_id: &str) -> bool {
-        self.session_rooms.hosts(session_id)
+        self.ports.session_rooms.hosts(session_id)
     }
 
     /// Install the rooms this daemon hosts for its sessions (builder), shared with everything else
@@ -222,7 +169,7 @@ impl DaemonSessionHost {
     /// wrong for one with, where a room opened here has to be closable from there.
     #[must_use]
     pub fn with_session_rooms(mut self, rooms: Arc<dyn SessionRooms>) -> Self {
-        self.session_rooms = rooms;
+        self.ports.session_rooms = rooms;
         self
     }
 
@@ -233,7 +180,7 @@ impl DaemonSessionHost {
         mut self,
         launcher: Arc<dyn tddy_coding_subagent::CodingAgentLauncher>,
     ) -> Self {
-        self.coding_agent_launcher = Some(launcher);
+        self.installs.coding_agent_launcher = Some(launcher);
         self
     }
 
@@ -246,14 +193,14 @@ impl DaemonSessionHost {
         routes: Arc<tddy_coding_subagent::ApprovalRoutes>,
     ) -> Self {
         self.debug_assert_rpc_families_not_installed("with_approval_routes");
-        self.approval_routes = Some(routes);
+        self.installs.approval_routes = Some(routes);
         self
     }
 
     /// The routes approvals are answered through, when this host has them.
     #[must_use]
     pub fn approval_routes(&self) -> Option<Arc<tddy_coding_subagent::ApprovalRoutes>> {
-        self.approval_routes.clone()
+        self.installs.approval_routes.clone()
     }
 
     /// Install the delta rings of the session rooms this daemon hosts (builder). Without it every
@@ -264,7 +211,7 @@ impl DaemonSessionHost {
         stores: Arc<dyn tddy_session_activity::service::SessionDeltaStores>,
     ) -> Self {
         self.debug_assert_rpc_families_not_installed("with_session_delta_stores");
-        self.session_delta_stores = stores;
+        self.ports.session_delta_stores = stores;
         self
     }
 
@@ -277,7 +224,7 @@ impl DaemonSessionHost {
         split_rooms: Arc<dyn tddy_daemon_extensions::SplitRoomHosting>,
     ) -> Self {
         self.debug_assert_rpc_families_not_installed("with_split_rooms");
-        self.split_rooms = split_rooms;
+        self.ports.split_rooms = split_rooms;
         self
     }
 
@@ -339,14 +286,14 @@ impl DaemonSessionHost {
     /// directory (builder). Pass the very value the daemon's auth entries were built with, so the
     /// credentials minted here are ones every gate on the fleet already trusts.
     pub fn with_session_tokens(mut self, tokens: tddy_daemon_auth::SessionTokens) -> Self {
-        self.session_tokens = Some(tokens);
+        self.installs.session_tokens = Some(tokens);
         self
     }
 
     /// Shared agent-activity hub, so the sandbox tool path can publish through the same channel the
     /// `StreamSessionActivity` subscribers read.
     pub fn agent_activity_hub(&self) -> Arc<tddy_daemon_kernel::AgentActivityHub> {
-        Arc::clone(&self.agent_activity_hub)
+        Arc::clone(&self.registries.agent_activity_hub)
     }
 
     /// The live frames of every daemon-run subagent conversation, shared by the recorder that publishes
@@ -354,19 +301,19 @@ impl DaemonSessionHost {
     pub fn conversation_frames(
         &self,
     ) -> Arc<tddy_daemon_kernel::conversation_frames::ConversationFrames> {
-        Arc::clone(&self.agent_conversation_frames)
+        Arc::clone(&self.registries.agent_conversation_frames)
     }
 
     /// The orchestrators' access requests waiting for the operator, shared by `RequestPathAccess`
     /// and the activity service's `ListPathAccessRequests` / `AnswerPathAccess` (`#orchestra` 6/9).
     pub fn path_access_requests(&self) -> tddy_session_activity::path_access::PathAccessRequests {
-        self.path_access_requests.clone()
+        self.registries.path_access_requests.clone()
     }
 
     /// The permission prompts this daemon's claude-cli hooks hold open, shared by
     /// `AwaitQuestionAnswer` and the project-home `AnswerSessionPermission` tool (`#home-inbox` 6/8).
     pub fn pending_answers(&self) -> Arc<tddy_session_activity::pending_answers::PendingAnswers> {
-        Arc::clone(&self.pending_answers)
+        Arc::clone(&self.registries.pending_answers)
     }
 
     /// Return the shared `TaskRegistry` so `main.rs` can pass it to other services.
@@ -383,7 +330,7 @@ impl DaemonSessionHost {
         mut self,
         bus: Arc<crate::session_notifications::SessionNotificationBus>,
     ) -> Self {
-        self.session_notification_bus = Some(bus);
+        self.installs.session_notification_bus = Some(bus);
         self
     }
 
@@ -396,7 +343,7 @@ impl DaemonSessionHost {
         tracker: Arc<crate::relay_idle::IdleTimeoutTracker>,
     ) -> Self {
         self.debug_assert_rpc_families_not_installed("with_idle_tracker");
-        self.rpc_activity = crate::relay_idle::RpcActivity::on(tracker);
+        self.registries.rpc_activity = crate::relay_idle::RpcActivity::on(tracker);
         self
     }
 

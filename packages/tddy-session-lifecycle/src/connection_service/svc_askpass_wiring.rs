@@ -13,7 +13,7 @@ impl DaemonSessionHost {
         endpoint: Arc<tddy_host_service::askpass::AskpassEndpoint>,
     ) -> Self {
         self.debug_assert_rpc_families_not_installed("with_askpass_endpoint");
-        self.askpass = Some(endpoint);
+        self.installs.askpass = Some(endpoint);
         self
     }
 }

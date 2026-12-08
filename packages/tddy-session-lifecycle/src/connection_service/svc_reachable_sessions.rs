@@ -18,7 +18,7 @@ impl DaemonSessionHost {
     #[must_use]
     pub fn with_session_reach(mut self, reach: Arc<dyn SessionReach>) -> Self {
         self.debug_assert_rpc_families_not_installed("with_session_reach");
-        self.session_reach = reach;
+        self.ports.session_reach = reach;
         self
     }
 }

@@ -10,12 +10,12 @@ impl DaemonSessionHost {
     /// default — leaves starts uncounted: a host with no `metrics:` section, and every test
     /// host, which asserts outcomes rather than counters.
     pub fn with_metrics(mut self, metrics: Option<Arc<tddy_metrics::DaemonMetrics>>) -> Self {
-        self.metrics = metrics;
+        self.installs.metrics = metrics;
         self
     }
 
     /// The metrics installed with [`Self::with_metrics`].
     pub(crate) fn metrics(&self) -> Option<Arc<tddy_metrics::DaemonMetrics>> {
-        self.metrics.clone()
+        self.installs.metrics.clone()
     }
 }

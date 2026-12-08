@@ -40,7 +40,8 @@ impl DaemonSessionHost {
     /// signs a fresh short-lived token with at every use, rather than holding one that expires.
     #[must_use]
     pub fn session_token_signer(&self) -> Option<tddy_github::SessionTokenSigner> {
-        self.session_tokens
+        self.installs
+            .session_tokens
             .as_ref()
             .map(|tokens| tokens.signer().clone())
     }
@@ -49,7 +50,7 @@ impl DaemonSessionHost {
     /// what a relay call to a peer is minted with, and a peer's is verified with (n5).
     #[must_use]
     pub fn session_tokens(&self) -> Option<tddy_daemon_auth::SessionTokens> {
-        self.session_tokens.clone()
+        self.installs.session_tokens.clone()
     }
 
     /// The daemon's data root — the parent of every user's sessions and projects.
@@ -94,14 +95,14 @@ impl DaemonSessionHost {
     /// This daemon's model registry — the assistants an agent id may resolve to — when one is wired.
     #[must_use]
     pub fn model_registry(&self) -> Option<Arc<ModelRegistryStore>> {
-        self.model_registry.clone()
+        self.installs.model_registry.clone()
     }
 
     /// The credential vaults an operator's GitHub token is read from when a PR status is looked up
     /// on their behalf, when they are wired.
     #[must_use]
     pub fn credential_vaults(&self) -> Option<Arc<tddy_daemon_auth::SessionVaults>> {
-        self.credential_vaults.clone()
+        self.installs.credential_vaults.clone()
     }
 
     /// The `gh` this host asks for a Local gh project's identity and token, for a handler sharing
@@ -116,14 +117,14 @@ impl DaemonSessionHost {
     pub fn coder_credentials(
         &self,
     ) -> Arc<dyn tddy_host_service::coder_workspaces::CoderCredentialSource> {
-        Arc::clone(&self.coder_credentials)
+        Arc::clone(&self.ports.coder_credentials)
     }
 
     /// The idle tracker this host bumps on every RPC, shared rather than copied, so a handler's
     /// calls keep the same relay alive the host's own do.
     #[must_use]
     pub fn rpc_activity(&self) -> RpcActivity {
-        self.rpc_activity.clone()
+        self.registries.rpc_activity.clone()
     }
 
     /// How this host routes an addressed request to a peer — the same roster and common-room slot,
@@ -141,8 +142,8 @@ impl DaemonSessionHost {
             self.task_registry.clone(),
             Arc::clone(&self.workspace_sandboxes),
             Arc::clone(&self.workspace_sandbox_provisioner),
-            Arc::clone(&self.jail_relaunch),
-            Arc::clone(&self.hosted_agent_clones),
+            Arc::clone(&self.registries.jail_relaunch),
+            Arc::clone(&self.registries.hosted_agent_clones),
         )
     }
 
@@ -153,7 +154,7 @@ impl DaemonSessionHost {
             demo_vm_state: Arc::clone(&self.demo_vm_state),
             tddy_data_dir: self.tddy_data_dir.clone(),
             user_resolver: Arc::clone(&self.user_resolver),
-            rpc_activity: self.rpc_activity.clone(),
+            rpc_activity: self.registries.rpc_activity.clone(),
             config: self.config.clone(),
         }
     }
@@ -164,7 +165,7 @@ impl DaemonSessionHost {
         PresenterObserverDeps {
             tddy_data_dir: self.tddy_data_dir.clone(),
             operator_channel: self.operator_channel.clone(),
-            session_notification_bus: self.session_notification_bus.clone(),
+            session_notification_bus: self.installs.session_notification_bus.clone(),
         }
     }
 
@@ -179,18 +180,18 @@ impl DaemonSessionHost {
             tddy_data_dir: self.tddy_data_dir.clone(),
             user_resolver: self.user_resolver.clone(),
             peer_routing: self.peer_routing.clone(),
-            room_directory: Arc::clone(&self.room_directory),
-            session_rooms: Arc::clone(&self.session_rooms),
-            room_broadcast: Arc::clone(&self.room_broadcast),
-            room_tokens: Arc::clone(&self.room_tokens),
-            room_connector: Arc::clone(&self.room_connector),
+            room_directory: Arc::clone(&self.ports.room_directory),
+            session_rooms: Arc::clone(&self.ports.session_rooms),
+            room_broadcast: Arc::clone(&self.ports.room_broadcast),
+            room_tokens: Arc::clone(&self.ports.room_tokens),
+            room_connector: Arc::clone(&self.ports.room_connector),
             session_agent_rosters: Arc::clone(&self.session_agent_rosters),
             session_agent_clones: Arc::clone(&self.session_agent_clones),
-            hosted_agent_clones: Arc::clone(&self.hosted_agent_clones),
+            hosted_agent_clones: Arc::clone(&self.registries.hosted_agent_clones),
             roster_keepalive_interval: self.roster_keepalive_interval,
-            session_admissions: Arc::clone(&self.session_admissions),
-            model_registry: self.model_registry.clone(),
-            coding_agent_launcher: self.coding_agent_launcher.clone(),
+            session_admissions: Arc::clone(&self.ports.session_admissions),
+            model_registry: self.installs.model_registry.clone(),
+            coding_agent_launcher: self.installs.coding_agent_launcher.clone(),
             coding_agents: self.launch_coding_agents().agents_shared(),
             host: Arc::new(self.clone()),
         }
@@ -207,7 +208,7 @@ impl DaemonSessionHost {
             tddy_data_dir: self.tddy_data_dir.clone(),
             staging_base_dir: self.staging_base_dir.clone(),
             peer_routing: self.peer_routing.clone(),
-            split_rooms: Arc::clone(&self.split_rooms),
+            split_rooms: Arc::clone(&self.ports.split_rooms),
             reachable_sessions: Arc::new(self.clone()),
             workspace_sandboxes: Arc::clone(&self.workspace_sandboxes),
             workspace_sandbox_provisioner: Arc::clone(&self.workspace_sandbox_provisioner),
@@ -221,7 +222,7 @@ impl DaemonSessionHost {
                         .map_err(|e| tddy_rpc::Status::failed_precondition(e.to_string()))
                 })
             },
-            session_tokens: self.session_tokens.clone(),
+            session_tokens: self.installs.session_tokens.clone(),
             coding_agents: self.launch_coding_agents().agents_shared(),
             session_pointers: Arc::new(
                 tddy_agent_launch::split_session_pointers::HostSplitSessionPointers,
@@ -249,38 +250,38 @@ impl DaemonSessionHost {
             task_registry: self.task_registry.clone(),
             host_session_sockets: Arc::clone(&self.host_session_sockets),
             agent_tool_sockets: Arc::clone(&self.agent_tool_sockets),
-            agent_activity_hub: Arc::clone(&self.agent_activity_hub),
+            agent_activity_hub: Arc::clone(&self.registries.agent_activity_hub),
             agent_roster: self.agent_roster(),
             split_sessions: self.split_sessions(),
             presenter_observer_deps: self.presenter_observer_deps(),
             user_resolver: self.user_resolver.clone(),
             spawn_client: self.spawn_client.clone(),
             spawn_backend: self.spawn_backend.clone(),
-            askpass: self.askpass.clone(),
+            askpass: self.installs.askpass.clone(),
             workspace_sandboxes: Arc::clone(&self.workspace_sandboxes),
-            rpc_activity: self.rpc_activity.clone(),
-            session_agent_inference: Arc::clone(&self.session_agent_inference),
-            session_rooms: Arc::clone(&self.session_rooms),
-            hosted_agent_clones: Arc::clone(&self.hosted_agent_clones),
-            session_admissions: Arc::clone(&self.session_admissions),
+            rpc_activity: self.registries.rpc_activity.clone(),
+            session_agent_inference: Arc::clone(&self.registries.session_agent_inference),
+            session_rooms: Arc::clone(&self.ports.session_rooms),
+            hosted_agent_clones: Arc::clone(&self.registries.hosted_agent_clones),
+            session_admissions: Arc::clone(&self.ports.session_admissions),
             coding_agents: self.launch_coding_agents(),
             host: Arc::new(self.clone()),
-            session_reach: Arc::clone(&self.session_reach),
+            session_reach: Arc::clone(&self.ports.session_reach),
             reachable_sessions: Arc::new(self.clone()),
-            remote_hook_followers: self.remote_hook_followers.clone(),
+            remote_hook_followers: self.registries.remote_hook_followers.clone(),
             hook_report_delivery: Some(Arc::new(crate::connection_service::svc_activity_ports::hook_delivery::ActivityHookDelivery {
                 host: self.clone(),
             })),
             coder_credentials: self.coder_credentials(),
             session_watches: self.session_watches().zip(self.project_notification_log()),
-            tab_jails: Arc::clone(&self.tab_jails),
-            tab_jail_spawn: self.tab_jail_spawn.clone(),
-            tab_target_shell: self.tab_target_shell.clone(),
+            tab_jails: Arc::clone(&self.registries.tab_jails),
+            tab_jail_spawn: self.installs.tab_jail_spawn.clone(),
+            tab_target_shell: self.installs.tab_target_shell.clone(),
             session_tabs: Arc::new(self.clone()),
-            session_closes: Arc::clone(&self.session_closes) as _,
+            session_closes: Arc::clone(&self.registries.session_closes) as _,
             metrics: self.metrics(),
             fs: Arc::new(tddy_fs::DiskFs),
-            session_list_feeds: Arc::clone(&self.session_list_feeds),
+            session_list_feeds: Arc::clone(&self.registries.session_list_feeds),
         }
     }
 }

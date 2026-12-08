@@ -102,6 +102,7 @@ impl Reattach<'_> {
         );
         let log = tddy_core::remote_hook_log_in(&target.worktree);
         self.host
+            .registries
             .remote_hook_followers
             .abort_hook_follower(session_id);
         let follower = tddy_agent_launch::remote_hook_follower::RemoteHookFollower::start_resuming(
@@ -111,9 +112,12 @@ impl Reattach<'_> {
             Arc::new(sink),
             tddy_agent_launch::transcript_follower::hook_log_offset(session_dir),
         );
-        self.host
-            .remote_hook_followers
-            .insert(session_id, follower, target.shell, target.worktree);
+        self.host.registries.remote_hook_followers.insert(
+            session_id,
+            follower,
+            target.shell,
+            target.worktree,
+        );
     }
 
     /// Leave a target chain's terminal with `skip`'s reason, watching it when unreachable.

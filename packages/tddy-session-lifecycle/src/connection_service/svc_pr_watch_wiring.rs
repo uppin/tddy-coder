@@ -242,7 +242,8 @@ impl DaemonSessionHost {
     /// The PR watcher installed with [`super::DaemonSessionHost::with_trunk_watch`], or `None`
     /// on a host with none — what the `work_item_assign_pr` hooks sync through.
     pub fn pr_watcher(&self) -> Option<Arc<PrWatcher>> {
-        self.trunk_watching
+        self.installs
+            .trunk_watching
             .as_ref()
             .map(|watching| watching.pr_wiring.watcher())
     }

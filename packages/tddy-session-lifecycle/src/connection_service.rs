@@ -60,6 +60,8 @@ const _: () = assert!(
 
 pub use tddy_demo_vm_service::{activity_hub, demo_vm_coordinate_handlers, demo_vm_service};
 
+use self::svc_host_groups::{HostInstalls, HostPorts, HostRegistries};
+
 /// ConnectionService implementation.
 ///
 /// `Clone` is a shallow, shared clone: every mutable field is behind an `Arc`, so a clone talks to
@@ -86,15 +88,6 @@ pub struct DaemonSessionHost {
     cli_manager: Arc<CliSessionManager>,
     /// Sandboxed claude-cli sessions (darwin Seatbelt).
     sandbox_manager: Arc<tddy_daemon_sandbox::sandbox_session::SandboxSessionManager>,
-    /// The jails of sandboxed sessions' jailed shell tabs, one per tab (`#session-liveness` 5/8).
-    tab_jails: Arc<tddy_daemon_sandbox::tab_jails::TabJails>,
-    /// What starts a tab's jail in place of the launch topic's own; `None` but on a host a test
-    /// gave a double ([`Self::with_tab_jail_spawn`]).
-    tab_jail_spawn: Option<Arc<dyn tddy_daemon_sandbox::tab_jails::TabJailSpawn>>,
-    /// What resolves a target session's target for its tabs in place of the launch topic's own;
-    /// `None` but on a host a test gave a double ([`Self::with_tab_target_shell`],
-    /// `#session-liveness` 6/8).
-    tab_target_shell: Option<Arc<dyn tddy_agent_launch::tab_target_shell::TabTargetShell>>,
     /// The per-session jails sandboxed `workspace` sessions dispatch their tools through
     /// (`docs/ft/daemon/remote-codebase-mode.md` § Workspace tool sandbox). Keyed by session id, and
     /// shared across clones so the jail a start provisioned is the one the next handler's
@@ -104,32 +97,8 @@ pub struct DaemonSessionHost {
     /// dispatch, refusal and ordering contracts are testable without booting one.
     workspace_sandbox_provisioner:
         Arc<dyn tddy_daemon_sandbox::workspace_tool_sandbox::WorkspaceSandboxProvisioner>,
-    /// What rebuilds one that died mid-call. Shared across clones for the same reason the registry
-    /// is: "rebuilt once" is only true if every tool call of a session queues on the same gate.
-    jail_relaunch: Arc<jail_relaunch::JailRelaunch>,
     /// Registry for Tasks created by tool invocations (every ExecuteTool call).
     task_registry: TaskRegistry,
-    /// The relay's idle tracker, when it has one — bumped on every RPC call, here and by the
-    /// families served above this crate, which hold the same one.
-    rpc_activity: crate::relay_idle::RpcActivity,
-    /// Who is in a room, from the room server's own listing. Agent-clone provisioning reads it to
-    /// know whether a session's room already exists.
-    /// [`tddy_daemon_extensions::NoRoomDirectory`] until the composition root installs an
-    /// integration with [`Self::with_room_directory`].
-    room_directory: Arc<dyn tddy_daemon_extensions::RoomDirectory>,
-    /// Mints the access token a participant joins a room with.
-    /// [`tddy_daemon_extensions::NoRoomTokens`] until [`Self::with_room_tokens`].
-    room_tokens: Arc<dyn tddy_daemon_extensions::RoomTokenMinter>,
-    /// How this daemon joins a room as a client. [`tddy_session_agents::agent_host_callbacks::NoRoomTransport`] until
-    /// [`Self::with_room_connector`].
-    room_connector: Arc<dyn tddy_session_agents::agent_host_callbacks::RoomConnector>,
-    /// The delta rings of the session rooms this daemon hosts, which `StreamAgentActivityDelta`
-    /// answers from. Answers "no room here" for every session until
-    /// [`Self::with_session_delta_stores`].
-    session_delta_stores: Arc<dyn tddy_session_activity::service::SessionDeltaStores>,
-    /// Publishes to everyone in a session's room on a topic.
-    /// [`tddy_daemon_extensions::NoRoomBroadcast`] until [`Self::with_room_broadcast`].
-    room_broadcast: Arc<dyn tddy_daemon_extensions::RoomBroadcast>,
     /// Cadence at which a `StreamSessionAgents` subscription re-sends an unchanged roster
     /// (overridable for tests).
     roster_keepalive_interval: Duration,
@@ -143,69 +112,19 @@ pub struct DaemonSessionHost {
     /// server daemon, the runtime's one socket on an embedded one. Shared with every
     /// [`LaunchSessions`] and `SplitSessions` built from it; the runtime installs its roster.
     agent_tool_sockets: Arc<tddy_daemon_kernel::agent_tool_sockets::AgentToolSockets>,
-    /// Live pub/sub hub for agent-activity records (StreamSessionActivity) plus the PreToolUse /
-    /// PostToolUse pending-call pairing state. Shared with the sandbox tool handler so both the
-    /// hook path and the in-jail tool path publish through the same channel.
-    agent_activity_hub: Arc<tddy_daemon_kernel::AgentActivityHub>,
-    /// The live frames of every daemon-run subagent conversation. One channel per conversation, shared
-    /// by the session-agents recorder that publishes into it and the activity replay that tails it.
-    agent_conversation_frames: Arc<tddy_daemon_kernel::conversation_frames::ConversationFrames>,
-    /// The permission prompts claude-cli hooks hold open for an orchestrator's answer: what
-    /// `AwaitQuestionAnswer` waits in and `AnswerSessionPermission` delivers to (`#home-inbox` 6/8).
-    pending_answers: Arc<tddy_session_activity::pending_answers::PendingAnswers>,
-    /// An orchestrator's access requests waiting for the operator (`#orchestra` 6/9), shared by the
-    /// tool that records them and the activity service that lists and answers them.
-    path_access_requests: tddy_session_activity::path_access::PathAccessRequests,
     /// The worktree size calculator the Worktrees screen streams from and the project-home worktree
     /// tools list from. One instance per daemon: a listing that reads another calculator would not
     /// see the calculations in flight. Replaced by [`Self::with_worktree_size_calculator`] with the
     /// one the daemon's worktree service holds.
     worktree_size_calculator: Arc<tddy_worktree_service::worktrees::WorktreeSizeCalculator>,
-    /// What each agent session's own conversation says its agent is doing
-    /// (`docs/ft/daemon/agent-session-status.md`), which `ListSessions` reports. Beside the hub it
-    /// subscribes to, and shared across clones so the seed a listing paid for is not re-read by the
-    /// next one.
-    session_agent_inference: Arc<crate::session_agent_inference::SessionAgentInferenceStore>,
-    /// The hook-log followers of this daemon's target sessions, shared with every
-    /// [`LaunchSessions`] built from it, so a start registers one and a delete stops it.
-    remote_hook_followers: tddy_agent_launch::remote_hook_follower::RemoteHookFollowers,
-    /// Each operator's open credential vault, where the GitHub access token their login granted is
-    /// sealed — the credential the PR-status reads act with. `None` (no `auth_storage` configured)
-    /// means a real login's PR status reads as *unavailable*, never as "no PR".
-    credential_vaults: Option<Arc<tddy_daemon_auth::SessionVaults>>,
     /// The host's GitHub CLI, asked as a session's OS user for a **Local gh** project's identity
     /// and token. Production looks `gh` up on the spawned child's `PATH` at each call.
     github_cli: tddy_host_service::GithubCli,
-    /// Reads a Coder account's deployment URL and token from its owner's vault, for a session
-    /// whose target is a Coder workspace: asked at the start and again at every resume, as the
-    /// caller's subject (`tddy_agent_launch::coder_target::shell_for_coder_target`).
-    /// [`tddy_agent_launch::coder_target::NoCoderAccounts`] until
-    /// [`Self::with_coder_credentials`].
-    coder_credentials: Arc<dyn tddy_host_service::coder_workspaces::CoderCredentialSource>,
-    /// This daemon's session-token signer and the verifier for every daemon's tokens — the same
-    /// value `tddy_daemon_auth::build_auth_entries_with` built the RPC gate from. What mints an
-    /// agent's own credential for a split or jailed-codebase session. `None` means this daemon
-    /// signs nothing, and a placement that needs a minted credential is refused.
-    session_tokens: Option<tddy_daemon_auth::SessionTokens>,
     /// Base of the pre-session attachment staging area; each caller's root is
     /// `{staging_base_dir}/{os_user}/`. Separate from `tddy_data_dir` so an abandoned batch is
     /// cleared by the host restart rather than living in the data dir forever. Defaults to
     /// [`crate::session_attachment_staging::default_staging_base_dir`].
     staging_base_dir: PathBuf,
-    /// The per-worktree rooms this daemon hosts, keyed by the session owning each checkout
-    /// (`docs/ft/daemon/session-room.md`); `DeleteSession` closes one again.
-    /// [`tddy_daemon_extensions::NoSessionRooms`] until [`Self::with_session_rooms`].
-    session_rooms: Arc<dyn tddy_daemon_extensions::SessionRooms>,
-    /// What starts a coding-agent subagent for a conversation; `None` until
-    /// [`Self::with_coding_agent_launcher`].
-    coding_agent_launcher: Option<Arc<dyn tddy_coding_subagent::CodingAgentLauncher>>,
-    /// The routes a headless coding agent's permission approvals are answered through; `None` until
-    /// [`Self::with_approval_routes`], which refuses every approval.
-    approval_routes: Option<Arc<tddy_coding_subagent::ApprovalRoutes>>,
-    /// This daemon's model registry, whose assistants are selectable agents alongside the
-    /// `allowed_agents` config entries. `None` means no registry is wired (a test fixture), in
-    /// which case `ListAgents` reports the config entries alone.
-    model_registry: Option<Arc<tddy_model_registry::ModelRegistryStore>>,
     /// The agent roster of every session this daemon facilitates
     /// (`docs/ft/daemon/session-agent-roster.md`). Shared across clones so an attach made on one
     /// handler is the roster the next handler — and every `StreamSessionAgents` subscriber — sees.
@@ -213,83 +132,18 @@ pub struct DaemonSessionHost {
     /// The checkouts this daemon asked peers to build for its sessions' remote agents. Read by
     /// every roster snapshot, so an entry reports the state of the clone actually serving it.
     session_agent_clones: Arc<crate::session_agent_clone::SessionAgentCloneStore>,
-    /// The checkouts this daemon holds on *other* daemons' behalf — the other half of the same
-    /// feature, and deliberately a separate map: a daemon is routinely both, and merging the two
-    /// would let a clone this daemon hosts answer a question about one it commissioned.
-    hosted_agent_clones: Arc<crate::session_agent_clone::HostedAgentClones>,
-    /// The per-session registry of owning daemons this daemon (as the facilitating daemon) has
-    /// admitted to its session rooms — the room-admission handshake (PRD § "What attach does"
-    /// step 3). The admission RPC refreshes entries here; the attach path records the first admit;
-    /// the detach path revokes an owning daemon when its last agent in a session goes; the
-    /// session-delete path revokes every owning daemon a session admitted at once.
-    session_admissions: Arc<dyn tddy_daemon_extensions::RoomAdmission>,
-    /// Open conversations with roster agents, keyed by conversation id. Local entries hold a live
-    /// turn loop here; remote entries hold only the routing, because the loop runs on the owning
-    /// daemon.
-    agent_conversations: Arc<tddy_session_agents::OpenAgentConversations>,
-    /// Where this daemon publishes its session notifications
-    /// (`docs/ft/daemon/session-notifications.md`). `None` means
-    /// nothing is listening: publishing is skipped, and `StreamSessionNotifications` has no feed to
-    /// hand a client.
-    session_notification_bus: Option<Arc<crate::session_notifications::SessionNotificationBus>>,
-    /// The project notification log the daemon registered on that bus, which the project-home
-    /// `WaitProjectNotifications` and `ReadProjectNotifications` tools read (`#home-inbox` 7/8).
-    /// `None` on a host with none installed, whose tools then refuse.
-    project_notification_log:
-        Option<Arc<tddy_session_activity::project_notification_log::ProjectNotificationLog>>,
-    /// The project-home watch tools' store (`#activity-wake` 2/3); `None` on a host with none.
-    session_watches: Option<Arc<tddy_session_activity::session_watches::SessionWatchStore>>,
-    /// This host's automations (`#automations` 2/4), installed by the composition root.
-    automations: Option<Arc<tddy_automations::AutomationStore>>,
-    /// This host's recorded metrics (`#bounds` 12/13), installed by the composition root.
-    metrics_store: Option<Arc<tddy_metrics_store::MetricsStore>>,
-    /// This host's notification relay once it starts, shared with the exec-tool handler that
-    /// starts it (`n5`): the activity service asks its follow interests whether anything wants a
-    /// session's `activity` events, and the relay itself starts later, on the daemon's wiring.
-    notification_relay:
-        Arc<std::sync::OnceLock<Arc<tddy_session_activity::notification_relay::NotificationRelay>>>,
-    /// The daemon's Prometheus metrics, installed by the composition root with
-    /// [`Self::with_metrics`]. `None` on a host with no `metrics:` section, whose starts are
-    /// then uncounted — and on every test host, which asserts outcomes, not counters.
-    metrics: Option<Arc<tddy_metrics::DaemonMetrics>>,
-    /// The central watch over each project's remote trunk (`#orchestra` 5/9); `None` on a host
-    /// with none.
-    trunk_watching: Option<Arc<svc_trunk_watch_wiring::TrunkWatching>>,
-    /// The watcher of every split session's codebase host, and the liveness it prunes by;
-    /// `None` on a host whose composition installed none.
-    codebase_watching: Option<Arc<svc_codebase_watch_wiring::CodebaseWatching>>,
-    /// This host's own handle, installed once the top-level `Arc` exists (`runtime::build`), from
-    /// which each jail's sandbox-IPC bridge is built. Weak: it is a field of the host itself.
-    sandbox_rpc_bridge: Arc<std::sync::OnceLock<std::sync::Weak<DaemonSessionHost>>>,
-    /// The RPC families served above this crate, installed last by the composition root with
-    /// [`Self::with_rpc_families`]. `None` until then, and [`Self::rpc_families`] refuses rather
-    /// than serving a room without them — see [`crate::rpc_families`], which owns it (hence
-    /// `pub(crate)`).
-    pub(crate) rpc_families: Option<Arc<dyn crate::rpc_families::DaemonRpcFamilies>>,
     /// The daemon's one coding-agent registry, given at construction and read by every launch, gate
     /// and listing; a host with none gets `no_coding_agents()`, refusing every agent start.
     coding_agents: Arc<tddy_agent_launch::spec_launch::HostCodingAgents>,
-    /// What extends a session's reach beyond this host when it is connected to — see
-    /// [`tddy_daemon_extensions::SessionReach`]. [`tddy_daemon_extensions::NoSessionReach`] until
-    /// the composition root installs an integration with [`Self::with_session_reach`].
-    session_reach: Arc<dyn tddy_daemon_extensions::SessionReach>,
-    /// What serves a session's terminal to participants outside this host — see
-    /// [`tddy_daemon_extensions::TerminalExposure`]. [`tddy_daemon_extensions::NoTerminalExposure`]
-    /// until the composition root installs an integration with [`Self::with_terminal_exposure`].
-    terminal_exposure: Arc<dyn tddy_daemon_extensions::TerminalExposure>,
-    /// How a split session's room is hosted over a checkout on another daemon, and the join its
-    /// agent is spawned with — see [`tddy_daemon_extensions::SplitRoomHosting`].
-    /// [`tddy_daemon_extensions::NoSplitRooms`], which refuses split placement, until the
-    /// composition root installs an integration with [`Self::with_split_rooms`].
-    split_rooms: Arc<dyn tddy_daemon_extensions::SplitRoomHosting>,
-    /// Where a clone's `SSH_ASKPASS` helper asks for a key passphrase. `None` on a host the
-    /// daemon runtime did not build.
-    askpass: Option<Arc<tddy_host_service::askpass::AskpassEndpoint>>,
-    /// The close running for each session (docs/ft/daemon/session-liveness.md § Closing a
-    /// session): closes of different sessions run at once, a second of one session is refused.
-    session_closes: Arc<svc_close_session::SessionCloses>,
-    /// The one `WatchSessions` feed per OS user, shared with every [`LaunchSessions`] of this host.
-    session_list_feeds: Arc<tddy_agent_launch::session_list_feed_ports::SessionListFeeds>,
+    /// The ports every host starts unwired, each replaced by the composition root's `with_*`
+    /// (`svc_host_groups::HostPorts`).
+    ports: HostPorts,
+    /// The slots the composition root installs one at a time, each `None` until its `with_*`
+    /// (`svc_host_groups::HostInstalls`).
+    pub(crate) installs: HostInstalls,
+    /// The fresh in-memory stores a host starts with, shared across its clones
+    /// (`svc_host_groups::HostRegistries`).
+    registries: HostRegistries,
 }
 
 pub use seed_codebase::*;
@@ -414,8 +268,10 @@ mod svc_activity_ports;
 /// Shared with the families served in `tddy-daemon-rpc`, whose bodies bridge the same
 /// wire-identical messages.
 pub use family_proto_bridge::wire_same;
-/// The host state `tddy-daemon-rpc`'s family handlers are built from.
 mod handler_state;
+/// The host state `tddy-daemon-rpc`'s family handlers are built from.
+/// The host's constant field groups, regrouped out of the struct above.
+mod svc_host_groups;
 // `pub` for the `conversation_worktrees` port seam the `fs_port` suite drives; every sibling
 // module stays private, and nothing else under it is `pub`, so that seam is all it newly reaches.
 pub mod svc_close_session;

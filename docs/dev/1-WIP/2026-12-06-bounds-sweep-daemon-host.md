@@ -166,6 +166,25 @@ because no engine operation shortens a struct literal. Three private sub-structs
   `connection_service.rs` shrinking, because the struct declaration loses ~43 field blocks.
 - The 10 parameters are unchanged. The record breaches length only.
 
+Executed 2026-12-08 as the consented hand regrouping. `connection_service/svc_host_groups.rs` now
+holds the three group structs with the fields' own doc comments (the sixteen `[`Self::with_*`]`
+intra-doc links are respelled `[`DaemonSessionHost::with_*`]` so they keep resolving from the group
+file); `HostPorts::unwired()` carries the no-op constructors, `HostInstalls` derives `Default`
+(clippy's `derivable_impls`), `HostRegistries::default()` builds the fresh stores. The host keeps
+three fields: private `ports` and `registries`, and `pub(crate) installs` — the one group a
+crate-root module (`rpc_families.rs`) reads, matching the field's old `pub(crate)` reach exactly.
+The 122 access sites were rewritten mechanically (`self.<field>` → `self.<group>.<field>`, method
+calls excluded) and the compile gate named the stragglers: five chain-wrapped sites, one
+`snapshot.rpc_families`, and **seven false positives reverted** — `LocalExecTools`,
+`CliManagerTerminalRoster` and `TurnLoopsThisDaemonCanOpen` carry same-named fields of their own.
+The comment multiset is preserved: 43 field doc comments moved verbatim, the literal's four
+field-specific comments carried across, nothing deleted.
+
+Result: `new` 108 → **57** lines (≤ 60); `connection_service.rs` 557 → **413** whole lines, **288**
+by `tddy-tools restructure lines`; `svc_host_groups.rs` 238. Scoped gates: `cargo check
+-p tddy-session-lifecycle --tests`, `clippy -p tddy-session-lifecycle --all-targets -- -D warnings`,
+`cargo fmt` — clean. The test run is CI's (disk).
+
 ## Callers
 
 - Steps 2–4: child modules in the same crate, with `outside` re-exports. Expected rewrites outside

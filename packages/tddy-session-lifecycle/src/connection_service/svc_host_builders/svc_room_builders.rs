@@ -9,7 +9,7 @@ impl DaemonSessionHost {
     #[must_use]
     pub fn with_room_admission(mut self, admission: Arc<dyn RoomAdmission>) -> Self {
         self.debug_assert_rpc_families_not_installed("with_room_admission");
-        self.session_admissions = admission;
+        self.ports.session_admissions = admission;
         self
     }
 
@@ -18,7 +18,7 @@ impl DaemonSessionHost {
     #[must_use]
     pub fn with_room_directory(mut self, directory: Arc<dyn RoomDirectory>) -> Self {
         self.debug_assert_rpc_families_not_installed("with_room_directory");
-        self.room_directory = directory;
+        self.ports.room_directory = directory;
         self
     }
 
@@ -27,7 +27,7 @@ impl DaemonSessionHost {
     #[must_use]
     pub fn with_room_broadcast(mut self, broadcast: Arc<dyn RoomBroadcast>) -> Self {
         self.debug_assert_rpc_families_not_installed("with_room_broadcast");
-        self.room_broadcast = broadcast;
+        self.ports.room_broadcast = broadcast;
         self
     }
 
@@ -36,7 +36,7 @@ impl DaemonSessionHost {
     #[must_use]
     pub fn with_room_tokens(mut self, tokens: Arc<dyn RoomTokenMinter>) -> Self {
         self.debug_assert_rpc_families_not_installed("with_room_tokens");
-        self.room_tokens = tokens;
+        self.ports.room_tokens = tokens;
         self
     }
 
@@ -45,7 +45,7 @@ impl DaemonSessionHost {
     #[must_use]
     pub fn with_room_connector(mut self, connector: Arc<dyn RoomConnector>) -> Self {
         self.debug_assert_rpc_families_not_installed("with_room_connector");
-        self.room_connector = connector;
+        self.ports.room_connector = connector;
         self
     }
 }

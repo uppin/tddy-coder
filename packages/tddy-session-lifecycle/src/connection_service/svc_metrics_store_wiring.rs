@@ -10,12 +10,12 @@ use super::DaemonSessionHost;
 impl DaemonSessionHost {
     /// Install this host's metrics store (builder pattern).
     pub fn with_metrics_store(mut self, store: Arc<MetricsStore>) -> Self {
-        self.metrics_store = Some(store);
+        self.installs.metrics_store = Some(store);
         self
     }
 
     /// The store installed with [`Self::with_metrics_store`], or `None` on a host that records none.
     pub fn metrics_store(&self) -> Option<Arc<MetricsStore>> {
-        self.metrics_store.clone()
+        self.installs.metrics_store.clone()
     }
 }

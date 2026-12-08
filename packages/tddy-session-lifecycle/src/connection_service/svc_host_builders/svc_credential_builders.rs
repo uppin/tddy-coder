@@ -8,8 +8,8 @@ impl DaemonSessionHost {
     /// late-bound cell, so a watch installed before this is filled too.
     pub fn with_credential_vaults(mut self, vaults: Arc<tddy_daemon_auth::SessionVaults>) -> Self {
         self.debug_assert_rpc_families_not_installed("with_credential_vaults");
-        self.credential_vaults = Some(Arc::clone(&vaults));
-        if let Some(watching) = &self.trunk_watching {
+        self.installs.credential_vaults = Some(Arc::clone(&vaults));
+        if let Some(watching) = &self.installs.trunk_watching {
             watching.vaults.put(vaults);
         }
         self
@@ -28,7 +28,7 @@ impl DaemonSessionHost {
         mut self,
         credentials: Arc<dyn tddy_host_service::coder_workspaces::CoderCredentialSource>,
     ) -> Self {
-        self.coder_credentials = credentials;
+        self.ports.coder_credentials = credentials;
         self
     }
 }
