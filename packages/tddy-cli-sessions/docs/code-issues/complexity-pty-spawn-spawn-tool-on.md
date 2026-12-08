@@ -6,7 +6,7 @@
 **Metrics:** **77 lines** (2026-11-19; 75 on 2026-11-10) · nesting depth 3 · 4 branch/match lines · 13 parameters · 3 `?` exits
 **Thresholds breached:** length 75 > 60 (`/analyze-clean-code`); depth and complexity within budget
 **Restructure:** `extract_method` — `/code-restructuring` territory
-**Status:** Open — deferred by the user, 2026-11-10 (#876 sweep); unclaimed
+**Status:** Open — regressed 2026-12-08 (#1180, the main's start announcement grew it to 84 lines); unclaimed
 
 Deferred by the user, 2026-11-10 (#876 sweep): the restructure engine refused the seam (missing imports for builder types / early returns in the range); revisit after the engine fix
 
@@ -19,6 +19,7 @@ Deferred by the user, 2026-11-10 (#876 sweep): the restructure engine refused th
 | 2026-11-19 | 75 → 77 | 3 | remote-agent pid-per-session fix: the `exit_code_in_output` parameter (12 → 13 parameters) and its one-line assignment onto the built spec. Worse, stays open |
 | 2026-11-20 | 77 → 77 | 3 | #959 (`#session-liveness` 2/4): re-measured — `spawn_tool_on` untouched (no parameter added); the tmux-client filter landed in `spawn_cleanup_for`, the per-terminal exit handling in `spawn_terminal_cleanup` (59 lines). Unchanged, stays open |
 | 2026-11-21 | 77 → 77 | 3 | #965 (`#session-liveness` 6/8): re-measured — `spawn_tool_on` untouched (still 13 parameters); the non-main client spawn `spawn_rendered_client_tab` calls it with the parameters it already has. Unchanged, stays open |
+| 2026-12-08 | 77 → 84 | 3 | #1180 (`#live-truth` 1/5): the main's start announcement (clear the close's no-hold mark, send `AgentStart`) added after the terminal registration, main-only. Worse, stays open |
 
 ## What would close it
 

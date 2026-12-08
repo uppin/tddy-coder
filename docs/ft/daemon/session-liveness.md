@@ -20,7 +20,7 @@ processes.
 | Kind of session | Live while |
 |---|---|
 | Local PTY main (project-home, orchestrator, split agent half) | its `main` terminal resolves |
-| tmux-run main | its tmux client `main` resolves, or a detach watcher holds it; after a restart, once re-attached (at startup) |
+| tmux-run main | its tmux client `main` resolves, or a detach watcher holds it; after a restart, once re-attached (at startup) unless its [run record](#the-agent-run-record) says its agent ended or it was closed |
 | Target (ssh / Coder) | its transport-client `main` resolves — it exits with the remote agent |
 | Sandboxed | its runner process has not exited |
 | Agent terminal tab (a CLI harness `kind`) | its terminal resolves |
@@ -35,7 +35,9 @@ processes.
 - A tmux-run agent — the main, or a tmux-wrapped agent tab — whose client ended stays live while the
   daemon's detach watcher holds its tmux session, and for the moment between the client's end and the
   watcher taking over: a listing never finds the session held by neither. Watchers are per terminal,
-  so a main and each wrapped tab are watched on their own.
+  so a main and each wrapped tab are watched on their own. A close is the exception: it owns the
+  session's fate, so the client it cancels is never handed to a watcher, whether or not its tmux
+  session can be asked, and its watchers are stopped with it.
 - The watcher probes the tmux session wherever it lives, through a location that answers alive,
   gone, or that it cannot be asked. "Cannot be asked" is never read as gone: the watcher backs off
   from 10 s to at most 5 min between probes, and holds the session live for at most 15 min of
@@ -77,6 +79,32 @@ tmux — are never re-attached.
 Each main re-attach attempt announces how it ended — re-attached, already attached, or skipped for a
 named reason — on the terminal manager's `reattach_finished()` stream and in the log under the
 `tddy_cli_sessions::reattach` target.
+
+## The agent-run record
+
+Every session's directory records its main agent's run in the file `agent-run`: `running <rfc3339>`
+from the moment its main agent starts, resumes or is re-attached, and `ended <rfc3339> <outcome>`
+once its end is confirmed. It is written by the daemon from the terminal manager's announcements —
+each main registration announces a start, each confirmed end announces an end naming how it ended
+(`AgentEndCause`: the agent's own exit, a person's stop or delete, or the daemon's own shutdown).
+
+**A daemon shutdown is not an end.** The agents `kill_all` cancels during shutdown announce their
+ends as the shutdown's, and the record leaves them `running`: the agent did not end its run, and the
+next daemon may reactivate the session. An end confirmed while the run was still recorded `running`
+also stamps `.session.yaml` `updated_at` with the end time, so the drawer's "most recently stopped"
+order holds.
+
+The record is a file beside `.session.yaml`, not a field of it, for the reason `worktree-removed` is:
+`SessionMetadata` refuses unknown fields, so a daemon that predates the record could no longer read a
+session's `.session.yaml`. A session with no record — written by a daemon that predates it — re-attaches
+exactly as before the record existed: the first start after the upgrade must not skip a tmux agent that
+outlived the old daemon. Sandboxed and `tool` sessions record no run; their holders are not the terminal
+manager.
+
+**The record is what a restart trusts.** The startup re-attach and the lazy re-attach skip a session
+whose run is recorded `ended` ("its agent is recorded as ended") or that carries the
+`worktree-removed` marker of a close ("it was closed"): nothing is probed, nothing is attached, and
+no watcher holds it. A session recorded `running`, or with no record, is probed as before.
 
 ## The tab roster
 
@@ -196,7 +224,10 @@ leaves the codebase half unreadable. The preview carries a fingerprint of all of
 2. **Terminate** every tab, then verify none is left: no live terminal, no workspace jail
    registered again, no recorded tmux session alive here or on the target, no interrupted local
    conversation turn still running. A tmux that cannot be asked counts as a survivor. A survivor
-   fails its step and **no worktree is removed**.
+   fails its step and **no worktree is removed**. Stopping what holds the worktree — the terminals'
+   tasks, the detach watchers, the sandbox, the jailed tabs, the room poller, the hook-log follower —
+   never hands the client the stop cancels to a detach watcher, whether or not the session's tmux can
+   be asked: a close owns the session's fate, and its session is left held by nothing.
 3. **Re-check**: what is at risk now must still be what was confirmed (nothing, when nothing was);
    otherwise `needs_confirmation`, nothing removed.
 4. **Remove** each worktree — every one attempted, each its own step; one already gone counts as

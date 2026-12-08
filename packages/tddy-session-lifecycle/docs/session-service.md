@@ -261,7 +261,10 @@ be read is `ClosePlan::unreadable_tabs`.
    fingerprint, ends it `needs_confirmation`.
 2. **Terminate** — `end_the_main`, `end_every_tab_beside_main`, `end_every_conversation`, then
    `check_that_no_tab_survived`: stop what holds the worktree and wait (`ENDED_WITHIN`, 10 s) for
-   every ended tab to be gone. A local tmux that cannot be asked (`tmux_session_lives`), a target
+   every ended tab to be gone. The stop runs through `stop_session_unheld`, so it stops the
+   session's detach watchers and hands the client it cancels to no watcher, whether or not the
+   session's tmux can be asked — a close owns the session's fate, and its session is left held by
+   nothing. A local tmux that cannot be asked (`tmux_session_lives`), a target
    tmux that cannot be told, a workspace jail registered again and a local conversation whose
    interrupted turn still holds its session (`ClosedTurnLoop::turn_still_runs`) are survivors. A
    survivor fails its step and skips every removal.
