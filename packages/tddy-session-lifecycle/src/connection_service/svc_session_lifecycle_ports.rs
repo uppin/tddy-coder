@@ -417,9 +417,7 @@ fn ensure_event_of_start_event(
         Event::RemoteCallActivity,
         "StreamEnsureProjectHomeSession",
     )
-    .map(|event| {
-        tddy_service::proto::session::EnsureProjectHomeSessionEvent { event: Some(event) }
-    })
+    .map(|event| tddy_service::proto::session::EnsureProjectHomeSessionEvent { event: Some(event) })
 }
 
 /// The streamed event `event` carries, mapped onto `Event`'s kinds through the oneof's own

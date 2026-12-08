@@ -10,7 +10,13 @@ import { hashNavigationPort } from "../../src/routing/useAppLocation";
 import { livekitPorts } from "tddy-livekit-web";
 import { create } from "@bufbuild/protobuf";
 import { registerUnaryBackedStream } from "tddy-connectrpc-testkit";
-import { SessionListEventSchema, SessionListSnapshotSchema, SessionService, StartSessionEventSchema } from "tddy-client-web/gen/session_pb";
+import {
+  ResumeSessionEventSchema,
+  SessionListEventSchema,
+  SessionListSnapshotSchema,
+  SessionService,
+  StartSessionEventSchema,
+} from "tddy-client-web/gen/session_pb";
 
 /** The Agent Activity and session-notification stores are app-lifetime module singletons; component
  *  tests share one JS context across cases, so clear their per-session state before each test to keep
@@ -79,6 +85,16 @@ registerUnaryBackedStream({
   unary: SessionService.method.startSession,
   stream: SessionService.method.streamStartSession,
   toEvent: (result) => create(StartSessionEventSchema, { event: { case: "result", value: result } }),
+});
+
+/** The drawer's Resume streams the resume (`#live-truth` 2/5), whose last event is the unary answer.
+ *  Specs that stub only the unary `resumeSession` keep working: the stream runs that handler and
+ *  emits its answer as the single `result` event. A spec that implements the stream itself wins. */
+registerUnaryBackedStream({
+  unary: SessionService.method.resumeSession,
+  stream: SessionService.method.streamResumeSession,
+  toEvent: (result) =>
+    create(ResumeSessionEventSchema, { event: { case: "result", value: result } }),
 });
 
 /** The sessions drawer follows its list over `WatchSessions`. Specs that stub only the unary

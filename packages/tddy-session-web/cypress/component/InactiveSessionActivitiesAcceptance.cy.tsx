@@ -20,7 +20,7 @@ import { create } from "@bufbuild/protobuf";
 import { createClient, type Transport } from "@connectrpc/connect";
 import { anInMemoryRpcBackend } from "tddy-connectrpc-testkit";
 import { ActivityService } from "tddy-client-web/gen/activity_pb";
-import { SessionService } from "tddy-client-web/gen/session_pb";
+import { ResumeMode, SessionService } from "tddy-client-web/gen/session_pb";
 import {
   ClaimTerminalControlResponseSchema,
   TerminalControlEventSchema,
@@ -262,11 +262,10 @@ describe("InactiveSessionActivities — the default view for a dormant session",
     page.selectEndedSession(DORMANT.sessionId);
     sessionActivitiesPage.resume(DORMANT.sessionId);
 
-    // Then — exactly one ResumeSession, for this session
+    // Then — exactly one streamed resume, for this session
     cy.wrap(null).should(() => {
-      const calls = backend.callsTo(SessionService.method.resumeSession);
-      expect(calls.map((c) => c.sessionId), "ResumeSession calls").to.deep.equal([
-        DORMANT.sessionId,
+      expect(backend.streamedResumes, "Resume streams").to.deep.equal([
+        { sessionId: DORMANT.sessionId, mode: ResumeMode.RESUME },
       ]);
     });
   });
@@ -458,7 +457,7 @@ describe("InactiveSessionActivities — the default view for a dormant session",
     page.selectEndedSession(DORMANT.sessionId);
     sessionActivitiesPage.resume(DORMANT.sessionId);
     cy.wrap(null).should(() => {
-      expect(backend.callsTo(SessionService.method.resumeSession)).to.have.length(1);
+      expect(backend.streamedResumes).to.have.length(1);
     });
     cy.then(() => {
       sessionIsLive = true;
@@ -469,10 +468,9 @@ describe("InactiveSessionActivities — the default view for a dormant session",
     // behind it, which would have minted a second browser identity and bounced the terminal
     // through a reconnect and another ClaimTerminalControl
     cy.wrap(null).should(() => {
-      const resumed = backend
-        .callsTo(SessionService.method.resumeSession)
-        .map((c) => c.sessionId);
-      expect(resumed, "ResumeSession calls").to.deep.equal([DORMANT.sessionId]);
+      expect(backend.streamedResumes, "Resume streams").to.deep.equal([
+        { sessionId: DORMANT.sessionId, mode: ResumeMode.RESUME },
+      ]);
       expect(backend.callsTo(SessionService.method.connectSession), "ConnectSession calls").to
         .be.empty;
     });

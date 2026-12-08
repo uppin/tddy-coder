@@ -61,7 +61,7 @@ async function theStreamedResume(
   for await (const event of client.streamResumeSession({
     sessionToken,
     sessionId,
-    mode: ResumeMode.RESUME_MODE_RESUME,
+    mode: ResumeMode.RESUME,
   })) {
     if (event.event.case === "result") {
       reply = event.event.value;
@@ -83,8 +83,14 @@ export interface UseSessionAttachmentResult {
   resumeNotice: string | null;
   /** Resolves `true` once the attach is settled, `false` when it failed (the state is then `error`). */
   connectSession(sessionId: string, sessionToken: string, host: HostConnection): Promise<boolean>;
-  /** Resolves `null` once the resume is settled; otherwise the failure's text (the state is then `error`). */
-  resumeSession(sessionId: string, sessionToken: string, host: HostConnection): Promise<string | null>;
+  /** Resolves `null` once the resume is settled; otherwise the failure's text (the state is then `error`).
+   *  Each event the streamed resume reports goes to `onProgress` as it arrives (`#live-truth` 2/5). */
+  resumeSession(
+    sessionId: string,
+    sessionToken: string,
+    host: HostConnection,
+    onProgress?: ResumeProgressListener,
+  ): Promise<string | null>;
   deleteSession(
     sessionId: string,
     sessionToken: string,

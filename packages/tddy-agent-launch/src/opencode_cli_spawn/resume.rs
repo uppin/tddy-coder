@@ -50,10 +50,8 @@ impl crate::launch_ports::LaunchSessions {
     ) -> Result<Response<ResumeSessionResponse>, Status> {
         let progress = reporting.progress;
         let mode = reporting.mode;
-        let session_dir = tddy_core::session_lifecycle::unified_session_dir_path(
-            sessions_base,
-            &req.session_id,
-        );
+        let session_dir =
+            tddy_core::session_lifecycle::unified_session_dir_path(sessions_base, &req.session_id);
         // Held until this returns, either way (see `resume_guard`).
         let _claim = claim_the_main_launch(&self.cli_manager, &req.session_id).await?;
         log_resuming(kind.name, &req.session_id, remote_host_of(&metadata));

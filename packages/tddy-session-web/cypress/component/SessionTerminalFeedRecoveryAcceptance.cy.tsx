@@ -18,7 +18,7 @@
  */
 
 import React from "react";
-import { SessionService } from "tddy-client-web/gen/session_pb";
+import { ResumeMode } from "tddy-client-web/gen/session_pb";
 import { SessionsDrawerScreen } from "../../src/SessionsDrawerScreen";
 import { withSelectedDaemon } from "../support/rpc/withSelectedDaemon";
 import { mountWithRpc } from "../support/rpc/inMemory";
@@ -148,12 +148,11 @@ describe("SessionTerminalFeedRecovery — a live session re-attaches after its f
     awaitTerminalFeedsServed(backend, 2);
 
     // Then — the recovery took one ConnectSession. The agent is already running, so a second
-    // ResumeSession would spawn over a live process rather than re-attach to it.
+    // resume would spawn over a live process rather than re-attach to it.
     cy.wrap(null).should(() => {
-      const resumed = backend
-        .callsTo(SessionService.method.resumeSession)
-        .map((c) => c.sessionId);
-      expect(resumed, "ResumeSession calls").to.deep.equal([DORMANT.sessionId]);
+      expect(backend.streamedResumes, "Resume streams").to.deep.equal([
+        { sessionId: DORMANT.sessionId, mode: ResumeMode.RESUME },
+      ]);
       expect(backend.connectedSessionIds, "ConnectSession calls").to.deep.equal([
         DORMANT.sessionId,
       ]);

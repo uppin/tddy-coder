@@ -5,7 +5,7 @@
  */
 
 import React from "react";
-import { SessionService } from "tddy-client-web/gen/session_pb";
+import { ResumeMode, SessionService } from "tddy-client-web/gen/session_pb";
 import { SessionsDrawerScreen } from "../../src/SessionsDrawerScreen";
 import { withSelectedDaemon } from "../support/rpc/withSelectedDaemon";
 import { aSessionServiceBackend } from "../support/rpc/daemonSessionHostBackend";
@@ -275,10 +275,10 @@ describe("SessionsDrawerAcceptance — session list, status, labels, and detail 
   });
 
   // -------------------------------------------------------------------------
-  // AC7: Resume button calls ResumeSession with the correct session id
+  // AC7: Resume streams the resume with the correct session id (`#live-truth` 2/5)
   // -------------------------------------------------------------------------
 
-  it("calls ResumeSession with the disconnected session id when Resume is clicked", () => {
+  it("streams the resume with the disconnected session id when Resume is clicked", () => {
     // Given
     const backend = aSessionServiceBackend({ sessions: [DISCONNECTED_SESSION] });
 
@@ -288,11 +288,11 @@ describe("SessionsDrawerAcceptance — session list, status, labels, and detail 
     sessionsDrawerPage.inspectorDetailsTab().click();
     sessionsDrawerPage.inspectorResumeBtn(DISCONNECTED_SESSION.sessionId).click();
 
-    // Then — verify the request was made with the correct session id
+    // Then — verify the streamed resume was made with the correct session id
     cy.wrap(backend).should((b) => {
-      const calls = b.callsTo(SessionService.method.resumeSession);
-      expect(calls).to.have.length(1);
-      expect(calls[0].sessionId).to.equal(DISCONNECTED_SESSION.sessionId);
+      expect(b.streamedResumes).to.deep.equal([
+        { sessionId: DISCONNECTED_SESSION.sessionId, mode: ResumeMode.RESUME },
+      ]);
     });
   });
 
