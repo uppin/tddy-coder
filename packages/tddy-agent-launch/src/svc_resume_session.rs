@@ -1,3 +1,5 @@
+use tddy_service::proto::session::ResumeMode;
+use tddy_session_files::attachment_progress::AttachmentProgressSink;
 use tddy_session_split::service_util;
 
 use crate::svc_start_claude_cli_session::ToolSessionHostRegistration;
@@ -36,6 +38,23 @@ impl LaunchSessions {
         request: Request<ResumeSessionRequest>,
     ) -> Result<Response<ResumeSessionResponse>, Status> {
         let req = request.into_inner();
+        self.resume_session_reporting_to(
+            req,
+            &AttachmentProgressSink::discarding(),
+            ResumeMode::Resume,
+        )
+        .await
+    }
+
+    /// [`Self::resume_session_at_session_coordinate`], reporting each slow step of the resume to
+    /// `progress` as it runs (`#live-truth` 2/5). `REATTACH_ONLY` re-attaches a living tmux
+    /// session and refuses anything else — it never relaunches the agent.
+    pub async fn resume_session_reporting_to(
+        &self,
+        req: ResumeSessionRequest,
+        progress: &AttachmentProgressSink,
+        mode: ResumeMode,
+    ) -> Result<Response<ResumeSessionResponse>, Status> {
         let github_user = (self.user_resolver)(&req.session_token)
             .ok_or_else(|| Status::unauthenticated("invalid or expired session"))?;
         let os_user = &self
@@ -83,6 +102,20 @@ impl LaunchSessions {
             metadata.session_type.as_deref(),
             metadata.tool.as_deref(),
         )?;
+        // `REATTACH_ONLY` re-attaches a living tmux session and relaunches nothing: only a CLI
+        // session whose agent runs in tmux has one to re-attach, and whether it still lives is
+        // the resume path's own probe. Every other session is refused before anything is
+        // re-wired — a jail is relaunched, a tool session is respawned, a session without a
+        // tmux session has nothing to attach to.
+        if mode == ResumeMode::ReattachOnly
+            && (!matches!(launch, SessionLaunch::AgentCli(_))
+                || metadata.sandbox == Some(true)
+                || metadata.tmux_session.is_none())
+        {
+            return Err(Status::failed_precondition(
+                "a re-attach-only resume re-attaches a living tmux session and launches no agent; this session has no tmux session to re-attach",
+            ));
+        }
         if let SessionLaunch::AgentCli(kind) = launch {
             // A resumed orchestrator watches its project's trunk again (`#orchestra` 5/9).
             let orchestrator_project = metadata
@@ -95,8 +128,15 @@ impl LaunchSessions {
                 self.resume_sandboxed_cli_harness(kind, os_user, &req, &session_dir, metadata)
                     .await
             } else {
-                self.resume_cli_harness(kind, os_user, &req, &sessions_base, &session_dir, metadata)
-                    .await
+                self.resume_cli_harness(
+                    kind,
+                    os_user,
+                    &req,
+                    &sessions_base,
+                    metadata,
+                    &crate::opencode_cli_spawn::resume::ResumeReporting { progress, mode },
+                )
+                .await
             };
             if let (Ok(_), Some(project_id)) = (&resumed, orchestrator_project) {
                 self.host.orchestrator_running(
@@ -227,5 +267,25 @@ impl LaunchSessions {
             livekit_server_identity: result.livekit_server_identity,
             ..Default::default()
         }))
+    }
+
+    /// The streamed resume (`#live-truth` 2/5): the resume runs as a task reporting to
+    /// `progress_tx` as the start-shaped events the progress sink emits, and the task's own
+    /// result is the unary resume's outcome, for the serving layer to end the stream with.
+    pub fn spawn_resume_reporting_to(
+        &self,
+        req: ResumeSessionRequest,
+        mode: ResumeMode,
+        progress_tx: tokio::sync::mpsc::UnboundedSender<
+            Result<tddy_service::proto::session::StartSessionEvent, tddy_rpc::Status>,
+        >,
+    ) -> tokio::task::JoinHandle<Result<Response<ResumeSessionResponse>, tddy_rpc::Status>> {
+        let service = self.clone();
+        tokio::spawn(async move {
+            let sink = AttachmentProgressSink::streaming(progress_tx);
+            let resumed = service.resume_session_reporting_to(req, &sink, mode).await;
+            drop(sink);
+            resumed
+        })
     }
 }

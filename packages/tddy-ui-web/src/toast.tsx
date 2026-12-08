@@ -32,8 +32,6 @@ interface ToastProps {
 }
 
 function Toast({ message, action, error = null, progress = null, testId }: ToastProps) {
-  // TODO(resume-progress): implement — render `progress` under the message
-  void progress
   return (
     <div
       data-testid={testId}
@@ -54,6 +52,7 @@ function Toast({ message, action, error = null, progress = null, testId }: Toast
           </Button>
         )}
       </div>
+      {progress != null && <div className="w-full px-3">{progress}</div>}
       <InlineError testId={`${testId}-error`} message={error} className="mt-2 max-w-md text-center" />
     </div>
   )

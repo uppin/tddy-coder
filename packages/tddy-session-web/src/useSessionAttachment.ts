@@ -17,7 +17,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Client } from "@connectrpc/connect";
-import { SessionService } from "tddy-client-web/gen/session_pb";
+import { ResumeMode, SessionService } from "tddy-client-web/gen/session_pb";
+import type { ResumeSessionResponse } from "tddy-client-web/gen/session_pb";
 import { attachmentHintFromReply } from "tddy-client-web";
 import type { SessionAttachmentHint, SessionAttachmentState } from "tddy-client-web/connections/session";
 import type { HostConnection } from "tddy-client-web/connections/types";
@@ -43,6 +44,36 @@ export interface SessionAttachment {
 }
 
 const NOT_ATTACHED: SessionAttachment = { state: { status: "idle" }, hint: null };
+
+/**
+ * The resume's reply, streamed (`#live-truth` 2/5): each event the daemon reports goes to
+ * `onProgress` as it arrives, and the stream's one terminal result is the reply the attach reads.
+ * A stream that ends without a result, or errors, is a failed resume — the error propagates to
+ * the attach, which shows it.
+ */
+async function theStreamedResume(
+  client: ConnectionClient,
+  sessionId: string,
+  sessionToken: string,
+  onProgress?: ResumeProgressListener,
+): Promise<ResumeSessionResponse> {
+  let reply: ResumeSessionResponse | null = null;
+  for await (const event of client.streamResumeSession({
+    sessionToken,
+    sessionId,
+    mode: ResumeMode.RESUME_MODE_RESUME,
+  })) {
+    if (event.event.case === "result") {
+      reply = event.event.value;
+    } else {
+      onProgress?.(event);
+    }
+  }
+  if (reply === null) {
+    throw new Error("the daemon ended the resume stream without a result");
+  }
+  return reply;
+}
 
 export interface UseSessionAttachmentResult {
   state: SessionAttachmentState;
@@ -146,14 +177,11 @@ export function useSessionAttachment(): UseSessionAttachmentResult {
       sessionId: string,
       sessionToken: string,
       host: HostConnection,
-      // TODO(resume-progress): implement — stream the resume (`StreamResumeSession`) and report
-      // each event here
       onProgress?: ResumeProgressListener,
     ) => {
-      void onProgress;
       setResumeNotice(null);
       const failure = await attach(sessionId, host, async (client) => {
-        const reply = await client.resumeSession({ sessionToken, sessionId });
+        const reply = await theStreamedResume(client, sessionId, sessionToken, onProgress);
         setResumeNotice(restoredTabsNotice(reply.restoredTabs));
         return reply;
       });

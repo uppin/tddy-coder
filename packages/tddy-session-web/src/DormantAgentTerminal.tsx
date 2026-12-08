@@ -10,7 +10,8 @@ import { rpcFailureText } from "tddy-client-web";
 import { useIsMobile, Toast, InlineError } from "tddy-ui-web";
 import type { TerminalClient } from "./sessionRuntimeProps";
 import { AGENT_TERMINAL_ID } from "./useSessionTerminals";
-import type { ResumeProgressListener } from "./resumeProgress";
+import { NO_RESUME_PROGRESS, resumeProgressAfter, type ResumeProgressListener } from "./resumeProgress";
+import { ResumeProgressList } from "./ResumeProgressList";
 
 /**
  * The Agent tab of a session whose agent is not running: what the agent terminal last printed,
@@ -115,26 +116,29 @@ function useRecordedOutput(
   return { bufferText, noRecording, historyError };
 }
 
-/** The toast's Resume: busy while it runs, and the rejection's text once it fails. */
+/** The toast's Resume: busy while it runs, the steps it reports, and the rejection's text once it fails. */
 function useResumeAction(onResume: (onProgress?: ResumeProgressListener) => Promise<void>) {
-  // TODO(resume-progress): implement — fold the streamed events into a `ResumeProgressState` for
-  // the toast's `ResumeProgress` list
   const [resuming, setResuming] = useState(false);
   const [resumeError, setResumeError] = useState<string | null>(null);
+  const [progress, setProgress] = useState(NO_RESUME_PROGRESS);
 
   const resume = async () => {
     setResuming(true);
     setResumeError(null);
+    setProgress(NO_RESUME_PROGRESS);
     try {
-      await onResume();
+      await onResume((event) => {
+        setProgress((current) => resumeProgressAfter(current, event, Date.now()));
+      });
     } catch (err) {
+      // The step that was under way is the one the stream stopped at; the toast keeps the list.
       setResumeError(rpcFailureText(err));
     } finally {
       setResuming(false);
     }
   };
 
-  return { resume, resuming, resumeError };
+  return { resume, resuming, resumeError, progress };
 }
 
 export function DormantAgentTerminal({
@@ -156,7 +160,7 @@ export function DormantAgentTerminal({
     sessionId,
     sessionToken,
   );
-  const { resume, resuming, resumeError } = useResumeAction(onResume);
+  const { resume, resuming, resumeError, progress } = useResumeAction(onResume);
 
   return (
     <div
@@ -192,6 +196,11 @@ export function DormantAgentTerminal({
         message="This session is not running"
         action={{ label: "Resume", onClick: () => void resume(), busy: resuming }}
         error={resumeError}
+        progress={
+          progress.steps.length > 0 ? (
+            <ResumeProgressList progress={progress} nowMs={Date.now()} />
+          ) : null
+        }
       />
       <InlineError
         testId="dormant-agent-terminal-error"

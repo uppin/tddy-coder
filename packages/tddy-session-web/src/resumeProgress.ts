@@ -6,7 +6,7 @@
  */
 
 import type { ResumeSessionEvent } from "tddy-client-web/gen/session_pb";
-import { StartPhase_Step } from "tddy-client-web/gen/session_pb";
+import { StartPhase_Boundary, StartPhase_Step } from "tddy-client-web/gen/session_pb";
 
 /** One step of a resume, as the toast lists it. */
 export interface ResumeStep {
@@ -45,8 +45,30 @@ export function resumeProgressAfter(
   event: ResumeSessionEvent,
   nowMs: number,
 ): ResumeProgressState {
-  // TODO(resume-progress): implement
-  void event;
-  void nowMs;
-  return state;
+  const kind = event.event;
+  switch (kind.case) {
+    case "phase": {
+      const { step, boundary } = kind.value;
+      if (boundary === StartPhase_Boundary.END) {
+        return {
+          ...state,
+          steps: state.steps.map((s) =>
+            s.step === step ? { ...s, state: "done" as const } : s,
+          ),
+        };
+      }
+      if (boundary === StartPhase_Boundary.BEGIN && !state.steps.some((s) => s.step === step)) {
+        return {
+          ...state,
+          steps: [...state.steps, { step, state: "running" as const, startedAtMs: nowMs }],
+        };
+      }
+      return state;
+    }
+    case "remoteCall": {
+      return { ...state, lastRemoteCall: kind.value.command };
+    }
+    default:
+      return state;
+  }
 }

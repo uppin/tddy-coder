@@ -171,10 +171,12 @@ async fn attach_and_record_main(
 /// Resume a tmux-run harness session: re-attach to its tmux session while the agent runs
 /// (`CliSessionManager::reattach_main`), else start the harness afresh with the harness's resume
 /// argv (`launch.argv`). A pane whose agent has exited is not re-attached: no daemon watched it end,
-/// so it is ended and the resume starts afresh.
+/// so it is ended and the resume starts afresh. A re-attach-only resume (`#live-truth` 2/5)
+/// refuses instead of starting afresh, so the mode never relaunches the agent.
 pub async fn resume_harness_in_tmux(
     manager: &CliSessionManager,
     launch: HarnessTmuxLaunch<'_>,
+    reattach_only: bool,
 ) -> Result<TmuxLaunched, Status> {
     let name = agent_tmux_session_name(launch.session_id);
     let state = probe_pane_state(launch.os_user, &name).await?;
@@ -189,6 +191,17 @@ pub async fn resume_harness_in_tmux(
             reattach_running_harness(manager, running, launch.on_exit, name).await
         }
         PaneState::Exited | PaneState::SessionGone => {
+            if reattach_only {
+                let why = match state {
+                    PaneState::Exited => format!(
+                        "the agent of tmux session {name:?} has exited: a re-attach-only resume re-attaches a living tmux session and launches no agent"
+                    ),
+                    _ => format!(
+                        "the tmux session is gone (tmux session {name:?}): a re-attach-only resume re-attaches a living tmux session and launches no agent"
+                    ),
+                };
+                return Err(Status::failed_precondition(why));
+            }
             if state == PaneState::Exited {
                 log::warn!(
                     target: "tddy_daemon::claude_cli_session",
@@ -393,4 +406,14 @@ async fn probe_pane_state(os_user: &str, name: &str) -> Result<PaneState, Status
                 "could not read the pane of tmux session {name:?}: {e}"
             ))
         })
+}
+
+/// The agent pane of a host tmux-run session's recorded tmux session, probed on the blocking
+/// pool — the probe a resume decides its re-attach step and its re-attach-only refusal from
+/// (`#live-truth` 2/5).
+pub(crate) async fn recorded_host_tmux_agent_state(
+    os_user: &str,
+    session_id: &str,
+) -> Result<PaneState, Status> {
+    probe_pane_state(os_user, &agent_tmux_session_name(session_id)).await
 }

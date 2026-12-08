@@ -208,7 +208,9 @@ export function SessionMainPane({
             sessionId={selectedSession.sessionId}
             sessionToken={sessionToken}
             terminalClient={terminalClient}
-            onResume={() => onResumeSession(selectedSession.sessionId)}
+            onResume={(onProgress) =>
+              onResumeSession(selectedSession.sessionId, onProgress)
+            }
           />
         }
         agentConversations={agentConversations[selectedSession.sessionId] ?? []}

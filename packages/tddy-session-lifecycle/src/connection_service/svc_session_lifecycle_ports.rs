@@ -92,22 +92,78 @@ impl SessionHandler for DaemonSessionHost {
         &self,
         request: Request<tddy_service::proto::session::StreamResumeSessionRequest>,
     ) -> Result<Response<crate::ResumeSessionEventStream>, Status> {
-        // TODO(resume-progress): implement — the resume, reporting to a streaming progress sink
-        let _ = request;
-        Err(Status::unimplemented(
-            "StreamResumeSession is not implemented yet",
-        ))
+        use tddy_service::proto::session::{ResumeMode, StartSessionEvent};
+        let req = request.into_inner();
+        // An unknown mode is the caller's error, never a silently different resume.
+        let mode = ResumeMode::try_from(req.mode)
+            .map_err(|_| Status::invalid_argument(format!("unknown resume mode {}", req.mode)))?;
+        let (progress_tx, progress_rx) =
+            tokio::sync::mpsc::unbounded_channel::<Result<StartSessionEvent, Status>>();
+        let task = self.launch_sessions().spawn_resume_reporting_to(
+            ResumeSessionRequest {
+                session_token: req.session_token,
+                session_id: req.session_id,
+            },
+            mode,
+            progress_tx,
+        );
+        let stream = futures_util::stream::unfold(
+            (progress_rx, Some(task)),
+            |(mut progress_rx, task)| async move {
+                loop {
+                    match progress_rx.recv().await {
+                        Some(Ok(event)) => match resume_event_of_start_event(event) {
+                            Some(resume_event) => {
+                                return Some((Ok(resume_event), (progress_rx, task)));
+                            }
+                            None => continue,
+                        },
+                        Some(Err(status)) => return Some((Err(status), (progress_rx, task))),
+                        None => {
+                            let task = task?;
+                            let outcome = streamed_resume_outcome(task.await);
+                            return Some((outcome, (progress_rx, None)));
+                        }
+                    }
+                }
+            },
+        );
+        Ok(Response::new(Box::pin(stream)))
     }
 
     async fn stream_ensure_project_home_session(
         &self,
         request: Request<EnsureProjectHomeSessionRequest>,
     ) -> Result<Response<crate::EnsureProjectHomeSessionEventStream>, Status> {
-        // TODO(resume-progress): implement — the ensure, reporting to a streaming progress sink
-        let _ = request;
-        Err(Status::unimplemented(
-            "StreamEnsureProjectHomeSession is not implemented yet",
-        ))
+        use tddy_service::proto::session::StartSessionEvent;
+        let (progress_tx, progress_rx) =
+            tokio::sync::mpsc::unbounded_channel::<Result<StartSessionEvent, Status>>();
+        let task = self
+            .launch_sessions()
+            .spawn_ensure_project_home_reporting_to(request.into_inner(), progress_tx)
+            .await?;
+        let stream = futures_util::stream::unfold(
+            (progress_rx, Some(task)),
+            |(mut progress_rx, task)| async move {
+                loop {
+                    match progress_rx.recv().await {
+                        Some(Ok(event)) => match ensure_event_of_start_event(event) {
+                            Some(ensure_event) => {
+                                return Some((Ok(ensure_event), (progress_rx, task)));
+                            }
+                            None => continue,
+                        },
+                        Some(Err(status)) => return Some((Err(status), (progress_rx, task))),
+                        None => {
+                            let task = task?;
+                            let outcome = streamed_ensure_outcome(task.await);
+                            return Some((outcome, (progress_rx, None)));
+                        }
+                    }
+                }
+            },
+        );
+        Ok(Response::new(Box::pin(stream)))
     }
 
     async fn signal_session(
@@ -326,5 +382,118 @@ impl DaemonSessionHost {
     #[must_use]
     pub fn session_lifecycle_entry(self: &std::sync::Arc<Self>) -> tddy_rpc::ServiceEntry {
         crate::build_session_entry(self.session_lifecycle_service())
+    }
+}
+
+/// The resume-shaped event a progress-sink event carries (`#live-truth` 2/5): the phases,
+/// keep-alives and remote calls the resume reports, in the stream's own event type. The kinds a
+/// resume never reports are logged and left out, rather than guessed at.
+fn resume_event_of_start_event(
+    event: tddy_service::proto::session::StartSessionEvent,
+) -> Option<tddy_service::proto::session::ResumeSessionEvent> {
+    use tddy_service::proto::session::resume_session_event::Event;
+    event_of_start_event(
+        event,
+        Event::Phase,
+        Event::KeepAlive,
+        Event::RemoteCall,
+        Event::RemoteCallActivity,
+        "StreamResumeSession",
+    )
+    .map(|event| tddy_service::proto::session::ResumeSessionEvent { event: Some(event) })
+}
+
+/// The ensure-shaped event a progress-sink event carries (`#live-truth` 2/5), as
+/// [`resume_event_of_start_event`] is for the resume.
+fn ensure_event_of_start_event(
+    event: tddy_service::proto::session::StartSessionEvent,
+) -> Option<tddy_service::proto::session::EnsureProjectHomeSessionEvent> {
+    use tddy_service::proto::session::ensure_project_home_session_event::Event;
+    event_of_start_event(
+        event,
+        Event::Phase,
+        Event::KeepAlive,
+        Event::RemoteCall,
+        Event::RemoteCallActivity,
+        "StreamEnsureProjectHomeSession",
+    )
+    .map(|event| {
+        tddy_service::proto::session::EnsureProjectHomeSessionEvent { event: Some(event) }
+    })
+}
+
+/// The streamed event `event` carries, mapped onto `Event`'s kinds through the oneof's own
+/// variants. The four progress kinds are the ones a streamed resume or ensure reports; the rest
+/// are a start's, and a stream that receives one names it instead of relaying it.
+fn event_of_start_event<ProgressEvent>(
+    event: tddy_service::proto::session::StartSessionEvent,
+    as_phase: impl Fn(tddy_service::proto::session::StartPhase) -> ProgressEvent,
+    as_keep_alive: impl Fn(tddy_service::proto::session::StartKeepAlive) -> ProgressEvent,
+    as_remote_call: impl Fn(tddy_service::proto::session::StartRemoteCall) -> ProgressEvent,
+    as_remote_call_activity: impl Fn(
+        tddy_service::proto::session::StartRemoteCallActivity,
+    ) -> ProgressEvent,
+    rpc: &str,
+) -> Option<ProgressEvent> {
+    use tddy_service::proto::session::start_session_event::Event as StartEvent;
+    let kind = event.event?;
+    Some(match kind {
+        StartEvent::Phase(phase) => as_phase(phase),
+        StartEvent::KeepAlive(keep_alive) => as_keep_alive(keep_alive),
+        StartEvent::RemoteCall(remote_call) => as_remote_call(remote_call),
+        StartEvent::RemoteCallActivity(remote_call_activity) => {
+            as_remote_call_activity(remote_call_activity)
+        }
+        other => {
+            log::warn!(
+                "{rpc}: ignoring a start event a streamed resume does not report: {other:?}"
+            );
+            return None;
+        }
+    })
+}
+
+/// The streamed resume's outcome once its task has finished: the unary resume's result as the
+/// stream's terminal event, or the failure that ends the stream.
+fn streamed_resume_outcome(
+    finished: Result<
+        Result<tddy_rpc::Response<tddy_service::proto::session::ResumeSessionResponse>, Status>,
+        tokio::task::JoinError,
+    >,
+) -> Result<tddy_service::proto::session::ResumeSessionEvent, Status> {
+    use tddy_service::proto::session::resume_session_event::Event;
+    match finished {
+        Ok(Ok(resumed)) => Ok(tddy_service::proto::session::ResumeSessionEvent {
+            event: Some(Event::Result(resumed.into_inner())),
+        }),
+        Ok(Err(status)) => Err(status),
+        Err(join_error) => Err(Status::internal(format!(
+            "the streamed resume's task failed: {join_error}"
+        ))),
+    }
+}
+
+/// The streamed ensure's outcome once its task has finished, as
+/// [`streamed_resume_outcome`] is for the resume.
+fn streamed_ensure_outcome(
+    finished: Result<
+        Result<
+            tddy_rpc::Response<tddy_service::proto::session::EnsureProjectHomeSessionResponse>,
+            Status,
+        >,
+        tokio::task::JoinError,
+    >,
+) -> Result<tddy_service::proto::session::EnsureProjectHomeSessionEvent, Status> {
+    use tddy_service::proto::session::ensure_project_home_session_event::Event;
+    match finished {
+        Ok(Ok(ensured)) => Ok(
+            tddy_service::proto::session::EnsureProjectHomeSessionEvent {
+                event: Some(Event::Result(ensured.into_inner())),
+            },
+        ),
+        Ok(Err(status)) => Err(status),
+        Err(join_error) => Err(Status::internal(format!(
+            "the streamed ensure's task failed: {join_error}"
+        ))),
     }
 }

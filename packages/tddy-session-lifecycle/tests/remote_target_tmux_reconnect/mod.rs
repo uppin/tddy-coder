@@ -358,6 +358,9 @@ impl ADaemonWithATarget {
         &self,
         shells: Option<Arc<dyn TabTargetShell>>,
     ) -> (Arc<DaemonSessionHost>, Arc<CliSessionManager>) {
+        // The daemon that restarts is gone: nothing of it still listens on its agent-tool sockets,
+        // as a restart leaves none (the tmux fixture's `restarted` does the same).
+        self.service.agent_tool_sockets().stop_serving();
         let manager = Arc::new(CliSessionManager::new());
         let config = a_daemon_config();
         let sessions_base = self.sessions_base.clone();

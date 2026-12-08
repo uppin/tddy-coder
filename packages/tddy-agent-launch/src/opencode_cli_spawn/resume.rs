@@ -20,6 +20,9 @@ use crate::opencode_cli_spawn::harness_launch::{
     launch, HarnessFollowers, HarnessRemote, HarnessRun, HarnessSession, HarnessSpecLaunch,
 };
 use crate::session_acting_identity::SessionAccountAccess;
+use crate::start_keepalive::{
+    with_activity_keepalive, STARTING_ACTIVITY, START_KEEPALIVE_INTERVAL,
+};
 use crate::usage_context::{record_usage_context, UsageSubject};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -27,37 +30,36 @@ use tddy_cli_sessions::cli_session_manager::CliSessionManager;
 use tddy_core::{write_session_metadata, SessionMetadata};
 use tddy_daemon_kernel::user_paths::home_dir_for_user;
 use tddy_rpc::{Response, Status};
-use tddy_service::proto::session::{ResumeSessionRequest, ResumeSessionResponse};
+use tddy_service::proto::session::start_phase::Step as StartStep;
+use tddy_service::proto::session::{ResumeMode, ResumeSessionRequest, ResumeSessionResponse};
+use tddy_session_files::attachment_progress::AttachmentProgressSink;
 
 impl crate::launch_ports::LaunchSessions {
     /// The resume of a CLI harness session: a split session's re-derived wiring, the session's
-    /// commit identity and its owner's vault, then [`resume_cli_harness_session`].
+    /// commit identity and its owner's vault, then [`resume_cli_harness_session`]. Each slow step
+    /// is reported to the resume's progress sink as it runs (`#live-truth` 2/5); `REATTACH_ONLY`
+    /// refuses instead of relaunching the agent.
     pub(crate) async fn resume_cli_harness(
         &self,
         kind: CliSessionType,
         os_user: &str,
         req: &ResumeSessionRequest,
         sessions_base: &Path,
-        session_dir: &Path,
         mut metadata: SessionMetadata,
+        reporting: &ResumeReporting<'_>,
     ) -> Result<Response<ResumeSessionResponse>, Status> {
+        let progress = reporting.progress;
+        let mode = reporting.mode;
+        let session_dir = tddy_core::session_lifecycle::unified_session_dir_path(
+            sessions_base,
+            &req.session_id,
+        );
         // Held until this returns, either way (see `resume_guard`).
         let _claim = claim_the_main_launch(&self.cli_manager, &req.session_id).await?;
         log_resuming(kind.name, &req.session_id, remote_host_of(&metadata));
-        let split = self
-            .resumed_split_wiring(os_user, req, sessions_base, session_dir, &metadata)
-            .await?;
-        self.settle_a_tmux_agents_unwatched_exit(&kind, os_user, req, session_dir, &metadata)
-            .await?;
-        // The previous run's recorder may still be writing the token it printed as it exited.
-        metadata.harness_resume_token =
-            settled_resume_token(&self.cli_manager, &req.session_id, session_dir).await?;
-        // Resolved before anything is re-wired: a Coder target whose vault has been locked
-        // since the start refuses the resume here, and the session is kept as it was.
-        let target_shell = self.resumed_target_shell(req, &metadata)?;
+        let caller = (self.user_resolver)(&req.session_token).unwrap_or_default();
         // A target session recorded before owner subjects were kept gains the resume's caller
         // as its owner, so a later caller-less re-attach can resolve its target (D3).
-        let caller = (self.user_resolver)(&req.session_token).unwrap_or_default();
         if metadata.target.is_some()
             && metadata
                 .owner_subject
@@ -67,6 +69,7 @@ impl crate::launch_ports::LaunchSessions {
         {
             metadata.owner_subject = Some(caller.clone());
         }
+        let target_shell = self.resumed_target_shell(req, &metadata)?;
         let tmux_location = target_shell.as_ref().map(|_| {
             Arc::new(crate::remote_agent_launch::TargetTmux::new(
                 session_dir.to_path_buf(),
@@ -74,6 +77,32 @@ impl crate::launch_ports::LaunchSessions {
                 self.tab_target_shell(),
             )) as tddy_cli_sessions::tmux_location::SharedTmuxLocation
         });
+        // The tmux probe the re-attach-only refusal and the phase reporting share: does the
+        // recorded tmux session still hold a running agent? `None` for a session that runs no
+        // tmux agent — its resume places its files and starts its agent afresh, phases of
+        // their own.
+        let tmux_agent =
+            the_recorded_tmux_agent_state(os_user, &req.session_id, &metadata, &target_shell).await;
+        if mode == ResumeMode::ReattachOnly && !matches!(tmux_agent, TmuxAgentState::Running) {
+            return Err(the_reattach_only_refusal(&tmux_agent, &req.session_id));
+        }
+        if tmux_agent.is_a_tmux_run() {
+            progress.begin_phase(StartStep::Reattach);
+        }
+        // Every command the resume runs on its target is reported while the resume's progress
+        // stream is open, as a start's are.
+        let target_shell = target_shell.map(|shell| {
+            Arc::new(crate::cli_session_worktree::recorded_by(shell, progress))
+                as Arc<dyn tddy_remote_shell::RemoteShell>
+        });
+        let split = self
+            .resumed_split_wiring(os_user, req, sessions_base, &session_dir, &metadata)
+            .await?;
+        self.settle_a_tmux_agents_unwatched_exit(&kind, os_user, req, &session_dir, &metadata)
+            .await?;
+        // The previous run's recorder may still be writing the token it printed as it exited.
+        metadata.harness_resume_token =
+            settled_resume_token(&self.cli_manager, &req.session_id, &session_dir).await?;
         let session_agent = self
             .agent_to_launch(kind.clone(), &target_shell, metadata.tmux_session.is_some())
             .await?;
@@ -103,7 +132,7 @@ impl crate::launch_ports::LaunchSessions {
             &req.session_token,
         );
         // A split agent runs in its context directory, standing in for the checkout it does not have.
-        let worktree = resumed_worktree(session_dir, &metadata, &split);
+        let worktree = resumed_worktree(&session_dir, &metadata, &split);
         // A worktree that is gone leaves nothing to resume: refused before anything is re-wired.
         // A target session's worktree is on its target, not on this host: the launch through the
         // port is what finds it gone there.
@@ -114,7 +143,7 @@ impl crate::launch_ports::LaunchSessions {
             .resumed_session_wiring(
                 &session_agent.agent,
                 &metadata,
-                session_dir,
+                &session_dir,
                 &worktree,
                 os_user,
                 &req.session_token,
@@ -131,7 +160,7 @@ impl crate::launch_ports::LaunchSessions {
             &self.host.session_account_access(&req.session_token),
             ResumedSession {
                 session_id: &req.session_id,
-                session_dir,
+                session_dir: &session_dir,
                 meta: metadata,
                 worktree,
                 // A split agent has no checkout: its commits are made by the tools on the codebase
@@ -152,12 +181,22 @@ impl crate::launch_ports::LaunchSessions {
                 hook_followers: self.remote_hook_followers.clone(),
                 target_shell,
                 tmux_location,
+                progress,
+                // A living tmux session is re-attached, not relaunched: its resume reports no
+                // file-placing or agent steps, because it runs none of them.
+                tmux_relives: matches!(tmux_agent, TmuxAgentState::Running),
+                reattach_only: mode == ResumeMode::ReattachOnly,
             },
         )
         .await?;
+        if matches!(tmux_agent, TmuxAgentState::Running) {
+            // Only a re-attach ends its step: a resume that went on to relaunch the agent left
+            // the re-attach it probed for without one.
+            progress.end_phase(StartStep::Reattach);
+        }
         let mut resumed = resumed.into_inner();
         resumed.restored_tabs = self
-            .restore_roster_on_resume(os_user, req, session_dir, &tab_worktree)
+            .restore_roster_on_resume(os_user, req, &session_dir, &tab_worktree)
             .await;
         Ok(Response::new(resumed))
     }
@@ -274,6 +313,14 @@ struct ResumedSession<'a> {
     target_shell: Option<Arc<dyn tddy_remote_shell::RemoteShell>>,
     /// Where the resumed agent's tmux session lives on its target (`#target-reconnect` 2/3).
     tmux_location: Option<tddy_cli_sessions::tmux_location::SharedTmuxLocation>,
+    /// Where the resume's progress goes: a streaming client's, or nowhere on the unary path.
+    progress: &'a AttachmentProgressSink,
+    /// Whether the agent's tmux session lives, so the launch re-attaches instead of relaunching:
+    /// a re-attach reports no file-placing or agent steps, because it runs none of them.
+    tmux_relives: bool,
+    /// A re-attach-only resume's launch refuses a gone tmux session instead of relaunching, so
+    /// the mode's promise holds even when the tmux dies between this resume's two probes.
+    reattach_only: bool,
 }
 
 /// A session whose worktree is gone has nothing for its agent to continue.
@@ -317,6 +364,9 @@ async fn resume_cli_harness_session(
         hook_followers,
         target_shell,
         tmux_location,
+        progress,
+        tmux_relives,
+        reattach_only,
     } = session;
     let SplitLaunchParts {
         args: split_args,
@@ -366,6 +416,11 @@ async fn resume_cli_harness_session(
     slots.argv_extra.extend(wiring.extra_args);
     slots.argv_extra.extend(carried_effort.args);
     slots.argv_extra.extend(route.args);
+    // The agent's files are placed again only when the agent is relaunched: a re-attached
+    // agent's files are already where its running process reads them (`#live-truth` 2/5).
+    if !tmux_relives {
+        progress.begin_phase(StartStep::SessionFiles);
+    }
     let pointer = super::start_steps::place_slot_files_and_pointer(
         &*fs,
         spec,
@@ -376,6 +431,9 @@ async fn resume_cli_harness_session(
         &mut slots,
     )
     .await?;
+    if !tmux_relives {
+        progress.end_phase(StartStep::SessionFiles);
+    }
     let on_exit = removing_session_pointer_on_exit(
         std::sync::Arc::clone(&fs),
         on_exit,
@@ -406,33 +464,47 @@ async fn resume_cli_harness_session(
         spec,
         &conversation,
     )?;
-    let launched = launch(
-        &*fs,
-        cli_manager,
-        HarnessSession::new(session_id, &worktree_path, session_dir, os_user),
-        HarnessSpecLaunch {
-            agent,
-            params: &params,
-            slots: &slots,
-            kind: kind.name,
-            model: "",
-            env,
-            on_exit,
-            remote: target_shell.clone().map(|shell| HarnessRemote {
-                shell,
-                pointer: session_pointer.clone(),
-                startup_window,
-                start_timeout,
-                hook_token: meta.hook_token.clone(),
-                hook_delivery: hook_delivery.clone(),
-                hook_followers: hook_followers.clone(),
-                tmux_location: tmux_location.clone(),
-            }),
-            followers: HarnessFollowers::new(hook_delivery.clone(), hook_followers.clone()),
-        },
-        HarnessRun::resume(meta.tmux_session.is_some()),
+    // The agent is started again only when the resume relaunches it: a re-attached agent is
+    // already running (`#live-truth` 2/5). A relaunch can be quiet longer than a relay allows,
+    // so it speaks up on a timer while it runs.
+    if !tmux_relives {
+        progress.begin_phase(StartStep::Agent);
+    }
+    let launched = with_activity_keepalive(
+        progress,
+        START_KEEPALIVE_INTERVAL,
+        STARTING_ACTIVITY,
+        launch(
+            &*fs,
+            cli_manager,
+            HarnessSession::new(session_id, &worktree_path, session_dir, os_user),
+            HarnessSpecLaunch {
+                agent,
+                params: &params,
+                slots: &slots,
+                kind: kind.name,
+                model: "",
+                env,
+                on_exit,
+                remote: target_shell.clone().map(|shell| HarnessRemote {
+                    shell,
+                    pointer: session_pointer.clone(),
+                    startup_window,
+                    start_timeout,
+                    hook_token: meta.hook_token.clone(),
+                    hook_delivery: hook_delivery.clone(),
+                    hook_followers: hook_followers.clone(),
+                    tmux_location: tmux_location.clone(),
+                }),
+                followers: HarnessFollowers::new(hook_delivery.clone(), hook_followers.clone()),
+            },
+            HarnessRun::resume(meta.tmux_session.is_some(), reattach_only),
+        ),
     )
     .await?;
+    if !tmux_relives {
+        progress.end_phase(StartStep::Agent);
+    }
     if let Some(workflow) = wiring.workflow {
         cli_manager
             .attach_managed_workflow(session_id, workflow)
@@ -455,6 +527,100 @@ fn remote_host_of(meta: &SessionMetadata) -> Option<&str> {
             .as_deref()
             .filter(|alias| !alias.is_empty())
     })
+}
+
+/// How a resume reports its progress (`#live-truth` 2/5): the sink its steps are reported to,
+/// and the mode that decides whether it may relaunch the agent at all.
+pub(crate) struct ResumeReporting<'a> {
+    pub(crate) progress: &'a AttachmentProgressSink,
+    pub(crate) mode: ResumeMode,
+}
+
+/// Whether a resume's recorded tmux session still holds a running agent, and why not when it
+/// does not (`#live-truth` 2/5). The re-attach-only refusal and the phase reporting both decide
+/// from this one probe, so a resume reports and refuses from the same fact.
+enum TmuxAgentState {
+    /// The session runs no tmux agent: its resume relaunches without a re-attach step.
+    NoTmuxAgent,
+    /// The tmux session holds a running agent: the resume re-attaches to it.
+    Running,
+    /// The tmux session itself is gone, with where it was asked.
+    Gone(String),
+    /// The tmux session keeps a pane whose agent has exited, with where it was asked.
+    Exited(String),
+    /// The tmux could not be asked, with why.
+    Unreachable(String),
+}
+
+impl TmuxAgentState {
+    /// Whether this session runs a tmux agent at all, so its resume reports a re-attach step.
+    fn is_a_tmux_run(&self) -> bool {
+        !matches!(self, Self::NoTmuxAgent)
+    }
+}
+
+/// [`TmuxAgentState`] of the tmux session `metadata` records, probed where it runs: this host's
+/// tmux for a host session, the session's target's tmux through its recorded target for a target
+/// one. The probe runs through `target_shell` as given — a recorded one reports the probe the
+/// way it reports every other command the resume runs on its target.
+async fn the_recorded_tmux_agent_state(
+    os_user: &str,
+    session_id: &str,
+    metadata: &SessionMetadata,
+    target_shell: &Option<Arc<dyn tddy_remote_shell::RemoteShell>>,
+) -> TmuxAgentState {
+    use tddy_cli_sessions::tmux::PaneState;
+    if metadata.tmux_session.is_none() {
+        return TmuxAgentState::NoTmuxAgent;
+    }
+    match (metadata.target.as_ref(), target_shell) {
+        // A host tmux session's agent pane is probed on this host.
+        (None, _) => {
+            match crate::cli_harness_tmux::recorded_host_tmux_agent_state(os_user, session_id).await
+            {
+                Ok(PaneState::Running) => TmuxAgentState::Running,
+                Ok(PaneState::Exited) => TmuxAgentState::Exited(format!(
+                    "the agent of the tmux session of session {session_id} has exited"
+                )),
+                Ok(PaneState::SessionGone) => TmuxAgentState::Gone(format!(
+                    "the tmux session is gone (tmux session of session {session_id})"
+                )),
+                Err(error) => TmuxAgentState::Unreachable(error.message().to_string()),
+            }
+        }
+        // A target session's tmux is probed on its target.
+        (Some(_), Some(shell)) => {
+            let name = crate::remote_agent_launch::target_tmux_session_name(session_id);
+            match crate::remote_agent_launch::target_tmux_session_lives(shell.as_ref(), &name).await
+            {
+                Ok(true) => TmuxAgentState::Running,
+                Ok(false) => TmuxAgentState::Gone(format!(
+                    "the tmux session is gone (tmux session {name} on the session's target)"
+                )),
+                Err(error) => TmuxAgentState::Unreachable(error.to_string()),
+            }
+        }
+        // A target session whose target could not be resolved: the resume refuses further down,
+        // and the probe has nothing to ask.
+        (Some(_), None) => TmuxAgentState::Unreachable(
+            "the session's target could not be resolved to ask its tmux".to_string(),
+        ),
+    }
+}
+
+/// Why a re-attach-only resume of `session_id` refuses: it re-attaches a living tmux session and
+/// launches no agent, so anything else is named and refused.
+fn the_reattach_only_refusal(state: &TmuxAgentState, session_id: &str) -> Status {
+    let why = match state {
+        TmuxAgentState::Running => return Status::internal("a running tmux agent does not refuse"),
+        TmuxAgentState::NoTmuxAgent => "the session records no tmux session".to_string(),
+        TmuxAgentState::Gone(why)
+        | TmuxAgentState::Exited(why)
+        | TmuxAgentState::Unreachable(why) => why.clone(),
+    };
+    Status::failed_precondition(format!(
+        "a re-attach-only resume of session {session_id} re-attaches a living tmux session and launches no agent: {why}"
+    ))
 }
 
 fn hooks_append_to_the_target_log(

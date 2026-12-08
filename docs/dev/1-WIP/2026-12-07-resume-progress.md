@@ -102,11 +102,11 @@ The first push is:
 
 ## Scope
 
-- [ ] Proto: the two streaming RPCs, their messages, and two new steps.
-- [ ] The resume and ensure-home report phases and remote calls to a sink.
-- [ ] The streaming handlers, including `REATTACH_ONLY`.
-- [ ] `Toast` progress slot.
-- [ ] Resume progress list in the stopped Agent tab's toast.
+- [x] Proto: the two streaming RPCs, their messages, and two new steps.
+- [x] The resume and ensure-home report phases and remote calls to a sink.
+- [x] The streaming handlers, including `REATTACH_ONLY`.
+- [x] `Toast` progress slot.
+- [x] Resume progress list in the stopped Agent tab's toast.
 
 ## Technical Changes
 
@@ -127,12 +127,12 @@ Per the Responsibility section. The handlers live next to the unary ones.
 
 ## Implementation Milestones
 
-- [ ] Proto compiles in Rust and TypeScript.
-- [ ] A streamed resume of a host tmux session emits `REATTACH`, `SESSION_FILES` and `AGENT`.
-- [ ] A streamed resume of a stand-in target emits `remote_call` events.
-- [ ] `REATTACH_ONLY` refuses a gone tmux session, and launches nothing.
-- [ ] A streamed ensure of a stopped main emits `WORKTREE` and the resume phases, then `resumed`.
-- [ ] The toast lists the steps, and keeps the error on failure.
+- [x] Proto compiles in Rust and TypeScript.
+- [x] A streamed resume of a host tmux session emits `REATTACH`, `SESSION_FILES` and `AGENT`.
+- [x] A streamed resume of a stand-in target emits `remote_call` events.
+- [x] `REATTACH_ONLY` refuses a gone tmux session, and launches nothing.
+- [x] A streamed ensure of a stopped main emits `WORKTREE` and the resume phases, then `resumed`.
+- [x] The toast lists the steps, and keeps the error on failure.
 
 ## Testing Plan
 
@@ -179,6 +179,9 @@ Unit tests:
 - **Reuse `StartPhase` and the start events** rather than a parallel resume vocabulary. The web reducer of a start already understands them.
 - **Keep the unary calls.** Orchestrator tools and non-interactive callers use them, and they now run the same code with a discarding sink.
 - **`REATTACH_ONLY` lives here**, not in n5, because it is a daemon mode of the resume.
+- **The resume probes its tmux once, early**, and decides both the re-attach-only refusal and which steps get phases from that one probe; the launch re-probes, and a re-attach-only launch refuses a session that died between the two probes rather than starting afresh.
+- **A streamed ensure is answered by the daemon the request names.** A request routed to a peer is refused with `unimplemented` — relaying it would carry the result but none of the progress it exists to report. The unary ensure still forwards as it always did.
+- **Only the CLI-harness resume reports phases.** A sandboxed session's jail relaunch and a tool session's respawn report nothing on the stream (recorded in the backlog, `docs/dev/todo/`), and their resumes behave exactly as the unary ones do.
 
 ## Refactoring Needed
 
@@ -199,10 +202,10 @@ Unit tests:
 - [x] Run acceptance tests (verify they fail)
 - [x] USER REVIEW — acceptance tests
 - [x] TDD Red — write failing unit/integration tests
-- [ ] TDD Green — implement with quality code
-- [ ] Update documentation with progress
-- [ ] Repeat Red→Green→Update cycle until feature complete
-- [ ] Run the touched packages' tests (`./test -p {package}` per package) — verify 100% pass
+- [x] TDD Green — implement with quality code
+- [x] Update documentation with progress
+- [x] Repeat Red→Green→Update cycle until feature complete
+- [x] Run the touched packages' tests (`./test -p {package}` per package) — verify 100% pass
 - [ ] Validate changes (/validate-changes)
 - [ ] Refactor issues from change validation
 - [ ] USER REVIEW — development complete
