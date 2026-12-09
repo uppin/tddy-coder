@@ -1,7 +1,8 @@
-import type { SessionEntry } from "tddy-client-web/gen/session_pb";
+import { SessionLiveness, type SessionEntry } from "tddy-client-web/gen/session_pb";
+import { livenessOf } from "../utils/sessionLiveness";
 
 /**
- * The four states a session's drawer dot can be in.
+ * The six states a session's drawer dot can be in.
  *
  * A superset of {@link ConnectionStatus} (`utils/connectionStatusForSession.ts`), which this
  * module replaces: the three poll-derived tokens plus `"working"`, which only the notification
@@ -54,9 +55,11 @@ const NOTHING_RECORDED: SessionNotificationState = {
  *
  * The order of the rules is the whole decision, and each step exists for a reason:
  *
- * 1. **Liveness first.** A dead session's dot is grey however recently it worked or asked for
- *    input — answering a question nobody is listening to reaches nothing. This preserves the
- *    reasoning (and the behaviour) of `connectionStatusForSession`, which this supersedes.
+ * 1. **Liveness first.** What the session *is* decides before what it last did: a session held
+ *    while its target cannot be asked is `unreachable`, one that ran before the daemon stopped is
+ *    `was-live`, and a dead session's dot is grey however recently it worked or asked for input —
+ *    answering a question nobody is listening to reaches nothing. This preserves the reasoning
+ *    (and the behaviour) of `connectionStatusForSession`, which this supersedes.
  * 2. **A pending elicitation is not dismissible by looking at it.** It is persisted, still-
  *    unanswered state; clearing it on a glance would make the drawer claim the operator had dealt
  *    with something they had not. It clears when the elicitation is actually answered.
@@ -74,8 +77,14 @@ export function sessionIndicatorFor(
   state: SessionNotificationState | undefined,
   nowMs: number,
 ): SessionIndicator {
-  // TODO(drawer-liveness): implement — "unreachable" and "was-live" from `livenessOf(session)`
-  if (!session.isActive) {
+  const liveness = livenessOf(session);
+  if (liveness === SessionLiveness.UNREACHABLE) {
+    return "unreachable";
+  }
+  if (liveness === SessionLiveness.WAS_LIVE) {
+    return "was-live";
+  }
+  if (liveness === SessionLiveness.STOPPED) {
     return "disconnected";
   }
   if (session.pendingElicitation) {

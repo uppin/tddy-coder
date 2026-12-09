@@ -11,7 +11,7 @@
  */
 
 import React, { useSyncExternalStore } from "react";
-import { Home } from "lucide-react";
+import { Home, Unplug } from "lucide-react";
 import type { SessionEntry } from "tddy-client-web/gen/session_pb";
 import { sessionIndicatorFor, type SessionIndicator } from "./lib/sessionIndicator";
 import { sessionNotificationRegistry } from "./lib/sessionNotificationRegistry";
@@ -22,9 +22,15 @@ import { cn } from "tddy-ui-web";
  *
  * `working` is the same green as `connected` on purpose: it is the *same* claim (the session is
  * alive and healthy), and what distinguishes it is the movement, not the hue. A fourth colour would
- * make "busy" read as a different kind of condition than "idle".
+ * make "busy" read as a different kind of condition than "idle". `was-live` is a ring rather than a
+ * fill for the same reason inverted: the green says "was running", the hollow centre says "not
+ * now" — solid green stays strictly *running now* (operator decision, 2026-12-07).
  *
- * Typed by `SessionIndicator` rather than `string`, so the map is total: a fifth indicator is a
+ * `unreachable` never renders as a filled dot — the broken-connection icon stands in for it,
+ * coloured by {@link SESSION_INDICATOR_TEXT_COLOR} — so its entry here exists only to keep the map
+ * total.
+ *
+ * Typed by `SessionIndicator` rather than `string`, so the map is total: a new indicator is a
  * compile error here instead of a dot that silently falls back to grey.
  */
 export const SESSION_INDICATOR_COLOR: Record<SessionIndicator, string> = {
@@ -32,9 +38,8 @@ export const SESSION_INDICATOR_COLOR: Record<SessionIndicator, string> = {
   working: "bg-green-500",
   disconnected: "bg-gray-400",
   "needs-input": "bg-yellow-500",
-  // TODO(drawer-liveness): implement — a hollow green ring, and the broken-connection icon
-  unreachable: "bg-gray-400",
-  "was-live": "bg-gray-400",
+  unreachable: "bg-transparent",
+  "was-live": "border-2 border-green-500",
 };
 
 /** The same colours for the house icon, which is drawn in text colour rather than filled. */
@@ -43,10 +48,14 @@ export const SESSION_INDICATOR_TEXT_COLOR: Record<SessionIndicator, string> = {
   working: "text-green-500",
   disconnected: "text-gray-400",
   "needs-input": "text-yellow-500",
-  // TODO(drawer-liveness): implement
-  unreachable: "text-gray-400",
-  "was-live": "text-gray-400",
+  unreachable: "text-muted-foreground",
+  "was-live": "text-green-500",
 };
+
+/** What an unreachable row's broken-connection icon says on hover / to a screen reader. */
+const UNREACHABLE_LABEL = "Connection lost — the agent may still run";
+/** What a was-live row's hollow ring says on hover / to a screen reader. */
+const WAS_LIVE_LABEL = "Was running — click to resume";
 
 /** The class carrying the fade-in/fade-out animation; see `sessionIndicatorDotStyles.ts`. */
 export const SESSION_INDICATOR_BLINK_CLASS = "tddy-session-dot--working";
@@ -98,12 +107,39 @@ export function SessionIndicatorDot({
   testId,
 }: SessionIndicatorDotProps) {
   const status = useSessionIndicator(session);
+  const resolvedTestId = testId ?? `sessions-drawer-item-status-${session.sessionId}`;
+  // The two liveness states the dot alone cannot spell: a filled dot cannot say "not running
+  // anymore", so each carries its meaning on hover and to a screen reader, the way the rows'
+  // badges carry theirs (`title`), and the house carries "Project home" (`aria-label`).
+  const label =
+    status === "unreachable" ? UNREACHABLE_LABEL : status === "was-live" ? WAS_LIVE_LABEL : undefined;
+
+  if (status === "unreachable") {
+    return (
+      <span
+        data-testid={resolvedTestId}
+        data-status={status}
+        title={label}
+        className={cn(
+          "flex flex-shrink-0 items-center",
+          SESSION_INDICATOR_TEXT_COLOR[status],
+        )}
+      >
+        <Unplug
+          aria-label={label}
+          className={shape === "home" ? "h-3 w-3" : sizeClassName}
+          strokeWidth={2.5}
+        />
+      </span>
+    );
+  }
 
   if (shape === "home") {
     return (
       <span
-        data-testid={testId ?? `sessions-drawer-item-status-${session.sessionId}`}
+        data-testid={resolvedTestId}
         data-status={status}
+        title={label}
         className={cn(
           "-mx-0.5 flex flex-shrink-0 items-center",
           SESSION_INDICATOR_TEXT_COLOR[status],
@@ -122,8 +158,9 @@ export function SessionIndicatorDot({
 
   return (
     <span
-      data-testid={testId ?? `sessions-drawer-item-status-${session.sessionId}`}
+      data-testid={resolvedTestId}
       data-status={status}
+      title={label}
       className={cn(
         "flex-shrink-0 rounded-full",
         sizeClassName,

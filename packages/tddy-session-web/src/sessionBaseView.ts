@@ -4,7 +4,7 @@
 //
 // PRD: docs/ft/web/inactive-session-activities.md § View selection.
 
-import { connectionStatusForSession } from "./utils/connectionStatusForSession";
+import { connectionStatusForSession, isLiveStatus } from "./utils/connectionStatusForSession";
 import type { SessionEntry } from "tddy-client-web/gen/session_pb";
 
 /** The main pane's base view: a per-workflow screen, the recorded ACP transcript, or the terminal. */
@@ -12,10 +12,10 @@ export type SessionBaseViewMode = "workflow" | "activities" | "terminal";
 
 /** True when the session has no live agent behind it. Liveness comes from
  *  `connectionStatusForSession`, so a *running* session waiting on an elicitation counts as live,
- *  while one that died still carrying the flag is dormant like any other — nobody is waiting on the
- *  operator once the process is gone. */
+ *  while one that is not live — stopped, unreachable, or was running before the daemon stopped —
+ *  is dormant: nobody is waiting on the operator once the process is gone or cannot be asked. */
 function isDormant(session: SessionEntry | null): boolean {
-  return session !== null && connectionStatusForSession(session) === "disconnected";
+  return session !== null && !isLiveStatus(connectionStatusForSession(session));
 }
 
 /**
