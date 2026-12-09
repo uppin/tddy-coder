@@ -790,6 +790,26 @@ pub fn a_host_as_current_user_with_gh_at(
     )
 }
 
+/// [`a_host_as_current_user_with_gh_at`] whose daemon-run git settles its SSH key through `gate`
+/// (`#key-unlock` 5/7).
+pub fn a_host_as_current_user_with_gh_and_key_gate_at(
+    instance_id: &str,
+    peers: &Arc<InProcessPeers>,
+    gh: &Path,
+    gate: Arc<dyn tddy_worktree_service::git_key_gate::GitKeyGate>,
+) -> Host {
+    let gh = gh.to_path_buf();
+    host_built_with(
+        instance_id,
+        peers,
+        config_mapping_test_user_to(&current_os_user()),
+        move |host, _sessions| {
+            host.with_github_cli(tddy_host_service::GithubCli::at(gh))
+                .with_git_key_gate(gate)
+        },
+    )
+}
+
 /// [`a_host_as_current_user_with_gh_at`] that also starts the `claude` coding agent as the
 /// executable at `claude`, as [`a_host_running_claude_as`] does (`#orchestrators` 10/11).
 pub fn a_host_running_claude_as_with_gh_at(

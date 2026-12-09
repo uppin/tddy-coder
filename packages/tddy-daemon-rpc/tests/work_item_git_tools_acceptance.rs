@@ -238,6 +238,17 @@ async fn a_world() -> World {
     a_world_of(a, b, peers, gh_dir, None).await
 }
 
+/// [`a_world`] whose host-a settles its git's SSH key through `gate` (`#key-unlock` 5/7).
+async fn a_world_with_a_key_gate(
+    gate: Arc<dyn tddy_worktree_service::git_key_gate::GitKeyGate>,
+) -> World {
+    let (gh_dir, gh) = a_gh_answering_the_projects_account();
+    let peers = Arc::new(InProcessPeers::default());
+    let a = support::a_host_as_current_user_with_gh_and_key_gate_at(HOST_A, &peers, &gh, gate);
+    let b = a_host_as_current_user_with_gh_at(HOST_B, &peers, &gh);
+    a_world_of(a, b, peers, gh_dir, None).await
+}
+
 /// [`a_world`] whose host-a resumes `claude-cli` sessions with a stub `claude` it really spawns.
 async fn a_world_resuming_claude() -> World {
     let (gh_dir, gh) = a_gh_answering_the_projects_account();
@@ -1398,4 +1409,88 @@ async fn landing_a_wave_range_the_queue_does_not_have_is_refused() {
 
     // Then it is refused naming the missing wave
     landed.assert_refused_saying("wave 3 does not exist");
+}
+
+// -- the queue's fetch settles its SSH key first (`#key-unlock` 5/7) ---------------------------
+
+/// What the key gate was asked, answering every request with a refusal.
+struct ARefusingKeyGate {
+    asked: std::sync::Mutex<
+        Vec<(
+            tddy_ssh_key::SshDestination,
+            tddy_worktree_service::git_key_gate::KeyAsking,
+        )>,
+    >,
+}
+
+const THE_KEY_REFUSAL: &str =
+    "the key /home/ada/.ssh/id_ed25519 has a passphrase and nobody unlocked it: ssh-add /home/ada/.ssh/id_ed25519";
+
+#[async_trait::async_trait]
+impl tddy_worktree_service::git_key_gate::GitKeyGate for ARefusingKeyGate {
+    async fn settle(
+        &self,
+        _os_user: &str,
+        destination: &tddy_ssh_key::SshDestination,
+        asking: tddy_worktree_service::git_key_gate::KeyAsking,
+    ) -> Result<(), String> {
+        self.asked
+            .lock()
+            .unwrap()
+            .push((destination.clone(), asking));
+        Err(THE_KEY_REFUSAL.to_string())
+    }
+}
+
+#[tokio::test]
+async fn the_queue_fetch_asks_the_agents_session_owner() {
+    // Given a stack on host-a whose project remote is reached over SSH (rewritten to the bare
+    // upstream by a local `insteadOf`), and a key nobody has unlocked
+    let gate = Arc::new(ARefusingKeyGate {
+        asked: std::sync::Mutex::new(Vec::new()),
+    });
+    let world = a_world_with_a_key_gate(gate.clone()).await;
+    let a = &world.a;
+    let ssh_remote = "ssh://git@git.example.com/acme/alpha.git";
+    let repo = a.project_repo();
+    git(&repo, &["remote", "set-url", PROJECT_REMOTE, ssh_remote]);
+    git(
+        &repo,
+        &[
+            "config",
+            &format!("url.{}.insteadOf", world.remote_of(a).display()),
+            ssh_remote,
+        ],
+    );
+    let queue_id = a.holds_a_stack(
+        &world.main,
+        vec![planned("n1", &[]), planned("n2", &["n1"])],
+    );
+    let n1 = a.a_node_session(&world.main, &queue_id, "n1", None).await;
+    a.a_node_session(&world.main, &queue_id, "n2", Some(&n1.branch))
+        .await;
+
+    // When main's agent moves n2, which fetches the project's remote first
+    let moved = world
+        .main_calls(
+            "work_item_set_parents",
+            json!({ "queue_id": queue_id, "node_id": "n2", "parents": [] }),
+        )
+        .await;
+
+    // Then the gate was asked about the fetch, for the owner of main's session, before git ran,
+    // and its refusal is the tool's answer
+    assert_eq!(
+        gate.asked.lock().unwrap().clone(),
+        vec![(
+            tddy_ssh_key::SshDestination::to("git.example.com"),
+            tddy_worktree_service::git_key_gate::KeyAsking::Caller {
+                operator: tddy_session_lifecycle::test_util::TEST_USER.to_string(),
+                session_id: Some(world.main.clone()),
+                operation: tddy_ssh_key::KeyOperation::Fetch,
+                wait: tddy_ssh_key::PromptWait::MidSession,
+            },
+        )]
+    );
+    moved.assert_refused_saying(THE_KEY_REFUSAL);
 }

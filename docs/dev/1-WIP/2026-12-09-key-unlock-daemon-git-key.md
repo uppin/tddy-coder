@@ -148,12 +148,15 @@ Each operation first calls `GitKeyGate::settle(host, asking)`. Git then runs wit
 | `a_local_remote_is_cloned_without_asking` | same | fast path |
 | `a_fetch_with_nobody_to_ask_fails_naming_the_key_and_raises_no_prompt` | `packages/tddy-daemon-rpc/tests/settling_git_key_gate_acceptance.rs` (real ssh-keygen, ssh-agent) | `Nobody` |
 | `a_caller_is_asked_with_the_operation_and_wait_and_the_key_is_loaded` | same | `Caller`, context, load |
+| `the_queue_fetch_asks_the_agents_session_owner` | `packages/tddy-daemon-rpc/tests/work_item_git_tools_acceptance.rs` | `Caller{owner of main's session, Fetch, MidSession}` before git runs; the refusal is the tool's answer |
 | `with_no_configured_command_git_runs_plain_ssh_in_batch_mode`, `a_configured_command_keeps_its_own_options_and_gains_batch_mode` | `packages/tddy-git/tests/batch_mode_ssh_command.rs` | batch mode |
 
-⚠ **Deferred to green: the work-queue fetch's wiring test** (`the_queue_fetch_asks_the_agents_session_owner`).
-`DaemonQueueWorld` is crate-private and is reached only through the work-item git tools. Green
-writes the test beside `work_item_git_tools_acceptance.rs`'s tool tests, with the recording gate
-installed on the host. The `Nobody` refusal it relies on is covered by the gate test above.
+**Added after pass 2's review:** `the_queue_fetch_asks_the_agents_session_owner`, in
+`packages/tddy-daemon-rpc/tests/work_item_git_tools_acceptance.rs`. It drives `work_item_set_parents`
+on a world whose project remote is an SSH URL that a local `insteadOf` rewrites to the bare
+upstream, with a refusing gate installed on host-a
+(`support::a_host_as_current_user_with_gh_and_key_gate_at`). It is red: today the fetch runs without
+asking the gate.
 
 ## Decisions & trade-offs
 
