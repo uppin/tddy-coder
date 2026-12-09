@@ -44,17 +44,37 @@ The capture is written to `<session dir>/artifacts/freeze-captures/<UTC time>-<t
 ## Responsibility
 
 - **`tddy-process-capture`**:
-  - types: `CaptureRequest { root_pid, root_start, trigger, out_dir_parent, budget }`, `CaptureTrigger::StopGraceExpired` (the enum n4 extends), `CaptureReport { dir, tools: Vec<ToolOutcome>, tree_pids }` and `ToolOutcome { name, file, status: Ok | Failed(String) | TimedOut, duration }`;
-  - `capture_process(request) -> io::Result<CaptureReport>`;
-  - the per-platform tool list;
-  - `summary.json`.
+  - types:
+    - `CaptureRequest { root_pid, trigger, out_dir_parent, budget, tool_timeout }`;
+    - `CaptureTrigger::StopGraceExpired`, the enum n4 extends;
+    - `CaptureReport { dir, root_pid, trigger, tree_pids, tools, duration_ms }`, which is also the `summary.json` content;
+    - `ToolOutcome { name, file, status, duration_ms }`, with `ToolStatus::{Ok, Failed(String), TimedOut, SkippedOverBudget}`;
+    - `CaptureTool { name, file, kind: ToolKind::{Command, ProcFiles} }`.
+  - `async capture_process(request) -> io::Result<CaptureReport>`: the platform's tools.
+  - `async capture_with(request, tree_pids, tools)`: the bounded runner, which tests drive with tools they choose.
+  - `read_summary(dir)`.
+  - The per-platform tool list: `CaptureTool::for_root`, `CaptureTool::for_tree`.
+  - The root's identity (its start time) is checked by the caller, n1's `StopTarget::is_running`, right before it asks for a capture. The crate does not depend on `tddy-cli-sessions`.
+- **`tddy-agent-launch::terminate_capture`**:
+  - `AgentCapturer`, a port, with `OsCapturer` as the daemon's implementation;
+  - `CaptureStep { capturer, into, budget, announce }`;
+  - `CaptureAnnouncer { bus, session_id, os_user, label }`;
+  - `notification_for_capture`;
+  - `FREEZE_CAPTURES_DIR` and `freeze_captures_dir`.
+  - `TerminateAgent` gains `capture: Option<CaptureStep>`. It is `None` for a SIGKILL the caller asked for.
 - **The capture step in `TerminateAgent`** (n1's body):
   - When the grace expires and the root is still the same process, the task captures, then kills.
   - A cancel during the capture abandons it and kills at once, logging "capture abandoned".
   - The task log lines name the directory and each tool's outcome.
 - **`TerminationOutcome::KilledAfterGrace` gains `capture: Option<PathBuf>`**, and `SignalSessionResponse.capture_path = 5`.
 - **`DaemonConfig.session_stop.capture_budget_secs`**, default 10.
-- **`SessionNotificationSource::AgentCaptured` and `CaptureNotice { trigger, path, pid }`**: published AttentionRequired. Today's subscribers decide whether they want it, so the web relay passes it through and Telegram forwards it as its attention rule does.
+- **`SessionNotificationSource::AgentCaptured` and `CaptureNotice { trigger, path, pid }`**, carried in a new field `SessionNotification.captured: Option<CaptureNotice>` (server-side only). It is published AttentionRequired.
+  - Today's subscribers decide whether they want it. The source is mapped in each one:
+    - Telegram forwards it;
+    - no session-watch kind matches it;
+    - the project log stores it as `agent_captured`;
+    - the web relay sends it as `SESSION_NOTIFICATION_SOURCE_AGENT_CAPTURED = 7`.
+  - Every existing `SessionNotification` literal gains `captured: None`: 55 literals in 45 files.
 - **A future-enhancement todo** for viewing captures in the web UI (operator, 2026-12-09).
 
 ## Boundaries
@@ -128,6 +148,49 @@ Per the Responsibility section.
 - [ ] `TerminateAgent` captures, then kills. A cancel mid-capture kills at once.
 - [ ] Notification and `capture_path`.
 
+## Green steps
+
+For the implementer, in order. Work on top of a green n1 (#1189): rebase onto it first.
+
+1. **`SessionStopConfig::capture_budget`**: `Duration::from_secs(self.capture_budget_secs)`.
+2. **`tddy-process-capture`**:
+   - `CaptureTool::for_root`:
+     - macOS: `sample <pid> 3 -file`, or its stdout; `footprint <pid>`; `vmmap --summary <pid>`, into `sample.txt`, `footprint.txt` and `vmmap.txt`;
+     - Linux: one `ProcFiles { pid }` into `proc.txt`;
+     - none elsewhere.
+   - `for_tree`: `ps -o pid,ppid,stat,wchan,rss,etime,command -p <pids,…>` into `ps.txt`.
+   - `capture_with`:
+     - create `<parent>/<%Y%m%dT%H%M%SZ>-<label>` with chrono UTC;
+     - run each tool in order under `min(tool_timeout, budget left)`, with `kill_on_drop` children, where stdout is the file and stderr feeds `Failed`;
+     - for `ProcFiles`, write one `== /proc/<pid>/<file> ==` section per file, holding the content or the read error, then the same for each `task/<tid>` entry;
+     - once the budget is spent, mark the remaining tools `SkippedOverBudget`;
+     - write `summary.json` with `serde_json::to_vec_pretty`.
+   - `capture_process`: `tddy_metrics::process_tree::ProcessTree::walk(&[root])`, with the root first. If the walk fails, record `[root]` alone. Then the two tool lists.
+   - `read_summary`.
+   - Turns green the crate's tests (run `macos_capture` locally and record the run in Validation Results).
+3. **`terminate_capture`**:
+   - `OsCapturer` calls `capture_process`;
+   - `freeze_captures_dir` is `session_dir.join(FREEZE_CAPTURES_DIR)`;
+   - `notification_for_capture` builds: AttentionRequired, source `AgentCaptured`, text `📸 Session {label}: agent {pid} outlived its stop grace; captured to {path}`, and `captured: Some(notice)`.
+4. **The capture step in `TerminateAgent::run`**. When the grace runs out and `target.is_running`, with `capture` set:
+   - log "grace ran out; capturing <pid> (budget <n>s)";
+   - `tokio::select!` over `cancel_token().cancelled()` (log "capture abandoned", SIGKILL now, `KilledOnCancel`) and `timeout(budget, capturer.capture(..))`;
+   - on `Ok(report)`, log the directory and one line per tool (`name: status`), warn-log it, publish `notification_for_capture` through `announce`, and carry `Some(dir)` in `KilledAfterGrace.capture`;
+   - on a timeout or `Err`, log it and use `capture: None`;
+   - then SIGKILL as n1 does.
+   - Turns green `termination_capture.rs`.
+5. **The daemon's stop path** (n1's `terminate_session_dir`):
+   - build the `CaptureStep` from `config.session_stop.capture_budget()`, `freeze_captures_dir(session_dir)` and `Arc::new(OsCapturer)`;
+   - build `announce` from the host's `session_notification_bus`, when one is installed, plus the session's owner and its `resolve_session_label` label;
+   - answer `capture_path` (and the `TerminateSession` tool's `capture_path`);
+   - pass `capture: None` for a caller-requested SIGKILL.
+   - Turns green the three `terminate_session_acceptance.rs` capture tests and `agent_capture_notification.rs`.
+6. **The forwarded-stop deadline** (n1's `stop_answer_deadline`) now also covers the capture: make it `grace + capture_budget + STOP_ANSWER_SLACK`, and update n1's unit test to match.
+7. **Gates**:
+   - `./dev cargo clippy -p tddy-process-capture -p tddy-daemon-kernel -p tddy-agent-launch -p tddy-session-activity -p tddy-telegram-control -p tddy-session-lifecycle -p tddy-daemon-rpc --all-targets -- -D warnings`;
+   - `cargo fmt`;
+   - scoped `./test`.
+
 ## Testing Plan
 
 - **Crate unit/integration tests** (`packages/tddy-process-capture/tests/`):
@@ -143,9 +206,12 @@ Per the Responsibility section.
 |---|---|
 | `an_agent_still_alive_after_its_grace_is_captured_before_it_is_killed` | `packages/tddy-daemon-rpc/tests/terminate_session_acceptance.rs` |
 | `the_stop_answers_the_capture_directory_and_the_task_log_names_it` | same |
-| `cancelling_a_termination_task_during_its_capture_kills_the_agent_at_once` | same |
 | `an_agent_that_exits_on_sigterm_is_never_captured` | same |
+| `cancelling_a_termination_task_during_its_capture_kills_the_agent_at_once` | `packages/tddy-agent-launch/tests/termination_capture.rs` |
+| `a_capture_that_outlasts_its_budget_is_abandoned_and_the_agent_killed_anyway` | same |
 | `a_captured_agent_raises_an_attention_notification_naming_the_capture` | `packages/tddy-session-lifecycle/tests/agent_capture_notification.rs` |
+
+The two `termination_capture.rs` tests run n1's task directly over a real stub agent, with an `AgentCapturer` the test controls: a capture that never ends. A real capture on Linux reads `/proc` in milliseconds, so through the daemon a cancel could not reliably land mid-capture.
 
 Unit/integration tests:
 
@@ -154,9 +220,12 @@ Unit/integration tests:
 | a linux capture records the root's status, stat, wchan and stack, and each thread's | `packages/tddy-process-capture/tests/linux_capture.rs` |
 | a macos capture records sample, footprint and vmmap of the root | `packages/tddy-process-capture/tests/macos_capture.rs` |
 | every process of the tree has a ps line | `packages/tddy-process-capture/tests/tree_capture.rs` |
+| a capture is written to a directory named for its time and trigger | same |
 | a tool that never exits is cut at its timeout and the capture still finishes within budget | `packages/tddy-process-capture/tests/capture_budget.rs` |
 | a tool that fails is recorded in the summary with its error | same |
 | `capture_budget_secs` defaults to 10 | `packages/tddy-daemon-kernel/src/config/session_stop.rs` |
+| a capture raises an attention notification naming its directory | `packages/tddy-agent-launch/src/terminate_capture.rs` |
+| a session's captures live under its artifacts | same |
 
 ## Technical Debt & Production Readiness
 
@@ -165,7 +234,8 @@ Unit/integration tests:
 These are the operator's decisions, made on 2026-12-09:
 
 - **The capture is root deep, tree shallow, and bounded.**
-- **The capture goes to the session directory**, with a log line and a notification. Viewing it on the web is a todo.
+- **The capture goes to the session directory**, with a log line and a notification. Viewing it on the web is a todo: `docs/dev/todo/2026-12-09-freeze-captures-are-not-viewable-on-the-web.md`.
+- **The notification carries a structured `CaptureNotice`** in a new `SessionNotification.captured` field. This is the operator's choice in pass 2, on 2026-12-09, over putting the path in `text` only. It costs `captured: None` in every existing literal.
 
 Planner choices, approved by the operator with the pass-1 drafts on 2026-12-09:
 
@@ -182,16 +252,29 @@ Planner choices, approved by the operator with the pass-1 drafts on 2026-12-09:
 
 ## Validation Results
 
+**Red state, 2026-12-09.** These runs are scoped and on macOS. Every new test fails on `todo!()`, or on the answer or capture that is not there yet. Every existing test in the touched targets passes: the whole `tddy-session-activity` and `tddy-telegram-control` suites, which the 55 `captured: None` literals reach, and the 4 existing `terminate_session_acceptance` tests. n1's 5 tests in that file are still red, as they were on #1189.
+
+| Target | New, failing |
+|---|---|
+| `tddy-process-capture` (`capture_budget`, `tree_capture`, `macos_capture`) | 5. `linux_capture` compiles out on macOS; CI's Linux run reaches it |
+| `tddy-daemon-kernel --lib config::session_stop` | 1 (`capture_budget`) |
+| `tddy-agent-launch --lib terminate_capture` | 2 |
+| `tddy-agent-launch --test termination_capture` | 2 |
+| `tddy-daemon-rpc --test terminate_session_acceptance` | 3 capture tests |
+| `tddy-session-lifecycle --test agent_capture_notification` | 1 |
+
+Scoped clippy (`--all-targets -- -D warnings`) over the 8 touched crates is clean. As on #1189, the only warning is master's unused import in `tddy-session-activity/src/session_deletion.rs:10`, which the run allowed. `cargo fmt --check` is clean. `tddy-desktop`'s tests compile (`cargo check --tests -p tddy-desktop`).
+
 ## TODO
 
 - [x] Record initial discovery (`2026-12-09-hard-stop-freeze-capture-initial-discovery.md`)
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` for items this change touches (Step 2b)
 - [x] Create/update PRD documentation
 - [x] Create changeset (this document)
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
-- [ ] USER REVIEW — acceptance tests
-- [ ] TDD Red — write failing unit/integration tests
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
+- [x] USER REVIEW — acceptance tests (approved by the operator, 2026-12-09)
+- [x] TDD Red — write failing unit/integration tests
 - [ ] TDD Green — implement with quality code
 - [ ] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete

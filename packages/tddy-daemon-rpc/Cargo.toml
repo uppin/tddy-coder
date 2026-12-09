@@ -88,6 +88,8 @@ tonic = { version = "0.12", default-features = false, features = ["transport"] }
 uuid = { version = "1", features = ["v4"] }
 
 [dev-dependencies]
+# `#hard-stop` 2/5: the acceptance tests read the capture's summary.json.
+tddy-process-capture = { path = "../tddy-process-capture" }
 tddy-workspace-bins = { path = "../tddy-workspace-bins" }
 # `#fs-port`: the direct-disk-io guard and `MemFs` for this crate's tests.
 tddy-fs = { path = "../tddy-fs", features = ["testing"] }

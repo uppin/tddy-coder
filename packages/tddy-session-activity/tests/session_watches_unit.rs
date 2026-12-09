@@ -147,6 +147,7 @@ fn a_notification_of(session_id: &str, text: &str) -> SessionNotification {
         at_unix_ms: NOW,
         message: None,
         activity: None,
+        captured: None,
         passphrase: None,
     }
 }

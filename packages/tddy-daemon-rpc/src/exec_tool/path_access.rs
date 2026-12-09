@@ -111,6 +111,7 @@ impl DaemonPathAccess {
             message: None,
             activity: None,
             at_unix_ms: pending.requested_at_unix_ms,
+            captured: None,
             passphrase: None,
         })
         .await;

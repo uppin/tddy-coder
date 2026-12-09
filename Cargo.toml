@@ -104,6 +104,7 @@ members = [
     "packages/tddy-ios-emulator",
     "packages/tddy-lsp-executor",
     "packages/tddy-pty",
+    "packages/tddy-process-capture",
     "packages/tddy-terminal-rpc",
     "packages/tddy-remote-shell",
     "packages/tddy-ssh-key",

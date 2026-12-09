@@ -99,6 +99,7 @@ pub mod target_shells;
 pub mod target_ssh_key;
 mod target_start_agent;
 pub mod target_trust;
+pub mod terminate_capture;
 pub mod terminate_task;
 mod tmux_agent_end;
 pub mod tmux_main_roster;

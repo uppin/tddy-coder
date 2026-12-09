@@ -338,6 +338,7 @@ async fn a_host_that_cannot_follow_is_recorded_rather_than_failing_the_watch() {
             message: None,
             activity: None,
             at_unix_ms: 1_790_000_000_000,
+            captured: None,
             passphrase: None,
         })
         .await;

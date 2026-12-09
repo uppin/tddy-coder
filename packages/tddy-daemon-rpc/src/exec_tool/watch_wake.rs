@@ -568,6 +568,7 @@ mod tests {
             at_unix_ms: 1_790_000_000_000,
             message: None,
             activity: None,
+            captured: None,
             passphrase: None,
         };
         for _ in 0..WAKE_CUE_CAPACITY {
@@ -601,6 +602,7 @@ mod tests {
             at_unix_ms: 1_790_000_000_000,
             message: None,
             activity: None,
+            captured: None,
             passphrase: None,
         };
 
@@ -627,6 +629,7 @@ mod tests {
             at_unix_ms: 1_790_000_000_000,
             message: None,
             activity: None,
+            captured: None,
             passphrase: None,
         };
 

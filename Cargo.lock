@@ -12565,6 +12565,7 @@ dependencies = [
  "tddy-host-service",
  "tddy-limits",
  "tddy-metrics",
+ "tddy-process-capture",
  "tddy-projects",
  "tddy-pty",
  "tddy-remote-shell",
@@ -13357,6 +13358,7 @@ dependencies = [
  "tddy-lsp",
  "tddy-metrics-store",
  "tddy-model-registry",
+ "tddy-process-capture",
  "tddy-projects",
  "tddy-room-testkit",
  "tddy-rpc",
@@ -14081,6 +14083,18 @@ dependencies = [
  "tempfile",
  "tokio",
  "uuid",
+]
+
+[[package]]
+name = "tddy-process-capture"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "serde",
+ "serde_json",
+ "tddy-metrics",
+ "tempfile",
+ "tokio",
 ]
 
 [[package]]

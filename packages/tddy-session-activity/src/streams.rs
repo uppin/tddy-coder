@@ -69,6 +69,9 @@ pub fn session_notification_event(notification: SessionNotification) -> SessionN
             SessionNotificationSource::PendingPassphrase => {
                 ProtoSessionNotificationSource::PendingPassphrase
             }
+            SessionNotificationSource::AgentCaptured => {
+                ProtoSessionNotificationSource::AgentCaptured
+            }
             // A message has no wire form: the relay never sends one (`#activity-wake` 5/5).
             SessionNotificationSource::Message => ProtoSessionNotificationSource::Unspecified,
             // Nor has a trunk commit: it is the orchestrator's own activity (`#orchestra` 5/9).

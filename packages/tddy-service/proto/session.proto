@@ -676,6 +676,9 @@ message SignalSessionResponse {
   string task_id = 3;
   // How the agent ended. The answer comes only once it is gone.
   StopOutcome outcome = 4;
+  // The capture taken of an agent still running when its grace ran out (`#hard-stop` 2/5): its
+  // directory, holding one file per tool and a summary.json. Empty when none was taken.
+  string capture_path = 5;
 }
 
 // How a stopped session's agent ended (`#hard-stop` 1/5).

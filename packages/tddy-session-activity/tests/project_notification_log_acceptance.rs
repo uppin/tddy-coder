@@ -102,6 +102,7 @@ fn an_attention_notification(os_user: &str, session_id: &str, text: &str) -> Ses
         activity_status: None,
         message: None,
         activity: None,
+        captured: None,
         passphrase: None,
     }
 }

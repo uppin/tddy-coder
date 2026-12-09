@@ -14,6 +14,7 @@
 //! PRD: docs/ft/daemon/1-WIP/PRD-2026-12-09-hard-stop-terminate-task.md
 
 use std::collections::BTreeMap;
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -24,6 +25,7 @@ use tddy_task::{
 };
 
 use crate::stop_target::{group_to_kill, ProcessRole, StopTarget};
+use crate::terminate_capture::CaptureStep;
 
 /// The task kind every session stop runs as.
 pub const TERMINATE_TASK_KIND: &str = "terminate_session";
@@ -66,8 +68,12 @@ impl StopCause {
 pub enum TerminationOutcome {
     /// It exited `after` its SIGTERM, within the grace.
     ExitedOnSigterm { after: Duration },
-    /// It was still running when `grace` ran out, and was SIGKILLed.
-    KilledAfterGrace { grace: Duration },
+    /// It was still running when `grace` ran out, and was SIGKILLed — after being captured into
+    /// `capture`, when a capture was taken and finished within its budget (`#hard-stop` 2/5).
+    KilledAfterGrace {
+        grace: Duration,
+        capture: Option<PathBuf>,
+    },
     /// The task was cancelled, which kills at once.
     KilledOnCancel,
     /// Nothing was running when the stop reached it.
@@ -115,13 +121,17 @@ impl TerminationOutcome {
     }
 }
 
-/// The `terminate_session` task's body: SIGTERM, the grace, SIGKILL.
+/// The `terminate_session` task's body: SIGTERM, the grace, a capture of an agent still running
+/// (`#hard-stop` 2/5), SIGKILL.
 pub struct TerminateAgent {
     pub target: StopTarget,
     pub grace: Duration,
     pub cli: Arc<tddy_cli_sessions::cli_session_manager::CliSessionManager>,
     /// The session being stopped, for the task's line log.
     pub session_id: String,
+    /// How an agent still running when the grace runs out is captured before the kill; `None`
+    /// kills it uncaptured (a SIGKILL the caller asked for, which has no grace).
+    pub capture: Option<CaptureStep>,
 }
 
 #[async_trait]
@@ -326,6 +336,7 @@ async fn kill_tmux_session_blocking(os_user: &str, name: &str) {
             target: "tddy_daemon::terminate_session",
             "the kill of tmux session {session:?} of {user} did not finish: {error}"
         ),
+
     }
 }
 
@@ -399,6 +410,7 @@ mod tests {
             .to_proto(),
             TerminationOutcome::KilledAfterGrace {
                 grace: Duration::from_secs(30),
+                capture: None,
             }
             .to_proto(),
             TerminationOutcome::KilledOnCancel.to_proto(),

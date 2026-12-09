@@ -47,6 +47,7 @@ fn the_recovery(at_unix_ms: u64) -> SessionNotification {
         message: None,
         activity: None,
         at_unix_ms,
+        captured: None,
         passphrase: None,
     }
 }

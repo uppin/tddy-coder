@@ -30,6 +30,7 @@ fn an_agent_notification(title: &str, body: &str, sound: bool, label: &str) -> S
         activity_status: None,
         message: None,
         activity: None,
+        captured: None,
         passphrase: None,
     }
 }

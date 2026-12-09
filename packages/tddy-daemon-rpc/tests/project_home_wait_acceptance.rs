@@ -83,6 +83,7 @@ impl World {
             activity_status: None,
             message: None,
             activity: None,
+            captured: None,
             passphrase: None,
         }
     }

@@ -80,6 +80,7 @@ pub fn codebase_connection_activity(
         message: None,
         activity: None,
         at_unix_ms,
+        captured: None,
         passphrase: None,
     }
 }
@@ -112,6 +113,7 @@ pub fn unreachable_host_activity(
         message: None,
         activity: None,
         at_unix_ms,
+        captured: None,
         passphrase: None,
     }
 }

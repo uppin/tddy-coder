@@ -82,6 +82,10 @@ pub enum SessionNotificationSource {
     /// `ReportSessionStatus` — the session's agent started a turn: it was idle and now reports
     /// `Running` or `ExecutingTool` (`#automations` 1/4). Not for the operator.
     BecameActive,
+    /// A termination task — or, with `#hard-stop` 4/5, the freeze watchdog — captured a session's
+    /// agent (`#hard-stop` 2/5). Carries a [`CaptureNotice`]: where the capture is and why it was
+    /// taken. AttentionRequired: the operator should know a capture exists.
+    AgentCaptured,
 }
 
 impl SessionNotificationSource {
@@ -208,6 +212,18 @@ pub struct PassphraseNotice {
     pub resolved: bool,
 }
 
+/// A capture of a session's agent: the structured content of a
+/// [`SessionNotificationSource::AgentCaptured`] notification (`#hard-stop` 2/5).
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct CaptureNotice {
+    /// Why it was taken: `stop-grace-expired` (`tddy_process_capture::CaptureTrigger::label`).
+    pub trigger: String,
+    /// The capture directory, holding one file per tool and a `summary.json`.
+    pub path: std::path::PathBuf,
+    /// The agent root that was captured.
+    pub pid: u32,
+}
+
 /// What one session sent another: the structured content of a
 /// [`SessionNotificationSource::Message`] notification, whose `session_id` is the sender
 /// (`#activity-wake` 5/5).
@@ -258,6 +274,9 @@ pub struct SessionNotification {
     /// How the agent ended, for a [`SessionNotificationSource::SessionEnded`] notification;
     /// `None` for every other source.
     pub ended: Option<SessionEndNotice>,
+    /// The capture, for a [`SessionNotificationSource::AgentCaptured`] notification; `None` for
+    /// every other source (`#hard-stop` 2/5). Server-side only.
+    pub captured: Option<CaptureNotice>,
     /// The hook-reported status an [`SessionNotificationSource::ActivityStatus`] notification was
     /// raised for (`Done`, `WaitingForInput`, …), so a session watch can tell a finished turn from
     /// a wait for input (`#activity-wake` 2/3); `None` for every other source. Server-side only.

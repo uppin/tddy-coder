@@ -21,8 +21,16 @@ pub const DEFAULT_STOP_GRACE_SECS: u64 = 30;
 /// the answer's own trip.
 pub const STOP_ANSWER_SLACK: Duration = Duration::from_secs(10);
 
+/// The capture budget when the YAML sets none (`#hard-stop` 2/5): what an agent still running at
+/// the end of its grace is given to be captured in, before it is SIGKILLed.
+pub const DEFAULT_CAPTURE_BUDGET_SECS: u64 = 10;
+
 fn default_grace_secs() -> u64 {
     DEFAULT_STOP_GRACE_SECS
+}
+
+fn default_capture_budget_secs() -> u64 {
+    DEFAULT_CAPTURE_BUDGET_SECS
 }
 
 /// `session_stop:` in the daemon YAML.
@@ -32,12 +40,17 @@ pub struct SessionStopConfig {
     /// Seconds a stopped agent is given to exit after SIGTERM before it is SIGKILLed.
     #[serde(default = "default_grace_secs")]
     pub grace_secs: u64,
+    /// Seconds an agent still running when its grace runs out is given to be captured in, before
+    /// it is SIGKILLed (`#hard-stop` 2/5). A stop's worst case is the grace plus this.
+    #[serde(default = "default_capture_budget_secs")]
+    pub capture_budget_secs: u64,
 }
 
 impl Default for SessionStopConfig {
     fn default() -> Self {
         Self {
             grace_secs: default_grace_secs(),
+            capture_budget_secs: default_capture_budget_secs(),
         }
     }
 }
@@ -47,6 +60,13 @@ impl SessionStopConfig {
     #[must_use]
     pub fn grace(&self) -> Duration {
         Duration::from_secs(self.grace_secs)
+    }
+
+    /// How long an agent still running when its grace runs out is given to be captured in.
+    #[must_use]
+    pub fn capture_budget(&self) -> Duration {
+        // TODO(freeze-capture): implement — `capture_budget_secs` as a Duration.
+        todo!("capture_budget")
     }
 
     /// How long a caller waits for a stop's answer: the grace, then [`STOP_ANSWER_SLACK`]. A
@@ -84,13 +104,28 @@ mod tests {
     #[test]
     fn a_stops_answer_is_waited_for_the_grace_plus_the_slack() {
         // Given a 30 s grace
-        let stop = SessionStopConfig { grace_secs: 30 };
+        let stop = SessionStopConfig {
+            grace_secs: 30,
+            ..SessionStopConfig::default()
+        };
 
         // Then a caller waits for the grace and the slack — never only the grace, which an agent
         // killed at its end would always outlast
         assert_eq!(
             stop.stop_answer_deadline(),
             Duration::from_secs(30) + STOP_ANSWER_SLACK
+        );
+    }
+
+    #[test]
+    fn a_daemon_config_without_session_stop_gives_a_capture_ten_seconds() {
+        // Given a daemon YAML that says nothing about stopping sessions
+        let config: crate::config::DaemonConfig = serde_yaml::from_str("{}\n").expect("yaml");
+
+        // Then a capture before the kill is given ten seconds
+        assert_eq!(
+            config.session_stop.capture_budget(),
+            Duration::from_secs(10)
         );
     }
 }

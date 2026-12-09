@@ -61,6 +61,7 @@ mod agent_end_notifications {
             activity_status: None,
             message: None,
             activity: None,
+            captured: None,
             passphrase: None,
         }
     }
@@ -177,6 +178,7 @@ mod agent_end_notifications {
                     activity_status: None,
                     message: None,
                     activity: None,
+                    captured: None,
                     passphrase: None,
                 }
             );
