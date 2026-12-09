@@ -52,6 +52,7 @@ fn method_for(request: &serde_json::Value) -> Result<&'static str, String> {
         "conversation-start-status" => "ConversationStartStatus",
         "conversation-start-cancel" => "ConversationStartCancel",
         "github-token" => "GithubToken",
+        "ssh-key" => "SshKey",
         other => return Err(format!("unknown toolcall request type: {other}")),
     })
 }

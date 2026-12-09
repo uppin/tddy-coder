@@ -43,7 +43,45 @@ pub trait SshKeyHandler: Send + Sync {
 ///
 /// With no socket there is no host to ask: [`SshKeyResponse::Refused`], saying so.
 pub async fn request_ssh_key(socket: Option<&Path>, request: &SshKeyRequest) -> SshKeyResponse {
-    // TODO(agent-git-key): implement — the `ssh-key` verb over `dispatch_toolcall`.
-    let _ = (socket, request);
-    todo!("agent-git-key: request_ssh_key")
+    use super::dispatch_toolcall;
+
+    let Some(socket) = socket else {
+        return SshKeyResponse::Refused {
+            reason: "TDDY_SOCKET is not set, so there is no session host to ask to unlock the \
+                     SSH key; the agent's git over SSH only works in a managed session"
+                .to_string(),
+        };
+    };
+    let body = serde_json::json!({
+        "type": "ssh-key",
+        "host": request.host,
+        "options": request.options,
+    });
+    match dispatch_toolcall(socket, body).await {
+        Ok(response) => {
+            if response.get("outcome").is_some() {
+                return match serde_json::from_value(response) {
+                    Ok(answer) => answer,
+                    Err(e) => SshKeyResponse::Refused {
+                        reason: format!("the session host sent an unrecognised answer to ssh-key: {e}"),
+                    },
+                };
+            }
+            match response["status"].as_str() {
+                Some("error") => SshKeyResponse::Refused {
+                    reason: response["message"]
+                        .as_str()
+                        .filter(|message| !message.is_empty())
+                        .unwrap_or("the session host refused to unlock the SSH key")
+                        .to_string(),
+                },
+                _ => SshKeyResponse::Refused {
+                    reason: "the session host sent an unrecognised answer to ssh-key".to_string(),
+                },
+            }
+        }
+        Err(e) => SshKeyResponse::Refused {
+            reason: format!("could not ask the session host to unlock the SSH key: {e}"),
+        },
+    }
 }
