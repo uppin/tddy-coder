@@ -12,6 +12,7 @@
 | Run | Production lines | Note |
 |---|---|---|
 | 2026-12-06 | 608 | first detection — the file was created at this size by #1127 (`#host-roster` 8/10) |
+| 2026-12-09 | 608 → 609 | #1188 (`#key-unlock` 2/7): one more full-field literal for the new `PendingPassphrase` notification source. Not split: the same rollout pattern reaches this file in the stack's later nodes, so a split now would conflict with each of them — deferred to a follow-up after the stack lands |
 
 ## What the tool found
 

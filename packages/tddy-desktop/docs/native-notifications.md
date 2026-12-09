@@ -9,7 +9,7 @@ Everything the operating system does sits behind two ports, so tests run against
 
 | Item | Role |
 |---|---|
-| `desktop_notice_for(notification, context)` | Pure. `AttentionRequired` and owned by `DesktopContext.os_user`, or `None`. Builds title, subtitle (label), body (`tddy_daemon_kernel::notification_markdown::to_plain_text(md, BODY_LIMIT = 300)` for an agent, the fixed `text` otherwise), sound (agent asked, or source `PendingQuestion`) and route |
+| `desktop_notice_for(notification, context)` | Pure. `AttentionRequired` and owned by `DesktopContext.os_user`, or `None`. Builds title, subtitle (label), body (`tddy_daemon_kernel::notification_markdown::to_plain_text(md, BODY_LIMIT = 300)` for an agent, the fixed `text` otherwise), sound (agent asked, or source `PendingQuestion` or `PendingPassphrase`) and route |
 | `SessionRoute` | `fragment()` → `/sessions/<id>?host=<instance>`, built with `url` so ids are encoded the way the dashboard reads them back; `url_within(dashboard)` swaps a page's path, query and hash for it |
 | `DesktopNotice::body_with_label` | Label as the first line, then the body (the plugin has no desktop subtitle) |
 | `NativeNotifier` port | `show(&DesktopNotice)`; `TauriNotifier` over `tauri-plugin-notification` 2.5+ (2.8.0 locked, on Tauri 2.12.5), `sound("default")` only when asked, and the route attached as the `extra` payload (`SessionRoute::tap_extra`) |
@@ -56,7 +56,7 @@ A poisoned map is recovered: losing a repeat check costs at most one repeated no
 ## Tests
 
 - `src-tauri/tests/native_notifications_acceptance.rs` — 8 end-to-end cases over a recording notifier, 3 of them a tap mapped back to its route and opened.
-- `src-tauri/tests/native_notifications_unit.rs` — 25 rule edges, including the `request_id` rule and the tap payload.
+- `src-tauri/tests/native_notifications_unit.rs` — 27 rule edges, including the `request_id` rule, the tap payload, and a pending key passphrase sounding and routing to its session.
 - `tddy-daemon/tests/runtime_notification_subscriber_acceptance.rs` — a registered subscriber
   receives the runtime's notifications.
 - `tauri_host.rs` has no test: it needs a running Tauri application and is checked by hand (on macOS: a click brings the window forward on that session).

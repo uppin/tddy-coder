@@ -32,13 +32,20 @@ identity is handed to the agent directly. No subprocess, no TTY, no `SSH_ASKPASS
 2. They **pick a key** from the ones that host reports for their own OS user — each shown by type and
    fingerprint, not by path alone — or type an absolute path for a key no listing can see.
 3. The host raises a question, and a dialog appears naming **the host**, **the key** and the host's
-   **public-key fingerprint**.
+   **public-key fingerprint**. When the question belongs to a session it also names **the session**
+   and **what the key is needed for** (clone, push, …), and **when the host stops waiting**.
 4. They type the passphrase. It is encrypted in the browser before it leaves.
 5. The row reports what happened: the key was added and is now held by that agent, or one of the
    failures below — each phrased as the different next action it calls for.
 
 Cancelling ends the add there and then and frees the row; the host's question simply expires
 unanswered.
+
+A question raised **for a session** — the start clone's first — names that session and the
+operation on the question itself, and the same dialog opens from that session's inbox item (the
+drawer row and the session view), bound to that one prompt id: the operator answers from wherever
+they are, and the answer still reaches the host that raised the question
+([Session notifications](../daemon/session-notifications.md)).
 
 ## The answer is encrypted end to end
 
