@@ -256,6 +256,8 @@ mod svc_shut_down_children;
 
 pub mod svc_shutdown_terminations;
 
+pub mod svc_freeze_watchdog;
+
 mod svc_reattach_live_tmux_tabs;
 pub use svc_reattach_live_tmux_tabs::{LeftTab, ReattachReport, ReattachedTab};
 

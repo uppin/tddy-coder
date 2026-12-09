@@ -21,6 +21,7 @@ pub mod answer_wait;
 pub mod answers;
 pub mod codebase_connection;
 mod codebase_connection_activity;
+pub mod freeze_watchdog;
 pub mod hook_decision;
 pub mod hook_request;
 pub mod idle_transitions;

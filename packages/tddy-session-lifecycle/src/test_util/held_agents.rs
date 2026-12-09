@@ -26,7 +26,7 @@ impl TestDaemon {
         let child_pid = dir.path().join("child-pid");
         let release = dir.path().join("release");
         let finished = dir.path().join("finished");
-        let prelude = temperament.prelude(&record, &child_pid, &release, &finished);
+        let prelude = temperament.prelude(&record, &child_pid, &release, &finished, &ready);
         // `DiskFs`: a fixture helper, not production code — but the port guard reads this file
         // textually, and the stub script must be a real executable file either way.
         tddy_fs::DiskFs.write(
@@ -172,6 +172,10 @@ pub enum StandInTemperament {
     /// (`#hard-stop` 3/5): an agent saving its work as it is stopped, which an instant SIGKILL
     /// would cut off.
     FinishesItsSigtermHandlerWhenReleased,
+    /// Reports ready, then blocks reading its terminal: it writes nothing, uses no CPU and keeps
+    /// every signal's default action, so any signal ends it (`#hard-stop` 4/5) — a frozen agent as
+    /// the freeze watchdog sees it.
+    SitsSilent,
 }
 
 impl StandInTemperament {
@@ -182,6 +186,7 @@ impl StandInTemperament {
         child_pid: &std::path::Path,
         release: &std::path::Path,
         finished: &std::path::Path,
+        ready: &std::path::Path,
     ) -> String {
         match self {
             Self::HonoursSigterm => format!(
@@ -199,6 +204,10 @@ impl StandInTemperament {
                 r = record.display(),
                 rel = release.display(),
                 fin = finished.display()
+            ),
+            Self::SitsSilent => format!(
+                "touch \"{ready}\"\nexec cat > /dev/null\n",
+                ready = ready.display()
             ),
         }
     }

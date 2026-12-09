@@ -54,6 +54,15 @@ A flagged session is captured once, through n2's capture with trigger `quiet-too
   - the tree's CPU from `ProcessTree::walk` over `session_process_roots`.
 - On a verdict: spawn a `capture_agent` kept task that runs `capture_process` with `CaptureTrigger::QuietTooLong`, and publish n2's `AgentCaptured` notice.
 - The runtime task in `tddy-daemon` that ticks every 60 s while `enabled`.
+- Surface, as published:
+  - `tddy-session-activity::freeze_watchdog::{FreezeWatchdog, Observation { phase: ActivityPhase, last_report_at: Option<String>, pty_end_offset, tree_cpu_seconds, at: Instant }, FreezeVerdict { session_id, quiet_for }}`;
+  - `tddy-daemon-kernel::config::{FreezeWatchdogConfig, DEFAULT_QUIET_MINUTES, FREEZE_WATCHDOG_TICK}`;
+  - `tddy_process_capture::CaptureTrigger::QuietTooLong` (`quiet-too-long`);
+  - `tddy-session-lifecycle::connection_service::svc_freeze_watchdog`:
+    - `CAPTURE_TASK_KIND`;
+    - `DaemonSessionHost::{freeze_observations, tick_freeze_watchdog(&mut FreezeWatchdog, Instant), spawn_quiet_capture}`;
+    - `spawn_freeze_watchdog(host, &config) -> Option<JoinHandle>`.
+  - `StandInTemperament::SitsSilent` (test util): a stub that blocks reading its terminal, so it writes nothing, uses no CPU, and is ended by any signal.
 
 ## Boundaries
 
@@ -126,6 +135,42 @@ Per the Responsibility section.
 - [ ] Verdict → `capture_agent` task + notification.
 - [ ] Runtime tick wired, off when `enabled: false`.
 
+## Green steps
+
+For the implementer, in order, on a green n2 (#1192).
+
+1. **`FreezeWatchdogConfig::quiet`**: `Duration::from_secs(quiet_minutes * 60)`.
+2. **`FreezeWatchdog::observe`**:
+   - The first observation of a session is stored with `quiet_since = at`, and it is not flagged.
+   - Any later change of `phase`, `last_report_at` or `pty_end_offset`, or a `tree_cpu_seconds` increase, resets `quiet_since = at` and `flagged = false`.
+   - When `phase == Active`, not `flagged`, and `at - quiet_since >= quiet`: set `flagged`, and answer the verdict with `quiet_for = at - quiet_since`.
+   - Store the observation as `last`.
+   - `forget` removes the session.
+   - Turns green the seven unit tests.
+3. **`freeze_observations`**:
+   - Take every session in `cli_manager.live_agent_sessions()` that is not a remote-target session (skip them as `session_process_roots` does).
+   - `phase_of(activity_status)` and `updated_at` come from `.session.yaml`.
+   - `pty_end_offset` is the main handle's `capture.lock().end_offset()`.
+   - `tree_cpu_seconds` is `ProcessTree::walk(&roots).cpu_seconds()`, over the roots `session_process_roots` already computes for metrics (#1168); reuse it, and do not re-derive it.
+4. **`spawn_quiet_capture`**:
+   - A `TaskSpec { kind: CAPTURE_TASK_KIND, session_id, retention: Kept, with_log: true }` task.
+   - Its body runs `capture_process(CaptureRequest { root_pid, trigger: QuietTooLong, out_dir_parent: freeze_captures_dir(session_dir), budget: session_stop.capture_budget(), tool_timeout: DEFAULT_TOOL_TIMEOUT })` (n2's), and logs the directory and each tool.
+   - It publishes `notification_for_capture` (n2's) on the host's notification bus with `trigger: "quiet-too-long"`.
+   - It sends no signal, ever.
+5. **`tick_freeze_watchdog`**:
+   - Observe every session.
+   - `forget` each previously watched session that is no longer in the observations.
+   - `spawn_quiet_capture` for each verdict, and answer the tasks.
+   - Turns green `freeze_watchdog.rs`.
+6. **`spawn_freeze_watchdog`**:
+   - `None` when `!config.enabled`.
+   - Otherwise spawn a loop on a `tokio::time::interval(FREEZE_WATCHDOG_TICK)` holding a `FreezeWatchdog::new(config.quiet())`, ticking at `Instant::now()`.
+   - Wire it in `tddy-daemon/src/runtime/tasks.rs` beside the other runtime tasks, and abort it at shutdown before `shut_down_children`.
+7. **Gates**:
+   - `./dev cargo clippy -p tddy-process-capture -p tddy-daemon-kernel -p tddy-session-activity -p tddy-session-lifecycle -p tddy-daemon --all-targets -- -D warnings`;
+   - `cargo fmt`;
+   - scoped `./test`.
+
 ## Testing Plan
 
 - **Unit** (`freeze_watchdog.rs`): pure, with `Instant`s built by the test.
@@ -140,15 +185,21 @@ Per the Responsibility section.
 | `a_session_waiting_for_the_operator_is_never_flagged` | same |
 | `the_watchdog_never_signals_the_agent` | same |
 
+The re-arm on activity is pinned at the unit level (`after_a_verdict_activity_re_arms_the_watchdog`), not through the daemon.
+
 Unit tests:
 
 | Test | File |
 |---|---|
 | quiet for less than the threshold is not flagged | `packages/tddy-session-activity/src/freeze_watchdog.rs` |
 | a hook report, PTY output or CPU growth restarts the quiet period | same |
-| an idle or waiting phase is never flagged | same |
+| an idle or gone session is never flagged | same |
 | after a verdict, activity re-arms the watchdog | same |
+| quiet for the threshold is flagged once | same |
+| a session that turns active starts its quiet period then | same |
+| a forgotten session starts over | same |
 | `freeze_watchdog` defaults to enabled and 50 minutes | `packages/tddy-daemon-kernel/src/config/freeze_watchdog.rs` |
+| the watchdog can be turned off | same |
 
 ## Technical Debt & Production Readiness
 
@@ -165,6 +216,11 @@ Planner choices, approved by the operator with the pass-1 drafts on 2026-12-09:
 - **All three signals must be quiet.** CPU growth alone re-arms it. A thinking model's agent waits on the network at near-zero CPU, but its PTY or hooks move within 50 minutes.
 - **The tick is 60 s**, so a verdict arrives at most a minute after the threshold.
 
+Pass-2 planner choices. The operator asked for n4 and n5 to be finished without stopping (2026-12-09), so these were not put to them:
+
+- **The tick takes the instant as an argument, and the watchdog is a `&mut` the runtime loop owns.** That keeps every test free of clocks and sleeps.
+- **The watchdog's capture publishes n2's `AgentCaptured` notice**, with trigger `quiet-too-long`, rather than a source of its own. A surface tells the two triggers apart by `CaptureNotice.trigger`.
+
 ## Refactoring Needed
 
 ### From /validate-changes
@@ -174,16 +230,28 @@ Planner choices, approved by the operator with the pass-1 drafts on 2026-12-09:
 
 ## Validation Results
 
+**Red state, 2026-12-09.** These runs are scoped and on macOS. Every new test fails on `todo!()`, and the existing tests in the touched targets pass, including `delete_session` (8), which uses the extended `held_agents.rs`.
+
+| Target | New, failing |
+|---|---|
+| `tddy-session-activity --lib freeze_watchdog` | 7 |
+| `tddy-daemon-kernel --lib config::freeze_watchdog` | 1 (`quiet()`). `the_watchdog_can_be_turned_off` passes: the field is surface |
+| `tddy-session-lifecycle --test freeze_watchdog` | 4 |
+
+Scoped clippy (`-p tddy-process-capture -p tddy-daemon-kernel -p tddy-session-activity -p tddy-session-lifecycle --all-targets -- -D warnings`) is clean, except for master's existing unused import in `session_deletion.rs:10`, which the run allowed. `cargo fmt --check` is clean.
+
+**6e review.** The operator asked on 2026-12-09 for n4 and n5 to be finished without stopping. These tests were therefore accepted by the planner, not reviewed by the operator, and the final report lists them.
+
 ## TODO
 
 - [x] Record initial discovery (`2026-12-09-hard-stop-freeze-watchdog-initial-discovery.md`)
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` for items this change touches (Step 2b)
 - [x] Create/update PRD documentation
 - [x] Create changeset (this document)
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
-- [ ] USER REVIEW — acceptance tests
-- [ ] TDD Red — write failing unit/integration tests
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
+- [x] USER REVIEW — acceptance tests (pre-approved: the operator asked for n4–n5 to be finished without stopping, 2026-12-09)
+- [x] TDD Red — write failing unit/integration tests
 - [ ] TDD Green — implement with quality code
 - [ ] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete
