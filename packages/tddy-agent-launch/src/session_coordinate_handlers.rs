@@ -402,6 +402,7 @@ fn session_entry_of_listing(
         repo_path: s.repo_path,
         pid: s.pid.unwrap_or(0),
         is_active: s.is_active,
+        liveness: liveness_on_the_wire(s.liveness) as i32,
         project_id: s.project_id,
         daemon_instance_id: local_daemon_id.to_owned(),
         tool: s.tool,
@@ -495,3 +496,17 @@ fn session_entry_from_listing(
 }
 
 pub use crate::{svc_resume_session, svc_signal_delete_session};
+
+/// `liveness` as `SessionEntry` carries it (`#live-truth` 3/5).
+fn liveness_on_the_wire(
+    liveness: tddy_session_activity::session_reader::SessionLiveness,
+) -> tddy_service::proto::session::SessionLiveness {
+    use tddy_service::proto::session::SessionLiveness as Wire;
+    use tddy_session_activity::session_reader::SessionLiveness;
+    match liveness {
+        SessionLiveness::Live => Wire::Live,
+        SessionLiveness::Unreachable => Wire::Unreachable,
+        SessionLiveness::WasLive => Wire::WasLive,
+        SessionLiveness::Stopped => Wire::Stopped,
+    }
+}

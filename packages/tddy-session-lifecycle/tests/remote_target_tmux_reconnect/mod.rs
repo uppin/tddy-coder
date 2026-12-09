@@ -391,6 +391,26 @@ impl ADaemonWithATarget {
         (host, manager)
     }
 
+    /// How live `session_id` lists on `host` (`#live-truth` 3/5).
+    async fn liveness_on(
+        host: &DaemonSessionHost,
+        session_id: &str,
+    ) -> tddy_service::proto::session::SessionLiveness {
+        use tddy_service::proto::session::SessionService as _;
+        host.list_sessions(Request::direct(ListSessionsRequest {
+            session_token: super::cli_harness_support::VALID_TOKEN.to_string(),
+            include_peers: false,
+        }))
+        .await
+        .expect("the sessions are listed")
+        .into_inner()
+        .sessions
+        .into_iter()
+        .find(|entry| entry.session_id == session_id)
+        .map(|entry| entry.liveness())
+        .unwrap_or_default()
+    }
+
     /// Whether `session_id` lists active on `host`.
     async fn is_listed_active_on(host: &DaemonSessionHost, session_id: &str) -> bool {
         use tddy_service::proto::session::SessionService as _;
@@ -530,7 +550,8 @@ async fn daemon_start_leaves_an_unreachable_target_and_watches_it() {
     let (fresh, _fresh_manager) = daemon.a_fresh_daemon_with(Some(shells));
     let report = fresh.reattach_live_tmux_tabs().await;
 
-    // Then the main is left naming the unreachability, and a watcher holds the session live
+    // Then the main is left naming the unreachability, and a watcher holds the session unreachable —
+    // listed not active (`#live-truth` 3/5: "cannot be asked" is never live)
     let left_reason = report
         .left
         .iter()
@@ -545,8 +566,14 @@ async fn daemon_start_leaves_an_unreachable_target_and_watches_it() {
                 .any(|tab| tab.session_id == session_id),
             left_reason.contains("could not be reached"),
             ADaemonWithATarget::is_listed_active_on(&fresh, &session_id).await,
+            ADaemonWithATarget::liveness_on(&fresh, &session_id).await,
         ),
-        (false, true, true),
+        (
+            false,
+            true,
+            false,
+            tddy_service::proto::session::SessionLiveness::Unreachable
+        ),
         "left: {left_reason:?}"
     );
 
@@ -910,4 +937,45 @@ async fn a_streamed_resume_of_a_target_session_reports_each_remote_call_it_ran()
         "a target resume reports the commands it ran there"
     );
     assert_eq!(result, Some(session_id));
+}
+
+#[tokio::test]
+#[serial_test::serial]
+async fn a_restarted_daemon_lists_a_session_recorded_running_that_nothing_holds_as_was_live() {
+    // Given a target session recorded running whose tmux session on the target is gone, so
+    // nothing re-attaches it
+    let daemon = a_daemon_with_a_reachable_target();
+    let session_id = daemon
+        .start(a_tmux_start_on_the_target())
+        .await
+        .expect("a tmux start on a target succeeds");
+    daemon.the_agent_on_the_target(&session_id).await;
+    daemon.the_main_client_drops(&session_id).await;
+    tddy_core::agent_run_record::record_agent_running_on(
+        &tddy_fs::DiskFs,
+        &daemon.session_dir(&session_id),
+    )
+    .unwrap();
+    let name = tmux_session_of(&session_id);
+    assert!(daemon
+        .target
+        .tmux(&["kill-session", "-t", &name])
+        .status
+        .success());
+
+    // When a fresh daemon starts and lists it
+    let (fresh, _fresh_manager) = daemon.a_fresh_daemon();
+    let _report = fresh.reattach_live_tmux_tabs().await;
+
+    // Then it lists as was-live: not active, reactivated on demand
+    assert_eq!(
+        (
+            ADaemonWithATarget::is_listed_active_on(&fresh, &session_id).await,
+            ADaemonWithATarget::liveness_on(&fresh, &session_id).await,
+        ),
+        (
+            false,
+            tddy_service::proto::session::SessionLiveness::WasLive
+        )
+    );
 }

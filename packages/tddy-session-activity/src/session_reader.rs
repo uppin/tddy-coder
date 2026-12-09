@@ -6,6 +6,20 @@ use tddy_core::output::SESSIONS_SUBDIR;
 use tddy_core::{read_session_metadata, SessionMetadata};
 use tddy_daemon_kernel::live_sessions::LiveSessions;
 
+/// How live a listed session is (`#live-truth` 3/5,
+/// docs/ft/daemon/1-WIP/PRD-2026-12-07-liveness-states.md).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SessionLiveness {
+    /// The daemon holds its agent.
+    Live,
+    /// A detach watcher holds it but cannot ask its location: its agent may run.
+    Unreachable,
+    /// Nothing holds it, and its run is recorded running.
+    WasLive,
+    /// Its run is recorded ended, or it records none.
+    Stopped,
+}
+
 /// Session entry for listing (from .session.yaml).
 #[derive(Debug, Clone)]
 pub struct SessionEntry {
@@ -15,7 +29,9 @@ pub struct SessionEntry {
     pub repo_path: String,
     pub project_id: String,
     pub pid: Option<u32>,
+    /// True exactly when [`Self::liveness`] is [`SessionLiveness::Live`].
     pub is_active: bool,
+    pub liveness: SessionLiveness,
     pub tool: String,
     pub session_type: String,
     pub updated_at: String,
@@ -102,6 +118,7 @@ pub fn list_sessions_in_dir_on(
             Err(_) => continue,
         };
         let is_active = live.contains(&metadata.session_id);
+        let liveness = liveness_of(fs, &session_dir, &metadata.session_id, live);
         let reads_host_paths = tddy_core::reads_host_paths(&metadata);
         result.push(SessionEntry {
             session_id: metadata.session_id,
@@ -111,6 +128,7 @@ pub fn list_sessions_in_dir_on(
             project_id: metadata.project_id,
             pid: metadata.pid,
             is_active,
+            liveness,
             tool: metadata.tool.unwrap_or_default(),
             session_type: metadata.session_type.unwrap_or_default(),
             updated_at: metadata.updated_at,
@@ -130,6 +148,27 @@ pub fn list_sessions_in_dir_on(
     }
 
     Ok(result)
+}
+
+/// How live `session_id` is, from what this daemon holds (`live`) and what its directory records of
+/// its agent's run (`#live-truth` 1/5's `agent-run`).
+pub fn liveness_of(
+    fs: &dyn tddy_fs::Fs,
+    session_dir: &Path,
+    session_id: &str,
+    live: &LiveSessions,
+) -> SessionLiveness {
+    use tddy_core::agent_run_record::{agent_run_on, AgentRun};
+    if live.contains(session_id) {
+        return SessionLiveness::Live;
+    }
+    if live.is_unreachable(session_id) {
+        return SessionLiveness::Unreachable;
+    }
+    match agent_run_on(fs, session_dir) {
+        Some(AgentRun::Running { .. }) => SessionLiveness::WasLive,
+        Some(AgentRun::Ended { .. }) | None => SessionLiveness::Stopped,
+    }
 }
 
 /// This daemon's own answer to `tddy-worktree-service`'s question about sessions.
@@ -155,11 +194,16 @@ impl tddy_worktree_service::branch_owner::SessionListing for DaemonSessionListin
     ) -> anyhow::Result<Vec<tddy_worktree_service::branch_owner::SessionClaim>> {
         Ok(list_sessions_in_dir(sessions_base, &self.live)?
             .into_iter()
-            .map(|s| tddy_worktree_service::branch_owner::SessionClaim {
-                session_id: s.session_id,
-                is_active: s.is_active,
-                status: s.status,
-                updated_at: s.updated_at,
+            .map(|s| {
+                // A session held while its location cannot be asked claims its branch as an
+                // active owner would: its agent may still run there (`#live-truth` 3/5).
+                let possibly_running = self.live.may_be_running(&s.session_id);
+                tddy_worktree_service::branch_owner::SessionClaim {
+                    session_id: s.session_id,
+                    is_active: possibly_running,
+                    status: s.status,
+                    updated_at: s.updated_at,
+                }
             })
             .collect())
     }

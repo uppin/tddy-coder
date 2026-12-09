@@ -314,6 +314,23 @@ message ResumeSessionRequest {
   string session_id = 2;
 }
 
+// How live a listed session is (`#live-truth` 3/5).
+enum SessionLiveness {
+  // A daemon that predates the field sent none: read `is_active`.
+  SESSION_LIVENESS_UNSPECIFIED = 0;
+  // The daemon holds the session's agent: a terminal, a sandbox, a tab jail, a process tab, or a
+  // detach watcher whose last probe found its tmux session alive.
+  SESSION_LIVENESS_LIVE = 1;
+  // A detach watcher holds the session but cannot ask its location (a Coder workspace that is down,
+  // a locked vault): its agent may run, nobody can tell. Never live.
+  SESSION_LIVENESS_UNREACHABLE = 2;
+  // Nothing holds it, but its run is recorded running: it was running when the daemon stopped, or
+  // its client left with no confirmed end. Reactivated on demand.
+  SESSION_LIVENESS_WAS_LIVE = 3;
+  // Everything else: its run is recorded ended, or it records none.
+  SESSION_LIVENESS_STOPPED = 4;
+}
+
 // How a streamed resume may bring a session back (`#live-truth` 2/5).
 enum ResumeMode {
   // Re-attach the agent's tmux session when it lives, relaunch the agent otherwise: ResumeSession's
@@ -564,6 +581,10 @@ message SessionEntry {
   // one, no close removed it (the session directory's `worktree-removed` marker), and — when it is on this
   // host — the path exists. The drawer offers an inactive row's trash bin exactly when it does.
   bool holds_worktree = 45;
+  // How live the session is (`#live-truth` 3/5): LIVE exactly when `is_active`; UNREACHABLE while a
+  // detach watcher holds it but cannot ask its location; WAS_LIVE when its run is recorded running
+  // and nothing holds it; STOPPED otherwise. UNSPECIFIED from a daemon that predates the field.
+  SessionLiveness liveness = 46;
 }
 
 // A machine a session's agent runs on that the serving daemon reaches through a remote shell, with

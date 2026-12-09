@@ -45,7 +45,8 @@ impl SessionLister for OwnSessionLister {
             .live_agent_sessions()
             .await
             .union(self.sandbox_manager.live_sessions().await)
-            .union(self.tab_jails.live_agent_sessions().await);
+            .union(self.tab_jails.live_agent_sessions().await)
+            .with_unreachable(self.cli_manager.unreachable_agent_sessions().await);
         read_and_enrich_own_sessions(
             self.sessions_base.clone(),
             self.local_daemon_id.clone(),

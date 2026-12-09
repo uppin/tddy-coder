@@ -12,7 +12,8 @@ use tddy_service::proto::session::Signal;
 use tddy_session_activity::session_reader::{list_sessions_in_dir, SessionEntry};
 use tddy_session_lifecycle::terminal_session_adapter::DaemonTerminalSessionStore;
 
-/// This host's sessions of `project_id` that hold a live agent.
+/// This host's sessions of `project_id` whose agent may be running: held live, or held while
+/// their location cannot be asked (`#live-truth` 3/5).
 fn running_sessions(
     sessions_base: &Path,
     project_id: &str,
@@ -21,7 +22,7 @@ fn running_sessions(
     Ok(list_sessions_in_dir(sessions_base, live)
         .map_err(|e| Status::internal(format!("list sessions: {e}")))?
         .into_iter()
-        .filter(|s| s.project_id == project_id && s.is_active)
+        .filter(|s| s.project_id == project_id && live.may_be_running(&s.session_id))
         .collect())
 }
 

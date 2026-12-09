@@ -830,8 +830,19 @@ async fn a_tmux_run_agent_whose_client_detached_lists_active_while_the_daemon_wa
         .success());
     daemon.until_the_main_left_the_registry(&session_id).await;
 
-    // When the sessions are listed
-    let active = is_listed_active_on(&daemon.host, &session_id).await;
+    // When the sessions are listed, from the watcher's first probe on — a watcher begins unable
+    // to say whether its agent lives, and its first probe answers alive here
+    let active = eventually_awaiting(
+        "the watching daemon to list the detached agent active",
+        OBSERVE,
+        || async {
+            let active = is_listed_active_on(&daemon.host, &session_id).await;
+            active
+                .then_some(active)
+                .ok_or_else(|| "the detached agent is not listed active yet".to_string())
+        },
+    )
+    .await;
 
     // Then it is active: the daemon still watches its agent's tmux session
     assert!(active, "a watched detached agent is a live agent");

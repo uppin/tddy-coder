@@ -168,6 +168,13 @@ impl CliSessionManager {
         tddy_daemon_kernel::live_sessions::LiveSessions::of(live)
     }
 
+    /// The sessions a detach watcher holds while it cannot ask their tmux session's location
+    /// (`#live-truth` 3/5): not live — [`Self::live_agent_sessions`] leaves them out — but possibly
+    /// running.
+    pub async fn unreachable_agent_sessions(&self) -> Vec<String> {
+        self.detached_watchers.read().await.unreachable_sessions()
+    }
+
     /// Stop a started tool: cancel its task and remove it from the registry.
     /// Returns `true` if the tool existed. The reserved `MAIN_TERMINAL_ID` is not stoppable
     /// here (callers must reject it before calling).

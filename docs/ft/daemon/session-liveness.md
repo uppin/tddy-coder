@@ -10,6 +10,14 @@ what was started and never decides liveness, because nothing clears it when the 
 OS reissues it to an unrelated process. Delete, `SignalSession` and the project-home
 `TerminateSession` act only on processes the daemon holds.
 
+A listing also says **how** live a session is, in its `liveness` field: `LIVE` (held — the only state
+`is_active` is true for), `UNREACHABLE` (a detach watcher holds it but cannot ask its location: its
+agent may run, nobody can tell), `WAS_LIVE` (nothing holds it, but its [run record](#the-agent-run-record)
+says running — it was running when the daemon stopped, or its client left with no confirmed end;
+reactivated on demand) and `STOPPED` (its run is recorded ended, or it records none). A daemon that
+predates the field sends `UNSPECIFIED`, and a consumer that cannot read the field reads `is_active`
+as before.
+
 ## The rule
 
 The daemon asks its own holders which sessions are live — the terminal manager and the sandbox
@@ -39,22 +47,24 @@ processes.
   session's fate, so the client it cancels is never handed to a watcher, whether or not its tmux
   session can be asked, and its watchers are stopped with it.
 - The watcher probes the tmux session wherever it lives, through a location that answers alive,
-  gone, or that it cannot be asked. "Cannot be asked" is never read as gone: the watcher backs off
-  from 10 s to at most 5 min between probes, and holds the session live for at most 15 min of
-  consecutive unreachability. Past that it releases the hold — the session lists inactive, its
-  agent is not announced ended and no state is dropped — and keeps probing at the cap, so a
-  location that answers alive again holds the session live once more. A location that cannot be
-  asked for a terminal reason — its Coder workspace is stopped, its session has expired, or its
+  gone, or that it cannot be asked. "Cannot be asked" is never read as gone and never as live: the
+  watcher holds the session **unreachable** for as long as the unreachability lasts, however long
+  that is, and keeps probing — backing off from 10 s to at most 5 min between probes — so a
+  location that answers alive again holds the session live within one probe. A location that cannot
+  be asked for a terminal reason — its Coder workspace is stopped, its session has expired, or its
   CLI version mismatches (`UnreachableKind::is_terminal`) — is probed at the 5 min cap from the
-  first failure, and the reason is logged once per change of reason.
+  first failure, and the reason is logged once per change of reason. A session held unreachable
+  stays possibly running: branch ownership and the project soft-delete refusal treat it as they
+  would a live one.
 - A sandboxed session's liveness is read off the runner process its entry owns, never off the recorded
   pid. A main jail that dies on its own leaves the registry (see
   [A dead main jail](#a-dead-main-jail)), so the entry never outlives its runner.
 
 ## A daemon restart
 
-A restarted daemon holds nothing at first: every session lists **inactive**, whatever its
-`.session.yaml` says, until it is started, resumed or re-attached.
+A restarted daemon holds nothing at first: every session lists not active — a session whose
+[run record](#the-agent-run-record) says running as **was-live**, every other one as stopped — until
+it is started, resumed or re-attached.
 
 **Startup re-attach.** Once the host is up and has bound the agent-tool sockets, the daemon reads
 every session's [tab roster](#the-tab-roster) and re-attaches each `tmux` node whose tmux session is
@@ -467,6 +477,11 @@ ownership (an *active* owner refuses a start — see [Session branch conflict](s
 project-home ensure, the project-home session tools and git operations, the
 PR-status tools, the remote-git pack resolver (which prefers the session the daemon holds a live
 agent for), and Telegram's list, branch-owner scan and delete.
+
+Two of them read **may be running** rather than live, so a session held while its location cannot be
+asked counts with them: branch ownership (an unreachable holder's branch is not free for a start to
+take) and the project soft-delete refusal (an unreachable session blocks deleting its project, as a
+running one does).
 
 ## Known limitations
 
