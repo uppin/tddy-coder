@@ -115,6 +115,7 @@
             pkgs.bun
             pkgs.nodejs_20
             pkgs.util-linux
+            pkgs.cmake
             pkgs.gnumake
             pkgs.qemu
             pkgs.xorriso
