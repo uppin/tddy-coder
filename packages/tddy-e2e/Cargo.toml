@@ -53,6 +53,9 @@ tddy-testing-commons = { path = "../tddy-testing-commons" }
 # and validator, so a rendered block is proved to be one the supervisor accepts. A leaf for this
 # crate: tddy-supervisor depends on nothing tddy-e2e builds.
 tddy-supervisor = { path = "../tddy-supervisor" }
+# install_supervisor.rs sizes the installed shutdown grace against a session stop's worst case
+# (`#hard-stop` 3/5).
+tddy-daemon-kernel = { path = "../tddy-daemon-kernel" }
 # The VM-backed cgroups production tests. `tddy-vm-testkit` depends on neither the daemon
 # nor the supervisor, so this creates no cycle — which is exactly why these tests live here
 # and not in `packages/tddy-supervisor/tests/`, where the client side would need

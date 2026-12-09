@@ -13555,6 +13555,7 @@ dependencies = [
  "serial_test",
  "strip-ansi-escapes",
  "tddy-core",
+ "tddy-daemon-kernel",
  "tddy-livekit",
  "tddy-livekit-testkit",
  "tddy-rpc",

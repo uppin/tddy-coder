@@ -24,6 +24,9 @@ impl DaemonSessionHost {
     /// leaves nobody listening on — last, so an agent still reporting while its session or jail is
     /// being stopped is still answered.
     pub async fn shut_down_children(&self) {
+        // TODO(shutdown-tasks): first `begin_shutdown_terminations().await.wait_all().await`, so
+        // every agent that dies with the daemon gets its SIGTERM and its grace (`#hard-stop` 3/5);
+        // everything below runs after, unchanged.
         self.cli_manager.kill_all().await;
         let main_jails = self.sandbox_manager.stop_all().await;
         if !main_jails.is_empty() {

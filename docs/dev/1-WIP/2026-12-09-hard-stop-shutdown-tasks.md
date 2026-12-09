@@ -40,8 +40,9 @@ The headless daemon logs its progress and is bounded by its unit's stop timeout.
 ## Responsibility
 
 - `StopCause::Shutdown` (a new variant of n1's enum).
-- `ShutdownTerminations`:
-  - The task handles shutdown issued, with `wait_all()` and `remaining()`.
+- `ShutdownTerminations` (`tddy-session-lifecycle::connection_service::svc_shutdown_terminations`):
+  - The task handles shutdown issued, with `tasks()`, `wait_all()` and `remaining()`.
+  - The selection rule is a pure function, `sessions_to_terminate_at_shutdown(&[ShutdownCandidate])`. A `ShutdownCandidate` is a `session_id` plus a kind: `PtyMain`, `TmuxRunMain`, `ProcessTab` or `SandboxRunner`.
   - It is returned by `DaemonSessionHost::begin_shutdown_terminations()`.
   - `shut_down_children` calls it first and awaits `wait_all()`, logging `shutdown: N termination task(s) still running: <session ids>` every 5 s while it waits.
 - Which held agents are terminated: every main in `CliSessionManager` that is **not** tmux-run, every process tab, and every sandbox runner. Bash tabs are left to `kill_all`, as today.
@@ -119,6 +120,33 @@ Per the Responsibility section.
 - [ ] `quit_deadline` from config, used by `stop_daemon`.
 - [ ] Units and production config.
 
+## Green steps
+
+For the implementer, in order, on a green n1 (#1189). n2 (#1192) need not be green: no assertion here reads a capture.
+
+1. **`sessions_to_terminate_at_shutdown`**: keep the first occurrence of each `session_id` whose kind is not `TmuxRunMain`.
+2. **`ShutdownTerminations::remaining`**: the tasks whose `status()` is not terminal.
+3. **`wait_all`**: `join_all` over each task's `status_watch()` reaching a terminal status. Tick `SHUTDOWN_PROGRESS_INTERVAL`, logging `shutdown: N termination task(s) still running: <ids>` while any remains.
+4. **`begin_shutdown_terminations`**:
+   - Gather the candidates:
+     - each session whose `MAIN_TERMINAL_ID` handle is held: `TmuxRunMain` when the session is tmux-run (its `.session.yaml` names a `tmux_session`, as `terminate_session_dir` already reads), otherwise `PtyMain`;
+     - each process tab: `ProcessTab`;
+     - each `sandbox_manager` session with a runner: `SandboxRunner`.
+   - For each picked session, run n1's `StopTarget::resolve` and `spawn_termination(.., StopCause::Shutdown, ..)` with the configured grace and n2's `CaptureStep`.
+   - Never await between spawns: all graces run at once.
+5. **`shut_down_children`**: first `self.begin_shutdown_terminations().await.wait_all().await`, then the existing steps, unchanged. `kill_all` now finds dead children and returns quickly, and it still sets `shutting_down` before anything it cancels.
+6. **Desktop**: `quit_deadline(stop)` is `stop.grace() + stop.capture_budget() + QUIT_SLACK`. `daemon_host.rs:140` uses it from the hosted daemon's config in place of `QUIT_DEADLINE`. Delete `QUIT_DEADLINE` once nothing uses it.
+7. **Units and config**:
+   - `supervisor.yaml.production`: `shutdown_grace_secs: 55`, and update its comment;
+   - `install`: the supervisor unit's `TimeoutStopSec=70`, and update its comment;
+   - set `TimeoutStopSec=70` explicitly on `install`'s per-user unit (line ~1602) and on `scripts/package-deb.sh`'s unit (line ~107);
+   - `docs/ft/daemon/systemd-install.md`: change the unit's `TimeoutStopSec=30` to 70.
+   - This turns `install_supervisor.rs`'s new test green.
+8. **Gates**:
+   - `./dev cargo clippy -p tddy-agent-launch -p tddy-session-lifecycle -p tddy-desktop -p tddy-e2e --all-targets -- -D warnings`;
+   - `cargo fmt`;
+   - scoped `./test`, plus `scripts/package-deb.test.ts` if it pins the unit text.
+
 ## Testing Plan
 
 - **Integration** (`tddy-session-lifecycle/tests/shutdown_terminations.rs`, in-process host, grace 1 s). Stubs:
@@ -134,15 +162,21 @@ Per the Responsibility section.
 |---|---|
 | `shutdown_lets_an_agent_finish_its_sigterm_handler_before_anything_is_killed` | `packages/tddy-session-lifecycle/tests/shutdown_terminations.rs` |
 | `shutdown_kills_an_agent_that_ignores_sigterm_once_the_grace_has_passed` | same |
-| `shutdown_leaves_a_tmux_run_agent_running` | same |
+| `shutdown_terminates_a_pty_main_and_leaves_a_tmux_run_agent_running` | same |
 | `shutdown_terminations_are_tasks_labelled_shutdown_and_all_end_before_shutdown_returns` | same |
+| `the_shutdown_terminations_report_which_are_still_running` (the `remaining()` n5's dialog reads) | same |
+| `the_supervisor_gives_the_daemon_long_enough_to_end_its_agents_through_their_grace` | `packages/tddy-e2e/tests/install_supervisor.rs` |
+
+A tmux-run agent's survival is already pinned by `a_daemon_shutdown_leaves_a_tmux_run_agent_running` (`claude_cli_tmux_reattach_acceptance.rs`). The tmux test here pairs it with a PTY main, so it fails today: no termination is issued for the PTY main. A naive implementation that also terminated the tmux-run main would fail it too.
+
+The release-gated stand-in is `StandInTemperament::FinishesItsSigtermHandlerWhenReleased` (`held_agents.rs`). Its handler records `TERM`, waits for the test's release file, records `FINISHED` and exits. With that, "the shutdown waited" is the test's own observation, not a timing guess.
 
 Unit tests:
 
 | Test | File |
 |---|---|
 | the quit deadline is the grace plus the capture budget plus slack | `packages/tddy-desktop/src-tauri/src/bounded_shutdown.rs` |
-| a tmux-run main is never issued a shutdown termination | `packages/tddy-session-lifecycle/src/connection_service/svc_shut_down_children.rs` |
+| a tmux-run main is never issued a shutdown termination | `packages/tddy-session-lifecycle/src/connection_service/svc_shutdown_terminations.rs` |
 
 ## Technical Debt & Production Readiness
 
@@ -168,16 +202,28 @@ Planner choices, approved by the operator with the pass-1 drafts on 2026-12-09:
 
 ## Validation Results
 
+**Red state, 2026-12-09.** These runs are scoped and on macOS. Every new test fails on `todo!()` or on the missing shutdown termination, and the existing tests in the touched targets pass.
+
+| Target | New, failing | Existing, passing |
+|---|---|---|
+| `tddy-session-lifecycle --test shutdown_terminations` | 5. The agent never records `TERM` (today's instant SIGKILL cuts the handler off); no `shutdown` task; `remaining()` is `todo!()` | — |
+| `tddy-session-lifecycle --lib svc_shutdown_terminations` | 1 | — |
+| `tddy-desktop --lib bounded_shutdown` | 1 (`quit_deadline`) | 2 |
+| `tddy-e2e --test install_supervisor` | 1 (the installed `shutdown_grace_secs: 20` is below a stop's 50 s worst case) | 32 |
+| `claude_cli_tmux_reattach_acceptance a_daemon_shutdown_leaves_a_tmux_run_agent_running` | — | 1 |
+
+`StopCause::Shutdown`'s label is surface: `every_stop_cause_has_its_own_label` passes. Scoped clippy (`-p tddy-agent-launch -p tddy-session-lifecycle -p tddy-desktop -p tddy-e2e --all-targets -- -D warnings`) is clean, except for master's existing unused import in `tddy-session-activity/src/session_deletion.rs:10`, which the run allowed. `cargo fmt --check` is clean.
+
 ## TODO
 
 - [x] Record initial discovery (`2026-12-09-hard-stop-shutdown-tasks-initial-discovery.md`)
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` for items this change touches (Step 2b)
 - [x] Create/update PRD documentation
 - [x] Create changeset (this document)
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
-- [ ] USER REVIEW — acceptance tests
-- [ ] TDD Red — write failing unit/integration tests
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
+- [x] USER REVIEW — acceptance tests (approved by the operator, 2026-12-09)
+- [x] TDD Red — write failing unit/integration tests
 - [ ] TDD Green — implement with quality code
 - [ ] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete
