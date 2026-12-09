@@ -1,8 +1,12 @@
 import { useCallback } from "react";
 import { Code, ConnectError, type Client } from "@connectrpc/connect";
-import type { SessionService } from "tddy-client-web/gen/session_pb";
+import type {
+  EnsureProjectHomeSessionResponse,
+  SessionService,
+} from "tddy-client-web/gen/session_pb";
 import type { StartSessionRequestInit } from "tddy-session-create-web";
 import { unservedService } from "tddy-client-web";
+import type { ResumeProgressListener } from "./resumeProgress";
 
 /** What the screen does with the outcomes of an ensure beyond selecting the session it returns. */
 export interface EnsureProjectHomeHandlers {
@@ -20,10 +24,13 @@ export interface EnsureProjectHomeHandlers {
 }
 
 /**
- * Calls `EnsureProjectHomeSession` for a project. `ensure` reaches the recorded main and hands its
- * id to `onEnsured` (the screen selects it); `start` sets main up — or replaces it — from the
- * New-session form's start spec. A refusal rejects with the daemon's reason, which the pinned entry
- * or the setup form shows (`#project-home` 4/7).
+ * Ensures a project's main. `ensure` streams `StreamEnsureProjectHomeSession` (`#live-truth` 2/5):
+ * each event the daemon reports goes to `onProgress` as it arrives, so the reactivation's toast can
+ * list the ensure's steps while it runs (`#live-truth` 5/5). Selecting the main it brings back is
+ * the caller's act — the pinned entry selects it before the ensure streams, and the result changes
+ * nothing about that selection. `start` sets main up — or replaces it — from the New-session form's
+ * start spec, still answered in one reply. A refusal rejects with the daemon's reason, which the
+ * reactivation's toast or the setup form shows (`#project-home` 4/7).
  *
  * PRD: docs/ft/web/session-drawer.md
  */
@@ -33,7 +40,11 @@ export function useEnsureProjectHome(
   onEnsured: (sessionId: string) => void,
   { onStarted, onNoMain }: EnsureProjectHomeHandlers = {},
 ): {
-  ensure: (projectId: string, daemonInstanceId: string) => Promise<void>;
+  ensure: (
+    projectId: string,
+    daemonInstanceId: string,
+    opts?: { onProgress?: ResumeProgressListener; signal?: AbortSignal },
+  ) => Promise<void>;
   start: (projectId: string, daemonInstanceId: string, spec: StartSessionRequestInit) => Promise<void>;
 } {
   const ensureSession = useCallback(
@@ -52,10 +63,27 @@ export function useEnsureProjectHome(
   );
 
   const ensure = useCallback(
-    async (projectId: string, daemonInstanceId: string): Promise<void> => {
-      let sessionId: string;
+    async (
+      projectId: string,
+      daemonInstanceId: string,
+      opts: { onProgress?: ResumeProgressListener; signal?: AbortSignal } = {},
+    ): Promise<void> => {
+      if (!client) throw new Error("not connected to a daemon");
       try {
-        sessionId = await ensureSession(projectId, daemonInstanceId);
+        let response: EnsureProjectHomeSessionResponse | null = null;
+        for await (const event of client.streamEnsureProjectHomeSession(
+          { sessionToken, projectId, daemonInstanceId },
+          opts.signal === undefined ? undefined : { signal: opts.signal },
+        )) {
+          if (event.event.case === "result") {
+            response = event.event.value;
+          } else {
+            opts.onProgress?.(event);
+          }
+        }
+        if (response === null) {
+          throw new Error("the daemon ended the ensure stream without a result");
+        }
       } catch (e: unknown) {
         if (onNoMain && isNoMain(e)) {
           onNoMain(projectId);
@@ -63,9 +91,8 @@ export function useEnsureProjectHome(
         }
         throw e;
       }
-      onEnsured(sessionId);
     },
-    [ensureSession, onEnsured, onNoMain],
+    [client, sessionToken, onNoMain],
   );
 
   const start = useCallback(
@@ -80,6 +107,6 @@ export function useEnsureProjectHome(
 }
 
 /** The daemon's "this project has no main" — not a daemon that does not serve the RPC at all. */
-function isNoMain(error: unknown): boolean {
+export function isNoMain(error: unknown): boolean {
   return ConnectError.from(error).code === Code.NotFound && unservedService(error) === null;
 }

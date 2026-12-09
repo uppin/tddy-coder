@@ -37,6 +37,7 @@ import {
   ConnectSessionResponseSchema,
   ResumeSessionResponseSchema,
   ResumeSessionEventSchema,
+  type EnsureProjectHomeSessionEvent,
   type ResumeSessionEvent,
   SessionEntrySchema,
   StartSessionResponseSchema,
@@ -193,9 +194,20 @@ export interface SessionServiceScenario
   /**
    * StreamResumeSession (`#live-truth` 2/5): the events it streams for a session, in order. A thrown
    * error ends the stream with it. Absent: the stream answers with `resumeSession`'s response as its
-   * one result, so a spec that only cares about the outcome needs nothing more.
+   * one result, so a spec that only cares about the outcome needs nothing more. The third argument
+   * is the call's handler context, whose `signal` a held stream waits on to be let go — the
+   * in-memory transport cancels a stream only when its handler observes the abort.
    */
-  streamResumeSession?: (sessionId: string, mode: number) => AsyncIterable<ResumeSessionEvent>;
+  streamResumeSession?: (
+    sessionId: string,
+    mode: number,
+    context: { signal: AbortSignal },
+  ) => AsyncIterable<ResumeSessionEvent>;
+  /**
+   * StreamEnsureProjectHomeSession (`#live-truth` 2/5): the events it streams for a project's main.
+   * Absent: the method is unimplemented, as a spec that does not reach main expects.
+   */
+  streamEnsureProjectHomeSession?: (projectId: string) => AsyncIterable<EnsureProjectHomeSessionEvent>;
   /** StartSession response. A function derives it per-request; a plain object is static. */
   startSession?:
     | Partial<StartSessionResponse>
@@ -237,6 +249,9 @@ export interface SessionServiceBackend
   readonly deletedSessionIds: string[];
   /** Every `StreamResumeSession` call, in order: its session and its `ResumeMode`. */
   readonly streamedResumes: { sessionId: string; mode: number }[];
+  /** Every `StreamEnsureProjectHomeSession` call, in order: its project and whether the request
+   *  carried a start spec. */
+  readonly streamedEnsures: { projectId: string; withStart: boolean }[];
   /** Every `{ sessionId, signal }` passed to `SignalSession`, in call order. */
   readonly signalCalls: { sessionId: string; signal: number }[];
   /** Every `sessionId` passed to `ExecuteTool`, in call order. */
@@ -259,6 +274,7 @@ export function aSessionServiceBackend(
 ): SessionServiceBackend {
   const deletedSessionIds: string[] = [];
   const streamedResumes: { sessionId: string; mode: number }[] = [];
+  const streamedEnsures: { projectId: string; withStart: boolean }[] = [];
   const signalCalls: { sessionId: string; signal: number }[] = [];
   const executedToolSessionIds: string[] = [];
   const connectedSessionIds: string[] = [];
@@ -404,10 +420,10 @@ export function aSessionServiceBackend(
           ...overrides,
         });
       },
-      streamResumeSession: async function* (req): AsyncGenerator<ResumeSessionEvent> {
+      streamResumeSession: async function* (req, context): AsyncGenerator<ResumeSessionEvent> {
         streamedResumes.push({ sessionId: req.sessionId, mode: req.mode });
         if (scenario.streamResumeSession) {
-          yield* scenario.streamResumeSession(req.sessionId, req.mode);
+          yield* scenario.streamResumeSession(req.sessionId, req.mode, context);
           return;
         }
         const overrides =
@@ -426,6 +442,13 @@ export function aSessionServiceBackend(
             }),
           },
         });
+      },
+      streamEnsureProjectHomeSession: async function* (req): AsyncGenerator<EnsureProjectHomeSessionEvent> {
+        streamedEnsures.push({ projectId: req.projectId, withStart: req.start !== undefined });
+        if (!scenario.streamEnsureProjectHomeSession) {
+          throw new ConnectError("StreamEnsureProjectHomeSession is not served here", Code.Unimplemented);
+        }
+        yield* scenario.streamEnsureProjectHomeSession(req.projectId);
       },
       startSession: async (req) => {
         const overrides =
@@ -457,6 +480,7 @@ export function aSessionServiceBackend(
   return Object.assign(backend, {
     deletedSessionIds,
     streamedResumes,
+    streamedEnsures,
     signalCalls,
     executedToolSessionIds,
     connectedSessionIds,

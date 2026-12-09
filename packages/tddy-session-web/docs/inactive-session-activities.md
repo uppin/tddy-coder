@@ -30,7 +30,7 @@ Product reference: [docs/ft/web/inactive-session-activities.md](../../../docs/ft
 
 ### The stopped Agent tab
 
-`DormantAgentTerminal({ sessionId, sessionToken, terminalClient, onResume })` is a `TerminalView` with no `onData` sink, so a keystroke reaches nothing. It uses `HISTORY_THEME` and `HISTORY_FILTER`, exported from `TerminalSession.tsx` rather than copied, so the stopped tab and "View history" cannot drift apart.
+`DormantAgentTerminal({ sessionId, sessionToken, terminalClient, onResume, reactivation, onRetryReactivation })` is a `TerminalView` with no `onData` sink, so a keystroke reaches nothing. It uses `HISTORY_THEME` and `HISTORY_FILTER`, exported from `TerminalSession.tsx` rather than copied, so the stopped tab and "View history" cannot drift apart.
 
 - **`useRecordedOutput`** waits for the emulator's `onReady` (writes before open are lost), then drives a `TerminalHistoryForwardLoader(null)` over `createForwardHistoryFetcher` for `AGENT_TERMINAL_ID` until `done`. With no live stream to anchor on, the fill runs to the daemon's `atEnd`. `NOT_FOUND`, or a recording that wrote nothing, sets *no recording* ("No recorded output"); any other failure is shown through `rpcFailureText`. A missing terminal client is its own message, not an empty recording.
 - **`terminal-buffer-text`** mirrors the buffer the way `TerminalSession` does, so the terminal specs read it the same way.
@@ -40,6 +40,14 @@ Product reference: [docs/ft/web/inactive-session-activities.md](../../../docs/ft
 ## Resume
 
 `useSessionsDrawerPaneActions` owns one resume action, **`resume(sessionId): Promise<void>`**, which resolves once the session is attached and rejects with why it did not land (host not connected, or `ResumeSession`'s failure). `SessionMainPane` takes it as `onResumeSession` and hands it to the stopped Agent tab's toast, which shows the rejection. `handleResume` — the top bar and the inspector's Details tab — is `resume` with the rejection dropped, because that failure is already the pane's error (`paneError`). For that, `useSessionAttachment.resumeSession` resolves the failure's text (or `null`) instead of a boolean; `connectSession` keeps its boolean.
+
+### Reactivating on selection (`#live-truth` 5/5)
+
+Selecting a session that is not running but should be reactivates it without a second click. **`useSessionReactivation(selected, reactivate, ensureHome)`** (`src/useSessionReactivation.ts`) owns that: an effect keyed on the selected session's id starts exactly one reactivation per selection — `RESUME_MODE_RESUME` for a `WAS_LIVE` session, `RESUME_MODE_REATTACH_ONLY` for an `UNREACHABLE` one (never a relaunch), nothing for a stopped or live one — aborts it through an `AbortSignal` when the selection moves on, and holds the toast's state: **`ReactivationState`** (`message` "Resuming…" or "Reconnecting…", the folded `ResumeProgressState`, the error text and `running`). `retry` re-runs the failed reactivation, only for the session it failed on. `startEnsure(sessionId, projectId)` is the project main entry's way in: it begins the ensure (`StreamEnsureProjectHomeSession`) as that selection's reactivation — begun in the entry's click, before the selection lands, so the selection effect skips it and no resume runs beside the ensure.
+
+The reactivation's resume is pane actions' **`reactivate(sessionId, mode, onProgress, signal)`** — the same `runResume` body as `resume` (the attach claim stamped with the list snapshot, the passphrase listening, the streamed attach), in the caller's mode and cancellable by the signal; it rejects with the daemon's own words rather than the retry cycle's "Resume failed:" wrapper. `useSessionAttachment.resumeSession` takes the mode and signal; a cancelled attach leaves the attachment as the next selection's activation left it instead of reporting the abort as that session's error. `DormantAgentTerminal` renders the reactivation toast when its `reactivation` prop is set for its session — message, progress list, error and the **Retry** action — and the plain "This session is not running" · Resume toast otherwise. Cypress: `cypress/component/SessionReactivateOnSelectAcceptance.cy.tsx`.
+
+`useEnsureProjectHome.ensure` streams the plain ensure (its events feed the same toast through the hook above); `start` — the setup pane and Replace main, which carry a start spec — keeps the unary `EnsureProjectHomeSession`, and its `NOT_FOUND` handling (`isNoMain`) opens the setup pane for a main the daemon no longer has. The pinned entry's own pending and error displays are gone: the toast is the one surface showing a reactivation's progress.
 
 ### The restored tabs (`#session-liveness` 4/4)
 

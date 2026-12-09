@@ -19,6 +19,7 @@ import type { WorktreeService } from "tddy-client-web/gen/worktree_pb";
 import type { TaskService } from "tddy-client-web/gen/tasks_pb";
 import type { SessionAttachmentState } from "./useSessionAttachment";
 import type { ResumeProgressListener } from "./resumeProgress";
+import type { ReactivationState } from "./useSessionReactivation";
 import type { SessionAttachmentHint } from "tddy-client-web/connections/session";
 import type { HostConnection } from "tddy-client-web/connections/types";
 import type { InspectorDrawerState } from "./SessionInspectorDrawer";
@@ -60,6 +61,11 @@ export interface SessionMainPaneProps {
    *  stopped Agent tab's toast shows that reason, and each streamed event the resume reports
    *  goes to its `onProgress` (`#live-truth` 2/5). */
   onResumeSession: (sessionId: string, onProgress?: ResumeProgressListener) => Promise<void>;
+  /** The selected session's reactivation (`#live-truth` 5/5): while one runs — or waits for its
+   *  Retry — the stopped Agent tab's toast shows it instead of the plain Resume offer. */
+  reactivation?: ReactivationState | null;
+  /** Start `reactivation` again after it failed. */
+  onRetryReactivation?: () => void;
   /** Whether a resume attempt is running for the selected session: the Resume
    *  button spins and is disabled, here and in the inspector. */
   resumeInFlight?: boolean;

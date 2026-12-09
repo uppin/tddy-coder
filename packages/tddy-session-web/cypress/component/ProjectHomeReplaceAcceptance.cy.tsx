@@ -13,7 +13,13 @@ import React from "react";
 import { create } from "@bufbuild/protobuf";
 import { Code, ConnectError } from "@connectrpc/connect";
 import type { ProjectEntry } from "tddy-client-web/gen/project_pb";
-import { SessionEntrySchema, SessionService } from "tddy-client-web/gen/session_pb";
+import {
+  EnsureProjectHomeSessionResponseSchema,
+  SessionEntrySchema,
+  SessionService,
+  type EnsureProjectHomeSessionEvent,
+  type EnsureProjectHomeSessionResponse,
+} from "tddy-client-web/gen/session_pb";
 import { SessionsDrawerScreen } from "../../src/SessionsDrawerScreen";
 import { DEFAULT_TEST_DAEMON, withSelectedDaemon } from "../support/rpc/withSelectedDaemon";
 import { aSessionServiceBackend } from "../support/rpc/daemonSessionHostBackend";
@@ -42,11 +48,11 @@ const ALPHA_ON_ANOTHER_HOST_WITHOUT_MAIN: Partial<ProjectEntry> = {
 };
 
 /**
- * The Sessions screen over a daemon listing `projects` whose `EnsureProjectHomeSession` runs
- * `ensure`.
+ * The Sessions screen over a daemon listing `projects`, answering a start-spec ensure with
+ * `replacesMain` and streaming the plain ensure with `streamedEnsure` when one is given.
  */
 function theSessionsScreen(
-  ensure: () => unknown,
+  streamedEnsure?: (projectId: string) => AsyncIterable<EnsureProjectHomeSessionEvent>,
   projects: Partial<ProjectEntry>[] = [ALPHA_WITH_MAIN],
 ) {
   const backend = aSessionServiceBackend({
@@ -60,23 +66,25 @@ function theSessionsScreen(
       },
     ],
     projectsOverride: projects,
-  }).onUnary(SessionService.method.ensureProjectHomeSession, ensure);
+    streamEnsureProjectHomeSession: streamedEnsure,
+  }).onUnary(SessionService.method.ensureProjectHomeSession, replacesMain);
   mountWithRecordingLiveKitRpc(withSelectedDaemon(<SessionsDrawerScreen />), backend);
   return backend;
 }
 
 /** A daemon that answers every ensure with a newly started (replacing) main. */
-const replacesMain = () => ({
-  session: create(SessionEntrySchema, {
-    sessionId: NEW_MAIN_SESSION_ID,
-    projectId: ALPHA,
-    sessionRole: "project-home",
-  }),
-  outcome: "replaced",
-});
+const replacesMain = (): EnsureProjectHomeSessionResponse =>
+  create(EnsureProjectHomeSessionResponseSchema, {
+    session: create(SessionEntrySchema, {
+      sessionId: NEW_MAIN_SESSION_ID,
+      projectId: ALPHA,
+      sessionRole: "project-home",
+    }),
+    outcome: "replaced",
+  });
 
-/** A daemon that no longer has the recorded main. */
-const hasNoMain = () => {
+/** A streamed ensure the daemon refuses: the recorded main is no longer there. */
+const hasNoMain = async function* (): AsyncGenerator<EnsureProjectHomeSessionEvent> {
   throw new ConnectError(`project ${ALPHA} has no main session: set one up`, Code.NotFound);
 };
 
@@ -90,7 +98,7 @@ beforeEach(() => {
 
 it("Replace main opens the setup form saying the current main will be stopped", () => {
   // Given
-  theSessionsScreen(replacesMain);
+  theSessionsScreen();
 
   // When the operator goes through the settings pane (Replace main is no longer on the entry)
   settings.openSettingsFor(ALPHA);
@@ -105,7 +113,7 @@ it("Replace main opens the setup form saying the current main will be stopped", 
 
 it("starting from the replace form ensures main with a start spec and selects the new main", () => {
   // Given
-  const backend = theSessionsScreen(replacesMain);
+  const backend = theSessionsScreen();
   settings.openSettingsFor(ALPHA);
   settings.clickReplaceMain(ALPHA);
 
@@ -118,21 +126,21 @@ it("starting from the replace form ensures main with a start spec and selects th
 });
 
 it("a main the daemon no longer has opens the setup form", () => {
-  // Given
+  // Given the plain ensure is streamed now (`#live-truth` 5/5), and this daemon refuses it
   const backend = theSessionsScreen(hasNoMain);
 
   // When
   setup.clickMain(ALPHA);
 
   // Then the daemon was asked for main, and its answer sent the operator to set main up
-  setup.assertEnsuredOnce(backend, { projectId: ALPHA, start: null });
+  setup.assertStreamedEnsureOnce(backend, { projectId: ALPHA, withStart: false });
   setup.assertAtSetupFor(ALPHA);
   setup.pane(ALPHA).should("contain", "Set up main for alpha");
 });
 
 it("the pinned entry stands for the selected host's main, not the first-listed host's", () => {
   // When the project is listed first on a host with no main for it, then on the selected host
-  theSessionsScreen(replacesMain, [ALPHA_ON_ANOTHER_HOST_WITHOUT_MAIN, ALPHA_WITH_MAIN]);
+  theSessionsScreen(undefined, [ALPHA_ON_ANOTHER_HOST_WITHOUT_MAIN, ALPHA_WITH_MAIN]);
 
   // Then the pinned entry stands for the selected host's main, and offers no Replace main of
   // its own — that lives in the settings pane (`#orchestrators` 11/11)

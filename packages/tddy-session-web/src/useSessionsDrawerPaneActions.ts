@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type MutableRefObject } from "react";
 import type { Client } from "@connectrpc/connect";
-import { Signal, type SessionEntry, type SessionService } from "tddy-client-web/gen/session_pb";
+import { ResumeMode, Signal, type SessionEntry, type SessionService } from "tddy-client-web/gen/session_pb";
 import type { HostConnection } from "tddy-client-web/connections/types";
 import { useActionFailure } from "tddy-client-web";
 import { requestSessionsRefresh } from "./lib/sessionsRefreshBridge";
@@ -48,6 +48,17 @@ export interface SessionsDrawerPaneActions {
   readonly handleResume: (sessionId: string) => void;
   /** Resume `sessionId`. Resolves once it is attached; rejects with why it did not land. */
   readonly resume: (sessionId: string, onProgress?: ResumeProgressListener) => Promise<void>;
+  /**
+   * The reactivation's resume (`#live-truth` 5/5): the same claim, passphrase listening and
+   * streamed attach as {@link resume}, in the caller's mode — a re-attach-only never relaunches
+   * the agent — and cancelled by `signal`. Rejects with the daemon's own words.
+   */
+  readonly reactivate: (
+    sessionId: string,
+    mode: ResumeMode,
+    onProgress?: ResumeProgressListener,
+    signal?: AbortSignal,
+  ) => Promise<void>;
   /** The resume retry cycle: a failed resume re-fires on the claim's back-off
    *  until it lands, the selection changes, or the operator cancels it — saying the current
    *  error and when the next attempt is due while it waits. */
@@ -103,43 +114,93 @@ export function useSessionsDrawerPaneActions({
 
   // The one Resume action: the top bar's and the Agent tab's toast both call it. Resolves once the
   // session is attached; rejects with why the resume did not land, which the toast shows. An
-  // Agent tab's toast reports each streamed event to its `onProgress` (`#live-truth` 2/5).
-  const resume = async (sessionId: string, onProgress?: ResumeProgressListener): Promise<void> => {
-    clearPaneFailure();
-    if (!activeHost) {
-      const failure = actionFailed("Resume", hostNotConnected(owningHostLabel()));
-      reportPaneFailure(failure);
-      throw failure;
-    }
-    // `ResumeSession` returns the session's routing and `useSessionAttachment` puts the screen
-    // straight into `connected` — the attach for this live epoch is already done.
-    // Claiming it here stops the liveness effect from firing a second `ConnectSession` when the next
-    // list poll reports the session alive, which would mint a fresh browser identity and bounce the
-    // terminal through a reconnect and another `ClaimTerminalControl`. The claim is stamped with the
-    // snapshot the operator acted on, so the dormant readings still in flight cannot revoke it.
-    attachClaimRef.current = { sessionId, listGeneration };
-    // While the resume waits, the pane listens for the session's host's passphrase question
-    // (`#target-key` 3/3): a target session whose key the target's agent lost blocks on it, and
-    // this pane is the surface the operator is looking at. Listened for on the session's own host.
-    setResuming({
-      sessionId,
-      hostInstanceId: selectedSession
-        ? owningHostForSession(selectedSession, selectedInstanceId ?? "")
-        : (selectedInstanceId ?? ""),
-    });
-    try {
-      const failure = await resumeSession(sessionId, sessionToken, activeHost, onProgress);
+  // Agent tab's toast reports each streamed event to its `onProgress` (`#live-truth` 2/5). The
+  // reactivation's resume is the same action in the caller's mode (`#live-truth` 5/5).
+  const runResume = useCallback(
+    async (
+      sessionId: string,
+      onProgress: ResumeProgressListener | undefined,
+      opts?: { mode?: ResumeMode; signal?: AbortSignal },
+    ): Promise<string | null> => {
+      clearPaneFailure();
+      if (!activeHost) {
+        const failure = actionFailed("Resume", hostNotConnected(owningHostLabel()));
+        reportPaneFailure(failure);
+        throw failure;
+      }
+      // `ResumeSession` returns the session's routing and `useSessionAttachment` puts the screen
+      // straight into `connected` — the attach for this live epoch is already done.
+      // Claiming it here stops the liveness effect from firing a second `ConnectSession` when the next
+      // list poll reports the session alive, which would mint a fresh browser identity and bounce the
+      // terminal through a reconnect and another `ClaimTerminalControl`. The claim is stamped with the
+      // snapshot the operator acted on, so the dormant readings still in flight cannot revoke it.
+      attachClaimRef.current = { sessionId, listGeneration };
+      // While the resume waits, the pane listens for the session's host's passphrase question
+      // (`#target-key` 3/3): a target session whose key the target's agent lost blocks on it, and
+      // this pane is the surface the operator is looking at. Listened for on the session's own host.
+      setResuming({
+        sessionId,
+        hostInstanceId: selectedSession
+          ? owningHostForSession(selectedSession, selectedInstanceId ?? "")
+          : (selectedInstanceId ?? ""),
+      });
+      try {
+        const failure = await resumeSession(sessionId, sessionToken, activeHost, onProgress, opts);
+        if (failure !== null) {
+          // The resume never landed, so no attach was taken after all — release the claim so the
+          // liveness effect can still attach if the session turns out to be alive. Only while it
+          // is still this resume's claim: a selection that moved on has taken it for its own attach.
+          if (attachClaimRef.current?.sessionId === sessionId) {
+            attachClaimRef.current = null;
+          }
+          return failure;
+        }
+        onResumed(sessionId);
+        return null;
+      } finally {
+        setResuming((current) => (current?.sessionId === sessionId ? null : current));
+      }
+    },
+    [
+      activeHost,
+      clearPaneFailure,
+      owningHostLabel,
+      reportPaneFailure,
+      attachClaimRef,
+      listGeneration,
+      selectedSession,
+      selectedInstanceId,
+      resumeSession,
+      sessionToken,
+      onResumed,
+    ],
+  );
+
+  const resume = useCallback(
+    async (sessionId: string, onProgress?: ResumeProgressListener): Promise<void> => {
+      const failure = await runResume(sessionId, onProgress);
       if (failure !== null) {
-        // The resume never landed, so no attach was taken after all — release the claim so the
-        // liveness effect can still attach if the session turns out to be alive.
-        attachClaimRef.current = null;
         throw new Error(`Resume failed: ${failure}`);
       }
-      onResumed(sessionId);
-    } finally {
-      setResuming(null);
-    }
-  };
+    },
+    [runResume],
+  );
+
+  const reactivate = useCallback(
+    async (
+      sessionId: string,
+      mode: ResumeMode,
+      onProgress?: ResumeProgressListener,
+      signal?: AbortSignal,
+    ): Promise<void> => {
+      const failure = await runResume(sessionId, onProgress, { mode, signal });
+      if (failure !== null) {
+        // The daemon's own words, as the reactivation's toast shows them.
+        throw new Error(failure);
+      }
+    },
+    [runResume],
+  );
 
   // The failed resume's retry cycle, one per selected session — `handleResume`
   // starts it, the selection changing cancels it.
@@ -188,5 +249,5 @@ export function useSessionsDrawerPaneActions({
       ? null
       : (paneFailure.error ?? (state.status === "error" ? state.error : null));
 
-  return { paneError, resuming, reportAttachFailure, handleResume, resume, resumeRetry, handleDelete, handleTerminate };
+  return { paneError, resuming, reportAttachFailure, handleResume, resume, reactivate, resumeRetry, handleDelete, handleTerminate };
 }

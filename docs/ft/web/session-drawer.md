@@ -255,10 +255,13 @@ project's main branch ref, main's model and, once main is listed, its status dot
 (`ProjectEntry.home_session_id`); only the selected host's row counts, because main is per host and
 the entry acts on that host.
 
-- **Click on a configured entry** calls `EnsureProjectHomeSession` for the project on the selected
-  host with no start spec, and selects the session it answers — resumed or already running. A
-  refusal is shown under the entry. When the daemon answers `NOT_FOUND` (the recorded main no longer
-  exists, and the daemon cleared it), the drawer re-reads `ListProjects` and opens the settings pane.
+- **Click on a configured entry** selects the session main is recorded as at once — the pane
+  switches before anything answers — and then streams `StreamEnsureProjectHomeSession` for the
+  project on the selected host with no start spec, bringing main back (`resumed`) or reporting it
+  already running. The reactivation toast over the pane lists the ensure's steps while it runs and,
+  on a refusal, shows the daemon's reason with **Retry**; the entry itself shows nothing. When the
+  daemon answers `NOT_FOUND` (the recorded main no longer exists, and the daemon cleared it), the
+  drawer re-reads `ListProjects` and opens the settings pane.
 - **No main set up**: the entry starts nothing and shows no hint. Clicking it opens the **settings
   pane** in the detail area at `#/sessions/project/<projectId>/settings` (a pushed history entry, so Back
   returns to what was showing). On mobile the click also closes the session list. The entry is
@@ -718,8 +721,10 @@ Adds to `src/components/ui/`:
 ## RPCs Used
 
 - `ListSessions` — session list with `isActive`, `createdAt`, `repoPath`, `workflowGoal`, `pendingElicitation`; fanned out per-host and merged (see [Cross-Host Active Sessions](#cross-host-active-sessions); liveness is derived client-side from common-room participants, not from this RPC)
-- `ConnectSession` / `ResumeSession` — attach to a running or paused session
-- `EnsureProjectHomeSession` — the pinned **main** entry: reach or resume the project's recorded main, or set it up (or replace it) from the main variant's start spec (see [Pinned main entry](#pinned-main-entry))
+- `ConnectSession` / `ResumeSession` — attach to a running or paused session; `StreamResumeSession`
+  streams a resume with each start phase reported as it happens (see
+  [Inactive session activities](inactive-session-activities.md#reactivating-on-selection))
+- `EnsureProjectHomeSession` — the pinned **main** entry: reach or resume the project's recorded main, or set it up (or replace it) from the main variant's start spec (see [Pinned main entry](#pinned-main-entry)); the plain ensure streams as `StreamEnsureProjectHomeSession`, a start-spec ensure stays unary
 - `StreamTerminalOutput` / `SendTerminalInput` (`terminal_session.TerminalSessionService`) — gRPC
   terminal stream (claude-cli path)
 - `DeleteSession` — delete session (two-click confirm)
