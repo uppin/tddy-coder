@@ -121,10 +121,11 @@ impl PassphraseNoticePublisher {
     /// cancelled or announced it first. The registry reaps expired prompts only when its map is
     /// next touched, so this task — not the registry — is what makes an expiry with no further
     /// registry activity still publish its resolution.
+    ///
+    /// Only a prompt of a session reaches here — `issued` returns before this for one of none —
+    /// and the waiting map it reads is written by the same `issued`, so an unannounced entry is
+    /// always this prompt's.
     fn spawn_expiry_task(&self, prompt: &PendingPrompt) {
-        let Some(_) = Self::session_of(prompt) else {
-            return;
-        };
         let waiting_map = Arc::clone(&self.waiting);
         let bus = Arc::clone(&self.bus);
         let daemon_instance_id = self.daemon_instance_id.clone();

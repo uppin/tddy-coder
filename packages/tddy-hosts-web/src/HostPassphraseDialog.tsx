@@ -164,6 +164,9 @@ export function HostPassphraseDialog({
     onCancel();
   };
 
+  // Read once: the sentence below uses it twice, and the call maps the enum on every read.
+  const operationPhrase = operationText(operation);
+
   return (
     <div
       data-testid={`host-passphrase-dialog-${hostId}`}
@@ -176,7 +179,7 @@ export function HostPassphraseDialog({
         <p className="text-sm font-medium">Passphrase for {subject}</p>
         <p className="text-xs text-muted-foreground">
           {sessionLabel !== undefined
-            ? `${hostId} needs ${subject} for session ${sessionLabel}${operationText(operation) ? ` to ${operationText(operation)}` : ""}.`
+            ? `${hostId} needs ${subject} for session ${sessionLabel}${operationPhrase ? ` to ${operationPhrase}` : ""}.`
             : `${hostId} is waiting to unlock ${subject} and load it into its ssh-agent.`}
           {expiresAtUnixMs !== undefined &&
             ` The host stops waiting at ${new Date(expiresAtUnixMs).toLocaleTimeString()}.`}

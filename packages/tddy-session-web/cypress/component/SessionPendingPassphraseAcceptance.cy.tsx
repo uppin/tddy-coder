@@ -176,6 +176,9 @@ function untilTheNotificationFeedIsOpen(notifications: SessionNotificationFeed) 
 }
 
 function untilThePromptFeedIsOpen(prompts: HostPromptFeed) {
+  // At least one, not exactly one: the drawer row and the session-view banner each open their own
+  // subscription, so the count is whatever is mounted — what the spec needs is that the raising
+  // host's feed is open before it raises a prompt on it.
   cy.wrap(null, { log: false }).should(() => {
     expect(prompts.subscriptionCount(), "the operator's prompt stream on the raising host").to.be.at.least(1);
   });
