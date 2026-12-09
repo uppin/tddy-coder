@@ -79,6 +79,18 @@ const VALUE_TAKING_OPTIONS: [&str; 20] = [
 /// however long the answer then takes.
 const ANSWER_GRACE: std::time::Duration = std::time::Duration::from_millis(500);
 
+/// Ask the session's daemon to settle the key, for a session whose agent runs on a target and has no
+/// toolcall socket: `SettleOwnSshKey`, over the transport `tddy-tools notify` uses
+/// ([`crate::notify_cli::NotifySession`]).
+pub async fn request_ssh_key_over_the_daemon(
+    session: &crate::notify_cli::NotifySession,
+    request: &tddy_core::toolcall::SshKeyRequest,
+) -> tddy_core::toolcall::SshKeyResponse {
+    // TODO(target-git-key): implement
+    let _ = (session, request);
+    todo!("target-git-key: request_ssh_key_over_the_daemon")
+}
+
 /// Settle the key with the session's host, then exec `ssh -o BatchMode=yes` with `args`. Returns
 /// only when ssh could not be run or the key was refused: the exit code to leave with.
 pub async fn run_git_ssh(args: GitSshArgs) -> i32 {

@@ -28,6 +28,7 @@ mod hook_reports;
 mod model_report;
 mod operator_notifications;
 mod own_session_name;
+pub mod own_session_ssh_key;
 pub(crate) mod ports;
 mod question_answers;
 mod rpc;
@@ -72,6 +73,10 @@ pub struct ActivityServiceImpl {
     usage_pollers: usage_pollers::UsagePollers,
     /// An orchestrator's access requests waiting for the operator (`#orchestra` 6/9).
     path_access: crate::path_access::PathAccessRequests,
+    /// Settles a target session's SSH key for its agent's git (`#key-unlock` 7/7); `None` refuses.
+    // TODO(target-git-key): read by `settle_own_ssh_key_impl`.
+    #[allow(dead_code)]
+    own_session_ssh_keys: Option<own_session_ssh_key::SharedOwnSessionSshKeys>,
 }
 
 impl ActivityServiceImpl {
@@ -85,7 +90,19 @@ impl ActivityServiceImpl {
             agents: Arc::new(CodingAgentRegistry::empty()),
             usage_pollers: usage_pollers::UsagePollers::default(),
             path_access: crate::path_access::PathAccessRequests::new(),
+            own_session_ssh_keys: None,
         }
+    }
+
+    /// Settle target sessions' SSH keys for their agents' git through `keys` (builder,
+    /// `#key-unlock` 7/7).
+    #[must_use]
+    pub fn with_own_session_ssh_keys(
+        mut self,
+        keys: own_session_ssh_key::SharedOwnSessionSshKeys,
+    ) -> Self {
+        self.own_session_ssh_keys = Some(keys);
+        self
     }
 
     /// Serve the access requests held in `requests` (builder): the host's one store, shared with

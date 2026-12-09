@@ -4,6 +4,7 @@
 **Status:** 🚧 In Progress
 **Type:** Feature
 **Complexity**: 5 — target transport (remote tool env over HTTP/LiveKit), start and resume paths, a claimed file gating part of it, three crates
+**PR:** #1196 (draft)
 
 ## Initial Discovery
 
@@ -81,10 +82,28 @@ create**; implementing one here collides with the PR that owns it.
 
 ## Draft PR contract
 
-- `TargetSshKeyHandler`, with its body as `// TODO(target-git-key): implement`
-- the remote transport branch's signature in `tddy-tools`
-- the failing tests below, with the resume test **marked in its doc comment** as gated on the
-  claimed split. It is not `#[ignore]`d, so that it fails red honestly.
+The contract commit publishes the following. Each body is `// TODO(target-git-key): implement`.
+
+- **`activity.proto`:** `rpc SettleOwnSshKey(SettleOwnSshKeyRequest) returns (SettleOwnSshKeyResponse)`,
+  with `SettleOwnSshKeyRequest { session_id, hook_token, os_user, host, options }` and
+  `OwnSshKeyOutcome { READY, REFUSED, EXPIRED, CANCELLED }`. The target agent's wrapper reaches its
+  daemon over the same own-session path `tddy-tools rename-session` and `notify` use. That
+  confirms the route pass 1 left open: the activity service, authenticated by the hook token.
+- **`tddy-session-activity`:**
+  - `service::own_session_ssh_key::{OwnSessionSshKeys, SharedOwnSessionSshKeys}`
+  - `ActivityServiceImpl::with_own_session_ssh_keys`
+  - `settle_own_ssh_key_impl`
+  - `PeerRoutedActivity` delegates the RPC locally, as it does `RenameOwnSession`.
+- **`tddy-agent-launch`:**
+  - `target_ssh_key::TargetSshKeyHandler { owner, session_id, target_shell, asker, loading }`,
+    implementing n4's `SshKeyHandler`.
+  - The daemon-wide `OwnSessionSshKeys` that resolves a session's target shell and owner, and
+    builds the handler, is green's.
+- **`tddy-tools`:** `git_ssh::request_ssh_key_over_the_daemon(&NotifySession, &SshKeyRequest)`, the
+  remote branch `run_git_ssh` takes when there is no `TDDY_SOCKET`.
+- **The start rule:** `a_start_by_an_agent_tool_fails_fast` becomes
+  `a_start_by_an_agent_tool_asks_the_orchestrators_owner`. Green changes `start_key_prompting`.
+- **The failing tests** listed below.
 
 ## Green wave
 
@@ -120,15 +139,34 @@ As the PRD describes.
 
 ## Acceptance tests
 
+**Status (pass 2):** written and run red. The operator approved them on 2026-12-09. All seven fail: six at this node's stubs, and the
+start-rule test on its assertion.
+
 | Test | File | Validates |
 |---|---|---|
-| `a_target_agents_push_with_the_key_gone_asks_the_owner_and_loads_it_on_the_target` | `packages/tddy-agent-launch/tests/target_agent_git_ssh_acceptance.rs` | `AgentGit`, 10 min, `ssh-add -t` on target |
-| `a_forwarded_agent_session_never_asks` | same | forwarding skip |
-| `the_target_agent_environment_routes_git_ssh_through_the_wrapper` | same | env |
-| `an_agent_tool_start_with_a_locked_target_key_asks_the_orchestrators_owner_through_the_inbox` | `packages/tddy-agent-launch/tests/target_key_passphrase_acceptance.rs` | replaces the fail-fast case |
-| `an_agent_tool_resume_asks_the_owner_too` (gated on the split) | same | resume |
-| `a_cancelled_tool_start_prompt_fails_the_start_with_a_readable_error` | same | cancel |
-| `git_ssh_on_a_target_asks_over_the_remote_tool_env` | `packages/tddy-tools/tests/git_ssh_unit.rs` | transport |
+| `a_target_agents_push_with_the_key_gone_asks_the_owner_and_loads_it_on_the_target` | `packages/tddy-agent-launch/tests/target_agent_git_ssh_acceptance.rs` (throwaway login: real ssh-keygen and ssh-agent) | `AgentGit`, `MidSession`, `ssh-add -t 28800` on the target, `Ready` |
+| `a_forwarded_agent_session_never_asks` | same | forwarding skip; nothing runs on the target |
+| `a_cancelled_prompt_fails_the_target_agents_git_at_once` | same | `Cancelled`, nothing loaded |
+| `an_agent_on_a_target_settles_its_own_sessions_key_through_the_host` | `packages/tddy-session-activity/tests/own_session_ssh_key_acceptance.rs` | the RPC, the hook-token auth and the port |
+| `a_refusal_reaches_the_agent_with_its_reason` | same | `REFUSED` with its reason |
+| `a_wrong_hook_token_is_refused_and_the_host_is_never_asked` | same | auth |
+| `a_start_by_an_agent_tool_asks_the_orchestrators_owner` | `packages/tddy-agent-launch/src/target_start_agent/tests.rs` (unit) | replaces the fail-fast case |
+
+**Changed from pass 1, with what the code showed:**
+- **Resume, ⛔ still gated.** The resume rule is an inline `match` in the claimed
+  `opencode_cli_spawn/resume.rs`, and it **already asks its caller** whenever there is one. It has
+  no agent-tool check, so an agent-tool resume does not fail fast today. What remains for it is
+  the mid-session wait and the `AgentGit`/`Clone` context, which come with n1's migration onto the
+  new `KeyPrompting`. That edit is inside the claimed file, so green writes
+  `an_agent_tool_resume_asks_the_owner_too` after the split. No test seam is added to the claimed
+  file now.
+- **`the_target_agent_environment_routes_git_ssh_through_the_wrapper`** is green's. The target
+  agent's environment is composed in `remote_agent_launch`, which carries a recorded oversized-file
+  and complexity issue, and its argv is asserted there.
+- **`git_ssh_on_a_target_asks_over_the_remote_tool_env`** is green's too. The CLI test needs a fake
+  activity service on `TDDY_DAEMON_SOCKET`, built beside `rename_session_cli`'s.
+- **`a_cancelled_tool_start_prompt_fails_the_start_with_a_readable_error`** is covered by
+  `a_cancelled_prompt_fails_the_target_agents_git_at_once` and by n1's refusal tests.
 
 ## Decisions & trade-offs
 
@@ -144,10 +182,10 @@ These are operator decisions (2026-12-09):
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` (Step 2b)
 - [x] Create/update PRD documentation
 - [x] Create changeset (this document)
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
-- [ ] USER REVIEW — acceptance tests
-- [ ] TDD Red — write failing unit/integration tests
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
+- [x] USER REVIEW — acceptance tests
+- [x] TDD Red — write failing unit/integration tests
 - [ ] TDD Green — implement with quality code
 - [ ] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete

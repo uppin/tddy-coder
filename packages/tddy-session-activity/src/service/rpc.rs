@@ -62,6 +62,15 @@ impl tddy_service::proto::activity::ActivityService for ActivityServiceImpl {
         self.rename_own_session_impl(request.into_inner()).await
     }
 
+    /// A target agent's git asking for its SSH key (`tddy-tools git-ssh`) — see
+    /// `own_session_ssh_key`.
+    async fn settle_own_ssh_key(
+        &self,
+        request: Request<tddy_service::proto::activity::SettleOwnSshKeyRequest>,
+    ) -> Result<Response<tddy_service::proto::activity::SettleOwnSshKeyResponse>, Status> {
+        self.settle_own_ssh_key_impl(request.into_inner()).await
+    }
+
     /// An orchestrator's access requests waiting for the operator (`#orchestra` 6/9) — see
     /// `crate::path_access`.
     async fn list_path_access_requests(
