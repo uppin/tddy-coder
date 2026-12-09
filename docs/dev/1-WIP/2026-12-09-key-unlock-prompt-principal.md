@@ -84,9 +84,9 @@ The contract commit publishes:
 
 ## Scope
 
-- [ ] Add the caller resolver and wire it in the daemon from the session token verifier's claims.
-- [ ] Gate `StreamHostPrompts`, `AnswerHostPrompt` and `AddHostKey`.
-- [ ] Refuse the peer-forwarded call on the serving peer.
+- [x] Add the caller resolver and wire it in the daemon from the session token verifier's claims.
+- [x] Gate `StreamHostPrompts`, `AnswerHostPrompt` and `AddHostKey`.
+- [x] Refuse the peer-forwarded call on the serving peer.
 
 ## Technical changes
 
@@ -103,7 +103,9 @@ refuses with `accepted=false` and the rejection text an unknown prompt gets.
 
 ## Acceptance tests
 
-**Status (pass 2):** written. Four fail on their assertions, because the hole is real; the operator pin passes. The operator approved them on 2026-12-09. All of them live in one file of their own, so this PR does not
+**Status (green):** all five pass. The four that showed the hole now refuse the agent's and the
+relay's token on their assertions; the operator pin passes unchanged. All of them live in one file
+of their own, so this PR does not
 collide with n2's edits to `stream_host_prompts_rpc.rs`.
 
 | Test | File | Validates |
@@ -134,10 +136,10 @@ rig would add nothing but cost.
 - [x] Run acceptance tests (verify they fail)
 - [x] USER REVIEW — acceptance tests
 - [x] TDD Red — write failing unit/integration tests
-- [ ] TDD Green — implement with quality code
-- [ ] Update documentation with progress
-- [ ] Repeat Red→Green→Update cycle until feature complete
-- [ ] Run the touched packages' tests (`./test -p {package}` per package) — verify 100% pass
+- [x] TDD Green — implement with quality code
+- [x] Update documentation with progress
+- [x] Repeat Red→Green→Update cycle until feature complete
+- [x] Run the touched packages' tests (`./test -p {package}` per package) — verify 100% pass
 - [ ] Validate changes (/validate-changes)
 - [ ] Refactor issues from change validation
 - [ ] USER REVIEW — development complete
@@ -164,3 +166,15 @@ rig would add nothing but cost.
 ### From /analyze-clean-code
 
 ## Validation results
+
+Scoped local runs (2026-12-09, green):
+
+- `cargo test -p tddy-host-service` — all targets: `host_prompts_principal_rpc` (5, the PR's
+  acceptance tests), `stream_host_prompts_rpc` (3), `host_lifecycle_rpc_acceptance` (6),
+  `host_shutdown_rpc_acceptance` (4), `derived_hosts_identity_acceptance` (3) and the lib tests
+  (217, including `host_add_key_handler_tests`).
+- `cargo test -p tddy-daemon-auth` — lib (72, three new pinning the caller resolver's
+  principal mapping), `token_service_acceptance` (4), `cross_crate_session_token_acceptance` (2).
+- `cargo test -p tddy-daemon-kernel --test kernel_surface_acceptance` (4).
+- `cargo check -p tddy-daemon` — the wiring compiles; the daemon's own suites stay on CI.
+- `cargo clippy -p tddy-host-service -p tddy-daemon-auth --tests -- -D warnings` — clean.

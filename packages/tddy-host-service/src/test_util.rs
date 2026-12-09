@@ -9,7 +9,9 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use tddy_daemon_kernel::config::DaemonConfig;
-use tddy_daemon_kernel::SessionUserResolver;
+use tddy_daemon_kernel::{
+    CallerPrincipal, SessionCaller, SessionCallerResolver, SessionUserResolver,
+};
 
 use crate::service::HostServiceImpl;
 
@@ -46,9 +48,26 @@ pub fn test_user_resolver() -> SessionUserResolver {
     })
 }
 
+/// The caller resolver matching [`test_user_resolver`]: [`TEST_TOKEN`] is the operator's own
+/// sign-in as [`TEST_USER`], everything else is nobody — the wiring the daemon's own gives the
+/// prompt handlers (`#key-unlock` 3/7).
+pub fn test_caller_resolver() -> SessionCallerResolver {
+    Arc::new(|token| {
+        if token == TEST_TOKEN {
+            Some(SessionCaller {
+                login: TEST_USER.to_string(),
+                principal: CallerPrincipal::Operator,
+            })
+        } else {
+            None
+        }
+    })
+}
+
 /// Build a [`HostServiceImpl`] rooted at `tddy_data_dir` with the standard test resolvers.
 pub fn test_service(tddy_data_dir: &Path) -> HostServiceImpl {
     HostServiceImpl::new(test_config(), tddy_data_dir, test_user_resolver())
+        .with_caller_resolver(test_caller_resolver())
 }
 
 /// [`test_service`], for a caller that already owns the path.
