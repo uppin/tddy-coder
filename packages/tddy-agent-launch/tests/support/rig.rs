@@ -171,7 +171,7 @@ impl CloneRig {
             .with_options(self.sshd.client_ssh_args());
         let prompting = tddy_ssh_key::KeyPrompting::AskOperator {
             operator: OPERATOR,
-            asker: &self.endpoint,
+            asker: &*self.endpoint,
             wait: tddy_ssh_key::PromptWait::AtStart,
             context: tddy_ssh_key::PromptContext {
                 session_id: Some(SESSION.to_string()),

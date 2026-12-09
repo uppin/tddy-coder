@@ -15,7 +15,10 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use tddy_core::toolcall::{SshKeyHandler, SshKeyRequest, SshKeyResponse};
 use tddy_spawn::supervisor_client::SpawnBackendChoice;
-use tddy_ssh_key::{KeyLoading, OperatorPassphrase};
+use tddy_ssh_key::{
+    settle_key_for_ssh_host, KeyLoading, KeyOperation, KeyPrompting, KeyRefusal, OperatorPassphrase,
+    PromptContext, PromptWait, SshDestination,
+};
 
 /// The `GIT_SSH_COMMAND` a session's agent runs git with: `tddy-tools`, resolved on the agent's
 /// `PATH`, as the ssh git calls.
@@ -25,8 +28,10 @@ pub const AGENT_GIT_SSH_COMMAND: &str = "tddy-tools git-ssh";
 /// helper, URL or token is among them.
 #[must_use]
 pub fn agent_git_ssh_environment() -> Vec<(String, String)> {
-    // TODO(agent-git-key): implement
-    todo!("agent-git-key: agent_git_ssh_environment")
+    vec![(
+        "GIT_SSH_COMMAND".to_string(),
+        AGENT_GIT_SSH_COMMAND.to_string(),
+    )]
 }
 
 /// Answers one local session's `ssh-key` requests, for its owner.
@@ -48,8 +53,29 @@ pub struct SessionSshKeyHandler {
 #[async_trait]
 impl SshKeyHandler for SessionSshKeyHandler {
     async fn ssh_key(&self, request: SshKeyRequest) -> SshKeyResponse {
-        // TODO(agent-git-key): implement
-        let _ = request;
-        todo!("agent-git-key: SessionSshKeyHandler::ssh_key")
+        let destination = SshDestination::to(request.host).with_options(request.options);
+        let mut shell =
+            tddy_spawn::os_user_shell::OsUserShell::new(self.os_user.clone(), self.backend.clone());
+        if let Some(socket) = &self.agent_socket {
+            shell = shell.with_agent_socket(socket);
+        }
+        let prompting = KeyPrompting::AskOperator {
+            operator: &self.owner,
+            asker: &*self.asker,
+            wait: PromptWait::MidSession,
+            context: PromptContext {
+                session_id: Some(self.session_id.clone()),
+                operation: KeyOperation::AgentGit,
+            },
+        };
+        match settle_key_for_ssh_host(&shell, &destination, prompting, &self.loading).await {
+            Ok(_) => SshKeyResponse::Ready,
+            Err(KeyRefusal::Unanswered { .. }) => SshKeyResponse::Expired,
+            Err(KeyRefusal::NotAnswered { .. }) => SshKeyResponse::Cancelled,
+            Err(refusal) => SshKeyResponse::Refused {
+                // The refusal's own words name the machine, the key and the fix — never a secret.
+                reason: refusal.to_string(),
+            },
+        }
     }
 }

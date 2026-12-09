@@ -11,6 +11,10 @@
 //! email separately — the single argument is what keeps the identity and the token that pushes it
 //! from drifting apart, because there is only one value they can both come from.
 //!
+//! Git's ssh is routed through the session's wrapper (`GIT_SSH_COMMAND`,
+//! [`crate::session_ssh_key::AGENT_GIT_SSH_COMMAND`]), so the agent's own `git fetch`/`git push`
+//! over SSH asks the session's host to unlock the key (`#key-unlock` 4/7) rather than failing.
+//!
 //! # Not the snapshot identity
 //!
 //! `session_room::publish_wip_ref` signs its work-in-progress commits as `tddy-daemon` and goes on
@@ -33,6 +37,10 @@ pub fn session_git_environment(acting: &ActingIdentity) -> Vec<(String, String)>
 
 /// [`session_git_environment`] for a bare [`GitIdentity`] — the one a Local gh project derives from
 /// the host's `gh` login, which has no vault account to build an [`ActingIdentity`] from.
+///
+/// Git's ssh is routed through the session's wrapper ([`crate::session_ssh_key::
+/// agent_git_ssh_environment`]), so the agent's own `git fetch`/`git push` over SSH asks the
+/// session's host to unlock the key instead of failing.
 #[must_use]
 pub fn session_git_environment_of(git: &GitIdentity) -> Vec<(String, String)> {
     let GitIdentity { name, email } = git;
@@ -44,5 +52,6 @@ pub fn session_git_environment_of(git: &GitIdentity) -> Vec<(String, String)> {
     ]
     .into_iter()
     .map(|(key, value)| (key.to_string(), value.clone()))
+    .chain(crate::session_ssh_key::agent_git_ssh_environment())
     .collect()
 }
