@@ -119,6 +119,19 @@ async fn a_detached_tmux_wrapped_tab_stays_live_until_its_tmux_session_ends() {
         .status
         .success());
     daemon.until_the_tab_is_gone(&tab).await;
+    // A watcher begins unable to say whether the agent lives, and its first probe answers alive
+    // here (`#live-truth` 3/5)
+    tddy_testing_commons::wait::eventually_awaiting(
+        "the detached tab's watcher to hold the session live",
+        OBSERVE,
+        || async {
+            let active = daemon.is_listed_active().await;
+            active
+                .then_some(())
+                .ok_or_else(|| "the detached tab's session is not active yet".to_string())
+        },
+    )
+    .await;
     assert!(
         daemon.is_listed_active().await,
         "a detached tmux-wrapped agent still keeps its session active"
