@@ -2,6 +2,7 @@
 
 **Category:** Future enhancement (found by `fix/coder-target-resume`, #998)
 **Source:** `packages/tddy-cli-sessions/src/cli_session_manager/main_exit.rs` (`log_main_exit`), the local `coder ssh` process a target session's main runs
+**Claimed by:** #1189 (`#hard-stop` 1/5). Its termination task marks a main the daemon is stopping (`CliSessionManager::mark_main_stopping`), and `exit_is_a_failure` no longer counts such a main's exit status as a failure. This record is deleted when #1189 is wrapped.
 
 An operator's Stop of a session whose agent runs on a Coder workspace sends SIGTERM to the session's
 local process, which is `coder ssh`, not the agent. `coder ssh` handles the signal and exits with
