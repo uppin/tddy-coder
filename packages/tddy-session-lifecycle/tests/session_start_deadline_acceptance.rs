@@ -113,11 +113,14 @@ fn write_projects(sessions: &tempfile::TempDir, git_url: &str, main_repo_path: &
     .expect("write the projects");
 }
 
-/// A project whose clone never finishes: it is cloned from an SSH remote nothing answers on.
+/// A project whose clone never finishes: it is cloned from a remote nothing answers on. The
+/// remote is HTTPS so the key loader has nothing to settle — a locked-or-missing SSH key is
+/// refused readably before the clone could hang, and the deadline is what a hanging *clone*
+/// proves.
 fn a_daemon_whose_clone_never_finishes() -> ADaemon {
     let sessions = tempfile::tempdir().expect("a sessions directory");
     let repo = sessions.path().join("repos").join(PROJECT);
-    write_projects(&sessions, "ssh://git@192.0.2.1/nobody/nothing.git", &repo);
+    write_projects(&sessions, "https://192.0.2.1/nobody/nothing.git", &repo);
     let (config_dir, config) = a_config_with_a_one_second_start_deadline();
     ADaemon {
         service: Arc::new(a_session_host(config, sessions.path().to_path_buf())),
