@@ -4,6 +4,7 @@
 **Status:** 🚧 In Progress
 **Type:** Feature
 **Complexity**: 5 — a new CLI entry point and a new toolcall request across tddy-tools, tddy-toolcall/core and agent-launch, a spawned real ssh, blocking semantics with cancel
+**PR:** #1191 (draft)
 
 ## Initial Discovery
 
@@ -90,11 +91,27 @@ create**; implementing one here collides with the PR that owns it.
 
 ## Draft PR contract
 
-- The subcommand, with argument parsing and a stub body.
-- The request and response types.
-- The handler type, with its body marked `// TODO(agent-git-key): implement`.
-- The env constant.
-- The failing tests below.
+The contract commit publishes the following. Each body is `// TODO(agent-git-key): implement`.
+
+- **`tddy-toolcall` (`toolcall/ssh_key.rs`):**
+  - `SshKeyRequest { host, options }`
+  - `SshKeyResponse { Ready, Refused { reason }, Expired, Cancelled }`, tagged `outcome`
+  - `trait SshKeyHandler`
+  - `request_ssh_key(socket: Option<&Path>, &SshKeyRequest) -> SshKeyResponse`. It takes the
+    `TDDY_SOCKET` path rather than pass 1's `SessionTokenSource`, because that type's `LocalGh`
+    variant is about `gh` and has no socket.
+  - `ListenerHandlers.ssh_key`. The listener dispatches the `ssh-key` verb to it at green.
+- **`tddy-tools`:** `git_ssh::{GitSshArgs, parse_ssh_destination, run_git_ssh}`, and the
+  `tddy-tools git-ssh` subcommand in `tddy-tools-cli`.
+- **`tddy-agent-launch` (`session_ssh_key.rs`):**
+  - `AGENT_GIT_SSH_COMMAND = "tddy-tools git-ssh"`
+  - `agent_git_ssh_environment()`
+  - `SessionSshKeyHandler { owner, os_user, session_id, backend, agent_socket, asker, loading }`,
+    implementing `SshKeyHandler`.
+  - Green adds the pair to `session_git_environment_of` and binds the handler beside the
+    `github-token` handler: `SessionIdentity`, the host-socket registration and
+    `ListenerHandlers`.
+- **The failing tests** listed below.
 
 ## Green wave
 
@@ -138,17 +155,30 @@ As the PRD describes.
 
 ## Acceptance tests
 
+**Status (pass 2):** written and run red. The operator approved them on 2026-12-09. Three handler-level tests fail first at n1's `SshDestination::of_git_url` stub, so they need n1's behaviour before they exercise this node's handler.
+
 | Test | File | Validates |
 |---|---|---|
-| `an_agents_push_with_a_locked_key_waits_for_the_owner_then_completes` | `packages/tddy-agent-launch/tests/agent_git_ssh_acceptance.rs` | full path, real agent |
-| `the_owner_is_asked_for_ten_minutes_with_the_session_and_agent_git_context` | same | wait and context |
-| `waiting_prints_one_line_and_publishes_the_pending_passphrase_notification` | same | n2 notice |
-| `a_cancelled_prompt_fails_the_push_at_once_naming_the_key` | same | cancel |
+| `an_agents_git_over_ssh_with_a_locked_key_waits_for_the_owner_then_completes` | `packages/tddy-agent-launch/tests/agent_git_ssh_acceptance.rs` (real git, ssh, sshd, ssh-agent, the wrapper and the toolcall socket) | the full path: one prompt, the key in the agent, git completes |
+| `the_owner_is_asked_for_ten_minutes_with_the_session_and_agent_git_context` | same (handler-level) | `MidSession`; `PendingPrompt.context = {session, AgentGit}` |
 | `a_usable_key_goes_straight_to_ssh_without_a_prompt` | same | fast path |
-| `the_local_agent_environment_routes_git_ssh_through_the_wrapper_and_carries_no_askpass` | `packages/tddy-agent-launch/tests/agent_git_ssh_acceptance.rs` | env |
-| `the_ssh_key_response_has_no_field_that_could_carry_a_secret` | `packages/tddy-tools/tests/git_ssh_unit.rs` | type shape |
-| `parses_host_port_and_user_from_git_ssh_arguments` | same | argv |
-| `with_no_session_to_ask_the_wrapper_fails_without_prompting` | same | no source |
+| `a_cancelled_prompt_fails_the_agents_git_at_once` | same | `Cancelled`, nothing loaded |
+| `the_local_agent_environment_routes_git_ssh_through_the_wrapper_and_carries_no_askpass` | same | env |
+| `parses_host_port_and_user_from_git_ssh_arguments`, `options_the_caller_put_in_git_ssh_command_stay_with_the_destination`, `arguments_naming_no_host_are_refused` | `packages/tddy-tools/tests/git_ssh_unit.rs` | argv |
+| `the_ssh_key_response_has_no_field_that_could_carry_a_secret` | same | wire shape (passes; it pins the shape) |
+| `once_the_host_answers_ready_ssh_runs_in_batch_mode_with_gits_arguments` | `packages/tddy-tools-cli/tests/git_ssh_cli.rs` (the binary, a real toolcall listener, a stand-in `ssh`) | `exec ssh -o BatchMode=yes …` |
+| `a_refused_key_exits_non_zero_with_the_hosts_reason_and_ssh_never_runs` | same | refusal |
+| `with_no_session_to_ask_the_wrapper_fails_without_running_ssh` | same | no source |
+| `a_slow_answer_prints_one_waiting_line_and_a_fast_one_prints_none` | same | the waiting line, after the grace only (no sleep: the host holds its answer until the line is read) |
+
+**Reworded:** `waiting_prints_one_line…` is now `a_slow_answer_prints_one_waiting_line_and_a_fast_one_prints_none`
+in the CLI suite. The request is unary, so the wrapper prints the line once the host has not
+answered within a short grace (green picks the grace). It names the host and the inbox, because the
+wrapper knows neither the owner nor the key. The pending notification itself is n2's and is tested
+there.
+
+The toolcall listener binds one socket path per process. So one test per test binary uses it: the
+agent-launch full-path test. The CLI suite shares one listener that answers by destination host.
 
 ## Decisions & trade-offs
 
@@ -168,10 +198,10 @@ the `github-token` precedent, so there is no new secret in the environment.
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` (Step 2b)
 - [x] Create/update PRD documentation
 - [x] Create changeset (this document)
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
-- [ ] USER REVIEW — acceptance tests
-- [ ] TDD Red — write failing unit/integration tests
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
+- [x] USER REVIEW — acceptance tests
+- [x] TDD Red — write failing unit/integration tests
 - [ ] TDD Green — implement with quality code
 - [ ] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete

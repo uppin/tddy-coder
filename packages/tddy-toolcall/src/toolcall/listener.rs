@@ -139,6 +139,10 @@ pub struct ListenerHandlers {
     pub conversation_spawn: Option<Arc<dyn ConversationSpawnHandler>>,
     /// Answers `github-token`; absent, the verb is refused — there is no environment fallback.
     pub github_credential: Option<Arc<dyn GithubCredentialHandler>>,
+    /// Answers `ssh-key` (`#key-unlock` 4/7); absent, the verb is refused and the agent's ssh does
+    /// not run.
+    // TODO(agent-git-key): dispatch the `ssh-key` verb to it.
+    pub ssh_key: Option<Arc<dyn crate::toolcall::ssh_key::SshKeyHandler>>,
 }
 
 /// Like [`start_toolcall_listener`], but binds a per-instance [`ConversationSpawnHandler`] onto
@@ -166,6 +170,7 @@ pub fn start_toolcall_listener_with_conversation_handler(
         ListenerHandlers {
             conversation_spawn: conversation_spawn_handler,
             github_credential: None,
+            ssh_key: None,
         },
     )
 }

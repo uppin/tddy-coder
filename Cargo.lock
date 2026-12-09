@@ -15241,6 +15241,7 @@ dependencies = [
  "tddy-service",
  "tddy-session-activity",
  "tddy-session-tool-client",
+ "tddy-ssh-key",
  "tddy-stdio",
  "tddy-terminal-rpc",
  "tddy-tool-engine",

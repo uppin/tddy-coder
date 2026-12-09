@@ -22,8 +22,11 @@ the key is locked, the daemon asks the session's owner:
 - it waits up to 10 minutes
 
 The daemon then loads the key into the OS user's agent for the configured lifetime. Meanwhile the
-wrapper prints one line to stderr: `tddy: waiting for <operator> to unlock <key> for <host>`. After
-that, ssh runs in batch mode through the agent.
+wrapper prints one line to stderr once the host has not answered within a short grace:
+`tddy: waiting for the session's owner to unlock the SSH key for <host> (see the session's inbox)`.
+A key that is already usable answers inside the grace, so a routine git command prints nothing. The
+request is unary, so the wrapper knows only the host it asked about, not the owner or the key.
+After that, ssh runs in batch mode through the agent.
 
 The agent learns only the outcome. No passphrase and no answerable token ever reaches its
 processes. A cancelled or expired prompt fails the git at once, with a message naming the key and
@@ -36,8 +39,9 @@ the fix.
 - [ ] `git push` over SSH with a locked key not in the agent blocks. The owner gets a 10-minute
       prompt, with context `{session, AgentGit}`, visible in their inbox. On the answer the key is
       loaded with the lifetime and the push completes.
-- [ ] While it waits, stderr carries exactly one waiting line, and the session shows the pending
-      passphrase notification.
+- [ ] While it waits past the grace, stderr carries exactly one waiting line, and the session shows
+      the pending passphrase notification (n2's). A key that answers inside the grace prints
+      nothing.
 - [ ] Cancel or expiry fails the git at once, naming the key and saying how to retry. No secret is
       in the output.
 - [ ] A key that is already usable runs ssh with no daemon prompt and no added latency beyond the

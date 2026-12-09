@@ -14,6 +14,7 @@ mod github_token_client;
 mod listener;
 pub mod lsp;
 pub mod restructure;
+pub mod ssh_key;
 pub mod transition;
 
 pub use build::{
@@ -36,6 +37,7 @@ pub use listener::{
 };
 pub use lsp::{lsp_executor, register_lsp_executor, LspExecutor, LspQuery};
 pub use restructure::{register_restructure_executor, restructure_executor, RestructureExecutor};
+pub use ssh_key::{request_ssh_key, SshKeyHandler, SshKeyRequest, SshKeyResponse};
 pub use transition::{
     clear_transition_handler, register_transition_handler, transition_handler, TransitionHandler,
     TransitionRelayOutcome,
