@@ -61,7 +61,12 @@ impl LaunchSessions {
                 &req.session_token,
             )
             .await?;
-        Ok(Response::new(SignalSessionResponse { ok: true, message }))
+        Ok(Response::new(SignalSessionResponse {
+            ok: true,
+            message,
+            // TODO(terminate-task): implement — the termination task's id and outcome.
+            ..Default::default()
+        }))
     }
 
     /// Sends `signal` to the session in `session_dir` as [`Self::signal_session_dir`] does, and —

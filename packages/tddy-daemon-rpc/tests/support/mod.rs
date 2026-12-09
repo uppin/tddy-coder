@@ -664,6 +664,16 @@ pub fn a_host(instance_id: &str, peers: &Arc<InProcessPeers>) -> Host {
     host_built_by(instance_id, peers, test_config())
 }
 
+/// [`a_host`] over `config` — for a suite that sets what it tests, such as a short
+/// `session_stop.grace_secs` (`#hard-stop` 1/5).
+pub fn a_host_configured(
+    instance_id: &str,
+    peers: &Arc<InProcessPeers>,
+    config: tddy_daemon_kernel::config::DaemonConfig,
+) -> Host {
+    host_built_by(instance_id, peers, config)
+}
+
 /// [`a_host`], whose daemon mints its routing id per run
 /// (`daemon_instance_id_append_startup_timestamp`, the shipped desktop template): `instance_id` is
 /// the **durable** id the daemon keeps across restarts, and it answers the common room under

@@ -146,7 +146,13 @@ pub fn coding_agents_with_binaries_over(
 /// [`DaemonSessionHost::install_sandbox_rpc_bridge`] itself, as [`test_service`] does.
 #[must_use]
 pub fn test_host(sessions_base: PathBuf) -> DaemonSessionHost {
-    let config = test_config();
+    test_host_with_config(sessions_base, test_config())
+}
+
+/// [`test_host`] over `config` instead of [`test_config`] — for a suite that sets what it tests
+/// (a short `session_stop.grace_secs`, `#hard-stop` 1/5).
+#[must_use]
+pub fn test_host_with_config(sessions_base: PathBuf, config: DaemonConfig) -> DaemonSessionHost {
     let tddy_data_dir = sessions_base.clone();
     let sessions_base_resolver: SessionsBaseResolver =
         Arc::new(move |_| Some(sessions_base.clone()));
@@ -184,7 +190,7 @@ pub struct TestDaemon {
 }
 
 pub use crate::test_util::held_agents::{
-    conversation_is_open, open_a_remote_conversation, HeldMain,
+    conversation_is_open, open_a_remote_conversation, HeldMain, StandInTemperament,
 };
 
 impl TestDaemon {
@@ -432,6 +438,13 @@ pub fn test_service(sessions_base: PathBuf) -> TestDaemon {
     TestDaemon {
         inner: new_connection_service(sessions_base),
     }
+}
+
+/// [`test_service`] over `config` (`#hard-stop` 1/5).
+pub fn test_service_with_config(sessions_base: PathBuf, config: DaemonConfig) -> TestDaemon {
+    let service = Arc::new(test_host_with_config(sessions_base, config));
+    service.install_sandbox_rpc_bridge();
+    TestDaemon { inner: service }
 }
 
 /// Block until `host.HostService` lists `peer_instance_id` among this daemon's eligible peers.

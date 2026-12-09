@@ -19,7 +19,7 @@
 | `packages/tddy-pty/docs/code-issues/oversized-file-runtime.md` (529 > 500) | — **Unrelated by design.** The PTY cancel branch (`runtime.rs:221-226`) is not edited: the termination task ends the agent *before* any path cancels its PTY task, so the cancel finds the child already gone. |
 | `packages/tddy-pty/docs/code-issues/complexity-runtime-spawn-child-and-pump.md` | — Unrelated, same reason. |
 | `packages/tddy-session-lifecycle/docs/code-issues/complexity-daemon-rpc-handler-handle-rpc.md` | — Unrelated: no RPC is added to the session-lifecycle dispatcher; `SignalSession` keeps its route. |
-| `tddy-daemon-kernel/src/config.rs` (1783 lines, no code-issue record) | ⚠ **During.** This node adds one `session_stop` block. It adds the struct in its own module (`config/session_stop.rs` or `session_stop_config.rs`) and only the field + default to `config.rs`, so the file grows by ~4 lines. |
+| `tddy-daemon-kernel/src/config.rs` (1783 lines, no code-issue record) | ⚠ **During.** This node adds one `session_stop` block. It adds the struct in its own module (`config/session_stop.rs`) and only the field + default to `config.rs`, so the file grows by about a dozen lines (field, doc, default, re-export). |
 
 ## Affected Packages
 
@@ -162,11 +162,68 @@ Per the Responsibility section.
 - [ ] `main_exit.rs` reads the daemon-stopped mark.
 - [ ] Web pending state.
 
+## Green steps
+
+For the implementer, in order. Each step names the tests it turns green. Run them scoped (`./test -p <pkg> -- <name>`). Build `tddy-tools-cli` first in a fresh worktree.
+
+1. **`SessionStopConfig::stop_answer_deadline`** (`tddy-daemon-kernel/src/config/session_stop.rs`): `self.grace() + STOP_ANSWER_SLACK`. Turns green `a_stops_answer_is_waited_for_the_grace_plus_the_slack`.
+2. **`group_to_kill`** (`tddy-agent-launch/src/stop_target.rs`): `Some(agent_pgid)` when `agent_pgid == agent_pid as i32 && agent_pgid != daemon_pgid`, otherwise `None`. Turns green the three `stop_target` group tests.
+3. **`StopTarget::is_running`**:
+   - for `Process`, `tddy_cli_sessions::process_start::process_start(pid) == Some(start)`;
+   - for `ProcessTab`, whether `cli` still holds the session's tab child.
+   - Turns green the two start-time tests.
+4. **`TerminationOutcome::to_proto`**: a one-to-one match onto `StopOutcome`. Turns green `each_way_an_agent_ends_maps_to_its_stop_outcome`.
+5. **`StopTarget::resolve`**:
+   - reads, in the order `terminate_session_dir` already dispatches: the process tab, then the local tmux run (pane pid plus its roster `START_PROPERTY` → `TmuxPane`), then the sandbox runner, then the PTY main child (`PtyMain`);
+   - takes each pid's start with `process_start`;
+   - returns `None` when nothing is held.
+   - The PTY child's pid is already what `signal_held_session` reads. Keep that lookup, and do not add a second one.
+6. **`TerminateAgent::run`**:
+   - `ctx.log()` each step: "SIGTERM <pid>", "waiting <grace>s", then "exited after <n>ms" or "grace ran out; SIGKILL <pid> and group <pgid>";
+   - send SIGTERM through `deliver_signal`, or for `TmuxPane` kill the tmux session first the way `tmux_agent_end.rs` does;
+   - then `tokio::select!` over `ctx.cancel_token().cancelled()` and a poll of `target.is_running` until the grace deadline;
+   - poll interval 50 ms, which is the process probe and not a test sleep;
+   - on cancel or grace expiry, SIGKILL the pid if it `is_running`, plus `killpg(group_to_kill(pid, getpgid(pid), getpgid(0)))`;
+   - `ctx.set_result(json!({"outcome": outcome.to_proto().as_str_name()}))` and return `TaskStatus::Completed`.
+   - **Never write the pid into `pid_slot`.**
+   - Fold `tmux_agent_end.rs`'s escalation into this step instead of keeping it as a ninth helper (discovery § 3).
+7. **`spawn_termination` / `termination_outcome`**:
+   - `registry.spawn_with(Box::new(body), TaskSpec { kind: TERMINATE_TASK_KIND, session_id, labels: {LABEL_STOP_CAUSE: cause.label()}, retention: Retention::Kept, with_log: true, .. })`;
+   - `termination_outcome` awaits `status_watch()` until terminal and parses `result_json`.
+8. **Before signalling, mark the main as stopping**:
+   - `CliSessionManager::mark_main_stopping` sets a flag on the held main;
+   - `exit_is_a_failure(status, stopped_by_daemon)` returns `false` whenever `stopped_by_daemon`, and otherwise keeps today's rule;
+   - the main-exit classifier reads the flag.
+   - Turns green the two `main_exit` tests, and closes the 2026-11-22 coder exit-1 todo; delete that todo file at wrap.
+9. **`terminate_session_dir`** (`svc_signal_delete_session.rs:80`):
+   - resolve the target;
+   - if it is `None`, answer `ALREADY_GONE` (keep today's "has ended" error for the tool's existing test);
+   - otherwise `mark_main_stopping`, `spawn_termination(.., StopCause::Terminate, ..)`, await `termination_outcome`;
+   - answer `SignalSessionResponse { ok, message, task_id, outcome }`, and remove the `TODO(terminate-task)` there.
+   - Grace: `config.session_stop.grace()`.
+   - SIGKILL requested by the caller: spawn with a zero grace.
+   - The `TerminateSession` tool (`tddy-tool-engine/src/project_home_terminate.rs`) puts `task_id` and `outcome` (`as_str_name`) in its JSON.
+   - Turns green the five `terminate_session_acceptance.rs` tests and `signal_session_sigterm_answers_the_termination_task_once_the_agent_is_killed`.
+10. **Forwarded stops**: a `SignalSession` or `TerminateSession` forwarded to the codebase host uses `config.session_stop.stop_answer_deadline()` instead of `PEER_FORWARD_TIMEOUT` (`tddy-daemon-kernel/src/peer_forwarding.rs:106`), for those two calls only. `terminate_stops_a_session_on_another_host` must stay green.
+11. **Close** (`close_tabs.rs:44` `end_main`): stop through step 9's path with `StopCause::Close`, and only then run `stop_what_holds_the_worktree` (`:124`). The PTY cancel now finds a dead child. Turns green `close_kills_a_main_that_ignores_sigterm_after_the_grace`.
+12. **Delete** (`svc_signal_delete_session.rs`): run the termination with `StopCause::Delete` before `forget_session_state` (`:325`) cancels anything. Turns green `delete_gives_the_main_its_grace_before_anything_is_cancelled`.
+13. **Project delete** (`tddy-daemon-rpc/src/project/project_sessions.rs:66`): `StopCause::ProjectDelete`, awaiting each session's task. Run them concurrently so N frozen agents cost one grace, not N.
+14. **Web**:
+    - the inspector's Terminate button (`tddy-session-web`) holds a pending state while `signalSession` is in flight: text "Terminating…", `disabled`;
+    - it clears when the call answers;
+    - the call's client deadline is the stop-answer deadline, not the default unary timeout.
+    - Turns green `SessionTerminatePending.cy.tsx` (run it unsandboxed).
+15. **Gates**:
+    - `cargo clippy -p tddy-daemon-kernel -p tddy-agent-launch -p tddy-cli-sessions -p tddy-session-lifecycle -p tddy-daemon-rpc -p tddy-tool-engine -- -D warnings` under `./dev`;
+    - `cargo fmt`;
+    - `./test` scoped to those packages;
+    - commit `schema-manifest.json` if the build rewrote it.
+
 ## Testing Plan
 
 - **Integration, primary** (real processes, in-process daemon, grace configured to 1–2 s):
   - `tddy-daemon-rpc/tests/terminate_session_acceptance.rs` (extends the file that pins today's single SIGTERM);
-  - `tddy-session-lifecycle/tests/close_session.rs` and `delete_session.rs`, reusing `AgentTemperament::IgnoresHangupAndTerminationAndNeverReadsItsPane` and the `held_agents.rs` stubs.
+  - `tddy-session-lifecycle/tests/close_session.rs` and `delete_session_escalation.rs`, reusing `AgentTemperament::IgnoresHangupAndTerminationAndNeverReadsItsPane` and the `held_agents.rs` stubs.
 - **Readiness through piped stdout lines, no sleeps** (`tests-no-hard-coded-sleeps`). A stub prints `ready` once its trap is installed.
 - **Unit**: `stop_target.rs` (group rule), `terminate_task.rs` (outcome mapping under a paused clock), the `session_stop` config default and YAML, `main_exit.rs` classification, the forwarded-call deadline.
 - **Web**: one Cypress component spec (`mountWithRpc` + `anInMemoryRpcBackend`, a backend whose `signalSession` answers only when the test releases it).
@@ -181,9 +238,11 @@ Per the Responsibility section.
 | `terminate_runs_as_a_kept_terminate_session_task_whose_log_names_each_step` | same |
 | `cancelling_a_termination_task_kills_the_agent_at_once` | same |
 | `close_kills_a_main_that_ignores_sigterm_after_the_grace` | `packages/tddy-session-lifecycle/tests/close_session.rs` |
-| `delete_gives_the_main_its_grace_before_anything_is_cancelled` | `packages/tddy-session-lifecycle/tests/delete_session.rs` |
-| `the_terminate_tool_answers_the_task_and_how_the_agent_ended` | `packages/tddy-daemon-rpc/tests/project_home_lifecycle_tools_acceptance.rs` |
+| `delete_gives_the_main_its_grace_before_anything_is_cancelled` | `packages/tddy-session-lifecycle/tests/delete_session_escalation.rs` |
+| `signal_session_sigterm_answers_the_termination_task_once_the_agent_is_killed` | same |
 | `the terminate button reads Terminating… until the stop answers` | `packages/tddy-session-web/cypress/component/SessionTerminatePending.cy.tsx` |
+
+Every `terminate_session_acceptance.rs` test stops the session through the `TerminateSession` tool and reads `task_id` and `outcome` from its JSON answer, so the tool's answer is pinned there and not by a separate test.
 
 Unit tests:
 
@@ -192,8 +251,8 @@ Unit tests:
 | a group is killed only when the agent leads it and it is not the daemon's | `packages/tddy-agent-launch/src/stop_target.rs` |
 | a pid whose start time changed is never signalled | same |
 | each way the agent ends maps to its outcome | `packages/tddy-agent-launch/src/terminate_task.rs` |
-| `session_stop.grace_secs` defaults to 30 and reads from YAML | `packages/tddy-daemon-kernel/src/session_stop_config.rs` |
-| a forwarded SignalSession waits for the grace plus slack | `packages/tddy-daemon-kernel/src/peer_forwarding.rs` |
+| `session_stop.grace_secs` defaults to 30 and reads from YAML | `packages/tddy-daemon-kernel/src/config/session_stop.rs` |
+| a stop's answer is waited for the grace plus the slack (`stop_answer_deadline`, which a forwarded `SignalSession`/`TerminateSession` uses) | `packages/tddy-daemon-kernel/src/config/session_stop.rs` |
 | a main the daemon is stopping is logged as stopped, whatever its exit status | `packages/tddy-cli-sessions/src/cli_session_manager/main_exit.rs` |
 
 ## Technical Debt & Production Readiness
@@ -225,16 +284,30 @@ Planner choices, approved by the operator with the pass-1 drafts on 2026-12-09:
 
 ## Validation Results
 
+**Red state, 2026-12-09.** These runs are scoped to the touched packages. Every new test fails because n1's implementation is missing: a `todo!()` panic, or an assertion on the answer or task that is not there yet. Every existing test in the same targets still passes.
+
+| Target | New, failing | Existing, passing |
+|---|---|---|
+| `tddy-daemon-kernel --lib config::session_stop` | 1 (`stop_answer_deadline`) | 2 (the grace's default and YAML; their surface is real config) |
+| `tddy-agent-launch --lib stop_target terminate_task` | 6 | 1 (`every_stop_cause_has_its_own_label`; the labels are surface) |
+| `tddy-cli-sessions --lib main_exit` | 2 | 3 |
+| `tddy-daemon-rpc --test terminate_session_acceptance` | 5 (outcome empty, no task) | 4 |
+| `tddy-session-lifecycle --test delete_session_escalation` | 2 (no outcome; no `terminate_session` task) | — |
+| `tddy-session-lifecycle --test close_session` | 1 (no `terminate_session` task) | 65 |
+| `SessionTerminatePending.cy.tsx` | 1 (button reads `Terminate`, not `Terminating…`) | — |
+
+Scoped clippy (`-p tddy-daemon-kernel -p tddy-agent-launch -p tddy-cli-sessions -p tddy-session-lifecycle -p tddy-daemon-rpc --all-targets -- -D warnings`) is clean apart from master's existing unused `tddy_fs::Fs` import at `tddy-session-activity/src/session_deletion.rs:10`, which this change does not touch. The run passed with `-A unused_imports`, and no unused import is reported in the touched crates.
+
 ## TODO
 
 - [x] Record initial discovery (`2026-12-09-hard-stop-terminate-task-initial-discovery.md`)
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` for items this change touches (Step 2b)
 - [x] Create/update PRD documentation
 - [x] Create changeset (this document)
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
-- [ ] USER REVIEW — acceptance tests
-- [ ] TDD Red — write failing unit/integration tests
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
+- [x] USER REVIEW — acceptance tests (approved by the operator, 2026-12-09)
+- [x] TDD Red — write failing unit/integration tests
 - [ ] TDD Green — implement with quality code
 - [ ] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete
