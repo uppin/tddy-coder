@@ -334,8 +334,9 @@ impl ToolCallResponse {
             ToolCallResponse::GithubTokenOk { token } => {
                 serde_json::json!({"status":"ok","token":token.expose()})
             }
-            ToolCallResponse::SshKeyOk { answer } => serde_json::to_value(answer)
-                .unwrap_or(serde_json::Value::Null),
+            ToolCallResponse::SshKeyOk { answer } => {
+                serde_json::to_value(answer).unwrap_or(serde_json::Value::Null)
+            }
         };
         wire.to_string()
     }

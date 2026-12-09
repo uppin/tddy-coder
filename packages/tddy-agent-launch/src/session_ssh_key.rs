@@ -16,8 +16,8 @@ use async_trait::async_trait;
 use tddy_core::toolcall::{SshKeyHandler, SshKeyRequest, SshKeyResponse};
 use tddy_spawn::supervisor_client::SpawnBackendChoice;
 use tddy_ssh_key::{
-    settle_key_for_ssh_host, KeyLoading, KeyOperation, KeyPrompting, KeyRefusal, OperatorPassphrase,
-    PromptContext, PromptWait, SshDestination,
+    settle_key_for_ssh_host, KeyLoading, KeyOperation, KeyPrompting, KeyRefusal,
+    OperatorPassphrase, PromptContext, PromptWait, SshDestination,
 };
 
 /// The `GIT_SSH_COMMAND` a session's agent runs git with: `tddy-tools`, resolved on the agent's

@@ -1,5 +1,6 @@
 use crate::connection_service::session_acting_identity::SessionAccountAccess;
 use crate::connection_service::session_acting_identity::SessionIdentity;
+use tddy_host_service::ssh_agent::AgentSocketResolver as _;
 use tddy_projects::project_storage::ProjectData;
 
 impl super::DaemonSessionHost {
@@ -47,10 +48,12 @@ impl super::DaemonSessionHost {
             .with_github_cli(self.github_cli.clone())
     }
 
-    /// The identity a session of `project_id` is launched with: its commit pairs and the handler
-    /// that answers its tools' `github-token`, from the source the session was started with (its
-    /// recorded `github-source.yaml`) or, with none, this host's row of the project as it stands
-    /// now. A project that cannot be read — logged — yields neither.
+    /// The identity a session of `project_id` is launched with: its commit pairs, the handler
+    /// that answers its tools' `github-token`, and the handler that answers its agent's
+    /// `ssh-key` request — from the source the session was started with (its recorded
+    /// `github-source.yaml`) or, with none, this host's row of the project as it stands now. A
+    /// project that cannot be read — logged — yields neither token handler; the ssh-key handler
+    /// depends on this host alone, so it is attached however the project resolved.
     pub(crate) fn session_identity(
         &self,
         os_user: &str,
@@ -60,21 +63,89 @@ impl super::DaemonSessionHost {
     ) -> SessionIdentity {
         let project = self.project_row(os_user, session_id, project_id);
         let access = self.session_account_access(session_token);
-        let Some(sessions_base) = tddy_daemon_kernel::user_paths::sessions_base_for_user(
+        let mut identity = match tddy_daemon_kernel::user_paths::sessions_base_for_user(
             os_user,
             Some(&self.tddy_data_dir),
-        ) else {
+        ) {
+            Some(sessions_base) => access.session_identity_in(
+                session_id,
+                os_user,
+                &tddy_core::session_lifecycle::unified_session_dir_path(&sessions_base, session_id),
+                project.as_ref(),
+            ),
+            None => {
+                log::warn!(
+                    target: "tddy_daemon::connection_service",
+                    "session {session_id} has no account identity: could not resolve sessions path"
+                );
+                access.project_session_identity(session_id, None)
+            }
+        };
+        identity.ssh_key = self.session_ssh_key_handler(os_user, session_id, session_token);
+        identity
+    }
+
+    /// The handler that answers this session's agent's `ssh-key` requests by settling the key as
+    /// its OS user (`#key-unlock` 4/7), or `None` — logged — when this host cannot build one:
+    /// nobody owns the session's token, or this daemon has no askpass endpoint to ask through.
+    /// Everything else the handler needs is on `self`, which is why it is built here and not
+    /// inside `SessionAccountAccess`.
+    fn session_ssh_key_handler(
+        &self,
+        os_user: &str,
+        session_id: &str,
+        session_token: &str,
+    ) -> Option<std::sync::Arc<dyn tddy_core::toolcall::SshKeyHandler>> {
+        let Some(owner) = (self.user_resolver)(session_token) else {
             log::warn!(
                 target: "tddy_daemon::connection_service",
-                "session {session_id} has no account identity: could not resolve sessions path"
+                "session {session_id} gets no ssh-key handler: its session token names no owner \
+                 to ask"
             );
-            return access.project_session_identity(session_id, None);
+            return None;
         };
-        access.session_identity_in(
-            session_id,
-            os_user,
-            &tddy_core::session_lifecycle::unified_session_dir_path(&sessions_base, session_id),
-            project.as_ref(),
-        )
+        let Some(asker) = self.installs.askpass.clone() else {
+            log::warn!(
+                target: "tddy_daemon::connection_service",
+                "session {session_id} gets no ssh-key handler: this host has no askpass endpoint \
+                 to ask through"
+            );
+            return None;
+        };
+        // `Ok(None)` and `Err` alike leave the handler without a socket: the settle then refuses
+        // readably naming the machine, rather than the session starting without a handler.
+        let agent_socket =
+            match tddy_host_service::ssh_agent::WellKnownAgentSockets.socket_for(os_user) {
+                Ok(socket) => socket,
+                Err(error) => {
+                    log::warn!(
+                        target: "tddy_daemon::connection_service",
+                        "session {session_id}'s ssh-key handler gets no agent socket for \
+                         {os_user}: {error}"
+                    );
+                    None
+                }
+            };
+        Some(std::sync::Arc::new(
+            tddy_agent_launch::session_ssh_key::SessionSshKeyHandler {
+                owner,
+                os_user: os_user.to_string(),
+                session_id: session_id.to_string(),
+                backend: self.spawn_backend(),
+                agent_socket,
+                asker,
+                loading: tddy_ssh_key::KeyLoading {
+                    lifetime: tddy_ssh_key::KeyLifetime::from_config_seconds(
+                        self.config()
+                            .ssh_keys
+                            .as_ref()
+                            .and_then(|keys| keys.agent_lifetime_seconds),
+                    ),
+                    site: tddy_ssh_key::KeySite::DaemonHost {
+                        askpass: tddy_agent_launch::clone_ssh_env::resolve_askpass_path(),
+                    },
+                },
+            },
+        ))
     }
 }

@@ -407,6 +407,11 @@ pub struct SessionIdentity {
     /// `None` only when the project could not be read; a project that does not resolve still binds
     /// a handler, which refuses each request with the resolver's own message.
     pub github_credential: Option<SharedGithubCredential>,
+    /// The handler the session's agent's `ssh-key` request is answered by (`#key-unlock` 4/7): it
+    /// settles the key as the session's OS user, asking the session's owner. `None` when the
+    /// daemon host that starts the session cannot ask anyone — the agent's git over SSH is then
+    /// refused with the wrapper's own "no session to ask" words.
+    pub ssh_key: Option<Arc<dyn tddy_core::toolcall::SshKeyHandler>>,
     /// The GitHub host a **Local gh** session asks `gh` about; `None` for a vault-backed session.
     /// Set even when `gh` could not answer at start, so the steps that later need a token fail in
     /// `gh`'s own words.
@@ -485,6 +490,7 @@ impl SessionAccountAccess {
             return SessionIdentity {
                 git_environment: Vec::new(),
                 github_credential: None,
+                ssh_key: None,
                 local_gh_hostname: None,
                 is_local_gh: false,
             };
@@ -514,6 +520,9 @@ impl SessionAccountAccess {
                 access: self.clone(),
                 pinned,
             })),
+            // The daemon host that starts the session attaches its own ssh-key handler after this
+            // (`svc_session_identity_wiring`): everything it needs is on that host, not here.
+            ssh_key: None,
             local_gh_hostname: None,
             is_local_gh: false,
         }
@@ -612,6 +621,7 @@ impl SessionAccountAccess {
                 return SessionIdentity {
                     git_environment: Vec::new(),
                     github_credential,
+                    ssh_key: None,
                     local_gh_hostname: None,
                     is_local_gh: true,
                 };
@@ -636,6 +646,7 @@ impl SessionAccountAccess {
         SessionIdentity {
             git_environment,
             github_credential,
+            ssh_key: None,
             local_gh_hostname: Some(hostname),
             is_local_gh: true,
         }

@@ -34,7 +34,7 @@ use tddy_rpc::{RpcMessage, Status};
 // the address without either crate depending on the other.
 pub use tddy_core::toolcall::{
     CONVERSATION_START_CANCEL_METHOD, CONVERSATION_START_STATUS_METHOD, GITHUB_TOKEN_METHOD,
-    HOST_SESSION_SERVICE, SPAWN_CONVERSATION_METHOD, START_CONVERSATION_METHOD,
+    HOST_SESSION_SERVICE, SPAWN_CONVERSATION_METHOD, SSH_KEY_METHOD, START_CONVERSATION_METHOD,
 };
 
 /// What the daemon registered for one tool session when it started or resumed it.
@@ -47,6 +47,9 @@ pub struct RegisteredSession {
     /// Answers `github_token` from the session's assignment snapshot and start token; `None` when
     /// the session's project could not be read.
     pub github_credential_handler: Option<Arc<dyn GithubCredentialHandler>>,
+    /// Answers `ssh_key` by settling the key as the session's OS user, asking its owner
+    /// (`#key-unlock` 4/7); `None` when this host cannot ask anyone.
+    pub ssh_key_handler: Option<Arc<dyn tddy_core::toolcall::ssh_key::SshKeyHandler>>,
 }
 
 /// One registered session and the process it was last started as.
@@ -279,6 +282,21 @@ impl HostSessionService {
         serde_json::to_vec(&serde_json::json!({ "token": token }))
             .map_err(|e| Status::internal(format!("serialize github-token response: {e}")))
     }
+
+    async fn handle_ssh_key(&self, payload: &[u8]) -> Result<Vec<u8>, Status> {
+        let session = self.session_for(payload)?;
+        let handler = session.ssh_key_handler.ok_or_else(|| {
+            Status::failed_precondition(
+                "no SSH key can be unlocked for this session: its host has no ssh-key handler \
+                 for it",
+            )
+        })?;
+        let request: tddy_core::toolcall::ssh_key::SshKeyRequest = serde_json::from_slice(payload)
+            .map_err(|e| Status::invalid_argument(format!("invalid ssh-key request: {e}")))?;
+        let answer = handler.ssh_key(request).await;
+        serde_json::to_vec(&answer)
+            .map_err(|e| Status::internal(format!("serialize ssh-key response: {e}")))
+    }
 }
 
 #[async_trait]
@@ -301,6 +319,7 @@ impl RpcService for HostSessionService {
                     .await
             }
             GITHUB_TOKEN_METHOD => self.handle_github_token(&message.payload).await,
+            SSH_KEY_METHOD => self.handle_ssh_key(&message.payload).await,
             _ => Err(Status::unimplemented(format!(
                 "HostSessionService has no method {service}/{method}"
             ))),
@@ -365,6 +384,7 @@ mod tests {
             os_user: os_user.to_string(),
             conversation_spawn_handler: None,
             github_credential_handler: None,
+            ssh_key_handler: None,
         }
     }
 

@@ -63,7 +63,9 @@ pub async fn request_ssh_key(socket: Option<&Path>, request: &SshKeyRequest) -> 
                 return match serde_json::from_value(response) {
                     Ok(answer) => answer,
                     Err(e) => SshKeyResponse::Refused {
-                        reason: format!("the session host sent an unrecognised answer to ssh-key: {e}"),
+                        reason: format!(
+                            "the session host sent an unrecognised answer to ssh-key: {e}"
+                        ),
                     },
                 };
             }

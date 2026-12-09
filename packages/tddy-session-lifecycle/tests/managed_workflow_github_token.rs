@@ -44,6 +44,7 @@ fn a_managed_session_whose_credential_is(credential: Option<Result<String, Strin
         socket_dir.path(),
         None,
         handler,
+        None,
     )
     .expect("set_up_managed_workflow must succeed");
     Session {

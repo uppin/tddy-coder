@@ -565,6 +565,7 @@ fn wired_as_a_child_of(
         role: crate::project_home_launch::StartRole::ordinary(),
         session_tool_token: None,
         github_credential_handler: None,
+        ssh_key_handler: None,
         reports_to: Some(&reports_to),
         on_target,
     })

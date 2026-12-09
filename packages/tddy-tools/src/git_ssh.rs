@@ -51,9 +51,9 @@ pub fn parse_ssh_destination(args: &[String]) -> Result<SshDestination, String> 
         }
         options.push(argument.clone());
         if VALUE_TAKING_OPTIONS.contains(&argument.as_str()) {
-            let value = args
-                .get(index + 1)
-                .ok_or_else(|| format!("the option {argument} takes a value, and git's ssh arguments name none"))?;
+            let value = args.get(index + 1).ok_or_else(|| {
+                format!("the option {argument} takes a value, and git's ssh arguments name none")
+            })?;
             options.push(value.clone());
             index += 1;
         }
@@ -69,8 +69,8 @@ pub fn parse_ssh_destination(args: &[String]) -> Result<SshDestination, String> 
 /// The ssh options whose value is the *next* argument. Any other dashed argument (`-4`, `-6`,
 /// `-A`, `-v`, clustered `-vv`, …) stands alone.
 const VALUE_TAKING_OPTIONS: [&str; 20] = [
-    "-b", "-c", "-D", "-E", "-e", "-F", "-i", "-I", "-J", "-L", "-l", "-m", "-O", "-o", "-p",
-    "-Q", "-R", "-S", "-w", "-W",
+    "-b", "-c", "-D", "-E", "-e", "-F", "-i", "-I", "-J", "-L", "-l", "-m", "-O", "-o", "-p", "-Q",
+    "-R", "-S", "-w", "-W",
 ];
 
 /// How long the wrapper waits for the session host's first sign of life before saying it waits:

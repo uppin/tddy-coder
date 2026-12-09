@@ -146,6 +146,7 @@ impl LaunchSessions {
                 os_user: session.os_user.to_string(),
                 conversation_spawn_handler,
                 github_credential_handler: session.github_credential,
+                ssh_key_handler: session.ssh_key,
             },
         );
         Some(path.to_string_lossy().into_owned())
@@ -201,4 +202,7 @@ pub(crate) struct ToolSessionHostRegistration<'a> {
     pub(crate) account_access: SessionAccountAccess,
     /// Answers the session's `github_token` request; `None` when its project could not be read.
     pub(crate) github_credential: Option<crate::session_acting_identity::SharedGithubCredential>,
+    /// Answers the session agent's `ssh_key` request by settling the key as its OS user
+    /// (`#key-unlock` 4/7); `None` when this host cannot ask anyone.
+    pub(crate) ssh_key: Option<Arc<dyn tddy_core::toolcall::ssh_key::SshKeyHandler>>,
 }

@@ -796,6 +796,7 @@ async fn one_os_users_socket_cannot_fetch_another_os_users_session_token() {
             os_user: "alice".to_string(),
             conversation_spawn_handler: None,
             github_credential_handler: Some(Arc::new(AnswersWith("ghp_alice_token"))),
+            ssh_key_handler: None,
         },
     );
     let sockets = tempfile::tempdir().unwrap();

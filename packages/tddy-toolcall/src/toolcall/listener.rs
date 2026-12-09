@@ -7,7 +7,6 @@ use super::{
     InvokeActionRequestWire, ListActionsRequestWire, SubmitRequestWire, ToolCallRequest,
     ToolCallResponse, TransitionRelayOutcome, TransitionRequestWire,
 };
-use crate::toolcall::ssh_key::SshKeyRequest;
 use crate::session_actions::{
     classify_session_actions_exit_code, derive_repo_key, invoke_action_core, list_action_summaries,
     repo_actions_root, DiscoveryQuery,
@@ -15,6 +14,7 @@ use crate::session_actions::{
 use crate::toolcall::conversation_wire::ConversationStartRequestWire;
 use crate::toolcall::conversation_wire::SpawnConversationRequestWire;
 use crate::toolcall::conversation_wire::StartConversationRequestWire;
+use crate::toolcall::ssh_key::SshKeyRequest;
 use async_trait::async_trait;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
@@ -579,10 +579,7 @@ impl ToolcallRpcService {
     /// per-instance [`crate::toolcall::ssh_key::SshKeyHandler`] asking the session's owner
     /// (`#key-unlock` 4/7). Without a handler the verb is refused — there is no session to ask,
     /// so ssh must not run.
-    async fn handle_ssh_key(
-        &self,
-        request: serde_json::Value,
-    ) -> Result<ToolCallResponse, Status> {
+    async fn handle_ssh_key(&self, request: serde_json::Value) -> Result<ToolCallResponse, Status> {
         let request: SshKeyRequest = serde_json::from_value(request)
             .map_err(|e| Status::invalid_argument(format!("invalid ssh-key request: {e}")))?;
         toolcall_log(&format!("[ssh-key] host={}", request.host));

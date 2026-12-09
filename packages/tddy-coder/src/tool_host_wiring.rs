@@ -11,10 +11,13 @@
 
 use std::sync::Arc;
 
-use tddy_core::toolcall::{ConversationSpawnHandler, GithubCredentialHandler, ListenerHandlers};
+use tddy_core::toolcall::{
+    ConversationSpawnHandler, GithubCredentialHandler, ListenerHandlers, SshKeyHandler,
+};
 
 use crate::conversation_spawn_relay::{
-    DaemonRelayConversationSpawnHandler, DaemonRelayGithubCredential, HostSessionClient,
+    DaemonRelayConversationSpawnHandler, DaemonRelayGithubCredential, DaemonRelaySshKey,
+    HostSessionClient,
 };
 
 /// The relays this process binds, or none.
@@ -22,6 +25,7 @@ use crate::conversation_spawn_relay::{
 pub struct ToolHostHandlers {
     conversation_spawn: Option<Arc<dyn ConversationSpawnHandler>>,
     github_credential: Option<Arc<dyn GithubCredentialHandler>>,
+    ssh_key: Option<Arc<dyn SshKeyHandler>>,
     /// The session's project uses Local gh: its tools read the token from `gh` themselves.
     local_gh: bool,
 }
@@ -44,7 +48,10 @@ impl ToolHostHandlers {
             conversation_spawn: Some(Arc::new(DaemonRelayConversationSpawnHandler::new(
                 Arc::clone(&host),
             ))),
-            github_credential: Some(Arc::new(DaemonRelayGithubCredential::new(host))),
+            github_credential: Some(Arc::new(DaemonRelayGithubCredential::new(Arc::clone(
+                &host,
+            )))),
+            ssh_key: Some(Arc::new(DaemonRelaySshKey::new(host))),
             local_gh: false,
         }
     }
@@ -79,7 +86,7 @@ impl ToolHostHandlers {
         ListenerHandlers {
             conversation_spawn: self.conversation_spawn,
             github_credential: self.github_credential,
-            ssh_key: None,
+            ssh_key: self.ssh_key,
         }
     }
 }
