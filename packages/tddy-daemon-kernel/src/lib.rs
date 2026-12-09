@@ -100,6 +100,30 @@ pub mod worktree_snapshot;
 /// per closure.
 pub type SessionUserResolver = Arc<dyn Fn(&str) -> Option<String> + Send + Sync>;
 
+/// Who holds a session token: the login it acts for, and whether it is the operator's own, an
+/// agent's or a daemon's relay credential (`#key-unlock` 3/7).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SessionCaller {
+    /// The GitHub login the token acts for. An agent's token acts for its operator's login.
+    pub login: String,
+    pub principal: CallerPrincipal,
+}
+
+/// The kind of credential a session token is, from its verified claims.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CallerPrincipal {
+    /// The operator's own sign-in.
+    Operator,
+    /// Minted for a session's agent, under the operator it acts for.
+    Agent,
+    /// Minted by a daemon for its own call to a peer.
+    Relay,
+}
+
+/// Resolve a session token to its [`SessionCaller`], or `None` for a token that does not verify.
+/// An alias for the same reason [`SessionUserResolver`] is one.
+pub type SessionCallerResolver = Arc<dyn Fn(&str) -> Option<SessionCaller> + Send + Sync>;
+
 /// Resolve a session token to the base directory that user's sessions live under.
 pub type SessionsBaseResolver = Arc<dyn Fn(&str) -> Option<PathBuf> + Send + Sync>;
 

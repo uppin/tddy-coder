@@ -4,6 +4,7 @@
 **Status:** 🚧 In Progress
 **Type:** Security fix
 **Complexity**: 3 — one crate plus daemon wiring, an RPC auth seam, integration tests
+**PR:** #1190 (draft)
 
 ## Initial Discovery
 
@@ -60,11 +61,17 @@ None.
 
 ## Draft PR contract
 
-The first push contains:
+The contract commit publishes:
 
-- the `SessionCaller`, `CallerPrincipal` and `SessionCallerResolver` types
-- `with_caller_resolver`, with its body marked `// TODO(prompt-principal): implement`
-- the failing tests below
+- **`tddy-daemon-kernel`:** `SessionCaller { login, principal }`,
+  `CallerPrincipal { Operator, Agent, Relay }` and `SessionCallerResolver`. They are plain types
+  with no behaviour, beside `SessionUserResolver`.
+- **`tddy-host-service`:** `HostServiceImpl::with_caller_resolver`, which stores the resolver. The
+  handlers do not read it yet: the stored field carries a `TODO(prompt-principal)` with an
+  `#[allow(dead_code)]` until green adds the private `operator_only` gate to the three handlers.
+  The daemon's wiring (the resolver from the session token verifier's claims, as
+  `tddy-app-debug`'s `TokenCallerResolver` reads them) is green's.
+- **The failing tests** listed below.
 
 ## Green wave
 
@@ -96,14 +103,20 @@ refuses with `accepted=false` and the rejection text an unknown prompt gets.
 
 ## Acceptance tests
 
-| Test | File |
-|---|---|
-| `an_agent_token_is_refused_the_operators_prompt_feed` | `packages/tddy-host-service/tests/stream_host_prompts_rpc.rs` |
-| `an_agent_token_cannot_answer_and_the_prompt_keeps_its_answer_for_the_operator` | same |
-| `a_relay_token_is_refused_like_an_agent` | same |
-| `an_agent_token_cannot_raise_an_add_key_prompt` | `packages/tddy-host-service/tests/add_host_key_rpc.rs` (or the existing add-key handler tests) |
-| `the_operators_own_token_streams_and_answers_as_before` | `packages/tddy-host-service/tests/stream_host_prompts_rpc.rs` |
-| `a_peer_refuses_a_forwarded_agent_answer` | `packages/tddy-host-service/tests/stream_host_prompts_rpc.rs` (in-memory peer) |
+**Status (pass 2):** written. Four fail on their assertions, because the hole is real; the operator pin passes. The operator approved them on 2026-12-09. All of them live in one file of their own, so this PR does not
+collide with n2's edits to `stream_host_prompts_rpc.rs`.
+
+| Test | File | Validates |
+|---|---|---|
+| `an_agent_token_is_refused_the_operators_prompt_feed` | `packages/tddy-host-service/tests/host_prompts_principal_rpc.rs` | `PERMISSION_DENIED` |
+| `a_relay_token_is_refused_like_an_agent` | same | relay |
+| `an_agent_token_cannot_answer_and_the_prompt_keeps_its_answer_for_the_operator` | same | refused with the unknown-prompt text; the operator's answer is still taken |
+| `an_agent_token_cannot_raise_an_add_key_prompt` | same | `PERMISSION_DENIED` within 5 s; no prompt pending |
+| `the_operators_own_token_streams_and_answers_as_before` | same | regression pin (passes) |
+
+**Dropped:** `a_peer_refuses_a_forwarded_agent_answer`. `rpc_served_by_peer` forwards the request
+whole, token included, so the serving peer runs the same gate these tests exercise locally. A peer
+rig would add nothing but cost.
 
 ## Decisions & trade-offs
 
@@ -117,10 +130,10 @@ refuses with `accepted=false` and the rejection text an unknown prompt gets.
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` (Step 2b)
 - [x] Create/update PRD documentation
 - [x] Create changeset (this document)
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
-- [ ] USER REVIEW — acceptance tests
-- [ ] TDD Red — write failing unit/integration tests
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
+- [x] USER REVIEW — acceptance tests
+- [x] TDD Red — write failing unit/integration tests
 - [ ] TDD Green — implement with quality code
 - [ ] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete

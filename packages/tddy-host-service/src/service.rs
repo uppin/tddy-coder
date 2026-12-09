@@ -74,6 +74,11 @@ pub(crate) const HOST_DISK_INTERVAL: Duration = Duration::from_secs(60);
 pub struct HostServiceImpl {
     config: DaemonConfig,
     user_resolver: SessionUserResolver,
+    /// Who holds a token, principal and all: host prompts answer to the operator alone
+    /// (`#key-unlock` 3/7). `None` until the daemon wires one.
+    // TODO(prompt-principal): read by the operator-only gate of the three prompt handlers.
+    #[allow(dead_code)]
+    caller_resolver: Option<tddy_daemon_kernel::SessionCallerResolver>,
     /// Who is reachable **right now**, which is what routing is decided against. Distinct from
     /// `host_registry`, which remembers every host ever seen.
     eligible_daemon_source: Arc<dyn EligibleDaemonSource>,
