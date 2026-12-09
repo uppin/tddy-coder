@@ -1223,7 +1223,9 @@ fn a_fresh_install_renders_exec_roots_naming_the_bin_dir_and_the_resolved_git() 
         tddy_supervisor::ExecRoot::at(ssh_add),
         tddy_supervisor::ExecRoot::at(ssh_keygen),
     ];
-    let any_in_nix_store = expected.iter().any(|root| root.path.starts_with("/nix/store"));
+    let any_in_nix_store = expected
+        .iter()
+        .any(|root| root.path.starts_with("/nix/store"));
     if any_in_nix_store {
         expected.push(tddy_supervisor::ExecRoot::trusted_prefix("/nix/store"));
     }
