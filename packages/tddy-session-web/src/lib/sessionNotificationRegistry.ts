@@ -1,7 +1,8 @@
 /**
  * `SessionNotificationRegistry` — the per-session, module-level store behind the drawer's
  * indicators. It holds three moments per session: when it last reported activity, when it last
- * asked for attention, and when the operator last looked at it.
+ * asked for attention, and when the operator last looked at it — plus, since `#key-unlock` 2/7,
+ * the key passphrase a session is waiting on, folded from its `PENDING_PASSPHRASE` notifications.
  *
  * It mirrors {@link AgentActivityRegistry}: an observable store (subscribe/notify with an
  * immutably-replaced per-session snapshot) consumed via `useSyncExternalStore`. Because a session's
@@ -56,6 +57,8 @@ const MAX_SESSIONS = 100;
 
 export class SessionNotificationRegistry {
   private readonly bySessionId = new Map<string, SessionNotificationState>();
+  /** The key passphrase each session is waiting on, from its `PENDING_PASSPHRASE` notifications. */
+  private readonly pendingPassphrases = new Map<string, PendingPassphrase>();
   private readonly listeners = new Set<() => void>();
 
   /** The per-session state, or `undefined` when the session has never been heard of. */
@@ -94,16 +97,35 @@ export class SessionNotificationRegistry {
    * clears it.
    */
   recordPassphraseNotice(sessionId: string, notice: PassphraseNoticeLike): void {
-    // TODO(prompt-inbox): implement
-    void sessionId;
-    void notice;
+    const prev = this.pendingPassphrases.get(sessionId);
+    if (notice.resolved) {
+      if (prev === undefined) return;
+      this.pendingPassphrases.delete(sessionId);
+      this.notify();
+      return;
+    }
+    const next: PendingPassphrase = {
+      daemonInstanceId: notice.daemonInstanceId,
+      promptId: notice.promptId,
+      operation: notice.operation,
+      expiresAtUnixMs: Number(notice.expiresAtUnixMs),
+    };
+    if (
+      prev !== undefined &&
+      prev.daemonInstanceId === next.daemonInstanceId &&
+      prev.promptId === next.promptId &&
+      prev.operation === next.operation &&
+      prev.expiresAtUnixMs === next.expiresAtUnixMs
+    ) {
+      return;
+    }
+    this.pendingPassphrases.set(sessionId, next);
+    this.notify();
   }
 
   /** The passphrase `sessionId` is waiting on now, or `undefined` when it is waiting on none. */
   pendingPassphrase(sessionId: string): PendingPassphrase | undefined {
-    // TODO(prompt-inbox): implement
-    void sessionId;
-    return undefined;
+    return this.pendingPassphrases.get(sessionId);
   }
 
   /** Store `next` as the session's state (most-recently-written), evict the oldest entries beyond
@@ -124,8 +146,9 @@ export class SessionNotificationRegistry {
   /** Drop every session's notifications. Used to isolate component tests that reuse a `sessionId`
    *  across cases; in production the store lives for the app's lifetime. */
   reset(): void {
-    if (this.bySessionId.size === 0) return;
+    if (this.bySessionId.size === 0 && this.pendingPassphrases.size === 0) return;
     this.bySessionId.clear();
+    this.pendingPassphrases.clear();
     this.notify();
   }
 

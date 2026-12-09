@@ -89,13 +89,13 @@ export function useHostPromptAnswer(
   sessionToken: string,
   promptId?: string,
 ): HostPromptAnswer {
-  // TODO(prompt-inbox): implement — bind `prompt` to `promptId` when one is given.
-  void promptId;
   const client = useHostClient(HostService, instanceId);
   const [handledPromptId, setHandledPromptId] = useState<string | null>(null);
 
   // Only while a call of the caller's is blocked on an answer: `null` subscribes to nothing.
-  const feed = useHostPromptsFor(active ? instanceId : null, sessionToken);
+  // Bound to `promptId` when one is given, so the question in hand is the one this caller raised —
+  // and stays in hand when the host's feed carries a later question for someone else.
+  const feed = useHostPromptsFor(active ? instanceId : null, sessionToken, promptId);
   const prompt = feed && feed.promptId !== handledPromptId ? feed : null;
 
   // A new wait is not bound by what an earlier one closed.

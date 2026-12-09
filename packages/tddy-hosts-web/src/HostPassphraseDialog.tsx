@@ -27,7 +27,7 @@ import React, { useState } from "react";
 import { encryptForHost } from "./encryptForHost";
 import type { KeyPinVerdict } from "./hostKeyPinning";
 import { HostKeyContinuityNotices, keyContinuityBlocks } from "./HostKeyContinuityNotices";
-import type { HostPromptOperation } from "tddy-client-web/gen/host_pb";
+import { HostPromptOperation } from "tddy-client-web/gen/host_pb";
 
 export interface HostPassphraseDialogProps {
   hostId: string;
@@ -82,6 +82,34 @@ export interface HostPassphraseDialogProps {
   operation?: HostPromptOperation;
 }
 
+/**
+ * The operation a prompt serves, as the dialog's sentence names it — lowercase, so it reads inside
+ * "needs <key> for session <label> to <op>". `null` for an operation the prompt did not name, which
+ * the sentence then leaves out rather than guessing at.
+ */
+function operationText(operation: HostPromptOperation | undefined): string | null {
+  switch (operation) {
+    case HostPromptOperation.CLONE:
+      return "clone";
+    case HostPromptOperation.FETCH:
+      return "fetch";
+    case HostPromptOperation.PUSH:
+      return "push";
+    case HostPromptOperation.WORKTREE_SYNC:
+      return "sync the worktree";
+    case HostPromptOperation.ADD_PROJECT:
+      return "add the project";
+    case HostPromptOperation.AGENT_GIT:
+      return "run the agent's git";
+    case HostPromptOperation.TARGET_CONNECTION:
+      return "reach the target";
+    // UNSPECIFIED — and any value a newer daemon adds that this bundle cannot name: the sentence
+    // stays about the key and the session, which it can always say.
+    default:
+      return null;
+  }
+}
+
 export function HostPassphraseDialog({
   hostId,
   subject,
@@ -94,9 +122,6 @@ export function HostPassphraseDialog({
   sessionLabel,
   operation,
 }: HostPassphraseDialogProps): React.ReactElement {
-  // TODO(prompt-inbox): implement — say the session and the operation the key is needed for.
-  void sessionLabel;
-  void operation;
   const [passphrase, setPassphrase] = useState("");
   const [encrypting, setEncrypting] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
@@ -144,7 +169,9 @@ export function HostPassphraseDialog({
       >
         <p className="text-sm font-medium">Passphrase for {subject}</p>
         <p className="text-xs text-muted-foreground">
-          {hostId} is waiting to unlock {subject} and load it into its ssh-agent.
+          {sessionLabel !== undefined
+            ? `${hostId} needs ${subject} for session ${sessionLabel}${operationText(operation) ? ` to ${operationText(operation)}` : ""}.`
+            : `${hostId} is waiting to unlock ${subject} and load it into its ssh-agent.`}
         </p>
         <HostKeyContinuityNotices
           hostId={hostId}
