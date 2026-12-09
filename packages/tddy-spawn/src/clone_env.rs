@@ -47,8 +47,17 @@ impl CloneSshEnv {
     /// in its environment (`#key-unlock` 1/7).
     #[must_use]
     pub fn in_batch_mode() -> Self {
-        // TODO(agent-key-loader): implement — replaces `new` once the askpass route is gone.
-        todo!("agent-key-loader: CloneSshEnv::in_batch_mode")
+        Self {
+            // A batch-mode clone asks nobody, so no helper is named: these three stay empty and
+            // are never read, because `prompting` is off in `into_env`.
+            askpass_program: PathBuf::new(),
+            askpass_url: String::new(),
+            askpass_token: String::new(),
+            agent_socket: None,
+            ssh_args: Vec::new(),
+            connect_timeout: DEFAULT_CONNECT_TIMEOUT,
+            prompting: false,
+        }
     }
 
     /// The user's ssh-agent socket. Left unset otherwise: an empty `SSH_AUTH_SOCK` is a different

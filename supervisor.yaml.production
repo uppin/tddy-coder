@@ -7,6 +7,8 @@
 # Placeholders replaced at install time:
 #   __INSTALL_BIN_DIR__          — binary directory (default: /usr/local/bin)
 #   __RESOLVED_GIT_PATH__        — the one file git on the install host's PATH resolves to
+#   __RESOLVED_SSH_ADD_PATH__    — the one file ssh-add on the install host's PATH resolves to
+#   __RESOLVED_SSH_KEYGEN_PATH__ — the one file ssh-keygen on the install host's PATH resolves to
 #   __DAEMON_CONFIG_PATH__       — installed daemon.yaml (default: /etc/tddy/daemon.yaml)
 #   __SUPERVISOR_SOCKET_PATH__   — privileged RPC socket (INSTALL_SUPERVISOR_SOCKET_PATH)
 #   __DAEMON_SOCKET_PATH__       — the daemon's client-facing socket, bound here and handed to it
@@ -100,6 +102,12 @@ spawn_policy:
   exec_roots:
     - __INSTALL_BIN_DIR__
     - __RESOLVED_GIT_PATH__
+    # The key loader runs `ssh-keygen` (the key check) and `ssh-add -t` (the load, with the
+    # passphrase on its stdin) as the session's OS user; the installed `tddy-askpass` is that
+    # load's stdin askpass and ships in the bin dir above. A supervised host needs all three
+    # under exec_roots (#key-unlock 1/7).
+    - __RESOLVED_SSH_ADD_PATH__
+    - __RESOLVED_SSH_KEYGEN_PATH__
 __NIX_STORE_EXEC_ROOT__
   # Roots a sandbox bind-mount source must fall under. Absent grants no mount; name the roots
   # this host keeps work under, for example:

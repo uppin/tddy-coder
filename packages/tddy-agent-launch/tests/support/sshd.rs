@@ -26,14 +26,12 @@ enum KeyKind {
 
 pub struct SshdBuilder {
     key: KeyKind,
-    key_dir_depth: usize,
     trust: HostTrust,
 }
 
 pub fn an_sshd() -> SshdBuilder {
     SshdBuilder {
         key: KeyKind::Unprotected,
-        key_dir_depth: 0,
         trust: HostTrust::Trusted,
     }
 }
@@ -46,13 +44,6 @@ impl SshdBuilder {
 
     pub fn rejecting_the_clients_unprotected_key(mut self) -> Self {
         self.key = KeyKind::UnprotectedButNotAuthorized;
-        self
-    }
-
-    /// Put the client's key under `depth` nested directories, so its path outgrows the 100
-    /// characters ssh shows in a passphrase prompt.
-    pub fn with_the_key_deep_under_the_home(mut self, depth: usize) -> Self {
-        self.key_dir_depth = depth;
         self
     }
 
@@ -85,10 +76,7 @@ impl SshdFixture {
             .arg("-f")
             .arg(root.join("hostkey")));
 
-        let mut key_dir = root.join("client");
-        for level in 0..builder.key_dir_depth {
-            key_dir = key_dir.join(format!("a-deliberately-long-directory-name-{level}"));
-        }
+        let key_dir = root.join("client");
         std::fs::create_dir_all(&key_dir).expect("the client key directory");
         let key = key_dir.join("id_clone");
         let passphrase = match builder.key {

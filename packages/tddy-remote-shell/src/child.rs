@@ -50,17 +50,20 @@ impl AsyncWrite for ClosableStdin {
 
 /// What a child that ran one command to its end left: its exit code (`-1` for a signal) and both
 /// streams, whole.
-pub(crate) struct ChildOutput {
-    pub(crate) code: i32,
-    pub(crate) stdout: Vec<u8>,
-    pub(crate) stderr: Vec<u8>,
+pub struct ChildOutput {
+    pub code: i32,
+    pub stdout: Vec<u8>,
+    pub stderr: Vec<u8>,
 }
 
 /// Run `command` — its three pipes set up, killed on drop — with `stdin` written then closed, and
 /// wait for it within `deadline`, telling `observer` each whole line the command writes to its
 /// stderr as it writes it. A child past the deadline is dropped, which kills it, and is
 /// `TimedOut` on `address`, naming `request_command`.
-pub(crate) async fn run_to_end(
+///
+/// The seam every local-client transport runs its one-shot commands through — [`LocalShell`],
+/// and any transport that is a local child of this process.
+pub async fn run_to_end(
     mut command: Command,
     program: &Path,
     stdin: Option<Vec<u8>>,
@@ -127,10 +130,7 @@ pub(crate) async fn run_to_end(
 
 /// Start `command` — its three pipes set up, killed on drop — as a streamed command: its pipes and
 /// its exit, which is the child's code (`-1` for a signal).
-pub(crate) fn stream(
-    mut command: Command,
-    program: &Path,
-) -> Result<StreamedExec, RemoteShellError> {
+pub fn stream(mut command: Command, program: &Path) -> Result<StreamedExec, RemoteShellError> {
     let mut child = command
         .spawn()
         .map_err(|error| RemoteShellError::Spawn(format!("{}: {error}", program.display())))?;

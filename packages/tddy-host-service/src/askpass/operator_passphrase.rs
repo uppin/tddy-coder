@@ -4,6 +4,8 @@ use async_trait::async_trait;
 use tddy_ssh_key::{AskpassOutcome, OperatorPassphrase, PassphraseRequest};
 
 use super::AskpassEndpoint;
+use crate::host_prompts::{PromptIssue, PromptKind};
+use crate::host_registry::now_unix_ms;
 
 /// Raises an `SshKeyPassphrase` prompt only `request.operator` is shown, lives for
 /// `request.wait.ttl()` (120 s at a start, 600 s mid-session), and decrypts the answer.
@@ -11,9 +13,18 @@ use super::AskpassEndpoint;
 #[async_trait]
 impl OperatorPassphrase for AskpassEndpoint {
     async fn ask(&self, request: PassphraseRequest<'_>) -> AskpassOutcome {
-        // TODO(agent-key-loader): implement — the prompt's lifetime is the request's wait, not the
-        // fixed `PROMPT_TTL`.
-        let _ = request;
-        todo!("agent-key-loader: AskpassEndpoint as OperatorPassphrase")
+        let prompt = self.core.prompts.issue_with(PromptIssue {
+            issued_for: request.operator,
+            kind: PromptKind::SshKeyPassphrase,
+            subject: request.subject,
+            ttl: request.wait.ttl(),
+            // Stops at the registry in this change: node 2 of `#key-unlock` carries it on.
+            context: Some(request.context),
+            now_unix_ms: now_unix_ms(),
+        });
+        // The request's own wait is the bound: the prompt lives exactly as long as the loader's
+        // `PromptWait` says, and the endpoint's answer window caps only the fixed-lifetime
+        // direct ask.
+        self.core.answer_of(prompt, None).await
     }
 }

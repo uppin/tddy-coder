@@ -107,20 +107,29 @@ impl crate::launch_ports::LaunchSessions {
         // A resumed target session first asks whether the key its git uses there still works
         // without this machine (`#target-key` 1/3) — before anything is re-wired. A resume may
         // always ask its caller for the key's passphrase and load it into the target's agent
-        // (`#target-key` 3/3); with no askpass endpoint it fails fast.
+        // (`#key-unlock` 1/7); with no askpass endpoint it fails fast.
         let prompting = match self.askpass.as_deref() {
             Some(endpoint) if !caller.trim().is_empty() => {
-                crate::target_start_agent::KeyPrompting::AskOperator {
+                tddy_ssh_key::KeyPrompting::AskOperator {
                     operator: &caller,
                     asker: endpoint,
+                    // A resume is a start the operator just pressed (`PromptWait::AtStart`), about
+                    // this session's own git on the target.
+                    wait: tddy_ssh_key::PromptWait::AtStart,
+                    context: tddy_ssh_key::PromptContext {
+                        session_id: Some(req.session_id.clone()),
+                        operation: tddy_ssh_key::KeyOperation::AgentGit,
+                    },
                 }
             }
-            _ => crate::target_start_agent::KeyPrompting::FailFast,
+            _ => tddy_ssh_key::KeyPrompting::FailFast,
         };
+        let loading = self.the_target_key_loading();
         crate::target_start_agent::settle_the_resumed_git_key_on_the_target(
             target_shell.as_deref(),
             metadata.repo_path.as_deref(),
             prompting,
+            &loading,
         )
         .await?;
         let identity = self.host.session_identity(

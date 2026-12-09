@@ -35,7 +35,7 @@ tddy-usage = { path = "../tddy-usage" }
 # key loader (`tddy-ssh-key`) checks and loads a key through (`#key-unlock` 1/7).
 tddy-remote-shell = { path = "../tddy-remote-shell" }
 async-trait = "0.1"
-tokio = { version = "1", features = ["rt", "macros", "time"] }
+tokio = { version = "1", features = ["rt", "macros", "time", "process", "io-util", "net", "sync"] }
 uuid = { version = "1", features = ["v4", "v7"] }
 
 [target.'cfg(unix)'.dependencies]

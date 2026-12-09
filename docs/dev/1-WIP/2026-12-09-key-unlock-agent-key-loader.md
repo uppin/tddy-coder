@@ -1,7 +1,7 @@
 # Changeset — the key loader, and the start clone migrated onto it
 
 **Date:** 2026-12-09
-**Status:** 🚧 In Progress
+**Status:** 🚧 Green — implemented, scoped gates green; validating next
 **Type:** Feature
 **Complexity**: 5 — new crate filled by an engine move (Restructure Prerequisite), six crates, a spawned process as another OS user, a supervisor exec_roots change, and a removed wire route
 **PR:** #1187 (draft)
@@ -177,18 +177,19 @@ See the PRD. The interview (2026-12-09) chose:
 
 ## Scope
 
-- [ ] **Restructure Prerequisite.** Move `target_git_key.rs` and `target_key_passphrase.rs` into
+- [x] **Restructure Prerequisite.** Move `target_git_key.rs` and `target_key_passphrase.rs` into
       `tddy-ssh-key` with `tddy-tools restructure` (engine moves only). If the engine refuses a
-      move, ask before doing it by hand.
-- [ ] Generalise the moved code from target to shell. Add `settle_key_for_ssh_host`, `KeyLifetime`,
+      move, ask before doing it by hand. (Done: probe + ssh-add machinery + the login-shell helper
+      moved by the engine; the old trait/impl extracted and later deleted with the route.)
+- [x] Generalise the moved code from target to shell. Add `settle_key_for_ssh_host`, `KeyLifetime`,
       `PromptWait` and `PromptContext`.
-- [ ] `ssh-add -t` on every load, on host and on target.
-- [ ] `OsUserShell` over forked-worker and supervisor relayed spawn.
-- [ ] Migrate the start clone. Remove the askpass env from `CloneSshEnv` and run in batch mode.
-- [ ] Delete the loopback route, `CloneGrants`, `register_clone`, `ask_reporting_rejection` and
+- [x] `ssh-add -t` on every load, on host and on target.
+- [x] `OsUserShell` over forked-worker and supervisor relayed spawn.
+- [x] Migrate the start clone. Remove the askpass env from `CloneSshEnv` and run in batch mode.
+- [x] Delete the loopback route, `CloneGrants`, `register_clone`, `ask_reporting_rejection` and
       `askpass.proto`'s Prompt messages.
-- [ ] Repurpose `tddy-askpass` as the stdin askpass.
-- [ ] Config `ssh_keys.agent_lifetime` and templates; supervisor `exec_roots` for `ssh-add`,
+- [x] Repurpose `tddy-askpass` as the stdin askpass.
+- [x] Config `ssh_keys.agent_lifetime` and templates; supervisor `exec_roots` for `ssh-add`,
       `ssh-keygen` and `tddy-askpass`.
 
 ## Technical changes

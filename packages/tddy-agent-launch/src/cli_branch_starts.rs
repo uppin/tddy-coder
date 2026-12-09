@@ -144,17 +144,21 @@ impl LaunchSessions {
             {
                 let operator = (self.user_resolver)(&req.session_token).unwrap_or_default();
                 let operator = (!operator.is_empty()).then_some(operator.as_str());
-                let asker = self.askpass.as_deref().map(|endpoint| {
-                    endpoint as &dyn crate::target_key_passphrase::OperatorPassphrase
-                });
+                let asker = self
+                    .askpass
+                    .as_deref()
+                    .map(|endpoint| endpoint as &dyn tddy_ssh_key::OperatorPassphrase);
                 let prompting =
                     crate::target_start_agent::start_key_prompting(req, operator, asker);
-                crate::target_key_passphrase::settle_the_git_key_on_the_target(
+                tddy_ssh_key::settle_git_key(
                     shell.as_ref(),
                     &git_url,
                     prompting,
+                    &self.the_target_key_loading(),
                 )
-                .await?;
+                .await
+                .map(|_| ())
+                .map_err(|refusal| refusal.status())?;
             }
         }
         refuse_an_unsupported_cli_session_start(&session_agent.agent.spec, kind.name, req)?;

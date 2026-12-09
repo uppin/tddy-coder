@@ -17,25 +17,20 @@ impl KeyLifetime {
     /// A lifetime of exactly `duration`.
     #[must_use]
     pub fn of(duration: Duration) -> Self {
-        // TODO(agent-key-loader): implement
-        let _ = duration;
-        todo!("agent-key-loader: KeyLifetime::of")
+        Self(duration)
     }
 
     /// The lifetime the daemon's config names: `seconds` as given, or [`Self::DEFAULT`] when the
     /// setting is absent.
     #[must_use]
     pub fn from_config_seconds(seconds: Option<u64>) -> Self {
-        // TODO(agent-key-loader): implement
-        let _ = seconds;
-        todo!("agent-key-loader: KeyLifetime::from_config_seconds")
+        Self(seconds.map_or(Self::DEFAULT, Duration::from_secs))
     }
 
     /// The whole seconds `ssh-add -t` is given.
     #[must_use]
     pub fn as_ssh_add_seconds(&self) -> u64 {
-        // TODO(agent-key-loader): implement
-        todo!("agent-key-loader: KeyLifetime::as_ssh_add_seconds")
+        self.0.as_secs()
     }
 }
 

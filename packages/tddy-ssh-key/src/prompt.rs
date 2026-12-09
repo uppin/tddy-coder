@@ -24,8 +24,10 @@ impl PromptWait {
     /// 120 s for [`Self::AtStart`], 600 s for [`Self::MidSession`].
     #[must_use]
     pub fn ttl(&self) -> Duration {
-        // TODO(agent-key-loader): implement
-        todo!("agent-key-loader: PromptWait::ttl")
+        match self {
+            Self::AtStart => Duration::from_secs(120),
+            Self::MidSession => Duration::from_secs(600),
+        }
     }
 }
 

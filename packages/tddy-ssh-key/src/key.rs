@@ -42,9 +42,33 @@ impl SshDestination {
     /// or `None` for a remote that is not reached over SSH (`https://`, `file://`, a local path).
     #[must_use]
     pub fn of_git_url(git_url: &str) -> Option<Self> {
-        // TODO(agent-key-loader): implement — moves here from `target_git_key::git_ssh_host_of`.
-        let _ = git_url;
-        todo!("agent-key-loader: SshDestination::of_git_url")
+        if let Some(rest) = git_url.strip_prefix("ssh://") {
+            // ssh://[user@]host[:port]/path
+            let authority = rest.split('/').next()?;
+            let user_host = authority
+                .rsplit_once('@')
+                .map_or(authority, |(_, host)| host);
+            let (host, port) = match user_host.rsplit_once(':') {
+                Some((host, port)) if !host.is_empty() && is_a_port(port) => (host, Some(port)),
+                _ => (user_host, None),
+            };
+            if host.is_empty() {
+                return None;
+            }
+            return Some(
+                Self::to(host).with_options(port.into_iter().flat_map(|port| ["-p", port])),
+            );
+        }
+        if git_url.contains("://") {
+            // https://, file://, git:// — not ssh's business.
+            return None;
+        }
+        // scp-like: [user@]host:path
+        let (user_host, _) = git_url.split_once(':')?;
+        let host = user_host
+            .rsplit_once('@')
+            .map_or(user_host, |(_, host)| host);
+        (!host.is_empty()).then(|| Self::to(host))
     }
 }
 
@@ -146,10 +170,93 @@ pub enum KeyRefusal {
 
 impl fmt::Display for KeyRefusal {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        // TODO(agent-key-loader): implement — the texts move here from `TargetKeyRefusal`, with the
-        // fix worded for the machine (`ssh-add <key>` on the target, or as the OS user here).
-        let _ = f;
-        todo!("agent-key-loader: KeyRefusal's Display")
+        match self {
+            Self::NoKey { shell, ssh_host } => write!(
+                f,
+                "the {shell}'s ssh config names no identity file that exists there and no \
+                 ssh-agent on it holds an identity, so git cannot reach {ssh_host} on its own: \
+                 give the machine a key, or Forward my SSH agent (forward_ssh_agent)"
+            ),
+            Self::PassphraseWithoutAgent {
+                shell,
+                ssh_host,
+                key,
+            } => write!(
+                f,
+                "the {shell}'s key {key} has a passphrase and no ssh-agent on the machine holds \
+                 it, so git cannot reach {ssh_host} on its own. Fixes: ssh-add {key} on the \
+                 machine, give the key no passphrase, or Forward my SSH agent (forward_ssh_agent)"
+            ),
+            Self::NotLoaded {
+                shell,
+                ssh_host,
+                key,
+                agent,
+            } => write!(
+                f,
+                "the {shell}'s key {key} has a passphrase and the ssh-agent at {agent} does not \
+                 hold it, so git cannot reach {ssh_host} on its own. Fixes: ssh-add {key} on the \
+                 machine, or Forward my SSH agent (forward_ssh_agent)"
+            ),
+            Self::NoPublicHalf {
+                shell,
+                ssh_host,
+                key,
+                agent,
+            } => write!(
+                f,
+                "the {shell}'s key {key} has a passphrase and no {key}.pub beside it, so whether \
+                 the ssh-agent at {agent} holds it cannot be told; git cannot reach {ssh_host} on \
+                 its own. Fixes: give the key its public half, or Forward my SSH agent \
+                 (forward_ssh_agent)"
+            ),
+            Self::Unanswered {
+                shell,
+                ssh_host,
+                key,
+            } => write!(
+                f,
+                "nobody answered the passphrase for {key} on {shell}, so git cannot reach \
+                 {ssh_host} on its own; Fixes: ssh-add {key} on the machine, or Forward my SSH \
+                 agent (forward_ssh_agent)"
+            ),
+            Self::NotAnswered {
+                shell,
+                ssh_host,
+                key,
+                reason,
+            } => write!(
+                f,
+                "the passphrase for {key} on {shell}, the key git needs to reach {ssh_host}, was \
+                 not asked for: {reason}; Fixes: ssh-add {key} on the machine, or Forward my SSH \
+                 agent (forward_ssh_agent)"
+            ),
+            Self::WrongPassphrases {
+                shell,
+                ssh_host,
+                key,
+            } => write!(
+                f,
+                "{key} on {shell} did not unlock with three passphrases, so git cannot reach \
+                 {ssh_host} on its own; Fixes: ssh-add {key} on the machine, or Forward my SSH \
+                 agent (forward_ssh_agent)"
+            ),
+            Self::LoadFailed {
+                shell,
+                ssh_host,
+                key,
+                agent,
+                why,
+            } => write!(
+                f,
+                "ssh-add could not load {key} into the agent at {agent} on {shell}, so git cannot \
+                 reach {ssh_host} on its own: {why}; Fixes: ssh-add {key} on the machine, or \
+                 Forward my SSH agent (forward_ssh_agent)"
+            ),
+            Self::Unreachable { shell, reason } => {
+                write!(f, "{shell} could not be asked about its keys: {reason}")
+            }
+        }
     }
 }
 
@@ -160,7 +267,14 @@ impl KeyRefusal {
     /// `FAILED_PRECONDITION` carrying [`fmt::Display`]'s text for every other variant.
     #[must_use]
     pub fn status(&self) -> Status {
-        // TODO(agent-key-loader): implement
-        todo!("agent-key-loader: KeyRefusal::status")
+        match self {
+            Self::Unreachable { reason, .. } => Status::unavailable(reason.clone()),
+            other => Status::failed_precondition(other.to_string()),
+        }
     }
+}
+
+/// Whether `text` reads as a `ssh://` URL's port: only digits, and not empty.
+fn is_a_port(text: &str) -> bool {
+    !text.is_empty() && text.chars().all(|c| c.is_ascii_digit())
 }

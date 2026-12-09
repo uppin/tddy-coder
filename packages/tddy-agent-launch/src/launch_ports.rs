@@ -240,6 +240,22 @@ impl LaunchSessions {
         }
     }
 
+    /// How a key is loaded on a target this launch reaches: the target's own site, kept for the
+    /// configured lifetime (`ssh_keys.agent_lifetime_seconds`, eight hours unset —
+    /// `#key-unlock` 1/7).
+    pub(crate) fn the_target_key_loading(&self) -> tddy_ssh_key::KeyLoading {
+        tddy_ssh_key::KeyLoading {
+            lifetime: self
+                .config
+                .ssh_keys
+                .as_ref()
+                .map_or_else(tddy_ssh_key::KeyLifetime::default, |keys| {
+                    tddy_ssh_key::KeyLifetime::from_config_seconds(keys.agent_lifetime_seconds)
+                }),
+            site: tddy_ssh_key::KeySite::Target,
+        }
+    }
+
     /// Start the presenter observer for a freshly spawned workflow session (see
     /// [`PresenterObserverDeps::maybe_spawn_presenter_observer`]), over this handle's sinks.
     pub(crate) fn maybe_spawn_presenter_observer(

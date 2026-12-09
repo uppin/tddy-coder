@@ -1,61 +1,45 @@
-//! The prompt-and-wait behind the helper's request, and the loopback server that carries it.
+//! The prompt-and-wait behind a key's passphrase: the daemon asks the session's GitHub user and
+//! decrypts the answer.
 
-use std::io;
-use std::net::{Ipv4Addr, SocketAddr};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
-use tddy_askpass::prompt_text::{classify, AskpassPrompt};
-use tokio::net::TcpListener;
-use tokio::task::JoinHandle;
-
-use super::grants::{CloneGrant, CloneGrants};
-use super::outcome::{AskpassOutcome, AskpassReply, Passphrase};
+use super::outcome::{AskpassOutcome, Passphrase};
 use crate::host_keypair::HostKeypair;
-use crate::host_prompts::{HostPromptRegistry, PromptKind, PROMPT_TTL};
+use crate::host_prompts::{HostPromptRegistry, PendingPrompt, PromptKind, PROMPT_TTL};
 use crate::host_registry::now_unix_ms;
 
-/// What requests are decided against; shared with the server task.
+/// What asks are decided against; shared with the [`OperatorPassphrase`](super::OperatorPassphrase)
+/// impl.
 pub(super) struct Core {
-    prompts: Arc<dyn HostPromptRegistry>,
+    pub(super) prompts: Arc<dyn HostPromptRegistry>,
     keypair: Arc<dyn HostKeypair>,
-    grants: CloneGrants,
     answer_window_ms: AtomicU64,
 }
-
-/// The daemon's loopback askpass endpoint. Serving stops when it is dropped.
+/// The daemon's end of a key passphrase: it raises the host prompt (`PromptKind::SshKeyPassphrase`)
+/// for the one GitHub user an operation names, waits for the browser's RSA-OAEP-encrypted answer,
+/// decrypts it with the host's private key and hands the plaintext to the key loader — and to
+/// nothing else. The loader runs `ssh-add` with the passphrase on the askpass helper's stdin, so no
+/// ssh process is ever given it.
 pub struct AskpassEndpoint {
-    core: Arc<Core>,
-    url: String,
-    server: JoinHandle<()>,
+    pub(super) core: Arc<Core>,
 }
 
 impl AskpassEndpoint {
-    /// Bind `127.0.0.1` on a free port and serve helper requests.
-    pub async fn start(
-        prompts: Arc<dyn HostPromptRegistry>,
-        keypair: Arc<dyn HostKeypair>,
-    ) -> io::Result<Self> {
-        let listener = TcpListener::bind(SocketAddr::from((Ipv4Addr::LOCALHOST, 0))).await?;
-        let url = format!("http://{}", listener.local_addr()?);
+    /// Assemble the prompt asker over `prompts` and `keypair`. Binds nothing: since
+    /// `#key-unlock` 1/7 the passphrase reaches `ssh-add` through the loader's own stdin, not
+    /// through a loopback helper, and there is no route to serve.
+    pub fn new(prompts: Arc<dyn HostPromptRegistry>, keypair: Arc<dyn HostKeypair>) -> Self {
         let core = Arc::new(Core {
             prompts,
             keypair,
-            grants: CloneGrants::for_endpoint(url.clone()),
             answer_window_ms: AtomicU64::new(millis(PROMPT_TTL)),
         });
-        let router = super::http::router(Arc::clone(&core));
-        let server = tokio::spawn(async move {
-            if let Err(e) = axum::serve(listener, router).await {
-                log::error!("askpass endpoint stopped serving: {e}");
-            }
-        });
-        log::info!("askpass endpoint listening at {url}");
-        Ok(Self { core, url, server })
+        Self { core }
     }
 
-    /// Cap how long a request waits for an answer. Defaults to the prompt's own lifetime.
+    /// Cap how long a direct ask waits for an answer. Defaults to the prompt's own lifetime.
     #[must_use]
     pub fn answer_window(self, window: Duration) -> Self {
         self.core
@@ -64,80 +48,39 @@ impl AskpassEndpoint {
         self
     }
 
-    /// Admit the helper of a clone `operator` started, until the grant is dropped.
-    #[must_use]
-    pub fn register_clone(&self, operator: &str) -> CloneGrant {
-        self.core.grants.register(operator)
-    }
-
-    /// The endpoint's base URL.
-    #[must_use]
-    pub fn url(&self) -> &str {
-        &self.url
-    }
-
-    /// Decide one helper request: raise a prompt for the clone's operator and wait for the answer.
-    pub async fn ask(&self, token: &str, prompt_text: &str) -> AskpassOutcome {
-        self.core.ask(token, prompt_text).await.outcome
-    }
-
-    /// [`Self::ask`], with the flag the helper turns into a hint for the operator.
-    pub async fn ask_reporting_rejection(&self, token: &str, prompt_text: &str) -> AskpassReply {
-        self.core.ask(token, prompt_text).await
-    }
-
-    /// Ask `operator` (a GitHub user) for the passphrase of `subject` directly, with no clone grant
-    /// and no ssh prompt text: raise an `SshKeyPassphrase` prompt only they are shown, wait for
-    /// their answer within the prompt's lifetime and this endpoint's answer window, and decrypt it.
+    /// Ask `operator` (a GitHub user) for the passphrase of `subject`: raise an `SshKeyPassphrase`
+    /// prompt only they are shown, wait for their answer within the prompt's lifetime and this
+    /// endpoint's answer window, and decrypt it. `subject` is shown as it is, and is never a
+    /// secret.
     ///
-    /// For a daemon operation that asks on the operator's behalf itself — a target session's key,
-    /// loaded into the target's own agent (`#target-key` 3/3) — rather than through an ssh child's
-    /// helper. `subject` is shown as it is, and is never a secret.
+    /// The key loader's own asks go through the [`OperatorPassphrase`](super::OperatorPassphrase)
+    /// impl, which carries the request's wait; this is the fixed-lifetime form.
     pub async fn ask_operator(&self, operator: &str, subject: &str) -> AskpassOutcome {
-        self.core.prompt_for_answer(operator, subject).await
-    }
-}
-
-impl Drop for AskpassEndpoint {
-    fn drop(&mut self) {
-        self.server.abort();
+        let prompt = self.core.prompts.issue(
+            operator,
+            PromptKind::SshKeyPassphrase,
+            subject,
+            now_unix_ms(),
+        );
+        self.core
+            .answer_of(
+                prompt,
+                Some(Duration::from_millis(
+                    self.core.answer_window_ms.load(Ordering::Relaxed),
+                )),
+            )
+            .await
     }
 }
 
 impl Core {
-    pub(super) async fn ask(&self, token: &str, prompt_text: &str) -> AskpassReply {
-        let Some(operator) = self.grants.operator_for(token) else {
-            log::warn!("askpass: request refused, no clone holds that token");
-            return AskpassReply::of(AskpassOutcome::Refused(
-                "no clone in progress holds this token".to_string(),
-            ));
-        };
-        let AskpassPrompt::KeyPassphrase { key } = classify(prompt_text) else {
-            log::warn!("askpass: request refused, not a key passphrase request");
-            return AskpassReply::of(AskpassOutcome::Refused(
-                "not a key passphrase request".to_string(),
-            ));
-        };
-
-        let outcome = self.prompt_for_answer(&operator, &key).await;
-        if !matches!(outcome, AskpassOutcome::Answer(_)) {
-            return AskpassReply::of(outcome);
-        }
-        // ssh asks again for a key only when what it was given did not unlock it.
-        let previous_answer_rejected = self.grants.was_answered_for(token, &key);
-        self.grants.record_answer_for(token, &key);
-        AskpassReply {
-            outcome,
-            previous_answer_rejected,
-        }
-    }
-
-    async fn prompt_for_answer(&self, operator: &str, key: &str) -> AskpassOutcome {
-        // Stamped with the GitHub user whose clone this is: nobody else is shown it, and nobody
-        // else can spend its one answer.
-        let prompt = self
-            .prompts
-            .issue(operator, PromptKind::SshKeyPassphrase, key, now_unix_ms());
+    /// Wait for `prompt`'s answer within its own expiry — and `window`, when one is set — and
+    /// decrypt it. What every ask of this endpoint ends through.
+    pub(super) async fn answer_of(
+        &self,
+        prompt: PendingPrompt,
+        window: Option<Duration>,
+    ) -> AskpassOutcome {
         // Claimed immediately after issuing, because issuing puts the prompt on the feed and a
         // browser may answer at once.
         let Some(handoff) = self.prompts.awaited_answer(&prompt.prompt_id) else {
@@ -146,8 +89,11 @@ impl Core {
         };
         let until_expiry = prompt.expires_at_unix_ms.saturating_sub(now_unix_ms());
         let until_expiry = Duration::from_millis(u64::try_from(until_expiry).unwrap_or(0));
-        let window = Duration::from_millis(self.answer_window_ms.load(Ordering::Relaxed));
-        let ciphertext = match tokio::time::timeout(until_expiry.min(window), handoff).await {
+        let bound = match window {
+            Some(window) => until_expiry.min(window),
+            None => until_expiry,
+        };
+        let ciphertext = match tokio::time::timeout(bound, handoff).await {
             Ok(Ok(ciphertext)) => ciphertext,
             _ => {
                 log::info!("askpass: passphrase prompt expired unanswered");

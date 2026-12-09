@@ -40,6 +40,7 @@ pub mod contract;
 mod in_memory;
 
 pub use agent_forwarding::AgentForwarding;
+pub use child::{run_to_end, stream, ChildOutput};
 pub use coder::unreachable::classify_coder_failure;
 pub use coder::{CoderCredentials, CoderShell, CoderWorkspaceRef};
 pub use error::{RemoteShellError, UnreachableKind};

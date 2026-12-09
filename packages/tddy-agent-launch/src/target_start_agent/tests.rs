@@ -19,7 +19,7 @@ use tddy_rpc::{Code, Status};
 
 use super::{
     require_the_agent_on_the_target, require_tmux_on_the_target, resolve_session_agent_for_target,
-    start_key_prompting, KeyPrompting,
+    start_key_prompting,
 };
 use crate::harness_from_spec::{cli_session_type, CliSessionAgent};
 use crate::spec_launch::{HostAgent, HostCodingAgents};
@@ -351,6 +351,15 @@ async fn a_tmux_run_on_a_target_without_tmux_is_refused_naming_tmux() {
 /// The project's remote, reached over SSH.
 const PROJECT_REMOTE: &str = "git@github.com:acme/alpha.git";
 
+/// How a key is loaded on the target of these tests: the target's own site, kept for the default
+/// lifetime.
+fn the_target_key_loading() -> tddy_ssh_key::KeyLoading {
+    tddy_ssh_key::KeyLoading {
+        lifetime: tddy_ssh_key::KeyLifetime::default(),
+        site: tddy_ssh_key::KeySite::Target,
+    }
+}
+
 #[tokio::test]
 async fn a_session_that_forwards_the_operators_agent_is_not_asked_about_its_key() {
     // Given a target reached with the operator's agent forwarded
@@ -358,18 +367,20 @@ async fn a_session_that_forwards_the_operators_agent_is_not_asked_about_its_key(
     target.forwarding_agent(tddy_remote_shell::AgentForwarding::On);
 
     // When
-    let admitted = crate::target_key_passphrase::settle_the_git_key_on_the_target(
+    let admitted = tddy_ssh_key::settle_git_key(
         &target,
         PROJECT_REMOTE,
-        KeyPrompting::FailFast,
+        tddy_ssh_key::KeyPrompting::FailFast,
+        &the_target_key_loading(),
     )
     .await;
 
     // Then the session chose to depend on this machine: nothing ran on the target
-    assert_eq!(
-        (admitted.map_err(refusal), target.commands_run()),
-        (Ok(()), Vec::<String>::new())
+    assert!(
+        matches!(admitted, Ok(tddy_ssh_key::GitKey::ForwardedAgent)),
+        "{admitted:?}"
     );
+    assert_eq!(target.commands_run(), Vec::<String>::new());
 }
 
 /// The shell a session's recorded `target` is reached through, as a start, resume or tab builds it.
@@ -436,12 +447,11 @@ fn a_recorded_target_that_does_not_forward_is_reached_through_the_stable_agent_l
 struct NobodyAsked;
 
 #[async_trait::async_trait]
-impl crate::target_key_passphrase::OperatorPassphrase for NobodyAsked {
+impl tddy_ssh_key::OperatorPassphrase for NobodyAsked {
     async fn ask(
         &self,
-        _operator: &str,
-        _subject: &str,
-    ) -> tddy_host_service::askpass::AskpassOutcome {
+        _request: tddy_ssh_key::PassphraseRequest<'_>,
+    ) -> tddy_ssh_key::AskpassOutcome {
         panic!("choosing the prompting asks nobody")
     }
 }
@@ -467,7 +477,7 @@ fn a_start_by_an_agent_tool_fails_fast() {
     let prompting = start_key_prompting(&req, Some("ada"), Some(&NobodyAsked));
 
     // Then nobody is at a form to answer
-    assert!(matches!(prompting, KeyPrompting::FailFast));
+    assert!(matches!(prompting, tddy_ssh_key::KeyPrompting::FailFast));
 }
 
 #[test]
@@ -478,7 +488,7 @@ fn a_start_from_the_form_asks_the_operator() {
     // Then the operator who started it is the one asked
     assert!(matches!(
         prompting,
-        KeyPrompting::AskOperator {
+        tddy_ssh_key::KeyPrompting::AskOperator {
             operator: "ada",
             ..
         }
@@ -491,5 +501,5 @@ fn a_start_on_a_daemon_without_an_askpass_endpoint_fails_fast() {
     let prompting = start_key_prompting(&a_form_start(), Some("ada"), None);
 
     // Then
-    assert!(matches!(prompting, KeyPrompting::FailFast));
+    assert!(matches!(prompting, tddy_ssh_key::KeyPrompting::FailFast));
 }

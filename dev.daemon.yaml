@@ -90,6 +90,12 @@ livekit:
 #   poll_interval_ms: 2000
 #   git_timeout_ms: 5000
 
+# SSH keys a session's git may need unlocked: the daemon loads a locked key into the OS user's agent
+# with `ssh-add -t <lifetime>` before the operation runs in batch mode. Dev runs on the shipped
+# eight-hour default:
+# ssh_keys:
+#   agent_lifetime_seconds: 28800
+
 github:
   stub: true
   stub_codes: "test-code:testuser"

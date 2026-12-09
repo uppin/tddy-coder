@@ -175,11 +175,5 @@ pub(super) fn compile_core_services_4() -> Result<(), Box<dyn std::error::Error>
             ..Default::default()
         }))
         .compile_protos(&["proto/accounts.proto"], &["proto"])?;
-
-    // Askpass wire: messages only. The loopback endpoint in `tddy-host-service::askpass` is a
-    // hand-written axum route at the Connect path, so no service code is generated.
-    prost_build::Config::new()
-        .out_dir(std::env::var("OUT_DIR")?)
-        .compile_protos(&["proto/askpass.proto"], &["proto"])?;
     Ok(())
 }

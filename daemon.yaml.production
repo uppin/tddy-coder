@@ -88,6 +88,18 @@ local:
 #   cpu_max: "100000 100000"       # 1 CPU
 #   pids_max: 512
 
+# SSH keys a session's git may need unlocked. When the key ssh would use has a passphrase and no
+# ssh-agent holds it, the daemon asks the session's GitHub user once, loads the key into that user's
+# own agent with `ssh-add -t <lifetime>` (the passphrase travels only on the load's stdin, never in
+# any process tree), and only then runs the operation, in batch mode. A target session's key is
+# loaded the same way, on the target.
+#
+# ssh_keys:
+#   # How long a key the daemon loaded stays in the agent before the operator is asked again, in
+#   # whole seconds. Absent means 28800 (eight hours). A value that is not a whole number of
+#   # seconds fails the config load, naming the setting.
+#   agent_lifetime_seconds: 28800
+
 # GitHub OAuth login. Since 2026-07-26 the authorize scope is `read:user repo` (repo is needed to read
 # PRs on a private repository), and each real login's access token is RETAINED under `auth_storage`
 # above so the daemon can read PRs as that operator (PR-Stack "Planned PRs" rows).

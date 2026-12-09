@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
-use tddy_host_service::askpass::{AskpassEndpoint, CloneGrant};
+use tddy_host_service::askpass::AskpassEndpoint;
 use tddy_host_service::host_keypair::FileHostKeypair;
 use tddy_host_service::host_prompts::{HostPromptRegistry, InMemoryHostPromptRegistry};
 use tddy_spawn::clone_env::CloneSshEnv;
@@ -31,9 +31,8 @@ pub struct CloneRig {
     pub sshd: SshdFixture,
     pub agent: AgentFixture,
     pub operator: ScriptedOperator,
-    grant: CloneGrant,
     connect_timeout: Duration,
-    _endpoint: AskpassEndpoint,
+    endpoint: AskpassEndpoint,
     _keys: tempfile::TempDir,
     destinations: tempfile::TempDir,
 }
@@ -44,17 +43,13 @@ pub async fn a_clone_rig(sshd: SshdFixture, answer: &'static str) -> CloneRig {
     let keypair = Arc::new(FileHostKeypair::new(keys.path()));
     let prompts: Arc<dyn HostPromptRegistry> = Arc::new(InMemoryHostPromptRegistry::new());
     let operator = an_operator_answering(answer, OPERATOR, Arc::clone(&prompts), keypair.clone());
-    let endpoint = AskpassEndpoint::start(prompts, keypair)
-        .await
-        .expect("the askpass endpoint binds a loopback port");
-    let grant = endpoint.register_clone(OPERATOR);
+    let endpoint = AskpassEndpoint::new(prompts, keypair);
     CloneRig {
         sshd,
         agent: a_running_ssh_agent(),
         operator,
-        grant,
         connect_timeout: Duration::from_secs(5),
-        _endpoint: endpoint,
+        endpoint,
         _keys: keys,
         destinations: tempfile::tempdir().expect("a directory for the clones"),
     }
@@ -78,18 +73,16 @@ impl CloneRig {
         self.clone_from(&self.sshd.clone_url(), name).await
     }
 
-    /// [`Self::clone_the_repository`] from somewhere other than the fixture server.
+    /// [`Self::clone_the_repository`] from somewhere other than the fixture server. The clone runs
+    /// in batch mode — the environment the daemon composes once a clone's key is settled — with no
+    /// askpass helper, URL or token in it.
     pub async fn clone_from(&self, url: &str, name: &str) -> CloneRun {
         let destination = self.destinations.path().join(name);
-        let env = CloneSshEnv::new(
-            built_binary("tddy-askpass"),
-            &self.grant.url(),
-            &self.grant.token(),
-        )
-        .agent_socket(self.agent.socket())
-        .ssh_args(self.sshd.client_ssh_args())
-        .connect_timeout(self.connect_timeout)
-        .into_env();
+        let env = CloneSshEnv::in_batch_mode()
+            .agent_socket(self.agent.socket())
+            .ssh_args(self.sshd.client_ssh_args())
+            .connect_timeout(self.connect_timeout)
+            .into_env();
 
         let (url, dest) = (url.to_string(), destination.clone());
         let clone = tokio::task::spawn_blocking(move || {
@@ -124,10 +117,6 @@ impl CloneRun {
                 self.destination.display()
             ),
         }
-    }
-
-    pub fn destination(&self) -> &Path {
-        &self.destination
     }
 }
 
@@ -182,7 +171,7 @@ impl CloneRig {
             .with_options(self.sshd.client_ssh_args());
         let prompting = tddy_ssh_key::KeyPrompting::AskOperator {
             operator: OPERATOR,
-            asker: &self._endpoint,
+            asker: &self.endpoint,
             wait: tddy_ssh_key::PromptWait::AtStart,
             context: tddy_ssh_key::PromptContext {
                 session_id: Some(SESSION.to_string()),

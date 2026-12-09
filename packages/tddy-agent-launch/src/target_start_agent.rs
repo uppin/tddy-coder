@@ -23,7 +23,6 @@ use crate::harness_from_spec::{resolve_session_agent, CliSessionAgent, CliSessio
 use crate::launch_ports::LaunchSessions;
 use crate::remote_agent_launch::{probe_agent_on_target, tab_launch_status};
 use crate::spec_launch::HostCodingAgents;
-pub(crate) use crate::target_key_passphrase::KeyPrompting;
 
 /// The coding agent a CLI session of `kind` runs on a target, read from `agents` without resolving
 /// it on this host: its spec, and a tool whose `command` **and** `binary` are the spec's bare
@@ -128,13 +127,14 @@ pub(crate) async fn the_origin_of_the_repo_on_the_target(
 
 /// The resumed target session's git key, asked before anything is re-wired (`#target-key` 1/3):
 /// the worktree's `origin`, read on the target, and the key settled there with `prompting`
-/// ([`crate::target_key_passphrase::settle_the_git_key_on_the_target`]). A session that forwards
-/// the operator's agent is not asked; a session with no target, a worktree that names no `origin`,
-/// and a worktree that is gone — the origin read fails — have nothing for git over SSH to reach.
+/// ([`tddy_ssh_key::settle_git_key`]) and `loading`. A session that forwards the operator's agent
+/// is not asked; a session with no target, a worktree that names no `origin`, and a worktree that
+/// is gone — the origin read fails — have nothing for git over SSH to reach.
 pub(crate) async fn settle_the_resumed_git_key_on_the_target(
     target_shell: Option<&dyn RemoteShell>,
     repo_path: Option<&str>,
-    prompting: KeyPrompting<'_>,
+    prompting: tddy_ssh_key::KeyPrompting<'_>,
+    loading: &tddy_ssh_key::KeyLoading,
 ) -> Result<(), Status> {
     let Some(shell) = target_shell else {
         return Ok(());
@@ -145,25 +145,39 @@ pub(crate) async fn settle_the_resumed_git_key_on_the_target(
     let Some(git_url) = the_origin_of_the_repo_on_the_target(shell, repo_path).await else {
         return Ok(());
     };
-    crate::target_key_passphrase::settle_the_git_key_on_the_target(shell, &git_url, prompting).await
+    tddy_ssh_key::settle_git_key(shell, &git_url, prompting, loading)
+        .await
+        .map(|_| ())
+        .map_err(|refusal| refusal.status())
 }
 
-/// The prompting a start `req` may do ([`KeyPrompting`]): [`KeyPrompting::FailFast`] for a start an agent tool made —
+/// The prompting a start `req` may do ([`tddy_ssh_key::KeyPrompting`]):
+/// [`tddy_ssh_key::KeyPrompting::FailFast`] for a start an agent tool made —
 /// the `StartSession` exec tool and `spawn_conversation` always name the session they act for in
 /// `orchestrator_session_id`, the New-session form never does — and for a daemon with no askpass
-/// endpoint or a caller with no GitHub user; [`KeyPrompting::AskOperator`] otherwise.
+/// endpoint or a caller with no GitHub user; [`tddy_ssh_key::KeyPrompting::AskOperator`] otherwise,
+/// waiting [`tddy_ssh_key::PromptWait::AtStart`] about the start's clone.
 pub(crate) fn start_key_prompting<'a>(
     req: &StartSessionRequest,
     operator: Option<&'a str>,
-    asker: Option<&'a dyn crate::target_key_passphrase::OperatorPassphrase>,
-) -> KeyPrompting<'a> {
+    asker: Option<&'a dyn tddy_ssh_key::OperatorPassphrase>,
+) -> tddy_ssh_key::KeyPrompting<'a> {
     if !req.orchestrator_session_id.trim().is_empty() {
         // Nobody is at a form to answer — the agent tool named the session it acts for.
-        return KeyPrompting::FailFast;
+        return tddy_ssh_key::KeyPrompting::FailFast;
     }
     match (operator, asker) {
-        (Some(operator), Some(asker)) => KeyPrompting::AskOperator { operator, asker },
-        _ => KeyPrompting::FailFast,
+        (Some(operator), Some(asker)) => tddy_ssh_key::KeyPrompting::AskOperator {
+            operator,
+            asker,
+            wait: tddy_ssh_key::PromptWait::AtStart,
+            context: tddy_ssh_key::PromptContext {
+                // The start's session does not exist yet.
+                session_id: None,
+                operation: tddy_ssh_key::KeyOperation::Clone,
+            },
+        },
+        _ => tddy_ssh_key::KeyPrompting::FailFast,
     }
 }
 
