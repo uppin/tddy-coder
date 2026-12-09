@@ -14,10 +14,13 @@
 //! PRD: docs/dev/1-WIP/2026-12-09-key-unlock-agent-key-loader-prd.md
 
 mod key;
+pub mod key_settle;
 mod lifetime;
+pub mod login_run;
 mod outcome;
 mod prompt;
 mod settle;
+pub mod target_git_key;
 
 pub use key::{GitKey, KeyLoading, KeyRefusal, KeySite, SshDestination};
 pub use lifetime::KeyLifetime;

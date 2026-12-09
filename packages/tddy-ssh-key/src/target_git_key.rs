@@ -278,9 +278,7 @@ use probe::{FoundAgent, KeyState};
 /// Unreachable`]: the transport's own reason, never a key problem.
 async fn run_probe(shell: &dyn RemoteShell, inner: &str) -> Result<String, TargetKeyCheckFailure> {
     let output = shell
-        .exec(ExecRequest::new(
-            crate::remote_agent_launch::target_login_run(inner),
-        ))
+        .exec(ExecRequest::new(crate::login_run::target_login_run(inner)))
         .await
         .map_err(TargetKeyCheckFailure::Unreachable)?;
     if output.status != 0 {

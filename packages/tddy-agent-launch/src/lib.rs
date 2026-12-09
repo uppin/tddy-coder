@@ -92,7 +92,6 @@ pub mod svc_start_session_core;
 pub mod tab_jail_agent;
 pub mod tab_jail_launch;
 pub mod tab_target_shell;
-pub mod target_git_key;
 pub mod target_key_passphrase;
 pub mod target_shells;
 mod target_start_agent;
@@ -146,4 +145,6 @@ mod tool_session_route_tests;
 
 #[cfg(test)]
 mod codebase_connection_guidance_tests;
+use tddy_ssh_key::login_run;
+pub use tddy_ssh_key::{key_settle, target_git_key};
 mod session_list_feed_task;

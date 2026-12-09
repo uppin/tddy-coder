@@ -15,12 +15,12 @@ use std::sync::Mutex;
 
 use async_trait::async_trait;
 use pretty_assertions::assert_eq;
+use tddy_agent_launch::key_settle::MAX_PASSPHRASE_TRIES;
 use tddy_agent_launch::target_git_key::{
     check_git_key_on_the_target, TargetGitKey, TargetKeyCheckFailure, TargetKeyRefusal,
 };
 use tddy_agent_launch::target_key_passphrase::{
     settle_the_git_key_on_the_target, unlock_with_the_operator, KeyPrompting, OperatorPassphrase,
-    MAX_PASSPHRASE_TRIES,
 };
 use tddy_host_service::askpass::{AskpassOutcome, Passphrase};
 use tddy_remote_shell::{

@@ -17,6 +17,7 @@ tddy-remote-shell = { path = "../tddy-remote-shell" }
 # `KeyRefusal::status`: the refusal a start or an RPC hands back.
 tddy-rpc = { path = "../tddy-rpc" }
 tokio = { version = "1", features = ["io-util"] }
+tddy-core = { path = "../tddy-core" }
 
 [dev-dependencies]
 pretty_assertions = { workspace = true }

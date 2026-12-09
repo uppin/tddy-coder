@@ -14939,6 +14939,7 @@ dependencies = [
  "async-trait",
  "log",
  "pretty_assertions",
+ "tddy-core",
  "tddy-remote-shell",
  "tddy-rpc",
  "tokio",

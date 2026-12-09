@@ -29,8 +29,9 @@ use tddy_remote_shell::{ExecRequest, RemoteShell, RemoteShellError};
 use tddy_terminal_rpc::TmuxSession;
 
 use super::agent_probe::probe_tmux_on_target;
+use super::target_login_run;
 use super::target_tab::{reach_the_worktree, spawn_tab_client};
-use super::{target_login_run, RemoteLaunchError, TargetTab};
+use super::{RemoteLaunchError, TargetTab};
 
 /// The kind a tmux tab on a target is listed under.
 const TMUX_TAB_KIND: &str = "tmux";
