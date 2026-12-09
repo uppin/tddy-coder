@@ -8,7 +8,7 @@
  * ensure (`startEnsure`), and the selection it causes starts no resume beside it — the ensure is
  * that selection's reactivation. Its progress and errors reach the same toast.
  *
- * PRD: docs/ft/web/1-WIP/PRD-2026-12-07-click-to-reactivate.md
+ * PRD: docs/ft/web/inactive-session-activities.md § Reactivating on selection
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";

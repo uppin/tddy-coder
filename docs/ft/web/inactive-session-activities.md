@@ -85,6 +85,34 @@ only while the session is stopped.
 - A stopped PR-Stack or workflow session has the Activity tab too: the rule is "a stopped session",
   not "a stopped session showing the strip".
 
+### Reactivating on selection
+
+Selecting a session that is not running but should be brings it back without a second click. The
+pane switches to the selection at once, and one reactivation starts for it — keyed on the session's
+liveness, which the drawer's indicators already read:
+
+- A **was-live** session (it was running before the daemon stopped) streams one resume
+  (`RESUME_MODE_RESUME`: re-attach its tmux session when it lives, relaunch the agent otherwise).
+  The toast reads **Resuming…** and lists the resume's steps.
+- A **disconnected** session (its target could not be asked) streams one **re-attach only**
+  (`RESUME_MODE_REATTACH_ONLY` — the agent may still run where it cannot be asked, so nothing is
+  ever relaunched). The toast reads **Reconnecting…**, and on failure names the daemon's reason with
+  a **Retry** action.
+- A **stopped** session starts nothing: the toast keeps offering **Resume**.
+
+One reactivation runs per selection; selecting another session cancels the one in flight, and a
+re-render or a listing refresh starts no second one. A reactivation shares the explicit Resume's
+plumbing — the attach claim, the passphrase prompt and the streamed attach — so a failed resume's
+behaviour is the same either way. The resume retry cycle (the top bar's automatic back-off) applies
+to the explicit Resume; a reactivation runs again only when its toast's **Retry** is pressed.
+
+### The project main entry
+
+Clicking a project's pinned **main** entry selects main at once — the pane switches before anything
+answers — and then streams the ensure (`StreamEnsureProjectHomeSession`), the click's own way of
+bringing main back; its steps show in the same toast. See
+[session-drawer.md § Pinned main entry](session-drawer.md#pinned-main-entry).
+
 ### Resume
 
 - The greyed Agent tab's toast offers **Resume**. While it runs the action shows a spinner and cannot
