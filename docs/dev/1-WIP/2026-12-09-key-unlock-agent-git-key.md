@@ -1,0 +1,204 @@
+# Changeset — `tddy-tools git-ssh`: an agent's git asks its session to unlock the key
+
+**Date:** 2026-12-09
+**Status:** 🚧 In Progress
+**Type:** Feature
+**Complexity**: 5 — a new CLI entry point and a new toolcall request across tddy-tools, tddy-toolcall/core and agent-launch, a spawned real ssh, blocking semantics with cancel
+
+## Initial Discovery
+
+See [2026-12-09-key-unlock-agent-git-key-initial-discovery.md](./2026-12-09-key-unlock-agent-git-key-initial-discovery.md).
+
+## Prerequisites
+
+| Entry | Verdict |
+|---|---|
+| [2026-10-17-daemon-git-over-ssh-beyond-the-clone-cannot-ask-for-a-passphrase.md](../todo/2026-10-17-daemon-git-over-ssh-beyond-the-clone-cannot-ask-for-a-passphrase.md) | — Reference. n5 claims it. This node covers the *agent's* git, which the entry does not list. |
+| `packages/tddy-tools/docs/code-issues/` (6), `packages/tddy-toolcall/docs/code-issues/` (1) | Check at red: the new subcommand lives in its own module, so no recorded file grows. |
+| Convention: the supervisor carries no agent environment | ⚠ **During.** The daemon computes `GIT_SSH_COMMAND`. Nothing goes in `supervisor.yaml`. |
+
+## Affected packages
+
+- **`tddy-tools`:**
+  - new `git-ssh` subcommand, `src/git_ssh.rs`
+  - ssh argv parsing (host, port, user)
+  - the request
+  - the waiting line
+  - `exec ssh -o BatchMode=yes …`
+- **`tddy-core` / `tddy-toolcall`:** the `ssh-key` request and response on the toolcall protocol,
+  sibling of `github-token` (`request_ssh_key_from`).
+- **`tddy-agent-launch`:**
+  - the session's `ssh-key` handler, sibling of `session_acting_identity`'s `github-token`
+    handler
+  - `GIT_SSH_COMMAND` in the daemon-computed local agent environment
+
+## Related documentation
+
+- PRD: [2026-12-09-key-unlock-agent-git-key-prd.md](./2026-12-09-key-unlock-agent-git-key-prd.md)
+- At wrap:
+  - `docs/ft/daemon/clone-ssh-passphrase.md` (a new section, "An agent's own git")
+  - `packages/tddy-tools/README.md`
+
+## Responsibility
+
+This PR owns **the agent's path to an unlocked key**: the wrapper, the request, the session-side
+handler that settles the key for the session's owner, and the environment that routes git
+through it.
+
+Owned surface:
+
+- `tddy-tools git-ssh [ssh args…]`, the `GIT_SSH_COMMAND` contract
+- `tddy_tools::git_ssh::parse_ssh_destination(args: &[String]) -> Result<tddy_ssh_key::SshDestination, String>`.
+  It returns n1's `SshDestination { host, options }`: the options git placed before the host are
+  exactly what the settle's `ssh -G` needs to see the right identity (#1187).
+- toolcall: `SshKeyRequest { host: String, options: Vec<String> }` and
+  `SshKeyResponse { outcome: Ready | Refused { reason } | Expired | Cancelled }`. Neither type has a
+  secret field. Also `request_ssh_key_from(source: &SessionTokenSource, host) -> SshKeyResponse`.
+- `tddy-agent-launch`:
+  - `SessionSshKeyHandler { owner, os_user, session_id, asker: Arc<dyn OperatorPassphrase>, loading: KeyLoading }`
+    and its `answer(SshKeyRequest)`. It calls n1's `settle_key_for_ssh_host` over `OsUserShell`,
+    with `PromptWait::MidSession`, `PromptContext { session_id, AgentGit }` and
+    `KeyLoading { lifetime, site: DaemonHost { askpass } }`
+  - `const AGENT_GIT_SSH_COMMAND`
+
+## Boundaries
+
+- **Uses n1's loader as it is.** It does not change the loader, the asker or the lifetime.
+- **Uses n2's notification as it is.** It publishes nothing itself, because the registry issuing
+  the prompt is what notifies.
+- **Local sessions only.** A target agent's wrapper is n7's. Jailed sessions get the same handler
+  through their relay. If the jail's network blocks the wrapper's socket, it is n7 or a todo; say so
+  at red.
+- **Not the daemon's own git (n5).** It does not start an agent and does not touch HTTPS.
+
+## Placement
+
+**Streak:** `#key-unlock` — n4 of 7
+**Unit:** stack `agent-key-loader`, position 3 of 6 (n1 · n2 · **n4** · n5 · n6 · n7)
+**Base:** `feature/key-unlock/prompt-inbox` (n2)
+**Why stacked:** it calls n1's loader for real, and its waiting test needs n2's notification.
+
+## Dependencies
+
+What each node this PR depends on delivers that this PR consumes. These surfaces are **theirs to
+create**; implementing one here collides with the PR that owns it.
+
+| Node | What it delivers | How this PR consumes it | This PR does NOT |
+|---|---|---|---|
+| `n1` agent-key-loader | `settle_key_for_ssh_host`, `OsUserShell`, `PromptWait::MidSession`, `PromptContext`, `KeyOperation::AgentGit`, `OperatorPassphrase`, `KeyLifetime`, `KeyLoading`, `KeySite`, `SshDestination` | the handler settles the key through them | change the loader, add a wait, or add an operation variant |
+| `n2` prompt-inbox | `PENDING_PASSPHRASE` session notification for a prompt with a session | the "waiting is visible" test asserts it is published for this session | publish notifications or touch the inbox UI |
+
+## Draft PR contract
+
+- The subcommand, with argument parsing and a stub body.
+- The request and response types.
+- The handler type, with its body marked `// TODO(agent-git-key): implement`.
+- The env constant.
+- The failing tests below.
+
+## Green wave
+
+**Wave:** 2 of 3
+**Greenable independently:** no. It needs n1's loader behaviour, which is exercised for real, and
+n2's notification.
+**Concurrent with:** n5 and n6, once n1 and n2 are green.
+**Blocks:** n7, which reuses the wrapper and the request on targets.
+
+    n1 → n2      n1 ⇒ n4, n5, n6, n7      n2 ⇒ n4, n7      n4 ⇒ n7      (n3: standalone)
+
+## Scope
+
+- [ ] The ssh argv parse: `-p`, `-l`, `user@host` and `-o` options. Exec the real ssh with the
+      original arguments plus `-o BatchMode=yes`.
+- [ ] Send the request over the session's toolcall source (`TDDY_SOCKET` or the session pointer),
+      and print one waiting line when the response is not immediate.
+- [ ] The handler: owner and OS user come from the session; the shell is `OsUserShell`; the wait
+      is mid-session.
+- [ ] Put `GIT_SSH_COMMAND` in the local agent environment.
+- [ ] Readable failures: no session, refused, expired, cancelled.
+
+## Technical changes
+
+### State A
+
+- An agent's git uses the user's own ssh with no askpass.
+- A locked key gives `Permission denied (publickey)`.
+
+### State B
+
+As the PRD describes.
+
+## Testing plan
+
+| Level | What it covers |
+|---|---|
+| unit | argv parse |
+| integration | a toolcall round trip with an in-memory asker |
+| real-process acceptance | git, ssh, sshd and ssh-agent through the clone rig's support module, with the wrapper as `GIT_SSH_COMMAND` |
+
+## Acceptance tests
+
+| Test | File | Validates |
+|---|---|---|
+| `an_agents_push_with_a_locked_key_waits_for_the_owner_then_completes` | `packages/tddy-agent-launch/tests/agent_git_ssh_acceptance.rs` | full path, real agent |
+| `the_owner_is_asked_for_ten_minutes_with_the_session_and_agent_git_context` | same | wait and context |
+| `waiting_prints_one_line_and_publishes_the_pending_passphrase_notification` | same | n2 notice |
+| `a_cancelled_prompt_fails_the_push_at_once_naming_the_key` | same | cancel |
+| `a_usable_key_goes_straight_to_ssh_without_a_prompt` | same | fast path |
+| `the_local_agent_environment_routes_git_ssh_through_the_wrapper_and_carries_no_askpass` | `packages/tddy-agent-launch/tests/agent_git_ssh_acceptance.rs` | env |
+| `the_ssh_key_response_has_no_field_that_could_carry_a_secret` | `packages/tddy-tools/tests/git_ssh_unit.rs` | type shape |
+| `parses_host_port_and_user_from_git_ssh_arguments` | same | argv |
+| `with_no_session_to_ask_the_wrapper_fails_without_prompting` | same | no source |
+
+## Decisions & trade-offs
+
+Operator decisions, 2026-12-09:
+
+- Load the key into the agent.
+- No plaintext or token reaches the agent's process tree.
+- Block, and show a notice.
+- The 10-minute mid-session wait.
+
+Planner's choice: use the toolcall channel, because it is session-authenticated and per call. It is
+the `github-token` precedent, so there is no new secret in the environment.
+
+## TODO
+
+- [x] Record initial discovery
+- [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` (Step 2b)
+- [x] Create/update PRD documentation
+- [x] Create changeset (this document)
+- [ ] Create failing acceptance tests
+- [ ] Run acceptance tests (verify they fail)
+- [ ] USER REVIEW — acceptance tests
+- [ ] TDD Red — write failing unit/integration tests
+- [ ] TDD Green — implement with quality code
+- [ ] Update documentation with progress
+- [ ] Repeat Red→Green→Update cycle until feature complete
+- [ ] Run the touched packages' tests (`./test -p {package}` per package) — verify 100% pass
+- [ ] Validate changes (/validate-changes)
+- [ ] Refactor issues from change validation
+- [ ] USER REVIEW — development complete
+- [ ] Validate tests (/validate-tests)
+- [ ] Refactor test issues
+- [ ] Validate production readiness (/validate-prod-ready)
+- [ ] Refactor production readiness issues
+- [ ] Analyze code quality (/analyze-clean-code)
+- [ ] Refactor code quality issues
+- [ ] Final validation (/validate-changes)
+- [ ] Linting and formatting (`cargo clippy -p {package} -- -D warnings`, `cargo fmt`)
+- [ ] USER REVIEW — scope developed, every gap approved: ready to wrap
+
+## Technical debt & production readiness
+
+## Refactoring needed
+
+### From /validate-changes
+
+### From /validate-tests
+
+### From /validate-prod-ready
+
+### From /analyze-clean-code
+
+## Validation results

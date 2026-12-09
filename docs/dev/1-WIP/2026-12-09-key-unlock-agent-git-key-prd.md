@@ -1,0 +1,55 @@
+# PRD — An agent's git over SSH waits for its operator to unlock a locked key
+
+**Date:** 2026-12-09
+**Type:** Feature
+**Streak:** `#key-unlock` 4/7
+**Product area:** daemon, coder
+**Affected features:** [Cloning over SSH](../../ft/daemon/clone-ssh-passphrase.md), agent tools (`tddy-tools`), session notifications
+
+## Summary
+
+A coding agent runs `git fetch`, `git pull` or `git push` in its worktree on the daemon host. When
+the forge key has a passphrase and is not in the agent, that git fails today with
+`Permission denied (publickey)`, or hangs on a terminal that does not exist. The operator learns of
+it only from the agent's transcript.
+
+From this change on, a daemon-launched agent's git reaches ssh through `tddy-tools git-ssh`. Before
+ssh runs, the wrapper asks the session's daemon to make sure the key for that host is usable. If
+the key is locked, the daemon asks the session's owner:
+
+- the prompt names the session and the push or fetch
+- it appears in their inbox and as a Desktop notification
+- it waits up to 10 minutes
+
+The daemon then loads the key into the OS user's agent for the configured lifetime. Meanwhile the
+wrapper prints one line to stderr: `tddy: waiting for <operator> to unlock <key> for <host>`. After
+that, ssh runs in batch mode through the agent.
+
+The agent learns only the outcome. No passphrase and no answerable token ever reaches its
+processes. A cancelled or expired prompt fails the git at once, with a message naming the key and
+the fix.
+
+## Acceptance criteria
+
+- [ ] A daemon-launched local agent's environment has `GIT_SSH_COMMAND` pointing at the wrapper.
+      It has no `SSH_ASKPASS`, and no askpass URL or token.
+- [ ] `git push` over SSH with a locked key not in the agent blocks. The owner gets a 10-minute
+      prompt, with context `{session, AgentGit}`, visible in their inbox. On the answer the key is
+      loaded with the lifetime and the push completes.
+- [ ] While it waits, stderr carries exactly one waiting line, and the session shows the pending
+      passphrase notification.
+- [ ] Cancel or expiry fails the git at once, naming the key and saying how to retry. No secret is
+      in the output.
+- [ ] A key that is already usable runs ssh with no daemon prompt and no added latency beyond the
+      check.
+- [ ] An HTTPS remote never invokes the wrapper.
+- [ ] The wrapper's request travels over the session's own toolcall channel. Its response never
+      holds a passphrase, and an agent can neither answer nor read the prompt (n3).
+- [ ] With no session to ask (no pointer or socket), the wrapper fails readably and never prompts.
+
+## Out of scope
+
+- Target sessions' agents. That is n7.
+- The daemon's own fetch and push. That is n5.
+- `core.sshCommand` set in a user's git config is overridden by `GIT_SSH_COMMAND`. This is
+  documented, not detected.
