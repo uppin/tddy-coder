@@ -74,6 +74,11 @@ pub(crate) const HOST_DISK_INTERVAL: Duration = Duration::from_secs(60);
 pub struct HostServiceImpl {
     config: DaemonConfig,
     user_resolver: SessionUserResolver,
+    /// Who holds a token, principal and all: host prompts answer to the operator alone
+    /// (`#key-unlock` 3/7). The daemon wires it from the session tokens' verified claims; a
+    /// service built without one cannot tell an operator's sign-in from an agent's token, so
+    /// [`Self::operator_only`] refuses every caller rather than guess.
+    caller_resolver: Option<tddy_daemon_kernel::SessionCallerResolver>,
     /// Who is reachable **right now**, which is what routing is decided against. Distinct from
     /// `host_registry`, which remembers every host ever seen.
     eligible_daemon_source: Arc<dyn EligibleDaemonSource>,
@@ -136,6 +141,35 @@ pub struct HostServiceImpl {
 mod peer_forwards;
 
 mod builders;
+
+impl HostServiceImpl {
+    /// The operator's login, or a refusal for every credential that is not the operator's own.
+    ///
+    /// Host prompts answer to the operator alone (`#key-unlock` 3/7): the feed names private-key
+    /// paths an operator typed, an answer spends the prompt's one shot at a passphrase, and
+    /// `AddHostKey` raises the prompt. All three name the login they act for from the token —
+    /// and an agent's token is minted under its operator's login, so the login alone cannot tell
+    /// the two apart. The principal can: it is read from the token's signed claims, which a
+    /// user's token cannot be rewritten to claim.
+    ///
+    /// A service built without a caller resolver refuses every caller rather than guess: it
+    /// cannot tell an operator's sign-in from an agent's token, and a prompt it answered for the
+    /// wrong principal is not recoverable. The daemon's wiring always provides one.
+    fn operator_only(&self, token: &str) -> Result<String, Status> {
+        let resolve = self.caller_resolver.as_ref().ok_or_else(|| {
+            Status::internal("no caller resolver: host prompts answer to the operator alone")
+        })?;
+        let caller =
+            resolve(token).ok_or_else(|| Status::unauthenticated("invalid or expired session"))?;
+        match caller.principal {
+            tddy_daemon_kernel::CallerPrincipal::Operator => Ok(caller.login),
+            tddy_daemon_kernel::CallerPrincipal::Agent
+            | tddy_daemon_kernel::CallerPrincipal::Relay => Err(Status::permission_denied(
+                "host prompts answer to the operator, not to an agent",
+            )),
+        }
+    }
+}
 
 #[async_trait::async_trait]
 impl HostService for HostServiceImpl {

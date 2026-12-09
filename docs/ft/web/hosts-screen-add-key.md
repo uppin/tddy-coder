@@ -106,6 +106,15 @@ OS user — which the daemon's own configuration can express — would otherwise
 other's questions. An answer from the wrong operator is refused exactly as an answer to a question
 that never existed is, and it does not consume the real one.
 
+It is also **raised, seen and answered only through the operator's own credential**. A session's agent
+holds a token minted under its operator's login, so the login alone cannot tell the two apart — and
+each of the three RPCs the flow is built on (the add that raises the question, the feed that shows it,
+the answer that spends it) reads the token's **signed principal** as well: an agent's token and a
+daemon relay's are refused before any question is raised or streamed, and an agent's answer is
+refused exactly as an answer to a question that never existed, leaving the question unspent for the
+operator it belongs to. The rule holds on whichever host serves the call: a call forwarded to a peer
+travels whole, token included, so the serving host runs the same check on the same grounds.
+
 A question **expires** if it goes unanswered, releasing the add, and can be answered **once**.
 
 ## Picking a key, and why typing one is still possible

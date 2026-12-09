@@ -27,6 +27,7 @@ Deferred by the user, 2026-11-10 (#876 sweep): the restructure engine refused th
 | 2026-12-06 | 74 → 74 | 1 | #1127 (`#host-roster` 8/10): re-measured at its wrap — `build_session_host` unchanged; the file grew 499 → 500 production lines with the host-activity publisher wiring (one line in `open_served`, the `session_notification_bus` field). Touched file, not closed |
 | 2026-12-06 | 74 → 74 | 1 | #1155 (lazy code index): re-measured at its wrap — `build_session_host` unchanged by brace matching on the merge base `4d38462e8` and HEAD; the worktree-observer install left `install_session_host`, so the file shrank 493 → 482 lines. Touched file, not closed |
 | 2026-12-06 | 74 → 74 | 1 | #1144 (`#bounds` 12/13): re-measured on the repointed base — `build_session_host` unchanged by brace matching; the metrics-store change this PR made in the file is the `session_host_slot` fill in `install_session_host` (3 production lines, file 489 → 492 whole). Touched file, not closed |
+| 2026-12-09 | 74 → 74 | 1 | #1190 (`#key-unlock` 3/7): re-measured at its wrap — `build_session_host` unchanged by brace matching; the change this PR made in the file is the caller-resolver wiring line in `open_served` (3 production lines, file 513 → 516 whole). Touched file, not closed |
 
 ## What would close it
 

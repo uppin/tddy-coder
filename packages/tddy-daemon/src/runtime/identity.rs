@@ -26,6 +26,9 @@ pub(super) struct Identity {
     /// or without a `github:` block. What `#keyring`'s peer advertisements are signed with.
     pub(super) signing_key: DaemonSigningKey,
     pub(super) user_resolver: SessionUserResolver,
+    /// Who holds a token, principal and all — the host prompt handlers gate on it
+    /// (`#key-unlock` 3/7).
+    pub(super) caller_resolver: tddy_daemon_kernel::SessionCallerResolver,
     pub(super) session_tokens: SessionTokens,
     pub(super) credential_vaults: Option<Arc<SessionVaults>>,
     pub(super) advertised_signing_key: AdvertisedSigningKey,
@@ -97,6 +100,7 @@ impl Identity {
             keys,
             signing_key: session.signing_key.clone(),
             user_resolver: session.user_resolver,
+            caller_resolver: session.caller_resolver,
             session_tokens: session.tokens,
             credential_vaults: auth_result.credential_vaults,
             advertised_signing_key,

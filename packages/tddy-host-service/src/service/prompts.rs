@@ -38,9 +38,10 @@ impl HostServiceImpl {
         }
 
         // Kept, not discarded: this is the identity the feed is filtered by. A prompt names a
-        // private-key path one operator typed, and it is theirs alone to see and to answer.
-        let subscriber = (self.user_resolver)(&req.session_token)
-            .ok_or_else(|| Status::unauthenticated("invalid or expired session"))?;
+        // private-key path one operator typed, and it is theirs alone to see and to answer — so
+        // the gate refuses an agent's or a relay's token before a prompt of theirs is streamed
+        // anywhere (`#key-unlock` 3/7).
+        let subscriber = self.operator_only(&req.session_token)?;
 
         let (tx, rx) = tokio::sync::mpsc::unbounded_channel::<Result<HostPromptEvent, Status>>();
         let prompts = Arc::clone(&self.host_prompts);
@@ -84,8 +85,23 @@ impl HostServiceImpl {
             return Ok(Response::new(answered));
         }
 
-        let answered_by = (self.user_resolver)(&req.session_token)
-            .ok_or_else(|| Status::unauthenticated("invalid or expired session"))?;
+        // Refused the way an unknown prompt is when the caller is not the operator: an agent's
+        // answer must neither be accepted nor leak, through a `Status`, that a prompt was
+        // pending — so the refusal rides the same `accepted: false` the browser already handles
+        // (`#key-unlock` 3/7). The prompt keeps its unspent answer for the operator it belongs
+        // to. An unresolvable token is still an authentication failure, as everywhere else.
+        let answered_by = match self.operator_only(&req.session_token) {
+            Ok(operator) => operator,
+            Err(status) if status.code() == tddy_rpc::Code::PermissionDenied => {
+                return Ok(Response::new(AnswerHostPromptResponse {
+                    accepted: false,
+                    rejection_reason: crate::host_messages::rejection_reason(
+                        &crate::host_prompts::AnswerRejection::UnknownPrompt,
+                    ),
+                }));
+            }
+            Err(status) => return Err(status),
+        };
 
         // A refusal is a `false` on the response, not a `Status` error: an expired or replayed
         // prompt is an ordinary outcome of an operator taking their time, and the browser has to

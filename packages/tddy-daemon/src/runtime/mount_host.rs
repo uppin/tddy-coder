@@ -115,7 +115,10 @@ impl BuildContext {
                 Arc::clone(user_resolver),
             )
             .with_host_registry(Arc::clone(host_registry))
-            .with_host_prompts(Arc::clone(host_prompts));
+            .with_host_prompts(Arc::clone(host_prompts))
+            // Who holds a token, principal and all: the host prompt handlers answer to the
+            // operator's own credential alone (`#key-unlock` 3/7).
+            .with_caller_resolver(Arc::clone(&self.identity.caller_resolver));
             if let Some(ref handles) = livekit_discovery {
                 host_service = host_service
                     .with_eligible_daemon_source(Arc::clone(&handles.eligible_daemon_source))

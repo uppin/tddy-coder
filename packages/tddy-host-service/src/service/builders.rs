@@ -98,6 +98,7 @@ impl HostServiceImpl {
             task_registry: None,
             host_roster: Arc::new(crate::host_roster_port::NoHostRoster),
             user_resolver,
+            caller_resolver: None,
             config,
         }
     }
@@ -121,6 +122,18 @@ impl HostServiceImpl {
     #[must_use]
     pub fn with_idle_tracker(mut self, tracker: Arc<IdleTimeoutTracker>) -> Self {
         self.idle_tracker = Some(tracker);
+        self
+    }
+
+    /// Tell the host prompt handlers who holds a token, so that only an operator's own credential
+    /// reads, answers or raises a host prompt (`#key-unlock` 3/7). An agent's or a relay's token
+    /// is refused.
+    #[must_use]
+    pub fn with_caller_resolver(
+        mut self,
+        caller_resolver: tddy_daemon_kernel::SessionCallerResolver,
+    ) -> Self {
+        self.caller_resolver = Some(caller_resolver);
         self
     }
 

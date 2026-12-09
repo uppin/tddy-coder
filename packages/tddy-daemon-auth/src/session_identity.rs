@@ -12,7 +12,9 @@ use std::sync::Arc;
 
 use tddy_daemon_extensions::{IntegrationState, RoomTokenMinter};
 use tddy_daemon_kernel::config::DaemonConfig;
-use tddy_daemon_kernel::SessionUserResolver;
+use tddy_daemon_kernel::{
+    CallerPrincipal, SessionCaller, SessionCallerResolver, SessionUserResolver,
+};
 use tddy_rpc::ServiceEntry;
 
 use crate::auth::entry_parts::livekit_token_service_entry;
@@ -31,6 +33,10 @@ pub struct SessionIdentity {
     /// Turns a session token into the GitHub login it names — the identity function every gated
     /// RPC is authorized through.
     pub user_resolver: SessionUserResolver,
+    /// Turns a session token into the login it acts for **and the kind of credential it is** —
+    /// the resolver a surface that must tell an operator's own sign-in from an agent's or a
+    /// relay's token reads (`#key-unlock` 3/7).
+    pub caller_resolver: SessionCallerResolver,
     /// The RPC entries the session identity serves — `auth.LiveKitTokenService`, the room-JWT
     /// mint the web UI joins rooms through.
     pub entries: Vec<ServiceEntry>,
@@ -53,11 +59,13 @@ pub fn build_session_identity(
     let signing_key = load_signing_key(config)?;
     let tokens = SessionTokens::new(&signing_key, directory);
     let user_resolver = session_user_resolver(&tokens);
+    let caller_resolver = session_caller_resolver(&tokens);
     let entries = vec![livekit_token_service_entry(config, minter, &user_resolver)];
     Ok(SessionIdentity {
         signing_key,
         tokens,
         user_resolver,
+        caller_resolver,
         entries,
     })
 }
@@ -75,6 +83,32 @@ pub(crate) fn session_user_resolver(tokens: &SessionTokens) -> SessionUserResolv
             .map(|c| c.login)
     });
     user_resolver
+}
+
+/// Verify the token's signature/expiry under the key it names and extract the login **and the
+/// principal** the token was minted for. Only access-kind tokens authenticate an RPC, exactly as
+/// [`session_user_resolver`] refuses them.
+///
+/// The principal is read from the signed claims, so a user's token cannot be rewritten to claim
+/// an agent's: `None` is the operator's own sign-in — the claim is omitted from a user's token —
+/// and a relay principal is a daemon's credential, never a person's.
+pub(crate) fn session_caller_resolver(tokens: &SessionTokens) -> SessionCallerResolver {
+    let verifier = Arc::clone(tokens.verifier());
+    let caller_resolver: SessionCallerResolver = Arc::new(move |token: &str| {
+        verifier
+            .verify_now(token)
+            .ok()
+            .filter(|c| c.kind == tddy_github::TokenKind::Access)
+            .map(|c| SessionCaller {
+                login: c.login,
+                principal: match c.principal {
+                    None => CallerPrincipal::Operator,
+                    Some(tddy_github::TokenPrincipal::Agent) => CallerPrincipal::Agent,
+                    Some(tddy_github::TokenPrincipal::Relay) => CallerPrincipal::Relay,
+                },
+            })
+    });
+    caller_resolver
 }
 
 /// What the `github:` block alone says about GitHub sign-in, for the integration status board.
@@ -174,6 +208,85 @@ mod tests {
         // Then it maps to the token's GitHub login — the daemon authenticates its own mints with
         // no `github:` block at all
         assert_eq!(login.as_deref(), Some("operator"));
+    }
+
+    #[test]
+    fn resolves_an_operators_own_token_as_the_operator_principal() {
+        // Given a daemon, and an access token its own key signed for the operator's sign-in
+        let dir = tempfile::tempdir().unwrap();
+        let config = a_daemon_with_no_github_block(dir.path());
+        let identity =
+            build_session_identity(&config, Arc::new(crate::StandaloneKeyDirectory), a_minter())
+                .expect("the session identity builds");
+        let token = identity
+            .tokens
+            .signer()
+            .mint_access(&an_operator("operator"));
+
+        // When the identity's caller resolver resolves it
+        let caller = (identity.caller_resolver)(&token);
+
+        // Then it is the operator's own credential for their login
+        assert_eq!(
+            caller,
+            Some(SessionCaller {
+                login: "operator".to_string(),
+                principal: CallerPrincipal::Operator,
+            })
+        );
+    }
+
+    #[test]
+    fn resolves_an_agents_token_as_the_agent_principal() {
+        // Given a daemon, and a token its own key minted for a session's agent
+        let dir = tempfile::tempdir().unwrap();
+        let config = a_daemon_with_no_github_block(dir.path());
+        let identity =
+            build_session_identity(&config, Arc::new(crate::StandaloneKeyDirectory), a_minter())
+                .expect("the session identity builds");
+        let token = identity.tokens.signer().mint_agent(
+            &an_operator("operator"),
+            std::time::Duration::from_secs(60),
+            "session-1",
+        );
+
+        // When the identity's caller resolver resolves it
+        let caller = (identity.caller_resolver)(&token);
+
+        // Then it names the login it acts for, as an agent's credential
+        assert_eq!(
+            caller,
+            Some(SessionCaller {
+                login: "operator".to_string(),
+                principal: CallerPrincipal::Agent,
+            })
+        );
+    }
+
+    #[test]
+    fn resolves_a_daemons_relay_token_as_the_relay_principal() {
+        // Given a daemon, and a relay token its own key minted
+        let dir = tempfile::tempdir().unwrap();
+        let config = a_daemon_with_no_github_block(dir.path());
+        let identity =
+            build_session_identity(&config, Arc::new(crate::StandaloneKeyDirectory), a_minter())
+                .expect("the session identity builds");
+        let token = identity
+            .tokens
+            .signer()
+            .mint_relay(&an_operator("operator"), std::time::Duration::from_secs(60));
+
+        // When the identity's caller resolver resolves it
+        let caller = (identity.caller_resolver)(&token);
+
+        // Then it is a relay's credential, never a person's or an agent's
+        assert_eq!(
+            caller,
+            Some(SessionCaller {
+                login: "operator".to_string(),
+                principal: CallerPrincipal::Relay,
+            })
+        );
     }
 
     #[test]

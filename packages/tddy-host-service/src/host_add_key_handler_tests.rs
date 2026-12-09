@@ -19,7 +19,9 @@ use ssh_key::PrivateKey;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, Once};
 use tddy_daemon_kernel::config::DaemonConfig;
-use tddy_daemon_kernel::SessionUserResolver;
+use tddy_daemon_kernel::{
+    CallerPrincipal, SessionCaller, SessionCallerResolver, SessionUserResolver,
+};
 use tddy_service::proto::host::HostService;
 
 /// Distinctive, and used nowhere else in the workspace, so
@@ -127,7 +129,20 @@ fn a_service_serving_two_operators(storage: &Path) -> HostServiceImpl {
         OTHER_TOKEN => Some(OTHER_GITHUB_USER.to_string()),
         _ => None,
     });
-    HostServiceImpl::new(config, storage, user_resolver)
+    // The same two sessions, told apart by principal: both are their operator's own sign-in,
+    // which is the credential `AddHostKey` answers to (`#key-unlock` 3/7).
+    let caller_resolver: SessionCallerResolver = Arc::new(|token| match token {
+        TEST_TOKEN => Some(SessionCaller {
+            login: TEST_USER.to_string(),
+            principal: CallerPrincipal::Operator,
+        }),
+        OTHER_TOKEN => Some(SessionCaller {
+            login: OTHER_GITHUB_USER.to_string(),
+            principal: CallerPrincipal::Operator,
+        }),
+        _ => None,
+    });
+    HostServiceImpl::new(config, storage, user_resolver).with_caller_resolver(caller_resolver)
 }
 
 fn a_host_with_an_encrypted_key(passphrase: &str) -> HostWithAnEncryptedKey {

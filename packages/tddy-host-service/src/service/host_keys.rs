@@ -48,7 +48,8 @@ impl HostServiceImpl {
             return Ok(Response::new(answered));
         }
 
-        let (github_user, os_user) = self.os_user_for_session(&req)?;
+        let github_user = self.operator_only(&req.session_token)?;
+        let os_user = self.os_user_for(&github_user)?;
 
         // Stamped with the GitHub user that raised it, which is what makes it *this* operator's
         // question: nobody else is shown it, and nobody else can spend its one answer.
@@ -79,18 +80,14 @@ impl HostServiceImpl {
         Ok(Response::new(added))
     }
 
-    fn os_user_for_session(&self, req: &AddHostKeyRequest) -> Result<(String, String), Status> {
-        let github_user = (self.user_resolver)(&req.session_token)
-            .ok_or_else(|| Status::unauthenticated("invalid or expired session"))?;
-        // The agent the key lands in is the one belonging to this host's OS user, resolved exactly
-        // as `GetHostTooling` resolves the user whose agent it *reads*: a session that may look at
-        // an agent's keys is the session that may add one to it.
-        let os_user = self
-            .config
-            .os_user_for_github(&github_user)
-            .ok_or_else(|| Status::permission_denied("user not mapped to OS user"))?
-            .to_string();
-        Ok((github_user, os_user))
+    /// The OS user `github_user`'s key is added as — the same mapping `GetHostTooling` resolves
+    /// the user whose agent it *reads*: a session that may look at an agent's keys is the session
+    /// that may add one to it.
+    fn os_user_for(&self, github_user: &str) -> Result<String, Status> {
+        self.config
+            .os_user_for_github(github_user)
+            .ok_or_else(|| Status::permission_denied("user not mapped to OS user"))
+            .map(|os_user| os_user.to_string())
     }
 
     async fn await_passphrase_answer(
