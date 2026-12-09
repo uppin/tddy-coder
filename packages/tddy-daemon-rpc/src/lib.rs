@@ -15,6 +15,7 @@ pub mod code_navigation;
 mod code_session;
 pub mod exec_tool;
 pub mod families;
+pub mod git_key_gate;
 pub mod project;
 pub mod test_util;
 pub mod work_queue;

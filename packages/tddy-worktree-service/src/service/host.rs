@@ -57,6 +57,7 @@ impl WorktreeServiceImpl {
             target_shells: Arc::new(crate::target_worktrees::NoTargetShells),
             target_row_bus: Arc::default(),
             pull_requests: Arc::default(),
+            git_key_gate: None,
             tddy_data_dir,
             user_resolver,
             config,
@@ -86,6 +87,14 @@ impl WorktreeServiceImpl {
     ///
     /// # Panics
     /// When called a second time — the wiring is one decision, not a replaceable setting.
+    /// Settle a session remote's SSH key through `gate` before `PullWorktree` and `PushWorktree`
+    /// run git, asking the caller (`#key-unlock` 5/7).
+    #[must_use]
+    pub fn with_git_key_gate(mut self, gate: Arc<dyn crate::git_key_gate::GitKeyGate>) -> Self {
+        self.git_key_gate = Some(gate);
+        self
+    }
+
     pub fn attach_pull_requests(&self, pull_requests: Arc<dyn SessionPullRequests>) {
         assert!(
             self.pull_requests.set(pull_requests).is_ok(),

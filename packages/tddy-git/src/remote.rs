@@ -34,6 +34,16 @@ pub fn set_git_ssh_command(cmd: Option<String>) {
     let _ = GIT_SSH_COMMAND.set(cmd);
 }
 
+/// The `GIT_SSH_COMMAND` a daemon-run git operation runs with once its key is settled
+/// (`#key-unlock` 5/7): `configured` — `daemon.yaml`'s `git.ssh_command` — or `ssh`, with
+/// `-o BatchMode=yes`, so a key that is still not usable fails at once instead of prompting.
+#[must_use]
+pub fn batch_mode_ssh_command(configured: Option<&str>) -> String {
+    // TODO(daemon-git-key): implement
+    let _ = configured;
+    todo!("daemon-git-key: batch_mode_ssh_command")
+}
+
 /// Builds a `git` command for an operation that contacts a remote (fetch). Applies the configured
 /// `GIT_SSH_COMMAND` (if any) and hardens the process against interactive hangs: stdin is closed and
 /// `GIT_TERMINAL_PROMPT=0` is set, so a missing key/passphrase or credential prompt fails fast

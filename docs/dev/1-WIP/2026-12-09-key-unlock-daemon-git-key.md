@@ -4,6 +4,7 @@
 **Status:** 🚧 In Progress
 **Type:** Feature
 **Complexity**: 4 — three crates (worktree-service, daemon-rpc, git), adapter seams (spawned git as the OS user), no proto change
+**PR:** #1193 (draft)
 
 ## Initial Discovery
 
@@ -84,10 +85,22 @@ create**; implementing one here collides with the PR that owns it.
 
 ## Draft PR contract
 
-- `GitKeyGate`, `KeyAsking` and `SettlingGitKeyGate` (body `// TODO(daemon-git-key): implement`).
-- `batch_mode_ssh_env`.
-- The constructor parameters that thread the gate into the three services.
-- The failing tests below.
+The contract commit publishes the following. Each body is `// TODO(daemon-git-key): implement`.
+
+- **`tddy-worktree-service` (`git_key_gate.rs`):**
+  - `enum KeyAsking { Caller { operator, session_id, operation, wait }, Nobody }`
+  - `trait GitKeyGate { async fn settle(&self, os_user, destination: &SshDestination, asking) -> Result<(), String> }`.
+    Pass 2 added `os_user`, because the gate runs `ssh -G` and `ssh-add` as the operation's user.
+  - `settle_the_remote_key(gate, worktree, remote, os_user, asking)`
+  - `WorktreeServiceImpl::with_git_key_gate`, in `service/host.rs`. The field itself is the one
+    addition to the recorded oversized `service.rs`, which the operator allowed on 2026-12-09.
+- **`tddy-session-lifecycle`:** `DaemonSessionHost::with_git_key_gate` and `git_key_gate()`, in
+  `svc_git_key_gate_wiring.rs`. `ProjectRpcHandler::from_host` reads the gate from there, which
+  is how a test injects it.
+- **`tddy-daemon-rpc` (`git_key_gate.rs`):** `SettlingGitKeyGate { backend, agent_socket_for, asker, loading }`.
+- **`tddy-git`:** `batch_mode_ssh_command(configured: Option<&str>) -> String`. It replaces pass
+  1's `batch_mode_ssh_env()`, because the configured `git.ssh_command` has to keep its options.
+- **The failing tests** listed below.
 
 ## Green wave
 
@@ -122,18 +135,25 @@ Each operation first calls `GitKeyGate::settle(host, asking)`. Git then runs wit
 
 ## Acceptance tests
 
+**Status (pass 2):** written and run red: 9 fail, and the 2 "never asks" pins pass. The operator approved them on 2026-12-09.
+
 | Test | File | Validates |
 |---|---|---|
-| `push_worktree_with_a_locked_key_asks_the_caller_then_pushes` | `packages/tddy-worktree-service/tests/worktree_key_gate_acceptance.rs` | caller asked, `Push`, mid-session |
-| `pull_worktree_asks_with_fetch_context` | same | `Fetch` |
-| `a_usable_key_raises_no_prompt` | same | fast path |
-| `a_cancelled_prompt_fails_the_push_at_once` | same | cancel |
-| `add_project_to_host_asks_the_caller_with_the_start_wait_and_clones_in_batch_mode` | `packages/tddy-daemon-rpc/tests/add_project_key_gate_acceptance.rs` | `AddProject`, 120 s |
-| `the_queue_fetch_asks_the_agents_session_owner` | `packages/tddy-daemon-rpc/tests/work_queue_fetch_key_gate_acceptance.rs` | owner |
-| `a_fetch_with_nobody_to_ask_fails_naming_the_key_and_raises_no_prompt` | same | `Nobody` |
+| `push_worktree_asks_the_caller_with_push_and_the_mid_session_wait_then_pushes` | `packages/tddy-worktree-service/tests/worktree_key_gate_acceptance.rs` (real repos; SSH URL rewritten by a local `insteadOf`) | asked first: OS user, host, `Caller{Push, MidSession}`; push lands |
+| `pull_worktree_asks_with_the_fetch_context` | same | `Fetch` |
+| `a_refused_key_fails_the_push_with_the_gates_reason_before_git_pushes` | same | refusal; origin untouched |
+| `a_remote_not_reached_over_ssh_never_asks` | same | fast path |
+| `add_project_to_host_asks_the_caller_with_the_start_wait_before_it_clones` | `packages/tddy-daemon-rpc/tests/add_project_key_gate_acceptance.rs` | `AddProject`, `AtStart`, no session |
+| `a_refused_key_fails_the_add_project_with_the_gates_reason_and_clones_nothing` | same | refusal |
+| `a_local_remote_is_cloned_without_asking` | same | fast path |
+| `a_fetch_with_nobody_to_ask_fails_naming_the_key_and_raises_no_prompt` | `packages/tddy-daemon-rpc/tests/settling_git_key_gate_acceptance.rs` (real ssh-keygen, ssh-agent) | `Nobody` |
+| `a_caller_is_asked_with_the_operation_and_wait_and_the_key_is_loaded` | same | `Caller`, context, load |
+| `with_no_configured_command_git_runs_plain_ssh_in_batch_mode`, `a_configured_command_keeps_its_own_options_and_gains_batch_mode` | `packages/tddy-git/tests/batch_mode_ssh_command.rs` | batch mode |
 
-These run with an in-memory asker and a recording shell. One real-process case reuses the
-`clone_askpass_acceptance` sshd rig for `PushWorktree`.
+⚠ **Deferred to green: the work-queue fetch's wiring test** (`the_queue_fetch_asks_the_agents_session_owner`).
+`DaemonQueueWorld` is crate-private and is reached only through the work-item git tools. Green
+writes the test beside `work_item_git_tools_acceptance.rs`'s tool tests, with the recording gate
+installed on the host. The `Nobody` refusal it relies on is covered by the gate test above.
 
 ## Decisions & trade-offs
 
@@ -149,10 +169,10 @@ These run with an in-memory asker and a recording shell. One real-process case r
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` (Step 2b)
 - [x] Create/update PRD documentation
 - [x] Create changeset (this document)
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
-- [ ] USER REVIEW — acceptance tests
-- [ ] TDD Red — write failing unit/integration tests
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
+- [x] USER REVIEW — acceptance tests
+- [x] TDD Red — write failing unit/integration tests
 - [ ] TDD Green — implement with quality code
 - [ ] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete

@@ -10,6 +10,7 @@ pub mod base_sync_cache;
 pub mod branch_intent;
 pub mod branch_owner;
 pub mod filesystem_space;
+pub mod git_key_gate;
 pub mod home_worktree;
 pub mod primary_checkout_claim;
 pub mod pull_request_view;
