@@ -161,7 +161,7 @@ impl Core {
         match decrypted {
             Ok(Ok(plaintext)) => {
                 log::info!("askpass: passphrase answered");
-                AskpassOutcome::Answer(Passphrase::new(plaintext))
+                AskpassOutcome::Answer(Passphrase::from_plaintext(plaintext))
             }
             Ok(Err(_)) | Err(_) => {
                 log::warn!("askpass: the answer did not decrypt");

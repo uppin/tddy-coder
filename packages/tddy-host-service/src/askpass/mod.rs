@@ -13,6 +13,7 @@
 mod endpoint;
 mod grants;
 mod http;
+mod operator_passphrase;
 mod outcome;
 
 pub use endpoint::AskpassEndpoint;

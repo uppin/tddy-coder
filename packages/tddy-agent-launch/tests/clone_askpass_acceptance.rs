@@ -265,3 +265,107 @@ fn the_agent_lookup_names_the_os_user_when_it_finds_no_agent() {
     );
     assert_eq!(error.to_string(), "no ssh-agent is reachable for ada");
 }
+
+// -- the key loader (`#key-unlock` 1/7): the key is settled before the clone ------------------
+//
+// The start clone stops handing ssh a passphrase. Its key is checked first, as the OS user; a
+// locked key missing from the agent is asked for once and loaded with `ssh-add -t`, the passphrase
+// on the installed `tddy-askpass`'s stdin only; then git runs with `BatchMode=yes`.
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_protected_key_missing_from_the_agent_is_asked_for_once_loaded_and_cloned_in_batch_mode()
+{
+    // Given a server that only admits a passphrase-protected key, an empty agent, and an operator
+    // who knows the passphrase
+    let sshd = an_sshd()
+        .authorizing_a_passphrase_protected_key(PASSPHRASE)
+        .started();
+    let rig = a_clone_rig(sshd, PASSPHRASE).await;
+
+    // When the start settles the key and clones
+    let start = rig.settle_then_clone("settled").await;
+
+    // Then the operator was asked once, the agent holds exactly that key, and the clone is the
+    // served repository at its head
+    assert!(
+        matches!(start.settled, Ok(tddy_ssh_key::GitKey::InAgent { .. })),
+        "{:?}",
+        start.settled
+    );
+    assert_eq!(rig.operator.prompts_raised().len(), 1);
+    assert_eq!(rig.agent.fingerprints(), vec![rig.sshd.key_fingerprint()]);
+    assert!(start.is_checked_out_at(&rig.sshd.repo_head()));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_key_already_in_the_agent_is_cloned_without_asking() {
+    // Given a first start that left the key in the agent
+    let sshd = an_sshd()
+        .authorizing_a_passphrase_protected_key(PASSPHRASE)
+        .started();
+    let rig = a_clone_rig(sshd, PASSPHRASE).await;
+    rig.settle_then_clone("first").await;
+
+    // When a second start clones the same repository
+    let second = rig.settle_then_clone("second").await;
+
+    // Then it clones, and the operator was not asked a second time
+    assert!(second.is_checked_out_at(&rig.sshd.repo_head()));
+    assert_eq!(rig.operator.prompts_raised().len(), 1);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_wrong_passphrase_is_asked_again_and_the_third_fails_the_start_naming_the_key() {
+    // Given an operator who always types the wrong passphrase
+    const WRONG: &str = "definitely not the passphrase";
+    let sshd = an_sshd()
+        .authorizing_a_passphrase_protected_key(PASSPHRASE)
+        .started();
+    let rig = a_clone_rig(sshd, WRONG).await;
+
+    // When the start settles the key
+    let start = rig.settle_then_clone("wrong").await;
+
+    // Then the operator was asked three times, no clone ran, and the refusal names the key without
+    // repeating what was typed
+    assert_eq!(
+        rig.operator.prompts_raised().len(),
+        tddy_ssh_key::MAX_PASSPHRASE_TRIES
+    );
+    let refusal = start.refusal();
+    assert!(
+        matches!(refusal, tddy_ssh_key::KeyRefusal::WrongPassphrases { .. }),
+        "{refusal:?}"
+    );
+    let said = refusal.to_string();
+    assert!(said.contains(rig.sshd.key_file_name()), "{said}");
+    assert!(!said.contains(WRONG), "{said}");
+    assert!(start.run.is_none(), "no clone runs on a refused key");
+    assert!(rig.agent.fingerprints().is_empty());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn no_reachable_agent_fails_the_clone_without_asking() {
+    // Given a user whose agent socket answers nobody
+    let sshd = an_sshd()
+        .authorizing_a_passphrase_protected_key(PASSPHRASE)
+        .started();
+    let rig = a_clone_rig(sshd, PASSPHRASE).await;
+    let nowhere = tempfile::tempdir().expect("a directory with no agent in it");
+
+    // When the start settles the key through it
+    let start = rig
+        .settle_then_clone_through(&nowhere.path().join("agent.sock"), "no-agent")
+        .await;
+
+    // Then nobody was asked — there is nowhere to load the key — and the refusal says so
+    assert_eq!(rig.operator.prompts_raised().len(), 0);
+    let refusal = start.refusal();
+    assert!(
+        matches!(
+            refusal,
+            tddy_ssh_key::KeyRefusal::PassphraseWithoutAgent { .. }
+        ),
+        "{refusal:?}"
+    );
+}

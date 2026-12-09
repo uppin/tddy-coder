@@ -36,6 +36,8 @@ tddy-projects = { path = "../tddy-projects" }
 tddy-pty = { path = "../tddy-pty" }
 # The port an agent's slot files and session pointer reach a remote worktree through.
 tddy-remote-shell = { path = "../tddy-remote-shell" }
+# The key loader: check a key, ask the session's operator, load it with a lifetime (`#key-unlock`).
+tddy-ssh-key = { path = "../tddy-ssh-key" }
 tddy-limits = { path = "../tddy-limits" }
 tddy-rpc = { path = "../tddy-rpc" }
 # The metrics `start_session_core` counts starts on (see `harness_profile_request`).

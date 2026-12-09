@@ -28,6 +28,7 @@ use tddy_remote_shell::{
     RemoteShellError, ShellAddress, StreamedExec,
 };
 use tddy_rpc::Code;
+use tddy_ssh_key as key_loader;
 
 use target_login_support::{a_target_login, ALoginShell, ATargetLogin, Passphrase as KeyPass};
 
@@ -445,4 +446,299 @@ async fn once_loaded_the_check_admits_the_key_from_the_targets_agent() {
         })
     );
     assert_eq!(operator.subjects_asked().len(), 1);
+}
+
+// ---------------------------------------------------------------------------
+// The key loader (`#key-unlock` 1/7): the same target, through `tddy_ssh_key`
+// ---------------------------------------------------------------------------
+
+/// The session the loader's prompts are about.
+const SESSION: &str = "s-1";
+
+/// What one request to [`AnOwner`] carried, minus the borrowed parts.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct AskedFor {
+    operator: String,
+    subject: String,
+    wait: key_loader::PromptWait,
+    context: key_loader::PromptContext,
+}
+
+/// The session's owner, answering the loader's prompts with the next of `answers` (`None` =
+/// never answers), recording every request whole.
+struct AnOwner {
+    answers: Mutex<Vec<Option<&'static str>>>,
+    asked: Mutex<Vec<AskedFor>>,
+}
+
+fn an_owner_answering(answers: &[Option<&'static str>]) -> AnOwner {
+    AnOwner {
+        answers: Mutex::new(answers.iter().rev().copied().collect()),
+        asked: Mutex::new(Vec::new()),
+    }
+}
+
+impl AnOwner {
+    fn requests(&self) -> Vec<AskedFor> {
+        self.asked.lock().expect("the asked list").clone()
+    }
+}
+
+#[async_trait]
+impl key_loader::OperatorPassphrase for AnOwner {
+    async fn ask(&self, request: key_loader::PassphraseRequest<'_>) -> AskpassOutcome {
+        self.asked.lock().expect("the asked list").push(AskedFor {
+            operator: request.operator.to_string(),
+            subject: request.subject.to_string(),
+            wait: request.wait,
+            context: request.context.clone(),
+        });
+        match self.answers.lock().expect("the answers").pop().flatten() {
+            Some(answer) => AskpassOutcome::Answer(Passphrase::from_plaintext(answer.into())),
+            None => AskpassOutcome::Expired,
+        }
+    }
+}
+
+/// Ask `owner` at a start, about this session's start clone.
+fn asking_at_start(owner: &AnOwner) -> key_loader::KeyPrompting<'_> {
+    asking(
+        owner,
+        key_loader::PromptWait::AtStart,
+        key_loader::KeyOperation::Clone,
+    )
+}
+
+fn asking(
+    owner: &AnOwner,
+    wait: key_loader::PromptWait,
+    operation: key_loader::KeyOperation,
+) -> key_loader::KeyPrompting<'_> {
+    key_loader::KeyPrompting::AskOperator {
+        operator: ADA,
+        asker: owner,
+        wait,
+        context: key_loader::PromptContext {
+            session_id: Some(SESSION.to_string()),
+            operation,
+        },
+    }
+}
+
+/// Loading on a target, kept for `lifetime`.
+fn loading_on_the_target_for(lifetime: key_loader::KeyLifetime) -> key_loader::KeyLoading {
+    key_loader::KeyLoading {
+        lifetime,
+        site: key_loader::KeySite::Target,
+    }
+}
+
+/// The `ssh-add` command lines `shell` ran that load a key (not the `-l` listings).
+fn the_loads_run_on(shell: &ARecordingShell) -> Vec<String> {
+    shell
+        .everything_but_stdin()
+        .into_iter()
+        .filter(|seen| seen.contains("ssh-add") && !seen.contains("ssh-add -l"))
+        .collect()
+}
+
+#[tokio::test]
+async fn a_target_load_carries_the_lifetime_too() {
+    // Given a target whose agent lacks its locked key, an owner who knows the passphrase, and no
+    // lifetime configured
+    let target = a_target_whose_agent_lacks_the_key();
+    let shell = ARecordingShell::over(&target);
+    let owner = an_owner_answering(&[Some(THE_PASSPHRASE)]);
+
+    // When the start settles its git key
+    let settled = key_loader::settle_git_key(
+        &shell,
+        PROJECT_REMOTE,
+        asking_at_start(&owner),
+        &loading_on_the_target_for(key_loader::KeyLifetime::default()),
+    )
+    .await;
+
+    // Then the key is in the target's agent, loaded for the default eight hours
+    assert!(
+        matches!(settled, Ok(key_loader::GitKey::InAgent { .. })),
+        "{settled:?}"
+    );
+    assert!(the_agent_holds(&target, "id_ed25519"));
+    let loads = the_loads_run_on(&shell);
+    assert!(
+        loads.len() == 1 && loads[0].contains("ssh-add -t 28800 "),
+        "one load, for 28800 seconds: {loads:?}"
+    );
+}
+
+#[tokio::test]
+async fn a_configured_lifetime_reaches_ssh_add_in_seconds() {
+    // Given a daemon configured to keep loaded keys for half an hour
+    let target = a_target_whose_agent_lacks_the_key();
+    let shell = ARecordingShell::over(&target);
+    let owner = an_owner_answering(&[Some(THE_PASSPHRASE)]);
+    let half_an_hour = key_loader::KeyLifetime::from_config_seconds(Some(1800));
+
+    // When the key is settled
+    key_loader::settle_git_key(
+        &shell,
+        PROJECT_REMOTE,
+        asking_at_start(&owner),
+        &loading_on_the_target_for(half_an_hour),
+    )
+    .await
+    .unwrap_or_else(|refusal| panic!("the key is loaded: {refusal:?}"));
+
+    // Then ssh-add was told 1800 seconds
+    let loads = the_loads_run_on(&shell);
+    assert!(
+        loads.len() == 1 && loads[0].contains("ssh-add -t 1800 "),
+        "{loads:?}"
+    );
+}
+
+#[tokio::test]
+async fn the_owner_is_asked_with_the_wait_and_the_context_of_the_operation() {
+    // Given a running session whose agent's git needs the target's locked key
+    let target = a_target_whose_agent_lacks_the_key();
+    let owner = an_owner_answering(&[Some(THE_PASSPHRASE)]);
+
+    // When the key is settled mid-session
+    key_loader::settle_git_key(
+        &target.shell(),
+        PROJECT_REMOTE,
+        asking(
+            &owner,
+            key_loader::PromptWait::MidSession,
+            key_loader::KeyOperation::AgentGit,
+        ),
+        &loading_on_the_target_for(key_loader::KeyLifetime::default()),
+    )
+    .await
+    .unwrap_or_else(|refusal| panic!("the key is loaded: {refusal:?}"));
+
+    // Then ada was asked once, about the key on its target, with the mid-session wait and the
+    // session's agent git as the reason
+    assert_eq!(
+        owner.requests(),
+        vec![AskedFor {
+            operator: ADA.to_string(),
+            subject: the_subject_for(&target),
+            wait: key_loader::PromptWait::MidSession,
+            context: key_loader::PromptContext {
+                session_id: Some(SESSION.to_string()),
+                operation: key_loader::KeyOperation::AgentGit,
+            },
+        }]
+    );
+}
+
+#[tokio::test]
+async fn a_key_that_opens_without_a_passphrase_is_never_asked_about() {
+    // Given a target whose key has no passphrase
+    let target = a_target_login()
+        .with_key("id_ed25519", KeyPass::None)
+        .whose_ssh_config_names(&["~/.ssh/id_ed25519"])
+        .running_an_agent();
+    let shell = ARecordingShell::over(&target);
+    let owner = an_owner_answering(&[Some(THE_PASSPHRASE)]);
+
+    // When the key is settled
+    let settled = key_loader::settle_git_key(
+        &shell,
+        PROJECT_REMOTE,
+        asking_at_start(&owner),
+        &loading_on_the_target_for(key_loader::KeyLifetime::default()),
+    )
+    .await;
+
+    // Then it is admitted as it is: nobody was asked and nothing was loaded
+    assert_eq!(
+        settled,
+        Ok(key_loader::GitKey::NoPassphrase {
+            key: target.key_path("id_ed25519")
+        })
+    );
+    assert_eq!(owner.requests(), Vec::<AskedFor>::new());
+    assert_eq!(the_loads_run_on(&shell), Vec::<String>::new());
+}
+
+#[tokio::test]
+async fn an_unanswered_loader_prompt_fails_naming_the_key_and_the_fix() {
+    // Given an owner who never answers
+    let target = a_target_whose_agent_lacks_the_key();
+    let owner = an_owner_answering(&[None]);
+
+    // When the key is settled
+    let refused = key_loader::settle_git_key(
+        &target.shell(),
+        PROJECT_REMOTE,
+        asking_at_start(&owner),
+        &loading_on_the_target_for(key_loader::KeyLifetime::default()),
+    )
+    .await
+    .expect_err("nobody answered");
+
+    // Then it is refused as unanswered, as a precondition naming the key and `ssh-add <key>`
+    assert!(
+        matches!(refused, key_loader::KeyRefusal::Unanswered { .. }),
+        "{refused:?}"
+    );
+    let status = refused.status();
+    assert_eq!(status.code(), Code::FailedPrecondition);
+    let ssh_add = format!("ssh-add {}", target.key_path("id_ed25519"));
+    assert!(status.message().contains(&ssh_add), "{}", status.message());
+}
+
+#[tokio::test]
+async fn three_wrong_passphrases_are_refused_and_none_of_them_is_repeated() {
+    // Given an owner who mistypes every time
+    const WRONG: &str = "not the passphrase";
+    let target = a_target_whose_agent_lacks_the_key();
+    let owner = an_owner_answering(&[Some(WRONG), Some(WRONG), Some(WRONG), Some(WRONG)]);
+
+    // When the key is settled
+    let refused = key_loader::settle_git_key(
+        &target.shell(),
+        PROJECT_REMOTE,
+        asking_at_start(&owner),
+        &loading_on_the_target_for(key_loader::KeyLifetime::default()),
+    )
+    .await
+    .expect_err("no passphrase unlocked the key");
+
+    // Then the owner was asked exactly three times, the refusal says so, and never repeats what
+    // was typed
+    assert_eq!(owner.requests().len(), key_loader::MAX_PASSPHRASE_TRIES);
+    assert!(
+        matches!(refused, key_loader::KeyRefusal::WrongPassphrases { .. }),
+        "{refused:?}"
+    );
+    assert!(!refused.to_string().contains(WRONG), "{refused}");
+    assert!(!the_agent_holds(&target, "id_ed25519"));
+}
+
+#[tokio::test]
+async fn failing_fast_refuses_a_locked_key_as_not_loaded_without_asking() {
+    // Given a target whose agent lacks its locked key, and nobody who could be asked
+    let target = a_target_whose_agent_lacks_the_key();
+
+    // When the key is settled failing fast
+    let refused = key_loader::settle_git_key(
+        &target.shell(),
+        PROJECT_REMOTE,
+        key_loader::KeyPrompting::FailFast,
+        &loading_on_the_target_for(key_loader::KeyLifetime::default()),
+    )
+    .await
+    .expect_err("a locked key with nobody to ask");
+
+    // Then the refusal is the check's own: the key is not loaded, and `ssh-add <key>` is the fix
+    assert!(
+        matches!(refused, key_loader::KeyRefusal::NotLoaded { .. }),
+        "{refused:?}"
+    );
+    let ssh_add = format!("ssh-add {}", target.key_path("id_ed25519"));
+    assert!(refused.to_string().contains(&ssh_add), "{refused}");
 }

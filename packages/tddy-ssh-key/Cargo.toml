@@ -1,0 +1,24 @@
+[package]
+name = "tddy-ssh-key"
+version = "0.1.0"
+edition = "2021"
+description = "Turning a locked SSH key into a usable one: check it, ask the session's operator, load it into the OS user's (or a target's) ssh-agent for a set lifetime, check again"
+
+[lib]
+name = "tddy_ssh_key"
+path = "src/lib.rs"
+
+[dependencies]
+async-trait = "0.1"
+log = "0.4"
+# The machine a key lives on is reached through the remote-shell port: the daemon host as an OS
+# user (`tddy-spawn`'s `OsUserShell`) or a target (`SshShell`, `CoderShell`).
+tddy-remote-shell = { path = "../tddy-remote-shell" }
+# `KeyRefusal::status`: the refusal a start or an RPC hands back.
+tddy-rpc = { path = "../tddy-rpc" }
+tokio = { version = "1", features = ["io-util"] }
+
+[dev-dependencies]
+pretty_assertions = { workspace = true }
+tddy-remote-shell = { path = "../tddy-remote-shell", features = ["test-support"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros"] }

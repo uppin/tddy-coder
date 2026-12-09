@@ -431,3 +431,51 @@ async fn an_operators_prompt_nobody_answers_expires() {
     // Then it is told nobody answered
     assert!(matches!(outcome, AskpassOutcome::Expired), "{outcome:?}");
 }
+
+// -- the key loader's operator (`#key-unlock` 1/7) ---------------------------------------------
+
+/// The milliseconds the prompt `host` raises for a request waiting `wait` lives, as issued: its
+/// expiry, less the moment the request was made (within the time the issue itself took).
+async fn the_lifetime_of_a_prompt_waiting(wait: tddy_ssh_key::PromptWait) -> (i64, i64) {
+    let host = a_host().await;
+    let endpoint = Arc::clone(&host.endpoint);
+    let before = now_unix_ms();
+    let asking = tokio::spawn(async move {
+        let context = tddy_ssh_key::PromptContext {
+            session_id: Some("s-1".to_string()),
+            operation: tddy_ssh_key::KeyOperation::AgentGit,
+        };
+        tddy_ssh_key::OperatorPassphrase::ask(
+            endpoint.as_ref(),
+            tddy_ssh_key::PassphraseRequest {
+                operator: OPERATOR,
+                subject: TARGET_KEY_SUBJECT,
+                wait,
+                context: &context,
+            },
+        )
+        .await
+    });
+    let prompt = host.the_prompt_shown_to(OPERATOR).await;
+    let after = now_unix_ms();
+    host.answers(&prompt.prompt_id, OPERATOR, SECRET)
+        .expect("her own prompt takes her answer");
+    let _ = asking.await;
+    (
+        prompt.expires_at_unix_ms - after,
+        prompt.expires_at_unix_ms - before,
+    )
+}
+
+#[tokio::test]
+async fn a_mid_session_prompt_expires_after_ten_minutes_and_a_start_prompt_after_two() {
+    // Given the loader asking ada once mid-session and once at a start
+    // When each prompt is shown to her
+    let mid_session = the_lifetime_of_a_prompt_waiting(tddy_ssh_key::PromptWait::MidSession).await;
+    let at_start = the_lifetime_of_a_prompt_waiting(tddy_ssh_key::PromptWait::AtStart).await;
+
+    // Then the mid-session one lives ten minutes and the start one two, from when it was asked
+    let lives = |(least, most): (i64, i64), millis: i64| least <= millis && millis <= most;
+    assert!(lives(mid_session, 600_000), "mid-session: {mid_session:?}");
+    assert!(lives(at_start, 120_000), "at a start: {at_start:?}");
+}

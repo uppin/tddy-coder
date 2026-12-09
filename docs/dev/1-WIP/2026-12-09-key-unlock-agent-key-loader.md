@@ -3,7 +3,8 @@
 **Date:** 2026-12-09
 **Status:** 🚧 In Progress
 **Type:** Feature
-**Complexity**: 5 — new crate built by an engine move (Restructure Prerequisite), five crates, a spawned process as another OS user, a supervisor exec_roots change, and a removed wire route
+**Complexity**: 5 — new crate filled by an engine move (Restructure Prerequisite), six crates, a spawned process as another OS user, a supervisor exec_roots change, and a removed wire route
+**PR:** #1187 (draft)
 
 ## Initial Discovery
 
@@ -17,6 +18,7 @@ See [2026-12-09-key-unlock-agent-key-loader-initial-discovery.md](./2026-12-09-k
 | [2026-09-06-loading-a-key-needs-a-privileged-socket-path.md](../todo/2026-09-06-loading-a-key-needs-a-privileged-socket-path.md) | ℹ **Answered, for this flow only.** `ssh-add` runs *as* the OS user, so it reaches that user's own agent without a privileged path. The Hosts-screen add-key (the in-process `WireProtocolAgentKeyAdder`) is unchanged and still needs that path. |
 | [2026-10-17-daemon-git-over-ssh-beyond-the-clone-cannot-ask-for-a-passphrase.md](../todo/2026-10-17-daemon-git-over-ssh-beyond-the-clone-cannot-ask-for-a-passphrase.md) | — Reference only. It is claimed by n5. |
 | `packages/tddy-askpass`, `packages/tddy-spawn`, `packages/tddy-remote-shell` | No `docs/code-issues/` directory, so not analyzed. Consider `/analyze-code-issues`. |
+| Baseline, `origin/master` 27c045026 | ⚠ `cargo clippy -p tddy-agent-launch -- -D warnings` stops at a master error outside this change: an unused import `tddy_fs::Fs` in `tddy-session-activity/src/session_deletion.rs:10`. The other five touched packages lint clean. Not this PR's to fix. |
 
 ## Affected packages
 
@@ -61,21 +63,42 @@ and gains the lifetime.
 
 Owned surface (crate `tddy-ssh-key` unless noted):
 
-- `KeyLifetime` (`Default` = 8 h; `as_ssh_add_seconds()`), and the config field
-  `ssh_keys.agent_lifetime` (`tddy-daemon-kernel`)
+- `KeyLifetime` (`Default` = 8 h; `of(Duration)`, `from_config_seconds(Option<u64>)`,
+  `as_ssh_add_seconds()`)
 - `PromptWait { AtStart, MidSession }`, with `ttl()` returning 120 s and 600 s
 - `PromptContext { session_id: Option<String>, operation: KeyOperation }`
 - `KeyOperation { Clone, Fetch, Push, WorktreeSync, AddProject, AgentGit, TargetConnection }`
-- `PassphraseRequest<'a> { operator, subject, wait, context }`
+- `PassphraseRequest<'a> { operator, subject, wait, context: &PromptContext }`
 - `#[async_trait] trait OperatorPassphrase { async fn ask(&self, request: PassphraseRequest<'_>) -> AskpassOutcome }`
 - `KeyPrompting<'a> { FailFast, AskOperator { operator, asker, wait, context } }`
-- `GitKey` and `KeyRefusal`: renamed from `TargetGitKey` and `TargetKeyRefusal`, with the address
-  generalised from target to shell
-- `async fn settle_key_for_ssh_host(shell: &dyn RemoteShell, ssh_host: &str, prompting: KeyPrompting<'_>, lifetime: KeyLifetime) -> Result<GitKey, KeyRefusal>`
-- `async fn settle_git_key(shell, git_url, prompting, lifetime)`, which delegates by the URL's host
+- `Passphrase` and `AskpassOutcome`: **hand-moved** from `tddy-host-service::askpass::outcome`
+  (operator decision, 2026-12-09) and re-exported there, so no caller changes. They must sit in
+  this crate: it is below `tddy-worktree-service`, which `tddy-host-service` depends on.
+- `SshDestination { host, options }`, with `to(host)`, `with_options(..)` and `of_git_url(url)`
+  (which replaces `git_ssh_host_of`). The options are the ones the operation's ssh is given:
+  `ssh -G` only names the right identity file when it sees them. Git hands `GIT_SSH_COMMAND`
+  exactly `[options] host` (n4).
+- `KeyLoading { lifetime: KeyLifetime, site: KeySite }` and
+  `KeySite { Target, DaemonHost { askpass: PathBuf } }`. A target load writes the stdin helper to
+  the login's `~/.ssh` and pins `TDDY_AGENT_LINK`, as #1104 does. A daemon-host load uses the
+  installed `tddy-askpass`, writes nothing into the user's home, and uses only the agent the
+  shell was given: it does not probe the well-known sockets.
+- `GitKey { NotOverSsh, NoPassphrase, InAgent, AgentIdentity, ForwardedAgent }` and
+  `KeyRefusal { NoKey, PassphraseWithoutAgent, NotLoaded, NoPublicHalf, Unanswered, NotAnswered,
+  WrongPassphrases, LoadFailed, Unreachable }`, with `status()` and `Display`. These are declared
+  fresh. Green moves the target texts in and deletes `TargetGitKey`/`TargetKeyRefusal`.
+- `async fn settle_key_for_ssh_host(shell: &dyn RemoteShell, destination: &SshDestination, prompting: KeyPrompting<'_>, loading: &KeyLoading) -> Result<GitKey, KeyRefusal>`
+- `async fn settle_git_key(shell, git_url, prompting, loading)`: the same, for the URL's host with
+  no options
 - `MAX_PASSPHRASE_TRIES = 3`
-- `tddy-spawn`: `OsUserShell` (implements `tddy_remote_shell::RemoteShell`) — commands run as
-  `os_user` through the configured `SpawnBackendChoice`
+- `tddy-spawn`: `OsUserShell::new(os_user, SpawnBackendChoice).with_agent_socket(path)`
+  (implements `tddy_remote_shell::RemoteShell`). Commands run as `os_user` through the configured
+  backend.
+- `tddy-spawn`: `CloneSshEnv::in_batch_mode()`, the clone environment once the key is settled. It
+  replaces `CloneSshEnv::new(askpass, url, token)`.
+- `tddy-daemon-kernel`: `SshKeysConfig { agent_lifetime_seconds: Option<u64> }` as
+  `DaemonConfig.ssh_keys`. It is plain seconds, like the rest of the config, and needs no
+  duration-parser dependency. `KeyLifetime::from_config_seconds` applies the default.
 - `tddy-host-service`: `impl OperatorPassphrase for AskpassEndpoint`, which issues the prompt with
   `request.wait.ttl()`
 - `tddy-askpass`: the binary's stdin contract
@@ -105,15 +128,28 @@ None. This is the root.
 
 ## Draft PR contract
 
-The first push publishes:
+The contract commit publishes the following. It moves no code with the engine: that move is green's
+Restructure Prerequisite.
 
-- the `tddy-ssh-key` crate, with the moved and renamed target-key code. The engine move is its own
-  commit, before green, and implements nothing.
-- the new types and functions above. New bodies are `// TODO(agent-key-loader): implement`.
-- `OsUserShell`'s signature, `KeyLifetime` with its config parse, and the new `ask_operator`
-  signature.
+- **The `tddy-ssh-key` crate**, with the new surface above. Every new body is
+  `// TODO(agent-key-loader): implement`.
+- **Two types moved by hand:** `Passphrase` and `AskpassOutcome`, re-exported from
+  `tddy_host_service::askpass`. `AskpassEndpoint` builds a `Passphrase` with `from_plaintext`.
+- **New impls and constructors,** each with a TODO body:
+  - `impl tddy_ssh_key::OperatorPassphrase for AskpassEndpoint`
+    (`tddy-host-service/src/askpass/operator_passphrase.rs`)
+  - `OsUserShell` (`tddy-spawn/src/os_user_shell.rs`)
+  - `CloneSshEnv::in_batch_mode`
+- **The config field,** `SshKeysConfig`, which works as published.
+- **The failing tests** listed below.
 
-It also publishes the failing tests listed below. The branch builds and lints clean.
+**Green's Restructure Prerequisite** comes first. It moves `target_git_key.rs`'s probe and
+`target_key_passphrase.rs`'s `ssh-add` code into `tddy-ssh-key` with `tddy-tools restructure`,
+using engine moves only (ask before doing a refused move by hand). The moved code then fills the
+declared types, and the `Target*` types, the old `OperatorPassphrase` trait and its
+`AskpassEndpoint` impl are deleted.
+
+The old trait and the new one coexist until green, because the old route's tests still exercise it.
 
 ## Green wave
 
@@ -166,8 +202,11 @@ See the PRD. The interview (2026-12-09) chose:
 
 ### State B
 
-- `ClonePlanner::decide` → `settle_git_key(OsUserShell(os_user), url, AskOperator{…, AtStart, {session, Clone}}, lifetime)`,
-  then `CloneSshEnv::without_prompting()`.
+- The start clone first calls
+  `settle_key_for_ssh_host(OsUserShell(os_user).with_agent_socket(agent), SshDestination::of_git_url(url).with_options(git.ssh_command options), AskOperator{…, AtStart, {session, Clone}}, KeyLoading{lifetime, DaemonHost{tddy-askpass}})`.
+  `ClonePlanner::plan` stays synchronous, so green puts the settle where the async start can await
+  it, before the blocking cloner. `ClonePlanner::decide` then composes
+  `CloneSshEnv::in_batch_mode()`.
 - Targets call `settle_git_key(target_shell, …)`.
 - `AskpassEndpoint` keeps the prompt registry, the keypair and the decrypt, and exposes only
   `OperatorPassphrase`.
@@ -190,27 +229,58 @@ No sleeps: the lifetime is asserted on the recorded `ssh-add` argv, not by waiti
 
 ## Acceptance tests
 
+**Status (pass 2):** written and failing red. The operator approved them on 2026-12-09.
+
+The table lists 23 new tests:
+
+- 20 fail on their `TODO(agent-key-loader)` stub.
+- 2 fail on the old helper's behaviour.
+- The 3 `ssh_keys` config tests pass already, because the field is itself the contract.
+
+Every existing test in these suites still passes.
+
 | Test | File | Validates |
 |---|---|---|
-| `a_protected_key_missing_from_the_agent_is_loaded_with_the_configured_lifetime_then_cloned` | `packages/tddy-agent-launch/tests/clone_askpass_acceptance.rs` | one ask, key in the real agent, clone completes |
-| `the_clone_environment_carries_no_askpass_helper_or_token` | `packages/tddy-agent-launch/tests/clone_askpass_acceptance.rs` | no `SSH_ASKPASS*` or `TDDY_ASKPASS_*`; `BatchMode=yes` |
-| `a_key_already_in_the_agent_is_cloned_without_asking` | same | no prompt |
-| `a_wrong_passphrase_is_asked_again_and_the_third_fails_the_start_naming_the_key` | same | retries; no secret in the error |
-| `no_reachable_agent_fails_the_clone_without_asking` | same | readable failure |
-| `ssh_add_is_given_the_lifetime_in_seconds` | `packages/tddy-ssh-key/tests/settle_key.rs` | `-t 28800` by default, `-t 1800` for `30m` |
-| `a_key_that_opens_without_a_passphrase_is_never_asked_about` | same | `NoPassphrase` |
-| `an_unanswered_prompt_fails_naming_the_key_and_the_fix` | same | `Expired` |
-| `a_target_load_carries_the_lifetime_too` | `packages/tddy-agent-launch/tests/target_key_passphrase_acceptance.rs` | `ssh-add -t` on the target |
-| `a_mid_session_prompt_expires_after_ten_minutes_and_a_start_prompt_after_two` | `packages/tddy-host-service/tests/askpass_prompt_rpc.rs` | `PromptWait::ttl` reaches the registry |
-| `the_daemon_binds_no_askpass_listener` | `packages/tddy-host-service/tests/askpass_prompt_rpc.rs` | route removed |
-| `prints_the_line_it_reads_and_relays_the_question_to_stderr` | `packages/tddy-askpass/tests/askpass_cli.rs` | stdin contract |
-| `reads_no_url_and_opens_no_connection` | `packages/tddy-askpass/tests/askpass_cli.rs` | no network |
-| `agent_lifetime_defaults_to_eight_hours_and_parses_durations` | `packages/tddy-daemon-kernel/src/config.rs` (unit) | config |
-| `an_os_user_shell_runs_as_the_session_user_on_the_forked_worker` | `packages/tddy-spawn/tests/os_user_shell.rs` | the shell passes the remote-shell contract (`assert_behaves_like_a_remote_shell`) |
+| `a_protected_key_missing_from_the_agent_is_asked_for_once_loaded_and_cloned_in_batch_mode` | `packages/tddy-agent-launch/tests/clone_askpass_acceptance.rs` (real git, ssh, sshd, ssh-agent) | one prompt, key in the real agent, clone completes in batch mode |
+| `a_key_already_in_the_agent_is_cloned_without_asking` | same | no second prompt |
+| `a_wrong_passphrase_is_asked_again_and_the_third_fails_the_start_naming_the_key` | same | 3 prompts, `WrongPassphrases`, no clone, no echo |
+| `no_reachable_agent_fails_the_clone_without_asking` | same | `PassphraseWithoutAgent`, no prompt |
+| `a_host_with_an_agent_clones_in_batch_mode_with_no_askpass_helper_or_token` | `packages/tddy-agent-launch/src/clone_planner.rs` (unit) | no `SSH_ASKPASS*` or `TDDY_ASKPASS_*`; `BatchMode=yes` |
+| `a_target_load_carries_the_lifetime_too` | `packages/tddy-agent-launch/tests/target_key_passphrase_acceptance.rs` (real ssh-keygen, ssh-agent) | `ssh-add -t 28800` on the target |
+| `a_configured_lifetime_reaches_ssh_add_in_seconds` | same | `ssh-add -t 1800` |
+| `the_owner_is_asked_with_the_wait_and_the_context_of_the_operation` | same | operator, subject, `MidSession`, `{s-1, AgentGit}` |
+| `a_key_that_opens_without_a_passphrase_is_never_asked_about` | same | `NoPassphrase`, no ask, no load |
+| `an_unanswered_loader_prompt_fails_naming_the_key_and_the_fix` | same | `Unanswered`, `FAILED_PRECONDITION`, `ssh-add <key>` |
+| `three_wrong_passphrases_are_refused_and_none_of_them_is_repeated` | same | `MAX_PASSPHRASE_TRIES`, no echo |
+| `failing_fast_refuses_a_locked_key_as_not_loaded_without_asking` | same | `FailFast` gives `NotLoaded` |
+| `a_key_lifetime_left_unset_is_eight_hours_given_to_ssh_add_as_28800_seconds` | `packages/tddy-ssh-key/tests/settle_key.rs` | default |
+| `a_configured_lifetime_is_given_to_ssh_add_as_configured` | same | seconds |
+| `a_start_prompt_waits_two_minutes_and_a_mid_session_prompt_ten` | same | `PromptWait::ttl` |
+| `a_git_url_over_ssh_names_its_host_and_an_explicit_port` | same | `SshDestination::of_git_url` |
+| `a_key_refusal_is_a_failed_precondition_naming_the_key_and_ssh_add` | same | `status()` |
+| `a_machine_that_cannot_be_reached_is_unavailable_not_a_key_problem` | same | `UNAVAILABLE` |
+| `a_shell_that_forwards_the_operators_agent_is_never_checked` | same | `ForwardedAgent`, nothing run |
+| `a_mid_session_prompt_expires_after_ten_minutes_and_a_start_prompt_after_two` | `packages/tddy-host-service/tests/askpass_prompt_rpc.rs` | the wait reaches the registry |
+| `prints_the_line_it_reads_and_relays_the_question_to_stderr` | `packages/tddy-askpass/tests/stdin_relay.rs` | stdin contract |
+| `reads_no_url_and_opens_no_connection` | same | no network |
+| `an_os_user_shell_runs_as_the_session_user_on_the_forked_worker`, `its_commands_see_the_agent_socket_it_was_given` | `packages/tddy-spawn/tests/os_user_shell.rs` | remote-shell contract; `SSH_AUTH_SOCK` |
+| `a_config_naming_no_ssh_keys_block_leaves_the_agent_lifetime_unset`, `an_agent_lifetime_is_read_as_the_seconds_given`, `a_lifetime_that_is_not_a_whole_number_of_seconds_fails_the_load_naming_the_setting` | `packages/tddy-daemon-kernel/src/config/ssh_keys.rs` (unit) | config (passes already) |
+
+**Dropped from pass 1's list:** `the_daemon_binds_no_askpass_listener`. Green deletes
+`AskpassEndpoint::url` and `register_clone`, so any caller of the old route stops compiling. That
+deletion proves the route is gone better than a test that something does not exist.
+
+**Green also deletes** the old-route tests in `clone_askpass_acceptance.rs`, `askpass_prompt_rpc.rs`
+and `tddy-askpass/tests/askpass_cli.rs`. Each one exercises the token, the URL or the
+`AddKeysToAgent` path that this change removes.
 
 ## Decisions & trade-offs
 
 Each of the following is an **operator decision (2026-12-09)**:
+
+- Pass 2 hand-moves `Passphrase` and `AskpassOutcome` into `tddy-ssh-key` and declares the rest
+  fresh. The target modules' code moves at green, by the engine.
+- The acceptance tests above are approved.
 
 - Load into the agent with a lifetime.
 - Default 8 h, set in `daemon.yaml`.
@@ -218,8 +288,12 @@ Each of the following is an **operator decision (2026-12-09)**:
 - Repurpose `tddy-askpass` and delete the route.
 - Fail readably when there is no agent.
 
-**Planner's choice:** a new crate rather than `tddy-host-service`, because `tddy-worktree-service`
-(n5) cannot depend on `tddy-host-service`, which depends on it.
+**Planner's choices:**
+
+- A new crate rather than `tddy-host-service`, because `tddy-worktree-service` (n5) cannot depend
+  on `tddy-host-service`, which depends on it.
+- `SshDestination` and `KeyLoading` in the settle's signature, forced by the code in pass 2.
+- The config in plain seconds.
 
 ⚠ **Known limit:** a same-UID process can inspect `ssh-add`'s memory or read the agent. tddy's
 guarantee covers its own interfaces only.
@@ -230,10 +304,10 @@ guarantee covers its own interfaces only.
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` (Step 2b)
 - [x] Create/update PRD documentation
 - [x] Create changeset (this document)
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
-- [ ] USER REVIEW — acceptance tests
-- [ ] TDD Red — write failing unit/integration tests
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
+- [x] USER REVIEW — acceptance tests
+- [x] TDD Red — write failing unit/integration tests
 - [ ] TDD Green — implement with quality code
 - [ ] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete

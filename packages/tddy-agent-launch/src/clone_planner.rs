@@ -345,6 +345,30 @@ mod tests {
         assert_eq!(planned.env()["SSH_ASKPASS_REQUIRE"], "force");
     }
 
+    /// `#key-unlock` 1/7: the key is settled before the clone, so the clone itself asks nobody.
+    #[tokio::test]
+    async fn a_host_with_an_agent_clones_in_batch_mode_with_no_askpass_helper_or_token() {
+        // Given an OS user whose agent is found, cloning over ssh
+        let (planner, _keys) = a_planner_over(AgentAt("/run/user/1000/ssh-agent.socket")).await;
+
+        // When the clone is planned
+        let planned = planner.plan(SSH_REMOTE).expect("planned");
+
+        // Then ssh runs in batch mode through that agent, and no helper, URL or token is handed to
+        // the clone
+        assert!(planned.env()["GIT_SSH_COMMAND"].contains("-o BatchMode=yes"));
+        assert_eq!(
+            planned.env()["SSH_AUTH_SOCK"],
+            "/run/user/1000/ssh-agent.socket"
+        );
+        let prompting: Vec<&String> = planned
+            .env()
+            .keys()
+            .filter(|key| key.starts_with("SSH_ASKPASS") || key.starts_with("TDDY_ASKPASS"))
+            .collect();
+        assert_eq!(prompting, Vec::<&String>::new());
+    }
+
     #[tokio::test]
     async fn an_openssh_older_than_8_4_clones_without_prompting_and_says_so() {
         // Given a host whose OpenSSH cannot be told to ask without a display, though an agent exists
