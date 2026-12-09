@@ -160,11 +160,14 @@ start-rule test on its assertion.
   new `KeyPrompting`. That edit is inside the claimed file, so green writes
   `an_agent_tool_resume_asks_the_owner_too` after the split. No test seam is added to the claimed
   file now.
-- **`the_target_agent_environment_routes_git_ssh_through_the_wrapper`** is green's. The target
-  agent's environment is composed in `remote_agent_launch`, which carries a recorded oversized-file
-  and complexity issue, and its argv is asserted there.
-- **`git_ssh_on_a_target_asks_over_the_remote_tool_env`** is green's too. The CLI test needs a fake
-  activity service on `TDDY_DAEMON_SOCKET`, built beside `rename_session_cli`'s.
+- **Added after pass 2's review:**
+  - `the_target_agent_environment_routes_git_ssh_through_the_wrapper`, in
+    `target_agent_git_ssh_acceptance.rs`. It is red until the session's git environment carries
+    the wrapper (n4's green), and it pins that `remote_agent_command` carries it to the target.
+  - `git_ssh_on_a_target_asks_over_the_daemon_then_runs_ssh_in_batch_mode` and
+    `a_refusal_from_the_daemon_exits_non_zero_with_its_reason_and_ssh_never_runs`, in
+    `packages/tddy-tools-cli/tests/git_ssh_over_daemon_cli.rs`. They run against a fake activity
+    service on the agent-tool socket, built as `notify_cli_acceptance.rs` builds it.
 - **`a_cancelled_tool_start_prompt_fails_the_start_with_a_readable_error`** is covered by
   `a_cancelled_prompt_fails_the_target_agents_git_at_once` and by n1's refusal tests.
 

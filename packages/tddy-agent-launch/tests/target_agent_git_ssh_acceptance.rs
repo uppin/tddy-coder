@@ -241,3 +241,28 @@ async fn a_cancelled_prompt_fails_the_target_agents_git_at_once() {
     assert_eq!(answered, SshKeyResponse::Cancelled);
     assert!(!the_agent_holds(&login, "id_ed25519"));
 }
+
+#[test]
+fn the_target_agent_environment_routes_git_ssh_through_the_wrapper() {
+    // Given the git environment a target session's agent is launched with
+    let identity = tddy_accounts::GitIdentity {
+        name: "Ada".to_string(),
+        email: "ada@example.com".to_string(),
+    };
+    let env = tddy_agent_launch::session_git::session_git_environment_of(&identity);
+
+    // When the target agent's command is composed
+    let command = tddy_agent_launch::remote_agent_launch::remote_agent_command(
+        std::path::Path::new("/home/ada/work/alpha"),
+        SESSION,
+        &["claude".to_string()],
+        &env,
+    );
+
+    // Then git's ssh on the target is the wrapper, which `tddy-tools` provides there
+    let wrapper = tddy_agent_launch::session_ssh_key::AGENT_GIT_SSH_COMMAND;
+    assert!(
+        command.contains("GIT_SSH_COMMAND=") && command.contains(wrapper),
+        "{command}"
+    );
+}
