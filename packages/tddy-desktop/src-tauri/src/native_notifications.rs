@@ -122,7 +122,7 @@ pub struct DesktopNotice {
     /// text.
     pub body: String,
     /// Whether the operator should hear it: the agent asked for a sound, or the session is asking
-    /// a question.
+    /// a question or waiting on a key passphrase.
     pub sound: bool,
     /// Where a click on it goes.
     pub route: SessionRoute,
@@ -177,7 +177,12 @@ pub fn desktop_notice_for(
     {
         return None;
     }
-    let pending_question = notification.source == SessionNotificationSource::PendingQuestion;
+    // A passphrase a session waits on is as urgent as a question it asks: both block it on the
+    // operator, so both sound.
+    let wants_sound = matches!(
+        notification.source,
+        SessionNotificationSource::PendingQuestion | SessionNotificationSource::PendingPassphrase
+    );
     let (title, body, agent_asked_for_sound) = match &notification.agent {
         Some(agent) => (
             agent.title.clone(),
@@ -194,7 +199,7 @@ pub fn desktop_notice_for(
         title,
         subtitle: notification.label.clone(),
         body,
-        sound: agent_asked_for_sound || pending_question,
+        sound: agent_asked_for_sound || wants_sound,
         route: SessionRoute {
             session_id: notification.session_id.clone(),
             host: context.daemon_instance_id.clone(),

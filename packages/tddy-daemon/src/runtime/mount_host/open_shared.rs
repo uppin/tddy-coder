@@ -90,8 +90,26 @@ impl BuildContext {
         // `ScreenSharingService` raises them for a desktop password. A prompt raised on one
         // instance and answered on another is a question nobody can answer, so both are handed
         // this one.
-        let host_prompts: Arc<dyn tddy_session_lifecycle::host_prompts::HostPromptRegistry> =
-            Arc::new(tddy_session_lifecycle::host_prompts::InMemoryHostPromptRegistry::new());
+        // The publisher it tells about its prompts puts a session's pending key passphrase on the
+        // session-notification bus, so the owner's inbox and Desktop hear of it wherever they are.
+        let host_prompts: Arc<dyn tddy_session_lifecycle::host_prompts::HostPromptRegistry> = {
+            let config = self.config.clone();
+            let os_user_config = config.clone();
+            let passphrase_notices =
+                tddy_session_lifecycle::passphrase_notices::PassphraseNoticePublisher::new(
+                    Arc::clone(&session_notification_bus),
+                    Arc::new(move |github_user: &str| {
+                        os_user_config.os_user_for_github(github_user)
+                    }),
+                    Arc::clone(sessions_base_resolver),
+                    Some(self.coding_agents.agents_shared()),
+                    tddy_daemon_kernel::daemon_identity::local_instance_id_for_config(&config),
+                );
+            Arc::new(
+                tddy_session_lifecycle::host_prompts::InMemoryHostPromptRegistry::new()
+                    .with_lifecycle_sink(Arc::new(passphrase_notices)),
+            )
+        };
         Ok(Shared {
             model_registry,
             session_notification_bus,

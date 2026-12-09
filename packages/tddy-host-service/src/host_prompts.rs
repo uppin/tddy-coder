@@ -218,7 +218,14 @@ pub async fn answer_before_expiry(
 pub struct InMemoryHostPromptRegistry {
     prompts: Mutex<HashMap<String, PromptRecord>>,
     issued: broadcast::Sender<PendingPrompt>,
+    sink: std::sync::Arc<dyn PromptLifecycleSink>,
 }
+
+/// The sink a registry built with [`InMemoryHostPromptRegistry::new`] reports to: nothing, which
+/// is what [`PromptLifecycleSink`]'s default methods do.
+struct NoLifecycleSink;
+
+impl PromptLifecycleSink for NoLifecycleSink {}
 
 /// A prompt and the two halves of the channel its answer travels down.
 ///
@@ -241,25 +248,36 @@ impl InMemoryHostPromptRegistry {
         Self {
             prompts: Mutex::new(HashMap::new()),
             issued: broadcast::channel(PROMPT_FEED_CAPACITY).0,
+            sink: std::sync::Arc::new(NoLifecycleSink),
         }
     }
 
     /// This registry, telling `sink` about every prompt it issues and resolves (`#key-unlock` 2/7).
     #[must_use]
     pub fn with_lifecycle_sink(self, sink: std::sync::Arc<dyn PromptLifecycleSink>) -> Self {
-        // TODO(prompt-inbox): implement
-        let _ = sink;
-        todo!("prompt-inbox: InMemoryHostPromptRegistry::with_lifecycle_sink")
+        Self { sink, ..self }
     }
 
     /// Put `prompt` on the feed with its answer channel, expiring everything that can no longer be
     /// answered. What `issue` and [`Self::issue_with`] do after they have stamped a prompt.
     fn register(&self, prompt: PendingPrompt, now_unix_ms: i64) -> PendingPrompt {
-        {
+        // Collected under the lock and reported after it: the sink may be slow, and it must never
+        // be called back *into* the registry while this map is held.
+        let expired = {
             let mut prompts = self.lock();
             // Prompts that can no longer be answered are dead weight, and this is the only moment
             // the registry is guaranteed to be woken — nothing sweeps it on a timer. Without this a
             // long-lived daemon accumulates one entry per prompt ever raised.
+            let expired: Vec<PendingPrompt> = prompts
+                .values()
+                .filter(|record| {
+                    // A prompt already answered is not *expiring* — its operator answered it, and
+                    // that resolution was reported when it happened. Reporting this one as expired
+                    // would publish a second, wrong resolution for the same prompt.
+                    record.unanswered.is_some() && now_unix_ms >= record.prompt.expires_at_unix_ms
+                })
+                .map(|record| record.prompt.clone())
+                .collect();
             prompts.retain(|_, record| now_unix_ms < record.prompt.expires_at_unix_ms);
             let (unanswered, handoff) = oneshot::channel();
             prompts.insert(
@@ -270,10 +288,16 @@ impl InMemoryHostPromptRegistry {
                     handoff: Some(handoff),
                 },
             );
+            expired
+        };
+        for expired in expired {
+            self.sink
+                .resolved(&expired.prompt_id, PromptResolution::Expired);
         }
         // Nobody watching is the ordinary case for a host whose operator has no browser open: the
         // prompt is still registered, and `pending` hands it to whoever subscribes next.
         let _ = self.issued.send(prompt.clone());
+        self.sink.issued(&prompt);
         prompt
     }
 
@@ -299,8 +323,7 @@ impl HostPromptRegistry for InMemoryHostPromptRegistry {
             kind: issue.kind,
             subject: issue.subject.to_string(),
             expires_at_unix_ms: issue.now_unix_ms + issue.ttl.as_millis() as i64,
-            // TODO(prompt-inbox): implement — the issue's context becomes the prompt's.
-            context: None,
+            context: issue.context.cloned(),
         };
         self.register(prompt, issue.now_unix_ms)
     }
@@ -341,33 +364,38 @@ impl HostPromptRegistry for InMemoryHostPromptRegistry {
         encrypted_answer: Vec<u8>,
         now_unix_ms: i64,
     ) -> Result<(), AnswerRejection> {
-        let mut prompts = self.lock();
-        let record = prompts
-            .get_mut(prompt_id)
-            .ok_or(AnswerRejection::UnknownPrompt)?;
-        // Checked before anything else, and reported as a prompt that does not exist: an answer
-        // from a session that did not raise this question is refused in terms that reveal nothing
-        // about it — not that it exists, not whose it is, not whether it is still open. It returns
-        // *before* the sender is taken, so a stranger cannot spend the one answer this prompt has.
-        if record.prompt.issued_for != answered_by {
-            return Err(AnswerRejection::UnknownPrompt);
-        }
-        // Checked before expiry, so a replayed answer is reported as the replay it is rather than
-        // as a timeout — the two call for different responses from whoever sent it.
-        if record.unanswered.is_none() {
-            return Err(AnswerRejection::AlreadyAnswered);
-        }
-        if now_unix_ms >= record.prompt.expires_at_unix_ms {
-            return Err(AnswerRejection::Expired);
-        }
-        let waiting = record
-            .unanswered
-            .take()
-            .expect("the sender was present a line ago and this map is locked");
+        let waiting = {
+            let mut prompts = self.lock();
+            let record = prompts
+                .get_mut(prompt_id)
+                .ok_or(AnswerRejection::UnknownPrompt)?;
+            // Checked before anything else, and reported as a prompt that does not exist: an answer
+            // from a session that did not raise this question is refused in terms that reveal nothing
+            // about it — not that it exists, not whose it is, not whether it is still open. It returns
+            // *before* the sender is taken, so a stranger cannot spend the one answer this prompt has.
+            if record.prompt.issued_for != answered_by {
+                return Err(AnswerRejection::UnknownPrompt);
+            }
+            // Checked before expiry, so a replayed answer is reported as the replay it is rather than
+            // as a timeout — the two call for different responses from whoever sent it.
+            if record.unanswered.is_none() {
+                return Err(AnswerRejection::AlreadyAnswered);
+            }
+            if now_unix_ms >= record.prompt.expires_at_unix_ms {
+                return Err(AnswerRejection::Expired);
+            }
+            record
+                .unanswered
+                .take()
+                .expect("the sender was present a line ago and this map is locked")
+        };
         // Nobody waiting is an ordinary outcome — an answer to a prompt whose operation has already
         // given up. The prompt still counts as answered, so it cannot be answered again, and the
         // ciphertext goes nowhere: it is dropped with the channel rather than kept here.
         let _ = waiting.send(encrypted_answer);
+        // Reported after the answer is delivered and the lock is dropped: the sink may be slow, and
+        // it must never be called back *into* the registry while this map is held.
+        self.sink.resolved(prompt_id, PromptResolution::Answered);
         Ok(())
     }
 

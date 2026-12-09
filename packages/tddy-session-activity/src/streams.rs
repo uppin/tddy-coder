@@ -15,7 +15,8 @@ use tddy_core::agent_activity::AgentActivityRecord;
 use tddy_service::proto::acp::AcpAgentMessage;
 use tddy_service::proto::activity::{
     AcpReplayFrame, AgentActivityRecord as ProtoAgentActivityRecord,
-    NotificationLevel as ProtoNotificationLevel, QuestionNotice as ProtoQuestionNotice,
+    NotificationLevel as ProtoNotificationLevel, PassphraseNotice as ProtoPassphraseNotice,
+    PassphraseOperation as ProtoPassphraseOperation, QuestionNotice as ProtoQuestionNotice,
     QuestionNoticeItem as ProtoQuestionNoticeItem,
     QuestionNoticeOption as ProtoQuestionNoticeOption, SessionEndNotice as ProtoSessionEndNotice,
     SessionNotificationEvent, SessionNotificationKind as ProtoSessionNotificationKind,
@@ -25,7 +26,9 @@ use tokio::sync::broadcast::error::RecvError;
 use tokio::sync::broadcast::Receiver;
 use tokio::sync::mpsc::UnboundedSender;
 
-use tddy_daemon_kernel::session_notification::{NotificationLevel, QuestionNotice};
+use tddy_daemon_kernel::session_notification::{
+    KeyOperation, NotificationLevel, PassphraseNotice, QuestionNotice,
+};
 
 use crate::session_notifications::{
     SessionNotification, SessionNotificationKind, SessionNotificationSource,
@@ -94,8 +97,33 @@ pub fn session_notification_event(notification: SessionNotification) -> SessionN
             outcome: ended.outcome,
             exit_code: ended.exit_code,
         }),
-        // TODO(prompt-inbox): implement — the kernel's `PassphraseNotice`, field for field.
-        passphrase: None,
+        passphrase: notification
+            .passphrase
+            .as_ref()
+            .map(proto_passphrase_notice),
+    }
+}
+
+/// A pending key passphrase on the wire: a field-for-field copy of the kernel's notice.
+fn proto_passphrase_notice(notice: &PassphraseNotice) -> ProtoPassphraseNotice {
+    ProtoPassphraseNotice {
+        daemon_instance_id: notice.daemon_instance_id.clone(),
+        prompt_id: notice.prompt_id.clone(),
+        operation: proto_passphrase_operation(notice.operation) as i32,
+        expires_at_unix_ms: notice.expires_at_unix_ms,
+        resolved: notice.resolved,
+    }
+}
+
+fn proto_passphrase_operation(operation: KeyOperation) -> ProtoPassphraseOperation {
+    match operation {
+        KeyOperation::Clone => ProtoPassphraseOperation::Clone,
+        KeyOperation::Fetch => ProtoPassphraseOperation::Fetch,
+        KeyOperation::Push => ProtoPassphraseOperation::Push,
+        KeyOperation::WorktreeSync => ProtoPassphraseOperation::WorktreeSync,
+        KeyOperation::AddProject => ProtoPassphraseOperation::AddProject,
+        KeyOperation::AgentGit => ProtoPassphraseOperation::AgentGit,
+        KeyOperation::TargetConnection => ProtoPassphraseOperation::TargetConnection,
     }
 }
 
