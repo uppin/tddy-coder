@@ -96,34 +96,6 @@ pub(super) async fn load_the_key(
 /// `SSH_ASKPASS=<helper>`, `SSH_ASKPASS_REQUIRE=force` and `DISPLAY` set, writes the passphrase
 /// and a newline to its stdin, and closes it.
 ///
-/// The `#target-key` route's load: no `-t`, the key stays until the agent forgets it. The
-/// `#key-unlock` loader loads with a lifetime instead ([`load_the_key`]).
-pub async fn add_key_on_the_target(
-    shell: &dyn RemoteShell,
-    key: &str,
-    agent: &str,
-    passphrase: &Passphrase,
-) -> Result<(), KeyAddFailure> {
-    let home = the_target_home(shell).await?;
-    let helper = format!("{home}/.ssh/tddy-askpass-stdin");
-    shell
-        .write_file(
-            &helper,
-            ASKPASS_STDIN_HELPER.as_bytes(),
-            FileMode::OwnerOnly,
-        )
-        .await
-        .map_err(|error| KeyAddFailure::Failed(error.to_string()))?;
-    let command = format!(
-        "chmod 700 {helper} && SSH_AUTH_SOCK={agent} SSH_ASKPASS={helper} \
-         SSH_ASKPASS_REQUIRE=force DISPLAY=tddy ssh-add {key}",
-        helper = shell_single_quote(&helper),
-        agent = shell_single_quote(agent),
-        key = shell_single_quote(key),
-    );
-    add_with(shell, &command, passphrase).await
-}
-
 /// Run one `ssh-add` command line through the shell's streamed exec, the passphrase travelling
 /// only on its stdin, and read its verdict.
 async fn add_with(

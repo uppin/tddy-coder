@@ -8,16 +8,15 @@ so what reaches `git` is a value a test can read, the same whichever backend car
 
 | Variable | Value |
 |---|---|
-| `SSH_ASKPASS` | the `tddy-askpass` helper's path |
-| `SSH_ASKPASS_REQUIRE` | `force`, so ssh calls the helper with no terminal and no `DISPLAY` (OpenSSH 8.4) |
 | `GIT_TERMINAL_PROMPT` | `0`, so git never prompts for itself |
-| `GIT_SSH_COMMAND` | `ssh -o AddKeysToAgent=yes -o ConnectTimeout=<n>` (15 s by default) then any extra arguments |
+| `GIT_SSH_COMMAND` | `ssh -o AddKeysToAgent=yes -o BatchMode=yes -o ConnectTimeout=<n>` (15 s by default) then any extra arguments |
 | `SSH_AUTH_SOCK` | the OS user's agent socket; **unset** when there is none, since an empty value is a different failure |
-| `TDDY_ASKPASS_URL`, `TDDY_ASKPASS_TOKEN` | where the daemon's endpoint is, and which clone this is |
 
-`without_prompting()` is the variant for a clone that must not ask: it adds `-o BatchMode=yes` to
-`GIT_SSH_COMMAND` and omits the askpass variables, so a key with no passphrase works and anything else fails
-fast.
+`in_batch_mode()` is the only form: the clone runs after its key was settled
+(`tddy_ssh_key::settle_key_for_ssh_host` — check, ask, load with `ssh-add -t`, check again), so its
+ssh asks nobody (`BatchMode=yes`), finds the key in the agent, and is handed no askpass helper, no
+URL and no token — no passphrase ever reaches any ssh process the clone starts. A key without a
+passphrase settles and clones the same way.
 
 `ssh_args` extra arguments are quoted for the shell git runs `GIT_SSH_COMMAND` through (`shell_word`): left
 alone when made only of characters a shell never splits, single-quoted otherwise. A path with a space or a
@@ -45,11 +44,18 @@ A request from a daemon that predates the field decodes with an empty environmen
 
 `OpenSshVersion::parse(banner)` reads `ssh -V` (`OpenSSH_8.3p1 Ubuntu…`, `OpenSSH_10.3p1, LibreSSL…`) into
 numbers, so 10.3 is newer than 8.4; a banner that is not OpenSSH is `None`.
-`supports_forced_askpass()` is true from 8.4. The daemon asks once per process and clones without
-prompting when the answer is no or unknown.
+
+## The OS-user shell
+
+`os_user_shell::OsUserShell` is the same machine as a `RemoteShell`: every command runs as the session's
+OS user through the configured spawn backend — the forked spawn worker, or the supervisor's relayed spawn
+(whose tool must sit under `exec_roots`; see the TODO notes in the module for the relay's stderr limit and
+the wiring seams). `with_agent_socket` puts `SSH_AUTH_SOCK` on every command, which is how the loader
+reaches the user's agent; the key loader uses it for every `KeySite::DaemonHost` check and load.
 
 ## Testing
 
 `tests/clone_env.rs` (each variable, the unset socket, the timeout, extra arguments and their quoting, the
-allowlist), `tests/clone_request_env.rs` (the field round-trips; an old payload decodes empty) and
-`tests/clone_env_openssh_version.rs`.
+batch mode with no askpass variables), `tests/clone_request_env.rs` (the field round-trips; an old payload
+decodes empty) and `tests/os_user_shell.rs` (the whole remote-shell contract over the forked worker, as the
+current OS user; the agent socket reaches the command's environment).
