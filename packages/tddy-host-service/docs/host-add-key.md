@@ -26,7 +26,7 @@ successful add.
 | `host_prompt_stream.rs` | the `StreamHostPrompts` pump, and its teardown |
 | `host_private_key.rs` | reading the key an operator named — as that operator, out of their own home — and listing the keys they could pick from |
 | `ssh_agent_add.rs` | handing an unlocked identity to that user's agent over the wire protocol |
-| `service.rs`, `service/host_keys.rs`, `service/prompts.rs`, `service/peer_forwards.rs` | the four handlers: the trait methods delegate to `add_host_key_impl` (session → OS user, the passphrase prompt and its wait, the unlock on the blocking pool), `list_host_key_candidates_impl`, `stream_host_prompts_impl` and `answer_host_prompt_impl`; their routing to the addressed daemon is `peer_forwards` |
+| `service.rs`, `service/host_keys.rs`, `service/prompts.rs`, `service/peer_forwards.rs` | the four handlers: the trait methods delegate to `add_host_key_impl` (the operator-only gate, the OS-user mapping, the passphrase prompt and its wait, the unlock on the blocking pool), `list_host_key_candidates_impl`, `stream_host_prompts_impl` and `answer_host_prompt_impl`; their routing to the addressed daemon is `peer_forwards` |
 
 ## The prompt registry
 
@@ -38,10 +38,22 @@ authenticated subscriber — disclosing the private-key path one operator named 
 operator watching, and handing each of them a single-use prompt to spend.
 
 **The identity is the resolved GitHub user, not the mapped OS user.** It is the identity all three
-prompt RPCs already have: `StreamHostPrompts` and `AnswerHostPrompt` resolve a session to a GitHub
-user and stop there, and only `AddHostKey` goes on to map it to an OS user. Keying on the OS user
+prompt RPCs resolve, after the operator-only gate: `StreamHostPrompts` and `AnswerHostPrompt` stop at
+the GitHub user, and only `AddHostKey` goes on to map it to an OS user. Keying on the OS user
 would also merge two GitHub users that `config.users[]` maps to one — they would still see and burn
 each other's prompts, which is the exact thing the field exists to prevent.
+
+**The gate is the principal, read from the token's signed claims.** All three prompt RPCs answer to
+the operator's own credential alone: an agent's token is minted under its operator's login, so the
+login the resolvers return cannot tell the two apart, and the gate refuses anything whose principal
+is an agent's or a daemon relay's with `PERMISSION_DENIED` before a prompt is streamed or raised. An
+agent's answer is refused the way an unknown prompt is — the same `accepted: false` the browser
+already handles — so the refusal leaks nothing through a `Status` about a prompt being pending, and
+the prompt keeps its unspent answer for its operator. The gate reads a caller resolver the daemon
+wires from the session tokens' verified claims, the same read `tddy-app-debug`'s token resolver
+makes; a service built without one refuses every caller rather than guess. The routing to the
+addressed host happens first, and the forwarded call carries its token whole, so the host that
+serves the call is the one whose gate decides.
 
 **Expiry.** `PROMPT_TTL` is 120 s. An unanswered prompt must not pin an operation forever, and the
 operation it pins is an `AddHostKey` call that is still in flight.
@@ -243,7 +255,9 @@ which has **no fixed release upstream**. The mitigations are recorded with the a
 | Unit | `host_prompts.rs` | expiry, single use, unknown id, ownership |
 | Unit | `host_keypair.rs` | fingerprint stability, decrypt of an independently produced ciphertext, refusal of one addressed elsewhere |
 | Unit | `host_private_key.rs` | the confinement, the single refusal, and 13 listing behaviours |
+| Unit | `session_identity.rs` (tddy-daemon-auth) | the caller resolver's principal mapping: an operator's token reads `Operator`, an agent's `Agent`, a relay's `Relay`, a refresh token nobody |
 | Integration | `host_add_key_handler_tests.rs` | the whole flow — real prompt, real RSA-OAEP, real OpenSSH key unlock — with only the agent stood in for |
+| Integration | `tests/host_prompts_principal_rpc.rs` | the operator-only gate: an agent's and a relay's token are refused the feed, an answer and the add; the operator's own token streams and answers as before |
 | Wire-level | `tests/stream_host_prompts_rpc.rs` | the pump's teardown and its idle liveness |
 
 **Only the agent is a double.** A test that handed the handler a plaintext passphrase and called it
