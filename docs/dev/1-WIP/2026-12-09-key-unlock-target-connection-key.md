@@ -4,6 +4,7 @@
 **Status:** 🚧 In Progress
 **Type:** Feature
 **Complexity**: 4 — two crates (agent-launch, remote-shell), a spawned ssh -G / ssh-add as the OS user, start and reconnect paths
+**PR:** #1195 (draft)
 
 ## Initial Discovery
 
@@ -21,8 +22,7 @@ See [2026-12-09-key-unlock-target-connection-key-initial-discovery.md](./2026-12
 
 - `tddy-agent-launch`: a new `target_connection_key.rs`, which `target_start_agent` and the resume
   and reconnect shell factory call before the `SshShell` is used.
-- `tddy-remote-shell`: `SshShell::ssh_host_alias()`, an accessor, so the settle reads the alias the
-  shell will dial.
+- `tddy-remote-shell`: no change. `SshShell::alias()` already exists.
 
 ## Related documentation
 
@@ -40,7 +40,7 @@ Owned surface:
   `async fn settle_the_connection_key(host_shell: &dyn RemoteShell, target: &SshShell, prompting: KeyPrompting<'_>, loading: &KeyLoading) -> Result<(), Status>`. It calls `settle_key_for_ssh_host(host_shell, &SshDestination::to(alias), …)` with `KeySite::DaemonHost` (n1, #1187).
   - Its `prompting` comes from the existing `start_key_prompting` rule, with the wait set to
     `AtStart` for a start or resume and `MidSession` for a reconnect.
-- `tddy-remote-shell`: `SshShell::ssh_host_alias(&self) -> &str`
+- `tddy-agent-launch`: `connection_destination(target: &SshShell) -> SshDestination` (the alias, via the existing `SshShell::alias()`)
 
 ## Boundaries
 
@@ -67,9 +67,19 @@ create**; implementing one here collides with the PR that owns it.
 
 ## Draft PR contract
 
-- `settle_the_connection_key`, with its body as `// TODO(target-connection-key): implement`
-- `SshShell::ssh_host_alias`
-- the failing tests below
+The contract commit publishes the following. Each body is
+`// TODO(target-connection-key): implement`.
+
+- **`tddy-agent-launch` (`target_connection_key.rs`):**
+  - `connection_destination(target: &SshShell) -> SshDestination`: the alias plus
+    `SshShell::ssh_options()`.
+  - `settle_the_connection_key(host_shell, target: &SshShell, prompting: tddy_ssh_key::KeyPrompting<'_>, loading: &KeyLoading) -> Result<(), Status>`.
+- **No `tddy-remote-shell` change.** `SshShell::alias()` already exists, so pass 1's
+  `ssh_host_alias()` accessor is dropped.
+- **Green's wiring:** the call in front of `launch_on_target` and the resume and reconnect shell
+  factory, with the prompting translated from `start_key_prompting`. That rule moves onto the new
+  crate's `KeyPrompting` with n1's green. `opencode_cli_spawn/resume.rs` is still not touched.
+- **The failing tests** listed below.
 
 ## Green wave
 
@@ -99,16 +109,24 @@ The settle runs on the daemon host as the OS user before the first dial. `BatchM
 
 ## Acceptance tests
 
+**Status (pass 2):** written and run red. All five fail at this node's stubs. The operator approved them on 2026-12-09.
+
 | Test | File | Validates |
 |---|---|---|
-| `a_form_start_with_a_locked_connection_key_asks_the_owner_then_reaches_the_target` | `packages/tddy-agent-launch/tests/target_connection_key_acceptance.rs` | `TargetConnection`, 120 s, load, connect |
-| `a_reconnect_asks_with_the_mid_session_wait` | same | 10 min |
-| `an_agent_tool_start_fails_fast_naming_the_connection_key` | same | fail fast |
-| `a_connection_key_in_the_agent_raises_no_prompt` | same | fast path |
-| `a_coder_target_is_never_checked` | same | skip |
+| `the_connection_destination_is_the_alias_with_the_options_every_dial_carries` | `packages/tddy-agent-launch/tests/target_connection_key_acceptance.rs` | destination |
+| `a_form_start_with_a_locked_connection_key_asks_the_owner_and_loads_it_on_the_daemon_host` | same (throwaway login as the daemon host: real ssh-keygen and ssh-agent, stand-in `ssh -G`) | `TargetConnection`, `AtStart`, load, the check names the alias |
+| `a_reconnect_asks_with_the_mid_session_wait` | same | `MidSession` |
+| `an_agent_tool_start_fails_fast_naming_the_connection_key_the_alias_and_the_fix` | same | `FAILED_PRECONDITION`: key, alias, `ssh-add` |
+| `a_connection_key_already_in_the_agent_raises_no_prompt` | same | fast path |
 
-The real-process case uses the `clone_askpass_acceptance` sshd rig as the "target", through an ssh
-config alias.
+**Changed from pass 1:**
+- **Dropped `a_coder_target_is_never_checked`.** The function takes an `SshShell`, so a Coder
+  target cannot reach it. The type enforces the skip.
+- **The daemon host is the login rig, not the sshd rig.** OpenSSH reads `~/.ssh/config` from the
+  passwd home, so a real `ssh -G <alias>` would answer from the developer's own config. The rig
+  stands in for `ssh -G` only.
+- **"Then the start reaches the target"** is green's start-path test. The rig has no target to
+  dial.
 
 ## Decisions & trade-offs
 
@@ -124,10 +142,10 @@ out of that file.
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` (Step 2b)
 - [x] Create/update PRD documentation
 - [x] Create changeset (this document)
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
-- [ ] USER REVIEW — acceptance tests
-- [ ] TDD Red — write failing unit/integration tests
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
+- [x] USER REVIEW — acceptance tests
+- [x] TDD Red — write failing unit/integration tests
 - [ ] TDD Green — implement with quality code
 - [ ] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete
