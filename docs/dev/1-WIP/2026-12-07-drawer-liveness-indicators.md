@@ -79,10 +79,10 @@ The first push is the new `SessionIndicator` members and `livenessOf`, declared 
 
 ## Scope
 
-- [ ] Indicator states and their drawing, dot and house.
-- [ ] Active group holds live, unreachable and was-live.
-- [ ] Orchestrator painting counts `LIVE` only.
-- [ ] `UNSPECIFIED` read from `isActive` (consented compat).
+- [x] Indicator states and their drawing, dot and house.
+- [x] Active group holds live, unreachable and was-live.
+- [x] Orchestrator painting counts `LIVE` only.
+- [x] `UNSPECIFIED` read from `isActive` (consented compat).
 
 ## Technical Changes
 
@@ -102,10 +102,10 @@ Per the Responsibility section.
 
 ## Implementation Milestones
 
-- [ ] `sessionIndicatorFor` returns the right indicator for each state.
-- [ ] The dot and the house draw the hollow ring and the broken icon, each with its tooltip.
-- [ ] The partition puts was-live and unreachable rows in Active.
-- [ ] An orchestrator with only a `WAS_LIVE` child is not painted active.
+- [x] `sessionIndicatorFor` returns the right indicator for each state.
+- [x] The dot and the house draw the hollow ring and the broken icon, each with its tooltip.
+- [x] The partition puts was-live and unreachable rows in Active.
+- [x] An orchestrator with only a `WAS_LIVE` child is not painted active.
 
 ## Testing Plan
 
@@ -158,6 +158,17 @@ Unit tests:
 
 ## Validation Results
 
+Run 2026-12-09, scoped to `tddy-session-web` (the only touched package):
+
+| Gate | Result |
+|---|---|
+| Scoped unit tests (`bun test` on the 4 touched suites) | 58 pass, 0 fail (was 50 pass / 3 fail red) |
+| Full package unit suite (regression sweep) | 427 pass, 0 fail across 49 files |
+| Cypress component spec `SessionDrawerLivenessIndicators.cy.tsx` | 4 pass (Xvfb, scoped run) |
+| `bun run typecheck` | identical error set to the base commit — pre-existing, all in untouched `cypress/support/rpc/*` fixtures |
+| Stub sweep `TODO(\|unimplemented!` in `src/` | only the consented compat marker (`sessionLiveness.ts:23`) and pre-existing unrelated TODOs |
+
+Boundary checks: `## Responsibility` fully delivered (no stub bodies); nothing from `## Dependencies` implemented here (n3's generated `SessionLiveness`/`SessionEntry.liveness` only consumed); `## Boundaries` held (no selection code, no dormant-pane/toast change beyond the `isDormant` predicate this PR owns, no daemon/proto code); no dependent's (n5) behaviour.
 ## TODO
 
 - [x] Record initial discovery (`2026-12-07-drawer-liveness-indicators-initial-discovery.md`)
@@ -168,11 +179,11 @@ Unit tests:
 - [x] Run acceptance tests (verify they fail)
 - [x] USER REVIEW — acceptance tests
 - [x] TDD Red — write failing unit/integration tests
-- [ ] TDD Green — implement with quality code
-- [ ] Update documentation with progress
-- [ ] Repeat Red→Green→Update cycle until feature complete
-- [ ] Run the touched packages' tests (`./test -p {package}` per package) — verify 100% pass
-- [ ] Validate changes (/validate-changes)
+- [x] TDD Green — implement with quality code
+- [x] Update documentation with progress
+- [x] Repeat Red→Green→Update cycle until feature complete
+- [x] Run the touched packages' tests (`./test -p {package}` per package) — verify 100% pass
+- [x] Validate changes (/validate-changes)
 - [ ] Refactor issues from change validation
 - [ ] USER REVIEW — development complete
 - [ ] Validate tests (/validate-tests)
