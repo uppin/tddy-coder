@@ -185,6 +185,7 @@ function PendingPassphraseAttention({
             onCancel={() => setDialogOpen(false)}
             sessionLabel={sessionLabel}
             operation={hostOperationOf(pending.operation)}
+            expiresAtUnixMs={pending.expiresAtUnixMs}
           />
         )}
       </>

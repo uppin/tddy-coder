@@ -158,13 +158,13 @@ It did **not** choose an app-wide dialog.
 
 ## Scope
 
-- [ ] Add `session_id` and `operation` to the proto and the registry.
-- [ ] Publish a `PendingPassphrase` notification when a prompt with a session is issued, and a
+- [x] Add `session_id` and `operation` to the proto and the registry.
+- [x] Publish a `PendingPassphrase` notification when a prompt with a session is issued, and a
       resolution notification when it is answered, expires or is cancelled.
-- [ ] Add the drawer item and the session banner, which open the dialog bound to that prompt id.
-- [ ] Have the dialog show the session label, the operation and the expiry.
-- [ ] Add the Desktop notice rule.
-- [ ] Deliver across hosts: a peer prompt on the UI-serving daemon's inbox. The answer goes to the
+- [x] Add the drawer item and the session banner, which open the dialog bound to that prompt id.
+- [x] Have the dialog show the session label, the operation and the expiry.
+- [x] Add the Desktop notice rule.
+- [x] Deliver across hosts: a peer prompt on the UI-serving daemon's inbox. The answer goes to the
       raising host (`daemon_instance_id`).
 
 ## Technical changes
@@ -230,7 +230,7 @@ They now test the publisher where it lives.
 - [x] Run acceptance tests (verify they fail)
 - [x] USER REVIEW — acceptance tests
 - [x] TDD Red — write failing unit/integration tests
-- [ ] TDD Green — implement with quality code
+- [x] TDD Green — implement with quality code
 - [ ] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete
 - [ ] Run the touched packages' tests (`./test -p {package}` per package) — verify 100% pass
@@ -270,3 +270,41 @@ They now test the publisher where it lives.
 ### From /analyze-clean-code
 
 ## Validation results
+
+### /validate-changes (2026-12-09, run after green)
+
+**Stack gate:** rebased on `master` (the PR was repointed after #1187 merged); `origin/master..HEAD`
+holds this PR's four commits only — planning docs, draft contract, web green, Rust green. No leak.
+
+**Boundary checks (6a):**
+
+| Check | Result |
+|---|---|
+| Scope items implemented or deferred | ✅ all six Scope items implemented |
+| `## Responsibility` delivered | ✅ no `TODO(prompt-inbox)` stubs left (grep clean) |
+| `## Dependencies` not implemented here | ✅ n1's `issue_with`, `PromptContext`, `KeyOperation` consumed, not re-implemented |
+| `## Boundaries` respected | ✅ raises no prompt; streaming/answering untouched (n3); no app-wide modal; the notification never carries the key path; Telegram declines the source; session watches match nothing for it (n7 decides) |
+| No dependent's behaviour | ✅ nothing asserts n4–n7 surface |
+| Diff contains only this PR's files | ✅ 86 files, all claimed by the changeset (proto + generated, the 55-literal rollout, the owned surfaces, the approved tests, Cargo.lock) |
+| Parent-owned files intact | ✅ no deletions |
+
+**Build validation (scoped, local):** `cargo test` green for the three acceptance targets
+(host-service stream 4/4, session-lifecycle passphrase notices 4/4, desktop native notifications
+27/27); `cargo check --tests` green for tddy-daemon-rpc, tddy-host-roster, tddy-telegram-control,
+tddy-session-activity, tddy-daemon-kernel, tddy-service; `cargo check` green for tddy-daemon;
+`clippy -D warnings` and `fmt` clean for the touched Rust packages. Web: the target Cypress spec
+4/4, the shared-dialog regression specs green (hosts add-key 15/15 and 14/14, create-session 7/7
+and 3/3), `bun test src` green for both web packages, typecheck clean in `src/`. Everything
+workspace-wide is CI's.
+
+**Changeset sync:** all Scope items ✅; no items added beyond the plan.
+
+**Notes:**
+- The green phase added the publisher's expiry *timing* (a task sleeping to `expires_at`), because
+  the registry only reaps its map when next touched — an expiry with no further registry activity
+  must still publish its resolution. This is within this node's surface (the publisher owns the
+  timing; the registry still reports a reap it observes as `Expired`).
+- `PendingPassphraseItem` keeps the dialog open on `onCancel` without disowning the outstanding
+  prompt, and surfaces a host refusal instead of flickering to "another operator's key"; both are
+  within the PRD's dialog behaviour, no test asserts against them.
+

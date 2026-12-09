@@ -80,6 +80,11 @@ export interface HostPassphraseDialogProps {
   sessionLabel?: string;
   /** What the key is needed for (clone, push, …), shown beside the key. Omitted when unknown. */
   operation?: HostPromptOperation;
+  /**
+   * When the prompt stops being answerable, shown so an operator answering away from the raising
+   * screen knows how long they have (`#key-unlock` 2/7). Omitted when unknown.
+   */
+  expiresAtUnixMs?: number;
 }
 
 /**
@@ -121,6 +126,7 @@ export function HostPassphraseDialog({
   onCancel,
   sessionLabel,
   operation,
+  expiresAtUnixMs,
 }: HostPassphraseDialogProps): React.ReactElement {
   const [passphrase, setPassphrase] = useState("");
   const [encrypting, setEncrypting] = useState(false);
@@ -172,6 +178,8 @@ export function HostPassphraseDialog({
           {sessionLabel !== undefined
             ? `${hostId} needs ${subject} for session ${sessionLabel}${operationText(operation) ? ` to ${operationText(operation)}` : ""}.`
             : `${hostId} is waiting to unlock ${subject} and load it into its ssh-agent.`}
+          {expiresAtUnixMs !== undefined &&
+            ` The host stops waiting at ${new Date(expiresAtUnixMs).toLocaleTimeString()}.`}
         </p>
         <HostKeyContinuityNotices
           hostId={hostId}
