@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { aSessionEntry } from "../../test-utils/builders";
+import { SessionLiveness } from "tddy-client-web/gen/session_pb";
 import type { SubagentSessionNode } from "../agentTree";
 import { groupSessionsByStack, partitionSessionsByActivity } from "./sessionStackGroups";
 
@@ -260,5 +261,26 @@ describe("partitionSessionsByActivity", () => {
     // is a top-level row in remaining (its parent is absent there).
     expect(outline(result.active.rows)).toEqual(["orch-m@0"]);
     expect(outline(result.remaining.rows)).toEqual(["child-m@0"]);
+  });
+});
+
+describe("partitionSessionsByActivity — how live a session is (#live-truth 4/5)", () => {
+  it("keeps unreachable and was-live sessions with the active ones, and stopped ones under More", () => {
+    // Given
+    const sessions = [
+      aSessionEntry({ sessionId: "live", isActive: true, liveness: SessionLiveness.LIVE }),
+      aSessionEntry({ sessionId: "lost", isActive: false, liveness: SessionLiveness.UNREACHABLE }),
+      aSessionEntry({ sessionId: "paused", isActive: false, liveness: SessionLiveness.WAS_LIVE }),
+      aSessionEntry({ sessionId: "done", isActive: false, liveness: SessionLiveness.STOPPED }),
+    ];
+
+    // When
+    const { active, remaining } = partitionSessionsByActivity(sessions);
+
+    // Then
+    expect({
+      active: outline(active.rows).map((row) => row.split("@")[0]).sort(),
+      remaining: outline(remaining.rows).map((row) => row.split("@")[0]),
+    }).toEqual({ active: ["live", "lost", "paused"], remaining: ["done"] });
   });
 });

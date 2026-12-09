@@ -9,7 +9,9 @@ Product reference: [docs/ft/web/inactive-session-activities.md](../../../docs/ft
 **`sessionBaseViewMode(session, hasWorkflowView) → "workflow" | "activities" | "terminal"`** — pure, so the rule is pinned without React.
 
 - A **workflow view wins outright**. `WorkflowChatScreen` is already a transcript and stays meaningful when the session is dormant, so the Activities view replaces exactly one surface — the terminal.
-- Otherwise a **dormant** session (`connectionStatusForSession === "disconnected"`) yields `"activities"`.
+- Otherwise a **dormant** session — one whose agent the daemon does not hold:
+  `!isLiveStatus(connectionStatusForSession(session))`, i.e. stopped, unreachable (its target
+  cannot be asked), or was running before the daemon stopped — yields `"activities"`.
 - The workflow branch short-circuits **ahead of** the null-session check; `sessionBaseViewMode(null, true)` is `"workflow"`. Pinned by a test so it is not left to reading order.
 
 **`canResumeSession(session)`** is the same dormancy predicate, used alone for the top-bar Resume. Keying Resume on liveness rather than on the base view is what gives a dormant `pr-stack` orchestrator the button in the same position as a dormant terminal session.
@@ -55,7 +57,7 @@ Only `SessionMainPane` reads `liveSelectedSession`. The activation and liveness 
 
 ## Liveness semantics
 
-`connectionStatusForSession` returns `"needs-input"` only when **`isActive && pendingElicitation`**. The flag is persisted and is not cleared when a process dies, so a session that died mid-elicitation used to read as live — which under the rules above left it with neither the Activities view nor a Resume button. The predicate change also reaches the live/remaining partition (`sessionStackGroups`) and sorting; a dead session with a stale flag now reads as disconnected everywhere. The drawer status **dot** is no longer derived from `connectionStatusForSession` — it is `sessionIndicatorFor` (`src/lib/sessionIndicator.ts`), which keeps the same liveness-first rule and adds the notification-driven states (see [session-notifications](../../../docs/ft/daemon/session-notifications.md)).
+`connectionStatusForSession` returns `"needs-input"` only when the session is **live and** `pendingElicitation`. The flag is persisted and is not cleared when a process dies, so a session that died mid-elicitation used to read as live — which under the rules above left it with neither the Activities view nor a Resume button. Liveness comes from `SessionEntry.liveness` via `livenessOf` (`src/utils/sessionLiveness.ts`): `UNREACHABLE` and `WAS_LIVE` are their own statuses, not live, so a session in either still reads as dormant everywhere — Activities view, Resume, the close ×. A listing without a liveness (`UNSPECIFIED`, an older peer) is read from `isActive`. The predicate change also reaches the live/remaining partition (`sessionStackGroups`) and sorting. The drawer status **dot** is no longer derived from `connectionStatusForSession` — it is `sessionIndicatorFor` (`src/lib/sessionIndicator.ts`), which keeps the same liveness-first rule and adds the notification-driven states (see [session-notifications](../../../docs/ft/daemon/session-notifications.md)).
 
 ## Transcript pane
 

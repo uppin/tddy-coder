@@ -36,7 +36,8 @@ found" state with a Home link.
 ## Drawer Items
 
 Each `SessionDrawerItem` shows:
-- A **status dot**: green (`connected`), grey (`disconnected`), yellow (`needs-input`)
+- A **status dot**: green (`connected`), grey (`disconnected`), yellow (`needs-input`), a
+  broken-connection icon (`unreachable`), a hollow green ring (`was-live`)
 - A **label** via `sessionDrawerLabel()`:
   1. `displayName` — the name the session was given (see [Session names](#session-names)), trimmed,
      if non-empty
@@ -166,7 +167,8 @@ The open drawer groups its sessions per project. Each group is a collapsible hea
 project's name (no session count), followed by the group's body. The name starts at the same x as
 a session row's status dot; the collapse chevron sits in the gutter left of it.
 
-- **Order**: projects with at least one active session (green or yellow dot) are pinned to the top;
+- **Order**: projects with at least one active session (a dot that is not grey — live, working,
+  needs-input, unreachable or was-live) are pinned to the top;
   the rest follow. Within each of the two runs, groups are ordered by project name, case-insensitive
   (`pinProjectsWithActiveSessions` in `SessionDrawerGroups.tsx`). Project names come from the
   `ListProjects` rows the screen already loads (`SessionsDrawerScreen` passes them as `projects`).
@@ -188,7 +190,9 @@ by grouping.
 **Home icon.** A session whose role is project-home (`SessionEntry.session_role == "project-home"`)
 shows a **house instead of its status dot** (`sessions-drawer-home-icon-<sessionId>`, inside
 `sessions-drawer-item-status-<sessionId>`). The house *is* the activity indicator: green when
-connected, blinking while working, yellow when it needs input, grey when finished. It takes the
+connected, blinking while working, yellow when it needs input, grey when finished, a hollow green
+outline when the session was running before the daemon stopped, and the broken-connection icon when
+its target cannot be asked. It takes the
 dot's width, so titles stay aligned. The pinned **main** entry shows the same house in its session's
 colour, muted (`sessions-drawer-home-icon-project-<projectId>`) until that session is listed. It is
 decided by role, never by name: an orchestrator named "home" keeps the dot.
@@ -289,15 +293,28 @@ Implementation: `ProjectHomeEntry`, `useProjectHomeSetup`, `useEnsureProjectHome
 ## Indicator Token
 
 The row's dot (`SessionIndicatorDot`, shared by the expanded list and the collapsed strip) shows one
-of **four** states, derived by `sessionIndicatorFor(entry, notificationState, nowMs)`
+of **six** states, derived by `sessionIndicatorFor(entry, notificationState, nowMs)`
 (`packages/tddy-session-web/src/lib/sessionIndicator.ts`) from the session's proto fields plus its live notification feed:
 
-- `"disconnected"` — grey, steady. `isActive: false`, whatever else is recorded.
+- `"unreachable"` — a **broken-connection icon** (lucide `Unplug`), steady, titled "Connection
+  lost — the agent may still run". The daemon holds the session while its target cannot be asked
+  (`SessionLiveness.UNREACHABLE`, [session-liveness](../daemon/session-liveness.md)); it sits with
+  the active sessions and keeps its close ×.
+- `"was-live"` — a **hollow green ring**, steady, titled "Was running — click to resume". The
+  session was running before the daemon stopped (`SessionLiveness.WAS_LIVE`); solid green stays
+  strictly *running now*. It sits with the active sessions and keeps its close ×.
+- `"disconnected"` — grey, steady. The session is stopped (`SessionLiveness.STOPPED`).
 - `"needs-input"` — yellow, steady. `pendingElicitation: true`, **or** an `ATTENTION_REQUIRED`
   notification newer than the last time the operator opened the session.
 - `"working"` — green, **fading in and out**. An `ACTIVITY` notification newer than the last view,
   within a 30-second blink window.
 - `"connected"` — green, steady. Alive with nothing outstanding.
+
+Liveness is read through `livenessOf(entry)` (`packages/tddy-session-web/src/utils/sessionLiveness.ts`),
+which returns the `SessionEntry.liveness` the daemon reports. A listing that carries no liveness —
+`UNSPECIFIED`, from a peer on an older build — is read from `isActive`: active is live, anything
+else is stopped. This compatibility mapping is marked `TODO(remove once every daemon sends
+liveness)`.
 
 Notifications arrive on one daemon-level `StreamSessionNotifications` subscription per drawer
 (`useSessionNotifications`) and are held per session in `sessionNotificationRegistry`. Selecting a
@@ -305,10 +322,11 @@ row marks it seen, which clears the notification-driven yellow and settles a bli
 `pendingElicitation`, which stays yellow until the gate is actually answered. See
 [session-notifications-as-indicators](../daemon/session-notifications.md).
 
-`connectionStatusForSession(entry)` still exists and still maps proto fields to
-`connected | needs-input | disconnected`, but it no longer drives the dot. Its remaining callers ask
-a narrower question — *is this session dormant?* — for the Active/Remaining partition
-(`sessionStackGroups.ts`) and base-view selection (`sessionBaseView.ts`), both of which must stay
+`connectionStatusForSession(entry)` still exists and maps proto fields to
+`connected | needs-input | disconnected | unreachable | was-live` — the same liveness-first
+decision without the notification-driven states. It no longer drives the dot. Its remaining callers
+ask a narrower question — *is this session live?* (`isLiveStatus`) — for the Active/Remaining partition
+(`sessionStackGroups.ts`), base-view selection (`sessionBaseView.ts`) and the close ×, all of which must stay
 blind to activity: a row must not change partition because an agent ran a tool.
 
 ## Active / Remaining Partition Separator
@@ -316,10 +334,12 @@ blind to activity: a row must not change partition because an agent ran a tool.
 Inside each [project group](#project-groups), the open drawer splits its sessions into two partitions,
 so live sessions stay at the top and finished ones tuck away:
 
-- **Active partition** — sessions whose status dot is **green or yellow**, i.e.
-  `connectionStatusForSession(entry) !== "disconnected"` (equivalently `isActive || pendingElicitation`).
-  A session blocked waiting for human input (`"needs-input"`, yellow) counts as active so it is not
-  hidden. Listed first, **with no header**.
+- **Active partition** — sessions whose status dot is **not grey**, i.e. `connectionStatusForSession(entry)`
+  is not `"disconnected"`: the green and yellow live states, plus the broken-connection
+  (`unreachable`) and hollow-ring (`was-live`) states. A session blocked waiting for human input
+  (`"needs-input"`, yellow) counts as active so it is not hidden, and so do the sessions the daemon
+  still holds or held at its last stop — their close × and dormant pane stay reachable. Listed
+  first, **with no header**.
 - **Remaining partition** — sessions whose dot is **grey** (`"disconnected"`), folded under a
   right-aligned **`More (M)`** toggle (`sessions-drawer-separator-remaining`, arrow at the row's right
   edge). Collapsed by default.
@@ -331,7 +351,10 @@ each session's *own* status; each partition is then stack-grouped independently 
 `groupSessionsByStack`. A PR-stack whose orchestrator and children share the same activity state
 stays nested inside one partition. A **mixed-activity** stack (e.g. a live child under a finished
 orchestrator) splits: each session lands in the partition matching its own dot, and a child whose
-orchestrator is not present in the same partition renders as a flat row there.
+orchestrator is not present in the same partition renders as a flat row there. The exception is the
+drawer's painting rule (`useSessionsDrawerSessionList`): an orchestrator is painted live while a
+session it owns is **`LIVE`** — a was-live or unreachable child is not running, so an orchestrator
+whose children are all in those states keeps its own liveness.
 
 **More appears whenever the remaining partition is non-empty** — also when nothing is active. The
 [pinned main](#pinned-main-entry) is never inside the fold and never counts as one of the group's

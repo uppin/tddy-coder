@@ -6,6 +6,8 @@ import { useCapabilityAvailability } from "tddy-client-web";
 import { useRoomParticipants } from "tddy-client-web";
 import { useSessionManager } from "./useSessionManager";
 import { withoutJailedCodebaseHalves } from "./jailedCodebaseHalf";
+import { SessionLiveness } from "tddy-client-web/gen/session_pb";
+import { livenessOf } from "./utils/sessionLiveness";
 import { useHostConnection } from "tddy-client-web";
 
 export interface UseSessionsDrawerSessionListArgs {
@@ -73,22 +75,29 @@ export function useSessionsDrawerSessionList({
   // A pr-stack orchestrator is itself idle while its children do the work; when a child is live,
   // the orchestrator must stay reachable in the drawer (grouped with its children) rather than
   // collapsing into the disconnected "Remaining" partition mid-flight. Reflect that by treating an
-  // orchestrator as active whenever a session it owns is active. This only affects drawer grouping;
-  // the main pane keeps the raw list so branch→session resolution reads each child's true activity.
+  // orchestrator as live whenever a session it owns is live — LIVE only: a was-live or unreachable
+  // child is not running, so an orchestrator whose children are all in those states goes back to
+  // its own liveness. This only affects drawer grouping; the main pane keeps the raw list so
+  // branch→session resolution reads each child's true activity.
   const drawerSessions = useMemo(() => {
     // A sandboxed-codebase placement is served by two sessions on one daemon; only the agent half
     // is a session the operator started. Dropped here rather than in `sortedSessions` for the same
     // reason the orchestrator rule lives here: the main pane keeps the raw list, so branch→session
     // resolution and `codebase_session_id` lookups still see both halves.
     const listed = withoutJailedCodebaseHalves(sortedSessions);
-    const activeOrchestratorIds = new Set(
+    const liveOrchestratorIds = new Set(
       listed
-        .filter((s) => s.isActive && s.orchestratorSessionId.length > 0)
+        .filter((s) => livenessOf(s) === SessionLiveness.LIVE && s.orchestratorSessionId.length > 0)
         .map((s) => s.orchestratorSessionId),
     );
-    if (activeOrchestratorIds.size === 0) return listed;
+    if (liveOrchestratorIds.size === 0) return listed;
+    // The painted orchestrator is made live as a whole (`isActive` plus `liveness`), so every
+    // liveness-derived reading of it — its dot, its partition — agrees with the painting instead of
+    // reading the stopped session it factually is.
     return listed.map((s) =>
-      !s.isActive && activeOrchestratorIds.has(s.sessionId) ? { ...s, isActive: true } : s,
+      livenessOf(s) !== SessionLiveness.LIVE && liveOrchestratorIds.has(s.sessionId)
+        ? { ...s, isActive: true, liveness: SessionLiveness.LIVE }
+        : s,
     );
   }, [sortedSessions]);
 

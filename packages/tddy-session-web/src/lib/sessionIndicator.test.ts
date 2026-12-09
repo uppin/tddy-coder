@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { anActiveSession, anInactiveSession } from "../../test-utils/builders";
+import { SessionLiveness } from "tddy-client-web/gen/session_pb";
 import {
   ACTIVITY_BLINK_WINDOW_MS,
   sessionIndicatorFor,
@@ -278,5 +279,43 @@ describe("sessionIndicatorFor — a drawer row's dot", () => {
 
     // Then
     expect(indicator).toBe("needs-input");
+  });
+});
+
+describe("sessionIndicatorFor — how live a session is (#live-truth 4/5)", () => {
+  it("draws a session held while its target cannot be asked as unreachable", () => {
+    // Given
+    const session = anInactiveSession({ liveness: SessionLiveness.UNREACHABLE });
+
+    // When / Then
+    expect(sessionIndicatorFor(session, NOTHING_RECORDED, NOW)).toBe("unreachable");
+  });
+
+  it("draws a session that was running before the daemon stopped as was-live", () => {
+    // Given
+    const session = anInactiveSession({ liveness: SessionLiveness.WAS_LIVE });
+
+    // When / Then
+    expect(sessionIndicatorFor(session, NOTHING_RECORDED, NOW)).toBe("was-live");
+  });
+
+  it("draws a stopped session as disconnected", () => {
+    // Given
+    const session = anInactiveSession({ liveness: SessionLiveness.STOPPED });
+
+    // When / Then
+    expect(sessionIndicatorFor(session, NOTHING_RECORDED, NOW)).toBe("disconnected");
+  });
+
+  it("reads a listing that names no liveness from isActive", () => {
+    // Given — a peer on an older build
+    const live = anActiveSession({ liveness: SessionLiveness.UNSPECIFIED });
+    const ended = anInactiveSession({ liveness: SessionLiveness.UNSPECIFIED });
+
+    // When / Then
+    expect([
+      sessionIndicatorFor(live, NOTHING_RECORDED, NOW),
+      sessionIndicatorFor(ended, NOTHING_RECORDED, NOW),
+    ]).toEqual(["connected", "disconnected"]);
   });
 });

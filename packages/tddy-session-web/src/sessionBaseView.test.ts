@@ -1,6 +1,6 @@
 import { describe, it, expect } from "bun:test";
 import { canResumeSession, sessionBaseViewMode } from "./sessionBaseView";
-import type { SessionEntry } from "tddy-client-web/gen/session_pb";
+import { SessionLiveness, type SessionEntry } from "tddy-client-web/gen/session_pb";
 
 /** Named for the `hasWorkflowView` argument, so a call site reads as a sentence rather than as a
  *  bare boolean whose meaning the reader has to look up. */
@@ -81,5 +81,21 @@ describe("canResumeSession", () => {
 
   it("does not offer resume when there is no session", () => {
     expect(canResumeSession(null)).toBe(false);
+  });
+});
+
+describe("the base view of a session that is not live (#live-truth 4/5)", () => {
+  it("shows the recorded activities and offers Resume for a was-live or unreachable session", () => {
+    // Given
+    const notLive = [
+      aSession({ liveness: SessionLiveness.WAS_LIVE }),
+      aSession({ liveness: SessionLiveness.UNREACHABLE }),
+    ];
+
+    // When / Then
+    expect(notLive.map((s) => [sessionBaseViewMode(s, false), canResumeSession(s)])).toEqual([
+      ["activities", true],
+      ["activities", true],
+    ]);
   });
 });
