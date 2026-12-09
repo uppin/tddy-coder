@@ -23,6 +23,27 @@ pub trait HostDirectory: Send + Sync {
     async fn describe(&self, subject: &str, host_id: &str) -> Result<HostDescription, RosterError>;
 }
 
+/// Why a host's disk could not be measured.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum DiskProbeFailure {
+    /// The probe could not run or its answer could not be read, in its own words — the host shows
+    /// as unreachable with this reason.
+    Unreachable(String),
+    /// The daemon behind the host answered that it does not know the disk method: its build
+    /// predates it. The host is there and answers, so this is a compatibility state — the roster
+    /// asks for a newer daemon at the disk's place, and never calls the host unreachable.
+    OlderDaemon,
+}
+
+impl std::fmt::Display for DiskProbeFailure {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Unreachable(why) => f.write_str(why),
+            Self::OlderDaemon => f.write_str("the daemon predates the disk probe"),
+        }
+    }
+}
+
 /// A host's free disk, measured now.
 #[async_trait]
 pub trait DiskProbe: Send + Sync {
@@ -31,7 +52,7 @@ pub trait DiskProbe: Send + Sync {
         subject: &str,
         host_id: &str,
         kind: RosterHostKind,
-    ) -> Result<HostDisk, String>;
+    ) -> Result<HostDisk, DiskProbeFailure>;
 }
 
 /// The remote shell of an SSH / Coder / VM host, for the person `subject`.
@@ -44,7 +65,7 @@ pub trait ShellForHost: Send + Sync {
 /// A daemon host's free disk: this daemon's own, or another's through `GetHostDisk`.
 #[async_trait]
 pub trait DaemonDiskSource: Send + Sync {
-    async fn disk_of(&self, daemon_instance_id: &str) -> Result<HostDisk, String>;
+    async fn disk_of(&self, daemon_instance_id: &str) -> Result<HostDisk, DiskProbeFailure>;
 }
 
 /// The wall clock, in unix milliseconds; tests hand in a manual one.

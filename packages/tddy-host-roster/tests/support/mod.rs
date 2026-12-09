@@ -11,8 +11,8 @@ use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
 use tddy_host_roster::{
-    AutoHost, DiskProbe, HostDescription, HostDirectory, HostDisk, HostRoster, HostRosterDeps,
-    HostRosterStore, RosterClock, RosterError, RosterHostKind, RosterSessionSource,
+    AutoHost, DiskProbe, DiskProbeFailure, HostDescription, HostDirectory, HostDisk, HostRoster,
+    HostRosterDeps, HostRosterStore, RosterClock, RosterError, RosterHostKind, RosterSessionSource,
 };
 use tddy_host_service::host_lifecycle::{
     HostLifecycle, HostLifecycleCapabilities, HostLifecycleError, HostLifecycleResolver,
@@ -31,7 +31,7 @@ pub const GIB: u64 = 1024 * 1024 * 1024;
 pub type LifecycleAnswer = Result<(HostPower, Option<u64>), String>;
 
 /// A host's disk answer: free and total bytes, or why it did not answer.
-pub type DiskAnswer = Result<(u64, u64), String>;
+pub type DiskAnswer = Result<(u64, u64), DiskProbeFailure>;
 
 pub fn ada() -> RosterCaller {
     RosterCaller {
@@ -260,10 +260,19 @@ impl TheDisks {
     }
 
     pub fn failing(self, host_id: &str, why: &str) -> Self {
+        self.answers.lock().unwrap().insert(
+            host_id.to_string(),
+            Err(DiskProbeFailure::Unreachable(why.to_string())),
+        );
+        self
+    }
+
+    /// The host's daemon predates the disk probe: it answers, but cannot report disk.
+    pub fn of_an_older_daemon(self, host_id: &str) -> Self {
         self.answers
             .lock()
             .unwrap()
-            .insert(host_id.to_string(), Err(why.to_string()));
+            .insert(host_id.to_string(), Err(DiskProbeFailure::OlderDaemon));
         self
     }
 }
@@ -277,7 +286,7 @@ impl DiskProbe for DiskOver {
         _subject: &str,
         host_id: &str,
         _kind: RosterHostKind,
-    ) -> Result<HostDisk, String> {
+    ) -> Result<HostDisk, DiskProbeFailure> {
         self.0.probes.fetch_add(1, Ordering::SeqCst);
         match self.0.answers.lock().unwrap().get(host_id).cloned() {
             Some(Ok((free_bytes, total_bytes))) => Ok(HostDisk {
@@ -286,8 +295,10 @@ impl DiskProbe for DiskOver {
                 low: free_bytes < 25 * GIB,
                 observed_unix_ms: self.1.now_unix_ms(),
             }),
-            Some(Err(why)) => Err(why),
-            None => Err(format!("no disk answer for {host_id}")),
+            Some(Err(failure)) => Err(failure),
+            None => Err(DiskProbeFailure::Unreachable(format!(
+                "no disk answer for {host_id}"
+            ))),
         }
     }
 }

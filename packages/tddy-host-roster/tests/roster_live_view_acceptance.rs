@@ -12,7 +12,7 @@ use std::time::Duration;
 use async_trait::async_trait;
 use pretty_assertions::assert_eq;
 use support::*;
-use tddy_host_roster::{HostDisk, Reachability, RosterHostKind, RunningTaskRef};
+use tddy_host_roster::{DiskReading, HostDisk, Reachability, RosterHostKind, RunningTaskRef};
 use tddy_host_service::host_lifecycle::{HostPower, HOST_START_TASK_KIND};
 use tddy_task::{Retention, TaskBody, TaskContext, TaskLabels, TaskSpec, TaskStatus, LABEL_HOST};
 
@@ -126,7 +126,7 @@ async fn a_running_coder_host_shows_its_free_disk_measured_through_the_disk_prob
     // Then
     assert_eq!(
         view[0].disk,
-        Some(HostDisk {
+        DiskReading::Measured(HostDisk {
             free_bytes: 12 * GIB,
             total_bytes: 100 * GIB,
             low: true,
@@ -158,6 +158,65 @@ async fn a_failed_disk_probe_marks_the_host_unreachable_with_the_reason() {
 }
 
 #[tokio::test]
+async fn a_daemon_host_lists_as_reachable_with_its_free_disk() {
+    // Given — a daemon host on the roster whose disk can be measured
+    let world = a_roster_world(
+        TheSessions::default().with(
+            SESSION,
+            vec![an_auto_host(LAPTOP, RosterHostKind::Daemon, "child-a")],
+        ),
+        TheDirectory::default(),
+        TheLifecycles::default(),
+        TheDisks::default().with(LAPTOP, 412 * GIB, 1024 * GIB),
+    );
+
+    // When
+    let view = world
+        .roster()
+        .view(&ada(), SESSION)
+        .await
+        .expect("the view is built");
+
+    // Then — reachable, with the disk reading
+    assert_eq!(view[0].reachability, Reachability::Reachable);
+    assert_eq!(
+        view[0].disk,
+        DiskReading::Measured(HostDisk {
+            free_bytes: 412 * GIB,
+            total_bytes: 1024 * GIB,
+            low: false,
+            observed_unix_ms: T0,
+        })
+    );
+}
+
+#[tokio::test]
+async fn a_peer_daemon_that_cannot_report_disk_stays_reachable_asking_for_a_newer_daemon() {
+    // Given — a daemon host whose disk probe answers that its build predates the disk method
+    let world = a_roster_world(
+        TheSessions::default().with(
+            SESSION,
+            vec![an_auto_host(LAPTOP, RosterHostKind::Daemon, "child-a")],
+        ),
+        TheDirectory::default(),
+        TheLifecycles::default(),
+        TheDisks::default().of_an_older_daemon(LAPTOP),
+    );
+
+    // When
+    let view = world
+        .roster()
+        .view(&ada(), SESSION)
+        .await
+        .expect("the view is built");
+
+    // Then — the daemon answers, so the host is reachable; its disk reads as needing a newer
+    // daemon, never as an unreachable host.
+    assert_eq!(view[0].reachability, Reachability::Reachable);
+    assert_eq!(view[0].disk, DiskReading::NeedsNewerDaemon);
+}
+
+#[tokio::test]
 async fn a_stopped_host_keeps_its_last_disk_value_and_its_age() {
     // Given — measured while running
     let world = the_devbox_world(
@@ -181,8 +240,13 @@ async fn a_stopped_host_keeps_its_last_disk_value_and_its_age() {
         Some(HostPower::Stopped)
     );
     assert_eq!(
-        view[0].disk.map(|d| (d.free_bytes, d.observed_unix_ms)),
-        Some((400 * GIB, T0))
+        view[0].disk,
+        DiskReading::Measured(HostDisk {
+            free_bytes: 400 * GIB,
+            total_bytes: 1000 * GIB,
+            low: false,
+            observed_unix_ms: T0,
+        })
     );
 }
 

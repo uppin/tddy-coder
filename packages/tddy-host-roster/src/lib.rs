@@ -17,15 +17,17 @@ pub mod session_owners;
 pub mod session_source;
 pub mod store;
 
-pub use disk::RemoteShellDiskProbe;
+pub use disk::{peer_disk_failure, RemoteShellDiskProbe};
 pub use model::{
-    AutoHost, HostDescription, HostDisk, ManualHost, Reachability, RosterEntry, RosterError,
-    RosterHostKind, RosterHostView, RosterOrigin, RosterRecord, RosterUpdate, RunningTaskRef,
+    AutoHost, DiskReading, HostDescription, HostDisk, ManualHost, Reachability, RosterEntry,
+    RosterError, RosterHostKind, RosterHostView, RosterOrigin, RosterRecord, RosterUpdate,
+    RunningTaskRef,
 };
 pub use poller::RosterPoller;
 pub use port_adapter::{roster_host_of, RosterPort};
 pub use ports::{
-    DaemonDiskSource, DiskProbe, HostDirectory, RosterClock, RosterSessionSource, ShellForHost,
+    DaemonDiskSource, DiskProbe, DiskProbeFailure, HostDirectory, RosterClock, RosterSessionSource,
+    ShellForHost,
 };
 pub use roster::{HostRoster, HostRosterDeps, SessionsBaseOf};
 pub use session_owners::{ConfiguredSessionOwners, OsUsersOf};

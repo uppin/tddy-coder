@@ -17,7 +17,8 @@ The project stack's screens:
   with: one `HostsRosterRow` per roster host — label, kind, origin, state chip, the scheduled
   shutdown with **Extend** +1 h / +4 h and **Cancel** where advertised, **Start** / **Stop** where
   advertised and applicable to the state, free disk (low marked with `data-low`, a stale reading
-  worded with its age) and **Remove**, and a running start/stop's output rendered through the
+  worded with its age, or the explicit **older daemon — update it to see disk** note for a daemon
+  whose build predates the disk probe — reachable, never unreachable) and **Remove**, and a running start/stop's output rendered through the
   pane-provided `renderTaskOutput`; `AddRosterHostPicker` offers the candidates not already on the
   roster. `hostsRosterView.ts` maps `HostService.WatchHostRoster`'s `RosterHost`s to the row views
   (`rosterRowViewOf`); the section is pure — props in, callbacks out.

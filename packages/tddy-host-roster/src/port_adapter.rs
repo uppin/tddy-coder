@@ -15,7 +15,9 @@ use tddy_service::proto::host::{
 };
 use tokio::sync::mpsc;
 
-use crate::model::{Reachability, RosterError, RosterHostKind, RosterHostView, RosterOrigin};
+use crate::model::{
+    DiskReading, Reachability, RosterError, RosterHostKind, RosterHostView, RosterOrigin,
+};
 use crate::poller::RosterPoller;
 use crate::roster::HostRoster;
 
@@ -38,6 +40,21 @@ pub fn roster_host_of(view: &RosterHostView) -> RosterHost {
         Reachability::Unreachable(reason) => (false, reason.clone()),
         Reachability::Unknown => (false, String::new()),
     };
+    // The disk reading and the older-daemon state are exclusive: a reading carries the numbers,
+    // the older-daemon state carries the request to update the daemon, and neither is no reading.
+    let (disk, disk_needs_newer_daemon) = match view.disk {
+        DiskReading::Measured(disk) => (
+            Some(ProtoDisk {
+                free_bytes: disk.free_bytes,
+                total_bytes: disk.total_bytes,
+                low: disk.low,
+                observed_unix_ms: disk.observed_unix_ms,
+            }),
+            false,
+        ),
+        DiskReading::NeedsNewerDaemon => (None, true),
+        DiskReading::NotMeasured => (None, false),
+    };
     RosterHost {
         host_id: view.entry.host_id.clone(),
         label: view.entry.label.clone(),
@@ -53,12 +70,8 @@ pub fn roster_host_of(view: &RosterHostView) -> RosterHost {
             daemon_instance_id: task.daemon_instance_id.clone(),
             kind: task.kind.clone(),
         }),
-        disk: view.disk.as_ref().map(|disk| ProtoDisk {
-            free_bytes: disk.free_bytes,
-            total_bytes: disk.total_bytes,
-            low: disk.low,
-            observed_unix_ms: disk.observed_unix_ms,
-        }),
+        disk,
+        disk_needs_newer_daemon,
     }
 }
 
@@ -210,7 +223,7 @@ impl HostRosterPort for RosterPort {
                 reachability: Reachability::Unknown,
                 lifecycle: None,
                 running_task: None,
-                disk: None,
+                disk: DiskReading::NotMeasured,
             })),
         }
     }

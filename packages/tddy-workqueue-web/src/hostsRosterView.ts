@@ -36,6 +36,9 @@ export interface RosterHostRowView {
   operations: RosterOperationsView;
   runningTask: { taskId: string; daemonInstanceId: string; kind: string } | null;
   disk: { freeBytes: number; totalBytes: number; low: boolean; observedUnixMs: number } | null;
+  /** The daemon behind this host predates the disk probe: it answers, but cannot report disk
+   * until it is updated. A compatibility state the row states at the disk's place. */
+  diskNeedsNewerDaemon: boolean;
 }
 
 /** A host the operator can add: a known daemon host or a derived host not yet on the roster. */
@@ -113,5 +116,6 @@ export function rosterRowViewOf(host: RosterHost): RosterHostRowView {
           observedUnixMs: Number(host.disk.observedUnixMs),
         }
       : null,
+    diskNeedsNewerDaemon: host.diskNeedsNewerDaemon,
   };
 }

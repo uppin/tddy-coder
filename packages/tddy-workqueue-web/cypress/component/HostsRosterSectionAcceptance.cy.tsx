@@ -13,6 +13,7 @@ const NOW = Date.UTC(2026, 11, 4, 16, 30);
 const GIB = 1024 ** 3;
 const DEVBOX = "laptop/coder/coder-3f1c9a52@coder.example.com/ada/devbox";
 const BUILD_BOX = "laptop/ssh/build-box";
+const UDOO = "mantas-udoo-ros";
 
 const allOps = { start: true, stop: true, setShutdown: true, extendShutdown: true, cancelShutdown: true };
 const noOps = { start: false, stop: false, setShutdown: false, extendShutdown: false, cancelShutdown: false };
@@ -31,6 +32,7 @@ function aHost(overrides: Partial<RosterHostRowView>): RosterHostRowView {
     operations: allOps,
     runningTask: null,
     disk: { freeBytes: 412 * GIB, totalBytes: 1024 * GIB, low: false, observedUnixMs: NOW },
+    diskNeedsNewerDaemon: false,
     ...overrides,
   };
 }
@@ -106,6 +108,28 @@ it("shows an unreachable host with its reason", () => {
 
   // Then
   row(DEVBOX, "-state").should("contain.text", "unreachable").and("contain.text", "did not answer within 15 s");
+});
+
+it("shows a daemon whose build predates the disk probe as reachable, asking for an update to see disk", () => {
+  // Given — a daemon host that answers but cannot report disk until it is updated
+  mountTheSection([
+    aHost({
+      hostId: UDOO,
+      label: "mantas-udoo-ros (this daemon)",
+      kind: "daemon",
+      operations: noOps,
+      power: "unknown",
+      disk: null,
+      diskNeedsNewerDaemon: true,
+    }),
+  ]);
+
+  // Then — reachable, with the older-daemon wording at the disk's place, never unreachable
+  row(UDOO, "-state").should("not.contain.text", "unreachable");
+  row(UDOO, "-disk-older-daemon")
+    .should("contain.text", "older daemon")
+    .and("contain.text", "update it to see disk");
+  row(UDOO, "-disk").should("not.exist");
 });
 
 it("marks low free disk and shows its age when stale", () => {

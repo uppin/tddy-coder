@@ -15,8 +15,8 @@ use serde_json::{json, Value};
 use tddy_daemon_rpc::exec_tool::host_tools::DaemonHostTools;
 use tddy_daemon_rpc::exec_tool::task_tools::{DaemonTaskTools, RosterHostIds, SessionTaskScope};
 use tddy_host_roster::{
-    AutoHost, DiskProbe, HostDescription, HostDirectory, HostDisk, HostRoster, HostRosterDeps,
-    HostRosterStore, RosterClock, RosterError, RosterHostKind, RosterSessionSource,
+    AutoHost, DiskProbe, DiskProbeFailure, HostDescription, HostDirectory, HostDisk, HostRoster,
+    HostRosterDeps, HostRosterStore, RosterClock, RosterError, RosterHostKind, RosterSessionSource,
 };
 use tddy_host_service::host_lifecycle::{
     HostLifecycle, HostLifecycleCapabilities, HostLifecycleError, HostLifecycleResolver,
@@ -110,7 +110,12 @@ struct FourHundredGibFree;
 
 #[async_trait]
 impl DiskProbe for FourHundredGibFree {
-    async fn free_disk(&self, _s: &str, _h: &str, _k: RosterHostKind) -> Result<HostDisk, String> {
+    async fn free_disk(
+        &self,
+        _s: &str,
+        _h: &str,
+        _k: RosterHostKind,
+    ) -> Result<HostDisk, DiskProbeFailure> {
         Ok(HostDisk {
             free_bytes: 400 * GIB,
             total_bytes: 1000 * GIB,

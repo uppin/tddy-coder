@@ -19,9 +19,9 @@ use prost::Message as _;
 use tddy_daemon_rpc::exec_tool::task_tools::RosterHostIds;
 use tddy_host_roster::activity::HostActivityPublisher;
 use tddy_host_roster::{
-    ConfiguredSessionOwners, DaemonDiskSource, HostDescription, HostDisk, HostRoster,
-    HostRosterDeps, HostRosterStore, OsUsersOf, RosterClock, RosterError, RosterHostKind,
-    RosterPoller, RosterPort, SessionDirRosterSource, ShellForHost,
+    ConfiguredSessionOwners, DaemonDiskSource, DiskProbeFailure, HostDescription, HostDisk,
+    HostRoster, HostRosterDeps, HostRosterStore, OsUsersOf, RosterClock, RosterError,
+    RosterHostKind, RosterPoller, RosterPort, SessionDirRosterSource, ShellForHost,
 };
 use tddy_host_service::coder_derived_hosts::{CoderAccountSource, CoderDerivedHosts};
 use tddy_host_service::coder_lifecycle::CoderLifecycleKind;
@@ -233,16 +233,16 @@ struct RosterDaemonDisk {
 
 #[async_trait]
 impl DaemonDiskSource for RosterDaemonDisk {
-    async fn disk_of(&self, daemon_instance_id: &str) -> Result<HostDisk, String> {
+    async fn disk_of(&self, daemon_instance_id: &str) -> Result<HostDisk, DiskProbeFailure> {
         if daemon_instance_id == self.local_id {
             let space = tddy_worktree_service::filesystem_space::local_filesystem_space(
                 &self.tddy_data_dir,
             )
             .ok_or_else(|| {
-                format!(
+                DiskProbeFailure::Unreachable(format!(
                     "could not measure the filesystem holding {}",
                     self.tddy_data_dir.display()
-                )
+                ))
             })?;
             return Ok(HostDisk {
                 free_bytes: space.free_bytes,
@@ -252,7 +252,9 @@ impl DaemonDiskSource for RosterDaemonDisk {
             });
         }
         let room = self.common_room.as_ref().ok_or_else(|| {
-            format!("this daemon has no common-room connection to {daemon_instance_id}")
+            DiskProbeFailure::Unreachable(format!(
+                "this daemon has no common-room connection to {daemon_instance_id}"
+            ))
         })?;
         // The peer authenticates the token itself; this forward carries none, so a peer that
         // requires one refuses — and that refusal is the honest answer, not a silent zero.
@@ -268,11 +270,17 @@ impl DaemonDiskSource for RosterDaemonDisk {
                 request.encode_to_vec(),
             )
             .await
-            .map_err(|status| status.to_string())?;
+            .map_err(|status| tddy_host_roster::peer_disk_failure(&status))?;
         let response = tddy_service::proto::host::GetHostDiskResponse::decode(raw.as_slice())
-            .map_err(|error| format!("decode GetHostDisk response from peer: {error}"))?;
+            .map_err(|error| {
+                DiskProbeFailure::Unreachable(format!(
+                    "decode GetHostDisk response from peer: {error}"
+                ))
+            })?;
         let disk = response.disk.ok_or_else(|| {
-            format!("peer {daemon_instance_id} answered GetHostDisk without a disk")
+            DiskProbeFailure::Unreachable(format!(
+                "peer {daemon_instance_id} answered GetHostDisk without a disk"
+            ))
         })?;
         Ok(HostDisk {
             free_bytes: disk.free_bytes,
@@ -595,5 +603,196 @@ pub fn wire_host_roster(
             .with_host_roster(Arc::new(RosterPort::new(Arc::clone(&roster), poller))),
         roster,
         lifecycles,
+    }
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::collections::BTreeMap;
+    use std::sync::Mutex;
+    use tddy_daemon_extensions::PeerForwarder;
+    use tddy_rpc::Status;
+    use tddy_service::proto::host::{GetHostDiskResponse, HostDisk as ProtoDisk};
+    use tokio::sync::mpsc;
+
+    const LOCAL: &str = "mantas-udoo-ros";
+    const PEER: &str = "laptop";
+    const GIB: u64 = 1024 * 1024 * 1024;
+
+    /// What the fake transport was asked, and what it answers per peer.
+    struct TheRoom {
+        answers: Mutex<BTreeMap<String, Result<Vec<u8>, Status>>>,
+        asked: Mutex<Vec<(String, String, String)>>,
+    }
+
+    impl TheRoom {
+        fn answering(self, peer: &str, raw: Result<Vec<u8>, Status>) -> Self {
+            self.answers.lock().unwrap().insert(peer.to_string(), raw);
+            self
+        }
+
+        fn calls_to(&self, peer: &str) -> Vec<(String, String)> {
+            self.asked
+                .lock()
+                .unwrap()
+                .iter()
+                .filter(|(asked, _, _)| asked.as_str() == peer)
+                .map(|(_, service, method)| (service.clone(), method.clone()))
+                .collect()
+        }
+    }
+
+    impl Default for TheRoom {
+        fn default() -> Self {
+            Self {
+                answers: Mutex::new(BTreeMap::new()),
+                asked: Mutex::new(Vec::new()),
+            }
+        }
+    }
+
+    #[async_trait]
+    impl PeerForwarder for TheRoom {
+        async fn is_connected(&self) -> bool {
+            true
+        }
+
+        async fn call_unary(
+            &self,
+            peer_id: &str,
+            service: &str,
+            method: &str,
+            _body: Vec<u8>,
+        ) -> Result<Vec<u8>, Status> {
+            self.asked.lock().unwrap().push((
+                peer_id.to_string(),
+                service.to_string(),
+                method.to_string(),
+            ));
+            self.answers
+                .lock()
+                .unwrap()
+                .get(peer_id)
+                .cloned()
+                .unwrap_or_else(|| {
+                    Err(Status::unavailable(format!(
+                        "no answer scripted for {peer_id}"
+                    )))
+                })
+        }
+
+        async fn call_server_stream(
+            &self,
+            _peer_id: &str,
+            _service: &str,
+            _method: &str,
+            _body: Vec<u8>,
+        ) -> Result<mpsc::Receiver<Result<Vec<u8>, Status>>, Status> {
+            Err(Status::unimplemented("no streams in this fake"))
+        }
+    }
+
+    fn a_daemon_disk(room: Option<Arc<TheRoom>>) -> RosterDaemonDisk {
+        RosterDaemonDisk {
+            local_id: LOCAL.to_string(),
+            tddy_data_dir: std::env::temp_dir(),
+            common_room: room.map(|room| {
+                tddy_daemon_kernel::peer_forwarding::CommonRoom::new(
+                    room,
+                    &tddy_daemon_kernel::config::DaemonConfig::default(),
+                )
+            }),
+        }
+    }
+
+    #[tokio::test]
+    async fn the_local_daemons_disk_is_measured_from_the_filesystem_of_its_data_dir() {
+        // Given — this daemon's own entry, with no common room to forward through
+        let daemons = a_daemon_disk(None);
+
+        // When
+        let disk = daemons
+            .disk_of(LOCAL)
+            .await
+            .expect("the local disk is measured");
+
+        // Then — a reading of a real filesystem; only that it read one is deterministic
+        assert!(disk.free_bytes > 0, "expected a measured free-byte count");
+        assert!(disk.total_bytes >= disk.free_bytes);
+    }
+
+    #[tokio::test]
+    async fn a_peer_daemons_disk_is_measured_through_the_forwarded_get_host_disk() {
+        // Given — the peer answers GetHostDisk with its own reading
+        let answer = GetHostDiskResponse {
+            disk: Some(ProtoDisk {
+                free_bytes: 412 * GIB,
+                total_bytes: 1024 * GIB,
+                low: false,
+                observed_unix_ms: 7,
+            }),
+        };
+        let room = Arc::new(TheRoom::default().answering(PEER, Ok(answer.encode_to_vec())));
+        let daemons = a_daemon_disk(Some(Arc::clone(&room)));
+
+        // When
+        let disk = daemons
+            .disk_of(PEER)
+            .await
+            .expect("the peer's disk is measured");
+
+        // Then — the peer's reading, carried by the roster's disk port
+        assert_eq!(
+            disk,
+            HostDisk {
+                free_bytes: 412 * GIB,
+                total_bytes: 1024 * GIB,
+                low: false,
+                observed_unix_ms: 7,
+            }
+        );
+        assert_eq!(
+            room.calls_to(PEER),
+            vec![("host.HostService".to_string(), "GetHostDisk".to_string())]
+        );
+    }
+
+    #[tokio::test]
+    async fn a_peer_that_does_not_know_the_disk_method_is_an_older_daemon_not_an_unreachable_one() {
+        // Given — a peer whose build predates the roster's disk probe
+        let room = Arc::new(
+            TheRoom::default()
+                .answering(PEER, Err(Status::not_found("Unknown method: GetHostDisk"))),
+        );
+        let daemons = a_daemon_disk(Some(Arc::clone(&room)));
+
+        // When
+        let answered = daemons.disk_of(PEER).await;
+
+        // Then — the explicit older-daemon state, never an unreachable host
+        assert_eq!(answered, Err(DiskProbeFailure::OlderDaemon));
+    }
+
+    #[tokio::test]
+    async fn any_other_peer_refusal_is_the_hosts_unreachable_reason() {
+        // Given — the peer is gone from the room
+        let room = Arc::new(TheRoom::default().answering(
+            PEER,
+            Err(Status::unavailable(
+                "the peer's RPC participant did not answer",
+            )),
+        ));
+        let daemons = a_daemon_disk(Some(Arc::clone(&room)));
+
+        // When
+        let answered = daemons.disk_of(PEER).await;
+
+        // Then — the status's own words, as the unreachable reason
+        assert_eq!(
+            answered,
+            Err(DiskProbeFailure::Unreachable(
+                "UNAVAILABLE: the peer's RPC participant did not answer".to_string()
+            ))
+        );
     }
 }
