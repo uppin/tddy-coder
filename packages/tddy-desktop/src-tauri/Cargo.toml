@@ -81,4 +81,7 @@ tempfile = "3"
 # Parses the target JSON a page actually sends, so the wire contract in `ipc.rs` is checked against
 # the spelling rather than assumed. Already in the tree via tauri; no crate enters.
 serde_json = "1"
+# `quit_flow_terminations.rs` records its sessions as started ones are (`#hard-stop` 5/5).
+tddy-testing-commons = { path = "../../tddy-testing-commons" }
+tddy-core = { path = "../../tddy-core" }
 tokio = { version = "1", features = ["signal", "net", "io-util", "rt", "rt-multi-thread", "macros", "time"] }

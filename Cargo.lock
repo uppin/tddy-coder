@@ -13504,6 +13504,7 @@ dependencies = [
  "tddy-session-lifecycle",
  "tddy-spawn",
  "tddy-tauri-rpc",
+ "tddy-testing-commons",
  "tempfile",
  "tokio",
 ]

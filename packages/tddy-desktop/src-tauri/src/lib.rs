@@ -19,6 +19,7 @@ mod invocation;
 mod ipc;
 pub mod native_notifications;
 mod oauth_callback;
+pub mod quit_flow;
 
 use crate::daemon_host::start_daemon;
 use crate::daemon_host::stop_daemon;

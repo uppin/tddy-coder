@@ -53,6 +53,16 @@ The app exits by itself as soon as every task has ended. With no agent running, 
 - `tddy-tauri-web` `thisAppsShutdown()`: subscribe to progress, and `forceQuit()`.
 - `ShutdownDialog`: rendered while progress events arrive. The list collapses by default and expands on click. It has a Force quit button and is not dismissable.
 - The SIGTERM path (`exit_on_sigterm`) goes through the same flow.
+- Surface, as published:
+  - `tddy_desktop::quit_flow`:
+    - `QuitFlow` (`on(QuitRequest) -> QuitAction`, `state()`);
+    - `QuitState::{Idle, Stopping, Exiting}`, `QuitRequest::{ExitRequested, ForceQuit, TerminationsEnded}`, `QuitAction::{HoldAndBegin, CancelRemaining, Exit, LetThrough}`;
+    - `ShutdownProgress { total, remaining: Vec<ShutdownTaskRow { session_id, label, task_id, step, elapsed_ms }> }`;
+    - `QuitEnding::{AllEnded, Forced}`;
+    - `async drive_quit(host, force: &Notify, on_progress) -> QuitEnding`;
+    - `SHUTDOWN_PROGRESS_EVENT`, `FORCE_QUIT_COMMAND`.
+  - `tddy-tauri-web`: `ShutdownBridge { listen, forceQuit }`, `ShutdownProgress`, `ShutdownTaskRow`, `decodeShutdownProgress`, `thisAppsShutdown()`, and the two names.
+  - `tddy-web`: `src/app/shutdown/ShutdownDialog.tsx` (`ShutdownDialog({ bridge })`, `SHUTDOWN_DIALOG_TEST_IDS`), and the page object `cypress/support/pages/shutdownDialogPage.ts`.
 
 ## Boundaries
 
@@ -125,6 +135,53 @@ Per the Responsibility section.
 - [ ] Bridge + dialog.
 - [ ] SIGTERM path.
 
+## Green steps
+
+For the implementer, in order, on a green n3 (#1194).
+
+1. **`QuitFlow::on`**:
+
+   | State | Request | Action | Next state |
+   |---|---|---|---|
+   | `Idle` | `ExitRequested` | `HoldAndBegin` | `Stopping` |
+   | `Stopping` | `ExitRequested` or `ForceQuit` | `CancelRemaining` | stays |
+   | `Stopping` | `TerminationsEnded` | `Exit` | `Exiting` |
+   | `Exiting` | anything | `LetThrough` | stays |
+   | `Idle` | `ForceQuit` or `TerminationsEnded` | `LetThrough` | stays |
+
+2. **n3's `shut_down_children`**: split its tail, everything after `wait_all`, into `pub async fn shut_down_the_rest(&self)`. `shut_down_children` becomes `begin` + `wait_all` + `shut_down_the_rest`.
+3. **`drive_quit`**:
+   - `let t = host.begin_shutdown_terminations().await`, then report `progress_of(&t)` once.
+   - Then loop on `tokio::select!` over:
+     - any task's `status_watch().changed()`: report again;
+     - `force.notified()`: `host.task_registry().cancel_task(id)` for each remaining task, then wait for them, as each ends within milliseconds of its cancel;
+     - every task terminal: `AllEnded`.
+   - Then `host.shut_down_the_rest().await`.
+   - A row's `step` is the task log's last line, its `label` the session's `resolve_session_label`, and `elapsed_ms` runs from its `created_at`.
+   - Turns green `quit_flow_terminations.rs`.
+4. **The Tauri glue** (`lib.rs` and `daemon_host.rs`):
+   - Handle `RunEvent::ExitRequested { code: None, api }` through `QuitFlow` (`HoldAndBegin` means `api.prevent_exit()`, then `tauri::async_runtime::spawn(drive_quit(..))`, emitting each report with `app.emit(SHUTDOWN_PROGRESS_EVENT, progress)`). When it ends, feed `TerminationsEnded` and call `app.exit(0)`.
+   - Let a `code: Some(_)` request through.
+   - Register `#[tauri::command] tddy_force_quit`, which notifies the shared `Notify`.
+   - `stop_daemon` no longer blocks on the shutdown. On `RunEvent::Exit` it only aborts the runtime tasks.
+   - Keep n3's `quit_deadline` as an outer timeout around `drive_quit`.
+   - `exit_on_sigterm` calls the same entry as `ExitRequested`.
+5. **`decodeShutdownProgress`**: validate `total` (number) and each row's five fields, map snake_case to camelCase, and throw on anything else. **`thisAppsShutdown`**: `getCurrentWebview().listen(SHUTDOWN_PROGRESS_EVENT, e => onProgress(decodeShutdownProgress(e.payload)))` and `invoke(FORCE_QUIT_COMMAND)`, as `nativeFileDrop.ts` does.
+6. **`ShutdownDialog`**:
+   - Subscribe with `bridge.listen` in an effect, keeping the latest report.
+   - Render while `remaining.length > 0`: a modal that cannot be dismissed, with a `role="progressbar"` element (`aria-valuenow` = stopped, `aria-valuemax` = total), the summary "N of M agents stopped", a collapsed list toggled by a button with one row per task (label · step), and Force quit (`bridge.forceQuit()`).
+   - Use the shared UI dialog primitives the app already uses (`tddy-ui`).
+7. **Wiring**:
+   - `AppPorts.shutdown?: ShutdownBridge | null`;
+   - `appHandler` builds `thisAppsShutdown()` under `webview-ipc`, as it builds `nativeFileDrop`;
+   - the app shell mounts `<ShutdownDialog bridge={ports?.shutdown ?? null} />` once, outside the auth gate, since a quit can come at any screen.
+8. **Gates**:
+   - `./dev cargo clippy -p tddy-desktop -p tddy-session-lifecycle --all-targets -- -D warnings`;
+   - `cargo fmt`;
+   - `bun test` and `bun run typecheck` in `packages/tddy-tauri-web`;
+   - the single Cypress spec, unsandboxed;
+   - a manual quit of a built app with one frozen stand-in agent, recorded in Validation Results.
+
 ## Testing Plan
 
 - **Rust** (`tddy-desktop/src-tauri/src/quit_flow.rs` tests): `QuitFlow` over a fake `ShutdownPort` (begin / remaining / cancel_all) and a paused clock.
@@ -138,17 +195,19 @@ Per the Responsibility section.
 |---|---|
 | `a_quit_with_running_agents_waits_for_their_termination_tasks_then_exits` | `packages/tddy-desktop/src-tauri/tests/quit_flow_terminations.rs` |
 | `force_quit_kills_every_remaining_agent_at_once_and_exits` | same |
-| `a_second_quit_request_forces_the_quit` | same |
 | `a_quit_with_no_running_agent_exits_at_once` | same |
-| `the shutdown dialog shows progress, the remaining count and an expandable task list` | `packages/tddy-web/cypress/component/ShutdownDialog.cy.tsx` |
-| `Force quit asks the app to force the quit` | same |
+| `shows progress, the remaining count and an expandable task list` | `packages/tddy-web/cypress/component/ShutdownDialog.cy.tsx` |
+| `asks the app to force the quit` | same |
+| `shows nothing for a quit with nothing to wait for` | same |
+
+`a_second_quit_request_forces_the_quit` is a `QuitFlow` unit test: the second request is a decision of the state machine, not of the daemon.
 
 Unit tests:
 
 | Test | File |
 |---|---|
-| `QuitFlow` transitions | `packages/tddy-desktop/src-tauri/src/quit_flow.rs` |
-| the progress event decodes into the dialog's rows | `packages/tddy-tauri-web/src/shutdownProgress.test.ts` |
+| `QuitFlow` transitions: hold and begin, exit once all ended, Force quit cancels, a second request forces, the flow's own exit is let through | `packages/tddy-desktop/src-tauri/src/quit_flow.rs` |
+| the host's report decodes into the dialog's rows; a non-report is refused | `packages/tddy-tauri-web/src/shutdownProgress.test.ts` |
 
 ## Technical Debt & Production Readiness
 
@@ -165,6 +224,12 @@ Planner choices, approved by the operator with the pass-1 drafts on 2026-12-09:
 - **No dialog when there is nothing to wait for**, so an ordinary quit stays instant.
 - **n3's `quit_deadline` stays as the outer bound.** A page that never loads must not leave the app quitting forever. The tasks themselves end within `grace + budget`.
 
+Pass-2 planner choices. The operator asked for n4 and n5 to be finished without stopping (2026-12-09), so these were not put to them:
+
+- **`drive_quit` runs against the host directly, with a `Notify` for Force quit and a callback for progress.** Its acceptance tests need no Tauri runtime. The Tauri glue is a thin adapter, covered by the manual check.
+- **n3's `shut_down_children` is split, with its tail as `shut_down_the_rest`**, so that the quit does not begin the terminations twice.
+- **The dialog is mounted outside the auth gate**, since a quit can happen on the login screen too.
+
 ## Refactoring Needed
 
 ### From /validate-changes
@@ -174,16 +239,29 @@ Planner choices, approved by the operator with the pass-1 drafts on 2026-12-09:
 
 ## Validation Results
 
+**Red state, 2026-12-09.** These runs are scoped and on macOS.
+
+| Target | New, failing | Passing at red |
+|---|---|---|
+| `tddy-desktop --lib quit_flow` | 5 (`todo!()`) | — |
+| `tddy-desktop --test quit_flow_terminations` | 3 (`todo!()`) | — |
+| `tddy-tauri-web bun test shutdownProgress.test.ts` | 1 (the decode) | 1: "refuses a non-report" passes only because the stub throws. It pins the contract that green must keep |
+| `ShutdownDialog.cy.tsx` (unsandboxed) | 3 (the dialog never subscribes to its bridge) | — |
+
+Scoped clippy (`-p tddy-desktop --all-targets -- -D warnings`) is clean, except for master's existing unused import in `session_deletion.rs:10`, which the run allowed. `cargo fmt --check` and `tddy-tauri-web`'s `tsc --noEmit` are clean.
+
+**6e review.** The operator asked on 2026-12-09 for n4 and n5 to be finished without stopping. These tests were therefore accepted by the planner, not reviewed by the operator, and the final report lists them.
+
 ## TODO
 
 - [x] Record initial discovery (`2026-12-09-hard-stop-quit-dialog-initial-discovery.md`)
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` for items this change touches (Step 2b)
 - [x] Create/update PRD documentation
 - [x] Create changeset (this document)
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
-- [ ] USER REVIEW — acceptance tests
-- [ ] TDD Red — write failing unit/integration tests
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
+- [x] USER REVIEW — acceptance tests (pre-approved: the operator asked for n4–n5 to be finished without stopping, 2026-12-09)
+- [x] TDD Red — write failing unit/integration tests
 - [ ] TDD Green — implement with quality code
 - [ ] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete
