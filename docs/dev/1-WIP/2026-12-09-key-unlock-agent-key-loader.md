@@ -101,6 +101,10 @@ Owned surface (crate `tddy-ssh-key` unless noted):
   duration-parser dependency. `KeyLifetime::from_config_seconds` applies the default.
 - `tddy-host-service`: `impl OperatorPassphrase for AskpassEndpoint`, which issues the prompt with
   `request.wait.ttl()`
+- `tddy-host-service`: `HostPromptRegistry::issue_with(PromptIssue { issued_for, kind, subject, ttl, context, now_unix_ms })`.
+  It is published here so that n2, greened in the same wave, adds the context to this signature
+  instead of colliding with this node's lifetime change. This node ignores `context`; n2 stores it.
+  The two `tddy-screen-sharing` test doubles delegate it to their own `issue`.
 - `tddy-askpass`: the binary's stdin contract
 
 ## Boundaries

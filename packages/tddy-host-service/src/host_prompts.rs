@@ -82,6 +82,22 @@ pub enum AnswerRejection {
     AlreadyAnswered,
 }
 
+/// One prompt to issue: who is asked, what about, for how long and for which operation
+/// (`#key-unlock` 1/7).
+#[derive(Debug, Clone, Copy)]
+pub struct PromptIssue<'a> {
+    pub issued_for: &'a str,
+    pub kind: PromptKind,
+    /// Human-readable subject. **Never a secret.**
+    pub subject: &'a str,
+    /// How long the prompt stays answerable: the key loader's `PromptWait::ttl()`.
+    pub ttl: Duration,
+    /// The session and operation the prompt is about. Not stored by `#key-unlock` 1/7; node 2
+    /// carries it on the prompt.
+    pub context: Option<&'a tddy_ssh_key::PromptContext>,
+    pub now_unix_ms: i64,
+}
+
 /// Issues prompts and accepts exactly one answer for each.
 ///
 /// A trait so the RPC layer can be handed a deterministic double, and so time can be injected —
@@ -95,6 +111,9 @@ pub trait HostPromptRegistry: Send + Sync {
         subject: &str,
         now_unix_ms: i64,
     ) -> PendingPrompt;
+
+    /// [`Self::issue`], answerable for `issue.ttl` rather than [`PROMPT_TTL`].
+    fn issue_with(&self, issue: PromptIssue<'_>) -> PendingPrompt;
 
     /// Every prompt of `issued_for`'s that is still answerable at `now_unix_ms`.
     ///
@@ -211,6 +230,12 @@ impl Default for InMemoryHostPromptRegistry {
 }
 
 impl HostPromptRegistry for InMemoryHostPromptRegistry {
+    fn issue_with(&self, issue: PromptIssue<'_>) -> PendingPrompt {
+        // TODO(agent-key-loader): implement — `issue` with the prompt's own lifetime.
+        let _ = issue;
+        todo!("agent-key-loader: InMemoryHostPromptRegistry::issue_with")
+    }
+
     fn issue(
         &self,
         issued_for: &str,

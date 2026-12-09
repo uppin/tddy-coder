@@ -18,7 +18,8 @@ use tddy_daemon_kernel::config::{LiveKitConfig, ScreenSharingConfig};
 use tddy_host_service::host_desktop_targets::FileHostDesktopTargetStore;
 use tddy_host_service::host_keypair::{FileHostKeypair, PublishedKey};
 use tddy_host_service::host_prompts::{
-    AnswerHandoff, AnswerRejection, InMemoryHostPromptRegistry, PendingPrompt, PromptKind,
+    AnswerHandoff, AnswerRejection, InMemoryHostPromptRegistry, PendingPrompt, PromptIssue,
+    PromptKind,
 };
 use tddy_rpc::Code;
 
@@ -206,6 +207,16 @@ impl AnOperatorAtTheKeyboard {
 }
 
 impl HostPromptRegistry for AnOperatorAtTheKeyboard {
+    fn issue_with(&self, issue: PromptIssue<'_>) -> PendingPrompt {
+        // The double answers whatever it is asked; how long a prompt lives is not under test here.
+        self.issue(
+            issue.issued_for,
+            issue.kind,
+            issue.subject,
+            issue.now_unix_ms,
+        )
+    }
+
     fn issue(
         &self,
         issued_for: &str,
