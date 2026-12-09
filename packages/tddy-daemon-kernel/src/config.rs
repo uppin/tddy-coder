@@ -214,6 +214,10 @@ pub struct DaemonConfig {
     /// [`ProjectHomeConfig::default`].
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub project_home: Option<ProjectHomeConfig>,
+    /// `ssh_keys:` — how a key tddy loads into an ssh-agent is kept there (`#key-unlock` 1/7, see
+    /// [`SshKeysConfig`]). Absent = every setting unset.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ssh_keys: Option<SshKeysConfig>,
 
     /// Browser DEBUG mask exposed to tddy-web via `GET /api/config` (`debug` field). A `debug`-package
     /// namespace mask (e.g. `tddy:term:*`, or `tddy:term:write,tddy:term:resize`) that enables scoped
@@ -283,6 +287,7 @@ impl Default for DaemonConfig {
             local: LocalConfig::default(),
             index_daemon: None,
             project_home: None,
+            ssh_keys: None,
             debug: None,
             app_debug_tools: None,
             max_attachment_bytes: default_max_attachment_bytes(),
@@ -352,6 +357,7 @@ mod removed_agent_keys;
 mod sandbox_paths;
 mod screen_sharing;
 mod sections;
+mod ssh_keys;
 mod timings;
 #[cfg(test)]
 use agent_cli::find_real_harness_in;
@@ -370,6 +376,7 @@ use crate::config::sections::GitConfig;
 use crate::config::sections::KeyringConfig;
 use crate::config::sections::LocalConfig;
 use crate::config::sections::SandboxCgroupConfig;
+pub use crate::config::ssh_keys::SshKeysConfig;
 use crate::config::timings::AgentWarmupConfig;
 use crate::config::timings::SessionRoomConfig;
 

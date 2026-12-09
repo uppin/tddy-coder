@@ -1186,14 +1186,19 @@ fn the_installed_supervisor_config_names_no_coding_agent() {
     pretty_assertions::assert_eq!(mentions, Vec::<String>::new());
 }
 
+/// The file `program` on this host's `PATH` resolves to — a symlink is judged by its target.
+fn the_resolved_tool(program: &str) -> PathBuf {
+    std::env::split_paths(&std::env::var_os("PATH").expect("a PATH"))
+        .map(|dir| dir.join(program))
+        .find(|candidate| candidate.is_file())
+        .unwrap_or_else(|| panic!("{program} on PATH"))
+        .canonicalize()
+        .expect("resolve the program")
+}
+
 /// The file `git` on this host's `PATH` resolves to — a symlink is judged by its target.
 fn the_resolved_git() -> PathBuf {
-    std::env::split_paths(&std::env::var_os("PATH").expect("a PATH"))
-        .map(|dir| dir.join("git"))
-        .find(|candidate| candidate.is_file())
-        .expect("git on PATH")
-        .canonicalize()
-        .expect("resolve git")
+    the_resolved_tool("git")
 }
 
 #[test]
@@ -1201,19 +1206,27 @@ fn a_fresh_install_renders_exec_roots_naming_the_bin_dir_and_the_resolved_git() 
     // Given
     let tree = an_install_tree();
     let git = the_resolved_git();
+    let ssh_add = the_resolved_tool("ssh-add");
+    let ssh_keygen = the_resolved_tool("ssh-keygen");
 
     // When a fresh host is installed
     tree.install();
 
-    // Then the supervisor may run what install put in the bin dir and the one git file — never the
-    // whole directory git lives in — and /nix/store is a trusted prefix only when git lives there
+    // Then the supervisor may run what install put in the bin dir, the one git file, and the two
+    // openssh files the key loader runs as the session's OS user — never the whole directory any
+    // of them lives in — and /nix/store is a trusted prefix only when one of them lives there
     let policy = supervisor_config_the_supervisor_loads(&tree.installed_config("supervisor.yaml"))
         .spawn_policy;
     let mut expected = vec![
         tddy_supervisor::ExecRoot::at(tree.bin_dir.clone()),
         tddy_supervisor::ExecRoot::at(git.clone()),
+        tddy_supervisor::ExecRoot::at(ssh_add),
+        tddy_supervisor::ExecRoot::at(ssh_keygen),
     ];
-    if git.starts_with("/nix/store") {
+    let any_in_nix_store = expected
+        .iter()
+        .any(|root| root.path.starts_with("/nix/store"));
+    if any_in_nix_store {
         expected.push(tddy_supervisor::ExecRoot::trusted_prefix("/nix/store"));
     }
     let mut rendered = policy.exec_roots.clone();

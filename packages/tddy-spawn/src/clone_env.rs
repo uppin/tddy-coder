@@ -42,6 +42,24 @@ impl CloneSshEnv {
         }
     }
 
+    /// A clone whose key was already settled (`tddy_ssh_key::settle_key_for_ssh_host`): ssh runs
+    /// with `BatchMode=yes` and finds the key in the agent, and no askpass helper, URL or token is
+    /// in its environment (`#key-unlock` 1/7).
+    #[must_use]
+    pub fn in_batch_mode() -> Self {
+        Self {
+            // A batch-mode clone asks nobody, so no helper is named: these three stay empty and
+            // are never read, because `prompting` is off in `into_env`.
+            askpass_program: PathBuf::new(),
+            askpass_url: String::new(),
+            askpass_token: String::new(),
+            agent_socket: None,
+            ssh_args: Vec::new(),
+            connect_timeout: DEFAULT_CONNECT_TIMEOUT,
+            prompting: false,
+        }
+    }
+
     /// The user's ssh-agent socket. Left unset otherwise: an empty `SSH_AUTH_SOCK` is a different
     /// failure from no agent.
     #[must_use]

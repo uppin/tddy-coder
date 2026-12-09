@@ -1,7 +1,7 @@
 # A target session's git key works without the operator's computer
 
-**Status:** node 1 of the `#target-key` stack shipped (PR #1102); node 2 (#1103) and node 3 (#1104)
-in flight. Feature docs for the whole feature live here.
+**Status:** Shipped — the `#target-key` stack (PRs #1102, #1103, #1104) and the loader's lifetime
+(`#key-unlock` 1/7, PR #1187). Feature docs for the whole feature live here.
 
 ## Summary
 
@@ -60,9 +60,17 @@ and the fixes:
 - remove the key's passphrase;
 - start the session with "Forward my SSH agent".
 
-A key that has a passphrase and is not loaded into an existing target agent fails naming
-`ssh-add <key>` on the target as the fix. Node 3 replaces this failure with a passphrase prompt for
-starts from the New-session form. **There is no silent fallback to forwarding.**
+A key that has a passphrase and is not loaded into an existing target agent is asked for when
+somebody can answer: a start or resume from the form raises the passphrase prompt, and the answer
+loads the key into the target's agent with `ssh-add -t <lifetime>` — the passphrase travelling only
+on that load's stdin, never in any process tree. Up to three tries; after a rejection the next
+prompt says the previous passphrase did not unlock the key. A start an agent tool made — nobody at a
+form — fails fast, naming the key and `ssh-add <key>` on the target as the fix. **There is no silent
+fallback to forwarding.**
+
+The lifetime is the daemon's `ssh_keys.agent_lifetime_seconds` (eight hours unset): every load,
+target or daemon host, runs `ssh-add -t`, so a loaded key stops being offered when its lifetime
+ends and the next session asks again.
 
 An unreachable target is `UNAVAILABLE` with the transport's own reason — never a key problem.
 
@@ -109,21 +117,32 @@ Node 1 (shipped, PR #1102):
 - [x] With forwarding on, the tmux command refreshes the per-session link to the forwarded socket on
       each attach
 
-Planned:
+Node 2 (shipped, PR #1103):
 
-- [ ] The New-session form offers "Forward my SSH agent" for a derived host, off by default, and
-      warns when it is on (node 2, PR #1103)
-- [ ] A form start with a locked key on a target that has an agent asks for the passphrase and loads
-      the key into that agent (node 3, PR #1104)
-- [ ] A wrong passphrase is asked for again, up to three tries (node 3, PR #1104)
-- [ ] A resume from the sessions pane asks the same way (node 3, PR #1104)
-- [ ] An agent-tool start is never asked, and fails with the node 1 refusal (node 3, PR #1104)
-- [ ] A refused start reads as the daemon's reason, without the RPC code (node 2, PR #1103)
+- [x] The New-session form offers "Forward my SSH agent" for a derived host, off by default, and
+      warns when it is on
+- [x] A refused start reads as the daemon's reason, without the RPC code
+
+Node 3 (shipped, PR #1104):
+
+- [x] A form start with a locked key on a target that has an agent asks for the passphrase and loads
+      the key into that agent
+- [x] A wrong passphrase is asked for again, up to three tries
+- [x] A resume from the sessions pane asks the same way
+- [x] An agent-tool start is never asked, and fails with the node 1 refusal
+
+The loader (`#key-unlock` 1/7, PR #1187):
+
+- [x] A target load runs `ssh-add -t <lifetime>` — the configured `ssh_keys.agent_lifetime_seconds`,
+      eight hours unset — with the passphrase on the load's stdin only
+- [x] The settle is check-ask-load-recheck over the loader in `tddy-ssh-key`, shared with the
+      daemon-host clone; an unanswered prompt is `Unanswered`, three wrong passphrases
+      `WrongPassphrases`, both naming the key and the fix
 
 ## References
 
-- [Cloning over SSH: asking for a key passphrase](clone-ssh-passphrase.md) — node 3 reuses its
-  passphrase dialog and prompt feed, for a key on the target
+- [Cloning over SSH: the key is loaded into the agent before the clone](clone-ssh-passphrase.md) —
+  the same loader, prompt dialog and prompt feed; the clone is the daemon-host caller
 - [New-session form](../../web/create-session-package.md) — node 2 adds the forwarding checkbox
 - [Hosts screen](../../web/hosts-screen.md) — derived hosts (SSH aliases, Coder workspaces) are the
   targets offered

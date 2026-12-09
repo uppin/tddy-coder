@@ -2,6 +2,7 @@ use crate::clone_backend::{clone_progress_event, CloneBackend};
 use crate::clone_planner::ClonePlanner;
 use crate::clone_stopper::CloneStopper;
 use crate::launch_ports::LaunchSessions;
+use std::collections::BTreeMap;
 use std::path::Path;
 use std::path::PathBuf;
 use tddy_daemon_kernel::user_paths::repos_base_for_user;
@@ -112,21 +113,30 @@ fn clone_as_a_start_step(
     dest: &Path,
 ) -> Result<(), String> {
     progress.begin_phase(StartStep::Clone);
-    // The plan (and the grant it holds) lives until this clone has ended.
-    let planned = planner.plan(git_url)?;
+    // The key is settled before anything of the clone runs (`#key-unlock` 1/7): a locked key is
+    // asked for here, its passphrase never reaching this clone's ssh, and a refusal stops the start
+    // with the status that fits. The URL is only known inside this closure, which runs on the
+    // blocking pool — the same place the backend blocks on the supervisor's client.
+    if let Err(status) = backend.runtime.block_on(planner.settle_the_key(git_url)) {
+        return Err(status.message);
+    }
     // Cancelling the start stops git through the handle the backend hands back once it runs.
+    let env = planned_env(planner, git_url)?;
     let stopper = CloneStopper::watching(cancel, &backend.runtime);
-    backend
-        .clone_repo(
-            git_url,
-            dest,
-            planned.env(),
-            |handle| stopper.started(handle),
-            |line| progress.clone_progress(clone_progress_event(line)),
-        )
-        .map_err(|e| planned.explain_failure(e))?;
+    backend.clone_repo(
+        git_url,
+        dest,
+        &env,
+        |handle| stopper.started(handle),
+        |line| progress.clone_progress(clone_progress_event(line)),
+    )?;
     progress.end_phase(StartStep::Clone);
     Ok(())
+}
+
+/// The environment the settled clone runs in: batch mode, through the OS user's agent.
+fn planned_env(planner: &ClonePlanner, git_url: &str) -> Result<BTreeMap<String, String>, String> {
+    planner.plan(git_url).map(|planned| planned.env().clone())
 }
 
 impl LaunchSessions {

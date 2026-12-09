@@ -1,0 +1,484 @@
+//! The daemon host, as a session's OS user, behind the remote-shell port (`#key-unlock` 1/7).
+//!
+//! The key loader (`tddy-ssh-key`) checks and loads a key through a `RemoteShell`, so one loader
+//! serves a target and the daemon host alike. On the daemon host the key and the agent are the
+//! session's OS user's: every command runs **as that user**, through the daemon's spawn backend —
+//! the forked spawn worker, or the supervisor's relayed spawn when one is brokering (the tool must
+//! then sit under the supervisor's `exec_roots`). Nothing runs as the daemon's own user.
+//!
+//! The two backends differ in what the transport can carry:
+//!
+//! - **Forked worker** — a local child of this process, its privilege dropped in `pre_exec`; all
+//!   three pipes and the exit code are its own.
+//! - **Supervisor relayed spawn** — the supervisor connects to a private socket of this process
+//!   and relays stdin and stdout over it, and *logs* the child's stderr instead of relaying it
+//!   (`tddy_supervisor::relay`); the exit code travels over `SessionStatus`, keyed by the pid the
+//!   spawn returned. A relayed command's stderr is therefore empty here, and its stdin must stay
+//!   open for the command's whole life: the relay ends the child when the caller's end of input
+//!   closes.
+//!
+//! TODO(agent-key-loader): a relayed load's failure report and its wrong-passphrase retry read
+//! `ssh-add`'s stderr tail, which the supervisor's relay does not carry — the relay protocol would
+//! have to relay stderr (or the load would have to accept a degraded report) before the daemon-host
+//! load is trusted on a supervised host.
+
+use std::collections::BTreeMap;
+use std::ffi::OsString;
+use std::io;
+use std::path::{Path, PathBuf};
+use std::process::Stdio;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::Duration;
+
+use async_trait::async_trait;
+use tddy_fs::Fs as _;
+use tddy_remote_shell::{
+    command_head, run_to_end, stream, ChildOutput, ExecObserver, ExecOutput, ExecRequest,
+    InteractiveCommand, InteractiveExit, RemoteShell, RemoteShellError, ShellAddress, StreamedExec,
+    StreamedExit,
+};
+use tddy_supervisor::request::{SessionState, SpawnRelayedRequest};
+use tddy_supervisor::SupervisorClient;
+use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
+
+use crate::supervisor_client::{connect_supervisor, SpawnBackendChoice};
+
+#[cfg(unix)]
+use tddy_daemon_kernel::privilege_drop::{resolve_target_account, PrivilegeChange};
+
+/// The shell of the daemon host, and the program the supervisor is asked to run.
+const SH: &str = "/bin/sh";
+
+/// How long the supervisor gets to connect to the relay socket once it accepted the spawn.
+const RELAY_ACCEPT_DEADLINE: Duration = Duration::from_secs(15);
+
+/// How often a relayed command's exit is asked of the supervisor while it is still running.
+const RELAY_EXIT_POLL: Duration = Duration::from_millis(100);
+
+/// The longest socket path both Linux (108) and macOS (104) accept, with room for the NUL.
+const MAX_SOCKET_PATH: usize = 100;
+
+/// Commands on the daemon host, run as `os_user` through `backend`.
+#[derive(Debug, Clone)]
+pub struct OsUserShell {
+    os_user: String,
+    backend: SpawnBackendChoice,
+    agent_socket: Option<PathBuf>,
+}
+
+impl OsUserShell {
+    /// A shell running as `os_user` through `backend`.
+    #[must_use]
+    pub fn new(os_user: impl Into<String>, backend: SpawnBackendChoice) -> Self {
+        Self {
+            os_user: os_user.into(),
+            backend,
+            agent_socket: None,
+        }
+    }
+
+    /// Every command sees `SSH_AUTH_SOCK=<socket>`: the user's agent, as the daemon resolved it
+    /// (`clone_ssh_env::agent_socket_for`).
+    #[must_use]
+    pub fn with_agent_socket(mut self, socket: impl Into<PathBuf>) -> Self {
+        self.agent_socket = Some(socket.into());
+        self
+    }
+
+    /// The address the refusals and prompts name.
+    fn of(&self) -> ShellAddress {
+        ShellAddress::new("os-user", self.os_user.clone())
+    }
+
+    /// A `/bin/sh -c <command>` child of this process, as `os_user`, the agent socket in its
+    /// environment when one was given. The privilege drop is resolved in the parent and installed
+    /// as `pre_exec` steps, the way the spawn worker starts every session child.
+    #[cfg(unix)]
+    fn forked_command(&self, command: &str) -> Result<tokio::process::Command, RemoteShellError> {
+        use tddy_daemon_kernel::privilege_drop::{plan_privilege_change, resolve_target_account};
+
+        let refused = |what: String| {
+            RemoteShellError::Spawn(format!(
+                "{} cannot run commands as {}: {what}",
+                self.of(),
+                self.os_user
+            ))
+        };
+        let target = resolve_target_account(&self.os_user).map_err(refused)?;
+        let change =
+            plan_privilege_change(target.clone()).map_err(|error| refused(error.to_string()))?;
+        let mut cmd = tokio::process::Command::new(SH);
+        cmd.arg("-c")
+            .arg(command)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .kill_on_drop(true)
+            .env("HOME", &target.home);
+        if let Some(socket) = &self.agent_socket {
+            cmd.env("SSH_AUTH_SOCK", socket);
+        }
+        if let PrivilegeChange::Drop(account) = change {
+            let (groups, gid, uid) = (account.groups, account.gid, account.uid);
+            // SAFETY: runs between fork and exec, so only async-signal-safe calls: the three
+            // privilege syscalls over values resolved before the fork.
+            unsafe {
+                cmd.pre_exec(move || {
+                    // SAFETY: `groups` is a live buffer of `len` group ids, which `setgroups`
+                    // only reads.
+                    if libc::setgroups(groups.len() as libc::size_t, groups.as_ptr()) != 0 {
+                        return Err(io::Error::last_os_error());
+                    }
+                    // SAFETY: plain syscalls over values resolved before the fork.
+                    if libc::setgid(gid) != 0 {
+                        return Err(io::Error::last_os_error());
+                    }
+                    // SAFETY: plain syscalls over values resolved before the fork.
+                    if libc::setuid(uid) != 0 {
+                        return Err(io::Error::last_os_error());
+                    }
+                    Ok(())
+                });
+            }
+        }
+        Ok(cmd)
+    }
+
+    /// The environment a relayed spawn is given: the OS user's home, and the agent socket when one
+    /// was given. The supervisor forces `HOME`/`USER`/`LOGNAME` from the account itself.
+    #[cfg(unix)]
+    fn relayed_env(&self) -> Result<BTreeMap<String, String>, RemoteShellError> {
+        let mut env = BTreeMap::new();
+        if let Some(socket) = &self.agent_socket {
+            env.insert("SSH_AUTH_SOCK".to_string(), socket.display().to_string());
+        }
+        let home = resolve_target_account(&self.os_user)
+            .map_err(|error| {
+                RemoteShellError::Spawn(format!(
+                    "{} cannot run commands as {}: {error}",
+                    self.of(),
+                    self.os_user
+                ))
+            })?
+            .home;
+        env.insert("HOME".to_string(), home);
+        Ok(env)
+    }
+
+    /// Ask the supervisor to run `command` as `os_user`, and take the relay stream its stdio
+    /// travels on: this process binds a private socket, the supervisor connects to it, and the
+    /// child's stdout comes back over it while what is written goes to its stdin.
+    #[cfg(unix)]
+    async fn relayed_spawn(
+        &self,
+        socket_path: &Path,
+        command: &str,
+    ) -> Result<RelayedChild, RemoteShellError> {
+        let relay = bind_private_relay_socket().map_err(|error| {
+            RemoteShellError::Spawn(format!("binding the relay socket: {error}"))
+        })?;
+        let client = connect_supervisor(socket_path).await.map_err(|error| {
+            RemoteShellError::Spawn(format!(
+                "tddy-supervisor at {}: {error:#}",
+                socket_path.display()
+            ))
+        })?;
+        let request = SpawnRelayedRequest {
+            os_user: self.os_user.clone(),
+            tool_path: SH.into(),
+            args: vec!["-c".to_string(), command.to_string()],
+            env: self.relayed_env()?,
+            working_dir: None,
+            relay_socket: relay.path.clone(),
+            scope: None,
+        };
+        let spawned = client.spawn_relayed(request).await.map_err(|error| {
+            RemoteShellError::Spawn(format!(
+                "tddy-supervisor refused to run {SH} as {}: {error}",
+                self.os_user
+            ))
+        })?;
+        let (stream, _) = tokio::time::timeout(RELAY_ACCEPT_DEADLINE, relay.listener.accept())
+            .await
+            .map_err(|_| {
+                RemoteShellError::Spawn(
+                    "the supervisor accepted the relayed spawn but never connected to the relay \
+                     socket"
+                        .to_string(),
+                )
+            })?
+            .map_err(|error| {
+                RemoteShellError::Spawn(format!("accepting the supervisor's relay: {error}"))
+            })?;
+        Ok(RelayedChild {
+            client,
+            pid: spawned.pid,
+            stream,
+        })
+    }
+
+    /// One forked command to its end, within the request's deadline.
+    #[cfg(unix)]
+    async fn exec_forked(&self, request: ExecRequest) -> Result<ExecOutput, RemoteShellError> {
+        let output: ChildOutput = run_to_end(
+            self.forked_command(&request.command)?,
+            Path::new(SH),
+            request.stdin,
+            request.deadline,
+            self.of(),
+            &request.command,
+            &NoLines,
+        )
+        .await?;
+        Ok(ExecOutput {
+            status: output.code,
+            stdout: output.stdout,
+            stderr: output.stderr,
+        })
+    }
+
+    /// One relayed command to its end: its stdin written (the write half is left open — the relay
+    /// ends the child when the caller's end of input closes), its stdout read to the end, and its
+    /// exit asked of the supervisor.
+    #[cfg(unix)]
+    async fn exec_relayed(
+        &self,
+        socket_path: &Path,
+        request: ExecRequest,
+    ) -> Result<ExecOutput, RemoteShellError> {
+        let RelayedChild {
+            client,
+            pid,
+            stream,
+        } = self.relayed_spawn(socket_path, &request.command).await?;
+        let work = async {
+            let (mut reader, mut writer) = stream.into_split();
+            if let Some(bytes) = &request.stdin {
+                let _ = writer.write_all(bytes).await;
+            }
+            let mut stdout = Vec::new();
+            let _ = reader.read_to_end(&mut stdout).await;
+            // The child's stdout ending is its exit; the supervisor holds the code.
+            let status = relayed_exit(&client, pid).await?;
+            Ok::<ExecOutput, RemoteShellError>(ExecOutput {
+                status,
+                stdout,
+                stderr: Vec::new(),
+            })
+        };
+        match tokio::time::timeout(request.deadline, work).await {
+            Ok(output) => output,
+            Err(_) => {
+                let _ = client.stop_session(pid).await;
+                Err(RemoteShellError::TimedOut {
+                    address: self.of(),
+                    after: request.deadline,
+                    command: command_head(&request.command),
+                })
+            }
+        }
+    }
+
+    /// A relayed streamed command: its stdin and stdout are the relay stream's two halves, its
+    /// stderr is empty (the supervisor logs it), and its exit is the supervisor's report.
+    #[cfg(unix)]
+    async fn streamed_relayed(
+        &self,
+        socket_path: &Path,
+        command: &str,
+    ) -> Result<StreamedExec, RemoteShellError> {
+        let RelayedChild {
+            client,
+            pid,
+            stream: relay,
+        } = self.relayed_spawn(socket_path, command).await?;
+        let (reader, writer) = relay.into_split();
+        Ok(StreamedExec {
+            stdin: Box::new(writer),
+            stdout: Box::new(reader),
+            stderr: Box::new(tokio::io::empty()),
+            exit: StreamedExit::new(async move { relayed_exit(&client, pid).await }),
+        })
+    }
+}
+
+/// The exit of a supervisor-relayed child, asked of the supervisor until it reports one.
+#[cfg(unix)]
+async fn relayed_exit(client: &SupervisorClient, pid: u32) -> Result<i32, RemoteShellError> {
+    loop {
+        match client.session_status(pid).await {
+            Ok(status) => match status.state {
+                SessionState::Exited => return Ok(status.exit_code.unwrap_or(-1)),
+                SessionState::Running => tokio::time::sleep(RELAY_EXIT_POLL).await,
+            },
+            Err(error) => {
+                return Err(RemoteShellError::Spawn(format!(
+                    "tddy-supervisor would not report the relayed command {pid}: {error}"
+                )));
+            }
+        }
+    }
+}
+
+/// A supervisor-relayed child: the relay stream and the standing to ask about (and stop) it.
+#[cfg(unix)]
+struct RelayedChild {
+    client: SupervisorClient,
+    pid: u32,
+    stream: tokio::net::UnixStream,
+}
+
+/// A listening socket only this process may hand the supervisor, removed with itself.
+#[cfg(unix)]
+struct RelaySocket {
+    listener: tokio::net::UnixListener,
+    path: PathBuf,
+}
+
+#[cfg(unix)]
+impl Drop for RelaySocket {
+    fn drop(&mut self) {
+        // `DiskFs`: the socket is bound on the real disk by `tokio` below, so its removal lands
+        // on the same filesystem it was bound on — never a memory one.
+        let _ = tddy_fs::DiskFs.remove_file(&self.path);
+    }
+}
+
+/// Bind a private relay socket for the supervisor to connect to: in a directory this process
+/// owns, owner-only, as `coding_agent_relay` binds the daemon's coding-agent relays. The daemon's
+/// own relay directory is what its wiring passes there; until the key loader is wired through it,
+/// one is made under the temp directory.
+///
+/// TODO(agent-key-loader): take the directory from the daemon's wiring (the
+/// `RelayEndpoint::socket_dir` the coding-agent relays are given) rather than a per-process temp
+/// one.
+#[cfg(unix)]
+fn bind_private_relay_socket() -> io::Result<RelaySocket> {
+    static SEQUENCE: AtomicU64 = AtomicU64::new(0);
+    let dir = std::env::temp_dir().join(format!("tddy-relay-{}", std::process::id()));
+    tddy_fs::DiskFs.create_dir_all_with_mode(&dir, 0o700)?;
+    let path = dir.join(format!(
+        "r{}-{}.sock",
+        std::process::id(),
+        SEQUENCE.fetch_add(1, Ordering::Relaxed)
+    ));
+    if path.as_os_str().len() > MAX_SOCKET_PATH {
+        return Err(io::Error::other(
+            "the relay socket path is longer than a unix socket path may be",
+        ));
+    }
+    Ok(RelaySocket {
+        listener: tokio::net::UnixListener::bind(&path)?,
+        path,
+    })
+}
+
+/// A transport that observes nothing: what a plain [`RemoteShell::exec`] observes with.
+struct NoLines;
+
+impl ExecObserver for NoLines {
+    fn stderr_line(&self, _line: &str) {}
+}
+
+#[async_trait]
+impl RemoteShell for OsUserShell {
+    /// `os-user:<name>`.
+    fn address(&self) -> ShellAddress {
+        self.of()
+    }
+
+    async fn exec(&self, request: ExecRequest) -> Result<ExecOutput, RemoteShellError> {
+        match &self.backend {
+            SpawnBackendChoice::ForkedWorker => self.exec_forked(request).await,
+            SpawnBackendChoice::Supervisor { socket_path } => {
+                self.exec_relayed(socket_path, request).await
+            }
+        }
+    }
+
+    async fn exec_streamed(&self, command: &str) -> Result<StreamedExec, RemoteShellError> {
+        match &self.backend {
+            SpawnBackendChoice::ForkedWorker => self.streamed_forked(command).await,
+            SpawnBackendChoice::Supervisor { socket_path } => {
+                self.streamed_relayed(socket_path, command).await
+            }
+        }
+    }
+
+    /// The local PTY command line that is `command`'s terminal as `os_user`: `sudo` runs
+    /// `/bin/sh -c <command>` as that user, and the agent socket rides the PTY's environment.
+    ///
+    /// TODO(agent-key-loader): a PTY runner cannot setuid through argv, so `sudo` is the argv-level
+    /// stand-in; the terminal work that first drives a host session's PTY through this decides the
+    /// real mechanism.
+    fn interactive(&self, command: &str) -> InteractiveCommand {
+        let mut env = Vec::new();
+        if let Some(socket) = &self.agent_socket {
+            env.push((
+                OsString::from("SSH_AUTH_SOCK"),
+                socket.as_os_str().to_os_string(),
+            ));
+        }
+        InteractiveCommand {
+            argv: vec![
+                OsString::from("sudo"),
+                OsString::from("-u"),
+                OsString::from(&self.os_user),
+                OsString::from("--"),
+                OsString::from(SH),
+                OsString::from("-c"),
+                OsString::from(command),
+            ],
+            env,
+            exit: InteractiveExit::ClientStatus,
+        }
+    }
+}
+
+#[cfg(unix)]
+impl OsUserShell {
+    /// A forked streamed command: the child's own three pipes.
+    #[cfg(unix)]
+    async fn streamed_forked(&self, command: &str) -> Result<StreamedExec, RemoteShellError> {
+        stream(self.forked_command(command)?, Path::new(SH))
+    }
+}
+
+#[cfg(not(unix))]
+impl OsUserShell {
+    #[cfg(not(unix))]
+    async fn exec_forked(&self, _request: ExecRequest) -> Result<ExecOutput, RemoteShellError> {
+        Err(RemoteShellError::Spawn(
+            "commands as another OS user are only supported on Unix".to_string(),
+        ))
+    }
+
+    #[cfg(not(unix))]
+    async fn exec_relayed(
+        &self,
+        _socket_path: &Path,
+        _request: ExecRequest,
+    ) -> Result<ExecOutput, RemoteShellError> {
+        Err(RemoteShellError::Spawn(
+            "commands as another OS user are only supported on Unix".to_string(),
+        ))
+    }
+
+    #[cfg(not(unix))]
+    async fn streamed_forked(&self, _command: &str) -> Result<StreamedExec, RemoteShellError> {
+        Err(RemoteShellError::Spawn(
+            "commands as another OS user are only supported on Unix".to_string(),
+        ))
+    }
+
+    #[cfg(not(unix))]
+    async fn streamed_relayed(
+        &self,
+        _socket_path: &Path,
+        _command: &str,
+    ) -> Result<StreamedExec, RemoteShellError> {
+        Err(RemoteShellError::Spawn(
+            "commands as another OS user are only supported on Unix".to_string(),
+        ))
+    }
+}

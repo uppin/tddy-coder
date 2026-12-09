@@ -31,7 +31,11 @@ tddy-task = { path = "../tddy-task" }
 # `write_usage_context`: a workflow session records where its agent keeps its files, so the daemon can
 # account its usage (`#usage-binding 2/5`).
 tddy-usage = { path = "../tddy-usage" }
-tokio = { version = "1", features = ["rt", "macros", "time"] }
+# `OsUserShell`: the daemon host, as a session's OS user, behind the remote-shell port — what the
+# key loader (`tddy-ssh-key`) checks and loads a key through (`#key-unlock` 1/7).
+tddy-remote-shell = { path = "../tddy-remote-shell" }
+async-trait = "0.1"
+tokio = { version = "1", features = ["rt", "macros", "time", "process", "io-util", "net", "sync"] }
 uuid = { version = "1", features = ["v4", "v7"] }
 
 [target.'cfg(unix)'.dependencies]
@@ -46,5 +50,7 @@ tddy-fs = { path = "../tddy-fs", features = ["testing"] }
 tddy-coder = { path = "../tddy-coder" }
 tddy-testing-commons = { path = "../tddy-testing-commons" }
 tddy-discovery = { path = "../tddy-discovery" }
+# `OsUserShell` is held to the remote-shell contract (`#key-unlock` 1/7).
+tddy-remote-shell = { path = "../tddy-remote-shell", features = ["test-support"] }
 tempfile = "3"
 serial_test = "3"

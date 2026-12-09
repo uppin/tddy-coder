@@ -1,0 +1,41 @@
+//! How long a key loaded into an ssh-agent stays there (`ssh-add -t`).
+
+use std::time::Duration;
+
+/// How long a key tddy loads stays in the agent before the agent forgets it.
+///
+/// Operator decision (2026-12-09): configurable, eight hours by default. The daemon's config reads
+/// it as plain seconds (`ssh_keys.agent_lifetime_seconds`), and what an unset value means is
+/// decided here.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct KeyLifetime(Duration);
+
+impl KeyLifetime {
+    /// Eight hours: a working day, after which the operator is asked again.
+    pub const DEFAULT: Duration = Duration::from_secs(8 * 60 * 60);
+
+    /// A lifetime of exactly `duration`.
+    #[must_use]
+    pub fn of(duration: Duration) -> Self {
+        Self(duration)
+    }
+
+    /// The lifetime the daemon's config names: `seconds` as given, or [`Self::DEFAULT`] when the
+    /// setting is absent.
+    #[must_use]
+    pub fn from_config_seconds(seconds: Option<u64>) -> Self {
+        Self(seconds.map_or(Self::DEFAULT, Duration::from_secs))
+    }
+
+    /// The whole seconds `ssh-add -t` is given.
+    #[must_use]
+    pub fn as_ssh_add_seconds(&self) -> u64 {
+        self.0.as_secs()
+    }
+}
+
+impl Default for KeyLifetime {
+    fn default() -> Self {
+        Self(Self::DEFAULT)
+    }
+}

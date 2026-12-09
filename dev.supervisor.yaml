@@ -64,6 +64,8 @@ shutdown_grace_secs: 5
 #   exec_roots:
 #     - REPO_ROOT/target/debug
 #     - /usr/bin/git        # the git this host resolves to (symlinks resolved); adjust to yours
+#     - /usr/bin/ssh-add    # the key loader loads a locked key with ssh-add -t (#key-unlock 1/7)
+#     - /usr/bin/ssh-keygen # and checks it with ssh-keygen; adjust both to your host's openssh
 #     # plus the resolved target of each harness link the daemon runs: resolve the links under
 #     # node_modules/.bin (readlink them) and list each target file here, not the link itself.
 #   allowed_mount_roots: [REPO_ROOT]

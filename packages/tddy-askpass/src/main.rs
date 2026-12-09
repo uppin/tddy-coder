@@ -1,49 +1,40 @@
-//! `tddy-askpass`: ssh runs this as `SSH_ASKPASS` with its question as the only argument.
+//! ssh's `SSH_ASKPASS` helper for a key the daemon loads.
 //!
-//! The answer goes to stdout for ssh and nowhere else; every diagnostic goes to stderr and none
-//! contains the answer.
+//! `ssh-add` runs it with its question as the only argument and reads the answer from stdout. The
+//! key loader has already written the passphrase to the helper's stdin — that is the only place it
+//! travels — so the helper prints the one line it reads, and relays ssh's question to stderr, where
+//! the loader reads why a load failed. It asks nobody and opens no connection.
+//!
+//! `#key-unlock` 1/7: this used to relay the question to the daemon over the loopback askpass
+//! route; the route is gone and the loader owns the passphrase.
 
-use std::io::Write;
+use std::io::{BufRead, Write};
 use std::process::ExitCode;
 
-use tddy_askpass::client;
-use tddy_askpass::prompt_text::{classify, AskpassPrompt};
-
-fn required(name: &str) -> Result<String, String> {
-    std::env::var(name).map_err(|_| format!("tddy-askpass: {name} is not set"))
-}
-
-fn run() -> Result<Vec<u8>, String> {
-    let prompt = std::env::args().nth(1).unwrap_or_default();
-    let url = required("TDDY_ASKPASS_URL")?;
-    let token = required("TDDY_ASKPASS_TOKEN")?;
-    if classify(&prompt) == AskpassPrompt::Other {
-        return Err("tddy-askpass: not a key passphrase request, refusing to relay it".into());
+fn run() -> Result<(), String> {
+    // ssh's question — never a secret — goes to stderr, where the loader reads what a failed load
+    // was asked about.
+    if let Some(question) = std::env::args().nth(1) {
+        eprintln!("{question}");
     }
-    let answer = client::ask(&url, &token, &prompt).map_err(|e| format!("tddy-askpass: {e}"))?;
-    if answer.previous_answer_rejected {
-        // Only the key's path: the earlier passphrase is not known here, and would not be printed.
-        // ssh passes this stderr through, so it ends up in the text of the clone's failure.
-        if let AskpassPrompt::KeyPassphrase { key } = classify(&prompt) {
-            eprintln!(
-                "tddy-askpass: the previous passphrase for key '{key}' was rejected (incorrect passphrase)"
-            );
-        }
+    let mut line = String::new();
+    std::io::stdin()
+        .lock()
+        .read_line(&mut line)
+        .map_err(|e| format!("tddy-askpass: reading the passphrase from stdin: {e}"))?;
+    if !line.ends_with('\n') {
+        line.push('\n');
     }
-    Ok(answer.passphrase)
+    // The one line for `ssh-add`, exactly as it was written.
+    let mut out = std::io::stdout().lock();
+    out.write_all(line.as_bytes())
+        .and_then(|()| out.flush())
+        .map_err(|e| format!("tddy-askpass: could not write the answer to stdout: {e}"))
 }
 
 fn main() -> ExitCode {
     match run() {
-        Ok(mut answer) => {
-            answer.push(b'\n');
-            let mut out = std::io::stdout().lock();
-            if out.write_all(&answer).and_then(|()| out.flush()).is_err() {
-                eprintln!("tddy-askpass: could not write the answer to stdout");
-                return ExitCode::FAILURE;
-            }
-            ExitCode::SUCCESS
-        }
+        Ok(()) => ExitCode::SUCCESS,
         Err(message) => {
             eprintln!("{message}");
             ExitCode::FAILURE

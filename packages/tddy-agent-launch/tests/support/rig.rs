@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
-use tddy_host_service::askpass::{AskpassEndpoint, CloneGrant};
+use tddy_host_service::askpass::AskpassEndpoint;
 use tddy_host_service::host_keypair::FileHostKeypair;
 use tddy_host_service::host_prompts::{HostPromptRegistry, InMemoryHostPromptRegistry};
 use tddy_spawn::clone_env::CloneSshEnv;
@@ -31,9 +31,8 @@ pub struct CloneRig {
     pub sshd: SshdFixture,
     pub agent: AgentFixture,
     pub operator: ScriptedOperator,
-    grant: CloneGrant,
     connect_timeout: Duration,
-    _endpoint: AskpassEndpoint,
+    endpoint: AskpassEndpoint,
     _keys: tempfile::TempDir,
     destinations: tempfile::TempDir,
 }
@@ -44,17 +43,13 @@ pub async fn a_clone_rig(sshd: SshdFixture, answer: &'static str) -> CloneRig {
     let keypair = Arc::new(FileHostKeypair::new(keys.path()));
     let prompts: Arc<dyn HostPromptRegistry> = Arc::new(InMemoryHostPromptRegistry::new());
     let operator = an_operator_answering(answer, OPERATOR, Arc::clone(&prompts), keypair.clone());
-    let endpoint = AskpassEndpoint::start(prompts, keypair)
-        .await
-        .expect("the askpass endpoint binds a loopback port");
-    let grant = endpoint.register_clone(OPERATOR);
+    let endpoint = AskpassEndpoint::new(prompts, keypair);
     CloneRig {
         sshd,
         agent: a_running_ssh_agent(),
         operator,
-        grant,
         connect_timeout: Duration::from_secs(5),
-        _endpoint: endpoint,
+        endpoint,
         _keys: keys,
         destinations: tempfile::tempdir().expect("a directory for the clones"),
     }
@@ -78,18 +73,16 @@ impl CloneRig {
         self.clone_from(&self.sshd.clone_url(), name).await
     }
 
-    /// [`Self::clone_the_repository`] from somewhere other than the fixture server.
+    /// [`Self::clone_the_repository`] from somewhere other than the fixture server. The clone runs
+    /// in batch mode — the environment the daemon composes once a clone's key is settled — with no
+    /// askpass helper, URL or token in it.
     pub async fn clone_from(&self, url: &str, name: &str) -> CloneRun {
         let destination = self.destinations.path().join(name);
-        let env = CloneSshEnv::new(
-            built_binary("tddy-askpass"),
-            &self.grant.url(),
-            &self.grant.token(),
-        )
-        .agent_socket(self.agent.socket())
-        .ssh_args(self.sshd.client_ssh_args())
-        .connect_timeout(self.connect_timeout)
-        .into_env();
+        let env = CloneSshEnv::in_batch_mode()
+            .agent_socket(self.agent.socket())
+            .ssh_args(self.sshd.client_ssh_args())
+            .connect_timeout(self.connect_timeout)
+            .into_env();
 
         let (url, dest) = (url.to_string(), destination.clone());
         let clone = tokio::task::spawn_blocking(move || {
@@ -125,8 +118,105 @@ impl CloneRun {
             ),
         }
     }
+}
 
-    pub fn destination(&self) -> &Path {
-        &self.destination
+// -- the key loader (`#key-unlock` 1/7): settle first, then clone in batch mode ------------------
+
+/// The session the clone is the start of.
+pub const SESSION: &str = "s-1";
+
+/// What settling the key and then cloning did.
+pub struct SettledClone {
+    pub settled: Result<tddy_ssh_key::GitKey, tddy_ssh_key::KeyRefusal>,
+    /// The clone, run only when the key settled.
+    pub run: Option<CloneRun>,
+}
+
+impl SettledClone {
+    /// The clone's checkout is at `commit`.
+    pub fn is_checked_out_at(&self, commit: &str) -> bool {
+        self.run
+            .as_ref()
+            .is_some_and(|run| run.is_checked_out_at(commit))
+    }
+
+    /// Why the key was refused. Panics when it settled, naming what it settled as.
+    pub fn refusal(&self) -> &tddy_ssh_key::KeyRefusal {
+        match &self.settled {
+            Err(refusal) => refusal,
+            Ok(key) => panic!("the key was expected to be refused but settled as {key:?}"),
+        }
+    }
+}
+
+impl CloneRig {
+    /// Settle the clone's key as the production start does — on this host, as the current OS
+    /// user, through the user's agent, asking the operator through the daemon's own host prompts —
+    /// then clone in batch mode.
+    pub async fn settle_then_clone(&self, name: &str) -> SettledClone {
+        self.settle_then_clone_through(self.agent.socket(), name)
+            .await
+    }
+
+    /// [`Self::settle_then_clone`] with the user's agent at `agent_socket`.
+    pub async fn settle_then_clone_through(&self, agent_socket: &Path, name: &str) -> SettledClone {
+        let shell = tddy_spawn::os_user_shell::OsUserShell::new(
+            current_os_user(),
+            tddy_spawn::supervisor_client::SpawnBackendChoice::ForkedWorker,
+        )
+        .with_agent_socket(agent_socket);
+        let url = self.sshd.clone_url();
+        let destination = tddy_ssh_key::SshDestination::of_git_url(&url)
+            .expect("the fixture's URL is reached over SSH")
+            .with_options(self.sshd.client_ssh_args());
+        let prompting = tddy_ssh_key::KeyPrompting::AskOperator {
+            operator: OPERATOR,
+            asker: &self.endpoint,
+            wait: tddy_ssh_key::PromptWait::AtStart,
+            context: tddy_ssh_key::PromptContext {
+                session_id: Some(SESSION.to_string()),
+                operation: tddy_ssh_key::KeyOperation::Clone,
+            },
+        };
+        let loading = tddy_ssh_key::KeyLoading {
+            lifetime: tddy_ssh_key::KeyLifetime::default(),
+            site: tddy_ssh_key::KeySite::DaemonHost {
+                askpass: built_binary("tddy-askpass"),
+            },
+        };
+        let settled =
+            tddy_ssh_key::settle_key_for_ssh_host(&shell, &destination, prompting, &loading).await;
+        if settled.is_err() {
+            return SettledClone { settled, run: None };
+        }
+        let env = CloneSshEnv::in_batch_mode()
+            .agent_socket(agent_socket)
+            .ssh_args(self.sshd.client_ssh_args())
+            .connect_timeout(self.connect_timeout)
+            .into_env();
+        let run = self.clone_with_env(&url, name, env).await;
+        SettledClone {
+            settled,
+            run: Some(run),
+        }
+    }
+
+    async fn clone_with_env(&self, url: &str, name: &str, env: Vec<(String, String)>) -> CloneRun {
+        let destination = self.destinations.path().join(name);
+        let (url, dest) = (url.to_string(), destination.clone());
+        let clone = tokio::task::spawn_blocking(move || {
+            let pairs: Vec<(&str, &str)> =
+                env.iter().map(|(k, v)| (k.as_str(), v.as_str())).collect();
+            tddy_spawn::spawner::clone_as_user_with_env(&current_os_user(), &url, &dest, &pairs)
+                .map_err(|e| format!("{e:#}"))
+        });
+        let outcome = tokio::time::timeout(A_CLONE_THAT_HANGS, clone)
+            .await
+            .expect("the clone returned instead of waiting for a passphrase nobody can type")
+            .expect("the clone task did not panic");
+        CloneRun {
+            destination,
+            outcome,
+        }
     }
 }

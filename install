@@ -795,16 +795,16 @@ migrate_user_mapping() {
   fi
 }
 
-# resolved_git_path — the file `git` on PATH resolves to, symlinks followed, or nothing when no
-# git is on PATH. A fresh supervisor.yaml names this one file as an exec root (never the whole
-# directory git lives in), because a streamed clone spawn runs the host's git through the
-# supervisor's exec gate.
-resolved_git_path() {
-  local dir candidate resolved target dirpart
+# resolved_tool_path PROGRAM — the file PROGRAM on PATH resolves to, symlinks followed, or nothing
+# when the program is not on PATH. A fresh supervisor.yaml names the resolved files the daemon must
+# run as an exec root (never the whole directory they live in), because a streamed spawn runs them
+# through the supervisor's exec gate.
+resolved_tool_path() {
+  local program="$1" dir candidate resolved target dirpart
   local -a dirs=()
   IFS=: read -r -a dirs <<< "${PATH:-}"
   for dir in "${dirs[@]}"; do
-    candidate="${dir:-.}/git"
+    candidate="${dir:-.}/${program}"
     [[ -f "$candidate" ]] || continue
     resolved="$candidate"
     while [[ -L "$resolved" ]]; do
@@ -1541,23 +1541,38 @@ if "$want_supervisor"; then
       echo "install: missing ${ROOT_DIR}/supervisor.yaml.production" >&2
       exit 1
     fi
-    resolved_git="$(resolved_git_path)" || {
+    resolved_git="$(resolved_tool_path git)" || {
       echo "install: cannot render ${SUPERVISOR_CONFIG_FILE}: no git found on PATH. The supervisor's" >&2
       echo "install: spawn policy names the resolved git file as an exec root, so install git and re-run." >&2
       exit 1
     }
-    case "$resolved_git" in
-      /nix/store|/nix/store/*)
-        nix_store_exec_root="    - { path: /nix/store, trusted_prefix: true }"
-        ;;
-      *)
-        nix_store_exec_root="    # (no trusted-prefix entry: git on this host does not resolve under /nix/store)"
-        ;;
-    esac
+    resolved_ssh_add="$(resolved_tool_path ssh-add)" || {
+      echo "install: cannot render ${SUPERVISOR_CONFIG_FILE}: no ssh-add found on PATH. The supervisor's" >&2
+      echo "install: spawn policy names the resolved ssh-add file as an exec root (the key loader loads a" >&2
+      echo "install: locked key with ssh-add -t as the session's OS user), so install openssh and re-run." >&2
+      exit 1
+    }
+    resolved_ssh_keygen="$(resolved_tool_path ssh-keygen)" || {
+      echo "install: cannot render ${SUPERVISOR_CONFIG_FILE}: no ssh-keygen found on PATH. The supervisor's" >&2
+      echo "install: spawn policy names the resolved ssh-keygen file as an exec root (the key loader checks a" >&2
+      echo "install: key with ssh-keygen as the session's OS user), so install openssh and re-run." >&2
+      exit 1
+    }
+    nix_store_exec_root="    # (no trusted-prefix entry: no exec root resolves under /nix/store)"
+    for resolved_tool in "$resolved_git" "$resolved_ssh_add" "$resolved_ssh_keygen"; do
+      case "$resolved_tool" in
+        /nix/store|/nix/store/*)
+          nix_store_exec_root="    - { path: /nix/store, trusted_prefix: true }"
+          break
+          ;;
+      esac
+    done
     echo "install: creating ${SUPERVISOR_CONFIG_FILE} from supervisor.yaml.production (declares tddy-daemon as user ${DAEMON_USER})"
     render_template "${ROOT_DIR}/supervisor.yaml.production" "$SUPERVISOR_CONFIG_FILE" \
       "__INSTALL_BIN_DIR__=${BIN_DIR}" \
       "__RESOLVED_GIT_PATH__=${resolved_git}" \
+      "__RESOLVED_SSH_ADD_PATH__=${resolved_ssh_add}" \
+      "__RESOLVED_SSH_KEYGEN_PATH__=${resolved_ssh_keygen}" \
       "__NIX_STORE_EXEC_ROOT__=${nix_store_exec_root}" \
       "__DAEMON_CONFIG_PATH__=${CONFIG_FILE}" \
       "__SUPERVISOR_SOCKET_PATH__=${SUPERVISOR_SOCKET_PATH}" \
@@ -1566,7 +1581,7 @@ if "$want_supervisor"; then
       "__DAEMON_USER__=${DAEMON_USER}" \
       "__USERS_FILE_PATH__=${CONFIG_DIR}/users.yaml" \
       "__DAEMON_GROUP__=${DAEMON_GROUP}"
-    echo "install:   spawn_policy exec_roots name ${BIN_DIR} and the resolved git file (${resolved_git});"
+    echo "install:   spawn_policy exec_roots name ${BIN_DIR} and the resolved git (${resolved_git}), ssh-add (${resolved_ssh_add}) and ssh-keygen (${resolved_ssh_keygen}) files;"
     echo "install:   cgroup ceilings are left empty — no session resource use is clamped until an operator sets them"
     echo "install:   the GitHub -> OS-user mapping lives in ${CONFIG_DIR}/users.yaml: map a login there and"
     echo "install:   the supervisor creates that user's daemon socket at its next start (a saved edit restarts it)"

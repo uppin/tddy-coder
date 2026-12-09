@@ -82,6 +82,22 @@ pub enum AnswerRejection {
     AlreadyAnswered,
 }
 
+/// One prompt to issue: who is asked, what about, for how long and for which operation
+/// (`#key-unlock` 1/7).
+#[derive(Debug, Clone, Copy)]
+pub struct PromptIssue<'a> {
+    pub issued_for: &'a str,
+    pub kind: PromptKind,
+    /// Human-readable subject. **Never a secret.**
+    pub subject: &'a str,
+    /// How long the prompt stays answerable: the key loader's `PromptWait::ttl()`.
+    pub ttl: Duration,
+    /// The session and operation the prompt is about. Not stored by `#key-unlock` 1/7; node 2
+    /// carries it on the prompt.
+    pub context: Option<&'a tddy_ssh_key::PromptContext>,
+    pub now_unix_ms: i64,
+}
+
 /// Issues prompts and accepts exactly one answer for each.
 ///
 /// A trait so the RPC layer can be handed a deterministic double, and so time can be injected —
@@ -95,6 +111,9 @@ pub trait HostPromptRegistry: Send + Sync {
         subject: &str,
         now_unix_ms: i64,
     ) -> PendingPrompt;
+
+    /// [`Self::issue`], answerable for `issue.ttl` rather than [`PROMPT_TTL`].
+    fn issue_with(&self, issue: PromptIssue<'_>) -> PendingPrompt;
 
     /// Every prompt of `issued_for`'s that is still answerable at `now_unix_ms`.
     ///
@@ -196,35 +215,9 @@ impl InMemoryHostPromptRegistry {
         }
     }
 
-    fn lock(&self) -> std::sync::MutexGuard<'_, HashMap<String, PromptRecord>> {
-        // What this guards is a map of records with no cross-entry invariant: a thread that
-        // panicked while holding it left nothing half-written, and a poisoned lock that refused
-        // every later prompt would be a strictly worse outcome than reading what is there.
-        self.prompts.lock().unwrap_or_else(|e| e.into_inner())
-    }
-}
-
-impl Default for InMemoryHostPromptRegistry {
-    fn default() -> Self {
-        Self::new()
-    }
-}
-
-impl HostPromptRegistry for InMemoryHostPromptRegistry {
-    fn issue(
-        &self,
-        issued_for: &str,
-        kind: PromptKind,
-        subject: &str,
-        now_unix_ms: i64,
-    ) -> PendingPrompt {
-        let prompt = PendingPrompt {
-            prompt_id: uuid::Uuid::now_v7().to_string(),
-            issued_for: issued_for.to_string(),
-            kind,
-            subject: subject.to_string(),
-            expires_at_unix_ms: now_unix_ms + PROMPT_TTL.as_millis() as i64,
-        };
+    /// Put `prompt` on the feed with its answer channel, expiring everything that can no longer be
+    /// answered. What `issue` and [`Self::issue_with`] do after they have stamped a prompt.
+    fn register(&self, prompt: PendingPrompt, now_unix_ms: i64) -> PendingPrompt {
         {
             let mut prompts = self.lock();
             // Prompts that can no longer be answered are dead weight, and this is the only moment
@@ -245,6 +238,49 @@ impl HostPromptRegistry for InMemoryHostPromptRegistry {
         // prompt is still registered, and `pending` hands it to whoever subscribes next.
         let _ = self.issued.send(prompt.clone());
         prompt
+    }
+
+    fn lock(&self) -> std::sync::MutexGuard<'_, HashMap<String, PromptRecord>> {
+        // What this guards is a map of records with no cross-entry invariant: a thread that
+        // panicked while holding it left nothing half-written, and a poisoned lock that refused
+        // every later prompt would be a strictly worse outcome than reading what is there.
+        self.prompts.lock().unwrap_or_else(|e| e.into_inner())
+    }
+}
+
+impl Default for InMemoryHostPromptRegistry {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl HostPromptRegistry for InMemoryHostPromptRegistry {
+    fn issue_with(&self, issue: PromptIssue<'_>) -> PendingPrompt {
+        let prompt = PendingPrompt {
+            prompt_id: uuid::Uuid::now_v7().to_string(),
+            issued_for: issue.issued_for.to_string(),
+            kind: issue.kind,
+            subject: issue.subject.to_string(),
+            expires_at_unix_ms: issue.now_unix_ms + issue.ttl.as_millis() as i64,
+        };
+        self.register(prompt, issue.now_unix_ms)
+    }
+
+    fn issue(
+        &self,
+        issued_for: &str,
+        kind: PromptKind,
+        subject: &str,
+        now_unix_ms: i64,
+    ) -> PendingPrompt {
+        self.issue_with(PromptIssue {
+            issued_for,
+            kind,
+            subject,
+            ttl: PROMPT_TTL,
+            context: None,
+            now_unix_ms,
+        })
     }
 
     fn pending(&self, issued_for: &str, now_unix_ms: i64) -> Vec<PendingPrompt> {

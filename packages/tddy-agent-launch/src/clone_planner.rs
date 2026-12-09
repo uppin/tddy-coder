@@ -1,95 +1,53 @@
-//! Deciding how one clone reaches its remote, and holding what it needs until it ends.
+//! Deciding how one clone reaches its remote, and settling its key before it runs.
 //!
-//! Runs on the blocking pool, inside the cloner closure: only there is the URL being cloned known
-//! (a registered project's stored `git_url`, or a peer's). A failure to plan is remembered and
-//! returned to the caller as a precise [`Status`], because the cloner's own error channel is a
-//! string that becomes `internal`.
+//! The key is settled where the start can wait on it — inside the cloner closure, on the blocking
+//! pool, before the blocking clone ([`Self::settle_the_key`], driven through the runtime handle the
+//! closure already carries). A settled clone runs in batch mode: its ssh asks nobody, finds the key
+//! in the OS user's agent, and is handed no askpass helper, URL or token. A failure to settle is
+//! remembered and returned to the caller as a precise [`Status`], because the cloner's own error
+//! channel is a string that becomes `internal`.
 
 use std::collections::BTreeMap;
-use std::process::Command;
-use std::sync::{Arc, Mutex, OnceLock};
+use std::sync::{Arc, Mutex};
 
 use tddy_daemon_kernel::SessionUserResolver;
-use tddy_host_service::askpass::{AskpassEndpoint, CloneGrant};
+use tddy_host_service::askpass::AskpassEndpoint;
 use tddy_host_service::ssh_agent::{AgentSocketResolver, WellKnownAgentSockets};
 use tddy_rpc::Status;
-use tddy_spawn::clone_env::{CloneSshEnv, OpenSshVersion};
+use tddy_spawn::clone_env::CloneSshEnv;
+use tddy_spawn::os_user_shell::OsUserShell;
+use tddy_spawn::supervisor_client::SpawnBackendChoice;
+use tddy_ssh_key::{
+    KeyLifetime, KeyLoading, KeyOperation, KeyPrompting, KeySite, PromptContext, PromptWait,
+    SshDestination,
+};
 
-use crate::clone_ssh_env::{clone_ssh_env_for, is_ssh_url, resolve_askpass_path, ClonePlan};
+use crate::clone_ssh_env::{is_ssh_url, resolve_askpass_path, ClonePlan};
 use crate::launch_ports::LaunchSessions;
 
-/// The first line `ssh -V` prints (to stderr), once per process. `None` when `ssh` did not run or
-/// printed nothing.
-fn host_ssh_banner() -> Option<&'static str> {
-    static BANNER: OnceLock<Option<String>> = OnceLock::new();
-    BANNER
-        .get_or_init(|| {
-            let out = Command::new("ssh")
-                .arg("-V")
-                .output()
-                .map_err(|e| log::warn!("clone: could not run `ssh -V`: {e}"))
-                .ok()?;
-            let text = if out.stderr.is_empty() {
-                out.stdout
-            } else {
-                out.stderr
-            };
-            let text = String::from_utf8_lossy(&text);
-            text.lines().next().map(|l| l.trim().to_string())
-        })
-        .as_deref()
-}
-
-/// What a clone runs with, and the grant that must outlive it.
+/// What a clone runs with, after its key was settled.
 pub(crate) struct PlannedClone {
     env: BTreeMap<String, String>,
-    // Held, never read: dropping it ends the helper's authority, which is when the clone ends.
-    _grant: Option<CloneGrant>,
-    /// Set when this host's OpenSSH cannot be told to ask: what to tell the operator if it fails.
-    unprompted_because: Option<String>,
 }
 
 impl PlannedClone {
     fn plain(env: BTreeMap<String, String>) -> Self {
-        Self {
-            env,
-            _grant: None,
-            unprompted_because: None,
-        }
-    }
-
-    /// An SSH clone that must not stop to ask anyone anything: it fails fast instead, and `because`
-    /// is what a failure is explained with. A key that needs no passphrase still works.
-    fn unprompted(because: String) -> Self {
-        let env = CloneSshEnv::new("", "", "").without_prompting();
-        Self {
-            env: ClonePlan::Ssh(env).environment(),
-            _grant: None,
-            unprompted_because: Some(because),
-        }
+        Self { env }
     }
 
     /// The variables to set on the `git clone` child.
     pub(crate) fn env(&self) -> &BTreeMap<String, String> {
         &self.env
     }
-
-    /// `error`, with why no passphrase could be asked for when the clone ran without prompting.
-    pub(crate) fn explain_failure(&self, error: String) -> String {
-        match &self.unprompted_because {
-            Some(why) => format!(
-                "{error}; {why}, so a passphrase-protected key must be loaded into the ssh-agent \
-                 by hand"
-            ),
-            None => error,
-        }
-    }
 }
 
-/// Decides each clone's [`PlannedClone`]. Clones share the slot [`Self::take_failure`] reads.
+/// Decides each clone's [`PlannedClone`], and settles its key. Clones share the slot
+/// [`Self::take_failure`] reads.
 #[derive(Clone)]
 pub(crate) struct ClonePlanner {
     facilitator_ssh_command: Option<String>,
+    /// The prompt asker a locked key's passphrase is answered through. `None` on a host without a
+    /// daemon runtime: its clones settle failing fast, so a key without a passphrase still works.
     askpass: Option<Arc<AskpassEndpoint>>,
     os_user: String,
     user_resolver: SessionUserResolver,
@@ -98,8 +56,10 @@ pub(crate) struct ClonePlanner {
     /// Where the OS user's agent is. The host's own lookup unless [`Self::with_host_probes`] says
     /// otherwise.
     agents: Arc<dyn AgentSocketResolver>,
-    /// The host's `ssh -V` banner, asked for only once a clone needs it.
-    ssh_banner: fn() -> Option<&'static str>,
+    /// Which privileged backend runs the OS user's commands (`ssh -G`, `ssh-keygen`, `ssh-add`).
+    spawn_backend: SpawnBackendChoice,
+    /// How long a key the loader loads stays in the agent (`ssh_keys.agent_lifetime_seconds`).
+    lifetime: KeyLifetime,
 }
 
 impl ClonePlanner {
@@ -109,6 +69,8 @@ impl ClonePlanner {
         os_user: &str,
         user_resolver: SessionUserResolver,
         session_token: &str,
+        spawn_backend: SpawnBackendChoice,
+        lifetime: KeyLifetime,
     ) -> Self {
         Self {
             facilitator_ssh_command,
@@ -118,19 +80,15 @@ impl ClonePlanner {
             session_token: session_token.to_string(),
             failure: Arc::default(),
             agents: Arc::new(WellKnownAgentSockets),
-            ssh_banner: host_ssh_banner,
+            spawn_backend,
+            lifetime,
         }
     }
 
-    /// Plan against other answers to "where is the agent" and "which OpenSSH is this".
+    /// Plan against other answers to "where is the agent".
     #[cfg(test)]
-    fn with_host_probes(
-        mut self,
-        agents: Arc<dyn AgentSocketResolver>,
-        ssh_banner: fn() -> Option<&'static str>,
-    ) -> Self {
+    fn with_host_probes(mut self, agents: Arc<dyn AgentSocketResolver>) -> Self {
         self.agents = agents;
-        self.ssh_banner = ssh_banner;
         self
     }
 
@@ -141,16 +99,25 @@ impl ClonePlanner {
         os_user: &str,
         session_token: &str,
     ) -> Self {
+        let lifetime = launch
+            .config
+            .ssh_keys
+            .as_ref()
+            .map_or_else(KeyLifetime::default, |keys| {
+                KeyLifetime::from_config_seconds(keys.agent_lifetime_seconds)
+            });
         Self::new(
             facilitator_ssh_command,
             launch.askpass.clone(),
             os_user,
             launch.user_resolver.clone(),
             session_token,
+            launch.spawn_backend.clone(),
+            lifetime,
         )
     }
 
-    /// The reason a clone was not started, when planning refused one.
+    /// The reason a clone was not started, when planning or settling refused one.
     pub(crate) fn take_failure(&self) -> Option<Status> {
         self.failure
             .lock()
@@ -158,12 +125,81 @@ impl ClonePlanner {
             .take()
     }
 
+    fn record_failure(&self, status: Status) {
+        *self.failure.lock().unwrap_or_else(|e| e.into_inner()) = Some(status);
+    }
+
+    /// Make the key `git_url`'s ssh would use usable as this clone's OS user, before the clone
+    /// runs: check it (`ssh -G`, `ssh-keygen`, the agent), ask the session's GitHub user for a
+    /// locked key's passphrase and load it with `ssh-add -t` — the passphrase on the askpass
+    /// helper's stdin only — then leave the clone to batch mode. Awaited through the blocking
+    /// pool's runtime handle, because the URL is only known inside the cloner closure.
+    ///
+    /// A facilitator clone and a remote that is not reached over SSH involve no key of this
+    /// host's: nothing is settled. An operator nobody can resolve, or a host with no prompt asker,
+    /// settles failing fast — a key without a passphrase still settles, a locked one refuses the
+    /// start naming `ssh-add <key>`.
+    pub(crate) async fn settle_the_key(&self, git_url: &str) -> Result<(), Status> {
+        if self.facilitator_ssh_command.is_some() || !is_ssh_url(git_url) {
+            return Ok(());
+        }
+        let Some(destination) = SshDestination::of_git_url(git_url) else {
+            return Ok(());
+        };
+        // Where the OS user's agent is. "Looked, found none" is not a refusal here: a key without
+        // a passphrase needs no agent, and a locked one is refused by the settle, naming the
+        // missing agent. A lookup that could not be made is the daemon's own fault, and is.
+        let agent_socket = match self.agents.socket_for(&self.os_user) {
+            Ok(socket) => socket,
+            Err(reason) => {
+                let status = Status::unavailable(format!(
+                    "the daemon could not look for {}'s ssh-agent: {reason}",
+                    self.os_user
+                ));
+                self.record_failure(status.clone());
+                return Err(status);
+            }
+        };
+        let mut shell = OsUserShell::new(self.os_user.clone(), self.spawn_backend.clone());
+        if let Some(socket) = agent_socket {
+            shell = shell.with_agent_socket(socket);
+        }
+        let operator = (self.user_resolver)(&self.session_token);
+        let prompting = match (&self.askpass, operator.as_deref()) {
+            (Some(askpass), Some(operator)) => KeyPrompting::AskOperator {
+                operator,
+                asker: askpass.as_ref(),
+                wait: PromptWait::AtStart,
+                context: PromptContext {
+                    // The clone is a step of a start whose session does not exist yet.
+                    session_id: None,
+                    operation: KeyOperation::Clone,
+                },
+            },
+            _ => KeyPrompting::FailFast,
+        };
+        let loading = KeyLoading {
+            lifetime: self.lifetime,
+            site: KeySite::DaemonHost {
+                askpass: resolve_askpass_path(),
+            },
+        };
+        tddy_ssh_key::settle_key_for_ssh_host(&shell, &destination, prompting, &loading)
+            .await
+            .map(|_| ())
+            .map_err(|refusal| {
+                let status = refusal.status();
+                self.record_failure(status.clone());
+                status
+            })
+    }
+
     /// Plan the clone of `git_url`, or say why none may start. The reason is also kept for
     /// [`Self::take_failure`].
     pub(crate) fn plan(&self, git_url: &str) -> Result<PlannedClone, String> {
         self.decide(git_url).map_err(|status| {
             let message = status.message.clone();
-            *self.failure.lock().unwrap_or_else(|e| e.into_inner()) = Some(status);
+            self.record_failure(status);
             message
         })
     }
@@ -175,50 +211,18 @@ impl ClonePlanner {
             };
             return Ok(PlannedClone::plain(facilitator.environment()));
         }
-        // An HTTPS (or local) remote asks nobody for a key. A host that never installed an askpass
-        // endpoint (no daemon runtime) has nobody to ask either: its clone runs as it always did.
-        let Some(askpass) = self.askpass.as_ref().filter(|_| is_ssh_url(git_url)) else {
+        // An HTTPS (or local) remote involves no key of this host's. An SSH remote runs in batch
+        // mode: its key was settled (`Self::settle_the_key`) before this plan, so its ssh asks
+        // nobody and finds the key in the agent. Without an agent to point it at, a key without a
+        // passphrase still works.
+        if !is_ssh_url(git_url) {
             return Ok(PlannedClone::plain(BTreeMap::new()));
-        };
-
-        // `ssh -V` is not run for a clone that needs no key; for one that does, an OpenSSH that
-        // cannot be told to ask would hang on the first passphrase, so it is run without asking.
-        let banner = (self.ssh_banner)();
-        let version = banner.and_then(OpenSshVersion::parse);
-        if !version.is_some_and(|v| v.supports_forced_askpass()) {
-            let known = banner.unwrap_or("its version could not be determined");
-            log::warn!(
-                "clone: this host's OpenSSH ({known}) cannot be told to ask for a key passphrase \
-                 (needs >= 8.4); cloning {git_url} without prompting"
-            );
-            return Ok(PlannedClone::unprompted(format!(
-                "this host's OpenSSH ({known}) cannot ask for a key passphrase (needs >= 8.4)"
-            )));
         }
-
-        let operator = (self.user_resolver)(&self.session_token)
-            .ok_or_else(|| Status::unauthenticated("invalid or expired session"))?;
-        let grant = askpass.register_clone(&operator);
-        // Without an agent there is nowhere for ssh to keep an unlocked key, so no passphrase can be
-        // asked for — but a key that needs none still works, and refusing the clone outright would
-        // break every host that clones with a passphrase-less deploy key and runs no agent.
-        let ssh = match clone_ssh_env_for(
-            self.agents.as_ref(),
-            &self.os_user,
-            &resolve_askpass_path(),
-            &grant,
-        ) {
-            Ok(ssh) => ssh,
-            Err(no_agent) => {
-                log::warn!("clone: {no_agent}; cloning {git_url} without prompting");
-                return Ok(PlannedClone::unprompted(no_agent.to_string()));
-            }
-        };
-        Ok(PlannedClone {
-            env: ClonePlan::Ssh(ssh).environment(),
-            _grant: Some(grant),
-            unprompted_because: None,
-        })
+        let mut ssh = CloneSshEnv::in_batch_mode();
+        if let Ok(Some(socket)) = self.agents.socket_for(&self.os_user) {
+            ssh = ssh.agent_socket(socket);
+        }
+        Ok(PlannedClone::plain(ClonePlan::Ssh(ssh).environment()))
     }
 }
 
@@ -227,22 +231,11 @@ mod tests {
     use std::path::PathBuf;
 
     use tddy_daemon_kernel::SessionUserResolver;
-    use tddy_host_service::askpass::AskpassEndpoint;
-    use tddy_host_service::host_keypair::FileHostKeypair;
-    use tddy_host_service::host_prompts::{HostPromptRegistry, InMemoryHostPromptRegistry};
     use tddy_host_service::ssh_agent::AgentSocketResolver;
 
     use super::*;
 
     const SSH_REMOTE: &str = "git@github.com:uppin/tddy-coder.git";
-
-    struct NoAgent;
-
-    impl AgentSocketResolver for NoAgent {
-        fn socket_for(&self, _os_user: &str) -> Result<Option<PathBuf>, String> {
-            Ok(None)
-        }
-    }
 
     struct AgentAt(&'static str);
 
@@ -260,108 +253,70 @@ mod tests {
         }
     }
 
-    fn a_modern_openssh() -> Option<&'static str> {
-        Some("OpenSSH_9.9p1, OpenSSL 3.0.13")
-    }
-
-    fn an_openssh_that_cannot_ask() -> Option<&'static str> {
-        Some("OpenSSH_8.3p1 Ubuntu-1ubuntu0.2, OpenSSL 1.1.1f  31 Mar 2020")
-    }
-
     fn the_operator_is_ada() -> SessionUserResolver {
         Arc::new(|_| Some("ada".to_string()))
     }
 
-    async fn a_planner_over(
-        agents: impl AgentSocketResolver + 'static,
-    ) -> (ClonePlanner, tempfile::TempDir) {
-        let keys = tempfile::tempdir().expect("a directory for the host keypair");
-        let endpoint = AskpassEndpoint::start(
-            Arc::new(InMemoryHostPromptRegistry::new()) as Arc<dyn HostPromptRegistry>,
-            Arc::new(FileHostKeypair::new(keys.path())),
-        )
-        .await
-        .expect("the endpoint binds a loopback port");
-        let planner = ClonePlanner::new(
+    fn a_planner_over(agents: impl AgentSocketResolver + 'static) -> ClonePlanner {
+        ClonePlanner::new(
             None,
-            Some(Arc::new(endpoint)),
+            None,
             "mantas",
             the_operator_is_ada(),
             "token",
+            SpawnBackendChoice::ForkedWorker,
+            KeyLifetime::default(),
         )
-        .with_host_probes(Arc::new(agents), a_modern_openssh);
-        (planner, keys)
+        .with_host_probes(Arc::new(agents))
     }
 
+    /// `#key-unlock` 1/7: the key is settled before the clone, so the clone itself asks nobody.
     #[tokio::test]
-    async fn a_host_with_no_agent_still_clones_an_ssh_remote_without_prompting() {
-        // Given an OS user with no ssh-agent, cloning over ssh
-        let (planner, _keys) = a_planner_over(NoAgent).await;
+    async fn a_host_with_an_agent_clones_in_batch_mode_with_no_askpass_helper_or_token() {
+        // Given an OS user whose agent is found, cloning over ssh
+        let planner = a_planner_over(AgentAt("/run/user/1000/ssh-agent.socket"));
 
         // When the clone is planned
-        let planned = planner.plan(SSH_REMOTE).expect("the clone is not refused");
+        let planned = planner.plan(SSH_REMOTE).expect("planned");
 
-        // Then it runs fail-fast with nothing to ask, so a key without a passphrase keeps working
+        // Then ssh runs in batch mode through that agent, and no helper, URL or token is handed to
+        // the clone
         assert!(planned.env()["GIT_SSH_COMMAND"].contains("-o BatchMode=yes"));
-        assert!(!planned.env().contains_key("SSH_ASKPASS"));
-        assert!(planner.take_failure().is_none());
-    }
-
-    #[tokio::test]
-    async fn the_failure_of_a_clone_with_no_agent_says_so() {
-        let (planner, _keys) = a_planner_over(NoAgent).await;
-        let planned = planner.plan(SSH_REMOTE).expect("planned");
-
-        let said = planned.explain_failure("Permission denied (publickey)".to_string());
-
-        assert!(said.starts_with("Permission denied (publickey)"), "{said}");
-        assert!(
-            said.contains("no ssh-agent is reachable for mantas"),
-            "{said}"
-        );
-    }
-
-    #[tokio::test]
-    async fn a_lookup_that_could_not_be_made_is_not_reported_as_a_missing_agent() {
-        let (planner, _keys) = a_planner_over(LookupThatFails).await;
-        let planned = planner.plan(SSH_REMOTE).expect("planned");
-
-        let said = planned.explain_failure("Permission denied (publickey)".to_string());
-
-        assert!(said.contains("could not look"), "{said}");
-        assert!(!said.contains("no ssh-agent is reachable"), "{said}");
-    }
-
-    #[tokio::test]
-    async fn a_host_with_an_agent_clones_with_the_passphrase_machinery() {
-        let (planner, _keys) = a_planner_over(AgentAt("/run/user/1000/ssh-agent.socket")).await;
-
-        let planned = planner.plan(SSH_REMOTE).expect("planned");
-
         assert_eq!(
             planned.env()["SSH_AUTH_SOCK"],
             "/run/user/1000/ssh-agent.socket"
         );
-        assert_eq!(planned.env()["SSH_ASKPASS_REQUIRE"], "force");
+        let prompting: Vec<&String> = planned
+            .env()
+            .keys()
+            .filter(|key| key.starts_with("SSH_ASKPASS") || key.starts_with("TDDY_ASKPASS"))
+            .collect();
+        assert_eq!(prompting, Vec::<&String>::new());
     }
 
     #[tokio::test]
-    async fn an_openssh_older_than_8_4_clones_without_prompting_and_says_so() {
-        // Given a host whose OpenSSH cannot be told to ask without a display, though an agent exists
-        let (planner, _keys) = a_planner_over(AgentAt("/run/user/1000/ssh-agent.socket")).await;
-        let planner = planner.with_host_probes(
-            Arc::new(AgentAt("/run/user/1000/ssh-agent.socket")),
-            an_openssh_that_cannot_ask,
+    async fn a_lookup_that_could_not_be_made_is_not_reported_as_a_missing_agent() {
+        // Given the daemon's agent lookup failing for reasons of its own
+        let planner = a_planner_over(LookupThatFails);
+
+        // When the clone's key is settled
+        let refused = planner
+            .settle_the_key(SSH_REMOTE)
+            .await
+            .expect_err("the lookup failed");
+
+        // Then the start says the lookup could not be made — the daemon's own fault, not "no
+        // ssh-agent is reachable", which would send the operator to start one
+        assert_eq!(refused.code(), tddy_rpc::Code::Unavailable);
+        assert!(
+            refused.message.contains("could not look"),
+            "{}",
+            refused.message
         );
-
-        // When the clone is planned
-        let planned = planner.plan(SSH_REMOTE).expect("the clone is not refused");
-
-        // Then it runs fail-fast with no helper, and a failure names the version and the 8.4 floor
-        assert!(planned.env()["GIT_SSH_COMMAND"].contains("-o BatchMode=yes"));
-        assert!(!planned.env().contains_key("SSH_ASKPASS"));
-        let said = planned.explain_failure("Permission denied (publickey)".to_string());
-        assert!(said.contains("OpenSSH_8.3p1"), "{said}");
-        assert!(said.contains("needs >= 8.4"), "{said}");
+        assert!(
+            !refused.message.contains("no ssh-agent is reachable"),
+            "{}",
+            refused.message
+        );
     }
 }

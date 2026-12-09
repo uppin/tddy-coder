@@ -12579,6 +12579,7 @@ dependencies = [
  "tddy-session-files",
  "tddy-session-split",
  "tddy-spawn",
+ "tddy-ssh-key",
  "tddy-stdio",
  "tddy-subagent-worktree",
  "tddy-task",
@@ -12632,14 +12633,6 @@ dependencies = [
 [[package]]
 name = "tddy-askpass"
 version = "0.1.0"
-dependencies = [
- "prost 0.13.5",
- "reqwest 0.12.28",
- "tddy-host-service",
- "tddy-service",
- "tempfile",
- "tokio",
-]
 
 [[package]]
 name = "tddy-automations"
@@ -13716,6 +13709,7 @@ dependencies = [
  "tddy-remote-shell",
  "tddy-rpc",
  "tddy-service",
+ "tddy-ssh-key",
  "tddy-task",
  "tddy-testing-commons",
  "tddy-worktree-service",
@@ -14908,6 +14902,7 @@ name = "tddy-spawn"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "async-trait",
  "libc",
  "log",
  "serde",
@@ -14919,6 +14914,7 @@ dependencies = [
  "tddy-daemon-kernel",
  "tddy-discovery",
  "tddy-fs",
+ "tddy-remote-shell",
  "tddy-supervisor",
  "tddy-task",
  "tddy-testing-commons",
@@ -14926,6 +14922,19 @@ dependencies = [
  "tempfile",
  "tokio",
  "uuid",
+]
+
+[[package]]
+name = "tddy-ssh-key"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "log",
+ "pretty_assertions",
+ "tddy-core",
+ "tddy-remote-shell",
+ "tddy-rpc",
+ "tokio",
 ]
 
 [[package]]

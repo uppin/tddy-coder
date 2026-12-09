@@ -218,22 +218,20 @@ impl BuildContext {
         }
     }
 
-    pub(super) async fn bind_askpass(
+    /// The prompt asker a key's passphrase is answered through (`#key-unlock` 1/7): the host
+    /// prompts, the wait and the decrypt. There is no loopback route to bind any more — the
+    /// loader carries the passphrase to `ssh-add`'s stdin itself.
+    pub(super) fn askpass_prompt_asker(
         &self,
         shared: &Shared,
         served: &Served,
-    ) -> anyhow::Result<Arc<tddy_host_service::askpass::AskpassEndpoint>> {
+    ) -> Arc<tddy_host_service::askpass::AskpassEndpoint> {
         let host_prompts = &shared.host_prompts;
         let host_service_impl = &served.host_service_impl;
-        let askpass_endpoint = Arc::new(
-            tddy_host_service::askpass::AskpassEndpoint::start(
-                Arc::clone(host_prompts),
-                host_service_impl.host_keypair(),
-            )
-            .await
-            .map_err(|e| anyhow::anyhow!("bind the askpass endpoint on loopback: {e}"))?,
-        );
-        Ok(askpass_endpoint)
+        Arc::new(tddy_host_service::askpass::AskpassEndpoint::new(
+            Arc::clone(host_prompts),
+            host_service_impl.host_keypair(),
+        ))
     }
 
     pub(super) fn build_session_host(

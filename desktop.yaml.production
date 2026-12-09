@@ -65,6 +65,12 @@ listen:
   web_port: 8899
   web_host: 127.0.0.1
 
+# SSH keys a session's git may need unlocked: the daemon loads a locked key into the OS user's agent
+# with `ssh-add -t <lifetime>` before the operation runs in batch mode. The desktop ships the
+# eight-hour default:
+# ssh_keys:
+#   agent_lifetime_seconds: 28800
+
 # WHO MAY SIGN IN: the Tddy Desktop GitHub OAuth App, as a PUBLIC client.
 #
 # A `client_id` with NO `client_secret` registers the GitHub **device flow**: the dashboard shows a

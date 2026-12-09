@@ -1,38 +1,28 @@
 # tddy-askpass
 
-ssh's `SSH_ASKPASS` helper for a clone the daemon runs as an OS user.
+`ssh-add`'s askpass helper for a key the daemon loads as an OS user — a stdin relay.
 
-When that user's key is passphrase-protected, ssh runs this program with its question as the only
-argument. The helper relays a **key passphrase** question to the daemon's loopback askpass endpoint;
-the daemon asks the operator who started the clone and returns the answer, which the helper prints
-on stdout (one line) for ssh. ssh then loads the key into the user's ssh-agent itself.
-
-## Environment contract
-
-| Variable | Meaning |
-|----------|---------|
-| `TDDY_ASKPASS_URL` | Base URL of the daemon's loopback endpoint (`http://127.0.0.1:<port>`) |
-| `TDDY_ASKPASS_TOKEN` | Token the daemon issued for this clone; names the operator the prompt is raised for |
-
-Either missing: exit 1, stderr names the variable.
+When the key loader (`tddy-ssh-key`) loads a locked key into an agent, it runs
+`ssh-add -t <lifetime> <key>` with `SSH_ASKPASS` pointed at this program. ssh-add runs it with its
+question as the only argument and reads the answer from stdout. The loader has already written the
+passphrase to the load's stdin — that is the only place it travels — so the helper prints the one
+line it reads from its own stdin, and relays ssh-add's question to stderr, where the loader reads why
+a load failed. It asks nobody and opens no connection.
 
 ## Behaviour
 
-- Any question that is not `Enter passphrase for key '...': ` (host-key confirmation, account
-  passwords) is never relayed: exit 1, stdout empty.
-- Answered: answer plus `\n` on stdout, exit 0, stderr empty.
-- Refused, expired, unreachable or malformed reply: exit 1, stdout empty, stderr states the cause.
-- The passphrase is written to stdout only, never to stderr.
+- The line read from stdin (with a newline appended when the input ended without one) goes to stdout,
+  exit 0. The loader writes the passphrase and exactly one newline.
+- The question — never a secret — goes to stderr.
+- Stdin that cannot be read, or stdout that cannot be written: exit 1, stderr states the cause.
 
 ## Who runs it
 
-Not a human: the daemon sets `SSH_ASKPASS` to this binary (resolved beside the daemon executable,
-then on `PATH`) in the environment of the clone it runs. It ships with `./install`, `./release`
-and `./publish.sh` next to `tddy-remote-git-repo`.
-
-When ssh asks again for a key this clone already got an answer for (after a wrong passphrase), the helper
-also writes `the previous passphrase for key '…' was rejected (incorrect passphrase)` to stderr before it
-prints the new answer; ssh passes that into the clone's error.
+Not a human: the key loader sets `SSH_ASKPASS` to this binary (resolved beside the daemon executable,
+then on `PATH`) in the environment of the `ssh-add` it runs, on the daemon host; on a target the
+loader writes the same one-line contract as a shell helper into the login's `~/.ssh`. It ships with
+`./install`, `./release` and `./publish.sh` next to `tddy-remote-git-repo`.
 
 Behaviour: [cloning over SSH](../../docs/ft/daemon/clone-ssh-passphrase.md). The daemon's end:
 [`tddy-host-service/docs/clone-askpass.md`](../tddy-host-service/docs/clone-askpass.md).
+The loader: [`tddy-ssh-key/`](../tddy-ssh-key/).

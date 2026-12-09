@@ -1,20 +1,18 @@
-//! The daemon's end of a clone's `SSH_ASKPASS` helper.
+//! The daemon's end of a key passphrase: the prompt, the wait and the decrypt.
 //!
-//! When a clone's ssh needs a key passphrase it runs the helper, which calls the loopback endpoint
-//! here. The daemon raises the existing host prompt (`PromptKind::SshKeyPassphrase`) for the GitHub
-//! user who started the clone, waits for the browser's RSA-OAEP-encrypted answer, decrypts it with
-//! the host's private key and hands the plaintext back to the helper — and to nothing else. ssh
-//! then adds the unlocked key to the user's agent itself; the daemon never touches the agent.
+//! The session's GitHub user is asked through the host prompts (`PromptKind::SshKeyPassphrase`),
+//! the browser's RSA-OAEP-encrypted answer is decrypted with the host's private key, and the
+//! plaintext is handed to the key loader — which runs `ssh-add` with it on the askpass helper's
+//! stdin, so no ssh process is ever given it. Since `#key-unlock` 1/7 there is no loopback route:
+//! the loader carries the passphrase itself.
 //!
-//! * [`grants`] — the per-clone tokens that admit a helper.
-//! * [`endpoint`] — [`AskpassEndpoint`], the prompt-and-wait logic and its loopback server.
-//! * [`outcome`] — what a request ends as.
+//! * [`endpoint`] — [`AskpassEndpoint`], the prompt asker.
+//! * [`outcome`] — what an ask ends as, re-exported from `tddy-ssh-key`.
+//! * [`operator_passphrase`] — the endpoint as the loader's [`OperatorPassphrase`].
 
 mod endpoint;
-mod grants;
-mod http;
+mod operator_passphrase;
 mod outcome;
 
 pub use endpoint::AskpassEndpoint;
-pub use grants::{CloneGrant, CloneGrants};
-pub use outcome::{AskpassOutcome, AskpassReply, Passphrase};
+pub use outcome::{AskpassOutcome, Passphrase};

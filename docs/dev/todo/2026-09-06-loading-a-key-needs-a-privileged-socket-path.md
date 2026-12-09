@@ -20,3 +20,9 @@
   and a **deployment decision**, not one the probe can take. It shares an account boundary with
   [an unprivileged daemon cannot probe another OS user](./2026-09-06-unprivileged-daemon-cannot-probe-another-os-user.md),
   by a different mechanism.
+- **Answered, for the key loader's flow** (`#key-unlock` 1/7, PR #1187, 2026-12-09): the loader
+  never needs a privileged path to another user's agent socket, because the load runs **as** the
+  key's OS user — `ssh-add` executed through `tddy-spawn`'s `OsUserShell` (fork + setuid, or the
+  supervisor's relayed spawn), which reaches that user's own agent. The record stands for the
+  in-process `WireProtocolAgentKeyAdder` of the Hosts screen's Add-key flow, which still needs the
+  privileged path.

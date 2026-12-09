@@ -142,7 +142,7 @@ impl BuildContext {
             log::error!("reconcile VM run records: {error}");
         }
         self.manage_index_daemon(&mount.config_arc);
-        let askpass_endpoint = self.bind_askpass(&shared, &served).await?;
+        let askpass_endpoint = self.askpass_prompt_asker(&shared, &served);
         // Open the metrics store before the host is built so the host and the runtime share
         // the one `Arc` (and its one sampler); `into_runtime` reuses this store.
         self.open_metrics_store();

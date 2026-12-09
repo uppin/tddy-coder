@@ -179,14 +179,8 @@ pub fn remote_agent_tmux_command(
     )
 }
 
-/// `inner` run by the target's login shell: `exec "${SHELL:-/bin/sh}" -lc '<inner>'`, so a command
-/// found only on the login `PATH` (tmux, the agent) is the one run.
-pub(crate) fn target_login_run(inner: &str) -> String {
-    format!(
-        "exec \"${{SHELL:-/bin/sh}}\" -lc {}",
-        shell_single_quote(inner)
-    )
-}
+use crate::*;
+pub(crate) use login_run::*;
 
 /// Kill the tmux session `session_id`'s agent runs in on the target `shell` reaches
 /// (`tmux kill-session -t '=tddy-<id>'`, through the target's login shell). A tmux session — or a

@@ -20,6 +20,7 @@ pub mod child_signal;
 pub mod clone_env;
 pub mod clone_run;
 pub mod git_progress;
+pub mod os_user_shell;
 pub mod spawn_worker;
 pub mod spawner;
 pub mod supervisor_client;

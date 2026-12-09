@@ -29,7 +29,7 @@ use tddy_host_service::host_desktop_targets::FileHostDesktopTargetStore;
 use tddy_host_service::host_keypair::{FileHostKeypair, HostKeypair, PublishedKey};
 use tddy_host_service::host_prompts::{
     AnswerHandoff, AnswerRejection, HostPromptRegistry, InMemoryHostPromptRegistry, PendingPrompt,
-    PromptKind,
+    PromptIssue, PromptKind,
 };
 use tddy_rpc::{Request, Response, Status};
 use tddy_screen_sharing::screen_sharing_records::{
@@ -632,6 +632,16 @@ struct AnOperatorAtTheBrowser {
 }
 
 impl HostPromptRegistry for AnOperatorAtTheBrowser {
+    fn issue_with(&self, issue: PromptIssue<'_>) -> PendingPrompt {
+        // The double answers whatever it is asked; how long a prompt lives is not under test here.
+        self.issue(
+            issue.issued_for,
+            issue.kind,
+            issue.subject,
+            issue.now_unix_ms,
+        )
+    }
+
     fn issue(
         &self,
         issued_for: &str,
