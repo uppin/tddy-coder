@@ -152,6 +152,8 @@ export function DormantAgentTerminal({
   sessionToken,
   terminalClient = null,
   onResume,
+  reactivation = null,
+  onRetryReactivation,
 }: DormantAgentTerminalProps): React.ReactElement {
   const terminalRef = useRef<TerminalViewHandle>(null);
   // A touch device keeps the keyboard down over a view that takes no input, as the live terminal
@@ -167,6 +169,25 @@ export function DormantAgentTerminal({
     sessionToken,
   );
   const { resume, resuming, resumeError, progress } = useResumeAction(onResume);
+  // The selection's own reactivation owns the toast while it runs — or while it waits for its
+  // Retry — and the explicit Resume keeps the toast otherwise (`#live-truth` 5/5).
+  const reactivating = reactivation !== null;
+  const toastMessage = reactivating ? reactivation.message : "This session is not running";
+  const toastAction = reactivating
+    ? reactivation.error !== null
+      ? // The reactivation failed: the toast's action starts it again.
+        { label: "Retry", onClick: () => onRetryReactivation?.(), busy: reactivation.running }
+      : // Nothing to press while it runs: cancelling it is the next selection's act.
+        undefined
+    : { label: "Resume", onClick: () => void resume(), busy: resuming };
+  const toastError = reactivating ? reactivation.error : resumeError;
+  const toastProgress =
+    (reactivating ? reactivation.progress : progress).steps.length > 0 ? (
+      <ResumeProgressList
+        progress={reactivating ? reactivation.progress : progress}
+        nowMs={Date.now()}
+      />
+    ) : null;
 
   return (
     <div
@@ -197,17 +218,7 @@ export function DormantAgentTerminal({
           No recorded output
         </div>
       )}
-      <Toast
-        testId="dormant-agent-toast"
-        message="This session is not running"
-        action={{ label: "Resume", onClick: () => void resume(), busy: resuming }}
-        error={resumeError}
-        progress={
-          progress.steps.length > 0 ? (
-            <ResumeProgressList progress={progress} nowMs={Date.now()} />
-          ) : null
-        }
-      />
+      <Toast testId="dormant-agent-toast" message={toastMessage} action={toastAction} error={toastError} progress={toastProgress} />
       <InlineError
         testId="dormant-agent-terminal-error"
         message={terminalClient === null ? NO_TERMINAL_CLIENT : historyError}

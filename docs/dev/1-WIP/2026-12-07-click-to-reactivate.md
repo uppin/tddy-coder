@@ -83,11 +83,11 @@ The first push is `useSessionReactivation` and `DormantAgentTerminal`'s `reactiv
 
 ## Scope
 
-- [ ] Selecting a was-live session streams one resume, with progress.
-- [ ] Selecting an unreachable session streams one re-attach-only, with "Reconnecting…", the reason and Retry.
-- [ ] A stopped session starts nothing.
-- [ ] Reselection cancels.
-- [ ] The project main entry selects first, then streams the ensure.
+- [x] Selecting a was-live session streams one resume, with progress.
+- [x] Selecting an unreachable session streams one re-attach-only, with "Reconnecting…", the reason and Retry.
+- [x] A stopped session starts nothing.
+- [x] Reselection cancels.
+- [x] The project main entry selects first, then streams the ensure.
 
 ## Technical Changes
 
@@ -106,11 +106,11 @@ Per the Responsibility section.
 
 ## Implementation Milestones
 
-- [ ] Reactivation starts exactly once per selection of a was-live or unreachable session.
-- [ ] Mode by liveness.
-- [ ] Cancel on reselection.
-- [ ] Toast shows message, progress, error, Retry.
-- [ ] Home entry: select, then stream.
+- [x] Reactivation starts exactly once per selection of a was-live or unreachable session.
+- [x] Mode by liveness.
+- [x] Cancel on reselection.
+- [x] Toast shows message, progress, error, Retry.
+- [x] Home entry: select, then stream.
 
 ## Testing Plan
 
@@ -138,6 +138,40 @@ Cypress component tests with `mountWithRpc` + `anInMemoryRpcBackend`:
   - `DormantAgentTerminal` gains `reactivation` and `onRetryReactivation`.
   - The in-memory backend's `streamEnsureProjectHomeSession` scenario is `Unimplemented` when absent.
 - **For green:** once the main entry streams its ensure, the existing home specs that stub only the unary `EnsureProjectHomeSession` (`ProjectHomeReplaceAcceptance`, `ProjectHomeSetupPaneAcceptance`, `SessionsDrawerProjectSettingsAcceptance`, `SessionsDrawerProjectHomeAcceptance`) need a streamed fixture. A `setup`/replace (with `start`) may stay unary, which is green's call to record.
+
+### Green's calls, recorded
+
+- **A plain ensure streams; a `start` spec stays unary.** `useEnsureProjectHome.ensure` now runs
+  `StreamEnsureProjectHomeSession` (its events are the reactivation toast's progress); `start`
+  (the setup pane and **Replace main**, which carry a start spec) keeps the unary
+  `EnsureProjectHomeSession`. Of the four specs above only
+  `SessionsDrawerProjectHomeAcceptance` exercised the plain ensure — it now mounts the screen with
+  a streamed fixture; the other three never leave the `start` path and are untouched.
+- **The main entry's click is begun before its selection lands.** `ProjectHomeEntry` passes its
+  `homeSessionId` through `onEnsureProjectHome`; the screen selects it and starts the ensure in the
+  same click, and the selection effect skips a session already reactivating — so the ensure is
+  that selection's one reactivation, and no resume runs beside it. The ensure reads "Ensuring…"
+  for its message in the same toast; its failure keeps the unary flow's `NOT_FOUND` → setup-pane
+  routing. The entry's own pending and error displays are gone — the toast is the single surface
+  showing reactivation progress, as the changeset's State B says.
+- **Retry is the toast's manual Retry, not the resume retry cycle.** The cycle (`#target-key` 3/3)
+  still owns the explicit Resume; a reactivation re-runs only when its Retry is pressed, and the
+  passphrase prompt and attach claim are shared with `resume` unchanged.
+- **Test adjustments (selectors and fixtures only; no assertion changed):**
+  - `SessionReactivateOnSelectAcceptance` found the was-live and unreachable rows with
+    `selectEndedSession`, whose fold lookup assumes a row under the **More** fold. Since n4 landed,
+    was-live and unreachable rows sit with the **Active** group, so the lookup never found them and
+    four tests failed before reaching their own assertions. They now click the row where it stands
+    (`drawerItem(id).click()`); the stopped session's selection still goes through
+    `selectEndedSession`. Every assertion is exactly as the contract committed it. (Recorded at the
+    orchestrator's direction.)
+  - The cancel test's held stream now waits on the handler context's `signal` (the third argument
+    `aSessionServiceBackend`'s `streamResumeSession` scenario now passes through), because the
+    in-memory transport cancels a stream only when its handler observes the abort — the convention
+    the repo's other held-stream specs already follow. The assertion is unchanged: the stream was
+    let go when another session was selected.
+- **Typecheck:** `tddy-session-web` is excluded from the Web lint gate (known pre-existing errors);
+  against the base branch the package's error count went 190 → 188, none added.
 
 ## Red state (contract commit)
 

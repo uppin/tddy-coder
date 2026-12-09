@@ -49,20 +49,25 @@ const NOT_ATTACHED: SessionAttachment = { state: { status: "idle" }, hint: null 
  * The resume's reply, streamed (`#live-truth` 2/5): each event the daemon reports goes to
  * `onProgress` as it arrives, and the stream's one terminal result is the reply the attach reads.
  * A stream that ends without a result, or errors, is a failed resume — the error propagates to
- * the attach, which shows it.
+ * the attach, which shows it. `mode` chooses how the daemon may bring the session back
+ * (`#live-truth` 5/5); `signal` cancels the stream.
  */
 async function theStreamedResume(
   client: ConnectionClient,
   sessionId: string,
   sessionToken: string,
   onProgress?: ResumeProgressListener,
+  opts: { mode?: ResumeMode; signal?: AbortSignal } = {},
 ): Promise<ResumeSessionResponse> {
   let reply: ResumeSessionResponse | null = null;
-  for await (const event of client.streamResumeSession({
-    sessionToken,
-    sessionId,
-    mode: ResumeMode.RESUME,
-  })) {
+  for await (const event of client.streamResumeSession(
+    {
+      sessionToken,
+      sessionId,
+      mode: opts.mode ?? ResumeMode.RESUME,
+    },
+    opts.signal === undefined ? undefined : { signal: opts.signal },
+  )) {
     if (event.event.case === "result") {
       reply = event.event.value;
     } else {
@@ -90,6 +95,7 @@ export interface UseSessionAttachmentResult {
     sessionToken: string,
     host: HostConnection,
     onProgress?: ResumeProgressListener,
+    opts?: { mode?: ResumeMode; signal?: AbortSignal },
   ): Promise<string | null>;
   deleteSession(
     sessionId: string,
@@ -143,6 +149,7 @@ export function useSessionAttachment(): UseSessionAttachmentResult {
         livekitUrl: string;
         livekitServerIdentity: string;
       }>,
+      signal?: AbortSignal,
     ): Promise<string | null> => {
       setAttachment({ state: { status: "connecting", sessionId }, hint: null });
       try {
@@ -161,6 +168,11 @@ export function useSessionAttachment(): UseSessionAttachmentResult {
       } catch (err) {
         // The daemon's own words, without the transport's `[code]` (see `rpcFailureText`).
         const failure = rpcFailureText(err);
+        if (signal?.aborted) {
+          // The call was cancelled, not refused: the selection has moved on and reset this
+          // attachment, and a cancelled resume is not the new selection's error to show.
+          return failure;
+        }
         setAttachment({ state: { status: "error", error: failure }, hint: null });
         return failure;
       }
@@ -184,13 +196,19 @@ export function useSessionAttachment(): UseSessionAttachmentResult {
       sessionToken: string,
       host: HostConnection,
       onProgress?: ResumeProgressListener,
+      opts?: { mode?: ResumeMode; signal?: AbortSignal },
     ) => {
       setResumeNotice(null);
-      const failure = await attach(sessionId, host, async (client) => {
-        const reply = await theStreamedResume(client, sessionId, sessionToken, onProgress);
-        setResumeNotice(restoredTabsNotice(reply.restoredTabs));
-        return reply;
-      });
+      const failure = await attach(
+        sessionId,
+        host,
+        async (client) => {
+          const reply = await theStreamedResume(client, sessionId, sessionToken, onProgress, opts);
+          setResumeNotice(restoredTabsNotice(reply.restoredTabs));
+          return reply;
+        },
+        opts?.signal,
+      );
       return failure;
     },
     [attach],

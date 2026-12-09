@@ -80,8 +80,15 @@ function aDaemon(streamed?: (sessionId: string, mode: number) => AsyncIterable<R
   });
 }
 
-/** Select `sessionId` in the drawer, whichever group it is listed in. */
+/** Select `sessionId` in the drawer. A was-live or unreachable row sits with the active sessions
+ *  (`#live-truth` 4/5), so its row is clicked where it stands. */
 function selects(backend: SessionServiceBackend, sessionId: string) {
+  mountWithRpc(withSelectedDaemon(<SessionsDrawerScreen />), backend);
+  sessionsDrawerPage.drawerItem(sessionId).click();
+}
+
+/** Select the stopped `sessionId`, whose row sits under its project group's More fold. */
+function selectsStopped(backend: SessionServiceBackend, sessionId: string) {
   mountWithRpc(withSelectedDaemon(<SessionsDrawerScreen />), backend);
   sessionsDrawerPage.selectEndedSession(sessionId);
 }
@@ -166,7 +173,7 @@ describe("Selecting a session that is not running (#live-truth 5/5)", () => {
     const backend = aDaemon();
 
     // When the stopped session is selected
-    selects(backend, STOPPED.sessionId);
+    selectsStopped(backend, STOPPED.sessionId);
 
     // Then the toast offers Resume, and nothing was streamed
     toastResume().should("contain.text", "Resume");
@@ -176,13 +183,17 @@ describe("Selecting a session that is not running (#live-truth 5/5)", () => {
   });
 
   it("cancels a running reactivation when another session is selected", () => {
-    // Given a resume of the was-live session that never finishes, and notes when its stream is let go
+    // Given a resume of the was-live session that is held until its call is let go, and notes when
+    // that happens — the in-memory transport cancels a stream only when its handler observes the
+    // call's abort, as a daemon's handler would.
     let letGo = false;
-    const backend = aDaemon(async function* (sessionId) {
+    const backend = aDaemon(async function* (sessionId, _mode, context) {
       if (sessionId !== WAS_LIVE.sessionId) return;
       try {
         yield aPhase(StartPhase_Step.REATTACH, StartPhase_Boundary.BEGIN);
-        await new Promise<void>(() => {});
+        await new Promise<void>((resolve) =>
+          context.signal.addEventListener("abort", () => resolve(), { once: true }),
+        );
       } finally {
         letGo = true;
       }

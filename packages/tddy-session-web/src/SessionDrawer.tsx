@@ -86,8 +86,11 @@ interface SessionDrawerProps {
   projects?: ReadonlyArray<{ projectId: string; name: string }>;
   /** Each project group's pinned **main** entry (`#project-home` 4/7); absent: no pinned entry. */
   projectHomes?: ReadonlyArray<ProjectHomeInfo>;
-  /** Start, resume or reach the project's home session. Rejects with the daemon's reason. */
-  onEnsureProjectHome?: (projectId: string) => Promise<void>;
+  /**
+   * Bring the project's home session back (`#live-truth` 5/5): given the `homeSessionId` the
+   * entry's click targets, the screen selects it and then streams the ensure.
+   */
+  onEnsureProjectHome?: (projectId: string, homeSessionId: string) => void;
   /** Take the operator to set main up for a project that has none — its pinned entry's click. */
   onSetUpProjectHome?: (projectId: string) => void;
   /**

@@ -1,11 +1,12 @@
 /**
  * Acceptance: each project group in the drawer starts with a pinned **main** entry for the session
- * the project records as its main (`ProjectEntry.home_session_id`). Clicking a set-up main ensures
- * it (`EnsureProjectHomeSession`, no start spec) and selects it; main is not repeated among the
- * group's rows, and is labelled with its model; another session carrying the project-home role (a
- * replaced main) is an ordinary row; a project with no main starts nothing and shows no hint (its
- * click opens the setup pane); the pinned entry offers no **Replace main** (that lives in the settings pane, `#orchestrators` 11/11); the **Other** group has no
- * pinned entry.
+ * the project records as its main (`ProjectEntry.home_session_id`). Clicking a set-up main selects
+ * it and streams the ensure (`StreamEnsureProjectHomeSession`, no start spec — `#live-truth` 5/5);
+ * main is not repeated among the group's rows, and is labelled with its model; another session
+ * carrying the project-home role (a replaced main) is an ordinary row; a project with no main
+ * starts nothing and shows no hint (its click opens the setup pane); the pinned entry offers no
+ * **Replace main** (that lives in the settings pane, `#orchestrators` 11/11); the **Other** group
+ * has no pinned entry.
  *
  * Feature doc: docs/ft/web/session-drawer.md § Pinned main entry.
  * PRD: docs/ft/web/session-drawer.md
@@ -13,17 +14,20 @@
 
 import React from "react";
 import { create } from "@bufbuild/protobuf";
-import { createClient } from "@connectrpc/connect";
-import { anInMemoryRpcBackend } from "tddy-connectrpc-testkit";
 import {
+  EnsureProjectHomeSessionEventSchema,
+  EnsureProjectHomeSessionResponseSchema,
   SessionEntrySchema,
-  SessionService,
   type SessionEntry,
 } from "tddy-client-web/gen/session_pb";
 import { SessionDrawer, type ProjectHomeInfo } from "../../src/SessionDrawer";
-import { useEnsureProjectHome } from "../../src/useEnsureProjectHome";
 import { TooltipProvider } from "tddy-ui-web";
 import { mountWithRpc } from "../support/rpc/inMemory";
+import {
+  aSessionServiceBackend,
+} from "../support/rpc/daemonSessionHostBackend";
+import { DEFAULT_TEST_DAEMON, withSelectedDaemon } from "../support/rpc/withSelectedDaemon";
+import { SessionsDrawerScreen } from "../../src/SessionsDrawerScreen";
 import { projectHomeSetupPage as drawer } from "../support/pages/projectHomeSetupPage";
 import {
   byTestId,
@@ -87,25 +91,42 @@ function aDrawer(
   );
 }
 
-/** The drawer wired to a daemon through `useEnsureProjectHome`, selecting what it ensures. */
-function DrawerWithEnsure({ client, onSelected }: { client: ReturnType<typeof createClient<typeof SessionService>>; onSelected: (id: string) => void }) {
-  const { ensure } = useEnsureProjectHome(client, "tok", onSelected);
-  return (
-    <TooltipProvider delayDuration={0}>
-      <SessionDrawer
-        sessions={[aSession("a1", ALPHA.projectId)]}
-        projects={[ALPHA]}
-        projectHomes={[ALPHA_HOME]}
-        onEnsureProjectHome={(projectId) => ensure(projectId, "")}
-        selectedSessionId={null}
-        onSelectSession={cy.stub()}
-        isOpen
-        onClose={cy.stub()}
-        onOpen={cy.stub()}
-        crossHostSessionsVisible
-      />
-    </TooltipProvider>
-  );
+/** The sessions screen over a daemon listing alpha's main and streaming its ensure. */
+function theSessionsScreen() {
+  const backend = aSessionServiceBackend({
+    sessions: [
+      {
+        sessionId: ALPHA_HOME_SESSION.sessionId,
+        projectId: ALPHA.projectId,
+        sessionRole: "project-home",
+        managedCodebase: true,
+        model: "opus",
+        daemonInstanceId: DEFAULT_TEST_DAEMON.instanceId,
+      },
+    ],
+    projectsOverride: [
+      {
+        projectId: ALPHA.projectId,
+        name: ALPHA.name,
+        mainBranchRef: ALPHA_HOME.mainBranchRef,
+        homeSessionId: ALPHA_HOME.homeSessionId ?? "",
+        daemonInstanceId: DEFAULT_TEST_DAEMON.instanceId,
+      },
+    ],
+    streamEnsureProjectHomeSession: async function* () {
+      yield create(EnsureProjectHomeSessionEventSchema, {
+        event: {
+          case: "result",
+          value: create(EnsureProjectHomeSessionResponseSchema, {
+            session: ALPHA_HOME_SESSION,
+            outcome: "resumed",
+          }),
+        },
+      });
+    },
+  });
+  mountWithRpc(withSelectedDaemon(<SessionsDrawerScreen />), backend);
+  return backend;
 }
 
 /** Test ids of the rows inside a project group, in DOM order. */
@@ -140,24 +161,16 @@ it("each project group shows a pinned main entry first, labelled with main's mod
   rowOrderIn(BETA.projectId).its(0).should("equal", sessionsDrawerProjectHome(BETA.projectId));
 });
 
-it("clicking a set-up main ensures it without a start spec and selects it", () => {
-  // Given a daemon whose ensure answers with the started home session
-  const backend = anInMemoryRpcBackend().onUnary(SessionService.method.ensureProjectHomeSession, () => ({
-    session: ALPHA_HOME_SESSION,
-    outcome: "started",
-  }));
-  const onSelected = cy.stub().as("onSelected");
-  mountWithRpc(
-    <DrawerWithEnsure client={createClient(SessionService, backend.transport())} onSelected={onSelected} />,
-    backend,
-  );
+it("clicking a set-up main selects it at once and ensures it without a start spec", () => {
+  // Given a daemon listing alpha's main, whose streamed ensure answers with it resumed
+  const backend = theSessionsScreen();
 
-  // When
+  // When the pinned main entry is clicked
   drawer.clickMain(ALPHA.projectId);
 
-  // Then
-  drawer.assertEnsuredOnce(backend, { projectId: ALPHA.projectId, start: null });
-  cy.get("@onSelected").should("have.been.calledOnceWith", ALPHA_HOME_SESSION.sessionId);
+  // Then main is selected, and the daemon was asked to ensure it with no start spec
+  drawer.assertSessionSelected(ALPHA_HOME_SESSION.sessionId);
+  drawer.assertStreamedEnsureOnce(backend, { projectId: ALPHA.projectId, withStart: false });
 });
 
 it("main is not repeated in its group's rows", () => {

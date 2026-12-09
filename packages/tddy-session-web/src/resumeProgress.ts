@@ -5,7 +5,7 @@
  * PRD: docs/ft/daemon/1-WIP/PRD-2026-12-07-resume-progress.md
  */
 
-import type { ResumeSessionEvent } from "tddy-client-web/gen/session_pb";
+import type { EnsureProjectHomeSessionEvent, ResumeSessionEvent } from "tddy-client-web/gen/session_pb";
 import { StartPhase_Boundary, StartPhase_Step } from "tddy-client-web/gen/session_pb";
 
 /** One step of a resume, as the toast lists it. */
@@ -33,8 +33,11 @@ export const RESUME_STEP_LABELS: Partial<Record<StartPhase_Step, string>> = {
 /** Nothing reported yet. */
 export const NO_RESUME_PROGRESS: ResumeProgressState = { steps: [], lastRemoteCall: null };
 
-/** A listener for a streamed resume's events, as they arrive. */
-export type ResumeProgressListener = (event: ResumeSessionEvent) => void;
+/** An event of a streamed resume or project-home ensure — the progress plumbing folds either. */
+export type ResumeProgressEvent = ResumeSessionEvent | EnsureProjectHomeSessionEvent;
+
+/** A listener for a streamed resume's or ensure's events, as they arrive. */
+export type ResumeProgressListener = (event: ResumeProgressEvent) => void;
 
 /**
  * `state` after `event`, received at `nowMs`: a phase BEGIN appends its step running, its END marks
@@ -42,7 +45,7 @@ export type ResumeProgressListener = (event: ResumeSessionEvent) => void;
  */
 export function resumeProgressAfter(
   state: ResumeProgressState,
-  event: ResumeSessionEvent,
+  event: ResumeProgressEvent,
   nowMs: number,
 ): ResumeProgressState {
   const kind = event.event;

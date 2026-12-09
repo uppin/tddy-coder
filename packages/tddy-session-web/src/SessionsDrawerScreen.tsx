@@ -43,6 +43,7 @@ import { useSessionsDrawerAttachClaims } from "./useSessionsDrawerAttachClaims";
 import { useSessionsDrawerProjects } from "./useSessionsDrawerProjects";
 import { useSessionsDrawerProjectHomes } from "./useSessionsDrawerProjectHomes";
 import { useEnsureProjectHome } from "./useEnsureProjectHome";
+import { useSessionReactivation, type EnsureHome } from "./useSessionReactivation";
 import { useSessionsDrawerRuntimeRegistry } from "./useSessionsDrawerRuntimeRegistry";
 import { useSessionsDrawerSessionList } from "./useSessionsDrawerSessionList";
 import { useSessionsDrawerRuntimeAttachment } from "./useSessionsDrawerRuntimeAttachment";
@@ -241,7 +242,7 @@ export function SessionsDrawerScreen({
   // A successful resume reads the session as live until the listing says so (the pane only).
   const { liveSelectedSession, markSessionResumed } = useResumedSessionLiveness(sortedSessions, selectedSession);
 
-  const { paneError, resuming, reportAttachFailure, handleResume, resume, resumeRetry, handleDelete, handleTerminate } =
+  const { paneError, resuming, reportAttachFailure, handleResume, resume, reactivate, resumeRetry, handleDelete, handleTerminate } =
     useSessionsDrawerPaneActions({
       selectedSession,
       selectedSessionId,
@@ -368,6 +369,18 @@ export function SessionsDrawerScreen({
     reloadProjects,
   });
 
+  // The selection's own reactivation (`#live-truth` 5/5): a was-live selection streams one resume,
+  // a disconnected one one re-attach-only — cancelled by the next selection, its progress and
+  // errors in the Resume toast. The project main entry's click ensures its main through the same
+  // toast, with the entry selecting main before the ensure streams.
+  const ensureHome: EnsureHome = (projectId, onProgress, signal) =>
+    ensureProjectHome(projectId, selectedInstanceId ?? "", { onProgress, signal });
+  const { reactivation, retry: retryReactivation, startEnsure } = useSessionReactivation(
+    selectedSession,
+    reactivate,
+    ensureHome,
+  );
+
   // The New-session modal's screen-side state (n34): the route it opened over (Close returns
   // there), the values its **More options** hands the New-session form, and what its start says
   // after it left — a Shell start whose tab failed to open.
@@ -453,9 +466,14 @@ export function SessionsDrawerScreen({
             notices={sessionsDrawerListNotices(listLoadError, bulkDeleteFailures, sessionCloses.failures)}
             projects={projects}
             projectHomes={projectHomes}
-            onEnsureProjectHome={(projectId) =>
-              ensureProjectHome(projectId, selectedInstanceId ?? "")
-            }
+            onEnsureProjectHome={(projectId, homeSessionId) => {
+              // The pane switches first; the ensure then streams with its progress in the same
+              // toast (`#live-truth` 5/5). The selection this causes starts no resume beside it:
+              // the ensure was begun here, before the selection landed, and is that selection's
+              // one reactivation.
+              handleSelectSession(homeSessionId);
+              startEnsure(homeSessionId, projectId);
+            }}
             onSetUpProjectHome={openProjectHomeSetup}
             onOpenProjectSettings={handleOpenProjectSettings}
             onNewOrchestrator={openNewSessionModal}
@@ -526,6 +544,8 @@ export function SessionsDrawerScreen({
               onInspectorRestore={handleInspectorRestore}
               onResume={handleResume}
               onResumeSession={resume}
+              reactivation={reactivation}
+              onRetryReactivation={retryReactivation}
               resumeInFlight={resuming !== null && resuming.sessionId === selectedSession?.sessionId}
               onDelete={handleDelete}
               onTerminate={handleTerminate}

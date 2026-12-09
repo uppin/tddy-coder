@@ -36,6 +36,8 @@ export function SessionMainPane({
   onInspectorRestore,
   onResume,
   onResumeSession,
+  reactivation = null,
+  onRetryReactivation,
   resumeInFlight = false,
   onDelete,
   onTerminate,
@@ -211,6 +213,14 @@ export function SessionMainPane({
             onResume={(onProgress) =>
               onResumeSession(selectedSession.sessionId, onProgress)
             }
+            // Only this session's own reactivation: a previous selection's, still unwound in the
+            // hook's state, is not this pane's toast to show.
+            reactivation={
+              reactivation !== null && reactivation.sessionId === selectedSession.sessionId
+                ? reactivation
+                : null
+            }
+            onRetryReactivation={onRetryReactivation}
           />
         }
         agentConversations={agentConversations[selectedSession.sessionId] ?? []}

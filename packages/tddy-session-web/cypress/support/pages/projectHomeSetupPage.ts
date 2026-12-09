@@ -193,6 +193,22 @@ export const projectHomeSetupPage = {
     });
   },
 
+  /**
+   * Asserts `backend` was sent exactly one streamed `StreamEnsureProjectHomeSession`, asking for
+   * `expected` (`#live-truth` 5/5): the pinned entry's ensure is streamed, and the request it
+   * carried named `projectId` with a start spec only when one was given.
+   */
+  assertStreamedEnsureOnce(
+    backend: { streamedEnsures: { projectId: string; withStart: boolean }[] },
+    expected: { projectId: string; withStart: boolean },
+  ) {
+    cy.wrap(backend).should((b) => {
+      expect(b.streamedEnsures).to.deep.equal([
+        { projectId: expected.projectId, withStart: expected.withStart },
+      ]);
+    });
+  },
+
   // ---------------------------------------------------------------------------
   // Projects card
   // ---------------------------------------------------------------------------
