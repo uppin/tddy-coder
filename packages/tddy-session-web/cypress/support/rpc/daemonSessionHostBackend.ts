@@ -71,6 +71,7 @@ import {
   type HostServiceControls,
   type HostServiceScenario,
 } from "./hostServiceBackend";
+import type { HostPromptFeed } from "./hostPromptFeed";
 import {
   aSessionFilesServiceFake,
   type SessionFilesServiceControls,
@@ -230,6 +231,10 @@ export interface SessionServiceScenario
    *  stream carrying every session's activity and attention events (see `./sessionNotificationFeed`).
    *  Default: unimplemented, so a screen that never subscribes is unaffected. */
   sessionNotifications?: SessionNotificationFeed;
+  /** The operator's host prompt feed and its answer call, served by `StreamHostPrompts` /
+   *  `AnswerHostPrompt` (see `./hostPromptFeed`). Default: unimplemented, so a screen that never
+   *  listens for a host's question is unaffected. */
+  hostPrompts?: HostPromptFeed;
 }
 
 export interface SessionServiceBackend
@@ -308,7 +313,8 @@ export function aSessionServiceBackend(
   const { handlers: closeHandlers, ...closeControls } = aCloseSessionFake(scenario);
 
   const backend = anInMemoryRpcBackend()
-    .implement(HostService, hostHandlers)
+    // One `.implement` for the whole service: a second registration would shadow the first.
+    .implement(HostService, { ...hostHandlers, ...(scenario.hostPrompts ? scenario.hostPrompts.handlers : {}) })
     .implement(WorktreeService, worktreeHandlers)
     .implement(TerminalSessionService, terminalHandlers)
     .implement(SessionFilesService, sessionFilesHandlers)

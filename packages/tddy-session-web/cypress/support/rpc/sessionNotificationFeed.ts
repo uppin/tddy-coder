@@ -12,7 +12,25 @@
 
 import { create } from "@bufbuild/protobuf";
 import { Code, ConnectError } from "@connectrpc/connect";
-import { SessionNotificationEventSchema, SessionNotificationKind, SessionNotificationSource, type SessionNotificationEvent } from "tddy-client-web/gen/activity_pb";
+import {
+  PassphraseNoticeSchema,
+  PassphraseOperation,
+  SessionNotificationEventSchema,
+  SessionNotificationKind,
+  SessionNotificationSource,
+  type SessionNotificationEvent,
+} from "tddy-client-web/gen/activity_pb";
+
+/** The key passphrase a `PENDING_PASSPHRASE` notification names: a host and a prompt, never a key. */
+export interface PassphraseNoticeFrame {
+  readonly daemonInstanceId: string;
+  readonly promptId: string;
+  readonly operation?: PassphraseOperation;
+  /** Defaults to a minute out. */
+  readonly expiresAtUnixMs?: number;
+  /** Set on the resolution notice. Defaults to `false` — the prompt is pending. */
+  readonly resolved?: boolean;
+}
 
 /** One notification, as a spec states it. */
 export interface SessionNotificationFrame {
@@ -26,6 +44,8 @@ export interface SessionNotificationFrame {
   readonly text: string;
   /** Defaults to `Date.now()`, which is what a live daemon stamps. */
   readonly atUnixMs?: number;
+  /** Source `PENDING_PASSPHRASE` only: the passphrase the session waits on (`#key-unlock` 2/7). */
+  readonly passphrase?: PassphraseNoticeFrame;
 }
 
 export interface SessionNotificationFeed {
@@ -66,6 +86,25 @@ export function anAttentionNotification(
     kind: SessionNotificationKind.ATTENTION_REQUIRED,
     text: `🔔 Session ${label}: Claude Code needs your input (permission, question, or your next prompt).`,
     atUnixMs,
+  };
+}
+
+/**
+ * A session waiting on a key passphrase (`#key-unlock` 2/7): attention, from the host prompts, naming
+ * the host that raised the prompt and the prompt — never the key path.
+ */
+export function aPendingPassphraseNotification(
+  sessionId: string,
+  label: string,
+  passphrase: PassphraseNoticeFrame,
+): SessionNotificationFrame {
+  return {
+    sessionId,
+    label,
+    kind: SessionNotificationKind.ATTENTION_REQUIRED,
+    source: SessionNotificationSource.PENDING_PASSPHRASE,
+    text: `🔑 Session ${label}: waiting for a key passphrase`,
+    passphrase,
   };
 }
 
@@ -118,6 +157,15 @@ export function aSessionNotificationFeed(): SessionNotificationFeed {
         source: frame.source ?? SessionNotificationSource.ACTIVITY_STATUS,
         text: frame.text,
         atUnixMs: BigInt(frame.atUnixMs ?? Date.now()),
+        passphrase: frame.passphrase
+          ? create(PassphraseNoticeSchema, {
+              daemonInstanceId: frame.passphrase.daemonInstanceId,
+              promptId: frame.passphrase.promptId,
+              operation: frame.passphrase.operation ?? PassphraseOperation.UNSPECIFIED,
+              expiresAtUnixMs: BigInt(frame.passphrase.expiresAtUnixMs ?? Date.now() + 60_000),
+              resolved: frame.passphrase.resolved ?? false,
+            })
+          : undefined,
       });
       deliverToSubscriber.forEach((deliver) => deliver(event));
     },

@@ -45,6 +45,7 @@ fn a_transition_of(
         activity_status: Some(reported.to_string()),
         message: None,
         activity: None,
+        passphrase: None,
     }
 }
 

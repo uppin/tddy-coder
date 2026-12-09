@@ -113,6 +113,7 @@ fn a_turn_end_of(session_id: &str) -> SessionNotification {
         activity_status: None,
         message: None,
         activity: None,
+        passphrase: None,
     }
 }
 

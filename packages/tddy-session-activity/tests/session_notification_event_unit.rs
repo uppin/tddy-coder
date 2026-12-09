@@ -29,6 +29,7 @@ fn a_session_end(outcome: &str, exit_code: Option<i32>) -> SessionNotification {
         activity_status: None,
         message: None,
         activity: None,
+        passphrase: None,
     }
 }
 

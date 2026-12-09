@@ -27,6 +27,7 @@ import React, { useState } from "react";
 import { encryptForHost } from "./encryptForHost";
 import type { KeyPinVerdict } from "./hostKeyPinning";
 import { HostKeyContinuityNotices, keyContinuityBlocks } from "./HostKeyContinuityNotices";
+import type { HostPromptOperation } from "tddy-client-web/gen/host_pb";
 
 export interface HostPassphraseDialogProps {
   hostId: string;
@@ -71,6 +72,14 @@ export interface HostPassphraseDialogProps {
    */
   onAcceptChangedKey: () => void;
   onCancel: () => void;
+  /**
+   * The session the key is needed by, when the prompt belongs to one (`#key-unlock` 2/7) — so an
+   * operator answering from a session's inbox item reads *whose* question this is. Omitted for a
+   * host-level prompt (the Hosts screen's add-key).
+   */
+  sessionLabel?: string;
+  /** What the key is needed for (clone, push, …), shown beside the key. Omitted when unknown. */
+  operation?: HostPromptOperation;
 }
 
 export function HostPassphraseDialog({
@@ -82,7 +91,12 @@ export function HostPassphraseDialog({
   onSubmit,
   onAcceptChangedKey,
   onCancel,
+  sessionLabel,
+  operation,
 }: HostPassphraseDialogProps): React.ReactElement {
+  // TODO(prompt-inbox): implement — say the session and the operation the key is needed for.
+  void sessionLabel;
+  void operation;
   const [passphrase, setPassphrase] = useState("");
   const [encrypting, setEncrypting] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);

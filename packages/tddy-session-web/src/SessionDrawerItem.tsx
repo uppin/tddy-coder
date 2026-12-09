@@ -4,6 +4,7 @@ import { sessionDrawerLabel } from "./utils/sessionDrawerLabel";
 import { SessionIndicatorDot } from "./SessionIndicatorDot";
 import { SessionDrawerMarkBadge } from "./SessionDrawerMarkBadge";
 import { SessionDrawerCloseControl } from "./SessionDrawerCloseControl";
+import { PendingPassphraseItem } from "./PendingPassphraseItem";
 import type { SessionMetadata } from "./lib/sessionParticipantMetadata";
 import { ORCHESTRATOR_ROLE, PROJECT_HOME_ROLE } from "./utils/projectHomeGroups";
 import { Tooltip, TooltipTrigger, TooltipContent, cn } from "tddy-ui-web";
@@ -152,6 +153,9 @@ export function SessionDrawerItem({ session, isSelected, onClick, depth, hostLab
       >
         {session.sessionId}
       </TooltipContent>
+      {/* A key passphrase this session waits on (`#key-unlock` 2/7) — beside the row's button, never
+          inside it, since the item is a control of its own. */}
+      <PendingPassphraseItem sessionId={session.sessionId} sessionLabel={label} variant="row" />
       {/* Parsed `session` participant-metadata block (req 4) — presence-driven from LiveKit. */}
       {sessionMetadata && (
         <div

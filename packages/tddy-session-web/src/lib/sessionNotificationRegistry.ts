@@ -19,8 +19,29 @@
 
 import type { SessionNotificationState } from "./sessionIndicator";
 import { registerDebugStateReader } from "tddy-react-commons/debug";
+import type { PassphraseNotice, PassphraseOperation } from "tddy-client-web/gen/activity_pb";
 
 export type { SessionNotificationState };
+
+/**
+ * A key passphrase a session is waiting on, as its `PENDING_PASSPHRASE` notification named it
+ * (`#key-unlock` 2/7). The host and the prompt, never the key: the notification bus is scoped to the
+ * OS user and a prompt to the GitHub user it was raised for, so the key path is read only by the
+ * dialog, from the operator's own prompt feed.
+ */
+export interface PendingPassphrase {
+  /** The host that raised the prompt, and the one the answer goes to. */
+  readonly daemonInstanceId: string;
+  readonly promptId: string;
+  readonly operation: PassphraseOperation;
+  readonly expiresAtUnixMs: number;
+}
+
+/** The fields of a `PassphraseNotice` the registry reads. */
+export type PassphraseNoticeLike = Pick<
+  PassphraseNotice,
+  "daemonInstanceId" | "promptId" | "operation" | "expiresAtUnixMs" | "resolved"
+>;
 
 /** A session the stream has mentioned but which has recorded nothing yet. */
 function freshState(): SessionNotificationState {
@@ -65,6 +86,24 @@ export class SessionNotificationRegistry {
     const prev = this.bySessionId.get(sessionId) ?? freshState();
     if (atMs <= prev.seenAtMs) return;
     this.write(sessionId, { ...prev, seenAtMs: atMs });
+  }
+
+  /**
+   * Fold one `PENDING_PASSPHRASE` notification into the session's pending passphrase: an issued
+   * prompt becomes the session's pending one, a resolved one (answered, expired or cancelled)
+   * clears it.
+   */
+  recordPassphraseNotice(sessionId: string, notice: PassphraseNoticeLike): void {
+    // TODO(prompt-inbox): implement
+    void sessionId;
+    void notice;
+  }
+
+  /** The passphrase `sessionId` is waiting on now, or `undefined` when it is waiting on none. */
+  pendingPassphrase(sessionId: string): PendingPassphrase | undefined {
+    // TODO(prompt-inbox): implement
+    void sessionId;
+    return undefined;
   }
 
   /** Store `next` as the session's state (most-recently-written), evict the oldest entries beyond

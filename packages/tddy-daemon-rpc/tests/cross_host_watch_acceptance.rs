@@ -304,6 +304,7 @@ impl World {
             message: None,
             activity: None,
             at_unix_ms: 1_790_000_000_000,
+            passphrase: None,
         };
         match shape {
             Shape::Question(request_id) => {
@@ -684,6 +685,7 @@ async fn a_watch_naming_a_remote_session_it_did_not_start_follows_it() {
             message: None,
             activity: None,
             at_unix_ms: 1_790_000_000_000,
+            passphrase: None,
         })
         .await;
 

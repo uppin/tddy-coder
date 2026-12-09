@@ -342,5 +342,6 @@ fn pr_activity(subscriber: &PrSubscription, text: String, at_unix_ms: u64) -> Se
         message: None,
         activity: None,
         at_unix_ms,
+        passphrase: None,
     }
 }

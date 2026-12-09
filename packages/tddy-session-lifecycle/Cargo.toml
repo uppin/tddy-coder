@@ -132,6 +132,8 @@ http = "1"
 tokio-stream = "0.1"
 
 [dev-dependencies]
+# The context a passphrase prompt is issued with (`#key-unlock` 2/7).
+tddy-ssh-key = { path = "../tddy-ssh-key" }
 tddy-workspace-bins = { path = "../tddy-workspace-bins" }
 # `#fs-port`: the direct-disk-io guard and `MemFs` for this crate's tests.
 tddy-fs = { path = "../tddy-fs", features = ["testing"] }

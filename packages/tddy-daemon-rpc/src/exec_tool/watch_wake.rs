@@ -568,6 +568,7 @@ mod tests {
             at_unix_ms: 1_790_000_000_000,
             message: None,
             activity: None,
+            passphrase: None,
         };
         for _ in 0..WAKE_CUE_CAPACITY {
             trigger.deliver(&notification).await.unwrap();
@@ -600,6 +601,7 @@ mod tests {
             at_unix_ms: 1_790_000_000_000,
             message: None,
             activity: None,
+            passphrase: None,
         };
 
         // Then the trigger wants it, so an idle orchestrator watching its trunk is woken
@@ -625,6 +627,7 @@ mod tests {
             at_unix_ms: 1_790_000_000_000,
             message: None,
             activity: None,
+            passphrase: None,
         };
 
         // Then the trigger does not want it: a PR event is returned by a watch's wait or

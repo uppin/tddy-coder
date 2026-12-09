@@ -63,6 +63,9 @@ pub fn session_notification_event(notification: SessionNotification) -> SessionN
                 ProtoSessionNotificationSource::PendingQuestion
             }
             SessionNotificationSource::SessionEnded => ProtoSessionNotificationSource::SessionEnded,
+            SessionNotificationSource::PendingPassphrase => {
+                ProtoSessionNotificationSource::PendingPassphrase
+            }
             // A message has no wire form: the relay never sends one (`#activity-wake` 5/5).
             SessionNotificationSource::Message => ProtoSessionNotificationSource::Unspecified,
             // Nor has a trunk commit: it is the orchestrator's own activity (`#orchestra` 5/9).
@@ -91,6 +94,8 @@ pub fn session_notification_event(notification: SessionNotification) -> SessionN
             outcome: ended.outcome,
             exit_code: ended.exit_code,
         }),
+        // TODO(prompt-inbox): implement — the kernel's `PassphraseNotice`, field for field.
+        passphrase: None,
     }
 }
 

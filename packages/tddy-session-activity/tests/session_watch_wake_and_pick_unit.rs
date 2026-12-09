@@ -211,6 +211,7 @@ fn a_notification_of(session: &str) -> SessionNotification {
         at_unix_ms: NOW,
         message: None,
         activity: None,
+        passphrase: None,
     }
 }
 

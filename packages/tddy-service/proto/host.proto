@@ -370,6 +370,30 @@ message HostPromptEvent {
   // `ScreenSharingService.InspectHostDesktop` before it opens a desktop, so no prompt carries them.
   // See docs/dev/todo/2026-10-21-host-prompt-offered-auth-methods-is-never-sent.md.
   repeated int32 offered_auth_methods = 8;
+  // The session a key passphrase is asked for, when the prompt belongs to one (`#key-unlock` 2/7).
+  // Empty for a host-level operation.
+  string session_id = 9;
+  // What the key is needed for, shown beside the key.
+  HostPromptOperation operation = 10;
+}
+
+// The operation a key passphrase prompt serves (mirrors `tddy_ssh_key::KeyOperation`).
+enum HostPromptOperation {
+  HOST_PROMPT_OPERATION_UNSPECIFIED = 0;
+  // A session's start clone.
+  HOST_PROMPT_OPERATION_CLONE = 1;
+  // A fetch the daemon runs.
+  HOST_PROMPT_OPERATION_FETCH = 2;
+  // A push the daemon runs.
+  HOST_PROMPT_OPERATION_PUSH = 3;
+  // A worktree sync.
+  HOST_PROMPT_OPERATION_WORKTREE_SYNC = 4;
+  // Adding a project to a host, which clones it.
+  HOST_PROMPT_OPERATION_ADD_PROJECT = 5;
+  // The agent's own git over SSH.
+  HOST_PROMPT_OPERATION_AGENT_GIT = 6;
+  // The daemon's ssh to a plain-ssh target.
+  HOST_PROMPT_OPERATION_TARGET_CONNECTION = 7;
 }
 
 // What the host is asking for.

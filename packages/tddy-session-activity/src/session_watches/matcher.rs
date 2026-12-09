@@ -128,6 +128,9 @@ impl WatchKind {
     ) -> Option<Self> {
         match source {
             SessionNotificationSource::SessionEnded => Some(Self::Ended),
+            // Which watch a session waiting on its owner's key passphrase wakes is decided where an
+            // orchestrator first has to see it (`#key-unlock` 7/7); until then no watch matches it.
+            SessionNotificationSource::PendingPassphrase => None,
             SessionNotificationSource::Agent => Some(Self::AgentNotification),
             SessionNotificationSource::Presenter => Some(Self::Question),
             SessionNotificationSource::PendingQuestion => match question.map(|q| q.kind.as_str()) {

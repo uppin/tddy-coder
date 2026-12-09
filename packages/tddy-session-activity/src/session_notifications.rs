@@ -281,6 +281,7 @@ pub fn notification_for_activity_status(
         activity_status: Some(status.to_string()),
         message: None,
         activity: None,
+        passphrase: None,
     })
 }
 
@@ -320,6 +321,7 @@ pub fn notification_for_idle_transition(
         activity_status: Some(reported_status.to_string()),
         message: None,
         activity: None,
+        passphrase: None,
     }
 }
 
@@ -358,6 +360,7 @@ pub fn notification_for_pending_question(
         activity_status: None,
         message: None,
         activity: None,
+        passphrase: None,
     }
 }
 
@@ -390,6 +393,7 @@ pub fn notification_for_agent_tool_call(
         activity_status: None,
         message: None,
         activity,
+        passphrase: None,
     }
 }
 
@@ -454,6 +458,7 @@ pub fn notification_for_presenter_event(
         activity_status: None,
         message: None,
         activity: None,
+        passphrase: None,
     })
 }
 

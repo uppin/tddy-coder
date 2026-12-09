@@ -3,7 +3,8 @@
 **Date:** 2026-12-09
 **Status:** 🚧 In Progress
 **Type:** Feature
-**Complexity**: 5 — two proto changes (host.proto, activity.proto), daemon + three web packages + desktop, cross-host delivery
+**Complexity**: 5 — two proto changes, a kernel field rolled out to 55 literals in 7 crates, the registry, a bus publisher, three web packages and the Desktop, plus cross-host delivery
+**PR:** #1188 (draft)
 
 ## Initial Discovery
 
@@ -89,23 +90,61 @@ create**. Implementing one here collides with the PR that owns it.
 
 ## Draft PR contract
 
-- The proto fields and messages above, regenerated in Rust and TypeScript.
-- The `PendingPrompt.context` field.
-- The `PromptLifecycleSink` trait with a no-op default.
-- The new `SessionNotificationSource` variant.
-- The web hook and prop signatures, with bodies marked
-  `// TODO(prompt-inbox): implement`.
-- The failing tests below.
+The contract commit publishes the following. Each stub is marked `// TODO(prompt-inbox): implement`.
+
+**Protos** (generated Rust and TypeScript included):
+- `HostPromptEvent.session_id = 9` and `operation = 10`, with `enum HostPromptOperation`.
+- `SESSION_NOTIFICATION_SOURCE_PENDING_PASSPHRASE = 7`.
+- `SessionNotificationEvent.passphrase = 14`, a `PassphraseNotice`.
+- `activity.proto` gets its own `enum PassphraseOperation`. It mirrors `HostPromptOperation`
+  value for value, because importing `host.proto` from `activity.proto` breaks the generated host
+  service module.
+
+**`tddy-daemon-kernel`:**
+- `SessionNotificationSource::PendingPassphrase`.
+- `PassphraseNotice { daemon_instance_id, prompt_id, operation: KeyOperation, expires_at_unix_ms, resolved }`.
+- `SessionNotification.passphrase: Option<PassphraseNotice>`. Following the precedent of `ended`,
+  `passphrase: None` is added to every full-field literal: 55 literals in 7 crates.
+- A re-export of `tddy_ssh_key::KeyOperation`.
+
+**`tddy-host-service`:**
+- `PendingPrompt.context: Option<PromptContext>`.
+- `enum PromptResolution { Answered, Expired, Cancelled }`.
+- `trait PromptLifecycleSink { issued, resolved }`, with no-op defaults.
+- `InMemoryHostPromptRegistry::with_lifecycle_sink`, stubbed.
+- `HostPromptEvent` is built with an empty `session_id` and an `Unspecified` operation until green.
+
+**`tddy-session-lifecycle`:** `passphrase_notices::PassphraseNoticePublisher::new(bus, os_user_for_github, sessions_base_for, agents, daemon_instance_id)`,
+implementing `PromptLifecycleSink`, stubbed. It sits here because this crate depends on both the
+host service and the bus. The daemon's part is one wiring line, added at green.
+
+**Match arms on the new source:**
+- The wire mapping and the storage DTO map it to its own variant.
+- Telegram declines it (boundary: no Telegram answer path).
+- Session watches match nothing for it yet. n7 decides which watch an orchestrator's start wakes.
+
+**Web:**
+- `useHostPromptAnswer(instanceId, active, sessionToken, promptId?)`.
+- `HostPassphraseDialog` props `sessionLabel?` and `operation?`.
+- `PendingPassphraseItem({ sessionId, sessionLabel, variant: "row" | "banner" })`, mounted in
+  `SessionDrawerItem` and `SessionMainPane`.
+- `sessionNotificationRegistry.recordPassphraseNotice` / `pendingPassphrase`, wired from
+  `useSessionNotifications`.
+
+**The failing tests** listed below.
 
 ## Green wave
 
-**Wave:** 1 of 3
-**Greenable independently:** yes. Tests issue prompts with a context straight on the registry and
-the in-memory backends. No n1 *behaviour* is exercised.
-**Concurrent with:** n1, n3
-**Blocks:** n4 and n7 (their "the owner sees it waiting" tests need this notification)
+**Wave:** 2 of 3. Pass 2 moved it from wave 1, because the code disproved the plan. The context
+reaches the registry through n1's `HostPromptRegistry::issue_with` (#1187). n1 publishes that
+method so that the two nodes don't both rewrite `issue`. This node's Rust tests therefore need
+n1's `issue_with` behaviour.
+**Greenable independently:** no. It needs n1's `issue_with`, after which green adds the one
+context line.
+**Concurrent with:** n4, n5, n6, once n1 is green. n3 is standalone.
+**Blocks:** n4 and n7 (their "the owner sees it waiting" tests need this notification).
 
-    n1 → n2      n1 ⇒ n4, n5, n6, n7      n2 ⇒ n4, n7      n4 ⇒ n7      (n3: standalone)
+    n1 → n2      n1 ⇒ n2 (issue_with), n4, n5, n6, n7      n2 ⇒ n4, n7      n4 ⇒ n7      (n3: standalone)
 
 ## Summary and background
 
@@ -152,25 +191,34 @@ The levels are:
 
 ## Acceptance tests
 
+**Status (pass 2):** written and failing red. The operator approved them on 2026-12-09.
+
 | Test | File | Validates |
 |---|---|---|
-| `a_prompt_issued_for_a_session_carries_its_session_and_operation` | `packages/tddy-host-service/tests/stream_host_prompts_rpc.rs` | proto fields |
-| `issuing_a_session_prompt_publishes_a_pending_passphrase_notification_without_the_key_path` | `packages/tddy-daemon/tests/runtime_passphrase_notification_acceptance.rs` | bus, attention, no subject |
-| `answering_expiring_or_cancelling_publishes_the_resolution` | same | `resolved` |
-| `a_prompt_with_no_session_publishes_nothing` | same | no context → no notification |
-| `the_drawer_row_offers_unlock_and_answers_that_prompt_on_its_host` | `packages/tddy-session-web/cypress/component/SessionPendingPassphraseAcceptance.cy.tsx` | item → dialog → `AnswerHostPrompt{daemon_instance_id, prompt_id}` |
-| `a_peer_hosts_prompt_appears_in_this_daemons_inbox_and_is_answered_on_the_peer` | same | cross-host |
-| `the_session_view_banner_opens_the_same_dialog` | same | session view |
-| `another_operators_prompt_reads_as_theirs_and_offers_no_dialog` | same | feed has no such prompt |
-| `a_pending_passphrase_is_attention_with_sound_routed_to_the_session` | `packages/tddy-desktop/src-tauri/tests/native_notifications_unit.rs` | desktop rule |
-| `a_focused_window_on_that_session_suppresses_it` | same | suppression |
+| `a_prompt_issued_for_a_session_carries_its_session_and_operation` | `packages/tddy-host-service/tests/stream_host_prompts_rpc.rs` | proto fields 9 and 10 |
+| `issuing_a_session_prompt_publishes_a_pending_passphrase_notification_without_the_key_path` | `packages/tddy-session-lifecycle/tests/passphrase_notices_acceptance.rs` | bus, OS user, label, attention, notice, no key path |
+| `answering_the_prompt_publishes_its_resolution_as_activity` | same | `resolved`, activity |
+| `a_prompt_nobody_answers_publishes_its_resolution_when_it_expires` | same | expiry is a resolution |
+| `a_prompt_with_no_session_publishes_nothing` | same | no context, no notification (asserted with a session prompt as the sentinel, no sleep) |
+| `the drawer row offers unlock and answers that prompt on its host` | `packages/tddy-session-web/cypress/component/SessionPendingPassphraseAcceptance.cy.tsx` | item, dialog bound to that prompt even after a later one, then `AnswerHostPrompt{daemon_instance_id, prompt_id}` |
+| `a peer host's prompt appears in this daemon's inbox and is answered on the peer` | same | cross-host, using a per-daemon backend |
+| `the session view banner opens the same dialog` | same | session view |
+| `another operator's prompt reads as theirs and offers no dialog` | same | the feed lacks the prompt |
+| `a_pending_passphrase_is_attention_with_sound_routed_to_the_session` | `packages/tddy-desktop/src-tauri/tests/native_notifications_unit.rs` | Desktop sound and route |
+| `a_focused_window_on_a_session_waiting_for_a_passphrase_suppresses_its_notice` | same | suppression. The existing focus rule already covers it, so it passes and pins it. |
+
+**Moved:** pass 1 planned the bus tests in `tddy-daemon/tests/runtime_passphrase_notification_acceptance.rs`.
+They now test the publisher where it lives.
 
 ## Decisions & trade-offs
 
 - **Operator decisions (2026-12-09):** the inbox item, the Desktop notification, prompts from peer
   daemons, and no app-wide dialog.
-- **Planner's choice:** the key path stays off the notification. The bus is scoped to the OS user,
-  while prompts are scoped to the GitHub user.
+- **Planner's choices:**
+  - The key path stays off the notification. The bus is scoped to the OS user, while prompts are
+    scoped to the GitHub user.
+  - Pass 2 forced the local `PassphraseOperation` enum, the publisher's placement and the wave
+    change (see the sections above).
 
 ## TODO
 
@@ -178,10 +226,10 @@ The levels are:
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` (Step 2b)
 - [x] Create/update PRD documentation
 - [x] Create changeset (this document)
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
-- [ ] USER REVIEW — acceptance tests
-- [ ] TDD Red — write failing unit/integration tests
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
+- [x] USER REVIEW — acceptance tests
+- [x] TDD Red — write failing unit/integration tests
 - [ ] TDD Green — implement with quality code
 - [ ] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete
@@ -202,6 +250,16 @@ The levels are:
 ## Technical debt & production readiness
 
 ## Refactoring needed
+
+### From @red (TDD Red Phase)
+
+- `packages/tddy-session-web/cypress/support/rpc/hostPromptFeed.ts` is a third copy of the host
+  prompt feed fake (after `tddy-hosts-web`'s and `tddy-web`'s, which are identical), grown by
+  `session_id` and `operation`. `cypress/support/hostKeys.ts` is a subset of `tddy-hosts-web`'s.
+  Cypress support is not exported across packages; a shared testkit export would retire all three.
+- `useHostPromptsFor` holds only the latest prompt of a host. The drawer-row test raises a second
+  prompt after the session's own, so a `promptId`-bound answer hook must keep its own prompt when a
+  later one lands (filter frames by id on arrival, or track prompts by id), not filter the latest.
 
 ### From /validate-changes
 

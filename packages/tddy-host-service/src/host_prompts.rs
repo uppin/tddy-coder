@@ -69,6 +69,35 @@ pub struct PendingPrompt {
     /// Human-readable subject — the key being unlocked. **Never a secret.**
     pub subject: String,
     pub expires_at_unix_ms: i64,
+    /// The session and operation the prompt is about, when it belongs to one (`#key-unlock` 2/7).
+    /// `None` for a host-level prompt (the Hosts screen's add-key, a desktop's credentials).
+    pub context: Option<tddy_ssh_key::PromptContext>,
+}
+
+/// How a prompt stopped being answerable (`#key-unlock` 2/7).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PromptResolution {
+    /// Its operator answered it.
+    Answered,
+    /// Nobody answered before it expired.
+    Expired,
+    /// Its operator cancelled it, or the operation waiting on it gave up.
+    Cancelled,
+}
+
+/// Told when the registry issues a prompt and when one stops being answerable, so the daemon can
+/// show a session's pending passphrase in its inbox (`#key-unlock` 2/7). Both default to doing
+/// nothing.
+pub trait PromptLifecycleSink: Send + Sync {
+    /// `prompt` was issued.
+    fn issued(&self, prompt: &PendingPrompt) {
+        let _ = prompt;
+    }
+
+    /// The prompt `prompt_id` was resolved `how`.
+    fn resolved(&self, prompt_id: &str, how: PromptResolution) {
+        let _ = (prompt_id, how);
+    }
 }
 
 /// Why an answer was refused.
@@ -215,6 +244,14 @@ impl InMemoryHostPromptRegistry {
         }
     }
 
+    /// This registry, telling `sink` about every prompt it issues and resolves (`#key-unlock` 2/7).
+    #[must_use]
+    pub fn with_lifecycle_sink(self, sink: std::sync::Arc<dyn PromptLifecycleSink>) -> Self {
+        // TODO(prompt-inbox): implement
+        let _ = sink;
+        todo!("prompt-inbox: InMemoryHostPromptRegistry::with_lifecycle_sink")
+    }
+
     /// Put `prompt` on the feed with its answer channel, expiring everything that can no longer be
     /// answered. What `issue` and [`Self::issue_with`] do after they have stamped a prompt.
     fn register(&self, prompt: PendingPrompt, now_unix_ms: i64) -> PendingPrompt {
@@ -262,6 +299,8 @@ impl HostPromptRegistry for InMemoryHostPromptRegistry {
             kind: issue.kind,
             subject: issue.subject.to_string(),
             expires_at_unix_ms: issue.now_unix_ms + issue.ttl.as_millis() as i64,
+            // TODO(prompt-inbox): implement — the issue's context becomes the prompt's.
+            context: None,
         };
         self.register(prompt, issue.now_unix_ms)
     }

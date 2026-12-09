@@ -20,7 +20,7 @@ use crate::host_prompts::{HostPromptRegistry, PendingPrompt, PromptKind};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 use tddy_rpc::Status;
-use tddy_service::proto::host::{HostPromptEvent, HostPromptKind};
+use tddy_service::proto::host::{HostPromptEvent, HostPromptKind, HostPromptOperation};
 use tokio::sync::broadcast::error::RecvError;
 use tokio::sync::mpsc::UnboundedSender;
 
@@ -146,6 +146,9 @@ fn forward(
         // Left empty: the methods a desktop advertises are read on demand by `InspectHostDesktop`,
         // which the viewer calls before it opens a desktop, so no prompt carries them.
         offered_auth_methods: Vec::new(),
+        // TODO(prompt-inbox): implement — the session and operation from `prompt.context`.
+        session_id: String::new(),
+        operation: HostPromptOperation::Unspecified as i32,
     }))
     .is_ok()
 }

@@ -9,6 +9,8 @@ name = "tddy_daemon_kernel"
 path = "src/lib.rs"
 
 [dependencies]
+# `PassphraseNotice.operation`: what a pending key passphrase is for (`#key-unlock` 2/7).
+tddy-ssh-key = { path = "../tddy-ssh-key" }
 # `#fs-port`: the filesystem port every disk read and write goes through.
 tddy-fs = { path = "../tddy-fs" }
 anyhow = "1"

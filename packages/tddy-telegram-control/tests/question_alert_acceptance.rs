@@ -62,6 +62,7 @@ fn a_permission_request() -> QuestionNotificationBuilder {
             activity_status: None,
             message: None,
             activity: None,
+            passphrase: None,
         },
     }
 }
