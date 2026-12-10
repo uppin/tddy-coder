@@ -152,11 +152,13 @@ pub(crate) async fn settle_the_resumed_git_key_on_the_target(
         .map_err(|refusal| refusal.status())
 }
 
-/// Whether a start may ask its operator for a key's passphrase: a start an agent tool made —
-/// the `StartSession` exec tool and `spawn_conversation` always name the session they act for in
-/// `orchestrator_session_id`, the New-session form never does — and a daemon with no askpass
-/// endpoint or a caller with no GitHub user cannot. [`tddy_ssh_key::KeyPrompting::FailFast`]
-/// otherwise, waiting `wait` about `operation`.
+/// Whether a start may ask for a key's passphrase: a daemon with no askpass endpoint or a caller
+/// with no GitHub user cannot. [`tddy_ssh_key::KeyPrompting::FailFast`] otherwise, waiting `wait`
+/// about `operation` — except that a start an agent tool made — the `StartSession` exec tool and
+/// `spawn_conversation` always name the session they act for in `orchestrator_session_id`, the
+/// New-session form never does — waits [`tddy_ssh_key::PromptWait::MidSession`] instead: nobody is
+/// at a form to answer, so the owner of the orchestrating session is asked through the inbox,
+/// where the prompt can outlive the start.
 fn start_prompting<'a>(
     req: &StartSessionRequest,
     operator: Option<&'a str>,
@@ -164,10 +166,11 @@ fn start_prompting<'a>(
     wait: tddy_ssh_key::PromptWait,
     operation: tddy_ssh_key::KeyOperation,
 ) -> tddy_ssh_key::KeyPrompting<'a> {
-    if !req.orchestrator_session_id.trim().is_empty() {
-        // Nobody is at a form to answer — the agent tool named the session it acts for.
-        return tddy_ssh_key::KeyPrompting::FailFast;
-    }
+    let wait = if !req.orchestrator_session_id.trim().is_empty() {
+        tddy_ssh_key::PromptWait::MidSession
+    } else {
+        wait
+    };
     match (operator, asker) {
         (Some(operator), Some(asker)) => tddy_ssh_key::KeyPrompting::AskOperator {
             operator,
@@ -184,11 +187,11 @@ fn start_prompting<'a>(
 }
 
 /// The prompting a start `req` may do ([`tddy_ssh_key::KeyPrompting`]):
-/// [`tddy_ssh_key::KeyPrompting::FailFast`] for a start an agent tool made —
-/// the `StartSession` exec tool and `spawn_conversation` always name the session they act for in
-/// `orchestrator_session_id`, the New-session form never does — and for a daemon with no askpass
-/// endpoint or a caller with no GitHub user; [`tddy_ssh_key::KeyPrompting::AskOperator`] otherwise,
-/// waiting [`tddy_ssh_key::PromptWait::AtStart`] about the start's clone.
+/// [`tddy_ssh_key::KeyPrompting::FailFast`] for a daemon with no askpass endpoint or a caller with
+/// no GitHub user; [`tddy_ssh_key::KeyPrompting::AskOperator`] otherwise, waiting
+/// [`tddy_ssh_key::PromptWait::AtStart`] about the start's clone — except that a start an agent
+/// tool made waits [`tddy_ssh_key::PromptWait::MidSession`] instead: its owner is asked through
+/// the inbox of the orchestrating session the tool named, where the prompt can outlive the start.
 pub(crate) fn start_key_prompting<'a>(
     req: &StartSessionRequest,
     operator: Option<&'a str>,
@@ -204,9 +207,10 @@ pub(crate) fn start_key_prompting<'a>(
 }
 
 /// The prompting a start's connection key is settled with, the same rule
-/// [`start_key_prompting`] applies — a start an agent tool made, a daemon with no askpass endpoint
-/// and a caller with no GitHub user all fail fast — but about the daemon host's own ssh to the
-/// target ([`tddy_ssh_key::KeyOperation::TargetConnection`]), not the start's clone.
+/// [`start_key_prompting`] applies — a daemon with no askpass endpoint and a caller with no GitHub
+/// user fail fast, and an agent tool's start asks its owner with the mid-session wait — but about
+/// the daemon host's own ssh to the target
+/// ([`tddy_ssh_key::KeyOperation::TargetConnection`]), not the start's clone.
 pub(crate) fn start_connection_key_prompting<'a>(
     req: &StartSessionRequest,
     operator: Option<&'a str>,

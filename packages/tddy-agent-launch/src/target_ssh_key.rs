@@ -7,6 +7,10 @@
 //! target** with n1's loader, asking the session's owner with the mid-session wait and the context
 //! `{session, AgentGit}`, and loads it into the target's agent with `ssh-add -t <lifetime>`.
 //!
+//! [`TargetSessionsSshKeys`] is the daemon-wide side of that: the port the activity service holds,
+//! which resolves one of this host's target sessions to its owner and its target's shell, and hands
+//! the request to a [`TargetSshKeyHandler`] for it.
+//!
 //! A session that forwards the operator's agent is never checked (#1102).
 
 use std::sync::Arc;
@@ -14,7 +18,13 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use tddy_core::toolcall::{SshKeyHandler, SshKeyRequest, SshKeyResponse};
 use tddy_remote_shell::RemoteShell;
-use tddy_ssh_key::{KeyLoading, OperatorPassphrase};
+use tddy_session_activity::service::own_session_ssh_key::OwnSessionSshKeys;
+use tddy_ssh_key::{
+    settle_key_for_ssh_host, KeyLoading, KeyOperation, KeyPrompting, KeyRefusal,
+    OperatorPassphrase, PromptContext, PromptWait, SshDestination,
+};
+
+use crate::launch_ports::LaunchSessions;
 
 /// Answers one target session's `ssh-key` requests, for its owner.
 pub struct TargetSshKeyHandler {
@@ -31,8 +41,112 @@ pub struct TargetSshKeyHandler {
 #[async_trait]
 impl SshKeyHandler for TargetSshKeyHandler {
     async fn ssh_key(&self, request: SshKeyRequest) -> SshKeyResponse {
-        // TODO(target-git-key): implement
-        let _ = request;
-        todo!("target-git-key: TargetSshKeyHandler::ssh_key")
+        let destination = SshDestination::to(request.host).with_options(request.options);
+        let prompting = KeyPrompting::AskOperator {
+            operator: &self.owner,
+            asker: &*self.asker,
+            wait: PromptWait::MidSession,
+            context: PromptContext {
+                session_id: Some(self.session_id.clone()),
+                operation: KeyOperation::AgentGit,
+            },
+        };
+        match settle_key_for_ssh_host(&*self.target_shell, &destination, prompting, &self.loading)
+            .await
+        {
+            Ok(_) => SshKeyResponse::Ready,
+            Err(KeyRefusal::Unanswered { .. }) => SshKeyResponse::Expired,
+            Err(KeyRefusal::NotAnswered { .. }) => SshKeyResponse::Cancelled,
+            Err(refusal) => SshKeyResponse::Refused {
+                // The refusal's own words name the machine, the key and the fix — never a secret.
+                reason: refusal.to_string(),
+            },
+        }
+    }
+}
+
+/// The activity service's port for every target session this daemon holds
+/// ([`LaunchSessions::own_session_ssh_keys`]): one request is settled by the handler of the
+/// session it names, whose owner and target's shell are read from the session's record here.
+pub struct TargetSessionsSshKeys {
+    pub launch: LaunchSessions,
+}
+
+#[async_trait]
+impl OwnSessionSshKeys for TargetSessionsSshKeys {
+    async fn settle(
+        &self,
+        os_user: &str,
+        session_id: &str,
+        request: SshKeyRequest,
+    ) -> SshKeyResponse {
+        let refused = |reason: String| SshKeyResponse::Refused { reason };
+
+        // The session id is untrusted input that becomes a path component below.
+        if let Err(error) = tddy_core::session_lifecycle::validate_session_id_segment(session_id) {
+            return refused(error.message().to_string());
+        }
+        let Some(sessions_base) = tddy_daemon_kernel::user_paths::sessions_base_for_user(
+            os_user,
+            Some(&self.launch.tddy_data_dir),
+        ) else {
+            return refused(format!(
+                "the sessions of {os_user} are not on this host, so session {session_id} has no \
+                 key to settle here"
+            ));
+        };
+        let session_dir =
+            tddy_core::session_lifecycle::unified_session_dir_path(&sessions_base, session_id);
+        let metadata = match tddy_core::read_session_metadata(&session_dir) {
+            Ok(metadata) => metadata,
+            Err(_) => {
+                return refused(format!(
+                    "the record of session {session_id} could not be read"
+                ));
+            }
+        };
+        // The owner is the session's recorded GitHub user — the one asked, never the OS user.
+        let Some(owner) = metadata
+            .owner_subject
+            .as_deref()
+            .filter(|owner| !owner.is_empty())
+        else {
+            return refused(format!(
+                "session {session_id} records no owner to ask about its SSH key"
+            ));
+        };
+        let target = match self
+            .launch
+            .tab_target_shell()
+            .target_of(&session_dir, owner)
+        {
+            Ok(target) => target,
+            Err(status) => return refused(status.message().to_string()),
+        };
+        let Some(asker) = self.launch.askpass.clone() else {
+            return refused(
+                "this host has no askpass endpoint to ask the session's owner through".to_string(),
+            );
+        };
+        let handler = TargetSshKeyHandler {
+            owner: owner.to_string(),
+            session_id: session_id.to_string(),
+            target_shell: target.shell,
+            asker,
+            loading: self.launch.the_target_key_loading(),
+        };
+        handler.ssh_key(request).await
+    }
+}
+
+impl LaunchSessions {
+    /// What settles a target session's SSH key for its agent's git, as the activity service asks
+    /// (`#key-unlock` 7/7): this host, over every session it holds.
+    pub fn own_session_ssh_keys(
+        &self,
+    ) -> tddy_session_activity::service::own_session_ssh_key::SharedOwnSessionSshKeys {
+        Arc::new(TargetSessionsSshKeys {
+            launch: self.clone(),
+        })
     }
 }

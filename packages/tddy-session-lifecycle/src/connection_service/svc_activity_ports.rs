@@ -90,7 +90,8 @@ impl DaemonSessionHost {
             local: ActivityServiceImpl::new(self.activity_ports())
                 .with_question_answers(self.answer_wait_ports())
                 .with_path_access(self.path_access_requests())
-                .with_agents(self.coding_agents.agents_shared()),
+                .with_agents(self.coding_agents.agents_shared())
+                .with_own_session_ssh_keys(self.launch_sessions().own_session_ssh_keys()),
         }
     }
 
