@@ -85,6 +85,32 @@ An HTTPS remote never reaches the wrapper: git invokes `GIT_SSH_COMMAND` only fo
 sandboxed session's agent reaches the same handler through its host-side relay; a target session's
 agent does not use the wrapper yet.
 
+## The daemon's own git
+
+Several git operations over SSH are run by the daemon itself, not by a session's agent, and each of
+them settles the remote's key first, through the host's key gate — the same check, prompt and load
+as a start clone, as the operation's OS user:
+
+- **A worktree's push and pull, and its sync-state read** (the inspector's Worktree tab):
+  `PushWorktree` asks about a push, `PullWorktree` and the sync-state read about a fetch — each
+  caller asked with the mid-session wait, the prompt naming the session and the operation. The
+  remote whose key is settled is the one the branch's upstream tracks, or the publish remote when
+  the branch is unpublished; its destination is the remote's configured URL — before any `insteadOf`
+  rewrite — with the port the URL carries as `-p`. A remote not reached over SSH (a local path, a
+  `https://` URL) settles nothing and asks nobody.
+- **Adding a project to a host** (`AddProjectToHost`, and `CreateProject`'s clone): the caller is
+  asked with the at-start wait (120 s), no session in the prompt — the operator is at the form. The
+  clone then runs in batch mode, with the configured `git.ssh_command`'s options kept
+  (`batch_mode_ssh_command`): a key that is still not usable fails the clone at once instead of
+  prompting.
+- **The work-queue git tools' fetch**: a rebase, propagation or landing fetches the project's
+  remote first, and that fetch settles the key, asking the calling session's owner with the
+  mid-session wait — the same fetch the engines run before they rebase.
+
+With nobody to ask — a schedule firing in the background, no caller to answer — the fetch fails at
+once, readably, naming the key, the host and `ssh-add <key>`, and raises no prompt. Cancel or expiry
+fails the operation the same way.
+
 ## When the start cannot settle the key
 
 | Situation | What happens |
@@ -170,8 +196,13 @@ sessions' keys are loaded with the same lifetime.
   [the deferred verification entry](../../dev/todo/2026-10-17-clone-passphrase-prompt-verification-gaps.md).
 - A same-UID process on the machine can inspect `ssh-add`'s memory or read the agent. The daemon's guarantee
   covers its own interfaces only.
-- Other daemon-run git over SSH (fetch, push, worktree sync, the project coordinate handlers' clone) does not
-  ask; the first clone usually leaves the key in the agent, so they succeed afterwards.
+- The worktree sync's own git (the fetch inside a sync-state read, the pull and the push) runs with
+  the key settled but not in batch mode — the sync's git helpers predate the key gate and carry no
+  `GIT_SSH_COMMAND`; after a settle the key is in the agent and ssh asks nobody, and stdin is closed,
+  so a host-key question fails rather than hangs. A schedule armed through the work-queue tool fires
+  its fetch without settling (the gate cannot reach that port without growing a recorded oversized
+  file) —
+  [the deferred entry](../../dev/todo/2026-12-10-key-unlock-daemon-git-key-tool-armed-schedule-fetch-settles-nobody.md).
 
 ## Out of scope
 

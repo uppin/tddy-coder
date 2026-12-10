@@ -118,6 +118,9 @@ pub(crate) struct HostInstalls {
         Option<Arc<tddy_session_activity::session_watches::SessionWatchStore>>,
     /// This host's automations (`#automations` 2/4), installed by the composition root.
     pub(super) automations: Option<Arc<tddy_automations::AutomationStore>>,
+    /// Settles the SSH key of the daemon's own git — the add-project clone, the work-queue fetch
+    /// (`#key-unlock` 5/7); `None` runs that git as before.
+    pub(super) git_key_gate: Option<Arc<dyn tddy_worktree_service::git_key_gate::GitKeyGate>>,
     /// This host's recorded metrics (`#bounds` 12/13), installed by the composition root.
     pub(super) metrics_store: Option<Arc<tddy_metrics_store::MetricsStore>>,
     /// The central watch over each project's remote trunk (`#orchestra` 5/9); `None` on a host

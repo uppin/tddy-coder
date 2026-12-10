@@ -57,6 +57,7 @@ impl WorktreeServiceImpl {
             target_shells: Arc::new(crate::target_worktrees::NoTargetShells),
             target_row_bus: Arc::default(),
             pull_requests: Arc::default(),
+            git_key_gate: None,
             tddy_data_dir,
             user_resolver,
             config,

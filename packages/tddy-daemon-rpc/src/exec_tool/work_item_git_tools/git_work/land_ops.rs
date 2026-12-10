@@ -23,7 +23,7 @@ use super::{node_of, GitEnv};
 use crate::work_queue::move_activity::MovedQueue;
 
 /// Drive an engine future from the blocking thread the git work runs on.
-fn drive<T>(future: impl std::future::Future<Output = T>) -> T {
+pub(super) fn drive<T>(future: impl std::future::Future<Output = T>) -> T {
     tokio::runtime::Handle::current().block_on(future)
 }
 

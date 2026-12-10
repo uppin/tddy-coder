@@ -65,6 +65,12 @@ pub(super) struct Shared {
 pub(super) struct Served {
     pub(super) host_service_impl: Arc<tddy_host_service::HostServiceImpl>,
     pub(super) worktree_service_impl: Arc<tddy_worktree_service::WorktreeServiceImpl>,
+    /// The prompt asker a key's passphrase is answered through (`#key-unlock` 1/7), shared by the
+    /// session host and the daemon-run git's key gate.
+    pub(super) askpass_endpoint: Arc<tddy_host_service::askpass::AskpassEndpoint>,
+    /// The gate that settles the daemon-run git's SSH key before it runs (`#key-unlock` 5/7),
+    /// shared by the worktree service, the session host and the queue fetch.
+    pub(super) git_key_gate: Arc<dyn tddy_worktree_service::git_key_gate::GitKeyGate>,
     /// The session host roster behind the host service, for the task tools' `RosterHostIds`.
     pub(super) host_roster: Arc<tddy_host_roster::HostRoster>,
     /// The lifecycles the roster was wired with, which the host tools resolve a host's
@@ -142,7 +148,7 @@ impl BuildContext {
             log::error!("reconcile VM run records: {error}");
         }
         self.manage_index_daemon(&mount.config_arc);
-        let askpass_endpoint = self.askpass_prompt_asker(&shared, &served);
+        let askpass_endpoint = served.askpass_endpoint.clone();
         // Open the metrics store before the host is built so the host and the runtime share
         // the one `Arc` (and its one sampler); `into_runtime` reuses this store.
         self.open_metrics_store();

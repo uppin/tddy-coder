@@ -166,6 +166,9 @@ pub(crate) struct ProjectHomeHost {
     pub(crate) automations: Option<Arc<tddy_automations::AutomationStore>>,
     /// This host's recorded metrics, which the two metrics tools read (`#bounds` 12/13).
     pub(crate) metrics_store: Option<Arc<tddy_metrics_store::MetricsStore>>,
+    /// Settles the work-queue fetch's SSH key before git runs (`#key-unlock` 5/7); `None` fetches
+    /// as before.
+    pub(crate) git_key_gate: Option<Arc<dyn tddy_worktree_service::git_key_gate::GitKeyGate>>,
     /// How the stack tools reach GitHub (`#orchestrators` 7/11), late-bound by
     /// [`RpcHandlers::attach_stack_github`](crate::RpcHandlers::attach_stack_github); the GitHub REST
     /// API itself when nothing is attached.
@@ -228,6 +231,7 @@ impl ExecToolRpcHandler {
                 activity: Arc::new(host.activity_service()),
                 automations: host.automations(),
                 metrics_store: host.metrics_store(),
+                git_key_gate: host.git_key_gate(),
                 work_queue_github: Arc::new(OnceLock::new()),
                 group_session_start: Arc::new(OnceLock::new()),
                 worktree_free_space: Arc::new(OnceLock::new()),

@@ -2,12 +2,14 @@
 //! operation runs in the worktree that holds the item's branch, and GitHub is reached as the
 //! project's account.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use async_trait::async_trait;
 use tddy_core::changeset::{WorkItem, WorkQueue};
+use tddy_git::batch_mode_ssh_command;
 use tddy_projects::project_storage::ProjectData;
 use tddy_work_queue::engine::{EngineError, LocalBranchState, QueueGit, QueueGithub};
+use tddy_worktree_service::git_key_gate::settle_the_remote_key;
 use tddy_worktree_service::session_git_ops::{GitOp, PushIdentity};
 use tddy_worktree_service::session_target::SessionTarget;
 
@@ -83,11 +85,52 @@ impl<'a> DaemonQueueWorld<'a> {
     }
 }
 
+/// The queue fetch (`#key-unlock` 5/7): settles `remote`'s SSH key through the env's gate, asking
+/// who the env names, then fetches in batch mode — the configured `git.ssh_command`'s options
+/// kept. With no gate on the env, fetches as before.
+pub(crate) async fn fetch_the_queue_remote(
+    env: &GitEnv,
+    repo_root: &Path,
+    remote: &str,
+) -> Result<(), String> {
+    let Some(gate) = env.git_key_gate.as_ref() else {
+        return git(repo_root, &["fetch", "--quiet", remote]).map(drop);
+    };
+    settle_the_remote_key(
+        gate.as_ref(),
+        repo_root,
+        remote,
+        &env.os_user,
+        env.key_asking.clone(),
+    )
+    .await
+    .map_err(|e| e.0)?;
+    let output = std::process::Command::new("git")
+        .args(["fetch", "--quiet", remote])
+        .current_dir(repo_root)
+        .env("GIT_TERMINAL_PROMPT", "0")
+        .env(
+            "GIT_SSH_COMMAND",
+            batch_mode_ssh_command(env.configured_ssh.as_deref()),
+        )
+        .output()
+        .map_err(|e| format!("git fetch {remote} in {}: {e}", repo_root.display()))?;
+    if !output.status.success() {
+        return Err(format!(
+            "git fetch {remote} in {}: {}",
+            repo_root.display(),
+            String::from_utf8_lossy(&output.stderr).trim()
+        ));
+    }
+    Ok(())
+}
+
 #[async_trait]
 impl QueueGit for DaemonQueueWorld<'_> {
     async fn fetch(&self) -> Result<(), EngineError> {
-        self.git_in_repo(&["fetch", "--quiet", &self.remote])
-            .map(drop)
+        fetch_the_queue_remote(self.env, &self.repo_root, &self.remote)
+            .await
+            .map_err(failed)
     }
 
     async fn local_branch_state(&self, branch: &str) -> Result<LocalBranchState, EngineError> {

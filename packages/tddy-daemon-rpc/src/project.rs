@@ -7,6 +7,7 @@ mod coordinate_handlers;
 mod coordinate_route;
 mod entries;
 mod fan_out;
+mod git_key_settling;
 mod lifecycle_listing;
 mod orchestrator_defaults;
 mod pending_waits;
@@ -46,6 +47,9 @@ pub struct ProjectRpcHandler {
     /// This host's automations, which the operator lists (`#automations` 4/4); `None` on a host
     /// with none installed.
     pub(super) automations: Option<Arc<tddy_automations::AutomationStore>>,
+    /// Settles the add-project clone's SSH key, asking the caller (`#key-unlock` 5/7): the host's
+    /// gate. `None` clones as before.
+    pub(super) git_key_gate: Option<Arc<dyn tddy_worktree_service::git_key_gate::GitKeyGate>>,
 }
 
 /// Where a clone runs: the backend this daemon was started with, and the forked worker that backend
@@ -72,6 +76,7 @@ impl ProjectRpcHandler {
             terminals: host.terminal_sessions(),
             session_watches: host.session_watches(),
             automations: host.automations(),
+            git_key_gate: host.git_key_gate(),
         }
     }
 }

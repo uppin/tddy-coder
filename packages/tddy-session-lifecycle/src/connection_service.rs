@@ -400,6 +400,7 @@ mod roster_keepalive;
 mod svc_automations_wiring;
 mod svc_codebase_watch_wiring;
 mod svc_coding_agents_wiring;
+mod svc_git_key_gate_wiring;
 mod svc_metrics_store_wiring;
 mod svc_metrics_wiring;
 mod svc_pr_watch_wiring;

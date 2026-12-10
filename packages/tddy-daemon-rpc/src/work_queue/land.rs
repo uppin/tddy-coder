@@ -84,6 +84,12 @@ pub(crate) struct GitEnvSource {
         tddy_session_lifecycle::terminal_session_adapter::DaemonTerminalSessionStore,
     /// Where the engines' outcomes are published for the queue's owner (`#workqueue` 14/14).
     pub(crate) notification_bus: Option<std::sync::Arc<SessionNotificationBus>>,
+    /// Settles the queue fetch's SSH key before git runs (`#key-unlock` 5/7); `None` fetches as
+    /// before.
+    pub(crate) git_key_gate:
+        Option<std::sync::Arc<dyn tddy_worktree_service::git_key_gate::GitKeyGate>>,
+    /// The daemon's configured `git.ssh_command`, which the settled fetch's batch-mode ssh keeps.
+    pub(crate) configured_ssh: Option<String>,
 }
 
 impl GitEnvSource {
@@ -100,6 +106,19 @@ impl GitEnvSource {
             .map(|record| record.stack)
             .map_err(super::project_stacks::store_status)?;
         let live = self.terminals.live_sessions().await;
+        // Who the fetch's key is settled for (`#key-unlock` 5/7): the operator whose call it is,
+        // or — a schedule firing in the background, no one to ask — nobody.
+        let key_asking = match &actor {
+            Actor::User { login } => tddy_worktree_service::git_key_gate::KeyAsking::Caller {
+                operator: login.clone(),
+                session_id: None,
+                operation: tddy_ssh_key::KeyOperation::Fetch,
+                wait: tddy_ssh_key::PromptWait::MidSession,
+            },
+            Actor::Schedule { .. } | Actor::StackFollower | Actor::Agent { .. } => {
+                tddy_worktree_service::git_key_gate::KeyAsking::Nobody
+            }
+        };
         Ok(GitEnv {
             projects_dir: store.projects_dir().to_path_buf(),
             records: records_of(sessions_base, &queue, &live),
@@ -111,6 +130,9 @@ impl GitEnvSource {
             github_cli: self.github_cli.clone(),
             clients: std::sync::Arc::clone(&self.clients),
             activity: ActivitySink::on(self.notification_bus.as_ref(), actor),
+            git_key_gate: self.git_key_gate.clone(),
+            key_asking,
+            configured_ssh: self.configured_ssh.clone(),
         })
     }
 }
@@ -284,6 +306,12 @@ impl WorkQueueRpcHandler {
             clients: std::sync::Arc::new(RealWorkQueueGithubClients),
             terminals: self.terminals.clone(),
             notification_bus: self.notification_bus.clone(),
+            git_key_gate: self.git_key_gate.clone(),
+            configured_ssh: self
+                .config
+                .git
+                .as_ref()
+                .and_then(|git| git.ssh_command.clone()),
         }
     }
 

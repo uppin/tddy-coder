@@ -297,6 +297,12 @@ impl DaemonStackTools {
                         clients: Arc::clone(&self.github),
                         terminals: self.terminals.clone(),
                         notification_bus: self.notification_bus.clone(),
+                        // TODO(daemon-git-key): the key gate does not reach this port — the
+                        // recorded oversized `work_queue_tools.rs` takes nothing. A schedule
+                        // armed through the work-queue tool fires with no settle, as today;
+                        // recorded in docs/dev/todo/.
+                        git_key_gate: None,
+                        configured_ssh: None,
                     },
                     pull_requests: Arc::clone(&self.pull_requests),
                     store: self.store.clone(),

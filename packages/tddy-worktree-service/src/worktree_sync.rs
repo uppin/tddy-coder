@@ -86,6 +86,21 @@ impl std::error::Error for WorktreeSyncError {}
 /// The remote a branch is first published to.
 const PUBLISH_REMOTE: &str = "origin";
 
+/// The remote the sync actions contact for `worktree`'s branch: the one its upstream tracks
+/// (`branch.<branch>.remote`), or the publish remote when the branch is unpublished. `None` when
+/// the upstream is the repository itself (`.`) — a remote no key is needed for.
+pub(crate) fn sync_remote_of(worktree: &Path) -> Result<Option<String>, WorktreeSyncError> {
+    let branch = current_branch(worktree)?;
+    match git_stdout(
+        worktree,
+        &["config", "--get", &format!("branch.{branch}.remote")],
+    ) {
+        Ok(remote) if remote.trim() == "." => Ok(None),
+        Ok(remote) => Ok(Some(remote.trim().to_string())),
+        Err(_) => Ok(Some(PUBLISH_REMOTE.to_string())),
+    }
+}
+
 pub(crate) fn run_git(worktree: &Path, args: &[&str]) -> Result<Output, WorktreeSyncError> {
     Command::new("git")
         .args(args)

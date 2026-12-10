@@ -1,5 +1,6 @@
 //! Family D project RPCs at the `project.ProjectService` coordinate.
 
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 use uuid::Uuid;
@@ -37,17 +38,21 @@ impl ProjectRpcHandler {
         os_user: &str,
         git_url: &str,
         destination: &std::path::Path,
+        ssh_env: BTreeMap<String, String>,
     ) -> Result<(), Status> {
         let os_user = os_user.to_string();
         let git_url = git_url.to_string();
         let destination = destination.to_path_buf();
         let cloned = match self.clone_backend.choice.clone() {
             tddy_spawn::supervisor_client::SpawnBackendChoice::Supervisor { socket_path } => {
-                tddy_spawn::supervisor_spawn::clone_repo_via_supervisor(
+                tddy_spawn::supervisor_spawn::clone_repo_via_supervisor_with_progress(
                     &socket_path,
                     &os_user,
                     &git_url,
                     &destination,
+                    ssh_env,
+                    |_| {},
+                    |_| {},
                 )
                 .await
                 .map_err(|e| format!("{e:#}"))
@@ -59,9 +64,15 @@ impl ProjectRpcHandler {
                         os_user,
                         git_url,
                         destination: destination.display().to_string(),
-                        env: Default::default(),
+                        env: ssh_env,
                     }),
-                    None => spawner::clone_as_user(&os_user, &git_url, &destination),
+                    None => {
+                        let env: Vec<(&str, &str)> = ssh_env
+                            .iter()
+                            .map(|(key, value)| (key.as_str(), value.as_str()))
+                            .collect();
+                        spawner::clone_as_user_with_env(&os_user, &git_url, &destination, &env)
+                    }
                 })
                 .await
                 .map_err(|e| e.to_string())
@@ -189,7 +200,10 @@ impl ProjectRpcHandler {
                 .restore_instead_of_creating(&req.session_token, git_url, deleted)
                 .await;
         }
-        self.clone_without_deadline("create_project", os_user, git_url, &destination)
+        let ssh_env = self
+            .settle_the_clone_key(&github_user, os_user, git_url)
+            .await?;
+        self.clone_without_deadline("create_project", os_user, git_url, &destination, ssh_env)
             .await?;
 
         let main_repo_path = destination

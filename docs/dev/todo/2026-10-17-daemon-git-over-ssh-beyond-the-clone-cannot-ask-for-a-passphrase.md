@@ -2,6 +2,8 @@
 
 **Category:** Future enhancement
 **Source:** the clone passphrase prompt (2026-10-17)
+**Claimed by:** #1193 (`#key-unlock` 5/7), which deletes this entry at its wrap
+**Lands after:** #1187 (`#key-unlock` 1/7), whose key loader it settles every daemon-run git operation with
 
 - The clone passphrase prompt covers **only** the auto-clone in `ensure_project_available_for_start`.
   Fetch, push, worktree sync and the project coordinate handlers' clone
@@ -21,3 +23,12 @@
   (`AskpassEndpoint::ask_operator`), waits at most the prompt TTL with at most three tries, and never
   asks an agent-tool start (non-empty `orchestrator_session_id`), which fails readably instead. The
   daemon-host git callers above are unchanged — each still owes its own operator/deadline answer.
+- **Resolved for the daemon host 2026-12-10** (#1193, `#key-unlock` 5/7): fetch, push, worktree sync and
+  the coordinate clone each settle through the host's key gate — the caller asks (the worktree sync and
+  the queue fetch with the mid-session wait, the clone with the at-start wait), and with no caller the
+  operation fails readably. See `docs/dev/changesets/2026-12-10-key-unlock-daemon-git-key.md`.
+- **Remains:** a work-queue schedule armed through the **work-queue tool** fires its merge or propagate
+  with no settle — the gate cannot reach `DaemonStackTools` without growing the recorded oversized
+  `work_queue_tools.rs`. Recorded with its fix in
+  `docs/dev/todo/2026-12-10-key-unlock-daemon-git-key-tool-armed-schedule-fetch-settles-nobody.md`;
+  this entry closes when that one does.

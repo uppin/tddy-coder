@@ -80,7 +80,7 @@ fn the_self_handle_that_only_the_god_object_needed_is_gone() {
 /// set exact.
 #[test]
 fn every_module_left_in_the_daemon_is_one_of_the_endpoint_set() {
-    const ENDPOINT: [&str; 44] = [
+    const ENDPOINT: [&str; 45] = [
         "main.rs",
         "lib.rs",
         "server.rs",
@@ -205,6 +205,11 @@ fn every_module_left_in_the_daemon_is_one_of_the_endpoint_set() {
         // that file under its size record. Wiring by the same criterion as the `mount*` files —
         // no RPC method, no session state, called only by `runtime::mount_host`.
         "runtime/mount_host/open_shared.rs",
+        // `#key-unlock` 5/7's askpass endpoint and daemon git key gate, built once at mount and
+        // handed to the session host, the worktree service and the queue fetch. Wiring by the
+        // same criterion as the `mount*` files — no RPC method, no session state, called only by
+        // `runtime::mount_host`.
+        "runtime/mount_host/git_key_gate.rs",
         "runtime/mount_socket.rs",
         "runtime/last_run_sweep.rs",
         "runtime/tasks.rs",
