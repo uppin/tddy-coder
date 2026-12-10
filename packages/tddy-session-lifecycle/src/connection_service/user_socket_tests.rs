@@ -162,6 +162,7 @@ async fn a_supervised_daemon_serves_host_session_and_agent_tool_calls_on_one_use
             os_user: user.clone(),
             conversation_spawn_handler: None,
             github_credential_handler: Some(Arc::new(FixedCredential("ghp_one_socket".into()))),
+            ssh_key_handler: None,
         },
     );
     host_sessions.serve_on(Arc::clone(&user_sockets));

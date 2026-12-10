@@ -231,6 +231,7 @@ impl LaunchSessions {
                 model: None,
                 account_access: self.host.session_account_access(&req.session_token),
                 github_credential: identity.github_credential,
+                ssh_key: identity.ssh_key,
             })
             .await;
         let spawned = self

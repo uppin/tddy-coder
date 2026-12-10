@@ -241,6 +241,7 @@ pub(crate) async fn start_cli_harness_session(
         managed,
         role,
         github_credential_handler: identity.github_credential,
+        ssh_key_handler: identity.ssh_key,
         // A session whose agent runs on another host is exported none: the URL and the socket
         // name this daemon's host, which that shell cannot reach — detection would prefer the
         // dead route over the remote one.

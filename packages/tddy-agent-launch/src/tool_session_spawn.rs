@@ -135,6 +135,7 @@ impl LaunchSessions {
                 model: model_for_spawn.clone(),
                 account_access: self.host.session_account_access(&req.session_token),
                 github_credential: identity.github_credential,
+                ssh_key: identity.ssh_key,
             })
             .await;
         let pre_session_id = Some(tool_session_id.clone());

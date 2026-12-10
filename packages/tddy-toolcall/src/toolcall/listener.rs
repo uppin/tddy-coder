@@ -14,6 +14,7 @@ use crate::session_actions::{
 use crate::toolcall::conversation_wire::ConversationStartRequestWire;
 use crate::toolcall::conversation_wire::SpawnConversationRequestWire;
 use crate::toolcall::conversation_wire::StartConversationRequestWire;
+use crate::toolcall::ssh_key::SshKeyRequest;
 use async_trait::async_trait;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
@@ -139,6 +140,9 @@ pub struct ListenerHandlers {
     pub conversation_spawn: Option<Arc<dyn ConversationSpawnHandler>>,
     /// Answers `github-token`; absent, the verb is refused — there is no environment fallback.
     pub github_credential: Option<Arc<dyn GithubCredentialHandler>>,
+    /// Answers `ssh-key` (`#key-unlock` 4/7); absent, the verb is refused and the agent's ssh does
+    /// not run.
+    pub ssh_key: Option<Arc<dyn crate::toolcall::ssh_key::SshKeyHandler>>,
 }
 
 /// Like [`start_toolcall_listener`], but binds a per-instance [`ConversationSpawnHandler`] onto
@@ -166,6 +170,7 @@ pub fn start_toolcall_listener_with_conversation_handler(
         ListenerHandlers {
             conversation_spawn: conversation_spawn_handler,
             github_credential: None,
+            ssh_key: None,
         },
     )
 }
@@ -261,7 +266,8 @@ async fn accept_loop(
             Arc::clone(&tddy_data_dir),
         )
         .with_conversation_spawn_handler(handlers.conversation_spawn.clone())
-        .with_github_credential_handler(handlers.github_credential.clone());
+        .with_github_credential_handler(handlers.github_credential.clone())
+        .with_ssh_key_handler(handlers.ssh_key.clone());
         let (reader, writer) = stream.into_split();
         let (_client, endpoint) = tddy_stdio::StdioEndpoint::from_duplex(
             reader,
@@ -293,6 +299,9 @@ pub struct ToolcallRpcService {
     /// Per-instance `github-token` handler. Present only where the session's project account can
     /// be resolved.
     github_credential_handler: Option<Arc<dyn GithubCredentialHandler>>,
+    /// Per-instance `ssh-key` handler. Present only where the session's host can settle the
+    /// agent's key (`#key-unlock` 4/7).
+    ssh_key_handler: Option<Arc<dyn crate::toolcall::ssh_key::SshKeyHandler>>,
 }
 
 impl ToolcallRpcService {
@@ -322,6 +331,7 @@ impl ToolcallRpcService {
             transition_handler,
             conversation_spawn_handler: None,
             github_credential_handler: None,
+            ssh_key_handler: None,
         }
     }
 
@@ -344,6 +354,15 @@ impl ToolcallRpcService {
         self
     }
 
+    /// Bind a per-instance `ssh-key` handler (builder-style).
+    pub fn with_ssh_key_handler(
+        mut self,
+        ssh_key_handler: Option<Arc<dyn crate::toolcall::ssh_key::SshKeyHandler>>,
+    ) -> Self {
+        self.ssh_key_handler = ssh_key_handler;
+        self
+    }
+
     async fn dispatch(&self, method: &str, payload: &[u8]) -> Result<ToolCallResponse, Status> {
         if !matches!(
             method,
@@ -360,6 +379,7 @@ impl ToolcallRpcService {
                 | "ConversationStartStatus"
                 | "ConversationStartCancel"
                 | "GithubToken"
+                | "SshKey"
         ) {
             toolcall_log(&format!("[error] unknown method: {}", method));
             return Err(Status::not_found(format!(
@@ -384,6 +404,7 @@ impl ToolcallRpcService {
             "ConversationStartStatus" => self.handle_conversation_start_status(request).await,
             "ConversationStartCancel" => self.handle_conversation_start_cancel(request).await,
             "GithubToken" => self.handle_github_token(request).await,
+            "SshKey" => self.handle_ssh_key(request).await,
             _ => unreachable!("checked above"),
         }
     }
@@ -552,6 +573,25 @@ impl ToolcallRpcService {
             },
             Err(message) => ToolCallResponse::Error { message },
         })
+    }
+
+    /// ssh-key: make the key for a destination usable for this session's agent, by the
+    /// per-instance [`crate::toolcall::ssh_key::SshKeyHandler`] asking the session's owner
+    /// (`#key-unlock` 4/7). Without a handler the verb is refused — there is no session to ask,
+    /// so ssh must not run.
+    async fn handle_ssh_key(&self, request: serde_json::Value) -> Result<ToolCallResponse, Status> {
+        let request: SshKeyRequest = serde_json::from_value(request)
+            .map_err(|e| Status::invalid_argument(format!("invalid ssh-key request: {e}")))?;
+        toolcall_log(&format!("[ssh-key] host={}", request.host));
+        let Some(handler) = self.ssh_key_handler.clone() else {
+            return Ok(ToolCallResponse::Error {
+                message: "no SSH key can be unlocked for this session: its listener has no \
+                          ssh-key handler"
+                    .to_string(),
+            });
+        };
+        let answer = handler.ssh_key(request).await;
+        Ok(ToolCallResponse::SshKeyOk { answer })
     }
 
     fn handle_submit(&self, request: serde_json::Value) -> Result<ToolCallResponse, Status> {

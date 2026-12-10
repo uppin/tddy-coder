@@ -511,7 +511,8 @@ mod local_gh_tests {
         .collect::<Vec<_>>();
         environment.sort_unstable();
 
-        // Then it acts as ada, told to ask gh, exactly as a dashboard start would
+        // Then it acts as ada, told to ask gh, exactly as a dashboard start would — git's ssh
+        // routed through the session's wrapper like any other daemon start
         assert_eq!(
             environment,
             [
@@ -519,6 +520,7 @@ mod local_gh_tests {
                 "GIT_AUTHOR_NAME=ada",
                 "GIT_COMMITTER_EMAIL=101+ada@users.noreply.github.com",
                 "GIT_COMMITTER_NAME=ada",
+                "GIT_SSH_COMMAND=tddy-tools git-ssh",
                 "TDDY_GITHUB_SOURCE=local-gh:github.com",
             ]
         );

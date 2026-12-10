@@ -14,6 +14,7 @@ mod github_token_client;
 mod listener;
 pub mod lsp;
 pub mod restructure;
+pub mod ssh_key;
 pub mod transition;
 
 pub use build::{
@@ -36,6 +37,7 @@ pub use listener::{
 };
 pub use lsp::{lsp_executor, register_lsp_executor, LspExecutor, LspQuery};
 pub use restructure::{register_restructure_executor, restructure_executor, RestructureExecutor};
+pub use ssh_key::{request_ssh_key, SshKeyHandler, SshKeyRequest, SshKeyResponse};
 pub use transition::{
     clear_transition_handler, register_transition_handler, transition_handler, TransitionHandler,
     TransitionRelayOutcome,
@@ -221,6 +223,12 @@ pub enum ToolCallResponse {
     GithubTokenOk {
         token: RedactedToken,
     },
+    /// An `ssh-key` relay succeeded: the session's host answered the agent's ask. The answer
+    /// carries no secret by construction (`SshKeyResponse` has no secret field), so the wire body
+    /// is exactly its JSON.
+    SshKeyOk {
+        answer: crate::toolcall::ssh_key::SshKeyResponse,
+    },
 }
 
 /// A credential that cannot be printed by accident: its `Debug` is fixed text, so a response
@@ -326,6 +334,9 @@ impl ToolCallResponse {
             ToolCallResponse::GithubTokenOk { token } => {
                 serde_json::json!({"status":"ok","token":token.expose()})
             }
+            ToolCallResponse::SshKeyOk { answer } => {
+                serde_json::to_value(answer).unwrap_or(serde_json::Value::Null)
+            }
         };
         wire.to_string()
     }
@@ -408,6 +419,11 @@ pub const CONVERSATION_START_CANCEL_METHOD: &str = "ConversationStartCancel";
 /// project acts as. Like every request on that service it carries the caller's `session_id`, because
 /// the socket it arrives on serves every tool session of one OS user.
 pub const GITHUB_TOKEN_METHOD: &str = "GithubToken";
+/// Unary method on [`HOST_SESSION_SERVICE`]: make the key for a destination usable for the
+/// **named** session's agent, by asking its owner to unlock it (`#key-unlock` 4/7). Like every
+/// request on that service it carries the caller's `session_id`, because the socket it arrives on
+/// serves every tool session of one OS user.
+pub const SSH_KEY_METHOD: &str = "SshKey";
 
 /// Wire format for `list-actions` request (from tddy-tools).
 #[derive(Debug, Deserialize)]

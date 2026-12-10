@@ -104,14 +104,15 @@ fn access_with(vaults: Option<Arc<SessionVaults>>, token: &str) -> SessionAccoun
 }
 
 #[test]
-fn an_assigned_held_account_yields_exactly_its_four_git_pairs() {
+fn an_assigned_held_account_yields_exactly_its_four_git_pairs_and_the_git_ssh_wrapper() {
     // Given a project assigned to Ada's account, which this host holds
     let assignments = assignments_of(&assigned("acct-ada"));
 
     // When the session's environment is resolved
     let pairs = git_environment_for(&assignments, &ada_and_grace_held()).expect("ada resolves");
 
-    // Then it is her four author and committer variables, and nothing else
+    // Then it is her four author and committer variables plus the git ssh routing entry, and
+    // nothing else — no token, no askpass
     let mut keys: Vec<&str> = pairs.iter().map(|(k, _)| k.as_str()).collect();
     keys.sort_unstable();
     assert_eq!(
@@ -120,7 +121,8 @@ fn an_assigned_held_account_yields_exactly_its_four_git_pairs() {
             "GIT_AUTHOR_EMAIL",
             "GIT_AUTHOR_NAME",
             "GIT_COMMITTER_EMAIL",
-            "GIT_COMMITTER_NAME"
+            "GIT_COMMITTER_NAME",
+            "GIT_SSH_COMMAND"
         ]
     );
     assert_eq!(pair(&pairs, "GIT_AUTHOR_NAME"), Some("ada"));
@@ -696,7 +698,7 @@ fn a_local_gh_project_at<'a>(os_user: &'a str, git_url: &'a str) -> Option<Proje
 }
 
 #[test]
-fn a_local_gh_project_yields_the_gh_logins_four_pairs_and_its_github_source() {
+fn a_local_gh_project_yields_the_gh_logins_four_pairs_its_github_source_and_the_git_ssh_wrapper() {
     // Given a Local gh project on github.com, and gh logged in there as ada
     let dir = tempfile::tempdir().unwrap();
     let access = access_where_gh_is_logged_in_as_ada(dir.path());
@@ -706,7 +708,7 @@ fn a_local_gh_project_yields_the_gh_logins_four_pairs_and_its_github_source() {
     let identity =
         access.project_session_identity("s1", a_local_gh_project_at(&os_user, GITHUB_COM_URL));
 
-    // Then it is her four pairs, and the source naming the host — no token
+    // Then it is her four pairs, the source naming the host, and the git ssh routing entry — no token
     assert_eq!(
         lines_of(&identity.git_environment),
         [
@@ -714,6 +716,7 @@ fn a_local_gh_project_yields_the_gh_logins_four_pairs_and_its_github_source() {
             "GIT_AUTHOR_NAME=ada",
             "GIT_COMMITTER_EMAIL=101+ada@users.noreply.github.com",
             "GIT_COMMITTER_NAME=ada",
+            "GIT_SSH_COMMAND=tddy-tools git-ssh",
             "TDDY_GITHUB_SOURCE=local-gh:github.com",
         ]
     );

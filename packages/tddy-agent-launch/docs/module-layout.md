@@ -408,9 +408,18 @@ codebase runs.
 
 `session_git.rs` builds the git environment a session's own commits are made under:
 `session_git_environment(&ActingIdentity)` (and `session_git_environment_of(&GitIdentity)`) returns the four
-`GIT_AUTHOR_*` / `GIT_COMMITTER_*` variables, from the identity and nothing else, so the identity and the token that pushes it come from one value.
+`GIT_AUTHOR_*` / `GIT_COMMITTER_*` variables plus `GIT_SSH_COMMAND` pointing at the session's
+`git-ssh` wrapper (`session_ssh_key.rs::AGENT_GIT_SSH_COMMAND`), from the identity and nothing else, so the identity and the token that pushes it come from one value.
 It is not the identity of a work-in-progress snapshot, which the daemon signs as itself.
 `session_acting_identity.rs` is its caller; the suite is `tests/session_git_identity.rs`.
+
+`session_ssh_key.rs` answers a local session's agent's `ssh-key` toolcall request
+(`SessionSshKeyHandler`, the sibling of `session_acting_identity`'s `github-token` handler): it
+settles the key the request's destination needs as the session's OS user —
+`tddy_ssh_key::settle_key_for_ssh_host` over `OsUserShell`, the owner asked with the mid-session
+wait and the `{session, AgentGit}` context, the key loaded for the configured lifetime — and
+answers `Ready`, `Refused`, `Expired` or `Cancelled`. It publishes no notification itself; the
+prompt registry that raises the prompt does.
 
 Neither module names LiveKit, and `tddy-daemon-livekit` declares neither.
 

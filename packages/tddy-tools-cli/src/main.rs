@@ -108,6 +108,11 @@ enum Subcommand {
     /// session is given; exits non-zero with the reason when the daemon refuses or is unreachable.
     RenameSession(rename_session_cli::RenameSessionArgs),
 
+    /// git's `GIT_SSH_COMMAND` in a session: asks the session's host to make the SSH key usable
+    /// (its owner unlocks a locked key in their inbox), then runs `ssh -o BatchMode=yes` with git's
+    /// arguments. Exits non-zero naming the key when it cannot be used.
+    GitSsh(tddy_tools::git_ssh::GitSshArgs),
+
     /// Stream your session watches as one JSON object per stdout line, for Claude Code's `Monitor`:
     /// creates a watch (or attaches to one with `--watch`), prints each matched event as it happens,
     /// exits 0 once every streamed watch has ended and non-zero after an `error` line.
@@ -264,6 +269,9 @@ async fn run(args: Args) -> Result<()> {
         Some(Subcommand::SessionHook(s)) => session_hook::run_session_hook(s).await,
         Some(Subcommand::Notify(s)) => notify_cli::run_notify(s).await?,
         Some(Subcommand::RenameSession(s)) => rename_session_cli::run_rename_session(s).await?,
+        Some(Subcommand::GitSsh(s)) => {
+            std::process::exit(tddy_tools::git_ssh::run_git_ssh(s).await)
+        }
         Some(Subcommand::Monitor(s)) => std::process::exit(monitor_cli::run_monitor(s).await),
         Some(Subcommand::Send(s)) => std::process::exit(send_cli::run_send(s).await),
         Some(Subcommand::ListModels(s)) => {

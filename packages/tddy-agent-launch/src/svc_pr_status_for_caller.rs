@@ -239,6 +239,7 @@ impl LaunchSessions {
         resume_at: Option<tddy_core::workflow::ids::GoalId>,
         conversation_spawn_handler: Option<Arc<dyn tddy_core::toolcall::ConversationSpawnHandler>>,
         github_credential_handler: Option<Arc<dyn tddy_core::toolcall::GithubCredentialHandler>>,
+        ssh_key_handler: Option<Arc<dyn tddy_core::toolcall::ssh_key::SshKeyHandler>>,
     ) -> Result<ManagedLaunch, Status> {
         prepare_managed_workflow_inner(
             &*self.fs,
@@ -252,6 +253,7 @@ impl LaunchSessions {
             resume_at,
             conversation_spawn_handler,
             github_credential_handler,
+            ssh_key_handler,
         )
     }
 

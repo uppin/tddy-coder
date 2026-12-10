@@ -56,6 +56,7 @@ impl LaunchSessions {
         os_user: &str,
         session_token: &str,
         github_credential_handler: Option<Arc<dyn tddy_core::toolcall::GithubCredentialHandler>>,
+        ssh_key_handler: Option<Arc<dyn tddy_core::toolcall::ssh_key::SshKeyHandler>>,
         local_session: bool,
     ) -> Result<ResumedWiring, Status> {
         let spec = &agent.spec;
@@ -93,6 +94,7 @@ impl LaunchSessions {
                     Some(resume_goal),
                     None,
                     github_credential_handler,
+                    ssh_key_handler,
                 )?;
                 system_prompt_file = Some(launch.prompt_file);
                 route_tool_server_env(launch.env, &mut process_env, &mut tool_server_env);

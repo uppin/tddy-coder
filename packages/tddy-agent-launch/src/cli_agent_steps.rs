@@ -66,6 +66,9 @@ pub(crate) struct SessionWiringInputs<'a> {
     pub session_tool_token: Option<String>,
     /// Answers the agent's tools' `github-token` over the managed session's toolcall socket.
     pub github_credential_handler: Option<Arc<dyn tddy_core::toolcall::GithubCredentialHandler>>,
+    /// Answers the agent's git's `ssh-key` over the managed session's toolcall socket
+    /// (`#key-unlock` 4/7): the session's host settles the key as the session's OS user.
+    pub ssh_key_handler: Option<Arc<dyn tddy_core::toolcall::ssh_key::SshKeyHandler>>,
     /// The orchestrator that started the session, when one did: its system prompt is told how to
     /// report back (`#orchestra` 2/9).
     pub reports_to: Option<&'a crate::back_channel::ReportsTo<'a>>,
@@ -133,6 +136,7 @@ pub(crate) fn wire_session_agent(inputs: SessionWiringInputs<'_>) -> Result<Sess
         role,
         session_tool_token,
         github_credential_handler,
+        ssh_key_handler,
         reports_to,
         on_target,
     } = inputs;
@@ -167,6 +171,7 @@ pub(crate) fn wire_session_agent(inputs: SessionWiringInputs<'_>) -> Result<Sess
             None,
             conversation_spawn_handler,
             github_credential_handler,
+            ssh_key_handler,
         )?;
         system_prompt_file = Some(launch.prompt_file);
         route_tool_server_env(launch.env, &mut process_env, &mut tool_server_env);

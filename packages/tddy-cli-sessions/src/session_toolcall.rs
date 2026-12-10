@@ -20,8 +20,8 @@ use tddy_fs::Fs as _;
 use tddy_core::backend::CodingBackend;
 use tddy_core::presenter::WorkflowEvent;
 use tddy_core::toolcall::{
-    ConversationSpawnHandler, GithubCredentialHandler, ToolCallRequest, ToolcallRpcService,
-    TransitionHandler,
+    ConversationSpawnHandler, GithubCredentialHandler, SshKeyHandler, ToolCallRequest,
+    ToolcallRpcService, TransitionHandler,
 };
 use tddy_core::workflow::controller::WorkflowController;
 use tddy_core::workflow::ids::GoalId;
@@ -91,6 +91,7 @@ pub fn start_session_toolcall_listener(
     controller: Arc<WorkflowController>,
     conversation_spawn_handler: Option<Arc<dyn ConversationSpawnHandler>>,
     github_credential_handler: Option<Arc<dyn GithubCredentialHandler>>,
+    ssh_key_handler: Option<Arc<dyn SshKeyHandler>>,
 ) -> std::io::Result<SessionToolcallListener> {
     let socket_path = socket_dir.join(format!("tddy-wf-{session_id}.sock"));
     let _ = tddy_fs::DiskFs.remove_file(&socket_path);
@@ -116,7 +117,8 @@ pub fn start_session_toolcall_listener(
                 Some(Arc::clone(&handler)),
             )
             .with_conversation_spawn_handler(conversation_spawn_handler.clone())
-            .with_github_credential_handler(github_credential_handler.clone());
+            .with_github_credential_handler(github_credential_handler.clone())
+            .with_ssh_key_handler(ssh_key_handler.clone());
             let (reader, writer) = stream.into_split();
             let (_client, endpoint) = tddy_stdio::StdioEndpoint::from_duplex(
                 reader,
@@ -149,6 +151,7 @@ pub fn set_up_managed_workflow(
     socket_dir: &Path,
     conversation_spawn_handler: Option<Arc<dyn ConversationSpawnHandler>>,
     github_credential_handler: Option<Arc<dyn GithubCredentialHandler>>,
+    ssh_key_handler: Option<Arc<dyn SshKeyHandler>>,
 ) -> Result<ManagedWorkflow, String> {
     let start = recipe.start_goal();
     build_managed_workflow(
@@ -161,6 +164,7 @@ pub fn set_up_managed_workflow(
         start,
         conversation_spawn_handler,
         github_credential_handler,
+        ssh_key_handler,
     )
 }
 
@@ -179,6 +183,7 @@ pub fn resume_managed_workflow(
     resume_at: GoalId,
     conversation_spawn_handler: Option<Arc<dyn ConversationSpawnHandler>>,
     github_credential_handler: Option<Arc<dyn GithubCredentialHandler>>,
+    ssh_key_handler: Option<Arc<dyn SshKeyHandler>>,
 ) -> Result<ManagedWorkflow, String> {
     build_managed_workflow(
         session_id,
@@ -190,6 +195,7 @@ pub fn resume_managed_workflow(
         resume_at,
         conversation_spawn_handler,
         github_credential_handler,
+        ssh_key_handler,
     )
 }
 
@@ -206,6 +212,7 @@ fn build_managed_workflow(
     start: GoalId,
     conversation_spawn_handler: Option<Arc<dyn ConversationSpawnHandler>>,
     github_credential_handler: Option<Arc<dyn GithubCredentialHandler>>,
+    ssh_key_handler: Option<Arc<dyn SshKeyHandler>>,
 ) -> Result<ManagedWorkflow, String> {
     // The controller only reads the graph's topology (`successors`); tasks are never executed, so a
     // stub backend is sufficient for graph construction.
@@ -231,6 +238,7 @@ fn build_managed_workflow(
         controller.clone(),
         conversation_spawn_handler,
         github_credential_handler,
+        ssh_key_handler,
     )
     .map_err(|e| format!("failed to start session toolcall listener: {e}"))?;
 

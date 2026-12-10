@@ -67,6 +67,7 @@ pub mod session_git;
 pub mod session_list_feed;
 pub mod session_list_feed_ports;
 pub mod session_provider_route;
+pub mod session_ssh_key;
 pub mod slot_files_over_shell;
 pub mod spec_launch;
 pub mod split_session_pointers;

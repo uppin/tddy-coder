@@ -20,9 +20,10 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use tddy_core::toolcall::{
-    ConversationSpawnHandler, GithubCredentialHandler, CONVERSATION_START_CANCEL_METHOD,
-    CONVERSATION_START_STATUS_METHOD, GITHUB_TOKEN_METHOD, HOST_SESSION_SERVICE,
-    SPAWN_CONVERSATION_METHOD, START_CONVERSATION_METHOD,
+    ConversationSpawnHandler, GithubCredentialHandler, SshKeyHandler, SshKeyRequest,
+    SshKeyResponse, CONVERSATION_START_CANCEL_METHOD, CONVERSATION_START_STATUS_METHOD,
+    GITHUB_TOKEN_METHOD, HOST_SESSION_SERVICE, SPAWN_CONVERSATION_METHOD, SSH_KEY_METHOD,
+    START_CONVERSATION_METHOD,
 };
 use tddy_rpc::bridge::{RpcResult, RpcService};
 use tddy_rpc::{RpcClientTransport, RpcMessage, Status};
@@ -251,6 +252,46 @@ impl GithubCredentialHandler for DaemonRelayGithubCredential {
             .filter(|token| !token.trim().is_empty())
             .map(str::to_string)
             .ok_or_else(|| "the daemon's host answered with no GitHub token".to_string())
+    }
+}
+
+/// Relays the agent's `ssh-key` request to the daemon's host-session socket: the daemon settles
+/// the key as the session's OS user, asking its owner (`#key-unlock` 4/7). Nothing secret crosses
+/// in either direction, so a host that cannot be reached is a refusal — ssh must not run.
+pub struct DaemonRelaySshKey {
+    host: Arc<HostSessionClient>,
+}
+
+impl DaemonRelaySshKey {
+    pub fn new(host: Arc<HostSessionClient>) -> Self {
+        Self { host }
+    }
+}
+
+#[async_trait]
+impl SshKeyHandler for DaemonRelaySshKey {
+    async fn ssh_key(&self, request: SshKeyRequest) -> SshKeyResponse {
+        // Asking is read-only, so a connection lost to a daemon restart is simply made again.
+        match self
+            .host
+            .call(
+                SSH_KEY_METHOD,
+                serde_json::json!({
+                    "type": "ssh-key",
+                    "host": request.host,
+                    "options": request.options,
+                }),
+                true,
+            )
+            .await
+        {
+            Ok(answer) => {
+                serde_json::from_value(answer).unwrap_or_else(|_| SshKeyResponse::Refused {
+                    reason: "the daemon's host sent an unrecognised answer to ssh-key".to_string(),
+                })
+            }
+            Err(reason) => SshKeyResponse::Refused { reason },
+        }
     }
 }
 

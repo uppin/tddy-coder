@@ -43,6 +43,7 @@ fn a_session_of(os_user: &str, token: &str) -> RegisteredSession {
         os_user: os_user.to_string(),
         conversation_spawn_handler: None,
         github_credential_handler: Some(Arc::new(FixedCredential(Ok(token.to_string())))),
+        ssh_key_handler: None,
     }
 }
 

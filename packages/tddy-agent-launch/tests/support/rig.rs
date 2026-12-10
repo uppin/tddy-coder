@@ -32,7 +32,7 @@ pub struct CloneRig {
     pub agent: AgentFixture,
     pub operator: ScriptedOperator,
     connect_timeout: Duration,
-    endpoint: AskpassEndpoint,
+    endpoint: Arc<AskpassEndpoint>,
     _keys: tempfile::TempDir,
     destinations: tempfile::TempDir,
 }
@@ -49,7 +49,7 @@ pub async fn a_clone_rig(sshd: SshdFixture, answer: &'static str) -> CloneRig {
         agent: a_running_ssh_agent(),
         operator,
         connect_timeout: Duration::from_secs(5),
-        endpoint,
+        endpoint: Arc::new(endpoint),
         _keys: keys,
         destinations: tempfile::tempdir().expect("a directory for the clones"),
     }
@@ -171,7 +171,7 @@ impl CloneRig {
             .with_options(self.sshd.client_ssh_args());
         let prompting = tddy_ssh_key::KeyPrompting::AskOperator {
             operator: OPERATOR,
-            asker: &self.endpoint,
+            asker: &*self.endpoint,
             wait: tddy_ssh_key::PromptWait::AtStart,
             context: tddy_ssh_key::PromptContext {
                 session_id: Some(SESSION.to_string()),
@@ -218,5 +218,63 @@ impl CloneRig {
             destination,
             outcome,
         }
+    }
+}
+
+// -- the agent's git (`#key-unlock` 4/7): the session's `ssh-key` handler, and git through the
+// wrapper ---------------------------------------------------------------------------------------
+
+#[allow(dead_code)] // each suite uses its own part of the rig
+impl CloneRig {
+    /// The handler the session's host binds for its agent's `ssh-key` requests, as the current OS
+    /// user, through the user's agent, asking the operator through the daemon's own host prompts.
+    pub fn the_sessions_ssh_key_handler(
+        &self,
+    ) -> tddy_agent_launch::session_ssh_key::SessionSshKeyHandler {
+        tddy_agent_launch::session_ssh_key::SessionSshKeyHandler {
+            owner: OPERATOR.to_string(),
+            os_user: current_os_user(),
+            session_id: SESSION.to_string(),
+            backend: tddy_spawn::supervisor_client::SpawnBackendChoice::ForkedWorker,
+            agent_socket: Some(self.agent.socket().to_path_buf()),
+            asker: self.endpoint.clone(),
+            loading: tddy_ssh_key::KeyLoading {
+                lifetime: tddy_ssh_key::KeyLifetime::default(),
+                site: tddy_ssh_key::KeySite::DaemonHost {
+                    askpass: built_binary("tddy-askpass"),
+                },
+            },
+        }
+    }
+
+    /// The request the wrapper sends for the fixture server: its host, and the options git's ssh is
+    /// given for it.
+    pub fn the_wrappers_request(&self) -> tddy_core::toolcall::SshKeyRequest {
+        let destination = tddy_ssh_key::SshDestination::of_git_url(&self.sshd.clone_url())
+            .expect("the fixture's URL is reached over SSH")
+            .with_options(self.sshd.client_ssh_args());
+        tddy_core::toolcall::SshKeyRequest {
+            host: destination.host,
+            options: destination.options,
+        }
+    }
+
+    /// Clone the served repository the way a session's agent does: plain `git`, with
+    /// `GIT_SSH_COMMAND` the wrapper and `TDDY_SOCKET` the session host's toolcall socket.
+    pub async fn clone_as_the_agent_through(&self, socket: &Path, name: &str) -> CloneRun {
+        let mut ssh_command = format!("{} git-ssh", built_binary("tddy-tools").display());
+        for arg in self.sshd.client_ssh_args() {
+            ssh_command.push_str(&format!(" '{arg}'"));
+        }
+        let env = vec![
+            ("GIT_SSH_COMMAND".to_string(), ssh_command),
+            ("GIT_TERMINAL_PROMPT".to_string(), "0".to_string()),
+            ("TDDY_SOCKET".to_string(), socket.display().to_string()),
+            (
+                "SSH_AUTH_SOCK".to_string(),
+                self.agent.socket().display().to_string(),
+            ),
+        ];
+        self.clone_with_env(&self.sshd.clone_url(), name, env).await
     }
 }

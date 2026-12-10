@@ -40,6 +40,11 @@ const NOT_A_REMOTE_COMMAND: &[(&str, &str)] = &[
         "`ssh -V`: reads the local client's version, connects nowhere",
     ),
     (
+        "tddy-tools/src/git_ssh.rs",
+        "git's `GIT_SSH_COMMAND` for a session's agent's own git: execs the local client with \
+         git's arguments, `-o BatchMode=yes` first — not a command on a session's remote",
+    ),
+    (
         "tddy-vm/src/qemu.rs",
         "deploys into a QEMU guest it booted, on a forwarded port with a key of its own; \
          not a session's remote",

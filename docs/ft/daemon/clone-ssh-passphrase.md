@@ -52,6 +52,39 @@ in the agent — by default eight hours (see `ssh_keys.agent_lifetime_seconds` b
 5. The key is checked again, and the clone runs with `GIT_SSH_COMMAND` carrying `BatchMode=yes` and
    the agent's socket — and nothing else.
 
+## An agent's own git
+
+A session's coding agent runs `git fetch`, `git pull` and `git push` in its worktree on the daemon
+host. Its git reaches ssh through the `tddy-tools git-ssh` wrapper (`GIT_SSH_COMMAND`), which asks
+the session's host to settle the key before ssh runs — the same check, prompt and load as a start
+clone, with the mid-session wait instead of the start's 120 seconds, and the prompt naming the
+session and the agent's git.
+
+- The request travels over the session's own toolcall channel (`ssh-key`, the sibling of
+  `github-token`). It names only the destination — the host, and the options git gave its ssh; the
+  answer says only whether ssh may run: `ready`, `refused` with the host's own reason, `expired`,
+  `cancelled`. No passphrase and no answerable token crosses it in either direction, and the agent's
+  processes can neither answer nor read the prompt.
+- While the host waits for the operator, the wrapper prints one line to stderr, once, past a short
+  grace: `tddy: waiting for the session's owner to unlock the SSH key for <host> (see the session's
+  inbox)`. The wrapper knows neither the owner nor the key — only the host it asked about — so the
+  line names the host and the inbox. A key that answers inside the grace prints nothing.
+- The prompt waits ten minutes, names the session and the agent's git, and reaches the owner's
+  inbox and Desktop (see [session notifications](session-notifications.md)). On the answer the key
+  is loaded into the OS user's agent for the configured lifetime, and the git command proceeds.
+- Cancel or expiry fails the git at once, naming the host and how to retry. ssh never runs without
+  an answer.
+- With no session to ask (no toolcall socket), the wrapper fails at once, readably, and never
+  prompts.
+- git runs its `GIT_SSH_COMMAND` once with `-G` before connecting, to tell the openssh variant from
+  `simple` (an unrecognised wrapper name would otherwise lose a ported `ssh://` URL's port). The
+  wrapper answers that probe by running ssh itself and asks nothing for it: a config query connects
+  to nothing and needs no key.
+
+An HTTPS remote never reaches the wrapper: git invokes `GIT_SSH_COMMAND` only for SSH remotes. A
+sandboxed session's agent reaches the same handler through its host-side relay; a target session's
+agent does not use the wrapper yet.
+
 ## When the start cannot settle the key
 
 | Situation | What happens |
