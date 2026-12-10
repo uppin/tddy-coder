@@ -11,6 +11,7 @@
 use std::path::Path;
 
 use async_trait::async_trait;
+use tddy_remote_shell::RemoteShell as _;
 
 use crate::supervisor_client::SpawnBackendChoice;
 
@@ -39,7 +40,7 @@ pub trait BrokeredUserRunner: Send + Sync {
 }
 
 /// The production runner: brokered under a supervisor, direct otherwise.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BackendUserRunner {
     backend: SpawnBackendChoice,
 }
@@ -50,22 +51,60 @@ impl BackendUserRunner {
     pub fn new(backend: SpawnBackendChoice) -> Self {
         Self { backend }
     }
+
+    /// Whether runs are brokered through `tddy-supervisor` (rather than spawned directly).
+    #[must_use]
+    pub fn is_supervised(&self) -> bool {
+        matches!(self.backend, SpawnBackendChoice::Supervisor { .. })
+    }
+
+    /// [`BrokeredUserRunner::run_as_user`] from a blocking context — a `spawn_blocking`
+    /// closure or a plain thread, never a runtime worker (it parks the calling thread on
+    /// the run). With no runtime in reach, a current-thread one is built for the call.
+    pub fn run_blocking(
+        &self,
+        os_user: &str,
+        program: &Path,
+        args: &[String],
+    ) -> Result<UserRunOutput, String> {
+        match tokio::runtime::Handle::try_current() {
+            Ok(handle) => handle.block_on(self.run_as_user(os_user, program, args)),
+            Err(_) => tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+                .map_err(|e| format!("the brokered run could not start a runtime: {e}"))?
+                .block_on(self.run_as_user(os_user, program, args)),
+        }
+    }
+}
+
+/// One shell word: single-quoted, with embedded single quotes escaped the POSIX way.
+fn shell_word(word: &str) -> String {
+    format!("'{}'", word.replace('\'', "'\\''"))
 }
 
 #[async_trait]
 impl BrokeredUserRunner for BackendUserRunner {
     async fn run_as_user(
         &self,
-        _os_user: &str,
-        _program: &Path,
-        _args: &[String],
+        os_user: &str,
+        program: &Path,
+        args: &[String],
     ) -> Result<UserRunOutput, String> {
-        // TODO(n7): implement — brokered over the supervisor's relayed spawn when
-        // `self.backend` is `Supervisor`, the direct `spawn_as_user` otherwise, with the
-        // same-user verdict of `OsUserShell` for the daemon's own user.
-        Err(format!(
-            "the brokered user runner is not implemented yet (backend: {:?})",
-            self.backend
-        ))
+        // Through the OS-user shell, whose dispatch already routes the daemon's own user
+        // locally and another user through the supervisor (or the forked worker). The
+        // program and its arguments are quoted as single shell words, so an argument is
+        // never re-split or expanded.
+        let mut words = vec![shell_word(&program.display().to_string())];
+        words.extend(args.iter().map(|arg| shell_word(arg)));
+        let shell = crate::os_user_shell::OsUserShell::new(os_user, self.backend.clone());
+        let output = shell
+            .exec(tddy_remote_shell::ExecRequest::new(words.join(" ")))
+            .await
+            .map_err(|e| e.to_string())?;
+        Ok(UserRunOutput {
+            status: output.status,
+            stdout: output.stdout,
+        })
     }
 }

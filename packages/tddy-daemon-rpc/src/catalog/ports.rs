@@ -120,8 +120,19 @@ impl tddy_discovery::catalog_service::CatalogHandler for CatalogRpcHandler {
             listing_binary.as_deref(),
             &self.agents.tddy_data_dir.join("tools"),
         );
+        let user_runner = self.user_runner.clone();
         let probe = tokio::task::spawn_blocking(move || {
-            spawner::run_capture_as_user(&os_user, &tools_path, &probe_args)
+            if user_runner.is_supervised() {
+                let output = user_runner
+                    .run_blocking(&os_user, &tools_path, &probe_args)
+                    .map_err(|e| anyhow::anyhow!(e))?;
+                if output.status != 0 {
+                    anyhow::bail!("{} exited with {}", tools_path.display(), output.status);
+                }
+                Ok(String::from_utf8_lossy(&output.stdout).into_owned())
+            } else {
+                spawner::run_capture_as_user(&os_user, &tools_path, &probe_args)
+            }
         })
         .await
         .map_err(|e| Status::internal(format!("model probe join error: {e}")))?

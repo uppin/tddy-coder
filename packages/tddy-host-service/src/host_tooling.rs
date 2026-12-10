@@ -47,7 +47,7 @@ use crate::host_tooling::readings::start_agent_probe;
 #[cfg(unix)]
 use crate::host_tooling::readings::warn_if_failed;
 #[cfg(unix)]
-use crate::host_tooling::subprocess::start_probe;
+use crate::host_tooling::subprocess::start_probe_with_runner;
 use crate::remote_desktop_probe::{DesktopProtocol, DesktopReachability, RemoteDesktopProbe};
 
 /// How long a single probe may take before it is abandoned.
@@ -280,6 +280,8 @@ const PROBED_PROTOCOLS: [DesktopProtocol; 2] = [DesktopProtocol::Vnc, DesktopPro
 /// layer holds [`HostToolingProbe`] as one: what a connect finds depends on what happens to be
 /// listening on the machine running the suite, and a test may not depend on that.
 pub struct SubprocessHostToolingProbe {
+    /// The brokered runner probes go through on a supervised host; `None` spawns directly.
+    user_runner: Option<Arc<tddy_spawn::brokered_user_runner::BackendUserRunner>>,
     remote_desktop: Arc<dyn RemoteDesktopProbe>,
     /// Where X11 displays are listed from and how x11vnc resolves; `None` lists no X11 channels.
     x11_channels: Option<tddy_daemon_kernel::config::ScreenSharingConfig>,
@@ -309,6 +311,7 @@ impl SubprocessHostToolingProbe {
     #[must_use]
     pub fn for_config(config: &tddy_daemon_kernel::config::DaemonConfig) -> Self {
         Self {
+            user_runner: None,
             remote_desktop: Arc::new(
                 crate::remote_desktop_probe::TcpRemoteDesktopProbe::for_config(config),
             ),
@@ -325,10 +328,22 @@ impl SubprocessHostToolingProbe {
     #[must_use]
     pub fn probing_desktops_with(remote_desktop: Arc<dyn RemoteDesktopProbe>) -> Self {
         Self {
+            user_runner: None,
             remote_desktop,
             x11_channels: None,
             ios_simulators: None,
         }
+    }
+
+    /// Run this probe's as-user commands through `runner` — the supervisor's brokered
+    /// spawn on a supervised host — instead of spawning them in-process.
+    #[must_use]
+    pub fn with_user_runner(
+        mut self,
+        runner: Arc<tddy_spawn::brokered_user_runner::BackendUserRunner>,
+    ) -> Self {
+        self.user_runner = Some(runner);
+        self
     }
 
     /// Also report one channel per booted iOS Simulator, listed by the `tddy-ios-emulator` binary
@@ -415,20 +430,30 @@ impl HostToolingProbe for SubprocessHostToolingProbe {
         // would put both of those bounds after whatever `gh` took — on a screen that probes every
         // host it lists, on every poll.
         let remote_desktop = start_desktop_probes(&self.remote_desktop);
-        let name = git_program
-            .as_deref()
-            .map(|git| start_probe(os_user, git, &["config", "--global", "--get", "user.name"]));
-        let email = git_program
-            .as_deref()
-            .map(|git| start_probe(os_user, git, &["config", "--global", "--get", "user.email"]));
+        let name = git_program.as_deref().map(|git| {
+            start_probe_with_runner(
+                os_user,
+                git,
+                &["config", "--global", "--get", "user.name"],
+                self.user_runner.as_deref(),
+            )
+        });
+        let email = git_program.as_deref().map(|git| {
+            start_probe_with_runner(
+                os_user,
+                git,
+                &["config", "--global", "--get", "user.email"],
+                self.user_runner.as_deref(),
+            )
+        });
         let gh_args = gh_auth_status_args(github_hostname);
         let github_cli = gh_program.as_deref().map(|gh| {
             let gh_args: Vec<&str> = gh_args.iter().map(String::as_str).collect();
-            start_probe(os_user, gh, &gh_args)
+            start_probe_with_runner(os_user, gh, &gh_args, self.user_runner.as_deref())
         });
-        let coder_cli = coder_program
-            .as_deref()
-            .map(|coder| start_probe(os_user, coder, &["version"]));
+        let coder_cli = coder_program.as_deref().map(|coder| {
+            start_probe_with_runner(os_user, coder, &["version"], self.user_runner.as_deref())
+        });
 
         // Collected before the two commands for the reason it was started before them: a struct
         // literal evaluates its fields in order, and a probe still in flight when it is collected is
@@ -568,6 +593,8 @@ mod tests {
             .as_ref()
             .unwrap_or_else(|reason| panic!("the probe must have started: {reason}"))
             .child
+            .as_ref()
+            .expect("a local probe has a child")
             .id()
     }
 
@@ -657,6 +684,30 @@ mod tests {
             *outcome,
             ProbeOutcome::Unsupported,
             "the {subject} probe runs on this platform, so it must never report it as unsupported"
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_tooling_probe_runs_through_the_brokered_runner() {
+        // Given a supervised runner whose supervisor socket does not exist, probing root
+        let runner = std::sync::Arc::new(tddy_spawn::brokered_user_runner::BackendUserRunner::new(
+            tddy_spawn::supervisor_client::SpawnBackendChoice::Supervisor {
+                socket_path: "/nonexistent/tddy-supervisor.sock".into(),
+            },
+        ));
+        let probe =
+            SubprocessHostToolingProbe::probing_desktops_with(a_desktop_probe_reporting(vec![]))
+                .with_user_runner(runner);
+
+        // When the probe runs as another user
+        let tooling = probe.probe("root", None);
+
+        // Then every as-user reading failed through the broker — none was spawned locally
+        assert!(
+            matches!(tooling.git.outcome, ProbeOutcome::Failed(_)),
+            "the git reading should fail through the unreachable supervisor: {:?}",
+            tooling.git.outcome
         );
     }
 

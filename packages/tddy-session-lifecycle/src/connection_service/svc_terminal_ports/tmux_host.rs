@@ -10,7 +10,7 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use tddy_agent_launch::remote_agent_launch::{list_target_tmux_sessions, tab_launch_status};
 use tddy_agent_launch::tab_target_shell::TabTargetShell;
-use tddy_cli_sessions::tmux::list_tmux_sessions;
+use tddy_cli_sessions::tmux::list_tmux_sessions_with_runner;
 use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_rpc::Status;
 use tddy_terminal_rpc::{TmuxHost, TmuxListing, TmuxSession};
@@ -20,6 +20,8 @@ use super::target_tabs::records_a_target;
 /// [`TmuxHost`] over the daemon host's tmux, run as the asking OS user; a session recorded on a
 /// target lists its target's tmux instead, never the host's.
 pub(super) struct SessionTmux {
+    /// The brokered runner the host's tmux listing runs through on a supervised host.
+    pub user_runner: tddy_spawn::brokered_user_runner::BackendUserRunner,
     /// Where session directories live: a session's record says whether it runs on a target.
     pub tddy_data_dir: PathBuf,
     /// What resolves a target session's target, as the asking subject.
@@ -30,7 +32,8 @@ pub(super) struct SessionTmux {
 impl TmuxHost for SessionTmux {
     async fn list(&self, os_user: &str) -> Result<Vec<TmuxSession>, Status> {
         let os_user = os_user.to_string();
-        tokio::task::spawn_blocking(move || list_tmux_sessions(&os_user))
+        let runner = self.user_runner.clone();
+        tokio::task::spawn_blocking(move || list_tmux_sessions_with_runner(&os_user, Some(&runner)))
             .await
             .map_err(|e| Status::internal(format!("tmux listing task failed: {e}")))?
     }

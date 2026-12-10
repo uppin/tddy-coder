@@ -82,7 +82,7 @@ impl HostServiceImpl {
             // whose operator never adds a key never pays for an RSA keygen.
             host_keypair: Arc::new(crate::host_keypair::FileHostKeypair::new(registry_dir)),
             ssh_agent_key_adder: Arc::new(crate::ssh_agent_add::WireProtocolAgentKeyAdder),
-            host_user_files: Arc::new(crate::host_private_key::SpawnedHostUserFiles),
+            host_user_files: Arc::new(crate::host_private_key::SpawnedHostUserFiles::default()),
             prompt_pumps: Arc::new(AtomicUsize::new(0)),
             host_stats: Arc::new(SysinfoHostStats::new(
                 crate::host_stats::resolve_default_project_dir(&config),

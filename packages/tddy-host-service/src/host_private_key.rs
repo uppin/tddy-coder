@@ -70,7 +70,47 @@ pub trait HostUserFiles: Send + Sync {
 }
 
 /// The live reader: passwd for the home directory, a child process for the read.
-pub struct SpawnedHostUserFiles;
+#[derive(Default)]
+pub struct SpawnedHostUserFiles {
+    /// The brokered runner the reads run through on a supervised host; `None` spawns directly.
+    user_runner: Option<std::sync::Arc<tddy_spawn::brokered_user_runner::BackendUserRunner>>,
+}
+
+impl SpawnedHostUserFiles {
+    /// Run this reader's as-user commands through `runner` — the supervisor's brokered
+    /// spawn on a supervised host — instead of spawning them in-process.
+    #[must_use]
+    pub fn with_user_runner(
+        mut self,
+        runner: std::sync::Arc<tddy_spawn::brokered_user_runner::BackendUserRunner>,
+    ) -> Self {
+        self.user_runner = Some(runner);
+        self
+    }
+
+    /// Capture `program args...` as `os_user`: through the brokered runner when one is
+    /// wired and supervised, directly otherwise.
+    #[cfg(unix)]
+    fn capture(&self, os_user: &str, program: &Path, args: &[String]) -> Result<String, String> {
+        match &self.user_runner {
+            Some(runner) if runner.is_supervised() => runner
+                .run_blocking(os_user, program, args)
+                .and_then(|output| {
+                    if output.status == 0 {
+                        Ok(String::from_utf8_lossy(&output.stdout).into_owned())
+                    } else {
+                        Err(format!(
+                            "{} exited with {}",
+                            program.display(),
+                            output.status
+                        ))
+                    }
+                }),
+            _ => tddy_daemon_kernel::spawn_as_user::run_capture_as_user(os_user, program, args)
+                .map_err(|e| e.to_string()),
+        }
+    }
+}
 
 impl HostUserFiles for SpawnedHostUserFiles {
     fn home_dir(&self, os_user: &str) -> Result<PathBuf, String> {
@@ -92,13 +132,8 @@ impl HostUserFiles for SpawnedHostUserFiles {
             .ok_or_else(|| "this host has no `cat` to read a key with".to_string())?;
         // An OpenSSH private key is ASCII armour, so a lossy decode cannot alter one. A file that
         // is not one fails the parse, which is the same refusal a missing file gets.
-        tddy_daemon_kernel::spawn_as_user::run_capture_as_user(
-            os_user,
-            &cat,
-            &[path.display().to_string()],
-        )
-        .map(String::into_bytes)
-        .map_err(|e| e.to_string())
+        self.capture(os_user, &cat, &[path.display().to_string()])
+            .map(String::into_bytes)
     }
 
     #[cfg(not(unix))]
@@ -118,7 +153,7 @@ impl HostUserFiles for SpawnedHostUserFiles {
     fn list_files_as_user(&self, os_user: &str, dir: &Path) -> Result<Vec<PathBuf>, String> {
         let find = tddy_daemon_kernel::spawn_as_user::find_program_on_spawn_child_path("find")
             .ok_or_else(|| "this host has no `find` to list a key directory with".to_string())?;
-        let listed = tddy_daemon_kernel::spawn_as_user::run_capture_as_user(
+        let listed = self.capture(
             os_user,
             &find,
             &[
@@ -129,8 +164,7 @@ impl HostUserFiles for SpawnedHostUserFiles {
                 "f".to_string(),
                 "-print".to_string(),
             ],
-        )
-        .map_err(|e| e.to_string())?;
+        )?;
         Ok(listed
             .lines()
             .filter(|line| !line.is_empty())

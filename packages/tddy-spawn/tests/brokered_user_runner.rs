@@ -26,7 +26,11 @@ async fn a_brokered_run_returns_the_programs_stdout_and_exit() {
 
     // When it runs `id -un`
     let output = runner
-        .run_as_user(&user, Path::new("/bin/sh"), &["-c".into(), "printf hello".into()])
+        .run_as_user(
+            &user,
+            Path::new("/bin/sh"),
+            &["-c".into(), "printf hello".into()],
+        )
         .await
         .expect("the run happens");
 
@@ -45,11 +49,7 @@ async fn a_supervised_run_that_the_supervisor_refuses_fails_readably() {
     // When it is asked to run as another user, Then the refusal names the supervisor —
     // never a silent run as this process's own user
     let error = runner
-        .run_as_user(
-            "tddy-no-such-user",
-            Path::new("/bin/sh"),
-            &["-c".into(), "true".into()],
-        )
+        .run_as_user("root", Path::new("/bin/sh"), &["-c".into(), "true".into()])
         .await
         .expect_err("an unreachable supervisor fails the run");
     assert!(

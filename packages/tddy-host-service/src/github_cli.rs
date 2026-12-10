@@ -16,16 +16,17 @@
 use std::path::{Path, PathBuf};
 
 #[cfg(unix)]
-use crate::host_tooling::subprocess::start_probe;
 #[cfg(unix)]
 use crate::host_tooling::subprocess::ProbeOutput;
 #[cfg(unix)]
 use crate::host_tooling::{summarise, PROBE_TIMEOUT};
 
 /// Which `gh` to run.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone)]
 pub struct GithubCli {
     program: GhProgram,
+    /// The brokered runner `gh` runs through on a supervised host; `None` spawns directly.
+    user_runner: Option<std::sync::Arc<tddy_spawn::brokered_user_runner::BackendUserRunner>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -102,13 +103,25 @@ impl GithubCli {
     pub fn on_spawn_child_path() -> Self {
         Self {
             program: GhProgram::OnSpawnChildPath,
+            user_runner: None,
         }
+    }
+
+    /// Run `gh` through `runner` — the supervisor's brokered spawn on a supervised host.
+    #[must_use]
+    pub fn with_user_runner(
+        mut self,
+        runner: std::sync::Arc<tddy_spawn::brokered_user_runner::BackendUserRunner>,
+    ) -> Self {
+        self.user_runner = Some(runner);
+        self
     }
 
     /// The `gh` at `program`.
     pub fn at(program: PathBuf) -> Self {
         Self {
             program: GhProgram::At(program),
+            user_runner: None,
         }
     }
 
@@ -215,9 +228,14 @@ impl GithubCli {
         .ok_or(GithubCliRefusal::NotInstalled)?;
 
         let deadline = std::time::Instant::now() + PROBE_TIMEOUT;
-        start_probe(os_user, &program, args)
-            .collect(deadline)
-            .map_err(GithubCliRefusal::Failed)
+        crate::host_tooling::subprocess::start_probe_with_runner(
+            os_user,
+            &program,
+            args,
+            self.user_runner.as_deref(),
+        )
+        .collect(deadline)
+        .map_err(GithubCliRefusal::Failed)
     }
 
     /// `start_output_as_user` is Unix-only, so there is nothing to run here.

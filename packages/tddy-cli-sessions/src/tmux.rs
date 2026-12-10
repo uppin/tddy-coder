@@ -22,6 +22,23 @@ use tddy_daemon_kernel::privilege_drop::{
     resolve_target_account, CannotBecomeUser, EffectiveIdentity, ResolvedPtyUser,
 };
 use tddy_daemon_kernel::spawn_as_user::run_output_as_user;
+
+/// The brokered runner tmux runs go through on a supervised host, set once by the daemon
+/// when it adopts its spawn backend (the backend is process-global, decided at startup).
+/// Unset — every non-daemon context, and every unsupervised daemon — runs direct.
+static USER_RUNNER: std::sync::OnceLock<tddy_spawn::brokered_user_runner::BackendUserRunner> =
+    std::sync::OnceLock::new();
+
+/// Set the brokered runner tmux runs use when supervised. First call wins: the backend
+/// never changes under a running daemon.
+pub fn set_user_runner(runner: tddy_spawn::brokered_user_runner::BackendUserRunner) {
+    let _ = USER_RUNNER.set(runner);
+}
+
+/// The brokered runner, when one was set and it supervises this host.
+fn brokered_runner() -> Option<&'static tddy_spawn::brokered_user_runner::BackendUserRunner> {
+    USER_RUNNER.get().filter(|runner| runner.is_supervised())
+}
 use tddy_daemon_kernel::user_paths::spawn_path_extra_for_home;
 use tddy_rpc::Status;
 use tddy_terminal_rpc::TmuxSession;
@@ -158,12 +175,32 @@ pub(crate) fn listing_failure(stderr: &str) -> Result<Vec<TmuxSession>, Status> 
 /// The child inherits the daemon's environment, `TMUX_TMPDIR` included, so the daemon's own
 /// setting decides where tmux looks for the user's socket.
 pub fn list_tmux_sessions(os_user: &str) -> Result<Vec<TmuxSession>, Status> {
+    list_tmux_sessions_with_runner(os_user, None)
+}
+
+/// [`list_tmux_sessions`], brokered through `runner` when one is given and supervised.
+pub fn list_tmux_sessions_with_runner(
+    os_user: &str,
+    runner: Option<&tddy_spawn::brokered_user_runner::BackendUserRunner>,
+) -> Result<Vec<TmuxSession>, Status> {
     let binary = absolute_tmux(&tmux_binary())?;
     let args = vec![
         "list-sessions".to_string(),
         "-F".to_string(),
         LIST_SESSIONS_FORMAT.to_string(),
     ];
+    if let Some(runner) = runner.filter(|runner| runner.is_supervised()) {
+        let output = runner.run_blocking(os_user, &binary, &args).map_err(|e| {
+            Status::failed_precondition(format!("cannot run tmux as {os_user}: {e}"))
+        })?;
+        return if output.status == 0 {
+            Ok(parse_list_sessions(&String::from_utf8_lossy(
+                &output.stdout,
+            )))
+        } else {
+            listing_failure("")
+        };
+    }
     let run = run_output_as_user(os_user, &binary, &args).map_err(|e| {
         match e.downcast_ref::<CannotBecomeUser>() {
             Some(refusal) => Status::failed_precondition(refusal.to_string()),
@@ -579,6 +616,17 @@ fn stderr_of(output: &std::process::Output) -> String {
 fn run_tmux_as_user(os_user: &str, args: &[String]) -> Result<std::process::Output, TmuxError> {
     let binary =
         absolute_tmux(&tmux_binary()).map_err(|refusal| TmuxError::new(refusal.message()))?;
+    if let Some(runner) = brokered_runner() {
+        use std::os::unix::process::ExitStatusExt as _;
+        let output = runner
+            .run_blocking(os_user, &binary, args)
+            .map_err(|e| TmuxError::new(format!("cannot run tmux as {os_user}: {e}")))?;
+        return Ok(std::process::Output {
+            status: std::process::ExitStatus::from_raw(output.status),
+            stdout: output.stdout,
+            stderr: Vec::new(),
+        });
+    }
     let run = run_output_as_user(os_user, &binary, args).map_err(|e| {
         match e.downcast_ref::<CannotBecomeUser>() {
             Some(refusal) => TmuxError::new(refusal.to_string()),

@@ -23,6 +23,8 @@ tddy-fs = { path = "../tddy-fs" }
 tddy-core = { path = "../tddy-core" }
 # The as-user spawn and the privilege plan the tmux helpers run under.
 tddy-daemon-kernel = { path = "../tddy-daemon-kernel" }
+# The brokered as-user runner tmux runs go through on a supervised host (#supervised-host 7/7).
+tddy-spawn = { path = "../tddy-spawn" }
 tddy-daemon-sandbox = { path = "../tddy-daemon-sandbox" }
 # `TerminalExposure`: the port a PTY is served to remote participants through.
 tddy-daemon-extensions = { path = "../tddy-daemon-extensions" }
