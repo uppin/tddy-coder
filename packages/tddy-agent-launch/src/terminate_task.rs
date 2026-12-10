@@ -85,6 +85,34 @@ impl TerminationOutcome {
             Self::AlreadyGone => StopOutcome::AlreadyGone,
         }
     }
+
+    /// The outcome's short name on the wire: the task result and the `TerminateSession`
+    /// tool answer spell it `KILLED_AFTER_GRACE`, not the proto's `STOP_OUTCOME_*` form.
+    #[must_use]
+    pub fn name(&self) -> &'static str {
+        match self {
+            Self::ExitedOnSigterm { .. } => "EXITED_ON_SIGTERM",
+            Self::KilledAfterGrace { .. } => "KILLED_AFTER_GRACE",
+            Self::KilledOnCancel => "KILLED_ON_CANCEL",
+            Self::AlreadyGone => "ALREADY_GONE",
+        }
+    }
+
+    /// Parse [`name`](Self::name) back. The wire carries no spans, so a parsed timed
+    /// outcome reports zero — the task's line log holds the measured one.
+    fn from_name(name: &str) -> Option<Self> {
+        match name {
+            "EXITED_ON_SIGTERM" => Some(Self::ExitedOnSigterm {
+                after: Duration::ZERO,
+            }),
+            "KILLED_AFTER_GRACE" => Some(Self::KilledAfterGrace {
+                grace: Duration::ZERO,
+            }),
+            "KILLED_ON_CANCEL" => Some(Self::KilledOnCancel),
+            "ALREADY_GONE" => Some(Self::AlreadyGone),
+            _ => None,
+        }
+    }
 }
 
 /// The `terminate_session` task's body: SIGTERM, the grace, SIGKILL.
@@ -100,9 +128,7 @@ pub struct TerminateAgent {
 impl TaskBody for TerminateAgent {
     async fn run(self: Box<Self>, ctx: TaskContext) -> TaskStatus {
         let outcome = self.terminate(&ctx).await;
-        ctx.set_result(
-            serde_json::json!({"outcome": outcome.to_proto().as_str_name()}).to_string(),
-        );
+        ctx.set_result(serde_json::json!({"outcome": outcome.name()}).to_string());
         TaskStatus::Completed { exit_code: None }
     }
 }
@@ -353,17 +379,9 @@ pub async fn termination_outcome(handle: &TaskHandle) -> Result<TerminationOutco
     let value: serde_json::Value = serde_json::from_str(&json)
         .map_err(|e| format!("the termination task's outcome is not JSON: {e}"))?;
     match value.get("outcome").and_then(|outcome| outcome.as_str()) {
-        Some("EXITED_ON_SIGTERM") => Ok(TerminationOutcome::ExitedOnSigterm {
-            after: Duration::ZERO,
+        Some(name) => TerminationOutcome::from_name(name).ok_or_else(|| {
+            format!("the termination task reported an unknown outcome: {name}")
         }),
-        Some("KILLED_AFTER_GRACE") => Ok(TerminationOutcome::KilledAfterGrace {
-            grace: Duration::ZERO,
-        }),
-        Some("KILLED_ON_CANCEL") => Ok(TerminationOutcome::KilledOnCancel),
-        Some("ALREADY_GONE") => Ok(TerminationOutcome::AlreadyGone),
-        Some(other) => Err(format!(
-            "the termination task reported an unknown outcome: {other}"
-        )),
         None => Err("the termination task reported no outcome".to_string()),
     }
 }
@@ -397,6 +415,48 @@ mod tests {
                 StopOutcome::KilledOnCancel,
                 StopOutcome::AlreadyGone,
             ]
+        );
+    }
+
+    #[test]
+    fn every_outcome_name_parses_back_to_itself() {
+        // Given each way a termination ends
+        let outcomes = [
+            TerminationOutcome::ExitedOnSigterm {
+                after: Duration::from_millis(300),
+            },
+            TerminationOutcome::KilledAfterGrace {
+                grace: Duration::from_secs(30),
+            },
+            TerminationOutcome::KilledOnCancel,
+            TerminationOutcome::AlreadyGone,
+        ];
+
+        // Then each name parses back to the same outcome, with a zero span: the wire
+        // carries only the name, and the task's line log holds the measured span
+        let parsed: Vec<TerminationOutcome> = outcomes
+            .iter()
+            .map(|outcome| {
+                TerminationOutcome::from_name(outcome.name())
+                    .unwrap_or_else(|| panic!("the name {:?} did not parse", outcome.name()))
+            })
+            .collect();
+        assert_eq!(
+            parsed,
+            [
+                TerminationOutcome::ExitedOnSigterm {
+                    after: Duration::ZERO,
+                },
+                TerminationOutcome::KilledAfterGrace {
+                    grace: Duration::ZERO,
+                },
+                TerminationOutcome::KilledOnCancel,
+                TerminationOutcome::AlreadyGone,
+            ]
+        );
+        assert_eq!(
+            TerminationOutcome::from_name("STOP_OUTCOME_KILLED_ON_CANCEL"),
+            None
         );
     }
 

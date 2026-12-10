@@ -74,7 +74,7 @@ pub(crate) async fn terminate_session(
                     "session_id": target.session_id,
                     "signal": "SIGTERM",
                     "task_id": answer.task_id,
-                    "outcome": answer.outcome.as_str_name(),
+                    "outcome": outcome_name(answer.outcome),
                 })
                 .to_string(),
             )
@@ -86,4 +86,15 @@ pub(crate) async fn terminate_session(
 #[derive(serde::Deserialize)]
 struct TerminateArgs {
     session_id: String,
+}
+
+/// The outcome's short name for the tool answer: `STOP_OUTCOME_KILLED_AFTER_GRACE`
+/// answers as `KILLED_AFTER_GRACE`, the same spelling the `terminate_session` task
+/// result carries.
+fn outcome_name(outcome: StopOutcome) -> String {
+    let proto_name = outcome.as_str_name();
+    proto_name
+        .strip_prefix("STOP_OUTCOME_")
+        .unwrap_or(proto_name)
+        .to_string()
 }

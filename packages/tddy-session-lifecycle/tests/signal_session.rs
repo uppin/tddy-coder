@@ -10,7 +10,7 @@
 use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_rpc::Request;
 use tddy_service::proto::session::{
-    SessionService as SessionServiceTrait, Signal, SignalSessionRequest,
+    SessionService as SessionServiceTrait, Signal, SignalSessionRequest, StopOutcome,
 };
 use tddy_session_lifecycle::test_util::{test_service, TEST_TOKEN};
 use tddy_testing_commons::{a_session_metadata, fs::write_session_yaml};
@@ -50,9 +50,11 @@ async fn signal_session_sends_sigint_to_pid() {
     assert_eq!(main.signal_received().await.as_deref(), Some("INT"));
 }
 
-/// Acceptance: SignalSession returns error for a dead PID.
+/// Acceptance: SignalSession answers ALREADY_GONE for a dead PID (#hard-stop 1/5: every
+/// stop runs as a `terminate_session` task, and a stop that finds nothing running answers
+/// that it is already gone instead of failing).
 #[tokio::test]
-async fn signal_session_returns_error_for_dead_pid() {
+async fn signal_session_answers_already_gone_for_dead_pid() {
     // Given
     let mut child = std::process::Command::new("true")
         .spawn()
@@ -81,12 +83,15 @@ async fn signal_session_returns_error_for_dead_pid() {
         }))
         .await;
 
-    // Then
-    assert!(result.is_err(), "should return error for dead PID");
+    // Then the stop answers that the agent is already gone, with no task
+    let response = result.expect("a stop past its agent answers ALREADY_GONE");
+    let inner = response.into_inner();
+    assert!(inner.ok, "an already-gone stop still answers ok");
+    assert_eq!(inner.task_id, "", "no termination task ran");
     assert_eq!(
-        result.unwrap_err().code,
-        tddy_rpc::Code::FailedPrecondition,
-        "dead PID must yield failed_precondition"
+        inner.outcome,
+        StopOutcome::AlreadyGone as i32,
+        "a dead PID answers ALREADY_GONE"
     );
 }
 
