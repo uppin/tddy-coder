@@ -74,8 +74,6 @@ pub struct ActivityServiceImpl {
     /// An orchestrator's access requests waiting for the operator (`#orchestra` 6/9).
     path_access: crate::path_access::PathAccessRequests,
     /// Settles a target session's SSH key for its agent's git (`#key-unlock` 7/7); `None` refuses.
-    // TODO(target-git-key): read by `settle_own_ssh_key_impl`.
-    #[allow(dead_code)]
     own_session_ssh_keys: Option<own_session_ssh_key::SharedOwnSessionSshKeys>,
 }
 
