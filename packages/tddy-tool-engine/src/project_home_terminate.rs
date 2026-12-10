@@ -7,12 +7,23 @@
 //! Feature doc: docs/ft/daemon/project-concept.md § Project-home tools.
 
 use serde_json::json;
+use tddy_service::proto::session::StopOutcome;
 
 use crate::catalog::ToolDef;
 use crate::project_home_tools::{target_host_property, tool_def, TARGET_DAEMON_INSTANCE_ID};
 use crate::ToolOutcome;
 
 pub const TERMINATE_SESSION: &str = "TerminateSession";
+
+/// What a `TerminateSession` stop ended as: the `terminate_session` task the stop ran as, and
+/// how the agent ended (`#hard-stop` 1/5).
+#[derive(Debug, Clone, Default)]
+pub struct TerminationAnswer {
+    /// The `terminate_session` task's id; empty when the stop ran no task.
+    pub task_id: String,
+    /// How the agent ended. The answer comes only once it is gone.
+    pub outcome: StopOutcome,
+}
 
 /// The tool's definition.
 pub fn terminate_session_tool_def() -> Option<ToolDef> {
@@ -49,9 +60,25 @@ pub(crate) async fn terminate_session(
         Err(outcome) => return outcome,
     };
     match port.terminate_session(&target).await {
-        Ok(()) => ToolOutcome::ok(
-            json!({ "session_id": target.session_id, "signal": "SIGTERM" }).to_string(),
-        ),
+        Ok(answer) => {
+            // An agent that had already ended keeps today's refusal: the tool is an error
+            // naming that nothing runs, not an answer with an empty task.
+            if answer.outcome == StopOutcome::AlreadyGone {
+                return ToolOutcome::err(format!(
+                    "{TERMINATE_SESSION}: session {} has no running agent",
+                    target.session_id
+                ));
+            }
+            ToolOutcome::ok(
+                json!({
+                    "session_id": target.session_id,
+                    "signal": "SIGTERM",
+                    "task_id": answer.task_id,
+                    "outcome": answer.outcome.as_str_name(),
+                })
+                .to_string(),
+            )
+        }
         Err(e) => ToolOutcome::err(format!("{TERMINATE_SESSION}: {e:#}")),
     }
 }

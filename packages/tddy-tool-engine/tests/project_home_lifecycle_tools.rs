@@ -216,12 +216,15 @@ impl ProjectHomePort for FakeHost {
         ])
     }
 
-    async fn terminate_session(&self, target: &SessionTarget) -> anyhow::Result<()> {
+    async fn terminate_session(
+        &self,
+        target: &SessionTarget,
+    ) -> anyhow::Result<tddy_tool_engine::project_home_terminate::TerminationAnswer> {
         self.asked
             .lock()
             .unwrap()
             .push(Asked::Terminate(target.session_id.clone()));
-        Ok(())
+        Ok(Default::default())
     }
 
     async fn list_sessions(&self, _: &str, _: &str) -> anyhow::Result<Vec<ListedSession>> {

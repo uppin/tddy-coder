@@ -27,6 +27,9 @@ export interface SessionInspectorDetailsTabProps {
   resumeInFlight?: boolean;
   onDelete: (sessionId: string) => void;
   onTerminate: (sessionId: string) => void;
+  /** Whether this session's Terminate is in flight: the button reads "Terminating…" and is
+   *  disabled until the stop answers. */
+  terminateInFlight?: boolean;
   /**
    * Renames the session on its owning host (`""` clears the name). Absent when nothing reaches that
    * host: the name is shown without a way to edit it.
@@ -54,6 +57,7 @@ export function SessionInspectorDetailsTab({
   resumeInFlight = false,
   onDelete,
   onTerminate,
+  terminateInFlight = false,
   onRename,
 }: SessionInspectorDetailsTabProps) {
   return (
@@ -136,9 +140,10 @@ export function SessionInspectorDetailsTab({
               data-testid={`sessions-inspector-terminate-${session.sessionId}`}
               variant="destructive"
               size="sm"
+              disabled={terminateInFlight}
               onClick={() => onTerminate(session.sessionId)}
             >
-              Terminate
+              {terminateInFlight ? "Terminating…" : "Terminate"}
             </Button>
           )}
         </div>

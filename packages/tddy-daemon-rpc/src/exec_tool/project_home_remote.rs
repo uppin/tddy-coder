@@ -29,6 +29,7 @@ use tddy_service::proto::session::{ListSessionsRequest, ListSessionsResponse};
 use tddy_session_lifecycle::peer_routing::PeerRouting;
 use tddy_session_lifecycle::user_sessions_path::sessions_base_for_user;
 use tddy_tool_engine::project_home_git_tools::is_project_home_git_tool;
+use tddy_tool_engine::project_home_terminate::TERMINATE_SESSION;
 use tddy_tool_engine::project_home_tools::{
     is_project_home_target_tool, is_project_home_tool, is_worktree_target_tool, retarget_args,
     target_daemon_instance_id, ListProjectSessionsResult, UnreachableHost,
@@ -237,6 +238,44 @@ impl ExecToolRpcHandler {
         )))
     }
 
+    /// The target host's answer to a `TerminateSession` tool call naming another host: the same
+    /// request, forwarded with the stop-answer deadline — the grace plus slack — instead of the
+    /// default forward timeout, which a 30 s grace would otherwise always outlast (`#hard-stop`
+    /// 1/5). `Ok(None)` when this host serves the call itself.
+    async fn served_terminate_on_target_host(
+        &self,
+        req: &ExecuteToolRequest,
+        host: &str,
+    ) -> Result<Option<ExecuteToolResponse>, Status> {
+        use prost::Message as _;
+        use tddy_daemon_kernel::peer_forwarding::PeerRoute;
+        let route = self
+            .peer_routing
+            .classify_addressed_daemon_route("ExecuteTool", host)?;
+        let PeerRoute::Forward { peer_instance_id } = route else {
+            return Ok(None);
+        };
+        let room = self.peer_routing.common_room_slot("ExecuteTool")?;
+        let addressed = ExecuteToolRequest {
+            daemon_instance_id: host.to_string(),
+            ..req.clone()
+        };
+        let deadline = self.config.session_stop.stop_answer_deadline();
+        log::info!("ExecuteTool: forwarding TerminateSession to remote host {peer_instance_id}");
+        let answered = room
+            .forward_to_peer_within(
+                &peer_instance_id,
+                EXEC_TOOL_SERVICE,
+                "ExecuteTool",
+                addressed.encode_to_vec(),
+                deadline,
+            )
+            .await?;
+        ExecuteToolResponse::decode(answered.as_slice())
+            .map(Some)
+            .map_err(|e| Status::internal(format!("decode ExecuteTool response from peer: {e}")))
+    }
+
     /// The target host's answer to `req`, when it is a target tool call naming a host other than
     /// this one: the same request, addressed at that host.
     pub(super) async fn served_on_target_host(
@@ -251,6 +290,9 @@ impl ExecToolRpcHandler {
             return Ok(None);
         }
         if let Some(host) = target_daemon_instance_id(&req.args_json) {
+            if req.tool_name == TERMINATE_SESSION {
+                return self.served_terminate_on_target_host(req, &host).await;
+            }
             let addressed = ExecuteToolRequest {
                 daemon_instance_id: host.clone(),
                 ..req.clone()

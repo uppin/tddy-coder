@@ -178,6 +178,16 @@ pub struct DaemonTerminalSessionStore {
     sandboxes: Arc<SandboxSessionManager>,
     /// The jails of sandboxed sessions' jailed shell tabs (`#session-liveness` 5/8).
     tab_jails: Arc<TabJails>,
+    /// What a per-session stop runs through: `None` on a bare fixture store.
+    termination: Option<SessionTermination>,
+}
+
+/// What [`DaemonTerminalSessionStore::terminate_session_with_cause`] stops its sessions through:
+/// the task registry its tasks spawn on, and the SIGTERM grace each waits (`#hard-stop` 1/5).
+#[derive(Clone)]
+struct SessionTermination {
+    registry: tddy_task::TaskRegistry,
+    grace: std::time::Duration,
 }
 
 #[async_trait]
@@ -202,6 +212,7 @@ impl DaemonTerminalSessionStore {
             manager,
             sandboxes,
             tab_jails: Arc::new(TabJails::new()),
+            termination: None,
         }
     }
 
@@ -210,6 +221,83 @@ impl DaemonTerminalSessionStore {
     pub fn with_tab_jails(mut self, tab_jails: Arc<TabJails>) -> Self {
         self.tab_jails = tab_jails;
         self
+    }
+
+    /// Stop the store's sessions through `terminate_session` tasks spawned on `registry`, each
+    /// waiting the stop `grace` (`#hard-stop` 1/5). A host-built store always carries this; a
+    /// bare fixture store answers [`Self::terminate_session_with_cause`] as unwired.
+    #[must_use]
+    pub fn with_termination(
+        mut self,
+        registry: tddy_task::TaskRegistry,
+        grace: std::time::Duration,
+    ) -> Self {
+        self.termination = Some(SessionTermination { registry, grace });
+        self
+    }
+
+    /// Stop the agent of the session in `session_dir` as a `terminate_session` task with `cause`,
+    /// answering once it is gone (`#hard-stop` 1/5). A session whose agent had already ended
+    /// answers `AlreadyGone`.
+    pub async fn terminate_session_with_cause(
+        &self,
+        os_user: &str,
+        session_dir: &std::path::Path,
+        session_id: &str,
+        cause: tddy_agent_launch::terminate_task::StopCause,
+    ) -> Result<tddy_agent_launch::svc_signal_delete_session::TerminationReport, tddy_rpc::Status>
+    {
+        let Some(termination) = &self.termination else {
+            return Err(tddy_rpc::Status::unimplemented(
+                "this session store cannot run termination tasks",
+            ));
+        };
+        // The stop itself lives in the launch topic, over this store's own holders: resolve the
+        // target here, then run the shared task path.
+        let target = tddy_agent_launch::stop_target::StopTarget::resolve(
+            &self.manager,
+            &self.sandboxes,
+            os_user,
+            session_dir,
+            session_id,
+        )
+        .await?;
+        let Some(target) = target else {
+            return Ok(
+                tddy_agent_launch::svc_signal_delete_session::TerminationReport {
+                    message: format!("session {session_id} has already ended"),
+                    task_id: String::new(),
+                    outcome: tddy_service::proto::session::StopOutcome::AlreadyGone,
+                },
+            );
+        };
+        self.manager.mark_main_stopping(session_id).await;
+        let handle = tddy_agent_launch::terminate_task::spawn_termination(
+            &termination.registry,
+            session_id,
+            cause,
+            tddy_agent_launch::terminate_task::TerminateAgent {
+                target,
+                grace: termination.grace,
+                cli: Arc::clone(&self.manager),
+                session_id: session_id.to_string(),
+            },
+        )
+        .await;
+        let outcome = tddy_agent_launch::terminate_task::termination_outcome(&handle)
+            .await
+            .map_err(tddy_rpc::Status::internal)?;
+        Ok(
+            tddy_agent_launch::svc_signal_delete_session::TerminationReport {
+                message: format!(
+                    "session {session_id} stopped as terminate_session task {}: {}",
+                    handle.id,
+                    outcome.to_proto().as_str_name()
+                ),
+                task_id: handle.id.0.clone(),
+                outcome: outcome.to_proto(),
+            },
+        )
     }
 
     /// A tab other than a session's main: its own jail's terminal when it runs in one, else the

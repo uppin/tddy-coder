@@ -50,6 +50,7 @@ impl DaemonSessionHost {
                 &ctx.session_id,
                 tddy_service::proto::session::Signal::Sigterm as i32,
                 &ctx.session_token,
+                tddy_agent_launch::terminate_task::StopCause::Close,
             )
             .await;
         match ended {

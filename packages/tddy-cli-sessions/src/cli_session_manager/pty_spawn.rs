@@ -340,6 +340,7 @@ impl CliSessionManager {
     ) {
         let terminals = Arc::clone(&self.terminals);
         let exit_settlements = Arc::clone(&self.exit_settlements);
+        let mains_stopping = Arc::clone(&self.mains_stopping);
         let task_registry = self.task_registry.clone();
         let detach_watch = self.detach_watch().for_terminal(&terminal_id);
         let shutting_down = Arc::clone(&self.shutting_down);
@@ -357,7 +358,16 @@ impl CliSessionManager {
                 detach_watch.settling(&session_id).await;
             }
             if terminal_id == MAIN_TERMINAL_ID {
-                super::main_exit::log_main_exit(&session_id, &main_exit, &status);
+                // The daemon ending this main makes its exit a stop whatever the exit status — a
+                // direct coder client answers SIGTERM with exit 1 (`#hard-stop` 1/5). Read once:
+                // a later main of a reused session id starts unstopped.
+                let stopped_by_daemon = mains_stopping.write().await.remove(session_id.as_str());
+                super::main_exit::log_main_exit(
+                    &session_id,
+                    &main_exit,
+                    &status,
+                    stopped_by_daemon,
+                );
             }
             // The process has exited and its output is complete. The hook finishes before the
             // terminal leaves the index, and before a waiting resume goes on.

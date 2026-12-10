@@ -13,20 +13,27 @@
 //!
 //! PRD: docs/ft/daemon/1-WIP/PRD-2026-12-09-hard-stop-terminate-task.md
 
+use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::time::Duration;
 
 use async_trait::async_trait;
 use tddy_service::proto::session::StopOutcome;
-use tddy_task::{TaskBody, TaskContext, TaskHandle, TaskRegistry, TaskStatus};
+use tddy_task::{
+    Retention, TaskBody, TaskContext, TaskHandle, TaskLabels, TaskRegistry, TaskSpec, TaskStatus,
+};
 
-use crate::stop_target::StopTarget;
+use crate::stop_target::{group_to_kill, ProcessRole, StopTarget};
 
 /// The task kind every session stop runs as.
 pub const TERMINATE_TASK_KIND: &str = "terminate_session";
 
 /// The label naming what stopped the session.
 pub const LABEL_STOP_CAUSE: &str = "stop_cause";
+
+/// How often a running agent is checked for having ended while its grace runs. This is the
+/// process probe's own cadence, not a test sleep: no test asserts on it.
+const POLL: Duration = Duration::from_millis(50);
 
 /// What stopped a session, carried as [`LABEL_STOP_CAUSE`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -71,8 +78,12 @@ impl TerminationOutcome {
     /// The outcome as `SignalSessionResponse.outcome` carries it.
     #[must_use]
     pub fn to_proto(&self) -> StopOutcome {
-        // TODO(terminate-task): implement
-        todo!("TerminationOutcome::to_proto")
+        match self {
+            Self::ExitedOnSigterm { .. } => StopOutcome::ExitedOnSigterm,
+            Self::KilledAfterGrace { .. } => StopOutcome::KilledAfterGrace,
+            Self::KilledOnCancel => StopOutcome::KilledOnCancel,
+            Self::AlreadyGone => StopOutcome::AlreadyGone,
+        }
     }
 }
 
@@ -81,15 +92,214 @@ pub struct TerminateAgent {
     pub target: StopTarget,
     pub grace: Duration,
     pub cli: Arc<tddy_cli_sessions::cli_session_manager::CliSessionManager>,
+    /// The session being stopped, for the task's line log.
+    pub session_id: String,
 }
 
 #[async_trait]
 impl TaskBody for TerminateAgent {
     async fn run(self: Box<Self>, ctx: TaskContext) -> TaskStatus {
-        // TODO(terminate-task): implement — SIGTERM, wait the grace (cancel = SIGKILL now),
-        // SIGKILL pid + own group, log each step, set the outcome as the task's result.
-        let _ = ctx;
-        todo!("TerminateAgent::run")
+        let outcome = self.terminate(&ctx).await;
+        ctx.set_result(
+            serde_json::json!({"outcome": outcome.to_proto().as_str_name()}).to_string(),
+        );
+        TaskStatus::Completed { exit_code: None }
+    }
+}
+
+impl TerminateAgent {
+    /// SIGTERM the target, wait the grace for it to exit (a cancel kills at once), then SIGKILL
+    /// what is still running — each step on the task's line log.
+    async fn terminate(&self, ctx: &TaskContext) -> TerminationOutcome {
+        let started = tokio::time::Instant::now();
+        if !self.target.is_running(&self.cli).await {
+            self.log(ctx, format!("{}: already gone", self.session_id));
+            return TerminationOutcome::AlreadyGone;
+        }
+        self.send_sigterm(ctx).await;
+        let deadline = started + self.grace;
+        let cancel = ctx.cancel_token();
+        loop {
+            tokio::select! {
+                () = cancel.cancelled() => {
+                    self.log(ctx, format!("{}: cancelled; SIGKILL now", self.session_id));
+                    self.kill_now(ctx).await;
+                    return TerminationOutcome::KilledOnCancel;
+                }
+                () = tokio::time::sleep_until(deadline) => {
+                    break;
+                }
+                () = tokio::time::sleep(POLL) => {
+                    if !self.target.is_running(&self.cli).await {
+                        let after = started.elapsed();
+                        self.log(ctx, format!("{}: exited after {:.1}s", self.session_id, after.as_secs_f64()));
+                        return TerminationOutcome::ExitedOnSigterm { after };
+                    }
+                }
+            }
+        }
+        if !self.target.is_running(&self.cli).await {
+            let after = started.elapsed();
+            self.log(
+                ctx,
+                format!(
+                    "{}: exited after {:.1}s",
+                    self.session_id,
+                    after.as_secs_f64()
+                ),
+            );
+            return TerminationOutcome::ExitedOnSigterm { after };
+        }
+        self.log(
+            ctx,
+            format!(
+                "{}: grace of {:.0}s ran out; SIGKILL now",
+                self.session_id,
+                self.grace.as_secs_f64()
+            ),
+        );
+        self.kill_now(ctx).await;
+        TerminationOutcome::KilledAfterGrace { grace: self.grace }
+    }
+
+    /// SIGTERM the target: a tmux run's pane only after its tmux session is killed (its agent
+    /// outlives a bare session kill when it ignores SIGHUP), a process tab through its holder,
+    /// any other process directly.
+    async fn send_sigterm(&self, ctx: &TaskContext) {
+        match &self.target {
+            StopTarget::Process { pid, role, .. } => match role {
+                ProcessRole::TmuxPane {
+                    os_user,
+                    tmux_session,
+                } => {
+                    kill_tmux_session_blocking(os_user, tmux_session).await;
+                    self.log(
+                        ctx,
+                        format!(
+                            "{}: tmux session {tmux_session:?} killed; SIGTERM {pid}",
+                            self.session_id
+                        ),
+                    );
+                    signal_pid(*pid, libc::SIGTERM);
+                    self.log(ctx, format!("{}: SIGTERM {pid}", self.session_id));
+                }
+                ProcessRole::PtyMain | ProcessRole::SandboxRunner => {
+                    signal_pid(*pid, libc::SIGTERM);
+                    self.log(ctx, format!("{}: SIGTERM {pid}", self.session_id));
+                }
+            },
+            StopTarget::ProcessTab { session_id } => {
+                if self
+                    .cli
+                    .signal_process_tab(session_id, libc::SIGTERM)
+                    .await
+                    .is_err()
+                {
+                    self.log(
+                        ctx,
+                        format!("{session_id}: process tab already gone at SIGTERM"),
+                    );
+                } else {
+                    self.log(ctx, format!("{session_id}: SIGTERM its process tab"));
+                }
+            }
+        }
+        self.log(
+            ctx,
+            format!(
+                "{}: waiting out the {:.0}s grace",
+                self.session_id,
+                self.grace.as_secs_f64()
+            ),
+        );
+    }
+
+    /// SIGKILL the target's pid while it still names the agent, plus the agent's own process
+    /// group when it leads one — and a process tab through its holder.
+    async fn kill_now(&self, ctx: &TaskContext) {
+        match &self.target {
+            StopTarget::Process { pid, .. } => {
+                let daemon_pgid = unsafe { libc::getpgid(0) };
+                let agent_pgid = unsafe { libc::getpgid(*pid as libc::pid_t) };
+                let group = if agent_pgid > 0 {
+                    group_to_kill(*pid, agent_pgid, daemon_pgid)
+                } else {
+                    None
+                };
+                if signal_if_still(*pid, libc::SIGKILL) {
+                    self.log(ctx, format!("{}: SIGKILL {pid}", self.session_id));
+                }
+                if let Some(pgid) = group {
+                    if unsafe { libc::killpg(pgid, libc::SIGKILL) } == 0 {
+                        self.log(ctx, format!("{}: SIGKILL group {pgid}", self.session_id));
+                    }
+                }
+            }
+            StopTarget::ProcessTab { session_id } => {
+                if self
+                    .cli
+                    .signal_process_tab(session_id, libc::SIGKILL)
+                    .await
+                    .is_err()
+                {
+                    self.log(
+                        ctx,
+                        format!("{session_id}: process tab already gone at SIGKILL"),
+                    );
+                } else {
+                    self.log(ctx, format!("{session_id}: SIGKILL its process tab"));
+                }
+            }
+        }
+    }
+
+    /// One line on the task's line log, when it was spawned with one.
+    fn log(&self, ctx: &TaskContext, line: String) {
+        if let Some(log) = ctx.log() {
+            log.append(tddy_task::LogStream::Info, &line);
+        }
+        log::info!(target: "tddy_daemon::terminate_session", "{line}");
+    }
+}
+
+/// `kill(pid, signal)`, ignoring whether it landed: the wait loop reads whether the target is
+/// still running, which is the only answer that matters.
+fn signal_pid(pid: u32, signal: libc::c_int) {
+    unsafe {
+        libc::kill(pid as libc::pid_t, signal);
+    }
+}
+
+/// `kill(pid, signal)` when the process is alive, saying whether it was signalled.
+fn signal_if_still(pid: u32, signal: libc::c_int) -> bool {
+    let alive = unsafe { libc::kill(pid as libc::pid_t, 0) } == 0;
+    if !alive {
+        return false;
+    }
+    signal_pid(pid, signal);
+    true
+}
+
+/// Kill `os_user`'s tmux session `name` off the async runtime: `tmux kill-session` blocks, and a
+/// kill that fails is logged — the pane SIGTERM below still runs, so a session the kill missed
+/// is still ended.
+async fn kill_tmux_session_blocking(os_user: &str, name: &str) {
+    let (user, session) = (os_user.to_string(), name.to_string());
+    let (kill_user, kill_session) = (user.clone(), session.clone());
+    match tokio::task::spawn_blocking(move || {
+        tddy_cli_sessions::tmux::kill_tmux_session(&kill_user, &kill_session)
+    })
+    .await
+    {
+        Ok(Ok(())) => {}
+        Ok(Err(error)) => log::warn!(
+            target: "tddy_daemon::terminate_session",
+            "could not kill tmux session {session:?} of {user}: {error}"
+        ),
+        Err(error) => log::warn!(
+            target: "tddy_daemon::terminate_session",
+            "the kill of tmux session {session:?} of {user} did not finish: {error}"
+        ),
     }
 }
 
@@ -101,16 +311,61 @@ pub async fn spawn_termination(
     cause: StopCause,
     body: TerminateAgent,
 ) -> Arc<TaskHandle> {
-    // TODO(terminate-task): implement
-    let _ = (registry, session_id, cause, body);
-    todo!("spawn_termination")
+    registry
+        .spawn_with(
+            body,
+            TaskSpec {
+                kind: TERMINATE_TASK_KIND.to_string(),
+                session_id: session_id.to_string(),
+                labels: TaskLabels(BTreeMap::from([(
+                    LABEL_STOP_CAUSE.to_string(),
+                    cause.label().to_string(),
+                )])),
+                retention: Retention::Kept,
+                with_log: true,
+                ..Default::default()
+            },
+        )
+        .await
 }
 
 /// Wait for a termination task to end, and read how its agent ended.
 pub async fn termination_outcome(handle: &TaskHandle) -> Result<TerminationOutcome, String> {
-    // TODO(terminate-task): implement
-    let _ = handle;
-    todo!("termination_outcome")
+    let mut watch = handle.status_watch();
+    loop {
+        if watch.borrow().is_terminal() {
+            break;
+        }
+        watch
+            .changed()
+            .await
+            .map_err(|_| "the termination task ended without reporting".to_string())?;
+    }
+    // The wire carries only the outcome's name (the proto has no room for the durations), so a
+    // parsed `ExitedOnSigterm`/`KilledAfterGrace` reports a zero span: the task's line log holds
+    // the measured one.
+    let json = handle
+        .result_json
+        .lock()
+        .map_err(|_| "the termination task's result is unreadable".to_string())?
+        .clone()
+        .ok_or_else(|| "the termination task reported no outcome".to_string())?;
+    let value: serde_json::Value = serde_json::from_str(&json)
+        .map_err(|e| format!("the termination task's outcome is not JSON: {e}"))?;
+    match value.get("outcome").and_then(|outcome| outcome.as_str()) {
+        Some("EXITED_ON_SIGTERM") => Ok(TerminationOutcome::ExitedOnSigterm {
+            after: Duration::ZERO,
+        }),
+        Some("KILLED_AFTER_GRACE") => Ok(TerminationOutcome::KilledAfterGrace {
+            grace: Duration::ZERO,
+        }),
+        Some("KILLED_ON_CANCEL") => Ok(TerminationOutcome::KilledOnCancel),
+        Some("ALREADY_GONE") => Ok(TerminationOutcome::AlreadyGone),
+        Some(other) => Err(format!(
+            "the termination task reported an unknown outcome: {other}"
+        )),
+        None => Err("the termination task reported no outcome".to_string()),
+    }
 }
 
 #[cfg(test)]

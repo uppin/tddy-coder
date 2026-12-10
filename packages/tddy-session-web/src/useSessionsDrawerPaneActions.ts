@@ -65,6 +65,11 @@ export interface SessionsDrawerPaneActions {
   readonly resumeRetry: ResumeRetryCycle;
   readonly handleDelete: (sessionId: string) => void;
   readonly handleTerminate: (sessionId: string) => void;
+  /**
+   * The session whose Terminate is in flight — a stop answers only once the agent is gone, up
+   * to the daemon's SIGTERM grace — or `null` when no stop is running (`#hard-stop` 1/5).
+   */
+  readonly terminatingSessionId: string | null;
 }
 
 /**
@@ -94,6 +99,7 @@ export function useSessionsDrawerPaneActions({
   const [resuming, setResuming] = useState<{ sessionId: string; hostInstanceId: string } | null>(
     null,
   );
+  const [terminatingSessionId, setTerminatingSessionId] = useState<string | null>(null);
 
   const owningHostLabel = useCallback(
     () =>
@@ -231,11 +237,15 @@ export function useSessionsDrawerPaneActions({
       reportPaneFailure(actionFailed("Terminate", hostNotConnected(owningHostLabel())));
       return;
     }
-    // Never rejects — a refused signal is the attachment's `error` state. Common cause: the session
-    // already ended (e.g. process exited on its own) before this click reached the daemon — the
-    // refresh below still corrects the stale `isActive` that showed "Terminate" for a dead session.
+    // A stop answers only once the agent is gone — up to the daemon's SIGTERM grace — so the
+    // row reads "Terminating…" until it answers (#hard-stop 1/5). Never rejects — a refused
+    // signal is the attachment's `error` state. Common cause: the session already ended (e.g.
+    // process exited on its own) before this click reached the daemon — the refresh below still
+    // corrects the stale `isActive` that showed "Terminate" for a dead session.
+    setTerminatingSessionId(sessionId);
     void signalSession(sessionId, Signal.SIGTERM, sessionToken, activeClient)
       .finally(() => {
+        setTerminatingSessionId((current) => (current === sessionId ? null : current));
         // The daemon computes `isActive` from live PID liveness, not from a push update — refetch
         // so the row (and its "Terminate" button) reflects the session's actual current state.
         requestSessionsRefresh();
@@ -249,5 +259,5 @@ export function useSessionsDrawerPaneActions({
       ? null
       : (paneFailure.error ?? (state.status === "error" ? state.error : null));
 
-  return { paneError, resuming, reportAttachFailure, handleResume, resume, reactivate, resumeRetry, handleDelete, handleTerminate };
+  return { paneError, resuming, reportAttachFailure, handleResume, resume, reactivate, resumeRetry, handleDelete, handleTerminate, terminatingSessionId };
 }

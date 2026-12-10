@@ -41,15 +41,16 @@ pub(crate) fn describe_main_exit(
 }
 
 /// Log `session_id`'s ended `main` under `status`: a failure or a non-zero exit at `warn`, any
-/// other end at `info`.
-pub(crate) fn log_main_exit(session_id: &str, watch: &MainExitWatch, status: &TaskStatus) {
+/// other end at `info` — unless the daemon was stopping that main, which is a stop whatever the
+/// exit status.
+pub(crate) fn log_main_exit(
+    session_id: &str,
+    watch: &MainExitWatch,
+    status: &TaskStatus,
+    stopped_by_daemon: bool,
+) {
     let line = watch.describe(session_id, status);
-    let failed = match status {
-        TaskStatus::Failed { .. } => true,
-        TaskStatus::Completed { exit_code } => exit_code.is_some_and(|code| code != 0),
-        _ => false,
-    };
-    if failed {
+    if exit_is_a_failure(status, stopped_by_daemon) {
         log::warn!(target: "tddy_daemon::claude_cli_session", "{line}");
     } else {
         log::info!(target: "tddy_daemon::claude_cli_session", "{line}");
@@ -82,11 +83,15 @@ pub(crate) fn outcome_of(status: &TaskStatus) -> String {
 /// unless the daemon was stopping that main (`#hard-stop` 1/5). A stopped main's exit status is
 /// whatever its process answers the signal with: a direct `coder ssh` client exits 1 on SIGTERM, and
 /// that is a stop, not a failure (`docs/dev/todo/2026-11-22-coder-target-stop-reads-exit-code-1.md`).
-#[allow(dead_code)] // TODO(terminate-task): read by `log_main_exit`.
 pub(crate) fn exit_is_a_failure(status: &TaskStatus, stopped_by_daemon: bool) -> bool {
-    // TODO(terminate-task): implement, and have `log_main_exit` read it.
-    let _ = (status, stopped_by_daemon);
-    todo!("exit_is_a_failure")
+    if stopped_by_daemon {
+        return false;
+    }
+    match status {
+        TaskStatus::Failed { .. } => true,
+        TaskStatus::Completed { exit_code } => exit_code.is_some_and(|code| code != 0),
+        _ => false,
+    }
 }
 
 impl super::CliSessionManager {
@@ -94,9 +99,10 @@ impl super::CliSessionManager {
     /// it), so the main's exit is logged and announced as stopped by the daemon whatever its exit
     /// status (`#hard-stop` 1/5).
     pub async fn mark_main_stopping(&self, session_id: &str) {
-        // TODO(terminate-task): implement
-        let _ = session_id;
-        todo!("mark_main_stopping")
+        self.mains_stopping
+            .write()
+            .await
+            .insert(session_id.to_string());
     }
 }
 

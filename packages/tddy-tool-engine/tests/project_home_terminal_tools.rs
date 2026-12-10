@@ -156,7 +156,10 @@ impl ProjectHomePort for FakeTerminals {
         anyhow::bail!("not used by ReadSessionTerminal")
     }
 
-    async fn terminate_session(&self, _: &SessionTarget) -> anyhow::Result<()> {
+    async fn terminate_session(
+        &self,
+        _: &SessionTarget,
+    ) -> anyhow::Result<tddy_tool_engine::project_home_terminate::TerminationAnswer> {
         anyhow::bail!("not used by ReadSessionTerminal")
     }
 

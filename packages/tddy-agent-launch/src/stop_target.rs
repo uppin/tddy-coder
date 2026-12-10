@@ -11,7 +11,7 @@
 
 use std::path::Path;
 
-use tddy_cli_sessions::process_start::ProcessStart;
+use tddy_cli_sessions::process_start::{process_start, ProcessStart};
 use tddy_rpc::Status;
 
 /// Which of a session's held processes a [`StopTarget::Process`] is.
@@ -44,18 +44,64 @@ pub enum StopTarget {
 }
 
 impl StopTarget {
-    /// The target of a stop of `session_id`: its process tab, its main PTY child, its sandbox
-    /// runner, or its local tmux run's pane — whichever the daemon holds — read with its start.
-    /// `None` when nothing is held: the agent has already ended.
+    /// The target of a stop of `session_id`, in the order [`Self::resolve`] dispatches: its
+    /// process tab, its local tmux run's pane (with the start its roster recorded,
+    /// [`tddy_core::tab_roster::START_PROPERTY`]), its sandbox runner, its main PTY child — read
+    /// with each pid's start, so a reused pid is never signalled. `None` when nothing is held:
+    /// the agent has already ended.
+    ///
+    /// A tmux run on a target is not a local target: its agent runs on its target, and its
+    /// tmux session is ended there, not by this task — so it resolves to `None` here.
     pub async fn resolve(
         cli: &tddy_cli_sessions::cli_session_manager::CliSessionManager,
         sandboxes: &tddy_daemon_sandbox::sandbox_session::SandboxSessionManager,
+        os_user: &str,
         session_dir: &Path,
         session_id: &str,
     ) -> Result<Option<StopTarget>, Status> {
-        // TODO(terminate-task): implement
-        let _ = (cli, sandboxes, session_dir, session_id);
-        todo!("StopTarget::resolve")
+        let metadata = tddy_core::read_session_metadata(session_dir)
+            .map_err(|_| Status::not_found("session not found"))?;
+        // A tool session's `tddy-coder` is held by its spawn backend as a process tab: it is
+        // signalled through that tab, never through a pid.
+        if cli.process_tab(session_id).await.is_some() {
+            return Ok(Some(StopTarget::ProcessTab {
+                session_id: session_id.to_string(),
+            }));
+        }
+        if metadata.target.is_none() {
+            if let Some(tmux_session) = metadata.tmux_session {
+                // Its tmux session is already gone: nothing is running.
+                let Some(target) = local_tmux_target(os_user, session_dir, &tmux_session).await
+                else {
+                    return Ok(None);
+                };
+                return Ok(Some(target));
+            }
+        }
+        if let Some(sandbox) = sandboxes.get(session_id).await {
+            if let Some(pid) = sandbox.runner_pid() {
+                if let Some(start) = process_start(pid) {
+                    return Ok(Some(StopTarget::Process {
+                        pid,
+                        start,
+                        role: ProcessRole::SandboxRunner,
+                    }));
+                }
+            }
+        }
+        // The main terminal's child: the agent itself, or a direct ssh/coder client — a PTY
+        // child either way, whose pid is what `SignalSession` reaches today.
+        if let Some(main) = cli.get(session_id).await {
+            let pid = main.pid;
+            if let Some(start) = process_start(pid) {
+                return Ok(Some(StopTarget::Process {
+                    pid,
+                    start,
+                    role: ProcessRole::PtyMain,
+                }));
+            }
+        }
+        Ok(None)
     }
 
     /// Whether the target is still running: the pid still names the process that started at
@@ -64,9 +110,46 @@ impl StopTarget {
         &self,
         cli: &tddy_cli_sessions::cli_session_manager::CliSessionManager,
     ) -> bool {
-        // TODO(terminate-task): implement
-        let _ = cli;
-        todo!("StopTarget::is_running")
+        match self {
+            StopTarget::Process { pid, start, .. } => {
+                process_start(*pid).is_some_and(|now| now == *start)
+            }
+            StopTarget::ProcessTab { session_id } => cli.process_tab(session_id).await.is_some(),
+        }
+    }
+}
+
+/// The local tmux run's pane as a [`StopTarget`]: its pane pid, read now, with the start the
+/// session's roster recorded — a pane whose start differs is not this session's agent, and is
+/// never signalled. `None` when the tmux session has no pane to signal.
+async fn local_tmux_target(
+    os_user: &str,
+    session_dir: &Path,
+    tmux_session: &str,
+) -> Option<StopTarget> {
+    let recorded = crate::tmux_main_roster::recorded_tmux_main_start(session_dir)
+        .ok()
+        .flatten();
+    let (user, session) = (os_user.to_string(), tmux_session.to_string());
+    let pane = tokio::task::spawn_blocking(move || {
+        tddy_cli_sessions::tmux::pane_pid_and_start(&user, &session)
+    })
+    .await
+    .ok()?;
+    match pane {
+        Ok((pid, read_before_the_kill)) => Some(StopTarget::Process {
+            pid,
+            start: recorded.unwrap_or(read_before_the_kill),
+            role: ProcessRole::TmuxPane {
+                os_user: os_user.to_string(),
+                tmux_session: tmux_session.to_string(),
+            },
+        }),
+        // No pane to read: the tmux session is gone, or holds no process — nothing to signal.
+        Err(error) => {
+            log::debug!("stop of {tmux_session:?} has no pane process to signal: {error}");
+            None
+        }
     }
 }
 
@@ -75,9 +158,7 @@ impl StopTarget {
 /// the daemon's (`daemon_pgid`). `None` otherwise: only the pid is killed.
 #[must_use]
 pub fn group_to_kill(agent_pid: u32, agent_pgid: i32, daemon_pgid: i32) -> Option<i32> {
-    // TODO(terminate-task): implement
-    let _ = (agent_pid, agent_pgid, daemon_pgid);
-    todo!("group_to_kill")
+    (agent_pgid == agent_pid as i32 && agent_pgid != daemon_pgid).then_some(agent_pgid)
 }
 
 #[cfg(test)]

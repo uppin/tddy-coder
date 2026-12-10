@@ -57,6 +57,9 @@ interface SessionInspectorDrawerProps {
   resumeInFlight?: boolean;
   onDelete: (sessionId: string) => void;
   onTerminate: (sessionId: string) => void;
+  /** Whether the session's Terminate is in flight: the details tab's button reads
+   *  "Terminating…" and is disabled. */
+  terminateInFlight?: boolean;
   client?: Client<typeof SessionService>;
   /** `activity.ActivityService` on the same host as `client` — the Activity tab of a stopped session. */
   activityClient?: Client<typeof ActivityService>;
@@ -124,6 +127,7 @@ export function SessionInspectorDrawer({
   resumeInFlight = false,
   onDelete,
   onTerminate,
+  terminateInFlight = false,
   client,
   activityClient,
   execToolClient,
@@ -242,6 +246,7 @@ export function SessionInspectorDrawer({
             resumeInFlight={resumeInFlight}
             onDelete={onDelete}
             onTerminate={onTerminate}
+            terminateInFlight={terminateInFlight}
             onRename={renameSession}
           />
         ) : tab === "activity" ? (

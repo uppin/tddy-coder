@@ -57,6 +57,7 @@ impl DaemonSessionHost {
             Arc::clone(&self.sandbox_manager),
         )
         .with_tab_jails(Arc::clone(&self.registries.tab_jails))
+        .with_termination(self.task_registry.clone(), self.config.session_stop.grace())
     }
 
     /// Start every jailed shell tab's jail through `spawn` instead of the launch topic's own jail

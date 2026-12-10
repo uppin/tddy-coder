@@ -26,6 +26,7 @@ use super::ProjectRpcHandler;
 /// Who is calling, and where their projects and sessions live on this host.
 pub(super) struct ProjectCaller {
     pub github_user: String,
+    pub os_user: String,
     pub projects_dir: PathBuf,
     pub sessions_base: PathBuf,
     /// This daemon's instance id: the host a local row is reported under.
@@ -46,6 +47,7 @@ impl ProjectRpcHandler {
             .ok_or_else(|| Status::internal("could not resolve sessions path"))?;
         Ok(ProjectCaller {
             github_user,
+            os_user,
             projects_dir,
             sessions_base,
             local_id: local_instance_id_for_config(&self.config),
@@ -204,8 +206,13 @@ impl ProjectRpcHandler {
         )
         .map_err(|e| Status::internal(e.to_string()))?
         .ok_or_else(|| Status::not_found("project not found"))?;
-        let stopped_session_ids =
-            stop_project_home_sessions(&self.terminals, &caller.sessions_base, project_id).await?;
+        let stopped_session_ids = stop_project_home_sessions(
+            &self.terminals,
+            &caller.sessions_base,
+            project_id,
+            &caller.os_user,
+        )
+        .await?;
         Ok(DeleteProjectResponse {
             project: Some(self.local_entry(caller, &row)),
             applied_hosts: vec![caller.local_id.clone()],

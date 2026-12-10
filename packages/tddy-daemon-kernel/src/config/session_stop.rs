@@ -54,8 +54,7 @@ impl SessionStopConfig {
     /// `PEER_FORWARD_TIMEOUT`, which a 30 s grace would otherwise always outlast.
     #[must_use]
     pub fn stop_answer_deadline(&self) -> Duration {
-        // TODO(terminate-task): implement — the grace plus STOP_ANSWER_SLACK.
-        todo!("stop_answer_deadline")
+        self.grace() + STOP_ANSWER_SLACK
     }
 }
 

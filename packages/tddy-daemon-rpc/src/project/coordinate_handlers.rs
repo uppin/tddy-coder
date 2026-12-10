@@ -139,6 +139,7 @@ impl ProjectRpcHandler {
                 &local_daemon_id,
                 &projects_dir,
                 &sessions_base,
+                os_user,
             )
             .await
         };

@@ -308,10 +308,10 @@ Scoped clippy (`-p tddy-daemon-kernel -p tddy-agent-launch -p tddy-cli-sessions 
 - [x] Run acceptance tests (verify they fail)
 - [x] USER REVIEW — acceptance tests (approved by the operator, 2026-12-09)
 - [x] TDD Red — write failing unit/integration tests
-- [ ] TDD Green — implement with quality code
+- [x] TDD Green — implement with quality code (2026-12-10; `cargo check --all-targets` green on all touched crates; unit suites green: session_stop 3/3, stop_target 5/5, terminate_task 2/2, main_exit 5/5)
 - [ ] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete
-- [ ] Run the touched packages' tests (`./test -p {package}` per package) — verify 100% pass
+- [ ] Run the touched packages' tests (`./test -p {package}` per package) — verify 100% pass (BLOCKED 2026-12-10: host disk exhausted, 3.3Gi free, other worktrees' builds untouchable; integration suites + clippy + cypress spec not yet run)
 - [ ] Validate changes (/validate-changes)
 - [ ] Refactor issues from change validation
 - [ ] USER REVIEW — development complete

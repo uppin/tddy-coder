@@ -21,9 +21,24 @@ use tddy_rpc::Response;
 use tddy_service::proto::session::SignalSessionRequest;
 
 use std::path::Path;
+use std::sync::Arc;
+use std::time::Duration;
 
 use crate::launch_ports::LaunchSessions;
+use crate::stop_target::StopTarget;
+
+/// What a stop of a session through [`LaunchSessions::terminate_session_dir`] ended as: the
+/// line for the answer, the `terminate_session` task it ran as, and how the agent ended.
+pub struct TerminationReport {
+    pub message: String,
+    pub task_id: String,
+    pub outcome: StopOutcome,
+}
+use crate::terminate_task::{
+    spawn_termination, termination_outcome, StopCause, TerminateAgent, TERMINATE_TASK_KIND,
+};
 use tddy_rpc::Request;
+use tddy_service::proto::session::{Signal, StopOutcome};
 
 impl LaunchSessions {
     pub async fn signal_session_at_session_coordinate(
@@ -52,31 +67,33 @@ impl LaunchSessions {
             .map_err(|e| Status::invalid_argument(e.message()))?;
 
         let session_dir = unified_session_dir_path(&sessions_base, &req.session_id);
-        let message = self
+        let report = self
             .terminate_session_dir(
                 os_user,
                 &session_dir,
                 &req.session_id,
                 req.signal,
                 &req.session_token,
+                StopCause::Terminate,
             )
             .await?;
         Ok(Response::new(SignalSessionResponse {
             ok: true,
-            message,
-            // TODO(terminate-task): implement — the termination task's id and outcome.
-            ..Default::default()
+            message: report.message,
+            task_id: report.task_id,
+            outcome: report.outcome as i32,
         }))
     }
 
-    /// Sends `signal` to the session in `session_dir` as [`Self::signal_session_dir`] does, and —
-    /// for a SIGTERM or SIGKILL of a tmux-run session — first kills the tmux session its agent runs
-    /// in, here or on its target, as a delete does. The terminal this daemon holds for a tmux run
-    /// is only the tmux client (locally `tmux attach`, on a target the transport's client), so
-    /// signalling it alone left the agent running in tmux for the next resume to re-attach to.
+    /// Stops the agent of the session in `session_dir` for `signal` as a `terminate_session`
+    /// task with `cause` (#hard-stop 1/5): SIGTERM, the configured grace, then SIGKILL, with the
+    /// stop answering once the agent is gone. A SIGKILL from the caller runs a task with zero
+    /// grace. A local tmux run resolves to its pane, never to the held tmux client: signalling
+    /// the client alone left the agent running in tmux for the next resume to re-attach to.
     ///
-    /// The held client is not signalled after the kill: it ends with its tmux session, and a
-    /// session whose daemon restarted holds no client at all — the kill alone stops its agent.
+    /// SIGINT stays a single signal: it interrupts a turn, and the session outlives it. A tmux
+    /// run on a target is ended by killing its tmux session there, as before: this daemon holds
+    /// no process of it to watch for an exit.
     pub async fn terminate_session_dir(
         &self,
         os_user: &str,
@@ -84,20 +101,95 @@ impl LaunchSessions {
         session_id: &str,
         signal: i32,
         session_token: &str,
-    ) -> Result<String, Status> {
-        if !ends_the_agent(signal) || !is_tmux_run(session_dir) {
-            return self
+        cause: StopCause,
+    ) -> Result<TerminationReport, Status> {
+        if !ends_the_agent(signal) {
+            // SIGINT stays a single signal through [`Self::signal_session_dir`]: it interrupts
+            // a turn, and the session — and its task list — outlive it.
+            let message = self
                 .signal_session_dir(session_dir, session_id, signal)
+                .await?;
+            return Ok(TerminationReport {
+                message,
+                task_id: String::new(),
+                outcome: StopOutcome::Unspecified,
+            });
+        }
+        if is_target_tmux_run(session_dir) {
+            // The agent runs on its target: ended by killing its tmux session there, as before
+            // — this daemon holds no process of it to watch for an exit.
+            self.end_tmux_run(os_user, session_id, session_dir, session_token)
+                .await?;
+            // An agent in tmux outlives its client, so no client's exit stopped its followers:
+            // its end does.
+            self.remote_hook_followers
+                .stop_and_remove_log(session_id)
+                .await;
+            return Ok(TerminationReport {
+                message: format!("tmux session of {session_id} killed"),
+                task_id: String::new(),
+                outcome: StopOutcome::Unspecified,
+            });
+        }
+        let target = StopTarget::resolve(
+            &self.cli_manager,
+            &self.sandbox_manager,
+            os_user,
+            session_dir,
+            session_id,
+        )
+        .await?;
+        let Some(target) = target else {
+            return Ok(TerminationReport {
+                message: format!("session {session_id} has already ended"),
+                task_id: String::new(),
+                outcome: StopOutcome::AlreadyGone,
+            });
+        };
+        // Before anything is signalled: the main's exit must read as stopped by the daemon,
+        // whatever exit status the signalled process answers with.
+        self.cli_manager.mark_main_stopping(session_id).await;
+        let grace = if signal == Signal::Sigkill as i32 {
+            Duration::ZERO
+        } else {
+            self.config.session_stop.grace()
+        };
+        let ends_tmux = matches!(
+            target,
+            StopTarget::Process {
+                role: crate::stop_target::ProcessRole::TmuxPane { .. },
+                ..
+            }
+        );
+        let handle = spawn_termination(
+            &self.task_registry,
+            session_id,
+            cause,
+            TerminateAgent {
+                target,
+                grace,
+                cli: Arc::clone(&self.cli_manager),
+                session_id: session_id.to_string(),
+            },
+        )
+        .await;
+        let outcome = termination_outcome(&handle)
+            .await
+            .map_err(Status::internal)?;
+        if ends_tmux {
+            self.remote_hook_followers
+                .stop_and_remove_log(session_id)
                 .await;
         }
-        self.end_tmux_run(os_user, session_id, session_dir, session_token)
-            .await?;
-        // An agent in tmux outlives its client, so no client's exit stopped its followers: its
-        // end does.
-        self.remote_hook_followers
-            .stop_and_remove_log(session_id)
-            .await;
-        Ok(format!("tmux session of {session_id} killed"))
+        Ok(TerminationReport {
+            message: format!(
+                "session {session_id} stopped as {TERMINATE_TASK_KIND} task {}: {}",
+                handle.id,
+                outcome.to_proto().as_str_name()
+            ),
+            task_id: handle.id.0.clone(),
+            outcome: outcome.to_proto(),
+        })
     }
 
     /// Kill the tmux session a tmux-run session's agent runs in: on its target through the shell
@@ -143,6 +235,42 @@ impl LaunchSessions {
             .ok_or_else(|| Status::permission_denied("user not mapped to OS user"))
     }
 
+    /// Ends the session's agent through a `terminate_session` task labelled as a delete, and
+    /// waits for it — before [`Self::forget_session_state`] cancels everything the session
+    /// holds (`#hard-stop` 1/5). Best-effort: a stop that cannot even start (an unreadable
+    /// record, an already-gone agent) is logged, and the delete still tears the session down —
+    /// the cancels below end whatever is left.
+    async fn stop_session_agent_with_termination(
+        &self,
+        os_user: &str,
+        session_id: &str,
+        session_token: &str,
+        session_dir: &Path,
+    ) {
+        match self
+            .terminate_session_dir(
+                os_user,
+                session_dir,
+                session_id,
+                Signal::Sigterm as i32,
+                session_token,
+                StopCause::Delete,
+            )
+            .await
+        {
+            Ok(report) => log::info!(
+                "DeleteSession: session {session_id} stopped as {} task {}: {}",
+                TERMINATE_TASK_KIND,
+                report.task_id,
+                report.message,
+            ),
+            Err(status) => log::warn!(
+                "DeleteSession: session {session_id} could not be stopped as a termination task ({}); the delete still cancels what it holds",
+                status.message(),
+            ),
+        }
+    }
+
     /// The teardown [`Self::delete_session_at_session_coordinate`] runs once the caller is resolved
     /// to `os_user`, so a start that carried no session token (an operator start) can remove what it
     /// created by its OS user.
@@ -168,6 +296,11 @@ impl LaunchSessions {
         // anything else of the session is torn down: a refused kill refuses the delete with the
         // session intact, and a retry kills whatever is left.
         let session_dir = unified_session_dir_path(&sessions_base, session_id);
+        // The agent gets its SIGTERM grace before anything the session holds is cancelled: the
+        // PTY cancel below sends SIGTERM and SIGKILL back to back, so no agent would get to
+        // shut down if it ran first (#hard-stop 1/5).
+        self.stop_session_agent_with_termination(os_user, session_id, session_token, &session_dir)
+            .await;
         // A close ended every tab and checked each gone — on the target too — before it recorded
         // the removal (its `worktree-removed` marker): a target that can no longer be reached must
         // not keep the record from going, so a closed session's tmux on its target is not asked
@@ -427,10 +560,11 @@ fn ends_the_agent(signal: i32) -> bool {
     )
 }
 
-/// Whether the session in `session_dir` records a tmux session its agent runs in.
-fn is_tmux_run(session_dir: &Path) -> bool {
+/// Whether the session in `session_dir` ran its agent in tmux on a target: its record names
+/// both a tmux session and a target. Its agent is ended on that target, never by a local task.
+fn is_target_tmux_run(session_dir: &Path) -> bool {
     read_session_metadata(session_dir)
-        .map(|metadata| metadata.tmux_session.is_some())
+        .map(|metadata| metadata.tmux_session.is_some() && metadata.target.is_some())
         .unwrap_or(false)
 }
 
