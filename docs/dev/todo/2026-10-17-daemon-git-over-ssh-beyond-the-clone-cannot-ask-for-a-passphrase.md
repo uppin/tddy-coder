@@ -20,9 +20,11 @@
   once their operator and deadline questions are answered.
 - **Answered 2026-12-03 for target sessions** (#1104, `#target-key` 3/3): a target start or resume
   whose key is locked and missing from the target's own agent asks the **session token's GitHub user**
-  (`AskpassEndpoint::ask_operator`), waits at most the prompt TTL with at most three tries, and never
-  asks an agent-tool start (non-empty `orchestrator_session_id`), which fails readably instead. The
+  (`AskpassEndpoint::ask_operator`), waits at most the prompt TTL with at most three tries. The
   daemon-host git callers above are unchanged — each still owes its own operator/deadline answer.
+- **Agent-tool starts and resumes ask too** (#1196, `#key-unlock` 7/7): a start or resume an agent
+  tool made — the session it acts for named in `orchestrator_session_id` — asks the orchestrating
+  session's owner through the inbox with the mid-session wait, instead of failing fast.
 - **Resolved for the daemon host 2026-12-10** (#1193, `#key-unlock` 5/7): fetch, push, worktree sync and
   the coordinate clone each settle through the host's key gate — the caller asks (the worktree sync and
   the queue fetch with the mid-session wait, the clone with the at-start wait), and with no caller the

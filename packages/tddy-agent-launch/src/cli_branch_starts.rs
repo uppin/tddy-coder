@@ -154,7 +154,8 @@ impl LaunchSessions {
         // A session on a target first asks whether the key its git uses there works without this
         // machine (`#target-key` 1/3) — before anything of the start exists. A start from the form
         // (`#target-key` 3/3) asks the operator for the key's passphrase and loads it into the
-        // target's agent; a start by an agent tool fails fast instead.
+        // target's agent; a start by an agent tool asks the orchestrating session's owner through
+        // the inbox instead.
         if let Some(shell) = &target_shell {
             if let Some(git_url) = crate::target_start_agent::the_git_url_of_a_target_start(
                 &self.tddy_data_dir,

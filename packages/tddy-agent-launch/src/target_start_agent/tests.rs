@@ -16,6 +16,7 @@ use pretty_assertions::assert_eq;
 use tddy_actions::tool::{ResolvedTool, ToolHost};
 use tddy_remote_shell::{ExecOutput, InMemoryShell};
 use tddy_rpc::{Code, Status};
+use tddy_ssh_key::KeyPrompting;
 
 use super::{
     require_the_agent_on_the_target, require_tmux_on_the_target, resolve_session_agent_for_target,
@@ -465,9 +466,12 @@ fn a_form_start() -> tddy_service::proto::session::StartSessionRequest {
     }
 }
 
+/// `#key-unlock` 7/7: an agent tool's start used to fail fast, because no prompt reached anyone the
+/// owner would see. The inbox (`#key-unlock` 2/7) is that place now, so the owner is asked.
 #[test]
-fn a_start_by_an_agent_tool_fails_fast() {
-    // Given a start the StartSession tool made on behalf of its orchestrating session
+fn a_start_by_an_agent_tool_asks_the_orchestrators_owner() {
+    // Given a start the StartSession tool made on behalf of its orchestrating session, whose owner
+    // is ada
     let req = tddy_service::proto::session::StartSessionRequest {
         orchestrator_session_id: "home-1".to_string(),
         ..a_form_start()
@@ -476,8 +480,17 @@ fn a_start_by_an_agent_tool_fails_fast() {
     // When
     let prompting = start_key_prompting(&req, Some("ada"), Some(&NobodyAsked));
 
-    // Then nobody is at a form to answer
-    assert!(matches!(prompting, tddy_ssh_key::KeyPrompting::FailFast));
+    // Then ada is asked, through her inbox
+    assert!(
+        matches!(
+            prompting,
+            KeyPrompting::AskOperator {
+                operator: "ada",
+                ..
+            }
+        ),
+        "an agent tool's start asks the owner of the orchestrating session"
+    );
 }
 
 #[test]

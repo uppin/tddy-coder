@@ -186,15 +186,43 @@ impl Transport {
     }
 
     /// Call `method` of [`ACTIVITY_SERVICE`] with the encoded request `body`; the encoded response.
+    /// The daemon has [`NOTIFY_TIMEOUT`] to answer.
     pub(crate) async fn call(&self, method: &str, body: Vec<u8>) -> anyhow::Result<Vec<u8>> {
+        self.call_with_timeout(method, body, Some(NOTIFY_TIMEOUT))
+            .await
+    }
+
+    /// Call `method` of [`ACTIVITY_SERVICE`] with the encoded request `body`, with **no deadline**:
+    /// the answer may take as long as the operator needs — a key settle waits for the session's
+    /// owner to answer its passphrase prompt. Neither the transport here nor the `tddy-rpc` one
+    /// under it imposes a deadline, so nothing cuts the wait short.
+    pub(crate) async fn call_unbounded(
+        &self,
+        method: &str,
+        body: Vec<u8>,
+    ) -> anyhow::Result<Vec<u8>> {
+        self.call_with_timeout(method, body, None).await
+    }
+
+    async fn call_with_timeout(
+        &self,
+        method: &str,
+        body: Vec<u8>,
+        timeout: Option<Duration>,
+    ) -> anyhow::Result<Vec<u8>> {
         match self {
-            Self::Socket(socket) => call_over_socket(socket, method, body).await,
-            Self::Http(url) => post_proto(url, method, body).await,
+            Self::Socket(socket) => call_over_socket(socket, method, body, timeout).await,
+            Self::Http(url) => post_proto(url, method, body, timeout).await,
         }
     }
 }
 
-async fn call_over_socket(socket: &Path, method: &str, body: Vec<u8>) -> anyhow::Result<Vec<u8>> {
+async fn call_over_socket(
+    socket: &Path,
+    method: &str,
+    body: Vec<u8>,
+    timeout: Option<Duration>,
+) -> anyhow::Result<Vec<u8>> {
     let context = format!("{ACTIVITY_SERVICE}/{method} over {}", socket.display());
     let call = async {
         let client = tddy_session_tool_client::connect_sandbox_ipc(socket)
@@ -205,20 +233,32 @@ async fn call_over_socket(socket: &Path, method: &str, body: Vec<u8>) -> anyhow:
             .await
             .map_err(|e| anyhow::anyhow!("{context}: {e}"))
     };
-    tokio::time::timeout(NOTIFY_TIMEOUT, call)
-        .await
-        .map_err(|_| anyhow::anyhow!("{context}: timed out"))?
+    match timeout {
+        Some(timeout) => tokio::time::timeout(timeout, call)
+            .await
+            .map_err(|_| anyhow::anyhow!("{context}: timed out"))?,
+        None => call.await,
+    }
 }
 
 /// POST the request over the Connect protocol. A refusal's body carries the daemon's reason, so
-/// it is passed on rather than reduced to a status code.
-async fn post_proto(daemon: &str, method: &str, body: Vec<u8>) -> anyhow::Result<Vec<u8>> {
+/// it is passed on rather than reduced to a status code. `timeout: None` builds the client with
+/// no timeout of its own.
+async fn post_proto(
+    daemon: &str,
+    method: &str,
+    body: Vec<u8>,
+    timeout: Option<Duration>,
+) -> anyhow::Result<Vec<u8>> {
     let url = format!(
         "{}/rpc/{ACTIVITY_SERVICE}/{method}",
         daemon.trim_end_matches('/')
     );
-    let client = reqwest::Client::builder()
-        .timeout(NOTIFY_TIMEOUT)
+    let mut builder = reqwest::Client::builder();
+    if let Some(timeout) = timeout {
+        builder = builder.timeout(timeout);
+    }
+    let client = builder
         .build()
         .map_err(|e| anyhow::anyhow!("build http client: {e}"))?;
     let response = client

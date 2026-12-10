@@ -90,7 +90,8 @@ impl DaemonSessionHost {
             local: ActivityServiceImpl::new(self.activity_ports())
                 .with_question_answers(self.answer_wait_ports())
                 .with_path_access(self.path_access_requests())
-                .with_agents(self.coding_agents.agents_shared()),
+                .with_agents(self.coding_agents.agents_shared())
+                .with_own_session_ssh_keys(self.launch_sessions().own_session_ssh_keys()),
         }
     }
 
@@ -358,6 +359,15 @@ impl ActivityService for PeerRoutedActivity {
         request: Request<tddy_service::proto::activity::RenameOwnSessionRequest>,
     ) -> Result<Response<tddy_service::proto::activity::RenameOwnSessionResponse>, Status> {
         self.local.rename_own_session(request).await
+    }
+
+    /// Not routed, for the same reason: `tddy-tools git-ssh` runs inside the session it settles a
+    /// key for, and asks the host that holds it.
+    async fn settle_own_ssh_key(
+        &self,
+        request: Request<tddy_service::proto::activity::SettleOwnSshKeyRequest>,
+    ) -> Result<Response<tddy_service::proto::activity::SettleOwnSshKeyResponse>, Status> {
+        self.local.settle_own_ssh_key(request).await
     }
 
     /// Not routed: an orchestrator's access requests are held by the daemon that runs it, which is

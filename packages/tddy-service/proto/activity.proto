@@ -89,6 +89,11 @@ service ActivityService {
   // name follows `session.RenameSessionRequest.display_name`'s rules: trimmed, empty clears it, at
   // most 80 characters on one line, else INVALID_ARGUMENT.
   rpc RenameOwnSession(RenameOwnSessionRequest) returns (RenameOwnSessionResponse);
+  // An agent's git over SSH on a target (`tddy-tools git-ssh`) asking the session's daemon to make
+  // the key for a destination usable on the target: a locked key missing from the target's agent is
+  // asked of the session's owner and loaded there (`#key-unlock` 7/7). Authenticated exactly as
+  // `RenameOwnSession` is. Nothing secret crosses it in either direction.
+  rpc SettleOwnSshKey(SettleOwnSshKeyRequest) returns (SettleOwnSshKeyResponse);
   // The `PermissionRequest` hook of an orchestrated claude-cli session, holding until the session's
   // orchestrator answers the pending question `request_id` names, or the daemon's deadline
   // (`claude_cli.answer_wait_secs`) passes (`#home-inbox` 6/8). Authenticated exactly like
@@ -646,4 +651,28 @@ message UsageConversation {
 message StreamSessionNotificationsRequest {
   // The web session token. No session id: the stream is daemon-level by design (NFR1).
   string session_token = 1;
+}
+
+message SettleOwnSshKeyRequest {
+  string session_id = 1;
+  string hook_token = 2;
+  string os_user    = 3;
+  // Where the agent's ssh is going, as git invoked it: the host, and the options before it.
+  string host             = 4;
+  repeated string options = 5;
+}
+
+message SettleOwnSshKeyResponse {
+  OwnSshKeyOutcome outcome = 1;
+  // Why a REFUSED key cannot be used: the key, the host and the fix. Never a secret.
+  string reason = 2;
+}
+
+// Whether the agent's ssh may now run.
+enum OwnSshKeyOutcome {
+  OWN_SSH_KEY_OUTCOME_UNSPECIFIED = 0;
+  OWN_SSH_KEY_OUTCOME_READY = 1;
+  OWN_SSH_KEY_OUTCOME_REFUSED = 2;
+  OWN_SSH_KEY_OUTCOME_EXPIRED = 3;
+  OWN_SSH_KEY_OUTCOME_CANCELLED = 4;
 }

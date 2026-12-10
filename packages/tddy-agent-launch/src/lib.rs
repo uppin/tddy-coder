@@ -95,6 +95,7 @@ pub mod tab_jail_launch;
 pub mod tab_target_shell;
 pub mod target_connection_key;
 pub mod target_shells;
+pub mod target_ssh_key;
 mod target_start_agent;
 pub mod target_trust;
 mod tmux_agent_end;
