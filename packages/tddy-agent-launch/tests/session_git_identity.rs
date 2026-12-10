@@ -59,14 +59,15 @@ fn a_commit_made_in_a_session_is_committed_by_the_same_account_that_authored_it(
 }
 
 #[test]
-fn the_session_s_git_environment_carries_the_identity_and_nothing_else() {
+fn the_session_s_git_environment_carries_the_identity_its_ssh_routing_and_nothing_else() {
     // Given a session acting as an account whose token is right there in the same value
     let acting = grace_acting();
 
     // When the session's git environment is built
     let env = session_git_environment(&acting);
 
-    // Then it is the four identity variables, and the credential is not among them
+    // Then it is the four identity variables and the git ssh routing entry, and the credential is
+    // not among them
     let mut names: Vec<&str> = env.iter().map(|(key, _)| key.as_str()).collect();
     names.sort_unstable();
     assert_eq!(
@@ -76,6 +77,7 @@ fn the_session_s_git_environment_carries_the_identity_and_nothing_else() {
             "GIT_AUTHOR_NAME",
             "GIT_COMMITTER_EMAIL",
             "GIT_COMMITTER_NAME",
+            "GIT_SSH_COMMAND",
         ]
     );
 }
