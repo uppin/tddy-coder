@@ -63,6 +63,9 @@ impl BrokeredUserRunner for BackendUserRunner {
         // TODO(n7): implement — brokered over the supervisor's relayed spawn when
         // `self.backend` is `Supervisor`, the direct `spawn_as_user` otherwise, with the
         // same-user verdict of `OsUserShell` for the daemon's own user.
-        Err("the brokered user runner is not implemented yet".to_string())
+        Err(format!(
+            "the brokered user runner is not implemented yet (backend: {:?})",
+            self.backend
+        ))
     }
 }
