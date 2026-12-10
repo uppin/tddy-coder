@@ -32,8 +32,12 @@ pub(super) struct RunningProbe {
     /// side that owns the deadline, so it has to be the side that can end the child — and it ends
     /// it through the `Child` itself, never through a pid saved off to one side, because a pid
     /// outlives the process it named and the next signal sent to it lands on whatever the kernel
-    /// has since reused it for.
-    pub(super) child: std::process::Child,
+    /// has since reused it for. `None` for a brokered run: the supervisor owns that child, and
+    /// the runner's own deadline is what ends it.
+    pub(super) child: Option<std::process::Child>,
+    /// A brokered run's exit code, sent with its output; `None` for a local child, whose exit
+    /// is read from the child itself.
+    brokered_status: Option<std::sync::mpsc::Receiver<i32>>,
     /// Everything the child wrote. One message, sent once both pipes are at EOF.
     written: std::sync::mpsc::Receiver<Written>,
 }
@@ -56,6 +60,30 @@ pub(crate) fn start_probe(os_user: &str, program: &std::path::Path, args: &[&str
     }
 }
 
+/// [`start_probe`], brokered through `runner` when one is given and supervised: the run
+/// happens on its own thread (the supervisor owns the child; the runner's deadline is
+/// `PROBE_TIMEOUT`), and its stderr is the supervisor's log, as every relayed run's is.
+#[cfg(unix)]
+pub(crate) fn start_probe_with_runner(
+    os_user: &str,
+    program: &std::path::Path,
+    args: &[&str],
+    runner: Option<&tddy_spawn::brokered_user_runner::BackendUserRunner>,
+) -> StartedProbe {
+    match runner {
+        Some(runner) if runner.is_supervised() => {
+            let owned_args: Vec<String> = args.iter().map(|arg| arg.to_string()).collect();
+            let command = format!("{} {}", program.display(), args.join(" "));
+            StartedProbe {
+                running: start_brokered(runner, os_user, program, &owned_args)
+                    .map_err(|e| format!("could not run {command}: {e}")),
+                command,
+            }
+        }
+        _ => start_probe(os_user, program, args),
+    }
+}
+
 /// Spawn the child and put a reader thread on its pipes.
 #[cfg(unix)]
 fn start_running(
@@ -66,7 +94,41 @@ fn start_running(
     let spawned = tddy_daemon_kernel::spawn_as_user::start_output_as_user(os_user, program, args)?;
     Ok(RunningProbe {
         written: read_both_pipes(spawned.stdout, spawned.stderr),
-        child: spawned.child,
+        child: Some(spawned.child),
+        brokered_status: None,
+    })
+}
+
+/// Run the probe through the brokered runner on a thread, delivering its output and exit
+/// code over the same channels a local child's pipes feed.
+#[cfg(unix)]
+fn start_brokered(
+    runner: &tddy_spawn::brokered_user_runner::BackendUserRunner,
+    os_user: &str,
+    program: &std::path::Path,
+    args: &[String],
+) -> anyhow::Result<RunningProbe> {
+    let runner = runner.clone();
+    let os_user = os_user.to_string();
+    let program = program.to_path_buf();
+    let args = args.to_vec();
+    let (written_tx, written) = std::sync::mpsc::channel();
+    let (status_tx, brokered_status) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let (stdout, status) = match runner.run_blocking(&os_user, &program, &args) {
+            Ok(output) => (output.stdout, output.status),
+            Err(_) => (Vec::new(), -1),
+        };
+        let _ = written_tx.send(Written {
+            stdout,
+            stderr: Vec::new(),
+        });
+        let _ = status_tx.send(status);
+    });
+    Ok(RunningProbe {
+        written,
+        child: None,
+        brokered_status: Some(brokered_status),
     })
 }
 
@@ -150,10 +212,20 @@ impl RunningProbe {
     /// This wait needs no bound of its own — a child at EOF on both streams is on its way out — but
     /// it is not optional: a child nobody waits for stays in the process table as a zombie.
     fn finish(mut self, written: Written) -> Result<ProbeOutput, String> {
-        let status = self
-            .child
-            .wait()
-            .map_err(|e| format!("could not read how the probe exited: {e}"))?;
+        let status = match self.child.as_mut() {
+            Some(child) => child
+                .wait()
+                .map_err(|e| format!("could not read how the probe exited: {e}"))?,
+            None => {
+                use std::os::unix::process::ExitStatusExt as _;
+                let code = self
+                    .brokered_status
+                    .as_ref()
+                    .and_then(|status| status.recv().ok())
+                    .unwrap_or(-1);
+                std::process::ExitStatus::from_raw(code)
+            }
+        };
         Ok(ProbeOutput {
             status,
             stdout: written.stdout,
@@ -166,7 +238,12 @@ impl RunningProbe {
     /// Both halves matter. Without the kill the process runs on; without the wait it lingers as a
     /// zombie, which is a process-table entry leaked just as surely.
     fn end(mut self) {
-        if let Err(e) = self.child.kill() {
+        // A brokered run has no local child to end: the supervisor owns it, and the
+        // runner's own deadline ends it there. Dropping the channels is all that is ours.
+        let Some(child) = self.child.as_mut() else {
+            return;
+        };
+        if let Err(e) = child.kill() {
             log::warn!(
                 target: "tddy_daemon::host_tooling",
                 "could not end an overrunning probe: {e}"
@@ -174,7 +251,7 @@ impl RunningProbe {
         }
         // Reaped whether or not the kill succeeded: `kill` reports an error for a child that has
         // already exited, and that child is exactly the one still waiting to be reaped.
-        if let Err(e) = self.child.wait() {
+        if let Err(e) = child.wait() {
             log::warn!(
                 target: "tddy_daemon::host_tooling",
                 "could not reap an overrunning probe: {e}"

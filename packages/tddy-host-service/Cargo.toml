@@ -23,6 +23,8 @@ sysinfo = { workspace = true }
 tokio = { version = "1", features = ["rt", "macros", "fs", "sync", "time", "process", "io-util", "net"] }
 tddy-core = { path = "../tddy-core" }
 tddy-daemon-kernel = { path = "../tddy-daemon-kernel" }
+# The brokered as-user runner probes run through on a supervised host (#supervised-host 7/7).
+tddy-spawn = { path = "../tddy-spawn" }
 tddy-rpc = { path = "../tddy-rpc" }
 # `CoderCredentials`: what `ListCoderWorkspaces` reads from the vault is what a `CoderShell` is
 # built from, so it is that crate's type rather than a second one here.

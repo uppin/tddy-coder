@@ -22,6 +22,8 @@ pub struct CatalogRpcHandler {
     user_resolver: SessionUserResolver,
     agents: CatalogAgentSources,
     rpc_activity: RpcActivity,
+    /// The brokered runner the model probe runs through on a supervised host.
+    user_runner: tddy_spawn::brokered_user_runner::BackendUserRunner,
 }
 
 /// Where the catalogue's agents come from: the data directory's `agents/` and `tools/`, the model
@@ -46,6 +48,9 @@ impl CatalogRpcHandler {
                 coding_agents: host.launch_coding_agents(),
             },
             rpc_activity: host.rpc_activity(),
+            user_runner: tddy_spawn::brokered_user_runner::BackendUserRunner::new(
+                host.spawn_backend(),
+            ),
         }
     }
 }

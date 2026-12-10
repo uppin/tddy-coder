@@ -15,6 +15,7 @@
 //! moved here has to preserve it, so the worker's constructor stays synchronous and takes no
 //! runtime handle.
 
+pub mod brokered_user_runner;
 pub mod child_exit;
 pub mod child_signal;
 pub mod clone_env;

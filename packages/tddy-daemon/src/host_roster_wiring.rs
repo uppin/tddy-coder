@@ -54,6 +54,8 @@ impl CoderCredentialSource for NoCoderVaults {
 /// visible here — that builder state lives inside the service, so the roster only replicates the
 /// two sources the service always builds.
 struct RosterHostDirectory {
+    /// The brokered runner as-user reads go through on a supervised host.
+    user_runner: Option<Arc<tddy_spawn::brokered_user_runner::BackendUserRunner>>,
     config: tddy_daemon_kernel::config::DaemonConfig,
     local_id: String,
     host_registry: Arc<dyn tddy_host_service::host_registry::HostRegistry>,
@@ -96,11 +98,17 @@ impl RosterHostDirectory {
     ) -> tddy_host_service::host_tooling::CoderCliStatus {
         let probe_config = self.config.clone();
         let probe_user = os_user.to_string();
+        let user_runner = self.user_runner.clone();
         tokio::task::spawn_blocking(move || {
             use tddy_host_service::host_tooling::HostToolingProbe as _;
-            tddy_host_service::host_tooling::SubprocessHostToolingProbe::for_config(&probe_config)
-                .probe(&probe_user, None)
-                .coder_cli
+            let probe = tddy_host_service::host_tooling::SubprocessHostToolingProbe::for_config(
+                &probe_config,
+            );
+            let probe = match &user_runner {
+                Some(runner) => probe.with_user_runner(Arc::clone(runner)),
+                None => probe,
+            };
+            probe.probe(&probe_user, None).coder_cli
         })
         .await
         .unwrap_or_else(|_| tddy_host_service::host_tooling::CoderCliStatus::not_installed())
@@ -114,9 +122,12 @@ impl RosterHostDirectory {
         subject: &str,
         os_user: &str,
     ) -> Vec<tddy_service::proto::host::DerivedHost> {
+        let user_files = match &self.user_runner {
+            Some(runner) => SpawnedHostUserFiles::default().with_user_runner(Arc::clone(runner)),
+            None => SpawnedHostUserFiles::default(),
+        };
         let mut derived = SshConfigDerivedHosts::new(
-            Arc::new(SpawnedHostUserFiles)
-                as Arc<dyn tddy_host_service::host_private_key::HostUserFiles>,
+            Arc::new(user_files) as Arc<dyn tddy_host_service::host_private_key::HostUserFiles>,
             self.local_id.clone(),
         )
         .list(os_user)
@@ -310,6 +321,8 @@ fn system_now_ms() -> u64 {
 /// Everything [`wire_host_roster`] builds the roster's ports from: the handles `open_served`
 /// already holds for the host service it is mounting.
 pub struct HostRosterWiring {
+    /// The brokered runner as-user reads go through on a supervised host.
+    pub user_runner: Option<Arc<tddy_spawn::brokered_user_runner::BackendUserRunner>>,
     pub config: tddy_daemon_kernel::config::DaemonConfig,
     pub tddy_data_dir: PathBuf,
     pub user_resolver: tddy_daemon_kernel::SessionUserResolver,
@@ -401,8 +414,10 @@ fn build_roster_directory(
     eligible_daemon_source: Option<Arc<dyn EligibleDaemonSource>>,
     coder: Option<CoderDerivedParts>,
     vm_manager: Arc<tddy_vm::VmManager>,
+    user_runner: Option<Arc<tddy_spawn::brokered_user_runner::BackendUserRunner>>,
 ) -> Arc<RosterHostDirectory> {
     Arc::new(RosterHostDirectory {
+        user_runner,
         config: config.clone(),
         local_id: local_id.to_string(),
         host_registry,
@@ -535,6 +550,7 @@ pub fn wire_host_roster(
     wiring: HostRosterWiring,
 ) -> WiredHostRoster {
     let HostRosterWiring {
+        user_runner,
         config,
         tddy_data_dir,
         user_resolver,
@@ -560,6 +576,7 @@ pub fn wire_host_roster(
         eligible_daemon_source,
         coder,
         Arc::clone(&vm_manager),
+        user_runner,
     );
     let shells = build_roster_shells(credential_vaults, user_resolver);
     let daemons = build_roster_daemon_disk(config, &local_id, tddy_data_dir, common_room_slot);

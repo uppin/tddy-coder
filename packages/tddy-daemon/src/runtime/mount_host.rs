@@ -120,6 +120,21 @@ impl BuildContext {
             // Who holds a token, principal and all: the host prompt handlers answer to the
             // operator's own credential alone (`#key-unlock` 3/7).
             .with_caller_resolver(Arc::clone(&self.identity.caller_resolver));
+            // As-user probes and key reads run through the brokered runner: on a
+            // supervised host the supervisor spawns them, since this daemon may not
+            // become another user itself (#supervised-host 7/7).
+            let user_runner = Arc::new(tddy_spawn::brokered_user_runner::BackendUserRunner::new(
+                self.options.spawn_backend.clone(),
+            ));
+            host_service = host_service
+                .with_host_tooling(Arc::new(
+                    tddy_host_service::host_tooling::SubprocessHostToolingProbe::for_config(config)
+                        .with_user_runner(Arc::clone(&user_runner)),
+                ))
+                .with_host_user_files(Arc::new(
+                    tddy_host_service::host_private_key::SpawnedHostUserFiles::default()
+                        .with_user_runner(Arc::clone(&user_runner)),
+                ));
             if let Some(ref handles) = livekit_discovery {
                 host_service = host_service
                     .with_eligible_daemon_source(Arc::clone(&handles.eligible_daemon_source))
@@ -145,6 +160,7 @@ impl BuildContext {
             let wired = crate::host_roster_wiring::wire_host_roster(
                 host_service,
                 crate::host_roster_wiring::HostRosterWiring {
+                    user_runner: Some(Arc::clone(&user_runner)),
                     config: config.clone(),
                     tddy_data_dir: tddy_data_dir.clone(),
                     user_resolver: Arc::clone(user_resolver),
