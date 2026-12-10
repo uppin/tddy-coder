@@ -166,16 +166,19 @@ fn a_refused_key_exits_non_zero_with_the_hosts_reason_and_ssh_never_runs() {
 
 #[test]
 fn with_no_session_to_ask_the_wrapper_fails_without_running_ssh() {
-    // Given no session host in the environment
+    // Given neither a toolcall socket nor the session's own-session credentials
     let ssh = a_stand_in_ssh();
 
     // When git runs the wrapper
     let ran = git_runs_the_wrapper(&ssh, READY_HOST, None);
 
-    // Then it says there is no session to ask, and ssh did not run
+    // Then it says there is no session its daemon can be reached for, and ssh did not run
     assert!(!ran.status.success());
     let said = String::from_utf8_lossy(&ran.stderr);
-    assert!(said.contains("TDDY_SOCKET"), "{said}");
+    assert!(
+        said.contains("only inside a session the daemon launched"),
+        "{said}"
+    );
     assert_eq!(ssh.ran_with(), None);
 }
 
