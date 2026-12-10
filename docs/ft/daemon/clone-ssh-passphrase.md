@@ -127,7 +127,8 @@ No ssh-agent is ever started by the daemon.
 
 - A running ssh-agent for the OS user, reachable at the places the Hosts screen already looks for it
   (the daemon's own `SSH_AUTH_SOCK` for its own user, `/run/user/<uid>/ssh-agent.socket`,
-  `/run/user/<uid>/gnupg/S.gpg-agent.ssh`, `/run/user/<uid>/keyring/ssh`).
+  `/run/user/<uid>/gnupg/S.gpg-agent.ssh`, `/run/user/<uid>/keyring/ssh`,
+  `/run/user/<uid>/gcr/ssh`, `/run/user/<uid>/openssh_agent`).
 - The `tddy-askpass` stdin relay beside `tddy-daemon` (shipped by `./install`, `./release` and
   `./publish.sh`). It prints the one line it reads from its stdin — the passphrase the loader wrote
   — and relays `ssh-add`'s question to stderr; it opens no connection.

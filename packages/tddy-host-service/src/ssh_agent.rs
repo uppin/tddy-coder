@@ -427,7 +427,8 @@ impl<S: std::io::Write> std::io::Write for UntilDeadline<S> {
 /// 1. **The daemon's own `SSH_AUTH_SOCK`**, and only when the user asked about is the daemon's own
 ///    user. It names one user's agent — ours — so it is an answer about nobody else.
 /// 2. **The per-user runtime directory**, `/run/user/<uid>/…`, where a systemd user unit,
-///    `gpg-agent` and `gnome-keyring` each publish a socket at a fixed name.
+///    `gpg-agent`, `gnome-keyring`, GNOME's `gcr` and OpenSSH's own agent each publish a
+///    socket at a fixed name.
 ///
 /// A shell-launched `ssh-agent` (`/tmp/ssh-XXXXXX/agent.<pid>`) is deliberately **not** hunted for.
 /// Its directory name is random, a user with several login sessions has several of them, and
@@ -484,6 +485,10 @@ fn runtime_dir_agent_socket_on(fs: &dyn tddy_fs::Fs, uid: u32) -> Option<PathBuf
         runtime_dir.join("gnupg/S.gpg-agent.ssh"),
         // `gnome-keyring-daemon`.
         runtime_dir.join("keyring/ssh"),
+        // GNOME's `gcr` ssh agent.
+        runtime_dir.join("gcr/ssh"),
+        // OpenSSH's own agent (`ssh-agent` under a user unit).
+        runtime_dir.join("openssh_agent"),
     ];
     let mut unreadable = None;
     for candidate in candidates {
@@ -799,5 +804,47 @@ mod tests {
         let fingerprint = fingerprint_of(&a_blob()).expect("a valid ed25519 blob");
 
         assert_eq!(fingerprint, ED25519_FINGERPRINT);
+    }
+
+    #[test]
+    fn finds_the_openssh_agent_socket_in_the_runtime_dir() {
+        // Given an agent publishing OpenSSH's own socket name, and no other candidate
+        use tddy_fs::Fs as _;
+        let fs = tddy_fs::MemFs::new();
+        fs.create_dir_all(std::path::Path::new("/run/user/4242"))
+            .unwrap();
+        fs.create_socket(std::path::Path::new("/run/user/4242/openssh_agent"))
+            .unwrap();
+
+        // When the socket is looked for
+        let found = runtime_dir_agent_socket_on(&fs, 4242);
+
+        // Then it is the one returned
+        assert_eq!(
+            found,
+            Some(PathBuf::from("/run/user/4242/openssh_agent")),
+            "the openssh_agent candidate should be found"
+        );
+    }
+
+    #[test]
+    fn finds_the_gcr_ssh_socket_in_the_runtime_dir() {
+        // Given an agent publishing GNOME gcr's socket name, and no other candidate
+        use tddy_fs::Fs as _;
+        let fs = tddy_fs::MemFs::new();
+        fs.create_dir_all(std::path::Path::new("/run/user/4242/gcr"))
+            .unwrap();
+        fs.create_socket(std::path::Path::new("/run/user/4242/gcr/ssh"))
+            .unwrap();
+
+        // When the socket is looked for
+        let found = runtime_dir_agent_socket_on(&fs, 4242);
+
+        // Then it is the one returned
+        assert_eq!(
+            found,
+            Some(PathBuf::from("/run/user/4242/gcr/ssh")),
+            "the gcr/ssh candidate should be found"
+        );
     }
 }
