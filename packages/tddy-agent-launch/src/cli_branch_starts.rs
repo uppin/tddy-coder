@@ -126,6 +126,28 @@ impl LaunchSessions {
         // Settled first, with nothing of the start created: the managed-codebase refusal reads the
         // agent's spec, and a target without the agent fails the start before any worktree is cut.
         let target_shell = self.start_target_shell(req)?;
+        // The daemon host dials the plain-ssh target itself before anything asks the target for
+        // something (`#key-unlock` 6/7): its connection key is settled as the session's OS user
+        // first — `agent_to_launch`'s probe is the first dial of the target.
+        let target = crate::remote_agent_launch::session_target_of_proto(req.target.as_ref())
+            .map_err(|e| Status::invalid_argument(e.to_string()))?;
+        if let Some(target) = &target {
+            let operator = (self.user_resolver)(&req.session_token).unwrap_or_default();
+            let operator = (!operator.is_empty()).then_some(operator.as_str());
+            let asker = self
+                .askpass
+                .as_deref()
+                .map(|endpoint| endpoint as &dyn tddy_ssh_key::OperatorPassphrase);
+            let prompting =
+                crate::target_start_agent::start_connection_key_prompting(req, operator, asker);
+            self.settle_the_target_connection_key(
+                Some(target),
+                os_user,
+                prompting,
+                &self.the_daemon_host_key_loading(),
+            )
+            .await?;
+        }
         let session_agent = self
             .agent_to_launch(kind.clone(), &target_shell, req.run_in_tmux)
             .await?;

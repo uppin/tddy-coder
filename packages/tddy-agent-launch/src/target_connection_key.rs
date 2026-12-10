@@ -20,22 +20,26 @@ use tddy_ssh_key::{KeyLoading, KeyPrompting, SshDestination};
 /// every `SshShell` dials with (`SshShell::ssh_options`).
 #[must_use]
 pub fn connection_destination(target: &SshShell) -> SshDestination {
-    // TODO(target-connection-key): implement
-    let _ = target;
-    todo!("target-connection-key: connection_destination")
+    SshDestination::to(target.alias()).with_options(SshShell::ssh_options())
 }
 
 /// Make the key `target` dials with usable on the daemon host `host_shell` reaches (the session's
 /// OS user). `Ok` once ssh to the alias can authenticate without asking; otherwise the key's
 /// refusal as the start's status — `FAILED_PRECONDITION` naming the key, the alias and
-/// `ssh-add <key>`.
+/// `ssh-add <key>`, `UNAVAILABLE` for a host the settle could not reach.
 pub async fn settle_the_connection_key(
     host_shell: &dyn RemoteShell,
     target: &SshShell,
     prompting: KeyPrompting<'_>,
     loading: &KeyLoading,
 ) -> Result<(), Status> {
-    // TODO(target-connection-key): implement
-    let _ = (host_shell, target, prompting, loading);
-    todo!("target-connection-key: settle_the_connection_key")
+    tddy_ssh_key::settle_key_for_ssh_host(
+        host_shell,
+        &connection_destination(target),
+        prompting,
+        loading,
+    )
+    .await
+    .map(|_| ())
+    .map_err(|refusal| refusal.status())
 }
