@@ -126,7 +126,7 @@ impl OsUserShell {
                 cmd.pre_exec(move || {
                     // SAFETY: `groups` is a live buffer of `len` group ids, which `setgroups`
                     // only reads.
-                    if libc::setgroups(groups.len() as libc::size_t, groups.as_ptr()) != 0 {
+                    if libc::setgroups(setgroups_count(groups.len())?, groups.as_ptr()) != 0 {
                         return Err(io::Error::last_os_error());
                     }
                     // SAFETY: plain syscalls over values resolved before the fork.
@@ -300,6 +300,21 @@ impl OsUserShell {
             exit: StreamedExit::new(async move { relayed_exit(&client, pid).await }),
         })
     }
+}
+
+/// The group-count argument `libc::setgroups` takes: a `size_t` on Linux, a `c_int` on the BSDs
+/// (macOS among them). A group list outside the BSD `c_int` range is refused rather than wrapped.
+#[cfg(unix)]
+#[cfg(target_os = "linux")]
+fn setgroups_count(len: usize) -> io::Result<libc::size_t> {
+    Ok(len)
+}
+
+#[cfg(unix)]
+#[cfg(not(target_os = "linux"))]
+fn setgroups_count(len: usize) -> io::Result<libc::c_int> {
+    len.try_into()
+        .map_err(|_| io::Error::other("more groups than `setgroups` accepts"))
 }
 
 /// The exit of a supervisor-relayed child, asked of the supervisor until it reports one.
@@ -480,5 +495,60 @@ impl OsUserShell {
         Err(RemoteShellError::Spawn(
             "commands as another OS user are only supported on Unix".to_string(),
         ))
+    }
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::*;
+
+    #[test]
+    #[cfg(target_os = "linux")]
+    fn passes_a_group_list_length_through_as_the_count_setgroups_takes() {
+        // Given
+        let len = 2;
+
+        // When
+        let count = setgroups_count(len);
+
+        // Then
+        assert_eq!(
+            count.expect("a small group list is always accepted"),
+            len,
+            "the count setgroups takes on Linux is the group list length itself"
+        );
+    }
+
+    #[test]
+    #[cfg(not(target_os = "linux"))]
+    fn converts_a_small_group_list_length_to_the_c_int_setgroups_takes() {
+        // Given
+        let len = 2;
+
+        // When
+        let count = setgroups_count(len);
+
+        // Then
+        assert_eq!(
+            count.expect("a small group list is always accepted"),
+            len as libc::c_int,
+            "the count setgroups takes on the BSDs is the group list length as a c_int"
+        );
+    }
+
+    #[test]
+    #[cfg(not(target_os = "linux"))]
+    fn refuses_a_group_list_length_outside_the_c_int_range() {
+        // Given
+        let len = libc::c_int::MAX as usize + 1;
+
+        // When
+        let count = setgroups_count(len);
+
+        // Then
+        assert!(
+            count.is_err(),
+            "expected a group list outside `c_int`'s range to be refused, got {count:?}"
+        );
     }
 }
