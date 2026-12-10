@@ -146,6 +146,15 @@ the same rule as the other front ends. The stale operations a daemon reports on 
 uses, so the two paths read alike; `Apply` refuses a stale operation (`FailedPrecondition`) before
 writing anything. See [Rust code restructuring](../../docs/ft/coder/rust-code-restructuring.md#live-plans).
 
+## `git-ssh`
+
+`git-ssh` is the `GIT_SSH_COMMAND` a session's agent runs git with: before ssh runs it asks the
+session host (`TDDY_SOCKET`) to make the SSH key for git's destination usable — the session's owner
+unlocks a locked key in their inbox, and the host loads it into the OS user's agent for the
+configured lifetime — then execs `ssh -o BatchMode=yes` with git's arguments. It prints one waiting
+line to stderr past a short grace, fails readably when there is no session to ask, and never holds
+a passphrase or a token. See [An agent's own git](../../docs/ft/daemon/clone-ssh-passphrase.md).
+
 ## The environment is the real interface
 
 Twenty-one `TDDY_*` variables, `TDDY_SOCKET` read at 43 sites, are how an in-jail agent reaches its

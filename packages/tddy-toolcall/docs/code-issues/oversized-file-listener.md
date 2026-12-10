@@ -3,8 +3,8 @@
 **Location:** `packages/tddy-toolcall/src/toolcall/listener.rs`
 **Category:** oversized-file
 **Detected:** 2026-09-23 — `/pr-wrap` step 3.5 file-length gate on #522 (`#carve` 12/14), production lines counted to the first `#[cfg(test)]`
-**Metrics:** **879 production lines** (2026-10-26; 671 at detection) · budget 500 · **1.76× over**
-**Thresholds breached:** length 879 > 500
+**Metrics:** **868 production lines** (2026-12-10; 671 at detection) · budget 500 · **1.74× over**
+**Thresholds breached:** length 868 > 500
 **Restructure:** not designed
 **Status:** Open — regressed 2026-10-26 (766 → 879 in #758, `#start-parity` 9/9, the universal-start verbs; deferred by developer instruction) — **unclaimed**
 **Moved:** 2026-09-23 — from `packages/tddy-core/src/toolcall/listener.rs` by `#carve` 12/14 (PR #522), with `git mv`
@@ -19,6 +19,7 @@
 | 2026-10-08 | 766 | 676 on `origin/master` → 766 after `#keyring` 9/9 (#516); split deferred with the developer's consent — see the backlog entry "`#keyring` 9/9 left files over the 500-production-line budget" (2026-10-08): +90, the `github-token` verb's request and response dispatch in `impl ToolcallRpcService` (seam B above). Count: production lines to the first `#[cfg(test)]` |
 | 2026-10-26 | 879 | **regressed.** 766 at the base of #758 (`#start-parity` 9/9) → 879 (+113): the three universal-start methods on `ConversationSpawnHandler` (default bodies refusing), `json_answer`, and `impl ToolcallRpcService`'s `StartConversation` / `ConversationStartStatus` / `ConversationStartCancel` dispatch and handlers (seam B). Split deferred by developer instruction (code issues recorded, not solved, in the `#start-parity` stack) |
 | 2026-11-22 | 881 → 833 | **better, not clean** in #1002 (`#workqueue` 1/14): the `ChildSpawnHandler` trait, the `SpawnChild` dispatch arm and handler, and the `with_child_spawn_handler` builder deleted with the spawn-child seam |
+| 2026-12-10 | 828 → 868 | #1191 (`#key-unlock` 4/7): the `ssh-key` verb beside `github-token` — the `ListenerHandlers.ssh_key` field, the `SshKey` dispatch arm, `handle_ssh_key`, and the `with_ssh_key_handler` builder (+40, measured to the first `#[cfg(test)]` on this branch). Still over budget; the split stays deferred — a dependent of this PR (n5, the daemon's own git) acts on the same listener, so a restructure here would cascade through its diff |
 
 ## What would close it — candidate seams (not proven)
 
