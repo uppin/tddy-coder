@@ -183,3 +183,18 @@ allowed_tools:
     label: "tddy-coder"
   - path: "__INSTALL_BIN_DIR__/tddy-tools"
     label: "tddy-tools"
+
+# The agents this daemon serves. A fresh host serves these before any operator editing; an
+# operator's own list replaces them wholesale. `codex-acp` is not a default: install requires
+# its bundle whenever it is listed, and a fresh host may have none.
+allowed_agents:
+  - id: claude
+    label: "Claude (opus)"
+  - id: claude-acp
+    label: "Claude ACP (opus)"
+  - id: cursor
+    label: "Cursor (composer-2.5)"
+  - id: codex
+    label: "Codex"
+  - id: opencode
+    label: "OpenCode ACP"

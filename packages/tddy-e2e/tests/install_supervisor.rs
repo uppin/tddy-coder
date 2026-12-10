@@ -1328,10 +1328,21 @@ fn a_reinstall_adds_default_agents_only_where_none_are_configured() {
     // Given a keyless existing daemon.yaml, reinstalled twice
     let tree = an_install_tree();
     tree.install();
+    let mut in_agents = false;
     let seeded = tree
         .installed_config("daemon.yaml")
         .lines()
-        .filter(|line| !line.contains("allowed_agents") && !line.starts_with("  - id:"))
+        .filter(|line| {
+            if line.starts_with("allowed_agents:") {
+                in_agents = true;
+                return false;
+            }
+            if in_agents && (line.starts_with(' ') || line.is_empty()) {
+                return false;
+            }
+            in_agents = false;
+            true
+        })
         .collect::<Vec<_>>()
         .join("\n");
     tree.overwrite_installed_config("daemon.yaml", &format!("{seeded}\n"));
