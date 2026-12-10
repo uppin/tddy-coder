@@ -105,6 +105,7 @@ impl AHost {
                 at_unix_ms: NOW,
                 message: None,
                 activity: None,
+                passphrase: None,
             })
             .await;
     }

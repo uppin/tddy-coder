@@ -24,6 +24,8 @@ import {
 } from "./SessionAgentConversationLayer";
 import { joinQuotedPaths } from "tddy-terminal-web";
 import { PARAM_CODE } from "tddy-client-web";
+import { PendingPassphraseItem } from "./PendingPassphraseItem";
+import { sessionDrawerLabel } from "./utils/sessionDrawerLabel";
 
 export function SessionMainPane({
   selectedSession,
@@ -304,6 +306,14 @@ export function SessionMainPane({
 
       {!isCreating && (
         <>
+          {/* A key passphrase the session waits on (`#key-unlock` 2/7), above everything it blocks. */}
+          {selectedSession && (
+            <PendingPassphraseItem
+              sessionId={selectedSession.sessionId}
+              sessionLabel={sessionDrawerLabel(selectedSession)}
+              variant="banner"
+            />
+          )}
           {/* Header toggles — always visible when a session is selected */}
           {selectedSession ? (
             <SessionWithActivitySidebar

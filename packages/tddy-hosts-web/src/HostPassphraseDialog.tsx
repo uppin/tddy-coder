@@ -27,6 +27,7 @@ import React, { useState } from "react";
 import { encryptForHost } from "./encryptForHost";
 import type { KeyPinVerdict } from "./hostKeyPinning";
 import { HostKeyContinuityNotices, keyContinuityBlocks } from "./HostKeyContinuityNotices";
+import { HostPromptOperation } from "tddy-client-web/gen/host_pb";
 
 export interface HostPassphraseDialogProps {
   hostId: string;
@@ -71,6 +72,47 @@ export interface HostPassphraseDialogProps {
    */
   onAcceptChangedKey: () => void;
   onCancel: () => void;
+  /**
+   * The session the key is needed by, when the prompt belongs to one (`#key-unlock` 2/7) — so an
+   * operator answering from a session's inbox item reads *whose* question this is. Omitted for a
+   * host-level prompt (the Hosts screen's add-key).
+   */
+  sessionLabel?: string;
+  /** What the key is needed for (clone, push, …), shown beside the key. Omitted when unknown. */
+  operation?: HostPromptOperation;
+  /**
+   * When the prompt stops being answerable, shown so an operator answering away from the raising
+   * screen knows how long they have (`#key-unlock` 2/7). Omitted when unknown.
+   */
+  expiresAtUnixMs?: number;
+}
+
+/**
+ * The operation a prompt serves, as the dialog's sentence names it — lowercase, so it reads inside
+ * "needs <key> for session <label> to <op>". `null` for an operation the prompt did not name, which
+ * the sentence then leaves out rather than guessing at.
+ */
+function operationText(operation: HostPromptOperation | undefined): string | null {
+  switch (operation) {
+    case HostPromptOperation.CLONE:
+      return "clone";
+    case HostPromptOperation.FETCH:
+      return "fetch";
+    case HostPromptOperation.PUSH:
+      return "push";
+    case HostPromptOperation.WORKTREE_SYNC:
+      return "sync the worktree";
+    case HostPromptOperation.ADD_PROJECT:
+      return "add the project";
+    case HostPromptOperation.AGENT_GIT:
+      return "run the agent's git";
+    case HostPromptOperation.TARGET_CONNECTION:
+      return "reach the target";
+    // UNSPECIFIED — and any value a newer daemon adds that this bundle cannot name: the sentence
+    // stays about the key and the session, which it can always say.
+    default:
+      return null;
+  }
 }
 
 export function HostPassphraseDialog({
@@ -82,6 +124,9 @@ export function HostPassphraseDialog({
   onSubmit,
   onAcceptChangedKey,
   onCancel,
+  sessionLabel,
+  operation,
+  expiresAtUnixMs,
 }: HostPassphraseDialogProps): React.ReactElement {
   const [passphrase, setPassphrase] = useState("");
   const [encrypting, setEncrypting] = useState(false);
@@ -119,6 +164,9 @@ export function HostPassphraseDialog({
     onCancel();
   };
 
+  // Read once: the sentence below uses it twice, and the call maps the enum on every read.
+  const operationPhrase = operationText(operation);
+
   return (
     <div
       data-testid={`host-passphrase-dialog-${hostId}`}
@@ -130,7 +178,11 @@ export function HostPassphraseDialog({
       >
         <p className="text-sm font-medium">Passphrase for {subject}</p>
         <p className="text-xs text-muted-foreground">
-          {hostId} is waiting to unlock {subject} and load it into its ssh-agent.
+          {sessionLabel !== undefined
+            ? `${hostId} needs ${subject} for session ${sessionLabel}${operationPhrase ? ` to ${operationPhrase}` : ""}.`
+            : `${hostId} is waiting to unlock ${subject} and load it into its ssh-agent.`}
+          {expiresAtUnixMs !== undefined &&
+            ` The host stops waiting at ${new Date(expiresAtUnixMs).toLocaleTimeString()}.`}
         </p>
         <HostKeyContinuityNotices
           hostId={hostId}

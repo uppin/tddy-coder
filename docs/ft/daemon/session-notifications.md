@@ -42,6 +42,7 @@ Unifying those is a tracked follow-up.
 | `ATTENTION_REQUIRED` | a claude-cli permission prompt or `AskUserQuestion` (source `PENDING_QUESTION`, carrying `question`) | ✓ *(names the tool, or lists the options)* | yellow |
 | `ATTENTION_REQUIRED` | a presenter elicitation | ✓ *(via its own keyboard surface)* | yellow |
 | `ATTENTION_REQUIRED` | the agent itself, with `tddy-tools notify` or the `NotifyOperator` exec tool (source `AGENT`) | ✓ *(rendered markdown, see below)* | yellow |
+| `ATTENTION_REQUIRED` | a session's SSH key passphrase prompt (source `PENDING_PASSPHRASE`, carrying `passphrase`); its resolution is published as `ACTIVITY` | — | an "Unlock key" item on the row and in the session view |
 | `ACTIVITY` | `Started` / `Running` / `ExecutingTool`, an agent tool call, a workflow state change | — | blinking green |
 | `ATTENTION_REQUIRED` | the session's agent ending (source `SESSION_ENDED`, carrying `ended { outcome, exit_code }`; text `⏹ Session {label} ended: {outcome}`) | — | — *(an ended session already reads as stopped)* |
 
@@ -55,6 +56,32 @@ it `running` for the next daemon to reactivate. The notification itself is uncha
 `🔔 Session {label} wants to run {tool}: {summary}` or `🔔 Session {label} asks: {first question}`.
 The `WaitingForInput` status that follows the same prompt carries the same `question`, and Telegram
 declines it, so the operator is told once.
+
+**A session's pending key passphrase.** When an operation serving a session needs a locked SSH
+key's passphrase — the start clone first ([Cloning over SSH](clone-ssh-passphrase.md)) — the daemon
+publishes a `PENDING_PASSPHRASE` notification, `ATTENTION_REQUIRED` while the prompt waits and
+`ACTIVITY` once it is answered, expires or is cancelled. It carries a `PassphraseNotice`: the host
+that raised the prompt (the one the answer goes to, a peer daemon included), the prompt id, the
+operation and the expiry — and **never the key path**, because the bus is scoped to the OS user
+while a prompt belongs to one GitHub user; the dialog reads the key from the operator's own prompt
+feed ([Add a key](../web/hosts-screen-add-key.md)).
+
+- **Where it shows.** The sessions drawer row and the session view render an "Unlock key" item that
+  opens the passphrase dialog bound to **that** prompt id — a later prompt on the same host never
+  replaces the one the item was raised for. A notification whose prompt that feed does not carry
+  reads as another operator's key and offers no dialog.
+- **The Desktop shows it.** Tddy Desktop turns it into a native notification with sound, routed to
+  the session, suppressed by a focused window on it
+  ([Native notifications](../desktop/tddy-desktop-tauri.md#native-notifications)).
+- **Telegram declines it.** A passphrase is answered only where it can be encrypted for the host it
+  was raised on — the inbox and the Desktop, never a chat.
+- **Orchestrators see the notification, not the prompt.** The project log keeps the record, but no
+  session watch matches the source yet; which watch a session waiting on its key wakes is decided
+  where an orchestrator first has to see it (`#key-unlock` 7/7).
+- **Expiry is published on its own.** The registry notices an expiry only when its map is next
+  touched, so the publisher that raises the notification sleeps to the prompt's expiry and announces
+  the resolution then. A prompt of no session — the add-key, a desktop's credentials — publishes
+  nothing.
 
 **Telegram traffic did not grow.** `ACTIVITY` exists for indicators; sending it to a chat would turn
 every tool call into a message.

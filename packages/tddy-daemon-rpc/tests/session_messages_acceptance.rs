@@ -336,6 +336,7 @@ impl World {
                 message: None,
                 activity: None,
                 at_unix_ms: 1_790_000_000_000,
+                passphrase: None,
             })
             .await;
     }

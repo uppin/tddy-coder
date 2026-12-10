@@ -8,9 +8,10 @@
 mod support;
 
 use support::{
-    a_desktop, a_pending_question_notification, a_pending_question_worded, a_status_report,
-    a_status_report_for, an_agent_notification, route_to, this_desktops_context, ShownNotices,
-    ANOTHER_SESSION, THE_LABEL, THE_SESSION, THIS_DESKTOP,
+    a_desktop, a_pending_passphrase_notification, a_pending_question_notification,
+    a_pending_question_worded, a_status_report, a_status_report_for, an_agent_notification,
+    route_to, this_desktops_context, ShownNotices, ANOTHER_SESSION, THE_LABEL, THE_SESSION,
+    THIS_DESKTOP,
 };
 use tauri::Url;
 use tddy_desktop::native_notifications::{
@@ -126,6 +127,19 @@ fn a_sound_is_played_for_a_question_a_session_is_asking() {
 
     // Then the notice plays a sound, whatever the session's own text says
     assert!(notice.expect("shown").sound, "a pending question is silent");
+}
+
+#[test]
+fn a_pending_passphrase_is_attention_with_sound_routed_to_the_session() {
+    // Given a session whose start waits on its owner's key passphrase
+    let waiting = a_pending_passphrase_notification();
+
+    // When it becomes a notice
+    let notice = desktop_notice_for(&waiting, &this_desktops_context())
+        .expect("a pending passphrase for the operator is shown");
+
+    // Then it plays a sound and opens that session, where the passphrase is answered
+    assert_eq!((notice.sound, notice.route), (true, route_to(THE_SESSION)));
 }
 
 #[test]
@@ -313,6 +327,20 @@ async fn a_new_question_from_the_same_session_is_shown() {
 
     // Then each question is shown
     desktop.shown().assert_sessions(&[THE_SESSION, THE_SESSION]);
+}
+
+#[tokio::test]
+async fn a_focused_window_on_a_session_waiting_for_a_passphrase_suppresses_its_notice() {
+    // Given the operator is looking at the session, whose banner already offers the unlock
+    let desktop = a_desktop()
+        .with_a_focused_window_showing(THE_SESSION)
+        .start();
+
+    // When that session's passphrase prompt is raised
+    desktop.publish(a_pending_passphrase_notification()).await;
+
+    // Then no notification interrupts them
+    desktop.shown().assert_sessions(&[]);
 }
 
 #[tokio::test]

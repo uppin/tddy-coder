@@ -475,6 +475,34 @@ message SessionNotificationEvent {
   QuestionNotice            question      = 12;
   // Set only for source SESSION_ENDED: how the session's agent ended (`#activity-wake` 1/3).
   SessionEndNotice          ended         = 13;
+  // Set only for source PENDING_PASSPHRASE: a key passphrase the session waits on (`#key-unlock`
+  // 2/7).
+  PassphraseNotice          passphrase    = 14;
+}
+
+// A key passphrase prompt a session is waiting on. Never carries the key path or any secret: this
+// bus is scoped to the OS user, a prompt to the GitHub user it was raised for.
+message PassphraseNotice {
+  // The host that raised the prompt: the answer goes to it (`AnswerHostPrompt`).
+  string              daemon_instance_id = 1;
+  string              prompt_id          = 2;
+  PassphraseOperation operation          = 3;
+  int64               expires_at_unix_ms = 4;
+  // Set on the resolution notice: the prompt was answered, expired or was cancelled.
+  bool                resolved           = 5;
+}
+
+// What the key is needed for. Mirrors `host.HostPromptOperation` value for value: importing
+// host.proto here breaks the generated host service module, so the bus carries its own copy.
+enum PassphraseOperation {
+  PASSPHRASE_OPERATION_UNSPECIFIED = 0;
+  PASSPHRASE_OPERATION_CLONE = 1;
+  PASSPHRASE_OPERATION_FETCH = 2;
+  PASSPHRASE_OPERATION_PUSH = 3;
+  PASSPHRASE_OPERATION_WORKTREE_SYNC = 4;
+  PASSPHRASE_OPERATION_ADD_PROJECT = 5;
+  PASSPHRASE_OPERATION_AGENT_GIT = 6;
+  PASSPHRASE_OPERATION_TARGET_CONNECTION = 7;
 }
 
 // How a session's agent ended.
@@ -537,6 +565,9 @@ enum SessionNotificationSource {
   // The session manager: the agent of the session's main terminal ended. Carries `ended`
   // (`#activity-wake` 1/3).
   SESSION_NOTIFICATION_SOURCE_SESSION_ENDED = 6;
+  // The host prompts: a key passphrase prompt for the session was raised or resolved. Carries
+  // `passphrase` (`#key-unlock` 2/7).
+  SESSION_NOTIFICATION_SOURCE_PENDING_PASSPHRASE = 7;
 }
 
 // How an agent grades what it is telling its operator.

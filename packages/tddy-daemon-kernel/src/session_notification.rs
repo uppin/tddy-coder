@@ -35,6 +35,10 @@ pub enum SessionNotificationSource {
     /// The session manager — the agent of the session's main terminal ended. Carries a
     /// [`SessionEndNotice`] (`#activity-wake` 1/3).
     SessionEnded,
+    /// The host prompts — a key passphrase prompt for the session was raised, or resolved.
+    /// Carries a [`PassphraseNotice`] (`#key-unlock` 2/7). Raised attention-required, resolved as
+    /// activity; the drawer, the session view and the desktop show it to the session's owner.
+    PendingPassphrase,
     /// `PostSessionMessage` — one session's message to another; the notification's `session_id`
     /// is the sender. Carries a [`SessionMessage`] (`#activity-wake` 5/5). Not for the operator:
     /// the project log keeps it for its recipient's inbox and for whoever watches its sender, and
@@ -183,6 +187,27 @@ pub struct SessionEndNotice {
     pub exit_code: Option<i32>,
 }
 
+/// What a pending key passphrase is needed for — re-exported so a notification's readers need not
+/// depend on the key loader.
+pub use tddy_ssh_key::KeyOperation;
+
+/// A key passphrase prompt a session waits on: the structured content of a
+/// [`SessionNotificationSource::PendingPassphrase`] notification (`#key-unlock` 2/7).
+///
+/// Never carries the key path or any secret: the bus is scoped to the OS user, while a prompt
+/// belongs to the GitHub user it was raised for, who reads the subject from `StreamHostPrompts`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PassphraseNotice {
+    /// The host that raised the prompt, which the answer goes to.
+    pub daemon_instance_id: String,
+    pub prompt_id: String,
+    /// What the key is needed for.
+    pub operation: KeyOperation,
+    pub expires_at_unix_ms: i64,
+    /// The prompt was answered, expired or was cancelled.
+    pub resolved: bool,
+}
+
 /// What one session sent another: the structured content of a
 /// [`SessionNotificationSource::Message`] notification, whose `session_id` is the sender
 /// (`#activity-wake` 5/5).
@@ -245,6 +270,10 @@ pub struct SessionNotification {
     /// every other source, and for the tool-call notifications a session raises for its drawer
     /// alone. Server-side only.
     pub activity: Option<tddy_core::agent_activity::ActivityItemNotice>,
+    /// The key passphrase prompt the session waits on, for a
+    /// [`SessionNotificationSource::PendingPassphrase`] notification; `None` for every other source
+    /// (`#key-unlock` 2/7).
+    pub passphrase: Option<PassphraseNotice>,
     /// Epoch milliseconds. The web ages activity out of its blink window against this, so it is
     /// the moment the event happened, never the moment a client read it.
     pub at_unix_ms: u64,

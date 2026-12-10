@@ -78,17 +78,24 @@ export interface HostPromptAnswer {
  * @param sessionToken the operator's session, which the daemon resolves to the GitHub user a prompt
  *   was raised for. A parameter rather than read from the auth context because one caller, the
  *   create-session pane, is handed its token as a prop and is mounted without that context.
+ * @param promptId binds the hook to one prompt (`#key-unlock` 2/7): only the prompt with this id is
+ *   exposed, whatever else the host's feed carries — the inbox item of a session answers its own
+ *   question and no other. Omitted, the hook exposes whatever the host is asking now, which is what
+ *   the create-session pane and the resume pane want.
  */
 export function useHostPromptAnswer(
   instanceId: string,
   active: boolean,
   sessionToken: string,
+  promptId?: string,
 ): HostPromptAnswer {
   const client = useHostClient(HostService, instanceId);
   const [handledPromptId, setHandledPromptId] = useState<string | null>(null);
 
   // Only while a call of the caller's is blocked on an answer: `null` subscribes to nothing.
-  const feed = useHostPromptsFor(active ? instanceId : null, sessionToken);
+  // Bound to `promptId` when one is given, so the question in hand is the one this caller raised —
+  // and stays in hand when the host's feed carries a later question for someone else.
+  const feed = useHostPromptsFor(active ? instanceId : null, sessionToken, promptId);
   const prompt = feed && feed.promptId !== handledPromptId ? feed : null;
 
   // A new wait is not bound by what an earlier one closed.

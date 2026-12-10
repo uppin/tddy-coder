@@ -1,7 +1,8 @@
 /**
  * `SessionNotificationRegistry` — the per-session, module-level store behind the drawer's
  * indicators. It holds three moments per session: when it last reported activity, when it last
- * asked for attention, and when the operator last looked at it.
+ * asked for attention, and when the operator last looked at it — plus, since `#key-unlock` 2/7,
+ * the key passphrase a session is waiting on, folded from its `PENDING_PASSPHRASE` notifications.
  *
  * It mirrors {@link AgentActivityRegistry}: an observable store (subscribe/notify with an
  * immutably-replaced per-session snapshot) consumed via `useSyncExternalStore`. Because a session's
@@ -19,8 +20,29 @@
 
 import type { SessionNotificationState } from "./sessionIndicator";
 import { registerDebugStateReader } from "tddy-react-commons/debug";
+import type { PassphraseNotice, PassphraseOperation } from "tddy-client-web/gen/activity_pb";
 
 export type { SessionNotificationState };
+
+/**
+ * A key passphrase a session is waiting on, as its `PENDING_PASSPHRASE` notification named it
+ * (`#key-unlock` 2/7). The host and the prompt, never the key: the notification bus is scoped to the
+ * OS user and a prompt to the GitHub user it was raised for, so the key path is read only by the
+ * dialog, from the operator's own prompt feed.
+ */
+export interface PendingPassphrase {
+  /** The host that raised the prompt, and the one the answer goes to. */
+  readonly daemonInstanceId: string;
+  readonly promptId: string;
+  readonly operation: PassphraseOperation;
+  readonly expiresAtUnixMs: number;
+}
+
+/** The fields of a `PassphraseNotice` the registry reads. */
+export type PassphraseNoticeLike = Pick<
+  PassphraseNotice,
+  "daemonInstanceId" | "promptId" | "operation" | "expiresAtUnixMs" | "resolved"
+>;
 
 /** A session the stream has mentioned but which has recorded nothing yet. */
 function freshState(): SessionNotificationState {
@@ -35,6 +57,8 @@ const MAX_SESSIONS = 100;
 
 export class SessionNotificationRegistry {
   private readonly bySessionId = new Map<string, SessionNotificationState>();
+  /** The key passphrase each session is waiting on, from its `PENDING_PASSPHRASE` notifications. */
+  private readonly pendingPassphrases = new Map<string, PendingPassphrase>();
   private readonly listeners = new Set<() => void>();
 
   /** The per-session state, or `undefined` when the session has never been heard of. */
@@ -67,6 +91,43 @@ export class SessionNotificationRegistry {
     this.write(sessionId, { ...prev, seenAtMs: atMs });
   }
 
+  /**
+   * Fold one `PENDING_PASSPHRASE` notification into the session's pending passphrase: an issued
+   * prompt becomes the session's pending one, a resolved one (answered, expired or cancelled)
+   * clears it.
+   */
+  recordPassphraseNotice(sessionId: string, notice: PassphraseNoticeLike): void {
+    const prev = this.pendingPassphrases.get(sessionId);
+    if (notice.resolved) {
+      if (prev === undefined) return;
+      this.pendingPassphrases.delete(sessionId);
+      this.notify();
+      return;
+    }
+    const next: PendingPassphrase = {
+      daemonInstanceId: notice.daemonInstanceId,
+      promptId: notice.promptId,
+      operation: notice.operation,
+      expiresAtUnixMs: Number(notice.expiresAtUnixMs),
+    };
+    if (
+      prev !== undefined &&
+      prev.daemonInstanceId === next.daemonInstanceId &&
+      prev.promptId === next.promptId &&
+      prev.operation === next.operation &&
+      prev.expiresAtUnixMs === next.expiresAtUnixMs
+    ) {
+      return;
+    }
+    this.pendingPassphrases.set(sessionId, next);
+    this.notify();
+  }
+
+  /** The passphrase `sessionId` is waiting on now, or `undefined` when it is waiting on none. */
+  pendingPassphrase(sessionId: string): PendingPassphrase | undefined {
+    return this.pendingPassphrases.get(sessionId);
+  }
+
   /** Store `next` as the session's state (most-recently-written), evict the oldest entries beyond
    *  the cap, then notify. Re-inserting moves the key to the end of the Map so eviction is LRU.
    *  Every caller checks first that the write changes something: a needless notify re-renders every
@@ -85,8 +146,9 @@ export class SessionNotificationRegistry {
   /** Drop every session's notifications. Used to isolate component tests that reuse a `sessionId`
    *  across cases; in production the store lives for the app's lifetime. */
   reset(): void {
-    if (this.bySessionId.size === 0) return;
+    if (this.bySessionId.size === 0 && this.pendingPassphrases.size === 0) return;
     this.bySessionId.clear();
+    this.pendingPassphrases.clear();
     this.notify();
   }
 

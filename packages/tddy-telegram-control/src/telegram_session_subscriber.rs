@@ -242,6 +242,9 @@ impl OperatorChannel for TelegramDaemonHooks {
                 SessionNotificationSource::Agent => true,
                 // The end of a session is for its orchestrator's inbox, not a chat.
                 SessionNotificationSource::SessionEnded => false,
+                // A key passphrase is answered only where it can be encrypted for the host: the
+                // inbox and the Desktop, never a chat (`#key-unlock` 2/7).
+                SessionNotificationSource::PendingPassphrase => false,
                 // A message between sessions is for its recipient's inbox (`#activity-wake` 5/5).
                 SessionNotificationSource::Message => false,
                 // A trunk commit is its orchestrator's own activity (`#orchestra` 5/9).

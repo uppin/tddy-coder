@@ -7,7 +7,7 @@ use std::sync::{Arc, Mutex};
 
 use tauri::Url;
 use tddy_daemon_kernel::session_notification::{
-    AgentNotification, NotificationLevel, QuestionNotice,
+    AgentNotification, KeyOperation, NotificationLevel, PassphraseNotice, QuestionNotice,
 };
 use tddy_desktop::native_notifications::{
     DashboardWindow, DesktopContext, DesktopNotice, DesktopNotificationSubscriber, NativeNotifier,
@@ -123,6 +123,7 @@ impl AgentNotificationBuilder {
             activity_status: None,
             message: None,
             activity: None,
+            passphrase: None,
         }
     }
 }
@@ -148,6 +149,24 @@ pub fn a_pending_question_worded(request_id: &str, text: &str) -> SessionNotific
             ..QuestionNotice::default()
         }),
         ..a_pending_question_notification()
+    }
+}
+
+/// What the daemon raises when a session's start waits on its owner's key passphrase: an
+/// attention notification of source `PendingPassphrase` naming the prompt, never the key
+/// (`#key-unlock` 2/7).
+pub fn a_pending_passphrase_notification() -> SessionNotification {
+    SessionNotification {
+        source: SessionNotificationSource::PendingPassphrase,
+        text: format!("🔑 Session {THE_LABEL}: waits for your SSH key passphrase (clone)"),
+        passphrase: Some(PassphraseNotice {
+            daemon_instance_id: THIS_DESKTOP.to_string(),
+            prompt_id: "p-1".to_string(),
+            operation: KeyOperation::Clone,
+            expires_at_unix_ms: A_MOMENT as i64 + 120_000,
+            resolved: false,
+        }),
+        ..a_status_report("WaitingForInput")
     }
 }
 

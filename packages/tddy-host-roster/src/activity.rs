@@ -210,6 +210,7 @@ pub fn host_activity(
         message: None,
         activity: None,
         at_unix_ms,
+        passphrase: None,
     }
 }
 

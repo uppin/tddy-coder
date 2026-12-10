@@ -20,7 +20,7 @@ use crate::host_prompts::{HostPromptRegistry, PendingPrompt, PromptKind};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 use tddy_rpc::Status;
-use tddy_service::proto::host::{HostPromptEvent, HostPromptKind};
+use tddy_service::proto::host::{HostPromptEvent, HostPromptKind, HostPromptOperation};
 use tokio::sync::broadcast::error::RecvError;
 use tokio::sync::mpsc::UnboundedSender;
 
@@ -146,6 +146,16 @@ fn forward(
         // Left empty: the methods a desktop advertises are read on demand by `InspectHostDesktop`,
         // which the viewer calls before it opens a desktop, so no prompt carries them.
         offered_auth_methods: Vec::new(),
+        session_id: prompt
+            .context
+            .as_ref()
+            .and_then(|context| context.session_id.clone())
+            .unwrap_or_default(),
+        operation: prompt
+            .context
+            .as_ref()
+            .map(|context| wire_operation(context.operation))
+            .unwrap_or(HostPromptOperation::Unspecified) as i32,
     }))
     .is_ok()
 }
@@ -154,5 +164,17 @@ fn wire_kind(kind: PromptKind) -> HostPromptKind {
     match kind {
         PromptKind::SshKeyPassphrase => HostPromptKind::SshKeyPassphrase,
         PromptKind::DesktopCredentials => HostPromptKind::DesktopCredentials,
+    }
+}
+
+fn wire_operation(operation: tddy_ssh_key::KeyOperation) -> HostPromptOperation {
+    match operation {
+        tddy_ssh_key::KeyOperation::Clone => HostPromptOperation::Clone,
+        tddy_ssh_key::KeyOperation::Fetch => HostPromptOperation::Fetch,
+        tddy_ssh_key::KeyOperation::Push => HostPromptOperation::Push,
+        tddy_ssh_key::KeyOperation::WorktreeSync => HostPromptOperation::WorktreeSync,
+        tddy_ssh_key::KeyOperation::AddProject => HostPromptOperation::AddProject,
+        tddy_ssh_key::KeyOperation::AgentGit => HostPromptOperation::AgentGit,
+        tddy_ssh_key::KeyOperation::TargetConnection => HostPromptOperation::TargetConnection,
     }
 }

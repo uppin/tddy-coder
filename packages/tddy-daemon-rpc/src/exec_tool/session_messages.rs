@@ -211,6 +211,7 @@ impl SessionMessagePort for DaemonSessionMessages {
             }),
             activity: None,
             at_unix_ms: sent_at_unix_ms,
+            passphrase: None,
         })
         .await;
         Ok(json!({

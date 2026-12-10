@@ -59,6 +59,7 @@ fn an_attention_notification() -> SessionNotification {
         activity_status: None,
         message: None,
         activity: None,
+        passphrase: None,
     }
 }
 

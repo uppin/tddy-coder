@@ -238,6 +238,7 @@ fn the_agents_notification_at(at_unix_ms: u64) -> SessionNotification {
         activity_status: None,
         message: None,
         activity: None,
+        passphrase: None,
     }
 }
 

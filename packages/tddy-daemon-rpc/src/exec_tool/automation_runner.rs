@@ -336,6 +336,7 @@ impl AutomationPorts for AutomationDelivery {
             }),
             activity: None,
             at_unix_ms: tddy_daemon_kernel::now_unix_ms(),
+            passphrase: None,
         })
         .await;
         Ok(())

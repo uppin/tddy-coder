@@ -70,6 +70,24 @@ to answer keeps its one answer — pinned by
 same `UnknownPrompt` rejection an id that was never issued gets: telling the two apart would confirm
 that some other operator has an add in flight, and name nothing an honest caller needs.
 
+**What a prompt is about.** `PendingPrompt.context` is the `tddy_ssh_key::PromptContext` the asker
+raised it with — the session it serves (`None` for a host-level prompt such as the add-key itself)
+and the `KeyOperation` the key is needed for. The registry stores it on the prompt, `issue_with`
+maps it from the issue, and `HostPromptEvent` carries both (`session_id`, `operation`) on the wire
+so a surface can say *whose* question this is and *what* the key is for.
+
+**The registry's lifecycle sink.** `InMemoryHostPromptRegistry::with_lifecycle_sink` hands the
+registry a `PromptLifecycleSink`, which it tells when it issues a prompt and when one stops being
+answerable — `Answered` from `answer`, `Expired` from the expiry reap the next registration runs,
+`Cancelled` for an operation that gave up. The default sink does nothing, so a registry built with
+`new()` behaves exactly as before. The daemon registers
+`tddy_session_lifecycle`'s `PassphraseNoticePublisher`, which turns a prompt with a session into a
+`PENDING_PASSPHRASE` session notification
+([Session notifications](../../../docs/ft/daemon/session-notifications.md)); the sink is
+synchronous and must never call back into the registry. Expiry **timing** is the publisher's, not
+the registry's: the registry notices an expiry only when its map is next touched, so the publisher
+sleeps to the prompt's `expires_at_unix_ms` and announces the resolution then.
+
 ## The host keypair
 
 An answer crossing the LiveKit common room, and possibly a forwarding daemon, is readable by any

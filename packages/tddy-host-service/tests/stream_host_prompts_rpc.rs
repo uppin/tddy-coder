@@ -101,3 +101,51 @@ async fn keeps_an_idle_subscription_open_rather_than_completing_it() {
         "an idle prompt stream must stay open and silent, not complete"
     );
 }
+
+// -- a session's prompt carries its session and operation (`#key-unlock` 2/7) ------------------
+
+#[tokio::test]
+async fn a_prompt_issued_for_a_session_carries_its_session_and_operation() {
+    // Given the session's owner subscribed to this host's prompts
+    use std::sync::Arc;
+    use tddy_host_service::host_prompts::{
+        HostPromptRegistry, InMemoryHostPromptRegistry, PromptIssue, PromptKind,
+    };
+    use tddy_host_service::host_registry::now_unix_ms;
+    use tddy_host_service::test_util::TEST_USER;
+    use tddy_service::proto::host::HostPromptOperation;
+
+    let dir = TempDir::new().unwrap();
+    let prompts = Arc::new(InMemoryHostPromptRegistry::new());
+    let service = test_service(dir.path()).with_host_prompts(prompts.clone());
+    let mut feed = service
+        .stream_host_prompts(a_request(TEST_TOKEN))
+        .await
+        .expect("a valid session subscribes")
+        .into_inner();
+
+    // When the start clone of session s-1 asks for a key passphrase
+    let context = tddy_ssh_key::PromptContext {
+        session_id: Some("s-1".to_string()),
+        operation: tddy_ssh_key::KeyOperation::Clone,
+    };
+    prompts.issue_with(PromptIssue {
+        issued_for: TEST_USER,
+        kind: PromptKind::SshKeyPassphrase,
+        subject: "/home/testdev/.ssh/id_ed25519",
+        ttl: tddy_ssh_key::PromptWait::AtStart.ttl(),
+        context: Some(&context),
+        now_unix_ms: now_unix_ms(),
+    });
+
+    // Then the prompt the owner is shown names the session and the clone
+    let event = tokio::time::timeout(Duration::from_secs(5), feed.next())
+        .await
+        .expect("the prompt is forwarded")
+        .expect("the feed is open")
+        .expect("a prompt, not a status");
+    assert_eq!(
+        (event.session_id.as_str(), event.operation),
+        ("s-1", HostPromptOperation::Clone as i32)
+    );
+}

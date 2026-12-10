@@ -50,6 +50,7 @@ pub mod coding_agent_relay;
 pub use tddy_cli_sessions::{cli_session_manager, session_toolcall};
 pub use tddy_daemon_kernel::{agent_list_mapping, config};
 pub mod connection_service;
+pub mod passphrase_notices;
 pub use tddy_agent_launch::cursor_cli_spawn;
 pub use tddy_daemon_kernel::*;
 /// The ten session-file-I/O modules, which now live in `tddy-session-files`.

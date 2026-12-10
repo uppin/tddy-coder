@@ -18,7 +18,7 @@
  */
 
 import { useEffect, useState } from "react";
-import { ActivityService } from "tddy-client-web/gen/activity_pb";
+import { ActivityService, SessionNotificationSource } from "tddy-client-web/gen/activity_pb";
 import { useAuth, rpcFailureText, useDaemonClient } from "tddy-client-web";
 import { sessionNotificationRegistry } from "../lib/sessionNotificationRegistry";
 import { dotForNotification } from "../lib/sessionNotificationDot";
@@ -49,6 +49,10 @@ export function useSessionNotifications(): SessionNotificationsFeed {
           // The daemon stamps the moment the notification happened; the registry keeps the newest
           // per session, so a replayed or out-of-order frame cannot walk a dot backwards.
           const atMs = Number(event.atUnixMs);
+          // A key passphrase the session waits on, or its resolution: the inbox item reads it.
+          if (event.source === SessionNotificationSource.PENDING_PASSPHRASE && event.passphrase) {
+            sessionNotificationRegistry.recordPassphraseNotice(event.sessionId, event.passphrase);
+          }
           const dot = dotForNotification(event);
           if (dot === "attention") {
             sessionNotificationRegistry.recordAttention(event.sessionId, atMs);
