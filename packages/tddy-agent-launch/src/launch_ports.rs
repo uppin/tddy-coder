@@ -240,19 +240,37 @@ impl LaunchSessions {
         }
     }
 
+    /// The configured agent-key lifetime (`ssh_keys.agent_lifetime_seconds`, eight hours unset —
+    /// `#key-unlock` 1/7), what a key the loader loads stays in an agent.
+    fn configured_key_lifetime(&self) -> tddy_ssh_key::KeyLifetime {
+        self.config
+            .ssh_keys
+            .as_ref()
+            .map_or_else(tddy_ssh_key::KeyLifetime::default, |keys| {
+                tddy_ssh_key::KeyLifetime::from_config_seconds(keys.agent_lifetime_seconds)
+            })
+    }
+
     /// How a key is loaded on a target this launch reaches: the target's own site, kept for the
     /// configured lifetime (`ssh_keys.agent_lifetime_seconds`, eight hours unset —
     /// `#key-unlock` 1/7).
     pub(crate) fn the_target_key_loading(&self) -> tddy_ssh_key::KeyLoading {
         tddy_ssh_key::KeyLoading {
-            lifetime: self
-                .config
-                .ssh_keys
-                .as_ref()
-                .map_or_else(tddy_ssh_key::KeyLifetime::default, |keys| {
-                    tddy_ssh_key::KeyLifetime::from_config_seconds(keys.agent_lifetime_seconds)
-                }),
+            lifetime: self.configured_key_lifetime(),
             site: tddy_ssh_key::KeySite::Target,
+        }
+    }
+
+    /// How a key is loaded on the daemon host itself, as the session's OS user: this host's own
+    /// site, kept for the configured lifetime, asking through the installed askpass helper
+    /// ([`crate::clone_ssh_env::resolve_askpass_path`]) — the way a clone's key is settled
+    /// (`#key-unlock` 6/7).
+    pub(crate) fn the_daemon_host_key_loading(&self) -> tddy_ssh_key::KeyLoading {
+        tddy_ssh_key::KeyLoading {
+            lifetime: self.configured_key_lifetime(),
+            site: tddy_ssh_key::KeySite::DaemonHost {
+                askpass: crate::clone_ssh_env::resolve_askpass_path(),
+            },
         }
     }
 

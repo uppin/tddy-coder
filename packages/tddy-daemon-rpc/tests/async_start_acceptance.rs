@@ -400,11 +400,25 @@ impl AMachineWhoseRemoteIsUnreachable {
         let root = std::fs::canonicalize(dir.path()).expect("the directory resolves");
         let bin = root.join("bin");
         std::fs::create_dir_all(&bin).unwrap();
+        // A key with no passphrase, for the one `ssh -G` question the daemon host asks its own
+        // ssh client before it dials a target (`#key-unlock` 6/7): this stand-in is that client
+        // too, so it answers with an identity the machine opens on its own and a start's
+        // connection-key settle finds the daemon host ready.
+        let connection_key = root.join("connection-key");
+        let _ = std::process::Command::new("ssh-keygen")
+            .args(["-q", "-t", "ed25519", "-N", "", "-f"])
+            .arg(&connection_key)
+            .stdin(std::process::Stdio::null())
+            .output();
         let ssh = bin.join("ssh");
         std::fs::write(
             &ssh,
             format!(
                 r#"#!/bin/sh
+if [ "$1" = -G ]; then
+  [ -f '{connection_key}' ] && printf 'identityfile %s\n' '{connection_key}'
+  exit 0
+fi
 for command; do :; done
 case "$command" in
   *"fetch --all"*)
@@ -422,7 +436,8 @@ command=$(printf '%s' "$command" | /usr/bin/sed 's#/home/dev#{root}/home/dev#g')
 export HOME='{root}'
 exec /bin/sh -c "$command" </dev/null
 "#,
-                root = root.display()
+                root = root.display(),
+                connection_key = connection_key.display()
             ),
         )
         .unwrap();

@@ -117,6 +117,34 @@ impl LaunchSessions {
             ));
         }
         if let SessionLaunch::AgentCli(kind) = launch {
+            // The daemon host dials the plain-ssh target itself before the resume re-wires
+            // anything (`#key-unlock` 6/7): its connection key is settled as the session's OS user
+            // first. A resume always has someone to ask — the start's fail-fast rule is a start's,
+            // not a resume's — and a reconnect of a session that still runs gives the owner the
+            // mid-session wait, a resume the start wait.
+            let prompting = match self.askpass.as_deref() {
+                Some(asker) => tddy_ssh_key::KeyPrompting::AskOperator {
+                    operator: &github_user,
+                    asker,
+                    wait: if mode == ResumeMode::ReattachOnly {
+                        tddy_ssh_key::PromptWait::MidSession
+                    } else {
+                        tddy_ssh_key::PromptWait::AtStart
+                    },
+                    context: tddy_ssh_key::PromptContext {
+                        session_id: Some(req.session_id.clone()),
+                        operation: tddy_ssh_key::KeyOperation::TargetConnection,
+                    },
+                },
+                None => tddy_ssh_key::KeyPrompting::FailFast,
+            };
+            self.settle_the_target_connection_key(
+                metadata.target.as_ref(),
+                os_user,
+                prompting,
+                &self.the_daemon_host_key_loading(),
+            )
+            .await?;
             // A resumed orchestrator watches its project's trunk again (`#orchestra` 5/9).
             let orchestrator_project = metadata
                 .session_role

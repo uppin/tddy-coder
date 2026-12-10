@@ -104,10 +104,24 @@ impl StandInSshTarget {
         write_executable(&bin.join("login-shell"), A_TARGET_LOGIN_SHELL);
         std::fs::create_dir_all(root.join("opt/agents")).expect("the machine's agents directory");
         std::fs::create_dir_all(root.join("tmp")).expect("the machine's tmux socket directory");
+        // A key with no passphrase, for the one `ssh -G` question the daemon host asks its own
+        // ssh client before it dials a target (`#key-unlock` 6/7): this stand-in is that client
+        // too, so it answers with an identity the machine opens on its own and a start's
+        // connection-key settle finds the daemon host ready.
+        let connection_key = root.join("connection-key");
+        let _ = std::process::Command::new("ssh-keygen")
+            .args(["-q", "-t", "ed25519", "-N", "", "-f"])
+            .arg(&connection_key)
+            .stdin(std::process::Stdio::null())
+            .output();
         write_executable(
             &bin.join("ssh"),
             &format!(
                 r#"#!/bin/sh
+if [ "$1" = -G ]; then
+  [ -f '{connection_key}' ] && printf 'identityfile %s\n' '{connection_key}'
+  exit 0
+fi
 for command; do :; done
 command=$(printf '%s' "$command" | /usr/bin/sed 's#/home/dev#{root}/home/dev#g')
 export HOME='{root}'
@@ -123,7 +137,8 @@ wait "$remote"
 exit $?
 "#,
                 root = root.display(),
-                rest = rest
+                rest = rest,
+                connection_key = connection_key.display(),
             ),
         );
         let previous_path = std::env::var_os("PATH");

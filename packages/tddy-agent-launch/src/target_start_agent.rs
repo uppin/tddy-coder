@@ -15,6 +15,7 @@
 use std::path::Path;
 use std::sync::Arc;
 
+use tddy_host_service::ssh_agent::AgentSocketResolver;
 use tddy_remote_shell::{ExecRequest, RemoteShell};
 use tddy_rpc::Status;
 use tddy_service::proto::session::StartSessionRequest;
@@ -151,6 +152,37 @@ pub(crate) async fn settle_the_resumed_git_key_on_the_target(
         .map_err(|refusal| refusal.status())
 }
 
+/// Whether a start may ask its operator for a key's passphrase: a start an agent tool made —
+/// the `StartSession` exec tool and `spawn_conversation` always name the session they act for in
+/// `orchestrator_session_id`, the New-session form never does — and a daemon with no askpass
+/// endpoint or a caller with no GitHub user cannot. [`tddy_ssh_key::KeyPrompting::FailFast`]
+/// otherwise, waiting `wait` about `operation`.
+fn start_prompting<'a>(
+    req: &StartSessionRequest,
+    operator: Option<&'a str>,
+    asker: Option<&'a dyn tddy_ssh_key::OperatorPassphrase>,
+    wait: tddy_ssh_key::PromptWait,
+    operation: tddy_ssh_key::KeyOperation,
+) -> tddy_ssh_key::KeyPrompting<'a> {
+    if !req.orchestrator_session_id.trim().is_empty() {
+        // Nobody is at a form to answer — the agent tool named the session it acts for.
+        return tddy_ssh_key::KeyPrompting::FailFast;
+    }
+    match (operator, asker) {
+        (Some(operator), Some(asker)) => tddy_ssh_key::KeyPrompting::AskOperator {
+            operator,
+            asker,
+            wait,
+            context: tddy_ssh_key::PromptContext {
+                // The start's session does not exist yet.
+                session_id: None,
+                operation,
+            },
+        },
+        _ => tddy_ssh_key::KeyPrompting::FailFast,
+    }
+}
+
 /// The prompting a start `req` may do ([`tddy_ssh_key::KeyPrompting`]):
 /// [`tddy_ssh_key::KeyPrompting::FailFast`] for a start an agent tool made —
 /// the `StartSession` exec tool and `spawn_conversation` always name the session they act for in
@@ -162,26 +194,84 @@ pub(crate) fn start_key_prompting<'a>(
     operator: Option<&'a str>,
     asker: Option<&'a dyn tddy_ssh_key::OperatorPassphrase>,
 ) -> tddy_ssh_key::KeyPrompting<'a> {
-    if !req.orchestrator_session_id.trim().is_empty() {
-        // Nobody is at a form to answer — the agent tool named the session it acts for.
-        return tddy_ssh_key::KeyPrompting::FailFast;
-    }
-    match (operator, asker) {
-        (Some(operator), Some(asker)) => tddy_ssh_key::KeyPrompting::AskOperator {
-            operator,
-            asker,
-            wait: tddy_ssh_key::PromptWait::AtStart,
-            context: tddy_ssh_key::PromptContext {
-                // The start's session does not exist yet.
-                session_id: None,
-                operation: tddy_ssh_key::KeyOperation::Clone,
-            },
-        },
-        _ => tddy_ssh_key::KeyPrompting::FailFast,
-    }
+    start_prompting(
+        req,
+        operator,
+        asker,
+        tddy_ssh_key::PromptWait::AtStart,
+        tddy_ssh_key::KeyOperation::Clone,
+    )
+}
+
+/// The prompting a start's connection key is settled with, the same rule
+/// [`start_key_prompting`] applies — a start an agent tool made, a daemon with no askpass endpoint
+/// and a caller with no GitHub user all fail fast — but about the daemon host's own ssh to the
+/// target ([`tddy_ssh_key::KeyOperation::TargetConnection`]), not the start's clone.
+pub(crate) fn start_connection_key_prompting<'a>(
+    req: &StartSessionRequest,
+    operator: Option<&'a str>,
+    asker: Option<&'a dyn tddy_ssh_key::OperatorPassphrase>,
+) -> tddy_ssh_key::KeyPrompting<'a> {
+    start_prompting(
+        req,
+        operator,
+        asker,
+        tddy_ssh_key::PromptWait::AtStart,
+        tddy_ssh_key::KeyOperation::TargetConnection,
+    )
 }
 
 impl LaunchSessions {
+    /// The key the daemon host dials the plain-ssh `target` with, settled as the session's OS user
+    /// before the first dial ([`crate::target_connection_key`], `#key-unlock` 6/7): checked with
+    /// `ssh -G <alias>` on this host, asked for when it is locked and `prompting` allows it, and
+    /// loaded into the OS user's agent with `loading`. A session that forwards its agent is settled
+    /// too — forwarding moves keys into the target, and this host still needs the connection key to
+    /// dial out. `Ok` at once for no target — the session runs here — and for a Coder target, whose
+    /// workspace authenticates through `coder`: no ssh of this host dials it, which
+    /// [`crate::target_connection_key::settle_the_connection_key`]'s `SshShell` parameter states as
+    /// a type.
+    pub(crate) async fn settle_the_target_connection_key(
+        &self,
+        target: Option<&tddy_core::SessionTarget>,
+        os_user: &str,
+        prompting: tddy_ssh_key::KeyPrompting<'_>,
+        loading: &tddy_ssh_key::KeyLoading,
+    ) -> Result<(), Status> {
+        let Some(target) = target else {
+            return Ok(());
+        };
+        let tddy_core::SessionTarget::Ssh { config_host, .. } = target else {
+            return Ok(());
+        };
+        // Where the OS user's agent is. "Looked, found none" is not a refusal here: a key without
+        // a passphrase needs no agent, and a locked one is refused by the settle, naming the
+        // missing agent. A lookup that could not be made is the daemon's own fault, and is.
+        let agent_socket =
+            match tddy_host_service::ssh_agent::WellKnownAgentSockets.socket_for(os_user) {
+                Ok(socket) => socket,
+                Err(reason) => {
+                    return Err(Status::unavailable(format!(
+                        "the daemon could not look for {os_user}'s ssh-agent: {reason}"
+                    )));
+                }
+            };
+        let mut shell = tddy_spawn::os_user_shell::OsUserShell::new(
+            os_user.to_string(),
+            self.spawn_backend.clone(),
+        );
+        if let Some(socket) = agent_socket {
+            shell = shell.with_agent_socket(socket);
+        }
+        crate::target_connection_key::settle_the_connection_key(
+            &shell,
+            &tddy_remote_shell::SshShell::new(config_host.trim()),
+            prompting,
+            loading,
+        )
+        .await
+    }
+
     /// The coding agent a CLI session of `kind` runs, settled where it runs: with no `target`,
     /// resolved on this host ([`resolve_session_agent`]); on the target `target` reaches, read from
     /// its spec without a host binary ([`resolve_session_agent_for_target`]) and then asked of the
