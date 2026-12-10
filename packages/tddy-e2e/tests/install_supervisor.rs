@@ -1266,6 +1266,26 @@ fn a_fresh_install_renders_exec_roots_naming_the_resolved_sh() {
 }
 
 #[test]
+fn a_fresh_install_serves_the_default_agents() {
+    // Given / When a fresh host is installed
+    let tree = an_install_tree();
+    tree.install();
+
+    // Then its daemon.yaml lists the default agents a fresh host serves
+    let daemon_config = tree.installed_config("daemon.yaml");
+    for id in ["claude", "claude-acp", "cursor", "codex", "opencode"] {
+        assert!(
+            daemon_config.contains(&format!("- id: {id}")),
+            "a fresh daemon.yaml should serve agent {id}:\n{daemon_config}"
+        );
+    }
+    assert!(
+        !daemon_config.contains("- id: stub"),
+        "the stub test double is not a production default:\n{daemon_config}"
+    );
+}
+
+#[test]
 fn a_reinstall_adds_the_resolved_sh_to_an_existing_supervisor_yaml_once() {
     // Given a host installed before /bin/sh was rendered, then reinstalled twice
     let tree = an_install_tree();
@@ -1301,4 +1321,39 @@ fn a_reinstall_adds_the_resolved_sh_to_an_existing_supervisor_yaml_once() {
         "a reinstall should add the resolved /bin/sh once: {:?}",
         policy.exec_roots
     );
+}
+
+#[test]
+fn a_reinstall_adds_default_agents_only_where_none_are_configured() {
+    // Given a keyless existing daemon.yaml, reinstalled twice
+    let tree = an_install_tree();
+    tree.install();
+    let seeded = tree
+        .installed_config("daemon.yaml")
+        .lines()
+        .filter(|line| !line.contains("allowed_agents") && !line.starts_with("  - id:"))
+        .collect::<Vec<_>>()
+        .join("\n");
+    tree.overwrite_installed_config("daemon.yaml", &format!("{seeded}\n"));
+    tree.install();
+    tree.install();
+
+    // Then the default arrives exactly once
+    let daemon_config = tree.installed_config("daemon.yaml");
+    assert_eq!(
+        daemon_config.matches("allowed_agents:").count(),
+        1,
+        "the default should be added once:\n{daemon_config}"
+    );
+
+    // And an operator's own list is never touched
+    let tree = an_install_tree();
+    tree.install();
+    tree.overwrite_installed_config(
+        "daemon.yaml",
+        "allowed_agents:\n  - id: claude\n    label: \"Mine\"\n",
+    );
+    let before = tree.installed_config("daemon.yaml");
+    tree.install();
+    assert_eq!(tree.installed_config("daemon.yaml"), before);
 }
