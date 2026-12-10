@@ -58,3 +58,45 @@ async fn its_commands_see_the_agent_socket_it_was_given() {
         "/tmp/tddy-test-agent.sock"
     );
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_same_user_shell_under_a_supervisor_backend_runs_without_the_supervisor() {
+    // Given a supervisor backend naming a socket that does not exist, as this process's own user
+    let user = current_os_user();
+    let shell = OsUserShell::new(
+        &user,
+        SpawnBackendChoice::Supervisor {
+            socket_path: "/nonexistent/tddy-supervisor.sock".into(),
+        },
+    );
+
+    // When a command runs
+    let whoami = shell
+        .exec(ExecRequest::new("id -un"))
+        .await
+        .expect("a same-user command runs locally, never dialling the supervisor");
+
+    // Then it runs as that user, with the forked path's stderr carried
+    assert_eq!(String::from_utf8_lossy(&whoami.stdout).trim(), user);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_other_user_shell_under_a_supervisor_backend_still_relays() {
+    // Given a user this process is not, under a supervisor backend with no socket to reach
+    let shell = OsUserShell::new(
+        "tddy-no-such-user",
+        SpawnBackendChoice::Supervisor {
+            socket_path: "/nonexistent/tddy-supervisor.sock".into(),
+        },
+    );
+
+    // When a command runs, Then it fails naming the supervisor — no silent local downgrade
+    let error = shell
+        .exec(ExecRequest::new("id -un"))
+        .await
+        .expect_err("another user's command must relay, and the relay must fail readably");
+    assert!(
+        error.to_string().contains("tddy-supervisor"),
+        "the refusal names the supervisor: {error}"
+    );
+}

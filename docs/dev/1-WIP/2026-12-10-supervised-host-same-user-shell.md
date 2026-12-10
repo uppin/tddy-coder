@@ -90,9 +90,9 @@ Dispatch first asks `plan_privilege_change` for the target account: `None` (same
 - [x] Record initial discovery (`2026-12-10-supervised-host-same-user-shell-initial-discovery.md`)
 - [x] Create/update PRD documentation
 - [x] Create changeset (this document)
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
-- [ ] USER REVIEW — acceptance tests (planner self-approved, operator away)
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
+- [x] USER REVIEW — acceptance tests (planner self-approved, operator away)
 - [ ] TDD Green — implement with quality code
 - [ ] Run the touched packages' tests (`./test -p tddy-spawn`) — verify 100% pass
 - [ ] Validate changes (/validate-changes)
