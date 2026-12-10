@@ -79,16 +79,62 @@ const VALUE_TAKING_OPTIONS: [&str; 20] = [
 /// however long the answer then takes.
 const ANSWER_GRACE: std::time::Duration = std::time::Duration::from_millis(500);
 
+/// The method the wrapper asks a session's daemon over its own-session path
+/// ([`crate::notify_cli::NotifySession`]).
+const SETTLE_OWN_SSH_KEY: &str = "SettleOwnSshKey";
+
 /// Ask the session's daemon to settle the key, for a session whose agent runs on a target and has no
 /// toolcall socket: `SettleOwnSshKey`, over the transport `tddy-tools notify` uses
-/// ([`crate::notify_cli::NotifySession`]).
+/// ([`crate::notify_cli::NotifySession`]). With no deadline — the settle waits for the session's
+/// owner to answer its passphrase prompt.
 pub async fn request_ssh_key_over_the_daemon(
     session: &crate::notify_cli::NotifySession,
     request: &tddy_core::toolcall::SshKeyRequest,
 ) -> tddy_core::toolcall::SshKeyResponse {
-    // TODO(target-git-key): implement
-    let _ = (session, request);
-    todo!("target-git-key: request_ssh_key_over_the_daemon")
+    use prost::Message as _;
+
+    let refused = |reason: String| tddy_core::toolcall::SshKeyResponse::Refused { reason };
+    let request = tddy_service::proto::activity::SettleOwnSshKeyRequest {
+        session_id: session.session_id.clone(),
+        hook_token: session.hook_token.clone(),
+        os_user: session.os_user.clone(),
+        host: request.host.clone(),
+        options: request.options.clone(),
+    };
+    let encoded = match session
+        .transport
+        .call_unbounded(SETTLE_OWN_SSH_KEY, request.encode_to_vec())
+        .await
+    {
+        Ok(encoded) => encoded,
+        Err(error) => {
+            return refused(format!(
+                "could not ask the session's daemon to unlock the SSH key: {error}"
+            ));
+        }
+    };
+    let answer =
+        match tddy_service::proto::activity::SettleOwnSshKeyResponse::decode(encoded.as_slice()) {
+            Ok(answer) => answer,
+            Err(error) => {
+                return refused(format!(
+                    "could not ask the session's daemon to unlock the SSH key: {error}"
+                ));
+            }
+        };
+    match tddy_service::proto::activity::OwnSshKeyOutcome::try_from(answer.outcome) {
+        Ok(tddy_service::proto::activity::OwnSshKeyOutcome::Ready) => {
+            tddy_core::toolcall::SshKeyResponse::Ready
+        }
+        Ok(tddy_service::proto::activity::OwnSshKeyOutcome::Refused) => refused(answer.reason),
+        Ok(tddy_service::proto::activity::OwnSshKeyOutcome::Expired) => {
+            tddy_core::toolcall::SshKeyResponse::Expired
+        }
+        Ok(tddy_service::proto::activity::OwnSshKeyOutcome::Cancelled) => {
+            tddy_core::toolcall::SshKeyResponse::Cancelled
+        }
+        _ => refused("the daemon answered without a usable outcome".to_string()),
+    }
 }
 
 /// Settle the key with the session's host, then exec `ssh -o BatchMode=yes` with `args`. Returns
@@ -110,30 +156,32 @@ pub async fn run_git_ssh(args: GitSshArgs) -> i32 {
         return exec_ssh(&args.args);
     }
 
-    let Some(socket) = std::env::var_os("TDDY_SOCKET").map(std::path::PathBuf::from) else {
-        eprintln!(
-            "tddy: git-ssh: TDDY_SOCKET is not set, so there is no session to ask to unlock the \
-             SSH key for {}; git cannot authenticate on its own",
-            destination.host
-        );
-        return 2;
-    };
-
     let request = SshKeyRequest {
         host: destination.host.clone(),
         options: destination.options.clone(),
     };
-    let ask = request_ssh_key(Some(&socket), &request);
-    tokio::pin!(ask);
-    let answer = tokio::select! {
-        answer = &mut ask => answer,
-        _ = tokio::time::sleep(ANSWER_GRACE) => {
-            eprintln!(
-                "tddy: waiting for the session's owner to unlock the SSH key for {} (see the \
-                 session's inbox)",
-                destination.host
-            );
-            ask.await
+    let answer = match std::env::var_os("TDDY_SOCKET").map(std::path::PathBuf::from) {
+        // The session's host is the process the wrapper runs in: ask it over its toolcall socket.
+        Some(socket) => {
+            await_the_answer(&destination.host, request_ssh_key(Some(&socket), &request)).await
+        }
+        // No toolcall socket: this agent runs on a target, and its daemon is asked over the
+        // session's own-session path, the way `tddy-tools notify` reaches it.
+        None => {
+            let session = match crate::notify_cli::NotifySession::from_lookup(|name| {
+                std::env::var(name).ok()
+            }) {
+                Ok(session) => session,
+                Err(error) => {
+                    eprintln!("tddy: git-ssh: {error}");
+                    return 2;
+                }
+            };
+            await_the_answer(
+                &destination.host,
+                request_ssh_key_over_the_daemon(&session, &request),
+            )
+            .await
         }
     };
 
@@ -159,6 +207,25 @@ pub async fn run_git_ssh(args: GitSshArgs) -> i32 {
                 destination.host
             );
             1
+        }
+    }
+}
+
+/// The ask both transports make, awaited the same way: when the answer outlives [`ANSWER_GRACE`],
+/// the operator is told once that the wrapper is waiting, however long the answer then takes.
+async fn await_the_answer(
+    host: &str,
+    ask: impl std::future::Future<Output = SshKeyResponse>,
+) -> SshKeyResponse {
+    tokio::pin!(ask);
+    tokio::select! {
+        answer = &mut ask => answer,
+        _ = tokio::time::sleep(ANSWER_GRACE) => {
+            eprintln!(
+                "tddy: waiting for the session's owner to unlock the SSH key for {host} (see the \
+                 session's inbox)"
+            );
+            ask.await
         }
     }
 }
