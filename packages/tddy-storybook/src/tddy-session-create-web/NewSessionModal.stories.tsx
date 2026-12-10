@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import type { ReactElement } from "react";
 import { fireEvent, waitFor } from "@testing-library/react";
-import { NewSessionModal } from "tddy-session-create-web";
+import { NewSessionModal, StartPassphraseProvider } from "tddy-session-create-web";
 import type { KindStorage, NewSessionKind } from "tddy-session-create-web";
 import { aDaemonWorld, inDaemonWorld, PROJECT_TDDY, SSH_ALIAS_HOST, WORKSTATION, type DaemonWorldOptions } from "./fixtures/daemonWorld";
 
@@ -29,8 +29,12 @@ function kindStorageFor(kind: NewSessionKind): KindStorage {
   return { getItem: () => kind, setItem: () => undefined };
 }
 
+/** Stories never clone, so the passphrase slot renders nothing. */
+const NoPassphrasePrompt = () => null;
+
 function renderModal({ world, kind, selectedInstanceId = WORKSTATION }: ModalStoryArgs): ReactElement {
   return inDaemonWorld(
+    <StartPassphraseProvider prompt={NoPassphrasePrompt}>
     <div style={{ height: 900, width: 760, position: "relative" }}>
       <NewSessionModal
         projectId={PROJECT_TDDY}
@@ -41,7 +45,8 @@ function renderModal({ world, kind, selectedInstanceId = WORKSTATION }: ModalSto
         onMoreOptions={() => {}}
         kindStorage={kind !== undefined ? kindStorageFor(kind) : null}
       />
-    </div>,
+    </div>
+    </StartPassphraseProvider>,
     aDaemonWorld(world),
     selectedInstanceId,
   );

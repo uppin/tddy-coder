@@ -1,0 +1,4 @@
+# 2026-12-10 — The new-session modal shows the start passphrase prompt
+**Type:** Fix
+
+`NewSessionModal` mounts the existing `StartPassphrasePrompt` slot beside its Start control — `active` while a start is in flight, against the host the start runs on — so a modal start whose clone needs an SSH-key passphrase shows the Hosts screen's dialog (the #1188 prompt path: same dialog, encryption, key-continuity check and prompt-id binding) instead of stalling invisibly for the prompt's 120-second lifetime. No second dialog or prompt path was added. The mount takes `NewSessionModal.tsx` from 497 to 502 lines; the crossing is recorded in `docs/dev/todo/2026-12-10-new-session-modal-over-500-lines.md`, unsplit by the streak's no-restructuring rule. Tests: `NewSessionModalPassphrasePrompt.cy.tsx` (Cypress component, passing with the neighbouring modal acceptance spec and the package's unit tests).
