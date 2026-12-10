@@ -480,6 +480,9 @@ pub fn require_listening(_listener: &UnixListener) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::io;
+    use std::path::Path;
+    use tddy_fs::FsMetadata;
 
     #[test]
     fn a_refusal_to_hand_over_a_host_session_socket_names_users_yaml_and_no_supervisor_key() {
@@ -506,5 +509,70 @@ mod tests {
 
         // Then
         assert_eq!(remedies[0], remedies[1]);
+    }
+
+    /// An fs that cannot stat any path — the unprivileged daemon facing another user's
+    /// `0700` socket directory — delegating everything else to the disk.
+    #[derive(Debug)]
+    struct PathBlindFs;
+
+    impl tddy_fs::Fs for PathBlindFs {
+        fn read(&self, path: &Path) -> io::Result<Vec<u8>> { tddy_fs::DiskFs.read(path) }
+        fn read_to_string(&self, path: &Path) -> io::Result<String> { tddy_fs::DiskFs.read_to_string(path) }
+        fn write(&self, path: &Path, contents: &[u8]) -> io::Result<()> { tddy_fs::DiskFs.write(path, contents) }
+        fn create_new(&self, path: &Path, contents: &[u8]) -> io::Result<()> { tddy_fs::DiskFs.create_new(path, contents) }
+        fn create_new_with_mode(&self, path: &Path, contents: &[u8], mode: u32) -> io::Result<()> { tddy_fs::DiskFs.create_new_with_mode(path, contents, mode) }
+        fn append(&self, path: &Path, contents: &[u8]) -> io::Result<()> { tddy_fs::DiskFs.append(path, contents) }
+        fn write_atomic(&self, path: &Path, contents: &[u8], mode: Option<u32>) -> io::Result<()> { tddy_fs::DiskFs.write_atomic(path, contents, mode) }
+        fn create_dir_all_with_mode(&self, path: &Path, mode: u32) -> io::Result<()> { tddy_fs::DiskFs.create_dir_all_with_mode(path, mode) }
+        fn create_dir_all(&self, path: &Path) -> io::Result<()> { tddy_fs::DiskFs.create_dir_all(path) }
+        fn hard_link(&self, original: &Path, link: &Path) -> io::Result<()> { tddy_fs::DiskFs.hard_link(original, link) }
+        fn copy(&self, from: &Path, to: &Path) -> io::Result<()> { tddy_fs::DiskFs.copy(from, to) }
+        fn remove_file(&self, path: &Path) -> io::Result<()> { tddy_fs::DiskFs.remove_file(path) }
+        fn remove_dir(&self, path: &Path) -> io::Result<()> { tddy_fs::DiskFs.remove_dir(path) }
+        fn remove_dir_all(&self, path: &Path) -> io::Result<()> { tddy_fs::DiskFs.remove_dir_all(path) }
+        fn rename(&self, from: &Path, to: &Path) -> io::Result<()> { tddy_fs::DiskFs.rename(from, to) }
+        fn metadata_follow(&self, path: &Path) -> io::Result<FsMetadata> { tddy_fs::DiskFs.metadata_follow(path) }
+        fn metadata(&self, _path: &Path) -> io::Result<FsMetadata> {
+            Err(io::Error::from(io::ErrorKind::PermissionDenied))
+        }
+        fn read_dir(&self, path: &Path) -> io::Result<Vec<PathBuf>> { tddy_fs::DiskFs.read_dir(path) }
+        fn set_mode(&self, path: &Path, mode: u32) -> io::Result<()> { tddy_fs::DiskFs.set_mode(path, mode) }
+        fn canonicalize(&self, path: &Path) -> io::Result<PathBuf> { tddy_fs::DiskFs.canonicalize(path) }
+    }
+
+    fn this_os_user() -> String {
+        std::process::Command::new("id")
+            .arg("-un")
+            .output()
+            .map(|out| String::from_utf8_lossy(&out.stdout).trim().to_string())
+            .expect("id -un")
+    }
+
+    #[test]
+    fn a_handed_over_socket_is_adopted_when_its_path_cannot_be_statted() {
+        use std::os::fd::IntoRawFd;
+        use std::os::unix::fs::PermissionsExt;
+        // Given a genuine per-user socket of this user, handed over as a descriptor, on a
+        // filesystem whose path the daemon may not stat
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("daemon.sock");
+        let listener = UnixListener::bind(&path).unwrap();
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600)).unwrap();
+        let fd = listener.into_raw_fd();
+
+        // When it is adopted through the blind filesystem
+        let adopted = adopt_descriptor_on(
+            &PathBlindFs,
+            &this_os_user(),
+            fd,
+            OwnerSocketKind::USER_DAEMON,
+        );
+
+        // Then it is served, not closed
+        assert!(
+            adopted.is_some(),
+            "a genuine handed-over socket should be adopted without stat-ing its path"
+        );
     }
 }

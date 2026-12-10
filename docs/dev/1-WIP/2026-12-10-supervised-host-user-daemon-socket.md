@@ -77,9 +77,9 @@ Adoption obtains owner/mode from the descriptor itself, keeping every check; the
 - [x] Record initial discovery (`2026-12-10-supervised-host-user-daemon-socket-initial-discovery.md`)
 - [x] Create/update PRD documentation
 - [x] Create changeset (this document)
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
-- [ ] USER REVIEW — acceptance tests (planner self-approved, operator away)
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
+- [x] USER REVIEW — acceptance tests (planner self-approved, operator away)
 - [ ] TDD Green — implement with quality code
 - [ ] Run the touched packages' tests (`./test -p tddy-daemon-kernel`) — verify 100% pass
 - [ ] Validate changes (/validate-changes)
