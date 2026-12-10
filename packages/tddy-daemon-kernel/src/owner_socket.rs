@@ -480,7 +480,7 @@ fn descriptor_owner_mode(listener: &UnixListener) -> Result<(u32, u32), String> 
     if stat.st_mode & libc::S_IFMT != libc::S_IFSOCK {
         return Err("it is not a socket".to_string());
     }
-    Ok((stat.st_uid, stat.st_mode))
+    Ok((stat.st_uid, u32::from(stat.st_mode)))
 }
 
 /// Refuse a socket that is not listening. Asked of the kernel with `SO_ACCEPTCONN`, which Linux
