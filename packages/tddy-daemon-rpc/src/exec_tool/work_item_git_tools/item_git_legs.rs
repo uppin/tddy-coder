@@ -89,6 +89,14 @@ impl DaemonStackGitTools {
                     session_id: caller.session_id.clone(),
                 },
             ),
+            git_key_gate: self.git_key_gate.clone(),
+            key_asking: tddy_worktree_service::git_key_gate::KeyAsking::Caller {
+                operator: self.github_user.clone(),
+                session_id: Some(caller.session_id.clone()),
+                operation: tddy_ssh_key::KeyOperation::Fetch,
+                wait: tddy_ssh_key::PromptWait::MidSession,
+            },
+            configured_ssh: self.configured_ssh.clone(),
         };
         tokio::task::spawn_blocking(move || git_work::run_git_work(&env, work))
             .await

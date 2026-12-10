@@ -236,6 +236,14 @@ impl ExecToolRpcHandler {
                 .cloned()
                 .unwrap_or_else(|| Arc::new(super::work_queue_tools::RealWorkQueueGithubClients)),
             notification_bus: self.project_home_host.notification_bus.clone(),
+            git_key_gate: self.project_home_host.git_key_gate.clone(),
+            github_user: (self.user_resolver)(&req.session_token)
+                .ok_or_else(|| Status::unauthenticated("invalid or expired session"))?,
+            configured_ssh: self
+                .config
+                .git
+                .as_ref()
+                .and_then(|git| git.ssh_command.clone()),
         })
     }
 }
@@ -330,6 +338,13 @@ pub(super) struct DaemonStackGitTools {
     /// How the member-worktree leg reads the free space where the worktrees live: this host's
     /// `df`, or the suite's fixed reading.
     worktree_free_space: Arc<dyn group_legs::WorktreeFreeSpace>,
+    /// Settles the queue fetch's SSH key before git runs (`#key-unlock` 5/7); `None` fetches as
+    /// before.
+    git_key_gate: Option<Arc<dyn tddy_worktree_service::git_key_gate::GitKeyGate>>,
+    /// The GitHub user whose call the fetch's key is settled for.
+    github_user: String,
+    /// The daemon's configured `git.ssh_command`, which the settled fetch's batch-mode ssh keeps.
+    configured_ssh: Option<String>,
 }
 
 #[async_trait]

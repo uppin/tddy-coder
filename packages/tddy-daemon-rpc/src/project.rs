@@ -48,8 +48,6 @@ pub struct ProjectRpcHandler {
     pub(super) automations: Option<Arc<tddy_automations::AutomationStore>>,
     /// Settles the add-project clone's SSH key, asking the caller (`#key-unlock` 5/7): the host's
     /// gate. `None` clones as before.
-    // TODO(daemon-git-key): read by the clone's own settle helper, before `clone_without_deadline`.
-    #[allow(dead_code)]
     pub(super) git_key_gate: Option<Arc<dyn tddy_worktree_service::git_key_gate::GitKeyGate>>,
 }
 

@@ -90,6 +90,13 @@ pub(crate) fn set_parents(
         let _ = branch;
         let worktree = env.worktree_for(&node, &repo_root)?;
         env.refuse_dirty_or_running(&node, &worktree)?;
+        // The queue fetch (`#key-unlock` 5/7): the base is fetched fresh before the rebase, and
+        // its SSH key is settled first, asking who the caller named.
+        let remote = env.remote_name(&project, &repo_root);
+        super::land_ops::drive(super::queue_ports::fetch_the_queue_remote(
+            env, &repo_root, &remote,
+        ))
+        .map_err(|e| format!("the project's remote could not be fetched: {e}"))?;
     }
     env.store
         .update(&env.project_id, &env.queue_id, |stack| {

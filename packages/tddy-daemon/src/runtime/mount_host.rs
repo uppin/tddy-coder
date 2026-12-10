@@ -1,6 +1,7 @@
 //! Mounting the session host: the services it is built from, the host itself, and the
 //! code-intelligence executors registered against its task registry.
 
+mod git_key_gate;
 mod open_shared;
 
 use async_trait::async_trait;
@@ -164,6 +165,12 @@ impl BuildContext {
             (Arc::new(wired.host_service), wired.roster, wired.lifecycles)
         };
 
+        // The prompt asker and the daemon git's key gate, built once (`#key-unlock` 1/7, 5/7):
+        // the session host asks through the asker, the worktree service and the queue fetch
+        // settle through the gate.
+        let (askpass_endpoint, git_key_gate) =
+            self.askpass_endpoint_and_key_gate(host_prompts, &host_service_impl);
+
         // The rooms this daemon hosts per worktree, closed by path before a checkout is removed.
         // Injected as the port `tddy-worktree-service` declares rather than the registry itself:
         // a session room is family C and stays in this crate.
@@ -175,7 +182,8 @@ impl BuildContext {
             )
             .with_session_rooms(
                 Arc::clone(shared_session_rooms) as Arc<dyn tddy_daemon_extensions::SessionRooms>
-            );
+            )
+            .with_git_key_gate(Arc::clone(&git_key_gate));
             if let Some(ref tracker) = idle_tracker {
                 worktree_service = worktree_service.with_idle_tracker(tracker.clone());
             }
@@ -190,6 +198,8 @@ impl BuildContext {
         Served {
             host_service_impl,
             worktree_service_impl,
+            askpass_endpoint,
+            git_key_gate,
             host_roster,
             host_lifecycles,
             vm_manager,
@@ -221,22 +231,8 @@ impl BuildContext {
         }
     }
 
-    /// The prompt asker a key's passphrase is answered through (`#key-unlock` 1/7): the host
-    /// prompts, the wait and the decrypt. There is no loopback route to bind any more — the
-    /// loader carries the passphrase to `ssh-add`'s stdin itself.
-    pub(super) fn askpass_prompt_asker(
-        &self,
-        shared: &Shared,
-        served: &Served,
-    ) -> Arc<tddy_host_service::askpass::AskpassEndpoint> {
-        let host_prompts = &shared.host_prompts;
-        let host_service_impl = &served.host_service_impl;
-        Arc::new(tddy_host_service::askpass::AskpassEndpoint::new(
-            Arc::clone(host_prompts),
-            host_service_impl.host_keypair(),
-        ))
-    }
-
+    /// The prompt asker and the daemon git's key gate, built once and shared (`#key-unlock` 1/7,
+    /// 5/7) — `runtime/mount_host/git_key_gate.rs`.
     pub(super) fn build_session_host(
         &self,
         mount: &mut Mount,
@@ -304,6 +300,7 @@ impl BuildContext {
         .with_project_notification_log(Arc::clone(&shared.project_notification_log))
         .with_session_tokens(session_tokens.clone())
         .with_askpass_endpoint(askpass_endpoint)
+        .with_git_key_gate(Arc::clone(&served.git_key_gate))
         .with_approval_routes(approval_routes)
         .with_agent_tool_sockets(Arc::clone(&self.agent_tool_sockets))
         // The host-session service rides the merged per-user daemon socket (#agent-tools

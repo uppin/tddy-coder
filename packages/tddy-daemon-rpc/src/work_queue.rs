@@ -70,6 +70,9 @@ pub struct WorkQueueRpcHandler {
     /// Where this host stages pre-session uploads — the staged arm of an attach fetches from the
     /// root the uploader wrote to.
     staging_base_dir: std::path::PathBuf,
+    /// Settles the queue fetch's SSH key before git runs (`#key-unlock` 5/7); `None` fetches as
+    /// before.
+    git_key_gate: Option<Arc<dyn tddy_worktree_service::git_key_gate::GitKeyGate>>,
 }
 
 impl WorkQueueRpcHandler {
@@ -91,6 +94,7 @@ impl WorkQueueRpcHandler {
             notification_bus: host.session_notification_bus(),
             query_branch_lanes: blocking_lane::QueryBranchLanes::new(),
             staging_base_dir: host.staging_base_dir(),
+            git_key_gate: host.git_key_gate(),
         }
     }
 }

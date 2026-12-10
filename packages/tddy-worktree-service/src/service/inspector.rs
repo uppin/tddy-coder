@@ -9,10 +9,11 @@ use tddy_service::proto::worktree::{
 };
 
 use super::WorktreeServiceImpl;
+use crate::git_key_gate::{settle_the_remote_key, KeyAsking};
 use crate::pull_request_view::watch_pull_request;
 use crate::service_helpers::{blocking_within, sync_state_to_proto};
 use crate::stream::MpscResultStream;
-use crate::worktree_sync::{SyncState, WorktreeSyncError};
+use crate::worktree_sync::{sync_remote_of, SyncState, WorktreeSyncError};
 
 impl WorktreeServiceImpl {
     /// Run a sync-state read or action in session `req.session_id`'s own worktree, off the async
@@ -47,6 +48,30 @@ impl WorktreeServiceImpl {
             return Err(Status::failed_precondition(
                 "the session's worktree is not on disk",
             ));
+        }
+        // The daemon's own git asks the caller for a locked key first (`#key-unlock` 5/7): the
+        // sync state's read fetches too, so every op here settles the branch's remote the same
+        // way. A worktree whose remote cannot be resolved settles nothing — the action's own
+        // answer (a detached HEAD, a missing repository) is the refusal then.
+        if let Some(gate) = self.git_key_gate.as_ref() {
+            if let Ok(Some(remote)) = sync_remote_of(&worktree) {
+                let github_user = (self.user_resolver)(&req.session_token)
+                    .ok_or_else(|| Status::unauthenticated("invalid or expired session"))?;
+                settle_the_remote_key(
+                    gate.as_ref(),
+                    &worktree,
+                    &remote,
+                    &os_user,
+                    KeyAsking::Caller {
+                        operator: github_user,
+                        session_id: Some(req.session_id.trim().to_string()),
+                        operation: sync_operation_of(op_label),
+                        wait: tddy_ssh_key::PromptWait::MidSession,
+                    },
+                )
+                .await
+                .map_err(|e| Status::failed_precondition(e.0))?;
+            }
         }
         let state = blocking_within(self.request_timeout(), op_label, move || {
             action(&worktree).map_err(|e| anyhow::anyhow!(e.0))
@@ -111,5 +136,15 @@ impl WorktreeServiceImpl {
             }
         });
         Ok(Response::new(MpscResultStream::from(rx)))
+    }
+}
+
+/// The key operation a sync op's caller is asked about: the push for `PushWorktree`, a fetch for
+/// the pull and the sync-state read — every one of them fetches first (`#key-unlock` 5/7).
+fn sync_operation_of(op_label: &str) -> tddy_ssh_key::KeyOperation {
+    if op_label == "PushWorktree" {
+        tddy_ssh_key::KeyOperation::Push
+    } else {
+        tddy_ssh_key::KeyOperation::Fetch
     }
 }

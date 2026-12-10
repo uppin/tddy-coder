@@ -95,8 +95,17 @@ impl ProjectRpcHandler {
                 .ok_or_else(|| Status::internal("could not resolve repos base path"))?;
             base.join(name)
         };
-        self.clone_without_deadline("add_project_to_host", os_user, git_url, &destination)
+        let ssh_env = self
+            .settle_the_clone_key(&github_user, os_user, git_url)
             .await?;
+        self.clone_without_deadline(
+            "add_project_to_host",
+            os_user,
+            git_url,
+            &destination,
+            ssh_env,
+        )
+        .await?;
 
         let main_repo_path = destination
             .canonicalize()

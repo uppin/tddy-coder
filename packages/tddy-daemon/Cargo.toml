@@ -121,6 +121,7 @@ tddy-daemon-auth = { path = "../tddy-daemon-auth" }
 tddy-daemon-livekit = { path = "../tddy-daemon-livekit" }
 tddy-daemon-extensions = { path = "../tddy-daemon-extensions" }
 tddy-session-lifecycle = { path = "../tddy-session-lifecycle" }
+tddy-ssh-key = { path = "../tddy-ssh-key" }
 # `ProjectNotificationLog`, which `mount_host` opens over the data dir and registers on the bus
 # (`#home-inbox` 7/8). The daemon names it directly, as it names the session-lifecycle host.
 tddy-session-activity = { path = "../tddy-session-activity" }

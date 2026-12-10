@@ -39,9 +39,13 @@ pub fn set_git_ssh_command(cmd: Option<String>) {
 /// `-o BatchMode=yes`, so a key that is still not usable fails at once instead of prompting.
 #[must_use]
 pub fn batch_mode_ssh_command(configured: Option<&str>) -> String {
-    // TODO(daemon-git-key): implement
-    let _ = configured;
-    todo!("daemon-git-key: batch_mode_ssh_command")
+    match configured {
+        Some(command) => {
+            let command = command.trim();
+            format!("{command} -o BatchMode=yes")
+        }
+        None => "ssh -o BatchMode=yes".to_string(),
+    }
 }
 
 /// Builds a `git` command for an operation that contacts a remote (fetch). Applies the configured

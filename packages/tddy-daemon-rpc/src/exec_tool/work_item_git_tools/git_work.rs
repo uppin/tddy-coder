@@ -76,6 +76,13 @@ pub(crate) struct GitEnv {
     /// Where landings, propagations and refusals are published for the queue's owner, and by whom
     /// (`#workqueue` 14/14); `None` publishes nothing.
     pub(crate) activity: Option<crate::work_queue::move_activity::ActivitySink>,
+    /// Settles the queue fetch's SSH key before git runs, asking who [`Self::key_asking`] names
+    /// (`#key-unlock` 5/7); `None` fetches as before.
+    pub(crate) git_key_gate: Option<Arc<dyn tddy_worktree_service::git_key_gate::GitKeyGate>>,
+    /// Who the fetch's key is settled for: the calling session's owner, or nobody.
+    pub(crate) key_asking: tddy_worktree_service::git_key_gate::KeyAsking,
+    /// The daemon's configured `git.ssh_command`, which the settled fetch's batch-mode ssh keeps.
+    pub(crate) configured_ssh: Option<String>,
 }
 
 pub(super) fn git(dir: &Path, args: &[&str]) -> Result<String, String> {

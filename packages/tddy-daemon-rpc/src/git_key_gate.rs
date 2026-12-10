@@ -9,7 +9,10 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use tddy_spawn::supervisor_client::SpawnBackendChoice;
-use tddy_ssh_key::{KeyLoading, OperatorPassphrase, SshDestination};
+use tddy_ssh_key::{
+    settle_key_for_ssh_host, KeyLoading, KeyPrompting, OperatorPassphrase, PromptContext,
+    SshDestination,
+};
 use tddy_worktree_service::git_key_gate::{GitKeyGate, KeyAsking};
 
 /// Resolves the ssh-agent socket of an OS user (`clone_ssh_env::agent_socket_for`).
@@ -33,8 +36,33 @@ impl GitKeyGate for SettlingGitKeyGate {
         destination: &SshDestination,
         asking: KeyAsking,
     ) -> Result<(), String> {
-        // TODO(daemon-git-key): implement
-        let _ = (os_user, destination, asking);
-        todo!("daemon-git-key: SettlingGitKeyGate::settle")
+        let prompting = match &asking {
+            // Nobody can answer: the key's refusal is the answer, and no prompt is raised.
+            KeyAsking::Nobody => KeyPrompting::FailFast,
+            KeyAsking::Caller {
+                operator,
+                session_id,
+                operation,
+                wait,
+            } => KeyPrompting::AskOperator {
+                operator,
+                asker: &*self.asker,
+                wait: *wait,
+                context: PromptContext {
+                    session_id: session_id.clone(),
+                    operation: *operation,
+                },
+            },
+        };
+        let mut shell =
+            tddy_spawn::os_user_shell::OsUserShell::new(os_user.to_string(), self.backend.clone());
+        if let Some(socket) = (self.agent_socket_for)(os_user)? {
+            shell = shell.with_agent_socket(socket);
+        }
+        settle_key_for_ssh_host(&shell, destination, prompting, &self.loading)
+            .await
+            .map(|_| ())
+            // The refusal's own words name the machine, the key and the fix — never a secret.
+            .map_err(|refusal| refusal.to_string())
     }
 }

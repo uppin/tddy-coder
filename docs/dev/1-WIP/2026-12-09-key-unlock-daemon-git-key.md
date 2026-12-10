@@ -166,6 +166,27 @@ asking the gate.
 - an operation with no session fails readably
 - 120 s at start, 10 min mid-session
 
+## Green notes (2026-12-10)
+
+- All 22 operator-approved tests pass, plus the queue-fetch wiring test
+  (`the_queue_fetch_asks_the_agents_session_owner`, driven through `work_item_set_parents`).
+- The queue fetch turned out to be reached two ways: the engines' `fetch`
+  (`work_item_propagate`, `work_queue_land`) and — newly wired — a fresh base fetch
+  `set_parents` runs before its rebase (the same fetch the engines run; the rebase had relied on
+  the last tracking-ref refresh). Both settle through `queue_ports.rs`'s
+  `fetch_the_queue_remote`.
+- `with_git_key_gate` moved from `service/host.rs` into the new `service/git_key_gate.rs`, per the
+  operator's placement for the recorded oversized `service.rs`; `service.rs` carries only the
+  field and the module declaration.
+- `SettlingGitKeyGate` is built once in the composition root
+  (`runtime/mount_host/git_key_gate.rs`) beside the askpass endpoint it asks through, shared by
+  the worktree service, the session host and the queue fetch. This added `tddy-ssh-key` to
+  `tddy-daemon`'s dependencies — the wiring the changeset's owned surface already names.
+- The work-queue **tool-armed** schedule's fetch does not settle its key: the gate cannot reach
+  `DaemonStackTools` without adding to the recorded oversized `work_queue_tools.rs`. Deferred
+  with a TODO to `docs/dev/todo/2026-12-10-key-unlock-daemon-git-key-tool-armed-schedule-fetch-settles-nobody.md`;
+  the RPC-armed schedules and every work-item git tool settle.
+
 ## TODO
 
 - [x] Record initial discovery
@@ -176,8 +197,8 @@ asking the gate.
 - [x] Run acceptance tests (verify they fail)
 - [x] USER REVIEW — acceptance tests
 - [x] TDD Red — write failing unit/integration tests
-- [ ] TDD Green — implement with quality code
-- [ ] Update documentation with progress
+- [x] TDD Green — implement with quality code
+- [x] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete
 - [ ] Run the touched packages' tests (`./test -p {package}` per package) — verify 100% pass
 - [ ] Validate changes (/validate-changes)

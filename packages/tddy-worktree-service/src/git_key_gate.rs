@@ -56,7 +56,29 @@ pub async fn settle_the_remote_key(
     os_user: &str,
     asking: KeyAsking,
 ) -> Result<(), WorktreeSyncError> {
-    // TODO(daemon-git-key): implement
-    let _ = (gate, worktree, remote, os_user, asking);
-    todo!("daemon-git-key: settle_the_remote_key")
+    let Some(destination) = the_remote_destination(worktree, remote)? else {
+        // Not reached over SSH — no key is involved, and nobody is asked.
+        return Ok(());
+    };
+    gate.settle(os_user, &destination, asking)
+        .await
+        .map_err(WorktreeSyncError)
+}
+
+/// Where `remote` of `worktree` is reached over SSH, from its configured URL (`remote.<name>.url`,
+/// before any `insteadOf` rewrite), with the options the URL itself carries (its port as `-p`).
+/// `None` for a remote that has no URL — nothing git could reach over SSH — and for one reached
+/// over another transport.
+fn the_remote_destination(
+    worktree: &Path,
+    remote: &str,
+) -> Result<Option<SshDestination>, WorktreeSyncError> {
+    let url = crate::worktree_sync::git_stdout(
+        worktree,
+        &["config", "--get", &format!("remote.{remote}.url")],
+    )
+    .ok()
+    .map(|url| url.trim().to_string())
+    .filter(|url| !url.is_empty());
+    Ok(url.as_deref().and_then(SshDestination::of_git_url))
 }

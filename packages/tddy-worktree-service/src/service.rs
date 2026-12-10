@@ -88,11 +88,10 @@ pub struct WorktreeServiceImpl {
     /// [`Self::attach_pull_requests`].
     pull_requests: Arc<OnceLock<Arc<dyn SessionPullRequests>>>,
     /// Settles a remote's SSH key before Pull and Push run git (`#key-unlock` 5/7).
-    // TODO(daemon-git-key): read by `session_sync` before git runs.
-    #[allow(dead_code)]
     git_key_gate: Option<Arc<dyn crate::git_key_gate::GitKeyGate>>,
 }
 
+mod git_key_gate;
 mod host;
 
 /// The project's main repository on host `local_id`, read from `os_user`'s projects directory under
