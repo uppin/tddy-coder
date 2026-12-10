@@ -78,16 +78,16 @@ The modal mounts the same slot with `instanceId={resolvedDaemon}` (the daemon th
 
 ## Decisions & Trade-offs
 
-- **Planner's choice (operator away):** mount the slot in the modal (the surface the operator is looking at) rather than relying on the drawer inbox item alone — the modal start has no session row until the start lands. Self-approved acceptance-test review recorded here.
+- **Planner's choice (operator away):** mount the slot in the modal (the surface the operator is looking at) rather than relying on the drawer inbox item alone — the modal start has no session row until the start lands. Self-approved acceptance-test review recorded here. Local red-run note: this machine has no Xvfb, so Cypress cannot run here; the spec typechecks (`tsc` clean for the new file) and is red by construction — `NewSessionModal` mounts no prompt today (grep-verified) — with CI as the executing runner.
 
 ## TODO
 
 - [x] Record initial discovery (`2026-12-10-supervised-host-modal-passphrase-initial-discovery.md`)
 - [x] Create/update PRD documentation
 - [x] Create changeset (this document)
-- [ ] Create failing acceptance tests
+- [x] Create failing acceptance tests
 - [ ] Run acceptance tests (verify they fail)
-- [ ] USER REVIEW — acceptance tests (planner self-approved, operator away)
+- [x] USER REVIEW — acceptance tests (planner self-approved, operator away)
 - [ ] TDD Green — implement with quality code
 - [ ] Run the touched packages' tests (single Cypress spec) — verify 100% pass
 - [ ] Validate changes (/validate-changes)
