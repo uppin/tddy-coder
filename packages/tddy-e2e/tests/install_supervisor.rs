@@ -545,7 +545,10 @@ fn keeps_an_existing_supervisor_config_rather_than_overwriting_the_policy_in_it(
     // policy stands, with only the one /bin/sh entry install adds for the relayed shell
     let expected = operator_policy.replacen(
         "  exec_roots:\n",
-        &format!("  exec_roots:\n    - {}\n", the_resolved_tool("sh").display()),
+        &format!(
+            "  exec_roots:\n    - {}\n",
+            the_resolved_tool("sh").display()
+        ),
         1,
     );
     assert_eq!(tree.installed_config("supervisor.yaml"), expected);
@@ -1277,7 +1280,9 @@ fn a_reinstall_adds_the_resolved_sh_to_an_existing_supervisor_yaml_once() {
         .join("\n");
     tree.overwrite_installed_config("supervisor.yaml", &format!("{seeded}\n"));
     assert!(
-        !tree.installed_config("supervisor.yaml").contains(&sh.display().to_string()),
+        !tree
+            .installed_config("supervisor.yaml")
+            .contains(&sh.display().to_string()),
         "precondition: the seeded policy names no /bin/sh"
     );
     tree.install();
