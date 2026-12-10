@@ -1,0 +1,4 @@
+# 2026-12-10 — The supervisor may run /bin/sh on a supervised host
+**Type:** Fix
+
+A fresh `sudo ./install --systemd` renders the resolved `/bin/sh` file into `supervisor.yaml`'s `spawn_policy.exec_roots` (beside the bin dir and the resolved git, ssh-add and ssh-keygen files, never a directory), and re-running install adds that file once to an existing `supervisor.yaml` that does not name it. Relayed `/bin/sh -c` commands the daemon runs as a session's OS user — the key loader's checks and loads — are therefore permitted on a supervised host instead of refused by the supervisor's exec gate. Tests: `a_fresh_install_renders_exec_roots_naming_the_resolved_sh` and `a_reinstall_adds_the_resolved_sh_to_an_existing_supervisor_yaml_once` in `packages/tddy-e2e/tests/install_supervisor.rs` (34 passing in that suite).

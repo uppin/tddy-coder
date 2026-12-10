@@ -151,8 +151,9 @@ streamed lines. The supervisor never runs git and never touches the clone's file
 ### The prerequisites that bite
 
 - **Every binary the daemon runs must resolve under an `exec_roots` entry.** `./install` renders the
-  bin dir (everything it installed, `tddy-git-clone` included) plus the one file git resolves to on
-  the install host — never the whole directory git lives in — and `/nix/store` as a trusted prefix
+  bin dir (everything it installed, `tddy-git-clone` included) plus the one file each of git,
+  ssh-add, ssh-keygen and sh resolves to on the install host — never the whole directory any of
+  them lives in — and `/nix/store` as a trusted prefix
   only when git resolves into it; no git on `PATH` fails the render. A coding-agent harness outside
   the bin dir (`opencode`, the `claude-agent-acp` binary `TDDY_CLAUDE_AGENT_ACP_CLI` names) is an
   operator entry: add its resolved file. Arguments are not checked, so naming `bunx` admits any
@@ -352,7 +353,7 @@ slow clone. Neither deadline is configurable.
 - [x] Relayed and streamed spawns can run in a cgroup scope: `SpawnRelayed` and `SpawnStreamed` take a `scope`, and a child that names one joins it. The daemon names none yet for either — see [docs/dev/todo/2026-11-09-daemon-creates-no-cgroup-scope-for-supervised-spawns.md](../../dev/todo/2026-11-09-daemon-creates-no-cgroup-scope-for-supervised-spawns.md).
 - [x] `allowed_tool_paths`, `allowed_relay_tool_paths` or `allowed_env_keys` in `supervisor.yaml` fails loading, naming the replacement. `./install` migrates them once.
 - [x] No coding-agent name appears in `tddy-supervisor`'s non-test `src/`, `proto/`, or the supervisor templates (a guard scan).
-- [x] A fresh install renders `exec_roots` naming the bin dir and the resolved git file.
+- [x] A fresh install renders `exec_roots` naming the bin dir and the resolved git, ssh-add, ssh-keygen and sh files; a reinstall adds the sh file to an existing policy once.
 - [x] The daemon's relay refusal names `exec_roots` and the env rule, not the removed keys.
 - [ ] **Not yet proven on a real host:** a session for OS user `alice` running as `alice` while the daemon runs as `tddy`; enforced cgroup limits; `stop_session` against a live supervisor; a second account refused a `connect` to another user's daemon socket. These need root plus a second account, and are the subject of a planned VM-backed acceptance test — see [docs/dev/TODO.md](../../dev/TODO.md).
 

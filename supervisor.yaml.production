@@ -9,6 +9,7 @@
 #   __RESOLVED_GIT_PATH__        — the one file git on the install host's PATH resolves to
 #   __RESOLVED_SSH_ADD_PATH__    — the one file ssh-add on the install host's PATH resolves to
 #   __RESOLVED_SSH_KEYGEN_PATH__ — the one file ssh-keygen on the install host's PATH resolves to
+#   __RESOLVED_SH_PATH__         — the one file /bin/sh on the install host's PATH resolves to
 #   __DAEMON_CONFIG_PATH__       — installed daemon.yaml (default: /etc/tddy/daemon.yaml)
 #   __SUPERVISOR_SOCKET_PATH__   — privileged RPC socket (INSTALL_SUPERVISOR_SOCKET_PATH)
 #   __DAEMON_SOCKET_PATH__       — the daemon's client-facing socket, bound here and handed to it
@@ -108,6 +109,9 @@ spawn_policy:
     # under exec_roots (#key-unlock 1/7).
     - __RESOLVED_SSH_ADD_PATH__
     - __RESOLVED_SSH_KEYGEN_PATH__
+    # The OS-user shell runs `/bin/sh -c` (dash on Debian/Raspberry Pi OS) through the relayed
+    # spawn; without this entry the supervisor refuses every relayed shell command.
+    - __RESOLVED_SH_PATH__
 __NIX_STORE_EXEC_ROOT__
   # Roots a sandbox bind-mount source must fall under. Absent grants no mount; name the roots
   # this host keeps work under, for example:

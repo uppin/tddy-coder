@@ -43,3 +43,5 @@ it extends.
 that the stack's other stack-shared files went to does not take it. The reason has not changed: the
 Rust-only restructure engine cannot split a bash script, and a hand split needs a sourcing convention
 and the `install_contract` checks updated. The `#agent-tools` stack left it at 1,811 lines (`wc -l`).
+
+| 2026-12-10 | #1202 (`#supervised-host` 1/7) | grew further | `ensure_sh_exec_root` (the /bin/sh exec-root migration) added to the same script; no split per the streak's no-restructuring rule — this entry remains the record |
