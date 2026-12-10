@@ -34,22 +34,26 @@ the fix.
 
 ## Acceptance criteria
 
-- [ ] A daemon-launched local agent's environment has `GIT_SSH_COMMAND` pointing at the wrapper.
+- [x] A daemon-launched local agent's environment has `GIT_SSH_COMMAND` pointing at the wrapper.
       It has no `SSH_ASKPASS`, and no askpass URL or token.
-- [ ] `git push` over SSH with a locked key not in the agent blocks. The owner gets a 10-minute
-      prompt, with context `{session, AgentGit}`, visible in their inbox. On the answer the key is
+- [x] `git push` over SSH with a locked key not in the agent blocks. The owner gets a 10-minute
+    prompt, with context `{session, AgentGit}`, visible in their inbox. On the answer the key is
       loaded with the lifetime and the push completes.
-- [ ] While it waits past the grace, stderr carries exactly one waiting line, and the session shows
+- [x] While it waits past the grace, stderr carries exactly one waiting line, and the session shows
       the pending passphrase notification (n2's). A key that answers inside the grace prints
       nothing.
-- [ ] Cancel or expiry fails the git at once, naming the key and saying how to retry. No secret is
+- [x] Cancel or expiry fails the git at once, naming the key and saying how to retry. No secret is
       in the output.
-- [ ] A key that is already usable runs ssh with no daemon prompt and no added latency beyond the
+- [x] A key that is already usable runs ssh with no daemon prompt and no added latency beyond the
       check.
-- [ ] An HTTPS remote never invokes the wrapper.
-- [ ] The wrapper's request travels over the session's own toolcall channel. Its response never
+- [x] An HTTPS remote never invokes the wrapper.
+- [x] The wrapper's request travels over the session's own toolcall channel. Its response never
       holds a passphrase, and an agent can neither answer nor read the prompt (n3).
-- [ ] With no session to ask (no pointer or socket), the wrapper fails readably and never prompts.
+- [x] With no session to ask (no pointer or socket), the wrapper fails readably and never prompts.
+
+The acceptance tests above are in `packages/tddy-agent-launch/tests/agent_git_ssh_acceptance.rs`,
+`packages/tddy-tools/tests/git_ssh_unit.rs` and `packages/tddy-tools-cli/tests/git_ssh_cli.rs`;
+all fifteen pass (see the changeset's Validation results).
 
 ## Out of scope
 

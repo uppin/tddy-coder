@@ -15,8 +15,8 @@ See [2026-12-09-key-unlock-agent-git-key-initial-discovery.md](./2026-12-09-key-
 | Entry | Verdict |
 |---|---|
 | [2026-10-17-daemon-git-over-ssh-beyond-the-clone-cannot-ask-for-a-passphrase.md](../todo/2026-10-17-daemon-git-over-ssh-beyond-the-clone-cannot-ask-for-a-passphrase.md) | — Reference. n5 claims it. This node covers the *agent's* git, which the entry does not list. |
-| `packages/tddy-tools/docs/code-issues/` (6), `packages/tddy-toolcall/docs/code-issues/` (1) | Check at red: the new subcommand lives in its own module, so no recorded file grows. |
-| Convention: the supervisor carries no agent environment | ⚠ **During.** The daemon computes `GIT_SSH_COMMAND`. Nothing goes in `supervisor.yaml`. |
+| `packages/tddy-tools/docs/code-issues/` (6), `packages/tddy-toolcall/docs/code-issues/` (1) | ✅ Checked at green: the subcommand lives in its own module (`git_ssh.rs`), so no recorded file grows. The one toolcall record (`oversized-file-listener`) is pre-existing debt; this PR adds only a dispatch arm and a builder there, and does not claim the record. |
+| Convention: the supervisor carries no agent environment | ✅ **Held.** The daemon computes `GIT_SSH_COMMAND` (`session_git_environment_of`); `supervisor.yaml` is untouched. The spawn allowlist (`tddy-spawn`'s `SESSION_GIT_ENVIRONMENT_KEYS`) admits the non-secret routing entry beside `GITHUB_SOURCE_ENV`. |
 
 ## Affected packages
 
@@ -27,11 +27,19 @@ See [2026-12-09-key-unlock-agent-git-key-initial-discovery.md](./2026-12-09-key-
   - the waiting line
   - `exec ssh -o BatchMode=yes …`
 - **`tddy-core` / `tddy-toolcall`:** the `ssh-key` request and response on the toolcall protocol,
-  sibling of `github-token` (`request_ssh_key_from`).
+  sibling of `github-token` (`request_ssh_key` over `dispatch_toolcall`; the `SshKey` listener verb
+  beside `GithubToken`).
 - **`tddy-agent-launch`:**
   - the session's `ssh-key` handler, sibling of `session_acting_identity`'s `github-token`
     handler
   - `GIT_SSH_COMMAND` in the daemon-computed local agent environment
+- 🆕 **`tddy-spawn`:** `SESSION_GIT_ENVIRONMENT_KEYS` admits `GIT_SSH_COMMAND` — the spawn
+  allowlist would refuse every session otherwise, since the daemon now computes the pair.
+- 🆕 **`tddy-host-service` / `tddy-session-lifecycle` / `tddy-coder` / `tddy-cli-sessions`:** the
+  binding the changeset's Green note names — the handler built in `DaemonSessionHost::session_identity`
+  (owner, askpass endpoint, spawn backend, agent socket, configured lifetime), threaded through the
+  host-socket registration (`RegisteredSession.ssh_key_handler`, `HostSessionService`'s `SshKey`
+  method) and bound beside `github-token` in the coder's relay and the managed-workflow listener.
 
 ## Related documentation
 
@@ -125,14 +133,14 @@ n2's notification.
 
 ## Scope
 
-- [ ] The ssh argv parse: `-p`, `-l`, `user@host` and `-o` options. Exec the real ssh with the
+- [x] The ssh argv parse: `-p`, `-l`, `user@host` and `-o` options. Exec the real ssh with the
       original arguments plus `-o BatchMode=yes`.
-- [ ] Send the request over the session's toolcall source (`TDDY_SOCKET` or the session pointer),
+- [x] Send the request over the session's toolcall source (`TDDY_SOCKET` or the session pointer),
       and print one waiting line when the response is not immediate.
-- [ ] The handler: owner and OS user come from the session; the shell is `OsUserShell`; the wait
+- [x] The handler: owner and OS user come from the session; the shell is `OsUserShell`; the wait
       is mid-session.
-- [ ] Put `GIT_SSH_COMMAND` in the local agent environment.
-- [ ] Readable failures: no session, refused, expired, cancelled.
+- [x] Put `GIT_SSH_COMMAND` in the local agent environment.
+- [x] Readable failures: no session, refused, expired, cancelled.
 
 ## Technical changes
 
@@ -155,7 +163,9 @@ As the PRD describes.
 
 ## Acceptance tests
 
-**Status (pass 2):** written and run red. The operator approved them on 2026-12-09. Three handler-level tests fail first at n1's `SshDestination::of_git_url` stub, so they need n1's behaviour before they exercise this node's handler.
+**Status (green):** all pass. The operator approved them on 2026-12-09; they ran red at the
+contract's `todo!` stubs, were re-verified red after the rebase onto n2's implemented base, and
+pass at green (unit 4/4, CLI 4/4, acceptance 5/5).
 
 | Test | File | Validates |
 |---|---|---|
@@ -202,11 +212,11 @@ the `github-token` precedent, so there is no new secret in the environment.
 - [x] Run acceptance tests (verify they fail)
 - [x] USER REVIEW — acceptance tests
 - [x] TDD Red — write failing unit/integration tests
-- [ ] TDD Green — implement with quality code
-- [ ] Update documentation with progress
-- [ ] Repeat Red→Green→Update cycle until feature complete
-- [ ] Run the touched packages' tests (`./test -p {package}` per package) — verify 100% pass
-- [ ] Validate changes (/validate-changes)
+- [x] TDD Green — implement with quality code
+- [x] Update documentation with progress
+- [x] Repeat Red→Green→Update cycle until feature complete
+- [x] Run the touched packages' tests (`./test -p {package}` per package) — verify 100% pass
+- [x] Validate changes (/validate-changes)
 - [ ] Refactor issues from change validation
 - [ ] USER REVIEW — development complete
 - [ ] Validate tests (/validate-tests)
@@ -216,7 +226,7 @@ the `github-token` precedent, so there is no new secret in the environment.
 - [ ] Analyze code quality (/analyze-clean-code)
 - [ ] Refactor code quality issues
 - [ ] Final validation (/validate-changes)
-- [ ] Linting and formatting (`cargo clippy -p {package} -- -D warnings`, `cargo fmt`)
+- [x] Linting and formatting (`cargo clippy -p {package} -- -D warnings`, `cargo fmt`)
 - [ ] USER REVIEW — scope developed, every gap approved: ready to wrap
 
 ## Technical debt & production readiness
@@ -232,3 +242,44 @@ the `github-token` precedent, so there is no new secret in the environment.
 ### From /analyze-clean-code
 
 ## Validation results
+
+### /validate-changes (green, 2026-12-10)
+
+- **Stack gate:** rebased onto `origin/feature/key-unlock/prompt-inbox` tip `f16ceff10` (one
+  conflict, in `tests/support/rig.rs`: n2 renamed the rig's endpoint field and switched its
+  constructor; the base's shape won, held in an `Arc` because the handler needs an owned asker).
+  Leak check clean — `origin/<base>..HEAD` is this PR's six commits only. No deletions of
+  parent-owned files.
+- **Responsibility delivered** — no `todo!` stubs remain in any touched package.
+- **Boundaries held** — the loader, the asker and the lifetime are used as n1 delivered them; the
+  notification is published by n2's registry, not here; nothing touches HTTPS or the daemon's own
+  git (n5); no target-session wrapper (n7).
+- **Dependencies respected** — `settle_key_for_ssh_host`, `PromptWait::MidSession`,
+  `PromptContext`/`KeyOperation::AgentGit`, `KeyLoading`/`KeySite::DaemonHost`, `SshDestination`
+  are consumed, not implemented; no `PENDING_PASSPHRASE` publishing here.
+- **Builds:** `cargo check --tests -p` all nine touched packages clean;
+  `cargo clippy -p <each> -- -D warnings` clean; `cargo fmt --all --check` clean.
+- **Tests:** the fifteen approved tests pass; package runs green for `tddy-toolcall`, `tddy-tools`,
+  `tddy-agent-launch --lib` (469), `tddy-spawn`, `tddy-host-service`, `tddy-coder --lib
+  tool_host_wiring`, `tddy-cli-sessions --lib`. Two pre-existing `session_acting_identity_tests`
+  unit tests pinned the git environment as *exactly* the four commit pairs (and the Local gh
+  source); they now pin the new shape with the `GIT_SSH_COMMAND` routing entry — the changeset's
+  own Green step, not a weakening. Their names say so.
+
+### Green notes worth keeping
+
+- **git's ssh-variant probe** (verified against git 2.43's `connect.c`): for a `GIT_SSH_COMMAND`
+  whose first word git does not recognise as ssh, git first runs the command with `-G <options>
+  <host>`; exit 0 means the openssh variant (so a ported `ssh://` URL's port is passed), non-zero
+  means `simple` and git dies with `ssh variant 'simple' does not support setting port` before the
+  real connection. The wrapper therefore answers a `-G` probe by running ssh itself and never
+  settles for one — a config query connects to nothing and must not prompt the owner. This is why
+  the full-path acceptance test works without a `GIT_SSH_VARIANT` override.
+- The waiting-line grace is 500 ms (`ANSWER_GRACE`): long enough that a local unix-socket round
+  trip never beats it, short enough that a waiting operator sees the line at once.
+- `request_ssh_key` maps every transport or unrecognised-answer failure to
+  `SshKeyResponse::Refused` — ssh must not run, and the reason is the failure's own words. The
+  response type never carries a secret, so this is the honest outcome, not a fallback.
+- The handler maps `KeyRefusal::Unanswered` → `Expired`, `NotAnswered` → `Cancelled` (the operator
+  declined the prompt — pinned by `a_cancelled_prompt_fails_the_agents_git_at_once`), and every
+  other refusal to `Refused` with the refusal's own `Display`.
