@@ -84,7 +84,7 @@ async fn a_same_user_shell_under_a_supervisor_backend_runs_without_the_superviso
 async fn an_other_user_shell_under_a_supervisor_backend_still_relays() {
     // Given a user this process is not, under a supervisor backend with no socket to reach
     let shell = OsUserShell::new(
-        "tddy-no-such-user",
+        "root",
         SpawnBackendChoice::Supervisor {
             socket_path: "/nonexistent/tddy-supervisor.sock".into(),
         },
