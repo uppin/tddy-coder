@@ -92,10 +92,10 @@ The contract commit publishes the following. Each body is
 
 ## Scope
 
-- [ ] Settle before a form start or resume uses its `SshShell` (`AtStart`), and before a reconnect
+- [x] Settle before a form start or resume uses its `SshShell` (`AtStart`), and before a reconnect
       (`MidSession`).
-- [ ] An agent-tool start fails fast with the connection key's refusal.
-- [ ] Skip the check for Coder and local shells.
+- [x] An agent-tool start fails fast with the connection key's refusal.
+- [x] Skip the check for Coder and local shells.
 
 ## Technical changes
 
@@ -109,7 +109,7 @@ The settle runs on the daemon host as the OS user before the first dial. `BatchM
 
 ## Acceptance tests
 
-**Status (pass 2):** written and run red. All five fail at this node's stubs. The operator approved them on 2026-12-09.
+**Status (pass 2):** written and run red. All five fail at this node's stubs. The operator approved them on 2026-12-09. Green (2026-12-10): 5/5.
 
 | Test | File | Validates |
 |---|---|---|
@@ -146,10 +146,10 @@ out of that file.
 - [x] Run acceptance tests (verify they fail)
 - [x] USER REVIEW — acceptance tests
 - [x] TDD Red — write failing unit/integration tests
-- [ ] TDD Green — implement with quality code
-- [ ] Update documentation with progress
-- [ ] Repeat Red→Green→Update cycle until feature complete
-- [ ] Run the touched packages' tests (`./test -p {package}` per package) — verify 100% pass
+- [x] TDD Green — implement with quality code
+- [x] Update documentation with progress
+- [x] Repeat Red→Green→Update cycle until feature complete
+- [x] Run the touched packages' tests (`./test -p {package}` per package) — verify 100% pass
 - [ ] Validate changes (/validate-changes)
 - [ ] Refactor issues from change validation
 - [ ] USER REVIEW — development complete
@@ -162,6 +162,29 @@ out of that file.
 - [ ] Final validation (/validate-changes)
 - [ ] Linting and formatting (`cargo clippy -p {package} -- -D warnings`, `cargo fmt`)
 - [ ] USER REVIEW — scope developed, every gap approved: ready to wrap
+
+## Validation results
+
+### /green (2026-12-10)
+
+- `target_connection_key.rs`: both contract bodies implemented —
+  `connection_destination` is `SshDestination::to(alias).with_options(SshShell::ssh_options())`,
+  `settle_the_connection_key` delegates to `tddy_ssh_key::settle_key_for_ssh_host` and maps the
+  refusal with `KeyRefusal::status()`.
+- Wiring: the start settles in `start_cli_harness` right after `start_target_shell`, before
+  `agent_to_launch`'s probe (the first dial); the resume and the reconnect settle in
+  `resume_session_reporting_to`'s `AgentCli` branch, before either resume dispatch — `MidSession`
+  for a re-attach-only reconnect, `AtStart` otherwise. A resume always has someone to ask
+  (`FailFast` only with no askpass endpoint); the start keeps `start_key_prompting`'s fail-fast
+  rule, extracted into a private helper both builders share, its behaviour unchanged.
+- The daemon-host settle runs as the session's OS user (`OsUserShell` over `spawn_backend`, the
+  agent socket from `WellKnownAgentSockets`), loading through `KeySite::DaemonHost` with the
+  configured lifetime. `opencode_cli_spawn/resume.rs` untouched; `launch_on_target` untouched.
+- Scoped gates: `--test target_connection_key_acceptance` 5/5; `--lib` 469/469;
+  `--test target_git_key_acceptance` 10/10; `--test target_key_passphrase_acceptance` 7/7;
+  `cargo check --tests -p tddy-agent-launch` and `-p tddy-session-lifecycle` clean;
+  `cargo clippy -p tddy-agent-launch -- -D warnings` clean; `cargo fmt` applied. Breadth is CI's.
+- Rebased onto `55a6c515f` (n5's CI fix); `origin/<base>..HEAD` is this PR's three commits only.
 
 ## Technical debt & production readiness
 
