@@ -88,9 +88,9 @@ The streak's real dependency edges (behaviour needs marked `⇒`):
 - [x] Record initial discovery (`2026-12-10-supervised-host-exec-roots-sh-initial-discovery.md`)
 - [x] Create/update PRD documentation
 - [x] Create changeset (this document)
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
-- [ ] USER REVIEW — acceptance tests (planner self-approved, operator away)
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
+- [x] USER REVIEW — acceptance tests (planner self-approved, operator away)
 - [ ] TDD Green — implement with quality code
 - [ ] Run the touched packages' tests (`./test -p tddy-e2e` single `--test install_supervisor`) — verify 100% pass
 - [ ] Validate changes (/validate-changes)

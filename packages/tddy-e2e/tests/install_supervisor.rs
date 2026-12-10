@@ -1234,3 +1234,52 @@ fn a_fresh_install_renders_exec_roots_naming_the_bin_dir_and_the_resolved_git() 
     expected.sort_by(|a, b| a.path.cmp(&b.path));
     pretty_assertions::assert_eq!(rendered, expected);
 }
+
+#[test]
+fn a_fresh_install_renders_exec_roots_naming_the_resolved_sh() {
+    // Given
+    let tree = an_install_tree();
+    let sh = the_resolved_tool("sh");
+
+    // When a fresh host is installed
+    tree.install();
+
+    // Then the supervisor may also run the one /bin/sh file the relayed shell names — never
+    // the directory it lives in
+    let policy = supervisor_config_the_supervisor_loads(&tree.installed_config("supervisor.yaml"))
+        .spawn_policy;
+    assert!(
+        policy.exec_roots.iter().any(|root| root.path == sh),
+        "exec_roots should name the resolved /bin/sh file {sh:?}: {:?}",
+        policy.exec_roots
+    );
+}
+
+#[test]
+fn a_reinstall_adds_the_resolved_sh_to_an_existing_supervisor_yaml_once() {
+    // Given a host installed before /bin/sh was rendered, then reinstalled twice
+    let tree = an_install_tree();
+    let sh = the_resolved_tool("sh");
+    tree.install();
+    let before = tree.installed_config("supervisor.yaml");
+    assert!(
+        !before.contains(&sh.display().to_string()),
+        "precondition: the seeded policy names no /bin/sh"
+    );
+    tree.install();
+    tree.install();
+
+    // Then exactly one entry names it
+    let policy = supervisor_config_the_supervisor_loads(&tree.installed_config("supervisor.yaml"))
+        .spawn_policy;
+    assert_eq!(
+        policy
+            .exec_roots
+            .iter()
+            .filter(|root| root.path == sh)
+            .count(),
+        1,
+        "a reinstall should add the resolved /bin/sh once: {:?}",
+        policy.exec_roots
+    );
+}
