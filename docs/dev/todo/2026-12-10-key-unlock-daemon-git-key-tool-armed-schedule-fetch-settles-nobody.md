@@ -20,7 +20,7 @@ too — the gap is only the tool-armed path.
 
 The gate reaches the tool path through `DaemonStackTools`, whose struct lives in
 `packages/tddy-daemon-rpc/src/exec_tool/work_queue_tools.rs` — a recorded oversized file
-(`oversized-file-work-queue-tools.md`, 527 lines, budget 500) this changeset's plan binds to add
+(`oversized-file-work-queue-tools.md`, 523 lines, budget 500) this changeset's plan binds to add
 nothing to. The two fields the gate needs (`git_key_gate`, the configured `git.ssh_command`)
 would grow it past the recorded measure.
 

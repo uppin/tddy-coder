@@ -7,6 +7,7 @@ mod coordinate_handlers;
 mod coordinate_route;
 mod entries;
 mod fan_out;
+mod git_key_settling;
 mod lifecycle_listing;
 mod orchestrator_defaults;
 mod pending_waits;
