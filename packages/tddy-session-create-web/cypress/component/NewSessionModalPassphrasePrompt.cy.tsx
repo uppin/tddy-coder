@@ -63,8 +63,8 @@ describe("NewSessionModal — the start passphrase prompt", () => {
     modal.chooseKind("coding");
     modal.write("Fix the flaky test");
 
-    // Then nothing is listening before the start
-    cy.get("[data-testid='recorded-passphrase-prompt']").should("not.exist");
+    // Then the prompt is mounted but not listening before the start
+    cy.get("[data-testid='recorded-passphrase-prompt']").should("have.attr", "data-active", "false");
 
     // When the start is sent and stays in flight
     modal.start();

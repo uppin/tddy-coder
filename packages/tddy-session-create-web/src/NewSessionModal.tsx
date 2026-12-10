@@ -33,6 +33,7 @@ import { NewSessionModalKindPicker, type NewSessionKindRefusal } from "./NewSess
 import { NewSessionModalShellFields } from "./NewSessionModalShellFields";
 import { useNewSessionModalCatalog } from "./useNewSessionModalCatalog";
 import { useNewSessionModalStart } from "./useNewSessionModalStart";
+import { StartPassphrasePrompt } from "./StartPassphrasePrompt";
 import { useSessionAttachments } from "./hooks/useSessionAttachments";
 
 export interface NewSessionModalProps {
@@ -480,6 +481,10 @@ function NewSessionModalBody({
               />
             </>
           )}
+          {/* A start that must clone can block on the host's ssh key passphrase: the same
+              prompt slot the create-session form mounts, for the host the start runs on. */}
+          <StartPassphrasePrompt instanceId={resolvedDaemon} active={starting} sessionToken={sessionToken} />
+
           <div className="flex justify-end">
             <Button
               type="button"
