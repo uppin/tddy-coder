@@ -800,4 +800,42 @@ mod tests {
 
         assert_eq!(fingerprint, ED25519_FINGERPRINT);
     }
+
+    #[test]
+    fn finds_the_openssh_agent_socket_in_the_runtime_dir() {
+        // Given an agent publishing OpenSSH's own socket name, and no other candidate
+        use tddy_fs::Fs as _;
+        let fs = tddy_fs::MemFs::new();
+        fs.create_dir_all(std::path::Path::new("/run/user/4242")).unwrap();
+        fs.create_socket(std::path::Path::new("/run/user/4242/openssh_agent")).unwrap();
+
+        // When the socket is looked for
+        let found = runtime_dir_agent_socket_on(&fs, 4242);
+
+        // Then it is the one returned
+        assert_eq!(
+            found,
+            Some(PathBuf::from("/run/user/4242/openssh_agent")),
+            "the openssh_agent candidate should be found"
+        );
+    }
+
+    #[test]
+    fn finds_the_gcr_ssh_socket_in_the_runtime_dir() {
+        // Given an agent publishing GNOME gcr's socket name, and no other candidate
+        use tddy_fs::Fs as _;
+        let fs = tddy_fs::MemFs::new();
+        fs.create_dir_all(std::path::Path::new("/run/user/4242/gcr")).unwrap();
+        fs.create_socket(std::path::Path::new("/run/user/4242/gcr/ssh")).unwrap();
+
+        // When the socket is looked for
+        let found = runtime_dir_agent_socket_on(&fs, 4242);
+
+        // Then it is the one returned
+        assert_eq!(
+            found,
+            Some(PathBuf::from("/run/user/4242/gcr/ssh")),
+            "the gcr/ssh candidate should be found"
+        );
+    }
 }
