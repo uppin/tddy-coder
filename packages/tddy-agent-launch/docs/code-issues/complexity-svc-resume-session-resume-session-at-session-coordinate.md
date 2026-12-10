@@ -8,7 +8,7 @@
 **CRAP:** **CRAP 462** · complexity 21 · rank 9/50 in this crate · **never executed by any test**
 **Thresholds breached:** length 241 > 60; nesting 6 > 4 (`/analyze-clean-code`)
 **Restructure:** `extract_method` — `/code-restructuring` territory
-**Status:** Open — partially fixed 2026-11-06 by #823 (197 → 172); regressed 2026-12-08 by #1181 (189 → 219) — unclaimed
+**Status:** Open — partially fixed 2026-11-06 by #823 (197 → 172); regressed 2026-12-08 by #1181 (189 → 219); regressed 2026-12-10 by #1195 (220 → 248) — unclaimed
 **Verified:** ⚠ **not hand-verified** — metrics are machine-measured and re-derivable; the finding itself has not been read by a person
 **Moved:** 2026-10-09 by `#carve` 21/21 (#536), engine move into `tddy-agent-launch`, from `packages/tddy-session-lifecycle/src/connection_service/session_coordinate_handlers/svc_resume_session.rs:30`
 **Moved:** 2026-12-08 by #1181 (`#live-truth` 2/5) — the body now lives in `resume_session_reporting_to` (`svc_resume_session.rs:52`); `resume_session_at_session_coordinate` is the thin unary wrapper that passes the discarding sink, and the streamed resume and ensure paths call the body directly
@@ -32,6 +32,7 @@
 | 2026-11-24 | 196 → 197 | — | — | +1 early exit | **worse by 1** in #1032 (session close): `self.session_closes.refuse_while_closing(&req.session_id)?;`, a resume refused while a close holds the session. Fn line to closing brace on `origin/master` (`df43ffc6c`) and HEAD; no coverage run. Still open, unclaimed |
 | 2026-11-11 | 175 | — | — | — | declared-session-types: +3 against HEAD~1 (172 → 175, fn line to closing brace) — resume dispatches on `recorded_session_launch` instead of the session type's spelling. Not re-derived beyond length. **Regressed, kept open** |
 | 2026-12-08 | 189 → 219 | — | — | — | **worse by 30** in #1181 (`#live-truth` 2/5), and **split in two**: `resume_session_at_session_coordinate` is now a thin unary wrapper; the body is `resume_session_reporting_to(req, progress, mode)` (219 lines, fn line to closing brace on this branch), which the streamed resume shares with the unary and ensure paths. The growth is the re-attach-only guard (the mode's refusal of anything that would relaunch) and the reporting parameters reaching `resume_cli_harness`. The streamed-resume acceptance tests enter it for the first time (host tmux, gone tmux, re-attach-only, target); CRAP not re-run. Still open, unclaimed |
+| 2026-12-10 | 220 → 248 | — | 12 | 22 | **worse by 28** in #1195 (`#key-unlock` 6/7): the target connection key is settled at the top of the `AgentCli` branch, before either resume dispatch — the wait's `MidSession`/`AtStart` choice on the resume mode, the prompting built inline (`AskOperator` with the resume's caller, `FailFast` with no askpass endpoint), and the settle call. Fn line to closing brace on `origin/feature/key-unlock/daemon-git-key` (`55a6c515f`) and HEAD; no coverage run. The settle is the prompting builder's seam, the same shape `start_key_prompting` gives the start path. Still open, unclaimed |
 
 ## What the tool found
 

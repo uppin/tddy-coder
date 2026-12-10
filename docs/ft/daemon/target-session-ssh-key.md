@@ -1,7 +1,8 @@
 # A target session's git key works without the operator's computer
 
-**Status:** Shipped — the `#target-key` stack (PRs #1102, #1103, #1104) and the loader's lifetime
-(`#key-unlock` 1/7, PR #1187). Feature docs for the whole feature live here.
+**Status:** Shipped — the `#target-key` stack (PRs #1102, #1103, #1104), the loader's lifetime
+(`#key-unlock` 1/7, PR #1187) and the connection key (`#key-unlock` 6/7, PR #1195). Feature docs
+for the whole feature live here.
 
 ## Summary
 
@@ -74,6 +75,32 @@ ends and the next session asks again.
 
 An unreachable target is `UNAVAILABLE` with the transport's own reason — never a key problem.
 
+## The connection key
+
+The target's git key is not the only ssh the daemon host performs: it also **dials the target
+itself** — `ssh -o BatchMode=yes <alias>` for the agent launch, its probes, its tabs and every
+command the session runs there. Before a start, a resume or a reconnect opens a plain-ssh target,
+the daemon settles the **connection key**: the key ssh would use for the target's alias
+(`ssh -G <the shell's connection options> <alias>`), checked **on the daemon host**, as the
+session's OS user. The same loader that settles a clone's key and the target's git key does the
+checking: a key with no passphrase, or one the OS user's agent already holds, is the answer; a
+locked key missing from the agent is asked for and loaded.
+
+- The session's owner is asked, the prompt about this session's connection (`TargetConnection`):
+  a form start or resume waits 120 s, a reconnect to a session that still runs 10 minutes.
+- The answer loads the key into the OS user's agent with the configured lifetime; the passphrase
+  travels on the load's stdin only, and reaches no ssh process.
+- The daemon then dials, still in batch mode.
+- A start an agent tool made — nobody at a form — fails fast without a prompt, naming the key,
+  the alias and `ssh-add <key>` on the daemon host as the fix.
+- A Coder workspace authenticates through `coder`, not with a key of the daemon host: a Coder
+  target is never checked. A session with no target runs on the daemon host itself and has no
+  connection key.
+- Forwarding the operator's agent does not skip the check: forwarding moves keys **into** the
+  target, and the daemon host still needs the connection key to dial out.
+- The key is settled before the first thing that dialls runs — a start settles it before the
+  target is probed for its agent, a resume before anything is re-wired.
+
 ## Forwarding is opt-in
 
 `StartSessionRequest.forward_ssh_agent` (and the matching `StartSession` tool argument) is off by
@@ -138,6 +165,17 @@ The loader (`#key-unlock` 1/7, PR #1187):
 - [x] The settle is check-ask-load-recheck over the loader in `tddy-ssh-key`, shared with the
       daemon-host clone; an unanswered prompt is `Unanswered`, three wrong passphrases
       `WrongPassphrases`, both naming the key and the fix
+
+The connection key (`#key-unlock` 6/7, PR #1195):
+
+- [x] A form start to a plain-ssh target whose connection key is locked asks the owner once
+      (`TargetConnection`, 120 s) and loads the key with the configured lifetime before anything
+      dials the target
+- [x] A reconnect to a session that still runs asks with the 10-minute wait
+- [x] An agent-tool start fails fast, naming the key, the alias and `ssh-add <key>`; no prompt
+- [x] A connection key already in the agent, or one with no passphrase, raises no prompt
+- [x] A Coder target is never checked
+- [x] `ssh` to the target keeps `BatchMode=yes`; the passphrase reaches no ssh process
 
 ## References
 
