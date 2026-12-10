@@ -541,8 +541,14 @@ fn keeps_an_existing_supervisor_config_rather_than_overwriting_the_policy_in_it(
     // When
     tree.install();
 
-    // Then — supervisor.yaml is the entire privilege surface of the host
-    assert_eq!(tree.installed_config("supervisor.yaml"), operator_policy);
+    // Then — supervisor.yaml is the entire privilege surface of the host: the operator's
+    // policy stands, with only the one /bin/sh entry install adds for the relayed shell
+    let expected = operator_policy.replacen(
+        "  exec_roots:\n",
+        &format!("  exec_roots:\n    - {}\n", the_resolved_tool("sh").display()),
+        1,
+    );
+    assert_eq!(tree.installed_config("supervisor.yaml"), expected);
 }
 
 #[test]
@@ -1222,6 +1228,7 @@ fn a_fresh_install_renders_exec_roots_naming_the_bin_dir_and_the_resolved_git() 
         tddy_supervisor::ExecRoot::at(git.clone()),
         tddy_supervisor::ExecRoot::at(ssh_add),
         tddy_supervisor::ExecRoot::at(ssh_keygen),
+        tddy_supervisor::ExecRoot::at(the_resolved_tool("sh")),
     ];
     let any_in_nix_store = expected
         .iter()
@@ -1261,9 +1268,16 @@ fn a_reinstall_adds_the_resolved_sh_to_an_existing_supervisor_yaml_once() {
     let tree = an_install_tree();
     let sh = the_resolved_tool("sh");
     tree.install();
-    let before = tree.installed_config("supervisor.yaml");
+    // Seed the pre-fix state: the same policy without the /bin/sh entry.
+    let seeded = tree
+        .installed_config("supervisor.yaml")
+        .lines()
+        .filter(|line| !line.contains(&sh.display().to_string()))
+        .collect::<Vec<_>>()
+        .join("\n");
+    tree.overwrite_installed_config("supervisor.yaml", &format!("{seeded}\n"));
     assert!(
-        !before.contains(&sh.display().to_string()),
+        !tree.installed_config("supervisor.yaml").contains(&sh.display().to_string()),
         "precondition: the seeded policy names no /bin/sh"
     );
     tree.install();
