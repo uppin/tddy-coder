@@ -44,7 +44,9 @@ use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
 use crate::supervisor_client::{connect_supervisor, SpawnBackendChoice};
 
 #[cfg(unix)]
-use tddy_daemon_kernel::privilege_drop::{resolve_target_account, PrivilegeChange};
+use tddy_daemon_kernel::privilege_drop::{
+    plan_privilege_change, resolve_target_account, PrivilegeChange,
+};
 
 /// The shell of the daemon host, and the program the supervisor is asked to run.
 const SH: &str = "/bin/sh";
@@ -395,6 +397,36 @@ impl ExecObserver for NoLines {
     fn stderr_line(&self, _line: &str) {}
 }
 
+impl OsUserShell {
+    /// Whether commands run locally rather than through the backend: always without a
+    /// supervisor, and under one too when `os_user` is this process's own user — no
+    /// privilege is needed to become oneself, so brokering it only adds a failure mode
+    /// (the supervisor socket's permissions) to a command this process may simply run.
+    /// The verdict is `plan_privilege_change`'s, the same one the session spawner uses.
+    #[cfg(unix)]
+    fn runs_locally(&self) -> Result<bool, RemoteShellError> {
+        match &self.backend {
+            SpawnBackendChoice::ForkedWorker => Ok(true),
+            SpawnBackendChoice::Supervisor { .. } => {
+                let refused = |what: String| {
+                    RemoteShellError::Spawn(format!(
+                        "{} cannot run commands as {}: {what}",
+                        self.of(),
+                        self.os_user
+                    ))
+                };
+                let target =
+                    resolve_target_account(&self.os_user).map_err(|e| refused(e.to_string()))?;
+                match plan_privilege_change(target) {
+                    Ok(PrivilegeChange::None) => Ok(true),
+                    Ok(PrivilegeChange::Drop(_)) => Ok(false),
+                    Err(error) => Err(refused(error.to_string())),
+                }
+            }
+        }
+    }
+}
+
 #[async_trait]
 impl RemoteShell for OsUserShell {
     /// `os-user:<name>`.
@@ -403,6 +435,10 @@ impl RemoteShell for OsUserShell {
     }
 
     async fn exec(&self, request: ExecRequest) -> Result<ExecOutput, RemoteShellError> {
+        #[cfg(unix)]
+        if self.runs_locally()? {
+            return self.exec_forked(request).await;
+        }
         match &self.backend {
             SpawnBackendChoice::ForkedWorker => self.exec_forked(request).await,
             SpawnBackendChoice::Supervisor { socket_path } => {
@@ -412,6 +448,10 @@ impl RemoteShell for OsUserShell {
     }
 
     async fn exec_streamed(&self, command: &str) -> Result<StreamedExec, RemoteShellError> {
+        #[cfg(unix)]
+        if self.runs_locally()? {
+            return self.streamed_forked(command).await;
+        }
         match &self.backend {
             SpawnBackendChoice::ForkedWorker => self.streamed_forked(command).await,
             SpawnBackendChoice::Supervisor { socket_path } => {
