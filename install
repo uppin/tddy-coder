@@ -1643,9 +1643,15 @@ else
     echo "install:   removed the obsolete \`supervisor:\` block from ${CONFIG_FILE}; tddy-supervisor now tells the daemon its socket"
   fi
   # A daemon.yaml written before a default agent list existed serves no agent at all. Add the
-  # default once, when the key is absent; an operator's own list is never touched.
-  if ! grep -Eq '^allowed_agents:' "$CONFIG_FILE"; then
-    cat >> "$CONFIG_FILE" <<'EOF'
+  # default once, when the key is absent from a config this install recognises as a daemon
+  # config (it carries allowed_tools); an operator's own list is never touched.
+  if ! grep -Eq '^allowed_agents:' "$CONFIG_FILE" && grep -Eq '^allowed_tools:' "$CONFIG_FILE"; then
+    agents_tmp="$(mktemp "${CONFIG_FILE}.agents.XXXXXX")" || {
+      echo "install: cannot create a temporary file next to ${CONFIG_FILE}" >&2
+      exit 1
+    }
+    cat "$CONFIG_FILE" > "$agents_tmp"
+    cat >> "$agents_tmp" <<'AGENTS_EOF'
 
 # The agents this daemon serves (added by install: no list was configured).
 allowed_agents:
@@ -1659,7 +1665,8 @@ allowed_agents:
     label: "Codex"
   - id: opencode
     label: "OpenCode ACP"
-EOF
+AGENTS_EOF
+    mv -f "$agents_tmp" "$CONFIG_FILE"
     echo "install:   added the default allowed_agents to ${CONFIG_FILE}; no agent list was configured"
   fi
 fi
