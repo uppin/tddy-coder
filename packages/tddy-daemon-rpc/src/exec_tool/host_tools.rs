@@ -10,7 +10,7 @@ use std::time::Duration;
 use async_trait::async_trait;
 use serde_json::{json, Value};
 use tddy_host_roster::HostRoster;
-use tddy_host_roster::{Reachability, RosterEntry, RosterHostView, RosterOrigin};
+use tddy_host_roster::{DiskReading, Reachability, RosterEntry, RosterHostView, RosterOrigin};
 use tddy_host_service::host_lifecycle::{
     HostLifecycle, HostLifecycleCapabilities, HostLifecycleResolver, HostLifecycleState, HostPower,
     StartedTask,
@@ -192,13 +192,21 @@ fn host_json(view: &RosterHostView) -> Value {
             "kind": task.kind,
         });
     }
-    if let Some(disk) = &view.disk {
-        host["disk"] = json!({
-            "free_bytes": disk.free_bytes,
-            "total_bytes": disk.total_bytes,
-            "low": disk.low,
-            "observed_unix_ms": disk.observed_unix_ms,
-        });
+    // A measured disk carries its numbers; a daemon too old to measure carries the request to
+    // update it; nothing measured says nothing.
+    match view.disk {
+        DiskReading::Measured(disk) => {
+            host["disk"] = json!({
+                "free_bytes": disk.free_bytes,
+                "total_bytes": disk.total_bytes,
+                "low": disk.low,
+                "observed_unix_ms": disk.observed_unix_ms,
+            });
+        }
+        DiskReading::NeedsNewerDaemon => {
+            host["disk_needs_newer_daemon"] = json!(true);
+        }
+        DiskReading::NotMeasured => {}
     }
     host
 }

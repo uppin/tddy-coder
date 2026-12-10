@@ -24,6 +24,7 @@ const devbox: RosterHostRowView = {
   operations: ALL_OPS,
   runningTask: null,
   disk: { freeBytes: 412 * GIB, totalBytes: 1024 * GIB, low: false, observedUnixMs: NOW - 60_000 },
+  diskNeedsNewerDaemon: false,
 };
 
 const buildBox: RosterHostRowView = {

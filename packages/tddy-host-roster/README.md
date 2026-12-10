@@ -10,6 +10,8 @@ A session's **hosts roster**: the hosts it works with, and what each is doing.
 - **Live view** — per entry: reachability, the lifecycle state and scheduled shutdown
   (`tddy-host-service::host_lifecycle`), the running start/stop task (`tddy-task`, by `host` label) and
   free disk (local `df`, `GetHostDisk` of another daemon, or `df -Pk ~` over the host's remote shell).
+  A daemon that answers it does not know the disk method — its build predates the probe — stays
+  reachable, with the explicit older-daemon disk state.
 - **Poller** — 30 s per watched host, 5 s while a lifecycle task runs, immediately after a change.
 
 `RosterPort` implements `tddy_host_service::host_roster_port::HostRosterPort`, which `HostService`

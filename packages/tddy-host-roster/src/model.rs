@@ -80,6 +80,19 @@ pub struct HostDisk {
     pub observed_unix_ms: u64,
 }
 
+/// A host's disk as the roster shows it.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum DiskReading {
+    /// Measured through the host's probe.
+    Measured(HostDisk),
+    /// The daemon behind the host predates the disk probe: it answers — the host stays
+    /// reachable — but it cannot report disk until that daemon is updated.
+    NeedsNewerDaemon,
+    /// Never measured, or the host's state does not allow measuring it.
+    #[default]
+    NotMeasured,
+}
+
 /// Whether a host answers.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Reachability {
@@ -105,7 +118,7 @@ pub struct RosterHostView {
     pub reachability: Reachability,
     pub lifecycle: Option<HostLifecycleState>,
     pub running_task: Option<RunningTaskRef>,
-    pub disk: Option<HostDisk>,
+    pub disk: DiskReading,
 }
 
 /// A change of a session's roster: the views before and after, and the host a manual add put on it.

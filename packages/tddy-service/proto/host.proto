@@ -740,6 +740,10 @@ message RosterHost {
   HostLifecycleState lifecycle = 9;
   RunningTaskRef running_task = 10;
   HostDisk disk = 11;
+  // True when this daemon-kind host answers but its build predates the roster's disk probe: the
+  // host is reachable, and its disk cannot be read until that daemon is updated. A compatibility
+  // state the row states explicitly — never an unreachable one.
+  bool disk_needs_newer_daemon = 12;
 }
 
 message ListHostRosterRequest {

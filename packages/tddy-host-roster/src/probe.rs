@@ -7,15 +7,16 @@ use tddy_host_service::host_roster_port::RosterCaller;
 use tddy_task::{TaskFilter, TaskState};
 
 use crate::model::{
-    HostDisk, Reachability, RosterEntry, RosterError, RosterHostView, RunningTaskRef,
+    DiskReading, Reachability, RosterEntry, RosterError, RosterHostView, RunningTaskRef,
 };
+use crate::ports::DiskProbeFailure;
 use crate::roster::{HostRoster, ResolvedSession};
 use crate::{ACTIVE_TASK_POLL_INTERVAL, DISK_PROBE_INTERVAL, POLL_INTERVAL};
 
 #[derive(Debug, Clone, Default)]
 pub(crate) struct HostCache {
     lifecycle: Option<HostLifecycleState>,
-    disk: Option<HostDisk>,
+    disk: DiskReading,
     state_probed_ms: Option<u64>,
     disk_probed_ms: Option<u64>,
 }
@@ -68,7 +69,7 @@ impl HostRoster {
         &self,
         host_id: &str,
         lifecycle: &Option<HostLifecycleState>,
-        disk: Option<HostDisk>,
+        disk: DiskReading,
         state_probed_ms: Option<u64>,
         disk_probed_ms: Option<u64>,
     ) {
@@ -113,10 +114,10 @@ impl HostRoster {
         caller: &RosterCaller,
         entry: &RosterEntry,
         lifecycle: &Option<HostLifecycleState>,
-        current: (Option<HostDisk>, Option<u64>, Reachability),
+        current: (DiskReading, Option<u64>, Reachability),
         now: u64,
         force: bool,
-    ) -> (Option<HostDisk>, Option<u64>, Reachability) {
+    ) -> (DiskReading, Option<u64>, Reachability) {
         let (disk, disk_probed_ms, reachability) = current;
         let allowed = matches!(
             lifecycle.as_ref().map(|state| &state.power),
@@ -136,10 +137,18 @@ impl HostRoster {
             .free_disk(&caller.subject, &entry.host_id, entry.kind)
             .await
         {
-            Ok(measured) => (Some(measured), Some(now), reachability),
+            Ok(measured) => (DiskReading::Measured(measured), Some(now), reachability),
             // A failed measurement keeps the last disk but marks the host unreachable; the
             // attempt still records its timestamp so a failing host does not spin the probe.
-            Err(why) => (disk, Some(now), Reachability::Unreachable(why)),
+            Err(DiskProbeFailure::Unreachable(why)) => {
+                (disk, Some(now), Reachability::Unreachable(why))
+            }
+            // A daemon that answers it does not know the disk method is there — its build just
+            // predates the probe. The host stays as reachable as its state probe found it, and
+            // its disk reads as needing a newer daemon, never as an unreachable host.
+            Err(DiskProbeFailure::OlderDaemon) => {
+                (DiskReading::NeedsNewerDaemon, Some(now), reachability)
+            }
         }
     }
 

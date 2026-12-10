@@ -192,6 +192,15 @@ export function HostsRosterRow(props: HostsRosterRowProps): React.ReactElement {
             {diskStale ? ` · ${ago(disk.observedUnixMs, nowUnixMs)}` : ""}
           </span>
         )}
+        {disk === null && host.diskNeedsNewerDaemon && (
+          <span
+            data-testid={`${testId}-disk-older-daemon`}
+            title="This daemon's build predates the roster's disk probe — update the daemon to see its free disk."
+            className="text-muted-foreground"
+          >
+            older daemon — update it to see disk
+          </span>
+        )}
         <button
           type="button"
           data-testid={`${testId}-remove`}

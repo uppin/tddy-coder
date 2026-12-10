@@ -9,7 +9,9 @@ use tddy_host_roster::activity::{
     diff_roster_views, host_event_text, HostEvent, HostRef, UnreachableDebounce,
     DEFAULT_UNREACHABLE_DEBOUNCE_MS,
 };
-use tddy_host_roster::{Reachability, RosterEntry, RosterHostKind, RosterHostView, RosterOrigin};
+use tddy_host_roster::{
+    DiskReading, Reachability, RosterEntry, RosterHostKind, RosterHostView, RosterOrigin,
+};
 use tddy_host_service::host_lifecycle::{HostLifecycleCapabilities, HostLifecycleState, HostPower};
 
 const DEVBOX: &str = "laptop/coder/coder-3f1c9a52@coder.example.com/ada/devbox";
@@ -49,7 +51,7 @@ fn a_view(
             observed_unix_ms: T0,
         }),
         running_task: None,
-        disk: None,
+        disk: DiskReading::NotMeasured,
     }
 }
 
