@@ -99,9 +99,9 @@ Call sites hold an injected runner: `Supervisor{..}` → relayed spawn of the ex
 - [x] Record initial discovery (`2026-12-10-supervised-host-brokered-probes-initial-discovery.md`)
 - [x] Create/update PRD documentation
 - [x] Create changeset (this document)
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
-- [ ] USER REVIEW — acceptance tests (planner self-approved, operator away)
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
+- [x] USER REVIEW — acceptance tests (planner self-approved, operator away)
 - [ ] TDD Green — implement with quality code
 - [ ] Run the touched packages' tests (`./test -p <pkg>` per package) — verify 100% pass
 - [ ] Validate changes (/validate-changes)
