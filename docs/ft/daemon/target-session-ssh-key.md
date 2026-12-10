@@ -1,7 +1,8 @@
 # A target session's git key works without the operator's computer
 
 **Status:** Shipped — the `#target-key` stack (PRs #1102, #1103, #1104), the loader's lifetime
-(`#key-unlock` 1/7, PR #1187) and the connection key (`#key-unlock` 6/7, PR #1195). Feature docs
+(`#key-unlock` 1/7, PR #1187), the connection key (`#key-unlock` 6/7, PR #1195) and the mid-session
+unlock with the agent-tool asks (`#key-unlock` 7/7, PR #1196). Feature docs
 for the whole feature live here.
 
 ## Summary
@@ -11,13 +12,18 @@ through a remote shell — usually runs its agent in tmux there, and the tmux se
 connection to it. The session's git over SSH must therefore work without the operator's computer
 staying awake.
 
-At every start and every resume, the daemon asks the target whether the key its git will use is
-usable on its own:
+The daemon asks whether the key the session's git will use is usable on its own, and asks the
+session's owner for a locked one when somebody can answer:
 
-- the key has no passphrase, or
-- it is already loaded in an ssh-agent that lives **on the target**.
+- **at every start and every resume**, before anything is cut or re-wired;
+- **mid-session**, when the target agent's git loses the key — its lifetime ends, the target
+  restarts its agent, someone runs `ssh-add -D` — and the agent's next git command asks through the
+  wrapper;
+- **for a start or resume an agent tool made**, where nobody sits at a form: the owner of the
+  orchestrating session is asked through the inbox instead.
 
-A key that is not is refused before anything of the start exists, naming the target, the key and
+A key that is not usable, and nobody who can be asked, is refused before anything of the start
+exists, naming the target, the key and
 the fix. Forwarding the operator's own ssh agent into the target is an explicit per-session opt-in,
 off by default.
 
@@ -62,11 +68,14 @@ and the fixes:
 - start the session with "Forward my SSH agent".
 
 A key that has a passphrase and is not loaded into an existing target agent is asked for when
-somebody can answer: a start or resume from the form raises the passphrase prompt, and the answer
+somebody can answer: a start or resume raises the passphrase prompt, and the answer
 loads the key into the target's agent with `ssh-add -t <lifetime>` — the passphrase travelling only
 on that load's stdin, never in any process tree. Up to three tries; after a rejection the next
-prompt says the previous passphrase did not unlock the key. A start an agent tool made — nobody at a
-form — fails fast, naming the key and `ssh-add <key>` on the target as the fix. **There is no silent
+prompt says the previous passphrase did not unlock the key. A start or resume an agent tool made —
+nobody at a form — asks the **owner of the orchestrating session** through the inbox instead, with
+the mid-session wait: the prompt outlives the tool call, and the start fails readably when it is
+cancelled or expires. A daemon with no askpass endpoint, or a caller with no GitHub user, still
+fails fast, naming the key and `ssh-add <key>` on the target as the fix. **There is no silent
 fallback to forwarding.**
 
 The lifetime is the daemon's `ssh_keys.agent_lifetime_seconds` (eight hours unset): every load,
@@ -74,6 +83,30 @@ target or daemon host, runs `ssh-add -t`, so a loaded key stops being offered wh
 ends and the next session asks again.
 
 An unreachable target is `UNAVAILABLE` with the transport's own reason — never a key problem.
+
+## The target agent's git, mid-session
+
+The key is checked at start and resume, but it can leave the target's agent later: the lifetime
+ends, the target restarts the agent, someone runs `ssh-add -D`. From then on the target agent's git
+asks, instead of failing:
+
+- The target agent's environment routes git's ssh through the wrapper: `GIT_SSH_COMMAND=tddy-tools
+  git-ssh` (`tddy-tools` is already on the target). No askpass helper and no token reach the target.
+- The wrapper runs `ssh -o BatchMode=yes` — it never holds a passphrase, and nothing secret crosses
+  the ask in either direction.
+- With no toolcall socket — the agent runs on a target — the wrapper asks the **session's daemon**
+  over the same own-session path `tddy-tools notify` and `rename-session` use: the activity
+  service's `SettleOwnSshKey`, carrying the session id, the OS user and the session's `hook_token`,
+  so an agent can settle a key for its own session and no other.
+- The daemon settles the key **on the target**, exactly as #1104 does at start: the session's
+  recorded owner is asked with the context `{session, AgentGit}` and a 10-minute wait, and the
+  answer runs `ssh-add -t <lifetime>` on the target. A forwarded-agent session skips the whole
+  check — ssh runs on the forwarded agent, and nothing is asked or loaded.
+- The outcomes reach the agent as the wrapper's exit: `READY` runs ssh, `REFUSED` carries the
+  reason (the key, the host and the fix, never a secret), `EXPIRED` and `CANCELLED` name the
+  unanswered or cancelled prompt — and ssh does not run.
+- The wrapper prints one line once, half a second in, that it is waiting for the session's owner —
+  however long the answer then takes.
 
 ## The connection key
 
@@ -91,7 +124,9 @@ locked key missing from the agent is asked for and loaded.
 - The answer loads the key into the OS user's agent with the configured lifetime; the passphrase
   travels on the load's stdin only, and reaches no ssh process.
 - The daemon then dials, still in batch mode.
-- A start an agent tool made — nobody at a form — fails fast without a prompt, naming the key,
+- A start an agent tool made — nobody at a form — asks the orchestrating session's owner through
+  the inbox with the mid-session wait, like the target git key does; a daemon with no askpass
+  endpoint or a caller with no GitHub user fails fast without a prompt, naming the key,
   the alias and `ssh-add <key>` on the daemon host as the fix.
 - A Coder workspace authenticates through `coder`, not with a key of the daemon host: a Coder
   target is never checked. A session with no target runs on the daemon host itself and has no
@@ -156,7 +191,8 @@ Node 3 (shipped, PR #1104):
       the key into that agent
 - [x] A wrong passphrase is asked for again, up to three tries
 - [x] A resume from the sessions pane asks the same way
-- [x] An agent-tool start is never asked, and fails with the node 1 refusal
+- [x] An agent-tool start is never asked, and fails with the node 1 refusal (superseded by
+      `#key-unlock` 7/7: an agent-tool start asks the orchestrating session's owner)
 
 The loader (`#key-unlock` 1/7, PR #1187):
 
@@ -173,9 +209,31 @@ The connection key (`#key-unlock` 6/7, PR #1195):
       dials the target
 - [x] A reconnect to a session that still runs asks with the 10-minute wait
 - [x] An agent-tool start fails fast, naming the key, the alias and `ssh-add <key>`; no prompt
+      (superseded by `#key-unlock` 7/7: an agent-tool start asks the orchestrating session's owner)
 - [x] A connection key already in the agent, or one with no passphrase, raises no prompt
 - [x] A Coder target is never checked
 - [x] `ssh` to the target keeps `BatchMode=yes`; the passphrase reaches no ssh process
+
+The mid-session unlock and the agent-tool asks (`#key-unlock` 7/7, PR #1196):
+
+- [x] A target agent's environment routes git's ssh through the wrapper
+      (`GIT_SSH_COMMAND=tddy-tools git-ssh`); no askpass and no token are on the target
+- [x] A target agent's git with the key gone from the target's agent asks the owner
+      (`AgentGit`, 10 minutes), loads the key on the target with the configured lifetime, and the
+      git command completes
+- [x] A forwarded-agent session's wrapper never asks: ssh runs on the forwarded agent, and nothing
+      runs on the target
+- [x] A cancelled prompt fails the target agent's git at once, and nothing is loaded
+- [x] An agent on a target settles its own session's key through the host, authenticated by the
+      session's hook token exactly as `rename-session` is; a wrong token is refused and the host is
+      never asked
+- [x] A refusal reaches the agent with its reason, and ssh does not run
+- [x] An agent-tool start asks the owner of the orchestrating session through the inbox
+      (`MidSession`), and proceeds when it is answered
+- [~] An agent-tool resume does the same — **deferred**: the rule lives in
+      `opencode_cli_spawn/resume.rs`, whose split is recorded in
+      `packages/tddy-agent-launch/docs/code-issues/oversized-file-opencode-cli-spawn-resume.md`;
+      the edit lands after that split
 
 ## References
 
