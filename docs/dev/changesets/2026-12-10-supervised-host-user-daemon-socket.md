@@ -1,0 +1,4 @@
+# 2026-12-10 — Serve the per-user daemon socket handed over by the supervisor
+**Type:** Fix
+
+Socket adoption (`owner_socket::vet_on`) no longer refuses a handed-over per-user daemon socket when the daemon cannot stat its path — the unprivileged supervised daemon cannot traverse the socket's `0700` user directory. Where the path stats, every check (socket kind, owner, owner-only mode) is unchanged; where it is permission-denied, the owner is read from the descriptor itself (`fstat`'s creating uid) and the owner-only mode is the supervisor's guarantee, since it alone could hand the daemon the descriptor. A socket of another user is still refused. Tests: `a_handed_over_socket_is_adopted_when_its_path_cannot_be_statted` and `a_handed_over_socket_of_another_user_is_still_refused` in `packages/tddy-daemon-kernel/src/owner_socket.rs`.
