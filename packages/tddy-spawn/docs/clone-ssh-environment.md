@@ -50,7 +50,8 @@ numbers, so 10.3 is newer than 8.4; a banner that is not OpenSSH is `None`.
 `os_user_shell::OsUserShell` is the same machine as a `RemoteShell`: every command runs as the session's
 OS user through the configured spawn backend — the forked spawn worker, or the supervisor's relayed spawn
 (whose tool must sit under `exec_roots`; see the TODO notes in the module for the relay's stderr limit and
-the wiring seams). `with_agent_socket` puts `SSH_AUTH_SOCK` on every command, which is how the loader
+the wiring seams). A command whose OS user is this process's own user runs locally under either backend:
+no privilege is needed to become oneself, so it is never brokered. `with_agent_socket` puts `SSH_AUTH_SOCK` on every command, which is how the loader
 reaches the user's agent; the key loader uses it for every `KeySite::DaemonHost` check and load.
 
 ## Testing
