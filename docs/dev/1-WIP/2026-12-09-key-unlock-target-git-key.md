@@ -118,10 +118,11 @@ The contract commit publishes the following. Each body is `// TODO(target-git-ke
 
 ## Scope
 
-- [ ] Target agent env: `GIT_SSH_COMMAND` points at the wrapper. `tddy-tools` is already on the
-      target.
-- [ ] The wrapper's remote branch, and the daemon-side target handler.
-- [ ] Agent-tool start asks the owner (inbox, `MidSession`).
+- [x] Target agent env: `GIT_SSH_COMMAND` points at the wrapper. `tddy-tools` is already on the
+      target. (`the_target_agent_environment_routes_git_ssh_through_the_wrapper` — the wrapper env
+      was already composed into `remote_agent_command`; the test asserts it.)
+- [x] The wrapper's remote branch, and the daemon-side target handler.
+- [x] Agent-tool start asks the owner (inbox, `MidSession`).
 - [ ] Agent-tool resume asks the owner. ⛔ Gated on the split.
 - [ ] Rewrite `target-session-ssh-key.md`.
 
@@ -189,7 +190,7 @@ These are operator decisions (2026-12-09):
 - [x] Run acceptance tests (verify they fail)
 - [x] USER REVIEW — acceptance tests
 - [x] TDD Red — write failing unit/integration tests
-- [ ] TDD Green — implement with quality code
+- [x] TDD Green — implement with quality code
 - [ ] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete
 - [ ] Run the touched packages' tests (`./test -p {package}` per package) — verify 100% pass
@@ -219,3 +220,20 @@ These are operator decisions (2026-12-09):
 ### From /analyze-clean-code
 
 ## Validation results
+
+### /validate-changes (2026-12-10, green verified)
+
+- Stack gate: rebased onto `origin/feature/key-unlock/target-connection-key` `8903944dd`;
+  `origin/<base>..HEAD` is this PR's six commits only; no parent-owned file touched or deleted.
+- Scoped local gates (packages touched): `tddy-agent-launch`
+  (`--test target_agent_git_ssh_acceptance` 4/4, `--lib target_start_agent` 15/15),
+  `tddy-session-activity` (`--test own_session_ssh_key_acceptance` 3/3), `tddy-tools`
+  (`--test git_ssh_unit` 4/4), `tddy-tools-cli` (`--test git_ssh_over_daemon_cli` 2/2);
+  `cargo check --tests -p tddy-session-lifecycle` compiles (suite left to CI). `cargo fmt` clean;
+  `cargo clippy -D warnings` clean on all five touched packages.
+- All seven operator-approved red tests pass; the eighth (the gated resume test) stays deferred
+  with the split, as recorded above.
+- Stub sweep: no `TODO(target-git-key)` remains; the remaining TODOs in the touched packages are
+  other efforts'.
+- Boundaries: nothing from `## Dependencies` implemented here; no n5/n6 surface touched;
+  `opencode_cli_spawn/resume.rs` untouched.
