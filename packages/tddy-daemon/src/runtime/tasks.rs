@@ -65,6 +65,13 @@ pub struct RuntimeTasks {
     /// The resource-history sampler (`metrics_store:`), with its sample interval. Started here
     /// like every other background loop, so `abort_all` stops it with the rest.
     pub(super) metrics_sampler: Option<(tddy_metrics_store::MetricsSampler, Duration)>,
+    /// The freeze watchdog (`freeze_watchdog:`, `#hard-stop` 4/5): the session host and the
+    /// config it ticks under. Started here like every other background loop; aborted on its own
+    /// handle at shutdown, before the children it watches are reaped.
+    pub(super) freeze_watchdog: Option<(
+        Arc<tddy_session_lifecycle::connection_service::DaemonSessionHost>,
+        tddy_session_lifecycle::config::FreezeWatchdogConfig,
+    )>,
 }
 
 /// What `#keyring` 6/9's peer-join watch needs to run, assembled in [`build`] and started by
@@ -243,6 +250,7 @@ fn spawn_telegram(
 /// The tasks a host started, so it can stop them when its server is done.
 pub struct RuntimeTaskHandles {
     handles: Vec<tokio::task::JoinHandle<()>>,
+    freeze_watchdog: Option<tokio::task::JoinHandle<()>>,
 }
 
 impl RuntimeTaskHandles {
@@ -250,6 +258,16 @@ impl RuntimeTaskHandles {
     pub fn abort_all(&self) {
         for handle in &self.handles {
             handle.abort();
+        }
+        self.abort_freeze_watchdog();
+    }
+
+    /// Abort the freeze watchdog before the children it watches are reaped: a tick racing
+    /// `shut_down_children` would observe sessions mid-reap and capture agents the shutdown is
+    /// already terminating.
+    pub fn abort_freeze_watchdog(&self) {
+        if let Some(watchdog) = &self.freeze_watchdog {
+            watchdog.abort();
         }
     }
 }
@@ -285,6 +303,11 @@ impl RuntimeTasks {
             self.metrics_sampler
                 .map(|(sampler, interval)| tokio::spawn(sampler.run(interval))),
         );
+        let freeze_watchdog = self.freeze_watchdog.and_then(|(host, config)| {
+            tddy_session_lifecycle::connection_service::svc_freeze_watchdog::spawn_freeze_watchdog(
+                host, &config,
+            )
+        });
         handles.extend(spawn_telegram(
             self.telegram_identity_check,
             self.telegram_inbound,
@@ -295,7 +318,10 @@ impl RuntimeTasks {
             self.common_room
                 .map(|supervisor| tokio::spawn(supervisor.run())),
         );
-        RuntimeTaskHandles { handles }
+        RuntimeTaskHandles {
+            handles,
+            freeze_watchdog,
+        }
     }
 }
 

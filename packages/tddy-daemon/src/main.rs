@@ -236,6 +236,9 @@ fn main() -> anyhow::Result<()> {
         // The same reap after the server finishes: a graceful ctrl-c never delivered the SIGTERM
         // above, and a session — or a jail — started while the first pass ran would otherwise be
         // left behind. Before `abort_all`, because the reaper it aborts is not what stops these.
+        // The freeze watchdog stops before the reap: a tick racing it would capture agents the
+        // shutdown is already terminating.
+        tasks.abort_freeze_watchdog();
         children.shut_down().await;
 
         tasks.abort_all();

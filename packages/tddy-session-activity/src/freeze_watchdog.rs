@@ -38,6 +38,12 @@ pub struct FreezeVerdict {
     pub quiet_for: Duration,
 }
 
+/// CPU growth within one tick that still reads as quiet: the OS accounts whole wakeups, so a
+/// process blocked in `read` still accrues sub-millisecond noise between walks. A thinking agent
+/// accrues orders of magnitude more per tick, and the unit tests pin re-arming at half a second —
+/// this sits a hundred times above the noise and ten times below that signal.
+const CPU_QUIET_EPSILON_SECONDS: f64 = 0.05;
+
 /// Flags sessions quiet mid-turn for longer than its threshold.
 pub struct FreezeWatchdog {
     quiet: Duration,
@@ -45,7 +51,6 @@ pub struct FreezeWatchdog {
 }
 
 /// What the watchdog remembers of one session between observations.
-#[allow(dead_code)] // TODO(freeze-watchdog): read by `observe`.
 struct Watched {
     last: Observation,
     quiet_since: Instant,
@@ -66,16 +71,54 @@ impl FreezeWatchdog {
     /// for at least the threshold and was not already flagged in this quiet episode; `None`
     /// otherwise. The first observation of a session starts its quiet period.
     pub fn observe(&mut self, session_id: &str, observation: Observation) -> Option<FreezeVerdict> {
-        // TODO(freeze-watchdog): implement
-        let _ = (session_id, observation, self.quiet, &self.sessions);
-        todo!("FreezeWatchdog::observe")
+        let active = observation.phase == ActivityPhase::Active;
+        let watched = self
+            .sessions
+            .entry(session_id.to_string())
+            .or_insert_with(|| Watched {
+                last: observation.clone(),
+                quiet_since: observation.at,
+                flagged: false,
+            });
+        // Any change of phase, report or PTY offset, or CPU growth past the accounting noise,
+        // starts a new quiet period: only an unchanged mid-turn observation can age into a verdict.
+        if watched.last.phase != observation.phase
+            || watched.last.last_report_at != observation.last_report_at
+            || watched.last.pty_end_offset != observation.pty_end_offset
+            || (observation.tree_cpu_seconds - watched.last.tree_cpu_seconds).abs()
+                > CPU_QUIET_EPSILON_SECONDS
+        {
+            watched.quiet_since = observation.at;
+            watched.flagged = false;
+        }
+        watched.last = observation.clone();
+        if active
+            && !watched.flagged
+            && observation
+                .at
+                .saturating_duration_since(watched.quiet_since)
+                >= self.quiet
+        {
+            watched.flagged = true;
+            return Some(FreezeVerdict {
+                session_id: session_id.to_string(),
+                quiet_for: observation
+                    .at
+                    .saturating_duration_since(watched.quiet_since),
+            });
+        }
+        None
     }
 
     /// Forget `session_id`: it is no longer live.
     pub fn forget(&mut self, session_id: &str) {
-        // TODO(freeze-watchdog): implement
-        let _ = session_id;
-        todo!("FreezeWatchdog::forget")
+        self.sessions.remove(session_id);
+    }
+
+    /// Every session this watchdog currently watches.
+    #[must_use]
+    pub fn watched(&self) -> Vec<String> {
+        self.sessions.keys().cloned().collect()
     }
 }
 

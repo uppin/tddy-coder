@@ -46,8 +46,7 @@ impl FreezeWatchdogConfig {
     /// The quiet period.
     #[must_use]
     pub fn quiet(&self) -> Duration {
-        // TODO(freeze-watchdog): implement — quiet_minutes as a Duration.
-        todo!("FreezeWatchdogConfig::quiet")
+        Duration::from_secs(self.quiet_minutes * 60)
     }
 }
 

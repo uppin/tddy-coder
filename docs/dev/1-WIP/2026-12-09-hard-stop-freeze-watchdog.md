@@ -142,7 +142,7 @@ For the implementer, in order, on a green n2 (#1192).
 1. **`FreezeWatchdogConfig::quiet`**: `Duration::from_secs(quiet_minutes * 60)`.
 2. **`FreezeWatchdog::observe`**:
    - The first observation of a session is stored with `quiet_since = at`, and it is not flagged.
-   - Any later change of `phase`, `last_report_at` or `pty_end_offset`, or a `tree_cpu_seconds` increase, resets `quiet_since = at` and `flagged = false`.
+   - Any later change of `phase`, `last_report_at` or `pty_end_offset`, or a `tree_cpu_seconds` change past 0.05 s, resets `quiet_since = at` and `flagged = false`. The epsilon is load-bearing: the OS accounts whole wakeups, so a `cat`-blocked agent accrues ~1 ms of CPU noise between ticks and exact `f64` equality flakes the acceptance run; 0.05 s sits 100x above that noise and 10x below the 0.5 s growth the unit tests pin as activity.
    - When `phase == Active`, not `flagged`, and `at - quiet_since >= quiet`: set `flagged`, and answer the verdict with `quiet_for = at - quiet_since`.
    - Store the observation as `last`.
    - `forget` removes the session.
@@ -252,7 +252,7 @@ Scoped clippy (`-p tddy-process-capture -p tddy-daemon-kernel -p tddy-session-ac
 - [x] Run acceptance tests (verify they fail)
 - [x] USER REVIEW — acceptance tests (pre-approved: the operator asked for n4–n5 to be finished without stopping, 2026-12-09)
 - [x] TDD Red — write failing unit/integration tests
-- [ ] TDD Green — implement with quality code
+- [x] TDD Green — implement with quality code (2026-12-11: observe/forget, quiet(), gathering, capture task, tick, runtime wiring; scoped gates green, see Validation Results)
 - [ ] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete
 - [ ] Run the touched packages' tests (`./test -p {package}` per package) — verify 100% pass
