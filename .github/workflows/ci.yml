@@ -1314,8 +1314,10 @@ jobs:
       # GTK stack it draws with. apt's packages, not nix's — option A, see the job comment above.
       - name: Install the WebKitGTK build stack
         run: |
+          wget -qO- https://apt.llvm.org/llvm-snapshot.gpg.key | sudo tee /etc/apt/trusted.gpg.d/apt.llvm.org.asc > /dev/null
+          echo "deb http://apt.llvm.org/jammy/ llvm-toolchain-jammy-21 main" | sudo tee /etc/apt/sources.list.d/llvm-21.list > /dev/null
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
+          sudo apt-get install -y --no-install-recommends clang-21 \
             libwebkit2gtk-4.1-dev libsoup-3.0-dev libjavascriptcoregtk-4.1-dev libgtk-3-dev \
             build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev \
             librsvg2-dev libdbus-1-dev pkg-config cmake patchelf libfuse2
@@ -1387,6 +1389,8 @@ jobs:
         env:
           APPIMAGE_EXTRACT_AND_RUN: "1"
           PROTOC: /usr/local/bin/protoc
+          CC: clang-21
+          CXX: clang++-21
         run: |
           set -euo pipefail
           if ! bun run desktop:build --bundles deb,appimage > /tmp/tauri-build.log 2>&1; then
@@ -1435,8 +1439,10 @@ jobs:
 
       - name: Install the WebKitGTK build stack
         run: |
+          wget -qO- https://apt.llvm.org/llvm-snapshot.gpg.key | sudo tee /etc/apt/trusted.gpg.d/apt.llvm.org.asc > /dev/null
+          echo "deb http://apt.llvm.org/jammy/ llvm-toolchain-jammy-21 main" | sudo tee /etc/apt/sources.list.d/llvm-21.list > /dev/null
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
+          sudo apt-get install -y --no-install-recommends clang-21 \
             libwebkit2gtk-4.1-dev libsoup-3.0-dev libjavascriptcoregtk-4.1-dev libgtk-3-dev \
             build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev \
             librsvg2-dev libdbus-1-dev pkg-config cmake patchelf libfuse2
@@ -1496,6 +1502,8 @@ jobs:
         env:
           APPIMAGE_EXTRACT_AND_RUN: "1"
           PROTOC: /usr/local/bin/protoc
+          CC: clang-21
+          CXX: clang++-21
         run: |
           set -euo pipefail
           if ! bun run desktop:build --bundles deb,appimage > /tmp/tauri-build.log 2>&1; then
