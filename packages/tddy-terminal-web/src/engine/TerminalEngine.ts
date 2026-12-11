@@ -44,8 +44,22 @@ export interface TerminalEngineSize {
 }
 
 export interface TerminalEngine {
-  /** Attaches the engine to `container` and resolves once it renders and accepts input. */
+  /**
+   * Attaches the engine to `container` and resolves once it renders and accepts input. The
+   * terminal itself exists from the moment the engine is created: output written before `open`
+   * is parsed into the buffer and shown once it opens.
+   */
   open(container: HTMLElement): Promise<void>;
+  /**
+   * Takes the engine off the page without losing anything: its element leaves its container and
+   * its GPU renderer is released, while its buffer, scrollback, modes and viewport stay, and
+   * output written meanwhile keeps being parsed. A no-op when it is not attached.
+   */
+  detach(): void;
+  /** Puts a detached engine back on the page in `container` (any container), with its renderer. */
+  attach(container: HTMLElement): void;
+  /** Whether the engine is on the page — opened and not detached since. */
+  readonly attached: boolean;
   /** Detaches from the DOM and releases every resource and listener. */
   dispose(): void;
 

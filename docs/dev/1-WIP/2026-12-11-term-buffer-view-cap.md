@@ -3,6 +3,7 @@
 **Date**: 2026-12-11
 **Status**: 🚧 In Progress
 **Type**: Architecture Change
+**PR**: [#1219](https://github.com/uppin/tddy-coder/pull/1219) — `feature/term-buffer/view-cap`
 **Complexity**: 5 — two web packages plus Storybook and an e2e spec; ordering semantics (a stream that outlives its view, LRU eviction across sessions); the xterm.js terminal detached from and re-attached to the DOM; both feed paths (host-served `GrpcSessionTerminal`, room-carried `TerminalSession`)
 
 ## Initial Discovery
@@ -111,8 +112,9 @@ below failing for this node's missing implementation.
 
 **Wave:** 2 of 2
 **Greenable independently:** no — `restores a terminal's scrollback and scroll position after eviction` needs n1's live scrollback to hold lines (a behaviour need), and the story runs on n1's simulator. Everything else injects in-memory feeds.
-**Concurrent with:** — (n2 is wave 1)
+**Concurrent with:** — (#1218 n2 is wave 1)
 **Blocks:** nothing
+**Waits on:** #1216's `/green` (live scrollback) — test 13
 
     n1 ⇒ n3      (n2: standalone)
 
@@ -173,31 +175,39 @@ below failing for this node's missing implementation.
 
 ## Acceptance Tests
 
+**6e approved by the orchestrator, operator AFK — for operator review** (2026-12-12). Every test below fails on the contract commit for this node's missing implementation (the `TODO(view-cap)` surface throws), except the session-web guards marked *guard*, which pass today and must keep passing. Test 9 additionally needs n1's live scrollback (#1216's `/green`) — the behaviour need.
+
 `packages/tddy-terminal-web/src/model/terminalViewSlots.test.ts` (bun):
 1. `grants a view to the first four terminals shown`.
 2. `evicts the least recently shown terminal when a fifth is shown`.
 3. `makes a terminal most recent again when it is shown again`.
-4. `never evicts the terminal being shown`.
+4. `never evicts the terminal being shown, even with a capacity of one`.
+5. `frees a forgotten terminal's slot without granting it to anybody`.
+6. `tells its subscribers when a slot changes hands`.
+7. `terminalModelKey` — `tells apart two terminals of one session and the same terminal of two sessions`.
 
-`packages/tddy-terminal-web/cypress/component/TerminalEngineContract.cy.tsx` (extended):
-5. `keeps parsing output while detached and shows it when attached again`.
-6. `holds a WebGL renderer only while attached`.
+`packages/tddy-terminal-web/src/engine/terminalEngineContract.ts` → run by `cypress/component/TerminalEngineContract.cy.tsx` (*detach and attach*):
+8. `keeps parsing output while detached and shows it when attached again`.
+9. `parses output written before it is first opened`.
+10. `holds a renderer only while attached, and attaches into a new container`.
 
-`packages/tddy-terminal-web/cypress/component/TerminalViewCap.cy.tsx`:
-7. `renders only the four most recently shown terminals`.
-8. `keeps streaming into a terminal whose view was evicted`.
-9. `restores a terminal's scrollback and scroll position after eviction` (needs n1).
-10. `restores a view without reopening its stream`.
-11. `closes the stream and drops the model when the owner releases it`.
+`packages/tddy-terminal-web/cypress/component/TerminalViewCap.cy.tsx` (driver `cypress/support/drivers/terminalViewCapDriver.tsx`: five owned terminals on n1's simulator, feeds counting subscriptions and closes):
+11. `renders only the four most recently shown terminals`.
+12. `keeps streaming into a terminal whose view was evicted`.
+13. `restores a terminal's scrollback and scroll position after eviction` (needs n1).
+14. `restores a view without reopening its stream`.
+15. `closes the stream and drops the model when the owner releases it, even without a view`.
 
-`packages/tddy-session-web/cypress/component/SessionTerminalViewCap.cy.tsx`:
-12. `keeps at most four terminal views across attached sessions and tabs`.
-13. `switching back to an evicted session's tab shows its current screen without a new stream or snapshot`.
-14. `closing a tab closes its stream even while its view is evicted`.
-15. `background sessions keep streaming` (the `SessionRuntimeRegistryBackgroundTerminals` contract still holds).
+`packages/tddy-session-web/cypress/component/SessionTerminalViewCap.cy.tsx` (host-served session with five shell tabs + Agent):
+16. `keeps at most four terminal views across a session's tabs` — red: six views.
+17. `brings an evicted tab's view back without opening a new stream` — *guard*.
+18. `closing a tab closes its stream even while its view is evicted` — *guard*; reads the fake's new `closedTerminalStreams`.
+19. `keeps every evicted terminal's stream open` — *guard*.
 
-`packages/tddy-web/cypress/e2e/terminal-view-cap-stories.cy.ts`:
-16. `ViewCap story restores an evicted terminal with its scrollback`.
+`packages/tddy-web/cypress/e2e/terminal-view-cap-stories.cy.ts` (Storybook `components/Terminal View Cap`):
+20. `restores an evicted terminal with the output it kept receiving`.
+
+Red run on the contract: bun 7/7 new fail (all others pass); engine contract 3 new fail, 20 existing pass; `TerminalViewCap` 5/5 fail; session-web 1 fails, 3 guards pass; Storybook e2e 1/1 fails (Storybook builds with the new exports). The fake change was checked against `SessionTerminalTabsAcceptance`, `SessionTerminalFeedRecoveryAcceptance`, `TerminalInputAckAcceptance` (13/13).
 
 ## Technical Debt & Production Readiness
 
@@ -208,6 +218,11 @@ _(populated during development)_
 - **LRU, cap 4, keep streaming** (operator, 2026-12-11).
 - **Detachable xterm.js terminal over `@xterm/headless` + serialize** (operator): no dependency, instant restore, no re-serialize; costs an xterm `Terminal` per attached terminal in memory (bounded by n1's 10,000 lines + the page's 50,000).
 - **Owners keep stream lifetime** — the store follows the components that already decide when a stream opens and closes; only rendering follows the slots. Keeps this node from changing attach/detach semantics.
+- **Owners use `useOwnedTerminalModel(key, feed)`** (acquire on mount, release on unmount); `TerminalSession` takes `modelKey` + `shown`. Without `modelKey` it keeps a private model, so stories and specs that mount it bare keep working.
+- **Store and slots come from React context** (`TerminalModelStoreContext`, `TerminalViewSlotsContext`) with module defaults, so tests and stories inject their own.
+- **The engine is created eagerly** (writes before `open` are parsed); `attach` / `detach` / `attached` join the `TerminalEngine` interface, so the contract suite pins them for every engine.
+- **The in-memory `TerminalSessionService` fake records `closedTerminalStreams`** (its output loop ends when the request half ends, and a `finally` records the close) — test infrastructure this node owns.
+- **The session-web screen-content check uses the view, not the text**: the fake's identifying frame is not a snapshot, so the continuity guard never paints it.
 - **Complexity 5** is a boundary warning: a capability split (store + restore-on-remount, then the cap) was offered and declined at the streak-map approval because the first half alone changes nothing visible in the app.
 
 ## Refactoring Needed
@@ -225,10 +240,10 @@ _(populated during development)_
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` for items this change touches (Step 2b)
 - [x] Create/update PRD documentation
 - [x] Create changeset (this document)
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
-- [ ] USER REVIEW — acceptance tests
-- [ ] TDD Red — write failing unit/integration tests
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
+- [x] USER REVIEW — acceptance tests (6e approved by the orchestrator, operator AFK — for operator review)
+- [x] TDD Red — write failing unit/integration tests
 - [ ] TDD Green — implement with quality code
 - [ ] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete

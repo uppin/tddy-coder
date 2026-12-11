@@ -31,3 +31,4 @@ export * from "./lib/hostPathDrag";
 export * from "./lib/clipboard";
 export * from "./lib/browserFullscreen";
 export * from "./lib/retryBackoff";
+export * from "./model";

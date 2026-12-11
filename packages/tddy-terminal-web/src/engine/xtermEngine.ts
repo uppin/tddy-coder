@@ -111,6 +111,22 @@ class XtermEngine implements TerminalEngine {
     this.nameRenderer(this.webgl ? "webgl" : "dom");
   }
 
+  detach(): void {
+    // TODO(view-cap): implement — keep the Terminal, dispose the WebGL addon, remove its element
+    throw new Error("TODO(view-cap): XtermEngine.detach is not implemented");
+  }
+
+  attach(container: HTMLElement): void {
+    void container;
+    // TODO(view-cap): implement — re-parent the Terminal's element into `container`, reload WebGL
+    throw new Error("TODO(view-cap): XtermEngine.attach is not implemented");
+  }
+
+  get attached(): boolean {
+    // TODO(view-cap): implement
+    return this.term !== null;
+  }
+
   dispose(): void {
     this.disposed = true;
     for (const subscription of this.subscriptions.splice(0)) subscription.dispose();

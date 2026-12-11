@@ -89,6 +89,8 @@ export interface TerminalSessionServiceControls {
   readonly sentTerminalInput: { sessionId: string; terminalId: string; data: Uint8Array }[];
   /** Every `{ sessionId, terminalId }` an output stream was opened for, in call order. */
   readonly streamedTerminals: { sessionId: string; terminalId: string }[];
+  /** Every `{ sessionId, terminalId }` whose bidi terminal stream the browser closed, in close order. */
+  readonly closedTerminalStreams: { sessionId: string; terminalId: string }[];
   /** Every `{ sessionId, terminalId, fromOffset, untilOffset }` passed to `GetTerminalHistory`, in
    *  call order — the forward fill's anchor chain. */
   readonly getTerminalHistoryCalls: {
@@ -119,6 +121,7 @@ export function aTerminalSessionServiceFake(
   const stoppedTerminals: { sessionId: string; terminalId: string }[] = [];
   const sentTerminalInput: { sessionId: string; terminalId: string; data: Uint8Array }[] = [];
   const streamedTerminals: { sessionId: string; terminalId: string }[] = [];
+  const closedTerminalStreams: { sessionId: string; terminalId: string }[] = [];
   const getTerminalHistoryCalls: {
     sessionId: string;
     terminalId: string;
@@ -269,53 +272,65 @@ export function aTerminalSessionServiceFake(
       if (first.done) return;
       const { sessionId, terminalId: requestedTerminalId } = first.value;
       streamedTerminals.push({ sessionId, terminalId: requestedTerminalId });
-      const terminalId = requestedTerminalId || "main";
-      const refusals: SessionTerminalOutput[] = [];
-      let wakeOutput: (() => void) | null = null;
-      const accept = (message: SessionTerminalInput): void => {
-        if (message.data.length === 0) return;
-        if (!mayWrite(message.sessionId, message.controlToken)) {
-          refusals.push(
-            create(SessionTerminalOutputSchema, {
-              refusedInputOffset: message.inputOffset,
-              inputRefusal: "terminal controlled by another screen",
-              sessionId,
-              terminalId,
-            }),
-          );
+      // The browser closing the stream returns this generator: recorded, so a spec can tell a
+      // closed terminal from one that is merely not on screen.
+      try {
+        const terminalId = requestedTerminalId || "main";
+        const refusals: SessionTerminalOutput[] = [];
+        let wakeOutput: (() => void) | null = null;
+        const accept = (message: SessionTerminalInput): void => {
+          if (message.data.length === 0) return;
+          if (!mayWrite(message.sessionId, message.controlToken)) {
+            refusals.push(
+              create(SessionTerminalOutputSchema, {
+                refusedInputOffset: message.inputOffset,
+                inputRefusal: "terminal controlled by another screen",
+                sessionId,
+                terminalId,
+              }),
+            );
+            wakeOutput?.();
+            return;
+          }
+          sentTerminalInput.push({
+            sessionId: message.sessionId,
+            terminalId: message.terminalId,
+            data: message.data,
+          });
+        };
+        accept(first.value);
+        // The request half ends when the browser closes the stream; the output loop below then ends
+        // too, which is what records the close.
+        let requestsEnded = false;
+        void (async () => {
+          for (let next = await reader.next(); !next.done; next = await reader.next()) {
+            accept(next.value);
+          }
+          requestsEnded = true;
           wakeOutput?.();
-          return;
-        }
-        sentTerminalInput.push({
-          sessionId: message.sessionId,
-          terminalId: message.terminalId,
-          data: message.data,
+        })();
+        yield create(SessionTerminalOutputSchema, {
+          data: new TextEncoder().encode(`term:${terminalId}\r\n`),
+          endOffset: scenario.terminalReplayEndOffset ?? 0n,
+          atOldest: (scenario.terminalHistory ?? []).length === 0,
+          sessionId,
+          terminalId,
         });
-      };
-      accept(first.value);
-      void (async () => {
-        for (let next = await reader.next(); !next.done; next = await reader.next()) {
-          accept(next.value);
+        if (openIndex < (scenario.droppedTerminalStreams ?? 0)) return;
+        for (;;) {
+          const refusal = refusals.shift();
+          if (refusal !== undefined) {
+            yield refusal;
+            continue;
+          }
+          if (requestsEnded) return;
+          await new Promise<void>((resolve) => {
+            wakeOutput = resolve;
+          });
+          wakeOutput = null;
         }
-      })();
-      yield create(SessionTerminalOutputSchema, {
-        data: new TextEncoder().encode(`term:${terminalId}\r\n`),
-        endOffset: scenario.terminalReplayEndOffset ?? 0n,
-        atOldest: (scenario.terminalHistory ?? []).length === 0,
-        sessionId,
-        terminalId,
-      });
-      if (openIndex < (scenario.droppedTerminalStreams ?? 0)) return;
-      for (;;) {
-        const refusal = refusals.shift();
-        if (refusal !== undefined) {
-          yield refusal;
-          continue;
-        }
-        await new Promise<void>((resolve) => {
-          wakeOutput = resolve;
-        });
-        wakeOutput = null;
+      } finally {
+        closedTerminalStreams.push({ sessionId, terminalId: requestedTerminalId });
       }
     },
     // Lazy scroll-up history — yield one chunk per call from `scenario.terminalHistory` (popped
@@ -347,6 +362,7 @@ export function aTerminalSessionServiceFake(
     stoppedTerminals,
     sentTerminalInput,
     streamedTerminals,
+    closedTerminalStreams,
     getTerminalHistoryCalls,
   };
 }
