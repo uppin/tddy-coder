@@ -38,13 +38,16 @@ export function useTerminalHandle({
   applyFontSizePx,
 }: TerminalHandleInput): void {
   const { logWrite } = loggers;
-  // Serializing a 50 000-line scrollback cell by cell on every poll pinned the WebView at a full
-  // core even with no output arriving, so `getBufferText` memoizes on the content revision.
+  // Serializing a whole 50 000-line scrollback cell by cell on every poll pinned the WebView at a
+  // full core even with no output arriving, so `getBufferText` memoizes on the content revision —
+  // and the mirror reads only a bounded tail (`maxLines`), which keeps the per-revision cost fixed
+  // no matter how long the scrollback grows.
   const bufferTextCacheRef = useRef<{
     term: TerminalEngine;
     revision: number;
     cols: number;
     rows: number;
+    maxLines: number | undefined;
     text: string;
   } | null>(null);
 
@@ -105,6 +108,9 @@ export function useTerminalHandle({
       onWriteParsed(listener: () => void) {
         return termRef.current?.onWriteParsed(listener) ?? { dispose() {} };
       },
+      onScroll(listener: (viewportTop: number) => void) {
+        return termRef.current?.onScroll(listener) ?? { dispose() {} };
+      },
       paste(text: string) {
         termRef.current?.paste(text);
       },
@@ -138,7 +144,11 @@ export function useTerminalHandle({
     focus() {
       termRef.current?.focus();
     },
-    getBufferText() {
+    /**
+     * The buffer's text, each line at its full grid width, as the emulator holds it. `maxLines`
+     * bounds the read to the buffer's newest lines — the whole buffer when omitted.
+     */
+    getBufferText(maxLines?: number) {
       const term = termRef.current;
       if (!term) return "";
       const revision = contentRevisionRef.current;
@@ -148,17 +158,18 @@ export function useTerminalHandle({
         cached.term === term &&
         cached.revision === revision &&
         cached.cols === term.cols &&
-        cached.rows === term.rows
+        cached.rows === term.rows &&
+        cached.maxLines === maxLines
       ) {
         return cached.text;
       }
       // Each line at its full grid width, as the emulator holds it: the engine hands lines back
       // trimmed, and consumers match across the padding.
-      const text = term
-        .readLines()
+      const lines = maxLines === undefined ? term.readLines() : term.readLastLines(maxLines);
+      const text = lines
         .map((line) => line.text.padEnd(term.cols))
         .join("");
-      bufferTextCacheRef.current = { term, revision, cols: term.cols, rows: term.rows, text };
+      bufferTextCacheRef.current = { term, revision, cols: term.cols, rows: term.rows, maxLines, text };
       return text;
     },
     getBufferLines() {

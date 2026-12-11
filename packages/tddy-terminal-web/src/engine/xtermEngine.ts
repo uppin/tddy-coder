@@ -226,11 +226,21 @@ class XtermEngine implements TerminalEngine {
   }
 
   readLines(): EngineBufferLine[] {
+    return this.readBufferLinesFrom(0);
+  }
+
+  readLastLines(count: number): EngineBufferLine[] {
+    const buffer = this.term?.buffer.active;
+    if (!buffer) return [];
+    return this.readBufferLinesFrom(Math.max(0, buffer.length - count));
+  }
+
+  private readBufferLinesFrom(from: number): EngineBufferLine[] {
     const buffer = this.term?.buffer.active;
     if (!buffer) return [];
     const lines: EngineBufferLine[] = [];
     const cell = buffer.getNullCell();
-    for (let y = 0; y < buffer.length; y++) {
+    for (let y = Math.max(0, from); y < buffer.length; y++) {
       const line = buffer.getLine(y);
       if (!line) continue;
       let hasInverse = false;

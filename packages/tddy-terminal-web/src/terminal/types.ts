@@ -66,7 +66,9 @@ export interface TerminalViewHandle {
   write(data: string | Uint8Array): void;
   clear(): void;
   focus(): void;
-  getBufferText?(): string;
+  /** The buffer's text, each line at its full grid width; `maxLines` bounds the read to the
+   *  buffer's newest lines (the whole buffer when omitted). */
+  getBufferText?(maxLines?: number): string;
   /** Return per-line text + attribute info from the active buffer. */
   getBufferLines?(): BufferLineInfo[];
   /** Apply font size to the live terminal and refit (Green phase). */
@@ -104,6 +106,9 @@ export interface TerminalViewHandle {
    * then forward via onData.
    */
   sendKeystroke?(data: string): void;
+  /** Fires whenever the viewport moves — wheel, touch, keyboard, or programmatic scroll — with the
+   *  new viewport top (same value `onScroll` reports). */
+  onScroll?(listener: (viewportTop: number) => void): { dispose(): void };
   /**
    * Paste `text` as the operator would: wrapped in `ESC [ 200 ~` … `ESC [ 201 ~` when the program
    * enabled bracketed paste (DEC 2004), plain otherwise — then forwarded via onData.

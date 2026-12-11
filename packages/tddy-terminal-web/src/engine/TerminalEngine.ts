@@ -86,6 +86,9 @@ export interface TerminalEngine {
 
   /** Every buffer line, scrollback first. */
   readLines(): EngineBufferLine[];
+  /** The last `count` buffer lines (fewer when the buffer holds less), oldest of them first — a
+   *  bounded read for callers that only need the buffer's tail. */
+  readLastLines(count: number): EngineBufferLine[];
   /** True when the cell at buffer line `line` (top-based), column `col` is drawn in inverse video. */
   cellInverse(line: number, col: number): boolean;
 

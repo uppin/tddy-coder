@@ -12,6 +12,13 @@ export interface TerminalMirrorValues {
 }
 
 /**
+ * How many of each buffer's newest lines the text mirrors serialize per poll. The probes match on
+ * recent output, and bounding the read keeps its cost fixed whether the terminal holds one screen
+ * or a 50 000-line history page.
+ */
+const BUFFER_TEXT_TAIL_LINES = 1000;
+
+/**
  * Mirrors the two panes' buffer text and viewport position into React state, polled every 200 ms
  * and refreshed on demand through `refreshMirrors`. Component tests read them back through hidden
  * elements.
@@ -47,11 +54,14 @@ export function useTerminalMirrors({
 
   useEffect(() => {
     const interval = setInterval(() => {
-      // xterm.js's parsed buffer is the clean text; the raw streamed ANSI is the fallback for the
-      // E2E probe, whose assertion is "bytes arrived" and which runs before a frame is painted.
-      const fromBuffer = termRef.current?.getBufferText?.() ?? "";
-      setBufferText(showBufferTextForTest ? fromBuffer || streamedTextRef.current : fromBuffer);
-      setOlderBufferText(olderTermRef.current?.getBufferText?.() ?? "");
+      // The probes read the buffers' recent output, so each poll serializes only a bounded tail
+      // (see BUFFER_TEXT_TAIL_LINES): the cost per revision stays fixed no matter how long the
+      // scrollback grows, and no mount has to opt in to keep its probe populated. xterm.js's
+      // parsed buffer is the clean text; the raw streamed ANSI is the fallback for the E2E probe,
+      // whose assertion is "bytes arrived" and which runs before a frame is painted.
+      const fromBuffer = termRef.current?.getBufferText?.(BUFFER_TEXT_TAIL_LINES) ?? "";
+      setBufferText(fromBuffer || streamedTextRef.current);
+      setOlderBufferText(olderTermRef.current?.getBufferText?.(BUFFER_TEXT_TAIL_LINES) ?? "");
       if (showBufferTextForTest) {
         const lines = termRef.current?.getBufferLines?.() ?? [];
         const inverseLine = lines.find((l) => l.hasInverse && l.text.trim().length > 0);

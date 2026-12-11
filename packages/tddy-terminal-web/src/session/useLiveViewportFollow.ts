@@ -1,4 +1,4 @@
-import type { RefObject } from "react";
+import { useCallback, useEffect, useState, type RefObject } from "react";
 import type { TerminalViewHandle } from "../terminal/types";
 
 /**
@@ -15,8 +15,27 @@ export function useLiveViewportFollow(
   termRef: RefObject<TerminalViewHandle | null>,
   ready: boolean,
 ): LiveViewportFollow {
-  void termRef;
-  void ready;
-  // TODO(live-scrollback): implement
-  return { scrolledUp: false, jumpToLive: () => {} };
+  const [scrolledUp, setScrolledUp] = useState(false);
+
+  useEffect(() => {
+    if (!ready) return;
+    const term = termRef.current;
+    if (!term) return;
+    const read = () => {
+      const scrollbar = term.getScrollbar?.();
+      if (!scrollbar) return;
+      setScrolledUp(scrollbar.offset < scrollbar.total - scrollbar.len);
+    };
+    read();
+    const scrollSubscription = term.onScroll?.(() => read()) ?? { dispose() {} };
+    const writeSubscription = term.onWriteParsed?.(() => read()) ?? { dispose() {} };
+    return () => {
+      scrollSubscription.dispose();
+      writeSubscription.dispose();
+    };
+  }, [ready, termRef]);
+
+  const jumpToLive = useCallback(() => termRef.current?.scrollToBottom?.(), [termRef]);
+
+  return { scrolledUp, jumpToLive };
 }

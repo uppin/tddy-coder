@@ -19,10 +19,10 @@ export interface LiveTerminalOptions {
   /** Whether the feed serves older history (`feed.history`), so the history page is offered. */
   readonly servesHistory?: boolean;
   /**
-   * Whether the terminal mirrors its whole buffer into the hidden text probe (`showBufferTextForTest`),
-   * which `produce` waits on. Off for a test that fills the full scrollback: serializing ten thousand
-   * lines every poll is what the probe must never do in production, and the test waits on the
-   * scrollback-length probe instead. Default on.
+   * Whether the terminal fills its test-only probes (`showBufferTextForTest`), which `produce`
+   * waits on. Off for a test that fills the full scrollback, which waits on the scrollback-length
+   * probe instead — the text mirrors read only a bounded tail of the buffer, so they stay cheap
+   * either way. Default on.
    */
   readonly mirrorsBufferText?: boolean;
 }
