@@ -258,10 +258,15 @@ function isAncestor(repository: string, ancestor: string, descendant: string): b
 function runDecide(argv: string[]): void {
   const args = parseDecideArgs(argv);
   const checkRuns = gatherCheckRuns(args.repository, args.sha);
-  const currentSnapshotSha = currentSnapshotSha(args.repository);
+  const snapshotSha = currentSnapshotSha(args.repository);
   const currentIsAncestor =
-    currentSnapshotSha !== null ? isAncestor(args.repository, currentSnapshotSha, args.sha) : false;
-  const decision = publishDecision({ ...args, checkRuns, currentSnapshotSha, currentIsAncestor });
+    snapshotSha !== null ? isAncestor(args.repository, snapshotSha, args.sha) : false;
+  const decision = publishDecision({
+    ...args,
+    checkRuns,
+    currentSnapshotSha: snapshotSha,
+    currentIsAncestor,
+  });
   console.log(JSON.stringify(decision));
 }
 
