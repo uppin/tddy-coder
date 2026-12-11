@@ -1775,7 +1775,7 @@ RestartSec=5
 # namespaces, relax kernel.apparmor_restrict_unprivileged_userns.
 Delegate=yes
 # Above a session stop's worst case — the SIGTERM grace, a capture of an agent still running, and
-# the answer's slack (`#hard-stop` 3/5). Explicit (systemd's default would do) so the bound the
+# the answer's slack (#hard-stop 3/5). Explicit (systemd's default would do) so the bound the
 # daemon shuts down under is visible here.
 TimeoutStopSec=70
 
@@ -1821,7 +1821,7 @@ Delegate=yes
 # no session process outlives the unit. Keep TimeoutStopSec above supervisor.yaml shutdown_grace_secs.
 KillMode=mixed
 # Above supervisor.yaml's shutdown_grace_secs (55): the daemon ends every agent through its grace
-# and capture budget before the supervisor is killed (`#hard-stop` 3/5).
+# and capture budget before the supervisor is killed (#hard-stop 3/5).
 TimeoutStopSec=70
 
 [Install]
