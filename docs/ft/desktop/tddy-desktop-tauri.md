@@ -301,7 +301,14 @@ data dir; each serves its sessions an agent-tool socket of its own instance
 (`$TMPDIR/tddy-agent-tools-<pid>-<n>.sock`), so one exiting never takes another's sessions with it.
 They do share the LiveKit identity the configuration names, and the common room keeps one of them.
 On exit the application stops what the `tddy-daemon` binary stops on `SIGTERM` — its CLI sessions,
-workspace jails and index daemon — and removes its agent-tool socket.
+workspace jails and index daemon — and removes its agent-tool socket. A quit with agents still
+running shows a **shutdown dialog** until every agent has stopped: a progress bar with "N of M
+agents stopped" and an expandable list of the sessions still being stopped, each with its current
+step (waiting for it to exit, capturing it, killed). The shutdown runs off the UI thread and the
+app exits by itself once nothing is left; a quit with no agent running is immediate and shows
+nothing. **Force quit** — the dialog's button, or a second Cmd+Q — kills every remaining agent at
+once and exits. An outer deadline still bounds the whole quit, and a SIGTERM to the app goes
+through the same flow.
 
 `./release --desktop` builds everything the install ships, in the one order that works: the CLI
 binaries, then the `tddy-web` bundle, then `tauri build`. The application *embeds* the bundle, so
