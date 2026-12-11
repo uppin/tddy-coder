@@ -43,6 +43,7 @@ export function SessionMainPane({
   resumeInFlight = false,
   onDelete,
   onTerminate,
+  terminateInFlight = false,
   isCreating = false,
   createInitialValues,
   client,
@@ -466,6 +467,7 @@ export function SessionMainPane({
                   onResume={onResume}
                   onDelete={onDelete}
                   onTerminate={onTerminate}
+                  terminateInFlight={terminateInFlight}
                   client={client}
                   execToolClient={execToolClient}
                   worktreeClient={worktreeClient}

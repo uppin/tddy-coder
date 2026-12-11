@@ -15,10 +15,10 @@ use std::time::Duration;
 
 use tddy_core::output::SESSIONS_SUBDIR;
 use tddy_daemon_kernel::config::DaemonConfig;
-use tddy_rpc::{Code, Request};
+use tddy_rpc::Request;
 use tddy_service::proto::session::{
     DeleteSessionRequest, ListSessionsRequest, SessionService as SessionServiceTrait, Signal,
-    SignalSessionRequest,
+    SignalSessionRequest, StopOutcome,
 };
 use tddy_session_lifecycle::claude_cli_session::{CliSessionManager, MAIN_TERMINAL_ID};
 use tddy_session_lifecycle::connection_service::DaemonSessionHost;
@@ -556,16 +556,31 @@ async fn signalling_a_session_reaches_its_main_agent_not_the_recorded_pid() {
 
 #[tokio::test]
 #[serial_test::serial]
-async fn signalling_a_session_with_no_running_agent_is_refused_and_signals_nothing() {
+async fn signalling_a_session_with_no_running_agent_answers_already_gone_and_signals_nothing() {
     // Given a session with no live agent, whose recorded pid names an unrelated process
     let mut daemon = a_daemon_whose_session_records_an_unrelated_pid();
 
     // When the session is terminated
-    let signalled = daemon.signals_the_session(Signal::Sigterm).await;
+    let answered = daemon
+        .host
+        .signal_session(Request::direct(SignalSessionRequest {
+            session_token: VALID_TOKEN.to_string(),
+            session_id: SESSION_ID.to_string(),
+            signal: Signal::Sigterm as i32,
+            control_token: String::new(),
+        }))
+        .await
+        .expect("a stop past its agent answers ALREADY_GONE")
+        .into_inner();
 
-    // Then the signal is refused, and the unrelated process is untouched
-    let refusal = signalled.expect_err("there is no agent to signal");
-    assert_eq!(refusal.code, Code::FailedPrecondition);
+    // Then the stop answers that the agent is already gone, and the unrelated process
+    // is untouched: the recorded pid is never signalled
+    assert!(answered.ok, "an already-gone stop still answers ok");
+    assert_eq!(
+        answered.outcome,
+        StopOutcome::AlreadyGone as i32,
+        "nothing held answers ALREADY_GONE"
+    );
     assert!(
         daemon.unrelated.is_running(),
         "the recorded pid is never signalled"

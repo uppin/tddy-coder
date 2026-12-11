@@ -347,7 +347,7 @@ impl AutomationPorts for AutomationDelivery {
         let sessions_base = self.sessions_base_of(&automation.scope)?;
         let session_dir =
             tddy_core::session_lifecycle::unified_session_dir_path(&sessions_base, session_id);
-        // As `TerminateSession` does: SIGTERM, and the tmux session of a tmux run.
+        // As `TerminateSession` does: a `terminate_session` task, SIGTERM and the grace.
         launch
             .terminate_session_dir(
                 &automation.scope.os_user,
@@ -355,6 +355,7 @@ impl AutomationPorts for AutomationDelivery {
                 session_id,
                 Signal::Sigterm as i32,
                 &self.token_of(&automation.scope)?,
+                tddy_agent_launch::terminate_task::StopCause::Terminate,
             )
             .await
             .map(|_| ())

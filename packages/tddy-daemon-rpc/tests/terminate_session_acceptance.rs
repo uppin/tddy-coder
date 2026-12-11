@@ -197,3 +197,215 @@ async fn terminate_stops_a_session_on_another_host() {
     assert!(!terminated.is_error, "{}", terminated.error_message);
     assert_eq!(process.exit_signal().await, Some(libc::SIGTERM));
 }
+
+// ── #hard-stop 1/5: a stop escalates to SIGKILL, as a termination task ────────────────────────────
+//
+// PRD: docs/ft/daemon/1-WIP/PRD-2026-12-09-hard-stop-terminate-task.md
+
+use std::time::{Duration, Instant};
+
+use support::a_host_configured;
+use tddy_session_lifecycle::test_util::{test_config, StandInTemperament};
+use tddy_task::{Retention, TaskHandle};
+
+/// [`a_world`] whose host-a gives a stopped agent `grace_secs` after SIGTERM.
+async fn a_world_with_a_grace_of(grace_secs: u64) -> World {
+    let peers = Arc::new(InProcessPeers::default());
+    let mut config = test_config();
+    config.session_stop.grace_secs = grace_secs;
+    let a = a_host_configured(HOST_A, &peers, config);
+    let b = a_host(HOST_B, &peers);
+    let home = a_workspace_in(&a.daemon, THIS_PROJECT).await;
+    a.make_project_home(&home);
+    let on_a = a_workspace_in(&a.daemon, THIS_PROJECT).await;
+    let on_b = a_workspace_in(&b.daemon, THIS_PROJECT).await;
+    let foreign_on_a = a_workspace_in(&a.daemon, OTHER_PROJECT).await;
+    World {
+        a,
+        b,
+        home,
+        on_a,
+        on_b,
+        foreign_on_a,
+    }
+}
+
+/// What the `TerminateSession` tool answered: the termination task and how the agent ended.
+struct TerminateAnswer {
+    task_id: String,
+    outcome: String,
+}
+
+impl World {
+    /// The home session terminates `session_id` on host-a, and reads the tool's answer.
+    async fn terminates(&self, session_id: &str) -> TerminateAnswer {
+        let answer = self
+            .home_calls(
+                "TerminateSession",
+                serde_json::json!({ "session_id": session_id }),
+            )
+            .await;
+        assert!(!answer.is_error, "{}", answer.error_message);
+        let json: serde_json::Value =
+            serde_json::from_str(&answer.result_json).expect("the tool answers JSON");
+        TerminateAnswer {
+            task_id: json["task_id"].as_str().unwrap_or_default().to_string(),
+            outcome: json["outcome"].as_str().unwrap_or_default().to_string(),
+        }
+    }
+
+    /// The `terminate_session` task host-a ran for `session_id`, once one exists.
+    async fn termination_task_of(&self, session_id: &str) -> Option<Arc<TaskHandle>> {
+        self.a
+            .daemon
+            .connection()
+            .task_registry()
+            .list()
+            .await
+            .into_iter()
+            .find(|task| task.kind == "terminate_session" && task.session_id == session_id)
+    }
+}
+
+#[tokio::test]
+async fn terminate_kills_an_agent_that_ignores_sigterm_once_the_grace_has_passed() {
+    // Given a session whose agent ignores SIGTERM, on a host whose grace is one second
+    let world = a_world_with_a_grace_of(1).await;
+    let agent = world
+        .a
+        .daemon
+        .holds_a_main_agent_that(&world.on_a, StandInTemperament::IgnoresSigterm)
+        .await;
+
+    // When the home session terminates it
+    let answer = world.terminates(&world.on_a).await;
+
+    // Then the answer comes once the agent has been killed after its grace
+    assert_eq!(answer.outcome, "KILLED_AFTER_GRACE");
+    assert!(
+        !agent.is_running(),
+        "the stop answered while the agent was still running"
+    );
+}
+
+#[tokio::test]
+async fn terminate_answers_as_soon_as_an_agent_that_honours_sigterm_has_exited() {
+    // Given a session whose agent exits on SIGTERM, on a host whose grace is twenty seconds
+    let world = a_world_with_a_grace_of(20).await;
+    let agent = world.a.daemon.holds_a_main_agent(&world.on_a).await;
+
+    // When the home session terminates it
+    let started = Instant::now();
+    let answer = world.terminates(&world.on_a).await;
+
+    // Then the agent got SIGTERM, and the answer did not wait for the grace
+    assert_eq!(answer.outcome, "EXITED_ON_SIGTERM");
+    assert_eq!(agent.signal_received().await.as_deref(), Some("TERM"));
+    assert!(
+        started.elapsed() < Duration::from_secs(10),
+        "the stop of an agent that exited at once took {:?}",
+        started.elapsed()
+    );
+}
+
+#[tokio::test]
+async fn terminate_kills_every_process_in_the_agents_own_group() {
+    // Given an agent that ignores SIGTERM and runs a child in its own group that ignores it too
+    let world = a_world_with_a_grace_of(1).await;
+    let agent = world
+        .a
+        .daemon
+        .holds_a_main_agent_that(
+            &world.on_a,
+            StandInTemperament::IgnoresSigtermWithAChildInItsGroup,
+        )
+        .await;
+    assert!(agent.group_child_is_running(), "the stub started its child");
+
+    // When the home session terminates it
+    let answer = world.terminates(&world.on_a).await;
+
+    // Then the child died with the agent
+    assert_eq!(answer.outcome, "KILLED_AFTER_GRACE");
+    assert!(
+        !agent.group_child_is_running(),
+        "a process in the agent's own group outlived the stop"
+    );
+}
+
+#[tokio::test]
+async fn terminate_runs_as_a_kept_terminate_session_task_whose_log_names_each_step() {
+    // Given a session whose agent ignores SIGTERM
+    let world = a_world_with_a_grace_of(1).await;
+    let _agent = world
+        .a
+        .daemon
+        .holds_a_main_agent_that(&world.on_a, StandInTemperament::IgnoresSigterm)
+        .await;
+
+    // When the home session terminates it
+    let answer = world.terminates(&world.on_a).await;
+
+    // Then the stop ran as the kept terminate_session task the answer names, labelled as a
+    // terminate, whose log tells the SIGTERM, the grace running out and the SIGKILL apart
+    let task = world
+        .termination_task_of(&world.on_a)
+        .await
+        .expect("a terminate_session task of the session");
+    assert_eq!(task.id.0, answer.task_id);
+    assert_eq!(task.retention(), Retention::Kept);
+    assert_eq!(task.labels().get("stop_cause"), Some("terminate"));
+    let log = task.log().expect("a termination task has a line log");
+    let text: Vec<String> = log.tail(50).lines.into_iter().map(|l| l.text).collect();
+    for step in ["SIGTERM", "grace", "SIGKILL"] {
+        assert!(
+            text.iter().any(|line| line.contains(step)),
+            "no log line names {step}: {text:?}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn cancelling_a_termination_task_kills_the_agent_at_once() {
+    // Given an agent that ignores SIGTERM, on a host whose grace is a minute, being terminated
+    let world = Arc::new(a_world_with_a_grace_of(60).await);
+    let agent = world
+        .a
+        .daemon
+        .holds_a_main_agent_that(&world.on_a, StandInTemperament::IgnoresSigterm)
+        .await;
+    let terminating = {
+        let world = Arc::clone(&world);
+        tokio::spawn(async move { world.terminates(&world.on_a).await })
+    };
+    let mut events = world.a.daemon.connection().task_registry().subscribe_list();
+    let task = tokio::time::timeout(Duration::from_secs(10), async {
+        loop {
+            if let Some(task) = world.termination_task_of(&world.on_a).await {
+                break task;
+            }
+            events
+                .recv()
+                .await
+                .expect("the registry announces the task");
+        }
+    })
+    .await
+    .expect("the stop runs as a terminate_session task");
+
+    // When the termination task is cancelled
+    let cancelled_at = Instant::now();
+    world
+        .a
+        .daemon
+        .connection()
+        .task_registry()
+        .cancel_task(&task.id)
+        .await;
+    let answer = terminating.await.expect("the terminate call finishes");
+
+    // Then the agent was killed at once, not at the end of its minute
+    assert_eq!(answer.outcome, "KILLED_ON_CANCEL");
+    assert!(cancelled_at.elapsed() < Duration::from_secs(10));
+    assert!(!agent.is_running());
+}

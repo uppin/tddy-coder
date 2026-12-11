@@ -174,8 +174,14 @@ pub trait ProjectHomePort: Send + Sync {
         query: StartOptionsQuery,
     ) -> anyhow::Result<StartOptions>;
 
-    /// Send SIGTERM to `target`'s process, as the web UI's Terminate does (`#start-parity` 7/9).
-    async fn terminate_session(&self, target: &SessionTarget) -> anyhow::Result<()>;
+    /// Stop `target`'s agent as the web UI's Terminate does — SIGTERM, then SIGKILL after the
+    /// stop grace — and answer once it is gone, with the termination task and how the agent
+    /// ended (`#hard-stop` 1/5). An agent that had already ended answers `AlreadyGone`, which
+    /// the tool reports as its "no running agent" error (`#start-parity` 7/9).
+    async fn terminate_session(
+        &self,
+        target: &SessionTarget,
+    ) -> anyhow::Result<crate::project_home_terminate::TerminationAnswer>;
 
     /// Queue a size walk for the worktree at `path` of `project_id`, or for every worktree of it
     /// when `path` is `None`, as the Worktrees screen's Refresh does; how many were queued

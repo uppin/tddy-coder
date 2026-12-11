@@ -8,16 +8,29 @@ impl TestDaemon {
     /// (its traps installed) when this returns. A `pid` recorded in `.session.yaml` makes a
     /// session active no longer; this does.
     pub async fn holds_a_main_agent(&self, session_id: &str) -> HeldMain {
+        self.holds_a_main_agent_that(session_id, StandInTemperament::HonoursSigterm)
+            .await
+    }
+
+    /// [`Self::holds_a_main_agent`], whose stub behaves as `temperament` says on SIGTERM
+    /// (`#hard-stop` 1/5): one that ignores it stands in for the frozen agent of 2026-12-06.
+    pub async fn holds_a_main_agent_that(
+        &self,
+        session_id: &str,
+        temperament: StandInTemperament,
+    ) -> HeldMain {
         let dir = tempfile::tempdir().expect("a directory for the stub agent");
         let record = dir.path().join("signal-received");
         let ready = dir.path().join("ready");
         let script = dir.path().join("agent.sh");
+        let child_pid = dir.path().join("child-pid");
+        let prelude = temperament.prelude(&record, &child_pid);
         // `DiskFs`: a fixture helper, not production code — but the port guard reads this file
         // textually, and the stub script must be a real executable file either way.
         tddy_fs::DiskFs.write(
             &script,
             format!(
-                "#!/bin/sh\ntrap 'echo TERM > \"{r}\"; exit 0' TERM\ntrap 'echo INT > \"{r}\"; exit 0' INT\ntouch \"{ready}\"\nwhile :; do sleep 0.05; done\n",
+                "#!/bin/sh\n{prelude}trap 'echo INT > \"{r}\"; exit 0' INT\ntouch \"{ready}\"\nwhile :; do sleep 0.05; done\n",
                 r = record.display(),
                 ready = ready.display()
             )
@@ -56,6 +69,7 @@ impl TestDaemon {
         HeldMain {
             pid,
             record,
+            child_pid,
             _dir: dir,
         }
     }
@@ -80,6 +94,7 @@ pub struct HeldMain {
     /// The agent's process id: where a signal to its session lands.
     pub pid: u32,
     record: PathBuf,
+    child_pid: PathBuf,
     _dir: tempfile::TempDir,
 }
 
@@ -134,4 +149,57 @@ pub async fn conversation_is_open(
     host.open_agent_conversations()
         .contains(conversation_id)
         .await
+}
+
+/// How a [`HeldMain`]'s stub answers SIGTERM (`#hard-stop` 1/5).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum StandInTemperament {
+    /// Records `TERM` and exits.
+    HonoursSigterm,
+    /// Ignores SIGTERM: only SIGKILL ends it, as the frozen cursor-agent of 2026-12-06.
+    IgnoresSigterm,
+    /// Ignores SIGTERM, and runs a child in its own process group that ignores it too — so only a
+    /// SIGKILL of the group ends the child.
+    IgnoresSigtermWithAChildInItsGroup,
+}
+
+impl StandInTemperament {
+    /// The stub's lines before it reports ready.
+    fn prelude(self, record: &std::path::Path, child_pid: &std::path::Path) -> String {
+        match self {
+            Self::HonoursSigterm => format!(
+                "trap 'echo TERM > \"{r}\"; exit 0' TERM\n",
+                r = record.display()
+            ),
+            Self::IgnoresSigterm => "trap '' TERM\n".to_string(),
+            // An ignored signal stays ignored in the child the stub starts.
+            Self::IgnoresSigtermWithAChildInItsGroup => format!(
+                "trap '' TERM\n(while :; do sleep 0.05; done) &\necho $! > \"{c}\"\n",
+                c = child_pid.display()
+            ),
+        }
+    }
+}
+
+impl HeldMain {
+    /// Whether the agent's process still exists.
+    pub fn is_running(&self) -> bool {
+        process_exists(self.pid)
+    }
+
+    /// Whether the child the stub started in its group still exists — `false` when it started
+    /// none.
+    pub fn group_child_is_running(&self) -> bool {
+        tddy_fs::DiskFs
+            .read_to_string(&self.child_pid)
+            .ok()
+            .and_then(|text| text.trim().parse::<u32>().ok())
+            .is_some_and(process_exists)
+    }
+}
+
+/// Whether `pid` names a process that is not a zombie.
+fn process_exists(pid: u32) -> bool {
+    tddy_cli_sessions::process_start::process_start(pid).is_some()
+        && unsafe { libc::kill(pid as libc::pid_t, 0) } == 0
 }

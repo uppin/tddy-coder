@@ -354,6 +354,14 @@ every forward is a `FailedPrecondition` naming the call and the peer.
 on its own) and `session_start_timeout()` (clamped to at least one second, as
 `spawn_worker_request_timeout_secs`). `tddy-agent-launch`'s `start_here` runs every start under it.
 
+## `session_stop` — how long a session stop waits before SIGKILL
+
+`DaemonConfig.session_stop: SessionStopConfig` (its own module, `config/session_stop.rs`),
+`session_stop.grace_secs` (`u64`, default **30**). A `terminate_session` task SIGTERMs the
+agent and waits the grace before SIGKILLing it; `stop_answer_deadline()` is the grace plus
+slack, and a `SignalSession` or `TerminateSession` forwarded to another daemon waits that
+deadline instead of the default forward timeout, so a forwarded stop outlives the grace.
+
 ## `peer_calls` — typed RPCs forwarded to a peer
 
 `peer_calls` holds the sixteen typed forwards over `CommonRoom`: each encodes its request, forwards it

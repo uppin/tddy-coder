@@ -242,7 +242,7 @@ export function SessionsDrawerScreen({
   // A successful resume reads the session as live until the listing says so (the pane only).
   const { liveSelectedSession, markSessionResumed } = useResumedSessionLiveness(sortedSessions, selectedSession);
 
-  const { paneError, resuming, reportAttachFailure, handleResume, resume, reactivate, resumeRetry, handleDelete, handleTerminate } =
+  const { paneError, resuming, reportAttachFailure, handleResume, resume, reactivate, resumeRetry, handleDelete, handleTerminate, terminatingSessionId } =
     useSessionsDrawerPaneActions({
       selectedSession,
       selectedSessionId,
@@ -549,6 +549,7 @@ export function SessionsDrawerScreen({
               resumeInFlight={resuming !== null && resuming.sessionId === selectedSession?.sessionId}
               onDelete={handleDelete}
               onTerminate={handleTerminate}
+              terminateInFlight={terminatingSessionId !== null && terminatingSessionId === selectedSession?.sessionId}
               isCreating={mode === "creating"}
               {...sessionPaneClients(mode === "creating", drawerClients, owningHost)}
               host={activeHost}

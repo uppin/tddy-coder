@@ -114,6 +114,14 @@ export interface UseSessionAttachmentResult {
   reset(): void;
 }
 
+/**
+ * How long a Terminate (`signalSession`) waits for its answer: the daemon's SIGTERM grace
+ * (30 s by default) plus the slack a forwarded stop allows (`#hard-stop` 1/5). A stop answers
+ * only once the agent is gone, so the default unary timeout would give up on a stopped agent
+ * that simply used its whole grace.
+ */
+export const TERMINATE_CALL_TIMEOUT_MS = 40_000;
+
 export function useSessionAttachment(): UseSessionAttachmentResult {
   const [attachment, setAttachment] = useState<SessionAttachment>(NOT_ATTACHED);
   const [resumeNotice, setResumeNotice] = useState<string | null>(null);
@@ -229,7 +237,13 @@ export function useSessionAttachment(): UseSessionAttachmentResult {
   const signalSession = useCallback(
     async (sessionId: string, signal: number, sessionToken: string, client: ConnectionClient) => {
       try {
-        await client.signalSession({ sessionToken, sessionId, signal });
+        // A stop answers only once the agent is gone — up to the daemon's SIGTERM grace (30 s
+        // by default) plus its answer slack — so the call waits that long instead of the
+        // transport default (#hard-stop 1/5).
+        await client.signalSession(
+          { sessionToken, sessionId, signal },
+          { timeoutMs: TERMINATE_CALL_TIMEOUT_MS },
+        );
       } catch (err) {
         setAttachment({ state: { status: "error", error: rpcFailureText(err) }, hint: null });
       }

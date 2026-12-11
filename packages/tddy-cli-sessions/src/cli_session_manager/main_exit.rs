@@ -41,15 +41,16 @@ pub(crate) fn describe_main_exit(
 }
 
 /// Log `session_id`'s ended `main` under `status`: a failure or a non-zero exit at `warn`, any
-/// other end at `info`.
-pub(crate) fn log_main_exit(session_id: &str, watch: &MainExitWatch, status: &TaskStatus) {
+/// other end at `info` — unless the daemon was stopping that main, which is a stop whatever the
+/// exit status.
+pub(crate) fn log_main_exit(
+    session_id: &str,
+    watch: &MainExitWatch,
+    status: &TaskStatus,
+    stopped_by_daemon: bool,
+) {
     let line = watch.describe(session_id, status);
-    let failed = match status {
-        TaskStatus::Failed { .. } => true,
-        TaskStatus::Completed { exit_code } => exit_code.is_some_and(|code| code != 0),
-        _ => false,
-    };
-    if failed {
+    if exit_is_a_failure(status, stopped_by_daemon) {
         log::warn!(target: "tddy_daemon::claude_cli_session", "{line}");
     } else {
         log::info!(target: "tddy_daemon::claude_cli_session", "{line}");
@@ -78,9 +79,54 @@ pub(crate) fn outcome_of(status: &TaskStatus) -> String {
     }
 }
 
+/// Whether an ended main's exit is a failure, logged at `warn`: a failed task or a non-zero exit —
+/// unless the daemon was stopping that main (`#hard-stop` 1/5). A stopped main's exit status is
+/// whatever its process answers the signal with: a direct `coder ssh` client exits 1 on SIGTERM, and
+/// that is a stop, not a failure (`docs/dev/todo/2026-11-22-coder-target-stop-reads-exit-code-1.md`).
+pub(crate) fn exit_is_a_failure(status: &TaskStatus, stopped_by_daemon: bool) -> bool {
+    if stopped_by_daemon {
+        return false;
+    }
+    match status {
+        TaskStatus::Failed { .. } => true,
+        TaskStatus::Completed { exit_code } => exit_code.is_some_and(|code| code != 0),
+        _ => false,
+    }
+}
+
+impl super::CliSessionManager {
+    /// Record that the daemon is ending `session_id`'s main (a termination task is about to signal
+    /// it), so the main's exit is logged and announced as stopped by the daemon whatever its exit
+    /// status (`#hard-stop` 1/5).
+    pub async fn mark_main_stopping(&self, session_id: &str) {
+        self.mains_stopping
+            .write()
+            .await
+            .insert(session_id.to_string());
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_main_the_daemon_was_stopping_is_not_a_failure_whatever_its_exit_status() {
+        // Given a direct coder client that answered the daemon's SIGTERM with exit 1
+        let status = TaskStatus::Completed { exit_code: Some(1) };
+
+        // Then its end is a stop, not a failure
+        assert!(!exit_is_a_failure(&status, true));
+    }
+
+    #[test]
+    fn a_main_that_exits_non_zero_on_its_own_is_still_a_failure() {
+        // Given a main nobody stopped that exited 1
+        let status = TaskStatus::Completed { exit_code: Some(1) };
+
+        // Then it is a failure
+        assert!(exit_is_a_failure(&status, false));
+    }
 
     #[test]
     fn an_ended_main_is_described_with_its_outcome_and_lifetime() {

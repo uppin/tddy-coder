@@ -1,0 +1,39 @@
+# oversized-file: test_util (held agents)
+
+**Location:** `packages/tddy-session-lifecycle/src/test_util.rs`
+**Category:** oversized-file
+**Detected:** 2026-12-11 by `/pr-wrap` 3.5 file-length gate
+**Metrics:** 531 → 544 production lines (+13 by `#hard-stop` 1/5, PR #1189: the
+termination-task test helpers)
+**Restructure:** required — a split of the held-agent stubs (`held_agents.rs` already
+exists beside it; move the remaining builders there or into per-suite helpers)
+**Status:** Open
+
+## Measurement history
+
+| Run | Production lines | Note |
+|---|---|---|
+| 2026-12-11 | 531 → 544 | first detection, at the gate; #1189's `held_agents` stub wiring grew it by 13 lines |
+
+## What the tool found
+
+The `/pr-wrap` 3.5 gate counts non-test production lines over the PR range (`git diff
+--name-status -M <merge-base>..HEAD`, lines before the first `#[cfg(test)]`). The file was
+already at 531 lines before this PR.
+
+## Why it matters here
+
+Test helpers accrete the same way production code does: each new suite's stub lands as
+another builder, and the shared file keeps absorbing them.
+
+## What would close it
+
+Move the remaining builders into `held_agents.rs` or the suites that use them, leaving
+`test_util.rs` as the thin re-export. Deferred here: nodes further up the `#hard-stop`
+stack touch this file, so splitting it now would cascade conflicts through their diffs.
+Defer to a follow-up branch after the stack lands.
+
+## Verified by hand
+
+2026-12-11 — measured directly at the gate (command above). Not re-derived by an
+analyzer.

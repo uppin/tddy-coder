@@ -1,0 +1,475 @@
+//! Every per-session stop runs as a `terminate_session` task (`#hard-stop` 1/5).
+//!
+//! The task SIGTERMs the session's [`StopTarget`], waits up to its grace for it to exit — checking
+//! all the while that the pid still names the process that started when the agent did — and
+//! SIGKILLs it, with its own process group when it leads one ([`group_to_kill`]), if it is still
+//! running when the grace runs out. Cancelling the task kills at once. Its line log names each
+//! step; it is kept 24 h, so the Tasks page and `ListTasks` show how every stop went.
+//!
+//! The agent's pid is never put in this task's own `pid_slot`: the registry's cancel safety net
+//! signals that slot, and would race the task's own escalation.
+//!
+//! [`group_to_kill`]: crate::stop_target::group_to_kill
+//!
+//! PRD: docs/ft/daemon/1-WIP/PRD-2026-12-09-hard-stop-terminate-task.md
+
+use std::collections::BTreeMap;
+use std::sync::Arc;
+use std::time::Duration;
+
+use async_trait::async_trait;
+use tddy_service::proto::session::StopOutcome;
+use tddy_task::{
+    Retention, TaskBody, TaskContext, TaskHandle, TaskLabels, TaskRegistry, TaskSpec, TaskStatus,
+};
+
+use crate::stop_target::{group_to_kill, ProcessRole, StopTarget};
+
+/// The task kind every session stop runs as.
+pub const TERMINATE_TASK_KIND: &str = "terminate_session";
+
+/// The label naming what stopped the session.
+pub const LABEL_STOP_CAUSE: &str = "stop_cause";
+
+/// How often a running agent is checked for having ended while its grace runs. This is the
+/// process probe's own cadence, not a test sleep: no test asserts on it.
+const POLL: Duration = Duration::from_millis(50);
+
+/// What stopped a session, carried as [`LABEL_STOP_CAUSE`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum StopCause {
+    /// The web Terminate, `SignalSession` SIGTERM/SIGKILL, or the `TerminateSession` tool.
+    Terminate,
+    /// `CloseSession` ending the session's main.
+    Close,
+    /// `DeleteSession`, before anything else the session holds is stopped.
+    Delete,
+    /// A project's delete or update ending its sessions.
+    ProjectDelete,
+}
+
+impl StopCause {
+    /// The label value: `terminate`, `close`, `delete`, `project_delete`.
+    #[must_use]
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Terminate => "terminate",
+            Self::Close => "close",
+            Self::Delete => "delete",
+            Self::ProjectDelete => "project_delete",
+        }
+    }
+}
+
+/// How a stopped agent ended.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum TerminationOutcome {
+    /// It exited `after` its SIGTERM, within the grace.
+    ExitedOnSigterm { after: Duration },
+    /// It was still running when `grace` ran out, and was SIGKILLed.
+    KilledAfterGrace { grace: Duration },
+    /// The task was cancelled, which kills at once.
+    KilledOnCancel,
+    /// Nothing was running when the stop reached it.
+    AlreadyGone,
+}
+
+impl TerminationOutcome {
+    /// The outcome as `SignalSessionResponse.outcome` carries it.
+    #[must_use]
+    pub fn to_proto(&self) -> StopOutcome {
+        match self {
+            Self::ExitedOnSigterm { .. } => StopOutcome::ExitedOnSigterm,
+            Self::KilledAfterGrace { .. } => StopOutcome::KilledAfterGrace,
+            Self::KilledOnCancel => StopOutcome::KilledOnCancel,
+            Self::AlreadyGone => StopOutcome::AlreadyGone,
+        }
+    }
+
+    /// The outcome's short name on the wire: the task result and the `TerminateSession`
+    /// tool answer spell it `KILLED_AFTER_GRACE`, not the proto's `STOP_OUTCOME_*` form.
+    #[must_use]
+    pub fn name(&self) -> &'static str {
+        match self {
+            Self::ExitedOnSigterm { .. } => "EXITED_ON_SIGTERM",
+            Self::KilledAfterGrace { .. } => "KILLED_AFTER_GRACE",
+            Self::KilledOnCancel => "KILLED_ON_CANCEL",
+            Self::AlreadyGone => "ALREADY_GONE",
+        }
+    }
+
+    /// Parse [`name`](Self::name) back. The wire carries no spans, so a parsed timed
+    /// outcome reports zero — the task's line log holds the measured one.
+    fn from_name(name: &str) -> Option<Self> {
+        match name {
+            "EXITED_ON_SIGTERM" => Some(Self::ExitedOnSigterm {
+                after: Duration::ZERO,
+            }),
+            "KILLED_AFTER_GRACE" => Some(Self::KilledAfterGrace {
+                grace: Duration::ZERO,
+            }),
+            "KILLED_ON_CANCEL" => Some(Self::KilledOnCancel),
+            "ALREADY_GONE" => Some(Self::AlreadyGone),
+            _ => None,
+        }
+    }
+}
+
+/// The `terminate_session` task's body: SIGTERM, the grace, SIGKILL.
+pub struct TerminateAgent {
+    pub target: StopTarget,
+    pub grace: Duration,
+    pub cli: Arc<tddy_cli_sessions::cli_session_manager::CliSessionManager>,
+    /// The session being stopped, for the task's line log.
+    pub session_id: String,
+}
+
+#[async_trait]
+impl TaskBody for TerminateAgent {
+    async fn run(self: Box<Self>, ctx: TaskContext) -> TaskStatus {
+        let outcome = self.terminate(&ctx).await;
+        ctx.set_result(serde_json::json!({"outcome": outcome.name()}).to_string());
+        TaskStatus::Completed { exit_code: None }
+    }
+}
+
+impl TerminateAgent {
+    /// SIGTERM the target, wait the grace for it to exit (a cancel kills at once), then SIGKILL
+    /// what is still running — each step on the task's line log.
+    async fn terminate(&self, ctx: &TaskContext) -> TerminationOutcome {
+        let started = tokio::time::Instant::now();
+        if !self.target.is_running(&self.cli).await {
+            self.log(ctx, format!("{}: already gone", self.session_id));
+            return TerminationOutcome::AlreadyGone;
+        }
+        self.send_sigterm(ctx).await;
+        let deadline = started + self.grace;
+        let cancel = ctx.cancel_token();
+        loop {
+            tokio::select! {
+                () = cancel.cancelled() => {
+                    self.log(ctx, format!("{}: cancelled; SIGKILL now", self.session_id));
+                    self.kill_now(ctx).await;
+                    return TerminationOutcome::KilledOnCancel;
+                }
+                () = tokio::time::sleep_until(deadline) => {
+                    break;
+                }
+                () = tokio::time::sleep(POLL) => {
+                    if !self.target.is_running(&self.cli).await {
+                        let after = started.elapsed();
+                        self.log(ctx, format!("{}: exited after {:.1}s", self.session_id, after.as_secs_f64()));
+                        return TerminationOutcome::ExitedOnSigterm { after };
+                    }
+                }
+            }
+        }
+        if !self.target.is_running(&self.cli).await {
+            let after = started.elapsed();
+            self.log(
+                ctx,
+                format!(
+                    "{}: exited after {:.1}s",
+                    self.session_id,
+                    after.as_secs_f64()
+                ),
+            );
+            return TerminationOutcome::ExitedOnSigterm { after };
+        }
+        self.log(
+            ctx,
+            format!(
+                "{}: grace of {:.0}s ran out; SIGKILL now",
+                self.session_id,
+                self.grace.as_secs_f64()
+            ),
+        );
+        self.kill_now(ctx).await;
+        TerminationOutcome::KilledAfterGrace { grace: self.grace }
+    }
+
+    /// SIGTERM the target: a tmux run's pane only after its tmux session is killed (its agent
+    /// outlives a bare session kill when it ignores SIGHUP), a process tab through its holder,
+    /// any other process directly.
+    async fn send_sigterm(&self, ctx: &TaskContext) {
+        match &self.target {
+            StopTarget::Process { pid, role, .. } => match role {
+                ProcessRole::TmuxPane {
+                    os_user,
+                    tmux_session,
+                } => {
+                    kill_tmux_session_blocking(os_user, tmux_session).await;
+                    self.log(
+                        ctx,
+                        format!(
+                            "{}: tmux session {tmux_session:?} killed; SIGTERM {pid}",
+                            self.session_id
+                        ),
+                    );
+                    signal_pid(*pid, libc::SIGTERM);
+                    self.log(ctx, format!("{}: SIGTERM {pid}", self.session_id));
+                }
+                ProcessRole::PtyMain | ProcessRole::SandboxRunner => {
+                    signal_pid(*pid, libc::SIGTERM);
+                    self.log(ctx, format!("{}: SIGTERM {pid}", self.session_id));
+                }
+            },
+            StopTarget::ProcessTab { session_id } => {
+                if self
+                    .cli
+                    .signal_process_tab(session_id, libc::SIGTERM)
+                    .await
+                    .is_err()
+                {
+                    self.log(
+                        ctx,
+                        format!("{session_id}: process tab already gone at SIGTERM"),
+                    );
+                } else {
+                    self.log(ctx, format!("{session_id}: SIGTERM its process tab"));
+                }
+            }
+        }
+        self.log(
+            ctx,
+            format!(
+                "{}: waiting out the {:.0}s grace",
+                self.session_id,
+                self.grace.as_secs_f64()
+            ),
+        );
+    }
+
+    /// SIGKILL the target's pid while it still names the agent, plus the agent's own process
+    /// group when it leads one — and a process tab through its holder.
+    async fn kill_now(&self, ctx: &TaskContext) {
+        match &self.target {
+            StopTarget::Process { pid, .. } => {
+                let daemon_pgid = unsafe { libc::getpgid(0) };
+                let agent_pgid = unsafe { libc::getpgid(*pid as libc::pid_t) };
+                let group = if agent_pgid > 0 {
+                    group_to_kill(*pid, agent_pgid, daemon_pgid)
+                } else {
+                    None
+                };
+                if signal_if_still(*pid, libc::SIGKILL) {
+                    self.log(ctx, format!("{}: SIGKILL {pid}", self.session_id));
+                }
+                if let Some(pgid) = group {
+                    if unsafe { libc::killpg(pgid, libc::SIGKILL) } == 0 {
+                        self.log(ctx, format!("{}: SIGKILL group {pgid}", self.session_id));
+                    }
+                }
+            }
+            StopTarget::ProcessTab { session_id } => {
+                if self
+                    .cli
+                    .signal_process_tab(session_id, libc::SIGKILL)
+                    .await
+                    .is_err()
+                {
+                    self.log(
+                        ctx,
+                        format!("{session_id}: process tab already gone at SIGKILL"),
+                    );
+                } else {
+                    self.log(ctx, format!("{session_id}: SIGKILL its process tab"));
+                }
+            }
+        }
+    }
+
+    /// One line on the task's line log, when it was spawned with one.
+    fn log(&self, ctx: &TaskContext, line: String) {
+        if let Some(log) = ctx.log() {
+            log.append(tddy_task::LogStream::Info, &line);
+        }
+        log::info!(target: "tddy_daemon::terminate_session", "{line}");
+    }
+}
+
+/// `kill(pid, signal)`, ignoring whether it landed: the wait loop reads whether the target is
+/// still running, which is the only answer that matters.
+fn signal_pid(pid: u32, signal: libc::c_int) {
+    unsafe {
+        libc::kill(pid as libc::pid_t, signal);
+    }
+}
+
+/// `kill(pid, signal)` when the process is alive, saying whether it was signalled.
+fn signal_if_still(pid: u32, signal: libc::c_int) -> bool {
+    let alive = unsafe { libc::kill(pid as libc::pid_t, 0) } == 0;
+    if !alive {
+        return false;
+    }
+    signal_pid(pid, signal);
+    true
+}
+
+/// Kill `os_user`'s tmux session `name` off the async runtime: `tmux kill-session` blocks, and a
+/// kill that fails is logged — the pane SIGTERM below still runs, so a session the kill missed
+/// is still ended.
+async fn kill_tmux_session_blocking(os_user: &str, name: &str) {
+    let (user, session) = (os_user.to_string(), name.to_string());
+    let (kill_user, kill_session) = (user.clone(), session.clone());
+    match tokio::task::spawn_blocking(move || {
+        tddy_cli_sessions::tmux::kill_tmux_session(&kill_user, &kill_session)
+    })
+    .await
+    {
+        Ok(Ok(())) => {}
+        Ok(Err(error)) => log::warn!(
+            target: "tddy_daemon::terminate_session",
+            "could not kill tmux session {session:?} of {user}: {error}"
+        ),
+        Err(error) => log::warn!(
+            target: "tddy_daemon::terminate_session",
+            "the kill of tmux session {session:?} of {user} did not finish: {error}"
+        ),
+    }
+}
+
+/// Spawn the `terminate_session` task stopping `target` — kept, with a line log, owned by
+/// `session_id` and labelled with `cause` — and return its handle.
+pub async fn spawn_termination(
+    registry: &TaskRegistry,
+    session_id: &str,
+    cause: StopCause,
+    body: TerminateAgent,
+) -> Arc<TaskHandle> {
+    registry
+        .spawn_with(
+            body,
+            TaskSpec {
+                kind: TERMINATE_TASK_KIND.to_string(),
+                session_id: session_id.to_string(),
+                labels: TaskLabels(BTreeMap::from([(
+                    LABEL_STOP_CAUSE.to_string(),
+                    cause.label().to_string(),
+                )])),
+                retention: Retention::Kept,
+                with_log: true,
+                ..Default::default()
+            },
+        )
+        .await
+}
+
+/// Wait for a termination task to end, and read how its agent ended.
+pub async fn termination_outcome(handle: &TaskHandle) -> Result<TerminationOutcome, String> {
+    let mut watch = handle.status_watch();
+    loop {
+        if watch.borrow().is_terminal() {
+            break;
+        }
+        watch
+            .changed()
+            .await
+            .map_err(|_| "the termination task ended without reporting".to_string())?;
+    }
+    // The wire carries only the outcome's name (the proto has no room for the durations), so a
+    // parsed `ExitedOnSigterm`/`KilledAfterGrace` reports a zero span: the task's line log holds
+    // the measured one.
+    let json = handle
+        .result_json
+        .lock()
+        .map_err(|_| "the termination task's result is unreadable".to_string())?
+        .clone()
+        .ok_or_else(|| "the termination task reported no outcome".to_string())?;
+    let value: serde_json::Value = serde_json::from_str(&json)
+        .map_err(|e| format!("the termination task's outcome is not JSON: {e}"))?;
+    match value.get("outcome").and_then(|outcome| outcome.as_str()) {
+        Some(name) => TerminationOutcome::from_name(name)
+            .ok_or_else(|| format!("the termination task reported an unknown outcome: {name}")),
+        None => Err("the termination task reported no outcome".to_string()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn each_way_an_agent_ends_maps_to_its_stop_outcome() {
+        // Given each way a termination ends
+        let mapped = [
+            TerminationOutcome::ExitedOnSigterm {
+                after: Duration::from_millis(300),
+            }
+            .to_proto(),
+            TerminationOutcome::KilledAfterGrace {
+                grace: Duration::from_secs(30),
+            }
+            .to_proto(),
+            TerminationOutcome::KilledOnCancel.to_proto(),
+            TerminationOutcome::AlreadyGone.to_proto(),
+        ];
+
+        // Then each reads as its own outcome on the wire
+        assert_eq!(
+            mapped,
+            [
+                StopOutcome::ExitedOnSigterm,
+                StopOutcome::KilledAfterGrace,
+                StopOutcome::KilledOnCancel,
+                StopOutcome::AlreadyGone,
+            ]
+        );
+    }
+
+    #[test]
+    fn every_outcome_name_parses_back_to_itself() {
+        // Given each way a termination ends
+        let outcomes = [
+            TerminationOutcome::ExitedOnSigterm {
+                after: Duration::from_millis(300),
+            },
+            TerminationOutcome::KilledAfterGrace {
+                grace: Duration::from_secs(30),
+            },
+            TerminationOutcome::KilledOnCancel,
+            TerminationOutcome::AlreadyGone,
+        ];
+
+        // Then each name parses back to the same outcome, with a zero span: the wire
+        // carries only the name, and the task's line log holds the measured span
+        let parsed: Vec<TerminationOutcome> = outcomes
+            .iter()
+            .map(|outcome| {
+                TerminationOutcome::from_name(outcome.name())
+                    .unwrap_or_else(|| panic!("the name {:?} did not parse", outcome.name()))
+            })
+            .collect();
+        assert_eq!(
+            parsed,
+            [
+                TerminationOutcome::ExitedOnSigterm {
+                    after: Duration::ZERO,
+                },
+                TerminationOutcome::KilledAfterGrace {
+                    grace: Duration::ZERO,
+                },
+                TerminationOutcome::KilledOnCancel,
+                TerminationOutcome::AlreadyGone,
+            ]
+        );
+        assert_eq!(
+            TerminationOutcome::from_name("STOP_OUTCOME_KILLED_ON_CANCEL"),
+            None
+        );
+    }
+
+    #[test]
+    fn every_stop_cause_has_its_own_label() {
+        // Then the label tells the causes apart
+        assert_eq!(
+            [
+                StopCause::Terminate.label(),
+                StopCause::Close.label(),
+                StopCause::Delete.label(),
+                StopCause::ProjectDelete.label(),
+            ],
+            ["terminate", "close", "delete", "project_delete"]
+        );
+    }
+}

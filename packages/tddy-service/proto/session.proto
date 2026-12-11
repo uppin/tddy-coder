@@ -671,6 +671,25 @@ message SignalSessionRequest {
 message SignalSessionResponse {
   bool ok = 1;
   string message = 2;
+  // The `terminate_session` task a SIGTERM or SIGKILL ran as (`#hard-stop` 1/5); empty for SIGINT,
+  // which is a single signal. The task is kept 24 h, and its log names each step of the stop.
+  string task_id = 3;
+  // How the agent ended. The answer comes only once it is gone.
+  StopOutcome outcome = 4;
+}
+
+// How a stopped session's agent ended (`#hard-stop` 1/5).
+enum StopOutcome {
+  // SIGINT, or a daemon that predates the termination task.
+  STOP_OUTCOME_UNSPECIFIED = 0;
+  // It exited within its grace after SIGTERM.
+  STOP_OUTCOME_EXITED_ON_SIGTERM = 1;
+  // It was still running when the grace ran out, and was SIGKILLed with its own process group.
+  STOP_OUTCOME_KILLED_AFTER_GRACE = 2;
+  // Its termination task was cancelled, which kills at once.
+  STOP_OUTCOME_KILLED_ON_CANCEL = 3;
+  // It had already ended when the stop reached it.
+  STOP_OUTCOME_ALREADY_GONE = 4;
 }
 
 // What makes a `workspace` session an agent clone. See StartSessionRequest.agent_clone.

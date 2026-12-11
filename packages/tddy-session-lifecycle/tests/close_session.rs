@@ -1905,3 +1905,34 @@ async fn a_close_cancelled_while_it_ends_the_tabs_skips_every_removal() {
         "{events:?}"
     );
 }
+
+// A close's stop of its main runs as a termination task (`#hard-stop` 1/5)
+// ---------------------------------------------------------------------------
+
+#[tokio::test]
+#[serial_test::serial]
+async fn close_kills_a_main_that_ignores_sigterm_after_the_grace() {
+    // Given a session whose agent ignores SIGHUP and SIGTERM, so only a SIGKILL ends it
+    let daemon =
+        a_daemon_whose_agent(AgentTemperament::IgnoresHangupAndTerminationAndNeverReadsItsPane)
+            .await;
+    let (session_id, _name) = daemon.a_running_tmux_session().await;
+    let agent = daemon.agent_pid_of(&session_id);
+
+    // When the session is closed
+    daemon.closes(&session_id).await.outcome();
+
+    // Then the close's stop of its main ran as a terminate_session task labelled as a close, which
+    // ended only once its agent was killed
+    let task = daemon
+        .host
+        .task_registry()
+        .list()
+        .await
+        .into_iter()
+        .find(|task| task.kind == "terminate_session" && task.session_id == session_id)
+        .expect("the close ended its main through a terminate_session task");
+    assert_eq!(task.labels().get("stop_cause"), Some("close"));
+    assert!(task.status().is_terminal(), "{:?}", task.status());
+    assert!(!a_process_is_alive(agent), "the agent outlived its close");
+}

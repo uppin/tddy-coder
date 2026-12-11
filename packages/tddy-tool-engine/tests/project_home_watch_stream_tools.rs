@@ -116,7 +116,10 @@ impl ProjectHomePort for FakeStreams {
     async fn start_options(&self, _: &str, _: StartOptionsQuery) -> anyhow::Result<StartOptions> {
         anyhow::bail!("not used by the stream tool")
     }
-    async fn terminate_session(&self, _: &SessionTarget) -> anyhow::Result<()> {
+    async fn terminate_session(
+        &self,
+        _: &SessionTarget,
+    ) -> anyhow::Result<tddy_tool_engine::project_home_terminate::TerminationAnswer> {
         anyhow::bail!("not used by the stream tool")
     }
     async fn refresh_worktree_disk_usage(
@@ -480,7 +483,10 @@ impl ProjectHomePort for FakeWaits {
     async fn start_options(&self, _: &str, _: StartOptionsQuery) -> anyhow::Result<StartOptions> {
         anyhow::bail!("not used by the wait tools")
     }
-    async fn terminate_session(&self, _: &SessionTarget) -> anyhow::Result<()> {
+    async fn terminate_session(
+        &self,
+        _: &SessionTarget,
+    ) -> anyhow::Result<tddy_tool_engine::project_home_terminate::TerminationAnswer> {
         anyhow::bail!("not used by the wait tools")
     }
     async fn refresh_worktree_disk_usage(

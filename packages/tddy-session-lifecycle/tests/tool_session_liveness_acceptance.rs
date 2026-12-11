@@ -18,10 +18,11 @@ use std::time::Duration;
 
 use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_daemon_kernel::config::DaemonConfig;
-use tddy_rpc::{Code, Request};
+use tddy_rpc::Request;
 use tddy_service::proto::session::{
     DeleteSessionRequest, ListSessionsRequest, ResumeSessionRequest,
     SessionService as SessionServiceTrait, Signal, SignalSessionRequest, StartSessionRequest,
+    StopOutcome,
 };
 use tddy_session_lifecycle::connection_service::DaemonSessionHost;
 use tddy_session_lifecycle::test_util::TEST_TOKEN;
@@ -427,7 +428,7 @@ async fn signalling_a_running_tool_session_reaches_its_tddy_coder() {
 
 #[tokio::test]
 #[serial_test::serial]
-async fn signalling_a_stopped_tool_session_is_refused() {
+async fn signalling_a_stopped_tool_session_answers_already_gone() {
     // Given a tool session whose coder has exited, its recorded pid naming an unrelated process
     let mut daemon = a_tool_daemon();
     let session_id = daemon
@@ -436,11 +437,26 @@ async fn signalling_a_stopped_tool_session_is_refused() {
     daemon.the_coder_exits(&session_id).await;
 
     // When the session is terminated
-    let signalled = daemon.signals(&session_id, Signal::Sigterm).await;
+    let answered = daemon
+        .daemon
+        .signal_session(Request::direct(SignalSessionRequest {
+            session_token: TEST_TOKEN.to_string(),
+            session_id: session_id.clone(),
+            signal: Signal::Sigterm as i32,
+            control_token: String::new(),
+        }))
+        .await
+        .expect("a stop past its coder answers ALREADY_GONE")
+        .into_inner();
 
-    // Then the signal is refused, and the unrelated process is untouched
-    let refusal = signalled.expect_err("there is no tddy-coder to signal");
-    assert_eq!(refusal.code, Code::FailedPrecondition);
+    // Then the stop answers that the coder is already gone, and the unrelated process
+    // is untouched: the recorded pid is never signalled
+    assert!(answered.ok, "an already-gone stop still answers ok");
+    assert_eq!(
+        answered.outcome,
+        StopOutcome::AlreadyGone as i32,
+        "nothing held answers ALREADY_GONE"
+    );
     assert!(
         daemon.unrelated.is_running(),
         "the recorded pid is never signalled"

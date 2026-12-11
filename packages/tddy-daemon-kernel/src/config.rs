@@ -240,6 +240,11 @@ pub struct DaemonConfig {
     /// transport message-size limit.
     #[serde(default = "default_max_attachment_bytes")]
     pub max_attachment_bytes: u64,
+
+    /// `session_stop:` — the SIGTERM grace every per-session stop gives its agent before the
+    /// SIGKILL (`#hard-stop` 1/5). Absent = [`SessionStopConfig::default`]: 30 s.
+    #[serde(default)]
+    pub session_stop: SessionStopConfig,
 }
 
 /// 64 MiB — comfortably above a screenshot, a PDF spec or a log excerpt, well below anything that
@@ -291,6 +296,7 @@ impl Default for DaemonConfig {
             debug: None,
             app_debug_tools: None,
             max_attachment_bytes: default_max_attachment_bytes(),
+            session_stop: SessionStopConfig::default(),
         }
     }
 }
@@ -344,6 +350,10 @@ pub struct TelegramConfig {
     pub chat_ids: Vec<i64>,
 }
 
+pub use crate::config::session_stop::{
+    SessionStopConfig, DEFAULT_STOP_GRACE_SECS, STOP_ANSWER_SLACK,
+};
+
 pub use crate::config::screen_sharing::{
     resolve_ios_simulator_binary_path, resolve_rdp_binary_path, resolve_vnc_binary_path,
     resolve_x11vnc_binary_path, ScreenSharingConfig,
@@ -357,6 +367,7 @@ mod removed_agent_keys;
 mod sandbox_paths;
 mod screen_sharing;
 mod sections;
+mod session_stop;
 mod ssh_keys;
 mod timings;
 #[cfg(test)]

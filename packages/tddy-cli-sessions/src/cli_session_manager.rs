@@ -6,7 +6,7 @@
 //!
 //! Historical import path `claude_cli_session` re-exports this module for compatibility.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::atomic::AtomicBool;
 use std::sync::Arc;
@@ -142,7 +142,14 @@ pub struct CliSessionManager {
     process_tabs: process_tab::ProcessTabs,
     /// The sessions whose `main` is being (re)launched — [`Self::claim_main_launch`].
     main_launches: main_launch_claim::MainLaunches,
+    /// The sessions the daemon is ending — [`Self::mark_main_stopping`]: each one's main exit
+    /// is logged as stopped by the daemon whatever its exit status (`#hard-stop` 1/5).
+    mains_stopping: MainsStopping,
 }
+
+/// The sessions the daemon is ending: [`CliSessionManager::mark_main_stopping`] inserts, the
+/// main's exit log takes out.
+type MainsStopping = Arc<RwLock<HashSet<String>>>;
 
 impl Default for CliSessionManager {
     fn default() -> Self {
@@ -181,6 +188,7 @@ impl CliSessionManager {
             tab_rosters: crate::tab_roster_store::TabRosterStore::new(),
             process_tabs: process_tab::ProcessTabs::default(),
             main_launches: main_launch_claim::MainLaunches::default(),
+            mains_stopping: Arc::new(RwLock::new(HashSet::new())),
         }
     }
 

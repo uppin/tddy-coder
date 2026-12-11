@@ -176,6 +176,29 @@ before the session directory goes. This applies to every cancel of a streamed st
 - Only the local branch is deleted: a branch the start pushed to origin (`create_remote_branch`)
   stays there (`docs/dev/todo/2026-10-25-cancelled-start-leaves-its-pushed-branch-on-origin.md`).
 
+### Session stops run as tasks
+
+Every per-session stop — the web Terminate, `SignalSession` SIGTERM/SIGKILL, the
+project-home `TerminateSession` tool, Close, Delete, project delete, a local tmux run's
+end — runs as a task of kind `terminate_session`
+(`packages/tddy-agent-launch/src/terminate_task.rs`), carrying the stopping session and
+a `stop_cause` label (`terminate`, `close`, `delete`, `project_delete`). The task:
+
+1. SIGTERMs the session's stop target — the process the daemon holds for the agent,
+   resolved from the process tab, the local tmux run's pane, the sandbox runner, or the
+   main PTY child, each identified by pid **and** start time so a reissued pid is never
+   signalled;
+2. waits up to `session_stop.grace_secs` (default 30, daemon YAML) for it to exit;
+3. SIGKILLs it when the grace runs out — and its process group when the agent leads one
+   and that group is not the daemon's own.
+
+The stop answers only once the agent is gone, with the task id and how it ended
+(`EXITED_ON_SIGTERM`, `KILLED_AFTER_GRACE`, `KILLED_ON_CANCEL`, `ALREADY_GONE`).
+Cancelling a termination task SIGKILLs at once. The task is kept 24 hours with a line
+log of each step, so every stop leaves its record in Tasks. SIGINT stays a single
+signal. A stop forwarded to another daemon is given a deadline of the grace plus slack,
+not the default forward timeout.
+
 ### Retention / cap policy
 
 Because every `ExecuteTool` invocation becomes a task (including instant ones), the registry must be

@@ -276,23 +276,32 @@ impl ProjectHomePort for DaemonProjectHome {
             .await
     }
 
-    /// SIGTERM to `target`'s process — and its tmux session, for a tmux run — delivered as
-    /// `SignalSession` delivers it, on the sessions
-    /// directory this port reads the target from (`#start-parity` 7/9). The record, worktree and
-    /// branch are left as they are.
-    async fn terminate_session(&self, target: &SessionTarget) -> anyhow::Result<()> {
+    /// Stop `target`'s agent as a `terminate_session` task — SIGTERM, the stop grace, then
+    /// SIGKILL — answering once it is gone (`#hard-stop` 1/5, `#start-parity` 7/9). The record,
+    /// worktree and branch are left as they are.
+    async fn terminate_session(
+        &self,
+        target: &SessionTarget,
+    ) -> anyhow::Result<tddy_tool_engine::project_home_terminate::TerminationAnswer> {
         let session_dir = unified_session_dir_path(&self.sessions_base, &target.session_id);
-        self.launch
+        let report = self
+            .launch
             .terminate_session_dir(
                 &self.os_user,
                 &session_dir,
                 &target.session_id,
                 Signal::Sigterm as i32,
                 &self.session_token,
+                tddy_agent_launch::terminate_task::StopCause::Terminate,
             )
             .await
             .map_err(status_error)?;
-        Ok(())
+        Ok(
+            tddy_tool_engine::project_home_terminate::TerminationAnswer {
+                task_id: report.task_id,
+                outcome: report.outcome,
+            },
+        )
     }
 
     /// Enqueue the Worktrees screen's size walk: one worktree (membership-checked on git's own

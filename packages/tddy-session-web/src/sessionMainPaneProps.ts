@@ -71,6 +71,9 @@ export interface SessionMainPaneProps {
   resumeInFlight?: boolean;
   onDelete: (sessionId: string) => void;
   onTerminate: (sessionId: string) => void;
+  /** Whether the selected session's Terminate is in flight: the stop answers only once the
+   *  agent is gone, so the inspector's button reads "Terminating…" and is disabled. */
+  terminateInFlight?: boolean;
   // Create session mode
   isCreating?: boolean;
   /** The New-session form's pre-fill: what NewSessionModal's **More options** handed over (n34).

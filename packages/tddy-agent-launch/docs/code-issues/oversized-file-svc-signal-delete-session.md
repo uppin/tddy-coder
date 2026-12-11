@@ -1,0 +1,42 @@
+# oversized-file: svc_signal_delete_session
+
+**Location:** `packages/tddy-agent-launch/src/svc_signal_delete_session.rs`
+**Category:** oversized-file
+**Detected:** 2026-12-11 by `/pr-wrap` 3.5 file-length gate
+**Metrics:** 541 → 680 production lines (+139 by `#hard-stop` 1/5, PR #1189: the
+termination-task routing — `terminate_session_dir`, the `ALREADY_GONE` path and the
+`StopCause` dispatch)
+**Restructure:** required — a split of the signal/delete termination routing from the
+per-cause dispatch, a `/code-restructuring` job of its own
+**Status:** Open
+
+## Measurement history
+
+| Run | Production lines | Note |
+|---|---|---|
+| 2026-12-11 | 541 → 680 | first detection, at the gate; #1189 routes every per-session stop through the `terminate_session` task here |
+
+## What the tool found
+
+The `/pr-wrap` 3.5 gate counts non-test production lines over the PR range (`git diff
+--name-status -M <merge-base>..HEAD`, lines before the first `#[cfg(test)]`). The file was
+already at 541 lines before this PR; the termination routing grew it by 139.
+
+## Why it matters here
+
+This file is the stop funnel — Terminate, SIGTERM/SIGKILL, Delete and project delete all
+pass through it. Per-PR growth is invisible in a diff review; at this size each new
+stop cause lands as another branch and the file keeps absorbing them.
+
+## What would close it
+
+A deliberate split — the per-cause dispatch (`StopCause` routing, the already-gone
+answers) out of the task-spawning core — as a `/code-restructuring` job of its own.
+Deferred here: nodes further up the `#hard-stop` stack (n2 inserts its capture into this
+file's task path) touch this file, so splitting it now would cascade conflicts through
+their diffs. Defer to a follow-up branch after the stack lands.
+
+## Verified by hand
+
+2026-12-11 — measured directly at the gate (command above); the count is production
+lines to the first `#[cfg(test)]`. Not re-derived by an analyzer.

@@ -44,6 +44,7 @@ pub(super) async fn reconciled_listing(
     local_id: &str,
     projects_dir: &Path,
     sessions_base: &Path,
+    os_user: &str,
 ) -> Vec<ProjectEntry> {
     let mut by_project: HashMap<&str, Vec<ProjectLifecycle>> = HashMap::new();
     for row in &rows {
@@ -67,6 +68,7 @@ pub(super) async fn reconciled_listing(
                 winner,
                 projects_dir,
                 sessions_base,
+                os_user,
             )
             .await;
         }
@@ -84,11 +86,12 @@ async fn heal_local_row(
     winner: &ProjectLifecycle,
     projects_dir: &Path,
     sessions_base: &Path,
+    os_user: &str,
 ) {
     match project_storage::adopt_project_lifecycle(projects_dir, project_id, winner) {
         Ok(true) if winner.is_deleted() => {
             if let Err(status) =
-                stop_project_home_sessions(terminals, sessions_base, project_id).await
+                stop_project_home_sessions(terminals, sessions_base, project_id, os_user).await
             {
                 log::warn!(
                     "ListProjects: adopted a delete of {project_id} but could not stop its main: {}",

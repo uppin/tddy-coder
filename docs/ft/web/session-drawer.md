@@ -699,7 +699,8 @@ Opens with the session's name and its Rename control ([Session names](#session-n
 Shown below metadata. Actions depend on session state:
 - **Resume** — inactive sessions only (ResumeSession RPC)
 - **Delete** — all sessions; two-click confirm required (DeleteSession RPC)
-- **Terminate** — active sessions only; SIGTERM via SignalSession RPC
+- **Terminate** — active sessions only; stops the agent as a `terminate_session` task via
+  SignalSession RPC and holds a **Terminating…** pending state until the stop answers
 
 ## Routing
 

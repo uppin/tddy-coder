@@ -175,14 +175,14 @@ entry. The web offers it as **Add agent ▸ in tmux**, and marks the tab.
 
 `tmux kill-session` sends the pane's process `SIGHUP` and closes its terminal, so an agent that ignores
 `SIGHUP` and does not read its terminal survives it. Deleting a tmux-run session therefore ends the agent
-itself, as the session's OS user:
+itself, as the session's OS user, through a `terminate_session` task with the pane as its target:
 
 1. The pane's pid and the time that process **started** are read (the start through `sysinfo`, so the same on
    macOS and Linux; whole seconds).
 2. The tmux session is killed. One already gone is not an error and leaves nothing to signal.
-3. The pid gets `SIGTERM`, then `SIGKILL` once a 5 s grace has passed if it is still there — **each only while
-   the pid still names a process that started when the agent did.** A pid whose start differs is another
-   process and is never signalled.
+3. The pid gets `SIGTERM`, then `SIGKILL` once the configured grace (`session_stop.grace_secs`, default 30)
+   has passed if it is still there — **each only while the pid still names a process that started when the
+   agent did.** A pid whose start differs is another process and is never signalled.
 
 The agent's start is recorded when a tmux main starts, as the `start` property of the main's `tmux` node in
 `tabs.yaml`, and that record is what the delete checks. A session whose roster kept no start (recorded by an
@@ -460,12 +460,16 @@ menu: **On target** (the default) or **On this host**. Both can coexist in one s
 
 ## What acts on held processes
 
-- **Delete** stops every terminal the session has (main and tabs), its process tab through its holder,
-  and its sandbox, then removes the directory. It never signals the recorded pid. A tmux-run session's
+- **Delete** runs a `terminate_session` task for the session's main — SIGTERM, the configured
+  grace, then SIGKILL — before anything else the session holds is stopped, then stops every
+  terminal the session has (main and tabs), its process tab through its holder, and its sandbox,
+  and removes the directory. It never signals the recorded pid. A tmux-run session's
   agent is ended as well, see [Deleting a tmux-run session](#deleting-a-tmux-run-session).
-- **`SignalSession` and the project-home `TerminateSession`** signal the session's held main agent: its
-  main terminal's process, its process tab's child, or its sandbox runner. With none held they are refused
-  (`FAILED_PRECONDITION`, `session has no running agent`) and nothing is signalled.
+- **`SignalSession` and the project-home `TerminateSession`** stop the session's held main agent
+  as a `terminate_session` task: its main terminal's process, its process tab's child, its
+  sandbox runner, or its local tmux run's pane — each identified by pid and start time. With
+  none held they answer `ALREADY_GONE` and nothing is signalled. A SIGKILL request runs the
+  task with no grace.
 - **`EnsureProjectHomeSession`** answers `running` only for a main the daemon holds; a main whose
   recorded pid is alive but whose terminal nobody serves is **resumed**.
 
