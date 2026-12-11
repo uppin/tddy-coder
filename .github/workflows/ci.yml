@@ -1012,7 +1012,12 @@ jobs:
             # std's weak pidfd references are stamped GLIBC_2.39 by the nix link
             # (glibc 2.42); unversion them so the loader on the 22.04 floor
             # (glibc 2.35) binds them to 0 and std takes its fallback path.
-            python3 scripts/downgrade-weak-glibc.py "$b"
+            if ! dg_out="$(python3 scripts/downgrade-weak-glibc.py "$b" 2>&1)"; then
+              echo "::error::downgrade-weak-glibc failed for $b: $(printf '%s' "$dg_out" | tail -5 | sed -e 's/%/%25/g' -e ':a' -e 'N' -e '$!ba' -e 's/\n/%0A/g')"
+              echo "$dg_out"
+              exit 1
+            fi
+            echo "$dg_out"
             symbols+=("$(grep -aoE 'GLIBC_[0-9]+(\.[0-9]+)+' "$b" || true)")
           done
           # The highest glibc symbol version any shipped binary requires — the floor the release
@@ -1145,7 +1150,12 @@ jobs:
             # std's weak pidfd references are stamped GLIBC_2.39 by the nix link
             # (glibc 2.42); unversion them so the loader on the 22.04 floor
             # (glibc 2.35) binds them to 0 and std takes its fallback path.
-            python3 scripts/downgrade-weak-glibc.py "$b"
+            if ! dg_out="$(python3 scripts/downgrade-weak-glibc.py "$b" 2>&1)"; then
+              echo "::error::downgrade-weak-glibc failed for $b: $(printf '%s' "$dg_out" | tail -5 | sed -e 's/%/%25/g' -e ':a' -e 'N' -e '$!ba' -e 's/\n/%0A/g')"
+              echo "$dg_out"
+              exit 1
+            fi
+            echo "$dg_out"
             symbols+=("$(grep -aoE 'GLIBC_[0-9]+(\.[0-9]+)+' "$b" || true)")
           done
           floor="$(printf '%s\n' "${symbols[@]}" | sed -n 's/^GLIBC_//p' | sort -Vu | tail -1)"
@@ -1323,7 +1333,12 @@ jobs:
           APPIMAGE_EXTRACT_AND_RUN: "1"
         run: |
           set -euo pipefail
-          bun run desktop:build --bundles deb,appimage
+          if ! bun run desktop:build --bundles deb,appimage > /tmp/tauri-build.log 2>&1; then
+            echo "::error::tauri build failed: $(tail -15 /tmp/tauri-build.log | sed -e 's/%/%25/g' -e ':a' -e 'N' -e '$!ba' -e 's/\n/%0A/g')"
+            tail -50 /tmp/tauri-build.log
+            exit 1
+          fi
+          cat /tmp/tauri-build.log
           deb="$(ls target/release/bundle/deb/*.deb)"
           appimage="$(ls target/release/bundle/appimage/*.AppImage)"
           appimage_arch="${TRIPLE%%-*}"
@@ -1413,7 +1428,12 @@ jobs:
           APPIMAGE_EXTRACT_AND_RUN: "1"
         run: |
           set -euo pipefail
-          bun run desktop:build --bundles deb,appimage
+          if ! bun run desktop:build --bundles deb,appimage > /tmp/tauri-build.log 2>&1; then
+            echo "::error::tauri build failed: $(tail -15 /tmp/tauri-build.log | sed -e 's/%/%25/g' -e ':a' -e 'N' -e '$!ba' -e 's/\n/%0A/g')"
+            tail -50 /tmp/tauri-build.log
+            exit 1
+          fi
+          cat /tmp/tauri-build.log
           deb="$(ls target/release/bundle/deb/*.deb)"
           appimage="$(ls target/release/bundle/appimage/*.AppImage)"
           appimage_arch="${TRIPLE%%-*}"
