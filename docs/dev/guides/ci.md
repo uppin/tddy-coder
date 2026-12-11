@@ -574,18 +574,23 @@ leave the jobs:
   `INSTALLED_BINARIES` by `scripts/stage-release-set.sh` (its own tests,
   `scripts/stage-release-set.test.ts`) — the list is never restated in a
   workflow.
-- `Rust tests`, `Rust e2e tests` and `Rust LiveKit e2e tests` build their test
+- `Rust e2e tests` and `Rust LiveKit e2e tests` build their test
   targets with `--cargo-profile release`; the fixture binaries they exec are the
-  release builds from `Rust build`.
+  release builds from `Rust build`. `Rust tests` (the unit shards) is the one
+  exception: it always builds **debug**, on master too — each shard used to
+  recompile the whole shared dependency graph optimized, uncached, which made
+  a master run take hours for coverage the e2e legs already give the release
+  binaries. Its fixtures are the same `Rust build` binaries, installed into
+  `target/debug`.
 - The web shards build their `tddy-coder` / `echo_server` fixtures with
   `--release` and point the suites at them through `TDDY_WORKSPACE_BIN_DIR`.
 
-Master still keeps the debug caches pull requests restore warm: three
+Master still keeps the debug caches pull requests restore warm: two
 **check-less `Cache feed` jobs** (`Cache feed (build)`, `Cache feed (build
-arm64)`, `Cache feed (test shard i/3)`) compile the debug workspace and the
-debug test targets — the same commands the release jobs replaced, with
-`--no-run` for the test shards — and save the same `build`, `build-arm64` and
-`test-shard-<i>` keys a PR restores. They run only on release runs, save
+arm64)`) compile the debug workspace — the same commands the release jobs
+replaced — and save the same `build` and `build-arm64` keys a PR restores.
+The `test-shard-<i>` keys need no feed: the unit shards build debug on master
+themselves and write them. The feeds run only on release runs, save
 unconditionally, and are not required checks: a failure there is visible in the
 run but blocks nothing.
 

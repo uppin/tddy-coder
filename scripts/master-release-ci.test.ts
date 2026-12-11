@@ -3,12 +3,13 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 /**
- * Master builds, tests and hands on RELEASE binaries; pull requests keep building debug.
+ * Master builds and hands on RELEASE binaries; pull requests keep building debug.
  *
  * The build gate decides the profile once (`needs.gate.outputs.profile`: `debug` | `release`, also
- * the `target/` subdirectory name) and every Rust job reads it. A release run keeps no cargo cache —
- * only its final binaries leave the job — while check-less "Cache feed" jobs keep writing the debug
- * caches pull requests restore.
+ * the `target/` subdirectory name) and every Rust job reads it — except the unit-test shards,
+ * which always build debug (only the e2e legs and the shipped set run release on master). A
+ * release run keeps no cargo cache — only its final binaries leave the job — while check-less
+ * "Cache feed" jobs keep writing the debug build caches pull requests restore.
  *
  * These assertions read the workflows as data (Bun.YAML), so they pin properties, not step text.
  *
@@ -67,14 +68,27 @@ describe("master CI builds and tests release", () => {
   });
 
   test("every job that compiles Rust reads the gate's profile", () => {
-    // When
+    // When — the unit-test shards are the one exemption: they always build
+    // debug (next test), so they carry no gate profile.
     const blind = rustJobs()
+      .filter(([id]) => id !== "ci.yml:rust-test-shard")
       .filter(([, job]) => !JSON.stringify(job).includes(PROFILE))
       .map(([id]) => id);
 
     // Then
     expect(rustJobs().length).toBeGreaterThan(0);
     expect(blind).toEqual([]);
+  });
+
+  test("the unit-test shards always build debug and cache it", () => {
+    // Given
+    const shard = workflow("ci.yml").jobs["rust-test-shard"];
+
+    // Then
+    expect(shard.env?.PROFILE).toBe("debug");
+    const caches = rustCacheSteps(shard);
+    expect(caches.map((step) => step.with?.["shared-key"])).toEqual(["test-shard-${{ matrix.shard }}"]);
+    expect(caches[0].if ?? "").toBe("");
   });
 
   test("every job that reads the gate's profile waits on the gate", () => {
@@ -99,8 +113,10 @@ describe("master CI builds and tests release", () => {
   });
 
   test("no release-profile job restores or saves a cargo cache except the cache feed", () => {
-    // When
+    // When — the unit-test shards are exempt: they build debug on every run,
+    // so their unconditional cache step is a debug cache, not a release one.
     const cachingOnRelease = rustJobs()
+      .filter(([id]) => id !== "ci.yml:rust-test-shard")
       .filter(([, job]) => rustCacheSteps(job).some((step) => !(step.if ?? "").includes(DEBUG_ONLY)))
       .map(([id]) => id);
 
@@ -109,19 +125,17 @@ describe("master CI builds and tests release", () => {
   });
 
   test("the cache feed runs only on release runs and writes the keys pull requests restore", () => {
-    // Given
+    // Given — only the build keys need a feed; the unit shards write the
+    // test-shard keys themselves now that they build debug on master too.
     const feeds = Object.values(workflow("ci.yml").jobs).filter(isCacheFeed);
 
     // When
     const keys = feeds.flatMap((job) => rustCacheSteps(job).map((step) => String(step.with?.["shared-key"]))).sort();
-    const testFeed = feeds.find((job) => JSON.stringify(job).includes("test-shard-"));
 
     // Then
-    expect(keys).toEqual(["build", "build-arm64", "test-shard-${{ matrix.shard }}"]);
+    expect(keys).toEqual(["build", "build-arm64"]);
     expect(feeds.map((job) => job.if ?? "").every((condition) => condition.includes(RELEASE_ONLY))).toBe(true);
     expect(feeds.flatMap(rustCacheSteps).every((step) => step.with?.["save-if"] === undefined || step.with?.["save-if"] === true)).toBe(true);
-    expect(testFeed?.strategy?.matrix?.shard).toEqual([1, 2, 3]);
-    expect(JSON.stringify(testFeed)).toContain("--no-run");
   });
 
   test("both architectures upload their release set for one day under the names the publisher reads", () => {
@@ -146,16 +160,18 @@ describe("master CI builds and tests release", () => {
     const jobs = workflow("ci.yml").jobs;
 
     // When
-    const fixtureInstalls = ["rust-test-shard", "rust-e2e-shard"].map((id) =>
-      (jobs[id].steps ?? []).filter((step) => (step.name ?? "").startsWith("Install fixture binaries")).map((step) => step.run ?? ""),
-    );
+    const fixtureInstall = (id: string) =>
+      (jobs[id].steps ?? []).filter((step) => (step.name ?? "").startsWith("Install fixture binaries")).map((step) => step.run ?? "");
 
-    // Then
-    for (const runs of fixtureInstalls) {
-      expect(runs.length).toBe(1);
-      expect(runs[0]).toContain(`target/\${{ ${PROFILE} }}`);
-      expect(runs[0]).not.toContain("target/debug");
-    }
+    // Then — the e2e shards run the gate's profile (release on master); the
+    // unit shards install the same fixture binaries into their debug dir.
+    const e2e = fixtureInstall("rust-e2e-shard");
+    expect(e2e.length).toBe(1);
+    expect(e2e[0]).toContain(`target/\${{ ${PROFILE} }}`);
+    const unit = fixtureInstall("rust-test-shard");
+    expect(unit.length).toBe(1);
+    expect(unit[0]).toContain("target/${PROFILE}");
+    expect(workflow("ci.yml").jobs["rust-test-shard"].env?.PROFILE).toBe("debug");
   });
 
   test("the web shards build their Rust fixtures in the gate's profile and point the tests at them", () => {
