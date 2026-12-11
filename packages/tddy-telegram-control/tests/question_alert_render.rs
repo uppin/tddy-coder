@@ -26,6 +26,7 @@ fn a_notification_for(label: &str, question: QuestionNotice) -> SessionNotificat
         activity_status: None,
         message: None,
         activity: None,
+        captured: None,
         passphrase: None,
     }
 }

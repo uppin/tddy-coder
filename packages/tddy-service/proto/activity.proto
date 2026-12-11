@@ -573,6 +573,9 @@ enum SessionNotificationSource {
   // The host prompts: a key passphrase prompt for the session was raised or resolved. Carries
   // `passphrase` (`#key-unlock` 2/7).
   SESSION_NOTIFICATION_SOURCE_PENDING_PASSPHRASE = 7;
+  // A termination task (or the freeze watchdog) captured the session's agent; `text` names the
+  // capture directory (`#hard-stop` 2/5).
+  SESSION_NOTIFICATION_SOURCE_AGENT_CAPTURED = 8;
 }
 
 // How an agent grades what it is telling its operator.

@@ -351,7 +351,7 @@ pub struct TelegramConfig {
 }
 
 pub use crate::config::session_stop::{
-    SessionStopConfig, DEFAULT_STOP_GRACE_SECS, STOP_ANSWER_SLACK,
+    SessionStopConfig, DEFAULT_CAPTURE_BUDGET_SECS, DEFAULT_STOP_GRACE_SECS, STOP_ANSWER_SLACK,
 };
 
 pub use crate::config::screen_sharing::{

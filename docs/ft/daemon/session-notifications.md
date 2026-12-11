@@ -45,6 +45,7 @@ Unifying those is a tracked follow-up.
 | `ATTENTION_REQUIRED` | a session's SSH key passphrase prompt (source `PENDING_PASSPHRASE`, carrying `passphrase`); its resolution is published as `ACTIVITY` | — | an "Unlock key" item on the row and in the session view |
 | `ACTIVITY` | `Started` / `Running` / `ExecutingTool`, an agent tool call, a workflow state change | — | blinking green |
 | `ATTENTION_REQUIRED` | the session's agent ending (source `SESSION_ENDED`, carrying `ended { outcome, exit_code }`; text `⏹ Session {label} ended: {outcome}`) | — | — *(an ended session already reads as stopped)* |
+| `ATTENTION_REQUIRED` | a stopped agent captured before its SIGKILL (source `AGENT_CAPTURED`, carrying `captured { trigger, path, pid }`; text `📸 Session {label}: agent {pid} outlived its stop grace; captured to {path}`) | ✓ | — *(no session-watch kind matches it)* |
 
 The end announcement names **what ended it** (`cause`): the agent itself (`exited`), a stop, delete
 or close someone asked for (`stopped`), or the daemon's own shutdown (`shutdown`) — the last is not

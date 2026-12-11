@@ -103,6 +103,7 @@ fn notification_for_agent(
         activity_status: None,
         message: None,
         activity: None,
+        captured: None,
         passphrase: None,
     }
 }

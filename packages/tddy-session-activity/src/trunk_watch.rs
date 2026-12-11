@@ -237,6 +237,7 @@ fn trunk_activity(
         message: None,
         activity: None,
         at_unix_ms,
+        captured: None,
         passphrase: None,
     }
 }

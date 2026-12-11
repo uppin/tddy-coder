@@ -262,6 +262,8 @@ impl OperatorChannel for TelegramDaemonHooks {
                 SessionNotificationSource::AgentToolCall | SessionNotificationSource::Presenter => {
                     false
                 }
+                // A captured agent is the operator's to look at (`#hard-stop` 2/5).
+                SessionNotificationSource::AgentCaptured => true,
             }
     }
 

@@ -57,6 +57,7 @@ impl DaemonSessionHost {
             }),
             activity: None,
             at_unix_ms: tddy_daemon_kernel::now_unix_ms(),
+            captured: None,
             passphrase: None,
         })
         .await;

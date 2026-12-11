@@ -300,6 +300,7 @@ fn notification(
         agent: None,
         question: None,
         ended: None,
+        captured: None,
         activity_status: None,
         message: None,
         activity: None,

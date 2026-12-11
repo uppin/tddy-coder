@@ -13,6 +13,7 @@
 |---|---|---|
 | 2026-12-06 | 608 | first detection — the file was created at this size by #1127 (`#host-roster` 8/10) |
 | 2026-12-09 | 608 → 609 | #1188 (`#key-unlock` 2/7): one more full-field literal for the new `PendingPassphrase` notification source. Not split: the same rollout pattern reaches this file in the stack's later nodes, so a split now would conflict with each of them — deferred to a follow-up after the stack lands |
+| 2026-12-11 | 609 → 610 | re-measured at #1192's (`#hard-stop` 2/5) wrap gate: +1 (`captured: None` in the `host_activity` literal for the new `AgentCaptured` source). No other `#hard-stop` node touches this file; split deferred to the post-stack follow-up so all four of #1192's over-budget files land in one coordinated restructure (see `docs/dev/todo/2026-12-11-hard-stop-n2-oversized-files-deferred-to-post-stack.md`) |
 
 ## What the tool found
 

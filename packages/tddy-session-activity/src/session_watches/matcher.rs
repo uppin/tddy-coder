@@ -156,6 +156,8 @@ impl WatchKind {
             SessionNotificationSource::Host => Some(Self::Host),
             SessionNotificationSource::BecameIdle => Some(Self::BecameIdle),
             SessionNotificationSource::BecameActive => Some(Self::BecameActive),
+            // No watch kind asks for a capture: it is for the operator (`#hard-stop` 2/5).
+            SessionNotificationSource::AgentCaptured => None,
         }
     }
 }

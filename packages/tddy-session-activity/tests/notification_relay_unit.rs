@@ -154,6 +154,7 @@ impl World {
                 message: None,
                 activity: None,
                 at_unix_ms: 1_793_000_000_000,
+                captured: None,
                 passphrase: None,
             })
             .await;
@@ -623,6 +624,7 @@ impl World {
                     changed_paths: Vec::new(),
                 }),
                 at_unix_ms: NOW_MS + n as u64,
+                captured: None,
                 passphrase: None,
             })
             .await;

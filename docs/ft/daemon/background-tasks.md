@@ -189,15 +189,22 @@ a `stop_cause` label (`terminate`, `close`, `delete`, `project_delete`). The tas
    main PTY child, each identified by pid **and** start time so a reissued pid is never
    signalled;
 2. waits up to `session_stop.grace_secs` (default 30, daemon YAML) for it to exit;
-3. SIGKILLs it when the grace runs out — and its process group when the agent leads one
+3. captures the agent when the grace runs out while it is still the same process —
+   root in depth, tree shallowly, bounded by `session_stop.capture_budget_secs`
+   (default 10) — into `<session dir>/artifacts/freeze-captures/<UTC>-stop-grace-expired/`,
+   with a `summary.json` naming each tool's outcome;
+4. SIGKILLs it — and its process group when the agent leads one
    and that group is not the daemon's own.
 
-The stop answers only once the agent is gone, with the task id and how it ended
-(`EXITED_ON_SIGTERM`, `KILLED_AFTER_GRACE`, `KILLED_ON_CANCEL`, `ALREADY_GONE`).
-Cancelling a termination task SIGKILLs at once. The task is kept 24 hours with a line
+The stop answers only once the agent is gone, with the task id, how it ended
+(`EXITED_ON_SIGTERM`, `KILLED_AFTER_GRACE`, `KILLED_ON_CANCEL`, `ALREADY_GONE`) and,
+when a capture ran, its directory (`capture_path`). The capture directory is also named
+in the task log and the daemon log, and published as an AttentionRequired session
+notification. Cancelling a termination task SIGKILLs at once — a cancel during the
+capture abandons it and kills at once. The task is kept 24 hours with a line
 log of each step, so every stop leaves its record in Tasks. SIGINT stays a single
-signal. A stop forwarded to another daemon is given a deadline of the grace plus slack,
-not the default forward timeout.
+signal. A stop forwarded to another daemon is given a deadline of the grace plus the
+capture budget plus slack, not the default forward timeout.
 
 ### Retention / cap policy
 

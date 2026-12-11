@@ -268,6 +268,7 @@ impl DaemonTerminalSessionStore {
                     message: format!("session {session_id} has already ended"),
                     task_id: String::new(),
                     outcome: tddy_service::proto::session::StopOutcome::AlreadyGone,
+                    capture_path: None,
                 },
             );
         };
@@ -281,6 +282,7 @@ impl DaemonTerminalSessionStore {
                 grace: termination.grace,
                 cli: Arc::clone(&self.manager),
                 session_id: session_id.to_string(),
+                capture: None,
             },
         )
         .await;
@@ -296,6 +298,7 @@ impl DaemonTerminalSessionStore {
                 ),
                 task_id: handle.id.0.clone(),
                 outcome: outcome.to_proto(),
+                capture_path: None,
             },
         )
     }
