@@ -6,7 +6,7 @@ import { aLiveTerminal } from "../support/drivers/liveTerminalDriver";
  * way a desktop terminal does; a scrolled-up viewport stays put while output keeps arriving, with a
  * "Jump to live" pill back to the bottom. A full-screen program keeps none and owns the wheel.
  *
- * PRD: docs/ft/web/1-WIP/PRD-2026-12-11-terminal-live-scrollback.md
+ * Feature doc: docs/ft/web/terminal-replay-lazy-scroll.md
  */
 
 const aScrollingProgram = () => aLiveTerminal({ mode: "scroll" });

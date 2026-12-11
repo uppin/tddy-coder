@@ -2,7 +2,7 @@
  * The terminal's scroll modes in Storybook, each on a live simulated program that keeps producing
  * output (`components/Terminal Scroll Modes`).
  *
- * PRD: docs/ft/web/1-WIP/PRD-2026-12-11-terminal-live-scrollback.md
+ * Feature doc: docs/ft/web/terminal-replay-lazy-scroll.md
  */
 import { byTestId, TEST_IDS } from "../support/testIds";
 

@@ -8,7 +8,7 @@
  *   continuously. The terminal keeps no scrollback; the wheel goes to the program, which shows the
  *   reports it received.
  *
- * PRD: docs/ft/web/1-WIP/PRD-2026-12-11-terminal-live-scrollback.md
+ * Feature doc: docs/ft/web/terminal-replay-lazy-scroll.md
  */
 
 import { useEffect, useMemo } from "react";
