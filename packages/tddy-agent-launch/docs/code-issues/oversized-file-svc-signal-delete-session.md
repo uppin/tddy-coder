@@ -15,6 +15,7 @@ per-cause dispatch, a `/code-restructuring` job of its own
 | Run | Production lines | Note |
 |---|---|---|
 | 2026-12-11 | 541 → 680 | first detection, at the gate; #1189 routes every per-session stop through the `terminate_session` task here |
+| 2026-12-11 | 680 → 740 | re-measured at #1192's (`#hard-stop` 2/5) wrap gate: +60 for the capture step (`CaptureStep` build, `announce`, `capture: None` for caller SIGKILL). Worse, still deferred — n3 touches this file, so the split waits for the post-stack follow-up |
 
 ## What the tool found
 

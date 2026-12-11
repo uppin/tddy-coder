@@ -357,10 +357,13 @@ on its own) and `session_start_timeout()` (clamped to at least one second, as
 ## `session_stop` — how long a session stop waits before SIGKILL
 
 `DaemonConfig.session_stop: SessionStopConfig` (its own module, `config/session_stop.rs`),
-`session_stop.grace_secs` (`u64`, default **30**). A `terminate_session` task SIGTERMs the
-agent and waits the grace before SIGKILLing it; `stop_answer_deadline()` is the grace plus
-slack, and a `SignalSession` or `TerminateSession` forwarded to another daemon waits that
-deadline instead of the default forward timeout, so a forwarded stop outlives the grace.
+`session_stop.grace_secs` (`u64`, default **30**) and `session_stop.capture_budget_secs`
+(`u64`, default **10**). A `terminate_session` task SIGTERMs the
+agent, waits the grace, captures it within the budget when the grace runs out while it is
+still alive, then SIGKILLs it; `stop_answer_deadline()` is the grace plus the capture
+budget plus slack, and a `SignalSession` or `TerminateSession` forwarded to another
+daemon waits that deadline instead of the default forward timeout, so a forwarded stop
+outlives the grace and the capture.
 
 ## `peer_calls` — typed RPCs forwarded to a peer
 

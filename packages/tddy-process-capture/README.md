@@ -13,4 +13,4 @@ is recorded in the summary, and never makes the capture fail.
 Used by the daemon's `terminate_session` task, which captures an agent still running when its
 stop grace runs out, before it SIGKILLs it (`#hard-stop` 2/5).
 
-PRD: [PRD-2026-12-09-hard-stop-freeze-capture.md](../../docs/ft/daemon/1-WIP/PRD-2026-12-09-hard-stop-freeze-capture.md)
+Shipped: [2026-12-11 — A frozen agent is captured before it is killed](../../docs/ft/daemon/changelog/2026-12-11-hard-stop-freeze-capture.md)
