@@ -12933,6 +12933,7 @@ dependencies = [
  "tddy-tool-engine",
  "tddy-tui",
  "tddy-workflow-recipes",
+ "tddy-workspace-bins",
  "tempfile",
  "tokio",
  "tokio-stream",

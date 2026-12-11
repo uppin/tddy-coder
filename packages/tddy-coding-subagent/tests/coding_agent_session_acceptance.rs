@@ -16,14 +16,9 @@ use tddy_discovery::subagent::{PermissionAnswer, StopReason, SubagentSession, Tu
 
 const TURN_DEADLINE: Duration = Duration::from_secs(10);
 
-/// `tddy-acp-stub` in the target directory cargo builds into: `CARGO_TARGET_DIR` when set (a
-/// relative one read from the workspace root), else the workspace's `target/`, as cargo itself does.
+/// `tddy-acp-stub` in the target directory cargo builds into for this test's profile.
 fn stub_agent_path() -> PathBuf {
-    let workspace = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let target = std::env::var_os("CARGO_TARGET_DIR")
-        .map(|dir| workspace.join(dir))
-        .unwrap_or_else(|| workspace.join("target"));
-    let stub = target.join("debug/tddy-acp-stub");
+    let stub = tddy_workspace_bins::workspace_bin("tddy-acp-stub");
     assert!(
         stub.exists(),
         "tddy-acp-stub not built. Run: cargo build -p tddy-acp-stub"

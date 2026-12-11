@@ -12,7 +12,8 @@ import { readFileSync } from "node:fs";
  *
  * What is forbidden is a path JOIN that lands in `target/debug` — the shape every exec site had:
  *   `.join("../../target/debug/tddy-tools")`, `workspace_root.join("target/debug/tddy-acp-stub")`,
- *   `path.join(repoRoot, "target/debug/tddy-coder")`, `path.join(repoRoot, "target", "debug", …)`.
+ *   `path.join(repoRoot, "target/debug/tddy-coder")`, `path.join(repoRoot, "target", "debug", …)`,
+ *   and the two-step shape `target.join("debug/tddy-acp-stub")` where `target` was joined earlier.
  * Plain strings stay legal: `allowed_tools: target/debug/tddy-coder` config fixtures and path-parser
  * inputs are data, not a binary being located.
  *
@@ -21,7 +22,7 @@ import { readFileSync } from "node:fs";
 
 const REPO_ROOT = `${import.meta.dir}/..`;
 
-const RUST_JOIN_INTO_TARGET_DEBUG = /\.join\(\s*"(?:\.\.\/)*target\/debug(?:\/|")/;
+const RUST_JOIN_INTO_TARGET_DEBUG = /\.join\(\s*"(?:(?:\.\.\/)*target\/debug|debug\/tddy-[a-z0-9-]+)(?:\/|")/;
 const SCRIPT_JOIN_INTO_TARGET_DEBUG = /join\([^)]*["'](?:\.\.\/)*target(?:\/debug|["']\s*,\s*["']debug)/;
 
 /** Files allowed to join into `target/debug`, each with the reason it is not locating a workspace binary. */

@@ -43,14 +43,9 @@ const STUB_MODEL: &str = "stub-model";
 const TDDY_TOOLS_PATH: &str = "/opt/tddy/bin/tddy-tools";
 const MINTED_TOKEN: &str = "minted-agent-token";
 
-/// `tddy-acp-stub` in the target directory cargo builds into: `CARGO_TARGET_DIR` when set (a
-/// relative one read from the workspace root), else the workspace's `target/`.
+/// `tddy-acp-stub` in the target directory cargo builds into for this test's profile.
 fn the_acp_stub() -> PathBuf {
-    let workspace = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let target = std::env::var_os("CARGO_TARGET_DIR")
-        .map(|dir| workspace.join(dir))
-        .unwrap_or_else(|| workspace.join("target"));
-    let stub = target.join("debug/tddy-acp-stub");
+    let stub = tddy_workspace_bins::workspace_bin("tddy-acp-stub");
     assert!(
         stub.exists(),
         "tddy-acp-stub not built. Run: cargo build -p tddy-acp-stub"

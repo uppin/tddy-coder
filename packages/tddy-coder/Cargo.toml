@@ -73,3 +73,4 @@ tempfile = "3"
 rstest = { workspace = true }
 pretty_assertions = { workspace = true }
 tddy-testing-commons = { path = "../tddy-testing-commons" }
+tddy-workspace-bins = { path = "../tddy-workspace-bins" }

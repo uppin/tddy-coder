@@ -21,9 +21,17 @@ fn cpu_time_does_not_go_backwards() {
     // Given
     let before = ProcessStats::sample().expect("this process can be read");
 
-    // When some CPU work is done
-    let spun: u64 = (0..5_000_000u64).fold(0, |acc, i| acc.wrapping_add(i * i));
-    let after = ProcessStats::sample().expect("this process can be read");
+    // When CPU work is done until the kernel tick counter observes it (one tick can be
+    // 10 ms, so a fixed spin in a fresh release process can finish inside the first tick)
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    let mut spun: u64 = 0;
+    let after = loop {
+        spun = (0..500_000u64).fold(spun, |acc, i| acc.wrapping_add(i * i));
+        let sampled = ProcessStats::sample().expect("this process can be read");
+        if sampled.cpu_seconds > before.cpu_seconds || std::time::Instant::now() > deadline {
+            break sampled;
+        }
+    };
 
     // Then
     assert!(
