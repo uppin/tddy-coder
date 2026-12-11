@@ -157,16 +157,38 @@ impl ProjectHomeLifecyclePort for DaemonProjectHome {
     async fn restore_worktree(&self, target: &SessionTarget) -> Result<PathBuf, String> {
         let main_repo = self.main_repo(&target.project_id)?;
         let session_dir = unified_session_dir_path(&self.sessions_base, &target.session_id);
+        // The fetch a restore may need runs through this user's settled agent, the way a
+        // session start's does: the daemon's own environment carries none under a supervisor.
+        // Resolved inside the blocking closure: looking for the agent probes sockets, and a
+        // slow one must not park a runtime worker.
+        let os_user = self.os_user.clone();
         tokio::task::spawn_blocking(move || {
-            tddy_core::resolve_persisted_worktree_integration_base_for_session(
+            use tddy_host_service::ssh_agent::AgentSocketResolver as _;
+            let ssh_env =
+                match tddy_host_service::ssh_agent::WellKnownAgentSockets.socket_for(&os_user) {
+                    Ok(Some(socket)) => tddy_core::GitRemoteSshEnv::with_agent_socket(socket),
+                    Ok(None) => tddy_core::GitRemoteSshEnv::ambient(),
+                    // A restore does not necessarily fetch over ssh at all, so a lookup that could
+                    // not be made falls back to the ambient environment rather than refusing it.
+                    Err(reason) => {
+                        log::warn!(
+                            "restore_worktree: could not look for {os_user}'s ssh-agent \
+                         ({reason}); fetching with the ambient environment"
+                        );
+                        tddy_core::GitRemoteSshEnv::ambient()
+                    }
+                };
+            tddy_core::resolve_persisted_worktree_integration_base_for_session_with_ssh_env(
                 &session_dir,
                 &main_repo,
+                &ssh_env,
             )
             .and_then(|base_ref| {
-                tddy_core::setup_worktree_for_session_with_integration_base(
+                tddy_core::setup_worktree_for_session_with_integration_base_and_ssh_env(
                     &main_repo,
                     &session_dir,
                     &base_ref,
+                    &ssh_env,
                 )
             })
         })

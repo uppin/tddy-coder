@@ -18,6 +18,36 @@ pub fn setup_worktree_for_session_with_integration_base(
     session_dir: &Path,
     integration_base_ref: &str,
 ) -> Result<PathBuf, String> {
+    setup_worktree_for_session_with_integration_base_impl(
+        repo_root,
+        session_dir,
+        integration_base_ref,
+        &GitRemoteSshEnv::ambient(),
+    )
+}
+
+/// [`setup_worktree_for_session_with_integration_base`] with a settled ssh environment: its
+/// fetches run through that environment's agent instead of the daemon's own.
+pub fn setup_worktree_for_session_with_integration_base_and_ssh_env(
+    repo_root: &Path,
+    session_dir: &Path,
+    integration_base_ref: &str,
+    ssh_env: &GitRemoteSshEnv,
+) -> Result<PathBuf, String> {
+    setup_worktree_for_session_with_integration_base_impl(
+        repo_root,
+        session_dir,
+        integration_base_ref,
+        ssh_env,
+    )
+}
+
+fn setup_worktree_for_session_with_integration_base_impl(
+    repo_root: &Path,
+    session_dir: &Path,
+    integration_base_ref: &str,
+    ssh_env: &GitRemoteSshEnv,
+) -> Result<PathBuf, String> {
     validate_integration_base_ref(integration_base_ref)?;
     log::info!(
         "setup_worktree_for_session_with_integration_base: repo={} ref={}",
@@ -44,7 +74,7 @@ pub fn setup_worktree_for_session_with_integration_base(
                         new_name,
                         start
                     );
-                    fetch_ref_for_workflow(repo_root, start)?;
+                    fetch_ref_for_workflow_with_ssh_env(repo_root, start, ssh_env)?;
                     let worktree_name = cs
                         .worktree_directory_basename()
                         .ok_or_else(|| "no worktree suggestion or name for worktree".to_string())?;
@@ -86,10 +116,11 @@ pub fn setup_worktree_for_session_with_integration_base(
                     // when the branch already resolves locally; only an unresolvable branch fails,
                     // and the error names the fetch failure. The integration base itself is not
                     // fetched here: the worktree is created from the branch, not from the base.
-                    fetch_selected_branch_before_checkout(
+                    fetch_selected_branch_before_checkout_with_ssh_env(
                         repo_root,
                         integration_base_ref,
                         &branch_name,
+                        ssh_env,
                     )?;
                     // A branch that exists only on `origin` — the state after the session that created
                     // it was deleted, or when it was pushed from another host — has no worktree here
@@ -146,7 +177,7 @@ pub fn setup_worktree_for_session_with_integration_base(
         .worktree_directory_basename()
         .ok_or_else(|| "no worktree suggestion or name for worktree".to_string())?;
 
-    fetch_integration_base(repo_root, integration_base_ref)?;
+    fetch_integration_base_with_ssh_env(repo_root, integration_base_ref, ssh_env)?;
 
     if let Some(existing) = try_find_existing_worktree_for_branch_ref(repo_root, &branch)? {
         log::info!(
@@ -189,12 +220,27 @@ pub fn setup_worktree_for_session_with_integration_base(
 /// [`resolve_default_integration_base_ref`] (prefers `origin/master`, then `origin/main`, then
 /// `origin/HEAD`).
 pub fn setup_worktree_for_session(repo_root: &Path, session_dir: &Path) -> Result<PathBuf, String> {
+    setup_worktree_for_session_with_ssh_env(repo_root, session_dir, &GitRemoteSshEnv::ambient())
+}
+
+/// [`setup_worktree_for_session`] with a settled ssh environment.
+pub fn setup_worktree_for_session_with_ssh_env(
+    repo_root: &Path,
+    session_dir: &Path,
+    ssh_env: &GitRemoteSshEnv,
+) -> Result<PathBuf, String> {
     log::info!(
         "setup_worktree_for_session: repo_root={}",
         repo_root.display()
     );
-    let integration_base_ref = resolve_default_integration_base_ref(repo_root)?;
-    setup_worktree_for_session_with_integration_base(repo_root, session_dir, &integration_base_ref)
+    let integration_base_ref =
+        resolve_default_integration_base_ref_with_ssh_env(repo_root, ssh_env)?;
+    setup_worktree_for_session_with_integration_base_impl(
+        repo_root,
+        session_dir,
+        &integration_base_ref,
+        ssh_env,
+    )
 }
 
 /// Starts session worktree setup with an optional chain-PR base ref (`origin/...`).
@@ -212,6 +258,36 @@ pub fn setup_worktree_for_session_with_optional_chain_base(
     session_dir: &Path,
     optional_chain_base_ref: Option<&str>,
 ) -> Result<PathBuf, String> {
+    setup_worktree_for_session_with_optional_chain_base_impl(
+        repo_root,
+        session_dir,
+        optional_chain_base_ref,
+        &GitRemoteSshEnv::ambient(),
+    )
+}
+
+/// [`setup_worktree_for_session_with_optional_chain_base`] with a settled ssh environment:
+/// its fetches run through that environment's agent instead of the daemon's own.
+pub fn setup_worktree_for_session_with_optional_chain_base_and_ssh_env(
+    repo_root: &Path,
+    session_dir: &Path,
+    optional_chain_base_ref: Option<&str>,
+    ssh_env: &GitRemoteSshEnv,
+) -> Result<PathBuf, String> {
+    setup_worktree_for_session_with_optional_chain_base_impl(
+        repo_root,
+        session_dir,
+        optional_chain_base_ref,
+        ssh_env,
+    )
+}
+
+fn setup_worktree_for_session_with_optional_chain_base_impl(
+    repo_root: &Path,
+    session_dir: &Path,
+    optional_chain_base_ref: Option<&str>,
+    ssh_env: &GitRemoteSshEnv,
+) -> Result<PathBuf, String> {
     log::info!(
         "setup_worktree_for_session_with_optional_chain_base: repo={} session_dir={} chain_opt_in={}",
         repo_root.display(),
@@ -222,7 +298,8 @@ pub fn setup_worktree_for_session_with_optional_chain_base(
     let (integration_base_ref, user_chain_ref): (String, Option<&str>) =
         match optional_chain_base_ref {
             None => {
-                let resolved = resolve_default_integration_base_ref(repo_root)?;
+                let resolved =
+                    resolve_default_integration_base_ref_with_ssh_env(repo_root, ssh_env)?;
                 log::debug!(
                     "setup_worktree_for_session_with_optional_chain_base: no chain base; resolved effective ref={}",
                     resolved
@@ -259,7 +336,7 @@ pub fn setup_worktree_for_session_with_optional_chain_base(
                         new_name,
                         start
                     );
-                    fetch_ref_for_workflow(repo_root, start)?;
+                    fetch_ref_for_workflow_with_ssh_env(repo_root, start, ssh_env)?;
                     let worktree_name = cs
                         .worktree_directory_basename()
                         .ok_or_else(|| "no worktree suggestion or name for worktree".to_string())?;
@@ -301,10 +378,11 @@ pub fn setup_worktree_for_session_with_optional_chain_base(
                     // Same contract as the integration-base arm: fetch the selected branch first,
                     // survive a failed fetch only when the branch resolves locally. The chain
                     // base is not fetched here — the worktree is created from the branch.
-                    fetch_selected_branch_before_checkout(
+                    fetch_selected_branch_before_checkout_with_ssh_env(
                         repo_root,
                         &integration_base_ref,
                         &branch_name,
+                        ssh_env,
                     )?;
                     // A branch that exists only on `origin` — the state after the session that created
                     // it was deleted, or when it was pushed from another host — has no worktree here
@@ -368,9 +446,9 @@ pub fn setup_worktree_for_session_with_optional_chain_base(
         .ok_or_else(|| "no worktree suggestion or name for worktree".to_string())?;
 
     if user_chain_ref.is_some() {
-        fetch_chain_pr_integration_base(repo_root, &integration_base_ref)?;
+        fetch_chain_pr_integration_base_with_ssh_env(repo_root, &integration_base_ref, ssh_env)?;
     } else {
-        fetch_integration_base(repo_root, &integration_base_ref)?;
+        fetch_integration_base_with_ssh_env(repo_root, &integration_base_ref, ssh_env)?;
     }
 
     if let Some(existing) = try_find_existing_worktree_for_branch_ref(repo_root, &branch)? {
@@ -421,6 +499,20 @@ pub fn resolve_persisted_worktree_integration_base_for_session(
     session_dir: &Path,
     repo_root: &Path,
 ) -> Result<String, String> {
+    resolve_persisted_worktree_integration_base_for_session_with_ssh_env(
+        session_dir,
+        repo_root,
+        &GitRemoteSshEnv::ambient(),
+    )
+}
+
+/// [`resolve_persisted_worktree_integration_base_for_session`] with a settled ssh environment,
+/// used when it must fetch to resolve the default base.
+pub fn resolve_persisted_worktree_integration_base_for_session_with_ssh_env(
+    session_dir: &Path,
+    repo_root: &Path,
+    ssh_env: &GitRemoteSshEnv,
+) -> Result<String, String> {
     log::info!(
         "resolve_persisted_worktree_integration_base_for_session: session_dir={} repo={}",
         session_dir.display(),
@@ -441,7 +533,7 @@ pub fn resolve_persisted_worktree_integration_base_for_session(
         );
         return Ok(user.clone());
     }
-    let resolved = resolve_default_integration_base_ref(repo_root)?;
+    let resolved = resolve_default_integration_base_ref_with_ssh_env(repo_root, ssh_env)?;
     log::debug!(
         "resolve_persisted_worktree_integration_base_for_session: no persisted base; resolved default={}",
         resolved

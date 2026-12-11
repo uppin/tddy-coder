@@ -2,7 +2,7 @@
 //! resolution, and remote-branch listing.
 
 use std::collections::HashSet;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::OnceLock;
 
@@ -48,17 +48,65 @@ pub fn batch_mode_ssh_command(configured: Option<&str>) -> String {
     }
 }
 
+/// The ssh environment a daemon-run git operation contacts its remote with, once the key it
+/// needs has been settled into an agent (`#key-unlock`): the agent's socket, reached in batch
+/// mode. `ambient` — no socket named — is every operation that has not settled a key: it keeps
+/// inheriting the caller's environment exactly as before, including the configured
+/// `GIT_SSH_COMMAND` untouched.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct GitRemoteSshEnv {
+    agent_socket: Option<PathBuf>,
+}
+
+impl GitRemoteSshEnv {
+    /// No settled agent: inherit the caller's environment.
+    #[must_use]
+    pub fn ambient() -> Self {
+        Self { agent_socket: None }
+    }
+
+    /// Reach the remote through the ssh-agent at `socket`, in batch mode.
+    #[must_use]
+    pub fn with_agent_socket(socket: impl Into<PathBuf>) -> Self {
+        Self {
+            agent_socket: Some(socket.into()),
+        }
+    }
+
+    /// The agent socket this environment names, when it names one.
+    #[must_use]
+    pub fn agent_socket(&self) -> Option<&Path> {
+        self.agent_socket.as_deref()
+    }
+}
+
 /// Builds a `git` command for an operation that contacts a remote (fetch). Applies the configured
 /// `GIT_SSH_COMMAND` (if any) and hardens the process against interactive hangs: stdin is closed and
 /// `GIT_TERMINAL_PROMPT=0` is set, so a missing key/passphrase or credential prompt fails fast
 /// instead of blocking forever — a headless daemon has no TTY to answer such a prompt.
-fn git_remote_command(repo_root: &Path) -> Command {
+///
+/// With a settled agent (`ssh_env` names a socket) the command is also given that socket as
+/// `SSH_AUTH_SOCK` and a batch-mode `GIT_SSH_COMMAND` built from the configured one: the daemon's
+/// own environment carries no agent — above all under a supervisor, which constructs it — so
+/// inheriting it would offer ssh only the encrypted key file it cannot unlock.
+fn git_remote_command(repo_root: &Path, ssh_env: &GitRemoteSshEnv) -> Command {
     let mut cmd = Command::new("git");
     cmd.current_dir(repo_root)
         .env("GIT_TERMINAL_PROMPT", "0")
         .stdin(Stdio::null());
-    if let Some(Some(ssh)) = GIT_SSH_COMMAND.get() {
-        cmd.env("GIT_SSH_COMMAND", ssh);
+    match ssh_env.agent_socket() {
+        Some(socket) => {
+            cmd.env("SSH_AUTH_SOCK", socket);
+            let configured = GIT_SSH_COMMAND
+                .get()
+                .and_then(|configured| configured.as_deref());
+            cmd.env("GIT_SSH_COMMAND", batch_mode_ssh_command(configured));
+        }
+        None => {
+            if let Some(Some(ssh)) = GIT_SSH_COMMAND.get() {
+                cmd.env("GIT_SSH_COMMAND", ssh);
+            }
+        }
     }
     cmd
 }
@@ -67,6 +115,19 @@ fn git_remote_command(repo_root: &Path) -> Command {
 pub fn fetch_chain_pr_integration_base(
     repo_root: &Path,
     integration_base_ref: &str,
+) -> Result<(), String> {
+    fetch_chain_pr_integration_base_with_ssh_env(
+        repo_root,
+        integration_base_ref,
+        &GitRemoteSshEnv::ambient(),
+    )
+}
+
+/// [`fetch_chain_pr_integration_base`] with a settled ssh environment.
+pub fn fetch_chain_pr_integration_base_with_ssh_env(
+    repo_root: &Path,
+    integration_base_ref: &str,
+    ssh_env: &GitRemoteSshEnv,
 ) -> Result<(), String> {
     validate_chain_pr_integration_base_ref(integration_base_ref)?;
     let (remote, branch_path) = integration_base_ref
@@ -77,7 +138,7 @@ pub fn fetch_chain_pr_integration_base(
         repo_root.display(),
         integration_base_ref
     );
-    let output = git_remote_command(repo_root)
+    let output = git_remote_command(repo_root, ssh_env)
         .args(["fetch", remote, branch_path])
         .output()
         .map_err(|e| format!("git fetch {remote} {branch_path}: {e}"))?;
@@ -99,15 +160,24 @@ pub fn fetch_chain_pr_integration_base(
 
 /// Fetches a remote ref whether it is a single-segment integration base or a multi-segment chain ref.
 pub fn fetch_ref_for_workflow(repo_root: &Path, start_ref: &str) -> Result<(), String> {
+    fetch_ref_for_workflow_with_ssh_env(repo_root, start_ref, &GitRemoteSshEnv::ambient())
+}
+
+/// [`fetch_ref_for_workflow`] with a settled ssh environment.
+pub fn fetch_ref_for_workflow_with_ssh_env(
+    repo_root: &Path,
+    start_ref: &str,
+    ssh_env: &GitRemoteSshEnv,
+) -> Result<(), String> {
     log::debug!(
         "fetch_ref_for_workflow: repo={} ref={}",
         repo_root.display(),
         start_ref
     );
     if validate_integration_base_ref(start_ref).is_ok() {
-        fetch_integration_base(repo_root, start_ref)
+        fetch_integration_base_with_ssh_env(repo_root, start_ref, ssh_env)
     } else if validate_chain_pr_integration_base_ref(start_ref).is_ok() {
-        fetch_chain_pr_integration_base(repo_root, start_ref)
+        fetch_chain_pr_integration_base_with_ssh_env(repo_root, start_ref, ssh_env)
     } else {
         Err(format!(
             "invalid workflow integration base ref for fetch: {}",
@@ -119,12 +189,33 @@ pub fn fetch_ref_for_workflow(repo_root: &Path, start_ref: &str) -> Result<(), S
 /// Fetch the last-resort default integration base ([`FALLBACK_DEFAULT_INTEGRATION_BASE_REF`]).
 /// Must succeed before creating a worktree from that ref.
 pub fn fetch_origin_master(repo_root: &Path) -> Result<(), String> {
+    fetch_origin_master_with_ssh_env(repo_root, &GitRemoteSshEnv::ambient())
+}
+
+/// [`fetch_origin_master`] with a settled ssh environment.
+pub fn fetch_origin_master_with_ssh_env(
+    repo_root: &Path,
+    ssh_env: &GitRemoteSshEnv,
+) -> Result<(), String> {
     log::debug!("fetch_origin_master: repo_root={}", repo_root.display());
-    fetch_integration_base(repo_root, FALLBACK_DEFAULT_INTEGRATION_BASE_REF)
+    fetch_integration_base_with_ssh_env(repo_root, FALLBACK_DEFAULT_INTEGRATION_BASE_REF, ssh_env)
 }
 
 /// Fetches the given remote-tracking integration base ref (e.g. `origin/main`, `upstream/main`).
 pub fn fetch_integration_base(repo_root: &Path, integration_base_ref: &str) -> Result<(), String> {
+    fetch_integration_base_with_ssh_env(
+        repo_root,
+        integration_base_ref,
+        &GitRemoteSshEnv::ambient(),
+    )
+}
+
+/// [`fetch_integration_base`] with a settled ssh environment.
+pub fn fetch_integration_base_with_ssh_env(
+    repo_root: &Path,
+    integration_base_ref: &str,
+    ssh_env: &GitRemoteSshEnv,
+) -> Result<(), String> {
     validate_integration_base_ref(integration_base_ref)?;
     let (remote, branch) = integration_base_ref
         .split_once('/')
@@ -134,7 +225,7 @@ pub fn fetch_integration_base(repo_root: &Path, integration_base_ref: &str) -> R
         repo_root.display(),
         integration_base_ref
     );
-    let output = git_remote_command(repo_root)
+    let output = git_remote_command(repo_root, ssh_env)
         .args(["fetch", remote, branch])
         .output()
         .map_err(|e| format!("git fetch {remote} {branch}: {e}"))?;
@@ -170,6 +261,21 @@ pub fn fetch_selected_branch_before_checkout(
     integration_base_ref: &str,
     branch: &str,
 ) -> Result<(), String> {
+    fetch_selected_branch_before_checkout_with_ssh_env(
+        repo_root,
+        integration_base_ref,
+        branch,
+        &GitRemoteSshEnv::ambient(),
+    )
+}
+
+/// [`fetch_selected_branch_before_checkout`] with a settled ssh environment.
+pub fn fetch_selected_branch_before_checkout_with_ssh_env(
+    repo_root: &Path,
+    integration_base_ref: &str,
+    branch: &str,
+    ssh_env: &GitRemoteSshEnv,
+) -> Result<(), String> {
     let (remote, _) = integration_base_ref.split_once('/').ok_or_else(|| {
         format!("integration base ref must be <remote>/<branch>: {integration_base_ref}")
     })?;
@@ -179,7 +285,7 @@ pub fn fetch_selected_branch_before_checkout(
         remote,
         branch
     );
-    let output = git_remote_command(repo_root)
+    let output = git_remote_command(repo_root, ssh_env)
         .args(["fetch", remote, branch])
         .output()
         .map_err(|e| format!("git fetch {remote} {branch}: {e}"))?;
@@ -230,13 +336,28 @@ pub fn push_new_branch_to_remote(
     branch: &str,
     remote: &str,
 ) -> Result<(), String> {
+    push_new_branch_to_remote_with_ssh_env(
+        worktree_dir,
+        branch,
+        remote,
+        &GitRemoteSshEnv::ambient(),
+    )
+}
+
+/// [`push_new_branch_to_remote`] with a settled ssh environment.
+pub fn push_new_branch_to_remote_with_ssh_env(
+    worktree_dir: &Path,
+    branch: &str,
+    remote: &str,
+    ssh_env: &GitRemoteSshEnv,
+) -> Result<(), String> {
     log::info!(
         "push_new_branch_to_remote: worktree={} branch={} remote={}",
         worktree_dir.display(),
         branch,
         remote
     );
-    let output = git_remote_command(worktree_dir)
+    let output = git_remote_command(worktree_dir, ssh_env)
         .args(["push", "-u", remote, branch])
         .output()
         .map_err(|e| format!("git push -u {remote} {branch}: {e}"))?;
@@ -256,6 +377,15 @@ pub fn push_new_branch_to_remote(
 /// the remote resolved via [`detect_default_remote_name`] or the project registry.
 pub fn push_new_branch_to_origin(worktree_dir: &Path, branch: &str) -> Result<(), String> {
     push_new_branch_to_remote(worktree_dir, branch, "origin")
+}
+
+/// [`push_new_branch_to_origin`] with a settled ssh environment.
+pub fn push_new_branch_to_origin_with_ssh_env(
+    worktree_dir: &Path,
+    branch: &str,
+    ssh_env: &GitRemoteSshEnv,
+) -> Result<(), String> {
+    push_new_branch_to_remote_with_ssh_env(worktree_dir, branch, "origin", ssh_env)
 }
 
 /// Detects the default remote name from the main worktree's upstream tracking branch.
@@ -300,6 +430,19 @@ pub fn resolve_default_integration_base_ref_with_remote(
     repo_root: &Path,
     preferred_remote: Option<&str>,
 ) -> Result<String, String> {
+    resolve_default_integration_base_ref_with_remote_and_ssh_env(
+        repo_root,
+        preferred_remote,
+        &GitRemoteSshEnv::ambient(),
+    )
+}
+
+/// [`resolve_default_integration_base_ref_with_remote`] with a settled ssh environment.
+pub fn resolve_default_integration_base_ref_with_remote_and_ssh_env(
+    repo_root: &Path,
+    preferred_remote: Option<&str>,
+    ssh_env: &GitRemoteSshEnv,
+) -> Result<String, String> {
     let remote = preferred_remote
         .map(str::to_string)
         .or_else(|| detect_default_remote_name(repo_root))
@@ -309,7 +452,7 @@ pub fn resolve_default_integration_base_ref_with_remote(
         remote,
         repo_root.display()
     );
-    let fetch_out = git_remote_command(repo_root)
+    let fetch_out = git_remote_command(repo_root, ssh_env)
         .args(["fetch", &remote])
         .output()
         .map_err(|e| format!("git fetch {remote}: {e}"))?;
@@ -359,6 +502,14 @@ pub fn resolve_default_integration_base_ref_with_remote(
 /// detection fails.
 pub fn resolve_default_integration_base_ref(repo_root: &Path) -> Result<String, String> {
     resolve_default_integration_base_ref_with_remote(repo_root, None)
+}
+
+/// [`resolve_default_integration_base_ref`] with a settled ssh environment.
+pub fn resolve_default_integration_base_ref_with_ssh_env(
+    repo_root: &Path,
+    ssh_env: &GitRemoteSshEnv,
+) -> Result<String, String> {
+    resolve_default_integration_base_ref_with_remote_and_ssh_env(repo_root, None, ssh_env)
 }
 
 fn remote_ref_exists(repo_root: &Path, rev: &str) -> Result<bool, String> {
@@ -754,5 +905,49 @@ mod list_recent_remote_branches_tests {
         );
 
         let _ = fs::remove_dir_all(&base);
+    }
+}
+
+#[cfg(test)]
+mod git_remote_ssh_env_tests {
+    use super::*;
+    use std::ffi::OsString;
+
+    fn env_of(cmd: &Command, name: &str) -> Option<OsString> {
+        cmd.get_envs()
+            .find(|(key, _)| *key == std::ffi::OsStr::new(name))
+            .and_then(|(_, value)| value.map(OsString::from))
+    }
+
+    #[test]
+    fn a_remote_command_with_an_agent_socket_exports_it_and_batches_ssh() {
+        let repo = Path::new("/tmp/repo");
+        let env = GitRemoteSshEnv::with_agent_socket("/run/user/1000/openssh_agent");
+
+        let cmd = git_remote_command(repo, &env);
+
+        assert_eq!(
+            env_of(&cmd, "SSH_AUTH_SOCK").as_deref(),
+            Some(std::ffi::OsStr::new("/run/user/1000/openssh_agent")),
+            "the fetch must run with the settled agent socket, not the daemon's empty environment"
+        );
+        assert_eq!(
+            env_of(&cmd, "GIT_SSH_COMMAND").as_deref(),
+            Some(std::ffi::OsStr::new("ssh -o BatchMode=yes")),
+            "once its key is settled a remote git operation must not prompt"
+        );
+    }
+
+    #[test]
+    fn the_ambient_remote_command_sets_no_agent_socket() {
+        let repo = Path::new("/tmp/repo");
+
+        let cmd = git_remote_command(repo, &GitRemoteSshEnv::ambient());
+
+        assert_eq!(
+            env_of(&cmd, "SSH_AUTH_SOCK"),
+            None,
+            "ambient operations keep inheriting the caller's environment untouched"
+        );
     }
 }

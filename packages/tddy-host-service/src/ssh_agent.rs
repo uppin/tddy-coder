@@ -451,8 +451,64 @@ impl AgentSocketResolver for WellKnownAgentSockets {
         // collapses a down directory service into the same `Err` as an unknown name, and neither
         // establishes anything about this user's keys.
         let uid = tddy_daemon_kernel::privilege_drop::resolve_pty_os_user(os_user)?.uid;
-        Ok(our_own_agent_socket(uid).or_else(|| runtime_dir_agent_socket(uid)))
+        if let Some(socket) = our_own_agent_socket(uid) {
+            return Ok(Some(socket));
+        }
+        let (candidates, unreadable) = runtime_dir_agent_candidates_on(&tddy_fs::DiskFs, uid);
+        if candidates.is_empty() {
+            return Ok(unreadable);
+        }
+        // Existence is not an agent: a socket file nobody listens on (a stopped agent's stale
+        // file) and an agent holding nothing must not shadow the agent that holds the user's
+        // key, wherever each publishes its socket.
+        Ok(preferred_agent_socket(&candidates, probe_agent_candidate).or(unreadable))
     }
+}
+
+/// What answering — or not answering — at a candidate socket establishes about it.
+#[cfg(unix)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum AgentCandidateState {
+    /// The agent answered and holds at least one identity.
+    HoldingKeys,
+    /// The agent answered and holds nothing.
+    Empty,
+    /// Nobody answered there: a stale socket file, or an agent that would not speak.
+    Unreachable,
+}
+
+/// Ask the agent at `path` what it holds, as [`AgentCandidateState`].
+#[cfg(unix)]
+fn probe_agent_candidate(path: &PathBuf) -> AgentCandidateState {
+    match std::os::unix::net::UnixStream::connect(path) {
+        Ok(stream) => match ask_for_identities(stream) {
+            Ok(keys) if !keys.is_empty() => AgentCandidateState::HoldingKeys,
+            Ok(_) => AgentCandidateState::Empty,
+            Err(_) => AgentCandidateState::Unreachable,
+        },
+        Err(_) => AgentCandidateState::Unreachable,
+    }
+}
+
+/// The candidate an operation should use: the first holding keys, else the first that answers
+/// at all, else — nothing established about any of them — the first candidate, handed back so
+/// connecting to it can report its own error rather than a fabricated "no agent".
+#[cfg(unix)]
+fn preferred_agent_socket(
+    candidates: &[PathBuf],
+    probe: impl Fn(&PathBuf) -> AgentCandidateState,
+) -> Option<PathBuf> {
+    let mut first_empty = None;
+    for candidate in candidates {
+        match probe(candidate) {
+            AgentCandidateState::HoldingKeys => return Some(candidate.clone()),
+            AgentCandidateState::Empty => {
+                first_empty.get_or_insert_with(|| candidate.clone());
+            }
+            AgentCandidateState::Unreachable => {}
+        }
+    }
+    first_empty.or_else(|| candidates.first().cloned())
 }
 
 /// The agent socket this daemon's own session was handed, when `uid` is the daemon's own user.
@@ -468,15 +524,25 @@ fn our_own_agent_socket(uid: u32) -> Option<PathBuf> {
     socket.exists().then_some(socket)
 }
 
-/// The socket a user-session agent publishes at a fixed name under `/run/user/<uid>`.
-#[cfg(unix)]
-fn runtime_dir_agent_socket(uid: u32) -> Option<PathBuf> {
-    runtime_dir_agent_socket_on(&tddy_fs::DiskFs, uid)
+/// [`runtime_dir_agent_candidates_on`] through the filesystem port: the first candidate, or
+/// the first one whose lookup was refused. Kept for the candidate-order tests; production
+/// resolves through the full candidate list ([`WellKnownAgentSockets::socket_for`]).
+#[cfg(all(unix, test))]
+fn runtime_dir_agent_socket_on(fs: &dyn tddy_fs::Fs, uid: u32) -> Option<PathBuf> {
+    let (candidates, unreadable) = runtime_dir_agent_candidates_on(fs, uid);
+    candidates.into_iter().next().or(unreadable)
 }
 
-/// [`runtime_dir_agent_socket`] through the filesystem port.
+/// Every socket a user-session agent publishes at a fixed name under `/run/user/<uid>`, in the
+/// order they are considered, plus the first candidate whose lookup was refused permission —
+/// handed back when no socket was found, so connecting to it reports the permission error,
+/// which is the truth, where skipping it would report "no agent", a negative finding nothing
+/// here established.
 #[cfg(unix)]
-fn runtime_dir_agent_socket_on(fs: &dyn tddy_fs::Fs, uid: u32) -> Option<PathBuf> {
+fn runtime_dir_agent_candidates_on(
+    fs: &dyn tddy_fs::Fs,
+    uid: u32,
+) -> (Vec<PathBuf>, Option<PathBuf>) {
     let runtime_dir = PathBuf::from(format!("/run/user/{uid}"));
     let candidates = [
         // A systemd user unit, `ssh-agent.service`.
@@ -490,21 +556,19 @@ fn runtime_dir_agent_socket_on(fs: &dyn tddy_fs::Fs, uid: u32) -> Option<PathBuf
         // OpenSSH's own agent (`ssh-agent` under a user unit).
         runtime_dir.join("openssh_agent"),
     ];
+    let mut found = Vec::new();
     let mut unreadable = None;
     for candidate in candidates {
         match fs.metadata(&candidate) {
-            Ok(found) if found.kind == tddy_fs::FsKind::Socket => return Some(candidate),
+            Ok(meta) if meta.kind == tddy_fs::FsKind::Socket => found.push(candidate),
             Ok(_) => {}
-            // Not allowed to look. The path is handed back anyway, so connecting to it reports the
-            // permission error — which is the truth — where skipping it would report "no agent", a
-            // negative finding nothing here established.
             Err(e) if e.kind() == std::io::ErrorKind::PermissionDenied => {
                 unreadable.get_or_insert(candidate);
             }
             Err(_) => {}
         }
     }
-    unreadable
+    (found, unreadable)
 }
 
 #[cfg(test)]
@@ -845,6 +909,72 @@ mod tests {
             found,
             Some(PathBuf::from("/run/user/4242/gcr/ssh")),
             "the gcr/ssh candidate should be found"
+        );
+    }
+}
+
+#[cfg(test)]
+mod agent_preference_tests {
+    use super::*;
+
+    fn state(holding: &[&str]) -> impl Fn(&PathBuf) -> AgentCandidateState {
+        let holding: Vec<PathBuf> = holding.iter().map(PathBuf::from).collect();
+        move |path| {
+            if holding.contains(path) {
+                AgentCandidateState::HoldingKeys
+            } else if path.as_os_str().to_str().unwrap().contains("dead") {
+                AgentCandidateState::Unreachable
+            } else {
+                AgentCandidateState::Empty
+            }
+        }
+    }
+
+    #[test]
+    fn an_agent_holding_keys_is_preferred_over_an_empty_one_seen_first() {
+        let candidates = vec![
+            PathBuf::from("/run/user/1/gnupg/S.gpg-agent.ssh"),
+            PathBuf::from("/run/user/1/openssh_agent"),
+        ];
+
+        let found = preferred_agent_socket(&candidates, state(&["/run/user/1/openssh_agent"]));
+
+        assert_eq!(
+            found,
+            Some(PathBuf::from("/run/user/1/openssh_agent")),
+            "an empty agent seen first must not shadow the agent holding the user's key"
+        );
+    }
+
+    #[test]
+    fn a_dead_socket_file_does_not_shadow_a_reachable_empty_agent() {
+        let candidates = vec![
+            PathBuf::from("/run/user/1/dead.sock"),
+            PathBuf::from("/run/user/1/openssh_agent"),
+        ];
+
+        let found = preferred_agent_socket(&candidates, state(&[]));
+
+        assert_eq!(
+            found,
+            Some(PathBuf::from("/run/user/1/openssh_agent")),
+            "a socket file nobody listens on is not an agent"
+        );
+    }
+
+    #[test]
+    fn when_no_agent_answers_the_first_candidate_remains_the_fallback() {
+        let candidates = vec![
+            PathBuf::from("/run/user/1/dead.sock"),
+            PathBuf::from("/run/user/1/openssh_agent"),
+        ];
+
+        let found = preferred_agent_socket(&candidates, |_| AgentCandidateState::Unreachable);
+
+        assert_eq!(
+            found,
+            Some(PathBuf::from("/run/user/1/dead.sock")),
+            "with nothing established, the first candidate is handed back so its error can surface"
         );
     }
 }

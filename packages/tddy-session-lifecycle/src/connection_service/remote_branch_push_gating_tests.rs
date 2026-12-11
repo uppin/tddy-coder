@@ -29,6 +29,7 @@ async fn push_is_skipped_for_work_on_selected_branch_intent() {
         session.path(),
         worktree.path(),
         Duration::from_secs(10),
+        "testdev",
     )
     .await;
 
@@ -58,6 +59,7 @@ async fn push_is_skipped_when_create_remote_branch_is_false() {
         session.path(),
         worktree.path(),
         Duration::from_secs(10),
+        "testdev",
     )
     .await;
 
