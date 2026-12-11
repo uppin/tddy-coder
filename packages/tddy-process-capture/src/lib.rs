@@ -92,17 +92,72 @@ impl CaptureTool {
     /// the `/proc` reads on Linux, none elsewhere.
     #[must_use]
     pub fn for_root(root_pid: u32) -> Vec<CaptureTool> {
-        // TODO(freeze-capture): implement
-        let _ = root_pid;
-        todo!("CaptureTool::for_root")
+        let pid = root_pid.to_string();
+        #[cfg(target_os = "macos")]
+        {
+            vec![
+                CaptureTool {
+                    name: "sample".to_string(),
+                    file: "sample.txt".to_string(),
+                    kind: ToolKind::Command {
+                        program: "sample".to_string(),
+                        args: vec![pid.clone(), "3".to_string()],
+                    },
+                },
+                CaptureTool {
+                    name: "footprint".to_string(),
+                    file: "footprint.txt".to_string(),
+                    kind: ToolKind::Command {
+                        program: "footprint".to_string(),
+                        args: vec![pid.clone()],
+                    },
+                },
+                CaptureTool {
+                    name: "vmmap".to_string(),
+                    file: "vmmap.txt".to_string(),
+                    kind: ToolKind::Command {
+                        program: "vmmap".to_string(),
+                        args: vec!["--summary".to_string(), pid],
+                    },
+                },
+            ]
+        }
+        #[cfg(target_os = "linux")]
+        {
+            vec![CaptureTool {
+                name: "proc".to_string(),
+                file: "proc.txt".to_string(),
+                kind: ToolKind::ProcFiles { pid: root_pid },
+            }]
+        }
+        #[cfg(not(any(target_os = "macos", target_os = "linux")))]
+        {
+            let _ = pid;
+            Vec::new()
+        }
     }
 
     /// The shallow tool for `tree_pids`: one `ps` over them all, into [`PS_FILE`].
     #[must_use]
     pub fn for_tree(tree_pids: &[u32]) -> CaptureTool {
-        // TODO(freeze-capture): implement
-        let _ = tree_pids;
-        todo!("CaptureTool::for_tree")
+        let pids = tree_pids
+            .iter()
+            .map(u32::to_string)
+            .collect::<Vec<_>>()
+            .join(",");
+        CaptureTool {
+            name: "ps".to_string(),
+            file: PS_FILE.to_string(),
+            kind: ToolKind::Command {
+                program: "ps".to_string(),
+                args: vec![
+                    "-o".to_string(),
+                    "pid,ppid,stat,wchan,rss,etime,command".to_string(),
+                    "-p".to_string(),
+                    pids,
+                ],
+            },
+        }
     }
 }
 
@@ -146,10 +201,20 @@ pub struct CaptureReport {
 ///
 /// Fails only when the capture directory or its summary cannot be written.
 pub async fn capture_process(request: CaptureRequest) -> io::Result<CaptureReport> {
-    // TODO(freeze-capture): implement — walk the tree (tddy_metrics::process_tree::ProcessTree),
-    // then capture_with.
-    let _ = request;
-    todo!("capture_process")
+    let tree_pids = match tddy_metrics::process_tree::ProcessTree::walk(&[request.root_pid]) {
+        Ok(tree) => {
+            let mut pids: Vec<u32> = tree.processes().iter().map(|process| process.pid).collect();
+            if pids.first() != Some(&request.root_pid) {
+                pids.retain(|pid| *pid != request.root_pid);
+                pids.insert(0, request.root_pid);
+            }
+            pids
+        }
+        Err(_) => vec![request.root_pid],
+    };
+    let mut tools = CaptureTool::for_root(request.root_pid);
+    tools.push(CaptureTool::for_tree(&tree_pids));
+    capture_with(request, tree_pids, tools).await
 }
 
 /// Capture with the given `tools`, recording `tree_pids` as the tree: each tool in order, each under
@@ -159,16 +224,149 @@ pub async fn capture_with(
     tree_pids: Vec<u32>,
     tools: Vec<CaptureTool>,
 ) -> io::Result<CaptureReport> {
-    // TODO(freeze-capture): implement
-    let _ = (request, tree_pids, tools);
-    todo!("capture_with")
+    let started = std::time::Instant::now();
+    let name = format!(
+        "{}-{}",
+        chrono::Utc::now().format("%Y%m%dT%H%M%SZ"),
+        request.trigger.label()
+    );
+    let dir = request.out_dir_parent.join(name);
+    tokio::fs::create_dir_all(&dir).await?;
+    let mut outcomes = Vec::with_capacity(tools.len());
+    let mut remaining = request.budget;
+    for tool in &tools {
+        let tool_started = std::time::Instant::now();
+        let status = if remaining.is_zero() {
+            ToolStatus::SkippedOverBudget
+        } else {
+            run_tool(tool, &dir, request.tool_timeout.min(remaining)).await
+        };
+        remaining = remaining.saturating_sub(tool_started.elapsed());
+        outcomes.push(ToolOutcome {
+            name: tool.name.clone(),
+            file: tool.file.clone(),
+            status,
+            duration_ms: u64::try_from(tool_started.elapsed().as_millis()).unwrap_or(u64::MAX),
+        });
+    }
+    let report = CaptureReport {
+        dir: dir.clone(),
+        root_pid: request.root_pid,
+        trigger: request.trigger,
+        tree_pids,
+        tools: outcomes,
+        duration_ms: u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX),
+    };
+    let summary = serde_json::to_vec_pretty(&report).map_err(io::Error::other)?;
+    tokio::fs::write(dir.join(SUMMARY_FILE), summary).await?;
+    Ok(report)
+}
+
+/// Run one tool into its file in `dir`, cutting it at `timeout`: a spawned program's stdout is
+/// the file and its stderr the failure a non-zero exit records; [`ToolKind::ProcFiles`] is read
+/// straight into the file. A tool that is still running at its timeout is killed.
+async fn run_tool(tool: &CaptureTool, dir: &Path, timeout: Duration) -> ToolStatus {
+    match &tool.kind {
+        ToolKind::Command { program, args } => {
+            let file = match std::fs::File::create(dir.join(&tool.file)) {
+                Ok(file) => file,
+                Err(e) => return ToolStatus::Failed(e.to_string()),
+            };
+            let child = match tokio::process::Command::new(program)
+                .args(args)
+                .stdout(file)
+                .stderr(std::process::Stdio::piped())
+                .kill_on_drop(true)
+                .spawn()
+            {
+                Ok(child) => child,
+                Err(e) => return ToolStatus::Failed(e.to_string()),
+            };
+            match tokio::time::timeout(timeout, child.wait_with_output()).await {
+                Ok(Ok(output)) if output.status.success() => ToolStatus::Ok,
+                Ok(Ok(output)) => ToolStatus::Failed(failure_reason(&output)),
+                Ok(Err(e)) => ToolStatus::Failed(e.to_string()),
+                Err(_) => ToolStatus::TimedOut,
+            }
+        }
+        ToolKind::ProcFiles { pid } => {
+            let text = read_proc_files(*pid);
+            match tokio::fs::write(dir.join(&tool.file), text).await {
+                Ok(()) => ToolStatus::Ok,
+                Err(e) => ToolStatus::Failed(e.to_string()),
+            }
+        }
+    }
+}
+
+/// What a failed program run records: its stderr, or its exit status when it said nothing.
+fn failure_reason(output: &std::process::Output) -> String {
+    let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
+    if stderr.is_empty() {
+        format!("exited with {}", output.status)
+    } else {
+        stderr
+    }
+}
+
+/// The root files, then each thread's: one `== /proc/<pid>/<file> ==` section per file, holding
+/// its content or the error that kept it from being read.
+fn read_proc_files(pid: u32) -> String {
+    const ROOT_FILES: [&str; 4] = ["status", "stat", "wchan", "stack"];
+    const THREAD_FILES: [&str; 3] = ["stat", "wchan", "stack"];
+    let mut text = String::new();
+    for file in ROOT_FILES {
+        push_proc_file(&mut text, pid, None, file);
+    }
+    let mut tids: Vec<u32> = Vec::new();
+    if let Ok(tasks) = std::fs::read_dir(format!("/proc/{pid}/task")) {
+        for entry in tasks.flatten() {
+            if let Some(tid) = entry
+                .file_name()
+                .to_str()
+                .and_then(|name| name.parse::<u32>().ok())
+            {
+                tids.push(tid);
+            }
+        }
+    }
+    tids.sort_unstable();
+    for tid in tids {
+        for file in THREAD_FILES {
+            push_proc_file(&mut text, pid, Some(tid), file);
+        }
+    }
+    text
+}
+
+/// Append one `== /proc/<pid>[/task/<tid>]/<file> ==` section: the file, or its read error.
+fn push_proc_file(text: &mut String, pid: u32, tid: Option<u32>, file: &str) {
+    let path = match tid {
+        Some(tid) => format!("/proc/{pid}/task/{tid}/{file}"),
+        None => format!("/proc/{pid}/{file}"),
+    };
+    text.push_str("== ");
+    text.push_str(&path);
+    text.push_str(" ==\n");
+    match std::fs::read_to_string(&path) {
+        Ok(content) => {
+            text.push_str(&content);
+            if !content.ends_with('\n') {
+                text.push('\n');
+            }
+        }
+        Err(e) => {
+            text.push_str("read error: ");
+            text.push_str(&e.to_string());
+            text.push('\n');
+        }
+    }
 }
 
 /// Read a capture directory's `summary.json`.
 pub fn read_summary(dir: &Path) -> io::Result<CaptureReport> {
-    // TODO(freeze-capture): implement
-    let _ = dir;
-    todo!("read_summary")
+    let bytes = std::fs::read(dir.join(SUMMARY_FILE))?;
+    serde_json::from_slice(&bytes).map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))
 }
 
 #[cfg(test)]

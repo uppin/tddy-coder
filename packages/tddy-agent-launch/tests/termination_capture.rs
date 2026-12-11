@@ -68,6 +68,7 @@ fn a_termination_of(pid: u32, grace: Duration, capture: CaptureStep) -> Terminat
         },
         grace,
         cli: Arc::new(CliSessionManager::new()),
+        session_id: "s-1".to_string(),
         capture: Some(capture),
     }
 }

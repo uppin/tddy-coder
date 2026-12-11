@@ -65,16 +65,16 @@ impl SessionStopConfig {
     /// How long an agent still running when its grace runs out is given to be captured in.
     #[must_use]
     pub fn capture_budget(&self) -> Duration {
-        // TODO(freeze-capture): implement — `capture_budget_secs` as a Duration.
-        todo!("capture_budget")
+        Duration::from_secs(self.capture_budget_secs)
     }
 
-    /// How long a caller waits for a stop's answer: the grace, then [`STOP_ANSWER_SLACK`]. A
-    /// forwarded `SignalSession` or `TerminateSession` call uses this instead of the 30 s
-    /// `PEER_FORWARD_TIMEOUT`, which a 30 s grace would otherwise always outlast.
+    /// How long a caller waits for a stop's answer: the grace, then the capture budget, then
+    /// [`STOP_ANSWER_SLACK`]. A forwarded `SignalSession` or `TerminateSession` call uses this
+    /// instead of the 30 s `PEER_FORWARD_TIMEOUT`, which a 30 s grace would otherwise always
+    /// outlast.
     #[must_use]
     pub fn stop_answer_deadline(&self) -> Duration {
-        self.grace() + STOP_ANSWER_SLACK
+        self.grace() + self.capture_budget() + STOP_ANSWER_SLACK
     }
 }
 
@@ -109,11 +109,11 @@ mod tests {
             ..SessionStopConfig::default()
         };
 
-        // Then a caller waits for the grace and the slack — never only the grace, which an agent
-        // killed at its end would always outlast
+        // Then a caller waits for the grace, the capture budget and the slack — never only
+        // the grace, which an agent killed at its end would always outlast
         assert_eq!(
             stop.stop_answer_deadline(),
-            Duration::from_secs(30) + STOP_ANSWER_SLACK
+            Duration::from_secs(30) + Duration::from_secs(10) + STOP_ANSWER_SLACK
         );
     }
 

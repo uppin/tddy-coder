@@ -11,7 +11,8 @@ use tddy_process_capture::{CaptureRequest, CaptureTrigger};
 use tokio::io::{AsyncBufReadExt, BufReader};
 use tokio::process::{Child, Command};
 
-/// A root process with one child, alive while this is held.
+/// A root process with one child, alive while this is held: both block reading the test's
+/// stdin pipe, so dropping the tree closes it and reaps them — no sleeps, no strays.
 pub struct StandInTree {
     pub root: Child,
     pub root_pid: u32,
@@ -20,9 +21,11 @@ pub struct StandInTree {
 
 impl StandInTree {
     pub async fn start() -> Self {
+        // `cat <&0`: the background cat must keep the pipe, not the stdin the shell
+        // hands a background job (EOF at once), or the tree is gone before the capture.
         let mut root = Command::new("sh")
             .arg("-c")
-            .arg("cat & echo $!; wait")
+            .arg("cat <&0 & echo $!; wait")
             .stdin(std::process::Stdio::piped())
             .stdout(std::process::Stdio::piped())
             .kill_on_drop(true)

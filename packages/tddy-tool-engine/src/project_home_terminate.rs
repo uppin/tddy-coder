@@ -23,6 +23,8 @@ pub struct TerminationAnswer {
     pub task_id: String,
     /// How the agent ended. The answer comes only once it is gone.
     pub outcome: StopOutcome,
+    /// The capture taken before the kill (`#hard-stop` 2/5); empty when none was.
+    pub capture_path: String,
 }
 
 /// The tool's definition.
@@ -75,6 +77,7 @@ pub(crate) async fn terminate_session(
                     "signal": "SIGTERM",
                     "task_id": answer.task_id,
                     "outcome": outcome_name(answer.outcome),
+                    "capture_path": answer.capture_path,
                 })
                 .to_string(),
             )

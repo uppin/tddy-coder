@@ -20,12 +20,13 @@ use tddy_rpc::Response;
 
 use tddy_service::proto::session::SignalSessionRequest;
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
 use crate::launch_ports::LaunchSessions;
 use crate::stop_target::StopTarget;
+use crate::terminate_capture::{freeze_captures_dir, CaptureAnnouncer, CaptureStep, OsCapturer};
 
 /// What a stop of a session through [`LaunchSessions::terminate_session_dir`] ended as: the
 /// line for the answer, the `terminate_session` task it ran as, and how the agent ended.
@@ -33,9 +34,12 @@ pub struct TerminationReport {
     pub message: String,
     pub task_id: String,
     pub outcome: StopOutcome,
+    /// The capture taken before the kill (`#hard-stop` 2/5); `None` when none was.
+    pub capture_path: Option<PathBuf>,
 }
 use crate::terminate_task::{
-    spawn_termination, termination_outcome, StopCause, TerminateAgent, TERMINATE_TASK_KIND,
+    spawn_termination, termination_capture_path, termination_outcome, StopCause, TerminateAgent,
+    TERMINATE_TASK_KIND,
 };
 use tddy_rpc::Request;
 use tddy_service::proto::session::{Signal, StopOutcome};
@@ -82,6 +86,10 @@ impl LaunchSessions {
             message: report.message,
             task_id: report.task_id,
             outcome: report.outcome as i32,
+            capture_path: report
+                .capture_path
+                .map(|path| path.display().to_string())
+                .unwrap_or_default(),
         }))
     }
 
@@ -91,6 +99,51 @@ impl LaunchSessions {
     /// grace. A local tmux run resolves to its pane, never to the held tmux client: signalling
     /// the client alone left the agent running in tmux for the next resume to re-attach to.
     ///
+    /// How a termination through [`Self::terminate_session_dir`] captures an agent still
+    /// running when its grace runs out (`#hard-stop` 2/5): `None` for a SIGKILL the caller
+    /// asked for, which has no grace to outlive. The announce goes out on the host's
+    /// notification bus when one is installed; a stop without one still captures, and still
+    /// names the directory in its answer and logs.
+    fn capture_step(
+        &self,
+        os_user: &str,
+        session_dir: &Path,
+        session_id: &str,
+        signal: i32,
+    ) -> Option<CaptureStep> {
+        if signal == Signal::Sigkill as i32 {
+            return None;
+        }
+        let announce = self.session_notification_bus.as_ref().map(|bus| {
+            let sessions_base = tddy_daemon_kernel::user_paths::sessions_base_for_user(
+                os_user,
+                Some(&self.tddy_data_dir),
+            );
+            let label = sessions_base
+                .as_ref()
+                .map(|base| {
+                    tddy_session_activity::session_notification_publishing::resolve_session_label(
+                        Some(self.coding_agents.agents()),
+                        base,
+                        session_id,
+                    )
+                })
+                .unwrap_or_else(|| session_id.to_string());
+            CaptureAnnouncer {
+                bus: Arc::clone(bus),
+                session_id: session_id.to_string(),
+                os_user: os_user.to_string(),
+                label,
+            }
+        });
+        Some(CaptureStep {
+            capturer: Arc::new(OsCapturer),
+            into: freeze_captures_dir(session_dir),
+            budget: self.config.session_stop.capture_budget(),
+            announce,
+        })
+    }
+
     /// SIGINT stays a single signal: it interrupts a turn, and the session outlives it. A tmux
     /// run on a target is ended by killing its tmux session there, as before: this daemon holds
     /// no process of it to watch for an exit.
@@ -113,6 +166,7 @@ impl LaunchSessions {
                 message,
                 task_id: String::new(),
                 outcome: StopOutcome::Unspecified,
+                capture_path: None,
             });
         }
         if is_target_tmux_run(session_dir) {
@@ -129,6 +183,7 @@ impl LaunchSessions {
                 message: format!("tmux session of {session_id} killed"),
                 task_id: String::new(),
                 outcome: StopOutcome::Unspecified,
+                capture_path: None,
             });
         }
         let target = StopTarget::resolve(
@@ -144,6 +199,7 @@ impl LaunchSessions {
                 message: format!("session {session_id} has already ended"),
                 task_id: String::new(),
                 outcome: StopOutcome::AlreadyGone,
+                capture_path: None,
             });
         };
         // Before anything is signalled: the main's exit must read as stopped by the daemon,
@@ -161,6 +217,7 @@ impl LaunchSessions {
                 ..
             }
         );
+        let capture = self.capture_step(os_user, session_dir, session_id, signal);
         let handle = spawn_termination(
             &self.task_registry,
             session_id,
@@ -170,6 +227,7 @@ impl LaunchSessions {
                 grace,
                 cli: Arc::clone(&self.cli_manager),
                 session_id: session_id.to_string(),
+                capture,
             },
         )
         .await;
@@ -181,6 +239,7 @@ impl LaunchSessions {
                 .stop_and_remove_log(session_id)
                 .await;
         }
+        let capture_path = termination_capture_path(&handle).await;
         Ok(TerminationReport {
             message: format!(
                 "session {session_id} stopped as {TERMINATE_TASK_KIND} task {}: {}",
@@ -189,6 +248,7 @@ impl LaunchSessions {
             ),
             task_id: handle.id.0.clone(),
             outcome: outcome.to_proto(),
+            capture_path,
         })
     }
 

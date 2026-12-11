@@ -92,6 +92,34 @@ impl TerminationOutcome {
         }
     }
 
+    /// The capture the kill was preceded by, for the task result's `capture_path`
+    /// (`#hard-stop` 2/5): `Some` only for a `KilledAfterGrace` whose capture finished.
+    #[must_use]
+    pub fn capture_path(&self) -> Option<&PathBuf> {
+        match self {
+            Self::KilledAfterGrace { capture, .. } => capture.as_ref(),
+            _ => None,
+        }
+    }
+
+    /// How long the agent took to exit after SIGTERM, for the task result's `after_ms`.
+    #[must_use]
+    pub fn after_ms(&self) -> Option<u128> {
+        match self {
+            Self::ExitedOnSigterm { after } => Some(after.as_millis()),
+            _ => None,
+        }
+    }
+
+    /// The grace the task waited out, for the task result's `grace_ms`.
+    #[must_use]
+    pub fn grace_ms(&self) -> Option<u128> {
+        match self {
+            Self::KilledAfterGrace { grace, .. } => Some(grace.as_millis()),
+            _ => None,
+        }
+    }
+
     /// The outcome's short name on the wire: the task result and the `TerminateSession`
     /// tool answer spell it `KILLED_AFTER_GRACE`, not the proto's `STOP_OUTCOME_*` form.
     #[must_use]
@@ -104,6 +132,28 @@ impl TerminationOutcome {
         }
     }
 
+    /// Parse a task result back: the name plus the measured spans and capture directory
+    /// [`run`](TaskBody::run) reports. A result that names only the outcome (from before the
+    /// spans were reported) parses with zero spans, like [`from_name`](Self::from_name).
+    fn from_result(value: &serde_json::Value) -> Option<Self> {
+        let name = value.get("outcome")?.as_str()?;
+        let millis = |field: &str| value.get(field)?.as_u64().map(Duration::from_millis);
+        match name {
+            "EXITED_ON_SIGTERM" => Some(Self::ExitedOnSigterm {
+                after: millis("after_ms")?,
+            }),
+            "KILLED_AFTER_GRACE" => Some(Self::KilledAfterGrace {
+                grace: millis("grace_ms")?,
+                capture: value
+                    .get("capture_path")
+                    .and_then(|path| path.as_str())
+                    .filter(|path| !path.is_empty())
+                    .map(PathBuf::from),
+            }),
+            _ => Self::from_name(name),
+        }
+    }
+
     /// Parse [`name`](Self::name) back. The wire carries no spans, so a parsed timed
     /// outcome reports zero — the task's line log holds the measured one.
     fn from_name(name: &str) -> Option<Self> {
@@ -113,6 +163,7 @@ impl TerminationOutcome {
             }),
             "KILLED_AFTER_GRACE" => Some(Self::KilledAfterGrace {
                 grace: Duration::ZERO,
+                capture: None,
             }),
             "KILLED_ON_CANCEL" => Some(Self::KilledOnCancel),
             "ALREADY_GONE" => Some(Self::AlreadyGone),
@@ -134,11 +185,29 @@ pub struct TerminateAgent {
     pub capture: Option<CaptureStep>,
 }
 
+/// How the capture step ended.
+enum CaptureEnd {
+    /// The capture finished: the directory it wrote.
+    Captured(PathBuf),
+    /// No capture: none set, nothing to capture, or the capture did not finish in time.
+    Uncaptured,
+    /// A cancel abandoned the capture: the caller kills at once.
+    Cancelled,
+}
+
 #[async_trait]
 impl TaskBody for TerminateAgent {
     async fn run(self: Box<Self>, ctx: TaskContext) -> TaskStatus {
         let outcome = self.terminate(&ctx).await;
-        ctx.set_result(serde_json::json!({"outcome": outcome.name()}).to_string());
+        ctx.set_result(
+            serde_json::json!({
+                "outcome": outcome.name(),
+                "after_ms": outcome.after_ms(),
+                "grace_ms": outcome.grace_ms(),
+                "capture_path": outcome.capture_path(),
+            })
+            .to_string(),
+        );
         TaskStatus::Completed { exit_code: None }
     }
 }
@@ -186,16 +255,109 @@ impl TerminateAgent {
             );
             return TerminationOutcome::ExitedOnSigterm { after };
         }
+        let capture = match self.capture_before_kill(ctx).await {
+            CaptureEnd::Captured(dir) => Some(dir),
+            CaptureEnd::Uncaptured => None,
+            CaptureEnd::Cancelled => {
+                self.kill_now(ctx).await;
+                return TerminationOutcome::KilledOnCancel;
+            }
+        };
+        self.kill_now(ctx).await;
+        TerminationOutcome::KilledAfterGrace {
+            grace: self.grace,
+            capture,
+        }
+    }
+
+    /// Capture an agent still running when the grace ran out, within the capture step's budget —
+    /// [`Uncaptured`](CaptureEnd::Uncaptured) when no step is set, the target names no pid, or
+    /// the capture did not finish before its budget ran out. A cancel abandons the capture at
+    /// once ([`Cancelled`](CaptureEnd::Cancelled)), and the caller kills at once.
+    async fn capture_before_kill(&self, ctx: &TaskContext) -> CaptureEnd {
+        let pid = match &self.target {
+            StopTarget::Process { pid, .. } => *pid,
+            StopTarget::ProcessTab { .. } => {
+                self.log_grace_ran_out(ctx);
+                return CaptureEnd::Uncaptured;
+            }
+        };
+        let Some(step) = self.capture.as_ref() else {
+            self.log_grace_ran_out(ctx);
+            return CaptureEnd::Uncaptured;
+        };
+        if step.budget.is_zero() {
+            self.log_grace_ran_out(ctx);
+            return CaptureEnd::Uncaptured;
+        }
         self.log(
             ctx,
             format!(
-                "{}: grace of {:.0}s ran out; SIGKILL now",
+                "{}: grace ran out; capturing {pid} (budget {:.0}s)",
                 self.session_id,
-                self.grace.as_secs_f64()
+                step.budget.as_secs_f64()
             ),
         );
-        self.kill_now(ctx).await;
-        TerminationOutcome::KilledAfterGrace { grace: self.grace }
+        let request = tddy_process_capture::CaptureRequest {
+            root_pid: pid,
+            trigger: tddy_process_capture::CaptureTrigger::StopGraceExpired,
+            out_dir_parent: step.into.clone(),
+            budget: step.budget,
+            tool_timeout: step.budget.min(tddy_process_capture::DEFAULT_TOOL_TIMEOUT),
+        };
+        let cancel = ctx.cancel_token();
+        let report = tokio::select! {
+            () = cancel.cancelled() => {
+                self.log(ctx, format!("{}: capture abandoned", self.session_id));
+                return CaptureEnd::Cancelled;
+            }
+            report = tokio::time::timeout(step.budget, step.capturer.capture(request)) => match report {
+                Ok(Ok(report)) => report,
+                Ok(Err(e)) => {
+                    self.log(ctx, format!("{}: capture failed: {e}", self.session_id));
+                    return CaptureEnd::Uncaptured;
+                }
+                Err(_) => {
+                    self.log(
+                        ctx,
+                        format!(
+                            "{}: capture outlasted its budget; SIGKILL now",
+                            self.session_id
+                        ),
+                    );
+                    return CaptureEnd::Uncaptured;
+                }
+            },
+        };
+        self.log(
+            ctx,
+            format!(
+                "{}: captured {pid} to {}",
+                self.session_id,
+                report.dir.display()
+            ),
+        );
+        for tool in &report.tools {
+            self.log(
+                ctx,
+                format!(
+                    "{}: capture {}: {:?}",
+                    self.session_id, tool.name, tool.status
+                ),
+            );
+        }
+        log::warn!(
+            target: "tddy_daemon::terminate_session",
+            "{}: captured {pid} to {}",
+            self.session_id,
+            report.dir.display()
+        );
+        if let Some(announce) = &step.announce {
+            announce
+                .publish(report.trigger.label(), pid, report.dir.clone())
+                .await;
+        }
+        CaptureEnd::Captured(report.dir)
     }
 
     /// SIGTERM the target: a tmux run's pane only after its tmux session is killed (its agent
@@ -289,6 +451,18 @@ impl TerminateAgent {
         }
     }
 
+    /// The line an uncaptured kill logs when the grace runs out (`#hard-stop` 1/5).
+    fn log_grace_ran_out(&self, ctx: &TaskContext) {
+        self.log(
+            ctx,
+            format!(
+                "{}: grace of {:.0}s ran out; SIGKILL now",
+                self.session_id,
+                self.grace.as_secs_f64()
+            ),
+        );
+    }
+
     /// One line on the task's line log, when it was spawned with one.
     fn log(&self, ctx: &TaskContext, line: String) {
         if let Some(log) = ctx.log() {
@@ -336,7 +510,6 @@ async fn kill_tmux_session_blocking(os_user: &str, name: &str) {
             target: "tddy_daemon::terminate_session",
             "the kill of tmux session {session:?} of {user} did not finish: {error}"
         ),
-
     }
 }
 
@@ -366,6 +539,18 @@ pub async fn spawn_termination(
         .await
 }
 
+/// The capture directory a finished termination task reports, when its kill was preceded by
+/// one (`#hard-stop` 2/5): the task result's `capture_path`, `None` when the result names none.
+pub async fn termination_capture_path(handle: &TaskHandle) -> Option<PathBuf> {
+    let json = handle.result_json.lock().ok()?.clone()?;
+    let value: serde_json::Value = serde_json::from_str(&json).ok()?;
+    value
+        .get("capture_path")
+        .and_then(|path| path.as_str())
+        .filter(|path| !path.is_empty())
+        .map(PathBuf::from)
+}
+
 /// Wait for a termination task to end, and read how its agent ended.
 pub async fn termination_outcome(handle: &TaskHandle) -> Result<TerminationOutcome, String> {
     let mut watch = handle.status_watch();
@@ -378,9 +563,10 @@ pub async fn termination_outcome(handle: &TaskHandle) -> Result<TerminationOutco
             .await
             .map_err(|_| "the termination task ended without reporting".to_string())?;
     }
-    // The wire carries only the outcome's name (the proto has no room for the durations), so a
-    // parsed `ExitedOnSigterm`/`KilledAfterGrace` reports a zero span: the task's line log holds
-    // the measured one.
+    // The result carries the outcome's name plus its measured spans (`after_ms`, `grace_ms`)
+    // and the capture directory (`capture_path`): the task's own report, not the wire — the
+    // proto still carries only the name, so a parsed `to_proto` keeps reporting that.
+    // A result from before the spans were reported (name only) still parses, with zero spans.
     let json = handle
         .result_json
         .lock()
@@ -390,10 +576,18 @@ pub async fn termination_outcome(handle: &TaskHandle) -> Result<TerminationOutco
     let value: serde_json::Value = serde_json::from_str(&json)
         .map_err(|e| format!("the termination task's outcome is not JSON: {e}"))?;
     match value.get("outcome").and_then(|outcome| outcome.as_str()) {
-        Some(name) => TerminationOutcome::from_name(name)
-            .ok_or_else(|| format!("the termination task reported an unknown outcome: {name}")),
-        None => Err("the termination task reported no outcome".to_string()),
+        Some(name) => {
+            TerminationOutcome::from_result(&value).or_else(|| TerminationOutcome::from_name(name))
+        }
+        None => None,
     }
+    .ok_or_else(|| {
+        let name = value
+            .get("outcome")
+            .and_then(|outcome| outcome.as_str())
+            .unwrap_or_default();
+        format!("the termination task reported an unknown outcome: {name}")
+    })
 }
 
 #[cfg(test)]
@@ -438,6 +632,7 @@ mod tests {
             },
             TerminationOutcome::KilledAfterGrace {
                 grace: Duration::from_secs(30),
+                capture: None,
             },
             TerminationOutcome::KilledOnCancel,
             TerminationOutcome::AlreadyGone,
@@ -460,6 +655,7 @@ mod tests {
                 },
                 TerminationOutcome::KilledAfterGrace {
                     grace: Duration::ZERO,
+                    capture: None,
                 },
                 TerminationOutcome::KilledOnCancel,
                 TerminationOutcome::AlreadyGone,

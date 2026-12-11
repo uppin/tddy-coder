@@ -300,6 +300,10 @@ impl ProjectHomePort for DaemonProjectHome {
             tddy_tool_engine::project_home_terminate::TerminationAnswer {
                 task_id: report.task_id,
                 outcome: report.outcome,
+                capture_path: report
+                    .capture_path
+                    .map(|path| path.display().to_string())
+                    .unwrap_or_default(),
             },
         )
     }

@@ -197,6 +197,11 @@ pub struct LaunchSessions {
     /// The one `WatchSessions` feed per OS user, shared by every watcher and built from this
     /// handle's fields on first use.
     pub session_list_feeds: Arc<crate::session_list_feed_ports::SessionListFeeds>,
+    /// The bus a termination's capture is published on (`#hard-stop` 2/5). `None` on a host
+    /// with none installed — and on every test host but one that records what a publish
+    /// reached — whose stops capture without announcing.
+    pub session_notification_bus:
+        Option<Arc<tddy_session_activity::session_notifications::SessionNotificationBus>>,
 }
 
 /// The closes running on this host (docs/ft/daemon/session-liveness.md § Closing a session), as the

@@ -18,7 +18,9 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use async_trait::async_trait;
-use tddy_daemon_kernel::session_notification::{CaptureNotice, SessionNotification};
+use tddy_daemon_kernel::session_notification::{
+    CaptureNotice, SessionNotification, SessionNotificationKind, SessionNotificationSource,
+};
 use tddy_process_capture::{CaptureReport, CaptureRequest};
 use tddy_session_activity::session_notifications::SessionNotificationBus;
 
@@ -37,9 +39,7 @@ pub struct OsCapturer;
 #[async_trait]
 impl AgentCapturer for OsCapturer {
     async fn capture(&self, request: CaptureRequest) -> io::Result<CaptureReport> {
-        // TODO(freeze-capture): implement — tddy_process_capture::capture_process(request).
-        let _ = request;
-        todo!("OsCapturer::capture")
+        tddy_process_capture::capture_process(request).await
     }
 }
 
@@ -47,9 +47,7 @@ impl AgentCapturer for OsCapturer {
 /// `<session_dir>/`[`FREEZE_CAPTURES_DIR`].
 #[must_use]
 pub fn freeze_captures_dir(session_dir: &Path) -> PathBuf {
-    // TODO(freeze-capture): implement
-    let _ = session_dir;
-    todo!("freeze_captures_dir")
+    session_dir.join(FREEZE_CAPTURES_DIR)
 }
 
 /// How a termination captures an agent still running when its grace runs out.
@@ -74,6 +72,26 @@ pub struct CaptureAnnouncer {
     pub label: String,
 }
 
+impl CaptureAnnouncer {
+    /// Publish the capture at `path` of `pid`: the operator learns a frozen agent left
+    /// something to read.
+    pub async fn publish(&self, trigger: &str, pid: u32, path: PathBuf) {
+        self.bus
+            .publish(notification_for_capture(
+                &self.session_id,
+                &self.os_user,
+                &self.label,
+                CaptureNotice {
+                    trigger: trigger.to_string(),
+                    path,
+                    pid,
+                },
+                tddy_daemon_kernel::now_unix_ms(),
+            ))
+            .await;
+    }
+}
+
 /// The notification a capture raises: AttentionRequired, source
 /// [`AgentCaptured`](tddy_daemon_kernel::session_notification::SessionNotificationSource::AgentCaptured), one line of text naming the session, the pid and
 /// the capture directory, and the capture itself in `captured`.
@@ -85,9 +103,27 @@ pub fn notification_for_capture(
     notice: CaptureNotice,
     at_unix_ms: u64,
 ) -> SessionNotification {
-    // TODO(freeze-capture): implement
-    let _ = (session_id, os_user, label, notice, at_unix_ms);
-    todo!("notification_for_capture")
+    SessionNotification {
+        session_id: session_id.to_string(),
+        os_user: os_user.to_string(),
+        label: label.to_string(),
+        kind: SessionNotificationKind::AttentionRequired,
+        source: SessionNotificationSource::AgentCaptured,
+        text: format!(
+            "\u{1f4f8} Session {label}: agent {} outlived its stop grace; captured to {}",
+            notice.pid,
+            notice.path.display(),
+        ),
+        agent: None,
+        question: None,
+        ended: None,
+        captured: Some(notice),
+        activity_status: None,
+        message: None,
+        activity: None,
+        passphrase: None,
+        at_unix_ms,
+    }
 }
 
 #[cfg(test)]

@@ -282,6 +282,7 @@ impl DaemonSessionHost {
             metrics: self.metrics(),
             fs: Arc::new(tddy_fs::DiskFs),
             session_list_feeds: Arc::clone(&self.registries.session_list_feeds),
+            session_notification_bus: self.installs.session_notification_bus.clone(),
         }
     }
 }
