@@ -13,22 +13,15 @@ pub(crate) enum ShutdownOutcome {
     GaveUpAfter(Duration),
 }
 
-/// How long a quit waits for the daemon's children: `kill_all`'s 5 s SIGKILL grace plus slack.
-pub(crate) const QUIT_DEADLINE: Duration = Duration::from_secs(10);
-
 /// What a quit allows past its agents' worst case: `kill_all`, the jails and the reaping.
-#[allow(dead_code)] // TODO(shutdown-tasks): used by quit_deadline once stop_daemon calls it.
 pub(crate) const QUIT_SLACK: Duration = Duration::from_secs(10);
 
 /// How long a quit waits for the daemon's children once every agent is stopped through a
 /// termination task (`#hard-stop` 3/5): the worst case of one — the grace, then a capture of an
 /// agent still running — plus [`QUIT_SLACK`]. The terminations run concurrently, so N frozen agents
-/// cost one grace, not N. Replaces [`QUIT_DEADLINE`] in `stop_daemon`.
-#[allow(dead_code)] // TODO(shutdown-tasks): stop_daemon calls it in place of QUIT_DEADLINE.
+/// cost one grace, not N.
 pub(crate) fn quit_deadline(stop: &tddy_daemon_kernel::config::SessionStopConfig) -> Duration {
-    // TODO(shutdown-tasks): implement — grace + capture budget + QUIT_SLACK.
-    let _ = stop;
-    todo!("quit_deadline")
+    stop.grace() + stop.capture_budget() + QUIT_SLACK
 }
 
 /// Drive `shut_down` for at most `deadline`.

@@ -8,8 +8,16 @@
 //!
 //! PRD: docs/ft/daemon/1-WIP/PRD-2026-12-09-hard-stop-shutdown-tasks.md
 
+use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
+
+use futures_util::future::join_all;
+
+use tddy_agent_launch::stop_target::StopTarget;
+use tddy_agent_launch::terminate_capture::{freeze_captures_dir, CaptureStep, OsCapturer};
+use tddy_agent_launch::terminate_task::{spawn_termination, StopCause, TerminateAgent};
+use tddy_core::session_lifecycle::unified_session_dir_path;
 
 use tddy_task::TaskHandle;
 
@@ -44,9 +52,16 @@ pub enum ShutdownCandidateKind {
 /// tmux-run main.
 #[must_use]
 pub fn sessions_to_terminate_at_shutdown(candidates: &[ShutdownCandidate]) -> Vec<String> {
-    // TODO(shutdown-tasks): implement
-    let _ = candidates;
-    todo!("sessions_to_terminate_at_shutdown")
+    let mut picked = Vec::new();
+    for candidate in candidates {
+        if candidate.kind == ShutdownCandidateKind::TmuxRunMain {
+            continue;
+        }
+        if !picked.contains(&candidate.session_id) {
+            picked.push(candidate.session_id.clone());
+        }
+    }
+    picked
 }
 
 /// The termination tasks a shutdown issued ([`DaemonSessionHost::begin_shutdown_terminations`]).
@@ -70,16 +85,59 @@ impl ShutdownTerminations {
     /// The tasks not yet at a terminal status.
     #[must_use]
     pub fn remaining(&self) -> Vec<Arc<TaskHandle>> {
-        // TODO(shutdown-tasks): implement
-        todo!("ShutdownTerminations::remaining")
+        self.tasks
+            .iter()
+            .filter(|task| !task.status().is_terminal())
+            .cloned()
+            .collect()
     }
 
     /// Wait until every task has ended, logging `shutdown: N termination task(s) still running:
     /// <session ids>` every [`SHUTDOWN_PROGRESS_INTERVAL`] while any is running.
     pub async fn wait_all(&self) {
-        // TODO(shutdown-tasks): implement
-        todo!("ShutdownTerminations::wait_all")
+        loop {
+            let running: Vec<&Arc<TaskHandle>> = self
+                .tasks
+                .iter()
+                .filter(|task| !task.status().is_terminal())
+                .collect();
+            if running.is_empty() {
+                return;
+            }
+            let ids: Vec<&str> = running
+                .iter()
+                .map(|task| task.session_id.as_str())
+                .collect();
+            log::info!(
+                "shutdown: {} termination task(s) still running: {}",
+                running.len(),
+                ids.join(", ")
+            );
+            // Subscribed after the check above, so a task that ended in between reads terminal
+            // here and the wait is skipped instead of stalling a full interval.
+            let mut watches: Vec<_> = running.iter().map(|task| task.status_watch()).collect();
+            if watches.iter().all(|watch| watch.borrow().is_terminal()) {
+                continue;
+            }
+            // A status change ends the wait early; the interval elapsing re-logs the progress.
+            let changes = join_all(watches.iter_mut().map(|watch| async {
+                let _ = watch.changed().await;
+            }));
+            tokio::select! {
+                _ = tokio::time::sleep(SHUTDOWN_PROGRESS_INTERVAL) => {}
+                _ = changes => {}
+            }
+        }
     }
+}
+
+/// Whether the session in `session_dir` runs its agent in tmux — locally or on a target: its
+/// record names a tmux session, as [`StopTarget::resolve`] reads it. Either way the agent
+/// outlives the daemon, so a shutdown never terminates it.
+fn session_runs_in_tmux(session_dir: &Path) -> bool {
+    tddy_core::read_session_metadata(session_dir)
+        .map(|metadata| metadata.tmux_session.is_some())
+        .unwrap_or(false)
 }
 
 impl DaemonSessionHost {
@@ -87,10 +145,117 @@ impl DaemonSessionHost {
     /// [`sessions_to_terminate_at_shutdown`] picks from what this host holds, and return them
     /// without waiting. Each uses the configured grace and capture budget.
     pub async fn begin_shutdown_terminations(&self) -> ShutdownTerminations {
-        // TODO(shutdown-tasks): implement — the held mains (tmux-run told apart), the process
-        // tabs and the sandbox runners as candidates; StopTarget::resolve + spawn_termination with
-        // StopCause::Shutdown for each picked session.
-        todo!("begin_shutdown_terminations")
+        let picked = sessions_to_terminate_at_shutdown(&self.shutdown_candidates().await);
+        // Resolve every picked session first; the spawns below then run concurrently, so all
+        // graces run at once.
+        let mut to_spawn = Vec::new();
+        for session_id in &picked {
+            let session_dir = unified_session_dir_path(&self.tddy_data_dir, session_id);
+            match StopTarget::resolve(
+                &self.cli_manager,
+                &self.sandbox_manager,
+                // Only a local tmux run's pane needs its OS user, and tmux-run sessions are
+                // never picked above — so no shutdown termination resolves through this.
+                "",
+                &session_dir,
+                session_id,
+            )
+            .await
+            {
+                Ok(Some(target)) => {
+                    // Before anything is signalled: the main's exit must read as stopped by the
+                    // daemon, whatever exit status the signalled process answers with — the same
+                    // mark a per-session stop makes.
+                    self.cli_manager.mark_main_stopping(session_id).await;
+                    to_spawn.push((session_id.clone(), session_dir, target));
+                }
+                Ok(None) => {
+                    log::debug!(
+                        "shutdown: {session_id} holds nothing to terminate; issuing no task"
+                    );
+                }
+                Err(status) => {
+                    log::debug!("shutdown: {session_id} does not resolve to a target: {status}");
+                }
+            }
+        }
+        let grace = self.config.session_stop.grace();
+        let budget = self.config.session_stop.capture_budget();
+        let registry = &self.task_registry;
+        let spawns = to_spawn
+            .into_iter()
+            .map(|(session_id, session_dir, target)| {
+                let cli = Arc::clone(&self.cli_manager);
+                async move {
+                    spawn_termination(
+                        registry,
+                        &session_id,
+                        StopCause::Shutdown,
+                        TerminateAgent {
+                            target,
+                            grace,
+                            cli,
+                            session_id: session_id.clone(),
+                            capture: Some(CaptureStep {
+                                capturer: Arc::new(OsCapturer),
+                                into: freeze_captures_dir(&session_dir),
+                                budget,
+                                // This host publishes no session notifications: a stop without one
+                                // still captures, and still names the directory in its answer.
+                                announce: None,
+                            }),
+                        },
+                    )
+                    .await
+                }
+            });
+        ShutdownTerminations::of(join_all(spawns).await)
+    }
+
+    /// Everything this host holds that a shutdown ends through a termination task: each held
+    /// main that is not tmux-run, each process tab, and each sandbox session with a runner — in
+    /// that order per session, so [`sessions_to_terminate_at_shutdown`] keeps the main's
+    /// position when a session holds several.
+    async fn shutdown_candidates(&self) -> Vec<ShutdownCandidate> {
+        let live = self.cli_manager.live_agent_sessions().await;
+        let mut ids: Vec<String> = live.ids().map(str::to_string).collect();
+        ids.extend(
+            self.sandbox_manager
+                .live_sessions()
+                .await
+                .ids()
+                .map(str::to_string),
+        );
+        let mut candidates = Vec::new();
+        for session_id in ids {
+            if self.cli_manager.get(&session_id).await.is_some() {
+                let session_dir = unified_session_dir_path(&self.tddy_data_dir, &session_id);
+                let kind = if session_runs_in_tmux(&session_dir) {
+                    ShutdownCandidateKind::TmuxRunMain
+                } else {
+                    ShutdownCandidateKind::PtyMain
+                };
+                candidates.push(ShutdownCandidate {
+                    session_id: session_id.clone(),
+                    kind,
+                });
+            }
+            if self.cli_manager.process_tab(&session_id).await.is_some() {
+                candidates.push(ShutdownCandidate {
+                    session_id: session_id.clone(),
+                    kind: ShutdownCandidateKind::ProcessTab,
+                });
+            }
+            if let Some(state) = self.sandbox_manager.get(&session_id).await {
+                if state.runner_pid().is_some() {
+                    candidates.push(ShutdownCandidate {
+                        session_id: session_id.clone(),
+                        kind: ShutdownCandidateKind::SandboxRunner,
+                    });
+                }
+            }
+        }
+        candidates
     }
 }
 

@@ -109,6 +109,10 @@ Type=simple
 ExecStart=/usr/bin/tddy-daemon -c /etc/tddy/daemon.yaml
 Restart=on-failure
 RestartSec=5
+# Above a session stop's worst case — the SIGTERM grace, a capture of an agent still running, and
+# the answer's slack (`#hard-stop` 3/5). Explicit (systemd's default would do) so the bound the
+# daemon shuts down under is visible here.
+TimeoutStopSec=70
 
 [Install]
 WantedBy=multi-user.target

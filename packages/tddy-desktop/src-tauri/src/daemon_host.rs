@@ -61,6 +61,9 @@ pub(crate) fn start_daemon(
     // `build` is assembly, `spawn` needs a runtime context, and so does the signal listener, so all
     // three run on Tauri's — the same runtime the two IPC commands are dispatched on, which is what
     // lets a response the daemon produces reach the sink a command registered.
+    // The quit deadline is the hosted daemon's own stop config (`#hard-stop` 3/5) — read
+    // before `config` moves into the runtime.
+    let session_stop = config.session_stop.clone();
     let (state, shutdown) = tauri::async_runtime::block_on(async move {
         let daemon = runtime::build(
             config,
@@ -102,6 +105,7 @@ pub(crate) fn start_daemon(
         let shutdown = DaemonShutdown {
             children,
             tasks: daemon.tasks.spawn(),
+            session_stop,
         };
         #[cfg(unix)]
         exit_on_sigterm(&handle)?;
@@ -137,7 +141,7 @@ pub(crate) fn stop_daemon(app: &tauri::AppHandle) {
         return;
     };
     let outcome = tauri::async_runtime::block_on(bounded_shutdown::shut_down_within(
-        bounded_shutdown::QUIT_DEADLINE,
+        bounded_shutdown::quit_deadline(&shutdown.session_stop),
         shutdown.children.shut_down(),
     ));
     shutdown.tasks.abort_all();

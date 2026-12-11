@@ -1403,4 +1403,3 @@ fn the_supervisor_gives_the_daemon_long_enough_to_end_its_agents_through_their_g
         "the unit stops at {unit_timeout}s, before the daemon's {daemon_grace}s grace"
     );
 }
-

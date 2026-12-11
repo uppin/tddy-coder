@@ -79,7 +79,9 @@ services:
 
 # Seconds managed services get after SIGTERM before they are SIGKILLed. Keep tddy-supervisor.service's
 # TimeoutStopSec above this value so systemd lets the supervisor finish its own shutdown first.
-shutdown_grace_secs: 20
+# 55 covers a session stop's worst case — the SIGTERM grace, a capture of an agent still running,
+# and the answer's slack (`#hard-stop` 3/5) — with room for the supervisor's own shutdown after.
+shutdown_grace_secs: 55
 
 # What the daemon may ask the supervisor to spawn, and on whose behalf. ./install renders this
 # policy live — session users come from users.yaml (above), so nothing here needs an operator
