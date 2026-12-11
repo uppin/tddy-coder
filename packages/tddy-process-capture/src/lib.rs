@@ -92,9 +92,9 @@ impl CaptureTool {
     /// the `/proc` reads on Linux, none elsewhere.
     #[must_use]
     pub fn for_root(root_pid: u32) -> Vec<CaptureTool> {
-        let pid = root_pid.to_string();
         #[cfg(target_os = "macos")]
         {
+            let pid = root_pid.to_string();
             vec![
                 CaptureTool {
                     name: "sample".to_string(),
@@ -132,7 +132,7 @@ impl CaptureTool {
         }
         #[cfg(not(any(target_os = "macos", target_os = "linux")))]
         {
-            let _ = pid;
+            let _ = root_pid;
             Vec::new()
         }
     }
