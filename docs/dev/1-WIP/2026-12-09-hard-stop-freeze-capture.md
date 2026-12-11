@@ -265,6 +265,21 @@ Planner choices, approved by the operator with the pass-1 drafts on 2026-12-09:
 
 Scoped clippy (`--all-targets -- -D warnings`) over the 8 touched crates is clean. As on #1189, the only warning is master's unused import in `tddy-session-activity/src/session_deletion.rs:10`, which the run allowed. `cargo fmt --check` is clean. `tddy-desktop`'s tests compile (`cargo check --tests -p tddy-desktop`).
 
+**Green state, 2026-12-11.** Rebased onto n1-final (`94ad92d4c`): n1's rewrite of `terminate_task.rs` and the `#key-unlock` `passphrase` field (which collides with `captured: None` in 51 files, and with `AGENT_CAPTURED = 7` in `activity.proto`) are resolved by keeping both; the generated `*_pb.ts` files are regenerated, so the relay's value is `AGENT_CAPTURED = 8`. The red stand-in tree needed one fix: a backgrounded `cat` loses the test's stdin pipe, so it reads `<&0` explicitly. Every new test passes; every existing test in the touched targets passes.
+
+| Target | Result |
+|---|---|
+| `tddy-process-capture` (lib, `capture_budget`, `tree_capture`, `macos_capture`) | all pass, incl. the macOS `sample`/`footprint`/`vmmap` run on this machine |
+| `tddy-daemon-kernel` | all pass, incl. `capture_budget` and the updated `stop_answer_deadline` test |
+| `tddy-agent-launch` (lib + all integration targets) | all pass, incl. 2 `termination_capture` |
+| `tddy-daemon-rpc --test terminate_session_acceptance` | 12/12, incl. 3 capture tests |
+| `tddy-session-lifecycle --test agent_capture_notification` | 1/1 |
+| `tddy-session-lifecycle` (whole package) | pass except 11 environment-bound binaries (SSH targets, sandboxes, LiveKit, nix paths — e.g. `close_target_session` fails in its setup helper on the missing `buildbox` key); every close/delete/escalation/notification suite passes (`close_session` 66/66, `delete_session_escalation` 2/2) |
+| `tddy-telegram-control`, `tddy-tool-engine` | all pass (607 tests, 0 failed) |
+| `tddy-session-activity` | 526 passed, 0 failed |
+
+Scoped clippy (`--all-targets -- -D warnings`, plus `tddy-tool-engine`) is clean except the known master warning above, allowed as before. `cargo fmt --check` is clean. `scripts/generated-code.sh check` is clean. `cargo check --tests -p tddy-desktop` compiles.
+
 ## TODO
 
 - [x] Record initial discovery (`2026-12-09-hard-stop-freeze-capture-initial-discovery.md`)
@@ -275,8 +290,8 @@ Scoped clippy (`--all-targets -- -D warnings`) over the 8 touched crates is clea
 - [x] Run acceptance tests (verify they fail)
 - [x] USER REVIEW — acceptance tests (approved by the operator, 2026-12-09)
 - [x] TDD Red — write failing unit/integration tests
-- [ ] TDD Green — implement with quality code
-- [ ] Update documentation with progress
+- [x] TDD Green — implement with quality code
+- [x] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete
 - [ ] Run the touched packages' tests (`./test -p {package}` per package) — verify 100% pass
 - [ ] Validate changes (/validate-changes)
