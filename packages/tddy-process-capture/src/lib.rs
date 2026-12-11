@@ -37,14 +37,18 @@ pub const DEFAULT_TOOL_TIMEOUT: Duration = Duration::from_secs(5);
 pub enum CaptureTrigger {
     /// A termination task's grace ran out while the agent was still running.
     StopGraceExpired,
+    /// The freeze watchdog found the session all quiet mid-turn for its configured time
+    /// (`#hard-stop` 4/5).
+    QuietTooLong,
 }
 
 impl CaptureTrigger {
-    /// The label a capture directory is named with: `stop-grace-expired`.
+    /// The label a capture directory is named with: `stop-grace-expired`, `quiet-too-long`.
     #[must_use]
     pub fn label(self) -> &'static str {
         match self {
             Self::StopGraceExpired => "stop-grace-expired",
+            Self::QuietTooLong => "quiet-too-long",
         }
     }
 }

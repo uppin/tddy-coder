@@ -245,6 +245,11 @@ pub struct DaemonConfig {
     /// SIGKILL (`#hard-stop` 1/5). Absent = [`SessionStopConfig::default`]: 30 s.
     #[serde(default)]
     pub session_stop: SessionStopConfig,
+
+    /// `freeze_watchdog:` — when a running session gone quiet is captured and the operator told
+    /// (`#hard-stop` 4/5). Absent = [`FreezeWatchdogConfig::default`]: on, 50 minutes.
+    #[serde(default)]
+    pub freeze_watchdog: FreezeWatchdogConfig,
 }
 
 /// 64 MiB — comfortably above a screenshot, a PDF spec or a log excerpt, well below anything that
@@ -297,6 +302,7 @@ impl Default for DaemonConfig {
             app_debug_tools: None,
             max_attachment_bytes: default_max_attachment_bytes(),
             session_stop: SessionStopConfig::default(),
+            freeze_watchdog: FreezeWatchdogConfig::default(),
         }
     }
 }
@@ -350,6 +356,9 @@ pub struct TelegramConfig {
     pub chat_ids: Vec<i64>,
 }
 
+pub use crate::config::freeze_watchdog::{
+    FreezeWatchdogConfig, DEFAULT_QUIET_MINUTES, FREEZE_WATCHDOG_TICK,
+};
 pub use crate::config::session_stop::{
     SessionStopConfig, DEFAULT_CAPTURE_BUDGET_SECS, DEFAULT_STOP_GRACE_SECS, STOP_ANSWER_SLACK,
 };
@@ -363,6 +372,7 @@ pub(crate) mod access;
 mod agent_cli;
 mod daemon_methods;
 mod env_overrides;
+mod freeze_watchdog;
 mod removed_agent_keys;
 mod sandbox_paths;
 mod screen_sharing;

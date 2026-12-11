@@ -14747,6 +14747,7 @@ dependencies = [
  "tddy-metrics",
  "tddy-metrics-store",
  "tddy-model-registry",
+ "tddy-process-capture",
  "tddy-projects",
  "tddy-remote-shell",
  "tddy-rpc",

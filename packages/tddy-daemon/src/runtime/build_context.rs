@@ -131,6 +131,7 @@ impl BuildContext {
             telegram_inbound: telegram.inbound,
             credential_sync_publish_watch: None,
             metrics_sampler: None,
+            freeze_watchdog: None,
         };
         let agent_tool_sockets = agent_tool_sockets_for_host(&options);
         if let Some(metrics) = &metrics {

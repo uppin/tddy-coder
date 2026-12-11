@@ -447,6 +447,12 @@ impl BuildContext {
         self.session_host = Some(Arc::clone(&connection_arc));
         // And the tmux agents the last run left alive are attached again through it.
         self.tasks.tmux_tab_reattach = Some(Arc::clone(&connection_arc));
+        // The watchdog that captures a session gone quiet mid-turn (`#hard-stop` 4/5): off when
+        // the config turns it off, aborted at shutdown before the children are reaped.
+        self.tasks.freeze_watchdog = Some((
+            Arc::clone(&connection_arc),
+            connection_arc.config().freeze_watchdog.clone(),
+        ));
         // Get the shared TaskRegistry before handing the impl to the servers.
         let task_registry = connection_arc.task_registry();
         // The admission registry is shared with the SessionAdmissionService served on the
