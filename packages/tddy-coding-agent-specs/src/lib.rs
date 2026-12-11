@@ -68,6 +68,9 @@ pub use spec::{
     CODING_AGENT_EXTENSION, DEFAULT_ANSWER_WAIT_SECS,
 };
 
+/// `specs/antigravity.yaml`, embedded.
+pub const ANTIGRAVITY_SPEC_YAML: &str = include_str!("../specs/antigravity.yaml");
+
 /// `specs/cursor.yaml` (`#agent-tools 7/12`), embedded.
 pub const CURSOR_SPEC_YAML: &str = include_str!("../specs/cursor.yaml");
 
@@ -95,6 +98,10 @@ pub const CODEX_ACP_SPEC_YAML: &str = include_str!("../specs/codex-acp.yaml");
 /// The embedded agent specs: `(source path, YAML)`.
 pub fn builtin_specs() -> Vec<(&'static str, &'static str)> {
     vec![
+        (
+            "packages/tddy-coding-agent-specs/specs/antigravity.yaml",
+            ANTIGRAVITY_SPEC_YAML,
+        ),
         (
             "packages/tddy-coding-agent-specs/specs/claude.yaml",
             include_str!("../specs/claude.yaml"),

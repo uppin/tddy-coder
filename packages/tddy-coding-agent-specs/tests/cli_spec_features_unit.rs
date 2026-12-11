@@ -83,6 +83,7 @@ fn managed_workflow_is_written_as_its_snake_case_word() {
 fn claude_and_cursor_declare_managed_workflow_and_no_other_builtin_does() {
     // When
     let declaring: Vec<String> = [
+        "antigravity",
         "claude",
         "claude-acp",
         "codex",
@@ -105,18 +106,25 @@ fn claude_and_cursor_declare_managed_workflow_and_no_other_builtin_does() {
 #[test]
 fn each_builtin_cli_agent_converses_the_way_its_launch_resumes_it() {
     // When
-    let conversations: BTreeMap<&str, ConversationSlot> =
-        ["claude", "cursor", "muse", "opencode", "warp"]
-            .into_iter()
-            .map(|id| (id, the_spec_in(id, the_builtin_yaml(id)).conversation()))
-            .collect();
+    let conversations: BTreeMap<&str, ConversationSlot> = [
+        "antigravity",
+        "claude",
+        "cursor",
+        "muse",
+        "opencode",
+        "warp",
+    ]
+    .into_iter()
+    .map(|id| (id, the_spec_in(id, the_builtin_yaml(id)).conversation()))
+    .collect();
 
     // Then — claude by the daemon's session id, followed through `/clear` (`#orchestrators` 6/11),
-    // cursor by a minted chat, opencode and muse by their worktree, warp by the token its resume
-    // adapter reads
+    // cursor by a minted chat, antigravity, opencode and muse by their worktree, warp by the token
+    // its resume adapter reads
     assert_eq!(
         conversations,
         BTreeMap::from([
+            ("antigravity", ConversationSlot::Worktree),
             (
                 "claude",
                 ConversationSlot::DaemonSessionId {

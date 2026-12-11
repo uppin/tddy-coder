@@ -87,6 +87,7 @@ fn no_agent_syncs_this_repositorys_own_docs_or_skills_conventions() {
 #[test]
 fn every_glob_an_agent_syncs_is_a_pattern_the_matcher_can_compile() {
     for agent in [
+        "antigravity",
         "claude",
         "claude-acp",
         "cursor",

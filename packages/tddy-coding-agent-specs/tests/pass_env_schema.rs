@@ -231,6 +231,7 @@ fn every_builtin_spec_declares_its_provider_key_variables() {
 fn no_builtin_spec_passes_a_tddy_variable() {
     // Then — guard: every built-in loads, so none declares one
     for id in [
+        "antigravity",
         "claude",
         "claude-acp",
         "codex",

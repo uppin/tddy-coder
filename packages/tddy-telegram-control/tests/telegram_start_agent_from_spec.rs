@@ -742,9 +742,18 @@ async fn the_telegram_agent_picker_lists_the_registrys_cli_agents_and_the_model_
     assert_eq!(
         (agent_keyboard, model_keyboard),
         (
-            ["claude", "codex", "cursor", "muse", "opencode", "oz", "warp"]
-                .map(str::to_string)
-                .to_vec(),
+            [
+                "antigravity",
+                "claude",
+                "codex",
+                "cursor",
+                "muse",
+                "opencode",
+                "oz",
+                "warp",
+            ]
+            .map(str::to_string)
+            .to_vec(),
             [
                 "composer-2.5",
                 "gpt-5.3-codex",

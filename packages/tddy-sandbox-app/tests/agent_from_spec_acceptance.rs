@@ -248,7 +248,14 @@ fn sandbox_app_agent_opencode_is_refused_without_a_route_as_today() {
 /// ACP-only agents (`claude-acp`, `codex-acp`) are in the registry but not among them.
 fn the_pty_runnable_agents() -> Vec<String> {
     [
-        "claude", "codex", "cursor", "muse", "opencode", "oz", "warp",
+        "antigravity",
+        "claude",
+        "codex",
+        "cursor",
+        "muse",
+        "opencode",
+        "oz",
+        "warp",
     ]
     .map(str::to_string)
     .to_vec()
