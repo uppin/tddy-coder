@@ -112,11 +112,23 @@ def downgrade(path: str) -> None:
         if version is None or version <= FLOOR:
             continue
         bind = st_info >> 4
-        if bind == 2:  # STB_WEAK
+        name = str_at(st_name)
+        if name.startswith(b"__isoc23_"):
+            # A C23 header redirect (GCC 15 defaults to gnu23): the classic
+            # symbol below has existed since long before the floor, and the
+            # C23 delta (0b-prefixed integers, %w) is not something a caller
+            # compiled for an older glibc could have been relying on. Point
+            # the reference at the classic name, unversioned.
+            classic = name[len(b"__isoc23_") :]
+            start = dynstr[4] + st_name
+            data[start : start + len(classic) + 1] = classic + b"\x00"
             struct.pack_into("<H", data, voff, 1)
-            downgraded.append(str_at(st_name).decode())
+            downgraded.append(f"{name.decode()}->{classic.decode()}")
+        elif bind == 2:  # STB_WEAK
+            struct.pack_into("<H", data, voff, 1)
+            downgraded.append(name.decode())
         else:
-            strong_above_floor.append((str_at(st_name).decode(), vname.decode()))
+            strong_above_floor.append((name.decode(), vname.decode()))
 
     if strong_above_floor:
         raise SystemExit(
@@ -138,7 +150,7 @@ def downgrade(path: str) -> None:
                 struct.pack_into("<I", data, aux, sysv_hash(RENAME_TO))
         with open(path, "wb") as fh:
             fh.write(data)
-        print(f"{path}: downgraded weak {sorted(set(downgraded))}")
+        print(f"{path}: downgraded {sorted(set(downgraded))}")
 
 
 if __name__ == "__main__":

@@ -17,8 +17,11 @@ pre-release therefore never published. Each failure is fixed at its cause.
   (old glibc binds them to 0, std takes its fallback; new glibc binds the
   default version), and the unused version-need is renamed to `GLIBC_2.17`
   with a corrected hash. Strong references above the floor remain a hard
-  error. The smoke loops now report every failing binary instead of stopping
-  at the first (`tddy-coder`, alphabetically).
+  error. The same step also repoints `__isoc23_*` references (GCC 15's
+  gnu23 header redirects, e.g. `__isoc23_sscanf@GLIBC_2.38` from the
+  cmake-built native deps) at their classic symbols. The smoke loops now
+  report every failing binary instead of stopping at the first
+  (`tddy-coder`, alphabetically).
 - **Snapshot desktop (`tauri build` outside nix).** Both desktop jobs'
   apt lists now name the tools the build shells out to beyond the WebKitGTK
   stack: `protobuf-compiler` (prost/tonic build scripts in `tddy-rpc` and
