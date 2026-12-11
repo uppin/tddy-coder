@@ -1096,10 +1096,24 @@ jobs:
           crate_version="$(grep -m1 '^version' packages/tddy-coder/Cargo.toml | sed -E 's/.*"([^"]+)".*/\1/')"
           deb_version="$(./dev bun scripts/snapshot-release.ts deb-version \
             --crate-version "$crate_version" --unix-seconds "$(date -u +%s)" --sha "$GITHUB_SHA")"
+          codex_acp="node_modules/@zed-industries/codex-acp-linux-${CODEX_ACP_CPU}/bin/codex-acp"
+          if [ ! -f "$codex_acp" ]; then
+            codex_acp="$(find node_modules -path "*/codex-acp-linux-${CODEX_ACP_CPU}/bin/codex-acp" | head -1)"
+          fi
+          if [ -z "${codex_acp:-}" ] || [ ! -f "$codex_acp" ]; then
+            # bun did not materialise the platform package (seen on arm64);
+            # fetch the same version's tarball from the npm registry directly.
+            codex_version="$(grep -m1 '"@zed-industries/codex-acp"' package.json | sed -E 's/.*"([0-9][^"]*)".*/\1/')"
+            mkdir -p /tmp/codex-acp
+            curl -sSfL -o /tmp/codex-acp/pkg.tgz "https://registry.npmjs.org/@zed-industries/codex-acp-linux-${CODEX_ACP_CPU}/-/codex-acp-linux-${CODEX_ACP_CPU}-${codex_version}.tgz"
+            tar -xzf /tmp/codex-acp/pkg.tgz -C /tmp/codex-acp --strip-components=1
+            codex_acp="/tmp/codex-acp/bin/codex-acp"
+          fi
+          ls -la node_modules/@zed-industries/ || true
           ./dev bash scripts/package-deb.sh \
             --release-dir release-set \
             --web-dist packages/tddy-web/dist \
-            --codex-acp "node_modules/@zed-industries/codex-acp-linux-${CODEX_ACP_CPU}/bin/codex-acp" \
+            --codex-acp "$codex_acp" \
             --version "$deb_version" \
             --arch "$DEB_ARCH" \
             --out "tddy-snapshot-${DEB_ARCH}.deb"
@@ -1227,10 +1241,24 @@ jobs:
           crate_version="$(grep -m1 '^version' packages/tddy-coder/Cargo.toml | sed -E 's/.*"([^"]+)".*/\1/')"
           deb_version="$(./dev bun scripts/snapshot-release.ts deb-version \
             --crate-version "$crate_version" --unix-seconds "$(date -u +%s)" --sha "$GITHUB_SHA")"
+          codex_acp="node_modules/@zed-industries/codex-acp-linux-${CODEX_ACP_CPU}/bin/codex-acp"
+          if [ ! -f "$codex_acp" ]; then
+            codex_acp="$(find node_modules -path "*/codex-acp-linux-${CODEX_ACP_CPU}/bin/codex-acp" | head -1)"
+          fi
+          if [ -z "${codex_acp:-}" ] || [ ! -f "$codex_acp" ]; then
+            # bun did not materialise the platform package (seen on arm64);
+            # fetch the same version's tarball from the npm registry directly.
+            codex_version="$(grep -m1 '"@zed-industries/codex-acp"' package.json | sed -E 's/.*"([0-9][^"]*)".*/\1/')"
+            mkdir -p /tmp/codex-acp
+            curl -sSfL -o /tmp/codex-acp/pkg.tgz "https://registry.npmjs.org/@zed-industries/codex-acp-linux-${CODEX_ACP_CPU}/-/codex-acp-linux-${CODEX_ACP_CPU}-${codex_version}.tgz"
+            tar -xzf /tmp/codex-acp/pkg.tgz -C /tmp/codex-acp --strip-components=1
+            codex_acp="/tmp/codex-acp/bin/codex-acp"
+          fi
+          ls -la node_modules/@zed-industries/ || true
           ./dev bash scripts/package-deb.sh \
             --release-dir release-set \
             --web-dist packages/tddy-web/dist \
-            --codex-acp "node_modules/@zed-industries/codex-acp-linux-${CODEX_ACP_CPU}/bin/codex-acp" \
+            --codex-acp "$codex_acp" \
             --version "$deb_version" \
             --arch "$DEB_ARCH" \
             --out "tddy-snapshot-${DEB_ARCH}.deb"
