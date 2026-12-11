@@ -420,3 +420,57 @@ fn each_tmux_session_has_a_forwarded_link_of_its_own() {
     assert_eq!(first, "\"$HOME/.ssh/tddy-agent-tddy-s1.sock\"");
     assert_eq!(second, "\"$HOME/.ssh/tddy-agent-tddy-s2.sock\"");
 }
+
+/// Where `needle` first appears in `fragment`; fails naming it when it is absent.
+fn position_of(fragment: &str, needle: &str) -> usize {
+    fragment
+        .find(needle)
+        .unwrap_or_else(|| panic!("{needle:?} is not in {fragment:?}"))
+}
+
+#[test]
+fn a_target_session_is_made_with_tddys_options_only_when_none_lives() {
+    // When
+    let fragment = super::target_tddy_tmux_session_fragment("work", None);
+
+    // Then — nothing is made over a living session; a new one gets the history limit before the
+    // window that runs the program exists, and the mouse on
+    let guard = position_of(&fragment, "has-session -t '=work'");
+    let history = position_of(&fragment, "history-limit 10000");
+    let window = position_of(&fragment, "new-window -t '=work:'");
+    position_of(&fragment, "mouse on");
+    assert!(
+        guard < history && history < window,
+        "in order: guard, history, window — {fragment:?}"
+    );
+}
+
+#[test]
+fn a_target_session_made_for_an_agent_runs_the_agent_in_its_window() {
+    // When
+    let fragment = super::target_tddy_tmux_session_fragment("tddy-s1-t1", Some("'claude'"));
+
+    // Then
+    position_of(&fragment, "new-window -t '=tddy-s1-t1:' 'claude'");
+}
+
+#[test]
+fn a_tmux_tab_on_a_target_makes_its_session_with_tddys_options_before_attaching() {
+    // When
+    let command = target_tmux_tab_command(Path::new(WORKTREE), "work", None);
+
+    // Then — its session carries the options, and the tab attaches rather than create-or-attach
+    position_of(&command, "history-limit 10000");
+    position_of(&command, "mouse on");
+    position_of(&command, "attach-session -t");
+}
+
+#[test]
+fn an_agent_tab_on_a_target_makes_its_session_with_tddys_options() {
+    // When
+    let command = target_agent_tmux_tab_command(Path::new(WORKTREE), "tddy-s1-t1", "'claude'");
+
+    // Then
+    position_of(&command, "history-limit 10000");
+    position_of(&command, "mouse on");
+}

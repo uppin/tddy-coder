@@ -45,11 +45,16 @@ use tddy_terminal_rpc::TmuxSession;
 
 pub(crate) mod pane;
 pub mod pane_env;
+pub mod session_options;
 
 use crate::process_start::ProcessStart;
 use pane::remain_on_exit_args;
 pub use pane::{capture_final_screen, pane_state, PaneState};
 use pane_env::{pane_command, remove_pane_env_file, write_pane_env_file, PaneEnvOwner};
+pub use session_options::{
+    create_tddy_tmux_session, ensure_tmux_new_tab_session, history_limit_args, mouse_on_args,
+    tddy_session_creation_steps, TDDY_BOOT_WINDOW, TDDY_TMUX_HISTORY_LIMIT,
+};
 
 /// The environment variable that names the tmux binary, as `TDDY_CLAUDE_BINARY` names Claude's.
 pub const TMUX_BINARY_ENV: &str = "TDDY_TMUX_BINARY";

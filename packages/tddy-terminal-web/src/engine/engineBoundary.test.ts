@@ -8,7 +8,7 @@ import { dirname, relative } from "node:path";
 // PRD: packages/tddy-terminal-web/docs/terminal-engine.md (acceptance criterion 1)
 
 const PACKAGE_SOURCE_DIR = dirname(import.meta.dir);
-const ENGINE_FILES = ["engine/xtermEngine.ts"];
+const ENGINE_FILES = ["engine/xtermEngine.ts", "engine/xtermTerminalOptions.ts"];
 
 /** Members of xterm.js's `Terminal` that only the engine may reach through an `as unknown as` cast. */
 const XTERM_MEMBERS = ["_core", "_renderService", "buffer", "parser", "modes", "unicode"];

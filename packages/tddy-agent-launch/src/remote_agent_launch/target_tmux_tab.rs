@@ -119,6 +119,19 @@ fn target_tmux_clipboard_fragment(name: &str) -> String {
     )
 }
 
+/// The shell fragment that makes the target's tmux session `name` with tddy's options when no session
+/// by that name lives (`#term-buffer` 2/3), and leaves a living one exactly as it is: the session is
+/// created on a placeholder window, given `history-limit` 10000 and `mouse on`, then given the window
+/// that runs `inner` (an already-quoted shell command; the login's shell when `None`), and the
+/// placeholder is killed — the same sequence [`tddy_cli_sessions::tmux::tddy_session_creation_steps`]
+/// runs on the host, in the target's shell because no tddy binary runs there. tmux applies
+/// `history-limit` only to panes created after it is set, which is why the placeholder exists.
+pub(crate) fn target_tddy_tmux_session_fragment(name: &str, inner: Option<&str>) -> String {
+    let _ = (name, inner);
+    // TODO(tmux-mouse): implement
+    todo!("TODO(tmux-mouse): target_tddy_tmux_session_fragment")
+}
+
 /// Where a tmux session `tmux_session` on a target finds the operator's **forwarded** ssh agent,
 /// as a word for the target's shell to expand: `"$HOME/.ssh/tddy-agent-<tmux session>.sock"`
 /// (`#target-key` 1/3).

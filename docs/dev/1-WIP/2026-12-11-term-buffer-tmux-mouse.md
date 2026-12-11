@@ -3,6 +3,7 @@
 **Date**: 2026-12-11
 **Status**: 🚧 In Progress
 **Type**: Feature
+**PR**: [#1218](https://github.com/uppin/tddy-coder/pull/1218) — `feature/term-buffer/tmux-mouse`
 **Complexity**: 4 — three packages (tddy-cli-sessions, tddy-agent-launch, tddy-terminal-web); a spawned-process seam (real tmux) with integration tests; an unsettled tmux mechanism for history-limit on the first pane; `tmux.rs` already over the 500-line budget
 
 ## Initial Discovery
@@ -23,7 +24,7 @@
 - **tddy-cli-sessions**: [README.md](../../../packages/tddy-cli-sessions/README.md) — tmux option builders and their application to tddy-created sessions
   - [module-layout.md](../../../packages/tddy-cli-sessions/docs/module-layout.md) — `tmux` module layout if split
 - **tddy-agent-launch**: [README.md](../../../packages/tddy-agent-launch/README.md) — target tmux tab shell fragment
-- **tddy-session-lifecycle**: tmux-new tab start (`svc_terminal_ports/recorded_tabs.rs`) — only if the tab path needs to create the session before attaching (decided in the contract)
+- **tddy-session-lifecycle**: tmux-new tab start (`svc_terminal_ports/recorded_tabs.rs::start_tmux_new_tab`) — calls `ensure_tmux_new_tab_session` and attaches with `tmux_attach_argv` instead of `new-session -A` (decided in the contract)
 - **tddy-terminal-web**: [xterm-engine.md](../../../packages/tddy-terminal-web/docs/xterm-engine.md) — `macOptionClickForcesSelection: true`
 
 ## Related Feature Documentation
@@ -51,10 +52,10 @@ turns the wheel into arrow keys; Claude reads those as prompt history. Operator 
   - `pub fn mouse_on_args(name: &str) -> Vec<String>` — `set-option -t =<name>: mouse on` (session option; the bare `=<name>` target is refused by `set-option` on tmux 3.6a — see discovery).
   - `pub fn history_limit_args(name: &str, lines: u32) -> Vec<String>`.
   - The mechanism that makes `history-limit` hold for the **first** pane of a session tddy creates (a later `set-option` only reaches panes created afterwards — probe in discovery). Candidates, decided and pinned in the contract by a real-tmux test: a placeholder first window that is replaced by the agent's window once the session carries the option, or one tmux command sequence that sets the option before the agent's pane exists. Raising the server's **global** value is ruled out.
-  - `pub fn configure_tddy_session(os_user: &str, name: &str) -> Result<(), TmuxError>` (name final in the contract) applying mouse (+ history where applicable) to a session tddy created; failure logged like `enable_tmux_clipboard`.
+  - In `src/tmux/session_options.rs` (re-exported from `tmux`): `TDDY_BOOT_WINDOW`, `tddy_session_creation_steps(name, worktree, command)`, `create_tddy_tmux_session(os_user, name, worktree, command)` (replaces the bare `new-session -d` inside `start_agent_tmux_session`), and `ensure_tmux_new_tab_session(os_user, name, worktree) -> Result<bool, TmuxError>` for tmux-new tabs.
   - Applied in `start_agent_tmux_session` (main agent, agent tabs, restored agent tabs — every caller listed in discovery) and to tmux-new tabs **when tddy creates the session** (a `new-session -A` that attaches to an existing session must not change it).
-- `packages/tddy-agent-launch/src/remote_agent_launch/target_tmux_tab.rs`: the target fragment sets `mouse on` and the history limit on the session it creates (same rule: not on one it merely attaches to).
-- `packages/tddy-terminal-web/src/engine/xtermEngine.ts`: `macOptionClickForcesSelection: true` in the xterm `Terminal` options.
+- `packages/tddy-agent-launch/src/remote_agent_launch/target_tmux_tab.rs`: `target_tddy_tmux_session_fragment(name, inner)` makes the session with tddy's options only when none lives; `target_tmux_tab_command` and `target_agent_tmux_tab_command` run it, then attach.
+- `packages/tddy-terminal-web/src/engine/xtermTerminalOptions.ts`: `xtermTerminalOptions(options)` — the xterm `Terminal` options, `macOptionClickForcesSelection: true` among them; `xtermEngine.open` constructs the terminal from it.
 - Doc updates at wrap: `docs/ft/daemon/terminal-sessions.md` (*tmux tabs*: the narrowed "no option changed" rule), `claude-cli-session.md` (*Fullscreen renderer*: inside tmux), `web-terminal.md` (selection with mouse-tracking programs).
 
 ## Boundaries
@@ -146,26 +147,38 @@ under *Decisions*.
 - **Real tmux, private socket directory** (`TMUX_TMPDIR` temp dir, the `tmux_clipboard.rs` pattern) in `tddy-cli-sessions` — the behaviour is tmux's, so only real tmux proves it. Readiness by polling a tmux format (`eventually`) on state, never a sleep.
 - Wheel input is written to the **tmux client** the way the browser's bytes arrive (an attached client in a PTY, or `send-keys -M` / an SGR sequence on the client) — the contract picks the closest-to-production seam and says why.
 - String-level unit tests for argv builders and the target shell fragment.
-- One Cypress component test for the engine option (Option-drag over a mouse-tracking program selects text instead of reporting).
+- One bun test of the xterm options builder for the engine option (see *Decisions*).
 
 ## Acceptance Tests
 
-`packages/tddy-cli-sessions/tests/tmux_mouse.rs`:
-1. `an_agent_tmux_session_has_mouse_on`.
-2. `an_agent_tmux_sessions_first_pane_keeps_ten_thousand_lines_of_history` — `#{history_limit}` on the agent pane is 10000.
-3. `a_session_tddy_did_not_create_keeps_its_own_mouse_setting` — a user session attached by a tab: `mouse` unchanged.
-4. `a_wheel_up_over_a_program_that_does_not_track_the_mouse_enters_copy_mode` — `#{pane_in_mode}` = 1.
-5. `a_wheel_up_over_a_program_that_tracks_the_mouse_reaches_the_program` — the program (a tiny SGR-reporting script) records a wheel report; `#{pane_in_mode}` stays 0.
-6. `a_tmux_new_tab_that_creates_its_session_turns_mouse_on` and `a_tmux_new_tab_that_attaches_to_an_existing_session_changes_nothing`.
+**6e approved by the orchestrator, operator AFK — for operator review** (2026-12-12). Each test below fails on the contract commit for this node's missing implementation; the two marked *guard* pass today and must keep passing. Validated before committing: with `mouse on` set by a scratch patch (reverted), the mouse tests pass — so they discriminate.
 
-`packages/tddy-agent-launch` (unit, beside `target_tmux_tab.rs`):
-7. `the_target_tab_command_sets_mouse_and_history_on_the_session_it_creates`.
+`packages/tddy-cli-sessions/tests/tmux_mouse.rs` (real tmux, private `TMUX_TMPDIR`):
+1. `mouse_on_args_target_the_session_exactly` — `set-option -t =<name>: mouse on`.
+2. `history_limit_args_carry_the_limit`.
+3. `an_agent_tmux_session_has_mouse_on`.
+4. `an_agent_tmux_sessions_pane_keeps_ten_thousand_lines_of_history` — on the agent's own pane (red: 2000).
+5. `the_client_asks_the_browsers_terminal_for_sgr_mouse_reports` — the attached client emits DECSET 1006 to the browser's terminal; this is the decisive fact (without it the browser turns the wheel into arrows).
+6. `a_wheel_up_over_a_program_that_does_not_track_the_mouse_enters_copy_mode` — `#{pane_in_mode}` = 1.
+7. `a_wheel_up_over_a_program_that_tracks_the_mouse_reaches_the_program` — *guard*: passes today too (with the mouse off tmux forwards a raw SGR report as input; the browser just never sends one then).
+8. `a_session_tddy_did_not_create_keeps_its_own_mouse_setting_when_attached` — *guard*.
+9. `a_tmux_new_tab_that_creates_its_session_gives_it_tddys_options` — via `ensure_tmux_new_tab_session`.
+10. `a_tmux_new_tab_on_an_existing_session_changes_nothing`.
 
-`packages/tddy-cli-sessions/src/tmux.rs` (unit):
-8. `mouse_on_args_target_the_session_exactly`, `history_limit_args_carry_the_limit`.
+`packages/tddy-agent-launch/src/remote_agent_launch/target_tmux_tab/tests.rs` (unit):
+11. `a_target_session_is_made_with_tddys_options_only_when_none_lives` — guard, then history before the window, mouse on.
+12. `a_target_session_made_for_an_agent_runs_the_agent_in_its_window`.
+13. `a_tmux_tab_on_a_target_makes_its_session_with_tddys_options_before_attaching`.
+14. `an_agent_tab_on_a_target_makes_its_session_with_tddys_options`.
 
-`packages/tddy-terminal-web/cypress/component/TerminalOptionDragSelection.cy.tsx`:
-9. `selects text on Option-drag over a program that tracks the mouse on macOS`.
+`packages/tddy-terminal-web/src/engine/xtermTerminalOptions.test.ts` (bun):
+15. `forces the browser's own selection on an Option-drag on macOS`.
+16. `keeps the grid, font size and scrollback it was given`.
+17. `leaves out an option it was not given, so xterm keeps its default`.
+
+Red run on the contract: `tmux_mouse` 8 failed / 2 guards passed; agent-launch target tests 4 failed / 14 existing passed; bun 3 failed (engine boundary still green). Baseline before the surface: `tmux_clipboard` 5/5, `cargo build -p tddy-agent-launch` ok.
+
+**Existing tests that encode the replaced behaviour** — `/green` updates them, it does not keep them: `a_tmux_tab_runs_new_session_attaching_or_making_it_in_the_worktree_through_the_login_shell`, `a_tmux_tab_running_a_command_passes_it_as_the_new_sessions_command`, `an_agent_tab_creates_or_attaches_with_clipboard_forwarding_enabled` (exact strings of `new-session -A` / `new-session -d`).
 
 ## Technical Debt & Production Readiness
 
@@ -176,7 +189,11 @@ _(populated during development)_
 - **tddy-created sessions only** (operator, 2026-12-11) — consistent with "the user's `~/.tmux.conf` is never touched".
 - **10,000 lines** of tmux history (operator).
 - **Option-drag on macOS + Shift-drag everywhere** for the browser's own selection; plain drag is tmux copy-mode, copied out through the existing OSC 52 forwarding (operator).
-- **Session-scoped `mouse`** verified on tmux 3.6a (discovery Exploration 3); `history-limit` mechanism: _to be recorded in the contract commit_.
+- **Session-scoped `mouse`** verified on tmux 3.6a (discovery Exploration 3).
+- **`history-limit` mechanism: a placeholder first window** (decided in the contract, probed on 3.6a): `new-session -d -s <name> -n tddy-boot …placeholder…` → `set-option -t =<name>: history-limit 10000` → `set-option -t =<name>: mouse on` → `new-window -t =<name>: -c <worktree> -- <command>` → `kill-window -t =<name>:tddy-boot`. The agent's window ends up at index 1 (or the user's `base-index` + 1); every existing target is `=<name>:` (the current window), so nothing depends on index 0. Setting the server's global value around `new-session` was rejected: it touches the user's server.
+- **tmux-new tabs** stop using `new-session -A` (create-or-attach cannot say which happened): `ensure_tmux_new_tab_session` creates the session with tddy's options only when none lives, then the tab attaches with `tmux_attach_argv`.
+- **Option-drag is pinned at the options builder** (`xtermTerminalOptions`, a new engine file allowed by the engine boundary): the selection behaviour itself is xterm.js's and differs by platform, so a Cypress drag test would branch on the OS.
+- **Clippy gate on this branch is blocked by a pre-existing master error** in `tddy-session-activity` (unused `tddy_fs::Fs` import) when `-D warnings` reaches it; not this node's.
 
 ## Refactoring Needed
 
@@ -193,10 +210,10 @@ _(populated during development)_
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` for items this change touches (Step 2b)
 - [x] Create/update PRD documentation
 - [x] Create changeset (this document)
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
-- [ ] USER REVIEW — acceptance tests
-- [ ] TDD Red — write failing unit/integration tests
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
+- [x] USER REVIEW — acceptance tests (6e approved by the orchestrator, operator AFK — for operator review)
+- [x] TDD Red — write failing unit/integration tests
 - [ ] TDD Green — implement with quality code
 - [ ] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete
