@@ -141,6 +141,8 @@ event, and reports `worktree_ready { branch, worktree, base }` once the checkout
 | `project_home_launch.rs` | what a session's role adds to its claude-cli agent's launch. `StartRole { name, main: Option<MainLaunchPlan> }` replaces a bare role name on the spawn (`StartRole::ordinary()` for every caller with no role); `LaunchSessions::start_role` and `resumed_role` mint a main's agent credential (`SplitSessions::agent_session_token_for`, from the verified caller) through `main_plan` and nothing for any other role. `MainLaunchPlan::launch` is the one place that resolves the toolchain's `tddy-tools` and calls `project_home_wiring`. That writes the role prompt (`project_home_prompt.md`, `include_str!`) into the session dir and returns a `RoleWiring { main: Option<MainAgentFlags>, env }`, where `env` is the `colocated_jail_tool_env` pairs (agent-tool socket on an embedded host, local URL otherwise). A main's `MainAgentFlags` (the role's allowed tools, every `NATIVE_FILESYSTEM_TOOLS` entry withdrawn, `tddy-tools --mcp` as its only MCP server, the role prompt) render through `MainAgentFlags::spec_launch` / `spec_role_launch`: an `AgentToolset` for the `claude` spec's slots, plus the role prompt flag. A start's plan is carried out by the generic CLI start (`cli_branch_starts.rs`), after every check, so a refused start writes nothing. A resume carries it out in `resumed_role` (`cli_agent_steps::resumed_session_wiring`) |
 | `clone_planner.rs`, `clone_backend.rs`, `clone_ssh_env.rs`, `clone_stopper.rs`, `start_keepalive.rs` | how a clone reaches its remote, runs and is stopped; see [Cloning a project](#cloning-a-project-for-a-start) |
 | `start_task.rs` | the streamed start as a task; see [A streamed start is a task](#a-streamed-start-is-a-task) |
+| `terminate_task.rs` | every per-session stop as a kept task (`TERMINATE_TASK_KIND = "terminate_session"`, `StopCause` carried as the `stop_cause` label, `TerminationOutcome` → `StopOutcome`): SIGTERM the target, wait the grace, SIGKILL the pid and its own group on expiry, kill at once on cancel; the line log names each step. The pid never goes in the task's `pid_slot`, so the registry's cancel safety net cannot race the escalation. `spawn_termination` spawns it, `termination_outcome` awaits its terminal status; unit tests under the tokio clock |
+| `stop_target.rs` | what a stop signals: `StopTarget::resolve` (the process tab, the local tmux run's pane with its roster `START_PROPERTY`, the sandbox runner, the main PTY child — each pid with its start, `None` when nothing is held) and `group_to_kill` (`Some` only when the agent leads a group other than the daemon's) |
 | `svc_start_claude_cli_session.rs` | what a CLI start binds to a managed session's toolcall listener: `managed_spawn_handler` (a grill-me session's conversation spawner, none for any other recipe), `conversation_spawn_handler_for`, and the tool session's host-socket registration (`register_tool_session_on_host_socket`, `ToolSessionHostRegistration`, `tool_session_spawned`) |
 | `svc_resume_claude_cli_session.rs` | `resumed_recipe`: the recipe a resume prepares a managed workflow for — none when the agent is live in tmux and this daemon still serves its workflow (a new listener would unlink the socket the agent uses). Every CLI resume is `opencode_cli_spawn::LaunchSessions::resume_cli_harness`, or `resume_sandboxed_cli_harness` for a sandboxed session |
 
@@ -437,12 +439,14 @@ unreadable `.session.yaml` it kills `tddy-<session id>` anyway and only logs a t
 `LaunchSessions::live_sessions()` (`svc_signal_session.rs`) is the daemon's live set — the terminal
 manager's `live_agent_sessions()` united with the sandbox manager's `live_sessions()` — which `ListSessions`,
 the ensure-home check and the branch-owner scan of a start read ([Session
-liveness](../../../docs/ft/daemon/session-liveness.md)). `DeleteSession` stops every terminal of the session
-(`cli_manager.stop_session`) and its sandbox, and signals no recorded pid. `signal_held_session(cli, sandboxes,
-session_dir, session_id, signal)` delivers a signal to the pid of the main agent the daemon holds — the main
-terminal's process, or the sandbox runner's (`SandboxSessionState::runner_pid`) — and refuses with
-`FAILED_PRECONDITION` (`session has no running agent`) when none is held; a `tool` session, which holds no
-terminal, is still signalled through its recorded pid.
+liveness](../../../docs/ft/daemon/session-liveness.md)). Every stop runs as a `terminate_session`
+task (`terminate_task.rs`) and the RPC answers once the agent is gone; see [Session stops run as
+tasks](../../../docs/ft/daemon/background-tasks.md#session-stops-run-as-tasks). `DeleteSession` runs the
+termination first and then stops every terminal of the session (`cli_manager.stop_session`) and its sandbox,
+and signals no recorded pid. `terminate_session_dir` resolves the session's `StopTarget` (`stop_target.rs`:
+the process tab, the local tmux run's pane, the sandbox runner, or the main PTY child — each by pid and
+start time) and spawns the task with the caller's `StopCause`; with nothing held it answers `ALREADY_GONE`.
+A `tool` session, which holds no terminal, is stopped through its process tab's holder.
 It then removes the session pointer from the worktree the `.session.yaml` records, on the ssh target it
 records when it records one (`remove_recorded_session_pointer`, on a blocking thread), so a worktree kept
 after the delete does not point a shell-run `tddy-tools` at a session that is gone.
