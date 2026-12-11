@@ -1,0 +1,229 @@
+# Changeset: The live terminal keeps a bounded scrollback you can wheel through
+
+**Date**: 2026-12-11
+**Status**: 🚧 In Progress
+**Type**: Feature
+**Complexity**: 4 — three packages (tddy-terminal-web, tddy-storybook, tddy-web e2e spec); scroll-state ordering against streaming output; Cypress component + Storybook e2e tests
+
+## Initial Discovery
+
+[2026-12-11-term-buffer-live-scrollback-initial-discovery.md](./2026-12-11-term-buffer-live-scrollback-initial-discovery.md)
+
+## Prerequisites
+
+Open items in [`docs/dev/todo/`](../todo/) and code issues this change runs into.
+
+| Entry | Verdict | Note |
+|---|---|---|
+| [2026-07-28-terminal-native-scrolling-model.md](../todo/2026-07-28-terminal-native-scrolling-model.md) | ⚠ During | Its premise "live `scrollback: 0`" ends here; none of its three items (persisted scroll position, daemon PageList emulator, paged forward-fill) is fixed. Update the entry's opening paragraph at wrap so it no longer says the live terminal has no scrollback. |
+| [2026-08-29-mobile-terminal-touch-two-gaps-left-open.md](../todo/2026-08-29-mobile-terminal-touch-two-gaps-left-open.md) | ⚠ During | A touch drag on the normal screen now scrolls the live terminal's own scrollback (the `viewport` route finally has something to move). The entry's gap (no touch trigger for the forward fill) stays open. |
+| [2026-11-07-terminal-web-does-not-typecheck.md](../todo/2026-11-07-terminal-web-does-not-typecheck.md), [2026-11-07-terminal-package-typecheck-errors.md](../todo/2026-11-07-terminal-package-typecheck-errors.md) | ⚠ During | Add no new `tsc` error in `tddy-terminal-web`. |
+| `packages/tddy-terminal-web/docs/code-issues/` | — | Does not exist: the package has never been analyzed (not the same as clean). |
+
+## Affected Packages
+
+- **tddy-terminal-web**: [README.md](../../../packages/tddy-terminal-web/README.md) — live pane scrollback, the jump-to-live pill, the live terminal simulator (dev/test tool beside `scripts/wheel-tui/`)
+  - [terminal-session.md](../../../packages/tddy-terminal-web/docs/terminal-session.md) — *What the component still owns*: live scrollback, pill
+  - [xterm-engine.md](../../../packages/tddy-terminal-web/docs/xterm-engine.md) — no engine change expected; check its scrollback note
+- **tddy-storybook**: [README.md](../../../packages/tddy-storybook/README.md) — scroll-mode and full-screen-mode stories
+- **tddy-web**: Storybook e2e spec only (`cypress/e2e/`)
+
+## Related Feature Documentation
+
+- PRD: [docs/ft/web/1-WIP/PRD-2026-12-11-terminal-live-scrollback.md](../../ft/web/1-WIP/PRD-2026-12-11-terminal-live-scrollback.md)
+- [docs/ft/web/terminal-replay-lazy-scroll.md](../../ft/web/terminal-replay-lazy-scroll.md), [docs/ft/web/web-terminal.md](../../ft/web/web-terminal.md), [docs/ft/web/terminal-package.md](../../ft/web/terminal-package.md)
+
+## Summary
+
+The live terminal pane keeps 10,000 lines of normal-screen scrollback, so the wheel scrolls it
+natively. A scrolled-up viewport stays put while output streams in, with a "Jump to live ↓" pill until
+the operator returns to the bottom. Storybook gets a live terminal simulator and stories for the
+scroll and full-screen modes, each covered by a Storybook e2e spec.
+
+## Background
+
+The live pane is pinned at `scrollback: 0` — a ghostty-era mitigation for duplicate panes — so a
+shell or an inline program cannot be scrolled from the browser except through the grey history page.
+xterm.js never pushes alternate-screen content into scrollback, and Claude runs on the alternate
+screen, so a bounded normal-screen scrollback is safe for the agent. The operator chose 10,000 lines
+and "stay put + jump pill" (2026-12-11).
+
+## Responsibility
+
+- The live `TerminalView` in `TerminalSession` is constructed with `LIVE_SCROLLBACK = 10_000`.
+- Scrolled-up detection on the live pane and the **"Jump to live ↓"** pill (`data-testid="jump-to-live"`): shown while the viewport is above the bottom, click → `scrollToBottom`, hidden at the bottom. Typing returns to the bottom (xterm.js `scrollOnUserInput`, default on — pinned by a test).
+- The **live terminal simulator** — `packages/tddy-terminal-web/scripts/live-terminal-sim/liveTerminalSimulator.ts`: a dev/test tool (not product code, like `scripts/wheel-tui/`) that produces a `TerminalFeed` whose output advances one step per `tick()`; modes `scroll` (numbered normal-screen log lines) and `fullscreen` (alternate screen + SGR mouse tracking, repainting a frame per tick and showing the wheel reports it received). A timer driver (`start(intervalMs)` / `stop()`) is for stories only; tests drive `tick()`.
+- Storybook stories `components/Terminal Scroll Modes`: **ScrollMode**, **FullScreenMode**, both on the simulator running on its timer.
+- Storybook e2e spec for the two stories.
+- Feature doc updates at wrap: lazy-scroll PRD *Decisions* (reverse *Live `scrollback: 0`*), web-terminal *Connected Terminal UX*.
+
+## Boundaries
+
+- Does **not** change the grey history page, its forward fill or its affordances (beyond what the
+  scrollback makes possible) — it stays for output older than the live buffer.
+- Does **not** touch tmux, the daemon, the capture ring, the history RPC or the snapshot (n2 owns tmux).
+- Does **not** hold terminal state outside the component, cap rendered views, or add engine
+  attach/detach (n3 `view-cap`).
+- Does **not** add the macOS Option-drag selection option (n2 `tmux-mouse` owns that engine option).
+- No new npm dependency.
+
+## Placement
+
+**Streak:** `#term-buffer` — n1 of 3
+**Unit:** stack `live-scrollback` — position 1 of 2 (**n1** · n3)
+**Base:** `master`
+**Why stacked:** n3 `view-cap` consumes this node's simulator (surface) and its restore test exercises this node's bounded scrollback (behaviour), so n3 sits on top.
+
+## Dependencies
+
+This PR depends on no other node of the streak.
+
+| Node | What it delivers | How this PR consumes it | This PR does NOT |
+|---|---|---|---|
+| — | — | — | — |
+
+## Draft PR contract
+
+The first push of this PR publishes:
+- `LIVE_SCROLLBACK` exported from `TerminalSession.tsx`, the live `TerminalView` wired to it; the
+  pill component `src/session/JumpToLivePill.tsx` and its hook `src/session/useLiveViewportFollow.ts`
+  with their real signatures, bodies `// TODO(live-scrollback): implement`.
+- `LiveTerminalSimulator` with its full public API (`constructor({ mode, cols, rows })`, `feed`,
+  `tick(steps?)`, `start(intervalMs)`, `stop()`, `wheelReports`) — bodies `TODO(live-scrollback)`.
+- The stories file and the e2e spec, and every acceptance and unit test below, failing because of
+  this node's missing implementation.
+
+## Green wave
+
+**Wave:** 1 of 2
+**Greenable independently:** yes — every test mounts this node's own `TerminalSession` on the simulator's in-memory feed; nothing of another node is exercised.
+**Concurrent with:** n2 `tmux-mouse` (standalone)
+**Blocks:** n3 `view-cap` (its restore test needs the live scrollback to hold lines; its over-the-cap story runs on the simulator)
+
+The streak's real dependency edges (behaviour needs marked `⇒`):
+
+    n1 ⇒ n3      (n2: standalone)
+
+## Scope
+
+- [ ] Live pane scrollback 10,000 lines (normal screen)
+- [ ] Jump-to-live pill: shown while scrolled up, hidden at the bottom, click and typing return to the bottom
+- [ ] Viewport stays put while output streams in
+- [ ] Alternate screen: no scrollback, wheel still reported to a mouse-tracking program (regression guard)
+- [ ] "Load earlier output" still offered and still fills the page
+- [ ] Live terminal simulator (scroll + full-screen modes), tick-driven, with a timer driver for stories
+- [ ] Storybook ScrollMode + FullScreenMode stories
+- [ ] Storybook e2e spec for both stories
+- [ ] Feature + package doc updates
+
+## Technical Changes
+
+### State A
+
+- `TerminalView` defaults `scrollback = 0` (`src/TerminalView.tsx:51`); `TerminalSession` renders the live view without a `scrollback` prop and the page view with `PAGE_SCROLLBACK = 50000` (`TerminalSession.tsx:59`, `:288`).
+- xterm.js routes the wheel itself (`xtermEngine.ts` header; lazy-scroll PRD *The emulator owns wheel routing*): report to a mouse-tracking program, arrows on the alternate screen, viewport scroll on the normal screen — the last a no-op on the live pane because it has no scrollback.
+- The handle already exposes `getViewportTop`, `getScrollbackLength`, `scrollToBottom`, `onScroll` (`src/terminal/types.ts:27,75–95`).
+- `useHistoryDoubleBuffer` offers *Load earlier output* / *View history* on the live pane and hides them while `tuiOwnsNavigation`.
+- `scripts/wheel-tui/wheelTuiApp.ts` is a pure bytes-in/bytes-out test TUI used by `cypress/support/drivers/wheelTuiSessionDriver.tsx` through a fake `TerminalFeed`.
+- Storybook: `packages/tddy-storybook/src/tddy-terminal-web/Terminal.stories.tsx` (`components/Terminal`: Default, WithContent, ColorPalette, LiveKit*); e2e `packages/tddy-web/cypress/e2e/terminal-stories.cy.ts` checks the first three render.
+
+### State B
+
+- Live view constructed with `scrollback: LIVE_SCROLLBACK` (10,000). Normal-screen output scrolls off into it; the alternate screen keeps none.
+- `useLiveViewportFollow(termRef)` reads `viewportTop` vs `scrollbackLength` on every scroll and after every parsed write and reports `scrolledUp`; `JumpToLivePill` renders while `scrolledUp` and calls `scrollToBottom` on click. Positioned bottom-right of the live pane, above the canvas (inline z-index, per the pane stacking note in `terminal-session.md`).
+- `LiveTerminalSimulator` — deterministic, step-driven:
+  - `scroll` mode: each tick writes one numbered line (`line 0001 …`) on the normal screen.
+  - `fullscreen` mode: on first tick enters the alternate screen with `1002`+`1006` tracking; each tick repaints a frame (`frame N`), and parses SGR wheel reports written to its stream, showing `wheel up: U down: D` on screen and exposing `wheelReports`.
+  - `feed` is a `TerminalFeed` (no `history`), `send` routes input into the simulator.
+- Stories `TerminalScrollModes.stories.tsx`: ScrollMode and FullScreenMode, each a `TerminalSession` on a simulator started at a fixed interval.
+
+### Delta
+
+| Package | Change |
+|---|---|
+| tddy-terminal-web | `TerminalSession.tsx` (live scrollback, pill), new `src/session/JumpToLivePill.tsx`, `src/session/useLiveViewportFollow.ts`; new `scripts/live-terminal-sim/liveTerminalSimulator.ts` (+ bun unit test); new driver `cypress/support/drivers/liveScrollbackDriver.tsx`; docs |
+| tddy-storybook | new `src/tddy-terminal-web/TerminalScrollModes.stories.tsx` |
+| tddy-web | new `cypress/e2e/terminal-scroll-modes-stories.cy.ts` |
+
+## Implementation Milestones
+
+- [ ] Simulator implemented; its unit tests pass
+- [ ] Live scrollback wired; scroll tests pass
+- [ ] Pill + follow hook; pill tests pass
+- [ ] Stories render; e2e spec passes (scoped single spec)
+- [ ] Docs updated
+
+## Testing Plan
+
+- **Level:** Cypress component tests on a real `TerminalSession` + xterm.js fed by the simulator's in-memory feed (no RPC, no LiveKit — cheap transport per repo rules); a bun unit test for the simulator's byte output; one Storybook e2e spec per story.
+- **No sleeps.** Tests advance the simulator with `tick()`; the timer driver is exercised only in stories, and the e2e spec waits on rendered state (`cy.contains` the line number / frame number), never a fixed delay.
+- **Coverage:** normal screen (scroll, stay put, pill, typing), alternate screen (no scrollback, wheel to program), history page still offered.
+
+## Acceptance Tests
+
+`packages/tddy-terminal-web/cypress/component/TerminalLiveScrollbackAcceptance.cy.tsx`:
+1. `keeps normal-screen output that scrolled off the screen as scrollback` — 200 lines into a 24-row live pane → scrollback length ≥ 176.
+2. `drops the oldest lines beyond ten thousand` — `LIVE_SCROLLBACK + rows + 100` lines written → scrollback length equals `LIVE_SCROLLBACK`, and the oldest retained line is the 101st written.
+3. `scrolls the live terminal into its scrollback on a wheel-up over the normal screen` — viewport top decreases, no bytes sent to the feed, page pane stays background.
+4. `keeps a scrolled-up viewport where it is while output keeps arriving` — scroll up, tick 50, viewport top unchanged.
+5. `shows Jump to live while scrolled up and hides it at the bottom`.
+6. `returns to the bottom when Jump to live is clicked`.
+7. `returns to the bottom when the operator types`.
+8. `keeps no scrollback on the alternate screen and reports the wheel to a mouse-tracking program` — fullscreen mode, 50 ticks, scrollback 0, wheel-up → simulator `wheelReports.up === 1`.
+9. `still offers Load earlier output on the normal screen when the feed serves history`.
+
+`packages/tddy-terminal-web/scripts/live-terminal-sim/liveTerminalSimulator.test.ts` (bun):
+10. `writes one numbered line per tick in scroll mode`.
+11. `enters the alternate screen with SGR mouse tracking on the first tick in fullscreen mode`.
+12. `counts SGR wheel reports sent to it and shows the count on its next frame`.
+
+`packages/tddy-web/cypress/e2e/terminal-scroll-modes-stories.cy.ts`:
+13. `ScrollMode story keeps adding lines and the wheel shows Jump to live`.
+14. `FullScreenMode story keeps repainting and the wheel reaches the program`.
+
+## Technical Debt & Production Readiness
+
+_(populated during development)_
+
+## Decisions & Trade-offs
+
+- **10,000 lines, live pane only** (operator, 2026-12-11). The page terminal keeps 50,000 for the forward fill.
+- **Accepts duplicate frames from inline normal-screen TUIs** in the scrollback — the alternate screen (Claude, tmux, vim) never contributes, which is why the old `scrollback: 0` mitigation is no longer needed for the agent.
+- **Simulator lives in `tddy-terminal-web/scripts/`** beside `wheel-tui`, not in `tddy-storybook/test-utils` (which is the bun DOM preload): Cypress drivers in this package and Storybook stories both import it, and it ships in no bundle.
+- **Pill over auto-follow** (operator: stay put + jump pill).
+
+## Refactoring Needed
+
+### From /validate-changes
+### From /validate-tests
+### From /validate-prod-ready
+### From /analyze-clean-code
+
+## Validation Results
+
+## TODO
+
+- [x] Record initial discovery (`2026-12-11-term-buffer-live-scrollback-initial-discovery.md`)
+- [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` for items this change touches (Step 2b)
+- [x] Create/update PRD documentation
+- [x] Create changeset (this document)
+- [ ] Create failing acceptance tests
+- [ ] Run acceptance tests (verify they fail)
+- [ ] USER REVIEW — acceptance tests
+- [ ] TDD Red — write failing unit/integration tests
+- [ ] TDD Green — implement with quality code
+- [ ] Update documentation with progress
+- [ ] Repeat Red→Green→Update cycle until feature complete
+- [ ] Run the touched packages' tests (scoped: the specs above, `bun test` of the simulator) — verify 100% pass
+- [ ] Validate changes (/validate-changes)
+- [ ] Refactor issues from change validation
+- [ ] USER REVIEW — development complete
+- [ ] Validate tests (/validate-tests)
+- [ ] Refactor test issues
+- [ ] Validate production readiness (/validate-prod-ready)
+- [ ] Refactor production readiness issues
+- [ ] Analyze code quality (/analyze-clean-code)
+- [ ] Refactor code quality issues
+- [ ] Final validation (/validate-changes)
+- [ ] Linting and formatting
+- [ ] USER REVIEW — scope developed, every gap approved: ready to wrap
