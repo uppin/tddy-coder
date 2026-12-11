@@ -70,6 +70,7 @@ import {
 import { useAppLocation } from "tddy-client-web";
 import { ConnectionForm } from "../components/connection/StandaloneConnectionAppPage";
 import { useHttpTransport } from "tddy-client-web";
+import { ShutdownDialog } from "./shutdown/ShutdownDialog";
 
 /** What the page read about the daemon serving it. */
 interface ServingDaemonConfig {
@@ -161,6 +162,13 @@ export function App({ testDaemonRoom, testDaemonHosts }: AppProps = {}) {
    */
   const nativeFileDrop = ports?.nativeFileDrop ?? null;
 
+  /**
+   * The host application's quit, when this page is running inside one. Mounted outside the auth
+   * gate: a quit can come at any screen, including the sign-in one. `null` in a browser, where
+   * the dialog renders nothing.
+   */
+  const shutdown = ports?.shutdown ?? null;
+
   // Standalone mode uses query params for LiveKit fields, not `/terminal/:id`. Strip misleading hash paths.
   useEffect(() => {
     if (daemonMode !== false || typeof window === "undefined") return;
@@ -178,6 +186,7 @@ export function App({ testDaemonRoom, testDaemonHosts }: AppProps = {}) {
 
   return (
     <>
+      <ShutdownDialog bridge={shutdown} />
       {(typeof window !== "undefined" ? window.location.pathname : "/") === "/auth/callback" ? (
         <AuthCallback />
       ) : daemonMode === null || (daemonMode === true && authLoading) ? (

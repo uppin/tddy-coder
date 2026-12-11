@@ -1925,3 +1925,9 @@ export const createSessionAgentSelectHostError = (daemonInstanceId: string) =>
 
 /** `[data-testid="project-card-error-<projectId>"]` — why the card's last action or load failed */
 export const projectCardError = (projectId: string) => `project-card-error-${projectId}`;
+
+// ---------------------------------------------------------------------------
+// Desktop quit (`#hard-stop` 5/5)
+// ---------------------------------------------------------------------------
+
+export { SHUTDOWN_DIALOG_TEST_IDS } from "../../src/app/shutdown/ShutdownDialog";

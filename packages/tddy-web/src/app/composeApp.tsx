@@ -12,7 +12,7 @@ import { ReactAppContainer, useAppContext, type AppHandler } from "tddy-react-co
 import { ClientsProvider } from "tddy-client-web";
 import { daemonTransportFlavour, type TauriHostWindow } from "tddy-session-web";
 import { livekitPorts } from "tddy-livekit-web";
-import { thisWindowsNativeFileDrop } from "tddy-tauri-web";
+import { thisAppsShutdown, thisWindowsNativeFileDrop } from "tddy-tauri-web";
 import { App } from "./App";
 import { AuthFromPort, AuthProvider } from "./auth/authProvider";
 import { AppPortSlots } from "./rpc/appClientsPorts";
@@ -41,6 +41,10 @@ export function appHandler(environment: AppEnvironment): AppHandler<AppPorts> {
         nativeFileDrop:
           environment.window !== undefined && daemonTransportFlavour(environment.window) === "webview-ipc"
             ? thisWindowsNativeFileDrop()
+            : null,
+        shutdown:
+          environment.window !== undefined && daemonTransportFlavour(environment.window) === "webview-ipc"
+            ? thisAppsShutdown()
             : null,
       };
       return { context: ports, teardown: () => {} };

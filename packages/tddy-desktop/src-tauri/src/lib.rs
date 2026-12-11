@@ -19,15 +19,21 @@ mod invocation;
 mod ipc;
 pub mod native_notifications;
 mod oauth_callback;
+pub mod quit_flow;
 
+use crate::daemon_host::request_quit;
 use crate::daemon_host::start_daemon;
 use crate::daemon_host::stop_daemon;
+use crate::daemon_host::tddy_force_quit;
+use crate::quit_flow::QuitFlow;
+use std::sync::Mutex;
 use tauri::webview::{PageLoadEvent, PageLoadPayload};
 use tauri::{
     DragDropEvent, Emitter, EventTarget, Manager, RunEvent, Url, Webview, WebviewUrl,
     WebviewWindowBuilder, Window, WindowEvent,
 };
 use tddy_daemon::runtime::{DaemonChildren, RuntimeTaskHandles};
+use tokio::sync::Notify;
 
 /// The window the dashboard is loaded into.
 pub(crate) const MAIN_WINDOW_LABEL: &str = "main";
@@ -40,9 +46,18 @@ pub(crate) const MAIN_WINDOW_LABEL: &str = "main";
 struct DaemonShutdown {
     children: DaemonChildren,
     tasks: RuntimeTaskHandles,
+    /// The session host, when this daemon serves sessions: the quit flow starts its shutdown
+    /// terminations from here (`#hard-stop` 5/5). `None` serves nothing to wait for.
+    session_host:
+        Option<std::sync::Arc<tddy_session_lifecycle::connection_service::DaemonSessionHost>>,
     /// The hosted daemon's stop config: the quit deadline is its grace plus its capture budget
     /// plus slack (`#hard-stop` 3/5).
     session_stop: tddy_daemon_kernel::config::SessionStopConfig,
+    /// The quit's decision state: the first `ExitRequested` holds the exit and begins the
+    /// shutdown, a second one forces it (`#hard-stop` 5/5).
+    flow: Mutex<QuitFlow>,
+    /// What the dialog's Force quit — and a second quit request — notifies.
+    force: std::sync::Arc<Notify>,
 }
 
 /// Start the application: assemble the daemon, host it for the webview, and open the dashboard.
@@ -121,7 +136,8 @@ pub fn run() -> anyhow::Result<()> {
             ipc::tddy_rpc_send,
             ipc::tddy_rpc_disconnect,
             file_drop::tddy_dropped_files_describe,
-            file_drop::tddy_dropped_file_read
+            file_drop::tddy_dropped_file_read,
+            tddy_force_quit
         ])
         .manage(file_drop::DroppedFiles::default())
         .on_window_event(relay_drags_to_the_page)
@@ -134,8 +150,21 @@ pub fn run() -> anyhow::Result<()> {
         .build(tauri::generate_context!())?;
 
     app.run(|app, event| {
-        if matches!(event, RunEvent::Exit) {
-            stop_daemon(app);
+        match event {
+            // A user or OS quit request holds the exit and runs the shutdown off the UI thread
+            // (`#hard-stop` 5/5); the exit the flow itself asks for carries a code and is let
+            // through, and only then does the run loop reach `Exit`.
+            RunEvent::ExitRequested {
+                code: None, api, ..
+            } => {
+                api.prevent_exit();
+                request_quit(app);
+            }
+            RunEvent::ExitRequested { .. } => {}
+            RunEvent::Exit => {
+                stop_daemon(app);
+            }
+            _ => {}
         }
     });
     Ok(())

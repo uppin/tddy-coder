@@ -1,7 +1,7 @@
-//! Quitting Tddy Desktop runs the daemon's shutdown on the main (UI) thread, so it must be bounded:
-//! a wedged blocking pool held the 2026-11-26 quit for 7 minutes ("Application not responding").
-//! Past the deadline the process exits anyway; tmux-run agents outlive it by design and the next
-//! start re-attaches them.
+//! Quitting Tddy Desktop runs the daemon's shutdown off the main (UI) thread (`#hard-stop` 5/5),
+//! and even there it must be bounded: a wedged blocking pool held the 2026-11-26 quit for 7
+//! minutes ("Application not responding"). Past the deadline the process exits anyway; tmux-run
+//! agents outlive it by design and the next start re-attaches them.
 
 use std::future::Future;
 use std::time::Duration;
