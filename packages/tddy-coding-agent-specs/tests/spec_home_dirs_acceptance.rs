@@ -11,7 +11,14 @@ use tddy_coding_agent_specs::{embedded_spec, load_agent_registry};
 #[test]
 fn every_shipped_agent_declares_its_home_dirs() {
     // Given the agents an orchestrator starts sessions with
-    let agents = ["claude", "cursor", "muse", "codex", "opencode"];
+    let agents = [
+        "antigravity",
+        "claude",
+        "cursor",
+        "muse",
+        "codex",
+        "opencode",
+    ];
 
     // When each one's declared home directories are read
     let undeclared: Vec<&str> = agents

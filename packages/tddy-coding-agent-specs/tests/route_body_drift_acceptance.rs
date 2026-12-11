@@ -196,6 +196,7 @@ fn every_built_in_spec_declares_the_product_its_route_refusals_name() {
     assert_eq!(
         products,
         BTreeMap::from([
+            ("antigravity".to_string(), declared("Antigravity")),
             ("claude".to_string(), declared("Claude Code")),
             ("claude-acp".to_string(), declared("Claude Code")),
             ("codex".to_string(), declared("Codex")),

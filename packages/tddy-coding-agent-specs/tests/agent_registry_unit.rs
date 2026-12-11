@@ -68,6 +68,7 @@ fn the_registry_lists_every_builtin_agent_by_id() {
     assert_eq!(
         ids,
         vec![
+            "antigravity",
             "claude",
             "claude-acp",
             "codex",
@@ -88,6 +89,7 @@ fn for_session_type_names_the_agent_of_every_builtin_cli_session_type() {
 
     // When
     let resolved: Vec<Option<&str>> = [
+        "antigravity-cli",
         "claude-cli",
         "cursor-cli",
         "opencode-cli",
@@ -106,6 +108,7 @@ fn for_session_type_names_the_agent_of_every_builtin_cli_session_type() {
     assert_eq!(
         resolved,
         vec![
+            Some("antigravity"),
             Some("claude"),
             Some("cursor"),
             Some("opencode"),
@@ -157,6 +160,7 @@ fn every_builtin_agent_declares_the_capabilities_its_old_gates_granted() {
     assert_eq!(
         declared,
         vec![
+            ("antigravity", capabilities(&[])),
             (
                 "claude",
                 capabilities(&[
@@ -296,6 +300,7 @@ fn every_builtin_session_type_is_declared_with_its_launch_and_tool() {
     assert_eq!(
         declared,
         [
+            ("antigravity-cli", "agent_cli", "antigravity"),
             ("claude-cli", "agent_cli", "claude"),
             ("codex-cli", "agent_cli", "codex"),
             ("cursor-cli", "agent_cli", "cursor"),
@@ -366,8 +371,8 @@ fn an_undeclared_session_type_is_refused_naming_it_and_every_declared_one() {
     // Then
     assert_eq!(
         message,
-        "session_type \"claude\" is not a session type this host declares; it offers claude-cli, \
-         codex-cli, cursor-cli, muse-cli, opencode-cli, oz-cli, tool, warp-cli, workspace"
+        "session_type \"claude\" is not a session type this host declares; it offers antigravity-cli, \
+         claude-cli, codex-cli, cursor-cli, muse-cli, opencode-cli, oz-cli, tool, warp-cli, workspace"
     );
 }
 

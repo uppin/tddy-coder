@@ -131,6 +131,11 @@ mod session_type_tests {
                     "tddy_coder".to_string()
                 )),
                 served.contains(&(
+                    "antigravity-cli".to_string(),
+                    "Antigravity".to_string(),
+                    "agent_cli".to_string()
+                )),
+                served.contains(&(
                     "claude-cli".to_string(),
                     "Claude Code".to_string(),
                     "agent_cli".to_string()
@@ -140,7 +145,7 @@ mod session_type_tests {
                     .any(|(session_type, _, _)| session_type == "workspace"),
                 served.len(),
             ),
-            (true, true, false, 8)
+            (true, true, true, false, 9)
         );
     }
 }

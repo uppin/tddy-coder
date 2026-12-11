@@ -16,7 +16,8 @@ use std::fmt;
 use std::sync::Arc;
 
 use super::{
-    ConversationIdAdapter, CursorCreateChat, CursorModels, OpenCodeModels, WarpResumeToken,
+    AntigravityModels, ConversationIdAdapter, CursorCreateChat, CursorModels, OpenCodeModels,
+    WarpResumeToken,
 };
 use crate::backend::BackendModels;
 
@@ -69,8 +70,11 @@ impl LaunchAdapters {
     /// ([`super::OpenCodeModels`]), [`super::WARP_RESUME_TOKEN`] ([`super::WarpResumeToken`]) and
     /// [`super::CURSOR_CREATE_CHAT`] ([`super::CursorCreateChat`]).
     pub fn builtin() -> Self {
-        let models: [Arc<dyn ModelsAdapter>; 2] =
-            [Arc::new(OpenCodeModels), Arc::new(CursorModels)];
+        let models: [Arc<dyn ModelsAdapter>; 3] = [
+            Arc::new(AntigravityModels),
+            Arc::new(OpenCodeModels),
+            Arc::new(CursorModels),
+        ];
         let resume_token: Arc<dyn ResumeTokenAdapter> = Arc::new(WarpResumeToken);
         let conversation_id: Arc<dyn ConversationIdAdapter> = Arc::new(CursorCreateChat);
         Self {
@@ -121,7 +125,7 @@ impl LaunchAdapters {
 mod tests {
     use pretty_assertions::assert_eq;
 
-    use super::super::{CURSOR_MODELS, OPENCODE_MODELS, WARP_RESUME_TOKEN};
+    use super::super::{ANTIGRAVITY_MODELS, CURSOR_MODELS, OPENCODE_MODELS, WARP_RESUME_TOKEN};
     use super::*;
 
     #[test]
@@ -139,7 +143,7 @@ mod tests {
         assert_eq!(
             names,
             (
-                vec![CURSOR_MODELS, OPENCODE_MODELS],
+                vec![ANTIGRAVITY_MODELS, CURSOR_MODELS, OPENCODE_MODELS],
                 vec![WARP_RESUME_TOKEN]
             )
         );

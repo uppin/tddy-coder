@@ -1,0 +1,60 @@
+# Antigravity CLI (`agy`) — the interactive coding agent behind `antigravity-cli` sessions.
+#
+# Verified against `agy --help` and `agy models`:
+#   agy [--model M] [--prompt-interactive PROMPT]
+#       (--dangerously-skip-permissions | [--mode MODE]) <slot flags>   a start
+#   agy --continue (--dangerously-skip-permissions | [--mode MODE])
+#       <slot flags>                                                    a resume
+#
+# Override whole with `<tddyhome>/tools/antigravity.yaml`. `TDDY_ANTIGRAVITY_CLI` names the binary.
+schema_version: 1
+id: antigravity
+summary: Antigravity CLI (agy) — the interactive coding agent behind antigravity-cli sessions
+binary:
+  command: agy
+  env: TDDY_ANTIGRAVITY_CLI
+deps: [tddy-tools]
+reads: []
+run:
+  transport: pty
+  argv:
+    - "{binary}"
+    - if: resume
+      then: ["--continue"]
+      else:
+        - { if: model, then: ["--model", "{model}"] }
+        - { if: prompt, then: ["--prompt-interactive", "{prompt}"] }
+    - if: dangerously_skip_permissions
+      then: ["--dangerously-skip-permissions"]
+      else:
+        - { if: permission_mode, then: ["--mode", "{permission_mode}"] }
+    - { splice: slots }
+  env: {}
+extensions:
+  # The session type a session of this agent is started and recorded as, and its launch. Declared
+  # here, never derived from the id: a stored `.session.yaml` names it.
+  session:
+    session_type: antigravity-cli
+    launch: agent_cli
+    label: Antigravity
+  coding_agent:
+    product: Antigravity
+    mcp: { kind: unsupported }
+    tool_allow: unsupported
+    tool_deny: unsupported
+    permission_prompt: unsupported
+    instructions:
+      files: [GEMINI.md, AGENTS.md]
+    hooks: { adapter: unsupported }
+    home_dirs: [".gemini"]
+    capabilities: []
+    permission_modes: [auto, accept-edits, plan]
+    effort: { levels: [none, low, medium, high, xhigh, max], flag: --effort }
+    turn_input: { kind: terminal_paste, submit_key: Enter }
+    models:
+      default: ""
+      curated: []
+      list_command: ["{binary}", models]
+      adapter: antigravity-models
+    context_globs: [AGENTS.md, ".agents/**", GEMINI.md, ".agent/**"]
+    placements: [host]

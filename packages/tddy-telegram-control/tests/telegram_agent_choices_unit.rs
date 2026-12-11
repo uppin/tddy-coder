@@ -95,12 +95,22 @@ fn the_offered_agents_are_the_registrys_pty_agents_by_id_with_their_cli_session_
     // Then — the ACP-only built-ins are not CLI agents
     assert_eq!(
         offered.choices().to_vec(),
-        ["acme", "claude", "codex", "cursor", "muse", "opencode", "oz", "warp"]
-            .map(|id| TelegramAgentChoice {
-                agent_id: id.to_string(),
-                session_type: format!("{id}-cli"),
-            })
-            .to_vec()
+        [
+            "acme",
+            "antigravity",
+            "claude",
+            "codex",
+            "cursor",
+            "muse",
+            "opencode",
+            "oz",
+            "warp"
+        ]
+        .map(|id| TelegramAgentChoice {
+            agent_id: id.to_string(),
+            session_type: format!("{id}-cli"),
+        })
+        .to_vec()
     );
 }
 
@@ -111,7 +121,7 @@ fn an_agent_index_round_trips_through_its_callback() {
 
     // When
     let (agent_idx, session_id) =
-        parse_telegram_agent_pick_callback(&telegram_agent_pick_callback(2, SESSION))
+        parse_telegram_agent_pick_callback(&telegram_agent_pick_callback(3, SESSION))
             .expect("the agent callback decodes");
 
     // Then
@@ -130,14 +140,14 @@ fn an_agent_index_past_the_offered_agents_is_refused() {
     let offered = TelegramAgentChoices::of(&the_builtins());
 
     // When
-    let refused = offered.at(7).map(|choice| choice.agent_id.clone());
+    let refused = offered.at(8).map(|choice| choice.agent_id.clone());
 
     // Then
     assert_eq!(
         refused,
         Err(TelegramPickRefusal::AgentIndexOutOfRange {
-            agent_idx: 7,
-            offered: 7
+            agent_idx: 8,
+            offered: 8
         })
     );
 }

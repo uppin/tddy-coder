@@ -238,6 +238,7 @@ fn the_reserved_assistant_names_are_every_registry_agent_then_stub() {
 
     // Then — PTY-only `muse` and `warp` too: each is a session type `--agent` already means
     let expected: Vec<String> = [
+        "antigravity",
         "claude",
         "claude-acp",
         "codex",

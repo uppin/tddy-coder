@@ -24,6 +24,7 @@
 //! naming the specs crate.
 
 pub mod acp_hooks;
+mod antigravity_models;
 mod claude_stream_json;
 mod codex_acp_login;
 mod codex_jsonl;
@@ -54,6 +55,7 @@ pub use acp_hooks::{
     AcpHooksAdapter, AcpHooksAdapters, AcpHooksLaunch, AcpOpenScope, CodexAcpLogin,
     PreparedAcpHooks, CODEX_ACP_LOGIN, CODEX_DEP,
 };
+pub use antigravity_models::{AntigravityModels, ANTIGRAVITY_MODELS};
 pub use claude_stream_json::ClaudeStreamJson;
 // `#agent-tools 9/12`: the stream adapters of Cursor's, Codex's and Oz's headless runs, and Cursor's
 // model listing.
