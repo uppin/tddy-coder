@@ -106,12 +106,17 @@ jobs:
           SHA: ${{ steps.ci-run.outputs.sha }}
         run: |
           set -euo pipefail
-          ./dev bun scripts/snapshot-release.ts decide \
+          if ! ./dev bun scripts/snapshot-release.ts decide \
             --event "${{ github.event_name == 'workflow_dispatch' && 'push' || github.event.workflow_run.event }}" \
             --head-branch "${{ github.event.workflow_run.head_branch || 'master' }}" \
             --head-repository "${{ github.event.workflow_run.head_repository.full_name || github.repository }}" \
             --repository "$GITHUB_REPOSITORY" \
-            --sha "$SHA" | tee decision.json
+            --sha "$SHA" > decision.json 2> /tmp/decide-error.log; then
+            echo "::error::decide failed: $(tail -5 /tmp/decide-error.log | sed -e 's/%/%25/g' -e ':a' -e 'N' -e '$!ba' -e 's/\n/%0A/g')"
+            cat /tmp/decide-error.log
+            exit 1
+          fi
+          cat decision.json
           echo "publish=$(jq -r .publish decision.json)" >> "$GITHUB_OUTPUT"
           echo "reason=$(jq -r '.reason // ""' decision.json)" >> "$GITHUB_OUTPUT"
 
