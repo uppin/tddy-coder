@@ -153,6 +153,9 @@ pub struct OrchestratorDefaults {
     /// A provider account the agent runs on, instead of its vendor.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub provider_account_id: Option<String>,
+    /// Session type of the `project_home_main` agent on this host.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub session_type: Option<String>,
 }
 
 fn is_false(value: &bool) -> bool {
@@ -524,6 +527,7 @@ pub fn set_project_orchestrator_defaults(
         .find(|p| p.project_id == project_id)
         .ok_or_else(|| anyhow::anyhow!("unknown project: {}", project_id))?;
     project.orchestrator_defaults = defaults.and_then(|d| {
+        // TODO(n2): implement
         (d.model.is_some() || d.effort.is_some() || d.provider_account_id.is_some())
             .then(|| d.clone())
     });

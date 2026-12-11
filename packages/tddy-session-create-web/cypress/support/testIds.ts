@@ -271,6 +271,10 @@ export const sessionsProjectSettingsReplaceMain = (projectId: string) =>
 export const sessionsProjectSettingsDefaults = (projectId: string) =>
   `sessions-project-settings-defaults-${projectId}`;
 
+/** `[data-testid="sessions-project-settings-defaults-agent-<projectId>"]` — picks the orchestrator's agent. */
+export const sessionsProjectSettingsDefaultsAgent = (projectId: string) =>
+  `sessions-project-settings-defaults-agent-${projectId}`;
+
 /** `[data-testid="sessions-project-settings-defaults-save-<projectId>"]` — saves the defaults. */
 export const sessionsProjectSettingsDefaultsSave = (projectId: string) =>
   `sessions-project-settings-defaults-save-${projectId}`;

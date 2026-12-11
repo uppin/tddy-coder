@@ -18,6 +18,11 @@ import { Code, ConnectError } from "@connectrpc/connect";
 import { aClientsPortDouble } from "tddy-client-web/testkit";
 import type { InMemoryRpcBackend } from "tddy-connectrpc-testkit";
 import {
+  AgentInfoSchema,
+  CatalogService,
+  ListAgentsResponseSchema,
+} from "tddy-client-web/gen/catalog_pb";
+import {
   DeleteProjectResponseSchema,
   OrchestratorDefaultsSchema,
   ProjectEntrySchema,
@@ -227,6 +232,41 @@ describe("ProjectSettingsPane", () => {
       settings.defaultsError(PROJECT).should("contain", "project not found");
       settings.modelSelect(PROJECT).should("have.value", "sonnet");
       settings.effortSelect(PROJECT).should("have.value", "low");
+    });
+
+    it("picks an orchestrator agent when the host offers multiple project_home_main agents and saves sessionType", () => {
+      // Given a host serving two `project_home_main` agents: Claude and Antigravity
+      const backend = aDaemon().onUnary(CatalogService.method.listAgents, () =>
+        create(ListAgentsResponseSchema, {
+          agents: [
+            create(AgentInfoSchema, {
+              id: "claude",
+              label: "Claude",
+              sessionType: "claude-cli",
+              capabilities: ["hooks", "managed_workflow", "project_home_main"],
+              effortLevels: ["low", "high"],
+            }),
+            create(AgentInfoSchema, {
+              id: "antigravity",
+              label: "Antigravity",
+              sessionType: "antigravity-cli",
+              capabilities: ["hooks", "managed_workflow", "project_home_main", "operator_notify"],
+              effortLevels: ["medium", "high"],
+            }),
+          ],
+          sessionTypes: [],
+        }),
+      );
+      mountThePane(backend);
+
+      // When the operator selects Antigravity as the project's default orchestrator agent and saves
+      settings.agentSelect(PROJECT).select("antigravity-cli");
+      settings.save(PROJECT);
+
+      // Then `SetProjectOrchestratorDefaults` carries `sessionType: "antigravity-cli"`
+      settings.theSaveRequest(backend).should((request) => {
+        expect(request.defaults?.sessionType, "sessionType").to.equal("antigravity-cli");
+      });
     });
   });
 

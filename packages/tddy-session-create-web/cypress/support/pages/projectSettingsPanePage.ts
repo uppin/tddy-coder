@@ -19,6 +19,7 @@ import {
   sessionsProjectHomeSetupUnknown,
   sessionsProjectSettings,
   sessionsProjectSettingsDefaults,
+  sessionsProjectSettingsDefaultsAgent,
   sessionsProjectSettingsDefaultsError,
   sessionsProjectSettingsDefaultsSave,
   sessionsProjectSettingsMain,
@@ -80,6 +81,9 @@ export const projectSettingsPanePage = {
   // ---------------------------------------------------------------------------
 
   defaultsSection: (projectId: string) => byTestId(sessionsProjectSettingsDefaults(projectId), RENDER_WAIT),
+
+  agentSelect: (projectId: string) =>
+    within(() => projectSettingsPanePage.defaultsSection(projectId), sessionsProjectSettingsDefaultsAgent(projectId)),
 
   modelSelect: (projectId: string) =>
     within(() => projectSettingsPanePage.defaultsSection(projectId), TEST_IDS.createSessionModelSelect),

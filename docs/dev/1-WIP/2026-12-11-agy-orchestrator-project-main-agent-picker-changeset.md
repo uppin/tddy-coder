@@ -23,6 +23,7 @@ Add `session_type` to `OrchestratorDefaults` across proto, project storage, daem
 ## Placement
 
 **Streak:** `#agy-orchestrator` — `n2` of 4
+**PR:** #1214 (https://github.com/uppin/tddy-coder/pull/1214)
 **Unit:** standalone
 **Base:** `master`
 **Why standalone:** driven solely by served `capabilities.includes("project_home_main")` metadata and `OrchestratorDefaults` proto/UI; depends on no node of the `hooks-and-activity` stack and nothing in the stack depends on it.
@@ -141,10 +142,10 @@ Persist and expose an optional `session_type` in `OrchestratorDefaults` so Proje
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` for items this change touches (Step 2b)
 - [x] Create/update PRD documentation (`PRD-2026-12-11-agy-orchestrator-project-main-agent-picker.md`)
 - [x] Create changeset (this document)
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
-- [ ] USER REVIEW — acceptance tests
-- [ ] TDD Red — write failing unit/integration tests
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
+- [x] USER REVIEW — acceptance tests
+- [x] TDD Red — write failing unit/integration tests
 - [ ] TDD Green — implement with quality code
 - [ ] Update documentation with progress
 - [ ] Run the touched packages' tests (`./test -p ...` + web Vitest/Cypress) — verify 100% pass

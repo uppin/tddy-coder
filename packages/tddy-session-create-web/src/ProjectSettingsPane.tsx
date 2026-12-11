@@ -198,6 +198,7 @@ function DefaultsSectionBody({
         model: project.orchestratorDefaults.model ?? "",
         effort: project.orchestratorDefaults.effort ?? "",
         providerAccountId: project.orchestratorDefaults.providerAccountId ?? "",
+        sessionType: "",
       }
     : NO_ORCHESTRATOR_DEFAULTS;
   const [choice, setChoice] = useState<OrchestratorDefaultsChoice>(initial);
