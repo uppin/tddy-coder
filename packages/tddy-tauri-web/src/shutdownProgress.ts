@@ -11,6 +11,8 @@
  * PRD: docs/ft/desktop/1-WIP/PRD-2026-12-09-hard-stop-quit-dialog.md
  */
 
+import { invoke } from "@tauri-apps/api/core";
+
 /** The event the host relays each progress report on, and the command Force quit invokes. */
 export const SHUTDOWN_PROGRESS_EVENT = "tddy://shutdown-progress";
 export const FORCE_QUIT_COMMAND = "tddy_force_quit";
@@ -45,14 +47,59 @@ export interface ShutdownBridge {
  * step, elapsed_ms }] }` — read into the page's shape. Throws on a payload that is not one.
  */
 export function decodeShutdownProgress(payload: unknown): ShutdownProgress {
-  // TODO(quit-dialog): implement
-  void payload;
-  throw new Error("TODO(quit-dialog): decodeShutdownProgress");
+  if (typeof payload !== "object" || payload === null) {
+    throw new Error("a shutdown progress report is an object");
+  }
+  const report = payload as Record<string, unknown>;
+  if (typeof report["total"] !== "number") {
+    throw new Error("a shutdown progress report names its total");
+  }
+  if (!Array.isArray(report["remaining"])) {
+    throw new Error("a shutdown progress report names the tasks remaining");
+  }
+  return {
+    total: report["total"],
+    remaining: report["remaining"].map(decodeShutdownTaskRow),
+  };
+}
+
+/** One row of a progress report, as the host sends it, read into the page's shape. */
+function decodeShutdownTaskRow(payload: unknown): ShutdownTaskRow {
+  if (typeof payload !== "object" || payload === null) {
+    throw new Error("a shutdown task row is an object");
+  }
+  const row = payload as Record<string, unknown>;
+  if (
+    typeof row["session_id"] !== "string" ||
+    typeof row["label"] !== "string" ||
+    typeof row["task_id"] !== "string" ||
+    typeof row["step"] !== "string" ||
+    typeof row["elapsed_ms"] !== "number"
+  ) {
+    throw new Error("a shutdown task row names its session, label, task, step and elapsed time");
+  }
+  return {
+    sessionId: row["session_id"],
+    label: row["label"],
+    taskId: row["task_id"],
+    step: row["step"],
+    elapsedMs: row["elapsed_ms"],
+  };
 }
 
 /** This application's quit. Only meaningful inside the host application. */
 export function thisAppsShutdown(): ShutdownBridge {
-  // TODO(quit-dialog): implement — listen on SHUTDOWN_PROGRESS_EVENT through decodeShutdownProgress,
-  // invoke FORCE_QUIT_COMMAND, as nativeFileDrop.ts does.
-  throw new Error("TODO(quit-dialog): thisAppsShutdown");
+  return {
+    // `async`, so an application that cannot be listened to — `getCurrentWebview` throws when
+    // the host injected no webview metadata — rejects the subscription rather than throwing
+    // into its caller. Reached late, so `bun test` never loads the webview entrypoint: its
+    // `SERIALIZE_TO_IPC_FN` re-export has no bun-loadable binding, and only a quit calls it.
+    listen: async (onProgress) => {
+      const { getCurrentWebview } = await import("@tauri-apps/api/webview");
+      return getCurrentWebview().listen<unknown>(SHUTDOWN_PROGRESS_EVENT, (event) =>
+        onProgress(decodeShutdownProgress(event.payload)),
+      );
+    },
+    forceQuit: () => invoke(FORCE_QUIT_COMMAND),
+  };
 }

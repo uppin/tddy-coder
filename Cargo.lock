@@ -13501,6 +13501,7 @@ dependencies = [
  "tddy-daemon-kernel",
  "tddy-metrics",
  "tddy-rpc",
+ "tddy-session-activity",
  "tddy-session-lifecycle",
  "tddy-spawn",
  "tddy-tauri-rpc",

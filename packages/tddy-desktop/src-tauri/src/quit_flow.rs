@@ -13,7 +13,12 @@
 //!
 //! PRD: docs/ft/desktop/1-WIP/PRD-2026-12-09-hard-stop-quit-dialog.md
 
+use std::sync::Arc;
+use std::time::{SystemTime, UNIX_EPOCH};
+
 use serde::Serialize;
+use tddy_session_activity::session_notification_publishing::resolve_session_label;
+use tddy_session_lifecycle::connection_service::svc_shutdown_terminations::ShutdownTerminations;
 use tddy_session_lifecycle::connection_service::DaemonSessionHost;
 use tokio::sync::Notify;
 
@@ -86,9 +91,20 @@ impl QuitFlow {
 
     /// What `request` does now, moving the flow on.
     pub fn on(&mut self, request: QuitRequest) -> QuitAction {
-        // TODO(quit-dialog): implement
-        let _ = request;
-        todo!("QuitFlow::on")
+        match (self.state, request) {
+            (QuitState::Idle, QuitRequest::ExitRequested) => {
+                self.state = QuitState::Stopping;
+                QuitAction::HoldAndBegin
+            }
+            (QuitState::Stopping, QuitRequest::ExitRequested | QuitRequest::ForceQuit) => {
+                QuitAction::CancelRemaining
+            }
+            (QuitState::Stopping, QuitRequest::TerminationsEnded) => {
+                self.state = QuitState::Exiting;
+                QuitAction::Exit
+            }
+            _ => QuitAction::LetThrough,
+        }
     }
 }
 
@@ -129,9 +145,103 @@ pub async fn drive_quit(
     force: &Notify,
     on_progress: &(dyn Fn(ShutdownProgress) + Send + Sync),
 ) -> QuitEnding {
-    // TODO(quit-dialog): implement
-    let _ = (host, force, on_progress);
-    todo!("drive_quit")
+    let terminations = host.begin_shutdown_terminations().await;
+    on_progress(progress_of(host, &terminations));
+    loop {
+        if terminations.all_ended() {
+            host.shut_down_the_rest().await;
+            return QuitEnding::AllEnded;
+        }
+        tokio::select! {
+            () = force.notified() => {
+                // Each cancel SIGKILLs its agent at once (`#hard-stop` 1/5), so what remains
+                // ends within milliseconds of this.
+                for task in terminations.remaining() {
+                    host.task_registry().cancel_task(&task.id).await;
+                }
+                while !terminations.all_ended() {
+                    any_status_change(&terminations).await;
+                }
+                host.shut_down_the_rest().await;
+                return QuitEnding::Forced;
+            }
+            () = any_status_change(&terminations) => {
+                on_progress(progress_of(host, &terminations));
+            }
+        }
+    }
+}
+
+/// Whether every termination in `terminations` has reached a terminal status.
+trait AllEnded {
+    fn all_ended(&self) -> bool;
+}
+
+impl AllEnded for ShutdownTerminations {
+    fn all_ended(&self) -> bool {
+        self.tasks().iter().all(|task| task.status().is_terminal())
+    }
+}
+
+/// Resolve once any termination of `terminations` changes status — at once when none is left
+/// running, so a caller re-checking after this never stalls.
+async fn any_status_change(terminations: &ShutdownTerminations) {
+    let woke = Arc::new(Notify::new());
+    let mut waits = Vec::new();
+    for task in terminations
+        .tasks()
+        .iter()
+        .filter(|task| !task.status().is_terminal())
+    {
+        let mut watch = task.status_watch();
+        let woke = Arc::clone(&woke);
+        waits.push(tokio::spawn(async move {
+            // Subscribed above: a task that ended in between reads terminal here, and the
+            // wait ends at once instead of stalling for a change that already happened.
+            if !watch.borrow_and_update().is_terminal() {
+                let _ = watch.changed().await;
+            }
+            woke.notify_one();
+        }));
+    }
+    if waits.is_empty() {
+        return;
+    }
+    woke.notified().await;
+    for wait in waits {
+        wait.abort();
+    }
+}
+
+/// The current progress report: every termination the quit started, and those still running.
+fn progress_of(host: &DaemonSessionHost, terminations: &ShutdownTerminations) -> ShutdownProgress {
+    let now = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|elapsed| elapsed.as_millis() as u64)
+        .unwrap_or(0);
+    let remaining = terminations
+        .remaining()
+        .iter()
+        .map(|task| ShutdownTaskRow {
+            session_id: task.session_id.clone(),
+            label: resolve_session_label(
+                Some(host.coding_agents().agents()),
+                host.tddy_data_dir(),
+                &task.session_id,
+            ),
+            task_id: task.id.0.clone(),
+            step: task
+                .log()
+                .and_then(|log| log.tail(1).lines.into_iter().next_back())
+                .map(|line| line.text)
+                .unwrap_or_else(|| format!("{:?}", task.status())),
+            elapsed_ms: now.saturating_sub(task.created_unix_ms),
+        })
+        .collect();
+    ShutdownProgress {
+        total: terminations.tasks().len(),
+        remaining,
+    }
 }
 
 #[cfg(test)]

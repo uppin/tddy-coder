@@ -28,6 +28,13 @@ impl DaemonSessionHost {
         // and its grace (`#hard-stop` 3/5). Everything below runs after, unchanged — `kill_all`
         // then finds dead children and returns quickly.
         self.begin_shutdown_terminations().await.wait_all().await;
+        self.shut_down_the_rest().await;
+    }
+
+    /// Everything [`shut_down_children`](Self::shut_down_children) does once its shutdown
+    /// terminations have all ended (`#hard-stop` 5/5: the desktop quit runs the terminations
+    /// itself so it can report them, then finishes the shutdown through this).
+    pub async fn shut_down_the_rest(&self) {
         self.cli_manager.kill_all().await;
         let main_jails = self.sandbox_manager.stop_all().await;
         if !main_jails.is_empty() {

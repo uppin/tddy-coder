@@ -12,8 +12,8 @@
  *
  * PRD: docs/ft/desktop/1-WIP/PRD-2026-12-09-hard-stop-quit-dialog.md
  */
-import type { ReactElement } from "react";
-import type { ShutdownBridge } from "tddy-tauri-web";
+import { useEffect, useState, type ReactElement } from "react";
+import type { ShutdownBridge, ShutdownProgress } from "tddy-tauri-web";
 
 /** The `data-testid`s the dialog renders. */
 export const SHUTDOWN_DIALOG_TEST_IDS = {
@@ -31,7 +31,66 @@ export interface ShutdownDialogProps {
 }
 
 export function ShutdownDialog({ bridge }: ShutdownDialogProps): ReactElement | null {
-  // TODO(quit-dialog): implement — listen to `bridge`, render while a report names any task.
-  void bridge;
-  return null;
+  const [report, setReport] = useState<ShutdownProgress | null>(null);
+  const [expanded, setExpanded] = useState(false);
+
+  useEffect(() => {
+    if (bridge === null) {
+      return;
+    }
+    let unlisten: (() => void) | null = null;
+    void bridge.listen(setReport).then((stop) => {
+      unlisten = stop;
+    });
+    return () => {
+      unlisten?.();
+    };
+  }, [bridge]);
+
+  if (bridge === null || report === null || report.remaining.length === 0) {
+    return null;
+  }
+  const stopped = report.total - report.remaining.length;
+  return (
+    <div
+      data-testid={SHUTDOWN_DIALOG_TEST_IDS.dialog}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50"
+    >
+      <div className="w-96 rounded-lg bg-white p-6 shadow-xl">
+        <h2>Quitting Tddy Desktop</h2>
+        <div
+          data-testid={SHUTDOWN_DIALOG_TEST_IDS.progress}
+          role="progressbar"
+          aria-valuenow={stopped}
+          aria-valuemax={report.total}
+        />
+        <p data-testid={SHUTDOWN_DIALOG_TEST_IDS.summary}>
+          {stopped} of {report.total} agents stopped
+        </p>
+        <button
+          type="button"
+          data-testid={SHUTDOWN_DIALOG_TEST_IDS.listToggle}
+          onClick={() => setExpanded((was) => !was)}
+        >
+          {expanded ? "Hide" : "Show"} waiting agents ({report.remaining.length})
+        </button>
+        {expanded && (
+          <ul>
+            {report.remaining.map((row) => (
+              <li key={row.taskId} data-testid={SHUTDOWN_DIALOG_TEST_IDS.row}>
+                {row.label} · {row.step}
+              </li>
+            ))}
+          </ul>
+        )}
+        <button
+          type="button"
+          data-testid={SHUTDOWN_DIALOG_TEST_IDS.forceQuit}
+          onClick={() => void bridge.forceQuit()}
+        >
+          Force quit
+        </button>
+      </div>
+    </div>
+  );
 }

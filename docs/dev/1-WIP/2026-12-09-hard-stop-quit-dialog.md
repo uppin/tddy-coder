@@ -239,6 +239,30 @@ Pass-2 planner choices. The operator asked for n4 and n5 to be finished without 
 
 ## Validation Results
 
+**Green state, 2026-12-11.** Rebased onto `origin/feature/hard-stop/freeze-watchdog@0540e6133`
+(`--onto` the pre-rewrap n4 tip `0ce3ebc2a`); the range above the base is this PR's two commits
+only. n3's `begin_shutdown_terminations()` + `ShutdownTerminations::{remaining, wait_all}` and
+`bounded_shutdown::quit_deadline` are present — dependency gate passes. Implemented `QuitFlow::on`,
+`drive_quit` (+ `shut_down_the_rest` split of n3's `shut_down_children`), the Tauri glue
+(`ExitRequested` → flow, `tddy_force_quit`, progress events), `decodeShutdownProgress` +
+`thisAppsShutdown()`, and `ShutdownDialog` + handler/shell wiring. Scoped runs, macOS:
+
+| Target | Result |
+|---|---|
+| `tddy-desktop --lib quit_flow` | 5 pass |
+| `tddy-desktop --test quit_flow_terminations` | 3 pass |
+| `tddy-desktop` (all targets) | 61 + 8 + 27 + 3 pass, 0 fail |
+| `tddy-session-lifecycle --test shutdown_terminations` (via `./test`, fixtures built) | 5 pass — the split is behaviour-preserving |
+| `tddy-tauri-web bun test src` | 19 pass, 0 fail |
+| `tddy-tauri-web tsc --noEmit` | clean |
+| `tddy-web bun test src` | 196 pass, 0 fail |
+| `ShutdownDialog.cy.tsx` (component, unsandboxed) | 3 pass |
+| `cargo clippy -p tddy-desktop -p tddy-session-lifecycle --all-targets -- -D warnings` | clean, except trunk's pre-existing unused import in `tddy-session-activity/src/session_deletion.rs:10` (untouched; allowed for the run) |
+| `cargo fmt --check` | clean |
+
+Not run: the manual quit of a built app with a frozen stand-in agent (needs a bundled app; still
+open — record the run in Validation Results when it happens).
+
 **Red state, 2026-12-09.** These runs are scoped and on macOS.
 
 | Target | New, failing | Passing at red |
@@ -262,8 +286,8 @@ Scoped clippy (`-p tddy-desktop --all-targets -- -D warnings`) is clean, except 
 - [x] Run acceptance tests (verify they fail)
 - [x] USER REVIEW — acceptance tests (pre-approved: the operator asked for n4–n5 to be finished without stopping, 2026-12-09)
 - [x] TDD Red — write failing unit/integration tests
-- [ ] TDD Green — implement with quality code
-- [ ] Update documentation with progress
+- [x] TDD Green — implement with quality code
+- [x] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete
 - [ ] Run the touched packages' tests (`./test -p {package}` per package) — verify 100% pass
 - [ ] Validate changes (/validate-changes)

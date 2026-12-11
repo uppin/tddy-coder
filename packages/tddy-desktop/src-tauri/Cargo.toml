@@ -41,6 +41,9 @@ serde_json = "1"
 # `CliSessionManager` is defined here, and was reached as `tddy_daemon::cli_session_manager`
 # until `#carve` 4/10 removed that facade.
 tddy-session-lifecycle = { path = "../../tddy-session-lifecycle" }
+# The session label rule the quit dialog names each remaining termination with (`#hard-stop`
+# 5/5) — the same rule the drawer uses. Already in this crate's tree via the daemon.
+tddy-session-activity = { path = "../../tddy-session-activity" }
 # The pre-tokio spawn-worker fork, which happens here before Tauri builds its runtime for exactly
 # the reason it happens before the daemon builds its own. Extracted from `tddy-daemon`.
 tddy-spawn = { path = "../../tddy-spawn" }
@@ -49,8 +52,9 @@ tddy-metrics = { path = "../../tddy-metrics" }
 tddy-tauri-rpc = { path = "../../tddy-tauri-rpc" }
 tddy-core = { path = "../../tddy-core" }
 # The runtime itself is Tauri's (`tauri::async_runtime`), which is tokio. "time" bounds a quit
-# (`bounded_shutdown`).
-tokio = { version = "1", features = ["signal", "net", "io-util", "rt", "time"] }
+# (`bounded_shutdown`); "sync" wakes the quit on Force quit (`Notify`); "macros" races that
+# against each termination's status change (`select!` in `quit_flow`).
+tokio = { version = "1", features = ["signal", "net", "io-util", "rt", "time", "sync", "macros"] }
 # The IPC commands' arguments are deserialized by Tauri, so the connect command's target needs a
 # `Deserialize`. Already in this crate's tree (tauri depends on it, derive included) — declaring it
 # adds no crate and compiles nothing new; it just makes what is already linked nameable here.

@@ -5,7 +5,7 @@
 import { createContext } from "react";
 import type { AuthPort, ClientsPort, MediaPort, NavigationPort, PresencePort } from "tddy-client-web";
 import type { LiveKitPorts } from "tddy-livekit-web";
-import type { NativeFileDropBridge } from "tddy-tauri-web";
+import type { NativeFileDropBridge, ShutdownBridge } from "tddy-tauri-web";
 
 export interface AppPorts {
   /**
@@ -25,6 +25,8 @@ export interface AppPorts {
   readonly roomRpc: LiveKitPorts["roomRpc"];
   /** The application window's drag-drop surface, `null` in a browser. */
   readonly nativeFileDrop?: NativeFileDropBridge | null;
+  /** The host application's quit, `null` in a browser, where no quit is held. */
+  readonly shutdown?: ShutdownBridge | null;
 }
 
 /**

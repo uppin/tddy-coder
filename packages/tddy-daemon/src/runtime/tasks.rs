@@ -32,6 +32,13 @@ impl DaemonChildren {
         }
         // Stopped explicitly rather than left to `tasks.abort_all()`: aborting the reaper that
         // would have stopped it is exactly how a sandbox runner gets orphaned.
+        self.shut_down_after_host().await;
+    }
+
+    /// Stop the children the session host does not own: the index daemon (`#hard-stop` 5/5 —
+    /// the desktop quit finishes the host's side through `shut_down_the_rest`, then this, before
+    /// it exits).
+    pub async fn shut_down_after_host(&self) {
         if let Some(index_daemon) = &self.index_daemon {
             index_daemon.shutdown().await;
         }
