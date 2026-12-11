@@ -113,6 +113,9 @@
             # report command under zsh, which runs a pipeline's last element in the current shell.
             pkgs.zsh
             pkgs.bun
+            # The snapshot publisher's decision script (scripts/snapshot-release.ts) shells
+            # out to `gh` from inside this shell; without it the publish dies at `decide`.
+            pkgs.gh
             pkgs.nodejs_20
             pkgs.util-linux
             pkgs.cmake
