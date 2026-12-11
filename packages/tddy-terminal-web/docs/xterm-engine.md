@@ -31,13 +31,16 @@ WebGL context, so `TerminalRenderer.cy.tsx` passes a stand-in that can lose its 
 ## Write parsing
 
 xterm.js parses writes asynchronously, and `xtermEngine` forwards its `onWriteParsed`. The
-components depend on it in four places:
+components depend on it in five places:
 
 - **Buffer text:** the `getBufferText()` memo revision moves on every parse, so a read between a
   write and its parse is not cached.
 - **Ready:** `onReady` (and `data-terminal-ready`) fires only once `initialContent` has been parsed.
 - **Live pane modes:** after a mode-switching chunk, the session's live pane re-reads its DEC modes
   (`tuiOwnsNavigation`) on every parse.
+- **Live viewport follow:** the live pane's follow hook (`useLiveViewportFollow`) re-reads the
+  viewport position on every parse, so the jump-to-live pill tracks output that arrives while the
+  viewport is scrolled up.
 - **Dormant agent tab:** it reads the recorded output's text once the latest write is parsed.
 
 ## What xterm.js owns

@@ -6,11 +6,15 @@
 > exist; this doc defines the user-facing scroll-up behavior and the shared terminal
 > component ownership model.
 >
-> **Live terminal scrollback policy:** the live terminal stays at `scrollback: 0` (the default).
-> It is always pinned to the live tip — there is no native live scrollback to scroll through;
-> older history is loaded into the page terminal on the manual toggle. `scrollback: 0` is the deliberate duplicate-pane mitigation: with no live
-> scrollback, neither primary-screen nor alternate-screen (DEC 1049) repaints accumulate, so a
-> TUI can never leave duplicate panes behind in the live terminal. The page terminal exposes a
+> **Live terminal scrollback policy:** the live terminal keeps 10,000 lines of normal-screen
+> scrollback (`LIVE_SCROLLBACK`), so the wheel scrolls live output natively while it keeps streaming
+> in; a viewport scrolled up into that scrollback stays put while output arrives, and a
+> "Jump to live ↓" pill returns it to the bottom (typing does the same). The alternate screen never
+> accumulates scrollback — xterm.js never pushes alternate-screen content there — and the agent runs
+> on the alternate screen, which is what retires the old duplicate-pane mitigation
+> (`scrollback: 0`): the TUIs whose repaints caused it (Claude, tmux, vim) are all alternate-screen
+> programs. Inline normal-screen TUIs may leave duplicate frames in the scrollback; that is
+> accepted. Older history is still loaded into the page terminal on the manual toggle. The page terminal exposes a
 > native `Scrollbar { total, offset, len }` as the single source of truth for viewport position
 > (same coordinate space as `scrollToLine`). Mouse tracking (DEC 1006) gates the wheel to the TUI.
 >
@@ -39,7 +43,10 @@
 >
 > **Status history:** the earlier "terminal-native-scrolling" amendment raised the live terminal
 > to `scrollback > 0`; that was reverted (it reintroduced duplicate-pane accumulation and
-> surfaced a blank-page-after-reconnect bug). The live terminal stays at `scrollback: 0`; the
+> surfaced a blank-page-after-reconnect bug). The duplicate-pane mitigation kept the live terminal
+> at `scrollback: 0` until 2026-12-12, when the live scrollback change restored a bounded native
+> scrollback (10,000 lines) — the alternate screen, which the agent and the pane-duplicating TUIs
+> run on, never accumulates it. The
 > native `Scrollbar` and mouse-tracking gating from that amendment are retained.
 >
 > **Related docs:**
@@ -67,19 +74,22 @@ receiving the stream.
 This is a **progressive, append-only** fill — no resets, no prepend. The overlay is split
 across two terminal instances only because the emulator (xterm.js) has no "insert at top of
 scrollback" API (a single terminal cannot lazily prepend older history above already-written content). The
-**live terminal is the active screen**: it carries `scrollback: 0` (the default) and is always
-pinned to the live tip — there is no native live scrollback, so the duplicate-pane bug (periodic
-full-screen status-bar re-renders accumulating as duplicate panes) cannot occur in the live
-terminal at all. The **page terminal is the older PageList history view**: it carries a large
+**live terminal is the active screen**: it carries a bounded normal-screen scrollback
+(`LIVE_SCROLLBACK`, 10,000 lines) and is pinned to the live tip until the operator scrolls up. The
+duplicate-pane bug (periodic
+full-screen status-bar re-renders accumulating as duplicate panes) cannot come from the alternate
+screen — xterm.js never pushes alternate-screen content into scrollback, and the TUIs that caused
+it run there; inline normal-screen TUIs may leave duplicate frames in the scrollback, which is
+accepted. The **page terminal is the older PageList history view**: it carries a large
 `scrollback` and accumulates the forward-filled pre-connect capture, so the user scrolls through
 the retained history with the terminal's own viewport. The page terminal exposes a native
 `Scrollbar { total, offset, len }` (the same coordinate space as `scrollToLine`) as the single
 source of truth for its viewport position. "Back to live" swaps back to the live terminal, which has stayed current underneath.
 
-Because the live terminal has `scrollback: 0`, its viewport can never be scrolled up away from
-the live tip, so the native scroll-to-bottom policy (`scroll-to-bottom.keystroke` /
-`scroll-to-bottom.output`) is a no-op on the live terminal — there is nowhere to scroll back
-from. When the TUI has enabled **mouse tracking** (DEC 1006), xterm.js reports the wheel to the
+A viewport scrolled up into the live scrollback stays put while output arrives; typing returns it
+to the bottom (xterm's scroll-on-keystroke), as does the "Jump to live ↓" pill
+(`useLiveViewportFollow` + `JumpToLivePill`). When the TUI has enabled **mouse tracking**
+(DEC 1006), xterm.js reports the wheel to the
 TUI itself (SGR button 64/65, one report per wheel step) — matching native ghostty's
 `isMouseReporting` gate.
 
@@ -88,18 +98,22 @@ component owns the scroll-up flow end-to-end, including the double-buffer paging
 
 ## Background
 
-`TerminalView` (the shared renderer) is constructed with `scrollback: 0` today, so there is
-no native scrollback to scroll through. This is deliberate: a non-zero scrollback reintroduces a
+`TerminalView` (the shared renderer) was constructed with `scrollback: 0` when the lazy-replay
+integration was planned, so there was no native scrollback to scroll through. That was deliberate
+then: a non-zero scrollback reintroduced a
 duplicate-pane bug — periodic full-screen status-bar re-renders accumulate as duplicate panes in
 the scrollback. The lazy-replay changeset added the `GetTerminalHistory` RPC and a client
 primitive but left the viewport integration undone.
 
-The live terminal therefore stays at `scrollback: 0`: it is always pinned to the live tip, and
-the manual history toggle loads the older-history page terminal. There is no "scroll through post-connect live scrollback" step — the live terminal
-retains nothing, so neither primary-screen nor alternate-screen (DEC 1049) repaints can
-accumulate as duplicate panes. This is stricter than native ghostty (whose primary screen has
-scrollback), but it is the chosen permanent mitigation for the duplicate-pane bug under
-the emulator's no-prepend constraint.
+The live terminal stayed at `scrollback: 0` while that mitigation held: it was always pinned to
+the live tip, and
+the manual history toggle loaded the older-history page terminal. Neither primary-screen nor
+alternate-screen (DEC 1049) repaints could
+accumulate as duplicate panes — stricter than native ghostty (whose primary screen has
+scrollback). The live-scrollback change (2026-12-12) retired the mitigation: the agent and the
+pane-duplicating TUIs run on the alternate screen, which xterm.js never pushes into scrollback, so
+the live terminal now keeps 10,000 normal-screen scrollback lines and the wheel scrolls them; see
+Decisions.
 
 The emulator exposes a native `scrollback` option plus viewport APIs (`buffer.active.viewportY`
 and `baseY`, `scrollLines`, `scrollToTop`, `scrollToBottom`, `scrollToLine`,
@@ -110,8 +124,8 @@ screen TUI repaints.
 
 The progressive forward-fill design sidesteps both constraints: older bytes are appended
 **forward** to a **separate** older-history "page" terminal (which is read-only and never
-receives the live TUI re-paints that cause duplicates), while the live terminal remains at
-`scrollback: 0` and shows only the current screen. The two terminals **overlay one another**
+receives the live TUI re-paints that cause duplicates), while the live terminal keeps its own
+bounded scrollback and stays pinned to the tip. The two terminals **overlay one another**
 in the same rect and **switch places** (foreground/background) when the fill completes, so the
 user sees a single seamless terminal surface rather than a split pane.
 
@@ -129,8 +143,8 @@ user sees a single seamless terminal surface rather than a split pane.
   `offset` = the viewport's first line counted from the top (`getViewportTop()`, clamped to
   `[0, getScrollbackLength()]`), `len = rows`.
 - `TerminalSession` (the one terminal component) **owns the scroll-up history flow**: it renders
-  **two overlaid terminals** sharing one rect — a live terminal (`scrollback: 0`,
-  the active screen, always pinned to the live tip) and an older-history "page" terminal
+  **two overlaid terminals** sharing one rect — a live terminal (`LIVE_SCROLLBACK`,
+  the active screen, pinned to the live tip until scrolled up) and an older-history "page" terminal
   (`scrollback > 0`, read-only). It captures the absolute `endOffset` anchor from the
   snapshot frame that opens the stream (its `atOldest` flag gates the affordance), detects the
   user's request for earlier output, and **progressively fills the page terminal forward in the
@@ -144,11 +158,11 @@ user sees a single seamless terminal surface rather than a split pane.
   (landed at its bottom = the newest pre-tip line, seamless). A failed or empty fill stays on the
   live pane (no blank page). No resets; the live terminal keeps appending live bytes throughout
   and stays mounted underneath so swapping back is instant and current.
-- **Live terminal scrollback policy:** the live terminal carries `scrollback: 0` (the default).
-  It is always pinned to the live tip — there is no native live scrollback to scroll through.
-  This is the deliberate duplicate-pane mitigation: with no live scrollback, neither primary-screen
-  nor alternate-screen (DEC 1049) repaints accumulate, so a TUI can never leave duplicate panes
-  behind in the live terminal.
+- **Live terminal scrollback policy:** the live terminal carries a bounded normal-screen
+  scrollback (`LIVE_SCROLLBACK`, 10,000 lines) and is pinned to the live tip until the operator
+  scrolls up into it. The alternate screen never accumulates scrollback, so the TUIs whose
+  repaints caused the duplicate-pane bug cannot leave panes behind; inline normal-screen TUIs
+  may, which is accepted.
 - **No wheel-driven pane switch:** the wheel never swaps panes. A wheel-up on the live pane does
   not start the fill or swap to the page pane, and a wheel-down at the bottom of the page pane does
   not swap back — the affordances below are the only toggle.
@@ -291,8 +305,8 @@ Consumed from the unification changeset (forward-chunk shape):
   terminal at its bottom after a swap, and expose the viewport position to tests/scrollbar UI.
 - **Mouse-tracking gating:** xterm.js's own wheel handling reads the TUI's mouse-tracking mode;
   when tracking is on, the wheel is reported to the TUI (SGR button 64/65) and never triggers the
-  forward-fill. (The native scroll-to-bottom policy is a no-op on the live terminal because
-  `scrollback: 0` means the viewport can never be scrolled up away from the tip.)
+  forward-fill. (On the live terminal, typing returns the viewport to the bottom through xterm's
+  scroll-on-keystroke; output arriving while the viewport is scrolled up does not move it.)
 
 ### `TerminalSession`
 
@@ -315,9 +329,11 @@ Consumed from the unification changeset (forward-chunk shape):
   the live terminal stays current while hidden). Foreground/background is driven by a `view` state
   (`"live" | "page"`) controlling `visibility`/`z-index`/`pointer-events`; each pane exposes
   `data-foreground` for test assertions.
-- **Live terminal `scrollback: 0`** (the default). The live terminal is always pinned to the live
-  tip — there is no native live scrollback to scroll through, so neither primary-screen nor
-  alternate-screen (DEC 1049) repaints can accumulate as duplicate panes.
+- **Live terminal scrollback `LIVE_SCROLLBACK`** (10,000 normal-screen lines). The live terminal is
+  pinned to the live tip until the operator scrolls up into its scrollback; the alternate screen
+  never accumulates scrollback, so the pane-duplicating TUIs (Claude, tmux, vim) cannot leave
+  duplicate panes, and inline normal-screen TUIs may — accepted. While the viewport is scrolled up,
+  `useLiveViewportFollow` reports it and `JumpToLivePill` offers the way back to the bottom.
 - **No wheel-driven pane switch:** the live pane's capture-phase wheel listener only routes the
   wheel to a mouse-tracking TUI; it never starts the fill or swaps panes. The page pane has no
   wheel listener.
@@ -406,20 +422,20 @@ Consumed from the unification changeset (forward-chunk shape):
 
 ## Decisions & trade-offs
 
-- **Live `scrollback: 0` over native per-screen scrollback** — the live terminal carries
-  `scrollback: 0` (always pinned to the live tip). This is the deliberate duplicate-pane
-  mitigation: with no live scrollback, neither primary-screen nor alternate-screen (DEC 1049)
-  repaints can accumulate, so a TUI can never leave duplicate panes behind in the live terminal.
-  This is stricter than native ghostty (whose primary screen has scrollback), but it is the
-  chosen permanent mitigation under the emulator's no-prepend constraint. The cost is that the
-  live terminal retains no post-connect history of its own — but the older-history page terminal
-  (forward-filled from offset `0` toward the anchor) covers all pre-connect history, one toggle
-  away.
+- **Bounded native scrollback (`LIVE_SCROLLBACK`, 10,000 lines) over `scrollback: 0`** (2026-12-12,
+  reversing the earlier mitigation) — the live terminal keeps 10,000 normal-screen scrollback lines,
+  so the wheel scrolls live output natively while it streams; a scrolled-up viewport stays put and a
+  "Jump to live ↓" pill returns it to the bottom. The duplicate-pane mitigation is no longer needed:
+  xterm.js never pushes alternate-screen content into scrollback, and the TUIs whose repaints caused
+  the bug (Claude, tmux, vim) run on the alternate screen — so their panes can never accumulate.
+  Inline normal-screen TUIs may leave duplicate frames in the scrollback; that is accepted. The
+  older-history page terminal (forward-filled from offset `0` toward the anchor) still covers all
+  pre-connect history, one toggle away.
 - **Two overlaid, interchangeable terminals over a split pane or a single rebuilt terminal** —
   chosen because the emulator has no prepend API and resetting the *live* terminal would reintroduce
   the duplicate-pane bug. The two terminals share one rect and switch foreground/background, so the
   user sees a single seamless surface (no split-pane seam). The overlay is split across two
-  instances (live = active screen at `scrollback: 0`, page = older PageList history view at
+  instances (live = active screen at `LIVE_SCROLLBACK`, page = older PageList history view at
   `scrollback > 0`) — a single-terminal surface is infeasible under the emulator's no-prepend
   constraint. Cost: a brief loading indicator while the background page terminal is populated
   before the swap. Benefit: the live terminal stays duplicate-free, older bytes are appended
@@ -433,9 +449,9 @@ Consumed from the unification changeset (forward-chunk shape):
   ghostty's `PageList.Scrollbar`. This gives full viewport control (absolute row positioning) and
   a single source of truth for tests and any future scrollbar UI.
 - **Mouse-tracking gating** — when the TUI has mouse tracking on, the wheel goes to the TUI,
-  not the viewport, matching ghostty's `isMouseReporting` gate. (The native scroll-to-bottom
-  policy is a no-op on the live terminal because `scrollback: 0` means the viewport can never be
-  scrolled up away from the tip.)
+  not the viewport, matching ghostty's `isMouseReporting` gate. (On the live terminal, typing
+  returns the viewport to the bottom through xterm's scroll-on-keystroke; output arriving while the
+  viewport is scrolled up does not move it.)
 - **A history-fetcher callback over `Client` injection** — keeps `TerminalSession` decoupled
   from `TerminalSessionService` and unit-testable with a plain function double.
 - **The emulator owns wheel routing** — xterm.js reports the wheel to a mouse-tracking TUI, sends
