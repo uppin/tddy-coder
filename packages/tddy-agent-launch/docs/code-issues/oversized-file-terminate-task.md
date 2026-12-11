@@ -8,13 +8,14 @@ capture step in `TerminateAgent::run` — grace-expiry capture, cancel-abandons-
 per-tool outcome logging, `KilledAfterGrace.capture`)
 **Restructure:** required — the capture step (`CaptureStep` use, select-over-cancel,
 outcome logging) out of the grace/SIGKILL core, a `/code-restructuring` job of its own
-**Status:** Open
+**Status:** Open — regressed 2026-12-11 (592 → 595, +3 by `#hard-stop` 3/5, PR #1194: the `StopCause::Shutdown` variant, its label arm, and its label-test entry)
 
 ## Measurement history
 
 | Run | Production lines | Note |
 |---|---|---|
 | 2026-12-11 | 387 → 592 | first detection, at #1192's wrap gate; the file crossed the 500-line budget in this PR |
+| 2026-12-11 | 592 → 595 | re-measured at #1194's wrap gate; +3 is the `Shutdown` stop-cause this PR owns (variant + label + test entry), not capture growth; split still deferred for the reason below |
 
 ## What the tool found
 
