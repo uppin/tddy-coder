@@ -209,11 +209,14 @@ pub async fn start_workspace_session_on(
             let base_ref = Some(branch.selected_integration_base_ref.trim())
                 .filter(|s| !s.is_empty())
                 .map(str::to_string);
+            let os_user = os_user.to_string();
             tokio::task::spawn_blocking(move || {
-                tddy_core::setup_worktree_for_session_with_optional_chain_base(
+                let ssh_env = crate::service_util::git_remote_ssh_env_for(&os_user);
+                tddy_core::setup_worktree_for_session_with_optional_chain_base_and_ssh_env(
                     &repo_root,
                     &session_dir_clone,
                     base_ref.as_deref(),
+                    &ssh_env,
                 )
                 .map_err(|e| anyhow::anyhow!("worktree setup failed: {}", e))
             })

@@ -248,6 +248,7 @@ async fn cut_worktree(
             repo_root,
             start.session_dir,
             worktree_base_ref,
+            start.os_user,
         )
         .await?;
         announce_local_cut(&cut, progress)?;
@@ -261,6 +262,7 @@ async fn cut_worktree(
         start.session_dir,
         &wt,
         start.timeout,
+        start.os_user,
     )
     .await?;
     Ok(wt)

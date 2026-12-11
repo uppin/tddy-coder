@@ -194,22 +194,55 @@ pub fn write_initial_changeset(
     Ok(intent)
 }
 
+/// The ssh environment a daemon-run git operation for `os_user` contacts its remote with:
+/// the socket of the agent that holds their settled key, when one is found. Everything else
+/// is ambient: "looked, found none", and even a lookup that could not be made — a fetch does
+/// not necessarily reach a remote over ssh at all (a local or https remote, a key without a
+/// passphrase), so refusing the operation over a socket it may never use would break starts
+/// that worked before any agent was consulted. A locked key on an ssh remote still fails,
+/// naming the remote, the way it did before.
+pub fn git_remote_ssh_env_for(os_user: &str) -> tddy_core::GitRemoteSshEnv {
+    use tddy_host_service::ssh_agent::AgentSocketResolver as _;
+    match tddy_host_service::ssh_agent::WellKnownAgentSockets.socket_for(os_user) {
+        Ok(Some(socket)) => tddy_core::GitRemoteSshEnv::with_agent_socket(socket),
+        Ok(None) => tddy_core::GitRemoteSshEnv::ambient(),
+        Err(reason) => {
+            log::warn!(
+                "git_remote_ssh_env_for: could not look for {os_user}'s ssh-agent ({reason}); \
+                 fetching with the ambient environment"
+            );
+            tddy_core::GitRemoteSshEnv::ambient()
+        }
+    }
+}
+
 /// Cut a session's git worktree from `repo_root` into `session_dir` (blocking: a fetch plus
 /// `git worktree add`), based on `base_ref` when there is one, under the spawn deadline.
+///
+/// The fetch runs with `os_user`'s settled ssh environment ([`git_remote_ssh_env_for`]): the
+/// daemon's own environment carries no agent above all under a supervisor, so inheriting it
+/// offered ssh only the encrypted key file it cannot unlock — the clone had settled the key
+/// into the agent, and the fetch that followed it never reached that agent.
 pub async fn create_session_worktree(
     timeout: Duration,
     op_label: &'static str,
     repo_root: &Path,
     session_dir: &Path,
     base_ref: Option<String>,
+    os_user: &str,
 ) -> Result<std::path::PathBuf, Status> {
     let repo_root = repo_root.to_path_buf();
     let session_dir = session_dir.to_path_buf();
+    let os_user = os_user.to_string();
     spawn_blocking_with_timeout(timeout, op_label, move || {
-        tddy_core::setup_worktree_for_session_with_optional_chain_base(
+        // Resolved here, not on the async runtime: looking for the agent probes sockets,
+        // and a slow one must not park a runtime worker outside the spawn deadline.
+        let ssh_env = git_remote_ssh_env_for(&os_user);
+        tddy_core::setup_worktree_for_session_with_optional_chain_base_and_ssh_env(
             &repo_root,
             &session_dir,
             base_ref.as_deref(),
+            &ssh_env,
         )
         .map_err(|e| anyhow::anyhow!("worktree setup failed: {e}"))
     })
@@ -288,16 +321,19 @@ pub async fn push_new_branch_to_origin_if_requested(
     session_dir: &Path,
     worktree_path: &Path,
     timeout: Duration,
+    os_user: &str,
 ) -> Result<(), Status> {
     if !create_remote_branch || !matches!(intent, BranchWorktreeIntent::NewBranchFromBase) {
         return Ok(());
     }
     let session_dir = session_dir.to_path_buf();
     let worktree_path = worktree_path.to_path_buf();
+    let os_user = os_user.to_string();
     spawn_blocking_with_timeout(
         timeout,
         "StartSession: push new branch to remote",
         move || {
+            let ssh_env = git_remote_ssh_env_for(&os_user);
             let mut cs = tddy_core::read_changeset(&session_dir)
                 .map_err(|e| anyhow::anyhow!("read changeset for remote push: {e}"))?;
             let branch = cs
@@ -312,8 +348,13 @@ pub async fn push_new_branch_to_origin_if_requested(
                 .and_then(|r| r.split_once('/').map(|(remote, _)| remote.to_string()))
                 .or_else(|| tddy_core::worktree::detect_default_remote_name(&worktree_path))
                 .unwrap_or_else(|| "origin".to_string());
-            tddy_core::worktree::push_new_branch_to_remote(&worktree_path, &branch, &remote)
-                .map_err(|e| anyhow::anyhow!(e))?;
+            tddy_core::worktree::push_new_branch_to_remote_with_ssh_env(
+                &worktree_path,
+                &branch,
+                &remote,
+                &ssh_env,
+            )
+            .map_err(|e| anyhow::anyhow!(e))?;
             cs.remote_pushed = true;
             tddy_core::write_changeset(&session_dir, &cs)
                 .map_err(|e| anyhow::anyhow!("write changeset after remote push: {e}"))?;
