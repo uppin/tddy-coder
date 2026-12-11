@@ -214,6 +214,23 @@ labelled `stop_cause = shutdown`, and waits for all of them concurrently before
 agents are never issued one: they outlive the daemon, and the next start re-attaches
 them.
 
+### A quiet session is captured, not killed
+
+A session stuck mid-turn leaves no trace for a stop-time capture: on 2026-12-06
+the agents' event loops stopped about 14 minutes before anyone tried to stop
+them. So a freeze watchdog ticks every live local session once a minute and
+flags one whose agent is mid-turn (`Running` or `ExecutingTool`, never waiting
+on the operator or a prompt) and **all quiet** for
+`freeze_watchdog.quiet_minutes` (default 50, daemon YAML): no hook status
+report, no new PTY output, no CPU time gained by the agent's process tree. A
+flagged session is captured **once per quiet episode** through the capture above
+with trigger `quiet-too-long` (`CaptureTrigger::QuietTooLong`), in a kept task
+of kind `capture_agent`, and the operator is sent an attention notification
+naming the capture. Any activity re-arms it. The watchdog **never kills**: the
+operator decides, and Terminate escalates. The runtime aborts the watchdog before
+the shutdown reap, so a tick racing shutdown never captures an agent the
+shutdown is already terminating.
+
 ### Retention / cap policy
 
 Because every `ExecuteTool` invocation becomes a task (including instant ones), the registry must be

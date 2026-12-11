@@ -15,6 +15,7 @@ obvious seams; the daemon is wiring-only by its AGENTS.md, so the split is a mec
 |---|---|---|
 | 2026-12-09 | 513 → 511 | #1187: `bind_askpass` reduced to the synchronous `askpass_prompt_asker` (the loopback listener is gone) |
 | 2026-12-10 | 511 → 508 | #1193 (`#key-unlock` 5/7): improved by 3 — the askpass endpoint and the daemon git's key gate are built once by the new `runtime/mount_host/git_key_gate.rs` submodule (the `askpass_prompt_asker` method deleted, the gate beside it); `open_served` carries both on `Served`. Still over budget; the split stays deferred |
+| 2026-12-11 | 527 → 533 | #1197 (`#hard-stop` 4/5): +6 — the freeze-watchdog `(host, config)` tuple mounted on `RuntimeTasks`. File already over budget (other merges since #1193); the split stays deferred |
 
 ## What would close it
 
