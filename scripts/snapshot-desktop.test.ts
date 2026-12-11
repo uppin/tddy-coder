@@ -97,10 +97,11 @@ describe("desktop snapshot workflows", () => {
       expect(job?.if ?? "").toContain("needs.gate.outputs.profile == 'release'");
       expect(text(job)).toContain("tddy-web-dist");
       expect(text(job)).toMatch(/--bundles deb,appimage/);
-      // The job runs outside nix, so its apt list must name every host tool the
-      // build shells out to — protoc (prost/tonic build scripts), pkg-config
-      // (webkit/soup sys crates) and cmake (aws-lc-sys) included.
-      expect(text(job)).toContain("protobuf-compiler");
+      // The job runs outside nix, so it must install every host tool the build
+      // shells out to — a current protoc (prost/tonic build scripts; Ubuntu
+      // 22.04's 3.12 rejects proto3 optional), pkg-config (webkit/soup sys
+      // crates) and cmake (aws-lc-sys) included.
+      expect(text(job)).toContain("Install a current protoc");
       expect(text(job)).toContain("pkg-config");
       expect(text(job)).toContain("cmake");
     }
