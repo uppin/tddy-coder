@@ -1095,7 +1095,7 @@ jobs:
           ./dev bun run build
           crate_version="$(grep -m1 '^version' packages/tddy-coder/Cargo.toml | sed -E 's/.*"([^"]+)".*/\1/')"
           deb_version="$(./dev bun scripts/snapshot-release.ts deb-version \
-            --crate-version "$crate_version" --unix-seconds "$(date -u +%s)" --sha "$GITHUB_SHA")"
+            --crate-version "$crate_version" --unix-seconds "$(date -u +%s)" --sha "$GITHUB_SHA" | tail -n 1)"
           codex_acp="node_modules/@zed-industries/codex-acp-linux-${CODEX_ACP_CPU}/bin/codex-acp"
           if [ ! -f "$codex_acp" ]; then
             codex_acp="$(find node_modules -path "*/codex-acp-linux-${CODEX_ACP_CPU}/bin/codex-acp" | head -1)"
@@ -1240,7 +1240,7 @@ jobs:
           ./dev bun run build
           crate_version="$(grep -m1 '^version' packages/tddy-coder/Cargo.toml | sed -E 's/.*"([^"]+)".*/\1/')"
           deb_version="$(./dev bun scripts/snapshot-release.ts deb-version \
-            --crate-version "$crate_version" --unix-seconds "$(date -u +%s)" --sha "$GITHUB_SHA")"
+            --crate-version "$crate_version" --unix-seconds "$(date -u +%s)" --sha "$GITHUB_SHA" | tail -n 1)"
           codex_acp="node_modules/@zed-industries/codex-acp-linux-${CODEX_ACP_CPU}/bin/codex-acp"
           if [ ! -f "$codex_acp" ]; then
             codex_acp="$(find node_modules -path "*/codex-acp-linux-${CODEX_ACP_CPU}/bin/codex-acp" | head -1)"
@@ -1332,7 +1332,7 @@ jobs:
             aarch64-*) protoc_zip="protoc-29.3-linux-aarch_64.zip" ;;
           esac
           curl -sSfL -o /tmp/protoc.zip "https://github.com/protocolbuffers/protobuf/releases/download/v29.3/$protoc_zip"
-          sudo unzip -o /tmp/protoc.zip -d /usr/local bin/protoc
+          sudo unzip -o /tmp/protoc.zip -d /usr/local
           protoc --version
 
       # LiveKit's prebuilt libwebrtc from the Actions cache (webrtc-sys reads LK_CUSTOM_WEBRTC).
@@ -1453,7 +1453,7 @@ jobs:
             aarch64-*) protoc_zip="protoc-29.3-linux-aarch_64.zip" ;;
           esac
           curl -sSfL -o /tmp/protoc.zip "https://github.com/protocolbuffers/protobuf/releases/download/v29.3/$protoc_zip"
-          sudo unzip -o /tmp/protoc.zip -d /usr/local bin/protoc
+          sudo unzip -o /tmp/protoc.zip -d /usr/local
           protoc --version
 
       - uses: ./.github/actions/webrtc-prebuilt
