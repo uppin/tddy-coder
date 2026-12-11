@@ -3,6 +3,7 @@
 **Date**: 2026-12-11
 **Status**: 🚧 In Progress
 **Type**: Feature
+**PR**: [#1216](https://github.com/uppin/tddy-coder/pull/1216) — `feature/term-buffer/live-scrollback`
 **Complexity**: 4 — three packages (tddy-terminal-web, tddy-storybook, tddy-web e2e spec); scroll-state ordering against streaming output; Cypress component + Storybook e2e tests
 
 ## Initial Discovery
@@ -97,7 +98,7 @@ The first push of this PR publishes:
 
 **Wave:** 1 of 2
 **Greenable independently:** yes — every test mounts this node's own `TerminalSession` on the simulator's in-memory feed; nothing of another node is exercised.
-**Concurrent with:** n2 `tmux-mouse` (standalone)
+**Concurrent with:** n2 `tmux-mouse` (standalone; PR number added when cut)
 **Blocks:** n3 `view-cap` (its restore test needs the live scrollback to hold lines; its over-the-cap story runs on the simulator)
 
 The streak's real dependency edges (behaviour needs marked `⇒`):
@@ -111,6 +112,7 @@ The streak's real dependency edges (behaviour needs marked `⇒`):
 - [ ] Viewport stays put while output streams in
 - [ ] Alternate screen: no scrollback, wheel still reported to a mouse-tracking program (regression guard)
 - [ ] "Load earlier output" still offered and still fills the page
+- [ ] The hidden test probes serialize the whole buffer (`getBufferText`, every 200 ms) only when `showBufferTextForTest` is set — today `useTerminalMirrors` does it for every terminal in production, which a 10,000-line scrollback turns into a real cost (a probe run with it ungated took 23 minutes for one test)
 - [ ] Live terminal simulator (scroll + full-screen modes), tick-driven, with a timer driver for stories
 - [ ] Storybook ScrollMode + FullScreenMode stories
 - [ ] Storybook e2e spec for both stories
@@ -161,25 +163,30 @@ The streak's real dependency edges (behaviour needs marked `⇒`):
 
 ## Acceptance Tests
 
-`packages/tddy-terminal-web/cypress/component/TerminalLiveScrollbackAcceptance.cy.tsx`:
-1. `keeps normal-screen output that scrolled off the screen as scrollback` — 200 lines into a 24-row live pane → scrollback length ≥ 176.
-2. `drops the oldest lines beyond ten thousand` — `LIVE_SCROLLBACK + rows + 100` lines written → scrollback length equals `LIVE_SCROLLBACK`, and the oldest retained line is the 101st written.
-3. `scrolls the live terminal into its scrollback on a wheel-up over the normal screen` — viewport top decreases, no bytes sent to the feed, page pane stays background.
-4. `keeps a scrolled-up viewport where it is while output keeps arriving` — scroll up, tick 50, viewport top unchanged.
+**6e approved by the orchestrator, operator AFK — for operator review** (2026-12-12). Every test below fails on the contract commit because this node's implementation is missing (the simulator throws `TODO(live-scrollback)`; the live pane has no scrollback; the pill renders nothing). Validated before committing with a scratch simulator and the scrollback wired temporarily (both reverted): tests 1, 2, 4, 7, 8, 9 then pass, 5 and 6 fail only on the missing pill, and 3 exposed a test defect (the terminal's grid report counted as program input) fixed by making the simulator consume that report as the PTY bridge does (test 13) — so each test fails for this node's reasons and none was weakened.
+
+`packages/tddy-terminal-web/cypress/component/TerminalLiveScrollback.cy.tsx` (driver `cypress/support/drivers/liveTerminalDriver.tsx`):
+1. `keeps normal-screen output that scrolled off the screen as scrollback` — every line above the screen is kept.
+2. `keeps at most ten thousand lines of scrollback` — `LIVE_SCROLLBACK + 200` lines → scrollback length is exactly `LIVE_SCROLLBACK`; runs with `showBufferTextForTest` off, as production does.
+3. `scrolls the live terminal into its scrollback when the operator scrolls back over the normal screen` — viewport moves up, nothing reaches the program (the grid report excepted, which the PTY bridge consumes), the live pane stays in front.
+4. `keeps a scrolled-up viewport where it is while output keeps arriving`.
 5. `shows Jump to live while scrolled up and hides it at the bottom`.
 6. `returns to the bottom when Jump to live is clicked`.
 7. `returns to the bottom when the operator types`.
-8. `keeps no scrollback on the alternate screen and reports the wheel to a mouse-tracking program` — fullscreen mode, 50 ticks, scrollback 0, wheel-up → simulator `wheelReports.up === 1`.
-9. `still offers Load earlier output on the normal screen when the feed serves history`.
+8. `keeps no scrollback on the alternate screen and reports the wheel to a mouse-tracking program` — regression guard.
+9. `still offers Load earlier output on the normal screen when the feed serves history` — regression guard.
 
-`packages/tddy-terminal-web/scripts/live-terminal-sim/liveTerminalSimulator.test.ts` (bun):
+`packages/tddy-terminal-web/src/liveTerminalSimulator.test.ts` (bun — under `src/` so `bun test src` / CI picks it up):
 10. `writes one numbered line per tick in scroll mode`.
 11. `enters the alternate screen with SGR mouse tracking on the first tick in fullscreen mode`.
 12. `counts SGR wheel reports sent to it and shows the count on its next frame`.
+13. `does not pass the terminal's grid report to the program as input`.
 
-`packages/tddy-web/cypress/e2e/terminal-scroll-modes-stories.cy.ts`:
-13. `ScrollMode story keeps adding lines and the wheel shows Jump to live`.
-14. `FullScreenMode story keeps repainting and the wheel reaches the program`.
+`packages/tddy-web/cypress/e2e/terminal-scroll-modes-stories.cy.ts` (run scoped: `CYPRESS_SPEC=cypress/e2e/terminal-scroll-modes-stories.cy.ts bun run cypress:e2e:spec`):
+14. `ScrollMode story keeps adding lines and scrolling back shows Jump to live`.
+15. `FullScreenMode story keeps repainting and the wheel reaches the program`.
+
+Red run on the contract: bun 4/4 new tests fail (198 others pass); Storybook e2e 2/2 fail (no terminal rendered — the simulator throws); component spec 9/9 fail.
 
 ## Technical Debt & Production Readiness
 
@@ -191,6 +198,9 @@ _(populated during development)_
 - **Accepts duplicate frames from inline normal-screen TUIs** in the scrollback — the alternate screen (Claude, tmux, vim) never contributes, which is why the old `scrollback: 0` mitigation is no longer needed for the agent.
 - **Simulator lives in `tddy-terminal-web/scripts/`** beside `wheel-tui`, not in `tddy-storybook/test-utils` (which is the bun DOM preload): Cypress drivers in this package and Storybook stories both import it, and it ships in no bundle.
 - **Pill over auto-follow** (operator: stay put + jump pill).
+- **Scroll-back is driven by the one-finger drag in tests.** A synthetic desktop `wheel` event does not move xterm.js 6's viewport under Cypress (probed 2026-12-12: `.xterm-screen`, `.xterm-scrollable-element`, `.xterm`, `.xterm-viewport`, each with `Event` and `WheelEvent`), so the viewport tests use the drag gesture, whose normal-screen route calls the same viewport scroll. The desktop wheel's normal-screen route is xterm.js's own and needs no code here; verify it by hand in the ScrollMode story. The full-screen wheel (reported to the program) is driven by a synthetic wheel as `TerminalWheelToTuiAcceptance` already does.
+- **No `fixedViewportGrid` in the driver**: it switches the touch routes off; assertions read the row count from the live scrollbar probe instead.
+- **The simulator is exported** as `tddy-terminal-web/live-terminal-sim` (a package `exports` subpath) so Storybook can import it; it is still a dev/test tool under `scripts/`, not part of the package's `src` surface.
 
 ## Refactoring Needed
 
@@ -207,10 +217,10 @@ _(populated during development)_
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` for items this change touches (Step 2b)
 - [x] Create/update PRD documentation
 - [x] Create changeset (this document)
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
-- [ ] USER REVIEW — acceptance tests
-- [ ] TDD Red — write failing unit/integration tests
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
+- [x] USER REVIEW — acceptance tests (6e approved by the orchestrator, operator AFK — for operator review)
+- [x] TDD Red — write failing unit/integration tests
 - [ ] TDD Green — implement with quality code
 - [ ] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete

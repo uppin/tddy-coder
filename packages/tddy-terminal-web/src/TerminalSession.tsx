@@ -58,6 +58,13 @@ export const HISTORY_FILTER = "grayscale(1) brightness(0.9)";
 /** Scrollback lines retained by the older-history page terminal (large enough to hold a full session). */
 const PAGE_SCROLLBACK = 50000;
 
+/**
+ * Normal-screen scrollback lines the live terminal keeps, so the wheel scrolls it natively. The
+ * alternate screen never adds to it. Older output stays one toggle away on the history page.
+ */
+export const LIVE_SCROLLBACK = 10_000;
+// TODO(live-scrollback): construct the live TerminalView with LIVE_SCROLLBACK and render JumpToLivePill
+
 export function TerminalSession({
   feed,
   sessionToken,
