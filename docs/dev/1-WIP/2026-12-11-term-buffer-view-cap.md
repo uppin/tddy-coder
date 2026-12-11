@@ -1,0 +1,247 @@
+# Changeset: Terminals keep their state in memory; only the four most recent are rendered
+
+**Date**: 2026-12-11
+**Status**: 🚧 In Progress
+**Type**: Architecture Change
+**Complexity**: 5 — two web packages plus Storybook and an e2e spec; ordering semantics (a stream that outlives its view, LRU eviction across sessions); the xterm.js terminal detached from and re-attached to the DOM; both feed paths (host-served `GrpcSessionTerminal`, room-carried `TerminalSession`)
+
+## Initial Discovery
+
+[2026-12-11-term-buffer-view-cap-initial-discovery.md](./2026-12-11-term-buffer-view-cap-initial-discovery.md)
+
+## Prerequisites
+
+| Entry | Verdict | Note |
+|---|---|---|
+| [2026-10-25-web-host-terminal-feed-leftovers-after-snapshot.md](../todo/2026-10-25-web-host-terminal-feed-leftovers-after-snapshot.md) | ⚠ During | This node moves feed consumption out of `TerminalSession` (`useFeedStream`, `onOffsetUpdate`, `currentOffsetRef`). Do not carry the dead resume-by-offset plumbing into the store; if `onOffsetUpdate` ends up with no reader in this node's own files, remove it here and narrow the entry (it stays open for its other leftovers). |
+| [2026-10-24-reattach-does-not-replay-the-alternate-screen.md](../todo/2026-10-24-reattach-does-not-replay-the-alternate-screen.md) | — Unrelated | Restoring a view re-uses the in-memory model; no reattach replay is involved. |
+| [2026-11-07-terminal-web-does-not-typecheck.md](../todo/2026-11-07-terminal-web-does-not-typecheck.md), [2026-11-07-terminal-package-typecheck-errors.md](../todo/2026-11-07-terminal-package-typecheck-errors.md) | ⚠ During | Add no new `tsc` error in `tddy-terminal-web` or `tddy-session-web`. |
+| `packages/tddy-terminal-web/docs/code-issues/` | — | Never analyzed. |
+| Shared file with n2 `tmux-mouse` (#1218, standalone) | ⚠ During | n2 adds `src/engine/xtermTerminalOptions.ts` and makes `xtermEngine.open` construct the xterm `Terminal` from `xtermTerminalOptions(options)`; this node moves that construction out of `open` (the engine is created eagerly). Not a dependency — whichever lands second resolves the conflict, keeping both: the terminal is constructed eagerly **from `xtermTerminalOptions`**. |
+| `packages/tddy-session-web/docs/code-issues/oversized-file-session-main-pane.md` | ⚠ During | `SessionMainPane.tsx` is 512 production lines (Open, unclaimed). Prefer reporting the shown terminal from `SessionRuntime` (which already knows `focused` and `activeTerminalId`) so `SessionMainPane.tsx` is not grown; if it must change, this node's `/pr-wrap` 3.5 decomposes it (no other node of the stack touches it). No record exists for `SessionRuntime.tsx` or `GrpcSessionTerminal.tsx`. |
+
+## Affected Packages
+
+- **tddy-terminal-web**: [README.md](../../../packages/tddy-terminal-web/README.md) — terminal model store, view slots (LRU, cap 4), detachable engine, `TerminalSession` as a view
+  - [terminal-session.md](../../../packages/tddy-terminal-web/docs/terminal-session.md), [terminal-engine.md](../../../packages/tddy-terminal-web/docs/terminal-engine.md), [xterm-engine.md](../../../packages/tddy-terminal-web/docs/xterm-engine.md)
+- **tddy-session-web**: [README.md](../../../packages/tddy-session-web/README.md) — `SessionRuntime`, `GrpcSessionTerminal`, `SessionChildRuntime` hand their terminals to the store and render only granted views
+- **tddy-storybook**: over-the-cap story
+- **tddy-web**: Storybook e2e spec only
+
+## Related Feature Documentation
+
+- PRD: [docs/ft/web/1-WIP/PRD-2026-12-11-terminal-view-cap.md](../../ft/web/1-WIP/PRD-2026-12-11-terminal-view-cap.md)
+- [docs/ft/web/session-terminal-tabs.md](../../ft/web/session-terminal-tabs.md), [docs/ft/web/session-drawer.md](../../ft/web/session-drawer.md), [docs/ft/web/terminal-replay-lazy-scroll.md](../../ft/web/terminal-replay-lazy-scroll.md), [docs/ft/web/terminal-package.md](../../ft/web/terminal-package.md)
+
+## Summary
+
+A terminal's model — parsed screen, scrollback, modes, scroll position, the history page — moves into
+a store outside React, which also consumes the terminal's feed. A view attaches the model to the page.
+At most four views exist across every attached session and tab, chosen least-recently-shown; an
+evicted terminal keeps streaming into its model and is restored instantly when shown again.
+
+## Background
+
+Every attached session keeps every pane mounted (`display:none`), each pane two xterm.js terminals
+with a WebGL context each; about eight panes exhaust the browser's contexts. Operator decisions
+(2026-12-11): LRU, cap 4, evicted terminals keep streaming, a detachable xterm.js terminal holds the
+state (no new dependency).
+
+## Responsibility
+
+Owned surface (names final in the contract commit):
+
+- **Detachable engine** — `TerminalEngine` gains `attach(container: HTMLElement): void` and
+  `detach(): void`; the xterm.js `Terminal` (and its addons except WebGL) is created when the engine is
+  created and parses writes with or without a container. `attach` opens it on first use and re-parents
+  its element afterwards, then loads WebGL (DOM fallback as today); `detach` disposes WebGL and removes
+  the element from the page, keeping the terminal. `dispose` releases everything. (`src/engine/TerminalEngine.ts`, `src/engine/xtermEngine.ts`.)
+- **Terminal model store** — `src/model/terminalModelStore.ts`: `terminalModelKey(sessionId, terminalId)`,
+  `TerminalModelStore` with `acquire(key, feed, options) → TerminalModel` (one model per key; a second
+  acquire with the same feed reuses it), `release(key)` (closes the feed's stream, disposes engines).
+  A `TerminalModel` owns the feed subscription (what `useFeedStream` does today: offset accounting,
+  history anchor, pre-ready buffering no longer needed because the engine exists from the start), the
+  live and page engines, the history double-buffer state, and the remembered scroll position.
+- **View slots** — `src/model/terminalViewSlots.ts`: `TerminalViewSlots` (LRU, `capacity` default `4`,
+  `TERMINAL_VIEW_CAP = 4`), `show(key)` marks most-recent and returns the evicted key if any,
+  `forget(key)`; hook `useTerminalViewSlot(key, shown): boolean` (granted?). The shown terminal always
+  holds a slot.
+- **`TerminalSession` as a view** — takes `modelKey` (plus `shown`) and renders its panes only while it
+  holds a slot; a lost slot unmounts the view's DOM (engine `detach`), a regained one re-attaches the
+  same model and restores the scroll position.
+- **Owners** — `GrpcSessionTerminal` and `SessionRuntime` (room-carried Agent pane) acquire their
+  terminal's model with their feed and release it when they unmount (tab closed, session detached,
+  stream ended), so streaming lifetime is unchanged while rendering follows the slots. `SessionRuntime`
+  reports which terminal is shown (focused session + active tab) to the slots.
+- **Storybook** — `TerminalViewCap.stories.tsx`: five simulated terminals (n1's `LiveTerminalSimulator`) behind tabs; showing the fifth evicts the first; going back restores it with its scrollback.
+- Docs at wrap: lazy-scroll PRD *Live terminal always mounted & streaming* → *always streaming; rendered while among the four most recent*; session-terminal-tabs; terminal-session; terminal-engine / xterm-engine.
+
+## Boundaries
+
+- Does **not** change the live scrollback size, the pill or the simulator (n1 owns them; this node only consumes them).
+- Does **not** change tmux (n2), the wire, snapshots or the daemon.
+- Does **not** change when streams open or close (attach/detach of sessions, tab close, end of stream) — only when views exist.
+- Does **not** merge the two host terminal paths (`openDaemonTerminalFeed` vs `GrpcSessionTerminal`), a separate backlog item.
+- No new npm dependency (`@xterm/headless` / `@xterm/addon-serialize` were declined).
+
+## Placement
+
+**Streak:** `#term-buffer` — n3 of 3
+**Unit:** stack `live-scrollback` — position 2 of 2 (n1 · **n3**)
+**Base:** `feature/term-buffer/live-scrollback` (n1, #1216)
+**Why stacked:** its restore test asserts the live scrollback n1 adds survives eviction, and its story runs on n1's simulator.
+
+## Dependencies
+
+What each node this PR depends on delivers that this PR consumes. These surfaces are **theirs to
+create**; implementing one here collides with the PR that owns it.
+
+| Node | What it delivers | How this PR consumes it | This PR does NOT |
+|---|---|---|---|
+| `n1` live-scrollback (#1216) | `LIVE_SCROLLBACK` live pane scrollback, `JumpToLivePill` / `useLiveViewportFollow`, `LiveTerminalSimulator` (`scripts/live-terminal-sim/`, imported as `tddy-terminal-web/live-terminal-sim` from Storybook), the live-terminal Cypress driver `cypress/support/drivers/liveTerminalDriver.tsx`, and the gated buffer-text probe (`showBufferTextForTest`) | the model's live engine is built with n1's scrollback; the view keeps rendering n1's pill; tests and the story drive n1's simulator | change the scrollback size, the pill's behaviour, or the simulator's API |
+
+## Draft PR contract
+
+The first push publishes `TerminalEngine.attach/detach` (xterm engine bodies `TODO(view-cap)`),
+`terminalModelStore.ts` and `terminalViewSlots.ts` with their full signatures, the `modelKey`/`shown`
+props on `TerminalSession`, the owners' acquire/release wiring points, the stories file, and every test
+below failing for this node's missing implementation.
+
+## Green wave
+
+**Wave:** 2 of 2
+**Greenable independently:** no — `restores a terminal's scrollback and scroll position after eviction` needs n1's live scrollback to hold lines (a behaviour need), and the story runs on n1's simulator. Everything else injects in-memory feeds.
+**Concurrent with:** — (n2 is wave 1)
+**Blocks:** nothing
+
+    n1 ⇒ n3      (n2: standalone)
+
+## Scope
+
+- [ ] Detachable engine (attach / detach / dispose), WebGL only while attached
+- [ ] Terminal model store owning feed + engines + history page state
+- [ ] View slots: LRU, cap 4, shown terminal always holds one
+- [ ] `TerminalSession` renders only with a slot; restore keeps screen, scrollback, scroll position
+- [ ] Owners acquire/release with unchanged stream lifetime (host-served panes, room Agent pane, child conversation runtimes)
+- [ ] No new stream or snapshot on restore
+- [ ] Over-the-cap Storybook story + e2e spec
+- [ ] Docs
+
+## Technical Changes
+
+### State A
+
+- `SessionMainPane.tsx:148-189`: one `SessionRuntime` per attached session, all mounted, background ones `display:none`.
+- `SessionRuntime.tsx:300-372`: Agent pane, one `GrpcSessionTerminal` per tab, one `SessionChildRuntime` per child — all mounted, all streaming.
+- `GrpcSessionTerminal.tsx`: opens the bidi `StreamSessionTerminalIO` in an effect, builds a `TerminalFeed` (`useMemo` on the stream), renders `TerminalSession`; owns input accounting, refusals, resize replay.
+- `TerminalSession.tsx`: two `TerminalView`s (live + page); `useFeedStream` subscribes to `feed.stream.onMessage` and **closes the stream on unmount**; `useHistoryDoubleBuffer` holds fill state in React state.
+- `xtermEngine.ts:82-111`: the xterm `Terminal` is created inside `open(container)`; `dispose` disposes it and removes its element.
+- `SessionRuntimeRegistryBackgroundTerminals.cy.tsx` pins that background sessions keep streaming.
+
+### State B
+
+- Engine created eagerly; `attach`/`detach` move it on and off the page; WebGL contexts ≤ 2 × 4.
+- `TerminalModelStore` (module singleton provided through context so tests inject their own) holds models by `sessionId/terminalId`; owners acquire on mount with their feed and release on unmount.
+- `TerminalViewSlots` LRU with capacity 4; `SessionRuntime` calls `show(key)` when a terminal becomes the visible one; `TerminalSession` mounts its view only while granted.
+- Restore: re-attach the same engines, re-fit, scroll to the remembered viewport line (or bottom if it was at the bottom).
+
+### Delta
+
+| Package | Change |
+|---|---|
+| tddy-terminal-web | engine attach/detach; `src/model/terminalModelStore.ts`, `src/model/terminalViewSlots.ts`; `TerminalSession` + `useFeedStream` / `useHistoryDoubleBuffer` re-homed onto the model; driver `cypress/support/drivers/terminalViewCapDriver.tsx` |
+| tddy-session-web | `SessionRuntime.tsx`, `GrpcSessionTerminal.tsx`, `SessionChildRuntime.tsx`, `SessionMainPane.tsx` (shown-terminal reporting) |
+| tddy-storybook | `src/tddy-terminal-web/TerminalViewCap.stories.tsx` |
+| tddy-web | `cypress/e2e/terminal-view-cap-stories.cy.ts` |
+
+## Implementation Milestones
+
+- [ ] Engine attach/detach + engine contract tests
+- [ ] Slots (LRU) unit tests
+- [ ] Store + model own the feed; `TerminalSession` as view; terminal-web acceptance tests
+- [ ] Session-web owners; session-web acceptance tests
+- [ ] Story + e2e
+- [ ] Docs
+
+## Testing Plan
+
+- **Unit (bun)** — `TerminalViewSlots` LRU order, capacity, the shown key never evicted, `forget`.
+- **Cypress component, terminal-web** — real xterm.js through the store, fed by in-memory feeds / n1's simulator driven by `tick()`; counts WebGL renderers via `data-terminal-renderer` and attached elements.
+- **Cypress component, session-web** — `SessionMainPane`/`SessionRuntime` with the in-memory RPC backend (`mountWithRpc` + `anInMemoryRpcBackend`), several sessions and tabs, asserting views, stream opens and snapshot requests recorded by the backend.
+- **Storybook e2e** — one spec, scoped run.
+- No sleeps: state-based waits only.
+
+## Acceptance Tests
+
+`packages/tddy-terminal-web/src/model/terminalViewSlots.test.ts` (bun):
+1. `grants a view to the first four terminals shown`.
+2. `evicts the least recently shown terminal when a fifth is shown`.
+3. `makes a terminal most recent again when it is shown again`.
+4. `never evicts the terminal being shown`.
+
+`packages/tddy-terminal-web/cypress/component/TerminalEngineContract.cy.tsx` (extended):
+5. `keeps parsing output while detached and shows it when attached again`.
+6. `holds a WebGL renderer only while attached`.
+
+`packages/tddy-terminal-web/cypress/component/TerminalViewCap.cy.tsx`:
+7. `renders only the four most recently shown terminals`.
+8. `keeps streaming into a terminal whose view was evicted`.
+9. `restores a terminal's scrollback and scroll position after eviction` (needs n1).
+10. `restores a view without reopening its stream`.
+11. `closes the stream and drops the model when the owner releases it`.
+
+`packages/tddy-session-web/cypress/component/SessionTerminalViewCap.cy.tsx`:
+12. `keeps at most four terminal views across attached sessions and tabs`.
+13. `switching back to an evicted session's tab shows its current screen without a new stream or snapshot`.
+14. `closing a tab closes its stream even while its view is evicted`.
+15. `background sessions keep streaming` (the `SessionRuntimeRegistryBackgroundTerminals` contract still holds).
+
+`packages/tddy-web/cypress/e2e/terminal-view-cap-stories.cy.ts`:
+16. `ViewCap story restores an evicted terminal with its scrollback`.
+
+## Technical Debt & Production Readiness
+
+_(populated during development)_
+
+## Decisions & Trade-offs
+
+- **LRU, cap 4, keep streaming** (operator, 2026-12-11).
+- **Detachable xterm.js terminal over `@xterm/headless` + serialize** (operator): no dependency, instant restore, no re-serialize; costs an xterm `Terminal` per attached terminal in memory (bounded by n1's 10,000 lines + the page's 50,000).
+- **Owners keep stream lifetime** — the store follows the components that already decide when a stream opens and closes; only rendering follows the slots. Keeps this node from changing attach/detach semantics.
+- **Complexity 5** is a boundary warning: a capability split (store + restore-on-remount, then the cap) was offered and declined at the streak-map approval because the first half alone changes nothing visible in the app.
+
+## Refactoring Needed
+
+### From /validate-changes
+### From /validate-tests
+### From /validate-prod-ready
+### From /analyze-clean-code
+
+## Validation Results
+
+## TODO
+
+- [x] Record initial discovery (`2026-12-11-term-buffer-view-cap-initial-discovery.md`)
+- [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` for items this change touches (Step 2b)
+- [x] Create/update PRD documentation
+- [x] Create changeset (this document)
+- [ ] Create failing acceptance tests
+- [ ] Run acceptance tests (verify they fail)
+- [ ] USER REVIEW — acceptance tests
+- [ ] TDD Red — write failing unit/integration tests
+- [ ] TDD Green — implement with quality code
+- [ ] Update documentation with progress
+- [ ] Repeat Red→Green→Update cycle until feature complete
+- [ ] Run the touched packages' tests (scoped: the specs above) — verify 100% pass
+- [ ] Validate changes (/validate-changes)
+- [ ] Refactor issues from change validation
+- [ ] USER REVIEW — development complete
+- [ ] Validate tests (/validate-tests)
+- [ ] Refactor test issues
+- [ ] Validate production readiness (/validate-prod-ready)
+- [ ] Refactor production readiness issues
+- [ ] Analyze code quality (/analyze-clean-code)
+- [ ] Refactor code quality issues
+- [ ] Final validation (/validate-changes)
+- [ ] Linting and formatting
+- [ ] USER REVIEW — scope developed, every gap approved: ready to wrap
