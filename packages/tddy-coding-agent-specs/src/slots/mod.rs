@@ -65,6 +65,9 @@ pub struct SlotInputs<'a> {
     /// resolves to: the jail's persistent home, or the host's `$HOME` (`#agent-tools 7/12`). `None`
     /// refuses a placed path that names `{home}` ([`SlotError::UnboundHome`]).
     pub home: Option<PathBuf>,
+    /// Optional daemon session id for per-session overlay slots (`{session_id}` expansion) even when
+    /// `hooks` is `None`.
+    pub session_id: Option<String>,
 }
 
 /// What a launch adds: argv entries (spliced before the prompt) and files to write, each with its
@@ -277,6 +280,7 @@ mod tests {
                     files: vec![PathBuf::from("CLAUDE.md"), PathBuf::from("AGENTS.md")],
                     append_system_prompt: Some(flag("--append-system-prompt-file")),
                     rules_file: None,
+                    overlay_file: None,
                 },
                 hooks: HooksSlot {
                     adapter: "claude-settings-local".to_string(),
@@ -324,6 +328,7 @@ mod tests {
             append_system_prompt_file: None,
             hooks: None,
             home: None,
+            session_id: None,
         }
     }
 
@@ -692,5 +697,40 @@ mod tests {
 
         // Then
         assert_eq!(refused, Err(SlotError::HooksUnsupported));
+    }
+
+    #[test]
+    fn overlay_instructions_writes_agents_md_and_deduplicates_add_dir() {
+        // Given
+        let dir = tempfile::tempdir().unwrap();
+        let workdir = dir.path().join("worktree");
+        let prompt_path = dir.path().join("role-prompt.md");
+        std::fs::write(&prompt_path, "Follow managed workflow.\n").unwrap();
+        let spec = crate::embedded_spec("antigravity").expect("antigravity is built in");
+        let inputs = SlotInputs {
+            append_system_prompt_file: Some(prompt_path),
+            session_id: Some("sess-u1".to_string()),
+            ..no_inputs(&workdir, dir.path())
+        };
+
+        // When
+        let rendered = render(&spec, &inputs).expect("antigravity overlay renders");
+
+        // Then
+        let overlay_dir = workdir.join(".tddy/agy/sess-u1");
+        assert_eq!(
+            rendered.argv_extra,
+            vec![
+                "--add-dir".to_string(),
+                overlay_dir.to_string_lossy().into_owned(),
+            ]
+        );
+        assert_eq!(
+            rendered.files,
+            vec![(
+                overlay_dir.join("AGENTS.md"),
+                b"Follow managed workflow.\n".to_vec(),
+            )]
+        );
     }
 }

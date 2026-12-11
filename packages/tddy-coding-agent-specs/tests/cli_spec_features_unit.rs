@@ -100,7 +100,14 @@ fn claude_and_cursor_declare_managed_workflow_and_no_other_builtin_does() {
     .collect();
 
     // Then
-    assert_eq!(declaring, vec!["claude".to_string(), "cursor".to_string()]);
+    assert_eq!(
+        declaring,
+        vec![
+            "antigravity".to_string(),
+            "claude".to_string(),
+            "cursor".to_string(),
+        ]
+    );
 }
 
 #[test]
