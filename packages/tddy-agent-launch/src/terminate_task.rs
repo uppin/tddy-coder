@@ -379,9 +379,8 @@ pub async fn termination_outcome(handle: &TaskHandle) -> Result<TerminationOutco
     let value: serde_json::Value = serde_json::from_str(&json)
         .map_err(|e| format!("the termination task's outcome is not JSON: {e}"))?;
     match value.get("outcome").and_then(|outcome| outcome.as_str()) {
-        Some(name) => TerminationOutcome::from_name(name).ok_or_else(|| {
-            format!("the termination task reported an unknown outcome: {name}")
-        }),
+        Some(name) => TerminationOutcome::from_name(name)
+            .ok_or_else(|| format!("the termination task reported an unknown outcome: {name}")),
         None => Err("the termination task reported no outcome".to_string()),
     }
 }
