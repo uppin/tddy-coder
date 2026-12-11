@@ -98,9 +98,15 @@ once its end is confirmed. It is written by the daemon from the terminal manager
 each main registration announces a start, each confirmed end announces an end naming how it ended
 (`AgentEndCause`: the agent's own exit, a person's stop or delete, or the daemon's own shutdown).
 
-**A daemon shutdown is not an end.** The agents `kill_all` cancels during shutdown announce their
-ends as the shutdown's, and the record leaves them `running`: the agent did not end its run, and the
-next daemon may reactivate the session. An end confirmed while the run was still recorded `running`
+**A daemon shutdown ends every agent that dies with it.** Each non-tmux main, process tab
+and sandbox runner is stopped through a termination task labelled `stop_cause = shutdown`
+([shutdown termination tasks](background-tasks.md#session-stops-run-as-tasks)), and the shutdown
+waits for all of them before `kill_all` and the jail stops. Their ends are announced as the
+agent's own exit and recorded `ended`, like any per-session stop. What `kill_all` still cancels
+after that phase — bash tabs and anything the phase could not resolve — announces its ends as
+the shutdown's, and the record leaves those `running`: the agent did not end its run, and the
+next daemon may reactivate the session. tmux-run agents keep running past the daemon by design;
+the record leaves them `running` and the next start re-attaches them. An end confirmed while the run was still recorded `running`
 also stamps `.session.yaml` `updated_at` with the end time, so the drawer's "most recently stopped"
 order holds.
 

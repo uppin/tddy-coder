@@ -254,6 +254,8 @@ pub use tddy_session_files::svc_materialize_staged_attachment;
 
 mod svc_shut_down_children;
 
+pub mod svc_shutdown_terminations;
+
 mod svc_reattach_live_tmux_tabs;
 pub use svc_reattach_live_tmux_tabs::{LeftTab, ReattachReport, ReattachedTab};
 

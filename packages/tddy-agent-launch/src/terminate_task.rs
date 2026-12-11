@@ -48,10 +48,12 @@ pub enum StopCause {
     Delete,
     /// A project's delete or update ending its sessions.
     ProjectDelete,
+    /// The daemon shutting down (`#hard-stop` 3/5).
+    Shutdown,
 }
 
 impl StopCause {
-    /// The label value: `terminate`, `close`, `delete`, `project_delete`.
+    /// The label value: `terminate`, `close`, `delete`, `project_delete`, `shutdown`.
     #[must_use]
     pub fn label(self) -> &'static str {
         match self {
@@ -59,6 +61,7 @@ impl StopCause {
             Self::Close => "close",
             Self::Delete => "delete",
             Self::ProjectDelete => "project_delete",
+            Self::Shutdown => "shutdown",
         }
     }
 }
@@ -676,8 +679,9 @@ mod tests {
                 StopCause::Close.label(),
                 StopCause::Delete.label(),
                 StopCause::ProjectDelete.label(),
+                StopCause::Shutdown.label(),
             ],
-            ["terminate", "close", "delete", "project_delete"]
+            ["terminate", "close", "delete", "project_delete", "shutdown"]
         );
     }
 }

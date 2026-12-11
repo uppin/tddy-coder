@@ -40,6 +40,9 @@ pub(crate) const MAIN_WINDOW_LABEL: &str = "main";
 struct DaemonShutdown {
     children: DaemonChildren,
     tasks: RuntimeTaskHandles,
+    /// The hosted daemon's stop config: the quit deadline is its grace plus its capture budget
+    /// plus slack (`#hard-stop` 3/5).
+    session_stop: tddy_daemon_kernel::config::SessionStopConfig,
 }
 
 /// Start the application: assemble the daemon, host it for the webview, and open the dashboard.

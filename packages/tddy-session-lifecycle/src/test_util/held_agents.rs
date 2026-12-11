@@ -24,7 +24,9 @@ impl TestDaemon {
         let ready = dir.path().join("ready");
         let script = dir.path().join("agent.sh");
         let child_pid = dir.path().join("child-pid");
-        let prelude = temperament.prelude(&record, &child_pid);
+        let release = dir.path().join("release");
+        let finished = dir.path().join("finished");
+        let prelude = temperament.prelude(&record, &child_pid, &release, &finished);
         // `DiskFs`: a fixture helper, not production code — but the port guard reads this file
         // textually, and the stub script must be a real executable file either way.
         tddy_fs::DiskFs.write(
@@ -70,6 +72,8 @@ impl TestDaemon {
             pid,
             record,
             child_pid,
+            release,
+            finished,
             _dir: dir,
         }
     }
@@ -95,6 +99,8 @@ pub struct HeldMain {
     pub pid: u32,
     record: PathBuf,
     child_pid: PathBuf,
+    release: PathBuf,
+    finished: PathBuf,
     _dir: tempfile::TempDir,
 }
 
@@ -161,11 +167,22 @@ pub enum StandInTemperament {
     /// Ignores SIGTERM, and runs a child in its own process group that ignores it too — so only a
     /// SIGKILL of the group ends the child.
     IgnoresSigtermWithAChildInItsGroup,
+    /// Records `TERM`, then holds in its SIGTERM handler until the test releases it
+    /// ([`HeldMain::release_its_sigterm_handler`]), then records that it finished and exits 0
+    /// (`#hard-stop` 3/5): an agent saving its work as it is stopped, which an instant SIGKILL
+    /// would cut off.
+    FinishesItsSigtermHandlerWhenReleased,
 }
 
 impl StandInTemperament {
     /// The stub's lines before it reports ready.
-    fn prelude(self, record: &std::path::Path, child_pid: &std::path::Path) -> String {
+    fn prelude(
+        self,
+        record: &std::path::Path,
+        child_pid: &std::path::Path,
+        release: &std::path::Path,
+        finished: &std::path::Path,
+    ) -> String {
         match self {
             Self::HonoursSigterm => format!(
                 "trap 'echo TERM > \"{r}\"; exit 0' TERM\n",
@@ -177,11 +194,32 @@ impl StandInTemperament {
                 "trap '' TERM\n(while :; do sleep 0.05; done) &\necho $! > \"{c}\"\n",
                 c = child_pid.display()
             ),
+            Self::FinishesItsSigtermHandlerWhenReleased => format!(
+                "trap 'echo TERM > \"{r}\"; while [ ! -e \"{rel}\" ]; do sleep 0.05; done; echo FINISHED > \"{fin}\"; exit 0' TERM\n",
+                r = record.display(),
+                rel = release.display(),
+                fin = finished.display()
+            ),
         }
     }
 }
 
 impl HeldMain {
+    /// Let a [`StandInTemperament::FinishesItsSigtermHandlerWhenReleased`] stub's SIGTERM handler
+    /// finish.
+    pub fn release_its_sigterm_handler(&self) {
+        tddy_fs::DiskFs
+            .write(&self.release, b"")
+            .expect("release the stub's SIGTERM handler");
+    }
+
+    /// Whether the stub's SIGTERM handler ran to its end.
+    pub fn finished_its_sigterm_handler(&self) -> bool {
+        tddy_fs::DiskFs
+            .read_to_string(&self.finished)
+            .is_ok_and(|text| text.trim() == "FINISHED")
+    }
+
     /// Whether the agent's process still exists.
     pub fn is_running(&self) -> bool {
         process_exists(self.pid)

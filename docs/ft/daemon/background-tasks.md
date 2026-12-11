@@ -182,7 +182,7 @@ Every per-session stop — the web Terminate, `SignalSession` SIGTERM/SIGKILL, t
 project-home `TerminateSession` tool, Close, Delete, project delete, a local tmux run's
 end — runs as a task of kind `terminate_session`
 (`packages/tddy-agent-launch/src/terminate_task.rs`), carrying the stopping session and
-a `stop_cause` label (`terminate`, `close`, `delete`, `project_delete`). The task:
+a `stop_cause` label (`terminate`, `close`, `delete`, `project_delete`, `shutdown`). The task:
 
 1. SIGTERMs the session's stop target — the process the daemon holds for the agent,
    resolved from the process tab, the local tmux run's pane, the sandbox runner, or the
@@ -205,6 +205,14 @@ capture abandons it and kills at once. The task is kept 24 hours with a line
 log of each step, so every stop leaves its record in Tasks. SIGINT stays a single
 signal. A stop forwarded to another daemon is given a deadline of the grace plus the
 capture budget plus slack, not the default forward timeout.
+
+A daemon shutdown issues one `terminate_session` task per agent that dies with it —
+every held main that is not tmux-run, every process tab, every sandbox runner — each
+labelled `stop_cause = shutdown`, and waits for all of them concurrently before
+`kill_all` and the jail stops. While any is still running it logs
+`shutdown: N termination task(s) still running: <session ids>` every 5 s. tmux-run
+agents are never issued one: they outlive the daemon, and the next start re-attaches
+them.
 
 ### Retention / cap policy
 

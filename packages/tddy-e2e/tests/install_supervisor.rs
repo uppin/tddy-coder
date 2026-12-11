@@ -1368,3 +1368,38 @@ fn a_reinstall_adds_default_agents_only_where_none_are_configured() {
     tree.install();
     assert_eq!(tree.installed_config("daemon.yaml"), before);
 }
+
+/// The number after `key` on its line in `text` (`shutdown_grace_secs: 20`, `TimeoutStopSec=30`).
+fn a_number_after(text: &str, key: &str, what: &str) -> u64 {
+    text.lines()
+        .find_map(|line| line.trim().strip_prefix(key))
+        .and_then(|rest| rest.trim_start_matches([':', '=', ' ']).trim().parse().ok())
+        .unwrap_or_else(|| panic!("{what} sets no {key}:\n{text}"))
+}
+
+#[test]
+fn the_supervisor_gives_the_daemon_long_enough_to_end_its_agents_through_their_grace() {
+    // Given an installed supervisor, its unit and its config
+    let tree = an_install_tree();
+    tree.install();
+    let unit = tree.unit("tddy-supervisor.service");
+    let config = tree.installed_config("supervisor.yaml");
+
+    // Then the daemon's shutdown grace covers a session stop's worst case — the SIGTERM grace, a
+    // capture of an agent still running, the answer's slack (`#hard-stop` 3/5) — and the unit
+    // lets the supervisor finish that shutdown before systemd kills the cgroup
+    let stop = tddy_daemon_kernel::config::SessionStopConfig::default();
+    let worst_case = stop.grace_secs
+        + stop.capture_budget_secs
+        + tddy_daemon_kernel::config::STOP_ANSWER_SLACK.as_secs();
+    let daemon_grace = a_number_after(&config, "shutdown_grace_secs", "the supervisor config");
+    let unit_timeout = a_number_after(&unit, "TimeoutStopSec", "the supervisor unit");
+    assert!(
+        daemon_grace >= worst_case,
+        "the daemon is given {daemon_grace}s to shut down, a stop can take {worst_case}s"
+    );
+    assert!(
+        unit_timeout > daemon_grace,
+        "the unit stops at {unit_timeout}s, before the daemon's {daemon_grace}s grace"
+    );
+}

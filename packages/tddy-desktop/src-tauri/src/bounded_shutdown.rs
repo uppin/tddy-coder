@@ -13,8 +13,16 @@ pub(crate) enum ShutdownOutcome {
     GaveUpAfter(Duration),
 }
 
-/// How long a quit waits for the daemon's children: `kill_all`'s 5 s SIGKILL grace plus slack.
-pub(crate) const QUIT_DEADLINE: Duration = Duration::from_secs(10);
+/// What a quit allows past its agents' worst case: `kill_all`, the jails and the reaping.
+pub(crate) const QUIT_SLACK: Duration = Duration::from_secs(10);
+
+/// How long a quit waits for the daemon's children once every agent is stopped through a
+/// termination task (`#hard-stop` 3/5): the worst case of one — the grace, then a capture of an
+/// agent still running — plus [`QUIT_SLACK`]. The terminations run concurrently, so N frozen agents
+/// cost one grace, not N.
+pub(crate) fn quit_deadline(stop: &tddy_daemon_kernel::config::SessionStopConfig) -> Duration {
+    stop.grace() + stop.capture_budget() + QUIT_SLACK
+}
 
 /// Drive `shut_down` for at most `deadline`.
 pub(crate) async fn shut_down_within(
@@ -29,8 +37,23 @@ pub(crate) async fn shut_down_within(
 
 #[cfg(test)]
 mod tests {
-    use super::{shut_down_within, ShutdownOutcome};
+    use super::{quit_deadline, shut_down_within, ShutdownOutcome, QUIT_SLACK};
     use std::time::{Duration, Instant};
+
+    #[test]
+    fn the_quit_deadline_is_the_grace_plus_the_capture_budget_plus_slack() {
+        // Given a 30 s grace and a 10 s capture budget
+        let stop = tddy_daemon_kernel::config::SessionStopConfig {
+            grace_secs: 30,
+            capture_budget_secs: 10,
+        };
+
+        // Then a quit waits for both, and the slack
+        assert_eq!(
+            quit_deadline(&stop),
+            Duration::from_secs(30) + Duration::from_secs(10) + QUIT_SLACK
+        );
+    }
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn a_shutdown_that_never_finishes_is_given_up_at_its_deadline() {
