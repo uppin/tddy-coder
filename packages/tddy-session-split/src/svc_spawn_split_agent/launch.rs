@@ -161,6 +161,7 @@ impl SplitSessions {
                 append_system_prompt_file: None,
                 hooks: Some(hook_params),
                 home: None,
+                session_id: None,
             },
         ) {
             Ok(rendered) => {

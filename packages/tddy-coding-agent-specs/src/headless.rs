@@ -198,6 +198,7 @@ impl SpecHeadlessRenderer {
                 append_system_prompt_file: turn.append_system_prompt_file.clone(),
                 hooks: None,
                 home: None,
+                session_id: None,
             },
         )
         .map_err(|e| AdapterError::InvocationFailed(e.to_string()))

@@ -361,6 +361,7 @@ fn carry_on_the_tool_server(
         registration.server.env.extend(tool_server_env);
         return;
     }
+    // TODO(n3): implement (`McpSlot::OverlayDir`)
     let names_a_file = matches!(
         spec.agent.mcp,
         tddy_coding_agent_specs::McpSlot::File { .. }

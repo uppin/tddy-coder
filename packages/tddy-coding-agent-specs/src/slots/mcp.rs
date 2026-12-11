@@ -68,6 +68,10 @@ pub fn render_mcp(
             )),
             Vec::new(),
         )),
+        McpSlot::OverlayDir { .. } => {
+            // TODO(n3): implement
+            Ok((None, Vec::new()))
+        }
     }
 }
 
@@ -76,6 +80,10 @@ fn registration(format: &McpFormat, server: &McpServerCommand, path: PathBuf) ->
     match format {
         McpFormat::ClaudeMcpJson => (path, mcp_servers_json(server).to_string().into_bytes()),
         McpFormat::CursorMcpJson => render_cursor_mcp_json(server, &path),
+        McpFormat::AntigravityMcpJson => {
+            // TODO(n3): implement
+            (path, Vec::new())
+        }
     }
 }
 
@@ -167,5 +175,48 @@ mod tests {
                 "/sessions/0190-a/claude-mcp-config.json".to_string(),
             ]
         );
+    }
+
+    #[test]
+    fn antigravity_mcp_json_sets_no_timeout_and_background_always_on_wait_tools() {
+        // Given
+        let slot = McpSlot::OverlayDir {
+            dir_template: ".tddy/agy/sess-u1".to_string(),
+            mcp_relpath: PathBuf::from(".agents/mcp_config.json"),
+            add_dir_flag: "--add-dir".to_string(),
+            format: McpFormat::AntigravityMcpJson,
+        };
+        let env = BTreeMap::from([("TDDY_SOCKET".to_string(), "/tmp/s.sock".to_string())]);
+
+        // When
+        let (file, argv) = render_mcp(
+            &slot,
+            &the_tddy_tools_server(env),
+            Path::new("/sessions/sess-u1"),
+            Path::new("/work"),
+            None,
+        )
+        .expect("OverlayDir renders");
+
+        // Then
+        assert_eq!(argv, vec!["--add-dir", "/work/.tddy/agy/sess-u1"]);
+        let (path, bytes) = file.expect("OverlayDir writes mcp_config.json");
+        assert_eq!(
+            path,
+            PathBuf::from("/work/.tddy/agy/sess-u1/.agents/mcp_config.json")
+        );
+        let parsed: serde_json::Value = serde_json::from_slice(&bytes).expect("valid JSON");
+        let server = &parsed["mcpServers"]["tddy-tools"];
+        assert_eq!(server["timeoutSeconds"], serde_json::json!(-1));
+        for tool in [
+            "WaitSessionWatchEvents",
+            "WaitProjectNotifications",
+            "WaitForTask",
+        ] {
+            assert_eq!(
+                server["tools"][tool]["background"],
+                serde_json::json!("always")
+            );
+        }
     }
 }

@@ -98,6 +98,10 @@ pub fn render_workdir_mcp(
         McpFormat::ClaudeMcpJson | McpFormat::CursorMcpJson => {
             mcp_servers_json(server).to_string().into_bytes()
         }
+        McpFormat::AntigravityMcpJson => {
+            // TODO(n3): implement
+            Vec::new()
+        }
     };
     (workdir.join(path), bytes)
 }
@@ -122,7 +126,10 @@ pub fn mcp_written_paths(
         McpSlot::Argv { .. } => vec![scratch_dir.join(ARGV_MCP_FILE)],
         McpSlot::Workdir { path, .. } => vec![workdir.join(path)],
         // The acp-session servers travel in `session/new`, not a file.
-        McpSlot::Inline { .. } | McpSlot::Unsupported | McpSlot::AcpSession => Vec::new(),
+        McpSlot::Inline { .. }
+        | McpSlot::Unsupported
+        | McpSlot::AcpSession
+        | McpSlot::OverlayDir { .. } => Vec::new(),
     })
 }
 

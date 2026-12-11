@@ -29,6 +29,7 @@ Wire per-session `tddy-tools --mcp` (`mcp_config.json` with `timeoutSeconds: -1`
 ## Placement
 
 **Streak:** `#agy-orchestrator` — `n3` of 4
+**PR:** #1215 (https://github.com/uppin/tddy-coder/pull/1215)
 **Unit:** stack `hooks-and-activity` — position 2 of 3 (`n1` · **`n3`** · `n4`)
 **Base:** `feature/agy-orchestrator/hooks-and-activity` (`n1`)
 **Why stacked:** builds directly on `n1`'s `.tddy/agy/<session_id>/` `--add-dir` overlay and `antigravity-hooks-json` adapter so hooks, MCP, and `AGENTS.md` coexist in one deduplicated `--add-dir` overlay; `n4` requires `managed_workflow` because `on_home_worktree` sets `managed_codebase: true`.
@@ -147,10 +148,10 @@ Extend `tddy-coding-agent-specs` and `tddy-agent-launch` so `antigravity-cli` re
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` for items this change touches (Step 2b)
 - [x] Create/update PRD documentation (`PRD-2026-12-11-agy-orchestrator-managed-workflow.md`)
 - [x] Create changeset (this document)
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
-- [ ] USER REVIEW — acceptance tests
-- [ ] TDD Red — write failing unit/integration tests
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
+- [x] USER REVIEW — acceptance tests
+- [x] TDD Red — write failing unit/integration tests
 - [ ] TDD Green — implement with quality code
 - [ ] Update documentation with progress
 - [ ] Run the touched packages' tests (`./test -p ...`) — verify 100% pass
