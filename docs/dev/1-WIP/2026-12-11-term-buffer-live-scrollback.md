@@ -107,16 +107,16 @@ The streak's real dependency edges (behaviour needs marked `⇒`):
 
 ## Scope
 
-- [ ] Live pane scrollback 10,000 lines (normal screen)
-- [ ] Jump-to-live pill: shown while scrolled up, hidden at the bottom, click and typing return to the bottom
-- [ ] Viewport stays put while output streams in
-- [ ] Alternate screen: no scrollback, wheel still reported to a mouse-tracking program (regression guard)
-- [ ] "Load earlier output" still offered and still fills the page
-- [ ] The hidden test probes serialize the whole buffer (`getBufferText`, every 200 ms) only when `showBufferTextForTest` is set — today `useTerminalMirrors` does it for every terminal in production, which a 10,000-line scrollback turns into a real cost (a probe run with it ungated took 23 minutes for one test)
-- [ ] Live terminal simulator (scroll + full-screen modes), tick-driven, with a timer driver for stories
-- [ ] Storybook ScrollMode + FullScreenMode stories
-- [ ] Storybook e2e spec for both stories
-- [ ] Feature + package doc updates
+- [x] Live pane scrollback 10,000 lines (normal screen)
+- [x] Jump-to-live pill: shown while scrolled up, hidden at the bottom, click and typing return to the bottom
+- [x] Viewport stays put while output streams in
+- [x] Alternate screen: no scrollback, wheel still reported to a mouse-tracking program (regression guard)
+- [x] "Load earlier output" still offered and still fills the page
+- [x] The hidden test probes serialize only a bounded tail of the buffer (`getBufferText(maxLines)`, the last 1,000 lines, every 200 ms) — the planned `showBufferTextForTest` gate was superseded, see Decisions (today `useTerminalMirrors` serialized every terminal's whole buffer in production, which a 10,000-line scrollback turns into a real cost: a probe run with it ungated took 23 minutes for one test)
+- [x] Live terminal simulator (scroll + full-screen modes), tick-driven, with a timer driver for stories
+- [x] Storybook ScrollMode + FullScreenMode stories
+- [x] Storybook e2e spec for both stories
+- [ ] Feature + package doc updates (at wrap, per the changeset workflow)
 
 ## Technical Changes
 
@@ -149,11 +149,11 @@ The streak's real dependency edges (behaviour needs marked `⇒`):
 
 ## Implementation Milestones
 
-- [ ] Simulator implemented; its unit tests pass
-- [ ] Live scrollback wired; scroll tests pass
-- [ ] Pill + follow hook; pill tests pass
-- [ ] Stories render; e2e spec passes (scoped single spec)
-- [ ] Docs updated
+- [x] Simulator implemented; its unit tests pass
+- [x] Live scrollback wired; scroll tests pass
+- [x] Pill + follow hook; pill tests pass
+- [x] Stories render; e2e spec passes (scoped single spec)
+- [ ] Docs updated (at wrap, per the changeset workflow)
 
 ## Testing Plan
 
@@ -194,6 +194,7 @@ _(populated during development)_
 
 ## Decisions & Trade-offs
 
+- **Deviation from the planned probe gate, and from the 2026-10-25 memo-only decision** (orchestrator, 2026-12-12): the scope's "the hidden test probes serialize the whole buffer only when `showBufferTextForTest` is set" is implemented instead as a **bounded tail** — `useTerminalMirrors` serializes the last 1,000 lines of each buffer (`BUFFER_TEXT_TAIL_LINES`, read through the engine's new `readLastLines(count)` and the handle's `getBufferText(maxLines)`), memoized by content revision, on every mount regardless of the flag. This supersedes both the planned gate and [2026-10-25-terminal-buffer-text-poll-cpu.md](../../../packages/tddy-web/docs/changesets/2026-10-25-terminal-buffer-text-poll-cpu.md)'s memo-only choice: the memo alone re-serializes the whole buffer on every revision bump, which with a 10,000-line live scrollback froze a probe run for 23 minutes, while a flag gate empties the probes of every mount that does not set it (five `tddy-session-web` component specs read them through `GrpcSessionTerminal`/`SessionMainPane`) and threads a test-only switch into production behavior. The bounded tail keeps the per-revision cost fixed with no test-only branch. The engine change (`readLastLines`) supersedes the xterm-engine note's "no engine change expected".
 - **10,000 lines, live pane only** (operator, 2026-12-11). The page terminal keeps 50,000 for the forward fill.
 - **Accepts duplicate frames from inline normal-screen TUIs** in the scrollback — the alternate screen (Claude, tmux, vim) never contributes, which is why the old `scrollback: 0` mitigation is no longer needed for the agent.
 - **Simulator lives in `tddy-terminal-web/scripts/`** beside `wheel-tui`, not in `tddy-storybook/test-utils` (which is the bun DOM preload): Cypress drivers in this package and Storybook stories both import it, and it ships in no bundle.
@@ -221,7 +222,7 @@ _(populated during development)_
 - [x] Run acceptance tests (verify they fail)
 - [x] USER REVIEW — acceptance tests (6e approved by the orchestrator, operator AFK — for operator review)
 - [x] TDD Red — write failing unit/integration tests
-- [ ] TDD Green — implement with quality code
+- [x] TDD Green — implement with quality code
 - [ ] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete
 - [ ] Run the touched packages' tests (scoped: the specs above, `bun test` of the simulator) — verify 100% pass

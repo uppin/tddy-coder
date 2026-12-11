@@ -13,7 +13,7 @@
 
 import { useEffect, useMemo } from "react";
 import type { Meta, StoryObj } from "@storybook/react";
-import { TerminalSession } from "tddy-terminal-web";
+import { TerminalSession, UploadProgressProvider } from "tddy-terminal-web";
 import {
   LiveTerminalSimulator,
   type LiveTerminalMode,
@@ -30,12 +30,14 @@ function LiveTerminalStory({ mode }: { mode: LiveTerminalMode }) {
   }, [simulator]);
   return (
     <div style={{ height: 420, width: 760, position: "relative" }}>
-      <TerminalSession
-        feed={simulator.feed}
-        sessionToken="story-token"
-        sessionId={`story-${mode}`}
-        showBufferTextForTest
-      />
+      <UploadProgressProvider>
+        <TerminalSession
+          feed={simulator.feed}
+          sessionToken="story-token"
+          sessionId={`story-${mode}`}
+          showBufferTextForTest
+        />
+      </UploadProgressProvider>
     </div>
   );
 }
