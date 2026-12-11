@@ -217,3 +217,39 @@ async fn on_a_target_with_no_shared_file_only_the_exclude_is_added() {
     );
     assert!(!legacy_file(worktree.path()).exists());
 }
+
+#[tokio::test]
+async fn antigravity_hooks_worktree_prep_excludes_tddy_agy_directory() {
+    // Given a git checkout and rendered Antigravity hooks slots under `.tddy/agy/`
+    let worktree = a_checkout();
+    let spec = tddy_coding_agent_specs::embedded_spec("antigravity")
+        .expect("antigravity.yaml is built in");
+    let slots = RenderedSlots {
+        files: vec![(
+            tddy_core::antigravity_hooks::antigravity_session_hooks_file(
+                worktree.path(),
+                THE_HOME_SESSION,
+            ),
+            b"{}".to_vec(),
+        )],
+        ..RenderedSlots::default()
+    };
+
+    // When a launch prepares the worktree for session hooks
+    prepare_worktree_for_session_hooks(
+        &tddy_fs::DiskFs,
+        &spec,
+        worktree.path(),
+        &slots,
+        &PointerHost::Local,
+    )
+    .await
+    .expect("worktree hooks preparation succeeds");
+
+    // Then `.git/info/exclude` ignores `/.tddy/agy/`
+    let excludes = the_exclude_file_of(worktree.path());
+    assert!(
+        excludes.lines().any(|l| l == "/.tddy/agy/"),
+        "expected /.tddy/agy/ in .git/info/exclude, got {excludes:?}"
+    );
+}

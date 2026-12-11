@@ -6,7 +6,7 @@
 **Metrics:** **66 lines**
 **Thresholds breached:** length 65 > 60 (`/analyze-clean-code`)
 **Restructure:** not designed — deferred to the #agent-tools sweep node (developer, 2026-11-02)
-**Status:** Open — partially fixed (the hooks arm is extracted; the MCP arm extraction still closes it) — unclaimed
+**Status:** Open — partially fixed (the hooks arm is extracted; the MCP arm extraction still closes it) — **Claimed by:** #1213 — `#agy-orchestrator 1/4`
 **Verified:** ⚠ **not hand-verified** — the line count is machine-measured
 
 ## Measurement history

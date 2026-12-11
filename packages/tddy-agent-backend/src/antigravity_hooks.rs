@@ -1,0 +1,102 @@
+//! Pure builder and path helpers for an Antigravity CLI (`agy`) session's overlay hooks.
+//!
+//! Each session's hooks live under `<workdir>/.tddy/agy/<session_id>/.agents/hooks.json` and the
+//! overlay directory `<workdir>/.tddy/agy/<session_id>` is passed with `--add-dir`. Placing the
+//! overlay inside `<workdir>/.tddy/agy/` keeps `<workdir>` sorting first in `agy`'s alphabetical
+//! `workspacePaths` list so `cwd` stays in `<workdir>`.
+
+use std::path::{Path, PathBuf};
+
+use crate::claude_hooks::HookCommandParams;
+
+/// Root directory under `<workdir>` holding per-session Antigravity overlays.
+pub const ANTIGRAVITY_OVERLAY_ROOT: &str = ".tddy/agy";
+
+/// Relative path of the `hooks.json` file inside a session's Antigravity overlay directory.
+pub const ANTIGRAVITY_HOOKS_RELPATH: &str = ".agents/hooks.json";
+
+/// Antigravity lifecycle hook events wired to `tddy-tools session-hook --protocol antigravity`.
+pub const ANTIGRAVITY_HOOK_EVENTS: &[&str] = &["SessionStart", "PreToolUse", "PostToolUse", "Stop"];
+
+/// Per-session Antigravity overlay directory under `workdir`, passed via `--add-dir`.
+#[must_use]
+pub fn antigravity_session_overlay_dir(workdir: &Path, session_id: &str) -> PathBuf {
+    workdir.join(ANTIGRAVITY_OVERLAY_ROOT).join(session_id)
+}
+
+/// Per-session Antigravity `hooks.json` file inside `workdir`'s overlay directory.
+#[must_use]
+pub fn antigravity_session_hooks_file(workdir: &Path, session_id: &str) -> PathBuf {
+    antigravity_session_overlay_dir(workdir, session_id).join(ANTIGRAVITY_HOOKS_RELPATH)
+}
+
+/// Build an Antigravity CLI session's `.agents/hooks.json` payload.
+#[must_use]
+pub fn build_antigravity_hooks_settings(_p: &HookCommandParams<'_>) -> serde_json::Value {
+    // TODO(n1): implement
+    serde_json::json!({})
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use pretty_assertions::assert_eq;
+
+    #[test]
+    fn antigravity_session_overlay_dir_and_hooks_file_paths() {
+        // Given
+        let workdir = Path::new("/repo/worktree");
+
+        // When
+        let overlay = antigravity_session_overlay_dir(workdir, "sess-1");
+        let hooks = antigravity_session_hooks_file(workdir, "sess-1");
+
+        // Then
+        assert_eq!(overlay, PathBuf::from("/repo/worktree/.tddy/agy/sess-1"));
+        assert_eq!(
+            hooks,
+            PathBuf::from("/repo/worktree/.tddy/agy/sess-1/.agents/hooks.json")
+        );
+    }
+
+    #[test]
+    fn build_antigravity_hooks_settings_emits_all_four_events_with_protocol_and_optional_flags() {
+        // Given
+        let route_env = vec![("FOO".to_string(), "bar".to_string())];
+        let params = HookCommandParams {
+            tddy_tools_path: "/opt/tddy/tddy-tools",
+            daemon_url: "http://127.0.0.1:8899",
+            session_id: "sess-1",
+            os_user: "ada",
+            hook_token: "tok-agy",
+            daemon_socket: Some("/tmp/agent.sock"),
+            answer_wait_secs: 120,
+            remote_log: Some("/tmp/hook.log"),
+            route_env: &route_env,
+        };
+
+        // When
+        let settings = build_antigravity_hooks_settings(&params);
+
+        // Then
+        for event in ANTIGRAVITY_HOOK_EVENTS {
+            let cmd = settings["hooks"][event][0]["hooks"][0]["command"]
+                .as_str()
+                .unwrap_or_else(|| panic!("missing command for {event}: {settings}"));
+            assert!(cmd.contains("/opt/tddy/tddy-tools session-hook"), "{cmd}");
+            for flag in [
+                "--protocol antigravity",
+                "--session sess-1",
+                "--daemon http://127.0.0.1:8899",
+                "--os-user ada",
+                "--hook-token tok-agy",
+                &format!("--event {event}"),
+                "--daemon-socket /tmp/agent.sock",
+                "--remote-log /tmp/hook.log",
+                "FOO=bar",
+            ] {
+                assert!(cmd.contains(flag), "{event} missing {flag:?}: {cmd}");
+            }
+        }
+    }
+}

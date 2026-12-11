@@ -34,6 +34,7 @@ Add full lifecycle hook wiring, camelCase protojson parsing/stdout, live `model_
 ## Placement
 
 **Streak:** `#agy-orchestrator` — `n1` of 4
+**PR:** #1213 (https://github.com/uppin/tddy-coder/pull/1213)
 **Unit:** stack `hooks-and-activity` — position 1 of 3 (**`n1`** · `n3` · `n4`)
 **Base:** `master`
 **Why stacked:** root node of the `hooks-and-activity` stack; `n3` and `n4` consume its `.tddy/agy/<session_id>/` `--add-dir` overlay, hooks adapter, and `antigravity-hooks-json` capability.
@@ -167,10 +168,10 @@ Live `agy` probes established that `--add-dir` workspace paths are sorted alphab
 - [x] Create/update PRD documentation (`PRD-2026-12-11-agy-orchestrator-hooks-and-activity.md`)
 - [x] Create changeset (this document)
 - [ ] Restructure prerequisite: extract `render_mcp_slot` in `slots/mod.rs`
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
-- [ ] USER REVIEW — acceptance tests
-- [ ] TDD Red — write failing unit/integration tests
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
+- [x] USER REVIEW — acceptance tests
+- [x] TDD Red — write failing unit/integration tests
 - [ ] TDD Green — implement with quality code
 - [ ] Update documentation with progress
 - [ ] Run the touched packages' tests (`./test -p ...`) — verify 100% pass

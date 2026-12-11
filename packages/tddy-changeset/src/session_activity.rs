@@ -578,4 +578,17 @@ mod tests {
             "missing hook_event_name must be a parse error"
         );
     }
+
+    #[test]
+    fn parses_antigravity_camel_case_hook_event() {
+        // Given
+        let json = r#"{"hookEventName":"SessionStart","conversationId":"conv-42","transcriptPath":"/tmp/t.jsonl"}"#;
+
+        // When
+        let ev = parse_hook_event(json).expect("must parse camelCase SessionStart event");
+
+        // Then
+        assert_eq!(ev.hook_event_name, "SessionStart");
+        assert_eq!(ev.session_id.as_deref(), Some("conv-42"));
+    }
 }

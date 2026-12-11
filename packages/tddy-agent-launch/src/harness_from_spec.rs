@@ -52,6 +52,8 @@ pub struct HarnessLaunch<'a> {
     pub session_id: Option<&'a str>,
     /// The minted conversation id, for an agent whose conversation is `minted`: bound as `chat_id`.
     pub chat_id: Option<&'a str>,
+    /// The hook-reported conversation id, for an agent whose conversation is `hook_reported`: bound as `conversation_id`.
+    pub conversation_id: Option<&'a str>,
     /// The permission mode the start chose (`StartSessionRequest.permission_mode`); `None` or blank
     /// leaves the spec's own default (`auto` in claude.yaml).
     pub permission_mode: Option<&'a str>,
@@ -80,6 +82,7 @@ pub fn harness_template_params(launch: &HarnessLaunch<'_>) -> TemplateParams {
     let params = params
         .with_opt("session_id", non_blank(launch.session_id))
         .with_opt("chat_id", non_blank(launch.chat_id))
+        .with_opt("conversation_id", non_blank(launch.conversation_id))
         .with_opt("permission_mode", non_blank(launch.permission_mode))
         .with_flag(
             "dangerously_skip_permissions",
