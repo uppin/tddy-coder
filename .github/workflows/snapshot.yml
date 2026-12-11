@@ -117,6 +117,9 @@ jobs:
             cat /tmp/decide-error.log
             exit 1
           fi
+          # ./dev's shell banner precedes the JSON on stdout; keep only the JSON line.
+          grep -E '^\{"publish"' decision.json | tail -n 1 > decision.clean.json
+          mv decision.clean.json decision.json
           cat decision.json
           echo "publish=$(jq -r .publish decision.json)" >> "$GITHUB_OUTPUT"
           echo "reason=$(jq -r '.reason // ""' decision.json)" >> "$GITHUB_OUTPUT"
@@ -220,6 +223,8 @@ jobs:
             --glibc-floor "$FLOOR" \
             --run-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$RUN_ID" \
             --sums assets/SHA256SUMS > notes.md
+          # Drop ./dev's shell banner line from the notes.
+          sed -i '/^tddy-coder dev shell:/d' notes.md
           cat notes.md
 
       # A hand dispatch rehearses by default: everything above ran, nothing below does.
