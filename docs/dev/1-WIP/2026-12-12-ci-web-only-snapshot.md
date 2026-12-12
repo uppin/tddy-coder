@@ -167,7 +167,7 @@ the PR body, not claimed from this PR's (full-mode) CI.
 - [x] Commit 1 — planning docs on the branch, open draft PR
 - [x] Create failing acceptance tests (AC1–AC6)
 - [x] Run acceptance tests (verify they fail for the missing implementation)
-- [ ] USER REVIEW — acceptance tests (operator, step 6e; do not self-approve)
+- [x] USER REVIEW — acceptance tests (operator approved 2026-12-12 in the planning session)
 - [ ] Green step 1 — implement `scripts/ci-web-only.ts` (classifier + CLI); unit tests pass
 - [ ] Green step 2 — `build-gate.yml` exposes `mode` (PR diff only; `full` otherwise)
 - [ ] Green step 3 — guard `ci.yml` Rust jobs + aggregators and `vm-tests.yml`; keep `Generated code`
