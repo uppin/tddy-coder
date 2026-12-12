@@ -22,14 +22,68 @@ import { readWorkspace, type Workspace } from "./web-affected";
 
 export type CiMode = "web-only" | "docs-only" | "full";
 
+/** How one changed path can move CI. `unknown` forces the full run — fail-closed. */
+type PathKind = "web" | "docs" | "unknown";
+
+/**
+ * Repo-relative paths whose change only ever affects the web checks. `scripts/web-affected.ts`'s
+ * GLOBAL_INPUTS minus the ones that can change a Rust outcome or the gate itself (`flake.*`,
+ * `build-gate.yml`), which fall through to `full` instead.
+ */
+const WEB_CI_INPUTS: readonly string[] = [
+  "package.json",
+  "bun.lock",
+  "bunfig.toml",
+  ".github/workflows/web.yml",
+  ".github/workflows/storybook.yml",
+  "scripts/web-affected.ts",
+  "scripts/web-ci.ts",
+  "scripts/web-package-boundary.ts",
+  // Every package's vite.config.ts pre-bundles through it.
+  "scripts/vite-prebundle.ts",
+];
+
+/**
+ * The script tests the `Web lint` job runs (`web.yml`'s "Web rule tests" step), file by file. A
+ * test the gate itself depends on — `ci-web-only*.test.ts` — is deliberately absent: changing it
+ * must force the full run it guards.
+ */
+const WEB_LINT_RULE_TESTS: readonly string[] = [
+  "scripts/web-ci.test.ts",
+  "scripts/web-workflows.test.ts",
+  "scripts/web-package-boundary.test.ts",
+  "scripts/livekit-import-boundary.test.ts",
+  "scripts/livekit-rpc-package-name.test.ts",
+  "scripts/no-ghostty.test.ts",
+];
+
+/** Classify one repo-relative changed path for the repository `workspace` describes. */
+function classifyPath(filePath: string, workspace: Workspace): PathKind {
+  if (filePath === "docs" || filePath.startsWith("docs/") || filePath.endsWith(".md")) {
+    return "docs";
+  }
+  if (WEB_CI_INPUTS.includes(filePath) || WEB_LINT_RULE_TESTS.includes(filePath)) {
+    return "web";
+  }
+  // The JS workspace packages, read from the root `workspaces` list — never restated here.
+  if (workspace.packages.some((pkg) => filePath.startsWith(`${pkg.dir}/`))) {
+    return "web";
+  }
+  return "unknown";
+}
+
 /** Classify `changedFiles` (repo-relative paths) for the repository `workspace` describes. */
 export function classifyChangedFiles(
   changedFiles: readonly string[],
   workspace: Workspace,
 ): CiMode {
-  // TODO(n1): implement the fail-closed allowlist (green step 1 of the changeset).
-  void changedFiles;
-  void workspace;
+  // An empty diff is unclassifiable: full.
+  if (changedFiles.length === 0) return "full";
+  const kinds = changedFiles.map((filePath) => classifyPath(filePath, workspace));
+  // Fail closed: any path this allowlist does not recognise runs everything.
+  if (kinds.some((kind) => kind === "unknown")) return "full";
+  if (kinds.every((kind) => kind === "docs")) return "docs-only";
+  if (kinds.some((kind) => kind === "web")) return "web-only";
   return "full";
 }
 
@@ -43,7 +97,8 @@ export function runCli(
   changedFilesBetween: (base: string, head: string) => readonly string[],
 ): string {
   const workspace = readWorkspace(root);
-  if (argv.includes("--all")) return `mode=${classifyChangedFiles([], workspace)}`;
+  // `--all` (a master push or a dispatch): everything changed, so the fast paths never apply.
+  if (argv.includes("--all")) return "mode=full";
   const base = argv[argv.indexOf("--base") + 1];
   const head = argv[argv.indexOf("--head") + 1];
   if (!base || !head) throw new Error("ci-web-only: --base and --head are required unless --all is given");

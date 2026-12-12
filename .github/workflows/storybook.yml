@@ -31,7 +31,7 @@ jobs:
   build:
     name: Storybook build
     needs: gate
-    if: needs.gate.outputs.build == 'true'
+    if: needs.gate.outputs.build == 'true' && needs.gate.outputs.mode != 'docs-only'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:

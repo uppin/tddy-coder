@@ -50,7 +50,10 @@ jobs:
   vm-suite:
     name: ${{ matrix.name }}
     needs: gate
-    if: needs.gate.outputs.build == 'true'
+    # Full runs only: the chain leg installs the binaries CI's `Rust build` published for this
+    # commit, which a web-only or docs-only run never builds (docs/dev/guides/ci.md § Web-only
+    # and docs-only PRs).
+    if: needs.gate.outputs.build == 'true' && needs.gate.outputs.mode == 'full'
     runs-on: ubuntu-latest
     # Per leg: the two cheap ones boot a guest, the chain bakes three images and
     # compiles the workspace inside one of them. 350 is under GitHub's 360-minute

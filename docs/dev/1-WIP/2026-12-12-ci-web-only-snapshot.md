@@ -168,12 +168,13 @@ the PR body, not claimed from this PR's (full-mode) CI.
 - [x] Create failing acceptance tests (AC1–AC6)
 - [x] Run acceptance tests (verify they fail for the missing implementation)
 - [x] USER REVIEW — acceptance tests (operator approved 2026-12-12 in the planning session)
-- [ ] Green step 1 — implement `scripts/ci-web-only.ts` (classifier + CLI); unit tests pass
-- [ ] Green step 2 — `build-gate.yml` exposes `mode` (PR diff only; `full` otherwise)
-- [ ] Green step 3 — guard `ci.yml` Rust jobs + aggregators and `vm-tests.yml`; keep `Generated code`
-- [ ] Green step 4 — stage `examples/echo_server` into the release set / snapshot tarball
-- [ ] Green step 5 — `web.yml` snapshot staging on web-only, cargo kept for full, docs-only skips; `storybook.yml` docs-only skip
-- [ ] Green step 6 — workflow-shape tests green; register both new test files in the `Generated code` job
-- [ ] Green step 7 — update `docs/dev/guides/ci.md` (modes, skew, skipped-check reading, snapshot contents)
-- [ ] Scoped verification: `./dev bun test scripts/ci-web-only.test.ts scripts/ci-web-only-ci.test.ts scripts/web-affected.test.ts scripts/web-ci.test.ts scripts/master-release-ci.test.ts scripts/snapshot-workflow.test.ts`; no cargo gate (no Rust touched)
+- [x] Green step 1 — implement `scripts/ci-web-only.ts` (classifier + CLI); unit tests pass
+- [x] Green step 2 — `build-gate.yml` exposes `mode` (PR diff only; `full` otherwise)
+- [x] Green step 3 — guard `ci.yml` Rust jobs + aggregators and `vm-tests.yml`; keep `Generated code`
+- [x] Green step 4 — stage `examples/echo_server` into the release set / snapshot tarball
+- [x] Green step 5 — `web.yml` snapshot staging on web-only, cargo kept for full, docs-only skips; `storybook.yml` docs-only skip
+- [x] Green step 6 — workflow-shape tests green; register both new test files in the `Generated code` job
+- [x] Green step 7 — update `docs/dev/guides/ci.md` (modes, skew, skipped-check reading, snapshot contents)
+- [x] Scoped verification: `./dev bun test scripts/ci-web-only.test.ts scripts/ci-web-only-ci.test.ts scripts/web-affected.test.ts scripts/web-ci.test.ts scripts/master-release-ci.test.ts scripts/snapshot-workflow.test.ts`; no cargo gate (no Rust touched)
+  - Run as the full `Generated code` script-test list (21 files, 216 tests, 0 fail) — a superset of the scoped list above; actionlint is not available in `./dev`, so the five touched workflows were validated by `Bun.YAML.parse` instead.
 - [ ] Wrap docs and ready the PR (`/pr-wrap`; CI then proves the full-mode path unchanged)

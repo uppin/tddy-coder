@@ -261,6 +261,54 @@ All four sit behind `build-gate.yml`, as every other check does: a draft skips t
 
 `scripts/web-workflows.test.ts` pins this shape: no `web-*.yml` per-package workflow, `web.yml` with the build, lint and three shard checks, `storybook.yml` with `Storybook build`.
 
+## Web-only and docs-only PRs
+
+The build gate classifies every `pull_request` run into one of three **CI modes** from the PR's
+changed-file list (`scripts/ci-web-only.ts`, printed beside `build` and `profile` as
+`needs.gate.outputs.mode`). A push to `master` or a manual dispatch is always `full` — the
+classifier is consulted only for PRs.
+
+| Mode | When | What runs |
+|------|------|-----------|
+| `full` | anything the allowlist does not recognise, an empty diff, and every push/dispatch | everything, exactly as before this section existed |
+| `web-only` | every changed path is a JS workspace package (the root `package.json` `workspaces` list) or a recognised web CI input, and at least one path is | every web check, with the Rust jobs skipped and the web shards staging their Rust binaries from the `snapshot` release |
+| `docs-only` | every changed path is `docs/**` or a `*.md` file | `Generated code` and `Web lint` only — the Rust jobs, `Web build`, the `Web tests` shards and `Storybook build` all skip |
+
+**Fail-closed by design.** The classifier recognises the JS workspace package directories, the web
+CI inputs (`root package.json`, `bun.lock`, `bunfig.toml`, `web.yml`, `storybook.yml`,
+`scripts/web-affected.ts`, `scripts/web-ci.ts`, `scripts/web-package-boundary.ts`,
+`scripts/vite-prebundle.ts`) and the script tests the `Web lint` job runs — and **nothing else**.
+Any Rust crate path, `proto/`, `Cargo.*`, `flake.*`, `.github/workflows/ci.yml`/`build-gate.yml`/`snapshot.yml`,
+`scripts/ci-*`, `scripts/snapshot-*`, `install`, an unknown top-level path, or an empty diff is
+`full`. `ci.yml` and `build-gate.yml` are deliberately excluded: the machinery that decides the
+mode always re-runs the whole gate it gates. The classification is pinned per trigger family by
+`scripts/ci-web-only.test.ts`.
+
+**Where a web-only PR's binaries come from.** The suites a web shard runs exec workspace binaries
+(`tddy-coder`, `examples/echo_server`). On a `web-only` PR those cannot have changed — any path
+that could reach them is `full` — so the shard stages them from the rolling `snapshot` release:
+it downloads `tddy-snapshot-x86_64-unknown-linux-gnu.tar.gz`, verifies it against that release's
+`SHA256SUMS`, and unpacks `tddy-coder` and `examples/echo_server` into
+`TDDY_WORKSPACE_BIN_DIR`. There is **no cargo-build fallback**: a missing, unreadable or
+incomplete snapshot fails the shard naming the release. A `full` run builds the same binaries
+from its own commit, exactly as it always did. The snapshot tarball carries `examples/echo_server`
+for this — staged beside the shipped set from the same release build (`ci.yml`'s
+"Stage the release set" step), so the asset the web side consumes is complete.
+
+**Version skew, and why it is safe.** A web-only PR tests its TypeScript against snapshot
+binaries that may be newer than the PR's base. That is safe by construction of the allowlist: a
+web PR cannot change a proto, a Rust RPC or the generated contract a binary serves (all force
+`full`), so the only skew left is a snapshot newer than the PR expects — the same direction
+master itself tests after merge. The rolling release is deliberate; no base-pinned snapshot is
+fetched.
+
+**Reading a web-only PR's checks.** The skipped Rust checks (`Rust lint`, `Rust build`, the test
+and e2e legs, the arm64 build, the VM suites) report as **skipped**, and GitHub counts a skipped
+check as satisfied — that is the accepted trade, not an accident. Green on a web-only PR means:
+`Generated code` and the web checks passed, and the Rust jobs did not run because the diff could
+not have changed a Rust outcome. A change that later touches a Rust path flips the mode back to
+`full` and everything runs again.
+
 ## Generated code
 
 `Generated code` regenerates every committed `*_pb.ts` and fails if the result
@@ -616,8 +664,9 @@ https://github.com/uppin/tddy-coder/releases/download/snapshot/<asset>
 
 Assets: `tddy-snapshot-x86_64-unknown-linux-gnu.tar.gz` and
 `tddy-snapshot-aarch64-unknown-linux-gnu.tar.gz` (every binary `./install`
-ships plus `tddy-supervisor`, `install` itself, the two config templates and
-the AppArmor profile), `tddy-snapshot-amd64.deb` and `tddy-snapshot-arm64.deb`
+ships plus `tddy-supervisor`, `install` itself, the two config templates, the
+AppArmor profile, and `examples/echo_server` — the example the web-side suites
+exec, which a web-only PR's shards stage from this tarball), `tddy-snapshot-amd64.deb` and `tddy-snapshot-arm64.deb`
 (built by `scripts/package-deb.sh`, the same script `publish.sh` calls),
 `tddy-desktop-snapshot-amd64.deb`, `tddy-desktop-snapshot-x86_64.AppImage`,
 `tddy-desktop-snapshot-arm64.deb` and `tddy-desktop-snapshot-aarch64.AppImage`
