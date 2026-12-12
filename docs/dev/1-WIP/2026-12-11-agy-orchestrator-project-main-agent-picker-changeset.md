@@ -74,10 +74,10 @@ Persist and expose an optional `session_type` in `OrchestratorDefaults` so Proje
 ## Scope
 
 - [ ] **Package Documentation**: Update `project-service.md` and `tddy-session-create-web` docs at wrap
-- [ ] **Implementation**: Proto field + TS codegen, storage, RPC mapping, ProjectSettingsPane picker, NewSessionModal pre-selection
-- [ ] **Testing**: Rust unit/RPC + Vitest + Cypress component tests passing
+- [x] **Implementation**: Proto field + TS codegen, storage, RPC mapping, ProjectSettingsPane picker, NewSessionModal pre-selection
+- [ ] **Testing**: Rust unit/RPC + Vitest + Cypress component tests passing (Rust + Vitest passing locally; Cypress verified via `tsc --noEmit`, executed on CI)
 - [ ] **Integration**: `ProjectSettingsPane` -> `SetProjectOrchestratorDefaults` -> `NewSessionModal` data flow verified
-- [ ] **Code Quality**: Scoped `clippy`, `cargo fmt`, and web typecheck/tests clean
+- [x] **Code Quality**: Scoped `clippy`, `cargo fmt`, and web typecheck/tests clean
 
 ## Technical Changes
 
@@ -99,9 +99,9 @@ Persist and expose an optional `session_type` in `OrchestratorDefaults` so Proje
 
 ## Implementation Milestones
 
-- [ ] Milestone 1: Proto schema + TypeScript bindings regenerated
-- [ ] Milestone 2: `tddy-projects` & `tddy-daemon-rpc` persistence and RPC round-trip
-- [ ] Milestone 3: `tddy-session-create-web` defaults helper, `ProjectSettingsPane` picker, and `NewSessionModal` pre-selection
+- [x] Milestone 1: Proto schema + TypeScript bindings regenerated
+- [x] Milestone 2: `tddy-projects` & `tddy-daemon-rpc` persistence and RPC round-trip
+- [x] Milestone 3: `tddy-session-create-web` defaults helper, `ProjectSettingsPane` picker, and `NewSessionModal` pre-selection
 
 ## Testing Plan
 
@@ -116,11 +116,11 @@ Persist and expose an optional `session_type` in `OrchestratorDefaults` so Proje
 ## Acceptance Tests
 
 ### tddy-projects & tddy-daemon-rpc
-- [ ] **Unit/Acceptance**: `orchestrator_defaults_persist_and_round_trip_session_type` (`packages/tddy-projects/tests/project_orchestrator_defaults_storage.rs`, `packages/tddy-daemon-rpc/tests/project_orchestrator_defaults_rpc_acceptance.rs`)
+- [x] **Unit/Acceptance**: `orchestrator_defaults_persist_and_round_trip_session_type` (`packages/tddy-projects/tests/project_orchestrator_defaults_storage.rs`, `packages/tddy-daemon-rpc/tests/project_orchestrator_defaults_rpc_acceptance.rs`)
 
 ### tddy-session-create-web
-- [ ] **Unit**: `orchestratorDefaultsFor` and `orchestratorDefaultsMessage` handle `sessionType` (`packages/tddy-session-create-web/src/orchestratorDefaults.test.ts`)
-- [ ] **Component**: `ProjectSettingsPane` lets operator pick among multiple `project_home_main` agents and saves `sessionType` (`packages/tddy-session-create-web/cypress/component/ProjectSettingsPane.cy.tsx`)
+- [x] **Unit**: `orchestratorDefaultsFor` and `orchestratorDefaultsMessage` handle `sessionType` (`packages/tddy-session-create-web/src/orchestratorDefaults.test.ts`)
+- [ ] **Component**: `ProjectSettingsPane` lets operator pick among multiple `project_home_main` agents and saves `sessionType` (`packages/tddy-session-create-web/cypress/component/ProjectSettingsPane.cy.tsx` — typecheck clean, Cypress run deferred to CI without Xvfb)
 
 ## Technical Debt & Production Readiness
 
@@ -146,8 +146,8 @@ Persist and expose an optional `session_type` in `OrchestratorDefaults` so Proje
 - [x] Run acceptance tests (verify they fail)
 - [x] USER REVIEW — acceptance tests
 - [x] TDD Red — write failing unit/integration tests
-- [ ] TDD Green — implement with quality code
-- [ ] Update documentation with progress
+- [x] TDD Green — implement with quality code
+- [x] Update documentation with progress
 - [ ] Run the touched packages' tests (`./test -p ...` + web Vitest/Cypress) — verify 100% pass
 - [ ] Validate changes (/validate-changes)
 - [ ] Refactor issues from change validation
@@ -155,5 +155,5 @@ Persist and expose an optional `session_type` in `OrchestratorDefaults` so Proje
 - [ ] Validate production readiness (/validate-prod-ready)
 - [ ] Analyze code quality (/analyze-clean-code)
 - [ ] Final validation (/validate-changes)
-- [ ] Linting and formatting (`cargo clippy -p ... -- -D warnings`, `cargo fmt`)
+- [x] Linting and formatting (`cargo clippy -p ... -- -D warnings`, `cargo fmt`)
 - [ ] USER REVIEW — scope developed, every gap approved: ready to wrap

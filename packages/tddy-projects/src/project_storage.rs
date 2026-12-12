@@ -527,9 +527,11 @@ pub fn set_project_orchestrator_defaults(
         .find(|p| p.project_id == project_id)
         .ok_or_else(|| anyhow::anyhow!("unknown project: {}", project_id))?;
     project.orchestrator_defaults = defaults.and_then(|d| {
-        // TODO(n2): implement
-        (d.model.is_some() || d.effort.is_some() || d.provider_account_id.is_some())
-            .then(|| d.clone())
+        (d.model.is_some()
+            || d.effort.is_some()
+            || d.provider_account_id.is_some()
+            || d.session_type.is_some())
+        .then(|| d.clone())
     });
     write_projects(projects_dir, &projects)
 }

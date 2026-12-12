@@ -2,8 +2,8 @@ import type { OrchestratorDefaults, ProjectEntry } from "tddy-client-web/gen/pro
 
 /**
  * What a new orchestrator for a project starts with on one host (`#orchestrators` 11/11): the
- * composer's model, effort and provider account. Each `""` means "the agent's own default" — the
- * composer then shows what the agent serves.
+ * composer's agent (`sessionType`), model, effort and provider account. Each `""` means "the
+ * agent's (or host's) own default" — the composer then shows what the agent or host serves.
  */
 export interface OrchestratorDefaultsChoice {
   model: string;
@@ -40,8 +40,7 @@ export function orchestratorDefaultsFor(
     model: defaults.model ?? "",
     effort: defaults.effort ?? "",
     providerAccountId: defaults.providerAccountId ?? "",
-    // TODO(n2): implement
-    sessionType: "",
+    sessionType: defaults.sessionType ?? "",
   };
 }
 
@@ -53,9 +52,20 @@ export function orchestratorDefaultsFor(
 export function orchestratorDefaultsMessage(
   choice: OrchestratorDefaultsChoice,
 ): Omit<OrchestratorDefaults, "$typeName" | "$unknown"> | undefined {
-  // TODO(n2): implement
-  if (choice.model === "" && choice.effort === "" && choice.providerAccountId === "") return undefined;
-  return { model: choice.model, effort: choice.effort, providerAccountId: choice.providerAccountId, sessionType: "" };
+  if (
+    choice.model === "" &&
+    choice.effort === "" &&
+    choice.providerAccountId === "" &&
+    choice.sessionType === ""
+  ) {
+    return undefined;
+  }
+  return {
+    model: choice.model,
+    effort: choice.effort,
+    providerAccountId: choice.providerAccountId,
+    sessionType: choice.sessionType,
+  };
 }
 
 /**
@@ -67,7 +77,9 @@ export function resolveOrchestratorSessionType(
   capableAgents: readonly { sessionType: string }[],
   savedSessionType: string,
 ): string | null {
-  // TODO(n2): implement
-  void savedSessionType;
-  return capableAgents[0]?.sessionType ?? null;
+  if (savedSessionType !== "" && capableAgents.some((a) => a.sessionType === savedSessionType)) {
+    return savedSessionType;
+  }
+  const first = capableAgents.find((a) => a.sessionType !== "");
+  return first ? first.sessionType : null;
 }

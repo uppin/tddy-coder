@@ -53,8 +53,12 @@ function aProject(fields: Partial<ProjectSettingsProject> = {}): ProjectSettings
   });
 }
 
-const savedDefaults = (model: string, effort: string, providerAccountId: string) =>
-  create(OrchestratorDefaultsSchema, { model, effort, providerAccountId });
+const savedDefaults = (
+  model: string,
+  effort: string,
+  providerAccountId: string,
+  sessionType = "",
+) => create(OrchestratorDefaultsSchema, { model, effort, providerAccountId, sessionType });
 
 /**
  * The orchestrator agent's daemon, answering a save, a rename and a delete with the row — or
@@ -267,6 +271,60 @@ describe("ProjectSettingsPane", () => {
       settings.theSaveRequest(backend).should((request) => {
         expect(request.defaults?.sessionType, "sessionType").to.equal("antigravity-cli");
       });
+    });
+
+    it("hides the agent picker when the host serves only one project_home_main agent", () => {
+      // When
+      mountThePane(aDaemon());
+
+      // Then once the host's agent catalog has loaded, no agent picker is shown
+      settings.effortSelect(PROJECT).should("exist");
+      settings.agentSelect(PROJECT).should("not.exist");
+    });
+
+    it("starts from saved sessionType and clears stale model, effort, and provider when changing agent", () => {
+      // Given a host serving Claude and Antigravity, with Claude defaults saved
+      const backend = aDaemon().onUnary(CatalogService.method.listAgents, () =>
+        create(ListAgentsResponseSchema, {
+          agents: [
+            create(AgentInfoSchema, {
+              id: "claude",
+              label: "Claude",
+              sessionType: "claude-cli",
+              capabilities: ["hooks", "managed_workflow", "project_home_main"],
+              effortLevels: ["low", "high"],
+            }),
+            create(AgentInfoSchema, {
+              id: "antigravity",
+              label: "Antigravity",
+              sessionType: "antigravity-cli",
+              capabilities: ["hooks", "managed_workflow", "project_home_main", "operator_notify"],
+              effortLevels: ["medium", "high"],
+            }),
+          ],
+          sessionTypes: [],
+        }),
+      );
+      mountThePane(backend, {
+        project: aProject({
+          orchestratorDefaults: savedDefaults("sonnet", "high", "acct-meta", "claude-cli"),
+        }),
+      });
+
+      settings.agentSelect(PROJECT).should("have.value", "claude-cli");
+      settings.modelSelect(PROJECT).should("have.value", "sonnet");
+      settings.effortSelect(PROJECT).should("have.value", "high");
+      settings.providerSelect(PROJECT).should("have.value", "acct-meta");
+
+      // When switching to Antigravity
+      settings.agentSelect(PROJECT).select("antigravity-cli");
+
+      // Then stale model, effort, and provider are cleared and Antigravity's effort levels show
+      settings.agentSelect(PROJECT).should("have.value", "antigravity-cli");
+      settings.modelSelect(PROJECT).should("have.value", "");
+      settings.effortSelect(PROJECT).should("have.value", "");
+      settings.effortSelect(PROJECT).find("option[value='medium']").should("exist");
+      settings.providerSelect(PROJECT).should("have.value", "builtin");
     });
   });
 

@@ -6,7 +6,7 @@ import { ModelInfoSchema, type CatalogService } from "tddy-client-web/gen/catalo
 import type { ProjectEntry } from "tddy-client-web/gen/project_pb";
 import { BUILT_IN_PROVIDER } from "./CreateSessionProviderField";
 import { offersComposerChoice, rosterDefaultModel, rosterModels } from "./modelRoster";
-import { orchestratorDefaultsFor } from "./orchestratorDefaults";
+import { orchestratorDefaultsFor, resolveOrchestratorSessionType } from "./orchestratorDefaults";
 import type { NewSessionKind } from "./newSessionKind";
 import type { SelectableAgent } from "./selectableAgentOptions";
 import { useAgentModels, type AgentModelsState } from "./useAgentModels";
@@ -67,7 +67,9 @@ export function useNewSessionModalCatalog({
     setAgentChoice(null);
   }, [kind, resolvedDaemon]);
   const defaultSessionType =
-    kind === "orchestrator" ? (capableAgents[0]?.sessionType ?? null) : (agentsOnHost[0]?.sessionType ?? null);
+    kind === "orchestrator"
+      ? resolveOrchestratorSessionType(capableAgents, savedDefaults.sessionType)
+      : (agentsOnHost[0]?.sessionType ?? null);
   const chosenAgent =
     agentChoice !== null ? agentsOnHost.find((a) => a.sessionType === agentChoice) : undefined;
   const sessionType =

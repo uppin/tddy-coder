@@ -15,10 +15,10 @@ import { inputClass, labelClass } from "./createSessionFormStyles";
 import { useAgentModels } from "./useAgentModels";
 import { useProviderRoutes } from "./useProviderRoutes";
 import { useSelectableAgents } from "./useSelectableAgents";
-import { orchestratorSessionTypeFor } from "./orchestratorStartRequest";
 import {
   NO_ORCHESTRATOR_DEFAULTS,
   orchestratorDefaultsMessage,
+  resolveOrchestratorSessionType,
   type OrchestratorDefaultsChoice,
 } from "./orchestratorDefaults";
 
@@ -66,9 +66,10 @@ export interface ProjectSettingsPaneProps {
  * - **Main** — main's setup form (`ProjectHomeSetupPane`) when main is not set up; otherwise main's
  *   model and status and **Replace main** (moved here off the pinned entry), which opens the same
  *   form in replace mode.
- * - **New orchestrators** — the defaults the "+" composer starts with: model, effort and provider
- *   account, the New-session form's own fields, each with an "agent default" choice. **Save** sends
- *   `SetProjectOrchestratorDefaults` for the pane's host; clearing every control clears them.
+ * - **New orchestrators** — the defaults the "+" composer starts with: agent (when more than one
+ *   `project_home_main` agent is served), model, effort and provider account, the New-session form's
+ *   own fields, each with an "agent default" choice. **Save** sends `SetProjectOrchestratorDefaults`
+ *   for the pane's host; clearing every control clears them.
  * - **The project** — its name (`UpdateProject`) and **Delete project** (`DeleteProject`, a soft
  *   delete behind a confirmation), both fanned out by the daemon to every host owning the project
  *   (`ProjectSettingsProjectSection`).
@@ -78,6 +79,7 @@ export interface ProjectSettingsPaneProps {
  *
  * Test ids: `sessions-project-settings-<projectId>` (the pane), `…-main-<projectId>` (main's
  * section), `…-replace-main-<projectId>`, `…-defaults-<projectId>` (the defaults section),
+ * `…-defaults-agent-<projectId>` (agent selector when multiple `project_home_main` agents exist),
  * `…-defaults-save-<projectId>`, `…-defaults-error-<projectId>`, `…-defaults-saved-<projectId>`,
  * `…-name-<projectId>` (the name field), `…-name-save-<projectId>`, `…-name-saved-<projectId>`,
  * `…-name-error-<projectId>`, `…-delete-<projectId>`, `…-delete-confirm-<projectId>`,
@@ -198,7 +200,7 @@ function DefaultsSectionBody({
         model: project.orchestratorDefaults.model ?? "",
         effort: project.orchestratorDefaults.effort ?? "",
         providerAccountId: project.orchestratorDefaults.providerAccountId ?? "",
-        sessionType: "",
+        sessionType: project.orchestratorDefaults.sessionType ?? "",
       }
     : NO_ORCHESTRATOR_DEFAULTS;
   const [choice, setChoice] = useState<OrchestratorDefaultsChoice>(initial);
@@ -207,11 +209,22 @@ function DefaultsSectionBody({
   const [saving, setSaving] = useState(false);
 
   const { agents } = useSelectableAgents(catalogClient, daemonInstanceId);
-  const selectedAgent = agents.find(
-    (a) => a.daemonInstanceId === daemonInstanceId && a.capabilities.includes("project_home_main"),
+  const capableAgents = agents.filter(
+    (a) =>
+      a.daemonInstanceId === daemonInstanceId &&
+      a.capabilities.includes("project_home_main") &&
+      a.sessionType !== "",
   );
-  const sessionType = catalogClient ? orchestratorSessionTypeFor(agents, daemonInstanceId) : null;
-  const agentModels = useAgentModels(catalogClient, sessionToken, sessionType ?? "", daemonInstanceId);
+  const sessionType = catalogClient
+    ? resolveOrchestratorSessionType(capableAgents, choice.sessionType)
+    : null;
+  const selectedAgent = capableAgents.find((a) => a.sessionType === sessionType);
+  const agentModels = useAgentModels(
+    catalogClient,
+    sessionToken,
+    selectedAgent?.id || sessionType || "",
+    daemonInstanceId,
+  );
   const providerRoutes = useProviderRoutes(accountsClient ?? undefined, sessionToken, sessionType);
 
   const save = async () => {
@@ -239,6 +252,35 @@ function DefaultsSectionBody({
     <div data-testid={`sessions-project-settings-defaults-${projectId}`} className="mt-4 border-t border-border pt-4">
       <h3 className="mb-2 text-sm font-medium">New orchestrators</h3>
       <div className="grid grid-cols-2 gap-3">
+        {capableAgents.length > 1 && (
+          <div>
+            <label className={labelClass} htmlFor={`project-settings-agent-${projectId}`}>
+              Agent
+            </label>
+            <select
+              id={`project-settings-agent-${projectId}`}
+              data-testid={`sessions-project-settings-defaults-agent-${projectId}`}
+              className={inputClass}
+              value={choice.sessionType}
+              onChange={(e) =>
+                setChoice((c) => ({
+                  ...c,
+                  sessionType: e.target.value,
+                  model: "",
+                  effort: "",
+                  providerAccountId: "",
+                }))
+              }
+            >
+              <option value="">Default</option>
+              {capableAgents.map((agent) => (
+                <option key={agent.sessionType} value={agent.sessionType}>
+                  {agent.label}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
         <div>
           <label className={labelClass} htmlFor="project-settings-model">Model</label>
           {agentModels.loading ? (
