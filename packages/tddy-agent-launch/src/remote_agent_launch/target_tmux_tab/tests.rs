@@ -19,7 +19,9 @@ use super::{
     enable_target_tmux_clipboard, forwarded_agent_link, list_target_tmux_sessions,
     target_agent_tmux_tab_command, target_tmux_tab_command, with_forwarded_agent_link,
 };
-use crate::remote_agent_launch::RemoteLaunchError;
+use crate::remote_agent_launch::{
+    remote_agent_pid_file, remote_agent_tmux_command, RemoteLaunchError,
+};
 
 const WORKTREE: &str = "/home/dev/repo/.worktrees/s1";
 
@@ -149,8 +151,9 @@ fn an_agent_tab_makes_its_session_with_tddys_options_or_attaches_with_forwarding
 /// A stand-in `tmux` that records every call's arguments, then answers like a target's tmux:
 /// `has-session` says a session lives only when `FAKE_SESSION_LIVES` is 1 (otherwise it exits 1, the
 /// gone answer the creation guard skips on), `show-options` prints the `FAKE_SET_CLIPBOARD` value,
-/// `set-option` succeeds, and `attach-session` names its session instead of attaching, so the
-/// command under test ends.
+/// `set-option` succeeds, `new-window` given a command runs it with `sh -c` (in the caller's
+/// working directory) as tmux runs a window's command, and `attach-session` names its session
+/// instead of attaching, so the command under test ends.
 fn a_recording_tmux() -> (tempfile::TempDir, PathBuf) {
     use std::os::unix::fs::PermissionsExt as _;
     let dir = tempfile::tempdir().expect("a directory for the stand-in tmux");
@@ -167,6 +170,7 @@ case "$1" in
   has-session) [ "${FAKE_SESSION_LIVES:-0}" = 1 ];;
   show-options) echo "set-clipboard ${FAKE_SET_CLIPBOARD:-external}";;
   set-option) exit 0;;
+  new-window) if [ $# -ge 4 ]; then for a; do last=$a; done; /bin/sh -c "$last"; fi;;
   attach-session) echo "attached to $3";;
 esac
 "#,
@@ -314,6 +318,89 @@ fn an_agent_tab_command_attaches_when_its_session_already_lives() {
         String::from_utf8_lossy(&output.stdout).contains("attached to =tddy-s1-t1"),
         "the client attached: {}",
         String::from_utf8_lossy(&output.stdout)
+    );
+}
+
+/// The main agent's argv in [`the_main_agents_session`]: it prints its working directory and an
+/// argument with a quote in it.
+fn an_agent_printing_where_it_runs() -> Vec<String> {
+    ["sh", "-c", "/bin/pwd -P; echo \"$0\"", "it's up"]
+        .iter()
+        .map(|word| word.to_string())
+        .collect()
+}
+
+/// `calls` with the agent window's command — the agent's whole login exec — elided to `<agent>`,
+/// so an assertion reads the order of the tmux calls.
+fn with_the_agent_elided(calls: Vec<String>) -> Vec<String> {
+    calls
+        .into_iter()
+        .map(|call| match call.strip_prefix("new-window -t =tddy-s1: ") {
+            Some(_) => "new-window -t =tddy-s1: <agent>".to_string(),
+            None => call,
+        })
+        .collect()
+}
+
+#[test]
+fn a_target_main_agent_makes_its_session_with_tddys_options_then_attaches() {
+    // Given the main agent's tmux command for session s1, on a target where tddy-s1 does not live
+    let (_dir, worktree) = a_worktree();
+    let worktree = std::fs::canonicalize(&worktree).expect("the worktree resolves");
+    let command =
+        remote_agent_tmux_command(&worktree, "s1", &an_agent_printing_where_it_runs(), &[]);
+
+    // When the command runs there
+    let (output, calls) = run_with_a_recording_tmux(&command, &[]);
+
+    // Then it made the session on the placeholder window, gave it the history limit and the mouse
+    // before the window running the agent, killed the placeholder and attached to it
+    assert_eq!(
+        with_the_agent_elided(calls),
+        vec![
+            "has-session -t =tddy-s1",
+            "new-session -d -s tddy-s1 -n tddy-boot",
+            "set-option -t =tddy-s1: history-limit 10000",
+            "set-option -t =tddy-s1: mouse on",
+            "new-window -t =tddy-s1: <agent>",
+            "kill-window -t =tddy-s1:tddy-boot",
+            "-T clipboard attach-session -t =tddy-s1",
+        ]
+    );
+    // And the agent ran in the worktree with its argument intact, and no pid file was written
+    assert_eq!(
+        (
+            String::from_utf8_lossy(&output.stdout).into_owned(),
+            worktree.join(remote_agent_pid_file("s1")).exists()
+        ),
+        (
+            format!("{}\nit's up\nattached to =tddy-s1\n", worktree.display()),
+            false
+        )
+    );
+}
+
+#[test]
+fn a_target_main_agent_attaches_to_its_living_session_without_starting_the_agent_again() {
+    // Given the main agent's tmux command for session s1, on a target where tddy-s1 lives
+    let (_dir, worktree) = a_worktree();
+    let command =
+        remote_agent_tmux_command(&worktree, "s1", &an_agent_printing_where_it_runs(), &[]);
+
+    // When the command runs there
+    let (output, calls) = run_with_a_recording_tmux(&command, &[("FAKE_SESSION_LIVES", "1")]);
+
+    // Then the guard made nothing and set no option, and the client attached to the living session;
+    // the agent never ran a second time
+    assert_eq!(
+        (calls, String::from_utf8_lossy(&output.stdout).into_owned()),
+        (
+            vec![
+                "has-session -t =tddy-s1".to_string(),
+                "-T clipboard attach-session -t =tddy-s1".to_string(),
+            ],
+            "attached to =tddy-s1\n".to_string()
+        )
     );
 }
 
