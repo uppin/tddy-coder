@@ -233,7 +233,7 @@ A **target session** (`StartSessionRequest.target`, a Coder workspace or ssh hos
   `tmux` (`command -v tmux`, as the agent probe does). A target without it refuses
   `FAILED_PRECONDITION` naming tmux; there is no fallback to a non-tmux run.
 - **Run.** The remote command is `cd <worktree> && $SHELL -lc '<the session made with tddy's
-  options when none lives>; <clipboard forwarding>; exec tmux -T clipboard attach-session -t
+  options when none lives>; exec tmux -T clipboard attach-session -t
   =tddy-<session>'`: the session is created on a placeholder window, given `history-limit 10000`
   and `mouse on`, then given the window that runs the agent's env -i login `exec`, and the
   placeholder is killed — a session already living under that name is left exactly as it is. The
@@ -243,8 +243,11 @@ A **target session** (`StartSessionRequest.target`, a Coder workspace or ssh hos
   `allow-passthrough`, server `set-clipboard` from `external` to `on`), so a program's OSC 52 copy
   reaches the viewer.
 - **Identity is the tmux session name.** No pid file is written (the agent is the tmux server's child,
-  not tddy's): the start waits for the pane's pid (`display-message -p -t '=tddy-<session>:'
-  '#{pane_pid}'`), and the session pointer's owner records that pid.
+  not tddy's): the start waits for the pid of a pane the session's creation started with a command
+  (`list-panes -s -t '=tddy-<session>:' -F '#{?pane_start_command,#{pane_pid},}' | grep -v '^$'`),
+  so a probe landing while the session is still being made reads nothing instead of the placeholder's
+  pid — the pane whose window the creation's `kill-window` would kill — and the session pointer's
+  owner records that pid.
 - **Dropped connection.** The local client exits and the session stays live while the agent keeps
   running (`#target-reconnect` 2/3): the exit is classified by probing `tddy-<session>` on the
   target (exit 255 or a missing tmux is *unreachable*, never *gone*), a detach watcher holds the
@@ -254,8 +257,8 @@ A **target session** (`StartSessionRequest.target`, a Coder workspace or ssh hos
   ending its agent. The start records `owner_subject` — who reached the target — so the watcher
   and the lazy re-attach, which have no caller, can resolve the target again; a record without
   one is left for Resume.
-- **Resume** runs the same `new-session -A`: it re-attaches to a live agent, and starts it again with
-  its resume arguments when the tmux session is gone.
+- **Resume** runs the same command: it re-attaches to a live agent, and makes the session again with
+  tddy's options and starts the agent with its resume arguments when the tmux session is gone.
 - **Stop** (`SignalSession`) signals the local client, so it detaches, as Stop of a host tmux run does.
   **Delete** kills `tddy-<session>` on the target (a session already gone is not an error; an
   unreachable target refuses the delete `UNAVAILABLE` and leaves the session intact) and never touches
