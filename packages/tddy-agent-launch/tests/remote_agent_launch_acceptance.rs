@@ -234,9 +234,14 @@ impl ATarget {
         write_executable(
             &self.root.join("bin/login-shell"),
             &format!(
-                // tmux runs a pane's command as `$SHELL -c <command>`, its default shell being the
-                // login's: the one non-login call this shell takes, and only inside tmux.
-                "#!/bin/sh\n[ \"$1\" = -lc ] || {{ [ -n \"$TMUX\" ] && [ \"$1\" = -c ]; }} || exit 64\n\
+                // tmux runs a pane's command as `$SHELL -c <command>`, and the placeholder pane's
+                // default command as `$SHELL` with no arguments — its default shell being the
+                // login's: the two non-login calls this shell takes, and only inside tmux. The
+                // placeholder pane's shell waits on the pane's terminal, as a real login shell
+                // would, until the session's creation steps kill its window.
+                "#!/bin/sh\n\
+                 if [ $# -eq 0 ] && [ -n \"$TMUX\" ]; then exec /bin/sh; fi\n\
+                 [ \"$1\" = -lc ] || {{ [ -n \"$TMUX\" ] && [ \"$1\" = -c ]; }} || exit 64\n\
                  HOME='{}'\nPATH='{}:/usr/bin:/bin'\nTMPDIR='{}'\nTMUX_TMPDIR='{}'\n\
                  export HOME PATH TMPDIR TMUX_TMPDIR\n\
                  exec /bin/sh -c \"$2\"\n",

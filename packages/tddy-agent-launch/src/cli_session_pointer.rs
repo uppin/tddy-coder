@@ -212,12 +212,16 @@ impl RemoteAgentPid {
     pub(crate) fn read_command(&self) -> String {
         match self {
             Self::File(path) => format!("cat {}", shell_single_quote(&path.to_string_lossy())),
-            // `=<name>:` — the exact session, its current pane: `=<name>` alone names no pane to
-            // `display-message`, which then prints an empty line and succeeds.
+            // `=<name>:` — the exact session, all of its panes. The agent's pane is the one the
+            // session's creation started with a command; the placeholder pane it makes first runs
+            // the default shell with no command, so keeping only the commanded panes never reads
+            // the placeholder's pid — one a probe landing while the session is still being made
+            // would lock onto, and the creation's `kill-window` would then kill, reading the
+            // launch as the agent's death. While no commanded pane exists the grep matches
+            // nothing and the command exits non-zero: not started yet.
             Self::TmuxPane(name) => crate::remote_agent_launch::target_login_run(&format!(
-                "exec tmux display-message -p -t {} {}",
-                shell_single_quote(&format!("={name}:")),
-                shell_single_quote("#{pane_pid}")
+                "exec tmux list-panes -s -t {} -F '#{?pane_start_command,#{pane_pid},}' | grep -v '^$'",
+                shell_single_quote(&format!("={name}:"))
             )),
         }
     }

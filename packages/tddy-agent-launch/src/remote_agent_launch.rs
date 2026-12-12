@@ -69,6 +69,7 @@ pub use crate::remote_agent_launch::target_tmux_tab::{
     list_target_tmux_sessions, target_tmux_attach_command, target_tmux_session_lives,
     target_tmux_tab_command, with_forwarded_agent_link,
 };
+pub(crate) use crate::remote_agent_launch::target_tmux_tab::target_tddy_tmux_session_fragment;
 
 /// The base set of the agent's environment on a target, expanded by the target's own login shell:
 /// its `HOME`, `PATH` and `TMPDIR`, and the ssh agent socket a forwarded one left it
@@ -147,12 +148,15 @@ pub fn target_tmux_session_name(session_id: &str) -> String {
 }
 
 /// The one shell command that runs `session_id`'s agent in tmux on a target: enter `worktree`, then
-/// the target's login shell runs `tmux new-session -A` for [`target_tmux_session_name`], whose
-/// command is the agent's [`target_login_exec`] — so tmux is found on the login `PATH` the probe
-/// asked ([`probe_tmux_on_target`]), and a session already running is attached to instead:
+/// the target's login shell makes the tmux session [`target_tmux_session_name`] the way a target
+/// tab does — [`target_tddy_tmux_session_fragment`] with the agent's [`target_login_exec`] as the
+/// window's command — when no session by that name lives (the placeholder window, `history-limit`
+/// 10000 and `mouse on` before the agent's pane exists, a living session left exactly as it is),
+/// then attaches the client to it with `attach-session`, so a dropped connection leaves the agent
+/// running and a later launch re-attaches:
 ///
 /// ```text
-/// cd '<worktree>' && exec "${SHELL:-/bin/sh}" -lc 'exec tmux -T clipboard new-session -A -s '\''tddy-<id>'\'' '\''<target_login_exec>'\'''
+/// cd '<worktree>' && exec "${SHELL:-/bin/sh}" -lc 'tmux has-session … ; exec tmux -T clipboard attach-session -t '\''=tddy-<id>'\'''
 /// ```
 ///
 /// The client announces the clipboard feature (`-T clipboard`), as a host run's does; clipboard
@@ -167,15 +171,16 @@ pub fn remote_agent_tmux_command(
     argv: &[String],
     env: &[(String, String)],
 ) -> String {
-    let _ = session_id;
+    let name = target_tmux_session_name(session_id);
+    let tmux = format!(
+        "{}; exec tmux -T clipboard attach-session -t {}",
+        target_tddy_tmux_session_fragment(&name, Some(&target_login_exec(argv, env))),
+        shell_single_quote(&format!("={name}")),
+    );
     format!(
         "cd {} && {}",
         shell_single_quote(&worktree.to_string_lossy()),
-        target_login_run(&format!(
-            "exec tmux -T clipboard new-session -A -s {} {}",
-            shell_single_quote(&target_tmux_session_name(session_id)),
-            shell_single_quote(&target_login_exec(argv, env))
-        ))
+        target_login_run(&tmux)
     )
 }
 
