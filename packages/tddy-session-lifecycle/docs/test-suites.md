@@ -52,6 +52,8 @@ way (`#tab-hardening` 4/4): a start and a resume succeed on a daemon host with n
 lacks the agent fails the start `FAILED_PRECONDITION` naming it, with nothing cloned on the target, no agent run and
 no session recorded here.
 
+`antigravity_managed_acceptance` pins managed-codebase `antigravity-cli` start and resume wiring `.agents/mcp_config.json`, `AGENTS.md`, and `.agents/hooks.json` with a single deduplicated `--add-dir` and no `TDDY_*` leak into `agy`'s process environment.
+
 ## Writing one
 
 - A suite goes in the crate whose production code it exercises. `tddy-daemon` keeps only the suites
