@@ -138,3 +138,9 @@ run on macOS):
   `target_tmux_tab/tests.rs` fail on the old `new-session -A` command. A scratch implementation
   (fragment + attach) passed all 35 tests of the two modules and was reverted. The old stand-in
   test and its helper were removed from `remote_agent_launch.rs`; the first new test covers it.
+- 2026-12-12: green (`e871c8a0d` + `d8a570c91`). `remote_agent_tmux_command` reuses the fragment
+  and attaches. Two real-tmux findings fixed with it: the agent-pid read kept only panes tmux
+  started with a command — the current-pane read could catch the placeholder's pid during
+  creation, which `kill-window` then killed; and the acceptance rig's login-shell waits, as a
+  real shell would, when tmux runs the placeholder pane's default command. Scoped gates green:
+  484 lib tests, 19/19 `remote_agent_launch_acceptance`, clippy `-D warnings`, `cargo fmt`.
