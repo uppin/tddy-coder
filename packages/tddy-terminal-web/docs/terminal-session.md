@@ -203,7 +203,8 @@ A terminal's state lives apart from the component that renders it
 - **`TerminalModelStore`** holds one **`TerminalModel`** per `terminalModelKey(sessionId,
   terminalId)` (`""` is the Agent's terminal). A model owns the terminal's **feed subscription** —
   the output-offset accounting and the lazy-history anchor capture, and the writing of every frame
-  into its engines — its **live and page engines** (created the moment the model is, so output is
+  into its engines (tapped for OSC 52 there: every byte the terminal takes in crosses the model,
+  so the clipboard copy does not depend on which view is mounted) — its **live and page engines** (created the moment the model is, so output is
   parsed with or without a view), the history page's filled state, and the **remembered viewport**
   the last view left the live terminal at. `acquire(key, feed)` creates it on first acquire and
   reuses it afterwards; a **re-opened stream** (a new feed under the same key, a transport blip's
