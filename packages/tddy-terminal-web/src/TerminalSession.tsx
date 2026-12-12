@@ -1,8 +1,17 @@
 /**
- * One terminal, fed by a session's connection — the LiveKit terminal and the gRPC terminal merged:
- * the same chrome, and a {@link TerminalFeed} for bytes in, bytes out and (where the connection can
- * serve it) history to page back through. It imports no `livekit-client`, constructs no `Room` and
- * mints no token.
+ * One terminal, fed by a session's connection.
+ *
+ * This is the LiveKit terminal and the gRPC terminal merged. They rendered the same chrome
+ * — `TerminalView`, `ConnectionTerminalChrome`, `TerminalConnectionStatusBar`, `ShortcutDrawer`,
+ * `MobileTerminalKeyboard`, `TerminalFileDropZone`, `TerminalUploadButton` — and differed in two
+ * things: how bytes arrived, and what each could do. Node 3 of the `optional-livekit` stack moved
+ * the room, the identity and the token onto the `SessionConnection`, which left the first
+ * difference with no cause; this component removes the second, because scrollback now follows the
+ * {@link TerminalFeed} rather than the wire.
+ *
+ * It therefore imports no `livekit-client`, constructs no `Room` and mints no token. What it is
+ * handed is a feed: bytes to render, bytes to send, and — where the connection can serve it —
+ * history to page back through. A LiveKit-carried session has that history for the first time.
  *
  * The terminal's state — the parsed screen, the scrollback, the modes, the history page — lives in
  * a {@link TerminalModel} outside React (`terminalModelStore.ts`), which subscribes to the feed and
@@ -12,8 +21,9 @@
  * keeps a terminal's state beyond this view hands it a `modelKey`; without one the component holds
  * a private model for its mount, as the feed subscription always did.
  *
- * Docs: `packages/tddy-terminal-web/docs/terminal-session.md`; features `docs/ft/web/web-terminal.md`,
- * `docs/ft/web/terminal-replay-lazy-scroll.md`, `docs/ft/web/1-WIP/PRD-2026-12-11-terminal-view-cap.md`.
+ * Docs: `packages/tddy-terminal-web/docs/terminal-session.md`.
+ * Feature: `docs/ft/web/web-terminal.md`, `docs/ft/web/terminal-replay-lazy-scroll.md`,
+ * `docs/ft/web/1-WIP/PRD-2026-12-11-terminal-view-cap.md`.
  */
 
 import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
@@ -22,17 +32,13 @@ import {
   shouldShowVisibleTerminalStatusStrip,
   type TerminalConnectionStatus,
 } from "./connection/terminalConnectionStatus";
-import { TerminalView } from "./TerminalView";
 import type { TerminalViewHandle } from "./terminal/types";
 import { ConnectionTerminalChrome } from "./connection/ConnectionTerminalChrome";
 import { TerminalConnectionStatusBar } from "./connection/TerminalConnectionStatusBar";
 import { MobileTerminalKeyboard } from "./connection/MobileTerminalKeyboard";
-import { TerminalFileDropZone } from "./connection/TerminalFileDropZone";
 import { TerminalUploadButton } from "./connection/TerminalUploadButton";
-import { ShortcutDrawer } from "./connection/ShortcutDrawer";
 import { useIsMobile, useVisualViewport } from "tddy-ui-web";
-import { dChrome, dResize, dTerm, describeKey } from "./session/sessionDiagnostics";
-import { affordanceBtnStyle } from "./session/paneStyles";
+import { dChrome, describeKey } from "./session/sessionDiagnostics";
 import { PaneOverlays } from "./session/PaneOverlays";
 import { TerminalProbes } from "./session/TerminalProbes";
 import type { TerminalSessionProps } from "./session/types";
@@ -41,7 +47,7 @@ import { useHistoryDoubleBuffer } from "./session/useHistoryDoubleBuffer";
 import { useTestWindowHooks } from "./session/useLivePaneGates";
 import { useTerminalMirrors } from "./session/useTerminalMirrors";
 import { useLiveViewportFollow } from "./session/useLiveViewportFollow";
-import { JumpToLivePill } from "./session/JumpToLivePill";
+import { TerminalSessionPanes } from "./session/TerminalSessionPanes";
 import {
   useOwnedTerminalModel,
   useTerminalModelStore,
@@ -54,24 +60,24 @@ import { useTerminalViewSlot } from "./model/terminalViewSlots";
 export { describeKey } from "./session/sessionDiagnostics";
 export type { TerminalSessionProps } from "./session/types";
 export { HISTORY_THEME, LIVE_SCROLLBACK } from "./model/terminalModelStore";
+export { HISTORY_FILTER } from "./session/TerminalSessionPanes";
 
-/**
- * The history view's desaturation filter, over the page terminal's own `HISTORY_THEME` scheme, so
- * replayed output never reads as the live terminal.
- */
-export const HISTORY_FILTER = "grayscale(1) brightness(0.9)";
 /** Serial distinguishing simultaneously mounted bare terminals, whose models are private. */
 let privateTerminalSerial = 0;
 
 export function TerminalSession(props: TerminalSessionProps) {
-  // An owner keeping the terminal's state beyond this view names the model; without one, a private one.
+  // An owner that keeps the terminal's state beyond this view names the model; without one this
+  // mount owns a private model, acquired with its feed and released when it unmounts.
   if (props.modelKey !== undefined) {
     return <ModelBackedTerminalSession {...props} modelKey={props.modelKey} />;
   }
   return <PrivatelyOwnedTerminalSession {...props} />;
 }
 
-/** A bare `TerminalSession`: it owns its model for the mount — the feed closes when it unmounts. */
+/**
+ * A bare `TerminalSession`: it owns its model for the mount, which is what keeps its stream's
+ * lifetime where it was — the feed is closed when this component unmounts.
+ */
 function PrivatelyOwnedTerminalSession(props: TerminalSessionProps) {
   const { feed, sessionId } = props;
   const modelKey = useMemo(
@@ -126,10 +132,6 @@ function TerminalSessionView({
   debugMode = false,
   debugLogging = false,
 }: TerminalSessionProps & { model: TerminalModel }) {
-  const log = debugLogging
-    ? (...args: unknown[]) => console.log("[TerminalSession]", ...args)
-    : () => {};
-
   const granted = useTerminalViewSlot(model.key, shown);
 
   const termRef = useRef<TerminalViewHandle>(null);
@@ -192,7 +194,8 @@ function TerminalSessionView({
     noteLiveModeSwitches,
   });
 
-  // Losing the view: remember where the live viewport was, so the next one lands there.
+  // Losing the view: remember where the live viewport was, so the next one lands there. The model
+  // outlives the view, and so does the engine's viewport state this reads.
   useEffect(() => {
     if (!granted) return;
     return () => {
@@ -203,9 +206,12 @@ function TerminalSessionView({
 
   /**
    * The one path to the feed's input side — xterm.js's `onData`, the resize OSC and every affordance.
-   * `metered` is false for the terminal's own chatter: the resize OSC is not the operator's traffic
-   * (the PTY bridge parses it out; a terminal emits one the moment it is laid out), and counting it
-   * would have the I/O meter reading a few dozen bytes for a session nobody has typed into.
+   *
+   * `metered` is false for the terminal's own chatter. The resize OSC is not the operator's traffic:
+   * the PTY bridge parses it out of the input stream and the shell never sees it, and a terminal
+   * emits one the moment it is laid out. Counting it would have the inspector's I/O meter reading a
+   * few dozen bytes for a session nobody has typed into, which is the opposite of what that number
+   * is read for.
    */
   const writeToFeed = (data: string | Uint8Array, metered: boolean) => {
     // Nothing is reading the far end any more. Queueing bytes for a PTY that has exited is how a
@@ -222,12 +228,13 @@ function TerminalSessionView({
   /** Send what the operator produced — keystrokes, shortcuts. */
   const sendInput = (data: string | Uint8Array) => writeToFeed(data, true);
 
-  /** Deliver dropped paths as a paste, which xterm.js wraps in bracketed-paste markers when the
-   *  program enabled them (Claude Code does, and attaches a pasted image path as an image) and
-   *  which reaches {@link sendInput} through `onData`. */
+  /** Deliver dropped paths the way a native terminal does: as a paste, which xterm.js wraps in
+   *  bracketed-paste markers when the program enabled them (Claude Code does, and attaches a pasted
+   *  image path as an image) and which reaches {@link sendInput} through `onData`. */
   const pasteInput = (text: string) => termRef.current?.paste?.(text);
 
-  // Expose text-insert and focus to the runtime (Files-tab click/tap route; focus-on-select).
+  // Expose text-insert and focus to the runtime (Files-tab click/tap route; focus-on-select). Refs
+  // keep the registered functions current without re-registering every render.
   const sendInputRef = useRef(sendInput);
   sendInputRef.current = sendInput;
   useEffect(() => {
@@ -242,7 +249,8 @@ function TerminalSessionView({
   // FIXME: test-only hooks; remove if real wheel/keystroke drivers become available in Cypress.
   useTestWindowHooks(termRef, olderTermRef);
 
-  // The status the chrome reports; a caller that states none claims nothing about the connection.
+  // The status the chrome reports. A caller that states none is not making a claim about the
+  // connection — the feed exists, so bytes can flow — and the raw readout stays out of the layout.
   const status: TerminalConnectionStatus = connectionStatus ?? "connected";
   const showStatusStrip =
     connectionStatus !== undefined &&
@@ -252,7 +260,8 @@ function TerminalSessionView({
     });
   const statusBarCompact = connectionChromePlacement === "none";
 
-  // Both set → the terminal can upload; narrowed here so the use sites need no non-null assertions.
+  // When both are present the terminal can upload; narrowing here removes the need for non-null
+  // assertions at every use site (the props are optional for the non-session reuse).
   const uploadTarget = sessionToken && sessionId ? { sessionToken, sessionId } : null;
 
   const mobileKeyboardAffordance = keyboardAffordanceShown ? (
@@ -276,66 +285,6 @@ function TerminalSessionView({
   });
 
   if (!granted) return null;
-
-  const terminal = (
-    <TerminalView
-      ref={termRef}
-      engine={model.live}
-      fontSize={fontSize}
-      minFontSize={minFontSize}
-      maxFontSize={maxFontSize}
-      containerMinHeightPx={terminalContainerMinHeightPx}
-      fixedViewportGrid={fixedViewportGrid}
-      sessionActive={!sessionEnded}
-      debugLogging={debugLogging}
-      preventFocusOnTap={keepsFocusOffTap}
-      onReady={() => {
-        termReadyRef.current = true;
-        setLiveTerminalReady(true);
-        refreshMirrors();
-        if (focusesOnReady) termRef.current?.focus();
-        // Land where the last view left the viewport — the live tip when it was following it.
-        const remembered = model.viewport;
-        if (remembered === "bottom") {
-          termRef.current?.scrollToBottom?.();
-        } else {
-          termRef.current?.scrollToLine?.(remembered);
-        }
-      }}
-      onData={(data) => {
-        sendInput(data);
-      }}
-      onResize={(size) => {
-        dResize(
-          "OSC resize send cols=%d rows=%d fixedGrid=%o",
-          size.cols,
-          size.rows,
-          fixedViewportGrid ?? null,
-        );
-        writeToFeed(`\x1b]resize;${size.cols};${size.rows}\x07`, false);
-      }}
-    />
-  );
-
-  const olderTerminal = (
-    <TerminalView
-      ref={olderTermRef}
-      engine={model.page}
-      fontSize={fontSize}
-      minFontSize={minFontSize}
-      maxFontSize={maxFontSize}
-      testId="terminal-older"
-      preventFocusOnTap
-      onReady={() => {
-        refreshMirrors();
-      }}
-      onScroll={() => {
-        refreshMirrors();
-      }}
-    />
-  );
-
-  const liveForeground = view === "live";
 
   return (
     <div
@@ -385,91 +334,48 @@ function TerminalSessionView({
             </div>
           </div>
         ) : (
-          <>
-            {/* Live pane: bounded normal-screen scrollback (LIVE_SCROLLBACK), so the wheel scrolls
-                the live output natively while it streams; the alternate screen never adds to it.
-                Foreground at the tip; mounted underneath while browsing history. */}
-            <div
-              data-testid="terminal-live-pane"
-              data-foreground={liveForeground ? "true" : "false"}
-              style={{
-                position: "absolute",
-                inset: 0,
-                zIndex: liveForeground ? 2 : 1,
-                visibility: liveForeground ? "visible" : "hidden",
-                pointerEvents: liveForeground ? "auto" : "none",
-              }}
-            >
-              {loadEarlierVisible ? (
-                <button
-                  type="button"
-                  data-testid="load-earlier-history"
-                  onClick={() => {
-                    void startForwardFill();
-                  }}
-                  style={affordanceBtnStyle}
-                >
-                  Load earlier output
-                </button>
-              ) : null}
-              {viewHistoryVisible ? (
-                <button
-                  type="button"
-                  data-testid="view-history"
-                  onClick={viewHistory}
-                  style={affordanceBtnStyle}
-                >
-                  View history
-                </button>
-              ) : null}
-              {uploadTarget ? (
-                <TerminalFileDropZone
-                  sessionToken={uploadTarget.sessionToken}
-                  sessionId={uploadTarget.sessionId}
-                  insertInput={pasteInput}
-                  readsLocalPaths={readsLocalPaths}
-                >
-                  {terminal}
-                </TerminalFileDropZone>
-              ) : (
-                terminal
-              )}
-              <JumpToLivePill visible={liveScrolledUp} onJump={jumpToLive} />
-              {mobileShortcuts && mobileShortcuts.length > 0 && (
-                <ShortcutDrawer shortcuts={mobileShortcuts} onSend={sendInput} />
-              )}
-            </div>
-            {/* Page pane: scrollback > 0, holds the forward-filled older history. Background while
-                being filled; swaps to the foreground once the fill completes. Hidden (not unmounted)
-                so its scrollback survives across swaps. */}
-            {canScrollBack ? (
-              <div
-                data-testid="terminal-page-pane"
-                data-foreground={!liveForeground ? "true" : "false"}
-                data-color-scheme="history"
-                style={{
-                  position: "absolute",
-                  inset: 0,
-                  zIndex: liveForeground ? 1 : 2,
-                  visibility: liveForeground ? "hidden" : "visible",
-                  pointerEvents: liveForeground ? "none" : "auto",
-                  filter: HISTORY_FILTER,
-                }}
-              >
-                {backToLiveVisible ? (
-                  <button
-                    type="button"
-                    data-testid="back-to-live"
-                    onClick={backToLive}
-                    style={affordanceBtnStyle}
-                  >
-                    Back to live
-                  </button>
-                ) : null}
-                {olderTerminal}
-              </div>
-            ) : null}
-          </>
+          <TerminalSessionPanes
+            model={model}
+            fontSize={fontSize}
+            minFontSize={minFontSize}
+            maxFontSize={maxFontSize}
+            terminalContainerMinHeightPx={terminalContainerMinHeightPx}
+            fixedViewportGrid={fixedViewportGrid}
+            sessionEnded={sessionEnded}
+            debugLogging={debugLogging}
+            preventFocusOnTap={keepsFocusOffTap}
+            focusesOnReady={focusesOnReady}
+            sessionToken={sessionToken}
+            sessionId={sessionId}
+            readsLocalPaths={readsLocalPaths}
+            mobileShortcuts={mobileShortcuts}
+            termRef={termRef}
+            olderTermRef={olderTermRef}
+            termReadyRef={termReadyRef}
+            onLiveReady={() => {
+              setLiveTerminalReady(true);
+              refreshMirrors();
+            }}
+            onRefreshMirrors={refreshMirrors}
+            onInput={(data) => {
+              sendInput(data);
+            }}
+            onResized={(size) => {
+              writeToFeed(`\x1b]resize;${size.cols};${size.rows}\x07`, false);
+            }}
+            pasteInput={pasteInput}
+            sendInput={sendInput}
+            view={view}
+            canScrollBack={canScrollBack}
+            loadEarlierVisible={loadEarlierVisible}
+            startForwardFill={startForwardFill}
+            viewHistoryVisible={viewHistoryVisible}
+            viewHistory={viewHistory}
+            backToLiveVisible={backToLiveVisible}
+            backToLive={backToLive}
+            liveScrolledUp={liveScrolledUp}
+            jumpToLive={jumpToLive}
+          />
         )}
         <PaneOverlays
           loading={loading}
@@ -478,9 +384,11 @@ function TerminalSessionView({
           sessionEnded={sessionEnded}
         />
       </div>
-      {/* The keyboard affordance rides with the connection chrome where there is any; where there
-          is none (the sessions screen, which shows connection state on its own overlay) it gets a
-          strip of its own along the bottom rather than a bar of chrome the pane does without. */}
+      {/* The keyboard affordance rides with the connection chrome where there is any — that bar is
+          already above the canvas and holds the rest of the controls. Where there is none (the
+          sessions screen, which shows connection state on its own overlay), it gets a strip of its
+          own along the bottom, next to the thumb that reaches for it, rather than a bar of chrome
+          the pane deliberately does without. */}
       {!connectionOverlay && mobileKeyboardAffordance ? (
         <div className="flex-shrink-0 flex items-center justify-center gap-2 border-t border-border bg-muted p-1">
           {mobileKeyboardAffordance}

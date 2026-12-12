@@ -151,7 +151,7 @@ below failing for this node's missing implementation.
 
 | Package | Change |
 |---|---|
-| tddy-terminal-web | engine attach/detach; `src/model/terminalModelStore.ts`, `src/model/terminalViewSlots.ts`; `TerminalSession` + `useFeedStream` / `useHistoryDoubleBuffer` re-homed onto the model; driver `cypress/support/drivers/terminalViewCapDriver.tsx` |
+| tddy-terminal-web | engine attach/detach; `src/model/terminalModelStore.ts`, `src/model/terminalViewSlots.ts`; `TerminalSession` + `useFeedStream` / `useHistoryDoubleBuffer` re-homed onto the model; the live/page pane pair with their affordances extracted into `src/session/TerminalSessionPanes.tsx`; driver `cypress/support/drivers/terminalViewCapDriver.tsx` |
 | tddy-session-web | `SessionRuntime.tsx`, `GrpcSessionTerminal.tsx`, `SessionChildRuntime.tsx`, `SessionMainPane.tsx` (shown-terminal reporting) |
 | tddy-storybook | `src/tddy-terminal-web/TerminalViewCap.stories.tsx` |
 | tddy-web | `cypress/e2e/terminal-view-cap-stories.cy.ts` |
@@ -211,7 +211,13 @@ Red run on the contract: bun 7/7 new fail (all others pass); engine contract 3 n
 
 ## Technical Debt & Production Readiness
 
-_(populated during development)_
+- **#1216's `TerminalSession.tsx` over-budget deferral closed here**
+  (`docs/dev/todo/2026-12-12-terminalsession-ts-reached-500-lines.md`, deleted in the same commit):
+  this node's work grew the file past the 500-production-line budget, and as the stack's top node
+  nothing above it touches the file any more, so the deferral's reason expired. The pane pair with
+  their affordances — the todo's named seam — was extracted into
+  `src/session/TerminalSessionPanes.tsx` behaviour-unchanged (`TerminalSession.tsx` 529 → 405
+  production lines); the terminal-web specs were re-run green on the extraction.
 
 ## Decisions & Trade-offs
 
