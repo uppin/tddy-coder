@@ -17,7 +17,8 @@ use tddy_terminal_rpc::TmuxSession;
 
 use super::{
     enable_target_tmux_clipboard, forwarded_agent_link, list_target_tmux_sessions,
-    target_agent_tmux_tab_command, target_tmux_tab_command, with_forwarded_agent_link,
+    target_agent_tmux_tab_command, target_tmux_attach_command, target_tmux_tab_command,
+    wait_for_dropped_clients_fragment, with_forwarded_agent_link,
 };
 use crate::remote_agent_launch::{
     remote_agent_pid_file, remote_agent_tmux_command, RemoteLaunchError,
@@ -152,8 +153,11 @@ fn an_agent_tab_makes_its_session_with_tddys_options_or_attaches_with_forwarding
 /// `has-session` says a session lives only when `FAKE_SESSION_LIVES` is 1 (otherwise it exits 1, the
 /// gone answer the creation guard skips on), `show-options` prints the `FAKE_SET_CLIPBOARD` value,
 /// `set-option` succeeds, `new-window` given a command runs it with `sh -c` (in the caller's
-/// working directory) as tmux runs a window's command, and `attach-session` names its session
-/// instead of attaching, so the command under test ends.
+/// working directory) as tmux runs a window's command, `list-clients` lists one client for its
+/// first `FAKE_ATTACHED_POLLS` calls and nothing after (a dropped client tmux has not reaped yet),
+/// and `attach-session` names its session instead of attaching, so the command under test ends.
+/// A stand-in `sleep` beside it records its call and returns at once, so a bounded wait costs no
+/// time.
 fn a_recording_tmux() -> (tempfile::TempDir, PathBuf) {
     use std::os::unix::fs::PermissionsExt as _;
     let dir = tempfile::tempdir().expect("a directory for the stand-in tmux");
@@ -170,6 +174,12 @@ case "$1" in
   has-session) [ "${FAKE_SESSION_LIVES:-0}" = 1 ];;
   show-options) echo "set-clipboard ${FAKE_SET_CLIPBOARD:-external}";;
   set-option) exit 0;;
+  list-clients)
+    polls=$(cat "$FAKE_TMUX_LOG.clients" 2>/dev/null || echo 0)
+    if [ "$polls" -lt "${FAKE_ATTACHED_POLLS:-0}" ]; then
+      echo $((polls + 1)) > "$FAKE_TMUX_LOG.clients"
+      echo "/dev/pts/3: $3 [80x24 xterm-256color] (utf8)"
+    fi;;
   new-window) if [ $# -ge 4 ]; then for a; do last=$a; done; /bin/sh -c "$last"; fi;;
   attach-session) echo "attached to $3";;
 esac
@@ -178,6 +188,14 @@ esac
     .expect("the stand-in tmux is written");
     std::fs::set_permissions(&tmux, std::fs::Permissions::from_mode(0o755))
         .expect("the stand-in tmux is made executable");
+    let sleep = dir.path().join("sleep");
+    std::fs::write(
+        &sleep,
+        "#!/bin/sh\necho \"sleep $*\" >> \"$FAKE_TMUX_LOG\"\n",
+    )
+    .expect("the stand-in sleep is written");
+    std::fs::set_permissions(&sleep, std::fs::Permissions::from_mode(0o755))
+        .expect("the stand-in sleep is made executable");
     // The target's login shell (`$SHELL -lc`), standing in without reading `/etc/profile`: on
     // macOS that runs `path_helper`, which puts the system's directories (and Homebrew's real
     // tmux) ahead of the stand-in's, so the recording tmux would never be called.
@@ -242,6 +260,7 @@ fn an_agent_tab_command_makes_its_session_with_tddys_options_then_enables_forwar
     assert_eq!(
         calls,
         vec![
+            "list-clients -t =tddy-s1-t1",
             "has-session -t =tddy-s1-t1",
             "new-session -d -s tddy-s1-t1 -n tddy-boot",
             "set-option -t =tddy-s1-t1: history-limit 10000",
@@ -277,6 +296,7 @@ fn an_agent_tab_command_leaves_an_explicitly_disabled_server_clipboard_off() {
     assert_eq!(
         calls,
         vec![
+            "list-clients -t =tddy-s1-t1",
             "has-session -t =tddy-s1-t1",
             "new-session -d -s tddy-s1-t1 -n tddy-boot",
             "set-option -t =tddy-s1-t1: history-limit 10000",
@@ -305,6 +325,7 @@ fn an_agent_tab_command_attaches_when_its_session_already_lives() {
     assert_eq!(
         calls,
         vec![
+            "list-clients -t =tddy-s1-t1",
             "has-session -t =tddy-s1-t1",
             "set-option -t =tddy-s1-t1: allow-passthrough on",
             "show-options -s set-clipboard",
@@ -358,6 +379,7 @@ fn a_target_main_agent_makes_its_session_with_tddys_options_then_attaches() {
     assert_eq!(
         with_the_agent_elided(calls),
         vec![
+            "list-clients -t =tddy-s1",
             "has-session -t =tddy-s1",
             "new-session -d -s tddy-s1 -n tddy-boot",
             "set-option -t =tddy-s1: history-limit 10000",
@@ -396,11 +418,165 @@ fn a_target_main_agent_attaches_to_its_living_session_without_starting_the_agent
         (calls, String::from_utf8_lossy(&output.stdout).into_owned()),
         (
             vec![
+                "list-clients -t =tddy-s1".to_string(),
                 "has-session -t =tddy-s1".to_string(),
                 "-T clipboard attach-session -t =tddy-s1".to_string(),
             ],
             "attached to =tddy-s1\n".to_string()
         )
+    );
+}
+
+/// The tmux calls and `sleep`s a command made while it waited for a client to leave `name`:
+/// `waits` polls that listed one, each followed by a pause, then the poll that listed none.
+fn waited_for_a_client_to_leave(name: &str, waits: usize) -> Vec<String> {
+    let poll = format!("list-clients -t ={name}");
+    let mut calls = Vec::new();
+    for _ in 0..waits {
+        calls.push(poll.clone());
+        calls.push("sleep 0.1".to_string());
+    }
+    calls.push(poll);
+    calls
+}
+
+#[test]
+fn a_re_attach_waits_for_the_dropped_client_to_leave_before_it_attaches() {
+    // Given a re-attach to tddy-s1 on a target whose tmux still lists the dropped client for two
+    // more polls
+    let (_dir, worktree) = a_worktree();
+    let command = target_tmux_attach_command(&worktree, "tddy-s1");
+
+    // When the command runs there
+    let (output, calls) = run_with_a_recording_tmux(&command, &[("FAKE_ATTACHED_POLLS", "2")]);
+
+    // Then it polled every 0.1 s until no client was listed, and only then attached, quietly
+    let mut expected = waited_for_a_client_to_leave("tddy-s1", 2);
+    expected.push("-T clipboard attach-session -t =tddy-s1".to_string());
+    assert_eq!(
+        (calls, String::from_utf8_lossy(&output.stderr).into_owned()),
+        (expected, String::new())
+    );
+}
+
+#[test]
+fn a_re_attach_attaches_at_once_when_no_client_is_attached() {
+    // Given a re-attach to tddy-s1 on a target whose tmux lists no client for it
+    let (_dir, worktree) = a_worktree();
+    let command = target_tmux_attach_command(&worktree, "tddy-s1");
+
+    // When the command runs there
+    let (output, calls) = run_with_a_recording_tmux(&command, &[]);
+
+    // Then one poll, no pause, and the attach
+    assert_eq!(
+        (calls, String::from_utf8_lossy(&output.stderr).into_owned()),
+        (
+            vec![
+                "list-clients -t =tddy-s1".to_string(),
+                "-T clipboard attach-session -t =tddy-s1".to_string(),
+            ],
+            String::new()
+        )
+    );
+}
+
+#[test]
+fn the_wait_attaches_anyway_with_a_warning_when_a_client_stays_attached_past_its_bound() {
+    // Given a wait of 3 pauses for tddy-s1, then the attach, on a target whose tmux keeps listing
+    // a client (the attach commands bound it at `DROPPED_CLIENT_WAIT_POLLS`; 3 keeps the run short)
+    let command = format!(
+        "{}; exec tmux -T clipboard attach-session -t '=tddy-s1'",
+        wait_for_dropped_clients_fragment("tddy-s1", 3)
+    );
+
+    // When the command runs there
+    let (output, calls) =
+        run_with_a_recording_tmux(&command, &[("FAKE_ATTACHED_POLLS", "1000000")]);
+
+    // Then it gave up after the bound — one poll more than pauses — warned naming the session, and
+    // attached anyway
+    let mut expected = waited_for_a_client_to_leave("tddy-s1", 3);
+    expected.push("-T clipboard attach-session -t =tddy-s1".to_string());
+    assert_eq!(
+        (calls, String::from_utf8_lossy(&output.stderr).into_owned()),
+        (
+            expected,
+            "tddy: a client is still attached to tmux session tddy-s1; attaching anyway\n"
+                .to_string()
+        )
+    );
+}
+
+#[test]
+fn a_target_main_agent_waits_for_the_dropped_client_before_it_makes_or_attaches_its_session() {
+    // Given the main agent's tmux command for session s1 (a Resume), on a target whose tddy-s1
+    // lives and still lists the dropped client for one more poll
+    let (_dir, worktree) = a_worktree();
+    let command =
+        remote_agent_tmux_command(&worktree, "s1", &an_agent_printing_where_it_runs(), &[]);
+
+    // When the command runs there
+    let (_output, calls) = run_with_a_recording_tmux(
+        &command,
+        &[("FAKE_SESSION_LIVES", "1"), ("FAKE_ATTACHED_POLLS", "1")],
+    );
+
+    // Then it waited for the client to leave before the guard and the attach
+    let mut expected = waited_for_a_client_to_leave("tddy-s1", 1);
+    expected.push("has-session -t =tddy-s1".to_string());
+    expected.push("-T clipboard attach-session -t =tddy-s1".to_string());
+    assert_eq!(calls, expected);
+}
+
+#[test]
+fn an_agent_tab_waits_for_the_dropped_client_before_it_makes_or_attaches_its_session() {
+    // Given an agent tab's command (a Resume) on a target whose tddy-s1-t1 lives and still lists
+    // the dropped client for one more poll
+    let (_dir, worktree) = a_worktree();
+    let command = target_agent_tmux_tab_command(&worktree, "tddy-s1-t1", "echo hi");
+
+    // When the command runs there
+    let (_output, calls) = run_with_a_recording_tmux(
+        &command,
+        &[("FAKE_SESSION_LIVES", "1"), ("FAKE_ATTACHED_POLLS", "1")],
+    );
+
+    // Then it waited for the client to leave before the guard, the forwarding and the attach
+    let mut expected = waited_for_a_client_to_leave("tddy-s1-t1", 1);
+    expected.extend(
+        [
+            "has-session -t =tddy-s1-t1",
+            "set-option -t =tddy-s1-t1: allow-passthrough on",
+            "show-options -s set-clipboard",
+            "set-option -s set-clipboard on",
+            "-T clipboard attach-session -t =tddy-s1-t1",
+        ]
+        .map(String::from),
+    );
+    assert_eq!(calls, expected);
+}
+
+#[test]
+fn a_tmux_tab_on_a_persons_session_never_waits_for_its_clients() {
+    // Given a tab attaching to a person's own tmux session `work`, which the person has a client
+    // attached to
+    let (_dir, worktree) = a_worktree();
+    let command = target_tmux_tab_command(&worktree, "work", None);
+
+    // When the command runs there
+    let (_output, calls) = run_with_a_recording_tmux(
+        &command,
+        &[("FAKE_SESSION_LIVES", "1"), ("FAKE_ATTACHED_POLLS", "5")],
+    );
+
+    // Then it never asked for the session's clients: the guard, then the attach
+    assert_eq!(
+        calls,
+        vec![
+            "has-session -t =work",
+            "-T clipboard attach-session -t =work",
+        ]
     );
 }
 

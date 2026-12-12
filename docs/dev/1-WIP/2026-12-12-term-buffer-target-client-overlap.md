@@ -3,7 +3,7 @@
 **Date**: 2026-12-12
 **Status**: 🚧 In Progress
 **Type**: Bug Fix
-**PR**: _opened in pass 2_ — `feature/term-buffer/target-client-overlap`
+**PR**: [#1223](https://github.com/uppin/tddy-coder/pull/1223) — `feature/term-buffer/target-client-overlap`
 **Complexity**: 3 — one package (tddy-agent-launch); one shell fragment wired into three command builders; stand-in-shell tests for a bounded poll loop (a stand-in `sleep` keeps them instant); a real-tmux acceptance test loses its test-side settle; the race itself is not reproducible on demand
 
 ## Prerequisites
@@ -26,7 +26,7 @@
 
 ## Summary
 
-A shell fragment, `wait_for_dropped_clients_fragment(name)`, polls `tmux list-clients -t =<name>` on
+A shell fragment, `wait_for_dropped_clients_fragment(name, polls)`, polls `tmux list-clients -t =<name>` on
 the target until it lists nothing, for up to 100 polls of 0.1 s. At the bound it warns on stderr and
 continues. It runs first in the three commands that attach to tddy's own target tmux sessions.
 
@@ -40,15 +40,16 @@ See the PRD. The operator's decisions (2026-12-12): wait for **no client** liste
 - `packages/tddy-agent-launch/src/remote_agent_launch/target_tmux_tab.rs`:
   - `pub(crate) const DROPPED_CLIENT_WAIT_POLLS: u32 = 100;`
   - `pub(crate) const DROPPED_CLIENT_POLL_SECONDS: &str = "0.1";`
-  - `pub(crate) fn wait_for_dropped_clients_fragment(name: &str) -> String`. This is the loop
-    `n=0; while [ -n "$(tmux list-clients -t '=<name>' 2>/dev/null)" ]; do if [ "$n" -ge 100 ];
-    then echo 'tddy: a client is still attached to tmux session <name> after 10s; attaching
-    anyway' >&2; break; fi; n=$((n+1)); sleep 0.1; done`. The exact text is pinned by the tests;
-    every name is shell-quoted.
+  - `pub(crate) fn wait_for_dropped_clients_fragment(name: &str, polls: u32) -> String`. This is
+    the loop `n=0; while [ -n "$(tmux list-clients -t '=<name>' 2>/dev/null)" ]; do if [ "$n" -ge
+    <polls> ]; then echo 'tddy: a client is still attached to tmux session <name>; attaching
+    anyway' >&2; break; fi; n=$((n+1)); sleep 0.1; done`. The tests pin the calls it makes and the
+    warning's exact text; every name is shell-quoted. `polls` is a parameter so the bound test can
+    run 3 polls: 100 polls under the stand-ins cost ~17 s of process spawns on macOS.
   - `target_tmux_attach_command` (every re-attach) and `target_agent_tmux_tab_command` (agent tab
-    start and Resume) run it first.
+    start and Resume) run it first, with `DROPPED_CLIENT_WAIT_POLLS`.
 - `packages/tddy-agent-launch/src/remote_agent_launch.rs::remote_agent_tmux_command` (main start and
-  Resume, as n4 left it) runs it first.
+  Resume, as n4 left it) runs it first, with `DROPPED_CLIENT_WAIT_POLLS`.
 - `packages/tddy-agent-launch/tests/remote_agent_launch_acceptance.rs`:
   `a_second_launch_in_tmux_re_attaches_to_the_running_agent` drops #1218's test-side settle (the
   `eventually_awaiting` on `list-clients`), because the relaunch now waits itself. It keeps the
@@ -133,11 +134,14 @@ returns at once, so the 10 s bound costs nothing.
 
 - re-attach: a client listed twice → `list-clients`, `sleep 0.1`, ×2, then `list-clients`, then the attach; no stderr
 - re-attach: nothing listed → `list-clients`, attach
-- re-attach: a client that stays → 101 `list-clients`, 100 sleeps, the warning naming the session on stderr, the attach
+- the fragment with a bound of 3, a client that stays → 4 `list-clients`, 3 pauses, the exact warning on stderr, the attach
 - main agent command: waits before `has-session`
 - agent tab command: waits before `has-session`
 - guard: a person's tmux tab never lists clients
-- updated to State B: n4's two main-agent tests, the three agent-tab recording tests, and the agent-tab exact-string test
+- updated to State B: n4's two main-agent tests and the three agent-tab recording tests
+- left to `/green`: the agent-tab exact-string test
+  (`an_agent_tab_makes_its_session_with_tddys_options_or_attaches_with_forwarding_enabled`). It pins
+  the whole command's text, so it takes the fragment's final text.
 
 ## Decisions
 
@@ -154,4 +158,10 @@ returns at once, so the 10 s bound costs nothing.
 
 ## Progress
 
-- 2026-12-12: planned (pass 1).
+- 2026-12-12: planned (pass 1). Branch cut on n4's contract `0272dcc32`.
+- 2026-12-12: contract. **6e approved by the operator**, including the in-command wait (warning in
+  the terminal, not the daemon log). Five new tests fail because no command lists clients; the
+  bound test fails on the `todo!()` body; the guard passes. Five existing tests now expect the
+  wait. With n4 and n5 implemented in scratch, 40 of 41 tests in the two modules passed; the one
+  left is the agent-tab exact-string test, which `/green` updates. The scratch code was reverted.
+  The acceptance test's test-side settle is dropped; that test runs on CI only (red on macOS).

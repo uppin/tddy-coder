@@ -1207,26 +1207,11 @@ async fn a_second_launch_in_tmux_re_attaches_to_the_running_agent() {
     let first = agent.report().await;
     daemon.manager.stop_session(SESSION_ID).await;
 
-    // The dropped client is fully gone from the target's tmux before the relaunch: the stop tears
-    // the client's terminal down while the relaunch attaches, and a client killed inside that
-    // overlap can take the target's tmux server — the session and the agent with it — down (seen
-    // on tmux 3.6a), which would start the agent anew through no fault of the launch. A real
-    // resume reaches the target long after its drop settled, so the test settles first what the
-    // product's timing does: the dead client is reaped, and the session it was attached to still
-    // lives.
-    eventually_awaiting(
-        "the dropped client to leave the target's tmux",
-        OBSERVE,
-        || async {
-            (target
-                .tmux(&["list-clients", "-t", &the_sessions_tmux_session()])
-                .stdout
-                .is_empty())
-            .then_some(())
-            .ok_or_else(|| "the dropped client is still attached".to_string())
-        },
-    )
-    .await;
+    // The stop leaves the agent's tmux session running. The relaunch comes at once, while the
+    // dropped client may still be being torn down: a client killed inside that overlap can take
+    // the target's tmux server, and the agent with it, down (seen on tmux 3.6a). The relaunch's
+    // own command waits for the dropped client to leave first (`#term-buffer` 5/5), so the test
+    // does not settle it.
     assert!(
         target.has_tmux_session(&the_sessions_tmux_session()),
         "the agent's tmux session did not outlive its client's stop"
