@@ -62,11 +62,12 @@
 ## Placement
 
 **Streak:** `#term-buffer` — n4 of 5
-**Unit:** stack `tmux-mouse`: #1218 (n2) · **n4** · n5
-**Base:** `feature/term-buffer/tmux-mouse` (#1218)
-**Why here:** consumes #1218's unmerged `target_tddy_tmux_session_fragment`, `TDDY_BOOT_WINDOW`
-and `TDDY_TMUX_HISTORY_LIMIT`, and its recording-tmux test harness. n5 builds on this node's new
-command body.
+**Unit:** gh stack #1224: **n4** (#1222) · n5 (#1223)
+**Base:** `master`. Planned on #1218, which merged (2026-12-12, `94e0d3a61`) during pass 2; rebased
+onto master and retargeted.
+**Why here:** consumes #1218's `target_tddy_tmux_session_fragment`, `TDDY_BOOT_WINDOW`,
+`TDDY_TMUX_HISTORY_LIMIT` and its recording-tmux test harness, all on master now. It is the stack
+root because n5 builds on this node's new command body.
 
 ## Dependencies
 
@@ -83,7 +84,7 @@ for the missing session creation.
 ## Green wave
 
 **Wave:** 2 of 3
-**Greenable independently:** yes, once #1218 is green (it is). The tests are stand-in-shell unit tests.
+**Greenable independently:** yes. #1218 has merged, and the tests are stand-in-shell unit tests.
 **Concurrent with:** nothing open
 **Blocks:** n5 `target-client-overlap`
 
