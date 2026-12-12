@@ -141,11 +141,12 @@ fn an_agent_tab_makes_its_session_with_tddys_options_or_attaches_with_forwarding
     // When
     let command = target_agent_tmux_tab_command(Path::new(WORKTREE), "tddy-s1-t1", "claude");
 
-    // Then it makes the session with tddy's options when none lives (a living one is left as it is
-    // by the guard), enables forwarding on it either way, and attaches as a clipboard client
+    // Then it first waits for the dropped client, makes the session with tddy's options when none
+    // lives (a living one is left as it is by the guard), enables forwarding on it either way, and
+    // attaches as a clipboard client
     assert_eq!(
         command,
-        r#"cd '/home/dev/repo/.worktrees/s1' && exec "${SHELL:-/bin/sh}" -lc 'tmux has-session -t '"'"'=tddy-s1-t1'"'"' 2>/dev/null || { tmux new-session -d -s '"'"'tddy-s1-t1'"'"' -n tddy-boot; tmux set-option -t '"'"'=tddy-s1-t1:'"'"' history-limit 10000; tmux set-option -t '"'"'=tddy-s1-t1:'"'"' mouse on; tmux new-window -t '"'"'=tddy-s1-t1:'"'"' '"'"'claude'"'"'; tmux kill-window -t '"'"'=tddy-s1-t1:tddy-boot'"'"'; }; tmux set-option -t '"'"'=tddy-s1-t1:'"'"' allow-passthrough on 2>/dev/null; if [ "$(tmux show-options -s set-clipboard 2>/dev/null)" = "set-clipboard external" ]; then tmux set-option -s set-clipboard on 2>/dev/null; fi; exec tmux -T clipboard attach-session -t '"'"'=tddy-s1-t1'"'"''"#
+        r#"cd '/home/dev/repo/.worktrees/s1' && exec "${SHELL:-/bin/sh}" -lc 'n=0; while [ -n "$(tmux list-clients -t '"'"'=tddy-s1-t1'"'"' 2>/dev/null)" ]; do if [ "$n" -ge 100 ]; then echo '"'"'tddy: a client is still attached to tmux session tddy-s1-t1; attaching anyway'"'"' >&2; break; fi; n=$((n+1)); sleep 0.1; done; tmux has-session -t '"'"'=tddy-s1-t1'"'"' 2>/dev/null || { tmux new-session -d -s '"'"'tddy-s1-t1'"'"' -n tddy-boot; tmux set-option -t '"'"'=tddy-s1-t1:'"'"' history-limit 10000; tmux set-option -t '"'"'=tddy-s1-t1:'"'"' mouse on; tmux new-window -t '"'"'=tddy-s1-t1:'"'"' '"'"'claude'"'"'; tmux kill-window -t '"'"'=tddy-s1-t1:tddy-boot'"'"'; }; tmux set-option -t '"'"'=tddy-s1-t1:'"'"' allow-passthrough on 2>/dev/null; if [ "$(tmux show-options -s set-clipboard 2>/dev/null)" = "set-clipboard external" ]; then tmux set-option -s set-clipboard on 2>/dev/null; fi; exec tmux -T clipboard attach-session -t '"'"'=tddy-s1-t1'"'"''"#
     );
 }
 
@@ -158,12 +159,17 @@ fn an_agent_tab_makes_its_session_with_tddys_options_or_attaches_with_forwarding
 /// and `attach-session` names its session instead of attaching, so the command under test ends.
 /// A stand-in `sleep` beside it records its call and returns at once, so a bounded wait costs no
 /// time.
+///
+/// The three stubs are written through [`write_executable_script`], which never holds a write fd
+/// to them in this process: a sibling test's fork would carry one into a forked worker, and the
+/// stub's exec would then answer `ETXTBSY` for as long as that worker lived — seen once in twenty
+/// parallel runs as a command whose stand-ins never ran at all.
 fn a_recording_tmux() -> (tempfile::TempDir, PathBuf) {
-    use std::os::unix::fs::PermissionsExt as _;
+    use tddy_testing_commons::stub_scripts::write_executable_script;
     let dir = tempfile::tempdir().expect("a directory for the stand-in tmux");
     let log = dir.path().join("tmux.log");
     let tmux = dir.path().join("tmux");
-    std::fs::write(
+    write_executable_script(
         &tmux,
         r#"#!/bin/sh
 echo "$@" >> "$FAKE_TMUX_LOG"
@@ -184,29 +190,20 @@ case "$1" in
   attach-session) echo "attached to $3";;
 esac
 "#,
-    )
-    .expect("the stand-in tmux is written");
-    std::fs::set_permissions(&tmux, std::fs::Permissions::from_mode(0o755))
-        .expect("the stand-in tmux is made executable");
+    );
     let sleep = dir.path().join("sleep");
-    std::fs::write(
+    write_executable_script(
         &sleep,
         "#!/bin/sh\necho \"sleep $*\" >> \"$FAKE_TMUX_LOG\"\n",
-    )
-    .expect("the stand-in sleep is written");
-    std::fs::set_permissions(&sleep, std::fs::Permissions::from_mode(0o755))
-        .expect("the stand-in sleep is made executable");
+    );
     // The target's login shell (`$SHELL -lc`), standing in without reading `/etc/profile`: on
     // macOS that runs `path_helper`, which puts the system's directories (and Homebrew's real
     // tmux) ahead of the stand-in's, so the recording tmux would never be called.
     let login_shell = dir.path().join("login-shell");
-    std::fs::write(
+    write_executable_script(
         &login_shell,
         "#!/bin/sh\n[ \"$1\" = -lc ] || [ \"$1\" = -c ] || exit 64\nexec /bin/sh -c \"$2\"\n",
-    )
-    .expect("the stand-in login shell is written");
-    std::fs::set_permissions(&login_shell, std::fs::Permissions::from_mode(0o755))
-        .expect("the stand-in login shell is made executable");
+    );
     (dir, log)
 }
 
@@ -228,6 +225,16 @@ fn run_with_a_recording_tmux(
         run.env(key, value);
     }
     let output = run.output().expect("a shell runs on this host");
+    // Every caller's command is meant to succeed; a failure here is named with what the target's
+    // shell saw, so a silent no-output run — nothing in the log, nothing on stdout — is diagnosed
+    // rather than guessed at.
+    assert!(
+        output.status.success(),
+        "the command failed {:?}: stderr {}, stdout {}",
+        output.status,
+        String::from_utf8_lossy(&output.stderr),
+        String::from_utf8_lossy(&output.stdout),
+    );
     let calls = std::fs::read_to_string(&log)
         .unwrap_or_default()
         .lines()

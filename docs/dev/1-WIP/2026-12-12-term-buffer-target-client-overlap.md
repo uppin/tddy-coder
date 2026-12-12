@@ -166,3 +166,13 @@ returns at once, so the 10 s bound costs nothing.
   wait. With n4 and n5 implemented in scratch, 40 of 41 tests in the two modules passed; the one
   left is the agent-tab exact-string test, which `/green` updates. The scratch code was reverted.
   The acceptance test's test-side settle is dropped; that test runs on CI only (red on macOS).
+- 2026-12-12: green. Fragment implemented and wired into the re-attach, main-agent and agent-tab
+  commands; the exact-string test pinned with the wait prepended. The 20-run flakiness proof
+  caught a test-harness race, not the wait: the recording tmux's stubs were written with
+  `std::fs::write`, and a sibling test's fork carried the write fd into a non-exec'ing child, so
+  the stub's exec answered `ETXTBSY` and the command under test ran nothing (1 in 20, then 1 in
+  30 runs; 0 in 60 isolated). Fixed at the write site with
+  [`write_executable_script`](../../packages/tddy-testing-commons/src/stub_scripts.rs) — the
+  `#1051` fix for the same race — and the proof re-run: 50 of 50 module runs green. Scoped gates:
+  `./test -p tddy-agent-launch` green, `cargo clippy -p tddy-agent-launch --all-targets -D
+  warnings` clean, `cargo fmt -p tddy-agent-launch --check` clean.
