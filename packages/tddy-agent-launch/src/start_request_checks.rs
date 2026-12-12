@@ -142,8 +142,21 @@ pub(crate) fn refuse_an_unsupported_cli_session_start(
 /// and an unset choice is the caller's default — a start naming a target (Coder or SSH) runs in
 /// tmux, a start on this host does not (`#target-tmux-default` 1/2).
 pub(crate) fn effective_run_in_tmux(req: &StartSessionRequest) -> bool {
-    // TODO(n1): implement — resolve an unset choice from the start's target.
-    req.run_in_tmux.unwrap_or(false)
+    match req.run_in_tmux {
+        Some(explicit) => explicit,
+        None => names_a_target(req.target.as_ref()),
+    }
+}
+
+/// Whether a start names a machine the daemon reaches through a remote shell. A target proto that
+/// names no usable machine — no kind, or an ssh alias that is empty — names none: the start is
+/// refused as malformed by [`refuse_a_target_combination`] before anything is created, so its
+/// tmux resolution reads it as naming no target and the target's own refusal is what the caller
+/// sees.
+fn names_a_target(target: Option<&tddy_service::proto::session::SessionTarget>) -> bool {
+    crate::remote_agent_launch::session_target_of_proto(target)
+        .map(|target| target.is_some())
+        .unwrap_or(false)
 }
 
 /// Whether `session_type` is a CLI agent's — declared with an `agent_cli` launch — which runs its

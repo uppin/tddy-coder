@@ -84,21 +84,32 @@ impl StandInSshTarget {
     /// machine's own, and its `PATH` starts with [`Self::agents_dir`], where a test installs the
     /// agent a start runs by its bare command. The rest of its `PATH` is this process's.
     pub fn behind_ssh() -> Self {
-        Self::behind_ssh_with_a_path_after_its_agents("\"$PATH\"")
+        Self::behind_ssh_with_a_path_after_its_agents(|_| "\"$PATH\"".to_string())
     }
 
     /// A machine as [`Self::behind_ssh`] makes one, whose `PATH` holds [`Self::agents_dir`] and the
     /// system's own directories (`/usr/bin:/bin`) only, never this process's `PATH`: an agent not
     /// installed in its agents directory is not found there, whatever this host has installed.
     pub fn behind_ssh_with_only_the_system_path() -> Self {
-        Self::behind_ssh_with_a_path_after_its_agents("/usr/bin:/bin")
+        Self::behind_ssh_with_a_path_after_its_agents(|_| "/usr/bin:/bin".to_string())
+    }
+
+    /// A machine as [`Self::behind_ssh`] makes one, whose login `PATH` holds its agents directory
+    /// and its own `bin` only — the directories the stand-in machine itself owns — never the
+    /// system's or this process's: an agent installed in its agents directory is found there, and
+    /// no system tool is, tmux among them, whatever this host runs.
+    pub fn behind_ssh_without_tmux() -> Self {
+        Self::behind_ssh_with_a_path_after_its_agents(|root| {
+            format!("'{}'", root.join("bin").display())
+        })
     }
 
     /// `rest` is what follows the machine's agents directory on its `PATH`, as the stand-in `ssh`
-    /// writes it.
-    fn behind_ssh_with_a_path_after_its_agents(rest: &str) -> Self {
+    /// writes it, from the machine's own directory.
+    fn behind_ssh_with_a_path_after_its_agents(rest: impl FnOnce(&Path) -> String) -> Self {
         let dir = tempfile::tempdir().expect("a directory standing for the machine");
         let root = std::fs::canonicalize(dir.path()).expect("the machine's directory resolves");
+        let rest = rest(&root);
         let bin = root.join("bin");
         std::fs::create_dir_all(&bin).expect("a directory for the stand-in ssh");
         write_executable(&bin.join("login-shell"), A_TARGET_LOGIN_SHELL);
@@ -189,6 +200,30 @@ exit $?
 }
 
 impl StandInSshTarget {
+    /// The machine stops answering its connections: its stand-in `ssh` still answers the one `-G`
+    /// question the daemon host asks its own client before it dials a target (`#key-unlock` 6/7),
+    /// then fails every connection as OpenSSH does — the complaint on stderr, exit 255, the
+    /// remote command never run.
+    pub fn the_connection_fails(&self, hostname: &str) {
+        let connection_key = self.root.join("connection-key");
+        write_executable_script(
+            &self.root.join("bin/ssh"),
+            &format!(
+                r#"#!/bin/sh
+if [ "$1" = -G ]; then
+  [ -f '{connection_key}' ] && printf 'identityfile %s\n' '{connection_key}'
+  exit 0
+fi
+echo "ssh: connect to host {hostname}: Could not resolve hostname {hostname}" >&2
+exit 255
+"#,
+                connection_key = connection_key.display(),
+                hostname = hostname,
+            ),
+        );
+        crate::stub_scripts::make_executable(&self.root.join("bin/ssh"));
+    }
+
     /// The machine's tmux — this host's binary, on the machine's own socket directory, so no test
     /// ever reaches a person's tmux server — run with `args`.
     pub fn tmux(&self, args: &[&str]) -> std::process::Output {

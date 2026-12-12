@@ -342,7 +342,8 @@ async fn a_tmux_run_on_a_target_without_tmux_is_refused_naming_tmux() {
         (refusal.code(), refusal.message()),
         (
             Code::FailedPrecondition,
-            "run_in_tmux needs tmux on the target: its login shell finds no `tmux` on its PATH"
+            "tmux is not on the target: its login shell finds no `tmux` on its PATH. Pass \
+             run_in_tmux = false to run the agent on the target without tmux"
         )
     );
 }

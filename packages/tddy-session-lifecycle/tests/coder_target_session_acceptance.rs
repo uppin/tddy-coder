@@ -66,8 +66,13 @@ const OBSERVE: Duration = Duration::from_secs(20);
 /// The login shell of the target: `$SHELL -lc <command>` runs the command under the `PATH` the
 /// stand-in set, whose first directory is the target's own `opt/agents` — where its agent is
 /// installed, as a target start runs the agent's bare command, never this host's path to it.
+///
+/// Inside tmux it also takes `-c <command>`: tmux runs a pane's command with its default shell,
+/// which is the login's (`$SHELL`) — the agent's window command since `#target-tmux-default` runs
+/// that way. Run with no arguments — as the pane shell of a tmux session on the target is — it
+/// becomes an interactive `/bin/sh`, the way a workspace's own shell would sit in its tmux pane.
 const A_TARGET_LOGIN_SHELL: &str =
-    "#!/bin/sh\n[ \"$1\" = -lc ] || exit 64\nexec /bin/sh -c \"$2\"\n";
+    "#!/bin/sh\n[ $# -eq 0 ] && exec /bin/sh\n[ \"$1\" = -lc ] || { [ -n \"$TMUX\" ] && [ \"$1\" = -c ]; } || exit 64\nexec /bin/sh -c \"$2\"\n";
 
 /// The workspace a session's agent runs in, for as long as it lives: a stand-in `coder` first on
 /// this process's `PATH`, and the directory standing for the workspace's filesystem.
@@ -91,7 +96,8 @@ command=$(printf '%s' "$*" | /usr/bin/sed 's#/home/dev#{root}/home/dev#g')
 export HOME='{root}'
 SHELL='{root}/bin/login-shell'
 PATH='{root}/opt/agents':"$PATH"
-export SHELL PATH
+TMUX_TMPDIR='{root}/tmp'
+export SHELL PATH TMUX_TMPDIR
 exec 3<&0
 /bin/sh -c "$command" <&3 3<&- &
 remote=$!
@@ -117,6 +123,9 @@ exit $?
         std::fs::create_dir_all(&bin).expect("a directory for the stand-in coder");
         write_executable(&bin.join("login-shell"), A_TARGET_LOGIN_SHELL);
         std::fs::create_dir_all(root.join("opt/agents")).expect("the target's agents directory");
+        // A tmux session on the workspace — the default on every target now — keeps its socket in
+        // the workspace's own directory, never a person's `/tmp/tmux-<uid>`.
+        std::fs::create_dir_all(root.join("tmp")).expect("the workspace's tmux socket directory");
         write_executable(
             &bin.join("coder"),
             &format!("#!/bin/sh\n{}", coder_body(&root)),

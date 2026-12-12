@@ -16,6 +16,8 @@ State A below is distilled from that file. Do not duplicate grep traces or file 
 - **tddy-service**: [README.md](../../packages/tddy-service/README.md) — `session.proto` field 47 changes type
 - **tddy-agent-launch**: [README.md](../../packages/tddy-agent-launch/README.md) — effective-tmux resolution, preflight, conflict checks
 - **tddy-tool-engine**: [README.md](../../packages/tddy-tool-engine/README.md) — `StartSession` tool tri-state argument
+- **tddy-testing-commons**: [README.md](../../packages/tddy-testing-commons/README.md) — the target stand-in gains a machine without tmux (`behind_ssh_without_tmux`) and a connection that fails (`the_connection_fails`), for this node's acceptance tests
+- **tddy-session-lifecycle**: the end-to-end acceptance tests of the target default (`remote_target_session_acceptance.rs`)
 
 ## Related Feature Documentation
 
@@ -93,11 +95,54 @@ Real dependency edges, as opposed to the branch line:
 
 ## Scope
 
-- [ ] `run_in_tmux` is a tri-state on the wire; regenerated bindings committed
-- [ ] Effective-tmux resolution for start, with the target default
-- [ ] Preflight, conflict refusal and tool argument follow the effective choice
-- [ ] Missing-tmux refusal names tmux and the opt-out; agent callers receive it verbatim
-- [ ] Tests under Testing Plan green; touched packages verified scoped
+- [x] `run_in_tmux` is a tri-state on the wire; regenerated bindings committed
+- [x] Effective-tmux resolution for start, with the target default
+- [x] Preflight, conflict refusal and tool argument follow the effective choice
+- [x] Missing-tmux refusal names tmux and the opt-out; agent callers receive it verbatim
+- [x] Tests under Testing Plan green; touched packages verified scoped
+
+### Green notes (2026-12-12)
+
+- `effective_run_in_tmux` resolves an unset choice through `session_target_of_proto`: a start
+  naming a usable Coder/SSH target runs in tmux; a malformed target proto names no machine (the
+  start is refused by `refuse_a_target_combination` before anything is created, so its tmux
+  resolution reads it as naming none).
+- The missing-tmux refusal now reads `tmux is not on the target: its login shell finds no `tmux`
+  on its PATH. Pass run_in_tmux = false to run the agent on the target without tmux`
+  (`FAILED_PRECONDITION`; an unreachable target stays `UNAVAILABLE`). The unit test asserting the
+  old wording was updated with it — the wording is this node's to change.
+- The end-to-end acceptance tests live in `remote_target_session_acceptance.rs`:
+  `a_target_start_with_no_tmux_choice_runs_its_agent_in_tmux`,
+  `a_tmux_less_target_refuses_an_unset_target_start_naming_the_opt_out` (nothing created),
+  `an_unset_target_start_on_an_unreachable_target_is_unavailable`. They needed two stand-in
+  helpers in `tddy-testing-commons::remote_target` — `StandInSshTarget::behind_ssh_without_tmux`
+  (login `PATH` holds the agents directory and the machine's own `bin` only) and
+  `the_connection_fails` (the `-G` question answered, every connection failed as OpenSSH does).
+- Tests the default legitimately moved, updated with it:
+  - `a_target_with_a_sandbox_is_refused` / `a_target_with_a_split_placement_is_refused`: an unset
+    choice is effectively a tmux run, so the conflict refusal (`run_in_tmux cannot be combined
+    with …`) is the one that fires, not the target-combination refusal.
+  - `the_remote_agents_exit_status_ends_the_terminal`: pins the direct-run contract (the
+    terminal reports the agent's status), so it starts with `run_in_tmux: Some(false)` — a tmux
+    run's terminal reports its client's status.
+  - `tmux_tabs::a_target_sessions_tmux_listing_lists_the_targets_tmux_sessions`: the listing now
+    carries the session's own agent tmux session beside the target user's; sorted comparison.
+  - `tmux_tabs::the_startup_re_attach_leaves_a_target_tmux_tab_whose_tmux_session_is_gone`: the
+    session's main agent now runs in tmux by default, so a stopped session's main tab is left for
+    Resume the same way its hand-written tab is; sorted comparison.
+- The Coder-workspace stand-in of `coder_target_session_acceptance.rs` needed the target default
+  to work on it at all: its login shell now takes `-c <command>` inside tmux (the agent's window
+  command runs as `$SHELL -c`) and no arguments (a tmux pane's default shell), and the workspace
+  keeps its tmux socket in its own `tmp/` directory — the SSH stand-in's shape, which is why
+  SSH-target tmux runs passed all along. With that, the suite is 8/8.
+- Environmental noise observed locally, none of it this change's: the sandbox suites and
+  `cursor_cli_session_acceptance` fail on cgroup v2 delegation (`Permission denied` — needs a
+  systemd `Delegate=yes` daemon); `session_sync_livekit_acceptance` needs a built
+  `tddy-remote-git-repo`; `target_git_key_session_acceptance`'s
+  `a_resume_refuses_when_the_target_can_no_longer_reach_its_git` fails identically with this
+  change stashed (the target fetch's `tddy-tools git-ssh` shim finds no `TDDY_SESSION_ID` on this
+  host); `tool_session_liveness_acceptance`'s signal test timed out once under build load and
+  passed standalone. CI (Linux) is the authority for the whole package.
 
 ## State A
 
@@ -132,8 +177,8 @@ Acceptance and unit tests, fluent style (Given/When/Then, one behaviour per test
 - [x] Run acceptance tests (verify they fail)
 - [x] USER REVIEW — acceptance tests
 - [x] TDD Red — write failing unit/integration tests
-- [ ] TDD Green — implement with quality code
-- [ ] Update documentation with progress
+- [x] TDD Green — implement with quality code
+- [x] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete
 - [ ] Run the touched packages' tests (`./test -p tddy-service`, `./test -p tddy-agent-launch`, `./test -p tddy-tool-engine`) — verify 100% pass
 - [ ] Validate changes (/validate-changes)
