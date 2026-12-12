@@ -11,6 +11,7 @@ import { create } from "@bufbuild/protobuf";
 import { OrchestratorDefaultsSchema, ProjectEntrySchema } from "tddy-client-web/gen/project_pb";
 import {
   NO_ORCHESTRATOR_DEFAULTS,
+  capableOrchestratorAgents,
   orchestratorDefaultsFor,
   orchestratorDefaultsMessage,
   resolveOrchestratorSessionType,
@@ -159,5 +160,23 @@ describe("resolveOrchestratorSessionType", () => {
   it("returns null when the host offers no capable agents", () => {
     // When / Then
     expect(resolveOrchestratorSessionType([], "antigravity-cli")).toBeNull();
+  });
+});
+
+describe("capableOrchestratorAgents", () => {
+  it("filters agents on the target host declaring project_home_main and a non-empty sessionType", () => {
+    // Given
+    const agents = [
+      { id: "claude", label: "Claude", sessionType: "claude-cli", capabilities: ["project_home_main"], daemonInstanceId: HOST_A },
+      { id: "codex", label: "Codex", sessionType: "codex-cli", capabilities: ["hooks"], daemonInstanceId: HOST_A },
+      { id: "agy", label: "Antigravity", sessionType: "antigravity-cli", capabilities: ["project_home_main"], daemonInstanceId: HOST_B },
+      { id: "blank", label: "Blank", sessionType: "", capabilities: ["project_home_main"], daemonInstanceId: HOST_A },
+    ];
+
+    // When
+    const capable = capableOrchestratorAgents(agents, HOST_A);
+
+    // Then
+    expect(capable.map((a) => a.sessionType)).toEqual(["claude-cli"]);
   });
 });

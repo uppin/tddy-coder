@@ -17,6 +17,7 @@ import { useProviderRoutes } from "./useProviderRoutes";
 import { useSelectableAgents } from "./useSelectableAgents";
 import {
   NO_ORCHESTRATOR_DEFAULTS,
+  capableOrchestratorAgents,
   orchestratorDefaultsMessage,
   resolveOrchestratorSessionType,
   type OrchestratorDefaultsChoice,
@@ -209,12 +210,7 @@ function DefaultsSectionBody({
   const [saving, setSaving] = useState(false);
 
   const { agents } = useSelectableAgents(catalogClient, daemonInstanceId);
-  const capableAgents = agents.filter(
-    (a) =>
-      a.daemonInstanceId === daemonInstanceId &&
-      a.capabilities.includes("project_home_main") &&
-      a.sessionType !== "",
-  );
+  const capableAgents = capableOrchestratorAgents(agents, daemonInstanceId);
   const sessionType = catalogClient
     ? resolveOrchestratorSessionType(capableAgents, choice.sessionType)
     : null;

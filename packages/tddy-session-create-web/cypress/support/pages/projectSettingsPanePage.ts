@@ -91,6 +91,9 @@ export const projectSettingsPanePage = {
   effortSelect: (projectId: string) =>
     within(() => projectSettingsPanePage.defaultsSection(projectId), TEST_IDS.createSessionEffortSelect),
 
+  effortOption: (projectId: string, level: string) =>
+    projectSettingsPanePage.effortSelect(projectId).find(`option[value='${level}']`),
+
   providerSelect: (projectId: string) =>
     within(() => projectSettingsPanePage.defaultsSection(projectId), TEST_IDS.createSessionProviderSelect),
 

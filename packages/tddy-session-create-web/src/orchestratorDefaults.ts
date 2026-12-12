@@ -1,4 +1,5 @@
 import type { OrchestratorDefaults, ProjectEntry } from "tddy-client-web/gen/project_pb";
+import type { SelectableAgent } from "./selectableAgentOptions";
 
 /**
  * What a new orchestrator for a project starts with on one host (`#orchestrators` 11/11): the
@@ -82,4 +83,19 @@ export function resolveOrchestratorSessionType(
   }
   const first = capableAgents.find((a) => a.sessionType !== "");
   return first ? first.sessionType : null;
+}
+
+/**
+ * Agents on `daemonInstanceId` that declare `project_home_main` and a non-empty `sessionType`
+ * — the candidates both Project Settings and NewSessionModal's Orchestrator kind select from.
+ */
+export function capableOrchestratorAgents<
+  T extends Pick<SelectableAgent, "daemonInstanceId" | "capabilities" | "sessionType">,
+>(agents: readonly T[], daemonInstanceId: string): T[] {
+  return agents.filter(
+    (a) =>
+      a.daemonInstanceId === daemonInstanceId &&
+      a.capabilities.includes("project_home_main") &&
+      a.sessionType !== "",
+  );
 }

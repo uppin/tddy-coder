@@ -53,6 +53,27 @@ function aProject(fields: Partial<ProjectSettingsProject> = {}): ProjectSettings
   });
 }
 
+const twoCapableAgentsResponse = () =>
+  create(ListAgentsResponseSchema, {
+    agents: [
+      create(AgentInfoSchema, {
+        id: "claude",
+        label: "Claude",
+        sessionType: "claude-cli",
+        capabilities: ["hooks", "managed_workflow", "project_home_main"],
+        effortLevels: ["low", "high"],
+      }),
+      create(AgentInfoSchema, {
+        id: "antigravity",
+        label: "Antigravity",
+        sessionType: "antigravity-cli",
+        capabilities: ["hooks", "managed_workflow", "project_home_main", "operator_notify"],
+        effortLevels: ["medium", "high"],
+      }),
+    ],
+    sessionTypes: [],
+  });
+
 const savedDefaults = (
   model: string,
   effort: string,
@@ -240,27 +261,7 @@ describe("ProjectSettingsPane", () => {
 
     it("picks an orchestrator agent when the host offers multiple project_home_main agents and saves sessionType", () => {
       // Given a host serving two `project_home_main` agents: Claude and Antigravity
-      const backend = aDaemon().onUnary(CatalogService.method.listAgents, () =>
-        create(ListAgentsResponseSchema, {
-          agents: [
-            create(AgentInfoSchema, {
-              id: "claude",
-              label: "Claude",
-              sessionType: "claude-cli",
-              capabilities: ["hooks", "managed_workflow", "project_home_main"],
-              effortLevels: ["low", "high"],
-            }),
-            create(AgentInfoSchema, {
-              id: "antigravity",
-              label: "Antigravity",
-              sessionType: "antigravity-cli",
-              capabilities: ["hooks", "managed_workflow", "project_home_main", "operator_notify"],
-              effortLevels: ["medium", "high"],
-            }),
-          ],
-          sessionTypes: [],
-        }),
-      );
+      const backend = aDaemon().onUnary(CatalogService.method.listAgents, twoCapableAgentsResponse);
       mountThePane(backend);
 
       // When the operator selects Antigravity as the project's default orchestrator agent and saves
@@ -284,27 +285,7 @@ describe("ProjectSettingsPane", () => {
 
     it("starts from saved sessionType and clears stale model, effort, and provider when changing agent", () => {
       // Given a host serving Claude and Antigravity, with Claude defaults saved
-      const backend = aDaemon().onUnary(CatalogService.method.listAgents, () =>
-        create(ListAgentsResponseSchema, {
-          agents: [
-            create(AgentInfoSchema, {
-              id: "claude",
-              label: "Claude",
-              sessionType: "claude-cli",
-              capabilities: ["hooks", "managed_workflow", "project_home_main"],
-              effortLevels: ["low", "high"],
-            }),
-            create(AgentInfoSchema, {
-              id: "antigravity",
-              label: "Antigravity",
-              sessionType: "antigravity-cli",
-              capabilities: ["hooks", "managed_workflow", "project_home_main", "operator_notify"],
-              effortLevels: ["medium", "high"],
-            }),
-          ],
-          sessionTypes: [],
-        }),
-      );
+      const backend = aDaemon().onUnary(CatalogService.method.listAgents, twoCapableAgentsResponse);
       mountThePane(backend, {
         project: aProject({
           orchestratorDefaults: savedDefaults("sonnet", "high", "acct-meta", "claude-cli"),
@@ -323,7 +304,7 @@ describe("ProjectSettingsPane", () => {
       settings.agentSelect(PROJECT).should("have.value", "antigravity-cli");
       settings.modelSelect(PROJECT).should("have.value", "");
       settings.effortSelect(PROJECT).should("have.value", "");
-      settings.effortSelect(PROJECT).find("option[value='medium']").should("exist");
+      settings.effortOption(PROJECT, "medium").should("exist");
       settings.providerSelect(PROJECT).should("have.value", "builtin");
     });
   });
