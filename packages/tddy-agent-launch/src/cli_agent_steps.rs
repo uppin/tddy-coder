@@ -361,11 +361,12 @@ fn carry_on_the_tool_server(
         registration.server.env.extend(tool_server_env);
         return;
     }
-    let names_a_file = matches!(
+    let registers_per_session_file = matches!(
         spec.agent.mcp,
         tddy_coding_agent_specs::McpSlot::File { .. }
+            | tddy_coding_agent_specs::McpSlot::OverlayDir { .. }
     );
-    if tool_server_env.is_empty() || !names_a_file {
+    if tool_server_env.is_empty() || !registers_per_session_file {
         return;
     }
     toolset.mcp = Some(McpRegistration {

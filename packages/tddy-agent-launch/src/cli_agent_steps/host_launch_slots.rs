@@ -18,6 +18,8 @@ pub(crate) struct HostLaunchSlots<'a> {
     pub system_prompt_file: Option<&'a Path>,
     /// `{home}` of a placed MCP path: the host's `$HOME`.
     pub home: Option<PathBuf>,
+    /// Daemon session id when an overlay slot needs `{session_id}` expansion without `hooks`.
+    pub session_id: Option<String>,
 }
 
 /// `agent`'s slots for a host launch in `worktree`, its registration files under `session_dir`. A
@@ -34,6 +36,7 @@ pub(crate) fn render_host_launch_slots(
         hooks,
         system_prompt_file,
         home,
+        session_id,
     } = slots;
     let AgentToolset {
         mcp,
@@ -57,6 +60,7 @@ pub(crate) fn render_host_launch_slots(
             append_system_prompt_file: system_prompt_file.map(Path::to_path_buf),
             hooks,
             home,
+            session_id,
         },
     )
     .map_err(|e| Status::internal(e.to_string()))

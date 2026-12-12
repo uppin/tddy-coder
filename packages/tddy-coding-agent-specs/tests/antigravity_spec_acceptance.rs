@@ -209,6 +209,7 @@ fn antigravity_hooks_slot_renders_overlay_hooks_json_and_add_dir_args() {
             route_env: &[],
         }),
         home: None,
+        session_id: None,
     };
 
     // When

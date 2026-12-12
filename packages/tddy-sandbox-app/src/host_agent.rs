@@ -205,6 +205,7 @@ pub fn build_host_agent_argv(args: HostAgentArgs) -> Result<Vec<String>> {
             append_system_prompt_file: None,
             hooks: None,
             home: None,
+            session_id: None,
         },
     )?;
     for (path, contents) in &rendered.files {
