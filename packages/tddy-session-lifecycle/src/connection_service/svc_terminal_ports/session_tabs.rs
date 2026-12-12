@@ -11,8 +11,9 @@ use tddy_core::tab_roster::{
     read_tab_roster, LaunchNode, AGENT_KIND, HARNESS_PROPERTY, SESSION_PROPERTY, TMUX_ATTACH_KIND,
 };
 
-use super::recorded_tabs::{wrapping_tmux, WrappingTmux};
 use super::DaemonSessionHost;
+use crate::connection_service::svc_terminal_ports::recorded_tabs::wrapping::wrapping_tmux;
+use crate::connection_service::svc_terminal_ports::recorded_tabs::wrapping::WrappingTmux;
 
 /// One tab of a session beside its main.
 #[derive(Debug, Clone, PartialEq, Eq)]

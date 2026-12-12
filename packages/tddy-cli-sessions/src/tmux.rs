@@ -18,8 +18,8 @@
 use std::path::{Path, PathBuf};
 
 use tddy_daemon_kernel::privilege_drop::{
-    plan_privilege_change_from, pty_user_env_overrides, resolve_pty_os_user,
-    resolve_target_account, CannotBecomeUser, EffectiveIdentity, ResolvedPtyUser,
+    plan_privilege_change_from, pty_user_env_overrides, resolve_target_account, CannotBecomeUser,
+    EffectiveIdentity, ResolvedPtyUser,
 };
 use tddy_daemon_kernel::spawn_as_user::run_output_as_user;
 
@@ -45,11 +45,16 @@ use tddy_terminal_rpc::TmuxSession;
 
 pub(crate) mod pane;
 pub mod pane_env;
+pub(crate) mod session;
+pub mod session_options;
 
-use crate::process_start::ProcessStart;
+#[cfg(test)]
 use pane::remain_on_exit_args;
 pub use pane::{capture_final_screen, pane_state, PaneState};
-use pane_env::{pane_command, remove_pane_env_file, write_pane_env_file, PaneEnvOwner};
+pub use session_options::{
+    create_tddy_tmux_session, ensure_tmux_new_tab_session, history_limit_args, mouse_on_args,
+    tddy_session_creation_steps, TDDY_BOOT_WINDOW, TDDY_TMUX_HISTORY_LIMIT,
+};
 
 /// The environment variable that names the tmux binary, as `TDDY_CLAUDE_BINARY` names Claude's.
 pub const TMUX_BINARY_ENV: &str = "TDDY_TMUX_BINARY";
@@ -91,22 +96,6 @@ pub fn tmux_session_name(raw: &str) -> Result<String, Status> {
         )));
     }
     Ok(name.to_string())
-}
-
-/// The argv of a tab's client on a new tmux session `name` in `worktree`; `-A` attaches instead
-/// when a session of that name already exists.
-pub fn tmux_new_session_argv(binary: &str, name: &str, worktree: &std::path::Path) -> Vec<String> {
-    vec![
-        binary.to_string(),
-        "-T".to_string(),
-        "clipboard".to_string(),
-        "new-session".to_string(),
-        "-A".to_string(),
-        "-s".to_string(),
-        name.to_string(),
-        "-c".to_string(),
-        worktree.to_string_lossy().into_owned(),
-    ]
 }
 
 /// The sessions `tmux list-sessions -F LIST_SESSIONS_FORMAT` printed.
@@ -280,23 +269,6 @@ pub fn agent_tab_tmux_session_name(session_id: &str, terminal_id: &str) -> Strin
     )
 }
 
-/// The arguments of `tmux new-session` that start the pane command `command` detached in a session
-/// `name`, in `worktree`: `new-session -d -s <name> -c <worktree> -- command`. The environment is not
-/// among them — see [`pane_env`].
-pub fn agent_new_session_args(name: &str, worktree: &Path, command: &[String]) -> Vec<String> {
-    let mut args = vec![
-        "new-session".to_string(),
-        "-d".to_string(),
-        "-s".to_string(),
-        name.to_string(),
-        "-c".to_string(),
-        worktree.to_string_lossy().into_owned(),
-        "--".to_string(),
-    ];
-    args.extend(command.iter().cloned());
-    args
-}
-
 /// The arguments of `tmux set-option` that let tmux-aware programs in session `name` copy to the
 /// viewer: `set-option -t =<name>: allow-passthrough on`. Such a program wraps its OSC 52 write in
 /// a tmux DCS passthrough, which tmux drops unless the window allows it — and drops it whatever
@@ -354,241 +326,10 @@ pub fn set_clipboard_needs_enabling(current: Option<&str>) -> bool {
     current == Some("external")
 }
 
-/// Start `argv` in a new detached tmux session `name` in `worktree`, as `os_user`, with `env` on the
-/// pane, and return the pane process's pid.
-///
-/// A tmux pane inherits the *server's* environment, not a client's, so the pane's environment —
-/// the target user's `HOME` and configured `PATH`, as a PTY child run as that user gets them, with
-/// `env` on top — is written to a `0600` file under `session_dir` that the pane sources, deletes and
-/// replaces with `argv` ([`pane_env`]). No value is on tmux's argv. A start that fails removes the
-/// file itself.
-///
-/// `remain_on_exit` keeps the pane — dead, with its final screen — after the agent exits, so an
-/// exit hook can read it with [`capture_final_screen`] (`#tmux-agent` 3/3); the hook's owner then
-/// ends the session with [`kill_tmux_session`].
-pub fn start_agent_tmux_session(
-    os_user: &str,
-    name: &str,
-    worktree: &Path,
-    session_dir: &Path,
-    env: &[(String, String)],
-    argv: &[String],
-    remain_on_exit: bool,
-) -> Result<u32, TmuxError> {
-    let account = resolve_pty_os_user(os_user).map_err(TmuxError::new)?;
-    let owner = (EffectiveIdentity::current().uid != account.uid).then_some(PaneEnvOwner {
-        uid: account.uid,
-        gid: account.gid,
-    });
-    let env_file = write_pane_env_file(session_dir, owner, &pane_environment(&account, env))?;
-    let args = agent_new_session_args(name, worktree, &pane_command(&env_file, argv));
-    let started = run_tmux_as_user(os_user, &args).and_then(|output| {
-        if output.status.success() {
-            Ok(())
-        } else {
-            Err(TmuxError::new(format!(
-                "tmux could not start session {name:?}: {}",
-                stderr_of(&output)
-            )))
-        }
-    });
-    if let Err(error) = started {
-        remove_pane_env_file(&env_file);
-        return Err(error);
-    }
-    if remain_on_exit {
-        keep_pane_after_exit(os_user, name)?;
-    }
-    // A session whose clipboard cannot be enabled still runs its agent: copies from its programs
-    // may not reach the viewer, which is logged, not fatal.
-    if let Err(error) = enable_tmux_clipboard(os_user, name) {
-        log::warn!(
-            target: "tddy_daemon::tmux",
-            "copies from programs in tmux session {name:?} of {os_user} may not reach the viewer: {error}"
-        );
-    }
-    pane_pid(os_user, name)
-}
-
-/// Let programs in `os_user`'s tmux session `name` copy to the viewer's clipboard:
-/// `allow-passthrough` on the session's own window (for tmux-aware programs, which wrap their
-/// OSC 52 write in a DCS passthrough), and the server's `set-clipboard` upgraded from the default
-/// `external` to `on` (for plain writes). An explicit `off` is left alone.
-///
-/// Both are attempted even when the first fails — an old tmux without `allow-passthrough` still
-/// forwards plain writes once `set-clipboard` is on — and the first failure is the error.
-pub fn enable_tmux_clipboard(os_user: &str, name: &str) -> Result<(), TmuxError> {
-    let passthrough = run_tmux_as_user(os_user, &allow_passthrough_args(name)).and_then(|output| {
-        if output.status.success() {
-            Ok(())
-        } else {
-            Err(TmuxError::new(format!(
-                "tmux could not pass programs' clipboard writes through session {name:?}: {}",
-                stderr_of(&output)
-            )))
-        }
-    });
-    let clipboard = upgrade_set_clipboard(os_user, name);
-    passthrough.and(clipboard)
-}
-
-/// Upgrade the server's `set-clipboard` from the default `external` to `on`, so plain OSC 52
-/// writes from panes reach clients. Anything else the server holds — `on`, an explicit `off`, or
-/// an unreadable value — is left alone ([`set_clipboard_needs_enabling`]).
-fn upgrade_set_clipboard(os_user: &str, name: &str) -> Result<(), TmuxError> {
-    let output = run_tmux_as_user(os_user, &show_set_clipboard_args())?;
-    if !output.status.success() {
-        return Err(TmuxError::new(format!(
-            "tmux could not read the server clipboard for session {name:?}: {}",
-            stderr_of(&output)
-        )));
-    }
-    let stdout = String::from_utf8_lossy(&output.stdout);
-    if !set_clipboard_needs_enabling(parse_set_clipboard(&stdout)) {
-        return Ok(());
-    }
-    let output = run_tmux_as_user(os_user, &set_clipboard_on_args())?;
-    if output.status.success() {
-        Ok(())
-    } else {
-        Err(TmuxError::new(format!(
-            "tmux could not forward programs' clipboard writes for session {name:?}: {}",
-            stderr_of(&output)
-        )))
-    }
-}
-
-/// Set `remain-on-exit` on session `name`, and if that fails, end the session: a start that reports
-/// an error must not leave an agent running that its caller believes never started.
-fn keep_pane_after_exit(os_user: &str, name: &str) -> Result<(), TmuxError> {
-    let args = remain_on_exit_args(name);
-    let set = run_tmux_as_user(os_user, &args).and_then(|output| {
-        if output.status.success() {
-            Ok(())
-        } else {
-            Err(TmuxError::new(format!(
-                "tmux could not keep the pane of session {name:?} after exit: {}",
-                stderr_of(&output)
-            )))
-        }
-    });
-    if let Err(error) = set {
-        let _ = kill_tmux_session(os_user, name);
-        return Err(error);
-    }
-    Ok(())
-}
-
-/// Kill the tmux session `name` of `os_user`, and with it the agent running in it. Killing a
-/// session that is not there is not an error.
-pub fn kill_tmux_session(os_user: &str, name: &str) -> Result<(), TmuxError> {
-    let args = vec![
-        "kill-session".to_string(),
-        "-t".to_string(),
-        exact_target(name),
-    ];
-    let output = run_tmux_as_user(os_user, &args)?;
-    if output.status.success() || reports_no_session(&stderr_of(&output)) {
-        return Ok(());
-    }
-    Err(TmuxError::new(format!(
-        "tmux could not kill session {name:?}: {}",
-        stderr_of(&output)
-    )))
-}
-
-/// Whether `os_user`'s tmux has a session `name`. A run that is refused (not as that user, or
-/// tmux not installed) answers `false`, and the reason is logged rather than dropped. A caller that
-/// must not read "could not ask" as "gone" — a check that a session survived its end — asks
-/// [`tmux_session_lives`] instead.
-pub fn tmux_session_alive(os_user: &str, name: &str) -> bool {
-    match tmux_session_lives(os_user, name) {
-        Ok(alive) => alive,
-        Err(refusal) => {
-            log::warn!(
-                target: "tddy_daemon::tmux",
-                "tmux session {name:?} of {os_user} is reported as not alive: {refusal}"
-            );
-            false
-        }
-    }
-}
-
-/// Whether `os_user`'s tmux has a session `name`, or why that cannot be told: tmux could not be run
-/// as that user. A tmux with no server running has no session, which is an answer.
-pub fn tmux_session_lives(os_user: &str, name: &str) -> Result<bool, TmuxError> {
-    let args = vec![
-        "has-session".to_string(),
-        "-t".to_string(),
-        exact_target(name),
-    ];
-    run_tmux_as_user(os_user, &args).map(|output| output.status.success())
-}
-
-/// The pid of the process in the first pane of `os_user`'s tmux session `name`.
-pub fn pane_pid(os_user: &str, name: &str) -> Result<u32, TmuxError> {
-    // `=<name>:` names the session's current window. A bare `=<name>` prints nothing for a pane
-    // format on tmux 3.6, so the window is named explicitly.
-    let args = vec![
-        "display-message".to_string(),
-        "-p".to_string(),
-        "-t".to_string(),
-        format!("{}:", exact_target(name)),
-        "#{pane_pid}".to_string(),
-    ];
-    let output = run_tmux_as_user(os_user, &args)?;
-    if !output.status.success() {
-        return Err(TmuxError::new(format!(
-            "tmux could not read the pane of session {name:?}: {}",
-            stderr_of(&output)
-        )));
-    }
-    let stdout = String::from_utf8_lossy(&output.stdout);
-    stdout.trim().parse::<u32>().map_err(|_| {
-        TmuxError::new(format!(
-            "tmux reported no pane pid for session {name:?}: {:?}",
-            stdout.trim()
-        ))
-    })
-}
-
-/// The pid of the process in the first pane of `os_user`'s tmux session `name` ([`pane_pid`]), and
-/// when that process started ([`crate::process_start::process_start`]) — read together, so a
-/// signal sent to the pid later can first check it still names the same process.
-pub fn pane_pid_and_start(os_user: &str, name: &str) -> Result<(u32, ProcessStart), TmuxError> {
-    let pid = pane_pid(os_user, name)?;
-    let start = crate::process_start::process_start(pid).ok_or_else(|| {
-        TmuxError::new(format!(
-            "the pane process {pid} of session {name:?} has no start time: it is gone"
-        ))
-    })?;
-    Ok((pid, start))
-}
-
-/// Kill tmux session `name` of `os_user` on the blocking pool. The caller is already failing or
-/// closing, so a kill that fails is logged — saying it was `why` (`"a start that failed"`, `"a tab
-/// that closed"`) — rather than returned; a session that is not there is not a failure.
-///
-/// The one copy of what `claude_cli_tmux::stop_tmux_session_of_failed_start` and
-/// `recorded_tabs::kill_tmux_session_blocking` each did (`#tab-hardening` 2/4).
-pub async fn kill_tmux_session_logged(os_user: &str, name: &str, why: &str) {
-    let (user, session) = (os_user.to_string(), name.to_string());
-    match tokio::task::spawn_blocking(move || kill_tmux_session(&user, &session)).await {
-        Ok(Ok(())) => {}
-        Ok(Err(error)) => {
-            log::warn!(
-                target: "tddy_daemon::tmux",
-                "could not stop tmux session {name:?} of {os_user} ({why}): {error}"
-            )
-        }
-        Err(error) => {
-            log::warn!(
-                target: "tddy_daemon::tmux",
-                "the stop of tmux session {name:?} of {os_user} ({why}) did not finish: {error}"
-            )
-        }
-    }
-}
+pub use crate::tmux::session::{
+    kill_tmux_session, kill_tmux_session_logged, pane_pid, pane_pid_and_start,
+    start_agent_tmux_session, tmux_session_alive, tmux_session_lives,
+};
 
 /// The `=`-prefixed target that names exactly `name`, not a session whose name it starts with.
 fn exact_target(name: &str) -> String {
@@ -743,32 +484,6 @@ mod tests {
     }
 
     #[test]
-    fn a_new_session_tab_creates_or_attaches_the_named_session_in_the_worktree() {
-        // When
-        let argv = tmux_new_session_argv(
-            "/usr/bin/tmux",
-            "work",
-            std::path::Path::new("/home/dev/feature"),
-        );
-
-        // Then
-        assert_eq!(
-            argv,
-            vec![
-                "/usr/bin/tmux",
-                "-T",
-                "clipboard",
-                "new-session",
-                "-A",
-                "-s",
-                "work",
-                "-c",
-                "/home/dev/feature"
-            ]
-        );
-    }
-
-    #[test]
     fn a_new_session_name_is_trimmed() {
         assert_eq!(tmux_session_name("  work ").unwrap(), "work");
     }
@@ -878,7 +593,7 @@ mod tests {
     }
 
     #[test]
-    fn an_agent_session_starts_detached_in_the_worktree_with_its_pane_command_and_no_environment() {
+    fn the_creation_steps_put_no_environment_value_on_tmux_s_argv() {
         // Given a pane environment holding a secret
         let session_dir = tempfile::tempdir().unwrap();
         let env_file = pane_env::write_pane_env_file(
@@ -893,30 +608,73 @@ mod tests {
         let argv = ["/usr/bin/claude".to_string(), "--session-id".to_string()];
 
         // When
-        let args = agent_new_session_args(
+        let steps = tddy_session_creation_steps(
             "tddy-01900000",
             std::path::Path::new("/home/dev/feature"),
             &pane_env::pane_command(&env_file, &argv),
         );
 
-        // Then
+        // Then the agent's window runs the pane command, and no step carries the environment value
+        // (the pane reads its environment from the file, not from tmux's argv)
+        let pane = pane_env::pane_command(&env_file, &argv);
+        let window = steps
+            .iter()
+            .find(|step| step[0] == "new-window")
+            .expect("a step makes the session's own window");
+        let mut expected_tail = vec!["--".to_string()];
+        expected_tail.extend(pane);
         assert_eq!(
-            args[..7],
-            [
-                "new-session",
-                "-d",
-                "-s",
-                "tddy-01900000",
-                "-c",
-                "/home/dev/feature",
-                "--"
-            ]
+            &window[window.len() - expected_tail.len()..],
+            expected_tail.as_slice()
         );
-        assert_eq!(args[args.len() - 2..], argv);
-        assert!(!args.iter().any(|a| a == "-e"), "{args:?}");
+        let printed = format!("{steps:?}");
         assert!(
-            args.iter().all(|a| !a.contains("sk-sentinel-secret")),
-            "no environment value is on tmux's argv: {args:?}"
+            !printed.contains("sk-sentinel-secret"),
+            "no environment value is on tmux's argv: {printed}"
+        );
+    }
+
+    #[test]
+    fn the_creation_steps_set_the_options_before_the_agents_window_exists() {
+        // When
+        let steps = tddy_session_creation_steps(
+            "tddy-01900000",
+            std::path::Path::new("/home/dev/feature"),
+            &["/usr/bin/claude".to_string()],
+        );
+
+        // Then the session is born on the placeholder window, given its history limit and mouse
+        // before the window that runs the agent is made, and the placeholder killed
+        assert_eq!(
+            steps,
+            vec![
+                vec![
+                    "new-session",
+                    "-d",
+                    "-s",
+                    "tddy-01900000",
+                    "-n",
+                    "tddy-boot"
+                ],
+                vec![
+                    "set-option",
+                    "-t",
+                    "=tddy-01900000:",
+                    "history-limit",
+                    "10000"
+                ],
+                vec!["set-option", "-t", "=tddy-01900000:", "mouse", "on"],
+                vec![
+                    "new-window",
+                    "-t",
+                    "=tddy-01900000:",
+                    "-c",
+                    "/home/dev/feature",
+                    "--",
+                    "/usr/bin/claude"
+                ],
+                vec!["kill-window", "-t", "=tddy-01900000:tddy-boot"],
+            ]
         );
     }
 

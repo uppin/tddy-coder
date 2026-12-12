@@ -5,6 +5,8 @@
 //! The file has one writer, [`tddy_cli_sessions::tab_roster_store::TabRosterStore`], held by the
 //! manager. A tab that exits on its own is not forgotten here: Resume brings it back.
 
+pub(super) mod wrapping;
+
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -12,18 +14,20 @@ use std::sync::Arc;
 use tddy_agent_launch::restore_tabs::{agent_launch_node, new_agent_tab, NewAgentTab};
 use tddy_cli_sessions::cli_session_manager::pty_handle::PtyHandle;
 use tddy_cli_sessions::tmux::{
-    agent_tab_tmux_session_name, ensure_reachable, kill_tmux_session, kill_tmux_session_logged,
-    start_agent_tmux_session, tmux_attach_argv, tmux_binary, tmux_new_session_argv,
+    agent_tab_tmux_session_name, ensure_reachable, ensure_tmux_new_tab_session, kill_tmux_session,
+    kill_tmux_session_logged, start_agent_tmux_session, tmux_attach_argv, tmux_binary,
     tmux_session_name,
 };
 use tddy_core::session_lifecycle::{unified_session_dir_path, validate_session_id_segment};
-use tddy_core::tab_roster::{read_tab_roster, LaunchNode, TabEntry, TMUX_KIND};
+use tddy_core::tab_roster::{read_tab_roster, LaunchNode, TabEntry};
 use tddy_daemon_kernel::privilege_drop::EffectiveIdentity;
 use tddy_rpc::Status;
 use tddy_terminal_rpc::proto::terminal_session::LaunchNode as WireLaunchNode;
 use tddy_terminal_rpc::service::{TerminalKind, TerminalLaunch};
 
 use super::CliManagerTerminalRoster;
+use crate::connection_service::svc_terminal_ports::recorded_tabs::wrapping::wrapping_tmux;
+use crate::connection_service::svc_terminal_ports::recorded_tabs::wrapping::WrappingTmux;
 
 /// A tab started by the roster, with the chain it was launched through (outermost first).
 pub(super) struct StartedTab {
@@ -154,7 +158,23 @@ impl CliManagerTerminalRoster {
         // The name is validated before anything else, so a refused name never reaches tmux.
         let name = tmux_session_name(session)?;
         ensure_reachable(os_user, &EffectiveIdentity::current())?;
-        let argv = tmux_new_session_argv(&tmux_binary(), &name, &worktree);
+        // The session is made with tddy's options only when none lives — a session the user made
+        // under this name, or an earlier tab's, is attached to as it is (`#term-buffer` 2/3).
+        {
+            let (os_user, worktree) = (os_user.to_string(), worktree.clone());
+            let tab_session = name.clone();
+            tokio::task::spawn_blocking(move || {
+                ensure_tmux_new_tab_session(&os_user, &tab_session, &worktree)
+            })
+            .await
+            .map_err(|e| Status::internal(format!("tmux task did not finish: {e}")))?
+            .map_err(|e| {
+                Status::failed_precondition(format!(
+                    "the tmux session {name:?} could not be made for the tab: {e}"
+                ))
+            })?;
+        }
+        let argv = tmux_attach_argv(&tmux_binary(), &name);
         self.start_tmux_client_tab(session_id, worktree, os_user, argv, &name)
             .await
     }
@@ -458,30 +478,4 @@ fn wire_node(node: LaunchNode) -> WireLaunchNode {
         kind: node.kind,
         properties: node.properties.into_iter().collect(),
     }
-}
-
-/// The tmux session a tab's chain records wrapping its agent, and where it runs.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) enum WrappingTmux {
-    /// On this host, run as `os_user`.
-    Here { name: String, os_user: String },
-    /// On the session's target.
-    OnTarget { name: String },
-}
-
-/// The tmux session `launch` records wrapping an agent (its `tmux` node), here or — for a chain
-/// that starts `target` — on the session's target. `None` for a chain with no `tmux` node, or a
-/// node that does not name its session (and, here, its user).
-pub(super) fn wrapping_tmux(launch: &[LaunchNode]) -> Option<WrappingTmux> {
-    let wrapper = launch.iter().find(|node| node.kind == TMUX_KIND)?;
-    let name = wrapper
-        .property(tddy_core::tab_roster::SESSION_PROPERTY)?
-        .to_string();
-    if launch.first().map(|node| node.kind.as_str()) == Some(tddy_core::tab_roster::TARGET_KIND) {
-        return Some(WrappingTmux::OnTarget { name });
-    }
-    let os_user = wrapper
-        .property(tddy_core::tab_roster::OS_USER_PROPERTY)?
-        .to_string();
-    Some(WrappingTmux::Here { name, os_user })
 }

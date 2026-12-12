@@ -2,14 +2,12 @@
 //! sessions listed through its login shell, and a tab that is a client of a tmux session there — a
 //! tmux session a person keeps, one the tab names anew, or one the tab's agent runs in.
 //!
-//! Every tab runs one command through the target's login shell, in the session's worktree there:
+//! Every tab runs one command through the target's login shell, in the session's worktree there: a
+//! tmux session by the tab's name is made with tddy's options when none lives
+//! ([`target_tddy_tmux_session_fragment`]), then the tab attaches to it. A session the tab did not
+//! make — a person's own — is left exactly as it is.
 //!
-//! ```text
-//! cd '<worktree>' && exec "${SHELL:-/bin/sh}" -lc 'exec tmux -T clipboard new-session -A -s '\''<name>'\'' [<inner>]'
-//! ```
-//!
-//! `new-session -A` attaches to `<name>` when it lives and makes it otherwise, so a start, a re-attach
-//! and a recreate are the same command. The client announces the clipboard feature, as a host tab's
+//! The client announces the clipboard feature, as a host tab's
 //! does, so the target's tmux forwards clipboard writes to it.
 //!
 //! An agent's own session ([`target_agent_tmux_tab_command`]) additionally enables that forwarding
@@ -23,7 +21,9 @@ use std::sync::Arc;
 
 use tddy_cli_sessions::cli_session_manager::pty_handle::PtyHandle;
 use tddy_cli_sessions::cli_session_manager::CliSessionManager;
-use tddy_cli_sessions::tmux::{parse_list_sessions, LIST_SESSIONS_FORMAT};
+use tddy_cli_sessions::tmux::{
+    parse_list_sessions, LIST_SESSIONS_FORMAT, TDDY_BOOT_WINDOW, TDDY_TMUX_HISTORY_LIMIT,
+};
 use tddy_core::ssh_exec::shell_single_quote;
 use tddy_remote_shell::{ExecRequest, RemoteShell, RemoteShellError};
 use tddy_terminal_rpc::TmuxSession;
@@ -85,19 +85,17 @@ pub async fn list_target_tmux_sessions(
     }))
 }
 
-/// The command a tmux tab runs on a target: `tmux new-session -A -s <name>` in `worktree`, through
-/// the target's login shell, running `inner` (an already-quoted shell command) as the new session's
-/// command when it is made, or the login's shell when `inner` is `None`. The client announces the
-/// clipboard feature (`-T clipboard`), as a host tab's does.
+/// The command a tmux tab runs on a target: the session `name` made with tddy's options when none
+/// lives ([`target_tddy_tmux_session_fragment`]), then the tab attached to it — in `worktree`,
+/// through the target's login shell, running `inner` (a shell command, quoted here as one word) in the new
+/// session's window when it is made, or the login's shell when `inner` is `None`. The client
+/// announces the clipboard feature (`-T clipboard`), as a host tab's does.
 pub fn target_tmux_tab_command(worktree: &Path, name: &str, inner: Option<&str>) -> String {
-    let mut tmux = format!(
-        "exec tmux -T clipboard new-session -A -s {}",
-        shell_single_quote(name)
+    let tmux = format!(
+        "{}; exec tmux -T clipboard attach-session -t {}",
+        target_tddy_tmux_session_fragment(name, inner),
+        shell_single_quote(&format!("={name}")),
     );
-    if let Some(inner) = inner {
-        tmux.push(' ');
-        tmux.push_str(&shell_single_quote(inner));
-    }
     in_the_worktree(worktree, &tmux)
 }
 
@@ -116,6 +114,32 @@ fn target_tmux_clipboard_fragment(name: &str) -> String {
         "tmux set-option -t {window} allow-passthrough on 2>/dev/null; \
          if [ \"$(tmux show-options -s set-clipboard 2>/dev/null)\" = \"set-clipboard external\" ]; \
          then tmux set-option -s set-clipboard on 2>/dev/null; fi"
+    )
+}
+
+/// The shell fragment that makes the target's tmux session `name` with tddy's options when no session
+/// by that name lives (`#term-buffer` 2/3), and leaves a living one exactly as it is: the session is
+/// created on a placeholder window, given `history-limit` 10000 and `mouse on`, then given the window
+/// that runs `inner` (quoted here as one shell word; the login's shell when `None`), and the
+/// placeholder is killed — the same sequence [`tddy_cli_sessions::tmux::tddy_session_creation_steps`]
+/// runs on the host, in the target's shell because no tddy binary runs there. tmux applies
+/// `history-limit` only to panes created after it is set, which is why the placeholder exists.
+pub(crate) fn target_tddy_tmux_session_fragment(name: &str, inner: Option<&str>) -> String {
+    let target = shell_single_quote(&format!("={name}"));
+    let window = shell_single_quote(&format!("={name}:"));
+    let boot = shell_single_quote(&format!("={name}:{TDDY_BOOT_WINDOW}"));
+    let window_command = match inner {
+        Some(inner) => format!("tmux new-window -t {window} {}", shell_single_quote(inner)),
+        None => format!("tmux new-window -t {window}"),
+    };
+    format!(
+        "tmux has-session -t {target} 2>/dev/null || {{ \
+         tmux new-session -d -s {} -n {TDDY_BOOT_WINDOW}; \
+         tmux set-option -t {window} history-limit {TDDY_TMUX_HISTORY_LIMIT}; \
+         tmux set-option -t {window} mouse on; \
+         {window_command}; \
+         tmux kill-window -t {boot}; }}",
+        shell_single_quote(name),
     )
 }
 
@@ -149,17 +173,16 @@ pub fn with_forwarded_agent_link(tmux_session: &str, command: &str) -> String {
     )
 }
 
-/// The command an agent tab runs in tmux on a target: the session `name` created detached running
-/// `inner` (an already-quoted shell command), clipboard forwarding enabled on it, then the tab
-/// attached to it — in `worktree`, through the target's login shell. A session already living is
-/// not created twice: the duplicate-session complaint is silenced and the tab attaches to it, with
-/// forwarding enabled on it all the same. The client's `-T clipboard` and the enablement are what
-/// carry a program's OSC 52 copy to the viewer.
+/// The command an agent tab runs in tmux on a target: the session `name` made with tddy's options
+/// running `inner` (a shell command, quoted here as one word) when none lives
+/// ([`target_tddy_tmux_session_fragment`]), clipboard forwarding enabled on it, then the tab attached
+/// to it — in `worktree`, through the target's login shell. A session already living is left as it
+/// is by the fragment's guard, with forwarding enabled on it all the same. The client's
+/// `-T clipboard` and the enablement are what carry a program's OSC 52 copy to the viewer.
 pub fn target_agent_tmux_tab_command(worktree: &Path, name: &str, inner: &str) -> String {
     let tmux = format!(
-        "tmux new-session -d -s {} {} 2>/dev/null; {}; exec tmux -T clipboard attach-session -t {}",
-        shell_single_quote(name),
-        shell_single_quote(inner),
+        "{}; {}; exec tmux -T clipboard attach-session -t {}",
+        target_tddy_tmux_session_fragment(name, Some(inner)),
         target_tmux_clipboard_fragment(name),
         shell_single_quote(&format!("={name}")),
     );

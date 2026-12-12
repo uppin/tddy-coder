@@ -19,6 +19,7 @@ import { FitAddon } from "@xterm/addon-fit";
 import { Unicode11Addon } from "@xterm/addon-unicode11";
 import { WebglAddon } from "@xterm/addon-webgl";
 import { Terminal, type IDisposable, type ITerminalAddon } from "@xterm/xterm";
+import { xtermTerminalOptions } from "./xtermTerminalOptions";
 import type {
   EngineBufferLine,
   EngineDisposable,
@@ -78,19 +79,7 @@ class XtermEngine implements TerminalEngine {
     private readonly options: TerminalEngineOptions,
     private readonly createWebgl: WebglRendererFactory,
   ) {
-    const { cols, rows, fontSize, fontFamily, theme, scrollback } = options;
-    const term = new Terminal({
-      cols,
-      rows,
-      fontSize,
-      // An option left out keeps xterm's default; passed as `undefined` it overrides it (an
-      // undefined `scrollback` throws while the buffer is allocated).
-      ...(fontFamily !== undefined && { fontFamily }),
-      ...(theme !== undefined && { theme }),
-      ...(scrollback !== undefined && { scrollback }),
-      // The Unicode 11 width provider is a proposed API.
-      allowProposedApi: true,
-    });
+    const term = new Terminal(xtermTerminalOptions(this.options));
     this.term = term;
 
     const fitAddon = new FitAddon();
