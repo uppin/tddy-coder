@@ -1,7 +1,7 @@
 import React, { useCallback, useMemo, useRef, useState } from "react";
 import { TerminalSessionService } from "tddy-client-web/gen/terminal_session_pb";
-import { TerminalSession } from "tddy-terminal-web";
 import { GrpcSessionTerminal } from "./GrpcSessionTerminal";
+import { OwnedTerminalSession } from "./OwnedTerminalSession";
 import { useSessionTerminalFeed } from "./useSessionTerminalFeed";
 import { SessionTerminalTabs } from "./SessionTerminalTabs";
 import { useConversationHostAttachment } from "./useConversationHostAttachment";
@@ -225,6 +225,13 @@ export function SessionRuntime({
     activeChildSessionId === null &&
     activeAgentConversationId === null &&
     activeTerminalId === AGENT_TERMINAL_ID;
+
+  // Which terminal is on screen — the focused session's, with a terminal tab active (no child or
+  // agent conversation over the pane stack). That terminal takes a view slot in the page-wide
+  // `TerminalViewSlots`; every other terminal of the session keeps its stream and its model, only
+  // its view is gone.
+  const terminalShown = (terminalId: string) =>
+    focused && activeChildSessionId === null && activeAgentConversationId === null && activeTerminalId === terminalId;
   // The pane stack's full screen (see `useSessionPaneFullscreen`), and the Agent terminal's keyboard
   // focus, which a fullscreen transition can drop.
   const { paneStackRef, fullscreenActive, fullscreenOwned, toggleFullscreen } =
@@ -306,10 +313,11 @@ export function SessionRuntime({
           className={paneClass(AGENT_TERMINAL_ID)}
         >
           {carriesMedia && agentTerminalFeed && (
-            <TerminalSession
-              feed={agentTerminalFeed}
-              sessionToken={sessionToken}
+            <OwnedTerminalSession
               sessionId={runtime.sessionId}
+              feed={agentTerminalFeed}
+              shown={terminalShown(AGENT_TERMINAL_ID)}
+              sessionToken={sessionToken}
               connectionChromePlacement="none"
               onRemoteSessionEnded={() => onSessionDisconnect?.(runtime.sessionId)}
               mobileShortcuts={focused && activeTerminalId === AGENT_TERMINAL_ID ? mobileShortcuts : undefined}
@@ -332,6 +340,7 @@ export function SessionRuntime({
               sessionToken={sessionToken}
               client={sessionTerminalClient}
               connected={connected}
+              shown={terminalShown(AGENT_TERMINAL_ID)}
               onDisconnect={() => onSessionDisconnect?.(runtime.sessionId)}
               mobileShortcuts={focused && activeTerminalId === AGENT_TERMINAL_ID ? mobileShortcuts : undefined}
               onRegisterInsertInput={registerInsertInput}
@@ -351,6 +360,7 @@ export function SessionRuntime({
                 client={sessionTerminalClient}
                 connected={connected}
                 terminalId={id}
+                shown={terminalShown(id)}
                 readsLocalPaths={readsLocalPaths}
                 onDisconnect={() => dropEnded(id)}
                 mobileShortcuts={

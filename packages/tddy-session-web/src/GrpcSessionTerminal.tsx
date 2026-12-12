@@ -7,7 +7,7 @@ import {
   StreamReplayMode,
   TerminalSessionService,
 } from "tddy-client-web/gen/terminal_session_pb";
-import { TerminalSession } from "tddy-terminal-web";
+import { OwnedTerminalSession } from "./OwnedTerminalSession";
 import type {
   TerminalFeed,
   TerminalFrame,
@@ -75,6 +75,12 @@ interface GrpcSessionTerminalProps {
   onRegisterInsertInput?: (insertInput: (text: string) => void) => void;
   /** See `TerminalSession.readsLocalPaths`. */
   readsLocalPaths?: boolean;
+  /**
+   * Whether this terminal is the one on screen: it then takes a view slot in the terminal model
+   * store's `TerminalViewSlots` (at most four views across every attached session and tab). A
+   * terminal without a slot keeps its stream and its model — only its view is gone.
+   */
+  shown?: boolean;
 }
 
 export function GrpcSessionTerminal({
@@ -87,6 +93,7 @@ export function GrpcSessionTerminal({
   mobileShortcuts,
   onRegisterInsertInput,
   readsLocalPaths,
+  shown = true,
 }: GrpcSessionTerminalProps) {
   const [stream, setStream] = useState<TerminalStream | null>(null);
   // containerRef must be on a div that is ALWAYS rendered (not gated on stream),
@@ -422,10 +429,12 @@ export function GrpcSessionTerminal({
   return (
     <div ref={containerRef} style={{ width: "100%", height: "100%", position: "relative" }}>
       {feed && (
-        <TerminalSession
-          feed={feed}
-          sessionToken={sessionToken}
+        <OwnedTerminalSession
           sessionId={sessionId}
+          terminalId={terminalId}
+          feed={feed}
+          shown={shown}
+          sessionToken={sessionToken}
           mobileShortcuts={mobileShortcuts}
           onRegisterInsertInput={onRegisterInsertInput}
           readsLocalPaths={readsLocalPaths}
