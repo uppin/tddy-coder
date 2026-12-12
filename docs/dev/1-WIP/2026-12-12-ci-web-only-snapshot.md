@@ -7,7 +7,7 @@
 **Streak:** `#ci-web-only` — n1 of 1 (standalone; see `## Placement`)
 PRD: [`2026-12-12-ci-web-only-snapshot-prd.md`](2026-12-12-ci-web-only-snapshot-prd.md)
 Discovery: [`2026-12-12-ci-web-only-snapshot-initial-discovery.md`](2026-12-12-ci-web-only-snapshot-initial-discovery.md)
-PR: (added in pass 2)
+PR: [#1228](https://github.com/uppin/tddy-coder/pull/1228)
 
 ## Responsibility
 
@@ -164,9 +164,9 @@ the PR body, not claimed from this PR's (full-mode) CI.
 - [x] Record initial discovery
 - [x] Create/update PRD documentation
 - [x] Create changeset
-- [ ] Commit 1 — planning docs on the branch, open draft PR
-- [ ] Create failing acceptance tests (AC1–AC6)
-- [ ] Run acceptance tests (verify they fail for the missing implementation)
+- [x] Commit 1 — planning docs on the branch, open draft PR
+- [x] Create failing acceptance tests (AC1–AC6)
+- [x] Run acceptance tests (verify they fail for the missing implementation)
 - [ ] USER REVIEW — acceptance tests (operator, step 6e; do not self-approve)
 - [ ] Green step 1 — implement `scripts/ci-web-only.ts` (classifier + CLI); unit tests pass
 - [ ] Green step 2 — `build-gate.yml` exposes `mode` (PR diff only; `full` otherwise)
