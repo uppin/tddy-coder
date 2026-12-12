@@ -124,7 +124,7 @@ fn a_tmux_tab_makes_its_session_with_tddys_options_only_when_none_lives_then_att
 #[test]
 fn a_tmux_tab_running_a_command_runs_it_in_its_new_sessions_window() {
     // When
-    let command = target_tmux_tab_command(Path::new(WORKTREE), "tddy-s1-t1", Some("'claude'"));
+    let command = target_tmux_tab_command(Path::new(WORKTREE), "tddy-s1-t1", Some("claude"));
 
     // Then
     assert_eq!(
@@ -136,7 +136,7 @@ fn a_tmux_tab_running_a_command_runs_it_in_its_new_sessions_window() {
 #[test]
 fn an_agent_tab_makes_its_session_with_tddys_options_or_attaches_with_forwarding_enabled() {
     // When
-    let command = target_agent_tmux_tab_command(Path::new(WORKTREE), "tddy-s1-t1", "'claude'");
+    let command = target_agent_tmux_tab_command(Path::new(WORKTREE), "tddy-s1-t1", "claude");
 
     // Then it makes the session with tddy's options when none lives (a living one is left as it is
     // by the guard), enables forwarding on it either way, and attaches as a clipboard client
@@ -465,7 +465,7 @@ fn a_target_session_is_made_with_tddys_options_only_when_none_lives() {
 #[test]
 fn a_target_session_made_for_an_agent_runs_the_agent_in_its_window() {
     // When
-    let fragment = super::target_tddy_tmux_session_fragment("tddy-s1-t1", Some("'claude'"));
+    let fragment = super::target_tddy_tmux_session_fragment("tddy-s1-t1", Some("claude"));
 
     // Then
     position_of(&fragment, "new-window -t '=tddy-s1-t1:' 'claude'");
@@ -485,7 +485,7 @@ fn a_tmux_tab_on_a_target_makes_its_session_with_tddys_options_before_attaching(
 #[test]
 fn an_agent_tab_on_a_target_makes_its_session_with_tddys_options() {
     // When
-    let command = target_agent_tmux_tab_command(Path::new(WORKTREE), "tddy-s1-t1", "'claude'");
+    let command = target_agent_tmux_tab_command(Path::new(WORKTREE), "tddy-s1-t1", "claude");
 
     // Then
     position_of(&command, "history-limit 10000");

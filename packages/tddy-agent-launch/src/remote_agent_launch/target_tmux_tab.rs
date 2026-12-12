@@ -87,7 +87,7 @@ pub async fn list_target_tmux_sessions(
 
 /// The command a tmux tab runs on a target: the session `name` made with tddy's options when none
 /// lives ([`target_tddy_tmux_session_fragment`]), then the tab attached to it — in `worktree`,
-/// through the target's login shell, running `inner` (an already-quoted shell command) in the new
+/// through the target's login shell, running `inner` (a shell command, quoted here as one word) in the new
 /// session's window when it is made, or the login's shell when `inner` is `None`. The client
 /// announces the clipboard feature (`-T clipboard`), as a host tab's does.
 pub fn target_tmux_tab_command(worktree: &Path, name: &str, inner: Option<&str>) -> String {
@@ -120,7 +120,7 @@ fn target_tmux_clipboard_fragment(name: &str) -> String {
 /// The shell fragment that makes the target's tmux session `name` with tddy's options when no session
 /// by that name lives (`#term-buffer` 2/3), and leaves a living one exactly as it is: the session is
 /// created on a placeholder window, given `history-limit` 10000 and `mouse on`, then given the window
-/// that runs `inner` (an already-quoted shell command; the login's shell when `None`), and the
+/// that runs `inner` (quoted here as one shell word; the login's shell when `None`), and the
 /// placeholder is killed — the same sequence [`tddy_cli_sessions::tmux::tddy_session_creation_steps`]
 /// runs on the host, in the target's shell because no tddy binary runs there. tmux applies
 /// `history-limit` only to panes created after it is set, which is why the placeholder exists.
@@ -129,7 +129,7 @@ pub(crate) fn target_tddy_tmux_session_fragment(name: &str, inner: Option<&str>)
     let window = shell_single_quote(&format!("={name}:"));
     let boot = shell_single_quote(&format!("={name}:{TDDY_BOOT_WINDOW}"));
     let window_command = match inner {
-        Some(inner) => format!("tmux new-window -t {window} {inner}"),
+        Some(inner) => format!("tmux new-window -t {window} {}", shell_single_quote(inner)),
         None => format!("tmux new-window -t {window}"),
     };
     format!(
@@ -174,7 +174,7 @@ pub fn with_forwarded_agent_link(tmux_session: &str, command: &str) -> String {
 }
 
 /// The command an agent tab runs in tmux on a target: the session `name` made with tddy's options
-/// running `inner` (an already-quoted shell command) when none lives
+/// running `inner` (a shell command, quoted here as one word) when none lives
 /// ([`target_tddy_tmux_session_fragment`]), clipboard forwarding enabled on it, then the tab attached
 /// to it — in `worktree`, through the target's login shell. A session already living is left as it
 /// is by the fragment's guard, with forwarding enabled on it all the same. The client's
