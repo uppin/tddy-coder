@@ -63,6 +63,7 @@ pub use crate::remote_agent_launch::target_tab::{
     launch_tab_on_target, target_shell_tab_command, TargetTab,
 };
 pub use crate::remote_agent_launch::target_tmux_location::{tmux_location_of, TargetTmux};
+pub(crate) use crate::remote_agent_launch::target_tmux_tab::target_tddy_tmux_session_fragment;
 pub use crate::remote_agent_launch::target_tmux_tab::{
     enable_target_tmux_clipboard, enable_target_tmux_clipboard_logged,
     end_target_tmux_session_named, forwarded_agent_link, launch_tmux_tab_on_target,
@@ -147,12 +148,15 @@ pub fn target_tmux_session_name(session_id: &str) -> String {
 }
 
 /// The one shell command that runs `session_id`'s agent in tmux on a target: enter `worktree`, then
-/// the target's login shell runs `tmux new-session -A` for [`target_tmux_session_name`], whose
-/// command is the agent's [`target_login_exec`] — so tmux is found on the login `PATH` the probe
-/// asked ([`probe_tmux_on_target`]), and a session already running is attached to instead:
+/// the target's login shell makes the tmux session [`target_tmux_session_name`] the way a target
+/// tab does — [`target_tddy_tmux_session_fragment`] with the agent's [`target_login_exec`] as the
+/// window's command — when no session by that name lives (the placeholder window, `history-limit`
+/// 10000 and `mouse on` before the agent's pane exists, a living session left exactly as it is),
+/// then attaches the client to it with `attach-session`, so a dropped connection leaves the agent
+/// running and a later launch re-attaches:
 ///
 /// ```text
-/// cd '<worktree>' && exec "${SHELL:-/bin/sh}" -lc 'exec tmux -T clipboard new-session -A -s '\''tddy-<id>'\'' '\''<target_login_exec>'\'''
+/// cd '<worktree>' && exec "${SHELL:-/bin/sh}" -lc 'tmux has-session … ; exec tmux -T clipboard attach-session -t '\''=tddy-<id>'\'''
 /// ```
 ///
 /// The client announces the clipboard feature (`-T clipboard`), as a host run's does; clipboard
@@ -167,15 +171,16 @@ pub fn remote_agent_tmux_command(
     argv: &[String],
     env: &[(String, String)],
 ) -> String {
-    let _ = session_id;
+    let name = target_tmux_session_name(session_id);
+    let tmux = format!(
+        "{}; exec tmux -T clipboard attach-session -t {}",
+        target_tddy_tmux_session_fragment(&name, Some(&target_login_exec(argv, env))),
+        shell_single_quote(&format!("={name}")),
+    );
     format!(
         "cd {} && {}",
         shell_single_quote(&worktree.to_string_lossy()),
-        target_login_run(&format!(
-            "exec tmux -T clipboard new-session -A -s {} {}",
-            shell_single_quote(&target_tmux_session_name(session_id)),
-            shell_single_quote(&target_login_exec(argv, env))
-        ))
+        target_login_run(&tmux)
     )
 }
 
@@ -786,61 +791,6 @@ mod tests {
         let worktree = root.join(name);
         std::fs::create_dir_all(&worktree).expect("the worktree is created");
         (dir, worktree)
-    }
-
-    /// What `command` printed when run as [`printed_by`] runs it, on a target whose `PATH` also
-    /// holds a stand-in `tmux`: it prints its arguments but the last on one line, then runs the
-    /// last — the session's command — with `sh -c`, as a new tmux session would.
-    fn printed_through_a_stand_in_tmux(command: &str) -> String {
-        use std::os::unix::fs::PermissionsExt as _;
-        let dir = tempfile::tempdir().expect("a directory for the stand-in tmux");
-        let tmux = dir.path().join("tmux");
-        std::fs::write(
-            &tmux,
-            "#!/bin/sh\nn=$#\ni=1\nline=\nfor a; do\n  if [ $i -lt $n ]; then line=\"$line${line:+ }$a\"; else last=$a; fi\n  i=$((i+1))\ndone\nprintf '%s\\n' \"$line\"\nexec /bin/sh -c \"$last\"\n",
-        )
-        .expect("the stand-in tmux is written");
-        std::fs::set_permissions(&tmux, std::fs::Permissions::from_mode(0o755))
-            .expect("the stand-in tmux is made executable");
-        let output = std::process::Command::new("/bin/sh")
-            .arg("-c")
-            .arg(command)
-            .env_clear()
-            .env("SHELL", a_login_shell())
-            .env("HOME", TARGET_HOME)
-            .env("PATH", format!("{}:{TARGET_PATH}", dir.path().display()))
-            .env("TMPDIR", TARGET_TMPDIR)
-            .output()
-            .expect("a shell runs on this host");
-        String::from_utf8_lossy(&output.stdout).into_owned()
-    }
-
-    #[test]
-    fn the_tmux_command_runs_the_agent_in_a_tmux_session_named_for_the_session_in_the_worktree() {
-        // Given an agent that prints its working directory and an argument
-        let (_dir, worktree) = a_worktree_named("s1");
-        let argv = strings(&["sh", "-c", "/bin/pwd -P; echo \"$0\"", "it's up"]);
-
-        // When the tmux command runs on the target
-        let printed = printed_through_a_stand_in_tmux(&remote_agent_tmux_command(
-            &worktree,
-            "s1",
-            &argv,
-            &[],
-        ));
-
-        // Then tmux was asked to attach to or create the session's tmux session, whose command ran
-        // the agent in the worktree with its argument intact — and no pid file was written
-        assert_eq!(
-            (printed, worktree.join(remote_agent_pid_file("s1")).exists()),
-            (
-                format!(
-                    "-T clipboard new-session -A -s tddy-s1\n{}\nit's up\n",
-                    worktree.display()
-                ),
-                false
-            )
-        );
     }
 
     /// What `printf` prints for `SSH_AUTH_SOCK` inside an agent started by [`target_login_exec`],

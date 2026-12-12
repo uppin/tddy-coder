@@ -19,6 +19,7 @@ lands, because #1020 (`#target-tmux` 2/2) edits the same file — **unclaimed**
 | 2026-11-23 | 623 → 613 | #1020: `end_target_tmux_session` delegates to `target_tmux_tab::end_target_tmux_session_named`. Better, not clean |
 | 2026-12-03 | 653 → 674 | `fix/remote-session-ssh-key-resolution` (`#target-key` 1/3): `transport_client_from` and the forwarding gate on the client's `SSH_AUTH_SOCK` — the ≈20 the changeset planned and recorded as ⚠ DURING. Not split: the `#target-key` stack's later nodes act on the typed refusal this node's file neighbours |
 | 2026-12-09 | 674 → 1068 lines total | #1187 (`#key-unlock` 1/7): `target_login_run` moved out to `tddy-ssh-key` as `login_run` by the restructure engine. The gate's first-`#[cfg(test)]` count for this file reads 32 (the early re-export block at L33 stops it, as recorded above); the file is 1082 lines and still over budget. Not split: the `#key-unlock` stack's later nodes touch its neighbours |
+| 2026-12-12 | 667 → 672 | #1222 (`#term-buffer` 4/5): `remote_agent_tmux_command` reuses #1218's session fragment and attaches; the changeset's "net about −5" measured the file *total* (1082 → 1032, the pinning test moved out) — production grew +5 through the new re-export and the rewritten doc comment. Not split: #1223 (`#term-buffer` 5/5) edits this file |
 
 ## What would close it
 
