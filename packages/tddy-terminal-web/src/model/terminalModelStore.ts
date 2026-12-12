@@ -10,6 +10,8 @@
 
 import { createContext, useContext, useEffect, useState } from "react";
 import { TerminalStreamOffset } from "../lib/terminalStreamOffset";
+import { createOsc52Recognizer } from "../lib/osc52";
+import { copyToClipboard } from "../lib/clipboard";
 import type { TerminalFeed, TerminalFrame } from "tddy-client-web/connections/terminal";
 import { dHistory } from "../session/sessionDiagnostics";
 import { xtermEngine } from "../engine/xtermEngine";
@@ -78,6 +80,8 @@ export interface TerminalModel {
   readonly pageFilled: boolean;
   /** Called by the history double-buffer once a fill wrote the page terminal. */
   markPageFilled(): void;
+  /** A forward-filled history chunk, taken in through the same path as the feed's frames. */
+  writePage(data: string | Uint8Array): void;
   /** Every frame, after the model has accounted for it and parsed it into the live engine. */
   onFrame(listener: TerminalModelFrameListener): () => void;
   /** Fires when the feed's far end is gone for good (never later than `feed.ended`). */
@@ -99,6 +103,12 @@ class OwnedTerminalModel implements TerminalModel {
   private readonly frameListeners = new Set<TerminalModelFrameListener>();
   private readonly endedListeners = new Set<() => void>();
   private released = false;
+  /**
+   * The terminal's OSC 52 recognizer. Every byte the terminal takes in crosses the model — the
+   * feed's frames here, the history page's forward-filled chunks through `writePage` — so the
+   * clipboard copy travels with the model, not with whichever view happens to be mounted.
+   */
+  private readonly osc52Tap = createOsc52Recognizer((text) => void copyToClipboard(text));
 
   constructor(key: TerminalModelKey, feed: TerminalFeed, makeEngine: TerminalEngineFactory) {
     this.key = key;
@@ -218,6 +228,16 @@ class OwnedTerminalModel implements TerminalModel {
     });
   }
 
+  /**
+   * The older-history page takes a forward-filled chunk: tapped for OSC 52 like every other byte
+   * the terminal takes in, then parsed — whether or not this terminal has a view right now.
+   */
+  writePage(data: string | Uint8Array): void {
+    if (this.released) return;
+    this.osc52Tap(data);
+    this.page.write(data);
+  }
+
   private accept(frame: TerminalFrame): void {
     if (this.released) return;
     this.receivedFirst = true;
@@ -235,6 +255,7 @@ class OwnedTerminalModel implements TerminalModel {
     // Advance the cumulative output offset the forward fill is bounded by.
     this.offsetValue = this.streamOffset.accept(frame);
     // The engine exists from the moment the model does: output is parsed with or without a view.
+    this.osc52Tap(frame.data);
     this.live.write(frame.data);
     for (const listener of [...this.frameListeners]) listener(frame);
   }

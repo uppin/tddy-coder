@@ -103,8 +103,9 @@ export function useHistoryDoubleBuffer({
         if (chunk.data.length > 0) {
           wroteAny = true;
           // The page engine exists from the moment the model does: the chunk is parsed whether or
-          // not this terminal holds a view right now.
-          model.page.write(chunk.data);
+          // not this terminal holds a view right now, and tapped for OSC 52 like every byte the
+          // terminal takes in.
+          model.writePage(chunk.data);
           dHistory(
             "forward-filled chunk startOffset=%s endOffset=%s atEnd=%o bytes=%d",
             chunk.startOffset.toString(),
