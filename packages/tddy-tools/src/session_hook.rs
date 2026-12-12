@@ -97,6 +97,14 @@ pub struct SessionHookArgs {
     /// Hook payload / stdout response protocol (`claude` or `antigravity`).
     #[arg(long, value_enum, default_value_t = HookProtocol::Claude)]
     pub protocol: HookProtocol,
+
+    /// Enforce read-only orchestrator tool policy on Antigravity `PreToolUse` hooks.
+    #[arg(long)]
+    pub orchestrator_guard: bool,
+
+    /// MCP schema cache root allowed for `read_file` when `--orchestrator-guard` is enabled.
+    #[arg(long)]
+    pub mcp_cache_dir: Option<std::path::PathBuf>,
 }
 
 /// [`SessionHookArgs::await_timeout_secs`] when the hook command names none: the default
@@ -143,6 +151,8 @@ pub async fn run_session_hook(args: SessionHookArgs) {
 }
 
 async fn try_run_session_hook(args: SessionHookArgs) -> anyhow::Result<()> {
+    // TODO(n4): implement (`orchestrator_guard` / `mcp_cache_dir`)
+    let _ = (&args.orchestrator_guard, &args.mcp_cache_dir);
     // Read stdin (hook event JSON). Done in a blocking task to avoid blocking the executor.
     let stdin_buf = tokio::task::spawn_blocking(|| {
         let mut buf = String::new();
@@ -308,6 +318,8 @@ mod tests {
             await_answer: false,
             await_timeout_secs: DEFAULT_AWAIT_TIMEOUT_SECS,
             protocol: HookProtocol::Claude,
+            orchestrator_guard: false,
+            mcp_cache_dir: None,
         }
     }
 

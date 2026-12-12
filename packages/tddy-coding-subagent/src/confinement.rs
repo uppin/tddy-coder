@@ -69,6 +69,14 @@ fn declaration(spec: &CodingAgentSpec) -> String {
         Some(ToolSlot::AcpMeta { .. } | ToolSlot::ConfigEnv { .. }) => {
             "an empty acp.withdraw_native".to_string()
         }
+        Some(ToolSlot::SettingsPermissions {
+            settings_permissions,
+        }) => {
+            format!(
+                "tool_deny: settings_permissions {}",
+                settings_permissions.flag
+            )
+        }
     }
 }
 

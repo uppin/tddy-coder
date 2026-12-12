@@ -165,6 +165,7 @@ fn every_builtin_agent_declares_the_capabilities_its_old_gates_granted() {
                 capabilities(&[
                     Capability::Hooks,
                     Capability::ManagedWorkflow,
+                    Capability::ProjectHomeMain,
                     Capability::OperatorNotify,
                 ]),
             ),
