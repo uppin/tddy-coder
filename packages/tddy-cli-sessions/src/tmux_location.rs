@@ -11,7 +11,9 @@ use std::sync::Arc;
 use std::sync::Mutex;
 use std::time::Duration;
 
-use crate::tmux::{kill_tmux_session, tmux_attach_argv, tmux_binary, tmux_session_lives};
+use crate::tmux::session::kill_tmux_session;
+use crate::tmux::session::tmux_session_lives;
+use crate::tmux::{tmux_attach_argv, tmux_binary};
 
 /// Why a location cannot be asked: never read as "gone".
 #[derive(Debug, Clone, PartialEq, Eq)]

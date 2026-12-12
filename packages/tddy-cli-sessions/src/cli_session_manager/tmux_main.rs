@@ -14,7 +14,7 @@ impl CliSessionManager {
     /// caller registers the recording (`record_main_capture`) once, as for every other main, so it
     /// is not registered twice here.
     ///
-    /// The agent itself runs in tmux (see [`crate::tmux::start_agent_tmux_session`]); this is only
+    /// The agent itself runs in tmux (see [`crate::tmux::session::start_agent_tmux_session`]); this is only
     /// the window onto it, so the client ending does not end the agent.
     pub async fn attach_main_to_tmux(
         &self,

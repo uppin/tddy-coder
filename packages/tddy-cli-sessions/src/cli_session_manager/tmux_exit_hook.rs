@@ -19,7 +19,8 @@ use tokio::sync::watch;
 use super::{CliSessionManager, ExitHook, ExitSettlements, MAIN_TERMINAL_ID};
 use crate::cli_session_manager::tmux_reattach::main_exit::MainExit;
 use crate::tmux::pane::{capture_final_screen, pane_state, PaneState};
-use crate::tmux::{kill_tmux_session, TmuxError};
+use crate::tmux::session::kill_tmux_session;
+use crate::tmux::TmuxError;
 
 /// How often a tmux-run agent's pane is checked for having exited.
 pub(crate) const EXIT_HOOK_POLL_INTERVAL: Duration = Duration::from_secs(1);

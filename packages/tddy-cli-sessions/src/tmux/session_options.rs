@@ -120,7 +120,7 @@ pub fn create_tddy_tmux_session(
         if let Err(error) = failure {
             // The session is ours only once its creation has succeeded.
             if index > 0 {
-                let _ = super::kill_tmux_session(os_user, name);
+                let _ = crate::tmux::session::kill_tmux_session(os_user, name);
             }
             return Err(TmuxError::new(format!(
                 "tmux could not make session {name:?} with tddy's options: {error}"
@@ -141,7 +141,7 @@ pub fn ensure_tmux_new_tab_session(
     name: &str,
     worktree: &Path,
 ) -> Result<bool, TmuxError> {
-    if super::tmux_session_lives(os_user, name)? {
+    if crate::tmux::session::tmux_session_lives(os_user, name)? {
         return Ok(false);
     }
     create_tddy_tmux_session(os_user, name, worktree, &[])?;

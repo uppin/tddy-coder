@@ -5,6 +5,8 @@
 //! The file has one writer, [`tddy_cli_sessions::tab_roster_store::TabRosterStore`], held by the
 //! manager. A tab that exits on its own is not forgotten here: Resume brings it back.
 
+pub(super) mod wrapping;
+
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -17,13 +19,15 @@ use tddy_cli_sessions::tmux::{
     tmux_session_name,
 };
 use tddy_core::session_lifecycle::{unified_session_dir_path, validate_session_id_segment};
-use tddy_core::tab_roster::{read_tab_roster, LaunchNode, TabEntry, TMUX_KIND};
+use tddy_core::tab_roster::{read_tab_roster, LaunchNode, TabEntry};
 use tddy_daemon_kernel::privilege_drop::EffectiveIdentity;
 use tddy_rpc::Status;
 use tddy_terminal_rpc::proto::terminal_session::LaunchNode as WireLaunchNode;
 use tddy_terminal_rpc::service::{TerminalKind, TerminalLaunch};
 
 use super::CliManagerTerminalRoster;
+use crate::connection_service::svc_terminal_ports::recorded_tabs::wrapping::wrapping_tmux;
+use crate::connection_service::svc_terminal_ports::recorded_tabs::wrapping::WrappingTmux;
 
 /// A tab started by the roster, with the chain it was launched through (outermost first).
 pub(super) struct StartedTab {
@@ -474,30 +478,4 @@ fn wire_node(node: LaunchNode) -> WireLaunchNode {
         kind: node.kind,
         properties: node.properties.into_iter().collect(),
     }
-}
-
-/// The tmux session a tab's chain records wrapping its agent, and where it runs.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) enum WrappingTmux {
-    /// On this host, run as `os_user`.
-    Here { name: String, os_user: String },
-    /// On the session's target.
-    OnTarget { name: String },
-}
-
-/// The tmux session `launch` records wrapping an agent (its `tmux` node), here or — for a chain
-/// that starts `target` — on the session's target. `None` for a chain with no `tmux` node, or a
-/// node that does not name its session (and, here, its user).
-pub(super) fn wrapping_tmux(launch: &[LaunchNode]) -> Option<WrappingTmux> {
-    let wrapper = launch.iter().find(|node| node.kind == TMUX_KIND)?;
-    let name = wrapper
-        .property(tddy_core::tab_roster::SESSION_PROPERTY)?
-        .to_string();
-    if launch.first().map(|node| node.kind.as_str()) == Some(tddy_core::tab_roster::TARGET_KIND) {
-        return Some(WrappingTmux::OnTarget { name });
-    }
-    let os_user = wrapper
-        .property(tddy_core::tab_roster::OS_USER_PROPERTY)?
-        .to_string();
-    Some(WrappingTmux::Here { name, os_user })
 }
