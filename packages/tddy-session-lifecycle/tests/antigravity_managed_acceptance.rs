@@ -8,7 +8,9 @@ use std::sync::Arc;
 use tddy_core::session_metadata::read_session_metadata;
 use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_rpc::Request;
-use tddy_service::proto::session::{SessionService as SessionServiceTrait, StartSessionRequest};
+use tddy_service::proto::session::{
+    ResumeSessionRequest, SessionService as SessionServiceTrait, StartSessionRequest,
+};
 use tddy_session_lifecycle::claude_cli_session::CliSessionManager;
 use tddy_session_lifecycle::connection_service::DaemonSessionHost;
 use tddy_testing_commons::wait::{a_capture_showing, PTY_STUB_OUTPUT};
@@ -131,6 +133,54 @@ fn write_antigravity_probe_stub(dir: &std::path::Path) -> PathBuf {
     script_path
 }
 
+fn assert_overlay_files(overlay_dir: &std::path::Path, phase: &str) {
+    let mcp_json_text = std::fs::read_to_string(overlay_dir.join(".agents/mcp_config.json"))
+        .unwrap_or_else(|e| panic!("{phase}: overlay .agents/mcp_config.json must exist: {e}"));
+    let mcp_json: serde_json::Value = serde_json::from_str(&mcp_json_text)
+        .unwrap_or_else(|e| panic!("{phase}: mcp_config.json must be valid JSON: {e}"));
+    let server = &mcp_json["mcpServers"]["tddy-tools"];
+    let tddy_socket = server["env"]["TDDY_SOCKET"].as_str().unwrap_or("");
+    assert!(
+        !tddy_socket.is_empty(),
+        "{phase}: mcp_config.json must carry non-empty TDDY_SOCKET: {mcp_json}"
+    );
+    assert_eq!(
+        server["timeoutSeconds"],
+        serde_json::json!(-1),
+        "{phase}: mcp_config.json must set timeoutSeconds: -1: {mcp_json}"
+    );
+    for tool_name in [
+        "WaitSessionWatchEvents",
+        "WaitProjectNotifications",
+        "WaitForTask",
+    ] {
+        assert_eq!(
+            server["tools"][tool_name]["background"],
+            serde_json::json!("always"),
+            "{phase}: expected background: always on {tool_name}: {mcp_json}"
+        );
+    }
+
+    let agents_md = std::fs::read_to_string(overlay_dir.join("AGENTS.md"))
+        .unwrap_or_else(|e| panic!("{phase}: overlay AGENTS.md must exist: {e}"));
+    assert!(
+        !agents_md.trim().is_empty(),
+        "{phase}: AGENTS.md must not be empty"
+    );
+
+    let hooks_json_text = std::fs::read_to_string(overlay_dir.join(".agents/hooks.json"))
+        .unwrap_or_else(|e| panic!("{phase}: overlay .agents/hooks.json must exist: {e}"));
+    let hooks_json: serde_json::Value = serde_json::from_str(&hooks_json_text)
+        .unwrap_or_else(|e| panic!("{phase}: hooks.json must be valid JSON: {e}"));
+    let session_start_cmd = hooks_json["hooks"]["SessionStart"][0]["hooks"][0]["command"]
+        .as_str()
+        .unwrap_or("");
+    assert!(
+        session_start_cmd.contains("--protocol antigravity"),
+        "{phase}: hooks.json SessionStart command must use antigravity protocol: {hooks_json}"
+    );
+}
+
 #[tokio::test]
 async fn antigravity_managed_workflow_start_and_resume_wires_mcp_and_prompt_overlay() {
     // Given a registered project repo, a stub `agy` binary, and a DaemonSessionHost
@@ -182,22 +232,55 @@ async fn antigravity_managed_workflow_start_and_resume_wires_mcp_and_prompt_over
     assert_eq!(
         output.matches(&expected_flag).count(),
         1,
-        "expected exactly one `{expected_flag}` in ARGV; got: {output:?}"
+        "start: expected exactly one `{expected_flag}` in ARGV; got: {output:?}"
     );
 
-    // And the overlay holds `.agents/mcp_config.json` (with TDDY_SOCKET) and `AGENTS.md`
-    let mcp_json_text = std::fs::read_to_string(overlay_dir.join(".agents/mcp_config.json"))
-        .expect("overlay .agents/mcp_config.json must exist");
-    let mcp_json: serde_json::Value =
-        serde_json::from_str(&mcp_json_text).expect("mcp_config.json must be valid JSON");
-    let tddy_socket = mcp_json["mcpServers"]["tddy-tools"]["env"]["TDDY_SOCKET"]
-        .as_str()
-        .unwrap_or("");
-    assert!(
-        !tddy_socket.is_empty(),
-        "mcp_config.json must carry non-empty TDDY_SOCKET: {mcp_json}"
+    // And the overlay holds `.agents/mcp_config.json`, `AGENTS.md`, and `.agents/hooks.json`
+    assert_overlay_files(&overlay_dir, "start");
+
+    // When removing those files and resuming the session on a restarted host
+    std::fs::remove_file(overlay_dir.join(".agents/mcp_config.json")).expect("remove mcp_config");
+    std::fs::remove_file(overlay_dir.join("AGENTS.md")).expect("remove AGENTS.md");
+    std::fs::remove_file(overlay_dir.join(".agents/hooks.json")).expect("remove hooks.json");
+    drop(handle);
+    drop(service);
+    drop(manager);
+
+    let (_resumed_cfg_dir, resumed_config) =
+        write_config_with_antigravity_binary(stub.to_str().unwrap());
+    let resumed_manager = Arc::new(CliSessionManager::new());
+    let resumed_service = minimal_service_with_manager(
+        resumed_config,
+        sessions_tmp.path().to_path_buf(),
+        Arc::clone(&resumed_manager),
     );
-    let agents_md = std::fs::read_to_string(overlay_dir.join("AGENTS.md"))
-        .expect("overlay AGENTS.md must exist");
-    assert!(!agents_md.trim().is_empty(), "AGENTS.md must not be empty");
+    resumed_service
+        .resume_session(Request::direct(ResumeSessionRequest {
+            session_token: VALID_TOKEN.to_string(),
+            session_id: session_id.clone(),
+        }))
+        .await
+        .expect("managed antigravity-cli ResumeSession must succeed");
+
+    // Then the resumed launch also sees `--add-dir <overlay_dir>` once, no TDDY_SOCKET leak, and rewritten overlay files
+    let resumed_handle = resumed_manager
+        .get(&session_id)
+        .await
+        .expect("resumed session handle must exist");
+    let resumed_output = a_capture_showing(
+        &resumed_handle.capture,
+        "ENV_TDDY_SOCKET=[",
+        PTY_STUB_OUTPUT,
+    )
+    .await;
+    assert!(
+        resumed_output.contains("ENV_TDDY_SOCKET=[]"),
+        "resume: agy process must not receive TDDY_SOCKET directly; got: {resumed_output:?}"
+    );
+    assert_eq!(
+        resumed_output.matches(&expected_flag).count(),
+        1,
+        "resume: expected exactly one `{expected_flag}` in ARGV; got: {resumed_output:?}"
+    );
+    assert_overlay_files(&overlay_dir, "resume");
 }

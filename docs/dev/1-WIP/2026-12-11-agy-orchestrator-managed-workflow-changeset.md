@@ -82,10 +82,10 @@ Extend `tddy-coding-agent-specs` and `tddy-agent-launch` so `antigravity-cli` re
 ## Scope
 
 - [ ] **Package Documentation**: Update `coding-agent-specs.md` and `module-layout.md` at wrap
-- [ ] **Implementation**: `McpSlot::OverlayDir`, `AntigravityMcpJson`, `InstructionsSlot` overlay file, `SlotInputs::session_id`, `--add-dir` dedup, `carry_on_the_tool_server`, `antigravity.yaml`
-- [ ] **Testing**: Unit and lifecycle acceptance tests passing
-- [ ] **Integration**: Managed start and resume tested end-to-end with `agy` stub
-- [ ] **Code Quality**: Scoped `clippy` and `cargo fmt` clean
+- [x] **Implementation**: `McpSlot::OverlayDir`, `AntigravityMcpJson`, `InstructionsSlot` overlay file, `SlotInputs::session_id`, `--add-dir` dedup, `carry_on_the_tool_server`, `antigravity.yaml`
+- [x] **Testing**: Unit and lifecycle acceptance tests passing
+- [x] **Integration**: Managed start and resume tested end-to-end with `agy` stub
+- [x] **Code Quality**: Scoped `clippy` and `cargo fmt` clean
 
 ## Technical Changes
 
@@ -106,9 +106,9 @@ Extend `tddy-coding-agent-specs` and `tddy-agent-launch` so `antigravity-cli` re
 
 ## Implementation Milestones
 
-- [ ] Milestone 1: `McpFormat::AntigravityMcpJson` + `McpSlot::OverlayDir` + overlay `AGENTS.md` + `--add-dir` dedup
-- [ ] Milestone 2: `tddy-agent-launch` `SlotInputs::session_id` + `carry_on_the_tool_server`
-- [ ] Milestone 3: `specs/antigravity.yaml` + managed start/resume acceptance tests
+- [x] Milestone 1: `McpFormat::AntigravityMcpJson` + `McpSlot::OverlayDir` + overlay `AGENTS.md` + `--add-dir` dedup
+- [x] Milestone 2: `tddy-agent-launch` `SlotInputs::session_id` + `carry_on_the_tool_server`
+- [x] Milestone 3: `specs/antigravity.yaml` + managed start/resume acceptance tests
 
 ## Testing Plan
 
@@ -116,17 +116,17 @@ Extend `tddy-coding-agent-specs` and `tddy-agent-launch` so `antigravity-cli` re
 - **Unit + Lifecycle Acceptance**: Pin rendered `mcp_config.json`, `AGENTS.md`, and deduplicated `--add-dir` in `tddy-coding-agent-specs` unit tests; pin `tddy-tools --mcp` env routing and managed start/resume in `tddy-agent-launch` and `tddy-session-lifecycle`.
 
 ### Coverage Requirements
-- [ ] Happy path: Managed `antigravity-cli` start and resume write `mcp_config.json` + `AGENTS.md` + `hooks.json` with one `--add-dir`
-- [ ] Wait tools: `WaitSessionWatchEvents`, `WaitProjectNotifications`, `WaitForTask` configured with `background: "always"` and `timeoutSeconds: -1`
-- [ ] Secret isolation: `TDDY_*` variables sit in `mcp_config.json`'s `env`, never in `agy`'s process env
+- [x] Happy path: Managed `antigravity-cli` start and resume write `mcp_config.json` + `AGENTS.md` + `hooks.json` with one `--add-dir`
+- [x] Wait tools: `WaitSessionWatchEvents`, `WaitProjectNotifications`, `WaitForTask` configured with `background: "always"` and `timeoutSeconds: -1`
+- [x] Secret isolation: `TDDY_*` variables sit in `mcp_config.json`'s `env`, never in `agy`'s process env
 
 ## Acceptance Tests
 
 ### tddy-coding-agent-specs
-- [ ] **Unit**: `antigravity_overlay_renders_mcp_instructions_and_hooks_with_one_add_dir` (`packages/tddy-coding-agent-specs/src/slots/mod.rs`)
+- [x] **Unit**: `antigravity_overlay_renders_mcp_instructions_and_hooks_with_one_add_dir` (`packages/tddy-coding-agent-specs/src/slots/mod.rs`)
 
 ### tddy-session-lifecycle
-- [ ] **Acceptance**: `antigravity_managed_workflow_start_and_resume_wires_mcp_and_prompt_overlay` (`packages/tddy-session-lifecycle/tests/antigravity_managed_acceptance.rs`)
+- [x] **Acceptance**: `antigravity_managed_workflow_start_and_resume_wires_mcp_and_prompt_overlay` (`packages/tddy-session-lifecycle/tests/antigravity_managed_acceptance.rs`)
 
 ## Technical Debt & Production Readiness
 
@@ -152,14 +152,14 @@ Extend `tddy-coding-agent-specs` and `tddy-agent-launch` so `antigravity-cli` re
 - [x] Run acceptance tests (verify they fail)
 - [x] USER REVIEW — acceptance tests
 - [x] TDD Red — write failing unit/integration tests
-- [ ] TDD Green — implement with quality code
-- [ ] Update documentation with progress
-- [ ] Run the touched packages' tests (`./test -p ...`) — verify 100% pass
+- [x] TDD Green — implement with quality code
+- [x] Update documentation with progress
+- [x] Run the touched packages' tests (`./test -p ...`) — verify 100% pass
 - [ ] Validate changes (/validate-changes)
 - [ ] Refactor issues from change validation
 - [ ] Validate tests (/validate-tests)
 - [ ] Validate production readiness (/validate-prod-ready)
 - [ ] Analyze code quality (/analyze-clean-code)
 - [ ] Final validation (/validate-changes)
-- [ ] Linting and formatting (`cargo clippy -p ... -- -D warnings`, `cargo fmt`)
+- [x] Linting and formatting (`cargo clippy -p ... -- -D warnings`, `cargo fmt`)
 - [ ] USER REVIEW — scope developed, every gap approved: ready to wrap
