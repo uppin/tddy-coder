@@ -93,7 +93,12 @@ export interface CreateSessionFormValues {
   placementWithdrawsPermissionBypass: boolean;
   initialPrompt: string;
   sandbox: boolean;
-  /** Run the agent inside tmux on the host. Sent as `run_in_tmux` for every CLI harness type. */
+  /**
+   * The operator's tmux choice, tri-state as the request sends it: `undefined` when they made none
+   * (the daemon's default — tmux on a target, none on its own host), `true` or `false` when they
+   * explicitly turned the toggle on or off. The placements the daemon refuses a tmux run with send
+   * an explicit `false` regardless (`runInTmuxChoice`).
+   */
   runInTmux?: boolean;
   /** Start the session with a work queue it owns (`StartSessionRequest.with_work_queue`). */
   withWorkQueue?: boolean;
@@ -281,9 +286,8 @@ function sessionDisplayName(form: CreateSessionFormValues): string {
  * so the form does not hold one there.) (`#target-tmux-default` 2/2)
  */
 function runInTmuxChoice(form: CreateSessionFormValues): boolean | undefined {
-  // TODO(n2): implement — an untouched choice stays unset; only an explicit toggle is sent.
   if (form.sandbox || form.sandboxedCodebase || form.isSplitCodebase) return false;
-  return form.runInTmux ?? false;
+  return form.runInTmux;
 }
 
 /**

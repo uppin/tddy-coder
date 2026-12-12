@@ -78,9 +78,9 @@ Real dependency edges, as opposed to the branch line:
 
 ## Scope
 
-- [ ] Tri-state tmux choice in the form and request builder, default following the target
-- [ ] Missing-tmux prompt with a single explicit-off retry
-- [ ] Tests under Testing Plan green; the touched package's component specs verified scoped
+- [x] Tri-state tmux choice in the form and request builder, default following the target
+- [x] Missing-tmux prompt with a single explicit-off retry
+- [x] Tests under Testing Plan green; the touched package's component specs verified scoped
 
 ## State A
 
@@ -112,10 +112,10 @@ Cypress component tests in fluent style, in-memory RPC backend, no `cy.intercept
 - [x] Run acceptance tests (verify they fail)
 - [x] USER REVIEW — acceptance tests
 - [x] TDD Red — write failing unit/integration tests
-- [ ] TDD Green — implement with quality code
-- [ ] Update documentation with progress
+- [x] TDD Green — implement with quality code
+- [x] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete
-- [ ] Run the touched package's component specs (scoped) — verify 100% pass
+- [x] Run the touched package's component specs (scoped) — verify 100% pass
 - [ ] Validate changes (/validate-changes)
 - [ ] Refactor issues from change validation
 - [ ] USER REVIEW — development complete
