@@ -801,3 +801,58 @@ async fn session_hook_protocol_antigravity_outputs_valid_protojson() {
     assert_eq!(start_json, serde_json::json!({}));
     assert_eq!(stop_json, serde_json::json!({}));
 }
+
+#[tokio::test]
+async fn session_hook_antigravity_orchestrator_guard_denies_native_tools_and_allows_tddy_tools() {
+    // Given
+    let endpoint = AnActivityEndpoint::start().await;
+    let guard_args = [
+        "--protocol",
+        "antigravity",
+        "--orchestrator-guard",
+        "--mcp-cache-dir",
+        "/home/ada/.gemini/antigravity-cli/mcp/tddy-tools",
+        "--event",
+        "PreToolUse",
+    ];
+
+    // When PreToolUse fires for a workspace read, an MCP schema-cache read, and `tddy-tools` MCP
+    let denied_stdout = stdout_of_session_hook_with(
+        &guard_args,
+        &endpoint.base_url,
+        "agy-orch-1",
+        r#"{"hookEventName":"PreToolUse","conversationId":"conv-orch","toolCall":{"id":"c1","name":"read_file","args":{"Path":"/repo/src/lib.rs"}}}"#,
+    )
+    .await;
+    let cache_stdout = stdout_of_session_hook_with(
+        &guard_args,
+        &endpoint.base_url,
+        "agy-orch-1",
+        r#"{"hookEventName":"PreToolUse","conversationId":"conv-orch","toolCall":{"id":"c2","name":"read_file","args":{"Path":"/home/ada/.gemini/antigravity-cli/mcp/tddy-tools/ListSessions.json"}}}"#,
+    )
+    .await;
+    let mcp_stdout = stdout_of_session_hook_with(
+        &guard_args,
+        &endpoint.base_url,
+        "agy-orch-1",
+        r#"{"hookEventName":"PreToolUse","conversationId":"conv-orch","toolCall":{"id":"c3","name":"call_mcp_tool","args":{"ServerName":"tddy-tools","ToolName":"ListSessions","Arguments":{}}}}"#,
+    )
+    .await;
+
+    // Then the workspace read receives a `deny` decision with reason, while cache + tddy-tools return `allow`
+    let denied_json: serde_json::Value =
+        serde_json::from_slice(&denied_stdout).expect("denied stdout is valid JSON");
+    assert_eq!(denied_json["decision"], serde_json::json!("deny"));
+    assert!(
+        denied_json["reason"]
+            .as_str()
+            .is_some_and(|r| !r.is_empty()),
+        "expected non-empty deny reason in {denied_json}"
+    );
+    let cache_json: serde_json::Value =
+        serde_json::from_slice(&cache_stdout).expect("cache stdout is valid JSON");
+    let mcp_json: serde_json::Value =
+        serde_json::from_slice(&mcp_stdout).expect("mcp stdout is valid JSON");
+    assert_eq!(cache_json, serde_json::json!({"decision": "allow"}));
+    assert_eq!(mcp_json, serde_json::json!({"decision": "allow"}));
+}

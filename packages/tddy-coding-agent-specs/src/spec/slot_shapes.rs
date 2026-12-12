@@ -92,6 +92,18 @@ pub enum ToolSlot {
         #[serde(rename = "config_env")]
         env: String,
     },
+    /// Permissions rendered into `<scratch_dir>/<filename>` loaded by `<flag> <path>`.
+    SettingsPermissions {
+        settings_permissions: SettingsPermissionsSlot,
+    },
+}
+
+/// A settings file slot holding `allow`/`deny` tool policies loaded by `flag <scratch_dir>/<filename>`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SettingsPermissionsSlot {
+    pub flag: String,
+    pub filename: String,
 }
 
 /// The YAML word `unsupported`.
@@ -106,9 +118,10 @@ impl ToolSlot {
     pub fn flag(&self) -> Option<&FlagSlot> {
         match self {
             ToolSlot::Flag(flag) => Some(flag),
-            ToolSlot::Unsupported(_) | ToolSlot::AcpMeta { .. } | ToolSlot::ConfigEnv { .. } => {
-                None
-            }
+            ToolSlot::Unsupported(_)
+            | ToolSlot::AcpMeta { .. }
+            | ToolSlot::ConfigEnv { .. }
+            | ToolSlot::SettingsPermissions { .. } => None,
         }
     }
 }

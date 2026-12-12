@@ -19,6 +19,7 @@
 
 pub mod answer_wait;
 pub mod answers;
+pub mod antigravity_guard;
 pub mod codebase_connection;
 mod codebase_connection_activity;
 pub mod hook_decision;

@@ -78,7 +78,9 @@ pub fn acp_withdrawal(
             env: env.clone(),
             config: switched_off_config(tools),
         })),
-        ToolSlot::Flag(_) | ToolSlot::Unsupported(_) => Err(refused()),
+        ToolSlot::Flag(_) | ToolSlot::Unsupported(_) | ToolSlot::SettingsPermissions { .. } => {
+            Err(refused())
+        }
     }
 }
 
