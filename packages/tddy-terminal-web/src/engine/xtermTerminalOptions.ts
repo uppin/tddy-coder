@@ -9,10 +9,12 @@
  * Docs: packages/tddy-terminal-web/docs/xterm-engine.md
  */
 
-import type { ITerminalOptions } from "@xterm/xterm";
+import type { ITerminalInitOnlyOptions, ITerminalOptions } from "@xterm/xterm";
 import type { TerminalEngineOptions } from "./TerminalEngine";
 
-export function xtermTerminalOptions(options: TerminalEngineOptions): ITerminalOptions {
+export function xtermTerminalOptions(
+  options: TerminalEngineOptions,
+): ITerminalOptions & ITerminalInitOnlyOptions {
   const { cols, rows, fontSize, fontFamily, theme, scrollback } = options;
   return {
     cols,
