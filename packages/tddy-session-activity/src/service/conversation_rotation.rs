@@ -67,19 +67,7 @@ impl ActivityServiceImpl {
         };
         let conversation = spec.conversation();
         if let ConversationSlot::HookReported { hook, id_field } = conversation {
-            if req.hook_event_name != hook {
-                return Ok(());
-            }
-            let Some(reported_id) = req
-                .hook_fields
-                .get(&id_field)
-                .map(|id| id.trim())
-                .filter(|id| !id.is_empty())
-                .map(str::to_string)
-            else {
-                return Ok(());
-            };
-            return record_hook_reported_conversation(session_dir, &meta, reported_id);
+            return follow_hook_reported_conversation(session_dir, &meta, req, &hook, &id_field);
         }
         let Some(rotation) = conversation.rotation() else {
             return Ok(());
@@ -108,6 +96,29 @@ impl ActivityServiceImpl {
             }
         }
     }
+}
+
+/// Record a hook-reported conversation id when `req` matches `hook` and carries a non-empty `id_field`.
+fn follow_hook_reported_conversation(
+    session_dir: &Path,
+    meta: &SessionMetadata,
+    req: &ReportSessionStatusRequest,
+    hook: &str,
+    id_field: &str,
+) -> Result<(), Status> {
+    if req.hook_event_name != hook {
+        return Ok(());
+    }
+    let Some(reported_id) = req
+        .hook_fields
+        .get(id_field)
+        .map(|id| id.trim())
+        .filter(|id| !id.is_empty())
+        .map(str::to_string)
+    else {
+        return Ok(());
+    };
+    record_hook_reported_conversation(session_dir, meta, reported_id)
 }
 
 /// Record a hook-reported conversation id (`HookReported`) into `.session.yaml` `agent_conversations`.

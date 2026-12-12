@@ -8,7 +8,7 @@ use pretty_assertions::assert_eq;
 use tddy_agent_launch::current_conversation_id;
 use tddy_coding_agent_specs::embedded_spec;
 use tddy_core::session_lifecycle::unified_session_dir_path;
-use tddy_core::session_metadata::{read_session_metadata, write_session_metadata, SessionMetadata};
+use tddy_core::session_metadata::{read_session_metadata, write_session_metadata};
 use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_rpc::Request;
 use tddy_service::proto::activity::{ActivityService as _, ReportSessionStatusRequest};
@@ -54,45 +54,12 @@ async fn antigravity_session_start_hook_records_conversation_id_and_model_for_re
     let session_id = "agy-hook-conv-1";
     let session_dir = unified_session_dir_path(&sessions_base, session_id);
     std::fs::create_dir_all(&session_dir).expect("create session directory");
-    let initial_meta = SessionMetadata {
-        owner_subject: None,
-        display_name: None,
-        effort: None,
-        session_id: session_id.to_string(),
-        project_id: "test-proj".to_string(),
-        created_at: "2026-12-11T10:00:00Z".to_string(),
-        updated_at: "2026-12-11T10:00:00Z".to_string(),
-        status: "active".to_string(),
-        repo_path: None,
-        pid: None,
-        tool: None,
-        livekit_room: None,
-        pending_elicitation: false,
-        previous_session_id: None,
-        session_type: Some("antigravity-cli".to_string()),
-        model: None,
-        cursor_chat_id: None,
-        harness_resume_token: None,
-        activity_status: None,
-        hook_token: Some(TEST_HOOK_TOKEN.to_string()),
-        sandbox: None,
-        agent: None,
-        recipe: None,
-        agents: Vec::new(),
-        agents_rev: 0,
-        legacy_specialized_agents: Vec::new(),
-        codebase_daemon_instance_id: None,
-        codebase_session_id: None,
-        agent_daemon_instance_id: None,
-        agent_session_id: None,
-        ssh_config_host: None,
-        target: None,
-        managed_codebase: false,
-        session_role: None,
-        tmux_session: None,
-        orchestration_mark: None,
-        agent_conversations: Vec::new(),
-    };
+    let initial_meta = tddy_testing_commons::a_session_metadata()
+        .with_session_id(session_id)
+        .with_project_id("test-proj")
+        .with_session_type("antigravity-cli")
+        .with_hook_token(TEST_HOOK_TOKEN)
+        .build();
     write_session_metadata(&session_dir, &initial_meta).expect("write initial session metadata");
     let service = minimal_service(sessions_base);
     let spec = embedded_spec("antigravity").expect("antigravity.yaml is built in");

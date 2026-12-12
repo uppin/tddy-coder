@@ -37,11 +37,14 @@ through `is_no_agent_session_type`), except one whose agent declares
 `keep_worktree_on_delete` (`worktree_removal_applies_to`).
 
 **Hook payload mapping** (`hook_request.rs`): `session_status_request` and
-`agent_activity_request` map a hook's stdin JSON to the two hook reports. Every hook path uses
-the one mapping: the local `tddy-tools session-hook` and a target session's hook-log follower
-in `tddy-agent-launch`, which delivers in-process through `HookReportDelivery`. A target
-session's hooks are followed from its `.tddy/hooks.log` on the target; a line with the wrong
-token, an unknown event or an unparseable payload is dropped and counted, never delivered.
+`agent_activity_request` map a hook's stdin JSON to the two hook reports. Both accept snake_case
+fields and Antigravity's camelCase protojson (`hookEventName`, `conversationId`, `notificationType`,
+`toolName`, `toolInput`, plus nested `toolCall: { id, name, args }`, `result`, and top-level `error`).
+Every hook path uses the one mapping: the local `tddy-tools session-hook` and a target session's
+hook-log follower in `tddy-agent-launch`, which delivers in-process through `HookReportDelivery`.
+A target session's hooks are followed from its `.tddy/hooks.log` on the target; a line with the
+wrong token, an unknown event or an unparseable payload is dropped and counted, never delivered.
+Tests: `tests/antigravity_hooks_activity_acceptance.rs` and `hook_request::tests`.
 
 **Hook decision** (`hook_decision.rs`): `permission_decision_json(answer, permission_suggestions)`
 builds Claude Code's `PermissionRequest` decision from an `AwaitQuestionAnswer` response —
@@ -178,10 +181,18 @@ it learns is one boolean about a session id it already knows.
 
 `ReportSessionStatus` carries `hook_event_name`, `agent_conversation_id` and `hook_fields` (every
 top-level string field of the hook event) on every report. After the status is written,
-`follow_conversation_rotation` (`service/conversation_rotation.rs`) runs the report through the
-session's agent spec's `conversation.rotation` slot (`RotationSlot::step`) and, on `RotateTo`, appends
-the new conversation to `.session.yaml` `agent_conversations` (seeding a list-less session with its own
-id). The "current" conversation is the newest entry, or the session id.
+`follow_conversation_rotation` (`service/conversation_rotation.rs`) handles the session's agent
+spec's `coding_agent.conversation`:
+
+- **`ConversationSlot::HookReported { hook, id_field }`**: when `hook_event_name == hook` and
+  `hook_fields[id_field]` is non-empty, `follow_hook_reported_conversation` /
+  `record_hook_reported_conversation` records the reported id into `.session.yaml`
+  `agent_conversations` (`Start` when empty, `Rotate` for any distinct later id; duplicate ids are
+  ignored by `record_agent_conversation`).
+- **`ConversationSlot::DaemonSessionId { rotation }`**: runs the report through `RotationSlot::step`
+  and, on `RotateTo`, appends the new conversation to `.session.yaml` `agent_conversations`
+  (seeding a list-less session with its own id). The "current" conversation is the newest entry, or
+  the session id.
 
 The state between the `ends` and `begins` reports is the marker
 `<session dir>/.conversation-rotation-armed`, not service state: callers build an

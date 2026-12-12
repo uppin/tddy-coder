@@ -328,45 +328,10 @@ mod tests {
     }
 
     fn base_meta(session_id: &str) -> SessionMetadata {
-        SessionMetadata {
-            owner_subject: None,
-            display_name: None,
-            effort: None,
-            session_id: session_id.to_string(),
-            project_id: "proj-1".to_string(),
-            created_at: "2026-12-11T10:00:00Z".to_string(),
-            updated_at: "2026-12-11T10:00:00Z".to_string(),
-            status: "active".to_string(),
-            repo_path: None,
-            pid: None,
-            tool: None,
-            livekit_room: None,
-            pending_elicitation: false,
-            previous_session_id: None,
-            session_type: Some("antigravity-cli".to_string()),
-            model: None,
-            cursor_chat_id: None,
-            harness_resume_token: None,
-            activity_status: None,
-            hook_token: None,
-            sandbox: None,
-            agent: None,
-            recipe: None,
-            agents: Vec::new(),
-            agents_rev: 0,
-            legacy_specialized_agents: Vec::new(),
-            codebase_daemon_instance_id: None,
-            codebase_session_id: None,
-            agent_daemon_instance_id: None,
-            agent_session_id: None,
-            ssh_config_host: None,
-            target: None,
-            managed_codebase: false,
-            session_role: None,
-            tmux_session: None,
-            orchestration_mark: None,
-            agent_conversations: Vec::new(),
-        }
+        tddy_testing_commons::a_session_metadata()
+            .with_session_id(session_id)
+            .with_session_type("antigravity-cli")
+            .build()
     }
 
     #[test]
