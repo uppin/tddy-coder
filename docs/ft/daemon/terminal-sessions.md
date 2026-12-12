@@ -216,22 +216,29 @@ tab does. Like the other tabs it is not persisted across a daemon restart — bu
 attached to is the user's and survives, so it can simply be attached again. Daemon shutdown stops a
 tab's client (detaching it) and never kills the tab's tmux session.
 
-A **tmux-run agent** is the other tmux terminal: a claude-cli session started with `run_in_tmux` runs
+A **tmux-run agent** is the other tmux terminal: a CLI-agent session whose effective `run_in_tmux`
+choice is to run in tmux — an explicit `true`, or an unset choice on a start naming a target — runs
 its agent in a tmux session named `tddy-<session id>`, and its **main** terminal (`MAIN_TERMINAL_ID`,
 kind `claude-cli`) is a client attached to it, recorded with that `tmux_session` — see
 [Claude CLI session § tmux mode](claude-cli-session.md#tmux-mode-startsessionrequestrun_in_tmux--true).
+`StartSessionRequest.run_in_tmux` is a tri-state (`google.protobuf.BoolValue`): `true` runs the agent
+in tmux, `false` never does, and an unset choice is the daemon's default — a start naming a target
+(Coder or SSH) runs in tmux, a start on this host does not (`#target-tmux-default` 1/2).
 That session is an ordinary tmux session of the user, so `ListTmuxSessions` lists it and a tab can
 attach to it. Unlike a tab's, it belongs to the agent: Delete kills it. Daemon shutdown only detaches
 the main terminal's client, so the agent outlives the daemon. Its start enables clipboard forwarding
 on it (window `allow-passthrough`, server `set-clipboard` from `external` to `on`), so a program's
 OSC 52 copy reaches the viewer; `~/.tmux.conf` is untouched.
 
-A **target session** (`StartSessionRequest.target`, a Coder workspace or ssh host) started with
-`run_in_tmux` runs its agent in tmux **on the target** (`#target-tmux` 1/2):
+A **target session** (`StartSessionRequest.target`, a Coder workspace or ssh host) runs its agent in
+tmux **on the target** unless the caller opted out — the unset choice is the target default
+(`#target-tmux` 1/2, `#target-tmux-default` 1/2):
 
-- **Preflight.** Before any worktree is cut, start and resume ask the target's login shell for
-  `tmux` (`command -v tmux`, as the agent probe does). A target without it refuses
-  `FAILED_PRECONDITION` naming tmux; there is no fallback to a non-tmux run.
+- **Preflight.** Before any worktree is cut, every effectively-tmux start and resume asks the
+  target's login shell for `tmux` (`command -v tmux`, as the agent probe does). A target without it
+  refuses `FAILED_PRECONDITION` naming tmux and the explicit opt-out (`run_in_tmux = false`); there
+  is no fallback to a non-tmux run. A target the transport cannot reach refuses `UNAVAILABLE`, never
+  reported as missing tmux.
 - **Run.** The remote command is `cd <worktree> && $SHELL -lc '<the dropped client waited out>;
   <the session made with tddy's options when none lives>; exec tmux -T clipboard attach-session -t
   =tddy-<session>'`: the session is created on a placeholder window, given `history-limit 10000`

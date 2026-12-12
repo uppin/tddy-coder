@@ -231,7 +231,8 @@ Seatbelt only: no CI host runs a Linux jail
 
 ## tmux mode (`StartSessionRequest.run_in_tmux = true`)
 
-A claude-cli session created with **Run the agent in tmux** (`run_in_tmux = true`) runs Claude inside a
+A claude-cli session whose tmux choice resolves to running in tmux — an explicit `run_in_tmux = true`,
+or an unset choice on a start naming a target (`#target-tmux-default` 1/2) — runs Claude inside a
 **detached tmux session on the session's host, as the session's OS user**, in the session's worktree.
 The session's main terminal is a tmux client attached to it, so the agent is an ordinary tmux session
 on the host: it shows in `tmux ls` and can be attached from any terminal over SSH.
@@ -307,14 +308,17 @@ on the host: it shows in `tmux ls` and can be attached from any terminal over SS
 - **A failed attach** kills the tmux session that start created: nothing records it, so nothing could
   stop it later.
 
-`run_in_tmux` is refused with `INVALID_ARGUMENT` naming the conflict, before routing and before anything
-is created, together with:
+An effective tmux run — an explicit `run_in_tmux = true`, or an unset choice on a start naming a
+target (`#target-tmux-default` 1/2) — is refused with `INVALID_ARGUMENT` naming the conflict, before
+routing and before anything is created, together with:
 
 | With | Why |
 |---|---|
 | `sandbox` | the agent runs in its own jail, not in a tmux session on the host |
 | `sandboxed_codebase` | that placement withdraws the agent's native tools and jails the code — there is no host agent to run in tmux |
 | `codebase_daemon_instance_id` (split placement) | the worktree is on another daemon, and the tmux session runs in a worktree on this host |
+
+An explicit `run_in_tmux = false` asks for no tmux, so none of these refusals applies to it.
 
 [Cursor CLI](cursor-cli-session.md#tmux-mode), [OpenCode](opencode-cli-session.md#tmux-mode),
 [Muse Code](muse-cli-session.md#tmux-mode) and [Warp](warp-cli-session.md#tmux-mode) sessions honour
@@ -1106,7 +1110,7 @@ message StartSessionRequest {
   string session_type = 7;  // required: a declared session type ("claude-cli", "tool", …) or "workspace"
   string model        = 8;  // model id for claude-cli sessions
   bool   sandbox      = 15; // when true with session_type "claude-cli": darwin Seatbelt spawn (macOS only)
-  bool   run_in_tmux  = 47; // claude-cli: run the agent in a tmux session on the host (see § tmux mode)
+  google.protobuf.BoolValue run_in_tmux = 47; // tri-state: unset = the daemon's default (a target session runs in tmux, a host session does not), false = explicit off, true = run in tmux (see § tmux mode)
 }
 
 // SessionEntry (in ListSessionsResponse) gains:
