@@ -169,6 +169,20 @@ fn parse_section(
             )));
         }
     }
+    if let Some((hook, id_field)) = agent.conversation.as_ref().and_then(|c| c.hook_reported()) {
+        let installed = hooks_adapter.installed_events();
+        if !installed.contains(&hook) {
+            return Err(invalid(format!(
+                "conversation.hook: hook {hook} is not installed by the {} hooks adapter",
+                agent.hooks.adapter
+            )));
+        }
+        if id_field.trim().is_empty() {
+            return Err(invalid(
+                "conversation.id_field must not be empty".to_string(),
+            ));
+        }
+    }
     validate_env_entries(&agent.pass_env)
         .map_err(|e| format!("pass_env: {e}"))
         .map_err(invalid)?;

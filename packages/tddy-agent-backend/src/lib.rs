@@ -6,6 +6,7 @@
 
 pub mod adapters;
 pub mod agent_env;
+pub mod antigravity_hooks;
 pub mod backend;
 pub mod claude_hooks;
 pub mod cursor_hooks;
@@ -45,6 +46,11 @@ pub use backend::{
 // `#agent-tools 16/19`: the workflow backend built from any coding agent's spec.
 pub use backend::spec_backend::{SpecAcpBackend, SpecBackend, SpecBackendRefusal, SpecTransport};
 // `#agent-tools 15/19`: the one headless workflow backend, configured by an agent's spec.
+pub use antigravity_hooks::{
+    antigravity_session_hooks_file, antigravity_session_overlay_dir,
+    build_antigravity_hooks_settings, ANTIGRAVITY_HOOKS_RELPATH, ANTIGRAVITY_HOOK_EVENTS,
+    ANTIGRAVITY_OVERLAY_ROOT,
+};
 pub use backend::spec_headless::{
     SpecHeadlessBackend, DEFAULT_TURN_DEADLINE, MODEL_LISTING_DEADLINE,
 };

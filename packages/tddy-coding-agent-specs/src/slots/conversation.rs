@@ -70,6 +70,8 @@ pub enum ConversationSlot {
     Worktree,
     /// The token `coding_agent.resume.adapter` read off the previous run.
     ResumeToken,
+    /// An id reported by a lifecycle hook (`hook`: e.g. `SessionStart`, `id_field`: e.g. `conversationId`).
+    HookReported { hook: String, id_field: String },
 }
 
 /// `coding_agent.conversation.rotation`: the report that ends the session's current conversation,
@@ -206,6 +208,15 @@ impl ConversationSlot {
     pub fn rotation(&self) -> Option<&RotationSlot> {
         match self {
             Self::DaemonSessionId { rotation } => rotation.as_ref(),
+            _ => None,
+        }
+    }
+
+    /// The `(hook, id_field)` pair of a [`Self::HookReported`] conversation, if declared.
+    #[must_use]
+    pub fn hook_reported(&self) -> Option<(&str, &str)> {
+        match self {
+            Self::HookReported { hook, id_field } => Some((hook.as_str(), id_field.as_str())),
             _ => None,
         }
     }

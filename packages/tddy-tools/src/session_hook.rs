@@ -44,6 +44,14 @@ pub use tddy_service::proto::activity::QuestionAnswer;
 /// `tddy-session-sync`'s delta subscriber reads it.
 const ACTIVITY_SERVICE: &str = tddy_service::session_activity::ACTIVITY_SERVICE;
 
+/// Output protocol for `tddy-tools session-hook`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, clap::ValueEnum)]
+pub enum HookProtocol {
+    #[default]
+    Claude,
+    Antigravity,
+}
+
 #[derive(Args)]
 pub struct SessionHookArgs {
     /// Daemon session id (baked in at worktree-prep time).
@@ -85,6 +93,10 @@ pub struct SessionHookArgs {
     /// daemon answers `TIMED_OUT` first and Claude never kills a hook that is still waiting.
     #[arg(long, default_value_t = DEFAULT_AWAIT_TIMEOUT_SECS)]
     pub await_timeout_secs: u64,
+
+    /// Hook payload / stdout response protocol (`claude` or `antigravity`).
+    #[arg(long, value_enum, default_value_t = HookProtocol::Claude)]
+    pub protocol: HookProtocol,
 }
 
 /// [`SessionHookArgs::await_timeout_secs`] when the hook command names none: the default
@@ -178,6 +190,9 @@ async fn try_run_session_hook(args: SessionHookArgs) -> anyhow::Result<()> {
                 println!("{decision}");
             }
         }
+    }
+    if matches!(args.protocol, HookProtocol::Antigravity) {
+        // TODO(n1): implement
     }
     Ok(())
 }
@@ -292,6 +307,7 @@ mod tests {
             event: String::new(),
             await_answer: false,
             await_timeout_secs: DEFAULT_AWAIT_TIMEOUT_SECS,
+            protocol: HookProtocol::Claude,
         }
     }
 
