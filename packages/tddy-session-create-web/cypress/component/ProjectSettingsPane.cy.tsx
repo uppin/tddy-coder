@@ -18,6 +18,11 @@ import { Code, ConnectError } from "@connectrpc/connect";
 import { aClientsPortDouble } from "tddy-client-web/testkit";
 import type { InMemoryRpcBackend } from "tddy-connectrpc-testkit";
 import {
+  AgentInfoSchema,
+  CatalogService,
+  ListAgentsResponseSchema,
+} from "tddy-client-web/gen/catalog_pb";
+import {
   DeleteProjectResponseSchema,
   OrchestratorDefaultsSchema,
   ProjectEntrySchema,
@@ -48,8 +53,33 @@ function aProject(fields: Partial<ProjectSettingsProject> = {}): ProjectSettings
   });
 }
 
-const savedDefaults = (model: string, effort: string, providerAccountId: string) =>
-  create(OrchestratorDefaultsSchema, { model, effort, providerAccountId });
+const twoCapableAgentsResponse = () =>
+  create(ListAgentsResponseSchema, {
+    agents: [
+      create(AgentInfoSchema, {
+        id: "claude",
+        label: "Claude",
+        sessionType: "claude-cli",
+        capabilities: ["hooks", "managed_workflow", "project_home_main"],
+        effortLevels: ["low", "high"],
+      }),
+      create(AgentInfoSchema, {
+        id: "antigravity",
+        label: "Antigravity",
+        sessionType: "antigravity-cli",
+        capabilities: ["hooks", "managed_workflow", "project_home_main", "operator_notify"],
+        effortLevels: ["medium", "high"],
+      }),
+    ],
+    sessionTypes: [],
+  });
+
+const savedDefaults = (
+  model: string,
+  effort: string,
+  providerAccountId: string,
+  sessionType = "",
+) => create(OrchestratorDefaultsSchema, { model, effort, providerAccountId, sessionType });
 
 /**
  * The orchestrator agent's daemon, answering a save, a rename and a delete with the row — or
@@ -227,6 +257,55 @@ describe("ProjectSettingsPane", () => {
       settings.defaultsError(PROJECT).should("contain", "project not found");
       settings.modelSelect(PROJECT).should("have.value", "sonnet");
       settings.effortSelect(PROJECT).should("have.value", "low");
+    });
+
+    it("picks an orchestrator agent when the host offers multiple project_home_main agents and saves sessionType", () => {
+      // Given a host serving two `project_home_main` agents: Claude and Antigravity
+      const backend = aDaemon().onUnary(CatalogService.method.listAgents, twoCapableAgentsResponse);
+      mountThePane(backend);
+
+      // When the operator selects Antigravity as the project's default orchestrator agent and saves
+      settings.agentSelect(PROJECT).select("antigravity-cli");
+      settings.save(PROJECT);
+
+      // Then `SetProjectOrchestratorDefaults` carries `sessionType: "antigravity-cli"`
+      settings.theSaveRequest(backend).should((request) => {
+        expect(request.defaults?.sessionType, "sessionType").to.equal("antigravity-cli");
+      });
+    });
+
+    it("hides the agent picker when the host serves only one project_home_main agent", () => {
+      // When
+      mountThePane(aDaemon());
+
+      // Then once the host's agent catalog has loaded, no agent picker is shown
+      settings.effortSelect(PROJECT).should("exist");
+      settings.agentSelect(PROJECT).should("not.exist");
+    });
+
+    it("starts from saved sessionType and clears stale model, effort, and provider when changing agent", () => {
+      // Given a host serving Claude and Antigravity, with Claude defaults saved
+      const backend = aDaemon().onUnary(CatalogService.method.listAgents, twoCapableAgentsResponse);
+      mountThePane(backend, {
+        project: aProject({
+          orchestratorDefaults: savedDefaults("sonnet", "high", "acct-meta", "claude-cli"),
+        }),
+      });
+
+      settings.agentSelect(PROJECT).should("have.value", "claude-cli");
+      settings.modelSelect(PROJECT).should("have.value", "sonnet");
+      settings.effortSelect(PROJECT).should("have.value", "high");
+      settings.providerSelect(PROJECT).should("have.value", "acct-meta");
+
+      // When switching to Antigravity
+      settings.agentSelect(PROJECT).select("antigravity-cli");
+
+      // Then stale model, effort, and provider are cleared and Antigravity's effort levels show
+      settings.agentSelect(PROJECT).should("have.value", "antigravity-cli");
+      settings.modelSelect(PROJECT).should("have.value", "");
+      settings.effortSelect(PROJECT).should("have.value", "");
+      settings.effortOption(PROJECT, "medium").should("exist");
+      settings.providerSelect(PROJECT).should("have.value", "builtin");
     });
   });
 

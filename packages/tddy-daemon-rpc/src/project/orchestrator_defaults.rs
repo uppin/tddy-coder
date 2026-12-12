@@ -29,6 +29,7 @@ fn stored_from(proto: &OrchestratorDefaults) -> StoredDefaults {
         model: some(&proto.model),
         effort: some(&proto.effort),
         provider_account_id: some(&proto.provider_account_id),
+        session_type: some(&proto.session_type),
     }
 }
 

@@ -7,6 +7,9 @@
  * Feature: docs/ft/web/1-WIP/PRD-2026-12-03-new-session-modal.md § Web — NewSessionModal (4–6, 9)
  */
 
+import { create } from "@bufbuild/protobuf";
+import { AgentInfoSchema, CatalogService, ListAgentsResponseSchema } from "tddy-client-web/gen/catalog_pb";
+import { OrchestratorDefaultsSchema } from "tddy-client-web/gen/project_pb";
 import {
   DEVBOX_TARGET,
   MODAL_PROJECT,
@@ -174,6 +177,47 @@ describe("NewSessionModal — Orchestrator", () => {
     // Then
     modal.modelSelect().should("have.value", "sonnet");
     modal.effortSelect().should("have.value", "high");
+  });
+
+  it("the Orchestrator kind pre-selects the saved sessionType when the host serves it", () => {
+    // Given a host serving Claude and Antigravity as project_home_main agents, and saved sessionType
+    const backend = aModalWorld({
+      projectRow: {
+        orchestratorDefaults: create(OrchestratorDefaultsSchema, {
+          model: "",
+          effort: "",
+          providerAccountId: "",
+          sessionType: "antigravity-cli",
+        }),
+      },
+    }).onUnary(CatalogService.method.listAgents, () =>
+      create(ListAgentsResponseSchema, {
+        agents: [
+          create(AgentInfoSchema, {
+            id: "claude",
+            label: "Claude Code",
+            sessionType: "claude-cli",
+            capabilities: ["hooks", "managed_workflow", "project_home_main"],
+            effortLevels: ["low", "high"],
+          }),
+          create(AgentInfoSchema, {
+            id: "antigravity",
+            label: "Antigravity",
+            sessionType: "antigravity-cli",
+            capabilities: ["hooks", "managed_workflow", "project_home_main", "operator_notify"],
+            effortLevels: ["medium", "high"],
+          }),
+        ],
+        sessionTypes: [],
+      }),
+    );
+
+    // When
+    mountTheModal(backend);
+    modal.chooseKind("orchestrator");
+
+    // Then
+    modal.agentSelect().should("have.value", "antigravity-cli");
   });
 });
 

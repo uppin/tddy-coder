@@ -3,7 +3,8 @@
 Ten RPCs for logical projects: list and create, add an existing project on another host, list
 branches on the project's main checkout, set the default integration base ref, the accounts the
 project uses and its orchestrator defaults, and rename, soft-delete and restore it. The proto is
-`packages/tddy-service/proto/project.proto`; implementation modules are `project_storage.rs` and
+`packages/tddy-service/proto/project.proto`; implementation modules are `project_storage.rs`
+(with `project_storage/git_refs.rs` and `project_storage/lifecycle.rs`) and
 `project_provision.rs` (extracted from `tddy-daemon` in `#unbundle` node 9).
 
 ## The surface
@@ -112,6 +113,19 @@ writing no key) and errors on an unknown project, naming it, with nothing writte
 recorded main whose session no longer exists; this crate has no RPC that sets it.
 `ProjectEntry.home_session_id` (field 11; field 10 and the name `home_agent` are reserved) carries it,
 empty when main is not set up.
+
+## Orchestrator defaults
+
+`ProjectData.orchestrator_defaults: Option<OrchestratorDefaults>` stores the per-host defaults a
+project's orchestrator sessions start with: `model`, `effort`, `provider_account_id` and
+`session_type` (the `project_home_main` agent's session type on that host). Each field is
+`#[serde(default, skip_serializing_if = "Option::is_none")]`, so legacy rows without `session_type`
+or `orchestrator_defaults` read as `None` and leave the host's first capable agent selected.
+
+`project_storage::set_project_orchestrator_defaults(dir, id, Option<&OrchestratorDefaults>)`
+replaces the project's saved defaults on that host, writing `None` when passed `None` or when all
+four fields are `None`, and errors on an unknown `project_id`. `ProjectEntry.orchestrator_defaults`
+(field 12) returns them on every project response.
 
 ## Transports
 

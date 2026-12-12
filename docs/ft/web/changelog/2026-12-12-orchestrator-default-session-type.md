@@ -1,0 +1,3 @@
+# 2026-12-12 — Selectable orchestrator agent in Project Settings and NewSessionModal
+
+Project Settings ("New orchestrators") now shows an Agent selector when a host serves more than one `project_home_main` agent, updating the model, effort, and provider pickers for the chosen agent and clearing stale selections when switching agents. `NewSessionModal`'s Orchestrator kind pre-selects the saved `session_type` when served on that host, falling back to the first capable agent otherwise. See [Session drawer § Project settings pane](../session-drawer.md#project-settings-pane) and [Create-session package § New session modal](../create-session-package.md#new-session-modal).

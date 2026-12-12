@@ -210,6 +210,7 @@ fn the_defaults(model: &str, effort: &str, provider_account_id: &str) -> Orchest
         model: model.to_string(),
         effort: effort.to_string(),
         provider_account_id: provider_account_id.to_string(),
+        session_type: String::new(),
     }
 }
 
@@ -219,6 +220,7 @@ fn stored(model: &str, effort: &str, account: &str) -> project_storage::Orchestr
         model: some(model),
         effort: some(effort),
         provider_account_id: some(account),
+        ..project_storage::OrchestratorDefaults::default()
     }
 }
 
@@ -390,4 +392,33 @@ async fn an_invalid_session_is_unauthenticated_and_writes_nothing() {
     let status = outcome.expect_err("an invalid session is refused");
     assert_eq!(status.code(), Code::Unauthenticated, "{status:?}");
     assert_eq!(daemon.stored_defaults(), None);
+}
+
+#[tokio::test]
+async fn set_project_orchestrator_defaults_round_trips_session_type() {
+    // Given
+    let daemon = a_daemon_holding_the_project();
+    let defaults = OrchestratorDefaults {
+        model: "gemini-3-pro".to_string(),
+        effort: "medium".to_string(),
+        provider_account_id: String::new(),
+        session_type: "antigravity-cli".to_string(),
+    };
+
+    // When `session_type` is saved via `SetProjectOrchestratorDefaults`
+    let answered = daemon
+        .set_defaults(PROJECT, "", Some(defaults.clone()))
+        .await
+        .expect("saving orchestrator defaults with session_type succeeds");
+
+    // Then the RPC response, ListProjects row, and persisted YAML all carry `session_type`
+    assert_eq!(answered.orchestrator_defaults, Some(defaults.clone()));
+    assert_eq!(
+        daemon.the_listed_project().await.orchestrator_defaults,
+        Some(defaults)
+    );
+    assert_eq!(
+        daemon.stored_defaults().and_then(|d| d.session_type),
+        Some("antigravity-cli".to_string())
+    );
 }

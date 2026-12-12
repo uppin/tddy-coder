@@ -83,6 +83,8 @@ message OrchestratorDefaults {
   string effort = 2;
   // A provider account (`accounts.AccountSummary.account_id`) the agent runs on instead of its vendor.
   string provider_account_id = 3;
+  // Session type of the `project_home_main` agent on this host (empty = host default first capable agent).
+  string session_type = 4;
 }
 
 // One provider's account, as assigned to a project.

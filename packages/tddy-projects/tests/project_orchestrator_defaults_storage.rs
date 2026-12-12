@@ -43,6 +43,7 @@ fn defaults(model: &str, effort: &str, provider_account_id: &str) -> Orchestrato
         model: some(model),
         effort: some(effort),
         provider_account_id: some(provider_account_id),
+        ..OrchestratorDefaults::default()
     }
 }
 
@@ -93,5 +94,25 @@ fn a_project_row_without_defaults_reads_as_none() {
     assert!(
         !yaml.contains("orchestrator_defaults"),
         "unexpected key in:\n{yaml}"
+    );
+}
+
+#[test]
+fn orchestrator_defaults_persist_and_round_trip_session_type() {
+    // Given a registry whose project row has no saved orchestrator defaults
+    let dir = a_registry_without_defaults();
+    let expected = OrchestratorDefaults {
+        session_type: Some("antigravity-cli".to_string()),
+        ..OrchestratorDefaults::default()
+    };
+
+    // When only `session_type` is saved as an orchestrator default
+    project_storage::set_project_orchestrator_defaults(dir.path(), ALPHA, Some(&expected))
+        .expect("saving session_type default succeeds");
+
+    // Then reloading the registry preserves `session_type`
+    assert_eq!(
+        stored_row(dir.path(), ALPHA).orchestrator_defaults,
+        Some(expected)
     );
 }

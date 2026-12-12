@@ -6,7 +6,11 @@ import { ModelInfoSchema, type CatalogService } from "tddy-client-web/gen/catalo
 import type { ProjectEntry } from "tddy-client-web/gen/project_pb";
 import { BUILT_IN_PROVIDER } from "./CreateSessionProviderField";
 import { offersComposerChoice, rosterDefaultModel, rosterModels } from "./modelRoster";
-import { orchestratorDefaultsFor } from "./orchestratorDefaults";
+import {
+  capableOrchestratorAgents,
+  orchestratorDefaultsFor,
+  resolveOrchestratorSessionType,
+} from "./orchestratorDefaults";
 import type { NewSessionKind } from "./newSessionKind";
 import type { SelectableAgent } from "./selectableAgentOptions";
 import { useAgentModels, type AgentModelsState } from "./useAgentModels";
@@ -56,7 +60,7 @@ export function useNewSessionModalCatalog({
   const { agents, failures: agentFailures } = useSelectableAgents(catalogClient, connectedInstanceId);
 
   const agentsOnHost = agents.filter((a) => a.daemonInstanceId === resolvedDaemon && a.sessionType !== "");
-  const capableAgents = agentsOnHost.filter((a) => a.capabilities.includes("project_home_main"));
+  const capableAgents = capableOrchestratorAgents(agents, resolvedDaemon);
   const projectOnHost = projects.find((p) => p.projectId === projectId && p.daemonInstanceId === resolvedDaemon);
   const savedDefaults = orchestratorDefaultsFor(projects, projectId, resolvedDaemon);
 
@@ -67,7 +71,9 @@ export function useNewSessionModalCatalog({
     setAgentChoice(null);
   }, [kind, resolvedDaemon]);
   const defaultSessionType =
-    kind === "orchestrator" ? (capableAgents[0]?.sessionType ?? null) : (agentsOnHost[0]?.sessionType ?? null);
+    kind === "orchestrator"
+      ? resolveOrchestratorSessionType(capableAgents, savedDefaults.sessionType)
+      : (agentsOnHost[0]?.sessionType ?? null);
   const chosenAgent =
     agentChoice !== null ? agentsOnHost.find((a) => a.sessionType === agentChoice) : undefined;
   const sessionType =
@@ -123,8 +129,12 @@ export function useNewSessionModalCatalog({
   useEffect(() => {
     setModelChoice(null);
   }, [sessionType, resolvedDaemon, composer]);
+  const defaultsApplyToSessionType =
+    kind === "orchestrator" &&
+    (agentChoice === null || agentChoice === defaultSessionType) &&
+    (savedDefaults.sessionType === "" || sessionType === savedDefaults.sessionType);
   const model =
-    kind === "orchestrator" && modelChoice === null && savedDefaults.model !== ""
+    defaultsApplyToSessionType && modelChoice === null && savedDefaults.model !== ""
       ? savedDefaults.model
       : modelChoice !== null && rosterList.some((m) => m.id === modelChoice)
         ? modelChoice
@@ -138,16 +148,16 @@ export function useNewSessionModalCatalog({
 
   const { effort, effortField } = useCreateSessionEffort(
     selectedAgent,
-    kind === "orchestrator" ? savedDefaults.effort : "",
+    defaultsApplyToSessionType ? savedDefaults.effort : "",
   );
 
   // The saved provider account pre-fills the Orchestrator kind's provider field, as the model and
   // effort do; a change here is for this start only and saves nothing.
   useEffect(() => {
-    if (kind === "orchestrator" && savedDefaults.providerAccountId) {
+    if (defaultsApplyToSessionType && savedDefaults.providerAccountId) {
       setProviderChoice(savedDefaults.providerAccountId);
     }
-  }, [kind, savedDefaults.providerAccountId]);
+  }, [defaultsApplyToSessionType, savedDefaults.providerAccountId]);
 
   return {
     agentsOnHost,
