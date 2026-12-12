@@ -118,12 +118,7 @@ class OwnedTerminalModel implements TerminalModel {
       scrollback: PAGE_SCROLLBACK,
     });
     this.subscribeTo(feed);
-    // The far end going away while no view is mounted must not be lost: the model records it, and
-    // the view that renders the "session ended" state reads it — whenever that view next exists.
-    void feed.ended?.then(() => {
-      this.endedValue = true;
-      for (const listener of [...this.endedListeners]) listener();
-    });
+    this.watchEnded(feed);
   }
 
   get feed(): TerminalFeed {
@@ -196,10 +191,7 @@ class OwnedTerminalModel implements TerminalModel {
     this.feedValue = feed;
     this.streamOffset = new TerminalStreamOffset(this.offsetValue);
     this.subscribeTo(feed);
-    void feed.ended?.then(() => {
-      this.endedValue = true;
-      for (const listener of [...this.endedListeners]) listener();
-    });
+    this.watchEnded(feed);
   }
 
   /** The owner is done with this terminal: close its feed's stream and dispose its engines. */
@@ -213,6 +205,17 @@ class OwnedTerminalModel implements TerminalModel {
 
   private subscribeTo(feed: TerminalFeed): void {
     feed.stream.onMessage((frame) => this.accept(frame));
+  }
+
+  /**
+   * The far end going away while no view is mounted must not be lost: the model records it, and
+   * the view that renders the "session ended" state reads it — whenever that view next exists.
+   */
+  private watchEnded(feed: TerminalFeed): void {
+    void feed.ended?.then(() => {
+      this.endedValue = true;
+      for (const listener of [...this.endedListeners]) listener();
+    });
   }
 
   private accept(frame: TerminalFrame): void {

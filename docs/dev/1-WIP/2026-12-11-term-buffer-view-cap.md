@@ -14,12 +14,12 @@
 
 | Entry | Verdict | Note |
 |---|---|---|
-| [2026-10-25-web-host-terminal-feed-leftovers-after-snapshot.md](../todo/2026-10-25-web-host-terminal-feed-leftovers-after-snapshot.md) | ⚠ During | This node moves feed consumption out of `TerminalSession` (`useFeedStream`, `onOffsetUpdate`, `currentOffsetRef`). Do not carry the dead resume-by-offset plumbing into the store; if `onOffsetUpdate` ends up with no reader in this node's own files, remove it here and narrow the entry (it stays open for its other leftovers). |
+| [2026-10-25-web-host-terminal-feed-leftovers-after-snapshot.md](../todo/2026-10-25-web-host-terminal-feed-leftovers-after-snapshot.md) | ✅ Handled here (entry stays open) | This node moved feed consumption out of `TerminalSession` into the store. No dead resume-by-offset plumbing was carried into the store (streams open with snapshots; the store keeps no FROM_OFFSET resume); `onOffsetUpdate` stays because `TerminalSession.cy.tsx` pins it — a reader, not dead plumbing. The entry remains open for its other leftovers. |
 | [2026-10-24-reattach-does-not-replay-the-alternate-screen.md](../todo/2026-10-24-reattach-does-not-replay-the-alternate-screen.md) | — Unrelated | Restoring a view re-uses the in-memory model; no reattach replay is involved. |
-| [2026-11-07-terminal-web-does-not-typecheck.md](../todo/2026-11-07-terminal-web-does-not-typecheck.md), [2026-11-07-terminal-package-typecheck-errors.md](../todo/2026-11-07-terminal-package-typecheck-errors.md) | ⚠ During | Add no new `tsc` error in `tddy-terminal-web` or `tddy-session-web`. |
+| [2026-11-07-terminal-web-does-not-typecheck.md](../todo/2026-11-07-terminal-web-does-not-typecheck.md), [2026-11-07-terminal-package-typecheck-errors.md](../todo/2026-11-07-terminal-package-typecheck-errors.md) | ✅ Handled here (entries stay open) | No new `tsc` error was added in `tddy-terminal-web` (14 errors before and after) or `tddy-session-web` (194 before and after, error sets byte-identical). Both entries remain open for their pre-existing errors. |
 | `packages/tddy-terminal-web/docs/code-issues/` | — | Never analyzed. |
 | Shared file with n2 `tmux-mouse` (#1218, standalone) | ⚠ During | n2 adds `src/engine/xtermTerminalOptions.ts` and makes `xtermEngine.open` construct the xterm `Terminal` from `xtermTerminalOptions(options)`; this node moves that construction out of `open` (the engine is created eagerly). Not a dependency — whichever lands second resolves the conflict, keeping both: the terminal is constructed eagerly **from `xtermTerminalOptions`**. |
-| `packages/tddy-session-web/docs/code-issues/oversized-file-session-main-pane.md` | ⚠ During | `SessionMainPane.tsx` is 512 production lines (Open, unclaimed). Prefer reporting the shown terminal from `SessionRuntime` (which already knows `focused` and `activeTerminalId`) so `SessionMainPane.tsx` is not grown; if it must change, this node's `/pr-wrap` 3.5 decomposes it (no other node of the stack touches it). No record exists for `SessionRuntime.tsx` or `GrpcSessionTerminal.tsx`. |
+| `packages/tddy-session-web/docs/code-issues/oversized-file-session-main-pane.md` | ✅ Handled here (record stays open, unclaimed) | `SessionMainPane.tsx` was not touched and did not grow: the shown-terminal reporting lives in `SessionRuntime` (which already knew `focused` and `activeTerminalId`), exactly the record's preferred mitigation. The record stays open at its measured 512 lines. No record exists for `SessionRuntime.tsx` or `GrpcSessionTerminal.tsx`; this PR grew them by 10 and 9 production lines respectively (426 → 436, 442 → 451 — both under the 500 budget, no record warranted). |
 
 ## Affected Packages
 
@@ -256,6 +256,16 @@ Scoped runs ([G] 2026-12-12, the packages under change only — full workspace i
   (`CYPRESS_SPEC=cypress/e2e/terminal-view-cap-stories.cy.ts bun run cypress:e2e:spec`) 1/1. The
   first run exposed the red-stage story mounting `TerminalSession` outside `UploadProgressProvider`
   (the same thing #1216 fixed for the scroll-mode stories); the story now mounts inside it.
+- **Flaky (operator's standing rule: flaky is red) — `TerminalInputAckAcceptance`'s transient
+  `TypeError: Cannot read properties of undefined (reading 'timeRemaining')`, root-caused and fixed
+  in this PR.** A bare `cy.clock()` fakes `requestIdleCallback` too, and a faked one fires its
+  callback without the deadline argument xterm reads (`timeRemaining`) — an idle callback a
+  wire-contract test's terminal left pending crosses the test boundary into a clocked test and
+  throws there. The repo already carried this exact diagnosis and fix in the four `PrStack*`
+  specs (`cy.clock(Date.now(), ["setInterval", "clearInterval"])`); here the four overlay tests
+  need only the reveal timer, so they clock `["setTimeout", "clearTimeout"]` through a shared
+  `clockForOverlayTests()` helper with the cause written above it. Proven: three consecutive
+  single-spec runs, 5/5 each (previously failing roughly one run in two under host load).
 
 ## TODO
 
