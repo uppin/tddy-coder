@@ -8,9 +8,15 @@ construction — writes are parsed whether or not the engine is on a page — an
 - `@xterm/addon-unicode11`, with Unicode 11 widths active so emoji and CJK take two cells.
 - `@xterm/xterm/css/xterm.css`, imported by the engine.
 
-`allowProposedApi` is on because the Unicode 11 width provider is a proposed API. An option the
-caller leaves out (`fontFamily`, `theme`, `scrollback`) keeps xterm's default. It is not passed as
-`undefined`, which xterm rejects.
+The options are built by **`xtermTerminalOptions`** (`src/engine/xtermTerminalOptions.ts`) from the
+engine's own options: the grid (`cols`, `rows`), `fontSize`, and the caller's optional `fontFamily`,
+`theme` and `scrollback` — an option left out keeps xterm's default, and is not passed as
+`undefined`, which xterm rejects. `macOptionClickForcesSelection` is on: inside a program that
+tracks the mouse (tmux with `mouse on`, Claude's fullscreen renderer) a plain drag belongs to the
+program, and on macOS **Option-drag** — like **Shift-drag** everywhere — forces the browser's own
+selection.
+
+`allowProposedApi` is on because the Unicode 11 width provider is a proposed API.
 
 xterm.js appends a root element (`.xterm`) inside the container. The grid is drawn in
 `.xterm-screen`, which `screenElement` returns, and which the touch routes and the fixed-grid font

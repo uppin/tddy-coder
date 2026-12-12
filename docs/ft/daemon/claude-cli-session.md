@@ -737,6 +737,12 @@ enables mouse tracking (DECSET `1049`, `1000`/`1002`, `1006`). The web terminal 
 the TUI only once mouse tracking is on, and its live pane keeps no scrollback of its own, so an inline
 Claude cannot be scrolled from the browser at all.
 
+Inside tmux — a tmux-run main, an agent tab — the session tddy creates carries `mouse on` and a
+10,000-line `history-limit`, so tmux asks its client (the browser's terminal) for SGR mouse reports
+and hands the wheel to Claude as the wheel report it is; over a program that tracks no mouse, tmux
+scrolls its own history in copy-mode instead
+(see [Terminal sessions § tmux terminals](terminal-sessions.md#tmux-terminals)).
+
 The renderer is forced by **`CLAUDE_CODE_NO_FLICKER=1`**, which the built-in `claude.yaml` declares
 in its `run.env` (`#agent-tools` 19/19). Nothing outside the spec adds it: the host start, the
 resume, the jailed start and the jail relaunch all take the agent's environment from `run.env`, so a

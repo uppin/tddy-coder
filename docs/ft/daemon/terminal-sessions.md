@@ -169,14 +169,16 @@ tmux server of the **session's OS user** — the sessions that user started in t
   `tmux -T clipboard attach-session -t =<name>` in the session's worktree, **as the session's OS
   user** — the same spawn path, and the same privilege drop, the main agent PTY uses. `=` makes tmux
   match the name exactly; `-T clipboard` is a per-client feature telling tmux this client accepts
-  OSC 52, so tmux copy-mode copies are forwarded to the browser. **No tmux option on the user's
-  server is changed.**
+  OSC 52, so tmux copy-mode copies are forwarded to the browser. **No option of a tmux session
+  tddy did not create is changed.**
 - **`StartTerminalSession`** with `kind = "tmux-new"` and `tmux_session = <name>` starts a tmux
-  client on a **new** session: `tmux -T clipboard new-session -A -s <name> -c <worktree>`, spawned
-  exactly as the attach tab is. The name is trimmed first; `-A` attaches instead of failing when a
-  session of that name appeared meanwhile. The worktree is resolved as for any started tab. The tab is
-  then a tmux tab like an attached one — listed with kind `"tmux-new"` and its `tmux_session`, and
-  stopping it detaches, so the new session outlives the tab.
+  client on a **new** session: when tmux holds no session by that name, the daemon creates it in the
+  worktree running the user's shell, with tddy's options (below); when a session of that name exists
+  — the user's own, or an earlier tab's — it is left exactly as it is. The tab's client then runs
+  `tmux -T clipboard attach-session -t =<name>`, spawned exactly as the attach tab is. The name is
+  trimmed first. The worktree is resolved as for any started tab. The tab is then a tmux tab like an
+  attached one — listed with kind `"tmux-new"` and its `tmux_session`, and stopping it detaches, so
+  the session outlives the tab.
 - **`ListTerminalSessions`** lists the tab with kind `"tmux"` and `TerminalSessionInfo.tmux_session`
   (field 4) naming the tmux session, so every viewer labels it the same. Every listed tab also carries
   its recorded launch chain in `TerminalSessionInfo.launch` (field 5).
@@ -186,6 +188,17 @@ tmux server of the **session's OS user** — the sessions that user started in t
 The tmux binary is `TDDY_TMUX_BINARY` when set and non-empty, else `tmux` on the daemon's `PATH`. The
 listing inherits the daemon's environment, so the daemon's own `TMUX_TMPDIR` decides which socket
 directory tmux reads.
+
+Every tmux session **tddy creates** — the main agent's `tddy-<session id>`, an agent tab's
+`tddy-<session id>-<terminal id>`, a tmux-new tab's session, and the tmux sessions the target tabs
+make on a Coder/SSH target — is created with the session option `mouse on` and a `history-limit` of
+10,000 lines, so the wheel behaves inside tmux as it does without it: tmux turns SGR mouse reporting
+on at its client (the browser's terminal), then hands a wheel report to a pane program that tracks
+the mouse, and scrolls its own history in copy-mode over one that does not. tmux applies
+`history-limit` only to panes created after it is set, so a session is born on a placeholder window
+(`tddy-boot`), given the two options, and only then given the window that runs the agent — the
+placeholder is killed. The user's `~/.tmux.conf` is never touched, and no server-global option
+beyond the existing `set-clipboard` rule is set.
 
 Refusals, all before anything spawns:
 
@@ -219,8 +232,12 @@ A **target session** (`StartSessionRequest.target`, a Coder workspace or ssh hos
 - **Preflight.** Before any worktree is cut, start and resume ask the target's login shell for
   `tmux` (`command -v tmux`, as the agent probe does). A target without it refuses
   `FAILED_PRECONDITION` naming tmux; there is no fallback to a non-tmux run.
-- **Run.** The remote command is `cd <worktree> && $SHELL -lc 'exec tmux -T clipboard new-session
-  -A -s tddy-<session> <the agent's env -i login exec>'`; the main terminal is the local transport
+- **Run.** The remote command is `cd <worktree> && $SHELL -lc '<the session made with tddy's
+  options when none lives>; <clipboard forwarding>; exec tmux -T clipboard attach-session -t
+  =tddy-<session>'`: the session is created on a placeholder window, given `history-limit 10000`
+  and `mouse on`, then given the window that runs the agent's env -i login `exec`, and the
+  placeholder is killed — a session already living under that name is left exactly as it is. The
+  main terminal is the local transport
   client attached to it, and the session records `tmux_session: tddy-<session>`. Once the agent is
   known to have started, the launch enables clipboard forwarding on the session (window
   `allow-passthrough`, server `set-clipboard` from `external` to `on`), so a program's OSC 52 copy
@@ -260,20 +277,21 @@ A target session's **tmux tabs run on the target** too (`#target-tmux` 2/2):
   the caller's subject. No tmux server is an empty list; no `tmux` on the target's login `PATH` is
   `FAILED_PRECONDITION` naming tmux; an unreachable target `UNAVAILABLE`. The daemon host's tmux is
   never listed for a target session.
-- **`StartTerminalSession`** with `kind = "tmux"` or `"tmux-new"` and `wrappers: [target]` runs
-  `$SHELL -lc 'exec tmux -T clipboard new-session -A -s <name>'` in the session's worktree on the
-  target, as a local tab terminal (the transport's client). Attach first checks the target lists
-  `<name>` (`NOT_FOUND` otherwise). Recorded `[target, tmux-attach]`. A person's own session keeps
-  the target login's tmux configuration untouched.
-- An agent kind with `wrappers: [target, tmux]` runs the agent (its bare command, found on the
-  target) inside `tmux new-session -d -s tddy-<session>-<terminal>` on the target, enables clipboard
+- **`StartTerminalSession`** with `kind = "tmux"` or `"tmux-new"` and `wrappers: [target]` runs the
+  tab command in the session's worktree on the target, as a local tab terminal (the transport's
+  client): the session `<name>` made with tddy's options only when none lives — a person's own
+  session is left exactly as it is — then the tab attached to it. Attach first checks the target
+  lists `<name>` (`NOT_FOUND` otherwise). Recorded `[target, tmux-attach]`.
+- An agent kind with `wrappers: [target, tmux]` runs the tab command for the agent's session name
+  on the target (the session made with tddy's options only when none lives, running the agent's
+  bare command — found on the target — in its window, then the tab attached), enables clipboard
   forwarding on the session (window `allow-passthrough`, server `set-clipboard` from `external` to
-  `on`), then attaches the tab to it — a session already living is attached to with forwarding
-  enabled on it all the same. Recorded `[target, tmux, agent]`. **`StopTerminalSession`** of that
+  `on`), all through the target's login shell — a session already living is attached to with
+  forwarding enabled on it all the same. Recorded `[target, tmux, agent]`. **`StopTerminalSession`** of that
   tab kills its tmux session on the target (the roster's `stop_as` carries the caller, whose
   credentials reach the target); a tab attached to a person's tmux session only detaches.
 - **`ResumeSession`** restores both chains the same way their start runs them: a person's tab with
-  `new-session -A`, an agent tab with create-detached, enablement and attach — re-attached with
+  the guarded make-or-leave and attach, an agent tab the same with enablement — re-attached with
   forwarding enabled when the tmux session lives (`RESTORED`), made again in the worktree — the
   agent resuming its conversation when its harness can — when it is gone (`FRESH`, naming it). The
   daemon-start re-attach leaves target tabs for Resume: it runs with no caller, and a target's

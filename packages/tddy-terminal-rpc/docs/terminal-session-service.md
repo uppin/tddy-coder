@@ -355,8 +355,10 @@ is one the host runs is the roster's decision, because only the host knows its h
   the daemon cannot become `launch.os_user` (the kernel's `CannotBecomeUser`, `FAILED_PRECONDITION`)
   or when `TmuxHost::list` does not hold that name (`NOT_FOUND`); otherwise
   `CliSessionManager::start_tmux_terminal` spawns `tmux -T clipboard attach-session -t =<session>` as
-  that user. `TmuxNew { session }` validates the name first (`tmux_session_name`), then spawns
-  `tmux -T clipboard new-session -A -s <name> -c <worktree>` the same way. `TmuxWrappedAgent { agent }`
+  that user. `TmuxNew { session }` validates the name first (`tmux_session_name`), makes sure a
+  tmux session by that name exists — creating it in the worktree with tddy's options when none
+  lives (`ensure_tmux_new_tab_session`), leaving an existing one as it is — then spawns
+  `tmux -T clipboard attach-session -t =<session>` the same way. `TmuxWrappedAgent { agent }`
   starts the agent in a tmux session of its own (`agent_tab_tmux_session_name`) as `launch.os_user`
   after the same reachability check, then attaches a client tab with
   `CliSessionManager::attach_terminal_to_tmux`; the tmux session is killed when the attach fails.

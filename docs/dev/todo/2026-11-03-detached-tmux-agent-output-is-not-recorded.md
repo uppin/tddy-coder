@@ -32,9 +32,16 @@ that is not a client, which is a new capture path, and `tmux.rs` is shared with 
 
 ## What would close it
 
+## What would close it
+
 **Recommendation — follow-up PR after the `#tmux-agent` stack lands.** On each poll of the detach
 watcher (every `DETACH_WATCH_INTERVAL`, while the tmux session is alive), snapshot the pane with
 `tmux capture-pane -p -e -J -S - -t <session>` as the session's OS user (a `tmux::capture_pane` op
 beside `pane_pid`) and rewrite the main recording with it. The last snapshot before the session ends
 is then the history. Acceptance case in `claude_cli_tmux_reattach_acceptance.rs`: detach, have the
 stub agent print a marker and exit, assert `GetTerminalHistory` for `main` contains the marker.
+
+**Answered partly (2026-12-12, `#term-buffer` 2/3, #1218):** what a detached agent prints still
+lives only in tmux's scrollback, and #1218 raised that scrollback from the server default (2,000
+lines) to 10,000 for every session tddy creates (`history-limit`, first pane included), so a
+re-attach that follows loses far less. The recording gap itself is not closed — this entry stays.
