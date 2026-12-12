@@ -126,17 +126,7 @@ pub fn render(spec: &CodingAgentSpec, inputs: &SlotInputs<'_>) -> Result<Rendere
     let mut rendered = RenderedSlots::default();
 
     render_instructions_slot(agent, inputs, &mut rendered)?;
-
-    let prompt_tool: Vec<String> = inputs.permission_prompt_tool.iter().cloned().collect();
-    for (slot_name, slot, values) in [
-        ("tool_allow", &agent.tool_allow, &inputs.allowed_tools),
-        ("tool_deny", &agent.tool_deny, &inputs.denied_tools),
-        ("permission_prompt", &agent.permission_prompt, &prompt_tool),
-    ] {
-        rendered
-            .argv_extra
-            .extend(render_tool_slot(spec, slot_name, slot, values)?);
-    }
+    render_all_tool_slots(spec, inputs, &mut rendered)?;
 
     if let Some(server) = &inputs.mcp_server {
         render_mcp_slot(spec, inputs, server, &mut rendered)?;
@@ -302,6 +292,100 @@ fn render_mcp_slot(
     Ok(())
 }
 
+struct SettingsPermissionsAccumulator {
+    flag: String,
+    filename: String,
+    allow: Vec<String>,
+    deny: Vec<String>,
+}
+
+fn accumulate_settings_permissions(
+    acc: &mut Vec<SettingsPermissionsAccumulator>,
+    flag: &str,
+    filename: &str,
+    is_allow: bool,
+    values: &[String],
+) {
+    let entry = match acc
+        .iter_mut()
+        .find(|entry| entry.flag == flag && entry.filename == filename)
+    {
+        Some(existing) => existing,
+        None => {
+            acc.push(SettingsPermissionsAccumulator {
+                flag: flag.to_string(),
+                filename: filename.to_string(),
+                allow: Vec::new(),
+                deny: Vec::new(),
+            });
+            acc.last_mut().expect("just pushed")
+        }
+    };
+    if is_allow {
+        entry.allow.extend(values.iter().cloned());
+    } else {
+        entry.deny.extend(values.iter().cloned());
+    }
+}
+
+fn render_all_tool_slots(
+    spec: &CodingAgentSpec,
+    inputs: &SlotInputs<'_>,
+    rendered: &mut RenderedSlots,
+) -> Result<(), SlotError> {
+    let agent = &spec.agent;
+    let prompt_tool: Vec<String> = inputs.permission_prompt_tool.iter().cloned().collect();
+    let mut settings_files: Vec<SettingsPermissionsAccumulator> = Vec::new();
+
+    for (slot_name, slot, values) in [
+        ("tool_allow", &agent.tool_allow, &inputs.allowed_tools),
+        ("tool_deny", &agent.tool_deny, &inputs.denied_tools),
+        ("permission_prompt", &agent.permission_prompt, &prompt_tool),
+    ] {
+        match slot {
+            ToolSlot::SettingsPermissions {
+                settings_permissions,
+            } => {
+                if values.is_empty() {
+                    continue;
+                }
+                if slot_name == "permission_prompt" {
+                    return Err(SlotError::SlotUnsupported {
+                        agent: spec.id.clone(),
+                        slot: slot_name.to_string(),
+                    });
+                }
+                accumulate_settings_permissions(
+                    &mut settings_files,
+                    &settings_permissions.flag,
+                    &settings_permissions.filename,
+                    slot_name == "tool_allow",
+                    values,
+                );
+            }
+            other => {
+                rendered
+                    .argv_extra
+                    .extend(render_tool_slot(spec, slot_name, other, values)?);
+            }
+        }
+    }
+
+    for entry in settings_files {
+        let path = inputs.scratch_dir.join(&entry.filename);
+        push_flag_pair_dedup(
+            &mut rendered.argv_extra,
+            &entry.flag,
+            &path.to_string_lossy(),
+        );
+        rendered.files.push((
+            path,
+            tools::render_settings_permissions_json(&inputs.workdir, &entry.allow, &entry.deny),
+        ));
+    }
+    Ok(())
+}
+
 /// `values` as `slot`'s flags; values for an `unsupported` slot are refused, never dropped.
 fn render_tool_slot(
     spec: &CodingAgentSpec,
@@ -325,6 +409,7 @@ fn render_tool_slot(
             agent: spec.id.clone(),
             slot: slot_name.to_string(),
         }),
+        ToolSlot::SettingsPermissions { .. } => unreachable!("handled by render_all_tool_slots"),
     }
 }
 
@@ -613,6 +698,7 @@ mod tests {
             answer_wait_secs: 300,
             remote_log: None,
             route_env: &[],
+            orchestrator_guard: false,
         };
         let expected = serde_json::to_string_pretty(&build_claude_hooks_settings(&params)).unwrap();
         let inputs = SlotInputs {
@@ -744,6 +830,7 @@ mod tests {
             answer_wait_secs: 300,
             remote_log: None,
             route_env: &[],
+            orchestrator_guard: false,
         };
         let inputs = SlotInputs {
             hooks: Some(params),
@@ -784,6 +871,7 @@ mod tests {
             answer_wait_secs: 300,
             remote_log: None,
             route_env: &[],
+            orchestrator_guard: false,
         };
         let inputs = SlotInputs {
             hooks: Some(params),

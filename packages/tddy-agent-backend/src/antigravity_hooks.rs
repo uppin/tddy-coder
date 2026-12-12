@@ -91,6 +91,24 @@ fn shell_arg(arg: &str) -> String {
     }
 }
 
+/// Build an Antigravity CLI session's `.agents/hooks.json` payload, wiring `--orchestrator-guard`
+/// onto `PreToolUse` when `orchestrator_guard` is true.
+#[must_use]
+pub fn build_antigravity_hooks_settings_with_guard(
+    p: &HookCommandParams<'_>,
+    orchestrator_guard: bool,
+) -> serde_json::Value {
+    let mut settings = build_antigravity_hooks_settings(p);
+    if orchestrator_guard {
+        if let Some(slot) = settings.pointer_mut("/hooks/PreToolUse/0/hooks/0/command") {
+            if let Some(command) = slot.as_str().map(str::to_string) {
+                *slot = serde_json::Value::String(format!("{command} --orchestrator-guard"));
+            }
+        }
+    }
+    settings
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -127,6 +145,7 @@ mod tests {
             answer_wait_secs: 120,
             remote_log: Some("/tmp/hook.log"),
             route_env: &route_env,
+            orchestrator_guard: false,
         };
 
         // When
@@ -152,5 +171,54 @@ mod tests {
                 assert!(cmd.contains(flag), "{event} missing {flag:?}: {cmd}");
             }
         }
+    }
+
+    #[test]
+    fn build_antigravity_hooks_settings_with_guard_toggles_orchestrator_guard_on_pre_tool_use() {
+        // Given
+        let params = HookCommandParams {
+            tddy_tools_path: "/opt/tddy/tddy-tools",
+            daemon_url: "http://127.0.0.1:8899",
+            session_id: "sess-orch-1",
+            os_user: "ada",
+            hook_token: "tok-agy",
+            daemon_socket: None,
+            answer_wait_secs: 120,
+            remote_log: None,
+            route_env: &[],
+            orchestrator_guard: false,
+        };
+
+        // When
+        let guarded = build_antigravity_hooks_settings_with_guard(&params, true);
+        let unguarded = build_antigravity_hooks_settings_with_guard(&params, false);
+
+        // Then `PreToolUse` carries `--orchestrator-guard` iff enabled, and other events omit it
+        let pre_guarded = guarded["hooks"]["PreToolUse"][0]["hooks"][0]["command"]
+            .as_str()
+            .unwrap_or_else(|| panic!("missing guarded PreToolUse command: {guarded}"));
+        assert!(
+            pre_guarded.contains("--protocol antigravity")
+                && pre_guarded.contains("--orchestrator-guard"),
+            "guarded PreToolUse missing `--protocol antigravity --orchestrator-guard`: {pre_guarded}"
+        );
+        for event in ["SessionStart", "PostToolUse", "Stop"] {
+            let cmd = guarded["hooks"][event][0]["hooks"][0]["command"]
+                .as_str()
+                .unwrap_or_else(|| panic!("missing guarded {event} command: {guarded}"));
+            assert!(
+                !cmd.contains("--orchestrator-guard"),
+                "{event} must not carry `--orchestrator-guard`: {cmd}"
+            );
+        }
+
+        let pre_unguarded = unguarded["hooks"]["PreToolUse"][0]["hooks"][0]["command"]
+            .as_str()
+            .unwrap_or_else(|| panic!("missing unguarded PreToolUse command: {unguarded}"));
+        assert!(
+            pre_unguarded.contains("--protocol antigravity")
+                && !pre_unguarded.contains("--orchestrator-guard"),
+            "unguarded PreToolUse must have `--protocol antigravity` without `--orchestrator-guard`: {pre_unguarded}"
+        );
     }
 }

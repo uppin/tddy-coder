@@ -74,6 +74,7 @@ mod tests {
             answer_wait_secs: 120,
             remote_log: None,
             route_env: &[],
+            orchestrator_guard: false,
         }
     }
 

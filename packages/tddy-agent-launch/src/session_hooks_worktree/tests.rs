@@ -50,6 +50,7 @@ fn the_daemon_wrote_shared_hooks_for(worktree: &Path, session_id: &str, extra: s
         answer_wait_secs: 120,
         remote_log: None,
         route_env: &[],
+        orchestrator_guard: false,
     });
     if let serde_json::Value::Object(extra) = extra {
         for (key, value) in extra {

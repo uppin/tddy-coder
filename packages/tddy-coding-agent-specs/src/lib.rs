@@ -47,6 +47,7 @@ pub use crate::spec::slot_shapes::InstructionsSlot;
 pub use crate::spec::slot_shapes::McpFormat;
 pub use crate::spec::slot_shapes::McpSlot;
 pub use crate::spec::slot_shapes::OverlayInstructionsSlot;
+pub use crate::spec::slot_shapes::SettingsPermissionsSlot;
 pub use crate::spec::slot_shapes::ToolSlot;
 pub use crate::spec::slot_shapes::Unsupported;
 pub use crate::spec::turn_input_slot::TurnInputSlot;

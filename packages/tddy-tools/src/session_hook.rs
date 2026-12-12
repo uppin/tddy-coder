@@ -97,6 +97,14 @@ pub struct SessionHookArgs {
     /// Hook payload / stdout response protocol (`claude` or `antigravity`).
     #[arg(long, value_enum, default_value_t = HookProtocol::Claude)]
     pub protocol: HookProtocol,
+
+    /// Enforce read-only orchestrator tool policy on Antigravity `PreToolUse` hooks.
+    #[arg(long)]
+    pub orchestrator_guard: bool,
+
+    /// MCP schema cache root allowed for `read_file` when `--orchestrator-guard` is enabled.
+    #[arg(long)]
+    pub mcp_cache_dir: Option<std::path::PathBuf>,
 }
 
 /// [`SessionHookArgs::await_timeout_secs`] when the hook command names none: the default
@@ -146,6 +154,30 @@ pub fn antigravity_hook_response_json(hook_event_name: &str) -> &'static str {
     }
 }
 
+/// Guarded Antigravity `PreToolUse` response: the orchestrator guard's decision as protojson.
+#[must_use]
+pub fn antigravity_guard_response_json(
+    stdin_json: &str,
+    mcp_cache_dir: Option<&std::path::Path>,
+) -> String {
+    let cache = mcp_cache_dir.map(std::path::Path::to_path_buf).or_else(|| {
+        std::env::var_os("HOME").map(|home| {
+            std::path::PathBuf::from(home).join(".gemini/antigravity-cli/mcp/tddy-tools")
+        })
+    });
+    match tddy_session_activity::antigravity_guard::evaluate_antigravity_orchestrator_guard(
+        stdin_json,
+        cache.as_deref(),
+    ) {
+        tddy_session_activity::antigravity_guard::AntigravityGuardDecision::Allow => {
+            r#"{"decision":"allow"}"#.to_string()
+        }
+        tddy_session_activity::antigravity_guard::AntigravityGuardDecision::Deny { reason } => {
+            serde_json::json!({"decision": "deny", "reason": reason}).to_string()
+        }
+    }
+}
+
 pub async fn run_session_hook(args: SessionHookArgs) {
     let protocol = args.protocol;
     let fallback_event = args.event.clone();
@@ -191,7 +223,14 @@ async fn try_run_session_hook(
 
     let status_result = report_session_status(&args, &stdin_buf).await;
     if matches!(args.protocol, HookProtocol::Antigravity) {
-        println!("{}", antigravity_hook_response_json(hook_event_name));
+        if args.orchestrator_guard && hook_event_name == "PreToolUse" {
+            println!(
+                "{}",
+                antigravity_guard_response_json(&stdin_buf, args.mcp_cache_dir.as_deref())
+            );
+        } else {
+            println!("{}", antigravity_hook_response_json(hook_event_name));
+        }
         *antigravity_written = true;
     }
     let reported = status_result?;
@@ -330,6 +369,8 @@ mod tests {
             await_answer: false,
             await_timeout_secs: DEFAULT_AWAIT_TIMEOUT_SECS,
             protocol: HookProtocol::Claude,
+            orchestrator_guard: false,
+            mcp_cache_dir: None,
         }
     }
 

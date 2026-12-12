@@ -36,7 +36,7 @@ use crate::claude_cli_spawn_steps::{claude_cli_hooks, record_hook_answer_wait, C
 use crate::cli_session_pointer::session_pointer_of;
 use crate::launch_ports::LaunchSessions;
 use crate::managed_launch;
-use crate::project_home_launch::{spec_role_launch, RoleWiring, StartRole};
+use crate::project_home_launch::{spec_role_launch_for, RoleWiring, StartRole};
 use crate::spec_launch::{AgentToolset, McpRegistration};
 
 /// What a generic launch's session wiring is built from.
@@ -105,6 +105,9 @@ pub(crate) struct SessionWiring {
     pub first_prompt_guidance: Option<String>,
     /// The tool server, the pre-approved tools and the withdrawn ones.
     pub toolset: AgentToolset,
+    /// Whether this is a main whose native tools are withdrawn fail-closed: its Antigravity
+    /// `PreToolUse` hook carries `--orchestrator-guard`.
+    pub orchestrator_guard: bool,
     /// What a `tddy-tools` the agent runs from its shell finds its session by — the managed
     /// workflow's socket and the operator-notify session — written into the worktree
     /// ([`crate::cli_session_pointer`]); `None` when there is neither.
@@ -195,7 +198,9 @@ pub(crate) fn wire_session_agent(inputs: SessionWiringInputs<'_>) -> Result<Sess
     }
     let role_wiring = RoleWiring::of(role.main)?;
     route_tool_server_env(role_wiring.env, &mut process_env, &mut tool_server_env);
-    let (mut extra_args, mut toolset) = spec_role_launch(role_wiring.main.as_ref());
+    let (mut extra_args, role_prompt_file, mut toolset) =
+        spec_role_launch_for(role_wiring.main.as_ref(), spec);
+    system_prompt_file = role_prompt_file.or(system_prompt_file);
     let reports = reports_to.is_some();
     extra_args.extend(peer_name_args(
         spec, session_id, on_target, reports, role.name,
@@ -215,6 +220,10 @@ pub(crate) fn wire_session_agent(inputs: SessionWiringInputs<'_>) -> Result<Sess
         env: process_env,
         extra_args,
         first_prompt_guidance: back_channel.filter(|_| !system_prompt_carries_it(spec, role.name)),
+        orchestrator_guard: toolset
+            .denied_tools
+            .iter()
+            .any(|tool| tool == "write_file(*)"),
         toolset,
         session_pointer,
     })
@@ -312,6 +321,7 @@ pub(crate) fn hooks_report_over_the_agent_tool_socket(spec: &CodingAgentSpec) ->
         answer_wait_secs: spec.answer_wait_secs(),
         remote_log: None,
         route_env: &[],
+        orchestrator_guard: false,
     };
     adapter.try_render(Path::new("/"), &probe).is_err()
 }
@@ -339,6 +349,7 @@ impl SessionWiring {
             .filter(|_| spec.has(Capability::Hooks))?;
         let mut params = hooks.params(session_id, os_user);
         params.route_env = route_env;
+        params.orchestrator_guard = self.orchestrator_guard;
         Some(params)
     }
 }

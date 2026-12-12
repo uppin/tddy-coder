@@ -65,6 +65,9 @@ pub struct HookCommandParams<'a> {
     /// delivery in the child's environment a settings value replaces. The key is never here — it
     /// reaches only the agent child's environment. Empty for an unrouted launch.
     pub route_env: &'a [(String, String)],
+    /// Whether the agent is an orchestrator/main: its Antigravity `PreToolUse` hook also carries
+    /// `--orchestrator-guard`. Ignored by other adapters.
+    pub orchestrator_guard: bool,
 }
 
 /// How far the hook's own client bound sits past the daemon's deadline: the daemon answers
@@ -258,6 +261,7 @@ mod tests {
             answer_wait_secs: 120,
             remote_log: None,
             route_env: &[],
+            orchestrator_guard: false,
         }
     }
 

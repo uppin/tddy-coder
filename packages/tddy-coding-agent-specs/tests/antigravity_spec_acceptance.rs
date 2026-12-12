@@ -207,6 +207,7 @@ fn antigravity_hooks_slot_renders_overlay_hooks_json_and_add_dir_args() {
             answer_wait_secs: 120,
             remote_log: None,
             route_env: &[],
+            orchestrator_guard: false,
         }),
         home: None,
         session_id: None,

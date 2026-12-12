@@ -27,6 +27,8 @@ pub(super) struct ClaudeCliHooks {
     /// The provider route's non-secret environment pairs, pinned into the hooks settings file
     /// ([`tddy_core::HookCommandParams::route_env`]); empty for an unrouted launch.
     pub(super) route_env: Vec<(String, String)>,
+    /// Whether the session is an orchestrator/main: Antigravity `PreToolUse` carries the guard.
+    pub(super) orchestrator_guard: bool,
 }
 
 impl ClaudeCliHooks {
@@ -46,6 +48,7 @@ impl ClaudeCliHooks {
             answer_wait_secs: self.answer_wait_secs,
             remote_log: self.remote_log.as_deref(),
             route_env: &self.route_env,
+            orchestrator_guard: self.orchestrator_guard,
         }
     }
 
@@ -127,6 +130,7 @@ pub(super) fn claude_cli_hooks_with_token(
         answer_wait_secs: spec.answer_wait_secs(),
         remote_log: None,
         route_env: Vec::new(),
+        orchestrator_guard: false,
     }
 }
 

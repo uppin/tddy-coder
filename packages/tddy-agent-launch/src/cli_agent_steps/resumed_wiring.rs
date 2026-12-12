@@ -22,7 +22,7 @@ use crate::back_channel::peer_name_args;
 use crate::claude_cli_spawn_steps::{resumed_hooks, ClaudeCliHooks};
 use crate::cli_session_pointer::session_pointer_of;
 use crate::launch_ports::LaunchSessions;
-use crate::project_home_launch::spec_role_launch;
+use crate::project_home_launch::spec_role_launch_for;
 use crate::spec_launch::{AgentToolset, HostAgent};
 
 /// What a resumed generic launch re-wires: a main's tool restriction, the managed workflow resumed
@@ -38,6 +38,8 @@ pub(crate) struct ResumedWiring {
     pub env: Vec<(String, String)>,
     pub extra_args: Vec<String>,
     pub toolset: AgentToolset,
+    /// Whether the resumed main's Antigravity `PreToolUse` hook carries `--orchestrator-guard`.
+    pub orchestrator_guard: bool,
     /// The session pointer written again into the worktree, as at the start.
     pub session_pointer: Option<SessionPointer>,
 }
@@ -122,7 +124,9 @@ impl LaunchSessions {
         }
         let role = self.resumed_role(meta, session_id, session_dir, session_token, &tool_socket)?;
         route_tool_server_env(role.env, &mut process_env, &mut tool_server_env);
-        let (mut extra_args, mut toolset) = spec_role_launch(role.main.as_ref());
+        let (mut extra_args, role_prompt_file, mut toolset) =
+            spec_role_launch_for(role.main.as_ref(), spec);
+        system_prompt_file = role_prompt_file.or(system_prompt_file);
         let role_name = meta.session_role.as_deref().unwrap_or_default();
         let reports = reports_to.is_some();
         extra_args.extend(peer_name_args(
@@ -143,6 +147,10 @@ impl LaunchSessions {
             system_prompt_file,
             env: process_env,
             extra_args,
+            orchestrator_guard: toolset
+                .denied_tools
+                .iter()
+                .any(|tool| tool == "write_file(*)"),
             toolset,
             session_pointer,
         })
@@ -187,6 +195,7 @@ impl ResumedWiring {
             .filter(|_| spec.has(Capability::Hooks))?;
         let mut params = hooks.params(session_id, os_user);
         params.route_env = route_env;
+        params.orchestrator_guard = self.orchestrator_guard;
         Some(params)
     }
 }

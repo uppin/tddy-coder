@@ -257,6 +257,7 @@ impl SessionHooks {
             answer_wait_secs: spec.answer_wait_secs(),
             remote_log: Some(&self.log_path),
             route_env: &[],
+            orchestrator_guard: false,
         }
     }
 
