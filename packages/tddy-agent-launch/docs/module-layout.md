@@ -25,7 +25,8 @@ reaches the worktree and registers the client through the two steps `target_tab.
 `.tddy/` on the target (`write_rendered_session_files`, over a `SessionFilesPlace`), and runs
 `cd '<wt>' && <target_login_exec(argv, env)>` — the agent's bare command under `env -i` with exactly the tab's
 environment. With `tmux_session` it runs `remote_agent_launch/target_tmux_tab.rs`'s
-`target_agent_tmux_tab_command` instead (create detached, clipboard forwarding enabled on the session,
+`target_agent_tmux_tab_command` instead (the dropped client waited out first
+(`wait_for_dropped_clients_fragment`), create detached, clipboard forwarding enabled on the session,
 then attach as a `-T clipboard` client); the main's post-start enablement is
 `enable_target_tmux_clipboard` (`_logged`: a refusal is logged, not fatal).
 Before it spawns, the target's login shell is asked for the agent's bare command (`remote_agent_launch/agent_probe.rs`:
