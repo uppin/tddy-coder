@@ -1,42 +1,32 @@
-import { useEffect, useRef, useState, type MutableRefObject, type RefObject } from "react";
+import { useEffect, useRef, useState } from "react";
 import { TerminalHistoryForwardLoader } from "tddy-client-web";
-import { feedSupportsHistory, type TerminalFeed } from "tddy-client-web/connections/terminal";
+import { feedSupportsHistory } from "tddy-client-web/connections/terminal";
+import type { TerminalModel } from "../model/terminalModelStore";
 import type { TerminalViewHandle } from "../terminal/types";
 import { dHistory, decModeChanges, traceModes, tuiOwnsNavigation } from "./sessionDiagnostics";
 
 /**
  * The history double buffer: two terminals share one rect and `view` decides which is foreground.
  * Owns the forward fill of the older-history page terminal and which affordances are offered.
+ *
+ * The page terminal is the model's: a fill writes into it with or without a view mounted, and a
+ * view that comes back after an eviction finds the filled page exactly as it left it (the model
+ * records that it was filled). The anchor the fill chains from is the model's too — it was captured
+ * from the feed, which the model subscribes to.
  */
 export function useHistoryDoubleBuffer({
-  feed,
-  olderTermRef,
-  olderReadyRef,
-  olderBufferRef,
-  currentOffsetRef,
+  model,
   refreshMirrors,
 }: {
-  feed: TerminalFeed;
-  olderTermRef: RefObject<TerminalViewHandle | null>;
-  olderReadyRef: MutableRefObject<boolean>;
-  olderBufferRef: MutableRefObject<Uint8Array[]>;
-  /** Cumulative output offset received so far; bounds the forward fill. */
-  currentOffsetRef: MutableRefObject<bigint>;
+  model: TerminalModel;
   refreshMirrors: () => void;
 }) {
-  // Overlay double-buffer paging state. Two xterm.js terminals share the same rect; `view`
-  // decides which is foreground (visible, interactive). The live terminal (scrollback 0, always
-  // pinned to the live tip) always stays mounted and keeps receiving the stream, so swapping back
-  // to "live" is instant. `loading` shows the loading indicator while the background page terminal
-  // is forward-filled; `filled` records that the page terminal has been populated (enables instant
-  // re-swap to history).
   const loaderRef = useRef<TerminalHistoryForwardLoader | null>(null);
-  const anchorRef = useRef<{ endOffset: bigint; atOldest: boolean } | null>(null);
-  const [anchor, setAnchor] = useState<{ endOffset: bigint; atOldest: boolean } | null>(null);
+  const [anchor, setAnchor] = useState(model.anchor);
   const fillingRef = useRef(false);
   const [view, setView] = useState<"live" | "page">("live");
   const [loading, setLoading] = useState(false);
-  const [filled, setFilled] = useState(false);
+  const [filled, setFilled] = useState(model.pageFilled);
   // Whether the live terminal's program owns navigation (see `tuiOwnsNavigation`) — re-read after
   // every chunk that switches a mode, since the engine holds the state and does not report changes.
   const [liveTuiOwnsNavigation, setLiveTuiOwnsNavigation] = useState(false);
@@ -62,22 +52,33 @@ export function useHistoryDoubleBuffer({
     [],
   );
 
+  // The anchor arrives with the feed's frames, which the model consumes: mirror it into state so
+  // the affordances re-render the moment it is captured.
+  useEffect(
+    () =>
+      model.onFrame(() => {
+        const a = model.anchor;
+        setAnchor((prev) => (prev === a ? prev : a));
+      }),
+    [model],
+  );
+
   // Whether this terminal can page back at all — the feed's answer, not the transport's. This is
   // the whole of what gives a LiveKit-carried session scrollback: the same question, asked of the
   // connection rather than of the component that happened to be rendering.
-  const canScrollBack = feedSupportsHistory(feed);
-  const historyRef = useRef(feed.history);
-  historyRef.current = feed.history;
+  const canScrollBack = feedSupportsHistory(model.feed);
+  const historyRef = useRef(model.feed.history);
+  historyRef.current = model.feed.history;
 
   const startForwardFill = async () => {
     if (fillingRef.current || filled) return;
     const fetcher = historyRef.current;
     if (!fetcher) return;
-    const a = anchorRef.current;
+    const a = model.anchor;
     // `a.atOldest` (captured from the initial replay frame) gates the fill: if the ring was already
     // at its oldest at open time, there is no older history to load.
     if (a?.atOldest) return;
-    // The forward-fill upper bound is the CURRENT live tip (`currentOffset`), NOT the stale anchor
+    // The forward-fill upper bound is the CURRENT live tip (`model.offset`), NOT the stale anchor
     // `endOffset`: the capture ring may have evicted the original tip, in which case
     // `replay_from(0, anchor)` is an empty range and the page would swap to blank. Bounding by the
     // current tip yields `[start_offset, tip]` — the full retained history at fill time.
@@ -85,7 +86,7 @@ export function useHistoryDoubleBuffer({
     // `null` where no anchor was ever captured: no frame has reported an offset past zero. There
     // the fill runs to the capture tip and ends on the chunk's own `atEnd` — see
     // `TerminalHistoryForwardLoader`.
-    const untilOffset = a === null ? null : currentOffsetRef.current;
+    const untilOffset = a === null ? null : model.offset;
     if (untilOffset !== null && untilOffset <= 0n) return;
     fillingRef.current = true;
     setLoading(true);
@@ -101,12 +102,10 @@ export function useHistoryDoubleBuffer({
         if (chunk === null) break;
         if (chunk.data.length > 0) {
           wroteAny = true;
-          const older = olderTermRef.current;
-          if (olderReadyRef.current && older) {
-            older.write(chunk.data);
-          } else {
-            olderBufferRef.current.push(chunk.data);
-          }
+          // The page engine exists from the moment the model does: the chunk is parsed whether or
+          // not this terminal holds a view right now, and tapped for OSC 52 like every byte the
+          // terminal takes in.
+          model.writePage(chunk.data);
           dHistory(
             "forward-filled chunk startOffset=%s endOffset=%s atEnd=%o bytes=%d",
             chunk.startOffset.toString(),
@@ -131,12 +130,13 @@ export function useHistoryDoubleBuffer({
       // empty retained range leaves the user on the live pane (the affordance stays available so the
       // fill can be retried once history is available) instead of swapping to a blank page.
       if (!failed && wroteAny) {
+        model.markPageFilled();
         setFilled(true);
         // Swap the page terminal to the foreground and land at its bottom (newest pre-anchor line).
         // Synchronous (not rAF-deferred) so a subsequent programmatic scroll can't race with a pending
         // landing scroll and get clobbered back to the bottom.
         setView("page");
-        olderTermRef.current?.scrollToBottom?.();
+        model.page.scrollToBottom();
       }
       refreshMirrors();
     }
@@ -151,7 +151,7 @@ export function useHistoryDoubleBuffer({
   const viewHistory = () => {
     if (!filled) return;
     setView("page");
-    olderTermRef.current?.scrollToBottom?.();
+    model.page.scrollToBottom();
   };
 
   // The "Load earlier output" affordance is shown on the live pane before the first fill (older
@@ -169,8 +169,6 @@ export function useHistoryDoubleBuffer({
 
   return {
     canScrollBack,
-    anchorRef,
-    setAnchor,
     view,
     loading,
     filled,

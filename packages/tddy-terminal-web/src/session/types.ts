@@ -3,8 +3,20 @@ import type { TerminalFeed } from "tddy-client-web/connections/terminal";
 import type { TerminalConnectionStatus } from "../connection/terminalConnectionStatus";
 import type { ToolShortcutDef } from "../lib/toolShortcuts";
 import type { ByteDelta } from "../lib/byteDelta";
+import type { TerminalModelKey } from "../model/terminalModelStore";
 
 export interface TerminalSessionProps {
+  /**
+   * The terminal's model in the {@link TerminalModelStore} — set by an owner that keeps the
+   * terminal's state beyond this view (`#term-buffer` 3/3). Without one the component holds a
+   * private model, as before.
+   */
+  modelKey?: TerminalModelKey;
+  /**
+   * Whether this terminal is the one on screen; it then takes a view slot. A terminal without a
+   * slot renders no view. Defaults to true.
+   */
+  shown?: boolean;
   /**
    * The session's terminal: its byte stream, its scrollback where the connection can serve one, and
    * the end of it. Opened by the caller off a `SessionConnection` (`openTerminal`), never built

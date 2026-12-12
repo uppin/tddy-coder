@@ -6,106 +6,9 @@
  * Every scroll position asserted here counts from the top of the buffer.
  */
 
-import type {
-  EngineDisposable,
-  TerminalEngine,
-  TerminalEngineFactory,
-  TerminalEngineOptions,
-  TerminalEngineSize,
-} from "./TerminalEngine";
-
-const SCREEN_ROWS = 10;
-const SCREEN_COLS = 80;
-
-const DEFAULT_OPTIONS: TerminalEngineOptions = {
-  cols: SCREEN_COLS,
-  rows: SCREEN_ROWS,
-  fontSize: 14,
-  scrollback: 1000,
-};
-
-/** `count` numbered lines (`line 0` … `line <count-1>`), each ending in CRLF. */
-function numberedLines(count: number): string {
-  return Array.from({ length: count }, (_, i) => `line ${i}\r\n`).join("");
-}
-
-/** Records every value a listener receives, for later assertions. */
-class Recorder<T> {
-  readonly values: T[] = [];
-  readonly listener = (value: T): void => {
-    this.values.push(value);
-  };
-}
-
-/** An engine opened into a fixed-size container attached to the test document. */
-class OpenEngine {
-  private readonly subscriptions: EngineDisposable[] = [];
-  readonly data = new Recorder<string>();
-  readonly resizes = new Recorder<TerminalEngineSize>();
-  readonly bells = new Recorder<void>();
-  readonly titles = new Recorder<string>();
-  readonly scrolls = new Recorder<number>();
-  readonly bufferChanges = new Recorder<boolean>();
-
-  constructor(
-    readonly engine: TerminalEngine,
-    readonly container: HTMLElement,
-  ) {
-    this.subscriptions.push(
-      engine.onData(this.data.listener),
-      engine.onResize(this.resizes.listener),
-      engine.onBell(() => this.bells.listener(undefined)),
-      engine.onTitleChange(this.titles.listener),
-      engine.onScroll(this.scrolls.listener),
-      engine.onBufferChange(this.bufferChanges.listener),
-    );
-  }
-
-  /** Writes and yields once the engine has taken the output in (its buffer shows `untilText`). */
-  write(data: string, untilText?: string): Cypress.Chainable<OpenEngine> {
-    cy.then(() => this.engine.write(data));
-    if (untilText !== undefined) {
-      cy.wrap<OpenEngine>(this, { log: false }).should((open) => {
-        expect(open.lineTexts().join("\n")).to.contain(untilText);
-      });
-    }
-    return cy.wrap<OpenEngine>(this, { log: false });
-  }
-
-  /** Writes `count` numbered lines and waits for the last one to land. */
-  writeNumberedLines(count: number): Cypress.Chainable<OpenEngine> {
-    return this.write(numberedLines(count), `line ${count - 1}`);
-  }
-
-  lineTexts(): string[] {
-    return this.engine.readLines().map((line) => line.text);
-  }
-
-  dispose(): void {
-    for (const subscription of this.subscriptions) subscription.dispose();
-    this.engine.dispose();
-    this.container.remove();
-  }
-}
-
-function anOpenEngine(
-  makeEngine: TerminalEngineFactory,
-  overrides: Partial<TerminalEngineOptions> = {},
-): Cypress.Chainable<OpenEngine> {
-  return cy.document().then((doc) => {
-    const container = doc.createElement("div");
-    container.style.width = "800px";
-    container.style.height = "240px";
-    doc.body.appendChild(container);
-    const engine = makeEngine({ ...DEFAULT_OPTIONS, ...overrides });
-    return cy.wrap(engine.open(container), { log: false }).then(() => new OpenEngine(engine, container));
-  });
-}
-
-/** Asserts on the engine until the expectation holds (engines may apply writes asynchronously). */
-function eventually(open: OpenEngine, expectation: (open: OpenEngine) => void): void {
-  cy.wrap(open, { log: false }).should(expectation);
-}
+import type { TerminalEngineFactory, TerminalEngineOptions } from "./TerminalEngine";
+import { OpenEngine, anOpenEngine, eventually } from "./terminalEngineContractHarness";
+import { describeTerminalEngineAttach } from "./terminalEngineAttachContract";
 
 export function describeTerminalEngine(name: string, makeEngine: TerminalEngineFactory): void {
   describe(`${name} — TerminalEngine contract`, () => {
@@ -436,26 +339,6 @@ export function describeTerminalEngine(name: string, makeEngine: TerminalEngineF
       });
     });
 
-    describe("lifecycle", () => {
-      it("dispose detaches the engine's screen and leaves its container in place", () => {
-        // Given
-        opened().then((open) => {
-          const screen = open.engine.screenElement;
-
-          // When
-          cy.then(() => {
-            open.engine.dispose();
-            current = null;
-          });
-
-          // Then
-          cy.then(() => {
-            expect(screen?.isConnected ?? false, "screen still attached").to.equal(false);
-            expect(open.container.isConnected, "the caller's container stays in the document").to.equal(true);
-            open.container.remove();
-          });
-        });
-      });
-    });
+    describeTerminalEngineAttach(name, makeEngine);
   });
 }

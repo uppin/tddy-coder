@@ -166,8 +166,14 @@ function EnqueuedInputHarness() {
 }
 
 describe("Enqueued-input overlay — ACK behavior", () => {
+  // Only the reveal timer is faked. A bare `cy.clock()` fakes `requestIdleCallback` too, and a
+  // faked one fires its callback without the deadline xterm reads (`timeRemaining`) — an idle
+  // callback a wire-contract terminal left pending crosses into these tests and throws. The
+  // overlay's 500ms rule is driven by `setTimeout`/`clearTimeout` alone (`useEnqueuedInput`).
+  const clockForOverlayTests = () => cy.clock(undefined, ["setTimeout", "clearTimeout"]);
+
   it("shows the overlay only after 500ms with no ACK", () => {
-    cy.clock();
+    clockForOverlayTests();
     cy.mount(<EnqueuedInputHarness />);
 
     // When — type, then let less than the threshold pass
@@ -182,7 +188,7 @@ describe("Enqueued-input overlay — ACK behavior", () => {
   });
 
   it("collapses the overlay to the un-acked suffix when the server ACKs a prefix offset", () => {
-    cy.clock();
+    clockForOverlayTests();
     cy.mount(<EnqueuedInputHarness />);
 
     byTestId("hx-type").click();
@@ -197,7 +203,7 @@ describe("Enqueued-input overlay — ACK behavior", () => {
   });
 
   it("hides the overlay once every byte is ACKed", () => {
-    cy.clock();
+    clockForOverlayTests();
     cy.mount(<EnqueuedInputHarness />);
 
     byTestId("hx-type").click();
@@ -212,7 +218,7 @@ describe("Enqueued-input overlay — ACK behavior", () => {
   });
 
   it("never shows the overlay when the ACK beats the 500ms threshold", () => {
-    cy.clock();
+    clockForOverlayTests();
     cy.mount(<EnqueuedInputHarness />);
 
     // When — the ack lands before the threshold elapses

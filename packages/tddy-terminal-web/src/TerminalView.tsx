@@ -50,6 +50,7 @@ export const TerminalView = forwardRef<TerminalViewHandle, TerminalViewProps>(
       fixedViewportGrid,
       scrollback = 0,
       testId = "terminal",
+      engine,
     },
     ref
   ) {
@@ -92,6 +93,7 @@ export const TerminalView = forwardRef<TerminalViewHandle, TerminalViewProps>(
       onTitleChange,
       onReady,
       onScroll,
+      engine,
     });
 
     const { applyFontSizePx, displayFontSize } = useTerminalFontSize({

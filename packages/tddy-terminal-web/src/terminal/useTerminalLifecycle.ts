@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type MutableRefObject } from "react";
 import { xtermEngine } from "../engine/xtermEngine";
-import type { EngineDisposable } from "../engine/TerminalEngine";
+import type { EngineDisposable, TerminalEngine } from "../engine/TerminalEngine";
 import type { TerminalViewProps } from "./types";
 import type { TerminalLoggers } from "./terminalLoggers";
 import { fitTerminalToContainer } from "./terminalGeometry";
@@ -28,11 +28,20 @@ export interface TerminalLifecycleInput extends LifecycleProps {
   /** One OSC 52 recognizer per terminal instance: it sees every byte written. */
   osc52Tap: (data: string | Uint8Array) => void;
   loggers: TerminalLoggers;
+  /**
+   * An engine this view shows instead of creating one — the terminal model store owns it, so it
+   * may already hold output and must outlive the view: it is attached into the container here and
+   * detached (never disposed) on unmount.
+   */
+  engine?: TerminalEngine;
 }
 
 /**
  * Opens the emulator in the container (and tears it down), fits it, reports its size, and writes
  * `initialContent` — before `ready` is signalled and again when the prop changes afterwards.
+ *
+ * With `engine` the view is attached onto an engine the caller owns: output written before it was
+ * ever shown (and while it was off the page) is already in its buffer and shows on attach.
  */
 export function useTerminalLifecycle({
   containerRef,
@@ -54,6 +63,7 @@ export function useTerminalLifecycle({
   onTitleChange,
   onReady,
   onScroll,
+  engine,
 }: TerminalLifecycleInput): { ready: boolean } {
   const { logLife, logData, logResize } = loggers;
   // The latest `initialContent`, read by the open path (the setup effect has `[]` deps).
@@ -74,24 +84,32 @@ export function useTerminalLifecycle({
 
   useEffect(() => {
     let isMounted = true;
+    // The engine this mount shows, and whether it outlives the mount (a caller-owned engine is
+    // detached here, never disposed).
+    const shownEngine = engine;
+    const callerOwned = shownEngine !== undefined;
 
     async function setup() {
-      logLife("init cols=%d rows=%d fontSize=%d", cols, rows, fontSize);
       const mountPoint = containerRef.current;
       if (!mountPoint) return;
-      logLife("creating Terminal");
-
-      const term = xtermEngine({
-        cols,
-        rows,
-        fontSize,
-        fontFamily,
-        theme: theme ?? {
-          background: "#1a1b26",
-          foreground: "#a9b1d6",
-        },
-        scrollback,
-      });
+      let term: TerminalEngine;
+      if (shownEngine) {
+        logLife("attaching caller-owned engine");
+        term = shownEngine;
+      } else {
+        logLife("creating Terminal cols=%d rows=%d fontSize=%d", cols, rows, fontSize);
+        term = xtermEngine({
+          cols,
+          rows,
+          fontSize,
+          fontFamily,
+          theme: theme ?? {
+            background: "#1a1b26",
+            foreground: "#a9b1d6",
+          },
+          scrollback,
+        });
+      }
 
       const disposables: EngineDisposable[] = [];
       if (onData) {
@@ -129,10 +147,14 @@ export function useTerminalLifecycle({
       disposables.push(term.onWriteParsed(() => void contentRevisionRef.current++));
       disposablesRef.current = disposables;
 
-      await term.open(mountPoint);
-      if (!isMounted || !containerRef.current) {
-        term.dispose();
-        return;
+      if (callerOwned) {
+        term.attach(mountPoint);
+      } else {
+        await term.open(mountPoint);
+        if (!isMounted || !containerRef.current) {
+          term.dispose();
+          return;
+        }
       }
       termRef.current = term;
 
@@ -217,7 +239,13 @@ export function useTerminalLifecycle({
       disposablesRef.current.forEach((d) => d.dispose());
       disposablesRef.current = [];
       if (termRef.current) {
-        termRef.current.dispose();
+        // A caller-owned engine keeps its buffer and its renderer's absence: the view merely lets
+        // go of it. A view-owned engine is released with the view.
+        if (callerOwned) {
+          termRef.current.detach();
+        } else {
+          termRef.current.dispose();
+        }
         termRef.current = null;
       }
     };

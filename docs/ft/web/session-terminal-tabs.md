@@ -10,10 +10,12 @@ menu opens additional terminals, each a closable tab. An extra terminal runs the
 **agent tab**: a second, interactive agent in the same worktree as the session's main agent — or a
 **tmux tab**: a client attached to a tmux session already running on the session's host for the
 session's OS user, or a client on a tmux session started in the session's worktree. The agents share the checkout and do not talk to each other; the operator
-coordinates them. Switching
-tabs never tears a terminal down — every terminal of the focused session stays mounted and keeps
-streaming in the background (the same keep-alive model the per-session `SessionRuntimeRegistry`
-already uses across sessions).
+coordinates them. Switching tabs never tears a terminal down — every terminal of the focused session
+keeps streaming in the background. What rendering follows is the **view cap**: at most **four**
+terminals across every attached session and tab have a rendered view at once (DOM plus a WebGL
+context each); a terminal that gave its view up keeps streaming into its in-memory model, and showing
+it again restores the view at once — the same keep-alive model the per-session
+`SessionRuntimeRegistry` already uses across sessions.
 
 This works for **both** session transports:
 
@@ -129,6 +131,31 @@ styled like the inspector tab strip (`InspectorTabs`).
   mounted and subscribed to their output stream, so switching back is instant and background
   terminals keep receiving bytes.
 
+### The view cap
+
+A terminal's state — the parsed screen, the scrollback, the modes, the scroll position and the
+history page — lives in the **terminal model store**, outside the component tree, keyed by
+session and terminal id. The store's model owns the terminal's output stream and parses every frame
+into its two engines (live + history page) **with or without a view mounted**. A rendered view
+attaches those engines to the page.
+
+- At most **four** views exist across every attached session and tab
+  (`TERMINAL_VIEW_CAP = 4`); the terminal being shown always holds a slot, and a fifth shown
+  terminal takes the slot of the **least recently shown** one.
+- A terminal that lost its slot keeps streaming into its model — nothing about its wire changes. Its
+  DOM and its GPU renderer are gone: the engine detaches, releasing the WebGL context, so the
+  browser's contexts in use stay at most 2 × 4 (a view's live + page terminals).
+- Showing an evicted terminal again restores its view at once: the same engines re-attach, and the
+  viewport lands where the last view left it (the live tip when it was following it). **No new
+  stream is opened and no snapshot is requested** — the screen, scrollback and scroll position were
+  never gone.
+- Closing a tab, detaching a session or a stream ending releases the terminal's model: the stream
+  closes and the engines are disposed, whether or not the terminal had a view — streaming lifetime
+  is exactly what it was before the cap.
+- Every attached session's terminals keep streaming; **rendering** is all that follows the slots.
+
+Implementation: [the session terminal](../../../packages/tddy-terminal-web/docs/terminal-session.md#the-terminal-model-store-and-the-view-cap).
+
 The terminal-control mutex is unchanged and remains **per session** — a single control lease covers
 all of a session's terminals (the Agent and every bash or agent tab share it).
 
@@ -217,7 +244,9 @@ without resuming the agent first.
    terminal opens `StreamTerminalOutput` for the returned `terminal_id`. Escape or a click outside
    closes the menu without starting anything.
 3. Multiple terminals per session are supported; switching tabs keeps every terminal of the
-   session mounted (background terminals keep streaming).
+   session streaming, and the four most recently shown of them — across every attached session and
+   tab — hold rendered views; showing an evicted terminal again restores its view with its screen,
+   scrollback and scroll position, without reopening its stream.
 4. Closing a terminal tab calls `StopTerminalSession(terminal_id)`, removes the tab, and falls back to
    the Agent tab when the closed tab was active.
 5. Keyboard input routes to the **active** tab's `terminal_id` (`SendTerminalInput`).

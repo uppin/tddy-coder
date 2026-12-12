@@ -1,7 +1,8 @@
 # xterm.js engine
 
 Every terminal constructs **`xtermEngine`** (`src/engine/xtermEngine.ts`), the
-[`TerminalEngine`](terminal-engine.md) on xterm.js. It builds an `@xterm/xterm` `Terminal` with:
+[`TerminalEngine`](terminal-engine.md) on xterm.js. The `Terminal` exists from the engine's
+construction — writes are parsed whether or not the engine is on a page — and it is built with:
 
 - `@xterm/addon-fit`, which proposes a grid.
 - `@xterm/addon-unicode11`, with Unicode 11 widths active so emoji and CJK take two cells.
@@ -13,11 +14,14 @@ caller leaves out (`fontFamily`, `theme`, `scrollback`) keeps xterm's default. I
 
 xterm.js appends a root element (`.xterm`) inside the container. The grid is drawn in
 `.xterm-screen`, which `screenElement` returns, and which the touch routes and the fixed-grid font
-fit measure. `dispose()` disposes the terminal and its addons and removes that root element.
+fit measure. `open(container)` puts it there for the first time; `detach()` removes the element and
+releases the renderer while the terminal stays; `attach(container)` re-parents it into any
+container; `dispose()` disposes the terminal and its addons and removes that root element.
 
 ## Renderer
 
-After `open`, the engine loads `@xterm/addon-webgl`.
+While the engine is attached it loads `@xterm/addon-webgl`; `detach` disposes the addon, and
+`attach` loads a fresh one.
 
 - **No WebGL context:** the addon throws on load, and xterm keeps its DOM renderer.
 - **Context lost for good:** the addon first waits three seconds for a restore, then fires
@@ -73,8 +77,6 @@ Each of these covers something the library does not (developer decisions, 2026-1
 - **IME Escape forward** (`useImeEscapeForwarding`): xterm's `CompositionHelper` also drops a
   keydown with `keyCode` 229, so Escape pressed during composition never reaches the program
   otherwise.
-- **Write buffering in `useFeedStream`:** covers data that arrives before the engine is attached, not
-  only parse delay.
 
 ## Specs
 
