@@ -82,8 +82,11 @@ a dialog mounted over the drawer, that starts any of four kinds of session from 
   **More options**. The start always sends `new_branch_from_base` from the project's default base.
 - **Orchestrator:** only the agents that declare `project_home_main` are offered; any other served
   agent is listed disabled with its reason ("cannot be held read-only",
-  `new-session-modal-agent-reason-<sessionType>`). Model, effort and provider pre-fill from the
-  project's saved orchestrator defaults for the chosen host; a change made here is for this start
+  `new-session-modal-agent-reason-<sessionType>`). The initial agent (`session_type`), model,
+  effort and provider pre-fill from the project's saved orchestrator defaults for the chosen host
+  (`resolveOrchestratorSessionType` picks the saved `session_type` when the host serves it,
+  falling back to the first capable agent; switching agents or falling back does not apply
+  model/effort/provider defaults saved for another agent); a change made here is for this start
   only. Host offers daemons only, because an orchestrator refuses a target. The request is
   `buildOrchestratorComposerRequest` plus the chosen agent's session type.
 - **Main checkout:** agent, model, effort and provider as Coding; daemons only, since the primary
@@ -136,7 +139,8 @@ builder per kind, plus `shellTerminalRequest` and `moreOptionsValues`),
 - [x] Coding starts a CLI session with the chosen agent, model, effort, provider, host or target,
       branch name and attachments (`NewSessionModalKindsAcceptance`).
 - [x] Orchestrator offers only `project_home_main` agents, lists the others disabled with a reason,
-      and pre-fills saved defaults for the host (`NewSessionModalKindsAcceptance`).
+      and pre-fills saved defaults (including `session_type` when served on the host)
+      (`NewSessionModalKindsAcceptance`).
 - [x] Main checkout starts a writable session on the project's primary checkout, and shows the
       daemon's claim refusal naming the holder (`NewSessionModalKindsAcceptance`).
 - [x] Shell starts a workspace session in the home directory, a new worktree or an existing
