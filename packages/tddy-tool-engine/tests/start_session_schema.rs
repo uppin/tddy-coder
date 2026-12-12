@@ -277,7 +277,7 @@ fn every_argument_reaches_the_request_under_its_own_name() {
             codebase_daemon_instance_id: "host-d".to_string(),
             ssh_config_host: "builder".to_string(),
             semantic_index: true,
-            run_in_tmux: true,
+            run_in_tmux: Some(true),
             specialized_agents: vec!["fastcontext".to_string()],
             clone_placed_agents: vec!["fastcontext".to_string()],
             session_role: "orchestrator".to_string(),
@@ -465,4 +465,35 @@ fn the_forwarding_choice_reaches_the_start_request() {
 
     // Then the request forwards it
     assert!(request.forward_ssh_agent);
+}
+
+#[test]
+fn a_start_without_a_tmux_choice_leaves_it_unset_for_the_daemon_default() {
+    // Given a start that says nothing about tmux
+    let args: StartSessionArgs = serde_json::from_value(serde_json::json!({
+        "session_type": "claude-cli",
+    }))
+    .expect("the arguments parse");
+
+    // When
+    let request = args.into_request(a_context());
+
+    // Then — unset, so the daemon applies its default (tmux on a target, not on this host)
+    assert_eq!(request.run_in_tmux, None);
+}
+
+#[test]
+fn an_explicit_tmux_opt_out_reaches_the_request_as_false() {
+    // Given a start that opts out of tmux
+    let args: StartSessionArgs = serde_json::from_value(serde_json::json!({
+        "session_type": "claude-cli",
+        "run_in_tmux": false,
+    }))
+    .expect("the arguments parse");
+
+    // When
+    let request = args.into_request(a_context());
+
+    // Then
+    assert_eq!(request.run_in_tmux, Some(false));
 }

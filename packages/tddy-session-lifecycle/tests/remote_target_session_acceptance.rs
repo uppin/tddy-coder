@@ -737,7 +737,7 @@ async fn a_target_session_resumes_without_the_agent_on_the_daemon_host() {
 /// A start of an `acme-cli` session whose agent runs in tmux on [`the_ssh_target`].
 fn a_tmux_start_on_the_target() -> StartSessionRequest {
     StartSessionRequest {
-        run_in_tmux: true,
+        run_in_tmux: Some(true),
         ..a_start_on_the_target()
     }
 }

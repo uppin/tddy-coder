@@ -175,7 +175,7 @@ fn schema_offering(choices: Option<&StartChoices>) -> Value {
     );
     offer(
         "run_in_tmux",
-        boolean("Run the agent in a tmux session of its own on the host, as the session's OS user, so it outlives the terminal attached to it. Exclusive with `sandbox`, `sandboxed_codebase` and `codebase_daemon_instance_id`."),
+        boolean("Run the agent in a tmux session of its own, so it outlives the terminal attached to it. Omit for the default: a session on a target (Coder or SSH) runs in tmux, one on this host does not. `false` opts out explicitly. Exclusive with `sandbox`, `sandboxed_codebase` and `codebase_daemon_instance_id`."),
     );
     offer(
         "effort",

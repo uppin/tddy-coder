@@ -64,7 +64,10 @@ pub struct StartSessionArgs {
     /// work on its own. Only with a `target`.
     pub forward_ssh_agent: bool,
     pub semantic_index: bool,
-    pub run_in_tmux: bool,
+    /// The caller's tmux choice: absent leaves the daemon's default (a target session runs in
+    /// tmux, a host session does not); `false` is an explicit opt-out (`#target-tmux-default` 1/2).
+    #[serde(default)]
+    pub run_in_tmux: Option<bool>,
     pub specialized_agents: Vec<String>,
     pub clone_placed_agents: Vec<String>,
     pub attachments: Vec<HostDocumentAttachment>,

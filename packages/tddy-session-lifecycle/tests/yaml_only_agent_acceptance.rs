@@ -567,7 +567,7 @@ async fn the_agent_process_of_a_dropped_in_agent_started_in_tmux_sees_no_tddy_va
 
     // When — a managed start in tmux
     let start = tddy_service::proto::session::StartSessionRequest {
-        run_in_tmux: true,
+        run_in_tmux: Some(true),
         ..daemon.a_managed_start("acme-cli", "tdd")
     };
     let (session_id, _host) = daemon

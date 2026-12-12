@@ -137,6 +137,15 @@ pub(crate) fn refuse_an_unsupported_cli_session_start(
     Ok(())
 }
 
+/// Whether this start's agent runs in tmux, resolving the caller's tri-state choice
+/// (`StartSessionRequest.run_in_tmux`, a `BoolValue`): `true` runs in tmux, `false` never does,
+/// and an unset choice is the caller's default — a start naming a target (Coder or SSH) runs in
+/// tmux, a start on this host does not (`#target-tmux-default` 1/2).
+pub(crate) fn effective_run_in_tmux(req: &StartSessionRequest) -> bool {
+    // TODO(n1): implement — resolve an unset choice from the start's target.
+    req.run_in_tmux.unwrap_or(false)
+}
+
 /// Whether `session_type` is a CLI agent's — declared with an `agent_cli` launch — which runs its
 /// agent in tmux when asked. Any other type ignores `run_in_tmux`.
 fn runs_in_tmux(session_type: &str, agents: Option<&crate::spec_launch::HostCodingAgents>) -> bool {
@@ -158,7 +167,7 @@ pub(crate) fn refuse_a_conflicting_tmux_run_start(
     req: &StartSessionRequest,
     agents: Option<&crate::spec_launch::HostCodingAgents>,
 ) -> Result<(), Status> {
-    if !req.run_in_tmux || !runs_in_tmux(req.session_type.trim(), agents) {
+    if !effective_run_in_tmux(req) || !runs_in_tmux(req.session_type.trim(), agents) {
         return Ok(());
     }
     if req.sandbox {

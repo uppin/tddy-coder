@@ -113,13 +113,14 @@ Acceptance and unit tests, fluent style (Given/When/Then, one behaviour per test
 
 | Test | File | Validates |
 |---|---|---|
-| `a_target_start_with_no_tmux_choice_runs_in_tmux_on_the_target` | `packages/tddy-agent-launch/tests/remote_agent_launch_acceptance.rs` | unset + Coder/SSH target ⇒ tmux command, session `tddy-<id>` |
-| `a_target_start_with_tmux_explicitly_off_runs_without_tmux` | same | `false` ⇒ direct command, pid file, no tmux |
-| `a_tmux_less_target_refuses_an_unset_target_start_naming_the_opt_out` | same | `FAILED_PRECONDITION`, message names tmux and `run_in_tmux = false`, nothing created |
-| `an_unreachable_target_is_unavailable_not_tmux_less` | same | transport failure ⇒ `UNAVAILABLE` |
-| `effective_run_in_tmux` unit table (target×unset/true/false, host×unset/true/false) | `packages/tddy-agent-launch/src/start_request_checks_unit_tests.rs` (or sibling) | the resolution itself |
-| `an_effectively_tmux_start_with_sandbox_is_refused_but_an_explicit_off_is_admitted` | same | conflict rule on the effective choice |
-| `a_start_session_tool_call_without_tmux_choice_leaves_it_unset` | `packages/tddy-tool-engine/tests/start_session_schema.rs` | tool mapping: absent ⇒ unset, `false` ⇒ `false` |
+| `an_unset_tmux_choice_on_a_target_start_runs_in_tmux` | `packages/tddy-agent-launch/src/start_request_checks_unit_tests.rs` | unset + SSH target ⇒ effective tmux (red until Green step 2) |
+| `an_unset_tmux_choice_on_a_host_start_does_not_run_in_tmux` | same | unset + no target ⇒ no tmux (guard) |
+| `an_explicit_tmux_choice_is_honoured_on_target_and_host` | same | `false` on target ⇒ off; `true` on host ⇒ on (guard) |
+| `an_unset_target_start_with_a_sandbox_is_refused_as_a_tmux_run` | same | effective choice drives the conflict refusal (red until Green step 2) |
+| `an_explicitly_off_target_start_with_a_sandbox_is_admitted` | same | explicit off asks for no tmux (guard) |
+| `a_start_without_a_tmux_choice_leaves_it_unset_for_the_daemon_default` | `packages/tddy-tool-engine/tests/start_session_schema.rs` | tool mapping: absent ⇒ unset |
+| `an_explicit_tmux_opt_out_reaches_the_request_as_false` | same | tool mapping: `false` ⇒ `false` |
+| `a_target_start_with_no_tmux_choice_runs_its_agent_in_tmux` (Green) | `packages/tddy-session-lifecycle/tests/remote_target_session_acceptance.rs` | end-to-end: unset target start ⇒ tmux session `tddy-<id>` on the target; a tmux-less target refuses naming the opt-out, an unreachable one is `UNAVAILABLE` |
 
 ## TODO
 
@@ -127,10 +128,10 @@ Acceptance and unit tests, fluent style (Given/When/Then, one behaviour per test
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` for items this change touches (Step 2b)
 - [x] Create/update PRD documentation
 - [x] Create changeset (this document)
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
-- [ ] USER REVIEW — acceptance tests
-- [ ] TDD Red — write failing unit/integration tests
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
+- [x] USER REVIEW — acceptance tests
+- [x] TDD Red — write failing unit/integration tests
 - [ ] TDD Green — implement with quality code
 - [ ] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete

@@ -9,9 +9,9 @@ use tddy_service::proto::session::{GithubSource, StartSessionRequest};
 
 use crate::spec_launch::HostCodingAgents;
 use crate::start_request_checks::{
-    forwarded_start_request, record_requested_github_source, refuse_a_conflicting_tmux_run_start,
-    refuse_a_target_combination, refuse_a_tool_path_the_daemon_does_not_allow,
-    refuse_an_orchestrated_tool_start,
+    effective_run_in_tmux, forwarded_start_request, record_requested_github_source,
+    refuse_a_conflicting_tmux_run_start, refuse_a_target_combination,
+    refuse_a_tool_path_the_daemon_does_not_allow, refuse_an_orchestrated_tool_start,
 };
 
 /// The built-in coding agents and session types, on a host whose binaries are never resolved.
@@ -260,9 +260,93 @@ fn a_tool_start_of_an_empty_or_unlisted_tool_path_is_refused_naming_the_allowlis
 fn a_tmux_run_claude_start() -> StartSessionRequest {
     StartSessionRequest {
         session_type: "claude-cli".to_string(),
-        run_in_tmux: true,
+        run_in_tmux: Some(true),
         ..Default::default()
     }
+}
+
+fn a_target_claude_start(run_in_tmux: Option<bool>) -> StartSessionRequest {
+    StartSessionRequest {
+        session_type: "claude-cli".to_string(),
+        run_in_tmux,
+        target: Some(tddy_service::proto::session::SessionTarget {
+            kind: Some(tddy_service::proto::session::session_target::Kind::Ssh(
+                tddy_service::proto::session::SshTarget {
+                    config_host: "builder".to_string(),
+                },
+            )),
+        }),
+        ..Default::default()
+    }
+}
+
+#[test]
+fn an_unset_tmux_choice_on_a_target_start_runs_in_tmux() {
+    // Given a start on an SSH target that made no tmux choice
+    let req = a_target_claude_start(None);
+
+    // When / Then — the target default is tmux
+    assert!(effective_run_in_tmux(&req));
+}
+
+#[test]
+fn an_unset_tmux_choice_on_a_host_start_does_not_run_in_tmux() {
+    // Given a start on this host that made no tmux choice
+    let req = StartSessionRequest {
+        session_type: "claude-cli".to_string(),
+        ..Default::default()
+    };
+
+    // When / Then — the host default is unchanged
+    assert!(!effective_run_in_tmux(&req));
+}
+
+#[test]
+fn an_explicit_tmux_choice_is_honoured_on_target_and_host() {
+    // Given explicit choices on a target start and on a host start
+    let target_off = a_target_claude_start(Some(false));
+    let host_on = StartSessionRequest {
+        session_type: "claude-cli".to_string(),
+        run_in_tmux: Some(true),
+        ..Default::default()
+    };
+
+    // When / Then
+    assert!(!effective_run_in_tmux(&target_off));
+    assert!(effective_run_in_tmux(&host_on));
+}
+
+#[test]
+fn an_unset_target_start_with_a_sandbox_is_refused_as_a_tmux_run() {
+    // Given a target start with no tmux choice, placed in a sandbox
+    let req = StartSessionRequest {
+        sandbox: true,
+        ..a_target_claude_start(None)
+    };
+
+    // When
+    let refusal =
+        refuse_a_conflicting_tmux_run_start(&req, Some(&the_builtin_coding_agents())).unwrap_err();
+
+    // Then — effectively a tmux run, so the conflict refuses it
+    assert_eq!(refusal.code(), tddy_rpc::Code::InvalidArgument);
+    assert!(
+        refusal.message().contains("run_in_tmux"),
+        "{}",
+        refusal.message()
+    );
+}
+
+#[test]
+fn an_explicitly_off_target_start_with_a_sandbox_is_admitted() {
+    // Given a target start that explicitly opted out of tmux, placed in a sandbox
+    let req = StartSessionRequest {
+        sandbox: true,
+        ..a_target_claude_start(Some(false))
+    };
+
+    // Then — it asks for no tmux, so there is no conflict to refuse
+    assert!(refuse_a_conflicting_tmux_run_start(&req, Some(&the_builtin_coding_agents())).is_ok());
 }
 
 #[test]
