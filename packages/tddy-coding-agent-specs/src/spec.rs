@@ -156,19 +156,12 @@ fn parse_section(
     let agent: CodingAgentSection =
         serde_yaml::from_value(section.clone()).map_err(|e| invalid(e.to_string()))?;
     let hooks_adapter = hooks::adapter(&agent.hooks.adapter).map_err(|e| invalid(e.to_string()))?;
-    if let Some(rotation) = agent.conversation.as_ref().and_then(|c| c.rotation()) {
-        let installed = hooks_adapter.installed_events();
-        if let Some(missing) = rotation
-            .hooks()
-            .into_iter()
-            .find(|h| !installed.contains(h))
-        {
-            return Err(invalid(format!(
-                "conversation.rotation: hook {missing} is not installed by the {} hooks adapter",
-                agent.hooks.adapter
-            )));
-        }
-    }
+    validate_conversation_slot(
+        agent.conversation.as_ref(),
+        hooks_adapter,
+        &agent.hooks.adapter,
+    )
+    .map_err(invalid)?;
     validate_env_entries(&agent.pass_env)
         .map_err(|e| format!("pass_env: {e}"))
         .map_err(invalid)?;
@@ -202,6 +195,37 @@ fn parse_section(
         .map_err(|e| format!("activity: {e}"))
         .map_err(invalid)?;
     Ok(agent)
+}
+
+/// Validate `conversation.rotation` and `conversation.hook_reported` against `hooks_adapter`.
+fn validate_conversation_slot(
+    conversation: Option<&crate::slots::conversation::ConversationSlot>,
+    hooks_adapter: &dyn hooks::HooksAdapter,
+    adapter_name: &str,
+) -> Result<(), String> {
+    let installed = hooks_adapter.installed_events();
+    if let Some(rotation) = conversation.and_then(|c| c.rotation()) {
+        if let Some(missing) = rotation
+            .hooks()
+            .into_iter()
+            .find(|h| !installed.contains(h))
+        {
+            return Err(format!(
+                "conversation.rotation: hook {missing} is not installed by the {adapter_name} hooks adapter"
+            ));
+        }
+    }
+    if let Some((hook, id_field)) = conversation.and_then(|c| c.hook_reported()) {
+        if !installed.contains(&hook) {
+            return Err(format!(
+                "conversation.hook: hook {hook} is not installed by the {adapter_name} hooks adapter"
+            ));
+        }
+        if id_field.trim().is_empty() {
+            return Err("conversation.id_field must not be empty".to_string());
+        }
+    }
+    Ok(())
 }
 
 /// Each `home_dirs` entry must be a non-empty path relative to the agent's home that stays under

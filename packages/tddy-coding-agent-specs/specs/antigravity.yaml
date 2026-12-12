@@ -20,7 +20,10 @@ run:
   argv:
     - "{binary}"
     - if: resume
-      then: ["--continue"]
+      then:
+        - if: conversation_id
+          then: ["--conversation", "{conversation_id}"]
+          else: ["--continue"]
       else:
         - { if: model, then: ["--model", "{model}"] }
         - { if: prompt, then: ["--prompt-interactive", "{prompt}"] }
@@ -45,9 +48,17 @@ extensions:
     permission_prompt: unsupported
     instructions:
       files: [GEMINI.md, AGENTS.md]
-    hooks: { adapter: unsupported }
+    hooks: { adapter: antigravity-hooks-json }
+    conversation: { kind: hook_reported, hook: SessionStart, id_field: conversationId }
     home_dirs: [".gemini"]
-    capabilities: []
+    capabilities: [hooks]
+    model_report:
+      - { kind: hook_field, field: modelName, events: [SessionStart] }
+    activity:
+      messages: hooks
+      tool_calls: hooks
+      hook_messages:
+        - { event: SessionStart, field: lastUserInput, role: user }
     permission_modes: [auto, accept-edits, plan]
     effort: { levels: [none, low, medium, high, xhigh, max], flag: --effort }
     turn_input: { kind: terminal_paste, submit_key: Enter }

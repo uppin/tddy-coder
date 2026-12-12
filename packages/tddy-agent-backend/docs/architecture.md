@@ -18,7 +18,7 @@ not the other way round, so the edge runs one way, engine → backend.
 (`the_agent_backend_does_not_depend_on_the_workflow_engine`). `agent-client-protocol` and
 `tokio-util` are dependencies here, for the ACP backends.
 
-`tddy-core` re-exports this crate whole (`pub use tddy_agent_backend::*;`), so every `tddy_core::{backend, stream, token_accounting, claude_hooks, cursor_hooks, spawn_env, provider_route}::…` path consumers name resolves unchanged. New code should name `tddy_agent_backend` directly.
+`tddy-core` re-exports this crate whole (`pub use tddy_agent_backend::*;`), so every `tddy_core::{backend, stream, token_accounting, claude_hooks, cursor_hooks, antigravity_hooks, spawn_env, provider_route}::…` path consumers name resolves unchanged. New code should name `tddy_agent_backend` directly.
 `backend::write_codex_thread_id_file` is `pub` because the workflow engine calls it across the
 crate boundary. It is not API.
 

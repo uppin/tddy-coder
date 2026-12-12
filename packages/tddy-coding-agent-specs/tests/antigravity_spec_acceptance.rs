@@ -74,9 +74,16 @@ fn antigravity_yaml_renders_start_and_resume_argv() {
             &["dangerously_skip_permissions"],
         )
         .expect("dangerously_skip_permissions start renders");
-    let resume = spec
+    let resume_with_conversation = spec
+        .render_run_argv(
+            binary,
+            &[("conversation_id", "conv-123"), ("permission_mode", "plan")],
+            &["resume"],
+        )
+        .expect("resume with conversation_id renders");
+    let resume_fallback = spec
         .render_run_argv(binary, &[("permission_mode", "plan")], &["resume"])
-        .expect("resume renders");
+        .expect("fallback resume renders");
 
     // Then
     assert_eq!(bare_start, vec!["/usr/local/bin/agy"]);
@@ -97,7 +104,17 @@ fn antigravity_yaml_renders_start_and_resume_argv() {
         vec!["/usr/local/bin/agy", "--dangerously-skip-permissions"]
     );
     assert_eq!(
-        resume,
+        resume_with_conversation,
+        vec![
+            "/usr/local/bin/agy",
+            "--conversation",
+            "conv-123",
+            "--mode",
+            "plan",
+        ]
+    );
+    assert_eq!(
+        resume_fallback,
         vec!["/usr/local/bin/agy", "--continue", "--mode", "plan"]
     );
 }
@@ -158,4 +175,92 @@ fn antigravity_yaml_declares_effort_permission_modes_models_home_dirs_turn_input
             placements: vec![Placement::Host],
         })
     );
+}
+
+#[test]
+fn antigravity_hooks_slot_renders_overlay_hooks_json_and_add_dir_args() {
+    // Given
+    let (_home, registry) = the_builtin_registry();
+    let spec = registry
+        .get("antigravity")
+        .expect("antigravity is built in");
+    let dir = tempfile::tempdir().expect("tempdir");
+    let workdir = dir.path().join("worktree");
+    let scratch_dir = dir.path().join("scratch");
+    let overlay_dir = workdir.join(".tddy/agy/sess-agy-1");
+    let inputs = tddy_coding_agent_specs::slots::SlotInputs {
+        workdir: workdir.clone(),
+        scratch_dir,
+        mcp_server: None,
+        allowed_tools: Vec::new(),
+        denied_tools: Vec::new(),
+        permission_prompt_tool: None,
+        preamble: None,
+        append_system_prompt_file: None,
+        hooks: Some(tddy_agent_backend::claude_hooks::HookCommandParams {
+            tddy_tools_path: "/usr/local/bin/tddy-tools",
+            daemon_url: "http://127.0.0.1:8899",
+            session_id: "sess-agy-1",
+            os_user: "ada",
+            hook_token: "tok-agy",
+            daemon_socket: None,
+            answer_wait_secs: 120,
+            remote_log: None,
+            route_env: &[],
+        }),
+        home: None,
+    };
+
+    // When
+    let rendered =
+        tddy_coding_agent_specs::slots::render(spec, &inputs).expect("antigravity slots render");
+
+    // Then
+    pretty_assertions::assert_eq!(
+        rendered.argv_extra,
+        vec![
+            "--add-dir".to_string(),
+            overlay_dir.to_string_lossy().into_owned(),
+        ]
+    );
+    let expected_path = overlay_dir.join(".agents/hooks.json");
+    let (_path, hooks_bytes) = rendered
+        .files
+        .iter()
+        .find(|(path, _)| *path == expected_path)
+        .unwrap_or_else(|| {
+            panic!(
+                "expected rendered file at {}; got {:?}",
+                expected_path.display(),
+                rendered
+                    .files
+                    .iter()
+                    .map(|(p, _)| p.clone())
+                    .collect::<Vec<_>>()
+            )
+        });
+    let hooks_json: serde_json::Value =
+        serde_json::from_slice(hooks_bytes).expect("hooks.json parses as JSON");
+    for event in ["SessionStart", "PreToolUse", "PostToolUse", "Stop"] {
+        let command = hooks_json["hooks"][event][0]["hooks"][0]["command"]
+            .as_str()
+            .unwrap_or_else(|| panic!("missing command for {event} in hooks.json: {hooks_json}"));
+        assert!(
+            command.contains("/usr/local/bin/tddy-tools session-hook"),
+            "{event} command missing binary+subcommand: {command}"
+        );
+        for required_flag in [
+            "--protocol antigravity",
+            "--session sess-agy-1",
+            "--daemon http://127.0.0.1:8899",
+            "--os-user ada",
+            "--hook-token tok-agy",
+            &format!("--event {event}"),
+        ] {
+            assert!(
+                command.contains(required_flag),
+                "{event} command missing {required_flag:?}: {command}"
+            );
+        }
+    }
 }

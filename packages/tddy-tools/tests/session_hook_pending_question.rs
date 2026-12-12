@@ -13,6 +13,7 @@ fn the_hook() -> SessionHookArgs {
         event: String::new(),
         await_answer: false,
         await_timeout_secs: tddy_tools::session_hook::DEFAULT_AWAIT_TIMEOUT_SECS,
+        protocol: tddy_tools::session_hook::HookProtocol::Claude,
     }
 }
 

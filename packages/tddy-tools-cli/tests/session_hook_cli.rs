@@ -733,3 +733,101 @@ async fn the_ask_user_question_hook_sends_the_tool_and_input_and_exits_zero_with
         serde_json::json!("Which language?")
     );
 }
+
+#[tokio::test]
+async fn session_hook_protocol_antigravity_outputs_valid_protojson() {
+    // Given a daemon serving the activity service
+    let endpoint = AnActivityEndpoint::start().await;
+
+    // When session-hook runs with `--protocol antigravity` for lifecycle and tool events
+    let pre_stdout = stdout_of_session_hook_with(
+        &["--protocol", "antigravity", "--event", "PreToolUse"],
+        &endpoint.base_url,
+        "agy-session-1",
+        r#"{"hookEventName":"PreToolUse","conversationId":"conv-42","toolCall":{"id":"call-1","name":"read_file","args":{"Path":"/tmp/a.rs"}}}"#,
+    )
+    .await;
+    let post_stdout = stdout_of_session_hook_with(
+        &["--protocol", "antigravity", "--event", "PostToolUse"],
+        &endpoint.base_url,
+        "agy-session-1",
+        r#"{"hookEventName":"PostToolUse","conversationId":"conv-42","toolCall":{"id":"call-1","name":"read_file","args":{"Path":"/tmp/a.rs"}},"result":{"content":"ok"}}"#,
+    )
+    .await;
+    let start_stdout = stdout_of_session_hook_with(
+        &["--protocol", "antigravity", "--event", "SessionStart"],
+        &endpoint.base_url,
+        "agy-session-1",
+        r#"{"hookEventName":"SessionStart","conversationId":"conv-42","modelName":"gemini-3-pro"}"#,
+    )
+    .await;
+    let stop_stdout = stdout_of_session_hook_with(
+        &["--protocol", "antigravity", "--event", "Stop"],
+        &endpoint.base_url,
+        "agy-session-1",
+        r#"{"hookEventName":"Stop","conversationId":"conv-42"}"#,
+    )
+    .await;
+
+    // Then PreToolUse returns protojson `{"decision":"allow"}` and the other hooks return `{}`
+    let pre_json: serde_json::Value = serde_json::from_slice(&pre_stdout).unwrap_or_else(|err| {
+        panic!(
+            "PreToolUse stdout was not valid JSON ({err}): {:?}",
+            String::from_utf8_lossy(&pre_stdout)
+        )
+    });
+    let post_json: serde_json::Value = serde_json::from_slice(&post_stdout).unwrap_or_else(|err| {
+        panic!(
+            "PostToolUse stdout was not valid JSON ({err}): {:?}",
+            String::from_utf8_lossy(&post_stdout)
+        )
+    });
+    let start_json: serde_json::Value =
+        serde_json::from_slice(&start_stdout).unwrap_or_else(|err| {
+            panic!(
+                "SessionStart stdout was not valid JSON ({err}): {:?}",
+                String::from_utf8_lossy(&start_stdout)
+            )
+        });
+    let stop_json: serde_json::Value = serde_json::from_slice(&stop_stdout).unwrap_or_else(|err| {
+        panic!(
+            "Stop stdout was not valid JSON ({err}): {:?}",
+            String::from_utf8_lossy(&stop_stdout)
+        )
+    });
+
+    assert_eq!(pre_json, serde_json::json!({"decision": "allow"}));
+    assert_eq!(post_json, serde_json::json!({}));
+    assert_eq!(start_json, serde_json::json!({}));
+    assert_eq!(stop_json, serde_json::json!({}));
+}
+
+#[tokio::test]
+async fn session_hook_protocol_antigravity_malformed_payload_exits_zero_with_protojson() {
+    // Given an unreachable daemon URL and malformed stdin payloads
+    let unroutable = "http://127.0.0.1:1";
+
+    // When session-hook runs with `--protocol antigravity` for PreToolUse and SessionStart
+    let pre_stdout = stdout_of_session_hook_with(
+        &["--protocol", "antigravity", "--event", "PreToolUse"],
+        unroutable,
+        "agy-malformed-1",
+        "{broken",
+    )
+    .await;
+    let start_stdout = stdout_of_session_hook_with(
+        &["--protocol", "antigravity", "--event", "SessionStart"],
+        unroutable,
+        "agy-malformed-1",
+        "{broken",
+    )
+    .await;
+
+    // Then both still exit 0 and emit valid protojson
+    let pre_json: serde_json::Value =
+        serde_json::from_slice(&pre_stdout).expect("PreToolUse stdout is valid JSON");
+    let start_json: serde_json::Value =
+        serde_json::from_slice(&start_stdout).expect("SessionStart stdout is valid JSON");
+    assert_eq!(pre_json, serde_json::json!({"decision": "allow"}));
+    assert_eq!(start_json, serde_json::json!({}));
+}

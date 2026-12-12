@@ -157,24 +157,7 @@ pub fn render(spec: &CodingAgentSpec, inputs: &SlotInputs<'_>) -> Result<Rendere
     }
 
     if let Some(server) = &inputs.mcp_server {
-        if matches!(agent.mcp, McpSlot::Unsupported) {
-            return Err(SlotError::SlotUnsupported {
-                agent: spec.id.clone(),
-                slot: "mcp".to_string(),
-            });
-        }
-        let (file, argv) = mcp::render_mcp(
-            &agent.mcp,
-            server,
-            &inputs.scratch_dir,
-            &inputs.workdir,
-            inputs.home.as_deref(),
-        )?;
-        if let Some(file) = file {
-            rendered.written.push(file.0.clone());
-            rendered.files.push(file);
-        }
-        rendered.argv_extra.extend(argv);
+        render_mcp_slot(spec, inputs, server, &mut rendered)?;
     }
     if let Some(params) = &inputs.hooks {
         render_hooks_slot(&agent.hooks.adapter, &inputs.workdir, params, &mut rendered)?;
@@ -198,6 +181,34 @@ fn render_hooks_slot(
         }
         hooks::RenderedHooks::Argv(argv) => rendered.argv_extra.extend(argv),
     }
+    Ok(())
+}
+
+/// The `mcp` slot: refuse an `unsupported` slot, or render `server` into `rendered`.
+fn render_mcp_slot(
+    spec: &CodingAgentSpec,
+    inputs: &SlotInputs<'_>,
+    server: &McpServerCommand,
+    rendered: &mut RenderedSlots,
+) -> Result<(), SlotError> {
+    if matches!(spec.agent.mcp, McpSlot::Unsupported) {
+        return Err(SlotError::SlotUnsupported {
+            agent: spec.id.clone(),
+            slot: "mcp".to_string(),
+        });
+    }
+    let (file, argv) = mcp::render_mcp(
+        &spec.agent.mcp,
+        server,
+        &inputs.scratch_dir,
+        &inputs.workdir,
+        inputs.home.as_deref(),
+    )?;
+    if let Some(file) = file {
+        rendered.written.push(file.0.clone());
+        rendered.files.push(file);
+    }
+    rendered.argv_extra.extend(argv);
     Ok(())
 }
 

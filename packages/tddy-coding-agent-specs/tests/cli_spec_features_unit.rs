@@ -119,12 +119,18 @@ fn each_builtin_cli_agent_converses_the_way_its_launch_resumes_it() {
     .collect();
 
     // Then — claude by the daemon's session id, followed through `/clear` (`#orchestrators` 6/11),
-    // cursor by a minted chat, antigravity, opencode and muse by their worktree, warp by the token
-    // its resume adapter reads
+    // cursor by a minted chat, antigravity by its hook-reported conversation id, opencode and muse
+    // by their worktree, warp by the token its resume adapter reads
     assert_eq!(
         conversations,
         BTreeMap::from([
-            ("antigravity", ConversationSlot::Worktree),
+            (
+                "antigravity",
+                ConversationSlot::HookReported {
+                    hook: "SessionStart".to_string(),
+                    id_field: "conversationId".to_string(),
+                }
+            ),
             (
                 "claude",
                 ConversationSlot::DaemonSessionId {

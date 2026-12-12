@@ -90,12 +90,24 @@ pub fn session_status_request(
     })
 }
 
+/// Antigravity's nested tool call object (`toolCall: { id, name, args }`).
+#[derive(Debug, Default, Deserialize)]
+struct AntigravityToolCall {
+    #[serde(default)]
+    id: Option<String>,
+    #[serde(default)]
+    name: Option<String>,
+    #[serde(default)]
+    args: Option<serde_json::Value>,
+}
+
 /// Tool-payload subset of a hook's stdin JSON.
 ///
 /// Parsed separately from [`tddy_core::HookEvent`] on purpose: `HookEvent` derives `Eq`, which
 /// `serde_json::Value` does not implement, so these dynamic fields cannot live there. Every field
 /// is optional — the event type determines which are present (`tool_response` only on
-/// `PostToolUse`, Cursor's `tool_output` string and `tool_use_id` only on its tool hooks).
+/// `PostToolUse`, Cursor's `tool_output` string and `tool_use_id` only on its tool hooks,
+/// Antigravity's `toolCall`, `result`, and `error`).
 #[derive(Debug, Default, Deserialize)]
 struct HookToolPayload {
     #[serde(default)]
@@ -116,6 +128,15 @@ struct HookToolPayload {
     error_message: Option<String>,
     #[serde(default)]
     failure_type: Option<String>,
+    /// Antigravity's nested tool call (`toolCall: { id, name, args }`).
+    #[serde(default, rename = "toolCall")]
+    tool_call: Option<AntigravityToolCall>,
+    /// Antigravity's `PostToolUse` tool result (`result`).
+    #[serde(default)]
+    result: Option<serde_json::Value>,
+    /// Antigravity's `PostToolUse` top-level error string (`error`).
+    #[serde(default)]
+    error: Option<String>,
 }
 
 /// The `ReportAgentActivity` request a tool-use hook's payload becomes.
@@ -144,43 +165,36 @@ pub fn agent_activity_request(
 
     // A malformed payload degrades to empty fields rather than failing the hook.
     let payload: HookToolPayload = serde_json::from_str(stdin_json).unwrap_or_default();
+    let (tool_name, tool_input, tool_use_id) = extract_tool_fields(&payload);
 
     // A question tool (`AskUserQuestion`, `request_user_input`) is a question, not a tool
     // call, so neither of its hooks is reported as one: the question goes to the daemon by
     // `ReportSessionStatus` instead. Its `PreToolUse` would leave a pending call that a declined
     // question never completes, and so its `PostToolUse` would have nothing to pair with and
     // write an unpaired `completed` row under a fresh id. Nothing reads such a row.
-    if payload.tool_name.as_deref() == Some(ASK_USER_QUESTION_TOOL)
-        || payload.tool_name.as_deref() == Some(REQUEST_USER_INPUT_TOOL)
+    if tool_name.as_deref() == Some(ASK_USER_QUESTION_TOOL)
+        || tool_name.as_deref() == Some(REQUEST_USER_INPUT_TOOL)
     {
         return None;
     }
 
     // Cursor's result is a JSON string; unparseable text degrades to itself, as on the daemon.
-    let tool_result = match payload.tool_output {
-        Some(serde_json::Value::String(text)) => {
-            Some(serde_json::from_str(&text).unwrap_or(serde_json::Value::String(text)))
-        }
-        output => output,
-    };
-    let result = payload.tool_response.as_ref().or(tool_result.as_ref());
-    let (is_error, error_message) = if hook_event_name == "postToolUseFailure" {
-        (
-            true,
-            payload
-                .error_message
-                .or(payload.failure_type)
-                .unwrap_or_default(),
-        )
-    } else if payload.tool_response.is_some() {
-        tool_response_error(payload.tool_response.as_ref())
-    } else {
-        cursor_tool_output_error(tool_result.as_ref())
-    };
-    let input_json = payload
-        .tool_input
-        .map(|v| v.to_string())
-        .unwrap_or_default();
+    let tool_result = parse_cursor_tool_output(payload.tool_output);
+    let result = payload
+        .tool_response
+        .as_ref()
+        .or(tool_result.as_ref())
+        .or(payload.result.as_ref());
+    let (is_error, error_message) = resolve_tool_error(
+        hook_event_name,
+        payload.error,
+        payload.error_message,
+        payload.failure_type,
+        payload.tool_response.as_ref(),
+        tool_result.as_ref(),
+        payload.result.as_ref(),
+    );
+    let input_json = tool_input.map(|v| v.to_string()).unwrap_or_default();
     let result_json = result.map(|v| v.to_string()).unwrap_or_default();
 
     Some(ReportAgentActivityRequest {
@@ -188,13 +202,70 @@ pub fn agent_activity_request(
         hook_token: hook_token.to_string(),
         os_user: os_user.to_string(),
         event: event.to_string(),
-        tool_name: payload.tool_name.unwrap_or_default(),
+        tool_name: tool_name.unwrap_or_default(),
         input_json,
         result_json,
         is_error,
         error_message,
-        tool_use_id: payload.tool_use_id.unwrap_or_default(),
+        tool_use_id: tool_use_id.unwrap_or_default(),
     })
+}
+
+fn extract_tool_fields(
+    payload: &HookToolPayload,
+) -> (Option<String>, Option<serde_json::Value>, Option<String>) {
+    let call = payload.tool_call.as_ref();
+    let name = payload
+        .tool_name
+        .clone()
+        .or_else(|| call.and_then(|c| c.name.clone()));
+    let input = payload
+        .tool_input
+        .clone()
+        .or_else(|| call.and_then(|c| c.args.clone()));
+    let use_id = payload
+        .tool_use_id
+        .clone()
+        .or_else(|| call.and_then(|c| c.id.clone()));
+    (name, input, use_id)
+}
+
+fn parse_cursor_tool_output(tool_output: Option<serde_json::Value>) -> Option<serde_json::Value> {
+    match tool_output {
+        Some(serde_json::Value::String(text)) => {
+            Some(serde_json::from_str(&text).unwrap_or(serde_json::Value::String(text)))
+        }
+        output => output,
+    }
+}
+
+fn resolve_tool_error(
+    hook_event_name: &str,
+    antigravity_error: Option<String>,
+    cursor_error_message: Option<String>,
+    cursor_failure_type: Option<String>,
+    tool_response: Option<&serde_json::Value>,
+    tool_result: Option<&serde_json::Value>,
+    antigravity_result: Option<&serde_json::Value>,
+) -> (bool, String) {
+    if hook_event_name == "postToolUseFailure" {
+        return (
+            true,
+            cursor_error_message
+                .or(cursor_failure_type)
+                .unwrap_or_default(),
+        );
+    }
+    if let Some(err) = antigravity_error.filter(|s| !s.trim().is_empty()) {
+        return (true, err);
+    }
+    if tool_response.is_some() {
+        return tool_response_error(tool_response);
+    }
+    if tool_result.is_some() {
+        return cursor_tool_output_error(tool_result);
+    }
+    tool_response_error(antigravity_result)
 }
 
 /// Derive `(is_error, error_message)` from Cursor's parsed `tool_output`: a non-empty `error`
@@ -393,5 +464,55 @@ mod tests {
         assert_eq!(req.tool_name, "");
         assert_eq!(req.input_json, "");
         assert_eq!(req.tool_use_id, "");
+    }
+
+    #[test]
+    fn antigravity_camel_case_pre_and_post_tool_use_map_to_agent_activity() {
+        // Given
+        let pre_json = r#"{"hookEventName":"PreToolUse","conversationId":"conv-9","toolCall":{"id":"call-1","name":"read_file","args":{"Path":"/tmp/a.rs"}}}"#;
+        let post_json = r#"{"hookEventName":"PostToolUse","conversationId":"conv-9","toolCall":{"id":"call-1","name":"read_file","args":{"Path":"/tmp/a.rs"}},"result":{"content":"ok"}}"#;
+
+        // When
+        let pre = map("PreToolUse", pre_json).expect("PreToolUse produces a request");
+        let post = map("PostToolUse", post_json).expect("PostToolUse produces a request");
+
+        // Then
+        assert_eq!(pre.event, "PreToolUse");
+        assert_eq!(pre.tool_name, "read_file");
+        assert_eq!(pre.tool_use_id, "call-1");
+        assert_eq!(pre.input_json, r#"{"Path":"/tmp/a.rs"}"#);
+        assert!(!pre.is_error);
+
+        assert_eq!(post.event, "PostToolUse");
+        assert_eq!(post.tool_name, "read_file");
+        assert_eq!(post.tool_use_id, "call-1");
+        assert_eq!(post.result_json, r#"{"content":"ok"}"#);
+        assert!(!post.is_error);
+    }
+
+    #[test]
+    fn antigravity_post_tool_use_top_level_error_takes_precedence() {
+        // Given
+        let stdin_json = r#"{"hookEventName":"PostToolUse","toolCall":{"id":"call-2","name":"run_command","args":{"CommandLine":"false"}},"error":"exit code 1"}"#;
+
+        // When
+        let req = map("PostToolUse", stdin_json).expect("PostToolUse error produces a request");
+
+        // Then
+        assert!(req.is_error);
+        assert_eq!(req.error_message, "exit code 1");
+        assert_eq!(req.tool_use_id, "call-2");
+    }
+
+    #[test]
+    fn antigravity_question_tool_in_tool_call_is_not_reported_as_agent_activity() {
+        // Given
+        let stdin_json = r#"{"hookEventName":"PreToolUse","toolCall":{"id":"call-q","name":"AskUserQuestion","args":{"questions":[]}}}"#;
+
+        // When
+        let req = map("PreToolUse", stdin_json);
+
+        // Then
+        assert_eq!(req, None);
     }
 }

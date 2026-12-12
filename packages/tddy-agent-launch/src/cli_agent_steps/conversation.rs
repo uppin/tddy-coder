@@ -24,6 +24,8 @@ pub(crate) enum LaunchConversation {
     Worktree,
     /// The token the spec's resume adapter read off the last run, when one was recorded.
     ResumeToken(Option<String>),
+    /// An id reported by a lifecycle hook, recorded in `agent_conversations` (falls back to `--continue` when `None`).
+    HookReported(Option<String>),
 }
 
 impl LaunchConversation {
@@ -42,16 +44,20 @@ impl LaunchConversation {
                 resume_token: token.as_deref(),
                 ..launch
             },
+            Self::HookReported(id) => HarnessLaunch {
+                conversation_id: id.as_deref(),
+                ..launch
+            },
             Self::Worktree => launch,
         }
     }
 
     /// The main conversation's id, as the usage context records it: the session id, the minted
-    /// id or the recorded resume token. A worktree conversation has none.
+    /// id, the recorded resume token, or the hook-reported id. A worktree conversation has none.
     pub(crate) fn usage_id(&self) -> Option<&str> {
         match self {
             Self::SessionId(id) | Self::Minted(id) => Some(id),
-            Self::ResumeToken(token) => token.as_deref(),
+            Self::ResumeToken(token) | Self::HookReported(token) => token.as_deref(),
             Self::Worktree => None,
         }
     }
@@ -145,6 +151,7 @@ pub(crate) async fn start_conversation(
         }
         ConversationSlot::Worktree => Ok(LaunchConversation::Worktree),
         ConversationSlot::ResumeToken => Ok(LaunchConversation::ResumeToken(None)),
+        ConversationSlot::HookReported { .. } => Ok(LaunchConversation::HookReported(None)),
         ConversationSlot::Minted { adapter, .. } => {
             let minter = LaunchAdapters::builtin()
                 .conversation_id(adapter)
@@ -207,6 +214,9 @@ pub fn current_conversation_id<'a>(
         ),
         ConversationSlot::Minted { .. } => meta.cursor_chat_id.as_deref(),
         ConversationSlot::ResumeToken => meta.harness_resume_token.as_deref(),
+        ConversationSlot::HookReported { .. } => {
+            meta.agent_conversations.last().map(|c| c.id.as_str())
+        }
         ConversationSlot::Worktree => None,
     }
 }
@@ -237,6 +247,9 @@ pub(crate) fn resumed_conversation(
         ConversationSlot::ResumeToken => {
             LaunchConversation::ResumeToken(meta.harness_resume_token.clone())
         }
+        ConversationSlot::HookReported { .. } => LaunchConversation::HookReported(
+            current_conversation_id(meta, spec).map(str::to_string),
+        ),
     })
 }
 
@@ -302,4 +315,59 @@ pub(crate) fn refuse_a_role_the_agent_cannot_hold(
         )));
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use pretty_assertions::assert_eq;
+    use tddy_core::{AgentConversation, AgentConversationReason};
+
+    fn antigravity_spec() -> CodingAgentSpec {
+        tddy_coding_agent_specs::embedded_spec("antigravity").expect("antigravity.yaml is built in")
+    }
+
+    fn base_meta(session_id: &str) -> SessionMetadata {
+        tddy_testing_commons::a_session_metadata()
+            .with_session_id(session_id)
+            .with_session_type("antigravity-cli")
+            .build()
+    }
+
+    #[test]
+    fn hook_reported_conversation_reads_latest_agent_conversation_id_and_falls_back_to_none() {
+        // Given
+        let spec = antigravity_spec();
+        let empty = base_meta("sess-empty");
+        let recorded = SessionMetadata {
+            agent_conversations: vec![
+                AgentConversation {
+                    id: "conv-1".to_string(),
+                    started_at_unix_ms: 1_762_771_200_000,
+                    reason: AgentConversationReason::Start,
+                },
+                AgentConversation {
+                    id: "conv-2".to_string(),
+                    started_at_unix_ms: 1_762_771_260_000,
+                    reason: AgentConversationReason::Rotate,
+                },
+            ],
+            ..base_meta("sess-recorded")
+        };
+
+        // When
+        let empty_id = current_conversation_id(&empty, &spec);
+        let empty_launch = resumed_conversation(&spec, &empty).expect("fallback resume");
+        let recorded_id = current_conversation_id(&recorded, &spec);
+        let recorded_launch = resumed_conversation(&spec, &recorded).expect("recorded resume");
+
+        // Then
+        assert_eq!(empty_id, None);
+        assert_eq!(empty_launch, LaunchConversation::HookReported(None));
+        assert_eq!(recorded_id, Some("conv-2"));
+        assert_eq!(
+            recorded_launch,
+            LaunchConversation::HookReported(Some("conv-2".to_string()))
+        );
+    }
 }
