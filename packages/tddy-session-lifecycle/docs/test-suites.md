@@ -54,6 +54,8 @@ no session recorded here.
 
 `antigravity_managed_acceptance` pins managed-codebase `antigravity-cli` start and resume wiring `.agents/mcp_config.json`, `AGENTS.md`, and `.agents/hooks.json` with a single deduplicated `--add-dir` and no `TDDY_*` leak into `agy`'s process environment.
 
+`antigravity_orchestrator_acceptance` pins project-home `antigravity-cli` start and resume: `--settings` fail-closed permissions, the overlay MCP and prompt, and a `PreToolUse` hook with `--orchestrator-guard`.
+
 ## Writing one
 
 - A suite goes in the crate whose production code it exercises. `tddy-daemon` keeps only the suites

@@ -44,7 +44,7 @@ Every hook path uses the one mapping: the local `tddy-tools session-hook` and a 
 hook-log follower in `tddy-agent-launch`, which delivers in-process through `HookReportDelivery`.
 A target session's hooks are followed from its `.tddy/hooks.log` on the target; a line with the
 wrong token, an unknown event or an unparseable payload is dropped and counted, never delivered.
-Tests: `tests/antigravity_hooks_activity_acceptance.rs` and `hook_request::tests`.
+**Orchestrator guard** (`antigravity_guard.rs`): `evaluate_antigravity_orchestrator_guard` decides an Antigravity `PreToolUse` payload for an orchestrator session. It allows `call_mcp_tool` only for `tddy-tools` and `read_file` only under the `tddy-tools` MCP schema cache (with `..` resolved first), and denies every other native tool with a reason. `tddy-tools session-hook --orchestrator-guard` returns its decision. Tests: `tests/antigravity_hooks_activity_acceptance.rs`, `tests/antigravity_orchestrator_guard_acceptance.rs` and `hook_request::tests`.
 
 **Hook decision** (`hook_decision.rs`): `permission_decision_json(answer, permission_suggestions)`
 builds Claude Code's `PermissionRequest` decision from an `AwaitQuestionAnswer` response —
