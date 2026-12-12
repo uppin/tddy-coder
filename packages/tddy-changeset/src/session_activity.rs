@@ -145,24 +145,25 @@ pub fn activity_status_from_hook_with_tool(
 /// Not `Eq`: `tool_input` is a `serde_json::Value`, which is not (`#home-inbox` 3/8).
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 pub struct HookEvent {
+    #[serde(alias = "hookEventName")]
     pub hook_event_name: String,
-    #[serde(default)]
+    #[serde(default, alias = "conversationId")]
     pub session_id: Option<String>,
     #[serde(default)]
     pub cwd: Option<String>,
     /// Present only for `Notification` events. Distinguishes permission_prompt /
     /// elicitation_dialog / idle_prompt / etc.
-    #[serde(default)]
+    #[serde(default, alias = "notificationType")]
     pub notification_type: Option<String>,
     /// The agent's own words, when the event carries them — on a `Notification`, what it is
     /// waiting on.
     #[serde(default)]
     pub message: Option<String>,
     /// The tool a `PreToolUse`, `PostToolUse` or `PermissionRequest` event is about.
-    #[serde(default)]
+    #[serde(default, alias = "toolName")]
     pub tool_name: Option<String>,
     /// That tool's input, as the hook sent it.
-    #[serde(default)]
+    #[serde(default, alias = "toolInput")]
     pub tool_input: Option<serde_json::Value>,
     /// Why a `SessionStart` fired — `startup`, `resume`, `clear` or `compact`. `clear` is a fresh
     /// conversation inside the running session, which claude.yaml declares as its conversation

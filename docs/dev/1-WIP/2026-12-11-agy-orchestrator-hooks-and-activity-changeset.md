@@ -121,7 +121,7 @@ Live `agy` probes established that `--add-dir` workspace paths are sorted alphab
 
 - [x] Milestone 1: Restructure prerequisite — extract `render_mcp_slot` in `tddy-coding-agent-specs/src/slots/mod.rs`
 - [x] Milestone 2: `tddy-agent-backend::antigravity_hooks` & `AntigravityHooksJson` slot adapter
-- [ ] Milestone 3: CamelCase protojson parsing + `--protocol antigravity` stdout in `tddy-changeset`, `tddy-session-activity`, `tddy-tools`
+- [x] Milestone 3: CamelCase protojson parsing + `--protocol antigravity` stdout in `tddy-changeset`, `tddy-session-activity`, `tddy-tools`
 - [ ] Milestone 4: `ConversationSlot::HookReported`, `--conversation` resume, `.tddy/agy/` git-exclude, and `specs/antigravity.yaml`
 
 ## Testing Plan
@@ -141,8 +141,8 @@ Live `agy` probes established that `--add-dir` workspace paths are sorted alphab
 - [ ] **Acceptance**: `antigravity_yaml_renders_start_and_resume_argv` updated for `--conversation` / `--continue` fallback (`packages/tddy-coding-agent-specs/tests/antigravity_spec_acceptance.rs`)
 
 ### tddy-session-activity & tddy-tools
-- [ ] **Unit**: `antigravity_camel_case_pre_and_post_tool_use_map_to_agent_activity` (`packages/tddy-session-activity/src/hook_request.rs`)
-- [ ] **CLI**: `session_hook_protocol_antigravity_outputs_valid_protojson` (`packages/tddy-tools-cli/tests/session_hook_cli.rs`)
+- [x] **Unit**: `antigravity_camel_case_pre_and_post_tool_use_map_to_agent_activity` (`packages/tddy-session-activity/src/hook_request.rs`)
+- [x] **CLI**: `session_hook_protocol_antigravity_outputs_valid_protojson` (`packages/tddy-tools-cli/tests/session_hook_cli.rs`)
 
 ### tddy-session-lifecycle
 - [ ] **Acceptance**: `antigravity_session_hooks_record_status_activity_and_conversation_id_for_resume` (`packages/tddy-session-lifecycle/tests/antigravity_hooks_acceptance.rs`)

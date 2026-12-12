@@ -135,14 +135,34 @@ pub fn session_status_request(
     )
 }
 
+/// Protojson stdout response for `--protocol antigravity`: `PreToolUse` emits
+/// `{"decision":"allow"}` and every other hook emits `{}`.
+#[must_use]
+pub fn antigravity_hook_response_json(hook_event_name: &str) -> &'static str {
+    if hook_event_name == "PreToolUse" {
+        r#"{"decision":"allow"}"#
+    } else {
+        "{}"
+    }
+}
+
 pub async fn run_session_hook(args: SessionHookArgs) {
-    if let Err(e) = try_run_session_hook(args).await {
+    let protocol = args.protocol;
+    let fallback_event = args.event.clone();
+    let mut antigravity_written = false;
+    if let Err(e) = try_run_session_hook(args, &mut antigravity_written).await {
         eprintln!("[session-hook] error (ignored, fail-quiet): {e}");
+        if matches!(protocol, HookProtocol::Antigravity) && !antigravity_written {
+            println!("{}", antigravity_hook_response_json(&fallback_event));
+        }
     }
     // Always exit 0 — never block Claude Code.
 }
 
-async fn try_run_session_hook(args: SessionHookArgs) -> anyhow::Result<()> {
+async fn try_run_session_hook(
+    args: SessionHookArgs,
+    antigravity_written: &mut bool,
+) -> anyhow::Result<()> {
     // Read stdin (hook event JSON). Done in a blocking task to avoid blocking the executor.
     let stdin_buf = tokio::task::spawn_blocking(|| {
         let mut buf = String::new();
@@ -169,7 +189,12 @@ async fn try_run_session_hook(args: SessionHookArgs) -> anyhow::Result<()> {
         eprintln!("[session-hook] agent-activity report failed (ignored, fail-quiet): {e}");
     }
 
-    let reported = report_session_status(&args, &stdin_buf).await?;
+    let status_result = report_session_status(&args, &stdin_buf).await;
+    if matches!(args.protocol, HookProtocol::Antigravity) {
+        println!("{}", antigravity_hook_response_json(hook_event_name));
+        *antigravity_written = true;
+    }
+    let reported = status_result?;
     if args.await_answer {
         let request_id = reported
             .map(|response| response.request_id)
@@ -190,9 +215,6 @@ async fn try_run_session_hook(args: SessionHookArgs) -> anyhow::Result<()> {
                 println!("{decision}");
             }
         }
-    }
-    if matches!(args.protocol, HookProtocol::Antigravity) {
-        // TODO(n1): implement
     }
     Ok(())
 }
