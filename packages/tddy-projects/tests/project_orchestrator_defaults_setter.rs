@@ -35,6 +35,7 @@ fn every_control(model: &str, effort: &str, account: &str) -> OrchestratorDefaul
         model: Some(model.to_string()),
         effort: Some(effort.to_string()),
         provider_account_id: Some(account.to_string()),
+        ..OrchestratorDefaults::default()
     }
 }
 
@@ -145,4 +146,28 @@ fn an_older_row_without_the_key_reads_as_none() {
 
     // Then
     assert_eq!(row.orchestrator_defaults, None);
+}
+
+#[test]
+fn session_type_only_defaults_are_stored_and_replaced() {
+    // Given
+    let dir = a_registry_with_alpha("");
+    let session_only = OrchestratorDefaults {
+        session_type: Some("antigravity-cli".to_string()),
+        ..OrchestratorDefaults::default()
+    };
+
+    // When only `session_type` is saved, then cleared with `None`
+    project_storage::set_project_orchestrator_defaults(dir.path(), ALPHA, Some(&session_only))
+        .expect("saving session_type-only defaults succeeds");
+    assert_eq!(
+        stored_row(dir.path()).orchestrator_defaults,
+        Some(session_only)
+    );
+
+    project_storage::set_project_orchestrator_defaults(dir.path(), ALPHA, None)
+        .expect("clearing defaults succeeds");
+
+    // Then clearing removes it cleanly
+    assert_eq!(stored_row(dir.path()).orchestrator_defaults, None);
 }

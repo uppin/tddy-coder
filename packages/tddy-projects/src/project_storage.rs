@@ -1,5 +1,8 @@
 //! Per-user project registry (`~/.tddy/projects/projects.yaml`).
 
+mod git_refs;
+mod lifecycle;
+
 use std::collections::HashMap;
 use std::path::Path;
 
@@ -153,6 +156,9 @@ pub struct OrchestratorDefaults {
     /// A provider account the agent runs on, instead of its vendor.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub provider_account_id: Option<String>,
+    /// Session type of the `project_home_main` agent on this host.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub session_type: Option<String>,
 }
 
 fn is_false(value: &bool) -> bool {
@@ -307,127 +313,7 @@ pub fn find_project_by_ref_on(
         .cloned())
 }
 
-/// Resolves the default remote name for a registered project.
-///
-/// Resolution order (no remote is assumed — `origin` is the last resort only):
-/// 1. **Main worktree upstream** — `tddy_core::worktree::detect_default_remote_name(repo_root)`
-///    reads `git rev-parse --abbrev-ref @{upstream}` and takes the segment before the first `/`.
-///    This is the developer's actual remote and the most authoritative signal.
-/// 2. **Project config** — [`ProjectData::remote_name`] when the main worktree has no upstream
-///    (detached HEAD, fresh repo without upstream set).
-/// 3. **`origin`** — last-resort fallback when neither signal is available.
-pub fn effective_remote_name_for_project(
-    projects_dir: &Path,
-    project_id: &str,
-    repo_root: &Path,
-) -> anyhow::Result<String> {
-    log::debug!(
-        "effective_remote_name_for_project: project_id={} repo_root={}",
-        project_id,
-        repo_root.display()
-    );
-    if let Some(detected) = tddy_core::worktree::detect_default_remote_name(repo_root) {
-        log::debug!(
-            "effective_remote_name_for_project: project_id={} detected remote={}",
-            project_id,
-            detected
-        );
-        return Ok(detected);
-    }
-    let project = find_project(projects_dir, project_id)?
-        .ok_or_else(|| anyhow::anyhow!("unknown project: {}", project_id))?;
-    if let Some(configured) = project
-        .remote_name
-        .as_deref()
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
-    {
-        log::debug!(
-            "effective_remote_name_for_project: project_id={} configured remote={}",
-            project_id,
-            configured
-        );
-        return Ok(configured.to_string());
-    }
-    log::debug!(
-        "effective_remote_name_for_project: project_id={} falling back to origin",
-        project_id
-    );
-    Ok("origin".to_string())
-}
-
-/// Resolves the git integration base ref for worktree setup for a registered project.
-///
-/// A stored [`ProjectData::main_branch_ref`] is authoritative (validated, no probe). Legacy rows
-/// without a stored ref resolve their default **live** from the repository via
-/// [`tddy_core::resolve_default_integration_base_ref_with_remote`], using the remote resolved by
-/// [`effective_remote_name_for_project`] (main worktree → project config → `origin`). The probe is
-/// legacy-only and loses effect once a default is stored.
-pub fn effective_integration_base_ref_for_project(
-    projects_dir: &Path,
-    project_id: &str,
-) -> anyhow::Result<String> {
-    log::debug!(
-        "effective_integration_base_ref_for_project: project_id={}",
-        project_id
-    );
-    let project = find_project(projects_dir, project_id)?
-        .ok_or_else(|| anyhow::anyhow!("unknown project: {}", project_id))?;
-    match &project.main_branch_ref {
-        Some(r) => {
-            tddy_core::validate_chain_pr_integration_base_ref(r)
-                .map_err(|e| anyhow::anyhow!("invalid main_branch_ref: {}", e))?;
-            log::info!(
-                "effective_integration_base_ref_for_project: project_id={} ref={}",
-                project_id,
-                r
-            );
-            Ok(r.clone())
-        }
-        None => {
-            log::info!(
-                "effective_integration_base_ref_for_project: project_id={} resolving live from repository",
-                project_id
-            );
-            let repo_root = std::path::Path::new(&project.main_repo_path);
-            let remote = effective_remote_name_for_project(projects_dir, project_id, repo_root)?;
-            tddy_core::resolve_default_integration_base_ref_with_remote(repo_root, Some(&remote))
-                .map_err(|e| {
-                    anyhow::anyhow!(
-                        "resolve default integration base ref for project {}: {}",
-                        project_id,
-                        e
-                    )
-                })
-        }
-    }
-}
-
-/// Sets (or replaces) the stored default integration base ref for `project_id`.
-///
-/// Validates `main_branch_ref` with [`tddy_core::validate_chain_pr_integration_base_ref`] **before**
-/// touching the registry, so a rejected ref never mutates `projects.yaml`. Errors when `project_id`
-/// is unknown.
-pub fn set_project_default_branch(
-    projects_dir: &Path,
-    project_id: &str,
-    main_branch_ref: &str,
-) -> anyhow::Result<()> {
-    log::info!(
-        "set_project_default_branch: project_id={} main_branch_ref={}",
-        project_id,
-        main_branch_ref
-    );
-    tddy_core::validate_chain_pr_integration_base_ref(main_branch_ref)
-        .map_err(|e| anyhow::anyhow!("invalid main_branch_ref: {}", e))?;
-    let mut projects = read_projects(projects_dir)?;
-    let project = projects
-        .iter_mut()
-        .find(|p| p.project_id == project_id)
-        .ok_or_else(|| anyhow::anyhow!("unknown project: {}", project_id))?;
-    project.main_branch_ref = Some(main_branch_ref.to_string());
-    write_projects(projects_dir, &projects)
-}
+pub use crate::project_storage::git_refs::*;
 
 /// A project asked to use local gh and a vault GitHub account at once.
 ///
@@ -524,190 +410,16 @@ pub fn set_project_orchestrator_defaults(
         .find(|p| p.project_id == project_id)
         .ok_or_else(|| anyhow::anyhow!("unknown project: {}", project_id))?;
     project.orchestrator_defaults = defaults.and_then(|d| {
-        (d.model.is_some() || d.effort.is_some() || d.provider_account_id.is_some())
-            .then(|| d.clone())
+        (d.model.is_some()
+            || d.effort.is_some()
+            || d.provider_account_id.is_some()
+            || d.session_type.is_some())
+        .then(|| d.clone())
     });
     write_projects(projects_dir, &projects)
 }
 
-/// The time a lifecycle event is stamped with: RFC 3339 in UTC, to the millisecond.
-pub fn lifecycle_timestamp_now() -> String {
-    chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Millis, true)
-}
-
-/// A project name as `CreateProject` accepts one, trimmed: not empty, no `/`, no `..`. The name is
-/// also the default clone directory, which is why it may not be a path.
-pub fn validate_project_name(name: &str) -> Result<&str, String> {
-    let name = name.trim();
-    if name.is_empty() {
-        return Err("project name is required".to_string());
-    }
-    if name.contains('/') || name.contains("..") {
-        return Err("invalid project name".to_string());
-    }
-    Ok(name)
-}
-
-/// Apply `change` to `project_id`'s row and write the registry when it reports a change. `None`
-/// when the project is not registered here (nothing is written); otherwise the row as stored.
-fn update_project_row(
-    projects_dir: &Path,
-    project_id: &str,
-    change: impl FnOnce(&mut ProjectData) -> bool,
-) -> anyhow::Result<Option<ProjectData>> {
-    let mut projects = read_projects(projects_dir)?;
-    let Some(project) = projects.iter_mut().find(|p| p.project_id == project_id) else {
-        return Ok(None);
-    };
-    let changed = change(project);
-    let row = project.clone();
-    if changed {
-        write_projects(projects_dir, &projects)?;
-    }
-    Ok(Some(row))
-}
-
-/// Edit `project_id`'s row: `Some(value)` replaces a field, `None` leaves it as stored. `None` is
-/// returned when the project is not registered here.
-///
-/// `name` is the display name; `git_url` is the project's repository identity, the same on every
-/// host; `main_repo_path` is this host's own checkout path, so only the host applying the change
-/// writes it.
-pub fn update_project(
-    projects_dir: &Path,
-    project_id: &str,
-    name: Option<&str>,
-    git_url: Option<&str>,
-    main_repo_path: Option<&str>,
-) -> anyhow::Result<Option<ProjectData>> {
-    log::info!(
-        "update_project: project_id={project_id} name={} git_url={} main_repo_path={}",
-        name.map(|_| "set").unwrap_or("-"),
-        git_url.map(|_| "set").unwrap_or("-"),
-        main_repo_path.map(|_| "set").unwrap_or("-")
-    );
-    update_project_row(projects_dir, project_id, |p| {
-        let mut changed = false;
-        if let Some(name) = name {
-            changed |= p.name != name;
-            p.name = name.to_string();
-        }
-        if let Some(git_url) = git_url {
-            changed |= p.git_url != git_url;
-            p.git_url = git_url.to_string();
-        }
-        if let Some(main_repo_path) = main_repo_path {
-            changed |= p.main_repo_path != main_repo_path;
-            p.main_repo_path = main_repo_path.to_string();
-        }
-        changed
-    })
-}
-
-/// Tombstone `project_id` as deleted at `deleted_at` by `deleted_by`. Only the row changes —
-/// nothing the project owns on disk is touched. An already deleted project keeps its first
-/// tombstone. `None` when it is not registered here.
-pub fn mark_project_deleted(
-    projects_dir: &Path,
-    project_id: &str,
-    deleted_at: &str,
-    deleted_by: &str,
-) -> anyhow::Result<Option<ProjectData>> {
-    log::info!("mark_project_deleted: project_id={project_id} deleted_by={deleted_by}");
-    update_project_row(projects_dir, project_id, |p| {
-        if p.is_deleted() {
-            return false;
-        }
-        p.lifecycle.deleted_at = Some(deleted_at.to_string());
-        p.lifecycle.deleted_by = Some(deleted_by.to_string());
-        true
-    })
-}
-
-/// Clear `project_id`'s tombstone, recording `restored_at`. A live project is left as it is.
-/// `None` when it is not registered here.
-pub fn mark_project_restored(
-    projects_dir: &Path,
-    project_id: &str,
-    restored_at: &str,
-) -> anyhow::Result<Option<ProjectData>> {
-    log::info!("mark_project_restored: project_id={project_id}");
-    update_project_row(projects_dir, project_id, |p| {
-        if !p.is_deleted() {
-            return false;
-        }
-        p.lifecycle = ProjectLifecycle {
-            restored_at: Some(restored_at.to_string()),
-            ..ProjectLifecycle::default()
-        };
-        true
-    })
-}
-
-/// Adopt `winner` — another host's lifecycle for `project_id` — when it is newer than this row's,
-/// as [`ProjectLifecycle::newest`] decides. `true` when the row changed; an unregistered project
-/// changes nothing.
-pub fn adopt_project_lifecycle(
-    projects_dir: &Path,
-    project_id: &str,
-    winner: &ProjectLifecycle,
-) -> anyhow::Result<bool> {
-    let mut adopted = false;
-    update_project_row(projects_dir, project_id, |p| {
-        if &p.lifecycle == winner || ProjectLifecycle::newest([&p.lifecycle, winner]) != *winner {
-            return false;
-        }
-        log::info!(
-            "adopt_project_lifecycle: project_id={project_id} deleted={}",
-            winner.is_deleted()
-        );
-        p.lifecycle = winner.clone();
-        adopted = true;
-        true
-    })?;
-    Ok(adopted)
-}
-
-/// A deleted project on this host for the same repository (`git_url`, compared trimmed) or the
-/// same checkout (`main_repo_path`) — what creating that repository again restores.
-pub fn find_deleted_project_matching(
-    projects_dir: &Path,
-    git_url: &str,
-    main_repo_path: &str,
-) -> anyhow::Result<Option<ProjectData>> {
-    let git_url = git_url.trim();
-    Ok(read_projects(projects_dir)?.into_iter().find(|p| {
-        p.is_deleted()
-            && ((!git_url.is_empty() && p.git_url.trim() == git_url)
-                || (!main_repo_path.is_empty() && p.main_repo_path == main_repo_path))
-    }))
-}
-
-/// Refuse new work — a session start, a resume, a project-home tool — on a deleted project,
-/// naming it and saying how to bring it back.
-pub fn refuse_if_deleted(project: &ProjectData) -> Result<(), tddy_rpc::Status> {
-    if !project.is_deleted() {
-        return Ok(());
-    }
-    Err(tddy_rpc::Status::failed_precondition(format!(
-        "project {} ({}) is deleted; restore it to use it again",
-        project.name, project.project_id
-    )))
-}
-
-/// [`refuse_if_deleted`] for `project_id` as this host's registry holds it. A project this host
-/// does not register is not refused here: whatever resolves it next says what is missing.
-pub fn refuse_if_project_deleted(
-    projects_dir: &Path,
-    project_id: &str,
-) -> Result<(), tddy_rpc::Status> {
-    match find_project(projects_dir, project_id)
-        .map_err(|e| tddy_rpc::Status::internal(format!("read project registry: {e}")))?
-    {
-        Some(project) => refuse_if_deleted(&project),
-        None => Ok(()),
-    }
-}
+pub use crate::project_storage::lifecycle::*;
 
 /// Resolved `main_repo_path` for `project_id` on `host_key` (simulated host or daemon instance id).
 ///

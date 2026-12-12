@@ -76,13 +76,16 @@ pub(super) fn project_entry_from(
         local_gh: p.local_gh,
         home_session_id: p.home_session_id.clone().unwrap_or_default(),
         orchestrator_defaults: p.orchestrator_defaults.as_ref().and_then(|d| {
-            (d.model.is_some() || d.effort.is_some() || d.provider_account_id.is_some()).then(
-                || tddy_service::proto::project::OrchestratorDefaults {
-                    model: d.model.clone().unwrap_or_default(),
-                    effort: d.effort.clone().unwrap_or_default(),
-                    provider_account_id: d.provider_account_id.clone().unwrap_or_default(),
-                },
-            )
+            (d.model.is_some()
+                || d.effort.is_some()
+                || d.provider_account_id.is_some()
+                || d.session_type.is_some())
+            .then(|| tddy_service::proto::project::OrchestratorDefaults {
+                model: d.model.clone().unwrap_or_default(),
+                effort: d.effort.clone().unwrap_or_default(),
+                provider_account_id: d.provider_account_id.clone().unwrap_or_default(),
+                session_type: d.session_type.clone().unwrap_or_default(),
+            })
         }),
         deleted_at: p.lifecycle.deleted_at.clone().unwrap_or_default(),
         deleted_by: p.lifecycle.deleted_by.clone().unwrap_or_default(),
