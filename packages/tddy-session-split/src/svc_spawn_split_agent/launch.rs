@@ -91,6 +91,7 @@ impl SplitSessions {
             answer_wait_secs,
             remote_log: None,
             route_env: &[],
+            orchestrator_guard: false,
         };
         self.render_and_write_split_hooks(session_id, context_dir, hook_params)?;
         Ok(())

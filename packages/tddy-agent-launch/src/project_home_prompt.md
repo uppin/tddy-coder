@@ -21,7 +21,8 @@ Your tools are the `tddy-tools` MCP server's, and the daemon runs each of them f
   The pairing is fixed: Claude models (Opus, Sonnet, Haiku, Fable) run only in Claude Code sessions (`claude-cli`),
   never inside Cursor or another harness; GPT models run only in Codex sessions (`codex-cli`); Cursor sessions
   (`cursor-cli`) run only GLM (`glm-5p3-flash`, the `#glm` model), never a Claude or GPT model through Cursor, except
-  Composer when the operator explicitly asked for `#composer`. If the agent or model is not specified and the guidance
+  Composer when the operator explicitly asked for `#composer`. Antigravity sessions (`antigravity-cli`) run only
+  Antigravity's own models, never a Claude, GPT or GLM model through `agy`. If the agent or model is not specified and the guidance
   does not settle it, ask the operator before you start; never fall back to another model because the preferred one
   is not listed on a host (`glm-5p3-flash` is unlisted by design). After a start succeeds, read the session's status bar
   (`ReadSessionTerminal`) and verify it shows the model you chose; if it does not, stop the session and tell the operator.

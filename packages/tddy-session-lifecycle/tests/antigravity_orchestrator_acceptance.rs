@@ -263,11 +263,18 @@ async fn antigravity_orchestrator_starts_and_resumes_with_settings_mcp_prompt_an
         .expect("overlay .agents/mcp_config.json must exist");
     let mcp_json: serde_json::Value =
         serde_json::from_str(&mcp_json_text).expect("mcp_config.json parses");
+    // A main's `tddy-tools` reaches this daemon over the `TDDY_REMOTE_*` transport, as a Claude
+    // main's does (`an_ensured_mains_tools_reach_this_daemon_as_the_main`): no workflow
+    // `TDDY_SOCKET` exists for a project-home session.
     assert!(
-        mcp_json["mcpServers"]["tddy-tools"]["env"]["TDDY_SOCKET"]
+        mcp_json["mcpServers"]["tddy-tools"]["env"]["TDDY_REMOTE_DAEMON_SOCKET"]
             .as_str()
             .is_some_and(|s| !s.is_empty()),
-        "mcp_config.json must carry non-empty TDDY_SOCKET: {mcp_json}"
+        "mcp_config.json must carry non-empty TDDY_REMOTE_DAEMON_SOCKET: {mcp_json}"
+    );
+    assert_eq!(
+        mcp_json["mcpServers"]["tddy-tools"]["env"]["TDDY_REMOTE_SESSION_ID"],
+        serde_json::json!(session_id.as_str())
     );
     let agents_md = std::fs::read_to_string(overlay_dir.join("AGENTS.md"))
         .expect("overlay AGENTS.md must exist");

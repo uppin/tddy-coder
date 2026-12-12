@@ -66,6 +66,7 @@ fn hooks_of_a_claude_session_on_a_target(worktree: &ATargetWorktree) -> ClaudeCl
         answer_wait_secs: claude.answer_wait_secs(),
         remote_log: None,
         route_env: Vec::new(),
+        orchestrator_guard: false,
     };
     hooks.point_at_the_target_log(&worktree.root);
     hooks

@@ -4,7 +4,8 @@
 use std::path::{Path, PathBuf};
 
 use tddy_agent_backend::antigravity_hooks::{
-    antigravity_session_hooks_file, build_antigravity_hooks_settings, ANTIGRAVITY_HOOK_EVENTS,
+    antigravity_session_hooks_file, build_antigravity_hooks_settings_with_guard,
+    ANTIGRAVITY_HOOK_EVENTS,
 };
 pub use tddy_agent_backend::claude_hooks::session_file::LegacyRelease;
 use tddy_agent_backend::claude_hooks::session_file::{
@@ -236,7 +237,8 @@ impl HooksAdapter for AntigravityHooksJson {
     }
 
     fn render(&self, workdir: &Path, params: &HookCommandParams<'_>) -> (PathBuf, Vec<u8>) {
-        let settings = build_antigravity_hooks_settings(params);
+        let settings =
+            build_antigravity_hooks_settings_with_guard(params, params.orchestrator_guard);
         (
             antigravity_session_hooks_file(workdir, params.session_id),
             format!("{settings:#}").into_bytes(),
@@ -319,6 +321,7 @@ mod tests {
             answer_wait_secs: 120,
             remote_log: None,
             route_env: &[],
+            orchestrator_guard: false,
         };
 
         // When
@@ -385,6 +388,7 @@ mod tests {
             answer_wait_secs: 120,
             remote_log: None,
             route_env: &[],
+            orchestrator_guard: false,
         };
 
         // When
@@ -457,6 +461,7 @@ mod tests {
             answer_wait_secs: 120,
             remote_log: None,
             route_env: &[],
+            orchestrator_guard: false,
         };
 
         // When
@@ -497,6 +502,7 @@ mod tests {
             answer_wait_secs: 120,
             remote_log: None,
             route_env: &[],
+            orchestrator_guard: false,
         };
 
         // When

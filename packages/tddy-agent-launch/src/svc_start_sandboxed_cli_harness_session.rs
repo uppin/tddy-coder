@@ -457,6 +457,7 @@ fn write_jail_hooks(
         answer_wait_secs: spec.answer_wait_secs(),
         remote_log: None,
         route_env: &[],
+        orchestrator_guard: false,
     };
     crate::claude_cli_spawn_steps::record_answer_wait_secs(session_dir, spec.answer_wait_secs())?;
     let RenderedHooks::File(path, bytes) = adapter

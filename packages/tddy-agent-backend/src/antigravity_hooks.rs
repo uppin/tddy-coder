@@ -95,11 +95,18 @@ fn shell_arg(arg: &str) -> String {
 /// onto `PreToolUse` when `orchestrator_guard` is true.
 #[must_use]
 pub fn build_antigravity_hooks_settings_with_guard(
-    _p: &HookCommandParams<'_>,
-    _orchestrator_guard: bool,
+    p: &HookCommandParams<'_>,
+    orchestrator_guard: bool,
 ) -> serde_json::Value {
-    // TODO(n4): implement
-    serde_json::json!({})
+    let mut settings = build_antigravity_hooks_settings(p);
+    if orchestrator_guard {
+        if let Some(slot) = settings.pointer_mut("/hooks/PreToolUse/0/hooks/0/command") {
+            if let Some(command) = slot.as_str().map(str::to_string) {
+                *slot = serde_json::Value::String(format!("{command} --orchestrator-guard"));
+            }
+        }
+    }
+    settings
 }
 
 #[cfg(test)]
@@ -138,6 +145,7 @@ mod tests {
             answer_wait_secs: 120,
             remote_log: Some("/tmp/hook.log"),
             route_env: &route_env,
+            orchestrator_guard: false,
         };
 
         // When
@@ -178,6 +186,7 @@ mod tests {
             answer_wait_secs: 120,
             remote_log: None,
             route_env: &[],
+            orchestrator_guard: false,
         };
 
         // When

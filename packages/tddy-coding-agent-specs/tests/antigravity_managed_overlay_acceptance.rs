@@ -47,6 +47,7 @@ fn antigravity_overlay_renders_mcp_instructions_and_hooks_with_one_add_dir() {
             answer_wait_secs: 120,
             remote_log: None,
             route_env: &[],
+            orchestrator_guard: false,
         }),
         home: None,
         session_id: Some("sess-managed-1".to_string()),

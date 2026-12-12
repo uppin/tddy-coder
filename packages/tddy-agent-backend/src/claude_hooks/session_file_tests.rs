@@ -15,6 +15,7 @@ fn params<'a>(session_id: &'a str, remote_log: Option<&'a str>) -> HookCommandPa
         answer_wait_secs: 120,
         remote_log,
         route_env: &[],
+        orchestrator_guard: false,
     }
 }
 
@@ -57,6 +58,7 @@ fn the_route_pin_the_daemon_wrote_beside_its_hooks_goes_with_them() {
     )];
     let settings = build_claude_hooks_settings(&HookCommandParams {
         route_env: &route,
+        orchestrator_guard: false,
         ..params("s1", None)
     });
     assert_eq!(released(&settings), LegacyRelease::Remove);
