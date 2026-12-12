@@ -98,22 +98,6 @@ pub fn tmux_session_name(raw: &str) -> Result<String, Status> {
     Ok(name.to_string())
 }
 
-/// The argv of a tab's client on a new tmux session `name` in `worktree`; `-A` attaches instead
-/// when a session of that name already exists.
-pub fn tmux_new_session_argv(binary: &str, name: &str, worktree: &std::path::Path) -> Vec<String> {
-    vec![
-        binary.to_string(),
-        "-T".to_string(),
-        "clipboard".to_string(),
-        "new-session".to_string(),
-        "-A".to_string(),
-        "-s".to_string(),
-        name.to_string(),
-        "-c".to_string(),
-        worktree.to_string_lossy().into_owned(),
-    ]
-}
-
 /// The sessions `tmux list-sessions -F LIST_SESSIONS_FORMAT` printed.
 ///
 /// tmux prints exactly the format, one session per line, so a line without its three fields is not
@@ -285,23 +269,6 @@ pub fn agent_tab_tmux_session_name(session_id: &str, terminal_id: &str) -> Strin
     )
 }
 
-/// The arguments of `tmux new-session` that start the pane command `command` detached in a session
-/// `name`, in `worktree`: `new-session -d -s <name> -c <worktree> -- command`. The environment is not
-/// among them — see [`pane_env`].
-pub fn agent_new_session_args(name: &str, worktree: &Path, command: &[String]) -> Vec<String> {
-    let mut args = vec![
-        "new-session".to_string(),
-        "-d".to_string(),
-        "-s".to_string(),
-        name.to_string(),
-        "-c".to_string(),
-        worktree.to_string_lossy().into_owned(),
-        "--".to_string(),
-    ];
-    args.extend(command.iter().cloned());
-    args
-}
-
 /// The arguments of `tmux set-option` that let tmux-aware programs in session `name` copy to the
 /// viewer: `set-option -t =<name>: allow-passthrough on`. Such a program wraps its OSC 52 write in
 /// a tmux DCS passthrough, which tmux drops unless the window allows it — and drops it whatever
@@ -360,7 +327,9 @@ pub fn set_clipboard_needs_enabling(current: Option<&str>) -> bool {
 }
 
 /// Start `argv` in a new detached tmux session `name` in `worktree`, as `os_user`, with `env` on the
-/// pane, and return the pane process's pid.
+/// pane, and return the pane process's pid. The session is made with tddy's options
+/// ([`create_tddy_tmux_session`]): `mouse on` and a `history-limit` of 10,000 lines in effect for the
+/// agent's own pane, so the wheel works inside tmux as it does without it (`#term-buffer` 2/3).
 ///
 /// A tmux pane inherits the *server's* environment, not a client's, so the pane's environment —
 /// the target user's `HOME` and configured `PATH`, as a PTY child run as that user gets them, with
@@ -386,17 +355,7 @@ pub fn start_agent_tmux_session(
         gid: account.gid,
     });
     let env_file = write_pane_env_file(session_dir, owner, &pane_environment(&account, env))?;
-    let args = agent_new_session_args(name, worktree, &pane_command(&env_file, argv));
-    let started = run_tmux_as_user(os_user, &args).and_then(|output| {
-        if output.status.success() {
-            Ok(())
-        } else {
-            Err(TmuxError::new(format!(
-                "tmux could not start session {name:?}: {}",
-                stderr_of(&output)
-            )))
-        }
-    });
+    let started = create_tddy_tmux_session(os_user, name, worktree, &pane_command(&env_file, argv));
     if let Err(error) = started {
         remove_pane_env_file(&env_file);
         return Err(error);
@@ -748,32 +707,6 @@ mod tests {
     }
 
     #[test]
-    fn a_new_session_tab_creates_or_attaches_the_named_session_in_the_worktree() {
-        // When
-        let argv = tmux_new_session_argv(
-            "/usr/bin/tmux",
-            "work",
-            std::path::Path::new("/home/dev/feature"),
-        );
-
-        // Then
-        assert_eq!(
-            argv,
-            vec![
-                "/usr/bin/tmux",
-                "-T",
-                "clipboard",
-                "new-session",
-                "-A",
-                "-s",
-                "work",
-                "-c",
-                "/home/dev/feature"
-            ]
-        );
-    }
-
-    #[test]
     fn a_new_session_name_is_trimmed() {
         assert_eq!(tmux_session_name("  work ").unwrap(), "work");
     }
@@ -883,7 +816,7 @@ mod tests {
     }
 
     #[test]
-    fn an_agent_session_starts_detached_in_the_worktree_with_its_pane_command_and_no_environment() {
+    fn the_creation_steps_put_no_environment_value_on_tmux_s_argv() {
         // Given a pane environment holding a secret
         let session_dir = tempfile::tempdir().unwrap();
         let env_file = pane_env::write_pane_env_file(
@@ -898,30 +831,73 @@ mod tests {
         let argv = ["/usr/bin/claude".to_string(), "--session-id".to_string()];
 
         // When
-        let args = agent_new_session_args(
+        let steps = tddy_session_creation_steps(
             "tddy-01900000",
             std::path::Path::new("/home/dev/feature"),
             &pane_env::pane_command(&env_file, &argv),
         );
 
-        // Then
+        // Then the agent's window runs the pane command, and no step carries the environment value
+        // (the pane reads its environment from the file, not from tmux's argv)
+        let pane = pane_env::pane_command(&env_file, &argv);
+        let window = steps
+            .iter()
+            .find(|step| step[0] == "new-window")
+            .expect("a step makes the session's own window");
+        let mut expected_tail = vec!["--".to_string()];
+        expected_tail.extend(pane);
         assert_eq!(
-            args[..7],
-            [
-                "new-session",
-                "-d",
-                "-s",
-                "tddy-01900000",
-                "-c",
-                "/home/dev/feature",
-                "--"
-            ]
+            &window[window.len() - expected_tail.len()..],
+            expected_tail.as_slice()
         );
-        assert_eq!(args[args.len() - 2..], argv);
-        assert!(!args.iter().any(|a| a == "-e"), "{args:?}");
+        let printed = format!("{steps:?}");
         assert!(
-            args.iter().all(|a| !a.contains("sk-sentinel-secret")),
-            "no environment value is on tmux's argv: {args:?}"
+            !printed.contains("sk-sentinel-secret"),
+            "no environment value is on tmux's argv: {printed}"
+        );
+    }
+
+    #[test]
+    fn the_creation_steps_set_the_options_before_the_agents_window_exists() {
+        // When
+        let steps = tddy_session_creation_steps(
+            "tddy-01900000",
+            std::path::Path::new("/home/dev/feature"),
+            &["/usr/bin/claude".to_string()],
+        );
+
+        // Then the session is born on the placeholder window, given its history limit and mouse
+        // before the window that runs the agent is made, and the placeholder killed
+        assert_eq!(
+            steps,
+            vec![
+                vec![
+                    "new-session",
+                    "-d",
+                    "-s",
+                    "tddy-01900000",
+                    "-n",
+                    "tddy-boot"
+                ],
+                vec![
+                    "set-option",
+                    "-t",
+                    "=tddy-01900000:",
+                    "history-limit",
+                    "10000"
+                ],
+                vec!["set-option", "-t", "=tddy-01900000:", "mouse", "on"],
+                vec![
+                    "new-window",
+                    "-t",
+                    "=tddy-01900000:",
+                    "-c",
+                    "/home/dev/feature",
+                    "--",
+                    "/usr/bin/claude"
+                ],
+                vec!["kill-window", "-t", "=tddy-01900000:tddy-boot"],
+            ]
         );
     }
 

@@ -29,46 +29,105 @@ pub const TDDY_BOOT_WINDOW: &str = "tddy-boot";
 /// `set-option -t =<name>: mouse on`. `mouse` is a session option; tmux 3.6a refuses a bare `=<name>`
 /// target for `set-option`, and accepts `=<name>:`.
 pub fn mouse_on_args(name: &str) -> Vec<String> {
-    let _ = name;
-    // TODO(tmux-mouse): implement
-    todo!("TODO(tmux-mouse): mouse_on_args")
+    set_session_option_args(name, "mouse", "on")
 }
 
 /// The arguments of `tmux set-option` that give session `name` a `history-limit` of `lines`:
 /// `set-option -t =<name>: history-limit <lines>`.
 pub fn history_limit_args(name: &str, lines: u32) -> Vec<String> {
-    let _ = (name, lines);
-    // TODO(tmux-mouse): implement
-    todo!("TODO(tmux-mouse): history_limit_args")
+    set_session_option_args(name, "history-limit", &lines.to_string())
+}
+
+/// The arguments of `tmux set-option` that set the session option `option` of session `name` to
+/// `value`: `set-option -t =<name>: option value`.
+fn set_session_option_args(name: &str, option: &str, value: &str) -> Vec<String> {
+    vec![
+        "set-option".to_string(),
+        "-t".to_string(),
+        format!("{}:", super::exact_target(name)),
+        option.to_string(),
+        value.to_string(),
+    ]
 }
 
 /// The tmux command lines that create session `name` with tddy's options, in order: the session on
 /// the placeholder [`TDDY_BOOT_WINDOW`], [`history_limit_args`] and [`mouse_on_args`], a window in
 /// `worktree` running `command` (`new-window -t =<name>: -c <worktree> -- command…`), and the
-/// placeholder killed. Each element is one tmux invocation's arguments.
+/// placeholder killed. Each element is one tmux invocation's arguments. An empty `command` runs
+/// tmux's default command (the user's shell), as `new-window` without one does.
 pub fn tddy_session_creation_steps(
     name: &str,
     worktree: &Path,
     command: &[String],
 ) -> Vec<Vec<String>> {
-    let _ = (name, worktree, command);
-    // TODO(tmux-mouse): implement
-    todo!("TODO(tmux-mouse): tddy_session_creation_steps")
+    let mut window = vec![
+        "new-window".to_string(),
+        "-t".to_string(),
+        format!("{}:", super::exact_target(name)),
+        "-c".to_string(),
+        worktree.to_string_lossy().into_owned(),
+    ];
+    if !command.is_empty() {
+        window.push("--".to_string());
+        window.extend(command.iter().cloned());
+    }
+    vec![
+        vec![
+            "new-session".to_string(),
+            "-d".to_string(),
+            "-s".to_string(),
+            name.to_string(),
+            "-n".to_string(),
+            TDDY_BOOT_WINDOW.to_string(),
+        ],
+        history_limit_args(name, TDDY_TMUX_HISTORY_LIMIT),
+        mouse_on_args(name),
+        window,
+        vec![
+            "kill-window".to_string(),
+            "-t".to_string(),
+            format!("{}:{TDDY_BOOT_WINDOW}", super::exact_target(name)),
+        ],
+    ]
 }
 
 /// Create `os_user`'s tmux session `name` running `command` in `worktree`, carrying tddy's options
 /// ([`tddy_session_creation_steps`]). An empty `command` runs tmux's default command (the user's
 /// shell), as `new-session` without one does. A step that fails ends the half-made session and is the
 /// error.
+///
+/// A failure of the first step — the session's creation — ends nothing: a session by that name then
+/// either is not there or was made by someone else in the meantime, and neither is tddy's to kill.
 pub fn create_tddy_tmux_session(
     os_user: &str,
     name: &str,
     worktree: &Path,
     command: &[String],
 ) -> Result<(), TmuxError> {
-    let _ = (os_user, name, worktree, command);
-    // TODO(tmux-mouse): implement
-    todo!("TODO(tmux-mouse): create_tddy_tmux_session")
+    let steps = tddy_session_creation_steps(name, worktree, command);
+    for (index, args) in steps.iter().enumerate() {
+        let failure = super::run_tmux_as_user(os_user, args).and_then(|output| {
+            if output.status.success() {
+                Ok(())
+            } else {
+                Err(TmuxError::new(format!(
+                    "tmux refused {:?}: {}",
+                    args,
+                    super::stderr_of(&output)
+                )))
+            }
+        });
+        if let Err(error) = failure {
+            // The session is ours only once its creation has succeeded.
+            if index > 0 {
+                let _ = super::kill_tmux_session(os_user, name);
+            }
+            return Err(TmuxError::new(format!(
+                "tmux could not make session {name:?} with tddy's options: {error}"
+            )));
+        }
+    }
+    Ok(())
 }
 
 /// Make sure `os_user` has a tmux session `name` for a **tmux-new tab** to attach to: when tmux holds
@@ -82,7 +141,9 @@ pub fn ensure_tmux_new_tab_session(
     name: &str,
     worktree: &Path,
 ) -> Result<bool, TmuxError> {
-    let _ = (os_user, name, worktree);
-    // TODO(tmux-mouse): implement
-    todo!("TODO(tmux-mouse): ensure_tmux_new_tab_session")
+    if super::tmux_session_lives(os_user, name)? {
+        return Ok(false);
+    }
+    create_tddy_tmux_session(os_user, name, worktree, &[])?;
+    Ok(true)
 }

@@ -12,8 +12,8 @@ use std::sync::Arc;
 use tddy_agent_launch::restore_tabs::{agent_launch_node, new_agent_tab, NewAgentTab};
 use tddy_cli_sessions::cli_session_manager::pty_handle::PtyHandle;
 use tddy_cli_sessions::tmux::{
-    agent_tab_tmux_session_name, ensure_reachable, kill_tmux_session, kill_tmux_session_logged,
-    start_agent_tmux_session, tmux_attach_argv, tmux_binary, tmux_new_session_argv,
+    agent_tab_tmux_session_name, ensure_reachable, ensure_tmux_new_tab_session, kill_tmux_session,
+    kill_tmux_session_logged, start_agent_tmux_session, tmux_attach_argv, tmux_binary,
     tmux_session_name,
 };
 use tddy_core::session_lifecycle::{unified_session_dir_path, validate_session_id_segment};
@@ -154,7 +154,23 @@ impl CliManagerTerminalRoster {
         // The name is validated before anything else, so a refused name never reaches tmux.
         let name = tmux_session_name(session)?;
         ensure_reachable(os_user, &EffectiveIdentity::current())?;
-        let argv = tmux_new_session_argv(&tmux_binary(), &name, &worktree);
+        // The session is made with tddy's options only when none lives — a session the user made
+        // under this name, or an earlier tab's, is attached to as it is (`#term-buffer` 2/3).
+        {
+            let (os_user, worktree) = (os_user.to_string(), worktree.clone());
+            let tab_session = name.clone();
+            tokio::task::spawn_blocking(move || {
+                ensure_tmux_new_tab_session(&os_user, &tab_session, &worktree)
+            })
+            .await
+            .map_err(|e| Status::internal(format!("tmux task did not finish: {e}")))?
+            .map_err(|e| {
+                Status::failed_precondition(format!(
+                    "the tmux session {name:?} could not be made for the tab: {e}"
+                ))
+            })?;
+        }
+        let argv = tmux_attach_argv(&tmux_binary(), &name);
         self.start_tmux_client_tab(session_id, worktree, os_user, argv, &name)
             .await
     }

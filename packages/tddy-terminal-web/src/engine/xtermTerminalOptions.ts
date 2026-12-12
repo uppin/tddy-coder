@@ -13,7 +13,18 @@ import type { ITerminalOptions } from "@xterm/xterm";
 import type { TerminalEngineOptions } from "./TerminalEngine";
 
 export function xtermTerminalOptions(options: TerminalEngineOptions): ITerminalOptions {
-  void options;
-  // TODO(tmux-mouse): implement — and construct the xterm Terminal from it in xtermEngine.open
-  throw new Error("TODO(tmux-mouse): xtermTerminalOptions is not implemented");
+  const { cols, rows, fontSize, fontFamily, theme, scrollback } = options;
+  return {
+    cols,
+    rows,
+    fontSize,
+    // An option left out keeps xterm's default; passed as `undefined` it overrides it (an
+    // undefined `scrollback` throws while the buffer is allocated).
+    ...(fontFamily !== undefined && { fontFamily }),
+    ...(theme !== undefined && { theme }),
+    ...(scrollback !== undefined && { scrollback }),
+    // The Unicode 11 width provider is a proposed API.
+    allowProposedApi: true,
+    macOptionClickForcesSelection: true,
+  };
 }

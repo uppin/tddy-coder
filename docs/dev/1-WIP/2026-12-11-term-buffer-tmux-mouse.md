@@ -204,6 +204,18 @@ _(populated during development)_
 
 ## Validation Results
 
+## Validation Results
+
+- **Host disk ran out mid-green** (2026-12-12, ~02:00): `/mnt/data` hit 100% during the `tddy-session-lifecycle` full-package build; the run was paused and the gate narrowed to the targets the change reaches (orchestrator-directed). The full package run is left to CI.
+- Real tmux 3.6a, scoped runs on the branch:
+  - `cargo test -p tddy-cli-sessions --test tmux_mouse` — **10 passed, 0 failed** (all acceptance tests 1–10, both guards included).
+  - `cargo test -p tddy-agent-launch` — **all targets, 0 failed** (667+ tests; the updated exact-string and recording-stand-in tests included).
+  - bun `xtermTerminalOptions.test.ts` + `engineBoundary.test.ts` — **5 passed, 0 failed**.
+  - `cargo test -p tddy-session-lifecycle --lib` — **196 passed, 0 failed**.
+  - `cargo test -p tddy-session-lifecycle --test tmux_new_session_acceptance` — **5 passed, 0 failed** (the tmux-new tab path: creates with tddy's options, attaches to an existing one).
+  - `cargo test -p tddy-session-lifecycle --test claude_cli_tmux_session_acceptance` — **13 passed, 0 failed** (the agent-in-tmux path end to end).
+- Clippy `-D warnings`: `tddy-cli-sessions` ✅, `tddy-agent-launch` ✅. `tddy-session-lifecycle` **not run** — host disk fell to 3.2 GiB (under the orchestrator's 8 GiB pause line) after the two runs above; its dep chain also reaches `tddy-session-activity`, whose pre-existing unused `tddy_fs::Fs` import blocks `-D warnings` on master (not this node's). `cargo fmt` applied.
+
 ## TODO
 
 - [x] Record initial discovery (`2026-12-11-term-buffer-tmux-mouse-initial-discovery.md`)
@@ -214,7 +226,7 @@ _(populated during development)_
 - [x] Run acceptance tests (verify they fail)
 - [x] USER REVIEW — acceptance tests (6e approved by the orchestrator, operator AFK — for operator review)
 - [x] TDD Red — write failing unit/integration tests
-- [ ] TDD Green — implement with quality code
+- [x] TDD Green — implement with quality code
 - [ ] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete
 - [ ] Run the touched packages' tests (`./test -p tddy-cli-sessions`, `./test -p tddy-agent-launch`, the one Cypress spec) — verify 100% pass

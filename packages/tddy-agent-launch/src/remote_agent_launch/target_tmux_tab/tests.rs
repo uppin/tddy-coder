@@ -1,6 +1,7 @@
 //! Unit tests: the tmux of a target login (`#target-tmux` 2/2) — the listing asks the target's login
-//! shell for tmux, then for its sessions, and what each answer means; the tab command runs
-//! `new-session -A` in the worktree through the login shell.
+//! shell for tmux, then for its sessions, and what each answer means; the tab command makes its
+//! session with tddy's options when none lives, then attaches, in the worktree through the login
+//! shell.
 
 // Test-only: included via `mod` under `#[cfg(test)]`, so the filesystem-port guard reads
 // the whole file as test code and the real-disk fixtures below are the tests' fixtures, not
@@ -108,46 +109,48 @@ async fn a_target_whose_login_shell_finds_no_tmux_lists_tmux_not_on_target() {
 }
 
 #[test]
-fn a_tmux_tab_runs_new_session_attaching_or_making_it_in_the_worktree_through_the_login_shell() {
+fn a_tmux_tab_makes_its_session_with_tddys_options_only_when_none_lives_then_attaches() {
     // When
     let command = target_tmux_tab_command(Path::new(WORKTREE), "work", None);
 
-    // Then
+    // Then the session is made guarded by a has-session check and killed-placeholder order, and the
+    // tab attaches rather than create-or-attach
     assert_eq!(
         command,
-        r#"cd '/home/dev/repo/.worktrees/s1' && exec "${SHELL:-/bin/sh}" -lc 'exec tmux -T clipboard new-session -A -s '"'"'work'"'"''"#
+        r#"cd '/home/dev/repo/.worktrees/s1' && exec "${SHELL:-/bin/sh}" -lc 'tmux has-session -t '"'"'=work'"'"' 2>/dev/null || { tmux new-session -d -s '"'"'work'"'"' -n tddy-boot; tmux set-option -t '"'"'=work:'"'"' history-limit 10000; tmux set-option -t '"'"'=work:'"'"' mouse on; tmux new-window -t '"'"'=work:'"'"'; tmux kill-window -t '"'"'=work:tddy-boot'"'"'; }; exec tmux -T clipboard attach-session -t '"'"'=work'"'"''"#
     );
 }
 
 #[test]
-fn a_tmux_tab_running_a_command_passes_it_as_the_new_sessions_command() {
+fn a_tmux_tab_running_a_command_runs_it_in_its_new_sessions_window() {
     // When
     let command = target_tmux_tab_command(Path::new(WORKTREE), "tddy-s1-t1", Some("'claude'"));
 
     // Then
     assert_eq!(
         command,
-        r#"cd '/home/dev/repo/.worktrees/s1' && exec "${SHELL:-/bin/sh}" -lc 'exec tmux -T clipboard new-session -A -s '"'"'tddy-s1-t1'"'"' '"'"''"'"'"'"'"'"'"'"'claude'"'"'"'"'"'"'"'"''"'"''"#
+        r#"cd '/home/dev/repo/.worktrees/s1' && exec "${SHELL:-/bin/sh}" -lc 'tmux has-session -t '"'"'=tddy-s1-t1'"'"' 2>/dev/null || { tmux new-session -d -s '"'"'tddy-s1-t1'"'"' -n tddy-boot; tmux set-option -t '"'"'=tddy-s1-t1:'"'"' history-limit 10000; tmux set-option -t '"'"'=tddy-s1-t1:'"'"' mouse on; tmux new-window -t '"'"'=tddy-s1-t1:'"'"' '"'"'claude'"'"'; tmux kill-window -t '"'"'=tddy-s1-t1:tddy-boot'"'"'; }; exec tmux -T clipboard attach-session -t '"'"'=tddy-s1-t1'"'"''"#
     );
 }
 
 #[test]
-fn an_agent_tab_creates_or_attaches_with_clipboard_forwarding_enabled() {
+fn an_agent_tab_makes_its_session_with_tddys_options_or_attaches_with_forwarding_enabled() {
     // When
     let command = target_agent_tmux_tab_command(Path::new(WORKTREE), "tddy-s1-t1", "'claude'");
 
-    // Then it creates the session detached (a duplicate is fine — it attaches below), enables
-    // forwarding on it, and attaches as a clipboard client
+    // Then it makes the session with tddy's options when none lives (a living one is left as it is
+    // by the guard), enables forwarding on it either way, and attaches as a clipboard client
     assert_eq!(
         command,
-        r#"cd '/home/dev/repo/.worktrees/s1' && exec "${SHELL:-/bin/sh}" -lc 'tmux new-session -d -s '"'"'tddy-s1-t1'"'"' '"'"''"'"'"'"'"'"'"'"'claude'"'"'"'"'"'"'"'"''"'"' 2>/dev/null; tmux set-option -t '"'"'=tddy-s1-t1:'"'"' allow-passthrough on 2>/dev/null; if [ "$(tmux show-options -s set-clipboard 2>/dev/null)" = "set-clipboard external" ]; then tmux set-option -s set-clipboard on 2>/dev/null; fi; exec tmux -T clipboard attach-session -t '"'"'=tddy-s1-t1'"'"''"#
+        r#"cd '/home/dev/repo/.worktrees/s1' && exec "${SHELL:-/bin/sh}" -lc 'tmux has-session -t '"'"'=tddy-s1-t1'"'"' 2>/dev/null || { tmux new-session -d -s '"'"'tddy-s1-t1'"'"' -n tddy-boot; tmux set-option -t '"'"'=tddy-s1-t1:'"'"' history-limit 10000; tmux set-option -t '"'"'=tddy-s1-t1:'"'"' mouse on; tmux new-window -t '"'"'=tddy-s1-t1:'"'"' '"'"'claude'"'"'; tmux kill-window -t '"'"'=tddy-s1-t1:tddy-boot'"'"'; }; tmux set-option -t '"'"'=tddy-s1-t1:'"'"' allow-passthrough on 2>/dev/null; if [ "$(tmux show-options -s set-clipboard 2>/dev/null)" = "set-clipboard external" ]; then tmux set-option -s set-clipboard on 2>/dev/null; fi; exec tmux -T clipboard attach-session -t '"'"'=tddy-s1-t1'"'"''"#
     );
 }
 
 /// A stand-in `tmux` that records every call's arguments, then answers like a target's tmux:
-/// `new-session -d` fails with `FAKE_NEW_SESSION_STATUS` (a duplicate complains on stderr),
-/// `show-options` prints the `FAKE_SET_CLIPBOARD` value, `set-option` succeeds, and
-/// `attach-session` names its session instead of attaching, so the command under test ends.
+/// `has-session` says a session lives only when `FAKE_SESSION_LIVES` is 1 (otherwise it exits 1, the
+/// gone answer the creation guard skips on), `show-options` prints the `FAKE_SET_CLIPBOARD` value,
+/// `set-option` succeeds, and `attach-session` names its session instead of attaching, so the
+/// command under test ends.
 fn a_recording_tmux() -> (tempfile::TempDir, PathBuf) {
     use std::os::unix::fs::PermissionsExt as _;
     let dir = tempfile::tempdir().expect("a directory for the stand-in tmux");
@@ -161,7 +164,7 @@ while [ "${1#-}" != "$1" ]; do
   case "$1" in -T) shift 2;; *) shift;; esac
 done
 case "$1" in
-  new-session) [ "${FAKE_NEW_SESSION_STATUS:-0}" = 0 ] || echo "duplicate session" >&2; exit "${FAKE_NEW_SESSION_STATUS:-0}";;
+  has-session) [ "${FAKE_SESSION_LIVES:-0}" = 1 ];;
   show-options) echo "set-clipboard ${FAKE_SET_CLIPBOARD:-external}";;
   set-option) exit 0;;
   attach-session) echo "attached to $3";;
@@ -220,19 +223,27 @@ fn a_worktree() -> (tempfile::TempDir, PathBuf) {
 }
 
 #[test]
-fn an_agent_tab_command_enables_forwarding_then_attaches() {
-    // Given an agent tab's command on a target whose tmux holds the default clipboard
+fn an_agent_tab_command_makes_its_session_with_tddys_options_then_enables_forwarding_and_attaches()
+{
+    // Given an agent tab's command on a fresh target whose tmux holds the default clipboard
     let (_dir, worktree) = a_worktree();
     let command = target_agent_tmux_tab_command(&worktree, "tddy-s1-t1", "echo hi");
 
     // When the command runs there
     let (output, calls) = run_with_a_recording_tmux(&command, &[]);
 
-    // Then it created the session, enabled forwarding on it, and attached to it
+    // Then it made the session on the placeholder window, gave it the history limit and the mouse
+    // before the window running the agent, killed the placeholder, enabled forwarding on it, and
+    // attached to it
     assert_eq!(
         calls,
         vec![
-            "new-session -d -s tddy-s1-t1 echo hi",
+            "has-session -t =tddy-s1-t1",
+            "new-session -d -s tddy-s1-t1 -n tddy-boot",
+            "set-option -t =tddy-s1-t1: history-limit 10000",
+            "set-option -t =tddy-s1-t1: mouse on",
+            "new-window -t =tddy-s1-t1: echo hi",
+            "kill-window -t =tddy-s1-t1:tddy-boot",
             "set-option -t =tddy-s1-t1: allow-passthrough on",
             "show-options -s set-clipboard",
             "set-option -s set-clipboard on",
@@ -250,18 +261,24 @@ fn an_agent_tab_command_enables_forwarding_then_attaches() {
 
 #[test]
 fn an_agent_tab_command_leaves_an_explicitly_disabled_server_clipboard_off() {
-    // Given an agent tab's command on a target whose clipboard a user hardened off
+    // Given an agent tab's command on a fresh target whose clipboard a user hardened off
     let (_dir, worktree) = a_worktree();
     let command = target_agent_tmux_tab_command(&worktree, "tddy-s1-t1", "echo hi");
 
     // When the command runs there
     let (output, calls) = run_with_a_recording_tmux(&command, &[("FAKE_SET_CLIPBOARD", "off")]);
 
-    // Then it passes through on the window but sets nothing server-wide, and attaches
+    // Then it made the session with tddy's options, passed through on the window but set nothing
+    // server-wide, and attached
     assert_eq!(
         calls,
         vec![
-            "new-session -d -s tddy-s1-t1 echo hi",
+            "has-session -t =tddy-s1-t1",
+            "new-session -d -s tddy-s1-t1 -n tddy-boot",
+            "set-option -t =tddy-s1-t1: history-limit 10000",
+            "set-option -t =tddy-s1-t1: mouse on",
+            "new-window -t =tddy-s1-t1: echo hi",
+            "kill-window -t =tddy-s1-t1:tddy-boot",
             "set-option -t =tddy-s1-t1: allow-passthrough on",
             "show-options -s set-clipboard",
             "-T clipboard attach-session -t =tddy-s1-t1",
@@ -277,14 +294,14 @@ fn an_agent_tab_command_attaches_when_its_session_already_lives() {
     let command = target_agent_tmux_tab_command(&worktree, "tddy-s1-t1", "echo hi");
 
     // When the command runs there
-    let (output, calls) = run_with_a_recording_tmux(&command, &[("FAKE_NEW_SESSION_STATUS", "1")]);
+    let (output, calls) = run_with_a_recording_tmux(&command, &[("FAKE_SESSION_LIVES", "1")]);
 
-    // Then the duplicate-session complaint is silenced, forwarding is still enabled on the live
-    // session, and the client attaches
+    // Then the guard makes nothing, forwarding is still enabled on the live session, and the
+    // client attaches
     assert_eq!(
         calls,
         vec![
-            "new-session -d -s tddy-s1-t1 echo hi",
+            "has-session -t =tddy-s1-t1",
             "set-option -t =tddy-s1-t1: allow-passthrough on",
             "show-options -s set-clipboard",
             "set-option -s set-clipboard on",
