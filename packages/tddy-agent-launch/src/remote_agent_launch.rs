@@ -788,61 +788,6 @@ mod tests {
         (dir, worktree)
     }
 
-    /// What `command` printed when run as [`printed_by`] runs it, on a target whose `PATH` also
-    /// holds a stand-in `tmux`: it prints its arguments but the last on one line, then runs the
-    /// last — the session's command — with `sh -c`, as a new tmux session would.
-    fn printed_through_a_stand_in_tmux(command: &str) -> String {
-        use std::os::unix::fs::PermissionsExt as _;
-        let dir = tempfile::tempdir().expect("a directory for the stand-in tmux");
-        let tmux = dir.path().join("tmux");
-        std::fs::write(
-            &tmux,
-            "#!/bin/sh\nn=$#\ni=1\nline=\nfor a; do\n  if [ $i -lt $n ]; then line=\"$line${line:+ }$a\"; else last=$a; fi\n  i=$((i+1))\ndone\nprintf '%s\\n' \"$line\"\nexec /bin/sh -c \"$last\"\n",
-        )
-        .expect("the stand-in tmux is written");
-        std::fs::set_permissions(&tmux, std::fs::Permissions::from_mode(0o755))
-            .expect("the stand-in tmux is made executable");
-        let output = std::process::Command::new("/bin/sh")
-            .arg("-c")
-            .arg(command)
-            .env_clear()
-            .env("SHELL", a_login_shell())
-            .env("HOME", TARGET_HOME)
-            .env("PATH", format!("{}:{TARGET_PATH}", dir.path().display()))
-            .env("TMPDIR", TARGET_TMPDIR)
-            .output()
-            .expect("a shell runs on this host");
-        String::from_utf8_lossy(&output.stdout).into_owned()
-    }
-
-    #[test]
-    fn the_tmux_command_runs_the_agent_in_a_tmux_session_named_for_the_session_in_the_worktree() {
-        // Given an agent that prints its working directory and an argument
-        let (_dir, worktree) = a_worktree_named("s1");
-        let argv = strings(&["sh", "-c", "/bin/pwd -P; echo \"$0\"", "it's up"]);
-
-        // When the tmux command runs on the target
-        let printed = printed_through_a_stand_in_tmux(&remote_agent_tmux_command(
-            &worktree,
-            "s1",
-            &argv,
-            &[],
-        ));
-
-        // Then tmux was asked to attach to or create the session's tmux session, whose command ran
-        // the agent in the worktree with its argument intact — and no pid file was written
-        assert_eq!(
-            (printed, worktree.join(remote_agent_pid_file("s1")).exists()),
-            (
-                format!(
-                    "-T clipboard new-session -A -s tddy-s1\n{}\nit's up\n",
-                    worktree.display()
-                ),
-                false
-            )
-        );
-    }
-
     /// What `printf` prints for `SSH_AUTH_SOCK` inside an agent started by [`target_login_exec`],
     /// run by a real POSIX shell whose own environment carries `ssh_auth_sock` (or not).
     fn the_agents_ssh_auth_sock_given(ssh_auth_sock: Option<&str>) -> String {

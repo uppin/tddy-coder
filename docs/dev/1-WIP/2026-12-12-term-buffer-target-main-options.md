@@ -3,7 +3,7 @@
 **Date**: 2026-12-12
 **Status**: 🚧 In Progress
 **Type**: Feature
-**PR**: _opened in pass 2_ — `feature/term-buffer/target-main-options`
+**PR**: [#1222](https://github.com/uppin/tddy-coder/pull/1222) — `feature/term-buffer/target-main-options`
 **Complexity**: 2 — one package (tddy-agent-launch); one command builder rewritten on top of an existing, tested shell fragment; stand-in-shell unit tests only, no new seam
 
 ## Prerequisites
@@ -133,3 +133,7 @@ run on macOS):
 ## Progress
 
 - 2026-12-12: planned (pass 1). Branch cut on #1218 `f57cd5057`.
+- 2026-12-12: contract. **6e approved by the operator.** The two failing tests in
+  `target_tmux_tab/tests.rs` fail on the old `new-session -A` command. A scratch implementation
+  (fragment + attach) passed all 35 tests of the two modules and was reverted. The old stand-in
+  test and its helper were removed from `remote_agent_launch.rs`; the first new test covers it.
