@@ -43,6 +43,8 @@ import { useFeedStream, useSessionEnded } from "./session/useFeedStream";
 import { useHistoryDoubleBuffer } from "./session/useHistoryDoubleBuffer";
 import { useTestWindowHooks } from "./session/useLivePaneGates";
 import { useTerminalMirrors } from "./session/useTerminalMirrors";
+import { useLiveViewportFollow } from "./session/useLiveViewportFollow";
+import { JumpToLivePill } from "./session/JumpToLivePill";
 
 export { describeKey } from "./session/sessionDiagnostics";
 export type { TerminalSessionProps } from "./session/types";
@@ -57,6 +59,12 @@ export const HISTORY_FILTER = "grayscale(1) brightness(0.9)";
 
 /** Scrollback lines retained by the older-history page terminal (large enough to hold a full session). */
 const PAGE_SCROLLBACK = 50000;
+
+/**
+ * Normal-screen scrollback lines the live terminal keeps, so the wheel scrolls it natively. The
+ * alternate screen never adds to it. Older output stays one toggle away on the history page.
+ */
+export const LIVE_SCROLLBACK = 10_000;
 
 export function TerminalSession({
   feed,
@@ -102,6 +110,8 @@ export function TerminalSession({
   const outputBufferRef = useRef<Uint8Array[]>([]);
   const streamedTextRef = useRef("");
   const [streamedByteCount, setStreamedByteCount] = useState(0);
+  /** The live terminal is open and showing its buffer — the viewport-follow hook subscribes from then on. */
+  const [liveTerminalReady, setLiveTerminalReady] = useState(false);
 
   const isMobile = useIsMobile();
   const { isKeyboardOpen } = useVisualViewport();
@@ -123,6 +133,8 @@ export function TerminalSession({
     streamedTextRef,
     showBufferTextForTest,
   });
+
+  const { scrolledUp: liveScrolledUp, jumpToLive } = useLiveViewportFollow(termRef, liveTerminalReady);
 
   const {
     canScrollBack,
@@ -258,8 +270,10 @@ export function TerminalSession({
       sessionActive={!sessionEnded}
       debugLogging={debugLogging}
       preventFocusOnTap={keepsFocusOffTap}
+      scrollback={LIVE_SCROLLBACK}
       onReady={() => {
         termReadyRef.current = true;
+        setLiveTerminalReady(true);
         const buf = outputBufferRef.current;
         outputBufferRef.current = [];
         const term = termRef.current;
@@ -370,9 +384,10 @@ export function TerminalSession({
           </div>
         ) : (
           <>
-            {/* Live pane: scrollback 0 (always pinned to the live tip), always mounted, always
-                receives the stream. Foreground at the tip; stays mounted underneath while browsing
-                history. */}
+            {/* Live pane: bounded normal-screen scrollback (LIVE_SCROLLBACK), so the wheel scrolls
+                the live output natively while it keeps streaming in; the alternate screen never adds
+                to it. Always mounted, always receives the stream. Foreground at the tip; stays
+                mounted underneath while browsing history. */}
             <div
               ref={liveContainerRef}
               data-testid="terminal-live-pane"
@@ -419,6 +434,7 @@ export function TerminalSession({
               ) : (
                 terminal
               )}
+              <JumpToLivePill visible={liveScrolledUp} onJump={jumpToLive} />
               {mobileShortcuts && mobileShortcuts.length > 0 && (
                 <ShortcutDrawer shortcuts={mobileShortcuts} onSend={sendInput} />
               )}

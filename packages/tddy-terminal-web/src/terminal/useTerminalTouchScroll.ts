@@ -75,7 +75,7 @@ export function useTouchScrollRoutes({
   // `wheel` for xterm.js to pick up: dispatching an event and hoping it lands in the right
   // listener is plumbing no test can pin, and it silently reached nobody.
   // In a full-screen TUI the pane's own scrollback is the wrong target anyway — repaints fight
-  // it, and on the live pane of the history double buffer (`scrollback: 0`) there is none.
+  // it, and on the alternate screen xterm.js never adds to it.
   //
   // The route is sampled once, at `touchstart`, so one gesture is never split between routes.
   //

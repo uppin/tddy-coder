@@ -5,7 +5,9 @@
 
 Adopts the native ghostty desktop scrolling model in the web (live `scrollback > 0`, native
 `Scrollbar {total, offset, len}` on the page terminal, native scroll-to-bottom policy,
-mouse-tracking gating). Future enhancements beyond that changeset:
+mouse-tracking gating). The live terminal now carries that native scrollback — 10,000
+normal-screen lines (`LIVE_SCROLLBACK`, PR #1216), wheel-scrolled, with a jump-to-live pill —
+though the restore-position and PageList parts below stay open. Future enhancements beyond that changeset:
 
 - **Persisted scroll position across reconnects** — the live terminal lands at the live tip on
   reconnect and the page terminal fills from offset `0`; a future option can persist and restore

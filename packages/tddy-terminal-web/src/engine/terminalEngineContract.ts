@@ -135,6 +135,26 @@ export function describeTerminalEngine(name: string, makeEngine: TerminalEngineF
         });
       });
 
+      it("reads back only the buffer's tail when asked for a bounded read", () => {
+        // Given
+        opened().then((open) => {
+          // When
+          open.writeNumberedLines(30);
+
+          // Then — the last five rows, newest last; below the last written line the grid keeps
+          // the empty row the cursor rests on
+          eventually(open, (o) => {
+            expect(o.engine.readLastLines(5).map((line) => line.text)).to.deep.equal([
+              "line 26",
+              "line 27",
+              "line 28",
+              "line 29",
+              "",
+            ]);
+          });
+        });
+      });
+
       it("announces through onWriteParsed once a write's data is in the buffer", () => {
         // Given
         opened().then((open) => {

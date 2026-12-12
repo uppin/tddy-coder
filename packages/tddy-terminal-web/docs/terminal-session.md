@@ -167,9 +167,17 @@ normally reports it while the fill continues, so ending on it would truncate eve
 
 ## What the component still owns
 
-The feed decides what can be done; the component does it. It keeps the live terminal pinned at
-scrollback `0` — so native scrollback can never duplicate what the page terminal shows — and swaps
-the two panes on a scroll-up-at-top gesture or the explicit affordance. It buffers incoming bytes
+The feed decides what can be done; the component does it. The live terminal keeps
+`LIVE_SCROLLBACK` — 10,000 lines of normal-screen scrollback — so the wheel scrolls live output
+natively while it keeps streaming in; the alternate screen never adds to it, because xterm.js never
+pushes alternate-screen content into scrollback and the agent runs on the alternate screen. A
+viewport scrolled up into that scrollback stays put while output arrives; `useLiveViewportFollow`
+(`src/session/useLiveViewportFollow.ts`) reports it, re-reading the viewport position on every
+scroll and after every parsed write, and `JumpToLivePill` (`src/session/JumpToLivePill.tsx`) offers
+the "Jump to live ↓" way back to the bottom (`data-testid="jump-to-live"`) while it holds. Typing
+returns the viewport to the bottom through xterm's own scroll-on-keystroke. The page terminal keeps
+its 50,000-line scrollback for the forward-filled older history, and the panes swap on the explicit
+affordance. It buffers incoming bytes
 until the terminal is ready, which is the fix behind the 220-column reconnect garbling; and renders the status strip,
 zoom bounds, mobile keyboard, shortcut drawer, file drop and upload that both of its predecessors
 rendered identically.
@@ -217,6 +225,18 @@ session type besides `workspace`.
 In Cypress, `terminalSessionServiceBackend.ts` records `startedTerminalKinds` and lists each started
 terminal with its requested kind; `sessionTerminalTabsPage.ts` offers `newTabMenu()` and
 `newTabOption(kind)`. Feature doc: [Session terminal tabs](../../../docs/ft/web/session-terminal-tabs.md).
+
+## The live terminal simulator (`scripts/live-terminal-sim/`)
+
+`LiveTerminalSimulator` (`scripts/live-terminal-sim/liveTerminalSimulator.ts`, exported as
+`tddy-terminal-web/live-terminal-sim`) is a dev/test tool beside `scripts/wheel-tui/`: an in-memory
+`TerminalFeed` whose program advances one step per `tick()` — numbered normal-screen lines in
+`scroll` mode, an alternate-screen frame that repaints per tick and counts the SGR wheel reports it
+receives in `fullscreen` mode. `start(intervalMs)` / `stop()` drive it on a timer for Storybook
+stories; tests drive `tick()` themselves. Like the PTY bridge, it consumes the terminal's grid
+report before the program sees input. The scroll-mode and full-screen-mode stories
+(`components/Terminal Scroll Modes` in `tddy-storybook`) run on it, and the component and e2e specs
+mount it through `cypress/support/drivers/liveTerminalDriver.tsx`.
 
 ## Current limits
 

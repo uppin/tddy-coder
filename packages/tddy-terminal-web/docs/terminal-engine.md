@@ -34,8 +34,12 @@ element; the container belongs to the caller.
 ## Buffer text
 
 `readLines()` returns each line trimmed of trailing whitespace, with whether any cell is in inverse
-video. The handle's `getBufferText()` pads each line to `cols` UTF-16 units and joins them, so line
-boundaries keep their place in the mirror text (`terminal-buffer-text`). Every consumer matches
+video. `readLastLines(count)` returns only the buffer's newest `count` lines (fewer when the buffer
+holds less), so a caller that reads recent output pays a bounded cost no matter how long the
+scrollback has grown. The handle's `getBufferText(maxLines)` pads each line to `cols` UTF-16 units
+and joins them, so line
+boundaries keep their place in the mirror text (`terminal-buffer-text`); without `maxLines` it reads
+the whole buffer. Every consumer matches
 substrings or regexes within a line, or strips whitespace first; none reads per-line offsets. A line
 holding a wide character therefore carries one extra space of padding compared with a cell count;
 no consumer can observe it.
