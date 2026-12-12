@@ -89,7 +89,7 @@ Live `agy` probes established that `--add-dir` workspace paths are sorted alphab
 - [ ] **Implementation**: Hooks builder, slot adapter, camelCase parser, `--protocol antigravity` CLI, `HookReported` conversation tracking, `.tddy/agy/` exclude, `antigravity.yaml`
 - [ ] **Testing**: All unit, CLI integration, and lifecycle acceptance tests passing
 - [ ] **Integration**: Spec load, hook delivery, and resume flow verified end-to-end
-- [ ] **Technical Debt**: Close `complexity-slots-mod-render.md`
+- [x] **Technical Debt**: Close `complexity-slots-mod-render.md` (`render` 66 → 49 lines)
 - [ ] **Code Quality**: Scoped `clippy` and `cargo fmt` clean
 
 ## Technical Changes
@@ -119,7 +119,7 @@ Live `agy` probes established that `--add-dir` workspace paths are sorted alphab
 
 ## Implementation Milestones
 
-- [ ] Milestone 1: Restructure prerequisite — extract `render_mcp_slot` in `tddy-coding-agent-specs/src/slots/mod.rs`
+- [x] Milestone 1: Restructure prerequisite — extract `render_mcp_slot` in `tddy-coding-agent-specs/src/slots/mod.rs`
 - [ ] Milestone 2: `tddy-agent-backend::antigravity_hooks` & `AntigravityHooksJson` slot adapter
 - [ ] Milestone 3: CamelCase protojson parsing + `--protocol antigravity` stdout in `tddy-changeset`, `tddy-session-activity`, `tddy-tools`
 - [ ] Milestone 4: `ConversationSlot::HookReported`, `--conversation` resume, `.tddy/agy/` git-exclude, and `specs/antigravity.yaml`
@@ -157,6 +157,8 @@ Live `agy` probes established that `--add-dir` workspace paths are sorted alphab
 
 ## Validation Results
 
+- **Restructure Prerequisite (Milestone 1)**: Extracted `render_mcp_slot` in `packages/tddy-coding-agent-specs/src/slots/mod.rs` (`render`: 66 → 49 lines, under 60-line threshold). Closed `complexity-slots-mod-render.md`. `./test -p tddy-coding-agent-specs` passes all existing tests with only the two expected `antigravity-hooks-json` red tests (`slots::hooks::tests::antigravity_hooks_json_adapter_emits_overlay_file_and_add_dir_args` and `antigravity_hooks_slot_renders_overlay_hooks_json_and_add_dir_args`) failing for missing `file_load_args`. Clippy and `cargo fmt` clean.
+
 ## References
 
 - [PRD-2026-12-11-agy-orchestrator-hooks-and-activity.md](./PRD-2026-12-11-agy-orchestrator-hooks-and-activity.md)
@@ -167,7 +169,7 @@ Live `agy` probes established that `--add-dir` workspace paths are sorted alphab
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` for items this change touches (Step 2b)
 - [x] Create/update PRD documentation (`PRD-2026-12-11-agy-orchestrator-hooks-and-activity.md`)
 - [x] Create changeset (this document)
-- [ ] Restructure prerequisite: extract `render_mcp_slot` in `slots/mod.rs`
+- [x] Restructure prerequisite: extract `render_mcp_slot` in `slots/mod.rs`
 - [x] Create failing acceptance tests
 - [x] Run acceptance tests (verify they fail)
 - [x] USER REVIEW — acceptance tests
