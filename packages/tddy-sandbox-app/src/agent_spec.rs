@@ -304,6 +304,7 @@ pub fn agent_exec_plan_with(
             append_system_prompt_file: None,
             hooks: None,
             home: Some(jail.home.clone()),
+            session_id: None,
         },
     )
     .map_err(AgentChoiceError::Slot)?;

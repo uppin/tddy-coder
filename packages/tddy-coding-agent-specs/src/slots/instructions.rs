@@ -41,6 +41,22 @@ pub fn render_instruction_files_on(
     Ok(files)
 }
 
+/// Read an overlay system-prompt file through the filesystem port.
+pub fn read_overlay_prompt_file(path: &Path) -> Result<Vec<u8>, SlotError> {
+    read_overlay_prompt_file_on(&tddy_fs::DiskFs, path)
+}
+
+/// [`read_overlay_prompt_file`] through the filesystem port.
+pub fn read_overlay_prompt_file_on(
+    fs: &dyn tddy_fs::Fs,
+    path: &Path,
+) -> Result<Vec<u8>, SlotError> {
+    fs.read(path).map_err(|e| SlotError::Io {
+        path: path.to_path_buf(),
+        message: e.to_string(),
+    })
+}
+
 /// `body` led by `preamble`, or unchanged when it already is — the composition
 /// `tddy_sandbox::prepend_preamble` performs for the jailed launch.
 fn prepend_preamble(preamble: &str, body: &str) -> String {

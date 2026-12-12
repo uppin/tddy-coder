@@ -42,6 +42,15 @@ pub enum McpSlot {
     /// no flag (`#agent-tools 11/12`: every ACP agent). Rendered by
     /// [`crate::slots::acp::acp_mcp_servers`].
     AcpSession,
+    /// A file in `format` written inside an overlay directory (`dir_template` with `{session_id}`)
+    /// under `workdir` and loaded via `add_dir_flag <overlay_dir>` (`#agy-orchestrator`:
+    /// `<workdir>/.tddy/agy/<session_id>/.agents/mcp_config.json`).
+    OverlayDir {
+        dir_template: String,
+        mcp_relpath: PathBuf,
+        add_dir_flag: String,
+        format: McpFormat,
+    },
 }
 
 /// The shape of an MCP registration file.
@@ -53,6 +62,9 @@ pub enum McpFormat {
     /// Cursor's `.cursor/mcp.json`: the same `mcpServers` object, at the placed path
     /// (`#agent-tools 7/12`).
     CursorMcpJson,
+    /// Antigravity's `.agents/mcp_config.json`: includes `timeoutSeconds: -1` and
+    /// `background: "always"` on blocking wait tools.
+    AntigravityMcpJson,
 }
 
 /// A tool slot: the flag an agent takes it by, or the declaration that it has none.
@@ -108,6 +120,15 @@ pub struct FlagSlot {
     pub flag: String,
 }
 
+/// Overlay instructions file written inside `<workdir>/<dir_template>/<file_relpath>` and loaded via `add_dir_flag`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct OverlayInstructionsSlot {
+    pub dir_template: String,
+    pub file_relpath: PathBuf,
+    pub add_dir_flag: String,
+}
+
 /// Where an agent reads its instructions.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -123,6 +144,9 @@ pub struct InstructionsSlot {
     /// an agent without one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rules_file: Option<PathBuf>,
+    /// Per-session overlay file destination when `append_system_prompt` flag does not exist (`AGENTS.md`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub overlay_file: Option<OverlayInstructionsSlot>,
 }
 
 /// Which Rust hooks adapter writes the agent's lifecycle-hooks configuration. The hook protocol is

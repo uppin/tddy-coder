@@ -160,7 +160,14 @@ fn every_builtin_agent_declares_the_capabilities_its_old_gates_granted() {
     assert_eq!(
         declared,
         vec![
-            ("antigravity", capabilities(&[Capability::Hooks])),
+            (
+                "antigravity",
+                capabilities(&[
+                    Capability::Hooks,
+                    Capability::ManagedWorkflow,
+                    Capability::OperatorNotify,
+                ]),
+            ),
             (
                 "claude",
                 capabilities(&[

@@ -62,6 +62,7 @@ Web CreateSessionPane (claude-cli | cursor-cli)
         │  set_up_managed_workflow: WorkflowController + per-session toolcall listener
         │  launch claude with --append-system-prompt-file <orchestration prompt>
         │    OR cursor with .cursor/rules/tddy-managed-workflow.mdc (no --append-system-prompt-file)
+        │    OR antigravity with --add-dir .tddy/agy/<session_id> (`AGENTS.md` + `.agents/mcp_config.json`)
         │  TDDY_SOCKET=<listener> → the tddy-tools MCP server env and <worktree>/.tddy/session.json
         │    (never the agent process env)
         ▼
@@ -113,15 +114,19 @@ unstructured free-form session.
 12. Applies to **both** sandboxed and non-sandboxed **claude-cli** and **cursor-cli** sessions. The explicit
     `managed_codebase` + `recipe` request drives it; `TDDY_AGENT_DRIVEN` remains only for the
     `tddy-coder` path and is unaffected.
-12a. Any CLI agent whose spec declares the `managed_workflow` capability (`claude.yaml` and
-    `cursor.yaml` among the built-ins, or a dropped-in `<tddyhome>/tools/<id>.yaml`) runs a managed
-    session through the generic spec launch: the recipe's prompt goes through the spec's
-    `append_system_prompt` flag and the workflow is attached once the agent runs. The managed
-    `TDDY_*` pairs (`TDDY_SOCKET`, `TDDY_SESSION_DIR`, `TDDY_REPO_DIR`) are carried by the agent's
-    `tddy-tools --mcp` registration and the worktree's `.tddy/session.json` pointer, never the agent
-    process. A managed start of an agent without `managed_workflow` is rejected with
-    `INVALID_ARGUMENT`, naming the agent. A jailed managed start carries its workflow through
-    `managed_jail_env` (the Shell relay's session env) and writes no pointer.
+12a. Any CLI agent whose spec declares the `managed_workflow` capability (`claude.yaml`,
+    `cursor.yaml`, and `antigravity.yaml` among the built-ins, or a dropped-in
+    `<tddyhome>/tools/<id>.yaml`) runs a managed session through the generic spec launch: the
+    recipe's prompt goes through the spec's `append_system_prompt` flag or `instructions.overlay_file`
+    (`<workdir>/.tddy/agy/<session_id>/AGENTS.md`), and the workflow is attached once the agent runs.
+    The managed `TDDY_*` pairs (`TDDY_SOCKET`, `TDDY_SESSION_DIR`, `TDDY_REPO_DIR`) are carried by the
+    agent's `tddy-tools --mcp` registration (e.g. `McpSlot::File` or `McpSlot::OverlayDir`
+    `.agents/mcp_config.json` with `timeoutSeconds: -1` and `background: "always"` on
+    `WaitSessionWatchEvents`, `WaitProjectNotifications`, and `WaitForTask`) and the worktree's
+    `.tddy/session.json` pointer, never the agent process. A managed start of an agent without
+    `managed_workflow` is rejected with `INVALID_ARGUMENT`, naming the agent. A jailed managed start
+    carries its workflow through `managed_jail_env` (the Shell relay's session env) and writes no
+    pointer.
 
 ### Concurrency
 13. The transition handler is per-session (per-instance on `ToolcallRpcService`), so concurrent managed

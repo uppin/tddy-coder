@@ -167,6 +167,7 @@ pub fn split_claude_extra_args(
             append_system_prompt_file: None,
             hooks: None,
             home: None,
+            session_id: None,
         },
     )
     .map_err(|e| Status::internal(e.to_string()))?;

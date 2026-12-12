@@ -592,8 +592,9 @@ environment the `claude-cli` launch produces:
 - **Conversation.** `coding_agent.conversation: { kind: daemon_session_id }` binds the daemon's
   session id: `--session-id <id>` on a start, `--resume <id>` with the recorded model on a resume.
 - **Managed workflow.** `managed_workflow` admits a managed-codebase start; the recipe's prompt is
-  appended through `--append-system-prompt-file` and the workflow is attached once the agent runs. An
-  agent without it is refused `INVALID_ARGUMENT`, naming the agent and `managed_workflow`.
+  delivered through `--append-system-prompt-file` or `instructions.overlay_file` (`AGENTS.md` in a
+  per-session `--add-dir` overlay), and the workflow is attached once the agent runs. An agent
+  without it is refused `INVALID_ARGUMENT`, naming the agent and `managed_workflow`.
 - **Hooks and notify.** `hooks` writes the hooks adapter's settings file; `operator_notify` appends the
   notify guidance and puts `tddy-tools notify`'s session into the session pointer
   ([§ Notifying the operator](#notifying-the-operator)).

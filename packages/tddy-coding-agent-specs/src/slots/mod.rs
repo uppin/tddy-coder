@@ -65,6 +65,9 @@ pub struct SlotInputs<'a> {
     /// resolves to: the jail's persistent home, or the host's `$HOME` (`#agent-tools 7/12`). `None`
     /// refuses a placed path that names `{home}` ([`SlotError::UnboundHome`]).
     pub home: Option<PathBuf>,
+    /// Optional daemon session id for per-session overlay slots (`{session_id}` expansion) even when
+    /// `hooks` is `None`.
+    pub session_id: Option<String>,
 }
 
 /// What a launch adds: argv entries (spliced before the prompt) and files to write, each with its
@@ -110,6 +113,9 @@ pub enum SlotError {
     /// A placed registration path names `{home}` and the launch bound no home.
     #[error("{path} names {{home}} and the launch bound no home")]
     UnboundHome { path: String },
+    /// An overlay path names `{session_id}` and the launch bound no session id.
+    #[error("{path} names {{session_id}} and the launch bound no session id")]
+    UnboundSessionId { path: String },
 }
 
 /// Every slot of `spec` filled from `inputs`. `argv_extra` is ordered: the append-system-prompt
@@ -119,31 +125,7 @@ pub fn render(spec: &CodingAgentSpec, inputs: &SlotInputs<'_>) -> Result<Rendere
     let agent = &spec.agent;
     let mut rendered = RenderedSlots::default();
 
-    if let (Some(slot), Some(file)) = (
-        &agent.instructions.append_system_prompt,
-        &inputs.append_system_prompt_file,
-    ) {
-        rendered.argv_extra.push(slot.flag.clone());
-        rendered
-            .argv_extra
-            .push(file.to_string_lossy().into_owned());
-    }
-    if let Some(preamble) = &inputs.preamble {
-        rendered
-            .files
-            .extend(instructions::render_instruction_files(
-                &agent.instructions,
-                &inputs.workdir,
-                preamble,
-            )?);
-        if let Some(rules_file) = &agent.instructions.rules_file {
-            rendered.files.push(cursor::render_rules_file(
-                &inputs.workdir,
-                rules_file,
-                preamble,
-            ));
-        }
-    }
+    render_instructions_slot(agent, inputs, &mut rendered)?;
 
     let prompt_tool: Vec<String> = inputs.permission_prompt_tool.iter().cloned().collect();
     for (slot_name, slot, values) in [
@@ -165,6 +147,84 @@ pub fn render(spec: &CodingAgentSpec, inputs: &SlotInputs<'_>) -> Result<Rendere
     Ok(rendered)
 }
 
+fn effective_session_id<'a>(inputs: &'a SlotInputs<'a>) -> Option<&'a str> {
+    inputs
+        .session_id
+        .as_deref()
+        .or_else(|| inputs.hooks.as_ref().map(|params| params.session_id))
+}
+
+pub(crate) fn expand_overlay_dir_template(
+    dir_template: &str,
+    session_id: Option<&str>,
+) -> Result<String, SlotError> {
+    if !dir_template.contains("{session_id}") {
+        return Ok(dir_template.to_string());
+    }
+    let sid = session_id
+        .filter(|id| !id.trim().is_empty())
+        .ok_or_else(|| SlotError::UnboundSessionId {
+            path: dir_template.to_string(),
+        })?;
+    Ok(dir_template.replace("{session_id}", sid))
+}
+
+/// Push `[flag, value]` unless that exact adjacent pair is already present in `argv_extra`.
+fn push_flag_pair_dedup(argv_extra: &mut Vec<String>, flag: &str, value: &str) {
+    let already_present = argv_extra
+        .windows(2)
+        .any(|pair| pair[0] == flag && pair[1] == value);
+    if !already_present {
+        argv_extra.push(flag.to_string());
+        argv_extra.push(value.to_string());
+    }
+}
+
+fn render_instructions_slot(
+    agent: &crate::CodingAgentSection,
+    inputs: &SlotInputs<'_>,
+    rendered: &mut RenderedSlots,
+) -> Result<(), SlotError> {
+    if let Some(file) = &inputs.append_system_prompt_file {
+        if let Some(slot) = &agent.instructions.append_system_prompt {
+            rendered.argv_extra.push(slot.flag.clone());
+            rendered
+                .argv_extra
+                .push(file.to_string_lossy().into_owned());
+        } else if let Some(overlay) = &agent.instructions.overlay_file {
+            let bytes = instructions::read_overlay_prompt_file(file)?;
+            let expanded =
+                expand_overlay_dir_template(&overlay.dir_template, effective_session_id(inputs))?;
+            let overlay_dir = inputs.workdir.join(expanded);
+            push_flag_pair_dedup(
+                &mut rendered.argv_extra,
+                &overlay.add_dir_flag,
+                &overlay_dir.to_string_lossy(),
+            );
+            rendered
+                .files
+                .push((overlay_dir.join(&overlay.file_relpath), bytes));
+        }
+    }
+    if let Some(preamble) = &inputs.preamble {
+        rendered
+            .files
+            .extend(instructions::render_instruction_files(
+                &agent.instructions,
+                &inputs.workdir,
+                preamble,
+            )?);
+        if let Some(rules_file) = &agent.instructions.rules_file {
+            rendered.files.push(cursor::render_rules_file(
+                &inputs.workdir,
+                rules_file,
+                preamble,
+            ));
+        }
+    }
+    Ok(())
+}
+
 /// The `hooks` slot: what the named adapter renders for `params` — a file to write, or argv
 /// entries to splice into the launch.
 fn render_hooks_slot(
@@ -176,7 +236,12 @@ fn render_hooks_slot(
     let adapter = hooks::adapter(adapter_name)?;
     match adapter.try_render(workdir, params)? {
         hooks::RenderedHooks::File(path, bytes) => {
-            rendered.argv_extra.extend(adapter.file_load_args(&path));
+            let load_args = adapter.file_load_args(&path);
+            if load_args.len() == 2 {
+                push_flag_pair_dedup(&mut rendered.argv_extra, &load_args[0], &load_args[1]);
+            } else {
+                rendered.argv_extra.extend(load_args);
+            }
             rendered.files.push((path, bytes));
         }
         hooks::RenderedHooks::Argv(argv) => rendered.argv_extra.extend(argv),
@@ -197,8 +262,29 @@ fn render_mcp_slot(
             slot: "mcp".to_string(),
         });
     }
+    let resolved_slot;
+    let mcp_slot = match &spec.agent.mcp {
+        McpSlot::OverlayDir {
+            dir_template,
+            mcp_relpath,
+            add_dir_flag,
+            format,
+        } => {
+            resolved_slot = McpSlot::OverlayDir {
+                dir_template: expand_overlay_dir_template(
+                    dir_template,
+                    effective_session_id(inputs),
+                )?,
+                mcp_relpath: mcp_relpath.clone(),
+                add_dir_flag: add_dir_flag.clone(),
+                format: *format,
+            };
+            &resolved_slot
+        }
+        other => other,
+    };
     let (file, argv) = mcp::render_mcp(
-        &spec.agent.mcp,
+        mcp_slot,
         server,
         &inputs.scratch_dir,
         &inputs.workdir,
@@ -208,7 +294,11 @@ fn render_mcp_slot(
         rendered.written.push(file.0.clone());
         rendered.files.push(file);
     }
-    rendered.argv_extra.extend(argv);
+    if matches!(mcp_slot, McpSlot::OverlayDir { .. }) && argv.len() == 2 {
+        push_flag_pair_dedup(&mut rendered.argv_extra, &argv[0], &argv[1]);
+    } else {
+        rendered.argv_extra.extend(argv);
+    }
     Ok(())
 }
 
@@ -288,6 +378,7 @@ mod tests {
                     files: vec![PathBuf::from("CLAUDE.md"), PathBuf::from("AGENTS.md")],
                     append_system_prompt: Some(flag("--append-system-prompt-file")),
                     rules_file: None,
+                    overlay_file: None,
                 },
                 hooks: HooksSlot {
                     adapter: "claude-settings-local".to_string(),
@@ -335,6 +426,7 @@ mod tests {
             append_system_prompt_file: None,
             hooks: None,
             home: None,
+            session_id: None,
         }
     }
 
@@ -703,5 +795,66 @@ mod tests {
 
         // Then
         assert_eq!(refused, Err(SlotError::HooksUnsupported));
+    }
+
+    #[test]
+    fn overlay_instructions_writes_agents_md_and_deduplicates_add_dir() {
+        // Given
+        let dir = tempfile::tempdir().unwrap();
+        let workdir = dir.path().join("worktree");
+        let prompt_path = dir.path().join("role-prompt.md");
+        std::fs::write(&prompt_path, "Follow managed workflow.\n").unwrap();
+        let spec = crate::embedded_spec("antigravity").expect("antigravity is built in");
+        let inputs = SlotInputs {
+            append_system_prompt_file: Some(prompt_path),
+            session_id: Some("sess-u1".to_string()),
+            ..no_inputs(&workdir, dir.path())
+        };
+
+        // When
+        let rendered = render(&spec, &inputs).expect("antigravity overlay renders");
+
+        // Then
+        let overlay_dir = workdir.join(".tddy/agy/sess-u1");
+        assert_eq!(
+            rendered.argv_extra,
+            vec![
+                "--add-dir".to_string(),
+                overlay_dir.to_string_lossy().into_owned(),
+            ]
+        );
+        assert_eq!(
+            rendered.files,
+            vec![(
+                overlay_dir.join("AGENTS.md"),
+                b"Follow managed workflow.\n".to_vec(),
+            )]
+        );
+    }
+
+    #[test]
+    fn overlay_slot_naming_session_id_is_refused_when_unbound() {
+        // Given
+        let dir = tempfile::tempdir().unwrap();
+        let workdir = dir.path().join("worktree");
+        let prompt_path = dir.path().join("role-prompt.md");
+        std::fs::write(&prompt_path, "Follow managed workflow.\n").unwrap();
+        let spec = crate::embedded_spec("antigravity").expect("antigravity is built in");
+        let inputs = SlotInputs {
+            append_system_prompt_file: Some(prompt_path),
+            session_id: None,
+            ..no_inputs(&workdir, dir.path())
+        };
+
+        // When
+        let refused = render(&spec, &inputs);
+
+        // Then
+        assert_eq!(
+            refused,
+            Err(SlotError::UnboundSessionId {
+                path: ".tddy/agy/{session_id}".to_string(),
+            })
+        );
     }
 }

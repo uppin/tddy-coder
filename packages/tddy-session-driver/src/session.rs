@@ -171,6 +171,7 @@ impl DriverSession {
                 append_system_prompt_file: None,
                 hooks: Some(hooks.params(&spec.agent.spec, &spec.session_id)),
                 home: None,
+                session_id: Some(spec.session_id.clone()),
             },
         )
         .map_err(|error| format!("the agent's hooks could not be rendered: {error}"))

@@ -636,3 +636,57 @@ fn a_first_prompt_is_the_guidance_ahead_of_the_task_or_either_alone() {
         "Report back.\n\n## Your task\n\nFix it"
     );
 }
+
+#[test]
+fn antigravity_carry_on_the_tool_server_registers_mcp_for_overlay_dir() {
+    // Given an Antigravity spec declaring `mcp: { kind: overlay-dir }`, an empty toolset, and TDDY_* env
+    let spec = the_builtin("antigravity");
+    let mut toolset = crate::spec_launch::AgentToolset::default();
+    let session_dir = tempfile::tempdir().expect("tempdir");
+    let tool_server_env = vec![
+        (
+            "TDDY_SOCKET".to_string(),
+            "/tmp/tddy-overlay.sock".to_string(),
+        ),
+        (
+            "TDDY_SESSION_ID".to_string(),
+            "sess-agy-overlay".to_string(),
+        ),
+    ];
+
+    // When `carry_on_the_tool_server` wires the managed MCP server
+    super::carry_on_the_tool_server(
+        &spec,
+        &mut toolset,
+        tool_server_env,
+        "/opt/tddy/tddy-tools",
+        session_dir.path(),
+    );
+
+    // Then `toolset.mcp` carries `tddy-tools --mcp` with the TDDY_* environment variables
+    let registration = toolset
+        .mcp
+        .expect("OverlayDir spec must register tddy-tools MCP server");
+    assert_eq!(registration.server.name, "tddy-tools");
+    assert_eq!(
+        registration.server.command,
+        PathBuf::from("/opt/tddy/tddy-tools")
+    );
+    assert_eq!(registration.server.args, vec!["--mcp".to_string()]);
+    assert_eq!(
+        registration
+            .server
+            .env
+            .get("TDDY_SOCKET")
+            .map(String::as_str),
+        Some("/tmp/tddy-overlay.sock")
+    );
+    assert_eq!(
+        registration
+            .server
+            .env
+            .get("TDDY_SESSION_ID")
+            .map(String::as_str),
+        Some("sess-agy-overlay")
+    );
+}
