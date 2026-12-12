@@ -69,19 +69,16 @@ class XtermEngine implements TerminalEngine {
   private fitAddon: FitAddon | null = null;
   private webgl: WebglRendererAddon | null = null;
   private disposed = false;
+  /** The terminal has been opened into a container at least once (its element exists). */
+  private opened = false;
+  private onPage = false;
   private readonly subscriptions: EngineDisposable[] = [];
-
-  /** Listeners registered before `open` are attached to the terminal as soon as it exists. */
-  private readonly registrations: Array<(term: Terminal) => EngineDisposable> = [];
 
   constructor(
     private readonly options: TerminalEngineOptions,
     private readonly createWebgl: WebglRendererFactory,
-  ) {}
-
-  async open(container: HTMLElement): Promise<void> {
-    if (this.disposed) return;
-    const { cols, rows, fontSize, fontFamily, theme, scrollback } = this.options;
+  ) {
+    const { cols, rows, fontSize, fontFamily, theme, scrollback } = options;
     const term = new Terminal({
       cols,
       rows,
@@ -95,7 +92,6 @@ class XtermEngine implements TerminalEngine {
       allowProposedApi: true,
     });
     this.term = term;
-    for (const register of this.registrations) this.subscriptions.push(register(term));
 
     const fitAddon = new FitAddon();
     term.loadAddon(fitAddon);
@@ -104,33 +100,50 @@ class XtermEngine implements TerminalEngine {
     // Wide characters (emoji, CJK) take two cells, as the TUI that drew them laid them out.
     term.loadAddon(new Unicode11Addon());
     term.unicode.activeVersion = "11";
+  }
 
-    term.open(container);
-
-    this.webgl = tryLoadWebgl(term, this.createWebgl, () => this.fallBackToDom());
-    this.nameRenderer(this.webgl ? "webgl" : "dom");
+  async open(container: HTMLElement): Promise<void> {
+    this.attach(container);
   }
 
   detach(): void {
-    // TODO(view-cap): implement — keep the Terminal, dispose the WebGL addon, remove its element
-    throw new Error("TODO(view-cap): XtermEngine.detach is not implemented");
+    if (!this.onPage) return;
+    const term = this.term;
+    this.onPage = false;
+    // The renderer first: its disposal hands the cells back to xterm's DOM renderer, which keeps
+    // painting into the element on later writes while the element is off the page.
+    this.webgl?.dispose();
+    this.webgl = null;
+    term?.element?.remove();
   }
 
   attach(container: HTMLElement): void {
-    void container;
-    // TODO(view-cap): implement — re-parent the Terminal's element into `container`, reload WebGL
-    throw new Error("TODO(view-cap): XtermEngine.attach is not implemented");
+    if (this.disposed) return;
+    const term = this.term;
+    if (!term) return;
+    if (!this.opened) {
+      term.open(container);
+      this.opened = true;
+    } else if (term.element && term.element.parentElement !== container) {
+      container.appendChild(term.element);
+    }
+    // A renderer left over from a container this element just left is disposed first: the WebGL
+    // context is bound to nothing the move preserves, and a fresh one is loaded against the new
+    // position. Headless browsers give no context and the DOM renderer takes over, as ever.
+    this.webgl?.dispose();
+    this.webgl = tryLoadWebgl(term, this.createWebgl, () => this.fallBackToDom());
+    this.nameRenderer(this.webgl ? "webgl" : "dom");
+    this.onPage = true;
   }
 
   get attached(): boolean {
-    // TODO(view-cap): implement
-    return this.term !== null;
+    return this.onPage;
   }
 
   dispose(): void {
     this.disposed = true;
+    this.onPage = false;
     for (const subscription of this.subscriptions.splice(0)) subscription.dispose();
-    this.registrations.length = 0;
     const term = this.term;
     const root = term?.element;
     this.term = null;
@@ -304,26 +317,11 @@ class XtermEngine implements TerminalEngine {
     return this.listen((term) => term.onWriteParsed(listener));
   }
 
-  /** Registers on the terminal now when it exists, otherwise as soon as `open` creates it. */
+  /** Registers on the terminal; the terminal exists from the moment the engine is created. */
   private listen(register: (term: Terminal) => EngineDisposable): EngineDisposable {
-    if (this.term) {
-      const subscription = register(this.term);
-      this.subscriptions.push(subscription);
-      return subscription;
-    }
-    let subscription: EngineDisposable | null = null;
-    const registration = (term: Terminal): EngineDisposable => {
-      subscription = register(term);
-      return subscription;
-    };
-    this.registrations.push(registration);
-    return {
-      dispose: () => {
-        const index = this.registrations.indexOf(registration);
-        if (index >= 0) this.registrations.splice(index, 1);
-        subscription?.dispose();
-      },
-    };
+    const subscription = register(this.term!);
+    this.subscriptions.push(subscription);
+    return subscription;
   }
 }
 

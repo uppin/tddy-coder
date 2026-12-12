@@ -1,5 +1,7 @@
 /** Public prop and handle types of `TerminalView` (re-exported from it). */
 
+import type { TerminalEngine } from "../engine/TerminalEngine";
+
 export interface TerminalViewTheme {
   background?: string;
   foreground?: string;
@@ -50,6 +52,12 @@ export interface TerminalViewProps {
    * (post-connect history) and the older-history page terminal (forward-filled pre-connect history).
    */
   scrollback?: number;
+  /**
+   * An engine this view shows instead of creating one — the terminal model store owns it, so it
+   * may already hold output and must outlive the view. When set, `cols`/`rows`/`theme`/
+   * `scrollback` are the engine's, already decided at its creation.
+   */
+  engine?: TerminalEngine;
   /** `data-testid` for the terminal container. Defaults to `terminal`; the older-history
    *  terminal passes `terminal-older` so tests can target each instance separately. */
   testId?: string;

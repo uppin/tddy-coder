@@ -6,13 +6,17 @@
  * PRD: docs/ft/web/1-WIP/PRD-2026-12-11-terminal-view-cap.md
  */
 
-import { createContext, useContext } from "react";
+import { createContext, useContext, useEffect, useCallback, useSyncExternalStore } from "react";
 import type { TerminalModelKey } from "./terminalModelStore";
 
 /** How many terminals may have a rendered view at once. */
 export const TERMINAL_VIEW_CAP = 4;
 
 export class TerminalViewSlots {
+  /** The keys holding a slot, least recently shown first. */
+  private held: TerminalModelKey[] = [];
+  private readonly listeners = new Set<() => void>();
+
   constructor(readonly capacity: number = TERMINAL_VIEW_CAP) {}
 
   /**
@@ -20,36 +24,47 @@ export class TerminalViewSlots {
    * lost its slot to make room, or `null` when none had to.
    */
   show(key: TerminalModelKey): TerminalModelKey | null {
-    void key;
-    // TODO(view-cap): implement
-    throw new Error("TODO(view-cap): TerminalViewSlots.show is not implemented");
+    this.held = this.held.filter((held) => held !== key);
+    if (this.held.length < this.capacity) {
+      this.held.push(key);
+      this.notify();
+      return null;
+    }
+    // The shown terminal never gives way: it takes the newest slot, and the least recently shown
+    // one loses its own.
+    const evicted = this.held.shift() ?? null;
+    this.held.push(key);
+    this.notify();
+    return evicted;
   }
 
   /** Whether `key` holds a slot. */
   holds(key: TerminalModelKey): boolean {
-    void key;
-    // TODO(view-cap): implement
-    throw new Error("TODO(view-cap): TerminalViewSlots.holds is not implemented");
+    return this.held.includes(key);
   }
 
   /** The keys holding a slot, least recently shown first. */
   get granted(): readonly TerminalModelKey[] {
-    // TODO(view-cap): implement
-    throw new Error("TODO(view-cap): TerminalViewSlots.granted is not implemented");
+    return this.held;
   }
 
   /** `key` is gone (its owner released it): drop its slot without granting one to anybody. */
   forget(key: TerminalModelKey): void {
-    void key;
-    // TODO(view-cap): implement
-    throw new Error("TODO(view-cap): TerminalViewSlots.forget is not implemented");
+    const before = this.held.length;
+    this.held = this.held.filter((held) => held !== key);
+    if (this.held.length !== before) this.notify();
   }
 
   /** Called after every change of who holds a slot; returns the unsubscribe. */
   subscribe(listener: () => void): () => void {
-    void listener;
-    // TODO(view-cap): implement
-    throw new Error("TODO(view-cap): TerminalViewSlots.subscribe is not implemented");
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  }
+
+  private notify(): void {
+    for (const listener of [...this.listeners]) listener();
   }
 }
 
@@ -59,11 +74,18 @@ export const TerminalViewSlotsContext = createContext<TerminalViewSlots>(new Ter
 /**
  * Whether the terminal `key` may render its view. While `shown`, it takes a slot (becoming the most
  * recently shown); it keeps a slot it holds until another terminal takes it.
+ *
+ * The slot is taken in an effect, so the first render after `shown` turns true reports the slot the
+ * terminal already had and the grant lands on the re-render the `show` notifies. When the component
+ * using this hook unmounts, a slot it still holds is freed for nobody in particular — its owner is
+ * going away, and a slot held by nothing must not throttle the terminals that remain.
  */
 export function useTerminalViewSlot(key: TerminalModelKey, shown: boolean): boolean {
-  void useContext(TerminalViewSlotsContext);
-  void key;
-  void shown;
-  // TODO(view-cap): implement
-  return true;
+  const slots = useContext(TerminalViewSlotsContext);
+  useEffect(() => {
+    if (shown) slots.show(key);
+  }, [slots, key, shown]);
+  useEffect(() => () => slots.forget(key), [slots, key]);
+  const subscribe = useCallback((listener: () => void) => slots.subscribe(listener), [slots]);
+  return useSyncExternalStore(subscribe, () => slots.holds(key));
 }
