@@ -215,8 +215,7 @@ pub fn current_conversation_id<'a>(
         ConversationSlot::Minted { .. } => meta.cursor_chat_id.as_deref(),
         ConversationSlot::ResumeToken => meta.harness_resume_token.as_deref(),
         ConversationSlot::HookReported { .. } => {
-            // TODO(n1): implement
-            None
+            meta.agent_conversations.last().map(|c| c.id.as_str())
         }
         ConversationSlot::Worktree => None,
     }
@@ -248,10 +247,9 @@ pub(crate) fn resumed_conversation(
         ConversationSlot::ResumeToken => {
             LaunchConversation::ResumeToken(meta.harness_resume_token.clone())
         }
-        ConversationSlot::HookReported { .. } => {
-            // TODO(n1): implement
-            LaunchConversation::HookReported(None)
-        }
+        ConversationSlot::HookReported { .. } => LaunchConversation::HookReported(
+            current_conversation_id(meta, spec).map(str::to_string),
+        ),
     })
 }
 
