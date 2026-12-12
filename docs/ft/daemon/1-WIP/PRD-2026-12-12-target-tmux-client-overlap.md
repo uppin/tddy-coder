@@ -44,8 +44,8 @@ all green. The product paths have no such wait. The operator chose **continue** 
   (start, Resume), the re-attach (dropped connection, daemon start, first stream), and an agent tab's
   (start, Resume).
 - When a client is still listed at the bound, the command writes `tddy: a client is still attached
-  to tmux session <name> after 10s; attaching anyway` to its stderr, which the terminal shows. It
-  then attaches.
+  to tmux session <name>; attaching anyway` to its stderr, which the terminal shows. It then
+  attaches.
 - A session that does not exist, or a target with no tmux server, ends the wait at once.
 
 ### What's Staying the Same

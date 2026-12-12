@@ -143,6 +143,35 @@ pub(crate) fn target_tddy_tmux_session_fragment(name: &str, inner: Option<&str>)
     )
 }
 
+/// How many times the attach commands' [`wait_for_dropped_clients_fragment`] asks the target's tmux
+/// for the session's clients before it attaches anyway (`#term-buffer` 5/5): 100 polls of
+/// [`DROPPED_CLIENT_POLL_SECONDS`], 10 s.
+#[allow(dead_code)] // TODO(target-client-overlap): wired into the attach commands by `/green`.
+pub(crate) const DROPPED_CLIENT_WAIT_POLLS: u32 = 100;
+
+/// The pause between two polls of [`wait_for_dropped_clients_fragment`], as the target's `sleep`
+/// takes it.
+#[allow(dead_code)] // TODO(target-client-overlap): wired into the attach commands by `/green`.
+pub(crate) const DROPPED_CLIENT_POLL_SECONDS: &str = "0.1";
+
+/// The shell fragment that waits, on the target, until tddy's tmux session `name` has no client
+/// attached (`#term-buffer` 5/5): `tmux list-clients -t =<name>` every
+/// [`DROPPED_CLIENT_POLL_SECONDS`] while it lists one, for at most `polls` pauses — the attach
+/// commands pass [`DROPPED_CLIENT_WAIT_POLLS`]. On tmux 3.6a a client killed while another connects can end the tmux server and every
+/// agent in it, so a new client never attaches while a dropped one is still being torn down. A
+/// session that does not live, or a target with no tmux server, lists nothing and ends the wait at
+/// once. A client still listed at the bound is attached to anyway (operator, 2026-12-12): the
+/// fragment says so on stderr (`tddy: a client is still attached to tmux session <name>;
+/// attaching anyway`), and the command goes on.
+///
+/// TODO(target-client-overlap): implement, and run it first in [`target_tmux_attach_command`],
+/// [`target_agent_tmux_tab_command`] and `remote_agent_tmux_command` — `/green` of n5.
+#[allow(dead_code)] // TODO(target-client-overlap): wired into the attach commands by `/green`.
+pub(crate) fn wait_for_dropped_clients_fragment(name: &str, polls: u32) -> String {
+    let _ = (name, polls);
+    todo!("TODO(target-client-overlap): the bounded list-clients wait before an attach")
+}
+
 /// Where a tmux session `tmux_session` on a target finds the operator's **forwarded** ssh agent,
 /// as a word for the target's shell to expand: `"$HOME/.ssh/tddy-agent-<tmux session>.sock"`
 /// (`#target-key` 1/3).
