@@ -28,7 +28,7 @@ production lines.
 | `backend` | `CodingBackend`, `SpecBackend`, `SharedBackend`, every backend, `InvokeRequest`/`InvokeResponse`, `model_catalog`, `ToolExecutor` |
 | `stream` | the Claude, Cursor and Codex stream parsers, `ProgressEvent` |
 | `token_accounting` | `TokenUsage`, `ConversationRecord` |
-| `claude_argv`, `claude_hooks`, `cursor_hooks` | launch argv and hook config |
+| `claude_argv`, `claude_hooks`, `cursor_hooks`, `antigravity_hooks` | launch argv and hook config (`antigravity_hooks` builds `.tddy/agy/<session_id>/.agents/hooks.json` for `--protocol antigravity`) |
 | `spawn_env` | `env_non_empty` |
 
 ## Relationship to `tddy-core`

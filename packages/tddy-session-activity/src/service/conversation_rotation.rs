@@ -12,7 +12,7 @@
 
 use std::path::Path;
 
-use tddy_coding_agent_specs::slots::conversation::{RotationState, RotationStep};
+use tddy_coding_agent_specs::slots::conversation::{ConversationSlot, RotationState, RotationStep};
 use tddy_core::agent_conversation::{
     record_agent_conversation, AgentConversation, AgentConversationReason,
 };
@@ -50,7 +50,9 @@ fn set_rotation_state(
 }
 
 impl ActivityServiceImpl {
-    /// Run `req` through the session's rotation slot and record a rotation it completes.
+    /// Run `req` through the session's conversation slot: record a `HookReported` initial/new
+    /// conversation id on the matching hook, or step `conversation.rotation` and append a
+    /// completed rotation to `.session.yaml` `agent_conversations`.
     pub(super) fn follow_conversation_rotation(
         &self,
         session_dir: &Path,
@@ -60,11 +62,14 @@ impl ActivityServiceImpl {
         let meta = tddy_core::read_session_metadata(session_dir)
             .map_err(|e| Status::internal(format!("failed to read the session record: {e}")))?;
         let session_type = meta.session_type.as_deref().unwrap_or("");
-        let Some(rotation) = self
-            .agents
-            .for_session_type(session_type)
-            .and_then(|spec| spec.conversation().rotation().cloned())
-        else {
+        let Some(spec) = self.agents.for_session_type(session_type) else {
+            return Ok(());
+        };
+        let conversation = spec.conversation();
+        if let ConversationSlot::HookReported { hook, id_field } = conversation {
+            return follow_hook_reported_conversation(session_dir, &meta, req, &hook, &id_field);
+        }
+        let Some(rotation) = conversation.rotation() else {
             return Ok(());
         };
         let current = meta
@@ -91,6 +96,56 @@ impl ActivityServiceImpl {
             }
         }
     }
+}
+
+/// Record a hook-reported conversation id when `req` matches `hook` and carries a non-empty `id_field`.
+fn follow_hook_reported_conversation(
+    session_dir: &Path,
+    meta: &SessionMetadata,
+    req: &ReportSessionStatusRequest,
+    hook: &str,
+    id_field: &str,
+) -> Result<(), Status> {
+    if req.hook_event_name != hook {
+        return Ok(());
+    }
+    let Some(reported_id) = req
+        .hook_fields
+        .get(id_field)
+        .map(|id| id.trim())
+        .filter(|id| !id.is_empty())
+        .map(str::to_string)
+    else {
+        return Ok(());
+    };
+    record_hook_reported_conversation(session_dir, meta, reported_id)
+}
+
+/// Record a hook-reported conversation id (`HookReported`) into `.session.yaml` `agent_conversations`.
+fn record_hook_reported_conversation(
+    session_dir: &Path,
+    meta: &SessionMetadata,
+    reported_id: String,
+) -> Result<(), Status> {
+    let now = tddy_daemon_kernel::now_unix_ms();
+    let mut updated = meta.clone();
+    let reason = if updated.agent_conversations.is_empty() {
+        AgentConversationReason::Start
+    } else {
+        AgentConversationReason::Rotate
+    };
+    if !record_agent_conversation(
+        &mut updated.agent_conversations,
+        AgentConversation {
+            id: reported_id,
+            started_at_unix_ms: now,
+            reason,
+        },
+    ) {
+        return Ok(());
+    }
+    write_session_metadata(session_dir, &updated)
+        .map_err(|e| Status::internal(format!("failed to record the reported conversation: {e}")))
 }
 
 /// Append `next` to the session's list, seeding a list-less session with its own id first.

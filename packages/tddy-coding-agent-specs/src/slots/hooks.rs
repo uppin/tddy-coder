@@ -3,6 +3,9 @@
 
 use std::path::{Path, PathBuf};
 
+use tddy_agent_backend::antigravity_hooks::{
+    antigravity_session_hooks_file, build_antigravity_hooks_settings, ANTIGRAVITY_HOOK_EVENTS,
+};
 pub use tddy_agent_backend::claude_hooks::session_file::LegacyRelease;
 use tddy_agent_backend::claude_hooks::session_file::{
     claude_session_hooks_file, release_legacy_claude_settings, LEGACY_CLAUDE_SETTINGS_FILE,
@@ -205,6 +208,42 @@ pub struct UnsupportedHooks;
 /// [`UnsupportedHooks`]'s name.
 pub const UNSUPPORTED_HOOKS: &str = "unsupported";
 
+/// [`AntigravityHooksJson`]'s name.
+pub const ANTIGRAVITY_HOOKS_JSON: &str = "antigravity-hooks-json";
+
+/// Antigravity CLI's `<workdir>/.tddy/agy/<session_id>/.agents/hooks.json`, loaded via `--add-dir`.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct AntigravityHooksJson;
+
+impl HooksAdapter for AntigravityHooksJson {
+    fn name(&self) -> &'static str {
+        ANTIGRAVITY_HOOKS_JSON
+    }
+
+    fn installed_events(&self) -> &'static [&'static str] {
+        ANTIGRAVITY_HOOK_EVENTS
+    }
+
+    fn file_load_args(&self, hooks_file: &Path) -> Vec<String> {
+        let overlay_dir = hooks_file
+            .parent()
+            .and_then(Path::parent)
+            .unwrap_or(hooks_file);
+        vec![
+            "--add-dir".to_string(),
+            overlay_dir.to_string_lossy().into_owned(),
+        ]
+    }
+
+    fn render(&self, workdir: &Path, params: &HookCommandParams<'_>) -> (PathBuf, Vec<u8>) {
+        let settings = build_antigravity_hooks_settings(params);
+        (
+            antigravity_session_hooks_file(workdir, params.session_id),
+            format!("{settings:#}").into_bytes(),
+        )
+    }
+}
+
 impl HooksAdapter for UnsupportedHooks {
     fn name(&self) -> &'static str {
         UNSUPPORTED_HOOKS
@@ -233,6 +272,7 @@ pub fn adapter(name: &str) -> Result<&'static dyn HooksAdapter, SlotError> {
         CLAUDE_SETTINGS_LOCAL => Ok(&ClaudeSettingsLocal),
         CURSOR_HOOKS_JSON => Ok(&CursorHooksJson),
         MUSE_CONFIG_ARG => Ok(&MuseConfigArg),
+        ANTIGRAVITY_HOOKS_JSON => Ok(&AntigravityHooksJson),
         UNSUPPORTED_HOOKS => Ok(&UnsupportedHooks),
         _ => Err(SlotError::UnknownHooksAdapter {
             name: name.to_string(),
@@ -438,6 +478,51 @@ mod tests {
             Err(SlotError::UnknownHooksAdapter {
                 name: "an-unregistered-hooks-json".to_string(),
             })
+        );
+    }
+
+    #[test]
+    fn antigravity_hooks_json_adapter_emits_overlay_file_and_add_dir_args() {
+        // Given
+        let workdir = Path::new("/work/repo");
+        let overlay = workdir.join(".tddy/agy/sess-agy-9");
+        let hooks_file = overlay.join(".agents/hooks.json");
+        let params = HookCommandParams {
+            tddy_tools_path: "/opt/tddy/tddy-tools",
+            daemon_url: "http://127.0.0.1:8899",
+            session_id: "sess-agy-9",
+            os_user: "dev",
+            hook_token: "a-hook-token",
+            daemon_socket: None,
+            answer_wait_secs: 120,
+            remote_log: None,
+            route_env: &[],
+        };
+
+        // When
+        let events = AntigravityHooksJson.installed_events();
+        let load_args = AntigravityHooksJson.file_load_args(&hooks_file);
+        let (path, bytes) = AntigravityHooksJson.render(workdir, &params);
+        let parsed: serde_json::Value =
+            serde_json::from_slice(&bytes).expect("rendered hooks.json parses");
+
+        // Then
+        assert_eq!(
+            events,
+            ["SessionStart", "PreToolUse", "PostToolUse", "Stop"]
+        );
+        assert_eq!(
+            load_args,
+            vec!["--add-dir", overlay.to_string_lossy().as_ref()]
+        );
+        assert_eq!(path, hooks_file);
+        let session_start_cmd = parsed["hooks"]["SessionStart"][0]["hooks"][0]["command"]
+            .as_str()
+            .unwrap_or("");
+        assert!(
+            session_start_cmd.contains("--protocol antigravity")
+                && session_start_cmd.contains("--event SessionStart"),
+            "unexpected SessionStart command in {parsed}"
         );
     }
 }
