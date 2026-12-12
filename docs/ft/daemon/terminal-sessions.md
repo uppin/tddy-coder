@@ -232,13 +232,20 @@ A **target session** (`StartSessionRequest.target`, a Coder workspace or ssh hos
 - **Preflight.** Before any worktree is cut, start and resume ask the target's login shell for
   `tmux` (`command -v tmux`, as the agent probe does). A target without it refuses
   `FAILED_PRECONDITION` naming tmux; there is no fallback to a non-tmux run.
-- **Run.** The remote command is `cd <worktree> && $SHELL -lc '<the session made with tddy's
-  options when none lives>; exec tmux -T clipboard attach-session -t
+- **Run.** The remote command is `cd <worktree> && $SHELL -lc '<the dropped client waited out>;
+  <the session made with tddy's options when none lives>; exec tmux -T clipboard attach-session -t
   =tddy-<session>'`: the session is created on a placeholder window, given `history-limit 10000`
   and `mouse on`, then given the window that runs the agent's env -i login `exec`, and the
   placeholder is killed — a session already living under that name is left exactly as it is. The
   main terminal is the local transport
-  client attached to it, and the session records `tmux_session: tddy-<session>`. Once the agent is
+  client attached to it, and the session records `tmux_session: tddy-<session>`. Before making or
+  attaching, the command first waits out a dropped client (`#term-buffer` 5/5): it polls
+  `tmux list-clients -t =tddy-<session>` every 0.1 s for at most 100 polls (10 s) while it lists
+  one — on tmux 3.6a a client killed while another connects can end the tmux server, and every
+  agent in it with it. A client still listed at the bound is attached to anyway, and the command
+  warns on stderr (`tddy: a client is still attached to tmux session …; attaching anyway`), which
+  the terminal shows; a session that does not live, or a target with no tmux server, lists nothing
+  and the wait ends at once. Once the agent is
   known to have started, the launch enables clipboard forwarding on the session (window
   `allow-passthrough`, server `set-clipboard` from `external` to `on`), so a program's OSC 52 copy
   reaches the viewer.
@@ -252,7 +259,9 @@ A **target session** (`StartSessionRequest.target`, a Coder workspace or ssh hos
   running (`#target-reconnect` 2/3): the exit is classified by probing `tddy-<session>` on the
   target (exit 255 or a missing tmux is *unreachable*, never *gone*), a detach watcher holds the
   session and polls the target, and the first stream of `main` attaches a new transport client
-  with `tmux attach-session` — never `new-session -A`, so a re-attach never relaunches the agent.
+  with `tmux attach-session` — never `new-session -A`, so a re-attach never relaunches the agent —
+  and every such re-attach (first stream and daemon start alike) first waits out a dropped client
+  the way **Run** describes.
   A target that stays unreachable past the watcher's grace lists the session inactive without
   ending its agent. The start records `owner_subject` — who reached the target — so the watcher
   and the lazy re-attach, which have no caller, can resolve the target again; a record without
@@ -283,10 +292,12 @@ A target session's **tmux tabs run on the target** too (`#target-tmux` 2/2):
 - **`StartTerminalSession`** with `kind = "tmux"` or `"tmux-new"` and `wrappers: [target]` runs the
   tab command in the session's worktree on the target, as a local tab terminal (the transport's
   client): the session `<name>` made with tddy's options only when none lives — a person's own
-  session is left exactly as it is — then the tab attached to it. Attach first checks the target
+  session is left exactly as it is, and is never waited on: the dropped-client wait is only for
+  tddy's own sessions — then the tab attached to it. Attach first checks the target
   lists `<name>` (`NOT_FOUND` otherwise). Recorded `[target, tmux-attach]`.
 - An agent kind with `wrappers: [target, tmux]` runs the tab command for the agent's session name
-  on the target (the session made with tddy's options only when none lives, running the agent's
+  on the target (the dropped client waited out first, then the session made with tddy's options
+  only when none lives, running the agent's
   bare command — found on the target — in its window, then the tab attached), enables clipboard
   forwarding on the session (window `allow-passthrough`, server `set-clipboard` from `external` to
   `on`), all through the target's login shell — a session already living is attached to with

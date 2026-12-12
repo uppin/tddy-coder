@@ -143,6 +143,34 @@ pub(crate) fn target_tddy_tmux_session_fragment(name: &str, inner: Option<&str>)
     )
 }
 
+/// How many times the attach commands' [`wait_for_dropped_clients_fragment`] asks the target's tmux
+/// for the session's clients before it attaches anyway (`#term-buffer` 5/5): 100 polls of
+/// [`DROPPED_CLIENT_POLL_SECONDS`], 10 s.
+pub(crate) const DROPPED_CLIENT_WAIT_POLLS: u32 = 100;
+
+/// The pause between two polls of [`wait_for_dropped_clients_fragment`], as the target's `sleep`
+/// takes it.
+pub(crate) const DROPPED_CLIENT_POLL_SECONDS: &str = "0.1";
+
+/// The shell fragment that waits, on the target, until tddy's tmux session `name` has no client
+/// attached (`#term-buffer` 5/5): `tmux list-clients -t =<name>` every
+/// [`DROPPED_CLIENT_POLL_SECONDS`] while it lists one, for at most `polls` pauses — the attach
+/// commands pass [`DROPPED_CLIENT_WAIT_POLLS`]. On tmux 3.6a a client killed while another connects can end the tmux server and every
+/// agent in it, so a new client never attaches while a dropped one is still being torn down. A
+/// session that does not live, or a target with no tmux server, lists nothing and ends the wait at
+/// once. A client still listed at the bound is attached to anyway (operator, 2026-12-12): the
+/// fragment says so on stderr (`tddy: a client is still attached to tmux session <name>;
+/// attaching anyway`), and the command goes on.
+pub(crate) fn wait_for_dropped_clients_fragment(name: &str, polls: u32) -> String {
+    let target = shell_single_quote(&format!("={name}"));
+    format!(
+        "n=0; while [ -n \"$(tmux list-clients -t {target} 2>/dev/null)\" ]; do \
+         if [ \"$n\" -ge {polls} ]; then \
+         echo 'tddy: a client is still attached to tmux session {name}; attaching anyway' >&2; \
+         break; fi; n=$((n+1)); sleep {DROPPED_CLIENT_POLL_SECONDS}; done"
+    )
+}
+
 /// Where a tmux session `tmux_session` on a target finds the operator's **forwarded** ssh agent,
 /// as a word for the target's shell to expand: `"$HOME/.ssh/tddy-agent-<tmux session>.sock"`
 /// (`#target-key` 1/3).
@@ -173,7 +201,8 @@ pub fn with_forwarded_agent_link(tmux_session: &str, command: &str) -> String {
     )
 }
 
-/// The command an agent tab runs in tmux on a target: the session `name` made with tddy's options
+/// The command an agent tab runs in tmux on a target: it first waits for the dropped client
+/// ([`wait_for_dropped_clients_fragment`]), then the session `name` is made with tddy's options
 /// running `inner` (a shell command, quoted here as one word) when none lives
 /// ([`target_tddy_tmux_session_fragment`]), clipboard forwarding enabled on it, then the tab attached
 /// to it — in `worktree`, through the target's login shell. A session already living is left as it
@@ -181,7 +210,8 @@ pub fn with_forwarded_agent_link(tmux_session: &str, command: &str) -> String {
 /// `-T clipboard` and the enablement are what carry a program's OSC 52 copy to the viewer.
 pub fn target_agent_tmux_tab_command(worktree: &Path, name: &str, inner: &str) -> String {
     let tmux = format!(
-        "{}; {}; exec tmux -T clipboard attach-session -t {}",
+        "{}; {}; {}; exec tmux -T clipboard attach-session -t {}",
+        wait_for_dropped_clients_fragment(name, DROPPED_CLIENT_WAIT_POLLS),
         target_tddy_tmux_session_fragment(name, Some(inner)),
         target_tmux_clipboard_fragment(name),
         shell_single_quote(&format!("={name}")),
@@ -268,13 +298,15 @@ pub async fn end_target_tmux_session_named(
     Ok(())
 }
 
-/// The command a re-attach runs on a target: `tmux attach-session` to exactly `name` in
+/// The command a re-attach runs on a target: it first waits for the dropped client
+/// ([`wait_for_dropped_clients_fragment`]), then `tmux attach-session` to exactly `name` in
 /// `worktree`, through the target's login shell — attach only, never `new-session -A`, so a
 /// re-attach never (re)creates a session or relaunches an agent (`#target-reconnect` 2/3, D2).
 /// The client announces the clipboard feature (`-T clipboard`), as a host attach does.
 pub fn target_tmux_attach_command(worktree: &Path, name: &str) -> String {
     let tmux = format!(
-        "exec tmux -T clipboard attach-session -t {}",
+        "{}; exec tmux -T clipboard attach-session -t {}",
+        wait_for_dropped_clients_fragment(name, DROPPED_CLIENT_WAIT_POLLS),
         shell_single_quote(&format!("={name}"))
     );
     in_the_worktree(worktree, &tmux)

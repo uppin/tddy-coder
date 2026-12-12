@@ -63,12 +63,14 @@ pub use crate::remote_agent_launch::target_tab::{
     launch_tab_on_target, target_shell_tab_command, TargetTab,
 };
 pub use crate::remote_agent_launch::target_tmux_location::{tmux_location_of, TargetTmux};
-pub(crate) use crate::remote_agent_launch::target_tmux_tab::target_tddy_tmux_session_fragment;
 pub use crate::remote_agent_launch::target_tmux_tab::{
     enable_target_tmux_clipboard, enable_target_tmux_clipboard_logged,
     end_target_tmux_session_named, forwarded_agent_link, launch_tmux_tab_on_target,
     list_target_tmux_sessions, target_tmux_attach_command, target_tmux_session_lives,
     target_tmux_tab_command, with_forwarded_agent_link,
+};
+pub(crate) use crate::remote_agent_launch::target_tmux_tab::{
+    target_tddy_tmux_session_fragment, wait_for_dropped_clients_fragment, DROPPED_CLIENT_WAIT_POLLS,
 };
 
 /// The base set of the agent's environment on a target, expanded by the target's own login shell:
@@ -148,15 +150,17 @@ pub fn target_tmux_session_name(session_id: &str) -> String {
 }
 
 /// The one shell command that runs `session_id`'s agent in tmux on a target: enter `worktree`, then
-/// the target's login shell makes the tmux session [`target_tmux_session_name`] the way a target
-/// tab does — [`target_tddy_tmux_session_fragment`] with the agent's [`target_login_exec`] as the
+/// the target's login shell first waits for the dropped client
+/// ([`wait_for_dropped_clients_fragment`]), then makes the tmux session
+/// [`target_tmux_session_name`] the way a target tab does
+/// ([`target_tddy_tmux_session_fragment`]) with the agent's [`target_login_exec`] as the
 /// window's command — when no session by that name lives (the placeholder window, `history-limit`
 /// 10000 and `mouse on` before the agent's pane exists, a living session left exactly as it is),
 /// then attaches the client to it with `attach-session`, so a dropped connection leaves the agent
 /// running and a later launch re-attaches:
 ///
 /// ```text
-/// cd '<worktree>' && exec "${SHELL:-/bin/sh}" -lc 'tmux has-session … ; exec tmux -T clipboard attach-session -t '\''=tddy-<id>'\'''
+/// cd '<worktree>' && exec "${SHELL:-/bin/sh}" -lc 'n=0; while [ -n "$(tmux list-clients …)" ] …; tmux has-session … ; exec tmux -T clipboard attach-session -t '\''=tddy-<id>'\'''
 /// ```
 ///
 /// The client announces the clipboard feature (`-T clipboard`), as a host run's does; clipboard
@@ -173,7 +177,8 @@ pub fn remote_agent_tmux_command(
 ) -> String {
     let name = target_tmux_session_name(session_id);
     let tmux = format!(
-        "{}; exec tmux -T clipboard attach-session -t {}",
+        "{}; {}; exec tmux -T clipboard attach-session -t {}",
+        wait_for_dropped_clients_fragment(&name, DROPPED_CLIENT_WAIT_POLLS),
         target_tddy_tmux_session_fragment(&name, Some(&target_login_exec(argv, env))),
         shell_single_quote(&format!("={name}")),
     );

@@ -18,6 +18,7 @@ oversized test file is a `duplicate-tests`/`misplaced-tests` review, not a decom
 | Run | Production lines | Note |
 |---|---|---|
 | 2026-12-12 | 493 → 580 | #1222: the main agent's tmux-command tests and the recording tmux's `new-window` behaviour moved here. Not split: #1223 edits this file (stack rule); the `#term-buffer` sweep node acts on it after the stack lands |
+| 2026-12-12 | 580 → 763 | #1223 (`#term-buffer` 5/5): five wait tests added (the re-attach's two, the bound warning, the main agent's, the agent tab's), five existing tests updated to expect the wait, the exact-string agent-tab test pinned, and the recording tmux answers `list-clients` with a stand-in `sleep`. Not split: the `#term-buffer` sweep node acts on it after the stack lands |
 
 ## What would close it
 
