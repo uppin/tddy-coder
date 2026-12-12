@@ -351,7 +351,7 @@ export function CreateSessionPane(props: CreateSessionPaneProps) {
         submitting={submitting}
         isSubmitEnabled={isSubmitEnabled}
         onCancel={onCancel}
-        startCancel={projectHome ? undefined : created.startCancel}
+        startCancel={projectHome ? undefined : startCancel}
         handleSubmit={handleSubmit}
         submitLabel={projectHome ? "Start main session" : undefined}
       />
