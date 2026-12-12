@@ -1209,14 +1209,18 @@ async fn a_second_launch_in_tmux_re_attaches_to_the_running_agent() {
     // resume reaches the target long after its drop settled, so the test settles first what the
     // product's timing does: the dead client is reaped, and the session it was attached to still
     // lives.
-    eventually_awaiting("the dropped client to leave the target's tmux", OBSERVE, || async {
-        (target
-            .tmux(&["list-clients", "-t", &the_sessions_tmux_session()])
-            .stdout
-            .is_empty())
-        .then_some(())
-        .ok_or_else(|| "the dropped client is still attached".to_string())
-    })
+    eventually_awaiting(
+        "the dropped client to leave the target's tmux",
+        OBSERVE,
+        || async {
+            (target
+                .tmux(&["list-clients", "-t", &the_sessions_tmux_session()])
+                .stdout
+                .is_empty())
+            .then_some(())
+            .ok_or_else(|| "the dropped client is still attached".to_string())
+        },
+    )
     .await;
     assert!(
         target.has_tmux_session(&the_sessions_tmux_session()),
