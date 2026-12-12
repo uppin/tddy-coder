@@ -220,7 +220,7 @@ impl RemoteAgentPid {
             // launch as the agent's death. While no commanded pane exists the grep matches
             // nothing and the command exits non-zero: not started yet.
             Self::TmuxPane(name) => crate::remote_agent_launch::target_login_run(&format!(
-                "exec tmux list-panes -s -t {} -F '#{?pane_start_command,#{pane_pid},}' | grep -v '^$'",
+                "exec tmux list-panes -s -t {} -F '#{{?pane_start_command,#{{pane_pid}},}}' | grep -v '^$'",
                 shell_single_quote(&format!("={name}:"))
             )),
         }

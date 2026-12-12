@@ -63,13 +63,13 @@ pub use crate::remote_agent_launch::target_tab::{
     launch_tab_on_target, target_shell_tab_command, TargetTab,
 };
 pub use crate::remote_agent_launch::target_tmux_location::{tmux_location_of, TargetTmux};
+pub(crate) use crate::remote_agent_launch::target_tmux_tab::target_tddy_tmux_session_fragment;
 pub use crate::remote_agent_launch::target_tmux_tab::{
     enable_target_tmux_clipboard, enable_target_tmux_clipboard_logged,
     end_target_tmux_session_named, forwarded_agent_link, launch_tmux_tab_on_target,
     list_target_tmux_sessions, target_tmux_attach_command, target_tmux_session_lives,
     target_tmux_tab_command, with_forwarded_agent_link,
 };
-pub(crate) use crate::remote_agent_launch::target_tmux_tab::target_tddy_tmux_session_fragment;
 
 /// The base set of the agent's environment on a target, expanded by the target's own login shell:
 /// its `HOME`, `PATH` and `TMPDIR`, and the ssh agent socket a forwarded one left it
