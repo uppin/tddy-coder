@@ -11,7 +11,7 @@
 use std::path::{Path, PathBuf};
 
 use super::cursor::placed_path;
-use super::mcp::{mcp_servers_json, MCP_CONFIG_FILENAME};
+use super::mcp::{antigravity_mcp_servers_json, mcp_servers_json, MCP_CONFIG_FILENAME};
 use super::{McpServerCommand, SlotError};
 use crate::spec::slot_shapes::McpFormat;
 use crate::spec::slot_shapes::McpSlot;
@@ -98,10 +98,9 @@ pub fn render_workdir_mcp(
         McpFormat::ClaudeMcpJson | McpFormat::CursorMcpJson => {
             mcp_servers_json(server).to_string().into_bytes()
         }
-        McpFormat::AntigravityMcpJson => {
-            // TODO(n3): implement
-            Vec::new()
-        }
+        McpFormat::AntigravityMcpJson => antigravity_mcp_servers_json(server)
+            .to_string()
+            .into_bytes(),
     };
     (workdir.join(path), bytes)
 }

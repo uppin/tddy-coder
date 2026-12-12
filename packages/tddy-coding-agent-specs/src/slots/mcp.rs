@@ -68,9 +68,20 @@ pub fn render_mcp(
             )),
             Vec::new(),
         )),
-        McpSlot::OverlayDir { .. } => {
-            // TODO(n3): implement
-            Ok((None, Vec::new()))
+        McpSlot::OverlayDir {
+            dir_template,
+            mcp_relpath,
+            add_dir_flag,
+            format,
+        } => {
+            let expanded = super::expand_overlay_dir_template(dir_template, None)?;
+            let overlay_dir = workdir.join(expanded);
+            let path = overlay_dir.join(mcp_relpath);
+            let argv = vec![
+                add_dir_flag.clone(),
+                overlay_dir.to_string_lossy().into_owned(),
+            ];
+            Ok((Some(registration(format, server, path)), argv))
         }
     }
 }
@@ -80,16 +91,16 @@ fn registration(format: &McpFormat, server: &McpServerCommand, path: PathBuf) ->
     match format {
         McpFormat::ClaudeMcpJson => (path, mcp_servers_json(server).to_string().into_bytes()),
         McpFormat::CursorMcpJson => render_cursor_mcp_json(server, &path),
-        McpFormat::AntigravityMcpJson => {
-            // TODO(n3): implement
-            (path, Vec::new())
-        }
+        McpFormat::AntigravityMcpJson => (
+            path,
+            antigravity_mcp_servers_json(server)
+                .to_string()
+                .into_bytes(),
+        ),
     }
 }
 
-/// `server` as an `mcpServers` registration: `{"mcpServers": {name: {command, args, env?}}}`, its
-/// `env` omitted when empty. The shape both formats write.
-pub(crate) fn mcp_servers_json(server: &McpServerCommand) -> serde_json::Value {
+fn mcp_server_entry(server: &McpServerCommand) -> serde_json::Value {
     let mut entry = serde_json::json!({
         "command": server.command.to_string_lossy(),
         "args": server.args,
@@ -97,6 +108,25 @@ pub(crate) fn mcp_servers_json(server: &McpServerCommand) -> serde_json::Value {
     if !server.env.is_empty() {
         entry["env"] = serde_json::json!(server.env);
     }
+    entry
+}
+
+/// `server` as an `mcpServers` registration: `{"mcpServers": {name: {command, args, env?}}}`, its
+/// `env` omitted when empty. The shape both formats write.
+pub(crate) fn mcp_servers_json(server: &McpServerCommand) -> serde_json::Value {
+    serde_json::json!({ "mcpServers": { server.name.as_str(): mcp_server_entry(server) } })
+}
+
+/// `server` as an Antigravity `.agents/mcp_config.json` registration: disables the default 180s
+/// timeout (`timeoutSeconds: -1`) and marks blocking wait tools `background: "always"`.
+pub(crate) fn antigravity_mcp_servers_json(server: &McpServerCommand) -> serde_json::Value {
+    let mut entry = mcp_server_entry(server);
+    entry["timeoutSeconds"] = serde_json::json!(-1);
+    entry["tools"] = serde_json::json!({
+        "WaitSessionWatchEvents": { "background": "always" },
+        "WaitProjectNotifications": { "background": "always" },
+        "WaitForTask": { "background": "always" },
+    });
     serde_json::json!({ "mcpServers": { server.name.as_str(): entry } })
 }
 
