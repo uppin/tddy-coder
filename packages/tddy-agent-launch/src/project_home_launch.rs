@@ -99,6 +99,19 @@ impl MainAgentFlags {
         };
         (self.prompt_args(), toolset)
     }
+
+    /// Spec-aware role launch: returns `(prompt_args, system_prompt_file, toolset)` so specs with
+    /// an overlay instructions slot receive the role prompt via `system_prompt_file` while keeping
+    /// Claude's argv unchanged.
+    #[allow(dead_code)]
+    pub(crate) fn spec_launch_for(
+        &self,
+        _spec: &tddy_coding_agent_specs::CodingAgentSpec,
+    ) -> (Vec<String>, Option<PathBuf>, AgentToolset) {
+        // TODO(n4): implement
+        let (prompt_args, toolset) = self.spec_launch();
+        (prompt_args, None, toolset)
+    }
 }
 
 /// `main`'s flags as the spec-driven launch takes them; nothing for a session that is not a main.

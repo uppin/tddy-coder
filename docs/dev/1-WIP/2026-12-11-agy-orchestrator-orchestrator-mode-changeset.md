@@ -31,6 +31,7 @@ Enable `project_home_main` (`project-home` and `orchestrator` roles) on `antigra
 **Streak:** `#agy-orchestrator` — `n4` of 4
 **Unit:** stack `hooks-and-activity` — position 3 of 3 (`n1` · `n3` · **`n4`**)
 **Base:** `feature/agy-orchestrator/managed-workflow` (`n3`)
+**PR:** #1217
 **Why stacked:** extends `n1`'s `antigravity_hooks` / `tddy-tools session-hook --protocol antigravity` with `--orchestrator-guard` and builds on `n3`'s `mcp_config.json` / `AGENTS.md` overlay and `managed_workflow` capability (`on_home_worktree` sets `managed_codebase: true`).
 
 ## Dependencies
@@ -131,13 +132,13 @@ Claude Code enforces read-only orchestrator mode with `--disallowedTools` and `-
 ## Acceptance Tests
 
 ### tddy-coding-agent-specs
-- [ ] **Unit**: `antigravity_settings_permissions_slot_renders_fail_closed_orchestrator_policy` (`packages/tddy-coding-agent-specs/src/slots/mod.rs`)
+- [ ] **Acceptance**: `antigravity_settings_permissions_slot_renders_fail_closed_orchestrator_policy` (`packages/tddy-coding-agent-specs/tests/antigravity_orchestrator_settings_acceptance.rs`)
 
 ### tddy-session-activity & tddy-tools
-- [ ] **Unit / CLI**: `orchestrator_guard_allows_tddy_tools_and_schema_cache_and_denies_native_tools` (`packages/tddy-session-activity/src/hook_request.rs`, `packages/tddy-tools-cli/tests/session_hook_cli.rs`)
+- [ ] **Acceptance / CLI**: `orchestrator_guard_allows_tddy_tools_and_schema_cache_and_denies_native_tools` (`packages/tddy-session-activity/tests/antigravity_orchestrator_guard_acceptance.rs`) & `session_hook_antigravity_orchestrator_guard_denies_native_tools_and_allows_tddy_tools` (`packages/tddy-tools-cli/tests/session_hook_cli.rs`)
 
 ### tddy-agent-launch & tddy-session-lifecycle
-- [ ] **Acceptance**: `antigravity_orchestrator_starts_and_resumes_with_settings_mcp_prompt_and_guard` (`packages/tddy-session-lifecycle/tests/orchestrator_session_acceptance.rs`)
+- [ ] **Acceptance**: `antigravity_orchestrator_starts_and_resumes_with_settings_mcp_prompt_and_guard` (`packages/tddy-session-lifecycle/tests/antigravity_orchestrator_acceptance.rs`)
 
 ## Technical Debt & Production Readiness
 
@@ -159,10 +160,10 @@ Claude Code enforces read-only orchestrator mode with `--disallowedTools` and `-
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` for items this change touches (Step 2b)
 - [x] Create/update PRD documentation (`PRD-2026-12-11-agy-orchestrator-orchestrator-mode.md`)
 - [x] Create changeset (this document)
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
-- [ ] USER REVIEW — acceptance tests
-- [ ] TDD Red — write failing unit/integration tests
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
+- [x] USER REVIEW — acceptance tests
+- [x] TDD Red — write failing unit/integration tests
 - [ ] TDD Green — implement with quality code
 - [ ] Update documentation with progress
 - [ ] Run the touched packages' tests (`./test -p ...`) — verify 100% pass

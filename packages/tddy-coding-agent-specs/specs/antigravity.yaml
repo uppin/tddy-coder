@@ -48,8 +48,10 @@ extensions:
       mcp_relpath: ".agents/mcp_config.json"
       add_dir_flag: "--add-dir"
       format: antigravity-mcp-json
-    tool_allow: unsupported
-    tool_deny: unsupported
+    tool_allow:
+      settings_permissions: { flag: --settings, filename: agy-settings.json }
+    tool_deny:
+      settings_permissions: { flag: --settings, filename: agy-settings.json }
     permission_prompt: unsupported
     instructions:
       files: [GEMINI.md, AGENTS.md]
@@ -60,7 +62,7 @@ extensions:
     hooks: { adapter: antigravity-hooks-json }
     conversation: { kind: hook_reported, hook: SessionStart, id_field: conversationId }
     home_dirs: [".gemini"]
-    capabilities: [hooks, managed_workflow, operator_notify]
+    capabilities: [hooks, managed_workflow, project_home_main, operator_notify]
     model_report:
       - { kind: hook_field, field: modelName, events: [SessionStart] }
     activity:

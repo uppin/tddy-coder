@@ -170,3 +170,61 @@ async fn a_main_launched_from_the_claude_spec_gets_its_tool_flags_and_mcp_file_f
         std::fs::read_to_string(&mcp_config).unwrap()
     );
 }
+
+#[test]
+fn main_agent_flags_spec_launch_for_routes_antigravity_via_system_prompt_file_and_keeps_claude_unchanged(
+) {
+    // Given
+    let flags = MainAgentFlags {
+        prompt_file: std::path::PathBuf::from("/tmp/sess/project-home-prompt.md"),
+        session_dir: std::path::PathBuf::from("/tmp/sess"),
+        tddy_tools_path: std::path::PathBuf::from("/usr/bin/tddy-tools"),
+    };
+    let claude_spec =
+        tddy_coding_agent_specs::embedded_spec("claude").expect("claude spec is built in");
+    let agy_spec = tddy_coding_agent_specs::embedded_spec("antigravity")
+        .expect("antigravity spec is built in");
+
+    // When
+    let (claude_prompt_args, claude_prompt_file, claude_toolset) =
+        flags.spec_launch_for(&claude_spec);
+    let (agy_prompt_args, agy_prompt_file, agy_toolset) = flags.spec_launch_for(&agy_spec);
+
+    // Then Claude's launch stays identical to `spec_launch`
+    assert_eq!(
+        claude_prompt_args,
+        vec![
+            "--append-system-prompt-file".to_string(),
+            "/tmp/sess/project-home-prompt.md".to_string(),
+        ]
+    );
+    assert_eq!(claude_prompt_file, None);
+    assert_eq!(
+        claude_toolset.allowed_tools,
+        MainAgentFlags::allowed_tools()
+    );
+    assert_eq!(claude_toolset.denied_tools, MainAgentFlags::denied_tools());
+
+    // And Antigravity routes the role prompt via `system_prompt_file` and uses agy tool patterns
+    assert!(
+        agy_prompt_args.is_empty(),
+        "antigravity must not receive CLI prompt flags: {agy_prompt_args:?}"
+    );
+    assert_eq!(
+        agy_prompt_file,
+        Some(std::path::PathBuf::from("/tmp/sess/project-home-prompt.md"))
+    );
+    assert_eq!(
+        agy_toolset.allowed_tools,
+        vec!["mcp(tddy-tools/*)".to_string()]
+    );
+    assert_eq!(
+        agy_toolset.denied_tools,
+        vec![
+            "write_file(*)".to_string(),
+            "command(*)".to_string(),
+            "execute_url(*)".to_string(),
+        ]
+    );
+    assert!(agy_toolset.mcp.is_some());
+}

@@ -325,6 +325,10 @@ fn render_tool_slot(
             agent: spec.id.clone(),
             slot: slot_name.to_string(),
         }),
+        ToolSlot::SettingsPermissions { .. } => {
+            // TODO(n4): implement
+            Ok(Vec::new())
+        }
     }
 }
 
