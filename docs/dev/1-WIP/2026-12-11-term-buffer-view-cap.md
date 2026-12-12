@@ -120,14 +120,14 @@ below failing for this node's missing implementation.
 
 ## Scope
 
-- [ ] Detachable engine (attach / detach / dispose), WebGL only while attached
-- [ ] Terminal model store owning feed + engines + history page state
-- [ ] View slots: LRU, cap 4, shown terminal always holds one
-- [ ] `TerminalSession` renders only with a slot; restore keeps screen, scrollback, scroll position
-- [ ] Owners acquire/release with unchanged stream lifetime (host-served panes, room Agent pane, child conversation runtimes)
-- [ ] No new stream or snapshot on restore
-- [ ] Over-the-cap Storybook story + e2e spec
-- [ ] Docs
+- [x] Detachable engine (attach / detach / dispose), WebGL only while attached
+- [x] Terminal model store owning feed + engines + history page state
+- [x] View slots: LRU, cap 4, shown terminal always holds one
+- [x] `TerminalSession` renders only with a slot; restore keeps screen, scrollback, scroll position
+- [x] Owners acquire/release with unchanged stream lifetime (host-served panes, room Agent pane, child conversation runtimes)
+- [x] No new stream or snapshot on restore
+- [x] Over-the-cap Storybook story + e2e spec
+- [ ] Docs (at wrap)
 
 ## Technical Changes
 
@@ -158,12 +158,12 @@ below failing for this node's missing implementation.
 
 ## Implementation Milestones
 
-- [ ] Engine attach/detach + engine contract tests
-- [ ] Slots (LRU) unit tests
-- [ ] Store + model own the feed; `TerminalSession` as view; terminal-web acceptance tests
-- [ ] Session-web owners; session-web acceptance tests
-- [ ] Story + e2e
-- [ ] Docs
+- [x] Engine attach/detach + engine contract tests
+- [x] Slots (LRU) unit tests
+- [x] Store + model own the feed; `TerminalSession` as view; terminal-web acceptance tests
+- [x] Session-web owners; session-web acceptance tests
+- [x] Story + e2e
+- [ ] Docs (at wrap)
 
 ## Testing Plan
 
@@ -240,6 +240,23 @@ Red run on the contract: bun 7/7 new fail (all others pass); engine contract 3 n
 
 ## Validation Results
 
+Scoped runs ([G] 2026-12-12, the packages under change only — full workspace is CI's):
+
+- **tddy-terminal-web** — `bun test src` 209/209 (incl. the 7 new slots tests and the 500-line
+  budget gate); Cypress component: `TerminalEngineContract` 24/24 (the 3 new detach/attach among
+  them), `TerminalViewCap` 5/5, `TerminalSession` 9/9, `TerminalLiveScrollback` 9/9;
+  `tsc --noEmit` at the package's 14 pre-existing errors (the known todo), none new.
+- **tddy-session-web** — Cypress component: `SessionTerminalViewCap` 4/4 (the red test and the
+  three guards), `SessionTerminalTabsAcceptance` 5/5, `SessionTerminalFeedRecoveryAcceptance` 3/3,
+  `TerminalInputAckAcceptance` 5/5 (one earlier run of it failed with a transient Electron
+  `TypeError: ... timeRemaining` under host load; the single-spec retry passed clean),
+  `SessionRuntimeRegistryBackgroundTerminals` 1/1; `tsc --noEmit` identical to the package's
+  194 pre-existing errors, none new.
+- **tddy-storybook / tddy-web** — the scoped Storybook e2e spec
+  (`CYPRESS_SPEC=cypress/e2e/terminal-view-cap-stories.cy.ts bun run cypress:e2e:spec`) 1/1. The
+  first run exposed the red-stage story mounting `TerminalSession` outside `UploadProgressProvider`
+  (the same thing #1216 fixed for the scroll-mode stories); the story now mounts inside it.
+
 ## TODO
 
 - [x] Record initial discovery (`2026-12-11-term-buffer-view-cap-initial-discovery.md`)
@@ -250,10 +267,10 @@ Red run on the contract: bun 7/7 new fail (all others pass); engine contract 3 n
 - [x] Run acceptance tests (verify they fail)
 - [x] USER REVIEW — acceptance tests (6e approved by the orchestrator, operator AFK — for operator review)
 - [x] TDD Red — write failing unit/integration tests
-- [ ] TDD Green — implement with quality code
-- [ ] Update documentation with progress
-- [ ] Repeat Red→Green→Update cycle until feature complete
-- [ ] Run the touched packages' tests (scoped: the specs above) — verify 100% pass
+- [x] TDD Green — implement with quality code
+- [x] Update documentation with progress
+- [x] Repeat Red→Green→Update cycle until feature complete
+- [x] Run the touched packages' tests (scoped: the specs above) — verify 100% pass
 - [ ] Validate changes (/validate-changes)
 - [ ] Refactor issues from change validation
 - [ ] USER REVIEW — development complete

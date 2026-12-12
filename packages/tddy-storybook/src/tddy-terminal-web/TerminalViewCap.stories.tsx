@@ -14,6 +14,7 @@ import {
   TerminalSession,
   TerminalViewSlots,
   TerminalViewSlotsContext,
+  UploadProgressProvider,
   terminalModelKey,
   useOwnedTerminalModel,
 } from "tddy-terminal-web";
@@ -51,28 +52,30 @@ function ViewCapStory() {
     return () => simulators.forEach((simulator) => simulator.stop());
   }, [simulators]);
   return (
-    <TerminalModelStoreContext.Provider value={store}>
-      <TerminalViewSlotsContext.Provider value={slots}>
-        <div style={{ display: "flex", gap: 8, marginBottom: 8 }}>
-          {TERMINAL_IDS.map((id) => (
-            <button key={id} type="button" data-testid={`show-${id}`} onClick={() => setShown(id)}>
-              {id}
-            </button>
-          ))}
-        </div>
-        <div style={{ position: "relative", height: 420, width: 760 }}>
-          {TERMINAL_IDS.map((id, i) => (
-            <div
-              key={id}
-              data-testid={`pane-${id}`}
-              style={{ position: "absolute", inset: 0, display: shown === id ? "block" : "none" }}
-            >
-              <OwnedTerminal id={id} simulator={simulators[i]} shown={shown === id} />
-            </div>
-          ))}
-        </div>
-      </TerminalViewSlotsContext.Provider>
-    </TerminalModelStoreContext.Provider>
+    <UploadProgressProvider>
+      <TerminalModelStoreContext.Provider value={store}>
+        <TerminalViewSlotsContext.Provider value={slots}>
+          <div style={{ display: "flex", gap: 8, marginBottom: 8 }}>
+            {TERMINAL_IDS.map((id) => (
+              <button key={id} type="button" data-testid={`show-${id}`} onClick={() => setShown(id)}>
+                {id}
+              </button>
+            ))}
+          </div>
+          <div style={{ position: "relative", height: 420, width: 760 }}>
+            {TERMINAL_IDS.map((id, i) => (
+              <div
+                key={id}
+                data-testid={`pane-${id}`}
+                style={{ position: "absolute", inset: 0, display: shown === id ? "block" : "none" }}
+              >
+                <OwnedTerminal id={id} simulator={simulators[i]} shown={shown === id} />
+              </div>
+            ))}
+          </div>
+        </TerminalViewSlotsContext.Provider>
+      </TerminalModelStoreContext.Provider>
+    </UploadProgressProvider>
   );
 }
 
