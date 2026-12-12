@@ -297,6 +297,7 @@ impl LaunchSessions {
                 append_system_prompt_file: system_prompt_file,
                 hooks: None,
                 home,
+                session_id: None,
             },
         )
         .map_err(|e| Status::internal(e.to_string()))?;

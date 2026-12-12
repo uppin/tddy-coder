@@ -300,6 +300,7 @@ pub(crate) async fn start_cli_harness_session(
             hooks: hook_params,
             system_prompt_file: wiring.system_prompt_file.as_deref(),
             home: None,
+            session_id: Some(session_id.to_string()),
         },
     )?;
     let carried_effort = effort_launch(spec, effort);

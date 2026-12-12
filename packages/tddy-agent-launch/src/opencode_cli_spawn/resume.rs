@@ -416,6 +416,7 @@ async fn resume_cli_harness_session(
             toolset,
             hooks: hook_params,
             system_prompt_file: wiring.system_prompt_file.as_deref(),
+            session_id: Some(session_id.to_string()),
             ..HostLaunchSlots::default()
         },
     )?;

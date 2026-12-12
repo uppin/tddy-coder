@@ -38,6 +38,7 @@ fn install_claude_cli_hooks(
             append_system_prompt_file: None,
             hooks: Some(hooks.params(session_id, os_user)),
             home: None,
+            session_id: None,
         },
     )
     .expect("the hooks slot renders");
@@ -261,6 +262,7 @@ impl AMainLaunch {
                 append_system_prompt_file: None,
                 hooks: None,
                 home: None,
+                session_id: None,
             },
         )
         .expect("the main's slots render");
@@ -708,6 +710,7 @@ fn resume_its_hooks_into(
                 .as_ref()
                 .map(|hooks| hooks.params(&recorded.session_id, ITS_OS_USER)),
             home: None,
+            session_id: None,
         },
     )
     .expect("the slots render");

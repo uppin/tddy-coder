@@ -379,6 +379,7 @@ impl ADaemon {
                     route_env: &[],
                 }),
                 home: None,
+                session_id: None,
             },
         )
         .expect("the agent's slots render for a target");
