@@ -15,6 +15,12 @@ The drawer's dot for a notification is `lib/sessionNotificationDot.ts`'s `dotFor
 attention lights yellow and activity blinks green, except a session's end (source `SESSION_ENDED`,
 `#activity-wake` 1/3), which lights nothing — an ended session already reads as stopped.
 
+A session's terminals are **owned** components: each pane that opened a terminal's stream acquires
+its terminal's model in `tddy-terminal-web`'s model store and releases it when it unmounts
+(`OwnedTerminalSession.tsx`), and `SessionRuntime` reports which terminal is on screen, so at most
+four terminals across every attached session and tab hold rendered views while all of them keep
+streaming.
+
 A drawer row closes its session (`SessionDrawerCloseControl.tsx`: the × on an active row, the trash
 bin on an inactive one that still holds a worktree, a spinner while its close runs). The click
 previews the close and runs it at once when nothing needs confirming; otherwise `CloseSessionDialog.tsx`

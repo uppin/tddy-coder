@@ -177,8 +177,9 @@ scroll and after every parsed write, and `JumpToLivePill` (`src/session/JumpToLi
 the "Jump to live ↓" way back to the bottom (`data-testid="jump-to-live"`) while it holds. Typing
 returns the viewport to the bottom through xterm's own scroll-on-keystroke. The page terminal keeps
 its 50,000-line scrollback for the forward-filled older history, and the panes swap on the explicit
-affordance. It buffers incoming bytes
-until the terminal is ready, which is the fix behind the 220-column reconnect garbling; and renders the status strip,
+affordance. The two overlaid panes and their affordances are rendered by
+`TerminalSessionPanes` (`src/session/TerminalSessionPanes.tsx`) around the model's engines; the
+component renders the status strip,
 zoom bounds, mobile keyboard, shortcut drawer, file drop and upload that both of its predecessors
 rendered identically.
 
@@ -193,6 +194,47 @@ Panes state their stacking inline, bottom-up: terminal panes `2`, the terminal-c
 `3`, an open agent conversation `4`. A CTA that claimed its layer only through utility classes would
 be painted over by the terminal canvas, leaving a session another screen controls looking interactive
 while swallowing every key.
+
+## The terminal model store and the view cap
+
+A terminal's state lives apart from the component that renders it
+(`src/model/terminalModelStore.ts`, `src/model/terminalViewSlots.ts`):
+
+- **`TerminalModelStore`** holds one **`TerminalModel`** per `terminalModelKey(sessionId,
+  terminalId)` (`""` is the Agent's terminal). A model owns the terminal's **feed subscription** —
+  the output-offset accounting and the lazy-history anchor capture, and the writing of every frame
+  into its engines — its **live and page engines** (created the moment the model is, so output is
+  parsed with or without a view), the history page's filled state, and the **remembered viewport**
+  the last view left the live terminal at. `acquire(key, feed)` creates it on first acquire and
+  reuses it afterwards; a **re-opened stream** (a new feed under the same key, a transport blip's
+  re-open) **rewires** the model onto the new feed — the buffers survive, as the snapshot repaints
+  over them. `release(key)` closes the feed's stream and disposes the engines.
+- **The owner acquires and releases.** The component that opened the stream
+  (`useOwnedTerminalModel(key, feed)`) acquires the terminal's model while it is mounted and
+  releases it when it unmounts — that is what closes the stream, on a tab close, a session detach
+  or a stream end, whether or not the terminal ever had a view. In `tddy-session-web` those owners
+  are `GrpcSessionTerminal` and the room-carried Agent pane (`OwnedTerminalSession.tsx`); the
+  store and the slots come from React context with module defaults, so a test or a story injects
+  its own.
+- **`TerminalViewSlots`** grants at most `TERMINAL_VIEW_CAP = 4` views across every attached
+  session and tab, chosen least-recently-shown: `show(key)` marks a terminal most recent and
+  returns the key it evicted (the shown terminal never evicts itself, even at capacity 1),
+  `forget(key)` frees a released terminal's slot, and `subscribe` reports every change of hands.
+- **`TerminalSession` is a view.** It takes `modelKey` and `shown`: while it holds a slot it
+  renders its panes — `TerminalSessionPanes` attaching the model's engines — and on a ready live
+  pane it lands the viewport where the last view left it (the live tip when that view was following
+  it). Losing the slot unmounts the view's DOM (the engines detach, releasing their WebGL
+  contexts) after remembering the viewport; regaining it re-attaches the same engines — **no new
+  stream, no snapshot**. Without a `modelKey` the component holds a private model for its mount,
+  acquired with its feed and released on unmount, so a bare mount's stream closes as it always
+  did.
+
+The component's other per-frame view concerns ride on the model's frame stream (`model.onFrame`):
+byte metering, the offset surfaced to the parent (`onOffsetUpdate`), the debug and test probes'
+captures, and the live mode watching. The feed's end (`feed.ended`) is the model's knowledge too —
+a terminal that ended while it had no view shows the ended state at once when a view returns.
+
+Feature docs: [Session terminal tabs — the view cap](../../../docs/ft/web/session-terminal-tabs.md#the-view-cap).
 
 ## The tab strip (`tddy-session-web`'s `src/SessionTerminalTabs.tsx`)
 

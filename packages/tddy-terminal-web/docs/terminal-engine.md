@@ -31,6 +31,17 @@ xterm.js opens a root element of its own inside the container it is given; the R
 watches the container. `dispose()` disposes the terminal (and its addons) and removes that root
 element; the container belongs to the caller.
 
+## Detach and attach
+
+The engine's terminal exists from the moment the engine is created — it parses every `write`
+whether or not it is on the page. `open(container)` puts it there for the first time (and resolves
+once it renders and accepts input); `detach()` takes it off again without losing anything — the
+GPU renderer is disposed, the element leaves its container, and the buffer, scrollback, modes and
+viewport stay, with output written meanwhile kept parsing. `attach(container)` puts it back in any
+container: it re-parents the same element and reloads the WebGL renderer. `attached` says whether
+the engine is on the page. A `TerminalView` handed an `engine` prop shows that engine instead of
+creating one — it attaches into its container and, on unmount, detaches rather than disposing.
+
 ## Buffer text
 
 `readLines()` returns each line trimmed of trailing whitespace, with whether any cell is in inverse
@@ -54,6 +65,10 @@ forwards xterm's own `onWriteParsed` event rather than firing after `write` retu
 
 `describeTerminalEngine(name, factory)` (`src/engine/terminalEngineContract.ts`) is the behaviour any
 engine must meet: output read-back, write-parsed events and inverse cells, input/bell/title events, geometry and fit
-proposals, top-based scrolling, alternate-screen and mouse-tracking modes, and disposal. It needs a
+proposals, top-based scrolling, alternate-screen and mouse-tracking modes. The harness the suite
+runs on is `terminalEngineContractHarness.ts`, and the detach/attach and disposal half is
+`describeTerminalEngineAttach` (`terminalEngineAttachContract.ts`): an engine taken off the page
+keeps parsing, output written before the first open shows once it opens, a renderer exists only
+while attached, and attach works into a new container. It needs a
 browser (WASM, canvas), so it runs as a Cypress component spec:
 `cypress/component/TerminalEngineContract.cy.tsx`.

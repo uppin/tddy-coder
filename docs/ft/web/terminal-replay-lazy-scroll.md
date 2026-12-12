@@ -68,8 +68,7 @@ not the stale anchor captured at open time, so a capture ring that has since evi
 anchor still returns its retained `[start_offset, tip]` range rather than an empty one.) While the
 fill runs, a **loading indicator** is shown over the foreground terminal; once the fill completes,
 the two terminals **switch places** — the older-history terminal becomes the foreground
-(scrollable through the retained capture), and the live terminal stays mounted underneath, still
-receiving the stream.
+(scrollable through the retained capture), and the live terminal keeps streaming underneath.
 
 This is a **progressive, append-only** fill — no resets, no prepend. The overlay is split
 across two terminal instances only because the emulator (xterm.js) has no "insert at top of
@@ -156,8 +155,8 @@ user sees a single seamless terminal surface rather than a split pane.
   range instead of an empty one. A **loading indicator** is shown while filling; once the fill
   completes (and only if it actually wrote history) the page terminal **swaps to the foreground**
   (landed at its bottom = the newest pre-tip line, seamless). A failed or empty fill stays on the
-  live pane (no blank page). No resets; the live terminal keeps appending live bytes throughout
-  and stays mounted underneath so swapping back is instant and current.
+  live pane (no blank page). No resets; the live terminal keeps appending live bytes throughout and
+  keeps streaming underneath, so swapping back is instant and current.
 - **Live terminal scrollback policy:** the live terminal carries a bounded normal-screen
   scrollback (`LIVE_SCROLLBACK`, 10,000 lines) and is pinned to the live tip until the operator
   scrolls up into it. The alternate screen never accumulates scrollback, so the TUIs whose
@@ -325,10 +324,10 @@ Consumed from the unification changeset (forward-chunk shape):
   cumulative output offset (the live tip) at that moment.
 - Renders a second, **hidden** older-history page terminal (`scrollback > 0`, `testId =
   "terminal-older"`, `preventFocusOnTap`) **overlaid behind** the live one in the same
-  rect. Both terminals are always mounted (so the page terminal can be written to while hidden and
-  the live terminal stays current while hidden). Foreground/background is driven by a `view` state
-  (`"live" | "page"`) controlling `visibility`/`z-index`/`pointer-events`; each pane exposes
-  `data-foreground` for test assertions.
+  rect. Both panes render the **model's engines** (`src/model/terminalModelStore.ts`), which parse
+  every frame with or without a view mounted; the panes themselves render only while the terminal
+  holds a view slot (`view` state (`"live" | "page"`) controls `visibility`/`z-index`/`pointer-events`;
+  each pane exposes `data-foreground` for test assertions).
 - **Live terminal scrollback `LIVE_SCROLLBACK`** (10,000 normal-screen lines). The live terminal is
   pinned to the live tip until the operator scrolls up into its scrollback; the alternate screen
   never accumulates scrollback, so the pane-duplicating TUIs (Claude, tmux, vim) cannot leave
@@ -341,7 +340,7 @@ Consumed from the unification changeset (forward-chunk shape):
   1. If `filling` or `filled`, no-op.
   2. Set `loading` (show the loading indicator over the foreground pane).
   3. While `!loader.done`: `await loader.loadNext(fetcher)`; if the chunk is non-null and
-     non-empty, write it to the page terminal (or buffer it until the page terminal is ready).
+     non-empty, write it to the page terminal.
   4. Clear `loading`; set `filled`; set `view = "page"`; on the next frame, `scrollToBottom()` the
      page terminal so the user lands on the newest pre-anchor line (seamless).
   5. Live bytes continue flowing to the live terminal throughout — no buffering, no reset.
@@ -460,8 +459,13 @@ Consumed from the unification changeset (forward-chunk shape):
 - **Manual history toggle over wheel-driven switching** (2026-10-09) — scrolling inside a TUI
   kept dropping the user out of the live view; an explicit toggle plus a greyed-out history pane
   makes which view you are in unmistakable.
-- **Live terminal always mounted & streaming** — the live terminal is never unmounted or reset, so
-  returning to the live tip is always instant and current, even after browsing history for a while.
+- **Live terminal always streaming; rendered while among the four most recently shown** — the live
+  terminal's model is never unmounted or reset, so returning to the live tip is always instant and
+  current, even after browsing history for a while. Its *view* — DOM and GPU renderer — exists only
+  while the terminal holds one of the four view slots
+  ([the session terminal](../../../packages/tddy-terminal-web/docs/terminal-session.md#the-terminal-model-store-and-the-view-cap)):
+  a terminal that gave its slot up keeps streaming into its model, and showing it again re-attaches
+  the same engines with the scroll position it was left at.
 
 ## Future scope
 
