@@ -4,8 +4,7 @@
 use std::path::{Path, PathBuf};
 
 use tddy_agent_backend::antigravity_hooks::{
-    antigravity_session_hooks_file, antigravity_session_overlay_dir,
-    build_antigravity_hooks_settings, ANTIGRAVITY_HOOK_EVENTS,
+    antigravity_session_hooks_file, build_antigravity_hooks_settings, ANTIGRAVITY_HOOK_EVENTS,
 };
 pub use tddy_agent_backend::claude_hooks::session_file::LegacyRelease;
 use tddy_agent_backend::claude_hooks::session_file::{
@@ -225,14 +224,18 @@ impl HooksAdapter for AntigravityHooksJson {
         ANTIGRAVITY_HOOK_EVENTS
     }
 
-    fn file_load_args(&self, _hooks_file: &Path) -> Vec<String> {
-        // TODO(n1): implement
-        let _ = antigravity_session_overlay_dir;
-        Vec::new()
+    fn file_load_args(&self, hooks_file: &Path) -> Vec<String> {
+        let overlay_dir = hooks_file
+            .parent()
+            .and_then(Path::parent)
+            .unwrap_or(hooks_file);
+        vec![
+            "--add-dir".to_string(),
+            overlay_dir.to_string_lossy().into_owned(),
+        ]
     }
 
     fn render(&self, workdir: &Path, params: &HookCommandParams<'_>) -> (PathBuf, Vec<u8>) {
-        // TODO(n1): implement
         let settings = build_antigravity_hooks_settings(params);
         (
             antigravity_session_hooks_file(workdir, params.session_id),

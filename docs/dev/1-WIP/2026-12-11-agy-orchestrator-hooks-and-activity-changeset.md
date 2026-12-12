@@ -120,7 +120,7 @@ Live `agy` probes established that `--add-dir` workspace paths are sorted alphab
 ## Implementation Milestones
 
 - [x] Milestone 1: Restructure prerequisite — extract `render_mcp_slot` in `tddy-coding-agent-specs/src/slots/mod.rs`
-- [ ] Milestone 2: `tddy-agent-backend::antigravity_hooks` & `AntigravityHooksJson` slot adapter
+- [x] Milestone 2: `tddy-agent-backend::antigravity_hooks` & `AntigravityHooksJson` slot adapter
 - [ ] Milestone 3: CamelCase protojson parsing + `--protocol antigravity` stdout in `tddy-changeset`, `tddy-session-activity`, `tddy-tools`
 - [ ] Milestone 4: `ConversationSlot::HookReported`, `--conversation` resume, `.tddy/agy/` git-exclude, and `specs/antigravity.yaml`
 
@@ -137,7 +137,7 @@ Live `agy` probes established that `--add-dir` workspace paths are sorted alphab
 ## Acceptance Tests
 
 ### tddy-coding-agent-specs
-- [ ] **Unit**: `antigravity_hooks_json_renders_overlay_hooks_and_add_dir_args` (`packages/tddy-coding-agent-specs/src/slots/hooks.rs`)
+- [x] **Unit**: `antigravity_hooks_json_renders_overlay_hooks_and_add_dir_args` (`packages/tddy-coding-agent-specs/src/slots/hooks.rs`)
 - [ ] **Acceptance**: `antigravity_yaml_renders_start_and_resume_argv` updated for `--conversation` / `--continue` fallback (`packages/tddy-coding-agent-specs/tests/antigravity_spec_acceptance.rs`)
 
 ### tddy-session-activity & tddy-tools

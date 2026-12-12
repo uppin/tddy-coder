@@ -32,9 +32,63 @@ pub fn antigravity_session_hooks_file(workdir: &Path, session_id: &str) -> PathB
 
 /// Build an Antigravity CLI session's `.agents/hooks.json` payload.
 #[must_use]
-pub fn build_antigravity_hooks_settings(_p: &HookCommandParams<'_>) -> serde_json::Value {
-    // TODO(n1): implement
-    serde_json::json!({})
+pub fn build_antigravity_hooks_settings(p: &HookCommandParams<'_>) -> serde_json::Value {
+    let mut hooks_obj = serde_json::Map::new();
+    for event in ANTIGRAVITY_HOOK_EVENTS {
+        let cmd = build_antigravity_hook_command(p, event);
+        hooks_obj.insert(
+            (*event).to_string(),
+            serde_json::json!([{
+                "matcher": "",
+                "hooks": [{
+                    "type": "command",
+                    "command": cmd,
+                }]
+            }]),
+        );
+    }
+    serde_json::json!({ "hooks": hooks_obj })
+}
+
+fn build_antigravity_hook_command(p: &HookCommandParams<'_>, event: &str) -> String {
+    let mut cmd = String::new();
+    for (name, value) in p.route_env {
+        cmd.push_str(name);
+        cmd.push('=');
+        cmd.push_str(&shell_arg(value));
+        cmd.push(' ');
+    }
+    cmd.push_str(&format!(
+        "{} session-hook --protocol antigravity --session {} --daemon {} --os-user {} --hook-token {} --event {}",
+        shell_arg(p.tddy_tools_path),
+        shell_arg(p.session_id),
+        shell_arg(p.daemon_url),
+        shell_arg(p.os_user),
+        shell_arg(p.hook_token),
+        event,
+    ));
+    if let Some(socket) = p.daemon_socket {
+        cmd.push_str(" --daemon-socket ");
+        cmd.push_str(&shell_arg(socket));
+    }
+    if let Some(log) = p.remote_log {
+        cmd.push_str(" --remote-log ");
+        cmd.push_str(&shell_arg(log));
+    }
+    cmd
+}
+
+/// Keep plain path/flag characters unquoted and shell-quote values with spaces or metacharacters.
+fn shell_arg(arg: &str) -> String {
+    if !arg.is_empty()
+        && arg.chars().all(|c| {
+            c.is_ascii_alphanumeric() || matches!(c, '/' | '.' | '_' | '-' | ':' | '+' | '@')
+        })
+    {
+        arg.to_string()
+    } else {
+        crate::claude_hooks::shell_quote(arg)
+    }
 }
 
 #[cfg(test)]
