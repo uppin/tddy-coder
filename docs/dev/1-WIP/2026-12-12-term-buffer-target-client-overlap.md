@@ -68,10 +68,11 @@ See the PRD. The operator's decisions (2026-12-12): wait for **no client** liste
 ## Placement
 
 **Streak:** `#term-buffer`, n5 of 5
-**Unit:** stack `tmux-mouse`: #1218 (n2) · n4 · **n5**
-**Base:** `feature/term-buffer/target-main-options` (n4)
-**Why here:** it edits n4's new `remote_agent_tmux_command` body and n4's two main-agent tests. It
-also consumes #1218's recording-tmux harness and its acceptance-test settle (both unmerged).
+**Unit:** gh stack #1224: n4 (#1222) · **n5** (#1223)
+**Base:** `feature/term-buffer/target-main-options` (n4, #1222)
+**Why here:** it edits n4's new `remote_agent_tmux_command` body and n4's two main-agent tests.
+#1218's recording-tmux harness and acceptance-test settle, which it also consumes, merged to master
+(2026-12-12) during pass 2.
 
 ## Dependencies
 
