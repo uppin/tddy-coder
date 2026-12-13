@@ -253,7 +253,7 @@ fn a_start_request(session_type: &str) -> StartSessionRequest {
         project_id: TEST_PROJECT_ID.to_string(),
         session_type: session_type.to_string(),
         model: "test-model".to_string(),
-        run_in_tmux: true,
+        run_in_tmux: Some(true),
         ..Default::default()
     }
 }

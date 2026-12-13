@@ -218,7 +218,7 @@ fn a_claude_cli_start_request(run_in_tmux: bool, sandbox: bool) -> StartSessionR
         project_id: TEST_PROJECT_ID.to_string(),
         session_type: "claude-cli".to_string(),
         model: TEST_MODEL.to_string(),
-        run_in_tmux,
+        run_in_tmux: Some(run_in_tmux),
         sandbox,
         managed_codebase: true,
         recipe: "tdd".to_string(),

@@ -331,7 +331,8 @@ impl fmt::Display for RemoteLaunchError {
             ),
             Self::TmuxNotOnTarget => write!(
                 f,
-                "run_in_tmux needs tmux on the target: its login shell finds no `tmux` on its PATH"
+                "tmux is not on the target: its login shell finds no `tmux` on its PATH. Pass \
+                 run_in_tmux = false to run the agent on the target without tmux"
             ),
         }
     }

@@ -415,9 +415,17 @@ async fn stopping_the_session_ends_the_remote_agent() {
 #[tokio::test]
 #[serial_test::serial]
 async fn the_remote_agents_exit_status_ends_the_terminal() {
-    // Given a session whose agent runs on the target, and its main terminal
+    // Given a session whose agent runs on the target directly — an explicit opt-out, whose status
+    // is the terminal's, as a tmux run's client status is not (`#target-tmux-default` 1/2) — and
+    // its main terminal
     let daemon = a_daemon_with_a_reachable_target();
-    let session_id = daemon.a_session_on_the_target().await;
+    let session_id = daemon
+        .start(StartSessionRequest {
+            run_in_tmux: Some(false),
+            ..a_start_on_the_target()
+        })
+        .await
+        .expect("an opted-out start on a reachable target succeeds");
     let agent = daemon.the_agent_on_the_target(&session_id).await;
     let terminal = daemon
         .manager
@@ -511,11 +519,12 @@ async fn a_target_with_a_sandbox_is_refused() {
         })
         .await;
 
-    // Then it is refused, naming both
+    // Then it is refused, naming both — the unset choice is effectively a tmux run, so the
+    // conflict refusal is the one that fires (`#target-tmux-default` 1/2)
     assert_eq!(
         refused.map_err(|(code, message)| (
             code,
-            message.starts_with("target cannot be combined with sandbox: ")
+            message.starts_with("run_in_tmux cannot be combined with sandbox: ")
         )),
         Err((Code::InvalidArgument, true))
     );
@@ -536,11 +545,12 @@ async fn a_target_with_a_split_placement_is_refused() {
         })
         .await;
 
-    // Then it is refused, naming both
+    // Then it is refused, naming both — the unset choice is effectively a tmux run, so the
+    // conflict refusal is the one that fires (`#target-tmux-default` 1/2)
     assert_eq!(
         refused.map_err(|(code, message)| (
             code,
-            message.starts_with("target cannot be combined with codebase_daemon_instance_id")
+            message.starts_with("run_in_tmux cannot be combined with codebase_daemon_instance_id")
         )),
         Err((Code::InvalidArgument, true))
     );
@@ -737,7 +747,7 @@ async fn a_target_session_resumes_without_the_agent_on_the_daemon_host() {
 /// A start of an `acme-cli` session whose agent runs in tmux on [`the_ssh_target`].
 fn a_tmux_start_on_the_target() -> StartSessionRequest {
     StartSessionRequest {
-        run_in_tmux: true,
+        run_in_tmux: Some(true),
         ..a_start_on_the_target()
     }
 }
@@ -780,6 +790,97 @@ async fn a_tmux_run_on_the_target_runs_the_agent_in_tmux_there_and_records_its_t
             metadata.tmux_session,
         ),
         (true, true, Some(tmux_session_of(&session_id)))
+    );
+}
+
+#[tokio::test]
+#[serial_test::serial]
+async fn a_target_start_with_no_tmux_choice_runs_its_agent_in_tmux() {
+    // Given a daemon whose target has the agent and tmux
+    let daemon = a_daemon_with_a_reachable_target();
+
+    // When a session is started on the target with no tmux choice made
+    let session_id = daemon
+        .start(a_start_on_the_target())
+        .await
+        .expect("an unset start on a target with tmux succeeds");
+    let agent = daemon.the_agent_on_the_target(&session_id).await;
+
+    // Then its agent runs in the session's tmux session there — the target default — which the
+    // session records
+    let metadata = read_session_metadata(&daemon.session_dir(&session_id)).expect("metadata");
+    assert_eq!(
+        (
+            agent.is_alive(),
+            daemon
+                .target
+                .has_tmux_session(&tmux_session_of(&session_id)),
+            metadata.tmux_session,
+        ),
+        (true, true, Some(tmux_session_of(&session_id)))
+    );
+}
+
+#[tokio::test]
+#[serial_test::serial]
+async fn a_tmux_less_target_refuses_an_unset_target_start_naming_the_opt_out() {
+    // Given a daemon reaching a target that has the agent but no tmux
+    let daemon = a_daemon_reaching(StandInSshTarget::behind_ssh_without_tmux());
+    daemon.the_target_installs_the_agent();
+
+    // When a session is started on it with no tmux choice made
+    let (code, message) = daemon
+        .refusal_of(a_start_on_the_target())
+        .await
+        .expect_err("a target without tmux refuses the start");
+
+    // Then the start is refused as a precondition the caller can meet — naming tmux and the
+    // explicit opt-out, so a caller can retry deliberately
+    assert_eq!(code, Code::FailedPrecondition);
+    assert!(
+        message.contains("tmux") && message.contains("run_in_tmux = false"),
+        "{}",
+        message
+    );
+    // and nothing was created for it
+    assert_eq!(
+        (
+            daemon.target.root.join(".tddy/repos").exists(),
+            daemon.agent_runs(),
+            daemon.recorded_sessions(),
+        ),
+        (false, Vec::new(), Vec::<String>::new())
+    );
+}
+
+#[tokio::test]
+#[serial_test::serial]
+async fn an_unset_target_start_on_an_unreachable_target_is_unavailable() {
+    // Given a daemon reaching a target its transport cannot reach
+    let daemon = a_daemon_reaching(StandInSshTarget::behind_ssh());
+    daemon.target.the_connection_fails(TARGET_ALIAS);
+
+    // When a session is started on it with no tmux choice made
+    let (code, message) = daemon
+        .refusal_of(a_start_on_the_target())
+        .await
+        .expect_err("an unreachable target fails the start");
+
+    // Then the target, not the request, is at fault: unavailable, with its own reason
+    assert_eq!(code, Code::Unavailable);
+    assert!(
+        message.contains("Could not resolve hostname buildbox"),
+        "{}",
+        message
+    );
+    // and nothing was created for it
+    assert_eq!(
+        (
+            daemon.target.root.join(".tddy/repos").exists(),
+            daemon.agent_runs(),
+            daemon.recorded_sessions(),
+        ),
+        (false, Vec::new(), Vec::<String>::new())
     );
 }
 

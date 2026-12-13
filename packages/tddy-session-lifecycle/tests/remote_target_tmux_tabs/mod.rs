@@ -211,8 +211,17 @@ async fn a_target_sessions_tmux_listing_lists_the_targets_tmux_sessions() {
         .await
         .expect("a target with tmux lists its sessions");
 
-    // Then it lists the target's tmux sessions
-    assert_eq!(listed, vec![THEIR_TMUX_SESSION.to_string()]);
+    // Then it lists the target's tmux sessions — the session's own agent session among them now,
+    // a target start running its agent in tmux unless opted out (`#target-tmux-default` 1/2)
+    let mut listed = listed;
+    listed.sort();
+    assert_eq!(
+        listed,
+        vec![
+            tddy_agent_launch::remote_agent_launch::target_tmux_session_name(&session_id),
+            THEIR_TMUX_SESSION.to_string(),
+        ]
+    );
 }
 
 #[tokio::test]
@@ -513,14 +522,24 @@ async fn the_startup_re_attach_leaves_a_target_tmux_tab_whose_tmux_session_is_go
     let report = daemon.service.reattach_live_tmux_tabs().await;
 
     // Then the target tab is left for Resume, naming its gone tmux session on the target —
-    // never looked for in this host's tmux (`#target-reconnect` 3/3)
+    // never looked for in this host's tmux (`#target-reconnect` 3/3). The session's own main
+    // agent ran in tmux too — the target default (`#target-tmux-default` 1/2) — and its tmux
+    // session ended with the stop, so its tab is left for Resume the same way.
     let left: Vec<(String, bool)> = report
         .left
         .iter()
         .map(|tab| (tab.terminal_id.clone(), tab.reason.contains("gone")))
         .collect();
+    let mut left = left;
+    left.sort();
     assert_eq!(
-        (report.reattached.len(), left),
-        (0, vec![("019b-tmux-agent-tab".to_string(), true)])
+        (report.reattached.len(), left,),
+        (
+            0,
+            vec![
+                ("019b-tmux-agent-tab".to_string(), true),
+                ("main".to_string(), true),
+            ]
+        )
     );
 }

@@ -149,7 +149,11 @@ impl LaunchSessions {
             .await?;
         }
         let session_agent = self
-            .agent_to_launch(kind.clone(), &target_shell, req.run_in_tmux)
+            .agent_to_launch(
+                kind.clone(),
+                &target_shell,
+                crate::start_request_checks::effective_run_in_tmux(req),
+            )
             .await?;
         // A session on a target first asks whether the key its git uses there works without this
         // machine (`#target-key` 1/3) — before anything of the start exists. A start from the form
@@ -281,7 +285,7 @@ impl LaunchSessions {
                 account_access: &account_access,
                 route_sources: &route_sources,
                 progress,
-                run_in_tmux: req.run_in_tmux,
+                run_in_tmux: crate::start_request_checks::effective_run_in_tmux(req),
                 permission_mode: req.permission_mode.trim(),
                 dangerously_skip_permissions: req.dangerously_skip_permissions,
                 effort: req.effort.trim(),

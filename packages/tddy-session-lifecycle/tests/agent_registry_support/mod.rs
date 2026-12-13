@@ -654,7 +654,7 @@ impl ARegistryDaemon {
     /// [`Self::a_start`] on the host, its agent run in tmux (`#agent-tools 14/19`).
     pub fn a_tmux_start(&self, session_type: &str) -> StartSessionRequest {
         StartSessionRequest {
-            run_in_tmux: true,
+            run_in_tmux: Some(true),
             ..self.a_start(session_type, false)
         }
     }

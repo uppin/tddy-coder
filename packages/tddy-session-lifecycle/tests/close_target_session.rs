@@ -141,7 +141,7 @@ fn a_start_on_the_target() -> StartSessionRequest {
 /// A start of an `acme-cli` session whose agent runs in tmux on [`TARGET_ALIAS`].
 fn a_tmux_start_on_the_target() -> StartSessionRequest {
     StartSessionRequest {
-        run_in_tmux: true,
+        run_in_tmux: Some(true),
         ..a_start_on_the_target()
     }
 }
