@@ -28,25 +28,44 @@ export function persistedViewportStorageKey(sessionId: string, terminalId: strin
   return `tddy.terminalViewport.${sessionId}.${terminalId}`;
 }
 
+/** The shape a stored viewport must have; anything else reads as "none was stored". */
+function isPersistedTerminalViewport(value: unknown): value is PersistedTerminalViewport {
+  if (typeof value !== "object" || value === null) return false;
+  const viewport = value as Record<string, unknown>;
+  return (
+    (viewport.pane === "live" || viewport.pane === "page") &&
+    typeof viewport.linesFromEnd === "number" &&
+    Number.isSafeInteger(viewport.linesFromEnd) &&
+    viewport.linesFromEnd >= 0
+  );
+}
+
 /** The viewport persisted for one terminal, or {@link FOLLOWING_THE_TIP} when none is. */
-// TODO(n1): implement — read + validate the stored value, defaulting to FOLLOWING_THE_TIP.
 export function loadPersistedViewport(
   sessionId: string,
   terminalId: string,
 ): PersistedTerminalViewport {
-  void sessionId;
-  void terminalId;
+  if (typeof sessionStorage === "undefined") return FOLLOWING_THE_TIP;
+  const raw = sessionStorage.getItem(persistedViewportStorageKey(sessionId, terminalId));
+  if (raw === null) return FOLLOWING_THE_TIP;
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (isPersistedTerminalViewport(parsed)) return parsed;
+  } catch {
+    // A value that does not parse is not one this lib wrote; it holds no viewport.
+  }
   return FOLLOWING_THE_TIP;
 }
 
 /** Persist one terminal's viewport, replacing any previous value. */
-// TODO(n1): implement — serialize under persistedViewportStorageKey.
 export function savePersistedViewport(
   sessionId: string,
   terminalId: string,
   viewport: PersistedTerminalViewport,
 ): void {
-  void sessionId;
-  void terminalId;
-  void viewport;
+  if (typeof sessionStorage === "undefined") return;
+  sessionStorage.setItem(
+    persistedViewportStorageKey(sessionId, terminalId),
+    JSON.stringify(viewport),
+  );
 }

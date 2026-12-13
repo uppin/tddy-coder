@@ -76,6 +76,8 @@ export interface TerminalSessionPanesProps {
   backToLive: () => void;
   liveScrolledUp: boolean;
   jumpToLive: () => void;
+  /** A pane's viewport moved (wheel, touch, output, or a landing scroll); the parent persists where the viewer is. */
+  onViewportMoved: () => void;
 }
 
 export function TerminalSessionPanes({
@@ -112,6 +114,7 @@ export function TerminalSessionPanes({
   backToLive,
   liveScrolledUp,
   jumpToLive,
+  onViewportMoved,
 }: TerminalSessionPanesProps) {
   // When both are present the terminal can upload; narrowed here so the use sites need no non-null
   // assertions (the props are optional for the non-session reuse).
@@ -142,6 +145,10 @@ export function TerminalSessionPanes({
           termRef.current?.scrollToLine?.(remembered);
         }
       }}
+      onScroll={() => {
+        onRefreshMirrors();
+        onViewportMoved();
+      }}
       onData={(data) => {
         onInput(data);
       }}
@@ -166,8 +173,21 @@ export function TerminalSessionPanes({
       maxFontSize={maxFontSize}
       testId="terminal-older"
       preventFocusOnTap
-      onReady={onRefreshMirrors}
-      onScroll={onRefreshMirrors}
+      onReady={() => {
+        onRefreshMirrors();
+        // Land where the last view left the page viewport — its bottom when it was following the
+        // page's newest end — symmetric with the live terminal's ready landing.
+        const remembered = model.pageViewport;
+        if (remembered === "bottom") {
+          olderTermRef.current?.scrollToBottom?.();
+        } else {
+          olderTermRef.current?.scrollToLine?.(remembered);
+        }
+      }}
+      onScroll={() => {
+        onRefreshMirrors();
+        onViewportMoved();
+      }}
     />
   );
 
