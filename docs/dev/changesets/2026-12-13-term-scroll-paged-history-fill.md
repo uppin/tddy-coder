@@ -19,6 +19,8 @@ that window begins, and the fill asks only for it.
 - `tddy-client-web`: regenerated `terminal_session_pb`, the loader's `windowLines` parameter, and
   `TerminalHistoryFetcher` carrying the window, so the window survives the feed seam.
 - `tddy-terminal-web`: the fill constructs its loader with `PAGE_SCROLLBACK` (50,000) lines.
+- `tddy-livekit-web` / `tddy-session-web`: the room feed and the gRPC pane's feed lambda type-check
+  against the window-carrying fetcher seam.
 
 Backlog items closed (entries narrowed, not deleted — their PageList remainder stays open):
 the **Paged forward-fill** item of
