@@ -2,6 +2,7 @@
 
 **Date**: 2026-12-13
 **Status**: 🚧 In Progress
+**PR**: [#1233](https://github.com/uppin/tddy-coder/pull/1233)
 **Type**: Feature
 **Complexity**: 2 — docs and skill files only, one pin test, no code behaviour change
 **Snapshot mode:** full
@@ -123,9 +124,9 @@ section, heading and the exact `./snapshot-mode` verbs. Scoped: `./dev bun test 
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` (Step 2b — nothing relevant)
 - [x] Create/update PRD documentation
 - [x] Create changeset (this document)
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
-- [ ] USER REVIEW — acceptance tests
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
+- [x] USER REVIEW — acceptance tests (approved, 19 tests)
 - [ ] TDD Red — write failing unit/integration tests
 - [ ] TDD Green — implement with quality code
 - [ ] Update documentation with progress
