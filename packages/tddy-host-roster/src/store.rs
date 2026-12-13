@@ -156,6 +156,31 @@ impl HostRosterStore {
         Ok(())
     }
 
+    /// Put `body` as the worktree launch script `name` cached for `host_id` and the
+    /// repository `repo_key`, replacing any script of that name (#host-launch 5/5).
+    pub fn put_worktree_launch_script(
+        &self,
+        _session_dir: &Path,
+        _host_id: &str,
+        _repo_key: &str,
+        _name: &str,
+        _body: &str,
+        _now_unix_ms: u64,
+    ) -> Result<crate::model::HostLaunchScript, RosterError> {
+        todo!("n5: implement put_worktree_launch_script")
+    }
+
+    /// The worktree launch scripts cached for `host_id` and `repo_key`; an empty set
+    /// when none were put.
+    pub fn worktree_launch_scripts(
+        &self,
+        _session_dir: &Path,
+        _host_id: &str,
+        _repo_key: &str,
+    ) -> Result<crate::model::WorktreeLaunchScriptSet, RosterError> {
+        todo!("n5: implement worktree_launch_scripts")
+    }
+
     /// Change the record in `session_dir` and write it back.
     pub fn update(
         &self,

@@ -27,9 +27,10 @@ pub use install::{
     START_SCRIPT_NAME,
 };
 pub use model::{
-    launch_script_sha256, AutoHost, DiskReading, HostDescription, HostDisk, HostLaunchScript,
-    HostLaunchScriptSet, ManualHost, Reachability, RosterEntry, RosterError, RosterHostKind,
-    RosterHostView, RosterOrigin, RosterRecord, RosterUpdate, RunningTaskRef,
+    launch_script_sha256, repo_key_for, AutoHost, DiskReading, HostDescription, HostDisk,
+    HostLaunchScript, HostLaunchScriptSet, ManualHost, Reachability, RosterEntry, RosterError,
+    RosterHostKind, RosterHostView, RosterOrigin, RosterRecord, RosterUpdate, RunningTaskRef,
+    WorktreeLaunchScriptSet,
 };
 pub use poller::RosterPoller;
 pub use port_adapter::{roster_host_of, RosterPort};

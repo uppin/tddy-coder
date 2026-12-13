@@ -51,6 +51,17 @@ pub struct LaunchManifest {
     /// The SHA-256 the roster caches for the start script; the gate compares it with
     /// the installed hash before any call is made.
     pub expected_script_sha256: String,
+    /// The worktree's own script set (#host-launch 5/5): the start script installs
+    /// these into `<worktree>/.tddy/bin` before the agent launches. Empty when the
+    /// repository has none cached, and then the start is exactly node 3's.
+    #[serde(default)]
+    pub worktree_scripts: Vec<ManifestFile>,
+}
+
+/// The `PATH` a target agent is launched with: its worktree's bin first, then the
+/// host's `~/.tddy/bin`, then what the target login already had.
+pub fn target_agent_path(worktree_path: &str) -> String {
+    format!("{worktree_path}/.tddy/bin:~/.tddy/bin:$PATH")
 }
 
 /// What the start script reports on its last stdout line.

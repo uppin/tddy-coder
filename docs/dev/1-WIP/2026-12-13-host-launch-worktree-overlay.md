@@ -22,7 +22,10 @@ into `<worktree>/.tddy/bin`, and the agent `PATH` puts the worktree first.
 ## Responsibility
 
 This PR owns the worktree script scope, its storage key, the manifest
-carriage and the install and `PATH` contract inside the one call.
+carriage and the install and `PATH` contract inside the one call. It also
+upgrades the shipped example start scripts so they read the framed manifest,
+place its files and install its worktree set (executable, byte-exact) before
+they start the agent — the reference behaviour a tailored script copies.
 
 ## Boundaries
 
@@ -63,7 +66,7 @@ the manifest and `PATH` changes that make them pass in this same PR.
 - [x] Record initial discovery
 - [x] Create/update PRD documentation
 - [x] Create changeset
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
-- [ ] USER REVIEW — acceptance tests
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
+- [x] USER REVIEW — acceptance tests
 - [ ] Implement to green, validate, wrap

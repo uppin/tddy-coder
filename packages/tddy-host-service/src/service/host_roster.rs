@@ -11,10 +11,12 @@ use tddy_service::proto::host::{
     AddRosterHostRequest, AddRosterHostResponse, GetHostDiskRequest, GetHostDiskResponse,
     GetHostLaunchScriptExampleRequest, GetHostLaunchScriptExampleResponse,
     GetHostLaunchScriptsRequest, GetHostLaunchScriptsResponse, HostDisk, HostRosterEvent,
+    GetHostWorktreeLaunchScriptsRequest, GetHostWorktreeLaunchScriptsResponse,
     InstallHostLaunchScriptsRequest, InstallHostLaunchScriptsResponse, ListHostRosterRequest,
     ListHostRosterResponse, ProbeHostLaunchScriptsRequest, ProbeHostLaunchScriptsResponse,
-    PutHostLaunchScriptRequest, PutHostLaunchScriptResponse, RemoveRosterHostRequest,
-    RemoveRosterHostResponse, WatchHostRosterRequest,
+    PutHostLaunchScriptRequest, PutHostLaunchScriptResponse,
+    PutHostWorktreeLaunchScriptRequest, PutHostWorktreeLaunchScriptResponse,
+    RemoveRosterHostRequest, RemoveRosterHostResponse, WatchHostRosterRequest,
 };
 use tokio_stream::wrappers::ReceiverStream;
 
@@ -249,6 +251,22 @@ impl HostServiceImpl {
         Ok(Response::new(ProbeHostLaunchScriptsResponse {
             probe_output,
         }))
+    }
+
+    // TODO(n5): serve through the roster port once it carries worktree scripts
+    pub(crate) async fn put_host_worktree_launch_script_impl(
+        &self,
+        _request: Request<PutHostWorktreeLaunchScriptRequest>,
+    ) -> Result<Response<PutHostWorktreeLaunchScriptResponse>, Status> {
+        Err(Status::unimplemented("host worktree launch scripts are not implemented yet"))
+    }
+
+    // TODO(n5): serve through the roster port once it carries worktree scripts
+    pub(crate) async fn get_host_worktree_launch_scripts_impl(
+        &self,
+        _request: Request<GetHostWorktreeLaunchScriptsRequest>,
+    ) -> Result<Response<GetHostWorktreeLaunchScriptsResponse>, Status> {
+        Err(Status::unimplemented("host worktree launch scripts are not implemented yet"))
     }
 
     pub(crate) async fn get_host_disk_impl(

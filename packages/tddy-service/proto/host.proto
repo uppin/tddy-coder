@@ -167,6 +167,13 @@ service HostService {
   // Run only the installed start script's --probe on a host; starts nothing.
   rpc ProbeHostLaunchScripts(ProbeHostLaunchScriptsRequest) returns (ProbeHostLaunchScriptsResponse);
 
+  // Cache a launch script for one repository's worktrees on a host (#host-launch 5/5).
+  // The repository is named by its clone URL; the roster keys the set by it.
+  rpc PutHostWorktreeLaunchScript(PutHostWorktreeLaunchScriptRequest) returns (PutHostWorktreeLaunchScriptResponse);
+
+  // The worktree launch scripts cached for a host and repository; empty when none.
+  rpc GetHostWorktreeLaunchScripts(GetHostWorktreeLaunchScriptsRequest) returns (GetHostWorktreeLaunchScriptsResponse);
+
   // This daemon's free disk (the filesystem holding its data dir), routed by `daemon_instance_id`.
   rpc GetHostDisk(GetHostDiskRequest) returns (GetHostDiskResponse);
 }
@@ -900,6 +907,36 @@ message ProbeHostLaunchScriptsRequest {
 
 message ProbeHostLaunchScriptsResponse {
   string probe_output = 1;
+}
+
+message PutHostWorktreeLaunchScriptRequest {
+  string session_token = 1;
+  string session_id = 2;
+  string host_id = 3;
+  // The repository's clone URL, in any spelling; keyed by the roster.
+  string repo = 4;
+  string name = 5;
+  string body = 6;
+  string daemon_instance_id = 7;
+}
+
+message PutHostWorktreeLaunchScriptResponse {
+  HostLaunchScript script = 1;
+  // The key the set was stored under.
+  string repo_key = 2;
+}
+
+message GetHostWorktreeLaunchScriptsRequest {
+  string session_token = 1;
+  string session_id = 2;
+  string host_id = 3;
+  string repo = 4;
+  string daemon_instance_id = 5;
+}
+
+message GetHostWorktreeLaunchScriptsResponse {
+  repeated HostLaunchScript scripts = 1;
+  string repo_key = 2;
 }
 
 message GetHostDiskRequest {
