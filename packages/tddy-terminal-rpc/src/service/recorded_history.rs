@@ -60,7 +60,8 @@ pub(super) async fn serve_recorded_history(
     // The same window clamp the live path applies: a windowed fill starts no older than the
     // window the client's page scrollback retains.
     let from_offset = if req.window_lines > 0 {
-        req.from_offset.max(recording.window_start_offset(req.window_lines))
+        req.from_offset
+            .max(recording.window_start_offset(req.window_lines))
     } else {
         req.from_offset
     };

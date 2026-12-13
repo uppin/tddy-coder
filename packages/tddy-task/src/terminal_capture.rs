@@ -19,7 +19,7 @@ mod grid;
 mod paging;
 mod styles;
 
-pub(crate) use paging::forward_chunk;
+pub(crate) use paging::{forward_chunk, window_start_offset};
 
 pub use crop::{crop, CroppedCursor, CroppedGrid, GridRegion};
 pub use grid::{GridCursor, TextGrid};
@@ -342,10 +342,8 @@ impl TerminalCapture {
     /// the start of the window a paged forward fill needs to transfer. `max_lines = 0`, or a
     /// ring holding no more than `max_lines` lines, gives the ring's [`Self::start_offset`].
     /// The offset never splits an escape sequence.
-    // TODO(n2): implement — scan the ring for the window's first line boundary.
     pub fn window_start_offset(&self, max_lines: u32) -> u64 {
-        let _ = max_lines;
-        self.start_offset
+        window_start_offset(&self.buffer, self.start_offset, max_lines)
     }
 }
 

@@ -785,7 +785,8 @@ pub async fn serve_get_terminal_history_with(
             // A windowed fill starts no older than the window the client's page scrollback
             // retains; an unwindowed one starts exactly where the client asked.
             let from_offset = if req.window_lines > 0 {
-                req.from_offset.max(cap.window_start_offset(req.window_lines))
+                req.from_offset
+                    .max(cap.window_start_offset(req.window_lines))
             } else {
                 req.from_offset
             };
