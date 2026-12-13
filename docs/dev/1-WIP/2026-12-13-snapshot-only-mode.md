@@ -1,7 +1,8 @@
-# Changeset: Snapshot-only worktree mode (#snapshot-only 1/2)
+# Changeset: Snapshot-only worktree mode (#snapshot-only 1/3)
 
 **Date**: 2026-12-13
 **Status**: 🚧 In Progress
+**PR**: [#1231](https://github.com/uppin/tddy-coder/pull/1231)
 **Type**: Feature
 **Complexity**: 3 — shell/TS scripts across several launchers, a spawned-process seam, no Rust crate change
 **Snapshot mode:** full
@@ -33,8 +34,9 @@ Rust build with the approved error. Off: remove the marker and restore normal bu
 - [ ] Per-host snapshot cache with `SHA256SUMS` verification and explicit refresh
 - [ ] Launchers (`./web-dev`, `./desktop-dev`, `./test` web path) resolve binaries from the cache
 - [ ] Rust-build refusal in `./dev`, `./test`, `./release`, `./web-dev --build` and `cargo` in-shell
-- [ ] macOS refusal naming the missing snapshot asset
+- [ ] macOS: no cached snapshot stops and asks for `build-local`; a populated local cache is used like a CI snapshot
 - [ ] Skew handling: newer-than-base warns, proto/gen drift fails
+- [ ] `./snapshot-mode build-local` (any platform, operator-approved only, never automatic): `./release` the snapshot set into the per-host cache keyed by the commit SHA — for darwin, and for a stack base whose Rust changes no CI snapshot has
 - [ ] Docs: `docs/dev/guides/ci.md` gains a local snapshot-mode section at wrap
 
 ## Responsibility
@@ -45,13 +47,13 @@ and the guard hooks in `./dev`, `./test`, `./release`, `./web-dev` and `./deskto
 
 ## Boundaries
 
-No Rust code, no CI workflow change, no new snapshot asset, no macOS snapshot, no automatic fallback
+No Rust code, no CI workflow change, no new CI snapshot asset, no automatic fallback
 to building Rust, and no agent/skill guidance (that is n2, which consumes this node's surface).
 
 ## Placement
 
-**Streak:** `#snapshot-only` — n1 of 2
-**Unit:** stack `snapshot-only` — position 1 of 2 (**n1** · n2)
+**Streak:** `#snapshot-only` — n1 of 3
+**Unit:** stack `snapshot-only` — position 1 of 2 (**n1** · n2), in a 3-node streak with standalone n3
 **Base:** `master`
 **Why stacked:** root of the only stack; n2 consumes its published surface.
 
@@ -72,6 +74,14 @@ Published surface (signatures only in commit 2):
 - `snapshotCacheDir(home, sha): string`
 - `guardDecision(mode, command): { allow: true } | { allow: false, error: string }`
 - `skewVerdict(snapshotSha, baseSha, protoDrift): "ok" | "warn-newer" | "fail-drift"`
+
+CLI seams the end-to-end tests (and only they) use, so no test needs the network:
+`./snapshot-mode on --snapshot-dir <dir> --sha <sha>` (verify the dir's `SHA256SUMS`, then cache
+it), `TDDY_SNAPSHOT_CACHE_ROOT` (default `~/.cache/tddy/snapshots`),
+`TDDY_SNAPSHOT_PLATFORM` / `TDDY_SNAPSHOT_ARCH` (default the host), `TDDY_SNAPSHOT_ANCESTOR_SHA` (the stack-base commit whose diff `on` checks for Rust; production derives it from git). Production `on` with no flags
+fetches the newest green-master snapshot and learns its SHA from the release's target commit.
+`./snapshot-mode on` also writes the cargo wrapper at `.tddy/snapshot-mode-bin/cargo`; `./dev`
+prepends that directory to `PATH` when the marker exists.
 
 ## Green wave
 
@@ -119,11 +129,21 @@ error string, not by building Rust. Scoped verification: `./dev bun test scripts
 ### scripts
 
 - [ ] `readSnapshotMode` returns the recorded SHA for a marked worktree and null without a marker
-- [ ] `snapshotTarget` refuses darwin naming the missing asset, maps linux x86_64/aarch64 to assets
+- [ ] `snapshotTarget` maps linux x86_64/aarch64 to assets and darwin to the build-local ask
 - [ ] `snapshotCacheDir` is per-host and keyed by SHA
 - [ ] `guardDecision` refuses cargo build/test and the launcher builds in snapshot mode, with the
   approved error text; allows everything with no marker
 - [ ] `skewVerdict` warns when the snapshot is newer than base and fails on proto/gen drift
+
+End-to-end (`scripts/snapshot-mode.e2e.test.ts`, real scripts in a temp worktree, fixture snapshot,
+stub toolchain, no network, no sleeps):
+
+- [ ] `on` writes `.tddy/snapshot-mode` with the SHA; `off` removes it
+- [ ] With the marker, the `./dev` cargo wrapper, `./test`, `./web-dev --build` and `./release`
+  exit non-zero with exactly the approved error; without it the guard path does not refuse
+- [ ] A launcher resolves its binaries from `TDDY_WORKSPACE_BIN_DIR` (the fixture set), not `target/`
+- [ ] On linux with Rust changes on the stack base, `on` exits 2 asking for `build-local` from the parent SHA, no marker
+- [ ] On darwin with an empty cache, `on` exits 2 with exactly `snapshot-only mode: no CI snapshot is published for darwin. Run ./snapshot-mode build-local to build the snapshot set with ./release into the local cache, or decline to stay in full mode.` and writes no marker; with a populated local cache it switches on
 
 ## Decisions & Trade-offs
 
@@ -136,9 +156,9 @@ error string, not by building Rust. Scoped verification: `./dev bun test scripts
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` (Step 2b — nothing relevant)
 - [x] Create/update PRD documentation
 - [x] Create changeset (this document)
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
-- [ ] USER REVIEW — acceptance tests
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
+- [x] USER REVIEW — acceptance tests (approved as revised-4, 22 tests)
 - [ ] TDD Red — write failing unit/integration tests
 - [ ] TDD Green — implement with quality code
 - [ ] Update documentation with progress
