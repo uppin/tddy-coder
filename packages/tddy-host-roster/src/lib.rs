@@ -8,6 +8,7 @@ use std::time::Duration;
 pub mod activity;
 pub mod disk;
 pub mod examples;
+pub mod install;
 pub mod model;
 pub mod poller;
 pub mod port_adapter;
@@ -20,6 +21,10 @@ pub mod store;
 
 pub use disk::{peer_disk_failure, RemoteShellDiskProbe};
 pub use examples::example_launch_script;
+pub use install::{
+    install_launch_scripts, probe_launch_scripts, LaunchInstallOutcome, LAUNCH_BIN_DIR,
+    START_SCRIPT_NAME,
+};
 pub use model::{
     launch_script_sha256, AutoHost, DiskReading, HostDescription, HostDisk, HostLaunchScript,
     HostLaunchScriptSet, ManualHost, Reachability, RosterEntry, RosterError, RosterHostKind,

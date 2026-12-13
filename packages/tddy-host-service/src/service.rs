@@ -29,7 +29,9 @@ use tddy_service::proto::host::{
     GetHostLaunchScriptExampleRequest, GetHostLaunchScriptExampleResponse,
     GetHostLaunchScriptsRequest, GetHostLaunchScriptsResponse, GetHostLifecycleRequest,
     GetHostLifecycleResponse, HostLifecycleOpRequest, HostLifecycleOpResponse, HostRosterEvent,
-    ListHostRosterRequest, ListHostRosterResponse, PutHostLaunchScriptRequest,
+    InstallHostLaunchScriptsRequest, InstallHostLaunchScriptsResponse, ListHostRosterRequest,
+    ListHostRosterResponse, ProbeHostLaunchScriptsRequest, ProbeHostLaunchScriptsResponse,
+    PutHostLaunchScriptRequest,
     PutHostLaunchScriptResponse, RemoveRosterHostRequest, RemoveRosterHostResponse,
     WatchHostRosterRequest,
 };
@@ -415,6 +417,20 @@ impl HostService for HostServiceImpl {
         request: Request<GetHostLaunchScriptExampleRequest>,
     ) -> Result<Response<GetHostLaunchScriptExampleResponse>, Status> {
         self.get_host_launch_script_example_impl(request).await
+    }
+
+    async fn install_host_launch_scripts(
+        &self,
+        request: Request<InstallHostLaunchScriptsRequest>,
+    ) -> Result<Response<InstallHostLaunchScriptsResponse>, Status> {
+        self.install_host_launch_scripts_impl(request).await
+    }
+
+    async fn probe_host_launch_scripts(
+        &self,
+        request: Request<ProbeHostLaunchScriptsRequest>,
+    ) -> Result<Response<ProbeHostLaunchScriptsResponse>, Status> {
+        self.probe_host_launch_scripts_impl(request).await
     }
 
     async fn get_host_disk(

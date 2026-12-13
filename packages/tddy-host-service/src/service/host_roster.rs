@@ -11,6 +11,8 @@ use tddy_service::proto::host::{
     AddRosterHostRequest, AddRosterHostResponse, GetHostDiskRequest, GetHostDiskResponse,
     GetHostLaunchScriptExampleRequest, GetHostLaunchScriptExampleResponse,
     GetHostLaunchScriptsRequest, GetHostLaunchScriptsResponse, HostDisk, HostRosterEvent,
+    InstallHostLaunchScriptsRequest, InstallHostLaunchScriptsResponse,
+    ProbeHostLaunchScriptsRequest, ProbeHostLaunchScriptsResponse,
     ListHostRosterRequest, ListHostRosterResponse, PutHostLaunchScriptRequest,
     PutHostLaunchScriptResponse, RemoveRosterHostRequest, RemoveRosterHostResponse,
     WatchHostRosterRequest,
@@ -199,6 +201,22 @@ impl HostServiceImpl {
             body,
             kind: kind as i32,
         }))
+    }
+
+    // TODO(n2): serve through the roster port once it carries install and probe
+    pub(crate) async fn install_host_launch_scripts_impl(
+        &self,
+        _request: Request<InstallHostLaunchScriptsRequest>,
+    ) -> Result<Response<InstallHostLaunchScriptsResponse>, Status> {
+        Err(Status::unimplemented("host launch script install is not implemented yet"))
+    }
+
+    // TODO(n2): serve through the roster port once it carries install and probe
+    pub(crate) async fn probe_host_launch_scripts_impl(
+        &self,
+        _request: Request<ProbeHostLaunchScriptsRequest>,
+    ) -> Result<Response<ProbeHostLaunchScriptsResponse>, Status> {
+        Err(Status::unimplemented("host launch script probe is not implemented yet"))
     }
 
     pub(crate) async fn get_host_disk_impl(

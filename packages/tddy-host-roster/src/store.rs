@@ -104,6 +104,18 @@ impl HostRosterStore {
             }))
     }
 
+    /// Record that the script `name` cached for `host_id` is installed on the host with
+    /// hash `sha256` (#host-launch 2/5). Putting a new body for that name clears it.
+    pub fn record_installed_launch_script(
+        &self,
+        _session_dir: &Path,
+        _host_id: &str,
+        _name: &str,
+        _sha256: &str,
+    ) -> Result<(), RosterError> {
+        todo!("n2: implement record_installed_launch_script")
+    }
+
     /// Change the record in `session_dir` and write it back.
     pub fn update(
         &self,

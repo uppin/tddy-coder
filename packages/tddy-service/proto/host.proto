@@ -159,6 +159,14 @@ service HostService {
   // The example launch script for a host's kind, with no real-host data in it.
   rpc GetHostLaunchScriptExample(GetHostLaunchScriptExampleRequest) returns (GetHostLaunchScriptExampleResponse);
 
+  // Install a host's cached launch scripts into ~/.tddy/bin on that host and probe
+  // them there (#host-launch 2/5). The probe starts no agent. A host with no cached
+  // scripts is FAILED_PRECONDITION and nothing is written.
+  rpc InstallHostLaunchScripts(InstallHostLaunchScriptsRequest) returns (InstallHostLaunchScriptsResponse);
+
+  // Run only the installed start script's --probe on a host; starts nothing.
+  rpc ProbeHostLaunchScripts(ProbeHostLaunchScriptsRequest) returns (ProbeHostLaunchScriptsResponse);
+
   // This daemon's free disk (the filesystem holding its data dir), routed by `daemon_instance_id`.
   rpc GetHostDisk(GetHostDiskRequest) returns (GetHostDiskResponse);
 }
@@ -830,6 +838,9 @@ message HostLaunchScript {
   // SHA-256 of the body's exact bytes, lowercase hex.
   string sha256 = 3;
   uint64 updated_unix_ms = 4;
+  // Hash of the copy installed on the host (#host-launch 2/5); empty when this exact
+  // body was never installed there.
+  string installed_sha256 = 5;
 }
 
 message PutHostLaunchScriptRequest {
@@ -866,6 +877,29 @@ message GetHostLaunchScriptExampleRequest {
 message GetHostLaunchScriptExampleResponse {
   string body = 1;
   RosterHostKindProto kind = 2;
+}
+
+message InstallHostLaunchScriptsRequest {
+  string session_token = 1;
+  string session_id = 2;
+  string host_id = 3;
+  string daemon_instance_id = 4;
+}
+
+message InstallHostLaunchScriptsResponse {
+  repeated HostLaunchScript installed = 1;
+  string probe_output = 2;
+}
+
+message ProbeHostLaunchScriptsRequest {
+  string session_token = 1;
+  string session_id = 2;
+  string host_id = 3;
+  string daemon_instance_id = 4;
+}
+
+message ProbeHostLaunchScriptsResponse {
+  string probe_output = 1;
 }
 
 message GetHostDiskRequest {
