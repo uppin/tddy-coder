@@ -282,7 +282,7 @@ answers `UNAVAILABLE` and `Rejected` answers `PERMISSION_DENIED`. The daemon wir
 provider and the shared `TaskRegistry` through `wire_coder`
 (`tddy-daemon/src/coder_credential_source.rs`).
 
-## Hosts roster — `ListHostRoster`, `WatchHostRoster`, `AddRosterHost`, `RemoveRosterHost`, `GetHostDisk`
+## Hosts roster — `ListHostRoster`, `WatchHostRoster`, `AddRosterHost`, `RemoveRosterHost`, `GetHostDisk`, `PutHostLaunchScript`, `GetHostLaunchScripts`, `GetHostLaunchScriptExample`
 
 Every session keeps a **hosts roster** (`tddy-host-roster`): automatic entries (its own
 host, its children's hosts, its work items' sessions' hosts) computed live, manual
@@ -302,6 +302,18 @@ to the daemon it names and answers that daemon's own free disk, measured from it
 dir's filesystem with `tddy-worktree-service`'s `df -Pk` reader. Roster errors answer
 `NOT_FOUND` (unknown host, no such session), `PERMISSION_DENIED` (not the owner) and
 `INTERNAL`, with the reason in the message.
+
+Each roster host also caches **launch scripts** (`tddy-host-roster`): named bash files
+kept inline in `host-roster.yaml` beside the manual entries, each with its exact body,
+the SHA-256 of those bytes and the put time. `PutHostLaunchScript` stores one script
+(replacing any script of the same file name; the name is a plain file name, never a
+path), `GetHostLaunchScripts` reads the host's set (empty for a host with none), and
+`GetHostLaunchScriptExample` answers the shipped example for the host's kind — the
+Coder example for Coder hosts, the SSH example for SSH hosts — with that kind. Daemon
+and VM hosts have no example: that is an error, never a guessed script. A put or read
+for a host that is not on the caller's roster is `NOT_FOUND` and stores nothing. The
+orchestrator reaches the same three operations as the `PutHostLaunchScript`,
+`GetHostLaunchScripts` and `GetHostLaunchScriptExample` task tools.
 
 The roster's changes are watchable: the daemon's host-activity publisher (in the roster
 crate, wired in `tddy-daemon` beside the poller) turns each roster update and each

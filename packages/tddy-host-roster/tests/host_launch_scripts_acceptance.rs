@@ -1,6 +1,6 @@
 //! A host's launch scripts cached on its roster entry (#host-launch 1/5): put stores the
 //! body inline with its hash, get returns it, and the shipped examples carry no real-host
-//! data. Feature: docs/dev/1-WIP/2026-12-13-host-launch-script-store-prd.md
+//! data. Feature: `docs/dev/changesets/2026-12-13-host-launch-script-store.md`
 
 use std::sync::Arc;
 

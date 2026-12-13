@@ -317,10 +317,11 @@ async fn answer(
             let host_id = host_id_argument(&args)?;
             port.get_host_launch_scripts(home, &host_id).await
         }
-        _ => {
+        GET_HOST_LAUNCH_SCRIPT_EXAMPLE => {
             let host_id = host_id_argument(&args)?;
             port.get_host_launch_script_example(home, &host_id).await
         }
+        _ => Err(format!("unknown host tool: {tool_name}")),
     }
 }
 
