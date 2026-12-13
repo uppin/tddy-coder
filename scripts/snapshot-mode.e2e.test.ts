@@ -71,6 +71,14 @@ class ASnapshotWorktree {
     this.stub("cargo", "#!/bin/sh\necho stub-cargo \"$@\"\n");
     this.stub("bun", "#!/bin/sh\necho stub-bun \"$@\"\n");
     this.stub("docker", "#!/bin/sh\necho stub-docker \"$@\"\n");
+    // The readiness probes (LiveKit container, daemon /api/config) must answer without network
+    // or real servers: curl always reports 200, so a started stub binary is treated as ready and
+    // the run ends on the binary's own exit instead of a poll timeout.
+    this.stub("curl", "#!/bin/sh\necho 200\n");
+    // The repo files a real worktree always carries and ./web-dev reads: the daemon config it
+    // renders for the run, and the LiveKit image its container start names.
+    symlinkSync(join(REPO_ROOT, "dev.daemon.yaml"), join(this.root, "dev.daemon.yaml"));
+    symlinkSync(join(REPO_ROOT, ".config"), join(this.root, ".config"));
   }
 
   private stub(name: string, body: string): void {

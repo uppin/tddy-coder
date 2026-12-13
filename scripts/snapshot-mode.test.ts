@@ -1,4 +1,6 @@
 import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import {
   guardDecision,
   localBuildAsk,
@@ -10,11 +12,47 @@ import {
 } from "./snapshot-mode";
 
 /**
- * Snapshot-only worktree mode decisions (#snapshot-only 1/2).
+ * Snapshot-only worktree mode decisions (#snapshot-only 1/3).
  * Plan: docs/dev/1-WIP/2026-12-13-snapshot-only-mode.md
  */
 
 const SHA = "833f543a1c0ffee0000000000000000000000000";
+
+/** A `NAME='...'` template from the shell half of the contract, `./snapshot-mode`. */
+const shellTemplate = (name: string): string => {
+  const text = readFileSync(join(import.meta.dir, "..", "snapshot-mode"), "utf8");
+  const match = text.match(new RegExp(`^${name}='([^']*)'$`, "m"));
+  if (!match) {
+    throw new Error(`missing template ${name} in ./snapshot-mode`);
+  }
+  return match[1];
+};
+
+describe("the shell side states the same approved texts as this module", () => {
+  test("the refusal the shell guards print matches snapshotGuardError", () => {
+    // When / Then
+    expect(shellTemplate("SNAPSHOT_MODE_GUARD_TEXT").replace("%s", SHA)).toBe(
+      snapshotGuardError(SHA),
+    );
+  });
+
+  test("the build-local ask the shell prints matches localBuildAsk", () => {
+    // When / Then
+    expect(shellTemplate("SNAPSHOT_MODE_LOCAL_BUILD_ASK").replace("%s", SHA)).toBe(
+      localBuildAsk(`the master snapshot does not contain the Rust changes on ${SHA}`),
+    );
+  });
+
+  test("the darwin ask the shell prints matches the target's localBuild ask", () => {
+    // Given
+    const target = snapshotTarget("darwin", "arm64");
+    if (!("localBuild" in target)) {
+      throw new Error("darwin must map to a localBuild ask");
+    }
+    // When / Then
+    expect(shellTemplate("SNAPSHOT_MODE_DARWIN_ASK")).toBe(target.localBuild);
+  });
+});
 
 describe("snapshotGuardError", () => {
   test("names the snapshot and the way out", () => {

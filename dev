@@ -4,8 +4,32 @@
 #
 # If nix fails with "getting attributes of path /nix/store/...-nodejs-...: No such file or directory",
 # the GC-rooted profile is stale: rm -rf .nix-profile && ./dev <command>  (rebuilds the shell).
+#
+# Snapshot-only mode (#snapshot-only 1/3): with a .tddy/snapshot-mode marker, `./dev cargo …` is
+# refused before the shell is even built, and the wrapper `./snapshot-mode on` wrote at
+# .tddy/snapshot-mode-bin/cargo is put FIRST on PATH inside the shell — so a cargo anything else
+# in the shell invokes (a script, a tool) hits the wrapper, not the toolchain. The prepend runs
+# inside the shell (`bash -c 'export PATH=…'`) because `nix develop -c` fronts the dev shell's
+# own PATH and would bury a prepend done outside it.
 if [ $# -eq 0 ]; then
   exec nix develop --profile ./.nix-profile
-else
-  exec nix develop --profile ./.nix-profile -c "$@"
 fi
+
+root="$(cd "$(dirname "$0")" && pwd)"
+# shellcheck source=./snapshot-mode
+source "$root/snapshot-mode"
+
+if snapshot_sha="$(snapshot_mode_read_sha "$root")"; then
+  if [ "$1" = "cargo" ]; then
+    snapshot_mode_guard_error "$snapshot_sha"
+    exit 1
+  fi
+  if [ ! -x "$root/.tddy/snapshot-mode-bin/cargo" ]; then
+    echo "snapshot-only mode: the cargo wrapper is missing; re-run ./snapshot-mode on (or off)." >&2
+    exit 1
+  fi
+  exec nix develop --profile ./.nix-profile -c bash -c 'export PATH="$1:$PATH"; shift; exec "$@"' \
+    snapshot-mode-dev "$root/.tddy/snapshot-mode-bin" "$@"
+fi
+
+exec nix develop --profile ./.nix-profile -c "$@"

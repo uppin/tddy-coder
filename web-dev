@@ -76,6 +76,10 @@ source scripts/dev-livekit.sh
 # macOS /bin/bash 3.2 too, where neither works.
 # shellcheck source=scripts/dev-process.sh
 source scripts/dev-process.sh
+# Snapshot-only mode (#snapshot-only 1/3): the marker check, the Rust-build refusal and the
+# TDDY_WORKSPACE_BIN_DIR the snapshot cache is staged as.
+# shellcheck source=./snapshot-mode
+source ./snapshot-mode
 
 daemon_pid=""
 vite_pid=""
@@ -155,6 +159,19 @@ for arg in "$@"; do
   esac
 done
 set -- "${filtered_args[@]+"${filtered_args[@]}"}"
+
+# Snapshot-only mode (#snapshot-only 1/3): with a marker, --build is refused exactly like every
+# other Rust build, the binaries come from the snapshot cache, and the cargo build below is
+# skipped — the snapshot already contains them.
+snapshot_sha=""
+if snapshot_sha="$(snapshot_mode_read_sha "$PWD")"; then
+  if [ "$WANT_BUILD" = "true" ]; then
+    snapshot_mode_guard_error "$snapshot_sha"
+    exit 1
+  fi
+  export TDDY_WORKSPACE_BIN_DIR="$(snapshot_mode_cache_dir "$snapshot_sha")"
+  echo "=== Snapshot mode: Rust binaries from ${TDDY_WORKSPACE_BIN_DIR} (snapshot ${snapshot_sha}); cargo builds are refused ==="
+fi
 
 WEB_HOST="${WEB_HOST:-127.0.0.1}"
 # Daemon YAML path for this script (not the generic CONFIG env var from .env).
@@ -242,13 +259,21 @@ else
   done
   build_display="$BUILD_TARGETS"
 fi
-echo "=== Building (debug): ${build_display} ==="
-if ! ./dev cargo build "${build_pkg_args[@]}"; then
-  echo "Error: build failed — not starting the daemon." >&2
-  exit 1
+if [ -n "$snapshot_sha" ]; then
+  echo "=== Snapshot mode: skipping the Rust build; the daemon comes from ${TDDY_WORKSPACE_BIN_DIR} ==="
+else
+  echo "=== Building (debug): ${build_display} ==="
+  if ! ./dev cargo build "${build_pkg_args[@]}"; then
+    echo "Error: build failed — not starting the daemon." >&2
+    exit 1
+  fi
 fi
 
-DAEMON_BIN="${CARGO_TARGET_DIR:-target}/debug/tddy-daemon"
+if [ -n "$snapshot_sha" ]; then
+  DAEMON_BIN="${TDDY_WORKSPACE_BIN_DIR}/tddy-daemon"
+else
+  DAEMON_BIN="${CARGO_TARGET_DIR:-target}/debug/tddy-daemon"
+fi
 if [ ! -x "$DAEMON_BIN" ]; then
   echo "Error: ${DAEMON_BIN} not found after build." >&2
   exit 1

@@ -1,0 +1,375 @@
+#!/usr/bin/env bash
+# Snapshot-only worktree mode (#snapshot-only 1/3) — run a worktree on CI snapshot binaries only.
+#
+# Usage: ./snapshot-mode on [--snapshot-dir <dir> --sha <sha>] [--refresh]
+#        ./snapshot-mode off
+#        ./snapshot-mode status
+#        ./snapshot-mode build-local
+#
+#   on              Verify and cache the newest green-master snapshot into the per-host cache
+#                   (~/.cache/tddy/snapshots/<sha>/), record its SHA in .tddy/snapshot-mode, and
+#                   write the cargo wrapper the ./dev shell puts on PATH. Every Rust build in the
+#                   worktree then refuses with the guard error; ./web-dev, ./desktop-dev and the
+#                   web tests resolve binaries from the cache instead of target/.
+#                   --snapshot-dir + --sha stage an existing directory (a build-local result, or
+#                   the test seam) instead of fetching; both flags are needed together.
+#                   --refresh re-downloads even when the SHA is already cached; caching is
+#                   otherwise explicit and never refreshed behind the worktree's back.
+#   off             Remove the marker and the wrapper; builds work normally again.
+#   status          Say which mode this worktree is in.
+#   build-local     ./release the snapshot set into the per-host cache keyed by the commit SHA,
+#                   then say how to switch on from it. The operator's explicit ask — never run
+#                   automatically, and never from inside `on`: where no CI snapshot serves the
+#                   worktree (darwin; a stack base with Rust changes), `on` exits 2 with the ask
+#                   and switches nothing on.
+#
+# Skew: a snapshot newer than the worktree's base warns; proto or generated-code drift fails —
+# a snapshot whose protocol does not match this worktree is never used. There is no fallback of
+# any kind: a missing or drifted snapshot fails, it never builds Rust instead.
+#
+# Test seams (docs/dev/1-WIP/2026-12-13-snapshot-only-mode.md § Draft PR contract), used by
+# scripts/snapshot-mode.e2e.test.ts and only there:
+#   --snapshot-dir/--sha          stage a local directory instead of fetching
+#   TDDY_SNAPSHOT_CACHE_ROOT      cache root (default ~/.cache/tddy/snapshots)
+#   TDDY_SNAPSHOT_PLATFORM/_ARCH  host override (default uname)
+#   TDDY_SNAPSHOT_ANCESTOR_SHA    set: the stack base carries Rust changes the master snapshot
+#                                 lacks, so `on` exits 2 with the build-local ask naming it;
+#                                 unset, production derives the base from git and checks the diff
+#
+# This file is also a library: `./dev`, `./test`, `./release`, `./web-dev` and `./desktop-dev`
+# source it for the guard functions below. Sourcing defines functions only — the verbs run only
+# when the file is executed.
+
+# --- Library (safe to source; no options, no side effects) --------------------------------------
+
+SNAPSHOT_MODE_GUARD_TEXT='snapshot-only mode: Rust builds are disabled in this worktree (snapshot %s). Run ./snapshot-mode off to build Rust.'
+SNAPSHOT_MODE_DARWIN_ASK='snapshot-only mode: no CI snapshot is published for darwin. Run ./snapshot-mode build-local to build the snapshot set with ./release into the local cache, or decline to stay in full mode.'
+SNAPSHOT_MODE_LOCAL_BUILD_ASK='snapshot-only mode: the master snapshot does not contain the Rust changes on %s. Run ./snapshot-mode build-local to build the snapshot set with ./release into the local cache, or decline to stay in full mode.'
+
+# Print the SHA recorded in <root>/.tddy/snapshot-mode; non-zero exit when the worktree is not
+# in snapshot mode. Callers keep their own `set -e` discipline: `sha="$(... || true)"`.
+snapshot_mode_read_sha() {
+  local marker="$1/.tddy/snapshot-mode" sha
+  [ -f "$marker" ] || return 1
+  sha="$(head -n 1 "$marker" | tr -d '[:space:]')"
+  [ -n "$sha" ] || return 1
+  printf '%s\n' "$sha"
+}
+
+# The per-host cache directory for one snapshot SHA.
+snapshot_mode_cache_dir() {
+  printf '%s\n' "${TDDY_SNAPSHOT_CACHE_ROOT:-$HOME/.cache/tddy/snapshots}/$1"
+}
+
+# Print the approved refusal for a Rust build in the worktree marked with <sha>.
+snapshot_mode_guard_error() {
+  printf "${SNAPSHOT_MODE_GUARD_TEXT}\n" "$1" >&2
+}
+
+# Export TDDY_WORKSPACE_BIN_DIR=<cache> for a snapshot-mode launcher and say so. Callers pass
+# their own root; a full-mode worktree is left byte-for-byte untouched.
+snapshot_mode_export_bin_dir() {
+  local sha
+  sha="$(snapshot_mode_read_sha "$1")" || return 1
+  export TDDY_WORKSPACE_BIN_DIR="$(snapshot_mode_cache_dir "$sha")"
+  echo "=== Snapshot mode: Rust binaries from ${TDDY_WORKSPACE_BIN_DIR} (snapshot ${sha}); cargo builds are refused ==="
+}
+
+# The newest snapshot already in the per-host cache — the way a darwin host uses its own
+# build-local result. A directory named like a commit SHA, newest first.
+snapshot_mode_newest_cached_sha() {
+  local cache_root="${TDDY_SNAPSHOT_CACHE_ROOT:-$HOME/.cache/tddy/snapshots}" entry
+  [ -d "$cache_root" ] || return 1
+  for entry in $(ls -1t "$cache_root" 2>/dev/null); do
+    if [[ "$entry" =~ ^[0-9a-f]{40}$ ]]; then
+      printf '%s\n' "$entry"
+      return 0
+    fi
+  done
+  return 1
+}
+
+# owner/repo of this checkout's origin, for `gh release` and the snapshot tag.
+snapshot_mode_github_repo() {
+  local url path
+  url="$(git remote get-url origin)" || {
+    echo "snapshot-mode: no origin remote to fetch a snapshot from" >&2
+    return 1
+  }
+  case "$url" in
+    git@github.com:*) path="${url#git@github.com:}" ;;
+    ssh://git@github.com/*) path="${url#ssh://git@github.com/}" ;;
+    https://github.com/*) path="${url#https://github.com/}" ;;
+    *)
+      echo "snapshot-mode: origin is not a GitHub remote: $url" >&2
+      return 1
+      ;;
+  esac
+  printf '%s\n' "${path%.git}"
+}
+
+# The bun-style arch name snapshotTarget maps: x86_64 → x64, aarch64/arm64 → arm64.
+snapshot_mode_arch() {
+  if [ -n "${TDDY_SNAPSHOT_ARCH:-}" ]; then
+    printf '%s\n' "$TDDY_SNAPSHOT_ARCH"
+    return 0
+  fi
+  case "$(uname -m)" in
+    x86_64) printf 'x64\n' ;;
+    aarch64 | arm64) printf 'arm64\n' ;;
+    *)
+      echo "snapshot-mode: unsupported architecture: $(uname -m)" >&2
+      return 2
+      ;;
+  esac
+}
+
+# --- Verbs (executed only) ----------------------------------------------------------------------------------
+
+if [[ "${BASH_SOURCE[0]}" != "$0" ]]; then
+  return 0 2>/dev/null || true
+fi
+
+set -euo pipefail
+
+usage() {
+  echo "usage: ./snapshot-mode on [--snapshot-dir <dir> --sha <sha>] [--refresh] | off | status | build-local" >&2
+}
+
+activate() {
+  local root="$1" sha="$2" wrapper_dir="$root/.tddy/snapshot-mode-bin"
+  mkdir -p "$root/.tddy"
+  printf '%s\n' "$sha" > "$root/.tddy/snapshot-mode"
+  # The wrapper stands in for cargo inside the ./dev shell; ./dev puts this directory first on
+  # PATH when the marker exists. It refuses every invocation — cargo's only job here is to build.
+  # The guard text comes from this same file's library half, sourced below, so the shell side has
+  # exactly one copy of it.
+  mkdir -p "$wrapper_dir"
+  cat > "$wrapper_dir/cargo" <<'WRAPPER'
+#!/usr/bin/env bash
+# Generated by ./snapshot-mode on — every cargo invocation in snapshot mode is refused.
+root="$(cd "$(dirname "$0")/../.." && pwd)"
+# shellcheck source=./snapshot-mode
+source "$root/snapshot-mode"
+marker="$root/.tddy/snapshot-mode"
+if [ ! -f "$marker" ]; then
+  echo "snapshot-only mode: the cargo wrapper is stale (no .tddy/snapshot-mode marker); re-run ./snapshot-mode on or off." >&2
+  exit 1
+fi
+sha="$(head -n 1 "$marker" | tr -d '[:space:]')"
+snapshot_mode_guard_error "$sha"
+exit 1
+WRAPPER
+  chmod 0755 "$wrapper_dir/cargo"
+  echo "snapshot-only mode: on (snapshot ${sha})"
+  echo "  binaries: $(snapshot_mode_cache_dir "$sha")"
+}
+
+verify_sums() {
+  # <dir>: every file SHA256SUMS lists must match. Fail-closed: a snapshot that does not verify
+  # is never cached, never used.
+  (cd "$1" && sha256sum --check --quiet SHA256SUMS) || {
+    echo "snapshot-mode: SHA256SUMS verification failed for $1" >&2
+    exit 1
+  }
+}
+
+on_from_dir() {
+  local root="$1" dir="$2" sha="$3" cache
+  [ -d "$dir" ] || { echo "snapshot-mode: not a directory: $dir" >&2; exit 1; }
+  [ -f "$dir/SHA256SUMS" ] || { echo "snapshot-mode: no SHA256SUMS in $dir" >&2; exit 1; }
+  verify_sums "$dir"
+  cache="$(snapshot_mode_cache_dir "$sha")"
+  # Restage, never merge: the directory names exactly what this cache entry holds.
+  rm -rf "$cache"
+  mkdir -p "$cache"
+  cp -a "$dir/." "$cache/"
+  activate "$root" "$sha"
+}
+
+# The Rust paths whose change a master snapshot cannot cover: the snapshot was built from master,
+# so anything Rust-side this branch carries is missing from it.
+RUST_PATHS='*.rs Cargo.toml Cargo.lock rust-toolchain* flake.nix .cargo'
+
+on_from_release() {
+  local root="$1" refresh="$2" platform arch
+  platform="${TDDY_SNAPSHOT_PLATFORM:-$(uname -s | tr '[:upper:]' '[:lower:]')}"
+  arch="$(snapshot_mode_arch)" || exit $?
+
+  case "$platform" in
+    darwin)
+      # A populated local cache is used exactly like a CI snapshot; an empty one stops and asks.
+      local cached
+      cached="$(snapshot_mode_newest_cached_sha)" || {
+        printf '%s\n' "$SNAPSHOT_MODE_DARWIN_ASK" >&2
+        exit 2
+      }
+      activate "$root" "$cached"
+      return 0
+      ;;
+    linux) ;;
+    *)
+      echo "snapshot-mode: unsupported platform: $platform" >&2
+      exit 2
+      ;;
+  esac
+
+  # Before anything is fetched: does this worktree's stack carry Rust the master snapshot lacks?
+  # The test seam short-circuits (the fixture has no git); production derives the base and checks.
+  if [ -n "${TDDY_SNAPSHOT_ANCESTOR_SHA:-}" ]; then
+    printf "${SNAPSHOT_MODE_LOCAL_BUILD_ASK}\n" "$TDDY_SNAPSHOT_ANCESTOR_SHA" >&2
+    exit 2
+  fi
+  local base
+  base="$(git merge-base HEAD "$(git rev-parse --verify origin/master)")" || {
+    echo "snapshot-mode: cannot determine this worktree's base against origin/master" >&2
+    exit 1
+  }
+  # shellcheck disable=SC2086 # RUST_PATHS is a space-separated pathspec list by design
+  if git diff --name-only "${base}..HEAD" -- ${RUST_PATHS} | grep -q .; then
+    printf "${SNAPSHOT_MODE_LOCAL_BUILD_ASK}\n" "$base" >&2
+    exit 2
+  fi
+
+  local repo snapshot_sha cache
+  repo="$(snapshot_mode_github_repo)" || exit 1
+  git fetch --force --no-tags origin 'refs/tags/snapshot:refs/tags/snapshot' >/dev/null 2>&1 || {
+    echo "snapshot-mode: could not fetch the snapshot tag from ${repo}" >&2
+    exit 1
+  }
+  snapshot_sha="$(git rev-parse 'snapshot^{commit}')" || {
+    echo "snapshot-mode: the snapshot tag does not name a commit" >&2
+    exit 1
+  }
+  cache="$(snapshot_mode_cache_dir "$snapshot_sha")"
+  if [ "$refresh" != "true" ] && [ -d "$cache" ]; then
+    echo "snapshot-mode: reusing cached snapshot ${snapshot_sha} (refresh explicitly with: ./snapshot-mode on --refresh)"
+  else
+    local triple tmp
+    if [ "$arch" = "x64" ]; then
+      triple="x86_64-unknown-linux-gnu"
+    else
+      triple="aarch64-unknown-linux-gnu"
+    fi
+    tmp="$(mktemp -d)"
+    TMP_SNAPSHOT_DOWNLOAD="$tmp"
+    trap 'rm -rf "${TMP_SNAPSHOT_DOWNLOAD:-}"' EXIT
+    gh release download snapshot --repo "$repo" \
+      --pattern "tddy-snapshot-${triple}.tar.gz" --pattern 'SHA256SUMS' --dir "$tmp" || {
+      echo "snapshot-mode: could not download the snapshot release from ${repo}" >&2
+      exit 1
+    }
+    (cd "$tmp" && sha256sum --check --quiet --ignore-missing SHA256SUMS) || {
+      echo "snapshot-mode: SHA256SUMS verification failed for the downloaded snapshot" >&2
+      exit 1
+    }
+    mkdir -p "$cache"
+    tar -xzf "$tmp/tddy-snapshot-${triple}.tar.gz" -C "$cache"
+    rm -rf "$tmp"
+    trap - EXIT
+  fi
+
+  # Skew: newer-than-base warns; proto or generated-code drift fails — the snapshot's binaries
+  # would speak a protocol this worktree does not.
+  if [ "$base" != "$snapshot_sha" ] && git merge-base --is-ancestor "$base" "$snapshot_sha"; then
+    echo "snapshot-mode: warning: snapshot ${snapshot_sha} is newer than this worktree's base ${base}" >&2
+  fi
+  if git diff --name-only "${snapshot_sha}..HEAD" -- '*.proto' ':(glob)**/src/gen/*' | grep -q .; then
+    echo "snapshot-mode: proto or generated-code drift between this worktree and snapshot ${snapshot_sha}; turn snapshot mode off or refresh the snapshot." >&2
+    exit 1
+  fi
+
+  activate "$root" "$snapshot_sha"
+}
+
+cmd_on() {
+  local snapshot_dir="" sha_arg="" refresh=false
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --snapshot-dir)
+        [ $# -ge 2 ] || { echo "snapshot-mode: --snapshot-dir needs a value" >&2; usage; exit 2; }
+        snapshot_dir="$2"
+        shift 2
+        ;;
+      --sha)
+        [ $# -ge 2 ] || { echo "snapshot-mode: --sha needs a value" >&2; usage; exit 2; }
+        sha_arg="$2"
+        shift 2
+        ;;
+      --refresh) refresh=true; shift ;;
+      -h | --help) usage; exit 0 ;;
+      *)
+        echo "snapshot-mode: unknown argument: $1" >&2
+        usage
+        exit 2
+        ;;
+    esac
+  done
+  if [ -n "$snapshot_dir" ] && [ -n "$sha_arg" ]; then
+    on_from_dir "$(pwd)" "$snapshot_dir" "$sha_arg"
+    return 0
+  fi
+  if [ -n "$snapshot_dir" ] || [ -n "$sha_arg" ]; then
+    echo "snapshot-mode: --snapshot-dir and --sha must be given together" >&2
+    usage
+    exit 2
+  fi
+  on_from_release "$(pwd)" "$refresh"
+}
+
+cmd_off() {
+  local root
+  root="$(pwd)"
+  rm -f "$root/.tddy/snapshot-mode"
+  rm -rf "$root/.tddy/snapshot-mode-bin"
+  echo "snapshot-only mode: off"
+}
+
+cmd_status() {
+  local sha cache
+  sha="$(snapshot_mode_read_sha "$(pwd)")" || {
+    echo "snapshot-only mode: off (full mode; Rust builds allowed)"
+    return 0
+  }
+  cache="$(snapshot_mode_cache_dir "$sha")"
+  echo "snapshot-only mode: on (snapshot ${sha})"
+  echo "  binaries: ${cache}"
+}
+
+cmd_build_local() {
+  local root sha cache
+  root="$(pwd)"
+  # build-local IS the operator's approval to build Rust; the worktree must not be switched on
+  # while it runs, or ./release would refuse its own build.
+  if sha="$(snapshot_mode_read_sha "$root")"; then
+    echo "snapshot-mode: this worktree is already in snapshot mode (${sha}); run ./snapshot-mode off before build-local." >&2
+    exit 1
+  fi
+  sha="$(git rev-parse HEAD)" || exit 1
+  cache="$(snapshot_mode_cache_dir "$sha")"
+  echo "snapshot-mode: building the snapshot set with ./release → ${cache}"
+  ./release
+  bash scripts/stage-release-set.sh target/release "$cache"
+  # The example the web-side suites exec, beside the installed set like the CI tarball has it.
+  mkdir -p "$cache/examples"
+  ./dev cargo build --release -p tddy-livekit --example echo_server
+  install -m 0755 target/release/examples/echo_server "$cache/examples/echo_server"
+  rm -f "$cache/SHA256SUMS"
+  (cd "$cache" && sha256sum -- * examples/* > SHA256SUMS)
+  echo "snapshot-mode: built the snapshot set for ${sha}. Switch on with:"
+  echo "  ./snapshot-mode on --snapshot-dir ${cache} --sha ${sha}"
+}
+
+case "${1:-}" in
+  on) shift; cmd_on "$@" ;;
+  off) cmd_off ;;
+  status) cmd_status ;;
+  build-local) shift; cmd_build_local "$@" ;;
+  -h | --help) usage ;;
+  "") usage; exit 2 ;;
+  *)
+    echo "snapshot-mode: unknown command: $1" >&2
+    usage
+    exit 2
+    ;;
+esac

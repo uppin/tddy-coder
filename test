@@ -9,6 +9,15 @@
 set -e
 cd "$(dirname "$0")"
 
+# Snapshot-only mode (#snapshot-only 1/3): ./test builds Rust before anything runs, so a
+# snapshot-mode worktree refuses it whole — web tests run through `./dev bun test …` instead.
+# shellcheck source=./snapshot-mode
+source "$PWD/snapshot-mode"
+if snapshot_sha="$(snapshot_mode_read_sha "$PWD")"; then
+  snapshot_mode_guard_error "$snapshot_sha"
+  exit 1
+fi
+
 nix develop --profile ./.nix-profile -c bash -c '
   set -e
   set -o pipefail

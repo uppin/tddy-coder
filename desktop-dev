@@ -95,6 +95,10 @@ set -- "${filtered_args[@]+"${filtered_args[@]}"}"
 # shared with ./web-dev so the two launchers cannot drift apart.
 # shellcheck source=scripts/dev-runtime-binaries.sh
 source "$PROJECT_ROOT/scripts/dev-runtime-binaries.sh"
+# Snapshot-only mode (#snapshot-only 1/3): marker check and the TDDY_WORKSPACE_BIN_DIR the
+# snapshot cache is staged as.
+# shellcheck source=./snapshot-mode
+source "$PROJECT_ROOT/snapshot-mode"
 
 # Load .env if present (does not override already-set env vars) — same as ./web-dev.
 if [[ -f .env ]]; then
@@ -165,7 +169,17 @@ if [[ "$RESOLVE_PRIVATE_REPO" == true ]]; then
   bun run local-registry-install
 fi
 
-if [[ "$WANT_BUILD" == true ]]; then
+# Snapshot-only mode (#snapshot-only 1/3): with a marker, the siblings the hosted daemon resolves
+# come from the snapshot cache and the cargo build below is skipped — the snapshot already
+# contains them. TDDY_WORKSPACE_BIN_DIR is exported before anything starts, so the app's own
+# test fixtures resolve the same set.
+snapshot_sha=""
+if snapshot_sha="$(snapshot_mode_read_sha "$PROJECT_ROOT")"; then
+  export TDDY_WORKSPACE_BIN_DIR="$(snapshot_mode_cache_dir "$snapshot_sha")"
+  echo "Snapshot mode: Rust binaries from ${TDDY_WORKSPACE_BIN_DIR} (snapshot ${snapshot_sha}); cargo builds are refused"
+fi
+
+if [[ "$WANT_BUILD" == true && -z "$snapshot_sha" ]]; then
   # tddy-desktop itself is left to `tauri dev`, which owns its build; these are the siblings it
   # resolves at runtime and never builds.
   dev_runtime_cargo_args

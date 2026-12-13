@@ -111,11 +111,12 @@ with: `snapshot-only mode: Rust builds are disabled in this worktree (snapshot <
 
 ## Implementation Milestones
 
-- [ ] M1: marker + target + cache decisions green (`scripts/snapshot-mode.test.ts`)
-- [ ] M2: `./snapshot-mode on|off|status` fetches, verifies `SHA256SUMS`, records SHA
-- [ ] M3: launchers export `TDDY_WORKSPACE_BIN_DIR` and skip their cargo builds in snapshot mode
-- [ ] M4: guards refuse Rust builds with the approved error; cargo wrapper inside `./dev`
-- [ ] M5: end-to-end check on a frontend-only worktree; `./snapshot-mode off` restores builds
+- [x] M1: marker + target + cache decisions green (`scripts/snapshot-mode.test.ts`)
+- [x] M2: `./snapshot-mode on|off|status` fetches, verifies `SHA256SUMS`, records SHA
+- [x] M3: launchers export `TDDY_WORKSPACE_BIN_DIR` and skip their cargo builds in snapshot mode
+- [x] M4: guards refuse Rust builds with the approved error; cargo wrapper inside `./dev`
+- [x] M5: end-to-end check on a frontend-only worktree; `./snapshot-mode off` restores builds
+  (the e2e suite: on/off, the four refusals, launcher resolution, the two exit-2 asks)
 
 ## Testing Plan
 
@@ -149,6 +150,25 @@ stub toolchain, no network, no sleeps):
 
 - All Q1–Q6 decisions are the operator's (2026-12-13, option A each); see the PRD. No fallback of
   any kind: a missing or drifted snapshot fails, it never builds Rust instead.
+- `/snapshot-mode on --snapshot-dir … --sha …` is the staging seam the e2e tests use; in
+  production it is also how a `build-local` result is switched on (the command prints the exact
+  invocation). No-flags `on` on darwin uses the newest local cache entry; an empty cache exits 2
+  with the ask.
+- The cargo wrapper's PATH prepend happens *inside* the `./dev` shell
+  (`nix develop -c bash -c 'export PATH=…'`): `nix develop -c` fronts the dev shell's own PATH,
+  so a prepend done outside it would be buried and the wrapper would never shadow cargo.
+- `./test` refuses wholesale in snapshot mode (it builds Rust before anything runs); the web
+  test path in snapshot mode is `./dev bun test …`.
+- `desktop-dev` in snapshot mode skips its sibling cargo build and exports
+  `TDDY_WORKSPACE_BIN_DIR` (the hosted daemon and fixtures read it); `tauri dev`'s own build of
+  tddy-desktop is outside the approved guard list (§ Scope) and is not refused here.
+- The approved e2e launcher-resolution assertion needs the files every real worktree carries;
+  the red-phase fixture symlinked only the scripts, so the fixture was completed (dev.daemon.yaml,
+  the LiveKit image reference, a 200-always curl stub for the readiness probes). Assertions and
+  expectations are unchanged — the launcher now runs its real startup path in the test.
+- The approved error/ask texts exist in two worlds by design — the TS module (unit-pinned) and
+  the shell library (e2e-pinned, and the only copy the generated cargo wrapper sources). Three
+  unit tests cross-check the two so they cannot drift apart.
 
 ## TODO
 
@@ -159,11 +179,11 @@ stub toolchain, no network, no sleeps):
 - [x] Create failing acceptance tests
 - [x] Run acceptance tests (verify they fail)
 - [x] USER REVIEW — acceptance tests (approved as revised-4, 22 tests)
-- [ ] TDD Red — write failing unit/integration tests
-- [ ] TDD Green — implement with quality code
+- [x] TDD Red — write failing unit/integration tests
+- [x] TDD Green — implement with quality code
 - [ ] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete
-- [ ] Run the touched packages' tests (`./dev bun test scripts/snapshot-mode.test.ts`) — verify pass
+- [x] Run the touched packages' tests (`./dev bun test scripts/snapshot-mode.test.ts`) — verify pass
 - [ ] Validate changes (/validate-changes)
 - [ ] Refactor issues from change validation
 - [ ] USER REVIEW — development complete

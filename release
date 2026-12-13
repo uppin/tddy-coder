@@ -35,6 +35,16 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$ROOT_DIR"
 
+# Snapshot-only mode (#snapshot-only 1/3): ./release is a Rust build and nothing else, so a
+# snapshot-mode worktree refuses it at the door — the approved build-local path runs it only
+# through ./snapshot-mode build-local, from a worktree that is not switched on.
+# shellcheck source=./snapshot-mode
+source "$ROOT_DIR/snapshot-mode"
+if snapshot_sha="$(snapshot_mode_read_sha "$ROOT_DIR")"; then
+  snapshot_mode_guard_error "$snapshot_sha"
+  exit 1
+fi
+
 DESKTOP_APP_NAME="Tddy Desktop"
 
 usage() {
