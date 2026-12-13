@@ -608,6 +608,7 @@ async fn serves_a_jails_scroll_up_history_where_the_old_coordinate_refused_it() 
             from_offset: 0,
             until_offset: 0,
             max_bytes: 0,
+            window_lines: 0,
         },
         FRAME_BUDGET_BYTES,
     )
