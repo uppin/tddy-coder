@@ -52,9 +52,15 @@ import {
   useOwnedTerminalModel,
   useTerminalModelStore,
   terminalModelKey,
+  terminalModelKeyParts,
   type TerminalModel,
   type TerminalModelKey,
 } from "./model/terminalModelStore";
+import {
+  loadPersistedViewport,
+  savePersistedViewport,
+  type PersistedTerminalViewport,
+} from "./lib/terminalViewportPersistence";
 import { useTerminalViewSlot } from "./model/terminalViewSlots";
 
 export { describeKey } from "./session/sessionDiagnostics";
@@ -95,7 +101,7 @@ function ModelBackedTerminalSession({ modelKey, ...props }: TerminalSessionProps
   const subscribeToStore = useCallback((listener: () => void) => store.subscribe(listener), [store]);
   const model = useSyncExternalStore(subscribeToStore, () => store.get(modelKey));
   if (!model) return null;
-  return <TerminalSessionView model={model} {...props} />;
+  return <TerminalSessionView model={model} modelKey={modelKey} {...props} />;
 }
 
 /**
@@ -104,6 +110,7 @@ function ModelBackedTerminalSession({ modelKey, ...props }: TerminalSessionProps
  */
 function TerminalSessionView({
   model,
+  modelKey,
   shown = true,
   feed,
   sessionToken,
@@ -162,11 +169,37 @@ function TerminalSessionView({
 
   const { scrolledUp: liveScrolledUp, jumpToLive } = useLiveViewportFollow(termRef, liveTerminalReady);
 
+  /**
+   * The `sessionId`/`terminalId` pair the terminal's persisted viewport is stored under, and the
+   * signal that there is one to store: a model-backed terminal whose owner named it with a real
+   * pair. A bare terminal's model is private to its mount (`private\u0000…`, named here) — it
+   * outlives nothing, so it persists nothing and restores nothing.
+   */
+  const persistenceKey = useMemo(() => {
+    if (modelKey === undefined) return null;
+    const parts = terminalModelKeyParts(modelKey);
+    if (parts.terminalId.startsWith("private\u0000")) return null;
+    return parts;
+  }, [modelKey]);
+
+  /**
+   * The viewport a previous page lifetime persisted for this terminal, read once per view mount —
+   * before the stream's first frame can land (the model subscribes to its feed in its owner's
+   * effects, which run after this render). The history double buffer consumes it on the
+   * (re)open it observes.
+   */
+  const [restoreViewport] = useState<PersistedTerminalViewport | null>(() =>
+    persistenceKey === null
+      ? null
+      : loadPersistedViewport(persistenceKey.sessionId, persistenceKey.terminalId),
+  );
+
   const {
     canScrollBack,
     view,
     loading,
     filled,
+    restorePending,
     noteLiveModeSwitches,
     startForwardFill,
     backToLive,
@@ -177,6 +210,7 @@ function TerminalSessionView({
   } = useHistoryDoubleBuffer({
     model,
     refreshMirrors,
+    restoreViewport,
   });
 
   const { sessionEnded, sessionEndedRef } = useSessionEnded(model, onRemoteSessionEnded);
@@ -194,15 +228,50 @@ function TerminalSessionView({
     noteLiveModeSwitches,
   });
 
-  // Losing the view: remember where the live viewport was, so the next one lands there. The model
-  // outlives the view, and so does the engine's viewport state this reads.
+  // Losing the view: remember where the live viewport — and the history page's — was, so the next
+  // one lands there. The model outlives the view, and so does the engine's viewport state this
+  // reads.
   useEffect(() => {
     if (!granted) return;
     return () => {
       const top = model.live.viewportTop();
       model.rememberViewport(top >= model.live.scrollbackLength() ? "bottom" : top);
+      const pageTop = model.page.viewportTop();
+      model.rememberPageViewport(pageTop >= model.page.scrollbackLength() ? "bottom" : pageTop);
     };
   }, [granted, model]);
+
+  /**
+   * The viewer's position is persisted as they move: on every viewport move of either pane the
+   * FOREGROUND pane's state is written (a background pane's programmatic scroll — the live output
+   * streaming under a history reader — must not overwrite where the viewer is), and on every pane
+   * swap. A write that would repeat the last one is skipped: the live pane's viewport advances
+   * with every output chunk while it follows the tip, and the value it then holds never changes.
+   * Writes are held while a restore is pending, so the remembered position survives a failed
+   * attempt for the next reload.
+   */
+  const lastPersistedViewportRef = useRef("");
+  const persistForegroundViewport = useCallback(() => {
+    if (restorePending || persistenceKey === null) return;
+    const handle = view === "live" ? termRef.current : olderTermRef.current;
+    const scrollbar = handle?.getScrollbar?.();
+    if (!scrollbar) return;
+    const viewport: PersistedTerminalViewport = {
+      pane: view,
+      linesFromEnd: Math.max(0, scrollbar.total - scrollbar.len - scrollbar.offset),
+    };
+    const serialized = JSON.stringify(viewport);
+    if (serialized === lastPersistedViewportRef.current) return;
+    lastPersistedViewportRef.current = serialized;
+    savePersistedViewport(persistenceKey.sessionId, persistenceKey.terminalId, viewport);
+  }, [restorePending, persistenceKey, view]);
+
+  // A pane swap moves the viewer between the panes: the position they now hold is the one to
+  // persist ("Back to live" and "View history" land without a scroll event when the viewport did
+  // not move).
+  useEffect(() => {
+    persistForegroundViewport();
+  }, [view, persistForegroundViewport]);
 
   /**
    * The one path to the feed's input side — xterm.js's `onData`, the resize OSC and every affordance.
@@ -375,6 +444,7 @@ function TerminalSessionView({
             backToLive={backToLive}
             liveScrolledUp={liveScrolledUp}
             jumpToLive={jumpToLive}
+            onViewportMoved={persistForegroundViewport}
           />
         )}
         <PaneOverlays

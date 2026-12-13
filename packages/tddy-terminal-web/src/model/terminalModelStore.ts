@@ -26,6 +26,15 @@ export function terminalModelKey(sessionId: string, terminalId: string): Termina
   return `${sessionId}\u0000${terminalId}` as TerminalModelKey;
 }
 
+/** The `sessionId` and `terminalId` halves of a model key (neither half carries the separator). */
+export function terminalModelKeyParts(key: TerminalModelKey): {
+  sessionId: string;
+  terminalId: string;
+} {
+  const separator = key.indexOf("\u0000");
+  return { sessionId: key.slice(0, separator), terminalId: key.slice(separator + 1) };
+}
+
 /** Where a view last left the live viewport: a top-based line, or following the live tip. */
 export type RememberedViewport = number | "bottom";
 
@@ -67,6 +76,9 @@ export interface TerminalModel {
   /** Where the live viewport was when the view last let go of it. */
   readonly viewport: RememberedViewport;
   rememberViewport(viewport: RememberedViewport): void;
+  /** Where the history page viewport was when the view last let go of it. */
+  readonly pageViewport: RememberedViewport;
+  rememberPageViewport(viewport: RememberedViewport): void;
 
   /** The cumulative output offset the feed has been consumed up to. */
   readonly offset: bigint;
@@ -99,6 +111,7 @@ class OwnedTerminalModel implements TerminalModel {
   private receivedFirst = false;
   private endedValue = false;
   private viewportValue: RememberedViewport = "bottom";
+  private pageViewportValue: RememberedViewport = "bottom";
   private pageFilledValue = false;
   private readonly frameListeners = new Set<TerminalModelFrameListener>();
   private readonly endedListeners = new Set<() => void>();
@@ -189,17 +202,28 @@ class OwnedTerminalModel implements TerminalModel {
     return this.viewportValue;
   }
 
+  rememberPageViewport(viewport: RememberedViewport): void {
+    this.pageViewportValue = viewport;
+  }
+
+  get pageViewport(): RememberedViewport {
+    return this.pageViewportValue;
+  }
+
   /**
    * The terminal's stream was re-opened (a transport blip, a re-attach): consume the new feed with
    * everything held so far — the engines' buffers and the cumulative offset survive the swap, as
    * they did when the subscription lived in the view. The old stream is closed, as the view's
-   * cleanup closed it.
+   * cleanup closed it. The re-open's snapshot repaints the live engine from scratch, so the live
+   * viewport the last view remembered no longer points at real lines and is forgotten; the page
+   * engine is untouched by a snapshot and keeps its memory.
    */
   rewire(feed: TerminalFeed): void {
     if (this.released || feed === this.feedValue) return;
     this.feedValue.stream.close();
     this.feedValue = feed;
     this.streamOffset = new TerminalStreamOffset(this.offsetValue);
+    this.viewportValue = "bottom";
     this.subscribeTo(feed);
     this.watchEnded(feed);
   }

@@ -3,6 +3,7 @@ import { TerminalHistoryForwardLoader } from "tddy-client-web";
 import { feedSupportsHistory } from "tddy-client-web/connections/terminal";
 import type { TerminalModel } from "../model/terminalModelStore";
 import type { TerminalViewHandle } from "../terminal/types";
+import type { PersistedTerminalViewport } from "../lib/terminalViewportPersistence";
 import { dHistory, decModeChanges, traceModes, tuiOwnsNavigation } from "./sessionDiagnostics";
 
 /**
@@ -13,13 +14,22 @@ import { dHistory, decModeChanges, traceModes, tuiOwnsNavigation } from "./sessi
  * view that comes back after an eviction finds the filled page exactly as it left it (the model
  * records that it was filled). The anchor the fill chains from is the model's too — it was captured
  * from the feed, which the model subscribes to.
+ *
+ * It also restores the viewport a previous page lifetime persisted (`sessionStorage`, see
+ * `lib/terminalViewportPersistence.ts`): on the (re)open a view observes, a viewer who was
+ * following the tip stays on live (nothing is fetched), and a scrolled-up viewer gets the forward
+ * fill run for them and lands in the history page at the remembered distance. A fill that fails
+ * leaves them on live with the affordance — never a blank page.
  */
 export function useHistoryDoubleBuffer({
   model,
   refreshMirrors,
+  restoreViewport,
 }: {
   model: TerminalModel;
   refreshMirrors: () => void;
+  /** The persisted viewport to restore on a (re)open, or null when this view must not restore one. */
+  restoreViewport: PersistedTerminalViewport | null;
 }) {
   const loaderRef = useRef<TerminalHistoryForwardLoader | null>(null);
   const [anchor, setAnchor] = useState(model.anchor);
@@ -27,6 +37,23 @@ export function useHistoryDoubleBuffer({
   const [view, setView] = useState<"live" | "page">("live");
   const [loading, setLoading] = useState(false);
   const [filled, setFilled] = useState(model.pageFilled);
+  // The (re)opens this view's lifetime has observed: a model born with the view opens with its
+  // first replay frame; a kept model's re-open swaps the feed under the mounted view. Each tick
+  // is one chance to restore the persisted viewport.
+  const [reopenTick, setReopenTick] = useState(0);
+  // Whether the model had received no frame when this hook mounted — a model born with this view
+  // (a reload's fresh model). Its first replay frame is then the open to restore from.
+  const modelWasFreshRef = useRef(!model.receivedFirstFrame);
+  // The feed the last observed frame came from: a change is a re-open of a kept model.
+  const knownFeedRef = useRef(model.feed);
+  // True while a restore the target asked for has not settled: the view holds its persistence
+  // writes meanwhile, so a programmatic scroll of the opening stream cannot overwrite the
+  // remembered position a failed attempt should leave for the next one.
+  const [restorePending, setRestorePending] = useState(
+    () =>
+      restoreViewport !== null &&
+      (restoreViewport.pane === "page" || restoreViewport.linesFromEnd > 0),
+  );
   // Whether the live terminal's program owns navigation (see `tuiOwnsNavigation`) — re-read after
   // every chunk that switches a mode, since the engine holds the state and does not report changes.
   const [liveTuiOwnsNavigation, setLiveTuiOwnsNavigation] = useState(false);
@@ -53,12 +80,22 @@ export function useHistoryDoubleBuffer({
   );
 
   // The anchor arrives with the feed's frames, which the model consumes: mirror it into state so
-  // the affordances re-render the moment it is captured.
+  // the affordances re-render the moment it is captured. The same frames mark the (re)opens a
+  // restore can ride on.
   useEffect(
     () =>
-      model.onFrame(() => {
+      model.onFrame((frame) => {
         const a = model.anchor;
         setAnchor((prev) => (prev === a ? prev : a));
+        const rewired = model.feed !== knownFeedRef.current;
+        if (rewired) knownFeedRef.current = model.feed;
+        // A replay frame (an offset past zero) is an open's snapshot. For a model born with this
+        // view (a reload) the first of them is the open; for a kept model each feed swap is a
+        // re-open. Prologue frames carry no offset and open nothing.
+        if (frame.endOffset > 0n && (rewired || modelWasFreshRef.current)) {
+          modelWasFreshRef.current = false;
+          setReopenTick((tick) => tick + 1);
+        }
       }),
     [model],
   );
@@ -70,7 +107,19 @@ export function useHistoryDoubleBuffer({
   const historyRef = useRef(model.feed.history);
   historyRef.current = model.feed.history;
 
-  const startForwardFill = async () => {
+  /** Land the page viewport `linesFromEnd` above its newest end (`0` = the bottom). */
+  const landPageViewport = (linesFromEnd: number) => {
+    model.page.scrollToBottom();
+    if (linesFromEnd > 0) {
+      model.page.scrollToLine(Math.max(0, model.page.scrollbackLength() - linesFromEnd));
+    }
+  };
+
+  /**
+   * Forward-fill the older-history page and swap it to the foreground, landing `linesFromEnd`
+   * lines above its newest end (`0` = its bottom, the affordance's landing).
+   */
+  const startForwardFill = async (linesFromEnd = 0) => {
     if (fillingRef.current || filled) return;
     const fetcher = historyRef.current;
     if (!fetcher) return;
@@ -102,6 +151,18 @@ export function useHistoryDoubleBuffer({
         if (chunk === null) break;
         if (chunk.data.length > 0) {
           wroteAny = true;
+          if (linesFromEnd > 0 && loader.done) {
+            // The restore's landing must measure the page's scrollback AFTER the last chunk has
+            // been parsed into it — `write` returns before the parser has consumed the data, and
+            // a viewport landed against a short buffer ends up closer to the tip than the
+            // remembered distance. The callback is armed before the write so a write the parser
+            // consumes synchronously (user input un-pends the write queue) still lands.
+            const subscription = model.page.onWriteParsed(() => {
+              subscription.dispose();
+              landPageViewport(linesFromEnd);
+              refreshMirrors();
+            });
+          }
           // The page engine exists from the moment the model does: the chunk is parsed whether or
           // not this terminal holds a view right now, and tapped for OSC 52 like every byte the
           // terminal takes in.
@@ -134,10 +195,14 @@ export function useHistoryDoubleBuffer({
         setFilled(true);
         // Swap the page terminal to the foreground and land at its bottom (newest pre-anchor line).
         // Synchronous (not rAF-deferred) so a subsequent programmatic scroll can't race with a pending
-        // landing scroll and get clobbered back to the bottom.
+        // landing scroll and get clobbered back to the bottom. A restore's landing re-lands at the
+        // remembered distance once the last chunk has parsed.
         setView("page");
-        model.page.scrollToBottom();
+        landPageViewport(linesFromEnd);
       }
+      // The restore attempt has settled — the remembered position is realized (the landing's own
+      // scroll re-persists it) or the attempt failed and the remembered position stays stored.
+      setRestorePending(false);
       refreshMirrors();
     }
   };
@@ -153,6 +218,48 @@ export function useHistoryDoubleBuffer({
     setView("page");
     model.page.scrollToBottom();
   };
+
+  // The restore of the persisted viewport, decided ONCE per observed (re)open and once at mount
+  // when the open's anchor is already in. A viewer following the tip stays on live (nothing is
+  // fetched); a scrolled-up viewer gets the forward fill run for them and lands in the history
+  // page at the remembered distance. A kept model whose live viewport still remembers a user
+  // scroll was not repainted since — the panes' ready landing restores it from the model, and the
+  // persisted value stays stored for the next reload.
+  const restoredForTickRef = useRef(-1);
+  useEffect(() => {
+    if (restoreViewport === null || !restorePending) return;
+    if (restoredForTickRef.current === reopenTick) return;
+    if (anchor === null && reopenTick === 0) return;
+    restoredForTickRef.current = reopenTick;
+    const followingTheTip = restoreViewport.pane === "live" && restoreViewport.linesFromEnd === 0;
+    if (followingTheTip) {
+      setRestorePending(false);
+      return;
+    }
+    if (model.viewport !== "bottom") {
+      setRestorePending(false);
+      return;
+    }
+    if (filled) {
+      // The page already holds its fill (a re-open of a stream whose history was fetched before):
+      // land in it at the remembered distance without a fetch.
+      setView("page");
+      landPageViewport(restoreViewport.linesFromEnd);
+      refreshMirrors();
+      setRestorePending(false);
+      return;
+    }
+    if (!canScrollBack || anchor === null || anchor.atOldest) {
+      // Nothing to fill from — an open that reported no history, or a feed that cannot serve any:
+      // stay live; the affordance (when it can appear) remains for a later retry.
+      setRestorePending(false);
+      return;
+    }
+    void startForwardFill(restoreViewport.linesFromEnd);
+    // The restore decides once per (re)open on the state above; the fill and the landing close
+    // over refs and the model and conclude `restorePending` themselves.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [anchor, reopenTick, filled, canScrollBack, restoreViewport, restorePending]);
 
   // The "Load earlier output" affordance is shown on the live pane before the first fill (older
   // history can be served and is not yet loaded). After the first fill, the live pane shows a
@@ -172,6 +279,8 @@ export function useHistoryDoubleBuffer({
     view,
     loading,
     filled,
+    /** True while a persisted-viewport restore has not settled; the view holds its persistence writes. */
+    restorePending,
     noteLiveModeSwitches,
     startForwardFill,
     backToLive,

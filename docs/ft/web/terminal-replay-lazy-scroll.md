@@ -92,6 +92,23 @@ to the bottom (xterm's scroll-on-keystroke), as does the "Jump to live ↓" pill
 TUI itself (SGR button 64/65, one report per wheel step) — matching native ghostty's
 `isMouseReporting` gate.
 
+### The viewport survives a reconnect and a reload
+
+Where the viewer was reading — the foreground pane and the distance in lines from that pane's
+newest end — is persisted per `sessionId/terminalId` in `sessionStorage` (per-tab: it survives a
+reload, dies with the tab) by `lib/terminalViewportPersistence.ts`, and kept current on every
+viewport move and pane swap. On the open of a fresh page or a re-opened stream, the terminal
+restores it: a viewer who was following the tip lands live at the bottom as before and nothing is
+fetched; a viewer who was scrolled up — on live or in history — gets the forward fill run for them
+and lands in the history page at the remembered distance from its newest end (after a snapshot
+repaint the pre-reconnect live scrollback no longer exists in the live engine; the page is the
+surface that holds those lines, and its grey scheme makes the switch visible). A failed or empty
+fill never swaps to a blank page: the viewer stays on live and the "Load earlier output"
+affordance remains. A distance from the end, not an absolute line, is what is remembered: the
+snapshot repaint and ring eviction move absolute line numbers, and new output arriving during the
+outage shifts the restored position by that output — that is what "where I was relative to the
+end" means.
+
 The `GrpcSessionTerminal → onRegisterLoadOlderHistory` indirection is removed; the shared terminal
 component owns the scroll-up flow end-to-end, including the double-buffer paging.
 
@@ -472,11 +489,11 @@ Consumed from the unification changeset (forward-chunk shape):
 - Carry offset metadata and a snapshot on a room-carried session's terminal frames, so its fill can be
   anchored and its reconnect shown the current screen the way the host path is (`#term-snapshot` 4/4,
   [#763](https://github.com/uppin/tddy-coder/pull/763)). Scrollback itself already works there, unanchored.
-- Persisted scroll position across reconnects.
 - A unified single-terminal surface if a future emulator release adds a prepend/insert-at-top
   API that does not require a live-terminal reset, or a daemon-side PageList emulator that holds
   the terminal state and renders the visible window over RPC.
 - Paged forward-fill: today the page terminal is filled with the entire retained capture
   (`0 → anchor`), which transfers all bytes even though the terminal retains only the last
   `scrollback` lines. A future optimization can page the forward-fill to fill the scrollback
-  budget only (skipping bytes that would be discarded).
+  budget only (skipping bytes that would be discarded) — and with it, refill only the history a
+  restored viewport actually needs after a re-open.
