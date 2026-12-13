@@ -151,6 +151,7 @@ fn a_history_request(from: u64, until: u64, max: u32) -> GetTerminalHistoryReque
         from_offset: from,
         until_offset: until,
         max_bytes: max,
+        window_lines: 0,
     }
 }
 

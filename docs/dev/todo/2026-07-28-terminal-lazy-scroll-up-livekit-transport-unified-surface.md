@@ -9,10 +9,6 @@
   the owning daemon's `terminal_session.TerminalSessionService/GetTerminalHistory`, so a
   LiveKit-backed terminal pages exactly like an HTTP-backed one without a single output byte leaving
   the room.
-- **Paged forward-fill.** The page terminal is filled with the entire retained capture
-  (`0 → anchor`), which transfers all bytes even though the terminal retains only the last
-  `scrollback` lines. Page the forward-fill to fill the scrollback budget only (skipping bytes
-  that would be discarded).
 - **Unified single-terminal surface.** The viewport integration uses two interchangeable,
   overlaid ghostty-web terminals (live at `scrollback: 0`, page at `scrollback > 0`) to avoid
   resetting the live terminal (which would reintroduce the duplicate-pane bug). A unified
@@ -25,6 +21,12 @@
   in the filled history page. What remains in this entry for it is nothing beyond the daemon-side
   PageList remainder shared with `2026-07-28-terminal-native-scrolling-model.md`.
 
+The **paged forward-fill** item this entry carried is done (2026-12-13, #1230): the page terminal's
+fill requests only the window its `PAGE_SCROLLBACK` scrollback retains
+(`GetTerminalHistory.window_lines`, clamped by `TerminalCapture::window_start_offset`), so bytes
+the page would discard are never transferred. What remains of that item is the unified surface
+above.
+
 ## What is settled at the RPC layer, and what is not
 
 The **server-side** terminal surface is one surface:
@@ -35,8 +37,8 @@ and a sandboxed session's PTY reached through the same `TerminalSessionStore` as
 `GetTerminalHistory` and the anchored replay work for a jailed terminal too. That removes every
 *protocol* reason a terminal could page differently depending on how it was reached.
 
-**The remaining items in this entry are all browser-side and none of them is addressed:** paged
-forward-fill, and the unified single-terminal surface (which is blocked on ghostty-web having no
-"insert at top of scrollback" API, not on the wire). The persisted-scroll item's browser side is
-done (2026-12-13, #1229); its daemon-side PageList remainder is shared with
-`2026-07-28-terminal-native-scrolling-model.md`. This entry stays open for the first two.
+**The remaining items in this entry are all browser-side and none of them is addressed:** the
+unified single-terminal surface (which is blocked on ghostty-web having no "insert at top of
+scrollback" API, not on the wire). The persisted-scroll item's browser side is done (2026-12-13,
+#1229); its daemon-side PageList remainder is shared with
+`2026-07-28-terminal-native-scrolling-model.md`. This entry stays open for the first of those.

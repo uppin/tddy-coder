@@ -109,6 +109,7 @@ interface HistoryRequest {
   fromOffset: bigint;
   untilOffset: bigint;
   maxBytes: number;
+  windowLines: number;
 }
 
 /** The room the session publishes into, with a roster a test can admit participants onto. */
@@ -294,8 +295,8 @@ describe("a room-carried terminal feed", () => {
     // something else entirely if it were asked
     const { feed } = aFeedOnALiveRoom();
 
-    // When the terminal pages backwards
-    const chunk = await scrollbackOf(feed)(0n, 0n);
+    // When the terminal pages backwards, asking no window (the whole retained capture)
+    const chunk = await scrollbackOf(feed)(0n, 0n, 0);
 
     // Then it is reading the host's capture ring — the scrollback a room-carried session has never
     // had, and which the room itself cannot serve
@@ -306,8 +307,8 @@ describe("a room-carried terminal feed", () => {
     // Given a feed for the session's bash terminal
     const { feed, host } = aFeedOnALiveRoom();
 
-    // When the terminal pages backwards
-    await scrollbackOf(feed)(0n, 0n);
+    // When the terminal pages backwards, asking no window (the whole retained capture)
+    await scrollbackOf(feed)(0n, 0n, 0);
 
     // Then the host was asked for exactly that terminal, authorised by the caller's session token
     expect(host.historyRequests).toEqual([
@@ -318,6 +319,7 @@ describe("a room-carried terminal feed", () => {
         fromOffset: 0n,
         untilOffset: 0n,
         maxBytes: 0,
+        windowLines: 0,
       },
     ]);
   });
@@ -327,7 +329,7 @@ describe("a room-carried terminal feed", () => {
     const { feed, participant } = aFeedOnALiveRoom();
 
     // When the terminal pages backwards
-    await scrollbackOf(feed)(0n, 0n);
+    await scrollbackOf(feed)(0n, 0n, 0);
 
     // Then nothing was asked of the room: history is not on this wire
     expect(participant.historyRequests).toEqual([]);

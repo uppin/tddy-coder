@@ -69,9 +69,11 @@ export interface FetchCall {
 
 export interface FetcherDouble {
   /** The fetcher function passed to the component. */
-  fetch: (fromOffset: bigint, untilOffset: bigint) => Promise<HistoryChunk | null>;
+  fetch: (fromOffset: bigint, untilOffset: bigint, windowLines?: number) => Promise<HistoryChunk | null>;
   /** Calls observed so far. */
   calls: FetchCall[];
+  /** The `windowLines` each call carried, in call order. */
+  windows: number[];
   /** Resolve the in-flight fetch with a chunk. Fails the test if no fetch is pending. */
   resolveChunk: (chunk: HistoryChunk) => void;
   /** Resolve the in-flight fetch with null (no older bytes). */
@@ -84,10 +86,12 @@ export interface FetcherDouble {
 
 function aFetcherDouble(): FetcherDouble {
   const calls: FetchCall[] = [];
+  const windows: number[] = [];
   let pending: ((chunk: HistoryChunk | null) => void) | null = null;
   let pendingReject: ((err: unknown) => void) | null = null;
-  const fetch = (fromOffset: bigint, untilOffset: bigint): Promise<HistoryChunk | null> => {
+  const fetch = (fromOffset: bigint, untilOffset: bigint, windowLines?: number): Promise<HistoryChunk | null> => {
     calls.push({ from: fromOffset, until: untilOffset });
+    windows.push(windowLines ?? 0);
     return new Promise<HistoryChunk | null>((resolve, reject) => {
       pending = resolve;
       pendingReject = reject;
@@ -100,6 +104,7 @@ function aFetcherDouble(): FetcherDouble {
   return {
     fetch,
     calls,
+    windows,
     resolveChunk(chunk) {
       if (!pending) throw new Error("no pending historyFetcher call to resolve");
       const resolve = pending;
@@ -413,6 +418,14 @@ export function aTerminalWithHistoryPaging() {
     expectHistoryFetchPending(timeout = 4000) {
       cy.wrap(fetcher, { timeout }).should((f: FetcherDouble) => {
         expect(f.hasPending(), "historyFetcher call pending").to.be.true;
+      });
+      return this;
+    },
+
+    /** Assert the most recent historyFetcher call carried the given window (lines). */
+    expectHistoryFetchWindow(windowLines: number) {
+      cy.wrap(fetcher.windows).should((windows: number[]) => {
+        expect(windows[windows.length - 1], "historyFetcher called with windowLines").to.equal(windowLines);
       });
       return this;
     },

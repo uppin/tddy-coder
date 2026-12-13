@@ -680,3 +680,20 @@ describe("Terminal history paging — while a full-screen TUI owns navigation", 
     terminal.expectBackToLiveVisible();
   });
 });
+
+describe("Terminal history paging — windowed forward fill", () => {
+  it("asks for only the window the page scrollback retains when the affordance is activated", () => {
+    // Given — the terminal mounts and the initial replay frame arrives
+    const terminal = aTerminalWithHistoryPaging()
+      .mount()
+      .expectReady()
+      .pushFrame(REPLAY_FRAME);
+
+    // When — the user activates the affordance
+    terminal.expectAffordanceVisible().activateLoadEarlier();
+
+    // Then — the fetch carries the page scrollback's line budget (50,000), so the daemon can
+    // open the fill at the window start instead of transferring the whole capture
+    terminal.expectHistoryFetchPending().expectHistoryFetchWindow(50_000);
+  });
+});

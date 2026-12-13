@@ -19,7 +19,7 @@ mod grid;
 mod paging;
 mod styles;
 
-pub(crate) use paging::forward_chunk;
+pub(crate) use paging::{forward_chunk, window_start_offset};
 
 pub use crop::{crop, CroppedCursor, CroppedGrid, GridRegion};
 pub use grid::{GridCursor, TextGrid};
@@ -336,6 +336,14 @@ impl TerminalCapture {
             until_offset,
             max_bytes,
         )
+    }
+
+    /// The absolute byte offset at which the last `max_lines` lines of retained output begin —
+    /// the start of the window a paged forward fill needs to transfer. `max_lines = 0`, or a
+    /// ring holding no more than `max_lines` lines, gives the ring's [`Self::start_offset`].
+    /// The offset never splits an escape sequence.
+    pub fn window_start_offset(&self, max_lines: u32) -> u64 {
+        window_start_offset(&self.buffer, self.start_offset, max_lines)
     }
 }
 

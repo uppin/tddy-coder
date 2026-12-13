@@ -167,6 +167,7 @@ the model's `(rows, cols)`, `None` while unsized.
 | `replay() -> Vec<u8>` | `mode_prologue()` ++ retained output — the legacy `TAIL` raw replay. |
 | `mode_prologue() -> Vec<u8>` | `ESC[?<mode>h` per enabled mouse mode, ascending — puts a fresh VT back into the mouse modes now in effect. |
 | `buffered_bytes() -> &[u8]` | Retained output only, no prologue. |
+| `window_start_offset(max_lines) -> u64` | Where the last `max_lines` retained lines begin, escape-boundary safe (below). |
 
 `mode_prologue` replays only the mouse family: `1000` (normal tracking), `1002` (button-event),
 `1003` (any-event), and the `1005` / `1006` / `1015` / `1016` encodings. It precedes a raw byte tail,
@@ -182,7 +183,8 @@ against an unknown state would fight the application's own; `terminal_capture_re
 terminal's history outlives its PTY. `CaptureRecording::of(&capture)` takes the window;
 `replay_from(from, until, max_bytes)` pages it with the **same** function the live capture uses
 (`terminal_capture/paging.rs`, `forward_chunk`), so a recording answers byte-for-byte the chunks its
-capture answered. The file is a header — magic `TDDYCAP\0`, a `u32` version (1), the two offsets,
+capture answered, and `window_start_offset(max_lines)` reports the same window start its capture
+would have. The file is a header — magic `TDDYCAP\0`, a `u32` version (1), the two offsets,
 little-endian — followed by the bytes; `read` refuses a wrong magic, another version or offsets that do
 not match the data as `InvalidData`. `write_atomically` writes a temporary file beside the target
 (process id and a counter in its name), syncs it and renames it into place; a failed write removes the
@@ -210,6 +212,20 @@ which is the better trade. The ring therefore never holds less than
 The parser also recognises RIS (`ESC c`): a hard terminal reset turns mouse reporting off, so
 `feed` reports `StreamEvent::FullReset` and the sticky mode state is cleared. Replaying modes past a
 reset would leave a late subscriber's VT reporting events the application is no longer reading.
+
+## The history window (`terminal_capture/paging.rs`)
+
+`window_start_offset(max_lines) -> u64` answers where the last `max_lines` retained lines begin, so a
+paged forward fill transfers only the window a client's page scrollback keeps. A line starts after a
+newline the stream parser saw **between** escape sequences: a newline inside a sequence's payload is
+that payload's byte, not a line break, so the answer never lands inside an escape sequence — the same
+boundary rule eviction's chase follows. A ring holding fewer than `max_lines` lines, or
+`max_lines = 0`, gives `start_offset()`. The scan is one bounded pass over the ring that keeps only
+the last `max_lines` line starts.
+
+The live capture and its on-disk recording answer it through the same function
+(`paging::window_start_offset`, beside `forward_chunk`), so a stopped terminal's recorded history
+reports the same window its live capture did.
 
 ## `replay_capture()` is not `replay()`
 
@@ -257,6 +273,7 @@ terminal is refused with `FAILED_PRECONDITION`.
 | `tests/terminal_capture_snapshot.rs` | snapshot fidelity against an independent reference emulator (`vt100`, dev-dependency): an alternate-screen TUI with scroll region, saved cursor, truecolor and input modes past 64 KiB of diffs; scroll region and saved cursor survive further bytes; a chunk boundary at every byte of a CSI and a 4-byte code point; a resize re-serializes at the new grid; an unsized capture has no snapshot |
 | `tests/terminal_capture_sequence_point.rs` | `snapshot_and_subscribe` neither loses nor duplicates a byte under a concurrent producer |
 | `tests/terminal_capture_replay.rs` | the mode prologue, eviction and the `replay_capture` / `replay` split |
+| `tests/terminal_capture_window.rs` | the window start is the first byte of the last N lines, wider than retained gives the ring's oldest byte, and the start never splits an escape sequence |
 | `tests/terminal_styles.rs` | colour naming, each attribute as its own flag, run merging and splitting, a bar's run past the text, wide characters keeping columns aligned, the highlight rule and its negative cases |
 | `tests/capture_recording_unit.rs` | a recording holds its capture's window and offsets; a round trip through the file; paging equal to the live capture's; a non-recording refused as `InvalidData`; a failed write (missing directory, or a rename over a non-empty directory) leaves no file or temporary behind; `record` creates the directory |
 | `tests/terminal_crop.rs` | cell-boundary cuts and trimmed lines, wide characters at and inside the box, runs clipped and re-based, cursor inside and outside (signed), clipping versus refusal |

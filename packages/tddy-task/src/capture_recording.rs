@@ -12,7 +12,7 @@ use std::path::Path;
 use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 
-use crate::terminal_capture::{forward_chunk, CaptureChunk, TerminalCapture};
+use crate::terminal_capture::{forward_chunk, window_start_offset, CaptureChunk, TerminalCapture};
 
 /// The first bytes of every recording file.
 const MAGIC: [u8; 8] = *b"TDDYCAP\0";
@@ -63,6 +63,13 @@ impl CaptureRecording {
             until_offset,
             max_bytes,
         )
+    }
+
+    /// The absolute byte offset at which the last `max_lines` lines of this recording begin —
+    /// the same window [`TerminalCapture::window_start_offset`] answers for a live capture.
+    #[must_use]
+    pub fn window_start_offset(&self, max_lines: u32) -> u64 {
+        window_start_offset(&self.data, self.start_offset, max_lines)
     }
 
     /// Replace `path` with this recording, through a temporary file renamed into place.

@@ -421,7 +421,7 @@ export function GrpcSessionTerminal({
   const feed = useMemo<TerminalFeed | null>(
     () =>
       stream
-        ? { stream, history: (from, until) => historyFetcherRef.current(from, until) }
+        ? { stream, history: (from, until, windowLines) => historyFetcherRef.current(from, until, windowLines) }
         : null,
     [stream],
   );

@@ -68,12 +68,14 @@ export interface TerminalHistoryChunk {
 
 /**
  * Fetch one forward chunk of older history starting at `fromOffset`, bounded by `untilOffset` (the
- * anchor, or `0n` for "until the capture tip"). Resolves `null` when the backend has no chunk for
- * that range.
+ * anchor, or `0n` for "until the capture tip"). `windowLines` is the line budget the receiving
+ * page's scrollback retains — the server opens the fill no older than that window; `0` asks for
+ * the whole retained capture. Resolves `null` when the backend has no chunk for that range.
  */
 export type TerminalHistoryFetcher = (
   fromOffset: bigint,
   untilOffset: bigint,
+  windowLines: number,
 ) => Promise<TerminalHistoryChunk | null>;
 
 /**

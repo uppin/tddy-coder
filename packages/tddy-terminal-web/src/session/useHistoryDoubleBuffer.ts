@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { TerminalHistoryForwardLoader } from "tddy-client-web";
 import { feedSupportsHistory } from "tddy-client-web/connections/terminal";
-import type { TerminalModel } from "../model/terminalModelStore";
+import { PAGE_SCROLLBACK, type TerminalModel } from "../model/terminalModelStore";
 import type { TerminalViewHandle } from "../terminal/types";
 import type { PersistedTerminalViewport } from "../lib/terminalViewportPersistence";
 import { dHistory, decModeChanges, traceModes, tuiOwnsNavigation } from "./sessionDiagnostics";
@@ -140,7 +140,7 @@ export function useHistoryDoubleBuffer({
     fillingRef.current = true;
     setLoading(true);
     if (loaderRef.current === null) {
-      loaderRef.current = new TerminalHistoryForwardLoader(untilOffset, a?.atOldest ?? false);
+      loaderRef.current = new TerminalHistoryForwardLoader(untilOffset, a?.atOldest ?? false, PAGE_SCROLLBACK);
     }
     const loader = loaderRef.current;
     let wroteAny = false;

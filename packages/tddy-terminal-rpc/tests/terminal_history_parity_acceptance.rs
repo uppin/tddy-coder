@@ -202,3 +202,65 @@ async fn refuses_a_history_request_whose_session_token_is_not_this_hosts() {
     // Then it is refused before the capture ring is read — the old coordinate authenticated first too
     assert_eq!(status.code(), tddy_rpc::Code::Unauthenticated);
 }
+
+#[tokio::test]
+async fn opens_a_windowed_forward_fill_at_the_window_start_not_the_rings_oldest_byte() {
+    // Given a terminal holding four three-byte lines, and a client whose page scrollback
+    // retains only the last two
+    let (host, oracle) = a_terminal_holding(b"l0\nl1\nl2\nl3\n");
+    let request = GetTerminalHistoryRequest {
+        window_lines: 2,
+        ..a_history_request()
+    };
+
+    // When the new coordinate answers, and the old coordinate's bridge call answers the same request
+    let served: Vec<TerminalHistoryChunk> =
+        host.all_frames("GetTerminalHistory", request.clone()).await;
+
+    // Then they agree, and the fill opens at the third line (offset 6) — the older lines are
+    // never transferred
+    assert_eq!(
+        served,
+        vec![the_old_coordinates_chunk(&oracle, request).await]
+    );
+    assert_eq!(
+        served,
+        vec![TerminalHistoryChunk {
+            data: b"l2\nl".to_vec(),
+            start_offset: 6,
+            end_offset: 10,
+            at_oldest: false,
+            at_end: false,
+        }]
+    );
+}
+
+#[tokio::test]
+async fn a_window_wider_than_the_capture_answers_as_the_unwindowed_fill_did() {
+    // Given a terminal holding ten newline-free bytes, and a window wider than the capture
+    let (host, oracle) = a_terminal_holding(b"0123456789");
+    let request = GetTerminalHistoryRequest {
+        window_lines: 50_000,
+        ..a_history_request()
+    };
+
+    // When the new coordinate answers, and the old coordinate's bridge call answers the same request
+    let served: Vec<TerminalHistoryChunk> =
+        host.all_frames("GetTerminalHistory", request.clone()).await;
+
+    // Then the whole retained capture is the window: the answer is the unwindowed one
+    assert_eq!(
+        served,
+        vec![the_old_coordinates_chunk(&oracle, request).await]
+    );
+    assert_eq!(
+        served,
+        vec![TerminalHistoryChunk {
+            data: b"0123".to_vec(),
+            start_offset: 0,
+            end_offset: 4,
+            at_oldest: true,
+            at_end: false,
+        }]
+    );
+}

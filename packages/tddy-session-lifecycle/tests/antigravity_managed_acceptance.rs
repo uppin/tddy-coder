@@ -128,6 +128,11 @@ fn write_antigravity_probe_stub(dir: &std::path::Path) -> PathBuf {
             "#!/bin/sh\n",
             "echo \"ARGV: $@\"\n",
             "echo \"ENV_TDDY_SOCKET=[$TDDY_SOCKET]\"\n",
+            // Hold the PTY open like a real agent: a stub that exits at once is reaped before the
+            // test's next lookup, and a stopped main leaves the PTY registry the moment it is
+            // reaped — its history answering from its recording instead. The test reads this
+            // process's output through the live handle, so the process must still be running.
+            "exec cat\n",
         ),
     );
     script_path
