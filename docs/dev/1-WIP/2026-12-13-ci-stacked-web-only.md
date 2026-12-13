@@ -29,9 +29,9 @@ the merge-base with `master` and the PR head. A Rust path anywhere in a stack th
 
 ## Scope
 
-- [ ] `scripts/ci-web-only.ts` resolves the classification base as the merge-base with `master`
-- [ ] `build-gate.yml` passes the master ref and checks out enough history for the merge-base
-- [ ] Tests pin stacked-Rust → `full`, stacked-web → `web-only`, ordinary PR unchanged
+- [x] `scripts/ci-web-only.ts` resolves the classification base as the merge-base with `master`
+- [x] `build-gate.yml` passes the master ref and checks out enough history for the merge-base
+- [x] Tests pin stacked-Rust → `full`, stacked-web → `web-only`, ordinary PR unchanged
 - [ ] `docs/dev/guides/ci.md` § Web-only and docs-only PRs states the cumulative rule at wrap
 
 ## Responsibility
@@ -93,9 +93,9 @@ The gate diffs from the merge-base with `master`; the whole stack's changes deci
 
 ## Implementation Milestones
 
-- [ ] M1: `classificationFiles` green; CLI classifies stacked fixtures correctly
-- [ ] M2: `build-gate.yml` passes the master ref; workflow pin test green
-- [ ] M3: existing `ci-web-only` suites still green (ordinary PRs unchanged)
+- [x] M1: `classificationFiles` green; CLI classifies stacked fixtures correctly
+- [x] M2: `build-gate.yml` passes the master ref; workflow pin test green
+- [x] M3: existing `ci-web-only` suites still green (ordinary PRs unchanged)
 
 ## Testing Plan
 
@@ -107,9 +107,9 @@ read `build-gate.yml` as text, as `scripts/ci-web-only-ci.test.ts` already does.
 
 ### scripts
 
-- [ ] Cumulative files for a stacked PR include the parent PR's Rust path, so the mode is `full`
-- [ ] Cumulative files for an all-web stack classify `web-only`
-- [ ] `build-gate.yml` asks the classifier for the cumulative (merge-base) diff
+- [x] Cumulative files for a stacked PR include the parent PR's Rust path, so the mode is `full`
+- [x] Cumulative files for an all-web stack classify `web-only`
+- [x] `build-gate.yml` asks the classifier for the cumulative (merge-base) diff
 
 ## Decisions & Trade-offs
 
@@ -125,11 +125,11 @@ read `build-gate.yml` as text, as `scripts/ci-web-only-ci.test.ts` already does.
 - [x] Create failing acceptance tests
 - [x] Run acceptance tests (verify they fail)
 - [x] USER REVIEW — acceptance tests (approved, 4 tests)
-- [ ] TDD Red — write failing unit/integration tests
-- [ ] TDD Green — implement with quality code
-- [ ] Update documentation with progress
-- [ ] Repeat Red→Green→Update cycle until feature complete
-- [ ] Run the touched packages' tests (`./dev bun test ./scripts/ci-web-only-stacked.test.ts`) — verify pass
+- [x] TDD Red — write failing unit/integration tests
+- [x] TDD Green — implement with quality code
+- [x] Update documentation with progress
+- [x] Repeat Red→Green→Update cycle until feature complete
+- [x] Run the touched packages' tests (`./dev bun test ./scripts/ci-web-only-stacked.test.ts`) — verify pass
 - [ ] Validate changes (/validate-changes)
 - [ ] Refactor issues from change validation
 - [ ] USER REVIEW — development complete
