@@ -67,6 +67,9 @@ export interface TerminalModel {
   /** Where the live viewport was when the view last let go of it. */
   readonly viewport: RememberedViewport;
   rememberViewport(viewport: RememberedViewport): void;
+  /** Where the history page viewport was when the view last let go of it. */
+  readonly pageViewport: RememberedViewport;
+  rememberPageViewport(viewport: RememberedViewport): void;
 
   /** The cumulative output offset the feed has been consumed up to. */
   readonly offset: bigint;
@@ -99,6 +102,7 @@ class OwnedTerminalModel implements TerminalModel {
   private receivedFirst = false;
   private endedValue = false;
   private viewportValue: RememberedViewport = "bottom";
+  private pageViewportValue: RememberedViewport = "bottom";
   private pageFilledValue = false;
   private readonly frameListeners = new Set<TerminalModelFrameListener>();
   private readonly endedListeners = new Set<() => void>();
@@ -187,6 +191,14 @@ class OwnedTerminalModel implements TerminalModel {
 
   get viewport(): RememberedViewport {
     return this.viewportValue;
+  }
+
+  rememberPageViewport(viewport: RememberedViewport): void {
+    this.pageViewportValue = viewport;
+  }
+
+  get pageViewport(): RememberedViewport {
+    return this.pageViewportValue;
   }
 
   /**
