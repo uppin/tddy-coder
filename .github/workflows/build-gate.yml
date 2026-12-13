@@ -27,7 +27,7 @@ on:
         description: "'release' when this run builds and tests release (a push to or a dispatch on master), 'debug' otherwise"
         value: ${{ jobs.decide.outputs.profile }}
       mode:
-        description: "the CI mode a pull_request's diff classifies into (`scripts/ci-web-only.ts`): 'web-only', 'docs-only' or 'full'; pushes and dispatches always report 'full'"
+        description: "the CI mode a pull_request's cumulative diff (from the merge-base with master to the PR head, `scripts/ci-web-only.ts`) classifies into: 'web-only', 'docs-only' or 'full'; pushes and dispatches always report 'full'"
         value: ${{ jobs.decide.outputs.mode }}
 
 jobs:
@@ -42,8 +42,10 @@ jobs:
     steps:
       # The checkout is only here for scripts/ci-profile.sh — the gate itself reads nothing else
       # from the tree. A pull_request run fetches the full history because the mode classifier
-      # diffs `base...head`, whose merge-base a shallow clone does not carry; every other event
-      # reports mode=full without looking at the tree.
+      # diffs from the merge-base with master (origin/master) to the PR head — the cumulative
+      # stack diff, so a Rust change on any PR below this one in a stack forces full — and a
+      # shallow clone does not carry that merge-base; every other event reports mode=full
+      # without looking at the tree.
       - uses: actions/checkout@v7
         with:
           fetch-depth: ${{ github.event_name == 'pull_request' && '0' || '1' }}
@@ -60,7 +62,6 @@ jobs:
           REPO: ${{ github.repository }}
           EVENT: ${{ github.event_name }}
           REF: ${{ github.ref }}
-          BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.event.pull_request.head.sha }}
           PR: ${{ github.event.pull_request.number }}
         run: |
@@ -79,8 +80,10 @@ jobs:
           # Same shape as the profile: the classifier prints `mode=<value>` ready for
           # $GITHUB_OUTPUT. Only a pull_request's diff is classified — on a push or a dispatch
           # every job runs, so the mode is forced to `full` and no caller consults the classifier.
+          # The diff is cumulative (`--master`): from the merge-base with master to the PR head,
+          # not from the PR's own base, so the whole stack's changes decide the mode.
           if [ "$EVENT" = pull_request ]; then
-            mode_line="$(bun scripts/ci-web-only.ts --base "$BASE" --head "$HEAD")"
+            mode_line="$(bun scripts/ci-web-only.ts --master origin/master --head "$HEAD")"
           else
             mode_line="mode=full"
           fi

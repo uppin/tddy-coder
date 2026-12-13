@@ -264,8 +264,12 @@ All four sit behind `build-gate.yml`, as every other check does: a draft skips t
 ## Web-only and docs-only PRs
 
 The build gate classifies every `pull_request` run into one of three **CI modes** from the PR's
-changed-file list (`scripts/ci-web-only.ts`, printed beside `build` and `profile` as
-`needs.gate.outputs.mode`). A push to `master` or a manual dispatch is always `full` — the
+**cumulative** changed-file list — every file changed between the merge-base with `master` and the
+PR head (`scripts/ci-web-only.ts --master origin/master --head <sha>`, printed beside `build` and
+`profile` as `needs.gate.outputs.mode`). The whole stack decides the mode: a frontend-only PR
+stacked on an unmerged Rust-changing PR classifies `full` — the master snapshot its web shards
+would use lacks the parent's Rust changes — while a stack that is web-only all the way down keeps
+the fast path. A push to `master` or a manual dispatch is always `full` — the
 classifier is consulted only for PRs.
 
 | Mode | When | What runs |
@@ -282,7 +286,8 @@ Any Rust crate path, `proto/`, `Cargo.*`, `flake.*`, `.github/workflows/ci.yml`/
 `scripts/ci-*`, `scripts/snapshot-*`, `install`, an unknown top-level path, or an empty diff is
 `full`. `ci.yml` and `build-gate.yml` are deliberately excluded: the machinery that decides the
 mode always re-runs the whole gate it gates. The classification is pinned per trigger family by
-`scripts/ci-web-only.test.ts`.
+`scripts/ci-web-only.test.ts`, and the cumulative merge-base rule by
+`scripts/ci-web-only-stacked.test.ts`.
 
 **Where a web-only PR's binaries come from.** The suites a web shard runs exec workspace binaries
 (`tddy-coder`, `examples/echo_server`). On a `web-only` PR those cannot have changed — any path
