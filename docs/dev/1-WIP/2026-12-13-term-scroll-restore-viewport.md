@@ -146,7 +146,7 @@ live engine at the tip and a reload loses the store.
 ## Implementation Milestones
 
 - [ ] Contract surface + failing tests (pass 2, commit 2)
-- [ ] USER REVIEW — acceptance tests (6e, operator's)
+- [x] USER REVIEW — acceptance tests (6e, operator's)
 - [ ] Green: persistence round-trip, restore-after-fill landing, no-blank-page guard
 - [ ] Scoped verification: single new Cypress spec + `bun test src` for the package
 
@@ -191,7 +191,7 @@ with `bun test` unit tests for the persistence lib (the `screenId.test.ts` in-me
 - [x] Create changeset (this document)
 - [x] Create failing acceptance tests
 - [x] Run acceptance tests (verify they fail)
-- [ ] USER REVIEW — acceptance tests
+- [x] USER REVIEW — acceptance tests
 - [ ] TDD Red — write failing unit/integration tests
 - [ ] TDD Green — implement with quality code
 - [ ] Update documentation with progress
