@@ -337,6 +337,16 @@ impl TerminalCapture {
             max_bytes,
         )
     }
+
+    /// The absolute byte offset at which the last `max_lines` lines of retained output begin —
+    /// the start of the window a paged forward fill needs to transfer. `max_lines = 0`, or a
+    /// ring holding no more than `max_lines` lines, gives the ring's [`Self::start_offset`].
+    /// The offset never splits an escape sequence.
+    // TODO(n2): implement — scan the ring for the window's first line boundary.
+    pub fn window_start_offset(&self, max_lines: u32) -> u64 {
+        let _ = max_lines;
+        self.start_offset
+    }
 }
 
 /// The sticky input state of the application: what a client must be told to drive the screen the

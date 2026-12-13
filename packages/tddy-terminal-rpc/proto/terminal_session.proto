@@ -179,6 +179,11 @@ message GetTerminalHistoryRequest {
   // the capture tip" (live).
   uint64 until_offset = 5;
   uint32 max_bytes = 6;
+  // When non-zero, the fill only needs the last `window_lines` lines the client's page
+  // scrollback retains: the server clamps the effective `from_offset` up to the byte offset
+  // where that window begins, so older bytes the client would discard are never transferred.
+  // Zero means no window — the fill starts at `from_offset` exactly as before.
+  uint32 window_lines = 7;
 }
 
 message TerminalHistoryChunk {

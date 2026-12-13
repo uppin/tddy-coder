@@ -859,6 +859,7 @@ pub fn a_history_request() -> tddy_terminal_rpc::GetTerminalHistoryRequest {
         from_offset: 0,
         until_offset: 0,
         max_bytes: 0,
+        window_lines: 0,
     }
 }
 

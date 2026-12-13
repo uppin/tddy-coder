@@ -57,7 +57,14 @@ pub(super) async fn serve_recorded_history(
     } else {
         req.max_bytes as usize
     };
-    let chunk = recording.replay_from(req.from_offset, req.until_offset, max_bytes);
+    // The same window clamp the live path applies: a windowed fill starts no older than the
+    // window the client's page scrollback retains.
+    let from_offset = if req.window_lines > 0 {
+        req.from_offset.max(recording.window_start_offset(req.window_lines))
+    } else {
+        req.from_offset
+    };
+    let chunk = recording.replay_from(from_offset, req.until_offset, max_bytes);
 
     let (tx, rx) = mpsc::channel(1);
     let _ = tx

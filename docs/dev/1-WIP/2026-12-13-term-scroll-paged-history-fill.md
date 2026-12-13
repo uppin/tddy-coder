@@ -69,9 +69,10 @@ or reopens per the deferred-work rules. Neither is claimed.
 First push of this PR (commit 2): `window_lines` on `GetTerminalHistoryRequest` (proto +
 regenerated client), `TerminalCapture::window_start_offset` signature, the loader's window
 parameter, and the failing tests below. `/green` implements the scan and clamp in the same PR;
-it never merges at this state. **Pass 2 for this node is gated on the orchestrator's cargo
-go-ahead** (15 GiB disk; requested 2026-12-13) — the surface must compile
-(`cargo build -p tddy-task -p tddy-terminal-rpc`) before its tests can be shown red.
+it never merges at this state. Cargo go-ahead received 2026-12-13; surface published as commit 2 and shown compiling
+(`cargo build/check/clippy -p tddy-task -p tddy-terminal-rpc` clean). Red core: 2 capture
+window tests + 1 windowed parity test fail on the stub scan; the wider-than-window pins and
+the TS/Cypress window pins pass at the contract commit (the TS wiring is the surface).
 
 ## Green wave
 
@@ -152,7 +153,7 @@ byte-addressed with no line API (`packages/tddy-task/src/terminal_capture.rs`).
 
 ## Implementation Milestones
 
-- [ ] Contract surface + failing tests (pass 2, commit 2 — after cargo go-ahead)
+- [x] Contract surface + failing tests (pass 2, commit 2)
 - [ ] USER REVIEW — acceptance tests (6e, operator's)
 - [ ] Green: capture scan, clamp, loader window; parity suite green
 - [ ] Scoped verification: `./test -p tddy-task -p tddy-terminal-rpc`, single web specs
@@ -200,8 +201,8 @@ existing history parity acceptance suite as the no-regression oracle. Fluent-tes
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` for items this change touches (Step 2b)
 - [x] Create/update PRD documentation
 - [x] Create changeset (this document)
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
 - [ ] USER REVIEW — acceptance tests
 - [ ] TDD Red — write failing unit/integration tests
 - [ ] TDD Green — implement with quality code

@@ -781,7 +781,16 @@ pub async fn serve_get_terminal_history_with(
     let chunk = session
         .capture()
         .lock()
-        .map(|cap| cap.replay_from(req.from_offset, req.until_offset, max_bytes))
+        .map(|cap| {
+            // A windowed fill starts no older than the window the client's page scrollback
+            // retains; an unwindowed one starts exactly where the client asked.
+            let from_offset = if req.window_lines > 0 {
+                req.from_offset.max(cap.window_start_offset(req.window_lines))
+            } else {
+                req.from_offset
+            };
+            cap.replay_from(from_offset, req.until_offset, max_bytes)
+        })
         .unwrap_or_else(|_| tddy_task::CaptureChunk {
             data: Vec::new(),
             start_offset: 0,

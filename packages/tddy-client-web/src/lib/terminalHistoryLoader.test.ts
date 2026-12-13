@@ -10,7 +10,11 @@
  */
 
 import { describe, expect, it } from "bun:test";
-import { TerminalHistoryForwardLoader, type HistoryChunk } from "./terminalHistoryLoader";
+import {
+  createForwardHistoryFetcher,
+  TerminalHistoryForwardLoader,
+  type HistoryChunk,
+} from "./terminalHistoryLoader";
 
 const enc = (s: string): Uint8Array => new TextEncoder().encode(s);
 
@@ -202,5 +206,56 @@ describe("TerminalHistoryForwardLoader", () => {
     const first = await loader.loadNext(fetchChunk);
     expect(first!.data.length).toBe(0);
     expect(loader.done).toBe(true);
+  });
+});
+
+describe("a windowed forward fill", () => {
+  it("asks the fetcher for the window the page scrollback retains", async () => {
+    // Given a loader built for a 50,000-line page scrollback
+    const asked: Array<{ from: bigint; until: bigint; window: number }> = [];
+    const fetchChunk = async (
+      from: bigint,
+      until: bigint,
+      window: number,
+    ): Promise<HistoryChunk | null> => {
+      asked.push({ from, until, window });
+      return aChunk("windowed\n", 600n, 1000n, false, true);
+    };
+    const loader = new TerminalHistoryForwardLoader(1000n, false, 50_000);
+
+    // When the first chunk is loaded
+    await loader.loadNext(fetchChunk);
+
+    // Then the fetch carried the window, so the server can open at the window start
+    expect(asked).toEqual([{ from: 0n, until: 1000n, window: 50_000 }]);
+  });
+
+  it("sends the window on the GetTerminalHistory request the fetcher issues", async () => {
+    // Given a fetcher over a recording client double
+    const requests: Array<{ windowLines?: number }> = [];
+    const client = {
+      getTerminalHistory: async function* (req: { windowLines?: number }) {
+        requests.push(req);
+        yield {
+          data: enc("windowed\n"),
+          startOffset: 600n,
+          endOffset: 1000n,
+          atOldest: false,
+          atEnd: true,
+        };
+      },
+    };
+    const fetcher = createForwardHistoryFetcher(client as never, {
+      sessionToken: "token",
+      sessionId: "session",
+      terminalId: "main",
+    });
+
+    // When a windowed fetch is issued
+    await fetcher(0n, 1000n, 50_000);
+
+    // Then the request on the wire carries the window
+    expect(requests.length).toBe(1);
+    expect(requests[0]!.windowLines).toBe(50_000);
   });
 });

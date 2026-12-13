@@ -34,6 +34,7 @@ export interface HistoryChunk {
 export type FetchHistoryChunk = (
   fromOffset: bigint,
   untilOffset: bigint,
+  windowLines: number,
 ) => Promise<HistoryChunk | null>;
 
 /**
@@ -45,7 +46,11 @@ export function createForwardHistoryFetcher(
   client: Client<typeof TerminalSessionService>,
   req: { sessionToken: string; sessionId: string; terminalId: string; maxBytes?: number },
 ): FetchHistoryChunk {
-  return async (fromOffset: bigint, untilOffset: bigint): Promise<HistoryChunk | null> => {
+  return async (
+    fromOffset: bigint,
+    untilOffset: bigint,
+    windowLines: number,
+  ): Promise<HistoryChunk | null> => {
     for await (const chunk of client.getTerminalHistory({
       sessionToken: req.sessionToken,
       sessionId: req.sessionId,
@@ -53,6 +58,7 @@ export function createForwardHistoryFetcher(
       fromOffset,
       untilOffset,
       maxBytes: req.maxBytes ?? 0,
+      windowLines,
     })) {
       // The backend emits exactly one chunk per call then closes the stream.
       return {
@@ -88,10 +94,13 @@ export class TerminalHistoryForwardLoader {
   private fromOffset: bigint;
   /** The anchor to fill toward, or `null` when none was captured — see the class doc. */
   private readonly untilOffset: bigint | null;
+  /** Lines the receiving page scrollback retains; `0` asks for the whole retained capture. */
+  private readonly windowLines: number;
   private reachedEnd = false;
 
-  constructor(untilOffset: bigint | null, atOldest = false) {
+  constructor(untilOffset: bigint | null, atOldest = false, windowLines = 0) {
     this.untilOffset = untilOffset;
+    this.windowLines = windowLines;
     this.fromOffset = 0n;
     // No older history to fill when a *stated* anchor is empty, or the initial frame already
     // reached the oldest retained byte. An absent anchor states nothing, so it stops nothing.
@@ -119,7 +128,7 @@ export class TerminalHistoryForwardLoader {
     if (this.done) return null;
     // `0n` on the wire is `GetTerminalHistory`'s "until the capture tip", which is exactly what an
     // unanchored fill wants — see `connection.proto`'s `until_offset`.
-    const chunk = await fetchChunk(this.fromOffset, this.untilOffset ?? 0n);
+    const chunk = await fetchChunk(this.fromOffset, this.untilOffset ?? 0n, this.windowLines);
     if (chunk === null) {
       this.reachedEnd = true;
       return null;

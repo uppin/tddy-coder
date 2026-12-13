@@ -198,6 +198,7 @@ async fn serve_get_terminal_history_returns_the_forward_chunk_starting_at_from_o
             from_offset: 0,
             until_offset: 10,
             max_bytes: 4,
+            window_lines: 0,
         },
         64,
     )
@@ -234,6 +235,7 @@ async fn serve_get_terminal_history_terminates_with_an_at_end_chunk_at_the_ancho
             from_offset: 8,
             until_offset: 10,
             max_bytes: 64,
+            window_lines: 0,
         },
         64,
     )

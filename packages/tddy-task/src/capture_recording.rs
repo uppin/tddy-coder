@@ -65,6 +65,14 @@ impl CaptureRecording {
         )
     }
 
+    /// The absolute byte offset at which the last `max_lines` lines of this recording begin —
+    /// the same window [`TerminalCapture::window_start_offset`] answers for a live capture.
+    // TODO(n2): implement — scan the retained bytes for the window's first line boundary.
+    pub fn window_start_offset(&self, max_lines: u32) -> u64 {
+        let _ = max_lines;
+        self.start_offset
+    }
+
     /// Replace `path` with this recording, through a temporary file renamed into place.
     ///
     /// The temporary file sits beside `path`, so the rename never crosses a filesystem. A write that
