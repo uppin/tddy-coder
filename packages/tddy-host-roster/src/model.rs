@@ -41,6 +41,33 @@ pub struct ManualHost {
     pub added_unix_ms: u64,
 }
 
+/// One bash launch script cached for a host (#host-launch 1/5): its file name on the
+/// target, the exact body, the SHA-256 of that body and when it was last put.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct HostLaunchScript {
+    pub name: String,
+    pub body: String,
+    pub sha256: String,
+    pub updated_unix_ms: u64,
+}
+
+/// The launch scripts cached for one host, by host id — manual and automatic entries
+/// alike, so the set sits beside `manual` rather than inside it.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct HostLaunchScriptSet {
+    pub host_id: String,
+    #[serde(default)]
+    pub scripts: Vec<HostLaunchScript>,
+}
+
+/// The SHA-256 of `body`'s exact bytes, lowercase hex — how a cached script and the
+/// copy installed on its host are compared.
+pub fn launch_script_sha256(body: &str) -> String {
+    use sha2::Digest as _;
+    let digest = sha2::Sha256::digest(body.as_bytes());
+    digest.iter().map(|byte| format!("{byte:02x}")).collect()
+}
+
 /// `host-roster.yaml`: the manual entries and the ids of removed entries.
 #[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct RosterRecord {
@@ -49,6 +76,9 @@ pub struct RosterRecord {
     /// Removed entries; an automatic entry whose id is here is not listed.
     #[serde(default)]
     pub removed: Vec<String>,
+    /// Launch scripts cached per host id (#host-launch 1/5).
+    #[serde(default)]
+    pub launch_scripts: Vec<HostLaunchScriptSet>,
     /// Keys a newer writer left that this version does not know; carried through
     /// a rewrite so an update never drops them.
     #[serde(default, flatten)]

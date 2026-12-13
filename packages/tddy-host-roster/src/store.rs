@@ -48,6 +48,28 @@ impl HostRosterStore {
             .map_err(|err| RosterError::Store(format!("parse {}: {err}", path.display())))
     }
 
+    /// Put `body` as the launch script `name` cached for `host_id`, replacing any script
+    /// of that name, and return the stored script with its hash (#host-launch 1/5).
+    pub fn put_launch_script(
+        &self,
+        _session_dir: &Path,
+        _host_id: &str,
+        _name: &str,
+        _body: &str,
+        _now_unix_ms: u64,
+    ) -> Result<crate::model::HostLaunchScript, RosterError> {
+        todo!("n1: implement put_launch_script")
+    }
+
+    /// The launch scripts cached for `host_id`; an empty set when none were put.
+    pub fn launch_scripts(
+        &self,
+        _session_dir: &Path,
+        _host_id: &str,
+    ) -> Result<crate::model::HostLaunchScriptSet, RosterError> {
+        todo!("n1: implement launch_scripts")
+    }
+
     /// Change the record in `session_dir` and write it back.
     pub fn update(
         &self,

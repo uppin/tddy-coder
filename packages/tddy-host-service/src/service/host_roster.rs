@@ -8,9 +8,12 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use tddy_rpc::{Request, Response, Status};
 use tddy_service::proto::host::{
-    AddRosterHostRequest, AddRosterHostResponse, GetHostDiskRequest, GetHostDiskResponse, HostDisk,
-    HostRosterEvent, ListHostRosterRequest, ListHostRosterResponse, RemoveRosterHostRequest,
-    RemoveRosterHostResponse, WatchHostRosterRequest,
+    AddRosterHostRequest, AddRosterHostResponse, GetHostDiskRequest, GetHostDiskResponse,
+    GetHostLaunchScriptExampleRequest, GetHostLaunchScriptExampleResponse,
+    GetHostLaunchScriptsRequest, GetHostLaunchScriptsResponse, HostDisk, HostRosterEvent,
+    ListHostRosterRequest, ListHostRosterResponse, PutHostLaunchScriptRequest,
+    PutHostLaunchScriptResponse, RemoveRosterHostRequest, RemoveRosterHostResponse,
+    WatchHostRosterRequest,
 };
 use tokio_stream::wrappers::ReceiverStream;
 
@@ -125,6 +128,30 @@ impl HostServiceImpl {
             .remove(&caller, &req.session_id, &req.host_id)
             .await?;
         Ok(Response::new(RemoveRosterHostResponse { removed }))
+    }
+
+    // TODO(n1): serve through the roster port once HostRosterPort carries launch scripts
+    pub(crate) async fn put_host_launch_script_impl(
+        &self,
+        _request: Request<PutHostLaunchScriptRequest>,
+    ) -> Result<Response<PutHostLaunchScriptResponse>, Status> {
+        Err(Status::unimplemented("host launch scripts are not implemented yet"))
+    }
+
+    // TODO(n1): serve through the roster port once HostRosterPort carries launch scripts
+    pub(crate) async fn get_host_launch_scripts_impl(
+        &self,
+        _request: Request<GetHostLaunchScriptsRequest>,
+    ) -> Result<Response<GetHostLaunchScriptsResponse>, Status> {
+        Err(Status::unimplemented("host launch scripts are not implemented yet"))
+    }
+
+    // TODO(n1): serve through the roster port once HostRosterPort carries launch scripts
+    pub(crate) async fn get_host_launch_script_example_impl(
+        &self,
+        _request: Request<GetHostLaunchScriptExampleRequest>,
+    ) -> Result<Response<GetHostLaunchScriptExampleResponse>, Status> {
+        Err(Status::unimplemented("host launch scripts are not implemented yet"))
     }
 
     pub(crate) async fn get_host_disk_impl(

@@ -149,6 +149,16 @@ service HostService {
   // Remove any entry; a removed automatic entry never comes back on its own.
   rpc RemoveRosterHost(RemoveRosterHostRequest) returns (RemoveRosterHostResponse);
 
+  // Cache a bash launch script for a host on the session's roster (#host-launch 1/5).
+  // A host that is not on the caller's roster is NOT_FOUND and nothing is stored.
+  rpc PutHostLaunchScript(PutHostLaunchScriptRequest) returns (PutHostLaunchScriptResponse);
+
+  // The launch scripts cached for a host; an empty set when none were put.
+  rpc GetHostLaunchScripts(GetHostLaunchScriptsRequest) returns (GetHostLaunchScriptsResponse);
+
+  // The example launch script for a host's kind, with no real-host data in it.
+  rpc GetHostLaunchScriptExample(GetHostLaunchScriptExampleRequest) returns (GetHostLaunchScriptExampleResponse);
+
   // This daemon's free disk (the filesystem holding its data dir), routed by `daemon_instance_id`.
   rpc GetHostDisk(GetHostDiskRequest) returns (GetHostDiskResponse);
 }
@@ -811,6 +821,51 @@ message RemoveRosterHostRequest {
 
 message RemoveRosterHostResponse {
   bool removed = 1;
+}
+
+// One launch script cached for a host (#host-launch 1/5).
+message HostLaunchScript {
+  string name = 1;
+  string body = 2;
+  // SHA-256 of the body's exact bytes, lowercase hex.
+  string sha256 = 3;
+  uint64 updated_unix_ms = 4;
+}
+
+message PutHostLaunchScriptRequest {
+  string session_token = 1;
+  string session_id = 2;
+  string host_id = 3;
+  string name = 4;
+  string body = 5;
+  string daemon_instance_id = 6;
+}
+
+message PutHostLaunchScriptResponse {
+  HostLaunchScript script = 1;
+}
+
+message GetHostLaunchScriptsRequest {
+  string session_token = 1;
+  string session_id = 2;
+  string host_id = 3;
+  string daemon_instance_id = 4;
+}
+
+message GetHostLaunchScriptsResponse {
+  repeated HostLaunchScript scripts = 1;
+}
+
+message GetHostLaunchScriptExampleRequest {
+  string session_token = 1;
+  string session_id = 2;
+  string host_id = 3;
+  string daemon_instance_id = 4;
+}
+
+message GetHostLaunchScriptExampleResponse {
+  string body = 1;
+  RosterHostKindProto kind = 2;
 }
 
 message GetHostDiskRequest {

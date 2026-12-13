@@ -7,6 +7,7 @@ use std::time::Duration;
 
 pub mod activity;
 pub mod disk;
+pub mod examples;
 pub mod model;
 pub mod poller;
 pub mod port_adapter;
@@ -18,10 +19,11 @@ pub mod session_source;
 pub mod store;
 
 pub use disk::{peer_disk_failure, RemoteShellDiskProbe};
+pub use examples::example_launch_script;
 pub use model::{
-    AutoHost, DiskReading, HostDescription, HostDisk, ManualHost, Reachability, RosterEntry,
-    RosterError, RosterHostKind, RosterHostView, RosterOrigin, RosterRecord, RosterUpdate,
-    RunningTaskRef,
+    launch_script_sha256, AutoHost, DiskReading, HostDescription, HostDisk, HostLaunchScript,
+    HostLaunchScriptSet, ManualHost, Reachability, RosterEntry, RosterError, RosterHostKind,
+    RosterHostView, RosterOrigin, RosterRecord, RosterUpdate, RunningTaskRef,
 };
 pub use poller::RosterPoller;
 pub use port_adapter::{roster_host_of, RosterPort};
