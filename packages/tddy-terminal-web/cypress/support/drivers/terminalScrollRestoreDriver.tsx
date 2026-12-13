@@ -94,6 +94,9 @@ function OwnedScrollRestoreTerminal({ feed }: { feed: { stream: TerminalStream; 
 export function aTerminalWithScrollRestore() {
   const outputListeners: Array<(frame: GrpcFrame) => void> = [];
   const fetcher = aFetcherDouble();
+  // History calls before the current mount (an earlier lifetime's restore in a remount flow) do
+  // not count against "no fetch started": each mount snapshots the count it inherits.
+  let fetchCallsAtMount = 0;
   const stream: TerminalStream = {
     send() {},
     onMessage(fn: (frame: GrpcFrame) => void) {
@@ -122,6 +125,11 @@ export function aTerminalWithScrollRestore() {
 
     /** Mount fresh: a new model store, as after a page reload. */
     mount() {
+      // Queued, not immediate: the baseline must read the call count after every earlier command
+      // (an earlier lifetime's resolve, a click) has run.
+      cy.then(() => {
+        fetchCallsAtMount = fetcher.calls.length;
+      });
       const store = new TerminalModelStore();
       const slots = new TerminalViewSlots();
       cy.mount(
@@ -160,7 +168,7 @@ export function aTerminalWithScrollRestore() {
 
     expectNoHistoryFetchStarted() {
       cy.wrap(fetcher.calls, { timeout: 1000 }).should((calls: FetcherDouble["calls"]) => {
-        expect(calls.length, "no history fetch started").to.equal(0);
+        expect(calls.length, "no history fetch started").to.equal(fetchCallsAtMount);
       });
       return driver;
     },
@@ -198,6 +206,17 @@ export function aTerminalWithScrollRestore() {
     expectAffordanceVisible() {
       byTestId(TEST_IDS.loadEarlierHistory).should("exist").and("be.visible");
       return driver;
+    },
+
+    /** "Back to live": the page pane's affordance swaps back to the live terminal. */
+    backToLive() {
+      byTestId(TEST_IDS.backToLive).click();
+      return driver;
+    },
+
+    /** Mount again: another fresh model store, as after a second page reload. */
+    remount() {
+      return driver.mount();
     },
   };
   return driver;

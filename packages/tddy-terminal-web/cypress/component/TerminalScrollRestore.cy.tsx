@@ -88,4 +88,19 @@ describe("Terminal scroll restore — viewport across reconnect and reload", () 
     // Then — the live pane stays foreground and the affordance remains for a later retry
     terminal.expectLiveForeground().expectAffordanceVisible();
   });
+
+  it("restores the live tip after the viewer went back to live, with no fetch on the next reload", () => {
+    // Given — a previous lifetime left the viewer reading history 20 lines above its end
+    const terminal = aTerminalWithScrollRestore().withPersistedViewport({ pane: "page", linesFromEnd: 20 });
+
+    // When — the terminal restores into history, and the viewer chooses Back to live
+    terminal.mount().expectReady().pushFrame(REOPEN_FRAME);
+    terminal.expectHistoryFetchPending().resolveHistoryChunk(HISTORY_DEEP);
+    terminal.expectPageForeground().expectPageLinesAboveEnd(20);
+    terminal.backToLive().expectLiveForeground();
+
+    // Then — the next reload finds a tip follower: live foreground, no history fetch
+    terminal.remount().expectReady().pushFrame(REOPEN_FRAME);
+    terminal.expectNoHistoryFetchStarted().expectLiveForeground();
+  });
 });

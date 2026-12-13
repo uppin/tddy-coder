@@ -19,8 +19,11 @@
   single-terminal surface is infeasible today because ghostty-web has no "insert at top of
   scrollback" API and a live reset is unacceptable; revisit if a future ghostty-web release adds a
   prepend API that does not require a live-terminal reset.
-- **Persisted scroll position across reconnects** is out of scope; the forward fill populates the
-  page terminal from offset `0` toward the anchor.
+- **Persisted scroll position across reconnects** — **the browser side is done** (2026-12-13,
+  #1229): the viewport — foreground pane plus distance from the newest end — is persisted per
+  terminal in `sessionStorage` and restored on a re-open or reload, landing a scrolled-up viewer
+  in the filled history page. What remains in this entry for it is nothing beyond the daemon-side
+  PageList remainder shared with `2026-07-28-terminal-native-scrolling-model.md`.
 
 ## What is settled at the RPC layer, and what is not
 
@@ -33,6 +36,7 @@ and a sandboxed session's PTY reached through the same `TerminalSessionStore` as
 *protocol* reason a terminal could page differently depending on how it was reached.
 
 **The remaining items in this entry are all browser-side and none of them is addressed:** paged
-forward-fill, the unified single-terminal surface (which is blocked on ghostty-web having no
-"insert at top of scrollback" API, not on the wire), and persisted scroll position across reconnects.
-This entry stays open for those.
+forward-fill, and the unified single-terminal surface (which is blocked on ghostty-web having no
+"insert at top of scrollback" API, not on the wire). The persisted-scroll item's browser side is
+done (2026-12-13, #1229); its daemon-side PageList remainder is shared with
+`2026-07-28-terminal-native-scrolling-model.md`. This entry stays open for the first two.

@@ -205,11 +205,13 @@ A terminal's state lives apart from the component that renders it
   the output-offset accounting and the lazy-history anchor capture, and the writing of every frame
   into its engines (tapped for OSC 52 there: every byte the terminal takes in crosses the model,
   so the clipboard copy does not depend on which view is mounted) — its **live and page engines** (created the moment the model is, so output is
-  parsed with or without a view), the history page's filled state, and the **remembered viewport**
-  the last view left the live terminal at. `acquire(key, feed)` creates it on first acquire and
+  parsed with or without a view), the history page's filled state, and the **remembered viewports**
+  the last view left the live terminal and the history page at. `acquire(key, feed)` creates it on first acquire and
   reuses it afterwards; a **re-opened stream** (a new feed under the same key, a transport blip's
   re-open) **rewires** the model onto the new feed — the buffers survive, as the snapshot repaints
-  over them. `release(key)` closes the feed's stream and disposes the engines.
+  over them, and the re-open's snapshot repaint is what makes the model forget the live viewport
+  it remembered (it no longer points at real lines; the page engine is untouched by a snapshot and
+  keeps its memory). `release(key)` closes the feed's stream and disposes the engines.
 - **The owner acquires and releases.** The component that opened the stream
   (`useOwnedTerminalModel(key, feed)`) acquires the terminal's model while it is mounted and
   releases it when it unmounts — that is what closes the stream, on a tab close, a session detach
@@ -224,11 +226,33 @@ A terminal's state lives apart from the component that renders it
 - **`TerminalSession` is a view.** It takes `modelKey` and `shown`: while it holds a slot it
   renders its panes — `TerminalSessionPanes` attaching the model's engines — and on a ready live
   pane it lands the viewport where the last view left it (the live tip when that view was following
-  it). Losing the slot unmounts the view's DOM (the engines detach, releasing their WebGL
+  it; the page pane lands where the last view left it the same way). Losing the slot unmounts the view's DOM (the engines detach, releasing their WebGL
   contexts) after remembering the viewport; regaining it re-attaches the same engines — **no new
   stream, no snapshot**. Without a `modelKey` the component holds a private model for its mount,
   acquired with its feed and released on unmount, so a bare mount's stream closes as it always
   did.
+
+The component also persists the viewport the viewer left the terminal at, so a page reload or a
+stream re-open restores it. `lib/terminalViewportPersistence.ts` stores, per
+`sessionId/terminalId`, the foreground pane and the reading position as a distance in lines from
+that pane's newest end (`0` = following the live tip) in `sessionStorage` — the `screenId.ts`
+precedent: per-tab, survives a reload, dies with the tab. The view writes it on every viewport
+move of the foreground pane and on every pane swap (the write that would repeat the last value is
+skipped — the live pane's viewport advances with every output chunk while it follows the tip, and
+the value it then holds never changes). A private model persists nothing: it outlives nothing.
+
+The restore is the history double buffer's (`useHistoryDoubleBuffer`), decided on the (re)open a
+view observes — the first replay frame of a model born with the view (a reload), or a kept model's
+feed rewire. A viewer following the tip stays on live and nothing is fetched. A scrolled-up viewer
+(one on live or on the history page) gets the forward fill run for them and lands in the history
+page at the remembered distance from its newest end — after a snapshot repaint the live engine no
+longer holds the pre-reconnect scrollback, and the page is the surface that holds those lines. A
+kept model whose live viewport still remembers a user scroll was not repainted since: the panes'
+ready landing restores it from the model, and the persisted value stays stored for the next
+reload. A failed or empty fill never swaps to a blank page: the viewer stays on live and the
+"Load earlier output" affordance remains for a later retry. While a restore is pending, the view
+holds its persistence writes, so the opening stream's programmatic scrolls cannot overwrite the
+remembered position a failed attempt leaves for the next reload.
 
 The component's other per-frame view concerns ride on the model's frame stream (`model.onFrame`):
 byte metering, the offset surfaced to the parent (`onOffsetUpdate`), the debug and test probes'

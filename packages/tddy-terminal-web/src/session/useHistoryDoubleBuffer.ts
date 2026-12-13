@@ -219,15 +219,18 @@ export function useHistoryDoubleBuffer({
     model.page.scrollToBottom();
   };
 
-  // The restore of the persisted viewport, decided once per observed (re)open and once at mount
+  // The restore of the persisted viewport, decided ONCE per observed (re)open and once at mount
   // when the open's anchor is already in. A viewer following the tip stays on live (nothing is
   // fetched); a scrolled-up viewer gets the forward fill run for them and lands in the history
   // page at the remembered distance. A kept model whose live viewport still remembers a user
   // scroll was not repainted since — the panes' ready landing restores it from the model, and the
   // persisted value stays stored for the next reload.
+  const restoredForTickRef = useRef(-1);
   useEffect(() => {
     if (restoreViewport === null || !restorePending) return;
+    if (restoredForTickRef.current === reopenTick) return;
     if (anchor === null && reopenTick === 0) return;
+    restoredForTickRef.current = reopenTick;
     const followingTheTip = restoreViewport.pane === "live" && restoreViewport.linesFromEnd === 0;
     if (followingTheTip) {
       setRestorePending(false);
@@ -254,9 +257,9 @@ export function useHistoryDoubleBuffer({
     }
     void startForwardFill(restoreViewport.linesFromEnd);
     // The restore decides once per (re)open on the state above; the fill and the landing close
-    // over the model and refs and conclude `restorePending` themselves.
+    // over refs and the model and conclude `restorePending` themselves.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [anchor, reopenTick, filled, canScrollBack, restoreViewport, restorePending, model, refreshMirrors]);
+  }, [anchor, reopenTick, filled, canScrollBack, restoreViewport, restorePending]);
 
   // The "Load earlier output" affordance is shown on the live pane before the first fill (older
   // history can be served and is not yet loaded). After the first fill, the live pane shows a
