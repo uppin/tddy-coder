@@ -10,8 +10,12 @@
  *
  * CLI (the build gate; mirrors scripts/web-affected.ts):
  *
- *   bun scripts/ci-web-only.ts --base <sha> --head <sha>
+ *   bun scripts/ci-web-only.ts --master <ref> --head <sha>
  *   bun scripts/ci-web-only.ts --all
+ *
+ * The classification is cumulative: the diff runs from the merge-base of `masterRef` and `head`
+ * to `head`, so a web-only PR stacked on a Rust-changing parent classifies `full` — the master
+ * snapshot its web shards would use lacks the parent's changes (#snapshot-only 2/3).
  *
  * prints `mode=<value>`, the line the workflow appends to $GITHUB_OUTPUT.
  */
@@ -76,7 +80,6 @@ function classifyPath(filePath: string, workspace: Workspace): PathKind {
  * The files a PR is classified on: everything changed between the merge-base of
  * `masterRef` and `head`, and `head` itself — the cumulative stack diff, so a Rust
  * change on any PR below this one in a stack forces `full` (#snapshot-only 2/3).
- * Contract published in pass 2; body lands in /green.
  */
 export function classificationFiles(
   changedFilesBetween: (base: string, head: string) => readonly string[],
@@ -84,7 +87,8 @@ export function classificationFiles(
   masterRef: string,
   head: string,
 ): string[] {
-  throw new Error("TODO(n3): implement classificationFiles");
+  const mergeBase = mergeBaseBetween(masterRef, head);
+  return [...changedFilesBetween(mergeBase, head)];
 }
 
 /** Classify `changedFiles` (repo-relative paths) for the repository `workspace` describes. */
@@ -104,20 +108,22 @@ export function classifyChangedFiles(
 
 /**
  * Run the CLI against the repository at `root`; returns the line to print.
- * `changedFilesBetween` lists the files changed between two commits (git, injected for tests).
+ * `changedFilesBetween` lists the files changed between two commits and `mergeBaseBetween`
+ * resolves the merge-base of a ref and a commit (both git, injected for tests).
  */
 export function runCli(
   argv: readonly string[],
   root: string,
   changedFilesBetween: (base: string, head: string) => readonly string[],
+  mergeBaseBetween: (masterRef: string, head: string) => string,
 ): string {
   const workspace = readWorkspace(root);
   // `--all` (a master push or a dispatch): everything changed, so the fast paths never apply.
   if (argv.includes("--all")) return "mode=full";
-  const base = argv[argv.indexOf("--base") + 1];
+  const masterRef = argv[argv.indexOf("--master") + 1];
   const head = argv[argv.indexOf("--head") + 1];
-  if (!base || !head) throw new Error("ci-web-only: --base and --head are required unless --all is given");
-  return `mode=${classifyChangedFiles(changedFilesBetween(base, head), workspace)}`;
+  if (!masterRef || !head) throw new Error("ci-web-only: --master and --head are required unless --all is given");
+  return `mode=${classifyChangedFiles(classificationFiles(changedFilesBetween, mergeBaseBetween, masterRef, head), workspace)}`;
 }
 
 /** Repo-relative files changed between `base` and `head`, renames split into delete + add. */
@@ -130,8 +136,18 @@ function gitChangedFiles(root: string, base: string, head: string): string[] {
   return out.split("\n").filter((line) => line.length > 0);
 }
 
+/** The merge-base commit of `ref` and `head` in the repository at `root`. */
+function gitMergeBase(root: string, ref: string, head: string): string {
+  return execFileSync("git", ["merge-base", ref, head], { cwd: root, encoding: "utf8" }).trim();
+}
+
 if (import.meta.main) {
   const root = resolve(import.meta.dir, "..");
-  const line = runCli(process.argv.slice(2), root, (base, head) => gitChangedFiles(root, base, head));
+  const line = runCli(
+    process.argv.slice(2),
+    root,
+    (base, head) => gitChangedFiles(root, base, head),
+    (ref, head) => gitMergeBase(root, ref, head),
+  );
   process.stdout.write(`${line}\n`);
 }

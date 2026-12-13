@@ -122,6 +122,8 @@ describe("web-only classification", () => {
     // When
     const line = runCli(["--all"], root, () => {
       throw new Error("changedFilesBetween must not be called for --all");
+    }, () => {
+      throw new Error("mergeBaseBetween must not be called for --all");
     });
 
     // Then
