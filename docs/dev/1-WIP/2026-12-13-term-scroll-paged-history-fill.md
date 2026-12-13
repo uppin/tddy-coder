@@ -154,7 +154,7 @@ byte-addressed with no line API (`packages/tddy-task/src/terminal_capture.rs`).
 ## Implementation Milestones
 
 - [x] Contract surface + failing tests (pass 2, commit 2)
-- [ ] USER REVIEW — acceptance tests (6e, operator's)
+- [x] USER REVIEW — acceptance tests (6e, operator's)
 - [ ] Green: capture scan, clamp, loader window; parity suite green
 - [ ] Scoped verification: `./test -p tddy-task -p tddy-terminal-rpc`, single web specs
 
@@ -203,7 +203,7 @@ existing history parity acceptance suite as the no-regression oracle. Fluent-tes
 - [x] Create changeset (this document)
 - [x] Create failing acceptance tests
 - [x] Run acceptance tests (verify they fail)
-- [ ] USER REVIEW — acceptance tests
+- [x] USER REVIEW — acceptance tests
 - [ ] TDD Red — write failing unit/integration tests
 - [ ] TDD Green — implement with quality code
 - [ ] Update documentation with progress
