@@ -229,10 +229,6 @@ user sees a single seamless terminal surface rather than a split pane.
   require either a prepend API or resetting the live terminal. The overlay double-buffer is the
   chosen permanent solution under the emulator's no-prepend constraint; a daemon-side PageList
   emulator is a future option if a prepend API never lands.
-- Paged forward-fill: today the page terminal is filled with the entire retained capture
-  (`0 → anchor`), which transfers all bytes even though the terminal retains only the last
-  `scrollback` lines. A future optimization can page the forward-fill to fill the scrollback
-  budget only (skipping bytes that would be discarded).
 
 ## User stories
 
@@ -445,8 +441,8 @@ Consumed from the unification changeset (forward-chunk shape):
   xterm.js never pushes alternate-screen content into scrollback, and the TUIs whose repaints caused
   the bug (Claude, tmux, vim) run on the alternate screen — so their panes can never accumulate.
   Inline normal-screen TUIs may leave duplicate frames in the scrollback; that is accepted. The
-  older-history page terminal (forward-filled from offset `0` toward the anchor) still covers all
-  pre-connect history, one toggle away.
+  older-history page terminal (forward-filled from the window the page scrollback retains toward
+  the anchor) covers every byte the viewer can reach, one toggle away.
 - **Two overlaid, interchangeable terminals over a split pane or a single rebuilt terminal** —
   chosen because the emulator has no prepend API and resetting the *live* terminal would reintroduce
   the duplicate-pane bug. The two terminals share one rect and switch foreground/background, so the
@@ -492,8 +488,7 @@ Consumed from the unification changeset (forward-chunk shape):
 - A unified single-terminal surface if a future emulator release adds a prepend/insert-at-top
   API that does not require a live-terminal reset, or a daemon-side PageList emulator that holds
   the terminal state and renders the visible window over RPC.
-- Paged forward-fill: today the page terminal is filled with the entire retained capture
-  (`0 → anchor`), which transfers all bytes even though the terminal retains only the last
-  `scrollback` lines. A future optimization can page the forward-fill to fill the scrollback
-  budget only (skipping bytes that would be discarded) — and with it, refill only the history a
-  restored viewport actually needs after a re-open.
+- Refill only the history a restored viewport actually needs after a re-open. The paged
+  forward-fill itself is done (2026-12-13, #1230): the fill fetches the `PAGE_SCROLLBACK` window
+  the page retains instead of the whole capture, but a re-open still refills that whole window
+  even when the restored viewport needs less of it.

@@ -185,8 +185,13 @@ bytes. `StreamTerminalOutput` emits, in order:
 3. **The initial ACK**, then the live tail.
 
 Older bytes are not pushed. A client scrolling up calls `GetTerminalHistory(from_offset,
-until_offset, max_bytes)` and walks backwards chunk by chunk until one arrives with `at_oldest = true`.
-`StreamTerminalOutputRequest` and the bidi open frame both carry a `StreamReplayMode` and a
+until_offset, max_bytes, window_lines)` and walks backwards chunk by chunk until one arrives with `at_oldest = true`.
+A non-zero `window_lines` is the line budget the receiving page's scrollback retains: the daemon
+clamps the effective `from_offset` up to the byte offset where the last `window_lines` retained
+lines begin (`TerminalCapture::window_start_offset`, escape-boundary safe), so bytes the page would
+discard are never transferred. `window_lines = 0` — and an unset field — starts the fill exactly
+where the client asked. `StreamTerminalOutputRequest` and the bidi open frame both carry a
+`StreamReplayMode` and a
 `from_offset`, so a reconnect resumes at the byte it stopped at rather than from the tip.
 
 In these modes a live tail frame carries no offsets. A `TAIL` open resizes the PTY (when driving),

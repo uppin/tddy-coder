@@ -21,10 +21,12 @@ though the PageList part below stays open. Future enhancements beyond that chang
   since `#xterm` 3/4 (PR #868): `write()` only appends there too. Without a prepend API, a
   daemon-side PageList emulator that holds the terminal state and renders the visible window over RPC would give a
   true single-terminal surface (no overlay, no second instance).
-- **Paged forward-fill** — the page terminal is filled with the entire retained capture
-  (`0 → anchor`), which transfers all bytes even though the terminal retains only the last
-  `scrollback` lines. Page the forward-fill to fill the scrollback budget only (skipping bytes
-  that would be discarded). (Already noted above; kept as the native-scrolling-scoped reference.)
+
+The **paged forward-fill** item this entry carried is done (2026-12-13, #1230): the page terminal's
+fill requests only the window its `PAGE_SCROLLBACK` scrollback retains
+(`GetTerminalHistory.window_lines`, clamped by `TerminalCapture::window_start_offset`), so bytes
+the page would discard are never transferred. What remains of that item is the PageList emulator
+above, which is the entry's remaining scope.
 
 ## Not addressed by the terminal-service unification
 
@@ -33,5 +35,5 @@ The wire side is settled — one coordinate,
 for sandboxed sessions too
 ([terminal-session-service.md](../../../packages/tddy-terminal-rpc/docs/terminal-session-service.md)).
 Every item above is a **browser** concern and none of them changed: the overlay double-buffer is
-still two terminal instances, the page terminal is still filled from offset `0`, and there is
-still no daemon-side PageList emulator. This entry stays open for the PageList remainder.
+still two terminal instances, and there is still no daemon-side PageList emulator. This entry
+stays open for the PageList remainder.

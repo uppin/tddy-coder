@@ -15,6 +15,7 @@
 |---|---|---|---|---|---|
 | 2026-09-18 | 54 | 5 | 9 | 1 | first detection |
 | 2026-10-25 | 54 | 5 | 9 | 1 | **unchanged** in PR #760 (`#term-snapshot` 1/4), which widened the sniffer: the new keypad and DECSCUSR events went into `escape_event` and `finish_csi` beside `feed` rather than into it. Length and depth re-measured equal to `origin/master` |
+| 2026-12-13 | 54 | 5 | 9 | 1 | **unchanged** in #1230 (`#term-scroll` 2/2): the new `window_start_offset` method landed beside `replay_from`, and the window scan itself went into `terminal_capture/paging.rs`; `feed` is byte-identical to master |
 
 ## What the tool found
 
