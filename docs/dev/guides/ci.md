@@ -723,6 +723,57 @@ release notes into the run summary and uploads nothing. Dispatch it with
 `dry_run=false` to publish the latest green master push runs without waiting
 for a new push. macOS is not built or shipped yet (follow-up).
 
+## Snapshot-only worktree mode
+
+The same binaries a web-only PR runs on are available locally:
+`./snapshot-mode on` switches **this worktree** to CI snapshot binaries only, so
+frontend-only work never compiles Rust
+(`./snapshot-mode`, `scripts/snapshot-mode.ts`, #snapshot-only 1/3).
+
+- **`on`** fetches the newest green-master snapshot (the § Snapshot release
+  above), verifies its `SHA256SUMS`, and stages it into the per-host cache
+  `~/.cache/tddy/snapshots/<sha>/` — the same layout the web shards stage, so
+  the cache dir serves as `TDDY_WORKSPACE_BIN_DIR` and as the daemon's sibling
+  directory without copying anything into `target/`. It then records the SHA in
+  the gitignored `.tddy/snapshot-mode` and writes the cargo wrapper at
+  `.tddy/snapshot-mode-bin/cargo`. `--refresh` re-downloads; caching is
+  otherwise explicit and never refreshed behind the worktree's back.
+- **`off`** removes the marker and the wrapper — builds work normally again,
+  with no residue in `target/`.
+- **`status`** says which mode the worktree is in.
+- **`build-local`** `./release`s the snapshot set (the installed binaries, the
+  supervisor, `examples/echo_server`) into the cache keyed by the commit SHA and
+  says how to switch on from it. The operator's explicit ask — never run
+  automatically.
+
+While the marker exists, every Rust build path refuses with:
+
+```
+snapshot-only mode: Rust builds are disabled in this worktree (snapshot <sha>). Run ./snapshot-mode off to build Rust.
+```
+
+`./dev` refuses a `cargo` command directly and puts the wrapper first on PATH
+inside the shell (a prepend done outside `nix develop -c` would be buried by
+the dev shell's own PATH); `./test` and `./release` refuse whole; `./web-dev
+--build` refuses, and `./web-dev` / `./desktop-dev` skip their cargo build and
+resolve the daemon and its siblings from `TDDY_WORKSPACE_BIN_DIR`. `./test`
+refuses wholesale — the web test path in snapshot mode is `./dev bun test …`.
+
+**Where no snapshot can serve the worktree, `on` exits 2 and switches nothing
+on** — no fallback, never a silent Rust build: on macOS (no CI snapshot asset is
+published for darwin), and on a stack base whose Rust changes no master snapshot
+contains. Both print the same ask — `Run ./snapshot-mode build-local to build
+the snapshot set with ./release into the local cache, or decline to stay in full
+mode.` — and the operator decides. On darwin a populated local cache is then
+used exactly like a CI snapshot.
+
+**Skew.** A snapshot newer than the worktree's base warns (master simply moved
+on); proto or generated-code drift between the worktree and the snapshot fails —
+binaries that speak a different protocol are never used. The decisions live in
+`scripts/snapshot-mode.ts` (unit-pinned) mirrored by the shell library
+(`./snapshot-mode`'s sourced half, e2e-pinned); the two cannot drift apart
+because the unit suite cross-checks them.
+
 ## Caching and the 10 GB budget
 
 GitHub gives the repo 10 GB of Actions cache, evicted LRU. Three things compete

@@ -98,3 +98,7 @@ local.bun.lock
 
 # tddy-build action cache and tool link dirs
 .tddy-build/
+
+# Per-worktree local state: the snapshot-only mode marker and cargo wrapper (./snapshot-mode),
+# session scratch.
+/.tddy/
