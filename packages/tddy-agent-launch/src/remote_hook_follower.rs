@@ -222,6 +222,18 @@ impl RemoteHookFollowers {
         }
     }
 
+    /// Append `message` to the messages file of `session_id`'s worktree, through the
+    /// shell its hook log is followed through (#host-launch 4/5). A session with no
+    /// registered hook follower has no target inbox here and is refused, naming it.
+    // TODO(n4): implement deliver_message_to
+    pub async fn deliver_message_to(
+        &self,
+        _session_id: &str,
+        _message: &crate::target_messages::OutboundTargetMessage,
+    ) -> Result<(), String> {
+        todo!("n4: implement deliver_message_to")
+    }
+
     /// Whether `session_id` has a follower registered: its hook log's or its transcript's.
     pub fn follows(&self, session_id: &str) -> bool {
         self.entries

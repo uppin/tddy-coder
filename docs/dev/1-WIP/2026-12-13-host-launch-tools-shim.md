@@ -10,7 +10,8 @@
 
 - **tddy-agent-launch**: target `BackChannel` choice, guidance, message-file delivery
 - **tddy-host-roster**: the embedded `tddy-tools` shim as a standard script
-- **tddy-core**: worktree message file path, shared with the daemon and the shim
+- **tddy-agent-backend**: worktree message file path, shared with the daemon and the shim
+- **tddy-session-lifecycle**: posting a followed message under the shim's own `message_id`
 - **tddy-tools**: the Desktop `send` and `monitor` contract the shim mirrors
 
 ## Summary
@@ -24,7 +25,12 @@ orchestrator messages to. Target guidance names `tddy-tools send`.
 ## Responsibility
 
 This PR owns the shim, its `send` and `monitor` contract, the worktree
-message file and the target guidance change.
+message file and the target guidance change. It also owns the daemon's
+delivery to a target child: a `TargetInboxSubscriber` on the daemon's
+notification bus (registered where `DaemonSessionHost` builds that bus),
+which appends a posted message to the child's worktree messages file through
+the shell its hook log is followed through, and posting a followed shim
+message under the `message_id` the shim printed.
 
 ## Boundaries
 
@@ -62,7 +68,7 @@ then the guidance and delivery changes that make them pass in this same PR.
 - [x] Record initial discovery
 - [x] Create/update PRD documentation
 - [x] Create changeset
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
-- [ ] USER REVIEW — acceptance tests
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
+- [x] USER REVIEW — acceptance tests
 - [ ] Implement to green, validate, wrap

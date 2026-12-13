@@ -62,6 +62,20 @@ pub fn remote_hook_command(event: &str, hook_token: &str, log_path: &str) -> Str
 /// target has no `tddy-tools`, so this line is its only way to send one.
 pub const REMOTE_MESSAGE_EVENT: &str = "TddyMessage";
 
+/// Where the messages addressed to a target session's agent live, relative to its
+/// worktree (#host-launch 4/5): one JSON object per line, appended by the daemon when it
+/// delivers a message to the session, read by the target's `tddy-tools monitor`.
+pub const REMOTE_MESSAGES_FILE: &str = ".tddy/messages.jsonl";
+
+/// The messages file of a session whose worktree on its target is `worktree`.
+#[must_use]
+pub fn remote_messages_file_in(worktree: &std::path::Path) -> String {
+    worktree
+        .join(REMOTE_MESSAGES_FILE)
+        .to_string_lossy()
+        .into_owned()
+}
+
 /// Where a target session's answers live, relative to the session's worktree on the target: one
 /// file per waiting hook, named by the nonce the hook minted (`#target-parity` 1/7).
 pub const REMOTE_ANSWERS_DIR: &str = ".tddy/answers";

@@ -27,6 +27,10 @@ pub struct RemoteMessage {
     pub os_user: String,
     /// The report's text, as the child wrote it.
     pub text: String,
+    /// The `message_id` the child's `tddy-tools send` printed (#host-launch 4/5), so the
+    /// message the orchestrator receives is the message the child sent. Empty for a
+    /// hook line written before the shim, whose poster mints one as it always did.
+    pub message_id: String,
 }
 
 /// The one channel a child is told to report back over.

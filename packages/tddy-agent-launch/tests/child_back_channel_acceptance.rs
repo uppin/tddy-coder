@@ -240,6 +240,7 @@ async fn a_followed_message_line_is_posted_to_the_orchestrator() {
             session_id: CHILD.to_string(),
             os_user: "coder".to_string(),
             text: "PR pushed, CI running".to_string(),
+            message_id: String::new(),
         }]
     );
 }
