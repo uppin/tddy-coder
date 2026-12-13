@@ -26,6 +26,9 @@ on:
       profile:
         description: "'release' when this run builds and tests release (a push to or a dispatch on master), 'debug' otherwise"
         value: ${{ jobs.decide.outputs.profile }}
+      mode:
+        description: "the CI mode a pull_request's diff classifies into (`scripts/ci-web-only.ts`): 'web-only', 'docs-only' or 'full'; pushes and dispatches always report 'full'"
+        value: ${{ jobs.decide.outputs.mode }}
 
 jobs:
   decide:
@@ -35,10 +38,20 @@ jobs:
     outputs:
       build: ${{ steps.decide.outputs.build }}
       profile: ${{ steps.decide.outputs.profile }}
+      mode: ${{ steps.decide.outputs.mode }}
     steps:
       # The checkout is only here for scripts/ci-profile.sh — the gate itself reads nothing else
-      # from the tree.
+      # from the tree. A pull_request run fetches the full history because the mode classifier
+      # diffs `base...head`, whose merge-base a shallow clone does not carry; every other event
+      # reports mode=full without looking at the tree.
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: ${{ github.event_name == 'pull_request' && '0' || '1' }}
+
+      # bun runs scripts/ci-web-only.ts on a pull_request run. The gate deliberately installs no
+      # nix shell — this is the same direct-bun install the desktop packaging jobs use.
+      - uses: oven-sh/setup-bun@v2
+        if: github.event_name == 'pull_request'
 
       - name: Decide
         id: decide
@@ -47,6 +60,8 @@ jobs:
           REPO: ${{ github.repository }}
           EVENT: ${{ github.event_name }}
           REF: ${{ github.ref }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
           PR: ${{ github.event.pull_request.number }}
         run: |
           set -euo pipefail
@@ -60,6 +75,17 @@ jobs:
           profile_line=$(bash scripts/ci-profile.sh)
           echo "$profile_line" >> "$GITHUB_OUTPUT"
           echo "$profile_line"
+
+          # Same shape as the profile: the classifier prints `mode=<value>` ready for
+          # $GITHUB_OUTPUT. Only a pull_request's diff is classified — on a push or a dispatch
+          # every job runs, so the mode is forced to `full` and no caller consults the classifier.
+          if [ "$EVENT" = pull_request ]; then
+            mode_line="$(bun scripts/ci-web-only.ts --base "$BASE" --head "$HEAD")"
+          else
+            mode_line="mode=full"
+          fi
+          echo "$mode_line" >> "$GITHUB_OUTPUT"
+          echo "$mode_line"
 
           if [ "$EVENT" != pull_request ]; then
             echo "build=true" >> "$GITHUB_OUTPUT"

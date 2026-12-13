@@ -12,6 +12,11 @@ name: Web
 #                          dispatch): unit suites dealt whole by package, Cypress component specs dealt
 #                          one by one. A shard with nothing to run passes without running anything.
 #
+# Two CI modes skip work here (docs/dev/guides/ci.md § Web-only and docs-only PRs): on a
+# `web-only` PR the shards stage their Rust binaries from the rolling `snapshot` release instead
+# of building them, and on a `docs-only` PR `Web build` and the shards are skipped while
+# `Web lint` still runs.
+#
 # A package declares what its tests need in its package.json `tddyCi.needs`; a shard prepares only
 # what its own share needs.
 
@@ -44,7 +49,7 @@ jobs:
   build:
     name: Web build
     needs: gate
-    if: needs.gate.outputs.build == 'true'
+    if: needs.gate.outputs.build == 'true' && needs.gate.outputs.mode != 'docs-only'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -132,7 +137,7 @@ jobs:
   tests:
     name: Web tests shard ${{ matrix.shard }}/3
     needs: gate
-    if: needs.gate.outputs.build == 'true'
+    if: needs.gate.outputs.build == 'true' && needs.gate.outputs.mode != 'docs-only'
     runs-on: ubuntu-latest
     timeout-minutes: 90
     env:
@@ -161,6 +166,30 @@ jobs:
           restore-prefixes-first-match: nix-${{ runner.os }}-
           save: false
 
+      # On a web-only PR the Rust binaries the suites exec cannot have changed (the classifier
+      # forces the full run on any path that could), so they are staged from the rolling
+      # `snapshot` release instead of compiled. There is NO cargo-build fallback on this path: a
+      # missing, unreadable or incomplete snapshot fails the shard naming the release. A full
+      # run — master, a Rust-touching PR — builds the same binaries from this commit below,
+      # exactly as before. See docs/dev/guides/ci.md § Web-only and docs-only PRs.
+      - name: Stage the snapshot binaries
+        if: needs.gate.outputs.mode == 'web-only'
+        env:
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          asset="tddy-snapshot-x86_64-unknown-linux-gnu.tar.gz"
+          base_url="https://github.com/$REPO/releases/download/snapshot"
+          curl -fsSL -o "$asset" "$base_url/$asset"
+          # The checksum is the contract: the rolling release moves under this PR, so what was
+          # downloaded is verified before anything execs it.
+          curl -fsSL -o SHA256SUMS "$base_url/SHA256SUMS"
+          grep " $asset\$" SHA256SUMS | sha256sum -c -
+          # Only what the suites exec, in the layout tddy-workspace-bins resolves.
+          mkdir -p "$TDDY_WORKSPACE_BIN_DIR/examples"
+          tar -xzf "$asset" -C "$TDDY_WORKSPACE_BIN_DIR" ./tddy-coder ./examples/echo_server
+          ls -l "$TDDY_WORKSPACE_BIN_DIR/tddy-coder" "$TDDY_WORKSPACE_BIN_DIR/examples/echo_server"
+
       - name: Plan this shard
         id: plan
         env:
@@ -185,15 +214,17 @@ jobs:
         if: steps.plan.outputs.needs-tddy-coder == 'true' || steps.plan.outputs.needs-echo-server == 'true'
 
       # release is the only non-default cargo profile; debug is cargo's own default for a build.
+      # Full runs only: on a web-only PR the binaries come from the snapshot above, and a PR
+      # whose diff cannot change them must not pay a cargo build.
       - name: Build tddy-coder
-        if: steps.plan.outputs.needs-tddy-coder == 'true'
+        if: steps.plan.outputs.needs-tddy-coder == 'true' && needs.gate.outputs.mode != 'web-only'
         run: |
           profile_flags=""
           if [ "${{ needs.gate.outputs.profile }}" = release ]; then profile_flags="--release"; fi
           ./dev cargo build $profile_flags --locked -p tddy-coder-cli --bin tddy-coder
 
       - name: Build the echo_server fixture
-        if: steps.plan.outputs.needs-echo-server == 'true'
+        if: steps.plan.outputs.needs-echo-server == 'true' && needs.gate.outputs.mode != 'web-only'
         run: |
           profile_flags=""
           if [ "${{ needs.gate.outputs.profile }}" = release ]; then profile_flags="--release"; fi

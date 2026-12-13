@@ -60,7 +60,7 @@ jobs:
   rust-lint:
     name: Rust lint
     needs: gate
-    if: needs.gate.outputs.build == 'true'
+    if: needs.gate.outputs.build == 'true' && needs.gate.outputs.mode == 'full'
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
@@ -136,7 +136,7 @@ jobs:
   rust-test-build:
     name: Rust e2e test archive
     needs: gate
-    if: needs.gate.outputs.build == 'true'
+    if: needs.gate.outputs.build == 'true' && needs.gate.outputs.mode == 'full'
     runs-on: ubuntu-latest
     env:
       PROFILE: ${{ needs.gate.outputs.profile }}
@@ -243,9 +243,10 @@ jobs:
   rust-test-shard:
     name: Rust tests shard ${{ matrix.shard }}/${{ strategy.job-total }}
     runs-on: ubuntu-latest
-    # `gate` stays in needs so a skipped build (draft PR) skips this job too,
-    # via `rust-build`; the job's own profile is always debug (below).
+    # `gate` stays in needs so a skipped build (draft PR, or a web-only/docs-only PR whose mode
+    # skips `rust-build`) skips this job too; the job's own profile is always debug (below).
     needs: [gate, rust-build]
+    if: needs.gate.outputs.build == 'true' && needs.gate.outputs.mode == 'full'
     env:
       # Unit tests always build debug, on master too: only the e2e legs and the
       # shipped set run the gate's release profile there. This job therefore
@@ -363,7 +364,7 @@ jobs:
     name: Rust tests
     runs-on: ubuntu-latest
     needs: [gate, rust-build, rust-test-shard]
-    if: ${{ !cancelled() && needs.gate.outputs.build == 'true' }}
+    if: ${{ !cancelled() && needs.gate.outputs.build == 'true' && needs.gate.outputs.mode == 'full' }}
     timeout-minutes: 30
     steps:
       - name: Fetch every shard's JUnit XML
@@ -408,6 +409,7 @@ jobs:
     runs-on: ubuntu-latest
     # `gate` is in needs because the job reads its profile output (see rust-test-shard).
     needs: [gate, rust-build, rust-test-build]
+    if: needs.gate.outputs.build == 'true' && needs.gate.outputs.mode == 'full'
     strategy:
       fail-fast: false # a red shard must not hide the others' results
       matrix:
@@ -520,7 +522,7 @@ jobs:
     needs: [gate, rust-build, rust-test-build, rust-e2e-shard]
     # `!cancelled()` alone would run this summary on a gated draft too, where
     # every job it reports on was skipped.
-    if: ${{ !cancelled() && needs.gate.outputs.build == 'true' }}
+    if: ${{ !cancelled() && needs.gate.outputs.build == 'true' && needs.gate.outputs.mode == 'full' }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
@@ -591,7 +593,7 @@ jobs:
   rust-livekit-e2e:
     name: Rust LiveKit e2e tests
     needs: gate
-    if: needs.gate.outputs.build == 'true'
+    if: needs.gate.outputs.build == 'true' && needs.gate.outputs.mode == 'full'
     runs-on: ubuntu-latest
     env:
       PROFILE: ${{ needs.gate.outputs.profile }}
@@ -733,7 +735,7 @@ jobs:
   rust-build:
     name: Rust build
     needs: gate
-    if: needs.gate.outputs.build == 'true'
+    if: needs.gate.outputs.build == 'true' && needs.gate.outputs.mode == 'full'
     runs-on: ubuntu-latest
     env:
       PROFILE: ${{ needs.gate.outputs.profile }}
@@ -883,7 +885,13 @@ jobs:
       - name: Stage the release set
         run: |
           ./dev bash scripts/stage-release-set.sh "target/${{ needs.gate.outputs.profile }}" release-set
-          strip release-set/* 2>/dev/null || true
+          # The LiveKit web specs exec the echo_server example beside tddy-coder (under
+          # TDDY_WORKSPACE_BIN_DIR). A web-only PR's shards stage them from this snapshot
+          # tarball, so the shipped set must carry the example too — staged here from the same
+          # build, so the tarball the publisher uploads is complete.
+          mkdir -p release-set/examples
+          cp "target/${{ needs.gate.outputs.profile }}/examples/echo_server" release-set/examples/echo_server
+          strip release-set/* release-set/examples/* 2>/dev/null || true
           du -sh release-set
 
       - name: Upload the release set
@@ -898,7 +906,7 @@ jobs:
   rust-build-arm64:
     name: Rust build (arm64)
     needs: gate
-    if: needs.gate.outputs.build == 'true'
+    if: needs.gate.outputs.build == 'true' && needs.gate.outputs.mode == 'full'
     runs-on: ubuntu-24.04-arm
     env:
       PROFILE: ${{ needs.gate.outputs.profile }}
@@ -949,7 +957,13 @@ jobs:
       - name: Stage the release set
         run: |
           ./dev bash scripts/stage-release-set.sh "target/${{ needs.gate.outputs.profile }}" release-set
-          strip release-set/* 2>/dev/null || true
+          # The LiveKit web specs exec the echo_server example beside tddy-coder (under
+          # TDDY_WORKSPACE_BIN_DIR). A web-only PR's shards stage them from this snapshot
+          # tarball, so the shipped set must carry the example too — staged here from the same
+          # build, so the tarball the publisher uploads is complete.
+          mkdir -p release-set/examples
+          cp "target/${{ needs.gate.outputs.profile }}/examples/echo_server" release-set/examples/echo_server
+          strip release-set/* release-set/examples/* 2>/dev/null || true
           du -sh release-set
 
       - name: Upload the release set
@@ -1669,6 +1683,8 @@ jobs:
           ./scripts/snapshot-workflow.test.ts
           ./scripts/package-deb.test.ts
           ./scripts/snapshot-desktop.test.ts
+          ./scripts/ci-web-only.test.ts
+          ./scripts/ci-web-only-ci.test.ts
 
       - name: Check committed generated code
         run: ./dev bash scripts/generated-code.sh check
