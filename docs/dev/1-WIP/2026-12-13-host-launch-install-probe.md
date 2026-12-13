@@ -63,4 +63,4 @@ in-memory shell, then the handlers that make them pass in this same PR.
 - [x] Create failing acceptance tests
 - [x] Run acceptance tests (verify they fail)
 - [x] USER REVIEW — acceptance tests
-- [ ] Implement to green, validate, wrap
+- [x] Implement to green, validate, wrap

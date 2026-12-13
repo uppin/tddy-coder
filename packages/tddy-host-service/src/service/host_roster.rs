@@ -11,11 +11,10 @@ use tddy_service::proto::host::{
     AddRosterHostRequest, AddRosterHostResponse, GetHostDiskRequest, GetHostDiskResponse,
     GetHostLaunchScriptExampleRequest, GetHostLaunchScriptExampleResponse,
     GetHostLaunchScriptsRequest, GetHostLaunchScriptsResponse, HostDisk, HostRosterEvent,
-    InstallHostLaunchScriptsRequest, InstallHostLaunchScriptsResponse,
-    ProbeHostLaunchScriptsRequest, ProbeHostLaunchScriptsResponse,
-    ListHostRosterRequest, ListHostRosterResponse, PutHostLaunchScriptRequest,
-    PutHostLaunchScriptResponse, RemoveRosterHostRequest, RemoveRosterHostResponse,
-    WatchHostRosterRequest,
+    InstallHostLaunchScriptsRequest, InstallHostLaunchScriptsResponse, ListHostRosterRequest,
+    ListHostRosterResponse, ProbeHostLaunchScriptsRequest, ProbeHostLaunchScriptsResponse,
+    PutHostLaunchScriptRequest, PutHostLaunchScriptResponse, RemoveRosterHostRequest,
+    RemoveRosterHostResponse, WatchHostRosterRequest,
 };
 use tokio_stream::wrappers::ReceiverStream;
 
@@ -203,20 +202,53 @@ impl HostServiceImpl {
         }))
     }
 
-    // TODO(n2): serve through the roster port once it carries install and probe
     pub(crate) async fn install_host_launch_scripts_impl(
         &self,
-        _request: Request<InstallHostLaunchScriptsRequest>,
+        request: Request<InstallHostLaunchScriptsRequest>,
     ) -> Result<Response<InstallHostLaunchScriptsResponse>, Status> {
-        Err(Status::unimplemented("host launch script install is not implemented yet"))
+        self.record_rpc_activity();
+        let req = request.into_inner();
+
+        if let Some(answered) = self
+            .rpc_served_by_peer("InstallHostLaunchScripts", &req.daemon_instance_id, &req)
+            .await?
+        {
+            return Ok(Response::new(answered));
+        }
+
+        let caller = self.roster_caller(&req.session_token)?;
+        let (installed, probe_output) = self
+            .host_roster
+            .install_launch_scripts(&caller, &req.session_id, &req.host_id)
+            .await?;
+        Ok(Response::new(InstallHostLaunchScriptsResponse {
+            installed,
+            probe_output,
+        }))
     }
 
-    // TODO(n2): serve through the roster port once it carries install and probe
     pub(crate) async fn probe_host_launch_scripts_impl(
         &self,
-        _request: Request<ProbeHostLaunchScriptsRequest>,
+        request: Request<ProbeHostLaunchScriptsRequest>,
     ) -> Result<Response<ProbeHostLaunchScriptsResponse>, Status> {
-        Err(Status::unimplemented("host launch script probe is not implemented yet"))
+        self.record_rpc_activity();
+        let req = request.into_inner();
+
+        if let Some(answered) = self
+            .rpc_served_by_peer("ProbeHostLaunchScripts", &req.daemon_instance_id, &req)
+            .await?
+        {
+            return Ok(Response::new(answered));
+        }
+
+        let caller = self.roster_caller(&req.session_token)?;
+        let probe_output = self
+            .host_roster
+            .probe_launch_scripts(&caller, &req.session_id, &req.host_id)
+            .await?;
+        Ok(Response::new(ProbeHostLaunchScriptsResponse {
+            probe_output,
+        }))
     }
 
     pub(crate) async fn get_host_disk_impl(

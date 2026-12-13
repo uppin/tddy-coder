@@ -13,12 +13,14 @@ use async_trait::async_trait;
 use tddy_host_roster::{
     AutoHost, DiskProbe, DiskProbeFailure, HostDescription, HostDirectory, HostDisk, HostRoster,
     HostRosterDeps, HostRosterStore, RosterClock, RosterError, RosterHostKind, RosterSessionSource,
+    ShellForHost,
 };
 use tddy_host_service::host_lifecycle::{
     HostLifecycle, HostLifecycleCapabilities, HostLifecycleError, HostLifecycleResolver,
     HostLifecycleState, HostPower, StartedTask,
 };
 use tddy_host_service::host_roster_port::RosterCaller;
+use tddy_remote_shell::{InMemoryShell, RemoteShell};
 use tddy_task::TaskRegistry;
 
 pub const SESSION: &str = "orchestrator-1";
@@ -322,6 +324,36 @@ impl RosterClock for ManualClock {
     }
 }
 
+/// Remote shells per host, created on first use: a test that never installs or probes
+/// never touches one, and one that does answers through the shell it pulls out.
+#[derive(Default)]
+pub struct TheShells {
+    pub shells: Mutex<BTreeMap<String, InMemoryShell>>,
+}
+
+impl TheShells {
+    /// The shell `host_id` resolves to, made on first ask so installs and probes run.
+    pub fn shell(&self, host_id: &str) -> InMemoryShell {
+        self.shells
+            .lock()
+            .unwrap()
+            .entry(host_id.to_string())
+            .or_insert_with(|| InMemoryShell::new(host_id))
+            .clone()
+    }
+}
+
+#[async_trait]
+impl ShellForHost for TheShells {
+    async fn shell_for(
+        &self,
+        _subject: &str,
+        host_id: &str,
+    ) -> Result<Arc<dyn RemoteShell>, String> {
+        Ok(Arc::new(self.shell(host_id)))
+    }
+}
+
 /// A roster over a tempdir sessions base in which `ada` holds [`SESSION`].
 pub struct ARoster {
     pub base: tempfile::TempDir,
@@ -329,6 +361,7 @@ pub struct ARoster {
     pub directory: Arc<TheDirectory>,
     pub lifecycles: Arc<TheLifecycles>,
     pub disks: Arc<TheDisks>,
+    pub shells: Arc<TheShells>,
     pub clock: Arc<ManualClock>,
     pub tasks: TaskRegistry,
 }
@@ -350,6 +383,7 @@ pub fn a_roster_world(
         directory: Arc::new(directory),
         lifecycles: Arc::new(lifecycles),
         disks: Arc::new(disks),
+        shells: Arc::new(TheShells::default()),
         clock: ManualClock::at(T0),
         tasks: TaskRegistry::new(),
     }
@@ -371,6 +405,7 @@ impl ARoster {
             lifecycles: Arc::new(ResolverOver(self.lifecycles.clone())),
             tasks: self.tasks.clone(),
             disk: Arc::new(DiskOver(self.disks.clone(), self.clock.clone())),
+            shells: Arc::clone(&self.shells) as Arc<dyn ShellForHost>,
             clock: self.clock.clone(),
             local_daemon_instance_id: LAPTOP.to_string(),
         })

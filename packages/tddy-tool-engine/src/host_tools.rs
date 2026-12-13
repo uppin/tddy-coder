@@ -25,9 +25,11 @@ pub const SCHEDULE_HOST_SHUTDOWN: &str = "ScheduleHostShutdown";
 pub const PUT_HOST_LAUNCH_SCRIPT: &str = "PutHostLaunchScript";
 pub const GET_HOST_LAUNCH_SCRIPTS: &str = "GetHostLaunchScripts";
 pub const GET_HOST_LAUNCH_SCRIPT_EXAMPLE: &str = "GetHostLaunchScriptExample";
+pub const INSTALL_HOST_LAUNCH_SCRIPTS: &str = "InstallHostLaunchScripts";
+pub const PROBE_HOST_LAUNCH_SCRIPTS: &str = "ProbeHostLaunchScripts";
 
-/// The nine host tools, in the order the catalog lists them.
-pub const HOST_TOOL_NAMES: [&str; 9] = [
+/// The eleven host tools, in the order the catalog lists them.
+pub const HOST_TOOL_NAMES: [&str; 11] = [
     LIST_HOSTS,
     ADD_HOST,
     REMOVE_HOST,
@@ -37,6 +39,8 @@ pub const HOST_TOOL_NAMES: [&str; 9] = [
     PUT_HOST_LAUNCH_SCRIPT,
     GET_HOST_LAUNCH_SCRIPTS,
     GET_HOST_LAUNCH_SCRIPT_EXAMPLE,
+    INSTALL_HOST_LAUNCH_SCRIPTS,
+    PROBE_HOST_LAUNCH_SCRIPTS,
 ];
 
 /// The refusal of a port that keeps no hosts roster.
@@ -127,7 +131,7 @@ fn script_body_argument(args: &Value) -> Result<String, String> {
     }
 }
 
-/// The six tools' definitions.
+/// The eleven tools' definitions.
 pub fn host_tool_defs() -> Vec<ToolDef> {
     let host_id = json!({ "type": "string", "description": "A host id as ListHosts answers it." });
     vec![
@@ -183,6 +187,16 @@ pub fn host_tool_defs() -> Vec<ToolDef> {
         tool_def(
             GET_HOST_LAUNCH_SCRIPT_EXAMPLE,
             "Read the example launch script for a host's kind (Coder or SSH): a bash starting point with a --probe check. Tailor the copy and cache it with PutHostLaunchScript.",
+            json!({ "type": "object", "properties": { "host_id": host_id }, "required": ["host_id"] }),
+        ),
+        tool_def(
+            INSTALL_HOST_LAUNCH_SCRIPTS,
+            "Install a host's cached launch scripts into ~/.tddy/bin on that host and probe them there: answers the installed scripts and the probe's output. Starts no agent.",
+            json!({ "type": "object", "properties": { "host_id": host_id }, "required": ["host_id"] }),
+        ),
+        tool_def(
+            PROBE_HOST_LAUNCH_SCRIPTS,
+            "Run only the installed start script's --probe on a host: answers its output. Starts nothing.",
             json!({ "type": "object", "properties": { "host_id": host_id }, "required": ["host_id"] }),
         ),
     ]
@@ -247,6 +261,24 @@ pub trait HostToolPort: Send + Sync {
     }
 
     async fn get_host_launch_script_example(
+        &self,
+        home: &HomeCaller,
+        host_id: &str,
+    ) -> Result<Value, String> {
+        let _ = (home, host_id);
+        Err(NO_HOSTS.to_string())
+    }
+
+    async fn install_host_launch_scripts(
+        &self,
+        home: &HomeCaller,
+        host_id: &str,
+    ) -> Result<Value, String> {
+        let _ = (home, host_id);
+        Err(NO_HOSTS.to_string())
+    }
+
+    async fn probe_host_launch_scripts(
         &self,
         home: &HomeCaller,
         host_id: &str,
@@ -321,6 +353,14 @@ async fn answer(
             let host_id = host_id_argument(&args)?;
             port.get_host_launch_script_example(home, &host_id).await
         }
+        INSTALL_HOST_LAUNCH_SCRIPTS => {
+            let host_id = host_id_argument(&args)?;
+            port.install_host_launch_scripts(home, &host_id).await
+        }
+        PROBE_HOST_LAUNCH_SCRIPTS => {
+            let host_id = host_id_argument(&args)?;
+            port.probe_host_launch_scripts(home, &host_id).await
+        }
         _ => Err(format!("unknown host tool: {tool_name}")),
     }
 }
@@ -350,7 +390,7 @@ mod tests {
     }
 
     #[test]
-    fn the_nine_host_tools_are_listed_in_catalog_order() {
+    fn the_eleven_host_tools_are_listed_in_catalog_order() {
         // When
         let names: Vec<String> = host_tool_defs().into_iter().map(|d| d.name).collect();
 
@@ -360,15 +400,17 @@ mod tests {
 
     #[test]
     fn the_launch_script_tools_are_host_tools() {
-        // When the three launch-script tools are asked about
+        // When the five launch-script tools are asked about
         let verdicts = [
             is_host_tool(PUT_HOST_LAUNCH_SCRIPT),
             is_host_tool(GET_HOST_LAUNCH_SCRIPTS),
             is_host_tool(GET_HOST_LAUNCH_SCRIPT_EXAMPLE),
+            is_host_tool(INSTALL_HOST_LAUNCH_SCRIPTS),
+            is_host_tool(PROBE_HOST_LAUNCH_SCRIPTS),
         ];
 
         // Then each is a host tool
-        assert_eq!(verdicts, [true, true, true]);
+        assert_eq!(verdicts, [true, true, true, true, true]);
     }
 
     #[tokio::test]
@@ -393,6 +435,48 @@ mod tests {
         assert!(outcome.is_error);
         assert!(
             outcome.error_message.contains("body is required"),
+            "{}",
+            outcome.error_message
+        );
+    }
+
+    #[tokio::test]
+    async fn install_host_launch_scripts_without_a_host_is_refused_before_the_port() {
+        // Given a port that must never be asked
+        let port = NeverAsked;
+        let home = HomeCaller {
+            session_id: "s".to_string(),
+            project_id: "p".to_string(),
+        };
+
+        // When the install names no host
+        let outcome = execute_host_tool(&port, &home, INSTALL_HOST_LAUNCH_SCRIPTS, "{}").await;
+
+        // Then it is refused, naming the missing host
+        assert!(outcome.is_error);
+        assert!(
+            outcome.error_message.contains("host_id is required"),
+            "{}",
+            outcome.error_message
+        );
+    }
+
+    #[tokio::test]
+    async fn probe_host_launch_scripts_without_a_host_is_refused_before_the_port() {
+        // Given a port that must never be asked
+        let port = NeverAsked;
+        let home = HomeCaller {
+            session_id: "s".to_string(),
+            project_id: "p".to_string(),
+        };
+
+        // When the probe names no host
+        let outcome = execute_host_tool(&port, &home, PROBE_HOST_LAUNCH_SCRIPTS, "{}").await;
+
+        // Then it is refused, naming the missing host
+        assert!(outcome.is_error);
+        assert!(
+            outcome.error_message.contains("host_id is required"),
             "{}",
             outcome.error_message
         );

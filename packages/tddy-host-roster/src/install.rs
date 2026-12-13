@@ -1,9 +1,9 @@
 //! Installing a host's cached launch scripts on that host and probing them there
 //! (#host-launch 2/5). The probe is dry: it starts no agent and creates no worktree.
 
-use tddy_remote_shell::RemoteShell;
+use tddy_remote_shell::{ExecOutput, ExecRequest, RemoteShell};
 
-use crate::model::{HostLaunchScript, HostLaunchScriptSet, RosterError};
+use crate::model::{HostLaunchScriptSet, RosterError};
 
 /// Where launch scripts live on a target.
 pub const LAUNCH_BIN_DIR: &str = "~/.tddy/bin";
@@ -14,27 +14,66 @@ pub const START_SCRIPT_NAME: &str = "tddy-start-session";
 /// What a successful install did: the scripts now on the host and the probe's output.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LaunchInstallOutcome {
-    pub installed: Vec<HostLaunchScript>,
+    pub installed: Vec<crate::model::HostLaunchScript>,
     pub probe_output: String,
 }
 
 /// Install every script of `set` into [`LAUNCH_BIN_DIR`] through `shell` (each body on
 /// its install command's stdin), then run the start script's `--probe`. A set with no
 /// scripts fails and makes no call; a failed write or probe fails carrying its stderr.
-// TODO(n2): implement install_launch_scripts
 pub async fn install_launch_scripts(
-    _shell: &dyn RemoteShell,
-    _set: &HostLaunchScriptSet,
+    shell: &dyn RemoteShell,
+    set: &HostLaunchScriptSet,
 ) -> Result<LaunchInstallOutcome, RosterError> {
-    todo!("n2: implement install_launch_scripts")
+    if set.scripts.is_empty() {
+        return Err(RosterError::NoLaunchScripts(set.host_id.clone()));
+    }
+    for script in &set.scripts {
+        let output = shell
+            .exec(ExecRequest::new(install_command(&script.name)).with_stdin(script.body.clone()))
+            .await
+            .map_err(|err| {
+                RosterError::Source(format!(
+                    "install {} on host {}: {err}",
+                    script.name, set.host_id
+                ))
+            })?;
+        failed_output(
+            &format!("install {} on host {}", script.name, set.host_id),
+            &output,
+        )?;
+    }
+    let probe_output = probe_launch_scripts(shell).await?;
+    Ok(LaunchInstallOutcome {
+        installed: set.scripts.clone(),
+        probe_output,
+    })
 }
 
 /// Run only the start script's `--probe` on the host and return its output.
-// TODO(n2): implement probe_launch_scripts
-pub async fn probe_launch_scripts(
-    _shell: &dyn RemoteShell,
-) -> Result<String, RosterError> {
-    todo!("n2: implement probe_launch_scripts")
+pub async fn probe_launch_scripts(shell: &dyn RemoteShell) -> Result<String, RosterError> {
+    let output = shell
+        .exec(ExecRequest::new(probe_command()))
+        .await
+        .map_err(|err| RosterError::Source(format!("probe the installed launch scripts: {err}")))?;
+    failed_output("probe the installed launch scripts", &output)?;
+    Ok(String::from_utf8_lossy(&output.stdout).into_owned())
+}
+
+/// A non-zero `output` as the roster's failure, in its stderr's own words; an empty stderr
+/// still names the status, so a silent failure is not a silent error.
+fn failed_output(what: &str, output: &ExecOutput) -> Result<(), RosterError> {
+    if output.status == 0 {
+        return Ok(());
+    }
+    let trimmed = String::from_utf8_lossy(&output.stderr).trim().to_string();
+    if trimmed.is_empty() {
+        return Err(RosterError::Source(format!(
+            "{what}: the command exited with status {}",
+            output.status
+        )));
+    }
+    Err(RosterError::Source(format!("{what}: {trimmed}")))
 }
 
 /// The shell command that installs `name` from its stdin and makes it executable.

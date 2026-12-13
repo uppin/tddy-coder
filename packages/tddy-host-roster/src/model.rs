@@ -178,6 +178,8 @@ pub enum RosterError {
     /// The caller does not own the session.
     NotOwner(String),
     NoSuchSession(String),
+    /// The host has no cached launch scripts, so there is nothing to install.
+    NoLaunchScripts(String),
     Store(String),
     Source(String),
 }
@@ -188,6 +190,9 @@ impl std::fmt::Display for RosterError {
             Self::UnknownHost(id) => write!(f, "unknown host {id}"),
             Self::NotOwner(session) => write!(f, "session {session} is not yours"),
             Self::NoSuchSession(session) => write!(f, "no session {session}"),
+            Self::NoLaunchScripts(host) => {
+                write!(f, "host {host} has no cached launch scripts")
+            }
             Self::Store(why) => write!(f, "hosts roster: {why}"),
             Self::Source(why) => write!(f, "hosts roster source: {why}"),
         }

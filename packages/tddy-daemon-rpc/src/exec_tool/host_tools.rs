@@ -375,6 +375,38 @@ impl HostToolPort for DaemonHostTools {
             .map_err(|error| error.to_string())?;
         Ok(json!({ "body": body, "kind": kind_json(kind) }))
     }
+
+    async fn install_host_launch_scripts(
+        &self,
+        home: &HomeCaller,
+        host_id: &str,
+    ) -> Result<Value, String> {
+        self.on_roster(home, host_id).await?;
+        let (installed, probe_output) = self
+            .roster
+            .install_launch_scripts(&self.caller, &home.session_id, host_id)
+            .await
+            .map_err(|error| error.to_string())?;
+        Ok(json!({
+            "host_id": host_id,
+            "installed": installed.iter().map(script_json).collect::<Vec<_>>(),
+            "probe_output": probe_output,
+        }))
+    }
+
+    async fn probe_host_launch_scripts(
+        &self,
+        home: &HomeCaller,
+        host_id: &str,
+    ) -> Result<Value, String> {
+        self.on_roster(home, host_id).await?;
+        let probe_output = self
+            .roster
+            .probe_launch_scripts(&self.caller, &home.session_id, host_id)
+            .await
+            .map_err(|error| error.to_string())?;
+        Ok(json!({ "host_id": host_id, "probe_output": probe_output }))
+    }
 }
 
 /// One cached launch script as the tools answer it.
@@ -384,6 +416,8 @@ fn script_json(script: &tddy_host_roster::HostLaunchScript) -> Value {
         "body": script.body,
         "sha256": script.sha256,
         "updated_unix_ms": script.updated_unix_ms,
+        "installed_sha256": script.installed_sha256,
+        "installed": script.is_installed(),
     })
 }
 

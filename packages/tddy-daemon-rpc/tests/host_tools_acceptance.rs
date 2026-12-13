@@ -5,6 +5,7 @@
 //!
 //! Feature: docs/ft/daemon/1-WIP/PRD-2026-12-04-host-roster-host-tools.md
 
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
@@ -17,19 +18,23 @@ use tddy_daemon_rpc::exec_tool::task_tools::{DaemonTaskTools, RosterHostIds, Ses
 use tddy_host_roster::{
     AutoHost, DiskProbe, DiskProbeFailure, HostDescription, HostDirectory, HostDisk, HostRoster,
     HostRosterDeps, HostRosterStore, RosterClock, RosterError, RosterHostKind, RosterSessionSource,
+    ShellForHost,
 };
 use tddy_host_service::host_lifecycle::{
     HostLifecycle, HostLifecycleCapabilities, HostLifecycleError, HostLifecycleResolver,
     HostLifecycleState, HostPower, LifecycleOp, NoLifecycle, StartedTask, HOST_START_TASK_KIND,
 };
 use tddy_host_service::host_roster_port::RosterCaller;
+use tddy_remote_shell::ExecOutput;
+use tddy_remote_shell::{InMemoryShell, RemoteShell};
 use tddy_task::{
     LogStream, Retention, TaskBody, TaskContext, TaskLabels, TaskRegistry, TaskSpec, TaskStatus,
     LABEL_HOST,
 };
 use tddy_tool_engine::host_tools::{
     execute_host_tool, ADD_HOST, GET_HOST_LAUNCH_SCRIPTS, GET_HOST_LAUNCH_SCRIPT_EXAMPLE,
-    LIST_HOSTS, PUT_HOST_LAUNCH_SCRIPT, REMOVE_HOST, SCHEDULE_HOST_SHUTDOWN, START_HOST,
+    INSTALL_HOST_LAUNCH_SCRIPTS, LIST_HOSTS, PROBE_HOST_LAUNCH_SCRIPTS, PUT_HOST_LAUNCH_SCRIPT,
+    REMOVE_HOST, SCHEDULE_HOST_SHUTDOWN, START_HOST,
 };
 use tddy_tool_engine::task_tools::{execute_task_tool, READ_TASK_OUTPUT};
 use tddy_tool_engine::ToolOutcome;
@@ -104,6 +109,34 @@ impl HostDirectory for TheDirectory {
             }),
             other => Err(RosterError::UnknownHost(other.to_string())),
         }
+    }
+}
+
+/// Remote shells per host, scripted by the test through the shell it pulls out.
+#[derive(Default)]
+struct TheShells {
+    shells: Mutex<BTreeMap<String, InMemoryShell>>,
+}
+
+impl TheShells {
+    fn shell(&self, host_id: &str) -> InMemoryShell {
+        self.shells
+            .lock()
+            .unwrap()
+            .entry(host_id.to_string())
+            .or_insert_with(|| InMemoryShell::new(host_id))
+            .clone()
+    }
+}
+
+#[async_trait]
+impl ShellForHost for TheShells {
+    async fn shell_for(
+        &self,
+        _subject: &str,
+        host_id: &str,
+    ) -> Result<Arc<dyn RemoteShell>, String> {
+        Ok(Arc::new(self.shell(host_id)))
     }
 }
 
@@ -299,6 +332,7 @@ struct AWorld {
     base: tempfile::TempDir,
     roster: Arc<HostRoster>,
     devbox: Arc<TheDevbox>,
+    shells: Arc<TheShells>,
     tasks: TaskRegistry,
 }
 
@@ -311,6 +345,7 @@ fn a_world(devbox_power: HostPower) -> AWorld {
         deadline: AtomicU64::new(DEADLINE),
     });
     let users_base: PathBuf = base.path().to_path_buf();
+    let shells = Arc::new(TheShells::default());
     let roster = Arc::new(HostRoster::new(HostRosterDeps {
         sessions_base_of: Arc::new(move |os_user: &str| Some(users_base.join(os_user))),
         store: HostRosterStore::new(Arc::new(tddy_fs::DiskFs)),
@@ -321,6 +356,7 @@ fn a_world(devbox_power: HostPower) -> AWorld {
         }),
         tasks: tasks.clone(),
         disk: Arc::new(FourHundredGibFree),
+        shells: Arc::clone(&shells) as Arc<dyn ShellForHost>,
         clock: Arc::new(AtT0),
         local_daemon_instance_id: LAPTOP.to_string(),
     }));
@@ -328,6 +364,7 @@ fn a_world(devbox_power: HostPower) -> AWorld {
         base,
         roster,
         devbox,
+        shells,
         tasks,
     }
 }
@@ -588,6 +625,91 @@ async fn get_host_launch_script_example_answers_the_coder_example_for_a_coder_ho
     let body = example["body"].as_str().expect("a body");
     assert!(body.starts_with("#!/bin/bash"), "{body}");
     assert!(body.contains("--probe"), "{body}");
+}
+
+#[tokio::test]
+async fn install_host_launch_scripts_answers_the_outcome_and_marks_the_scripts_installed() {
+    // Given a cached script on the build box and a shell that installs and probes
+    let world = a_world(HostPower::Running);
+    answer(
+        &world
+            .call(
+                PUT_HOST_LAUNCH_SCRIPT,
+                json!({ "host_id": BUILD_BOX, "name": "tddy-start-session", "body": "abc" }),
+            )
+            .await,
+    );
+    world.shells.shell(BUILD_BOX).answers_when(|request| {
+        if request.command.contains("--probe") {
+            Some(ExecOutput::succeeded("probe ok: bash tmux git"))
+        } else {
+            Some(ExecOutput::succeeded(""))
+        }
+    });
+
+    // When the install tool runs
+    let outcome = answer(
+        &world
+            .call(INSTALL_HOST_LAUNCH_SCRIPTS, json!({ "host_id": BUILD_BOX }))
+            .await,
+    );
+
+    // Then it answers the installed script and the probe's output, and a get reads
+    // that exact body installed
+    assert_eq!(outcome["probe_output"], json!("probe ok: bash tmux git"));
+    assert_eq!(outcome["installed"].as_array().expect("installed").len(), 1);
+    let got = answer(
+        &world
+            .call(GET_HOST_LAUNCH_SCRIPTS, json!({ "host_id": BUILD_BOX }))
+            .await,
+    );
+    assert_eq!(got["scripts"][0]["installed"], json!(true));
+    assert_eq!(
+        got["scripts"][0]["installed_sha256"],
+        got["scripts"][0]["sha256"]
+    );
+}
+
+#[tokio::test]
+async fn probe_host_launch_scripts_answers_the_installed_start_scripts_probe() {
+    // Given the build box on the caller's roster and a shell that probes clean
+    let world = a_world(HostPower::Running);
+    world.shells.shell(BUILD_BOX).answers_when(|request| {
+        if request.command.contains("--probe") {
+            Some(ExecOutput::succeeded("probe ok: bash tmux git"))
+        } else {
+            Some(ExecOutput::succeeded(""))
+        }
+    });
+
+    // When the probe tool runs
+    let outcome = answer(
+        &world
+            .call(PROBE_HOST_LAUNCH_SCRIPTS, json!({ "host_id": BUILD_BOX }))
+            .await,
+    );
+
+    // Then the probe's output comes back, starting nothing
+    assert_eq!(outcome["probe_output"], json!("probe ok: bash tmux git"));
+    assert_eq!(outcome["host_id"], json!(BUILD_BOX));
+}
+
+#[tokio::test]
+async fn an_install_for_a_host_off_the_roster_is_refused() {
+    // Given — GPU is known but not on the roster
+    let world = a_world(HostPower::Running);
+
+    // When an install is asked for it
+    let refused = world
+        .call(INSTALL_HOST_LAUNCH_SCRIPTS, json!({ "host_id": GPU }))
+        .await;
+
+    // Then it is refused, naming the host
+    assert!(refused.is_error);
+    assert_eq!(
+        refused.error_message,
+        format!("{GPU} is not on this session's hosts roster")
+    );
 }
 
 #[tokio::test]

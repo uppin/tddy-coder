@@ -59,11 +59,28 @@ impl HostRosterStore {
         now_unix_ms: u64,
     ) -> Result<crate::model::HostLaunchScript, RosterError> {
         check_script_name(name)?;
+        let sha256 = crate::model::launch_script_sha256(body);
+        // A put of the very body already installed leaves the record installed;
+        // any other body clears it (#host-launch 2/5).
+        let installed_sha256 = self
+            .load(session_dir)
+            .ok()
+            .and_then(|record| {
+                record
+                    .launch_scripts
+                    .iter()
+                    .find(|set| set.host_id == host_id)
+                    .and_then(|set| set.scripts.iter().find(|script| script.name == name))
+                    .cloned()
+            })
+            .filter(|existing| existing.sha256 == sha256)
+            .and_then(|existing| existing.installed_sha256);
         let stored = crate::model::HostLaunchScript {
             name: name.to_string(),
             body: body.to_string(),
-            sha256: crate::model::launch_script_sha256(body),
+            sha256,
             updated_unix_ms: now_unix_ms,
+            installed_sha256,
         };
         self.update(session_dir, |record| {
             match record
@@ -106,14 +123,37 @@ impl HostRosterStore {
 
     /// Record that the script `name` cached for `host_id` is installed on the host with
     /// hash `sha256` (#host-launch 2/5). Putting a new body for that name clears it.
+    /// A host or name with nothing cached is refused, and nothing is written.
     pub fn record_installed_launch_script(
         &self,
-        _session_dir: &Path,
-        _host_id: &str,
-        _name: &str,
-        _sha256: &str,
+        session_dir: &Path,
+        host_id: &str,
+        name: &str,
+        sha256: &str,
     ) -> Result<(), RosterError> {
-        todo!("n2: implement record_installed_launch_script")
+        let cached = self
+            .load(session_dir)?
+            .launch_scripts
+            .iter()
+            .find(|set| set.host_id == host_id)
+            .and_then(|set| set.scripts.iter().find(|script| script.name == name))
+            .is_some();
+        if !cached {
+            return Err(RosterError::Store(format!(
+                "no cached launch script {name:?} for host {host_id}"
+            )));
+        }
+        self.update(session_dir, |record| {
+            let script = record
+                .launch_scripts
+                .iter_mut()
+                .find(|set| set.host_id == host_id)
+                .and_then(|set| set.scripts.iter_mut().find(|script| script.name == name));
+            if let Some(script) = script {
+                script.installed_sha256 = Some(sha256.to_string());
+            }
+        })?;
+        Ok(())
     }
 
     /// Change the record in `session_dir` and write it back.

@@ -109,6 +109,7 @@ fn roster_status(error: RosterError) -> Status {
         RosterError::UnknownHost(_) => Status::not_found(error.to_string()),
         RosterError::NotOwner(_) => Status::permission_denied(error.to_string()),
         RosterError::NoSuchSession(_) => Status::not_found(error.to_string()),
+        RosterError::NoLaunchScripts(_) => Status::failed_precondition(error.to_string()),
         RosterError::Store(_) | RosterError::Source(_) => Status::internal(error.to_string()),
     }
 }
@@ -284,6 +285,32 @@ impl HostRosterPort for RosterPort {
             .map_err(roster_status)?;
         Ok((body.to_string(), kind_of(kind)))
     }
+
+    async fn install_launch_scripts(
+        &self,
+        caller: &RosterCaller,
+        session_id: &str,
+        host_id: &str,
+    ) -> Result<(Vec<ProtoScript>, String), Status> {
+        let (installed, probe_output) = self
+            .roster
+            .install_launch_scripts(caller, session_id, host_id)
+            .await
+            .map_err(roster_status)?;
+        Ok((installed.iter().map(script_of).collect(), probe_output))
+    }
+
+    async fn probe_launch_scripts(
+        &self,
+        caller: &RosterCaller,
+        session_id: &str,
+        host_id: &str,
+    ) -> Result<String, Status> {
+        self.roster
+            .probe_launch_scripts(caller, session_id, host_id)
+            .await
+            .map_err(roster_status)
+    }
 }
 
 /// The proto form of one cached launch script.
@@ -293,6 +320,7 @@ fn script_of(script: &ModelScript) -> ProtoScript {
         body: script.body.clone(),
         sha256: script.sha256.clone(),
         updated_unix_ms: script.updated_unix_ms,
+        installed_sha256: script.installed_sha256.clone().unwrap_or_default(),
     }
 }
 

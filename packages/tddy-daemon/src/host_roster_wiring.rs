@@ -428,18 +428,19 @@ fn build_roster_directory(
     })
 }
 
-// The shells the roster probes derived hosts through: the worktree target shells over the
-// daemon's vaults, so a derived host resolves as a session start on it resolves.
+// The shells the roster reaches derived hosts through: the worktree target shells over the
+// daemon's vaults, so a derived host resolves as a session start on it resolves — the disk
+// probe, the install and the probe all resolve through this one port.
 fn build_roster_shells(
     credential_vaults: Option<Arc<tddy_credentials::SessionVaults>>,
     user_resolver: tddy_daemon_kernel::SessionUserResolver,
-) -> Arc<RosterShells> {
+) -> Arc<dyn ShellForHost> {
     Arc::new(RosterShells {
         shells: crate::coder_credential_source::worktree_target_shells(
             credential_vaults,
             user_resolver,
         ),
-    })
+    }) as Arc<dyn ShellForHost>
 }
 
 // A daemon host's disk: this daemon's own from its data dir's filesystem, another's through
@@ -587,7 +588,11 @@ pub fn wire_host_roster(
         directory,
         lifecycles: Arc::clone(&lifecycles),
         tasks: task_registry.clone(),
-        disk: Arc::new(tddy_host_roster::RemoteShellDiskProbe::new(shells, daemons)),
+        disk: Arc::new(tddy_host_roster::RemoteShellDiskProbe::new(
+            Arc::clone(&shells),
+            daemons,
+        )),
+        shells,
         clock: Arc::new(SystemRosterClock),
         local_daemon_instance_id: local_id.clone(),
     }));

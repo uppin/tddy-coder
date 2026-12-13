@@ -31,9 +31,8 @@ use tddy_service::proto::host::{
     GetHostLifecycleResponse, HostLifecycleOpRequest, HostLifecycleOpResponse, HostRosterEvent,
     InstallHostLaunchScriptsRequest, InstallHostLaunchScriptsResponse, ListHostRosterRequest,
     ListHostRosterResponse, ProbeHostLaunchScriptsRequest, ProbeHostLaunchScriptsResponse,
-    PutHostLaunchScriptRequest,
-    PutHostLaunchScriptResponse, RemoveRosterHostRequest, RemoveRosterHostResponse,
-    WatchHostRosterRequest,
+    PutHostLaunchScriptRequest, PutHostLaunchScriptResponse, RemoveRosterHostRequest,
+    RemoveRosterHostResponse, WatchHostRosterRequest,
 };
 use tddy_service::proto::host::{
     CancelHostShutdownRequest, ExtendHostShutdownRequest, HostShutdownResponse,
