@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { DaemonHost } from "tddy-client-web";
+import type { SessionTarget } from "tddy-client-web/gen/session_pb";
 import { sshConfigListDaemonId } from "./CreateSessionSshConfigSelect";
 import type { SessionType } from "./createSessionRequest";
 import {
@@ -36,10 +37,11 @@ export function useCreateSessionPlacement({
   agentHostInstanceId,
 }: UseCreateSessionPlacementArgs) {
   const [sandbox, setSandbox] = useState(false);
-  // Run the agent inside a tmux session on the host, for every CLI harness type
-  // (docs/ft/daemon/claude-cli-session.md § tmux mode).
+  // The operator's tmux choice, tri-state (`#target-tmux-default` 2/2): `undefined` until they
+  // touch the toggle, and rendered then by its default — on for a start naming a target, off
+  // otherwise. Only an explicit choice is sent as `run_in_tmux`.
   // Exclusive with every placement that is not a plain agent on this host — see `runInTmuxUnavailable`.
-  const [runInTmux, setRunInTmux] = useState(false);
+  const [runInTmux, setRunInTmux] = useState<boolean | undefined>(undefined);
   const [managedCodebase, setManagedCodebase] = useState(false);
   // The inverted placement: this session's own checkout inside a `--workspace-tools` jail, with the
   // agent beside it, unconfined and stripped of its native filesystem and shell tools.
@@ -79,6 +81,15 @@ export function useCreateSessionPlacement({
   const selectedHostEntry = daemons.find((d) => d.instanceId === daemonInstanceId) ?? null;
   const sessionDaemonInstanceId = selectedHostEntry?.parent ?? daemonInstanceId;
   const sessionTarget = selectedHostEntry?.parent ? selectedHostEntry.target : undefined;
+  /**
+   * The target the start names, as the operator knows it — the derived host's own label (its SSH
+   * alias or Coder workspace as the directory shows it), or the target's own spelling when the
+   * entry carries none. Empty when the start names no target. What the missing-tmux prompt names.
+   */
+  const sessionTargetLabel = selectedHostEntry
+    ? (selectedHostEntry.label ??
+      (selectedHostEntry.target !== undefined ? targetName(selectedHostEntry.target) : ""))
+    : "";
 
   const isSplitCodebase =
     canChooseCodebaseHost &&
@@ -216,10 +227,23 @@ export function useCreateSessionPlacement({
     isSplitCodebase,
     sessionDaemonInstanceId,
     sessionTarget,
+    sessionTargetLabel,
     sandboxedCodebaseUnavailableReason,
     jailSharesTheFilesystemRoot,
     placementWithdrawsPermissionBypass,
     applyPlacement,
     sshListDaemonId,
   };
+}
+
+/** The target's own name, from the wire value: the SSH config alias or the Coder workspace. */
+function targetName(target: SessionTarget): string {
+  switch (target.kind.case) {
+    case "ssh":
+      return target.kind.value.configHost;
+    case "coder":
+      return target.kind.value.workspace;
+    case undefined:
+      return "";
+  }
 }

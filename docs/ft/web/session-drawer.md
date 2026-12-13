@@ -852,7 +852,7 @@ A toggle at the top of the form switches between:
 | Name | any session type but a tool session | no — text input (`create-session-name-input`); sent trimmed as `StartSessionRequest.display_name` (field 49), omitted when blank — see [Session names](#session-names) |
 | Permission mode | claude-cli | no — auto/default/acceptEdits/plan/bypassPermissions |
 | Initial prompt | claude-cli | no — textarea |
-| Run the agent in tmux | claude-cli, cursor-cli, opencode-cli, muse-cli, warp-cli | no — checkbox (`create-session-tmux-toggle`, one control for every CLI harness type), unchecked; sends `StartSessionRequest.run_in_tmux` (field 47) — see [Claude CLI session § tmux mode](../daemon/claude-cli-session.md#tmux-mode-startsessionrequestrun_in_tmux--true) and the harness docs' § tmux mode. Disabled while the sandbox, the sandboxed codebase or a split placement is chosen (the daemon refuses each with it), and choosing one of them clears it, so the request never carries the pair. Switching to a session type without a Sandbox control (opencode, muse, warp, tool) clears the sandbox, and to any type but claude-cli clears the sandboxed codebase, so a placement left on from another type never disables it unseen. Not shown on the [main variant](#main-variant) |
+| Run the agent in tmux | claude-cli, cursor-cli, opencode-cli, muse-cli, warp-cli | no — checkbox (`create-session-tmux-toggle`, one control for every CLI harness type), tri-state (`#target-tmux-default` 2/2): untouched it renders the daemon's default — **on** for a start naming a target (a Coder workspace or SSH host), off on this host — and sends no `run_in_tmux` at all; an explicit on or off renders and sends as chosen across target changes. Sends `StartSessionRequest.run_in_tmux` (field 47) — see [Claude CLI session § tmux mode](../daemon/claude-cli-session.md#tmux-mode-startsessionrequestrun_in_tmux--true) and the harness docs' § tmux mode. Disabled while the sandbox, the sandboxed codebase or a split placement is chosen (the daemon refuses each with it), and choosing one of them clears it to an explicit off, so the request never carries the pair. Switching to a session type without a Sandbox control (opencode, muse, warp, tool) clears the sandbox, and to any type but claude-cli clears the sandboxed codebase, so a placement left on from another type never disables it unseen. Not shown on the [main variant](#main-variant) |
 | Branch mode | both | — New branch from base (optional name + base ref) or Work on existing branch (select from `ListProjectBranches`) |
 | Create Remote Branch | claude-cli / cursor-cli | no — toggle shown in new-branch mode, **unchecked** by default (pre-checked when starting a PR-stack node); pushes the new branch to `origin` at session start |
 
@@ -980,6 +980,15 @@ the response carries `branch_conflict`, and the form opens a three-choice prompt
 owning session / add a second agent on that branch / name a different branch) instead of silently
 creating a `<branch>-1` suffixed branch. See
 [Session Branch Conflict](../daemon/session-branch-conflict.md).
+
+A creation refused because the start's target has no tmux — the daemon's `FAILED_PRECONDITION`
+naming tmux, for a start that did not explicitly opt out (`#target-tmux-default` 2/2) — does not
+navigate either, and shows a choice instead of the raw refusal
+(`CreateSessionMissingTmuxPrompt`): the target is named (the derived host as the Host field shows
+it), **Start without tmux** re-runs the identical start once with `run_in_tmux = false`, and
+**Cancel** starts nothing and leaves the form as filled, ready for the operator to install tmux on
+the target and try again. A start that explicitly opted out, or that fails for any other reason,
+renders its refusal in the error strip as before and never prompts.
 
 ### Component
 

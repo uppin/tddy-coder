@@ -43,6 +43,7 @@ import { useCreateSessionSubmit } from "./useCreateSessionSubmit";
 import type { CreateSessionPaneProps } from "./createSessionPaneProps";
 import { useCreateSessionAgentSelection } from "./useCreateSessionAgentSelection";
 import { BranchConflictDialog } from "./BranchConflictDialog";
+import { CreateSessionMissingTmuxPrompt } from "./CreateSessionMissingTmuxPrompt";
 import { StartPassphrasePrompt } from "./StartPassphrasePrompt";
 import { useCreateSessionOrchestrator } from "./useCreateSessionOrchestrator";
 import { useStartingHost } from "./useStartingHost";
@@ -170,6 +171,7 @@ export function CreateSessionPane(props: CreateSessionPaneProps) {
     sessionType,
     baseBranchOptions,
   } = useCreateSessionPaneState(props);
+  const { startCancel, missingTmux, startWithoutTmux, cancelMissingTmux } = created;
   return (
     <div
       data-testid="create-session-pane"
@@ -349,7 +351,7 @@ export function CreateSessionPane(props: CreateSessionPaneProps) {
         submitting={submitting}
         isSubmitEnabled={isSubmitEnabled}
         onCancel={onCancel}
-        startCancel={projectHome ? undefined : created.startCancel}
+        startCancel={projectHome ? undefined : startCancel}
         handleSubmit={handleSubmit}
         submitLabel={projectHome ? "Start main session" : undefined}
       />
@@ -367,6 +369,17 @@ export function CreateSessionPane(props: CreateSessionPaneProps) {
             resolveBranchConflict(branchConflict, { choice: "rename", branchName });
           }}
           onCancel={() => setBranchConflict(null)}
+        />
+      )}
+
+      {/* Missing-tmux prompt — the target the refused start named has no tmux, and the start did
+          not explicitly opt out. The form stays mounted with its values, so cancelling returns the
+          operator to what they typed (`#target-tmux-default` 2/2). */}
+      {missingTmux !== null && (
+        <CreateSessionMissingTmuxPrompt
+          targetLabel={missingTmux.targetLabel}
+          onStartWithoutTmux={startWithoutTmux}
+          onCancel={cancelMissingTmux}
         />
       )}
     </div>

@@ -228,6 +228,7 @@ export function useCreateSessionPaneState(props: CreateSessionPaneProps) {
     applyPlacement,
     sshListDaemonId,
     sessionTarget,
+    sessionTargetLabel,
   } = useCreateSessionPlacement({
     sessionType,
     agentCanSplit: hasCapability(sessionAgent, "split_host"),
@@ -370,6 +371,7 @@ export function useCreateSessionPaneState(props: CreateSessionPaneProps) {
   };
   const created = useCreateSessionSubmit({
     form,
+    targetLabel: sessionTargetLabel,
     attachmentProblem,
     resetAttachmentProgress,
     stageAttachments,
@@ -397,11 +399,13 @@ export function useCreateSessionPaneState(props: CreateSessionPaneProps) {
   );
 
   // One "Run the agent in tmux" control for every CLI harness type: claude-cli places it in its own
-  // fields, the other harnesses in the block below.
+  // fields, the other harnesses in the block below. Untouched, it renders the daemon's default for
+  // this start — on when the start names a target, off on this host.
   const runInTmuxToggle = (
     <CreateSessionRunInTmuxToggle
       runInTmux={runInTmux}
       setRunInTmux={setRunInTmux}
+      namesTarget={sessionTarget !== undefined}
       unavailable={runInTmuxUnavailable}
     />
   );

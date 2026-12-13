@@ -19,9 +19,26 @@ import { TDDY_CODER_LAUNCH } from "./cliHarnessOptions";
 
 type SessionAttachments = ReturnType<typeof useSessionAttachments>;
 
+/**
+ * The missing-tmux prompt a refused start opens (`#target-tmux-default` 2/2): the target has no
+ * tmux and the start did not explicitly opt out. The retry re-runs the refused attempt's own
+ * creation — a branch-conflict resolution's fields included — explicitly without tmux.
+ */
+interface MissingTmuxPrompt {
+  /** The target the refused start named, as the operator knows it. */
+  targetLabel: string;
+  /** The branch fields the refused attempt carried. */
+  branchOverrides: BranchFieldOverrides | null;
+}
+
 export interface UseCreateSessionSubmitArgs {
   /** The form's current values, as `buildStartSessionRequest` reads them. */
   form: CreateSessionFormValues;
+  /**
+   * The start's target, as the operator knows it — what the missing-tmux prompt names
+   * (`#target-tmux-default` 2/2). Empty when the start names no target.
+   */
+  targetLabel: string;
   /** Why an attach row would be refused, or `null` when every row is acceptable. */
   attachmentProblem: SessionAttachments["problem"];
   resetAttachmentProgress: SessionAttachments["resetProgress"];
@@ -34,12 +51,23 @@ export interface UseCreateSessionSubmitArgs {
 }
 
 /**
+ * The daemon's missing-tmux refusal (`#target-tmux-default` 1/2): a `FAILED_PRECONDITION` that
+ * names tmux — the one refusal this form answers with a choice rather than its text. Every other
+ * refusal keeps rendering as it always has.
+ */
+function isMissingTmuxRefusal(error: unknown): boolean {
+  const failure = ConnectError.from(error);
+  return failure.code === Code.FailedPrecondition && failure.rawMessage.includes("tmux");
+}
+
+/**
  * Creating the session: whether Create is enabled, the submitting/error state, the streamed start, and the branch-conflict
  * prompt a refused start opens. Lifted out of `CreateSessionPane.tsx` unchanged — the handlers are
  * rebuilt on every render over that render's form values, exactly as they were inline.
  */
 export function useCreateSessionSubmit({
   form,
+  targetLabel,
   attachmentProblem,
   resetAttachmentProgress,
   stageAttachments,
@@ -53,6 +81,10 @@ export function useCreateSessionSubmit({
   // Set when the daemon refused a creation because another session already owns the requested branch.
   // The form stays mounted behind the prompt, so cancelling returns to it with its values intact.
   const [branchConflict, setBranchConflict] = useState<BranchConflict | null>(null);
+  // Set when the daemon refused a target start because the target has no tmux and the start did
+  // not explicitly opt out (`#target-tmux-default` 2/2). The form stays mounted behind the prompt,
+  // so cancelling returns to it with its values intact.
+  const [missingTmux, setMissingTmux] = useState<MissingTmuxPrompt | null>(null);
   // The task the running start named (what Cancel addresses), whether Cancel was pressed, and
   // whether the host ended the start because of it.
   const startTask = useRef<StartTaskStarted | null>(null);
@@ -84,27 +116,39 @@ export function useCreateSessionSubmit({
     requestAttachments: SessionAttachmentInit[],
   ): StartSessionRequestInit => buildStartSessionRequest(form, branchOverrides, requestAttachments);
 
-  const submitCreation = async (branchOverrides: BranchFieldOverrides | null) => {
+  const submitCreation = async (
+    branchOverrides: BranchFieldOverrides | null,
+    // The missing-tmux prompt's **Start without tmux**: the identical start again, explicitly
+    // without tmux. Absent for an ordinary submit, which sends the form's own choice.
+    tmuxOverride: boolean | undefined = undefined,
+  ) => {
     // Use flushSync to commit the submitting state synchronously before the async fetch starts.
     // This ensures the Create button is visibly disabled in the very next render cycle, even
     // if the network response arrives quickly (e.g. in tests with a fast stub).
     flushSync(() => {
       setSubmitting(true);
       setError(null);
+      // A new attempt supersedes a prompt left open: its own outcome answers for itself.
+      setMissingTmux(null);
       setStartCancelled(false);
       setCancelling(false);
       setStartTaskKnown(false);
       startTask.current = null;
       resetAttachmentProgress();
     });
+    // What this attempt sends, once the request is built: the guard that keys the missing-tmux
+    // prompt reads the explicit off off of it. `undefined` while it is not built yet — a staging
+    // failure fails the attempt before any request exists.
+    let sent: StartSessionRequestInit | undefined;
     try {
       // Uploads only what is not already on the staging host, so answering a branch-conflict prompt
       // re-runs the creation without re-sending bytes that already arrived.
       const requestAttachments: SessionAttachmentInit[] = await stageAttachments();
       const request = startSessionRequest(branchOverrides, requestAttachments);
+      sent = tmuxOverride === undefined ? request : { ...request, runInTmux: tmuxOverride };
       // Always streamed: the host reports the step it is in (worktree, agent) as well as the
       // per-attachment progress, and ends the stream with the one result that creates the session.
-      const res = await startSessionStreamed(request, (task) => {
+      const res = await startSessionStreamed(sent, (task) => {
         startTask.current = task;
         setStartTaskKnown(true);
       });
@@ -123,6 +167,10 @@ export function useCreateSessionSubmit({
       // A start the operator cancelled ends CANCELLED: that is their own doing, not a failure.
       if (err instanceof ConnectError && err.code === Code.Canceled) {
         setStartCancelled(true);
+      } else if (sent !== undefined && isMissingTmuxRefusal(err) && sent.runInTmux !== false) {
+        // The target has no tmux and this start did not opt out: offer the choice instead of the
+        // raw refusal — start without tmux, or cancel and install tmux on the target first.
+        setMissingTmux({ targetLabel, branchOverrides });
       } else {
         // The daemon's reason, without the RPC code prefix, so a multi-line refusal — the key
         // check names the target, the key and the fixes — reads as it was written.
@@ -181,11 +229,28 @@ export function useCreateSessionSubmit({
     void submitCreation(branchOverrides);
   };
 
+  /**
+   * The missing-tmux prompt's **Start without tmux** (`#target-tmux-default` 2/2): the refused
+   * attempt's creation again, explicitly without tmux — once. The prompt is gone while it runs,
+   * and a failure of the retry itself is shown as any other refusal, never re-prompted.
+   */
+  const startWithoutTmux = () => {
+    const refused = missingTmux;
+    setMissingTmux(null);
+    if (refused !== null) void submitCreation(refused.branchOverrides, false);
+  };
+
+  /** The missing-tmux prompt's **Cancel**: start nothing; the form stays as filled. */
+  const cancelMissingTmux = () => setMissingTmux(null);
+
   return {
     submitting,
     error,
     branchConflict,
     setBranchConflict,
+    missingTmux,
+    startWithoutTmux,
+    cancelMissingTmux,
     isSubmitEnabled,
     handleSubmit,
     resolveBranchConflict,

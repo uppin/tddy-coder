@@ -434,6 +434,20 @@ export const createSessionPage = {
   /** The form-level error strip, shown when the daemon refuses the creation. */
   error: () => byTestId(TEST_IDS.createSessionError),
 
+  // ---------------------------------------------------------------------------
+  // Missing-tmux prompt — a target start the daemon refused because the target has no tmux
+  // (#target-tmux-default 2/2)
+  // ---------------------------------------------------------------------------
+
+  /** The prompt itself, naming the target and the choice. */
+  missingTmuxPrompt: () => byTestId("create-session-missing-tmux-prompt"),
+
+  /** The prompt's **Start without tmux** — the refused start again, explicitly without tmux. */
+  startWithoutTmuxButton: () => byTestId("create-session-start-without-tmux"),
+
+  /** The prompt's **Cancel** — start nothing; the form stays as filled. */
+  cancelMissingTmuxButton: () => byTestId("create-session-missing-tmux-cancel"),
+
   /** The list of the start's steps, while a creation is streaming. */
   startProgress: () => byTestId(TEST_IDS.createSessionStartProgress),
 

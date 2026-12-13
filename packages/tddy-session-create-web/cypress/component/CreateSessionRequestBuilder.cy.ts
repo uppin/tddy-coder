@@ -297,6 +297,50 @@ describe("create session request builder", () => {
     }
   });
 
+  it("sends no tmux choice for a target start the operator did not touch", () => {
+    // Given a start on an SSH target with the tmux toggle untouched
+    const form = aFormWith({
+      sessionType: "claude-cli",
+      target: create(SessionTargetSchema, {
+        kind: { case: "ssh", value: { configHost: "buildbox" } },
+      }),
+    });
+
+    // When
+    const request = buildStartSessionRequest(form, null, []);
+
+    // Then — unset, so the daemon applies its target default (tmux)
+    expect(request.runInTmux).to.equal(undefined);
+  });
+
+  it("sends an explicit tmux off for a target start the operator turned off", () => {
+    // Given a start on an SSH target with the tmux toggle turned off
+    const form = aFormWith({
+      sessionType: "claude-cli",
+      runInTmux: false,
+      target: create(SessionTargetSchema, {
+        kind: { case: "ssh", value: { configHost: "buildbox" } },
+      }),
+    });
+
+    // When
+    const request = buildStartSessionRequest(form, null, []);
+
+    // Then
+    expect(request.runInTmux).to.equal(false);
+  });
+
+  it("sends no tmux choice for a host start the operator did not touch", () => {
+    // Given a start on this host with the tmux toggle untouched
+    const form = aFormWith({ sessionType: "claude-cli" });
+
+    // When
+    const request = buildStartSessionRequest(form, null, []);
+
+    // Then — unset, so the daemon applies its host default (no tmux)
+    expect(request.runInTmux).to.equal(undefined);
+  });
+
   it("replaces the branch fields with a conflict resolution's own", () => {
     // Given a form holding the branch the daemon refused
     const form = aFormWith({ sessionType: "claude-cli", newBranchName: "feature/taken" });

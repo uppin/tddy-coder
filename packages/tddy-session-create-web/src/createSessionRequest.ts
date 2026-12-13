@@ -93,7 +93,12 @@ export interface CreateSessionFormValues {
   placementWithdrawsPermissionBypass: boolean;
   initialPrompt: string;
   sandbox: boolean;
-  /** Run the agent inside tmux on the host. Sent as `run_in_tmux` for every CLI harness type. */
+  /**
+   * The operator's tmux choice, tri-state as the request sends it: `undefined` when they made none
+   * (the daemon's default — tmux on a target, none on its own host), `true` or `false` when they
+   * explicitly turned the toggle on or off. The placements the daemon refuses a tmux run with send
+   * an explicit `false` regardless (`runInTmuxChoice`).
+   */
   runInTmux?: boolean;
   /** Start the session with a work queue it owns (`StartSessionRequest.with_work_queue`). */
   withWorkQueue?: boolean;
@@ -272,16 +277,17 @@ function sessionDisplayName(form: CreateSessionFormValues): string {
 }
 
 /**
- * Whether the request carries `run_in_tmux`: the operator's choice, for every CLI session type, and
- * never with the sandbox, the jailed codebase or a split placement, each of which the daemon
- * refuses together with it. (The pane clears a sandbox or jailed codebase left on from another
- * session type when it switches to an agent whose spec does not offer the placement —
- * `useCreateSessionPlacement` — so the form does not hold one there.)
+ * The request's `run_in_tmux` choice: the operator's tri-state, for every CLI session type —
+ * `undefined` when the operator made no choice (the daemon's default: tmux on a target, not on
+ * this host), `true` or `false` when they did — and `false` with the sandbox, the jailed
+ * codebase or a split placement, each of which the daemon refuses together with a tmux run.
+ * (The pane clears a sandbox or jailed codebase left on from another session type when it
+ * switches to an agent whose spec does not offer the placement — `useCreateSessionPlacement` —
+ * so the form does not hold one there.) (`#target-tmux-default` 2/2)
  */
-function runInTmuxChoice(form: CreateSessionFormValues): boolean {
-  return (
-    (form.runInTmux ?? false) && !form.sandbox && !form.sandboxedCodebase && !form.isSplitCodebase
-  );
+function runInTmuxChoice(form: CreateSessionFormValues): boolean | undefined {
+  if (form.sandbox || form.sandboxedCodebase || form.isSplitCodebase) return false;
+  return form.runInTmux;
 }
 
 /**
