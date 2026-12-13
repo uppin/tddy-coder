@@ -328,6 +328,73 @@ impl HostToolPort for DaemonHostTools {
         .map_err(|error| error.to_string())?;
         Ok(json!({ "state": lifecycle_json(&state) }))
     }
+
+    async fn put_host_launch_script(
+        &self,
+        home: &HomeCaller,
+        host_id: &str,
+        name: &str,
+        body: &str,
+    ) -> Result<Value, String> {
+        self.on_roster(home, host_id).await?;
+        let stored = self
+            .roster
+            .put_launch_script(&self.caller, &home.session_id, host_id, name, body)
+            .await
+            .map_err(|error| error.to_string())?;
+        Ok(script_json(&stored))
+    }
+
+    async fn get_host_launch_scripts(
+        &self,
+        home: &HomeCaller,
+        host_id: &str,
+    ) -> Result<Value, String> {
+        self.on_roster(home, host_id).await?;
+        let set = self
+            .roster
+            .launch_script_set(&self.caller, &home.session_id, host_id)
+            .await
+            .map_err(|error| error.to_string())?;
+        Ok(json!({
+            "host_id": set.host_id,
+            "scripts": set.scripts.iter().map(script_json).collect::<Vec<_>>(),
+        }))
+    }
+
+    async fn get_host_launch_script_example(
+        &self,
+        home: &HomeCaller,
+        host_id: &str,
+    ) -> Result<Value, String> {
+        self.on_roster(home, host_id).await?;
+        let (body, kind) = self
+            .roster
+            .launch_script_example(&self.caller, &home.session_id, host_id)
+            .await
+            .map_err(|error| error.to_string())?;
+        Ok(json!({ "body": body, "kind": kind_json(kind) }))
+    }
+}
+
+/// One cached launch script as the tools answer it.
+fn script_json(script: &tddy_host_roster::HostLaunchScript) -> Value {
+    json!({
+        "name": script.name,
+        "body": script.body,
+        "sha256": script.sha256,
+        "updated_unix_ms": script.updated_unix_ms,
+    })
+}
+
+/// A roster kind as the tools answer it, like [`entry_json`].
+fn kind_json(kind: tddy_host_roster::RosterHostKind) -> Value {
+    match kind {
+        tddy_host_roster::RosterHostKind::Daemon => json!("daemon"),
+        tddy_host_roster::RosterHostKind::Ssh => json!("ssh"),
+        tddy_host_roster::RosterHostKind::Coder => json!("coder"),
+        tddy_host_roster::RosterHostKind::Vm => json!("vm"),
+    }
 }
 
 impl super::ExecToolRpcHandler {

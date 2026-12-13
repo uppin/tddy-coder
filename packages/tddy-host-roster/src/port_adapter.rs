@@ -9,14 +9,15 @@ use tddy_host_service::host_lifecycle::{HostLifecycleState, HostPower};
 use tddy_host_service::host_roster_port::{HostRosterPort, RosterCaller};
 use tddy_rpc::Status;
 use tddy_service::proto::host::{
-    HostDisk as ProtoDisk, HostLifecycleCapabilities as ProtoCapabilities,
-    HostLifecycleState as ProtoState, HostPowerState, HostRosterEvent, RosterHost,
-    RosterHostKindProto, RunningTaskRef as ProtoTask,
+    HostDisk as ProtoDisk, HostLaunchScript as ProtoScript,
+    HostLifecycleCapabilities as ProtoCapabilities, HostLifecycleState as ProtoState,
+    HostPowerState, HostRosterEvent, RosterHost, RosterHostKindProto, RunningTaskRef as ProtoTask,
 };
 use tokio::sync::mpsc;
 
 use crate::model::{
-    DiskReading, Reachability, RosterError, RosterHostKind, RosterHostView, RosterOrigin,
+    DiskReading, HostLaunchScript as ModelScript, Reachability, RosterError, RosterHostKind,
+    RosterHostView, RosterOrigin,
 };
 use crate::poller::RosterPoller;
 use crate::roster::HostRoster;
@@ -238,5 +239,69 @@ impl HostRosterPort for RosterPort {
             .remove(caller, session_id, host_id)
             .await
             .map_err(roster_status)
+    }
+
+    async fn put_launch_script(
+        &self,
+        caller: &RosterCaller,
+        session_id: &str,
+        host_id: &str,
+        name: &str,
+        body: &str,
+    ) -> Result<ProtoScript, Status> {
+        let stored = self
+            .roster
+            .put_launch_script(caller, session_id, host_id, name, body)
+            .await
+            .map_err(roster_status)?;
+        Ok(script_of(&stored))
+    }
+
+    async fn get_launch_scripts(
+        &self,
+        caller: &RosterCaller,
+        session_id: &str,
+        host_id: &str,
+    ) -> Result<Vec<ProtoScript>, Status> {
+        let set = self
+            .roster
+            .launch_script_set(caller, session_id, host_id)
+            .await
+            .map_err(roster_status)?;
+        Ok(set.scripts.iter().map(script_of).collect())
+    }
+
+    async fn launch_script_example(
+        &self,
+        caller: &RosterCaller,
+        session_id: &str,
+        host_id: &str,
+    ) -> Result<(String, RosterHostKindProto), Status> {
+        let (body, kind) = self
+            .roster
+            .launch_script_example(caller, session_id, host_id)
+            .await
+            .map_err(roster_status)?;
+        Ok((body.to_string(), kind_of(kind)))
+    }
+}
+
+/// The proto form of one cached launch script.
+fn script_of(script: &ModelScript) -> ProtoScript {
+    ProtoScript {
+        name: script.name.clone(),
+        body: script.body.clone(),
+        sha256: script.sha256.clone(),
+        updated_unix_ms: script.updated_unix_ms,
+    }
+}
+
+/// The proto kind of a roster entry's kind.
+fn kind_of(kind: RosterHostKind) -> RosterHostKindProto {
+    match kind {
+        RosterHostKind::Daemon => RosterHostKindProto::RosterHostKindDaemon,
+        RosterHostKind::Ssh => RosterHostKindProto::RosterHostKindSsh,
+        RosterHostKind::Coder => RosterHostKindProto::RosterHostKindCoder,
+        RosterHostKind::Vm => RosterHostKindProto::RosterHostKindVm,
     }
 }

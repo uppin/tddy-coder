@@ -6,7 +6,9 @@
 
 use async_trait::async_trait;
 use tddy_rpc::Status;
-use tddy_service::proto::host::{HostRosterEvent, RosterHost};
+use tddy_service::proto::host::{
+    HostLaunchScript, HostRosterEvent, RosterHost, RosterHostKindProto,
+};
 use tokio::sync::mpsc;
 
 /// Who is asking: the signed-in person and the OS user their sessions belong to.
@@ -42,6 +44,29 @@ pub trait HostRosterPort: Send + Sync {
         session_id: &str,
         host_id: &str,
     ) -> Result<bool, Status>;
+    /// Cache a launch script for a host of the caller's roster (#host-launch 1/5).
+    async fn put_launch_script(
+        &self,
+        caller: &RosterCaller,
+        session_id: &str,
+        host_id: &str,
+        name: &str,
+        body: &str,
+    ) -> Result<HostLaunchScript, Status>;
+    /// The launch scripts cached for a host of the caller's roster.
+    async fn get_launch_scripts(
+        &self,
+        caller: &RosterCaller,
+        session_id: &str,
+        host_id: &str,
+    ) -> Result<Vec<HostLaunchScript>, Status>;
+    /// The example launch script for a host of the caller's roster, with its kind.
+    async fn launch_script_example(
+        &self,
+        caller: &RosterCaller,
+        session_id: &str,
+        host_id: &str,
+    ) -> Result<(String, RosterHostKindProto), Status>;
 }
 
 /// The port of a daemon that keeps no rosters: every call is refused, saying so.
@@ -83,6 +108,35 @@ impl HostRosterPort for NoHostRoster {
         _session_id: &str,
         _host_id: &str,
     ) -> Result<bool, Status> {
+        Err(Status::failed_precondition(NO_HOST_ROSTER))
+    }
+
+    async fn put_launch_script(
+        &self,
+        _caller: &RosterCaller,
+        _session_id: &str,
+        _host_id: &str,
+        _name: &str,
+        _body: &str,
+    ) -> Result<HostLaunchScript, Status> {
+        Err(Status::failed_precondition(NO_HOST_ROSTER))
+    }
+
+    async fn get_launch_scripts(
+        &self,
+        _caller: &RosterCaller,
+        _session_id: &str,
+        _host_id: &str,
+    ) -> Result<Vec<HostLaunchScript>, Status> {
+        Err(Status::failed_precondition(NO_HOST_ROSTER))
+    }
+
+    async fn launch_script_example(
+        &self,
+        _caller: &RosterCaller,
+        _session_id: &str,
+        _host_id: &str,
+    ) -> Result<(String, RosterHostKindProto), Status> {
         Err(Status::failed_precondition(NO_HOST_ROSTER))
     }
 }

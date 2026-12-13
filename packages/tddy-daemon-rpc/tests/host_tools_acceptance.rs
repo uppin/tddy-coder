@@ -28,7 +28,8 @@ use tddy_task::{
     LABEL_HOST,
 };
 use tddy_tool_engine::host_tools::{
-    execute_host_tool, ADD_HOST, LIST_HOSTS, REMOVE_HOST, SCHEDULE_HOST_SHUTDOWN, START_HOST,
+    execute_host_tool, ADD_HOST, GET_HOST_LAUNCH_SCRIPTS, GET_HOST_LAUNCH_SCRIPT_EXAMPLE,
+    LIST_HOSTS, PUT_HOST_LAUNCH_SCRIPT, REMOVE_HOST, SCHEDULE_HOST_SHUTDOWN, START_HOST,
 };
 use tddy_tool_engine::task_tools::{execute_task_tool, READ_TASK_OUTPUT};
 use tddy_tool_engine::ToolOutcome;
@@ -531,6 +532,82 @@ async fn schedule_host_shutdown_on_a_vm_host_is_refused_with_the_reason() {
             .contains("local VMs have no scheduled shutdown"),
         "{}",
         refused.error_message
+    );
+}
+
+#[tokio::test]
+async fn put_then_get_launch_scripts_round_trips_the_body_with_its_hash() {
+    // Given a host on the caller's roster with no scripts yet
+    let world = a_world(HostPower::Running);
+    let empty = answer(
+        &world
+            .call(GET_HOST_LAUNCH_SCRIPTS, json!({ "host_id": DEVBOX }))
+            .await,
+    );
+    assert_eq!(empty["scripts"], json!([]));
+
+    // When a script is put for it
+    let stored = answer(
+        &world
+            .call(
+                PUT_HOST_LAUNCH_SCRIPT,
+                json!({ "host_id": DEVBOX, "name": "tddy-start-session", "body": "abc" }),
+            )
+            .await,
+    );
+
+    // Then the answer carries the known SHA-256 of "abc", and a get reads it back
+    assert_eq!(
+        stored["sha256"],
+        json!("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")
+    );
+    let got = answer(
+        &world
+            .call(GET_HOST_LAUNCH_SCRIPTS, json!({ "host_id": DEVBOX }))
+            .await,
+    );
+    assert_eq!(got["host_id"], json!(DEVBOX));
+    assert_eq!(got["scripts"].as_array().expect("scripts").len(), 1);
+    assert_eq!(got["scripts"][0]["body"], json!("abc"));
+}
+
+#[tokio::test]
+async fn get_host_launch_script_example_answers_the_coder_example_for_a_coder_host() {
+    // Given the devbox on the caller's roster
+    let world = a_world(HostPower::Running);
+
+    // When its example is asked for
+    let example = answer(
+        &world
+            .call(GET_HOST_LAUNCH_SCRIPT_EXAMPLE, json!({ "host_id": DEVBOX }))
+            .await,
+    );
+
+    // Then the Coder example comes back, a bash script answering --probe
+    assert_eq!(example["kind"], json!("coder"));
+    let body = example["body"].as_str().expect("a body");
+    assert!(body.starts_with("#!/bin/bash"), "{body}");
+    assert!(body.contains("--probe"), "{body}");
+}
+
+#[tokio::test]
+async fn a_launch_script_for_a_host_off_the_roster_is_refused() {
+    // Given — GPU is known but not on the roster
+    let world = a_world(HostPower::Running);
+
+    // When a script is put for it
+    let refused = world
+        .call(
+            PUT_HOST_LAUNCH_SCRIPT,
+            json!({ "host_id": GPU, "name": "tddy-start-session", "body": "x" }),
+        )
+        .await;
+
+    // Then it is refused, naming the host
+    assert!(refused.is_error);
+    assert_eq!(
+        refused.error_message,
+        format!("{GPU} is not on this session's hosts roster")
     );
 }
 

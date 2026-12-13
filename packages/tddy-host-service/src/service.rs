@@ -26,10 +26,10 @@ use tddy_service::proto::host::{
 };
 use tddy_service::proto::host::{
     AddRosterHostRequest, AddRosterHostResponse, GetHostDiskRequest, GetHostDiskResponse,
-    GetHostLifecycleRequest, GetHostLifecycleResponse, HostLifecycleOpRequest,
-    HostLifecycleOpResponse, HostRosterEvent, ListHostRosterRequest, ListHostRosterResponse,
     GetHostLaunchScriptExampleRequest, GetHostLaunchScriptExampleResponse,
-    GetHostLaunchScriptsRequest, GetHostLaunchScriptsResponse, PutHostLaunchScriptRequest,
+    GetHostLaunchScriptsRequest, GetHostLaunchScriptsResponse, GetHostLifecycleRequest,
+    GetHostLifecycleResponse, HostLifecycleOpRequest, HostLifecycleOpResponse, HostRosterEvent,
+    ListHostRosterRequest, ListHostRosterResponse, PutHostLaunchScriptRequest,
     PutHostLaunchScriptResponse, RemoveRosterHostRequest, RemoveRosterHostResponse,
     WatchHostRosterRequest,
 };

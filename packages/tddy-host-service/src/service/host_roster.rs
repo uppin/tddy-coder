@@ -130,28 +130,75 @@ impl HostServiceImpl {
         Ok(Response::new(RemoveRosterHostResponse { removed }))
     }
 
-    // TODO(n1): serve through the roster port once HostRosterPort carries launch scripts
     pub(crate) async fn put_host_launch_script_impl(
         &self,
-        _request: Request<PutHostLaunchScriptRequest>,
+        request: Request<PutHostLaunchScriptRequest>,
     ) -> Result<Response<PutHostLaunchScriptResponse>, Status> {
-        Err(Status::unimplemented("host launch scripts are not implemented yet"))
+        self.record_rpc_activity();
+        let req = request.into_inner();
+
+        if let Some(answered) = self
+            .rpc_served_by_peer("PutHostLaunchScript", &req.daemon_instance_id, &req)
+            .await?
+        {
+            return Ok(Response::new(answered));
+        }
+
+        let caller = self.roster_caller(&req.session_token)?;
+        let script = self
+            .host_roster
+            .put_launch_script(&caller, &req.session_id, &req.host_id, &req.name, &req.body)
+            .await?;
+        Ok(Response::new(PutHostLaunchScriptResponse {
+            script: Some(script),
+        }))
     }
 
-    // TODO(n1): serve through the roster port once HostRosterPort carries launch scripts
     pub(crate) async fn get_host_launch_scripts_impl(
         &self,
-        _request: Request<GetHostLaunchScriptsRequest>,
+        request: Request<GetHostLaunchScriptsRequest>,
     ) -> Result<Response<GetHostLaunchScriptsResponse>, Status> {
-        Err(Status::unimplemented("host launch scripts are not implemented yet"))
+        self.record_rpc_activity();
+        let req = request.into_inner();
+
+        if let Some(answered) = self
+            .rpc_served_by_peer("GetHostLaunchScripts", &req.daemon_instance_id, &req)
+            .await?
+        {
+            return Ok(Response::new(answered));
+        }
+
+        let caller = self.roster_caller(&req.session_token)?;
+        let scripts = self
+            .host_roster
+            .get_launch_scripts(&caller, &req.session_id, &req.host_id)
+            .await?;
+        Ok(Response::new(GetHostLaunchScriptsResponse { scripts }))
     }
 
-    // TODO(n1): serve through the roster port once HostRosterPort carries launch scripts
     pub(crate) async fn get_host_launch_script_example_impl(
         &self,
-        _request: Request<GetHostLaunchScriptExampleRequest>,
+        request: Request<GetHostLaunchScriptExampleRequest>,
     ) -> Result<Response<GetHostLaunchScriptExampleResponse>, Status> {
-        Err(Status::unimplemented("host launch scripts are not implemented yet"))
+        self.record_rpc_activity();
+        let req = request.into_inner();
+
+        if let Some(answered) = self
+            .rpc_served_by_peer("GetHostLaunchScriptExample", &req.daemon_instance_id, &req)
+            .await?
+        {
+            return Ok(Response::new(answered));
+        }
+
+        let caller = self.roster_caller(&req.session_token)?;
+        let (body, kind) = self
+            .host_roster
+            .launch_script_example(&caller, &req.session_id, &req.host_id)
+            .await?;
+        Ok(Response::new(GetHostLaunchScriptExampleResponse {
+            body,
+            kind: kind as i32,
+        }))
     }
 
     pub(crate) async fn get_host_disk_impl(
