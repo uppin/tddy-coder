@@ -349,7 +349,8 @@ actual mode agrees (`./snapshot-mode status`) and state both in the summary: `Sn
 frontend-only (on, snapshot <sha>)` or `Snapshot mode: full (off)`. A mismatch — a frontend-only
 changeset on a full-mode worktree, or Rust paths in a frontend-only diff — is a stop: the node
 either never switched on or turned out to need Rust, and must be reclassified `full` in its
-changeset first (see `/green` § Snapshot mode).
+changeset first (see `/green` § Snapshot mode). A frontend-only node that was never switched on
+(`./snapshot-mode on`) is the same stop: state it, do not silently ready the PR.
 
 #### Readiness gate — no WIP of this PR's own may remain
 

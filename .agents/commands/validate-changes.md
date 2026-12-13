@@ -235,7 +235,7 @@ worktree agrees and state it in the report:
   (`.tddy/snapshot-mode` carries the snapshot SHA).
 - A `frontend-only` changeset with a worktree that is not in snapshot mode — or the reverse — is a
   finding: either the plan changed mid-flight without the header being amended, or the implementer
-  skipped the switch-on (`/green` § Snapshot mode).
+  skipped the switch-on, `./snapshot-mode on` (`/green` § Snapshot mode).
 - A `frontend-only` diff that touches Rust paths (`*.rs`, `Cargo.toml`, `Cargo.lock`) is a
   contradiction: the node stopped and reclassified `full` (header amended) before any Rust change
   lands. If it did not, stop and ask.
