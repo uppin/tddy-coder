@@ -72,6 +72,21 @@ function classifyPath(filePath: string, workspace: Workspace): PathKind {
   return "unknown";
 }
 
+/**
+ * The files a PR is classified on: everything changed between the merge-base of
+ * `masterRef` and `head`, and `head` itself — the cumulative stack diff, so a Rust
+ * change on any PR below this one in a stack forces `full` (#snapshot-only 2/3).
+ * Contract published in pass 2; body lands in /green.
+ */
+export function classificationFiles(
+  changedFilesBetween: (base: string, head: string) => readonly string[],
+  mergeBaseBetween: (masterRef: string, head: string) => string,
+  masterRef: string,
+  head: string,
+): string[] {
+  throw new Error("TODO(n3): implement classificationFiles");
+}
+
 /** Classify `changedFiles` (repo-relative paths) for the repository `workspace` describes. */
 export function classifyChangedFiles(
   changedFiles: readonly string[],

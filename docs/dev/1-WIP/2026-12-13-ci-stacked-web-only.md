@@ -2,6 +2,7 @@
 
 **Date**: 2026-12-13
 **Status**: 🚧 In Progress
+**PR**: [#1232](https://github.com/uppin/tddy-coder/pull/1232)
 **Type**: Bug Fix
 **Complexity**: 2 — one script, one workflow, pinned by existing test files
 **Snapshot mode:** full
@@ -121,9 +122,9 @@ read `build-gate.yml` as text, as `scripts/ci-web-only-ci.test.ts` already does.
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` (Step 2b — nothing relevant)
 - [x] Create/update PRD documentation
 - [x] Create changeset (this document)
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
-- [ ] USER REVIEW — acceptance tests
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
+- [x] USER REVIEW — acceptance tests (approved, 4 tests)
 - [ ] TDD Red — write failing unit/integration tests
 - [ ] TDD Green — implement with quality code
 - [ ] Update documentation with progress
