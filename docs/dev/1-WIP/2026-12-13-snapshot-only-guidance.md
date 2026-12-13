@@ -95,10 +95,10 @@ changeset header exists, and the pin test fails if any named file loses its sect
 
 ## Implementation Milestones
 
-- [ ] M1: header + Placement contract written into plan-streak/plan-red guidance
-- [ ] M2: green/yolo-streak switch-on-and-verify brief text
-- [ ] M3: validate-changes/pr-wrap/fix-pr mode statements and the mid-node Rust stop
-- [ ] M4: pin test green; mirrors in `.claude/commands/` in step
+- [x] M1: header + Placement contract written into plan-streak/plan-red guidance
+- [x] M2: green/yolo-streak switch-on-and-verify brief text
+- [x] M3: validate-changes/pr-wrap/fix-pr mode statements and the mid-node Rust stop
+- [x] M4: pin test green; mirrors in `.claude/commands/` in step
 
 ## Testing Plan
 
@@ -127,11 +127,11 @@ section, heading and the exact `./snapshot-mode` verbs. Scoped: `./dev bun test 
 - [x] Create failing acceptance tests
 - [x] Run acceptance tests (verify they fail)
 - [x] USER REVIEW — acceptance tests (approved, 19 tests)
-- [ ] TDD Red — write failing unit/integration tests
-- [ ] TDD Green — implement with quality code
-- [ ] Update documentation with progress
+- [x] TDD Red — write failing unit/integration tests
+- [x] TDD Green — implement with quality code
+- [x] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete
-- [ ] Run the touched packages' tests (`./dev bun test scripts/snapshot-guidance.test.ts`) — verify pass
+- [x] Run the touched packages' tests (`./dev bun test scripts/snapshot-guidance.test.ts`) — verify pass
 - [ ] Validate changes (/validate-changes)
 - [ ] Refactor issues from change validation
 - [ ] USER REVIEW — development complete

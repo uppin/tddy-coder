@@ -226,6 +226,22 @@ grep -rn "TODO(\|unimplemented!(\|todo!(" packages/<package>/src
 A stub inside `## Responsibility` is this PR's own gap. A body filled in for a symbol listed under
 `## Dependencies` is a boundary trespass. Both are findings; they are not the same finding.
 
+### 6b. Snapshot mode — state it
+
+The changeset header `**Snapshot mode:** frontend-only|full` is part of this PR's plan. Check the
+worktree agrees and state it in the report:
+
+- `./snapshot-mode status` in this worktree says what mode the node is actually running in
+  (`.tddy/snapshot-mode` carries the snapshot SHA).
+- A `frontend-only` changeset with a worktree that is not in snapshot mode — or the reverse — is a
+  finding: either the plan changed mid-flight without the header being amended, or the implementer
+  skipped the switch-on (`/green` § Snapshot mode).
+- A `frontend-only` diff that touches Rust paths (`*.rs`, `Cargo.toml`, `Cargo.lock`) is a
+  contradiction: the node stopped and reclassified `full` (header amended) before any Rust change
+  lands. If it did not, stop and ask.
+- State the mode in the summary and the changeset's Validation Results:
+  `Snapshot mode: frontend-only (on, snapshot <sha>)` or `Snapshot mode: full (off)`.
+
 ### 7. Sync and Update Changeset
 
 If a changeset document exists, sync every item with what the code actually does, then write the
