@@ -372,6 +372,15 @@ each adds its own files — and its planned title in the full `pr-stack` format.
   rubric in `.cursor/rules/changeset-doc.mdc` § Header Metadata. It sizes whoever implements the node
   (`/yolo-streak` picks each subagent's model and effort from it). Re-score it in 6g if the failing
   tests showed the node is bigger or smaller than planned.
+- **Every changeset MUST carry a `**Snapshot mode:** frontend-only|full` header line**, next to the
+  `**Complexity**` line, and the node's `## Placement` says whether its worktree will run in
+  snapshot mode. Decide it with the CI web-only allowlist: `bun scripts/ci-web-only.ts --base <base>
+  --head <head>` over the node's planned paths — when every path is a JS workspace package or a web
+  CI input, the node is **frontend-only** and its implementer runs the worktree on the CI snapshot
+  binaries (`/green` § Snapshot mode); anything else — an unknown path, an empty diff (the allowlist
+  fails closed) — is **full**. A frontend-only node stacked on an ancestor whose diff changes Rust
+  cannot use the master snapshot: its brief carries the build-local ask, or the node is reclassified
+  `full` at planning (see `/green` § Snapshot mode).
 - **Every changeset MUST carry six headings** — the five the `pr-stack` skill requires of every node,
   plus `## Placement`, which is the streak's own:
 
@@ -394,11 +403,13 @@ each adds its own files — and its planned title in the full `pr-stack` format.
   **Streak:** `#auth` — n4 of 8
   **Unit:** stack `auth-store` — position 4 of 4 (n1 · n2 · n3 · **n4**)
   **Base:** `feature/auth/session-api` (n2)
+  **Snapshot mode:** frontend-only — the implementer worktree runs `./snapshot-mode on` before coding
   **Why stacked:** consumes `SessionApi::open` (n2's surface) and its tests exercise n1's token store
 
   <!-- or, for a standalone node: -->
   **Unit:** standalone
   **Base:** `master`
+  **Snapshot mode:** full — the worktree builds Rust normally
   **Why standalone:** depends on no node of the streak, and no node depends on it
   ```
 

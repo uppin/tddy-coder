@@ -65,6 +65,17 @@ If the rebase force-pushed, note it in the report — the push restarts CI (fold
 Step 3 loop), and review comments on rewritten lines become "outdated" on GitHub, but they still
 get triaged (Step 2).
 
+### Snapshot mode — keep it unless Rust is approved
+
+If the PR's changeset says `**Snapshot mode:** frontend-only` and this worktree is in snapshot mode
+(`.tddy/snapshot-mode` present; `./snapshot-mode status` confirms the mode `/green` switched on with
+`./snapshot-mode on`), **keep it on**: reproduce and
+fix failures against the snapshot binaries, and do not flip the mode off to work around a failure —
+flipping off compiles Rust, the thing the mode exists to avoid. A fix that genuinely needs a Rust
+build is the operator question (`/green` § Snapshot mode): with approval, `./snapshot-mode off`,
+reclassify the node `full` in its changeset, and re-run the full checks; otherwise fix within the
+snapshot's surface. There is no fallback of any kind.
+
 ## Step 2: Collect workstream A — review comments
 
 Gather **all three** comment surfaces:

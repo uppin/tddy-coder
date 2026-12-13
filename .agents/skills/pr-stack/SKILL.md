@@ -647,6 +647,21 @@ every stack branch, on top of what
    do not green against a lie. (Under the boundary contract this gate fails rarely: a parent either
    shipped its slice or has not merged its work yet. When it does fail, it is a real sequencing
    problem and deserves a human decision.)
+
+**Snapshot mode and a Rust-changing ancestor.** A node whose changeset says
+`**Snapshot mode:** frontend-only` runs its worktree on the CI snapshot binaries: `/green` switches
+it on with `./snapshot-mode on` and verifies (the recorded SHA in `.tddy/snapshot-mode`,
+`TDDY_WORKSPACE_BIN_DIR` from the per-host cache, one Rust build refused with the approved guard
+error) before coding. The master snapshot was built from `master`, so **a frontend-only node stacked
+on an ancestor whose diff changes Rust cannot use it**: on any platform, `./snapshot-mode on` exits
+2 with the build-local ask — `snapshot-only mode: the master snapshot does not contain the Rust
+changes on <base>. Run ./snapshot-mode build-local to build the snapshot set with ./release into
+the local cache, or decline to stay in full mode.` — and that ask is the operator's decision, never
+automatic. Approve `./snapshot-mode build-local`, or reclassify the node `full` in its changeset
+and run it in full mode. On darwin there is no CI snapshot at all; the same ask appears with an
+empty local cache. A node that turns out to need Rust mid-node stops and asks — never a silent
+build (see `/green` § Snapshot mode).
+
 1. **Commit and push at the end of `/green`.** A stack branch's descendants are cut from it, and
    reviewers read it as part of a chain. Work that exists only in one worktree is invisible to both.
    So when the green phase of a **stacked** PR finishes, `/green` commits and pushes that branch — it

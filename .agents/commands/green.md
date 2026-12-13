@@ -117,6 +117,50 @@ After the rebase, check that everything this PR consumes from a parent is actual
 
 Let the user choose — wait for the parent's push, code against the published draft signature with a test double at the seam, rescope the blocked tests, or something else they decide. Do not pick for them and do not silently continue.
 
+### 0.6: Snapshot mode — switch on and verify before coding (frontend-only nodes)
+
+If the changeset header says `**Snapshot mode:** frontend-only`, switch this worktree on **before
+writing any code**:
+
+```bash
+./snapshot-mode on
+```
+
+Then verify all three before trusting the mode:
+
+1. **The recorded SHA** — `./snapshot-mode status` prints `snapshot-only mode: on (snapshot <sha>)`;
+   `.tddy/snapshot-mode` carries the same SHA on its first line.
+2. **The binaries source** — the launchers export `TDDY_WORKSPACE_BIN_DIR=<cache>` from
+   `~/.cache/tddy/snapshots/<sha>/` (`./web-dev`, `./desktop-dev`, the web test path); the node's
+   web work resolves binaries from that cache, not `target/`.
+3. **One Rust build refused** — run any Rust build once (`./dev cargo build -p <pkg>`) and confirm
+   it exits non-zero with exactly the approved error:
+   `snapshot-only mode: Rust builds are disabled in this worktree (snapshot <sha>). Run
+   ./snapshot-mode off to build Rust.`
+
+**`./snapshot-mode on` exiting 2 is an operator question, never automatic.** Two asks mean no usable
+snapshot, and both stop for the operator:
+
+- **darwin with an empty local cache** — `snapshot-only mode: no CI snapshot is published for
+  darwin. Run ./snapshot-mode build-local to build the snapshot set with ./release into the local
+  cache, or decline to stay in full mode.`
+- **a stack ancestor whose diff changes Rust, on any platform** — `snapshot-only mode: the master
+  snapshot does not contain the Rust changes on <base>. Run ./snapshot-mode build-local to build
+  the snapshot set with ./release into the local cache, or decline to stay in full mode.`
+
+In either case **stop and ask the operator**: approve `./snapshot-mode build-local` (an explicit
+`./release` of the snapshot set into the per-host local cache, keyed by the commit SHA), or decline
+and run the node in full mode. A decline leaves the mode off. `build-local` is never run on the
+agent's own initiative, and never from inside `on`.
+
+**A node that turns out to need Rust mid-node stops.** The moment a test or a change genuinely needs
+Rust compilation, snapshot mode cannot serve it: **stop, ask the operator**. With approval, run
+`./snapshot-mode off`, reclassify the node `full` in its changeset header, and re-run the full
+checks the node's changeset specifies. Nothing builds Rust until the operator approves — there is no
+fallback of any kind: a missing or drifted snapshot fails, it never builds Rust instead.
+
+A `full` node skips this section entirely — its worktree runs builds normally.
+
 ### 1. Review Failing Tests
 
 Understand what needs to be implemented:
@@ -412,6 +456,8 @@ Complete workflow successful when:
 /green command invoked
        ↓
 0. Stack? → /pr-stack-rebase, then the dependency gate (HARD GATE)
+       ↓
+0.6. Snapshot mode? → /green § Snapshot mode (frontend-only nodes: on + verify first)
        ↓
 1. Review failing tests
        ↓

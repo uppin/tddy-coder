@@ -350,6 +350,19 @@ one for `[W]`, and one long-lived agent for `[F]` (below; bound the same way to 
 the brief above, the PR number, the changeset path (or the walk, for `[F]`), and the command to run.
 Name the stage's consent section below; do not paste the whole of this file.
 
+### 0b — Snapshot mode, per the changeset header
+
+A node whose changeset says `**Snapshot mode:** frontend-only` runs `./snapshot-mode on` in its
+worktree and verifies before any code is written — recorded SHA (`./snapshot-mode status`),
+`TDDY_WORKSPACE_BIN_DIR` from the launchers, and one Rust build refused with the approved guard
+error. `./snapshot-mode on` exiting 2 — darwin with an empty local cache, or a stack ancestor whose
+diff changes Rust (any platform) — is an operator question, never automatic: approve
+`./snapshot-mode build-local` or decline and stay in full mode; a decline leaves the mode off. A
+node that turns out to need Rust mid-node stops its pipeline, the operator is asked, and with
+approval the worktree runs `./snapshot-mode off`, the node's changeset header is reclassified
+`full`, and the node's full checks re-run. The stage brief carries this verbatim; the details live
+in `/green` § Snapshot mode.
+
 ### Stage G — `/green`
 
 Run `.agents/commands/green.md` end to end in `<W>` (or `/code-restructuring` for a Refactor node).

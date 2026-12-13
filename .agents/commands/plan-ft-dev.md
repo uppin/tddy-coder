@@ -184,6 +184,7 @@ Key principles: test at the appropriate level, use descriptive names that explai
 **Created:** YYYY-MM-DD
 **Status:** Created
 **PRD:** docs/ft/{area}/1-WIP/PRD-YYYY-MM-DD-feature-name.md
+**Snapshot mode:** frontend-only|full
 
 ## Affected Packages
 - [ ] `package-name` - Brief description of changes
@@ -263,6 +264,14 @@ Filled in during development, grouped by origin:
 
 A single changeset can span multiple packages — list ALL of them, including packages with
 only documentation changes, and link to each affected README and dev doc.
+
+**Snapshot mode.** Decide the `**Snapshot mode:**` header with the CI web-only allowlist:
+`bun scripts/ci-web-only.ts --base <base> --head <head>` over the planned paths — every path a JS
+workspace package or a web CI input means the changeset may say `**Snapshot mode:** frontend-only`,
+and its implementer runs the worktree on the CI snapshot binaries (`/green` § Snapshot mode:
+`./snapshot-mode on`, no Rust compiled in the node). Anything else — an unknown path, an empty diff
+(the allowlist fails closed) — is `full`. A node that turns out to need Rust mid-implementation
+stops and asks; it never silently builds.
 
 ### 9. Output
 

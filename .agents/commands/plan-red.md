@@ -70,6 +70,17 @@ own planned red tests"* — list those by name in the restructure changeset's `#
 known-red. Anything red that is not on that list is still a stop, and a red test that **stops
 failing** during the restructure has been broken, not fixed.
 
+#### Snapshot mode — decide it while planning
+
+Every changeset carries a `**Snapshot mode:** frontend-only|full` header line next to its
+`**Complexity**` line. Decide it with the CI web-only allowlist: `bun scripts/ci-web-only.ts --base
+<base> --head <head>` over the planned paths — every path a JS workspace package or a web CI input
+means **frontend-only** is available, and the implementer can run the worktree on the CI snapshot
+binaries (`/green` § Snapshot mode: `./snapshot-mode on`, no Rust compiled in the node). Anything
+else — an unknown path, an empty diff (the allowlist fails closed) — is **full**. Record the
+decision in the changeset header; `/validate-changes` and `/pr-wrap` report it, and a node that
+turns out to need Rust mid-implementation stops and asks rather than silently building.
+
 Check off the first two TODO items in the changeset (`Create/update PRD documentation` and `Create changeset`),
 and mirror the change into the PR description when the branch has an open PR (`/update-context-docs` § 8).
 
