@@ -282,7 +282,7 @@ answers `UNAVAILABLE` and `Rejected` answers `PERMISSION_DENIED`. The daemon wir
 provider and the shared `TaskRegistry` through `wire_coder`
 (`tddy-daemon/src/coder_credential_source.rs`).
 
-## Hosts roster — `ListHostRoster`, `WatchHostRoster`, `AddRosterHost`, `RemoveRosterHost`, `GetHostDisk`, `PutHostLaunchScript`, `GetHostLaunchScripts`, `GetHostLaunchScriptExample`, `InstallHostLaunchScripts`, `ProbeHostLaunchScripts`
+## Hosts roster — `ListHostRoster`, `WatchHostRoster`, `AddRosterHost`, `RemoveRosterHost`, `GetHostDisk`, `PutHostLaunchScript`, `GetHostLaunchScripts`, `GetHostLaunchScriptExample`, `InstallHostLaunchScripts`, `ProbeHostLaunchScripts`, `PutHostWorktreeLaunchScript`, `GetHostWorktreeLaunchScripts`
 
 Every session keeps a **hosts roster** (`tddy-host-roster`): automatic entries (its own
 host, its children's hosts, its work items' sessions' hosts) computed live, manual
@@ -330,6 +330,20 @@ unreachable target fails with the shell's own error and records nothing.
 its output; it starts no agent, clones nothing and creates no worktree. The
 orchestrator reaches both as the `InstallHostLaunchScripts` and
 `ProbeHostLaunchScripts` task tools.
+
+A host's set can also be scoped to one repository's worktrees.
+`PutHostWorktreeLaunchScript` stores one script for a host and a repository —
+the repository named by its clone URL in any spelling, keyed by that URL with
+scheme, user and `.git` suffix removed and the rest lower-cased, so every
+spelling of one repository shares one set — and `GetHostWorktreeLaunchScripts`
+reads the set back with the key the set was stored under. A put or read for a
+host that is not on the caller's roster is `NOT_FOUND`, like the host-wide
+pair. The one-call start manifest carries the session's repository set and the
+host start script installs it into `<worktree>/.tddy/bin` in the same remote
+call, before the agent launches; the launched agent's `PATH` finds the
+worktree's bin first, then the host-wide `~/.tddy/bin`. The orchestrator
+reaches both as the `PutHostWorktreeLaunchScript` and
+`GetHostWorktreeLaunchScripts` task tools.
 
 The roster's changes are watchable: the daemon's host-activity publisher (in the roster
 crate, wired in `tddy-daemon` beside the poller) turns each roster update and each

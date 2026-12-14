@@ -83,6 +83,27 @@ pub trait HostRosterPort: Send + Sync {
         session_id: &str,
         host_id: &str,
     ) -> Result<String, Status>;
+    /// Cache a worktree launch script for a host of the caller's roster and the
+    /// repository `repo` (#host-launch 5/5): the stored script and the key the set
+    /// was stored under.
+    async fn put_worktree_launch_script(
+        &self,
+        caller: &RosterCaller,
+        session_id: &str,
+        host_id: &str,
+        repo: &str,
+        name: &str,
+        body: &str,
+    ) -> Result<(HostLaunchScript, String), Status>;
+    /// The worktree launch scripts cached for a host of the caller's roster and the
+    /// repository `repo`; an empty set when none were put.
+    async fn get_worktree_launch_scripts(
+        &self,
+        caller: &RosterCaller,
+        session_id: &str,
+        host_id: &str,
+        repo: &str,
+    ) -> Result<(Vec<HostLaunchScript>, String), Status>;
 }
 
 /// The port of a daemon that keeps no rosters: every call is refused, saying so.
@@ -171,6 +192,28 @@ impl HostRosterPort for NoHostRoster {
         _session_id: &str,
         _host_id: &str,
     ) -> Result<String, Status> {
+        Err(Status::failed_precondition(NO_HOST_ROSTER))
+    }
+
+    async fn put_worktree_launch_script(
+        &self,
+        _caller: &RosterCaller,
+        _session_id: &str,
+        _host_id: &str,
+        _repo: &str,
+        _name: &str,
+        _body: &str,
+    ) -> Result<(HostLaunchScript, String), Status> {
+        Err(Status::failed_precondition(NO_HOST_ROSTER))
+    }
+
+    async fn get_worktree_launch_scripts(
+        &self,
+        _caller: &RosterCaller,
+        _session_id: &str,
+        _host_id: &str,
+        _repo: &str,
+    ) -> Result<(Vec<HostLaunchScript>, String), Status> {
         Err(Status::failed_precondition(NO_HOST_ROSTER))
     }
 }

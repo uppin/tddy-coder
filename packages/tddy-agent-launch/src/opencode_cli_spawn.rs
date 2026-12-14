@@ -387,6 +387,19 @@ pub(crate) async fn start_cli_harness_session(
                 startup_window: config.spawn_startup_grace_period(),
                 start_timeout: config.remote_agent_start_timeout(),
                 launch_gate,
+                // The worktree set travels in the manifest; an empty set leaves the
+                // start byte-identical to node 3's. The repository is what this
+                // session's worktree was cut from; a client-supplied checkout
+                // belongs to no project, so it carries none.
+                worktree_scripts: crate::launch_manifest::worktree_scripts_for_launch(
+                    &tddy_host_roster::HostRosterStore::new(std::sync::Arc::clone(&fs)),
+                    &session_dir,
+                    target.as_ref(),
+                    project
+                        .as_ref()
+                        .map(|project| project.git_url.as_str())
+                        .unwrap_or(""),
+                ),
                 hook_token: wiring.hooks.as_ref().map(|hooks| hooks.hook_token.clone()),
                 hook_delivery: hook_delivery.clone(),
                 hook_followers: hook_followers.clone(),

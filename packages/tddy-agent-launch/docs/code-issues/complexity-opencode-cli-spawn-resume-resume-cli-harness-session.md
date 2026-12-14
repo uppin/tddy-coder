@@ -30,6 +30,7 @@
 | 2026-11-22 | 143 → 145 | #998 (resume main-launch claim): **worse by 2** — the launched pid and host kept for the `resumed` log line (`resume_guard::log_resumed`). Brace-matched fn line to closing brace on `origin/master` (`0a76c98fb`) and HEAD. Still over 60 |
 | 2026-11-24 | unchanged (145 by this counter on both) | `fix/target-hooks-log-relative-path`: `hooks_append_to_the_target_log` takes the worktree path so a target's hooks name their log absolutely; the call is the same line. Brace-matched fn line to closing brace on `origin/master` (`d11cc75c1`) and HEAD |
 | 2026-11-25 | 145 → 146 | **worse by 1** in #1035 (transcript activity source): the launch's `followers: HarnessFollowers::new(..)` field, which hands the session's delivery and follower registry to a host launch too. Measured fn line to closing brace on `origin/master` and HEAD; no coverage run. Not extracted: a one-line field in a struct literal |
+| 2026-12-14 | 211 → 231 | **worse by 20** in #1239 (`#host-launch` 5/5): the resume resolves the session worktree's repository through its registered project and carries the worktree set in the manifest. Brace-matched fn line to closing brace on the stack base `1ea12d57` and HEAD; the 146 above dates from 2026-11-25, and the growth since (master plus n1–n4, never recorded here) is not this PR's. Still over 60. Not extracted: operator ruling defers splits in this streak |
 
 ## What would close it
 

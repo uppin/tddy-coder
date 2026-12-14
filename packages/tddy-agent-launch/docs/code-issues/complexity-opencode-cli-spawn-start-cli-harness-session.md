@@ -33,6 +33,7 @@
 | 2026-11-21 | 371 → 371 | #980 (`#orchestra` 2/9): the first prompt (`SessionWiring::first_prompt`) and the `reports_to` wiring went in without growing it — the target shell is resolved with `transpose`, the peer-name args ride the wiring; brace-matched fn line to closing brace on `origin/feature/orchestra/path-reach` (`c4dace05c`) and HEAD. Unchanged |
 | 2026-11-24 | unchanged (371 by this counter on both) | `fix/target-hooks-log-relative-path`: `log_hooks_on_the_target` takes the worktree path so a target's hooks name their log absolutely; the call is the same line. Brace-matched fn line to closing brace on `origin/master` (`d11cc75c1`) and HEAD |
 | 2026-11-25 | 371 → 372 | **worse by 1** in #1035 (transcript activity source): the launch's `followers: HarnessFollowers::new(..)` field, which hands the session's delivery and follower registry to a host launch too. Measured fn line to closing brace on `origin/master` and HEAD; no coverage run. Not extracted: a one-line field in a struct literal |
+| 2026-12-14 | 423 → 436 | **worse by 13** in #1239 (`#host-launch` 5/5): the start carries the worktree set in the manifest (`worktree_scripts_for_launch`). Brace-matched fn line to closing brace on the stack base `1ea12d57` and HEAD; the 372 above dates from 2026-11-25, and the growth since (master plus n1–n4, never recorded here) is not this PR's. Still over 60. Not extracted: operator ruling defers splits in this streak |
 
 ## What would close it
 

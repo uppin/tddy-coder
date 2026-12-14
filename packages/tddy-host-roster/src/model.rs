@@ -79,6 +79,33 @@ pub fn launch_script_sha256(body: &str) -> String {
     digest.iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
+/// The launch scripts cached for one repository's worktrees on one host
+/// (#host-launch 5/5), keyed by [`repo_key_for`].
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct WorktreeLaunchScriptSet {
+    pub host_id: String,
+    pub repo_key: String,
+    #[serde(default)]
+    pub scripts: Vec<HostLaunchScript>,
+}
+
+/// The key a repository's worktree scripts are cached under: its clone URL with the
+/// scheme, user and `.git` suffix removed and the rest lower-cased, so the https,
+/// ssh and git spellings of one repository share one set.
+pub fn repo_key_for(clone_url: &str) -> String {
+    let without_scheme = match clone_url.split_once("://") {
+        Some((_scheme, rest)) => rest.to_string(),
+        None => clone_url.to_string(),
+    };
+    let without_user = match without_scheme.split_once('@') {
+        Some((_user, rest)) if !rest.starts_with('/') => rest.to_string(),
+        _ => without_scheme,
+    };
+    let host_and_path = without_user.replacen(':', "/", 1);
+    let trimmed = host_and_path.trim_end_matches('/').trim_end_matches(".git");
+    trimmed.to_lowercase()
+}
+
 /// `host-roster.yaml`: the manual entries and the ids of removed entries.
 #[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct RosterRecord {
@@ -90,6 +117,9 @@ pub struct RosterRecord {
     /// Launch scripts cached per host id (#host-launch 1/5).
     #[serde(default)]
     pub launch_scripts: Vec<HostLaunchScriptSet>,
+    /// Worktree launch scripts cached per host and repository (#host-launch 5/5).
+    #[serde(default)]
+    pub worktree_scripts: Vec<WorktreeLaunchScriptSet>,
     /// Keys a newer writer left that this version does not know; carried through
     /// a rewrite so an update never drops them.
     #[serde(default, flatten)]

@@ -117,6 +117,10 @@ pub(super) struct HarnessRemote {
     /// the caller set `legacy_connect`, or because nothing is tailored for the host —
     /// or the one-call script gate once a script is cached for it.
     pub(super) launch_gate: crate::launch_manifest::TargetLaunchGate,
+    /// The session's worktree script set for the one-call manifest (#host-launch 5/5):
+    /// the roster's set for the session's host and repository, empty when none was
+    /// cached — and then the manifest is exactly node 3's.
+    pub(super) worktree_scripts: Vec<crate::launch_manifest::ManifestFile>,
     /// The session's hook token, when its agent declares hooks: its hooks append to the hook log
     /// on the target, which this launch creates and then follows. `None` starts no follower.
     pub(super) hook_token: Option<String>,
@@ -226,6 +230,16 @@ async fn launch_through_the_host_script(
             crate::shim_install::shim_path_value(&install.shim_dir, &base),
         );
     }
+    // The agent's `PATH` with the worktree bin first, then the host bin, then the
+    // inherited path (#host-launch 5/5): a hooked launch already carries its concrete
+    // shim `PATH` above, so only a launch with no shim install names it here — the
+    // start script establishes the same order on the target either way.
+    if !environment.contains_key("PATH") {
+        environment.insert(
+            "PATH".to_string(),
+            crate::launch_manifest::target_agent_path(&worktree_path.to_string_lossy()),
+        );
+    }
     let manifest = LaunchManifest {
         session_id: session_id.to_string(),
         worktree_path: worktree_path.to_string_lossy().into_owned(),
@@ -233,6 +247,7 @@ async fn launch_through_the_host_script(
         agent_argv: plan.argv,
         environment,
         expected_script_sha256: expected_script_sha256.to_string(),
+        worktree_scripts: remote.worktree_scripts.clone(),
     };
     // The legacy path is unreachable past the gate: this arm runs only when the gate read a
     // cached script and `legacy_connect` was not set.

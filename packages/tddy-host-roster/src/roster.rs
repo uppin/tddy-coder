@@ -298,6 +298,65 @@ impl HostRoster {
         self.deps.store.launch_scripts(&resolved.dir, host_id)
     }
 
+    /// Cache `body` as the worktree launch script `name` for `host_id` and the
+    /// repository `repo`, in any clone-URL spelling (#host-launch 5/5). The host
+    /// must be on the caller's roster, or nothing is stored.
+    pub async fn put_worktree_launch_script(
+        &self,
+        caller: &RosterCaller,
+        session_id: &str,
+        host_id: &str,
+        repo: &str,
+        name: &str,
+        body: &str,
+    ) -> Result<(crate::model::HostLaunchScript, String), RosterError> {
+        let resolved = self.resolve(caller, session_id)?;
+        let on_roster = self
+            .merged_entries(&resolved.base, session_id, &resolved.dir)
+            .await?
+            .iter()
+            .any(|entry| entry.host_id == host_id);
+        if !on_roster {
+            return Err(RosterError::UnknownHost(host_id.to_string()));
+        }
+        let repo_key = crate::model::repo_key_for(repo);
+        let now = self.deps.clock.now_unix_ms();
+        let stored = self.deps.store.put_worktree_launch_script(
+            &resolved.dir,
+            host_id,
+            &repo_key,
+            name,
+            body,
+            now,
+        )?;
+        Ok((stored, repo_key))
+    }
+
+    /// The worktree launch scripts cached for `host_id` and the repository `repo`,
+    /// in any clone-URL spelling; an empty set for a roster host with none. A host
+    /// that is not on the caller's roster is unknown, like a put to it.
+    pub async fn worktree_launch_script_set(
+        &self,
+        caller: &RosterCaller,
+        session_id: &str,
+        host_id: &str,
+        repo: &str,
+    ) -> Result<crate::model::WorktreeLaunchScriptSet, RosterError> {
+        let resolved = self.resolve(caller, session_id)?;
+        let on_roster = self
+            .merged_entries(&resolved.base, session_id, &resolved.dir)
+            .await?
+            .iter()
+            .any(|entry| entry.host_id == host_id);
+        if !on_roster {
+            return Err(RosterError::UnknownHost(host_id.to_string()));
+        }
+        let repo_key = crate::model::repo_key_for(repo);
+        self.deps
+            .store
+            .worktree_launch_scripts(&resolved.dir, host_id, &repo_key)
+    }
+
     /// Install the launch scripts cached for `host_id` on that host and probe them
     /// there (#host-launch 2/5); answers the installed scripts and the probe's output.
     /// The host must be on the caller's roster. The installed hashes are recorded

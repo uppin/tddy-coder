@@ -10,11 +10,13 @@ use tddy_rpc::{Request, Response, Status};
 use tddy_service::proto::host::{
     AddRosterHostRequest, AddRosterHostResponse, GetHostDiskRequest, GetHostDiskResponse,
     GetHostLaunchScriptExampleRequest, GetHostLaunchScriptExampleResponse,
-    GetHostLaunchScriptsRequest, GetHostLaunchScriptsResponse, HostDisk, HostRosterEvent,
+    GetHostLaunchScriptsRequest, GetHostLaunchScriptsResponse, GetHostWorktreeLaunchScriptsRequest,
+    GetHostWorktreeLaunchScriptsResponse, HostDisk, HostRosterEvent,
     InstallHostLaunchScriptsRequest, InstallHostLaunchScriptsResponse, ListHostRosterRequest,
     ListHostRosterResponse, ProbeHostLaunchScriptsRequest, ProbeHostLaunchScriptsResponse,
-    PutHostLaunchScriptRequest, PutHostLaunchScriptResponse, RemoveRosterHostRequest,
-    RemoveRosterHostResponse, WatchHostRosterRequest,
+    PutHostLaunchScriptRequest, PutHostLaunchScriptResponse, PutHostWorktreeLaunchScriptRequest,
+    PutHostWorktreeLaunchScriptResponse, RemoveRosterHostRequest, RemoveRosterHostResponse,
+    WatchHostRosterRequest,
 };
 use tokio_stream::wrappers::ReceiverStream;
 
@@ -248,6 +250,67 @@ impl HostServiceImpl {
             .await?;
         Ok(Response::new(ProbeHostLaunchScriptsResponse {
             probe_output,
+        }))
+    }
+
+    pub(crate) async fn put_host_worktree_launch_script_impl(
+        &self,
+        request: Request<PutHostWorktreeLaunchScriptRequest>,
+    ) -> Result<Response<PutHostWorktreeLaunchScriptResponse>, Status> {
+        self.record_rpc_activity();
+        let req = request.into_inner();
+
+        if let Some(answered) = self
+            .rpc_served_by_peer("PutHostWorktreeLaunchScript", &req.daemon_instance_id, &req)
+            .await?
+        {
+            return Ok(Response::new(answered));
+        }
+
+        let caller = self.roster_caller(&req.session_token)?;
+        let (script, repo_key) = self
+            .host_roster
+            .put_worktree_launch_script(
+                &caller,
+                &req.session_id,
+                &req.host_id,
+                &req.repo,
+                &req.name,
+                &req.body,
+            )
+            .await?;
+        Ok(Response::new(PutHostWorktreeLaunchScriptResponse {
+            script: Some(script),
+            repo_key,
+        }))
+    }
+
+    pub(crate) async fn get_host_worktree_launch_scripts_impl(
+        &self,
+        request: Request<GetHostWorktreeLaunchScriptsRequest>,
+    ) -> Result<Response<GetHostWorktreeLaunchScriptsResponse>, Status> {
+        self.record_rpc_activity();
+        let req = request.into_inner();
+
+        if let Some(answered) = self
+            .rpc_served_by_peer(
+                "GetHostWorktreeLaunchScripts",
+                &req.daemon_instance_id,
+                &req,
+            )
+            .await?
+        {
+            return Ok(Response::new(answered));
+        }
+
+        let caller = self.roster_caller(&req.session_token)?;
+        let (scripts, repo_key) = self
+            .host_roster
+            .get_worktree_launch_scripts(&caller, &req.session_id, &req.host_id, &req.repo)
+            .await?;
+        Ok(Response::new(GetHostWorktreeLaunchScriptsResponse {
+            scripts,
+            repo_key,
         }))
     }
 

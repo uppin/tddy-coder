@@ -28,11 +28,13 @@ use tddy_service::proto::host::{
     AddRosterHostRequest, AddRosterHostResponse, GetHostDiskRequest, GetHostDiskResponse,
     GetHostLaunchScriptExampleRequest, GetHostLaunchScriptExampleResponse,
     GetHostLaunchScriptsRequest, GetHostLaunchScriptsResponse, GetHostLifecycleRequest,
-    GetHostLifecycleResponse, HostLifecycleOpRequest, HostLifecycleOpResponse, HostRosterEvent,
-    InstallHostLaunchScriptsRequest, InstallHostLaunchScriptsResponse, ListHostRosterRequest,
-    ListHostRosterResponse, ProbeHostLaunchScriptsRequest, ProbeHostLaunchScriptsResponse,
-    PutHostLaunchScriptRequest, PutHostLaunchScriptResponse, RemoveRosterHostRequest,
-    RemoveRosterHostResponse, WatchHostRosterRequest,
+    GetHostLifecycleResponse, GetHostWorktreeLaunchScriptsRequest,
+    GetHostWorktreeLaunchScriptsResponse, HostLifecycleOpRequest, HostLifecycleOpResponse,
+    HostRosterEvent, InstallHostLaunchScriptsRequest, InstallHostLaunchScriptsResponse,
+    ListHostRosterRequest, ListHostRosterResponse, ProbeHostLaunchScriptsRequest,
+    ProbeHostLaunchScriptsResponse, PutHostLaunchScriptRequest, PutHostLaunchScriptResponse,
+    PutHostWorktreeLaunchScriptRequest, PutHostWorktreeLaunchScriptResponse,
+    RemoveRosterHostRequest, RemoveRosterHostResponse, WatchHostRosterRequest,
 };
 use tddy_service::proto::host::{
     CancelHostShutdownRequest, ExtendHostShutdownRequest, HostShutdownResponse,
@@ -430,6 +432,20 @@ impl HostService for HostServiceImpl {
         request: Request<ProbeHostLaunchScriptsRequest>,
     ) -> Result<Response<ProbeHostLaunchScriptsResponse>, Status> {
         self.probe_host_launch_scripts_impl(request).await
+    }
+
+    async fn put_host_worktree_launch_script(
+        &self,
+        request: Request<PutHostWorktreeLaunchScriptRequest>,
+    ) -> Result<Response<PutHostWorktreeLaunchScriptResponse>, Status> {
+        self.put_host_worktree_launch_script_impl(request).await
+    }
+
+    async fn get_host_worktree_launch_scripts(
+        &self,
+        request: Request<GetHostWorktreeLaunchScriptsRequest>,
+    ) -> Result<Response<GetHostWorktreeLaunchScriptsResponse>, Status> {
+        self.get_host_worktree_launch_scripts_impl(request).await
     }
 
     async fn get_host_disk(

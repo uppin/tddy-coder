@@ -311,6 +311,41 @@ impl HostRosterPort for RosterPort {
             .await
             .map_err(roster_status)
     }
+
+    async fn put_worktree_launch_script(
+        &self,
+        caller: &RosterCaller,
+        session_id: &str,
+        host_id: &str,
+        repo: &str,
+        name: &str,
+        body: &str,
+    ) -> Result<(ProtoScript, String), Status> {
+        let (stored, repo_key) = self
+            .roster
+            .put_worktree_launch_script(caller, session_id, host_id, repo, name, body)
+            .await
+            .map_err(roster_status)?;
+        Ok((script_of(&stored), repo_key))
+    }
+
+    async fn get_worktree_launch_scripts(
+        &self,
+        caller: &RosterCaller,
+        session_id: &str,
+        host_id: &str,
+        repo: &str,
+    ) -> Result<(Vec<ProtoScript>, String), Status> {
+        let set = self
+            .roster
+            .worktree_launch_script_set(caller, session_id, host_id, repo)
+            .await
+            .map_err(roster_status)?;
+        Ok((
+            set.scripts.iter().map(script_of).collect(),
+            crate::model::repo_key_for(repo),
+        ))
+    }
 }
 
 /// The proto form of one cached launch script.
