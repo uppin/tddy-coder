@@ -475,6 +475,26 @@ async fn resume_cli_harness_session(
                     startup_window,
                     start_timeout,
                     launch_gate,
+                    // The worktree set travels in the manifest; an empty set leaves the
+                    // resume byte-identical to node 3's. The repository is what the
+                    // session's worktree was cut from, as its registered project names
+                    // it; an unregistered project carries none.
+                    worktree_scripts: {
+                        let repo_url = tddy_session_split::service_util::find_registered_project(
+                            tddy_data_dir,
+                            os_user,
+                            &meta.project_id,
+                        )
+                        .ok()
+                        .map(|(_, project)| project.git_url)
+                        .unwrap_or_default();
+                        crate::launch_manifest::worktree_scripts_for_launch(
+                            &tddy_host_roster::HostRosterStore::new(std::sync::Arc::clone(&fs)),
+                            session_dir,
+                            meta.target.as_ref(),
+                            &repo_url,
+                        )
+                    },
                     hook_token: meta.hook_token.clone(),
                     hook_delivery: hook_delivery.clone(),
                     hook_followers: hook_followers.clone(),

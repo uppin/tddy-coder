@@ -53,8 +53,9 @@ pub struct LaunchManifest {
     pub expected_script_sha256: String,
     /// The worktree's own script set (#host-launch 5/5): the start script installs
     /// these into `<worktree>/.tddy/bin` before the agent launches. Empty when the
-    /// repository has none cached, and then the start is exactly node 3's.
-    #[serde(default)]
+    /// repository has none cached — and then the framed manifest is byte-identical
+    /// to node 3's, which never named the field.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub worktree_scripts: Vec<ManifestFile>,
 }
 
@@ -447,6 +448,46 @@ pub fn cached_start_script(
     set.scripts
         .iter()
         .find(|script| script.name == tddy_host_roster::START_SCRIPT_NAME)
+}
+
+/// The worktree scripts a one-call start or resume on `target` carries for the
+/// repository at `repo_clone_url` (#host-launch 5/5): the roster's set for the
+/// session's host and that repository, as manifest files. Empty when the target
+/// is local, the repository URL is empty, the session's roster cannot be read,
+/// or nothing was cached for the pair — and then the start is exactly node 3's,
+/// with no extra remote call.
+pub fn worktree_scripts_for_launch(
+    store: &tddy_host_roster::HostRosterStore,
+    session_dir: &std::path::Path,
+    target: Option<&tddy_core::SessionTarget>,
+    repo_clone_url: &str,
+) -> Vec<ManifestFile> {
+    let suffix = match target.and_then(roster_host_id_suffix) {
+        Some(suffix) => suffix,
+        None => return Vec::new(),
+    };
+    if repo_clone_url.trim().is_empty() {
+        return Vec::new();
+    }
+    let repo_key = tddy_host_roster::repo_key_for(repo_clone_url);
+    let record = match store.load(session_dir) {
+        Ok(record) => record,
+        Err(_) => return Vec::new(),
+    };
+    record
+        .worktree_scripts
+        .iter()
+        .find(|set| set.host_id.ends_with(suffix.as_str()) && set.repo_key == repo_key)
+        .map(|set| {
+            set.scripts
+                .iter()
+                .map(|script| ManifestFile {
+                    path: script.name.clone(),
+                    contents: script.body.clone(),
+                })
+                .collect()
+        })
+        .unwrap_or_default()
 }
 
 /// The roster id suffix of `target`'s host: the part after the daemon instance id in

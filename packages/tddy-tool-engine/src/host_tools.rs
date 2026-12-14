@@ -1,9 +1,11 @@
 //! `ListHosts`, `AddHost`, `RemoveHost`, `StartHost`, `StopHost`, `ScheduleHostShutdown`,
-//! `PutHostLaunchScript`, `GetHostLaunchScripts`, `GetHostLaunchScriptExample`: a
-//! project-home session works its hosts roster — what each host is doing, adding and removing
-//! hosts, starting and stopping them (the answer names the task to follow with `ReadTaskOutput` /
-//! `WaitForTask`), setting, extending or cancelling a scheduled shutdown, and caching bash launch
-//! scripts per host (starting from the shipped example). An operation a host
+//! `PutHostLaunchScript`, `GetHostLaunchScripts`, `GetHostLaunchScriptExample`,
+//! `InstallHostLaunchScripts`, `ProbeHostLaunchScripts`, `PutHostWorktreeLaunchScript`,
+//! `GetHostWorktreeLaunchScripts`: a project-home session works its hosts roster — what each
+//! host is doing, adding and removing hosts, starting and stopping them (the answer names the
+//! task to follow with `ReadTaskOutput` / `WaitForTask`), setting, extending or cancelling a
+//! scheduled shutdown, and caching bash launch scripts per host (starting from the shipped
+//! example) and per repository worktree set. An operation a host
 //! does not advertise is refused with the provider's reason.
 //!
 //! Feature: docs/ft/daemon/1-WIP/PRD-2026-12-04-host-roster-host-tools.md
@@ -27,9 +29,11 @@ pub const GET_HOST_LAUNCH_SCRIPTS: &str = "GetHostLaunchScripts";
 pub const GET_HOST_LAUNCH_SCRIPT_EXAMPLE: &str = "GetHostLaunchScriptExample";
 pub const INSTALL_HOST_LAUNCH_SCRIPTS: &str = "InstallHostLaunchScripts";
 pub const PROBE_HOST_LAUNCH_SCRIPTS: &str = "ProbeHostLaunchScripts";
+pub const PUT_HOST_WORKTREE_LAUNCH_SCRIPT: &str = "PutHostWorktreeLaunchScript";
+pub const GET_HOST_WORKTREE_LAUNCH_SCRIPTS: &str = "GetHostWorktreeLaunchScripts";
 
-/// The eleven host tools, in the order the catalog lists them.
-pub const HOST_TOOL_NAMES: [&str; 11] = [
+/// The thirteen host tools, in the order the catalog lists them.
+pub const HOST_TOOL_NAMES: [&str; 13] = [
     LIST_HOSTS,
     ADD_HOST,
     REMOVE_HOST,
@@ -41,6 +45,8 @@ pub const HOST_TOOL_NAMES: [&str; 11] = [
     GET_HOST_LAUNCH_SCRIPT_EXAMPLE,
     INSTALL_HOST_LAUNCH_SCRIPTS,
     PROBE_HOST_LAUNCH_SCRIPTS,
+    PUT_HOST_WORKTREE_LAUNCH_SCRIPT,
+    GET_HOST_WORKTREE_LAUNCH_SCRIPTS,
 ];
 
 /// The refusal of a port that keeps no hosts roster.
@@ -51,7 +57,7 @@ pub fn not_on_roster(host_id: &str) -> String {
     format!("{host_id} is not on this session's hosts roster")
 }
 
-/// Whether `name` is one of the nine host tools.
+/// Whether `name` is one of the thirteen host tools.
 pub fn is_host_tool(name: &str) -> bool {
     HOST_TOOL_NAMES.contains(&name)
 }
@@ -131,6 +137,15 @@ fn script_body_argument(args: &Value) -> Result<String, String> {
     }
 }
 
+/// `repo`: the repository the worktree script set belongs to, as a clone URL in any
+/// spelling — every spelling of one repository shares one set.
+fn repo_argument(args: &Value) -> Result<String, String> {
+    match args.get("repo").and_then(Value::as_str) {
+        Some(repo) if !repo.trim().is_empty() => Ok(repo.to_string()),
+        _ => Err("repo is required: the repository's clone URL, in any spelling".to_string()),
+    }
+}
+
 /// The eleven tools' definitions.
 pub fn host_tool_defs() -> Vec<ToolDef> {
     let host_id = json!({ "type": "string", "description": "A host id as ListHosts answers it." });
@@ -198,6 +213,16 @@ pub fn host_tool_defs() -> Vec<ToolDef> {
             PROBE_HOST_LAUNCH_SCRIPTS,
             "Run only the installed start script's --probe on a host: answers its output. Starts nothing.",
             json!({ "type": "object", "properties": { "host_id": host_id }, "required": ["host_id"] }),
+        ),
+        tool_def(
+            PUT_HOST_WORKTREE_LAUNCH_SCRIPT,
+            "Cache a bash launch script for one repository's worktrees on a host on your roster: installed into <worktree>/.tddy/bin by the one-call start before the agent launches. The repo is keyed by clone URL in any spelling; replaces any script of the same file name in that set.",
+            json!({ "type": "object", "properties": { "host_id": host_id, "repo": { "type": "string", "description": "The repository's clone URL, in any spelling." }, "name": { "type": "string", "description": "The script's file name in the worktree bin." }, "body": { "type": "string", "description": "The bash script body to cache." } }, "required": ["host_id", "repo", "name", "body"] }),
+        ),
+        tool_def(
+            GET_HOST_WORKTREE_LAUNCH_SCRIPTS,
+            "Read the worktree launch scripts cached for a repository on a host on your roster, with the key the set is stored under. A repository with none answers an empty set.",
+            json!({ "type": "object", "properties": { "host_id": host_id, "repo": { "type": "string", "description": "The repository's clone URL, in any spelling." } }, "required": ["host_id", "repo"] }),
         ),
     ]
 }
@@ -286,6 +311,28 @@ pub trait HostToolPort: Send + Sync {
         let _ = (home, host_id);
         Err(NO_HOSTS.to_string())
     }
+
+    async fn put_host_worktree_launch_script(
+        &self,
+        home: &HomeCaller,
+        host_id: &str,
+        repo: &str,
+        name: &str,
+        body: &str,
+    ) -> Result<Value, String> {
+        let _ = (home, host_id, repo, name, body);
+        Err(NO_HOSTS.to_string())
+    }
+
+    async fn get_host_worktree_launch_scripts(
+        &self,
+        home: &HomeCaller,
+        host_id: &str,
+        repo: &str,
+    ) -> Result<Value, String> {
+        let _ = (home, host_id, repo);
+        Err(NO_HOSTS.to_string())
+    }
 }
 
 /// Read `args_json` for `tool_name` and run it on `port`. A malformed call — an unknown tool, an
@@ -361,6 +408,20 @@ async fn answer(
             let host_id = host_id_argument(&args)?;
             port.probe_host_launch_scripts(home, &host_id).await
         }
+        PUT_HOST_WORKTREE_LAUNCH_SCRIPT => {
+            let host_id = host_id_argument(&args)?;
+            let repo = repo_argument(&args)?;
+            let name = script_name_argument(&args)?;
+            let body = script_body_argument(&args)?;
+            port.put_host_worktree_launch_script(home, &host_id, &repo, &name, &body)
+                .await
+        }
+        GET_HOST_WORKTREE_LAUNCH_SCRIPTS => {
+            let host_id = host_id_argument(&args)?;
+            let repo = repo_argument(&args)?;
+            port.get_host_worktree_launch_scripts(home, &host_id, &repo)
+                .await
+        }
         _ => Err(format!("unknown host tool: {tool_name}")),
     }
 }
@@ -390,7 +451,7 @@ mod tests {
     }
 
     #[test]
-    fn the_eleven_host_tools_are_listed_in_catalog_order() {
+    fn the_thirteen_host_tools_are_listed_in_catalog_order() {
         // When
         let names: Vec<String> = host_tool_defs().into_iter().map(|d| d.name).collect();
 
@@ -400,17 +461,19 @@ mod tests {
 
     #[test]
     fn the_launch_script_tools_are_host_tools() {
-        // When the five launch-script tools are asked about
+        // When the seven launch-script tools are asked about
         let verdicts = [
             is_host_tool(PUT_HOST_LAUNCH_SCRIPT),
             is_host_tool(GET_HOST_LAUNCH_SCRIPTS),
             is_host_tool(GET_HOST_LAUNCH_SCRIPT_EXAMPLE),
             is_host_tool(INSTALL_HOST_LAUNCH_SCRIPTS),
             is_host_tool(PROBE_HOST_LAUNCH_SCRIPTS),
+            is_host_tool(PUT_HOST_WORKTREE_LAUNCH_SCRIPT),
+            is_host_tool(GET_HOST_WORKTREE_LAUNCH_SCRIPTS),
         ];
 
         // Then each is a host tool
-        assert_eq!(verdicts, [true, true, true, true, true]);
+        assert_eq!(verdicts, [true, true, true, true, true, true, true]);
     }
 
     #[tokio::test]

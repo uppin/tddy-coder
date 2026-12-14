@@ -168,6 +168,45 @@ impl HostRosterPort for ARecordingRoster {
             .push((caller.clone(), session_id.to_string()));
         Ok("probe ok".to_string())
     }
+
+    async fn put_worktree_launch_script(
+        &self,
+        caller: &RosterCaller,
+        session_id: &str,
+        _host_id: &str,
+        repo: &str,
+        name: &str,
+        body: &str,
+    ) -> Result<(HostLaunchScript, String), Status> {
+        self.asked
+            .lock()
+            .unwrap()
+            .push((caller.clone(), session_id.to_string()));
+        Ok((
+            HostLaunchScript {
+                name: name.to_string(),
+                body: body.to_string(),
+                sha256: "fake".to_string(),
+                updated_unix_ms: 1,
+                installed_sha256: String::new(),
+            },
+            repo.to_string(),
+        ))
+    }
+
+    async fn get_worktree_launch_scripts(
+        &self,
+        caller: &RosterCaller,
+        session_id: &str,
+        _host_id: &str,
+        repo: &str,
+    ) -> Result<(Vec<HostLaunchScript>, String), Status> {
+        self.asked
+            .lock()
+            .unwrap()
+            .push((caller.clone(), session_id.to_string()));
+        Ok((vec![], repo.to_string()))
+    }
 }
 
 #[tokio::test]

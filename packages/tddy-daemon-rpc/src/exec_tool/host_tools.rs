@@ -407,6 +407,46 @@ impl HostToolPort for DaemonHostTools {
             .map_err(|error| error.to_string())?;
         Ok(json!({ "host_id": host_id, "probe_output": probe_output }))
     }
+
+    async fn put_host_worktree_launch_script(
+        &self,
+        home: &HomeCaller,
+        host_id: &str,
+        repo: &str,
+        name: &str,
+        body: &str,
+    ) -> Result<Value, String> {
+        self.on_roster(home, host_id).await?;
+        let (stored, repo_key) = self
+            .roster
+            .put_worktree_launch_script(&self.caller, &home.session_id, host_id, repo, name, body)
+            .await
+            .map_err(|error| error.to_string())?;
+        Ok(json!({
+            "host_id": host_id,
+            "repo_key": repo_key,
+            "script": script_json(&stored),
+        }))
+    }
+
+    async fn get_host_worktree_launch_scripts(
+        &self,
+        home: &HomeCaller,
+        host_id: &str,
+        repo: &str,
+    ) -> Result<Value, String> {
+        self.on_roster(home, host_id).await?;
+        let set = self
+            .roster
+            .worktree_launch_script_set(&self.caller, &home.session_id, host_id, repo)
+            .await
+            .map_err(|error| error.to_string())?;
+        Ok(json!({
+            "host_id": set.host_id,
+            "repo_key": set.repo_key,
+            "scripts": set.scripts.iter().map(script_json).collect::<Vec<_>>(),
+        }))
+    }
 }
 
 /// One cached launch script as the tools answer it.

@@ -90,7 +90,14 @@ fn the_shipped_example_installs_the_worktree_set_before_it_starts_the_agent() {
     // When the example runs with the framed manifest on stdin
     let mut child = std::process::Command::new("bash")
         .arg(&script)
-        .env("PATH", format!("{}:{}", bin.display(), std::env::var("PATH").unwrap_or_default()))
+        .env(
+            "PATH",
+            format!(
+                "{}:{}",
+                bin.display(),
+                std::env::var("PATH").unwrap_or_default()
+            ),
+        )
         .stdin(std::process::Stdio::piped())
         .stdout(std::process::Stdio::piped())
         .stderr(std::process::Stdio::piped())
@@ -117,20 +124,34 @@ fn the_shipped_example_installs_the_worktree_set_before_it_starts_the_agent() {
         std::fs::read(&installed).expect("the worktree script is installed"),
         b"#!/bin/bash\necho repo"
     );
-    let mode = std::fs::metadata(&installed).expect("its metadata").permissions().mode();
-    assert!(mode & 0o111 != 0, "the worktree script is executable: {mode:o}");
+    let mode = std::fs::metadata(&installed)
+        .expect("its metadata")
+        .permissions()
+        .mode();
+    assert!(
+        mode & 0o111 != 0,
+        "the worktree script is executable: {mode:o}"
+    );
     assert_eq!(
         std::fs::read(worktree.join("note.txt")).expect("the manifest file is placed"),
         b"hello\n"
     );
     assert_eq!(
-        std::fs::read_to_string(&marker).expect("the agent start was invoked").trim(),
+        std::fs::read_to_string(&marker)
+            .expect("the agent start was invoked")
+            .trim(),
         "executable"
     );
     let stdout = String::from_utf8_lossy(&output.stdout);
     let last = stdout.lines().last().expect("a result line");
     let result: serde_json::Value = serde_json::from_str(last).expect("the result is JSON");
-    assert!(result["tmux_session"].as_str().expect("a tmux session").contains("session-1"), "{result}");
+    assert!(
+        result["tmux_session"]
+            .as_str()
+            .expect("a tmux session")
+            .contains("session-1"),
+        "{result}"
+    );
 }
 
 #[tokio::test]

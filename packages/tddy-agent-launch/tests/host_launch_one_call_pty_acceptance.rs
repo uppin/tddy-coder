@@ -27,6 +27,7 @@ fn a_manifest() -> LaunchManifest {
             .into_iter()
             .collect::<BTreeMap<_, _>>(),
         expected_script_sha256: "abc123".to_string(),
+        worktree_scripts: vec![],
     }
 }
 

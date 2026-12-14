@@ -158,27 +158,67 @@ impl HostRosterStore {
 
     /// Put `body` as the worktree launch script `name` cached for `host_id` and the
     /// repository `repo_key`, replacing any script of that name (#host-launch 5/5).
+    /// A worktree set carries no installed hash of its own: the host scope's
+    /// `record_installed_launch_script` never touches it, so the install record
+    /// stays host-scope only and a put always records a fresh script.
     pub fn put_worktree_launch_script(
         &self,
-        _session_dir: &Path,
-        _host_id: &str,
-        _repo_key: &str,
-        _name: &str,
-        _body: &str,
-        _now_unix_ms: u64,
+        session_dir: &Path,
+        host_id: &str,
+        repo_key: &str,
+        name: &str,
+        body: &str,
+        now_unix_ms: u64,
     ) -> Result<crate::model::HostLaunchScript, RosterError> {
-        todo!("n5: implement put_worktree_launch_script")
+        check_script_name(name)?;
+        let stored = crate::model::HostLaunchScript {
+            name: name.to_string(),
+            body: body.to_string(),
+            sha256: crate::model::launch_script_sha256(body),
+            updated_unix_ms: now_unix_ms,
+            installed_sha256: None,
+        };
+        self.update(session_dir, |record| {
+            match record
+                .worktree_scripts
+                .iter_mut()
+                .find(|set| set.host_id == host_id && set.repo_key == repo_key)
+            {
+                Some(set) => match set.scripts.iter_mut().find(|s| s.name == name) {
+                    Some(existing) => *existing = stored.clone(),
+                    None => set.scripts.push(stored.clone()),
+                },
+                None => record
+                    .worktree_scripts
+                    .push(crate::model::WorktreeLaunchScriptSet {
+                        host_id: host_id.to_string(),
+                        repo_key: repo_key.to_string(),
+                        scripts: vec![stored.clone()],
+                    }),
+            }
+        })?;
+        Ok(stored)
     }
 
     /// The worktree launch scripts cached for `host_id` and `repo_key`; an empty set
     /// when none were put.
     pub fn worktree_launch_scripts(
         &self,
-        _session_dir: &Path,
-        _host_id: &str,
-        _repo_key: &str,
+        session_dir: &Path,
+        host_id: &str,
+        repo_key: &str,
     ) -> Result<crate::model::WorktreeLaunchScriptSet, RosterError> {
-        todo!("n5: implement worktree_launch_scripts")
+        let record = self.load(session_dir)?;
+        Ok(record
+            .worktree_scripts
+            .iter()
+            .find(|set| set.host_id == host_id && set.repo_key == repo_key)
+            .cloned()
+            .unwrap_or(crate::model::WorktreeLaunchScriptSet {
+                host_id: host_id.to_string(),
+                repo_key: repo_key.to_string(),
+                scripts: Vec::new(),
+            }))
     }
 
     /// Change the record in `session_dir` and write it back.

@@ -69,4 +69,8 @@ the manifest and `PATH` changes that make them pass in this same PR.
 - [x] Create failing acceptance tests
 - [x] Run acceptance tests (verify they fail)
 - [x] USER REVIEW — acceptance tests
-- [ ] Implement to green, validate, wrap
+- [x] Implement to green (contract 7/7 green; scoped suites green except one
+  pre-existing n3 parity failure — `StartSessionRequest.legacy_connect`
+  unaccounted in `start_session_args_parity`, untouched by this node;
+  clippy clean on all touched packages)
+- [ ] Validate, wrap

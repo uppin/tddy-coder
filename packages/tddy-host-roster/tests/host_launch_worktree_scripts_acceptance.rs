@@ -73,12 +73,26 @@ fn a_worktree_script_survives_reopen_and_a_same_name_put_replaces_it() {
     let (_dir, store) = a_store();
     let session_dir = _dir.path();
     store
-        .put_worktree_launch_script(session_dir, "host-a", "github.com/org/repo", "repo-tool", "old", 1)
+        .put_worktree_launch_script(
+            session_dir,
+            "host-a",
+            "github.com/org/repo",
+            "repo-tool",
+            "old",
+            1,
+        )
         .expect("the first body is put");
 
     // When it is put again and a new store reads the same dir
     store
-        .put_worktree_launch_script(session_dir, "host-a", "github.com/org/repo", "repo-tool", "new", 2)
+        .put_worktree_launch_script(
+            session_dir,
+            "host-a",
+            "github.com/org/repo",
+            "repo-tool",
+            "new",
+            2,
+        )
         .expect("the second body is put");
     let reopened = HostRosterStore::new(Arc::new(tddy_fs::DiskFs));
     let set = reopened
