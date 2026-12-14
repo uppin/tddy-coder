@@ -15,8 +15,9 @@ use tddy_host_service::host_roster_port::{HostRosterPort, RosterCaller};
 use tddy_host_service::test_util::{test_service, TEST_TOKEN, TEST_USER};
 use tddy_rpc::{Request, Status};
 use tddy_service::proto::host::{
-    GetHostDiskRequest, HostRosterEvent, HostService, ListHostRosterRequest, RosterHost,
-    WatchHostRosterRequest,
+    GetHostDiskRequest, GetHostLaunchScriptExampleRequest, GetHostLaunchScriptsRequest,
+    HostLaunchScript, HostRosterEvent, HostService, ListHostRosterRequest,
+    PutHostLaunchScriptRequest, RosterHost, RosterHostKindProto, WatchHostRosterRequest,
 };
 use tokio::sync::mpsc;
 use tokio_stream::StreamExt;
@@ -88,6 +89,47 @@ impl HostRosterPort for ARecordingRoster {
         _host_id: &str,
     ) -> Result<bool, Status> {
         Ok(true)
+    }
+
+    async fn put_launch_script(
+        &self,
+        caller: &RosterCaller,
+        session_id: &str,
+        _host_id: &str,
+        name: &str,
+        body: &str,
+    ) -> Result<HostLaunchScript, Status> {
+        self.asked
+            .lock()
+            .unwrap()
+            .push((caller.clone(), session_id.to_string()));
+        Ok(HostLaunchScript {
+            name: name.to_string(),
+            body: body.to_string(),
+            sha256: "fake".to_string(),
+            updated_unix_ms: 1,
+        })
+    }
+
+    async fn get_launch_scripts(
+        &self,
+        _caller: &RosterCaller,
+        _session_id: &str,
+        _host_id: &str,
+    ) -> Result<Vec<HostLaunchScript>, Status> {
+        Ok(vec![])
+    }
+
+    async fn launch_script_example(
+        &self,
+        _caller: &RosterCaller,
+        _session_id: &str,
+        _host_id: &str,
+    ) -> Result<(String, RosterHostKindProto), Status> {
+        Ok((
+            "#!/bin/bash\n".to_string(),
+            RosterHostKindProto::RosterHostKindSsh,
+        ))
     }
 }
 
@@ -187,6 +229,113 @@ async fn an_unknown_token_cannot_read_a_roster() {
 
     // Then
     assert_eq!(refused.code, tddy_rpc::Code::Unauthenticated);
+}
+
+#[tokio::test]
+async fn put_host_launch_script_asks_the_port_and_answers_the_script() {
+    // Given
+    let data = tempfile::tempdir().expect("tempdir");
+    let port = Arc::new(ARecordingRoster::default());
+    let service = test_service(data.path()).with_host_roster(port.clone());
+
+    // When
+    let script = service
+        .put_host_launch_script(Request::direct(PutHostLaunchScriptRequest {
+            session_token: TEST_TOKEN.to_string(),
+            session_id: SESSION.to_string(),
+            host_id: "laptop".to_string(),
+            name: "tddy-start-session".to_string(),
+            body: "#!/bin/bash".to_string(),
+            daemon_instance_id: String::new(),
+        }))
+        .await
+        .expect("the script is put")
+        .into_inner()
+        .script
+        .expect("a script");
+
+    // Then the port's answer comes back, and the port saw the caller's subject
+    assert_eq!(script.name, "tddy-start-session");
+    assert_eq!(
+        port.asked.lock().unwrap().clone(),
+        vec![(
+            RosterCaller {
+                subject: TEST_USER.to_string(),
+                os_user: "testdev".to_string()
+            },
+            SESSION.to_string()
+        )]
+    );
+}
+
+#[tokio::test]
+async fn get_host_launch_scripts_answers_what_the_port_holds() {
+    // Given
+    let data = tempfile::tempdir().expect("tempdir");
+    let service = test_service(data.path()).with_host_roster(Arc::new(ARecordingRoster::default()));
+
+    // When
+    let scripts = service
+        .get_host_launch_scripts(Request::direct(GetHostLaunchScriptsRequest {
+            session_token: TEST_TOKEN.to_string(),
+            session_id: SESSION.to_string(),
+            host_id: "laptop".to_string(),
+            daemon_instance_id: String::new(),
+        }))
+        .await
+        .expect("the scripts are read")
+        .into_inner()
+        .scripts;
+
+    // Then the recording port holds none
+    assert!(scripts.is_empty());
+}
+
+#[tokio::test]
+async fn get_host_launch_script_example_answers_the_ports_example() {
+    // Given
+    let data = tempfile::tempdir().expect("tempdir");
+    let service = test_service(data.path()).with_host_roster(Arc::new(ARecordingRoster::default()));
+
+    // When
+    let example = service
+        .get_host_launch_script_example(Request::direct(GetHostLaunchScriptExampleRequest {
+            session_token: TEST_TOKEN.to_string(),
+            session_id: SESSION.to_string(),
+            host_id: "laptop".to_string(),
+            daemon_instance_id: String::new(),
+        }))
+        .await
+        .expect("the example is read")
+        .into_inner();
+
+    // Then the SSH example comes back with its kind
+    assert_eq!(example.body, "#!/bin/bash\n");
+    assert_eq!(example.kind, RosterHostKindProto::RosterHostKindSsh as i32);
+}
+
+#[tokio::test]
+async fn a_daemon_with_no_host_roster_refuses_the_launch_script_rpcs() {
+    // Given a service with no roster attached
+    let data = tempfile::tempdir().expect("tempdir");
+    let service = test_service(data.path());
+
+    // When a launch script is put
+    let refused = service
+        .put_host_launch_script(Request::direct(PutHostLaunchScriptRequest {
+            session_token: TEST_TOKEN.to_string(),
+            session_id: SESSION.to_string(),
+            host_id: "laptop".to_string(),
+            name: "tddy-start-session".to_string(),
+            body: "x".to_string(),
+            daemon_instance_id: String::new(),
+        }))
+        .await
+        .expect_err("no roster");
+
+    // Then it is refused, saying the daemon keeps no rosters
+    assert_eq!(refused.code, tddy_rpc::Code::FailedPrecondition);
+    assert!(refused.message.contains("keeps no"), "{}", refused.message);
 }
 
 #[tokio::test]

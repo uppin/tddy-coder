@@ -1,7 +1,9 @@
-//! `ListHosts`, `AddHost`, `RemoveHost`, `StartHost`, `StopHost`, `ScheduleHostShutdown`: a
+//! `ListHosts`, `AddHost`, `RemoveHost`, `StartHost`, `StopHost`, `ScheduleHostShutdown`,
+//! `PutHostLaunchScript`, `GetHostLaunchScripts`, `GetHostLaunchScriptExample`: a
 //! project-home session works its hosts roster — what each host is doing, adding and removing
 //! hosts, starting and stopping them (the answer names the task to follow with `ReadTaskOutput` /
-//! `WaitForTask`), and setting, extending or cancelling a scheduled shutdown. An operation a host
+//! `WaitForTask`), setting, extending or cancelling a scheduled shutdown, and caching bash launch
+//! scripts per host (starting from the shipped example). An operation a host
 //! does not advertise is refused with the provider's reason.
 //!
 //! Feature: docs/ft/daemon/1-WIP/PRD-2026-12-04-host-roster-host-tools.md
@@ -20,15 +22,21 @@ pub const REMOVE_HOST: &str = "RemoveHost";
 pub const START_HOST: &str = "StartHost";
 pub const STOP_HOST: &str = "StopHost";
 pub const SCHEDULE_HOST_SHUTDOWN: &str = "ScheduleHostShutdown";
+pub const PUT_HOST_LAUNCH_SCRIPT: &str = "PutHostLaunchScript";
+pub const GET_HOST_LAUNCH_SCRIPTS: &str = "GetHostLaunchScripts";
+pub const GET_HOST_LAUNCH_SCRIPT_EXAMPLE: &str = "GetHostLaunchScriptExample";
 
-/// The six host tools, in the order the catalog lists them.
-pub const HOST_TOOL_NAMES: [&str; 6] = [
+/// The nine host tools, in the order the catalog lists them.
+pub const HOST_TOOL_NAMES: [&str; 9] = [
     LIST_HOSTS,
     ADD_HOST,
     REMOVE_HOST,
     START_HOST,
     STOP_HOST,
     SCHEDULE_HOST_SHUTDOWN,
+    PUT_HOST_LAUNCH_SCRIPT,
+    GET_HOST_LAUNCH_SCRIPTS,
+    GET_HOST_LAUNCH_SCRIPT_EXAMPLE,
 ];
 
 /// The refusal of a port that keeps no hosts roster.
@@ -39,7 +47,7 @@ pub fn not_on_roster(host_id: &str) -> String {
     format!("{host_id} is not on this session's hosts roster")
 }
 
-/// Whether `name` is one of the six host tools.
+/// Whether `name` is one of the nine host tools.
 pub fn is_host_tool(name: &str) -> bool {
     HOST_TOOL_NAMES.contains(&name)
 }
@@ -103,6 +111,22 @@ fn host_id_argument(args: &Value) -> Result<String, String> {
     }
 }
 
+/// `name`: the launch script's file name on the target, as `GetHostLaunchScripts` answers it.
+fn script_name_argument(args: &Value) -> Result<String, String> {
+    match args.get("name").and_then(Value::as_str) {
+        Some(name) if !name.trim().is_empty() => Ok(name.to_string()),
+        _ => Err("name is required: the script's file name on the target".to_string()),
+    }
+}
+
+/// `body`: the bash launch script to cache for the host.
+fn script_body_argument(args: &Value) -> Result<String, String> {
+    match args.get("body").and_then(Value::as_str) {
+        Some(body) => Ok(body.to_string()),
+        _ => Err("body is required: the bash launch script to cache".to_string()),
+    }
+}
+
 /// The six tools' definitions.
 pub fn host_tool_defs() -> Vec<ToolDef> {
     let host_id = json!({ "type": "string", "description": "A host id as ListHosts answers it." });
@@ -146,6 +170,21 @@ pub fn host_tool_defs() -> Vec<ToolDef> {
                 "required": ["host_id"]
             }),
         ),
+        tool_def(
+            PUT_HOST_LAUNCH_SCRIPT,
+            "Cache a bash launch script for a host on your roster: stored inline on the roster entry with its SHA-256, replacing any script of the same file name. Start from GetHostLaunchScriptExample and tailor the copy before putting it.",
+            json!({ "type": "object", "properties": { "host_id": host_id, "name": { "type": "string", "description": "The script's file name on the target." }, "body": { "type": "string", "description": "The bash script body to cache." } }, "required": ["host_id", "name", "body"] }),
+        ),
+        tool_def(
+            GET_HOST_LAUNCH_SCRIPTS,
+            "Read the launch scripts cached for a host on your roster, each with its SHA-256. A host with none answers an empty set.",
+            json!({ "type": "object", "properties": { "host_id": host_id }, "required": ["host_id"] }),
+        ),
+        tool_def(
+            GET_HOST_LAUNCH_SCRIPT_EXAMPLE,
+            "Read the example launch script for a host's kind (Coder or SSH): a bash starting point with a --probe check. Tailor the copy and cache it with PutHostLaunchScript.",
+            json!({ "type": "object", "properties": { "host_id": host_id }, "required": ["host_id"] }),
+        ),
     ]
 }
 
@@ -184,6 +223,35 @@ pub trait HostToolPort: Send + Sync {
         change: ScheduleShutdown,
     ) -> Result<Value, String> {
         let _ = (home, host_id, change);
+        Err(NO_HOSTS.to_string())
+    }
+
+    async fn put_host_launch_script(
+        &self,
+        home: &HomeCaller,
+        host_id: &str,
+        name: &str,
+        body: &str,
+    ) -> Result<Value, String> {
+        let _ = (home, host_id, name, body);
+        Err(NO_HOSTS.to_string())
+    }
+
+    async fn get_host_launch_scripts(
+        &self,
+        home: &HomeCaller,
+        host_id: &str,
+    ) -> Result<Value, String> {
+        let _ = (home, host_id);
+        Err(NO_HOSTS.to_string())
+    }
+
+    async fn get_host_launch_script_example(
+        &self,
+        home: &HomeCaller,
+        host_id: &str,
+    ) -> Result<Value, String> {
+        let _ = (home, host_id);
         Err(NO_HOSTS.to_string())
     }
 }
@@ -234,10 +302,26 @@ async fn answer(
             let host_id = host_id_argument(&args)?;
             port.stop_host(home, &host_id).await
         }
-        _ => {
+        SCHEDULE_HOST_SHUTDOWN => {
             let (host_id, change) = schedule_args_of(&args)?;
             port.schedule_host_shutdown(home, &host_id, change).await
         }
+        PUT_HOST_LAUNCH_SCRIPT => {
+            let host_id = host_id_argument(&args)?;
+            let name = script_name_argument(&args)?;
+            let body = script_body_argument(&args)?;
+            port.put_host_launch_script(home, &host_id, &name, &body)
+                .await
+        }
+        GET_HOST_LAUNCH_SCRIPTS => {
+            let host_id = host_id_argument(&args)?;
+            port.get_host_launch_scripts(home, &host_id).await
+        }
+        GET_HOST_LAUNCH_SCRIPT_EXAMPLE => {
+            let host_id = host_id_argument(&args)?;
+            port.get_host_launch_script_example(home, &host_id).await
+        }
+        _ => Err(format!("unknown host tool: {tool_name}")),
     }
 }
 
@@ -266,11 +350,61 @@ mod tests {
     }
 
     #[test]
-    fn the_six_host_tools_are_listed_in_catalog_order() {
+    fn the_nine_host_tools_are_listed_in_catalog_order() {
         // When
         let names: Vec<String> = host_tool_defs().into_iter().map(|d| d.name).collect();
 
         // Then
         assert_eq!(names, HOST_TOOL_NAMES.map(String::from).to_vec());
+    }
+
+    #[test]
+    fn the_launch_script_tools_are_host_tools() {
+        // When the three launch-script tools are asked about
+        let verdicts = [
+            is_host_tool(PUT_HOST_LAUNCH_SCRIPT),
+            is_host_tool(GET_HOST_LAUNCH_SCRIPTS),
+            is_host_tool(GET_HOST_LAUNCH_SCRIPT_EXAMPLE),
+        ];
+
+        // Then each is a host tool
+        assert_eq!(verdicts, [true, true, true]);
+    }
+
+    #[tokio::test]
+    async fn put_host_launch_script_without_a_body_is_refused_before_the_port() {
+        // Given a port that must never be asked
+        let port = NeverAsked;
+        let home = HomeCaller {
+            session_id: "s".to_string(),
+            project_id: "p".to_string(),
+        };
+
+        // When the put names no body
+        let outcome = execute_host_tool(
+            &port,
+            &home,
+            PUT_HOST_LAUNCH_SCRIPT,
+            &json!({ "host_id": "h", "name": "tddy-start-session" }).to_string(),
+        )
+        .await;
+
+        // Then it is refused, naming the missing body
+        assert!(outcome.is_error);
+        assert!(
+            outcome.error_message.contains("body is required"),
+            "{}",
+            outcome.error_message
+        );
+    }
+
+    /// A port that fails any call: reaching it means the dispatch did not refuse first.
+    struct NeverAsked;
+
+    #[async_trait::async_trait]
+    impl HostToolPort for NeverAsked {
+        async fn list_hosts(&self, _home: &HomeCaller) -> Result<Value, String> {
+            panic!("the port must not be asked");
+        }
     }
 }

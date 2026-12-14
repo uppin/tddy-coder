@@ -9,6 +9,7 @@ async-trait = "0.1"
 log = "0.4"
 serde = { version = "1", features = ["derive"] }
 serde_yaml = "0.9"
+sha2 = "0.10"
 tokio = { version = "1", features = ["rt", "sync", "time", "macros"] }
 # `tddy_core::*` re-exports tddy-changeset's session metadata, changeset and work-queue readers.
 tddy-core = { path = "../tddy-core" }

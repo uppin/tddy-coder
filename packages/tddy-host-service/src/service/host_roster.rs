@@ -8,9 +8,12 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use tddy_rpc::{Request, Response, Status};
 use tddy_service::proto::host::{
-    AddRosterHostRequest, AddRosterHostResponse, GetHostDiskRequest, GetHostDiskResponse, HostDisk,
-    HostRosterEvent, ListHostRosterRequest, ListHostRosterResponse, RemoveRosterHostRequest,
-    RemoveRosterHostResponse, WatchHostRosterRequest,
+    AddRosterHostRequest, AddRosterHostResponse, GetHostDiskRequest, GetHostDiskResponse,
+    GetHostLaunchScriptExampleRequest, GetHostLaunchScriptExampleResponse,
+    GetHostLaunchScriptsRequest, GetHostLaunchScriptsResponse, HostDisk, HostRosterEvent,
+    ListHostRosterRequest, ListHostRosterResponse, PutHostLaunchScriptRequest,
+    PutHostLaunchScriptResponse, RemoveRosterHostRequest, RemoveRosterHostResponse,
+    WatchHostRosterRequest,
 };
 use tokio_stream::wrappers::ReceiverStream;
 
@@ -125,6 +128,77 @@ impl HostServiceImpl {
             .remove(&caller, &req.session_id, &req.host_id)
             .await?;
         Ok(Response::new(RemoveRosterHostResponse { removed }))
+    }
+
+    pub(crate) async fn put_host_launch_script_impl(
+        &self,
+        request: Request<PutHostLaunchScriptRequest>,
+    ) -> Result<Response<PutHostLaunchScriptResponse>, Status> {
+        self.record_rpc_activity();
+        let req = request.into_inner();
+
+        if let Some(answered) = self
+            .rpc_served_by_peer("PutHostLaunchScript", &req.daemon_instance_id, &req)
+            .await?
+        {
+            return Ok(Response::new(answered));
+        }
+
+        let caller = self.roster_caller(&req.session_token)?;
+        let script = self
+            .host_roster
+            .put_launch_script(&caller, &req.session_id, &req.host_id, &req.name, &req.body)
+            .await?;
+        Ok(Response::new(PutHostLaunchScriptResponse {
+            script: Some(script),
+        }))
+    }
+
+    pub(crate) async fn get_host_launch_scripts_impl(
+        &self,
+        request: Request<GetHostLaunchScriptsRequest>,
+    ) -> Result<Response<GetHostLaunchScriptsResponse>, Status> {
+        self.record_rpc_activity();
+        let req = request.into_inner();
+
+        if let Some(answered) = self
+            .rpc_served_by_peer("GetHostLaunchScripts", &req.daemon_instance_id, &req)
+            .await?
+        {
+            return Ok(Response::new(answered));
+        }
+
+        let caller = self.roster_caller(&req.session_token)?;
+        let scripts = self
+            .host_roster
+            .get_launch_scripts(&caller, &req.session_id, &req.host_id)
+            .await?;
+        Ok(Response::new(GetHostLaunchScriptsResponse { scripts }))
+    }
+
+    pub(crate) async fn get_host_launch_script_example_impl(
+        &self,
+        request: Request<GetHostLaunchScriptExampleRequest>,
+    ) -> Result<Response<GetHostLaunchScriptExampleResponse>, Status> {
+        self.record_rpc_activity();
+        let req = request.into_inner();
+
+        if let Some(answered) = self
+            .rpc_served_by_peer("GetHostLaunchScriptExample", &req.daemon_instance_id, &req)
+            .await?
+        {
+            return Ok(Response::new(answered));
+        }
+
+        let caller = self.roster_caller(&req.session_token)?;
+        let (body, kind) = self
+            .host_roster
+            .launch_script_example(&caller, &req.session_id, &req.host_id)
+            .await?;
+        Ok(Response::new(GetHostLaunchScriptExampleResponse {
+            body,
+            kind: kind as i32,
+        }))
     }
 
     pub(crate) async fn get_host_disk_impl(

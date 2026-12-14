@@ -251,6 +251,71 @@ impl HostRoster {
         Ok(entry)
     }
 
+    /// Cache `body` as the launch script `name` for `host_id` (#host-launch 1/5). The
+    /// host must be on the caller's roster, or nothing is stored.
+    pub async fn put_launch_script(
+        &self,
+        caller: &RosterCaller,
+        session_id: &str,
+        host_id: &str,
+        name: &str,
+        body: &str,
+    ) -> Result<crate::model::HostLaunchScript, RosterError> {
+        let resolved = self.resolve(caller, session_id)?;
+        let on_roster = self
+            .merged_entries(&resolved.base, session_id, &resolved.dir)
+            .await?
+            .iter()
+            .any(|entry| entry.host_id == host_id);
+        if !on_roster {
+            return Err(RosterError::UnknownHost(host_id.to_string()));
+        }
+        let now = self.deps.clock.now_unix_ms();
+        self.deps
+            .store
+            .put_launch_script(&resolved.dir, host_id, name, body, now)
+    }
+
+    /// The launch scripts cached for `host_id`; an empty set for a roster host with
+    /// none. A host that is not on the caller's roster is unknown, like a put to it.
+    pub async fn launch_script_set(
+        &self,
+        caller: &RosterCaller,
+        session_id: &str,
+        host_id: &str,
+    ) -> Result<crate::model::HostLaunchScriptSet, RosterError> {
+        let resolved = self.resolve(caller, session_id)?;
+        let on_roster = self
+            .merged_entries(&resolved.base, session_id, &resolved.dir)
+            .await?
+            .iter()
+            .any(|entry| entry.host_id == host_id);
+        if !on_roster {
+            return Err(RosterError::UnknownHost(host_id.to_string()));
+        }
+        self.deps.store.launch_scripts(&resolved.dir, host_id)
+    }
+
+    /// The example launch script for `host_id`'s kind, resolved from the roster
+    /// entry; the host must be on the caller's roster.
+    pub async fn launch_script_example(
+        &self,
+        caller: &RosterCaller,
+        session_id: &str,
+        host_id: &str,
+    ) -> Result<(&'static str, RosterHostKind), RosterError> {
+        let resolved = self.resolve(caller, session_id)?;
+        let kind = self
+            .merged_entries(&resolved.base, session_id, &resolved.dir)
+            .await?
+            .into_iter()
+            .find(|entry| entry.host_id == host_id)
+            .map(|entry| entry.kind)
+            .ok_or_else(|| RosterError::UnknownHost(host_id.to_string()))?;
+        let body = crate::examples::example_launch_script(kind)?;
+        Ok((body, kind))
+    }
+
     /// Remove any entry; answers whether one was there.
     pub async fn remove(
         &self,

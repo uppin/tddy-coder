@@ -48,6 +48,62 @@ impl HostRosterStore {
             .map_err(|err| RosterError::Store(format!("parse {}: {err}", path.display())))
     }
 
+    /// Put `body` as the launch script `name` cached for `host_id`, replacing any script
+    /// of that name, and return the stored script with its hash (#host-launch 1/5).
+    pub fn put_launch_script(
+        &self,
+        session_dir: &Path,
+        host_id: &str,
+        name: &str,
+        body: &str,
+        now_unix_ms: u64,
+    ) -> Result<crate::model::HostLaunchScript, RosterError> {
+        check_script_name(name)?;
+        let stored = crate::model::HostLaunchScript {
+            name: name.to_string(),
+            body: body.to_string(),
+            sha256: crate::model::launch_script_sha256(body),
+            updated_unix_ms: now_unix_ms,
+        };
+        self.update(session_dir, |record| {
+            match record
+                .launch_scripts
+                .iter_mut()
+                .find(|set| set.host_id == host_id)
+            {
+                Some(set) => match set.scripts.iter_mut().find(|s| s.name == name) {
+                    Some(existing) => *existing = stored.clone(),
+                    None => set.scripts.push(stored.clone()),
+                },
+                None => record
+                    .launch_scripts
+                    .push(crate::model::HostLaunchScriptSet {
+                        host_id: host_id.to_string(),
+                        scripts: vec![stored.clone()],
+                    }),
+            }
+        })?;
+        Ok(stored)
+    }
+
+    /// The launch scripts cached for `host_id`; an empty set when none were put.
+    pub fn launch_scripts(
+        &self,
+        session_dir: &Path,
+        host_id: &str,
+    ) -> Result<crate::model::HostLaunchScriptSet, RosterError> {
+        let record = self.load(session_dir)?;
+        Ok(record
+            .launch_scripts
+            .iter()
+            .find(|set| set.host_id == host_id)
+            .cloned()
+            .unwrap_or(crate::model::HostLaunchScriptSet {
+                host_id: host_id.to_string(),
+                scripts: Vec::new(),
+            }))
+    }
+
     /// Change the record in `session_dir` and write it back.
     pub fn update(
         &self,
@@ -64,4 +120,15 @@ impl HostRosterStore {
             .map_err(|err| RosterError::Store(format!("write {}: {err}", path.display())))?;
         Ok(record)
     }
+}
+
+/// A launch script name is a plain file name on the target: non-empty, no
+/// directory separator, no parent reference — never a path.
+fn check_script_name(name: &str) -> Result<(), RosterError> {
+    if name.is_empty() || name.contains('/') || name.contains('\\') || name.contains("..") {
+        return Err(RosterError::Store(format!(
+            "launch script name must be a plain file name, not {name:?}"
+        )));
+    }
+    Ok(())
 }

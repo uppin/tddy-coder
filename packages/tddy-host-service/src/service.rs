@@ -26,9 +26,12 @@ use tddy_service::proto::host::{
 };
 use tddy_service::proto::host::{
     AddRosterHostRequest, AddRosterHostResponse, GetHostDiskRequest, GetHostDiskResponse,
-    GetHostLifecycleRequest, GetHostLifecycleResponse, HostLifecycleOpRequest,
-    HostLifecycleOpResponse, HostRosterEvent, ListHostRosterRequest, ListHostRosterResponse,
-    RemoveRosterHostRequest, RemoveRosterHostResponse, WatchHostRosterRequest,
+    GetHostLaunchScriptExampleRequest, GetHostLaunchScriptExampleResponse,
+    GetHostLaunchScriptsRequest, GetHostLaunchScriptsResponse, GetHostLifecycleRequest,
+    GetHostLifecycleResponse, HostLifecycleOpRequest, HostLifecycleOpResponse, HostRosterEvent,
+    ListHostRosterRequest, ListHostRosterResponse, PutHostLaunchScriptRequest,
+    PutHostLaunchScriptResponse, RemoveRosterHostRequest, RemoveRosterHostResponse,
+    WatchHostRosterRequest,
 };
 use tddy_service::proto::host::{
     CancelHostShutdownRequest, ExtendHostShutdownRequest, HostShutdownResponse,
@@ -391,6 +394,27 @@ impl HostService for HostServiceImpl {
         request: Request<RemoveRosterHostRequest>,
     ) -> Result<Response<RemoveRosterHostResponse>, Status> {
         self.remove_roster_host_impl(request).await
+    }
+
+    async fn put_host_launch_script(
+        &self,
+        request: Request<PutHostLaunchScriptRequest>,
+    ) -> Result<Response<PutHostLaunchScriptResponse>, Status> {
+        self.put_host_launch_script_impl(request).await
+    }
+
+    async fn get_host_launch_scripts(
+        &self,
+        request: Request<GetHostLaunchScriptsRequest>,
+    ) -> Result<Response<GetHostLaunchScriptsResponse>, Status> {
+        self.get_host_launch_scripts_impl(request).await
+    }
+
+    async fn get_host_launch_script_example(
+        &self,
+        request: Request<GetHostLaunchScriptExampleRequest>,
+    ) -> Result<Response<GetHostLaunchScriptExampleResponse>, Status> {
+        self.get_host_launch_script_example_impl(request).await
     }
 
     async fn get_host_disk(
