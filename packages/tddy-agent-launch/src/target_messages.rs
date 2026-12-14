@@ -90,6 +90,37 @@ impl TargetInboxSubscriber {
     }
 }
 
+#[async_trait::async_trait]
+impl SessionNotificationSubscriber for TargetInboxSubscriber {
+    fn name(&self) -> &'static str {
+        "target-inbox"
+    }
+
+    fn wants(&self, notification: &SessionNotification) -> bool {
+        notification
+            .message
+            .as_ref()
+            .is_some_and(|message| self.followers.has_hook_follower(&message.to_session_id))
+    }
+
+    async fn deliver(&self, notification: &SessionNotification) -> anyhow::Result<()> {
+        let Some(message) = notification.message.as_ref() else {
+            return Ok(());
+        };
+        let outbound = OutboundTargetMessage {
+            message_id: message.message_id.clone(),
+            from_session_id: notification.session_id.clone(),
+            to_session_id: message.to_session_id.clone(),
+            text: message.text.clone(),
+            sent_at_unix_ms: notification.at_unix_ms,
+        };
+        self.followers
+            .deliver_message_to(&outbound.to_session_id, &outbound)
+            .await
+            .map_err(anyhow::Error::msg)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -180,36 +211,5 @@ mod tests {
         // Then the refusal names the session with no target inbox
         let refused = refused.expect_err("no inbox is a refusal");
         assert!(refused.to_string().contains("child-session"), "{refused}");
-    }
-}
-
-#[async_trait::async_trait]
-impl SessionNotificationSubscriber for TargetInboxSubscriber {
-    fn name(&self) -> &'static str {
-        "target-inbox"
-    }
-
-    fn wants(&self, notification: &SessionNotification) -> bool {
-        notification
-            .message
-            .as_ref()
-            .is_some_and(|message| self.followers.has_hook_follower(&message.to_session_id))
-    }
-
-    async fn deliver(&self, notification: &SessionNotification) -> anyhow::Result<()> {
-        let Some(message) = notification.message.as_ref() else {
-            return Ok(());
-        };
-        let outbound = OutboundTargetMessage {
-            message_id: message.message_id.clone(),
-            from_session_id: notification.session_id.clone(),
-            to_session_id: message.to_session_id.clone(),
-            text: message.text.clone(),
-            sent_at_unix_ms: notification.at_unix_ms,
-        };
-        self.followers
-            .deliver_message_to(&outbound.to_session_id, &outbound)
-            .await
-            .map_err(anyhow::Error::msg)
     }
 }
