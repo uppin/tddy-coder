@@ -79,11 +79,23 @@ async fn an_install_writes_each_script_to_the_launch_bin_and_returns_the_probe_o
             _ => None,
         })
         .collect();
-    assert!(stdins.iter().any(|s| s == b"#!/bin/bash\necho start"), "{stdins:?}");
-    assert!(stdins.iter().any(|s| s == b"#!/bin/bash\necho extra"), "{stdins:?}");
+    assert!(
+        stdins.iter().any(|s| s == b"#!/bin/bash\necho start"),
+        "{stdins:?}"
+    );
+    assert!(
+        stdins.iter().any(|s| s == b"#!/bin/bash\necho extra"),
+        "{stdins:?}"
+    );
     let commands = exec_commands(&shell);
-    assert!(commands.iter().all(|c| c.contains("~/.tddy/bin/")), "{commands:?}");
-    assert!(commands.last().expect("a probe ran").contains("--probe"), "{commands:?}");
+    assert!(
+        commands.iter().all(|c| c.contains("~/.tddy/bin/")),
+        "{commands:?}"
+    );
+    assert!(
+        commands.last().expect("a probe ran").contains("--probe"),
+        "{commands:?}"
+    );
 }
 
 #[tokio::test]
@@ -112,7 +124,8 @@ async fn a_failed_probe_fails_the_install_and_names_what_the_probe_said() {
     });
 
     // When the set is installed
-    let install = install_launch_scripts(&shell, &a_set(vec![a_script("tddy-start-session", "x")])).await;
+    let install =
+        install_launch_scripts(&shell, &a_set(vec![a_script("tddy-start-session", "x")])).await;
 
     // Then the install fails carrying the probe's own words
     let error = format!("{:?}", install.expect_err("the install must fail"));
@@ -125,7 +138,9 @@ async fn a_probe_alone_runs_only_the_probe_and_writes_nothing() {
     let shell = a_shell_that_installs_and_probes();
 
     // When only the probe runs
-    let output = probe_launch_scripts(&shell).await.expect("the probe succeeds");
+    let output = probe_launch_scripts(&shell)
+        .await
+        .expect("the probe succeeds");
 
     // Then exactly one call was made, the probe, and it started nothing
     assert_eq!(output, "probe ok: bash tmux git");
@@ -151,13 +166,17 @@ fn recording_an_install_marks_that_exact_body_installed_and_a_new_put_clears_it(
         .expect("the install is recorded");
 
     // Then that exact body reads installed
-    let set = store.launch_scripts(session_dir, "host-a").expect("the set is read");
+    let set = store
+        .launch_scripts(session_dir, "host-a")
+        .expect("the set is read");
     assert!(set.scripts[0].is_installed(), "{set:?}");
 
     // And when a new body is put under the same name, it no longer reads installed
     store
         .put_launch_script(session_dir, "host-a", "tddy-start-session", "body-two", 2)
         .expect("the new body is put");
-    let set = store.launch_scripts(session_dir, "host-a").expect("the set is read");
+    let set = store
+        .launch_scripts(session_dir, "host-a")
+        .expect("the set is read");
     assert!(!set.scripts[0].is_installed(), "{set:?}");
 }

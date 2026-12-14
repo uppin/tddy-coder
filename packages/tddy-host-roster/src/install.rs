@@ -77,11 +77,52 @@ fn failed_output(what: &str, output: &ExecOutput) -> Result<(), RosterError> {
 }
 
 /// The shell command that installs `name` from its stdin and makes it executable.
+/// Only the name is quoted (single quotes, with `'` escaped): the leading `~` must stay
+/// unquoted for tilde expansion, and an unquoted name with spaces or shell metacharacters
+/// would split or execute instead of installing literally.
 pub fn install_command(name: &str) -> String {
-    format!("mkdir -p {LAUNCH_BIN_DIR} && cat > {LAUNCH_BIN_DIR}/{name} && chmod +x {LAUNCH_BIN_DIR}/{name}")
+    let quoted = format!("'{}'", name.replace('\'', "'\\''"));
+    format!(
+        "mkdir -p {LAUNCH_BIN_DIR} && cat > {LAUNCH_BIN_DIR}/{quoted} && chmod +x {LAUNCH_BIN_DIR}/{quoted}"
+    )
 }
 
 /// The shell command that probes the installed start script.
 pub fn probe_command() -> String {
     format!("{LAUNCH_BIN_DIR}/{START_SCRIPT_NAME} --probe")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn install_command_quotes_a_name_with_spaces_and_metacharacters() {
+        let command = install_command("my script; rm -rf ~");
+
+        assert!(
+            command.contains("'my script; rm -rf ~'"),
+            "the name must install literally: {command}"
+        );
+    }
+
+    #[test]
+    fn install_command_escapes_single_quotes_in_the_name() {
+        let command = install_command("o'clock");
+
+        assert!(
+            command.contains(r#"'o'\''clock'"#),
+            "a quote must not end the quoting: {command}"
+        );
+    }
+
+    #[test]
+    fn install_command_leaves_the_bin_dir_unquoted_for_tilde_expansion() {
+        let command = install_command("tddy-start-session");
+
+        assert!(
+            command.starts_with("mkdir -p ~/.tddy/bin "),
+            "the leading ~ must stay unquoted: {command}"
+        );
+    }
 }
