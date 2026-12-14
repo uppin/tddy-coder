@@ -266,6 +266,7 @@ async fn resume_sandbox_session_respawns_and_updates_pid() {
         .resume_session(Request::direct(ResumeSessionRequest {
             session_token: VALID_TOKEN.to_string(),
             session_id: session_id.clone(),
+            legacy_connect: false,
         }))
         .await
         .expect("ResumeSession must succeed");

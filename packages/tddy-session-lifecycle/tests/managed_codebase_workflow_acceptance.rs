@@ -413,6 +413,7 @@ async fn resuming_a_managed_claude_cli_session_re_wires_orchestration_and_socket
         .resume_session(Request::direct(ResumeSessionRequest {
             session_token: VALID_TOKEN.to_string(),
             session_id: session_id.to_string(),
+            legacy_connect: false,
         }))
         .await
         .expect("resuming a managed claude-cli session must succeed");

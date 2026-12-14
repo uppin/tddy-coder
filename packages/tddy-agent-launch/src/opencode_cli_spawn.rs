@@ -43,6 +43,7 @@ use crate::cli_agent_steps::{wire_session_agent, SessionWiringInputs};
 use crate::cli_resume_token::resume_token_recorder;
 use crate::cli_route_launch::{routed_launch_model, start_cli_route};
 use crate::cli_session_pointer::removing_session_pointer_on_exit;
+use crate::cli_session_pointer::{session_pointer_path, PlacedSessionPointer, PointerHost};
 use crate::cli_session_worktree::{
     provision_cli_worktree, semantic_index_env, CliWorktree, CliWorktreeStart,
 };
@@ -106,6 +107,7 @@ pub(crate) async fn start_cli_harness_session(
         managed,
         role,
         session_tool_token,
+        legacy_connect,
     } = start;
     let project_id = project_id.trim();
     let repo_path = repo_path.trim();
@@ -307,16 +309,44 @@ pub(crate) async fn start_cli_harness_session(
     slots.argv_extra.extend(role_args);
     slots.argv_extra.extend(carried_effort.args);
     slots.argv_extra.extend(route.args);
-    let pointer = place_slot_files_and_pointer(
-        &*fs,
-        spec,
-        &worktree_path,
-        &target_shell,
-        wiring.session_pointer.as_ref(),
-        remote_host,
-        &mut slots,
-    )
-    .await?;
+    // The gate is decided before anything is placed: a host with a tailored script takes the
+    // one call, so the slot files, the session files and the pointer stay unplaced here — the
+    // script places them all from the manifest. Anything else takes the many-call path,
+    // exactly as today.
+    let launch_gate = crate::launch_manifest::gate_for_launch(
+        &tddy_host_roster::HostRosterStore::new(std::sync::Arc::clone(&fs)),
+        &session_dir,
+        target.as_ref(),
+        legacy_connect,
+    );
+    let pointer = if matches!(
+        launch_gate,
+        crate::launch_manifest::TargetLaunchGate::OneCall { .. }
+    ) {
+        // What removes the script-placed pointer when the agent exits: the path the script
+        // writes, with the shell that reaches it. No call is made here.
+        wiring
+            .session_pointer
+            .as_ref()
+            .and(target_shell.as_ref())
+            .map(|shell| PlacedSessionPointer {
+                path: session_pointer_path(&worktree_path),
+                host: PointerHost::Remote {
+                    shell: Arc::clone(shell),
+                },
+            })
+    } else {
+        place_slot_files_and_pointer(
+            &*fs,
+            spec,
+            &worktree_path,
+            &target_shell,
+            wiring.session_pointer.as_ref(),
+            remote_host,
+            &mut slots,
+        )
+        .await?
+    };
     let on_exit =
         removing_session_pointer_on_exit(std::sync::Arc::clone(&fs), on_exit, pointer, run_in_tmux);
     env.extend(std::mem::take(&mut wiring.env));
@@ -356,6 +386,7 @@ pub(crate) async fn start_cli_harness_session(
                 pointer: wiring.session_pointer.clone(),
                 startup_window: config.spawn_startup_grace_period(),
                 start_timeout: config.remote_agent_start_timeout(),
+                launch_gate,
                 hook_token: wiring.hooks.as_ref().map(|hooks| hooks.hook_token.clone()),
                 hook_delivery: hook_delivery.clone(),
                 hook_followers: hook_followers.clone(),

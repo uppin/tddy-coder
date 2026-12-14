@@ -63,6 +63,11 @@ pub struct StartSessionArgs {
     /// this machine, and the start is refused, naming the fix, when the target's key could not
     /// work on its own. Only with a `target`.
     pub forward_ssh_agent: bool,
+    /// Run a start on `target` through the previous many-call path instead of the host's
+    /// installed launch script (`#host-launch` 3/5). Off by default: the one-call path is tried,
+    /// and a missing or stale installed script fails the start naming this field, so the caller
+    /// sets it explicitly to retry. Only with a `target`.
+    pub legacy_connect: bool,
     pub semantic_index: bool,
     /// The caller's tmux choice: absent leaves the daemon's default (a target session runs in
     /// tmux, a host session does not); `false` is an explicit opt-out (`#target-tmux-default` 1/2).
@@ -299,6 +304,7 @@ impl StartSessionArgs {
             display_name: self.display_name,
             with_work_queue: self.with_work_queue,
             forward_ssh_agent: self.forward_ssh_agent,
+            legacy_connect: self.legacy_connect,
             ..Default::default()
         }
     }

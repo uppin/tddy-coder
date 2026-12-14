@@ -547,6 +547,7 @@ async fn a_claude_cli_resume_renders_resume_and_the_session_id_from_the_same_tem
     host.resume_session(Request::direct(ResumeSessionRequest {
         session_token: VALID_TOKEN.to_string(),
         session_id: RESUMED_SESSION_ID.to_string(),
+        legacy_connect: false,
     }))
     .await
     .expect("ResumeSession must succeed for an exited claude-cli session");
@@ -756,6 +757,7 @@ async fn a_resumed_session_launches_at_its_recorded_effort() {
     host.resume_session(Request::direct(ResumeSessionRequest {
         session_token: VALID_TOKEN.to_string(),
         session_id: RESUMED_SESSION_ID.to_string(),
+        legacy_connect: false,
     }))
     .await
     .expect("ResumeSession must succeed for an exited claude-cli session");

@@ -377,6 +377,7 @@ impl ResumeRosterDaemon {
             .resume_session(Request::direct(ResumeSessionRequest {
                 session_token: VALID_TOKEN.to_string(),
                 session_id: RESUMED_SESSION_ID.to_string(),
+                legacy_connect: false,
             }))
             .await
             .expect("ResumeSession must succeed")

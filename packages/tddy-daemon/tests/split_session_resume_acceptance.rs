@@ -668,6 +668,7 @@ async fn resume_a_split_session_on(
         .resume_session(Request::direct(ResumeSessionRequest {
             session_token: a_caller_token().to_string(),
             session_id: AGENT_SESSION_ID.to_string(),
+            legacy_connect: false,
         }))
         .await
         .expect("a stopped split session must resume");
@@ -1089,6 +1090,7 @@ async fn refuse_a_resume_that_cannot_read_the_roster(
         .resume_session(Request::direct(ResumeSessionRequest {
             session_token: a_caller_token().to_string(),
             session_id: AGENT_SESSION_ID.to_string(),
+            legacy_connect: false,
         }))
         .await
         .expect_err("a resume that cannot read the roster must be refused");

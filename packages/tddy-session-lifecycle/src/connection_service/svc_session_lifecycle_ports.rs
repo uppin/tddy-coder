@@ -103,6 +103,7 @@ impl SessionHandler for DaemonSessionHost {
             ResumeSessionRequest {
                 session_token: req.session_token,
                 session_id: req.session_id,
+                legacy_connect: req.legacy_connect,
             },
             mode,
             progress_tx,

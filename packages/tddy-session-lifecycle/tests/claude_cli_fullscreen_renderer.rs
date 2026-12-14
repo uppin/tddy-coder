@@ -483,6 +483,7 @@ async fn resuming_a_host_session_relaunches_claude_in_fullscreen_by_default() {
     host.resume_session(Request::direct(ResumeSessionRequest {
         session_token: VALID_TOKEN.to_string(),
         session_id: RESUMED_SESSION_ID.to_string(),
+        legacy_connect: false,
     }))
     .await
     .expect("ResumeSession must succeed for an exited claude-cli session");
@@ -513,6 +514,7 @@ async fn resuming_a_host_session_relaunches_claude_inline_when_an_override_of_cl
     host.resume_session(Request::direct(ResumeSessionRequest {
         session_token: VALID_TOKEN.to_string(),
         session_id: RESUMED_SESSION_ID.to_string(),
+        legacy_connect: false,
     }))
     .await
     .expect("ResumeSession must succeed for an exited claude-cli session");
@@ -625,6 +627,7 @@ async fn resuming_a_sandboxed_session_relaunches_claude_in_fullscreen_by_default
         .resume_session(Request::direct(ResumeSessionRequest {
             session_token: VALID_TOKEN.to_string(),
             session_id: session_id.clone(),
+            legacy_connect: false,
         }))
         .await
         .expect("ResumeSession must succeed for a sandboxed claude-cli session");

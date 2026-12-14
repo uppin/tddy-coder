@@ -13,6 +13,7 @@ use crate::cli_agent_steps::host_launch_slots::HostLaunchSlots;
 use crate::cli_resume_token::{resume_token_recorder, settled_resume_token};
 use crate::cli_route_launch::resume_cli_route;
 use crate::cli_session_pointer::removing_session_pointer_on_exit;
+use crate::cli_session_pointer::{session_pointer_path, PlacedSessionPointer, PointerHost};
 use crate::cursor_from_spec::node_launcher_of;
 use crate::effort_launch::effort_launch;
 use crate::harness_from_spec::{
@@ -206,6 +207,7 @@ impl crate::launch_ports::LaunchSessions {
                 // file-placing or agent steps, because it runs none of them.
                 tmux_relives: matches!(tmux_agent, TmuxAgentState::Running),
                 reattach_only: mode == ResumeMode::ReattachOnly,
+                legacy_connect: req.legacy_connect,
             },
         )
         .await?;
@@ -319,6 +321,7 @@ async fn resume_cli_harness_session(
         progress,
         tmux_relives,
         reattach_only,
+        legacy_connect,
     } = session;
     let SplitLaunchParts {
         args: split_args,
@@ -374,16 +377,43 @@ async fn resume_cli_harness_session(
     if !tmux_relives {
         progress.begin_phase(StartStep::SessionFiles);
     }
-    let pointer = super::start_steps::place_slot_files_and_pointer(
-        &*fs,
-        spec,
-        &worktree_path,
-        &target_shell,
-        session_pointer.as_ref(),
-        remote_host,
-        &mut slots,
-    )
-    .await?;
+    // The gate is decided before anything is placed: a host with a tailored script takes the
+    // one call, so the slot files, the session files and the pointer stay unplaced here — the
+    // script places them all from the manifest. Anything else takes the many-call path,
+    // exactly as today.
+    let launch_gate = crate::launch_manifest::gate_for_launch(
+        &tddy_host_roster::HostRosterStore::new(std::sync::Arc::clone(&fs)),
+        session_dir,
+        meta.target.as_ref(),
+        legacy_connect,
+    );
+    let pointer = if matches!(
+        launch_gate,
+        crate::launch_manifest::TargetLaunchGate::OneCall { .. }
+    ) {
+        // What removes the script-placed pointer when the agent exits: the path the script
+        // writes, with the shell that reaches it. No call is made here.
+        session_pointer
+            .as_ref()
+            .and(target_shell.as_ref())
+            .map(|shell| PlacedSessionPointer {
+                path: session_pointer_path(&worktree_path),
+                host: PointerHost::Remote {
+                    shell: std::sync::Arc::clone(shell),
+                },
+            })
+    } else {
+        super::start_steps::place_slot_files_and_pointer(
+            &*fs,
+            spec,
+            &worktree_path,
+            &target_shell,
+            session_pointer.as_ref(),
+            remote_host,
+            &mut slots,
+        )
+        .await?
+    };
     if !tmux_relives {
         progress.end_phase(StartStep::SessionFiles);
     }
@@ -444,6 +474,7 @@ async fn resume_cli_harness_session(
                     pointer: session_pointer.clone(),
                     startup_window,
                     start_timeout,
+                    launch_gate,
                     hook_token: meta.hook_token.clone(),
                     hook_delivery: hook_delivery.clone(),
                     hook_followers: hook_followers.clone(),

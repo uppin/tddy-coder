@@ -56,6 +56,21 @@ pub(crate) fn record_requested_github_source(
         .map_err(|e| Status::internal(format!("failed to record the session's GitHub source: {e}")))
 }
 
+/// `legacy_connect` selects the previous many-call path for a start or resume on a
+/// target; without a target there is nothing to connect to, so naming it is refused
+/// as malformed, naming the field. Never chosen for the caller.
+pub(crate) fn refuse_legacy_connect_without_a_target(
+    has_target: bool,
+    legacy_connect: bool,
+) -> Result<(), Status> {
+    if legacy_connect && !has_target {
+        return Err(Status::invalid_argument(
+            "legacy_connect needs a target: it selects the previous many-call path for a start or resume on a Coder or SSH target",
+        ));
+    }
+    Ok(())
+}
+
 /// A start naming a target together with a placement that puts the agent or its code somewhere
 /// else is refused before anything is created, `INVALID_ARGUMENT` naming both: a managed codebase
 /// (the agent would reach the code only through daemon tools, with nothing installed on the
@@ -74,6 +89,7 @@ pub(crate) fn refuse_a_target_combination(req: &StartSessionRequest) -> Result<(
                 "forward_ssh_agent needs a target: the operator's ssh agent is forwarded to the target the session runs on",
             ));
         }
+        refuse_legacy_connect_without_a_target(false, req.legacy_connect)?;
         return Ok(());
     };
     let refused = |field: &str, reason: &str| {

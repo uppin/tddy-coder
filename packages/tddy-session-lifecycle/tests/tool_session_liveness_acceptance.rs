@@ -239,6 +239,7 @@ impl ToolDaemon {
             .resume_session(Request::direct(ResumeSessionRequest {
                 session_token: TEST_TOKEN.to_string(),
                 session_id: session_id.to_string(),
+                legacy_connect: false,
             }))
             .await
             .expect("the tool session resumes");

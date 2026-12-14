@@ -304,6 +304,7 @@ async fn resuming_a_sandboxed_codebase_session_re_provisions_its_jail() {
         .resume_session(Request::direct(ResumeSessionRequest {
             session_token: a_caller_token().to_string(),
             session_id: started.session_id.clone(),
+            legacy_connect: false,
         }))
         .await
         .expect("a jailed-codebase session must be resumable");

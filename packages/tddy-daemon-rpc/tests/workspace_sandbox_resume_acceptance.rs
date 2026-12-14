@@ -212,6 +212,7 @@ impl CodebaseHost {
             .resume_session(Request::direct(ResumeSessionRequest {
                 session_token: TEST_TOKEN.to_string(),
                 session_id: session_id.to_string(),
+                legacy_connect: false,
             }))
             .await
             .map(|_| ())
@@ -323,6 +324,7 @@ async fn a_resume_re_provisions_the_jail_for_a_sandboxed_workspace_session_after
         .resume_session(Request::direct(ResumeSessionRequest {
             session_token: TEST_TOKEN.to_string(),
             session_id: session_id.clone(),
+            legacy_connect: false,
         }))
         .await
         .expect("a sandboxed workspace session must resume by re-provisioning its jail");

@@ -467,6 +467,49 @@ fn the_forwarding_choice_reaches_the_start_request() {
     assert!(request.forward_ssh_agent);
 }
 
+/// `#host-launch` 3/5: the explicit many-call retry is the agent's to ask for, never a
+/// default, and means something only for a session that runs on a target.
+#[test]
+fn legacy_connect_is_offered_only_together_with_a_target() {
+    // When
+    let schema = schema();
+
+    // Then it is a boolean the agent may set, and setting it makes `target` required
+    assert_eq!(
+        schema["properties"]["legacy_connect"]["type"].as_str(),
+        Some("boolean"),
+        "StartSession offers legacy_connect as a boolean"
+    );
+    let rule_requiring_a_target = schema["allOf"]
+        .as_array()
+        .expect("the schema states its conditional requirements in allOf")
+        .iter()
+        .find(|rule| rule["if"]["properties"]["legacy_connect"]["const"] == true)
+        .expect("a rule applies when legacy_connect is true")
+        .clone();
+    assert_eq!(
+        rule_requiring_a_target["then"]["required"],
+        serde_json::json!(["target"])
+    );
+}
+
+#[test]
+fn the_legacy_connect_choice_reaches_the_start_request() {
+    // Given a start on a target that asks for the previous many-call path
+    let args: StartSessionArgs = serde_json::from_value(serde_json::json!({
+        "session_type": "claude-cli",
+        "target": "host-a/coder/coder-1/ada/devbox",
+        "legacy_connect": true,
+    }))
+    .expect("the arguments parse");
+
+    // When
+    let request = args.into_request(a_context());
+
+    // Then the request carries it
+    assert!(request.legacy_connect);
+}
+
 #[test]
 fn a_start_without_a_tmux_choice_leaves_it_unset_for_the_daemon_default() {
     // Given a start that says nothing about tmux

@@ -1002,6 +1002,7 @@ async fn a_session_of_a_deleted_project_is_not_resumed() {
         .resume_session(Request::direct(ResumeSessionRequest {
             session_token: TEST_TOKEN.to_string(),
             session_id: "stopped-1".to_string(),
+            legacy_connect: false,
         }))
         .await
         .unwrap_err();

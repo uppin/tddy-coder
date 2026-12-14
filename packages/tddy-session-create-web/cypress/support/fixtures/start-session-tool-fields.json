@@ -19,6 +19,7 @@
     "effort",
     "forward_ssh_agent",
     "initial_prompt",
+    "legacy_connect",
     "managed_codebase",
     "model",
     "new_branch_name",

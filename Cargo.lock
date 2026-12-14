@@ -12540,6 +12540,7 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "async-trait",
+ "base64 0.22.1",
  "chrono",
  "futures-util",
  "libc",
@@ -12547,6 +12548,7 @@ dependencies = [
  "notify",
  "pretty_assertions",
  "prost 0.13.5",
+ "serde",
  "serde_json",
  "serde_yaml",
  "tddy-accounts",
@@ -12562,6 +12564,7 @@ dependencies = [
  "tddy-discovery",
  "tddy-fs",
  "tddy-github",
+ "tddy-host-roster",
  "tddy-host-service",
  "tddy-limits",
  "tddy-metrics",

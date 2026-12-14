@@ -12,6 +12,7 @@ use crate::start_request_checks::{
     effective_run_in_tmux, forwarded_start_request, record_requested_github_source,
     refuse_a_conflicting_tmux_run_start, refuse_a_target_combination,
     refuse_a_tool_path_the_daemon_does_not_allow, refuse_an_orchestrated_tool_start,
+    refuse_legacy_connect_without_a_target,
 };
 
 /// The built-in coding agents and session types, on a host whose binaries are never resolved.
@@ -500,6 +501,38 @@ mod effort {
             ))
         );
     }
+}
+
+/// `legacy_connect` selects the many-call path for a target start, so a start on this
+/// host that names it is a mistake, not a no-op (#host-launch 3/5).
+#[test]
+fn legacy_connect_without_a_target_is_refused_naming_the_field() {
+    // Given a start on this host that asks for the previous many-call path
+    let req = StartSessionRequest {
+        session_token: "session-token-for-ada".to_string(),
+        project_id: PROJECT_ID.to_string(),
+        legacy_connect: true,
+        ..Default::default()
+    };
+
+    // When
+    let refused = refuse_a_target_combination(&req).expect_err("the start is refused");
+
+    // Then
+    assert_eq!(refused.code(), tddy_rpc::Code::InvalidArgument);
+    assert!(
+        refused.message().contains("legacy_connect") && refused.message().contains("target"),
+        "{}",
+        refused.message()
+    );
+}
+
+/// The check itself, as the resume path reads it off the recorded target.
+#[test]
+fn legacy_connect_with_a_target_is_not_refused_for_missing_one() {
+    assert!(refuse_legacy_connect_without_a_target(true, true).is_ok());
+    assert!(refuse_legacy_connect_without_a_target(false, false).is_ok());
+    assert!(refuse_legacy_connect_without_a_target(false, true).is_err());
 }
 
 /// `#target-key` 1/3: forwarding the operator's ssh agent is a choice about how a target is

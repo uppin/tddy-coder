@@ -87,6 +87,12 @@ impl LaunchSessions {
             tddy_core::session_metadata::write_session_metadata(&session_dir, &metadata)
                 .map_err(|e| Status::internal(format!("cannot clear the paused mark: {e}")))?;
         }
+        // `legacy_connect` selects the previous many-call path for a resume on a target;
+        // a recorded host session has no target to connect to (#host-launch 3/5).
+        crate::start_request_checks::refuse_legacy_connect_without_a_target(
+            metadata.target.is_some(),
+            req.legacy_connect,
+        )?;
         self.settle_a_resumed_home_sessions_worktree(os_user, &mut metadata)?;
         // An orchestrator that predates the work queue receives its empty queue when it next runs
         // (`#workqueue` 5/14); any other session is left as it is.

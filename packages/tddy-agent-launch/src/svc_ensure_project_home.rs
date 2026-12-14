@@ -366,6 +366,7 @@ impl LaunchSessions {
             ResumeSessionRequest {
                 session_token: session_token.to_string(),
                 session_id: stopped.session_id.clone(),
+                legacy_connect: false,
             },
             progress,
             ResumeMode::Resume,

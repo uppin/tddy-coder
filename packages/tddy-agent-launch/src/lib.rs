@@ -37,6 +37,7 @@ pub mod jail_launch;
 pub mod jail_launch_steps;
 pub mod jail_relaunch;
 pub mod jail_session_files;
+pub mod launch_manifest;
 pub mod launch_ports;
 pub mod managed_launch;
 pub mod notify_env;

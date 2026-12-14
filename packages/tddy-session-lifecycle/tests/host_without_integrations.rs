@@ -195,6 +195,7 @@ async fn a_host_built_with_nothing_wired_serves_a_local_session() {
         .resume_session(Request::direct(ResumeSessionRequest {
             session_token: TEST_TOKEN.to_string(),
             session_id: started.session_id.clone(),
+            legacy_connect: false,
         }))
         .await
         .expect("a session resumes with no integration wired")

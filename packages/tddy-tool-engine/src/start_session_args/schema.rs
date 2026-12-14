@@ -194,6 +194,10 @@ fn schema_offering(choices: Option<&StartChoices>) -> Value {
         boolean("Forward this operator's ssh agent to `target` for the session, instead of using the target's own agent. Off by default: a forwarded agent lives only as long as the connection that carries it, so a tmux session on the target loses git over SSH once this machine sleeps. Only with a `target`."),
     );
     offer(
+        "legacy_connect",
+        boolean("Run a start on `target` through the previous many-call path instead of the host's installed launch script. Off by default: the one-call path is tried, and a missing or stale installed script fails the start naming this field, so the caller sets it explicitly to retry. Only with a `target`."),
+    );
+    offer(
         "specialized_agents",
         json!({
             "type": "array",
@@ -235,6 +239,10 @@ fn schema_offering(choices: Option<&StartChoices>) -> Value {
     }));
     conditions.push(json!({
         "if": { "properties": { "forward_ssh_agent": { "const": true } } },
+        "then": { "required": ["target"] }
+    }));
+    conditions.push(json!({
+        "if": { "properties": { "legacy_connect": { "const": true } } },
         "then": { "required": ["target"] }
     }));
 

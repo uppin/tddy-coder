@@ -116,6 +116,7 @@ impl World {
             .resume_session(Request::direct(ResumeSessionRequest {
                 session_token: a_caller_token().to_string(),
                 session_id: session_id.to_string(),
+                legacy_connect: false,
             }))
             .await
             .expect("the session resumes");

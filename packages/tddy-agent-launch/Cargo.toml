@@ -13,7 +13,9 @@ libc = "0.2"
 log = "0.4"
 notify = "7"
 prost = "0.13"
+serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+base64 = "0.22"
 tddy-accounts = { path = "../tddy-accounts" }
 tddy-actions = { path = "../tddy-actions" }
 tddy-cli-sessions = { path = "../tddy-cli-sessions" }
@@ -30,6 +32,10 @@ tddy-github = { path = "../tddy-github" }
 # `AttachmentState.fs`: the session-files port lent to attachment materialization (fs-port n5).
 tddy-fs = { path = "../tddy-fs" }
 tddy-host-service = { path = "../tddy-host-service" }
+# `LAUNCH_BIN_DIR`, `START_SCRIPT_NAME`, `HostLaunchScript`: the one-call start calls
+# the path node 2 installs and gates on the hashes node 1 caches. Workspace-internal;
+# nothing in its tree names this crate, so the edge is acyclic.
+tddy-host-roster = { path = "../tddy-host-roster" }
 tddy-work-queue = { path = "../tddy-work-queue" }
 tddy-projects = { path = "../tddy-projects" }
 # `ExitCodeInOutput`: how a target agent's status is read from its transport client's last words.
@@ -81,6 +87,7 @@ tokio = { version = "1", features = ["test-util"] }
 tempfile = "3"
 # `InMemoryShell`: the remote-shell port slot files and the pointer are written through in tests.
 tddy-remote-shell = { path = "../tddy-remote-shell", features = ["test-support"] }
+async-trait = "0.1"
 # `gh_cli::a_gh_cli`: the `gh` stub a Local gh identity is resolved against. Workspace-internal.
 tddy-testing-commons = { path = "../tddy-testing-commons" }
 # The `ToolHost` a test declares, over the real filesystem.

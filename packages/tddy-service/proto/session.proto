@@ -313,6 +313,8 @@ message UnreachableSessionHost {
 message ResumeSessionRequest {
   string session_token = 1;
   string session_id = 2;
+  // As StartSessionRequest.legacy_connect (#host-launch 3/5): explicit many-call resume.
+  bool legacy_connect = 3;
 }
 
 // How live a listed session is (`#live-truth` 3/5).
@@ -346,6 +348,8 @@ message StreamResumeSessionRequest {
   string session_token = 1;
   string session_id = 2;
   ResumeMode mode = 3;
+  // As StartSessionRequest.legacy_connect (#host-launch 3/5): explicit many-call resume.
+  bool legacy_connect = 4;
 }
 
 // One event of a streamed resume: progress, then exactly one result.
@@ -1100,6 +1104,11 @@ message StartSessionRequest {
   // `selected_integration_base_ref`), or with any `session_type` other than "workspace".
   // (n34, docs/ft/web/1-WIP/PRD-2026-12-03-new-session-modal.md)
   bool home_directory = 53;
+  // Start this session on its target through the host's installed launch script in
+  // one remote call (#host-launch 3/5). When that script is missing or stale the
+  // start fails naming this field: set it to use the previous many-call path
+  // explicitly. It is never chosen for the caller. Refused without a `target`.
+  bool legacy_connect = 54;
   reserved 19, 20, 21, 22, 23;
 }
 
