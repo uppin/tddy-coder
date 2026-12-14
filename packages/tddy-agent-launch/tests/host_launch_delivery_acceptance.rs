@@ -3,7 +3,6 @@
 //! same message_id, and a message for the child lands in the worktree file its
 //! `monitor` prints. Feature: docs/dev/1-WIP/2026-12-13-host-launch-tools-shim-prd.md
 
-use std::io::Write as _;
 use std::process::{Command, Stdio};
 use std::sync::{Arc, Mutex};
 
