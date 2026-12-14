@@ -129,6 +129,213 @@ pub(super) struct HarnessRemote {
     pub(super) tmux_location: Option<tddy_cli_sessions::tmux_location::SharedTmuxLocation>,
 }
 
+/// A harness launch on a host with a tailored launch script: everything the legacy many-call
+/// path would place on the target before the agent starts travels in one manifest — the slot
+/// files (the prompt, the hooks settings, the system prompt the argv names) at the paths the
+/// agent is told, the session files its argv names out of the session directory (rewritten to
+/// the worktree's `.tddy/`), and the session pointer — and the script's single call places
+/// them all and starts the agent.
+///
+/// The manifest is built from the same data the legacy path launches with: the agent's argv
+/// and environment as its remote command would carry them, the worktree, the session id, and
+/// the gated roster's expected and installed hashes. What has no manifest field stays the
+/// script's own tailored behaviour: whether and how the agent runs under tmux (the shipped
+/// examples always do), the target login's trust, and the hook log's git exclusion. The hook
+/// and transcript followers attach the way the legacy path attaches them, to the log at its
+/// well-known path. The launched session is recorded from what the script's result line
+/// carries: its tmux session (when this launch runs in tmux) and its agent's pid.
+#[allow(clippy::too_many_arguments)]
+#[allow(clippy::needless_pass_by_value)]
+async fn launch_through_the_host_script(
+    fs: &dyn tddy_fs::Fs,
+    agent: &HostAgent,
+    params: &TemplateParams,
+    slots: &RenderedSlots,
+    env: Vec<(String, String)>,
+    session_id: &str,
+    worktree_path: &Path,
+    session_dir: &Path,
+    os_user: &str,
+    remote: &HarnessRemote,
+    run: HarnessRun,
+    followers: HarnessFollowers,
+    on_exit: Option<ExitHook>,
+    expected_script_sha256: &str,
+    installed_script_sha256: Option<&str>,
+) -> Result<LaunchedHarness, Status> {
+    use crate::launch_manifest::{
+        launch_target_session, manifest_file_of_session_pointer, manifest_files_of_slot_files,
+        FnLegacy, LaunchManifest, LaunchStartError,
+    };
+
+    let failed = |error: String| Status::internal(format!("session {session_id}: {error}"));
+    // The launch the legacy many-call path would run, planned the same way but written
+    // nowhere: the slot files are the target's to hold, so they are taken out before the
+    // plan can write them on this host, exactly as `plan_the_launch` takes them.
+    let mut render_slots = slots.clone();
+    let slot_files = std::mem::take(&mut render_slots.files);
+    // The agent is the target's own, found by its bare command on the target's login `PATH`:
+    // the binary this host resolved means nothing there.
+    let mut on_the_target = agent.clone();
+    on_the_target.tool.binary = std::path::PathBuf::from(&agent.tool.command);
+    // `on_target` lets a spec render what only a start on a target needs (Cursor's `--trust`).
+    let params = params.clone().with_flag("on_target", true);
+    let mut plan = crate::spec_launch::plan_host_pty(&on_the_target, &params, &render_slots)
+        .map_err(|error| failed(format!("its agent cannot be planned: {error}")))?;
+    let mut files = manifest_files_of_slot_files(&slot_files).map_err(failed)?;
+    // A file the launch rendered into this session's directory (its appended system prompt)
+    // is the target's to hold too: collected here — where the legacy path copies it onto the
+    // target and rewrites the argv — so the script places it and the manifest's argv is what
+    // the agent runs with there.
+    files.extend(
+        session_file_copies_for_manifest(
+            fs,
+            session_id,
+            session_dir,
+            worktree_path,
+            &slot_files,
+            &mut plan,
+        )
+        .await?,
+    );
+    if let Some(pointer) = &remote.pointer {
+        files.push(manifest_file_of_session_pointer(worktree_path, pointer).map_err(failed)?);
+    }
+    // Only what the daemon passes on purpose travels: the spec's `pass_env` values and the
+    // launch's own. The base set (`HOME`, `PATH`, `TMPDIR`, the target's forwarded agent
+    // socket) is the target's, expanded there — exactly as the legacy remote command carries
+    // them (`remote_command`).
+    let mut passed = agent.spec.passed_env(std::env::vars_os());
+    passed.extend(plan.env);
+    passed.extend(env);
+    let manifest = LaunchManifest {
+        session_id: session_id.to_string(),
+        worktree_path: worktree_path.to_string_lossy().into_owned(),
+        files,
+        agent_argv: plan.argv,
+        environment: passed.into_iter().collect(),
+        expected_script_sha256: expected_script_sha256.to_string(),
+    };
+    // The legacy path is unreachable past the gate: this arm runs only when the gate read a
+    // cached script and `legacy_connect` was not set.
+    let no_legacy = FnLegacy(|_: &LaunchManifest| async {
+        Err(LaunchStartError::ScriptFailed(
+            "the one-call launch never takes the legacy path".to_string(),
+        ))
+    });
+    let shell = Arc::clone(&remote.shell);
+    let result = launch_target_session(
+        shell.as_ref(),
+        &manifest,
+        installed_script_sha256,
+        false,
+        &no_legacy,
+        run.resume,
+    )
+    .await
+    .map_err(|error| match error {
+        LaunchStartError::ScriptNotReady(why) => Status::failed_precondition(why),
+        error => failed(format!("its host launch script failed: {error}")),
+    })?;
+    let Some(pid) = result.agent_pid else {
+        return Err(failed(
+            "the host launch script reported no agent pid".to_string(),
+        ));
+    };
+    // A hooked agent on a target appends to its hook log there; the script places it with the
+    // manifest's files, and it is followed once the agent is up — at its well-known path, with
+    // no creation call of its own.
+    //
+    // `on_exit` has nothing to attach to: it stops the followers and removes the pointer
+    // when the launch's own client exits, and a script launch spawns no client — the agent
+    // outlives the one call on the target. Cleanup belongs to the session's stop and delete
+    // paths, which own the followers and the pointer from the recorded session.
+    let _ = on_exit;
+    let hook_log = match (&remote.hook_token, &remote.hook_delivery) {
+        (Some(_), Some(_)) => Some(tddy_core::remote_hook_log_in(worktree_path)),
+        _ => None,
+    };
+    if let Some(log) = hook_log {
+        follow_the_hook_log(
+            remote,
+            &log,
+            (session_id, session_dir),
+            os_user,
+            worktree_path,
+            agent.spec.answer_wait_secs(),
+        );
+        // The transcript's `tail` lives as long as the session's hook log on the target.
+        follow_the_transcript(
+            fs,
+            agent,
+            &followers,
+            TranscriptPlace::Target {
+                shell: Arc::clone(&shell),
+                alive_while: log,
+            },
+            (session_id, session_dir, os_user),
+        )
+        .await;
+    } else if agent.spec.activity().followed_transcript().is_some() {
+        log::warn!(
+            "session {session_id}: its agent's transcript is not followed on the target: \
+             the target session has no hook log to keep the follower alive"
+        );
+    }
+    Ok(LaunchedHarness {
+        pid,
+        tmux_session: run.in_tmux.then(|| result.tmux_session.clone()),
+    })
+}
+
+/// The session files a launch's argv names out of its session directory, as manifest files at
+/// the target paths the legacy path copies them to (the worktree's `.tddy/`), with the plan's
+/// argv rewritten to those copies. Mirrors `write_rendered_session_files`, but collects the
+/// copies for the script instead of writing them through the port.
+async fn session_file_copies_for_manifest(
+    fs: &dyn tddy_fs::Fs,
+    session_id: &str,
+    session_dir: &Path,
+    worktree: &Path,
+    slot_files: &[(std::path::PathBuf, Vec<u8>)],
+    plan: &mut crate::spec_launch::HostPtyPlan,
+) -> Result<Vec<crate::launch_manifest::ManifestFile>, Status> {
+    let failed = |error: String| Status::internal(format!("session {session_id}: {error}"));
+    let on_the_target = worktree.join(".tddy");
+    let mut copies = Vec::new();
+    for argument in &mut plan.argv {
+        let path = Path::new(argument.as_str());
+        let Ok(relative) = path.strip_prefix(session_dir) else {
+            continue;
+        };
+        // `metadata_follow`, as before: `is_file` follows a link.
+        if !matches!(fs.metadata_follow(path), Ok(m) if m.kind == tddy_fs::FsKind::File)
+            || slot_files.iter().any(|(written, _)| written == path)
+        {
+            continue;
+        }
+        let bytes = fs.read(path).map_err(|error| {
+            failed(format!(
+                "the session file {} cannot be read: {error}",
+                path.display()
+            ))
+        })?;
+        let contents = std::str::from_utf8(&bytes).map_err(|_| {
+            failed(format!(
+                "the session file {} is not UTF-8: the one-call manifest carries text only",
+                path.display()
+            ))
+        })?;
+        let target_path = on_the_target.join(relative).to_string_lossy().into_owned();
+        copies.push(crate::launch_manifest::ManifestFile {
+            path: target_path.clone(),
+            contents: contents.to_string(),
+        });
+        *argument = target_path;
+    }
+    Ok(copies)
+}
+
 /// Spawn the harness from its spec as the session's OS user — whose `HOME` and configured `PATH`
 /// extra the child must run under, or its user-local binary and credentials are never found (a
 /// systemd daemon's own `PATH` is minimal). In tmux (`run.in_tmux`) the spec's rendered argv runs in
@@ -161,18 +368,32 @@ pub(super) async fn launch(
         Status::internal(format!("failed to spawn {kind}: {e}"))
     };
     if let Some(remote) = remote {
-        // A host with a tailored launch script does not take the many-call path by
-        // accident: the one-call start through its script is the only way forward, and
-        // its execution lands with the script's reference behaviour (n5). Until then
-        // the refusal names the explicit retry, and nothing falls back on its own.
+        // A host with a tailored launch script never takes the many-call path by accident:
+        // the one call through its script is the only way forward, and the refusal below
+        // names the explicit `legacy_connect` retry. Nothing falls back on its own.
         if let crate::launch_manifest::TargetLaunchGate::OneCall {
             expected_script_sha256,
-            ..
+            installed_script_sha256,
         } = &remote.launch_gate
         {
-            return Err(Status::failed_precondition(format!(
-                "the host has a tailored launch script (expected {expected_script_sha256}), but this daemon cannot run the one-call launch yet; set legacy_connect to start through the previous many-call path instead"
-            )));
+            return launch_through_the_host_script(
+                fs,
+                agent,
+                params,
+                slots,
+                env,
+                session_id,
+                worktree_path,
+                session_dir,
+                os_user,
+                &remote,
+                run,
+                followers,
+                on_exit,
+                expected_script_sha256,
+                installed_script_sha256.as_deref(),
+            )
+            .await;
         }
         let shell = Arc::clone(&remote.shell);
         // A hooked agent on a target appends to its hook log there: create it before the agent

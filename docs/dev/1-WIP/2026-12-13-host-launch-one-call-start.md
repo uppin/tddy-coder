@@ -79,6 +79,13 @@ that count remote calls, then the one-call implementation in this same PR.
 - [x] `legacy_connect` on start/resume/streamed-resume protos, TS regen, exhaustive initializers fixed
 - [x] Refusal without a target on both start and resume paths, with unit tests
 - [x] Flag threading (`CliSessionStart` → `HarnessRemote`, `ResumedSession` → `HarnessRemote`) and the launch-site gate over the session's own roster
-- [ ] REMAINDER: the `OneCall` arm at the launch sites errors loudly until the script's reference behaviour (n5) gives it something runnable to verify against — no silent fallback, `legacy_connect` names the retry. The manifest the arm will send is built from what the legacy path places today (slot files, prompt, hooks, agent argv/env, worktree); the daemon-side roster scope is the session's own `host-roster.yaml`.
+- [x] The `OneCall` arm at both launch sites executes: the manifest is built from what the
+  legacy path launches with (slot files and contents, prompt, hooks, system prompt, agent
+  argv/env, worktree, session id, the gated roster's expected and installed hashes) and run
+  through `launch_target_session` (start vs `--resume`), recording pid and tmux name from the
+  result line. Proven by `host_launch_one_call_script_acceptance`: a real `LocalShell` runs a
+  test-authored `tddy-start-session`, which places the files byte-exact before the (fake-tmux)
+  agent start and prints the result. The reference script that hosts tailor is still n5's.
+  Untailored hosts and `legacy_connect` keep the many-call path byte-for-byte.
 
 The batching half of `2026-11-22-coder-target-resume-shows-no-progress.md` is resolved here per the node contract: start and resume on a target now decide through the one-call gate (`decide_target_launch` over the session's own roster) instead of unconditionally taking the ~25-round-trip many-call path — untailored hosts stay on it, tailored hosts fail hard naming `legacy_connect` until the `OneCall` arm executes. (Wrap deletes that file.)

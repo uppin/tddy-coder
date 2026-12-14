@@ -161,7 +161,7 @@ async fn legacy_connect_runs_the_many_call_path_and_never_the_script() {
     };
 
     // When the caller explicitly sets legacy_connect
-    let result = launch_target_session(&shell, &a_manifest(), Some("abc123"), true, &legacy)
+    let result = launch_target_session(&shell, &a_manifest(), Some("abc123"), true, &legacy, false)
         .await
         .expect("the legacy start succeeds");
 
@@ -181,6 +181,42 @@ async fn legacy_connect_runs_the_many_call_path_and_never_the_script() {
         commands.iter().all(|c| !c.contains("tddy-start-session")),
         "{commands:?}"
     );
+}
+
+#[tokio::test]
+async fn launch_target_session_routes_a_resume_to_the_scripts_resume_mode() {
+    // Given a ready host answering only the script's resume mode
+    let shell = InMemoryShell::new("target");
+    shell.answers(
+        "~/.tddy/bin/tddy-start-session --resume",
+        ExecOutput::succeeded("{\"tmux_session\":\"tddy-session-1\",\"agent_pid\":777}"),
+    );
+    struct Unreachable;
+    #[async_trait::async_trait]
+    impl LegacyTargetLaunch for Unreachable {
+        async fn launch_legacy(
+            &self,
+            _manifest: &LaunchManifest,
+        ) -> Result<LaunchScriptResult, LaunchStartError> {
+            panic!("the one-call launch never takes the legacy path");
+        }
+    }
+
+    // When a resume goes through the dispatch
+    let result = launch_target_session(
+        &shell,
+        &a_manifest(),
+        Some("abc123"),
+        false,
+        &Unreachable,
+        true,
+    )
+    .await
+    .expect("the resume succeeds");
+
+    // Then the script's resume mode ran it, exactly once
+    assert_eq!(result.agent_pid, Some(777));
+    assert_eq!(shell.calls().len(), 1, "{:?}", shell.calls());
 }
 
 #[tokio::test]

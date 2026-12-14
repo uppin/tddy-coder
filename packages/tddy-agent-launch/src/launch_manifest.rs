@@ -34,6 +34,12 @@ pub struct ManifestFile {
 }
 
 /// Everything one target start needs, as the start script reads it.
+///
+/// `files` holds every file the legacy many-call path would place on the target before the
+/// agent starts, at the paths it would place them: the rendered slot files (the prompt, the
+/// hooks settings, the system prompt the argv names), the session files the argv names out of
+/// the session directory (rewritten to the worktree's `.tddy/`), and the session pointer. The
+/// script writes them all, in order, before it starts the agent.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LaunchManifest {
     pub session_id: String,
@@ -325,18 +331,65 @@ where
 
 /// Launch a target session: through the host's script in one call, or — only when
 /// `legacy_connect` was set explicitly by the caller — through the legacy many-call
-/// path, which never touches the script.
+/// path, which never touches the script. `resume` runs the script's `--resume` mode,
+/// as a resume relaunches the agent where a start launches it.
 pub async fn launch_target_session(
     shell: &dyn RemoteShell,
     manifest: &LaunchManifest,
     installed_script_sha256: Option<&str>,
     legacy_connect: bool,
     legacy: &dyn LegacyTargetLaunch,
+    resume: bool,
 ) -> Result<LaunchScriptResult, LaunchStartError> {
     if legacy_connect {
         return legacy.launch_legacy(manifest).await;
     }
+    if resume {
+        return resume_via_launch_script(shell, manifest, installed_script_sha256).await;
+    }
     start_via_launch_script(shell, manifest, installed_script_sha256).await
+}
+
+/// A launch's slot files as manifest files: the paths the agent is told, verbatim, with
+/// their contents. A file whose bytes are not UTF-8 cannot travel in the JSON manifest;
+/// naming it is the error, not guessing at its bytes.
+pub fn manifest_files_of_slot_files(
+    slot_files: &[(std::path::PathBuf, Vec<u8>)],
+) -> Result<Vec<ManifestFile>, String> {
+    slot_files
+        .iter()
+        .map(|(path, bytes)| {
+            let contents = std::str::from_utf8(bytes).map_err(|_| {
+                format!(
+                    "the slot file {} is not UTF-8: the one-call manifest carries text only",
+                    path.display()
+                )
+            })?;
+            Ok(ManifestFile {
+                path: path.to_string_lossy().into_owned(),
+                contents: contents.to_string(),
+            })
+        })
+        .collect()
+}
+
+/// A launch's session pointer as a manifest file: the pointer the legacy path places in
+/// the worktree, at the same path, so the script's file placement leaves the same file.
+pub fn manifest_file_of_session_pointer(
+    worktree: &std::path::Path,
+    pointer: &tddy_core::session_pointer::SessionPointer,
+) -> Result<ManifestFile, String> {
+    let contents = serde_json::to_vec_pretty(pointer)
+        .map_err(|error| format!("the session pointer cannot be encoded: {error}"))?;
+    let contents = String::from_utf8(contents)
+        .map_err(|error| format!("the session pointer cannot be encoded: {error}"))?;
+    Ok(ManifestFile {
+        path: worktree
+            .join(tddy_core::session_pointer::SESSION_POINTER_FILE)
+            .to_string_lossy()
+            .into_owned(),
+        contents,
+    })
 }
 
 /// How a target start reaches its launch, decided before any call is made.
@@ -593,6 +646,68 @@ mod gate_tests {
         assert_eq!(
             gate_for_launch(&store, session_dir, Some(&other), false),
             TargetLaunchGate::LegacyUntailored
+        );
+    }
+
+    #[test]
+    fn slot_files_travel_at_the_paths_the_agent_is_told_verbatim() {
+        let files = manifest_files_of_slot_files(&[
+            (
+                std::path::PathBuf::from("/home/coder/work/tree/.tddy/prompt.md"),
+                "build the thing\nwith a second line\n".as_bytes().to_vec(),
+            ),
+            (
+                std::path::PathBuf::from("/home/coder/work/tree/.tddy/settings.json"),
+                "{\"hooks\": true}".as_bytes().to_vec(),
+            ),
+        ])
+        .expect("text slot files travel");
+        assert_eq!(
+            files,
+            vec![
+                ManifestFile {
+                    path: "/home/coder/work/tree/.tddy/prompt.md".to_string(),
+                    contents: "build the thing\nwith a second line\n".to_string(),
+                },
+                ManifestFile {
+                    path: "/home/coder/work/tree/.tddy/settings.json".to_string(),
+                    contents: "{\"hooks\": true}".to_string(),
+                },
+            ]
+        );
+    }
+
+    #[test]
+    fn a_slot_file_that_is_not_text_is_named_not_guessed() {
+        let error = manifest_files_of_slot_files(&[(
+            std::path::PathBuf::from("/home/coder/work/tree/.tddy/blob.bin"),
+            vec![0xff, 0xfe, 0x00],
+        )])
+        .expect_err("binary cannot travel in the JSON manifest");
+        assert!(error.contains("blob.bin"), "{error}");
+    }
+
+    #[test]
+    fn the_pointer_travels_at_the_path_the_legacy_path_places_it() {
+        let worktree = std::path::Path::new("/home/coder/work/tree");
+        let pointer = tddy_core::session_pointer::SessionPointer {
+            socket: None,
+            repo_dir: worktree.to_path_buf(),
+            session_dir: None,
+            remote: Default::default(),
+            notify: Default::default(),
+            owner: None,
+        };
+        let file =
+            manifest_file_of_session_pointer(worktree, &pointer).expect("the pointer travels");
+        assert_eq!(
+            file.path, "/home/coder/work/tree/.tddy/session.json",
+            "{file:?}"
+        );
+        assert_eq!(
+            serde_json::from_str::<tddy_core::session_pointer::SessionPointer>(&file.contents)
+                .expect("the pointer reads back"),
+            pointer
         );
     }
 
