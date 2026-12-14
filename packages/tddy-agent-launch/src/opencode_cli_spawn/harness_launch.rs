@@ -113,6 +113,10 @@ pub(super) struct HarnessRemote {
     pub(super) startup_window: std::time::Duration,
     /// How long the agent may take to be started on the target.
     pub(super) start_timeout: std::time::Duration,
+    /// What this target launch does: the previous many-call path — explicitly when
+    /// the caller set `legacy_connect`, or because nothing is tailored for the host —
+    /// or the one-call script gate once a script is cached for it.
+    pub(super) launch_gate: crate::launch_manifest::TargetLaunchGate,
     /// The session's hook token, when its agent declares hooks: its hooks append to the hook log
     /// on the target, which this launch creates and then follows. `None` starts no follower.
     pub(super) hook_token: Option<String>,
@@ -157,6 +161,19 @@ pub(super) async fn launch(
         Status::internal(format!("failed to spawn {kind}: {e}"))
     };
     if let Some(remote) = remote {
+        // A host with a tailored launch script does not take the many-call path by
+        // accident: the one-call start through its script is the only way forward, and
+        // its execution lands with the script's reference behaviour (n5). Until then
+        // the refusal names the explicit retry, and nothing falls back on its own.
+        if let crate::launch_manifest::TargetLaunchGate::OneCall {
+            expected_script_sha256,
+            ..
+        } = &remote.launch_gate
+        {
+            return Err(Status::failed_precondition(format!(
+                "the host has a tailored launch script (expected {expected_script_sha256}), but this daemon cannot run the one-call launch yet; set legacy_connect to start through the previous many-call path instead"
+            )));
+        }
         let shell = Arc::clone(&remote.shell);
         // A hooked agent on a target appends to its hook log there: create it before the agent
         // starts, and follow it once the agent is up.

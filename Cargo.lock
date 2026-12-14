@@ -12564,6 +12564,7 @@ dependencies = [
  "tddy-discovery",
  "tddy-fs",
  "tddy-github",
+ "tddy-host-roster",
  "tddy-host-service",
  "tddy-limits",
  "tddy-metrics",

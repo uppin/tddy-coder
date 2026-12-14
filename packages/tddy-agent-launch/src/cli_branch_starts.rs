@@ -296,6 +296,7 @@ impl LaunchSessions {
                 coder_credentials: Arc::clone(&self.coder_credentials),
                 hook_delivery: self.hook_report_delivery.clone(),
                 hook_followers: self.remote_hook_followers.clone(),
+                legacy_connect: req.legacy_connect,
                 managed_codebase: req.managed_codebase,
                 managed,
                 role,
@@ -423,6 +424,9 @@ impl LaunchSessions {
                 // credential under — so its shell runs without the session tool transport, as
                 // before.
                 session_tool_token: None,
+                // A spawned child is co-located and names no target, so the many-call
+                // selector has nothing to select.
+                legacy_connect: false,
             },
         )
         .await

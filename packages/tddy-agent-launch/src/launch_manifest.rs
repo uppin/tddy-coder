@@ -11,6 +11,21 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 use tddy_remote_shell::RemoteShell;
 
+/// The start script's command on a target, from node 2's install surface: the name
+/// node 1's store caches, in node 2's bin dir. One spelling, shared with the install.
+pub fn start_script_command() -> String {
+    format!(
+        "{}/{}",
+        tddy_host_roster::LAUNCH_BIN_DIR,
+        tddy_host_roster::START_SCRIPT_NAME
+    )
+}
+
+/// [`start_script_command`] in resume mode: the same gate and one call as a start.
+pub fn resume_script_command() -> String {
+    format!("{} --resume", start_script_command())
+}
+
 /// One file the start places in the worktree: its worktree-relative path and contents.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ManifestFile {
@@ -57,7 +72,9 @@ impl std::fmt::Display for LaunchStartError {
         match self {
             Self::ScriptNotReady(why) => write!(f, "{why}"),
             Self::ScriptFailed(why) => write!(f, "the host launch script failed: {why}"),
-            Self::BadResult(why) => write!(f, "the host launch script's answer was unreadable: {why}"),
+            Self::BadResult(why) => {
+                write!(f, "the host launch script's answer was unreadable: {why}")
+            }
         }
     }
 }
@@ -66,38 +83,216 @@ impl std::error::Error for LaunchStartError {}
 
 /// `manifest` as it crosses stdin: a `TDDY-MANIFEST <json-bytes> <base64-bytes>` line,
 /// the base64 body, and a `TDDY-MANIFEST-END` line.
-// TODO(n3): implement frame_manifest
-pub fn frame_manifest(_manifest: &LaunchManifest) -> Vec<u8> {
-    todo!("n3: implement frame_manifest")
+pub fn frame_manifest(manifest: &LaunchManifest) -> Vec<u8> {
+    use base64::Engine as _;
+
+    let json = serde_json::to_vec(manifest).expect("a launch manifest serializes");
+    let body = base64::engine::general_purpose::STANDARD.encode(&json);
+    format!(
+        "TDDY-MANIFEST {} {}\n{body}\nTDDY-MANIFEST-END\n",
+        json.len(),
+        body.len()
+    )
+    .into_bytes()
 }
 
 /// Read a framed manifest back, tolerating the `\r\n` a pty's `onlcr` makes of `\n`.
-// TODO(n3): implement unframe_manifest
-pub fn unframe_manifest(_bytes: &[u8]) -> Result<LaunchManifest, LaunchStartError> {
-    todo!("n3: implement unframe_manifest")
+pub fn unframe_manifest(bytes: &[u8]) -> Result<LaunchManifest, LaunchStartError> {
+    use base64::Engine as _;
+
+    // A pty's `onlcr` rewrites every `\n` as `\r\n`; base64 holds no carriage return
+    // and `serde_json` never emits a raw one, so every `\r` here is the pty's.
+    let text: Vec<u8> = bytes
+        .iter()
+        .copied()
+        .filter(|byte| *byte != b'\r')
+        .collect();
+    let text = String::from_utf8(text).map_err(|error| {
+        LaunchStartError::BadResult(format!("the framed manifest is not text: {error}"))
+    })?;
+    let mut lines = text.split('\n');
+    let header = lines.next().unwrap_or_default();
+    let (json_len, body_len) = parse_header(header)?;
+    let mut body = String::new();
+    let mut ended = false;
+    for line in lines {
+        if line == "TDDY-MANIFEST-END" {
+            ended = true;
+            break;
+        }
+        body.push_str(line);
+    }
+    if !ended {
+        return Err(LaunchStartError::BadResult(
+            "the framed manifest never ended: no TDDY-MANIFEST-END line".to_string(),
+        ));
+    }
+    if body.len() != body_len {
+        return Err(LaunchStartError::BadResult(format!(
+            "the framed manifest's body holds {} base64 bytes, not the {} its header names",
+            body.len(),
+            body_len
+        )));
+    }
+    let json = base64::engine::general_purpose::STANDARD
+        .decode(&body)
+        .map_err(|error| {
+            LaunchStartError::BadResult(format!("the framed manifest is not base64: {error}"))
+        })?;
+    if json.len() != json_len {
+        return Err(LaunchStartError::BadResult(format!(
+            "the framed manifest holds {} JSON bytes, not the {} its header names",
+            json.len(),
+            json_len
+        )));
+    }
+    serde_json::from_slice(&json).map_err(|error| {
+        LaunchStartError::BadResult(format!("the framed manifest is not a manifest: {error}"))
+    })
+}
+
+/// The `TDDY-MANIFEST <json-bytes> <base64-bytes>` header's two lengths.
+fn parse_header(header: &str) -> Result<(usize, usize), LaunchStartError> {
+    let rest = header.strip_prefix("TDDY-MANIFEST ").ok_or_else(|| {
+        LaunchStartError::BadResult(format!(
+            "the framed manifest opens {header:?}, not with TDDY-MANIFEST"
+        ))
+    })?;
+    let mut lengths = rest.split_whitespace();
+    let json_len = lengths
+        .next()
+        .unwrap_or_default()
+        .parse::<usize>()
+        .map_err(|_| {
+            LaunchStartError::BadResult(format!(
+                "the framed manifest's header names no JSON length: {header:?}"
+            ))
+        })?;
+    let body_len = lengths
+        .next()
+        .unwrap_or_default()
+        .parse::<usize>()
+        .map_err(|_| {
+            LaunchStartError::BadResult(format!(
+                "the framed manifest's header names no body length: {header:?}"
+            ))
+        })?;
+    Ok((json_len, body_len))
+}
+
+/// The gate's refusal, naming the explicit retry: set `legacy_connect` for the
+/// previous many-call path. Nothing falls back on its own.
+fn not_ready(why: &str) -> LaunchStartError {
+    LaunchStartError::ScriptNotReady(format!(
+        "{why}; set legacy_connect to start through the previous many-call path instead"
+    ))
+}
+
+/// The cached hash `manifest` names, once the gate below has passed it.
+fn check_gate(
+    manifest: &LaunchManifest,
+    installed_script_sha256: Option<&str>,
+) -> Result<(), LaunchStartError> {
+    if manifest.expected_script_sha256.trim().is_empty() {
+        return Err(not_ready("no launch script is cached for this host"));
+    }
+    match installed_script_sha256 {
+        Some(installed) if installed == manifest.expected_script_sha256 => Ok(()),
+        Some(installed) => Err(not_ready(&format!(
+            "the host's installed launch script ({installed}) is not the cached one ({})",
+            manifest.expected_script_sha256
+        ))),
+        None => Err(not_ready(
+            "no launch script is recorded installed on this host",
+        )),
+    }
 }
 
 /// Start through the host's installed script: fail before any call when the cached
 /// and installed hashes do not both exist and agree, naming `legacy_connect`;
 /// otherwise make exactly one remote call and read its result line.
-// TODO(n3): implement start_via_launch_script
 pub async fn start_via_launch_script(
-    _shell: &dyn RemoteShell,
-    _manifest: &LaunchManifest,
-    _installed_script_sha256: Option<&str>,
+    shell: &dyn RemoteShell,
+    manifest: &LaunchManifest,
+    installed_script_sha256: Option<&str>,
 ) -> Result<LaunchScriptResult, LaunchStartError> {
-    todo!("n3: implement start_via_launch_script")
+    run_launch_script(
+        shell,
+        manifest,
+        installed_script_sha256,
+        &start_script_command(),
+    )
+    .await
 }
 
 /// Resume through the host's installed script: the same gate and one call as
 /// [`start_via_launch_script`], with the script's `--resume` mode.
-// TODO(n3): implement resume_via_launch_script
 pub async fn resume_via_launch_script(
-    _shell: &dyn RemoteShell,
-    _manifest: &LaunchManifest,
-    _installed_script_sha256: Option<&str>,
+    shell: &dyn RemoteShell,
+    manifest: &LaunchManifest,
+    installed_script_sha256: Option<&str>,
 ) -> Result<LaunchScriptResult, LaunchStartError> {
-    todo!("n3: implement resume_via_launch_script")
+    run_launch_script(
+        shell,
+        manifest,
+        installed_script_sha256,
+        &resume_script_command(),
+    )
+    .await
+}
+
+/// [`start_via_launch_script`] and [`resume_via_launch_script`], through `command`.
+async fn run_launch_script(
+    shell: &dyn RemoteShell,
+    manifest: &LaunchManifest,
+    installed_script_sha256: Option<&str>,
+    command: &str,
+) -> Result<LaunchScriptResult, LaunchStartError> {
+    check_gate(manifest, installed_script_sha256)?;
+    let output = shell
+        .exec(tddy_remote_shell::ExecRequest::new(command).with_stdin(frame_manifest(manifest)))
+        .await
+        .map_err(|error| LaunchStartError::ScriptFailed(error.to_string()))?;
+    if output.status != 0 {
+        return Err(LaunchStartError::ScriptFailed(script_failure_words(
+            &output,
+        )));
+    }
+    read_script_result(&output.stdout)
+}
+
+/// A failed script run in its own words: its stderr, or its stdout when stderr is
+/// silent, or its bare status when both are.
+fn script_failure_words(output: &tddy_remote_shell::ExecOutput) -> String {
+    let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
+    if !stderr.is_empty() {
+        return stderr;
+    }
+    let stdout = String::from_utf8_lossy(&output.stdout).trim().to_string();
+    if !stdout.is_empty() {
+        return stdout;
+    }
+    format!("the script exited with status {}", output.status)
+}
+
+/// The script's answer: its last non-empty stdout line as [`LaunchScriptResult`].
+fn read_script_result(stdout: &[u8]) -> Result<LaunchScriptResult, LaunchStartError> {
+    let text = String::from_utf8_lossy(stdout);
+    let mut lines = text.lines().map(str::trim).filter(|line| !line.is_empty());
+    // The whole answer usually is the result line; a chatty script may print before it.
+    if let Ok(result) = serde_json::from_str::<LaunchScriptResult>(text.trim()) {
+        return Ok(result);
+    }
+    let Some(last) = lines.next_back() else {
+        return Err(LaunchStartError::BadResult(
+            "the host launch script printed no result line".to_string(),
+        ));
+    };
+    serde_json::from_str(last).map_err(|error| {
+        LaunchStartError::BadResult(format!(
+            "the host launch script's result line is not a launch result: {error}"
+        ))
+    })
 }
 
 /// The previous many-call target launch, as the start flow still runs it. The
@@ -110,16 +305,313 @@ pub trait LegacyTargetLaunch: Send + Sync {
     ) -> Result<LaunchScriptResult, LaunchStartError>;
 }
 
+/// [`LegacyTargetLaunch`] as a closure, for the wiring: the existing many-call path
+/// needs no new type, only this adapter around the function that still runs it.
+pub struct FnLegacy<F>(pub F);
+
+#[async_trait::async_trait]
+impl<F, Fut> LegacyTargetLaunch for FnLegacy<F>
+where
+    F: Fn(&LaunchManifest) -> Fut + Send + Sync,
+    Fut: std::future::Future<Output = Result<LaunchScriptResult, LaunchStartError>> + Send,
+{
+    async fn launch_legacy(
+        &self,
+        manifest: &LaunchManifest,
+    ) -> Result<LaunchScriptResult, LaunchStartError> {
+        (self.0)(manifest).await
+    }
+}
+
 /// Launch a target session: through the host's script in one call, or — only when
 /// `legacy_connect` was set explicitly by the caller — through the legacy many-call
 /// path, which never touches the script.
-// TODO(n3): implement launch_target_session
 pub async fn launch_target_session(
-    _shell: &dyn RemoteShell,
-    _manifest: &LaunchManifest,
-    _installed_script_sha256: Option<&str>,
-    _legacy_connect: bool,
-    _legacy: &dyn LegacyTargetLaunch,
+    shell: &dyn RemoteShell,
+    manifest: &LaunchManifest,
+    installed_script_sha256: Option<&str>,
+    legacy_connect: bool,
+    legacy: &dyn LegacyTargetLaunch,
 ) -> Result<LaunchScriptResult, LaunchStartError> {
-    todo!("n3: implement launch_target_session")
+    if legacy_connect {
+        return legacy.launch_legacy(manifest).await;
+    }
+    start_via_launch_script(shell, manifest, installed_script_sha256).await
+}
+
+/// How a target start reaches its launch, decided before any call is made.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum TargetLaunchGate {
+    /// `legacy_connect` was set: the previous many-call path, which never touches
+    /// the script.
+    LegacyExplicit,
+    /// No launch script is cached for the host yet: the previous many-call path, as
+    /// today. The gate engages once an operator tailors and caches a script.
+    LegacyUntailored,
+    /// A script is cached: the gate's two hashes, as [`launch_target_session`] reads
+    /// them — `expected` from the roster's cache, `installed` from what the install
+    /// recorded. A missing or stale install fails hard there, naming `legacy_connect`.
+    OneCall {
+        expected_script_sha256: String,
+        installed_script_sha256: Option<String>,
+    },
+}
+
+/// [`TargetLaunchGate`] for a target whose roster caches `cached`, if any, for the
+/// start script — `None` when nothing was ever put for this host.
+pub fn decide_target_launch(
+    legacy_connect: bool,
+    cached: Option<&tddy_host_roster::HostLaunchScript>,
+) -> TargetLaunchGate {
+    if legacy_connect {
+        return TargetLaunchGate::LegacyExplicit;
+    }
+    match cached {
+        None => TargetLaunchGate::LegacyUntailored,
+        Some(script) => TargetLaunchGate::OneCall {
+            expected_script_sha256: script.sha256.clone(),
+            installed_script_sha256: script.installed_sha256.clone(),
+        },
+    }
+}
+
+/// The start script's entry in `set`, by node 2's file name — `None` when this host
+/// has nothing cached under it.
+pub fn cached_start_script(
+    set: &tddy_host_roster::HostLaunchScriptSet,
+) -> Option<&tddy_host_roster::HostLaunchScript> {
+    set.scripts
+        .iter()
+        .find(|script| script.name == tddy_host_roster::START_SCRIPT_NAME)
+}
+
+/// The roster id suffix of `target`'s host: the part after the daemon instance id in
+/// node 1's scheme (`{local}/ssh/<alias>`, `{local}/coder/<account>/<owner>/<ws>`).
+/// The daemon instance id is left out because a start or resume reads the roster of
+/// the session it runs for, whose entries its own daemon derived.
+pub fn roster_host_id_suffix(target: &tddy_core::SessionTarget) -> Option<String> {
+    match target {
+        tddy_core::SessionTarget::Ssh { config_host, .. } => {
+            let host = config_host.trim();
+            if host.is_empty() {
+                return None;
+            }
+            Some(format!("/ssh/{host}"))
+        }
+        tddy_core::SessionTarget::Coder {
+            account_id,
+            owner,
+            workspace,
+            ..
+        } => {
+            let (account, owner, workspace) = (account_id.trim(), owner.trim(), workspace.trim());
+            if account.is_empty() || owner.is_empty() || workspace.is_empty() {
+                return None;
+            }
+            Some(format!("/coder/{account}/{owner}/{workspace}"))
+        }
+    }
+}
+
+/// The start script cached for `target`'s host in the roster of `session_dir` —
+/// `None` when nothing was ever put for this host there. Only that session's file is
+/// read: entries carry no operator, but every put for one host lands under one id,
+/// so a suffix match inside one file is exact.
+pub fn cached_script_for_launch(
+    store: &tddy_host_roster::HostRosterStore,
+    session_dir: &std::path::Path,
+    target: &tddy_core::SessionTarget,
+) -> Option<tddy_host_roster::HostLaunchScript> {
+    let suffix = roster_host_id_suffix(target)?;
+    let record = store.load(session_dir).ok()?;
+    record
+        .launch_scripts
+        .iter()
+        .find(|set| set.host_id.ends_with(suffix.as_str()))
+        .and_then(cached_start_script)
+        .cloned()
+}
+
+/// What a launch on `target` in `session_dir` does: [`decide_target_launch`] over the
+/// start script that session's roster caches for the host, if any.
+pub fn gate_for_launch(
+    store: &tddy_host_roster::HostRosterStore,
+    session_dir: &std::path::Path,
+    target: Option<&tddy_core::SessionTarget>,
+    legacy_connect: bool,
+) -> TargetLaunchGate {
+    let cached = target.and_then(|target| cached_script_for_launch(store, session_dir, target));
+    decide_target_launch(legacy_connect, cached.as_ref())
+}
+
+/// The roster id of `target`'s host, as node 1's session source derives it: the same
+/// string a put for this target's host is cached under, so the start reads back what
+/// the install recorded.
+pub fn host_id_of_session_target(
+    local_daemon_id: &str,
+    target: &tddy_core::SessionTarget,
+) -> Option<String> {
+    match target {
+        tddy_core::SessionTarget::Ssh { config_host, .. } => {
+            let host = config_host.trim();
+            if host.is_empty() {
+                return None;
+            }
+            Some(format!("{local_daemon_id}/ssh/{host}"))
+        }
+        tddy_core::SessionTarget::Coder {
+            account_id,
+            owner,
+            workspace,
+            ..
+        } => {
+            let (account, owner, workspace) = (account_id.trim(), owner.trim(), workspace.trim());
+            if account.is_empty() || owner.is_empty() || workspace.is_empty() {
+                return None;
+            }
+            Some(format!(
+                "{local_daemon_id}/coder/{account}/{owner}/{workspace}"
+            ))
+        }
+    }
+}
+
+#[cfg(test)]
+mod gate_tests {
+    use super::*;
+
+    fn a_cached_script() -> tddy_host_roster::HostLaunchScript {
+        tddy_host_roster::HostLaunchScript {
+            name: tddy_host_roster::START_SCRIPT_NAME.to_string(),
+            body: "body".to_string(),
+            sha256: "abc123".to_string(),
+            updated_unix_ms: 0,
+            installed_sha256: Some("abc123".to_string()),
+        }
+    }
+
+    #[test]
+    fn legacy_connect_selects_the_many_call_path_whatever_is_cached() {
+        assert_eq!(
+            decide_target_launch(true, Some(&a_cached_script())),
+            TargetLaunchGate::LegacyExplicit
+        );
+        assert_eq!(
+            decide_target_launch(true, None),
+            TargetLaunchGate::LegacyExplicit
+        );
+    }
+
+    #[test]
+    fn nothing_cached_stays_on_the_many_call_path() {
+        assert_eq!(
+            decide_target_launch(false, None),
+            TargetLaunchGate::LegacyUntailored
+        );
+    }
+
+    #[test]
+    fn a_cached_script_carries_both_hashes_to_the_gate() {
+        assert_eq!(
+            decide_target_launch(false, Some(&a_cached_script())),
+            TargetLaunchGate::OneCall {
+                expected_script_sha256: "abc123".to_string(),
+                installed_script_sha256: Some("abc123".to_string()),
+            }
+        );
+    }
+
+    #[test]
+    fn the_start_script_is_found_by_node_twos_file_name() {
+        let set = tddy_host_roster::HostLaunchScriptSet {
+            host_id: "h".to_string(),
+            scripts: vec![a_cached_script()],
+        };
+        assert_eq!(
+            cached_start_script(&set).map(|script| script.sha256.as_str()),
+            Some("abc123")
+        );
+        let empty = tddy_host_roster::HostLaunchScriptSet {
+            host_id: "h".to_string(),
+            scripts: Vec::new(),
+        };
+        assert_eq!(cached_start_script(&empty), None);
+    }
+
+    #[test]
+    fn the_roster_suffix_leaves_out_the_daemon_instance_id() {
+        assert_eq!(
+            roster_host_id_suffix(&tddy_core::SessionTarget::ssh("builder")),
+            Some("/ssh/builder".to_string())
+        );
+        assert_eq!(
+            roster_host_id_suffix(&tddy_core::SessionTarget::coder("acc", "owner", "ws")),
+            Some("/coder/acc/owner/ws".to_string())
+        );
+        assert_eq!(
+            roster_host_id_suffix(&tddy_core::SessionTarget::ssh("   ")),
+            None
+        );
+    }
+
+    #[test]
+    fn the_gate_reads_the_sessions_own_roster() {
+        let fs = std::sync::Arc::new(tddy_fs::MemFs::new());
+        let store = tddy_host_roster::HostRosterStore::new(fs);
+        let session_dir = std::path::Path::new("/sessions/session-1");
+        let target = tddy_core::SessionTarget::ssh("builder");
+
+        // Nothing put for the host: the many-call path, as today.
+        assert_eq!(
+            gate_for_launch(&store, session_dir, Some(&target), false),
+            TargetLaunchGate::LegacyUntailored
+        );
+        // `legacy_connect` wins even once a script is cached.
+        store
+            .put_launch_script(
+                session_dir,
+                "local/ssh/builder",
+                "tddy-start-session",
+                "#!/bin/sh",
+                1,
+            )
+            .expect("the script is cached");
+        assert_eq!(
+            gate_for_launch(&store, session_dir, Some(&target), true),
+            TargetLaunchGate::LegacyExplicit
+        );
+        // A cached script engages the one-call gate, uninstalled as recorded.
+        assert_eq!(
+            gate_for_launch(&store, session_dir, Some(&target), false),
+            TargetLaunchGate::OneCall {
+                expected_script_sha256: tddy_host_roster::launch_script_sha256("#!/bin/sh"),
+                installed_script_sha256: None,
+            }
+        );
+        // Another host's scripts do not engage this target's gate.
+        let other = tddy_core::SessionTarget::ssh("other");
+        assert_eq!(
+            gate_for_launch(&store, session_dir, Some(&other), false),
+            TargetLaunchGate::LegacyUntailored
+        );
+    }
+
+    #[test]
+    fn host_ids_match_the_session_sources_scheme() {
+        assert_eq!(
+            host_id_of_session_target("local", &tddy_core::SessionTarget::ssh("  alias  ")),
+            Some("local/ssh/alias".to_string())
+        );
+        assert_eq!(
+            host_id_of_session_target(
+                "local",
+                &tddy_core::SessionTarget::coder("acc", "owner", "ws")
+            ),
+            Some("local/coder/acc/owner/ws".to_string())
+        );
+        assert_eq!(
+            host_id_of_session_target("local", &tddy_core::SessionTarget::ssh("   ")),
+            None
+        );
+    }
 }

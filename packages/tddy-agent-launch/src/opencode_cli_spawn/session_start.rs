@@ -72,6 +72,9 @@ pub(crate) struct CliSessionStart<'a> {
     /// The target the session's agent runs on (`StartSessionRequest.target`), when it named one:
     /// the checkout is cut on it and the agent is launched there.
     pub target: Option<tddy_core::SessionTarget>,
+    /// `StartSessionRequest.legacy_connect`: run the target launch through the previous
+    /// many-call path explicitly. Refused without a target, before anything is created.
+    pub legacy_connect: bool,
     /// Who the start's caller is, as their session token resolved: the owner of the vault a
     /// Coder target's account is read from.
     pub subject: String,

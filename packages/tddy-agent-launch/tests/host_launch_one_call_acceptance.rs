@@ -79,7 +79,10 @@ async fn a_ready_host_is_started_with_exactly_one_remote_call() {
     match &calls[0] {
         ShellCall::Exec(request) => {
             assert_eq!(request.command, "~/.tddy/bin/tddy-start-session");
-            let stdin = request.stdin.clone().expect("the call carries the manifest");
+            let stdin = request
+                .stdin
+                .clone()
+                .expect("the call carries the manifest");
             assert_eq!(
                 unframe_manifest(&stdin).expect("the stdin unframes"),
                 a_manifest()

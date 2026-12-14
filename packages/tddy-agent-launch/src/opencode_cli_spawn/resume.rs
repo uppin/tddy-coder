@@ -206,6 +206,7 @@ impl crate::launch_ports::LaunchSessions {
                 // file-placing or agent steps, because it runs none of them.
                 tmux_relives: matches!(tmux_agent, TmuxAgentState::Running),
                 reattach_only: mode == ResumeMode::ReattachOnly,
+                legacy_connect: req.legacy_connect,
             },
         )
         .await?;
@@ -319,6 +320,7 @@ async fn resume_cli_harness_session(
         progress,
         tmux_relives,
         reattach_only,
+        legacy_connect,
     } = session;
     let SplitLaunchParts {
         args: split_args,
@@ -444,6 +446,12 @@ async fn resume_cli_harness_session(
                     pointer: session_pointer.clone(),
                     startup_window,
                     start_timeout,
+                    launch_gate: crate::launch_manifest::gate_for_launch(
+                        &tddy_host_roster::HostRosterStore::new(std::sync::Arc::clone(&fs)),
+                        session_dir,
+                        meta.target.as_ref(),
+                        legacy_connect,
+                    ),
                     hook_token: meta.hook_token.clone(),
                     hook_delivery: hook_delivery.clone(),
                     hook_followers: hook_followers.clone(),

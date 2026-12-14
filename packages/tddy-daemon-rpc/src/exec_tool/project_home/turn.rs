@@ -69,6 +69,7 @@ impl ProjectHomeTurnPort for DaemonProjectHome {
             .resume_session_at_session_coordinate(tddy_rpc::Request::direct(ResumeSessionRequest {
                 session_token: self.session_token.clone(),
                 session_id: target.session_id.clone(),
+                legacy_connect: false,
             }))
             .await
             .map_err(|status| format!("cannot resume: {}", status.message()))?;

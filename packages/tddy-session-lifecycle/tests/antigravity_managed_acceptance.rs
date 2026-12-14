@@ -263,6 +263,7 @@ async fn antigravity_managed_workflow_start_and_resume_wires_mcp_and_prompt_over
         .resume_session(Request::direct(ResumeSessionRequest {
             session_token: VALID_TOKEN.to_string(),
             session_id: session_id.clone(),
+            legacy_connect: false,
         }))
         .await
         .expect("managed antigravity-cli ResumeSession must succeed");

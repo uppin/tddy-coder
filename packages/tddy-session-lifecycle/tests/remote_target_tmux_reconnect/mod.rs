@@ -916,6 +916,7 @@ async fn a_streamed_resume_of_a_target_session_reports_each_remote_call_it_ran()
                 session_token: VALID_TOKEN.to_string(),
                 session_id: session_id.clone(),
                 mode: tddy_service::proto::session::ResumeMode::Resume as i32,
+                legacy_connect: false,
             },
         ))
         .await

@@ -67,6 +67,9 @@ pub(super) struct ResumedSession<'a> {
     /// A re-attach-only resume's launch refuses a gone tmux session instead of relaunching, so
     /// the mode's promise holds even when the tmux dies between this resume's two probes.
     pub(in crate::opencode_cli_spawn) reattach_only: bool,
+    /// `ResumeSessionRequest.legacy_connect`: relaunch through the previous many-call path
+    /// explicitly. Refused without a recorded target, before anything is re-wired.
+    pub(in crate::opencode_cli_spawn) legacy_connect: bool,
 }
 
 /// A session whose worktree is gone has nothing for its agent to continue.

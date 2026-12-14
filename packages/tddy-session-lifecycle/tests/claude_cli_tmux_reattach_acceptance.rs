@@ -469,6 +469,7 @@ async fn resume_of_a_live_tmux_run_session_reattaches_instead_of_relaunching() {
         .resume_session(Request::direct(ResumeSessionRequest {
             session_token: VALID_TOKEN.to_string(),
             session_id: session_id.clone(),
+            legacy_connect: false,
         }))
         .await
         .expect("ResumeSession");
@@ -509,6 +510,7 @@ async fn resume_of_a_tmux_run_session_whose_tmux_session_is_gone_starts_fresh() 
         .resume_session(Request::direct(ResumeSessionRequest {
             session_token: VALID_TOKEN.to_string(),
             session_id: session_id.clone(),
+            legacy_connect: false,
         }))
         .await
         .expect("ResumeSession");
@@ -573,6 +575,7 @@ async fn resuming_a_live_session_on_the_same_daemon_keeps_its_toolcall_socket_an
         .resume_session(Request::direct(ResumeSessionRequest {
             session_token: VALID_TOKEN.to_string(),
             session_id: session_id.clone(),
+            legacy_connect: false,
         }))
         .await
         .expect("ResumeSession");
@@ -892,6 +895,7 @@ async fn the_streamed_resume_of(
                 session_token: VALID_TOKEN.to_string(),
                 session_id: session_id.to_string(),
                 mode: mode as i32,
+                legacy_connect: false,
             },
         ))
         .await?

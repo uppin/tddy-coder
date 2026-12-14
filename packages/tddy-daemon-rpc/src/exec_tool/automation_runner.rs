@@ -379,6 +379,7 @@ impl AutomationPorts for AutomationDelivery {
             .resume_session_at_session_coordinate(tddy_rpc::Request::direct(ResumeSessionRequest {
                 session_token: self.token_of(&automation.scope)?,
                 session_id: session_id.to_string(),
+                legacy_connect: false,
             }))
             .await
             .map_err(|status| format!("cannot resume: {}", status.message()))?;

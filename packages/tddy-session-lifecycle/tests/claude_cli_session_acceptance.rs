@@ -555,6 +555,7 @@ async fn claude_cli_session_resume_relaunches_in_worktree() {
         .resume_session(Request::direct(ResumeSessionRequest {
             session_token: VALID_TOKEN.to_string(),
             session_id: session_id.to_string(),
+            legacy_connect: false,
         }))
         .await
         .expect("ResumeSession must succeed for an inactive claude-cli session");

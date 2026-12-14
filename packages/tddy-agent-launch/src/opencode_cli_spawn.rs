@@ -106,6 +106,7 @@ pub(crate) async fn start_cli_harness_session(
         managed,
         role,
         session_tool_token,
+        legacy_connect,
     } = start;
     let project_id = project_id.trim();
     let repo_path = repo_path.trim();
@@ -356,6 +357,12 @@ pub(crate) async fn start_cli_harness_session(
                 pointer: wiring.session_pointer.clone(),
                 startup_window: config.spawn_startup_grace_period(),
                 start_timeout: config.remote_agent_start_timeout(),
+                launch_gate: crate::launch_manifest::gate_for_launch(
+                    &tddy_host_roster::HostRosterStore::new(std::sync::Arc::clone(&fs)),
+                    &session_dir,
+                    target.as_ref(),
+                    legacy_connect,
+                ),
                 hook_token: wiring.hooks.as_ref().map(|hooks| hooks.hook_token.clone()),
                 hook_delivery: hook_delivery.clone(),
                 hook_followers: hook_followers.clone(),

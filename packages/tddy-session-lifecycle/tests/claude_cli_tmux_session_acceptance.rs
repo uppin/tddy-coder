@@ -298,6 +298,7 @@ async fn resuming_a_terminated_tmux_run_session_starts_a_fresh_tmux_session_with
         .resume_session(Request::direct(ResumeSessionRequest {
             session_token: VALID_TOKEN.to_string(),
             session_id: session_id.clone(),
+            legacy_connect: false,
         }))
         .await
         .expect("ResumeSession");

@@ -115,6 +115,7 @@ impl WarpDaemon {
             .resume_session(Request::direct(ResumeSessionRequest {
                 session_token: VALID_TOKEN.to_string(),
                 session_id: session_id.to_string(),
+                legacy_connect: false,
             }))
             .await
             .map(|_| ())
