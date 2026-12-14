@@ -146,7 +146,7 @@ fn repo_argument(args: &Value) -> Result<String, String> {
     }
 }
 
-/// The eleven tools' definitions.
+/// The thirteen tools' definitions.
 pub fn host_tool_defs() -> Vec<ToolDef> {
     let host_id = json!({ "type": "string", "description": "A host id as ListHosts answers it." });
     vec![

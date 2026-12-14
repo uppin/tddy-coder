@@ -1,0 +1,24 @@
+# oversized-file: roster.rs
+
+**Location:** `packages/tddy-host-roster/src/roster.rs`
+**Category:** oversized-file
+**Detected:** 2026-12-14 — `/pr-wrap` step 3.5 file-length gate over PR #1239 (`#host-launch` 5/5);
+measured to the first `#[cfg(test)]`
+**Metrics:** **518 production lines** (459 on the stack base `1ea12d57`) · budget 500 · 1.04× over
+**Restructure:** not designed — the worktree-scope store and key normalisation beside the
+host-scope roster they extend is the obvious seam
+**Status:** Open — pushed past 500 by #1239 (+59); split deferred to a follow-up after the
+`#host-launch` stack lands, per the operator ruling (no splits in this streak) —
+**unclaimed**
+
+## Measurement history
+
+| Run | Production lines | Note |
+|---|---|---|
+| 2026-12-14 | 459 → 518 | #1239: the worktree script scope on the roster model, its repository key and the put/get set. Not split: operator ruling defers all splits in this streak |
+
+## What would close it
+
+A measured production-line count at or below 500, by moving the worktree scope (key
+normalisation and set storage) beside the host scope it extends (one scope-parameterised core),
+leaving only the roster dispatch in the parent.
