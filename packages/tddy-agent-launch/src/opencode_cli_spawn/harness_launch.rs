@@ -208,8 +208,7 @@ async fn launch_through_the_host_script(
     let mut passed = agent.spec.passed_env(std::env::vars_os());
     passed.extend(plan.env);
     passed.extend(env);
-    let mut environment: std::collections::BTreeMap<String, String> =
-        passed.into_iter().collect();
+    let mut environment: std::collections::BTreeMap<String, String> = passed.into_iter().collect();
     // A hooked agent on a target reports with the tddy-tools shim: install this
     // session's copy beside it and put its directory on the agent's PATH, before the
     // manifest the agent starts from is built. Without a hook token nothing follows
@@ -441,10 +440,9 @@ pub(super) async fn launch(
                 Some((_, existing)) => {
                     crate::shim_install::shim_path_value(&install.shim_dir, existing)
                 }
-                None => crate::shim_install::shim_path_value(
-                    &install.shim_dir,
-                    &install.target_path,
-                ),
+                None => {
+                    crate::shim_install::shim_path_value(&install.shim_dir, &install.target_path)
+                }
             };
             if let Some(entry) = env.iter_mut().find(|(name, _)| name == "PATH") {
                 entry.1 = path;

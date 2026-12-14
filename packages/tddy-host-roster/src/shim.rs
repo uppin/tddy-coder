@@ -22,7 +22,10 @@ pub fn shim_dir_in_worktree(worktree: &std::path::Path) -> std::path::PathBuf {
 pub fn tddy_tools_shim(hook_token: &str, hook_log_path: &str, messages_path: &str) -> String {
     const SCRIPT: &str = include_str!("shim_script.sh");
     SCRIPT
-        .replace("__TDDY_SHIM_HOOK_TOKEN__", &tddy_core::shell_single_quote(hook_token))
+        .replace(
+            "__TDDY_SHIM_HOOK_TOKEN__",
+            &tddy_core::shell_single_quote(hook_token),
+        )
         .replace(
             "__TDDY_SHIM_HOOK_LOG__",
             &tddy_core::shell_single_quote(hook_log_path),

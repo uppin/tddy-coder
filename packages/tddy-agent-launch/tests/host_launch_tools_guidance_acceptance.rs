@@ -3,14 +3,16 @@
 //! business, not the agent's. Feature:
 //! docs/dev/1-WIP/2026-12-13-host-launch-tools-shim-prd.md
 
-use tddy_agent_launch::back_channel::{back_channel_for, BackChannel, BackChannelInputs, ChildPlacement};
+use tddy_agent_launch::back_channel::{
+    back_channel_for, BackChannel, BackChannelInputs, ChildPlacement,
+};
 use tddy_coding_agent_specs::CodingAgentSpec;
 
 fn an_agent() -> CodingAgentSpec {
     // A built-in spec; the channel choice under test is the placement's, not its.
     let tools = tempfile::tempdir().expect("a tools directory");
-    let registry =
-        tddy_coding_agent_specs::load_agent_registry(tools.path()).expect("the built-in agents load");
+    let registry = tddy_coding_agent_specs::load_agent_registry(tools.path())
+        .expect("the built-in agents load");
     CodingAgentSpec::of(registry.get("opencode").expect("registered")).expect("a coding agent")
 }
 
@@ -44,10 +46,17 @@ fn the_target_guidance_names_tddy_tools_and_never_says_the_machine_has_none() {
 
     // When it is rendered
     let guidance = reports
-        .guidance_at(&agent, Some(std::path::Path::new("/home/coder/tree")), Some("tok"))
+        .guidance_at(
+            &agent,
+            Some(std::path::Path::new("/home/coder/tree")),
+            Some("tok"),
+        )
         .expect("guidance is rendered");
 
     // Then it sends with tddy-tools, and the old no-tddy-tools wording is gone
-    assert!(guidance.contains("tddy-tools send --to orchestrator-1"), "{guidance}");
+    assert!(
+        guidance.contains("tddy-tools send --to orchestrator-1"),
+        "{guidance}"
+    );
     assert!(!guidance.contains("has no `tddy-tools`"), "{guidance}");
 }

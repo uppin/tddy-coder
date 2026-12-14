@@ -48,8 +48,9 @@ pub async fn install_target_shim(
     }
     let target_path = String::from_utf8_lossy(&output.stdout).into_owned();
     if target_path.is_empty() {
-        return Err("the target tddy-tools shim was not installed: the target reported no PATH"
-            .to_string());
+        return Err(
+            "the target tddy-tools shim was not installed: the target reported no PATH".to_string(),
+        );
     }
     Ok(ShimInstall {
         shim_dir,
@@ -99,13 +100,9 @@ mod tests {
         let (shell, worktree, body) = an_install();
 
         // When the session's shim is installed
-        let install = install_target_shim(
-            &shell,
-            std::path::Path::new(&worktree),
-            "hook-token-1",
-        )
-        .await
-        .expect("the install succeeds");
+        let install = install_target_shim(&shell, std::path::Path::new(&worktree), "hook-token-1")
+            .await
+            .expect("the install succeeds");
 
         // Then the one call wrote the rendered shim and the PATH came back with it
         assert_eq!(

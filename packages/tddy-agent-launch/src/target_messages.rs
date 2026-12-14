@@ -6,7 +6,9 @@
 use serde::Serialize;
 use tddy_remote_shell::{ExecRequest, RemoteShell};
 
-use tddy_session_activity::session_notifications::{SessionNotification, SessionNotificationSubscriber};
+use tddy_session_activity::session_notifications::{
+    SessionNotification, SessionNotificationSubscriber,
+};
 
 /// One message addressed to a target child, as its monitor prints it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -177,10 +179,7 @@ mod tests {
 
         // Then the refusal names the session with no target inbox
         let refused = refused.expect_err("no inbox is a refusal");
-        assert!(
-            refused.to_string().contains("child-session"),
-            "{refused}"
-        );
+        assert!(refused.to_string().contains("child-session"), "{refused}");
     }
 }
 
@@ -191,9 +190,10 @@ impl SessionNotificationSubscriber for TargetInboxSubscriber {
     }
 
     fn wants(&self, notification: &SessionNotification) -> bool {
-        notification.message.as_ref().is_some_and(|message| {
-            self.followers.has_hook_follower(&message.to_session_id)
-        })
+        notification
+            .message
+            .as_ref()
+            .is_some_and(|message| self.followers.has_hook_follower(&message.to_session_id))
     }
 
     async fn deliver(&self, notification: &SessionNotification) -> anyhow::Result<()> {

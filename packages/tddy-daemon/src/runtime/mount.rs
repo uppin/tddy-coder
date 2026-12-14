@@ -39,8 +39,7 @@ pub(super) struct Shared {
         Arc<tddy_session_lifecycle::session_notifications::SessionNotificationBus>,
     /// The hook-log followers the bus's target-inbox subscriber delivers through, owned
     /// by the session host once it is built (`#host-launch` 4/5).
-    pub(super) target_hook_followers:
-        tddy_agent_launch::remote_hook_follower::RemoteHookFollowers,
+    pub(super) target_hook_followers: tddy_agent_launch::remote_hook_follower::RemoteHookFollowers,
     /// The project notification log the bus records into, which the project-home inbox tools read
     /// (`#home-inbox` 7/8).
     pub(super) project_notification_log:

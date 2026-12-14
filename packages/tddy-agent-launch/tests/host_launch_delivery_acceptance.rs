@@ -73,8 +73,7 @@ fn a_target() -> ATarget {
     let worktree = dir.path().join("worktree");
     std::fs::create_dir_all(worktree.join(".tddy")).expect("the worktree .tddy dir");
     let hook_log = worktree.join(".tddy/hooks.log");
-    let messages = tddy_core::remote_messages_file_in(&worktree);
-    let messages = std::path::PathBuf::from(messages);
+    let messages = std::path::PathBuf::from(tddy_core::remote_messages_file_in(&worktree));
     let shim = dir.path().join("tddy-tools");
     std::fs::write(
         &shim,
@@ -101,7 +100,11 @@ fn run_shim(target: &ATarget, args: &[&str]) -> (String, String) {
         .stdin(Stdio::null())
         .output()
         .expect("the shim runs");
-    assert!(output.status.success(), "shim {args:?}: {}", String::from_utf8_lossy(&output.stderr));
+    assert!(
+        output.status.success(),
+        "shim {args:?}: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
     (
         String::from_utf8_lossy(&output.stdout).into_owned(),
         String::from_utf8_lossy(&output.stderr).into_owned(),
@@ -119,7 +122,10 @@ async fn a_shim_send_reaches_the_orchestrator_through_the_daemon_with_the_same_m
     // And the daemon follows the hook log the shim appended to
     let answer: serde_json::Value =
         serde_json::from_str(stdout.trim()).expect("the send answer is JSON");
-    let printed_id = answer["message_id"].as_str().expect("a message id").to_string();
+    let printed_id = answer["message_id"]
+        .as_str()
+        .expect("a message id")
+        .to_string();
     let log = std::fs::read_to_string(&target.hook_log).expect("the hook log was appended");
     let line = log.lines().next().expect("one hook line");
     let parsed = HookLine::parse(line, HOOK_TOKEN).expect("the follower parses the line");

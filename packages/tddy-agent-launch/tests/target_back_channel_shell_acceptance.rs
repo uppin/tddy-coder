@@ -59,10 +59,7 @@ fn run_in(shell: &str, command: &str, worktree: &Path, cwd: &Path) {
         .arg(command)
         .current_dir(cwd)
         .stdin(std::process::Stdio::null())
-        .env(
-            "PATH",
-            format!("{}:{base}", shim_dir.to_string_lossy()),
-        )
+        .env("PATH", format!("{}:{base}", shim_dir.to_string_lossy()))
         .output()
         .unwrap_or_else(|e| {
             panic!(

@@ -3,7 +3,7 @@
 //! file. Feature: docs/dev/1-WIP/2026-12-13-host-launch-tools-shim-prd.md
 
 use std::io::Write as _;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::process::{Command, Stdio};
 
 use pretty_assertions::assert_eq;
@@ -89,7 +89,12 @@ fn send_prints_the_desktop_answer_and_appends_the_message_event_to_the_hook_log(
     let answer: serde_json::Value =
         serde_json::from_str(stdout.trim()).expect("the answer is one JSON line");
     assert_eq!(answer["to_session_id"], "orchestrator-1");
-    assert!(answer["message_id"].as_str().is_some_and(|id| !id.is_empty()), "{answer}");
+    assert!(
+        answer["message_id"]
+            .as_str()
+            .is_some_and(|id| !id.is_empty()),
+        "{answer}"
+    );
     assert!(answer["sent_at_unix_ms"].as_u64().is_some(), "{answer}");
     let lines = hook_lines(&world);
     assert_eq!(lines.len(), 1);
@@ -186,7 +191,3 @@ fn an_unsupported_subcommand_fails_naming_that_it_is_not_on_a_target() {
     assert_ne!(code, 0);
     assert!(stderr.contains("not available on a target"), "{stderr}");
 }
-
-// The shim is a file an install places; Path is used by the world helper above.
-#[allow(dead_code)]
-fn _path_marker(_: &Path) {}
