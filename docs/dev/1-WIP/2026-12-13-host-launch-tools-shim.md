@@ -71,4 +71,20 @@ then the guidance and delivery changes that make them pass in this same PR.
 - [x] Create failing acceptance tests
 - [x] Run acceptance tests (verify they fail)
 - [x] USER REVIEW — acceptance tests
-- [ ] Implement to green, validate, wrap
+- [x] Implement to green
+- [ ] Validate, wrap
+
+## Green notes
+
+- The shim installs per session into `<worktree>/.tddy/bin/tddy-tools`, not the
+  shared `~/.tddy/bin`: the baked hook token is per session, so a shared copy
+  could only carry one session's. One install exec (mkdir, cat from stdin,
+  chmod) also reports the target's login `PATH`, which the launch prepends the
+  shim dir to — in the manifest environment for the one-call path, in the remote
+  command env for the legacy path.
+- `LaunchManifest` gains no field: the install rides a direct exec, and `n5`
+  extends the manifest with `worktree_scripts` later.
+- The daemon's bus carries `TargetInboxSubscriber` (built in `open_shared` from
+  the one follower registry the host adopts), so a posted message for a followed
+  target session lands in its worktree messages file, and a shim `send` keeps the
+  `message_id` it printed all the way to the orchestrator.

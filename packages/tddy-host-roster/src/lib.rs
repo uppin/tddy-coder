@@ -22,7 +22,7 @@ pub mod store;
 
 pub use disk::{peer_disk_failure, RemoteShellDiskProbe};
 pub use examples::example_launch_script;
-pub use shim::{tddy_tools_shim, TDDY_TOOLS_SHIM_NAME};
+pub use shim::{shim_dir_in_worktree, tddy_tools_shim, TDDY_TOOLS_SHIM_NAME};
 pub use install::{
     install_launch_scripts, probe_launch_scripts, LaunchInstallOutcome, LAUNCH_BIN_DIR,
     START_SCRIPT_NAME,

@@ -7,9 +7,10 @@
 //! - **native** — a child whose agent has native peer messaging (`coding_agent.peer_name`), on the
 //!   same host as an orchestrator that has it too, messages the orchestrator by its peer name;
 //! - **tddy-tools** — any other local child runs `tddy-tools send` to the orchestrator's session;
-//! - **hook log** — a child on a target (Coder, SSH) has no `tddy-tools`: it appends a
-//!   [`REMOTE_MESSAGE_EVENT`](tddy_core::REMOTE_MESSAGE_EVENT) line to its worktree's hook log, which
-//!   the daemon already follows, and the follower posts it to the orchestrator.
+//! - **target tddy-tools** — a child on a target (Coder, SSH) runs the `tddy-tools` shim the launch
+//!   installed beside it: `send` appends a [`REMOTE_MESSAGE_EVENT`](tddy_core::REMOTE_MESSAGE_EVENT)
+//!   line to its worktree's hook log, which the daemon already follows, and the follower posts it to
+//!   the orchestrator. The hook log is the shim's business, not the agent's.
 //!
 //! A session's peer name is a function of its id ([`native_peer_name_of`]), so nothing extra is
 //! recorded: whoever knows a session id and its agent knows how to address it natively.
@@ -50,7 +51,8 @@ pub enum BackChannel {
 pub enum ChildPlacement<'a> {
     /// On the orchestrator's host.
     Local,
-    /// On a target: its hook token and its hook log's path there.
+    /// On a target, with the `tddy-tools` shim the launch installed beside the agent: its hook
+    /// token and its hook log's path there, which the shim — not the agent — writes to.
     Target {
         hook_token: &'a str,
         hook_log_path: String,
@@ -92,13 +94,12 @@ pub fn native_peer_name_of(session_id: &str) -> String {
     format!("tddy-{session_id}")
 }
 
-/// The channel a child described by `inputs` reports back over.
+/// The channel a child described by `inputs` reports back over. A target child reports
+/// with the `tddy-tools` shim the launch installed beside it — never by appending to its
+/// hook log itself, which is the shim's business.
 pub fn back_channel_for(inputs: &BackChannelInputs<'_>) -> BackChannel {
     match &inputs.placement {
-        ChildPlacement::Target {
-            hook_token,
-            hook_log_path,
-        } => hook_log_channel(hook_token, hook_log_path),
+        ChildPlacement::Target { .. } => BackChannel::ToolsSend,
         ChildPlacement::Local
             if inputs.child_agent.peer_name().is_some()
                 && inputs.orchestrator_agent.peer_name().is_some() =>
@@ -108,26 +109,6 @@ pub fn back_channel_for(inputs: &BackChannelInputs<'_>) -> BackChannel {
             }
         }
         ChildPlacement::Local => BackChannel::ToolsSend,
-    }
-}
-
-/// The hook-log channel: [`tddy_core::remote_hook_command`] for the message event, run by an explicit
-/// POSIX `sh`.
-///
-/// The agent runs the guidance's line in its own login shell, and the line pipes the report into
-/// the command. A hook's command reads its payload as its own stdin, but here the command is the
-/// last element of a pipeline, and zsh — a Coder workspace's and macOS's login shell — runs that
-/// element in the current shell, expanding the command's `$(cat …)` before stdin is the pipe: the
-/// report reached the log empty and was dropped. Under `sh -c` the command's stdin is the pipe in
-/// every shell.
-fn hook_log_channel(hook_token: &str, hook_log_path: &str) -> BackChannel {
-    let command =
-        tddy_core::remote_hook_command(tddy_core::REMOTE_MESSAGE_EVENT, hook_token, hook_log_path);
-    BackChannel::HookLog {
-        command: format!(
-            "sh -c {}",
-            crate::remote_hook_follower::shell_quote(&command)
-        ),
     }
 }
 
@@ -198,14 +179,7 @@ impl ReportsTo<'_> {
                 child_agent,
                 placement,
             }),
-            (None, ChildPlacement::Local) => BackChannel::ToolsSend,
-            (
-                None,
-                ChildPlacement::Target {
-                    hook_token,
-                    hook_log_path,
-                },
-            ) => hook_log_channel(hook_token, &hook_log_path),
+            (None, _) => BackChannel::ToolsSend,
         };
         back_channel_guidance(&self.orchestrator_session_id, &channel)
     }

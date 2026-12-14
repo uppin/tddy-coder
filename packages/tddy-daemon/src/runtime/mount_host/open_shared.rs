@@ -52,6 +52,13 @@ impl BuildContext {
             tddy_daemon_rpc::exec_tool::automation_runner::AutomationTrigger::channel(Arc::clone(
                 sessions_base_resolver,
             ));
+        // One registry for the whole daemon: the followers the re-attached target
+        // chains register into, whose shell and worktree a posted message for a
+        // followed target session is delivered through (#host-launch 4/5). Built here —
+        // before the bus that carries its subscriber below and the host that owns it —
+        // so both share this one.
+        let target_hook_followers =
+            tddy_agent_launch::remote_hook_follower::RemoteHookFollowers::new();
         let session_notification_bus = {
             let bus = tddy_session_lifecycle::session_notifications::SessionNotificationBus::new()
                 .with_subscriber(Arc::new(
@@ -61,6 +68,13 @@ impl BuildContext {
                 ));
             let bus = bus.with_subscriber(Arc::new(
                 tddy_session_lifecycle::session_notification_subscribers::SessionNotificationStreamSubscriber::new(),
+            ));
+            // Messages posted for a followed target session land in its worktree
+            // messages file, where its `tddy-tools monitor` prints them.
+            let bus = bus.with_subscriber(Arc::new(
+                tddy_agent_launch::target_messages::TargetInboxSubscriber::new(
+                    target_hook_followers.clone(),
+                ),
             ));
             let bus = bus.with_subscriber(Arc::clone(&project_notification_log));
             // After the log, so a wake reads a record the log already holds.
@@ -112,6 +126,7 @@ impl BuildContext {
         Ok(Shared {
             model_registry,
             session_notification_bus,
+            target_hook_followers,
             project_notification_log,
             session_watches: open_session_watches(tddy_data_dir)?,
             session_liveness,

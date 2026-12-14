@@ -208,12 +208,31 @@ async fn launch_through_the_host_script(
     let mut passed = agent.spec.passed_env(std::env::vars_os());
     passed.extend(plan.env);
     passed.extend(env);
+    let mut environment: std::collections::BTreeMap<String, String> =
+        passed.into_iter().collect();
+    // A hooked agent on a target reports with the tddy-tools shim: install this
+    // session's copy beside it and put its directory on the agent's PATH, before the
+    // manifest the agent starts from is built. Without a hook token nothing follows
+    // the session, so no shim is needed.
+    if let Some(token) = &remote.hook_token {
+        let install =
+            crate::shim_install::install_target_shim(remote.shell.as_ref(), worktree_path, token)
+                .await
+                .map_err(|error| {
+                    failed(format!("its tddy-tools shim was not installed: {error}"))
+                })?;
+        let base = environment.remove("PATH").unwrap_or(install.target_path);
+        environment.insert(
+            "PATH".to_string(),
+            crate::shim_install::shim_path_value(&install.shim_dir, &base),
+        );
+    }
     let manifest = LaunchManifest {
         session_id: session_id.to_string(),
         worktree_path: worktree_path.to_string_lossy().into_owned(),
         files,
         agent_argv: plan.argv,
-        environment: passed.into_iter().collect(),
+        environment,
         expected_script_sha256: expected_script_sha256.to_string(),
     };
     // The legacy path is unreachable past the gate: this arm runs only when the gate read a
@@ -359,7 +378,7 @@ pub(super) async fn launch(
         slots,
         kind,
         model,
-        env,
+        mut env,
         on_exit,
         remote,
         followers,
@@ -406,6 +425,33 @@ pub(super) async fn launch(
             ),
             _ => None,
         };
+        // The same agent reports with the tddy-tools shim the guidance names: install this
+        // session's copy beside it, on the PATH the remote command carries, before it starts.
+        if let Some(token) = &remote.hook_token {
+            let install =
+                crate::shim_install::install_target_shim(shell.as_ref(), worktree_path, token)
+                    .await
+                    .map_err(|error| {
+                        Status::internal(format!(
+                            "failed to spawn {kind}: its tddy-tools shim was not installed: \
+                             {error}"
+                        ))
+                    })?;
+            let path = match env.iter().find(|(name, _)| name == "PATH") {
+                Some((_, existing)) => {
+                    crate::shim_install::shim_path_value(&install.shim_dir, existing)
+                }
+                None => crate::shim_install::shim_path_value(
+                    &install.shim_dir,
+                    &install.target_path,
+                ),
+            };
+            if let Some(entry) = env.iter_mut().find(|(name, _)| name == "PATH") {
+                entry.1 = path;
+            } else {
+                env.push(("PATH".to_string(), path));
+            }
+        }
         // The session's exit stops its followers and removes its log, after the launch's own
         // exit work: the registry entries are registered below, once the agent is up. In tmux the
         // exit is the attached client's, and the agent may well outlive it — a dropped ssh, a

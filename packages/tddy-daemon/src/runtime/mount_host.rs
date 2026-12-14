@@ -313,6 +313,7 @@ impl BuildContext {
             .with_approval_routes(Arc::clone(&approval_routes)),
         ))
         .with_session_notification_bus(session_notification_bus)
+        .with_remote_hook_followers(shared.target_hook_followers.clone())
         .with_project_notification_log(Arc::clone(&shared.project_notification_log))
         .with_session_tokens(session_tokens.clone())
         .with_askpass_endpoint(askpass_endpoint)

@@ -338,6 +338,17 @@ impl DaemonSessionHost {
         self
     }
 
+    /// Adopt the daemon's hook-follower registry (builder pattern): the registry the
+    /// notification bus's target-inbox subscriber delivers through, so both share the one
+    /// the re-attached target chains register into (#host-launch 4/5).
+    pub fn with_remote_hook_followers(
+        mut self,
+        followers: tddy_agent_launch::remote_hook_follower::RemoteHookFollowers,
+    ) -> Self {
+        self.registries.remote_hook_followers = followers;
+        self
+    }
+
     /// Attach an idle-timeout tracker to this service (builder pattern).
     ///
     /// When set, every RPC handler calls `tracker.record_activity()` so the relay daemon does
