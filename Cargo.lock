@@ -13361,6 +13361,7 @@ dependencies = [
  "tddy-model-registry",
  "tddy-process-capture",
  "tddy-projects",
+ "tddy-remote-shell",
  "tddy-room-testkit",
  "tddy-rpc",
  "tddy-sandbox",

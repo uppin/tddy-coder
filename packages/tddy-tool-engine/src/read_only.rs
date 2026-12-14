@@ -155,6 +155,8 @@ mod tests {
                 "mcp__tddy-tools__PutHostLaunchScript",
                 "mcp__tddy-tools__GetHostLaunchScripts",
                 "mcp__tddy-tools__GetHostLaunchScriptExample",
+                "mcp__tddy-tools__InstallHostLaunchScripts",
+                "mcp__tddy-tools__ProbeHostLaunchScripts",
                 "mcp__tddy-tools__SendSessionMessage",
                 "mcp__tddy-tools__ResumeSession",
                 "mcp__tddy-tools__SetSessionMark",

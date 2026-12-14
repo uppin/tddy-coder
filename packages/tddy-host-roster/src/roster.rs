@@ -11,10 +11,10 @@ use tddy_task::TaskRegistry;
 use tokio::sync::broadcast;
 
 use crate::model::{
-    ManualHost, RosterEntry, RosterError, RosterHostKind, RosterHostView, RosterOrigin,
-    RosterUpdate,
+    HostLaunchScript, ManualHost, RosterEntry, RosterError, RosterHostKind, RosterHostView,
+    RosterOrigin, RosterUpdate,
 };
-use crate::ports::{DiskProbe, HostDirectory, RosterClock, RosterSessionSource};
+use crate::ports::{DiskProbe, HostDirectory, RosterClock, RosterSessionSource, ShellForHost};
 use crate::probe::HostCache;
 use crate::store::HostRosterStore;
 
@@ -30,6 +30,8 @@ pub struct HostRosterDeps {
     pub lifecycles: Arc<dyn HostLifecycleResolver>,
     pub tasks: TaskRegistry,
     pub disk: Arc<dyn DiskProbe>,
+    /// The remote shell of an SSH / Coder / VM host, for installs and probes.
+    pub shells: Arc<dyn ShellForHost>,
     pub clock: Arc<dyn RosterClock>,
     /// This daemon's routing id: where a session's own host and its lifecycle tasks live.
     pub local_daemon_instance_id: String,
@@ -294,6 +296,55 @@ impl HostRoster {
             return Err(RosterError::UnknownHost(host_id.to_string()));
         }
         self.deps.store.launch_scripts(&resolved.dir, host_id)
+    }
+
+    /// Install the launch scripts cached for `host_id` on that host and probe them
+    /// there (#host-launch 2/5); answers the installed scripts and the probe's output.
+    /// The host must be on the caller's roster. The installed hashes are recorded
+    /// only when the whole install — every write and the probe — succeeded.
+    pub async fn install_launch_scripts(
+        &self,
+        caller: &RosterCaller,
+        session_id: &str,
+        host_id: &str,
+    ) -> Result<(Vec<HostLaunchScript>, String), RosterError> {
+        let resolved = self.resolve(caller, session_id)?;
+        let set = self.launch_script_set(caller, session_id, host_id).await?;
+        let shell = self
+            .deps
+            .shells
+            .shell_for(&caller.subject, host_id)
+            .await
+            .map_err(RosterError::Source)?;
+        let outcome = crate::install::install_launch_scripts(&*shell, &set).await?;
+        for script in &outcome.installed {
+            self.deps.store.record_installed_launch_script(
+                &resolved.dir,
+                host_id,
+                &script.name,
+                &script.sha256,
+            )?;
+        }
+        Ok((outcome.installed, outcome.probe_output))
+    }
+
+    /// Run only the installed start script's `--probe` on `host_id`'s host
+    /// (#host-launch 2/5); starts nothing. The host must be on the caller's roster.
+    pub async fn probe_launch_scripts(
+        &self,
+        caller: &RosterCaller,
+        session_id: &str,
+        host_id: &str,
+    ) -> Result<String, RosterError> {
+        self.resolve(caller, session_id)?;
+        self.launch_script_set(caller, session_id, host_id).await?;
+        let shell = self
+            .deps
+            .shells
+            .shell_for(&caller.subject, host_id)
+            .await
+            .map_err(RosterError::Source)?;
+        crate::install::probe_launch_scripts(&*shell).await
     }
 
     /// The example launch script for `host_id`'s kind, resolved from the roster

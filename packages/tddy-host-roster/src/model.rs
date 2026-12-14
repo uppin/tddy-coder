@@ -49,6 +49,17 @@ pub struct HostLaunchScript {
     pub body: String,
     pub sha256: String,
     pub updated_unix_ms: u64,
+    /// The hash of the copy last installed on the host (#host-launch 2/5); `None` when
+    /// this exact body was never installed there.
+    #[serde(default)]
+    pub installed_sha256: Option<String>,
+}
+
+impl HostLaunchScript {
+    /// Whether the copy on the host is this exact body.
+    pub fn is_installed(&self) -> bool {
+        self.installed_sha256.as_deref() == Some(self.sha256.as_str())
+    }
 }
 
 /// The launch scripts cached for one host, by host id — manual and automatic entries
@@ -167,6 +178,8 @@ pub enum RosterError {
     /// The caller does not own the session.
     NotOwner(String),
     NoSuchSession(String),
+    /// The host has no cached launch scripts, so there is nothing to install.
+    NoLaunchScripts(String),
     Store(String),
     Source(String),
 }
@@ -177,6 +190,9 @@ impl std::fmt::Display for RosterError {
             Self::UnknownHost(id) => write!(f, "unknown host {id}"),
             Self::NotOwner(session) => write!(f, "session {session} is not yours"),
             Self::NoSuchSession(session) => write!(f, "no session {session}"),
+            Self::NoLaunchScripts(host) => {
+                write!(f, "host {host} has no cached launch scripts")
+            }
             Self::Store(why) => write!(f, "hosts roster: {why}"),
             Self::Source(why) => write!(f, "hosts roster source: {why}"),
         }

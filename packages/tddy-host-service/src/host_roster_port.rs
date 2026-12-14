@@ -67,6 +67,22 @@ pub trait HostRosterPort: Send + Sync {
         session_id: &str,
         host_id: &str,
     ) -> Result<(String, RosterHostKindProto), Status>;
+    /// Install the launch scripts cached for a host of the caller's roster on that
+    /// host (#host-launch 2/5): the installed scripts and the probe's output.
+    async fn install_launch_scripts(
+        &self,
+        caller: &RosterCaller,
+        session_id: &str,
+        host_id: &str,
+    ) -> Result<(Vec<HostLaunchScript>, String), Status>;
+    /// Run only the installed start script's `--probe` on a host of the caller's
+    /// roster (#host-launch 2/5).
+    async fn probe_launch_scripts(
+        &self,
+        caller: &RosterCaller,
+        session_id: &str,
+        host_id: &str,
+    ) -> Result<String, Status>;
 }
 
 /// The port of a daemon that keeps no rosters: every call is refused, saying so.
@@ -137,6 +153,24 @@ impl HostRosterPort for NoHostRoster {
         _session_id: &str,
         _host_id: &str,
     ) -> Result<(String, RosterHostKindProto), Status> {
+        Err(Status::failed_precondition(NO_HOST_ROSTER))
+    }
+
+    async fn install_launch_scripts(
+        &self,
+        _caller: &RosterCaller,
+        _session_id: &str,
+        _host_id: &str,
+    ) -> Result<(Vec<HostLaunchScript>, String), Status> {
+        Err(Status::failed_precondition(NO_HOST_ROSTER))
+    }
+
+    async fn probe_launch_scripts(
+        &self,
+        _caller: &RosterCaller,
+        _session_id: &str,
+        _host_id: &str,
+    ) -> Result<String, Status> {
         Err(Status::failed_precondition(NO_HOST_ROSTER))
     }
 }

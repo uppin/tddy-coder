@@ -282,7 +282,7 @@ answers `UNAVAILABLE` and `Rejected` answers `PERMISSION_DENIED`. The daemon wir
 provider and the shared `TaskRegistry` through `wire_coder`
 (`tddy-daemon/src/coder_credential_source.rs`).
 
-## Hosts roster — `ListHostRoster`, `WatchHostRoster`, `AddRosterHost`, `RemoveRosterHost`, `GetHostDisk`, `PutHostLaunchScript`, `GetHostLaunchScripts`, `GetHostLaunchScriptExample`
+## Hosts roster — `ListHostRoster`, `WatchHostRoster`, `AddRosterHost`, `RemoveRosterHost`, `GetHostDisk`, `PutHostLaunchScript`, `GetHostLaunchScripts`, `GetHostLaunchScriptExample`, `InstallHostLaunchScripts`, `ProbeHostLaunchScripts`
 
 Every session keeps a **hosts roster** (`tddy-host-roster`): automatic entries (its own
 host, its children's hosts, its work items' sessions' hosts) computed live, manual
@@ -311,9 +311,25 @@ path), `GetHostLaunchScripts` reads the host's set (empty for a host with none),
 `GetHostLaunchScriptExample` answers the shipped example for the host's kind — the
 Coder example for Coder hosts, the SSH example for SSH hosts — with that kind. Daemon
 and VM hosts have no example: that is an error, never a guessed script. A put or read
-for a host that is not on the caller's roster is `NOT_FOUND` and stores nothing. The
-orchestrator reaches the same three operations as the `PutHostLaunchScript`,
-`GetHostLaunchScripts` and `GetHostLaunchScriptExample` task tools.
+for a host that is not on the caller's roster is `NOT_FOUND` and stores nothing. Each
+script also carries the hash of the copy last installed on that host, empty when this
+exact body was never installed there, so a put that changes the body reads
+not-installed until it is installed again. The orchestrator reaches the same three
+operations as the `PutHostLaunchScript`, `GetHostLaunchScripts` and
+`GetHostLaunchScriptExample` task tools.
+
+The roster also installs a host's cached scripts onto that host and probes them there.
+`InstallHostLaunchScripts` writes each cached script to `~/.tddy/bin/<name>` on the
+target through the host's remote shell — each body on its install command's stdin, so
+bodies never cross as argv — makes it executable, runs the installed start script's
+`--probe`, and answers the installed scripts with the probe's output. The installed
+hashes are recorded only when every write and the probe succeeded: installing for a
+host with no cached scripts is `FAILED_PRECONDITION` and writes nothing, and an
+unreachable target fails with the shell's own error and records nothing.
+`ProbeHostLaunchScripts` runs only the installed start script's `--probe` and answers
+its output; it starts no agent, clones nothing and creates no worktree. The
+orchestrator reaches both as the `InstallHostLaunchScripts` and
+`ProbeHostLaunchScripts` task tools.
 
 The roster's changes are watchable: the daemon's host-activity publisher (in the roster
 crate, wired in `tddy-daemon` beside the poller) turns each roster update and each

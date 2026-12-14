@@ -160,7 +160,7 @@ mod tests {
         let advertised = advertised_exec_names(&admitted);
 
         // Then exactly the read-only tools, the project-home tools (the four session watch
-        // tools and the two wait tools among them, plus the three host launch script tools),
+        // tools and the two wait tools among them, plus the five host launch script tools),
         // the seven git tools, the eleven stack plan tools and the six stack git tools,
         // and no write or shell tool
         assert_eq!(
@@ -216,6 +216,8 @@ mod tests {
                 "PutHostLaunchScript",
                 "GetHostLaunchScripts",
                 "GetHostLaunchScriptExample",
+                "InstallHostLaunchScripts",
+                "ProbeHostLaunchScripts",
                 "SendSessionMessage",
                 "ResumeSession",
                 "SetSessionMark",
