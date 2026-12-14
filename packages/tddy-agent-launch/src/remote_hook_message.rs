@@ -20,6 +20,12 @@ pub(crate) fn message_of(
         session_id: session_id.to_string(),
         os_user: os_user.to_string(),
         text: text.to_string(),
+        message_id: line
+            .payload
+            .get("message_id")
+            .and_then(|id| id.as_str())
+            .unwrap_or_default()
+            .to_string(),
     })
 }
 

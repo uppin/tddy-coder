@@ -574,7 +574,7 @@ fn wired_as_a_child_of(
 }
 
 #[test]
-fn a_codex_child_on_a_target_is_told_its_hook_log_line_in_its_first_prompt() {
+fn a_codex_child_on_a_target_reports_with_tddy_tools_send_in_its_first_prompt() {
     // Given Codex, which installs no hooks and has no system-prompt slot
     let codex = the_builtin("codex");
 
@@ -582,21 +582,22 @@ fn a_codex_child_on_a_target_is_told_its_hook_log_line_in_its_first_prompt() {
     let dir = tempfile::tempdir().unwrap();
     let wiring = wired_as_a_child_of(&dir, &codex, "the-orchestrator", true);
 
-    // Then it is given a hook token, so its hook log is followed
-    let token = wiring
+    // Then it is still given a hook token, so the shim's hook line is followed
+    wiring
         .hooks
         .as_ref()
-        .map(|hooks| hooks.hook_token.clone())
         .expect("a hook token is minted for the child's hook log");
-    // And its first prompt tells it to append the message line carrying that token to the log
+    // And its first prompt tells it to send with the target's tddy-tools shim — the
+    // hook log is the shim's business, never named in the agent's guidance
     let guidance = wiring
         .first_prompt_guidance
         .expect("the guidance rides the first prompt");
     assert!(
-        guidance.contains("the-orchestrator")
-            && guidance.contains(tddy_core::REMOTE_MESSAGE_EVENT)
-            && guidance.contains(&token)
-            && guidance.contains(tddy_core::REMOTE_HOOK_LOG),
+        guidance.contains("tddy-tools send --to the-orchestrator"),
+        "guidance: {guidance}"
+    );
+    assert!(
+        !guidance.contains(tddy_core::REMOTE_HOOK_LOG),
         "guidance: {guidance}"
     );
 }

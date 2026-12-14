@@ -1,13 +1,14 @@
 //! Acceptance: the report command a child on a target is told to run works in the shell that runs
-//! it there.
+//! it there (#host-launch 4/5).
 //!
-//! The guidance a target child gets (`back_channel_guidance` over a `BackChannel::HookLog`) is a
-//! shell line the agent's Bash tool runs in the **target user's login shell**. On the Coder
-//! workspace `remote-dev` that shell is `/usr/bin/zsh` (2026-11-22 probe, session
-//! `01a201cd-1cd1-7c53-8481-77991a117fac`): both of the child's reports reached `.tddy/hooks.log`
-//! as `TddyMessage\t<token>\t` with an empty payload, and the follower dropped them.
-//!
-//! Findings: docs/dev/changesets/2026-11-22-coder-target-back-channel.md, problem 1.
+//! The guidance a target child gets (`back_channel_guidance` over `BackChannel::ToolsSend`) is a
+//! `tddy-tools send` line the agent's Bash tool runs in the **target user's login shell**. The
+//! `tddy-tools` on its `PATH` is the shim the launch installed beside it: `send` appends a
+//! `TddyMessage\t<token>\t<payload>` line to the worktree's hook log, which the daemon's
+//! follower parses. On the Coder workspace `remote-dev` that shell is `/usr/bin/zsh`: the old
+//! hook-log pipeline ran its last element in the current shell and the report reached the log
+//! empty (docs/dev/changesets/2026-11-22-coder-target-back-channel.md, problem 1). The shim runs
+//! under `bash` either way, so the login shell cannot change how the report is read.
 
 use std::path::Path;
 use std::process::Command;
@@ -47,21 +48,31 @@ fn the_report_command_a_target_child_is_told_to_run(report: &str, worktree: &Pat
     line.replace(PLACEHOLDER, report)
 }
 
-/// Run `command` with `shell -c` in `worktree`, as the agent's Bash tool runs it there, with no
-/// terminal on stdin.
-fn run_in(shell: &str, command: &str, worktree: &Path) {
-    let status = Command::new(shell)
+/// Run `command` with `shell -c` in `cwd`, as the agent's Bash tool runs it there, with no
+/// terminal on stdin and the session's shim (installed in `worktree`) first on `PATH` — the way
+/// the launch leaves it.
+fn run_in(shell: &str, command: &str, worktree: &Path, cwd: &Path) {
+    let shim_dir = worktree.join(".tddy/bin");
+    let base = std::env::var("PATH").unwrap_or_default();
+    let output = Command::new(shell)
         .arg("-c")
         .arg(command)
-        .current_dir(worktree)
+        .current_dir(cwd)
         .stdin(std::process::Stdio::null())
-        .status()
+        .env("PATH", format!("{}:{base}", shim_dir.to_string_lossy()))
+        .output()
         .unwrap_or_else(|e| {
             panic!(
                 "{shell} must be installed to run this test (a Coder workspace's login shell): {e}"
             )
         });
-    assert!(status.success(), "{shell} -c {command:?} failed: {status}");
+    assert!(
+        output.status.success(),
+        "{shell} -c {command:?} failed: {}\nstdout: {}\nstderr: {}",
+        output.status,
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr),
+    );
 }
 
 /// The lines of the hook log in `worktree`.
@@ -73,12 +84,29 @@ fn hook_log_lines(worktree: &Path) -> Vec<String> {
         .collect()
 }
 
-/// A worktree on a target, as the daemon leaves it before the agent starts: an empty hook log.
+/// A worktree on a target, as the daemon leaves it before the agent starts: an empty hook log
+/// and the session's shim installed beside it, baked with the worktree's own paths.
 fn a_target_worktree() -> tempfile::TempDir {
     let worktree = tempfile::tempdir().unwrap();
     let log = worktree.path().join(tddy_core::REMOTE_HOOK_LOG);
     std::fs::create_dir_all(log.parent().unwrap()).unwrap();
     std::fs::write(&log, b"").unwrap();
+    let bin = worktree.path().join(".tddy/bin");
+    std::fs::create_dir_all(&bin).unwrap();
+    let script = tddy_host_roster::tddy_tools_shim(
+        HOOK_TOKEN,
+        &tddy_core::remote_hook_log_in(worktree.path()),
+        &tddy_core::remote_messages_file_in(worktree.path()),
+    );
+    let shim = bin.join(tddy_host_roster::TDDY_TOOLS_SHIM_NAME);
+    std::fs::write(&shim, script).unwrap();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt as _;
+        let mut permissions = std::fs::metadata(&shim).unwrap().permissions();
+        permissions.set_mode(0o755);
+        std::fs::set_permissions(&shim, permissions).unwrap();
+    }
     worktree
 }
 
@@ -89,7 +117,7 @@ fn a_report_run_from_a_zsh_login_shell_is_a_message_line_the_follower_accepts() 
     let command = the_report_command_a_target_child_is_told_to_run("Step 1 done.", worktree.path());
 
     // When the child runs it from its worktree
-    run_in("zsh", &command, worktree.path());
+    run_in("zsh", &command, worktree.path(), worktree.path());
 
     // Then the hook log holds one message line, carrying the report — not an empty payload the
     // follower drops as broken
@@ -119,7 +147,7 @@ fn a_report_run_after_the_child_changed_directory_reaches_its_worktree_s_log() {
     let command = the_report_command_a_target_child_is_told_to_run("Step 2 done.", worktree.path());
 
     // When the child runs the command its guidance names from there
-    run_in("sh", &command, &subdirectory);
+    run_in("sh", &command, worktree.path(), &subdirectory);
 
     // Then the report is a message line in the worktree's hook log
     let texts: Vec<Option<String>> = hook_log_lines(worktree.path())

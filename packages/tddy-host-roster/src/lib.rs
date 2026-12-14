@@ -17,6 +17,7 @@ mod probe;
 pub mod roster;
 pub mod session_owners;
 pub mod session_source;
+pub mod shim;
 pub mod store;
 
 pub use disk::{peer_disk_failure, RemoteShellDiskProbe};
@@ -39,6 +40,7 @@ pub use ports::{
 pub use roster::{HostRoster, HostRosterDeps, SessionsBaseOf};
 pub use session_owners::{ConfiguredSessionOwners, OsUsersOf};
 pub use session_source::SessionDirRosterSource;
+pub use shim::{shim_dir_in_worktree, tddy_tools_shim, TDDY_TOOLS_SHIM_NAME};
 pub use store::{HostRosterStore, ROSTER_FILE};
 
 /// How often a watched host's state is read.

@@ -50,7 +50,15 @@ impl DaemonSessionHost {
             activity_status: None,
             message: Some(SessionMessage {
                 to_session_id: orchestrator,
-                message_id: format!("m-{}", uuid::Uuid::new_v4()),
+                // A report the child's `tddy-tools send` wrote carries its own `message_id`
+                // in the hook payload (#host-launch 4/5): the orchestrator receives the message
+                // the child sent, under the very id the child printed. A hook line written
+                // before the shim names none, and one is minted as it always was.
+                message_id: if message.message_id.is_empty() {
+                    format!("m-{}", uuid::Uuid::new_v4())
+                } else {
+                    message.message_id
+                },
                 reply_to: None,
                 text: message.text,
                 to_daemon_instance_id: None,

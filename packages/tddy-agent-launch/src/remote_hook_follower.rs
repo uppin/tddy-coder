@@ -222,6 +222,45 @@ impl RemoteHookFollowers {
         }
     }
 
+    /// Append `message` to the messages file of `session_id`'s worktree, through the
+    /// shell its hook log is followed through (#host-launch 4/5). A session with no
+    /// registered hook follower has no target inbox here and is refused, naming it.
+    pub async fn deliver_message_to(
+        &self,
+        session_id: &str,
+        message: &crate::target_messages::OutboundTargetMessage,
+    ) -> Result<(), String> {
+        let Some((shell, worktree)) = self.inbox_of(session_id) else {
+            return Err(format!(
+                "session {session_id} has no followed target inbox: no hook follower is \
+                 registered for it"
+            ));
+        };
+        crate::target_messages::append_message_to_target(shell.as_ref(), &worktree, message).await
+    }
+
+    /// The shell and worktree a message for `session_id` is delivered through: the ones
+    /// its registered hook follower reads. `None` for a session with no hook follower —
+    /// a transcript-only session has no target inbox.
+    fn inbox_of(&self, session_id: &str) -> Option<(Arc<dyn RemoteShell>, std::path::PathBuf)> {
+        let entries = self
+            .entries
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        entries.get(session_id).and_then(|session| {
+            session
+                .hooks
+                .as_ref()
+                .map(|hooks| (Arc::clone(&hooks.shell), hooks.worktree.clone()))
+        })
+    }
+
+    /// Whether `session_id` has a hook follower registered: a message for it has a target
+    /// inbox to land in. A transcript-only session does not.
+    pub fn has_hook_follower(&self, session_id: &str) -> bool {
+        self.inbox_of(session_id).is_some()
+    }
+
     /// Whether `session_id` has a follower registered: its hook log's or its transcript's.
     pub fn follows(&self, session_id: &str) -> bool {
         self.entries

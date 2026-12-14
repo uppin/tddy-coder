@@ -963,7 +963,7 @@ agents can do:
 |---|---|
 | On the orchestrator's host, both agents declaring native peer messaging (`coding_agent.peer_name`: Claude Code) | Claude Code's own peer messaging, addressed to the orchestrator's **peer name** |
 | Any other child on the orchestrator's host | `tddy-tools send --to <orchestrator session id> "<report>"` |
-| On a Coder or SSH target (no tddy software there) | a `TddyMessage` line appended to the worktree's `.tddy/hooks.log`: `echo '{"text": "<report>"}' \| sh -c '<command>'`, the exact command — with its hook token and log path — given in the guidance. It runs under an explicit POSIX `sh`, so the target's login shell (zsh on Coder workspaces and macOS) cannot change how the piped report is read |
+| On a Coder or SSH target (no tddy software there) | `tddy-tools send --to <orchestrator session id> "<report>"`, where the `tddy-tools` on `PATH` is the bash shim the launch installed beside the agent in the worktree's `.tddy/bin/`: `send` appends the `TddyMessage` line to the worktree's `.tddy/hooks.log` itself, so the target's login shell (zsh on Coder workspaces and macOS) cannot change how the report is read |
 
 - **Peer names.** A session of an agent declaring `peer_name` is launched under
   `tddy-<session id>` (`claude --name …`) when it is an orchestrator (`is_orchestrator_role`) or a
@@ -975,11 +975,17 @@ agents can do:
   it ahead of its first prompt, under `## Your task`; a start with no prompt starts on the guidance
   alone. A target child whose agent installs no hooks is still given a hook token, so its log is
   followed.
-- **A target child's report.** The daemon's follower turns a `TddyMessage` line into the `message`
-  record `PostSessionMessage` publishes, from the child to the orchestrator its changeset names, so it
-  reaches the orchestrator's inbox watch and reads like any message. A line with no `text`, a child
+- **A target child's report.** The child sends with the shim's `tddy-tools send`, which appends the
+  `TddyMessage` line — carrying the `message_id` the send printed — to the worktree's hook log; the
+  daemon's follower turns it into the `message` record `PostSessionMessage` publishes, from the child
+  to the orchestrator its changeset names, so it reaches the orchestrator's inbox watch and reads like
+  any message, under the very id the child printed. A line with no `text`, a child
   with no orchestrator, an orchestrator on another daemon, and a text `PostSessionMessage` would
   refuse are dropped, each with a log line.
+- **A target child's inbox.** A message posted for a followed target session is appended to the
+  worktree's `.tddy/messages.jsonl` (one JSON object per line) through the shell its hook log is
+  followed through, and the shim's `tddy-tools monitor` prints the new lines in order — the target
+  has no daemon socket, so the file is the inbox.
 - **Not covered.** A child whose orchestrator runs on another daemon, a sandboxed child and an ACP
   child are given no back-channel guidance
   ([todo](../../dev/todo/2026-11-21-back-channel-for-sandboxed-and-acp-children.md)).

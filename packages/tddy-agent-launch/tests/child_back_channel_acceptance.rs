@@ -1,8 +1,8 @@
 //! Acceptance: a session started by an orchestrator is told how to report back, over exactly one
 //! channel chosen by where it runs and what both agents can do — natively between two agents with
-//! native peer messaging on one host, `tddy-tools send` for any other local child, and a message
-//! line in its hook log for a child on a target — and a target child's message line reaches the
-//! orchestrator through the daemon's hook follower (`#orchestra` 2/9).
+//! native peer messaging on one host, `tddy-tools send` for any other child, on a target through
+//! the shim the launch installed — and a target child's message line reaches the
+//! orchestrator through the daemon's hook follower (`#orchestra` 2/9, `#host-launch` 4/5).
 //!
 //! Feature doc: docs/ft/daemon/project-concept.md § Session messages.
 
@@ -135,7 +135,7 @@ fn a_local_claude_child_of_a_claude_orchestrator_reports_natively_to_its_peer_na
 }
 
 #[test]
-fn a_claude_child_on_a_target_reports_through_its_hook_log_not_natively() {
+fn a_claude_child_on_a_target_reports_with_tddy_tools_send_not_natively() {
     // Given a Claude orchestrator and a Claude child on a Coder workspace
     let (orchestrator, child) = (agent("claude"), agent("claude"));
 
@@ -150,21 +150,14 @@ fn a_claude_child_on_a_target_reports_through_its_hook_log_not_natively() {
     ));
     let guidance = back_channel_guidance(ORCHESTRATOR, &channel);
 
-    // Then it appends a message line to its hook log, with the very command its hooks use, run by
-    // a POSIX `sh` so its login shell cannot change how the piped report is read
-    let hook_command =
-        tddy_core::remote_hook_command(tddy_core::REMOTE_MESSAGE_EVENT, HOOK_TOKEN, HOOK_LOG);
-    assert_eq!(
-        channel,
-        BackChannel::HookLog {
-            command: format!("sh -c '{}'", hook_command.replace('\'', r"'\''"))
-        }
-    );
+    // Then it sends with the target's tddy-tools shim — the hook log is the shim's
+    // business, never named in the agent's guidance
+    assert_eq!(channel, BackChannel::ToolsSend);
     assert!(
-        guidance.contains(tddy_core::REMOTE_MESSAGE_EVENT),
+        guidance.contains(&format!("tddy-tools send --to {ORCHESTRATOR}")),
         "{guidance}"
     );
-    assert!(guidance.contains(HOOK_LOG), "{guidance}");
+    assert!(!guidance.contains(HOOK_LOG), "{guidance}");
 }
 
 #[test]
@@ -240,6 +233,7 @@ async fn a_followed_message_line_is_posted_to_the_orchestrator() {
             session_id: CHILD.to_string(),
             os_user: "coder".to_string(),
             text: "PR pushed, CI running".to_string(),
+            message_id: String::new(),
         }]
     );
 }
