@@ -1,6 +1,7 @@
 # Changeset: Cross-Session and Cross-Project Failure Isolation
 
 **Date**: 2026-12-15
+**PR**: #1247
 **Status**: 🚧 In Progress
 **Type**: Bug Fix
 **Complexity**: 4 — spans 3 crates (`tddy-coding-subagent`, `tddy-changeset`, `tddy-daemon`), end-to-end multi-session / multi-project isolation tests over `runtime::build` + real `tddy-tools` binary
@@ -185,10 +186,10 @@ Even with dead-owner pointer sweeping (`n2`), env-first resolution (`n1`), and `
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` for items this change touches (Step 2b)
 - [x] Create/update PRD documentation
 - [x] Create changeset (this document)
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
-- [ ] USER REVIEW — acceptance tests
-- [ ] TDD Red — write failing unit/integration tests
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
+- [x] USER REVIEW — acceptance tests (auto-approved by operator)
+- [x] TDD Red — write failing unit/integration tests
 - [ ] TDD Green — implement with quality code
 - [ ] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete
