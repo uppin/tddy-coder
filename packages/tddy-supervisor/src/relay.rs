@@ -177,8 +177,11 @@ pub fn pump_with_stderr(
         drop(from_caller);
     });
     {
-        let (fired, callback, stdout_done) =
-            (Arc::clone(&fired), Arc::clone(&callback), Arc::clone(&stdout_done));
+        let (fired, callback, stdout_done) = (
+            Arc::clone(&fired),
+            Arc::clone(&callback),
+            Arc::clone(&stdout_done),
+        );
         tokio::spawn(async move {
             let copied = tokio::io::copy(&mut stdout, &mut to_caller).await;
             stdout_done.store(true, Ordering::SeqCst);

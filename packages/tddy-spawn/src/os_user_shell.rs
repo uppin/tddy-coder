@@ -95,7 +95,7 @@ impl OsUserShell {
     #[cfg(unix)]
     fn forked_command(&self, command: &str) -> Result<tokio::process::Command, RemoteShellError> {
         use tddy_daemon_kernel::privilege_drop::{
-            PrivilegeChange, plan_privilege_change, resolve_target_account,
+            plan_privilege_change, resolve_target_account, PrivilegeChange,
         };
 
         let refused = |what: String| {

@@ -107,9 +107,7 @@ impl PrivilegedSurface {
         let stream =
             crate::relay::connect_to_callers_socket(&request.relay_socket, caller_uid).await?;
         let stderr_stream = match &request.stderr_socket {
-            Some(path) => Some(
-                crate::relay::connect_to_callers_socket(path, caller_uid).await?,
-            ),
+            Some(path) => Some(crate::relay::connect_to_callers_socket(path, caller_uid).await?),
             None => None,
         };
         let os_user = resolved.os_user.clone();

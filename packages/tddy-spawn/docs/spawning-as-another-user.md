@@ -19,3 +19,18 @@ created. The mechanism, the log lines and its edge cases are documented in
 `tests/pre_exec_safety.rs` fails if `set_var(` or `initgroups(` appears in `spawner.rs` or the kernel's
 `spawn_as_user.rs`, or if either stops naming `StagedCommand`. `tests/clone_privilege_acceptance.rs`
 asks for a clone as `root` from the unprivileged test process.
+
+## `OsUserShell` over the supervisor
+
+An unprivileged daemon (`tddy`) running a command as another OS user cannot change privilege itself,
+so `OsUserShell` relays through `tddy-supervisor`'s `SpawnRelayed` whenever the target user differs
+from the daemon's own — this decision happens before any socket is dialled, and a relayed command is
+never attempted locally. The relayed environment carries the target user's `PATH`
+(`~/.local/bin`, configured `spawn_path_extra`, then `/usr/local/bin:/usr/bin:/bin`) alongside
+`HOME` and the agent socket. `exec_relayed` binds a second private socket for the child's stderr,
+shuts down its stdin write half after writing the request stdin, and returns both streams in
+`ExecOutput`; `streamed_relayed` exposes the accepted stderr stream as `StreamedExec.stderr`.
+`BackendUserRunner::run_as_user` surfaces the same bytes as `UserRunOutput.stderr` on both paths.
+Tests: `packages/tddy-spawn/tests/os_user_shell.rs` (relayed `PATH`, stderr, stdin shutdown, and the
+cross-user supervisor dial) and `packages/tddy-spawn/tests/brokered_user_runner.rs` (stderr on both
+paths).
