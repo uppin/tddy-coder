@@ -415,6 +415,7 @@ fn write_argv_and_env_script(dir: &Path) -> PathBuf {
             dump("TDDY_REMOTE_DAEMON_SOCKET"),
             dump_env("TDDY_REMOTE_SESSION_ID"),
             dump_env("TDDY_REMOTE_SESSION_TOKEN"),
+            dump_env("TDDY_REMOTE_SESSION_TOKEN_FILE"),
             dump_env("TDDY_REMOTE_DAEMON_URL"),
             dump_env("TDDY_REMOTE_DAEMON_SOCKET"),
             "exec cat >/dev/null\n".to_string(),

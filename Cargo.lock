@@ -12558,6 +12558,7 @@ dependencies = [
  "tddy-coding-agent-specs",
  "tddy-core",
  "tddy-credentials",
+ "tddy-daemon-auth",
  "tddy-daemon-extensions",
  "tddy-daemon-kernel",
  "tddy-daemon-sandbox",

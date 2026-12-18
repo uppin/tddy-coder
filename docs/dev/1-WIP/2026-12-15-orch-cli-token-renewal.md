@@ -1,6 +1,7 @@
 # Changeset: Renew Active Local CLI Session Tokens on Disk for `tddy-tools`
 
 **Date**: 2026-12-15
+**PR**: [#1249](https://github.com/uppin/tddy-coder/pull/1249)
 **Status**: 🚧 In Progress
 **Type**: Feature
 **Complexity**: 4 — multi-crate change (`tddy-session-tool-client`, `tddy-session-split`, `tddy-agent-launch`), background timer/cancellation concurrency semantics, integration tests
@@ -48,10 +49,10 @@ None — standalone PR based on `master`.
 ## Draft PR contract
 
 First push (commit 2, after docs commit 1) publishes:
-- `tddy_session_tool_client::session_token::SESSION_TOKEN_FILE_ENV` and `session_token_from_lookup` helper surface.
+- `tddy_session_tool_client::session_token::SESSION_TOKEN_FILE_ENV` and `resolve_current_session_token` helper surface.
 - `tddy_session_split::split_ports::SplitSessions::session_tokens_cloned(&self) -> Option<SessionTokens>`.
-- `tddy_agent_launch::agent_token_renewal` public surface (`SESSION_TOKEN_FILE_NAME`, `session_token_file_path`, `write_session_token_file`, `run_agent_token_renewal_step`, `spawn_session_token_file_renewal`, `TokenRenewalStepOutcome`), compiling cleanly with `// TODO(n2): implement` bodies.
-- Failing acceptance tests and unit/integration tests pinning file-backed token lookup, daemon-side renewal before the 6 h margin, stop-on-cancel/expiry, and resume token refresh.
+- `tddy_agent_launch::agent_token_renewal` public surface (`SESSION_TOKEN_FILE_NAME`, `SESSION_TOKEN_FILE_MODE`, `session_token_file_path`, `write_session_token_file`, `run_agent_token_renewal_step`, `spawn_session_token_file_renewal`, `TokenRenewalStepOutcome`), compiling cleanly with `// TODO(n2): implement` bodies.
+- Failing acceptance tests and unit/integration tests pinning file-backed token lookup, owner-only token file write, daemon-side renewal before the 6 h margin, stop-on-cancel/expiry, and resume token refresh.
 
 ## Green wave
 
@@ -176,6 +177,7 @@ See [PRD](./2026-12-15-orch-cli-token-renewal-prd.md) and [initial-discovery.md]
 - [ ] **Acceptance**: `a_fresher_token_in_the_file_beats_an_older_in_memory_or_env_token` (`packages/tddy-session-tool-client/tests/session_token_file.rs`)
 
 ### `tddy-agent-launch`
+- [ ] **Acceptance**: `write_session_token_file_writes_an_owner_only_file_in_the_session_directory` (`packages/tddy-agent-launch/tests/agent_token_file_renewal.rs`)
 - [ ] **Acceptance**: `daemon_renewal_rewrites_the_owner_only_token_file_before_the_six_hour_margin` (`packages/tddy-agent-launch/tests/agent_token_file_renewal.rs`)
 - [ ] **Acceptance**: `daemon_renewal_never_revives_an_already_expired_token` (`packages/tddy-agent-launch/tests/agent_token_file_renewal.rs`)
 - [ ] **Acceptance**: `cancelling_a_sessions_renewal_task_stops_future_rewrites` (`packages/tddy-agent-launch/tests/agent_token_file_renewal.rs`)
@@ -212,10 +214,10 @@ See [PRD](./2026-12-15-orch-cli-token-renewal-prd.md) and [initial-discovery.md]
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` for items this change touches (Step 2b)
 - [x] Create/update PRD documentation
 - [x] Create changeset (this document)
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
-- [ ] USER REVIEW — acceptance tests
-- [ ] TDD Red — write failing unit/integration tests
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
+- [x] USER REVIEW — acceptance tests (auto-approved by operator on 2026-12-15)
+- [x] TDD Red — write failing unit/integration tests
 - [ ] TDD Green — implement with quality code
 - [ ] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete
