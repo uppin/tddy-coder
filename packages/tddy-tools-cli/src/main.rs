@@ -205,8 +205,10 @@ fn init_logging() -> LogDestination {
 /// Report a startup refusal before exiting: writes `message` to `TDDY_TOOLS_LOG_FILE` (when
 /// `destination` is [`LogDestination::File`]) and prints it once to stderr.
 fn report_startup_refusal(destination: LogDestination, message: &str) {
-    let _ = destination;
-    // TODO(n3): implement
+    if destination == LogDestination::File {
+        log::error!(target: "tddy_tools::startup", "{message}");
+        log::logger().flush();
+    }
     eprintln!("{message}");
 }
 
@@ -234,10 +236,21 @@ fn installed_languages() -> Result<index_client::ColdLanguages> {
     Ok(index_client::ColdLanguages { supports, verifies })
 }
 
-fn main() -> Result<()> {
+fn main() {
     let log_dest = init_logging();
 
-    let args = Args::parse();
+    let args = match Args::try_parse() {
+        Ok(args) => args,
+        Err(err) => {
+            if err.use_stderr() {
+                let code = err.exit_code();
+                report_startup_refusal(log_dest, &format!("tddy-tools: {err}"));
+                std::process::exit(code);
+            } else {
+                err.exit();
+            }
+        }
+    };
     // The session this process reports to, found as `tddy_tools::session_source` orders: `--socket`,
     // `--session-file`, session-naming environment variables, or the legacy `.tddy/session.json`
     // walk. A command that needs one and finds none says so itself; a pointer that cannot be read
@@ -255,13 +268,23 @@ fn main() -> Result<()> {
         }
     }
 
-    tokio::runtime::Builder::new_multi_thread()
+    let runtime = match tokio::runtime::Builder::new_multi_thread()
         .enable_all()
-        .build()?
-        .block_on(run(args))
+        .build()
+    {
+        Ok(runtime) => runtime,
+        Err(err) => {
+            report_startup_refusal(log_dest, &format!("tddy-tools: {err}"));
+            std::process::exit(1);
+        }
+    };
+    if let Err(err) = runtime.block_on(run(args, log_dest)) {
+        report_startup_refusal(log_dest, &format!("tddy-tools: {err:?}"));
+        std::process::exit(1);
+    }
 }
 
-async fn run(args: Args) -> Result<()> {
+async fn run(args: Args, log_dest: LogDestination) -> Result<()> {
     let connector = room_connector();
     // Once, before anything dispatches: a split session's tool calls, roster and conversation calls
     // all join their room through the tool client's transport.
@@ -312,7 +335,7 @@ async fn run(args: Args) -> Result<()> {
         }
         Some(Subcommand::Extensions(s)) => tddy_zed_extensions::cli::run(s).await?,
         None => {
-            eprintln!("Error: missing subcommand. Use --help for usage.");
+            report_startup_refusal(log_dest, "Error: missing subcommand. Use --help for usage.");
             std::process::exit(2);
         }
     }
