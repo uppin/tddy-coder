@@ -103,11 +103,10 @@ impl BrokeredUserRunner for BackendUserRunner {
             .exec(tddy_remote_shell::ExecRequest::new(words.join(" ")))
             .await
             .map_err(|e| e.to_string())?;
-        // TODO(relayed-shell-io): implement forwarding `output.stderr` into `UserRunOutput.stderr`.
         Ok(UserRunOutput {
             status: output.status,
             stdout: output.stdout,
-            stderr: Vec::new(),
+            stderr: output.stderr,
         })
     }
 }
