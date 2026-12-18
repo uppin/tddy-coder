@@ -126,6 +126,8 @@ impl BuildContext {
             let user_runner = Arc::new(tddy_spawn::brokered_user_runner::BackendUserRunner::new(
                 self.options.spawn_backend.clone(),
             ));
+            #[cfg(unix)]
+            tddy_host_service::ssh_agent::set_user_runner((*user_runner).clone());
             host_service = host_service
                 .with_host_tooling(Arc::new(
                     tddy_host_service::host_tooling::SubprocessHostToolingProbe::for_config(config)

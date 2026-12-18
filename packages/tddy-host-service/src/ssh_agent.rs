@@ -79,6 +79,11 @@
 use std::path::PathBuf;
 use std::time::Duration;
 
+#[cfg(unix)]
+pub mod brokered;
+#[cfg(unix)]
+pub use brokered::{set_user_runner, BrokeredAgentProbeResult, BrokeredAgentSockets};
+
 use crate::host_tooling::ProbeOutcome;
 
 /// How long the agent may take to answer before the probe gives up.
@@ -237,6 +242,9 @@ impl<R: AgentSocketResolver> WireProtocolAgentProbe<R> {
 #[cfg(unix)]
 impl<R: AgentSocketResolver> SshAgentProbe for WireProtocolAgentProbe<R> {
     fn identities(&self, os_user: &str) -> AgentStatus {
+        // TODO(brokered-agent-probe): implement routing cross-user supervised probes through
+        // `brokered::brokered_runner()` before falling back to in-process `UnixStream::connect`.
+        let _ = brokered::brokered_runner();
         let socket = match self.resolver.socket_for(os_user) {
             Ok(Some(socket)) => socket,
             Ok(None) => return AgentStatus::unreachable(),
@@ -454,6 +462,8 @@ impl AgentSocketResolver for WellKnownAgentSockets {
         if let Some(socket) = our_own_agent_socket(uid) {
             return Ok(Some(socket));
         }
+        // TODO(brokered-agent-probe): implement delegating cross-user lookups to
+        // `brokered::brokered_runner()` when supervised and `uid != getuid()`.
         let (candidates, unreadable) = runtime_dir_agent_candidates_on(&tddy_fs::DiskFs, uid);
         if candidates.is_empty() {
             return Ok(unreadable);

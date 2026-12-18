@@ -2,7 +2,7 @@
 
 **Status**: 1-WIP
 **Date**: 2026-12-15
-**PR**: *(draft PR to be opened in Pass 2)*
+**PR**: [#1251](https://github.com/uppin/tddy-coder/pull/1251)
 **Branch**: `feature/supervised-rpi5/brokered-agent-probe`
 **Base**: `feature/supervised-rpi5/probe-exit-status-and-ssh-config`
 **Complexity**: Medium (4 — new brokered probe submodule in `tddy-host-service` + parser + daemon startup wiring)
@@ -119,7 +119,11 @@ Numbered green steps for `/green`:
 
 ## Acceptance Tests
 
-*(To be updated in Pass 2 step 6e after operator review.)*
+Auto-approved by operator (2026-12-15) and verified failing on missing `brokered-agent-probe` implementation:
+1. `packages/tddy-host-service/tests/brokered_agent_probe.rs:62` — `brokered_agent_probe_selects_key_holding_openssh_agent_over_absent_first_candidate` (fails: `brokered ssh-agent probe not implemented`)
+2. `packages/tddy-host-service/tests/brokered_agent_probe.rs:95` — `brokered_agent_probe_reports_empty_reachable_agent_distinct_from_no_agent` (fails: `brokered ssh-agent probe not implemented`)
+3. `packages/tddy-host-service/tests/brokered_agent_probe.rs:117` — `brokered_agent_probe_reports_no_agent_when_no_candidate_socket_exists` (fails: `brokered ssh-agent probe not implemented`)
+4. `packages/tddy-host-service/tests/brokered_agent_probe.rs:135` — `brokered_agent_probe_surfaces_broker_refusal_instead_of_fabricating_no_agent` (fails: `expected refusal reason, got: brokered ssh-agent probe not implemented`)
 
 ## TODO
 
@@ -127,8 +131,8 @@ Numbered green steps for `/green`:
 - [x] Scope & API boundaries defined
 - [x] Deferred-work & code-issues cross-check completed
 - [x] PRD drafted
-- [ ] Owned API surface published (Pass 2 step 6d)
-- [ ] Acceptance tests written, reviewed by operator, and confirmed failing (Pass 2 step 6e)
-- [ ] Unit/integration tests written and confirmed failing (Pass 2 step 6f)
+- [x] Owned API surface published (Pass 2 step 6d)
+- [x] Acceptance tests written, reviewed by operator, and confirmed failing (Pass 2 step 6e)
+- [x] Unit/integration tests written and confirmed failing (Pass 2 step 6f)
 - [ ] Implementation complete and scoped tests green (`/green`)
 - [ ] Validation & PR wrap (`/pr-wrap`)
