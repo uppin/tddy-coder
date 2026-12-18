@@ -25,4 +25,5 @@ pub mod os_user_shell;
 pub mod spawn_worker;
 pub mod spawner;
 pub mod supervisor_client;
+pub mod supervisor_pty;
 pub mod supervisor_spawn;

@@ -17,7 +17,8 @@ use crate::error::SupervisorError;
 use crate::proto::supervisor as wire;
 use crate::request::{
     AppliedLimits, CreateScopeRequest, RequestedLimits, SandboxMount, ScopeHandle, SessionState,
-    SessionStatus, SpawnRelayedRequest, SpawnSandboxRequest, SpawnSessionRequest, SpawnedProcess,
+    SessionStatus, SpawnPtyRequest, SpawnRelayedRequest, SpawnSandboxRequest, SpawnSessionRequest,
+    SpawnedProcess,
 };
 use crate::service::{ServiceState, ServiceStatus};
 
@@ -227,6 +228,40 @@ pub fn spawn_relayed_from_wire(request: wire::SpawnRelayedRequest) -> SpawnRelay
         working_dir: request.working_dir.map(PathBuf::from),
         relay_socket: PathBuf::from(request.relay_socket),
         stderr_socket: request.stderr_socket.map(PathBuf::from),
+        scope: request.scope,
+    }
+}
+
+pub fn spawn_pty_to_wire(
+    request: SpawnPtyRequest,
+) -> Result<wire::SpawnPtyRequest, SupervisorError> {
+    Ok(wire::SpawnPtyRequest {
+        os_user: request.os_user,
+        tool_path: path_to_wire(&request.tool_path)?,
+        args: request.args,
+        env: request.env.into_iter().collect(),
+        working_dir: request
+            .working_dir
+            .as_deref()
+            .map(path_to_wire)
+            .transpose()?,
+        pty_socket: path_to_wire(&request.pty_socket)?,
+        rows: u32::from(request.rows),
+        cols: u32::from(request.cols),
+        scope: request.scope,
+    })
+}
+
+pub fn spawn_pty_from_wire(request: wire::SpawnPtyRequest) -> SpawnPtyRequest {
+    SpawnPtyRequest {
+        os_user: request.os_user,
+        tool_path: PathBuf::from(request.tool_path),
+        args: request.args,
+        env: request.env.into_iter().collect::<BTreeMap<_, _>>(),
+        working_dir: request.working_dir.map(PathBuf::from),
+        pty_socket: PathBuf::from(request.pty_socket),
+        rows: u16::try_from(request.rows).unwrap_or(u16::MAX),
+        cols: u16::try_from(request.cols).unwrap_or(u16::MAX),
         scope: request.scope,
     }
 }

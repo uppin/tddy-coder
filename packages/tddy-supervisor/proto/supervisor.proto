@@ -32,6 +32,11 @@ service SupervisorService {
   // status and its stop travel over SessionStatus / StopSession, keyed by the returned pid.
   rpc SpawnRelayed(SpawnRelayedRequest) returns (SpawnedProcess);
 
+  // Spawn a binary as another OS user attached to a fresh PTY whose master file descriptor is
+  // handed back to the caller over `pty_socket` via SCM_RIGHTS. Gated by the same peer,
+  // mapped-user, exec_roots, environment and optional scope checks as SpawnRelayed.
+  rpc SpawnPty(SpawnPtyRequest) returns (SpawnedProcess);
+
   // What became of a session. The supervisor reaps its own children, so it is the only process that
   // can answer this — a caller cannot `waitpid` a process it did not fork. A pid the supervisor
   // never spawned is refused rather than reported on, so this cannot become a liveness oracle for
@@ -117,6 +122,24 @@ message SpawnRelayedRequest {
   // with the same lstat + SO_PEERCRED gate as `relay_socket`. When omitted, stderr is logged to
   // the supervisor's journal as before so callers that only use the stdio relay are unchanged.
   optional string stderr_socket = 8;
+}
+
+message SpawnPtyRequest {
+  // Must be mapped in users.yaml; `root` never resolves.
+  string os_user = 1;
+  // Must resolve under the policy's exec_roots (typically `/bin/sh`).
+  string tool_path = 2;
+  repeated string args = 3;
+  map<string, string> env = 4;
+  optional string working_dir = 5;
+  // Absolute path of a unix socket the caller is listening on, owned by the caller's uid.
+  // The supervisor connects to it (lstat + SO_PEERCRED) and passes the PTY master fd via SCM_RIGHTS.
+  string pty_socket = 6;
+  // Initial terminal dimensions (applied via TIOCSWINSZ before exec).
+  uint32 rows = 7;
+  uint32 cols = 8;
+  // Name of an existing scope the child joins before it drops privilege and execs.
+  optional string scope = 9;
 }
 
 message SpawnedProcess {

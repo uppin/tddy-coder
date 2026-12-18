@@ -17,8 +17,8 @@ use crate::error::SupervisorError;
 use crate::proto::supervisor as wire;
 use crate::protocol;
 use crate::request::{
-    CreateScopeRequest, ScopeHandle, SessionStatus, SpawnRelayedRequest, SpawnSandboxRequest,
-    SpawnSessionRequest, SpawnedProcess,
+    CreateScopeRequest, ScopeHandle, SessionStatus, SpawnPtyRequest, SpawnRelayedRequest,
+    SpawnSandboxRequest, SpawnSessionRequest, SpawnedProcess,
 };
 use crate::server::SERVICE_NAME;
 use crate::service::ServiceStatus;
@@ -185,6 +185,18 @@ impl SupervisorClient {
     ) -> Result<SpawnedProcess, SupervisorError> {
         let spawned: wire::SpawnedProcess = self
             .call("SpawnRelayed", protocol::spawn_relayed_to_wire(request)?)
+            .await?;
+        Ok(protocol::spawned_process_from_wire(spawned))
+    }
+
+    /// Spawn a binary as an allowlisted OS user attached to a supervisor-allocated PTY, handing
+    /// the master descriptor back over `request.pty_socket` via `SCM_RIGHTS`.
+    pub async fn spawn_pty(
+        &self,
+        request: SpawnPtyRequest,
+    ) -> Result<SpawnedProcess, SupervisorError> {
+        let spawned: wire::SpawnedProcess = self
+            .call("SpawnPty", protocol::spawn_pty_to_wire(request)?)
             .await?;
         Ok(protocol::spawned_process_from_wire(spawned))
     }

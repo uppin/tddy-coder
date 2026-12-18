@@ -6,12 +6,16 @@
 //! pre-computes the final `argv`/`env` and passes them in via [`PtySpawnSpec`]. This crate has no
 //! notion of an `os_user`.
 
+#[cfg(unix)]
+pub mod adopted;
 pub mod exit_status;
 pub mod registry;
 pub mod resize;
 pub mod runtime;
 pub mod terminal_variables;
 
+#[cfg(unix)]
+pub use adopted::{AdoptedPtyMaster, AdoptedPtySpec};
 pub use bytes::{self, Bytes};
 pub use exit_status::ExitCodeInOutput;
 pub use registry::{PtyControl, PtyRegistry};

@@ -12824,6 +12824,7 @@ dependencies = [
  "tddy-daemon-sandbox",
  "tddy-fs",
  "tddy-pty",
+ "tddy-remote-shell",
  "tddy-rpc",
  "tddy-service",
  "tddy-session-activity",
@@ -14135,6 +14136,7 @@ dependencies = [
 name = "tddy-pty"
 version = "0.1.0"
 dependencies = [
+ "anyhow",
  "async-trait",
  "bytes",
  "libc",

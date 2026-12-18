@@ -123,6 +123,41 @@ impl PtyRuntime {
             .spawn(body, spec.kind, spec.session_id, vec![channel])
             .await
     }
+
+    /// Adopt an externally-spawned PTY (e.g., brokered by `tddy-supervisor::SpawnPty` over
+    /// `SCM_RIGHTS`) into the same [`TaskRegistry`], [`PtyRegistry`], and reader/writer pump as
+    /// [`Self::spawn_with_exit_hook`].
+    #[cfg(unix)]
+    pub async fn adopt_with_exit_hook(
+        registry: &TaskRegistry,
+        pty_registry: &PtyRegistry,
+        adopted: crate::adopted::AdoptedPtySpec,
+        ready_tx: oneshot::Sender<Result<PtyReady, String>>,
+        exit_hook: Option<PtyExitHook>,
+    ) -> Arc<TaskHandle> {
+        // TODO(supervised-pty-spawn): implement wrapping `adopted.master_fd` in
+        // `AdoptedPtyMaster`, calling `spawn_reader_with_master` + `spawn_pty_writer`, forwarding
+        // cancel to `adopted.stop_hook`, awaiting `adopted.exit_future`, and running `exit_hook`.
+        let _ = (pty_registry, exit_hook);
+        let msg = "PtyRuntime::adopt_with_exit_hook not implemented".to_string();
+        let _ = ready_tx.send(Err(msg.clone()));
+        let (channel, _stdin_rx) = TaskChannel::pty("0", "pty");
+        struct UnimplementedAdoptedBody(String);
+        #[async_trait]
+        impl TaskBody for UnimplementedAdoptedBody {
+            async fn run(self: Box<Self>, _ctx: TaskContext) -> TaskStatus {
+                TaskStatus::Failed { message: self.0 }
+            }
+        }
+        registry
+            .spawn(
+                UnimplementedAdoptedBody(msg),
+                adopted.kind,
+                adopted.session_id,
+                vec![channel],
+            )
+            .await
+    }
 }
 
 struct PtyTaskBody {

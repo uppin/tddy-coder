@@ -138,6 +138,22 @@ fn is_shell_name(key: &str) -> bool {
         && chars.all(|c| c.is_ascii_alphanumeric() || c == '_')
 }
 
+/// Write a `0600` tmux pane environment file as the target OS user through `shell` (passing the
+/// exported lines over stdin so secret values never appear on argv or in `ps`), avoiding
+/// `libc::chown` when the daemon runs as an unprivileged service user.
+pub async fn write_pane_env_file_via_shell(
+    shell: &dyn tddy_remote_shell::RemoteShell,
+    session_id: &str,
+    env: &[(String, String)],
+) -> Result<PathBuf, TmuxError> {
+    // TODO(supervised-pty-spawn): implement formatting `shell_exports(env)?` and writing it over
+    // `ExecRequest::new(...).with_stdin(...)` into a `0700` dir / `0600` file owned by `os_user`.
+    let _ = (shell, session_id, env);
+    Err(TmuxError::new(
+        "write_pane_env_file_via_shell not implemented",
+    ))
+}
+
 fn hand_to(path: &Path, owner: Option<PaneEnvOwner>) -> Result<(), TmuxError> {
     match owner {
         None => Ok(()),
