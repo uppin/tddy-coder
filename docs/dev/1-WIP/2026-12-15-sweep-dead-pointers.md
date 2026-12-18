@@ -1,6 +1,7 @@
 # Changeset: Daemon Startup Sweep of Dead-Owner Session Pointers
 
 **Date**: 2026-12-15
+**PR**: #1244
 **Status**: 🚧 In Progress
 **Type**: Bug Fix
 **Complexity**: 3 — two crates (`tddy-agent-launch`, `tddy-daemon`), `runtime::build` integration test, filesystem port + liveness probe
@@ -178,10 +179,10 @@ A hard-stopped daemon cannot run agent exit hooks, leaving behind local session 
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` for items this change touches (Step 2b)
 - [x] Create/update PRD documentation
 - [x] Create changeset (this document)
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
-- [ ] USER REVIEW — acceptance tests
-- [ ] TDD Red — write failing unit/integration tests
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
+- [x] USER REVIEW — acceptance tests (auto-approved by operator)
+- [x] TDD Red — write failing unit/integration tests
 - [ ] TDD Green — implement with quality code
 - [ ] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete

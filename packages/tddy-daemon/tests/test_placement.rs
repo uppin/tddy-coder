@@ -44,7 +44,7 @@ fn test_binaries_of(crate_name: &str) -> BTreeSet<String> {
 /// kind cannot move at all, because `CARGO_MANIFEST_DIR` would then name whichever crate it landed
 /// in and the assertion would silently be about something else. `tddy-workflow-recipes`'
 /// `proto_workflow_contracts.rs` is the same shape and stays put for the same reason.
-const BELONGS_HERE: [&str; 45] = [
+const BELONGS_HERE: [&str; 46] = [
     "session_agent_remote_acceptance.rs",
     "remote_managed_worktree_cross_host_acceptance.rs",
     "split_session_resume_acceptance.rs",
@@ -123,6 +123,9 @@ const BELONGS_HERE: [&str; 45] = [
     // Mounts `runtime::build` over a data dir an older daemon left, and reads what its start-up
     // sweep migrated (`#orchestrators` 2/11).
     "startup_stack_migration_acceptance.rs",
+    // Mounts `runtime::build` over a data dir holding dead- and live-owned session pointers and
+    // verifies the startup sweep clears only dead local-owner pointers (`#session-isolation` 2/5).
+    "startup_session_pointer_sweep.rs",
     // Mounts `runtime::build` and reads the host service it wired into the exec-tool handler,
     // through the daemon's own start options and start resolution (`#remote-shell` 11/11).
     "orchestrator_target_start_acceptance.rs",
