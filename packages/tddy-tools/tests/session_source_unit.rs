@@ -8,9 +8,10 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use pretty_assertions::assert_eq;
-use tddy_core::session_pointer::SessionPointerOwner;
+use tddy_core::session_pointer::{SessionPointerOwner, SESSION_POINTER_FILENAME};
 use tddy_tools::session_source::{
-    resolve_session, ResolvedSession, SessionNotFound, SessionSource, UnreadablePointerCause,
+    resolve_session, resolve_session_with_file, ResolvedSession, SessionNotFound, SessionSource,
+    UnreadablePointerCause,
 };
 
 /// A worktree holding a session pointer at its root, and a directory nested below it.
@@ -360,5 +361,173 @@ fn a_pointer_owned_on_another_host_is_resolved_without_checking_its_pid_or_socke
     assert_eq!(
         session.map(|session| (session.socket, session.source)),
         Ok((Some(socket), SessionSource::PointerFile(worktree.pointer())))
+    );
+}
+
+// --- `#session-isolation` 1/5: explicit `--session-file` and env-first session resolution ---
+
+#[test]
+fn remote_session_id_in_env_resolves_from_env_even_when_a_dead_owner_pointer_sits_above_cwd() {
+    // Given — a dead-owner pointer above cwd, and an MCP server environment naming its own session
+    let socket = a_live_socket();
+    let gone = an_exited_process_on_this_host();
+    let worktree = a_worktree_with_an_owned_pointer(&socket.path(), Some(gone));
+    let env = an_env(&[
+        ("TDDY_REMOTE_SESSION_ID", "01a242ac-home"),
+        ("TDDY_REMOTE_DAEMON_SOCKET", "/tmp/daemon.sock"),
+    ]);
+
+    // When
+    let session = resolve_session_with_file(None, None, &worktree.nested(), &env);
+
+    // Then — resolved from the environment without touching the dead pointer or adopting foreign fields
+    assert_eq!(
+        session,
+        Ok(ResolvedSession {
+            socket: None,
+            repo_dir: None,
+            session_dir: None,
+            remote: BTreeMap::new(),
+            notify: BTreeMap::new(),
+            source: SessionSource::Env,
+        })
+    );
+}
+
+#[test]
+fn sandbox_ipc_and_notify_session_id_in_env_skip_any_pointer_above_cwd() {
+    // Given — a broken (unparsable) pointer above cwd
+    let worktree = a_worktree_without_a_pointer();
+    std::fs::create_dir_all(worktree.dir.path().join(".tddy")).expect(".tddy");
+    std::fs::write(worktree.pointer(), "corrupt json").expect("broken pointer");
+    let sandbox_env = an_env(&[("TDDY_SANDBOX_TOOL_IPC", "/tmp/sandbox.sock")]);
+    let notify_env = an_env(&[("TDDY_SESSION_ID", "01a242ac-notify")]);
+
+    // When
+    let from_sandbox = resolve_session_with_file(None, None, &worktree.nested(), &sandbox_env);
+    let from_notify = resolve_session_with_file(None, None, &worktree.nested(), &notify_env);
+
+    // Then — both resolve from the environment without consulting the broken pointer
+    assert_eq!(
+        (
+            from_sandbox.map(|s| s.source),
+            from_notify.map(|s| s.source)
+        ),
+        (Ok(SessionSource::Env), Ok(SessionSource::Env))
+    );
+}
+
+#[test]
+fn socket_in_env_wins_over_a_pointer_above_cwd_without_adopting_pointer_fields() {
+    // Given — a live pointer above cwd and `TDDY_SOCKET` set explicitly in the environment
+    let worktree = a_worktree_with_a_pointer();
+    let env = an_env(&[
+        ("TDDY_SOCKET", "/run/tddy/from-env.sock"),
+        ("TDDY_SESSION_DIR", "/var/tddy/sessions/from-env"),
+    ]);
+
+    // When
+    let session = resolve_session_with_file(None, None, &worktree.nested(), &env);
+
+    // Then — the environment wins and does not import the pointer's `repo_dir` or `remote`
+    assert_eq!(
+        session,
+        Ok(ResolvedSession {
+            socket: Some(PathBuf::from("/run/tddy/from-env.sock")),
+            repo_dir: None,
+            session_dir: Some(PathBuf::from("/var/tddy/sessions/from-env")),
+            remote: BTreeMap::new(),
+            notify: BTreeMap::new(),
+            source: SessionSource::Env,
+        })
+    );
+}
+
+#[test]
+fn whitespace_only_remote_env_is_treated_as_unset() {
+    // Given — no pointer and whitespace-only session env variables
+    let worktree = a_worktree_without_a_pointer();
+    let env = an_env(&[("TDDY_REMOTE_SESSION_ID", "   "), ("TDDY_SOCKET", "\t ")]);
+
+    // When
+    let result = resolve_session_with_file(None, None, &worktree.nested(), &env);
+
+    // Then — treated as unset, returning `Nowhere`
+    assert_eq!(
+        result,
+        Err(SessionNotFound::Nowhere {
+            cwd: worktree.nested(),
+        })
+    );
+}
+
+#[test]
+fn explicit_session_file_reads_that_pointer_directly_without_walking_cwd() {
+    // Given — a valid session pointer outside cwd, and a broken pointer inside cwd
+    let live_socket = a_live_socket();
+    let owner = SessionPointerOwner::this_process();
+    let home = tempfile::tempdir().expect("tddy home");
+    let explicit_file = home.path().join(SESSION_POINTER_FILENAME);
+    std::fs::write(
+        &explicit_file,
+        serde_json::json!({
+            "socket": live_socket.path().to_string_lossy(),
+            "repo_dir": "/srv/checkouts/explicit",
+            "session_dir": "/var/tddy/sessions/explicit",
+            "owner": { "pid": owner.pid, "host": owner.host },
+        })
+        .to_string(),
+    )
+    .expect("explicit pointer");
+    let worktree = a_worktree_without_a_pointer();
+    std::fs::create_dir_all(worktree.dir.path().join(".tddy")).expect(".tddy");
+    std::fs::write(worktree.pointer(), "not json").expect("broken cwd pointer");
+
+    // When
+    let resolved =
+        resolve_session_with_file(None, Some(&explicit_file), &worktree.nested(), &an_env(&[]));
+
+    // Then
+    assert_eq!(
+        resolved,
+        Ok(ResolvedSession {
+            socket: Some(live_socket.path()),
+            repo_dir: Some(PathBuf::from("/srv/checkouts/explicit")),
+            session_dir: Some(PathBuf::from("/var/tddy/sessions/explicit")),
+            remote: BTreeMap::new(),
+            notify: BTreeMap::new(),
+            source: SessionSource::PointerFile(explicit_file),
+        })
+    );
+}
+
+#[test]
+fn explicit_session_file_whose_owner_is_gone_is_an_owner_gone_error() {
+    // Given — an explicit session file owned by an exited process on this host
+    let socket = a_live_socket();
+    let gone = an_exited_process_on_this_host();
+    let home = tempfile::tempdir().expect("tddy home");
+    let explicit_file = home.path().join(SESSION_POINTER_FILENAME);
+    std::fs::write(
+        &explicit_file,
+        serde_json::json!({
+            "socket": socket.path().to_string_lossy(),
+            "repo_dir": "/srv/checkouts/app",
+            "owner": { "pid": gone.pid, "host": gone.host },
+        })
+        .to_string(),
+    )
+    .expect("stale explicit pointer");
+
+    // When
+    let refused = resolve_session_with_file(None, Some(&explicit_file), home.path(), &an_env(&[]));
+
+    // Then
+    assert_eq!(
+        refused,
+        Err(SessionNotFound::UnreadablePointer {
+            path: explicit_file,
+            cause: UnreadablePointerCause::OwnerGone { owner: gone },
+        })
     );
 }

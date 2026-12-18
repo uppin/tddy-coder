@@ -18,6 +18,11 @@ use serde::{Deserialize, Serialize};
 /// Where the pointer is written, relative to the agent's working directory.
 pub const SESSION_POINTER_FILE: &str = ".tddy/session.json";
 
+/// Filename of a per-session pointer stored inside `<tddy_home>` (e.g.
+/// `<tddy_data_dir>/sessions/<session_id>/session.json` or
+/// `<tddy_data_dir>/headless/<conversation_id>/session.json`).
+pub const SESSION_POINTER_FILENAME: &str = "session.json";
+
 /// What a `tddy-tools` run by a headless agent, or from the shell of a daemon-launched CLI agent,
 /// needs to reach its session.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -161,6 +166,25 @@ impl std::fmt::Display for SessionPointerError {
 }
 
 impl std::error::Error for SessionPointerError {}
+
+/// Read the session pointer at the exact `path` (without walking ancestor directories).
+/// Returns `Ok(None)` when `path` does not exist, or `Err(SessionPointerError)` on I/O or JSON
+/// parse failure.
+pub fn read_session_pointer(path: &Path) -> Result<Option<SessionPointer>, SessionPointerError> {
+    read_session_pointer_on(&tddy_fs::DiskFs, path)
+}
+
+/// [`read_session_pointer`] through the filesystem port.
+pub fn read_session_pointer_on(
+    _fs: &dyn tddy_fs::Fs,
+    path: &Path,
+) -> Result<Option<SessionPointer>, SessionPointerError> {
+    // TODO(n1): implement
+    Err(SessionPointerError {
+        path: path.to_path_buf(),
+        reason: "read_session_pointer_on is not implemented yet".to_string(),
+    })
+}
 
 /// The nearest [`SESSION_POINTER_FILE`] at or above `start`, with its path: `None` when no
 /// directory up to the filesystem root holds one. A file that exists but does not parse is an

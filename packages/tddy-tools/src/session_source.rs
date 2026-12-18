@@ -188,9 +188,34 @@ fn unusable_on_this_host(
 /// The variable naming the session socket: the third source, for the daemon's own callers and tests.
 const SOCKET_VARIABLE: &str = "TDDY_SOCKET";
 
-/// The session this process reports to: [`resolve_session`] from its cwd and its environment.
-pub fn resolve_current_session(
+/// The session for a process given `explicit_socket` (`--socket`), `explicit_session_file`
+/// (`--session-file`), running in `cwd`, whose environment is `env`: checks `--socket`,
+/// `--session-file`, session-naming environment variables (`TDDY_REMOTE_SESSION_ID`,
+/// `TDDY_REMOTE_DAEMON_SOCKET`, `TDDY_SANDBOX_TOOL_IPC`, `TDDY_SESSION_ID`, `TDDY_SOCKET`),
+/// and finally the legacy upward pointer walk.
+pub fn resolve_session_with_file(
     explicit_socket: Option<&Path>,
+    explicit_session_file: Option<&Path>,
+    cwd: &Path,
+    env: &dyn Fn(&str) -> Option<String>,
+) -> Result<ResolvedSession, SessionNotFound> {
+    // TODO(n1): implement
+    if let Some(path) = explicit_session_file {
+        return Err(SessionNotFound::UnreadablePointer {
+            path: path.to_path_buf(),
+            cause: UnreadablePointerCause::Invalid(
+                "explicit --session-file resolution is not implemented yet".to_string(),
+            ),
+        });
+    }
+    resolve_session(explicit_socket, cwd, env)
+}
+
+/// The session this process reports to: [`resolve_session_with_file`] from its cwd and its
+/// environment.
+pub fn resolve_current_session_with_file(
+    explicit_socket: Option<&Path>,
+    explicit_session_file: Option<&Path>,
 ) -> Result<ResolvedSession, SessionNotFound> {
     let cwd = std::env::current_dir().map_err(|e| SessionNotFound::UnreadablePointer {
         path: PathBuf::from("."),
@@ -198,7 +223,16 @@ pub fn resolve_current_session(
             "the working directory cannot be read: {e}"
         )),
     })?;
-    resolve_session(explicit_socket, &cwd, &|name| std::env::var(name).ok())
+    resolve_session_with_file(explicit_socket, explicit_session_file, &cwd, &|name| {
+        std::env::var(name).ok()
+    })
+}
+
+/// The session this process reports to: [`resolve_session`] from its cwd and its environment.
+pub fn resolve_current_session(
+    explicit_socket: Option<&Path>,
+) -> Result<ResolvedSession, SessionNotFound> {
+    resolve_current_session_with_file(explicit_socket, None)
 }
 
 /// Makes `session` this process's own environment — `TDDY_SOCKET`, `TDDY_SESSION_DIR`,

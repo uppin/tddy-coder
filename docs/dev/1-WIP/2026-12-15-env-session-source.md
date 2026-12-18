@@ -28,6 +28,7 @@ Own `tddy-tools`'s session-source precedence and explicit `--session-file` suppo
 ## Placement
 
 **Streak:** `#session-isolation` — n1 of 5 (queue item `n107`)
+**PR:** [#1242](https://github.com/uppin/tddy-coder/pull/1242)
 **Unit:** stack `env-session-source` — position 1 of 4 (**n1** · n2 · n4 · n5)
 **Base:** `master`
 **Snapshot mode:** full — modifies Rust crates (`tddy-agent-backend`, `tddy-tools`, `tddy-tools-cli`)
@@ -186,10 +187,10 @@ When Tddy Desktop relaunched after a hard stop, a project-home session's `tddy-t
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` for items this change touches (Step 2b)
 - [x] Create/update PRD documentation
 - [x] Create changeset (this document)
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
-- [ ] USER REVIEW — acceptance tests
-- [ ] TDD Red — write failing unit/integration tests
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
+- [x] USER REVIEW — acceptance tests (auto-approved by operator)
+- [x] TDD Red — write failing unit/integration tests
 - [ ] TDD Green — implement with quality code
 - [ ] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete
