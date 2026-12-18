@@ -26,5 +26,11 @@ They live here because `cargo_bin_cmd!` / `CARGO_BIN_EXE_tddy-tools` resolve onl
 builds the binary; suites in other packages find it as `target/debug/tddy-tools`, which `./test`
 prebuilds with `-p tddy-tools-cli`.
 
+Every startup refusal (unreadable session pointer, CLI parse error, missing subcommand, runtime or
+`run()` failure) goes through `report_startup_refusal` in `src/main.rs`: the exact reason is logged
+with `log::error!(target: "tddy_tools::startup")` when `TDDY_TOOLS_LOG_FILE` is active, and printed
+once to stderr in all cases. Exit codes stay unchanged (`1` for pointer/runtime failures, `2` for
+usage errors, `0` for `--help` / `--version`, which log nothing).
+
 The rule that keeps LiveKit out of the library:
 [satellite ratchet](../tddy-daemon-extensions/docs/extension-ports.md#the-satellite-rule-and-its-ratchet).

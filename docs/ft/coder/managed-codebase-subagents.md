@@ -1133,7 +1133,10 @@ The agent's MCP slot registers the `tddy-tools --mcp` server with an `env` block
 sets `TDDY_TOOLS_LOG_FILE` → `<session-dir>/egress/tddy-tools.mcp.log` and `RUST_LOG` there (default
 `info,tddy_tools=debug,tddy_discovery=debug`, overridden by the `mcp_log_level` config or the app's
 `--mcp-log-level`). The runner has no such flag. `tddy-tools`' `init_logging()` honors `TDDY_TOOLS_LOG_FILE` (append;
-falls back to stderr). The app also maintains a `<session-base>/sessions/latest` symlink to the
+falls back to stderr). When `tddy-tools` refuses to start (unreadable session pointer, CLI parse
+error, missing subcommand, runtime failure), the exact reason is logged to `TDDY_TOOLS_LOG_FILE`
+under the `tddy_tools::startup` target and printed once to stderr, so a silent log paired with
+`Connection closed` always names its cause. The app also maintains a `<session-base>/sessions/latest` symlink to the
 newest session dir.
 
 Per-turn subagent logging (`tddy-discovery::subagent`, target `tddy_discovery::subagent`) logs each
