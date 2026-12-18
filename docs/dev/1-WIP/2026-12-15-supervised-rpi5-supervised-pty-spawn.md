@@ -2,7 +2,7 @@
 
 **Status**: 1-WIP
 **Date**: 2026-12-15
-**PR**: *(draft PR to be opened in Pass 2)*
+**PR**: [#1253](https://github.com/uppin/tddy-coder/pull/1253)
 **Branch**: `feature/supervised-rpi5/supervised-pty-spawn`
 **Base**: `feature/supervised-rpi5/as-user-worktree-ops`
 **Complexity**: High (9 — supervisor `SpawnPty` RPC + `SCM_RIGHTS` + `ForkBroker` PTY mode, `tddy-pty` adopted master, `tddy-spawn` broker client, `tddy-cli-sessions` supervised PTY + as-user tmux `pane_env`, `tddy-agent-launch` per-user binary resolution, `tddy-daemon` wiring)
@@ -161,7 +161,14 @@ Numbered green steps for `/green`:
 
 ## Acceptance Tests
 
-*(To be updated in Pass 2 step 6e after operator review.)*
+Auto-approved by operator (2026-12-15) and verified failing on missing `supervised-pty-spawn` implementation:
+1. `packages/tddy-supervisor/tests/spawn_pty.rs:42` — `spawn_pty_hands_back_a_live_master_fd_with_controlling_tty_and_exit_status` (fails: `SpawnPty not implemented`)
+2. `packages/tddy-supervisor/tests/spawn_pty.rs:84` — `spawn_pty_refuses_a_symlink_pty_socket_without_spawning` (fails: `Unavailable("SpawnPty not implemented")` instead of `Denied`)
+3. `packages/tddy-pty/tests/adopted_pty.rs:36` — `adopted_pty_master_applies_and_reads_window_size` (fails: `AdoptedPtyMaster::resize not implemented`)
+4. `packages/tddy-pty/tests/adopted_pty.rs:55` — `adopt_with_exit_hook_pumps_output_and_reports_terminal_status` (fails: `PtyRuntime::adopt_with_exit_hook not implemented`)
+5. `packages/tddy-cli-sessions/tests/supervised_pane_env.rs:54` — `write_pane_env_file_via_shell_sends_secrets_only_on_stdin_and_returns_user_owned_path` (fails: `write_pane_env_file_via_shell not implemented`)
+6. `packages/tddy-agent-launch/tests/per_user_agent_resolve.rs:48` — `resolve_for_user_finds_an_agent_binary_under_the_target_users_home_via_remote_shell` (fails: `HostCodingAgents::resolve_for_user not implemented`)
+7. `packages/tddy-agent-launch/tests/per_user_agent_resolve.rs:82` — `resolve_for_user_returns_unresolvable_when_user_shell_cannot_find_the_binary` (fails: `HostCodingAgents::resolve_for_user not implemented`)
 
 ## TODO
 
@@ -169,8 +176,8 @@ Numbered green steps for `/green`:
 - [x] Scope & API boundaries defined
 - [x] Deferred-work & code-issues cross-check completed
 - [x] PRD drafted
-- [ ] Owned API surface published (Pass 2 step 6d)
-- [ ] Acceptance tests written, reviewed by operator, and confirmed failing (Pass 2 step 6e)
-- [ ] Unit/integration tests written and confirmed failing (Pass 2 step 6f)
+- [x] Owned API surface published (Pass 2 step 6d)
+- [x] Acceptance tests written, reviewed by operator, and confirmed failing (Pass 2 step 6e)
+- [x] Unit/integration tests written and confirmed failing (Pass 2 step 6f)
 - [ ] Implementation complete and scoped tests green (`/green`)
 - [ ] Validation & PR wrap (`/pr-wrap`)

@@ -158,6 +158,26 @@ impl HostCodingAgents {
         })
     }
 
+    /// Resolve coding agent `id` for `os_user` on a supervised host where the daemon user differs
+    /// from `os_user`: resolves daemon-owned deps (`tddy-tools`) on `self.host`, and resolves the
+    /// agent's own binary inside `os_user`'s environment (`command -v` with `<home>/.local/bin` +
+    /// `spawn_path_extra` + `PATH`) through `user_shell`.
+    pub async fn resolve_for_user(
+        &self,
+        id: &str,
+        binary_override: Option<&Path>,
+        os_user: &str,
+        user_shell: &dyn tddy_remote_shell::RemoteShell,
+    ) -> Result<HostAgent, SpecLaunchError> {
+        // TODO(supervised-pty-spawn): implement resolving `def.deps` via `self.host` and resolving
+        // `def.binary.command` (or `binary_override`) via `user_shell` (`command -v`), failing
+        // with `SpecLaunchError::Tool(ToolError::Unresolvable { .. })` when absent.
+        let _ = (id, binary_override, os_user, user_shell);
+        Err(SpecLaunchError::Spawn(
+            "HostCodingAgents::resolve_for_user not implemented".to_string(),
+        ))
+    }
+
     /// `def` as the tool at `binary`, which must be an executable file on this host.
     fn overridden_tool(
         &self,

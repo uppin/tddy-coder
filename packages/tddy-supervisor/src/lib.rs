@@ -38,6 +38,7 @@ pub mod host_socket;
 mod host_socket_config;
 pub mod policy;
 pub mod protocol;
+pub mod pty_broker;
 pub mod reaper;
 pub mod relay;
 pub mod request;
@@ -68,7 +69,8 @@ pub use config::{
 pub use error::{ConfigError, SupervisorError};
 pub use request::{
     AppliedLimits, CreateScopeRequest, RequestedLimits, SandboxMount, ScopeHandle, SessionState,
-    SessionStatus, SpawnRelayedRequest, SpawnSandboxRequest, SpawnSessionRequest, SpawnedProcess,
+    SessionStatus, SpawnPtyRequest, SpawnRelayedRequest, SpawnSandboxRequest, SpawnSessionRequest,
+    SpawnedProcess,
 };
 pub use restart::{BackoffState, RestartDecision};
 pub use service::{ServiceState, ServiceStatus};
