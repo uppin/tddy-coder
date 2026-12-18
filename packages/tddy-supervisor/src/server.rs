@@ -106,6 +106,10 @@ impl PrivilegedSurface {
         )?;
         let stream =
             crate::relay::connect_to_callers_socket(&request.relay_socket, caller_uid).await?;
+        // TODO(relayed-shell-io): implement validating and connecting `request.stderr_socket` via
+        // `connect_to_callers_socket` before spawning and passing the stream to `relay_with_stderr`.
+        let stderr_stream = None;
+        let _ = &request.stderr_socket;
         let os_user = resolved.os_user.clone();
         let plan = resolved.plan(request.args, None);
         let (pid, stdio) = spawn_outcome(
@@ -114,10 +118,11 @@ impl PrivilegedSurface {
             &os_user,
             |(pid, _)| *pid,
         )?;
-        crate::relay::relay(
+        crate::relay::relay_with_stderr(
             Arc::clone(&self.supervisor),
             pid,
             stream,
+            stderr_stream,
             stdio,
             self.shutdown_grace(),
         );

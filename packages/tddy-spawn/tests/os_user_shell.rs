@@ -100,3 +100,67 @@ async fn an_other_user_shell_under_a_supervisor_backend_still_relays() {
         "the refusal names the supervisor: {error}"
     );
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_other_user_shell_under_a_supervisor_backend_dials_the_supervisor_socket_rather_than_failing_with_cannot_become_user(
+) {
+    // Given a user this process is not, under a supervisor backend naming a specific socket path
+    let missing_socket = "/nonexistent/tddy-supervisor-relayed-io.sock";
+    let shell = OsUserShell::new(
+        "root",
+        SpawnBackendChoice::Supervisor {
+            socket_path: missing_socket.into(),
+        },
+    );
+
+    // When a command runs
+    let error = shell
+        .exec(ExecRequest::new("id -un"))
+        .await
+        .expect_err("dialling a missing supervisor socket must fail");
+    let message = error.to_string();
+
+    // Then the shell actually attempted to dial the supervisor socket instead of aborting early
+    // with `CannotBecomeUser` ("only root can switch users")
+    assert!(
+        message.contains(missing_socket),
+        "expected refusal to name the supervisor socket `{missing_socket}`, got: {message}"
+    );
+    assert!(
+        !message.contains("only root can switch users"),
+        "cross-user supervised shell must not fail with CannotBecomeUser: {message}"
+    );
+}
+
+#[test]
+fn a_relayed_os_user_shell_sets_path_for_the_target_user() {
+    // Given a shell targeting the current user under a supervisor backend
+    let user = current_os_user();
+    let home = tddy_daemon_kernel::user_paths::home_dir_for_user(&user)
+        .expect("current user has a home directory");
+    let shell = OsUserShell::new(
+        &user,
+        SpawnBackendChoice::Supervisor {
+            socket_path: "/run/tddy-supervisor.sock".into(),
+        },
+    );
+
+    // When it computes the relayed environment
+    let env = shell
+        .relayed_env_for_user()
+        .expect("relayed env resolves for current user");
+
+    // Then PATH is populated with both the user's ~/.local/bin and standard system directories
+    let path = env
+        .get("PATH")
+        .expect("relayed environment must include PATH");
+    let local_bin = home.join(".local/bin").display().to_string();
+    assert!(
+        path.split(':').any(|entry| entry == local_bin),
+        "expected PATH `{path}` to include `{local_bin}`"
+    );
+    assert!(
+        path.split(':').any(|entry| entry == "/usr/bin"),
+        "expected PATH `{path}` to include `/usr/bin`"
+    );
+}

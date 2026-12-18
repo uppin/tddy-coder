@@ -146,6 +146,24 @@ impl OsUserShell {
         Ok(cmd)
     }
 
+    /// The `PATH` a relayed command runs with for a user whose home is `home`:
+    /// `<home>/.local/bin`, any configured `spawn_path_extra` from `<home>/.tddy/config.yaml`,
+    /// and standard POSIX system directories (`/usr/local/bin:/usr/bin:/bin`).
+    #[cfg(unix)]
+    pub fn relayed_path_for_home(home: &Path) -> String {
+        // TODO(relayed-shell-io): implement assembling `<home>/.local/bin`, optional
+        // `spawn_path_extra_for_home(home)`, and `/usr/local/bin:/usr/bin:/bin`.
+        let _ = home;
+        String::new()
+    }
+
+    /// The environment a relayed spawn is given: the OS user's home, `PATH`, and the agent socket
+    /// when one was given. The supervisor forces `HOME`/`USER`/`LOGNAME` from the account itself.
+    #[cfg(unix)]
+    pub fn relayed_env_for_user(&self) -> Result<BTreeMap<String, String>, RemoteShellError> {
+        self.relayed_env()
+    }
+
     /// The environment a relayed spawn is given: the OS user's home, and the agent socket when one
     /// was given. The supervisor forces `HOME`/`USER`/`LOGNAME` from the account itself.
     #[cfg(unix)]
@@ -163,6 +181,7 @@ impl OsUserShell {
                 ))
             })?
             .home;
+        // TODO(relayed-shell-io): implement inserting `PATH` via `Self::relayed_path_for_home`.
         env.insert("HOME".to_string(), home);
         Ok(env)
     }
@@ -185,6 +204,8 @@ impl OsUserShell {
                 socket_path.display()
             ))
         })?;
+        // TODO(relayed-shell-io): implement binding a second private socket for `stderr_socket`,
+        // passing `Some(stderr_relay.path.clone())`, and accepting the supervisor's stderr stream.
         let request = SpawnRelayedRequest {
             os_user: self.os_user.clone(),
             tool_path: SH.into(),
@@ -192,6 +213,7 @@ impl OsUserShell {
             env: self.relayed_env()?,
             working_dir: None,
             relay_socket: relay.path.clone(),
+            stderr_socket: None,
             scope: None,
         };
         let spawned = client.spawn_relayed(request).await.map_err(|error| {
@@ -258,6 +280,8 @@ impl OsUserShell {
             if let Some(bytes) = &request.stdin {
                 let _ = writer.write_all(bytes).await;
             }
+            // TODO(relayed-shell-io): implement shutting down `writer` (`SHUT_WR`) and draining
+            // `stderr` concurrently with `stdout` to return the child's real stderr.
             let mut stdout = Vec::new();
             let _ = reader.read_to_end(&mut stdout).await;
             // The child's stdout ending is its exit; the supervisor holds the code.
@@ -295,6 +319,7 @@ impl OsUserShell {
             stream: relay,
         } = self.relayed_spawn(socket_path, command).await?;
         let (reader, writer) = relay.into_split();
+        // TODO(relayed-shell-io): implement wiring the relayed `stderr` stream into `StreamedExec`.
         Ok(StreamedExec {
             stdin: Box::new(writer),
             stdout: Box::new(reader),
@@ -417,6 +442,9 @@ impl OsUserShell {
                 };
                 let target =
                     resolve_target_account(&self.os_user).map_err(|e| refused(e.to_string()))?;
+                // TODO(relayed-shell-io): implement checking `target.is_this_process()` so an
+                // unprivileged supervised daemon (`tddy`) returns `Ok(false)` and relays to
+                // `tddy-supervisor` instead of failing with `CannotBecomeUser` before dialling.
                 match plan_privilege_change(target) {
                     Ok(PrivilegeChange::None) => Ok(true),
                     Ok(PrivilegeChange::Drop(_)) => Ok(false),
@@ -589,6 +617,27 @@ mod tests {
         assert!(
             count.is_err(),
             "expected a group list outside `c_int`'s range to be refused, got {count:?}"
+        );
+    }
+
+    #[test]
+    fn relayed_path_for_home_prepends_local_bin_and_includes_standard_dirs() {
+        // Given a target user's home directory
+        let home = Path::new("/home/mantas");
+
+        // When computing the relayed PATH for that home
+        let path = OsUserShell::relayed_path_for_home(home);
+
+        // Then `<home>/.local/bin` leads and `/usr/local/bin:/usr/bin:/bin` are included
+        let entries: Vec<&str> = path.split(':').collect();
+        assert_eq!(
+            entries.first().copied(),
+            Some("/home/mantas/.local/bin"),
+            "expected `~/.local/bin` first in PATH `{path}`"
+        );
+        assert!(
+            entries.contains(&"/usr/bin") && entries.contains(&"/bin"),
+            "expected standard POSIX dirs in PATH `{path}`"
         );
     }
 }

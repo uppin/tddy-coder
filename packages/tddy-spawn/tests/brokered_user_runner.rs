@@ -57,3 +57,28 @@ async fn a_supervised_run_that_the_supervisor_refuses_fails_readably() {
         "the refusal names the supervisor: {error}"
     );
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_brokered_run_returns_the_programs_stderr_alongside_stdout() {
+    // Given an unsupervised runner asked to run a command that writes to both stdout and stderr
+    let runner = BackendUserRunner::new(SpawnBackendChoice::ForkedWorker);
+    let user = current_os_user();
+
+    // When it runs a shell command emitting both streams
+    let output = runner
+        .run_as_user(
+            &user,
+            Path::new("/bin/sh"),
+            &[
+                "-c".into(),
+                "printf 'from-stdout'; printf 'from-stderr' >&2".into(),
+            ],
+        )
+        .await
+        .expect("the run happens");
+
+    // Then both stdout and stderr are captured on `UserRunOutput`
+    assert_eq!(output.status, 0);
+    assert_eq!(String::from_utf8_lossy(&output.stdout), "from-stdout");
+    assert_eq!(String::from_utf8_lossy(&output.stderr), "from-stderr");
+}

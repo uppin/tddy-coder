@@ -96,8 +96,28 @@ pub fn relay(
     stdio: ChildStdio,
     grace: Duration,
 ) {
+    relay_with_stderr(supervisor, pid, stream, None, stdio, grace);
+}
+
+/// [`relay`] with an optional separate `stderr_stream` for the child's stderr.
+///
+/// When `stderr_stream` is `Some`, stderr is copied to that socket until EOF instead of logged;
+/// caller stdin half-close (`SHUT_WR`) closes child stdin without stopping the child while a full
+/// disconnect still stops it.
+pub fn relay_with_stderr(
+    supervisor: Arc<Supervisor>,
+    pid: u32,
+    stream: UnixStream,
+    stderr_stream: Option<UnixStream>,
+    stdio: ChildStdio,
+    grace: Duration,
+) {
     let stopper = Arc::clone(&supervisor);
-    if pump(pid, stream, stdio, move || stop(&stopper, pid, grace)).is_err() {
+    if pump_with_stderr(pid, stream, stderr_stream, stdio, move || {
+        stop(&stopper, pid, grace)
+    })
+    .is_err()
+    {
         log::error!(target: "tddy_supervisor::relay", "session {pid}: its pipes cannot be driven");
         stop(&supervisor, pid, grace);
     }
@@ -112,6 +132,22 @@ pub fn pump(
     stdio: ChildStdio,
     on_caller_gone: impl FnOnce() + Send + 'static,
 ) -> std::io::Result<()> {
+    pump_with_stderr(pid, stream, None, stdio, on_caller_gone)
+}
+
+/// [`pump`] carrying an optional separate `stderr_stream` and distinguishing caller stdin
+/// half-close (`SHUT_WR`) from full peer disconnect.
+pub fn pump_with_stderr(
+    pid: u32,
+    stream: UnixStream,
+    stderr_stream: Option<UnixStream>,
+    stdio: ChildStdio,
+    on_caller_gone: impl FnOnce() + Send + 'static,
+) -> std::io::Result<()> {
+    // TODO(relayed-shell-io): implement relaying `stderr` to `stderr_stream` when `Some` and
+    // preserving child execution across caller stdin half-close (`SHUT_WR`) while still calling
+    // `on_caller_gone` on full peer disconnect.
+    let _ = stderr_stream;
     let ChildStdio {
         stdin,
         stdout,
@@ -333,6 +369,99 @@ mod tests {
         }
         assert!(gone.load(Ordering::SeqCst));
         let _ = child.kill();
+        let _ = child.wait();
+    }
+
+    #[tokio::test]
+    async fn half_closing_stdin_delivers_eof_and_lets_child_finish_without_reporting_caller_gone() {
+        // Given a caller connected to a relay pumping `cat` (which exits cleanly once stdin reaches EOF)
+        let dir = a_socket_dir();
+        let path = dir.path().join("relay-halfclose.sock");
+        let listener = tokio::net::UnixListener::bind(&path).expect("bind");
+        let supervisor_side = connect_to_callers_socket(&path, this_uid())
+            .await
+            .expect("connect");
+        let (caller, _) = listener.accept().await.expect("accept");
+        let (mut child, stdio) = a_cat();
+        let gone = Arc::new(AtomicBool::new(false));
+        let flag = Arc::clone(&gone);
+        pump_with_stderr(1, supervisor_side, None, stdio, move || {
+            flag.store(true, Ordering::SeqCst);
+        })
+        .expect("pump");
+
+        // When the caller writes stdin, shuts down its write half (`SHUT_WR`), and drains stdout
+        let (mut reader, mut writer) = caller.into_split();
+        writer.write_all(b"done\n").await.expect("write");
+        writer.shutdown().await.expect("shutdown write half");
+        let mut output = Vec::new();
+        tokio::time::timeout(
+            std::time::Duration::from_secs(5),
+            reader.read_to_end(&mut output),
+        )
+        .await
+        .expect("stdout drains cleanly")
+        .expect("read stdout");
+
+        // Then all stdout arrived and `on_caller_gone` was never triggered
+        assert_eq!(&output, b"done\n");
+        assert!(
+            !gone.load(Ordering::SeqCst),
+            "half-closing stdin must not report the caller as gone"
+        );
+        let status = child.wait().expect("wait cat");
+        assert!(status.success());
+    }
+
+    #[tokio::test]
+    async fn pump_with_stderr_relays_child_stderr_to_the_stderr_socket() {
+        // Given a child that writes to both stdout and stderr, wired to separate caller sockets
+        let dir = a_socket_dir();
+        let relay_path = dir.path().join("relay.sock");
+        let stderr_path = dir.path().join("stderr.sock");
+        let relay_listener = tokio::net::UnixListener::bind(&relay_path).expect("bind relay");
+        let stderr_listener = tokio::net::UnixListener::bind(&stderr_path).expect("bind stderr");
+        let supervisor_relay = connect_to_callers_socket(&relay_path, this_uid())
+            .await
+            .expect("connect relay");
+        let supervisor_stderr = connect_to_callers_socket(&stderr_path, this_uid())
+            .await
+            .expect("connect stderr");
+        let (mut caller_relay, _) = relay_listener.accept().await.expect("accept relay");
+        let (mut caller_stderr, _) = stderr_listener.accept().await.expect("accept stderr");
+        let mut child = Command::new("/bin/sh")
+            .args(["-c", "printf 'out-bytes'; printf 'err-bytes' >&2"])
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .expect("spawn sh");
+        let stdio = ChildStdio {
+            stdin: child.stdin.take().expect("stdin"),
+            stdout: child.stdout.take().expect("stdout"),
+            stderr: child.stderr.take().expect("stderr"),
+        };
+
+        // When pumped with `Some(supervisor_stderr)`
+        pump_with_stderr(1, supervisor_relay, Some(supervisor_stderr), stdio, || {})
+            .expect("pump_with_stderr");
+        let mut stdout = Vec::new();
+        let mut stderr = Vec::new();
+        let (stdout_res, stderr_res) =
+            tokio::time::timeout(std::time::Duration::from_secs(5), async {
+                tokio::join!(
+                    caller_relay.read_to_end(&mut stdout),
+                    caller_stderr.read_to_end(&mut stderr),
+                )
+            })
+            .await
+            .expect("streams finish");
+        stdout_res.expect("read stdout");
+        stderr_res.expect("read stderr");
+
+        // Then stdout and stderr arrive on their respective sockets
+        assert_eq!(String::from_utf8_lossy(&stdout), "out-bytes");
+        assert_eq!(String::from_utf8_lossy(&stderr), "err-bytes");
         let _ = child.wait();
     }
 }

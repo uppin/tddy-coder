@@ -2,7 +2,7 @@
 
 **Status**: 1-WIP
 **Date**: 2026-12-15
-**PR**: *(draft PR to be opened in Pass 2)*
+**PR**: [#1241](https://github.com/uppin/tddy-coder/pull/1241)
 **Branch**: `feature/supervised-rpi5/relayed-shell-io`
 **Base**: `master`
 **Complexity**: Medium (5 — proto + supervisor relay/server + `tddy-spawn` `OsUserShell` / `BackendUserRunner` across 2 crates)
@@ -28,7 +28,7 @@
 Make `tddy-supervisor`'s `SpawnRelayed`, `tddy-spawn`'s `OsUserShell`, and `tddy-spawn`'s `BackendUserRunner` carry complete stdio and environment semantics for non-interactive and streamed as-user commands:
 1. Optional caller-owned `stderr_socket` on `SpawnRelayedRequest` (same `lstat` + `SO_PEERCRED` gate as `relay_socket`).
 2. Half-close-safe `relay::pump` (`SHUT_WR` closes child stdin without killing the child; full peer hangup still stops the child).
-3. Per-user `PATH` in `OsUserShell::relayed_env`, real `stderr` in `OsUserShell::exec_relayed` & `streamed_relayed`, and `UserRunOutput.stderr` in `BackendUserRunner`.
+3. Per-user `PATH` in `OsUserShell::relayed_env`, real `stderr` in `OsUserShell::exec_relayed` & `streamed_relayed`, `UserRunOutput.stderr` in `BackendUserRunner`, and fixing `OsUserShell::runs_locally` so an unprivileged supervised daemon (`tddy`) actually relays cross-user commands (`mantas`) to `tddy-supervisor` instead of failing with `CannotBecomeUser` before dialling the socket.
 
 ## Boundaries
 
@@ -136,7 +136,12 @@ Numbered green steps for `/green`:
 
 ## Acceptance Tests
 
-*(To be updated with exact paths, line numbers, and red-state verification in Pass 2 step 6e after operator review.)*
+Approved by operator (2026-12-15) and verified failing on missing `relayed-shell-io` implementation:
+1. `packages/tddy-supervisor/tests/relayed_io.rs:41` — `a_relayed_child_completes_after_caller_stdin_half_close_and_streams_stdout_and_stderr_separately` (fails: `supervisor connects to stderr_socket: Elapsed(())`)
+2. `packages/tddy-supervisor/tests/relayed_io.rs:101` — `a_relayed_spawn_with_a_symlink_stderr_socket_is_denied_without_spawning` (fails: `expected the request to be denied`)
+3. `packages/tddy-spawn/tests/os_user_shell.rs:105` — `an_other_user_shell_under_a_supervisor_backend_dials_the_supervisor_socket_rather_than_failing_with_cannot_become_user` (fails: aborts with `CannotBecomeUser` instead of dialling socket)
+4. `packages/tddy-spawn/tests/os_user_shell.rs:135` — `a_relayed_os_user_shell_sets_path_for_the_target_user` (fails: `relayed environment must include PATH`)
+5. `packages/tddy-spawn/tests/brokered_user_runner.rs:62` — `a_brokered_run_returns_the_programs_stderr_alongside_stdout` (fails: `left: "", right: "from-stderr"`)
 
 ## TODO
 
@@ -144,8 +149,8 @@ Numbered green steps for `/green`:
 - [x] Scope & API boundaries defined
 - [x] Deferred-work & code-issues cross-check completed
 - [x] PRD drafted
-- [ ] Owned API surface published (Pass 2 step 6d)
-- [ ] Acceptance tests written, reviewed by operator, and confirmed failing (Pass 2 step 6e)
-- [ ] Unit/integration tests written and confirmed failing (Pass 2 step 6f)
+- [x] Owned API surface published (Pass 2 step 6d)
+- [x] Acceptance tests written, reviewed by operator, and confirmed failing (Pass 2 step 6e)
+- [x] Unit/integration tests written and confirmed failing (Pass 2 step 6f)
 - [ ] Implementation complete and scoped tests green (`/green`)
 - [ ] Validation & PR wrap (`/pr-wrap`)

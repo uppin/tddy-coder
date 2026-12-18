@@ -44,6 +44,10 @@ pub struct SpawnRelayedRequest {
     pub working_dir: Option<PathBuf>,
     /// The caller's listening socket: absolute, owned by the caller's uid.
     pub relay_socket: PathBuf,
+    /// Optional second caller-owned listening socket for the child's stderr.
+    /// When `None`, stderr is logged to the supervisor journal instead of relayed.
+    #[serde(default)]
+    pub stderr_socket: Option<PathBuf>,
     /// Name of an existing scope to place the child in before `exec`.
     #[serde(default)]
     pub scope: Option<String>,
