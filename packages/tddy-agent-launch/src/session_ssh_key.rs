@@ -69,7 +69,10 @@ impl SshKeyHandler for SessionSshKeyHandler {
             },
         };
         match settle_key_for_ssh_host(&shell, &destination, prompting, &self.loading).await {
-            Ok(_) => SshKeyResponse::Ready,
+            Ok(_) => {
+                // TODO(n1): implement — return GitKey's agent socket on Ready
+                SshKeyResponse::ready()
+            }
             Err(KeyRefusal::Unanswered { .. }) => SshKeyResponse::Expired,
             Err(KeyRefusal::NotAnswered { .. }) => SshKeyResponse::Cancelled,
             Err(refusal) => SshKeyResponse::Refused {

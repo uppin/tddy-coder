@@ -32,7 +32,7 @@ pub struct CloneRig {
     pub agent: AgentFixture,
     pub operator: ScriptedOperator,
     connect_timeout: Duration,
-    endpoint: Arc<AskpassEndpoint>,
+    pub endpoint: Arc<AskpassEndpoint>,
     _keys: tempfile::TempDir,
     destinations: tempfile::TempDir,
 }

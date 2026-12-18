@@ -124,7 +124,8 @@ pub async fn request_ssh_key_over_the_daemon(
         };
     match tddy_service::proto::activity::OwnSshKeyOutcome::try_from(answer.outcome) {
         Ok(tddy_service::proto::activity::OwnSshKeyOutcome::Ready) => {
-            tddy_core::toolcall::SshKeyResponse::Ready
+            // TODO(n1): implement — carry answer.agent_socket on SshKeyResponse::Ready
+            tddy_core::toolcall::SshKeyResponse::ready()
         }
         Ok(tddy_service::proto::activity::OwnSshKeyOutcome::Refused) => refused(answer.reason),
         Ok(tddy_service::proto::activity::OwnSshKeyOutcome::Expired) => {
@@ -186,7 +187,10 @@ pub async fn run_git_ssh(args: GitSshArgs) -> i32 {
     };
 
     match answer {
-        SshKeyResponse::Ready => exec_ssh(&args.args),
+        SshKeyResponse::Ready { agent_socket: _ } => {
+            // TODO(n1): implement — pass agent_socket as SSH_AUTH_SOCK to exec_ssh
+            exec_ssh(&args.args)
+        }
         SshKeyResponse::Refused { reason } => {
             eprintln!("tddy: git-ssh: {reason}");
             1

@@ -69,15 +69,23 @@ impl ActivityServiceImpl {
                 },
             )
             .await;
-        let (outcome, reason) = match answer {
-            SshKeyResponse::Ready => (OwnSshKeyOutcome::Ready, String::new()),
-            SshKeyResponse::Refused { reason } => (OwnSshKeyOutcome::Refused, reason),
-            SshKeyResponse::Expired => (OwnSshKeyOutcome::Expired, String::new()),
-            SshKeyResponse::Cancelled => (OwnSshKeyOutcome::Cancelled, String::new()),
+        let (outcome, reason, agent_socket) = match answer {
+            SshKeyResponse::Ready { agent_socket: _ } => {
+                // TODO(n1): implement — forward agent_socket on SettleOwnSshKeyResponse
+                (OwnSshKeyOutcome::Ready, String::new(), String::new())
+            }
+            SshKeyResponse::Refused { reason } => {
+                (OwnSshKeyOutcome::Refused, reason, String::new())
+            }
+            SshKeyResponse::Expired => (OwnSshKeyOutcome::Expired, String::new(), String::new()),
+            SshKeyResponse::Cancelled => {
+                (OwnSshKeyOutcome::Cancelled, String::new(), String::new())
+            }
         };
         Ok(Response::new(SettleOwnSshKeyResponse {
             outcome: outcome as i32,
             reason,
+            agent_socket,
         }))
     }
 }

@@ -102,7 +102,8 @@ impl Drop for AnAgentToolSocket {
     }
 }
 
-/// A `PATH` whose `ssh` writes its arguments, one per line, to `<dir>/ssh-args`.
+/// A `PATH` whose `ssh` writes its arguments to `<dir>/ssh-args` and its `SSH_AUTH_SOCK` to
+/// `<dir>/ssh-auth-sock`.
 fn a_stand_in_ssh() -> tempfile::TempDir {
     use std::os::unix::fs::PermissionsExt as _;
     let dir = tempfile::tempdir().unwrap();
@@ -110,8 +111,9 @@ fn a_stand_in_ssh() -> tempfile::TempDir {
     std::fs::write(
         &ssh,
         format!(
-            "#!/bin/sh\nprintf '%s\\n' \"$@\" > '{}'\n",
-            dir.path().join("ssh-args").display()
+            "#!/bin/sh\nprintf '%s\\n' \"$@\" > '{}'\nprintf '%s' \"${{SSH_AUTH_SOCK-}}\" > '{}'\n",
+            dir.path().join("ssh-args").display(),
+            dir.path().join("ssh-auth-sock").display()
         ),
     )
     .unwrap();
@@ -128,6 +130,7 @@ async fn git_runs_the_wrapper_on_a_target(
     let mut cmd: Command = cargo_bin_cmd!("tddy-tools");
     cmd.current_dir(std::env::temp_dir())
         .env_remove("TDDY_SOCKET")
+        .env_remove("SSH_AUTH_SOCK")
         .env("PATH", format!("{}:/usr/bin:/bin", ssh.path().display()))
         .env(notify_env::SESSION_ID, SESSION_ID)
         .env(notify_env::OS_USER, OS_USER)
@@ -152,6 +155,7 @@ async fn git_ssh_on_a_target_asks_over_the_daemon_then_runs_ssh_in_batch_mode() 
         SettleOwnSshKeyResponse {
             outcome: OwnSshKeyOutcome::Ready as i32,
             reason: String::new(),
+            agent_socket: String::new(),
         },
         "gsr",
     );
@@ -190,6 +194,7 @@ async fn a_refusal_from_the_daemon_exits_non_zero_with_its_reason_and_ssh_never_
         SettleOwnSshKeyResponse {
             outcome: OwnSshKeyOutcome::Refused as i32,
             reason: THE_REFUSAL.to_string(),
+            agent_socket: String::new(),
         },
         "gsx",
     );
@@ -206,4 +211,29 @@ async fn a_refusal_from_the_daemon_exits_non_zero_with_its_reason_and_ssh_never_
         String::from_utf8_lossy(&ran.stderr)
     );
     assert!(!ssh.path().join("ssh-args").exists());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn git_ssh_over_daemon_exports_the_settled_agent_socket_to_ssh() {
+    // Given a daemon host whose Ready answer carries the OS user's settled ssh-agent socket,
+    // and an agent environment with SSH_AUTH_SOCK unset
+    let agent_socket = "/run/user/1000/openssh_agent";
+    let socket = AnAgentToolSocket::answering(
+        SettleOwnSshKeyResponse {
+            outcome: OwnSshKeyOutcome::Ready as i32,
+            reason: String::new(),
+            agent_socket: agent_socket.to_string(),
+        },
+        "gsa",
+    );
+    let ssh = a_stand_in_ssh();
+
+    // When git runs tddy-tools git-ssh
+    let ran = git_runs_the_wrapper_on_a_target(&socket, &ssh).await;
+
+    // Then ssh receives SSH_AUTH_SOCK pointing at the settled agent socket
+    assert!(ran.status.success(), "{ran:?}");
+    let seen_socket =
+        std::fs::read_to_string(ssh.path().join("ssh-auth-sock")).expect("ssh recorded env");
+    assert_eq!(seen_socket, agent_socket);
 }

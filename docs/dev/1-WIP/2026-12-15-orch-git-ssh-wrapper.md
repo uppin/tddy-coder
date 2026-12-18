@@ -3,7 +3,8 @@
 **Date**: 2026-12-15
 **Status**: 🚧 In Progress
 **Type**: Bug Fix
-**Complexity**: 4 — multi-crate change (`tddy-service`, `tddy-toolcall`, `tddy-session-activity`, `tddy-agent-launch`, `tddy-tools`, `tddy-host-roster`), proto contract addition (`SettleOwnSshKeyResponse.agent_socket`), real `sshd`/`ssh-agent`/bash-shim integration tests
+**PR**: [#1243](https://github.com/uppin/tddy-coder/pull/1243)
+**Complexity**: 4 — multi-crate change (`tddy-service`, `tddy-toolcall`, `tddy-session-activity`, `tddy-agent-launch`, `tddy-session-lifecycle`, `tddy-tools`, `tddy-host-roster`), proto contract addition (`SettleOwnSshKeyResponse.agent_socket`), real `sshd`/`ssh-agent`/bash-shim integration tests
 **Snapshot mode:** full
 
 ## Initial Discovery
@@ -205,9 +206,13 @@ See [PRD](./2026-12-15-orch-git-ssh-wrapper-prd.md) and [initial-discovery.md](.
 
 ### `tddy-agent-launch`
 - [ ] **Acceptance**: `a_local_sessions_own_ssh_key_settles_on_the_daemon_host_and_returns_the_agent_socket` (`packages/tddy-agent-launch/tests/local_own_session_ssh_key.rs`)
-- [ ] **Acceptance**: `a_local_session_returns_the_agent_socket_from_session_ssh_key_handler` (`packages/tddy-agent-launch/tests/agent_git_ssh_acceptance.rs`)
+- [ ] **Acceptance**: `the_owner_is_asked_for_ten_minutes_with_the_session_and_agent_git_context` & `a_usable_key_goes_straight_to_ssh_without_a_prompt` asserting `ready_with_agent` (`packages/tddy-agent-launch/tests/agent_git_ssh_acceptance.rs`)
 - [ ] **Unit**: `a_codex_session_gets_a_hook_token_and_own_session_pointer_without_notify_prompt` (`packages/tddy-agent-launch/src/cli_agent_steps/cli_agent_steps_tests.rs`)
 - [ ] **Unit**: `session_account_access_exposes_its_owners_subject` (`packages/tddy-agent-launch/src/session_acting_identity.rs`)
+
+### `tddy-session-lifecycle`
+- [ ] **Acceptance**: `a_local_cli_session_records_its_callers_owner_subject_in_session_metadata` (`packages/tddy-session-lifecycle/tests/local_session_owner_subject.rs`)
+- [ ] **Acceptance**: `a_resumed_local_cli_session_without_an_owner_backfills_owner_subject_from_its_caller` (`packages/tddy-session-lifecycle/tests/local_session_owner_subject.rs`)
 
 ### `tddy-tools-cli`
 - [ ] **Acceptance**: `git_ssh_over_daemon_exports_the_settled_agent_socket_to_ssh` (`packages/tddy-tools-cli/tests/git_ssh_over_daemon_cli.rs`)
@@ -246,10 +251,10 @@ See [PRD](./2026-12-15-orch-git-ssh-wrapper-prd.md) and [initial-discovery.md](.
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` for items this change touches (Step 2b)
 - [x] Create/update PRD documentation
 - [x] Create changeset (this document)
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
-- [ ] USER REVIEW — acceptance tests
-- [ ] TDD Red — write failing unit/integration tests
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
+- [x] USER REVIEW — acceptance tests (auto-approved by operator on 2026-12-15)
+- [x] TDD Red — write failing unit/integration tests
 - [ ] TDD Green — implement with quality code
 - [ ] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete

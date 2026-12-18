@@ -48,10 +48,10 @@ struct AHost;
 impl SshKeyHandler for AHost {
     async fn ssh_key(&self, request: SshKeyRequest) -> SshKeyResponse {
         match request.host.as_str() {
-            READY_HOST => SshKeyResponse::Ready,
+            READY_HOST => SshKeyResponse::ready(),
             SLOW_HOST => {
                 the_owner_has_answered().notified().await;
-                SshKeyResponse::Ready
+                SshKeyResponse::ready()
             }
             _ => SshKeyResponse::Refused {
                 reason: THE_REFUSAL.to_string(),

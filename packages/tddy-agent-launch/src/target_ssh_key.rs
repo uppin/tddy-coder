@@ -13,18 +13,22 @@
 //!
 //! A session that forwards the operator's agent is never checked (#1102).
 
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use async_trait::async_trait;
 use tddy_core::toolcall::{SshKeyHandler, SshKeyRequest, SshKeyResponse};
+use tddy_host_service::ssh_agent::AgentSocketResolver;
 use tddy_remote_shell::RemoteShell;
 use tddy_session_activity::service::own_session_ssh_key::OwnSessionSshKeys;
+use tddy_spawn::supervisor_client::SpawnBackendChoice;
 use tddy_ssh_key::{
     settle_key_for_ssh_host, KeyLoading, KeyOperation, KeyPrompting, KeyRefusal,
     OperatorPassphrase, PromptContext, PromptWait, SshDestination,
 };
 
 use crate::launch_ports::LaunchSessions;
+use crate::tab_target_shell::TabTargetShell;
 
 /// Answers one target session's `ssh-key` requests, for its owner.
 pub struct TargetSshKeyHandler {
@@ -54,7 +58,7 @@ impl SshKeyHandler for TargetSshKeyHandler {
         match settle_key_for_ssh_host(&*self.target_shell, &destination, prompting, &self.loading)
             .await
         {
-            Ok(_) => SshKeyResponse::Ready,
+            Ok(_) => SshKeyResponse::ready(),
             Err(KeyRefusal::Unanswered { .. }) => SshKeyResponse::Expired,
             Err(KeyRefusal::NotAnswered { .. }) => SshKeyResponse::Cancelled,
             Err(refusal) => SshKeyResponse::Refused {
@@ -65,15 +69,26 @@ impl SshKeyHandler for TargetSshKeyHandler {
     }
 }
 
-/// The activity service's port for every target session this daemon holds
-/// ([`LaunchSessions::own_session_ssh_keys`]): one request is settled by the handler of the
-/// session it names, whose owner and target's shell are read from the session's record here.
-pub struct TargetSessionsSshKeys {
-    pub launch: LaunchSessions,
+/// The dependencies [`DaemonOwnSessionSshKeys`] settles both local daemon-host sessions and
+/// target sessions with.
+pub struct OwnSessionSshKeyDeps {
+    pub tddy_data_dir: PathBuf,
+    pub tab_target_shell: Arc<dyn TabTargetShell>,
+    pub spawn_backend: SpawnBackendChoice,
+    pub agent_sockets: Arc<dyn AgentSocketResolver>,
+    pub asker: Option<Arc<dyn OperatorPassphrase>>,
+    pub daemon_host_loading: KeyLoading,
+    pub target_loading: KeyLoading,
+}
+
+/// Settles any session's SSH key on this daemon — locally via `SessionSshKeyHandler` when the
+/// session records no target, or on its target via [`TargetSshKeyHandler`] when it does.
+pub struct DaemonOwnSessionSshKeys {
+    pub deps: OwnSessionSshKeyDeps,
 }
 
 #[async_trait]
-impl OwnSessionSshKeys for TargetSessionsSshKeys {
+impl OwnSessionSshKeys for DaemonOwnSessionSshKeys {
     async fn settle(
         &self,
         os_user: &str,
@@ -82,13 +97,12 @@ impl OwnSessionSshKeys for TargetSessionsSshKeys {
     ) -> SshKeyResponse {
         let refused = |reason: String| SshKeyResponse::Refused { reason };
 
-        // The session id is untrusted input that becomes a path component below.
         if let Err(error) = tddy_core::session_lifecycle::validate_session_id_segment(session_id) {
             return refused(error.message().to_string());
         }
         let Some(sessions_base) = tddy_daemon_kernel::user_paths::sessions_base_for_user(
             os_user,
-            Some(&self.launch.tddy_data_dir),
+            Some(&self.deps.tddy_data_dir),
         ) else {
             return refused(format!(
                 "the sessions of {os_user} are not on this host, so session {session_id} has no \
@@ -105,7 +119,6 @@ impl OwnSessionSshKeys for TargetSessionsSshKeys {
                 ));
             }
         };
-        // The owner is the session's recorded GitHub user — the one asked, never the OS user.
         let Some(owner) = metadata
             .owner_subject
             .as_deref()
@@ -115,15 +128,13 @@ impl OwnSessionSshKeys for TargetSessionsSshKeys {
                 "session {session_id} records no owner to ask about its SSH key"
             ));
         };
-        let target = match self
-            .launch
-            .tab_target_shell()
-            .target_of(&session_dir, owner)
-        {
+        // TODO(n1): implement — when metadata.target.is_none(), settle locally via
+        // SessionSshKeyHandler using self.deps.{spawn_backend, agent_sockets, asker, daemon_host_loading}
+        let target = match self.deps.tab_target_shell.target_of(&session_dir, owner) {
             Ok(target) => target,
             Err(status) => return refused(status.message().to_string()),
         };
-        let Some(asker) = self.launch.askpass.clone() else {
+        let Some(asker) = self.deps.asker.clone() else {
             return refused(
                 "this host has no askpass endpoint to ask the session's owner through".to_string(),
             );
@@ -133,9 +144,44 @@ impl OwnSessionSshKeys for TargetSessionsSshKeys {
             session_id: session_id.to_string(),
             target_shell: target.shell,
             asker,
-            loading: self.launch.the_target_key_loading(),
+            loading: self.deps.target_loading.clone(),
         };
         handler.ssh_key(request).await
+    }
+}
+
+/// The activity service's port for every session this daemon holds
+/// ([`LaunchSessions::own_session_ssh_keys`]): one request is settled by the handler of the
+/// session it names, whose owner and placement are read from the session's record here.
+pub struct TargetSessionsSshKeys {
+    pub launch: LaunchSessions,
+}
+
+#[async_trait]
+impl OwnSessionSshKeys for TargetSessionsSshKeys {
+    async fn settle(
+        &self,
+        os_user: &str,
+        session_id: &str,
+        request: SshKeyRequest,
+    ) -> SshKeyResponse {
+        DaemonOwnSessionSshKeys {
+            deps: OwnSessionSshKeyDeps {
+                tddy_data_dir: self.launch.tddy_data_dir.clone(),
+                tab_target_shell: self.launch.tab_target_shell(),
+                spawn_backend: self.launch.spawn_backend.clone(),
+                agent_sockets: Arc::new(tddy_host_service::ssh_agent::WellKnownAgentSockets),
+                asker: self
+                    .launch
+                    .askpass
+                    .clone()
+                    .map(|endpoint| endpoint as Arc<dyn OperatorPassphrase>),
+                daemon_host_loading: self.launch.the_daemon_host_key_loading(),
+                target_loading: self.launch.the_target_key_loading(),
+            },
+        }
+        .settle(os_user, session_id, request)
+        .await
     }
 }
 

@@ -79,7 +79,8 @@ fn arguments_naming_no_host_are_refused() {
 fn the_ssh_key_response_has_no_field_that_could_carry_a_secret() {
     // Given every answer the session host can give
     let answers = [
-        SshKeyResponse::Ready,
+        SshKeyResponse::ready(),
+        SshKeyResponse::ready_with_agent("/run/user/1000/openssh_agent"),
         SshKeyResponse::Refused {
             reason: "the key is locked".to_string(),
         },
@@ -103,6 +104,13 @@ fn the_ssh_key_response_has_no_field_that_could_carry_a_secret() {
     fields.sort();
     fields.dedup();
 
-    // Then the only fields are the outcome and a refusal's reason
-    assert_eq!(fields, vec!["outcome".to_string(), "reason".to_string()]);
+    // Then the only fields are the outcome, an optional daemon-host agent socket path, and a refusal's reason
+    assert_eq!(
+        fields,
+        vec![
+            "agent_socket".to_string(),
+            "outcome".to_string(),
+            "reason".to_string(),
+        ]
+    );
 }

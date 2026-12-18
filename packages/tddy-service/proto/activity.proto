@@ -669,6 +669,10 @@ message SettleOwnSshKeyResponse {
   OwnSshKeyOutcome outcome = 1;
   // Why a REFUSED key cannot be used: the key, the host and the fix. Never a secret.
   string reason = 2;
+  // The OS user's settled ssh-agent socket on the daemon host, when the host settled
+  // through an agent and the wrapper should export SSH_AUTH_SOCK for ssh. Empty when
+  // no socket is needed (passphraseless key, or a target session whose agent is pinned).
+  string agent_socket = 3;
 }
 
 // Whether the agent's ssh may now run.
