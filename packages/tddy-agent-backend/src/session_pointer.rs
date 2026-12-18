@@ -23,6 +23,9 @@ pub const SESSION_POINTER_FILE: &str = ".tddy/session.json";
 /// `<tddy_data_dir>/headless/<conversation_id>/session.json`).
 pub const SESSION_POINTER_FILENAME: &str = "session.json";
 
+/// Subdirectory inside a session directory where the per-session `tddy-tools` `PATH` wrapper lives.
+pub const SESSION_TOOLS_BIN_SUBDIR: &str = "bin";
+
 /// What a `tddy-tools` run by a headless agent, or from the shell of a daemon-launched CLI agent,
 /// needs to reach its session.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -195,6 +198,37 @@ pub fn read_session_pointer_on(
             path: path.to_path_buf(),
             reason: e.to_string(),
         })
+}
+
+/// Write an executable (`0755`) per-session `tddy-tools` wrapper script at `<bin_dir>/tddy-tools`
+/// that `exec`s `real_tddy_tools` with `--session-file <pointer_path> "$@"`, returning the written
+/// wrapper path.
+pub fn write_session_tools_wrapper(
+    bin_dir: &Path,
+    real_tddy_tools: &Path,
+    pointer_path: &Path,
+) -> Result<PathBuf, SessionPointerError> {
+    write_session_tools_wrapper_on(&tddy_fs::DiskFs, bin_dir, real_tddy_tools, pointer_path)
+}
+
+/// [`write_session_tools_wrapper`] through the filesystem port.
+pub fn write_session_tools_wrapper_on(
+    _fs: &dyn tddy_fs::Fs,
+    bin_dir: &Path,
+    _real_tddy_tools: &Path,
+    _pointer_path: &Path,
+) -> Result<PathBuf, SessionPointerError> {
+    // TODO(n4): implement
+    Err(SessionPointerError {
+        path: bin_dir.join("tddy-tools"),
+        reason: "write_session_tools_wrapper_on is not implemented yet".to_string(),
+    })
+}
+
+/// Prepend `bin_dir` ahead of any existing `PATH` entry in `env`, or insert a `PATH` entry if none
+/// is present.
+pub fn prepend_path_entry(_env: &mut Vec<(String, String)>, _bin_dir: &Path) {
+    // TODO(n4): implement
 }
 
 /// The nearest [`SESSION_POINTER_FILE`] at or above `start`, with its path: `None` when no

@@ -545,3 +545,21 @@ fn explicit_session_file_that_does_not_exist_is_an_invalid_pointer_error() {
         })
     );
 }
+
+// --- `#session-isolation` 4/5: upward `.tddy/session.json` walk removed ---
+
+#[test]
+fn resolve_session_with_file_never_walks_upward_for_a_dot_tddy_session_json() {
+    // Given — a valid `.tddy/session.json` planted in the parent worktree, with no `--socket`,
+    // no `--session-file`, and no session-naming env var
+    let worktree = a_worktree_with_a_pointer();
+
+    // When
+    let result = resolve_session_with_file(None, None, &worktree.nested(), &an_env(&[]));
+
+    // Then — returns `Nowhere` without consulting `.tddy/session.json`
+    assert!(
+        matches!(result, Err(SessionNotFound::Nowhere { .. })),
+        "expected SessionNotFound::Nowhere when no flag/env is set, got: {result:?}"
+    );
+}

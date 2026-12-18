@@ -1,6 +1,7 @@
 # Changeset: Move Session Pointers to tddy Home and Remove Repo .tddy/session.json
 
 **Date**: 2026-12-15
+**PR**: #1246
 **Status**: 🚧 In Progress
 **Type**: Architecture Change
 **Complexity**: 5 — cross-crate migration across 6 packages (`tddy-agent-backend`, `tddy-agent-launch`, `tddy-session-split`, `tddy-session-lifecycle`, `tddy-tools`, `tddy-tools-cli`), removes upward pointer walk and repo `.tddy/session.json` across all 4 writers (operator confirmed keeping as one atomic node matching queue `n108`)
@@ -221,10 +222,10 @@ Per operator decision (2026-12-15), `.tddy/session.json` must not be created ins
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` for items this change touches (Step 2b)
 - [x] Create/update PRD documentation
 - [x] Create changeset (this document)
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
-- [ ] USER REVIEW — acceptance tests
-- [ ] TDD Red — write failing unit/integration tests
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
+- [x] USER REVIEW — acceptance tests (auto-approved by operator)
+- [x] TDD Red — write failing unit/integration tests
 - [ ] TDD Green — implement with quality code
 - [ ] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete
