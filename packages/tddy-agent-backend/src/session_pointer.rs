@@ -176,14 +176,25 @@ pub fn read_session_pointer(path: &Path) -> Result<Option<SessionPointer>, Sessi
 
 /// [`read_session_pointer`] through the filesystem port.
 pub fn read_session_pointer_on(
-    _fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs::Fs,
     path: &Path,
 ) -> Result<Option<SessionPointer>, SessionPointerError> {
-    // TODO(n1): implement
-    Err(SessionPointerError {
-        path: path.to_path_buf(),
-        reason: "read_session_pointer_on is not implemented yet".to_string(),
-    })
+    let text = match fs.read_to_string(path) {
+        Ok(text) => text,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(e) => {
+            return Err(SessionPointerError {
+                path: path.to_path_buf(),
+                reason: e.to_string(),
+            })
+        }
+    };
+    serde_json::from_str::<SessionPointer>(&text)
+        .map(Some)
+        .map_err(|e| SessionPointerError {
+            path: path.to_path_buf(),
+            reason: e.to_string(),
+        })
 }
 
 /// The nearest [`SESSION_POINTER_FILE`] at or above `start`, with its path: `None` when no

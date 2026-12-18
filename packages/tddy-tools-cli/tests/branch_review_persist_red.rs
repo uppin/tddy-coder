@@ -41,8 +41,12 @@ fn submit_branch_review_cli_without_a_session_fails_and_writes_nothing() {
 
     // When
     let mut cmd = cargo_bin_cmd!("tddy-tools");
-    cmd.env_remove("TDDY_SOCKET")
-        .env("TDDY_SESSION_DIR", dir.path())
+    for (name, _) in std::env::vars() {
+        if name.starts_with("TDDY_") {
+            cmd.env_remove(name);
+        }
+    }
+    cmd.env("TDDY_SESSION_DIR", dir.path())
         .current_dir(nowhere.path())
         .args(["submit", "--goal", "branch-review", "--data", &json]);
     let output = cmd.output().expect("run tddy-tools submit");

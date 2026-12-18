@@ -54,7 +54,11 @@ mod session_listener;
 /// or, with none, the error that names all three places a session can come from.
 fn tddy_tools_bin() -> Command {
     let mut cmd = cargo_bin_cmd!("tddy-tools");
-    cmd.env_remove("TDDY_SOCKET");
+    for (name, _) in std::env::vars() {
+        if name.starts_with("TDDY_") {
+            cmd.env_remove(name);
+        }
+    }
     cmd
 }
 

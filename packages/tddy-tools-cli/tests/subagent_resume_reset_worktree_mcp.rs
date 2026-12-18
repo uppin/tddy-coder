@@ -44,7 +44,13 @@ async fn the_advertised_schema_of(tool: &str) -> Value {
         "replaces": []
     }])
     .to_string();
-    let mut child = tokio::process::Command::new(env!("CARGO_BIN_EXE_tddy-tools"))
+    let mut cmd = tokio::process::Command::new(env!("CARGO_BIN_EXE_tddy-tools"));
+    for (name, _) in std::env::vars() {
+        if name.starts_with("TDDY_") {
+            cmd.env_remove(name);
+        }
+    }
+    let mut child = cmd
         .arg("--mcp")
         .env("TDDY_SUBAGENTS_JSON", defs)
         .stdin(Stdio::piped())

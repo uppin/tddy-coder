@@ -90,7 +90,7 @@ fn an_explicit_socket_wins_over_the_pointer_and_the_environment() {
 }
 
 #[test]
-fn the_pointer_above_the_cwd_wins_over_the_environment() {
+fn the_environment_wins_over_the_pointer_above_the_cwd() {
     // Given
     let worktree = a_worktree_with_a_pointer();
     let env = an_env(&[("TDDY_SOCKET", "/run/tddy/from-env.sock")]);
@@ -102,15 +102,12 @@ fn the_pointer_above_the_cwd_wins_over_the_environment() {
     assert_eq!(
         session,
         Ok(ResolvedSession {
-            socket: Some(PathBuf::from("/run/tddy/from-pointer.sock")),
-            repo_dir: Some(PathBuf::from("/srv/checkouts/app")),
-            session_dir: Some(PathBuf::from("/var/tddy/sessions/s1")),
-            remote: BTreeMap::from([(
-                "TDDY_REMOTE_SESSION_ID".to_string(),
-                "remote-1".to_string()
-            )]),
+            socket: Some(PathBuf::from("/run/tddy/from-env.sock")),
+            repo_dir: None,
+            session_dir: None,
+            remote: BTreeMap::new(),
             notify: BTreeMap::new(),
-            source: SessionSource::PointerFile(worktree.pointer()),
+            source: SessionSource::Env,
         })
     );
 }
@@ -161,15 +158,14 @@ fn no_session_anywhere_is_an_error_naming_all_three_sources() {
 }
 
 #[test]
-fn a_pointer_that_does_not_parse_is_an_error_never_skipped_for_the_environment() {
+fn a_pointer_that_does_not_parse_is_an_error_when_no_environment_names_a_session() {
     // Given
     let worktree = a_worktree_without_a_pointer();
     std::fs::create_dir_all(worktree.dir.path().join(".tddy")).expect(".tddy");
     std::fs::write(worktree.pointer(), "not json").expect("a broken pointer");
-    let env = an_env(&[("TDDY_SOCKET", "/run/tddy/from-env.sock")]);
 
     // When
-    let refused = resolve_session(None, &worktree.nested(), &env);
+    let refused = resolve_session(None, &worktree.nested(), &an_env(&[]));
 
     // Then
     assert_eq!(
@@ -280,12 +276,11 @@ fn a_pointer_whose_owner_is_gone_is_an_error_naming_the_pointer() {
     let socket = a_live_socket();
     let gone = an_exited_process_on_this_host();
     let worktree = a_worktree_with_an_owned_pointer(&socket.path(), Some(gone.clone()));
-    let env = an_env(&[("TDDY_SOCKET", "/run/tddy/from-env.sock")]);
 
     // When
-    let refused = resolve_session(None, &worktree.nested(), &env);
+    let refused = resolve_session(None, &worktree.nested(), &an_env(&[]));
 
-    // Then — refused, never skipped for TDDY_SOCKET, and the message names the pointer
+    // Then — refused when no session environment is set, and the message names the pointer
     let message = format!(
         "the session pointer {} could not be read: the session that wrote it (pid {} on {}) is \
          no longer running",
@@ -528,6 +523,25 @@ fn explicit_session_file_whose_owner_is_gone_is_an_owner_gone_error() {
         Err(SessionNotFound::UnreadablePointer {
             path: explicit_file,
             cause: UnreadablePointerCause::OwnerGone { owner: gone },
+        })
+    );
+}
+
+#[test]
+fn explicit_session_file_that_does_not_exist_is_an_invalid_pointer_error() {
+    // Given — a path that does not exist
+    let home = tempfile::tempdir().expect("tddy home");
+    let missing_file = home.path().join(SESSION_POINTER_FILENAME);
+
+    // When
+    let refused = resolve_session_with_file(None, Some(&missing_file), home.path(), &an_env(&[]));
+
+    // Then
+    assert_eq!(
+        refused,
+        Err(SessionNotFound::UnreadablePointer {
+            path: missing_file,
+            cause: UnreadablePointerCause::Invalid("the file does not exist".to_string()),
         })
     );
 }

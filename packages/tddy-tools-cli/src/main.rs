@@ -219,9 +219,10 @@ fn main() -> Result<()> {
 
     let args = Args::parse();
     // The session this process reports to, found as `tddy_tools::session_source` orders: `--socket`,
-    // the pointer a headless turn wrote, `TDDY_SOCKET`. A command that needs one and finds none
-    // says so itself; a pointer that cannot be read stops everything, never skipped. Adopted here,
-    // before the runtime starts any thread, because adopting writes this process's environment.
+    // `--session-file`, session-naming environment variables, or the legacy `.tddy/session.json`
+    // walk. A command that needs one and finds none says so itself; a pointer that cannot be read
+    // stops everything, never skipped. Adopted here, before the runtime starts any thread, because
+    // adopting writes this process's environment.
     match tddy_tools::session_source::resolve_current_session_with_file(
         args.socket.as_deref(),
         args.session_file.as_deref(),

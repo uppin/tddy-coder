@@ -2,16 +2,17 @@
 //!
 //! Changeset: `docs/dev/changesets/2026-11-05-agent-tools-headless-driver.md`.
 //!
-//! A headless coding agent's environment carries no `TDDY_*` variable, so the `tddy-tools` it runs
-//! — from its shell (`tddy-tools submit …`, the command every workflow prompt names) or as its MCP
-//! server, which runs in the agent's cwd — finds its session in this order:
+//! A `tddy-tools` process finds its session in this order:
 //!
 //! 1. an explicit `--socket <path>`;
-//! 2. the nearest `.tddy/session.json` at or above its cwd, which the backend writes before each
-//!    headless turn ([`tddy_core::session_pointer`]);
-//! 3. `TDDY_SOCKET` — for the daemon's own callers and tests, never anything an agent inherits.
+//! 2. an explicit `--session-file <path>`, read directly without walking ancestor directories;
+//! 3. session-naming environment variables (`TDDY_REMOTE_SESSION_ID`, `TDDY_REMOTE_DAEMON_SOCKET`,
+//!    `TDDY_SANDBOX_TOOL_IPC`, `TDDY_SESSION_ID`, `TDDY_SOCKET`, trimmed non-empty);
+//! 4. the nearest `.tddy/session.json` at or above its cwd, which the backend writes before each
+//!    headless turn ([`tddy_core::session_pointer`]).
 //!
-//! None of the three is an error naming all three ([`SessionNotFound`]), never a silent local run.
+//! When none names a session, resolution returns [`SessionNotFound::Nowhere`], never a silent
+//! local run.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -109,56 +110,31 @@ impl std::fmt::Display for SessionNotFound {
 impl std::error::Error for SessionNotFound {}
 
 /// The session for a process given `explicit_socket` (`--socket`), running in `cwd`, whose
-/// environment is `env`: the first of the three sources that names one.
+/// environment is `env`.
 pub fn resolve_session(
     explicit_socket: Option<&Path>,
     cwd: &Path,
     env: &dyn Fn(&str) -> Option<String>,
 ) -> Result<ResolvedSession, SessionNotFound> {
-    if let Some(socket) = explicit_socket {
-        return Ok(ResolvedSession {
-            socket: Some(socket.to_path_buf()),
-            repo_dir: None,
-            session_dir: None,
-            remote: BTreeMap::new(),
-            notify: BTreeMap::new(),
-            source: SessionSource::Arg,
-        });
+    resolve_session_with_file(explicit_socket, None, cwd, env)
+}
+
+/// Validates that `pointer` is usable on this host and converts it into a [`ResolvedSession`].
+fn resolve_pointer(
+    path: PathBuf,
+    pointer: tddy_core::session_pointer::SessionPointer,
+) -> Result<ResolvedSession, SessionNotFound> {
+    if let Some(cause) = unusable_on_this_host(&pointer) {
+        return Err(SessionNotFound::UnreadablePointer { path, cause });
     }
-    let pointer = tddy_core::session_pointer::find_session_pointer(cwd).map_err(|e| {
-        SessionNotFound::UnreadablePointer {
-            path: e.path,
-            cause: UnreadablePointerCause::Invalid(e.reason),
-        }
-    })?;
-    if let Some((path, pointer)) = pointer {
-        if let Some(cause) = unusable_on_this_host(&pointer) {
-            return Err(SessionNotFound::UnreadablePointer { path, cause });
-        }
-        return Ok(ResolvedSession {
-            socket: pointer.socket,
-            repo_dir: Some(pointer.repo_dir),
-            session_dir: pointer.session_dir,
-            remote: pointer.remote,
-            notify: pointer.notify,
-            source: SessionSource::PointerFile(path),
-        });
-    }
-    match env(SOCKET_VARIABLE).filter(|socket| !socket.is_empty()) {
-        Some(socket) => Ok(ResolvedSession {
-            socket: Some(PathBuf::from(socket)),
-            repo_dir: None,
-            session_dir: env("TDDY_SESSION_DIR")
-                .filter(|dir| !dir.is_empty())
-                .map(PathBuf::from),
-            remote: BTreeMap::new(),
-            notify: BTreeMap::new(),
-            source: SessionSource::Env,
-        }),
-        None => Err(SessionNotFound::Nowhere {
-            cwd: cwd.to_path_buf(),
-        }),
-    }
+    Ok(ResolvedSession {
+        socket: pointer.socket,
+        repo_dir: Some(pointer.repo_dir),
+        session_dir: pointer.session_dir,
+        remote: pointer.remote,
+        notify: pointer.notify,
+        source: SessionSource::PointerFile(path),
+    })
 }
 
 /// Why `pointer` cannot be used from this host, when its owner runs here: the owner is gone, or
@@ -185,8 +161,23 @@ fn unusable_on_this_host(
         })
 }
 
-/// The variable naming the session socket: the third source, for the daemon's own callers and tests.
+/// The variable naming the session socket.
 const SOCKET_VARIABLE: &str = "TDDY_SOCKET";
+
+/// Environment variables that name a session when non-empty after trimming.
+const ENV_SESSION_VARIABLES: [&str; 5] = [
+    "TDDY_REMOTE_SESSION_ID",
+    "TDDY_REMOTE_DAEMON_SOCKET",
+    "TDDY_SANDBOX_TOOL_IPC",
+    "TDDY_SESSION_ID",
+    SOCKET_VARIABLE,
+];
+
+fn non_empty_env(env: &dyn Fn(&str) -> Option<String>, name: &str) -> Option<String> {
+    env(name)
+        .map(|value| value.trim().to_string())
+        .filter(|value| !value.is_empty())
+}
 
 /// The session for a process given `explicit_socket` (`--socket`), `explicit_session_file`
 /// (`--session-file`), running in `cwd`, whose environment is `env`: checks `--socket`,
@@ -199,16 +190,56 @@ pub fn resolve_session_with_file(
     cwd: &Path,
     env: &dyn Fn(&str) -> Option<String>,
 ) -> Result<ResolvedSession, SessionNotFound> {
-    // TODO(n1): implement
-    if let Some(path) = explicit_session_file {
-        return Err(SessionNotFound::UnreadablePointer {
-            path: path.to_path_buf(),
-            cause: UnreadablePointerCause::Invalid(
-                "explicit --session-file resolution is not implemented yet".to_string(),
-            ),
+    if let Some(socket) = explicit_socket {
+        return Ok(ResolvedSession {
+            socket: Some(socket.to_path_buf()),
+            repo_dir: None,
+            session_dir: None,
+            remote: BTreeMap::new(),
+            notify: BTreeMap::new(),
+            source: SessionSource::Arg,
         });
     }
-    resolve_session(explicit_socket, cwd, env)
+    if let Some(path) = explicit_session_file {
+        let pointer = tddy_core::session_pointer::read_session_pointer(path).map_err(|e| {
+            SessionNotFound::UnreadablePointer {
+                path: e.path,
+                cause: UnreadablePointerCause::Invalid(e.reason),
+            }
+        })?;
+        return match pointer {
+            Some(pointer) => resolve_pointer(path.to_path_buf(), pointer),
+            None => Err(SessionNotFound::UnreadablePointer {
+                path: path.to_path_buf(),
+                cause: UnreadablePointerCause::Invalid("the file does not exist".to_string()),
+            }),
+        };
+    }
+    if ENV_SESSION_VARIABLES
+        .iter()
+        .any(|name| non_empty_env(env, name).is_some())
+    {
+        return Ok(ResolvedSession {
+            socket: non_empty_env(env, SOCKET_VARIABLE).map(PathBuf::from),
+            repo_dir: None,
+            session_dir: non_empty_env(env, "TDDY_SESSION_DIR").map(PathBuf::from),
+            remote: BTreeMap::new(),
+            notify: BTreeMap::new(),
+            source: SessionSource::Env,
+        });
+    }
+    let pointer = tddy_core::session_pointer::find_session_pointer(cwd).map_err(|e| {
+        SessionNotFound::UnreadablePointer {
+            path: e.path,
+            cause: UnreadablePointerCause::Invalid(e.reason),
+        }
+    })?;
+    match pointer {
+        Some((path, pointer)) => resolve_pointer(path, pointer),
+        None => Err(SessionNotFound::Nowhere {
+            cwd: cwd.to_path_buf(),
+        }),
+    }
 }
 
 /// The session this process reports to: [`resolve_session_with_file`] from its cwd and its
