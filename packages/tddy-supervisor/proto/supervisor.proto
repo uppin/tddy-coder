@@ -115,7 +115,7 @@ message SpawnRelayedRequest {
   optional string scope = 7;
   // Optional absolute path of a second caller-owned unix socket for the child's stderr, validated
   // with the same lstat + SO_PEERCRED gate as `relay_socket`. When omitted, stderr is logged to
-  // the supervisor's journal as before so stdio-protocol callers (ACP) are unchanged.
+  // the supervisor's journal as before so callers that only use the stdio relay are unchanged.
   optional string stderr_socket = 8;
 }
 
