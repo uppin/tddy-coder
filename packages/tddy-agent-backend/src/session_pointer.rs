@@ -3,20 +3,17 @@
 //!
 //! Changeset: `docs/dev/changesets/2026-11-05-agent-tools-headless-driver.md`.
 //!
-//! Before each headless turn the backend writes [`SESSION_POINTER_FILE`] in the agent's working
-//! directory — the session's toolcall socket, its repo and its session directory, and the remote
-//! tool environment when the session has one — git-excludes it through `info/exclude`, and removes
-//! it when the turn ends ([`crate::turn_files::TurnFiles`]). A `tddy-tools` run from the agent's
-//! shell, or as its MCP server (which runs in the agent's cwd), walks up from its cwd to the file
-//! ([`find_session_pointer`]).
+//! Each session keeps its pointer as [`SESSION_POINTER_FILENAME`] inside its own directory under
+//! `<tddy_home>` — never inside a repository — and exposes it to its agent through a per-session
+//! `tddy-tools` wrapper on the agent's `PATH` ([`write_session_tools_wrapper`], placed in
+//! [`SESSION_TOOLS_BIN_SUBDIR`] and prepended by [`prepend_path_entry`]). An MCP server is given
+//! the pointer directly, as `--session-file` in its registration.
+//! (`#session-isolation` 4/5).
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
-
-/// Where the pointer is written, relative to the agent's working directory.
-pub const SESSION_POINTER_FILE: &str = ".tddy/session.json";
 
 /// Filename of a per-session pointer stored inside `<tddy_home>` (e.g.
 /// `<tddy_data_dir>/sessions/<session_id>/session.json` or
@@ -25,6 +22,13 @@ pub const SESSION_POINTER_FILENAME: &str = "session.json";
 
 /// Subdirectory inside a session directory where the per-session `tddy-tools` `PATH` wrapper lives.
 pub const SESSION_TOOLS_BIN_SUBDIR: &str = "bin";
+
+/// The file name of the per-session `tddy-tools` wrapper inside [`SESSION_TOOLS_BIN_SUBDIR`].
+pub const SESSION_TOOLS_WRAPPER_NAME: &str = "tddy-tools";
+
+/// The mode the per-session wrapper is written with: the agent executes it from its `PATH`
+/// (ignored where the platform has no executable bit).
+const WRAPPER_FILE_MODE: u32 = 0o755;
 
 /// What a `tddy-tools` run by a headless agent, or from the shell of a daemon-launched CLI agent,
 /// needs to reach its session.
@@ -213,58 +217,55 @@ pub fn write_session_tools_wrapper(
 
 /// [`write_session_tools_wrapper`] through the filesystem port.
 pub fn write_session_tools_wrapper_on(
-    _fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs::Fs,
     bin_dir: &Path,
-    _real_tddy_tools: &Path,
-    _pointer_path: &Path,
+    real_tddy_tools: &Path,
+    pointer_path: &Path,
 ) -> Result<PathBuf, SessionPointerError> {
-    // TODO(n4): implement
-    Err(SessionPointerError {
-        path: bin_dir.join("tddy-tools"),
-        reason: "write_session_tools_wrapper_on is not implemented yet".to_string(),
-    })
+    let wrapper = bin_dir.join(SESSION_TOOLS_WRAPPER_NAME);
+    let script = render_session_tools_wrapper(
+        &real_tddy_tools.to_string_lossy(),
+        &pointer_path.to_string_lossy(),
+    );
+    let io_error = |e: std::io::Error| SessionPointerError {
+        path: wrapper.clone(),
+        reason: e.to_string(),
+    };
+    fs.create_dir_all(bin_dir).map_err(io_error)?;
+    fs.write_atomic(&wrapper, script.as_bytes(), Some(WRAPPER_FILE_MODE))
+        .map_err(io_error)?;
+    Ok(wrapper)
+}
+
+/// The POSIX shell body [`write_session_tools_wrapper`] writes, for a transport that carries the
+/// bytes itself (an ssh target): `exec '<real_tddy_tools>' --session-file '<pointer_path>' "$@"`.
+pub fn render_session_tools_wrapper(real_tddy_tools: &str, pointer_path: &str) -> String {
+    format!(
+        "#!/bin/sh\nexec {} --session-file {} \"$@\"\n",
+        shell_single_quote(real_tddy_tools),
+        shell_single_quote(pointer_path),
+    )
 }
 
 /// Prepend `bin_dir` ahead of any existing `PATH` entry in `env`, or insert a `PATH` entry if none
 /// is present.
-pub fn prepend_path_entry(_env: &mut Vec<(String, String)>, _bin_dir: &Path) {
-    // TODO(n4): implement
-}
-
-/// The nearest [`SESSION_POINTER_FILE`] at or above `start`, with its path: `None` when no
-/// directory up to the filesystem root holds one. A file that exists but does not parse is an
-/// error, never skipped for one further up.
-pub fn find_session_pointer(
-    start: &Path,
-) -> Result<Option<(PathBuf, SessionPointer)>, SessionPointerError> {
-    find_session_pointer_on(&tddy_fs::DiskFs, start)
-}
-
-/// [`find_session_pointer`] through the filesystem port.
-pub fn find_session_pointer_on(
-    fs: &dyn tddy_fs::Fs,
-    start: &Path,
-) -> Result<Option<(PathBuf, SessionPointer)>, SessionPointerError> {
-    for dir in start.ancestors() {
-        let path = dir.join(SESSION_POINTER_FILE);
-        let text = match fs.read_to_string(&path) {
-            Ok(text) => text,
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => continue,
-            Err(e) if e.kind() == std::io::ErrorKind::NotADirectory => continue,
-            Err(e) => {
-                return Err(SessionPointerError {
-                    path,
-                    reason: e.to_string(),
-                })
+pub fn prepend_path_entry(env: &mut Vec<(String, String)>, bin_dir: &Path) {
+    let bin_dir = bin_dir.to_string_lossy().into_owned();
+    match env.iter_mut().find(|(name, _)| name == "PATH") {
+        Some((_, path)) => {
+            if path.is_empty() {
+                *path = bin_dir;
+            } else {
+                *path = format!("{bin_dir}:{path}");
             }
-        };
-        return match serde_json::from_str::<SessionPointer>(&text) {
-            Ok(pointer) => Ok(Some((path, pointer))),
-            Err(e) => Err(SessionPointerError {
-                path,
-                reason: e.to_string(),
-            }),
-        };
+        }
+        None => env.push(("PATH".to_string(), bin_dir)),
     }
-    Ok(None)
+}
+
+/// One shell word holding `text`, single-quoted: the same quoting
+/// (`tddy_git::ssh_exec::shell_single_quote`) the target-side installs use, over owned paths here
+/// so this crate takes no new dependency for three lines.
+fn shell_single_quote(text: &str) -> String {
+    format!("'{}'", text.replace('\'', "'\"'\"'"))
 }

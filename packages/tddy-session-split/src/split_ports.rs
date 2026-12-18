@@ -85,19 +85,21 @@ pub trait SplitHost: AgentHostCallbacks {
 /// Where a split agent's session pointer is placed and removed: #829's pointer placement
 /// (`tddy-agent-launch`), reached through this port because that crate sits above this one.
 pub trait SplitSessionPointers: Send + Sync {
-    /// Place `pointer` in `context_dir` on this host — owner-only, git-excluded where `context_dir`
-    /// is in a checkout — and return `on_exit` preceded by the pointer's removal, for the agent's
-    /// spawn to run once the agent has exited.
+    /// Place `pointer` in `session_dir` on this host — `<session_dir>/session.json` owner-only
+    /// with its `bin/tddy-tools` wrapper exec'ing `real_tddy_tools` (`#session-isolation` 4/5),
+    /// never in a repository — and return `on_exit` preceded by the pointer's removal, for the
+    /// agent's spawn to run once the agent has exited.
     fn place(
         &self,
         pointer: &tddy_core::session_pointer::SessionPointer,
-        context_dir: &std::path::Path,
+        session_dir: &std::path::Path,
+        real_tddy_tools: &std::path::Path,
         on_exit: Option<tddy_cli_sessions::cli_session_manager::ExitHook>,
     ) -> Result<Option<tddy_cli_sessions::cli_session_manager::ExitHook>, Status>;
 
-    /// Remove the pointer [`Self::place`] put in `context_dir`: for a spawn that failed after the
+    /// Remove the pointer [`Self::place`] put in `session_dir`: for a spawn that failed after the
     /// pointer was placed, when no agent exists whose exit would remove it.
-    fn remove(&self, context_dir: &std::path::Path);
+    fn remove(&self, session_dir: &std::path::Path);
 }
 
 /// How a split agent's binary is found: the host's coding agents resolve the named agent.

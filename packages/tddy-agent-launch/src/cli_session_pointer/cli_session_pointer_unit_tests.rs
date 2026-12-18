@@ -10,11 +10,14 @@ use std::os::unix::fs::PermissionsExt as _;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
-use tddy_core::session_pointer::{find_session_pointer, SessionPointer, SessionPointerOwner};
+use tddy_core::session_pointer::{
+    read_session_pointer, SessionPointer, SessionPointerOwner, SESSION_POINTER_FILENAME,
+};
 
 use super::{
     place_session_pointer, record_remote_owner, remote_agent_pid_file,
     removing_session_pointer_on_exit, session_pointer_of, PlacedSessionPointer, PointerHost,
+    PointerPlacement,
 };
 
 const SOCKET: &str = "/run/tddy/managed.sock";
@@ -60,6 +63,17 @@ fn the_pointer_in(worktree: &Path) -> SessionPointer {
         worktree,
     )
     .expect("a managed, notifying session has a pointer")
+}
+
+const REAL_TDDY_TOOLS: &str = "/opt/tddy/tddy-tools";
+
+/// A session's directory under `<tddy_home>`, and how a launch names it for placement.
+fn a_session_placement(session_dir: &Path) -> PointerPlacement<'_> {
+    PointerPlacement {
+        session_dir,
+        session_id: "s1",
+        real_tddy_tools: Path::new(REAL_TDDY_TOOLS),
+    }
 }
 
 #[test]
@@ -108,25 +122,30 @@ fn a_notify_only_session_points_at_no_socket_and_a_session_with_neither_has_no_p
 }
 
 #[tokio::test]
-async fn a_placed_pointer_is_found_from_the_worktree_owner_only_and_kept_out_of_git() {
-    // Given
+async fn a_placed_pointer_is_owner_only_with_its_wrapper_and_leaves_the_repo_untouched() {
+    // Given — a worktree that is a checkout, and the session's own directory under `<tddy_home>`
     let checkout = a_checkout();
+    let session_dir = tempfile::tempdir().unwrap();
     let pointer = the_pointer_in(checkout.path());
 
     // When
     let placed = place_session_pointer(
         &tddy_fs::DiskFs,
         Some(&pointer),
-        checkout.path(),
+        &a_session_placement(session_dir.path()),
         &PointerHost::Local,
     )
     .await
     .expect("the pointer is written")
-    .expect("a local pointer is the launch's to remove")
-    .path;
+    .expect("a local pointer is the launch's to remove");
 
-    // Then
-    let found = find_session_pointer(&checkout.path().join("src/deep")).unwrap();
+    // Then — the pointer and its wrapper live in the session dir, and the checkout has no
+    // `.tddy/session.json` and its `info/exclude` names no pointer
+    let pointer_path = session_dir.path().join(SESSION_POINTER_FILENAME);
+    let wrapper = session_dir.path().join("bin/tddy-tools");
+    let found = read_session_pointer(&pointer_path).unwrap();
+    let exclude =
+        std::fs::read_to_string(checkout.path().join(".git/info/exclude")).unwrap_or_default();
     let status = std::process::Command::new("git")
         .arg("-C")
         .arg(checkout.path())
@@ -136,34 +155,34 @@ async fn a_placed_pointer_is_found_from_the_worktree_owner_only_and_kept_out_of_
     assert_eq!(
         (
             found,
-            std::fs::metadata(&placed).unwrap().permissions().mode() & 0o777,
+            std::fs::metadata(&pointer_path)
+                .unwrap()
+                .permissions()
+                .mode()
+                & 0o777,
+            std::fs::metadata(&wrapper).unwrap().permissions().mode() & 0o777,
+            std::fs::read_to_string(&wrapper).unwrap(),
+            checkout.path().join(".tddy/session.json").exists(),
+            exclude.contains("/.tddy/session.json"),
             String::from_utf8_lossy(&status.stdout).into_owned(),
+            placed.path.clone(),
+            placed.bin_dir.clone(),
         ),
-        (Some((placed.clone(), pointer)), 0o600, String::new())
-    );
-}
-
-#[tokio::test]
-async fn a_worktree_that_is_no_git_checkout_gets_its_pointer_with_nothing_to_exclude_it_from() {
-    // Given — a plain directory: no repository holds it, so none can commit the pointer
-    let not_a_checkout = tempfile::tempdir().unwrap();
-    let pointer = the_pointer_in(not_a_checkout.path());
-
-    // When
-    let placed = place_session_pointer(
-        &tddy_fs::DiskFs,
-        Some(&pointer),
-        not_a_checkout.path(),
-        &PointerHost::Local,
-    )
-    .await
-    .expect("the pointer is written")
-    .map(|placed| placed.path);
-
-    // Then
-    assert_eq!(
-        find_session_pointer(not_a_checkout.path()).unwrap(),
-        Some((placed.expect("a local pointer"), pointer))
+        (
+            Some(pointer),
+            0o600,
+            0o755,
+            format!(
+                "#!/bin/sh\nexec '{}' --session-file '{}' \"$@\"\n",
+                REAL_TDDY_TOOLS,
+                pointer_path.display()
+            ),
+            false,
+            false,
+            String::new(),
+            pointer_path,
+            Some(session_dir.path().join("bin")),
+        )
     );
 }
 
@@ -171,10 +190,11 @@ async fn a_worktree_that_is_no_git_checkout_gets_its_pointer_with_nothing_to_exc
 async fn the_agents_exit_removes_the_pointer_then_runs_the_launchs_own_hook() {
     // Given
     let checkout = a_checkout();
+    let session_dir = tempfile::tempdir().unwrap();
     let placed = place_session_pointer(
         &tddy_fs::DiskFs,
         Some(&the_pointer_in(checkout.path())),
-        checkout.path(),
+        &a_session_placement(session_dir.path()),
         &PointerHost::Local,
     )
     .await
@@ -197,10 +217,14 @@ async fn the_agents_exit_removes_the_pointer_then_runs_the_launchs_own_hook() {
     .expect("an exit hook");
     hook(Arc::new(Mutex::new(tddy_task::TerminalCapture::new()))).await;
 
-    // Then
+    // Then — the session file is gone (the wrapper stays for the resume), and the hook ran
     assert_eq!(
-        (placed.unwrap().path.exists(), *ran.lock().unwrap()),
-        (false, true)
+        (
+            placed.as_ref().unwrap().path.exists(),
+            session_dir.path().join("bin/tddy-tools").exists(),
+            *ran.lock().unwrap()
+        ),
+        (false, true, true)
     );
 }
 
@@ -208,7 +232,8 @@ async fn the_agents_exit_removes_the_pointer_then_runs_the_launchs_own_hook() {
 fn a_tmux_agent_without_an_exit_hook_is_given_none_for_the_pointer() {
     // Given — an agent in tmux whose launch has no exit hook: a hook would keep its pane
     let pointer = Some(PlacedSessionPointer {
-        path: PathBuf::from("/srv/worktrees/s1/.tddy/session.json"),
+        path: PathBuf::from("/var/tddy/sessions/s1/session.json"),
+        bin_dir: Some(PathBuf::from("/var/tddy/sessions/s1/bin")),
         host: PointerHost::Local,
     });
 
@@ -230,24 +255,31 @@ fn a_tmux_agent_without_an_exit_hook_is_given_none_for_the_pointer() {
     assert_eq!((in_tmux.is_none(), as_pty_child.is_some()), (true, true));
 }
 
-// --- `#agent-tools 21/28`: an ssh session's pointer is git-excluded, owner-only and removed ---
+// --- `#session-isolation` 4/5: an ssh session's pointer lives under its target `$HOME` ---
 
 const SSH_TARGET: &str = "buildbox";
 
 /// An `ssh` stand-in that appends each invocation's arguments, one line per invocation, to
-/// `invocations`, then runs the remote command here: the "target" is this host's filesystem.
+/// `invocations`, then runs the remote command here: the "target" is this host's filesystem, with
+/// the target's `$HOME` sandboxed to `<dir>/home` so placements never touch the real home. The
+/// target's login `PATH` is the sandbox `bin` plus the system directories: a test plants a fake
+/// `tddy-tools` there when the target should have one to wrap.
 struct AStubSsh {
     dir: tempfile::TempDir,
 }
 
 fn a_stub_ssh() -> AStubSsh {
     let dir = tempfile::tempdir().unwrap();
+    let home = dir.path().join("home");
+    std::fs::create_dir_all(home.join("bin")).unwrap();
     let ssh = dir.path().join("ssh");
     std::fs::write(
         &ssh,
         format!(
-            "#!/bin/sh\necho \"$@\" >> '{}'\nfor last; do :; done\nexec sh -c \"$last\"\n",
-            dir.path().join("invocations").display()
+            "#!/bin/sh\necho \"$@\" >> '{}'\nfor last; do :; done\nHOME='{}' PATH='{}:/usr/bin:/bin' exec sh -c \"$last\"\n",
+            dir.path().join("invocations").display(),
+            home.display(),
+            home.join("bin").display(),
         ),
     )
     .unwrap();
@@ -260,6 +292,19 @@ impl AStubSsh {
         PointerHost::Ssh {
             shell: tddy_remote_shell::SshShell::through(self.dir.path().join("ssh"), SSH_TARGET),
         }
+    }
+
+    /// The target's `$HOME`: where placements land.
+    fn home(&self) -> PathBuf {
+        self.dir.path().join("home")
+    }
+
+    /// Give the target a `tddy-tools` for the wrapper to exec.
+    fn plant_target_tddy_tools(&self) -> PathBuf {
+        let real = self.home().join("bin/tddy-tools");
+        std::fs::write(&real, "#!/bin/sh\nexec echo fake-tddy-tools\n").unwrap();
+        std::fs::set_permissions(&real, std::fs::Permissions::from_mode(0o755)).unwrap();
+        real
     }
 
     /// Each invocation's arguments.
@@ -328,17 +373,20 @@ fn the_targets_hostname() -> String {
 const REMOTE_AGENT_PID: u32 = 4242;
 
 #[tokio::test]
-async fn an_ssh_pointer_is_excluded_owner_only_and_bounded() {
-    // Given — an ssh session whose worktree is a checkout on the target
+async fn an_ssh_pointer_is_owner_only_with_its_wrapper_and_bounded() {
+    // Given — an ssh session whose worktree is a checkout on the target, and the target's own
+    // `tddy-tools`
     let target_checkout = a_checkout();
     let ssh = a_stub_ssh();
+    let real = ssh.plant_target_tddy_tools();
     let pointer = the_pointer_in(target_checkout.path());
+    let session_dir = tempfile::tempdir().unwrap();
 
     // When — the pointer is placed, the agent starts and records its pid, and its owner is recorded
     let placed = place_session_pointer(
         &tddy_fs::DiskFs,
         Some(&pointer),
-        target_checkout.path(),
+        &a_session_placement(session_dir.path()),
         &ssh.host(),
     )
     .await
@@ -347,43 +395,97 @@ async fn an_ssh_pointer_is_excluded_owner_only_and_bounded() {
     let pid_file = target_checkout.path().join(remote_agent_pid_file("s1"));
     std::fs::create_dir_all(pid_file.parent().unwrap()).unwrap();
     std::fs::write(&pid_file, REMOTE_AGENT_PID.to_string()).unwrap();
-    let owner = record_remote_owner(&placed, &pointer, "s1")
+    let owner = record_remote_owner(&placed, &pointer, target_checkout.path(), "s1")
         .await
         .expect("the remote agent owns the pointer");
 
-    // Then — owned by the remote agent on the target, owner-only, kept out of git, and each step
-    // one bounded ssh command
+    // Then — owned by the remote agent on the target: the pointer and its executable wrapper under
+    // the target `$HOME`, owner-only, the worktree untouched, and each step one bounded ssh command
     let remote_owner = SessionPointerOwner {
         pid: REMOTE_AGENT_PID,
         host: the_targets_hostname(),
     };
-    let on_the_target = target_checkout.path().join(".tddy/session.json");
+    let on_the_target = ssh.home().join(".tddy/sessions/s1/session.json");
+    let wrapper = ssh.home().join(".tddy/sessions/s1/bin/tddy-tools");
     assert_eq!(
         (
             owner,
-            find_session_pointer(target_checkout.path())
+            read_session_pointer(&on_the_target)
                 .unwrap()
-                .map(|(_, found)| found),
+                .map(|found| found.owner),
+            read_session_pointer(&on_the_target)
+                .unwrap()
+                .map(|mut found| {
+                    found.owner = None;
+                    found
+                }),
             std::fs::metadata(&on_the_target)
                 .unwrap()
                 .permissions()
                 .mode()
                 & 0o777,
+            std::fs::metadata(&wrapper).unwrap().permissions().mode() & 0o777,
+            std::fs::read_to_string(&wrapper).unwrap(),
+            target_checkout.path().join(".tddy").exists(),
             untracked_in(target_checkout.path()),
             ssh.invocations().len(),
             ssh.every_invocation_is_bounded(),
+            placed.path,
+            placed.bin_dir,
         ),
         (
             remote_owner.clone(),
-            Some(SessionPointer {
-                owner: Some(remote_owner),
-                ..pointer
-            }),
+            Some(Some(remote_owner)),
+            {
+                let mut unowned = pointer.clone();
+                unowned.owner = None;
+                Some(unowned)
+            },
             0o600,
+            0o755,
+            format!(
+                "#!/bin/sh\nexec '{}' --session-file '{}' \"$@\"\n",
+                real.display(),
+                on_the_target.display()
+            ),
+            false,
             String::new(),
-            3,
-            true
+            6,
+            true,
+            on_the_target,
+            Some(ssh.home().join(".tddy/sessions/s1/bin")),
         )
+    );
+}
+
+#[tokio::test]
+async fn a_target_without_tddy_tools_gets_the_pointer_but_no_wrapper() {
+    // Given — an ssh session whose target has no `tddy-tools` on its login `PATH`
+    let target_checkout = a_checkout();
+    let ssh = a_stub_ssh();
+    let pointer = the_pointer_in(target_checkout.path());
+    let session_dir = tempfile::tempdir().unwrap();
+
+    // When
+    let placed = place_session_pointer(
+        &tddy_fs::DiskFs,
+        Some(&pointer),
+        &a_session_placement(session_dir.path()),
+        &ssh.host(),
+    )
+    .await
+    .expect("the pointer is written on the target")
+    .expect("an ssh pointer is the launch's to remove");
+
+    // Then — the pointer is placed, the wrapper skipped, and the agent's `PATH` left alone
+    let on_the_target = ssh.home().join(".tddy/sessions/s1/session.json");
+    assert_eq!(
+        (
+            read_session_pointer(&on_the_target).unwrap(),
+            ssh.home().join(".tddy/sessions/s1/bin/tddy-tools").exists(),
+            placed.bin_dir,
+        ),
+        (Some(pointer), false, None)
     );
 }
 
@@ -391,11 +493,12 @@ async fn an_ssh_pointer_is_excluded_owner_only_and_bounded() {
 async fn the_owner_of_a_pointer_on_this_host_is_not_looked_up_over_ssh() {
     // Given — a pointer placed on this host
     let checkout = a_checkout();
+    let session_dir = tempfile::tempdir().unwrap();
     let pointer = the_pointer_in(checkout.path());
     let placed = place_session_pointer(
         &tddy_fs::DiskFs,
         Some(&pointer),
-        checkout.path(),
+        &a_session_placement(session_dir.path()),
         &PointerHost::Local,
     )
     .await
@@ -403,7 +506,7 @@ async fn the_owner_of_a_pointer_on_this_host_is_not_looked_up_over_ssh() {
     .expect("a local pointer");
 
     // When
-    let refused = record_remote_owner(&placed, &pointer, "s1")
+    let refused = record_remote_owner(&placed, &pointer, checkout.path(), "s1")
         .await
         .map_err(|status| status.code());
 
@@ -416,12 +519,13 @@ async fn an_ssh_pointer_is_removed_when_the_agent_exits_and_when_the_session_is_
     // Given — an ssh session's pointer, placed on the target
     let target_checkout = a_checkout();
     let ssh = a_stub_ssh();
-    let on_the_target = target_checkout.path().join(".tddy/session.json");
+    let session_dir = tempfile::tempdir().unwrap();
+    let on_the_target = ssh.home().join(".tddy/sessions/s1/session.json");
     let pointer = the_pointer_in(target_checkout.path());
     let placed = place_session_pointer(
         &tddy_fs::DiskFs,
         Some(&pointer),
-        target_checkout.path(),
+        &a_session_placement(session_dir.path()),
         &ssh.host(),
     )
     .await
@@ -438,7 +542,7 @@ async fn an_ssh_pointer_is_removed_when_the_agent_exits_and_when_the_session_is_
     place_session_pointer(
         &tddy_fs::DiskFs,
         Some(&pointer),
-        target_checkout.path(),
+        &a_session_placement(session_dir.path()),
         &ssh.host(),
     )
     .await

@@ -1,6 +1,7 @@
 //! Unit: the order a `tddy-tools` process finds its session in (`#agent-tools 15/19`) — an
-//! explicit `--socket`, then the `.tddy/session.json` pointer at or above its cwd, then
-//! `TDDY_SOCKET` — and the error that names all three when none does.
+//! explicit `--socket`, then an explicit `--session-file`, then the session-naming environment —
+//! and the error that names all three when none does. A `.tddy/session.json` at or above the cwd
+//! is never consulted (`#session-isolation` 4/5).
 //!
 //! Changeset: `docs/dev/changesets/2026-11-05-agent-tools-headless-driver.md`.
 
@@ -150,30 +151,43 @@ fn no_session_anywhere_is_an_error_naming_all_three_sources() {
     assert_eq!(
         missing.map_err(|e| e.to_string()),
         Err(format!(
-            "no session to report to: pass --socket <path>, run from a directory at or below a \
-             .tddy/session.json (searched upward from {}), or set TDDY_SOCKET",
+            "no session to report to: pass --socket <path> or --session-file <path>, or set one \
+             of TDDY_REMOTE_SESSION_ID, TDDY_REMOTE_DAEMON_SOCKET, TDDY_SANDBOX_TOOL_IPC, \
+             TDDY_SESSION_ID, TDDY_SOCKET (from {})",
             worktree.nested().display()
         ))
     );
 }
 
 #[test]
-fn a_pointer_that_does_not_parse_is_an_error_when_no_environment_names_a_session() {
-    // Given
+fn a_pointer_that_does_not_parse_is_ignored_in_the_worktree_but_an_error_as_the_session_file() {
+    // Given — a broken `.tddy/session.json` in the worktree above cwd, and a broken explicit
+    // session file under `<tddy_home>`
     let worktree = a_worktree_without_a_pointer();
     std::fs::create_dir_all(worktree.dir.path().join(".tddy")).expect(".tddy");
     std::fs::write(worktree.pointer(), "not json").expect("a broken pointer");
+    let home = tempfile::tempdir().expect("tddy home");
+    let explicit_file = home.path().join(SESSION_POINTER_FILENAME);
+    std::fs::write(&explicit_file, "not json").expect("a broken session file");
 
     // When
-    let refused = resolve_session(None, &worktree.nested(), &an_env(&[]));
+    let from_cwd = resolve_session_with_file(None, None, &worktree.nested(), &an_env(&[]));
+    let from_file =
+        resolve_session_with_file(None, Some(&explicit_file), &worktree.nested(), &an_env(&[]));
 
-    // Then
+    // Then — the worktree file is never consulted; the explicit one fails naming itself
     assert_eq!(
-        refused.map_err(|e| match e {
+        from_cwd,
+        Err(SessionNotFound::Nowhere {
+            cwd: worktree.nested(),
+        })
+    );
+    assert_eq!(
+        from_file.map_err(|e| match e {
             SessionNotFound::UnreadablePointer { path, .. } => Some(path),
             SessionNotFound::Nowhere { .. } => None,
         }),
-        Err(Some(worktree.pointer()))
+        Err(Some(explicit_file))
     );
 }
 
@@ -228,6 +242,25 @@ fn a_worktree_with_an_owned_pointer(
     worktree
 }
 
+/// An explicit session pointer under `<tddy_home>` naming `socket` and owned by `owner`, if
+/// anyone: the only pointer `resolve_session_with_file` reads (`#session-isolation` 4/5).
+fn an_explicit_pointer_file(
+    socket: &Path,
+    owner: Option<SessionPointerOwner>,
+) -> (tempfile::TempDir, PathBuf) {
+    let home = tempfile::tempdir().expect("tddy home");
+    let file = home.path().join(SESSION_POINTER_FILENAME);
+    let mut pointer = serde_json::json!({
+        "socket": socket,
+        "repo_dir": "/srv/checkouts/app",
+    });
+    if let Some(owner) = owner {
+        pointer["owner"] = serde_json::json!({ "pid": owner.pid, "host": owner.host });
+    }
+    std::fs::write(&file, pointer.to_string()).expect("pointer");
+    (home, file)
+}
+
 /// A socket that exists: a listener bound in its own directory, kept for as long as the value is.
 struct ALiveSocket {
     dir: tempfile::TempDir,
@@ -272,28 +305,38 @@ fn an_owner_on_another_host() -> SessionPointerOwner {
 
 #[test]
 fn a_pointer_whose_owner_is_gone_is_an_error_naming_the_pointer() {
-    // Given — a pointer whose socket is still there, owned by a process here that has exited
+    // Given — an explicit session file whose socket is still there, owned by a process here that
+    // has exited (a `.tddy/session.json` above cwd stays unread, whatever it names)
     let socket = a_live_socket();
     let gone = an_exited_process_on_this_host();
     let worktree = a_worktree_with_an_owned_pointer(&socket.path(), Some(gone.clone()));
+    let (_home, explicit_file) = an_explicit_pointer_file(&socket.path(), Some(gone.clone()));
 
     // When
-    let refused = resolve_session(None, &worktree.nested(), &an_env(&[]));
+    let from_cwd = resolve_session_with_file(None, None, &worktree.nested(), &an_env(&[]));
+    let refused =
+        resolve_session_with_file(None, Some(&explicit_file), &worktree.nested(), &an_env(&[]));
 
-    // Then — refused when no session environment is set, and the message names the pointer
+    // Then — the worktree pointer is ignored; the explicit one is refused naming the pointer
     let message = format!(
         "the session pointer {} could not be read: the session that wrote it (pid {} on {}) is \
          no longer running",
-        worktree.pointer().display(),
+        explicit_file.display(),
         gone.pid,
         gone.host
+    );
+    assert_eq!(
+        from_cwd,
+        Err(SessionNotFound::Nowhere {
+            cwd: worktree.nested(),
+        })
     );
     assert_eq!(
         refused.map_err(|e| (e.to_string(), e)),
         Err((
             message,
             SessionNotFound::UnreadablePointer {
-                path: worktree.pointer(),
+                path: explicit_file,
                 cause: UnreadablePointerCause::OwnerGone { owner: gone },
             }
         ))
@@ -302,14 +345,18 @@ fn a_pointer_whose_owner_is_gone_is_an_error_naming_the_pointer() {
 
 #[test]
 fn a_pointer_naming_a_missing_socket_is_an_error_but_an_explicit_socket_is_not_prechecked() {
-    // Given — a pointer owned by this (live) process, naming a socket that does not exist
+    // Given — an explicit session file owned by this (live) process, naming a socket that does
+    // not exist
     let missing = PathBuf::from("/run/tddy/no-such-session.sock");
-    let worktree =
-        a_worktree_with_an_owned_pointer(&missing, Some(SessionPointerOwner::this_process()));
+    let (_home, explicit_file) =
+        an_explicit_pointer_file(&missing, Some(SessionPointerOwner::this_process()));
 
     // When
-    let through_the_pointer = resolve_session(None, &worktree.nested(), &an_env(&[]));
-    let through_the_argument = resolve_session(Some(&missing), &worktree.nested(), &an_env(&[]));
+    let worktree = a_worktree_without_a_pointer();
+    let through_the_pointer =
+        resolve_session_with_file(None, Some(&explicit_file), &worktree.nested(), &an_env(&[]));
+    let through_the_argument =
+        resolve_session_with_file(Some(&missing), None, &worktree.nested(), &an_env(&[]));
 
     // Then
     assert_eq!(
@@ -319,7 +366,7 @@ fn a_pointer_naming_a_missing_socket_is_an_error_but_an_explicit_socket_is_not_p
         ),
         (
             Err(SessionNotFound::UnreadablePointer {
-                path: worktree.pointer(),
+                path: explicit_file,
                 cause: UnreadablePointerCause::SocketMissing { socket: missing },
             }),
             Ok(SessionSource::Arg)
@@ -329,33 +376,40 @@ fn a_pointer_naming_a_missing_socket_is_an_error_but_an_explicit_socket_is_not_p
 
 #[test]
 fn a_pointer_without_an_owner_still_resolves() {
-    // Given — a pointer an older daemon wrote: no owner, and a socket this host does not have
+    // Given — an explicit session file an older daemon wrote: no owner, and a socket this host
+    // does not have
     let socket = PathBuf::from("/run/tddy/older-daemon.sock");
-    let worktree = a_worktree_with_an_owned_pointer(&socket, None);
+    let (_home, explicit_file) = an_explicit_pointer_file(&socket, None);
 
     // When
-    let session = resolve_session(None, &worktree.nested(), &an_env(&[]));
+    let worktree = a_worktree_without_a_pointer();
+    let session =
+        resolve_session_with_file(None, Some(&explicit_file), &worktree.nested(), &an_env(&[]));
 
     // Then
     assert_eq!(
         session.map(|session| (session.socket, session.source)),
-        Ok((Some(socket), SessionSource::PointerFile(worktree.pointer())))
+        Ok((Some(socket), SessionSource::PointerFile(explicit_file)))
     );
 }
 
 #[test]
 fn a_pointer_owned_on_another_host_is_resolved_without_checking_its_pid_or_socket() {
-    // Given — an ssh target's pointer: its owner's pid and its socket path are that host's
+    // Given — an ssh target's explicit session file: its owner's pid and its socket path are that
+    // host's
     let socket = PathBuf::from("/run/tddy/on-the-target.sock");
-    let worktree = a_worktree_with_an_owned_pointer(&socket, Some(an_owner_on_another_host()));
+    let (_home, explicit_file) =
+        an_explicit_pointer_file(&socket, Some(an_owner_on_another_host()));
 
     // When
-    let session = resolve_session(None, &worktree.nested(), &an_env(&[]));
+    let worktree = a_worktree_without_a_pointer();
+    let session =
+        resolve_session_with_file(None, Some(&explicit_file), &worktree.nested(), &an_env(&[]));
 
     // Then
     assert_eq!(
         session.map(|session| (session.socket, session.source)),
-        Ok((Some(socket), SessionSource::PointerFile(worktree.pointer())))
+        Ok((Some(socket), SessionSource::PointerFile(explicit_file)))
     );
 }
 

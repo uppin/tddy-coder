@@ -306,9 +306,13 @@ impl ATarget {
         }
     }
 
-    /// Where the session's pointer lives on the target.
+    /// Where the session's pointer lives on the target: under its `$HOME`, never in a
+    /// repository (`#session-isolation` 4/5).
     fn pointer_file(&self) -> PathBuf {
-        self.worktree().join(".tddy/session.json")
+        self.home()
+            .join(".tddy/sessions")
+            .join(SESSION_ID)
+            .join("session.json")
     }
 
     /// Where the launch has the session's agent record its pid on the target.
@@ -317,8 +321,8 @@ impl ATarget {
             .join(tddy_agent_launch::remote_agent_launch::remote_agent_pid_file(SESSION_ID))
     }
 
-    /// A pointer placed in the session's worktree on the target, owned by this daemon — as the
-    /// start places it before it launches the agent.
+    /// A pointer placed in the session's `$HOME` home on the target, owned by this daemon — as
+    /// the start places it before it launches the agent.
     fn a_placed_pointer(&self) -> SessionPointer {
         let pointer = SessionPointer {
             socket: None,

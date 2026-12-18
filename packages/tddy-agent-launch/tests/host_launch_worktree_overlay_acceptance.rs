@@ -21,6 +21,7 @@ fn a_manifest_with_a_worktree_script() -> LaunchManifest {
         worktree_scripts: vec![ManifestFile {
             path: "repo-tool".to_string(),
             contents: "#!/bin/bash\necho repo".to_string(),
+            executable: false,
         }],
     }
 }
@@ -85,6 +86,7 @@ fn the_shipped_example_installs_the_worktree_set_before_it_starts_the_agent() {
     manifest.files = vec![ManifestFile {
         path: "note.txt".to_string(),
         contents: "hello\n".to_string(),
+        executable: false,
     }];
 
     // When the example runs with the framed manifest on stdin

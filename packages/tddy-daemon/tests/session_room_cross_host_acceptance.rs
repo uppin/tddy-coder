@@ -127,9 +127,10 @@ const SEEDED_CONTENTS: &str = "one\ntwo\n";
 /// Recorded by the stub agent so a test can assert on the wiring the daemon actually handed it.
 ///
 /// The agent process carries no `TDDY_*` variable: the transport is registered on its
-/// `tddy-tools --mcp` server and, by variable name, in the `.tddy/session.json` its context dir
-/// holds while it runs. The stub copies that pointer out of its working directory.
-const AGENT_POINTER_RELATIVE_PATH: &str = ".tddy/session.json";
+/// `tddy-tools --mcp` server and, by variable name, in the `session.json` its session dir holds
+/// while it runs (`#session-isolation` 4/5). The stub copies that pointer out through the
+/// per-session wrapper first on its `PATH`: the wrapper's directory names the pointer.
+const AGENT_POINTER_VIA_WRAPPER: &str = "$(dirname \"$(command -v tddy-tools)\")/../session.json";
 
 /// The `remote` map of the pointer copy at `path`, as a probe: a copy that has not landed yet, or
 /// that is not a pointer, is an `Err` naming what was found.
@@ -421,7 +422,7 @@ impl SplitSession {
         let agent_env_file = stub_dir.path().join("agent-env");
         let claude_stub = a_stub_agent_script(stub_dir.path(), "stub-claude.sh")
             .with_prelude(&format!(
-                "cp \"{AGENT_POINTER_RELATIVE_PATH}\" \"{target}.tmp.$$\" && mv -f \"{target}.tmp.$$\" \"{target}\"",
+                "ptr=\"{AGENT_POINTER_VIA_WRAPPER}\" && cp \"$ptr\" \"{target}.tmp.$$\" && mv -f \"{target}.tmp.$$\" \"{target}\"",
                 target = agent_env_file.display()
             ))
             .then_reading_stdin()

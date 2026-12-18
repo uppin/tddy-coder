@@ -75,6 +75,8 @@ async fn a_host_script_places_the_manifest_and_starts_the_agent_in_one_call() {
         "    p=f[\"path\"] if os.path.isabs(f[\"path\"]) else os.path.join(work,f[\"path\"])\n",
         "    os.makedirs(os.path.dirname(p),exist_ok=True)\n",
         "    open(p,\"w\").write(f[\"contents\"])\n",
+        "    import os\n",
+        "    os.chmod(p,0o755 if f.get(\"executable\") else 0o644)\n",
     );
     let script = format!(
         "#!/bin/sh\n\
@@ -106,10 +108,12 @@ async fn a_host_script_places_the_manifest_and_starts_the_agent_in_one_call() {
     write_executable(&bin.join("tddy-start-session"), &script);
 
     // And a manifest built the way the launch site builds it: the slot files at the paths
-    // the agent is told, the agent's argv and environment, the worktree and session id
+    // the agent is told, the session pointer and its wrapper at their target-absolute
+    // session-home paths, the agent's argv and environment, the worktree and session id
     let prompt = "build the thing\nwith a second line — quotes \"hi\", ünicode\n";
     let settings = "{\"hooks\": [\"pre\"]}\n";
     let deep = "deep\n";
+    let session_home = scratch.path().join("home/.tddy/sessions/session-9");
     let manifest = LaunchManifest {
         session_id: "session-9".to_string(),
         worktree_path: work.to_string_lossy().into_owned(),
@@ -117,6 +121,7 @@ async fn a_host_script_places_the_manifest_and_starts_the_agent_in_one_call() {
             ManifestFile {
                 path: work.join(".tddy/prompt.md").to_string_lossy().into_owned(),
                 contents: prompt.to_string(),
+                executable: false,
             },
             ManifestFile {
                 path: work
@@ -124,6 +129,7 @@ async fn a_host_script_places_the_manifest_and_starts_the_agent_in_one_call() {
                     .to_string_lossy()
                     .into_owned(),
                 contents: settings.to_string(),
+                executable: false,
             },
             ManifestFile {
                 path: work
@@ -131,6 +137,24 @@ async fn a_host_script_places_the_manifest_and_starts_the_agent_in_one_call() {
                     .to_string_lossy()
                     .into_owned(),
                 contents: deep.to_string(),
+                executable: false,
+            },
+            ManifestFile {
+                path: session_home
+                    .join("session.json")
+                    .to_string_lossy()
+                    .into_owned(),
+                contents: "{\"socket\": null}".to_string(),
+                executable: false,
+            },
+            ManifestFile {
+                path: session_home
+                    .join("bin/tddy-tools")
+                    .to_string_lossy()
+                    .into_owned(),
+                contents: "#!/bin/sh\nexec 'tddy-tools' --session-file 'session.json' \"$@\"\n"
+                    .to_string(),
+                executable: true,
             },
         ],
         agent_argv: vec!["claude".to_string(), "--print".to_string()],
@@ -197,5 +221,20 @@ async fn a_host_script_places_the_manifest_and_starts_the_agent_in_one_call() {
     assert_eq!(
         std::fs::read(work.join(".tddy/nested/deep.txt")).expect("the nested file lands"),
         deep.as_bytes()
+    );
+    // And the session pointer and its wrapper landed at their absolute session-home paths —
+    // never in the worktree — the wrapper installed executable
+    assert_eq!(
+        std::fs::read(session_home.join("session.json")).expect("the pointer lands"),
+        b"{\"socket\": null}"
+    );
+    assert!(!work.join(".tddy/session.json").exists());
+    assert_eq!(
+        std::fs::metadata(session_home.join("bin/tddy-tools"))
+            .expect("the wrapper lands")
+            .permissions()
+            .mode()
+            & 0o777,
+        0o755
     );
 }

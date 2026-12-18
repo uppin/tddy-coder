@@ -591,21 +591,21 @@ fn pointer_host_of(
     }
 }
 
-/// Remove the session pointer ([`crate::cli_session_pointer`]) from the worktree the session in
-/// `session_dir` records, if it records one — on the target it records (its session `target`, or
-/// its `ssh_config_host`, reached through the ssh client `ssh`) when it records one.
+/// Remove the session pointer ([`crate::cli_session_pointer`]) of the session in `session_dir` —
+/// `<session_dir>/session.json` on this host, its target-absolute session-home file on the target
+/// it records (its session `target`, or its `ssh_config_host`, reached through the ssh client
+/// `ssh`) — if it records one.
 pub(crate) async fn remove_recorded_session_pointer(fs: &dyn tddy_fs::Fs, session_dir: &Path) {
     let Ok(metadata) = read_session_metadata(session_dir) else {
         return;
     };
-    if let Some(worktree) = &metadata.repo_path {
-        crate::cli_session_pointer::remove_session_pointer(
-            fs,
-            Path::new(worktree),
-            &pointer_host_of(&metadata),
-        )
-        .await;
-    }
+    crate::cli_session_pointer::remove_session_pointer(
+        fs,
+        session_dir,
+        &metadata.session_id,
+        &pointer_host_of(&metadata),
+    )
+    .await;
 }
 
 /// The target of a session whose agent ran in tmux there: its record names both a target and a
@@ -663,17 +663,13 @@ pub(crate) async fn remove_recorded_session_pointer_through(
     let Ok(metadata) = read_session_metadata(session_dir) else {
         return;
     };
-    if let Some(worktree) = metadata.repo_path {
-        crate::cli_session_pointer::remove_session_pointer(
-            fs,
-            Path::new(&worktree),
-            &crate::cli_session_pointer::PointerHost::through(
-                ssh,
-                metadata.ssh_config_host.as_deref(),
-            ),
-        )
-        .await;
-    }
+    crate::cli_session_pointer::remove_session_pointer(
+        fs,
+        session_dir,
+        &metadata.session_id,
+        &crate::cli_session_pointer::PointerHost::through(ssh, metadata.ssh_config_host.as_deref()),
+    )
+    .await;
 }
 
 /// Kill the tmux session that a tmux-run session's agent runs in, as the OS user the session runs as,

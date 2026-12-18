@@ -14,7 +14,7 @@ use tddy_coding_agent_specs::headless::SpecHeadlessRenderer;
 use tddy_coding_agent_specs::slots::headless_mcp::mcp_written_paths;
 use tddy_coding_agent_specs::CodingAgentSpec;
 use tddy_coding_agent_specs::McpSlot;
-use tddy_coding_subagent::launcher::{record_written_files, SESSION_TOKEN_ENV};
+use tddy_coding_subagent::launcher::{record_written_files, SESSION_TOKEN_ENV, TDDY_TOOLS_MCP_ARG};
 use tddy_coding_subagent::refuse_unless_registry_confinable;
 use tddy_coding_subagent::CodingAgentLaunch;
 use tddy_core::adapters::AdapterRegistry;
@@ -76,7 +76,7 @@ impl DaemonCodingAgentLauncher {
             .map_err(|reason| Self::refuse(launch, &reason.to_string()))?;
         let program = agent.tool.binary.clone();
         self.refuse_unless_daemon_user(launch, &program.to_string_lossy())?;
-        let env = self.headless_provider_env(launch)?;
+        let mut env = self.headless_provider_env(launch)?;
         let mut server = self.tool_server_spec(launch)?;
         let files = self.claim_conversation_files(launch, wiring, conversation)?;
         let scratch_dir = files.dir.clone();
@@ -102,8 +102,27 @@ impl DaemonCodingAgentLauncher {
             self.bind_approvals(launch, conversation, &server)?;
         }
         if registers_inline {
-            self.write_conversation_pointer(launch, &scratch_dir, std::mem::take(&mut server.env))?;
+            // The agent finds its session through the per-session wrapper: the scratch dir's
+            // `bin` goes first on its `PATH` (`#session-isolation` 4/5).
+            tddy_core::session_pointer::prepend_path_entry(
+                &mut env,
+                &scratch_dir.join(tddy_core::session_pointer::SESSION_TOOLS_BIN_SUBDIR),
+            );
+            self.write_conversation_pointer(
+                launch,
+                &scratch_dir,
+                std::mem::take(&mut server.env),
+                &server.command,
+            )?;
             server.cwd = Some(scratch_dir.clone());
+            server.args = vec![
+                "--session-file".to_string(),
+                scratch_dir
+                    .join(tddy_core::session_pointer::SESSION_POINTER_FILENAME)
+                    .to_string_lossy()
+                    .into_owned(),
+                TDDY_TOOLS_MCP_ARG.to_string(),
+            ];
         }
         files.keep();
         let usage_tap = usage_tap_for(launch, &agent.spec, conversation);
@@ -123,18 +142,20 @@ impl DaemonCodingAgentLauncher {
         })
     }
 
-    /// Writes the conversation's session pointer, `<scratch_dir>/.tddy/session.json` (owner-only),
+    /// Writes the conversation's session pointer, `<scratch_dir>/session.json` (owner-only),
     /// carrying `server_env` — the conversation id and the minted credential — in its `remote`
-    /// map. It lives with the conversation directory, and is removed with it when the conversation
-    /// closes. The pointer's owner is this daemon.
+    /// map, with the per-session `bin/tddy-tools` wrapper beside it exec'ing `real_tddy_tools`
+    /// (`#session-isolation` 4/5). Both live with the conversation directory, and are removed with
+    /// it when the conversation closes. The pointer's owner is this daemon.
     fn write_conversation_pointer(
         &self,
         launch: &CodingAgentLaunch,
         scratch_dir: &Path,
         server_env: Vec<(String, String)>,
+        real_tddy_tools: &Path,
     ) -> Result<(), SubagentError> {
         use tddy_core::session_pointer::{
-            SessionPointer, SessionPointerOwner, SESSION_POINTER_FILE,
+            SessionPointer, SessionPointerOwner, SESSION_POINTER_FILENAME, SESSION_TOOLS_BIN_SUBDIR,
         };
 
         let pointer = SessionPointer {
@@ -145,12 +166,21 @@ impl DaemonCodingAgentLauncher {
             notify: std::collections::BTreeMap::new(),
             owner: Some(SessionPointerOwner::this_process()),
         };
-        let path = scratch_dir.join(SESSION_POINTER_FILE);
+        let path = scratch_dir.join(SESSION_POINTER_FILENAME);
         serde_json::to_vec_pretty(&pointer)
             .map_err(|e| e.to_string())
             .and_then(|contents| {
                 tddy_core::atomic_file::write_atomic_with_mode(&path, contents, 0o600)
                     .map_err(|e| e.to_string())
+            })
+            .and_then(|()| {
+                tddy_core::session_pointer::write_session_tools_wrapper(
+                    &scratch_dir.join(SESSION_TOOLS_BIN_SUBDIR),
+                    real_tddy_tools,
+                    &path,
+                )
+                .map_err(|e| e.to_string())
+                .map(|_| ())
             })
             .map_err(|reason| {
                 Self::refuse(

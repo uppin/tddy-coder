@@ -8,9 +8,9 @@ use std::path::{Path, PathBuf};
 
 use pretty_assertions::assert_eq;
 use tddy_agent_backend::session_pointer::{
-    find_session_pointer, prepend_path_entry, read_session_pointer, read_session_pointer_on,
-    write_session_tools_wrapper, SessionPointer, SessionPointerHeld, SessionPointerOwner,
-    SESSION_POINTER_FILE, SESSION_POINTER_FILENAME, SESSION_TOOLS_BIN_SUBDIR,
+    prepend_path_entry, read_session_pointer, read_session_pointer_on, write_session_tools_wrapper,
+    SessionPointer, SessionPointerHeld, SessionPointerOwner, SESSION_POINTER_FILENAME,
+    SESSION_TOOLS_BIN_SUBDIR,
 };
 use tddy_agent_backend::turn_files::TurnFiles;
 
@@ -54,38 +54,42 @@ fn an_exited_process_on_this_host() -> SessionPointerOwner {
     }
 }
 
-/// The turn files of one turn that wrote `pointer` in `checkout`, kept for as long as the value is.
-fn a_turn_holding(checkout: &Path, pointer: &SessionPointer) -> TurnFiles {
+/// A session directory under `<tddy_home>`: where turns write their pointer, never the checkout.
+fn a_session_dir() -> tempfile::TempDir {
+    tempfile::tempdir().expect("session dir")
+}
+
+/// The turn files of one turn that wrote `pointer` in `session_dir`, kept for as long as the value is.
+fn a_turn_holding(session_dir: &Path, pointer: &SessionPointer) -> TurnFiles {
     let mut turn = TurnFiles::default();
-    turn.write_session_pointer(checkout, pointer)
+    turn.write_session_pointer(session_dir, pointer)
         .expect("the first session's pointer is written");
     turn
 }
 
-/// The pointer in `checkout`, as a `tddy-tools` there would find it.
-fn the_pointer_found_in(checkout: &Path) -> Option<SessionPointer> {
-    find_session_pointer(checkout)
+/// The pointer in `session_dir`, as the session's wrapper reaches it.
+fn the_pointer_found_in(session_dir: &Path) -> Option<SessionPointer> {
+    read_session_pointer(&session_dir.join(SESSION_POINTER_FILENAME))
         .expect("the pointer is readable")
-        .map(|(_, pointer)| pointer)
 }
 
 #[test]
 fn a_held_pointer_for_another_session_is_not_overwritten() {
-    // Given — a session whose owner (this process) is alive holds the checkout's pointer
-    let checkout = a_checkout();
+    // Given — a session whose owner (this process) is alive holds the session dir's pointer
+    let session_dir = a_session_dir();
     let held = a_pointer(
-        checkout.path(),
+        session_dir.path(),
         FIRST_SOCKET,
         Some(SessionPointerOwner::this_process()),
     );
-    let _first_turn = a_turn_holding(checkout.path(), &held);
+    let _first_turn = a_turn_holding(session_dir.path(), &held);
 
-    // When — a second session's turn starts in the same checkout
+    // When — a second session's turn starts in the same session dir
     let mut second_turn = TurnFiles::default();
     let refused = second_turn.write_session_pointer(
-        checkout.path(),
+        session_dir.path(),
         &a_pointer(
-            checkout.path(),
+            session_dir.path(),
             SECOND_SOCKET,
             Some(SessionPointerOwner::this_process()),
         ),
@@ -95,11 +99,11 @@ fn a_held_pointer_for_another_session_is_not_overwritten() {
     assert_eq!(
         (
             refused.map_err(|e| e.to_string()),
-            the_pointer_found_in(checkout.path())
+            the_pointer_found_in(session_dir.path())
         ),
         (
             Err(SessionPointerHeld {
-                path: checkout.path().join(SESSION_POINTER_FILE),
+                path: session_dir.path().join(SESSION_POINTER_FILENAME),
                 socket: Some(PathBuf::from(FIRST_SOCKET)),
                 owner: SessionPointerOwner::this_process(),
             }
@@ -112,33 +116,32 @@ fn a_held_pointer_for_another_session_is_not_overwritten() {
 #[test]
 fn a_pointer_whose_owner_is_gone_is_replaced_by_the_next_session() {
     // Given — a pointer a crashed daemon left: its owner has exited
-    let checkout = a_checkout();
+    let session_dir = a_session_dir();
     let stale = a_pointer(
-        checkout.path(),
+        session_dir.path(),
         FIRST_SOCKET,
         Some(an_exited_process_on_this_host()),
     );
-    std::fs::create_dir_all(checkout.path().join(".tddy")).expect(".tddy");
     std::fs::write(
-        checkout.path().join(SESSION_POINTER_FILE),
+        session_dir.path().join(SESSION_POINTER_FILENAME),
         serde_json::to_vec(&stale).expect("encode"),
     )
     .expect("the stale pointer");
     let next = a_pointer(
-        checkout.path(),
+        session_dir.path(),
         SECOND_SOCKET,
         Some(SessionPointerOwner::this_process()),
     );
 
     // When
     let mut turn = TurnFiles::default();
-    let written = turn.write_session_pointer(checkout.path(), &next);
+    let written = turn.write_session_pointer(session_dir.path(), &next);
 
     // Then
     assert_eq!(
         (
             written.map_err(|e| e.to_string()),
-            the_pointer_found_in(checkout.path())
+            the_pointer_found_in(session_dir.path())
         ),
         (Ok(()), Some(next))
     );
@@ -147,25 +150,25 @@ fn a_pointer_whose_owner_is_gone_is_replaced_by_the_next_session() {
 #[test]
 fn the_same_sessions_pointer_is_replaced_on_its_next_turn() {
     // Given — the pointer this session's previous turn left
-    let checkout = a_checkout();
+    let session_dir = a_session_dir();
     let previous = a_pointer(
-        checkout.path(),
+        session_dir.path(),
         FIRST_SOCKET,
         Some(SessionPointerOwner::this_process()),
     );
-    let _previous_turn = a_turn_holding(checkout.path(), &previous);
+    let _previous_turn = a_turn_holding(session_dir.path(), &previous);
     let mut again = previous.clone();
     again.session_dir = Some(PathBuf::from("/var/tddy/sessions/first"));
 
     // When
     let mut turn = TurnFiles::default();
-    let written = turn.write_session_pointer(checkout.path(), &again);
+    let written = turn.write_session_pointer(session_dir.path(), &again);
 
     // Then
     assert_eq!(
         (
             written.map_err(|e| e.to_string()),
-            the_pointer_found_in(checkout.path())
+            the_pointer_found_in(session_dir.path())
         ),
         (Ok(()), Some(again))
     );

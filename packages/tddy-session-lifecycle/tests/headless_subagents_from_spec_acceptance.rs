@@ -397,11 +397,12 @@ async fn a_headless_codex_conversation_carries_no_tddy_env_and_resolves_through_
     one_turn(&launcher, "codex", "conv-codex", worktree.path()).await;
 
     // Then — Codex itself is given none of the tool server's variables, its inline registration
-    // forwards none and starts the server in the conversation directory, where the conversation's
-    // pointer carries them for it instead
-    let found = tddy_core::session_pointer::find_session_pointer(&conversation_dir)
+    // forwards none, starts the server in the conversation directory and names its pointer file
+    // directly, where the conversation's pointer carries the variables instead
+    let pointer_file = conversation_dir.join("session.json");
+    let found = tddy_core::session_pointer::read_session_pointer(&pointer_file)
         .expect("the conversation's pointer is readable")
-        .map(|(path, pointer)| (path, pointer.remote));
+        .map(|pointer| (pointer_file.clone(), pointer.remote));
     assert_eq!(
         (
             stubs.env_seen("codex", &TOOL_SERVER_VARIABLES),
@@ -412,14 +413,17 @@ async fn a_headless_codex_conversation_carries_no_tddy_env_and_resolves_through_
             BTreeMap::new(),
             vec![
                 format!("mcp_servers.tddy-tools.command=\"{TDDY_TOOLS_PATH}\""),
-                "mcp_servers.tddy-tools.args=[\"--mcp\"]".to_string(),
+                format!(
+                    "mcp_servers.tddy-tools.args=[\"--session-file\", \"{}\", \"--mcp\"]",
+                    pointer_file.display()
+                ),
                 format!(
                     "mcp_servers.tddy-tools.cwd=\"{}\"",
                     conversation_dir.display()
                 ),
             ],
             Some((
-                conversation_dir.join(".tddy").join("session.json"),
+                pointer_file,
                 BTreeMap::from([
                     ("TDDY_CONVERSATION_ID".to_string(), "conv-codex".to_string()),
                     (

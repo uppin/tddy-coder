@@ -77,7 +77,9 @@ printf '%s' \"$manifest_body\" | tr -d '\\r' | base64 -d > \"$manifest_json\"
 json_bytes=$(wc -c < \"$manifest_json\" | tr -d ' ')
 [ \"$json_bytes\" -eq \"$json_len\" ] || { echo \"the framed manifest holds $json_bytes JSON bytes, not the $json_len its header names\" >&2; exit 1; }
 
-# The manifest's files land in the worktree, its worktree set lands executable
+# The manifest's files land where they name - under the worktree, or absolute on the
+# target (the session pointer and its wrapper) - honoring `executable` with 0755, and
+# its worktree set lands executable
 # in <worktree>/.tddy/bin, and its environment and agent argv come back as a
 # sourced env file — python3 parses the JSON, bash owns the launch.
 manifest_meta=$(python3 - \"$manifest_json\" \"$manifest_env\" <<'PYEOF'
@@ -98,7 +100,7 @@ for entry in manifest.get(\"files\", []):
         os.makedirs(parent, exist_ok=True)
     with open(target, \"wb\") as handle:
         handle.write(entry[\"contents\"].encode(\"utf-8\"))
-    os.chmod(target, 0o644)
+    os.chmod(target, 0o755 if entry.get(\"executable\") else 0o644)
 
 bin_dir = os.path.join(work, \".tddy\", \"bin\")
 os.makedirs(bin_dir, exist_ok=True)
@@ -224,7 +226,9 @@ printf '%s' \"$manifest_body\" | tr -d '\\r' | base64 -d > \"$manifest_json\"
 json_bytes=$(wc -c < \"$manifest_json\" | tr -d ' ')
 [ \"$json_bytes\" -eq \"$json_len\" ] || { echo \"the framed manifest holds $json_bytes JSON bytes, not the $json_len its header names\" >&2; exit 1; }
 
-# The manifest's files land in the worktree, its worktree set lands executable
+# The manifest's files land where they name - under the worktree, or absolute on the
+# target (the session pointer and its wrapper) - honoring `executable` with 0755, and
+# its worktree set lands executable
 # in <worktree>/.tddy/bin, and its environment and agent argv come back as a
 # sourced env file — python3 parses the JSON, bash owns the launch.
 manifest_meta=$(python3 - \"$manifest_json\" \"$manifest_env\" <<'PYEOF'
@@ -245,7 +249,7 @@ for entry in manifest.get(\"files\", []):
         os.makedirs(parent, exist_ok=True)
     with open(target, \"wb\") as handle:
         handle.write(entry[\"contents\"].encode(\"utf-8\"))
-    os.chmod(target, 0o644)
+    os.chmod(target, 0o755 if entry.get(\"executable\") else 0o644)
 
 bin_dir = os.path.join(work, \".tddy\", \"bin\")
 os.makedirs(bin_dir, exist_ok=True)

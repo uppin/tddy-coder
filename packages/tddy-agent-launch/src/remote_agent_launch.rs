@@ -35,7 +35,7 @@ use tddy_core::SessionTarget;
 use tddy_remote_shell::{InteractiveExit, RemoteShell, RemoteShellError};
 
 use crate::cli_session_pointer::{
-    record_remote_owner_from, session_pointer_path, PlacedSessionPointer, PointerHost,
+    record_remote_owner_from, target_session_pointer_path, PlacedSessionPointer, PointerHost,
     RemoteAgentPid,
 };
 use crate::remote_agent_launch::startup::settled_last_output;
@@ -654,8 +654,18 @@ async fn recorded_owner(
 ) -> Result<Option<SessionPointerOwner>, RemoteLaunchError> {
     let owner = match remote.pointer {
         Some(pointer) => {
+            // The pointer the placement wrote: the same target-absolute session-home file.
+            let path = target_session_pointer_path(remote.shell.as_ref(), session_id)
+                .await
+                .map_err(|status| {
+                    RemoteLaunchError::Shell(RemoteShellError::Spawn(format!(
+                        "the session pointer's owner could not be recorded: {}",
+                        status.message()
+                    )))
+                })?;
             let placed = PlacedSessionPointer {
-                path: session_pointer_path(remote.worktree),
+                path,
+                bin_dir: None,
                 host: PointerHost::Remote {
                     shell: Arc::clone(&remote.shell),
                 },

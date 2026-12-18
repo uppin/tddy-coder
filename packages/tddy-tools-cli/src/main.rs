@@ -25,8 +25,8 @@ struct Args {
     #[arg(long)]
     mcp: bool,
 
-    /// The session's toolcall socket. Without it the session is found through `--session-file`,
-    /// session-naming environment variables, or the legacy `.tddy/session.json` walk.
+    /// The session's toolcall socket. Without it the session is found through `--session-file` or
+    /// session-naming environment variables.
     #[arg(long, global = true)]
     socket: Option<std::path::PathBuf>,
 
@@ -252,8 +252,8 @@ fn main() {
         }
     };
     // The session this process reports to, found as `tddy_tools::session_source` orders: `--socket`,
-    // `--session-file`, session-naming environment variables, or the legacy `.tddy/session.json`
-    // walk. A command that needs one and finds none says so itself; a pointer that cannot be read
+    // `--session-file`, then session-naming environment variables. A command that needs one and
+    // finds none says so itself; a pointer that cannot be read
     // stops everything, never skipped. Adopted here, before the runtime starts any thread, because
     // adopting writes this process's environment.
     match tddy_tools::session_source::resolve_current_session_with_file(

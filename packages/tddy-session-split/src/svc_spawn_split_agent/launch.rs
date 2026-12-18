@@ -42,7 +42,7 @@ impl SplitSessions {
         self.write_split_hooks(
             os_user,
             session_id,
-            tddy_tools_path,
+            tddy_tools_path.clone(),
             &context_dir,
             &hook_token,
             answer_wait_secs,
@@ -55,8 +55,8 @@ impl SplitSessions {
         let argv = split_argv_with_flags(initial_prompt, extra_args, argv);
         let pointer =
             crate::split_session::split_session_pointer(&remote, &context_dir, session_dir);
-        // The agent's `tddy-tools` finds its session through the pointer in the context dir (and
-        // through its own registration, `extra_args`): the agent process is given no `TDDY_*`
+        // The agent's `tddy-tools` finds its session through the per-session wrapper on its `PATH`
+        // (and through its own registration, `extra_args`): the agent process is given no `TDDY_*`
         // variable. The pointer is removed when the agent exits.
         let handle = self
             .place_pointer_and_spawn(
@@ -64,6 +64,8 @@ impl SplitSessions {
                 session_id,
                 req.model.trim(),
                 context_dir,
+                session_dir,
+                &tddy_tools_path,
                 pointer,
                 (spec, argv),
             )
@@ -103,13 +105,17 @@ impl SplitSessions {
         session_id: &str,
         model: &str,
         context_dir: std::path::PathBuf,
+        session_dir: &std::path::Path,
+        real_tddy_tools: &std::path::Path,
         pointer: tddy_core::session_pointer::SessionPointer,
         spec_and_argv: (tddy_coding_agent_specs::CodingAgentSpec, Vec<String>),
     ) -> Result<Arc<tddy_cli_sessions::cli_session_manager::PtyHandle>, Status> {
         let (spec, argv) = spec_and_argv;
         let session_type = format!("{}-cli", spec.id);
-        let on_exit = self.session_pointers.place(&pointer, &context_dir, None)?;
-        let pointer_dir = context_dir.clone();
+        let on_exit = self
+            .session_pointers
+            .place(&pointer, session_dir, real_tddy_tools, None)?;
+        let pointer_dir = session_dir.to_path_buf();
         let handle = spawn_split_agent_pty(
             &self.cli_manager,
             &spec,
@@ -118,6 +124,8 @@ impl SplitSessions {
                 session_id,
                 session_type: &session_type,
                 context_dir,
+                session_tools_bin_dir: session_dir
+                    .join(tddy_core::session_pointer::SESSION_TOOLS_BIN_SUBDIR),
                 model,
                 argv,
                 os_user: Some(os_user),

@@ -43,7 +43,7 @@ use crate::cli_agent_steps::{wire_session_agent, SessionWiringInputs};
 use crate::cli_resume_token::resume_token_recorder;
 use crate::cli_route_launch::{routed_launch_model, start_cli_route};
 use crate::cli_session_pointer::removing_session_pointer_on_exit;
-use crate::cli_session_pointer::{session_pointer_path, PlacedSessionPointer, PointerHost};
+use crate::cli_session_pointer::{PlacedSessionPointer, PointerHost, PointerPlacement};
 use crate::cli_session_worktree::{
     provision_cli_worktree, semantic_index_env, CliWorktree, CliWorktreeStart,
 };
@@ -319,22 +319,52 @@ pub(crate) async fn start_cli_harness_session(
         target.as_ref(),
         legacy_connect,
     );
+    let real_tddy_tools = crate::cli_harness_jail::agent_tddy_tools(agent)?;
+    let placement = PointerPlacement {
+        session_dir: &session_dir,
+        session_id,
+        real_tddy_tools: std::path::Path::new(&real_tddy_tools),
+    };
+    // The target's session tooling, resolved once for a one-call launch: the script-placed
+    // pointer's removal path and the manifest's session files both need the target-absolute home.
+    let mut target_tooling = None;
+    if matches!(
+        launch_gate,
+        crate::launch_manifest::TargetLaunchGate::OneCall { .. }
+    ) {
+        if let Some(shell) = target_shell.as_ref() {
+            target_tooling = Some(
+                crate::slot_files_over_shell::resolve_target_session_tooling(shell.as_ref())
+                    .await?,
+            );
+        }
+    }
     let pointer = if matches!(
         launch_gate,
         crate::launch_manifest::TargetLaunchGate::OneCall { .. }
     ) {
-        // What removes the script-placed pointer when the agent exits: the path the script
-        // writes, with the shell that reaches it. No call is made here.
-        wiring
-            .session_pointer
-            .as_ref()
-            .and(target_shell.as_ref())
-            .map(|shell| PlacedSessionPointer {
-                path: session_pointer_path(&worktree_path),
+        // What removes the script-placed pointer when the agent exits: the session-home path the
+        // script writes, with the shell that reaches it.
+        match (
+            &wiring.session_pointer,
+            target_shell.as_ref(),
+            target_tooling.as_ref(),
+        ) {
+            (Some(_), Some(shell), Some(tooling)) => Some(PlacedSessionPointer {
+                path: std::path::PathBuf::from(format!(
+                    "{}/.tddy/sessions/{}/session.json",
+                    tooling.home, session_id
+                )),
+                bin_dir: Some(std::path::PathBuf::from(format!(
+                    "{}/.tddy/sessions/{}/bin",
+                    tooling.home, session_id
+                ))),
                 host: PointerHost::Remote {
                     shell: Arc::clone(shell),
                 },
-            })
+            }),
+            _ => None,
+        }
     } else {
         place_slot_files_and_pointer(
             &*fs,
@@ -342,16 +372,23 @@ pub(crate) async fn start_cli_harness_session(
             &worktree_path,
             &target_shell,
             wiring.session_pointer.as_ref(),
+            &placement,
             remote_host,
             &mut slots,
         )
         .await?
     };
+    // The agent finds its session through the per-session wrapper: the placed `bin` directory
+    // goes first on its `PATH` — for a one-call launch this same env becomes the manifest's.
+    let placed_bin_dir = pointer.as_ref().and_then(|placed| placed.bin_dir.clone());
     let on_exit =
         removing_session_pointer_on_exit(std::sync::Arc::clone(&fs), on_exit, pointer, run_in_tmux);
     env.extend(std::mem::take(&mut wiring.env));
     env.extend(carried_effort.env);
     env.extend(route.env);
+    if let Some(bin_dir) = placed_bin_dir.as_ref() {
+        tddy_core::session_pointer::prepend_path_entry(&mut env, bin_dir);
+    }
     // The node launcher is a path of this host: a target runs its own agent, found by its name.
     let launcher = node_launcher_for(&*fs, agent, &target_shell);
     let params = harness_template_params(&conversation.bound(HarnessLaunch {
@@ -384,6 +421,7 @@ pub(crate) async fn start_cli_harness_session(
             remote: target_shell.clone().map(|shell| HarnessRemote {
                 shell,
                 pointer: wiring.session_pointer.clone(),
+                target_tooling,
                 startup_window: config.spawn_startup_grace_period(),
                 start_timeout: config.remote_agent_start_timeout(),
                 launch_gate,

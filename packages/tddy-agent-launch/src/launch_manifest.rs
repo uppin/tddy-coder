@@ -26,11 +26,21 @@ pub fn resume_script_command() -> String {
     format!("{} --resume", start_script_command())
 }
 
-/// One file the start places in the worktree: its worktree-relative path and contents.
+/// One file the start script places on the target: where it lands and what it holds. Most paths
+/// are worktree-relative (an absolute path lands verbatim); the session pointer and its wrapper
+/// arrive as target-absolute session-home paths.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ManifestFile {
     pub path: String,
     pub contents: String,
+    /// The script installs this file executable (`0755`): the per-session `tddy-tools` wrapper.
+    /// Absent (scripts that predate the wrapper read the file `0644`) when false.
+    #[serde(default, skip_serializing_if = "is_not_executable")]
+    pub executable: bool,
+}
+
+fn is_not_executable(executable: &bool) -> bool {
+    !executable
 }
 
 /// Everything one target start needs, as the start script reads it.
@@ -380,15 +390,18 @@ pub fn manifest_files_of_slot_files(
             Ok(ManifestFile {
                 path: path.to_string_lossy().into_owned(),
                 contents: contents.to_string(),
+                executable: false,
             })
         })
         .collect()
 }
 
-/// A launch's session pointer as a manifest file: the pointer the legacy path places in
-/// the worktree, at the same path, so the script's file placement leaves the same file.
+/// A launch's session pointer as a manifest file: the target-absolute
+/// `$HOME/.tddy/sessions/<session_id>/session.json`, so the script's file placement leaves the
+/// same file the legacy many-call path places — never inside a repository.
 pub fn manifest_file_of_session_pointer(
-    worktree: &std::path::Path,
+    session_id: &str,
+    home: &str,
     pointer: &tddy_core::session_pointer::SessionPointer,
 ) -> Result<ManifestFile, String> {
     let contents = serde_json::to_vec_pretty(pointer)
@@ -396,12 +409,28 @@ pub fn manifest_file_of_session_pointer(
     let contents = String::from_utf8(contents)
         .map_err(|error| format!("the session pointer cannot be encoded: {error}"))?;
     Ok(ManifestFile {
-        path: worktree
-            .join(tddy_core::session_pointer::SESSION_POINTER_FILE)
-            .to_string_lossy()
-            .into_owned(),
+        path: format!("{home}/.tddy/sessions/{session_id}/session.json"),
         contents,
+        executable: false,
     })
+}
+
+/// A launch's per-session `tddy-tools` wrapper as a manifest file: the target-absolute
+/// `$HOME/.tddy/sessions/<session_id>/bin/tddy-tools`, installed executable, exec'ing the
+/// target's own `tddy-tools` with the placed pointer file.
+pub fn manifest_file_of_session_tools_wrapper(
+    session_id: &str,
+    home: &str,
+    real_tddy_tools: &str,
+) -> ManifestFile {
+    ManifestFile {
+        path: format!("{home}/.tddy/sessions/{session_id}/bin/tddy-tools"),
+        contents: tddy_core::session_pointer::render_session_tools_wrapper(
+            real_tddy_tools,
+            &format!("{home}/.tddy/sessions/{session_id}/session.json"),
+        ),
+        executable: true,
+    }
 }
 
 /// How a target start reaches its launch, decided before any call is made.
@@ -484,6 +513,7 @@ pub fn worktree_scripts_for_launch(
                 .map(|script| ManifestFile {
                     path: script.name.clone(),
                     contents: script.body.clone(),
+                    executable: false,
                 })
                 .collect()
         })
@@ -720,10 +750,12 @@ mod gate_tests {
                 ManifestFile {
                     path: "/home/coder/work/tree/.tddy/prompt.md".to_string(),
                     contents: "build the thing\nwith a second line\n".to_string(),
+                    executable: false,
                 },
                 ManifestFile {
                     path: "/home/coder/work/tree/.tddy/settings.json".to_string(),
                     contents: "{\"hooks\": true}".to_string(),
+                    executable: false,
                 },
             ]
         );
@@ -740,7 +772,7 @@ mod gate_tests {
     }
 
     #[test]
-    fn the_pointer_travels_at_the_path_the_legacy_path_places_it() {
+    fn the_pointer_travels_at_the_session_home_path_never_in_a_repo() {
         let worktree = std::path::Path::new("/home/coder/work/tree");
         let pointer = tddy_core::session_pointer::SessionPointer {
             socket: None,
@@ -750,16 +782,47 @@ mod gate_tests {
             notify: Default::default(),
             owner: None,
         };
-        let file =
-            manifest_file_of_session_pointer(worktree, &pointer).expect("the pointer travels");
+        let file = manifest_file_of_session_pointer("s1", "/home/coder", &pointer)
+            .expect("the pointer travels");
         assert_eq!(
-            file.path, "/home/coder/work/tree/.tddy/session.json",
+            file.path, "/home/coder/.tddy/sessions/s1/session.json",
             "{file:?}"
         );
         assert_eq!(
             serde_json::from_str::<tddy_core::session_pointer::SessionPointer>(&file.contents)
                 .expect("the pointer reads back"),
             pointer
+        );
+    }
+
+    #[test]
+    fn the_wrapper_travels_executable_beside_the_session_home_pointer() {
+        let wrapper =
+            manifest_file_of_session_tools_wrapper("s1", "/home/coder", "/opt/tddy/tddy-tools");
+        assert_eq!(
+            wrapper.path, "/home/coder/.tddy/sessions/s1/bin/tddy-tools",
+            "{wrapper:?}"
+        );
+        assert!(
+            wrapper.executable,
+            "the script installs the wrapper executable: {wrapper:?}"
+        );
+        assert!(
+            wrapper.contents.starts_with("#!/bin/sh\n"),
+            "the wrapper is a shell script: {:?}",
+            wrapper.contents
+        );
+        assert!(
+            wrapper.contents.contains("--session-file"),
+            "the wrapper names the session file: {:?}",
+            wrapper.contents
+        );
+        assert!(
+            wrapper
+                .contents
+                .contains("'/home/coder/.tddy/sessions/s1/session.json'"),
+            "the wrapper points at the session-home pointer: {:?}",
+            wrapper.contents
         );
     }
 

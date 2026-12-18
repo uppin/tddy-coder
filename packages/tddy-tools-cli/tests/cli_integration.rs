@@ -63,7 +63,7 @@ fn tddy_tools_bin() -> Command {
 }
 
 /// The error a command that needs a session prints when it has none: all three sources.
-const NO_SESSION: &str = "no session to report to: pass --socket <path>, run from a directory at or below a .tddy/session.json";
+const NO_SESSION: &str = "no session to report to: pass --socket <path> or --session-file <path>";
 
 /// Path to the generated schema manifest once the proto → JSON Schema pipeline exists (PRD F2/F6).
 fn workflow_recipes_generated_manifest() -> std::path::PathBuf {
@@ -290,18 +290,10 @@ fn ask_valid_questions_reaches_the_session_it_is_pointed_at() {
 
 #[test]
 fn ask_and_submit_with_no_session_anywhere_fail_naming_all_three_sources() {
-    // Given — no `--socket`, no pointer above the working directory, no `TDDY_SOCKET`
-    let nowhere = tempfile::tempdir().expect("a directory with no pointer above it");
-    // A pointer above TMPDIR (a run inside a live session's worktree) would be a real session to
-    // submit to; this test needs none.
-    assert!(
-        matches!(
-            tddy_core::session_pointer::find_session_pointer(nowhere.path()),
-            Ok(None)
-        ),
-        "no session pointer may sit above {}",
-        nowhere.path().display()
-    );
+    // Given — no `--socket`, no `--session-file`, no session-naming environment: a
+    // `.tddy/session.json` above the working directory is never consulted
+    // (`#session-isolation` 4/5), so none is planted or asserted here.
+    let nowhere = tempfile::tempdir().expect("a directory with no session");
     let questions = r#"{"questions":[{"header":"Scope","question":"Pick","options":[{"label":"A"}],"multiSelect":false}]}"#;
     let valid_json = r##"{"goal":"plan","prd":"# PRD\n\n## Summary\nFeature X"}"##;
 
