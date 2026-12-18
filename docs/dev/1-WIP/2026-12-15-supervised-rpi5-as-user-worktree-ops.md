@@ -2,7 +2,7 @@
 
 **Status**: 1-WIP
 **Date**: 2026-12-15
-**PR**: *(draft PR to be opened in Pass 2)*
+**PR**: [#1252](https://github.com/uppin/tddy-coder/pull/1252)
 **Branch**: `feature/supervised-rpi5/as-user-worktree-ops`
 **Base**: `feature/supervised-rpi5/brokered-agent-probe`
 **Complexity**: Medium-High (7 — new `RemoteShell`-backed local-repo worktree module in `tddy-git`, supervised routing in `tddy-session-split` & `tddy-agent-launch`, daemon-owned child log path in `tddy-spawn`, startup wiring in `tddy-daemon`)
@@ -142,7 +142,11 @@ Numbered green steps for `/green`:
 
 ## Acceptance Tests
 
-*(To be updated in Pass 2 step 6e after operator review.)*
+Auto-approved by operator (2026-12-15) and verified failing on missing `as-user-worktree-ops` implementation:
+1. `packages/tddy-git/tests/as_user_worktree.rs:116` — `as_user_worktree_lifecycle_checks_repo_cuts_worktree_and_reads_head_through_remote_shell` (fails: `as-user repo existence check not implemented`)
+2. `packages/tddy-session-split/tests/supervised_worktree_ops.rs:68` — `project_repo_root_for_user_via_shell_accepts_a_path_only_the_shell_can_stat` (fails: `Status { code: Unimplemented, message: "project_repo_root_for_user_via_shell not implemented" }`)
+3. `packages/tddy-session-split/tests/supervised_worktree_ops.rs:88` — `create_session_worktree_via_shell_records_worktree_and_branch_in_changeset` (fails: `Status { code: Unimplemented, message: "create_session_worktree_via_shell not implemented" }`)
+4. `packages/tddy-spawn/tests/cross_user_child_logs.rs:10` — `cross_user_spawn_places_child_logs_under_tddy_data_dir_instead_of_repo` (fails: `left: "/home/mantas/repos/demo/tmp/logs", right: "/var/lib/tddy/sessions/01a2-session/logs"`)
 
 ## TODO
 
@@ -150,8 +154,8 @@ Numbered green steps for `/green`:
 - [x] Scope & API boundaries defined
 - [x] Deferred-work & code-issues cross-check completed
 - [x] PRD drafted
-- [ ] Owned API surface published (Pass 2 step 6d)
-- [ ] Acceptance tests written, reviewed by operator, and confirmed failing (Pass 2 step 6e)
-- [ ] Unit/integration tests written and confirmed failing (Pass 2 step 6f)
+- [x] Owned API surface published (Pass 2 step 6d)
+- [x] Acceptance tests written, reviewed by operator, and confirmed failing (Pass 2 step 6e)
+- [x] Unit/integration tests written and confirmed failing (Pass 2 step 6f)
 - [ ] Implementation complete and scoped tests green (`/green`)
 - [ ] Validation & PR wrap (`/pr-wrap`)

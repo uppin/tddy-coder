@@ -1,12 +1,33 @@
 use tddy_daemon_kernel::trim_to_option;
 
 use std::path::Path;
+use std::sync::OnceLock;
 
 use tddy_core::BranchWorktreeIntent;
 
 use tddy_rpc::Status;
 
 use std::time::Duration;
+
+/// The process-global spawn backend installed once by `tddy-daemon` at startup, so cross-user
+/// supervised worktree and repo-existence checks route through `OsUserShell`.
+static SPAWN_BACKEND: OnceLock<tddy_spawn::supervisor_client::SpawnBackendChoice> = OnceLock::new();
+
+/// Install the daemon's spawn backend for supervised as-user worktree operations. First call wins.
+pub fn set_spawn_backend(backend: tddy_spawn::supervisor_client::SpawnBackendChoice) {
+    let _ = SPAWN_BACKEND.set(backend);
+}
+
+/// The installed supervised spawn backend, if one was set and supervises this host.
+pub fn supervised_spawn_backend(
+) -> Option<&'static tddy_spawn::supervisor_client::SpawnBackendChoice> {
+    SPAWN_BACKEND.get().filter(|backend| {
+        matches!(
+            backend,
+            tddy_spawn::supervisor_client::SpawnBackendChoice::Supervisor { .. }
+        )
+    })
+}
 
 /// Build a session's semantic index over its worktree into its session dir, blocking until the
 /// index is terminal.
@@ -72,6 +93,49 @@ pub fn project_repo_root(
         ));
     }
     Ok(repo_root)
+}
+
+/// Verify a registered project's main checkout exists via `shell` (never touching `repo_root`
+/// in-process as the daemon user).
+pub async fn project_repo_root_for_user_via_shell(
+    shell: &dyn tddy_remote_shell::RemoteShell,
+    project: &tddy_projects::project_storage::ProjectData,
+) -> Result<std::path::PathBuf, Status> {
+    // TODO(as-user-worktree-ops): implement verifying `project.main_repo_path` via
+    // `tddy_git::as_user_worktree::check_repo_dir_exists(shell, &repo_root)`.
+    let _ = (shell, project);
+    Err(Status::unimplemented(
+        "project_repo_root_for_user_via_shell not implemented",
+    ))
+}
+
+/// Verify a registered project's main checkout exists for `os_user`: uses `OsUserShell` when
+/// supervised and `os_user != daemon_user`, otherwise checks in-process via [`project_repo_root`].
+pub async fn project_repo_root_for_user(
+    project: &tddy_projects::project_storage::ProjectData,
+    os_user: &str,
+) -> Result<std::path::PathBuf, Status> {
+    // TODO(as-user-worktree-ops): implement routing cross-user supervised checks through
+    // `OsUserShell` + `project_repo_root_for_user_via_shell`.
+    let _ = os_user;
+    project_repo_root(project)
+}
+
+/// Cut or reuse a session's git worktree from `repo_root` into `session_dir` by executing every
+/// git command through `shell` while reading/writing `changeset.yaml` in `session_dir`.
+pub async fn create_session_worktree_via_shell(
+    shell: &dyn tddy_remote_shell::RemoteShell,
+    repo_root: &Path,
+    session_dir: &Path,
+    base_ref: Option<&str>,
+) -> Result<std::path::PathBuf, Status> {
+    // TODO(as-user-worktree-ops): implement reading `changeset.yaml`, running
+    // `tddy_git::as_user_worktree` fetch/lookup/create through `shell`, and persisting the
+    // resulting `worktree`, `branch`, `repo_path`, and `effective_worktree_integration_base_ref`.
+    let _ = (shell, repo_root, session_dir, base_ref);
+    Err(Status::unimplemented(
+        "create_session_worktree_via_shell not implemented",
+    ))
 }
 
 /// The `.session.yaml` of a session that is starting now: active, created and updated this instant,

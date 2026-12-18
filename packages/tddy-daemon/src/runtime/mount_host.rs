@@ -128,6 +128,7 @@ impl BuildContext {
             ));
             #[cfg(unix)]
             tddy_host_service::ssh_agent::set_user_runner((*user_runner).clone());
+            tddy_session_split::service_util::set_spawn_backend(self.options.spawn_backend.clone());
             host_service = host_service
                 .with_host_tooling(Arc::new(
                     tddy_host_service::host_tooling::SubprocessHostToolingProbe::for_config(config)
