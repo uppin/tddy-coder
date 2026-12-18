@@ -2,7 +2,7 @@
 
 **Status**: 1-WIP
 **Date**: 2026-12-15
-**PR**: *(draft PR to be opened in Pass 2)*
+**PR**: [#1250](https://github.com/uppin/tddy-coder/pull/1250)
 **Branch**: `feature/supervised-rpi5/probe-exit-status-and-ssh-config`
 **Base**: `feature/supervised-rpi5/relayed-shell-io`
 **Complexity**: Small-Medium (3 — targeted fixes across `tddy-host-service` and `tddy-cli-sessions`)
@@ -136,7 +136,12 @@ Numbered green steps for `/green`:
 
 ## Acceptance Tests
 
-*(To be updated in Pass 2 step 6e after operator review.)*
+Auto-approved by operator (2026-12-15) and verified failing on missing `probe-exit-status-and-ssh-config` implementation:
+1. `packages/tddy-host-service/tests/supervised_probes.rs:41` — `list_ssh_config_hosts_parses_config_and_includes_without_in_process_canonicalize` (fails: `Unreadable("No such file or directory (os error 2)")` from in-process `canonicalize()`)
+2. `packages/tddy-host-service/tests/supervised_probes.rs:68` — `list_ssh_config_hosts_returns_empty_when_brokered_cat_reports_missing_file_on_stderr` (fails: `Unreadable("/usr/bin/cat exited with 1")` because stderr is dropped)
+3. `packages/tddy-host-service/tests/supervised_probes.rs:97` — `brokered_probe_output_decodes_nonzero_exit_code_forwards_stderr_and_surfaces_runner_errors` (fails: `status.code()` is `None` instead of `Some(1)`)
+4. `packages/tddy-host-service/tests/supervised_probes.rs:122` — `exit_status_from_code_encodes_unix_wait_status_exit_byte` (fails: `status.code()` is `None` instead of `Some(1)`)
+5. `packages/tddy-cli-sessions/tests/tmux_brokered_output.rs:8` — `brokered_tmux_output_decodes_exit_code_one_and_forwards_no_server_stderr` (fails: `status.code()` is `None` instead of `Some(1)`)
 
 ## TODO
 
@@ -144,8 +149,8 @@ Numbered green steps for `/green`:
 - [x] Scope & API boundaries defined
 - [x] Deferred-work & code-issues cross-check completed
 - [x] PRD drafted
-- [ ] Owned API surface published (Pass 2 step 6d)
-- [ ] Acceptance tests written, reviewed by operator, and confirmed failing (Pass 2 step 6e)
-- [ ] Unit/integration tests written and confirmed failing (Pass 2 step 6f)
+- [x] Owned API surface published (Pass 2 step 6d)
+- [x] Acceptance tests written, reviewed by operator, and confirmed failing (Pass 2 step 6e)
+- [x] Unit/integration tests written and confirmed failing (Pass 2 step 6f)
 - [ ] Implementation complete and scoped tests green (`/green`)
 - [ ] Validation & PR wrap (`/pr-wrap`)

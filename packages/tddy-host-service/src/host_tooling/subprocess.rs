@@ -2,10 +2,11 @@ use crate::host_tooling::PROBE_TIMEOUT;
 
 /// What one probe command produced: how it exited, and everything it wrote.
 #[cfg(unix)]
-pub(crate) struct ProbeOutput {
-    pub(crate) status: std::process::ExitStatus,
-    pub(crate) stdout: Vec<u8>,
-    pub(crate) stderr: Vec<u8>,
+#[derive(Debug)]
+pub struct ProbeOutput {
+    pub status: std::process::ExitStatus,
+    pub stdout: Vec<u8>,
+    pub stderr: Vec<u8>,
 }
 
 /// The bytes a probe command wrote, once both of its pipes reached EOF.
@@ -99,6 +100,38 @@ fn start_running(
     })
 }
 
+/// Encode a plain exit code from `UserRunOutput` into a Unix [`std::process::ExitStatus`].
+///
+/// Non-negative exit codes live in the high byte of a POSIX wait status (`(code & 0xff) << 8`);
+/// passing a plain exit code straight to `ExitStatus::from_raw(code)` misclassifies exit code 1 as
+/// killed by `SIGHUP` (`status.code() == None`).
+#[cfg(unix)]
+pub fn exit_status_from_code(code: i32) -> std::process::ExitStatus {
+    use std::os::unix::process::ExitStatusExt as _;
+    // TODO(probe-exit-status-and-ssh-config): implement shifting non-negative exit codes into the
+    // wait-status exit byte (`(code & 0xff) << 8`) rather than passing `code` verbatim.
+    std::process::ExitStatus::from_raw(code)
+}
+
+/// Convert a brokered runner result into a [`ProbeOutput`], preserving exit code, stdout, stderr,
+/// and surfacing transport/runner errors instead of collapsing them into `-1`.
+#[cfg(unix)]
+pub fn probe_output_from_user_run(
+    result: Result<tddy_spawn::brokered_user_runner::UserRunOutput, String>,
+) -> Result<ProbeOutput, String> {
+    // TODO(probe-exit-status-and-ssh-config): implement propagating `Err`, forwarding
+    // `output.stderr`, and decoding `output.status` via `exit_status_from_code`.
+    let (stdout, code) = match result {
+        Ok(output) => (output.stdout, output.status),
+        Err(_) => (Vec::new(), -1),
+    };
+    Ok(ProbeOutput {
+        status: exit_status_from_code(code),
+        stdout,
+        stderr: Vec::new(),
+    })
+}
+
 /// Run the probe through the brokered runner on a thread, delivering its output and exit
 /// code over the same channels a local child's pipes feed.
 #[cfg(unix)]
@@ -115,6 +148,8 @@ fn start_brokered(
     let (written_tx, written) = std::sync::mpsc::channel();
     let (status_tx, brokered_status) = std::sync::mpsc::channel();
     std::thread::spawn(move || {
+        // TODO(probe-exit-status-and-ssh-config): implement sending `Result` through the channel
+        // using `probe_output_from_user_run` so runner errors and `output.stderr` are preserved.
         let (stdout, status) = match runner.run_blocking(&os_user, &program, &args) {
             Ok(output) => (output.stdout, output.status),
             Err(_) => (Vec::new(), -1),
@@ -217,13 +252,12 @@ impl RunningProbe {
                 .wait()
                 .map_err(|e| format!("could not read how the probe exited: {e}"))?,
             None => {
-                use std::os::unix::process::ExitStatusExt as _;
                 let code = self
                     .brokered_status
                     .as_ref()
                     .and_then(|status| status.recv().ok())
                     .unwrap_or(-1);
-                std::process::ExitStatus::from_raw(code)
+                exit_status_from_code(code)
             }
         };
         Ok(ProbeOutput {

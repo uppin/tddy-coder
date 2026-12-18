@@ -76,6 +76,15 @@ pub fn list_ssh_config_hosts(
     Ok(SshConfigHostList { aliases })
 }
 
+/// Lexically normalize an SSH config path (collapsing `.` and `..`) without touching the
+/// filesystem, so cycle detection never calls `Path::canonicalize()` on a user's `0700 ~/.ssh`
+/// directory from an unprivileged daemon process.
+pub fn normalize_ssh_config_path(path: &Path) -> PathBuf {
+    // TODO(probe-exit-status-and-ssh-config): implement lexical component normalization collapsing
+    // `Component::CurDir` and `Component::ParentDir` without performing disk syscalls.
+    path.to_path_buf()
+}
+
 fn aliases_from_config_file(
     files: &dyn HostUserFiles,
     os_user: &str,
@@ -92,6 +101,8 @@ fn aliases_from_config_file(
             return Err(SshConfigHostsError::Unreadable(reason));
         }
     };
+    // TODO(probe-exit-status-and-ssh-config): implement using `normalize_ssh_config_path(path)`
+    // instead of in-process `path.canonicalize()` (which fails with EACCES on `0700 ~/.ssh`).
     let canonical = path
         .canonicalize()
         .map_err(|e| SshConfigHostsError::Unreadable(e.to_string()))?;
@@ -223,6 +234,21 @@ mod tests {
         assert_eq!(
             listed.aliases,
             vec!["included-box".to_string(), "local-box".to_string()]
+        );
+    }
+
+    #[test]
+    fn normalize_ssh_config_path_resolves_dot_and_dotdot_lexically_without_touching_disk() {
+        // Given an unresolvable path containing `.` and `..` segments
+        let path = Path::new("/nonexistent-user-home/.ssh/./conf.d/../config");
+
+        // When normalized lexically
+        let normalized = normalize_ssh_config_path(path);
+
+        // Then `.` and `..` are collapsed without consulting the filesystem
+        assert_eq!(
+            normalized,
+            PathBuf::from("/nonexistent-user-home/.ssh/config")
         );
     }
 }

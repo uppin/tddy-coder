@@ -352,21 +352,32 @@ fn stderr_of(output: &std::process::Output) -> String {
     String::from_utf8_lossy(&output.stderr).trim().to_string()
 }
 
+/// Convert a brokered [`tddy_spawn::brokered_user_runner::UserRunOutput`] into a
+/// [`std::process::Output`], encoding the exit code into the Unix wait-status byte and preserving
+/// `stderr` so `reports_no_session` can classify `"no server running"`.
+pub fn output_from_brokered_run(
+    output: tddy_spawn::brokered_user_runner::UserRunOutput,
+) -> std::process::Output {
+    use std::os::unix::process::ExitStatusExt as _;
+    // TODO(probe-exit-status-and-ssh-config): implement encoding `(output.status & 0xff) << 8`
+    // for non-negative exit codes and forwarding `output.stderr`.
+    std::process::Output {
+        status: std::process::ExitStatus::from_raw(output.status),
+        stdout: output.stdout,
+        stderr: Vec::new(),
+    }
+}
+
 /// Run tmux as `os_user` with `args`, and hand back its output. A run that cannot happen — as that
 /// user, or at all — is a [`TmuxError`] naming why; nothing runs as this daemon's own user instead.
 fn run_tmux_as_user(os_user: &str, args: &[String]) -> Result<std::process::Output, TmuxError> {
     let binary =
         absolute_tmux(&tmux_binary()).map_err(|refusal| TmuxError::new(refusal.message()))?;
     if let Some(runner) = brokered_runner() {
-        use std::os::unix::process::ExitStatusExt as _;
         let output = runner
             .run_blocking(os_user, &binary, args)
             .map_err(|e| TmuxError::new(format!("cannot run tmux as {os_user}: {e}")))?;
-        return Ok(std::process::Output {
-            status: std::process::ExitStatus::from_raw(output.status),
-            stdout: output.stdout,
-            stderr: Vec::new(),
-        });
+        return Ok(output_from_brokered_run(output));
     }
     let run = run_output_as_user(os_user, &binary, args).map_err(|e| {
         match e.downcast_ref::<CannotBecomeUser>() {
