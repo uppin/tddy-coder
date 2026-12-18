@@ -161,8 +161,10 @@ Twenty-one `TDDY_*` variables, `TDDY_SOCKET` read at 43 sites, are how an in-jai
 host and how a host declares what it serves. They are not renamed — an agent inside a jail has no
 other way in — and several are now read from other crates under their original spellings.
 A headless coding agent is the exception: its environment carries no `TDDY_*` variable, and the
-`tddy-tools` it runs finds its session through `--socket`, then the nearest `.tddy/session.json` at
-or above its cwd, then `TDDY_SOCKET`, and adopts what it found into its own environment at start-up
+`tddy-tools` it runs finds its session through `--socket`, `--session-file`, session-naming
+environment variables (`TDDY_REMOTE_SESSION_ID`, `TDDY_REMOTE_DAEMON_SOCKET`,
+`TDDY_SANDBOX_TOOL_IPC`, `TDDY_SESSION_ID`, `TDDY_SOCKET`), or the nearest `.tddy/session.json` at
+or above its cwd, and adopts what it found into its own environment at start-up
 — see [Session resolution](./docs/session-resolution.md).
 `TDDY_TOOLS_LOG_FILE` redirects `env_logger` to a file (append), so an in-jail server's logs land
 where the host can read them instead of vanishing into a captured stderr.
@@ -178,7 +180,7 @@ regardless of which crate implements it.
 ## Documentation
 
 ### Technical implementation (how)
-- [Session resolution](./docs/session-resolution.md) — `--socket`, the session pointer, `TDDY_SOCKET`; `adopt_session`
+- [Session resolution](./docs/session-resolution.md) — `--socket`, `--session-file`, session-naming environment variables, and the session pointer; `adopt_session`
 - [GitHub credential](./docs/github-credential.md) — how the PR tools ask the session's host for the project account's token
 - [Changesets](./docs/changesets/) — applied changeset history
 - [JSON Schema embedding and validation](../tddy-workflow-recipes/docs/json-schema.md) — the schema library behind `submit` / `get-schema` / `list-schemas`

@@ -30,6 +30,7 @@ production lines.
 | `token_accounting` | `TokenUsage`, `ConversationRecord` |
 | `claude_argv`, `claude_hooks`, `cursor_hooks`, `antigravity_hooks` | launch argv and hook config (`antigravity_hooks` builds `.tddy/agy/<session_id>/.agents/hooks.json` for `--protocol antigravity`) |
 | `spawn_env` | `env_non_empty` |
+| `session_pointer` | `SESSION_POINTER_FILE`, `SESSION_POINTER_FILENAME`, `SessionPointer`, `SessionPointerOwner`, `read_session_pointer{,_on}`, `find_session_pointer{,_on}` |
 
 ## Relationship to `tddy-core`
 
