@@ -23,10 +23,23 @@ fn sweep_headless_files(
     }
 }
 
-/// What earlier runs left that this one must not serve: headless conversation files (their MCP
-/// configs carry agent credentials), and the project stack records a work queue replaced
-/// (`#workqueue` 5/14) — deleted, not migrated; idempotent, self-logging.
+/// What earlier runs left that this one must not serve: dead-owner session pointers under
+/// `<tddy_data_dir>`, headless conversation files (their MCP configs carry agent credentials), and
+/// the project stack records a work queue replaced (`#workqueue` 5/14) — deleted, not migrated;
+/// idempotent, self-logging.
 pub(super) fn sweep_what_the_last_run_left(config: &DaemonConfig, tddy_data_dir: &std::path::Path) {
+    let pointer_report =
+        tddy_agent_launch::session_pointer_sweep::sweep_stale_session_pointers(tddy_data_dir);
+    if !pointer_report.removed.is_empty() {
+        log::info!(
+            "removed {} dead-owner session pointer(s) under {}",
+            pointer_report.removed.len(),
+            tddy_data_dir.display()
+        );
+    }
+    for warning in &pointer_report.warnings {
+        log::warn!("session pointer sweep warning: {warning}");
+    }
     sweep_headless_files(config, tddy_data_dir);
     match tddy_core::session_work_queue::drop_old_project_stack_records(
         &tddy_data_dir.join("projects"),

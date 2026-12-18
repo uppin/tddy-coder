@@ -68,6 +68,7 @@ pub mod session_coordinate_handlers;
 pub mod session_git;
 pub mod session_list_feed;
 pub mod session_list_feed_ports;
+pub mod session_pointer_sweep;
 pub mod session_provider_route;
 pub mod session_ssh_key;
 pub mod shim_install;
