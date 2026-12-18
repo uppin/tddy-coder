@@ -367,7 +367,11 @@ with the creating daemon's durable instance id (`daemon-instance`; the configure
 writes is written, and an open that fails after the plan — or whose caller goes away mid-open —
 removes the route and the directory, as a close does. At start-up, before it serves, the daemon
 removes the `headless/` directories tagged with its own id: what a previous run left when it stopped
-without closing them. Another daemon's directories, and untagged ones, are left alone.
+without closing them. Another daemon's directories, and untagged ones, are left alone. In the same
+start-up sweep (`sweep_what_the_last_run_left`), the daemon scans
+`<tddy_data_dir>/headless/*/session.json` (alongside `sessions/*/session.json` and
+`sessions/*/context/session.json`) and removes any pointer whose owner is a dead process on this
+host, preserving live, remote-host, ownerless, and unparseable pointers.
 
 A conversation's plan records every file it writes outside its directory — a cursor conversation's
 `<worktree>/.cursor/mcp.json` — in `headless/<conversation>/written-files`. Closing the conversation

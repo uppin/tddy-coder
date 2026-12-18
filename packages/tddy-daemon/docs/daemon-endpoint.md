@@ -20,7 +20,12 @@ dials, or runs forever is started there.
 (`runtime/identity.rs` — data directory, host registry, signing identity, room-token minter, auth
 entries), open the context's registries and integrations (`runtime/integrations.rs` — common room,
 shared session managers, LiveKit's ports, Telegram, relay mode), mount the session-bound services
-(`runtime/mount.rs`, with `mount_host.rs` for the session host and its code-intelligence executors,
+(`runtime/mount.rs`, with `mount_host.rs` for the session host and its code-intelligence executors —
+calling `runtime/last_run_sweep.rs::sweep_what_the_last_run_left` before the host serves or resumes
+agents to remove dead-owner session pointers under `<tddy_data_dir>` via
+`tddy_agent_launch::session_pointer_sweep::sweep_stale_session_pointers`, logging the removed count
+at `info` and any warnings at `warn`, alongside sweeping stale headless conversation files and
+dropping legacy project stack records —
 `mount_entries.rs` for the RPC families above it, `mount_app_debug.rs` for the app debug tools,
 `mount_accounts.rs` for screen sharing, accounts and
 credential sync, and `mount_socket.rs` for the binary host's tonic local socket; the workspace-root

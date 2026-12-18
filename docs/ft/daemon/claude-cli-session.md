@@ -685,7 +685,12 @@ environment the `claude-cli` launch produces:
   `.tddy/session.json`, so an MCP server or CLI already configured via `--session-file` or its
   environment never consults another session's pointer. A `tddy-tools` on the daemon's host refuses a pointer whose owner has
   exited or whose socket is gone, naming the pointer; one on the ssh target does not check an owner on
-  another host. For a session whose agent runs on a target (next bullet), the launch writes the
+  another host. At daemon startup — before the session host serves RPCs, re-attaches live tmux tabs,
+  or resumes any agent — `runtime::build` sweeps `<tddy_data_dir>/sessions/*/session.json`,
+  `<tddy_data_dir>/sessions/*/context/session.json`, and `<tddy_data_dir>/headless/*/session.json`,
+  removing every pointer owned by a dead process on this host while keeping live, remote-host,
+  ownerless, and unparseable pointers (and never scanning or modifying git repositories or
+  worktrees). For a session whose agent runs on a target (next bullet), the launch writes the
   shell's own pid to the session's own `.tddy/agents/<session id>.pid` on the target before it
   `exec`s the agent — so agents sharing a worktree each keep theirs — and once the agent has
   outlived its startup window one bounded command through the remote-shell port reads and removes
