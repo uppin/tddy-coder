@@ -5,7 +5,9 @@ Builds the **`tddy-tools`** binary: the agent's tool and MCP binary (`--mcp`, `s
 (`target/{debug,release}/tddy-tools`); only the package that builds it is called `-cli`, so agents,
 the daemon, the sandbox and every script that resolves the binary by name are unaffected.
 
-This package is the wiring crate. `src/main.rs` parses the command line, installs
+This package is the wiring crate. `src/main.rs` parses the command line (including global
+`--socket` and `--session-file` flags resolved via
+`tddy_tools::session_source::resolve_current_session_with_file`), installs
 `tddy_livekit::room_connector::LiveKitRoomConnector` once into
 `tddy_tools::session_tool_client::install_room_connector`, hands the same connector to
 `tddy_tools::pty_relay::run_pty_relay`, and dispatches every subcommand into the library's command

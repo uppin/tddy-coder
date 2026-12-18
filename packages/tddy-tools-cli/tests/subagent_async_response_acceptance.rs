@@ -124,7 +124,13 @@ struct SubagentTools {
 
 impl SubagentTools {
     async fn talking_to(model: &MockServer) -> Self {
-        let mut child = tokio::process::Command::new(env!("CARGO_BIN_EXE_tddy-tools"))
+        let mut cmd = tokio::process::Command::new(env!("CARGO_BIN_EXE_tddy-tools"));
+        for (name, _) in std::env::vars() {
+            if name.starts_with("TDDY_") {
+                cmd.env_remove(name);
+            }
+        }
+        let mut child = cmd
             .arg("--mcp")
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())

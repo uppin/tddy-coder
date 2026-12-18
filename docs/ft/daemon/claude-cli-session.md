@@ -679,7 +679,11 @@ environment the `claude-cli` launch produces:
   replaced at the next resume and removed at the delete) and when the session is deleted. On an ssh
   checkout the same holds on the target: one ssh command, bounded like the slot write, adds the
   pointer to the target checkout's `info/exclude` and writes it owner-only, and the removals are a
-  bounded ssh command each. A `tddy-tools` on the daemon's host refuses a pointer whose owner has
+  bounded ssh command each. A `tddy-tools` invocation checks `--socket`, `--session-file`, and
+  session-naming environment variables (`TDDY_REMOTE_SESSION_ID`, `TDDY_REMOTE_DAEMON_SOCKET`,
+  `TDDY_SANDBOX_TOOL_IPC`, `TDDY_SESSION_ID`, `TDDY_SOCKET`) before walking up for
+  `.tddy/session.json`, so an MCP server or CLI already configured via `--session-file` or its
+  environment never consults another session's pointer. A `tddy-tools` on the daemon's host refuses a pointer whose owner has
   exited or whose socket is gone, naming the pointer; one on the ssh target does not check an owner on
   another host. For a session whose agent runs on a target (next bullet), the launch writes the
   shell's own pid to the session's own `.tddy/agents/<session id>.pid` on the target before it

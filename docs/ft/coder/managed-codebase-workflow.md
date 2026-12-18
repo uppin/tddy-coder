@@ -38,8 +38,9 @@ unchanged (no `tddy-tools` change, no proto change — `StartSessionRequest.reci
   runs `sh -c "<command>"` on the host in the worktree, so the `tddy-tools transition` child inherits
   the daemon-provided per-session env.
 - **Non-sandboxed** sessions spawn the agent in a host PTY (or tmux pane) with no `TDDY_*` variable;
-  a `tddy-tools` it runs from its shell finds the socket in the `.tddy/session.json` pointer the launch
-  writes into the worktree, and its `tddy-tools --mcp` server gets it in its registration's env.
+  a `tddy-tools` it runs from its shell resolves via `--socket`, `--session-file`, session-naming
+  environment variables, or the `.tddy/session.json` pointer the launch writes into the worktree,
+  and its `tddy-tools --mcp` server gets it in its registration's env.
 
 The single blocker was that the transition-handler registry (`toolcall/transition.rs`) is
 process-global — unsafe for a daemon serving concurrent sessions. It is made **per-instance** on

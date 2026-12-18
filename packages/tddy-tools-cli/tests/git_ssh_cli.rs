@@ -126,6 +126,7 @@ fn git_runs_the_wrapper(
     wrapper
         .arg("git-ssh")
         .args(git_passes(host))
+        .current_dir(std::env::temp_dir())
         .env_clear()
         .env("PATH", format!("{}:/usr/bin:/bin", ssh.path().display()));
     if let Some(socket) = socket {

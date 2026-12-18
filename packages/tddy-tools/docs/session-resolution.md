@@ -10,11 +10,25 @@ agent's working directory — cannot learn its session from the environment.
 
 ## Resolution order
 
-`session_source::resolve_session(explicit_socket, cwd, env)` takes the first of three sources that
-names a session (`resolve_current_session(socket)` applies it to this process's cwd and environment):
+`session_source::resolve_session_with_file(explicit_socket, explicit_session_file, cwd, env)`
+takes the first of four sources that names a session (`resolve_current_session_with_file(socket,
+session_file)` applies it to this process's cwd and environment; `resolve_session` and
+`resolve_current_session` delegate with `None` for the session file):
 
-1. **`--socket <path>`** — an explicit socket on the command line.
-2. **The session pointer** — the nearest `.tddy/session.json` at or above the cwd
+1. **`--socket <path>`** — an explicit socket on the command line (`SessionSource::Arg`). Not
+   pre-checked on disk.
+2. **`--session-file <path>`** — an explicit path to a session pointer file, read directly via
+   `tddy_agent_backend::session_pointer::read_session_pointer` without walking ancestor directories
+   (`SessionSource::PointerFile(path)`). A missing file is `UnreadablePointer { path, cause:
+   Invalid(...) }`; invalid JSON, a dead owner on this host (`OwnerGone`), or a missing socket
+   (`SocketMissing`) is also `UnreadablePointer`, never silently skipped.
+3. **Session-naming environment variables** (`SessionSource::Env`) — `TDDY_REMOTE_SESSION_ID`,
+   `TDDY_REMOTE_DAEMON_SOCKET`, `TDDY_SANDBOX_TOOL_IPC`, `TDDY_SESSION_ID`, or `TDDY_SOCKET`,
+   ignoring values that are empty after trimming. When any is set, resolution returns immediately
+   without touching the filesystem; it populates `socket` from `TDDY_SOCKET` and `session_dir` from
+   `TDDY_SESSION_DIR` when non-empty after trimming, leaving `repo_dir: None`, `remote` empty, and
+   `notify` empty so `adopt_session` never imports a foreign pointer's fields.
+4. **The session pointer** — the nearest `.tddy/session.json` at or above the cwd
    (`tddy_agent_backend::session_pointer::SessionPointer`, see
    [tddy-agent-backend architecture § Backend](../../tddy-agent-backend/docs/architecture.md#backend-backend), *Session pointer and turn files*).
    It holds the socket (optional: a session with no workflow listener has none), the repository, the
@@ -36,26 +50,24 @@ names a session (`resolve_current_session(socket)` applies it to this process's 
      map. The conversation's tool server is started in that directory (the registration's `cwd`), so
      it finds the pointer there.
 
-   A pointer whose owner runs on **this** host is checked before it is used: an owner that is no
-   longer running, or a socket path that does not exist, makes it an `UnreadablePointer` naming that
-   cause. An owner on another host (an ssh target) is not checked — its pid and socket path are that
-   host's — and a pointer without an owner (written before owners were recorded) is used as it is.
-   `--socket` is never checked this way: it is the caller's explicit choice.
-3. **`TDDY_SOCKET`** (with `TDDY_SESSION_DIR`) — for the daemon's own callers and tests; nothing an
-   agent inherits.
+   A pointer whose owner runs on **this** host is checked before it is used (both for
+   `--session-file` and for the upward walk): an owner that is no longer running, or a socket path
+   that does not exist, makes it an `UnreadablePointer` naming that cause. An owner on another host
+   (an ssh target) is not checked — its pid and socket path are that host's — and a pointer without
+   an owner (written before owners were recorded) is used as it is. `--socket` is never checked this
+   way: it is the caller's explicit choice.
 
 The answer is a `ResolvedSession { socket: Option<PathBuf>, repo_dir, session_dir, remote, notify, source: SessionSource }`
 (`notify` is empty unless a pointer named it).
 Errors are `SessionNotFound`:
 
-- **`Nowhere { cwd }`** — none of the three names a session. Its message names all three: pass
-  `--socket <path>`, run from a directory at or below a `.tddy/session.json` (searched upward from
-  the cwd), or set `TDDY_SOCKET`.
-- **`UnreadablePointer { path, cause }`** — a pointer file exists but names no session to report
-  to. `UnreadablePointerCause` is `Invalid(reason)` (it cannot be read, or does not parse),
-  `OwnerGone { owner }` (`the session that wrote it (pid <pid> on <host>) is no longer running`) or
-  `SocketMissing { socket }` (`the socket it names, <socket>, does not exist`). It is an error,
-  never skipped for a pointer further up or for `TDDY_SOCKET`.
+- **`Nowhere { cwd }`** — none of the four sources names a session.
+- **`UnreadablePointer { path, cause }`** — a pointer file cannot be used (either passed via
+  `--session-file`, or found by the upward walk when no session-naming environment variable is set).
+  `UnreadablePointerCause` is `Invalid(reason)` (it is missing for `--session-file`, cannot be read,
+  or does not parse), `OwnerGone { owner }` (`the session that wrote it (pid <pid> on <host>) is no
+  longer running`) or `SocketMissing { socket }` (`the socket it names, <socket>, does not exist`).
+  An unreadable pointer is never skipped for a pointer further up.
 
 ## Commands with no session
 
@@ -97,14 +109,17 @@ such a command runs finds the session through the pointer, as the agent's own do
 
 ## Tests
 
-`tests/session_source_unit.rs` (`--socket` beats the pointer and the environment, the pointer beats
-the environment, the environment last, nothing anywhere names all three sources, an unparsable
-pointer is an error;
-`a_pointers_notify_map_sets_only_the_names_tddy_tools_notify_reads`;
-`a_pointer_whose_owner_is_gone_is_an_error_naming_the_pointer`,
+`tests/session_source_unit.rs` (`--socket` beats the pointer and the environment, session-naming
+environment variables beat the pointer without adopting pointer fields, whitespace-only env vars are
+treated as unset, `--session-file` valid/missing/dead-owner paths, nothing anywhere returns
+`Nowhere`, an unparsable or dead-owner pointer is an error when no session environment is set,
+`a_pointers_notify_map_sets_only_the_names_tddy_tools_notify_reads`,
 `a_pointer_naming_a_missing_socket_is_an_error_but_an_explicit_socket_is_not_prechecked`,
 `a_pointer_without_an_owner_still_resolves`,
-`a_pointer_owned_on_another_host_is_resolved_without_checking_its_pid_or_socket`); `tddy-tools-cli/tests/session_pointer_submit.rs` (a shell-run
+`a_pointer_owned_on_another_host_is_resolved_without_checking_its_pid_or_socket`);
+`tddy-tools-cli/tests/session_source_env.rs` (real `tddy-tools --mcp` handshake with `TDDY_REMOTE_*`
+despite a dead-owner ancestor pointer, no adoption of a live ancestor pointer's `TDDY_REPO_DIR`, and
+CLI `--session-file` reaching the named session and refusing a missing file); `tddy-tools-cli/tests/session_pointer_submit.rs` (a shell-run
 `tddy-tools submit` with no `TDDY_*` variable reaches its session through the pointer);
 `tddy-tools-cli/tests/notify_cli_acceptance.rs` (`notify_reads_its_session_from_the_pointer_when_its_environment_names_none`);
 `tddy-tools-cli/tests/cli_integration.rs` (`ask_and_submit_with_no_session_anywhere_fail_naming_all_three_sources`)

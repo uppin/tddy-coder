@@ -8,8 +8,8 @@ use std::path::{Path, PathBuf};
 
 use pretty_assertions::assert_eq;
 use tddy_agent_backend::session_pointer::{
-    find_session_pointer, SessionPointer, SessionPointerHeld, SessionPointerOwner,
-    SESSION_POINTER_FILE,
+    find_session_pointer, read_session_pointer, read_session_pointer_on, SessionPointer,
+    SessionPointerHeld, SessionPointerOwner, SESSION_POINTER_FILE, SESSION_POINTER_FILENAME,
 };
 use tddy_agent_backend::turn_files::TurnFiles;
 
@@ -182,4 +182,55 @@ fn a_pointer_without_an_owner_is_written_and_read_without_the_field() {
 
     // Then
     assert_eq!((read.owner, written.get("owner")), (None, None));
+}
+
+#[test]
+fn read_session_pointer_reads_a_valid_pointer_file_directly() {
+    // Given — a valid session pointer stored at `<session_dir>/session.json`
+    let dir = tempfile::tempdir().expect("session dir");
+    let path = dir.path().join(SESSION_POINTER_FILENAME);
+    let expected = a_pointer(
+        dir.path(),
+        FIRST_SOCKET,
+        Some(SessionPointerOwner::this_process()),
+    );
+    std::fs::write(&path, serde_json::to_vec(&expected).expect("encode")).expect("write pointer");
+
+    // When
+    let read = read_session_pointer(&path);
+
+    // Then
+    assert_eq!(read, Ok(Some(expected)));
+}
+
+#[test]
+fn read_session_pointer_returns_none_when_the_file_does_not_exist() {
+    // Given — a path that does not exist
+    let dir = tempfile::tempdir().expect("session dir");
+    let missing = dir.path().join(SESSION_POINTER_FILENAME);
+
+    // When
+    let read = read_session_pointer_on(&tddy_fs::DiskFs, &missing);
+
+    // Then
+    assert_eq!(read, Ok(None));
+}
+
+#[test]
+fn read_session_pointer_returns_an_error_naming_the_file_when_json_is_invalid() {
+    // Given — a corrupt JSON file at the exact pointer path
+    let dir = tempfile::tempdir().expect("session dir");
+    let path = dir.path().join(SESSION_POINTER_FILENAME);
+    std::fs::write(&path, "{ not valid json").expect("write corrupt pointer");
+
+    // When
+    let error = read_session_pointer(&path).expect_err("corrupt pointer must fail");
+
+    // Then
+    assert_eq!(error.path, path);
+    assert!(
+        !error.reason.contains("not implemented"),
+        "expected a JSON parse error, got: {}",
+        error.reason
+    );
 }

@@ -25,10 +25,15 @@ struct Args {
     #[arg(long)]
     mcp: bool,
 
-    /// The session's toolcall socket. Without it the session is found through the nearest
-    /// `.tddy/session.json` at or above the working directory, then `TDDY_SOCKET`.
+    /// The session's toolcall socket. Without it the session is found through `--session-file`,
+    /// session-naming environment variables, or the legacy `.tddy/session.json` walk.
     #[arg(long, global = true)]
     socket: Option<std::path::PathBuf>,
+
+    /// Explicit path to a per-session pointer file (`<tddy_home>/sessions/<id>/session.json`),
+    /// read directly without walking ancestor directories.
+    #[arg(long, global = true)]
+    session_file: Option<std::path::PathBuf>,
 
     #[command(subcommand)]
     subcommand: Option<Subcommand>,
@@ -214,10 +219,14 @@ fn main() -> Result<()> {
 
     let args = Args::parse();
     // The session this process reports to, found as `tddy_tools::session_source` orders: `--socket`,
-    // the pointer a headless turn wrote, `TDDY_SOCKET`. A command that needs one and finds none
-    // says so itself; a pointer that cannot be read stops everything, never skipped. Adopted here,
-    // before the runtime starts any thread, because adopting writes this process's environment.
-    match tddy_tools::session_source::resolve_current_session(args.socket.as_deref()) {
+    // `--session-file`, session-naming environment variables, or the legacy `.tddy/session.json`
+    // walk. A command that needs one and finds none says so itself; a pointer that cannot be read
+    // stops everything, never skipped. Adopted here, before the runtime starts any thread, because
+    // adopting writes this process's environment.
+    match tddy_tools::session_source::resolve_current_session_with_file(
+        args.socket.as_deref(),
+        args.session_file.as_deref(),
+    ) {
         Ok(session) => tddy_tools::session_source::adopt_session(&session),
         Err(tddy_tools::session_source::SessionNotFound::Nowhere { .. }) => {}
         Err(unreadable) => {

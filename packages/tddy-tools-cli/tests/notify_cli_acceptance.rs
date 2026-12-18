@@ -149,13 +149,12 @@ impl Drop for AnAgentToolSocket {
 /// exactly the session it is about.
 fn tddy_tools_without_a_session_environment() -> Command {
     let mut cmd = cargo_bin_cmd!("tddy-tools");
-    cmd.current_dir(std::env::temp_dir())
-        .env_remove("TDDY_SOCKET")
-        .env_remove(notify_env::SESSION_ID)
-        .env_remove(notify_env::OS_USER)
-        .env_remove(notify_env::HOOK_TOKEN)
-        .env_remove(notify_env::DAEMON_URL)
-        .env_remove(notify_env::DAEMON_SOCKET);
+    for (name, _) in std::env::vars() {
+        if name.starts_with("TDDY_") {
+            cmd.env_remove(name);
+        }
+    }
+    cmd.current_dir(std::env::temp_dir());
     cmd
 }
 
