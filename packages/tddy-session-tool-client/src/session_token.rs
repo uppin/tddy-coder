@@ -20,6 +20,10 @@ use crate::{detect_session_tool_transport, SessionToolEnvelope, SessionToolTrans
 /// `ExecToolRpcHandler::execute_tool`).
 pub const RENEW_AGENT_SESSION_TOKEN_TOOL: &str = "tddy.token.RenewAgentSession";
 
+/// The environment variable naming the owner-only file where the daemon writes and periodically
+/// renews this local session's agent token (`<session_dir>/agent-session-token`).
+pub const SESSION_TOKEN_FILE_ENV: &str = "TDDY_REMOTE_SESSION_TOKEN_FILE";
+
 /// Renew once less than this much life is left. A quarter of the 24 h TTL leaves room for a laptop
 /// that sleeps through several checks.
 pub const RENEWAL_MARGIN: Duration = Duration::from_secs(6 * 3600);
@@ -41,13 +45,25 @@ pub enum RenewalOutcome {
 
 static RENEWED_TOKEN: RwLock<Option<String>> = RwLock::new(None);
 
-/// The token tool calls carry: the latest renewal's, else the one the agent was spawned with.
+/// Resolve the token a tool call carries from `lookup` (the process environment in production) and
+/// any `in_memory_renewed` token: prefers a non-empty token stored in the file named by
+/// [`SESSION_TOKEN_FILE_ENV`], then `in_memory_renewed`, then `TDDY_REMOTE_SESSION_TOKEN`.
+pub fn resolve_current_session_token(
+    lookup: &dyn Fn(&str) -> Option<String>,
+    in_memory_renewed: Option<&str>,
+) -> String {
+    // TODO(n2): implement — read non-empty trimmed token from lookup(SESSION_TOKEN_FILE_ENV) first
+    let _ = SESSION_TOKEN_FILE_ENV;
+    in_memory_renewed
+        .map(str::to_string)
+        .unwrap_or_else(|| lookup("TDDY_REMOTE_SESSION_TOKEN").unwrap_or_default())
+}
+
+/// The token tool calls carry: the daemon-maintained token file when configured, else the latest
+/// in-process renewal's, else the one the agent was spawned with.
 pub fn current_session_token() -> String {
-    RENEWED_TOKEN
-        .read()
-        .ok()
-        .and_then(|renewed| renewed.clone())
-        .unwrap_or_else(|| std::env::var("TDDY_REMOTE_SESSION_TOKEN").unwrap_or_default())
+    let renewed = RENEWED_TOKEN.read().ok().and_then(|guard| guard.clone());
+    resolve_current_session_token(&|name| std::env::var(name).ok(), renewed.as_deref())
 }
 
 fn now_unix() -> u64 {

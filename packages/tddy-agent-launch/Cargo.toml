@@ -22,6 +22,9 @@ tddy-cli-sessions = { path = "../tddy-cli-sessions" }
 tddy-coding-agent-specs = { path = "../tddy-coding-agent-specs" }
 tddy-core = { path = "../tddy-core" }
 tddy-credentials = { path = "../tddy-credentials" }
+# `SessionTokens::renew_agent`: daemon-side renewal of active local sessions' token files.
+# Workspace-internal; `tddy-session-split` already depends on it, so the edge is acyclic.
+tddy-daemon-auth = { path = "../tddy-daemon-auth" }
 tddy-daemon-extensions = { path = "../tddy-daemon-extensions" }
 tddy-daemon-kernel = { path = "../tddy-daemon-kernel" }
 tddy-daemon-sandbox = { path = "../tddy-daemon-sandbox" }

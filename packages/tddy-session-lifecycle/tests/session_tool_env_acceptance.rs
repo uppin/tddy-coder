@@ -162,3 +162,71 @@ async fn a_resumed_sessions_agent_is_given_the_transport_again_under_a_fresh_cre
         .verify_now(agent_token)
         .expect("the resumed agent's token verifies under this daemon's key");
 }
+
+#[tokio::test]
+async fn an_ordinary_sessions_agent_gets_an_owner_only_token_file_refreshed_on_resume() {
+    use std::os::unix::fs::PermissionsExt;
+    use tddy_agent_launch::agent_token_renewal::{
+        session_token_file_path, SESSION_TOKEN_FILE_MODE,
+    };
+    use tddy_core::output::SESSIONS_SUBDIR;
+
+    // Given a daemon with a project, and an ordinary claude-cli session started in it
+    let world = a_daemon_with_a_project();
+    let session_id = world.a_person_starts_an_ordinary_session().await;
+
+    // When its launch environment is read
+    let launch = world.launch_of(&session_id).await;
+
+    // Then the agent is given TDDY_REMOTE_SESSION_TOKEN_FILE pointing at an owner-only file in its
+    // own session directory holding the minted agent token
+    let expected_path = session_token_file_path(
+        &world
+            .home
+            .data
+            .path()
+            .join(SESSIONS_SUBDIR)
+            .join(&session_id),
+    );
+    let token_file_env = launch.env("TDDY_REMOTE_SESSION_TOKEN_FILE");
+    assert_eq!(
+        Path::new(token_file_env),
+        expected_path.as_path(),
+        "agent env must export TDDY_REMOTE_SESSION_TOKEN_FILE at <session_dir>/agent-session-token"
+    );
+    let initial_token = launch.env("TDDY_REMOTE_SESSION_TOKEN").to_string();
+    assert_eq!(
+        std::fs::read_to_string(&expected_path)
+            .expect("initial token file exists")
+            .trim(),
+        initial_token
+    );
+    let mode = std::fs::metadata(&expected_path)
+        .expect("initial token file metadata")
+        .permissions()
+        .mode()
+        & 0o777;
+    assert_eq!(mode, SESSION_TOKEN_FILE_MODE);
+
+    // When the session is stopped and resumed
+    world.stop_and_resume(&session_id).await;
+    let resumed = world.launch_of(&session_id).await;
+
+    // Then the same token file path is exported and overwritten with the freshly minted token
+    assert_eq!(
+        Path::new(resumed.env("TDDY_REMOTE_SESSION_TOKEN_FILE")),
+        expected_path.as_path()
+    );
+    let resumed_token = resumed.env("TDDY_REMOTE_SESSION_TOKEN");
+    assert_ne!(resumed_token, "");
+    assert_eq!(
+        std::fs::read_to_string(&expected_path)
+            .expect("resumed token file exists")
+            .trim(),
+        resumed_token
+    );
+    this_daemons_session_tokens()
+        .verifier()
+        .verify_now(resumed_token)
+        .expect("the resumed token on disk verifies under this daemon's key");
+}
