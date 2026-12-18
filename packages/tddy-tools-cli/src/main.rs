@@ -172,7 +172,17 @@ impl std::io::Write for LogFile {
     }
 }
 
-fn init_logging() {
+/// Where `env_logger` sends log records for this process.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum LogDestination {
+    /// Records are appended to `TDDY_TOOLS_LOG_FILE`.
+    File,
+    /// Records go to stderr (either `TDDY_TOOLS_LOG_FILE` is unset or could not be opened).
+    Stderr,
+}
+
+fn init_logging() -> LogDestination {
+    let mut destination = LogDestination::Stderr;
     let mut builder =
         env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("warn"));
     if let Some(path) = std::env::var_os("TDDY_TOOLS_LOG_FILE") {
@@ -180,6 +190,7 @@ fn init_logging() {
             match LogFile::open(&path) {
                 Ok(file) => {
                     builder.target(env_logger::Target::Pipe(Box::new(file)));
+                    destination = LogDestination::File;
                 }
                 Err(e) => {
                     eprintln!("tddy-tools: cannot open TDDY_TOOLS_LOG_FILE {path:?}: {e}; logging to stderr");
@@ -188,6 +199,15 @@ fn init_logging() {
         }
     }
     let _ = builder.try_init();
+    destination
+}
+
+/// Report a startup refusal before exiting: writes `message` to `TDDY_TOOLS_LOG_FILE` (when
+/// `destination` is [`LogDestination::File`]) and prints it once to stderr.
+fn report_startup_refusal(destination: LogDestination, message: &str) {
+    let _ = destination;
+    // TODO(n3): implement
+    eprintln!("{message}");
 }
 
 /// The room transport this build joins rooms through. This binary is the only place that knows it
@@ -215,7 +235,7 @@ fn installed_languages() -> Result<index_client::ColdLanguages> {
 }
 
 fn main() -> Result<()> {
-    init_logging();
+    let log_dest = init_logging();
 
     let args = Args::parse();
     // The session this process reports to, found as `tddy_tools::session_source` orders: `--socket`,
@@ -230,7 +250,7 @@ fn main() -> Result<()> {
         Ok(session) => tddy_tools::session_source::adopt_session(&session),
         Err(tddy_tools::session_source::SessionNotFound::Nowhere { .. }) => {}
         Err(unreadable) => {
-            eprintln!("tddy-tools: {unreadable}");
+            report_startup_refusal(log_dest, &format!("tddy-tools: {unreadable}"));
             std::process::exit(1);
         }
     }

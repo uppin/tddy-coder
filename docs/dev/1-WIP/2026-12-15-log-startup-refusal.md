@@ -1,6 +1,7 @@
 # Changeset: Log tddy-tools Startup Refusal Reasons to TDDY_TOOLS_LOG_FILE
 
 **Date**: 2026-12-15
+**PR**: #1245
 **Status**: 🚧 In Progress
 **Type**: Enhancement
 **Complexity**: 2 — single crate (`tddy-tools-cli`), small helper + binary acceptance tests
@@ -160,10 +161,10 @@ When `tddy-tools --mcp` exited 1 at startup due to an unreadable pointer or malf
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` for items this change touches (Step 2b)
 - [x] Create/update PRD documentation
 - [x] Create changeset (this document)
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
-- [ ] USER REVIEW — acceptance tests
-- [ ] TDD Red — write failing unit/integration tests
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
+- [x] USER REVIEW — acceptance tests (auto-approved by operator)
+- [x] TDD Red — write failing unit/integration tests
 - [ ] TDD Green — implement with quality code
 - [ ] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete
