@@ -146,3 +146,15 @@ for a **tab** (`#session-liveness` 6/8): the same transport client, registered u
 its status — is touched and the client's exit ends the tab alone; it takes `spawn_tool_on`'s existing parameters.
 Tests: `tests/agent_env_allow_list.rs` (`an_agent_main_spawned_through_spawn_rendered_main_sees_no_unlisted_daemon_variable`,
 and the guard `a_user_terminal_still_inherits_the_daemon_environment`).
+
+## Supervised cross-user spawns
+
+`CliSessionManager` holds a `SpawnBackendChoice` (`tddy_spawn::supervisor_client`: `ForkedWorker`
+or `Supervisor { socket_path }`, wired at daemon startup). When supervised and `os_user !=
+daemon_user`, `pty_spawn.rs` spawns through `tddy_spawn::spawn_pty_via_supervisor` and adopts the
+returned master with `tddy_pty::PtyRuntime::adopt_with_exit_hook` instead of the local
+`portable_pty` spawn; same-user and unsupervised spawns are unchanged. Tmux `pane_env` files for
+such sessions are written by `write_pane_env_file_via_shell` (`tmux/pane_env.rs`,
+`tmux/session.rs`): the `0600` file goes over `OsUserShell` stdin so it lands owned by `os_user`
+without `libc::chown`, and no env value appears on shell argv.
+Tests: `tests/supervised_pane_env.rs`.

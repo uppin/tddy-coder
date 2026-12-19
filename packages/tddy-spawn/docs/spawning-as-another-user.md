@@ -34,3 +34,19 @@ shuts down its stdin write half after writing the request stdin, and returns bot
 Tests: `packages/tddy-spawn/tests/os_user_shell.rs` (relayed `PATH`, stderr, stdin shutdown, and the
 cross-user supervisor dial) and `packages/tddy-spawn/tests/brokered_user_runner.rs` (stderr on both
 paths).
+
+## Supervised PTY spawns (`supervisor_pty.rs`)
+
+An unprivileged daemon cannot become another OS user to open a PTY itself, so
+`spawn_pty_via_supervisor` asks `tddy-supervisor`'s `SpawnPty` RPC to fork the
+child with the slave side as its controlling terminal and hand back the master.
+The caller binds a private handover socket in an owner-only temp directory,
+wraps the requested argv under `/bin/sh -c 'exec "$@"'` (so `tool_path` stays
+`/bin/sh`, which root's `exec_roots` already names), and receives the master
+`OwnedFd` over that socket via `SCM_RIGHTS` (`recv_fd_over_socket`). The result
+is a `SupervisedPtySpawn { pid, master_fd, supervisor_socket }`: the caller
+adopts the master into its PTY runtime, waits with
+`wait_for_supervised_pty_exit` (polling `SessionStatus`, since the supervisor
+reaps the child), and stops it with `stop_supervised_pty` (`StopSession`).
+The handover socket and its directory are removed once the accepted connection
+carries the fd.

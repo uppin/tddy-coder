@@ -153,6 +153,20 @@ absolute git found on the spawn-child `PATH` (none is a "failed precondition" re
 `git`), finds the helper beside itself (missing is a refusal), and parses git's progress from the
 streamed lines. The supervisor never runs git and never touches the clone's files itself.
 
+### PTY spawns
+
+`SpawnPty` starts a binary as a session user on a fresh PTY: `openpty` with the requested rows
+and columns, the slave `fchown`ed to the target user and attached as the child's controlling
+terminal, the master handed back to the caller as an `OwnedFd` over a caller-owned `pty_socket`
+via `SCM_RIGHTS`. It passes the same gates as `SpawnSession`, plus the socket-ownership gate
+before anything is opened or forked. The daemon side (`tddy-spawn`'s `spawn_pty_via_supervisor`)
+binds that private handover socket, wraps argv under `/bin/sh -c 'exec "$@"'` so `tool_path`
+stays within `exec_roots`, adopts the master into `tddy-pty` (`AdoptedPtyMaster` +
+`PtyRuntime::adopt_with_exit_hook`), and routes cross-user `CliSessionManager` spawns through it
+when supervised and `os_user != daemon_user`. Tmux `pane_env` files on such hosts are written as
+`os_user` over `OsUserShell` stdin (`0600`, owned by `os_user`, secrets never on argv), and
+`HostCodingAgents::resolve_for_user` finds the agent binary in `os_user`'s environment.
+
 ### The prerequisites that bite
 
 - **Every binary the daemon runs must resolve under an `exec_roots` entry.** `./install` renders the
@@ -193,6 +207,7 @@ owning declared services:
 | `SpawnSandbox` | the same, jailed: user/mount/net namespaces, bind mounts, private root |
 | `SpawnRelayed` | the same, with stdin/stdout relayed over the daemon's unix socket, an optional `stderr_socket` under the same caller-ownership gate, and stdin half-close (caller `SHUT_WR` ends the child's stdin, full hangup stops it) |
 | `SpawnStreamed` | the same, its stderr **streamed**: `Started{pid}`, one `Line` per stderr line, `Exited{code, signal, stderr_tail}`; a refusal fails the call. `StopSession(pid)` stops it, as does the caller hanging up |
+| `SpawnPty` | the same, with the child on a fresh PTY: the slave as its controlling terminal, the master `OwnedFd` handed back over a caller-owned `pty_socket` via `SCM_RIGHTS` |
 | `SessionStatus` / `StopSession` | the supervisor reaps its own children, so it is the only process that can answer |
 | `SignalSession(pid, signal)` | delivers one signal (1–64) to the process of a session it spawned, not its group; answers with its `SessionStatus`. A pid it never spawned is denied, and an exited session is reported, not signalled |
 | `CreateScope` / `AttachPid` / `DestroyScope` | cgroup v2 scopes inside the subtree it owns |

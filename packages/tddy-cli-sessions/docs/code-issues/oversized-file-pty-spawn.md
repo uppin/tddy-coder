@@ -3,17 +3,20 @@
 **Location:** `packages/tddy-cli-sessions/src/cli_session_manager/pty_spawn.rs`
 **Category:** oversized-file
 **Detected:** 2026-12-11 by `/pr-wrap` 3.5 file-length gate
-**Metrics:** 530 → 540 production lines (+10 by `#hard-stop` 1/5, PR #1189: the
-main-stopping mark lookup)
+**Metrics:** 540 → 615 production lines (+75 by `#supervised-rpi5` 5/5, PR #1253:
+supervised cross-user PTY routing through `SupervisorPtyBroker` +
+`PtyRuntime::adopt_with_exit_hook`)
 **Restructure:** required — a split of the spawn paths from the main-lifecycle helpers,
 a `/code-restructuring` job of its own
-**Status:** Open
+**Status:** Open — regressed 2026-12-19 (540 → 615, still over); split deferred by the
+operator, 2026-12-19 (PR #1253 wrap); unclaimed
 
 ## Measurement history
 
 | Run | Production lines | Note |
 |---|---|---|
 | 2026-12-11 | 530 → 540 | first detection, at the gate; #1189 grew it by 10 lines |
+| 2026-12-19 | 540 → 615 | #1253: supervised cross-user PTY routing (`SpawnBackendChoice`, `SupervisorPtyBroker` + `adopt_with_exit_hook` path). Touched, not closed; the split stays deferred by operator decision (2026-12-19, PR #1253 wrap) |
 
 ## What the tool found
 
