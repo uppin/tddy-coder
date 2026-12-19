@@ -241,6 +241,28 @@ The contract commit publishes stubs marked `FIXME(n125)`: `AttachmentProgressSin
 
 ## Validation Results
 
+### /validate-changes (2026-12-19, d82fc5a00 on origin/master 0948f5fb0)
+
+- Ordinary branch, base `master`, on its latest tip; 38 files, 13 packages. Snapshot mode: full (off).
+- Risk summary: Critical 0 · Warning 1 · Info 2.
+- ⚠ WARNING — a withdrawn prompt leaves the registry and the inbox, but a dashboard dialog already
+  showing it stays until the prompt's own expiry (`StreamHostPrompts` carries no resolution).
+  Bounded by the start deadline less 30 s. Recorded:
+  [2026-12-19-host-prompt-stream-does-not-retract-a-withdrawn-prompt.md](../todo/2026-12-19-host-prompt-stream-does-not-retract-a-withdrawn-prompt.md);
+  PRD wording corrected.
+- ℹ INFO — a target agent that cannot be started is refused `UNAVAILABLE`
+  (`KeyRefusal::Unreachable`, "no ssh-agent runs there and one could not be started: …"), which
+  does not name the key; the transport-level framing is deliberate (nothing about the key failed).
+- ℹ INFO — clippy `-D warnings` for `tddy-agent-launch`, `tddy-tool-engine`, `tddy-session-files`
+  stops on the known macOS-only unused import in `tddy-session-activity/src/session_deletion.rs:10`
+  (not this change; CI does not flag it); without `-D` the only warning is that one.
+- Build: `tddy-ssh-key`, `tddy-host-service`, `tddy-agent-launch`, `tddy-tool-engine`,
+  `tddy-session-files` built and tested locally. `tddy-session-split`, `tddy-daemon-kernel`,
+  `tddy-session-lifecycle`, `tddy-daemon-rpc` change only test files (a `..Default::default()` on a
+  `StartPhase` literal; refusal-text assertions) — left to CI.
+- Changeset sync: every Scope item ✅; no 🆕 additions beyond the recorded green deviations; no
+  `FIXME(n125)` left (`grep -rn "FIXME(n125)" packages` empty).
+
 ## TODO
 
 - [x] Record initial discovery (`2026-12-19-target-key-unlock-in-start-initial-discovery.md`)
@@ -255,7 +277,7 @@ The contract commit publishes stubs marked `FIXME(n125)`: `AttachmentProgressSin
 - [ ] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete
 - [ ] Run the touched packages' tests (`./test -p {package}` per package) — verify 100% pass
-- [ ] Validate changes (/validate-changes)
+- [x] Validate changes (/validate-changes)
 - [ ] Refactor issues from change validation
 - [ ] USER REVIEW — development complete
 - [ ] Validate tests (/validate-tests)

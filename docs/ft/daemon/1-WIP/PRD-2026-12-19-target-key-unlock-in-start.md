@@ -46,8 +46,10 @@ requirement.
 3. **An unanswered prompt fails the start naming the key, before the deadline.** The prompt lives
    at most until shortly before the start's deadline; unanswered, the start fails
    `FAILED_PRECONDITION` naming the key and the machine.
-4. **A cancelled start stops waiting at once**, and its prompt is withdrawn from the dashboard and
-   the inbox (resolved *cancelled*). A start that hits its deadline withdraws it too.
+4. **A cancelled start stops waiting at once**, and its prompt is withdrawn: no longer answerable,
+   and the inbox shows it *cancelled*. A start that hits its deadline withdraws it too. (A dashboard
+   dialog already open stays until the prompt's own expiry — see
+   `docs/dev/todo/2026-12-19-host-prompt-stream-does-not-retract-a-withdrawn-prompt.md`.)
 5. **tddy starts the target's agent when it has none.** A locked key on a target with no ssh-agent
    is no longer refused unasked: tddy starts one at `~/.ssh/agent.sock` (a place it already looks),
    asks for the passphrase and loads the key there. A start that may not ask starts nothing.
