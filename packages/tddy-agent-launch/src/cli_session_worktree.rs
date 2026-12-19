@@ -85,7 +85,9 @@ pub(crate) async fn provision_cli_worktree(
                     start.os_user,
                     &pid,
                 )?;
-            let repo_root = tddy_session_split::service_util::project_repo_root(&project)?;
+            let repo_root =
+                tddy_session_split::service_util::project_repo_root_for_user(&project, start.os_user)
+                    .await?;
             let chain_base_ref = work_queue_parent
                 .chain_base_ref(
                     &pid,
@@ -126,6 +128,32 @@ pub(crate) async fn provision_cli_worktree(
             })
         }
         WorktreeSource::RepoPath(path) => {
+            // Supervised cross-user: the checkout lives under `os_user`'s home, which
+            // this process cannot traverse — verify it through their shell instead.
+            if let Some(shell) =
+                tddy_session_split::service_util::supervised_shell_for_user(start.os_user)
+            {
+                let exists = tddy_git::as_user_worktree::check_repo_dir_exists(&shell, &path)
+                    .await
+                    .map_err(Status::internal)?;
+                if !exists {
+                    return Err(Status::invalid_argument(format!(
+                        "repo_path {} is not a directory",
+                        path.display()
+                    )));
+                }
+                refuse_a_home_checkout_path(&path)?;
+                log::info!(
+                    target: "tddy_daemon::cli_session_worktree",
+                    "{session_type} {}: using client-supplied repo_path {} directly as worktree (not daemon-managed; not removed on session end)",
+                    start.session_id,
+                    path.display()
+                );
+                return Ok(CliWorktree {
+                    path: path.clone(),
+                    project: None,
+                });
+            }
             let canonical = fs.canonicalize(&path).map_err(|e| {
                 Status::invalid_argument(format!(
                     "repo_path {} is not accessible: {e}",
@@ -174,7 +202,9 @@ async fn cut_session_home_worktree(
         start.os_user,
         start.project_id,
     )?;
-    let repo_root = tddy_session_split::service_util::project_repo_root(&project)?;
+    let repo_root =
+        tddy_session_split::service_util::project_repo_root_for_user(&project, start.os_user)
+            .await?;
     let trunk = tddy_projects::project_storage::effective_integration_base_ref_for_project(
         &projects_dir,
         &project.project_id,
@@ -186,7 +216,19 @@ async fn cut_session_home_worktree(
         ))
     })?;
     progress.begin_phase(StartStep::Worktree);
-    let worktree = {
+    let supervised_shell =
+        tddy_session_split::service_util::supervised_shell_for_user(start.os_user);
+    let worktree = if let Some(shell) = &supervised_shell {
+        tddy_git::as_user_worktree::ensure_home_worktree_via_shell(
+            shell,
+            &repo_root,
+            &project.project_id,
+            start.session_id,
+            &trunk,
+        )
+        .await
+        .map_err(|e| Status::failed_precondition(format!("home worktree: {e}")))?
+    } else {
         let repo_root = repo_root.clone();
         let project_id = project.project_id.clone();
         let session_id = start.session_id.to_string();
@@ -218,8 +260,11 @@ async fn cut_session_home_worktree(
     })?;
     // Detached, the worktree is on no branch: the start's progress names the trunk ref it was
     // cut at, and the commit it was cut from.
-    let base = tddy_worktree_service::base_freshness::CutBase::of_worktree(&worktree)
-        .map_err(|e| Status::internal(format!("reading the cut's base commit failed: {e}")))?;
+    let base = match &supervised_shell {
+        Some(shell) => cut_base_via_shell(shell, &worktree).await?,
+        None => tddy_worktree_service::base_freshness::CutBase::of_worktree(&worktree)
+            .map_err(|e| Status::internal(format!("reading the cut's base commit failed: {e}")))?,
+    };
     progress.worktree_ready(&trunk, &recorded, &base);
     progress.end_phase(StartStep::Worktree);
     Ok(CliWorktree {
@@ -251,7 +296,7 @@ async fn cut_worktree(
             start.os_user,
         )
         .await?;
-        announce_local_cut(&cut, progress)?;
+        announce_local_cut(&cut, progress, start.os_user).await?;
         cut
     } else {
         remote_worktree(fs, start, git_url, worktree_base_ref, progress).await?
@@ -268,10 +313,51 @@ async fn cut_worktree(
     Ok(wt)
 }
 
+/// `CutBase` of `worktree` read through `shell` (supervised cross-user cuts).
+async fn cut_base_via_shell(
+    shell: &dyn tddy_remote_shell::RemoteShell,
+    worktree: &Path,
+) -> Result<tddy_worktree_service::base_freshness::CutBase, Status> {
+    use tddy_remote_shell::ExecRequest;
+    let (commit, _) =
+        tddy_git::as_user_worktree::read_worktree_head_and_branch_via_shell(shell, worktree)
+            .await
+            .map_err(|e| Status::internal(format!("reading the cut's base commit failed: {e}")))?;
+    let quoted = format!("'{}'", worktree.to_string_lossy().replace('\'', "'\\''"));
+    let behind = match shell
+        .exec(ExecRequest::new(format!(
+            "git -C {quoted} rev-list --count 'HEAD..@{{upstream}}'"
+        )))
+        .await
+    {
+        Ok(out) if out.status == 0 => String::from_utf8_lossy(&out.stdout)
+            .trim()
+            .parse::<u32>()
+            .unwrap_or(0),
+        _ => 0,
+    };
+    Ok(tddy_worktree_service::base_freshness::CutBase { commit, behind })
+}
+
 /// Report the local cut at `worktree` — its branch, and the commit it was cut from — to the start's
 /// progress.
-fn announce_local_cut(worktree: &Path, progress: &AttachmentProgressSink) -> Result<(), Status> {
+async fn announce_local_cut(
+    worktree: &Path,
+    progress: &AttachmentProgressSink,
+    os_user: &str,
+) -> Result<(), Status> {
     use tddy_worktree_service::base_freshness::{branch_of_worktree, CutBase};
+    if let Some(shell) = tddy_session_split::service_util::supervised_shell_for_user(os_user) {
+        let base = cut_base_via_shell(&shell, worktree).await?;
+        let (_, branch) =
+            tddy_git::as_user_worktree::read_worktree_head_and_branch_via_shell(&shell, worktree)
+                .await
+                .map_err(|e| {
+                    Status::internal(format!("reading the cut's branch failed: {e}"))
+                })?;
+        progress.worktree_ready(&branch, &worktree.to_string_lossy(), &base);
+        return Ok(());
+    }
     let base = CutBase::of_worktree(worktree)
         .map_err(|e| Status::internal(format!("reading the cut's base commit failed: {e}")))?;
     let branch = branch_of_worktree(worktree)

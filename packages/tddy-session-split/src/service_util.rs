@@ -95,18 +95,47 @@ pub fn project_repo_root(
     Ok(repo_root)
 }
 
+/// Whether `os_user` differs from this process's own user (so supervised work must
+/// be brokered rather than run in-process).
+fn is_cross_user(os_user: &str) -> bool {
+    match tddy_daemon_kernel::privilege_drop::resolve_target_account(os_user) {
+        Ok(account) => !account.is_this_process(),
+        Err(_) => true,
+    }
+}
+
+/// The supervised shell for `os_user` when this host is supervised and `os_user` is
+/// another user than the daemon's; `None` keeps the caller on its in-process path.
+pub fn supervised_shell_for_user(
+    os_user: &str,
+) -> Option<tddy_spawn::os_user_shell::OsUserShell> {
+    let backend = supervised_spawn_backend()?.clone();
+    if !is_cross_user(os_user) {
+        return None;
+    }
+    let mut shell = tddy_spawn::os_user_shell::OsUserShell::new(os_user, backend);
+    if let Some(socket) = git_remote_ssh_env_for(os_user).agent_socket() {
+        shell = shell.with_agent_socket(socket.to_path_buf());
+    }
+    Some(shell)
+}
+
 /// Verify a registered project's main checkout exists via `shell` (never touching `repo_root`
 /// in-process as the daemon user).
 pub async fn project_repo_root_for_user_via_shell(
     shell: &dyn tddy_remote_shell::RemoteShell,
     project: &tddy_projects::project_storage::ProjectData,
 ) -> Result<std::path::PathBuf, Status> {
-    // TODO(as-user-worktree-ops): implement verifying `project.main_repo_path` via
-    // `tddy_git::as_user_worktree::check_repo_dir_exists(shell, &repo_root)`.
-    let _ = (shell, project);
-    Err(Status::unimplemented(
-        "project_repo_root_for_user_via_shell not implemented",
-    ))
+    let repo_root = std::path::PathBuf::from(&project.main_repo_path);
+    let exists = tddy_git::as_user_worktree::check_repo_dir_exists(shell, &repo_root)
+        .await
+        .map_err(Status::internal)?;
+    if !exists {
+        return Err(Status::invalid_argument(
+            "project main repo path does not exist",
+        ));
+    }
+    Ok(repo_root)
 }
 
 /// Verify a registered project's main checkout exists for `os_user`: uses `OsUserShell` when
@@ -115,10 +144,10 @@ pub async fn project_repo_root_for_user(
     project: &tddy_projects::project_storage::ProjectData,
     os_user: &str,
 ) -> Result<std::path::PathBuf, Status> {
-    // TODO(as-user-worktree-ops): implement routing cross-user supervised checks through
-    // `OsUserShell` + `project_repo_root_for_user_via_shell`.
-    let _ = os_user;
-    project_repo_root(project)
+    match supervised_shell_for_user(os_user) {
+        Some(shell) => project_repo_root_for_user_via_shell(&shell, project).await,
+        None => project_repo_root(project),
+    }
 }
 
 /// Cut or reuse a session's git worktree from `repo_root` into `session_dir` by executing every
@@ -129,13 +158,162 @@ pub async fn create_session_worktree_via_shell(
     session_dir: &Path,
     base_ref: Option<&str>,
 ) -> Result<std::path::PathBuf, Status> {
-    // TODO(as-user-worktree-ops): implement reading `changeset.yaml`, running
-    // `tddy_git::as_user_worktree` fetch/lookup/create through `shell`, and persisting the
-    // resulting `worktree`, `branch`, `repo_path`, and `effective_worktree_integration_base_ref`.
-    let _ = (shell, repo_root, session_dir, base_ref);
-    Err(Status::unimplemented(
-        "create_session_worktree_via_shell not implemented",
-    ))
+    use tddy_git::as_user_worktree as shell_git;
+    let map_err = |e: String| Status::internal(e);
+    let mut cs = tddy_core::read_changeset(session_dir)
+        .map_err(|e| Status::internal(format!("read changeset: {e}")))?;
+    let requested_base = base_ref
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_string);
+    let integration_base_ref = match &requested_base {
+        Some(r) => r.clone(),
+        None => shell_git::resolve_default_base_ref_via_shell(shell, repo_root)
+            .await
+            .map_err(map_err)?,
+    };
+    let user_chain_ref = requested_base.clone();
+
+    if let Some(wf) = cs.workflow.clone() {
+        if let Some(intent) = wf.branch_worktree_intent {
+            match intent {
+                BranchWorktreeIntent::NewBranchFromBase => {
+                    let new_name = wf.new_branch_name.clone().ok_or_else(|| {
+                        Status::invalid_argument(
+                            "workflow.new_branch_name required for new_branch_from_base",
+                        )
+                    })?;
+                    let start = wf
+                        .selected_integration_base_ref
+                        .as_deref()
+                        .unwrap_or(integration_base_ref.as_str());
+                    shell_git::fetch_ref_via_shell(shell, repo_root, start)
+                        .await
+                        .map_err(map_err)?;
+                    let worktree_name = cs.worktree_directory_basename().ok_or_else(|| {
+                        Status::invalid_argument("no worktree suggestion or name for worktree")
+                    })?;
+                    let (worktree_path, actual_branch) = shell_git::create_worktree_via_shell(
+                        shell,
+                        repo_root,
+                        &worktree_name,
+                        &new_name,
+                        Some(start),
+                    )
+                    .await
+                    .map_err(map_err)?;
+                    cs.worktree = Some(worktree_path.to_string_lossy().into_owned());
+                    cs.branch = Some(actual_branch);
+                    cs.repo_path = Some(worktree_path.to_string_lossy().into_owned());
+                    cs.effective_worktree_integration_base_ref =
+                        Some(integration_base_ref.clone());
+                    cs.worktree_integration_base_ref = user_chain_ref.clone();
+                    tddy_core::write_changeset(session_dir, &cs)
+                        .map_err(|e| Status::internal(format!("write changeset: {e}")))?;
+                    return Ok(worktree_path);
+                }
+                BranchWorktreeIntent::WorkOnSelectedBranch => {
+                    let branch_name = wf
+                        .selected_branch_to_work_on
+                        .as_deref()
+                        .map(|b| tddy_git::local_branch_name(b).to_string())
+                        .filter(|b| !b.is_empty())
+                        .ok_or_else(|| {
+                            Status::invalid_argument(
+                                "workflow.selected_branch_to_work_on required for work_on_selected_branch",
+                            )
+                        })?;
+                    if let Some(existing) =
+                        shell_git::find_existing_worktree_for_branch_via_shell(
+                            shell,
+                            repo_root,
+                            &branch_name,
+                        )
+                        .await
+                        .map_err(map_err)?
+                    {
+                        cs.branch = Some(branch_name.clone());
+                        cs.repo_path = Some(existing.to_string_lossy().into_owned());
+                        cs.effective_worktree_integration_base_ref =
+                            Some(integration_base_ref.clone());
+                        cs.worktree_integration_base_ref = user_chain_ref.clone();
+                        tddy_core::write_changeset(session_dir, &cs)
+                            .map_err(|e| Status::internal(format!("write changeset: {e}")))?;
+                        return Ok(existing);
+                    }
+                    let worktree_name = cs.worktree_directory_basename().ok_or_else(|| {
+                        Status::invalid_argument("no worktree suggestion or name for worktree")
+                    })?;
+                    let worktree_path = shell_git::add_worktree_for_existing_branch_via_shell(
+                        shell,
+                        repo_root,
+                        &worktree_name,
+                        &branch_name,
+                    )
+                    .await
+                    .map_err(map_err)?;
+                    cs.worktree = Some(worktree_path.to_string_lossy().into_owned());
+                    cs.branch = Some(branch_name);
+                    cs.repo_path = Some(worktree_path.to_string_lossy().into_owned());
+                    cs.effective_worktree_integration_base_ref =
+                        Some(integration_base_ref.clone());
+                    cs.worktree_integration_base_ref = user_chain_ref.clone();
+                    tddy_core::write_changeset(session_dir, &cs)
+                        .map_err(|e| Status::internal(format!("write changeset: {e}")))?;
+                    return Ok(worktree_path);
+                }
+            }
+        }
+    }
+
+    let branch = cs
+        .branch_suggestion
+        .clone()
+        .or_else(|| cs.branch.clone())
+        .or_else(|| {
+            cs.name
+                .as_ref()
+                .map(|n| format!("feature/{}", tddy_git::slugify_for_branch(n)))
+        })
+        .ok_or_else(|| {
+            Status::invalid_argument("no branch suggestion or name for worktree")
+        })?;
+    let worktree_name = cs.worktree_directory_basename().ok_or_else(|| {
+        Status::invalid_argument("no worktree suggestion or name for worktree")
+    })?;
+    shell_git::fetch_ref_via_shell(shell, repo_root, &integration_base_ref)
+        .await
+        .map_err(map_err)?;
+    if let Some(existing) =
+        shell_git::find_existing_worktree_for_branch_via_shell(shell, repo_root, &branch)
+            .await
+            .map_err(map_err)?
+    {
+        cs.branch = Some(branch);
+        cs.repo_path = Some(existing.to_string_lossy().into_owned());
+        cs.effective_worktree_integration_base_ref = Some(integration_base_ref.clone());
+        cs.worktree_integration_base_ref = user_chain_ref.clone();
+        tddy_core::write_changeset(session_dir, &cs)
+            .map_err(|e| Status::internal(format!("write changeset: {e}")))?;
+        return Ok(existing);
+    }
+    let (worktree_path, actual_branch) = shell_git::create_worktree_via_shell(
+        shell,
+        repo_root,
+        &worktree_name,
+        &branch,
+        Some(integration_base_ref.as_str()),
+    )
+    .await
+    .map_err(map_err)?;
+    cs.worktree = Some(worktree_path.to_string_lossy().into_owned());
+    cs.branch = Some(actual_branch);
+    cs.repo_path = Some(worktree_path.to_string_lossy().into_owned());
+    cs.effective_worktree_integration_base_ref = Some(integration_base_ref.clone());
+    cs.worktree_integration_base_ref = user_chain_ref;
+    tddy_core::write_changeset(session_dir, &cs)
+        .map_err(|e| Status::internal(format!("write changeset: {e}")))?;
+    Ok(worktree_path)
 }
 
 /// The `.session.yaml` of a session that is starting now: active, created and updated this instant,
@@ -295,6 +473,14 @@ pub async fn create_session_worktree(
     base_ref: Option<String>,
     os_user: &str,
 ) -> Result<std::path::PathBuf, Status> {
+    if let Some(shell) = supervised_shell_for_user(os_user) {
+        return await_supervised_with_timeout(timeout, op_label, async move {
+            create_session_worktree_via_shell(&shell, repo_root, session_dir, base_ref.as_deref())
+                .await
+                .map_err(|e| anyhow::anyhow!(e.message))
+        })
+        .await;
+    }
     let repo_root = repo_root.to_path_buf();
     let session_dir = session_dir.to_path_buf();
     let os_user = os_user.to_string();
@@ -389,6 +575,38 @@ pub async fn push_new_branch_to_origin_if_requested(
 ) -> Result<(), Status> {
     if !create_remote_branch || !matches!(intent, BranchWorktreeIntent::NewBranchFromBase) {
         return Ok(());
+    }
+    if let Some(shell) = supervised_shell_for_user(os_user) {
+        return await_supervised_with_timeout(
+            timeout,
+            "StartSession: push new branch to remote",
+            async move {
+                let mut cs = tddy_core::read_changeset(session_dir)
+                    .map_err(|e| anyhow::anyhow!("read changeset for remote push: {e}"))?;
+                let branch = cs
+                    .branch
+                    .clone()
+                    .ok_or_else(|| anyhow::anyhow!("no branch recorded after worktree setup"))?;
+                let remote = cs
+                    .effective_worktree_integration_base_ref
+                    .as_deref()
+                    .and_then(|r| r.split_once('/').map(|(remote, _)| remote.to_string()))
+                    .unwrap_or_else(|| "origin".to_string());
+                tddy_git::as_user_worktree::push_branch_via_shell(
+                    &shell,
+                    worktree_path,
+                    &remote,
+                    &branch,
+                )
+                .await
+                .map_err(|e| anyhow::anyhow!(e))?;
+                cs.remote_pushed = true;
+                tddy_core::write_changeset(session_dir, &cs)
+                    .map_err(|e| anyhow::anyhow!("write changeset after remote push: {e}"))?;
+                Ok(())
+            },
+        )
+        .await;
     }
     let session_dir = session_dir.to_path_buf();
     let worktree_path = worktree_path.to_path_buf();

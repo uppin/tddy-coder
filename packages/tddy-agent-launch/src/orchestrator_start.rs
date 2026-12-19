@@ -97,7 +97,7 @@ impl LaunchSessions {
     /// shared one — the state a session placed before sessions had their own home worktrees is
     /// in: a detached checkout of its own is ensured at the trunk, its changeset and record are
     /// rewritten to name it, and it resumes there. A session with no such role is left as it is.
-    pub(crate) fn settle_a_resumed_home_sessions_worktree(
+    pub(crate) async fn settle_a_resumed_home_sessions_worktree(
         &self,
         os_user: &str,
         metadata: &mut tddy_core::SessionMetadata,
@@ -114,7 +114,9 @@ impl LaunchSessions {
             os_user,
             &metadata.project_id,
         )?;
-        let repo_root = tddy_session_split::service_util::project_repo_root(&project)?;
+        let repo_root =
+            tddy_session_split::service_util::project_repo_root_for_user(&project, os_user)
+                .await?;
         let worktrees_root = tddy_core::worktree_dir(&repo_root);
         let placed_on_the_shared_home = metadata.repo_path.as_deref().map(std::path::Path::new)
             == Some(home_worktree_path(&worktrees_root, &project.project_id).as_path());

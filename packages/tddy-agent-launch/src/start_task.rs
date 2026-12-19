@@ -179,6 +179,7 @@ async fn remove_what_a_start_created(
         None => None,
         Some(project_id) => service
             .branch_a_start_cut_as(os_user, &created.session_id, &project_id)
+            .await
             .map_err(|status| {
                 format!(
                     "its session {} was left in place, as the branch it cut could not be read: {}",

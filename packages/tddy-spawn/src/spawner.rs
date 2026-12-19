@@ -320,11 +320,12 @@ pub fn child_logs_base_dir(
     session_id: &str,
     same_user: bool,
 ) -> PathBuf {
-    // TODO(as-user-worktree-ops): implement returning
-    // `tddy_core::session_lifecycle::unified_session_dir_path(tddy_data_dir, session_id).join("logs")`
-    // when `!same_user`.
-    let _ = (tddy_data_dir, session_id, same_user);
-    repo_path.join("tmp").join("logs")
+    if same_user {
+        repo_path.join("tmp").join("logs")
+    } else {
+        tddy_core::session_lifecycle::unified_session_dir_path(tddy_data_dir, session_id)
+            .join("logs")
+    }
 }
 
 #[cfg(unix)]
