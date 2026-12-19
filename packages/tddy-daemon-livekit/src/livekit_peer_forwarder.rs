@@ -162,4 +162,13 @@ impl PeerForwarder for LiveKitPeerForwarder {
         });
         Ok(rx)
     }
+
+    fn on_deadline_elapsed(&self, peer_id: &str, status: &Status) {
+        // TODO(watcher-timeouts): implement
+        let _ = (peer_id, status);
+        unimplemented!("TODO(watcher-timeouts): LiveKitPeerForwarder::on_deadline_elapsed")
+    }
 }
+
+#[cfg(test)]
+mod tests;

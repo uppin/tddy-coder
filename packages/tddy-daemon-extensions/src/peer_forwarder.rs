@@ -35,6 +35,14 @@ pub trait PeerForwarder: Send + Sync {
         method: &str,
         body: Vec<u8>,
     ) -> Result<mpsc::Receiver<Result<Vec<u8>, Status>>, Status>;
+
+    /// The caller's deadline expired on a call to `peer_id` — a unary call, or opening a stream —
+    /// and the call was dropped unanswered; `status` is the `DEADLINE_EXCEEDED` the caller got
+    /// (`#deaf-peer` 4/5). The deadline drops the call's future, so this is the only way a
+    /// transport learns its peer went silent. Default: nothing to record.
+    fn on_deadline_elapsed(&self, peer_id: &str, status: &Status) {
+        let _ = (peer_id, status);
+    }
 }
 
 /// No transport wired: no peer is connected, and every forward is a failed precondition.
