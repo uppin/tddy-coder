@@ -14,7 +14,7 @@ use tddy_service::proto::session::StartSessionResponse;
 
 use crate::cli_agent_steps::host_launch_slots::write_slot_files_on_target;
 use crate::cli_agent_steps::host_launch_slots::write_slot_files_through_shell;
-use crate::cli_session_pointer::{place_session_pointer, PointerHost};
+use crate::cli_session_pointer::{place_session_pointer, PointerHost, PointerPlacement};
 use crate::cursor_from_spec::node_launcher_of_on;
 
 pub(super) fn log_hooks_on_the_target(
@@ -29,15 +29,17 @@ pub(super) fn log_hooks_on_the_target(
     }
 }
 
-/// Write a launch's slot files and its session pointer where its worktree is — this host, an ssh
-/// alias, or the target's shell — once the worktree is ready for the session's own hooks file.
-/// Shared by the start and the resume.
+/// Write a launch's slot files and its session pointer — the session's directory on this host,
+/// its `$HOME` session home on a target — once the worktree is ready for the session's own hooks
+/// file. Shared by the start and the resume.
+#[allow(clippy::too_many_arguments)]
 pub(super) async fn place_slot_files_and_pointer(
     fs: &dyn tddy_fs::Fs,
     spec: &tddy_coding_agent_specs::CodingAgentSpec,
     worktree_path: &std::path::Path,
     target_shell: &Option<Arc<dyn tddy_remote_shell::RemoteShell>>,
     session_pointer: Option<&tddy_core::session_pointer::SessionPointer>,
+    placement: &PointerPlacement<'_>,
     remote_host: Option<&str>,
     slots: &mut tddy_coding_agent_specs::slots::RenderedSlots,
 ) -> Result<Option<crate::cli_session_pointer::PlacedSessionPointer>, Status> {
@@ -59,7 +61,7 @@ pub(super) async fn place_slot_files_and_pointer(
         Some(shell) => write_slot_files_through_shell(slots, shell.as_ref()).await?,
         None => write_slot_files_on_target(slots, remote_host).await?,
     }
-    place_session_pointer(fs, session_pointer, worktree_path, &host).await
+    place_session_pointer(fs, session_pointer, placement, &host).await
 }
 
 pub(super) fn node_launcher_for(

@@ -35,7 +35,7 @@ use tddy_core::SessionTarget;
 use tddy_remote_shell::{InteractiveExit, RemoteShell, RemoteShellError};
 
 use crate::cli_session_pointer::{
-    record_remote_owner_from, session_pointer_path, PlacedSessionPointer, PointerHost,
+    record_remote_owner_from, target_session_pointer_path, PlacedSessionPointer, PointerHost,
     RemoteAgentPid,
 };
 use crate::remote_agent_launch::startup::settled_last_output;
@@ -83,10 +83,14 @@ const TARGET_BASE_ENV: &str = r#"HOME="$HOME" PATH="$PATH" TMPDIR="${TMPDIR:-/tm
 /// set ([`TARGET_BASE_ENV`]), the agent is told the terminal it draws on
 /// ([`tddy_pty::terminal_variables::TERMINAL_VARIABLES`] — the one the daemon's PTY emulates, as a local agent
 /// is told; `env -i` would otherwise leave it none, and an agent with no `TERM` draws without
-/// colour), then exactly `env`, then the agent is found by `argv[0]` on the target's `PATH`:
+/// colour), then exactly `env`, then the agent is found by `argv[0]` on the target's `PATH`.
+///
+/// A launch `PATH` (the session `bin` directory a session-pointer launch prepends) keeps its
+/// entries first, with the target login's own `PATH` behind them — replacing it would strand the
+/// agent without the directories its bare command resolves through:
 ///
 /// ```text
-/// exec "${SHELL:-/bin/sh}" -lc 'exec env -i HOME="$HOME" PATH="$PATH" TMPDIR="${TMPDIR:-/tmp}" ${SSH_AUTH_SOCK:+SSH_AUTH_SOCK="$SSH_AUTH_SOCK"} TERM='\''xterm-256color'\'' COLORTERM='\''truecolor'\'' K='\''V'\'' … '\''<agent>'\'' …'
+/// exec "${SHELL:-/bin/sh}" -lc 'exec env -i HOME="$HOME" PATH="$PATH" TMPDIR="${TMPDIR:-/tmp}" ${SSH_AUTH_SOCK:+SSH_AUTH_SOCK="$SSH_AUTH_SOCK"} TERM='\''xterm-256color'\'' COLORTERM='\''truecolor'\'' K='\''V'\'' PATH='\''<bin>'\''"$PATH" … '\''<agent>'\'' …'
 /// ```
 pub fn target_login_exec(argv: &[String], env: &[(String, String)]) -> String {
     let mut inner = format!("exec env -i {TARGET_BASE_ENV}");
@@ -94,7 +98,11 @@ pub fn target_login_exec(argv: &[String], env: &[(String, String)]) -> String {
         inner.push_str(&format!(" {name}={}", shell_single_quote(value)));
     }
     for (name, value) in env {
-        inner.push_str(&format!(" {name}={}", shell_single_quote(value)));
+        if name == "PATH" {
+            inner.push_str(&format!(" PATH={}:\"$PATH\"", shell_single_quote(value)));
+        } else {
+            inner.push_str(&format!(" {name}={}", shell_single_quote(value)));
+        }
     }
     for argument in argv {
         inner.push_str(&format!(" {}", shell_single_quote(argument)));
@@ -212,8 +220,8 @@ pub struct RemoteLaunch<'a> {
     /// transport's client. A file the agent's argv names in it is copied into `worktree`'s `.tddy/`
     /// on the target, and the argument rewritten to that copy.
     pub session_dir: &'a Path,
-    /// The session pointer already placed in `worktree` on the target, when the launch placed one:
-    /// rewritten there with the agent as its owner once the agent has started.
+    /// The session pointer already placed under the target's `$HOME` on the target, when the
+    /// launch placed one: rewritten there with the agent as its owner once the agent has started.
     pub pointer: Option<&'a SessionPointer>,
     /// How long the agent must stay up for the launch to count as started. An agent — or a
     /// transport — that exits within it fails the launch with its last output.
@@ -654,8 +662,18 @@ async fn recorded_owner(
 ) -> Result<Option<SessionPointerOwner>, RemoteLaunchError> {
     let owner = match remote.pointer {
         Some(pointer) => {
+            // The pointer the placement wrote: the same target-absolute session-home file.
+            let path = target_session_pointer_path(remote.shell.as_ref(), session_id)
+                .await
+                .map_err(|status| {
+                    RemoteLaunchError::Shell(RemoteShellError::Spawn(format!(
+                        "the session pointer's owner could not be recorded: {}",
+                        status.message()
+                    )))
+                })?;
             let placed = PlacedSessionPointer {
-                path: session_pointer_path(remote.worktree),
+                path,
+                bin_dir: None,
                 host: PointerHost::Remote {
                     shell: Arc::clone(&remote.shell),
                 },
@@ -853,6 +871,26 @@ mod tests {
         assert_eq!(
             command,
             r#"cd '/home/dev/repo/.worktrees/s1' && mkdir -p .tddy/agents && printf %s "$$" > '.tddy/agents/s1.pid' && exec "${SHELL:-/bin/sh}" -lc 'exec env -i HOME="$HOME" PATH="$PATH" TMPDIR="${TMPDIR:-/tmp}" ${SSH_AUTH_SOCK:+SSH_AUTH_SOCK="$SSH_AUTH_SOCK"} TERM='\''xterm-256color'\'' COLORTERM='\''truecolor'\'' ANTHROPIC_MODEL='\''opus'\'' '\''claude'\'' '\''--model'\'' '\''opus'\'''"#
+        );
+    }
+
+    #[test]
+    fn a_launch_path_is_prepended_to_the_target_login_path_instead_of_replacing_it() {
+        // Given the agent's bare command and a launch env carrying the session bin dir
+        let argv = strings(&["acme"]);
+        let env = [(
+            "PATH".to_string(),
+            "/home/dev/.tddy/sessions/s1/bin".to_string(),
+        )];
+
+        // When
+        let command = target_login_exec(&argv, &env);
+
+        // Then the wrapper dir leads, with the target login's own PATH behind it
+        // (single quotes arrive `'\''`-escaped in the `-lc` argument, `"$PATH"` does not)
+        assert!(
+            command.contains(r#"PATH='\''/home/dev/.tddy/sessions/s1/bin'\'':"$PATH""#),
+            "{command}"
         );
     }
 

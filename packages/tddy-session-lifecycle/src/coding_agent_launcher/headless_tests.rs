@@ -481,15 +481,18 @@ async fn a_headless_codex_carries_tddy_tools_inline_with_its_variables_in_the_co
         .expect("the codex CLI is settled");
 
     // Then the server reaches codex inline with no environment, started in the conversation's
-    // directory, where its pointer carries the variables instead
+    // directory, naming its pointer file directly — and the agent's `PATH` carries the
+    // conversation's wrapper first
     let server = command
         .mcp_server
         .clone()
         .expect("codex is handed its MCP server inline");
     let conversation_dir = data_dir.path().join(CONVERSATION);
-    let pointer = tddy_core::session_pointer::find_session_pointer(&conversation_dir)
+    let pointer_file = conversation_dir.join("session.json");
+    let pointer = tddy_core::session_pointer::read_session_pointer(&pointer_file)
         .expect("the pointer is readable")
-        .map(|(_, pointer)| pointer.remote);
+        .map(|pointer| pointer.remote);
+    let wrapper = conversation_dir.join("bin/tddy-tools");
     assert_eq!(
         (
             server.name,
@@ -499,19 +502,32 @@ async fn a_headless_codex_carries_tddy_tools_inline_with_its_variables_in_the_co
             server.cwd,
             command.env,
             pointer,
+            std::fs::read_to_string(&wrapper).expect("the wrapper is written"),
         ),
         (
             TDDY_TOOLS_SERVER.to_string(),
             PathBuf::from(TDDY_TOOLS_PATH),
-            vec![TDDY_TOOLS_MCP_ARG.to_string()],
+            vec![
+                "--session-file".to_string(),
+                pointer_file.to_string_lossy().into_owned(),
+                TDDY_TOOLS_MCP_ARG.to_string(),
+            ],
             Vec::new(),
-            Some(conversation_dir),
-            Vec::new(),
+            Some(conversation_dir.clone()),
+            vec![(
+                "PATH".to_string(),
+                conversation_dir.join("bin").to_string_lossy().into_owned(),
+            )],
             Some(std::collections::BTreeMap::from([
                 ("TDDY_REMOTE_SESSION_ID".to_string(), SESSION_ID.to_string()),
                 (SESSION_TOKEN_ENV_NAME.to_string(), MINTED_TOKEN.to_string()),
                 (CONVERSATION_ID_ENV.to_string(), CONVERSATION.to_string()),
             ])),
+            format!(
+                "#!/bin/sh\nexec '{}' --session-file '{}' \"$@\"\n",
+                TDDY_TOOLS_PATH,
+                pointer_file.display()
+            ),
         )
     );
 }

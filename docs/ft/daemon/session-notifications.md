@@ -134,9 +134,9 @@ tddy-tools notify "Parallel run finished" --body "4 done, **1 blocked**" --level
 - **Credentials come from the session pointer.** The launch writes `TDDY_SESSION_ID`,
   `TDDY_OS_USER`, `TDDY_HOOK_TOKEN` and exactly one of `TDDY_DAEMON_SOCKET` (the session OS user's
   agent-tool socket, which a daemon-launched agent is always given) or `TDDY_DAEMON_URL` into the `notify` map of the owner-only
-  `<worktree>/.tddy/session.json`, at start and again at resume; the agent process is given none of
-  them as variables, and when neither `--session-file` nor a session-naming environment variable is
-  set, the command adopts them from the pointer it finds at or above its cwd.
+  `<session_dir>/session.json` under `<tddy_home>`, at start and again at resume; the agent process is given none of
+  them as variables, and the command adopts them through the per-session `bin/tddy-tools` wrapper
+  on its `PATH` (or an explicit `--session-file`).
   These are the credentials the session's hooks already hold, so they
   grant nothing new — see
   [Claude Code CLI session § Notifying the operator](claude-cli-session.md#notifying-the-operator).

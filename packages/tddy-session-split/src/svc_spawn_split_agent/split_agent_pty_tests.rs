@@ -86,6 +86,7 @@ async fn the_split_agents_pty_sees_no_unlisted_daemon_variable() {
     let spec = tddy_coding_agent_specs::embedded_spec("claude").expect("claude is built in");
     let stub = an_env_recording_agent();
     let context_dir = tempfile::tempdir().expect("context dir");
+    let session_dir = tempfile::tempdir().expect("session dir");
     let manager = CliSessionManager::new();
 
     // When
@@ -97,6 +98,7 @@ async fn the_split_agents_pty_sees_no_unlisted_daemon_variable() {
             session_id: "019d105b-ac0f-78d3-9a89-409731145a60",
             session_type: "claude-cli",
             context_dir: context_dir.path().to_path_buf(),
+            session_tools_bin_dir: session_dir.path().join("bin"),
             model: "opus",
             argv: vec![stub.program().to_string_lossy().into_owned()],
             os_user: None,
@@ -116,6 +118,13 @@ async fn the_split_agents_pty_sees_no_unlisted_daemon_variable() {
         );
     }
     assert!(env.contains_key("PATH"), "PATH is a base variable");
+    let bin_prefix = format!("{}:", session_dir.path().join("bin").display());
+    assert!(
+        env.get("PATH")
+            .is_some_and(|path| path.starts_with(&bin_prefix)),
+        "the session tools bin is first on the split agent's PATH: {:?}",
+        env.get("PATH")
+    );
 }
 
 #[tokio::test]
@@ -124,6 +133,7 @@ async fn the_split_agents_pty_carries_its_specs_launch_variables() {
     let spec = tddy_coding_agent_specs::embedded_spec("claude").expect("claude is built in");
     let stub = an_env_recording_agent();
     let context_dir = tempfile::tempdir().expect("context dir");
+    let session_dir = tempfile::tempdir().expect("session dir");
     let manager = CliSessionManager::new();
 
     // When the split agent is spawned
@@ -135,6 +145,7 @@ async fn the_split_agents_pty_carries_its_specs_launch_variables() {
             session_id: "019d105b-ac0f-78d3-9a89-409731145a61",
             session_type: "claude-cli",
             context_dir: context_dir.path().to_path_buf(),
+            session_tools_bin_dir: session_dir.path().join("bin"),
             model: "opus",
             argv: vec![stub.program().to_string_lossy().into_owned()],
             os_user: None,

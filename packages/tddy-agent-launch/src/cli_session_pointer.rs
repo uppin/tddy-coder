@@ -4,11 +4,12 @@
 //!
 //! The generic CLI launch hands a managed workflow's `TDDY_SOCKET` (with `TDDY_SESSION_DIR` and
 //! `TDDY_REPO_DIR`) to the agent's tool server registration only, and the operator-notify session
-//! (`session_activity::notify_env`) to nobody. Both are written instead as the `.tddy/session.json`
-//! pointer n15 introduced for headless agents ([`tddy_core::session_pointer::SessionPointer`]), in
-//! the session's worktree, git-excluded through `info/exclude` when the worktree is a checkout
-//! ([`tddy_core::turn_files::exclude_from_git`]). `tddy-tools` walks up from its cwd to it
-//! (`packages/tddy-tools/docs/session-resolution.md`).
+//! (`session_activity::notify_env`) to nobody. Both are written instead as the session pointer
+//! ([`tddy_core::session_pointer::SessionPointer`]) under `<tddy_home>` —
+//! `<session_dir>/session.json` on this host, `$HOME/.tddy/sessions/<session_id>/session.json` on
+//! an ssh target — and exposed to the agent through a per-session `bin/tddy-tools` wrapper on its
+//! `PATH` (`#session-isolation` 4/5). Nothing is written into the worktree, and no upward walk
+//! finds the pointer (`packages/tddy-tools/docs/session-resolution.md`).
 //!
 //! Lifecycle: written at every start and resume (a stale one is replaced), kept while the agent
 //! runs, removed when the agent exits ([`removing_session_pointer_on_exit`]) and when the session is
@@ -21,7 +22,10 @@
 use std::path::{Path, PathBuf};
 
 use tddy_cli_sessions::cli_session_manager::ExitHook;
-use tddy_core::session_pointer::{SessionPointer, SessionPointerOwner, SESSION_POINTER_FILE};
+use tddy_core::session_pointer::{
+    write_session_tools_wrapper_on, SessionPointer, SessionPointerOwner, SESSION_POINTER_FILENAME,
+    SESSION_TOOLS_BIN_SUBDIR,
+};
 use tddy_rpc::Status;
 
 use tddy_remote_shell::{ExecRequest, RemoteShell, RemoteShellError, SshShell};
@@ -66,7 +70,7 @@ pub(crate) fn session_pointer_of(
     })
 }
 
-/// The host a session's worktree, and so its pointer, is on (`#agent-tools 21/28`).
+/// The host a session's agent runs on, and so where its pointer lives (`#agent-tools 21/28`).
 #[derive(Clone)]
 pub(crate) enum PointerHost {
     /// This host.
@@ -111,25 +115,47 @@ fn remote_status(error: &RemoteShellError) -> Status {
     }
 }
 
-/// A pointer a launch placed, and the host it is on: what its agent's exit removes.
+/// A pointer a launch placed, and the host it is on: what its agent's exit removes, and whose
+/// `bin` directory the agent's `PATH` carries.
 #[derive(Clone)]
 pub(crate) struct PlacedSessionPointer {
     pub(crate) path: PathBuf,
+    /// The session's per-session tools `bin` directory: `<session_dir>/bin` on this host, the
+    /// resolved target-absolute directory on a target. `None` when the launch placed no wrapper
+    /// (a target with no `tddy-tools` to wrap): then the agent's `PATH` is left alone.
+    pub(crate) bin_dir: Option<PathBuf>,
     pub(crate) host: PointerHost,
 }
 
-/// Where `worktree`'s pointer lives.
-pub(crate) fn session_pointer_path(worktree: &Path) -> PathBuf {
-    worktree.join(SESSION_POINTER_FILE)
+/// Where the pointer of a session in `session_dir` lives: `<session_dir>/session.json`, under
+/// `<tddy_home>` — never in a repository.
+pub(crate) fn session_pointer_path(session_dir: &Path) -> PathBuf {
+    session_dir.join(SESSION_POINTER_FILENAME)
 }
 
-/// Write `pointer` into `worktree` on `host`, git-excluded and owner-only, returning what to remove
-/// when the agent exits. On an ssh target the pointer is placed through the remote-shell port.
-/// `None` writes nothing.
+/// The session's per-session tools directory: `<session_dir>/bin`, home of the `tddy-tools`
+/// wrapper the agent finds on its `PATH`.
+pub(crate) fn session_tools_bin_dir(session_dir: &Path) -> PathBuf {
+    session_dir.join(SESSION_TOOLS_BIN_SUBDIR)
+}
+
+/// What a pointer placement needs beyond the pointer: the session's directory on this host, its
+/// id (the target-side home for a remote launch), and the resolved `tddy-tools` binary the local
+/// wrapper execs.
+pub(crate) struct PointerPlacement<'a> {
+    pub(crate) session_dir: &'a Path,
+    pub(crate) session_id: &'a str,
+    pub(crate) real_tddy_tools: &'a Path,
+}
+
+/// Write `pointer` for `placement` on `host` — `<session_dir>/session.json` (owner-only) with its
+/// `bin/tddy-tools` wrapper on this host, `$HOME/.tddy/sessions/<session_id>/session.json` with
+/// its wrapper on a target — returning what to remove when the agent exits and what `bin` directory
+/// the agent's `PATH` carries. `None` writes nothing.
 pub(crate) async fn place_session_pointer(
     fs: &dyn tddy_fs::Fs,
     pointer: Option<&SessionPointer>,
-    worktree: &Path,
+    placement: &PointerPlacement<'_>,
     host: &PointerHost,
 ) -> Result<Option<PlacedSessionPointer>, Status> {
     let Some(pointer) = pointer else {
@@ -137,22 +163,33 @@ pub(crate) async fn place_session_pointer(
     };
     match host {
         PointerHost::Ssh { shell } => {
-            let path = place_session_pointer_through(shell, pointer, worktree).await?;
+            let (path, bin_dir) =
+                place_session_pointer_through(shell, pointer, placement.session_id).await?;
             Ok(Some(PlacedSessionPointer {
                 path,
+                bin_dir,
                 host: host.clone(),
             }))
         }
         PointerHost::Remote { shell } => {
-            let path = place_session_pointer_through(shell.as_ref(), pointer, worktree).await?;
+            let (path, bin_dir) =
+                place_session_pointer_through(shell.as_ref(), pointer, placement.session_id)
+                    .await?;
             Ok(Some(PlacedSessionPointer {
                 path,
+                bin_dir,
                 host: host.clone(),
             }))
         }
         PointerHost::Local => {
-            let path = place_session_pointer_locally(fs, pointer, worktree)?;
+            let path = place_session_pointer_locally(
+                fs,
+                pointer,
+                placement.session_dir,
+                placement.real_tddy_tools,
+            )?;
             Ok(Some(PlacedSessionPointer {
+                bin_dir: Some(session_tools_bin_dir(placement.session_dir)),
                 path,
                 host: PointerHost::Local,
             }))
@@ -160,19 +197,36 @@ pub(crate) async fn place_session_pointer(
     }
 }
 
-/// Write `pointer` into `worktree` on this host, git-excluded and owner-only, returning its path.
+/// The target-absolute path of `session_id`'s session pointer on the target `shell` reaches:
+/// the same `$HOME/.tddy/sessions/<session_id>/session.json` the placement writes.
+pub(crate) async fn target_session_pointer_path(
+    shell: &dyn RemoteShell,
+    session_id: &str,
+) -> Result<PathBuf, Status> {
+    if session_id.trim().is_empty() {
+        return Err(Status::internal(
+            "the session pointer has no session id naming its directory on the target".to_string(),
+        ));
+    }
+    let tooling = crate::slot_files_over_shell::resolve_target_session_tooling(shell).await?;
+    Ok(PathBuf::from(format!(
+        "{}/.tddy/sessions/{}/session.json",
+        tooling.home, session_id
+    )))
+}
+
+/// Write `pointer` into `session_dir` on this host (owner-only, never git-excluded: the session
+/// directory is under `<tddy_home>`) with the per-session `bin/tddy-tools` wrapper exec'ing
+/// `real_tddy_tools`, returning the pointer path.
 pub(crate) fn place_session_pointer_locally(
     fs: &dyn tddy_fs::Fs,
     pointer: &SessionPointer,
-    worktree: &Path,
+    session_dir: &Path,
+    real_tddy_tools: &Path,
 ) -> Result<PathBuf, Status> {
-    let path = session_pointer_path(worktree);
+    let path = session_pointer_path(session_dir);
     let contents = serde_json::to_vec_pretty(pointer)
         .map_err(|e| Status::internal(format!("the session pointer cannot be encoded: {e}")))?;
-    if inside_a_git_checkout(worktree)? {
-        tddy_core::turn_files::exclude_from_git(worktree, &format!("/{SESSION_POINTER_FILE}"))
-            .map_err(|e| Status::internal(e.to_string()))?;
-    }
     if let Some(dir) = path.parent() {
         fs.create_dir_all(dir)
             .map_err(|e| Status::internal(format!("failed to create {}: {e}", dir.display())))?;
@@ -184,6 +238,18 @@ pub(crate) fn place_session_pointer_locally(
                 path.display()
             ))
         })?;
+    write_session_tools_wrapper_on(
+        fs,
+        &session_tools_bin_dir(session_dir),
+        real_tddy_tools,
+        &path,
+    )
+    .map_err(|e| {
+        Status::internal(format!(
+            "failed to write the session tools wrapper beside {}: {e}",
+            path.display()
+        ))
+    })?;
     Ok(path)
 }
 
@@ -226,12 +292,30 @@ impl RemoteAgentPid {
         }
     }
 
-    /// The `pid=…` assignment the owner record runs: the read, and for a pid file its removal.
+    /// The `pid=…` assignment the owner record runs: the read, and for a pid file its removal —
+    /// plus the removal of its now-empty parent directories, so the worktree keeps no trace of
+    /// the pid file (`rmdir` only removes empty directories). A directory that is not empty is
+    /// not an error: the whole record runs under `set -e`, so each `rmdir` carries its own
+    /// `|| true` — `2>/dev/null` alone only hides the complaint, and the failure would still
+    /// abort the owner record.
     fn consume_snippet(&self) -> String {
         match self {
             Self::File(path) => {
                 let file = shell_single_quote(&path.to_string_lossy());
-                format!("pid=$(cat {file}); rm -f {file};")
+                let mut clear = format!("pid=$(cat {file}); rm -f {file};");
+                if let Some(parent) = path.parent() {
+                    clear.push_str(&format!(
+                        " rmdir {} 2>/dev/null || true;",
+                        shell_single_quote(&parent.to_string_lossy())
+                    ));
+                    if let Some(grandparent) = parent.parent() {
+                        clear.push_str(&format!(
+                            " rmdir {} 2>/dev/null || true;",
+                            shell_single_quote(&grandparent.to_string_lossy())
+                        ));
+                    }
+                }
+                clear
             }
             Self::TmuxPane(_) => format!("pid=$({});", self.read_command()),
         }
@@ -247,13 +331,9 @@ impl RemoteAgentPid {
 pub(crate) async fn record_remote_owner(
     placed: &PlacedSessionPointer,
     pointer: &SessionPointer,
+    worktree: &Path,
     session_id: &str,
 ) -> Result<SessionPointerOwner, Status> {
-    let worktree = placed
-        .path
-        .parent()
-        .and_then(Path::parent)
-        .unwrap_or(&placed.path);
     let pid = RemoteAgentPid::File(worktree.join(remote_agent_pid_file(session_id)));
     record_remote_owner_from(placed, pointer, &pid).await
 }
@@ -312,9 +392,9 @@ pub(crate) async fn record_remote_owner_from(
 }
 
 /// Whether `worktree` lies in a git checkout — one of its own, or one of a directory above it. Only
-/// a checkout can commit the pointer, so only a checkout's `info/exclude` needs it: a session whose
+/// a checkout can commit a session file, so only a checkout's `info/exclude` needs it: a session whose
 /// worktree is no checkout at all (a peer given a plain directory, a resume in its session
-/// directory) gets its pointer with nothing to exclude it from — the session's hooks directory
+/// directory) gets its hooks with nothing to exclude them from — the session's hooks directory
 /// likewise (`session_hooks_worktree`). Refused when git cannot be run.
 pub(crate) fn inside_a_git_checkout(worktree: &Path) -> Result<bool, Status> {
     std::process::Command::new("git")
@@ -332,20 +412,56 @@ pub(crate) fn inside_a_git_checkout(worktree: &Path) -> Result<bool, Status> {
         })
 }
 
-/// Remove `worktree`'s pointer on `host`, if any: the session is gone.
+/// Remove the session's pointer — `<session_dir>/session.json` on this host,
+/// `$HOME/.tddy/sessions/<session_id>/session.json` on a target — if any: the session is gone.
+/// The wrapper beside it stays: a resume rewrites both, and the session directory goes with the
+/// delete.
 pub(crate) async fn remove_session_pointer(
     fs: &dyn tddy_fs::Fs,
-    worktree: &Path,
+    session_dir: &Path,
+    session_id: &str,
     host: &PointerHost,
 ) {
-    remove_placed_pointer(
-        fs,
-        &PlacedSessionPointer {
-            path: session_pointer_path(worktree),
-            host: host.clone(),
-        },
-    )
-    .await;
+    match host {
+        PointerHost::Local => {
+            remove_pointer_file(fs, &session_pointer_path(session_dir));
+        }
+        PointerHost::Ssh { shell } => {
+            remove_session_pointer_on_target(shell, shell.alias(), session_id).await;
+        }
+        PointerHost::Remote { shell } => {
+            remove_session_pointer_on_target(
+                shell.as_ref(),
+                &shell.address().to_string(),
+                session_id,
+            )
+            .await;
+        }
+    }
+}
+
+/// Remove `$HOME/.tddy/sessions/<session_id>/session.json` on the target: `$HOME` expands on the
+/// target, so only the session id travels quoted.
+async fn remove_session_pointer_on_target(shell: &dyn RemoteShell, alias: &str, session_id: &str) {
+    let removed = shell
+        .exec(ExecRequest::new(format!(
+            "rm -f \"$HOME\"/.tddy/sessions/{}/session.json",
+            shell_single_quote(session_id)
+        )))
+        .await;
+    match removed {
+        Err(e) => {
+            log::warn!("could not remove the session pointer on {alias}: {e}");
+        }
+        Ok(output) if output.status != 0 => {
+            log::warn!(
+                "could not remove the session pointer on {alias}: the command exited with status {}: {}",
+                output.status,
+                String::from_utf8_lossy(&output.stderr).trim()
+            );
+        }
+        Ok(_) => {}
+    }
 }
 
 /// Remove `placed`, on the host it is on.

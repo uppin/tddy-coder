@@ -2,14 +2,16 @@
 //!
 //! Changeset: `docs/dev/changesets/2026-11-05-agent-tools-headless-driver.md`.
 //!
-//! A `tddy-tools` process finds its session in this order:
+//! A `tddy-tools` process finds its session in this order (`#session-isolation` 4/5):
 //!
 //! 1. an explicit `--socket <path>`;
-//! 2. an explicit `--session-file <path>`, read directly without walking ancestor directories;
+//! 2. an explicit `--session-file <path>`, read directly without walking ancestor directories
+//!    (what the per-session `bin/tddy-tools` wrapper on the agent's `PATH` passes);
 //! 3. session-naming environment variables (`TDDY_REMOTE_SESSION_ID`, `TDDY_REMOTE_DAEMON_SOCKET`,
-//!    `TDDY_SANDBOX_TOOL_IPC`, `TDDY_SESSION_ID`, `TDDY_SOCKET`, trimmed non-empty);
-//! 4. the nearest `.tddy/session.json` at or above its cwd, which the backend writes before each
-//!    headless turn ([`tddy_core::session_pointer`]).
+//!    `TDDY_SANDBOX_TOOL_IPC`, `TDDY_SESSION_ID`, `TDDY_SOCKET`, trimmed non-empty).
+//!
+//! A `.tddy/session.json` in the working directory or above it is never consulted: session
+//! pointers live under `<tddy_home>`, never in a repository.
 //!
 //! When none names a session, resolution returns [`SessionNotFound::Nowhere`], never a silent
 //! local run.
@@ -94,8 +96,9 @@ impl std::fmt::Display for SessionNotFound {
         match self {
             SessionNotFound::Nowhere { cwd } => write!(
                 f,
-                "no session to report to: pass --socket <path>, run from a directory at or below \
-                 a .tddy/session.json (searched upward from {}), or set TDDY_SOCKET",
+                "no session to report to: pass --socket <path> or --session-file <path>, or set one \
+                 of TDDY_REMOTE_SESSION_ID, TDDY_REMOTE_DAEMON_SOCKET, TDDY_SANDBOX_TOOL_IPC, \
+                 TDDY_SESSION_ID, TDDY_SOCKET (from {})",
                 cwd.display()
             ),
             SessionNotFound::UnreadablePointer { path, cause } => write!(
@@ -181,9 +184,9 @@ fn non_empty_env(env: &dyn Fn(&str) -> Option<String>, name: &str) -> Option<Str
 
 /// The session for a process given `explicit_socket` (`--socket`), `explicit_session_file`
 /// (`--session-file`), running in `cwd`, whose environment is `env`: checks `--socket`,
-/// `--session-file`, session-naming environment variables (`TDDY_REMOTE_SESSION_ID`,
-/// `TDDY_REMOTE_DAEMON_SOCKET`, `TDDY_SANDBOX_TOOL_IPC`, `TDDY_SESSION_ID`, `TDDY_SOCKET`),
-/// and finally the legacy upward pointer walk.
+/// `--session-file`, then session-naming environment variables (`TDDY_REMOTE_SESSION_ID`,
+/// `TDDY_REMOTE_DAEMON_SOCKET`, `TDDY_SANDBOX_TOOL_IPC`, `TDDY_SESSION_ID`, `TDDY_SOCKET`).
+/// A `.tddy/session.json` in `cwd` or above it is never consulted (`#session-isolation` 4/5).
 pub fn resolve_session_with_file(
     explicit_socket: Option<&Path>,
     explicit_session_file: Option<&Path>,
@@ -228,18 +231,9 @@ pub fn resolve_session_with_file(
             source: SessionSource::Env,
         });
     }
-    let pointer = tddy_core::session_pointer::find_session_pointer(cwd).map_err(|e| {
-        SessionNotFound::UnreadablePointer {
-            path: e.path,
-            cause: UnreadablePointerCause::Invalid(e.reason),
-        }
-    })?;
-    match pointer {
-        Some((path, pointer)) => resolve_pointer(path, pointer),
-        None => Err(SessionNotFound::Nowhere {
-            cwd: cwd.to_path_buf(),
-        }),
-    }
+    Err(SessionNotFound::Nowhere {
+        cwd: cwd.to_path_buf(),
+    })
 }
 
 /// The session this process reports to: [`resolve_session_with_file`] from its cwd and its
@@ -280,7 +274,7 @@ pub fn adopt_session(session: &ResolvedSession) {
 }
 
 /// The variables [`adopt_session`] sets for `session`. Of a pointer's `notify` map, only the names
-/// `tddy-tools notify` reads: a pointer is a file found by walking up from the cwd, and must not be
+/// `tddy-tools notify` reads: a pointer is a file named by `--session-file`, and must not be
 /// able to set `PATH` or anything else in this process.
 pub fn session_environment(session: &ResolvedSession) -> Vec<(String, String)> {
     let path = |path: &Path| path.to_string_lossy().into_owned();

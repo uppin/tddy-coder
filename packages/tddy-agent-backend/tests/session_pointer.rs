@@ -8,8 +8,9 @@ use std::path::{Path, PathBuf};
 
 use pretty_assertions::assert_eq;
 use tddy_agent_backend::session_pointer::{
-    find_session_pointer, read_session_pointer, read_session_pointer_on, SessionPointer,
-    SessionPointerHeld, SessionPointerOwner, SESSION_POINTER_FILE, SESSION_POINTER_FILENAME,
+    prepend_path_entry, read_session_pointer, read_session_pointer_on, write_session_tools_wrapper,
+    SessionPointer, SessionPointerHeld, SessionPointerOwner, SESSION_POINTER_FILENAME,
+    SESSION_TOOLS_BIN_SUBDIR,
 };
 use tddy_agent_backend::turn_files::TurnFiles;
 
@@ -53,38 +54,42 @@ fn an_exited_process_on_this_host() -> SessionPointerOwner {
     }
 }
 
-/// The turn files of one turn that wrote `pointer` in `checkout`, kept for as long as the value is.
-fn a_turn_holding(checkout: &Path, pointer: &SessionPointer) -> TurnFiles {
+/// A session directory under `<tddy_home>`: where turns write their pointer, never the checkout.
+fn a_session_dir() -> tempfile::TempDir {
+    tempfile::tempdir().expect("session dir")
+}
+
+/// The turn files of one turn that wrote `pointer` in `session_dir`, kept for as long as the value is.
+fn a_turn_holding(session_dir: &Path, pointer: &SessionPointer) -> TurnFiles {
     let mut turn = TurnFiles::default();
-    turn.write_session_pointer(checkout, pointer)
+    turn.write_session_pointer(session_dir, pointer)
         .expect("the first session's pointer is written");
     turn
 }
 
-/// The pointer in `checkout`, as a `tddy-tools` there would find it.
-fn the_pointer_found_in(checkout: &Path) -> Option<SessionPointer> {
-    find_session_pointer(checkout)
+/// The pointer in `session_dir`, as the session's wrapper reaches it.
+fn the_pointer_found_in(session_dir: &Path) -> Option<SessionPointer> {
+    read_session_pointer(&session_dir.join(SESSION_POINTER_FILENAME))
         .expect("the pointer is readable")
-        .map(|(_, pointer)| pointer)
 }
 
 #[test]
 fn a_held_pointer_for_another_session_is_not_overwritten() {
-    // Given — a session whose owner (this process) is alive holds the checkout's pointer
-    let checkout = a_checkout();
+    // Given — a session whose owner (this process) is alive holds the session dir's pointer
+    let session_dir = a_session_dir();
     let held = a_pointer(
-        checkout.path(),
+        session_dir.path(),
         FIRST_SOCKET,
         Some(SessionPointerOwner::this_process()),
     );
-    let _first_turn = a_turn_holding(checkout.path(), &held);
+    let _first_turn = a_turn_holding(session_dir.path(), &held);
 
-    // When — a second session's turn starts in the same checkout
+    // When — a second session's turn starts in the same session dir
     let mut second_turn = TurnFiles::default();
     let refused = second_turn.write_session_pointer(
-        checkout.path(),
+        session_dir.path(),
         &a_pointer(
-            checkout.path(),
+            session_dir.path(),
             SECOND_SOCKET,
             Some(SessionPointerOwner::this_process()),
         ),
@@ -94,11 +99,11 @@ fn a_held_pointer_for_another_session_is_not_overwritten() {
     assert_eq!(
         (
             refused.map_err(|e| e.to_string()),
-            the_pointer_found_in(checkout.path())
+            the_pointer_found_in(session_dir.path())
         ),
         (
             Err(SessionPointerHeld {
-                path: checkout.path().join(SESSION_POINTER_FILE),
+                path: session_dir.path().join(SESSION_POINTER_FILENAME),
                 socket: Some(PathBuf::from(FIRST_SOCKET)),
                 owner: SessionPointerOwner::this_process(),
             }
@@ -111,33 +116,32 @@ fn a_held_pointer_for_another_session_is_not_overwritten() {
 #[test]
 fn a_pointer_whose_owner_is_gone_is_replaced_by_the_next_session() {
     // Given — a pointer a crashed daemon left: its owner has exited
-    let checkout = a_checkout();
+    let session_dir = a_session_dir();
     let stale = a_pointer(
-        checkout.path(),
+        session_dir.path(),
         FIRST_SOCKET,
         Some(an_exited_process_on_this_host()),
     );
-    std::fs::create_dir_all(checkout.path().join(".tddy")).expect(".tddy");
     std::fs::write(
-        checkout.path().join(SESSION_POINTER_FILE),
+        session_dir.path().join(SESSION_POINTER_FILENAME),
         serde_json::to_vec(&stale).expect("encode"),
     )
     .expect("the stale pointer");
     let next = a_pointer(
-        checkout.path(),
+        session_dir.path(),
         SECOND_SOCKET,
         Some(SessionPointerOwner::this_process()),
     );
 
     // When
     let mut turn = TurnFiles::default();
-    let written = turn.write_session_pointer(checkout.path(), &next);
+    let written = turn.write_session_pointer(session_dir.path(), &next);
 
     // Then
     assert_eq!(
         (
             written.map_err(|e| e.to_string()),
-            the_pointer_found_in(checkout.path())
+            the_pointer_found_in(session_dir.path())
         ),
         (Ok(()), Some(next))
     );
@@ -146,25 +150,25 @@ fn a_pointer_whose_owner_is_gone_is_replaced_by_the_next_session() {
 #[test]
 fn the_same_sessions_pointer_is_replaced_on_its_next_turn() {
     // Given — the pointer this session's previous turn left
-    let checkout = a_checkout();
+    let session_dir = a_session_dir();
     let previous = a_pointer(
-        checkout.path(),
+        session_dir.path(),
         FIRST_SOCKET,
         Some(SessionPointerOwner::this_process()),
     );
-    let _previous_turn = a_turn_holding(checkout.path(), &previous);
+    let _previous_turn = a_turn_holding(session_dir.path(), &previous);
     let mut again = previous.clone();
     again.session_dir = Some(PathBuf::from("/var/tddy/sessions/first"));
 
     // When
     let mut turn = TurnFiles::default();
-    let written = turn.write_session_pointer(checkout.path(), &again);
+    let written = turn.write_session_pointer(session_dir.path(), &again);
 
     // Then
     assert_eq!(
         (
             written.map_err(|e| e.to_string()),
-            the_pointer_found_in(checkout.path())
+            the_pointer_found_in(session_dir.path())
         ),
         (Ok(()), Some(again))
     );
@@ -232,5 +236,105 @@ fn read_session_pointer_returns_an_error_naming_the_file_when_json_is_invalid() 
         !error.reason.contains("not implemented"),
         "expected a JSON parse error, got: {}",
         error.reason
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn write_session_tools_wrapper_creates_an_executable_quoted_wrapper_and_prepends_path() {
+    use std::os::unix::fs::PermissionsExt;
+
+    // Given — a session dir whose path contains a space and an apostrophe, plus a target binary
+    // path with spaces
+    let root = tempfile::tempdir().expect("tempdir");
+    let session_dir = root.path().join("session 'alpha' dir");
+    let bin_dir = session_dir.join(SESSION_TOOLS_BIN_SUBDIR);
+    let real_bin = root.path().join("bin with space/tddy-tools");
+    let pointer_path = session_dir.join(SESSION_POINTER_FILENAME);
+
+    // When — writing the wrapper and prepending `bin_dir` to both an existing and empty env
+    let wrapper = write_session_tools_wrapper(&bin_dir, &real_bin, &pointer_path)
+        .expect("wrapper script is written");
+    let mut existing_env = vec![("PATH".to_string(), "/usr/bin:/bin".to_string())];
+    prepend_path_entry(&mut existing_env, &bin_dir);
+    let mut empty_env = Vec::new();
+    prepend_path_entry(&mut empty_env, &bin_dir);
+
+    // Then — `<bin_dir>/tddy-tools` is executable (`0755`), safely single-quotes both paths,
+    // forwards `"$@"`, and `prepend_path_entry` places `bin_dir` first
+    assert_eq!(wrapper, bin_dir.join("tddy-tools"));
+    let mode = std::fs::metadata(&wrapper)
+        .expect("wrapper metadata")
+        .permissions()
+        .mode()
+        & 0o777;
+    assert_eq!(mode, 0o755);
+    let body = std::fs::read_to_string(&wrapper).expect("read wrapper");
+    assert!(
+        body.starts_with("#!/bin/sh\n"),
+        "wrapper must start with #!/bin/sh, got: {body:?}"
+    );
+    assert!(
+        body.contains("--session-file"),
+        "wrapper must pass --session-file, got: {body:?}"
+    );
+    assert!(
+        body.contains("\"$@\""),
+        "wrapper must forward arguments with \"$@\", got: {body:?}"
+    );
+    assert_eq!(
+        existing_env,
+        vec![(
+            "PATH".to_string(),
+            format!("{}:/usr/bin:/bin", bin_dir.display())
+        )]
+    );
+    assert_eq!(
+        empty_env,
+        vec![("PATH".to_string(), bin_dir.display().to_string())]
+    );
+}
+
+#[test]
+fn turn_files_writes_session_pointer_into_the_session_dir_and_leaves_the_repo_untouched() {
+    // Given — a git checkout and a separate non-git session directory under `<tddy_home>`
+    let checkout = a_checkout();
+    let session_dir = tempfile::tempdir().expect("session dir");
+    let exclude_path = checkout.path().join(".git/info/exclude");
+    let exclude_before = std::fs::read_to_string(&exclude_path).unwrap_or_default();
+    let mut pointer = a_pointer(
+        checkout.path(),
+        FIRST_SOCKET,
+        Some(SessionPointerOwner::this_process()),
+    );
+    pointer.session_dir = Some(session_dir.path().to_path_buf());
+
+    // When — a headless turn writes its session pointer into `session_dir` and then ends
+    let pointer_path = session_dir.path().join(SESSION_POINTER_FILENAME);
+    {
+        let mut turn = TurnFiles::default();
+        turn.write_session_pointer(session_dir.path(), &pointer)
+            .expect("write session pointer into session_dir");
+
+        // Then — `<session_dir>/session.json` exists, `<checkout>/.tddy/session.json` does NOT,
+        // and `.git/info/exclude` is untouched
+        assert!(
+            pointer_path.exists(),
+            "expected pointer at {}",
+            pointer_path.display()
+        );
+        assert!(
+            !checkout.path().join(".tddy/session.json").exists(),
+            "repo must never receive .tddy/session.json"
+        );
+        let exclude_during = std::fs::read_to_string(&exclude_path).unwrap_or_default();
+        assert_eq!(exclude_during, exclude_before);
+    }
+
+    // And dropping `TurnFiles` removes `<session_dir>/session.json`
+    assert!(
+        !pointer_path.exists(),
+        "dropping TurnFiles must remove {}",
+        pointer_path.display()
     );
 }

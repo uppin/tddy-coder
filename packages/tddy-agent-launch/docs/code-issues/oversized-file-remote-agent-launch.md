@@ -22,6 +22,7 @@ lands, because #1020 (`#target-tmux` 2/2) edits the same file — **unclaimed**
 | 2026-12-12 | 667 → 672 | #1222 (`#term-buffer` 4/5): `remote_agent_tmux_command` reuses #1218's session fragment and attaches; the changeset's "net about −5" measured the file *total* (1082 → 1032, the pinning test moved out) — production grew +5 through the new re-export and the rewritten doc comment. Not split: #1223 (`#term-buffer` 5/5) edits this file |
 | 2026-12-12 | 672 → 677 | #1223 (`#term-buffer` 5/5): the dropped-client wait prepended to `remote_agent_tmux_command` (the fragment call) with its doc comment rewritten, and the wait's re-export joins the `pub(crate) use` block. Not split — this changeset's verdict: re-measure at wrap, no split; the `#term-buffer` sweep acts on the record after the stack lands |
 | 2026-12-12 | 677 → 678 (1037 → 1038 total) | #1225 (`#target-tmux-default` 1/2): the `TmuxNotOnTarget` refusal wording extended to name the opt-out — one Display arm, one line to two. Touched, not grown meaningfully; not split: this PR's own changeset records the deferral (Prerequisites), and the successor #1226 prompts against this refusal |
+| 2026-12-18 | 1038 → 1048 total | #1246 (`#session-isolation` 4/5): import and `recorded_owner` adjustments for the `$HOME/.tddy/sessions/<id>/` target pointer; `launch_on_target` untouched. Touched, not grown meaningfully; not split: the dependent #1247 touches this file |
 
 ## What would close it
 

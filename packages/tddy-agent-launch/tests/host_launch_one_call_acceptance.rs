@@ -18,6 +18,7 @@ fn a_manifest() -> LaunchManifest {
         files: vec![ManifestFile {
             path: ".tddy/prompt.md".to_string(),
             contents: "build the thing\nwith a second line".to_string(),
+            executable: false,
         }],
         agent_argv: vec!["claude".to_string(), "--print".to_string()],
         environment: [("TDDY_SESSION".to_string(), "session-1".to_string())]

@@ -19,6 +19,7 @@ file builds, and the operator ruling defers all splits in this streak) — **unc
 |---|---|---|
 | 2026-12-14 | 594 → 638 | #1238: the per-session shim install on both launch paths (manifest env for one-call, remote-command env for legacy) with the `PATH` prepend. Not split: n5 works the same manifest seam (stack rule), operator ruling defers splits |
 | 2026-12-14 | 638 → 653 | #1239: the start and resume carry the worktree set in the manifest both paths install. Not split: n3 owns the one-call seam, operator ruling defers splits |
+| 2026-12-18 | 653 → 674 | #1246 (`#session-isolation` 4/5): the one-call manifest carries the session pointer and wrapper as absolute target paths. Not split: the dependent #1247 touches this file, so the split waits for the post-stack follow-up |
 
 ## What would close it
 

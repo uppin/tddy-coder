@@ -17,7 +17,7 @@ use tddy_agent_backend::adapters::{
 };
 use tddy_agent_backend::provider_route::{RouteSupport, RoutedAgent};
 use tddy_agent_backend::session_pointer::{
-    find_session_pointer, SessionPointer, SESSION_POINTER_FILE,
+    read_session_pointer, SessionPointer, SESSION_POINTER_FILENAME,
 };
 use tddy_agent_backend::stream::StreamResult;
 use tddy_agent_backend::turn_files::TurnFiles;
@@ -395,49 +395,53 @@ fn a_turns_files_are_git_excluded_while_they_exist_and_removed_when_the_turn_end
 }
 
 #[test]
-fn a_turns_session_pointer_is_found_from_a_directory_below_it_and_removed_with_the_turn() {
-    // Given
+fn a_turns_session_pointer_lives_in_the_session_dir_and_goes_with_the_turn() {
+    // Given — a turn running in a checkout, with its session directory under `<tddy_home>`
     let checkout = a_checkout();
-    let below = checkout.path().join("packages/app/src");
-    std::fs::create_dir_all(&below).expect("a nested directory");
+    let session_dir = tempfile::tempdir().expect("session dir");
     let mut files = TurnFiles::write(&[], checkout.path()).expect("no files");
     files
-        .write_session_pointer(checkout.path(), &a_pointer(checkout.path()))
+        .write_session_pointer(session_dir.path(), &a_pointer(checkout.path()))
         .expect("the pointer is written");
 
     // When
-    let found = find_session_pointer(&below).expect("the pointer reads");
+    let pointer_path = session_dir.path().join(SESSION_POINTER_FILENAME);
+    let found = read_session_pointer(&pointer_path).expect("the pointer reads");
     let excluded = checkout.excluded();
+    let repo_pointer = checkout.path().join(".tddy/session.json");
     drop(files);
-    let after_the_turn = find_session_pointer(&below).expect("nothing to read");
+    let after_the_turn = read_session_pointer(&pointer_path).expect("nothing to read");
 
-    // Then
+    // Then — the pointer is in the session dir (never in the repo, never git-excluded) and goes
+    // with the turn
     assert_eq!(
-        (found, excluded, after_the_turn),
+        (found, excluded, repo_pointer.exists(), after_the_turn),
         (
-            Some((
-                checkout.path().join(SESSION_POINTER_FILE),
-                a_pointer(checkout.path())
-            )),
-            vec![format!("/{SESSION_POINTER_FILE}")],
+            Some(a_pointer(checkout.path())),
+            Vec::<String>::new(),
+            false,
             None
         )
     );
 }
 
 #[test]
-fn a_session_pointer_that_does_not_parse_is_an_error_naming_the_file() {
-    // Given
+fn a_session_pointer_file_that_does_not_parse_is_replaced_by_the_next_turn() {
+    // Given — a corrupt file where the turn writes its pointer
+    let session_dir = tempfile::tempdir().expect("session dir");
+    let pointer_path = session_dir.path().join(SESSION_POINTER_FILENAME);
+    std::fs::write(&pointer_path, "not json").expect("a broken pointer");
     let checkout = a_checkout();
-    let pointer = checkout.path().join(SESSION_POINTER_FILE);
-    std::fs::create_dir_all(pointer.parent().expect("parent")).expect(".tddy");
-    std::fs::write(&pointer, "not json").expect("a broken pointer");
 
     // When
-    let found = find_session_pointer(checkout.path());
+    let mut files = TurnFiles::default();
+    files
+        .write_session_pointer(session_dir.path(), &a_pointer(checkout.path()))
+        .expect("the broken pointer is replaced");
 
     // Then
-    assert_eq!(found.map_err(|e| e.path), Err(pointer));
+    let found = read_session_pointer(&pointer_path).expect("the pointer reads");
+    assert_eq!(found, Some(a_pointer(checkout.path())));
 }
 
 #[test]

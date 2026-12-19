@@ -30,7 +30,7 @@ use std::time::Duration;
 use crate::adapters::headless::{
     render_env, EnvTemplate, HeadlessModelListing, HeadlessProtocol, SystemPromptDelivery,
 };
-use crate::adapters::{HeadlessInvocation, HeadlessRenderer, HeadlessTurn};
+use crate::adapters::{HeadlessInvocation, HeadlessMcpServer, HeadlessRenderer, HeadlessTurn};
 use crate::error::BackendError;
 use crate::provider_route::{agent_routable, HarnessRoute, RouteRefusal, RoutedAgent};
 use crate::session_pointer::{SessionPointer, SessionPointerOwner};
@@ -167,13 +167,16 @@ impl SpecHeadlessBackend {
         self.renderer.agent_id()
     }
 
-    /// The turn's parameters, read off the request as the protocol says.
+    /// The turn's parameters, read off the request as the protocol says. `pointer_path` is where
+    /// the turn's session pointer will be written: the tool server registration carries it as
+    /// `--session-file`, so the server finds the session without any upward directory walk.
     fn turn_for(
         &self,
         request: &InvokeRequest,
         system_text: Option<&str>,
         system_prompt_file: Option<&Path>,
         workdir: &Path,
+        pointer_path: Option<&Path>,
     ) -> Result<HeadlessTurn, BackendError> {
         let protocol = &self.protocol;
         let mut params = protocol.goal_params.bind(&request.hints);
@@ -184,7 +187,7 @@ impl SpecHeadlessBackend {
                     "the {} workflow registers its tool server, and the agent's spec has no tddy-tools dependency to run it",
                     self.agent_id()
                 ))
-            })?)
+            }).map(|server| with_session_file(server, pointer_path))?)
         } else {
             None
         };
@@ -280,8 +283,52 @@ impl SpecHeadlessBackend {
     }
 }
 
-/// The session pointer a turn of `request` writes in `workdir`, owned by this process: `None` when
-/// the request names no session socket to point at.
+/// The tool server registration with the turn's session pointer baked in: `--session-file`
+/// first, so the server the agent spawns finds its session without any upward directory walk.
+/// Without a pointer the registration is unchanged (the turn writes none).
+fn with_session_file(
+    mut server: HeadlessMcpServer,
+    pointer_path: Option<&Path>,
+) -> HeadlessMcpServer {
+    if let Some(path) = pointer_path {
+        let mut args = vec![
+            "--session-file".to_string(),
+            path.to_string_lossy().into_owned(),
+        ];
+        args.extend(server.args.iter().cloned());
+        server.args = args;
+    }
+    server
+}
+
+/// A per-turn scratch directory for a session pointer when the request names no session
+/// directory: unique to this process moment, under the system temp directory.
+fn headless_turn_pointer_dir() -> PathBuf {
+    std::env::temp_dir().join(format!(
+        "tddy-turn-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.as_nanos())
+    ))
+}
+
+/// The `tddy-tools` binary beside this executable: what the turn's `bin/tddy-tools` wrapper execs.
+fn sibling_tddy_tools() -> Result<PathBuf, BackendError> {
+    let exe = std::env::current_exe().map_err(|e| {
+        BackendError::InvocationFailed(format!("this executable cannot be named: {e}"))
+    })?;
+    exe.parent()
+        .map(|dir| dir.join("tddy-tools"))
+        .ok_or_else(|| {
+            BackendError::InvocationFailed(
+                "this executable has no directory holding a tddy-tools binary".to_string(),
+            )
+        })
+}
+
+/// The session pointer a turn of `request` writes under `<tddy_home>`, owned by this process:
+/// `None` when the request names no session socket to point at.
 fn turn_pointer(request: &InvokeRequest, workdir: &Path) -> Option<SessionPointer> {
     let socket = request.socket_path.clone()?;
     Some(SessionPointer {
@@ -312,10 +359,11 @@ struct TurnRead {
 #[async_trait::async_trait]
 impl CodingBackend for SpecHeadlessBackend {
     /// One workflow turn: the request mapped onto a `HeadlessTurn` by the protocol, rendered, its
-    /// files and the session pointer written in the working directory (git-excluded) and removed
-    /// when the turn ends, the program spawned in its own process group with no inherited `TDDY_*`
-    /// variable, its stdout read through the adapter, and its exit judged by the adapter — all under
-    /// the turn deadline, with a bounded stderr grace.
+    /// files written in the working directory (git-excluded) and the session pointer with its
+    /// `bin/tddy-tools` wrapper written under `<tddy_home>` (removed when the turn ends), the
+    /// program spawned in its own process group with no inherited `TDDY_*` variable, its stdout
+    /// read through the adapter, and its exit judged by the adapter — all under the turn deadline,
+    /// with a bounded stderr grace.
     async fn invoke(&self, request: InvokeRequest) -> Result<InvokeResponse, BackendError> {
         // A workflow turn runs where the request says — never in whichever directory this process
         // happens to run in: the turn's files and session pointer are written there.
@@ -346,20 +394,56 @@ impl CodingBackend for SpecHeadlessBackend {
             }
             _ => (None, None),
         };
+        // The session pointer lives outside every repository: the request's session directory,
+        // or a per-turn scratch directory when the request names none. The path is fixed before
+        // the turn renders, so the tool server registration carries it as `--session-file`.
+        let pointer = turn_pointer(&request, &workdir);
+        let pointer_dir: Option<PathBuf> = pointer.as_ref().map(|_| match &request.session_dir {
+            Some(dir) => dir.clone(),
+            None => headless_turn_pointer_dir(),
+        });
+        let pointer_path = pointer_dir
+            .as_ref()
+            .map(|dir| dir.join(crate::session_pointer::SESSION_POINTER_FILENAME));
         let turn = self.turn_for(
             &request,
             system_text.as_deref(),
             system_prompt_path.as_deref(),
             &workdir,
+            pointer_path.as_deref(),
         )?;
         let invocation = self.renderer.render(&turn)?;
-        let env = self.child_env(&invocation, &request)?;
+        let mut env = self.child_env(&invocation, &request)?;
 
         let mut files: Vec<(PathBuf, Vec<u8>)> = temp_system_prompt.into_iter().collect();
         files.extend(invocation.files.iter().cloned());
         let mut turn_files = TurnFiles::write(&files, &workdir)?;
-        if let Some(pointer) = turn_pointer(&request, &workdir) {
-            turn_files.write_session_pointer(&workdir, &pointer)?;
+        // What removes the turn's scratch pointer directory when the turn ends: `None` for a
+        // pointer inside the request's session directory, which outlives the turn.
+        let mut scratch_pointer_dir = None;
+        if let (Some(pointer), Some(dir), Some(path)) = (&pointer, &pointer_dir, &pointer_path) {
+            if request.session_dir.is_none() {
+                self.fs.create_dir_all(dir).map_err(|e| {
+                    BackendError::InvocationFailed(format!(
+                        "could not create {}: {e}",
+                        dir.display()
+                    ))
+                })?;
+                scratch_pointer_dir = Some(dir.clone());
+            }
+            turn_files.write_session_pointer(dir, pointer)?;
+            let wrapper = crate::session_pointer::write_session_tools_wrapper_on(
+                &*self.fs,
+                &dir.join(crate::session_pointer::SESSION_TOOLS_BIN_SUBDIR),
+                &sibling_tddy_tools()?,
+                path,
+            )
+            .map_err(|e| BackendError::InvocationFailed(e.to_string()))?;
+            turn_files.track_written(&wrapper);
+            crate::session_pointer::prepend_path_entry(
+                &mut env,
+                &dir.join(crate::session_pointer::SESSION_TOOLS_BIN_SUBDIR),
+            );
         }
 
         log::debug!(
@@ -405,6 +489,16 @@ impl CodingBackend for SpecHeadlessBackend {
         };
         drop(group);
         drop(turn_files);
+        // The session directory outlives the turn, but a per-turn scratch pointer directory goes
+        // with it — files first (above), then the directory itself, with its wrapper.
+        if let Some(dir) = scratch_pointer_dir {
+            if let Err(e) = self.fs.remove_dir_all(&dir) {
+                log::warn!(
+                    "[headless] could not remove scratch pointer dir {}: {e}",
+                    dir.display()
+                );
+            }
+        }
         outcome
     }
 

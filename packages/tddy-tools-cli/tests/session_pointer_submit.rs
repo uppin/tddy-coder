@@ -1,6 +1,6 @@
 //! Acceptance: a `tddy-tools submit` a headless agent runs from its own shell reaches the session
-//! with no `TDDY_*` variable in its environment, through the `.tddy/session.json` pointer the
-//! backend writes in the agent's working directory (`#agent-tools 15/19`).
+//! with no `TDDY_*` variable in its environment, through the `--session-file` pointer under
+//! `<tddy_home>` (`#session-isolation` 4/5).
 //!
 //! Changeset: `docs/dev/changesets/2026-11-05-agent-tools-headless-driver.md`. The command stays the one
 //! every workflow prompt already names, so no prompt changes.
@@ -38,13 +38,16 @@ impl tddy_rpc::RpcService for ARecordingListener {
     }
 }
 
-/// A worktree with the session pointer at its root naming `socket`, and a directory below it.
-fn a_worktree_pointing_at(socket: &std::path::Path) -> tempfile::TempDir {
+/// An agent working directory, and the session's pointer under `<tddy_home>` naming `socket`.
+fn a_worktree_with_a_home_pointer_at(
+    socket: &std::path::Path,
+) -> (tempfile::TempDir, tempfile::TempDir, std::path::PathBuf) {
     let worktree = tempfile::tempdir().expect("worktree");
-    std::fs::create_dir_all(worktree.path().join(".tddy")).expect(".tddy");
     std::fs::create_dir_all(worktree.path().join("src")).expect("src");
+    let home = tempfile::tempdir().expect("tddy home");
+    let pointer = home.path().join("session.json");
     std::fs::write(
-        worktree.path().join(".tddy/session.json"),
+        &pointer,
         serde_json::json!({
             "socket": socket.to_string_lossy(),
             "repo_dir": worktree.path().to_string_lossy(),
@@ -52,13 +55,13 @@ fn a_worktree_pointing_at(socket: &std::path::Path) -> tempfile::TempDir {
         .to_string(),
     )
     .expect("pointer");
-    worktree
+    (worktree, home, pointer)
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_shell_run_tddy_tools_submit_reaches_the_session_through_the_pointer_with_no_tddy_env() {
-    // Given — the session listening on its socket, and an agent shell in a directory below the
-    // pointer whose environment has no `TDDY_*` variable
+    // Given — the session listening on its socket, and an agent shell whose environment has no
+    // `TDDY_*` variable, reaching the session through `--session-file`
     let sockets = tempfile::tempdir().expect("sockets");
     let socket = sockets.path().join("toolcall.sock");
     let listener = tokio::net::UnixListener::bind(&socket).expect("bind");
@@ -77,7 +80,7 @@ async fn a_shell_run_tddy_tools_submit_reaches_the_session_through_the_pointer_w
             endpoint.run().await;
         })
     };
-    let worktree = a_worktree_pointing_at(&socket);
+    let (worktree, _home, pointer) = a_worktree_with_a_home_pointer_at(&socket);
     let payload =
         r##"{"goal":"plan","prd":"# PRD\n\n## Summary\nFeature X","todo":"- [ ] Task 1"}"##;
 
@@ -92,6 +95,8 @@ async fn a_shell_run_tddy_tools_submit_reaches_the_session_through_the_pointer_w
                 }
             }
             cmd.current_dir(cwd)
+                .arg("--session-file")
+                .arg(&pointer)
                 .args(["submit", "--goal", "plan", "--data", payload])
                 .output()
                 .expect("run tddy-tools submit")

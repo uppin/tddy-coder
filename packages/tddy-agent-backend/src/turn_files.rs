@@ -1,17 +1,19 @@
-//! The files one headless turn writes — its MCP registration and its session pointer — and their
-//! removal when the turn ends (`#agent-tools 15/19`).
+//! The files one headless turn writes — its MCP registration, its session pointer and the
+//! pointer's `PATH` wrapper — and their removal when the turn ends (`#agent-tools 15/19`).
 //!
 //! Changeset: `docs/dev/changesets/2026-11-05-agent-tools-headless-driver.md`.
 //!
-//! A file under the agent's working directory (Cursor's `.cursor/mcp.json`, the
-//! [`crate::session_pointer::SESSION_POINTER_FILE`]) is git-excluded through the repository's
-//! `info/exclude` before it is written, so it can never land in a commit; a working directory that
-//! is not a git checkout is refused, since nothing would keep the file out of one.
+//! A file under the agent's working directory (Cursor's `.cursor/mcp.json`) is git-excluded
+//! through the repository's `info/exclude` before it is written, so it can never land in a commit;
+//! a working directory that is not a git checkout is refused, since nothing would keep the file
+//! out of one. The session pointer itself lives outside every repository, as
+//! `<session_dir>/session.json` (`#session-isolation` 4/5): it is never git-excluded, since no
+//! commit could carry it.
 
 use std::path::{Path, PathBuf};
 
 use crate::error::BackendError;
-use crate::session_pointer::{SessionPointer, SessionPointerHeld, SESSION_POINTER_FILE};
+use crate::session_pointer::{SessionPointer, SessionPointerHeld, SESSION_POINTER_FILENAME};
 
 /// The mode a turn file is written with: an MCP registration can carry the agent's tool credential.
 const OWNER_ONLY_FILE: u32 = 0o600;
@@ -59,14 +61,15 @@ impl TurnFiles {
         Ok(turn_files)
     }
 
-    /// Also writes `pointer` as `<workdir>/`[`crate::session_pointer::SESSION_POINTER_FILE`],
-    /// git-excluded, removed with the rest.
+    /// Also writes `pointer` as `<pointer_dir>/`[`crate::session_pointer::SESSION_POINTER_FILENAME`]
+    /// (`0600`, no `info/exclude`: the pointer lives under `<tddy_home>`, never in a repository),
+    /// removed with the rest on drop.
     pub fn write_session_pointer(
         &mut self,
-        workdir: &Path,
+        pointer_dir: &Path,
         pointer: &SessionPointer,
     ) -> Result<(), BackendError> {
-        let path = workdir.join(SESSION_POINTER_FILE);
+        let path = pointer_dir.join(SESSION_POINTER_FILENAME);
         let contents = serde_json::to_vec_pretty(pointer).map_err(|e| {
             BackendError::InvocationFailed(format!("the session pointer cannot be encoded: {e}"))
         })?;
@@ -76,7 +79,28 @@ impl TurnFiles {
         if let Some(held) = held_pointer(&*self.fs, &path, pointer) {
             return Err(BackendError::InvocationFailed(held.to_string()));
         }
-        self.write_one_replacing(&path, &contents, workdir)
+        if let Some(parent) = path.parent().filter(|parent| !self.fs.exists(parent)) {
+            self.fs.create_dir_all(parent).map_err(|e| {
+                BackendError::InvocationFailed(format!(
+                    "could not create {}: {e}",
+                    parent.display()
+                ))
+            })?;
+            self.created_dirs.push(parent.to_path_buf());
+        }
+        self.fs
+            .write_atomic(&path, &contents, Some(OWNER_ONLY_FILE))
+            .map_err(|e| {
+                BackendError::InvocationFailed(format!("could not write {}: {e}", path.display()))
+            })?;
+        self.written.push(path);
+        Ok(())
+    }
+
+    /// Remember `path` — written outside [`TurnFiles::write`] (the session's `bin/tddy-tools`
+    /// wrapper) — for removal when the turn ends.
+    pub fn track_written(&mut self, path: &Path) {
+        self.written.push(path.to_path_buf());
     }
 
     fn write_one(

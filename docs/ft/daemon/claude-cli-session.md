@@ -670,20 +670,22 @@ environment the `claude-cli` launch produces:
   name this host, which its shell cannot reach. A daemon that signs no tokens exports none, and
   says so on its log.
 - **Session pointer.** So a `tddy-tools submit`, `transition`, `ask` or `notify` the agent runs from
-  its own shell still reaches the session, the launch writes `<worktree>/.tddy/session.json` at every
-  start and resume ([tddy-tools session resolution](../../../packages/tddy-tools/docs/session-resolution.md)):
+  its own shell still reaches the session, the launch writes `<session_dir>/session.json` plus a
+  per-session `bin/tddy-tools` wrapper at every start and resume ([tddy-tools session resolution](../../../packages/tddy-tools/docs/session-resolution.md)):
   the managed workflow's socket, session and repo directories, the operator-notify session, and its
-  owner — the daemon's pid and host. It is owner-only (`0600`), added to the repository's
-  `info/exclude` when the worktree is in a git checkout, replaced on resume, and removed when the
-  agent exits (in tmux only when the launch has an exit hook, which keeps the pane; without one it is
-  replaced at the next resume and removed at the delete) and when the session is deleted. On an ssh
-  checkout the same holds on the target: one ssh command, bounded like the slot write, adds the
-  pointer to the target checkout's `info/exclude` and writes it owner-only, and the removals are a
-  bounded ssh command each. A `tddy-tools` invocation checks `--socket`, `--session-file`, and
-  session-naming environment variables (`TDDY_REMOTE_SESSION_ID`, `TDDY_REMOTE_DAEMON_SOCKET`,
-  `TDDY_SANDBOX_TOOL_IPC`, `TDDY_SESSION_ID`, `TDDY_SOCKET`) before walking up for
-  `.tddy/session.json`, so an MCP server or CLI already configured via `--session-file` or its
-  environment never consults another session's pointer. A `tddy-tools` on the daemon's host refuses a pointer whose owner has
+  owner — the daemon's pid and host. The pointer is owner-only (`0600`) and the wrapper executable
+  (`0755`); `<session_dir>/bin` is prepended to the agent's `PATH`, so the agent's `tddy-tools`
+  resolves to the wrapper from any cwd with no `TDDY_*` variable in the agent process. The pointer
+  is replaced on resume, and removed with the wrapper when the agent exits (in tmux only when the
+  launch has an exit hook, which keeps the pane; without one it is replaced at the next resume and
+  removed at the delete) and when the session is deleted. No pointer is ever written into a worktree
+  or a git checkout, and `.git/info/exclude` is never touched for a pointer. On an ssh checkout the
+  same holds on the target: `$HOME/.tddy/sessions/<session_id>/session.json` plus its wrapper,
+  written through one bounded remote-shell command, and the removals are a bounded command each. A
+  `tddy-tools` invocation checks `--socket`, `--session-file`, then session-naming environment
+  variables (`TDDY_REMOTE_SESSION_ID`, `TDDY_REMOTE_DAEMON_SOCKET`,
+  `TDDY_SANDBOX_TOOL_IPC`, `TDDY_SESSION_ID`, `TDDY_SOCKET`); no ancestor directory is ever
+  consulted, so a `.tddy/session.json` planted in a repository is ignored. A `tddy-tools` on the daemon's host refuses a pointer whose owner has
   exited or whose socket is gone, naming the pointer; one on the ssh target does not check an owner on
   another host. At daemon startup — before the session host serves RPCs, re-attaches live tmux tabs,
   or resumes any agent — `runtime::build` sweeps `<tddy_data_dir>/sessions/*/session.json`,

@@ -753,13 +753,14 @@ impl tddy_session_split::split_ports::SplitSessionPointers for NoSplitSessionPoi
     fn place(
         &self,
         _pointer: &tddy_core::session_pointer::SessionPointer,
-        _context_dir: &Path,
+        _session_dir: &Path,
+        _real_tddy_tools: &Path,
         _on_exit: Option<tddy_cli_sessions::cli_session_manager::ExitHook>,
     ) -> Result<Option<tddy_cli_sessions::cli_session_manager::ExitHook>, Status> {
         not_reached_before_the_room("place a session pointer")
     }
 
-    fn remove(&self, _context_dir: &Path) {
+    fn remove(&self, _session_dir: &Path) {
         not_reached_before_the_room("remove a session pointer")
     }
 }

@@ -16,6 +16,7 @@ per-cause dispatch, a `/code-restructuring` job of its own
 |---|---|---|
 | 2026-12-11 | 541 → 680 | first detection, at the gate; #1189 routes every per-session stop through the `terminate_session` task here |
 | 2026-12-11 | 680 → 740 | re-measured at #1192's (`#hard-stop` 2/5) wrap gate: +60 for the capture step (`CaptureStep` build, `announce`, `capture: None` for caller SIGKILL). Worse, still deferred — n3 touches this file, so the split waits for the post-stack follow-up |
+| 2026-12-18 | 740 → 736 | **better by 4** in #1246 (`#session-isolation` 4/5): exit/delete removal takes the pointer and wrapper from the session dir instead of the worktree. Better, not clean — the file stays over budget and the split still waits for the post-stack follow-up (the dependent #1247 touches it too) |
 
 ## What the tool found
 

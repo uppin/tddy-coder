@@ -4,9 +4,9 @@
 //! The port bounds every call and says why one failed, so nothing here names a transport: the same
 //! two functions serve an ssh target and any transport added later.
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
-use tddy_core::session_pointer::{SessionPointer, SESSION_POINTER_FILE};
+use tddy_core::session_pointer::SessionPointer;
 use tddy_core::ssh_exec::shell_single_quote;
 use tddy_remote_shell::{ExecRequest, FileMode, RemoteShell, RemoteShellError};
 use tddy_rpc::Status;
@@ -30,23 +30,108 @@ pub async fn write_slot_files_through(
     Ok(())
 }
 
-/// Place `pointer` as `worktree`'s session pointer on `shell`'s target: the pointer is added to
-/// the checkout's `info/exclude` unless it is there (one command through the port; a `worktree`
-/// that is no checkout has nothing to exclude it from), then written owner-only through the port.
-/// Returns where the pointer is on the target.
+/// Place `pointer` for `session_id` on `shell`'s target as
+/// `$HOME/.tddy/sessions/<session_id>/session.json` (owner-only) with its `bin/tddy-tools`
+/// wrapper, without touching any worktree or its `info/exclude`. Returns the pointer path and the
+/// wrapper's `bin` directory, both as the target names them. The wrapper execs the target's own
+/// `tddy-tools` (resolved through its login shell); a target with none gets the pointer but no
+/// wrapper — its `send`/`monitor` shim keeps working exactly as before.
 pub async fn place_session_pointer_through(
     shell: &dyn RemoteShell,
     pointer: &SessionPointer,
-    worktree: &Path,
-) -> Result<PathBuf, Status> {
-    let exclude_command = format!(
-        "if exclude=$(git -C {worktree} rev-parse --path-format=absolute --git-path info/exclude 2>/dev/null); then \
-         mkdir -p \"$(dirname \"$exclude\")\"; \
-         grep -qxF '/.tddy/session.json' \"$exclude\" 2>/dev/null || echo '/.tddy/session.json' >> \"$exclude\"; fi",
-        worktree = shell_single_quote(&worktree.to_string_lossy()),
-    );
+    session_id: &str,
+) -> Result<(PathBuf, Option<PathBuf>), Status> {
+    if session_id.trim().is_empty() {
+        return Err(Status::internal(
+            "the session pointer has no session id naming its directory on the target".to_string(),
+        ));
+    }
+    let tooling = resolve_target_session_tooling(shell).await?;
+    let home = tooling.home;
+    let real_tddy_tools = tooling.real_tddy_tools;
+    // The session id travels inside a single-quoted word; the home came from the target itself.
+    let session_home = format!("{home}/.tddy/sessions/{session_id}");
+    let pointer_path = format!("{session_home}/session.json");
+    let bin_dir = format!("{session_home}/bin");
+    exec_on_target(
+        shell,
+        &format!(
+            "mkdir -p {} {}",
+            shell_single_quote(&session_home),
+            shell_single_quote(&bin_dir),
+        ),
+    )
+    .await?;
+    let bytes =
+        serde_json::to_vec_pretty(pointer).map_err(|error| Status::internal(error.to_string()))?;
+    write_on_target(shell, &pointer_path, &bytes, FileMode::OwnerOnly).await?;
+    let Some(real) = real_tddy_tools.filter(|real| !real.is_empty()) else {
+        log::warn!(
+            "the target has no tddy-tools on its login PATH: the session pointer is placed without its wrapper"
+        );
+        return Ok((PathBuf::from(pointer_path), None));
+    };
+    let wrapper = tddy_core::session_pointer::render_session_tools_wrapper(&real, &pointer_path);
+    let wrapper_path = format!("{bin_dir}/tddy-tools");
+    write_on_target(
+        shell,
+        &wrapper_path,
+        wrapper.as_bytes(),
+        FileMode::TargetDefault,
+    )
+    .await?;
+    exec_on_target(
+        shell,
+        &format!("chmod +x {}", shell_single_quote(&wrapper_path)),
+    )
+    .await?;
+    Ok((PathBuf::from(pointer_path), Some(PathBuf::from(bin_dir))))
+}
+
+/// The target's session tooling: its `$HOME` (session paths the one-call script cannot expand
+/// itself arrive absolute) and the `tddy-tools` its login shell finds (the per-session wrapper's
+/// target; `None` when the target has none to wrap).
+pub(crate) struct TargetSessionTooling {
+    pub(crate) home: String,
+    pub(crate) real_tddy_tools: Option<String>,
+}
+
+/// Resolve [`TargetSessionTooling`]: one call, before anything is placed.
+pub(crate) async fn resolve_target_session_tooling(
+    shell: &dyn RemoteShell,
+) -> Result<TargetSessionTooling, Status> {
+    let output = exec_on_target(
+        shell,
+        "printf 'HOME=%s\\n' \"$HOME\"; command -v tddy-tools || true",
+    )
+    .await?;
+    let text = String::from_utf8_lossy(&output.stdout).into_owned();
+    let mut lines = text.lines();
+    let home = lines
+        .next()
+        .and_then(|line| line.strip_prefix("HOME="))
+        .unwrap_or("")
+        .trim()
+        .to_string();
+    if home.is_empty() {
+        return Err(Status::internal(
+            "the target named no HOME for the session pointer".to_string(),
+        ));
+    }
+    let real = lines.next().unwrap_or("").trim().to_string();
+    Ok(TargetSessionTooling {
+        home,
+        real_tddy_tools: Some(real).filter(|real| !real.is_empty()),
+    })
+}
+
+/// Run `command` on the target, refusing when it fails or the target does not answer.
+async fn exec_on_target(
+    shell: &dyn RemoteShell,
+    command: &str,
+) -> Result<tddy_remote_shell::ExecOutput, Status> {
     shell
-        .exec(ExecRequest::new(exclude_command))
+        .exec(ExecRequest::new(command.to_string()))
         .await
         .map_err(|error| match error {
             RemoteShellError::TimedOut { .. } => Status::deadline_exceeded(error.to_string()),
@@ -56,16 +141,21 @@ pub async fn place_session_pointer_through(
         .map_err(|error| match error {
             RemoteShellError::TimedOut { .. } => Status::deadline_exceeded(error.to_string()),
             other => Status::internal(other.to_string()),
-        })?;
-    let pointer_path = worktree.join(SESSION_POINTER_FILE);
-    let bytes =
-        serde_json::to_vec_pretty(pointer).map_err(|error| Status::internal(error.to_string()))?;
+        })
+}
+
+/// Write `bytes` to `path` on the target, refusing when the target does not answer.
+async fn write_on_target(
+    shell: &dyn RemoteShell,
+    path: &str,
+    bytes: &[u8],
+    mode: FileMode,
+) -> Result<(), Status> {
     shell
-        .write_file(&pointer_path.to_string_lossy(), &bytes, FileMode::OwnerOnly)
+        .write_file(path, bytes, mode)
         .await
         .map_err(|error| match error {
             RemoteShellError::TimedOut { .. } => Status::deadline_exceeded(error.to_string()),
             other => Status::internal(other.to_string()),
-        })?;
-    Ok(pointer_path)
+        })
 }

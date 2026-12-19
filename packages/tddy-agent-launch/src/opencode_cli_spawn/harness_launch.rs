@@ -109,6 +109,10 @@ pub(super) struct HarnessRemote {
     pub(super) shell: Arc<dyn tddy_remote_shell::RemoteShell>,
     /// The session pointer placed in the worktree on the target, whose owner the launch records.
     pub(super) pointer: Option<SessionPointer>,
+    /// The target's session tooling, resolved once for a one-call launch: the manifest's session
+    /// files arrive as target-absolute paths. `None` on the legacy many-call path, whose placement
+    /// resolved it internally.
+    pub(super) target_tooling: Option<crate::slot_files_over_shell::TargetSessionTooling>,
     /// How long the agent must stay up for the launch to count as started.
     pub(super) startup_window: std::time::Duration,
     /// How long the agent may take to be started on the target.
@@ -168,8 +172,9 @@ async fn launch_through_the_host_script(
     installed_script_sha256: Option<&str>,
 ) -> Result<LaunchedHarness, Status> {
     use crate::launch_manifest::{
-        launch_target_session, manifest_file_of_session_pointer, manifest_files_of_slot_files,
-        FnLegacy, LaunchManifest, LaunchStartError,
+        launch_target_session, manifest_file_of_session_pointer,
+        manifest_file_of_session_tools_wrapper, manifest_files_of_slot_files, FnLegacy,
+        LaunchManifest, LaunchStartError,
     };
 
     let failed = |error: String| Status::internal(format!("session {session_id}: {error}"));
@@ -202,8 +207,23 @@ async fn launch_through_the_host_script(
         )
         .await?,
     );
+    // The session pointer and its wrapper travel as target-absolute session-home files: the
+    // start (or resume) resolved the target's home once, and the one-call launch never makes a
+    // second call to learn it. A target with no `tddy-tools` to wrap gets the pointer alone.
     if let Some(pointer) = &remote.pointer {
-        files.push(manifest_file_of_session_pointer(worktree_path, pointer).map_err(failed)?);
+        let tooling = remote.target_tooling.as_ref().ok_or_else(|| {
+            failed("the one-call launch resolved no target session tooling".to_string())
+        })?;
+        files.push(
+            manifest_file_of_session_pointer(session_id, &tooling.home, pointer).map_err(failed)?,
+        );
+        if let Some(real) = tooling.real_tddy_tools.as_deref() {
+            files.push(manifest_file_of_session_tools_wrapper(
+                session_id,
+                &tooling.home,
+                real,
+            ));
+        }
     }
     // Only what the daemon passes on purpose travels: the spec's `pass_env` values and the
     // launch's own. The base set (`HOME`, `PATH`, `TMPDIR`, the target's forwarded agent
@@ -363,6 +383,7 @@ async fn session_file_copies_for_manifest(
         copies.push(crate::launch_manifest::ManifestFile {
             path: target_path.clone(),
             contents: contents.to_string(),
+            executable: false,
         });
         *argument = target_path;
     }

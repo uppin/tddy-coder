@@ -401,8 +401,8 @@ fn an_agent_withdrawing(tool: &str) -> SessionAgentRecord {
 /// launch to.
 struct ResumedSplitSession {
     env_file: PathBuf,
-    /// The resumed session's context dir: where its agent runs, and its pointer is.
-    context_dir: PathBuf,
+    /// The resumed session's dir: where its pointer and wrapper live.
+    session_dir: PathBuf,
     /// The daemon running the agent, which a delete is sent to.
     agent_service: Arc<DaemonSessionHost>,
     argv_file: PathBuf,
@@ -480,13 +480,13 @@ impl ResumedSplitSession {
         })
     }
 
-    /// The pointer the resumed agent's context dir holds, once it is there.
-    fn the_context_dirs_pointer(&self) -> tddy_core::session_pointer::SessionPointer {
+    /// The pointer the resumed agent's session dir holds, once it is there.
+    fn the_session_dirs_pointer(&self) -> tddy_core::session_pointer::SessionPointer {
         let path = self
-            .context_dir
-            .join(tddy_core::session_pointer::SESSION_POINTER_FILE);
+            .session_dir
+            .join(tddy_core::session_pointer::SESSION_POINTER_FILENAME);
         eventually_blocking(
-            "the resumed agent's context dir to hold its session pointer",
+            "the resumed agent's session dir to hold its session pointer",
             STUB_RECORD_TIMEOUT,
             move || {
                 let bytes = std::fs::read(&path)
@@ -675,7 +675,7 @@ async fn resume_a_split_session_on(
 
     ResumedSplitSession {
         env_file,
-        context_dir: tddy_session_lifecycle::split_session::split_context_dir(&agent_session_dir),
+        session_dir: agent_session_dir,
         agent_service: Arc::clone(&agent_service),
         argv_file,
         livekit_url: ws_url,
@@ -912,14 +912,14 @@ async fn a_resumed_split_session_renders_the_hosts_agent_spec() {
 
 #[tokio::test]
 #[serial]
-async fn a_resumed_split_agents_context_dir_holds_a_pointer_rewritten_for_it() {
+async fn a_resumed_split_agents_session_dir_holds_a_pointer_rewritten_for_it() {
     // Given a stopped split session paired with a workspace session on another daemon
     // When it is resumed
     let resumed = resume_a_split_session().await;
 
     // Then its context dir holds a pointer naming the transport this resume minted — the same
     // fresh join token its tool server was registered with — owned by the daemon that relaunched it
-    let pointer = resumed.the_context_dirs_pointer();
+    let pointer = resumed.the_session_dirs_pointer();
     assert_eq!(
         (
             pointer.remote.get("TDDY_REMOTE_SESSION_ID").cloned(),
@@ -939,7 +939,7 @@ async fn a_resumed_split_agents_context_dir_holds_a_pointer_rewritten_for_it() {
 async fn a_deleted_split_session_leaves_no_pointer_behind() {
     // Given a resumed split session whose context dir holds its pointer
     let resumed = resume_a_split_session().await;
-    let _ = resumed.the_context_dirs_pointer();
+    let _ = resumed.the_session_dirs_pointer();
 
     // When the session is deleted
     resumed.delete().await;
@@ -947,11 +947,11 @@ async fn a_deleted_split_session_leaves_no_pointer_behind() {
     // Then no pointer is left for a tddy-tools to find
     assert!(
         !resumed
-            .context_dir
-            .join(tddy_core::session_pointer::SESSION_POINTER_FILE)
+            .session_dir
+            .join(tddy_core::session_pointer::SESSION_POINTER_FILENAME)
             .exists(),
         "a deleted split session must leave no session pointer in {}",
-        resumed.context_dir.display()
+        resumed.session_dir.display()
     );
 }
 

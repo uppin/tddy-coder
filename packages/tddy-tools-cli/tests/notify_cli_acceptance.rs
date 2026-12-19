@@ -144,9 +144,8 @@ impl Drop for AnAgentToolSocket {
 // ---------------------------------------------------------------------------
 
 /// `tddy-tools` with none of the session inherited from whoever runs this suite — neither its
-/// environment nor the `.tddy/session.json` it would adopt from above the suite's own directory,
-/// which under a tddy session is a worktree carrying that session's pointer — so each test sets
-/// exactly the session it is about.
+/// environment nor anything above the suite's own directory — so each test sets exactly the
+/// session it is about.
 fn tddy_tools_without_a_session_environment() -> Command {
     let mut cmd = cargo_bin_cmd!("tddy-tools");
     for (name, _) in std::env::vars() {
@@ -265,15 +264,15 @@ async fn notify_reads_its_credentials_from_the_environment_and_reports_success()
 
 #[tokio::test]
 async fn notify_reads_its_session_from_the_pointer_when_its_environment_names_none() {
-    // Given a daemon's agent-tool socket, and an agent's worktree whose session pointer carries the
-    // notify session and no toolcall socket (`#agent-tools 17/19`: a daemon-launched CLI agent's
-    // environment holds no TDDY_ variable)
+    // Given a daemon's agent-tool socket, and a session pointer under `<tddy_home>` carrying the
+    // notify session and no toolcall socket (`#session-isolation` 4/5: a daemon-launched CLI
+    // agent's environment holds no TDDY_ variable)
     let socket = AnAgentToolSocket::accepting("notifyptr");
     let worktree = tempfile::tempdir().expect("worktree");
-    std::fs::create_dir_all(worktree.path().join(".tddy")).expect(".tddy");
-    std::fs::create_dir_all(worktree.path().join("src")).expect("src");
+    let home = tempfile::tempdir().expect("tddy home");
+    let pointer = home.path().join("session.json");
     std::fs::write(
-        worktree.path().join(".tddy/session.json"),
+        &pointer,
         serde_json::json!({
             "repo_dir": worktree.path().to_string_lossy(),
             "notify": {
@@ -287,10 +286,20 @@ async fn notify_reads_its_session_from_the_pointer_when_its_environment_names_no
     )
     .expect("pointer");
 
-    // When the agent notifies from its shell, below the pointer
+    // When the agent notifies from its shell, naming the pointer file
     let mut cmd = tddy_tools_without_a_session_environment();
-    cmd.current_dir(worktree.path().join("src"));
-    let ran = run(cmd, &["notify", "Parallel run finished"]).await;
+    cmd.current_dir(worktree.path());
+    let file = pointer.to_string_lossy().into_owned();
+    let ran = run(
+        cmd,
+        &[
+            "--session-file",
+            file.as_str(),
+            "notify",
+            "Parallel run finished",
+        ],
+    )
+    .await;
 
     // Then the daemon was sent the notification under the pointer's credentials
     ran.assert_succeeded_saying("Notification sent");

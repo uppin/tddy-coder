@@ -33,7 +33,8 @@ pub(crate) struct TurnCommand<'a> {
     pub(crate) program: &'a Path,
     pub(crate) argv: &'a [String],
     /// The child's whole environment, as the daemon computed it (`crate::agent_env`), in order;
-    /// its `PATH` is then replaced by this executable's directory ahead of the daemon's `PATH`.
+    /// its `PATH` keeps the turn's entries first (the session `bin` wrapper above all), with this
+    /// executable's directory and the daemon's `PATH` behind them.
     pub(crate) env: &'a [(String, String)],
     pub(crate) cwd: &'a Path,
     pub(crate) inherit_stdin: bool,
@@ -46,7 +47,19 @@ pub(crate) fn spawn_turn_command(turn: &TurnCommand<'_>) -> std::process::Comman
     let mut command = std::process::Command::new(turn.program);
     command.args(turn.argv).current_dir(turn.cwd);
     crate::agent_env::apply_agent_child_env(&mut command, turn.env);
-    command.env("PATH", super::path_with_exe_dir());
+    match turn.env.iter().find(|(name, _)| name == "PATH") {
+        // The turn's `PATH` is an already-joined list: split it back into entries first — one
+        // `PathBuf` per entry — because `join_paths` refuses a segment holding a separator.
+        Some((_, turn_path)) => command.env(
+            "PATH",
+            std::env::join_paths(
+                std::env::split_paths(turn_path)
+                    .chain(std::env::split_paths(&super::path_with_exe_dir())),
+            )
+            .unwrap_or_else(|_| super::path_with_exe_dir()),
+        ),
+        None => command.env("PATH", super::path_with_exe_dir()),
+    };
     command
         .stdin(if turn.inherit_stdin {
             std::process::Stdio::inherit()
@@ -165,5 +178,103 @@ pub(crate) fn describe_deadline(duration: Duration) -> String {
         format!("{}m", secs / 60)
     } else {
         format!("{secs}s")
+    }
+}
+
+#[cfg(test)]
+mod turn_spawn_tests {
+    use super::*;
+
+    #[test]
+    fn the_turn_child_keeps_its_path_ahead_of_the_exe_dir() {
+        // Given a turn env carrying the session bin dir
+        let argv: Vec<String> = Vec::new();
+        let env = vec![("PATH".to_string(), "/sessions/s1/bin".to_string())];
+        let turn = TurnCommand {
+            program: Path::new("/bin/true"),
+            argv: &argv,
+            env: &env,
+            cwd: Path::new("/tmp"),
+            inherit_stdin: false,
+        };
+
+        // When
+        let command = spawn_turn_command(&turn);
+
+        // Then the session bin leads, with the executable's directory behind it
+        let path = command
+            .get_envs()
+            .find(|(name, _)| *name == "PATH")
+            .and_then(|(_, value)| value)
+            .expect("the turn child has a PATH");
+        let path = path.to_string_lossy();
+        assert!(path.starts_with("/sessions/s1/bin:"), "{path}");
+        assert!(
+            path.contains(&*super::super::path_with_exe_dir().to_string_lossy()),
+            "{path}"
+        );
+    }
+
+    #[test]
+    fn a_turn_whose_path_is_already_a_list_keeps_every_entry_ahead_of_the_exe_dir() {
+        // Given a turn env whose PATH is a joined list, as a real daemon's is
+        let argv: Vec<String> = Vec::new();
+        let env = vec![(
+            "PATH".to_string(),
+            "/sessions/s1/bin:/usr/bin:/bin".to_string(),
+        )];
+        let turn = TurnCommand {
+            program: Path::new("/bin/true"),
+            argv: &argv,
+            env: &env,
+            cwd: Path::new("/tmp"),
+            inherit_stdin: false,
+        };
+
+        // When
+        let command = spawn_turn_command(&turn);
+
+        // Then every turn entry stays ahead of the executable's directory, in order — a joined
+        // list passed as one segment would refuse to join and lose the session bin
+        let path = command
+            .get_envs()
+            .find(|(name, _)| *name == "PATH")
+            .and_then(|(_, value)| value)
+            .expect("the turn child has a PATH");
+        let path = path.to_string_lossy();
+        let entries: Vec<&str> = path.split(':').collect();
+        assert!(
+            entries.starts_with(&["/sessions/s1/bin", "/usr/bin", "/bin"]),
+            "{path}"
+        );
+        assert!(
+            path.contains(&*super::super::path_with_exe_dir().to_string_lossy()),
+            "{path}"
+        );
+    }
+
+    #[test]
+    fn a_turn_without_its_own_path_starts_from_the_exe_dir() {
+        // Given a turn env naming no PATH
+        let argv: Vec<String> = Vec::new();
+        let env: Vec<(String, String)> = Vec::new();
+        let turn = TurnCommand {
+            program: Path::new("/bin/true"),
+            argv: &argv,
+            env: &env,
+            cwd: Path::new("/tmp"),
+            inherit_stdin: false,
+        };
+
+        // When
+        let command = spawn_turn_command(&turn);
+
+        // Then the child falls back to the executable's directory ahead of the daemon's PATH
+        let path = command
+            .get_envs()
+            .find(|(name, _)| *name == "PATH")
+            .and_then(|(_, value)| value)
+            .expect("the turn child has a PATH");
+        assert_eq!(path, super::super::path_with_exe_dir().as_os_str());
     }
 }

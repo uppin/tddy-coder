@@ -16,6 +16,7 @@ manifest fill sites) beside the one-call manifest assembly is the obvious seam
 | Run | Production lines | Note |
 |---|---|---|
 | 2026-12-14 | 531 → 583 | #1239: the worktree script set travels in the one-call manifest (`worktree_scripts_for_launch`, plus the manifest and example fill sites). Not split: operator ruling defers all splits in this streak |
+| 2026-12-18 | 583 → 613 | #1246 (`#session-isolation` 4/5): the manifest honors `executable` file entries and absolute target paths for the session pointer and wrapper (`manifest_file_of_session_pointer`). Not split: the dependent #1247 touches this file, so the split waits for the post-stack follow-up |
 
 ## What would close it
 
