@@ -671,6 +671,39 @@ async fn install_host_launch_scripts_answers_the_outcome_and_marks_the_scripts_i
 }
 
 #[tokio::test]
+async fn install_host_launch_scripts_answers_each_script_installed_with_its_hash() {
+    // Given a cached script on the build box and a shell that installs and probes
+    let world = a_world(HostPower::Running);
+    answer(
+        &world
+            .call(
+                PUT_HOST_LAUNCH_SCRIPT,
+                json!({ "host_id": BUILD_BOX, "name": "tddy-start-session", "body": "abc" }),
+            )
+            .await,
+    );
+    world.shells.shell(BUILD_BOX).answers_when(|request| {
+        if request.command.contains("--probe") {
+            Some(ExecOutput::succeeded("probe ok: bash tmux git"))
+        } else {
+            Some(ExecOutput::succeeded(""))
+        }
+    });
+
+    // When the install tool runs
+    let outcome = answer(
+        &world
+            .call(INSTALL_HOST_LAUNCH_SCRIPTS, json!({ "host_id": BUILD_BOX }))
+            .await,
+    );
+
+    // Then the install's own answer says the script is installed with its hash
+    let script = &outcome["installed"][0];
+    assert_eq!(script["installed"], json!(true), "{outcome}");
+    assert_eq!(script["installed_sha256"], script["sha256"], "{outcome}");
+}
+
+#[tokio::test]
 async fn probe_host_launch_scripts_answers_the_installed_start_scripts_probe() {
     // Given the build box on the caller's roster and a shell that probes clean
     let world = a_world(HostPower::Running);

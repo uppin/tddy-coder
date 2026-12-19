@@ -358,7 +358,7 @@ impl HostRoster {
     }
 
     /// Install the launch scripts cached for `host_id` on that host and probe them
-    /// there (#host-launch 2/5); answers the installed scripts and the probe's output.
+    /// there (#host-launch 2/5); answers the scripts as recorded and the probe's output.
     /// The host must be on the caller's roster. The installed hashes are recorded
     /// only when the whole install — every write and the probe — succeeded.
     pub async fn install_launch_scripts(
@@ -384,7 +384,8 @@ impl HostRoster {
                 &script.sha256,
             )?;
         }
-        Ok((outcome.installed, outcome.probe_output))
+        let recorded = self.deps.store.launch_scripts(&resolved.dir, host_id)?;
+        Ok((recorded.scripts, outcome.probe_output))
     }
 
     /// Run only the installed start script's `--probe` on `host_id`'s host
