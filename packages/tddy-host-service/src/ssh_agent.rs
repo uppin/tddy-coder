@@ -279,9 +279,7 @@ fn brokered_status(runner: &dyn BrokeredUserRunner, os_user: &str) -> AgentStatu
             socket: Some(_),
             keys,
         }) => AgentStatus::holding(keys),
-        Ok(brokered::BrokeredAgentProbeResult { socket: None, .. }) => {
-            AgentStatus::unreachable()
-        }
+        Ok(brokered::BrokeredAgentProbeResult { socket: None, .. }) => AgentStatus::unreachable(),
         Err(reason) => AgentStatus::failed(reason),
     }
 }

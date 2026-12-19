@@ -110,9 +110,9 @@ pub fn agent_probe_shell_script(candidates: &[PathBuf]) -> String {
 /// [`BrokeredAgentProbeResult`].
 pub fn parse_brokered_agent_probe(stdout: &str) -> Result<BrokeredAgentProbeResult, String> {
     let mut lines = stdout.lines();
-    let first = lines.next().ok_or_else(|| {
-        "the brokered ssh-agent probe printed nothing at all".to_string()
-    })?;
+    let first = lines
+        .next()
+        .ok_or_else(|| "the brokered ssh-agent probe printed nothing at all".to_string())?;
     if first == AGENT_NONE_SENTINEL {
         for extra in lines {
             if !extra.trim().is_empty() {
@@ -157,12 +157,13 @@ pub fn parse_brokered_agent_probe(stdout: &str) -> Result<BrokeredAgentProbeResu
     }
     for extra in lines {
         if !extra.trim().is_empty() {
-            return Err(format!(
-                "unexpected output after {AGENT_KEYS_END}: {extra}"
-            ));
+            return Err(format!("unexpected output after {AGENT_KEYS_END}: {extra}"));
         }
     }
-    Ok(BrokeredAgentProbeResult { socket: Some(socket), keys })
+    Ok(BrokeredAgentProbeResult {
+        socket: Some(socket),
+        keys,
+    })
 }
 
 /// One `ssh-add -l` line — `<bits> <SHA256:...> <comment> (<TYPE>)` — as an [`AgentKey`].
@@ -228,9 +229,7 @@ pub(crate) fn brokered_probe_as_user(
     os_user: &str,
 ) -> Result<BrokeredAgentProbeResult, String> {
     let uid = tddy_daemon_kernel::privilege_drop::resolve_pty_os_user(os_user)
-        .map_err(|reason| {
-            format!("could not look for {os_user}'s ssh-agent socket: {reason}")
-        })?
+        .map_err(|reason| format!("could not look for {os_user}'s ssh-agent socket: {reason}"))?
         .uid;
     let script = agent_probe_shell_script(&well_known_agent_candidates(uid));
     let output = run_as_user_blocking(
