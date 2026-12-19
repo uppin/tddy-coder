@@ -57,13 +57,14 @@ impl LaunchSessions {
             lookup.work_queue_parent_daemon_instance_id,
         ) {
             tddy_core::WorkQueueParentRoute::NoParent => Ok(None),
-            tddy_core::WorkQueueParentRoute::Local => tddy_core::resolve_chain_base_ref(
-                lookup.sessions_base,
-                lookup.work_queue_parent,
-                lookup.repo_root,
-                lookup.work_item_id,
-                lookup.new_branch_name,
+            tddy_core::WorkQueueParentRoute::Local => tddy_core::resolve_chain_base_ref_off_worker(
+                lookup.sessions_base.to_path_buf(),
+                lookup.work_queue_parent.map(str::to_string),
+                lookup.repo_root.to_path_buf(),
+                lookup.work_item_id.to_string(),
+                lookup.new_branch_name.to_string(),
             )
+            .await
             .map_err(Status::failed_precondition),
             tddy_core::WorkQueueParentRoute::OwnedByPeer { daemon_instance_id } => {
                 let base_ref = self

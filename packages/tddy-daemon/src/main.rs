@@ -76,6 +76,7 @@ fn main() -> anyhow::Result<()> {
     // Scope git's ssh command to this daemon — applied to remote fetches only, without polluting the
     // process environment or global git config. See DaemonConfig::git / GitConfig::ssh_command.
     tddy_core::set_git_ssh_command(config.git.as_ref().and_then(|g| g.ssh_command.clone()));
+    tddy_core::set_git_network_timeout(config.git_network_timeout());
 
     // Validated before anything is assembled, so a missing port or web bundle fails at startup
     // rather than after the roster is built. Neither field is environment-overridable, so what the

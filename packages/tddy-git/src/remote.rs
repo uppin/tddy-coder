@@ -7,6 +7,7 @@ use std::process::{Command, Stdio};
 use std::sync::OnceLock;
 
 use crate::refs::{validate_chain_pr_integration_base_ref, validate_integration_base_ref};
+use crate::remote_process::run_bounded_remote_git;
 
 /// Last-resort remote-tracking ref used for integration worktrees when no remote can be detected
 /// from the main worktree's upstream and the project registry does not specify `remote_name` or
@@ -94,18 +95,17 @@ pub(crate) fn git_remote_command(repo_root: &Path, ssh_env: &GitRemoteSshEnv) ->
     cmd.current_dir(repo_root)
         .env("GIT_TERMINAL_PROMPT", "0")
         .stdin(Stdio::null());
+    let configured = GIT_SSH_COMMAND
+        .get()
+        .and_then(|configured| configured.as_deref());
+    let batch_mode = batch_mode_ssh_command(configured);
     match ssh_env.agent_socket() {
         Some(socket) => {
             cmd.env("SSH_AUTH_SOCK", socket);
-            let configured = GIT_SSH_COMMAND
-                .get()
-                .and_then(|configured| configured.as_deref());
-            cmd.env("GIT_SSH_COMMAND", batch_mode_ssh_command(configured));
+            cmd.env("GIT_SSH_COMMAND", batch_mode);
         }
         None => {
-            if let Some(Some(ssh)) = GIT_SSH_COMMAND.get() {
-                cmd.env("GIT_SSH_COMMAND", ssh);
-            }
+            cmd.env("GIT_SSH_COMMAND", batch_mode);
         }
     }
     cmd
@@ -138,10 +138,9 @@ pub fn fetch_chain_pr_integration_base_with_ssh_env(
         repo_root.display(),
         integration_base_ref
     );
-    let output = git_remote_command(repo_root, ssh_env)
-        .args(["fetch", remote, branch_path])
-        .output()
-        .map_err(|e| format!("git fetch {remote} {branch_path}: {e}"))?;
+    let mut fetch = git_remote_command(repo_root, ssh_env);
+    fetch.args(["fetch", remote, branch_path]);
+    let output = run_bounded_remote_git(fetch, &format!("git fetch {remote} {branch_path}"))?;
 
     if !output.status.success() {
         let stderr = String::from_utf8_lossy(&output.stderr);
@@ -225,10 +224,9 @@ pub fn fetch_integration_base_with_ssh_env(
         repo_root.display(),
         integration_base_ref
     );
-    let output = git_remote_command(repo_root, ssh_env)
-        .args(["fetch", remote, branch])
-        .output()
-        .map_err(|e| format!("git fetch {remote} {branch}: {e}"))?;
+    let mut fetch = git_remote_command(repo_root, ssh_env);
+    fetch.args(["fetch", remote, branch]);
+    let output = run_bounded_remote_git(fetch, &format!("git fetch {remote} {branch}"))?;
 
     if !output.status.success() {
         let stderr = String::from_utf8_lossy(&output.stderr);
@@ -285,10 +283,9 @@ pub fn fetch_selected_branch_before_checkout_with_ssh_env(
         remote,
         branch
     );
-    let output = git_remote_command(repo_root, ssh_env)
-        .args(["fetch", remote, branch])
-        .output()
-        .map_err(|e| format!("git fetch {remote} {branch}: {e}"))?;
+    let mut fetch = git_remote_command(repo_root, ssh_env);
+    fetch.args(["fetch", remote, branch]);
+    let output = run_bounded_remote_git(fetch, &format!("git fetch {remote} {branch}"))?;
     if output.status.success() {
         log::debug!(
             "fetch_selected_branch_before_checkout: fetched {remote}/{branch} for checkout"
@@ -357,10 +354,9 @@ pub fn push_new_branch_to_remote_with_ssh_env(
         branch,
         remote
     );
-    let output = git_remote_command(worktree_dir, ssh_env)
-        .args(["push", "-u", remote, branch])
-        .output()
-        .map_err(|e| format!("git push -u {remote} {branch}: {e}"))?;
+    let mut push = git_remote_command(worktree_dir, ssh_env);
+    push.args(["push", "-u", remote, branch]);
+    let output = run_bounded_remote_git(push, &format!("git push -u {remote} {branch}"))?;
 
     if !output.status.success() {
         let stderr = String::from_utf8_lossy(&output.stderr);
@@ -452,10 +448,9 @@ pub fn resolve_default_integration_base_ref_with_remote_and_ssh_env(
         remote,
         repo_root.display()
     );
-    let fetch_out = git_remote_command(repo_root, ssh_env)
-        .args(["fetch", &remote])
-        .output()
-        .map_err(|e| format!("git fetch {remote}: {e}"))?;
+    let mut fetch = git_remote_command(repo_root, ssh_env);
+    fetch.args(["fetch", remote.as_str()]);
+    let fetch_out = run_bounded_remote_git(fetch, &format!("git fetch {remote}"))?;
     if !fetch_out.status.success() {
         let stderr = String::from_utf8_lossy(&fetch_out.stderr);
         return Err(format!("git fetch {remote} failed: {stderr}"));

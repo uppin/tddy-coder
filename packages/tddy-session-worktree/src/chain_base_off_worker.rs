@@ -18,13 +18,15 @@ pub async fn resolve_chain_base_ref_off_worker(
     work_item_id: String,
     new_branch_name: String,
 ) -> Result<Option<String>, String> {
-    // TODO(git-runner): implement
-    let _ = (
-        sessions_base,
-        work_queue_parent,
-        repo_root,
-        work_item_id,
-        new_branch_name,
-    );
-    unimplemented!("TODO(git-runner): resolve_chain_base_ref_off_worker")
+    tokio::task::spawn_blocking(move || {
+        crate::session_chain::resolve_chain_base_ref(
+            &sessions_base,
+            work_queue_parent.as_deref(),
+            &repo_root,
+            &work_item_id,
+            &new_branch_name,
+        )
+    })
+    .await
+    .map_err(|e| format!("the chain-base resolution failed to finish: {e}"))?
 }

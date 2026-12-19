@@ -287,13 +287,14 @@ impl WorkQueueRpcHandler {
             ));
         }
 
-        let base_ref = tddy_core::resolve_chain_base_ref(
-            &sessions_base,
-            Some(work_queue_parent),
-            &repo_root,
-            req.work_item_id.trim(),
-            req.new_branch_name.trim(),
+        let base_ref = tddy_core::resolve_chain_base_ref_off_worker(
+            sessions_base,
+            Some(work_queue_parent.to_string()),
+            repo_root,
+            req.work_item_id.trim().to_string(),
+            req.new_branch_name.trim().to_string(),
         )
+        .await
         .map_err(Status::failed_precondition)?;
         log::info!(
             "ResolveWorkItemBase: parent {work_queue_parent} in project {} bases {} on {:?}",

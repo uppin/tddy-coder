@@ -15,10 +15,16 @@
 //! The bound is `daemon.yaml`'s `git.network_timeout_secs`, set once at startup through
 //! [`set_git_network_timeout`]; unset, it is [`DEFAULT_GIT_NETWORK_TIMEOUT`].
 
+use std::io::Read;
 use std::path::Path;
-use std::process::{Command, Output};
+use std::process::{Command, Output, Stdio};
+use std::sync::mpsc;
 use std::sync::OnceLock;
+use std::thread;
 use std::time::Duration;
+
+#[cfg(unix)]
+use std::os::unix::process::CommandExt;
 
 use crate::remote::GitRemoteSshEnv;
 
@@ -31,17 +37,17 @@ static GIT_NETWORK_TIMEOUT: OnceLock<Duration> = OnceLock::new();
 /// Set the bound every remote `git` operation runs under. Called once at startup; later calls are
 /// ignored, exactly like [`crate::set_git_ssh_command`].
 pub fn set_git_network_timeout(timeout: Duration) {
-    // TODO(git-runner): implement
-    let _ = timeout;
-    let _ = &GIT_NETWORK_TIMEOUT;
+    let _ = GIT_NETWORK_TIMEOUT.set(timeout);
 }
 
 /// The bound remote `git` operations run under: what [`set_git_network_timeout`] set, else
 /// [`DEFAULT_GIT_NETWORK_TIMEOUT`].
 #[must_use]
 pub fn git_network_timeout() -> Duration {
-    // TODO(git-runner): implement
-    unimplemented!("TODO(git-runner): git_network_timeout")
+    GIT_NETWORK_TIMEOUT
+        .get()
+        .copied()
+        .unwrap_or(DEFAULT_GIT_NETWORK_TIMEOUT)
 }
 
 /// A `git` command for an operation that contacts a remote, in `repo_root`: closed stdin,
@@ -65,11 +71,76 @@ pub fn run_bounded_remote_git(command: Command, what: &str) -> Result<Output, St
 /// `<what>: no answer within <N> s — killed`. A child that exits in time is returned as it exited,
 /// success or not — the caller reads its status and stderr as before.
 pub fn run_bounded_remote_git_within(
-    command: Command,
+    mut command: Command,
     what: &str,
     within: Duration,
 ) -> Result<Output, String> {
-    // TODO(git-runner): implement
-    let _ = (command, what, within);
-    unimplemented!("TODO(git-runner): run_bounded_remote_git_within")
+    command
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    #[cfg(unix)]
+    unsafe {
+        command.pre_exec(|| {
+            // A session of its own, so neither git nor what it starts can open /dev/tty.
+            libc::setsid();
+            Ok(())
+        });
+    }
+    let mut child = command.spawn().map_err(|e| format!("{what}: {e}"))?;
+    let pid = child.id();
+    let stdout_pipe = child.stdout.take();
+    let stderr_pipe = child.stderr.take();
+    let stdout_reader = thread::spawn(move || {
+        let mut drained = Vec::new();
+        if let Some(mut pipe) = stdout_pipe {
+            let _ = pipe.read_to_end(&mut drained);
+        }
+        drained
+    });
+    let stderr_reader = thread::spawn(move || {
+        let mut drained = Vec::new();
+        if let Some(mut pipe) = stderr_pipe {
+            let _ = pipe.read_to_end(&mut drained);
+        }
+        drained
+    });
+    let (finished, waited) = mpsc::channel();
+    thread::spawn(move || {
+        let _ = finished.send(child.wait());
+    });
+    match waited.recv_timeout(within) {
+        Ok(Ok(status)) => {
+            let stdout = stdout_reader.join().unwrap_or_default();
+            let stderr = stderr_reader.join().unwrap_or_default();
+            Ok(Output {
+                status,
+                stdout,
+                stderr,
+            })
+        }
+        Ok(Err(e)) => Err(format!("{what}: {e}")),
+        Err(mpsc::RecvTimeoutError::Timeout) => {
+            #[cfg(unix)]
+            unsafe {
+                // The whole session, not just git: what it started must die with it.
+                libc::kill(-(pid as libc::pid_t), libc::SIGKILL);
+            }
+            #[cfg(not(unix))]
+            let _ = std::process::Command::new("taskkill")
+                .args(["/PID", &pid.to_string(), "/F", "/T"])
+                .output();
+            // Reap the child; the pipes close with the dead session, releasing the drains.
+            let _ = waited.recv();
+            let _ = stdout_reader.join();
+            let _ = stderr_reader.join();
+            Err(format!(
+                "{what}: no answer within {} s — killed",
+                within.as_secs()
+            ))
+        }
+        Err(mpsc::RecvTimeoutError::Disconnected) => {
+            Err(format!("{what}: the git child ended without an answer"))
+        }
+    }
 }
