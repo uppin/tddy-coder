@@ -32,6 +32,7 @@
 | 2026-11-25 | 145 → 146 | **worse by 1** in #1035 (transcript activity source): the launch's `followers: HarnessFollowers::new(..)` field, which hands the session's delivery and follower registry to a host launch too. Measured fn line to closing brace on `origin/master` and HEAD; no coverage run. Not extracted: a one-line field in a struct literal |
 | 2026-12-14 | 211 → 231 | **worse by 20** in #1239 (`#host-launch` 5/5): the resume resolves the session worktree's repository through its registered project and carries the worktree set in the manifest. Brace-matched fn line to closing brace on the stack base `1ea12d57` and HEAD; the 146 above dates from 2026-11-25, and the growth since (master plus n1–n4, never recorded here) is not this PR's. Still over 60. Not extracted: operator ruling defers splits in this streak |
 | 2026-12-18 | 231 → 270 | **worse by 39** in #1246 (`#session-isolation` 4/5): the resume places `<session_dir>/session.json` plus the `bin/tddy-tools` wrapper instead of the worktree pointer; +47/−8 lines attributed inside the fn, brace-matched fn line to closing brace on `origin/master` and HEAD. Still over 60. Not extracted: the dependent #1247 touches this file, so the split waits for the post-stack follow-up |
+| 2026-12-19 | 270 → 269 | #1249 (`#orch-git-ssh` 2/2): the token-file renewal's exit-hook wrap and keep went in without growing it (one `in_tmux` local replaced repeated expressions); brace-matched on `origin/master` (`876280622`) and HEAD. Unchanged in substance, still over 60 |
 
 ## What would close it
 

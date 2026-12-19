@@ -38,7 +38,8 @@ cancels it with every other task.
 - **`TokenRenewalStepOutcome`** names what a step did: not due, renewed, or refused. A refused step — a
   token already expired, minted for another session, or unreadable — ends the loop for good with a
   warning and leaves the file in place: **an expired token is never revived**, and only a resume
-  mints again. `hook_token` never mints tokens. A failed write is retried at the next check.
+  mints again. `hook_token` never mints tokens. A failed write is retried at the next check. A system
+  clock before the Unix epoch skips that check with a warning rather than reading as "not due".
 - **`spawn_session_token_file_renewal`** runs the loop under a cancellation token with injectable
   check interval and margin, so tests drive it on a paused tokio clock.
 
@@ -51,7 +52,7 @@ cancels it with every other task.
 | A start or resume fails | the task is armed behind a guard that cancels it unless the launch succeeds |
 | The token file disappears | each check ends the task, and never recreates the file |
 | A refusal | see above |
-| A resume | the earlier task is cancelled before the file is written, then a new one armed |
+| A start or resume of the same session | the earlier task is cancelled **and awaited until it has ended** before the file is written, so an in-flight check cannot overwrite the fresh token; then a new one is armed |
 | Daemon shutdown | the registry cancels it |
 
 ### After a daemon restart
@@ -68,6 +69,9 @@ not re-attach is renewed again only by a resume.
   design, so only a resume re-mints.
 - A tmux agent that ends on its own without an exit hook keeps being renewed until its session is
   stopped or deleted or its token file vanishes.
+- The file is written through the daemon's `Fs` port with mode `0600`; an agent that runs as a
+  different OS user than that writer could not read it, and the client would fall back to the
+  spawn-time token (it logs a warning). No test covers a writer/reader uid split.
 
 Both are recorded in [the expired-token todo](../../../docs/dev/todo/2026-11-28-orchestrator-dead-end-on-expired-token.md).
 
@@ -81,13 +85,17 @@ test pins them equal.
 
 ```bash
 cargo test -p tddy-agent-launch --test agent_token_file_renewal
-cargo test -p tddy-session-lifecycle --test session_tool_env_acceptance --test token_renewal_constants_agree
+cargo test -p tddy-session-lifecycle --test session_tool_env_acceptance --test ensure_project_home_session_acceptance --test token_renewal_constants_agree
 ```
 
 `tests/agent_token_file_renewal.rs` — real `SessionTokens` and a temp session directory: the file is
 written `0600` in the session directory; the daemon renews it before the 6 h margin so it outlives
 the original expiry; an expired token is refused and never revived; cancelling a session's renewal
 stops further rewrites (on a paused clock, no sleeps) and cancels only that session's tasks; the
-task ends by itself once its file is gone. `session_tool_env_acceptance.rs` — an ordinary local
-session's agent gets the file `0600` holding the minted token and a resume refreshes it, and a
-project-home main exports it too.
+task ends by itself once its file is gone. `src/agent_token_renewal/agent_token_renewal_tests.rs` —
+a step with time to spare is not due and writes nothing; a token for another session is refused; a
+dropped launch guard cancels the task and a kept one does not; the exit hook cancels the renewal and
+still runs the wrapped hook; beginning again waits for the earlier task; a restart resume arms
+nothing without a file and one task with it. `session_tool_env_acceptance.rs` — an ordinary local
+session's agent gets the file `0600` holding the minted token and a resume refreshes it;
+`ensure_project_home_session_acceptance.rs` — a project-home main gets it too.

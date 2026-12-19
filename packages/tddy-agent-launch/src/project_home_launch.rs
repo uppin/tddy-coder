@@ -233,11 +233,8 @@ pub(crate) fn project_home_wiring_on(
     // The main's start also exports the session token file to the agent process (written and
     // renewed there); naming it here lets the tool server and the session pointer read the
     // daemon's renewals as well.
-    env.push((
-        crate::agent_token_renewal::SESSION_TOKEN_FILE_ENV.to_string(),
-        crate::agent_token_renewal::session_token_file_path(session_dir)
-            .to_string_lossy()
-            .into_owned(),
+    env.push(crate::agent_token_renewal::session_token_file_env_pair(
+        session_dir,
     ));
     Ok(RoleWiring {
         main: Some(MainAgentFlags {

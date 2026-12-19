@@ -215,12 +215,9 @@ async fn cancelling_a_sessions_renewal_task_stops_future_rewrites() {
         .verify_now(&renewed_on_disk)
         .expect("renewed token on disk verifies");
 
-    // And cancelling the session stops the background task, which rewrites nothing afterwards
+    // And cancelling the session stops the background task, which rewrites nothing afterwards,
+    // even over several check intervals before the task is awaited
     cancel.cancel();
-    tokio::time::timeout(Duration::from_secs(2), handle)
-        .await
-        .expect("renewal task exits promptly after cancellation")
-        .expect("renewal task exits without panicking");
     std::fs::write(&token_file, &near_expiry).expect("put a near-expiry token back");
     tokio::time::advance(check_interval * 5).await;
     tokio::task::yield_now().await;
@@ -231,6 +228,10 @@ async fn cancelling_a_sessions_renewal_task_stops_future_rewrites() {
         near_expiry,
         "a cancelled renewal must not rewrite the file"
     );
+    tokio::time::timeout(Duration::from_secs(2), handle)
+        .await
+        .expect("renewal task exits promptly after cancellation")
+        .expect("renewal task exits without panicking");
 }
 
 #[tokio::test(start_paused = true)]

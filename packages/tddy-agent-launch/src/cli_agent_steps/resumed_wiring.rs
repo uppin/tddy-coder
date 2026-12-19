@@ -18,6 +18,7 @@ use tddy_cli_sessions::session_toolcall::ManagedWorkflow;
 use tddy_core::session_pointer::SessionPointer;
 
 use super::{carry_on_the_tool_server, route_tool_server_env, session_tool_env};
+use crate::agent_token_renewal::{begin_session_token_renewal, SessionTokenRenewal};
 use crate::back_channel::peer_name_args;
 use crate::claude_cli_spawn_steps::{resumed_hooks, ClaudeCliHooks};
 use crate::cli_session_pointer::session_pointer_of;
@@ -36,8 +37,8 @@ pub(crate) struct ResumedWiring {
     pub system_prompt_file: Option<PathBuf>,
     /// Never a `TDDY_*` variable.
     pub env: Vec<(String, String)>,
-    /// The session's token-file renewal armed by this wiring; dropped with it when the resume fails.
-    pub token_renewal: Option<crate::agent_token_renewal::SessionTokenRenewal>,
+    /// The session's token file and its renewal; dropped with this wiring when the resume fails.
+    pub token_renewal: Option<SessionTokenRenewal>,
     pub extra_args: Vec<String>,
     pub toolset: AgentToolset,
     /// Whether the resumed main's Antigravity `PreToolUse` hook carries `--orchestrator-guard`.
@@ -69,31 +70,13 @@ impl LaunchSessions {
         let tool_socket = self.agent_tool_socket_of(os_user).await?;
         let session_tool_token =
             self.resumed_session_tool_token(meta, session_token, local_session);
-        // The session's earlier renewal ends before the token file is written again, so an old
-        // loop cannot overwrite the fresh token.
-        crate::agent_token_renewal::cancel_session_token_file_renewal(
-            &self.task_registry,
-            session_id,
-        )
-        .await;
-        let renewed_token = session_tool_token.clone();
-        let mut process_env = session_tool_env(
-            &self.config,
-            session_id,
-            session_tool_token,
-            &tool_socket,
-            &*self.fs,
-            session_dir,
-        )?;
-        let token_renewal = crate::agent_token_renewal::arm_session_token_file_renewal(
-            &self.task_registry,
-            std::sync::Arc::clone(&self.fs),
-            self.split_sessions.session_tokens_cloned(),
-            session_id,
-            session_dir,
-            renewed_token,
-        )
-        .await;
+        let site = self.token_renewal_site();
+        let tool_token = session_tool_token.as_deref();
+        let token_renewal =
+            begin_session_token_renewal(&site, session_id, session_dir, tool_token).await?;
+        let mut process_env =
+            session_tool_env(&self.config, session_id, session_tool_token, &tool_socket);
+        SessionTokenRenewal::export(&token_renewal, &mut process_env);
         let mut tool_server_env = Vec::new();
         let mut notify_env = Vec::new();
         let mut system_prompt_file = None;
