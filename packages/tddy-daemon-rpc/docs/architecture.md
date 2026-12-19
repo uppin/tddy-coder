@@ -232,6 +232,22 @@ returns the storage refusal of a GitHub assignment together with it as `InvalidA
 (`entries::project_entry_from` maps it onto `ProjectEntry`); there is no separate toggle RPC.
 `GetHostTooling` passes `github_hostname` to the probe.
 
+### Caller confirmation (`exec_tool/home_caller_confirmation.rs`)
+
+A project-home tool call forwarded from a daemon holding the caller is served only after the owner
+confirms the caller. `confirm_home_caller(asker, session_id, forwarded_by, peers, within)` does
+the asking through the `SessionsAsker` trait (`list_sessions(peer)`); the production asker in
+`project_home_remote.rs` (`confirm_caller_at_owner`) is `PeerRouting::rpc_served_by_peer` with a
+`ListSessionsRequest` carrying the caller's token. The forwarding daemon — `forwarding_daemon` strips the
+reserved `daemon-` prefix from the request's sender identity, a hint only — is asked first and alone;
+when it does not confirm, every other peer is asked at once (a `JoinSet`), and the first row that names
+the session **and** whose `daemon_instance_id` is the peer that reported it wins. Everything runs under
+one `timeout_at(start + confirmation_deadline(peer_forward_timeout))`, half the forward timeout and at
+least 1 s; the refusal is `PERMISSION_DENIED` naming the session, and — when any peer stayed silent — the seconds and
+the peers that never answered, which `confirm_caller_at_owner` prefixes with `tool X is refused:` (an asker task that panics counts as not answering). `ports.rs` reads the hint in
+both ExecuteTool handlers before `into_inner()` drops the metadata. Pinned by the module's `tests.rs`
+(paused tokio time, an in-memory asker).
+
 ### The watch waker (`exec_tool/watch_wake.rs`)
 
 `ExecToolRpcHandler::start_watch_waker` spawns `run_watch_waker`, which wakes this host's idle

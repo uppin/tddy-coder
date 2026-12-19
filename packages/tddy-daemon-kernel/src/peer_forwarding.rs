@@ -332,7 +332,7 @@ fn peer_forward_deadline_status(
     waited: Duration,
 ) -> tddy_rpc::Status {
     tddy_rpc::Status::deadline_exceeded(format!(
-        "forwarding {service}/{method} to daemon {peer_id} timed out after {}s: the peer is in the common room but its RPC participant did not answer",
+        "forwarding {service}/{method} to daemon {peer_id}: no answer within {} s",
         waited.as_secs()
     ))
 }

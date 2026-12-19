@@ -593,9 +593,15 @@ than a refused RPC (see [Automations](automations.md)).
 - **Across hosts.** A target tool call (read, diff, the two worktree tools, `DescribeSessionStartOptions`, the two follow tools, `TerminateSession`, `RefreshWorktreeDiskUsage`, `ReadSessionTerminal`, `ClaimSessionTerminal`, `SendSessionKeys`, `ReleaseSessionTerminal`, `SendSessionMessage`, `ResumeSession`, `AnswerSessionPermission`, the two notification tools, `SetSessionMark`, `RenameSession`, `DeleteSession`, `ClearWorktree`, `DeleteWorktree`, `RestoreWorktree`, every git tool) naming another host is
   forwarded whole to that host over the peer forward and runs there unchanged: that host's path
   containment, activity gate and push identity apply. The host receiving it does not hold the calling
-  session, so it confirms the caller **at the daemon that owns it**: it asks every other eligible
-  daemon `ListSessions` with the caller's token and serves the call only when the owner reports the
-  session with the `project-home` role, taking the project from that row. An ordinary session that
+  session, so it confirms the caller **at the daemon that owns it**: it asks the daemon that
+  forwarded the call first — the transport's `daemon-<id>` sender identity names who is asked first and
+  nothing more — and, when that daemon does not confirm the caller, every other eligible daemon at once,
+  `ListSessions` with the caller's token each. It serves the call on the first row an owner reports about
+  itself — the session with the `project-home` role — and takes the project from that row; a row a daemon
+  reports for another daemon is never believed. The whole confirmation is bounded at half this daemon's
+  peer-forward timeout (at least 1 s), so the refusal arrives before the caller's own forward gives up,
+  and it names the daemons that did not answer in time: *tool X is refused: no daemon confirms session S
+  as a project-home session; no answer within N s from: a, b*. An ordinary session that
   addresses a request at another host itself is refused there with `PERMISSION_DENIED`. A forwarded
   call is served for that host only — its listing does not fan out and it cannot name a third host —
   so a call travels at most one hop.

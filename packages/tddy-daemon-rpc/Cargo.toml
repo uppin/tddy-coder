@@ -103,7 +103,7 @@ tddy-changeset = { path = "../tddy-changeset", features = ["test-support"] }
 # The acceptance suites stand up the plugin's own peer and room wiring; dev edges are not counted by
 # the LiveKit ratchet, which only bounds what the crate builds with.
 tddy-daemon-livekit = { path = "../tddy-daemon-livekit" }
-tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros", "sync"] }
+tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros", "sync", "test-util"] }
 tempfile = "3"
 # The catalogue suites that moved here with `CatalogRpcHandler` — the session-agent roster suites
 # among them, which read an agent's id from `ListSubagents` — bring what they already used. All are

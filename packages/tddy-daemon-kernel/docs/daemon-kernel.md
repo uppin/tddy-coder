@@ -321,6 +321,7 @@ implements the port (see [`tddy-daemon-livekit`](../../tddy-daemon-livekit/docs/
 and a daemon with no transport wired holds `NoPeerForwarding`, for which `is_connected()` is false and
 every forward is a `FailedPrecondition` naming the call and the peer.
 
+- A forward that reaches its deadline fails `DEADLINE_EXCEEDED` with `forwarding {service}/{method} to daemon {peer_id}: no answer within {N} s` (`peer_forward_deadline_status`): it names the daemon asked and the seconds waited, and nothing about why it was silent.
 - The **open** of a forwarded stream waits `forward_timeout()`. The idle wait **between frames** of a
   forwarded stream is the fixed `PEER_FORWARD_STREAM_IDLE_TIMEOUT` (30 s), not a setting: it is held
   above the roster's service threshold by a test and below `ROSTER_KEEPALIVE_INTERVAL * 2` by a

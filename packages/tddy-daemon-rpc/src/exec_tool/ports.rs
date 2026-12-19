@@ -4,7 +4,7 @@
 use super::path_guard::reject_exec_tool_path_traversal;
 use super::result_frames::exec_tool_result_frames;
 use super::role_guard::reject_refused_local_exec_tool;
-use super::ExecToolRpcHandler;
+use super::{home_caller_confirmation::forwarding_daemon, ExecToolRpcHandler};
 use async_trait::async_trait;
 use prost::Message as _;
 use tddy_core::session_lifecycle::{unified_session_dir_path, validate_session_id_segment};
@@ -43,8 +43,8 @@ impl tddy_tool_engine::exec_tool_service::ExecToolHandler for ExecToolRpcHandler
         if tddy_session_activity::notification_relay::is_relay_tool(&request.get_ref().tool_name) {
             return self.serve_relay_call(request).await.map(Response::new);
         }
-        let req = request.into_inner();
-        let answered = self.answer_execute_tool(req.clone()).await?;
+        let (forwarded_by, req) = (forwarding_daemon(request.metadata()), request.into_inner());
+        let answered = self.answer_execute_tool(req.clone(), forwarded_by).await?;
         // Every answer to a watching orchestrator carries what its watches matched
         // (`#activity-wake` 2/3).
         Ok(Response::new(self.with_watch_events(&req, answered).await))
@@ -63,7 +63,7 @@ impl tddy_tool_engine::exec_tool_service::ExecToolHandler for ExecToolRpcHandler
         request: Request<ExecuteToolRequest>,
     ) -> Result<Response<MpscResultStream<ExecuteToolChunk>>, Status> {
         self.rpc_activity.record();
-        let req = request.into_inner();
+        let (forwarded_by, req) = (forwarding_daemon(request.metadata()), request.into_inner());
         super::notification_relay::refuse_a_relay_name_on_a_stream(&req.tool_name)?;
         // An app debug tool call is never forwarded to or from a peer (`#app-debug` n1): refused,
         // audited, here — the same refusal the unary path gives ahead of its forward.
@@ -115,7 +115,7 @@ impl tddy_tool_engine::exec_tool_service::ExecToolHandler for ExecToolRpcHandler
                     .await
             }
             None => match self
-                .serve_project_home_for_caller_held_elsewhere(&req_conn)
+                .serve_project_home_for_caller_held_elsewhere(&req_conn, forwarded_by.as_deref())
                 .await?
             {
                 Some(answered) => answered,
@@ -445,6 +445,7 @@ impl ExecToolRpcHandler {
     async fn answer_execute_tool(
         &self,
         req: ExecuteToolRequest,
+        forwarded_by: Option<String>,
     ) -> Result<ExecuteToolResponse, Status> {
         self.rpc_activity.record();
         let req_conn = wire_same::<ExecuteToolRequest, ConnExecuteToolRequest>(&req)?;
@@ -487,7 +488,7 @@ impl ExecToolRpcHandler {
         // A project-home tool called by a session another host holds — forwarded here by that
         // host — has no session here to resolve; its caller is confirmed at its owner instead.
         if let Some(answered) = self
-            .serve_project_home_for_caller_held_elsewhere(&req_conn)
+            .serve_project_home_for_caller_held_elsewhere(&req_conn, forwarded_by.as_deref())
             .await?
         {
             return wire_same::<ConnExecuteToolResponse, ExecuteToolResponse>(&answered);

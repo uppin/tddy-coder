@@ -53,8 +53,8 @@ pub enum CodebaseHostPresence {
 pub enum DisconnectReason {
     /// The host is no longer in the common room.
     LeftTheRoom,
-    /// The host is in the room but did not answer an RPC (e.g. `DEADLINE_EXCEEDED` "peer in common
-    /// room but RPC participant did not answer"); the text is the failure as the caller saw it.
+    /// The host is in the room but did not answer an RPC (e.g. `DEADLINE_EXCEEDED` "forwarding
+    /// <service>/<method> to daemon <id>: no answer within 30 s"); the text is the failure as the caller saw it.
     DidNotAnswer(String),
 }
 

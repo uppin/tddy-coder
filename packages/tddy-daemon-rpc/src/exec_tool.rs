@@ -6,6 +6,7 @@ mod app_debug_eval;
 mod app_debug_inspect;
 pub mod automation_runner;
 mod base_freshness;
+mod home_caller_confirmation;
 pub mod home_terminal_leases;
 pub mod host_tools;
 mod lsp_roots;
