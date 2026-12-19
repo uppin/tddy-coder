@@ -30,7 +30,7 @@ use tddy_sandbox_runner::ExecPlan;
 use crate::cli_harness_jail::closure_defs;
 use crate::jail_launch::{jail_path, needs_egress_shim, write_exec_plan};
 use crate::opencode_cli_spawn::restore_tabs::agent_tab_argv;
-use crate::spec_launch::HostCodingAgents;
+use crate::spec_launch::{HostAgent, HostCodingAgents};
 
 /// What a jailed agent tab's runner is started from.
 #[derive(Debug, Clone)]
@@ -84,7 +84,47 @@ impl TabJailAgentPlanner<'_> {
             .coding_agents
             .resolve(&spec.id, None)
             .map_err(|e| Status::failed_precondition(e.to_string()))?;
-        let defs = closure_defs(self.coding_agents.registry(), &resolved)?;
+        self.plan_on_route_with_resolved(launch, agent, route, &resolved)
+    }
+
+    /// [`Self::plan_on_route`] for `os_user` on a supervised host: the agent is resolved through
+    /// `os_user`'s shell ([`HostCodingAgents::resolve_for_user`], `command -v` in that user's
+    /// environment) before the synchronous grant lowering, so the tab runs the session user's
+    /// binary rather than the daemon host's.
+    pub async fn plan_on_route_for_user(
+        &self,
+        launch: &TabJailLaunch,
+        agent: &TabJailAgent,
+        route: Option<&HarnessRoute>,
+        os_user: &str,
+        user_shell: &dyn tddy_remote_shell::RemoteShell,
+    ) -> Result<TabJailAgentPlan, Status> {
+        let spec = self
+            .coding_agents
+            .agents()
+            .for_session_type(&agent.harness)
+            .ok_or_else(|| {
+                Status::invalid_argument(format!("unknown terminal kind {:?}", agent.harness))
+            })?;
+        let resolved = self
+            .coding_agents
+            .resolve_for_user(&spec.id, None, os_user, user_shell)
+            .await
+            .map_err(|e| Status::failed_precondition(e.to_string()))?;
+        self.plan_on_route_with_resolved(launch, agent, route, &resolved)
+    }
+
+    /// [`Self::plan_on_route`] over an agent already resolved by the caller: the synchronous core
+    /// both the host resolution above and a caller that pre-resolved as the session user (a jailed
+    /// tab's production spawn) share, so the agent is resolved exactly once per plan.
+    pub(crate) fn plan_on_route_with_resolved(
+        &self,
+        launch: &TabJailLaunch,
+        agent: &TabJailAgent,
+        route: Option<&HarnessRoute>,
+        resolved: &HostAgent,
+    ) -> Result<TabJailAgentPlan, Status> {
+        let defs = closure_defs(self.coding_agents.registry(), resolved)?;
         let closure: Vec<_> = resolved
             .deps
             .iter()

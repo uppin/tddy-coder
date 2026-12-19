@@ -1,0 +1,8 @@
+# 2026-12-19 — Jailed tabs resolve their agent as the session user
+**Type:** Bug Fix
+
+Follow-up to PR [#1253](https://github.com/uppin/tddy-coder/pull/1253) (`#supervised-rpi5` 5/5): a jailed tab of a supervised cross-user session now runs the session user's agent binary instead of the daemon host's. `tddy-agent-launch` pre-resolves the tab's agent once via `resolve_session_agent_for_user` (`HostCodingAgents::resolve_for_user`, `command -v` in `os_user`'s environment when supervised and `os_user != daemon_user`; host resolution otherwise) and feeds that one resolution into the synchronous grant lowering — `TabJailAgentPlanner::plan_on_route_with_resolved` is the shared sync core, `plan_on_route_for_user` its async per-user entry; both `spawn_agent` (the tab's own agent) and `spawn_shell` (the session agent its grants are lowered from) resolve this way.
+
+Per-package history: [tddy-agent-launch](../../../packages/tddy-agent-launch/docs/changesets/2026-12-19-jailed-tab-agent-resolution.md).
+
+Validation (scoped): `./test -p tddy-agent-launch` 643 passed, 0 failed at [G]; targeted re-run at wrap (`a_jailed_agent_tab…`) green — the hermetic acceptance test `tests/per_user_tab_jail_resolve.rs` (session user's binary wins on a supervised host) and the host-resolution guard in `tab_jail_agent/tests.rs`. `cargo clippy -p tddy-agent-launch --all-targets -- -D warnings` clean. Closes the spec todo [2026-12-19-supervised-pty-spawn-jailed-tab-agent-resolution.md](../todo/2026-12-19-supervised-pty-spawn-jailed-tab-agent-resolution.md) (deleted at this wrap); the one-line pointer to it in PR #1253's body was dropped at this wrap.

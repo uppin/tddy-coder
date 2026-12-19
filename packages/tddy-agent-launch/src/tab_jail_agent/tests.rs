@@ -321,6 +321,28 @@ fn planning_a_jailed_agent_tab_writes_none_of_the_sessions_records() {
 // ---------------------------------------------------------------------------
 
 #[test]
+fn a_jailed_agent_tab_planned_without_a_user_shell_runs_the_host_resolved_binary() {
+    // Given a sandboxed claude-cli session, and the binary this host resolves for it
+    let session = a_sandboxed_claude_session();
+    let host_binary = session
+        .coding_agents
+        .resolve("claude", None)
+        .expect("the stub claude resolves")
+        .tool
+        .binary;
+
+    // When a Claude tab's jail is planned with no per-user resolution
+    let argv = planned(&session, &a_claude_tab(false)).exec_plan.argv;
+
+    // Then the tab runs the host-resolved binary: unsupervised and equal-user tabs
+    // keep host resolution (`#supervised-rpi5` jailed-tab follow-up guard)
+    assert_eq!(
+        argv.first().map(String::as_str),
+        Some(host_binary.to_string_lossy().as_ref())
+    );
+}
+
+#[test]
 fn a_tab_of_a_harness_no_coding_agent_runs_is_refused_naming_it() {
     // Given a sandboxed claude-cli session
     let session = a_sandboxed_claude_session();
