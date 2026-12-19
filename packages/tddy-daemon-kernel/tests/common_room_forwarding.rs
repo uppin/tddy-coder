@@ -41,6 +41,8 @@ type CarriedCall = (String, String, String, Vec<u8>);
 struct AScriptedPeer {
     answers: Mutex<HashMap<(String, String), Answer>>,
     carried: Mutex<Vec<CarriedCall>>,
+    /// Each deadline the room reported as elapsed: peer, code, message.
+    elapsed: Mutex<Vec<(String, Code, String)>>,
 }
 
 impl AScriptedPeer {
@@ -54,6 +56,10 @@ impl AScriptedPeer {
 
     fn carried(&self) -> Vec<CarriedCall> {
         self.carried.lock().unwrap().clone()
+    }
+
+    fn elapsed(&self) -> Vec<(String, Code, String)> {
+        self.elapsed.lock().unwrap().clone()
     }
 
     fn take(&self, service: &str, method: &str) -> Answer {
@@ -109,6 +115,14 @@ impl PeerForwarder for AScriptedPeer {
                 panic!("a stream was scripted with a unary answer")
             }
         }
+    }
+
+    fn on_deadline_elapsed(&self, peer_id: &str, status: &Status) {
+        self.elapsed.lock().unwrap().push((
+            peer_id.to_string(),
+            status.code,
+            status.message.clone(),
+        ));
     }
 }
 
@@ -588,4 +602,65 @@ mod forwarded_start {
             "silence for {PEER_FORWARD_STREAM_IDLE_TIMEOUT:?} is reported as silence: {failure:?}"
         );
     }
+}
+
+// ---------------------------------------------------------------------------
+// A deadline the common room saw expire is reported to the forwarder (`#deaf-peer` 4/5)
+// ---------------------------------------------------------------------------
+
+#[tokio::test(start_paused = true)]
+async fn a_forward_the_peer_never_answers_is_reported_to_the_forwarder_as_elapsed() {
+    // Given a peer that never answers
+    let peer = Arc::new(AScriptedPeer::default().answering(SERVICE, METHOD, Answer::Never));
+    let room = a_room_over(peer.clone());
+
+    // When a call to it outlives its deadline
+    let refused = room
+        .forward_to_peer_within(PEER, SERVICE, METHOD, Vec::new(), Duration::from_secs(7))
+        .await
+        .expect_err("a call nobody answers must time out");
+
+    // Then the forwarder heard that this peer's deadline elapsed, with the status the caller got
+    assert_eq!(
+        peer.elapsed(),
+        vec![(PEER.to_string(), refused.code, refused.message)]
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_stream_the_peer_never_opens_is_reported_to_the_forwarder_as_elapsed() {
+    // Given a peer that never opens the stream
+    let peer = Arc::new(AScriptedPeer::default().answering(SERVICE, METHOD, Answer::Never));
+    let room = a_room_over(peer.clone());
+
+    // When the open outlives the forward deadline
+    let refused = room
+        .forward_server_stream_to_peer(PEER, SERVICE, METHOD, Vec::new(), Ok)
+        .await
+        .expect_err("a stream nobody opens must time out");
+
+    // Then the forwarder heard that this peer's deadline elapsed
+    assert_eq!(
+        peer.elapsed(),
+        vec![(PEER.to_string(), refused.code, refused.message)]
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn an_answered_forward_reports_no_elapsed_deadline() {
+    // Given a peer that answers
+    let peer = Arc::new(AScriptedPeer::default().answering(
+        SERVICE,
+        METHOD,
+        Answer::Bytes(b"answered".to_vec()),
+    ));
+    let room = a_room_over(peer.clone());
+
+    // When a call to it is forwarded
+    room.forward_to_peer(PEER, SERVICE, METHOD, Vec::new())
+        .await
+        .expect("the peer answered");
+
+    // Then no deadline is reported
+    assert!(peer.elapsed().is_empty());
 }

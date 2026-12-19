@@ -162,4 +162,11 @@ impl PeerForwarder for LiveKitPeerForwarder {
         });
         Ok(rx)
     }
+
+    fn on_deadline_elapsed(&self, peer_id: &str, status: &Status) {
+        self.report_outcome(peer_id, Err(status.clone()));
+    }
 }
+
+#[cfg(test)]
+mod tests;
