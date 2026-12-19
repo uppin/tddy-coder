@@ -13183,6 +13183,7 @@ dependencies = [
  "tddy-testing-commons",
  "tddy-tool-engine",
  "tddy-vm",
+ "tddy-workspace-bins",
  "tddy-worktree-service",
  "teloxide",
  "tempfile",

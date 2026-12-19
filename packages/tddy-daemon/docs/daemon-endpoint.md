@@ -25,7 +25,8 @@ calling `runtime/last_run_sweep.rs::sweep_what_the_last_run_left` before the hos
 agents to remove dead-owner session pointers under `<tddy_data_dir>` via
 `tddy_agent_launch::session_pointer_sweep::sweep_stale_session_pointers`, logging the removed count
 at `info` and any warnings at `warn`, alongside sweeping stale headless conversation files and
-dropping legacy project stack records —
+dropping legacy project stack records (each of those two sweeps logs and skips a conversation or
+project it cannot clean instead of aborting for the rest) —
 `mount_entries.rs` for the RPC families above it, `mount_app_debug.rs` for the app debug tools,
 `mount_accounts.rs` for screen sharing, accounts and
 credential sync, and `mount_socket.rs` for the binary host's tonic local socket; the workspace-root
@@ -110,6 +111,14 @@ it. No `auth_storage` means none of this — no vaults, no accounts entry, `cred
 
 `tests/` holds only the suites that exercise this composition — see
 [test-placement.md](./test-placement.md).
+
+`tests/session_isolation.rs` proves, over `runtime::build` and the compiled `tddy-tools` binary (resolved
+through `tddy-workspace-bins`, so this crate's `Cargo.toml` never names `tddy-tools`), that one session or
+project cannot disturb another: a restart over two projects sweeps every dead-owner pointer despite a
+corrupt sibling and keeps a live-owned one; a project-home `tddy-tools --mcp` completes `initialize`
+and never adopts a dead or live `<repo>/.tddy/session.json`; and two sessions sharing one repo each
+reach only their own socket through their `<session dir>/bin/tddy-tools` wrapper, with no
+`.tddy/session.json` written into the repo.
 
 ## The signing identity
 

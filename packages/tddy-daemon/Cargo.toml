@@ -180,4 +180,6 @@ tddy-stdio = { path = "../tddy-stdio" }
 # The code-navigation suite stands a fake `code_index` service up with it, and serves it over a
 # `UnixListener`.
 tddy-index-daemon = { path = "../tddy-index-daemon" }
+# Resolves workspace binaries built for this profile in end-to-end suites.
+tddy-workspace-bins = { path = "../tddy-workspace-bins" }
 tokio-stream = { version = "0.1", features = ["net"] }

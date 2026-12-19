@@ -256,8 +256,10 @@ pub fn drop_old_project_stack_records_on(
             fs.metadata_follow(&stacks).map(|m| m.kind),
             Ok(tddy_fs::FsKind::Dir)
         ) {
-            fs.remove_dir_all(&stacks)?;
-            dropped += 1;
+            match fs.remove_dir_all(&stacks) {
+                Ok(()) => dropped += 1,
+                Err(e) => log::warn!("stack drop: cannot remove {}: {e}", stacks.display()),
+            }
         }
     }
     Ok(dropped)

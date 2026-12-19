@@ -102,7 +102,10 @@ its wire name), `other` when the agent named none.
 conversation's directory tagged with the creating daemon (`daemon-instance`), and
 `launcher::sweep_headless_dirs(tddy_data_dir, daemon_instance_id)` removes every
 `headless/<conversation>/` tagged with that id, leaving another daemon's and untagged ones alone; a
-missing `headless/` is not an error.
+missing `headless/` is not an error. The sweep isolates its entries from one another: a conversation
+whose owner file cannot be read, or whose recorded files or directory cannot be removed, is logged at
+`warn` and skipped — it is not reported as swept — and the sweep goes on to the remaining
+conversations. Only a failure to read `headless/` itself (other than not existing) is returned.
 
 ## Headless sessions
 
