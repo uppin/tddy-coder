@@ -127,6 +127,13 @@ With nobody to ask — a schedule firing in the background, no caller to answer 
 once, readably, naming the key and the host, and raises no prompt. Cancel or expiry
 fails the operation the same way.
 
+Every settled remote operation runs through the bounded runner: its own session with no
+controlling terminal, null stdin, batch-mode ssh on every path, and the child killed with its
+process group when it outlives `git.network_timeout_secs` (default 300 s) — the failure names
+the bound. The chain-base resolution the daemon runs inside async handlers
+(`ResolveWorkItemBase`, the start path's local stack-parent resolution) awaits it on the
+blocking pool, never on an async worker.
+
 ## When the start cannot settle the key
 
 No refusal suggests running `ssh-add` by hand: each names the key and offers what can be done from
