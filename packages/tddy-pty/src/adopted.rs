@@ -28,33 +28,65 @@ impl AdoptedPtyMaster {
 
 impl MasterPty for AdoptedPtyMaster {
     fn resize(&self, size: PtySize) -> anyhow::Result<()> {
-        // TODO(supervised-pty-spawn): implement `ioctl(self.fd.as_raw_fd(), libc::TIOCSWINSZ, &ws)`.
-        let _ = (&self.fd, size);
-        anyhow::bail!("AdoptedPtyMaster::resize not implemented")
+        let ws = libc::winsize {
+            ws_row: size.rows,
+            ws_col: size.cols,
+            ws_xpixel: size.pixel_width,
+            ws_ypixel: size.pixel_height,
+        };
+        // SAFETY: `TIOCSWINSZ` only reads `ws`.
+        if unsafe { libc::ioctl(self.fd.as_raw_fd(), libc::TIOCSWINSZ as libc::c_ulong, &ws) } == -1
+        {
+            return Err(anyhow::anyhow!(
+                "TIOCSWINSZ failed: {}",
+                std::io::Error::last_os_error()
+            ));
+        }
+        Ok(())
     }
 
     fn get_size(&self) -> anyhow::Result<PtySize> {
-        // TODO(supervised-pty-spawn): implement `ioctl(self.fd.as_raw_fd(), libc::TIOCGWINSZ, &mut ws)`.
-        let _ = &self.fd;
-        anyhow::bail!("AdoptedPtyMaster::get_size not implemented")
+        let mut ws: libc::winsize = unsafe { std::mem::zeroed() };
+        // SAFETY: `TIOCGWINSZ` only writes `ws`.
+        if unsafe {
+            libc::ioctl(
+                self.fd.as_raw_fd(),
+                libc::TIOCGWINSZ as libc::c_ulong,
+                &mut ws,
+            )
+        } == -1
+        {
+            return Err(anyhow::anyhow!(
+                "TIOCGWINSZ failed: {}",
+                std::io::Error::last_os_error()
+            ));
+        }
+        Ok(PtySize {
+            rows: ws.ws_row,
+            cols: ws.ws_col,
+            pixel_width: ws.ws_xpixel,
+            pixel_height: ws.ws_ypixel,
+        })
     }
 
     fn try_clone_reader(&self) -> anyhow::Result<Box<dyn Read + Send>> {
-        // TODO(supervised-pty-spawn): implement `self.fd.try_clone()` into `std::fs::File`.
-        let _ = &self.fd;
-        anyhow::bail!("AdoptedPtyMaster::try_clone_reader not implemented")
+        let cloned = self.fd.try_clone().map_err(|e| anyhow::anyhow!("{e}"))?;
+        Ok(Box::new(std::fs::File::from(cloned)))
     }
 
     fn take_writer(&self) -> anyhow::Result<Box<dyn Write + Send>> {
-        // TODO(supervised-pty-spawn): implement `self.fd.try_clone()` into `std::fs::File`.
-        let _ = &self.fd;
-        anyhow::bail!("AdoptedPtyMaster::take_writer not implemented")
+        let cloned = self.fd.try_clone().map_err(|e| anyhow::anyhow!("{e}"))?;
+        Ok(Box::new(std::fs::File::from(cloned)))
     }
 
     fn process_group_leader(&self) -> Option<libc::pid_t> {
-        // TODO(supervised-pty-spawn): implement `libc::tcgetpgrp(self.fd.as_raw_fd())`.
-        let _ = &self.fd;
-        None
+        // SAFETY: `tcgetpgrp` only queries the terminal.
+        let pgrp = unsafe { libc::tcgetpgrp(self.fd.as_raw_fd()) };
+        if pgrp == -1 {
+            None
+        } else {
+            Some(pgrp)
+        }
     }
 
     fn as_raw_fd(&self) -> Option<RawFd> {

@@ -328,7 +328,8 @@ pub fn set_clipboard_needs_enabling(current: Option<&str>) -> bool {
 
 pub use crate::tmux::session::{
     kill_tmux_session, kill_tmux_session_logged, pane_pid, pane_pid_and_start,
-    start_agent_tmux_session, tmux_session_alive, tmux_session_lives,
+    start_agent_tmux_session, start_agent_tmux_session_via_shell, tmux_session_alive,
+    tmux_session_lives,
 };
 
 /// The `=`-prefixed target that names exactly `name`, not a session whose name it starts with.

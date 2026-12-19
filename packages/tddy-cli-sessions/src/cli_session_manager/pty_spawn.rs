@@ -191,14 +191,25 @@ impl CliSessionManager {
             });
             hook
         });
-        let task = PtyRuntime::spawn_with_exit_hook(
-            &self.task_registry,
-            &self.pty_registry,
-            spec,
-            ready_tx,
-            recording_hook,
-        )
-        .await;
+        // A supervised cross-user spawn never becomes the user locally: the supervisor forks
+        // as that user and hands the PTY master back, which is adopted into the same registries
+        // and pump a local spawn uses.
+        let task = match self.supervised_pty_backend_for(os_user) {
+            Some(socket_path) => {
+                self.spawn_supervised_tool(&socket_path, os_user, spec, ready_tx, recording_hook)
+                    .await?
+            }
+            None => {
+                PtyRuntime::spawn_with_exit_hook(
+                    &self.task_registry,
+                    &self.pty_registry,
+                    spec,
+                    ready_tx,
+                    recording_hook,
+                )
+                .await
+            }
+        };
 
         let ready = await_pty_ready(ready_rx).await?;
 
@@ -230,6 +241,70 @@ impl CliSessionManager {
             None => None,
         };
         self.spawn_cleanup_for((session_id, terminal_id, kind), handle, on_exit, tmux_run)
+    }
+
+    /// Spawn `spec`'s argv as `os_user` through the supervisor at `socket_path`, adopting the
+    /// brokered PTY master into this manager's task and PTY registries: the supervised counterpart
+    /// of [`PtyRuntime::spawn_with_exit_hook`], used when the daemon may not become `os_user`
+    /// itself. The child's environment is `spec`'s — computed by the caller — laid over the
+    /// supervisor's PTY base, and its argv runs under `/bin/sh -c 'exec "$@"'`.
+    async fn spawn_supervised_tool(
+        &self,
+        socket_path: &std::path::Path,
+        os_user: Option<&str>,
+        spec: PtySpawnSpec,
+        ready_tx: oneshot::Sender<Result<PtyReady, String>>,
+        exit_hook: Option<tddy_pty::PtyExitHook>,
+    ) -> anyhow::Result<Arc<TaskHandle>> {
+        let user =
+            os_user.ok_or_else(|| anyhow::anyhow!("a supervised PTY spawn names its user"))?;
+        let env = spec
+            .env
+            .into_iter()
+            .collect::<std::collections::BTreeMap<_, _>>();
+        let spawned = tddy_spawn::supervisor_pty::spawn_pty_via_supervisor(
+            socket_path,
+            user,
+            &spec.argv,
+            env,
+            Some(spec.worktree_path.clone()),
+            tddy_pty::DEFAULT_TERM_ROWS,
+            tddy_pty::DEFAULT_TERM_COLS,
+        )
+        .await?;
+        let pid = spawned.pid;
+        let broker_socket = spawned.supervisor_socket.clone();
+        let stop_socket = spawned.supervisor_socket.clone();
+        let adopted = tddy_pty::AdoptedPtySpec {
+            session_id: spec.session_id.clone(),
+            terminal_id: spec.terminal_id.clone(),
+            kind: spec.kind.clone(),
+            pid,
+            master_fd: spawned.master_fd,
+            initial_size: portable_pty::PtySize {
+                rows: tddy_pty::DEFAULT_TERM_ROWS,
+                cols: tddy_pty::DEFAULT_TERM_COLS,
+                pixel_width: 0,
+                pixel_height: 0,
+            },
+            exit_future: Box::pin(async move {
+                tddy_spawn::supervisor_pty::wait_for_supervised_pty_exit(&broker_socket, pid).await
+            }),
+            stop_hook: Box::new(move || {
+                Box::pin(async move {
+                    tddy_spawn::supervisor_pty::stop_supervised_pty(&stop_socket, pid).await
+                })
+                    as std::pin::Pin<Box<dyn std::future::Future<Output = ()> + Send>>
+            }),
+        };
+        Ok(tddy_pty::PtyRuntime::adopt_with_exit_hook(
+            &self.task_registry,
+            &self.pty_registry,
+            adopted,
+            ready_tx,
+            exit_hook,
+        )
+        .await)
     }
 
     fn spawn_cleanup_for(

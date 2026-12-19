@@ -169,13 +169,79 @@ impl HostCodingAgents {
         os_user: &str,
         user_shell: &dyn tddy_remote_shell::RemoteShell,
     ) -> Result<HostAgent, SpecLaunchError> {
-        // TODO(supervised-pty-spawn): implement resolving `def.deps` via `self.host` and resolving
-        // `def.binary.command` (or `binary_override`) via `user_shell` (`command -v`), failing
-        // with `SpecLaunchError::Tool(ToolError::Unresolvable { .. })` when absent.
-        let _ = (id, binary_override, os_user, user_shell);
-        Err(SpecLaunchError::Spawn(
-            "HostCodingAgents::resolve_for_user not implemented".to_string(),
-        ))
+        let def = self
+            .registry
+            .get(id)
+            .ok_or_else(|| SpecLaunchError::UnknownAgent(id.to_string()))?;
+        let spec = CodingAgentSpec::of(def).map_err(SpecLaunchError::Spec)?;
+        let dep_ids: Vec<&str> = def.deps.iter().map(String::as_str).collect();
+        let deps = self
+            .registry
+            .resolve_closure(&dep_ids, self.host.as_ref())
+            .map_err(SpecLaunchError::Tool)?;
+        // An explicit override names a path of this host, exactly as [`Self::resolve`] reads it.
+        if let Some(binary) = binary_override {
+            return Ok(HostAgent {
+                spec,
+                tool: self.overridden_tool(def, binary)?,
+                deps,
+                env_base: self.agents.agent_env_base().clone(),
+            });
+        }
+        let tool = self
+            .resolve_user_binary(def, os_user, user_shell)
+            .await
+            .map_err(SpecLaunchError::Tool)?;
+        Ok(HostAgent {
+            spec,
+            tool,
+            deps,
+            env_base: self.agents.agent_env_base().clone(),
+        })
+    }
+
+    /// `def`'s own binary as `os_user`'s login shell finds it: `command -v` through `user_shell`,
+    /// whose environment carries that user's `$HOME/.local/bin`, `spawn_path_extra` and `PATH`.
+    /// The first line of output is the binary; anything else (a failing shell, an empty answer)
+    /// is [`ToolError::Unresolvable`], naming the command and the user it was searched for.
+    async fn resolve_user_binary(
+        &self,
+        def: &ToolDef,
+        os_user: &str,
+        user_shell: &dyn tddy_remote_shell::RemoteShell,
+    ) -> Result<ResolvedTool, ToolError> {
+        let command = def.binary.command.clone();
+        let unresolvable = |reason: String| ToolError::Unresolvable {
+            tool: def.id.clone(),
+            searched: format!("{command} for {os_user} ({reason})"),
+        };
+        let output = user_shell
+            .exec(tddy_remote_shell::ExecRequest::new(format!(
+                "command -v {command}"
+            )))
+            .await
+            .map_err(|error| {
+                unresolvable(format!("the user's shell could not be asked: {error}"))
+            })?;
+        if output.status != 0 {
+            return Err(unresolvable(format!("command -v exited {}", output.status)));
+        }
+        let binary = String::from_utf8_lossy(&output.stdout)
+            .lines()
+            .next()
+            .unwrap_or("")
+            .trim()
+            .to_string();
+        if binary.is_empty() {
+            return Err(unresolvable("command -v printed no path".to_string()));
+        }
+        Ok(ResolvedTool {
+            id: def.id.clone(),
+            command: def.binary.command.clone(),
+            binary: PathBuf::from(binary),
+            reads: def.reads.clone(),
+            network: def.network.clone(),
+        })
     }
 
     /// `def` as the tool at `binary`, which must be an executable file on this host.
