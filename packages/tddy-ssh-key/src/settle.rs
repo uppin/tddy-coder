@@ -8,7 +8,7 @@ use crate::outcome::AskpassOutcome;
 use crate::prompt::{
     KeyPrompting, OperatorPassphrase, PassphraseRequest, PromptContext, PromptWait,
 };
-use crate::target_git_key::check_the_key;
+use crate::target_git_key::{check_the_key, start_the_target_agent};
 
 /// How many passphrases the operator is asked for before the key is refused.
 pub use crate::key_settle::MAX_PASSPHRASE_TRIES;
@@ -45,6 +45,15 @@ pub async fn settle_key_for_ssh_host(
                 wait,
                 context,
             } => {
+                let refusal =
+                    match start_an_agent_to_load_into(shell, refusal, loading, destination).await {
+                        Started::Checked(checked) => match checked {
+                            Ok(key) => return Ok(key),
+                            Err(refusal) => refusal,
+                        },
+                        Started::NotNeeded(refusal) => refusal,
+                        Started::Failed(refusal) => return Err(refusal),
+                    };
                 ask_and_load(
                     shell,
                     destination,
@@ -58,6 +67,42 @@ pub async fn settle_key_for_ssh_host(
                 .await
             }
         },
+    }
+}
+
+/// What starting an agent on a target came to.
+enum Started {
+    /// The refusal was not "no agent on the target": nothing was started.
+    NotNeeded(KeyRefusal),
+    /// An agent was started and the key checked again.
+    Checked(Result<GitKey, KeyRefusal>),
+    /// The agent could not be started: why.
+    Failed(KeyRefusal),
+}
+
+/// A locked key on a target with no ssh-agent has nowhere to be loaded, but the operator can be
+/// asked for its passphrase: start an agent on the target (`~/.ssh/agent.sock`) and check the key
+/// again, so it is [`KeyRefusal::NotLoaded`] into an agent that exists. Only an asking settle gets
+/// here — failing fast starts nothing.
+async fn start_an_agent_to_load_into(
+    shell: &dyn RemoteShell,
+    refusal: KeyRefusal,
+    loading: &KeyLoading,
+    destination: &SshDestination,
+) -> Started {
+    let KeyRefusal::PassphraseWithoutAgent { shell: address, .. } = &refusal else {
+        return Started::NotNeeded(refusal);
+    };
+    if !matches!(loading.site, KeySite::Target) {
+        return Started::NotNeeded(refusal);
+    }
+    let address = address.clone();
+    match start_the_target_agent(shell).await {
+        Ok(()) => Started::Checked(check_the_key(shell, destination, &loading.site).await),
+        Err(error) => Started::Failed(KeyRefusal::Unreachable {
+            shell: address,
+            reason: format!("no ssh-agent runs there and one could not be started: {error}"),
+        }),
     }
 }
 

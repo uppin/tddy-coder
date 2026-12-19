@@ -14,14 +14,22 @@
 use std::time::Duration;
 
 use async_trait::async_trait;
+use tddy_service::proto::session::start_phase::Step as StartStep;
 use tddy_session_files::attachment_progress::AttachmentProgressSink;
-use tddy_ssh_key::{AskpassOutcome, OperatorPassphrase, PassphraseRequest};
+use tddy_ssh_key::{AskpassOutcome, OperatorPassphrase, PassphraseRequest, PromptWait};
 use tddy_task::CancellationToken;
 use tokio::time::Instant;
 
 /// How long before the start's deadline a passphrase prompt stops waiting: time for the refusal
 /// naming the key to travel back before the deadline fires.
 pub const KEY_PROMPT_MARGIN: Duration = Duration::from_secs(30);
+
+/// What bounds a running start: its cancellation token and the instant its deadline expires.
+#[derive(Clone, Copy)]
+pub(crate) struct StartBounds<'a> {
+    pub(crate) cancel: &'a CancellationToken,
+    pub(crate) expires_at: Instant,
+}
 
 /// The asker a session start's key prompts go through: `inner` asks the operator; this makes the
 /// wait a step of the start reported to `progress`, ends it when `cancel` fires, and bounds it so
@@ -55,8 +63,42 @@ impl<'a> StartKeyAsker<'a> {
 #[async_trait]
 impl OperatorPassphrase for StartKeyAsker<'_> {
     async fn ask(&self, request: PassphraseRequest<'_>) -> AskpassOutcome {
-        // FIXME(n125): the step, the log line, the cancel and the deadline bound are not done yet.
-        let _ = (self.progress, self.cancel, self.expires_at);
-        self.inner.ask(request).await
+        let detail = format!("waiting for the passphrase of {}", request.subject);
+        let Some(left) = self
+            .expires_at
+            .saturating_duration_since(Instant::now())
+            .checked_sub(KEY_PROMPT_MARGIN)
+            .filter(|left| !left.is_zero())
+        else {
+            // No time left to wait in: ask nobody, so no prompt is raised that nobody could
+            // answer before the start gives up.
+            log::info!(
+                "start does not wait for the passphrase of {}: its deadline is too close",
+                request.subject
+            );
+            return AskpassOutcome::Expired;
+        };
+        log::info!(
+            "start waits for the passphrase of {}, asked of {}",
+            request.subject,
+            request.operator
+        );
+        self.progress
+            .begin_phase_about(StartStep::KeyUnlock, &detail);
+        let bounded = PassphraseRequest {
+            wait: PromptWait::Within(request.wait.ttl().min(left)),
+            ..request
+        };
+        // Dropping the inner ask when the start is cancelled is what withdraws its prompt.
+        let outcome = tokio::select! {
+            outcome = self.inner.ask(bounded) => outcome,
+            () = self.cancel.cancelled() => {
+                return AskpassOutcome::Refused("the session start was cancelled".to_string());
+            }
+        };
+        if matches!(outcome, AskpassOutcome::Answer(_)) {
+            self.progress.end_phase(StartStep::KeyUnlock);
+        }
+        outcome
     }
 }

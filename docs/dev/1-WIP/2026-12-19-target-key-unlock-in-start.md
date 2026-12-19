@@ -59,12 +59,12 @@ is only ever asked for the passphrase, through tddy's own prompt; no error text 
 
 ## Scope
 
-- [ ] (a) The passphrase wait is a `key_unlock` start step with a detail; logged when raised; the
+- [x] (a) The passphrase wait is a `key_unlock` start step with a detail; logged when raised; the
       prompt of an agent tool's start belongs to the orchestrating session
-- [ ] (b) The prompt's wait ends `KEY_PROMPT_MARGIN` (30 s) before the start's deadline
-- [ ] (c) The start's cancel ends the wait at once; an abandoned prompt is withdrawn
-- [ ] (d) tddy starts a target agent when none answers; no refusal text suggests `ssh-add`
-- [ ] Web: the New-session form lists the key-unlock step and its detail
+- [x] (b) The prompt's wait ends `KEY_PROMPT_MARGIN` (30 s) before the start's deadline
+- [x] (c) The start's cancel ends the wait at once; an abandoned prompt is withdrawn
+- [x] (d) tddy starts a target agent when none answers; no refusal text suggests `ssh-add`
+- [x] Web: the New-session form lists the key-unlock step and its detail
 - [ ] Feature docs updated at wrap (target-session-ssh-key, clone-ssh-passphrase, session-agent-roster)
 
 ## Technical Changes
@@ -221,6 +221,14 @@ The contract commit publishes stubs marked `FIXME(n125)`: `AttachmentProgressSin
   an actually-raised prompt is a wait worth a step, and the loader stays free of start concepts.
 - The prompt is bounded by `PromptWait::Within` rather than a timeout around the ask, so the
   dashboard prompt and the inbox item expire when the start stops waiting.
+- **Green deviations (accepted at review):** the two settles are two helpers
+  (`settle_the_start_connection_key`, `settle_the_start_git_key` in `target_start_agent.rs`), not
+  one — the connection key must be settled before `agent_to_launch` (its probe is the first dial)
+  and the git key after it; `start_cli_harness` shrank by ~50 lines. `StartBounds { cancel,
+  expires_at }` replaces `start_here_body`'s `cancel` parameter (clippy `too_many_arguments`). A
+  target agent that cannot be started is refused `KeyRefusal::Unreachable` naming why — never a
+  silent fallback. The askpass withdraw guard disarms once the wait returns (answered or expired),
+  so only an ask dropped mid-wait withdraws.
 - Margin 30 s: enough for the refusal to travel back before `StartDeadline` fires, small against
   the 600 s default.
 
@@ -241,9 +249,9 @@ The contract commit publishes stubs marked `FIXME(n125)`: `AttachmentProgressSin
 - [x] Create changeset (this document)
 - [x] Create failing acceptance tests
 - [x] Run acceptance tests (verify they fail)
-- [ ] USER REVIEW — acceptance tests
+- [x] USER REVIEW — acceptance tests (approved by the operator 2026-12-19)
 - [x] TDD Red — write failing unit/integration tests
-- [ ] TDD Green — implement with quality code
+- [x] TDD Green — implement with quality code
 - [ ] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete
 - [ ] Run the touched packages' tests (`./test -p {package}` per package) — verify 100% pass

@@ -20,9 +20,11 @@
 //! [`tddy_remote_shell::TDDY_AGENT_LINK`] at it, so every command the session runs there finds it
 //! at one stable path.
 //!
-//! Nothing here starts an agent on the target, loads a key, or asks for a passphrase. A key that
-//! cannot work on its own is refused ([`KeyRefusal`]), naming the machine, the git host, the key
-//! and the fix.
+//! The check itself starts no agent, loads no key and asks for no passphrase. A key that cannot
+//! work on its own is refused ([`KeyRefusal`]), naming the machine, the git host, the key and the
+//! fix. The one thing in this module that changes the machine is [`start_the_target_agent`]: when
+//! the operator can be asked for the passphrase and the target runs no agent to load the key into,
+//! tddy starts one at `~/.ssh/agent.sock` and the key is checked again.
 //!
 //! The probes below are the `#key-unlock` check ([`check_the_key`], the half of
 //! [`crate::settle_key_for_ssh_host`](crate::settle::settle_key_for_ssh_host) that asks nobody).
@@ -252,6 +254,27 @@ pub(crate) async fn pin_the_target_agent(
         shell_single_quote(agent)
     );
     run_probe_raw(shell, &inner).await.map(|_| ())
+}
+
+/// Start an ssh-agent on the target at `$HOME/.ssh/agent.sock` — a socket the agent probe already
+/// looks for — and record its pid in `$HOME/.ssh/tddy-agent.pid`. A socket file left there by an
+/// agent that is gone (nothing answers on it) is removed first, since `ssh-agent -a` refuses an
+/// existing path.
+pub(crate) async fn start_the_target_agent(
+    shell: &dyn RemoteShell,
+) -> Result<(), RemoteShellError> {
+    const START: &str = "sock=\"$HOME/.ssh/agent.sock\"; \
+                 mkdir -p \"$HOME/.ssh\" || exit 1; \
+                 if [ -e \"$sock\" ]; then \
+                   SSH_AUTH_SOCK=\"$sock\" ssh-add -l >/dev/null 2>&1; \
+                   [ $? -le 1 ] && exit 0; \
+                   rm -f \"$sock\" || exit 1; \
+                 fi; \
+                 out=$(ssh-agent -s -a \"$sock\") || exit 1; \
+                 pid=$(printf '%s\\n' \"$out\" | sed -n 's/.*SSH_AGENT_PID=\\([0-9][0-9]*\\).*/\\1/p'); \
+                 [ -n \"$pid\" ] || exit 1; \
+                 printf '%s\\n' \"$pid\" > \"$HOME/.ssh/tddy-agent.pid\"";
+    run_probe_raw(shell, START).await.map(|_| ())
 }
 
 // ---------------------------------------------------------------------------

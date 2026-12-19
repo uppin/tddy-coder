@@ -109,7 +109,6 @@ fn step_of(phase: &StartPhase) -> Option<StartStep> {
     Some(StartStep {
         step: name.to_string(),
         status: status.to_string(),
-        // FIXME(n125): the phase's detail is not kept yet.
-        detail: None,
+        detail: Some(phase.detail.clone()).filter(|detail| !detail.is_empty()),
     })
 }

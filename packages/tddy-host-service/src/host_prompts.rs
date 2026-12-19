@@ -407,6 +407,27 @@ impl HostPromptRegistry for InMemoryHostPromptRegistry {
         Ok(())
     }
 
+    fn withdraw(&self, prompt_id: &str) {
+        let withdrawn = {
+            let mut prompts = self.lock();
+            // Only a prompt nobody has answered is withdrawn: an answered one was resolved when it
+            // was answered, and this must not report a second, wrong resolution for it.
+            if prompts
+                .get(prompt_id)
+                .is_some_and(|record| record.unanswered.is_some())
+            {
+                prompts.remove(prompt_id)
+            } else {
+                None
+            }
+        };
+        // Reported after the lock is dropped, as everywhere here. Dropping the record drops the
+        // sender, which releases any operation still awaiting the answer.
+        if withdrawn.is_some() {
+            self.sink.resolved(prompt_id, PromptResolution::Cancelled);
+        }
+    }
+
     fn awaited_answer(&self, prompt_id: &str) -> Option<AnswerHandoff> {
         self.lock()
             .get_mut(prompt_id)

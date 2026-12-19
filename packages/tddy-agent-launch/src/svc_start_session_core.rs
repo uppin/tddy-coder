@@ -174,12 +174,18 @@ impl LaunchSessions {
     ) -> Result<Response<StartSessionResponse>, Status> {
         let session_token = req.session_token.clone();
         let cut_project = project_a_start_may_cut_in(&req);
-        StartDeadline::new(self.config.session_start_timeout())
+        let deadline = self.config.session_start_timeout();
+        // The instant the deadline expires, for a key prompt to end before it (`StartKeyAsker`).
+        let bounds = crate::start_key_unlock::StartBounds {
+            cancel,
+            expires_at: tokio::time::Instant::now() + deadline,
+        };
+        StartDeadline::new(deadline)
             .run(
                 progress,
                 cancel,
                 |sink| async move {
-                    self.start_here_body(req, os_user, agent_def, placement, &sink, cancel)
+                    self.start_here_body(req, os_user, agent_def, placement, &sink, bounds)
                         .await
                 },
                 |started| async move {
@@ -204,8 +210,9 @@ impl LaunchSessions {
         agent_def: Option<tddy_discovery::agent_def::SpecializedAgentDef>,
         placement: CodebasePlacement,
         progress: &AttachmentProgressSink,
-        cancel: &CancellationToken,
+        bounds: crate::start_key_unlock::StartBounds<'_>,
     ) -> Result<Response<StartSessionResponse>, Status> {
+        let cancel = bounds.cancel;
         // How the session is launched, from the session types this host declares: a type nothing
         // declares (or none at all) is refused here, before anything is created. Every start on
         // this daemon passes through here, the operator-keyed ones too.
@@ -433,7 +440,9 @@ impl LaunchSessions {
         // names is read from the host's registry, never from the session type's spelling. The
         // no-agent launch returned above, so what is left is a `tddy-coder` tool session.
         if let SessionLaunch::AgentCli(kind) = launch {
-            return self.start_cli_harness(kind, &req, progress, os_user).await;
+            return self
+                .start_cli_harness(kind, &req, progress, os_user, bounds)
+                .await;
         }
 
         let livekit = spawner::livekit_creds_from_config(&self.config)

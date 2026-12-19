@@ -80,6 +80,7 @@ impl StartDeadline {
             received,
             progress,
             running: None,
+            running_detail: String::new(),
             in_flight: Vec::new(),
         };
         // Boxed so that dropping a start that ignores its cancel is an explicit `drop` below.
@@ -121,6 +122,7 @@ impl StartDeadline {
                 // The step and the call in flight are read at expiry: what the start does during
                 // the grace is not what it was doing when the deadline hit.
                 let running = relay.running;
+                let running_detail = std::mem::take(&mut relay.running_detail);
                 let in_flight = relay.in_flight.last().cloned();
                 cancel.cancel();
                 let grace_ends_at = Instant::now() + self.cancel_grace;
@@ -141,7 +143,12 @@ impl StartDeadline {
                     _ => drop(start),
                 }
                 relay.drain();
-                Err(deadline_exceeded(self.deadline, running, in_flight))
+                Err(deadline_exceeded(
+                    self.deadline,
+                    running,
+                    &running_detail,
+                    in_flight,
+                ))
             }
         }
     }
@@ -198,6 +205,9 @@ struct Relay<'a> {
     received: UnboundedReceiver<Result<StartSessionEvent, Status>>,
     progress: &'a AttachmentProgressSink,
     running: Option<StartStep>,
+    /// What the running step says it waits on, when it said (`STEP_KEY_UNLOCK` names the key);
+    /// empty when it said nothing.
+    running_detail: String,
     /// The remote calls the start began and has not reported the end of, oldest first — what a
     /// deadline that expires mid-call names as what the start was waiting on.
     in_flight: Vec<InFlight>,
@@ -274,8 +284,14 @@ impl Relay<'_> {
             return;
         };
         match boundary {
-            Boundary::Begin => self.running = Some(step),
-            Boundary::End if self.running == Some(step) => self.running = None,
+            Boundary::Begin => {
+                self.running = Some(step);
+                self.running_detail.clone_from(&phase.detail);
+            }
+            Boundary::End if self.running == Some(step) => {
+                self.running = None;
+                self.running_detail.clear();
+            }
             _ => {}
         }
     }
@@ -286,10 +302,14 @@ impl Relay<'_> {
 fn deadline_exceeded(
     deadline: Duration,
     running: Option<StartStep>,
+    running_detail: &str,
     in_flight: Option<InFlight>,
 ) -> Status {
     let on = match running {
-        Some(step) => format!("it was on its {} step", step_name(step)),
+        Some(step) if running_detail.is_empty() => {
+            format!("it was on its {} step", step_name(step))
+        }
+        Some(step) => format!("it was on its {} step: {running_detail}", step_name(step)),
         None => "no step was running".to_string(),
     };
     let waiting = match in_flight {
