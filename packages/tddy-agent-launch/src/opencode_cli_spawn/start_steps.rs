@@ -32,6 +32,7 @@ pub(super) fn log_hooks_on_the_target(
 /// Write a launch's slot files and its session pointer — the session's directory on this host,
 /// its `$HOME` session home on a target — once the worktree is ready for the session's own hooks
 /// file. Shared by the start and the resume.
+#[allow(clippy::too_many_arguments)]
 pub(super) async fn place_slot_files_and_pointer(
     fs: &dyn tddy_fs::Fs,
     spec: &tddy_coding_agent_specs::CodingAgentSpec,

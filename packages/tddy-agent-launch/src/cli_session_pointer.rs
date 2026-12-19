@@ -427,7 +427,7 @@ pub(crate) async fn remove_session_pointer(
             remove_pointer_file(fs, &session_pointer_path(session_dir));
         }
         PointerHost::Ssh { shell } => {
-            remove_session_pointer_on_target(shell, &shell.alias().to_string(), session_id).await;
+            remove_session_pointer_on_target(shell, shell.alias(), session_id).await;
         }
         PointerHost::Remote { shell } => {
             remove_session_pointer_on_target(
