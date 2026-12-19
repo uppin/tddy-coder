@@ -669,6 +669,26 @@ environment the `claude-cli` launch produces:
   A session whose agent runs on another host (a target or ssh checkout) is given none: the endpoints
   name this host, which its shell cannot reach. A daemon that signs no tokens exports none, and
   says so on its log.
+- **A renewed token file for short-lived `tddy-tools` runs.** The 24 h token would otherwise end a
+  long session's `tddy-tools send` / `monitor` / `call-tool` / `list-tools` with `UNAUTHENTICATED`:
+  each is a fresh process that inherits only the spawn-time variable. So a locally-launched session
+  also gets **`TDDY_REMOTE_SESSION_TOKEN_FILE`**, naming `<session_dir>/agent-session-token` — an
+  owner-only (`0600`), atomically replaced file holding the agent's token, written at every start
+  and resume (project-home and orchestrator mains included; a resume writes the fresh token over it,
+  so a live tmux agent picks it up without a restart). The daemon renews it from the session's own
+  still-valid token, checking every 15 minutes and renewing once less than 6 hours of the 24 are
+  left (a `TaskRegistry` task of kind `agent-token-renewal`). Renewal ends when the agent exits,
+  the session is stopped or deleted, a start or resume fails, the file disappears, the token is
+  refused, or the daemon shuts down; an expired token is never revived (only a resume mints a new
+  one) and the session's `hook_token` never mints tokens. After a daemon restart it resumes for the
+  mains the startup tmux re-attach re-attaches, from the token on disk. `tddy-tools` takes whichever
+  of that file's token and its own in-memory renewal (`tddy-tools --mcp`) expires later, and the
+  spawn-time variable only when neither exists — see [session-token
+  renewal](../../../packages/tddy-session-tool-client/docs/session-token-renewal.md) and [the token
+  file and its renewal](../../../packages/tddy-agent-launch/docs/agent-token-renewal.md). The
+  session pointer does not carry the file. Not covered: a machine asleep or a daemon down past the
+  token's expiry, and a tmux agent that ends on its own with no exit hook, which keeps being
+  renewed until its session is stopped or deleted.
 - **Session pointer.** So a `tddy-tools submit`, `transition`, `ask` or `notify` the agent runs from
   its own shell still reaches the session, the launch writes `<session_dir>/session.json` plus a
   per-session `bin/tddy-tools` wrapper at every start and resume ([tddy-tools session resolution](../../../packages/tddy-tools/docs/session-resolution.md)):
