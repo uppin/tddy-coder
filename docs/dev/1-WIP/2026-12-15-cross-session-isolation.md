@@ -80,11 +80,11 @@ Even with dead-owner pointer sweeping (`n2`), env-first resolution (`n1`), and `
 ## Scope
 
 - [ ] **Package Documentation**: Update `tddy-coding-subagent`, `tddy-changeset`, and `tddy-daemon` docs on wrap
-- [ ] **Implementation**: Isolate per-entry errors in `sweep_headless_dirs_on` and `drop_old_project_stack_records_on`
-- [ ] **Testing**: Per-entry unit tests + E2E cross-session/cross-project isolation suite in `tddy-daemon/tests/session_isolation.rs` passing
-- [ ] **Integration**: `unbundle_tools_dependency_dropped`, `unbundle_endpoint`, `test_placement`, and `fs_port` green
+- [x] **Implementation**: Isolate per-entry errors in `sweep_headless_dirs_on` and `drop_old_project_stack_records_on`
+- [x] **Testing**: Per-entry unit tests + E2E cross-session/cross-project isolation suite in `tddy-daemon/tests/session_isolation.rs` passing
+- [x] **Integration**: `unbundle_tools_dependency_dropped`, `unbundle_endpoint`, `test_placement`, and `fs_port` green
 - [ ] **Technical Debt**: Production readiness gaps addressed
-- [ ] **Code Quality**: Scoped clippy and rustfmt clean
+- [x] **Code Quality**: Scoped clippy and rustfmt clean
 
 ## Technical Changes
 
@@ -127,9 +127,9 @@ Even with dead-owner pointer sweeping (`n2`), env-first resolution (`n1`), and `
 
 ## Implementation Milestones
 
-- [ ] Per-entry failure isolation green in `tddy-coding-subagent` and `tddy-changeset`
-- [ ] E2E cross-session & cross-project isolation suite green in `tddy-daemon`
-- [ ] Daemon guard tests (`unbundle_tools_dependency_dropped`, `unbundle_endpoint`, `test_placement`, `fs_port`) green
+- [x] Per-entry failure isolation green in `tddy-coding-subagent` and `tddy-changeset`
+- [x] E2E cross-session & cross-project isolation suite green in `tddy-daemon`
+- [x] Daemon guard tests (`unbundle_tools_dependency_dropped`, `unbundle_endpoint`, `test_placement`, `fs_port`) green
 
 ## Testing Plan
 
@@ -137,28 +137,28 @@ Even with dead-owner pointer sweeping (`n2`), env-first resolution (`n1`), and `
 - **Primary Test Level**: End-to-end integration tests in `packages/tddy-daemon/tests/session_isolation.rs` combining `tddy_daemon::runtime::build` with the real compiled `tddy-tools` binary (via `tddy-workspace-bins`), plus deterministic fake-`Fs` unit tests in `tddy-coding-subagent` and `tddy-changeset`.
 
 ### Coverage Requirements
-- [ ] Per-entry `Fs` failure in `sweep_headless_dirs_on` still sweeps healthy sibling headless conversations
-- [ ] Per-project `Fs` failure in `drop_old_project_stack_records_on` still drops healthy sibling project `stacks/`
-- [ ] Multi-project daemon restart sweeps dead pointers across projects while preserving live ones and tolerating a corrupt sibling pointer
-- [ ] Project-home `tddy-tools --mcp` completes handshake despite legacy dead/corrupt `.tddy/session.json` in parent repo and does not adopt a live parent pointer's `TDDY_REPO_DIR`
-- [ ] Two sessions sharing one repo each reach only their own socket through their `<session_dir>/bin/tddy-tools` wrapper with zero `.tddy/session.json` in the repo
+- [x] Per-entry `Fs` failure in `sweep_headless_dirs_on` still sweeps healthy sibling headless conversations
+- [x] Per-project `Fs` failure in `drop_old_project_stack_records_on` still drops healthy sibling project `stacks/`
+- [x] Multi-project daemon restart sweeps dead pointers across projects while preserving live ones and tolerating a corrupt sibling pointer
+- [x] Project-home `tddy-tools --mcp` completes handshake despite legacy dead/corrupt `.tddy/session.json` in parent repo and does not adopt a live parent pointer's `TDDY_REPO_DIR`
+- [x] Two sessions sharing one repo each reach only their own socket through their `<session_dir>/bin/tddy-tools` wrapper with zero `.tddy/session.json` in the repo
 
 ## Acceptance Tests
 
 ### tddy-daemon
-- [ ] **E2E**: `daemon_restart_sweeps_dead_pointers_across_projects_despite_a_corrupt_sibling_and_keeps_live_sessions` (`packages/tddy-daemon/tests/session_isolation.rs`)
-- [ ] **E2E**: `project_home_mcp_server_is_isolated_from_dead_and_live_legacy_pointers_in_the_parent_repo` (`packages/tddy-daemon/tests/session_isolation.rs`)
-- [ ] **E2E**: `two_sessions_in_the_same_repo_reach_only_their_own_sockets_with_no_repo_pointer_files` (`packages/tddy-daemon/tests/session_isolation.rs`)
+- [x] **E2E**: `daemon_restart_sweeps_dead_pointers_across_projects_despite_a_corrupt_sibling_and_keeps_live_sessions` (`packages/tddy-daemon/tests/session_isolation.rs`)
+- [x] **E2E**: `project_home_mcp_server_is_isolated_from_dead_and_live_legacy_pointers_in_the_parent_repo` (`packages/tddy-daemon/tests/session_isolation.rs`)
+- [x] **E2E**: `two_sessions_in_the_same_repo_reach_only_their_own_sockets_with_no_repo_pointer_files` (`packages/tddy-daemon/tests/session_isolation.rs`)
 
 ### tddy-coding-subagent
-- [ ] **Unit**: `a_failing_headless_conversation_directory_does_not_stop_sweeping_healthy_siblings` (`packages/tddy-coding-subagent/tests/headless_sweep_isolation.rs`)
+- [x] **Unit**: `a_failing_headless_conversation_directory_does_not_stop_sweeping_healthy_siblings` (`packages/tddy-coding-subagent/tests/headless_sweep_isolation.rs`)
 
 ### tddy-changeset
-- [ ] **Unit**: `a_failing_project_stacks_directory_does_not_stop_dropping_healthy_siblings` (`packages/tddy-changeset/tests/stack_drop_isolation.rs`)
+- [x] **Unit**: `a_failing_project_stacks_directory_does_not_stop_dropping_healthy_siblings` (`packages/tddy-changeset/tests/stack_drop_isolation.rs`)
 
 ## Technical Debt & Production Readiness
 
-*(Populated during development.)*
+No temporary code, TODO/FIXME markers or fallbacks added. The two loops now trade a hard startup error for a logged warning per failed entry — the planned behaviour (State B).
 
 ## Decisions & Trade-offs
 
@@ -173,7 +173,16 @@ Even with dead-owner pointer sweeping (`n2`), env-first resolution (`n1`), and `
 
 ## Validation Results
 
-*(Populated during validation.)*
+**/validate-changes — 2026-12-19** (base `origin/master` @ `5bdd4558d`, branch rebased; `origin/master..HEAD` = this PR's 3 commits only)
+
+- **Risk summary:** Critical 0 · Warning 0 · Info 2
+- **Stack gate:** base is `master` (n1 #1242, n2 #1244, n4 #1246 merged); leak check clean; diff touches only the 11 planned files.
+- **Stack boundary:** Responsibility delivered; nothing from `## Dependencies` implemented (no change to `tddy-tools`, `tddy-tools-cli`, `tddy-agent-backend`, `tddy-agent-launch`, `session_pointer_sweep.rs`, `last_run_sweep.rs`); `tddy-daemon/Cargo.toml` gains only the `tddy-workspace-bins` dev-dependency.
+- **Snapshot mode:** full (off).
+- **Production code:** `sweep_headless_dirs_on` (`tddy-coding-subagent/src/launcher.rs`) and `drop_old_project_stack_records_on` (`tddy-changeset/src/session_work_queue.rs`) log `warn!` and continue on a per-entry error; a failed entry is neither returned as swept nor counted as dropped; the root `read_dir` error still propagates. No new dependency (`log` was already present).
+- **Scoped tests (macOS):** `./test -p tddy-coding-subagent -p tddy-changeset` 389 passed / 0 failed. `./test -p tddy-daemon`: `session_isolation.rs` 3/3, `test_placement`, `unbundle_endpoint`, `unbundle_tools_dependency_dropped`, `fs_port`, `startup_session_pointer_sweep` green.
+- **Info — pre-existing, not this PR:** `remote_managed_worktree_cross_host_acceptance` fails 7/15 locally under the full parallel run (`ListEligibleDaemons: Unauthenticated "invalid or expired session"` at `tddy-session-lifecycle/src/test_util.rs:491`, a path that reads no filesystem); the same test passes alone (`a_worktree_failure_on_the_codebase_daemon_leaves_no_session_behind`, 18 s). Load-dependent on this Mac; this PR changes no code it reaches.
+- **Info — local lint noise:** scoped clippy `-D warnings` stops on the known `tddy-session-activity/src/session_deletion.rs:10` unused import (host-only; CI does not flag it); without `-D`, no warning in the three touched packages. `cargo fmt --all --check` clean.
 
 ## References
 
@@ -190,12 +199,12 @@ Even with dead-owner pointer sweeping (`n2`), env-first resolution (`n1`), and `
 - [x] Run acceptance tests (verify they fail)
 - [x] USER REVIEW — acceptance tests (auto-approved by operator)
 - [x] TDD Red — write failing unit/integration tests
-- [ ] TDD Green — implement with quality code
+- [x] TDD Green — implement with quality code
 - [ ] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete
 - [ ] Run the touched packages' tests (`./test -p tddy-coding-subagent -p tddy-changeset -p tddy-daemon`) — verify 100% pass
-- [ ] Validate changes (/validate-changes)
-- [ ] Refactor issues from change validation
+- [x] Validate changes (/validate-changes)
+- [x] Refactor issues from change validation
 - [ ] USER REVIEW — development complete
 - [ ] Validate tests (/validate-tests)
 - [ ] Refactor test issues
