@@ -13,7 +13,7 @@
 
 use std::time::Duration;
 
-use tokio::task::JoinHandle;
+use tokio::task::{JoinHandle, JoinSet};
 
 use super::ServerEngine;
 use crate::bridge::RpcService;
@@ -34,9 +34,36 @@ impl PeerTeardown {
     /// the `service/method` of each forward still running at the bound — logged as a warning —
     /// which nothing can stop from here: it is inside a call an abort cannot reach.
     pub async fn finish(self, within: Duration) -> Vec<String> {
-        // TODO(serve-loop): implement
-        let _ = (&self.peer, &self.forwards, within);
-        unimplemented!("TODO(serve-loop): PeerTeardown::finish")
+        let Self { peer, forwards } = self;
+        let mut running: Vec<Option<String>> = Vec::with_capacity(forwards.len());
+        let mut ended = JoinSet::new();
+        for (index, (label, handle)) in forwards.into_iter().enumerate() {
+            handle.abort();
+            running.push(Some(label));
+            // Awaited in a task of its own, so an abort that never lands cannot hold this one past
+            // the bound; dropping the set at the bound drops those waiters, not the forwards.
+            ended.spawn(async move {
+                // `Err(JoinError::Cancelled)` is the expected outcome of the abort above.
+                let _ = handle.await;
+                index
+            });
+        }
+        let all_ended = async {
+            while let Some(joined) = ended.join_next().await {
+                if let Ok(index) = joined {
+                    running[index] = None;
+                }
+            }
+        };
+        let _ = tokio::time::timeout(within, all_ended).await;
+        let left: Vec<String> = running.into_iter().flatten().collect();
+        for label in &left {
+            log::warn!(
+                "[rpc] teardown of departed peer {peer} left {label} running after {within:?}: \
+                 it is inside a call an abort cannot reach"
+            );
+        }
+        left
     }
 }
 
@@ -48,8 +75,21 @@ impl<S: RpcService> ServerEngine<S> {
     /// Runs no forward to completion, so a serve loop may await it; the caller finishes the
     /// returned teardown off the loop.
     pub async fn detach_peer(&self, peer: &str) -> PeerTeardown {
-        // TODO(serve-loop): implement
-        let _ = peer;
-        unimplemented!("TODO(serve-loop): ServerEngine::detach_peer")
+        log::info!(
+            "[rpc] engine releasing state held for departed peer {}",
+            peer
+        );
+        self.active_bidi_sessions
+            .lock()
+            .await
+            .retain(|(session_peer, _), _| session_peer != peer);
+        self.pending_multi_message
+            .lock()
+            .await
+            .retain(|(session_peer, _), _| session_peer != peer);
+        PeerTeardown {
+            peer: peer.to_string(),
+            forwards: self.peer_forwards.detach(peer).await,
+        }
     }
 }

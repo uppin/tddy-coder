@@ -9,17 +9,20 @@ use tokio::task::JoinHandle;
 /// unique per peer and a peer may reuse one for a later call.
 type ForwardId = u64;
 
+/// A forward in flight: its `service/method` label and its task.
+type Forward = (String, JoinHandle<()>);
+
 /// The background forwards each peer currently has in flight, so all of a peer's forwards can be
 /// torn down together once that peer is gone.
 #[derive(Default)]
 pub(crate) struct PeerForwards {
     next_id: AtomicU64,
-    pub(crate) by_peer: Mutex<HashMap<String, HashMap<ForwardId, JoinHandle<()>>>>,
+    pub(crate) by_peer: Mutex<HashMap<String, HashMap<ForwardId, Forward>>>,
 }
 
 impl PeerForwards {
-    /// Spawn `forward` attributed to `peer` and remember it until it either finishes on its own or
-    /// is aborted by [`Self::abort_all`].
+    /// Spawn `forward` attributed to `peer` and remember it, under `label` (its `service/method`),
+    /// until it either finishes on its own or is taken by [`Self::detach`].
     ///
     /// The handle is registered while the registry is locked, and the task needs that same lock to
     /// deregister itself — so a forward that finishes immediately cannot deregister before it is
@@ -27,6 +30,7 @@ impl PeerForwards {
     pub(crate) async fn spawn(
         self: &Arc<Self>,
         peer: String,
+        label: String,
         in_flight_limit: &tddy_limits::LimitHandle,
         forward: impl Future<Output = ()> + Send + 'static,
     ) {
@@ -40,7 +44,10 @@ impl PeerForwards {
             forward.await;
             registry.forget(&forward_peer, forward_id).await;
         });
-        by_peer.entry(peer).or_default().insert(forward_id, handle);
+        by_peer
+            .entry(peer)
+            .or_default()
+            .insert(forward_id, (label, handle));
     }
 
     /// Forget a forward that finished on its own, so a long-lived peer's registry doesn't grow with
@@ -56,16 +63,17 @@ impl PeerForwards {
         }
     }
 
-    /// Abort every forward of `peer` and wait for each to actually finish, so that once this
-    /// returns no forward of that peer can publish anything further.
-    pub(crate) async fn abort_all(&self, peer: &str) {
-        // Scoped so the registry is unlocked before awaiting: an aborted forward may be parked in
-        // `forget`, waiting for this very lock.
-        let forwards = self.by_peer.lock().await.remove(peer);
-        for handle in forwards.into_iter().flatten().map(|(_, handle)| handle) {
-            handle.abort();
-            // `Err(JoinError::Cancelled)` is the expected outcome of the abort above.
-            let _ = handle.await;
-        }
+    /// Take every forward of `peer` out of the registry and hand them back, each with its label.
+    /// Awaits nothing but the registry lock, so a caller on a serve loop can use it; ending the
+    /// forwards is the caller's to do, off the loop.
+    pub(crate) async fn detach(&self, peer: &str) -> Vec<(String, JoinHandle<()>)> {
+        self.by_peer
+            .lock()
+            .await
+            .remove(peer)
+            .into_iter()
+            .flatten()
+            .map(|(_, forward)| forward)
+            .collect()
     }
 }

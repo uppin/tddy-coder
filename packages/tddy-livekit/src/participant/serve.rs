@@ -10,8 +10,24 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 use tddy_changeset::session_participant_metadata::merge_participant_metadata_json;
-use tddy_rpc::server_engine::ServerEngine;
+use tddy_rpc::loop_watchdog::{log_stall, watch_loop, LoopWatchdog, SERVE_LOOP_STALL_AFTER};
+use tddy_rpc::server_engine::{ServerEngine, PEER_TEARDOWN_BOUND};
 use tokio::sync::{mpsc, Mutex};
+
+/// The variant name of `event`, for the loop watchdog to name the event it reports.
+fn event_kind(event: &RoomEvent) -> &'static str {
+    match event {
+        RoomEvent::ConnectionStateChanged(_) => "ConnectionStateChanged",
+        RoomEvent::Connected { .. } => "Connected",
+        RoomEvent::Disconnected { .. } => "Disconnected",
+        RoomEvent::Reconnecting => "Reconnecting",
+        RoomEvent::Reconnected => "Reconnected",
+        RoomEvent::ParticipantConnected(_) => "ParticipantConnected",
+        RoomEvent::ParticipantDisconnected(_) => "ParticipantDisconnected",
+        RoomEvent::DataReceived { .. } => "DataReceived",
+        _ => "Other",
+    }
+}
 
 impl<S: crate::bridge::RpcService> LiveKitParticipant<S> {
     /// Run the participant event loop. Processes DataReceived events for topic "tddy-rpc"
@@ -28,7 +44,9 @@ impl<S: crate::bridge::RpcService> LiveKitParticipant<S> {
         // raw (non-chunk) payload passes straight through. Keyed by sender identity because message
         // ids are unique only within one sender and several remotes may share this room.
         let mut reassemblers = chunking::PeerReassemblers::<Option<ParticipantIdentity>>::default();
-        while let Some(event) = self.events.recv().await {
+        let (mut events, watchdog) = self.watch_events();
+        while let Some(event) = events.recv().await {
+            let _busy = watchdog.begin(event_kind(&event));
             match event {
                 RoomEvent::ConnectionStateChanged(state) => {
                     log::info!("[LiveKit] ConnectionStateChanged {:?}", state);
@@ -135,6 +153,13 @@ impl<S: crate::bridge::RpcService> LiveKitParticipant<S> {
             }
         }
         log::debug!("LiveKitParticipant::run event loop ended");
+    }
+
+    /// Take the room's event stream out of `self`, behind a watchdog that reports an event the serve
+    /// loop holds too long, with the events queued behind it.
+    fn watch_events(&mut self) -> (mpsc::UnboundedReceiver<RoomEvent>, Arc<LoopWatchdog>) {
+        let room_events = std::mem::replace(&mut self.events, mpsc::unbounded_channel().1);
+        watch_loop("rpc-serve", room_events, SERVE_LOOP_STALL_AFTER, log_stall)
     }
 
     fn spawn_codex_oauth_watch(&self) {
@@ -246,7 +271,11 @@ impl<S: crate::bridge::RpcService> LiveKitParticipant<S> {
         // bidi sessions, half-sent calls and in-flight streaming forwards. Without this
         // a departed peer's forwards keep pumping frames nobody will ever read.
         reassemblers.forget(&Some(identity.clone()));
-        self.server.on_peer_disconnected(identity.as_str()).await;
+        // Detached here, finished off the loop: a forward stuck in a call an abort cannot reach
+        // must not stop the loop reading the next frame. A peer reconnecting under this identity
+        // starts fresh; none of its new forwards are part of this teardown.
+        let teardown = self.server.detach_peer(identity.as_str()).await;
+        tokio::spawn(teardown.finish(PEER_TEARDOWN_BOUND));
     }
 
     async fn try_publish_codex_oauth_metadata(

@@ -72,9 +72,9 @@ the `loop_watchdog` module's types and functions (bodies `TODO(serve-loop)`), an
 
 ## Scope
 
-- [ ] Detach on the loop, bounded await off it, stuck forwards named
-- [ ] Reconnect under the same identity keeps new forwards
-- [ ] Loop watchdog with backlog, wired into the participant's serve loop
+- [x] Detach on the loop, bounded await off it, stuck forwards named
+- [x] Reconnect under the same identity keeps new forwards
+- [x] Loop watchdog with backlog, wired into the participant's serve loop
 
 ## Technical changes
 
@@ -116,9 +116,9 @@ Events pass a counting pump; a ticker warns on a held event.
 - [x] Run acceptance tests (verify they fail)
 - [x] USER REVIEW — acceptance tests
 - [x] TDD Red — write failing unit/integration tests
-- [ ] TDD Green — implement with quality code
+- [x] TDD Green — implement with quality code
 - [ ] Update documentation with progress
-- [ ] Run the touched packages' tests (`./test -p {package}` per package) — verify 100% pass
+- [x] Run the touched packages' tests (`./test -p {package}` per package) — verify 100% pass
 - [ ] Validate changes (/validate-changes)
 - [ ] Validate tests (/validate-tests)
 - [ ] Validate production readiness (/validate-prod-ready)
@@ -153,6 +153,16 @@ Scoped local run, 2026-12-19 (`./dev cargo test -p tddy-rpc --test <file>`), all
 6. `tddy-livekit/src/participant/serve.rs`: at the top of `run`, `let (mut events, watchdog) = watch_loop("rpc-serve", std::mem::replace(&mut self.events, …), SERVE_LOOP_STALL_AFTER, log_stall)` (or take `self.events` by restructuring the field into an `Option`), and `let _busy = watchdog.begin(kind)` per event — **`run` must not grow** (code issue `complexity-participant-run.md`); put the event-kind naming in a small helper. `on_participant_disconnected`: `let teardown = self.server.detach_peer(..).await; tokio::spawn(teardown.finish(PEER_TEARDOWN_BOUND));`.
 7. Scoped gates: `./test -p tddy-rpc`, `cargo check -p tddy-livekit --all-targets`, clippy both; push and read CI (LiveKit compat suite) for the participant wiring.
 8. Wrap: re-measure `run` in its code-issue record (lines/nesting unchanged or better); TODO if `route_bidi_continuation`'s lock-across-send shows up as a second stall path.
+
+## Green state
+
+Scoped local run, 2026-12-19: `./test -p tddy-rpc -p tddy-livekit` — **111 passed, 0 failed, 1 ignored** (the 6 acceptance tests included; `server_engine_peer_disconnect` still green). `./dev cargo clippy -p tddy-rpc -p tddy-livekit --all-targets -- -D warnings` clean; `cargo fmt --all --check` clean. Whole-workspace health and the LiveKit compat suite: CI.
+
+- `peer_forwards.rs`: forwards stored as `(label, JoinHandle)`; `detach` replaces `abort_all` (its last caller is gone).
+- `PeerTeardown::finish` awaits each aborted handle in a `JoinSet` waiter task under one `timeout`, so an abort that cannot land never holds it past the bound; dropping the set drops the waiters, not the forwards.
+- `loop_watchdog`: pump and ticker hold a `Weak` to the watchdog and end with it.
+- `serve.rs`: `run` 120 → 122 lines (+2: the `watch_events` call and the per-event `BusyGuard`), nesting 7 unchanged; the event naming (`event_kind`) and the receiver swap (`watch_events`) are helpers outside `run`. `participant.rs` untouched.
+- Seen, not changed (Boundaries): `route_bidi_continuation` holds the `active_bidi_sessions` lock across `input_tx.send().await`; a handler that stops draining a full input channel would hold that lock, and `detach_peer` waits on it.
 
 ## Technical debt & production readiness
 
