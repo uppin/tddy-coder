@@ -1,5 +1,6 @@
 //! The crate-private parts of a session's token-file renewal: the guard, the exit hook, the start
 //! sequence and the restart resume. Real `SessionTokens`, real temp directories, paused time.
+#![cfg(test)]
 
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
