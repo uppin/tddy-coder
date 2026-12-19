@@ -84,7 +84,9 @@ and propagate engines and the schedule runner act instead.
 
 ### `git_ops.rs` — git helpers for stack syncs
 
-`rebase_onto`, `rebase_branch_onto_ref`, `merge_ref_into_worktree`, `merge_base`, `fetch_ref`,
+`rebase_onto`, `rebase_branch_onto_ref`, `merge_ref_into_worktree`, `merge_base`, `fetch_ref`
+(through the bounded remote-git runner: batch-mode ssh, killed at the
+`git.network_timeout_secs` bound),
 `force_push_with_lease`, `push_branch`, `commit_all_tracked`, `worktree_is_clean`,
 `local_branch_exists`, `head_sha`, `ref_sha`, and `SyncOutcome`. Errors are
 `tddy_core::WorkflowError`. `build_integration_ref` is an unimplemented placeholder kept
@@ -130,7 +132,8 @@ group's row, so the status stream and `work_queue_status` carry it without a sec
 
 ### `commit_flow.rs` — own commits, inbox and outbox *(added 2026-11-23)*
 
-`CommitFlow` reads one clone (the queue owner's worktree) after `fetch` (remote-tracking refs only):
+`CommitFlow` reads one clone (the queue owner's worktree) after `fetch` (remote-tracking refs only,
+through the bounded remote-git runner so a silent remote fails at the bound instead of hanging):
 `own_commits`, `inbox` (one `git log` range per line ancestor plus the base; first-seen attribution,
 nearest ancestor first; `merge-tree --write-tree --merge-base=<c>^` per commit for the prediction),
 `outbox` (successors' inbox entries sourced from the item) and `counts`. The inbox cache holds one entry

@@ -130,7 +130,8 @@ fails the operation the same way.
 Every settled remote operation runs through the bounded runner: its own session with no
 controlling terminal, null stdin, batch-mode ssh on every path, and the child killed with its
 process group when it outlives `git.network_timeout_secs` (default 300 s) — the failure names
-the bound. The chain-base resolution the daemon runs inside async handlers
+the bound. The work queue's own fetches (the commit-flow read, the pull/rebase single-ref
+fetch) run through the same runner. The chain-base resolution the daemon runs inside async handlers
 (`ResolveWorkItemBase`, the start path's local stack-parent resolution) awaits it on the
 blocking pool, never on an async worker.
 
