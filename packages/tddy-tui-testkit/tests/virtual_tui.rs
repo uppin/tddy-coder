@@ -147,6 +147,25 @@ async fn tui_testkit_wait_for_text_times_out() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn tui_testkit_wait_for_text_count_times_out() {
+    // Given a VirtualTui session
+    let _ = env_logger::builder().is_test(true).try_init();
+    let (_handle, factory, shutdown) = spawn_stub_presenter(None);
+    let session = start_virtual_tui_session(&*factory, false).expect("session");
+    let tk = TuiTestkit::new(session, 80, 24);
+
+    // When waiting for a count that is never reached
+    let err = tk
+        .wait_for_text_count("___NOT_ON_SCREEN_ZZZ___", 2, Duration::from_millis(300))
+        .await;
+
+    // Then the wait returns an error (timeout)
+    assert!(err.is_err(), "expected timeout");
+    tk.shutdown();
+    shutdown.store(true, Ordering::Relaxed);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn tui_testkit_resize_and_mouse() {
     // Given a VirtualTui session with mouse support enabled
     let _ = env_logger::builder().is_test(true).try_init();
@@ -278,8 +297,9 @@ async fn free_prompting_second_prompt_produces_new_response() {
     tk.press_enter().await.unwrap();
 
     // Then a second stub response appears, giving at least 2 total
-    tokio::time::sleep(Duration::from_secs(2)).await;
-    tk.wait_for_render(Duration::from_secs(5)).await.unwrap();
+    tk.wait_for_text_count("[Stub]", 2, Duration::from_secs(10))
+        .await
+        .expect("second stub response should appear after second prompt");
     let screen_after_second = tk.screen_contents().await;
     log::info!("Screen after 2nd prompt:\n{}", screen_after_second);
 
