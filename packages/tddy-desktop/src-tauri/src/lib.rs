@@ -116,6 +116,7 @@ pub fn run() -> anyhow::Result<()> {
     // Scope git's ssh command to this daemon, without polluting the process environment or the
     // global git config. See DaemonConfig::git / GitConfig::ssh_command.
     tddy_core::set_git_ssh_command(config.git.as_ref().and_then(|g| g.ssh_command.clone()));
+    tddy_core::set_git_network_timeout(config.git_network_timeout());
 
     let dashboard = dashboard_url()?;
     let config_path = source.config_path;

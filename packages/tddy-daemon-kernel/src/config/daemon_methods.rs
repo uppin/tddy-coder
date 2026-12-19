@@ -191,6 +191,20 @@ impl DaemonConfig {
         Duration::from_secs(self.peer_forward_timeout_secs.max(1))
     }
 
+    /// The bound daemon-run remote `git` operations run under: `git.network_timeout_secs`, else
+    /// 300 s (`#deaf-peer` 1/5). Applied once at startup with `tddy_core::set_git_network_timeout`.
+    pub fn git_network_timeout(&self) -> Duration {
+        let secs = self
+            .git
+            .as_ref()
+            .and_then(|git| git.network_timeout_secs)
+            // `tddy_git::DEFAULT_GIT_NETWORK_TIMEOUT`: this crate does not depend on `tddy-git`,
+            // so the five-minute default lives here too.
+            .unwrap_or(300)
+            .max(1);
+        Duration::from_secs(secs)
+    }
+
     /// How long to watch a freshly spawned session process for an immediate exit.
     pub fn spawn_startup_grace_period(&self) -> Duration {
         Duration::from_millis(self.spawn_startup_grace_period_ms.max(1))

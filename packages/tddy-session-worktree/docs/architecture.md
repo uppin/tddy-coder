@@ -73,6 +73,12 @@ Resolves the `origin/...` chain integration base from a parent workflow session,
 `spawn_chain_child_worktree` integrates it into a child session's worktree bootstrap. See
 [pr-stacking.md](../../../docs/ft/coder/pr-stacking.md).
 
+**resolve_chain_base_ref_off_worker** (`chain_base_off_worker.rs`) is the async form of the
+resolution: `tokio::task::spawn_blocking` around the blocking resolve, so handlers on async
+workers (`ResolveWorkItemBase`, the start path's local stack-parent resolution) await it instead
+of blocking a worker on a fetch that may wait out the network bound. A `JoinError` becomes
+`"the chain-base resolution failed to finish: {e}"`.
+
 ## Worktree `HEAD` (`git_head`)
 
 `read_head_commit` reads the worktree's `HEAD` commit **from the filesystem** rather than by

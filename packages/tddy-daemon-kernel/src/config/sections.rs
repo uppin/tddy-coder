@@ -72,6 +72,11 @@ pub struct GitConfig {
     /// hanging the daemon on a prompt it can never answer.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ssh_command: Option<String>,
+    /// How long a daemon-run `git` operation that contacts a remote may run before its child is
+    /// killed (`#deaf-peer` 1/5). Unset: `tddy_git::DEFAULT_GIT_NETWORK_TIMEOUT` (300 s). Read
+    /// through `DaemonConfig::git_network_timeout`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub network_timeout_secs: Option<u64>,
 }
 
 /// Linux rootless cgroups sandbox delegation (`sandbox_cgroup:` YAML section). All fields optional

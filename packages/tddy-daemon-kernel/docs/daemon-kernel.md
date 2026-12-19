@@ -354,6 +354,15 @@ every forward is a `FailedPrecondition` naming the call and the peer.
 on its own) and `session_start_timeout()` (clamped to at least one second, as
 `spawn_worker_request_timeout_secs`). `tddy-agent-launch`'s `start_here` runs every start under it.
 
+## `git.network_timeout_secs` — how long a remote git operation may take
+
+`DaemonConfig.git.network_timeout_secs` (`u64`, default **300**) and `network_timeout()` (clamped
+to at least 1 s). Applied once at daemon and desktop startup via
+`tddy_git::set_git_network_timeout`, beside `set_git_ssh_command`. It bounds every remote
+operation `tddy-git` runs — fetches, pushes, base-ref resolutions — through the bounded runner
+(see [`tddy-git`](../../tddy-git/docs/architecture.md)): a remote that never answers costs at most
+the bound on a blocking-pool thread, never an async worker, and the failure names the bound.
+
 ## `session_stop` — how long a session stop waits before SIGKILL
 
 `DaemonConfig.session_stop: SessionStopConfig` (its own module, `config/session_stop.rs`),

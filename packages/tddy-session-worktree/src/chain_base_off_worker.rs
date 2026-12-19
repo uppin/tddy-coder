@@ -1,0 +1,32 @@
+//! [`resolve_chain_base_ref`](crate::session_chain::resolve_chain_base_ref) for an async caller
+//! (`#deaf-peer` 1/5).
+//!
+//! Resolving a PR-stack node's base fetches its remote — a blocking `git fetch` that may wait as
+//! long as the remote-git bound. Run inline in an async handler it holds a runtime worker for all
+//! of that; 2026-12-19 three daemon workers sat in it for ten hours. This runs it on the blocking
+//! pool instead, so the handler's worker stays free while the fetch waits.
+
+use std::path::PathBuf;
+
+/// [`resolve_chain_base_ref`](crate::session_chain::resolve_chain_base_ref) on the blocking pool.
+/// Same answers, same refusals; a resolution that could not finish (its task panicked or was
+/// cancelled) is a refusal naming that.
+pub async fn resolve_chain_base_ref_off_worker(
+    sessions_base: PathBuf,
+    work_queue_parent: Option<String>,
+    repo_root: PathBuf,
+    work_item_id: String,
+    new_branch_name: String,
+) -> Result<Option<String>, String> {
+    tokio::task::spawn_blocking(move || {
+        crate::session_chain::resolve_chain_base_ref(
+            &sessions_base,
+            work_queue_parent.as_deref(),
+            &repo_root,
+            &work_item_id,
+            &new_branch_name,
+        )
+    })
+    .await
+    .map_err(|e| format!("the chain-base resolution failed to finish: {e}"))?
+}

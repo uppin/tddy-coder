@@ -49,7 +49,12 @@ Pure string rules; no `git` probe unless stated.
 
 - **set_git_ssh_command**: Sets, once, the `GIT_SSH_COMMAND` applied to every `git` subprocess that
   contacts a remote. Set at daemon startup from `DaemonConfig::git.ssh_command`; `None` (the default)
-  inherits the ambient environment.
+  inherits the ambient environment. Both paths run through `batch_mode_ssh_command`, so an
+  unsettled ambient ssh still gets `BatchMode=yes` and can never open a terminal prompt.
+- **set_git_network_timeout / git_network_timeout / DEFAULT_GIT_NETWORK_TIMEOUT**: The bound the
+  runner below applies, in seconds (`u64`, default **300**). Set once at daemon and desktop
+  startup from `DaemonConfig::git.network_timeout_secs` (`network_timeout()`, clamped to at least
+  1); unset means 300 s.
 - **FALLBACK_DEFAULT_INTEGRATION_BASE_REF**: `origin/master` — the last-resort default ref used when
   no remote can be detected (used by **fetch_origin_master**). Project registry rows without
   `main_branch_ref` are resolved **live** by the daemon via
@@ -83,6 +88,17 @@ Pure string rules; no `git` probe unless stated.
   the ref is absent or `git` fails.
 - **list_recent_remote_branches / list_recent_remote_branches_skip**: Take a `remote` and list lines
   starting with `<remote>/`, skipping `<remote>/HEAD`.
+
+### Bounded runner (`remote_process.rs`) — every remote operation's bound, session and ssh
+
+Every fetch, push and base-ref resolution above runs through **run_bounded_remote_git** with a
+`GitRemoteSshEnv` (settled or ambient). One runner owns spawn → bounded wait → kill: the child
+starts in **its own session** (`setsid`, so no controlling terminal), stdin is null,
+`GIT_TERMINAL_PROMPT=0` is set, ssh always carries `BatchMode=yes`, stdout/stderr drain on reader
+threads, and a waiter thread with a deadline kills the **process group** (`kill(-pid, SIGKILL)`)
+on expiry, then reaps the child. The failure names the bound:
+`git fetch origin: no answer within 300 s — killed`. **remote_git_command** builds the
+`Command` the runner spawns; it never runs one itself.
 
 ### Worktree (`worktree.rs`) — linked worktrees
 
