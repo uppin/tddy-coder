@@ -20,9 +20,7 @@ use tddy_core::session_metadata::is_orchestrator_role;
 
 use crate::svc_start_session_core::CliStart;
 
-use crate::harness_from_spec::{
-    resolve_session_agent_for_user, CliSessionAgent, CliSessionType,
-};
+use crate::harness_from_spec::{resolve_session_agent_for_user, CliSessionAgent, CliSessionType};
 use crate::launch_ports::LaunchSessions;
 use crate::placement::managed_recipe_for;
 use crate::session_provider_route::{session_route_sources_with_default, start_route, RouteAgent};

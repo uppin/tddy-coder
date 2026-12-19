@@ -20,9 +20,7 @@ use tddy_remote_shell::{ExecRequest, RemoteShell};
 use tddy_rpc::Status;
 use tddy_service::proto::session::StartSessionRequest;
 
-use crate::harness_from_spec::{
-    resolve_session_agent_for_user, CliSessionAgent, CliSessionType,
-};
+use crate::harness_from_spec::{resolve_session_agent_for_user, CliSessionAgent, CliSessionType};
 use crate::launch_ports::LaunchSessions;
 use crate::remote_agent_launch::{probe_agent_on_target, tab_launch_status};
 use crate::spec_launch::HostCodingAgents;

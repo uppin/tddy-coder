@@ -857,13 +857,11 @@ mod tests {
         std::fs::set_permissions(&stub, std::fs::Permissions::from_mode(0o755))
             .expect("an executable stub binary");
         let empty_tools_dir = tempfile::tempdir().expect("an empty tools dir");
-        let agents = Arc::new(
-            HostCodingAgents::new(
-                tddy_coding_agent_specs::load_agent_registry(empty_tools_dir.path())
-                    .expect("the built-in coding agents load"),
-                Arc::new(EveryBinaryAt(stub)),
-            ),
-        );
+        let agents = Arc::new(HostCodingAgents::new(
+            tddy_coding_agent_specs::load_agent_registry(empty_tools_dir.path())
+                .expect("the built-in coding agents load"),
+            Arc::new(EveryBinaryAt(stub)),
+        ));
         let kind = cli_session_type(&agents, "claude-cli").expect("a built-in CLI session type");
 
         // When resolving for a user on an unsupervised host
