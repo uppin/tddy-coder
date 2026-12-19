@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use pretty_assertions::assert_eq;
+use pretty_assertions::{assert_eq, assert_ne};
 use tddy_actions::tool::{ProcessToolHost, ToolHost};
 use tddy_agent_launch::spec_launch::HostCodingAgents;
 use tddy_agent_launch::tab_jail_agent::TabJailAgentPlanner;

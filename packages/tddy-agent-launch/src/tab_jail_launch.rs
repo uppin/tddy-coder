@@ -42,7 +42,7 @@ use tddy_sandbox_runner::{EgressGuard, ExecPlan};
 use tddy_task::TerminalCapture;
 
 use crate::cli_harness_jail::{closure_defs, require_jail_route};
-use crate::harness_from_spec::{cli_launcher, resolve_session_agent, CliSessionAgent};
+use crate::harness_from_spec::{cli_launcher, resolve_session_agent_for_user, CliSessionAgent};
 use crate::jail_launch::{
     host_home, jail_path, needs_egress_shim, pick_egress_shim_port, runner_argv, write_exec_plan,
     RunnerArgv, JAIL_READY_TIMEOUT,
@@ -69,7 +69,7 @@ impl TabJailSpawn for LaunchSessions {
         &self,
         launch: &TabJailLaunch,
     ) -> Result<Arc<SandboxSessionState>, Status> {
-        let session_agent = self.session_agent_of_tab(launch)?;
+        let session_agent = self.session_agent_of_tab(launch).await?;
         let defs = closure_defs(session_agent.agents.registry(), &session_agent.agent)?;
         let closure: Vec<_> = session_agent
             .agent
@@ -117,7 +117,7 @@ impl TabJailSpawn for LaunchSessions {
         launch: &TabJailLaunch,
         agent: &TabJailAgent,
     ) -> Result<Arc<SandboxSessionState>, Status> {
-        let tab_agent = self.tab_agent_of(agent)?;
+        let tab_agent = self.tab_agent_of(agent, &launch.os_user).await?;
         let dirs = prepare_tab_dirs(&*self.fs, launch)?;
         let route = tab_route(
             &self.host.subject_account_access(&launch.subject),
@@ -134,7 +134,12 @@ impl TabJailSpawn for LaunchSessions {
             tddy_home: &self.tddy_data_dir,
             host_home: &host_home,
         };
-        let plan = planner.plan_on_route(&canonical, agent, route.as_ref())?;
+        let plan = planner.plan_on_route_with_resolved(
+            &canonical,
+            agent,
+            route.as_ref(),
+            &tab_agent.agent,
+        )?;
         log::debug!(
             "tab {} of session {}: a jail running {} in conversation {}",
             launch.terminal_id,
@@ -157,21 +162,30 @@ impl TabJailSpawn for LaunchSessions {
 }
 
 impl LaunchSessions {
-    /// The coding agent an agent tab of `agent`'s harness runs: its session type must be a CLI
-    /// coding agent this host installed.
-    fn tab_agent_of(&self, agent: &TabJailAgent) -> Result<CliSessionAgent, Status> {
+    /// The coding agent an agent tab of `agent`'s harness runs, resolved once for the tab's
+    /// `os_user` (host resolution when unsupervised or the daemon's own user): its session type
+    /// must be a CLI coding agent this host installed.
+    async fn tab_agent_of(
+        &self,
+        agent: &TabJailAgent,
+        os_user: &str,
+    ) -> Result<CliSessionAgent, Status> {
         let kind = cli_launcher(Some(&self.coding_agents), &agent.harness)?.ok_or_else(|| {
             Status::failed_precondition(format!(
                 "{:?} runs no coding agent, so a tab cannot run it in a jail",
                 agent.harness
             ))
         })?;
-        resolve_session_agent(&self.coding_agents, kind)
+        resolve_session_agent_for_user(&self.coding_agents, kind, os_user).await
     }
 
-    /// The coding agent whose grants a tab of `launch`'s session runs on: the session must be
-    /// sandboxed and run a CLI coding agent, or there are no grants to lower.
-    fn session_agent_of_tab(&self, launch: &TabJailLaunch) -> Result<CliSessionAgent, Status> {
+    /// The coding agent whose grants a tab of `launch`'s session runs on, resolved for the
+    /// session's `os_user` (host resolution when unsupervised or the daemon's own user): the
+    /// session must be sandboxed and run a CLI coding agent, or there are no grants to lower.
+    async fn session_agent_of_tab(
+        &self,
+        launch: &TabJailLaunch,
+    ) -> Result<CliSessionAgent, Status> {
         let metadata = tddy_core::read_session_metadata(&launch.session_dir).map_err(|error| {
             Status::internal(format!(
                 "read the record of session {}: {error}",
@@ -192,7 +206,7 @@ impl LaunchSessions {
                 launch.session_id
             ))
         })?;
-        resolve_session_agent(&self.coding_agents, kind)
+        resolve_session_agent_for_user(&self.coding_agents, kind, &launch.os_user).await
     }
 }
 

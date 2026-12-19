@@ -1,7 +1,7 @@
 # Changeset: jailed tabs resolve their agent as the session user
 
 **Date**: 2026-12-19
-**Status**: 🚧 In Progress — stage [R] (reproduce) only; production fix is [G]
+**Status**: 🚧 In Progress — stages [R] and [G] done; [W] wrap (delete the todo, ready the PR) still to do
 **Type**: Bug Fix
 **Follow-up to**: PR #1253 (`#supervised-rpi5` 5/5); spec: [2026-12-19-supervised-pty-spawn-jailed-tab-agent-resolution.md](../todo/2026-12-19-supervised-pty-spawn-jailed-tab-agent-resolution.md)
 
@@ -26,8 +26,8 @@ Guard (already green): `a_jailed_agent_tab_planned_without_a_user_shell_runs_the
 
 ## Planned green steps ([G])
 
-1. Extract the synchronous core of `TabJailAgentPlanner::plan_on_route` over an already-resolved `HostAgent`; add async `plan_on_route_for_user` that resolves via `HostCodingAgents::resolve_for_user` first.
-2. `tab_jail_launch.rs::spawn_agent`: pre-resolve with `resolve_session_agent_for_user(launch.os_user)` and, when `supervised_shell_for_user` yields a shell, plan via `plan_on_route_for_user`; otherwise keep `plan_on_route`.
-3. `tab_jail_launch.rs::spawn_shell`: make `session_agent_of_tab` async (or pre-resolve in `spawn_shell`) via `resolve_session_agent_for_user`, so the shell tab's grants are lowered from the session user's agent.
+1. ✅ Extract the synchronous core of `TabJailAgentPlanner::plan_on_route` over an already-resolved `HostAgent` (`plan_on_route_with_resolved`); add async `plan_on_route_for_user` that resolves via `HostCodingAgents::resolve_for_user` first.
+2. ✅ `tab_jail_launch.rs::spawn_agent`: pre-resolve once with `resolve_session_agent_for_user(launch.os_user)` and feed that `HostAgent` into the planner's `plan_on_route_with_resolved` — no second resolution; `tab_route` and the closure/tool ids read the same pre-resolved agent.
+3. ✅ `tab_jail_launch.rs::spawn_shell`: `session_agent_of_tab` is async via `resolve_session_agent_for_user`, so the shell tab's grants are lowered from the session user's agent.
 4. Run the [R] test green plus the scoped suite: `./test -p tddy-agent-launch`.
 5. At wrap, delete `docs/dev/todo/2026-12-19-supervised-pty-spawn-jailed-tab-agent-resolution.md`.
