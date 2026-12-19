@@ -180,12 +180,19 @@ impl CommonRoom {
         body: Vec<u8>,
         deadline: Duration,
     ) -> Result<Vec<u8>, tddy_rpc::Status> {
-        tokio::time::timeout(
+        match tokio::time::timeout(
             deadline,
             self.forwarder.call_unary(peer_id, service, method, body),
         )
         .await
-        .map_err(|_| peer_forward_deadline_status(service, method, peer_id, deadline))?
+        {
+            Err(_) => {
+                let status = peer_forward_deadline_status(service, method, peer_id, deadline);
+                self.forwarder.on_deadline_elapsed(peer_id, &status);
+                Err(status)
+            }
+            Ok(result) => result,
+        }
     }
 
     /// Forward a **server-streaming** RPC to a peer daemon, relaying each frame decoded by
@@ -280,12 +287,9 @@ impl CommonRoom {
         .await
         {
             Err(_) => {
-                return Err(RelayFailure::Silent(peer_forward_deadline_status(
-                    service,
-                    method,
-                    peer_id,
-                    open_deadline,
-                )))
+                let status = peer_forward_deadline_status(service, method, peer_id, open_deadline);
+                self.forwarder.on_deadline_elapsed(peer_id, &status);
+                return Err(RelayFailure::Silent(status));
             }
             Ok(Err(status)) => return Err(RelayFailure::Peer(status)),
             Ok(Ok(frames)) => frames,
