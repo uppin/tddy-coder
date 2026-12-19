@@ -8,13 +8,14 @@ use std::sync::Arc;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use tddy_agent_launch::agent_token_renewal::{
-    run_agent_token_renewal_step, session_token_file_path, spawn_session_token_file_renewal,
-    write_session_token_file, TokenRenewalStepOutcome, SESSION_TOKEN_FILE_MODE,
+    cancel_session_token_file_renewal, run_agent_token_renewal_step, session_token_file_path,
+    spawn_session_token_file_renewal, write_session_token_file, TokenRenewalStepOutcome,
+    RENEWAL_TASK_KIND, SESSION_TOKEN_FILE_MODE,
 };
 use tddy_daemon_auth::{DaemonSigningKey, SessionTokens, StandaloneKeyDirectory};
 use tddy_fs::DiskFs;
 use tddy_github::{GitHubUser, SessionTokenVerifier, TokenPrincipal, AGENT_TOKEN_TTL};
-use tddy_task::CancellationToken;
+use tddy_task::{CancellationToken, TaskBody, TaskContext, TaskRegistry, TaskStatus};
 
 const SESSION_ID: &str = "01a2783d-local-worker";
 const SIX_HOURS: Duration = Duration::from_secs(6 * 3600);
@@ -227,4 +228,78 @@ async fn cancelling_a_sessions_renewal_task_stops_future_rewrites() {
         .await
         .expect("renewal task exits promptly after cancellation")
         .expect("renewal task exits without panicking");
+}
+
+#[tokio::test]
+async fn a_renewal_task_ends_by_itself_once_its_token_file_is_gone() {
+    // Given a running renewal task for a session whose directory (and token file) was deleted
+    let (daemon, _home) = a_daemon_tokens();
+    let session_dir = tempfile::tempdir().expect("session dir");
+    let token_file = session_token_file_path(session_dir.path());
+    let near_expiry =
+        daemon
+            .signer()
+            .mint_agent(&an_operator(), Duration::from_secs(600), SESSION_ID);
+    std::fs::write(&token_file, &near_expiry).expect("seed token file");
+    std::fs::remove_file(&token_file).expect("delete the session's token file");
+    let never_cancelled = CancellationToken::new();
+
+    // When the loop checks
+    let handle = spawn_session_token_file_renewal(
+        Arc::new(DiskFs),
+        daemon.clone(),
+        SESSION_ID.to_string(),
+        token_file.clone(),
+        near_expiry,
+        Duration::from_millis(10),
+        SIX_HOURS,
+        never_cancelled.clone(),
+    );
+
+    // Then it ends without being cancelled and never recreates the file
+    tokio::time::timeout(Duration::from_secs(2), handle)
+        .await
+        .expect("the renewal task ends once its token file is gone")
+        .expect("renewal task exits without panicking");
+    assert!(!never_cancelled.is_cancelled());
+    assert!(!token_file.exists(), "the loop must not recreate the file");
+}
+
+struct UntilCancelled;
+
+#[async_trait::async_trait]
+impl TaskBody for UntilCancelled {
+    async fn run(self: Box<Self>, ctx: TaskContext) -> TaskStatus {
+        ctx.cancel_token().cancelled().await;
+        TaskStatus::Cancelled
+    }
+}
+
+#[tokio::test]
+async fn cancelling_a_sessions_renewal_cancels_only_that_sessions_renewal_tasks() {
+    // Given renewal tasks of two sessions in one registry
+    let registry = TaskRegistry::new();
+    let stopped = registry
+        .spawn(
+            UntilCancelled,
+            RENEWAL_TASK_KIND,
+            "session-stopped",
+            Vec::new(),
+        )
+        .await;
+    let other = registry
+        .spawn(
+            UntilCancelled,
+            RENEWAL_TASK_KIND,
+            "session-other",
+            Vec::new(),
+        )
+        .await;
+
+    // When the first session's renewal is cancelled
+    cancel_session_token_file_renewal(&registry, "session-stopped").await;
+
+    // Then only its task was cancelled
+    assert!(stopped.cancel.is_cancelled());
+    assert!(!other.cancel.is_cancelled());
 }
