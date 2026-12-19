@@ -194,11 +194,13 @@ async fn a_peer_that_does_not_answer_within_the_deadline_is_reported_as_timed_ou
         .await
         .expect_err("a call nobody answers must time out");
 
-    // Then it says which call, to which daemon, after how long
+    // Then it says which call, to which daemon, and how long it waited — and nothing it does not
+    // know: the silence may be the peer's, or a daemon the peer was itself waiting on
+    // (`#deaf-peer` 3/5)
     assert_eq!(refused.code, Code::DeadlineExceeded);
     assert_eq!(
         refused.message,
-        "forwarding project.ProjectService/AddProjectToHost to daemon peer-daemon-1 timed out after 7s: the peer is in the common room but its RPC participant did not answer"
+        "forwarding project.ProjectService/AddProjectToHost to daemon peer-daemon-1: no answer within 7 s"
     );
 }
 
