@@ -352,21 +352,43 @@ fn stderr_of(output: &std::process::Output) -> String {
     String::from_utf8_lossy(&output.stderr).trim().to_string()
 }
 
+/// Convert a brokered [`tddy_spawn::brokered_user_runner::UserRunOutput`] into a
+/// [`std::process::Output`], encoding the exit code into the Unix wait-status byte and preserving
+/// `stderr` so `reports_no_session` can classify `"no server running"`.
+pub fn output_from_brokered_run(
+    output: tddy_spawn::brokered_user_runner::UserRunOutput,
+) -> std::process::Output {
+    std::process::Output {
+        status: exit_status_from_code(output.status),
+        stdout: output.stdout,
+        stderr: output.stderr,
+    }
+}
+
+/// Encode a plain exit code from `UserRunOutput` into a Unix [`std::process::ExitStatus`].
+///
+/// Non-negative exit codes live in the high byte of a POSIX wait status (`(code & 0xff) << 8`);
+/// passing a plain exit code straight to `ExitStatus::from_raw(code)` misclassifies exit code 1 as
+/// killed by `SIGHUP` (`status.code() == None`).
+fn exit_status_from_code(code: i32) -> std::process::ExitStatus {
+    use std::os::unix::process::ExitStatusExt as _;
+    if code >= 0 {
+        std::process::ExitStatus::from_raw((code & 0xff) << 8)
+    } else {
+        std::process::ExitStatus::from_raw(code)
+    }
+}
+
 /// Run tmux as `os_user` with `args`, and hand back its output. A run that cannot happen — as that
 /// user, or at all — is a [`TmuxError`] naming why; nothing runs as this daemon's own user instead.
 fn run_tmux_as_user(os_user: &str, args: &[String]) -> Result<std::process::Output, TmuxError> {
     let binary =
         absolute_tmux(&tmux_binary()).map_err(|refusal| TmuxError::new(refusal.message()))?;
     if let Some(runner) = brokered_runner() {
-        use std::os::unix::process::ExitStatusExt as _;
         let output = runner
             .run_blocking(os_user, &binary, args)
             .map_err(|e| TmuxError::new(format!("cannot run tmux as {os_user}: {e}")))?;
-        return Ok(std::process::Output {
-            status: std::process::ExitStatus::from_raw(output.status),
-            stdout: output.stdout,
-            stderr: Vec::new(),
-        });
+        return Ok(output_from_brokered_run(output));
     }
     let run = run_output_as_user(os_user, &binary, args).map_err(|e| {
         match e.downcast_ref::<CannotBecomeUser>() {

@@ -9,7 +9,7 @@
 //! each explicit alias once, in first-seen order. Does not shell out to `ssh -G`.
 
 use std::collections::HashSet;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 
 use crate::host_private_key::HostUserFiles;
 
@@ -76,6 +76,26 @@ pub fn list_ssh_config_hosts(
     Ok(SshConfigHostList { aliases })
 }
 
+/// Lexically normalize an SSH config path (collapsing `.` and `..`) without touching the
+/// filesystem, so cycle detection never calls `Path::canonicalize()` on a user's `0700 ~/.ssh`
+/// directory from an unprivileged daemon process.
+pub fn normalize_ssh_config_path(path: &Path) -> PathBuf {
+    let mut normalized = PathBuf::new();
+    for component in path.components() {
+        match component {
+            Component::CurDir => {}
+            Component::ParentDir => {
+                normalized.pop();
+            }
+            _ => normalized.push(component.as_os_str()),
+        }
+    }
+    if normalized.as_os_str().is_empty() {
+        normalized.push(".");
+    }
+    normalized
+}
+
 fn aliases_from_config_file(
     files: &dyn HostUserFiles,
     os_user: &str,
@@ -92,9 +112,7 @@ fn aliases_from_config_file(
             return Err(SshConfigHostsError::Unreadable(reason));
         }
     };
-    let canonical = path
-        .canonicalize()
-        .map_err(|e| SshConfigHostsError::Unreadable(e.to_string()))?;
+    let canonical = normalize_ssh_config_path(path);
     if !visited.insert(canonical) {
         return Ok(Vec::new());
     }
@@ -223,6 +241,21 @@ mod tests {
         assert_eq!(
             listed.aliases,
             vec!["included-box".to_string(), "local-box".to_string()]
+        );
+    }
+
+    #[test]
+    fn normalize_ssh_config_path_resolves_dot_and_dotdot_lexically_without_touching_disk() {
+        // Given an unresolvable path containing `.` and `..` segments
+        let path = Path::new("/nonexistent-user-home/.ssh/./conf.d/../config");
+
+        // When normalized lexically
+        let normalized = normalize_ssh_config_path(path);
+
+        // Then `.` and `..` are collapsed without consulting the filesystem
+        assert_eq!(
+            normalized,
+            PathBuf::from("/nonexistent-user-home/.ssh/config")
         );
     }
 }

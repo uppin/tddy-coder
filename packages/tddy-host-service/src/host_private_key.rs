@@ -76,6 +76,34 @@ pub struct SpawnedHostUserFiles {
     user_runner: Option<std::sync::Arc<tddy_spawn::brokered_user_runner::BackendUserRunner>>,
 }
 
+/// Format a brokered `UserRunOutput` into captured stdout or an error naming the program, exit
+/// code, and stderr tail so callers (such as `ssh_config::config_read_is_absent`) can classify
+/// missing files.
+#[cfg(unix)]
+pub fn format_brokered_capture_output(
+    program: &Path,
+    output: tddy_spawn::brokered_user_runner::UserRunOutput,
+) -> Result<String, String> {
+    if output.status == 0 {
+        Ok(String::from_utf8_lossy(&output.stdout).into_owned())
+    } else {
+        let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
+        if stderr.is_empty() {
+            Err(format!(
+                "{} exited with {}",
+                program.display(),
+                output.status
+            ))
+        } else {
+            Err(format!(
+                "{} exited with {}: {stderr}",
+                program.display(),
+                output.status
+            ))
+        }
+    }
+}
+
 impl SpawnedHostUserFiles {
     /// Run this reader's as-user commands through `runner` — the supervisor's brokered
     /// spawn on a supervised host — instead of spawning them in-process.
@@ -95,17 +123,7 @@ impl SpawnedHostUserFiles {
         match &self.user_runner {
             Some(runner) if runner.is_supervised() => runner
                 .run_blocking(os_user, program, args)
-                .and_then(|output| {
-                    if output.status == 0 {
-                        Ok(String::from_utf8_lossy(&output.stdout).into_owned())
-                    } else {
-                        Err(format!(
-                            "{} exited with {}",
-                            program.display(),
-                            output.status
-                        ))
-                    }
-                }),
+                .and_then(|output| format_brokered_capture_output(program, output)),
             _ => tddy_daemon_kernel::spawn_as_user::run_capture_as_user(os_user, program, args)
                 .map_err(|e| e.to_string()),
         }

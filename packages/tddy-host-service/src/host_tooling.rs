@@ -23,6 +23,8 @@
 mod desktop_probes;
 mod readings;
 pub(crate) mod subprocess;
+#[cfg(unix)]
+pub use subprocess::{exit_status_from_code, probe_output_from_user_run, ProbeOutput};
 
 use std::sync::Arc;
 use std::time::Duration;

@@ -2,10 +2,11 @@ use crate::host_tooling::PROBE_TIMEOUT;
 
 /// What one probe command produced: how it exited, and everything it wrote.
 #[cfg(unix)]
-pub(crate) struct ProbeOutput {
-    pub(crate) status: std::process::ExitStatus,
-    pub(crate) stdout: Vec<u8>,
-    pub(crate) stderr: Vec<u8>,
+#[derive(Debug)]
+pub struct ProbeOutput {
+    pub status: std::process::ExitStatus,
+    pub stdout: Vec<u8>,
+    pub stderr: Vec<u8>,
 }
 
 /// The bytes a probe command wrote, once both of its pipes reached EOF.
@@ -35,9 +36,10 @@ pub(super) struct RunningProbe {
     /// has since reused it for. `None` for a brokered run: the supervisor owns that child, and
     /// the runner's own deadline is what ends it.
     pub(super) child: Option<std::process::Child>,
-    /// A brokered run's exit code, sent with its output; `None` for a local child, whose exit
-    /// is read from the child itself.
-    brokered_status: Option<std::sync::mpsc::Receiver<i32>>,
+    /// A brokered run's exit code, sent with its output; `Err` when the brokered run itself
+    /// failed, so the transport error reaches `collect` instead of collapsing into `-1`.
+    /// `None` for a local child, whose exit is read from the child itself.
+    brokered_status: Option<std::sync::mpsc::Receiver<Result<i32, String>>>,
     /// Everything the child wrote. One message, sent once both pipes are at EOF.
     written: std::sync::mpsc::Receiver<Written>,
 }
@@ -99,6 +101,35 @@ fn start_running(
     })
 }
 
+/// Encode a plain exit code from `UserRunOutput` into a Unix [`std::process::ExitStatus`].
+///
+/// Non-negative exit codes live in the high byte of a POSIX wait status (`(code & 0xff) << 8`);
+/// passing a plain exit code straight to `ExitStatus::from_raw(code)` misclassifies exit code 1 as
+/// killed by `SIGHUP` (`status.code() == None`).
+#[cfg(unix)]
+pub fn exit_status_from_code(code: i32) -> std::process::ExitStatus {
+    use std::os::unix::process::ExitStatusExt as _;
+    if code >= 0 {
+        std::process::ExitStatus::from_raw((code & 0xff) << 8)
+    } else {
+        std::process::ExitStatus::from_raw(code)
+    }
+}
+
+/// Convert a brokered runner result into a [`ProbeOutput`], preserving exit code, stdout, stderr,
+/// and surfacing transport/runner errors instead of collapsing them into `-1`.
+#[cfg(unix)]
+pub fn probe_output_from_user_run(
+    result: Result<tddy_spawn::brokered_user_runner::UserRunOutput, String>,
+) -> Result<ProbeOutput, String> {
+    let output = result?;
+    Ok(ProbeOutput {
+        status: exit_status_from_code(output.status),
+        stdout: output.stdout,
+        stderr: output.stderr,
+    })
+}
+
 /// Run the probe through the brokered runner on a thread, delivering its output and exit
 /// code over the same channels a local child's pipes feed.
 #[cfg(unix)]
@@ -115,14 +146,22 @@ fn start_brokered(
     let (written_tx, written) = std::sync::mpsc::channel();
     let (status_tx, brokered_status) = std::sync::mpsc::channel();
     std::thread::spawn(move || {
-        let (stdout, status) = match runner.run_blocking(&os_user, &program, &args) {
-            Ok(output) => (output.stdout, output.status),
-            Err(_) => (Vec::new(), -1),
+        let result = runner.run_blocking(&os_user, &program, &args);
+        let status = result
+            .as_ref()
+            .map(|output| output.status)
+            .map_err(|e| e.clone());
+        let written = match probe_output_from_user_run(result) {
+            Ok(output) => Written {
+                stdout: output.stdout,
+                stderr: output.stderr,
+            },
+            Err(_) => Written {
+                stdout: Vec::new(),
+                stderr: Vec::new(),
+            },
         };
-        let _ = written_tx.send(Written {
-            stdout,
-            stderr: Vec::new(),
-        });
+        let _ = written_tx.send(written);
         let _ = status_tx.send(status);
     });
     Ok(RunningProbe {
@@ -217,13 +256,12 @@ impl RunningProbe {
                 .wait()
                 .map_err(|e| format!("could not read how the probe exited: {e}"))?,
             None => {
-                use std::os::unix::process::ExitStatusExt as _;
                 let code = self
                     .brokered_status
                     .as_ref()
                     .and_then(|status| status.recv().ok())
-                    .unwrap_or(-1);
-                std::process::ExitStatus::from_raw(code)
+                    .unwrap_or(Ok(-1))?;
+                exit_status_from_code(code)
             }
         };
         Ok(ProbeOutput {
