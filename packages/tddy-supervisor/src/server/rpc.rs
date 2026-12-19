@@ -111,6 +111,22 @@ impl SupervisorService for SupervisorServiceImpl {
         Ok(Response::new(protocol::spawned_process_to_wire(spawned)))
     }
 
+    async fn spawn_pty(
+        &self,
+        request: Request<wire::SpawnPtyRequest>,
+    ) -> Result<Response<wire::SpawnedProcess>, Status> {
+        self.authorize_peer()?;
+        let spawned = self
+            .surface
+            .spawn_pty(
+                protocol::spawn_pty_from_wire(request.into_inner()),
+                self.peer.uid,
+            )
+            .await
+            .map_err(protocol::status_from_error)?;
+        Ok(Response::new(protocol::spawned_process_to_wire(spawned)))
+    }
+
     async fn spawn_sandbox(
         &self,
         request: Request<wire::SpawnSandboxRequest>,

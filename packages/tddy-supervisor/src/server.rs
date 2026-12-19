@@ -25,8 +25,8 @@ use crate::error::SupervisorError;
 use crate::policy;
 use crate::proto::supervisor::{self as wire, SupervisorServiceServer};
 use crate::request::{
-    CreateScopeRequest, ScopeHandle, SessionStatus, SpawnRelayedRequest, SpawnSandboxRequest,
-    SpawnSessionRequest, SpawnedProcess,
+    CreateScopeRequest, ScopeHandle, SessionStatus, SpawnPtyRequest, SpawnRelayedRequest,
+    SpawnSandboxRequest, SpawnSessionRequest, SpawnedProcess,
 };
 use crate::server::rpc::SupervisorServiceImpl;
 use crate::spawn_broker::accounts;
@@ -127,6 +127,23 @@ impl PrivilegedSurface {
             self.shutdown_grace(),
         );
         Ok(SpawnedProcess { pid })
+    }
+
+    /// Spawn a binary as a mapped user attached to a supervisor-allocated PTY, handing the master
+    /// descriptor back over `request.pty_socket` via `SCM_RIGHTS`.
+    async fn spawn_pty(
+        &self,
+        request: SpawnPtyRequest,
+        caller_uid: u32,
+    ) -> Result<SpawnedProcess, SupervisorError> {
+        // TODO(supervised-pty-spawn): implement validating via `resolve_spawn(SpawnKind::Relayed, ...)`
+        // + `connect_to_callers_socket(&request.pty_socket, caller_uid)`, opening a PTY pair with
+        // `(rows, cols)` + slave `fchown`, spawning via `ForkBroker`, and sending the master fd
+        // over `SCM_RIGHTS`.
+        let _ = (request, caller_uid);
+        Err(SupervisorError::Unavailable {
+            message: "SpawnPty not implemented".to_string(),
+        })
     }
 
     /// Resolve a sandbox request against policy and hand the jail plan to the supervisor.
