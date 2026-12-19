@@ -194,7 +194,10 @@ mod turn_spawn_tests {
             .expect("the turn child has a PATH");
         let path = path.to_string_lossy();
         assert!(path.starts_with("/sessions/s1/bin:"), "{path}");
-        assert!(path.contains(&*super::super::path_with_exe_dir().to_string_lossy()), "{path}");
+        assert!(
+            path.contains(&*super::super::path_with_exe_dir().to_string_lossy()),
+            "{path}"
+        );
     }
 
     #[test]

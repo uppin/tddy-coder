@@ -889,9 +889,7 @@ mod tests {
         // Then the wrapper dir leads, with the target login's own PATH behind it
         // (single quotes arrive `'\''`-escaped in the `-lc` argument, `"$PATH"` does not)
         assert!(
-            command.contains(
-                r#"PATH='\''/home/dev/.tddy/sessions/s1/bin'\'':"$PATH""#
-            ),
+            command.contains(r#"PATH='\''/home/dev/.tddy/sessions/s1/bin'\'':"$PATH""#),
             "{command}"
         );
     }
