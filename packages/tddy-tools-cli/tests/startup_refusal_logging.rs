@@ -38,11 +38,10 @@ fn clean_tddy_tools_cmd(cwd: &Path, log_file: Option<&Path>) -> assert_cmd::Comm
 
 #[test]
 fn unreadable_session_pointer_refusal_is_written_to_the_log_file_and_stderr() {
-    // Given — a working directory holding a dead-owner `.tddy/session.json` and a configured log file
+    // Given — a dead-owner session pointer file and a configured log file
     let workdir = tempfile::tempdir().expect("workdir");
     let gone = an_exited_process_on_this_host();
-    let pointer_path = workdir.path().join(".tddy/session.json");
-    std::fs::create_dir_all(pointer_path.parent().unwrap()).expect(".tddy dir");
+    let pointer_path = workdir.path().join("session.json");
     std::fs::write(
         &pointer_path,
         json!({
@@ -55,9 +54,11 @@ fn unreadable_session_pointer_refusal_is_written_to_the_log_file_and_stderr() {
     .expect("write dead pointer");
     let log_file = workdir.path().join("tddy-tools.mcp.log");
 
-    // When — `tddy-tools --mcp` starts in that directory
+    // When — `tddy-tools --mcp` starts with `--session-file` naming that pointer
     let output = clean_tddy_tools_cmd(workdir.path(), Some(&log_file))
         .arg("--mcp")
+        .arg("--session-file")
+        .arg(&pointer_path)
         .output()
         .expect("run tddy-tools --mcp");
 
@@ -151,11 +152,10 @@ fn missing_subcommand_and_invalid_flag_are_logged_while_help_is_not() {
 
 #[test]
 fn refusal_without_a_log_file_prints_once_to_stderr() {
-    // Given — a dead-owner pointer and no `TDDY_TOOLS_LOG_FILE`
+    // Given — a dead-owner session pointer file and no `TDDY_TOOLS_LOG_FILE`
     let workdir = tempfile::tempdir().expect("workdir");
     let gone = an_exited_process_on_this_host();
-    let pointer_path = workdir.path().join(".tddy/session.json");
-    std::fs::create_dir_all(pointer_path.parent().unwrap()).expect(".tddy dir");
+    let pointer_path = workdir.path().join("session.json");
     std::fs::write(
         &pointer_path,
         json!({
@@ -167,9 +167,11 @@ fn refusal_without_a_log_file_prints_once_to_stderr() {
     )
     .expect("write dead pointer");
 
-    // When — `tddy-tools --mcp` starts without `TDDY_TOOLS_LOG_FILE`
+    // When — `tddy-tools --mcp --session-file <pointer>` starts without `TDDY_TOOLS_LOG_FILE`
     let output = clean_tddy_tools_cmd(workdir.path(), None)
         .arg("--mcp")
+        .arg("--session-file")
+        .arg(&pointer_path)
         .output()
         .expect("run tddy-tools --mcp");
 
