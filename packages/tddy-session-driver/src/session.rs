@@ -6,17 +6,25 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use tddy_actions::tool::TemplateParams;
+use tddy_agent_launch::launch_manifest::{
+    plan_target_agent, start_script_command, start_via_launch_script, target_agent_path,
+    LaunchManifest,
+};
 use tddy_agent_launch::remote_agent_launch::{
-    launch_on_target, remote_agent_pid_file, RemoteLaunch,
+    launch_on_target, remote_agent_pid_file, RemoteLaunch, TargetTmux,
 };
 use tddy_agent_launch::spec_launch::{launch_host_pty, HostAgent, HostPtySession};
+use tddy_agent_launch::tab_target_shell::{TabTarget, TabTargetShell};
 use tddy_cli_sessions::cli_session_manager::pty_handle::PtyHandle;
-use tddy_cli_sessions::cli_session_manager::{CliSessionManager, ExitHook};
+use tddy_cli_sessions::cli_session_manager::{CliSessionManager, ExitHook, MAIN_TERMINAL_ID};
+use tddy_cli_sessions::tmux_location::SharedTmuxLocation;
 use tddy_coding_agent_specs::slots::{self, RenderedSlots, SlotInputs};
 use tddy_remote_shell::{ExecRequest, LocalShell, RemoteShell};
+use tddy_rpc::Status;
 use tddy_task::{TaskStatus, TextGrid};
 
 use crate::hooks::{HookRecord, SessionHooks};
+use crate::key_prompt::{KeyPrompt, KEY_UNLOCK_STEP};
 
 /// The session type the driver registers its terminal under.
 const SESSION_TYPE: &str = "session-driver";
@@ -66,10 +74,44 @@ pub struct LaunchSpec {
     /// The terminal's size, which the screen is read at.
     pub rows: u16,
     pub cols: u16,
+    /// Start through the target's installed launch script in one call (`tddy-start-session`), the
+    /// agent in a tmux session there, instead of the many-call `launch_on_target`.
+    pub launch_script: bool,
+    /// The project's git remote, whose key the start settles on the target before the launch.
+    pub git_url: Option<String>,
+    /// How long a key prompt waits for its answer.
+    pub key_prompt_wait: Duration,
 }
+
+/// The tmux session a script launch runs its agent in, and where it lives: what a stop ends.
+struct ScriptRun {
+    location: SharedTmuxLocation,
+    tmux_session: String,
+}
+
+/// The driver's one target, as the tmux location of a script launch resolves it: whatever session
+/// and subject it is asked for, the shell and worktree the driver was started with.
+struct TheTarget {
+    shell: Arc<dyn RemoteShell>,
+    worktree: PathBuf,
+}
+
+impl TabTargetShell for TheTarget {
+    fn target_of(&self, _session_dir: &Path, _subject: &str) -> Result<TabTarget, Status> {
+        Ok(TabTarget {
+            shell: Arc::clone(&self.shell),
+            worktree: self.worktree.clone(),
+        })
+    }
+}
+
+/// Who a script launch's tmux location reaches the target as — the driver resolves nobody.
+const DRIVER_SUBJECT: &str = "tddy-session-driver";
 
 enum State {
     NotStarted,
+    /// The launch is under way: a `start_session` is waiting on it.
+    Starting,
     Started(Arc<PtyHandle>),
     /// The launch failed; what it said.
     Failed(String),
@@ -89,6 +131,10 @@ pub struct DriverSession {
     state: tokio::sync::Mutex<State>,
     /// The started session's hooks, when its agent's spec declares them.
     hooks: std::sync::OnceLock<Arc<SessionHooks>>,
+    /// The start's passphrase prompt, answered over MCP.
+    key_prompt: Arc<KeyPrompt>,
+    /// The tmux session a script launch started, for the stop.
+    script_run: std::sync::OnceLock<ScriptRun>,
 }
 
 /// What `read_hooks` answers: whether the session's hooks are followed, the hooks asked for, and
@@ -101,23 +147,39 @@ pub struct HooksRead {
 
 impl DriverSession {
     pub fn new(spec: LaunchSpec) -> Self {
+        let key_prompt = Arc::new(KeyPrompt::new(spec.key_prompt_wait));
         Self {
             spec,
             manager: Arc::new(CliSessionManager::new()),
             state: tokio::sync::Mutex::new(State::NotStarted),
             hooks: std::sync::OnceLock::new(),
+            key_prompt,
+            script_run: std::sync::OnceLock::new(),
         }
+    }
+
+    /// The start's passphrase prompt.
+    pub fn key_prompt(&self) -> &KeyPrompt {
+        &self.key_prompt
     }
 
     /// Launch the session, refused when it was launched before. Answers how long the launch took,
     /// or what it failed with: for an agent that exited during the startup window, its last output.
     pub async fn start(&self) -> Result<Duration, String> {
-        let mut state = self.state.lock().await;
-        if !matches!(*state, State::NotStarted) {
-            return Err("the session was already started; a driver runs one session".to_string());
+        {
+            let mut state = self.state.lock().await;
+            if !matches!(*state, State::NotStarted) {
+                return Err(
+                    "the session was already started; a driver runs one session".to_string()
+                );
+            }
+            // Released for the launch: `session_status` answers while it runs.
+            *state = State::Starting;
         }
         let started = Instant::now();
-        match self.launch().await {
+        let launched = self.launch().await;
+        let mut state = self.state.lock().await;
+        match launched {
             Ok(handle) => {
                 *state = State::Started(handle);
                 Ok(started.elapsed())
@@ -129,6 +191,34 @@ impl DriverSession {
         }
     }
 
+    /// Settle the key git uses for the project's remote on the target `shell` reaches, as a daemon
+    /// start settles its clone's key: nothing for a start without `--git-url` or a remote not
+    /// reached over SSH; a locked key missing from the target's agent is asked for through
+    /// [`KeyPrompt`] and loaded there, the passphrase on `ssh-add`'s stdin only.
+    async fn settle_the_git_key(&self, shell: &dyn RemoteShell) -> Result<(), String> {
+        let Some(git_url) = &self.spec.git_url else {
+            return Ok(());
+        };
+        let operator = std::env::var("USER").unwrap_or_else(|_| DRIVER_SUBJECT.to_string());
+        let prompting = tddy_ssh_key::KeyPrompting::AskOperator {
+            operator: &operator,
+            asker: self.key_prompt.as_ref(),
+            wait: tddy_ssh_key::PromptWait::Within(self.spec.key_prompt_wait),
+            context: tddy_ssh_key::PromptContext {
+                session_id: Some(self.spec.session_id.clone()),
+                operation: tddy_ssh_key::KeyOperation::Clone,
+            },
+        };
+        let loading = tddy_ssh_key::KeyLoading {
+            lifetime: tddy_ssh_key::KeyLifetime::default(),
+            site: tddy_ssh_key::KeySite::Target,
+        };
+        tddy_ssh_key::settle_git_key(shell, git_url, prompting, &loading)
+            .await
+            .map(|_| ())
+            .map_err(|refusal| format!("the git key for {git_url} is not usable: {refusal}"))
+    }
+
     async fn launch(&self) -> Result<Arc<PtyHandle>, String> {
         let spec = &self.spec;
         // A target's shell, or this machine's: the hook log lives where the agent runs, and is
@@ -137,6 +227,7 @@ impl DriverSession {
             Some(shell) => Arc::clone(shell),
             None => Arc::new(LocalShell::new()),
         };
+        self.settle_the_git_key(hook_shell.as_ref()).await?;
         let hooks = SessionHooks::wired(&spec.agent.spec, hook_shell, &spec.worktree).await?;
         let launched = self.launch_with(hooks.as_ref()).await;
         match (&launched, hooks) {
@@ -198,6 +289,12 @@ impl DriverSession {
             env: spec.env.clone(),
             os_user: None,
         };
+        if spec.launch_script {
+            let shell = spec.shell.as_ref().ok_or_else(|| {
+                "--launch-script starts on an ssh or Coder target; a local session has no host launch script".to_string()
+            })?;
+            return self.launch_through_the_script(shell, &slots).await;
+        }
         let handle = match &spec.shell {
             Some(shell) => {
                 let launched = launch_on_target(
@@ -255,10 +352,98 @@ impl DriverSession {
         Ok(handle)
     }
 
+    /// Start the agent in one call through the target's installed launch script, as a daemon start
+    /// does on a host whose roster caches one: the manifest is planned by the daemon's own
+    /// [`plan_target_agent`], its expected hash is the installed script's (the driver has no
+    /// roster), and the script starts the agent in a tmux session — which the driver then attaches
+    /// a terminal to and judges over the startup window, as the many-call launch judges its own.
+    async fn launch_through_the_script(
+        &self,
+        shell: &Arc<dyn RemoteShell>,
+        slots: &RenderedSlots,
+    ) -> Result<Arc<PtyHandle>, String> {
+        let spec = &self.spec;
+        let worktree = spec.worktree.to_string_lossy().into_owned();
+        let plan = plan_target_agent(
+            &tddy_fs::DiskFs,
+            &spec.agent,
+            &spec.params,
+            slots,
+            spec.env.clone(),
+            &spec.session_dir,
+            &spec.worktree,
+        )?;
+        let mut environment = plan.environment;
+        environment
+            .entry("PATH".to_string())
+            .or_insert_with(|| target_agent_path(&worktree));
+        let installed = installed_start_script_sha256(shell.as_ref()).await?;
+        let manifest = LaunchManifest {
+            session_id: spec.session_id.clone(),
+            worktree_path: worktree,
+            files: plan.files,
+            agent_argv: plan.agent_argv,
+            environment,
+            expected_script_sha256: installed.clone(),
+            worktree_scripts: Vec::new(),
+        };
+        let result = start_via_launch_script(shell.as_ref(), &manifest, Some(&installed))
+            .await
+            .map_err(|error| error.to_string())?;
+        let location: SharedTmuxLocation = Arc::new(TargetTmux::new(
+            spec.session_dir.clone(),
+            DRIVER_SUBJECT.to_string(),
+            Arc::new(TheTarget {
+                shell: Arc::clone(shell),
+                worktree: spec.worktree.clone(),
+            }),
+        ));
+        let _ = self.script_run.set(ScriptRun {
+            location: Arc::clone(&location),
+            tmux_session: result.tmux_session.clone(),
+        });
+        let handle = self
+            .manager
+            .attach_terminal_at_location(
+                &spec.session_id,
+                MAIN_TERMINAL_ID,
+                SESSION_TYPE,
+                spec.session_dir.clone(),
+                location,
+                &result.tmux_session,
+            )
+            .await
+            .map_err(|error| {
+                format!(
+                    "the agent started in tmux session {} but its terminal could not attach: {error:#}",
+                    result.tmux_session
+                )
+            })?;
+        handle.resize(spec.rows, spec.cols);
+        wait_out_the_startup_window(spec, &handle).await;
+        if *handle.pty_done.borrow() {
+            return Err(format!(
+                "the agent in tmux session {} ended while starting ({}): {}",
+                result.tmux_session,
+                exit_description(&handle.task_status()),
+                last_output(&handle)
+            ));
+        }
+        Ok(handle)
+    }
+
     /// The session's state as `session_status` answers it.
     pub async fn status(&self) -> serde_json::Value {
         match &*self.state.lock().await {
             State::NotStarted => serde_json::json!({ "state": "not_started" }),
+            State::Starting => match self.key_prompt.asking() {
+                Some(key) => serde_json::json!({
+                    "state": "starting",
+                    "step": KEY_UNLOCK_STEP,
+                    "key": key,
+                }),
+                None => serde_json::json!({ "state": "starting" }),
+            },
             State::Failed(failure) => {
                 serde_json::json!({ "state": "exited", "failure": failure })
             }
@@ -277,6 +462,7 @@ impl DriverSession {
             State::NotStarted => {
                 Err("the session has not been started: call start_session".to_string())
             }
+            State::Starting => Err("the session is still starting".to_string()),
             State::Failed(failure) => Err(format!("the session failed to start: {failure}")),
         }
     }
@@ -330,7 +516,18 @@ impl DriverSession {
     /// terminal here, waiting for the terminal to end.
     pub async fn stop(&self) -> Result<(), String> {
         let handle = self.handle().await?;
-        if let Some(shell) = &self.spec.shell {
+        if let Some(run) = self.script_run.get() {
+            // The agent is the tmux session's: ending it ends the agent, and with it the client.
+            run.location
+                .kill(&run.tmux_session)
+                .await
+                .map_err(|error| {
+                    format!(
+                        "the tmux session {} on the target could not be ended: {error}",
+                        run.tmux_session
+                    )
+                })?;
+        } else if let Some(shell) = &self.spec.shell {
             let pid_file = self
                 .spec
                 .worktree
@@ -343,7 +540,10 @@ impl DriverSession {
                 format!("the agent on the target could not be stopped: {error}")
             })?;
         }
-        self.manager.stop_session(&self.spec.session_id).await;
+        // Unheld: a stop owns the session's fate, so no detach watcher takes the client over.
+        self.manager
+            .stop_session_unheld(&self.spec.session_id)
+            .await;
         let deadline = Instant::now() + STOP_GRACE;
         while !*handle.pty_done.borrow() {
             if Instant::now() >= deadline {
@@ -398,6 +598,33 @@ impl DriverSession {
         })?;
         Ok(hooks.recorder().wait_for(event, since, timeout).await)
     }
+}
+
+/// The SHA-256 of the launch script installed on the target `shell` reaches, hashed there: a pty
+/// transport rewrites the newlines of a script read back, so its bytes never arrive as they are.
+/// Refused, naming the script, when it is not installed.
+async fn installed_start_script_sha256(shell: &dyn RemoteShell) -> Result<String, String> {
+    let script = start_script_command();
+    let output = shell
+        .exec(ExecRequest::new(format!(
+            "f={script}; [ -f \"$f\" ] || {{ echo \"no host launch script at $f\" >&2; exit 3; }}; \
+             {{ sha256sum \"$f\" 2>/dev/null || shasum -a 256 \"$f\"; }} | cut -d' ' -f1"
+        )))
+        .await
+        .map_err(|error| format!("the host launch script {script} could not be read: {error}"))?;
+    // A Coder transport's pty may print its own banner before the hash: the hash is the one
+    // 64-hex-digit word.
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let hash = stdout
+        .split_whitespace()
+        .find(|word| word.len() == 64 && word.chars().all(|c| c.is_ascii_hexdigit()));
+    let Some(hash) = hash.filter(|_| output.status == 0) else {
+        return Err(format!(
+            "the host launch script {script} is not installed on the target: {}",
+            String::from_utf8_lossy(&output.stderr).trim()
+        ));
+    };
+    Ok(hash.to_string())
 }
 
 async fn wait_out_the_startup_window(spec: &LaunchSpec, handle: &Arc<PtyHandle>) {

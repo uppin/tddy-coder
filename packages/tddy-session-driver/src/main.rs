@@ -86,6 +86,21 @@ struct Args {
     /// Launch the session before serving, instead of on the first `start_session`.
     #[arg(long)]
     start: bool,
+
+    /// Start through the target's installed launch script (`~/.tddy/bin/tddy-start-session`) in
+    /// one call, as a daemon start does on a host whose roster caches one: the agent runs in a tmux
+    /// session there, and the driver attaches to it.
+    #[arg(long)]
+    launch_script: bool,
+
+    /// The project's git remote: settle the key git uses for it on the target before the launch,
+    /// as a start settles its clone's key. A locked key is asked for over MCP (`KEY_UNLOCK`).
+    #[arg(long)]
+    git_url: Option<String>,
+
+    /// How long a key prompt waits for its answer, in seconds.
+    #[arg(long, default_value_t = 600)]
+    key_prompt_wait_secs: u64,
 }
 
 fn parse_env(value: &str) -> Result<(String, String), String> {
@@ -147,6 +162,9 @@ fn session_spec(mut args: Args) -> anyhow::Result<(LaunchSpec, bool)> {
             start_timeout: Duration::from_secs(args.start_timeout_secs),
             rows: args.rows,
             cols: args.cols,
+            launch_script: args.launch_script,
+            git_url: args.git_url,
+            key_prompt_wait: Duration::from_secs(args.key_prompt_wait_secs),
         },
         args.start,
     ))

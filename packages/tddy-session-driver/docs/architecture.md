@@ -37,6 +37,9 @@ tddy-session-driver --target coder:<owner>/<workspace>[.<agent>] --worktree <pat
 | `--startup-window-secs` | How long the agent must stay up for its start to count (default 5) |
 | `--rows`, `--cols` | The terminal size (default 40×120). The screen model answers nothing until the PTY's size is known, so the driver sizes it right after the launch |
 | `--start` | Launch before serving; a failed start exits 1. Without it, the first `start_session` launches |
+| `--launch-script` | Start in one call through the target's installed `~/.tddy/bin/tddy-start-session`, as a daemon start does on a host whose roster caches a launch script (ssh / Coder only) |
+| `--git-url <remote>` | Settle the key git uses for `<remote>` on the target before the launch, as a start settles its clone's key; a locked key is a `KEY_UNLOCK` step answered over MCP |
+| `--key-prompt-wait-secs` | How long a key prompt waits for its answer (default 600); unanswered, the start fails naming the key |
 
 A **Coder** target reads its deployment and token from the CLI's own variables, `CODER_URL` and
 `CODER_SESSION_TOKEN`. Either missing (or empty) is refused before anything runs, exit 1, naming
@@ -49,6 +52,27 @@ the variable.
 - `ssh:` / `coder:` → `launch_on_target` with `SshShell` / `CoderShell::through`, the code path a
   daemon target start runs. The session directory (the remote client's local cwd) is
   `$TMPDIR/tddy-session-driver/<session id>`.
+
+- `--launch-script` → the **one-call** start (`#host-launch`): the manifest is planned by
+  `launch_manifest::plan_target_agent` — the function the daemon's `launch_through_the_host_script`
+  plans with — and sent framed on the stdin of one `start_via_launch_script` call. The driver has no
+  roster, so the gate's expected and installed hashes are both the installed script's, hashed on the
+  target first; a missing script fails the start naming it. The script starts the agent in its own
+  tmux session; the driver attaches a terminal to it through `TargetTmux` (over a `TabTargetShell`
+  that answers the driver's one shell and worktree), judges the startup window like the other
+  paths, and its stop ends that tmux session. No worktree script set is carried
+  (`docs/dev/todo/2026-12-19-session-driver-worktree-scripts.md`).
+
+### The git key (`--git-url`)
+
+Before anything is launched, `tddy_ssh_key::settle_git_key` settles the remote's key on the target
+(`KeySite::Target`, the default lifetime) — the check, agent start and load a daemon start runs for its
+clone. A key that opens on its own, or is already in the target's agent, asks nobody. A locked key
+missing from the agent asks through `key_prompt::KeyPrompt`: the start waits on a `KEY_UNLOCK` step that
+`session_status` shows (`{state: starting, step: KEY_UNLOCK, key}`), a client learns of it with
+`wait_for_key_prompt` and answers it with `answer_key_prompt`. The passphrase travels only on
+`ssh-add`'s stdin; no answer echoes it. A wrong one is asked for again; an unanswered one fails the
+start naming the key.
 
 **`--binary` and `--env` are overrides, not workarounds.** A target launch runs the target's own
 agent: its bare command on the target's login `PATH`, with the target's `HOME`, `PATH` and `TMPDIR`
@@ -72,8 +96,10 @@ the agent has echoed the text, or after 5 s with no echo.
 | `read_terminal` | `{lines, cursor, cols, rows, offset}`; `styles: true` adds `styles` and `highlighted_rows`; `region {row, col, rows, cols}` crops to that box |
 | `send_keys` | `{sent_bytes, echo_seen?}` for `text` then named `keys` (bracketed paste when the terminal enabled it; the keys once the agent has echoed the text). `echo_seen` is answered when keys followed text: `false` means no echo came within 5 s and the keys were pressed anyway. No lease. Nothing is sent for an unknown key name or an exited session; a failure after the text was written says the keys were not |
 | `wait_for_text` | `{matched, exited, lines}`, once the screen contains `text` with whitespace ignored on both sides (TUIs place words by cursor moves), the session exits, or `timeout_secs` (default 30) passes |
-| `session_status` | `{state: "not_started"}`, `{state: "running"}`, or `{state: "exited", exit, last_output}` / `{state: "exited", failure}`. On a target `exit` is the agent's own status, read through the transport (`InteractiveExit`) — on Coder, from the CLI's last line rather than its constant 1 |
-| `stop_session` | `{state: "exited"}` once the terminal ended. On a remote target it first kills the agent by the pid this session's launch recorded at `<worktree>/.tddy/agents/<session id>.pid` (`remote_agent_pid_file`), and removes that file in the same command, since ending the local client does not end the agent there. Sessions sharing a worktree each stop only their own agent |
+| `session_status` | `{state: "not_started"}`, `{state: "starting"}` (with `step: "KEY_UNLOCK"` and `key` while a key prompt waits), `{state: "running"}`, or `{state: "exited", exit, last_output}` / `{state: "exited", failure}`. On a target `exit` is the agent's own status, read through the transport (`InteractiveExit`) — on Coder, from the CLI's last line rather than its constant 1 |
+| `wait_for_key_prompt` | `{asking, key}` once a start asks for a key's passphrase, or after `timeout_secs` (default 30) with `asking: false` |
+| `answer_key_prompt` | `{answered: true, key}` for `passphrase` handed to the waiting prompt; refused when nothing asks |
+| `stop_session` | `{state: "exited"}` once the terminal ended. A one-call start's tmux session is ended first. On a remote target it first kills the agent by the pid this session's launch recorded at `<worktree>/.tddy/agents/<session id>.pid` (`remote_agent_pid_file`), and removes that file in the same command, since ending the local client does not end the agent there. Sessions sharing a worktree each stop only their own agent |
 
 | `read_hooks` | `{followed, hooks, next}` from `since` (default 0) on: each hook `{index, event, payload, reports}`, its reports the `ReportSessionStatus` / `ReportAgentActivity` requests the daemon's activity handling would be served, as `{kind: session_status \| agent_activity, …}` without the hook token. `followed` is false for an agent without hooks or a session not started; `next` is how many hooks arrived |
 | `wait_for_hook` | `{matched, hook}` once a hook of `event` arrives (from `since` on), or after `timeout_secs` (default 30). Refused for a session whose hooks are not followed |
@@ -112,7 +138,8 @@ caller answers them with `wait_for_text` then `send_keys`.
 - `session.rs` — `DriverSession`: launch, screen, keys, waits, stop, over one `CliSessionManager`.
 - `hooks.rs` — `SessionHooks` (token, log, follower), `HookRecorder`, and the recording sink and
   delivery behind `read_hooks` / `wait_for_hook`.
-- `server.rs` — `DriverServer`, the eight `#[tool]`s.
+- `key_prompt.rs` — `KeyPrompt`: the start's `OperatorPassphrase`, shown as `KEY_UNLOCK` and answered over MCP.
+- `server.rs` — `DriverServer`, the ten `#[tool]`s.
 - `main.rs` — `clap` arguments into a `LaunchSpec`, then serve.
 
 ## Tests
@@ -136,6 +163,11 @@ under `sh -c`, payload on stdin — on a Coder and a
 local session, and checks what `read_hooks` and `wait_for_hook` answer: the daemon's reports, in
 order, a forged line dropped, the Coder log read through the CLI, and after the stop the log gone
 and nothing left following it. Also `since`, a wait that times out, and an agent without hooks.
+
+`tests/session_driver_one_call_acceptance.rs` covers `--launch-script` and `--git-url` on a workspace
+whose launch script and `tmux` are stand-ins (the machine under a short `/tmp` root, with a home of its
+own) and whose key, `ssh-keygen`, `ssh-agent` and `ssh-add` are real: a one-call start driven and
+stopped, a missing script, a `KEY_UNLOCK` answered over MCP and the key loaded, an unanswered prompt.
 
 `tests/coder_live_production.rs` is a production test (`#[ignore]`, run with
 `./test -p tddy-session-driver -- --ignored coder_live`) against a real Coder deployment. It needs
