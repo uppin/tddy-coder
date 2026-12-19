@@ -88,6 +88,33 @@ async fn an_install_reaches_the_hosts_shell_and_records_each_script_installed() 
 }
 
 #[tokio::test]
+async fn a_successful_install_answers_every_script_installed_with_its_recorded_hash() {
+    // Given a roster host with two cached scripts and a shell that accepts every write
+    // and the probe
+    let world = a_world_with_build_box();
+    a_cached_script(&world, "tddy-start-session", "#!/bin/bash\necho start").await;
+    a_cached_script(&world, "extra.sh", "#!/bin/bash\necho extra").await;
+    a_shell_that_installs_and_probes(&world, BUILD_BOX);
+
+    // When the set is installed through the roster
+    let (installed, _probe_output) = world
+        .roster()
+        .install_launch_scripts(&ada(), SESSION, BUILD_BOX)
+        .await
+        .expect("the install succeeds");
+
+    // Then the answer itself carries each script installed, with the hash it recorded
+    assert_eq!(installed.len(), 2);
+    assert!(installed.iter().all(|s| s.is_installed()), "{installed:?}");
+    for script in &installed {
+        assert_eq!(
+            script.installed_sha256.as_deref(),
+            Some(script.sha256.as_str())
+        );
+    }
+}
+
+#[tokio::test]
 async fn an_install_for_a_host_off_the_roster_is_refused_before_any_shell() {
     // Given a roster whose session holds no such host
     let world = a_world_with_build_box();
