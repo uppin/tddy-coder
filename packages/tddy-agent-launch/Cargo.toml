@@ -28,6 +28,7 @@ tddy-daemon-sandbox = { path = "../tddy-daemon-sandbox" }
 tddy-discovery = { path = "../tddy-discovery" }
 # `user_api::fetch_authenticated_user`: what a missing commit identity is derived from.
 # Workspace-internal; nothing in its tree names this crate, so the edge is acyclic.
+tddy-git = { path = "../tddy-git" }
 tddy-github = { path = "../tddy-github" }
 # `AttachmentState.fs`: the session-files port lent to attachment materialization (fs-port n5).
 tddy-fs = { path = "../tddy-fs" }

@@ -93,7 +93,8 @@ impl LaunchSessions {
             metadata.target.is_some(),
             req.legacy_connect,
         )?;
-        self.settle_a_resumed_home_sessions_worktree(os_user, &mut metadata)?;
+        self.settle_a_resumed_home_sessions_worktree(os_user, &mut metadata)
+            .await?;
         // An orchestrator that predates the work queue receives its empty queue when it next runs
         // (`#workqueue` 5/14); any other session is left as it is.
         crate::svc_start_session_core::give_the_session_its_queue(&session_dir, false).map_err(

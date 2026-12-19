@@ -6,7 +6,7 @@
 **Metrics:** **544 production lines** · budget 500 · **1.09× over**
 **Thresholds breached:** length 544 > 500
 **Restructure:** not designed
-**Status:** Open — **unclaimed**
+**Status:** Open — regressed 2026-12-19 (581 → 667, still over budget); **unclaimed**
 **Verified:** ⚠ **not hand-verified** — the line count is machine-measured; the seams are a first reading of the item list
 
 ## Measurement history
@@ -16,6 +16,7 @@
 | 2026-11-30 | 544 | first detection. Was 547 on `master`; `fix/remote-clone-deadline` shrank it by 3 (the remote setup budget lives in `tddy-git`), so it was not grown here |
 | 2026-11-30 | 576 | `fix/remote-call-visibility-and-cleanup` grew it by 32: `ProgressCalls::started`/`output` (changeset step 6), the ≈30 the changeset planned and recorded as ⚠ DURING — a deferral, the engine-only moves being out of a bug fix's scope. The dependent PR #1083 also touches this file, so the split is deferred to a follow-up branch after the stack lands |
 | 2026-12-04 | 576 → 576 | touched by #1106 (n34) and **unchanged by it**: `remote_worktree_through` became `pub(crate)` so `workspace_placement.rs` reuses the remote cut instead of copying it; one line changed in place. Production lines counted to the first `#[cfg(test)]` on the merge-base and HEAD. Still open — the split (seam A) remains deferred |
+| 2026-12-19 | 581 → 667 | #1252 (`#supervised-rpi5` 4/5): +86 — supervised cross-user routing (`project_repo_root_for_user`, shell-backed home-worktree / `announce_local_cut` / `RepoPath` verification through `tddy-git::as_user_worktree`). Touched, not closed; the split stays deferred because dependent node `n5` shares the file |
 
 ## What would close it — candidate seams (not proven)
 

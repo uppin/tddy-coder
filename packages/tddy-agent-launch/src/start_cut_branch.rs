@@ -30,7 +30,7 @@ impl LaunchSessions {
     ///
     /// Keyed by `os_user` rather than a session token, so an operator start, which carries none, is
     /// undone the same way as a caller's.
-    pub(crate) fn branch_a_start_cut_as(
+    pub(crate) async fn branch_a_start_cut_as(
         &self,
         os_user: &str,
         session_id: &str,
@@ -69,7 +69,7 @@ impl LaunchSessions {
         let (_, project) =
             service_util::find_registered_project(&self.tddy_data_dir, os_user, project_id)?;
         Ok(Some(CutBranch {
-            repo_root: service_util::project_repo_root(&project)?,
+            repo_root: service_util::project_repo_root_for_user(&project, os_user).await?,
             branch: branch.to_string(),
         }))
     }

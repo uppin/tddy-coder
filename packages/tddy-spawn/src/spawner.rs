@@ -308,16 +308,36 @@ struct ChildProcessLogFiles {
     stdout: std::os::fd::OwnedFd,
 }
 
+/// Base directory where a spawned `tddy-coder` child's log configuration and stdio log files live.
+///
+/// When spawning as the daemon's own user (`same_user == true`), logs live under
+/// `<repo_path>/tmp/logs`. When spawning as another OS user (`same_user == false`, e.g. supervised
+/// `DAEMON_USER=tddy` spawning for `mantas`), logs live under the daemon-owned
+/// `<tddy_data_dir>/sessions/<session_id>/logs` so the daemon never writes into the user's repo.
+pub fn child_logs_base_dir(
+    tddy_data_dir: &Path,
+    repo_path: &Path,
+    session_id: &str,
+    same_user: bool,
+) -> PathBuf {
+    if same_user {
+        repo_path.join("tmp").join("logs")
+    } else {
+        tddy_core::session_lifecycle::unified_session_dir_path(tddy_data_dir, session_id)
+            .join("logs")
+    }
+}
+
 #[cfg(unix)]
 fn create_child_log_config_and_streams(
     fs: &dyn tddy_fs::Fs,
-    repo_path: &Path,
+    logs_base_dir: &Path,
     session_id: &str,
     child_log_level: &str,
     child_log_format: &str,
     coder_log_config_yaml: Option<&str>,
 ) -> anyhow::Result<ChildProcessLogFiles> {
-    let child_logs_dir = repo_path.join("tmp").join("logs").join("child");
+    let child_logs_dir = logs_base_dir.join("child");
     fs.create_dir_all(&child_logs_dir).map_err(|e| {
         anyhow::anyhow!(
             "failed to create child logs dir {}: {}",
@@ -326,7 +346,7 @@ fn create_child_log_config_and_streams(
         )
     })?;
 
-    let log_file = repo_path.join("tmp").join("logs").join("coder");
+    let log_file = logs_base_dir.join("coder");
     if let Some(parent) = log_file.parent() {
         fs.create_dir_all(parent)
             .map_err(|e| anyhow::anyhow!("failed to create log dir {}: {}", parent.display(), e))?;
@@ -911,9 +931,15 @@ pub fn plan_session_child_on(
         .filter(|s| !s.is_empty());
     let identity = livekit_server_identity_for_session(instance, &session_id);
 
+    let logs_base_dir = child_logs_base_dir(
+        tddy_data_dir,
+        repo_path,
+        &session_id,
+        target.is_this_process(),
+    );
     let logs = create_child_log_config_and_streams(
         fs,
-        repo_path,
+        &logs_base_dir,
         &session_id,
         child_log_level,
         child_log_format,

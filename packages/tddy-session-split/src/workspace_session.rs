@@ -155,7 +155,8 @@ pub async fn start_workspace_session_on(
             }
             let (_, project) =
                 crate::service_util::find_registered_project(tddy_data_dir, os_user, project_id)?;
-            let repo_root = crate::service_util::project_repo_root(&project)?;
+            let repo_root =
+                crate::service_util::project_repo_root_for_user(&project, os_user).await?;
             let workflow = tddy_worktree_service::branch_intent::resolve_branch_workflow(
                 session_id,
                 &tddy_worktree_service::branch_intent::BranchIntentRequest {
@@ -209,20 +210,31 @@ pub async fn start_workspace_session_on(
             let base_ref = Some(branch.selected_integration_base_ref.trim())
                 .filter(|s| !s.is_empty())
                 .map(str::to_string);
-            let os_user = os_user.to_string();
-            tokio::task::spawn_blocking(move || {
-                let ssh_env = crate::service_util::git_remote_ssh_env_for(&os_user);
-                tddy_core::setup_worktree_for_session_with_optional_chain_base_and_ssh_env(
+            let base_ref_for_shell = base_ref.clone();
+            if let Some(shell) = crate::service_util::supervised_shell_for_user(os_user) {
+                crate::service_util::create_session_worktree_via_shell(
+                    &shell,
                     &repo_root,
-                    &session_dir_clone,
-                    base_ref.as_deref(),
-                    &ssh_env,
+                    &session_dir,
+                    base_ref_for_shell.as_deref(),
                 )
-                .map_err(|e| anyhow::anyhow!("worktree setup failed: {}", e))
-            })
-            .await
-            .map_err(|join_err| Status::internal(join_err.to_string()))?
-            .map_err(|e: anyhow::Error| Status::internal(e.to_string()))?
+                .await?
+            } else {
+                let os_user = os_user.to_string();
+                tokio::task::spawn_blocking(move || {
+                    let ssh_env = crate::service_util::git_remote_ssh_env_for(&os_user);
+                    tddy_core::setup_worktree_for_session_with_optional_chain_base_and_ssh_env(
+                        &repo_root,
+                        &session_dir_clone,
+                        base_ref.as_deref(),
+                        &ssh_env,
+                    )
+                    .map_err(|e| anyhow::anyhow!("worktree setup failed: {}", e))
+                })
+                .await
+                .map_err(|join_err| Status::internal(join_err.to_string()))?
+                .map_err(|e: anyhow::Error| Status::internal(e.to_string()))?
+            }
         }
         WorkspacePlacement::CutOnTarget { cut, .. } => {
             let git_url = cut_from
@@ -342,7 +354,7 @@ pub async fn start_agent_clone_session_on(
     }
     let (_, project) =
         crate::service_util::find_registered_project(tddy_data_dir, os_user, project_id)?;
-    let repo_root = crate::service_util::project_repo_root(&project)?;
+    let repo_root = crate::service_util::project_repo_root_for_user(&project, os_user).await?;
 
     let session_dir = sessions_base.join(SESSIONS_SUBDIR).join(session_id);
     fs.create_dir_all(&session_dir)
