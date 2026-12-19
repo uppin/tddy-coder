@@ -33,6 +33,7 @@ use tddy_service::proto::session::start_phase::Step as StartStep;
 use tddy_service::proto::session::StartSessionResponse;
 use tddy_worktree_service::branch_intent::BranchIntentRequest;
 
+use crate::agent_token_renewal::SessionTokenRenewal;
 use crate::cli_agent_steps::conversation::refuse_a_role_the_agent_cannot_hold;
 use crate::cli_agent_steps::conversation::start_conversation;
 use crate::cli_agent_steps::conversation::ConversationStart;
@@ -393,8 +394,11 @@ pub(crate) async fn start_cli_harness_session(
     let placed_bin_dir = pointer.as_ref().and_then(|placed| placed.bin_dir.clone());
     let on_exit =
         removing_session_pointer_on_exit(std::sync::Arc::clone(&fs), on_exit, pointer, run_in_tmux);
-    let on_exit =
-        crate::agent_token_renewal::cancelling_renewal_on_exit(on_exit, token_renewal, run_in_tmux);
+    let on_exit = crate::agent_token_renewal::cancelling_renewal_on_exit(
+        on_exit,
+        token_renewal.as_ref(),
+        run_in_tmux,
+    );
     env.extend(std::mem::take(&mut wiring.env));
     env.extend(carried_effort.env);
     env.extend(route.env);
@@ -469,6 +473,9 @@ pub(crate) async fn start_cli_harness_session(
         HarnessRun::start(run_in_tmux),
     )
     .await?;
+    token_renewal
+        .into_iter()
+        .for_each(SessionTokenRenewal::keep_running);
     progress.end_phase(StartStep::Agent);
     if let Some(workflow) = wiring.workflow {
         cli_manager

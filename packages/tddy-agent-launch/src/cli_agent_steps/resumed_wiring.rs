@@ -36,8 +36,8 @@ pub(crate) struct ResumedWiring {
     pub system_prompt_file: Option<PathBuf>,
     /// Never a `TDDY_*` variable.
     pub env: Vec<(String, String)>,
-    /// Cancels the session's token-file renewal, armed by this wiring, when the agent exits.
-    pub token_renewal: Option<tddy_task::CancellationToken>,
+    /// The session's token-file renewal armed by this wiring; dropped with it when the resume fails.
+    pub token_renewal: Option<crate::agent_token_renewal::SessionTokenRenewal>,
     pub extra_args: Vec<String>,
     pub toolset: AgentToolset,
     /// Whether the resumed main's Antigravity `PreToolUse` hook carries `--orchestrator-guard`.

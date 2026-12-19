@@ -138,6 +138,14 @@ pub fn spawn_session_token_file_renewal(
                 () = cancel.cancelled() => return,
                 _ = checks.tick() => {}
             }
+            // The file is what is renewed: a deleted session takes its directory with it.
+            if !fs.exists(&token_file) {
+                log::info!(
+                    "session {session_id}: token file {} is gone; ending its renewal",
+                    token_file.display()
+                );
+                return;
+            }
             let now_unix = SystemTime::now()
                 .duration_since(UNIX_EPOCH)
                 .map(|d| d.as_secs())
@@ -178,14 +186,15 @@ pub fn spawn_session_token_file_renewal(
     })
 }
 
-/// The environment variable a session's agent finds its token file by (read by
-/// `tddy-session-tool-client`).
+/// The environment variable a session's agent finds its token file by. Must match
+/// `tddy_session_tool_client::session_token::SESSION_TOKEN_FILE_ENV`, which reads it.
 pub const SESSION_TOKEN_FILE_ENV: &str = "TDDY_REMOTE_SESSION_TOKEN_FILE";
 
 /// The registry kind of a session's token-file renewal task.
 pub const RENEWAL_TASK_KIND: &str = "agent-token-renewal";
 
-/// Renew once less than this much life is left: a quarter of the 24 h agent token TTL.
+/// Renew once less than this much life is left: a quarter of the 24 h agent token TTL. Must match
+/// `tddy_session_tool_client::session_token::RENEWAL_MARGIN`.
 const RENEWAL_MARGIN: Duration = Duration::from_secs(6 * 3600);
 
 /// How often a session's token file is checked.
@@ -250,18 +259,37 @@ impl TaskBody for RenewalTask {
     }
 }
 
-/// (Re)arm `session_id`'s token-file renewal from the `env` its agent is launched with: any
-/// earlier renewal of the session is cancelled, and when `env` exports a token file with its token
-/// (and this daemon signs tokens) a new one starts. Returns the new task's cancellation token, to
-/// be cancelled when the agent exits.
-pub(crate) async fn rearm_session_token_file_renewal(
-    registry: &TaskRegistry,
-    fs: Arc<dyn tddy_fs::Fs>,
-    tokens: Option<SessionTokens>,
-    session_id: &str,
-    env: &[(String, String)],
-) -> Option<CancellationToken> {
-    let earlier = registry
+/// A session's running token-file renewal until its agent has launched: dropping it (a start or
+/// resume that failed) cancels the task, and [`SessionTokenRenewal::keep_running`] hands the task
+/// over to the agent's exit hook and the session's stop.
+pub(crate) struct SessionTokenRenewal {
+    cancel: CancellationToken,
+    armed: bool,
+}
+
+impl SessionTokenRenewal {
+    /// The token that ends the renewal; the agent's exit hook cancels it.
+    fn exit_token(&self) -> CancellationToken {
+        self.cancel.clone()
+    }
+
+    /// The agent launched: the renewal outlives this value.
+    pub(crate) fn keep_running(mut self) {
+        self.armed = false;
+    }
+}
+
+impl Drop for SessionTokenRenewal {
+    fn drop(&mut self) {
+        if self.armed {
+            self.cancel.cancel();
+        }
+    }
+}
+
+/// Cancel every running token-file renewal of `session_id`.
+pub async fn cancel_session_token_file_renewal(registry: &TaskRegistry, session_id: &str) {
+    let running = registry
         .list_matching(&TaskFilter {
             kind_prefix: Some(RENEWAL_TASK_KIND.to_string()),
             session_id: Some(session_id.to_string()),
@@ -269,9 +297,23 @@ pub(crate) async fn rearm_session_token_file_renewal(
             ..TaskFilter::default()
         })
         .await;
-    for task in earlier {
+    for task in running {
         registry.cancel_task(&task.id).await;
     }
+}
+
+/// (Re)arm `session_id`'s token-file renewal from the `env` its agent is launched with: any
+/// earlier renewal of the session is cancelled, and when `env` exports a token file with its token
+/// (and this daemon signs tokens) a new one starts. The returned guard cancels the new task unless
+/// the launch succeeds ([`SessionTokenRenewal::keep_running`]).
+pub(crate) async fn rearm_session_token_file_renewal(
+    registry: &TaskRegistry,
+    fs: Arc<dyn tddy_fs::Fs>,
+    tokens: Option<SessionTokens>,
+    session_id: &str,
+    env: &[(String, String)],
+) -> Option<SessionTokenRenewal> {
+    cancel_session_token_file_renewal(registry, session_id).await;
     let value_of = |name: &str| {
         env.iter()
             .find(|(key, _)| key == name)
@@ -301,7 +343,10 @@ pub(crate) async fn rearm_session_token_file_renewal(
             },
         )
         .await;
-    Some(handle.cancel.clone())
+    Some(SessionTokenRenewal {
+        cancel: handle.cancel.clone(),
+        armed: true,
+    })
 }
 
 /// `on_exit`, preceded by cancelling the session's token-file renewal once its agent has exited.
@@ -310,10 +355,10 @@ pub(crate) async fn rearm_session_token_file_renewal(
 /// hook that reads it.
 pub(crate) fn cancelling_renewal_on_exit(
     on_exit: Option<ExitHook>,
-    renewal: Option<CancellationToken>,
+    renewal: Option<&SessionTokenRenewal>,
     in_tmux: bool,
 ) -> Option<ExitHook> {
-    let Some(renewal) = renewal else {
+    let Some(renewal) = renewal.map(SessionTokenRenewal::exit_token) else {
         return on_exit;
     };
     if in_tmux && on_exit.is_none() {
