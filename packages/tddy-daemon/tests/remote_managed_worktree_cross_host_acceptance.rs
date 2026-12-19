@@ -106,16 +106,23 @@ fn a_caller_token() -> &'static str {
     TOKEN.get_or_init(|| a_caller_token_signed_by(AGENT_INSTANCE_ID))
 }
 
+/// How long the shared caller credential stays valid. The suite is `#[serial]`, so under
+/// `cargo test` (one process) its tests run back to back on the one token minted above for well
+/// over the 5-minute `SESSION_TOKEN_TTL` a browser login gets; a token that expired mid-run would
+/// fail every later test with `Unauthenticated`. A day outlives any run.
+const CALLER_TOKEN_TTL: Duration = Duration::from_secs(24 * 60 * 60);
+
 /// The same operator's credential as the daemon `instance_id` would issue it to them.
 fn a_caller_token_signed_by(instance_id: &str) -> String {
-    the_signing_key_of(instance_id)
-        .signer()
-        .mint_access(&GitHubUser {
+    the_signing_key_of(instance_id).signer().mint(
+        &GitHubUser {
             id: 4242,
             login: "testuser".to_string(),
             avatar_url: "https://avatars.githubusercontent.com/u/4242?v=4".to_string(),
             name: "Test User".to_string(),
-        })
+        },
+        CALLER_TOKEN_TTL,
+    )
 }
 
 /// Resolve the OS user the way a real daemon does: by verifying the credential under the key it
