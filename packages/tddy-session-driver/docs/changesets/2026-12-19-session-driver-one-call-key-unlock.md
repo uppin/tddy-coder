@@ -10,7 +10,8 @@ This change adds both:
 - **`--launch-script`** starts in one call through the target's installed `~/.tddy/bin/tddy-start-session`.
   The manifest comes from `tddy_agent_launch::launch_manifest::plan_target_agent`, which was pulled out
   of `harness_launch::launch_through_the_host_script` unchanged, so a daemon start and the driver
-  build it with one function. Its expected hash is the installed script's, hashed on the target (the
+  build it with one function. The manifest carries no `PATH` of the driver's making: the script builds the agent's
+  `PATH` on the target (#1267 fixes the same literal default in the daemon). Its expected hash is the installed script's, hashed on the target (the
   driver has no roster). A missing script fails the start and names it. The agent runs in the tmux
   session the script names. The driver attaches its terminal through `TargetTmux`, judges the startup
   window as the other paths do, and `stop_session` ends that tmux session.

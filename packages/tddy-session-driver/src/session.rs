@@ -7,8 +7,7 @@ use std::time::{Duration, Instant};
 
 use tddy_actions::tool::TemplateParams;
 use tddy_agent_launch::launch_manifest::{
-    plan_target_agent, start_script_command, start_via_launch_script, target_agent_path,
-    LaunchManifest,
+    plan_target_agent, start_script_command, start_via_launch_script, LaunchManifest,
 };
 use tddy_agent_launch::remote_agent_launch::{
     launch_on_target, remote_agent_pid_file, RemoteLaunch, TargetTmux,
@@ -373,10 +372,9 @@ impl DriverSession {
             &spec.session_dir,
             &spec.worktree,
         )?;
-        let mut environment = plan.environment;
-        environment
-            .entry("PATH".to_string())
-            .or_insert_with(|| target_agent_path(&worktree));
+        // No `PATH` of the driver's making: the script builds `<worktree>/.tddy/bin:$HOME/.tddy/bin:
+        // <login PATH>` on the target, and a manifest value is exported verbatim (#1267).
+        let environment = plan.environment;
         let installed = installed_start_script_sha256(shell.as_ref()).await?;
         let manifest = LaunchManifest {
             session_id: spec.session_id.clone(),

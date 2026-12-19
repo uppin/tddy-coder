@@ -57,7 +57,8 @@ the variable.
   `launch_manifest::plan_target_agent` — the function the daemon's `launch_through_the_host_script`
   plans with — and sent framed on the stdin of one `start_via_launch_script` call. The driver has no
   roster, so the gate's expected and installed hashes are both the installed script's, hashed on the
-  target first; a missing script fails the start naming it. The script starts the agent in its own
+  target first; a missing script fails the start naming it. The manifest carries no `PATH`: the script builds
+  `<worktree>/.tddy/bin:$HOME/.tddy/bin:<login PATH>` on the target (#1267). The script starts the agent in its own
   tmux session; the driver attaches a terminal to it through `TargetTmux` (over a `TabTargetShell`
   that answers the driver's one shell and worktree), judges the startup window like the other
   paths, and its stop ends that tmux session. No worktree script set is carried

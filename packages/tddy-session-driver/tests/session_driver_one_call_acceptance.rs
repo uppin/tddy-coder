@@ -77,6 +77,9 @@ async fn a_launch_script_start_makes_one_call_and_drives_the_agent_in_its_tmux_s
         json!(machine.worktree().display().to_string())
     );
     assert_eq!(manifest["agent_argv"], json!(["acme"]));
+    // The script builds the agent's PATH on the target: a manifest value is exported verbatim, so
+    // one naming `~` or `$PATH` would replace the login's (#1267)
+    assert_eq!(manifest["environment"].get("PATH"), None, "{manifest}");
     assert_eq!(ready["matched"], json!(true), "{ready}");
     assert_eq!(heard["matched"], json!(true), "{heard}");
     assert_eq!(stopped["state"], json!("exited"));
