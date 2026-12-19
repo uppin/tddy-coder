@@ -169,13 +169,21 @@ pub fn sweep_headless_dirs_on(
         let owner = match fs.read_to_string(&dir.join(HEADLESS_OWNER_FILE)) {
             Ok(owner) => owner,
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => continue,
-            Err(e) => return Err(e),
+            Err(e) => {
+                log::warn!(
+                    "headless sweep: cannot read owner of {}: {e}",
+                    dir.display()
+                );
+                continue;
+            }
         };
         if owner.trim() != daemon_instance_id {
             continue;
         }
-        remove_recorded_files_on(fs, &dir)?;
-        fs.remove_dir_all(&dir)?;
+        if let Err(e) = remove_recorded_files_on(fs, &dir).and_then(|_| fs.remove_dir_all(&dir)) {
+            log::warn!("headless sweep: cannot remove {}: {e}", dir.display());
+            continue;
+        }
         if let Some(conversation) = dir.file_name().and_then(|name| name.to_str()) {
             swept.push(conversation.to_string());
         }
