@@ -5,8 +5,8 @@
 //! usable through a [`GitKeyGate`]: a locked key missing from the user's agent is asked for — of
 //! the caller that started the operation, with the operation as context — and loaded for the
 //! configured lifetime; then git runs in batch mode and asks nothing. With nobody to ask
-//! ([`KeyAsking::Nobody`]) the operation fails readably, naming the key, the host and
-//! `ssh-add <key>`, and raises no prompt.
+//! ([`KeyAsking::Nobody`]) the operation fails readably, naming the key and the host,
+//! and raises no prompt.
 //!
 //! This crate owns the port only. The implementation over `tddy-ssh-key`'s loader is
 //! `tddy-daemon-rpc`'s, because `tddy-spawn` (the OS-user shell) sits above this crate.

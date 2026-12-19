@@ -9,9 +9,8 @@
 //! who never answers: their prompt ends when its own wait does, as the daemon's does. No process
 //! runs, so the clock is paused and the deadlines cost no wall time.
 //!
-//! PRD: docs/ft/daemon/1-WIP/PRD-2026-12-19-target-key-unlock-in-start.md
+//! Feature: docs/ft/daemon/target-session-ssh-key.md (§ Unlocking a locked key)
 
-use std::sync::Mutex;
 use std::time::Duration;
 
 use async_trait::async_trait;
@@ -72,19 +71,12 @@ fn the_subject() -> String {
 }
 
 /// The orchestrating session's owner, who never answers: each prompt ends, unanswered, when its
-/// own wait does — as the daemon's prompt expires — and every wait it was given is recorded.
-#[derive(Default)]
-struct AnOwnerWhoNeverAnswers {
-    waits: Mutex<Vec<Duration>>,
-}
+/// own wait does, as the daemon's prompt expires.
+struct AnOwnerWhoNeverAnswers;
 
 #[async_trait]
 impl OperatorPassphrase for AnOwnerWhoNeverAnswers {
     async fn ask(&self, request: PassphraseRequest<'_>) -> AskpassOutcome {
-        self.waits
-            .lock()
-            .expect("the waits")
-            .push(request.wait.ttl());
         tokio::time::sleep(request.wait.ttl()).await;
         AskpassOutcome::Expired
     }
@@ -157,7 +149,7 @@ async fn an_agent_tools_start_whose_passphrase_nobody_answers_fails_naming_the_k
     // Given an agent tool's start on remote-big, whose key is locked, under the default deadline,
     // and an owner who never answers
     let target = remote_big_whose_key_is_locked();
-    let owner = AnOwnerWhoNeverAnswers::default();
+    let owner = AnOwnerWhoNeverAnswers;
     let (progress, _reported) = a_start_progress();
     let cancel = CancellationToken::new();
     let began = Instant::now();
@@ -199,7 +191,7 @@ async fn a_start_waiting_on_a_passphrase_reports_the_key_unlock_step_naming_the_
     // Given an agent tool's start on remote-big, whose key is locked, and an owner who never
     // answers
     let target = remote_big_whose_key_is_locked();
-    let owner = AnOwnerWhoNeverAnswers::default();
+    let owner = AnOwnerWhoNeverAnswers;
     let (progress, mut reported) = a_start_progress();
     let cancel = CancellationToken::new();
 
@@ -228,7 +220,7 @@ async fn a_start_waiting_on_a_passphrase_reports_the_key_unlock_step_naming_the_
 async fn a_cancelled_start_stops_waiting_for_the_passphrase_at_once() {
     // Given an agent tool's start on remote-big waiting on a passphrase nobody answers
     let target = remote_big_whose_key_is_locked();
-    let owner = AnOwnerWhoNeverAnswers::default();
+    let owner = AnOwnerWhoNeverAnswers;
     let (progress, _reported) = a_start_progress();
     let cancel = CancellationToken::new();
     let began = Instant::now();

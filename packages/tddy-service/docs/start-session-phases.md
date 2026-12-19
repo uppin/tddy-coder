@@ -21,8 +21,9 @@ task. The unary start emits none.
 
 ## `StartPhase`
 
-`StartPhase { Step step; Boundary boundary; }` — two enums rather than a message per step, so a
-consumer tracks "the last BEGIN without its END".
+`StartPhase { Step step; Boundary boundary; string detail; }` — two enums rather than a message per
+step, so a consumer tracks "the last BEGIN without its END". `detail` (field 3) is what a step's
+`BEGIN` says it waits on, empty for a step that says nothing; only `STEP_KEY_UNLOCK` sets it today.
 
 | `Step` | The step |
 |---|---|
@@ -32,6 +33,7 @@ consumer tracks "the last BEGIN without its END".
 | `STEP_AGENT` | launching the session's agent in the worktree |
 | `STEP_REATTACH` | probing and re-attaching a resume's tmux session; only a streamed resume or ensure reports it |
 | `STEP_SESSION_FILES` | placing a relaunched agent's files again — its hooks, settings, system prompt and session pointer; only a streamed resume or ensure reports it |
+| `STEP_KEY_UNLOCK` | waiting for the operator to unlock an SSH key through tddy's passphrase prompt; only when a prompt is actually raised. Its `detail` names the key and the machine (`waiting for the passphrase of ~/.ssh/id_ed25519 on coder target remote-big`). Ends on an answer; an unanswered or cancelled wait fails the start with no END |
 
 `BOUNDARY_BEGIN` and `BOUNDARY_END` bracket each step. **A step that fails sends no END**: the stream
 terminates with the failure, so the last BEGIN a consumer saw names the step that failed.

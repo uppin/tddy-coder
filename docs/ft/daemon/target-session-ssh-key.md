@@ -2,7 +2,8 @@
 
 **Status:** Shipped — the `#target-key` stack (PRs #1102, #1103, #1104), the loader's lifetime
 (`#key-unlock` 1/7, PR #1187), the connection key (`#key-unlock` 6/7, PR #1195) and the mid-session
-unlock with the agent-tool asks (`#key-unlock` 7/7, PR #1196). Feature docs
+unlock with the agent-tool asks (`#key-unlock` 7/7, PR #1196), and the key unlock inside the start
+(n125, PR #1255). Feature docs
 for the whole feature live here.
 
 ## Summary
@@ -58,25 +59,50 @@ repairs a pane whose connection dropped.
 
 ## The refusal
 
-A key that would need the operator's machine fails the start with `FAILED_PRECONDITION`, before any
-worktree, clone or session record exists. The message names the target, the key path, the git host
-and the fixes:
+A key that cannot work on its own fails the start with `FAILED_PRECONDITION`, before any worktree,
+clone or session record exists. The message names the target, the key path and the git host, and
+offers only what can be done from tddy:
 
-- run an ssh-agent at login on the target (`systemctl --user enable --now ssh-agent.socket`, or a
-  profile line);
-- remove the key's passphrase;
+- start again and answer tddy's passphrase prompt;
+- give the key no passphrase;
 - start the session with "Forward my SSH agent".
 
-A key that has a passphrase and is not loaded into an existing target agent is asked for when
-somebody can answer: a start or resume raises the passphrase prompt, and the answer
-loads the key into the target's agent with `ssh-add -t <lifetime>` — the passphrase travelling only
-on that load's stdin, never in any process tree. Up to three tries; after a rejection the next
-prompt says the previous passphrase did not unlock the key. A start or resume an agent tool made —
-nobody at a form — asks the **owner of the orchestrating session** through the inbox instead, with
-the mid-session wait: the prompt outlives the tool call, and the start fails readably when it is
-cancelled or expires. A daemon with no askpass endpoint, or a caller with no GitHub user, still
-fails fast, naming the key and `ssh-add <key>` on the target as the fix. **There is no silent
-fallback to forwarding.**
+**No refusal suggests `ssh-add`.** Loading a key into the target's agent is tddy's job: the only
+thing ever asked of a person is the passphrase, through tddy's own prompt.
+
+## Unlocking a locked key
+
+A key that has a passphrase and is in no agent is asked for when somebody can answer: a start or
+resume raises the passphrase prompt, and the answer loads the key into the target's agent with
+`ssh-add -t <lifetime>` — the passphrase travelling only on that load's stdin, never in any process
+tree. Up to three tries; after a rejection the next prompt says the previous passphrase did not
+unlock the key. A daemon with no askpass endpoint, or a caller with no GitHub user, fails fast with
+the refusal above. **There is no silent fallback to forwarding.**
+
+**A target with no ssh-agent gets one.** When the key can be asked for and no agent answers on the
+target, tddy starts one through the login shell — `ssh-agent -s -a ~/.ssh/agent.sock`, a socket the
+agent probe already looks for — records its pid in `~/.ssh/tddy-agent.pid`, and checks the key
+again; a stale `~/.ssh/agent.sock` that nothing answers on is removed first. The answered key is
+loaded there and `~/.ssh/tddy-agent.sock` points at it. A start that may not ask starts nothing,
+and an agent that cannot be started is `UNAVAILABLE`, naming why.
+
+**The wait is a step of the start.** While a start waits for a passphrase it reports a `key_unlock`
+start step whose detail says what it waits on — `waiting for the passphrase of ~/.ssh/id_ed25519 on
+coder target remote-big` — the daemon log records the prompt when it is raised, the orchestrator's
+start status keeps the detail, and the New-session form lists the step. The step ends when the
+passphrase is answered.
+
+- **Bounded by the start's deadline.** The prompt waits at most until 30 s before the start's
+  deadline (`session_start_timeout`, 600 s by default), so an unanswered prompt fails the start
+  `FAILED_PRECONDITION` naming the key and the machine, not with the deadline. A start too close to
+  its deadline raises no prompt. A deadline that does expire during the wait names the step and its
+  detail: `it was on its key_unlock step: waiting for the passphrase of …`.
+- **Ended by the start's cancel.** A cancelled start stops waiting at once and fails naming the key;
+  its prompt is withdrawn — no longer answerable, and the inbox shows it cancelled.
+- **Asked where its owner looks.** A start an agent tool made — nobody at a form — asks the **owner
+  of the orchestrating session**: the prompt belongs to that session, so it reaches that session's
+  inbox and a Desktop notification. A form start's prompt belongs to no session and waits up to two
+  minutes.
 
 The lifetime is the daemon's `ssh_keys.agent_lifetime_seconds` (eight hours unset): every load,
 target or daemon host, runs `ssh-add -t`, so a loaded key stops being offered when its lifetime
@@ -129,9 +155,9 @@ locked key missing from the agent is asked for and loaded.
   travels on the load's stdin only, and reaches no ssh process.
 - The daemon then dials, still in batch mode.
 - A start an agent tool made — nobody at a form — asks the orchestrating session's owner through
-  the inbox with the mid-session wait, like the target git key does; a daemon with no askpass
-  endpoint or a caller with no GitHub user fails fast without a prompt, naming the key,
-  the alias and `ssh-add <key>` on the daemon host as the fix.
+  the inbox, inside the start's deadline, like the target git key does; a daemon with no askpass
+  endpoint or a caller with no GitHub user fails fast without a prompt, naming the key and the
+  alias.
 - A Coder workspace authenticates through `coder`, not with a key of the daemon host: a Coder
   target is never checked. A session with no target runs on the daemon host itself and has no
   connection key.
@@ -169,9 +195,9 @@ Node 1 (shipped, PR #1102):
       `~/.ssh/tddy-agent.sock` points at that agent
 - [x] A target start whose key has a passphrase, on a target with no agent, fails
       `FAILED_PRECONDITION` naming the target, the key, the git host and the three fixes, and
-      creates nothing
+      creates nothing (superseded by n125 when the key can be asked for: tddy starts an agent)
 - [x] A target start whose key has a passphrase and is not loaded fails naming `ssh-add <key>` on
-      the target (superseded for form starts by node 3)
+      the target (superseded for form starts by node 3; by n125, no refusal suggests `ssh-add`)
 - [x] An `https://` remote needs no key check
 - [x] The identity file checked is the one the target's ssh config names for the git host
 - [x] Resume runs the check again
@@ -212,7 +238,7 @@ The connection key (`#key-unlock` 6/7, PR #1195):
       (`TargetConnection`, 120 s) and loads the key with the configured lifetime before anything
       dials the target
 - [x] A reconnect to a session that still runs asks with the 10-minute wait
-- [x] An agent-tool start fails fast, naming the key, the alias and `ssh-add <key>`; no prompt
+- [x] An agent-tool start fails fast, naming the key and the alias; no prompt
       (superseded by `#key-unlock` 7/7: an agent-tool start asks the orchestrating session's owner)
 - [x] A connection key already in the agent, or one with no passphrase, raises no prompt
 - [x] A Coder target is never checked
@@ -238,6 +264,20 @@ The mid-session unlock and the agent-tool asks (`#key-unlock` 7/7, PR #1196):
       `opencode_cli_spawn/resume.rs`, whose split is recorded in
       `packages/tddy-agent-launch/docs/code-issues/oversized-file-opencode-cli-spawn-resume.md`;
       the edit lands after that split
+
+The key unlock inside the start (n125, PR #1255):
+
+- [x] An agent tool's start whose key nobody unlocks fails `FAILED_PRECONDITION` naming the key and
+      the machine, before its deadline
+- [x] A start waiting on a passphrase reports the `key_unlock` step naming the key it waits on
+- [x] A start whose deadline expires during the wait names the `key_unlock` step and the key
+- [x] A cancelled start stops waiting at once, and its prompt is withdrawn (resolved cancelled)
+- [x] An agent tool's start ties its prompt to the orchestrating session; a form start to none
+- [x] An answered passphrase is loaded into the target's agent and the settle completes
+- [x] A target with no agent gets one started by tddy, and the answered key is loaded into it;
+      a start that may not ask starts nothing
+- [x] No key refusal suggests `ssh-add`, and every one names the key
+- [x] The orchestrator's start status keeps the step's detail; the New-session form shows it
 
 ## References
 

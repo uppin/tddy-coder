@@ -140,7 +140,10 @@ fn no_key_refusal_suggests_ssh_add_and_each_names_its_key() {
         .collect();
 
     // Then each is a precondition naming the key, and none asks for a manual ssh-add
-    assert_eq!(answers, vec![(Code::FailedPrecondition, true, false); 7]);
+    assert_eq!(
+        answers,
+        vec![(Code::FailedPrecondition, true, false); refusals.len()]
+    );
 }
 
 #[test]

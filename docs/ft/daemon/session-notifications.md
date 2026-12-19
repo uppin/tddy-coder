@@ -67,6 +67,12 @@ operation and the expiry — and **never the key path**, because the bus is scop
 while a prompt belongs to one GitHub user; the dialog reads the key from the operator's own prompt
 feed ([Add a key](../web/hosts-screen-add-key.md)).
 
+- **A start's prompt belongs to its orchestrator.** A start's own session does not exist while it
+  waits, so a start an agent tool made raises its prompt for the **orchestrating session** — the
+  item lands on that session's row and its Desktop notification. A form start's prompt belongs to no
+  session and publishes nothing; the form itself shows the dialog.
+- **A withdrawn prompt resolves cancelled.** When a start stops waiting — cancelled, or out of time —
+  its prompt is withdrawn and the item turns `ACTIVITY` with the cancelled resolution.
 - **Where it shows.** The sessions drawer row and the session view render an "Unlock key" item that
   opens the passphrase dialog bound to **that** prompt id — a later prompt on the same host never
   replaces the one the item was raised for. A notification whose prompt that feed does not carry

@@ -1,7 +1,7 @@
 # 2026-12-19 — A withdrawn passphrase prompt stays open in a dashboard that already shows it
 
 **Category:** Future enhancement
-**Source:** `docs/dev/1-WIP/2026-12-19-target-key-unlock-in-start.md` (n125, PR #1255)
+**Source:** n125, PR #1255 — [docs/dev/changesets/2026-12-19-target-key-unlock-in-start.md](../changesets/2026-12-19-target-key-unlock-in-start.md)
 
 n125 added `HostPromptRegistry::withdraw`: when a session start is cancelled or runs out of time
 while its passphrase prompt is open, the prompt is removed from the registry and resolves

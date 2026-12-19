@@ -18,8 +18,8 @@ pub use crate::key_settle::MAX_PASSPHRASE_TRIES;
 /// 1. `ssh -G <options> <host>` names the identity files; each is checked (`ssh-keygen -y -P ''`,
 ///    then the agent's fingerprints);
 /// 2. a key that opens on its own, or is already in the agent, is the answer — nobody is asked;
-/// 3. a key missing from the agent ([`KeyRefusal::NotLoaded`]) is asked for when `prompting`
-///    allows it, and loaded with `ssh-add -t <loading.lifetime>`, the passphrase on the helper's
+/// 3. a key missing from the agent ([`KeyRefusal::NotLoaded`]) — or a target with no agent at all,
+///    where one is started first — is asked for when `prompting` allows it, and loaded with `ssh-add -t <loading.lifetime>`, the passphrase on the helper's
 ///    stdin only — a wrong one is asked for again, up to [`MAX_PASSPHRASE_TRIES`];
 /// 4. the key is checked again.
 ///

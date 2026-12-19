@@ -156,7 +156,8 @@ pub enum KeyRefusal {
         ssh_host: String,
         key: String,
     },
-    /// The load into the agent failed for a reason other than the passphrase: its own words (a stderr tail).
+    /// The load into the agent failed for a reason other than the passphrase: its own words (a
+    /// stderr tail).
     LoadFailed {
         shell: ShellAddress,
         ssh_host: String,

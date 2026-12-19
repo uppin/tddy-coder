@@ -7,7 +7,8 @@
 //! [`START_CANCEL_GRACE`] to stop at its next checkpoint. A start that comes back with a session
 //! inside the grace has that session undone by the caller's `undo`; one that does not come back is
 //! dropped. Either way the caller gets `DEADLINE_EXCEEDED` naming the step ([`StartStep`]) the start
-//! had begun and not ended when the deadline expired, as its progress reported it.
+//! had begun and not ended when the deadline expired, as its progress reported it, with what the
+//! step said it waits on (`key_unlock` names the key).
 //!
 //! Feature docs: docs/ft/daemon/session-agent-roster.md (A start has a deadline)
 

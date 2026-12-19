@@ -9,7 +9,7 @@
 //! actually raised becomes a step: a key that opens on its own, or is already in the agent, asks
 //! nobody and reports nothing.
 //!
-//! PRD: docs/ft/daemon/1-WIP/PRD-2026-12-19-target-key-unlock-in-start.md
+//! Feature: docs/ft/daemon/target-session-ssh-key.md (§ Unlocking a locked key)
 
 use std::time::Duration;
 

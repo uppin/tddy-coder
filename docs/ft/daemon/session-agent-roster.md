@@ -684,6 +684,12 @@ was still running, last saying: Open the following URL to authenticate with Git:
 answers the cancel with `CANCELLED` is still reported `DEADLINE_EXCEEDED`. Its progress events
 reach the caller before the error does.
 
+A step that says what it waits on is named with it: a start waiting for an SSH key's passphrase is
+on its `key_unlock` step, and the error reads `it was on its key_unlock step: waiting for the
+passphrase of ~/.ssh/id_ed25519 on coder target remote-big`. That wait never reaches the deadline
+on its own — the prompt stops waiting 30 s before it, and the start fails `FAILED_PRECONDITION`
+naming the key (see [target-session-ssh-key.md](target-session-ssh-key.md#unlocking-a-locked-key)).
+
 A caller's cancel (`TaskService.CancelTask`) is honoured even when a step never looks at its cancel
 token: the start has the same 30 s grace to come back with what it created — a session it returns
 is undone; one that does not come back is dropped, which stops what it still runs — and the caller

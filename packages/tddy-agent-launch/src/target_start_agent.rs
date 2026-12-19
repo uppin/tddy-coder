@@ -244,8 +244,8 @@ impl LaunchSessions {
         let Some(target) = target else {
             return Ok(());
         };
-        let operator = (self.user_resolver)(&req.session_token).unwrap_or_default();
-        let operator = (!operator.is_empty()).then_some(operator.as_str());
+        let operator = self.operator_of(req);
+        let operator = operator.as_deref();
         let asker = self.start_key_asker(progress, bounds);
         let asker = asker
             .as_ref()
@@ -279,8 +279,8 @@ impl LaunchSessions {
         else {
             return Ok(());
         };
-        let operator = (self.user_resolver)(&req.session_token).unwrap_or_default();
-        let operator = (!operator.is_empty()).then_some(operator.as_str());
+        let operator = self.operator_of(req);
+        let operator = operator.as_deref();
         let asker = self.start_key_asker(progress, bounds);
         let asker = asker
             .as_ref()
@@ -295,6 +295,12 @@ impl LaunchSessions {
         .await
         .map(|_| ())
         .map_err(|refusal| refusal.status())
+    }
+
+    /// The GitHub user whose session token `req` carries, if the token resolves to one.
+    fn operator_of(&self, req: &StartSessionRequest) -> Option<String> {
+        Some((self.user_resolver)(&req.session_token).unwrap_or_default())
+            .filter(|operator| !operator.is_empty())
     }
 
     /// The daemon's askpass endpoint as the asker of a running start; `None` for a daemon with

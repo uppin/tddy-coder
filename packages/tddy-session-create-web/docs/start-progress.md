@@ -17,7 +17,7 @@ one `result` event that creates the session. The unary `startSession` is not use
 
 | Event | Effect |
 |---|---|
-| `phase` `BEGIN` | the step is appended in report order, `active` (a repeated `BEGIN` moves it to the end) |
+| `phase` `BEGIN` | the step is appended in report order, `active` (a repeated `BEGIN` moves it to the end); a non-empty `detail` is kept as the step's `detail` |
 | `phase` `END` | the step becomes `done`; ending `CLONE` also drops the clone progress |
 | `cloneProgress` | replaces `clone` (stage, percent, bytes received, bytes per second) |
 | `keepAlive`, anything else | nothing |
@@ -39,6 +39,7 @@ session's host otherwise. Each row is `create-session-start-step-<name>` with `d
 | `WORKTREE` | Worktree |
 | `SEMANTIC_INDEX` | Semantic index |
 | `AGENT` | Agent |
+| `KEY_UNLOCK` | Unlocking SSH key — while active, its detail (`create-session-start-step-detail`: "waiting for the passphrase of …") |
 
 While the clone is active its row carries `create-session-clone-progress`: git's stage and percent, a
 `role="progressbar"` bar, and `bytes · throughput/s` through `formatAttachmentBytes` (binary units).
@@ -77,7 +78,7 @@ ignores them: a `keepAlive` is not mistaken for the result and changes no step.
 | Spec | Pins |
 |---|---|
 | `cypress/component/SessionStartAndIndexingProgress.cy.tsx` (1) | the create pane lists the start's steps |
-| `cypress/component/CreateSessionStartProgress.cy.tsx` (5) | the step list in report order and ticked as each ends; the clone row's stage, percent, bytes and throughput updating in place; no clone row for a start that does not clone; the step a failed start stopped at, with the error; the host named in the heading |
+| `cypress/component/CreateSessionStartProgress.cy.tsx` (6) | the step list in report order and ticked as each ends; the clone row's stage, percent, bytes and throughput updating in place; no clone row for a start that does not clone; the step a failed start stopped at, with the error; the host named in the heading; the key-unlock step with the key it waits on |
 | `cypress/component/CreateSessionAttachmentProgress.cy.tsx` | per-attachment progress, and a start with nothing attached going through the stream |
 | `cypress/component/CreateSessionPane.cy.tsx` (29) | the form, started through the streamed start |
 

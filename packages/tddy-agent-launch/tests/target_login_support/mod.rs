@@ -201,9 +201,9 @@ impl ATargetLogin {
             .into_owned()
     }
 
-    /// Where an agent started on the target by hand — or by tddy, when the target had none —
-    /// listens: `~/.ssh/agent.sock`.
-    pub fn hand_started_agent_socket(&self) -> String {
+    /// Where an agent started in the target's home — by tddy, when the target had none — listens:
+    /// `~/.ssh/agent.sock`.
+    pub fn home_agent_socket(&self) -> String {
         self.home()
             .join(".ssh/agent.sock")
             .to_string_lossy()

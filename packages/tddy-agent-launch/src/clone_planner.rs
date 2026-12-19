@@ -138,7 +138,7 @@ impl ClonePlanner {
     /// A facilitator clone and a remote that is not reached over SSH involve no key of this
     /// host's: nothing is settled. An operator nobody can resolve, or a host with no prompt asker,
     /// settles failing fast — a key without a passphrase still settles, a locked one refuses the
-    /// start naming `ssh-add <key>`.
+    /// start naming the key.
     pub(crate) async fn settle_the_key(&self, git_url: &str) -> Result<(), Status> {
         if self.facilitator_ssh_command.is_some() || !is_ssh_url(git_url) {
             return Ok(());

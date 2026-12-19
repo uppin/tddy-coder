@@ -563,7 +563,7 @@ async fn a_target_without_an_agent_gets_one_started_and_the_answered_key_loaded_
 
     // Then tddy started an agent at ~/.ssh/agent.sock, loaded the answered key into it, and the
     // session's commands find it at the stable link — nobody ran anything on the target by hand
-    let started_agent = target.hand_started_agent_socket();
+    let started_agent = target.home_agent_socket();
     assert_eq!(
         settled,
         Ok(key_loader::GitKey::InAgent {
@@ -599,7 +599,7 @@ async fn failing_fast_on_a_target_without_an_agent_starts_no_agent() {
         "{refused:?}"
     );
     assert!(
-        !std::path::Path::new(&target.hand_started_agent_socket()).exists(),
+        !std::path::Path::new(&target.home_agent_socket()).exists(),
         "no agent was started"
     );
 }
