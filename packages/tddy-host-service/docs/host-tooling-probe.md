@@ -294,9 +294,10 @@ at a socket belonging to the user being asked about:
 1. **The daemon's own `SSH_AUTH_SOCK`**, and only when the uid asked about is the daemon's own. It
    names one user's agent — ours — so it is an answer about nobody else. A stale value, an agent
    that has since exited, falls through rather than deciding the answer.
-2. **The per-user runtime directory**, `/run/user/<uid>/`, at the three fixed names a user-session
+2. **The per-user runtime directory**, `/run/user/<uid>/`, at the five fixed names a user-session
    agent publishes: `ssh-agent.socket` (a systemd user unit), `gnupg/S.gpg-agent.ssh` (`gpg-agent`
-   with `enable-ssh-support`) and `keyring/ssh` (`gnome-keyring-daemon`).
+   with `enable-ssh-support`), `keyring/ssh` (`gnome-keyring-daemon`), `gcr/ssh`, and
+   `openssh_agent` (the Debian/RPi OS default).
 
 A shell-launched `ssh-agent` at `/tmp/ssh-XXXXXX/agent.<pid>` is deliberately **not** hunted for.
 The directory name is random, a user with several login sessions has several of them, and picking
@@ -326,6 +327,16 @@ supervisor unit does reach the daemon.
 
 Under `./install --systemd --user` there is no supervisor and the daemon runs as the invoking user,
 so that user's own agent is reachable in the ordinary way.
+
+On a supervised host asking about another user, neither locating nor opening happens in-process:
+`WellKnownAgentSockets::socket_for` and `WireProtocolAgentProbe::identities` delegate to
+`ssh_agent::brokered`, which runs a single `/bin/sh` probe as `os_user` through the runner the
+daemon installed at startup (`set_user_runner`, beside `tmux::set_user_runner`). The script checks
+the same five candidates in priority order as that user and lists keys with `ssh-add -l` against
+the first socket file — the first agent holding keys wins, else the first empty reachable agent,
+else no agent. A run the supervisor refuses is a probe failure carrying the reason, never a
+negative finding. What follows describes the direct path, which still serves the daemon's own user
+and unsupervised hosts.
 
 **What the probe does about it.** A candidate the daemon may not even `stat` is still handed back,
 rather than skipped:
