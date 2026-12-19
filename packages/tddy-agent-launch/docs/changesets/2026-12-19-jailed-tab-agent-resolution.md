@@ -1,0 +1,6 @@
+# 2026-12-19 — Jailed tabs resolve their agent as the session user
+**Type:** Bug Fix
+
+A jailed tab's agent is now resolved as the session user on a supervised host. `tab_jail_launch.rs`: `tab_agent_of(agent, os_user)` and `session_agent_of_tab` are async over `resolve_session_agent_for_user` (host resolution when unsupervised or the daemon's own user), and `spawn_agent` feeds the single pre-resolved `HostAgent` into the planner — no second resolution; `tab_route` and the closure/tool ids read the same agent. `tab_jail_agent.rs`: `plan_on_route`'s synchronous core is extracted as `plan_on_route_with_resolved(launch, agent, route, resolved)`, with async `plan_on_route_for_user(launch, agent, route, os_user, user_shell)` resolving via `HostCodingAgents::resolve_for_user` before that lowering.
+
+Covered by `tests/per_user_tab_jail_resolve.rs` (hermetic: a `FixedCommandVShell` answers the session user's `claude`; the planned argv runs it, not the daemon host's stub) and the guard `a_jailed_agent_tab_planned_without_a_user_shell_runs_the_host_resolved_binary` in `src/tab_jail_agent/tests.rs`. Scoped suite `./test -p tddy-agent-launch`: 643 passed, 0 failed; clippy `--all-targets -D warnings` clean.
