@@ -187,6 +187,12 @@ impl SplitSessions {
         })
     }
 
+    /// The daemon's [`tddy_daemon_auth::SessionTokens`] when this host signs tokens, or `None` on
+    /// a host that signs nothing.
+    pub fn session_tokens_cloned(&self) -> Option<tddy_daemon_auth::SessionTokens> {
+        self.session_tokens.clone()
+    }
+
     /// The fields attachment materialization reads, lent to it for the length of one call.
     pub(crate) fn attachment_state(&self) -> AttachmentState<'_> {
         AttachmentState {

@@ -153,8 +153,14 @@ pub(crate) fn wire_session_agent(inputs: SessionWiringInputs<'_>) -> Result<Sess
     let hook_token = hooks.as_ref().map(|hooks| hooks.hook_token.as_str());
     let back_channel =
         reports_to.and_then(|to| to.guidance_at(spec, on_target.then_some(worktree), hook_token));
-    let mut process_env =
-        session_tool_env(config, session_id, session_tool_token, agent_tool_socket);
+    let mut process_env = session_tool_env(
+        config,
+        session_id,
+        session_tool_token,
+        agent_tool_socket,
+        fs,
+        session_dir,
+    )?;
     let mut tool_server_env: Vec<(String, String)> = Vec::new();
     let mut notify_env: Vec<(String, String)> = Vec::new();
     let mut system_prompt_file: Option<PathBuf> = None;
@@ -283,23 +289,30 @@ impl LaunchSessions {
 
 /// The session tool transport (`TDDY_REMOTE_*`) a `session_tool_token` exports to the agent
 /// process, so its shell routes `tddy-tools monitor` and `send` to this daemon; none without a
-/// token.
-fn session_tool_env(
+/// token. The token is also written to the session's token file, which the transport names
+/// (`TDDY_REMOTE_SESSION_TOKEN_FILE`) so the daemon's renewals reach short-lived `tddy-tools` runs.
+pub(crate) fn session_tool_env(
     config: &DaemonConfig,
     session_id: &str,
     session_tool_token: Option<String>,
     agent_tool_socket: &Path,
-) -> Vec<(String, String)> {
+    fs: &dyn tddy_fs::Fs,
+    session_dir: &Path,
+) -> Result<Vec<(String, String)>, Status> {
     let Some(agent_session_token) = session_tool_token else {
-        return Vec::new();
+        return Ok(Vec::new());
     };
-    tddy_session_split::split_session::colocated_jail_tool_env(
+    let token_file =
+        crate::agent_token_renewal::session_token_file_env(fs, session_dir, &agent_session_token)?;
+    let mut env = tddy_session_split::split_session::colocated_jail_tool_env(
         &tddy_daemon_kernel::daemon_hook_urls::local_daemon_hook_url(config),
         session_id,
         &agent_session_token,
         Some(agent_tool_socket.to_string_lossy().into_owned()),
     )
-    .env_pairs()
+    .env_pairs();
+    env.push(token_file);
+    Ok(env)
 }
 
 /// Whether a start wires hooks: for an agent declaring them or operator notify, and for a child on a

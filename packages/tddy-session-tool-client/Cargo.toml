@@ -18,6 +18,8 @@ tddy-stdio = { path = "../tddy-stdio" }
 tddy-rpc = { path = "../tddy-rpc" }
 # `env_non_empty` — one spelling of "unset or blank" for the whole workspace.
 tddy-core = { path = "../tddy-core" }
+# `SessionTokenVerifier::unverified_expiry` — picks the freshest of several candidate tokens.
+tddy-github = { path = "../tddy-github" }
 async-trait = "0.1"
 log = "0.4"
 prost = "0.13"

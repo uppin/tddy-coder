@@ -36,6 +36,8 @@ pub(crate) struct ResumedWiring {
     pub system_prompt_file: Option<PathBuf>,
     /// Never a `TDDY_*` variable.
     pub env: Vec<(String, String)>,
+    /// The session's token-file renewal armed by this wiring; dropped with it when the resume fails.
+    pub token_renewal: Option<crate::agent_token_renewal::SessionTokenRenewal>,
     pub extra_args: Vec<String>,
     pub toolset: AgentToolset,
     /// Whether the resumed main's Antigravity `PreToolUse` hook carries `--orchestrator-guard`.
@@ -67,8 +69,22 @@ impl LaunchSessions {
         let tool_socket = self.agent_tool_socket_of(os_user).await?;
         let session_tool_token =
             self.resumed_session_tool_token(meta, session_token, local_session);
-        let mut process_env =
-            session_tool_env(&self.config, session_id, session_tool_token, &tool_socket);
+        let mut process_env = session_tool_env(
+            &self.config,
+            session_id,
+            session_tool_token,
+            &tool_socket,
+            &*self.fs,
+            session_dir,
+        )?;
+        let token_renewal = crate::agent_token_renewal::rearm_session_token_file_renewal(
+            &self.task_registry,
+            std::sync::Arc::clone(&self.fs),
+            self.split_sessions.session_tokens_cloned(),
+            session_id,
+            &process_env,
+        )
+        .await;
         let mut tool_server_env = Vec::new();
         let mut notify_env = Vec::new();
         let mut system_prompt_file = None;
@@ -155,6 +171,7 @@ impl LaunchSessions {
             workflow,
             system_prompt_file,
             env: process_env,
+            token_renewal,
             extra_args,
             orchestrator_guard: toolset
                 .denied_tools

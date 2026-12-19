@@ -33,6 +33,7 @@ use tddy_service::proto::session::start_phase::Step as StartStep;
 use tddy_service::proto::session::StartSessionResponse;
 use tddy_worktree_service::branch_intent::BranchIntentRequest;
 
+use crate::agent_token_renewal::SessionTokenRenewal;
 use crate::cli_agent_steps::conversation::refuse_a_role_the_agent_cannot_hold;
 use crate::cli_agent_steps::conversation::start_conversation;
 use crate::cli_agent_steps::conversation::ConversationStart;
@@ -107,6 +108,7 @@ pub(crate) async fn start_cli_harness_session(
         managed,
         role,
         session_tool_token,
+        session_tokens,
         legacy_connect,
     } = start;
     let project_id = project_id.trim();
@@ -252,6 +254,15 @@ pub(crate) async fn start_cli_harness_session(
         on_target: target.is_some(),
     })?;
 
+    let token_renewal = crate::agent_token_renewal::rearm_session_token_file_renewal(
+        task_registry,
+        std::sync::Arc::clone(&fs),
+        session_tokens,
+        session_id,
+        &wiring.env,
+    )
+    .await;
+
     // On a target the agent's hooks append to its hook log there, not to a daemon it cannot
     // reach: the launch creates that log and follows it.
     log_hooks_on_the_target(&target, &worktree_path, &mut wiring);
@@ -383,6 +394,11 @@ pub(crate) async fn start_cli_harness_session(
     let placed_bin_dir = pointer.as_ref().and_then(|placed| placed.bin_dir.clone());
     let on_exit =
         removing_session_pointer_on_exit(std::sync::Arc::clone(&fs), on_exit, pointer, run_in_tmux);
+    let on_exit = crate::agent_token_renewal::cancelling_renewal_on_exit(
+        on_exit,
+        token_renewal.as_ref(),
+        run_in_tmux,
+    );
     env.extend(std::mem::take(&mut wiring.env));
     env.extend(carried_effort.env);
     env.extend(route.env);
@@ -457,6 +473,9 @@ pub(crate) async fn start_cli_harness_session(
         HarnessRun::start(run_in_tmux),
     )
     .await?;
+    token_renewal
+        .into_iter()
+        .for_each(SessionTokenRenewal::keep_running);
     progress.end_phase(StartStep::Agent);
     if let Some(workflow) = wiring.workflow {
         cli_manager

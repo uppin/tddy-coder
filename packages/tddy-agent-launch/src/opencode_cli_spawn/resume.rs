@@ -457,6 +457,12 @@ async fn resume_cli_harness_session(
         pointer,
         meta.tmux_session.is_some(),
     );
+    let token_renewal = wiring.token_renewal.take();
+    let on_exit = crate::agent_token_renewal::cancelling_renewal_on_exit(
+        on_exit,
+        token_renewal.as_ref(),
+        meta.tmux_session.is_some(),
+    );
     let mut env = git_environment;
     env.extend(split_env);
     env.extend(wiring.env);
@@ -544,6 +550,9 @@ async fn resume_cli_harness_session(
         ),
     )
     .await?;
+    token_renewal
+        .into_iter()
+        .for_each(crate::agent_token_renewal::SessionTokenRenewal::keep_running);
     if !tmux_relives {
         progress.end_phase(StartStep::Agent);
     }
