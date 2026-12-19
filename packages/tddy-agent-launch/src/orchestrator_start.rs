@@ -115,8 +115,7 @@ impl LaunchSessions {
             &metadata.project_id,
         )?;
         let repo_root =
-            tddy_session_split::service_util::project_repo_root_for_user(&project, os_user)
-                .await?;
+            tddy_session_split::service_util::project_repo_root_for_user(&project, os_user).await?;
         let worktrees_root = tddy_core::worktree_dir(&repo_root);
         let placed_on_the_shared_home = metadata.repo_path.as_deref().map(std::path::Path::new)
             == Some(home_worktree_path(&worktrees_root, &project.project_id).as_path());

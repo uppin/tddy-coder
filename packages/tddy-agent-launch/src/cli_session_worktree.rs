@@ -85,9 +85,11 @@ pub(crate) async fn provision_cli_worktree(
                     start.os_user,
                     &pid,
                 )?;
-            let repo_root =
-                tddy_session_split::service_util::project_repo_root_for_user(&project, start.os_user)
-                    .await?;
+            let repo_root = tddy_session_split::service_util::project_repo_root_for_user(
+                &project,
+                start.os_user,
+            )
+            .await?;
             let chain_base_ref = work_queue_parent
                 .chain_base_ref(
                     &pid,
@@ -352,9 +354,7 @@ async fn announce_local_cut(
         let (_, branch) =
             tddy_git::as_user_worktree::read_worktree_head_and_branch_via_shell(&shell, worktree)
                 .await
-                .map_err(|e| {
-                    Status::internal(format!("reading the cut's branch failed: {e}"))
-                })?;
+                .map_err(|e| Status::internal(format!("reading the cut's branch failed: {e}")))?;
         progress.worktree_ready(&branch, &worktree.to_string_lossy(), &base);
         return Ok(());
     }

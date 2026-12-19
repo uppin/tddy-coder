@@ -75,9 +75,7 @@ pub async fn resolve_default_base_ref_via_shell(
         Ok(out) if out.status == 0 => {
             let upstream = stdout_trimmed(&out);
             match upstream.split_once('/') {
-                Some((remote, _)) if !remote.is_empty() && upstream != "HEAD" => {
-                    remote.to_string()
-                }
+                Some((remote, _)) if !remote.is_empty() && upstream != "HEAD" => remote.to_string(),
                 _ => "origin".to_string(),
             }
         }
@@ -109,10 +107,7 @@ pub async fn resolve_default_base_ref_via_shell(
     let head_ref = format!("refs/remotes/{remote}/HEAD");
     if let Ok(out) = exec(
         shell,
-        format!(
-            "git -C {repo} symbolic-ref -q {}",
-            shell_quote(&head_ref)
-        ),
+        format!("git -C {repo} symbolic-ref -q {}", shell_quote(&head_ref)),
     )
     .await
     {
@@ -246,8 +241,14 @@ pub async fn create_worktree_via_shell(
         let suffixed_branch = format!("{branch}-{i}");
         let suffixed_name = format!("{worktree_name}-{i}");
         let suffixed_path = worktrees.join(&suffixed_name);
-        match worktree_add_new_branch_once(shell, repo_root, &suffixed_path, &suffixed_branch, base_ref)
-            .await
+        match worktree_add_new_branch_once(
+            shell,
+            repo_root,
+            &suffixed_path,
+            &suffixed_branch,
+            base_ref,
+        )
+        .await
         {
             Ok(()) => return Ok((suffixed_path, suffixed_branch)),
             Err(e) if e.contains("already exists") => continue,

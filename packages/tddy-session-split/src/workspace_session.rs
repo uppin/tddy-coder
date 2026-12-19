@@ -155,8 +155,8 @@ pub async fn start_workspace_session_on(
             }
             let (_, project) =
                 crate::service_util::find_registered_project(tddy_data_dir, os_user, project_id)?;
-            let repo_root = crate::service_util::project_repo_root_for_user(&project, os_user)
-                .await?;
+            let repo_root =
+                crate::service_util::project_repo_root_for_user(&project, os_user).await?;
             let workflow = tddy_worktree_service::branch_intent::resolve_branch_workflow(
                 session_id,
                 &tddy_worktree_service::branch_intent::BranchIntentRequest {
@@ -220,20 +220,20 @@ pub async fn start_workspace_session_on(
                 )
                 .await?
             } else {
-            let os_user = os_user.to_string();
-            tokio::task::spawn_blocking(move || {
-                let ssh_env = crate::service_util::git_remote_ssh_env_for(&os_user);
-                tddy_core::setup_worktree_for_session_with_optional_chain_base_and_ssh_env(
-                    &repo_root,
-                    &session_dir_clone,
-                    base_ref.as_deref(),
-                    &ssh_env,
-                )
-                .map_err(|e| anyhow::anyhow!("worktree setup failed: {}", e))
-            })
-            .await
-            .map_err(|join_err| Status::internal(join_err.to_string()))?
-            .map_err(|e: anyhow::Error| Status::internal(e.to_string()))?
+                let os_user = os_user.to_string();
+                tokio::task::spawn_blocking(move || {
+                    let ssh_env = crate::service_util::git_remote_ssh_env_for(&os_user);
+                    tddy_core::setup_worktree_for_session_with_optional_chain_base_and_ssh_env(
+                        &repo_root,
+                        &session_dir_clone,
+                        base_ref.as_deref(),
+                        &ssh_env,
+                    )
+                    .map_err(|e| anyhow::anyhow!("worktree setup failed: {}", e))
+                })
+                .await
+                .map_err(|join_err| Status::internal(join_err.to_string()))?
+                .map_err(|e: anyhow::Error| Status::internal(e.to_string()))?
             }
         }
         WorkspacePlacement::CutOnTarget { cut, .. } => {
