@@ -173,40 +173,19 @@ async fn launch_through_the_host_script(
 ) -> Result<LaunchedHarness, Status> {
     use crate::launch_manifest::{
         launch_target_session, manifest_file_of_session_pointer,
-        manifest_file_of_session_tools_wrapper, manifest_files_of_slot_files, FnLegacy,
-        LaunchManifest, LaunchStartError,
+        manifest_file_of_session_tools_wrapper, plan_target_agent, FnLegacy, LaunchManifest,
+        LaunchStartError, TargetAgentPlan,
     };
 
     let failed = |error: String| Status::internal(format!("session {session_id}: {error}"));
-    // The launch the legacy many-call path would run, planned the same way but written
-    // nowhere: the slot files are the target's to hold, so they are taken out before the
-    // plan can write them on this host, exactly as `plan_the_launch` takes them.
-    let mut render_slots = slots.clone();
-    let slot_files = std::mem::take(&mut render_slots.files);
-    // The agent is the target's own, found by its bare command on the target's login `PATH`:
-    // the binary this host resolved means nothing there.
-    let mut on_the_target = agent.clone();
-    on_the_target.tool.binary = std::path::PathBuf::from(&agent.tool.command);
-    // `on_target` lets a spec render what only a start on a target needs (Cursor's `--trust`).
-    let params = params.clone().with_flag("on_target", true);
-    let mut plan = crate::spec_launch::plan_host_pty(&on_the_target, &params, &render_slots)
-        .map_err(|error| failed(format!("its agent cannot be planned: {error}")))?;
-    let mut files = manifest_files_of_slot_files(&slot_files).map_err(failed)?;
-    // A file the launch rendered into this session's directory (its appended system prompt)
-    // is the target's to hold too: collected here — where the legacy path copies it onto the
-    // target and rewrites the argv — so the script places it and the manifest's argv is what
-    // the agent runs with there.
-    files.extend(
-        session_file_copies_for_manifest(
-            fs,
-            session_id,
-            session_dir,
-            worktree_path,
-            &slot_files,
-            &mut plan,
-        )
-        .await?,
-    );
+    // The agent's files, argv and passed environment, planned as the legacy many-call path
+    // plans them but written nowhere (`plan_target_agent`).
+    let TargetAgentPlan {
+        mut files,
+        agent_argv,
+        mut environment,
+    } = plan_target_agent(fs, agent, params, slots, env, session_dir, worktree_path)
+        .map_err(failed)?;
     // The session pointer and its wrapper travel as target-absolute session-home files: the
     // start (or resume) resolved the target's home once, and the one-call launch never makes a
     // second call to learn it. A target with no `tddy-tools` to wrap gets the pointer alone.
@@ -225,14 +204,6 @@ async fn launch_through_the_host_script(
             ));
         }
     }
-    // Only what the daemon passes on purpose travels: the spec's `pass_env` values and the
-    // launch's own. The base set (`HOME`, `PATH`, `TMPDIR`, the target's forwarded agent
-    // socket) is the target's, expanded there — exactly as the legacy remote command carries
-    // them (`remote_command`).
-    let mut passed = agent.spec.passed_env(std::env::vars_os());
-    passed.extend(plan.env);
-    passed.extend(env);
-    let mut environment: std::collections::BTreeMap<String, String> = passed.into_iter().collect();
     // A hooked agent on a target reports with the tddy-tools shim: install this
     // session's copy beside it, before the manifest the agent starts from is built.
     // Without a hook token nothing follows the session, so no shim is needed.
@@ -252,7 +223,7 @@ async fn launch_through_the_host_script(
         session_id: session_id.to_string(),
         worktree_path: worktree_path.to_string_lossy().into_owned(),
         files,
-        agent_argv: plan.argv,
+        agent_argv,
         environment,
         expected_script_sha256: expected_script_sha256.to_string(),
         worktree_scripts: remote.worktree_scripts.clone(),
@@ -327,55 +298,6 @@ async fn launch_through_the_host_script(
         pid,
         tmux_session: run.in_tmux.then(|| result.tmux_session.clone()),
     })
-}
-
-/// The session files a launch's argv names out of its session directory, as manifest files at
-/// the target paths the legacy path copies them to (the worktree's `.tddy/`), with the plan's
-/// argv rewritten to those copies. Mirrors `write_rendered_session_files`, but collects the
-/// copies for the script instead of writing them through the port.
-async fn session_file_copies_for_manifest(
-    fs: &dyn tddy_fs::Fs,
-    session_id: &str,
-    session_dir: &Path,
-    worktree: &Path,
-    slot_files: &[(std::path::PathBuf, Vec<u8>)],
-    plan: &mut crate::spec_launch::HostPtyPlan,
-) -> Result<Vec<crate::launch_manifest::ManifestFile>, Status> {
-    let failed = |error: String| Status::internal(format!("session {session_id}: {error}"));
-    let on_the_target = worktree.join(".tddy");
-    let mut copies = Vec::new();
-    for argument in &mut plan.argv {
-        let path = Path::new(argument.as_str());
-        let Ok(relative) = path.strip_prefix(session_dir) else {
-            continue;
-        };
-        // `metadata_follow`, as before: `is_file` follows a link.
-        if !matches!(fs.metadata_follow(path), Ok(m) if m.kind == tddy_fs::FsKind::File)
-            || slot_files.iter().any(|(written, _)| written == path)
-        {
-            continue;
-        }
-        let bytes = fs.read(path).map_err(|error| {
-            failed(format!(
-                "the session file {} cannot be read: {error}",
-                path.display()
-            ))
-        })?;
-        let contents = std::str::from_utf8(&bytes).map_err(|_| {
-            failed(format!(
-                "the session file {} is not UTF-8: the one-call manifest carries text only",
-                path.display()
-            ))
-        })?;
-        let target_path = on_the_target.join(relative).to_string_lossy().into_owned();
-        copies.push(crate::launch_manifest::ManifestFile {
-            path: target_path.clone(),
-            contents: contents.to_string(),
-            executable: false,
-        });
-        *argument = target_path;
-    }
-    Ok(copies)
 }
 
 /// Spawn the harness from its spec as the session's OS user — whose `HOME` and configured `PATH`

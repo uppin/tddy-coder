@@ -27,6 +27,12 @@ tddy-actions = { path = "../tddy-actions" }
 tddy-agent-launch = { path = "../tddy-agent-launch" }
 tddy-cli-sessions = { path = "../tddy-cli-sessions" }
 tddy-coding-agent-specs = { path = "../tddy-coding-agent-specs" }
+# `#host-launch`: the installed start script's name and hash, for a `--launch-script` start.
+tddy-host-roster = { path = "../tddy-host-roster" }
+# `TabTargetShell` answers with a `Status`: the driver's one target, for the tmux attach.
+tddy-rpc = { path = "../tddy-rpc" }
+# `--git-url`: the start's git key settled as a daemon start settles it, asking over MCP.
+tddy-ssh-key = { path = "../tddy-ssh-key" }
 # `HookCommandParams` and `REMOTE_HOOK_LOG`: a session's hooks rendered as a daemon target start's.
 tddy-core = { path = "../tddy-core" }
 tddy-credentials = { path = "../tddy-credentials" }

@@ -111,10 +111,11 @@ async fn the_driver_offers_the_session_tools() {
     // When its tools are listed
     let names = driver.tool_names().await;
 
-    // Then they are the eight session tools
+    // Then they are the ten session tools
     assert_eq!(
         names,
         [
+            "answer_key_prompt",
             "read_hooks",
             "read_terminal",
             "send_keys",
@@ -122,6 +123,7 @@ async fn the_driver_offers_the_session_tools() {
             "start_session",
             "stop_session",
             "wait_for_hook",
+            "wait_for_key_prompt",
             "wait_for_text",
         ]
         .map(str::to_string)

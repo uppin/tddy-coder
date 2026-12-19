@@ -1,5 +1,5 @@
 //! The MCP tools that drive the session: start it, read its screen, type into it, wait for text,
-//! read and wait for its hooks, ask its status, stop it.
+//! read and wait for its hooks, ask its status, answer its key prompt, stop it.
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -74,6 +74,20 @@ pub struct WaitForHookArgs {
     pub timeout_secs: Option<u64>,
 }
 
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
+pub struct AnswerKeyPromptArgs {
+    #[schemars(
+        description = "The passphrase of the key the start is waiting on. It is handed to ssh-add on its stdin and never answered back or logged"
+    )]
+    pub passphrase: String,
+}
+
+#[derive(Debug, Default, Deserialize, schemars::JsonSchema)]
+pub struct WaitForKeyPromptArgs {
+    #[schemars(description = "How long to wait, in seconds (default 30)")]
+    pub timeout_secs: Option<u64>,
+}
+
 /// The driver's MCP server over its one session.
 #[derive(Clone)]
 pub struct DriverServer {
@@ -96,6 +110,29 @@ impl DriverServer {
     async fn start_session(&self) -> Result<String, String> {
         let after = self.session.start().await?;
         Ok(json!({ "state": "running", "after_ms": after.as_millis() as u64 }).to_string())
+    }
+
+    #[tool(
+        description = "Wait until a start (started with --git-url) is asking for a key's passphrase — its KEY_UNLOCK step — or timeout_secs passes. Answers {asking, key}: key is what the passphrase unlocks, `<key> on <machine>`. Answer it with answer_key_prompt while start_session is still waiting."
+    )]
+    async fn wait_for_key_prompt(
+        &self,
+        Parameters(args): Parameters<WaitForKeyPromptArgs>,
+    ) -> Result<String, String> {
+        let timeout = args.timeout_secs.map_or(DEFAULT_WAIT, Duration::from_secs);
+        let key = self.session.key_prompt().wait_for_prompt(timeout).await;
+        Ok(json!({ "asking": key.is_some(), "key": key }).to_string())
+    }
+
+    #[tool(
+        description = "Answer the key prompt a start is waiting on (session_status step KEY_UNLOCK) with the key's passphrase. Answers {answered: true, key}; the start then loads the key and goes on. A wrong passphrase is asked for again. Refused when nothing is asking."
+    )]
+    async fn answer_key_prompt(
+        &self,
+        Parameters(args): Parameters<AnswerKeyPromptArgs>,
+    ) -> Result<String, String> {
+        let key = self.session.key_prompt().answer(args.passphrase)?;
+        Ok(json!({ "answered": true, "key": key }).to_string())
     }
 
     #[tool(
