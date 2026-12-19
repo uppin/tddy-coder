@@ -1,10 +1,10 @@
 # complexity: run
 
-**Location:** `packages/tddy-livekit/src/participant/serve.rs:19` — `run`
+**Location:** `packages/tddy-livekit/src/participant/serve.rs:35` — `run`
 **Moved:** 2026-10-22 — by `#satellite` 16/16 (the sweep), unchanged in length and shape, into its own module.
 **Category:** complexity
 **Detected:** 2026-09-18 — targeted by `/jev-restructuring` sweep, measured by structural scan
-**Metrics:** **120 lines** (was 198) · **nesting depth 7** (unchanged) · 1 parameters · 13 branch/match lines · 0 early exits
+**Metrics:** **122 lines** (was 198) · **nesting depth 7** (unchanged) · 1 parameters · 13 branch/match lines · 0 early exits
 **Thresholds breached:** length 120 > 60; nesting 7 > 4 (`/analyze-clean-code`)
 **Restructure:** `extract_method` — `/code-restructuring` territory
 **Status:** Open — partially fixed (length 198 → 120 in #1173, `#bounds` sweep 2/3; nesting unchanged — see below) — **unclaimed**
@@ -17,6 +17,7 @@
 | 2026-09-18 | 198 | 7 | 13 | 0 | first detection |
 | 2026-12-05 | 198 | 7 | 13 | 0 | re-measured at #1142 wrap: unchanged (`run` spans `participant/serve.rs:19–217`); this PR touched the body (per-peer reassembler forget) without growing it. Deferred to the #bounds sweep node (operator 2026-12-05) |
 | 2026-12-08 | 198 → 120 | 7 | 13 | 0 | #1173 (`#bounds` sweep 2/3): five engine extractions (`spawn_codex_oauth_watch`, `spawn_projects_registry_watch`, `on_participant_connected`, `on_participant_disconnected`, `on_data_participant_present`); 58 tests green before and after. The `DataReceived` dispatch tail was refused by rust-analyzer (the reassemble guard's `continue` above it makes the only candidate range the arm's tail expression, which the assist will not extract), so the participant match and its guards remain — nesting unchanged |
+| 2026-12-19 | 120 → 122 | 7 | 13 | 0 | #1258 (#deaf-peer 2/5): +2 (the `watch_events` call and the per-event `BusyGuard` line); event naming and the receiver swap live in helpers (`event_kind`, `watch_events`) outside `run` |
 
 ## What the tool found
 
