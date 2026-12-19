@@ -401,8 +401,6 @@ fn an_agent_withdrawing(tool: &str) -> SessionAgentRecord {
 /// launch to.
 struct ResumedSplitSession {
     env_file: PathBuf,
-    /// The resumed session's context dir: where its agent runs.
-    context_dir: PathBuf,
     /// The resumed session's dir: where its pointer and wrapper live.
     session_dir: PathBuf,
     /// The daemon running the agent, which a delete is sent to.
@@ -677,7 +675,6 @@ async fn resume_a_split_session_on(
 
     ResumedSplitSession {
         env_file,
-        context_dir: tddy_session_lifecycle::split_session::split_context_dir(&agent_session_dir),
         session_dir: agent_session_dir,
         agent_service: Arc::clone(&agent_service),
         argv_file,
