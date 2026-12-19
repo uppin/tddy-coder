@@ -80,7 +80,8 @@ pub fn send_fd_over_socket(stream: &UnixStream, fd: BorrowedFd<'_>) -> io::Resul
     header.msg_iov = &mut iov;
     header.msg_iovlen = 1;
     header.msg_control = cmsg_buf.as_mut_ptr() as *mut libc::c_void;
-    header.msg_controllen = cmsg_buf.len();
+    // `size_t` on Linux, `socklen_t` on macOS.
+    header.msg_controllen = cmsg_buf.len() as _;
     // SAFETY: `header` names one `iovec` and a control buffer of `CMSG_SPACE(c_int)` bytes, so
     // the first (and only) control message has room for one descriptor.
     unsafe {
@@ -90,8 +91,8 @@ pub fn send_fd_over_socket(stream: &UnixStream, fd: BorrowedFd<'_>) -> io::Resul
         }
         (*cmsg).cmsg_level = libc::SOL_SOCKET;
         (*cmsg).cmsg_type = libc::SCM_RIGHTS;
-        (*cmsg).cmsg_len =
-            libc::CMSG_LEN(std::mem::size_of::<libc::c_int>() as u32) as libc::size_t;
+        // `size_t` on Linux, `socklen_t` on macOS.
+        (*cmsg).cmsg_len = libc::CMSG_LEN(std::mem::size_of::<libc::c_int>() as u32) as _;
         let raw = fd.as_raw_fd();
         std::ptr::copy_nonoverlapping(
             &raw as *const libc::c_int as *const u8,
@@ -101,6 +102,35 @@ pub fn send_fd_over_socket(stream: &UnixStream, fd: BorrowedFd<'_>) -> io::Resul
         if libc::sendmsg(stream.as_raw_fd(), &header, 0) == -1 {
             return Err(io::Error::last_os_error());
         }
+    }
+    Ok(())
+}
+
+/// `recvmsg` flags for the handover: Linux marks the received descriptor close-on-exec atomically
+/// (`MSG_CMSG_CLOEXEC`); macOS has no such flag, so [`mark_close_on_exec`] sets it right after.
+#[cfg(any(target_os = "linux", target_os = "android"))]
+const RECV_FLAGS: libc::c_int = libc::MSG_CMSG_CLOEXEC;
+#[cfg(not(any(target_os = "linux", target_os = "android")))]
+const RECV_FLAGS: libc::c_int = 0;
+
+/// Nothing to do where `recvmsg` already set `FD_CLOEXEC` ([`RECV_FLAGS`]).
+#[cfg(any(target_os = "linux", target_os = "android"))]
+#[allow(clippy::unnecessary_wraps)]
+fn mark_close_on_exec(_fd: &OwnedFd) -> io::Result<()> {
+    Ok(())
+}
+
+/// Set `FD_CLOEXEC` on a received descriptor, where `recvmsg` has no flag for it: the window
+/// between receipt and this call is the supervisor's own, which forks only from its broker.
+#[cfg(not(any(target_os = "linux", target_os = "android")))]
+fn mark_close_on_exec(fd: &OwnedFd) -> io::Result<()> {
+    // SAFETY: `F_GETFD` / `F_SETFD` only read and write the descriptor's own flags.
+    let flags = unsafe { libc::fcntl(fd.as_raw_fd(), libc::F_GETFD) };
+    if flags == -1 {
+        return Err(io::Error::last_os_error());
+    }
+    if unsafe { libc::fcntl(fd.as_raw_fd(), libc::F_SETFD, flags | libc::FD_CLOEXEC) } == -1 {
+        return Err(io::Error::last_os_error());
     }
     Ok(())
 }
@@ -119,11 +149,11 @@ pub fn recv_fd_over_socket(stream: &UnixStream) -> io::Result<OwnedFd> {
     header.msg_iov = &mut iov;
     header.msg_iovlen = 1;
     header.msg_control = cmsg_buf.as_mut_ptr() as *mut libc::c_void;
-    header.msg_controllen = cmsg_buf.len();
+    // `size_t` on Linux, `socklen_t` on macOS.
+    header.msg_controllen = cmsg_buf.len() as _;
     // SAFETY: `header` names one `iovec` and a control buffer of `CMSG_SPACE(c_int)` bytes;
-    // `MSG_CMSG_CLOEXEC` marks a received descriptor close-on-exec on arrival.
-    let received =
-        unsafe { libc::recvmsg(stream.as_raw_fd(), &mut header, libc::MSG_CMSG_CLOEXEC) };
+    // `RECV_FLAGS` marks a received descriptor close-on-exec on arrival where the platform can.
+    let received = unsafe { libc::recvmsg(stream.as_raw_fd(), &mut header, RECV_FLAGS) };
     if received == -1 {
         return Err(io::Error::last_os_error());
     }
@@ -144,7 +174,9 @@ pub fn recv_fd_over_socket(stream: &UnixStream) -> io::Result<OwnedFd> {
                 if raw < 0 {
                     return Err(io::Error::other("received an invalid descriptor"));
                 }
-                return Ok(OwnedFd::from_raw_fd(raw));
+                let received = OwnedFd::from_raw_fd(raw);
+                mark_close_on_exec(&received)?;
+                return Ok(received);
             }
             cmsg = libc::CMSG_NXTHDR(&header, cmsg);
         }
@@ -179,5 +211,26 @@ mod tests {
 
         // Then the received descriptor reads the exact bytes written to the original peer
         assert_eq!(&buf, b"pty-ok");
+    }
+
+    #[test]
+    fn a_received_descriptor_is_close_on_exec() {
+        // Given a descriptor handed across a connected Unix socketpair
+        let (sender_sock, receiver_sock) = UnixStream::pair().expect("socketpair");
+        let (_peer, handed) = UnixStream::pair().expect("data pair");
+        send_fd_over_socket(&sender_sock, handed.as_fd()).expect("send fd");
+
+        // When it is received
+        let received_fd = recv_fd_over_socket(&receiver_sock).expect("recv fd");
+
+        // Then it would not survive into an exec'd child, on every platform
+        // SAFETY: `F_GETFD` only reads the descriptor's flags.
+        let flags = unsafe { libc::fcntl(received_fd.as_raw_fd(), libc::F_GETFD) };
+        assert_ne!(flags, -1, "F_GETFD: {}", io::Error::last_os_error());
+        assert_ne!(
+            flags & libc::FD_CLOEXEC,
+            0,
+            "the received descriptor is close-on-exec"
+        );
     }
 }
