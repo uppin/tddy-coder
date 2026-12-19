@@ -77,7 +77,10 @@
 //!   parked thread per poll.
 
 use std::path::PathBuf;
+use std::sync::Arc;
 use std::time::Duration;
+
+use tddy_spawn::brokered_user_runner::BrokeredUserRunner;
 
 #[cfg(unix)]
 pub mod brokered;
@@ -230,21 +233,75 @@ pub fn key_type_of(public_key_blob: &[u8]) -> Result<String, String> {
 #[cfg(unix)]
 pub struct WireProtocolAgentProbe<R: AgentSocketResolver> {
     resolver: R,
+    user_runner: Option<Arc<dyn BrokeredUserRunner>>,
 }
 
 #[cfg(unix)]
 impl<R: AgentSocketResolver> WireProtocolAgentProbe<R> {
     pub fn new(resolver: R) -> Self {
-        Self { resolver }
+        Self {
+            resolver,
+            user_runner: None,
+        }
     }
+
+    /// Route cross-user probes through `runner` — the supervisor's brokered spawn on a
+    /// supervised host — instead of opening `/run/user/<uid>` sockets in-process.
+    #[must_use]
+    pub fn with_user_runner(mut self, runner: Arc<dyn BrokeredUserRunner>) -> Self {
+        self.user_runner = Some(runner);
+        self
+    }
+
+    /// The brokered probe for `os_user` when a runner is routed and `os_user` is not this
+    /// process's own user — `None` when the direct in-process probe below still applies.
+    fn brokered_identities(&self, os_user: &str) -> Option<AgentStatus> {
+        if is_daemon_user(os_user).unwrap_or(true) {
+            // Our own user — or a name the passwd database would not resolve, which the
+            // direct path reports with its own lookup error — stays in-process.
+            return None;
+        }
+        if let Some(runner) = &self.user_runner {
+            return Some(brokered_status(&**runner, os_user));
+        }
+        let runner = brokered::brokered_runner()?;
+        Some(brokered_status(runner, os_user))
+    }
+}
+
+/// The brokered probe's result restated as probe status: a selected socket with its keys is a
+/// reachable agent, no candidate socket is an unreachable one, and a refusal stays a probe
+/// failure — never a fabricated negative finding.
+#[cfg(unix)]
+fn brokered_status(runner: &dyn BrokeredUserRunner, os_user: &str) -> AgentStatus {
+    match brokered::brokered_probe_as_user(runner, os_user) {
+        Ok(brokered::BrokeredAgentProbeResult {
+            socket: Some(_),
+            keys,
+        }) => AgentStatus::holding(keys),
+        Ok(brokered::BrokeredAgentProbeResult { socket: None, .. }) => {
+            AgentStatus::unreachable()
+        }
+        Err(reason) => AgentStatus::failed(reason),
+    }
+}
+
+/// True when `os_user` is the user this process runs as, whose sockets can be opened
+/// in-process rather than brokered as `os_user` through the supervisor.
+#[cfg(unix)]
+fn is_daemon_user(os_user: &str) -> Option<bool> {
+    let uid = tddy_daemon_kernel::privilege_drop::resolve_pty_os_user(os_user)
+        .ok()?
+        .uid;
+    Some(uid == tddy_daemon_kernel::privilege_drop::EffectiveIdentity::current().uid)
 }
 
 #[cfg(unix)]
 impl<R: AgentSocketResolver> SshAgentProbe for WireProtocolAgentProbe<R> {
     fn identities(&self, os_user: &str) -> AgentStatus {
-        // TODO(brokered-agent-probe): implement routing cross-user supervised probes through
-        // `brokered::brokered_runner()` before falling back to in-process `UnixStream::connect`.
-        let _ = brokered::brokered_runner();
+        if let Some(status) = self.brokered_identities(os_user) {
+            return status;
+        }
         let socket = match self.resolver.socket_for(os_user) {
             Ok(Some(socket)) => socket,
             Ok(None) => return AgentStatus::unreachable(),
@@ -453,6 +510,17 @@ impl<S: std::io::Write> std::io::Write for UntilDeadline<S> {
 pub struct WellKnownAgentSockets;
 
 #[cfg(unix)]
+impl WellKnownAgentSockets {
+    /// A resolver routing every lookup through `runner` — the injected-runner seam for tests
+    /// (`WellKnownAgentSockets` itself is a unit struct, so the runner lives on the brokered
+    /// resolver it hands back rather than on a field this type does not have).
+    #[must_use]
+    pub fn with_user_runner(runner: Arc<dyn BrokeredUserRunner>) -> brokered::BrokeredAgentSockets {
+        brokered::BrokeredAgentSockets::new(runner)
+    }
+}
+
+#[cfg(unix)]
 impl AgentSocketResolver for WellKnownAgentSockets {
     fn socket_for(&self, os_user: &str) -> Result<Option<PathBuf>, String> {
         // A passwd lookup that failed is not a user without an agent: `resolve_pty_os_user`
@@ -462,8 +530,15 @@ impl AgentSocketResolver for WellKnownAgentSockets {
         if let Some(socket) = our_own_agent_socket(uid) {
             return Ok(Some(socket));
         }
-        // TODO(brokered-agent-probe): implement delegating cross-user lookups to
-        // `brokered::brokered_runner()` when supervised and `uid != getuid()`.
+        // Another user's sockets on a supervised host cannot be statted or opened in-process
+        // (`/run/user/<uid>` is `0700` owned by `os_user`): broker the probe as `os_user`
+        // through the runner the daemon installed at startup instead.
+        if uid != tddy_daemon_kernel::privilege_drop::EffectiveIdentity::current().uid {
+            if let Some(runner) = brokered::brokered_runner() {
+                return brokered::brokered_probe_as_user(runner, os_user)
+                    .map(|result| result.socket);
+            }
+        }
         let (candidates, unreadable) = runtime_dir_agent_candidates_on(&tddy_fs::DiskFs, uid);
         if candidates.is_empty() {
             return Ok(unreadable);
