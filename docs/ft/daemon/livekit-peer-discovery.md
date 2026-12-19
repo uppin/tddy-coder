@@ -22,7 +22,10 @@ When **`livekit.enabled`** is `true` and **`livekit.common_room`** is set togeth
 **Forwarding transport.** A forward to a peer is carried by the LiveKit integration behind a
 `PeerForwarder` port, and the daemon's core keeps the deadline and the errors. A daemon with no
 transport wired reports no peer connected and refuses a forward as `FAILED_PRECONDITION`, the same
-answer a daemon whose common room is down gives. The typed forwards (session start and delete,
+answer a daemon whose common room is down gives. **Elapsed deadlines reach the watcher.** When the
+core's forward deadline expires on a unary call or on opening a stream, the core reports the elapsed
+deadline to the forwarder with the `DEADLINE_EXCEEDED` status the caller receives, and the LiveKit
+forwarder records the peer as unanswered for the codebase-connection watcher. The typed forwards (session start and delete,
 execute-tool, project mutations, staged attachments, host-document reads) and the routing of an
 addressed request to its owning daemon are part of that core too, so the RPC services that forward
 name no LiveKit crate.

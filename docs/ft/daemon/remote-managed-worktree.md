@@ -535,7 +535,9 @@ no other scratch space on A.
 Each tool call becomes one `StreamExecuteTool` to `daemon-{B}`, addressed at B's RPC-server
 participant identity. B resolves the worktree from the **B-side** workspace session id and its own
 sessions base, then runs `tool_engine::execute_tool` against it — the same handler that serves
-co-located managed sessions.
+co-located managed sessions. **Connection status.** A forward the codebase host never answers — a
+unary call or a stream open that outlives the forward deadline — is recorded as unanswered, and a
+silent codebase host is shown disconnected.
 
 **Long-running tools.** A forwarded stream is terminated after
 `PEER_FORWARD_STREAM_IDLE_TIMEOUT` (30 s) without a frame. A tool whose result cannot begin within
