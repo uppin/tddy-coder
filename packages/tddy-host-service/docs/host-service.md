@@ -322,7 +322,9 @@ The roster also installs a host's cached scripts onto that host and probes them 
 `InstallHostLaunchScripts` writes each cached script to `~/.tddy/bin/<name>` on the
 target through the host's remote shell — each body on its install command's stdin, so
 bodies never cross as argv — makes it executable, runs the installed start script's
-`--probe`, and answers the installed scripts with the probe's output. The installed
+`--probe`, and answers the installed scripts with the probe's output. The answer is the
+host's set as recorded, read back after recording, so each script answers `installed` with
+its `installed_sha256` — the same as `GetHostLaunchScripts` reads next. The installed
 hashes are recorded only when every write and the probe succeeded: installing for a
 host with no cached scripts is `FAILED_PRECONDITION` and writes nothing, and an
 unreachable target fails with the shell's own error and records nothing.

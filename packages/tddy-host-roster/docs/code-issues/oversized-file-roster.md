@@ -16,7 +16,7 @@ host-scope roster they extend is the obvious seam
 | Run | Production lines | Note |
 |---|---|---|
 | 2026-12-14 | 459 → 518 | #1239: the worktree script scope on the roster model, its repository key and the put/get set. Not split: operator ruling defers all splits in this streak |
-| 2026-12-19 | 518 → 519 | #1256: the install answers the set read back from the store after recording. One-line bug fix; split still deferred |
+| 2026-12-19 | 518 → 519 | #1256: the install answers the set read back from the store after recording. One-line bug fix; split still deferred per the operator's brief — [2026-12-19-split-host-roster-roster-rs.md](../../../../docs/dev/todo/2026-12-19-split-host-roster-roster-rs.md) |
 
 ## What would close it
 
