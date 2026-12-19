@@ -234,32 +234,20 @@ async fn launch_through_the_host_script(
     passed.extend(env);
     let mut environment: std::collections::BTreeMap<String, String> = passed.into_iter().collect();
     // A hooked agent on a target reports with the tddy-tools shim: install this
-    // session's copy beside it and put its directory on the agent's PATH, before the
-    // manifest the agent starts from is built. Without a hook token nothing follows
-    // the session, so no shim is needed.
-    if let Some(token) = &remote.hook_token {
-        let install =
+    // session's copy beside it, before the manifest the agent starts from is built.
+    // Without a hook token nothing follows the session, so no shim is needed.
+    let shim = match &remote.hook_token {
+        Some(token) => Some(
             crate::shim_install::install_target_shim(remote.shell.as_ref(), worktree_path, token)
                 .await
                 .map_err(|error| {
                     failed(format!("its tddy-tools shim was not installed: {error}"))
-                })?;
-        let base = environment.remove("PATH").unwrap_or(install.target_path);
-        environment.insert(
-            "PATH".to_string(),
-            crate::shim_install::shim_path_value(&install.shim_dir, &base),
-        );
-    }
-    // The agent's `PATH` with the worktree bin first, then the host bin, then the
-    // inherited path (#host-launch 5/5): a hooked launch already carries its concrete
-    // shim `PATH` above, so only a launch with no shim install names it here — the
-    // start script establishes the same order on the target either way.
-    if !environment.contains_key("PATH") {
-        environment.insert(
-            "PATH".to_string(),
-            crate::launch_manifest::target_agent_path(&worktree_path.to_string_lossy()),
-        );
-    }
+                })?,
+        ),
+        None => None,
+    };
+    // Without a shim the script builds the agent's PATH on the target itself.
+    crate::launch_manifest::place_agent_path(&mut environment, shim.as_ref());
     let manifest = LaunchManifest {
         session_id: session_id.to_string(),
         worktree_path: worktree_path.to_string_lossy().into_owned(),

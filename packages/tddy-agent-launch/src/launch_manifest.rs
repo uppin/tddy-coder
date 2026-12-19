@@ -69,10 +69,32 @@ pub struct LaunchManifest {
     pub worktree_scripts: Vec<ManifestFile>,
 }
 
-/// The `PATH` a target agent is launched with: its worktree's bin first, then the
-/// host's `~/.tddy/bin`, then what the target login already had.
+/// The order of a target agent's `PATH`: its worktree's bin first, then the host's `~/.tddy/bin`,
+/// then what the target login already had — as the start script builds it on the target, where
+/// `~` and `$PATH` expand. Never sent in a manifest ([`place_agent_path`]).
 pub fn target_agent_path(worktree_path: &str) -> String {
     format!("{worktree_path}/.tddy/bin:~/.tddy/bin:$PATH")
+}
+
+/// Set the agent's `PATH` in a one-call manifest's `environment`: a hooked launch's `shim` directory
+/// before the `PATH` the launch carries (or the target login's own, as the shim install reported
+/// it). A launch with no shim carries no `PATH` of its own making: the start script exports every
+/// manifest value verbatim, so a `PATH` naming `~` or `$PATH` would replace the login's with words
+/// nothing expands, and the script already builds [`target_agent_path`]'s order on the target from
+/// the login's own `PATH`.
+pub fn place_agent_path(
+    environment: &mut BTreeMap<String, String>,
+    shim: Option<&crate::shim_install::ShimInstall>,
+) {
+    if let Some(install) = shim {
+        let base = environment
+            .remove("PATH")
+            .unwrap_or_else(|| install.target_path.clone());
+        environment.insert(
+            "PATH".to_string(),
+            crate::shim_install::shim_path_value(&install.shim_dir, &base),
+        );
+    }
 }
 
 /// What the start script reports on its last stdout line.
