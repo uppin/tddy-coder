@@ -89,7 +89,7 @@ impl GitRemoteSshEnv {
 /// `SSH_AUTH_SOCK` and a batch-mode `GIT_SSH_COMMAND` built from the configured one: the daemon's
 /// own environment carries no agent — above all under a supervisor, which constructs it — so
 /// inheriting it would offer ssh only the encrypted key file it cannot unlock.
-fn git_remote_command(repo_root: &Path, ssh_env: &GitRemoteSshEnv) -> Command {
+pub(crate) fn git_remote_command(repo_root: &Path, ssh_env: &GitRemoteSshEnv) -> Command {
     let mut cmd = Command::new("git");
     cmd.current_dir(repo_root)
         .env("GIT_TERMINAL_PROMPT", "0")

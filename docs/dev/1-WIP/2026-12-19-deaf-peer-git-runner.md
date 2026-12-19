@@ -5,6 +5,7 @@
 **Type**: Bug Fix
 **Complexity**: 4 — six crates (tddy-git, tddy-daemon-kernel, tddy-core re-export, tddy-session-worktree, tddy-daemon-rpc, tddy-agent-launch) + daemon/desktop wiring; a spawned-process seam with kill-on-timeout and session detachment
 **Snapshot mode:** full
+**PR:** [#1257](https://github.com/uppin/tddy-coder/pull/1257) · branch `feature/deaf-peer/git-runner` · base `master`
 
 ## Initial Discovery
 
@@ -69,7 +70,7 @@ The first push of this PR publishes:
 **Wave:** 1 of 2
 **Greenable independently:** yes — its tests use a local repository whose `remote.origin.uploadpack` is a script that never answers; no other node is involved
 **Concurrent with:** n2, n3, n4
-**Blocks:** n5 (its queue-fetch tests need the runner's bound to actually kill a hung fetch)
+**Blocks:** n5 — #deaf-peer 5/5 (its queue-fetch tests need the runner's bound to actually kill a hung fetch)
 
 The streak's real dependency edges (behaviour needs marked `⇒`):
 
@@ -123,10 +124,10 @@ too. The async handlers await `resolve_chain_base_ref_off_worker`.
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` for items this change touches (Step 2b)
 - [x] Create/update PRD documentation
 - [x] Create changeset (this document)
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
-- [ ] USER REVIEW — acceptance tests
-- [ ] TDD Red — write failing unit/integration tests
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
+- [x] USER REVIEW — acceptance tests
+- [x] TDD Red — write failing unit/integration tests
 - [ ] TDD Green — implement with quality code
 - [ ] Update documentation with progress
 - [ ] Run the touched packages' tests (`./test -p {package}` per package) — verify 100% pass
@@ -143,6 +144,34 @@ too. The async handlers await `resolve_chain_base_ref_off_worker`.
 - **`libc` in tddy-git** (operator 2026-12-19): `setsid` removes the controlling terminal for ssh and any other prompter; `process_group(0)` alone would leave `/dev/tty` openable.
 - **Configurable bound, default 300 s** (operator 2026-12-19): large repositories over slow links.
 - **Batch mode on every path**, CLI included: no tddy process can host a terminal prompt (the TUI owns the screen).
+
+## Red state (contract commit)
+
+Scoped local run, 2026-12-19 (`./dev cargo test -p <pkg> --test <file>`), all failing for this node's own `TODO(git-runner)`:
+
+| Test | Red reason |
+|---|---|
+| `bounded_remote_git::a_fetch_from_a_remote_that_never_answers_is_killed_at_the_bound_and_says_so` | fetch still running at 30 s (nothing bounds it) |
+| `bounded_remote_git::a_remote_git_child_runs_in_a_session_of_its_own` | upload-pack shares the test's process group |
+| `bounded_remote_git::an_unsettled_remote_git_runs_ssh_in_batch_mode` | `GIT_SSH_COMMAND` empty on the ambient path |
+| `git_network_timeout_config_unit::*` (3) | `DaemonConfig::git_network_timeout` unimplemented |
+| `chain_base_off_worker::resolving_a_chain_base_off_the_worker_leaves_the_runtime_free_while_its_fetch_waits` | `resolve_chain_base_ref_off_worker` unimplemented |
+
+`cargo clippy -p tddy-git -p tddy-session-worktree -p tddy-daemon-kernel --all-targets -- -D warnings` clean; `cargo fmt --all --check` clean.
+The fixtures release any upload-pack they leave blocked (FIFO opened read-write on drop) — no test sleeps.
+
+## Green steps
+
+1. `remote.rs` `git_remote_command`: the ambient branch sets `GIT_SSH_COMMAND` to `batch_mode_ssh_command(configured)` too (one helper for both branches).
+2. `remote_process.rs`: `set_git_network_timeout` / `git_network_timeout` over the `OnceLock` (default `DEFAULT_GIT_NETWORK_TIMEOUT`).
+3. `run_bounded_remote_git_within`: `pre_exec(libc::setsid)`, null stdin, piped stdout/stderr drained on reader threads, wait with a deadline (a waiter thread + `recv_timeout`, no polling sleep), on expiry `libc::kill(-pid, SIGKILL)` then reap; error `"{what}: no answer within {N} s — killed"`. → tests 1–3 pass.
+4. Route every remote op in `remote.rs` (`fetch_*`, `push_*`, `resolve_default_integration_base_ref_with_remote_and_ssh_env`) from `.output()` to `run_bounded_remote_git(cmd, "git fetch <remote> …")` — keep `remote.rs` net growth ≤ 10 lines.
+5. `DaemonConfig::git_network_timeout` (`git.network_timeout_secs`, `.max(1)`, default 300). → config tests pass.
+6. Startup: `tddy_core::set_git_network_timeout(config.git_network_timeout())` beside `set_git_ssh_command` in `packages/tddy-daemon/src/main.rs` and `packages/tddy-desktop/src-tauri/src/lib.rs`.
+7. `resolve_chain_base_ref_off_worker`: `tokio::task::spawn_blocking(move || resolve_chain_base_ref(...))`, a `JoinError` becomes `"the chain-base resolution failed to finish: {e}"`. → test 5 passes.
+8. Call sites: `ResolveWorkItemBase` (`tddy-daemon-rpc/src/work_queue/branch_reads.rs`) and the local route of `resolve_chain_base_ref_status` (`tddy-agent-launch/src/svc_pr_status_for_caller.rs`) await the wrapper.
+9. Scoped gates: `./test -p tddy-git -p tddy-session-worktree -p tddy-daemon-kernel`, then compile-check `tddy-daemon-rpc` and `tddy-agent-launch` (`cargo check --all-targets`); push and read CI for the rest.
+10. Wrap: record `remote.rs` (953 lines) as an oversized-file code issue; TODO for other crates' raw `git fetch` (`tddy-worktree-service`, `tddy-session-sync`, `tddy-workflow-recipes`).
 
 ## Technical debt & production readiness
 

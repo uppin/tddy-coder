@@ -13,6 +13,8 @@ tddy-fs = { path = "../tddy-fs" }
 async-trait = "0.1"
 log = "0.4"
 tddy-remote-shell = { path = "../tddy-remote-shell" }
+# `setsid` and process-group kill for the bounded remote-git runner (`#deaf-peer` 1/5).
+libc = "0.2"
 
 [dev-dependencies]
 # `#fs-port`: the direct-disk-io guard and `MemFs` for this crate's tests.

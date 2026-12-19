@@ -4,6 +4,8 @@
 //! Extracted from `tddy-core`, which re-exports every module and root item at its old path.
 
 pub mod base_sync;
+pub mod chain_base_off_worker;
+pub use chain_base_off_worker::resolve_chain_base_ref_off_worker;
 pub mod git_head;
 pub mod session_chain;
 pub mod worktree;
@@ -34,8 +36,8 @@ pub use worktree::{
     resolve_default_integration_base_ref_with_remote_and_ssh_env,
     resolve_default_integration_base_ref_with_ssh_env,
     resolve_persisted_worktree_integration_base_for_session,
-    resolve_persisted_worktree_integration_base_for_session_with_ssh_env, set_git_ssh_command,
-    setup_remote_worktree, setup_worktree_for_session,
+    resolve_persisted_worktree_integration_base_for_session_with_ssh_env, set_git_network_timeout,
+    set_git_ssh_command, setup_remote_worktree, setup_worktree_for_session,
     setup_worktree_for_session_with_integration_base,
     setup_worktree_for_session_with_integration_base_and_ssh_env,
     setup_worktree_for_session_with_optional_chain_base,

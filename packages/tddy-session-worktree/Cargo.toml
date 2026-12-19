@@ -13,6 +13,8 @@ tddy-session-store = { path = "../tddy-session-store" }
 tddy-git = { path = "../tddy-git" }
 # `#fs-port`: production disk I/O goes through the port.
 tddy-fs = { path = "../tddy-fs" }
+# `spawn_blocking` for the chain-base resolution async handlers await (`#deaf-peer` 1/5).
+tokio = { version = "1", features = ["rt"] }
 
 [dev-dependencies]
 # `#fs-port`: the direct-disk-io guard and `MemFs` for this crate's tests.

@@ -4,7 +4,8 @@
 //! changesets or workflows. Worktrees are stored in `.worktrees/` relative to the repo root.
 //!
 //! The crate is split by concern — `refs` (branch and ref names), `rev` (`rev-parse` wrappers),
-//! `remote` (fetch, push and remote resolution), `worktree` (linked worktrees) and
+//! `remote` (fetch, push and remote resolution), `remote_process` (the bounded runner every remote
+//! operation goes through), `worktree` (linked worktrees) and
 //! `remote_checkout` (a checkout on a target, through the remote-shell port) — and every item is
 //! re-exported at the crate root.
 
@@ -17,6 +18,8 @@ mod rev;
 pub use rev::*;
 mod remote;
 pub use remote::*;
+mod remote_process;
+pub use remote_process::*;
 mod worktree;
 pub use worktree::*;
 mod remote_checkout;
