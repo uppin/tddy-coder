@@ -62,12 +62,16 @@ pub enum StartState {
 }
 
 /// The step a start last reported (`StartPhase`), by its name: `clone`, `worktree`,
-/// `semantic_index` or `agent`.
+/// `semantic_index`, `agent` or `key_unlock`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct StartStep {
     pub step: String,
     /// `running` between the step's begin and end, `done` after its end.
     pub status: String,
+    /// What the step waits on, as its begin said — `waiting for the passphrase of <key> on
+    /// <machine>` for `key_unlock`. Absent when the step said nothing more than its name.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub detail: Option<String>,
 }
 
 /// The latest `git clone --progress` line a start reported.

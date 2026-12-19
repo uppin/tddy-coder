@@ -18,15 +18,20 @@ pub enum PromptWait {
     AtStart,
     /// A running session's git, sync or reconnect.
     MidSession,
+    /// Exactly this long: what is left of a session start's deadline, so an unanswered prompt
+    /// ends — and its refusal names the key — before the start's deadline does.
+    Within(Duration),
 }
 
 impl PromptWait {
-    /// 120 s for [`Self::AtStart`], 600 s for [`Self::MidSession`].
+    /// 120 s for [`Self::AtStart`], 600 s for [`Self::MidSession`], the bound itself for
+    /// [`Self::Within`].
     #[must_use]
     pub fn ttl(&self) -> Duration {
         match self {
             Self::AtStart => Duration::from_secs(120),
             Self::MidSession => Duration::from_secs(600),
+            Self::Within(bound) => *bound,
         }
     }
 }

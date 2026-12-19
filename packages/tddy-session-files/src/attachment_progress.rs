@@ -87,6 +87,14 @@ impl AttachmentProgressSink {
         self.report_phase(step, StartPhaseBoundary::Begin);
     }
 
+    /// Reports that `step` of the start has begun, waiting on what `detail` says — shown to a
+    /// person as it is, so never a secret.
+    pub fn begin_phase_about(&self, step: StartStep, detail: &str) {
+        // FIXME(n125): the detail is not reported yet.
+        let _ = detail;
+        self.report_phase(step, StartPhaseBoundary::Begin);
+    }
+
     /// Reports that `step` of the start has finished. A step that fails reports no end: the stream
     /// terminates with the failure instead.
     pub fn end_phase(&self, step: StartStep) {
@@ -183,6 +191,7 @@ impl AttachmentProgressSink {
             event: Some(StartSessionEventKind::Phase(StartPhase {
                 step: step as i32,
                 boundary: boundary as i32,
+                ..Default::default()
             })),
         }));
     }

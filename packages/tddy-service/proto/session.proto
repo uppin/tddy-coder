@@ -152,6 +152,9 @@ message StartPhase {
     STEP_REATTACH = 5;
     // Placing the session's hooks, settings, prompt and pointer for its agent; a resume only.
     STEP_SESSION_FILES = 6;
+    // Waiting for the operator to unlock an SSH key the start needs: the passphrase prompt tddy
+    // raised is open. Its `detail` names the key and the machine.
+    STEP_KEY_UNLOCK = 7;
   }
   enum Boundary {
     BOUNDARY_UNSPECIFIED = 0;
@@ -160,6 +163,9 @@ message StartPhase {
   }
   Step step = 1;
   Boundary boundary = 2;
+  // What the step is waiting on, as shown to a person — on a BEGIN only, empty when the step says
+  // nothing more than its name. Never a secret.
+  string detail = 3;
 }
 
 // A refused session creation: the requested new branch is already owned by another session.

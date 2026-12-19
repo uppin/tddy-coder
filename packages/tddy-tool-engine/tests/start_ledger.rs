@@ -62,6 +62,7 @@ fn phase(step: start_phase::Step, boundary: start_phase::Boundary) -> Event {
     Event::Phase(StartPhase {
         step: step as i32,
         boundary: boundary as i32,
+        ..Default::default()
     })
 }
 
@@ -140,7 +141,8 @@ async fn the_record_follows_the_starts_step_and_ends_with_its_session() {
         in_worktree.step,
         Some(StartStep {
             step: "worktree".to_string(),
-            status: "running".to_string()
+            status: "running".to_string(),
+            detail: None,
         })
     );
 
@@ -623,4 +625,40 @@ async fn an_in_flight_line_never_carries_a_credential() {
     let kept = &record.in_flight_remote_calls[0].last_stderr;
     assert!(kept.contains("unable to access"), "{kept}");
     assert!(!kept.contains("s3cret-token"), "{kept}");
+}
+
+/// `#key-unlock` n125: an orchestrator reads its start's ledger record to learn what the start is
+/// doing; a start waiting on a passphrase says which key.
+#[tokio::test]
+async fn a_step_that_says_what_it_waits_on_keeps_it_in_the_ledger() {
+    // Given a begun start
+    let dir = tempfile::tempdir().unwrap();
+    let ledger = StartLedger::in_session_dir(dir.path());
+    let (start, events) = a_scripted_start();
+    start.send(started("task-1", "host-a"));
+    let handle = begin_recorded_start(ledger.clone(), events).await.unwrap();
+
+    // When it begins waiting for the passphrase of the target's key
+    start.send(Event::Phase(StartPhase {
+        step: start_phase::Step::KeyUnlock as i32,
+        boundary: start_phase::Boundary::Begin as i32,
+        detail: "waiting for the passphrase of /home/dev/.ssh/id_ed25519 on coder target \
+                 remote-big"
+            .to_string(),
+    }));
+
+    // Then the record names the step and what it waits on
+    let waiting = eventually(&ledger, &handle.start_id, |r| r.step.is_some()).await;
+    assert_eq!(
+        waiting.step,
+        Some(StartStep {
+            step: "key_unlock".to_string(),
+            status: "running".to_string(),
+            detail: Some(
+                "waiting for the passphrase of /home/dev/.ssh/id_ed25519 on coder target \
+                 remote-big"
+                    .to_string()
+            ),
+        })
+    );
 }

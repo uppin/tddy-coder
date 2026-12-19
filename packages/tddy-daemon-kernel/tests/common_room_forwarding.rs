@@ -451,6 +451,7 @@ mod forwarded_start {
             event: Some(Event::Phase(StartPhase {
                 step: step as i32,
                 boundary: boundary as i32,
+                ..Default::default()
             })),
         }
         .encode_to_vec()

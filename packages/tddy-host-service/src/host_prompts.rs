@@ -184,6 +184,14 @@ pub trait HostPromptRegistry: Send + Sync {
     /// prompt has one waiting operation, the same way it has one answer.
     fn awaited_answer(&self, prompt_id: &str) -> Option<AnswerHandoff>;
 
+    /// Withdraw `prompt_id`: the operation that raised it stopped waiting (its start was cancelled
+    /// or ran out of time), so it is no longer shown nor answerable, and it resolves
+    /// [`PromptResolution::Cancelled`]. Nothing happens for a prompt that is unknown or already
+    /// resolved. The default withdraws nothing — for a registry double that never holds a prompt.
+    fn withdraw(&self, prompt_id: &str) {
+        let _ = prompt_id;
+    }
+
     /// A feed of prompts as they are issued, for `StreamHostPrompts` to forward.
     ///
     /// A feed rather than a poll: a prompt is worth nothing to the operator who raised it if it
@@ -535,5 +543,53 @@ mod tests {
             Ok(()),
             "a stranger's refused answer spent the one answer this prompt had"
         );
+    }
+
+    /// A prompt whose operation stopped waiting is taken off the operator's screen and inbox, not
+    /// left answerable for nothing until it expires (n125).
+    #[test]
+    fn a_withdrawn_prompt_is_no_longer_pending_and_resolves_cancelled() {
+        // Given a registry that tells a sink how each prompt resolved, and one open prompt
+        let resolutions = std::sync::Arc::new(AResolutionLog::default());
+        let registry = InMemoryHostPromptRegistry::new().with_lifecycle_sink(resolutions.clone());
+        let prompt = registry.issue(RAISED_BY, PromptKind::SshKeyPassphrase, "id_ed25519", T0);
+
+        // When the operation that raised it withdraws it
+        registry.withdraw(&prompt.prompt_id);
+
+        // Then it is not pending, it resolved cancelled, and a late answer finds nothing
+        assert_eq!(
+            (
+                registry.pending(RAISED_BY, after(10)),
+                resolutions.seen(),
+                registry.answer(&prompt.prompt_id, RAISED_BY, vec![1], after(20)),
+            ),
+            (
+                Vec::new(),
+                vec![(prompt.prompt_id.clone(), PromptResolution::Cancelled)],
+                Err(AnswerRejection::UnknownPrompt),
+            )
+        );
+    }
+
+    /// Every resolution a registry reported, in order.
+    #[derive(Default)]
+    struct AResolutionLog {
+        seen: Mutex<Vec<(String, PromptResolution)>>,
+    }
+
+    impl AResolutionLog {
+        fn seen(&self) -> Vec<(String, PromptResolution)> {
+            self.seen.lock().expect("the log").clone()
+        }
+    }
+
+    impl PromptLifecycleSink for AResolutionLog {
+        fn resolved(&self, prompt_id: &str, how: PromptResolution) {
+            self.seen
+                .lock()
+                .expect("the log")
+                .push((prompt_id.to_string(), how));
+        }
     }
 }

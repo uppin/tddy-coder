@@ -126,6 +126,39 @@ async fn a_start_whose_step_never_returns_fails_deadline_exceeded_naming_the_ste
     );
 }
 
+/// n125: a start parked on a passphrase prompt used to fail "no step was running". A step that
+/// says what it waits on is named with that, so the deadline's message names the key.
+#[tokio::test(start_paused = true)]
+async fn a_deadline_that_expires_while_a_step_waits_names_what_it_waits_on() {
+    // Given a start stuck waiting for the passphrase of the target's key
+    let (sink, _rx) = a_streaming_sink();
+    let waiting_on =
+        "waiting for the passphrase of /home/dev/.ssh/id_ed25519 on coder target remote-big";
+
+    // When it runs under a 600 s start deadline
+    let ended = tokio::time::timeout(
+        A_START_THAT_HANGS,
+        a_start_deadline().run(
+            &sink,
+            &CancellationToken::new(),
+            |progress| async move {
+                progress.begin_phase_about(StartStep::KeyUnlock, waiting_on);
+                std::future::pending::<Result<(), Status>>().await
+            },
+            nothing_to_undo,
+        ),
+    )
+    .await
+    .expect("the start waited on a prompt with no deadline of its own");
+
+    // Then the deadline names the key-unlock step and what it was waiting on
+    let message = a_deadline_exceeded(ended);
+    assert!(
+        message.contains(&format!("it was on its key_unlock step: {waiting_on}")),
+        "{message}"
+    );
+}
+
 #[tokio::test(start_paused = true)]
 async fn a_timed_out_start_leaves_no_partial_session() {
     // Given a start that creates its session, then takes 620 s launching its agent — past the

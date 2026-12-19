@@ -98,6 +98,7 @@ fn step_of(phase: &StartPhase) -> Option<StartStep> {
         // A resume's steps (`#live-truth` 2/5); a start never reports them.
         Step::Reattach => "reattach",
         Step::SessionFiles => "session_files",
+        Step::KeyUnlock => "key_unlock",
         Step::Unspecified => return None,
     };
     let status = match Boundary::try_from(phase.boundary).ok()? {
@@ -108,5 +109,7 @@ fn step_of(phase: &StartPhase) -> Option<StartStep> {
     Some(StartStep {
         step: name.to_string(),
         status: status.to_string(),
+        // FIXME(n125): the phase's detail is not kept yet.
+        detail: None,
     })
 }

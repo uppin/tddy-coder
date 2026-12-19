@@ -78,6 +78,7 @@ pub mod split_session_pointers;
 mod start_cut_branch;
 pub mod start_deadline;
 pub mod start_keepalive;
+pub mod start_key_unlock;
 pub mod start_request_checks;
 mod start_task;
 pub mod stop_target;

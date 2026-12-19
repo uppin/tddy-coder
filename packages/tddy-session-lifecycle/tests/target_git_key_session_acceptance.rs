@@ -397,9 +397,10 @@ async fn a_resume_refuses_when_the_target_can_no_longer_reach_its_git() {
         .expect_err("a locked key with no agent cannot work on its own");
     assert_eq!(refused.code(), Code::FailedPrecondition);
     let said = refused.message();
-    let ssh_add = format!("ssh-add {}", daemon.the_key_on_the_target().display());
     assert!(
-        said.contains(TARGET_ALIAS) && said.contains(&ssh_add),
+        said.contains(TARGET_ALIAS)
+            && said.contains(&daemon.the_key_on_the_target().display().to_string())
+            && !said.contains("ssh-add"),
         "{said}"
     );
 

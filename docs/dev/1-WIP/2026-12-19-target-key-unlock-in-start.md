@@ -128,7 +128,8 @@ is only ever asked for the passphrase, through tddy's own prompt; no error text 
 
 #### tddy-ssh-key
 `prompt.rs` (Within), `settle.rs` (start the agent before asking), `target_git_key.rs` (the start
-command + stale-socket check), `key.rs` (texts). Tests: `tests/settle_key.rs`.
+command + stale-socket check), `key.rs` (texts). Tests: `tests/settle_key.rs`. `PromptWait::Within` is published whole in the contract commit
+(its `ttl()` is the bound itself), so it has no separate red test.
 
 #### tddy-host-service
 `host_prompts.rs` (withdraw), `askpass/operator_passphrase.rs` (guard). Tests: `host_prompts.rs`
@@ -145,7 +146,7 @@ tddy started, by its pid file), `src/target_start_agent/tests.rs`.
 As in State B. Tests: `tddy-tool-engine/tests/start_ledger.rs`;
 `tddy-session-create-web/cypress/component/CreateSessionStartProgress.cy.tsx`.
 
-#### Existing assertions to update (old `ssh-add` remedy text)
+#### Existing assertions updated in the contract commit (old `ssh-add` remedy text — red until step 3)
 `tddy-agent-launch/tests/{target_connection_key,target_key_passphrase,target_git_key,target_agent_git_ssh}_acceptance.rs`,
 `tddy-session-lifecycle/tests/target_git_key_session_acceptance.rs`,
 `tddy-daemon-rpc/tests/settling_git_key_gate_acceptance.rs`.
@@ -154,7 +155,7 @@ As in State B. Tests: `tddy-tool-engine/tests/start_ledger.rs`;
 
 1. Proto + sink + ledger: `STEP_KEY_UNLOCK`, `detail`, `begin_phase_about`, ledger detail (tests 14).
 2. Deadline detail (test 4).
-3. `tddy-ssh-key`: `Within`, refusal texts (tests 10, 11) + update the six suites' old assertions.
+3. `tddy-ssh-key`: refusal texts (test 10; the updated assertions in the suites listed above go green with it).
 4. Target agent start (tests 6, 7).
 5. Registry withdraw + askpass guard (tests 12, 13).
 6. `StartKeyAsker` + session id + threading in `start_cli_harness` (tests 1, 2, 3, 5, 8, 9).
@@ -187,11 +188,23 @@ The registry and askpass guard are tested against the real `InMemoryHostPromptRe
 | 8 | `an_agent_tools_start_ties_its_prompt_to_the_orchestrating_session` | `packages/tddy-agent-launch/src/target_start_agent/tests.rs` | `context.session_id == Some("home-1")` |
 | 9 | `a_form_start_ties_its_prompt_to_no_session` | same | `context.session_id == None` |
 | 10 | `no_key_refusal_suggests_ssh_add_and_each_names_its_key` | `packages/tddy-ssh-key/tests/settle_key.rs` | every key-bearing variant's status text contains the key and not `ssh-add` (replaces `a_key_refusal_is_a_failed_precondition_naming_the_key_and_ssh_add`) |
-| 11 | `a_bounded_prompt_waits_exactly_its_bound` | same | `PromptWait::Within(d).ttl() == d` |
 | 12 | `a_withdrawn_prompt_is_no_longer_pending_and_resolves_cancelled` | `packages/tddy-host-service/src/host_prompts.rs` (tests) | withdraw → not pending, sink saw `Cancelled`, a later answer is `UnknownPrompt` |
 | 13 | `a_loader_ask_nobody_waits_on_any_more_withdraws_its_prompt` | `packages/tddy-host-service/tests/askpass_prompt_rpc.rs` | the loader's ask task aborted → its prompt is no longer pending |
 | 14 | `a_step_that_says_what_it_waits_on_keeps_it_in_the_ledger` | `packages/tddy-tool-engine/tests/start_ledger.rs` | ledger step `key_unlock`, `running`, detail kept |
 | 15 | `lists the key-unlock step with the key it waits on` | `packages/tddy-session-create-web/cypress/component/CreateSessionStartProgress.cy.tsx` | row `create-session-start-step-key-unlock` active, shows the detail |
+
+### Red status (contract commit)
+
+Every test above fails for its intended reason on the contract commit, except two that pin current
+behaviour the change must keep: `failing_fast_on_a_target_without_an_agent_starts_no_agent` (7)
+and `a_form_start_ties_its_prompt_to_no_session` (9). The updated old-text assertions are red:
+`an_unanswered_loader_prompt_fails_naming_the_key_and_the_fix`,
+`failing_fast_refuses_a_locked_key_as_not_loaded_without_asking` (and the four other suites'
+refusal assertions, not run locally — CI).
+
+The contract commit publishes stubs marked `FIXME(n125)`: `AttachmentProgressSink::begin_phase_about`
+(drops the detail), the ledger fold (drops the detail), `StartKeyAsker::ask` (forwards unchanged),
+`HostPromptRegistry::withdraw` (default no-op, not overridden).
 
 ## Technical Debt & Production Readiness
 
@@ -226,10 +239,10 @@ The registry and askpass guard are tested against the real `InMemoryHostPromptRe
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` for items this change touches (Step 2b)
 - [x] Create/update PRD documentation
 - [x] Create changeset (this document)
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
 - [ ] USER REVIEW — acceptance tests
-- [ ] TDD Red — write failing unit/integration tests
+- [x] TDD Red — write failing unit/integration tests
 - [ ] TDD Green — implement with quality code
 - [ ] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete

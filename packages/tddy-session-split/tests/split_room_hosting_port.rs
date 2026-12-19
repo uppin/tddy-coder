@@ -591,6 +591,7 @@ fn a_worktree_phase(boundary: Boundary) -> Event {
     Event::Phase(StartPhase {
         step: Step::Worktree as i32,
         boundary: boundary as i32,
+        ..Default::default()
     })
 }
 
