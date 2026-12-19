@@ -2775,9 +2775,10 @@ mod tests {
 
     /// The variables a remote route to the daemon is configured through. A test run inside a
     /// tddy session inherits them, and the transport then exists where the test expects none.
-    const REMOTE_ROUTE_VARS: [&str; 4] = [
+    const REMOTE_ROUTE_VARS: [&str; 5] = [
         "TDDY_REMOTE_SESSION_ID",
         "TDDY_REMOTE_SESSION_TOKEN",
+        "TDDY_REMOTE_SESSION_TOKEN_FILE",
         "TDDY_REMOTE_DAEMON_URL",
         "TDDY_REMOTE_DAEMON_SOCKET",
     ];

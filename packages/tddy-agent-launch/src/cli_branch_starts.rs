@@ -301,6 +301,7 @@ impl LaunchSessions {
                 managed,
                 role,
                 session_tool_token,
+                session_tokens: self.split_sessions.session_tokens_cloned(),
             },
         )
         .await
@@ -424,6 +425,7 @@ impl LaunchSessions {
                 // credential under — so its shell runs without the session tool transport, as
                 // before.
                 session_tool_token: None,
+                session_tokens: None,
                 // A spawned child is co-located and names no target, so the many-call
                 // selector has nothing to select.
                 legacy_connect: false,

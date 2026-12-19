@@ -14911,6 +14911,7 @@ dependencies = [
  "serial_test",
  "tddy-connectrpc",
  "tddy-core",
+ "tddy-github",
  "tddy-room-client",
  "tddy-rpc",
  "tddy-sandbox",
