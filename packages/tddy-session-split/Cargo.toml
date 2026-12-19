@@ -22,10 +22,12 @@ tddy-daemon-sandbox = { path = "../tddy-daemon-sandbox" }
 tddy-discovery = { path = "../tddy-discovery" }
 # `#fs-port`: registrations, context dirs and session dirs go through the port.
 tddy-fs = { path = "../tddy-fs" }
+tddy-git = { path = "../tddy-git" }
 tddy-github = { path = "../tddy-github" }
 # `PeerRouting` — which daemon serves an addressed request, and the common room a forward travels.
 tddy-host-service = { path = "../tddy-host-service" }
 tddy-projects = { path = "../tddy-projects" }
+tddy-remote-shell = { path = "../tddy-remote-shell" }
 tddy-rpc = { path = "../tddy-rpc" }
 tddy-sandbox = { path = "../tddy-sandbox" }
 tddy-coding-agent-specs = { path = "../tddy-coding-agent-specs" }
@@ -34,6 +36,7 @@ tddy-service = { path = "../tddy-service" }
 tddy-session-activity = { path = "../tddy-session-activity" }
 tddy-session-agents = { path = "../tddy-session-agents" }
 tddy-session-files = { path = "../tddy-session-files" }
+tddy-spawn = { path = "../tddy-spawn" }
 tddy-task = { path = "../tddy-task" }
 tddy-worktree-service = { path = "../tddy-worktree-service" }
 tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros", "fs", "sync", "net", "time", "signal", "process", "io-util"] }

@@ -446,7 +446,7 @@ impl LaunchSessions {
 
         let (_, project) =
             service_util::find_registered_project(&self.tddy_data_dir, os_user, project_id_req)?;
-        service_util::project_repo_root(&project)?;
+        service_util::project_repo_root_for_user(&project, os_user).await?;
 
         let result = self
             .spawn_tool_session(req, progress, os_user, agent_def, livekit, &project)

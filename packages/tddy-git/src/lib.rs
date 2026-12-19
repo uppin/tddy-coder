@@ -8,6 +8,7 @@
 //! `remote_checkout` (a checkout on a target, through the remote-shell port) — and every item is
 //! re-exported at the crate root.
 
+pub mod as_user_worktree;
 pub mod ssh_exec;
 
 mod refs;
