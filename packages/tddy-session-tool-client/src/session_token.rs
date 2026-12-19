@@ -45,18 +45,45 @@ pub enum RenewalOutcome {
 
 static RENEWED_TOKEN: RwLock<Option<String>> = RwLock::new(None);
 
+/// The token held in the file named by [`SESSION_TOKEN_FILE_ENV`], when that variable is set and
+/// the file holds a non-blank token. An unset variable or a missing, unreadable or blank file is
+/// "no file token", never an invented one.
+fn token_from_file(lookup: &dyn Fn(&str) -> Option<String>) -> Option<String> {
+    let path = lookup(SESSION_TOKEN_FILE_ENV).filter(|p| !p.trim().is_empty())?;
+    match std::fs::read_to_string(&path) {
+        Ok(contents) => Some(contents.trim().to_string()).filter(|t| !t.is_empty()),
+        Err(e) => {
+            log::debug!("session token file {path} is not readable: {e}");
+            None
+        }
+    }
+}
+
 /// Resolve the token a tool call carries from `lookup` (the process environment in production) and
-/// any `in_memory_renewed` token: prefers a non-empty token stored in the file named by
-/// [`SESSION_TOKEN_FILE_ENV`], then `in_memory_renewed`, then `TDDY_REMOTE_SESSION_TOKEN`.
+/// any `in_memory_renewed` token: of the token in the file named by [`SESSION_TOKEN_FILE_ENV`] and
+/// `in_memory_renewed`, the one that expires last (the file's on a tie, since the daemon
+/// maintains it); only when neither exists, `TDDY_REMOTE_SESSION_TOKEN`.
 pub fn resolve_current_session_token(
     lookup: &dyn Fn(&str) -> Option<String>,
     in_memory_renewed: Option<&str>,
 ) -> String {
-    // TODO(n2): implement — read non-empty trimmed token from lookup(SESSION_TOKEN_FILE_ENV) first
-    let _ = SESSION_TOKEN_FILE_ENV;
-    in_memory_renewed
-        .map(str::to_string)
-        .unwrap_or_else(|| lookup("TDDY_REMOTE_SESSION_TOKEN").unwrap_or_default())
+    let from_file = token_from_file(lookup);
+    let in_memory = in_memory_renewed
+        .map(str::trim)
+        .filter(|t| !t.is_empty())
+        .map(str::to_string);
+    let expiry = |token: &str| tddy_github::SessionTokenVerifier::unverified_expiry(token);
+    match (from_file, in_memory) {
+        (Some(file), Some(memory)) => {
+            if expiry(&memory) > expiry(&file) {
+                memory
+            } else {
+                file
+            }
+        }
+        (Some(token), None) | (None, Some(token)) => token,
+        (None, None) => lookup("TDDY_REMOTE_SESSION_TOKEN").unwrap_or_default(),
+    }
 }
 
 /// The token tool calls carry: the daemon-maintained token file when configured, else the latest
