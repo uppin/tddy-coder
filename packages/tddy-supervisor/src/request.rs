@@ -53,6 +53,31 @@ pub struct SpawnRelayedRequest {
     pub scope: Option<String>,
 }
 
+/// Spawn a binary as another OS user attached to a supervisor-allocated PTY, handing the PTY
+/// master descriptor back to the caller over `pty_socket` via `SCM_RIGHTS`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SpawnPtyRequest {
+    /// Must be mapped in `users.yaml`.
+    pub os_user: String,
+    /// Must resolve under `SpawnPolicy::exec_roots`.
+    pub tool_path: PathBuf,
+    #[serde(default)]
+    pub args: Vec<String>,
+    #[serde(default)]
+    pub env: BTreeMap<String, String>,
+    #[serde(default)]
+    pub working_dir: Option<PathBuf>,
+    /// The caller's listening unix socket: absolute, owned by the caller's uid.
+    pub pty_socket: PathBuf,
+    /// Initial terminal rows.
+    pub rows: u16,
+    /// Initial terminal columns.
+    pub cols: u16,
+    /// Name of an existing scope to place the child in before `exec`.
+    #[serde(default)]
+    pub scope: Option<String>,
+}
+
 /// A process the supervisor spawned on the caller's behalf.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SpawnedProcess {

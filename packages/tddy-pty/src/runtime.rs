@@ -123,6 +123,160 @@ impl PtyRuntime {
             .spawn(body, spec.kind, spec.session_id, vec![channel])
             .await
     }
+
+    /// Adopt an externally-spawned PTY (e.g., brokered by `tddy-supervisor::SpawnPty` over
+    /// `SCM_RIGHTS`) into the same [`TaskRegistry`], [`PtyRegistry`], and reader/writer pump as
+    /// [`Self::spawn_with_exit_hook`].
+    #[cfg(unix)]
+    pub async fn adopt_with_exit_hook(
+        registry: &TaskRegistry,
+        pty_registry: &PtyRegistry,
+        adopted: crate::adopted::AdoptedPtySpec,
+        ready_tx: oneshot::Sender<Result<PtyReady, String>>,
+        exit_hook: Option<PtyExitHook>,
+    ) -> Arc<TaskHandle> {
+        let (channel, stdin_rx) = TaskChannel::pty("0", "pty");
+        let kind = adopted.kind.clone();
+        let session_id = adopted.session_id.clone();
+        let body = AdoptedPtyBody {
+            adopted,
+            pty_registry: pty_registry.clone(),
+            stdin_rx: stdin_rx.expect("pty channel must have stdin"),
+            ready_tx: Some(ready_tx),
+            exit_hook,
+        };
+        registry.spawn(body, kind, session_id, vec![channel]).await
+    }
+}
+
+/// The body of a task adopting an externally-spawned PTY master: the same reader/writer pump
+/// and registry bookkeeping as [`PtyTaskBody`], but the child lives elsewhere — its exit arrives
+/// through the broker's future and cancellation runs the broker's stop hook.
+struct AdoptedPtyBody {
+    adopted: crate::adopted::AdoptedPtySpec,
+    pty_registry: PtyRegistry,
+    stdin_rx: mpsc::UnboundedReceiver<Bytes>,
+    ready_tx: Option<oneshot::Sender<Result<PtyReady, String>>>,
+    exit_hook: Option<PtyExitHook>,
+}
+
+#[async_trait]
+impl TaskBody for AdoptedPtyBody {
+    async fn run(self: Box<Self>, ctx: TaskContext) -> TaskStatus {
+        let task_id = ctx.task_id();
+        let cancel = ctx.cancel_token();
+        let output_ch = match ctx.channel("0") {
+            Some(ch) => ch,
+            None => {
+                return TaskStatus::Failed {
+                    message: "missing PTY channel".into(),
+                };
+            }
+        };
+        let AdoptedPtyBody {
+            adopted,
+            pty_registry,
+            stdin_rx,
+            ready_tx,
+            mut exit_hook,
+        } = *self;
+        let crate::adopted::AdoptedPtySpec {
+            terminal_id,
+            kind,
+            pid,
+            master_fd,
+            initial_size,
+            exit_future,
+            stop_hook,
+            ..
+        } = adopted;
+
+        let master = crate::adopted::AdoptedPtyMaster::from_owned_fd(master_fd);
+        if let Err(error) = master.resize(initial_size) {
+            let message = format!("adopted PTY resize failed: {error}");
+            if let Some(tx) = ready_tx {
+                let _ = tx.send(Err(message.clone()));
+            }
+            return TaskStatus::Failed { message };
+        }
+        // Size the screen model with the PTY, as for a locally spawned one.
+        if let Ok(mut capture) = output_ch.capture_arc().lock() {
+            capture.resize(initial_size.rows, initial_size.cols);
+        }
+        let PtyMasterSetup {
+            master,
+            current_size,
+            exit_tx,
+            exit_rx,
+            child_exited_tx,
+            child_exited_rx,
+            reader_done_rx,
+        } = spawn_reader_with_master(Arc::clone(&output_ch), initial_size, Box::new(master));
+
+        ctx.register_child_pid(pid);
+
+        // Registered before the ready signal, exactly as for a spawned terminal.
+        pty_registry
+            .insert(
+                task_id.clone(),
+                PtyControl {
+                    master: Arc::clone(&master),
+                    current_size: Arc::clone(&current_size),
+                    capture: output_ch.capture_arc(),
+                    terminal_id,
+                    kind,
+                },
+            )
+            .await;
+
+        if let Some(tx) = ready_tx {
+            let _ = tx.send(Ok(PtyReady {
+                pid,
+                master: Arc::clone(&master),
+                current_size: Arc::clone(&current_size),
+            }));
+        }
+
+        // Writer: stdin mpsc → adopted master, until the broker reports the exit.
+        spawn_pty_writer(
+            stdin_rx,
+            tokio::runtime::Handle::current(),
+            master,
+            child_exited_rx,
+        );
+
+        // The broker owns the child, so its future is the exit monitor: report the terminal
+        // status once the reader has drained what is left of the output.
+        tokio::spawn(async move {
+            let status = exit_future.await;
+            // Unblock the writer thread first so it drops its master copy.
+            let _ = child_exited_tx.send(());
+            wait_for_reader_drain(reader_done_rx, pid);
+            let _ = exit_tx.send(status);
+        });
+
+        let exit_status = tokio::select! {
+            _ = cancel.cancelled() => {
+                (stop_hook)().await;
+                ctx.deregister_child_pid(pid);
+                if let Some(hook) = exit_hook.take() {
+                    hook(task_id.clone()).await;
+                }
+                pty_registry.remove(&task_id).await;
+                return TaskStatus::Cancelled;
+            }
+            status = exit_rx => status.unwrap_or(TaskStatus::Failed {
+                message: "adopted PTY exit monitor dropped".into(),
+            }),
+        };
+
+        ctx.deregister_child_pid(pid);
+        if let Some(hook) = exit_hook.take() {
+            hook(task_id.clone()).await;
+        }
+        pty_registry.remove(&task_id).await;
+        exit_status
+    }
 }
 
 struct PtyTaskBody {

@@ -20,7 +20,7 @@ use tddy_core::session_metadata::is_orchestrator_role;
 
 use crate::svc_start_session_core::CliStart;
 
-use crate::harness_from_spec::{resolve_session_agent, CliSessionAgent, CliSessionType};
+use crate::harness_from_spec::{resolve_session_agent_for_user, CliSessionAgent, CliSessionType};
 use crate::launch_ports::LaunchSessions;
 use crate::placement::managed_recipe_for;
 use crate::session_provider_route::{session_route_sources_with_default, start_route, RouteAgent};
@@ -137,6 +137,7 @@ impl LaunchSessions {
                 kind.clone(),
                 &target_shell,
                 crate::start_request_checks::effective_run_in_tmux(req),
+                os_user,
             )
             .await?;
         // A session on a target first asks whether the key its git uses there works without this
@@ -319,7 +320,8 @@ impl LaunchSessions {
         child: SpawnedChild<'_>,
     ) -> Result<Response<StartSessionResponse>, Status> {
         let kind = child_session_type(Some(&*self.coding_agents), child.parent_session_type)?;
-        let session_agent = resolve_session_agent(&self.coding_agents, kind)?;
+        let session_agent =
+            resolve_session_agent_for_user(&self.coding_agents, kind, child.os_user).await?;
         let mut started_agents = Vec::new();
         let clones = tddy_session_agents::agent_host_callbacks::DaemonSeedCloneClaimant {
             service: self.agent_roster.clone(),

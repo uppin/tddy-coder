@@ -254,6 +254,7 @@ pub enum SpawnKind {
     Sandbox,
     Streamed,
     Relayed,
+    Pty,
 }
 
 /// The environment a spawn is started with: the daemon's variables, and what they are laid over.
@@ -270,7 +271,8 @@ pub struct SpawnEnvironment {
 /// because it chooses what code runs. `HOME`/`USER`/`LOGNAME` are forced to the target account, and
 /// `LISTEN_*` and `TDDY_SUPERVISOR_SOCKET` stripped, when the child's environment is built. The base
 /// is [`EnvironmentBase::Minimal`] for sessions, sandboxes and streamed spawns, and
-/// [`EnvironmentBase::Exactly`] for a relayed spawn.
+/// [`EnvironmentBase::Exactly`] for a relayed or PTY spawn: the caller computed the whole
+/// environment the child runs with.
 pub fn resolve_spawn_env(
     kind: SpawnKind,
     requested: &BTreeMap<String, String>,
@@ -288,7 +290,7 @@ pub fn resolve_spawn_env(
     Ok(SpawnEnvironment {
         variables: requested.clone(),
         base: match kind {
-            SpawnKind::Relayed => EnvironmentBase::Exactly,
+            SpawnKind::Relayed | SpawnKind::Pty => EnvironmentBase::Exactly,
             SpawnKind::Session | SpawnKind::Sandbox | SpawnKind::Streamed => {
                 EnvironmentBase::Minimal
             }

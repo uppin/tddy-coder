@@ -1,0 +1,3 @@
+# 2026-12-19 — Supervised PTY spawn, as-user pane env, per-user agent resolution
+
+Interactive CLI sessions and tmux tabs now start as another OS user on a default supervised install. A new `SpawnPty` RPC opens a PTY pair with the requested size, attaches the slave as the child's controlling terminal, and hands the master back over a caller-owned socket, under the same gates as every other spawn. Cross-user PTY spawns route through it and adopt the master into the usual PTY runtime; tmux pane-env files are written as the session user without privilege changes; agent binaries resolve in the session user's environment. Covered by `spawn_pty.rs` (live master fd, exit status, socket-gate denial), `adopted_pty.rs`, `supervised_pane_env.rs` and `per_user_agent_resolve.rs`.

@@ -264,6 +264,26 @@ impl Supervisor {
         }
     }
 
+    /// [`Self::spawn_session`] with the child attached to a supervisor-allocated PTY sized `rows`
+    /// by `cols`, for a `SpawnPty` call: the child's pid, and the master the caller is handed over
+    /// `SCM_RIGHTS`.
+    pub async fn spawn_session_pty(
+        &self,
+        plan: SpawnPlan,
+        rows: u16,
+        cols: u16,
+    ) -> std::io::Result<(u32, std::os::fd::OwnedFd)> {
+        let spawned = self
+            .fork_session(plan, StdioMode::Pty { rows, cols })
+            .await?;
+        match spawned.pty_master {
+            Some(master) => Ok((spawned.pid, master)),
+            None => Err(std::io::Error::other(
+                "a PTY spawn came back without its master",
+            )),
+        }
+    }
+
     /// The fork both session methods share: one at a time behind the spawn gate, and the session
     /// recorded — with the scope it was placed in — the instant it exists.
     async fn fork_session(

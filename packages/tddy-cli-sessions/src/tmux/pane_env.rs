@@ -138,6 +138,62 @@ fn is_shell_name(key: &str) -> bool {
         && chars.all(|c| c.is_ascii_alphanumeric() || c == '_')
 }
 
+/// Write a `0600` tmux pane environment file as the target OS user through `shell` (passing the
+/// exported lines over stdin so secret values never appear on argv or in `ps`), avoiding
+/// `libc::chown` when the daemon runs as an unprivileged service user.
+///
+/// The file is created by the shell itself — which runs as the session's OS user — so it is
+/// owned by that user with no ownership change: a `0700` directory under the user's runtime area
+/// holding `<session_id>.env` at `0600` (`umask 077`), written from stdin, its path printed to
+/// stdout. A `session_id` outside `[A-Za-z0-9_-]` is refused rather than interpolated.
+pub async fn write_pane_env_file_via_shell(
+    shell: &dyn tddy_remote_shell::RemoteShell,
+    session_id: &str,
+    env: &[(String, String)],
+) -> Result<PathBuf, TmuxError> {
+    if session_id.is_empty()
+        || !session_id
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+    {
+        return Err(TmuxError::new(format!(
+            "{session_id:?} is not a safe pane environment name"
+        )));
+    }
+    let contents = shell_exports(env)?;
+    // Only the session id — a safe name, never a value — reaches the command line; the exports
+    // travel over stdin.
+    let command = format!(
+        "set -eu; d=\"${{XDG_RUNTIME_DIR:-$HOME/.tddy/run}}/tddy-pane-env\"; \
+         umask 077; mkdir -p \"$d\"; f=\"$d/{session_id}.env\"; \
+         cat > \"$f\"; printf '%s\\n' \"$f\""
+    );
+    let output = shell
+        .exec(tddy_remote_shell::ExecRequest::new(command).with_stdin(contents.into_bytes()))
+        .await
+        .map_err(|error| {
+            TmuxError::new(format!(
+                "the pane environment could not be written: {error}"
+            ))
+        })?;
+    if output.status != 0 {
+        return Err(TmuxError::new(format!(
+            "the pane environment could not be written: {}",
+            String::from_utf8_lossy(&output.stderr).trim()
+        )));
+    }
+    let path = String::from_utf8(output.stdout).map_err(|error| {
+        TmuxError::new(format!("the pane environment path is not UTF-8: {error}"))
+    })?;
+    let path = path.trim();
+    if path.is_empty() {
+        return Err(TmuxError::new(
+            "the pane environment write printed no path".to_string(),
+        ));
+    }
+    Ok(PathBuf::from(path))
+}
+
 fn hand_to(path: &Path, owner: Option<PaneEnvOwner>) -> Result<(), TmuxError> {
     match owner {
         None => Ok(()),

@@ -9,6 +9,7 @@ name = "tddy_pty"
 path = "src/lib.rs"
 
 [dependencies]
+anyhow = "1"
 async-trait = "0.1"
 bytes = "1"
 log = "0.4"

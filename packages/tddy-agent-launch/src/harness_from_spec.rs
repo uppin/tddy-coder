@@ -357,6 +357,31 @@ pub(crate) struct CliSessionAgent {
     pub agents: Arc<HostCodingAgents>,
 }
 
+/// The coding agent a CLI session of `kind` launches as `os_user`: on a supervised host where
+/// `os_user` differs from the daemon user, the agent's own binary is resolved inside `os_user`'s
+/// environment ([`HostCodingAgents::resolve_for_user`], `#supervised-rpi5` 5/5) — a daemon-installed
+/// `claude` is never launched for a user who does not hold it; anywhere else exactly
+/// [`resolve_session_agent`], byte-for-byte.
+pub(crate) async fn resolve_session_agent_for_user(
+    agents: &Arc<HostCodingAgents>,
+    kind: CliSessionType,
+    os_user: &str,
+) -> Result<CliSessionAgent, Status> {
+    if let Some(shell) = tddy_session_split::service_util::supervised_shell_for_user(os_user) {
+        let agents = Arc::clone(agents);
+        let agent = agents
+            .resolve_for_user(kind.spec_id, None, os_user, &shell)
+            .await
+            .map_err(|e| Status::failed_precondition(e.to_string()))?;
+        return Ok(CliSessionAgent {
+            kind,
+            agent,
+            agents,
+        });
+    }
+    resolve_session_agent(agents, kind)
+}
+
 /// The coding agent a CLI session of `kind` launches, resolved before anything is cut or spawned.
 /// The spec is the only launch these sessions have, so there is no hand-built one to use.
 pub(crate) fn resolve_session_agent(
@@ -802,5 +827,51 @@ mod tests {
 
         // Then
         assert_eq!(admitted, Ok(()));
+    }
+
+    #[tokio::test]
+    async fn for_user_matches_host_resolution_without_a_supervisor() {
+        // Given the built-in agents and one stub binary every `*_BINARY` env names (the host
+        // running this test installs no `claude`), and no supervised backend installed
+        use std::os::unix::fs::PermissionsExt as _;
+        use tddy_actions::tool::{ProcessToolHost, ToolHost};
+        struct EveryBinaryAt(PathBuf);
+        impl ToolHost for EveryBinaryAt {
+            fn env_var(&self, name: &str) -> Option<String> {
+                name.ends_with("_BINARY")
+                    .then(|| self.0.display().to_string())
+            }
+            fn path_dirs(&self) -> Vec<PathBuf> {
+                Vec::new()
+            }
+            fn is_executable_file(&self, path: &std::path::Path) -> bool {
+                ProcessToolHost.is_executable_file(path)
+            }
+            fn canonicalize(&self, path: &std::path::Path) -> std::io::Result<PathBuf> {
+                ProcessToolHost.canonicalize(path)
+            }
+        }
+        let bin_dir = tempfile::tempdir().expect("a bin directory");
+        let stub = bin_dir.path().join("stub-binary");
+        std::fs::write(&stub, "#!/bin/sh\n").expect("a stub binary");
+        std::fs::set_permissions(&stub, std::fs::Permissions::from_mode(0o755))
+            .expect("an executable stub binary");
+        let empty_tools_dir = tempfile::tempdir().expect("an empty tools dir");
+        let agents = Arc::new(HostCodingAgents::new(
+            tddy_coding_agent_specs::load_agent_registry(empty_tools_dir.path())
+                .expect("the built-in coding agents load"),
+            Arc::new(EveryBinaryAt(stub)),
+        ));
+        let kind = cli_session_type(&agents, "claude-cli").expect("a built-in CLI session type");
+
+        // When resolving for a user on an unsupervised host
+        let for_user = resolve_session_agent_for_user(&agents, kind.clone(), "someuser")
+            .await
+            .expect("the agent resolves");
+        let on_host = resolve_session_agent(&agents, kind).expect("the agent resolves");
+
+        // Then the per-user path is the host path, binary for binary
+        assert_eq!(for_user.kind, on_host.kind);
+        assert_eq!(for_user.agent, on_host.agent);
     }
 }

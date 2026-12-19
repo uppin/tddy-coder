@@ -20,6 +20,7 @@ use crate::spawn_broker::spawn_plan::ChildOutput;
 use crate::spawn_broker::spawn_plan::PreExecStep;
 use crate::spawn_broker::spawn_plan::SpawnPlan;
 use std::ffi::CString;
+use std::os::fd::OwnedFd;
 use std::os::fd::RawFd;
 use std::os::unix::process::CommandExt;
 use std::process::{Command, Stdio};
@@ -53,14 +54,18 @@ pub(crate) enum StdioMode {
     Plan,
     /// All three streams piped to the supervisor, for a relayed spawn.
     Piped,
+    /// Attached to a supervisor-allocated PTY: the child is given the slave as its controlling
+    /// terminal on 0/1/2, and the supervisor keeps the master.
+    Pty { rows: u16, cols: u16 },
 }
 
-/// A forked child's pid, the read end of its stderr when the plan asked for it to be captured, and,
-/// for a relayed spawn, the supervisor's ends of its stdio.
+/// A forked child's pid, the read end of its stderr when the plan asked for it to be captured,
+/// the supervisor's ends of a relayed spawn's stdio, and the master of a PTY spawn's terminal.
 pub struct SpawnedChild {
     pub pid: u32,
     pub stderr: Option<std::process::ChildStderr>,
     pub stdio: Option<ChildStdio>,
+    pub pty_master: Option<OwnedFd>,
 }
 
 /// The supervisor's ends of a relayed child's stdin, stdout and stderr.
@@ -124,6 +129,17 @@ fn spawn_now(
     handover: Option<SocketHandover>,
     stdio: StdioMode,
 ) -> std::io::Result<SpawnedChild> {
+    // The terminal is opened before anything else: a child that cannot be given its terminal is
+    // not started at all, and the pair lives on this thread so both ends outlive the fork.
+    let pty = match stdio {
+        StdioMode::Pty { rows, cols } => Some(crate::pty_broker::open_pty_pair(
+            rows,
+            cols,
+            plan.target.uid,
+            plan.target.gid,
+        )?),
+        StdioMode::Plan | StdioMode::Piped => None,
+    };
     let mut command = Command::new(&plan.program);
     // `argv[0]` names the checked file, not the `/proc/self/fd/<n>` it may be exec'd through.
     if let Some(checked) = &plan.checked {
@@ -135,7 +151,7 @@ fn spawn_now(
     // the `pre_exec` closure has run, which would discard the one variable only the child can know —
     // its own pid, in `LISTEN_PID`. The whole environment is built and installed by
     // [`ChildEnvironment`] instead.
-    let mut steps = PreExecSteps::prepare(&plan, handover.as_ref())?;
+    let mut steps = PreExecSteps::prepare(&plan, handover.as_ref(), pty.as_ref())?;
     // SAFETY: the closure runs between `fork` and `exec`. It performs only async-signal-safe
     // syscalls on values captured before the fork — see this module's header for why that matters.
     unsafe {
@@ -147,6 +163,7 @@ fn spawn_now(
         pid: child.id(),
         stderr,
         stdio: piped,
+        pty_master: pty.map(|(master, _slave)| master),
     })
 }
 
@@ -162,13 +179,15 @@ fn spawned_stdio(
     let piped = take_piped(&mut child, stdio);
     let stderr = match stdio {
         StdioMode::Plan => child.stderr.take(),
-        StdioMode::Piped => None,
+        StdioMode::Piped | StdioMode::Pty { .. } => None,
     };
     Ok((child, piped, stderr))
 }
 
 /// Point the child's stdio where `stdio` says: for [`StdioMode::Plan`], stdin null and the output
-/// where the plan's [`ChildOutput`] sends it; for [`StdioMode::Piped`], all three to the supervisor.
+/// where the plan's [`ChildOutput`] sends it; for [`StdioMode::Piped`], all three to the supervisor;
+/// for [`StdioMode::Pty`], null everywhere — the terminal takes over 0/1/2 between `fork` and
+/// `exec`, after everything `Command` arranged.
 fn configure_stdio(command: &mut Command, stdio: StdioMode, output: ChildOutput) {
     match stdio {
         StdioMode::Plan => {
@@ -189,6 +208,11 @@ fn configure_stdio(command: &mut Command, stdio: StdioMode, output: ChildOutput)
             command.stdin(Stdio::piped());
             command.stdout(Stdio::piped());
             command.stderr(Stdio::piped());
+        }
+        StdioMode::Pty { .. } => {
+            command.stdin(Stdio::null());
+            command.stdout(Stdio::null());
+            command.stderr(Stdio::null());
         }
     }
 }
@@ -223,13 +247,18 @@ struct PreExecSteps {
     /// It is opened close-on-exec, and is made inheritable here, last: a script's interpreter is
     /// handed `/proc/self/fd/<n>` to read, so the descriptor has to survive the exec.
     exec_descriptor: Option<RawFd>,
+    /// The terminal's master and slave, for a PTY spawn: the child makes the slave its controlling
+    /// terminal on 0/1/2 and closes both originals, so no copy survives the exec.
+    pty: Option<(RawFd, RawFd)>,
 }
 
 impl PreExecSteps {
     fn prepare(
         plan: &SpawnPlan,
         handover: Option<&SocketHandover>,
+        pty: Option<&(OwnedFd, OwnedFd)>,
     ) -> std::io::Result<PreExecSteps> {
+        use std::os::fd::AsRawFd as _;
         let steps = pre_exec_plan(plan)
             .into_iter()
             .map(|step| CompiledStep::compile(step, plan))
@@ -245,6 +274,7 @@ impl PreExecSteps {
                 .checked
                 .as_ref()
                 .and_then(crate::policy::CheckedExecutable::exec_descriptor),
+            pty: pty.map(|(master, slave)| (master.as_raw_fd(), slave.as_raw_fd())),
         })
     }
 
@@ -262,6 +292,15 @@ impl PreExecSteps {
         }
 
         self.execute_pre_exec_steps()?;
+        // After the plan's own steps: the plan's group lead has already put the child in a new
+        // session, so taking over the terminal is a `TIOCSCTTY` plus `dup2`s — no second
+        // `setsid`, which a session leader is refused. The slave is already handed to the
+        // target account, so the earlier privilege drop changes nothing about it.
+        if let Some((master, slave)) = self.pty {
+            // SAFETY: runs between `fork` and `exec`; every call below is async-signal-safe and
+            // touches only this child's own session, terminals and descriptors.
+            unsafe { attach_controlling_terminal(master, slave) }?;
+        }
         self.keep_exec_descriptor_open()
     }
 
@@ -282,6 +321,32 @@ impl PreExecSteps {
         }
         Ok(())
     }
+}
+
+/// Make the PTY slave the child's controlling terminal on 0/1/2, and close both originals.
+///
+/// Runs between `fork` and `exec`, so only async-signal-safe calls on the child's own state. The
+/// plan's group lead has already put the child in a new session without a terminal, which is
+/// what `TIOCSCTTY` needs — a second `setsid` here would be refused. The master is closed here
+/// as well as marked close-on-exec: a copy surviving the exec would hold the terminal open
+/// past every close.
+unsafe fn attach_controlling_terminal(master: RawFd, slave: RawFd) -> std::io::Result<()> {
+    if libc::ioctl(slave, libc::TIOCSCTTY as libc::c_ulong, 0) == -1 {
+        return Err(std::io::Error::last_os_error());
+    }
+    for std in [0, 1, 2] {
+        if libc::dup2(slave, std) == -1 {
+            return Err(std::io::Error::last_os_error());
+        }
+    }
+    // `dup2` onto itself is a no-op, and closing 0/1/2 here would take the terminal back off.
+    if slave > 2 {
+        libc::close(slave);
+    }
+    if master > 2 {
+        libc::close(master);
+    }
+    Ok(())
 }
 
 /// One [`PreExecStep`] in the form the child can execute: no owned paths left to convert, no

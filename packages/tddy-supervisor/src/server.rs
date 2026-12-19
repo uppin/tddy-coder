@@ -14,6 +14,7 @@ pub(crate) mod listener;
 mod rpc;
 
 use std::collections::BTreeMap;
+use std::os::fd::AsFd as _;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
@@ -25,8 +26,8 @@ use crate::error::SupervisorError;
 use crate::policy;
 use crate::proto::supervisor::{self as wire, SupervisorServiceServer};
 use crate::request::{
-    CreateScopeRequest, ScopeHandle, SessionStatus, SpawnRelayedRequest, SpawnSandboxRequest,
-    SpawnSessionRequest, SpawnedProcess,
+    CreateScopeRequest, ScopeHandle, SessionStatus, SpawnPtyRequest, SpawnRelayedRequest,
+    SpawnSandboxRequest, SpawnSessionRequest, SpawnedProcess,
 };
 use crate::server::rpc::SupervisorServiceImpl;
 use crate::spawn_broker::accounts;
@@ -126,6 +127,50 @@ impl PrivilegedSurface {
             stdio,
             self.shutdown_grace(),
         );
+        Ok(SpawnedProcess { pid })
+    }
+
+    /// Spawn a binary as a mapped user attached to a supervisor-allocated PTY, handing the master
+    /// descriptor back over `request.pty_socket` via `SCM_RIGHTS`.
+    ///
+    /// The same user, exec, environment, working-directory and scope gates as
+    /// [`Self::spawn_relayed`], on the PTY env base. The caller's socket is connected to **before**
+    /// the fork, so a socket that is not the caller's costs nothing and spawns nothing.
+    async fn spawn_pty(
+        &self,
+        request: SpawnPtyRequest,
+        caller_uid: u32,
+    ) -> Result<SpawnedProcess, SupervisorError> {
+        let resolved = self.resolve_spawn(
+            policy::SpawnKind::Pty,
+            &request.os_user,
+            &request.tool_path,
+            request.working_dir.as_deref(),
+            request.scope.as_deref(),
+            &request.env,
+        )?;
+        let stream =
+            crate::relay::connect_to_callers_socket(&request.pty_socket, caller_uid).await?;
+        let os_user = resolved.os_user.clone();
+        let plan = resolved.plan(request.args, None);
+        let (pid, master) = spawn_outcome(
+            self.supervisor
+                .spawn_session_pty(plan, request.rows, request.cols)
+                .await,
+            "pty session",
+            &os_user,
+            |(pid, _)| *pid,
+        )?;
+        let std_stream = stream
+            .into_std()
+            .map_err(|error| SupervisorError::OperationFailed {
+                message: format!("hand over the PTY master: {error}"),
+            })?;
+        crate::pty_broker::send_fd_over_socket(&std_stream, master.as_fd()).map_err(|error| {
+            SupervisorError::OperationFailed {
+                message: format!("hand over the PTY master: {error}"),
+            }
+        })?;
         Ok(SpawnedProcess { pid })
     }
 

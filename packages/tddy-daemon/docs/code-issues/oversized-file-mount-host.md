@@ -7,7 +7,7 @@ measured to the first `#[cfg(test)]`
 **Metrics:** **511 production lines** · budget 500 · 1.02× over
 **Restructure:** not designed — the runtime mount's per-subsystem `bind_*`/`build_*` helpers are the
 obvious seams; the daemon is wiring-only by its AGENTS.md, so the split is a mechanical one
-**Status:** Open — regressed 2026-12-19 (536 → 539, still over budget); **unclaimed**
+**Status:** Open — regressed 2026-12-19 (539 → 543, still over budget); split deferred by the operator, 2026-12-19 (PR #1253 wrap); **unclaimed**
 
 ## Measurement history
 
@@ -19,6 +19,7 @@ obvious seams; the daemon is wiring-only by its AGENTS.md, so the split is a mec
 | 2026-12-14 | 533 → 534 | #1238 (`#host-launch` 4/5): +1 — the `.with_remote_hook_followers(...)` wiring line on the served build. Touched, not closed |
 | 2026-12-19 | 534 → 536 | #1251 (`#supervised-rpi5` 3/5): +2 — the `ssh_agent::set_user_runner(...)` wiring lines on the `BackendUserRunner` build. Touched, not closed |
 | 2026-12-19 | 536 → 539 | #1252 (`#supervised-rpi5` 4/5): +3 — the `service_util::set_spawn_backend(...)` wiring lines. Touched, not closed |
+| 2026-12-19 | 539 → 543 | #1253 (`#supervised-rpi5` 5/5): +4 — the `SpawnBackendChoice` wiring into `CliSessionManager` / `HostCodingAgents`. Touched, not closed; the split stays deferred by operator decision (2026-12-19, PR #1253 wrap) |
 
 ## What would close it
 

@@ -3,7 +3,8 @@ use crate::tmux::allow_passthrough_args;
 use crate::tmux::exact_target;
 use crate::tmux::pane::remain_on_exit_args;
 use crate::tmux::pane_env::{
-    pane_command, remove_pane_env_file, write_pane_env_file, PaneEnvOwner,
+    pane_command, remove_pane_env_file, write_pane_env_file, write_pane_env_file_via_shell,
+    PaneEnvOwner,
 };
 use crate::tmux::pane_environment;
 use crate::tmux::parse_set_clipboard;
@@ -64,6 +65,55 @@ pub fn start_agent_tmux_session(
         );
     }
     pane_pid(os_user, name)
+}
+
+/// [`start_agent_tmux_session`], but the pane environment file is written through `shell` — which
+/// runs as `os_user` — instead of through `libc::chown`: for a supervised launch where the
+/// daemon is an unprivileged service user that may not change ownership. Secrets travel over the
+/// shell's stdin, never on an argv. A start that fails removes the file through the shell itself.
+pub async fn start_agent_tmux_session_via_shell(
+    shell: &dyn tddy_remote_shell::RemoteShell,
+    os_user: &str,
+    name: &str,
+    worktree: &Path,
+    env: &[(String, String)],
+    argv: &[String],
+    remain_on_exit: bool,
+) -> Result<u32, TmuxError> {
+    let account = resolve_pty_os_user(os_user).map_err(TmuxError::new)?;
+    let env_file =
+        write_pane_env_file_via_shell(shell, name, &pane_environment(&account, env)).await?;
+    let started = create_tddy_tmux_session(os_user, name, worktree, &pane_command(&env_file, argv));
+    if let Err(error) = started {
+        remove_env_file_through_shell(shell, &env_file).await;
+        return Err(error);
+    }
+    if remain_on_exit {
+        keep_pane_after_exit(os_user, name)?;
+    }
+    // A session whose clipboard cannot be enabled still runs its agent: copies from its programs
+    // may not reach the viewer, which is logged, not fatal.
+    if let Err(error) = enable_tmux_clipboard(os_user, name) {
+        log::warn!(
+            target: "tddy_daemon::tmux",
+            "copies from programs in tmux session {name:?} of {os_user} may not reach the viewer: {error}"
+        );
+    }
+    pane_pid(os_user, name)
+}
+
+/// Remove a pane environment file written through `shell`, best-effort: the start's own error is
+/// the one the caller reports.
+async fn remove_env_file_through_shell(
+    shell: &dyn tddy_remote_shell::RemoteShell,
+    env_file: &Path,
+) {
+    let quoted = format!("'{}'", env_file.to_string_lossy().replace('\'', r"'\''"));
+    let _ = shell
+        .exec(tddy_remote_shell::ExecRequest::new(format!(
+            "rm -f -- {quoted}"
+        )))
+        .await;
 }
 
 /// Let programs in `os_user`'s tmux session `name` copy to the viewer's clipboard:

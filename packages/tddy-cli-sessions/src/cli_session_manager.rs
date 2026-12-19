@@ -145,6 +145,9 @@ pub struct CliSessionManager {
     /// The sessions the daemon is ending — [`Self::mark_main_stopping`]: each one's main exit
     /// is logged as stopped by the daemon whatever its exit status (`#hard-stop` 1/5).
     mains_stopping: MainsStopping,
+    /// The privileged spawn backend, wired once at daemon startup: a supervised manager spawns
+    /// cross-user PTYs through `tddy-supervisor` instead of refusing with `CannotBecomeUser`.
+    spawn_backend: std::sync::RwLock<tddy_spawn::supervisor_client::SpawnBackendChoice>,
 }
 
 /// The sessions the daemon is ending: [`CliSessionManager::mark_main_stopping`] inserts, the
@@ -189,12 +192,38 @@ impl CliSessionManager {
             process_tabs: process_tab::ProcessTabs::default(),
             main_launches: main_launch_claim::MainLaunches::default(),
             mains_stopping: Arc::new(RwLock::new(HashSet::new())),
+            spawn_backend: std::sync::RwLock::new(
+                tddy_spawn::supervisor_client::SpawnBackendChoice::ForkedWorker,
+            ),
         }
     }
 
     /// Shared task registry — PTY tools and fast tools use the same instance.
     pub fn task_registry(&self) -> TaskRegistry {
         self.task_registry.clone()
+    }
+
+    /// Wire the privileged spawn backend once at daemon startup. Until then (and on unsupervised
+    /// hosts) every spawn is local, exactly as before.
+    pub fn set_spawn_backend(&self, backend: tddy_spawn::supervisor_client::SpawnBackendChoice) {
+        if let Ok(mut slot) = self.spawn_backend.write() {
+            *slot = backend;
+        }
+    }
+
+    /// The supervisor socket to spawn `os_user`'s PTY through, when this manager is supervised and
+    /// `os_user` differs from the daemon's own user: a same-user spawn stays local, which is also
+    /// what an unwired (default forked-worker) manager does for every user.
+    pub(crate) fn supervised_pty_backend_for(&self, os_user: Option<&str>) -> Option<PathBuf> {
+        let user = os_user?;
+        let backend = self.spawn_backend.read().ok()?;
+        match &*backend {
+            tddy_spawn::supervisor_client::SpawnBackendChoice::Supervisor { socket_path } => {
+                let current = tddy_daemon_kernel::privilege_drop::EffectiveIdentity::current();
+                (user != current.name).then(|| socket_path.clone())
+            }
+            tddy_spawn::supervisor_client::SpawnBackendChoice::ForkedWorker => None,
+        }
     }
 
     // --- terminal control lease (single-screen mutex) ---

@@ -20,8 +20,11 @@ systemd ── tddy-supervisor.service (User=root, Delegate=yes)
              ├─ jailed sandbox                        [bob]    SpawnSandbox
              ├─ streamed child (e.g. tddy-git-clone)  [alice]  SpawnStreamed — stderr streamed
              │                                                back line by line
-             └─ relayed child (e.g. an ACP agent)     [alice]  SpawnRelayed — stdio relayed to
-                                                              a socket the daemon listens on
+             ├─ relayed child (e.g. an ACP agent)     [alice]  SpawnRelayed — stdio relayed to
+             │                                                    a socket the daemon listens on
+             └─ pty child (e.g. a CLI agent tab)        [alice]  SpawnPty — slave as controlling
+                                                                  terminal, master handed back
+                                                                  over SCM_RIGHTS
 ```
 
 The supervisor gates **where** a binary lives (`exec_roots`) and **who** it runs as, and puts the
@@ -56,7 +59,8 @@ Every request passes both, in this order, and neither is skippable on any path:
 
 They answer different questions and are separate so a regression in one cannot hide behind the other.
 
-Every spawn method — `SpawnSession`, `SpawnSandbox`, `SpawnStreamed`, `SpawnRelayed` — passes the
+Every spawn method — `SpawnSession`, `SpawnSandbox`, `SpawnStreamed`, `SpawnRelayed`,
+`SpawnPty` — passes the
 policy through **one** `PrivilegedSurface::resolve_spawn(kind, …)` in `server.rs`, so the kinds
 cannot drift into checking different things: the exec gate, the env rule, the mapped session user,
 the scope and the account, in that order. A refusal at any of them is the opaque `Denied` on the call;
@@ -302,6 +306,24 @@ supervisor `PATH` or locale.
 
 The daemon side is `tddy-session-lifecycle`'s
 [coding-agent launcher](../../tddy-session-lifecycle/docs/coding-agent-launcher.md).
+
+## PTY spawns: the one child with a terminal
+
+`SpawnPty` exists because an unprivileged daemon cannot become another OS user to open a PTY
+itself, and a file descriptor cannot cross the RPC boundary on its own. The request names the
+target user, the binary, argv, env, working directory, window size and a `pty_socket` — a
+**caller-owned** unix socket under the same `lstat` + `SO_PEERCRED` ownership gate as the relay
+sockets, validated **before** any PTY is opened or anything forked. A `pty_socket` that is a
+symlink, a relative path, or not owned by the caller is the opaque `Denied` without spawning.
+
+`ForkBroker` opens the pair (`openpty` with the requested size), `fchown`s the slave to the
+target `uid:gid`, and forks with `StdioMode::Pty`: the child calls `setsid`, attaches the slave
+as its controlling terminal (`TIOCSCTTY`) and `dup2`s it onto 0/1/2; the parent closes the slave
+and sends the master `OwnedFd` over the caller's socket with `sendmsg` (`SCM_RIGHTS`,
+`pty_broker::send_fd_over_socket` / `recv_fd_over_socket`). The session is tracked in
+`Supervisor.sessions` like any other, so exit status, `StopSession` and `SignalSession` work
+unchanged. Window-size changes ride no RPC of their own: the master holder applies `TIOCSWINSZ`
+directly on the fd it was handed.
 
 ## Session lifecycle
 

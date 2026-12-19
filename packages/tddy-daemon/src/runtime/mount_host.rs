@@ -405,6 +405,10 @@ impl BuildContext {
         let config = &self.config;
         let options = &self.options;
         let tddy_data_dir = &self.identity.keys.tddy_data_dir;
+        // Cross-user PTY spawns go through the supervisor: the manager learns the backend here,
+        // beside every other surface that already carries it, so a supervised session starts as
+        // its OS user instead of refusing with `CannotBecomeUser`.
+        shared_cli_manager.set_spawn_backend(options.spawn_backend.clone());
         tddy_session_lifecycle::connection_service::DaemonSessionHost::new(
             config.clone(),
             sessions_base_resolver.clone(),
