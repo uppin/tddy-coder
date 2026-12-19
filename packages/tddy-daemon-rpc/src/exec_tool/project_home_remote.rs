@@ -20,6 +20,8 @@
 //!
 //! Feature doc: docs/ft/daemon/project-concept.md § Project-home tools.
 
+use std::sync::Arc;
+
 use tddy_core::session_lifecycle::{unified_session_dir_path, validate_session_id_segment};
 use tddy_core::session_metadata::is_orchestrator_role;
 use tddy_daemon_kernel::daemon_identity::local_instance_id_for_config;
@@ -41,12 +43,31 @@ use tddy_tool_engine::work_queue_tools::{is_stack_tool, WorkQueueCaller};
 use tddy_tool_engine::EXEC_TOOL_SERVICE;
 use tddy_worktree_service::session_target::{CodebaseHalf, HomeCaller};
 
+use super::home_caller_confirmation::{
+    confirm_home_caller, confirmation_deadline, ConfirmedCaller, SessionsAsker,
+};
 use super::ExecToolRpcHandler;
 
 const SESSION_SERVICE: &str = "session.SessionService";
 
-/// One peer's answer to `ListSessions`: the peer asked, and what it said.
-type PeerSessionsAnswer = (String, Result<Option<ListSessionsResponse>, Status>);
+/// `ListSessions` with the caller's token, asked of a peer through the common room.
+struct PeerSessionsAsker {
+    routing: PeerRouting,
+    session_token: String,
+}
+
+#[async_trait::async_trait]
+impl SessionsAsker for PeerSessionsAsker {
+    async fn list_sessions(&self, peer: &str) -> Result<Option<ListSessionsResponse>, Status> {
+        let ask = ListSessionsRequest {
+            session_token: self.session_token.clone(),
+            include_peers: false,
+        };
+        self.routing
+            .rpc_served_by_peer(SESSION_SERVICE, "ListSessions", peer, &ask)
+            .await
+    }
+}
 
 impl ExecToolRpcHandler {
     /// Serve a project-home tool call whose calling session this daemon does not hold, once the
@@ -58,6 +79,7 @@ impl ExecToolRpcHandler {
     pub(super) async fn serve_project_home_for_caller_held_elsewhere(
         &self,
         req: &ExecuteToolRequest,
+        forwarded_by: Option<&str>,
     ) -> Result<Option<ExecuteToolResponse>, Status> {
         if !is_project_home_tool(&req.tool_name)
             && !is_project_home_git_tool(&req.tool_name)
@@ -77,7 +99,13 @@ impl ExecToolRpcHandler {
         if unified_session_dir_path(&sessions_base, &req.session_id).is_dir() {
             return Ok(None);
         }
-        let (home, owner, listed_role) = self.home_caller_confirmed_at_owner(req).await?;
+        let confirmed = self.confirm_caller_at_owner(req, forwarded_by).await?;
+        let owner = confirmed.owner;
+        let listed_role = confirmed.listed_role;
+        let home = HomeCaller {
+            session_id: confirmed.session_id,
+            project_id: confirmed.project_id,
+        };
         if let Some(host) = target_daemon_instance_id(&req.args_json)
             .filter(|host| *host != local_instance_id_for_config(&self.config))
         {
@@ -158,84 +186,41 @@ impl ExecToolRpcHandler {
         Ok(Some(port.execute(&home, req).await))
     }
 
-    /// Ask every other eligible daemon, at once, for the sessions `req`'s caller may see: one task
-    /// per peer, each answering with the peer it asked.
-    fn ask_every_peer_for_sessions(
+    /// The calling session as the daemon that owns it reports it: the forwarding daemon is asked
+    /// first, then every other eligible daemon at once, and only a row the owner reports for itself
+    /// is believed ([`confirm_home_caller`]). Whether the listed role entitles the caller to the
+    /// tool it called is decided by the caller of this, per tool family.
+    async fn confirm_caller_at_owner(
         &self,
         req: &ExecuteToolRequest,
-    ) -> Vec<tokio::task::JoinHandle<PeerSessionsAnswer>> {
+        forwarded_by: Option<&str>,
+    ) -> Result<ConfirmedCaller, Status> {
+        // TODO(start-parity): a conversation spawner (a grill-me session) held on another host
+        // is refused by the project-home branch, though its own host serves it the start tools
+        // and the permission answer. The listing names the session's role but not its recipe,
+        // so this host cannot confirm the capability. See
+        // docs/dev/todo/2026-10-26-forwarded-conversation-spawner-is-refused-the-start-tools.md
         let local_id = local_instance_id_for_config(&self.config);
-        let ask = ListSessionsRequest {
+        let peers: Vec<String> = other_hosts(&self.peer_routing, &local_id).collect();
+        let asker = Arc::new(PeerSessionsAsker {
+            routing: self.peer_routing.clone(),
             session_token: req.session_token.clone(),
-            include_peers: false,
-        };
-        other_hosts(&self.peer_routing, &local_id)
-            .map(|peer| {
-                let routing = self.peer_routing.clone();
-                let ask = ask.clone();
-                tokio::spawn(async move {
-                    let answer = routing
-                        .rpc_served_by_peer::<_, ListSessionsResponse>(
-                            SESSION_SERVICE,
-                            "ListSessions",
-                            &peer,
-                            &ask,
-                        )
-                        .await;
-                    (peer, answer)
-                })
-            })
-            .collect()
-    }
-
-    /// The calling session as the daemon that owns it reports it, with that daemon's instance id
-    /// and the role its `ListSessions` row lists for it; PERMISSION_DENIED when no daemon reports
-    /// the session as its own. Every other eligible daemon is asked, and only a row the owner
-    /// reports for itself is believed. Whether that role entitles the caller to the tool it called
-    /// is decided by the caller of this, per tool family.
-    async fn home_caller_confirmed_at_owner(
-        &self,
-        req: &ExecuteToolRequest,
-    ) -> Result<(HomeCaller, String, String), Status> {
-        for asked in self.ask_every_peer_for_sessions(req) {
-            let (peer, answer) = asked.await.map_err(|e| {
-                Status::internal(format!("asking a daemon for its sessions failed: {e}"))
-            })?;
-            let listed = match answer {
-                Ok(Some(listed)) => listed,
-                Ok(None) => continue,
-                Err(status) => {
-                    log::info!(
-                        "project-home caller {}: daemon {peer} could not be asked for its sessions: {}",
-                        req.session_id,
-                        status.message()
-                    );
-                    continue;
-                }
-            };
-            let Some(owned) = listed
-                .sessions
-                .into_iter()
-                .find(|s| s.session_id == req.session_id && s.daemon_instance_id == peer)
-            else {
-                continue;
-            };
-            // TODO(start-parity): a conversation spawner (a grill-me session) held on another host
-            // is refused by the project-home branch, though its own host serves it the start tools
-            // and the permission answer. The listing names the session's role but not its recipe,
-            // so this host cannot confirm the capability. See
-            // docs/dev/todo/2026-10-26-forwarded-conversation-spawner-is-refused-the-start-tools.md
-            let listed_role = owned.session_role.clone();
-            let home = HomeCaller {
-                session_id: owned.session_id,
-                project_id: owned.project_id,
-            };
-            return Ok((home, peer, listed_role));
-        }
-        Err(Status::permission_denied(format!(
-            "tool {} is refused: no daemon confirms session {} as a project-home session",
-            req.tool_name, req.session_id
-        )))
+        });
+        confirm_home_caller(
+            asker,
+            &req.session_id,
+            forwarded_by,
+            &peers,
+            confirmation_deadline(self.config.peer_forward_timeout()),
+        )
+        .await
+        .map_err(|refused| {
+            Status::permission_denied(format!(
+                "tool {} is refused: {}",
+                req.tool_name,
+                refused.message()
+            ))
+        })
     }
 
     /// The target host's answer to a `TerminateSession` tool call naming another host: the same

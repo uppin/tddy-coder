@@ -485,7 +485,7 @@ async fn a_forwarded_rpc_to_a_peer_that_stopped_answering_fails_within_its_deadl
     assert!(
         status
             .message
-            .contains(&format!("timed out after {FORWARD_DEADLINE_SECS}s")),
+            .contains(&format!("no answer within {FORWARD_DEADLINE_SECS} s")),
         "the error must name the configured deadline: {status:?}"
     );
     assert!(

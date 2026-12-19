@@ -310,7 +310,7 @@ async fn a_stream_that_goes_quiet_ends_with_one_deadline_error() {
     assert_eq!(
         terminal.expect_err("an idle stream ends in an error").message,
         format!(
-            "forwarding project.ProjectService/AddProjectToHost to daemon peer-daemon-1 timed out after {}s: the peer is in the common room but its RPC participant did not answer",
+            "forwarding project.ProjectService/AddProjectToHost to daemon peer-daemon-1: no answer within {} s",
             PEER_FORWARD_STREAM_IDLE_TIMEOUT.as_secs()
         )
     );
@@ -359,7 +359,7 @@ async fn a_stream_that_is_never_opened_is_reported_as_timed_out() {
         code_and_message(refused),
         (
             Code::DeadlineExceeded,
-            "forwarding project.ProjectService/AddProjectToHost to daemon peer-daemon-1 timed out after 30s: the peer is in the common room but its RPC participant did not answer".to_string()
+            "forwarding project.ProjectService/AddProjectToHost to daemon peer-daemon-1: no answer within 30 s".to_string()
         )
     );
 }
