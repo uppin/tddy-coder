@@ -87,3 +87,32 @@ Both fail on master: the answer carries `installed_sha256: None` / `null`.
 ## Refactoring needed
 
 ## Validation results
+
+### /validate-changes (2026-12-19)
+
+**Risk summary:** Critical 0 · Warning 0 · Info 2. Ordinary branch (base `master`), no stack gate.
+Snapshot mode: full (off).
+
+| File | Result |
+|---|---|
+| `packages/tddy-host-roster/src/roster.rs` | ✅ answers `store.launch_scripts(..)?.scripts` after recording; error propagates with `?`, no unwrap, no fallback |
+| `packages/tddy-host-roster/tests/host_launch_install_roster_acceptance.rs` | ✅ new test asserts the install's own answer; Given/When/Then |
+| `packages/tddy-daemon-rpc/tests/host_tools_acceptance.rs` | ✅ new test asserts the `InstallHostLaunchScripts` answer itself |
+| `packages/tddy-host-roster/docs/code-issues/oversized-file-roster.md` | ✅ measurement row 518 → 519 |
+
+**Changeset sync:** every Scope item ✅ Complete; nothing added beyond the plan.
+
+**Build / tests (scoped, local):** `./test -p tddy-host-roster -p tddy-daemon-rpc` — 991 passed,
+9 failed. All 9 (`sandboxed_codebase_{lifecycle,placement,seatbelt}_*` ×7,
+`worktree_tools_acceptance::delete_worktree_refuses_*` ×2; jail startup fails with
+`/bin/cat: illegal option -- -`) fail identically with `master`'s `roster.rs` — pre-existing on this
+macOS host, not this change. Both new acceptance tests pass.
+
+**Clippy:** blocked locally for both packages by the known pre-existing
+`tddy-session-activity/src/session_deletion.rs:10` unused import on this host's toolchain; CI's
+clippy is the gate.
+
+- ℹ The answer now reflects the store at read time: a concurrent `put_launch_script` landing between
+  the record and the re-read shows the new body as not installed — which is the truth, and what
+  `GetHostLaunchScripts` would say.
+- ℹ One extra store read per install (a small YAML file).
