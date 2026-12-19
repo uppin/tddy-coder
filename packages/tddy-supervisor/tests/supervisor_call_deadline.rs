@@ -121,6 +121,7 @@ fn a_relayed_spawn() -> SpawnRelayedRequest {
         env: Default::default(),
         working_dir: None,
         relay_socket: PathBuf::from("/tmp/relay.sock"),
+        stderr_socket: None,
         scope: None,
     }
 }

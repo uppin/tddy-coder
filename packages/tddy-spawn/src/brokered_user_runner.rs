@@ -15,14 +15,15 @@ use tddy_remote_shell::RemoteShell as _;
 
 use crate::supervisor_client::SpawnBackendChoice;
 
-/// What one brokered run produced: the exit status and the whole of stdout. A relayed run's
-/// stderr is logged by the supervisor, as the relayed shell's already is.
+/// What one brokered run produced: the exit status and the whole of stdout and stderr.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct UserRunOutput {
     /// The child's exit code, or -1 when it was ended by a signal.
     pub status: i32,
     /// Everything the child wrote to stdout.
     pub stdout: Vec<u8>,
+    /// Everything the child wrote to stderr.
+    pub stderr: Vec<u8>,
 }
 
 /// Runs one program as one OS user and captures its output.
@@ -105,6 +106,7 @@ impl BrokeredUserRunner for BackendUserRunner {
         Ok(UserRunOutput {
             status: output.status,
             stdout: output.stdout,
+            stderr: output.stderr,
         })
     }
 }

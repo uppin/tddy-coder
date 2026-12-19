@@ -280,10 +280,14 @@ Either failure is the opaque `Denied`, and the socket is connected **before** th
 forks nothing.
 
 **The relay.** `ForkBroker` forks the child with all three streams piped (`StdioMode::Piped`) and
-returns the supervisor's ends (`ChildStdio`); `relay::pump` copies the socket into the child's stdin
-and its stdout out to the socket (`tokio::io::copy`), and logs stderr at debug — the protocol rides
-stdout. End of input from the caller is a stop: the session is stopped with the host's
-`shutdown_grace_secs`, so a daemon that goes away leaves no agent running as somebody else's user.
+returns the supervisor's ends (`ChildStdio`); `relay::pump_with_stderr` copies the socket into the
+child's stdin and its stdout out to the socket (`tokio::io::copy`). When the request names
+`stderr_socket`, the child's stderr is copied to that caller-owned socket (same ownership gate as
+`relay_socket`, connected before the fork); when it does not, stderr is logged at debug — the
+protocol rides stdout. A caller stdin half-close (`SHUT_WR` with the read half still open) closes
+only the child's stdin, so a child that reads stdin to EOF runs to completion; a full peer hangup
+still stops the session with the host's `shutdown_grace_secs`, so a daemon that goes away leaves no
+agent running as somebody else's user.
 Exit status and explicit stops travel over the existing `SessionStatus` / `StopSession`, keyed by the
 returned pid; `SignalSession(pid, signal)` delivers a signal to that pid alone (under the session table's lock, so the reap cannot overtake the check) and is denied for a pid the supervisor never spawned. `SpawnRelayedRequest.scope` (wire field 7) names a cgroup scope the child joins before
 it drops privilege; the daemon names none yet ([backlog](../../../docs/dev/todo/2026-11-09-daemon-creates-no-cgroup-scope-for-supervised-spawns.md)).

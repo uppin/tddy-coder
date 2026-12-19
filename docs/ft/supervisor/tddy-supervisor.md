@@ -129,8 +129,13 @@ is a stdio mode, not a trust class: it passes exactly the gates `SpawnSession` d
 authorization, the session user, `exec_roots`, the env rule). The supervisor connects to the daemon's
 socket only if the path is absolute, is a socket (not a symlink to one) owned by the calling uid, and
 the listener's `SO_PEERCRED` uid is that uid; any failure is the opaque denial and nothing is forked.
-The child's exit status and a stop travel over `SessionStatus` / `StopSession`; a daemon that closes
-the connection stops the child. The request may name a cgroup scope to join.
+The request may also name a `stderr_socket` — a second caller-owned socket under the same gate, for
+the child's stderr — and a cgroup scope to join. A caller that shuts down its stdin write half while
+keeping its read half open gives the child stdin EOF without stopping it; a caller that closes the
+whole socket stops the child. The child's exit status and a stop travel over `SessionStatus` /
+`StopSession`. `OsUserShell` relays over this request with a per-user `PATH` and returns the child's
+stderr in `ExecOutput.stderr` / `StreamedExec.stderr`; `BackendUserRunner` surfaces it as
+`UserRunOutput.stderr`.
 
 ### Streamed spawns and clones
 
@@ -186,7 +191,7 @@ owning declared services:
 | `ListServices` / `StartService` / `StopService` | by name from the root-owned config; a caller can never name a binary |
 | `SpawnSession` | a binary under `exec_roots` as an allowed OS user, optionally in a cgroup scope |
 | `SpawnSandbox` | the same, jailed: user/mount/net namespaces, bind mounts, private root |
-| `SpawnRelayed` | the same, with stdin/stdout relayed over the daemon's unix socket |
+| `SpawnRelayed` | the same, with stdin/stdout relayed over the daemon's unix socket, an optional `stderr_socket` under the same caller-ownership gate, and stdin half-close (caller `SHUT_WR` ends the child's stdin, full hangup stops it) |
 | `SpawnStreamed` | the same, its stderr **streamed**: `Started{pid}`, one `Line` per stderr line, `Exited{code, signal, stderr_tail}`; a refusal fails the call. `StopSession(pid)` stops it, as does the caller hanging up |
 | `SessionStatus` / `StopSession` | the supervisor reaps its own children, so it is the only process that can answer |
 | `SignalSession(pid, signal)` | delivers one signal (1–64) to the process of a session it spawned, not its group; answers with its `SessionStatus`. A pid it never spawned is denied, and an exited session is reported, not signalled |
@@ -355,6 +360,10 @@ slow clone. Neither deadline is configurable.
 - [x] No coding-agent name appears in `tddy-supervisor`'s non-test `src/`, `proto/`, or the supervisor templates (a guard scan).
 - [x] A fresh install renders `exec_roots` naming the bin dir and the resolved git, ssh-add, ssh-keygen and sh files; a reinstall adds the sh file to an existing policy once.
 - [x] The daemon's relay refusal names `exec_roots` and the env rule, not the removed keys.
+- [x] A relayed child that reads stdin to EOF and writes to both stdout and stderr completes when the caller half-closes stdin, with all stdout on `relay_socket` and all stderr on `stderr_socket`; a caller that drops the whole socket stops the child.
+- [x] A `SpawnRelayedRequest` naming a `stderr_socket` owned by another user, a symlink, or a relative path is refused and spawns nothing.
+- [x] `OsUserShell::exec` and `OsUserShell::streamed` over the supervisor return the child's stderr, survive caller stdin shutdown, resolve standard commands via a per-user `PATH`, and reach the supervisor socket when the daemon is unprivileged and the target user is another account.
+- [x] `BackendUserRunner::run_as_user` returns the program's stderr in `UserRunOutput.stderr` on direct and supervised runs.
 - [ ] **Not yet proven on a real host:** a session for OS user `alice` running as `alice` while the daemon runs as `tddy`; enforced cgroup limits; `stop_session` against a live supervisor; a second account refused a `connect` to another user's daemon socket. These need root plus a second account, and are the subject of a planned VM-backed acceptance test — see [docs/dev/TODO.md](../../dev/TODO.md).
 
 ## Related

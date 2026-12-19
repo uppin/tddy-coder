@@ -29,6 +29,7 @@ fn a_relayed_spawn(tool: &Path, socket: &Path) -> SpawnRelayedRequest {
         env: Default::default(),
         working_dir: None,
         relay_socket: socket.to_path_buf(),
+        stderr_socket: None,
         scope: None,
     }
 }

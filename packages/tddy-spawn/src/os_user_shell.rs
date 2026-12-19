@@ -10,12 +10,11 @@
 //!
 //! - **Forked worker** — a local child of this process, its privilege dropped in `pre_exec`; all
 //!   three pipes and the exit code are its own.
-//! - **Supervisor relayed spawn** — the supervisor connects to a private socket of this process
-//!   and relays stdin and stdout over it, and *logs* the child's stderr instead of relaying it
+//! - **Supervisor relayed spawn** — the supervisor connects to private sockets of this process
+//!   and relays stdin and stdout over one and the child's stderr over another
 //!   (`tddy_supervisor::relay`); the exit code travels over `SessionStatus`, keyed by the pid the
-//!   spawn returned. A relayed command's stderr is therefore empty here, and its stdin must stay
-//!   open for the command's whole life: the relay ends the child when the caller's end of input
-//!   closes.
+//!   spawn returned. Caller stdin half-close (`SHUT_WR`) ends the child's stdin without stopping
+//!   it, so a command that reads stdin to EOF still runs to its own exit.
 //!
 //! TODO(agent-key-loader): a relayed load's failure report and its wrong-passphrase retry read
 //! `ssh-add`'s stderr tail, which the supervisor's relay does not carry — the relay protocol would
@@ -44,9 +43,7 @@ use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
 use crate::supervisor_client::{connect_supervisor, SpawnBackendChoice};
 
 #[cfg(unix)]
-use tddy_daemon_kernel::privilege_drop::{
-    plan_privilege_change, resolve_target_account, PrivilegeChange,
-};
+use tddy_daemon_kernel::privilege_drop::resolve_target_account;
 
 /// The shell of the daemon host, and the program the supervisor is asked to run.
 const SH: &str = "/bin/sh";
@@ -97,7 +94,9 @@ impl OsUserShell {
     /// as `pre_exec` steps, the way the spawn worker starts every session child.
     #[cfg(unix)]
     fn forked_command(&self, command: &str) -> Result<tokio::process::Command, RemoteShellError> {
-        use tddy_daemon_kernel::privilege_drop::{plan_privilege_change, resolve_target_account};
+        use tddy_daemon_kernel::privilege_drop::{
+            plan_privilege_change, resolve_target_account, PrivilegeChange,
+        };
 
         let refused = |what: String| {
             RemoteShellError::Spawn(format!(
@@ -146,8 +145,31 @@ impl OsUserShell {
         Ok(cmd)
     }
 
-    /// The environment a relayed spawn is given: the OS user's home, and the agent socket when one
-    /// was given. The supervisor forces `HOME`/`USER`/`LOGNAME` from the account itself.
+    /// The `PATH` a relayed command runs with for a user whose home is `home`:
+    /// `<home>/.local/bin`, any configured `spawn_path_extra` from `<home>/.tddy/config.yaml`,
+    /// and standard POSIX system directories (`/usr/local/bin:/usr/bin:/bin`).
+    #[cfg(unix)]
+    pub fn relayed_path_for_home(home: &Path) -> String {
+        let mut entries = vec![home.join(".local/bin").display().to_string()];
+        if let Some(extra) = tddy_daemon_kernel::user_paths::spawn_path_extra_for_home(home)
+            .map(|extra| extra.trim().to_string())
+            .filter(|extra| !extra.is_empty())
+        {
+            entries.push(extra);
+        }
+        entries.push("/usr/local/bin:/usr/bin:/bin".to_string());
+        entries.join(":")
+    }
+
+    /// The environment a relayed spawn is given: the OS user's home, `PATH`, and the agent socket
+    /// when one was given. The supervisor forces `HOME`/`USER`/`LOGNAME` from the account itself.
+    #[cfg(unix)]
+    pub fn relayed_env_for_user(&self) -> Result<BTreeMap<String, String>, RemoteShellError> {
+        self.relayed_env()
+    }
+
+    /// The environment a relayed spawn is given: the OS user's home, `PATH`, and the agent socket
+    /// when one was given. The supervisor forces `HOME`/`USER`/`LOGNAME` from the account itself.
     #[cfg(unix)]
     fn relayed_env(&self) -> Result<BTreeMap<String, String>, RemoteShellError> {
         let mut env = BTreeMap::new();
@@ -163,13 +185,18 @@ impl OsUserShell {
                 ))
             })?
             .home;
+        env.insert(
+            "PATH".to_string(),
+            Self::relayed_path_for_home(Path::new(&home)),
+        );
         env.insert("HOME".to_string(), home);
         Ok(env)
     }
 
-    /// Ask the supervisor to run `command` as `os_user`, and take the relay stream its stdio
-    /// travels on: this process binds a private socket, the supervisor connects to it, and the
-    /// child's stdout comes back over it while what is written goes to its stdin.
+    /// Ask the supervisor to run `command` as `os_user`, and take the relay streams its stdio
+    /// travels on: this process binds private sockets, the supervisor connects to them, and the
+    /// child's stdout comes back over one (what is written goes to its stdin) and its stderr over
+    /// the other.
     #[cfg(unix)]
     async fn relayed_spawn(
         &self,
@@ -178,6 +205,9 @@ impl OsUserShell {
     ) -> Result<RelayedChild, RemoteShellError> {
         let relay = bind_private_relay_socket().map_err(|error| {
             RemoteShellError::Spawn(format!("binding the relay socket: {error}"))
+        })?;
+        let stderr_relay = bind_private_relay_socket().map_err(|error| {
+            RemoteShellError::Spawn(format!("binding the relay stderr socket: {error}"))
         })?;
         let client = connect_supervisor(socket_path).await.map_err(|error| {
             RemoteShellError::Spawn(format!(
@@ -192,6 +222,7 @@ impl OsUserShell {
             env: self.relayed_env()?,
             working_dir: None,
             relay_socket: relay.path.clone(),
+            stderr_socket: Some(stderr_relay.path.clone()),
             scope: None,
         };
         let spawned = client.spawn_relayed(request).await.map_err(|error| {
@@ -212,10 +243,26 @@ impl OsUserShell {
             .map_err(|error| {
                 RemoteShellError::Spawn(format!("accepting the supervisor's relay: {error}"))
             })?;
+        let (stderr, _) =
+            tokio::time::timeout(RELAY_ACCEPT_DEADLINE, stderr_relay.listener.accept())
+                .await
+                .map_err(|_| {
+                    RemoteShellError::Spawn(
+                        "the supervisor accepted the relayed spawn but never connected to the \
+                         relay stderr socket"
+                            .to_string(),
+                    )
+                })?
+                .map_err(|error| {
+                    RemoteShellError::Spawn(format!(
+                        "accepting the supervisor's relay stderr: {error}"
+                    ))
+                })?;
         Ok(RelayedChild {
             client,
             pid: spawned.pid,
             stream,
+            stderr,
         })
     }
 
@@ -239,9 +286,9 @@ impl OsUserShell {
         })
     }
 
-    /// One relayed command to its end: its stdin written (the write half is left open — the relay
-    /// ends the child when the caller's end of input closes), its stdout read to the end, and its
-    /// exit asked of the supervisor.
+    /// One relayed command to its end: its stdin written and half-closed (`SHUT_WR`, so a child
+    /// reading stdin to EOF runs on), its stdout and stderr drained together, and its exit asked
+    /// of the supervisor.
     #[cfg(unix)]
     async fn exec_relayed(
         &self,
@@ -252,20 +299,27 @@ impl OsUserShell {
             client,
             pid,
             stream,
+            stderr,
         } = self.relayed_spawn(socket_path, &request.command).await?;
         let work = async {
             let (mut reader, mut writer) = stream.into_split();
             if let Some(bytes) = &request.stdin {
                 let _ = writer.write_all(bytes).await;
             }
+            let _ = writer.shutdown().await;
+            let mut stderr = stderr;
             let mut stdout = Vec::new();
-            let _ = reader.read_to_end(&mut stdout).await;
+            let mut stderr_bytes = Vec::new();
+            let _ = tokio::join!(
+                reader.read_to_end(&mut stdout),
+                stderr.read_to_end(&mut stderr_bytes),
+            );
             // The child's stdout ending is its exit; the supervisor holds the code.
             let status = relayed_exit(&client, pid).await?;
             Ok::<ExecOutput, RemoteShellError>(ExecOutput {
                 status,
                 stdout,
-                stderr: Vec::new(),
+                stderr: stderr_bytes,
             })
         };
         match tokio::time::timeout(request.deadline, work).await {
@@ -282,7 +336,7 @@ impl OsUserShell {
     }
 
     /// A relayed streamed command: its stdin and stdout are the relay stream's two halves, its
-    /// stderr is empty (the supervisor logs it), and its exit is the supervisor's report.
+    /// stderr is the supervisor-relayed stderr stream, and its exit is the supervisor's report.
     #[cfg(unix)]
     async fn streamed_relayed(
         &self,
@@ -293,12 +347,13 @@ impl OsUserShell {
             client,
             pid,
             stream: relay,
+            stderr,
         } = self.relayed_spawn(socket_path, command).await?;
         let (reader, writer) = relay.into_split();
         Ok(StreamedExec {
             stdin: Box::new(writer),
             stdout: Box::new(reader),
-            stderr: Box::new(tokio::io::empty()),
+            stderr: Box::new(stderr),
             exit: StreamedExit::new(async move { relayed_exit(&client, pid).await }),
         })
     }
@@ -337,12 +392,13 @@ async fn relayed_exit(client: &SupervisorClient, pid: u32) -> Result<i32, Remote
     }
 }
 
-/// A supervisor-relayed child: the relay stream and the standing to ask about (and stop) it.
+/// A supervisor-relayed child: the relay streams and the standing to ask about (and stop) it.
 #[cfg(unix)]
 struct RelayedChild {
     client: SupervisorClient,
     pid: u32,
     stream: tokio::net::UnixStream,
+    stderr: tokio::net::UnixStream,
 }
 
 /// A listening socket only this process may hand the supervisor, removed with itself.
@@ -402,7 +458,8 @@ impl OsUserShell {
     /// supervisor, and under one too when `os_user` is this process's own user — no
     /// privilege is needed to become oneself, so brokering it only adds a failure mode
     /// (the supervisor socket's permissions) to a command this process may simply run.
-    /// The verdict is `plan_privilege_change`'s, the same one the session spawner uses.
+    /// Any other user relays to the supervisor, which becomes that user itself: this
+    /// process's own inability to switch users is no refusal.
     #[cfg(unix)]
     fn runs_locally(&self) -> Result<bool, RemoteShellError> {
         match &self.backend {
@@ -417,11 +474,7 @@ impl OsUserShell {
                 };
                 let target =
                     resolve_target_account(&self.os_user).map_err(|e| refused(e.to_string()))?;
-                match plan_privilege_change(target) {
-                    Ok(PrivilegeChange::None) => Ok(true),
-                    Ok(PrivilegeChange::Drop(_)) => Ok(false),
-                    Err(error) => Err(refused(error.to_string())),
-                }
+                Ok(target.is_this_process())
             }
         }
     }
@@ -589,6 +642,27 @@ mod tests {
         assert!(
             count.is_err(),
             "expected a group list outside `c_int`'s range to be refused, got {count:?}"
+        );
+    }
+
+    #[test]
+    fn relayed_path_for_home_prepends_local_bin_and_includes_standard_dirs() {
+        // Given a target user's home directory
+        let home = Path::new("/home/mantas");
+
+        // When computing the relayed PATH for that home
+        let path = OsUserShell::relayed_path_for_home(home);
+
+        // Then `<home>/.local/bin` leads and `/usr/local/bin:/usr/bin:/bin` are included
+        let entries: Vec<&str> = path.split(':').collect();
+        assert_eq!(
+            entries.first().copied(),
+            Some("/home/mantas/.local/bin"),
+            "expected `~/.local/bin` first in PATH `{path}`"
+        );
+        assert!(
+            entries.contains(&"/usr/bin") && entries.contains(&"/bin"),
+            "expected standard POSIX dirs in PATH `{path}`"
         );
     }
 }

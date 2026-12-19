@@ -82,6 +82,7 @@ pub async fn start_relayed(
         env: command.env.iter().cloned().collect::<BTreeMap<_, _>>(),
         working_dir: command.cwd.clone(),
         relay_socket: socket.path.clone(),
+        stderr_socket: None,
         scope,
     };
     endpoint
