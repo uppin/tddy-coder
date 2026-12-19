@@ -5,11 +5,15 @@
 mod support;
 
 use std::path::{Path, PathBuf};
+#[cfg(target_os = "linux")]
 use std::time::Duration;
 
 use support::{a_service, a_supervisor, current_username, DenialAssertions};
+#[cfg(target_os = "linux")]
 use tddy_supervisor::pty_broker::recv_fd_over_socket;
-use tddy_supervisor::{SessionState, SpawnPtyRequest};
+#[cfg(target_os = "linux")]
+use tddy_supervisor::SessionState;
+use tddy_supervisor::SpawnPtyRequest;
 use tokio::net::UnixListener;
 
 #[cfg(target_os = "linux")]

@@ -4,10 +4,13 @@
 mod support;
 
 use std::path::{Path, PathBuf};
+#[cfg(target_os = "linux")]
 use std::time::Duration;
 
 use support::{a_service, a_supervisor, current_username, DenialAssertions};
-use tddy_supervisor::{SessionState, SpawnRelayedRequest};
+#[cfg(target_os = "linux")]
+use tddy_supervisor::SessionState;
+use tddy_supervisor::SpawnRelayedRequest;
 use tokio::net::UnixListener;
 
 #[cfg(target_os = "linux")]
