@@ -4,7 +4,7 @@
 **Category:** oversized-file
 **Detected:** 2026-12-14 — `/pr-wrap` step 3.5 file-length gate over PR #1239 (`#host-launch` 5/5);
 measured to the first `#[cfg(test)]`
-**Metrics:** **518 production lines** (459 on the stack base `1ea12d57`) · budget 500 · 1.04× over
+**Metrics:** **519 production lines** (459 on the stack base `1ea12d57`) · budget 500 · 1.04× over
 **Restructure:** not designed — the worktree-scope store and key normalisation beside the
 host-scope roster they extend is the obvious seam
 **Status:** Open — pushed past 500 by #1239 (+59); split deferred to a follow-up after the
@@ -16,6 +16,7 @@ host-scope roster they extend is the obvious seam
 | Run | Production lines | Note |
 |---|---|---|
 | 2026-12-14 | 459 → 518 | #1239: the worktree script scope on the roster model, its repository key and the put/get set. Not split: operator ruling defers all splits in this streak |
+| 2026-12-19 | 518 → 519 | #1256: the install answers the set read back from the store after recording. One-line bug fix; split still deferred |
 
 ## What would close it
 

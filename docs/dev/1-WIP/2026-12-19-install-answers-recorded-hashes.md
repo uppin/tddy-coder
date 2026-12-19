@@ -37,9 +37,9 @@ copies it read before recording.
 ## Scope
 
 - [x] Create changeset
-- [ ] `HostRoster::install_launch_scripts` answers the scripts as the store holds them after
+- [x] `HostRoster::install_launch_scripts` answers the scripts as the store holds them after
       recording (read back from the store — the single source of truth), not the pre-install copies
-- [ ] Update the `oversized-file-roster.md` measurement row
+- [x] Update the `oversized-file-roster.md` measurement row (518 → 519)
 
 ## Technical changes
 
