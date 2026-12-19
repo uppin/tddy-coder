@@ -115,7 +115,12 @@ impl crate::launch_ports::LaunchSessions {
         metadata.harness_resume_token =
             settled_resume_token(&self.cli_manager, &req.session_id, &session_dir).await?;
         let session_agent = self
-            .agent_to_launch(kind.clone(), &target_shell, metadata.tmux_session.is_some())
+            .agent_to_launch(
+                kind.clone(),
+                &target_shell,
+                metadata.tmux_session.is_some(),
+                os_user,
+            )
             .await?;
         // A resumed target session first asks whether the key its git uses there still works
         // without this machine (`#target-key` 1/3) — before anything is re-wired. A resume may

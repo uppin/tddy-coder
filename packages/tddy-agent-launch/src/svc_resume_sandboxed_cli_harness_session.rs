@@ -22,7 +22,8 @@ use crate::cli_harness_jail::{
 use crate::cursor_from_spec::node_launcher_of;
 use crate::effort_launch::effort_launch;
 use crate::harness_from_spec::{
-    harness_template_params, resolve_session_agent, CliSessionAgent, CliSessionType, HarnessLaunch,
+    harness_template_params, resolve_session_agent_for_user, CliSessionAgent, CliSessionType,
+    HarnessLaunch,
 };
 use crate::launch_ports::LaunchSessions;
 use crate::relaunch_jail_dirs::{prepare_relaunch_dirs, refresh_relaunch_context_dir};
@@ -94,7 +95,8 @@ impl LaunchSessions {
         metadata: SessionMetadata,
     ) -> Result<Response<ResumeSessionResponse>, Status> {
         // Resolved before the running jail is stopped: a resume the host cannot launch leaves it running.
-        let session_agent = resolve_session_agent(&self.coding_agents, kind.clone())?;
+        let session_agent =
+            resolve_session_agent_for_user(&self.coding_agents, kind.clone(), os_user).await?;
         self.stop_previous_run(&req.session_id, metadata.pid).await;
 
         let worktree_path = metadata

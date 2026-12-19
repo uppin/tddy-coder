@@ -20,7 +20,9 @@ use tddy_remote_shell::{ExecRequest, RemoteShell};
 use tddy_rpc::Status;
 use tddy_service::proto::session::StartSessionRequest;
 
-use crate::harness_from_spec::{resolve_session_agent, CliSessionAgent, CliSessionType};
+use crate::harness_from_spec::{
+    resolve_session_agent_for_user, CliSessionAgent, CliSessionType,
+};
 use crate::launch_ports::LaunchSessions;
 use crate::remote_agent_launch::{probe_agent_on_target, tab_launch_status};
 use crate::spec_launch::HostCodingAgents;
@@ -29,8 +31,8 @@ use crate::spec_launch::HostCodingAgents;
 /// it on this host: its spec, and a tool whose `command` **and** `binary` are the spec's bare
 /// command (`claude`, `agent`) — what the target's login `PATH` resolves and the launch on the
 /// target runs — never a path of this host, even when this host has the agent installed. The
-/// agent's deps (`tddy-tools`) are resolved on this host as [`resolve_session_agent`] resolves
-/// them: the daemon runs them itself.
+/// agent's deps (`tddy-tools`) are resolved on this host as
+/// [`crate::harness_from_spec::resolve_session_agent`] resolves them: the daemon runs them itself.
 ///
 /// `FAILED_PRECONDITION` for an agent the installed coding agents do not register, and for a dep
 /// this host does not hold, naming it.
@@ -276,20 +278,22 @@ impl LaunchSessions {
         .await
     }
 
-    /// The coding agent a CLI session of `kind` runs, settled where it runs: with no `target`,
-    /// resolved on this host ([`resolve_session_agent`]); on the target `target` reaches, read from
-    /// its spec without a host binary ([`resolve_session_agent_for_target`]) and then asked of the
-    /// target ([`require_the_agent_on_the_target`]) — and, for a tmux run there, tmux too
-    /// ([`require_tmux_on_the_target`]). A start settles it before its prelude and its
-    /// worktree cut, a resume before it re-wires anything.
+    /// The coding agent a CLI session of `kind` runs as `os_user`, settled where it runs: with
+    /// no `target`, resolved on this host for that user
+    /// ([`crate::harness_from_spec::resolve_session_agent_for_user`]); on the target `target`
+    /// reaches, read from its spec without a host binary ([`resolve_session_agent_for_target`])
+    /// and then asked of the target ([`require_the_agent_on_the_target`]) — and, for a tmux run
+    /// there, tmux too ([`require_tmux_on_the_target`]). A start settles it before its prelude and
+    /// its worktree cut, a resume before it re-wires anything.
     pub(crate) async fn agent_to_launch(
         &self,
         kind: CliSessionType,
         target: &Option<Arc<dyn RemoteShell>>,
         in_tmux: bool,
+        os_user: &str,
     ) -> Result<CliSessionAgent, Status> {
         let Some(shell) = target else {
-            return resolve_session_agent(&self.coding_agents, kind);
+            return resolve_session_agent_for_user(&self.coding_agents, kind, os_user).await;
         };
         let session_agent = resolve_session_agent_for_target(&self.coding_agents, kind)?;
         require_the_agent_on_the_target(&**shell, &session_agent).await?;
