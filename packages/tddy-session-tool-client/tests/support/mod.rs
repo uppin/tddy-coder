@@ -202,6 +202,7 @@ pub fn a_session_reaching_its_daemon_over_http(daemon_url: &str) {
         "TDDY_REMOTE_LIVEKIT_ROOM",
         "TDDY_REMOTE_LIVEKIT_TOKEN",
         "TDDY_REMOTE_SERVER_IDENTITY",
+        "TDDY_REMOTE_SESSION_TOKEN_FILE",
     ] {
         std::env::remove_var(key);
     }

@@ -195,7 +195,7 @@ pub const RENEWAL_TASK_KIND: &str = "agent-token-renewal";
 
 /// Renew once less than this much life is left: a quarter of the 24 h agent token TTL. Must match
 /// `tddy_session_tool_client::session_token::RENEWAL_MARGIN`.
-const RENEWAL_MARGIN: Duration = Duration::from_secs(6 * 3600);
+pub const RENEWAL_MARGIN: Duration = Duration::from_secs(6 * 3600);
 
 /// How often a session's token file is checked.
 const RENEWAL_CHECK_INTERVAL: Duration = Duration::from_secs(15 * 60);
@@ -302,25 +302,21 @@ pub async fn cancel_session_token_file_renewal(registry: &TaskRegistry, session_
     }
 }
 
-/// (Re)arm `session_id`'s token-file renewal from the `env` its agent is launched with: any
-/// earlier renewal of the session is cancelled, and when `env` exports a token file with its token
-/// (and this daemon signs tokens) a new one starts. The returned guard cancels the new task unless
-/// the launch succeeds ([`SessionTokenRenewal::keep_running`]).
-pub(crate) async fn rearm_session_token_file_renewal(
+/// Arm `session_id`'s token-file renewal for `token`, the agent token its launch exports and
+/// [`session_token_file_env`] wrote to `session_dir`'s token file: nothing without a token (its
+/// agent is exported none) or when this daemon signs no tokens. Callers end the session's earlier
+/// renewal ([`cancel_session_token_file_renewal`]) before writing the file. The returned guard
+/// cancels the new task unless the launch succeeds ([`SessionTokenRenewal::keep_running`]).
+pub(crate) async fn arm_session_token_file_renewal(
     registry: &TaskRegistry,
     fs: Arc<dyn tddy_fs::Fs>,
     tokens: Option<SessionTokens>,
     session_id: &str,
-    env: &[(String, String)],
+    session_dir: &Path,
+    token: Option<String>,
 ) -> Option<SessionTokenRenewal> {
-    cancel_session_token_file_renewal(registry, session_id).await;
-    let value_of = |name: &str| {
-        env.iter()
-            .find(|(key, _)| key == name)
-            .map(|(_, value)| value.clone())
-    };
-    let token_file = PathBuf::from(value_of(SESSION_TOKEN_FILE_ENV)?);
-    let token = value_of("TDDY_REMOTE_SESSION_TOKEN")?;
+    let token = token?;
+    let token_file = session_token_file_path(session_dir);
     let Some(tokens) = tokens else {
         log::warn!(
             "session {session_id}: this daemon signs no tokens; its token file is not renewed"
@@ -347,6 +343,41 @@ pub(crate) async fn rearm_session_token_file_renewal(
         cancel: handle.cancel.clone(),
         armed: true,
     })
+}
+
+impl crate::launch_ports::LaunchSessions {
+    /// Resume renewing the token file of `session_id`'s agent that outlived a daemon restart (a
+    /// tmux agent re-attached at startup): the file holds the latest token the previous daemon
+    /// renewed, and renewal carries on from it. Nothing is written, and nothing runs when the file
+    /// is missing or blank or this daemon signs no tokens.
+    pub async fn resume_session_token_file_renewal(&self, session_id: &str, session_dir: &Path) {
+        cancel_session_token_file_renewal(&self.task_registry, session_id).await;
+        let token_file = session_token_file_path(session_dir);
+        let token = match self.fs.read_to_string(&token_file) {
+            Ok(contents) => contents.trim().to_string(),
+            Err(e) => {
+                log::info!(
+                    "session {session_id}: no token file to keep renewing ({}): {e}",
+                    token_file.display()
+                );
+                return;
+            }
+        };
+        if token.is_empty() {
+            return;
+        }
+        arm_session_token_file_renewal(
+            &self.task_registry,
+            Arc::clone(&self.fs),
+            self.split_sessions.session_tokens_cloned(),
+            session_id,
+            session_dir,
+            Some(token),
+        )
+        .await
+        .into_iter()
+        .for_each(SessionTokenRenewal::keep_running);
+    }
 }
 
 /// `on_exit`, preceded by cancelling the session's token-file renewal once its agent has exited.

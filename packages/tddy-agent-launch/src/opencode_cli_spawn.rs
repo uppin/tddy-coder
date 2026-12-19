@@ -231,6 +231,14 @@ pub(crate) async fn start_cli_harness_session(
     let recipe_name = managed
         .as_ref()
         .map(|managed| managed.recipe.name().to_string());
+    // A session's earlier renewal ends before the token file is written again, so an old loop
+    // cannot overwrite the fresh token.
+    crate::agent_token_renewal::cancel_session_token_file_renewal(task_registry, session_id).await;
+    // A session whose agent runs on another host is exported none: the URL and the socket name
+    // this daemon's host, which that shell cannot reach — detection would prefer the dead route
+    // over the remote one.
+    let session_tool_token = session_tool_token.filter(|_| checkout_alias.is_empty());
+    let renewed_token = session_tool_token.clone();
     let mut wiring = wire_session_agent(SessionWiringInputs {
         fs: &*fs,
         spec,
@@ -246,20 +254,18 @@ pub(crate) async fn start_cli_harness_session(
         role,
         github_credential_handler: identity.github_credential,
         ssh_key_handler: identity.ssh_key,
-        // A session whose agent runs on another host is exported none: the URL and the socket
-        // name this daemon's host, which that shell cannot reach — detection would prefer the
-        // dead route over the remote one.
-        session_tool_token: session_tool_token.filter(|_| checkout_alias.is_empty()),
+        session_tool_token,
         reports_to: reports_to.as_ref(),
         on_target: target.is_some(),
     })?;
 
-    let token_renewal = crate::agent_token_renewal::rearm_session_token_file_renewal(
+    let token_renewal = crate::agent_token_renewal::arm_session_token_file_renewal(
         task_registry,
         std::sync::Arc::clone(&fs),
         session_tokens,
         session_id,
-        &wiring.env,
+        &session_dir,
+        renewed_token,
     )
     .await;
 

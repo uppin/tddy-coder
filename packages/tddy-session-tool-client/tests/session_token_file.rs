@@ -168,6 +168,7 @@ fn an_agent_with_expired_spawn_env(socket: &Path, spawn_token: &str) {
         "TDDY_REMOTE_LIVEKIT_ROOM",
         "TDDY_REMOTE_LIVEKIT_TOKEN",
         "TDDY_REMOTE_SERVER_IDENTITY",
+        SESSION_TOKEN_FILE_ENV,
     ] {
         std::env::remove_var(key);
     }
@@ -212,4 +213,93 @@ fn a_fresher_token_in_the_file_beats_an_older_in_memory_or_env_token() {
 
     // Then the daemon-maintained token file wins over the older in-memory and spawn-env tokens
     assert_eq!(resolved, RENEWED_TOKEN_ON_DISK);
+}
+
+/// Real signed agent tokens issued `issued_ago` ago and valid for `ttl`, so their expiries differ.
+fn an_agent_token(issued_ago: std::time::Duration, ttl: std::time::Duration) -> String {
+    use tddy_github::session_token_v2::{Ed25519SigningKey, SessionTokenSigner};
+    use tddy_github::GitHubUser;
+    let signer = SessionTokenSigner::new(Ed25519SigningKey::from_bytes(&[7u8; 32]));
+    let operator = GitHubUser {
+        id: 7,
+        login: "mantas".to_string(),
+        avatar_url: String::new(),
+        name: "Mantas".to_string(),
+    };
+    signer.mint_agent_with_issued_at(
+        &operator,
+        std::time::SystemTime::now() - issued_ago,
+        ttl,
+        SESSION_ID,
+    )
+}
+
+const HOUR: std::time::Duration = std::time::Duration::from_secs(3600);
+
+/// Resolves with a token file holding `file` (when given), and `env` as the spawn token.
+fn resolved_with(file: Option<&str>, in_memory: Option<&str>, env: &str) -> String {
+    let scratch = TempTokenDir::new("expiry");
+    let file_path = file.map(|contents| scratch.write_token(contents));
+    let lookup = |name: &str| match name {
+        key if key == SESSION_TOKEN_FILE_ENV => file_path
+            .as_ref()
+            .map(|path| path.to_string_lossy().into_owned()),
+        "TDDY_REMOTE_SESSION_TOKEN" => Some(env.to_string()),
+        _ => None,
+    };
+    resolve_current_session_token(&lookup, in_memory)
+}
+
+#[test]
+fn an_in_memory_token_that_expires_later_than_the_file_token_wins() {
+    // Given a file token with one hour left and an in-memory token with a day left
+    let on_disk = an_agent_token(std::time::Duration::ZERO, HOUR);
+    let in_memory = an_agent_token(std::time::Duration::ZERO, 24 * HOUR);
+
+    // When the current token is resolved
+    let resolved = resolved_with(Some(&on_disk), Some(&in_memory), EXPIRED_SPAWN_TOKEN);
+
+    // Then the later-expiring in-memory token is carried
+    assert_eq!(resolved, in_memory);
+}
+
+#[test]
+fn a_file_token_that_expires_later_than_the_in_memory_token_wins() {
+    // Given a file token with a day left and an in-memory token with one hour left
+    let on_disk = an_agent_token(std::time::Duration::ZERO, 24 * HOUR);
+    let in_memory = an_agent_token(std::time::Duration::ZERO, HOUR);
+
+    // When the current token is resolved
+    let resolved = resolved_with(Some(&on_disk), Some(&in_memory), EXPIRED_SPAWN_TOKEN);
+
+    // Then the file token is carried
+    assert_eq!(resolved, on_disk);
+}
+
+#[test]
+fn an_expired_file_token_loses_to_a_valid_in_memory_token() {
+    // Given a file token that expired an hour ago and a valid in-memory token
+    let on_disk = an_agent_token(25 * HOUR, 24 * HOUR);
+    let in_memory = an_agent_token(std::time::Duration::ZERO, 24 * HOUR);
+
+    // When the current token is resolved
+    let resolved = resolved_with(Some(&on_disk), Some(&in_memory), EXPIRED_SPAWN_TOKEN);
+
+    // Then the valid in-memory token is carried
+    assert_eq!(resolved, in_memory);
+}
+
+#[test]
+fn without_a_token_file_the_in_memory_token_then_the_spawn_env_token_is_carried() {
+    // Given no token file variable
+    // When an in-memory renewed token exists
+    let with_memory = resolved_with(None, Some("renewed-in-memory"), EXPIRED_SPAWN_TOKEN);
+    // And when none does
+    let without_memory = resolved_with(None, None, EXPIRED_SPAWN_TOKEN);
+
+    // Then the in-memory token wins, and otherwise the spawn env token is carried
+    assert_eq!(
+        (with_memory.as_str(), without_memory.as_str()),
+        ("renewed-in-memory", EXPIRED_SPAWN_TOKEN)
+    );
 }

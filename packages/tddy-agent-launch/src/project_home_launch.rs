@@ -223,13 +223,22 @@ pub(crate) fn project_home_wiring_on(
 
     // The main's own id: its record holds the home worktree, so the daemon runs its tools there
     // under the project-home role guard.
-    let env = tddy_session_split::split_session::colocated_jail_tool_env(
+    let mut env = tddy_session_split::split_session::colocated_jail_tool_env(
         &daemon_hook_urls::local_daemon_hook_url(config),
         session_id,
         agent_session_token,
         Some(agent_tool_socket.to_string_lossy().into_owned()),
     )
     .env_pairs();
+    // The main's start also exports the session token file to the agent process (written and
+    // renewed there); naming it here lets the tool server and the session pointer read the
+    // daemon's renewals as well.
+    env.push((
+        crate::agent_token_renewal::SESSION_TOKEN_FILE_ENV.to_string(),
+        crate::agent_token_renewal::session_token_file_path(session_dir)
+            .to_string_lossy()
+            .into_owned(),
+    ));
     Ok(RoleWiring {
         main: Some(MainAgentFlags {
             prompt_file,

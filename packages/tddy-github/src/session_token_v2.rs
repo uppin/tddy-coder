@@ -407,8 +407,9 @@ impl SessionTokenVerifier {
 
     /// The expiry (unix seconds) a token claims, read **without** verifying anything.
     ///
-    /// For diagnostics only — telling a caller its refused token had expired — never for a decision
-    /// to trust it.
+    /// For diagnostics only — telling a caller its refused token had expired — and for picking the
+    /// fresher of two tokens the caller already holds (a selection, never a trust decision: the
+    /// daemon still verifies whichever is sent).
     pub fn unverified_expiry(token: &str) -> Option<u64> {
         ParsedToken::parse(token)
             .ok()

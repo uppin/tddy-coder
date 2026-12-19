@@ -148,6 +148,19 @@ impl ALaunch {
             .collect()
     }
 
+    /// The variable `key` of the agent process's own environment, which its shell inherits; empty
+    /// when unset.
+    fn process_env(&self, key: &str) -> &str {
+        let needle = format!("ENVDUMPENV {key}=[");
+        let start = self
+            .shown
+            .find(&needle)
+            .unwrap_or_else(|| panic!("the stub echoed {key} of its process environment"))
+            + needle.len();
+        let rest = &self.shown[start..];
+        &rest[..rest.find(']').expect("the dumped value is closed")]
+    }
+
     /// The environment variable `key` as the stub saw it; empty when unset.
     fn env(&self, key: &str) -> &str {
         let needle = format!("ENVDUMP {key}=[");
@@ -658,6 +671,34 @@ async fn an_ensured_main_is_given_a_token_of_its_own_that_verifies_as_the_caller
         .verify_now(a_caller_token())
         .expect("the caller's token verifies");
     assert_eq!(claims.login, caller.login);
+}
+
+#[tokio::test]
+async fn an_ensured_main_is_given_an_owner_only_token_file_holding_its_token() {
+    use std::os::unix::fs::PermissionsExt;
+
+    // Given a main the ensure has started
+    let world = a_daemon_with_a_project();
+    let main = world.a_running_main().await;
+
+    // When its launch is read
+    let launch = world.launch_of(&main.session_id).await;
+
+    // Then the main is given TDDY_REMOTE_SESSION_TOKEN_FILE naming an owner-only file that holds
+    // the token its process was launched with, which the daemon renews for the life of the session
+    let token_file = std::path::PathBuf::from(launch.process_env("TDDY_REMOTE_SESSION_TOKEN_FILE"));
+    assert_eq!(
+        std::fs::read_to_string(&token_file)
+            .expect("the main's token file exists")
+            .trim(),
+        launch.process_env("TDDY_REMOTE_SESSION_TOKEN")
+    );
+    let mode = std::fs::metadata(&token_file)
+        .expect("token file metadata")
+        .permissions()
+        .mode()
+        & 0o777;
+    assert_eq!(mode, 0o600);
 }
 
 #[tokio::test]

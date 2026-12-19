@@ -5,7 +5,7 @@
 
 use std::os::unix::fs::PermissionsExt;
 use std::sync::Arc;
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use tddy_agent_launch::agent_token_renewal::{
     cancel_session_token_file_renewal, run_agent_token_renewal_step, session_token_file_path,
@@ -176,7 +176,7 @@ fn daemon_renewal_never_revives_an_already_expired_token() {
     );
 }
 
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn cancelling_a_sessions_renewal_task_stops_future_rewrites() {
     // Given a running background renewal task for a session with a near-expiry token
     let (daemon, _home) = a_daemon_tokens();
@@ -188,49 +188,52 @@ async fn cancelling_a_sessions_renewal_task_stops_future_rewrites() {
             .mint_agent(&an_operator(), Duration::from_secs(600), SESSION_ID);
     std::fs::write(&token_file, &near_expiry).expect("seed initial token");
     let cancel = CancellationToken::new();
+    let check_interval = Duration::from_millis(10);
 
-    // When the background renewal loop runs
+    // When the background renewal loop runs its first check
     let handle = spawn_session_token_file_renewal(
         Arc::new(DiskFs),
         daemon.clone(),
         SESSION_ID.to_string(),
         token_file.clone(),
         near_expiry.clone(),
-        Duration::from_millis(10),
+        check_interval,
         SIX_HOURS,
         cancel.clone(),
     );
+    tokio::time::advance(check_interval).await;
+    tokio::task::yield_now().await;
 
-    // Then the loop rewrites the token file with a valid renewed token
-    let deadline = Instant::now() + Duration::from_secs(2);
-    let renewed_on_disk = loop {
-        let on_disk = std::fs::read_to_string(&token_file)
-            .expect("read token file")
-            .trim()
-            .to_string();
-        if on_disk != near_expiry {
-            break on_disk;
-        }
-        assert!(
-            Instant::now() < deadline,
-            "the background renewal task never rewrote the near-expiry token file"
-        );
-        tokio::time::sleep(Duration::from_millis(15)).await;
-    };
+    // Then the loop rewrote the token file with a valid renewed token
+    let renewed_on_disk = std::fs::read_to_string(&token_file)
+        .expect("read token file")
+        .trim()
+        .to_string();
+    assert_ne!(renewed_on_disk, near_expiry, "the loop must have renewed");
     daemon
         .verifier()
         .verify_now(&renewed_on_disk)
         .expect("renewed token on disk verifies");
 
-    // And cancelling the session stops the background task promptly
+    // And cancelling the session stops the background task, which rewrites nothing afterwards
     cancel.cancel();
     tokio::time::timeout(Duration::from_secs(2), handle)
         .await
         .expect("renewal task exits promptly after cancellation")
         .expect("renewal task exits without panicking");
+    std::fs::write(&token_file, &near_expiry).expect("put a near-expiry token back");
+    tokio::time::advance(check_interval * 5).await;
+    tokio::task::yield_now().await;
+    assert_eq!(
+        std::fs::read_to_string(&token_file)
+            .expect("read token file")
+            .trim(),
+        near_expiry,
+        "a cancelled renewal must not rewrite the file"
+    );
 }
 
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn a_renewal_task_ends_by_itself_once_its_token_file_is_gone() {
     // Given a running renewal task for a session whose directory (and token file) was deleted
     let (daemon, _home) = a_daemon_tokens();

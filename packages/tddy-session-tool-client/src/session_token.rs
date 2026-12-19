@@ -53,7 +53,7 @@ fn token_from_file(lookup: &dyn Fn(&str) -> Option<String>) -> Option<String> {
     match std::fs::read_to_string(&path) {
         Ok(contents) => Some(contents.trim().to_string()).filter(|t| !t.is_empty()),
         Err(e) => {
-            log::debug!("session token file {path} is not readable: {e}");
+            log::warn!("session token file {path} is not readable: {e}");
             None
         }
     }
@@ -62,7 +62,9 @@ fn token_from_file(lookup: &dyn Fn(&str) -> Option<String>) -> Option<String> {
 /// Resolve the token a tool call carries from `lookup` (the process environment in production) and
 /// any `in_memory_renewed` token: of the token in the file named by [`SESSION_TOKEN_FILE_ENV`] and
 /// `in_memory_renewed`, the one that expires last (the file's on a tie, since the daemon
-/// maintains it); only when neither exists, `TDDY_REMOTE_SESSION_TOKEN`.
+/// maintains it); only when neither exists, `TDDY_REMOTE_SESSION_TOKEN`. The daemon-maintained
+/// file therefore outranks the spawn env token: the daemon sets both together for one session, and
+/// the file only ever holds a token at least as fresh as the one it was spawned with.
 pub fn resolve_current_session_token(
     lookup: &dyn Fn(&str) -> Option<String>,
     in_memory_renewed: Option<&str>,

@@ -69,6 +69,14 @@ impl LaunchSessions {
         let tool_socket = self.agent_tool_socket_of(os_user).await?;
         let session_tool_token =
             self.resumed_session_tool_token(meta, session_token, local_session);
+        // The session's earlier renewal ends before the token file is written again, so an old
+        // loop cannot overwrite the fresh token.
+        crate::agent_token_renewal::cancel_session_token_file_renewal(
+            &self.task_registry,
+            session_id,
+        )
+        .await;
+        let renewed_token = session_tool_token.clone();
         let mut process_env = session_tool_env(
             &self.config,
             session_id,
@@ -77,12 +85,13 @@ impl LaunchSessions {
             &*self.fs,
             session_dir,
         )?;
-        let token_renewal = crate::agent_token_renewal::rearm_session_token_file_renewal(
+        let token_renewal = crate::agent_token_renewal::arm_session_token_file_renewal(
             &self.task_registry,
             std::sync::Arc::clone(&self.fs),
             self.split_sessions.session_tokens_cloned(),
             session_id,
-            &process_env,
+            session_dir,
+            renewed_token,
         )
         .await;
         let mut tool_server_env = Vec::new();
