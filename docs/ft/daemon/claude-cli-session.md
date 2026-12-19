@@ -692,9 +692,12 @@ environment the `claude-cli` launch produces:
   `<tddy_data_dir>/sessions/*/context/session.json`, and `<tddy_data_dir>/headless/*/session.json`,
   removing every pointer owned by a dead process on this host while keeping live, remote-host,
   ownerless, and unparseable pointers (and never scanning or modifying git repositories or
-  worktrees). For a session whose agent runs on a target (next bullet), the launch writes the
-  shell's own pid to the session's own `.tddy/agents/<session id>.pid` on the target before it
-  `exec`s the agent — so agents sharing a worktree each keep theirs — and once the agent has
+  worktrees). One session's or project's unreadable or unremovable state never stops that cleanup
+  for the others: the startup sweeps of headless conversations and of legacy project stack records
+  log a warning for the entry they cannot clean and carry on, and a `tddy-tools` in one session
+  never adopts another session's pointer or a pointer planted in the shared repository. For a
+  session whose agent runs on a target (next bullet), the launch writes the shell's own pid to the
+  session's own `.tddy/agents/<session id>.pid` on the target before it `exec`s the agent — so agents sharing a worktree each keep theirs — and once the agent has
   outlived its startup window one bounded command through the remote-shell port reads and removes
   that file and rewrites the pointer with the remote agent — its pid and the target's own name for
   itself — as its owner. The session's exit status is the agent's own on every target: on a Coder
