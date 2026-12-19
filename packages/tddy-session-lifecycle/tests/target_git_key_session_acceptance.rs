@@ -344,20 +344,21 @@ async fn a_start_whose_target_cannot_reach_its_git_is_refused_before_a_worktree_
         .await
         .expect_err("a locked key with no agent cannot work on its own");
 
-    // Then the start is refused naming the target, the key and every way out
+    // Then the start is refused naming the target, the key and every way out tddy offers
     assert_eq!(refused.code(), Code::FailedPrecondition);
     let said = refused.message();
     for named in [
         TARGET_ALIAS,
         "github.com",
         daemon.the_key_on_the_target().to_string_lossy().as_ref(),
-        "ssh-add",
         "ssh-agent",
         "passphrase",
         "Forward my SSH agent",
     ] {
         assert!(said.contains(named), "{named:?} is not named in: {said}");
     }
+    // And it never tells the operator to load the key by hand
+    assert!(!said.contains("ssh-add"), "a manual ssh-add is suggested in: {said}");
 
     // And nothing of the start exists: no clone or worktree on the target, no session recorded
     assert_eq!(
