@@ -116,6 +116,35 @@ fn a_launch_variable_replaces_the_base_variable_of_the_same_name_once() {
 }
 
 #[test]
+fn a_launch_path_is_prepended_to_the_inherited_base_path_instead_of_replacing_it() {
+    // Given — a launch carrying the session bin dir
+    let launch = launch(&[("PATH", "/sessions/s1/bin")]);
+
+    // When
+    let env = agent_child_env(&a_base_set(), a_daemon_env(), &launch);
+
+    // Then — the bin dir leads, the daemon base PATH stays behind it, exactly once
+    assert_eq!(
+        value_of(&env, "PATH"),
+        Some(OsStr::new("/sessions/s1/bin:/usr/bin:/bin"))
+    );
+    assert_eq!(names_of(&env).iter().filter(|n| *n == "PATH").count(), 1);
+}
+
+#[test]
+fn a_launch_path_without_an_inherited_path_stands_alone() {
+    // Given — no PATH anywhere but the launch
+    let parent = vec![(OsString::from("HOME"), OsString::from("/home/dev"))];
+    let launch = launch(&[("PATH", "/sessions/s1/bin")]);
+
+    // When
+    let env = agent_child_env(&a_base_set(), parent, &launch);
+
+    // Then
+    assert_eq!(value_of(&env, "PATH"), Some(OsStr::new("/sessions/s1/bin")));
+}
+
+#[test]
 fn a_base_pattern_admits_its_whole_prefix_and_an_exact_name_only_itself() {
     // Then
     assert!(matches_env_pattern("LC_*", OsStr::new("LC_CTYPE")));

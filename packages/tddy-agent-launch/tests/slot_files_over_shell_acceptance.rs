@@ -128,7 +128,11 @@ async fn slot_files_are_written_and_the_session_pointer_lands_under_the_target_h
         commands[0]
     );
     assert!(commands[1].contains("mkdir -p"), "{}", commands[1]);
-    assert!(commands[1].contains(POINTER_FILE), "{}", commands[1]);
+    assert!(
+        commands[1].contains("/home/dev/.tddy/sessions/sess"),
+        "{}",
+        commands[1]
+    );
     assert!(commands[2].contains("chmod +x"), "{}", commands[2]);
     assert!(
         commands

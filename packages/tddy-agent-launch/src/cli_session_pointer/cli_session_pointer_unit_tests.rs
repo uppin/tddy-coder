@@ -264,6 +264,10 @@ const SSH_TARGET: &str = "buildbox";
 /// the target's `$HOME` sandboxed to `<dir>/home` so placements never touch the real home. The
 /// target's login `PATH` is the sandbox `bin` plus the system directories: a test plants a fake
 /// `tddy-tools` there when the target should have one to wrap.
+///
+/// Arguments are logged with `printf '%s'`, never `echo`: a remote command carries literal
+/// backslash escapes (the tooling probe's `printf 'HOME=%s\n'`) that `echo` would expand into a
+/// second log line, miscounting invocations and failing the bounded-connection check.
 struct AStubSsh {
     dir: tempfile::TempDir,
 }
@@ -276,7 +280,8 @@ fn a_stub_ssh() -> AStubSsh {
     std::fs::write(
         &ssh,
         format!(
-            "#!/bin/sh\necho \"$@\" >> '{}'\nfor last; do :; done\nHOME='{}' PATH='{}:/usr/bin:/bin' exec sh -c \"$last\"\n",
+            "#!/bin/sh\nprintf '%s ' \"$@\" >> '{}'\nprintf '\\n' >> '{}'\nfor last; do :; done\nHOME='{}' PATH='{}:/usr/bin:/bin' exec sh -c \"$last\"\n",
+            dir.path().join("invocations").display(),
             dir.path().join("invocations").display(),
             home.display(),
             home.join("bin").display(),

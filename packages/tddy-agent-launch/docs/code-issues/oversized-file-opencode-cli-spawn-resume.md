@@ -16,6 +16,7 @@ operator ruling defers all splits in this streak) — **unclaimed**
 | Run | Production lines | Note |
 |---|---|---|
 | 2026-12-14 | 521 → 541 | #1239: the resume resolves the session worktree's repository through its registered project and carries the worktree set in the manifest. Not split: stack rule plus operator ruling |
+| 2026-12-18 | 541 → 580 | #1246 (`#session-isolation` 4/5): the resume places `<session_dir>/session.json` plus the `bin/tddy-tools` wrapper instead of the worktree pointer (`resume_cli_harness_session` 231 → 270 by brace count). Not split: the dependent #1247 touches this file, so the split waits for the post-stack follow-up |
 
 ## What would close it
 

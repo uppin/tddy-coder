@@ -130,12 +130,11 @@ rather than starting anything weaker:
   - an agent whose MCP slot is `inline` (`codex`) registers the server on its argv, where no
     credential may be: `write_conversation_pointer` moves the server's `env` (the conversation id and
     the minted `TDDY_REMOTE_SESSION_TOKEN`) into the conversation's own session pointer,
-    `<conversation dir>/.tddy/session.json` — owner-only, written atomically, no socket, the
-    variables in its `remote` map, owned by this daemon (`SessionPointerOwner::this_process()`) and
-    removed with the directory — and sets the server's `cwd` to the conversation directory, which the
-    inline slot renders as `-c mcp_servers.tddy-tools.cwd="<dir>"`. The server's `env` is then empty,
-    so the slot renders no `env_vars` and the command's `env` carries no `TDDY_*` variable; the
-    `tddy-tools` Codex starts in that directory finds its session through the pointer
+    `<scratch_dir>/session.json` — owner-only, written atomically, no socket, the variables in its
+    `remote` map, owned by this daemon (`SessionPointerOwner::this_process()`) and removed with the
+    directory — and passes `--session-file <scratch_dir>/session.json` in the server's args. The
+    server's `env` is then empty, so the slot renders no `env_vars` and the command's `env` carries
+    no `TDDY_*` variable; the `tddy-tools` Codex starts finds its session through `--session-file`
     ([tddy-tools session resolution](../../tddy-tools/docs/session-resolution.md)). A pointer that
     cannot be written refuses the launch, naming its path;
   - a slot that writes into the worktree (`cursor`'s `.cursor/mcp.json`) is recorded first

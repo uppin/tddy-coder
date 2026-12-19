@@ -292,12 +292,27 @@ impl RemoteAgentPid {
         }
     }
 
-    /// The `pid=…` assignment the owner record runs: the read, and for a pid file its removal.
+    /// The `pid=…` assignment the owner record runs: the read, and for a pid file its removal —
+    /// plus the removal of its now-empty parent directories, so the worktree keeps no trace of
+    /// the pid file (`rmdir` only removes empty directories, and failures are ignored).
     fn consume_snippet(&self) -> String {
         match self {
             Self::File(path) => {
                 let file = shell_single_quote(&path.to_string_lossy());
-                format!("pid=$(cat {file}); rm -f {file};")
+                let mut clear = format!("pid=$(cat {file}); rm -f {file};");
+                if let Some(parent) = path.parent() {
+                    clear.push_str(&format!(
+                        " rmdir {} 2>/dev/null;",
+                        shell_single_quote(&parent.to_string_lossy())
+                    ));
+                    if let Some(grandparent) = parent.parent() {
+                        clear.push_str(&format!(
+                            " rmdir {} 2>/dev/null;",
+                            shell_single_quote(&grandparent.to_string_lossy())
+                        ));
+                    }
+                }
+                clear
             }
             Self::TmuxPane(_) => format!("pid=$({});", self.read_command()),
         }

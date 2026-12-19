@@ -313,7 +313,10 @@ async fn headless_cursor_codex_and_oz_subagents_launch_with_mcp_rendered_as_file
             serde_json::json!({ "mcpServers": { "tddy-tools": the_tool_server_entry("conv-cursor") } }),
             vec![
                 format!("mcp_servers.tddy-tools.command=\"{TDDY_TOOLS_PATH}\""),
-                "mcp_servers.tddy-tools.args=[\"--mcp\"]".to_string(),
+                format!(
+                    "mcp_servers.tddy-tools.args=[\"--session-file\",\"{}\",\"--mcp\"]",
+                    codex_conversation_dir.join("session.json").display()
+                ),
                 format!(
                     "mcp_servers.tddy-tools.cwd=\"{}\"",
                     codex_conversation_dir.display()
@@ -414,7 +417,7 @@ async fn a_headless_codex_conversation_carries_no_tddy_env_and_resolves_through_
             vec![
                 format!("mcp_servers.tddy-tools.command=\"{TDDY_TOOLS_PATH}\""),
                 format!(
-                    "mcp_servers.tddy-tools.args=[\"--session-file\", \"{}\", \"--mcp\"]",
+                    "mcp_servers.tddy-tools.args=[\"--session-file\",\"{}\",\"--mcp\"]",
                     pointer_file.display()
                 ),
                 format!(

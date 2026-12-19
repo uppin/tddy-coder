@@ -408,12 +408,22 @@ fn run_tmux_as_user(os_user: &str, args: &[String]) -> Result<std::process::Outp
 /// the PTY runtime gives a child it runs as that user, with `env` on top. A pane inherits the tmux
 /// server's environment, and that was taken from whichever client started the server, so the
 /// user's own `HOME` and `PATH` are set on the pane explicitly.
+///
+/// `PATH` merges rather than overrides: a launch `env` carrying `PATH` (the session `bin`
+/// directory a session-pointer launch prepends) keeps its entries first, with the pane default
+/// behind them — otherwise the pane would lose the user's configured `PATH` and the agent binary
+/// it resolves through it.
 fn pane_environment(account: &ResolvedPtyUser, env: &[(String, String)]) -> Vec<(String, String)> {
     let home = PathBuf::from(&account.home_dir);
     let path_extra = spawn_path_extra_for_home(&home);
     let mut pane = pty_user_env_overrides(&home, path_extra.as_deref());
-    pane.retain(|(key, _)| !env.iter().any(|(set, _)| set == key));
-    pane.extend(env.iter().cloned());
+    if let Some((_, launch_path)) = env.iter().find(|(key, _)| key == "PATH") {
+        if let Some((_, default_path)) = pane.iter_mut().find(|(key, _)| key == "PATH") {
+            *default_path = format!("{launch_path}:{default_path}");
+        }
+    }
+    pane.retain(|(key, _)| key == "PATH" || !env.iter().any(|(set, _)| set == key));
+    pane.extend(env.iter().filter(|(key, _)| key != "PATH").cloned());
     pane
 }
 
@@ -438,6 +448,58 @@ mod tests {
 
         // Then
         assert_eq!(name, "tddy-host_1_2-tab_3");
+    }
+
+    fn pane_path_of(pane: &[(String, String)]) -> &str {
+        pane.iter()
+            .find(|(key, _)| key == "PATH")
+            .map(|(_, path)| path.as_str())
+            .expect("the pane has a PATH")
+    }
+
+    #[test]
+    fn a_launch_path_is_prepended_to_the_pane_default_instead_of_replacing_it() {
+        // Given the pane default PATH and a launch env carrying the session bin dir
+        let account = ResolvedPtyUser {
+            uid: 501,
+            gid: 20,
+            home_dir: "/nonexistent-tddy-test-home".to_string(),
+        };
+        let env = vec![("PATH".to_string(), "/sessions/s1/bin".to_string())];
+
+        // When
+        let pane = pane_environment(&account, &env);
+
+        // Then the session bin dir leads, the pane default is still behind it, and PATH
+        // appears exactly once
+        let path = pane_path_of(&pane);
+        assert!(path.starts_with("/sessions/s1/bin:"), "{path}");
+        assert!(
+            path.ends_with(&tddy_daemon_kernel::spawn_as_user::merge_spawn_child_path(
+                None
+            )),
+            "{path}"
+        );
+        assert_eq!(pane.iter().filter(|(key, _)| key == "PATH").count(), 1);
+    }
+
+    #[test]
+    fn a_pane_without_a_launch_path_keeps_the_pane_default() {
+        // Given no PATH in the launch env
+        let account = ResolvedPtyUser {
+            uid: 501,
+            gid: 20,
+            home_dir: "/nonexistent-tddy-test-home".to_string(),
+        };
+
+        // When
+        let pane = pane_environment(&account, &[]);
+
+        // Then the pane default stands alone
+        assert_eq!(
+            pane_path_of(&pane),
+            tddy_daemon_kernel::spawn_as_user::merge_spawn_child_path(None),
+        );
     }
 
     #[test]

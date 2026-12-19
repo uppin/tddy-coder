@@ -43,7 +43,10 @@ pub fn is_base_variable(base: &[String], name: &OsStr) -> bool {
 
 /// The whole environment of an agent child: the variables of `parent` (the daemon's environment)
 /// that `base` names, then `launch` in order — a launch variable replaces a base one of the same
-/// name. Nothing else of `parent` is kept; no inherited `TDDY_*` variable is ever kept.
+/// name, except `PATH`, which accumulates: the launch entries (the session `bin` directory a
+/// session-pointer launch prepends) come first, the inherited base `PATH` behind them. Replacing
+/// it would strand the agent without the directories its own binary and the system tools resolve
+/// through. Nothing else of `parent` is kept; no inherited `TDDY_*` variable is ever kept.
 pub fn agent_child_env(
     base: &[String],
     parent: impl IntoIterator<Item = (OsString, OsString)>,
@@ -56,8 +59,25 @@ pub fn agent_child_env(
         })
         .collect();
     for (name, value) in launch {
+        if name == "PATH" {
+            continue;
+        }
         env.retain(|(kept, _)| kept.as_os_str() != OsStr::new(name));
         env.push((OsString::from(name), OsString::from(value)));
+    }
+    if let Some((_, launch_path)) = launch.iter().find(|(name, _)| name == "PATH") {
+        match env
+            .iter_mut()
+            .find(|(kept, _)| kept.as_os_str() == OsStr::new("PATH"))
+        {
+            Some((_, base_path)) => {
+                let mut merged = OsString::from(launch_path);
+                merged.push(":");
+                merged.push(&*base_path);
+                *base_path = merged;
+            }
+            None => env.push((OsString::from("PATH"), OsString::from(launch_path))),
+        }
     }
     env
 }

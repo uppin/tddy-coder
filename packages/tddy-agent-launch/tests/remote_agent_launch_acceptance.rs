@@ -115,6 +115,11 @@ struct AnSshCall {
 /// whose terminal is its own, under a login environment holding [`LOGIN_ONLY`]. It hangs the
 /// command up when it is itself hung up or terminated, and exits with the command's status.
 /// `before` is run first.
+///
+/// A real `sshd` runs every one-shot command with the target user's own `HOME`: the stand-in does
+/// the same, sandboxing `HOME` to the target's `home/dev` (the script lives in `<root>/bin`, so
+/// that is `$(dirname "$0")/../home/dev`). Without it a command that asks the target for `$HOME`
+/// — the session pointer placement — would read this host's and write outside the target.
 fn a_target_that_runs_what_it_is_asked_to(before: &str) -> String {
     a_target_that_runs_what_it_is_asked_to_then(before, "")
 }
@@ -127,6 +132,8 @@ fn a_target_that_runs_what_it_is_asked_to_then(before: &str, after: &str) -> Str
 printf '%s\t%s\n' "$(/bin/pwd -P)" "$(printf '%s' "$*" | /usr/bin/tr '\n' ' ')" >> "$(dirname "$0")/calls"
 {LOGIN_ONLY}=from-the-login
 export {LOGIN_ONLY}
+HOME="$(dirname "$0")/../home/dev"
+export HOME
 exec 3<&0
 /bin/sh -c "$command" <&3 3<&- &
 remote=$!

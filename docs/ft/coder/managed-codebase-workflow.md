@@ -38,15 +38,16 @@ unchanged (no `tddy-tools` change, no proto change — `StartSessionRequest.reci
   runs `sh -c "<command>"` on the host in the worktree, so the `tddy-tools transition` child inherits
   the daemon-provided per-session env.
 - **Non-sandboxed** sessions spawn the agent in a host PTY (or tmux pane) with no `TDDY_*` variable;
-  a `tddy-tools` it runs from its shell resolves via `--socket`, `--session-file`, session-naming
-  environment variables, or the `.tddy/session.json` pointer the launch writes into the worktree,
-  and its `tddy-tools --mcp` server gets it in its registration's env.
+  a `tddy-tools` it runs from its shell resolves via `--socket`, `--session-file` (the per-session
+  `bin/tddy-tools` wrapper on its `PATH` names `<session_dir>/session.json`), or session-naming
+  environment variables, and its `tddy-tools --mcp` server gets it in its registration's env.
 
 The single blocker was that the transition-handler registry (`toolcall/transition.rs`) is
 process-global — unsafe for a daemon serving concurrent sessions. It is made **per-instance** on
 `ToolcallRpcService`, and the daemon hosts **one toolcall listener per session** whose handler is that
 session's `WorkflowController`. The listener socket path is the `TDDY_SOCKET` of the relay's
-per-session env (sandboxed), and of the tool-server registration and session pointer (host).
+per-session env (sandboxed), and of the tool-server registration and session pointer (host,
+`<session_dir>/session.json` under `<tddy_home>`).
 
 ## Architecture
 
@@ -64,11 +65,11 @@ Web CreateSessionPane (claude-cli | cursor-cli)
         │  launch claude with --append-system-prompt-file <orchestration prompt>
         │    OR cursor with .cursor/rules/tddy-managed-workflow.mdc (no --append-system-prompt-file)
         │    OR antigravity with --add-dir .tddy/agy/<session_id> (`AGENTS.md` + `.agents/mcp_config.json`)
-        │  TDDY_SOCKET=<listener> → the tddy-tools MCP server env and <worktree>/.tddy/session.json
+        │  TDDY_SOCKET=<listener> → the tddy-tools MCP server env and <session_dir>/session.json
         │    (never the agent process env)
         ▼
-  Agent runs → `tddy-tools transition --to <goal>` (on host)
-        │  socket from the session pointer → per-session ToolcallRpcService → WorkflowController
+  Agent runs → `tddy-tools transition --to <goal>` (on host, via the bin wrapper)
+        │  socket from `<session_dir>/session.json` → per-session ToolcallRpcService → WorkflowController
         ▼
   WorkflowController validates edge, persists state.current → changeset.yaml
 ```
@@ -105,7 +106,7 @@ unstructured free-form session.
    A managed **cursor-cli** session writes the same orchestration text to
    `<worktree>/.cursor/rules/tddy-managed-workflow.mdc` (Cursor has no `--append-system-prompt-file`).
 9. A managed CLI session's per-session `TDDY_SOCKET` (the session's toolcall listener) reaches its
-   `tddy-tools` — through the session pointer and the tool-server registration on the host, through
+   `tddy-tools` — through the per-session `bin/tddy-tools` wrapper and the tool-server registration on the host, through
    the Shell relay's env in a jail — never the agent process's environment.
 10. An **unmanaged** CLI session (`managed_codebase = false`) launches with no orchestration
     prompt and no workflow wiring (behavior unchanged from today).
@@ -123,8 +124,8 @@ unstructured free-form session.
     The managed `TDDY_*` pairs (`TDDY_SOCKET`, `TDDY_SESSION_DIR`, `TDDY_REPO_DIR`) are carried by the
     agent's `tddy-tools --mcp` registration (e.g. `McpSlot::File` or `McpSlot::OverlayDir`
     `.agents/mcp_config.json` with `timeoutSeconds: -1` and `background: "always"` on
-    `WaitSessionWatchEvents`, `WaitProjectNotifications`, and `WaitForTask`) and the worktree's
-    `.tddy/session.json` pointer, never the agent process. A managed start of an agent without
+    `WaitSessionWatchEvents`, `WaitProjectNotifications`, and `WaitForTask`) and the session's
+    `<session_dir>/session.json` pointer (reached through the `bin/tddy-tools` wrapper), never the agent process. A managed start of an agent without
     `managed_workflow` is rejected with `INVALID_ARGUMENT`, naming the agent. A jailed managed start
     carries its workflow through `managed_jail_env` (the Shell relay's session env) and writes no
     pointer.

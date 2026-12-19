@@ -194,6 +194,12 @@ const A_REMOTE_CUT_COMMIT: &str = "0123456789abcdef0123456789abcdef01234567";
 /// query and the two git reads of the cut's base (`rev-parse HEAD`, and `rev-list --count` behind
 /// its upstream), which it answers as a real target's fresh clone would: a commit, zero behind.
 /// With `slot_writes_hang`, a call that writes a file (`cat > …`) never returns.
+/// What the stub answers the session tooling probe
+/// (`resolve_target_session_tooling`: `printf 'HOME=%s\n' "$HOME"; command -v tddy-tools`)
+/// as a real target would: its own home and the `tddy-tools` on its login `PATH`.
+const A_TARGET_HOME: &str = "/home/dev";
+const A_TARGET_TDDY_TOOLS: &str = "/home/dev/bin/tddy-tools";
+
 struct AnSshTarget {
     log: tempfile::TempDir,
     _bin: tempfile::TempDir,
@@ -216,7 +222,8 @@ shift
 alias="$1"; shift
 remote="$*"
 {hang}
-case "$remote" in *'$HOME'*) printf 'TDDY_REMOTE_HOME_BEGIN:%s:TDDY_REMOTE_HOME_END\n' '/home/dev'; exit 0 ;; esac
+case "$remote" in *'command -v tddy-tools'*) printf 'HOME=%s\n' '{target_home}'; printf '%s\n' '{target_tools}'; exit 0 ;; esac
+case "$remote" in *'$HOME'*) printf 'TDDY_REMOTE_HOME_BEGIN:%s:TDDY_REMOTE_HOME_END\n' '{target_home}'; exit 0 ;; esac
 case "$remote" in *"'rev-parse' 'HEAD'"*) printf '%s\n' '{cut_commit}'; exit 0 ;; esac
 case "$remote" in *"'rev-list' '--count'"*) printf '0\n'; exit 0 ;; esac
 printf 'CALL %s %s\n' "$alias" "$remote" >> "{log}/calls"
@@ -226,6 +233,8 @@ exit 0
 "#,
             log = log.path().display(),
             cut_commit = A_REMOTE_CUT_COMMIT,
+            target_home = A_TARGET_HOME,
+            target_tools = A_TARGET_TDDY_TOOLS,
         );
         let ssh = bin.path().join("ssh");
         std::fs::write(&ssh, script).unwrap();
