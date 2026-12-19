@@ -238,6 +238,41 @@ describe("Create session — start progress", () => {
     cy.then(() => second.release());
   });
 
+  it("lists the key-unlock step with the key it waits on", () => {
+    // Given a host whose start waits for the passphrase of the target's locked key
+    const waiting = aGate();
+    const waitingOn =
+      "waiting for the passphrase of /home/dev/.ssh/id_ed25519 on coder target remote-big";
+    mountTheCreatePane(
+      aBaselineBackend().implement(SessionService, {
+        async *streamStartSession() {
+          yield create(StartSessionEventSchema, {
+            event: {
+              case: "phase",
+              value: {
+                step: StartPhase_Step.KEY_UNLOCK,
+                boundary: StartPhase_Boundary.BEGIN,
+                detail: waitingOn,
+              },
+            },
+          });
+          await waiting.held;
+          yield aPhase(StartPhase_Step.KEY_UNLOCK, StartPhase_Boundary.END);
+          yield aResult();
+        },
+      }),
+    );
+
+    // When
+    createASession();
+
+    // Then the step is in progress, saying which key it waits on
+    createSessionPage.startStep("key-unlock").should("have.attr", "data-state", "active");
+    createSessionPage.startStep("key-unlock").should("contain.text", "Unlocking SSH key");
+    createSessionPage.startStep("key-unlock").should("contain.text", waitingOn);
+    cy.then(() => waiting.release());
+  });
+
   it("shows no clone row for a start that does not clone", () => {
     // Given a host whose project is already present
     const gate = aGate();

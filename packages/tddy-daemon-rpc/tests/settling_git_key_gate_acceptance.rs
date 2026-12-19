@@ -146,9 +146,11 @@ async fn a_fetch_with_nobody_to_ask_fails_naming_the_key_and_raises_no_prompt() 
         .await
         .expect_err("nobody can unlock it");
 
-    // Then it is refused naming the key and `ssh-add <key>`, and nobody was asked
-    let ssh_add = format!("ssh-add {}", world.key().display());
-    assert!(refused.contains(&ssh_add), "{refused}");
+    // Then it is refused naming the key — never a manual `ssh-add` (n125) — and nobody was asked
+    assert!(
+        refused.contains(&world.key().display().to_string()) && !refused.contains("ssh-add"),
+        "{refused}"
+    );
     assert_eq!(operator.asked.lock().unwrap().len(), 0);
     assert!(!world.holds_the_key());
 }

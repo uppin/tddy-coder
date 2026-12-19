@@ -124,16 +124,22 @@ as a start clone, as the operation's OS user:
   mid-session wait — the same fetch the engines run before they rebase.
 
 With nobody to ask — a schedule firing in the background, no caller to answer — the fetch fails at
-once, readably, naming the key, the host and `ssh-add <key>`, and raises no prompt. Cancel or expiry
+once, readably, naming the key and the host, and raises no prompt. Cancel or expiry
 fails the operation the same way.
 
 ## When the start cannot settle the key
 
+No refusal suggests running `ssh-add` by hand: each names the key and offers what can be done from
+tddy — start again and answer the passphrase prompt, give the key no passphrase, or forward the
+operator's agent. While a start waits for a passphrase it reports a `key_unlock` start step naming
+the key, and its cancel ends the wait at once and withdraws the prompt (see
+[target-session-ssh-key.md § Unlocking a locked key](target-session-ssh-key.md#unlocking-a-locked-key)).
+
 | Situation | What happens |
 |---|---|
-| The OS user has no reachable ssh-agent, and the key has a passphrase | The start fails before any clone, naming the missing agent (`ssh-add <key>` is the fix). A key with no passphrase settles and the clone proceeds. A lookup that could not be made is reported as that, not as a missing agent. |
-| A start made by an agent tool, a daemon with no prompt asker, or a caller with no GitHub user | Nobody can be asked: the key is checked and a locked one missing from the agent fails the start, naming the key and `ssh-add <key>`. |
-| The operator never answers | The prompt expires after its 120-second lifetime and the start fails, naming the key and the fix. |
+| The OS user has no reachable ssh-agent, and the key has a passphrase | The start fails before any clone, naming the key and the missing agent. A key with no passphrase settles and the clone proceeds. A lookup that could not be made is reported as that, not as a missing agent. |
+| A start made by an agent tool, a daemon with no prompt asker, or a caller with no GitHub user | Nobody can be asked: the key is checked and a locked one missing from the agent fails the start, naming the key. |
+| The operator never answers | The prompt expires after its 120-second lifetime — never later than 30 s before the start's deadline — and the start fails, naming the key and the fix. |
 | A facilitator clone (the project is fetched from another daemon) | No SSH key is involved on the owning daemon, so none of this applies. |
 | An HTTPS remote | No key is settled. |
 

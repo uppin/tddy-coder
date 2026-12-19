@@ -9,6 +9,8 @@ import {
 export interface StartProgressStep {
   step: StartPhase_Step;
   state: "active" | "done" | "failed";
+  /** What the step is waiting on, from its BEGIN; never a secret. Absent when the host sent none. */
+  detail?: string;
 }
 
 /**
@@ -30,10 +32,12 @@ export function startProgressAfter(
 ): StartProgressState {
   switch (event.event.case) {
     case "phase": {
-      const { step, boundary } = event.event.value;
+      const { step, boundary, detail } = event.event.value;
       if (boundary === StartPhase_Boundary.BEGIN) {
         const steps = state.steps.filter((entry) => entry.step !== step);
-        return { ...state, steps: [...steps, { step, state: "active" }] };
+        const begun: StartProgressStep =
+          detail === "" ? { step, state: "active" } : { step, state: "active", detail };
+        return { ...state, steps: [...steps, begun] };
       }
       if (boundary === StartPhase_Boundary.END) {
         return {

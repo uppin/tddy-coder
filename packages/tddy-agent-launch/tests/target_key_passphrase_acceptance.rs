@@ -55,6 +55,11 @@ fn the_subject_for(target: &ATargetLogin) -> String {
 
 /// Whether `target`'s agent holds key `name`: its `.pub` fingerprint is among `ssh-add -l`'s.
 fn the_agent_holds(target: &ATargetLogin, name: &str) -> bool {
+    the_agent_at_holds(&target.agent_socket(), target, name)
+}
+
+/// Whether the agent listening at `socket` holds `target`'s key `name`.
+fn the_agent_at_holds(socket: &str, target: &ATargetLogin, name: &str) -> bool {
     let fingerprint_of =
         |out: std::process::Output| String::from_utf8_lossy(&out.stdout).into_owned();
     let key = fingerprint_of(
@@ -67,7 +72,7 @@ fn the_agent_holds(target: &ATargetLogin, name: &str) -> bool {
     let held = fingerprint_of(
         Command::new("ssh-add")
             .args(["-l", "-E", "sha256"])
-            .env("SSH_AUTH_SOCK", target.agent_socket())
+            .env("SSH_AUTH_SOCK", socket)
             .output()
             .expect("ssh-add runs"),
     );
@@ -376,15 +381,19 @@ async fn an_unanswered_loader_prompt_fails_naming_the_key_and_the_fix() {
     .await
     .expect_err("nobody answered");
 
-    // Then it is refused as unanswered, as a precondition naming the key and `ssh-add <key>`
+    // Then it is refused as unanswered, as a precondition naming the key — never a manual ssh-add
     assert!(
         matches!(refused, key_loader::KeyRefusal::Unanswered { .. }),
         "{refused:?}"
     );
     let status = refused.status();
     assert_eq!(status.code(), Code::FailedPrecondition);
-    let ssh_add = format!("ssh-add {}", target.key_path("id_ed25519"));
-    assert!(status.message().contains(&ssh_add), "{}", status.message());
+    assert!(
+        status.message().contains(&target.key_path("id_ed25519"))
+            && !status.message().contains("ssh-add"),
+        "names the key, never a manual ssh-add: {}",
+        status.message()
+    );
 }
 
 #[tokio::test]
@@ -430,11 +439,167 @@ async fn failing_fast_refuses_a_locked_key_as_not_loaded_without_asking() {
     .await
     .expect_err("a locked key with nobody to ask");
 
-    // Then the refusal is the check's own: the key is not loaded, and `ssh-add <key>` is the fix
+    // Then the refusal is the check's own: the key is not loaded — named, with no manual
+    // `ssh-add` offered as the fix
     assert!(
         matches!(refused, key_loader::KeyRefusal::NotLoaded { .. }),
         "{refused:?}"
     );
-    let ssh_add = format!("ssh-add {}", target.key_path("id_ed25519"));
-    assert!(refused.to_string().contains(&ssh_add), "{refused}");
+    assert!(
+        refused.to_string().contains(&target.key_path("id_ed25519"))
+            && !refused.to_string().contains("ssh-add"),
+        "{refused}"
+    );
+}
+
+// ---------------------------------------------------------------------------
+// The key unlocked inside a session start (n125)
+// ---------------------------------------------------------------------------
+
+/// A target whose key `id_ed25519` has [`THE_PASSPHRASE`] and which runs no ssh-agent at all.
+fn a_target_without_an_agent() -> ATargetLogin {
+    a_target_login()
+        .with_key("id_ed25519", KeyPass::Is(THE_PASSPHRASE))
+        .whose_ssh_config_names(&["~/.ssh/id_ed25519"])
+}
+
+/// The progress of a start, and what it reported.
+fn a_start_progress() -> (
+    tddy_session_files::attachment_progress::AttachmentProgressSink,
+    tokio::sync::mpsc::UnboundedReceiver<
+        Result<tddy_service::proto::session::StartSessionEvent, tddy_rpc::Status>,
+    >,
+) {
+    let (tx, rx) = tokio::sync::mpsc::unbounded_channel();
+    (
+        tddy_session_files::attachment_progress::AttachmentProgressSink::streaming(tx),
+        rx,
+    )
+}
+
+/// The `(step, boundary, detail)` of every phase a start reported.
+fn the_phases_reported(
+    rx: &mut tokio::sync::mpsc::UnboundedReceiver<
+        Result<tddy_service::proto::session::StartSessionEvent, tddy_rpc::Status>,
+    >,
+) -> Vec<(i32, i32, String)> {
+    use tddy_service::proto::session::start_session_event::Event;
+    std::iter::from_fn(|| rx.try_recv().ok())
+        .filter_map(|item| match item.ok()?.event? {
+            Event::Phase(phase) => Some((phase.step, phase.boundary, phase.detail)),
+            _ => None,
+        })
+        .collect()
+}
+
+#[tokio::test]
+async fn an_answered_passphrase_is_loaded_into_the_targets_agent_and_the_key_unlock_step_ends() {
+    use tddy_service::proto::session::start_phase::{Boundary, Step};
+
+    // Given an agent tool's start on a target whose agent lacks its locked key, and an owner who
+    // answers with the passphrase
+    let target = a_target_whose_agent_lacks_the_key();
+    let owner = an_owner_answering(&[Some(THE_PASSPHRASE)]);
+    let (progress, mut reported) = a_start_progress();
+    let cancel = tddy_task::CancellationToken::new();
+    let asker = tddy_agent_launch::start_key_unlock::StartKeyAsker::new(
+        &owner,
+        &progress,
+        &cancel,
+        tokio::time::Instant::now() + std::time::Duration::from_secs(600),
+    );
+
+    // When the start settles its git key through the start's asker
+    let settled = key_loader::settle_git_key(
+        &target.shell(),
+        PROJECT_REMOTE,
+        key_loader::KeyPrompting::AskOperator {
+            operator: ADA,
+            asker: &asker,
+            wait: key_loader::PromptWait::MidSession,
+            context: key_loader::PromptContext {
+                session_id: Some("home-1".to_string()),
+                operation: key_loader::KeyOperation::Clone,
+            },
+        },
+        &loading_on_the_target_for(key_loader::KeyLifetime::default()),
+    )
+    .await;
+
+    // Then tddy loaded the key into the target's own agent, and the start reported the wait as
+    // its key-unlock step — naming the key — and its end
+    assert!(
+        matches!(settled, Ok(key_loader::GitKey::InAgent { .. })),
+        "{settled:?}"
+    );
+    assert!(the_agent_holds(&target, "id_ed25519"));
+    assert_eq!(
+        the_phases_reported(&mut reported),
+        vec![
+            (
+                Step::KeyUnlock as i32,
+                Boundary::Begin as i32,
+                format!("waiting for the passphrase of {}", the_subject_for(&target)),
+            ),
+            (Step::KeyUnlock as i32, Boundary::End as i32, String::new()),
+        ]
+    );
+}
+
+#[tokio::test]
+async fn a_target_without_an_agent_gets_one_started_and_the_answered_key_loaded_into_it() {
+    // Given a target that runs no ssh-agent, and an owner who answers with the passphrase
+    let target = a_target_without_an_agent();
+    let owner = an_owner_answering(&[Some(THE_PASSPHRASE)]);
+
+    // When a start settles its git key there, asking the owner
+    let settled = key_loader::settle_git_key(
+        &target.shell(),
+        PROJECT_REMOTE,
+        asking_at_start(&owner),
+        &loading_on_the_target_for(key_loader::KeyLifetime::default()),
+    )
+    .await;
+
+    // Then tddy started an agent at ~/.ssh/agent.sock, loaded the answered key into it, and the
+    // session's commands find it at the stable link — nobody ran anything on the target by hand
+    let started_agent = target.home_agent_socket();
+    assert_eq!(
+        settled,
+        Ok(key_loader::GitKey::InAgent {
+            key: target.key_path("id_ed25519"),
+            agent: started_agent.clone(),
+        })
+    );
+    assert!(the_agent_at_holds(&started_agent, &target, "id_ed25519"));
+    assert_eq!(target.stable_link(), Some(started_agent));
+}
+
+#[tokio::test]
+async fn failing_fast_on_a_target_without_an_agent_starts_no_agent() {
+    // Given a target that runs no ssh-agent, and nobody who could be asked
+    let target = a_target_without_an_agent();
+
+    // When a start settles its git key there, failing fast
+    let refused = key_loader::settle_git_key(
+        &target.shell(),
+        PROJECT_REMOTE,
+        key_loader::KeyPrompting::FailFast,
+        &loading_on_the_target_for(key_loader::KeyLifetime::default()),
+    )
+    .await
+    .expect_err("a locked key with no agent and nobody to ask");
+
+    // Then the key is refused as needing an agent, and nothing was started on the target
+    assert!(
+        matches!(
+            refused,
+            key_loader::KeyRefusal::PassphraseWithoutAgent { .. }
+        ),
+        "{refused:?}"
+    );
+    assert!(
+        !std::path::Path::new(&target.home_agent_socket()).exists(),
+        "no agent was started"
+    );
 }

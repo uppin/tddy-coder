@@ -156,7 +156,8 @@ pub enum KeyRefusal {
         ssh_host: String,
         key: String,
     },
-    /// `ssh-add` failed for a reason other than the passphrase: its own words (a stderr tail).
+    /// The load into the agent failed for a reason other than the passphrase: its own words (a
+    /// stderr tail).
     LoadFailed {
         shell: ShellAddress,
         ssh_host: String,
@@ -184,8 +185,9 @@ impl fmt::Display for KeyRefusal {
             } => write!(
                 f,
                 "the {shell}'s key {key} has a passphrase and no ssh-agent on the machine holds \
-                 it, so git cannot reach {ssh_host} on its own. Fixes: ssh-add {key} on the \
-                 machine, give the key no passphrase, or Forward my SSH agent (forward_ssh_agent)"
+                 it, so git cannot reach {ssh_host} on its own. Fixes: start again and answer \
+                 tddy's passphrase prompt, give the key no passphrase, or Forward my SSH agent \
+                 (forward_ssh_agent)"
             ),
             Self::NotLoaded {
                 shell,
@@ -195,8 +197,8 @@ impl fmt::Display for KeyRefusal {
             } => write!(
                 f,
                 "the {shell}'s key {key} has a passphrase and the ssh-agent at {agent} does not \
-                 hold it, so git cannot reach {ssh_host} on its own. Fixes: ssh-add {key} on the \
-                 machine, or Forward my SSH agent (forward_ssh_agent)"
+                 hold it, so git cannot reach {ssh_host} on its own. Fixes: start again and \
+                 answer tddy's passphrase prompt, or Forward my SSH agent (forward_ssh_agent)"
             ),
             Self::NoPublicHalf {
                 shell,
@@ -217,8 +219,8 @@ impl fmt::Display for KeyRefusal {
             } => write!(
                 f,
                 "nobody answered the passphrase for {key} on {shell}, so git cannot reach \
-                 {ssh_host} on its own; Fixes: ssh-add {key} on the machine, or Forward my SSH \
-                 agent (forward_ssh_agent)"
+                 {ssh_host} on its own; Fixes: start again and answer tddy's passphrase prompt, \
+                 or Forward my SSH agent (forward_ssh_agent)"
             ),
             Self::NotAnswered {
                 shell,
@@ -228,8 +230,8 @@ impl fmt::Display for KeyRefusal {
             } => write!(
                 f,
                 "the passphrase for {key} on {shell}, the key git needs to reach {ssh_host}, was \
-                 not asked for: {reason}; Fixes: ssh-add {key} on the machine, or Forward my SSH \
-                 agent (forward_ssh_agent)"
+                 not asked for: {reason}; Fixes: start again and answer tddy's passphrase prompt, \
+                 or Forward my SSH agent (forward_ssh_agent)"
             ),
             Self::WrongPassphrases {
                 shell,
@@ -238,8 +240,8 @@ impl fmt::Display for KeyRefusal {
             } => write!(
                 f,
                 "{key} on {shell} did not unlock with three passphrases, so git cannot reach \
-                 {ssh_host} on its own; Fixes: ssh-add {key} on the machine, or Forward my SSH \
-                 agent (forward_ssh_agent)"
+                 {ssh_host} on its own; Fixes: start again and answer tddy's passphrase prompt \
+                 with the key's passphrase, or Forward my SSH agent (forward_ssh_agent)"
             ),
             Self::LoadFailed {
                 shell,
@@ -249,9 +251,9 @@ impl fmt::Display for KeyRefusal {
                 why,
             } => write!(
                 f,
-                "ssh-add could not load {key} into the agent at {agent} on {shell}, so git cannot \
-                 reach {ssh_host} on its own: {why}; Fixes: ssh-add {key} on the machine, or \
-                 Forward my SSH agent (forward_ssh_agent)"
+                "tddy could not load {key} into the agent at {agent} on {shell}, so git cannot \
+                 reach {ssh_host} on its own: {why}; Fixes: start again, or Forward my SSH agent \
+                 (forward_ssh_agent)"
             ),
             Self::Unreachable { shell, reason } => {
                 write!(f, "{shell} could not be asked about its keys: {reason}")

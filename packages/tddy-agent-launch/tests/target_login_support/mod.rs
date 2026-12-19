@@ -201,6 +201,15 @@ impl ATargetLogin {
             .into_owned()
     }
 
+    /// Where an agent started in the target's home — by tddy, when the target had none — listens:
+    /// `~/.ssh/agent.sock`.
+    pub fn home_agent_socket(&self) -> String {
+        self.home()
+            .join(".ssh/agent.sock")
+            .to_string_lossy()
+            .into_owned()
+    }
+
     /// Where `~/.ssh/tddy-agent.sock` leads, if it exists.
     pub fn stable_link(&self) -> Option<String> {
         std::fs::read_link(self.home().join(".ssh/tddy-agent.sock"))
@@ -230,6 +239,13 @@ impl Drop for ATargetLogin {
         if let Some(pid) = self.agent_pid {
             // Only the agent this login started, by the pid it reported.
             let _ = Command::new("kill").arg(pid.to_string()).status();
+        }
+        // And the agent tddy started on the target, by the pid it recorded there.
+        if let Ok(pid) = std::fs::read_to_string(self.home().join(".ssh/tddy-agent.pid")) {
+            let pid = pid.trim();
+            if !pid.is_empty() && pid.chars().all(|c| c.is_ascii_digit()) {
+                let _ = Command::new("kill").arg(pid).status();
+            }
         }
     }
 }

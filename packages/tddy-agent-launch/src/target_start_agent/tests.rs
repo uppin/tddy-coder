@@ -517,3 +517,41 @@ fn a_start_on_a_daemon_without_an_askpass_endpoint_fails_fast() {
     // Then
     assert!(matches!(prompting, tddy_ssh_key::KeyPrompting::FailFast));
 }
+
+/// The session a start's prompt is tied to, as its prompting carries it; `None` for prompting that
+/// asks nobody.
+fn the_prompts_session(prompting: &KeyPrompting<'_>) -> Option<Option<String>> {
+    match prompting {
+        KeyPrompting::AskOperator { context, .. } => Some(context.session_id.clone()),
+        KeyPrompting::FailFast => None,
+    }
+}
+
+/// n125: an agent tool's start used to raise a prompt tied to no session, so it reached nobody's
+/// inbox. Its owner looks at the orchestrating session; that is where the prompt belongs.
+#[test]
+fn an_agent_tools_start_ties_its_prompt_to_the_orchestrating_session() {
+    // Given a start the StartSession tool made on behalf of the orchestrating session home-1
+    let req = tddy_service::proto::session::StartSessionRequest {
+        orchestrator_session_id: "home-1".to_string(),
+        ..a_form_start()
+    };
+
+    // When
+    let prompting = start_key_prompting(&req, Some("ada"), Some(&NobodyAsked));
+
+    // Then the prompt belongs to home-1
+    assert_eq!(
+        the_prompts_session(&prompting),
+        Some(Some("home-1".to_string()))
+    );
+}
+
+#[test]
+fn a_form_start_ties_its_prompt_to_no_session() {
+    // When the operator starts from the form, where the prompt is shown to them
+    let prompting = start_key_prompting(&a_form_start(), Some("ada"), Some(&NobodyAsked));
+
+    // Then the start's session does not exist yet, and the prompt belongs to none
+    assert_eq!(the_prompts_session(&prompting), Some(None));
+}

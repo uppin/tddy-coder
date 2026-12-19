@@ -165,7 +165,24 @@ the token, poll for the grace, `undo` a session that came back, drop a start tha
 relay, return `DEADLINE_EXCEEDED`. The message also names the remote call the start was still
 waiting on — the command, its target and the last stderr line it wrote — from the
 `remote_call_activity` events the relay tracks alongside the phases; a `remote_call` for that id
-takes it off the list. `undo` returns `()`: its failure is logged, not returned.
+takes it off the list. `undo` returns `()`: its failure is logged, not returned. The relay also keeps
+the running step's `StartPhase.detail` (set on its `BEGIN`, cleared on its `END`), and the message
+appends it: `it was on its key_unlock step: waiting for the passphrase of …`.
+
+`start_here` also hands its body a `start_key_unlock::StartBounds { cancel, expires_at }` — the
+start's cancellation token and the instant its deadline expires — which `start_here_body` passes to
+`start_cli_harness`. There the target's two keys are settled through
+`LaunchSessions::settle_the_start_connection_key` (before `agent_to_launch`, whose probe is the first
+dial of the target) and `settle_the_start_git_key` (after it), each asking through a
+`start_key_unlock::StartKeyAsker` wrapped around the daemon's askpass endpoint. The asker makes a
+raised prompt a `STEP_KEY_UNLOCK` phase of the start (`AttachmentProgressSink::begin_phase_about`
+with `waiting for the passphrase of <key on machine>`, ended on an answer), logs it at `info` with
+the operator asked, bounds its wait to `PromptWait::Within(min(request ttl, expires_at −
+KEY_PROMPT_MARGIN − now))` (`KEY_PROMPT_MARGIN` = 30 s; no time left is `Expired` without asking),
+and races it against the cancel — a cancel drops the inner ask, which withdraws its prompt, and is
+`Refused("the session start was cancelled")`. A start's prompt context carries
+`orchestrator_session_id` (trimmed, `None` when empty) as its session, so an agent tool's start
+reaches the orchestrator's inbox.
 
 The caller's own cancel is watched in the same select: a start whose step ignores its token is
 given the same grace, a session it returns inside it is undone, one that does not come back is

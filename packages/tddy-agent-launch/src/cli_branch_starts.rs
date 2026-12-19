@@ -118,6 +118,7 @@ impl LaunchSessions {
         req: &StartSessionRequest,
         progress: &AttachmentProgressSink,
         os_user: &str,
+        bounds: crate::start_key_unlock::StartBounds<'_>,
     ) -> Result<Response<StartSessionResponse>, Status> {
         // The work item's files ride every start that names the item — resolved before anything is
         // created, so a refused fetch leaves no worktree behind.
@@ -129,25 +130,8 @@ impl LaunchSessions {
         // The daemon host dials the plain-ssh target itself before anything asks the target for
         // something (`#key-unlock` 6/7): its connection key is settled as the session's OS user
         // first — `agent_to_launch`'s probe is the first dial of the target.
-        let target = crate::remote_agent_launch::session_target_of_proto(req.target.as_ref())
-            .map_err(|e| Status::invalid_argument(e.to_string()))?;
-        if let Some(target) = &target {
-            let operator = (self.user_resolver)(&req.session_token).unwrap_or_default();
-            let operator = (!operator.is_empty()).then_some(operator.as_str());
-            let asker = self
-                .askpass
-                .as_deref()
-                .map(|endpoint| endpoint as &dyn tddy_ssh_key::OperatorPassphrase);
-            let prompting =
-                crate::target_start_agent::start_connection_key_prompting(req, operator, asker);
-            self.settle_the_target_connection_key(
-                Some(target),
-                os_user,
-                prompting,
-                &self.the_daemon_host_key_loading(),
-            )
+        self.settle_the_start_connection_key(req, os_user, progress, bounds)
             .await?;
-        }
         let session_agent = self
             .agent_to_launch(
                 kind.clone(),
@@ -160,34 +144,8 @@ impl LaunchSessions {
         // (`#target-key` 3/3) asks the operator for the key's passphrase and loads it into the
         // target's agent; a start by an agent tool asks the orchestrating session's owner through
         // the inbox instead.
-        if let Some(shell) = &target_shell {
-            if let Some(git_url) = crate::target_start_agent::the_git_url_of_a_target_start(
-                &self.tddy_data_dir,
-                req,
-                os_user,
-                shell.as_ref(),
-            )
-            .await
-            {
-                let operator = (self.user_resolver)(&req.session_token).unwrap_or_default();
-                let operator = (!operator.is_empty()).then_some(operator.as_str());
-                let asker = self
-                    .askpass
-                    .as_deref()
-                    .map(|endpoint| endpoint as &dyn tddy_ssh_key::OperatorPassphrase);
-                let prompting =
-                    crate::target_start_agent::start_key_prompting(req, operator, asker);
-                tddy_ssh_key::settle_git_key(
-                    shell.as_ref(),
-                    &git_url,
-                    prompting,
-                    &self.the_target_key_loading(),
-                )
-                .await
-                .map(|_| ())
-                .map_err(|refusal| refusal.status())?;
-            }
-        }
+        self.settle_the_start_git_key(req, os_user, &target_shell, progress, bounds)
+            .await?;
         refuse_an_unsupported_cli_session_start(&session_agent.agent.spec, kind.name, req)?;
         if req.sandbox {
             self.require_sandbox_placement(kind.name)?;

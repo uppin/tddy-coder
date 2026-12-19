@@ -142,12 +142,13 @@ async fn a_passphrase_key_missing_from_the_targets_agent_is_refused_naming_ssh_a
         .expect_err("a locked key the agent lacks would need this machine")
         .status();
 
-    // Then the fix is one command on the target
+    // Then the refusal names the target and the key, and never a manual `ssh-add` (n125)
     assert_eq!(refused.code(), Code::FailedPrecondition);
     let said = refused.message();
-    let ssh_add = format!("ssh-add {}", target.key_path("id_ed25519"));
     assert!(
-        said.contains(target.address().as_str()) && said.contains(&ssh_add),
+        said.contains(target.address().as_str())
+            && said.contains(&target.key_path("id_ed25519"))
+            && !said.contains("ssh-add"),
         "{said}"
     );
 }

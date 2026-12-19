@@ -210,6 +210,50 @@ async fn a_mid_session_prompt_expires_after_ten_minutes_and_a_start_prompt_after
     assert!(lives(at_start, 120_000), "at a start: {at_start:?}");
 }
 
+/// n125: a session start that is cancelled, or runs out of time, while its passphrase prompt is
+/// open drops the loader's ask; the prompt it raised must leave the operator's screen with it
+/// rather than stay answerable for nothing until it expires.
+#[tokio::test]
+async fn a_loader_ask_nobody_waits_on_any_more_withdraws_its_prompt() {
+    // Given the loader asking ada mid-session, her prompt on her screen
+    let host = a_host().await;
+    let endpoint = Arc::clone(&host.endpoint);
+    let asking = tokio::spawn(async move {
+        let context = tddy_ssh_key::PromptContext {
+            session_id: Some("s-1".to_string()),
+            operation: tddy_ssh_key::KeyOperation::Clone,
+        };
+        tddy_ssh_key::OperatorPassphrase::ask(
+            endpoint.as_ref(),
+            tddy_ssh_key::PassphraseRequest {
+                operator: OPERATOR,
+                subject: KEY_SUBJECT,
+                wait: tddy_ssh_key::PromptWait::MidSession,
+                context: &context,
+            },
+        )
+        .await
+    });
+    let prompt = host.the_prompt_shown_to(OPERATOR).await;
+
+    // When the operation waiting on it gives up
+    asking.abort();
+    let _ = asking.await;
+
+    // Then her prompt is withdrawn: no longer pending, and her answer finds nothing to answer
+    assert_eq!(
+        (
+            host.prompts
+                .pending(OPERATOR, now_unix_ms())
+                .into_iter()
+                .map(|pending| pending.prompt_id)
+                .collect::<Vec<_>>(),
+            host.answers(&prompt.prompt_id, OPERATOR, SECRET),
+        ),
+        (Vec::new(), Err(AnswerRejection::UnknownPrompt))
+    );
+}
+
 // -- a log recorder: nothing in this binary installs one, and the secret must reach none -------
 
 static RECORDED: Mutex<Option<Arc<Mutex<Vec<String>>>>> = Mutex::new(None);

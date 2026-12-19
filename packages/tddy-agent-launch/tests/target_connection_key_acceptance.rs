@@ -256,12 +256,14 @@ async fn an_agent_tool_start_fails_fast_naming_the_connection_key_the_alias_and_
     .await
     .expect_err("a locked key with nobody to ask");
 
-    // Then the start is refused as a precondition naming the key, the alias and `ssh-add <key>`
+    // Then the start is refused as a precondition naming the key and the alias — never sending
+    // the operator to run `ssh-add` by hand (n125)
     assert_eq!(refused.code(), Code::FailedPrecondition);
     let said = refused.message();
-    let ssh_add = format!("ssh-add {}", login.key_path("id_ed25519"));
     assert!(
-        said.contains(&ssh_add) && said.contains(THE_ALIAS),
+        said.contains(&login.key_path("id_ed25519"))
+            && said.contains(THE_ALIAS)
+            && !said.contains("ssh-add"),
         "{said}"
     );
     assert!(!the_agent_holds(&login, "id_ed25519"));

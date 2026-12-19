@@ -8,8 +8,8 @@ use crate::host_prompts::{PromptIssue, PromptKind};
 use crate::host_registry::now_unix_ms;
 
 /// Raises an `SshKeyPassphrase` prompt only `request.operator` is shown, lives for
-/// `request.wait.ttl()` (120 s at a start, 600 s mid-session), and decrypts the answer.
-/// `request.context` stops here in this change: the registry stores it nowhere.
+/// `request.wait.ttl()` (120 s at a start, 600 s mid-session, or what a start has left of its
+/// deadline), and decrypts the answer. The prompt is withdrawn if this ask is dropped unanswered.
 #[async_trait]
 impl OperatorPassphrase for AskpassEndpoint {
     async fn ask(&self, request: PassphraseRequest<'_>) -> AskpassOutcome {
@@ -18,7 +18,7 @@ impl OperatorPassphrase for AskpassEndpoint {
             kind: PromptKind::SshKeyPassphrase,
             subject: request.subject,
             ttl: request.wait.ttl(),
-            // Stops at the registry in this change: node 2 of `#key-unlock` carries it on.
+            // The registry keeps it with the prompt, so the inbox can say which session it is for.
             context: Some(request.context),
             now_unix_ms: now_unix_ms(),
         });

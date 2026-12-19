@@ -177,8 +177,11 @@ fn start_prompting<'a>(
             asker,
             wait,
             context: tddy_ssh_key::PromptContext {
-                // The start's session does not exist yet.
-                session_id: None,
+                // The start's own session does not exist yet: the prompt belongs to the session
+                // that is orchestrating it, when an agent tool made the start.
+                session_id: Some(req.orchestrator_session_id.trim())
+                    .filter(|session_id| !session_id.is_empty())
+                    .map(str::to_string),
                 operation,
             },
         },
@@ -226,6 +229,97 @@ pub(crate) fn start_connection_key_prompting<'a>(
 }
 
 impl LaunchSessions {
+    /// The key the daemon host dials the target of `req` with, settled for a start
+    /// ([`Self::settle_the_target_connection_key`]) — asked for through the start's own asker, so
+    /// the wait is a step of the start that ends when the start is cancelled or runs out of time.
+    pub(crate) async fn settle_the_start_connection_key(
+        &self,
+        req: &StartSessionRequest,
+        os_user: &str,
+        progress: &tddy_session_files::attachment_progress::AttachmentProgressSink,
+        bounds: crate::start_key_unlock::StartBounds<'_>,
+    ) -> Result<(), Status> {
+        let target = crate::remote_agent_launch::session_target_of_proto(req.target.as_ref())
+            .map_err(|e| Status::invalid_argument(e.to_string()))?;
+        let Some(target) = target else {
+            return Ok(());
+        };
+        let operator = self.operator_of(req);
+        let operator = operator.as_deref();
+        let asker = self.start_key_asker(progress, bounds);
+        let asker = asker
+            .as_ref()
+            .map(|asker| asker as &dyn tddy_ssh_key::OperatorPassphrase);
+        let prompting = start_connection_key_prompting(req, operator, asker);
+        self.settle_the_target_connection_key(
+            Some(&target),
+            os_user,
+            prompting,
+            &self.the_daemon_host_key_loading(),
+        )
+        .await
+    }
+
+    /// The key git uses on the target `shell` reaches, settled for a start (`#target-key` 1/3):
+    /// asked for through the start's own asker, as for [`Self::settle_the_start_connection_key`].
+    /// Nothing to settle for a start with no target, or whose project is not reached over SSH.
+    pub(crate) async fn settle_the_start_git_key(
+        &self,
+        req: &StartSessionRequest,
+        os_user: &str,
+        shell: &Option<Arc<dyn RemoteShell>>,
+        progress: &tddy_session_files::attachment_progress::AttachmentProgressSink,
+        bounds: crate::start_key_unlock::StartBounds<'_>,
+    ) -> Result<(), Status> {
+        let Some(shell) = shell else {
+            return Ok(());
+        };
+        let Some(git_url) =
+            the_git_url_of_a_target_start(&self.tddy_data_dir, req, os_user, shell.as_ref()).await
+        else {
+            return Ok(());
+        };
+        let operator = self.operator_of(req);
+        let operator = operator.as_deref();
+        let asker = self.start_key_asker(progress, bounds);
+        let asker = asker
+            .as_ref()
+            .map(|asker| asker as &dyn tddy_ssh_key::OperatorPassphrase);
+        let prompting = start_key_prompting(req, operator, asker);
+        tddy_ssh_key::settle_git_key(
+            shell.as_ref(),
+            &git_url,
+            prompting,
+            &self.the_target_key_loading(),
+        )
+        .await
+        .map(|_| ())
+        .map_err(|refusal| refusal.status())
+    }
+
+    /// The GitHub user whose session token `req` carries, if the token resolves to one.
+    fn operator_of(&self, req: &StartSessionRequest) -> Option<String> {
+        Some((self.user_resolver)(&req.session_token).unwrap_or_default())
+            .filter(|operator| !operator.is_empty())
+    }
+
+    /// The daemon's askpass endpoint as the asker of a running start; `None` for a daemon with
+    /// none, where a locked key fails fast.
+    fn start_key_asker<'a>(
+        &'a self,
+        progress: &'a tddy_session_files::attachment_progress::AttachmentProgressSink,
+        bounds: crate::start_key_unlock::StartBounds<'a>,
+    ) -> Option<crate::start_key_unlock::StartKeyAsker<'a>> {
+        self.askpass.as_deref().map(|endpoint| {
+            crate::start_key_unlock::StartKeyAsker::new(
+                endpoint,
+                progress,
+                bounds.cancel,
+                bounds.expires_at,
+            )
+        })
+    }
+
     /// The key the daemon host dials the plain-ssh `target` with, settled as the session's OS user
     /// before the first dial ([`crate::target_connection_key`], `#key-unlock` 6/7): checked with
     /// `ssh -G <alias>` on this host, asked for when it is locked and `prompting` allows it, and

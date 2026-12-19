@@ -26,7 +26,7 @@ pub fn connection_destination(target: &SshShell) -> SshDestination {
 /// Make the key `target` dials with usable on the daemon host `host_shell` reaches (the session's
 /// OS user). `Ok` once ssh to the alias can authenticate without asking; otherwise the key's
 /// refusal as the start's status — `FAILED_PRECONDITION` naming the key, the alias and
-/// `ssh-add <key>`, `UNAVAILABLE` for a host the settle could not reach.
+/// what to do, `UNAVAILABLE` for a host the settle could not reach.
 pub async fn settle_the_connection_key(
     host_shell: &dyn RemoteShell,
     target: &SshShell,

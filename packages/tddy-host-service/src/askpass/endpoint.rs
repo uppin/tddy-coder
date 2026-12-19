@@ -93,7 +93,17 @@ impl Core {
             Some(window) => until_expiry.min(window),
             None => until_expiry,
         };
-        let ciphertext = match tokio::time::timeout(bound, handoff).await {
+        // An ask dropped while it waits — its start was cancelled, or ran out of time — takes its
+        // prompt off the operator's screen and inbox rather than leaving it answerable for nothing.
+        let mut withdrawal = Withdrawal {
+            prompts: self.prompts.as_ref(),
+            prompt_id: &prompt.prompt_id,
+            armed: true,
+        };
+        let waited = tokio::time::timeout(bound, handoff).await;
+        // Answered or expired: the registry has resolved or will resolve the prompt itself.
+        withdrawal.armed = false;
+        let ciphertext = match waited {
             Ok(Ok(ciphertext)) => ciphertext,
             _ => {
                 log::info!("askpass: passphrase prompt expired unanswered");
@@ -113,6 +123,21 @@ impl Core {
                 log::warn!("askpass: the answer did not decrypt");
                 AskpassOutcome::Refused("the answer could not be decrypted".to_string())
             }
+        }
+    }
+}
+
+/// Withdraws a prompt when dropped while still armed: the ask that raised it stopped waiting.
+struct Withdrawal<'a> {
+    prompts: &'a dyn HostPromptRegistry,
+    prompt_id: &'a str,
+    armed: bool,
+}
+
+impl Drop for Withdrawal<'_> {
+    fn drop(&mut self) {
+        if self.armed {
+            self.prompts.withdraw(self.prompt_id);
         }
     }
 }

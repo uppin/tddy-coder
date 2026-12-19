@@ -74,27 +74,75 @@ fn a_git_url_over_ssh_names_its_host_and_an_explicit_port() {
     );
 }
 
+/// Operator requirement (2026-12-19, n125): tddy loads a locked key itself — the only thing a
+/// person is asked for is the passphrase, through tddy's prompt — so no refusal may send them to
+/// the machine to run `ssh-add`. Each still names the key it is about.
 #[test]
-fn a_key_refusal_is_a_failed_precondition_naming_the_key_and_ssh_add() {
-    // Given a key with a passphrase that the agent does not hold
-    let refusal = KeyRefusal::NotLoaded {
-        shell: a_target(),
-        ssh_host: "github.com".to_string(),
-        key: "/home/ada/.ssh/id_ed25519".to_string(),
-        agent: "/run/user/1000/ssh-agent.socket".to_string(),
-    };
+fn no_key_refusal_suggests_ssh_add_and_each_names_its_key() {
+    // Given every refusal that is about one key
+    let key = "/home/ada/.ssh/id_ed25519".to_string();
+    let agent = "/run/user/1000/ssh-agent.socket".to_string();
+    let ssh_host = "github.com".to_string();
+    let refusals = [
+        KeyRefusal::PassphraseWithoutAgent {
+            shell: a_target(),
+            ssh_host: ssh_host.clone(),
+            key: key.clone(),
+        },
+        KeyRefusal::NotLoaded {
+            shell: a_target(),
+            ssh_host: ssh_host.clone(),
+            key: key.clone(),
+            agent: agent.clone(),
+        },
+        KeyRefusal::NoPublicHalf {
+            shell: a_target(),
+            ssh_host: ssh_host.clone(),
+            key: key.clone(),
+            agent: agent.clone(),
+        },
+        KeyRefusal::Unanswered {
+            shell: a_target(),
+            ssh_host: ssh_host.clone(),
+            key: key.clone(),
+        },
+        KeyRefusal::NotAnswered {
+            shell: a_target(),
+            ssh_host: ssh_host.clone(),
+            key: key.clone(),
+            reason: "the operator cancelled".to_string(),
+        },
+        KeyRefusal::WrongPassphrases {
+            shell: a_target(),
+            ssh_host: ssh_host.clone(),
+            key: key.clone(),
+        },
+        KeyRefusal::LoadFailed {
+            shell: a_target(),
+            ssh_host,
+            key: key.clone(),
+            agent,
+            why: "agent refused operation".to_string(),
+        },
+    ];
 
-    // When it is the start's answer
-    let status = refusal.status();
+    // When each is a start's answer
+    let answers: Vec<(Code, bool, bool)> = refusals
+        .iter()
+        .map(|refusal| {
+            let status = refusal.status();
+            (
+                status.code(),
+                status.message().contains(&key),
+                status.message().contains("ssh-add"),
+            )
+        })
+        .collect();
 
-    // Then it is a precondition the operator can fix, and says how
-    assert_eq!(status.code(), Code::FailedPrecondition);
-    assert!(
-        status
-            .message()
-            .contains("ssh-add /home/ada/.ssh/id_ed25519"),
-        "{}",
-        status.message()
+    // Then each is a precondition naming the key, and none asks for a manual ssh-add
+    assert_eq!(
+        answers,
+        vec![(Code::FailedPrecondition, true, false); refusals.len()]
     );
 }
 

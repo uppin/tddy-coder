@@ -24,8 +24,12 @@ daemon binds no listener for askpass and the wire has no askpass messages.
 2. The wait is bounded by the prompt's own lifetime, and — for the fixed-lifetime direct ask,
    `ask_operator` — by `answer_window` (the prompt's 120-second lifetime by default; shorter only in
    tests). The loader's asks are bounded by the request's own wait alone (`PromptWait::AtStart` is
-   120 s, `MidSession` 600 s): the prompt lives exactly as long as the ask says. No answer is
-   `Expired`.
+   120 s, `MidSession` 600 s, `Within(d)` exactly `d` — what a session start bounds its asks to):
+   the prompt lives exactly as long as the ask says. No answer is `Expired`. An ask dropped while it
+   waits — its start was cancelled or ran out of time — withdraws its prompt
+   (`HostPromptRegistry::withdraw`, through a drop guard disarmed once the wait returns): it leaves
+   the feed, a late answer is `UnknownPrompt`, and the lifecycle sink hears it resolved
+   `Cancelled`. An answered or unknown prompt is not withdrawn.
 3. The ciphertext is decrypted by the host keypair on the blocking pool and returned as
    `AskpassOutcome::Answer(Passphrase)`. A failed decrypt is `Refused` with a reason that holds no secret.
 

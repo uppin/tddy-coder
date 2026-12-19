@@ -2,14 +2,16 @@
 //!
 //! Check the key ssh would use; when it has a passphrase and no agent holds it, ask the session's
 //! GitHub user through the host prompts; load it into the key's own ssh-agent with
-//! `ssh-add -t <lifetime>`, the passphrase on the askpass helper's stdin only; check again. Then
+//! `ssh-add -t <lifetime>` (run by tddy, never suggested to the person), the passphrase on the
+//! askpass helper's stdin only; check again. Then
 //! the operation's ssh runs in batch mode. No ssh process is ever given a passphrase, and no
 //! process the operation starts holds a token that could ask for one.
 //!
 //! The same loader serves the daemon host — run as the session's OS user through
 //! `tddy-spawn`'s `OsUserShell` — and a target, through its `RemoteShell`.
 //!
-//! Never starts an ssh-agent and never stores a passphrase.
+//! Starts an ssh-agent only on a target that has none and only when the operator can be asked for
+//! the passphrase (`~/.ssh/agent.sock`); never stores a passphrase.
 //!
 //! PRD: docs/dev/1-WIP/2026-12-09-key-unlock-agent-key-loader-prd.md
 

@@ -5,6 +5,7 @@ import type { StartProgressState } from "./startProgress";
 /** How each step is named in the list, and in its row's test id. */
 const STEP_ROWS: Partial<Record<StartPhase_Step, { name: string; label: string }>> = {
   [StartPhase_Step.CLONE]: { name: "clone", label: "Cloning repository" },
+  [StartPhase_Step.KEY_UNLOCK]: { name: "key-unlock", label: "Unlocking SSH key" },
   [StartPhase_Step.WORKTREE]: { name: "worktree", label: "Worktree" },
   [StartPhase_Step.SEMANTIC_INDEX]: { name: "semantic-index", label: "Semantic index" },
   [StartPhase_Step.AGENT]: { name: "agent", label: "Agent" },
@@ -33,7 +34,7 @@ export function CreateSessionStartProgress({ hostLabel, progress }: CreateSessio
         Creating session on {hostLabel}
       </p>
       <ul className="flex flex-col gap-1">
-        {progress.steps.map(({ step, state }) => {
+        {progress.steps.map(({ step, state, detail }) => {
           const row = STEP_ROWS[step];
           if (!row) return null;
           return (
@@ -44,6 +45,14 @@ export function CreateSessionStartProgress({ hostLabel, progress }: CreateSessio
               className={state === "failed" ? "text-destructive" : "text-muted-foreground"}
             >
               <span aria-hidden="true">{STATE_MARK[state]}</span> {row.label}
+              {state === "active" && detail ? (
+                <span
+                  data-testid="create-session-start-step-detail"
+                  className="ml-2 text-xs text-muted-foreground"
+                >
+                  {detail}
+                </span>
+              ) : null}
               {step === StartPhase_Step.CLONE && state === "active" && progress.clone ? (
                 <CloneProgressRow clone={progress.clone} />
               ) : null}
