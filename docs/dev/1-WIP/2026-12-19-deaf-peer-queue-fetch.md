@@ -6,6 +6,8 @@
 **Complexity**: 3 — one crate (tddy-work-queue) over a spawned-process seam; integration tests with a never-answering upload-pack
 **Snapshot mode:** full
 
+**PR:** [#1262](https://github.com/uppin/tddy-coder/pull/1262) · branch `feature/deaf-peer/queue-fetch` · base `feature/deaf-peer/git-runner` ([#1257](https://github.com/uppin/tddy-coder/pull/1257)) · stack `git-runner` 2/2
+
 ## Initial Discovery
 
 See [`2026-12-19-deaf-peer-queue-fetch-initial-discovery.md`](./2026-12-19-deaf-peer-queue-fetch-initial-discovery.md).
@@ -98,10 +100,10 @@ The two fetches use `remote_git_command(dir, &GitRemoteSshEnv::ambient())` + `ru
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` for items this change touches (Step 2b)
 - [x] Create/update PRD documentation
 - [x] Create changeset (this document)
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
-- [ ] USER REVIEW — acceptance tests
-- [ ] TDD Red — write failing unit/integration tests
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
+- [x] USER REVIEW — acceptance tests
+- [x] TDD Red — write failing unit/integration tests
 - [ ] TDD Green — implement with quality code
 - [ ] Update documentation with progress
 - [ ] Run the touched packages' tests (`./test -p {package}` per package) — verify 100% pass
@@ -115,6 +117,27 @@ The two fetches use `remote_git_command(dir, &GitRemoteSshEnv::ambient())` + `ru
 ## Decisions & trade-offs
 
 - Split from n1 (operator 2026-12-19) so the primary-cause fix reviews on its own.
+
+## Red state (contract commit)
+
+Scoped local run, 2026-12-19, on #1257's contract tip. 6e approved by the operator's standing instruction ("finish the remaining ones with auto-approve", 2026-12-19). No new surface: this node consumes #1257's `tddy_git::{remote_git_command, run_bounded_remote_git, set_git_network_timeout}`.
+
+| Test (`tddy-work-queue/tests/bounded_queue_fetch.rs`) | Red reason |
+|---|---|
+| `a_commit_flow_fetch_from_a_remote_that_never_answers_fails_at_the_bound` | still running at 30 s — `CommitFlow::fetch` is unbounded |
+| `a_single_ref_fetch_from_a_remote_that_never_answers_fails_at_the_bound` | still running at 30 s — `fetch_ref` is unbounded |
+| `queue_fetches_run_ssh_in_batch_mode` | `GIT_SSH_COMMAND` empty — the queue builds a bare `git` |
+
+The two bound tests also need #1257 green: until then `set_git_network_timeout` is a no-op and `run_bounded_remote_git` unimplemented, so this node greens only after #1257 (wave 2). Run finished in 31 s; no upload-pack process left behind (FIFO released on drop). `cargo clippy -p tddy-work-queue --all-targets -- -D warnings` exit 0; `cargo fmt --all --check` clean.
+
+## Green steps
+
+1. Rebase onto #1257's green tip (`/green` does this first); confirm `tddy-git`'s bounded-runner tests pass there.
+2. `commit_flow.rs` `CommitFlow::fetch`: build the command with `tddy_git::remote_git_command(&self.root, &GitRemoteSshEnv::default())` + `fetch origin --prune --quiet`, run it with `run_bounded_remote_git(cmd, "git fetch origin")`; map the error into `CommitFlowError`. → commit-flow + batch-mode tests pass.
+3. `git_ops.rs` `fetch_ref`: the same with `fetch <remote> <ref>`; keep `run_git` for the local-only operations. → single-ref test passes.
+4. Grep `tddy-work-queue/src` for any other `fetch`/`ls-remote`/`push` through raw `Command::new("git")`; route each the same way, or record a `docs/dev/todo/` item if out of scope.
+5. Scoped gates: `./test -p tddy-work-queue`; push and read CI.
+6. Wrap: `docs/ft/daemon/work-queue.md` (fetches bounded by `git.network_timeout_secs`, never prompt).
 
 ## Technical debt & production readiness
 
