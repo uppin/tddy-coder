@@ -48,11 +48,12 @@ pub(crate) fn spawn_turn_command(turn: &TurnCommand<'_>) -> std::process::Comman
     command.args(turn.argv).current_dir(turn.cwd);
     crate::agent_env::apply_agent_child_env(&mut command, turn.env);
     match turn.env.iter().find(|(name, _)| name == "PATH") {
+        // The turn's `PATH` is an already-joined list: split it back into entries first — one
+        // `PathBuf` per entry — because `join_paths` refuses a segment holding a separator.
         Some((_, turn_path)) => command.env(
             "PATH",
             std::env::join_paths(
-                [std::path::PathBuf::from(turn_path)]
-                    .into_iter()
+                std::env::split_paths(turn_path)
                     .chain(std::env::split_paths(&super::path_with_exe_dir())),
             )
             .unwrap_or_else(|_| super::path_with_exe_dir()),
@@ -166,6 +167,20 @@ pub(crate) fn kill_process_group(pgid: u32) {
 #[cfg(not(unix))]
 pub(crate) fn kill_process_group(_pgid: u32) {}
 
+/// `duration` as a deadline is named in an error: `4h`, `30m`, `1s`, `250ms`.
+pub(crate) fn describe_deadline(duration: Duration) -> String {
+    let secs = duration.as_secs();
+    if duration.subsec_nanos() != 0 {
+        format!("{}ms", duration.as_millis())
+    } else if secs != 0 && secs.is_multiple_of(3600) {
+        format!("{}h", secs / 3600)
+    } else if secs != 0 && secs.is_multiple_of(60) {
+        format!("{}m", secs / 60)
+    } else {
+        format!("{secs}s")
+    }
+}
+
 #[cfg(test)]
 mod turn_spawn_tests {
     use super::*;
@@ -201,6 +216,44 @@ mod turn_spawn_tests {
     }
 
     #[test]
+    fn a_turn_whose_path_is_already_a_list_keeps_every_entry_ahead_of_the_exe_dir() {
+        // Given a turn env whose PATH is a joined list, as a real daemon's is
+        let argv: Vec<String> = Vec::new();
+        let env = vec![(
+            "PATH".to_string(),
+            "/sessions/s1/bin:/usr/bin:/bin".to_string(),
+        )];
+        let turn = TurnCommand {
+            program: Path::new("/bin/true"),
+            argv: &argv,
+            env: &env,
+            cwd: Path::new("/tmp"),
+            inherit_stdin: false,
+        };
+
+        // When
+        let command = spawn_turn_command(&turn);
+
+        // Then every turn entry stays ahead of the executable's directory, in order — a joined
+        // list passed as one segment would refuse to join and lose the session bin
+        let path = command
+            .get_envs()
+            .find(|(name, _)| *name == "PATH")
+            .and_then(|(_, value)| value)
+            .expect("the turn child has a PATH");
+        let path = path.to_string_lossy();
+        let entries: Vec<&str> = path.split(':').collect();
+        assert!(
+            entries.starts_with(&["/sessions/s1/bin", "/usr/bin", "/bin"]),
+            "{path}"
+        );
+        assert!(
+            path.contains(&*super::super::path_with_exe_dir().to_string_lossy()),
+            "{path}"
+        );
+    }
+
+    #[test]
     fn a_turn_without_its_own_path_starts_from_the_exe_dir() {
         // Given a turn env naming no PATH
         let argv: Vec<String> = Vec::new();
@@ -223,19 +276,5 @@ mod turn_spawn_tests {
             .and_then(|(_, value)| value)
             .expect("the turn child has a PATH");
         assert_eq!(path, super::super::path_with_exe_dir().as_os_str());
-    }
-}
-
-/// `duration` as a deadline is named in an error: `4h`, `30m`, `1s`, `250ms`.
-pub(crate) fn describe_deadline(duration: Duration) -> String {
-    let secs = duration.as_secs();
-    if duration.subsec_nanos() != 0 {
-        format!("{}ms", duration.as_millis())
-    } else if secs != 0 && secs.is_multiple_of(3600) {
-        format!("{}h", secs / 3600)
-    } else if secs != 0 && secs.is_multiple_of(60) {
-        format!("{}m", secs / 60)
-    } else {
-        format!("{secs}s")
     }
 }

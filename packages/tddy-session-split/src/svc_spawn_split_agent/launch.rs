@@ -10,6 +10,20 @@ use tddy_rpc::Status;
 use tddy_service::proto::session::StartSessionRequest;
 use uuid::Uuid;
 
+/// What a split agent spawn needs: the launch's session and the pointer it places. A struct, so
+/// the spawn keeps its argument count under the lint's.
+struct PointerAndSpawn<'a> {
+    os_user: &'a str,
+    session_id: &'a str,
+    model: &'a str,
+    context_dir: std::path::PathBuf,
+    session_dir: &'a std::path::Path,
+    real_tddy_tools: &'a std::path::Path,
+    pointer: tddy_core::session_pointer::SessionPointer,
+    spec: tddy_coding_agent_specs::CodingAgentSpec,
+    argv: Vec<String>,
+}
+
 impl SplitSessions {
     pub(super) async fn spawn_split_agent_process(
         &self,
@@ -59,16 +73,17 @@ impl SplitSessions {
         // (and through its own registration, `extra_args`): the agent process is given no `TDDY_*`
         // variable. The pointer is removed when the agent exits.
         let handle = self
-            .place_pointer_and_spawn(
+            .place_pointer_and_spawn(PointerAndSpawn {
                 os_user,
                 session_id,
-                req.model.trim(),
+                model: req.model.trim(),
                 context_dir,
                 session_dir,
-                &tddy_tools_path,
+                real_tddy_tools: &tddy_tools_path,
                 pointer,
-                (spec, argv),
-            )
+                spec,
+                argv,
+            })
             .await?;
         Ok((hook_token, handle))
     }
@@ -101,16 +116,19 @@ impl SplitSessions {
 
     async fn place_pointer_and_spawn(
         &self,
-        os_user: &str,
-        session_id: &str,
-        model: &str,
-        context_dir: std::path::PathBuf,
-        session_dir: &std::path::Path,
-        real_tddy_tools: &std::path::Path,
-        pointer: tddy_core::session_pointer::SessionPointer,
-        spec_and_argv: (tddy_coding_agent_specs::CodingAgentSpec, Vec<String>),
+        launch: PointerAndSpawn<'_>,
     ) -> Result<Arc<tddy_cli_sessions::cli_session_manager::PtyHandle>, Status> {
-        let (spec, argv) = spec_and_argv;
+        let PointerAndSpawn {
+            os_user,
+            session_id,
+            model,
+            context_dir,
+            session_dir,
+            real_tddy_tools,
+            pointer,
+            spec,
+            argv,
+        } = launch;
         let session_type = format!("{}-cli", spec.id);
         let on_exit = self
             .session_pointers

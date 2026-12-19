@@ -1,10 +1,11 @@
 //! Acceptance: one spec-configured headless workflow backend runs `claude`, `cursor`, `codex` and
 //! any agent a YAML file declares (`#agent-tools 15/19`), with the argv, MCP registration, session
 //! and error text the bespoke backends produced — and the behaviour changes the stack decided:
-//! the agent sees no `TDDY_*` variable, a shell-run `tddy-tools` finds its session through
-//! `.tddy/session.json` in the working directory, registration files are git-excluded and removed
-//! with the turn, Codex reports progress and hands its tools the remote session, and one stderr rule
-//! holds for every agent.
+//! the agent sees no `TDDY_*` variable, a shell-run `tddy-tools` finds its session through the
+//! per-session `bin/tddy-tools` wrapper on its `PATH` (the pointer lives as `session.json` in the
+//! session directory, never in the working directory), registration files are git-excluded and
+//! removed with the turn, Codex reports progress and hands its tools the remote session, and one
+//! stderr rule holds for every agent.
 //!
 //! Changeset: `docs/dev/changesets/2026-11-05-agent-tools-headless-driver.md`. The deadline and
 //! process-group tests are in `tddy-agent-backend/tests/spec_headless_turn_deadline.rs`.
@@ -108,20 +109,28 @@ extensions:
       workflow_mcp: true
 "#;
 
-/// The shell lines every stub starts with: record argv, the `TDDY_*` variables it sees, the session
-/// pointer in its cwd and (for `claude`/`lark`) the `--mcp-config` file it was handed.
+/// The shell lines every stub starts with: record argv, the `TDDY_*` variables it sees, the
+/// `tddy-tools` its `PATH` resolves (the turn's per-session `bin/tddy-tools` wrapper, first on
+/// the `PATH` the turn prepends) and the session pointer that wrapper names — nothing is read
+/// from the working directory anymore — and (for `claude`/`lark`) the `--mcp-config` file it
+/// was handed.
 fn recording_prologue(name: &str, record: &Path) -> String {
     let at = |what: &str| record.join(format!("{name}.{what}")).display().to_string();
     format!(
         r#"for a in "$@"; do printf '%s\n' "$a"; done > '{argv}'
 env | grep '^TDDY_' | sort > '{env}'
-[ -f .tddy/session.json ] && /bin/cat .tddy/session.json > '{pointer}'
+printf '%s' "$PATH" > '{path}'
+tool=""; IFS=':'; for d in $PATH; do [ -x "$d/tddy-tools" ] && tool="$d/tddy-tools" && break; done; unset IFS
+[ -n "$tool" ] && printf '%s' "$tool" > '{toolspath}'
+[ -n "$tool" ] && ptr=$(awk -F"'" '/^exec /{{print $4}}' "$tool") && [ -n "$ptr" ] && [ -f "$ptr" ] && /bin/cat "$ptr" > '{pointer}'
 [ -f .cursor/mcp.json ] && /bin/cat .cursor/mcp.json > '{registration}'
 prev=""; for a in "$@"; do [ "$prev" = "--mcp-config" ] && /bin/cat "$a" > '{registration}'; prev="$a"; done
 "#,
         argv = at("argv"),
         env = at("tddy-env"),
+        path = at("path"),
         pointer = at("pointer"),
+        toolspath = at("toolspath"),
         registration = at("registration"),
     )
 }
@@ -264,6 +273,15 @@ impl AWorkspace {
 
     fn tddy_variables_seen(&self, stub: &str) -> String {
         self.recorded(stub, "tddy-env")
+            .unwrap_or_else(|| panic!("the {stub} stub ran"))
+    }
+
+    fn toolspath_seen(&self, stub: &str) -> Option<String> {
+        self.recorded(stub, "toolspath")
+    }
+
+    fn path_seen(&self, stub: &str) -> String {
+        self.recorded(stub, "path")
             .unwrap_or_else(|| panic!("the {stub} stub ran"))
     }
 
@@ -444,7 +462,13 @@ async fn the_claude_spec_turn_has_the_argv_mcp_config_and_session_id_the_claude_
         .expect("the turn succeeds");
 
     // Then — `build_claude_args`' argv, the MCP config at `<session_dir>/claude-mcp-config.json`
+    // carrying the turn's pointer as `--session-file`
     let mcp_config = workspace.session_dir().join("claude-mcp-config.json");
+    let session_file = workspace
+        .session_dir()
+        .join("session.json")
+        .to_string_lossy()
+        .into_owned();
     let system_prompt = workspace.dir.path().join("system-prompt.md");
     assert_eq!(
         (
@@ -481,7 +505,7 @@ async fn the_claude_spec_turn_has_the_argv_mcp_config_and_session_id_the_claude_
                 "mcpServers": {
                     "tddy-tools": {
                         "command": workspace.tddy_tools().to_string_lossy(),
-                        "args": ["--mcp"],
+                        "args": ["--session-file", session_file, "--mcp"],
                     }
                 }
             })),
@@ -508,7 +532,13 @@ async fn the_cursor_spec_turn_prepends_the_system_prompt_and_forces_trust_as_the
         .await
         .expect("the turn succeeds");
 
-    // Then — `build_cursor_cli_args`' argv, and the registration it read from the worktree
+    // Then — `build_cursor_cli_args`' argv, and the registration it read from the worktree,
+    // carrying the turn's pointer as `--session-file`
+    let session_file = workspace
+        .session_dir()
+        .join("session.json")
+        .to_string_lossy()
+        .into_owned();
     assert_eq!(
         (
             response.output,
@@ -538,7 +568,7 @@ async fn the_cursor_spec_turn_prepends_the_system_prompt_and_forces_trust_as_the
                 "mcpServers": {
                     "tddy-tools": {
                         "command": workspace.tddy_tools().to_string_lossy(),
-                        "args": ["--mcp"],
+                        "args": ["--session-file", session_file, "--mcp"],
                     }
                 }
             })),
@@ -679,7 +709,7 @@ async fn a_headless_agent_process_sees_no_tddy_variable_even_when_the_daemon_has
 
 #[tokio::test]
 #[serial]
-async fn a_turn_points_its_working_directory_at_the_session_for_a_shell_run_tddy_tools() {
+async fn a_turn_puts_a_session_wrapper_on_path_for_a_shell_run_tddy_tools() {
     // Given
     let workspace = a_workspace(CodexRun::Succeeds);
     let request = workspace.request(
@@ -695,16 +725,31 @@ async fn a_turn_points_its_working_directory_at_the_session_for_a_shell_run_tddy
         .await
         .expect("the turn succeeds");
 
-    // Then — the agent found the pointer in its cwd; it is git-excluded, and gone after the turn
+    // Then — the agent reached its session through the per-session `bin/tddy-tools` wrapper
+    // first on its `PATH`, naming the session directory's pointer; nothing was written into the
+    // working directory, so nothing is git-excluded, and the pointer and its wrapper are gone
+    // with the turn
+    let bin_dir = workspace.session_dir().join("bin");
+    let wrapper = bin_dir.join("tddy-tools");
+    let path = workspace.path_seen("codex");
+    let path_first = path.split(':').next().unwrap_or_default().to_string();
     assert_eq!(
         (
             workspace.pointer_seen("codex"),
+            workspace.toolspath_seen("codex"),
+            path_first,
             workspace.excluded(),
             workspace.repo().join(".tddy/session.json").exists(),
+            workspace.session_dir().join("session.json").exists(),
+            wrapper.exists(),
         ),
         (
             Some(the_sessions_pointer(&workspace)),
-            vec!["/.tddy/session.json".to_string()],
+            Some(wrapper.to_string_lossy().into_owned()),
+            bin_dir.to_string_lossy().into_owned(),
+            Vec::<String>::new(),
+            false,
+            false,
             false
         )
     );
@@ -760,21 +805,16 @@ async fn a_cursor_turn_git_excludes_the_mcp_config_it_writes_in_the_worktree_and
         .await
         .expect("the turn succeeds");
 
-    // Then
+    // Then — only the worktree registration is git-excluded: the session pointer lives in the
+    // session directory, never in the repository
     assert_eq!(
         (
             workspace.registration_seen("agent").is_some(),
             workspace.excluded(),
             workspace.repo().join(".cursor/mcp.json").exists(),
+            workspace.repo().join(".tddy/session.json").exists(),
         ),
-        (
-            true,
-            vec![
-                "/.cursor/mcp.json".to_string(),
-                "/.tddy/session.json".to_string()
-            ],
-            false
-        )
+        (true, vec!["/.cursor/mcp.json".to_string()], false, false)
     );
 }
 
@@ -803,8 +843,8 @@ async fn a_codex_turn_reports_its_exit_as_progress_and_hands_its_tools_the_remot
     // When
     backend.invoke(request).await.expect("the turn succeeds");
 
-    // Then — its tools reach the remote through the pointer, never through its environment, which
-    // carries only Codex's OAuth capture
+    // Then — its tools reach the remote through the session directory's pointer the turn's
+    // wrapper names (never through its environment, which carries only Codex's OAuth capture)
     let mut pointer = the_sessions_pointer(&workspace);
     pointer["remote"] = serde_json::json!({
         "TDDY_REMOTE_DAEMON_URL": "https://daemon.example",

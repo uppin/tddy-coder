@@ -241,8 +241,8 @@ async fn a_shell_tab_opened_on_target_runs_in_the_target_worktree() {
 
 #[tokio::test]
 async fn a_target_tab_writes_no_pid_file_and_leaves_the_session_pointer() {
-    // Given a target session whose main runs, and whose worktree on the target holds the pointer
-    // its start placed
+    // Given a target session whose main runs, and a pointer placed where a start puts it — under
+    // the target `$HOME`, never in the worktree
     let _turn = ONE_SSH_MACHINE_AT_A_TIME.lock().await;
     let machine = StandInSshTarget::behind_ssh();
     let worktree = worktree_on(&machine);

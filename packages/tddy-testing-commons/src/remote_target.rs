@@ -181,9 +181,13 @@ exit $?
             .join(session_id)
     }
 
-    /// Where the pointer of `session_id` lives on the machine.
+    /// Where the pointer of `session_id` lives on the machine: `$HOME/.tddy/sessions/<id>/session.json`
+    /// — the stand-in's `$HOME` is its root directory — never in a repository (`#session-isolation` 4/5).
     pub fn pointer_of(&self, session_id: &str) -> PathBuf {
-        self.worktree_of(session_id).join(".tddy/session.json")
+        self.root
+            .join(".tddy/sessions")
+            .join(session_id)
+            .join("session.json")
     }
 
     /// Where the machine's login shell, run as a person's login shell (`-l`), records the directory

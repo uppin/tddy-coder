@@ -294,7 +294,10 @@ impl RemoteAgentPid {
 
     /// The `pid=…` assignment the owner record runs: the read, and for a pid file its removal —
     /// plus the removal of its now-empty parent directories, so the worktree keeps no trace of
-    /// the pid file (`rmdir` only removes empty directories, and failures are ignored).
+    /// the pid file (`rmdir` only removes empty directories). A directory that is not empty is
+    /// not an error: the whole record runs under `set -e`, so each `rmdir` carries its own
+    /// `|| true` — `2>/dev/null` alone only hides the complaint, and the failure would still
+    /// abort the owner record.
     fn consume_snippet(&self) -> String {
         match self {
             Self::File(path) => {
@@ -302,12 +305,12 @@ impl RemoteAgentPid {
                 let mut clear = format!("pid=$(cat {file}); rm -f {file};");
                 if let Some(parent) = path.parent() {
                     clear.push_str(&format!(
-                        " rmdir {} 2>/dev/null;",
+                        " rmdir {} 2>/dev/null || true;",
                         shell_single_quote(&parent.to_string_lossy())
                     ));
                     if let Some(grandparent) = parent.parent() {
                         clear.push_str(&format!(
-                            " rmdir {} 2>/dev/null;",
+                            " rmdir {} 2>/dev/null || true;",
                             shell_single_quote(&grandparent.to_string_lossy())
                         ));
                     }
