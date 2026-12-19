@@ -603,6 +603,67 @@ fn a_codex_child_on_a_target_reports_with_tddy_tools_send_in_its_first_prompt() 
 }
 
 #[test]
+fn a_codex_session_gets_a_hook_token_and_own_session_pointer_without_notify_prompt() {
+    // Given Codex, which declares neither hooks nor operator_notify
+    let codex = the_builtin("codex");
+    let dir = tempfile::tempdir().unwrap();
+    let agent_tool_socket = dir.path().join("agent-tools.sock");
+
+    // When it is wired as an ordinary local CLI session
+    let wiring =
+        crate::cli_agent_steps::wire_session_agent(crate::cli_agent_steps::SessionWiringInputs {
+            fs: &tddy_fs::DiskFs,
+            spec: &codex,
+            tddy_tools_path: "/usr/bin/tddy-tools",
+            config: &tddy_daemon_kernel::config::DaemonConfig::default(),
+            tddy_data_dir: dir.path(),
+            agent_tool_socket: &agent_tool_socket,
+            os_user: "dev",
+            session_id: "codex-local-1",
+            session_dir: dir.path(),
+            worktree: dir.path(),
+            managed: None,
+            role: crate::project_home_launch::StartRole::ordinary(),
+            session_tool_token: None,
+            github_credential_handler: None,
+            ssh_key_handler: None,
+            reports_to: None,
+            on_target: false,
+        })
+        .expect("a local codex session wires cleanly");
+
+    // Then it receives a hook token and a session pointer carrying its own-session daemon
+    // credentials (so tddy-tools git-ssh can call SettleOwnSshKey), without writing an
+    // operator-notify system prompt
+    let hook_token = wiring
+        .hooks
+        .as_ref()
+        .map(|hooks| hooks.hook_token.clone())
+        .expect("a local codex session mints a hook token for SettleOwnSshKey");
+    assert!(!hook_token.is_empty());
+    let pointer = wiring
+        .session_pointer
+        .expect("a local codex session writes a session pointer with its own-session credentials");
+    assert_eq!(
+        pointer.notify.get("TDDY_SESSION_ID").map(String::as_str),
+        Some("codex-local-1")
+    );
+    assert_eq!(
+        pointer.notify.get("TDDY_OS_USER").map(String::as_str),
+        Some("dev")
+    );
+    assert_eq!(
+        pointer.notify.get("TDDY_HOOK_TOKEN").map(String::as_str),
+        Some(hook_token.as_str())
+    );
+    assert_eq!(
+        pointer.notify.get("TDDY_DAEMON_SOCKET").map(String::as_str),
+        Some(agent_tool_socket.to_string_lossy().as_ref())
+    );
+    assert_eq!(wiring.system_prompt_file, None);
+}
+
+#[test]
 fn a_claude_childs_guidance_is_in_its_system_prompt_not_its_first_prompt() {
     // Given Claude, whose operator-notify system prompt carries the guidance
     let claude = the_builtin("claude");

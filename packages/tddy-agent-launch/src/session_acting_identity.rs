@@ -229,6 +229,14 @@ impl SessionAccountAccess {
         &self.session_token
     }
 
+    /// The GitHub user (subject) this access resolves its vault for, when one is known.
+    pub fn subject(&self) -> Option<String> {
+        if self.vault_key.is_empty() {
+            return None;
+        }
+        (self.subject_of)(&self.vault_key)
+    }
+
     /// The account `accounts` name — one `acting_identity` resolution over what the session's vault
     /// holds right now, or the reason there is none.
     ///
@@ -718,5 +726,28 @@ impl tddy_core::toolcall::GithubCredentialHandler for SessionGithubCredential {
         )
         .map(|acting| acting.token)
         .map_err(|error| refuse(error.to_string()))
+    }
+}
+
+#[cfg(test)]
+mod subject_unit_tests {
+    use super::*;
+
+    #[test]
+    fn session_account_access_exposes_its_owners_subject() {
+        // Given a subject-backed access, a token-backed access, and an empty access
+        let by_subject = SessionAccountAccess::for_subject(None, "ada");
+        let by_token = SessionAccountAccess::new(
+            None,
+            Arc::new(|token: &str| (token == "tok-ada").then(|| "ada".to_string())),
+            "tok-ada",
+        );
+        let empty = SessionAccountAccess::none();
+
+        // When asking each for its owner's subject
+        // Then subject-backed and token-backed accesses return "ada" and empty returns None
+        assert_eq!(by_subject.subject().as_deref(), Some("ada"));
+        assert_eq!(by_token.subject().as_deref(), Some("ada"));
+        assert_eq!(empty.subject(), None);
     }
 }

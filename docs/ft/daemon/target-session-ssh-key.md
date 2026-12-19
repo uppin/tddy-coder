@@ -92,6 +92,10 @@ asks, instead of failing:
 
 - The target agent's environment routes git's ssh through the wrapper: `GIT_SSH_COMMAND=tddy-tools
   git-ssh` (`tddy-tools` is already on the target). No askpass helper and no token reach the target.
+- The `tddy-tools` on a target is the host-launch shim, which hands `git-ssh` to the next `tddy-tools`
+  on the target's `PATH` (skipping itself) and fails readably, naming the missing binary, when none is
+  installed. A target start of an agent that declares no hooks installs the shim and follows its hook
+  log all the same, since every CLI start now carries a hook token.
 - The wrapper runs `ssh -o BatchMode=yes` — it never holds a passphrase, and nothing secret crosses
   the ask in either direction.
 - With no toolcall socket — the agent runs on a target — the wrapper asks the **session's daemon**

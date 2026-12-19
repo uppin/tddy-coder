@@ -69,13 +69,12 @@ impl crate::launch_ports::LaunchSessions {
         let _claim = claim_the_main_launch(&self.cli_manager, &req.session_id).await?;
         log_resuming(kind.name, &req.session_id, remote_host_of(&metadata));
         let caller = (self.user_resolver)(&req.session_token).unwrap_or_default();
-        // A target session recorded before owner subjects were kept gains the resume's caller
-        // as its owner, so a later caller-less re-attach can resolve its target (D3).
-        if metadata.target.is_some()
-            && metadata
-                .owner_subject
-                .as_deref()
-                .is_none_or(|owner| owner.trim().is_empty())
+        // A session recorded before owner subjects were kept gains the resume's caller as its
+        // owner, so a later caller-less re-attach can resolve its target or settle its key (D3).
+        if metadata
+            .owner_subject
+            .as_deref()
+            .is_none_or(|owner| owner.trim().is_empty())
             && !caller.trim().is_empty()
         {
             metadata.owner_subject = Some(caller.clone());

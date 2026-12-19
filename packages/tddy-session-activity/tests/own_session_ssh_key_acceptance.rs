@@ -152,7 +152,7 @@ async fn settled_by_its_agent(
 #[tokio::test]
 async fn an_agent_on_a_target_settles_its_own_sessions_key_through_the_host() {
     // Given a claude-cli session whose host can make the key usable
-    let keys = ARecordingHost::answering(SshKeyResponse::Ready);
+    let keys = ARecordingHost::answering(SshKeyResponse::ready());
     let host = AnActivityHost::holding("claude-cli", Some(HOOK_TOKEN), keys.clone());
 
     // When its agent's git asks, presenting the session's hook token
@@ -191,7 +191,7 @@ async fn a_refusal_reaches_the_agent_with_its_reason() {
 #[tokio::test]
 async fn a_wrong_hook_token_is_refused_and_the_host_is_never_asked() {
     // Given a session, and a caller presenting another token
-    let keys = ARecordingHost::answering(SshKeyResponse::Ready);
+    let keys = ARecordingHost::answering(SshKeyResponse::ready());
     let host = AnActivityHost::holding("claude-cli", Some(HOOK_TOKEN), keys.clone());
 
     // When it asks
@@ -200,4 +200,40 @@ async fn a_wrong_hook_token_is_refused_and_the_host_is_never_asked() {
     // Then it is refused, and no key was settled
     assert!(answered.is_err(), "{answered:?}");
     assert_eq!(keys.asked(), Vec::new());
+}
+
+#[tokio::test]
+async fn a_non_operator_notify_agent_settles_its_own_sessions_key_with_its_hook_token() {
+    // Given a codex-cli session (which does not declare operator_notify) with a recorded hook token
+    let keys = ARecordingHost::answering(SshKeyResponse::ready());
+    let host = AnActivityHost::holding("codex-cli", Some(HOOK_TOKEN), keys.clone());
+
+    // When its agent's git asks to settle its SSH key, presenting its hook token
+    let answered = settled_by_its_agent(&host, HOOK_TOKEN)
+        .await
+        .expect("any CLI agent session holding its hook token may settle its SSH key");
+
+    // Then the host was asked for that session and ssh may run
+    assert_eq!(answered.outcome, OwnSshKeyOutcome::Ready as i32);
+    assert_eq!(
+        keys.asked(),
+        vec![(OS_USER.to_string(), SESSION_ID.to_string(), the_request())]
+    );
+}
+
+#[tokio::test]
+async fn a_ready_answer_carries_the_settled_agent_socket_back_to_the_wrapper() {
+    // Given a daemon host that settled the key through the OS user's ssh-agent socket
+    let agent_socket = "/run/user/1000/openssh_agent";
+    let keys = ARecordingHost::answering(SshKeyResponse::ready_with_agent(agent_socket));
+    let host = AnActivityHost::holding("claude-cli", Some(HOOK_TOKEN), keys);
+
+    // When its agent's git asks to settle its SSH key
+    let answered = settled_by_its_agent(&host, HOOK_TOKEN)
+        .await
+        .expect("the agent's request is accepted");
+
+    // Then the Ready response carries the settled agent socket so the wrapper can export SSH_AUTH_SOCK
+    assert_eq!(answered.outcome, OwnSshKeyOutcome::Ready as i32);
+    assert_eq!(answered.agent_socket, agent_socket);
 }

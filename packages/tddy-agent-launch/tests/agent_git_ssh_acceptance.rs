@@ -80,7 +80,10 @@ async fn the_owner_is_asked_for_ten_minutes_with_the_session_and_agent_git_conte
 
     // Then ssh may run, and the owner's one prompt lived the mid-session ten minutes, about this
     // session's agent git
-    assert_eq!(answered, SshKeyResponse::Ready);
+    assert_eq!(
+        answered,
+        SshKeyResponse::ready_with_agent(rig.agent.socket().display().to_string())
+    );
     let raised = rig.operator.prompts_raised();
     assert_eq!(raised.len(), 1, "{raised:?}");
     let lives = raised[0].expires_at_unix_ms - asked_at;
@@ -111,7 +114,10 @@ async fn a_usable_key_goes_straight_to_ssh_without_a_prompt() {
     let answered = handler.ssh_key(rig.the_wrappers_request()).await;
 
     // Then ssh may run at once, and the owner was not asked a second time
-    assert_eq!(answered, SshKeyResponse::Ready);
+    assert_eq!(
+        answered,
+        SshKeyResponse::ready_with_agent(rig.agent.socket().display().to_string())
+    );
     assert_eq!(rig.operator.prompts_raised().len(), 1);
 }
 

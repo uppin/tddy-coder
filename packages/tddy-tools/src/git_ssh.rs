@@ -124,7 +124,9 @@ pub async fn request_ssh_key_over_the_daemon(
         };
     match tddy_service::proto::activity::OwnSshKeyOutcome::try_from(answer.outcome) {
         Ok(tddy_service::proto::activity::OwnSshKeyOutcome::Ready) => {
-            tddy_core::toolcall::SshKeyResponse::Ready
+            tddy_core::toolcall::SshKeyResponse::Ready {
+                agent_socket: Some(answer.agent_socket).filter(|socket| !socket.is_empty()),
+            }
         }
         Ok(tddy_service::proto::activity::OwnSshKeyOutcome::Refused) => refused(answer.reason),
         Ok(tddy_service::proto::activity::OwnSshKeyOutcome::Expired) => {
@@ -153,7 +155,7 @@ pub async fn run_git_ssh(args: GitSshArgs) -> i32 {
     // and needs no key, so it is answered by running ssh itself — and it must not settle, or a
     // probe would prompt the session's owner.
     if args.args.iter().any(|argument| argument == "-G") {
-        return exec_ssh(&args.args);
+        return exec_ssh(&args.args, None);
     }
 
     let request = SshKeyRequest {
@@ -186,7 +188,7 @@ pub async fn run_git_ssh(args: GitSshArgs) -> i32 {
     };
 
     match answer {
-        SshKeyResponse::Ready => exec_ssh(&args.args),
+        SshKeyResponse::Ready { agent_socket } => exec_ssh(&args.args, agent_socket.as_deref()),
         SshKeyResponse::Refused { reason } => {
             eprintln!("tddy: git-ssh: {reason}");
             1
@@ -232,9 +234,12 @@ async fn await_the_answer(
 
 /// Replace this process with `ssh -o BatchMode=yes` and git's original arguments: ssh's exit
 /// status and signals become the wrapper's, so git sees exactly what ssh would have reported.
-fn exec_ssh(args: &[String]) -> i32 {
+fn exec_ssh(args: &[String], agent_socket: Option<&str>) -> i32 {
     let mut command = std::process::Command::new("ssh");
     command.arg("-o").arg("BatchMode=yes");
+    if let Some(socket) = agent_socket.filter(|socket| !socket.is_empty()) {
+        command.env("SSH_AUTH_SOCK", socket);
+    }
     command.args(args);
     let error = command.exec();
     eprintln!("tddy: git-ssh: could not run ssh: {error}");

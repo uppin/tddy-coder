@@ -186,7 +186,7 @@ async fn a_target_agents_push_with_the_key_gone_asks_the_owner_and_loads_it_on_t
 
     // Then the owner was asked once, mid-session, about this session's agent git; the key is back
     // in the target's agent, loaded for the default lifetime; and the push may go ahead
-    assert_eq!(answered, SshKeyResponse::Ready);
+    assert_eq!(answered, SshKeyResponse::ready());
     assert_eq!(
         owner.asked(),
         vec![(
@@ -222,7 +222,7 @@ async fn a_forwarded_agent_session_never_asks() {
         .await;
 
     // Then ssh may run on the forwarded agent, and nothing ran on the target
-    assert_eq!(answered, SshKeyResponse::Ready);
+    assert_eq!(answered, SshKeyResponse::ready());
     assert_eq!(owner.asked(), Vec::new());
     assert_eq!(target.commands_run(), Vec::<String>::new());
 }

@@ -490,7 +490,7 @@ pub(crate) async fn start_cli_harness_session(
             .map(str::to_string),
         target: target.clone(),
         // Who reached the target, for a caller-less re-attach to resolve it again (D3).
-        owner_subject: target.as_ref().map(|_| subject.clone()),
+        owner_subject: (!subject.is_empty()).then(|| subject.clone()),
         managed_codebase,
         session_role: Some(role_name.to_string()).filter(|role| !role.is_empty()),
         effort: Some(effort.trim().to_string()).filter(|effort| !effort.is_empty()),

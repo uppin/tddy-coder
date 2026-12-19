@@ -191,3 +191,102 @@ fn an_unsupported_subcommand_fails_naming_that_it_is_not_on_a_target() {
     assert_ne!(code, 0);
     assert!(stderr.contains("not available on a target"), "{stderr}");
 }
+
+#[test]
+fn git_ssh_delegates_to_the_next_tddy_tools_on_path() {
+    use std::os::unix::fs::PermissionsExt as _;
+
+    // Given an installed target shim prepended ahead of a real tddy-tools binary on PATH
+    let world = a_shim_world();
+    std::fs::set_permissions(&world.shim, std::fs::Permissions::from_mode(0o755))
+        .expect("shim is executable");
+    let real_bin_dir = tempfile::tempdir().expect("real bin dir");
+    let recorded_args = real_bin_dir.path().join("delegated-args");
+    let real_binary = real_bin_dir.path().join("tddy-tools");
+    std::fs::write(
+        &real_binary,
+        format!(
+            "#!/bin/sh\nprintf '%s\\n' \"$@\" > '{}'\n",
+            recorded_args.display()
+        ),
+    )
+    .expect("write stand-in real tddy-tools");
+    std::fs::set_permissions(&real_binary, std::fs::Permissions::from_mode(0o755))
+        .expect("stand-in real tddy-tools is executable");
+    let shim_dir = world.shim.parent().expect("shim parent dir");
+    let path = format!(
+        "{}:{}:/usr/bin:/bin",
+        shim_dir.display(),
+        real_bin_dir.path().display()
+    );
+
+    // When git runs `tddy-tools git-ssh ...` through the shim
+    let output = Command::new(&world.shim)
+        .args([
+            "git-ssh",
+            "-p",
+            "2222",
+            "git@github.com",
+            "git-upload-pack 'org/repo.git'",
+        ])
+        .env("PATH", &path)
+        .output()
+        .expect("the shim runs");
+
+    // Then the shim delegates verbatim to the next tddy-tools binary on PATH
+    assert!(
+        output.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let delegated: Vec<String> = std::fs::read_to_string(&recorded_args)
+        .expect("the real tddy-tools ran")
+        .lines()
+        .map(str::to_string)
+        .collect();
+    assert_eq!(
+        delegated,
+        vec![
+            "git-ssh".to_string(),
+            "-p".to_string(),
+            "2222".to_string(),
+            "git@github.com".to_string(),
+            "git-upload-pack 'org/repo.git'".to_string(),
+        ]
+    );
+}
+
+#[test]
+fn git_ssh_fails_readably_when_no_tddy_tools_binary_is_installed_on_the_target() {
+    use std::os::unix::fs::PermissionsExt as _;
+
+    // Given an installed target shim with no other tddy-tools binary anywhere on PATH
+    let world = a_shim_world();
+    std::fs::set_permissions(&world.shim, std::fs::Permissions::from_mode(0o755))
+        .expect("shim is executable");
+    let empty_dir = tempfile::tempdir().expect("empty bin dir");
+    let shim_dir = world.shim.parent().expect("shim parent dir");
+    // Only shim_dir + empty_dir + standard coreutils dirs (skip /usr/local/bin or user PATH that
+    // could contain a real tddy-tools on a developer machine).
+    let path = format!("{}:{}:/bin", shim_dir.display(), empty_dir.path().display());
+
+    // When git runs `tddy-tools git-ssh ...`
+    let output = Command::new("bash")
+        .arg(&world.shim)
+        .args([
+            "git-ssh",
+            "git@github.com",
+            "git-upload-pack 'org/repo.git'",
+        ])
+        .env("PATH", &path)
+        .output()
+        .expect("the shim runs");
+
+    // Then it exits non-zero naming that tddy-tools is not installed on the target
+    assert!(!output.status.success());
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        stderr.contains("not installed"),
+        "expected missing-binary refusal naming 'not installed', got: {stderr}"
+    );
+}

@@ -16,7 +16,7 @@ use async_trait::async_trait;
 use tddy_core::toolcall::{SshKeyHandler, SshKeyRequest, SshKeyResponse};
 use tddy_spawn::supervisor_client::SpawnBackendChoice;
 use tddy_ssh_key::{
-    settle_key_for_ssh_host, KeyLoading, KeyOperation, KeyPrompting, KeyRefusal,
+    settle_key_for_ssh_host, GitKey, KeyLoading, KeyOperation, KeyPrompting, KeyRefusal,
     OperatorPassphrase, PromptContext, PromptWait, SshDestination,
 };
 
@@ -69,7 +69,10 @@ impl SshKeyHandler for SessionSshKeyHandler {
             },
         };
         match settle_key_for_ssh_host(&shell, &destination, prompting, &self.loading).await {
-            Ok(_) => SshKeyResponse::Ready,
+            Ok(GitKey::InAgent { agent, .. } | GitKey::AgentIdentity { agent }) => {
+                SshKeyResponse::ready_with_agent(agent)
+            }
+            Ok(_) => SshKeyResponse::ready(),
             Err(KeyRefusal::Unanswered { .. }) => SshKeyResponse::Expired,
             Err(KeyRefusal::NotAnswered { .. }) => SshKeyResponse::Cancelled,
             Err(refusal) => SshKeyResponse::Refused {

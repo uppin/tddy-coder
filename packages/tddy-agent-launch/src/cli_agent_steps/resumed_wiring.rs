@@ -121,6 +121,15 @@ impl LaunchSessions {
             )?;
             notify_env.extend(notify.env);
             system_prompt_file = notify.append_system_prompt_file.or(system_prompt_file);
+        } else {
+            notify_env.extend(crate::notify_env::own_session_env(
+                &self.config,
+                &tool_socket,
+                os_user,
+                session_id,
+                meta.hook_token.as_deref().unwrap_or_default(),
+                meta.session_role.as_deref().unwrap_or_default(),
+            ));
         }
         let role = self.resumed_role(meta, session_id, session_dir, session_token, &tool_socket)?;
         route_tool_server_env(role.env, &mut process_env, &mut tool_server_env);
