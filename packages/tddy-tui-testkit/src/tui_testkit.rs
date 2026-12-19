@@ -185,6 +185,34 @@ impl TuiTestkit {
         anyhow::bail!("timeout waiting for text: {text:?}")
     }
 
+    /// Poll until `text` appears at least `min_count` times on the parsed screen.
+    pub async fn wait_for_text_count(
+        &self,
+        text: &str,
+        min_count: usize,
+        timeout: Duration,
+    ) -> anyhow::Result<()> {
+        let deadline = Instant::now() + timeout;
+        let mut observed = 0usize;
+        while Instant::now() < deadline {
+            self.drain_output().await;
+            observed = {
+                let dims = self.dimensions.lock().await;
+                let acc = self.accumulated.lock().await;
+                Self::parse_screen(&acc, dims.0, dims.1)
+                    .matches(text)
+                    .count()
+            };
+            if observed >= min_count {
+                return Ok(());
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+        anyhow::bail!(
+            "timeout waiting for {min_count} occurrences of text {text:?} within {timeout:?} (observed {observed})"
+        )
+    }
+
     /// Wait until output stops growing for a short quiet period, or until `timeout`.
     pub async fn wait_for_render(&self, timeout: Duration) -> anyhow::Result<()> {
         let quiet = Duration::from_millis(80);
