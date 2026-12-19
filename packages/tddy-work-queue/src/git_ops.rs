@@ -154,14 +154,16 @@ pub fn fetch_ref(
     branch: &str,
 ) -> Result<(), tddy_core::WorkflowError> {
     let refspec = format!("refs/heads/{branch}:refs/remotes/{remote}/{branch}");
-    let out = run_git(dir, &["fetch", "--quiet", remote, &refspec])?;
-    if !out.status.success() {
-        return Err(tddy_core::WorkflowError::WriteFailed(format!(
+    let mut cmd = tddy_git::remote_git_command(dir, &tddy_git::GitRemoteSshEnv::ambient());
+    cmd.args(["fetch", "--quiet", remote, refspec.as_str()]);
+    match tddy_git::run_bounded_remote_git(cmd, &format!("git fetch {remote} {refspec}")) {
+        Ok(out) if out.status.success() => Ok(()),
+        Ok(out) => Err(tddy_core::WorkflowError::WriteFailed(format!(
             "git fetch {remote} {refspec}: {}",
             String::from_utf8_lossy(&out.stderr).trim()
-        )));
+        ))),
+        Err(e) => Err(tddy_core::WorkflowError::WriteFailed(e)),
     }
-    Ok(())
 }
 
 /// The tracked paths with outstanding changes in `dir` — empty means clean.
