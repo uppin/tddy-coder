@@ -82,8 +82,24 @@ session and the agent's git.
   to nothing and needs no key.
 
 An HTTPS remote never reaches the wrapper: git invokes `GIT_SSH_COMMAND` only for SSH remotes. A
-sandboxed session's agent reaches the same handler through its host-side relay; a target session's
-agent does not use the wrapper yet.
+sandboxed session's agent reaches the same handler through its host-side relay.
+
+**Local and orchestrated sessions.** A session with no toolcall socket — an orchestrated worker, or any
+unmanaged local CLI session, whatever its agent (`claude-cli`, `codex-cli`, `opencode-cli`,
+`antigravity-cli`, ...) — asks the session's daemon through the own-session `SettleOwnSshKey` call, the
+path a target's agent already uses:
+
+- Every CLI start and resume records the session's `owner_subject` (a resume backfills it from its
+  caller; a spawned child records its owner's), because the owner is who is asked.
+- Every CLI agent is given a `hook_token` and the daemon's coordinates in its session pointer, whether or
+  not it can send operator notifications; the call is authenticated by that token and refused without a
+  matching one. `notify` and `rename-session` still need the notify capability.
+- A session on the daemon host (no target) is settled there, as the OS user, in that user's agent. A
+  session on a target is settled on the target, as before.
+- When the key sits in an agent on the daemon host, the answer names that agent's socket and the wrapper
+  runs ssh with it as `SSH_AUTH_SOCK`, so an agent environment with no `SSH_AUTH_SOCK` (a supervised
+  daemon's) still reaches the key. A passphraseless key, a forwarded agent and a target session answer no
+  socket and ssh keeps its environment.
 
 ## The daemon's own git
 
@@ -186,9 +202,22 @@ sessions' keys are loaded with the same lifetime.
       and only 30 seconds of peer silence ends it.
 - [x] The create-session form shows the dialog while a start waits, encrypts under the host's pinned key,
       follows the codebase host on a split start, and clears when answered, cancelled or ended.
+- [x] A local CLI session, including an orchestrated worker with no `TDDY_SOCKET` and no `SSH_AUTH_SOCK`,
+      records its owner at start, resume and as a spawned child, settles its key through
+      `SettleOwnSshKey` on the daemon host, and its ssh runs with the answered `agent_socket`.
+- [x] A CLI agent without the notify capability is given a hook token and own-session credentials on start
+      and resume; a wrong or missing token is still refused.
+- [x] `tddy-tools git-ssh` exports the answer's `agent_socket` as `SSH_AUTH_SOCK` and leaves it alone when
+      the answer carries none.
+- [x] The target shim delegates `git-ssh` to the next `tddy-tools` on `PATH` and fails readably when none
+      is installed.
 
 ## Known limits
 
+- A session started before the own-session credentials existed, by an agent without the notify
+  capability, recorded no `hook_token`; a resume reuses only a recorded token, so that session cannot
+  settle a key until it is restarted. See
+  [the deferred entry](../../dev/todo/2026-12-19-pre-existing-sessions-have-no-hook-token-for-git-ssh.md).
 - The relayed forward and the keep-alive are pinned over a scripted in-memory peer on a paused clock; no test
   drives a forward over a real LiveKit room.
 - On a supervised host the load runs through the supervisor's relayed spawn, whose relay carries stdout and

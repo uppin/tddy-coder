@@ -153,7 +153,12 @@ session host (`TDDY_SOCKET`) to make the SSH key for git's destination usable �
 unlocks a locked key in their inbox, and the host loads it into the OS user's agent for the
 configured lifetime — then execs `ssh -o BatchMode=yes` with git's arguments. It prints one waiting
 line to stderr past a short grace, fails readably when there is no session to ask, and never holds
-a passphrase or a token. See [An agent's own git](../../docs/ft/daemon/clone-ssh-passphrase.md).
+a passphrase or a token. With no toolcall socket (an orchestrated worker, any unmanaged local CLI
+session, a target's agent) it asks the session's daemon through the own-session `SettleOwnSshKey`
+call, authenticated by the `hook_token` in the session pointer — every CLI agent has one, whatever
+its capabilities. A `Ready` answer may carry the `agent_socket` the host loaded the key into;
+`exec_ssh` exports it as `SSH_AUTH_SOCK` for that one ssh (and leaves the variable alone when the
+answer carries none). See [An agent's own git](../../docs/ft/daemon/clone-ssh-passphrase.md).
 
 ## The environment is the real interface
 

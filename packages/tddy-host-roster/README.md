@@ -14,6 +14,10 @@ A session's **hosts roster**: the hosts it works with, and what each is doing.
   reachable, with the explicit older-daemon disk state.
 - **Poller** — 30 s per watched host, 5 s while a lifecycle task runs, immediately after a change.
 
+The `tddy-tools` shim installed on a target (`src/shim_script.sh`) hands `git-ssh` to the next `tddy-tools`
+on the target's `PATH` (skipping its own directory) and fails readably when none is installed, so an
+agent's git on a target settles its key through the real wrapper.
+
 `RosterPort` implements `tddy_host_service::host_roster_port::HostRosterPort`, which `HostService`
 serves the roster RPCs through.
 

@@ -21,6 +21,7 @@
 | 2026-11-21 | unchanged | #977: `resumed_argv_hooks` renamed `resumed_hooks` (it renders every adapter's hooks on resume); the call and field are the same lines. Brace-matched on `origin/master` (`2af17f11c`) and HEAD |
 | 2026-11-21 | 110 → 97 | **better by 13** in #980 (`#orchestra` 2/9): the back channel (`resumed_reports_to`, `guidance_at`, the peer-name args) went in while the session-tool-token decision moved to `resumed_session_tool_token` and the transport to `session_tool_env`; the function moved to `cli_agent_steps/resumed_wiring.rs`. brace-matched fn line to closing brace on `origin/feature/orchestra/path-reach` (`c4dace05c`) and HEAD; this counter reads 110 on the base. Still over 60 |
 | 2026-11-24 | 97 → 98 | **worse by 1** in `fix/target-hooks-log-relative-path`: the back channel's `guidance_at` takes the child's target worktree (`target_worktree`, so the hook-log line names the log absolutely) instead of a bool. Brace-matched fn line to closing brace on `origin/master` (`d11cc75c1`) and HEAD; no coverage run |
+| 2026-12-19 | 106 → 115 | #1243 (`#orch-git-ssh` 1/2): the resume carries the own-session pairs for a spec without `operator_notify` — +9 lines, measured to the closing brace of the method on `origin/master` (`b1cc9d7c1`) and HEAD. Not split: unclaimed |
 
 ## What would close it
 

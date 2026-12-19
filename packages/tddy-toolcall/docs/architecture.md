@@ -48,6 +48,13 @@ an environment variable or a file.
 
 Pinned by `tests/github_token_request_acceptance.rs`.
 
+### The `ssh-key` answer's `agent_socket`
+
+`SshKeyResponse::Ready { agent_socket: Option<String> }` (`ssh_key.rs`; `SshKeyResponse::ready()` and
+`ready_with_agent(socket)`) carries the daemon-host agent socket the host verified or loaded the key
+into. It is serialized only when set (`skip_serializing_if`, `default` on read), so an older peer's
+bare `ready` still parses. It is a path, never a secret.
+
 ### The `GITHUB_SOURCE_ENV` variable and Local gh
 
 For a project set to Local gh the token is not asked of the session host at all. The session is told
