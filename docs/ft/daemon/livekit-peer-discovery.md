@@ -78,6 +78,10 @@ advertisement `set_metadata` round that overruns its budget as
 `tddy_livekit_set_metadata_timeouts_total{room}`. `room` is the kind (`common`), never the room
 name; see [daemon-settings § Prometheus metrics](daemon-settings.md#prometheus-metrics).
 
+## RPC participant availability
+
+The daemon's RPC participant serves every peer in the room from one loop. When a peer leaves, the daemon releases what it held for that peer without pausing its handling of the others, even if one of that peer's calls is stuck: the release is bounded at 5 s, a call that cannot be stopped is left running and logged by its service and method, and a peer that reconnects keeps the calls it opens afterwards. A loop that has held one event longer than 10 s is logged with the event kind, how long it has been held and how many events are queued behind it; an idle room logs nothing.
+
 ## Operator and CI notes
 
 - **`TDDY_PROJECTS_DIR`:** test-only override for **`projects_path_for_user`**; see **`packages/tddy-session-lifecycle/src/user_sessions_path.rs`**. Avoid setting it globally across unrelated suites; tests such as **`multi_host_acceptance`** save/restore the prior value and use **`#[serial]`** where they share LiveKit.

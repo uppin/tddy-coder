@@ -15,6 +15,9 @@ use crate::message::{RequestMetadata, RequestTransport, RpcMessage};
 use crate::peer_forwards::PeerForwards;
 use crate::status::Status;
 
+mod peer_teardown;
+pub use peer_teardown::{PeerTeardown, PEER_TEARDOWN_BOUND};
+
 /// Composite key for multiplexing: request ids are only unique per-peer.
 type SessionKey = (String, i32);
 
@@ -68,7 +71,7 @@ fn process_in_flight_limit() -> tddy_limits::LimitHandle {
 impl<S: RpcService> Drop for ServerEngine<S> {
     fn drop(&mut self) {
         if let Ok(mut by_peer) = self.peer_forwards.by_peer.try_lock() {
-            for handle in by_peer.drain().flat_map(|(_, f)| f.into_values()) {
+            for (_, handle) in by_peer.drain().flat_map(|(_, f)| f.into_values()) {
                 handle.abort();
             }
         } else {
@@ -195,29 +198,18 @@ impl<S: RpcService> ServerEngine<S> {
         .await;
     }
 
-    /// Release everything the engine holds for `peer`, once that peer has gone away.
-    ///
-    /// Retained state is dropped first — dropping a bidi session's `input_tx` closes its handler's
-    /// input, which is how the handler learns to stop — and then the peer's in-flight forwards are
-    /// aborted and awaited. Awaiting them is what makes the guarantee observable: when this returns,
-    /// nothing further will be published for `peer` and nothing is retained for it.
+    /// Release everything the engine holds for `peer`, once that peer has gone away: detach it
+    /// ([`Self::detach_peer`]), then abort and await its forwards for at most
+    /// [`PEER_TEARDOWN_BOUND`]. A serve loop must not await this — it spawns
+    /// [`PeerTeardown::finish`] instead.
     ///
     /// Nothing is published to the departed peer, not even a closing or error frame: no one is left
     /// to read it, and publishing for a peer that is gone is exactly the waste being removed.
     pub async fn on_peer_disconnected(&self, peer: &str) {
-        log::info!(
-            "[rpc] engine releasing state held for departed peer {}",
-            peer
-        );
-        self.active_bidi_sessions
-            .lock()
+        self.detach_peer(peer)
             .await
-            .retain(|(session_peer, _), _| session_peer != peer);
-        self.pending_multi_message
-            .lock()
-            .await
-            .retain(|(session_peer, _), _| session_peer != peer);
-        self.peer_forwards.abort_all(peer).await;
+            .finish(PEER_TEARDOWN_BOUND)
+            .await;
     }
 
     /// Routes a continuation of an already-open bidi session (no `call_metadata`) directly into
@@ -289,7 +281,7 @@ impl<S: RpcService> ServerEngine<S> {
     /// await that peer's response). Awaiting it inline on the transport's single read loop would
     /// block the very thing that response needs in order to ever arrive — a self-deadlock.
     ///
-    /// The task is attributed to `peer` so [`Self::on_peer_disconnected`] can end it: without that,
+    /// The task is attributed to `peer` so [`Self::detach_peer`] can end it: without that,
     /// a server-streaming forward goes on pumping items into `outgoing` for a client that will never
     /// read them, for as long as its producer keeps producing.
     async fn spawn_dispatch(
@@ -303,8 +295,9 @@ impl<S: RpcService> ServerEngine<S> {
     ) {
         let bridge = self.bridge.clone();
         let forward_peer = peer.clone();
+        let label = format!("{service}/{method}");
         self.peer_forwards
-            .spawn(peer, &self.in_flight_limit, async move {
+            .spawn(peer, label, &self.in_flight_limit, async move {
                 let result = bridge.handle_messages(&service, &method, &messages).await;
                 match result {
                     Ok(body) => {
@@ -351,8 +344,9 @@ impl<S: RpcService> ServerEngine<S> {
 
         let bridge = self.bridge.clone();
         let peer_owned = peer.to_string();
+        let label = format!("{}/{}", meta.service, meta.method);
         self.peer_forwards
-            .spawn(peer.to_string(), &self.in_flight_limit, async move {
+            .spawn(peer.to_string(), label, &self.in_flight_limit, async move {
                 match bridge
                     .start_bidi_stream(&meta.service, &meta.method, metadata, input_rx)
                     .await
