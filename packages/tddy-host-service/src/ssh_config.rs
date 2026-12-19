@@ -9,7 +9,7 @@
 //! each explicit alias once, in first-seen order. Does not shell out to `ssh -G`.
 
 use std::collections::HashSet;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 
 use crate::host_private_key::HostUserFiles;
 
@@ -80,9 +80,20 @@ pub fn list_ssh_config_hosts(
 /// filesystem, so cycle detection never calls `Path::canonicalize()` on a user's `0700 ~/.ssh`
 /// directory from an unprivileged daemon process.
 pub fn normalize_ssh_config_path(path: &Path) -> PathBuf {
-    // TODO(probe-exit-status-and-ssh-config): implement lexical component normalization collapsing
-    // `Component::CurDir` and `Component::ParentDir` without performing disk syscalls.
-    path.to_path_buf()
+    let mut normalized = PathBuf::new();
+    for component in path.components() {
+        match component {
+            Component::CurDir => {}
+            Component::ParentDir => {
+                normalized.pop();
+            }
+            _ => normalized.push(component.as_os_str()),
+        }
+    }
+    if normalized.as_os_str().is_empty() {
+        normalized.push(".");
+    }
+    normalized
 }
 
 fn aliases_from_config_file(
@@ -101,11 +112,7 @@ fn aliases_from_config_file(
             return Err(SshConfigHostsError::Unreadable(reason));
         }
     };
-    // TODO(probe-exit-status-and-ssh-config): implement using `normalize_ssh_config_path(path)`
-    // instead of in-process `path.canonicalize()` (which fails with EACCES on `0700 ~/.ssh`).
-    let canonical = path
-        .canonicalize()
-        .map_err(|e| SshConfigHostsError::Unreadable(e.to_string()))?;
+    let canonical = normalize_ssh_config_path(path);
     if !visited.insert(canonical) {
         return Ok(Vec::new());
     }

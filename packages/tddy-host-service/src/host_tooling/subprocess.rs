@@ -36,9 +36,10 @@ pub(super) struct RunningProbe {
     /// has since reused it for. `None` for a brokered run: the supervisor owns that child, and
     /// the runner's own deadline is what ends it.
     pub(super) child: Option<std::process::Child>,
-    /// A brokered run's exit code, sent with its output; `None` for a local child, whose exit
-    /// is read from the child itself.
-    brokered_status: Option<std::sync::mpsc::Receiver<i32>>,
+    /// A brokered run's exit code, sent with its output; `Err` when the brokered run itself
+    /// failed, so the transport error reaches `collect` instead of collapsing into `-1`.
+    /// `None` for a local child, whose exit is read from the child itself.
+    brokered_status: Option<std::sync::mpsc::Receiver<Result<i32, String>>>,
     /// Everything the child wrote. One message, sent once both pipes are at EOF.
     written: std::sync::mpsc::Receiver<Written>,
 }
@@ -108,9 +109,11 @@ fn start_running(
 #[cfg(unix)]
 pub fn exit_status_from_code(code: i32) -> std::process::ExitStatus {
     use std::os::unix::process::ExitStatusExt as _;
-    // TODO(probe-exit-status-and-ssh-config): implement shifting non-negative exit codes into the
-    // wait-status exit byte (`(code & 0xff) << 8`) rather than passing `code` verbatim.
-    std::process::ExitStatus::from_raw(code)
+    if code >= 0 {
+        std::process::ExitStatus::from_raw((code & 0xff) << 8)
+    } else {
+        std::process::ExitStatus::from_raw(code)
+    }
 }
 
 /// Convert a brokered runner result into a [`ProbeOutput`], preserving exit code, stdout, stderr,
@@ -119,16 +122,11 @@ pub fn exit_status_from_code(code: i32) -> std::process::ExitStatus {
 pub fn probe_output_from_user_run(
     result: Result<tddy_spawn::brokered_user_runner::UserRunOutput, String>,
 ) -> Result<ProbeOutput, String> {
-    // TODO(probe-exit-status-and-ssh-config): implement propagating `Err`, forwarding
-    // `output.stderr`, and decoding `output.status` via `exit_status_from_code`.
-    let (stdout, code) = match result {
-        Ok(output) => (output.stdout, output.status),
-        Err(_) => (Vec::new(), -1),
-    };
+    let output = result?;
     Ok(ProbeOutput {
-        status: exit_status_from_code(code),
-        stdout,
-        stderr: Vec::new(),
+        status: exit_status_from_code(output.status),
+        stdout: output.stdout,
+        stderr: output.stderr,
     })
 }
 
@@ -148,16 +146,22 @@ fn start_brokered(
     let (written_tx, written) = std::sync::mpsc::channel();
     let (status_tx, brokered_status) = std::sync::mpsc::channel();
     std::thread::spawn(move || {
-        // TODO(probe-exit-status-and-ssh-config): implement sending `Result` through the channel
-        // using `probe_output_from_user_run` so runner errors and `output.stderr` are preserved.
-        let (stdout, status) = match runner.run_blocking(&os_user, &program, &args) {
-            Ok(output) => (output.stdout, output.status),
-            Err(_) => (Vec::new(), -1),
+        let result = runner.run_blocking(&os_user, &program, &args);
+        let status = result
+            .as_ref()
+            .map(|output| output.status)
+            .map_err(|e| e.clone());
+        let written = match probe_output_from_user_run(result) {
+            Ok(output) => Written {
+                stdout: output.stdout,
+                stderr: output.stderr,
+            },
+            Err(_) => Written {
+                stdout: Vec::new(),
+                stderr: Vec::new(),
+            },
         };
-        let _ = written_tx.send(Written {
-            stdout,
-            stderr: Vec::new(),
-        });
+        let _ = written_tx.send(written);
         let _ = status_tx.send(status);
     });
     Ok(RunningProbe {
@@ -256,7 +260,7 @@ impl RunningProbe {
                     .brokered_status
                     .as_ref()
                     .and_then(|status| status.recv().ok())
-                    .unwrap_or(-1);
+                    .unwrap_or(Ok(-1))?;
                 exit_status_from_code(code)
             }
         };

@@ -358,13 +358,24 @@ fn stderr_of(output: &std::process::Output) -> String {
 pub fn output_from_brokered_run(
     output: tddy_spawn::brokered_user_runner::UserRunOutput,
 ) -> std::process::Output {
-    use std::os::unix::process::ExitStatusExt as _;
-    // TODO(probe-exit-status-and-ssh-config): implement encoding `(output.status & 0xff) << 8`
-    // for non-negative exit codes and forwarding `output.stderr`.
     std::process::Output {
-        status: std::process::ExitStatus::from_raw(output.status),
+        status: exit_status_from_code(output.status),
         stdout: output.stdout,
-        stderr: Vec::new(),
+        stderr: output.stderr,
+    }
+}
+
+/// Encode a plain exit code from `UserRunOutput` into a Unix [`std::process::ExitStatus`].
+///
+/// Non-negative exit codes live in the high byte of a POSIX wait status (`(code & 0xff) << 8`);
+/// passing a plain exit code straight to `ExitStatus::from_raw(code)` misclassifies exit code 1 as
+/// killed by `SIGHUP` (`status.code() == None`).
+fn exit_status_from_code(code: i32) -> std::process::ExitStatus {
+    use std::os::unix::process::ExitStatusExt as _;
+    if code >= 0 {
+        std::process::ExitStatus::from_raw((code & 0xff) << 8)
+    } else {
+        std::process::ExitStatus::from_raw(code)
     }
 }
 

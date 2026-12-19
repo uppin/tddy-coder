@@ -87,14 +87,20 @@ pub fn format_brokered_capture_output(
     if output.status == 0 {
         Ok(String::from_utf8_lossy(&output.stdout).into_owned())
     } else {
-        // TODO(probe-exit-status-and-ssh-config): implement appending trimmed `output.stderr` to
-        // the error string when non-empty so `"No such file or directory"` reaches callers.
-        let _ = &output.stderr;
-        Err(format!(
-            "{} exited with {}",
-            program.display(),
-            output.status
-        ))
+        let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
+        if stderr.is_empty() {
+            Err(format!(
+                "{} exited with {}",
+                program.display(),
+                output.status
+            ))
+        } else {
+            Err(format!(
+                "{} exited with {}: {stderr}",
+                program.display(),
+                output.status
+            ))
+        }
     }
 }
 
