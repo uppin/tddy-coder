@@ -123,7 +123,7 @@ use this crate.
 ## Documentation
 
 ### Technical implementation (how)
-- [Session-token renewal](./docs/session-token-renewal.md) — the token `tddy-tools --mcp` keeps alive while the agent runs
+- [Session-token renewal](./docs/session-token-renewal.md) — the token `tddy-tools --mcp` keeps alive while the agent runs, and the daemon-renewed token file (`TDDY_REMOTE_SESSION_TOKEN_FILE`) short-lived `tddy-tools` runs read
 - [Changesets](./docs/changesets/) — applied changeset history
 - [`tddy-tools`](../tddy-tools/README.md) — the binary that advertises the tools this dispatches
 

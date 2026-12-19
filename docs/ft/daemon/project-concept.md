@@ -375,7 +375,7 @@ an ordinary, still read-only session, and main is set up once more.
   (`--mcp-config <session dir>/claude-mcp-config.json` and `--strict-mcp-config`). Its process
   environment names the main itself (`TDDY_REMOTE_SESSION_ID`) under a credential of its own
   (`TDDY_REMOTE_SESSION_TOKEN`): minted by this daemon from the **verified** caller of the ensure or
-  resume, with the 24 h agent lifetime, never the caller's own token; a resume mints afresh. `TDDY_REMOTE_DAEMON_SOCKET` names
+  resume, with the 24 h agent lifetime, never the caller's own token; a resume mints afresh. The main also exports `TDDY_REMOTE_SESSION_TOKEN_FILE`, an owner-only `<session dir>/agent-session-token` the daemon keeps renewed ([Claude CLI session § environment](claude-cli-session.md)), so its `tddy-tools send` / `monitor` stay authenticated past 24 h. `TDDY_REMOTE_DAEMON_SOCKET` names
   the agent-tool socket of the main's OS user — Tddy Desktop's one socket, or a server daemon's
   per-user one — which `tddy-tools` prefers over `TDDY_REMOTE_DAEMON_URL`, the daemon's local HTTP
   URL. A main whose user the daemon cannot give a socket (under `tddy-supervisor`, one `users.yaml`

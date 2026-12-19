@@ -19,6 +19,7 @@
 | 2026-11-19 | 84 → 84 | route-env pin: re-measured, brace-matched on this branch's HEAD — unchanged; the function is untouched, its file's slot-render group moved out to `cli_agent_steps/host_launch_slots.rs` (file 571 → 484 production lines) and `hook_params` gained the route's `route_env` param beside it |
 | 2026-11-21 | 96 → 96 | #980 (`#orchestra` 2/9): the back channel (guidance, the hook token minted for a target child, the peer-name args, `first_prompt_guidance`) went in without growing it — the session tool transport moved out to `session_tool_env` and the hooks rule to `has_hooks`; brace-matched fn line to closing brace on `origin/feature/orchestra/path-reach` (`c4dace05c`) and HEAD. The 84 of the last row was measured by another counter; this one reads 96 on the base. Unchanged, still over 60 |
 | 2026-12-19 | 105 → 117 | #1243 (`#orch-git-ssh` 1/2): every CLI start now mints a hook token and a spec without `operator_notify` gets `own_session_env` — +12 lines, brace-matched on `origin/master` (`b1cc9d7c1`) and HEAD. Not split: record kept, unclaimed; the own-session block is the next helper candidate beside the notify block |
+| 2026-12-19 | 117 → 117 | #1249 (`#orch-git-ssh` 2/2): unchanged — the token file is begun by the caller, not here; brace-matched on `origin/master` (`876280622`) and HEAD |
 
 ## What would close it
 

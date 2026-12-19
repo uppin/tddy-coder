@@ -33,6 +33,7 @@ use tddy_service::proto::session::start_phase::Step as StartStep;
 use tddy_service::proto::session::StartSessionResponse;
 use tddy_worktree_service::branch_intent::BranchIntentRequest;
 
+use crate::agent_token_renewal::{begin_session_token_renewal, SessionTokenRenewal};
 use crate::cli_agent_steps::conversation::refuse_a_role_the_agent_cannot_hold;
 use crate::cli_agent_steps::conversation::start_conversation;
 use crate::cli_agent_steps::conversation::ConversationStart;
@@ -107,6 +108,7 @@ pub(crate) async fn start_cli_harness_session(
         managed,
         role,
         session_tool_token,
+        renewal_site,
         legacy_connect,
     } = start;
     let project_id = project_id.trim();
@@ -229,6 +231,13 @@ pub(crate) async fn start_cli_harness_session(
     let recipe_name = managed
         .as_ref()
         .map(|managed| managed.recipe.name().to_string());
+    // A session whose agent runs on another host is exported none: the URL and the socket name
+    // this daemon's host, which that shell cannot reach — detection would prefer the dead route
+    // over the remote one.
+    let session_tool_token = session_tool_token.filter(|_| checkout_alias.is_empty());
+    let tool_token = session_tool_token.as_deref();
+    let renewal =
+        begin_session_token_renewal(&renewal_site, session_id, &session_dir, tool_token).await?;
     let mut wiring = wire_session_agent(SessionWiringInputs {
         fs: &*fs,
         spec,
@@ -244,14 +253,12 @@ pub(crate) async fn start_cli_harness_session(
         role,
         github_credential_handler: identity.github_credential,
         ssh_key_handler: identity.ssh_key,
-        // A session whose agent runs on another host is exported none: the URL and the socket
-        // name this daemon's host, which that shell cannot reach — detection would prefer the
-        // dead route over the remote one.
-        session_tool_token: session_tool_token.filter(|_| checkout_alias.is_empty()),
+        session_tool_token,
         reports_to: reports_to.as_ref(),
         on_target: target.is_some(),
     })?;
 
+    SessionTokenRenewal::export(&renewal, &mut wiring.env);
     // On a target the agent's hooks append to its hook log there, not to a daemon it cannot
     // reach: the launch creates that log and follows it.
     log_hooks_on_the_target(&target, &worktree_path, &mut wiring);
@@ -383,6 +390,7 @@ pub(crate) async fn start_cli_harness_session(
     let placed_bin_dir = pointer.as_ref().and_then(|placed| placed.bin_dir.clone());
     let on_exit =
         removing_session_pointer_on_exit(std::sync::Arc::clone(&fs), on_exit, pointer, run_in_tmux);
+    let on_exit = SessionTokenRenewal::cancelling_on_exit(on_exit, &renewal, run_in_tmux);
     env.extend(std::mem::take(&mut wiring.env));
     env.extend(carried_effort.env);
     env.extend(route.env);
@@ -457,6 +465,7 @@ pub(crate) async fn start_cli_harness_session(
         HarnessRun::start(run_in_tmux),
     )
     .await?;
+    SessionTokenRenewal::keep_running(renewal);
     progress.end_phase(StartStep::Agent);
     if let Some(workflow) = wiring.workflow {
         cli_manager

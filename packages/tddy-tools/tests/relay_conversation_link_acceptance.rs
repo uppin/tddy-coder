@@ -18,6 +18,7 @@ impl RemoteCodebaseEnv {
             "TDDY_REMOTE_LIVEKIT_ROOM",
             "TDDY_REMOTE_LIVEKIT_TOKEN",
             "TDDY_REMOTE_LIVEKIT_SERVER_IDENTITY",
+            "TDDY_REMOTE_SESSION_TOKEN_FILE",
         ] {
             std::env::remove_var(var);
         }

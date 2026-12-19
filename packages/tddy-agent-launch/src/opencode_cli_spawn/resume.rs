@@ -5,6 +5,7 @@ mod session_record;
 mod tmux_probe;
 
 use super::resume_guard::{claim_the_main_launch, log_resumed, log_resuming};
+use crate::agent_token_renewal::SessionTokenRenewal;
 use crate::cli_agent_steps::conversation::resumed_or_adopted_conversation;
 use crate::cli_agent_steps::conversation::ConversationStart;
 use crate::cli_agent_steps::conversation::ConversationTarget;
@@ -451,12 +452,10 @@ async fn resume_cli_harness_session(
     // The agent finds its session through the per-session wrapper: the placed `bin` directory
     // goes first on its `PATH` — for a one-call resume this same env becomes the manifest's.
     let placed_bin_dir = pointer.as_ref().and_then(|placed| placed.bin_dir.clone());
-    let on_exit = removing_session_pointer_on_exit(
-        std::sync::Arc::clone(&fs),
-        on_exit,
-        pointer,
-        meta.tmux_session.is_some(),
-    );
+    let in_tmux = meta.tmux_session.is_some();
+    let on_exit =
+        removing_session_pointer_on_exit(std::sync::Arc::clone(&fs), on_exit, pointer, in_tmux);
+    let on_exit = SessionTokenRenewal::cancelling_on_exit(on_exit, &wiring.token_renewal, in_tmux);
     let mut env = git_environment;
     env.extend(split_env);
     env.extend(wiring.env);
@@ -544,6 +543,7 @@ async fn resume_cli_harness_session(
         ),
     )
     .await?;
+    SessionTokenRenewal::keep_running(wiring.token_renewal.take());
     if !tmux_relives {
         progress.end_phase(StartStep::Agent);
     }

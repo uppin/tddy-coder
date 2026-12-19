@@ -94,6 +94,8 @@ pub(crate) struct CliSessionStart<'a> {
     /// the daemon's own callerless children, a session whose agent runs on another host, a daemon
     /// that signs no tokens.
     pub session_tool_token: Option<String>,
+    /// What begins the session's token file and its renewal.
+    pub renewal_site: crate::agent_token_renewal::TokenRenewalSite,
 }
 
 /// The shell that reaches `target`, resolved as `subject`: an ssh target's transport, or a

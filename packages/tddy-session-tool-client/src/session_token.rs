@@ -20,6 +20,10 @@ use crate::{detect_session_tool_transport, SessionToolEnvelope, SessionToolTrans
 /// `ExecToolRpcHandler::execute_tool`).
 pub const RENEW_AGENT_SESSION_TOKEN_TOOL: &str = "tddy.token.RenewAgentSession";
 
+/// The environment variable naming the owner-only file where the daemon writes and periodically
+/// renews this local session's agent token (`<session_dir>/agent-session-token`).
+pub const SESSION_TOKEN_FILE_ENV: &str = "TDDY_REMOTE_SESSION_TOKEN_FILE";
+
 /// Renew once less than this much life is left. A quarter of the 24 h TTL leaves room for a laptop
 /// that sleeps through several checks.
 pub const RENEWAL_MARGIN: Duration = Duration::from_secs(6 * 3600);
@@ -41,13 +45,54 @@ pub enum RenewalOutcome {
 
 static RENEWED_TOKEN: RwLock<Option<String>> = RwLock::new(None);
 
-/// The token tool calls carry: the latest renewal's, else the one the agent was spawned with.
+/// The token held in the file named by [`SESSION_TOKEN_FILE_ENV`], when that variable is set and
+/// the file holds a non-blank token. An unset variable or a missing, unreadable or blank file is
+/// "no file token", never an invented one.
+fn token_from_file(lookup: &dyn Fn(&str) -> Option<String>) -> Option<String> {
+    let path = lookup(SESSION_TOKEN_FILE_ENV).filter(|p| !p.trim().is_empty())?;
+    match std::fs::read_to_string(&path) {
+        Ok(contents) => Some(contents.trim().to_string()).filter(|t| !t.is_empty()),
+        Err(e) => {
+            log::warn!("session token file {path} is not readable: {e}");
+            None
+        }
+    }
+}
+
+/// Resolve the token a tool call carries from `lookup` (the process environment in production) and
+/// any `in_memory_renewed` token: of the token in the file named by [`SESSION_TOKEN_FILE_ENV`] and
+/// `in_memory_renewed`, the one that expires last (the file's on a tie, since the daemon
+/// maintains it); only when neither exists, `TDDY_REMOTE_SESSION_TOKEN`. The daemon-maintained
+/// file therefore outranks the spawn env token: the daemon sets both together for one session, and
+/// the file only ever holds a token at least as fresh as the one it was spawned with.
+pub fn resolve_current_session_token(
+    lookup: &dyn Fn(&str) -> Option<String>,
+    in_memory_renewed: Option<&str>,
+) -> String {
+    let from_file = token_from_file(lookup);
+    let in_memory = in_memory_renewed
+        .map(str::trim)
+        .filter(|t| !t.is_empty())
+        .map(str::to_string);
+    let expiry = |token: &str| tddy_github::SessionTokenVerifier::unverified_expiry(token);
+    match (from_file, in_memory) {
+        (Some(file), Some(memory)) => {
+            if expiry(&memory) > expiry(&file) {
+                memory
+            } else {
+                file
+            }
+        }
+        (Some(token), None) | (None, Some(token)) => token,
+        (None, None) => lookup("TDDY_REMOTE_SESSION_TOKEN").unwrap_or_default(),
+    }
+}
+
+/// The token tool calls carry: the daemon-maintained token file when configured, else the latest
+/// in-process renewal's, else the one the agent was spawned with.
 pub fn current_session_token() -> String {
-    RENEWED_TOKEN
-        .read()
-        .ok()
-        .and_then(|renewed| renewed.clone())
-        .unwrap_or_else(|| std::env::var("TDDY_REMOTE_SESSION_TOKEN").unwrap_or_default())
+    let renewed = RENEWED_TOKEN.read().ok().and_then(|guard| guard.clone());
+    resolve_current_session_token(&|name| std::env::var(name).ok(), renewed.as_deref())
 }
 
 fn now_unix() -> u64 {

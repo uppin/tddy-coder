@@ -345,6 +345,24 @@ fn a_mains_tools_carry_its_own_session_id_and_the_minted_token() {
 }
 
 #[test]
+fn a_mains_tools_read_the_session_token_file_of_its_session_dir() {
+    // Given a binary daemon
+    let host = AServerHost::serving_its_users_agent_tool_socket();
+
+    // When a main's launch is built there
+    let main = AMainLaunch::on(&host.config, &host.socket_path());
+
+    // Then its tools are pointed at the token file the daemon renews in the main's session dir
+    let token_file = main
+        .env("TDDY_REMOTE_SESSION_TOKEN_FILE")
+        .expect("the main's tools name the token file");
+    assert_eq!(
+        std::path::Path::new(token_file).file_name(),
+        Some(std::ffi::OsStr::new("agent-session-token"))
+    );
+}
+
+#[test]
 fn a_main_loads_only_the_tddy_tools_mcp_server_from_its_session_dir() {
     // Given a binary daemon
     let host = AServerHost::serving_its_users_agent_tool_socket();

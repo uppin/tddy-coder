@@ -290,7 +290,15 @@ impl Reattach<'_> {
     /// Re-attach `session_id`'s main, which ran in tmux session `name` as `os_user`.
     async fn main(&self, session_id: &str, os_user: &str, name: &str, report: &mut ReattachReport) {
         match self.main.attach(os_user, session_id).await {
-            ReattachOutcome::Reattached => report.reattach(session_id, MAIN_TERMINAL_ID, name),
+            ReattachOutcome::Reattached => {
+                // The agent outlived the daemon that renewed its token file: renewal carries on.
+                let session_dir = unified_session_dir_path(&self.host.tddy_data_dir, session_id);
+                self.host
+                    .launch_sessions()
+                    .resume_session_token_file_renewal(session_id, &session_dir)
+                    .await;
+                report.reattach(session_id, MAIN_TERMINAL_ID, name)
+            }
             ReattachOutcome::AlreadyAttached => {}
             ReattachOutcome::Skipped(reason) => {
                 report.leave(session_id, MAIN_TERMINAL_ID, &reason.to_string())

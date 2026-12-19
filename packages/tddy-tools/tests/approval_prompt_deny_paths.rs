@@ -13,10 +13,11 @@ use serial_test::serial;
 use tddy_tools::server::PermissionServer;
 
 /// Every variable a remote route is configured through, cleared before a test sets its own.
-const ROUTE_VARS: [&str; 10] = [
+const ROUTE_VARS: [&str; 11] = [
     "TDDY_SANDBOX_TOOL_IPC",
     "TDDY_REMOTE_SESSION_ID",
     "TDDY_REMOTE_SESSION_TOKEN",
+    "TDDY_REMOTE_SESSION_TOKEN_FILE",
     "TDDY_REMOTE_DAEMON_URL",
     "TDDY_REMOTE_DAEMON_SOCKET",
     "TDDY_REMOTE_DAEMON_INSTANCE_ID",

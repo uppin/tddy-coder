@@ -524,6 +524,8 @@ pub async fn spawn_termination(
     cause: StopCause,
     body: TerminateAgent,
 ) -> Arc<TaskHandle> {
+    // A stopped session's token file is no longer renewed.
+    crate::agent_token_renewal::cancel_session_token_file_renewal(registry, session_id).await;
     registry
         .spawn_with(
             body,
