@@ -12,6 +12,43 @@ use tddy_remote_shell::{
     ExecOutput, ExecRequest, RemoteShell, RemoteShellError, ShellAddress, StreamedExec,
 };
 
+/// Host-independent stub: every `*_BINARY` env name resolves to one real executable stub
+/// file, so daemon dependency resolution never consults the machine running the test.
+struct EveryBinaryAt(std::path::PathBuf);
+
+impl tddy_actions::tool::ToolHost for EveryBinaryAt {
+    fn env_var(&self, name: &str) -> Option<String> {
+        name.ends_with("_BINARY")
+            .then(|| self.0.display().to_string())
+    }
+
+    fn path_dirs(&self) -> Vec<PathBuf> {
+        Vec::new()
+    }
+
+    fn is_executable_file(&self, path: &std::path::Path) -> bool {
+        tddy_actions::tool::ProcessToolHost.is_executable_file(path)
+    }
+
+    fn canonicalize(&self, path: &std::path::Path) -> std::io::Result<PathBuf> {
+        tddy_actions::tool::ProcessToolHost.canonicalize(path)
+    }
+}
+
+fn stub_daemon_dep_host(stub: std::path::PathBuf) -> std::sync::Arc<EveryBinaryAt> {
+    std::sync::Arc::new(EveryBinaryAt(stub))
+}
+
+fn write_executable_stub(dir: &std::path::Path) -> std::path::PathBuf {
+    use std::os::unix::fs::PermissionsExt as _;
+    // Given a real 0o755 stub file backing every `*_BINARY` env lookup
+    let stub = dir.join("stub-binary");
+    std::fs::write(&stub, "#!/bin/sh\n").expect("a stub binary");
+    std::fs::set_permissions(&stub, std::fs::Permissions::from_mode(0o755))
+        .expect("an executable stub binary");
+    stub
+}
+
 struct FixedCommandVShell {
     output: ExecOutput,
 }
@@ -45,14 +82,16 @@ impl RemoteShell for FixedCommandVShell {
 
 #[tokio::test]
 async fn resolve_for_user_finds_an_agent_binary_under_the_target_users_home_via_remote_shell() {
-    // Given built-in coding agent specs (no local claude binary needed on daemon PATH) and a
+    // Given built-in coding agent specs (no local claude binary needed on daemon PATH),
+    // stub daemon deps so resolution never consults the machine running the test, and a
     // user shell reporting `/home/mantas/.local/bin/claude`
     let empty_tools_dir = tempfile::tempdir().expect("tempdir");
+    let bin_dir = tempfile::tempdir().expect("tempdir");
     let registry = load_agent_registry(empty_tools_dir.path()).expect("load builtin agents");
     let host = no_coding_agents();
     let agents = HostCodingAgents::try_new(
         registry,
-        std::sync::Arc::new(tddy_actions::tool::ProcessToolHost),
+        stub_daemon_dep_host(write_executable_stub(bin_dir.path())),
     )
     .expect("build HostCodingAgents");
     let _ = host;
@@ -79,12 +118,14 @@ async fn resolve_for_user_finds_an_agent_binary_under_the_target_users_home_via_
 
 #[tokio::test]
 async fn resolve_for_user_returns_unresolvable_when_user_shell_cannot_find_the_binary() {
-    // Given a user shell where `command -v` exits 1 (not installed for that user)
+    // Given stub daemon deps so the failure comes from the RemoteShell (not the host),
+    // and a user shell where `command -v` exits 1 (not installed for that user)
     let empty_tools_dir = tempfile::tempdir().expect("tempdir");
+    let bin_dir = tempfile::tempdir().expect("tempdir");
     let registry = load_agent_registry(empty_tools_dir.path()).expect("load builtin agents");
     let agents = HostCodingAgents::try_new(
         registry,
-        std::sync::Arc::new(tddy_actions::tool::ProcessToolHost),
+        stub_daemon_dep_host(write_executable_stub(bin_dir.path())),
     )
     .expect("build HostCodingAgents");
     let missing_shell = FixedCommandVShell {
