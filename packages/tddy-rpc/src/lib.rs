@@ -4,6 +4,7 @@ pub mod bridge;
 pub mod client_engine;
 pub mod envelope;
 pub mod instrumented;
+pub mod loop_watchdog;
 pub mod message;
 mod peer_forwards;
 pub mod server_engine;

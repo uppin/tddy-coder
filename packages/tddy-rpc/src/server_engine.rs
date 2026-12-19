@@ -15,6 +15,9 @@ use crate::message::{RequestMetadata, RequestTransport, RpcMessage};
 use crate::peer_forwards::PeerForwards;
 use crate::status::Status;
 
+mod peer_teardown;
+pub use peer_teardown::{PeerTeardown, PEER_TEARDOWN_BOUND};
+
 /// Composite key for multiplexing: request ids are only unique per-peer.
 type SessionKey = (String, i32);
 
