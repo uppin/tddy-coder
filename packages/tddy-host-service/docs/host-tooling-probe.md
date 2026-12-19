@@ -180,6 +180,13 @@ Exit codes are classified rather than collapsed: `git config --get` exits **1** 
 which is an empty value and not an error — treating it as a failure would hide the very state the
 probe exists to report. Any other code is a failure, and so is a signal.
 
+Brokered runs arrive as plain exit codes plus stderr (`UserRunOutput`), never as a wait status, so
+`subprocess.rs` rebuilds a valid Unix `ExitStatus` from each code (`(code & 0xff) << 8`) instead of
+passing it raw — a raw `1` decodes as `SIGHUP` with `code() == None` and every ordinary exit-1
+reads as "killed by a signal". The brokered stderr lands in `ProbeOutput.stderr`, which is what
+`gh auth status` classifies on, and a transport failure from the runner is returned as the probe's
+`Err` rather than a fabricated `-1` status.
+
 ## One deadline, and a child that is actually ended
 
 `PROBE_TIMEOUT` is 5 s for the whole probe, not per command. All three commands (`user.name`,
