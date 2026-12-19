@@ -97,10 +97,20 @@ impl CommitFlow {
         }
     }
 
-    /// `git fetch origin --prune` — remote-tracking refs only.
+    /// `git fetch origin --prune` — remote-tracking refs only, through the bounded
+    /// remote-git runner so a remote that never answers fails at the bound instead of hanging.
     pub fn fetch(&self) -> Result<(), CommitFlowError> {
-        self.git(&["fetch", "origin", "--prune", "--quiet"])
-            .map(|_| ())
+        let mut cmd =
+            tddy_git::remote_git_command(&self.repo_dir, &tddy_git::GitRemoteSshEnv::ambient());
+        cmd.args(["fetch", "origin", "--prune", "--quiet"]);
+        match tddy_git::run_bounded_remote_git(cmd, "git fetch origin") {
+            Ok(out) if out.status.success() => Ok(()),
+            Ok(out) => Err(CommitFlowError(format!(
+                "git fetch origin: {}",
+                String::from_utf8_lossy(&out.stderr).trim()
+            ))),
+            Err(e) => Err(CommitFlowError(e)),
+        }
     }
 
     /// `item_id`'s own commits beyond its line parent, oldest first.
