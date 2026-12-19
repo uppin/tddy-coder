@@ -28,6 +28,7 @@ use tddy_ssh_key::{
 };
 
 use crate::launch_ports::LaunchSessions;
+use crate::session_ssh_key::SessionSshKeyHandler;
 use crate::tab_target_shell::TabTargetShell;
 
 /// Answers one target session's `ssh-key` requests, for its owner.
@@ -128,16 +129,20 @@ impl OwnSessionSshKeys for DaemonOwnSessionSshKeys {
                 "session {session_id} records no owner to ask about its SSH key"
             ));
         };
-        // TODO(n1): implement — when metadata.target.is_none(), settle locally via
-        // SessionSshKeyHandler using self.deps.{spawn_backend, agent_sockets, asker, daemon_host_loading}
-        let target = match self.deps.tab_target_shell.target_of(&session_dir, owner) {
-            Ok(target) => target,
-            Err(status) => return refused(status.message().to_string()),
-        };
         let Some(asker) = self.deps.asker.clone() else {
             return refused(
                 "this host has no askpass endpoint to ask the session's owner through".to_string(),
             );
+        };
+        if metadata.target.is_none() {
+            return self
+                .local_handler(os_user, session_id, owner, asker)
+                .ssh_key(request)
+                .await;
+        }
+        let target = match self.deps.tab_target_shell.target_of(&session_dir, owner) {
+            Ok(target) => target,
+            Err(status) => return refused(status.message().to_string()),
         };
         let handler = TargetSshKeyHandler {
             owner: owner.to_string(),
@@ -147,6 +152,36 @@ impl OwnSessionSshKeys for DaemonOwnSessionSshKeys {
             loading: self.deps.target_loading.clone(),
         };
         handler.ssh_key(request).await
+    }
+}
+
+impl DaemonOwnSessionSshKeys {
+    /// The handler for a session that runs on this daemon host: its keys and agent are those of
+    /// `os_user`, whose agent socket the host resolves (none resolved leaves the settle to refuse
+    /// readably, naming the machine).
+    fn local_handler(
+        &self,
+        os_user: &str,
+        session_id: &str,
+        owner: &str,
+        asker: Arc<dyn OperatorPassphrase>,
+    ) -> SessionSshKeyHandler {
+        let agent_socket = self.deps.agent_sockets.socket_for(os_user).unwrap_or_else(|error| {
+            log::warn!(
+                target: "tddy_agent_launch::target_ssh_key",
+                "session {session_id}'s ssh-key handler gets no agent socket for {os_user}: {error}"
+            );
+            None
+        });
+        SessionSshKeyHandler {
+            owner: owner.to_string(),
+            os_user: os_user.to_string(),
+            session_id: session_id.to_string(),
+            backend: self.deps.spawn_backend.clone(),
+            agent_socket,
+            asker,
+            loading: self.deps.daemon_host_loading.clone(),
+        }
     }
 }
 

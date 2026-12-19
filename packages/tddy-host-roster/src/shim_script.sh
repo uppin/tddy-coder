@@ -170,12 +170,34 @@ tddy_monitor() {
   done
 }
 
+# `git-ssh` is not the shim's: it needs the real tddy-tools. Hand the call, verbatim, to the
+# next executable `tddy-tools` on PATH that is not this shim's own directory.
+tddy_git_ssh() {
+  local own_dir dir candidate shim_path="${BASH_SOURCE[0]}"
+  # Bash builtins only: PATH on a target may not carry dirname.
+  case "$shim_path" in
+    */*) own_dir="$(cd -- "${shim_path%/*}" && pwd -P)" ;;
+    *) own_dir="$(pwd -P)" ;;
+  esac
+  local IFS=:
+  for dir in $PATH; do
+    [ -n "$dir" ] || continue
+    [ "$(cd "$dir" 2>/dev/null && pwd -P)" != "$own_dir" ] || continue
+    candidate="$dir/tddy-tools"
+    if [ -f "$candidate" ] && [ -x "$candidate" ]; then
+      exec "$candidate" git-ssh "$@"
+    fi
+  done
+  tddy_fail "git-ssh: tddy-tools is not installed on this target (no tddy-tools besides this shim on PATH), so git over SSH cannot unlock the session's key"
+}
+
 [ $# -ge 1 ] || tddy_usage
 tddy_command="$1"
 shift
 case "$tddy_command" in
   send) tddy_send "$@" ;;
   monitor) tddy_monitor "$@" ;;
+  git-ssh) tddy_git_ssh "$@" ;;
   -h | --help | help)
     printf 'usage: tddy-tools send --to <session-id> [--reply-to <message-id>] [--host <daemon-id>] <text>|-\n' >&2
     printf '       tddy-tools monitor [--once]\n' >&2

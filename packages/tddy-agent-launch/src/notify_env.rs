@@ -175,6 +175,31 @@ pub fn agent_notify_unless_role(
     Ok(notify.append_system_prompt_file)
 }
 
+/// The own-session credentials an agent without `operator_notify` is given so its shell's
+/// `tddy-tools` (`git-ssh`) can call its session's daemon: the notify environment alone, with no
+/// system prompt — the agent is never told about `notify`. Empty for a session with a standing
+/// role, which has no shell to run the command in.
+#[must_use]
+pub fn own_session_env(
+    config: &DaemonConfig,
+    agent_tool_socket: &Path,
+    os_user: &str,
+    session_id: &str,
+    hook_token: &str,
+    role_name: &str,
+) -> Vec<(String, String)> {
+    if !role_name.is_empty() || hook_token.is_empty() {
+        return Vec::new();
+    }
+    notify_env_pairs(
+        session_id,
+        os_user,
+        hook_token,
+        &daemon_hook_urls::advertise_daemon_url(config),
+        Some(agent_tool_socket),
+    )
+}
+
 /// What a resumed claude-cli agent is given again: the same wiring as at its start, built from the
 /// hook token its `.session.yaml` recorded. A session that recorded none — a sandboxed one has no
 /// hooks — and a session with a standing role are given nothing. `back_channel_guidance` is the

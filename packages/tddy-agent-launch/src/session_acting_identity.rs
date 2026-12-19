@@ -231,8 +231,10 @@ impl SessionAccountAccess {
 
     /// The GitHub user (subject) this access resolves its vault for, when one is known.
     pub fn subject(&self) -> Option<String> {
-        // TODO(n1): implement
-        None
+        if self.vault_key.is_empty() {
+            return None;
+        }
+        (self.subject_of)(&self.vault_key)
     }
 
     /// The account `accounts` name — one `acting_identity` resolution over what the session's vault

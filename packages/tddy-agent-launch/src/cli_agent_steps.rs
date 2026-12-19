@@ -143,11 +143,13 @@ pub(crate) fn wire_session_agent(inputs: SessionWiringInputs<'_>) -> Result<Sess
         reports_to,
         on_target,
     } = inputs;
-    let hooks = has_hooks(spec, on_target && reports_to.is_some())
-        .then(|| claude_cli_hooks(config, agent_tool_socket, spec, tddy_tools_path));
-    if let Some(hooks) = &hooks {
-        record_hook_answer_wait(session_dir, hooks)?;
+    // Every CLI start carries a hook token: it is what the session's own-session calls
+    // (`tddy-tools git-ssh`) authenticate with. Hook rendering stays with `Capability::Hooks`.
+    let hooks = claude_cli_hooks(config, agent_tool_socket, spec, tddy_tools_path);
+    if has_hooks(spec, on_target && reports_to.is_some()) {
+        record_hook_answer_wait(session_dir, &hooks)?;
     }
+    let hooks = Some(hooks);
     let hook_token = hooks.as_ref().map(|hooks| hooks.hook_token.as_str());
     let back_channel =
         reports_to.and_then(|to| to.guidance_at(spec, on_target.then_some(worktree), hook_token));
@@ -195,6 +197,16 @@ pub(crate) fn wire_session_agent(inputs: SessionWiringInputs<'_>) -> Result<Sess
             },
             &mut notify_env,
         )?;
+    }
+    if let (false, Some(hooks)) = (spec.has(Capability::OperatorNotify), hooks.as_ref()) {
+        notify_env.extend(crate::notify_env::own_session_env(
+            config,
+            agent_tool_socket,
+            os_user,
+            session_id,
+            &hooks.hook_token,
+            role.name,
+        ));
     }
     let role_wiring = RoleWiring::of(role.main)?;
     route_tool_server_env(role_wiring.env, &mut process_env, &mut tool_server_env);

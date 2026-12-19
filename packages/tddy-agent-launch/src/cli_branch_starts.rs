@@ -412,7 +412,7 @@ impl LaunchSessions {
                 effort: "",
                 ssh_config_host: "",
                 target: None,
-                subject: String::new(),
+                subject: child.account_access.subject().unwrap_or_default(),
                 coder_credentials: Arc::clone(&self.coder_credentials),
                 hook_delivery: self.hook_report_delivery.clone(),
                 hook_followers: self.remote_hook_followers.clone(),
