@@ -88,7 +88,9 @@ service skeleton, the web hooks' signatures, and the failing tests below.
 [`tddy-service`](../../packages/tddy-service/), [`tddy-host-service`](../../packages/tddy-host-service/),
 [`tddy-screen-sharing`](../../packages/tddy-screen-sharing/), [`tddy-daemon`](../../packages/tddy-daemon/),
 [`tddy-hosts-web`](../../packages/tddy-hosts-web/), [`tddy-web`](../../packages/tddy-web/),
-[`tddy-session-web`](../../packages/tddy-session-web/), [`tddy-client-web`](../../packages/tddy-client-web/) (generated client only)
+[`tddy-session-web`](../../packages/tddy-session-web/), [`tddy-client-web`](../../packages/tddy-client-web/) (generated client, testkit double, `isThisMachineOrigin`),
+[`tddy-session-lifecycle`](../../packages/tddy-session-lifecycle/) (the notice's word for a declined prompt),
+[`tddy-workspace-web`](../../packages/tddy-workspace-web/) (re-exports `isThisMachineOrigin` from its new home)
 
 ## Summary
 
@@ -141,18 +143,24 @@ specs with an in-memory `OperatorPromptService` backend (`mountWithRpc` + `anInM
 
 | Test | File | Validates |
 |---|---|---|
-| `the_feed_is_primed_with_the_callers_outstanding_prompts_only` | `packages/tddy-host-service/tests/operator_prompt_store_rpc.rs` | ownership + priming |
-| `the_feed_reports_each_resolution_answered_expired_withdrawn_declined` | same | retraction |
-| `a_local_plaintext_answer_reaches_the_waiting_operation_once` | same | single use, plaintext handoff |
-| `a_non_local_answer_is_refused_and_the_prompt_stays_answerable` | same | n1 rule; not consumed |
-| `an_agents_token_can_neither_read_the_feed_nor_answer` | same | principal |
-| `a_decline_ends_the_waiting_operation_at_once_and_resolves_it_cancelled` | same | decline |
-| `a_prompt_of_another_daemon_is_not_answered_here` | same | n4 boundary |
-| `a_plaintext_reply_needs_no_decryption_and_a_declined_one_refuses` | `packages/tddy-host-service/src/askpass/endpoint.rs` (tests) | consumer |
-| `the_start_forms_dialog_answers_through_the_store_without_web_crypto` | `packages/tddy-web/cypress/component/CreateSessionPassphraseStoreAcceptance.cy.tsx` | start form |
-| `the_inbox_unlock_key_item_answers_through_the_store_and_closes_when_resolved` | `packages/tddy-session-web/cypress/component/SessionPendingPassphraseStoreAcceptance.cy.tsx` | inbox + close |
-| `add_key_answers_this_daemons_prompt_through_the_store` | `packages/tddy-hosts-web/cypress/component/HostAddKeyStoreAcceptance.cy.tsx` | add-key |
-| `a_lan_origin_sees_the_prompt_and_is_told_to_answer_from_this_machine` | same | LAN message |
+| `the_feed_is_primed_with_the_callers_outstanding_prompts_only` | `packages/tddy-host-service/tests/operator_prompt_store_rpc.rs` | ownership + priming + follow |
+| `the_feed_reports_each_resolution_answered_expired_withdrawn_declined` | same | retraction (resolution carries the daemon id) |
+| `a_local_plaintext_answer_reaches_the_waiting_operation_once` | same | `PromptReply::Plaintext`, single use |
+| `a_non_local_answer_is_refused_and_the_prompt_stays_answerable` | same | n1 rule (`PermissionDenied`); not consumed |
+| `an_agents_token_can_neither_read_the_feed_nor_answer` | same | principal (feed, answer, decline) |
+| `a_decline_ends_the_waiting_operation_at_once_and_resolves_it_declined` | same | `PromptReply::Declined` at once |
+| `a_prompt_of_another_daemon_is_not_answered_here` | same | `Unimplemented` until n4; untouched |
+| `desktop_ipc_is_this_machine_too` | same | guard: Desktop IPC answers |
+| `a_plaintext_answer_needs_no_decryption_and_a_declined_prompt_refuses` | `packages/tddy-host-service/tests/askpass_prompt_rpc.rs` | askpass consumer |
+| `the_answer_and_the_token_never_reach_a_debug_line` | `packages/tddy-service/src/operator_prompts_redacted_debug.rs` (tests) | redaction (passes: written with the surface) |
+| `the_start_forms_dialog_answers_through_the_store_without_web_crypto` (+ cancel declines, withdrawn closes) | `packages/tddy-web/cypress/component/CreateSessionPassphraseStoreAcceptance.cy.tsx` | start form |
+| `the_inbox_unlock_key_item_answers_through_the_store_and_closes_when_resolved` (+ expired closes) | `packages/tddy-session-web/cypress/component/SessionPendingPassphraseStoreAcceptance.cy.tsx` | inbox + close |
+| `add_key_answers_this_daemons_prompt_through_the_store` (+ withdrawn closes) | `packages/tddy-hosts-web/cypress/component/HostAddKeyStoreAcceptance.cy.tsx` | add-key |
+| `a_lan_origin_sees_the_prompt_and_is_told_to_answer_from_this_machine` | same | LAN message (`operator-prompt-this-machine-only`) |
+
+Test support written with the contract: `anOperatorPromptStore()` in `tddy-client-web/testkit` (an
+in-memory `OperatorPromptService`), `servingInstanceId` on the clients-port double and on
+`tddy-hosts-web`'s mount overrides.
 
 ## TODO
 
@@ -160,10 +168,10 @@ specs with an in-memory `OperatorPromptService` backend (`mountWithRpc` + `anInM
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` for items this change touches (Step 2b)
 - [x] Create/update PRD documentation
 - [x] Create changeset (this document)
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
-- [ ] USER REVIEW — acceptance tests
-- [ ] TDD Red — write failing unit/integration tests
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
+- [x] USER REVIEW — acceptance tests (orchestrator, operator AFK)
+- [x] TDD Red — write failing unit/integration tests
 - [ ] TDD Green — implement with quality code
 - [ ] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete
@@ -191,6 +199,13 @@ specs with an in-memory `OperatorPromptService` backend (`mountWithRpc` + `anInM
 - **Plaintext handoff** instead of self-encryption — encrypting under our own key only to decrypt it a
   line later adds a failure mode and no protection.
 - **Decline** (planner, approved in the PRD) so a dismissed dialog stops the operation at once.
+- **Contract refinements (pass 2):** `PromptEvent::Resolved` carries `issued_for`, so a feed shows
+  each operator only their own resolutions; a resolution is `Declined`, not `Cancelled`, when the
+  operator turned the prompt down (`PromptResolution::Declined`, and the inbox notice's word for it);
+  an answer naming another daemon is `Unimplemented` until n4; `operator_prompts.proto` is generated
+  in its own scratch directory (prost writes a module per imported package, which would overwrite
+  `host.rs`); `isThisMachineOrigin` moves from `tddy-workspace-web` down to `tddy-client-web` in
+  green, since `tddy-hosts-web` does not depend on `tddy-workspace-web`.
 
 ## Technical debt & production readiness
 

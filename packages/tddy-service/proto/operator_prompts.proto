@@ -1,0 +1,100 @@
+syntax = "proto3";
+
+package operator_prompts;
+
+// A prompt's kind and operation are the host prompts' own: one vocabulary for what a host asks.
+import "host.proto";
+
+// The operator's prompt store (`#vault-prompt` 2/5): the questions waiting on the operator, kept by
+// the daemon that serves their UI — the dashboard's own `/rpc`, or Tddy Desktop's in-process bridge.
+//
+// It is **session-bound**: every call names the operator's own sign-in, the feed carries only that
+// operator's prompts, and nothing an answer carries outlives the call. An answer is **plaintext**,
+// so it is accepted only from this machine (a loopback connection no proxy relayed, or Desktop IPC)
+// and refused from anywhere else — the page on a LAN origin is told where to type it instead.
+//
+// This node serves the serving daemon's own prompts. Prompts another daemon raises still travel the
+// per-host `HostService.StreamHostPrompts` path until `#vault-prompt` 4/5 brings them here.
+//
+// Feature: docs/ft/web/1-WIP/PRD-2026-12-20-vault-prompt-operator-prompt-store.md
+service OperatorPromptService {
+  // The operator's outstanding prompts, then each prompt as it is issued and each as it resolves,
+  // until the caller goes away. Refused for an agent's or a relay's token.
+  rpc StreamOperatorPrompts(StreamOperatorPromptsRequest) returns (stream OperatorPromptUpdate);
+  // Answer one prompt in plaintext. Refused unless the caller is on this machine; a prompt that is
+  // not the caller's is refused exactly as an unknown one is, and stays answerable.
+  rpc AnswerOperatorPrompt(AnswerOperatorPromptRequest) returns (AnswerOperatorPromptResponse);
+  // Turn a prompt down: the operation waiting on it stops waiting at once.
+  rpc DeclineOperatorPrompt(DeclineOperatorPromptRequest) returns (DeclineOperatorPromptResponse);
+}
+
+message StreamOperatorPromptsRequest {
+  string session_token = 1;
+}
+
+// One change to the operator's prompts.
+message OperatorPromptUpdate {
+  oneof update {
+    OperatorPrompt issued = 1;
+    OperatorPromptResolved resolved = 2;
+  }
+}
+
+// A question waiting on the operator. Carries no key material: the answer is plaintext over the
+// local link, and the daemon that serves the UI takes it from there.
+message OperatorPrompt {
+  string prompt_id = 1;
+  // The daemon that raised it, and the one an answer is for.
+  string daemon_instance_id = 2;
+  host.HostPromptKind kind = 3;
+  // Human-readable subject — the key or vault being unlocked. Never a secret.
+  string subject = 4;
+  int64 expires_at_unix_ms = 5;
+  // The session the prompt is asked for; empty for a host-level operation.
+  string session_id = 6;
+  host.HostPromptOperation operation = 7;
+}
+
+// A prompt stopped being answerable.
+message OperatorPromptResolved {
+  string prompt_id = 1;
+  string daemon_instance_id = 2;
+  OperatorPromptResolution resolution = 3;
+}
+
+enum OperatorPromptResolution {
+  OPERATOR_PROMPT_RESOLUTION_UNSPECIFIED = 0;
+  // Its operator answered it.
+  OPERATOR_PROMPT_RESOLUTION_ANSWERED = 1;
+  // Nobody answered before it expired.
+  OPERATOR_PROMPT_RESOLUTION_EXPIRED = 2;
+  // The operation waiting on it gave up (its start was cancelled or ran out of time).
+  OPERATOR_PROMPT_RESOLUTION_CANCELLED = 3;
+  // Its operator turned it down.
+  OPERATOR_PROMPT_RESOLUTION_DECLINED = 4;
+}
+
+// Carries a secret: generated without a derived Debug (see tddy-service build).
+message AnswerOperatorPromptRequest {
+  string session_token = 1;
+  string daemon_instance_id = 2;
+  string prompt_id = 3;
+  // The plaintext answer — a passphrase, or an encoded desktop credential.
+  bytes answer = 4;
+}
+
+message AnswerOperatorPromptResponse {
+  bool accepted = 1;
+  // Why it was refused: unknown, expired or already answered. Empty when accepted.
+  string rejection_reason = 2;
+}
+
+message DeclineOperatorPromptRequest {
+  string session_token = 1;
+  string daemon_instance_id = 2;
+  string prompt_id = 3;
+}
+
+message DeclineOperatorPromptResponse {
+  bool accepted = 1;
+}

@@ -105,7 +105,13 @@ impl HostServiceImpl {
         // an operator whose browser answers at once must find a handoff already waiting for them.
         let waiting = self.host_prompts.awaited_answer(&prompt.prompt_id);
         let answer = match waiting {
-            Some(handoff) => answer_before_expiry(handoff, &prompt).await,
+            Some(handoff) => match answer_before_expiry(handoff, &prompt).await {
+                Some(crate::host_prompts::PromptReply::Encrypted(ciphertext)) => Some(ciphertext),
+                Some(_) => todo!(
+                    "TODO(operator-prompt-store): add a key from a plaintext answer; a decline refuses"
+                ),
+                None => None,
+            },
             // The registry forgot the prompt between issuing it and being asked for its handoff,
             // which for the operator is indistinguishable from one that ran out of time.
             None => None,

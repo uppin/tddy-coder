@@ -51,6 +51,12 @@ export interface HostAddKeyActionProps {
   instanceId: string;
   /** This host's ssh-agent probe result — the same block `HostRowSshAgent` summarises. */
   sshAgent: HostSshAgent | undefined;
+  /**
+   * The page's origin; defaults to `window.location.origin`. On the serving daemon's own host the
+   * passphrase goes through its prompt store, which takes it only from this machine
+   * (`#vault-prompt` 2/5). TODO(operator-prompt-store): route the serving daemon's prompts there.
+   */
+  origin?: string;
 }
 
 /** What the add came to, as an operator reads it. */

@@ -28,6 +28,7 @@ pub mod host_tooling;
 pub mod host_tooling_cache;
 pub mod ios_simulators;
 pub mod multi_host;
+pub mod operator_prompt_store;
 pub mod peer_routing;
 pub mod remote_desktop_probe;
 pub mod ssh_agent;

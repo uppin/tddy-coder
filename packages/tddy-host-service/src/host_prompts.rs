@@ -24,6 +24,10 @@ use std::sync::Mutex;
 use std::time::Duration;
 use tokio::sync::{broadcast, oneshot};
 
+mod reply;
+
+pub use reply::{PromptEvent, PromptReply};
+
 /// How long a prompt stays answerable.
 pub const PROMPT_TTL: Duration = Duration::from_secs(120);
 
@@ -34,11 +38,12 @@ pub const PROMPT_TTL: Duration = Duration::from_secs(120);
 /// fail, not because a burst is expected.
 const PROMPT_FEED_CAPACITY: usize = 32;
 
-/// The **ciphertext** answering one prompt, delivered once to the operation waiting on it.
+/// The reply to one prompt — ciphertext, a plaintext answer typed on this machine, or a decline —
+/// delivered once to the operation waiting on it (`#vault-prompt` 2/5).
 ///
 /// A channel rather than a value the caller polls for: an operation waiting on somebody typing must
 /// not wake on a timer to find out they have, and a poll interval is latency added to every answer.
-pub type AnswerHandoff = oneshot::Receiver<Vec<u8>>;
+pub type AnswerHandoff = oneshot::Receiver<PromptReply>;
 
 /// What the host is asking for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -83,6 +88,8 @@ pub enum PromptResolution {
     Expired,
     /// Its operator cancelled it, or the operation waiting on it gave up.
     Cancelled,
+    /// Its operator turned it down (`#vault-prompt` 2/5).
+    Declined,
 }
 
 /// Told when the registry issues a prompt and when one stops being answerable, so the daemon can
@@ -199,6 +206,39 @@ pub trait HostPromptRegistry: Send + Sync {
     /// still be running when its subscriber had gone. Each subscriber gets every prompt issued
     /// after it subscribed; prompts already outstanding come from [`Self::pending`].
     fn subscribe(&self) -> broadcast::Receiver<PendingPrompt>;
+
+    /// Submit `answered_by`'s **plaintext** answer for `prompt_id`, typed on this machine and taken
+    /// by the operator prompt store (`#vault-prompt` 2/5). Ownership, single use and expiry are
+    /// [`Self::answer`]'s; the operation waiting on the prompt receives [`PromptReply::Plaintext`].
+    fn answer_plaintext(
+        &self,
+        prompt_id: &str,
+        answered_by: &str,
+        answer: tddy_ssh_key::Passphrase,
+        now_unix_ms: i64,
+    ) -> Result<(), AnswerRejection> {
+        let _ = (prompt_id, answered_by, answer, now_unix_ms);
+        todo!("TODO(operator-prompt-store): hand a plaintext answer to the waiting operation")
+    }
+
+    /// `declined_by` turns `prompt_id` down: the operation waiting on it receives
+    /// [`PromptReply::Declined`] at once, and it resolves [`PromptResolution::Declined`]. Refused,
+    /// and left answerable, exactly as [`Self::answer`] refuses a prompt that is not the caller's.
+    fn decline(
+        &self,
+        prompt_id: &str,
+        declined_by: &str,
+        now_unix_ms: i64,
+    ) -> Result<(), AnswerRejection> {
+        let _ = (prompt_id, declined_by, now_unix_ms);
+        todo!("TODO(operator-prompt-store): decline a prompt")
+    }
+
+    /// A feed of every prompt issued and every prompt resolved, for the operator prompt store
+    /// (`#vault-prompt` 2/5). Prompts already outstanding come from [`Self::pending`].
+    fn events(&self) -> broadcast::Receiver<PromptEvent> {
+        todo!("TODO(operator-prompt-store): issued and resolved prompts as one feed")
+    }
 }
 
 /// The ciphertext answering `prompt`, or `None` once it can no longer arrive.
@@ -214,7 +254,7 @@ pub trait HostPromptRegistry: Send + Sync {
 pub async fn answer_before_expiry(
     handoff: AnswerHandoff,
     prompt: &PendingPrompt,
-) -> Option<Vec<u8>> {
+) -> Option<PromptReply> {
     let remaining = prompt
         .expires_at_unix_ms
         .saturating_sub(crate::host_registry::now_unix_ms());
@@ -244,10 +284,10 @@ impl PromptLifecycleSink for NoLifecycleSink {}
 struct PromptRecord {
     prompt: PendingPrompt,
     /// Taken by the first answer. `None` means this prompt has been answered.
-    unanswered: Option<oneshot::Sender<Vec<u8>>>,
+    unanswered: Option<oneshot::Sender<PromptReply>>,
     /// Parked until the operation that raised this prompt claims it, so an answer arriving before
     /// the claim waits in the channel rather than being dropped.
-    handoff: Option<oneshot::Receiver<Vec<u8>>>,
+    handoff: Option<oneshot::Receiver<PromptReply>>,
 }
 
 impl InMemoryHostPromptRegistry {
@@ -400,7 +440,7 @@ impl HostPromptRegistry for InMemoryHostPromptRegistry {
         // Nobody waiting is an ordinary outcome — an answer to a prompt whose operation has already
         // given up. The prompt still counts as answered, so it cannot be answered again, and the
         // ciphertext goes nowhere: it is dropped with the channel rather than kept here.
-        let _ = waiting.send(encrypted_answer);
+        let _ = waiting.send(PromptReply::Encrypted(encrypted_answer));
         // Reported after the answer is delivered and the lock is dropped: the sink may be slow, and
         // it must never be called back *into* the registry while this map is held.
         self.sink.resolved(prompt_id, PromptResolution::Answered);

@@ -25,6 +25,13 @@ export { DefineVmPanel, type DefineVmPanelProps } from "./DefineVmPanel";
 export { DemoVmControls } from "./DemoVmControls";
 export { useHostTooling, type HostToolingReading } from "./useHostTooling";
 export { useHostPromptAnswer } from "./useHostPromptAnswer";
+export {
+  useOperatorPrompts,
+  useOperatorPromptAnswer,
+  type OperatorPromptView,
+  type OperatorPromptAnswering,
+  type OperatorPromptAnswerResult,
+} from "./operatorPrompts";
 export { useHostStats, type HostDiskStats, type HostMemoryStats, type HostLoadStats, type UseHostStatsResult } from "./useHostStats";
 export { useHostPrompts, useHostPromptsFor, type HostPromptEventLike } from "./useHostPrompts";
 export * from "./hostKeyPinning";

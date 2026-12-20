@@ -19,6 +19,7 @@ pub mod convert_acp;
 pub mod echo_service;
 pub mod loopback_tunnel_service;
 pub mod observer_service;
+mod operator_prompts_redacted_debug;
 pub mod participant_identity;
 pub mod presenter_intent_service;
 pub mod reflection_service;
@@ -350,6 +351,12 @@ pub mod proto {
     #[allow(unused_imports, unused_variables)]
     pub mod app_debug {
         include!(concat!(env!("OUT_DIR"), "/app_debug.rs"));
+    }
+    /// `OperatorPromptService` — the operator's prompt store on the daemon that serves their UI
+    /// (`#vault-prompt` 2/5). See `proto/operator_prompts.proto`.
+    #[allow(unused_imports, unused_variables)]
+    pub mod operator_prompts {
+        include!(concat!(env!("OUT_DIR"), "/operator_prompts.rs"));
     }
     /// `SessionRoomService` — the LiveKit integration's "open this session's room or fail" call,
     /// registered only when that integration is wired. See `docs/ft/daemon/session-room.md`.

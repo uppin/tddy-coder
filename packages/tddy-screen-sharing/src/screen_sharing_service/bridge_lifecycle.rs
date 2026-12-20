@@ -174,7 +174,15 @@ impl ScreenSharingServiceImpl {
         // Claimed immediately after issuing, because issuing is what puts the prompt on the feed: an
         // operator whose browser answers at once must find a handoff already waiting for them.
         let answer = match scope.prompts.awaited_answer(&prompt.prompt_id) {
-            Some(handoff) => answer_before_expiry(handoff, &prompt).await,
+            Some(handoff) => match answer_before_expiry(handoff, &prompt).await {
+                Some(tddy_host_service::host_prompts::PromptReply::Encrypted(ciphertext)) => {
+                    Some(ciphertext)
+                }
+                Some(_) => todo!(
+                    "TODO(operator-prompt-store): a plaintext desktop credential; a decline refuses"
+                ),
+                None => None,
+            },
             // The registry forgot the prompt between issuing it and being asked for its handoff,
             // which for the operator is indistinguishable from one that ran out of time.
             None => None,

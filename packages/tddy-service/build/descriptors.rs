@@ -24,6 +24,35 @@ pub(super) fn compile_descriptors_1() -> Result<(), Box<dyn std::error::Error>> 
         }))
         .compile_protos(&["proto/app_debug.proto"], &["proto"])?;
 
+    // The operator's prompt store (`#vault-prompt` 2/5): served over the daemon's `/rpc` and the
+    // desktop's IPC route only, so no tonic pass. It reuses `host.proto`'s prompt kind and
+    // operation, so `host` (and what it imports) are extern paths rather than a second copy. The
+    // answer request carries a plaintext secret, so it gets no derived `Debug`
+    // (`src/operator_prompts_redacted_debug.rs`).
+    //
+    // Generated into a scratch directory and only `operator_prompts.rs` copied out: prost writes a
+    // module for every package the proto imports, and here that would be a `host.rs` holding only
+    // `HostService`'s server code, overwriting the one the host pass wrote.
+    let operator_prompts_scratch = format!("{}/operator_prompts_pass", std::env::var("OUT_DIR")?);
+    std::fs::create_dir_all(&operator_prompts_scratch)?;
+    prost_build::Config::new()
+        .out_dir(&operator_prompts_scratch)
+        .extern_path(".host", "crate::proto::host")
+        .extern_path(".session", "crate::proto::session")
+        .extern_path(".types", "crate::proto::types")
+        .skip_debug([".operator_prompts.AnswerOperatorPromptRequest"])
+        .service_generator(Box::new(tddy_codegen::TddyServiceGenerator {
+            generate_rpc_server: true,
+            generate_tonic_adapter: false,
+            rpc_crate_path: "tddy_rpc".to_string(),
+            ..Default::default()
+        }))
+        .compile_protos(&["proto/operator_prompts.proto"], &["proto"])?;
+    std::fs::copy(
+        format!("{operator_prompts_scratch}/operator_prompts.rs"),
+        format!("{}/operator_prompts.rs", std::env::var("OUT_DIR")?),
+    )?;
+
     // `SessionRoomService` — the LiveKit integration's "open this session's room or fail" call
     // (async trait + RpcService server). Served over the daemon's `/rpc` and IPC routes; no tonic
     // pass, since nothing reaches it over gRPC.
@@ -96,6 +125,7 @@ pub(super) fn compile_descriptors_2() -> Result<(), Box<dyn std::error::Error>> 
                 "proto/sandbox.proto",
                 "proto/daemon_config.proto",
                 "proto/app_debug.proto",
+                "proto/operator_prompts.proto",
                 "proto/session_room.proto",
                 "proto/grpc/reflection/v1/reflection.proto",
             ],

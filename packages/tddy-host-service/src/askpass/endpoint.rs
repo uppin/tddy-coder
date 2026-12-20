@@ -104,7 +104,11 @@ impl Core {
         // Answered or expired: the registry has resolved or will resolve the prompt itself.
         withdrawal.armed = false;
         let ciphertext = match waited {
-            Ok(Ok(ciphertext)) => ciphertext,
+            Ok(Ok(crate::host_prompts::PromptReply::Encrypted(ciphertext))) => ciphertext,
+            Ok(Ok(crate::host_prompts::PromptReply::Plaintext(_)))
+            | Ok(Ok(crate::host_prompts::PromptReply::Declined)) => {
+                todo!("TODO(operator-prompt-store): a plaintext answer needs no decryption; a decline refuses")
+            }
             _ => {
                 log::info!("askpass: passphrase prompt expired unanswered");
                 return AskpassOutcome::Expired;
