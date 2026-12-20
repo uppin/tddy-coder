@@ -50,6 +50,8 @@ const HOST = DEFAULT_TEST_DAEMON.instanceId;
 const PROJECT = "proj-beta";
 const TASK = "start-task-1";
 const RETRY_TASK = "start-task-2";
+/** The session that already owns the branch a conflicting start asked for. */
+const OWNER_SESSION = "s-7";
 
 // ---------------------------------------------------------------------------
 // The host
@@ -75,7 +77,14 @@ const branchTaken = (branch: string) =>
   create(StartSessionEventSchema, {
     event: {
       case: "result",
-      value: { sessionId: "", branchConflict: create(BranchConflictSchema, { branch, suggestedBranchName: `${branch}-1` }) },
+      value: {
+        sessionId: "",
+        branchConflict: create(BranchConflictSchema, {
+          branch,
+          owner: { exists: true, sessionId: OWNER_SESSION, isActive: true, status: "active" },
+          suggestedBranchName: `${branch}-1`,
+        }),
+      },
     },
   });
 
@@ -310,6 +319,62 @@ describe("NewSessionModal over the sessions screen — handing a start off", () 
         runInTmux: false,
         prompt: "Fix the flaky test",
       });
+    });
+    appLocationPage.expectPath(`/sessions/start/${RETRY_TASK}`);
+  });
+  it("offers to switch to the session that owns a taken branch, and opens it without starting anything", () => {
+    // Given a start whose branch another session owns
+    const host = aHost(async function* (_attempt, tasks) {
+      tasks.set(TASK, running());
+      yield started(TASK);
+      tasks.set(TASK, failed("branch feat/auth is owned by session s-7"));
+      yield branchTaken("feat/auth");
+    });
+    modal.openComposerFor(PROJECT);
+    modal.chooseKind("coding");
+    modal.write("Fix the flaky test");
+    modal.typeBranch("feat/auth");
+    modal.send();
+
+    // When
+    sessionStartPage.switchToBranchOwner().click();
+
+    // Then
+    appLocationPage.expectPath(`/sessions/${OWNER_SESSION}`);
+    cy.wrap(host).its("startRequests").should("have.length", 1);
+  });
+
+  it("offers to start on a different branch name when the branch is taken, and hands off the retry", () => {
+    // Given a start whose branch another session owns, and whose retry runs
+    const host = aHost(async function* (attempt, tasks) {
+      if (attempt === 1) {
+        tasks.set(TASK, running());
+        yield started(TASK);
+        tasks.set(TASK, failed("branch feat/auth is owned by session s-7"));
+        yield branchTaken("feat/auth");
+        return;
+      }
+      tasks.set(RETRY_TASK, running());
+      yield started(RETRY_TASK);
+      await aGate().held;
+    });
+    modal.openComposerFor(PROJECT);
+    modal.chooseKind("coding");
+    modal.write("Fix the flaky test");
+    modal.typeBranch("feat/auth");
+    modal.send();
+
+    // When
+    sessionStartPage.retryOnBranchNamed("feat/auth-rewrite");
+
+    // Then the retry asks for the new branch, with the same prompt
+    cy.wrap(host).its("startRequests").should("have.length", 2);
+    cy.wrap(host).then(({ startRequests }) => {
+      expect({
+        intent: startRequests[1].branchWorktreeIntent,
+        newBranch: startRequests[1].newBranchName,
+        prompt: startRequests[1].initialPrompt,
+      }).to.deep.equal({ intent: "new_branch_from_base", newBranch: "feat/auth-rewrite", prompt: "Fix the flaky test" });
     });
     appLocationPage.expectPath(`/sessions/start/${RETRY_TASK}`);
   });

@@ -41,9 +41,16 @@ handed-off start.
 - **A taken branch name is refused, not renamed.** Today a Coding start from the new-session modal that
   names a branch already in use is silently given another branch name by the host. After this PR the
   modal asks the host to refuse it (`onBranchConflict: "reject"`); the start ends in the Progress tab
-  with the conflict and a **"Use the existing branch"** button that starts again on that branch. A start
-  that names no branch is unchanged. (Pass 2 finding, approved by the orchestrator for the operator,
-  2026-12-20.)
+  with the conflict and the three choices the create pane's branch-conflict dialog offers (see the next
+  item). A start that names no branch is unchanged. (Pass 2 finding, approved by the orchestrator for
+  the operator, 2026-12-20.)
+- **A taken branch offers the pane's three choices, in the Progress tab** (operator decision,
+  2026-12-20 — nothing the pane offers today is lost): **Switch to the existing session** (opens the
+  owner's session, starts nothing), **Add another agent on this branch** (a new start as
+  `work_on_selected_branch` on the owned branch — the request pass 2 first called "Use the existing
+  branch"; same test id `session-start-retry-existing-branch`) and **Use a different branch name** (a new
+  start as `new_branch_from_base` under the typed name, same prompt). Both retries are new handed-off
+  starts with their own Progress tab.
 - The modal closes as soon as the host has accepted the start, and its Progress tab opens.
 - A start refused for missing tmux offers **"Start without tmux"** in the Progress tab.
 
@@ -65,7 +72,11 @@ handed-off start.
   and the hook's third/fourth parameters with the same two — see `## Draft PR contract`.
 - A Coding start that names a branch sends `onBranchConflict: "reject"` (pass 2: the modal never sent it,
   so the daemon renamed the branch silently and no conflict could reach the tab).
-- `HandedOffStartActions` in tddy-session-web: renders the retry buttons from `useHandedOffStart` (test ids `session-start-retry-existing-branch`, `session-start-retry-without-tmux`).
+- `HandedOffStartActions({ taskId, host, onOpenSession })` in tddy-session-web: renders the choices from
+  `useHandedOffStart` — for a branch conflict `session-start-conflict-switch` (→ `onOpenSession(owner)`),
+  `session-start-retry-existing-branch` (add-agent) and `session-start-conflict-rename-input` +
+  `session-start-conflict-rename`; for missing tmux `session-start-retry-without-tmux`. The outcome
+  already carries what each needs: `branchConflict.conflict` holds the branch and its `owner.sessionId`.
 - Screen wiring: provider; `onHandedOff` → `addOptimisticStart` + navigate to `sessionsDrawerPathForStart`.
 
 ## Boundaries
@@ -124,7 +135,7 @@ node's store to resolve `useHandOffStart`, and n8's branch retry clicks `HandedO
 - [ ] Modal streams and closes on `started`
 - [ ] Hand-off store (drain, outcome, follow-ups)
 - [ ] Shell follow-up on success
-- [ ] Retry actions in the tab for branch conflict and missing tmux
+- [ ] Conflict choices in the tab (switch to owner, add agent, rename) and the missing-tmux retry
 - [ ] Docs at wrap
 
 ## Technical Changes
@@ -152,8 +163,15 @@ test (n8 then deletes the pane's use of the prompt).
    Prove: `NewSessionModalHandOffAcceptance.cy.tsx` (create-web) and the existing `NewSessionModalAcceptance.cy.tsx`, `NewSessionModalShellAcceptance.cy.tsx`, `NewSessionModalPassphrasePrompt.cy.tsx` updated to the streamed RPC.
 3. **Screen.** Provider in `SessionsDrawerScreen` (it also wraps `SessionsDrawerProjectComposerAcceptance.cy.tsx`'s world, which moves to `streamStartSession`); `onHandedOff` adds the optimistic start (label, project, host) and navigates to `sessionsDrawerPathForStart(taskId, host)`; `onNotice` → the screen's create notice.
    Prove: `packages/tddy-session-web/cypress/component/NewSessionModalHandOffScreenAcceptance.cy.tsx`.
-4. **Retries.** `HandedOffStartActions` passed as n5's `failureActions` from the detail pane's start route: "Use the existing branch" re-sends with `startSessionOverridesFor({ choice: "add-agent" }, conflict)` (`work_on_selected_branch` on the conflict's branch, `newBranchName: ""`), "Start without tmux" with `runInTmux: false`; each is a new hand-off and navigates to the new start.
-   Prove: same screen spec, retry tests.
+4. **Conflict choices and retries.** `HandedOffStartActions` passed as n5's `failureActions` from the
+   detail pane's start route, with `onOpenSession` = the screen's select-session handler. Branch
+   conflict: "Switch to the existing session" → `onOpenSession(conflict.owner.sessionId)` (no start);
+   "Add another agent on this branch" re-sends with `startSessionOverridesFor({ choice: "add-agent" }, conflict)`
+   (`work_on_selected_branch` on the conflict's branch, `newBranchName: ""`); "Use a different branch
+   name" re-sends with `startSessionOverridesFor({ choice: "rename", branchName }, conflict)`. Missing
+   tmux: "Start without tmux" with `runInTmux: false`. Each retry is a new hand-off and navigates to the
+   new start. Reuse `BranchConflictDialog`'s wording.
+   Prove: same screen spec, the conflict and retry tests (5–8).
 5. **Scoped gates.** `./dev bun test packages/tddy-session-create-web/src packages/tddy-session-web/src`; the specs above + `SessionStartProgressTabAcceptance.cy.tsx`; story builds; push; CI.
 6. **Docs** at wrap.
 
@@ -170,12 +188,14 @@ Cypress component specs, `mountWithRpc` + `anInMemoryRpcBackend`; `streamStartSe
 - `opens a Shell start's terminal tab once its session is ready`
 - `offers to use the existing branch when the start finds the branch taken, and hands off the retry`
 - `offers to start without tmux when the target has none, and hands off the retry`
+- `offers to switch to the session that owns a taken branch, and opens it without starting anything` (operator decision)
+- `offers to start on a different branch name when the branch is taken, and hands off the retry` (operator decision)
 
 ### tddy-session-create-web — `cypress/component/HandedOffStarts.cy.tsx`
 - `keeps reading a handed-off start after the component that started it unmounts`
 - `resolves the hand-off with the start's task, its request and its label` (pass 2)
 - `refuses the hand-off with the host's reason when the start is refused before it has a task` (pass 2)
-- `records a branch conflict as the handed-off start's outcome`
+- `records a branch conflict, with the session that owns the branch, as the handed-off start's outcome`
 - `records a missing-tmux refusal as the handed-off start's outcome`
 - `records any other failure after the task with its reason` (pass 2)
 - `runs the success follow-up with the created session id`
@@ -238,8 +258,8 @@ _(populated by validation phases)_
 
 **Red state (contract commit, 2026-12-20)** — PR [#1280](https://github.com/uppin/tddy-coder/pull/1280):
 
-- `packages/tddy-session-web/cypress/component/NewSessionModalHandOffScreenAcceptance.cy.tsx` — 6/6 failing
-  (the modal still makes its single unary start and stays open; no start row; no retry buttons).
+- `packages/tddy-session-web/cypress/component/NewSessionModalHandOffScreenAcceptance.cy.tsx` — 8/8 failing
+  (the modal still makes its single unary start and stays open; no start row; no conflict choices or retry buttons).
 - `packages/tddy-session-create-web/cypress/component/HandedOffStarts.cy.tsx` — 8/8 failing (store hooks
   are `TODO(modal-handoff)`: no outcome, follow-ups never called).
 - `packages/tddy-session-create-web/src/lib/startRefusals.test.ts` — 1 failing, 1 guard passing.

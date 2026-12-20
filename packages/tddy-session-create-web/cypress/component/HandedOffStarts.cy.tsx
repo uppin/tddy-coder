@@ -66,7 +66,11 @@ const branchTaken = () =>
       case: "result",
       value: {
         sessionId: "",
-        branchConflict: create(BranchConflictSchema, { branch: "feat/auth", suggestedBranchName: "feat/auth-1" }),
+        branchConflict: create(BranchConflictSchema, {
+          branch: "feat/auth",
+          owner: { exists: true, sessionId: "s-7", isActive: true, status: "active" },
+          suggestedBranchName: "feat/auth-1",
+        }),
       },
     },
   });
@@ -119,6 +123,7 @@ function Reader({ taskId, override }: { taskId: string; override?: Partial<Start
       data-outcome={outcome.kind}
       data-session={outcome.kind === "succeeded" ? outcome.sessionId : ""}
       data-branch={outcome.kind === "branchConflict" ? outcome.conflict.branch : ""}
+      data-owner={outcome.kind === "branchConflict" ? (outcome.conflict.owner?.sessionId ?? "") : ""}
       data-reason={outcome.kind === "missingTmux" || outcome.kind === "failed" ? outcome.reason : ""}
     >
       <button type="button" data-testid={`retry-${taskId}`} onClick={() => void retry(handedOff, override ?? {})}>
@@ -240,7 +245,7 @@ describe("HandedOffStartsProvider", () => {
     cy.get("@handedOff").should("not.have.been.called");
   });
 
-  it("records a branch conflict as the handed-off start's outcome", () => {
+  it("records a branch conflict, with the session that owns the branch, as the handed-off start's outcome", () => {
     // Given
     const host = aHost(async function* () {
       yield started(TASK);
@@ -252,7 +257,10 @@ describe("HandedOffStartsProvider", () => {
     cy.get("[data-testid='hand-off']").click();
 
     // Then
-    held(TASK).should("have.attr", "data-outcome", "branchConflict").and("have.attr", "data-branch", "feat/auth");
+    held(TASK)
+      .should("have.attr", "data-outcome", "branchConflict")
+      .and("have.attr", "data-branch", "feat/auth")
+      .and("have.attr", "data-owner", "s-7");
   });
 
   it("records a missing-tmux refusal as the handed-off start's outcome", () => {
