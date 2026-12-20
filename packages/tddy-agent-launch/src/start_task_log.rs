@@ -76,9 +76,9 @@ impl StartLogRenderer {
         match event {
             Event::Phase(phase) => step_line(phase).into_iter().collect(),
             Event::CloneProgress(progress) => self.clone_line(progress).into_iter().collect(),
-            Event::RemoteCallActivity(activity) => call_activity_line(activity)
-                .into_iter()
-                .collect(),
+            Event::RemoteCallActivity(activity) => {
+                call_activity_line(activity).into_iter().collect()
+            }
             Event::RemoteCall(call) => vec![call_ended_line(call)],
             Event::WorktreeReady(ready) => vec![StartLogLine {
                 stream: LogStream::Info,
@@ -218,7 +218,10 @@ fn call_ended_line(call: &tddy_service::proto::session::StartRemoteCall) -> Star
         ),
         Outcome::Exited => (
             "exited",
-            format!("✗ {}: {} — exit {}", call.host, call.command, call.exit_code),
+            format!(
+                "✗ {}: {} — exit {}",
+                call.host, call.command, call.exit_code
+            ),
         ),
         Outcome::TimedOut => (
             "timed_out",
@@ -228,10 +231,7 @@ fn call_ended_line(call: &tddy_service::proto::session::StartRemoteCall) -> Star
             "unreachable",
             format!("✗ {}: {} — unreachable", call.host, call.command),
         ),
-        Outcome::Unspecified => (
-            "unspecified",
-            format!("✗ {}: {}", call.host, call.command),
-        ),
+        Outcome::Unspecified => ("unspecified", format!("✗ {}: {}", call.host, call.command)),
     };
     let mut attributes = vec![
         ("call_id", call.call_id.to_string()),
@@ -296,8 +296,10 @@ pub fn start_end_line(ended: &Result<StartSessionResponse, Status>) -> StartLogL
                     .as_ref()
                     .map(|owner| owner.session_id.as_str())
                     .unwrap_or_default();
-                let error =
-                    format!("The branch {} is already used by session {owner}", conflict.branch);
+                let error = format!(
+                    "The branch {} is already used by session {owner}",
+                    conflict.branch
+                );
                 end_line(
                     format!("Start failed: {error}"),
                     &[
@@ -311,10 +313,7 @@ pub fn start_end_line(ended: &Result<StartSessionResponse, Status>) -> StartLogL
             }
             None => end_line(
                 format!("Session {} ready", response.session_id),
-                &[
-                    ("state", "succeeded"),
-                    ("session_id", &response.session_id),
-                ],
+                &[("state", "succeeded"), ("session_id", &response.session_id)],
             ),
         },
         Err(status) if status.code == Code::Cancelled => {

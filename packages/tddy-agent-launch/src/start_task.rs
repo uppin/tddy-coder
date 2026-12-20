@@ -23,7 +23,9 @@ use tddy_service::proto::session::{
     StartSessionEvent, StartSessionRequest, StartSessionResponse, StartTaskStarted,
 };
 use tddy_session_files::attachment_progress::AttachmentProgressSink;
-use tddy_task::{LogStream, Retention, TaskBody, TaskContext, TaskLabels, TaskLog, TaskSpec, TaskStatus};
+use tddy_task::{
+    LogStream, Retention, TaskBody, TaskContext, TaskLabels, TaskLog, TaskSpec, TaskStatus,
+};
 use tokio::sync::mpsc::UnboundedSender;
 
 use crate::launch_ports::LaunchSessions;
