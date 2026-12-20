@@ -12,7 +12,7 @@ use tddy_credentials::{
     AccountId, CredentialRecord, ProviderId, SecretString, SessionVaults, UnlockKey, VaultError,
     VaultState, FIRST_VERSION, MAX_PASSPHRASE_CHARS, MIN_PASSPHRASE_CHARS,
 };
-use tddy_rpc::{Code, Status};
+use tddy_rpc::{require_this_machine, Code, RequestMetadata, Status};
 use tddy_service::proto::auth::{
     LogoutRequest, ResetVaultRequest, ResetVaultResponse, UnlockVaultRequest, UnlockVaultResponse,
     VaultState as ProtoVaultState,
@@ -322,10 +322,16 @@ impl<P: GitHubOAuthProvider> AuthServiceImpl<P> {
     }
 
     /// `UnlockVault`: open the caller's vault with its passphrase, or create it under a first one.
+    ///
+    /// A plaintext passphrase crosses the network when the dashboard is opened over the LAN, so a
+    /// caller that is not on this machine is refused before anything is derived, before a
+    /// throttle turn, and before a wrong passphrase is counted.
     pub(super) async fn unlock_the_vault(
         &self,
         req: UnlockVaultRequest,
+        caller: &RequestMetadata,
     ) -> Result<UnlockVaultResponse, Status> {
+        require_this_machine(caller, "a credential vault passphrase")?;
         let passphrase = SecretString::new(req.passphrase);
         let login = self.caller_login(&req.session_token).await?;
         let vaults = self.vaults_to_unlock()?;
@@ -354,10 +360,15 @@ impl<P: GitHubOAuthProvider> AuthServiceImpl<P> {
     }
 
     /// `ResetVault`: set the caller's vault aside and create a fresh one under a new passphrase.
+    ///
+    /// Like [`Self::unlock_the_vault`], refused for a caller that is not on this machine before
+    /// anything is derived: a reset from elsewhere sets nothing aside.
     pub(super) async fn reset_the_vault(
         &self,
         req: ResetVaultRequest,
+        caller: &RequestMetadata,
     ) -> Result<ResetVaultResponse, Status> {
+        require_this_machine(caller, "a credential vault passphrase")?;
         let new_passphrase = SecretString::new(req.new_passphrase);
         let login = self.caller_login(&req.session_token).await?;
         let vaults = self.vaults_to_unlock()?;

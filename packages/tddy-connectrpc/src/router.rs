@@ -2,13 +2,14 @@
 
 use axum::{
     body::Body,
-    extract::{Path, Request, State},
+    extract::{ConnectInfo, Path, Request, State},
     http::header,
     response::{IntoResponse, Response},
     routing::post,
     Json, Router,
 };
 use futures::stream::StreamExt;
+use std::net::SocketAddr;
 use std::sync::Arc;
 use tddy_rpc::{RequestMetadata, RequestTransport, RpcMessage};
 use tokio_stream::wrappers::ReceiverStream;
@@ -62,6 +63,7 @@ async fn handle_rpc<S: tddy_rpc::RpcService>(
         );
     }
 
+    let metadata = over_http(&request);
     let body = match axum::body::to_bytes(request.into_body(), usize::MAX).await {
         Ok(b) => b,
         Err(e) => {
@@ -83,7 +85,7 @@ async fn handle_rpc<S: tddy_rpc::RpcService>(
             }
             Ok(frames) => frames
                 .into_iter()
-                .map(|payload| RpcMessage::new(payload, over_http()))
+                .map(|payload| RpcMessage::new(payload, metadata.clone()))
                 .collect(),
             Err(e) => {
                 return error_response(
@@ -93,7 +95,7 @@ async fn handle_rpc<S: tddy_rpc::RpcService>(
             }
         }
     } else {
-        vec![RpcMessage::new(body.to_vec(), over_http())]
+        vec![RpcMessage::new(body.to_vec(), metadata)]
     };
 
     match bridge.handle_messages(&service, &method, &messages).await {
@@ -179,11 +181,23 @@ async fn handle_rpc<S: tddy_rpc::RpcService>(
 /// Every request this router hands the bridge arrived over HTTP, stamped here rather than read
 /// from a header a client could set.
 ///
-/// TODO(loopback-secret-transport): stamp the connection's peer (`ConnectInfo<SocketAddr>`, when
-/// the server provides it) and whether a `Forwarded` / `X-Forwarded-For` header was present, with
-/// `RequestMetadata::over_http_from`.
-fn over_http() -> RequestMetadata {
-    RequestMetadata::over(RequestTransport::Http)
+/// The connection's peer comes from `ConnectInfo`, which the server fills from the accepted
+/// socket — never from the request — and is read straight from the request's extensions, so a
+/// server that does not hand the connection over simply has none. A `Forwarded` /
+/// `X-Forwarded-For` header can only make the call look *less* local: a same-host proxy relays
+/// callers from elsewhere over loopback, so a request carrying one is never taken to come from
+/// this machine. Without `ConnectInfo` the peer is unknown, and the call fails closed.
+fn over_http(request: &Request) -> RequestMetadata {
+    let Some(ConnectInfo(peer)) = request
+        .extensions()
+        .get::<ConnectInfo<SocketAddr>>()
+        .copied()
+    else {
+        return RequestMetadata::over(RequestTransport::Http);
+    };
+    let headers = request.headers();
+    let forwarded = headers.contains_key("forwarded") || headers.contains_key("x-forwarded-for");
+    RequestMetadata::over_http_from(peer, forwarded)
 }
 
 fn error_response(status: tddy_rpc::Status, _protocol: RequestProtocol) -> Response {

@@ -24,15 +24,32 @@ pub enum CallerLocality {
 /// server knew the connection, its peer is a loopback address, and no forwarding header was
 /// present. `LiveKit`, `Grpc` and `Pipe` are elsewhere.
 pub fn caller_locality(metadata: &RequestMetadata) -> CallerLocality {
-    let _ = (metadata, RequestTransport::Http);
-    todo!("TODO(loopback-secret-transport): decide locality from the stamped transport and HTTP caller")
+    match metadata.transport() {
+        RequestTransport::InProcess | RequestTransport::UnixSocket | RequestTransport::Direct => {
+            CallerLocality::ThisMachine
+        }
+        RequestTransport::LiveKit | RequestTransport::Grpc | RequestTransport::Pipe => {
+            CallerLocality::Elsewhere
+        }
+        RequestTransport::Http => match metadata.http_caller() {
+            Some(caller) if !caller.forwarded && caller.peer.ip().is_loopback() => {
+                CallerLocality::ThisMachine
+            }
+            _ => CallerLocality::Elsewhere,
+        },
+    }
 }
 
 /// Refuse a request that carries `what` (e.g. "a credential vault passphrase") unless its caller is
 /// on this machine — with `permission_denied` naming `what` and where it can be typed instead.
 pub fn require_this_machine(metadata: &RequestMetadata, what: &str) -> Result<(), Status> {
-    let _ = (metadata, what);
-    todo!("TODO(loopback-secret-transport): refuse a secret from a caller elsewhere")
+    match caller_locality(metadata) {
+        CallerLocality::ThisMachine => Ok(()),
+        CallerLocality::Elsewhere => Err(Status::permission_denied(format!(
+            "{what} is accepted only on this daemon's machine: type it in Tddy Desktop, or in \
+             the dashboard opened at localhost on the daemon's host"
+        ))),
+    }
 }
 
 #[cfg(test)]
