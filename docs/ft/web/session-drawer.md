@@ -58,6 +58,21 @@ Each `SessionDrawerItem` shows:
   the machine reached through the session's daemon, named on the item
   (`sessions-drawer-item-derived-host-<id>`)
 
+### Start rows
+
+A start the daemon lists (`WatchSessions` with `includeStarts`) shows as a row in its project's
+group, above that group's sessions and never folded under **More**; a start whose project has no
+group lands in **Other**, and the collapsed strip shows one dot per start. The row
+(`sessions-start-row-<taskId>`, its phase in `data-state`) shows the start's label — its display
+name, else its agent and session type — and, by phase: running → a spinner
+(`sessions-start-spinner-<taskId>`) and its latest progress line (`sessions-start-latest-<taskId>`);
+failed → its error (`sessions-start-error-<taskId>`) and a × (`sessions-start-dismiss-<taskId>`);
+cancelled → "Cancelled", no error, the same ×; succeeded → "Ready" (`sessions-start-ready-<taskId>`)
+until its session is listed, when the session row replaces it. The × dismisses the start on the host
+that ran it (`DismissSessionStart`); a refusal is shown on the row in place of the error. A start the
+browser itself just made is shown at once (`addOptimisticStart`) and replaced, not duplicated, when
+the feed lists it. Rows do not open anything yet.
+
 The New-session form offers a **Session orchestrator** switch (`create-session-orchestrator-toggle`)
 for an agent whose spec declares `project_home_main`. On, the start asks for `session_role:
 "orchestrator"` and the form hides placement, branch and stack, which the daemon owns.
