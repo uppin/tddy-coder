@@ -83,12 +83,14 @@ residual list updated; the failing tests below.
 
 ## Green wave
 
-**Wave:** 2 of 3
+**Wave:** 2 of 5
 **Greenable independently:** no — its acceptance tests start real sessions and list them through n1's kept, labelled, logged task (behaviour of n1). Unit tests over `start_entry_of` use hand-built handles and are greenable once n1's contract is pushed.
-**Concurrent with:** n4, n5, n6, n7 (they consume only this node's surface)
-**Blocks:** n8 `peer-starts` (its tests list a peer's starts through this node's listing); n4 (surface)
+**Concurrent with:** n4 `start-rows` (#1277) — it consumes only this node's surface
+**Blocks:** n6 `peer-starts` (behaviour: its tests list a peer's starts through this node's listing); n4 #1277 (surface)
 
-    n1 ⇒ n3      n1 → n5      n3 → n4 → n5 → n6 → n7      n3 ⇒ n8      (n2: standalone)
+    n1 ⇒ n3      n1 → n5      n3 → n4 ⇒ n5 ⇒ n7 ⇒ n8      n4 ⇒ n7, n8      n5 ⇒ n8      n3 ⇒ n6      (n2: standalone)
+
+    stack line and waves (pass 2, final): n1 1 · n3 2 · n4 2 · n5 3 · n6 peer-starts 3 · n7 modal-handoff 4 · n8 pane-handoff 5
 
 ## Scope
 
