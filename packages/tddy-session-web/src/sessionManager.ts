@@ -16,6 +16,7 @@
 import { Code, ConnectError } from "@connectrpc/connect";
 import { type SessionEntry, type SessionListEvent } from "tddy-client-web/gen/session_pb";
 import type { SessionMetadata } from "./lib/sessionParticipantMetadata";
+import type { SessionStart } from "./sessionStarts";
 import { sortSessionsByCreation } from "./utils/sessionSort";
 import { mergeActiveAndFetchedSessions, type SessionParticipant } from "./utils/crossHostSessions";
 import { subscribeSessionsRefresh } from "./lib/sessionsRefreshBridge";
@@ -309,6 +310,22 @@ export class SessionManager {
     this.recompute();
   }
 
+  /**
+   * Show a start the moment it is asked for, before the host's feed lists it (`#start-tab` 4/8): a
+   * start the feed then lists under the same host and task replaces it rather than doubling it.
+   */
+  addOptimisticStart(start: SessionStart): void {
+    // TODO(start-rows): implement
+    void start;
+  }
+
+  /** Drop a start from the list — a dismissed one, gone on its host. */
+  removeStart(daemonInstanceId: string, taskId: string): void {
+    // TODO(start-rows): implement
+    void daemonInstanceId;
+    void taskId;
+  }
+
   /** Optimistically add a session (e.g. a background pr-stack start) until the next refresh. */
   addOptimisticSession(entry: SessionEntry): void {
     if (this.optimistic.some((s) => s.sessionId === entry.sessionId)) return;
@@ -381,6 +398,17 @@ export class SessionManager {
   get sessions(): SessionEntry[] {
     return this.cached;
   }
+
+  /**
+   * The starts listed beside the sessions — each until its session is listed, or until it is
+   * dismissed. Stable reference until the next change (safe for snapshots).
+   */
+  get starts(): SessionStart[] {
+    // TODO(start-rows): implement
+    return this.cachedStarts;
+  }
+
+  private cachedStarts: SessionStart[] = [];
 
   /**
    * Per-session `session` metadata parsed from live participants, keyed by `sessionId`. Updated on
