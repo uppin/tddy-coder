@@ -138,6 +138,15 @@ impl<P: GitHubOAuthProvider> AuthServiceImpl<P> {
         self
     }
 
+    /// Throttle `UnlockVault` through `throttle` (builder): the daemon's one
+    /// [`tddy_credentials::UnlockThrottle`], which the vault passphrase prompt shares, so a wrong
+    /// passphrase typed into either counts against the same backoff (`#vault-prompt` 3/5). Without
+    /// it the service keeps a throttle of its own.
+    pub fn with_unlock_throttle(self, throttle: Arc<tddy_credentials::UnlockThrottle>) -> Self {
+        let _ = throttle;
+        todo!("TODO(vault-unlock-gate): hold the shared throttle once it moves to tddy-credentials")
+    }
+
     /// Create and open every closed vault under the empty passphrase, without a prompt (builder).
     ///
     /// A development exclusion: the daemon refuses to start with it unless its provider is the

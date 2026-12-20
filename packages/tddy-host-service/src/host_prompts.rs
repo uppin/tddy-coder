@@ -63,6 +63,10 @@ pub enum PromptKind {
     /// username, domain and password it needs, and whether the operator asked for it to be
     /// remembered.
     DesktopCredentials,
+    /// The passphrase of the issued-for operator's credential vault on this daemon, which is locked
+    /// (`#vault-prompt` 3/5). Its subject names the vault's owner and the daemon; the answer is
+    /// handed over in plaintext and opens the vault without an unlock slot.
+    VaultPassphrase,
 }
 
 /// A question awaiting an answer.

@@ -495,6 +495,16 @@ message PassphraseNotice {
   int64               expires_at_unix_ms = 4;
   // Set on the resolution notice: the prompt was answered, expired or was cancelled.
   bool                resolved           = 5;
+  // What is being unlocked: a key, or the operator's credential vault (#vault-prompt 3/5).
+  PassphraseKind      kind               = 6;
+}
+
+// What a passphrase notice unlocks. Mirrors the passphrase kinds of `host.HostPromptKind`.
+enum PassphraseKind {
+  // A notice from before #vault-prompt 3/5: an SSH key.
+  PASSPHRASE_KIND_UNSPECIFIED = 0;
+  PASSPHRASE_KIND_SSH_KEY = 1;
+  PASSPHRASE_KIND_CREDENTIAL_VAULT = 2;
 }
 
 // What the key is needed for. Mirrors `host.HostPromptOperation` value for value: importing
@@ -508,6 +518,7 @@ enum PassphraseOperation {
   PASSPHRASE_OPERATION_ADD_PROJECT = 5;
   PASSPHRASE_OPERATION_AGENT_GIT = 6;
   PASSPHRASE_OPERATION_TARGET_CONNECTION = 7;
+  PASSPHRASE_OPERATION_VAULT_SESSION_START = 8;
 }
 
 // How a session's agent ended.

@@ -164,6 +164,7 @@ pub(crate) fn wire_kind(kind: PromptKind) -> HostPromptKind {
     match kind {
         PromptKind::SshKeyPassphrase => HostPromptKind::SshKeyPassphrase,
         PromptKind::DesktopCredentials => HostPromptKind::DesktopCredentials,
+        PromptKind::VaultPassphrase => HostPromptKind::VaultPassphrase,
     }
 }
 

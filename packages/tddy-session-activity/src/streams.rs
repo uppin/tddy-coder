@@ -15,9 +15,9 @@ use tddy_core::agent_activity::AgentActivityRecord;
 use tddy_service::proto::acp::AcpAgentMessage;
 use tddy_service::proto::activity::{
     AcpReplayFrame, AgentActivityRecord as ProtoAgentActivityRecord,
-    NotificationLevel as ProtoNotificationLevel, PassphraseNotice as ProtoPassphraseNotice,
-    PassphraseOperation as ProtoPassphraseOperation, QuestionNotice as ProtoQuestionNotice,
-    QuestionNoticeItem as ProtoQuestionNoticeItem,
+    NotificationLevel as ProtoNotificationLevel, PassphraseKind as ProtoPassphraseKind,
+    PassphraseNotice as ProtoPassphraseNotice, PassphraseOperation as ProtoPassphraseOperation,
+    QuestionNotice as ProtoQuestionNotice, QuestionNoticeItem as ProtoQuestionNoticeItem,
     QuestionNoticeOption as ProtoQuestionNoticeOption, SessionEndNotice as ProtoSessionEndNotice,
     SessionNotificationEvent, SessionNotificationKind as ProtoSessionNotificationKind,
     SessionNotificationSource as ProtoSessionNotificationSource,
@@ -27,7 +27,7 @@ use tokio::sync::broadcast::Receiver;
 use tokio::sync::mpsc::UnboundedSender;
 
 use tddy_daemon_kernel::session_notification::{
-    KeyOperation, NotificationLevel, PassphraseNotice, QuestionNotice,
+    KeyOperation, NotificationLevel, PassphraseKind, PassphraseNotice, QuestionNotice,
 };
 
 use crate::session_notifications::{
@@ -115,6 +115,10 @@ fn proto_passphrase_notice(notice: &PassphraseNotice) -> ProtoPassphraseNotice {
         operation: proto_passphrase_operation(notice.operation) as i32,
         expires_at_unix_ms: notice.expires_at_unix_ms,
         resolved: notice.resolved,
+        kind: match notice.kind {
+            PassphraseKind::SshKey => ProtoPassphraseKind::SshKey,
+            PassphraseKind::CredentialVault => ProtoPassphraseKind::CredentialVault,
+        } as i32,
     }
 }
 

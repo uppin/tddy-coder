@@ -93,7 +93,9 @@ re-export), `open_from_prompt`, `vault_gate.rs` (trait, request, prompting, `set
 [`tddy-accounts`](../../packages/tddy-accounts/), [`tddy-host-service`](../../packages/tddy-host-service/),
 [`tddy-service`](../../packages/tddy-service/), [`tddy-agent-launch`](../../packages/tddy-agent-launch/),
 [`tddy-session-lifecycle`](../../packages/tddy-session-lifecycle/), [`tddy-daemon-kernel`](../../packages/tddy-daemon-kernel/) (notice type),
-[`tddy-tool-engine`](../../packages/tddy-tool-engine/), [`tddy-web`](../../packages/tddy-web/), [`tddy-session-web`](../../packages/tddy-session-web/)
+[`tddy-tool-engine`](../../packages/tddy-tool-engine/), [`tddy-web`](../../packages/tddy-web/), [`tddy-session-web`](../../packages/tddy-session-web/),
+[`tddy-daemon-auth`](../../packages/tddy-daemon-auth/) (shared-backoff test), [`tddy-session-activity`](../../packages/tddy-session-activity/) (notice kind on the wire),
+[`tddy-desktop`](../../packages/tddy-desktop/) (test support constructs the notice), [`tddy-client-web`](../../packages/tddy-client-web/) (generated code)
 
 ## Summary
 
@@ -159,9 +161,10 @@ n2 store's registry API, paused time for expiry; `settle_vault` unit tests with 
 | `an_agent_tool_start_asks_in_the_orchestrators_inbox` | same | routing |
 | `no_passphrase_reaches_a_log_an_error_or_a_response` | same | secrecy |
 | `opening_from_a_prompt_mints_no_unlock_slot_and_seals_a_waiting_login` | `packages/tddy-credentials/src/sessions/prompt_open.rs` (tests) | no slot |
-| `wrong_passphrases_through_the_prompt_and_unlock_vault_share_one_backoff` | `packages/tddy-github/tests/vault_backoff_shared_acceptance.rs` | one throttle |
+| `a_wrong_passphrase_from_a_prompt_leaves_the_vault_locked_and_the_login_waiting` | same | wrong answer changes nothing |
+| `wrong_passphrases_through_the_prompt_and_unlock_vault_share_one_backoff` | `packages/tddy-daemon-auth/tests/vault_backoff_shared_acceptance.rs` | one throttle |
 | `settle_vault_on_an_open_vault_asks_nobody` | `packages/tddy-accounts/src/vault_gate.rs` (tests) | no-op |
-| `a_vault_prompt_in_the_inbox_names_the_vault_and_the_daemon` | `packages/tddy-session-lifecycle/tests/vault_passphrase_notice_acceptance.rs` | notice text/kind |
+| `a_vault_prompt_in_the_inbox_names_the_vault_and_the_daemon` | `packages/tddy-session-lifecycle/tests/passphrase_notices_acceptance.rs` | notice text/kind |
 | `the_start_form_asks_to_unlock_the_vault_on_the_named_daemon` | `packages/tddy-web/cypress/component/CreateSessionVaultUnlockAcceptance.cy.tsx` | form |
 | `the_inbox_shows_unlock_vault_and_answers_it_through_the_store` | `packages/tddy-session-web/cypress/component/SessionPendingVaultPassphraseAcceptance.cy.tsx` | inbox |
 
@@ -172,10 +175,10 @@ n2 store's registry API, paused time for expiry; `settle_vault` unit tests with 
 - [x] Create/update PRD documentation
 - [x] Create changeset (this document)
 - [ ] Restructure prerequisite — move the unlock throttle into tddy-credentials (own commit)
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
-- [ ] USER REVIEW — acceptance tests
-- [ ] TDD Red — write failing unit/integration tests
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
+- [x] USER REVIEW — acceptance tests (orchestrator, operator AFK)
+- [x] TDD Red — write failing unit/integration tests
 - [ ] TDD Green — implement with quality code
 - [ ] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete
@@ -204,6 +207,32 @@ n2 store's registry API, paused time for expiry; `settle_vault` unit tests with 
   `AskpassOutcome`** — they are the generic prompt vocabulary already; renaming them is out of scope.
 - **No key derivation from GitHub tokens** — the passphrase is the only key material (memory: OAuth
   tokens change per login).
+- **Contract refinements (pass 2):**
+  - Proto numbers: `HOST_PROMPT_OPERATION_VAULT_SESSION_START = 8` and
+    `PASSPHRASE_OPERATION_VAULT_SESSION_START = 8` (7 is `TARGET_CONNECTION`). `PassphraseNotice.kind`
+    is a new `activity.PassphraseKind` enum (field 6) — activity.proto cannot import host.proto.
+  - The throttle's **target shape** is published in `tddy-credentials/src/unlock_throttle.rs` with
+    `todo!` bodies and errors of its own (`Throttled { retry_after }`, `ThrottleStopped`) instead of
+    `tddy_rpc::Status`, which tddy-credentials does not depend on; tddy-github maps them. Green's
+    first commit (the restructure prerequisite) deletes the stubs and moves the bodies in, by the
+    engine where it can. tddy-credentials gains `tokio` (`sync` only, already in the tree) for the
+    semaphore. `AuthServiceImpl::with_unlock_throttle(Arc<UnlockThrottle>)` is the sharing seam.
+  - `settle_vault` also takes the daemon's label, so every refusal names it; `VaultRefusal` is
+    `{ owner, daemon_label, reason: VaultRefusalReason }` with `status()`; cancel and decline are
+    `Refused(reason)`.
+  - The shared-backoff test lives in **tddy-daemon-auth**, whose harness already drives
+    `UnlockVault` (tddy-github has none); the notice test joins the existing
+    `passphrase_notices_acceptance.rs` and its harness.
+  - The kernel `PassphraseNotice` gains `kind: PassphraseKind` (default `SshKey`) in the contract,
+    so the notice test can name it; every notice is a key's until green.
+  - `PendingPrompt.context` stays key-typed in the contract; green generalises it to `PromptAbout`.
+    The tests observe a vault prompt through the operator's feed and the vault asker, never through
+    the context type.
+  - Two exhaustive matches take their one-line planned arms now (`progress_fold` →
+    `vault_unlock`, `wire_kind` → `VaultPassphrase`).
+  - The start gate's surface is `StartVault { vaults, throttle, daemon_label }`,
+    `start_vault_prompting(req, operator, asker)` and `settle_the_start_vault(..)`; green calls it
+    once in `start_here_body`.
 
 ## Technical debt & production readiness
 

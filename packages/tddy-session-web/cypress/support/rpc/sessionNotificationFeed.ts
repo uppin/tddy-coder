@@ -14,6 +14,7 @@ import { create } from "@bufbuild/protobuf";
 import { Code, ConnectError } from "@connectrpc/connect";
 import {
   PassphraseNoticeSchema,
+  PassphraseKind,
   PassphraseOperation,
   SessionNotificationEventSchema,
   SessionNotificationKind,
@@ -26,6 +27,8 @@ export interface PassphraseNoticeFrame {
   readonly daemonInstanceId: string;
   readonly promptId: string;
   readonly operation?: PassphraseOperation;
+  /** What is unlocked. Defaults to unspecified — an SSH key, as before `#vault-prompt` 3/5. */
+  readonly kind?: PassphraseKind;
   /** Defaults to a minute out. */
   readonly expiresAtUnixMs?: number;
   /** Set on the resolution notice. Defaults to `false` — the prompt is pending. */
@@ -164,6 +167,7 @@ export function aSessionNotificationFeed(): SessionNotificationFeed {
               operation: frame.passphrase.operation ?? PassphraseOperation.UNSPECIFIED,
               expiresAtUnixMs: BigInt(frame.passphrase.expiresAtUnixMs ?? Date.now() + 60_000),
               resolved: frame.passphrase.resolved ?? false,
+              kind: frame.passphrase.kind ?? PassphraseKind.UNSPECIFIED,
             })
           : undefined,
       });

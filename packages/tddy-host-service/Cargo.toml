@@ -57,6 +57,9 @@ rand = "0.8"
 sha2 = "0.10"
 uuid = { version = "1", features = ["v4", "v7"] }
 
+# The vault gate's asker trait, which the askpass endpoint implements (#vault-prompt 3/5).
+tddy-accounts = { path = "../tddy-accounts" }
+
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
 

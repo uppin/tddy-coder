@@ -210,6 +210,18 @@ pub struct PassphraseNotice {
     pub expires_at_unix_ms: i64,
     /// The prompt was answered, expired or was cancelled.
     pub resolved: bool,
+    /// What is being unlocked: a key, or the owner's credential vault (`#vault-prompt` 3/5).
+    pub kind: PassphraseKind,
+}
+
+/// What a [`PassphraseNotice`] unlocks.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum PassphraseKind {
+    /// A private SSH key.
+    #[default]
+    SshKey,
+    /// The session owner's credential vault on the raising daemon, which is locked.
+    CredentialVault,
 }
 
 /// A capture of a session's agent: the structured content of a

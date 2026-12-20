@@ -7,7 +7,8 @@ use std::sync::{Arc, Mutex};
 
 use tauri::Url;
 use tddy_daemon_kernel::session_notification::{
-    AgentNotification, KeyOperation, NotificationLevel, PassphraseNotice, QuestionNotice,
+    AgentNotification, KeyOperation, NotificationLevel, PassphraseKind, PassphraseNotice,
+    QuestionNotice,
 };
 use tddy_desktop::native_notifications::{
     DashboardWindow, DesktopContext, DesktopNotice, DesktopNotificationSubscriber, NativeNotifier,
@@ -166,6 +167,7 @@ pub fn a_pending_passphrase_notification() -> SessionNotification {
             operation: KeyOperation::Clone,
             expires_at_unix_ms: A_MOMENT as i64 + 120_000,
             resolved: false,
+            kind: PassphraseKind::SshKey,
         }),
         ..a_status_report("WaitingForInput")
     }

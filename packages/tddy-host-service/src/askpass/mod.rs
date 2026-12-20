@@ -12,7 +12,9 @@
 
 mod endpoint;
 mod operator_passphrase;
+// The vault passphrase asker a session start's vault gate asks through (#vault-prompt 3/5).
 mod outcome;
+mod vault_passphrase;
 
 pub use endpoint::AskpassEndpoint;
 pub use outcome::{AskpassOutcome, Passphrase};

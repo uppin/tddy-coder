@@ -26,6 +26,7 @@ mod resolver;
 mod service;
 mod store;
 mod sync_status;
+pub mod vault_gate;
 mod vault_store;
 
 pub use coder_account::{
@@ -52,4 +53,8 @@ pub use resolver::{resolve_account, AccountResolution};
 pub use service::{build_accounts_entry, AccountsServiceImpl, Clock};
 pub use store::{AccountStore, AccountsError};
 pub use sync_status::SyncStatusSource;
+pub use vault_gate::{
+    settle_vault, VaultOperation, VaultPassphraseAsker, VaultPassphraseRequest, VaultPromptAbout,
+    VaultPrompting, VaultRefusal, VaultRefusalReason, MAX_VAULT_PASSPHRASE_TRIES,
+};
 pub use vault_store::{SessionSubjectResolver, SessionVaultAccountStore};

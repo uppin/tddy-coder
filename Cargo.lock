@@ -12456,6 +12456,7 @@ dependencies = [
  "tddy-credentials",
  "tddy-rpc",
  "tddy-service",
+ "tddy-ssh-key",
  "tempfile",
  "tokio",
 ]
@@ -13101,6 +13102,7 @@ dependencies = [
  "tddy-fs",
  "tempfile",
  "thiserror 2.0.18",
+ "tokio",
  "zeroize",
 ]
 
@@ -13214,6 +13216,7 @@ dependencies = [
  "rand_core 0.6.4",
  "serde",
  "serde_json",
+ "tddy-accounts",
  "tddy-core",
  "tddy-credentials",
  "tddy-daemon-extensions",
@@ -13224,6 +13227,7 @@ dependencies = [
  "tddy-livekit",
  "tddy-rpc",
  "tddy-service",
+ "tddy-ssh-key",
  "tddy-testing-commons",
  "tempfile",
  "thiserror 2.0.18",
@@ -13722,6 +13726,7 @@ dependencies = [
  "ssh-agent-lib",
  "ssh-key",
  "sysinfo",
+ "tddy-accounts",
  "tddy-askpass",
  "tddy-core",
  "tddy-credentials",

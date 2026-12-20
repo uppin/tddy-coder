@@ -22,7 +22,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use tddy_daemon_kernel::session_notification::{
-    KeyOperation, PassphraseNotice, SessionNotification,
+    KeyOperation, PassphraseKind, PassphraseNotice, SessionNotification,
 };
 use tddy_daemon_kernel::{now_unix_ms, SessionsBaseResolver};
 use tddy_host_service::host_prompts::{PendingPrompt, PromptLifecycleSink, PromptResolution};
@@ -311,6 +311,8 @@ fn notification(
             operation: waiting.operation,
             expires_at_unix_ms: waiting.expires_at_unix_ms,
             resolved,
+            // TODO(vault-unlock-gate): a vault prompt's notice is a vault's, with its own texts.
+            kind: PassphraseKind::SshKey,
         }),
         at_unix_ms: now_unix_ms(),
     }
