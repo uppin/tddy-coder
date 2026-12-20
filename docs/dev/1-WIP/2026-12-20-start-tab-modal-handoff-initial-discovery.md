@@ -1,4 +1,4 @@
-# Initial Discovery: modal-handoff (#start-tab 6/8)
+# Initial Discovery: modal-handoff (#start-tab 7/8)
 
 **Changeset**: [2026-12-20-start-tab-modal-handoff.md](./2026-12-20-start-tab-modal-handoff.md)
 **Date**: 2026-12-20

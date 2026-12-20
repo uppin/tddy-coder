@@ -2,7 +2,7 @@
 
 **Date**: 2026-12-20
 **PRD Type**: Enhancement
-**Streak**: `#start-tab` — n6 of 8 (branch `feature/start-tab/modal-handoff`)
+**Streak**: `#start-tab` — n7 of 8 (branch `feature/start-tab/modal-handoff`)
 
 ## Affected Features
 
@@ -78,5 +78,5 @@ See `docs/dev/1-WIP/2026-12-20-start-tab-modal-handoff.md`.
 
 ## References
 
-- Streak `#start-tab`: n5 (Progress tab, failure-actions slot), n4 (optimistic start); n7 reuses the
+- Streak `#start-tab`: n5 (Progress tab, failure-actions slot), n4 (optimistic start); n8 reuses the
   hand-off store.

@@ -21,6 +21,10 @@ export const sessionStartPage = {
   error: (options?: GetOptions) => get("session-start-error", options),
   dismiss: (options?: GetOptions) => get("session-start-dismiss", options),
   unknown: (options?: GetOptions) => get("session-start-unknown", options),
+  /** A handed-off start's retry on its own branch, offered when the branch was taken (`#start-tab` 7/8). */
+  retryOnExistingBranch: (options?: GetOptions) => get("session-start-retry-existing-branch", options),
+  /** A handed-off start's retry without tmux, offered when the target has none (`#start-tab` 7/8). */
+  retryWithoutTmux: (options?: GetOptions) => get("session-start-retry-without-tmux", options),
   /** The passphrase prompt the host application provides, as the spec's double renders it. */
   passphrasePrompt: (options?: GetOptions) => get("start-passphrase-prompt-double", options),
   /** Assert the start's view is not shown. */

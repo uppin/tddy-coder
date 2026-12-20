@@ -405,6 +405,8 @@ export function SessionsDrawerScreen({
     if (back) navigationPort.navigate({ path: back.path, params: back.params });
     else navigate(SESSIONS_DRAWER_ROUTE);
   };
+  // TODO(modal-handoff): wrap the screen in HandedOffStartsProvider; a handed-off start adds its row
+  // (addOptimisticStart) and navigates to sessionsDrawerPathForStart(taskId, host).
   const handleNewSessionStarted = (sessionId: string, notice?: string) => {
     newSessionReturnRef.current = null;
     setCreateInitialValues(null);

@@ -85,6 +85,9 @@ export function SessionsDrawerDetailPane(props: {
                 projectId={composerProjectId}
                 daemonInstanceId={selectedInstanceId ?? ""}
                 sessionToken={sessionToken}
+                // TODO(modal-handoff): onHandedOff — the screen adds the start's row and opens its
+                // Progress tab; the start route's SessionStartView gets
+                // failureActions={() => <HandedOffStartActions taskId host />}.
                 onStarted={onSessionCreated}
                 onClose={onCloseComposer}
                 onMoreOptions={onMoreOptions}

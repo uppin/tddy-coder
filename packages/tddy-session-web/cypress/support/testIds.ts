@@ -434,6 +434,8 @@ export const TEST_IDS = {
   newSessionModalStart: "new-session-modal-start",
   /** The daemon's reason a start was refused, shown under the box. */
   newSessionModalError: "new-session-modal-error",
+  /** The Coding kind's branch name (blank: the daemon names the branch). */
+  newSessionModalBranchInput: "new-session-modal-branch-input",
   // Sessions drawer — branch-conflict prompt. Shown when the daemon refuses the creation because
   // another session already owns the requested branch (`StartSessionResponse.branch_conflict`).
   // See docs/ft/daemon/session-branch-conflict.md.
@@ -1325,3 +1327,6 @@ export const sessionsProjectSettingsReplaceMain = (projectId: string) =>
  *  orchestrators** section: the defaults the "+" composer starts with. */
 export const sessionsProjectSettingsDefaults = (projectId: string) =>
   `sessions-project-settings-defaults-${projectId}`;
+
+/** One kind in NewSessionModal's kind picker (`coding`, `orchestrator`, `main-checkout`, `shell`). */
+export const newSessionModalKind = (kind: string) => `new-session-modal-kind-${kind}`;
