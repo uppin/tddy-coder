@@ -10,7 +10,16 @@
  * `http://tauri.localhost` among them), `127.0.0.0/8`, and `[::1]`.
  */
 export function isThisMachineOrigin(origin: string): boolean {
-  void origin;
-  // TODO(loopback-secret-transport): decide from the origin's hostname
-  throw new Error("TODO(loopback-secret-transport): isThisMachineOrigin");
+  let hostname: string;
+  try {
+    hostname = new URL(origin).hostname.toLowerCase();
+  } catch {
+    return false;
+  }
+  if (hostname === "localhost" || hostname.endsWith(".localhost")) return true;
+  if (hostname === "::1" || hostname === "[::1]") return true;
+  const parts = hostname.split(".");
+  return (
+    parts.length === 4 && parts[0] === "127" && parts.every((part) => /^\d{1,3}$/.test(part))
+  );
 }

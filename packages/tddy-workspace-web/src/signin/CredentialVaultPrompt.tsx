@@ -4,6 +4,7 @@ import { Button } from "tddy-ui-web";
 import { VaultState } from "tddy-client-web/gen/auth_pb";
 import { isAcceptableNewPassphrase, MIN_PASSPHRASE_CHARS } from "../lib/vaultPassphrase";
 import { inputClassName, labelClassName } from "tddy-ui-web";
+import { isThisMachineOrigin } from "./thisMachineOrigin";
 
 type Mode = "unlock" | "create" | "reset";
 
@@ -28,9 +29,6 @@ export interface CredentialVaultPromptProps {
  * until the vault's state next changes — the rest of the app works without the vault.
  */
 export function CredentialVaultPrompt({ origin = window.location.origin }: CredentialVaultPromptProps = {}) {
-  // TODO(loopback-secret-transport): when `isThisMachineOrigin(origin)` is false, show where to type
-  // the passphrase (`credential-vault-this-machine-only`) instead of the passphrase field.
-  void origin;
   const { isAuthenticated, vaultState, unlockVault, resetVault } = useAuth();
   const refreshDerivedHosts = useRefreshDerivedHosts();
   const [resetting, setResetting] = useState(false);
@@ -49,9 +47,38 @@ export function CredentialVaultPrompt({ origin = window.location.origin }: Crede
   }, [vaultState]);
 
   const asking = vaultState === VaultState.LOCKED || vaultState === VaultState.UNINITIALIZED;
+  const mode: Mode = vaultState === VaultState.UNINITIALIZED ? "create" : resetting ? "reset" : "unlock";
   if (!isAuthenticated || !asking || dismissed) return null;
 
-  const mode: Mode = vaultState === VaultState.UNINITIALIZED ? "create" : resetting ? "reset" : "unlock";
+  // The daemon refuses a passphrase from a page that is not on its machine, so a page opened
+  // over the LAN says where to type it instead of offering a field the daemon would refuse.
+  if (!isThisMachineOrigin(origin)) {
+    return (
+      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+        <div
+          data-testid="credential-vault-this-machine-only"
+          className="w-full max-w-md rounded-lg border border-border bg-background p-6 text-foreground shadow-lg font-sans"
+        >
+          <h2 className="text-lg font-semibold mt-0 mb-2">{HEADINGS[mode]}</h2>
+          <p className="text-sm text-muted-foreground mt-0 mb-4">
+            A credential vault passphrase is accepted only on this daemon&apos;s machine: type it in
+            Tddy Desktop, or in the dashboard opened at localhost on the daemon&apos;s host.
+          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              type="button"
+              variant="ghost"
+              data-testid="credential-vault-dismiss"
+              onClick={() => setDismissed(true)}
+            >
+              Not now
+            </Button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   const choosing = mode !== "unlock";
   const ready = choosing
     ? isAcceptableNewPassphrase(passphrase) && passphrase === confirmation
