@@ -3,10 +3,10 @@
 **Location:** `packages/tddy-connectrpc/src/router.rs:37` — `handle_rpc`
 **Category:** complexity
 **Detected:** 2026-09-18 — targeted by `/jev-restructuring` sweep, measured by structural scan
-**Metrics:** **141 lines** (2026-09-24; 147 at detection) · **nesting depth 9** · 2 parameters · 13 branch/match lines · 6 early exits
+**Metrics:** **142 lines** (2026-09-24: 141; 147 at detection) · **nesting depth 9** · 2 parameters · 13 branch/match lines · 6 early exits
 **Thresholds breached:** length 141 > 60; nesting 9 > 4 (`/analyze-clean-code`)
 **Restructure:** `extract_method` — `/code-restructuring` territory
-**Status:** Open — partially fixed (147 → 141 lines in #509; length 141 > 60 and nesting 9 > 4 remain) — **unclaimed**
+**Status:** Open — partially fixed (147 → 141 lines in #509, 141 → 142 in #1269; length 142 > 60 and nesting 9 > 4 remain) — **unclaimed**
 **Verified:** ⚠ **not hand-verified** — metrics are machine-measured and re-derivable; the finding itself has not been read by a person
 
 ## Measurement history
@@ -15,6 +15,7 @@
 |---|---|---|---|---|---|
 | 2026-09-18 | 147 | 9 | 13 | 6 | first detection |
 | 2026-09-24 | 141 | 9 | 13 | 6 | 147 on the merge-base with `origin/master` (`4e7157d2`) → 141 after #509 (`#keyring` 2/9): the two `RpcMessage { payload, metadata: RequestMetadata::default() }` literals became `RpcMessage::new(payload, over_http())`, the HTTP transport stamp, with `over_http` a new 3-line helper outside the function. −6 lines; nesting, branches and exits unchanged. Hand structural scan, same method on base and HEAD |
+| 2026-12-20 | 142 | 9 | 13 | 6 | #1269 (`#vault-prompt` 1/5) hoists one `let metadata = over_http(&request)` above the body-consuming `into_body()` and grows `over_http` into a 12-line `Request`-reading helper (own function, outside the recorded symbol). +1 line in the recorded symbol; nesting, branches and exits unchanged. Thresholds breached identically |
 
 ## What the tool found
 

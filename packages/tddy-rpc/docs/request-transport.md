@@ -1,6 +1,7 @@
 # Request transport — how a request reached its handler
 
-**Modules**: [`src/message.rs`](../src/message.rs) (`RequestTransport`, `RequestMetadata`),
+**Modules**: [`src/message.rs`](../src/message.rs) (`RequestTransport`, `RequestMetadata`, `HttpCaller`),
+[`src/locality.rs`](../src/locality.rs) (`CallerLocality`, `caller_locality`, `require_this_machine`),
 [`src/types.rs`](../src/types.rs) (`Request`), [`src/server_engine.rs`](../src/server_engine.rs)
 (`ServerEngine`), [`src/bridge.rs`](../src/bridge.rs) (`RpcService::start_bidi_stream`)
 
@@ -9,11 +10,13 @@ names the **transport** the request arrived on. The transport is stamped by the 
 received the request — the engine or server it built for one kind of channel — and is never read
 from the request's own bytes. Nothing a caller sends can choose it.
 
-That makes it usable for a decision the caller must not be able to influence. The one such decision
-today is first-login enrolment on Tddy Desktop: only a login completed from the desktop's own
+That makes it usable for a decision the caller must not be able to influence. Two such decisions
+exist: first-login enrolment on Tddy Desktop — only a login completed from the desktop's own
 window (`InProcess`) may enrol, and a caller in a LiveKit room or on a socket cannot claim to be
 that window (`tddy-daemon-auth`'s `FirstLoginEnrolment` —
-[auth-service.md](../../tddy-daemon-auth/docs/auth-service.md#first-login-enrolment)).
+[auth-service.md](../../tddy-daemon-auth/docs/auth-service.md#first-login-enrolment)) — and the
+credential vault passphrase: `UnlockVault` and `ResetVault` admit only a caller on the daemon's own
+machine, decided by `caller_locality` (below), and refuse any other with `permission_denied`.
 
 ## `RequestTransport`
 
@@ -39,11 +42,27 @@ metadata passes it through with `Request::with_metadata`, so the inner service s
 receiving host gave it; `DaemonBspService`'s relays do this. Nothing may treat `Direct` as
 `InProcess`.
 
+## Caller locality — is this caller on this machine
+
+For an HTTP request the metadata also carries who sent it: `HttpCaller { peer, forwarded }`, stamped
+by the receiving host from the accepted TCP connection (`ConnectInfo`) and the `Forwarded` /
+`X-Forwarded-For` headers — never read from the request body. `RequestMetadata::over_http_from(peer,
+forwarded)` builds it, and `http_caller()` reads it back. A forwarding header only subtracts
+locality: a same-host proxy relays callers from elsewhere over loopback, so a request carrying one
+is never local. Without `ConnectInfo` the peer is unknown and the call fails closed.
+
+`caller_locality(metadata)` is the single rule: `InProcess`, `UnixSocket` and `Direct` are
+`ThisMachine`; a loopback `Http` peer with no forwarding header is `ThisMachine`; `LiveKit`,
+`Grpc`, `Pipe` and every other `Http` are `Elsewhere`. `require_this_machine(metadata, what)`
+refuses an `Elsewhere` caller with `permission_denied` naming `what` and where it can be typed
+instead — Tddy Desktop, or the dashboard at localhost on the daemon's host.
+
 ## No default metadata
 
-`RequestMetadata` has **no `Default`**, and its `transport` field is private. It is built only
-through `RequestMetadata::over(transport)`, optionally followed by `with_sender_identity(..)`, and
-read through `transport()`. A struct literal cannot produce one, and a new host cannot forget to
+`RequestMetadata` has **no `Default`**, and its `transport` and `http_caller` fields are private. It is built only
+through `RequestMetadata::over(transport)` or `RequestMetadata::over_http_from(peer, forwarded)`,
+optionally followed by `with_sender_identity(..)`, and
+read through `transport()` and `http_caller()`. A struct literal cannot produce one, and a new host cannot forget to
 stamp a transport and inherit someone else's.
 
 `sender_identity` is the identity the sender's envelope named (e.g. a LiveKit participant
