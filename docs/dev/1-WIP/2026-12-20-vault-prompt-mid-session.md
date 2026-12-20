@@ -97,7 +97,7 @@ work-queue tools, a resume — ask for a locked vault's passphrase and wait; bac
 
 ## Scope
 
-- [ ] Restructure prerequisite: `DaemonStackTools` out of `work_queue_tools.rs`
+- [x] Restructure prerequisite: `DaemonStackTools` out of `work_queue_tools.rs`
 - [ ] `github-token` settles + re-resolves a Refused-because-locked identity
 - [ ] Work-item git tools and work-queue tools pre-gate
 - [ ] Resume gate
@@ -125,6 +125,51 @@ github-token handler re-resolves after an unlock.
 | tddy-agent-launch | `session_vault_settle.rs`; one field + call in `session_acting_identity.rs`; resume calls |
 | tddy-daemon-rpc | `work_queue_tools/stack_tools.rs` (moved); pre-gates in `work_item_git_tools` and stack tools |
 
+### Restructure prerequisite — the plan (pass 2), as executed
+
+`DaemonStackTools` is constructed in `work_queue_tools.rs` by
+`ExecToolRpcHandler::work_queue_tool_port`, and its private fields are read by the child modules
+`group_ops`, `queue_legs`, `group_stack_sync`, `group_status`, `item_file_ops` and `pr_watch_sync`.
+The moves were made by `tddy-tools restructure`, never by hand, as two plans, each committed on its own:
+
+1. **Plan A** (`666e29036f`): `move_item` `DaemonStackTools`, `name: "stack_tools"`,
+   `to: crate::exec_tool::work_queue_tools`, `reexport: "none"`. The engine made the fields
+   `pub(super)` from `stack_tools`, which reaches the same modules as the private fields did from
+   `work_queue_tools` (that module and its descendants), so nothing was widened in effect.
+2. **Plan B** (`0815594098`): `move_item` `<DaemonStackTools as WorkQueueToolPort>` and
+   `move_impl_members` `ExecToolRpcHandler::work_queue_tool_port` into `…::work_queue_tools::stack_tools`
+   (a new `impl ExecToolRpcHandler` there).
+
+**Changed from the planned intents.** The planned `reparent_module` of the six child modules was
+dropped. After plan A the fields are visible to those modules where they are, so moving them would
+have taken out only their one-line `mod` declarations. The engine also refused the `group_ops` move:
+`group_status.rs` names `group_ops` inside a nested `use` group (the engine's documented limit), so
+moving it would have needed a hand edit. Plan A had to stand alone: `check --deep` resolves every
+operation against the tree as it is, so an operation that fills the module plan A creates is refused
+until plan A has landed.
+
+**Outcome.** `work_queue_tools.rs` went from 527 to 347 lines and `stack_tools.rs` is 201.
+`restructure verify --against HEAD` accounts for every statement. After plan A it reported one
+statement as reflowed: the `terminals` field, which rustfmt split over two lines once `pub(super)` was
+added; no token was lost. Each apply's compile gate passed, and nothing was edited by hand. This
+resolves `oversized-file-work-queue-tools.md` (527–529 → 347); the record is deleted at wrap, with
+this measurement recorded in the change history.
+
+**Every step needs the build slot** (rust-analyzer over the workspace, then cargo), so it runs only
+once the orchestrator grants that slot.
+
+**Green baseline (recorded 2026-12-20, base 55509bec62, before any plan):** `./test -p tddy-daemon-rpc`
+ran 146 suites, with 925 passed and 12 failed. These 12 tests fail before any move, and the run after
+the plan must fail exactly these (by name, for the same reasons). Nine are the macOS jail/seatbelt and
+remote-codebase relay suites; the other three are the roster stream and two `delete_worktree` guards:
+
+- `remote_codebase_clone_placement_acceptance`: `a_diff_asked_through_the_relay_is_answered_with_the_conversations_change_from_the_codebase_host`, `a_pull_asked_through_the_relay_brings_the_conversations_change_into_the_codebase_worktree`
+- `roster_stream_over_daemon_http_integration`: `the_roster_stream_over_daemon_http_yields_the_roster_the_daemon_holds`
+- `sandboxed_codebase_lifecycle_exec_tool_acceptance`: `resuming_a_sandboxed_codebase_session_re_provisions_its_jail`
+- `sandboxed_codebase_placement_exec_tool_acceptance`: `a_sandboxed_codebase_sessions_tool_call_is_refused_when_its_jail_is_gone`, `a_sandboxed_codebase_sessions_tool_call_is_served_by_its_jail`
+- `sandboxed_codebase_seatbelt_acceptance`: `a_read_outside_the_checkout_is_refused_by_the_tool_engines_path_containment`, `a_shell_cannot_reach_outside_the_checkout_either`, `a_shell_from_a_jailed_codebase_session_runs_with_the_checkout_as_its_cwd`, `a_write_from_a_jailed_codebase_session_lands_inside_the_checkout`
+- `worktree_tools_acceptance`: `delete_worktree_refuses_a_per_session_home_worktree_of_the_project`, `delete_worktree_refuses_the_home_worktree`
+
 ## Testing plan
 
 Acceptance over a real `SessionVaults` + registry with answers through the store's registry API; the
@@ -135,17 +180,29 @@ empty; the end-to-end test with two in-process daemons on the scripted in-memory
 
 ## Acceptance tests
 
-| Test | File | Validates |
-|---|---|---|
-| `an_agents_github_token_on_a_locked_vault_raises_one_prompt_naming_the_session` | `packages/tddy-agent-launch/tests/session_github_token_vault_unlock_acceptance.rs` | prompt |
-| `the_github_token_is_returned_once_the_vault_is_unlocked` | same | proceeds |
-| `a_session_started_on_a_locked_vault_recovers_after_the_unlock` | same | re-resolution |
-| `cancel_decline_or_expiry_fails_the_call_naming_the_vault_and_the_daemon` | same | refusals |
-| `a_resume_on_a_locked_vault_asks_before_resolving_its_account` | `packages/tddy-agent-launch/tests/resume_vault_unlock_acceptance.rs` | resume |
-| `a_work_item_git_tool_waits_for_the_vault_and_then_proceeds` | `packages/tddy-daemon-rpc/tests/work_item_git_vault_gate_acceptance.rs` | git tools |
-| `a_work_queue_tool_waits_for_the_vault_and_then_proceeds` | same | stack tools |
-| `the_trunk_watch_pr_status_and_a_schedule_never_raise_a_prompt` | `packages/tddy-session-lifecycle/tests/background_vault_reads_never_prompt_acceptance.rs` | background |
-| `a_start_forwarded_to_a_peer_with_a_locked_vault_is_unlocked_from_the_local_store` | `packages/tddy-daemon-rpc/tests/peer_vault_unlock_end_to_end_acceptance.rs` | cross-host |
+Contract stage (pass 2). Each test is red for the reason named; a later todo it reaches once an earlier
+node is green is named too.
+
+| Test | File:line | Validates | Red at (contract) |
+|---|---|---|---|
+| `an_agents_github_token_on_a_locked_vault_raises_one_prompt_naming_the_session` | `packages/tddy-agent-launch/tests/session_github_token_vault_unlock_acceptance.rs:292` | one prompt, `VAULT_AGENT_GITHUB`, the session, owner + daemon in its subject; call still waiting | n5 `with_vault_settle` todo |
+| `the_github_token_is_returned_once_the_vault_is_unlocked` | same `:329` | the answer opens the vault, the call returns the token | same |
+| `a_session_started_on_a_locked_vault_recovers_after_the_unlock` | same `:358` | the Refused-because-locked pin is re-resolved | same |
+| `cancel_decline_or_expiry_fails_the_call_naming_the_vault_and_the_daemon` | same `:375` | a dropped call withdraws its prompt; a decline fails at once, naming vault + daemon, no secret | same |
+| `an_unanswered_prompt_fails_the_call_when_its_mid_session_wait_ends` | same `:422` | exactly the 600 s mid-session wait (paused clock) | same |
+| `concurrent_calls_on_a_locked_vault_share_one_prompt_and_one_wrong_answer_counts_once` | same `:448` | **coalescing** (orchestrator 6e): three concurrent calls of one owner (two from one session, one from another) share one prompt; one wrong answer counts once against the backoff (`UnlockThrottle::allow` still open); the single right answer releases all three; only two prompts ever issued | n5 `with_vault_settle` todo |
+| `a_resume_on_a_locked_vault_asks_before_resolving_its_account` | `packages/tddy-agent-launch/tests/resume_vault_unlock_acceptance.rs:192` | `VAULT_RESUME`, the at-start wait, account resolves after | n2 store todo, then n5 `before_resume` |
+| `a_start_forwarded_to_a_peer_with_a_locked_vault_is_unlocked_from_the_local_store` | `packages/tddy-agent-launch/tests/peer_vault_unlock_end_to_end_acceptance.rs:390` | peer start gate + later agent `github-token`, both answered from the serving daemon's store | n4 `HostKeyPins::open` todo |
+| `a_work_item_git_tool_waits_for_the_vault_and_then_proceeds` | `packages/tddy-daemon-rpc/tests/work_item_git_tools_acceptance.rs:1692` | `work_item_merge` asks (`VAULT_WORK_ITEM_GIT`, main's session), then merges as the vault account | n2 store todo, then no prompt raised |
+| `a_work_queue_tool_waits_for_the_vault_and_then_proceeds` | same `:1736` | `work_queue_list` asks nobody; `work_item_propagate` asks (`VAULT_WORK_QUEUE`), then rebases + retargets as the vault account | same |
+| `a_background_pr_read_on_a_locked_vault_is_refused_and_never_asks` | `packages/tddy-session-lifecycle/tests/background_vault_reads_never_prompt_acceptance.rs:146` | the trunk-watch / PR-status read stays refused ("locked") and asks nobody | **green by design** — a guard |
+
+**Contract refinements (pass 2).** The daemon-rpc tests live in the existing
+`work_item_git_tools_acceptance.rs` (it owns the GitHub stand-in and the stack world) rather than a new
+file. The end-to-end test lives in `tddy-agent-launch` (a `tddy-host-service` test cannot depend on
+agent-launch). It drives the peer's start gate directly; forwarding `StartSession` is covered by
+`StreamStartSession`'s suites. A schedule firing is not pinned separately: it reads through the same
+FailFast identity as the PR-status read.
 
 ## TODO
 
@@ -153,10 +210,10 @@ empty; the end-to-end test with two in-process daemons on the scripted in-memory
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` for items this change touches (Step 2b)
 - [x] Create/update PRD documentation
 - [x] Create changeset (this document)
-- [ ] Restructure prerequisite — move `DaemonStackTools` out of `work_queue_tools.rs` (own commit, green baseline recorded)
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
-- [ ] USER REVIEW — acceptance tests
+- [x] Restructure prerequisite — move `DaemonStackTools` out of `work_queue_tools.rs` (own commit, green baseline recorded)
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
+- [x] USER REVIEW — acceptance tests (orchestrator 2026-12-20, operator AFK; coalescing red added on approval)
 - [ ] TDD Red — write failing unit/integration tests
 - [ ] TDD Green — implement with quality code
 - [ ] Update documentation with progress

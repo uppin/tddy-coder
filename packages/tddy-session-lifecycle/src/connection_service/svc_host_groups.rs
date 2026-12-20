@@ -125,6 +125,11 @@ pub(crate) struct HostInstalls {
     /// Settles the SSH key of the daemon's own git — the add-project clone, the work-queue fetch
     /// (`#key-unlock` 5/7); `None` runs that git as before.
     pub(super) git_key_gate: Option<Arc<dyn tddy_worktree_service::git_key_gate::GitKeyGate>>,
+    /// What a running session settles its owner's locked vault with — the agent's GitHub token, a
+    /// resume, the work-item and work-queue tools (`#vault-prompt` 5/5); `None` refuses a locked
+    /// vault at once, as before.
+    pub(super) session_vault_settle:
+        Option<tddy_agent_launch::session_vault_settle::SessionVaultSettle>,
     /// This host's recorded metrics (`#bounds` 12/13), installed by the composition root.
     pub(super) metrics_store: Option<Arc<tddy_metrics_store::MetricsStore>>,
     /// The central watch over each project's remote trunk (`#orchestra` 5/9); `None` on a host

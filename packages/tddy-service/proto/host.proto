@@ -444,6 +444,14 @@ enum HostPromptOperation {
   // A session start on a daemon whose credential vault is locked (#vault-prompt 3/5). Asked with
   // HOST_PROMPT_KIND_VAULT_PASSPHRASE.
   HOST_PROMPT_OPERATION_VAULT_SESSION_START = 8;
+  // A running session's agent asking for its GitHub token on a locked vault (#vault-prompt 5/5).
+  HOST_PROMPT_OPERATION_VAULT_AGENT_GITHUB = 9;
+  // A work-item git tool reaching GitHub on a locked vault.
+  HOST_PROMPT_OPERATION_VAULT_WORK_ITEM_GIT = 10;
+  // A work-queue tool reaching GitHub on a locked vault.
+  HOST_PROMPT_OPERATION_VAULT_WORK_QUEUE = 11;
+  // Resuming a session on a locked vault.
+  HOST_PROMPT_OPERATION_VAULT_RESUME = 12;
 }
 
 // What the host is asking for.

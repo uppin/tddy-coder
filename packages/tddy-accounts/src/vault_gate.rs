@@ -24,6 +24,14 @@ pub const MAX_VAULT_PASSPHRASE_TRIES: u8 = 3;
 pub enum VaultOperation {
     /// A session start on this daemon.
     SessionStart,
+    /// A running session's agent asking for its GitHub token (`#vault-prompt` 5/5).
+    AgentGithub,
+    /// A work-item git tool (merge, close, repoint, set parents, …) reaching GitHub.
+    WorkItemGit,
+    /// A work-queue tool (propagation, landing, …) reaching GitHub.
+    WorkQueue,
+    /// Resuming a stopped session, before its account is resolved.
+    Resume,
 }
 
 /// Which session a vault prompt belongs to, and what it holds up.

@@ -542,6 +542,18 @@ impl SessionAccountAccess {
         self
     }
 
+    /// Settle a locked vault through `settle` before the session's GitHub credential reads it
+    /// (builder; `#vault-prompt` 5/5): the credential [`Self::session_identity`] hands out then
+    /// asks the owner and waits instead of failing, and re-resolves an account it could not
+    /// resolve while the vault was locked.
+    pub fn with_vault_settle(
+        self,
+        settle: crate::session_vault_settle::SessionVaultSettle,
+    ) -> Self {
+        let _ = settle;
+        todo!("TODO(mid-session-vault-unlock): keep the settle for the session's GitHub credential")
+    }
+
     /// Ask `probe` who a token belongs to when a commit identity must be derived (builder;
     /// tests). Production asks the real `GET /user`.
     pub fn with_user_probe(mut self, probe: AccountIdentityProbe) -> Self {

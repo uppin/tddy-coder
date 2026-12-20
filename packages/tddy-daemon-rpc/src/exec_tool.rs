@@ -27,6 +27,7 @@ mod role_guard;
 mod session_files;
 mod session_messages;
 pub mod task_tools;
+mod vault_pre_gate;
 mod watch_events;
 pub mod watch_wake;
 pub(crate) mod work_item_git_tools;

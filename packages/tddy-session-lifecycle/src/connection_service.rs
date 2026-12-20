@@ -411,6 +411,7 @@ mod svc_pr_watch_wiring;
 mod svc_project_notification_log_wiring;
 mod svc_reachable_sessions;
 mod svc_session_identity_wiring;
+mod svc_session_vault_settle_wiring;
 mod svc_session_watches_wiring;
 mod svc_trunk_watch_wiring;
 
