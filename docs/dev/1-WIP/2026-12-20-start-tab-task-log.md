@@ -94,14 +94,16 @@ The first push of this PR publishes, with failing tests:
 
 ## Green wave
 
-**Wave:** 1 of 3
+**Wave:** 1 of 5
 **Greenable independently:** yes — its tests start sessions in-process and read this node's own log.
-**Concurrent with:** n2 `launch-call`
-**Blocks:** n3 `list-starts` (its tests list starts by this node's labels, state and log tail)
+**Concurrent with:** n2 `launch-call` (#1272)
+**Blocks:** n3 `list-starts` (#1275) — behaviour: its tests list starts by this node's labels, state and log tail; n5 #1279 reads its log (surface)
 
 Real dependency edges (behaviour needs `⇒`, surface-only `→`):
 
-    n1 ⇒ n3      n1 → n5      n3 → n4 → n5 → n6 → n7      n3 ⇒ n8      (n2: standalone)
+    n1 ⇒ n3      n1 → n5      n3 → n4 ⇒ n5 ⇒ n7 ⇒ n8      n4 ⇒ n7, n8      n5 ⇒ n8      n3 ⇒ n6      (n2: standalone)
+
+    stack line and waves (pass 2, final): n1 1 · n3 2 · n4 2 · n5 3 · n6 peer-starts 3 · n7 modal-handoff 4 · n8 pane-handoff 5
 
 ## Scope
 
