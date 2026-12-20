@@ -172,10 +172,15 @@ in-memory `OperatorPromptService`), `servingInstanceId` on the clients-port doub
 - [x] Run acceptance tests (verify they fail)
 - [x] USER REVIEW — acceptance tests (orchestrator, operator AFK)
 - [x] TDD Red — write failing unit/integration tests
-- [ ] TDD Green — implement with quality code
-- [ ] Update documentation with progress
-- [ ] Repeat Red→Green→Update cycle until feature complete
-- [ ] Run the touched packages' tests (`./test -p {package}` per package) — verify 100% pass
+- [x] TDD Green — implement with quality code (single green slice: store service, registry
+  surface, three consumers, daemon mount, three web surfaces; rebased onto n1 green head c6948a6d)
+- [x] Update documentation with progress
+- [x] Repeat Red→Green→Update cycle until feature complete (one Red→Green pass; no residue)
+- [x] Run the touched packages' tests (`./test -p {package}` per package) — verify 100% pass
+  (host-service 24 suites incl. 8 store + askpass; service incl. redaction; screen-sharing;
+  daemon — 3 LiveKit-port conflicts on the shared host, each green on retry; hosts-web, web and
+  session-web store specs 8/8 under Xvfb; client-web 195 + workspace-web signin unit green;
+  clippy -p on the four Rust packages clean; cargo fmt clean)
 - [ ] Validate changes (/validate-changes)
 - [ ] Refactor issues from change validation
 - [ ] USER REVIEW — development complete

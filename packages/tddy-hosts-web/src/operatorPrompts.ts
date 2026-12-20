@@ -13,7 +13,15 @@
  * Feature: docs/ft/web/1-WIP/PRD-2026-12-20-vault-prompt-operator-prompt-store.md
  */
 
+import { useEffect, useState } from "react";
+import { isThisMachineOrigin, tddyDebug, useHttpClient } from "tddy-client-web";
 import type { HostPromptKind, HostPromptOperation } from "tddy-client-web/gen/host_pb";
+import {
+  OperatorPromptService,
+  type OperatorPrompt,
+} from "tddy-client-web/gen/operator_prompts_pb";
+
+const dbg = tddyDebug("tddy:hosts");
 
 /** One prompt waiting on the operator, as the store shows it. */
 export interface OperatorPromptView {
@@ -28,6 +36,19 @@ export interface OperatorPromptView {
   readonly operation: HostPromptOperation;
 }
 
+/** The store's wire prompt, as a view. `expires_at` rides a bigint; the view carries millis. */
+function toView(prompt: OperatorPrompt): OperatorPromptView {
+  return {
+    promptId: prompt.promptId,
+    daemonInstanceId: prompt.daemonInstanceId,
+    kind: prompt.kind,
+    subject: prompt.subject,
+    expiresAtUnixMs: Number(prompt.expiresAtUnixMs),
+    sessionId: prompt.sessionId,
+    operation: prompt.operation,
+  };
+}
+
 /**
  * The operator's outstanding prompts on the serving daemon: primed with what is waiting, then kept
  * current as prompts are issued and resolved — a resolved prompt leaves the list, so the dialog
@@ -37,9 +58,47 @@ export interface OperatorPromptView {
  * @param active subscribe only while a surface can act on a prompt; `false` opens no stream.
  */
 export function useOperatorPrompts(sessionToken: string, active = true): readonly OperatorPromptView[] {
-  void sessionToken;
-  void active;
-  throw new Error("TODO(operator-prompt-store): useOperatorPrompts");
+  const client = useHttpClient(OperatorPromptService);
+  const [prompts, setPrompts] = useState<readonly OperatorPromptView[]>([]);
+
+  useEffect(() => {
+    if (!active) {
+      // A question nobody is acting on must not linger: it belongs to the feed that raised it.
+      setPrompts([]);
+      return;
+    }
+    setPrompts([]);
+    const aborter = new AbortController();
+    void (async () => {
+      try {
+        for await (const update of client.streamOperatorPrompts(
+          { sessionToken },
+          { signal: aborter.signal },
+        )) {
+          const change = update.update;
+          if (change.case === "issued") {
+            const shown = toView(change.value);
+            setPrompts((current) =>
+              current.some((prompt) => prompt.promptId === shown.promptId)
+                ? current
+                : [...current, shown],
+            );
+          } else if (change.case === "resolved") {
+            setPrompts((current) =>
+              current.filter((prompt) => prompt.promptId !== change.value.promptId),
+            );
+          }
+        }
+      } catch (error) {
+        // Our own teardown is not a failure: it is the unmount (or the end of an add) closing a
+        // feed that may never have carried a frame.
+        if (!aborter.signal.aborted) dbg("useOperatorPrompts: prompt store feed ended", error);
+      }
+    })();
+    return () => aborter.abort();
+  }, [client, sessionToken, active]);
+
+  return prompts;
 }
 
 /** What answering a prompt came to. */
@@ -65,7 +124,29 @@ export interface OperatorPromptAnswering {
  * @param origin the page's origin; defaults to `window.location.origin`.
  */
 export function useOperatorPromptAnswer(sessionToken: string, origin?: string): OperatorPromptAnswering {
-  void sessionToken;
-  void origin;
-  throw new Error("TODO(operator-prompt-store): useOperatorPromptAnswer");
+  const client = useHttpClient(OperatorPromptService);
+  const local = isThisMachineOrigin(origin ?? window.location.origin);
+
+  const answer = async (
+    prompt: OperatorPromptView,
+    secret: string,
+  ): Promise<OperatorPromptAnswerResult> => {
+    const response = await client.answerOperatorPrompt({
+      sessionToken,
+      daemonInstanceId: prompt.daemonInstanceId,
+      promptId: prompt.promptId,
+      answer: new TextEncoder().encode(secret),
+    });
+    return { accepted: response.accepted, rejectionReason: response.rejectionReason };
+  };
+
+  const decline = async (prompt: OperatorPromptView): Promise<void> => {
+    await client.declineOperatorPrompt({
+      sessionToken,
+      daemonInstanceId: prompt.daemonInstanceId,
+      promptId: prompt.promptId,
+    });
+  };
+
+  return { local, answer, decline };
 }

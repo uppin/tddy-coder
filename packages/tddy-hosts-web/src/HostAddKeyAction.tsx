@@ -16,8 +16,10 @@
  * worth retyping, an absent agent is not, and an expired prompt means answering faster — three
  * different next actions, which is the entire reason the response carries an enum.
  *
- * The prompt question itself — its feed, the key-continuity check and the answer — is
- * `useHostPromptAnswer`, shared with the create-session form's start.
+ * The prompt question itself — its feed and the answer — is `useHostPromptAnswer`, shared with
+ * the create-session form's start, when the host is any other daemon. The serving daemon's own
+ * prompts arrive through its prompt store instead (`useOperatorPrompts` /
+ * `useOperatorPromptAnswer`), in plaintext over the local link.
  *
  * The key is named by an **absolute path**, in the picker and in the field alike. `~` is expanded
  * nowhere — not here, which does not know the host's home, and not in the daemon, whose confinement
@@ -42,8 +44,11 @@ import {
 } from "tddy-client-web/gen/host_pb";
 import { useAuth, tddyDebug } from "tddy-client-web";
 import { HostPassphraseDialog } from "./HostPassphraseDialog";
+import { OperatorPromptDialog } from "./OperatorPromptDialog";
 import { useHostPromptAnswer } from "./useHostPromptAnswer";
-import { useHostClient } from "tddy-client-web";
+import { useOperatorPromptAnswer, useOperatorPrompts } from "./operatorPrompts";
+import type { OperatorPromptView } from "./operatorPrompts";
+import { useHostClient, useSelectedDaemon } from "tddy-client-web";
 
 const dbg = tddyDebug("tddy:hosts");
 
@@ -54,7 +59,8 @@ export interface HostAddKeyActionProps {
   /**
    * The page's origin; defaults to `window.location.origin`. On the serving daemon's own host the
    * passphrase goes through its prompt store, which takes it only from this machine
-   * (`#vault-prompt` 2/5). TODO(operator-prompt-store): route the serving daemon's prompts there.
+   * (`#vault-prompt` 2/5) — anywhere else the dialog says where to answer instead of offering a
+   * field.
    */
   origin?: string;
 }
@@ -115,9 +121,15 @@ function reportOf(response: AddHostKeyResponse): AddReport {
 export function HostAddKeyAction({
   instanceId,
   sshAgent,
+  origin,
 }: HostAddKeyActionProps): React.ReactElement | null {
   const client = useHostClient(HostService, instanceId);
   const { sessionToken } = useAuth();
+  // The daemon serving this page answers its own prompts through its prompt store
+  // (`#vault-prompt` 2/5); any other host keeps the per-host encrypted path until `#vault-prompt`
+  // 4/5.
+  const { servingInstanceId } = useSelectedDaemon();
+  const viaStore = servingInstanceId !== undefined && servingInstanceId === instanceId;
   const [subject, setSubject] = useState("");
   const [adding, setAdding] = useState(false);
   // The in-flight `AddHostKey`, so cancelling the dialog can end it. The call blocks for the
@@ -129,7 +141,20 @@ export function HostAddKeyAction({
 
   // Only while a call of ours is blocked on an answer: an inactive row costs no stream.
   const { prompt: outstandingPrompt, answering, acceptChangedKey, answer, cancel } =
-    useHostPromptAnswer(instanceId, adding, sessionToken ?? "");
+    useHostPromptAnswer(instanceId, adding && !viaStore, sessionToken ?? "");
+  // The serving daemon's own prompts, answered in plaintext through its store — no stream while
+  // the add is to another host.
+  const storePrompts = useOperatorPrompts(sessionToken ?? "", adding && viaStore);
+  const storeAnswering = useOperatorPromptAnswer(sessionToken ?? "", origin);
+  // Answered, declined or cancelled here: the prompt leaves the feed when its resolution arrives,
+  // but the dialog must not wait for that round trip to close.
+  const [handledStorePromptId, setHandledStorePromptId] = useState<string | null>(null);
+  useEffect(() => {
+    if (!adding) setHandledStorePromptId(null);
+  }, [adding]);
+  const storePrompt: OperatorPromptView | null = viaStore
+    ? [...storePrompts].reverse().find((prompt) => prompt.promptId !== handledStorePromptId) ?? null
+    : null;
 
   const [candidates, setCandidates] = useState<HostKeyCandidate[]>([]);
   const thereIsAnAgent = anAgentAnswered(sshAgent);
@@ -210,9 +235,9 @@ export function HostAddKeyAction({
   /**
    * Give up on the add the operator started.
    *
-   * The daemon has no withdraw call, so the prompt it raised stands until it expires on its own —
-   * unanswered, which is a state it already handles. What ends here is this browser's side: the call
-   * is aborted and the control comes back, rather than staying disabled for the prompt's full TTL.
+   * What ends here is this browser's side: the call is aborted and the control comes back, rather
+   * than staying disabled for the prompt's full TTL. The prompt itself stands until it expires on
+   * its own — unanswered, which is a state the daemon already handles.
    */
   const cancelAdd = () => {
     cancel();
@@ -228,6 +253,27 @@ export function HostAddKeyAction({
   const answerPrompt = async (encryptedAnswer: Uint8Array) => {
     const refusal = await answer(encryptedAnswer);
     if (refusal !== null) setReport({ text: refusal });
+  };
+
+  /** Send the passphrase the store dialog produced, in plaintext over the local link. */
+  const answerStorePrompt = async (secret: string) => {
+    if (storePrompt === null) return;
+    // One prompt accepts exactly one answer, so the question is closed here rather than when the
+    // resolution comes back.
+    setHandledStorePromptId(storePrompt.promptId);
+    try {
+      const result = await storeAnswering.answer(storePrompt, secret);
+      if (!result.accepted) {
+        setReport({
+          text:
+            result.rejectionReason === ""
+              ? "The host refused that answer."
+              : `The host refused that answer: ${result.rejectionReason}`,
+        });
+      }
+    } catch (error) {
+      setReport({ text: `The answer could not be sent: ${messageOf(error)}` });
+    }
   };
 
   return (
@@ -288,7 +334,17 @@ export function HostAddKeyAction({
           {addedFingerprint}
         </span>
       )}
-      {outstandingPrompt !== null && (
+      {storePrompt !== null && (
+        <OperatorPromptDialog
+          hostId={instanceId}
+          subject={storePrompt.subject}
+          expiresAtUnixMs={storePrompt.expiresAtUnixMs}
+          local={storeAnswering.local}
+          onSubmit={(secret) => void answerStorePrompt(secret)}
+          onCancel={cancelAdd}
+        />
+      )}
+      {!viaStore && outstandingPrompt !== null && (
         <HostPassphraseDialog
           hostId={instanceId}
           subject={outstandingPrompt.subject}
