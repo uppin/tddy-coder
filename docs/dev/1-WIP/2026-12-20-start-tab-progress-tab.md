@@ -1,7 +1,8 @@
 # Changeset: opening a starting session shows its Progress tab (#start-tab 5/8)
 
 **Date**: 2026-12-20
-**Status**: 🚧 In Progress
+**Status**: 🚧 In Progress — contract (surface + failing tests)
+**PR**: [#1279](https://github.com/uppin/tddy-coder/pull/1279)
 **Type**: Feature
 **Complexity**: 4 — three web packages (tddy-client-web routes, tddy-session-create-web exports + fold, tddy-session-web view), a new route, cross-host clients, an auto-navigation on a live stream
 **Snapshot mode:** frontend-only — JS packages only; ancestors (n1, n3) change Rust, so the brief carries the **build-local ask**. Specs use the in-memory backend.
@@ -20,10 +21,10 @@
 
 ## Affected Packages
 
-- **tddy-client-web**: `src/appRoutes.ts` (+ `appRoutes.test.ts`) — start route helpers.
+- **tddy-client-web**: `src/appRoutes.ts` (+ new `src/appRoutes.test.ts`) — start route helpers.
 - **tddy-session-create-web**: `src/index.ts` exports `./startProgress`; new `src/startProgressFromLog.ts`.
 - **tddy-session-web**: new `SessionStartView.tsx`, `useSessionStart.ts`; `SessionsDrawerDetailPane.tsx` (route case), `useSessionsDrawerInspector.ts` (no session selected on a start route), `SessionStartRow.tsx` (click → route).
-- **tddy-workspace-web**: read-only reuse (`useTaskLog`, `TaskLogLines`).
+- **tddy-workspace-web**: `useTaskLog`'s `TaskLogLineView` gains `tag?: TaskLogTag` (pass 2: `viewOf` dropped the tag, so the view could not fold steps from `useTaskLog`); `TaskLogLines` reused as is.
 - **tddy-storybook**: `src/tddy-session-web/SessionStartView.stories.tsx`.
 
 ## Related Feature Documentation
@@ -40,7 +41,7 @@ route with `/sessions/<sessionId>` and the session opens on its Agent tab.
 
 ## Responsibility
 
-- `tddy-client-web`: `SESSIONS_START_SEGMENT = "start"`, `sessionsDrawerPathForStart(taskId, daemonInstanceId)`, `parseSessionsDrawerStart(location: { path: string; search?: string }): { taskId: string; host: string } | null`; `isSessionsDrawerPath` accepts the start path.
+- `tddy-client-web`: `SESSIONS_START_SEGMENT = "start"`, `sessionsDrawerPathForStart(taskId, daemonInstanceId)`, `parseSessionsDrawerStart(location: { path: string; params: Record<string, string> }): SessionsDrawerStartRoute | null` (pass 2: the `{ path, params }` shape `parseSessionsProjectSettings` takes), `SESSIONS_START_HOST_PARAM = "host"`; `isSessionsDrawerPath` accepts the start path.
 - `tddy-session-create-web`: `startProgressFromLog(lines: TaskLogLine[]): StartProgressState` and the `startProgress` exports.
 - `tddy-session-web`:
   - `useSessionStart({ taskId, host })` → `{ lines, progress, state: "running"|"succeeded"|"failed"|"cancelled"|"unknown", error, sessionId, cancel(), dismiss() }` — log from `useTaskLog`, status from `TaskService.GetTask` on the host (re-read when an end line arrives), cancel via `CancelTask`, dismiss via n4's `useDismissSessionStart`;
@@ -67,7 +68,7 @@ route with `/sessions/<sessionId>` and the session opens on its Agent tab.
 |---|---|---|---|
 | `n1` task-log | `TaskLogLine.tag` (generated TS) and the tag vocabulary (`start.step`, `start.clone`, `start.call`, `start.end`; attribute names) | `startProgressFromLog` reads tags by kind and attribute | define new tags or change line text |
 | `n3` list-starts | `SessionStartState`, `DismissSessionStart` types | state mapping | change the proto |
-| `n4` start-rows | `SessionStartRow`, `SessionStart`, `useDismissSessionStart`, `SessionManager.removeStart` | row click navigates; Dismiss reuses the hook | re-implement dismiss or row rendering |
+| `n4` start-rows | `SessionStartRow`, `SessionStart`, `useDismissSessionStart`, `SessionManager.removeStart` — and its **behaviour**: the row must render for the row-click test | row click navigates; Dismiss reuses the hook | re-implement dismiss or row rendering |
 
 ## Draft PR contract
 
@@ -77,12 +78,19 @@ only its tab strip — each `// TODO(progress-tab): implement` — and the faili
 
 ## Green wave
 
-**Wave:** 2 of 3
-**Greenable independently:** yes — specs feed tagged `TaskLogLine`s through the in-memory `TaskService` (`watchTask`/`readTaskOutput`/`getTask`/`cancelTask`) and need only n1/n3's generated types and n4's components (surface).
-**Concurrent with:** n3, n4, n6, n7
+**Wave:** 3 of 3 (pass 2: was 2)
+**Greenable independently:** no — `opens a start's view … when its row is clicked` clicks n4's start
+row, so it needs n4 green (**behaviour need n4 ⇒ n5**, found in pass 2; the orchestrator chose to keep
+the test, 2026-12-20: clicking the session in the list is how the operator reaches the progress).
+Every other test opens the view by its route and needs only n1/n3 generated types and n4's surface.
+**Concurrent with:** n6, n7, n8 (wave 3)
 **Blocks:** n6, n7 (surface: route helper, `SessionStartView.failureActions`)
 
-    n1 ⇒ n3      n1 → n5      n3 → n4 → n5 → n6 → n7      n3 ⇒ n8      (n2: standalone)
+The stack's line and waves after the change — non-decreasing, so no reorder:
+
+    n1 1 · n3 2 · n4 2 · n5 3 · n6 3 · n7 3 · n8 3
+
+    n1 ⇒ n3      n1 → n5      n3 → n4 ⇒ n5 → n6 → n7      n3 ⇒ n8      (n2: standalone)
 
 ## Scope
 
@@ -111,6 +119,8 @@ As Responsibility. Test ids: `session-start-view`, `session-start-tab-progress`,
 
 1. **Routes.** `appRoutes.ts` helpers; `isSessionsDrawerPath` accepts `/sessions/start/<id>`; `parseSessionsDrawerSessionId` returns `null` for it.
    Prove: `./dev bun test packages/tddy-client-web/src/appRoutes.test.ts`.
+1b. **Tags on log lines.** `tddy-workspace-web/src/tasks/useTaskLog.ts`: `viewOf` carries `line.tag`.
+   Prove: `./dev bun test packages/tddy-workspace-web/src` and the n5 spec's step tests.
 2. **Fold.** `startProgressFromLog.ts`: for each line with a tag, `start.step` (`boundary` begin/end, `step` name → `StartPhase_Step`, `detail`) and `start.clone` (`stage`, `percent` → `CloneProgress`) feed the existing reducer; `start.end` `failed` → `startProgressFailed`. Export `./startProgress` and `./startProgressFromLog` from `index.ts`.
    Prove: `./dev bun test packages/tddy-session-create-web/src/startProgressFromLog.test.ts`.
 3. **Hook.** `useSessionStart.ts` as Responsibility (no polling: `GetTask` once on mount and once per `start.end` line or log end).
@@ -145,6 +155,8 @@ Cypress component spec `packages/tddy-session-web/cypress/component/SessionStart
 - `builds and parses a start's path with its host`
 - `does not read a start's path as a session id`
 
+- `reads no start from a start path without its host, nor from a session's path` (guard)
+
 ### tddy-session-create-web — `src/startProgressFromLog.test.ts`
 - `folds tagged step lines into begun and finished steps`
 - `carries a waiting step's detail`
@@ -158,10 +170,10 @@ Cypress component spec `packages/tddy-session-web/cypress/component/SessionStart
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` for items this change touches (Step 2b)
 - [x] Create/update PRD documentation
 - [x] Create changeset (this document)
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
-- [ ] USER REVIEW — acceptance tests
-- [ ] TDD Red — write failing unit/integration tests
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
+- [x] USER REVIEW — acceptance tests (orchestrator, for the operator, 2026-12-20; fork A: keep the row-click test)
+- [x] TDD Red — write failing unit/integration tests
 - [ ] TDD Green — implement with quality code
 - [ ] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete
@@ -181,7 +193,21 @@ Cypress component spec `packages/tddy-session-web/cypress/component/SessionStart
 
 ## Technical Debt & Production Readiness
 
-_(populated during development)_
+### Contract commit notes (2026-12-20)
+
+- **Surface (all `TODO(progress-tab)`):** route helpers in `appRoutes.ts` (`isSessionsDrawerPath`
+  carries a TODO); `startProgressFromLog(lines: TaggedLogLine[])` and the `startProgress` exports;
+  `TaskLogLineView.tag?`; `useSessionStart({ taskId, host, sessionToken })` answering `unknown`;
+  `SessionStartView` rendering only its Progress tab; `SessionStartRow.onOpen?`; a TODO at the
+  detail pane's route case.
+- **Test harness:** the spec builds its own two hosts — `SessionService` (list feed,
+  `DismissSessionStart`) plus `TaskService` (tagged line log the spec appends to, `GetTask`,
+  `CancelTask`, `NotFound` for a task the host does not hold) — and wraps the screen in a
+  `StartPassphraseProvider` whose double shows the `instanceId` / `active` it was given. Page object
+  `cypress/support/pages/sessionStartPage.ts`.
+- **Red state** — 🔴: `SessionStartProgressTabAcceptance.cy.tsx` 9/9 (8 on this node's TODOs; the
+  row-click test on n4's row — see `## Green wave`); `startProgressFromLog.test.ts` 5/5;
+  `appRoutes.test.ts` 1 red + 2 guards.
 
 ## Decisions & Trade-offs
 

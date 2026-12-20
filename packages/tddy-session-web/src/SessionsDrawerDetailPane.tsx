@@ -105,7 +105,7 @@ export function SessionsDrawerDetailPane(props: {
               }}
               onClose={onCloseSettings}
             />
-          ) : unknownSession ? (
+          ) : /* TODO(progress-tab): a start's route (`parseSessionsDrawerStart`) → `SessionStartView`. */ unknownSession ? (
             <SessionsDrawerUnknownSession onHome={onUnknownHome} />
           ) : (
             sessionPane
