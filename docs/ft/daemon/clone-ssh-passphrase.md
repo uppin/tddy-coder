@@ -23,10 +23,12 @@ unreachable network — ends the clone within seconds with the cause in its erro
 1. They start a session in a project the target host does not have yet. The form shows its usual
    starting state.
 2. When the key ssh would use has a passphrase and no agent holds it, the passphrase dialog opens
-   over the form, naming the key (on the machine it lives on), with the host's key fingerprint for
-   verification.
+   over the form, naming the key (on the machine it lives on). For the serving daemon's own prompt
+   it answers through that daemon's prompt store, with no fingerprint check; for a peer's prompt it
+   carries the host's key fingerprint for verification as before.
 3. They type the passphrase. The key is loaded into the agent, the clone completes, and the session
-   starts.
+   starts. A dialog on the store closes when its prompt resolves elsewhere, and a dismissal
+   declines it, stopping the wait at once.
 
 On a split session (the codebase placed on another daemon) the dialog is the codebase host's, because
 that host does the cloning.
@@ -44,7 +46,8 @@ in the agent — by default eight hours (see `ssh_keys.agent_lifetime_seconds` b
 2. A key that opens on its own, or whose fingerprint the agent already holds, is the answer — nobody
    is asked and nothing is loaded.
 3. A locked key missing from the agent is asked for: the daemon raises the host prompt for the GitHub
-   user whose session started the clone, waits for the encrypted answer, and decrypts it.
+   user whose session started the clone and waits for the answer — handed over in plaintext through
+   its own prompt store, or, for a peer's prompt, arriving encrypted and decrypted as before.
 4. The daemon runs `ssh-add -t <lifetime> <key>` as that OS user, with `SSH_ASKPASS` pointed at the
    stdin relay (`tddy-askpass` on the daemon host; a written helper in the login's `~/.ssh` on a
    target) and the passphrase written to the load's stdin. The passphrase never reaches any ssh or

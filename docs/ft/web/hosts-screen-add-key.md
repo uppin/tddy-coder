@@ -34,12 +34,15 @@ identity is handed to the agent directly. No subprocess, no TTY, no `SSH_ASKPASS
 3. The host raises a question, and a dialog appears naming **the host**, **the key** and the host's
    **public-key fingerprint**. When the question belongs to a session it also names **the session**
    and **what the key is needed for** (clone, push, …), and **when the host stops waiting**.
-4. They type the passphrase. It is encrypted in the browser before it leaves.
+4. They type the passphrase. For a prompt raised by the daemon that serves this UI it
+   travels in plaintext over the local link, through that daemon's own prompt store (below); for
+   another daemon's prompt it is encrypted in the browser before it leaves.
 5. The row reports what happened: the key was added and is now held by that agent, or one of the
    failures below — each phrased as the different next action it calls for.
 
-Cancelling ends the add there and then and frees the row; the host's question simply expires
-unanswered.
+Cancelling ends the add there and then and frees the row: on the serving daemon's store
+the dismissal is a decline, which stops the waiting operation at once; elsewhere the host's
+question simply expires unanswered.
 
 A question raised **for a session** — the start clone's first — names that session and the
 operation on the question itself, and the same dialog opens from that session's inbox item (the
@@ -100,6 +103,25 @@ is the exposure the feature exists to remove. Refusing and saying why is the cor
 gap. Making add-key work over a LAN address needs TLS on the daemon, which is a deployment decision
 and not part of this screen. See
 [`packages/tddy-web/docs/insecure-origin-constraints.md`](../../../packages/tddy-web/docs/insecure-origin-constraints.md).
+
+## Prompts of the daemon that serves the UI go through its store
+
+A prompt raised by the daemon serving this UI never enters the common room. The UI reads the
+signed-in operator's pending prompts from that daemon's own prompt store — over same-origin
+`/rpc` in the browser, over IPC in Tddy Desktop — primed with what is outstanding, then
+following each new prompt and each resolution (answered, expired, withdrawn, declined), so a
+dialog closes when its prompt stops being answerable.
+
+The answer is sent **in plaintext over the local link only** — the same loopback rule
+that guards the vault passphrase ([session-auth.md](../daemon/session-auth.md)): a non-local
+caller is refused and its prompt stays answerable. The plaintext is handed straight to the waiting
+operation, never stored, never logged; the request prints redacted. There is no Web Crypto, no
+host-key fingerprint ceremony and no secure-origin requirement on this path, and an agent's or a
+relay's token is refused before any prompt is read or spent, exactly as on the encrypted path.
+
+A dashboard on a non-loopback origin sees the prompt, and in place of the field is told to answer
+from Tddy Desktop or a browser on that machine. Prompts of **other** daemons keep the encrypted
+path above until they join the store.
 
 ## Whose question is it
 
@@ -206,6 +228,11 @@ row. An offline host shows no tooling and so offers no add-key action.
       paths, and a tilde path is refused in the browser, where the reason can still be stated.
 - [x] The fingerprint the dialog displays and pins always belongs to the key that will encrypt the
       answer — including when a second prompt replaces the key while the dialog is open.
+- [x] A prompt raised by the daemon serving the UI is answered through its prompt store, in
+      plaintext over the local link, with no Web Crypto and no host-key ceremony.
+- [x] The store feed carries each resolution, and the dialog closes when its prompt resolves
+      elsewhere; a dismissal declines and stops the waiting operation at once.
+- [x] A non-loopback dashboard shows the "answer from this machine" message instead of the field.
 
 ## The same question while a session starts
 
