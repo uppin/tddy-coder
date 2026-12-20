@@ -19,7 +19,7 @@ use tddy_work_queue::item_ops::{adopt_pr_as_stack_node, AdoptedPrFacts, WorkQueu
 
 use crate::exec_tool::work_queue_tools::{GithubSource, OpEnv};
 
-use super::DaemonStackTools;
+use crate::exec_tool::work_queue_tools::stack_tools::DaemonStackTools;
 
 impl DaemonStackTools {
     /// Run one group tool against `env`'s queue and answer its JSON.

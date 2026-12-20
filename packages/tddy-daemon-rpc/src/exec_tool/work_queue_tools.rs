@@ -22,7 +22,7 @@ mod github;
 mod ops;
 mod shape;
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::Arc;
 
 use async_trait::async_trait;
@@ -30,6 +30,7 @@ use serde_json::Value;
 use tddy_core::work_queue_store::{WorkQueueRecord, WorkQueueStore};
 use tddy_github::pr_api::{GithubPrApi, GithubPrInsightApi, RealGithubPrApi};
 use tddy_github::stacks::{GithubStack, GithubStackApi};
+#[cfg(test)]
 use tddy_host_service::GithubCli;
 use tddy_rpc::Status;
 use tddy_service::proto::exec_tools::{ExecuteToolRequest, ExecuteToolResponse};
@@ -40,10 +41,10 @@ use tddy_tool_engine::work_queue_tools::{
     WorkQueueToolPort,
 };
 use tddy_tool_engine::ToolOutcome;
-use tddy_worktree_service::pull_request_view::SessionPullRequests;
 
 use super::project_home::caller::record_call;
 use super::ExecToolRpcHandler;
+use crate::exec_tool::work_queue_tools::stack_tools::DaemonStackTools;
 use github::GithubSource;
 use ops::OpEnv;
 
@@ -387,44 +388,6 @@ fn response_of(outcome: ToolOutcome) -> ExecuteToolResponse {
     }
 }
 
-/// [`WorkQueueToolPort`] over this host's stacks, for one caller.
-pub(super) struct DaemonStackTools {
-    /// This host's stacks, `<sessions base>/projects/<project_id>/stacks/<queue_id>.yaml`.
-    store: WorkQueueStore,
-    /// The caller's sessions, where a node's child session is read.
-    sessions_base: PathBuf,
-    os_user: String,
-    /// This host, as the eligible-daemon roster names it.
-    daemon_instance_id: String,
-    /// The signed-in person's vault, which the project's assigned GitHub account is read from.
-    identity: SessionAccountAccess,
-    /// The `gh` a Local gh project's token is asked of.
-    github_cli: GithubCli,
-    github: Arc<dyn WorkQueueGithubClients>,
-    /// The inbox and project credentials a queue's status is read through (`#workqueue` 6/14).
-    pull_requests: Arc<dyn SessionPullRequests>,
-    /// The PR watcher — a PR assigned to an item is watched for the queue's owner; `None`
-    /// on a host with no GitHub inbox.
-    pr_watcher: Option<Arc<tddy_session_activity::pr_activity::PrWatcher>>,
-    caller_session_id: String,
-    session_token: String,
-    /// The live terminals, which say whether an item's session is running.
-    terminals: tddy_session_lifecycle::terminal_session_adapter::DaemonTerminalSessionStore,
-    /// Where a firing schedule's outcomes are published for the queue's owner (`#workqueue` 14/14).
-    notification_bus:
-        Option<Arc<tddy_session_activity::session_notifications::SessionNotificationBus>>,
-    /// Who a schedule this caller arms is watched as (`#workqueue` 14/14), and the vaults and
-    /// resolver its identity is built from.
-    armer: crate::work_queue::schedule_watch::Armer,
-    vaults: Option<Arc<tddy_credentials::SessionVaults>>,
-    user_resolver: tddy_daemon_kernel::SessionUserResolver,
-    /// The daemon's data root and staging base — where a work item file's sources are resolved.
-    tddy_data_dir: PathBuf,
-    staging_base_dir: PathBuf,
-    /// The host's policy cap a work item file may not exceed.
-    max_attachment_bytes: u64,
-}
-
 mod group_ops;
 mod item_file_ops;
 mod queue_legs;
@@ -521,5 +484,6 @@ pub(crate) mod pr_watch_sync;
 
 mod group_stack_sync;
 mod group_status;
+pub(super) mod stack_tools;
 #[cfg(test)]
 mod tests;
