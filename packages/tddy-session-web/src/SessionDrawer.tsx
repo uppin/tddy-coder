@@ -26,7 +26,7 @@ import {
 } from "./SessionDrawerGroups";
 import { SessionStartRow } from "./SessionStartRow";
 import type { SessionStart } from "./sessionStarts";
-import { useDismissSessionStart } from "./useDismissSessionStart";
+import type { DismissOutcome } from "./useDismissSessionStart";
 
 
 interface SessionDrawerProps {
@@ -122,6 +122,8 @@ interface SessionDrawerProps {
   onManualRefresh?: () => Promise<void>;
   /** The starts listed beside the sessions (`#start-tab` 4/8), each in its project's group. */
   starts?: SessionStart[];
+  /** Dismiss a start on the host that ran it; the outcome says whether it went. */
+  onDismissStart?: (start: SessionStart) => Promise<DismissOutcome>;
   /** Drop a start its host has dismissed. */
   onRemoveStart?: (daemonInstanceId: string, taskId: string) => void;
 }
@@ -162,6 +164,7 @@ export function SessionDrawer({
   onOpenProjectSettings,
   onManualRefresh,
   starts = [],
+  onDismissStart,
   onRemoveStart,
 }: SessionDrawerProps) {
   const owningHost: OwningHostInfo = {
@@ -216,11 +219,11 @@ export function SessionDrawer({
     });
   };
   // A start's dismiss, on the host that ran it; a refusal stays on its row (`#start-tab` 4/8).
-  const dismissStart = useDismissSessionStart(sessionToken);
   const [dismissRefusals, setDismissRefusals] = useState<ReadonlyMap<string, string>>(new Map());
   const startKey = (start: SessionStart) => `${start.daemonInstanceId}:${start.taskId}`;
   const handleDismissStart = (start: SessionStart) => {
-    void dismissStart(start).then((outcome) => {
+    if (!onDismissStart) return;
+    void onDismissStart(start).then((outcome) => {
       if (outcome.dismissed) onRemoveStart?.(start.daemonInstanceId, start.taskId);
       else setDismissRefusals((prev) => new Map(prev).set(startKey(start), outcome.reason));
     });

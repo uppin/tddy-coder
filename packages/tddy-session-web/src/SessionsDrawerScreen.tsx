@@ -46,6 +46,7 @@ import { useEnsureProjectHome } from "./useEnsureProjectHome";
 import { useSessionReactivation, type EnsureHome } from "./useSessionReactivation";
 import { useSessionsDrawerRuntimeRegistry } from "./useSessionsDrawerRuntimeRegistry";
 import { useSessionsDrawerSessionList } from "./useSessionsDrawerSessionList";
+import { useDismissSessionStart } from "./useDismissSessionStart";
 import { useSessionsDrawerRuntimeAttachment } from "./useSessionsDrawerRuntimeAttachment";
 import { useSessionsDrawerOwningHost } from "./useSessionsDrawerOwningHost";
 import { useSessionsDrawerActivation } from "./useSessionsDrawerActivation";
@@ -201,6 +202,7 @@ export function SessionsDrawerScreen({
     starts,
     removeStart,
   } = useSessionsDrawerSessionList({
+
     client,
     sessionToken,
     room,
@@ -208,6 +210,7 @@ export function SessionsDrawerScreen({
     selectedSessionId,
     listGenerationRef,
   });
+  const dismissStart = useDismissSessionStart(sessionToken);
 
   // A soft-deleted project's sessions stay on disk but leave the list — not moved to **Other** —
   // and so cannot be picked for a bulk delete either. The main pane keeps the raw list.
@@ -484,6 +487,7 @@ export function SessionsDrawerScreen({
             onOpenProjectStack={handleOpenProjectStack}
             onManualRefresh={manualRefresh}
             starts={starts}
+            onDismissStart={dismissStart}
             onRemoveStart={removeStart}
           />
           <CloseSessionDialog
