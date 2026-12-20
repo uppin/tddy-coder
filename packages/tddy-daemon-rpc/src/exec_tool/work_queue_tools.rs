@@ -23,11 +23,7 @@ mod ops;
 mod shape;
 
 use std::path::Path;
-use std::sync::Arc;
 
-use async_trait::async_trait;
-use serde_json::Value;
-use tddy_core::work_queue_store::{WorkQueueRecord, WorkQueueStore};
 use tddy_github::pr_api::{GithubPrApi, GithubPrInsightApi, RealGithubPrApi};
 use tddy_github::stacks::{GithubStack, GithubStackApi};
 #[cfg(test)]
@@ -36,15 +32,15 @@ use tddy_rpc::Status;
 use tddy_service::proto::exec_tools::{ExecuteToolRequest, ExecuteToolResponse};
 use tddy_session_lifecycle::connection_service::session_acting_identity::SessionAccountAccess;
 use tddy_tool_engine::work_queue_access::WorkQueueAccess;
+#[cfg(test)]
+use tddy_tool_engine::work_queue_tools::WorkQueueOp;
 use tddy_tool_engine::work_queue_tools::{
-    execute_stack_tool, is_stack_tool_offered_to, WorkQueueCaller, WorkQueueOp, WorkQueueScope,
-    WorkQueueToolPort,
+    execute_stack_tool, is_stack_tool_offered_to, WorkQueueCaller,
 };
 use tddy_tool_engine::ToolOutcome;
 
 use super::project_home::caller::record_call;
 use super::ExecToolRpcHandler;
-use crate::exec_tool::work_queue_tools::stack_tools::DaemonStackTools;
 use github::GithubSource;
 use ops::OpEnv;
 
@@ -325,56 +321,6 @@ impl ExecToolRpcHandler {
         let port = self.work_queue_tool_port(req, os_user, sessions_base);
         response_of(execute_stack_tool(&port, &caller, &req.tool_name, &req.args_json).await)
     }
-
-    /// [`DaemonStackTools`] over this host for `req`'s caller, whose sessions are `os_user`'s in
-    /// `sessions_base`.
-    pub(super) fn work_queue_tool_port(
-        &self,
-        req: &ExecuteToolRequest,
-        os_user: String,
-        sessions_base: &Path,
-    ) -> DaemonStackTools {
-        DaemonStackTools {
-            store: WorkQueueStore::new(sessions_base),
-            sessions_base: sessions_base.to_path_buf(),
-            os_user,
-            daemon_instance_id: tddy_daemon_kernel::daemon_identity::local_instance_id_for_config(
-                &self.config,
-            ),
-            identity: SessionAccountAccess::new(
-                self.project_home_host.credential_vaults.clone(),
-                self.user_resolver.clone(),
-                &req.session_token,
-            ),
-            github_cli: self.project_home_host.github_cli.clone(),
-            github: self
-                .project_home_host
-                .work_queue_github
-                .get()
-                .cloned()
-                .unwrap_or_else(|| Arc::new(RealWorkQueueGithubClients)),
-            pull_requests: Arc::clone(&self.project_home_host.pull_requests),
-            pr_watcher: self.project_home_host.pr_watcher.clone(),
-            caller_session_id: req.session_id.clone(),
-            session_token: req.session_token.clone(),
-            terminals: self.project_home_host.terminals.clone(),
-            notification_bus: self.project_home_host.notification_bus.clone(),
-            vaults: self.project_home_host.credential_vaults.clone(),
-            user_resolver: self.user_resolver.clone(),
-            armer: match (
-                &self.project_home_host.session_token_signer,
-                (self.user_resolver)(&req.session_token),
-            ) {
-                (Some(signer), Some(login)) => {
-                    crate::work_queue::schedule_watch::Armer::signed(signer.clone(), &login)
-                }
-                _ => crate::work_queue::schedule_watch::Armer::Caller(req.session_token.clone()),
-            },
-            tddy_data_dir: self.tddy_data_dir.clone(),
-            staging_base_dir: self.staging_base_dir.clone(),
-            max_attachment_bytes: self.config.max_attachment_bytes,
-        }
-    }
 }
 
 /// The answer a tool's outcome is on the wire.
@@ -391,94 +337,6 @@ fn response_of(outcome: ToolOutcome) -> ExecuteToolResponse {
 mod group_ops;
 mod item_file_ops;
 mod queue_legs;
-
-#[async_trait]
-impl WorkQueueToolPort for DaemonStackTools {
-    fn daemon_instance_id(&self) -> String {
-        self.daemon_instance_id.clone()
-    }
-
-    async fn list_stacks(&self, project_id: &str) -> Result<Vec<WorkQueueRecord>, String> {
-        self.store.list(project_id).map_err(|e| e.to_string())
-    }
-
-    async fn access_to(
-        &self,
-        caller: &WorkQueueCaller,
-        queue_id: &str,
-    ) -> Result<WorkQueueAccess, String> {
-        tddy_tool_engine::work_queue_tools::caller_records::access_to_queue_here(
-            &self.sessions_base,
-            caller,
-            queue_id,
-        )
-    }
-
-    async fn run_stack_op(&self, scope: &WorkQueueScope, op: WorkQueueOp) -> Result<Value, String> {
-        let env = OpEnv {
-            store: self.store.clone(),
-            project_id: scope.project_id.clone(),
-            queue_id: scope.queue_id.clone(),
-            sessions_base: self.sessions_base.clone(),
-        };
-        let github = GithubSource {
-            projects_dir: self.store.projects_dir().to_path_buf(),
-            project_id: scope.project_id.clone(),
-            os_user: self.os_user.clone(),
-            identity: self.identity.clone(),
-            github_cli: self.github_cli.clone(),
-            clients: Arc::clone(&self.github),
-        };
-        if matches!(op, WorkQueueOp::Status) {
-            return self.status_through_inbox(env, github).await;
-        }
-        if matches!(op, WorkQueueOp::Graph) {
-            return self.graph_through_inbox(env, github).await;
-        }
-        if let WorkQueueOp::Inbox { .. } | WorkQueueOp::Outbox { .. } = &op {
-            return self.commit_flow_through_inbox(env, github, op).await;
-        }
-        if let WorkQueueOp::Schedule { .. }
-        | WorkQueueOp::ScheduleWave { .. }
-        | WorkQueueOp::Unschedule { .. }
-        | WorkQueueOp::Schedules = &op
-        {
-            return self.schedules_through_inbox(env, github, op).await;
-        }
-        if let WorkQueueOp::Group(group_op) = op {
-            return self.group_op_through_inbox(env, github, group_op).await;
-        }
-        if let WorkQueueOp::AttachFile { .. }
-        | WorkQueueOp::DetachFile { .. }
-        | WorkQueueOp::ListFiles { .. } = &op
-        {
-            let files = item_file_ops::FileEnv {
-                os_user: self.os_user.clone(),
-                tddy_data_dir: self.tddy_data_dir.clone(),
-                staging_base_dir: self.staging_base_dir.clone(),
-                max_attachment_bytes: self.max_attachment_bytes,
-            };
-            return item_file_ops::run(&env, &files, op).await;
-        }
-        // The store's locks, git and GitHub are all blocking.
-        let pr_sync_due = matches!(
-            &op,
-            WorkQueueOp::AssignPr { .. }
-                | WorkQueueOp::UnassignPr { .. }
-                | WorkQueueOp::DeletePlanned { .. }
-        );
-        let sync_env = env.clone();
-        let outcome = tokio::task::spawn_blocking(move || ops::run(&env, &github, op))
-            .await
-            .map_err(|e| format!("the stack operation failed to finish: {e}"))??;
-        // An edit that changed which PRs the queue's items carry also changes what its owner
-        // watches: the PRs now assigned subscribed, the ones no longer assigned unsubscribed.
-        if pr_sync_due {
-            self.sync_queue_pr_watches(&sync_env).await;
-        }
-        Ok(outcome)
-    }
-}
 
 pub(crate) mod pr_watch_sync;
 
