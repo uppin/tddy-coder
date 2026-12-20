@@ -282,7 +282,7 @@ impl LaunchSessions {
         // unauthenticated caller must never get that far. The resolved user is not used here — the
         // host that runs the session resolves it again under its own mapping — which is the same
         // order the unary `start_session` and `stream_read_host_document` already use.
-        resolve_os_user(&self.config, &self.user_resolver, &req.session_token)?;
+        let os_user = resolve_os_user(&self.config, &self.user_resolver, &req.session_token)?;
 
         if let PeerRoute::Forward { peer_instance_id } = self
             .peer_routing
@@ -320,18 +320,17 @@ impl LaunchSessions {
         let (tx, rx) = tokio::sync::mpsc::unbounded_channel::<Result<StartSessionEvent, Status>>();
         // The start runs as a task of the daemon's registry: it names itself first (`started`), so
         // the caller can cancel it, and its `CancellationToken` reaches the clone and every step
-        // after it.
+        // after it. The task is kept and logged, so the start stays readable after it ends.
+        let spec = crate::start_task::start_task_spec(&req, &os_user);
         self.task_registry
-            .spawn(
+            .spawn_with(
                 crate::start_task::StartTask {
                     service: self.clone(),
                     req,
                     tx,
                     daemon_instance_id: local_instance_id_for_config(&self.config),
                 },
-                crate::start_task::START_TASK_KIND,
-                "",
-                Vec::new(),
+                spec,
             )
             .await;
         Ok(Response::new(MpscResultStream::from(rx)))

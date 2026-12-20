@@ -13,6 +13,9 @@
 //! TODO(start-cancel): kill an in-flight worktree cut instead of waiting it out —
 //! `docs/dev/todo/2026-10-24-cancelled-start-waits-out-an-in-flight-worktree-cut.md`.
 
+use std::collections::BTreeMap;
+use std::sync::Arc;
+
 use async_trait::async_trait;
 use tddy_rpc::Status;
 use tddy_service::proto::session::start_session_event::Event as StartSessionEventKind;
@@ -20,16 +23,78 @@ use tddy_service::proto::session::{
     StartSessionEvent, StartSessionRequest, StartSessionResponse, StartTaskStarted,
 };
 use tddy_session_files::attachment_progress::AttachmentProgressSink;
-use tddy_task::{TaskBody, TaskContext, TaskStatus};
+use tddy_task::{LogStream, Retention, TaskBody, TaskContext, TaskLabels, TaskLog, TaskSpec, TaskStatus};
 use tokio::sync::mpsc::UnboundedSender;
 
 use crate::launch_ports::LaunchSessions;
 use crate::start_keepalive::{
     with_activity_keepalive, STARTING_ACTIVITY, START_KEEPALIVE_INTERVAL,
 };
+use crate::start_task_log::{
+    start_end_line, StartLogLine, StartLogRenderer, START_LABEL_AGENT, START_LABEL_DISPLAY_NAME,
+    START_LABEL_ORCHESTRATOR_SESSION_ID, START_LABEL_OS_USER, START_LABEL_PROJECT_ID,
+    START_LABEL_SESSION_TYPE, START_LABEL_TARGET,
+};
 
 /// The `kind` a start task is registered under.
 pub(crate) const START_TASK_KIND: &str = "start_session";
+
+/// How a streamed start's task is spawned: with a line log, kept past the default retention, and
+/// labelled with who started what — empty request fields name no label.
+pub(crate) fn start_task_spec(req: &StartSessionRequest, os_user: &str) -> TaskSpec {
+    let mut labels = BTreeMap::new();
+    let mut put = |key: &str, value: &str| {
+        let value = value.trim();
+        if !value.is_empty() {
+            labels.insert(key.to_string(), value.to_string());
+        }
+    };
+    put(START_LABEL_OS_USER, os_user);
+    put(START_LABEL_PROJECT_ID, &req.project_id);
+    put(START_LABEL_SESSION_TYPE, &req.session_type);
+    put(START_LABEL_AGENT, &req.agent);
+    put(START_LABEL_DISPLAY_NAME, &req.display_name);
+    if let Ok(Some(target)) =
+        crate::remote_agent_launch::session_target_of_proto(req.target.as_ref())
+    {
+        if let Some(suffix) = crate::launch_manifest::roster_host_id_suffix(&target) {
+            put(START_LABEL_TARGET, suffix.trim_start_matches('/'));
+        }
+    }
+    put(
+        START_LABEL_ORCHESTRATOR_SESSION_ID,
+        &req.orchestrator_session_id,
+    );
+    TaskSpec {
+        kind: START_TASK_KIND.to_string(),
+        labels: TaskLabels(labels),
+        retention: Retention::Kept,
+        with_log: true,
+        ..Default::default()
+    }
+}
+
+/// The host a start names in its first log line: its target's host, or this host.
+fn start_host_label(req: &StartSessionRequest) -> String {
+    crate::remote_agent_launch::session_target_of_proto(req.target.as_ref())
+        .ok()
+        .flatten()
+        .and_then(|target| crate::launch_manifest::roster_host_id_suffix(&target))
+        .map(|suffix| suffix.trim_start_matches('/').to_string())
+        .unwrap_or_else(|| "this host".to_string())
+}
+
+/// One rendered line into the start's log, tagged when it carries a tag.
+fn append_start_line(log: &TaskLog, line: &StartLogLine) {
+    match &line.tag {
+        Some(tag) => {
+            log.append_tagged(line.stream, &line.text, tag.clone());
+        }
+        None => {
+            log.append(line.stream, &line.text);
+        }
+    }
+}
 
 type StartEvents = UnboundedSender<Result<StartSessionEvent, Status>>;
 
@@ -57,25 +122,73 @@ impl TaskBody for StartTask {
                 daemon_instance_id,
             })),
         }));
+        let log: Option<Arc<TaskLog>> = ctx.log();
+        if let Some(log) = &log {
+            log.append(
+                LogStream::Info,
+                &format!(
+                    "Starting {} in {} on {}",
+                    req.session_type,
+                    req.project_id,
+                    start_host_label(&req)
+                ),
+            );
+        }
         let cancel = ctx.cancel_token();
         let session_token = req.session_token.clone();
         let cut_project = project_a_start_may_cut_in(&req);
-        let started = run_start(&service, req, &tx, &cancel).await;
-        let ended = match started {
+        let started = run_start(&service, req, &tx, &cancel, log.clone()).await;
+        // How the log's last line reads, and what the task records: a start that created nothing
+        // because its branch is taken still answers the conflict on its stream, but its task ends
+        // failed — the branch, not the stream, is what a later listing reads.
+        let mut stream_error: Option<Status> = None;
+        let status = match &started {
             Ok(response) if cancel.is_cancelled() => {
-                Err(undo_a_cancelled_start(&service, &response, session_token, cut_project).await)
+                let undone =
+                    undo_a_cancelled_start(&service, response, session_token, cut_project).await;
+                if let Some(log) = &log {
+                    append_start_line(log, &start_end_line(&Err(undone.clone())));
+                }
+                stream_error = Some(undone.clone());
+                task_status_of(&Err(undone))
+            }
+            Ok(response) if response.branch_conflict.is_some() => {
+                let end = start_end_line(&started);
+                if let Some(log) = &log {
+                    append_start_line(log, &end);
+                }
+                let _ = tx.send(Ok(StartSessionEvent {
+                    event: Some(StartSessionEventKind::Result(response.clone())),
+                }));
+                let message = end
+                    .tag
+                    .as_ref()
+                    .and_then(|tag| tag.attributes.get("error").cloned())
+                    .unwrap_or_else(|| end.text.clone());
+                TaskStatus::Failed { message }
             }
             Ok(response) => {
+                if let Some(log) = &log {
+                    append_start_line(log, &start_end_line(&started));
+                }
+                ctx.set_result(
+                    serde_json::json!({ "session_id": response.session_id }).to_string(),
+                );
                 let _ = tx.send(Ok(StartSessionEvent {
-                    event: Some(StartSessionEventKind::Result(response)),
+                    event: Some(StartSessionEventKind::Result(response.clone())),
                 }));
-                Ok(())
+                TaskStatus::Completed { exit_code: Some(0) }
             }
-            Err(status) => Err(status),
+            Err(status) => {
+                if let Some(log) = &log {
+                    append_start_line(log, &start_end_line(&started));
+                }
+                stream_error = Some(status.clone());
+                task_status_of(&Err(status.clone()))
+            }
         };
-        let status = task_status_of(&ended);
         // The terminal event goes out last: every progress event ahead of it was forwarded first.
-        if let Err(status) = ended {
+        if let Some(status) = stream_error {
             let _ = tx.send(Err(status));
         }
         status
@@ -208,12 +321,14 @@ async fn remove_what_a_start_created(
 }
 
 /// Run the start, forwarding its progress into `tx`, and return what it answered — the caller
-/// decides whether that is sent as the result or undone.
+/// decides whether that is sent as the result or undone. Each forwarded event is written to the
+/// start's log first, so the log holds the stream's order.
 async fn run_start(
     service: &LaunchSessions,
     req: StartSessionRequest,
     tx: &StartEvents,
     cancel: &tddy_task::CancellationToken,
+    log: Option<Arc<TaskLog>>,
 ) -> Result<StartSessionResponse, Status> {
     let (conn_progress_tx, mut conn_progress_rx) =
         tokio::sync::mpsc::unbounded_channel::<Result<StartSessionEvent, Status>>();
@@ -221,7 +336,13 @@ async fn run_start(
     // Progress travels through its own task, so progress reaches the client while the host is still
     // materializing, rather than all at once after the start completes.
     let forwarding = tokio::spawn(async move {
+        let mut renderer = StartLogRenderer::new();
         while let Some(item) = conn_progress_rx.recv().await {
+            if let (Ok(event), Some(log)) = (&item, &log) {
+                for line in renderer.lines_for(event) {
+                    append_start_line(log, &line);
+                }
+            }
             if session_tx.send(item).is_err() {
                 break;
             }
