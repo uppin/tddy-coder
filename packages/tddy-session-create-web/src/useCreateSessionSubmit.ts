@@ -46,6 +46,14 @@ export interface UseCreateSessionSubmitArgs {
   stageAttachments: SessionAttachments["stageAttachments"];
   startSessionStreamed: SessionAttachments["startSessionStreamed"];
   onCreated: CreateSessionPaneProps["onCreated"];
+  /**
+   * Called once the start has its task and the stream is handed off through `useHandOffStart`
+   * (`#start-tab` 8/8); `onCreated` then runs as the hand-off's `onSucceeded`.
+   *
+   * TODO(pane-handoff): implement — hand off on `started` and drop the in-form step list, Cancel and
+   * the branch-conflict / missing-tmux prompts raised after `started`.
+   */
+  onHandedOff?: CreateSessionPaneProps["onHandedOff"];
   /** Cancels the task a start runs as. Absent: a start in progress cannot be cancelled. */
   taskClient?: CreateSessionPaneProps["taskClient"];
   sessionToken: string;

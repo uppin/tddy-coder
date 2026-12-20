@@ -20,7 +20,7 @@ import { workItemSessions, type StackChildMetadata } from "./workItemSessions";
 import { useQueryBranch } from "./useQueryBranch";
 import { buildBranchQueries } from "./branchQueries";
 import { DirtyWorktreeDialog } from "./DirtyWorktreeDialog";
-import { CreateSessionDialog } from "tddy-session-create-web";
+import { CreateSessionDialog, type HandedOff } from "tddy-session-create-web";
 import { startSessionInitialValues } from "./startSessionInitialValues";
 import { groupSessionInitialValues, startGroupSessionBlocker } from "./groupSessionStart";
 import { WorkItemChainHealthContext, type ItemChainHealth } from "./WorkItemChainHealth";
@@ -64,6 +64,14 @@ export interface WorkQueueViewProps {
   onOpenSession?: (sessionId: string) => void;
   /** Fired after a child session is spawned from a row, so the caller can show it in the drawer. */
   onChildSessionStarted?: (entry: { sessionId: string; recipe: string; projectId: string }) => void;
+  /**
+   * The Start-session dialog handed its start off (`#start-tab` 8/8): the dialog has closed and the
+   * caller adds the start's row and opens its Progress tab. `onChildSessionStarted` (the work-item
+   * binding) still fires, once the start has created its session.
+   *
+   * TODO(pane-handoff): implement — close the dialog on hand-off, keep the node for the binding.
+   */
+  onChildStartHandedOff?: (start: HandedOff) => void;
   /** The Start-session dialog's clients, on the host the stack lives on. The dialog is offered only with all five. */
   client?: Client<typeof SessionService>;
   projectClient?: Client<typeof ProjectService>;

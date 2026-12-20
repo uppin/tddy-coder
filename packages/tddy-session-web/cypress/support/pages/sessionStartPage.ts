@@ -32,6 +32,8 @@ export const sessionStartPage = {
    * the branch; starts nothing.
    */
   switchToBranchOwner: (options?: GetOptions) => get("session-start-conflict-switch", options),
+  /** The taken branch's new-name field, next to its **Use a different branch name** (`#start-tab` 8/8). */
+  renameBranchInput: (options?: GetOptions) => get("session-start-conflict-rename-input", options),
   /**
    * A taken branch's **Use a different branch name** (`#start-tab` 7/8): the same start again on a new
    * branch named `branchName`, handed off as a new start.

@@ -451,6 +451,9 @@ export const createSessionPage = {
   /** The list of the start's steps, while a creation is streaming. */
   startProgress: () => byTestId(TEST_IDS.createSessionStartProgress),
 
+  /** The pane's own Cancel for a start in progress (retired once the pane hands its starts off). */
+  startCancelButton: () => byTestId(TEST_IDS.createSessionCancelBtn),
+
   /** "Creating session on <host>" above the steps. */
   startProgressHeading: () => byTestId(TEST_IDS.createSessionStartProgressHeading),
 

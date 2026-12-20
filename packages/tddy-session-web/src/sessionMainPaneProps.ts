@@ -4,7 +4,7 @@
  */
 
 import type { Client } from "@connectrpc/connect";
-import type { CreateSessionInitialValues } from "tddy-session-create-web";
+import type { CreateSessionInitialValues, HandedOff } from "tddy-session-create-web";
 import type { RoomHandle } from "tddy-client-web";
 import type { SessionService, SessionEntry } from "tddy-client-web/gen/session_pb";
 import type { ProjectService, ProjectEntry } from "tddy-client-web/gen/project_pb";
@@ -140,6 +140,14 @@ export interface SessionMainPaneProps {
   callerLogin?: string | null;
   onCancelCreate?: () => void;
   onSessionCreated?: (sessionId: string) => void;
+  /**
+   * A start from the create pane or the Work queue tab's Start-session dialog was handed off
+   * (`#start-tab` 8/8): the screen adds its row and opens its Progress tab — the same handler the
+   * new-session modal hands off to.
+   *
+   * TODO(pane-handoff): implement — the pane's `onHandedOff` and the tab's `onChildStartHandedOff`.
+   */
+  onStartHandedOff?: (start: HandedOff) => void;
   /** LiveKit room for the connected session — used by the VNC / screen-sharing overlay. */
   room?: RoomHandle | null;
   /** Shortcut presets for the connected session — shown as the mobile shortcut overlay. */
