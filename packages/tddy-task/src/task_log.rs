@@ -227,13 +227,15 @@ impl TaskLog {
 
     /// Append one line tagged with what it reports; returns its offset.
     pub fn append_tagged(&self, stream: LogStream, text: &str, tag: LogTag) -> u64 {
-        // TODO(task-log): implement — keep the tag on the line, its followers and its file.
-        let _ = tag;
-        self.append(stream, text)
+        self.append_line(stream, text, Some(tag))
     }
 
     /// Append one line; returns its offset.
     pub fn append(&self, stream: LogStream, text: &str) -> u64 {
+        self.append_line(stream, text, None)
+    }
+
+    fn append_line(&self, stream: LogStream, text: &str, tag: Option<LogTag>) -> u64 {
         let unix_ms = now_unix_ms();
         let mut state = self.state.lock().unwrap();
         let offset = state.next_offset;
@@ -244,7 +246,7 @@ impl TaskLog {
             unix_ms,
             stream,
             text: text.to_string(),
-            tag: None,
+            tag,
         };
         state.lines.push_back(line.clone());
         state.enforce_cap(self.cap_bytes);
@@ -341,15 +343,42 @@ pub(crate) fn now_unix_ms() -> u64 {
         .unwrap_or(0)
 }
 
-/// One log line as one JSON object, newline-terminated.
+/// One log line as one JSON object, newline-terminated. A tagged line carries its tag; an
+/// untagged one writes no `tag` field, so a log written before tags existed and one written now
+/// differ only where a line actually reports something.
 fn encode_log_line(line: &LogLine) -> String {
+    let tag = match &line.tag {
+        Some(tag) => format!(
+            ",\"tag\":{{\"kind\":{},\"attributes\":{}}}",
+            json_wire::quoted(&tag.kind),
+            json_wire::object_from_map(&tag.attributes),
+        ),
+        None => String::new(),
+    };
     format!(
-        "{{\"offset\":{},\"unix_ms\":{},\"stream\":{},\"text\":{}}}\n",
+        "{{\"offset\":{},\"unix_ms\":{},\"stream\":{},\"text\":{}{}}}\n",
         line.offset,
         line.unix_ms,
         json_wire::quoted(line.stream.as_json()),
         json_wire::quoted(&line.text),
+        tag,
     )
+}
+
+/// A line's tag as written by [`encode_log_line`]; `None` when the line carries none — which is
+/// every line of a log written before tags existed.
+fn decode_tag(value: &Json) -> Option<LogTag> {
+    let tag = value.get("tag")?;
+    let kind = tag.get("kind").and_then(Json::as_str)?.to_string();
+    let mut attributes = BTreeMap::new();
+    if let Some(Json::Obj(fields)) = tag.get("attributes") {
+        for (key, value) in fields {
+            if let Json::Str(text) = value {
+                attributes.insert(key.clone(), text.clone());
+            }
+        }
+    }
+    Some(LogTag { kind, attributes })
 }
 
 fn decode_log_line(encoded: &str) -> Result<LogLine, String> {
@@ -375,11 +404,12 @@ fn decode_log_line(encoded: &str) -> Result<LogLine, String> {
     if offset < 0 || unix_ms < 0 {
         return Err("negative offset or unix_ms".to_string());
     }
+    let tag = decode_tag(&value);
     Ok(LogLine {
         offset: offset as u64,
         unix_ms: unix_ms as u64,
         stream,
         text,
-        tag: None,
+        tag,
     })
 }
