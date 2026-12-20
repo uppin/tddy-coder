@@ -202,7 +202,6 @@ export function SessionsDrawerScreen({
     starts,
     removeStart,
   } = useSessionsDrawerSessionList({
-
     client,
     sessionToken,
     room,
