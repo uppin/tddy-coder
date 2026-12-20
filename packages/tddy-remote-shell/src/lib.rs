@@ -47,8 +47,8 @@ pub use error::{RemoteShellError, UnreachableKind};
 pub use local::LocalShell;
 pub use pinned_agent::{command_with_pinned_agent, PinnedAgentShell, TDDY_AGENT_LINK};
 pub use recorded::{
-    RecordedShell, RemoteCallId, RemoteCallOutcome, RemoteCallReport, RemoteCallSink,
-    RemoteCallStart,
+    InteractiveCall, RecordedShell, RemoteCallId, RemoteCallOutcome, RemoteCallReport,
+    RemoteCallSink, RemoteCallStart,
 };
 pub use redact::{command_head, scrub_credentials, tail, STDERR_TAIL_CHARS};
 pub use ssh::SshShell;
@@ -296,6 +296,14 @@ pub trait RemoteShell: Send + Sync {
 
     /// The local command line a PTY runs to be `command`'s terminal on the target.
     fn interactive(&self, command: &str) -> InteractiveCommand;
+
+    /// [`Self::interactive`], and the recorded call it is when this shell records its calls
+    /// (a [`RecordedShell`], or a shell wrapping one): told as started now, and settled by the
+    /// caller with how the command started (`#start-tab` 2/8). A shell that records nothing hands
+    /// back no call.
+    fn interactive_call(&self, command: &str) -> (InteractiveCommand, Option<InteractiveCall>) {
+        (self.interactive(command), None)
+    }
 
     /// The bytes of the file at `path` on the target. A file that cannot be read is
     /// [`RemoteShellError::Exited`] with what the target said.

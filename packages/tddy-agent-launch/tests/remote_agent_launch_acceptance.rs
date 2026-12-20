@@ -24,7 +24,10 @@ use tddy_cli_sessions::cli_session_manager::CliSessionManager;
 use tddy_coding_agent_specs::slots::RenderedSlots;
 use tddy_coding_agent_specs::CodingAgentSpec;
 use tddy_core::session_pointer::{SessionPointer, SessionPointerOwner};
-use tddy_remote_shell::SshShell;
+use tddy_remote_shell::{
+    RecordedShell, RemoteCallId, RemoteCallOutcome, RemoteCallReport, RemoteCallSink,
+    RemoteCallStart, RemoteShell, SshShell,
+};
 use tddy_testing_commons::wait::{eventually, eventually_awaiting};
 
 /// The ssh `Host` alias the session's target is known by.
@@ -688,13 +691,76 @@ impl ADaemon {
         start_timeout: Duration,
         tmux: bool,
     ) -> Result<RemoteLaunched, RemoteLaunchError> {
+        self.launches_through(
+            target.shell(),
+            program,
+            target,
+            pointer,
+            slots,
+            start_timeout,
+            tmux,
+            vec![(LAUNCH_SET.to_string(), "https://route.example".to_string())],
+        )
+        .await
+    }
+
+    /// [`Self::launches`] `agent` through a shell that records each call it makes on `target`,
+    /// with `launch_env` as the launch's own environment; and what the shell recorded.
+    async fn launches_recorded_with(
+        &self,
+        agent: &AStubAgent,
+        target: &ATarget,
+        launch_env: Vec<(String, String)>,
+    ) -> (Result<RemoteLaunched, RemoteLaunchError>, Arc<ACallLog>) {
+        let log = Arc::new(ACallLog::default());
+        let launched = self
+            .launches_through(
+                Arc::new(RecordedShell::new(target.shell(), log.clone())),
+                &agent.program(),
+                target,
+                None,
+                &RenderedSlots::default(),
+                START_TIMEOUT,
+                false,
+                launch_env,
+            )
+            .await;
+        (launched, log)
+    }
+
+    /// [`Self::launches_recorded_with`] the launch's usual environment.
+    async fn launches_recorded(
+        &self,
+        agent: &AStubAgent,
+        target: &ATarget,
+    ) -> (Result<RemoteLaunched, RemoteLaunchError>, Arc<ACallLog>) {
+        self.launches_recorded_with(
+            agent,
+            target,
+            vec![(LAUNCH_SET.to_string(), "https://route.example".to_string())],
+        )
+        .await
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    async fn launches_through(
+        &self,
+        shell: Arc<dyn RemoteShell>,
+        program: &Path,
+        target: &ATarget,
+        pointer: Option<&SessionPointer>,
+        slots: &RenderedSlots,
+        start_timeout: Duration,
+        tmux: bool,
+        launch_env: Vec<(String, String)>,
+    ) -> Result<RemoteLaunched, RemoteLaunchError> {
         launch_on_target(
             &tddy_fs::DiskFs,
             &the_acme_agent(program),
             &TemplateParams::new().with("model", MODEL),
             slots,
             RemoteLaunch {
-                shell: target.shell(),
+                shell,
                 worktree: &target.worktree(),
                 session_dir: &self.session_dir,
                 pointer,
@@ -709,7 +775,7 @@ impl ADaemon {
                 session_id: SESSION_ID,
                 session_type: SESSION_TYPE,
                 model: MODEL,
-                env: vec![(LAUNCH_SET.to_string(), "https://route.example".to_string())],
+                env: launch_env,
                 os_user: None,
             },
             None,
@@ -1281,4 +1347,294 @@ async fn ending_a_tmux_run_whose_session_is_gone_is_not_an_error() {
 
     // Then
     assert_eq!(ended, Ok(()));
+}
+
+// ---------------------------------------------------------------------------------------------
+// The launch call (`#start-tab` 2/8): the interactive call that starts the agent is one of the
+// start's recorded remote calls — told as started when its client is built, settled once the
+// agent's start is judged.
+
+/// What a recording shell was told, in the order it was told.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum ACallEvent {
+    Started(RemoteCallStart),
+    Ended(RemoteCallReport),
+}
+
+/// A sink that keeps every call event it is told.
+#[derive(Default)]
+struct ACallLog {
+    events: std::sync::Mutex<Vec<ACallEvent>>,
+}
+
+impl RemoteCallSink for ACallLog {
+    fn started(&self, call: RemoteCallStart) {
+        self.events.lock().unwrap().push(ACallEvent::Started(call));
+    }
+
+    fn report(&self, call: RemoteCallReport) {
+        self.events.lock().unwrap().push(ACallEvent::Ended(call));
+    }
+}
+
+/// What a launch call's remote command begins with: entering the worktree and readying the pid file
+/// its agent's pid is written to.
+fn the_launch_commands_head(target: &ATarget) -> String {
+    format!(
+        "cd '{}' && mkdir -p .tddy/agents && printf %s",
+        target.worktree().display()
+    )
+}
+
+impl ACallLog {
+    fn events(&self) -> Vec<ACallEvent> {
+        self.events.lock().unwrap().clone()
+    }
+
+    /// The call the launch started its agent with, as it was told started.
+    fn the_launch_call(&self, target: &ATarget) -> RemoteCallStart {
+        let head = the_launch_commands_head(target);
+        let launches: Vec<RemoteCallStart> = self
+            .events()
+            .into_iter()
+            .filter_map(|event| match event {
+                ACallEvent::Started(call) if call.command.starts_with(&head) => Some(call),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(launches.len(), 1, "one launch call was told: {launches:?}");
+        launches[0].clone()
+    }
+
+    /// How the call `id` was reported ended, each time it was.
+    fn endings_of(&self, id: RemoteCallId) -> Vec<RemoteCallReport> {
+        self.events()
+            .into_iter()
+            .filter_map(|event| match event {
+                ACallEvent::Ended(report) if report.id == id => Some(report),
+                _ => None,
+            })
+            .collect()
+    }
+
+    /// Where, among the events, the call `id` was told started.
+    fn position_started(&self, id: RemoteCallId) -> usize {
+        self.events()
+            .iter()
+            .position(|event| matches!(event, ACallEvent::Started(call) if call.id == id))
+            .expect("the call was told started")
+    }
+
+    /// Where, among the events, the first liveness probe of the agent was told started.
+    fn position_of_the_first_liveness_probe(&self) -> usize {
+        self.events()
+            .iter()
+            .position(
+                |event| matches!(event, ACallEvent::Started(call) if call.command.starts_with("kill -0 ")),
+            )
+            .expect("the agent's liveness was probed")
+    }
+}
+
+#[tokio::test]
+async fn the_launch_call_is_reported_started_before_the_agent_is_judged_started() {
+    // Given an agent that stays up on a reachable target
+    let target = a_target_with_a_login_of_its_own();
+    let agent = an_agent_that_stays_up_on(&target);
+    let daemon = a_daemon();
+
+    // When it is launched through a recording shell
+    let (launched, log) = daemon.launches_recorded(&agent, &target).await;
+    launched.expect("the agent is launched on the target");
+
+    // Then the launch call was told started before the agent's liveness was first probed
+    let launch = log.the_launch_call(&target);
+    assert!(
+        log.position_started(launch.id) < log.position_of_the_first_liveness_probe(),
+        "{:#?}",
+        log.events()
+    );
+}
+
+#[tokio::test]
+async fn the_launch_call_names_the_target_and_the_remote_agent_command() {
+    // Given
+    let target = a_target_with_a_login_of_its_own();
+    let agent = an_agent_that_stays_up_on(&target);
+    let daemon = a_daemon();
+
+    // When
+    let (launched, log) = daemon.launches_recorded(&agent, &target).await;
+    launched.expect("the agent is launched on the target");
+
+    // Then
+    let launch = log.the_launch_call(&target);
+    assert_eq!(
+        (
+            launch.address.to_string(),
+            launch
+                .command
+                .starts_with(&the_launch_commands_head(&target)),
+        ),
+        (format!("ssh target {TARGET_ALIAS}"), true)
+    );
+}
+
+#[tokio::test]
+async fn a_started_agent_settles_the_launch_call_attached_with_its_duration() {
+    // Given
+    let target = a_target_with_a_login_of_its_own();
+    let agent = an_agent_that_stays_up_on(&target);
+    let daemon = a_daemon();
+
+    // When
+    let (launched, log) = daemon.launches_recorded(&agent, &target).await;
+    launched.expect("the agent is launched on the target");
+
+    // Then the call was reported once, attached, having lasted at least the startup window
+    let launch = log.the_launch_call(&target);
+    let endings = log.endings_of(launch.id);
+    assert_eq!(
+        endings
+            .iter()
+            .map(|ended| (ended.outcome.clone(), ended.duration >= STARTUP_WINDOW))
+            .collect::<Vec<_>>(),
+        vec![(RemoteCallOutcome::Attached, true)]
+    );
+}
+
+#[tokio::test]
+async fn an_agent_that_exits_in_its_startup_window_settles_the_launch_call_exited_with_its_code() {
+    // Given an agent on the target that exits as soon as it is started
+    let target = a_target_with_a_login_of_its_own();
+    let agent = an_agent_that_exits_at_once_on(&target);
+    let daemon = a_daemon();
+
+    // When
+    let (launched, log) = daemon.launches_recorded(&agent, &target).await;
+    assert!(
+        launched.is_err(),
+        "a launch whose agent exits at once fails"
+    );
+
+    // Then the call was reported once, exited with the agent's own status
+    let launch = log.the_launch_call(&target);
+    assert_eq!(
+        log.endings_of(launch.id)
+            .into_iter()
+            .map(|ended| ended.outcome)
+            .collect::<Vec<_>>(),
+        vec![RemoteCallOutcome::Exited {
+            code: AGENT_FAILURE_STATUS
+        }]
+    );
+}
+
+/// A session token the launch hands its agent.
+const A_SESSION_TOKEN: &str = "tok-7f3a9c-s3cret";
+
+/// A shell that keeps every interactive command it is asked for, whole, and otherwise is `inner`.
+struct KeepingInteractiveCommands {
+    inner: Arc<SshShell>,
+    asked: std::sync::Mutex<Vec<String>>,
+}
+
+#[async_trait::async_trait]
+impl RemoteShell for KeepingInteractiveCommands {
+    fn address(&self) -> tddy_remote_shell::ShellAddress {
+        self.inner.address()
+    }
+
+    fn agent_forwarding(&self) -> tddy_remote_shell::AgentForwarding {
+        self.inner.agent_forwarding()
+    }
+
+    async fn exec(
+        &self,
+        request: tddy_remote_shell::ExecRequest,
+    ) -> Result<tddy_remote_shell::ExecOutput, tddy_remote_shell::RemoteShellError> {
+        self.inner.exec(request).await
+    }
+
+    async fn exec_observed(
+        &self,
+        request: tddy_remote_shell::ExecRequest,
+        observer: &dyn tddy_remote_shell::ExecObserver,
+    ) -> Result<tddy_remote_shell::ExecOutput, tddy_remote_shell::RemoteShellError> {
+        self.inner.exec_observed(request, observer).await
+    }
+
+    async fn exec_streamed(
+        &self,
+        command: &str,
+    ) -> Result<tddy_remote_shell::StreamedExec, tddy_remote_shell::RemoteShellError> {
+        self.inner.exec_streamed(command).await
+    }
+
+    fn interactive(&self, command: &str) -> tddy_remote_shell::InteractiveCommand {
+        self.asked.lock().unwrap().push(command.to_string());
+        self.inner.interactive(command)
+    }
+}
+
+#[tokio::test]
+async fn no_session_token_survives_in_the_launch_command_as_the_recorder_keeps_it() {
+    // Given a launch whose own environment carries the session token and a credentialed URL, through
+    // a recording shell over one that keeps each interactive command whole
+    let target = a_target_with_a_login_of_its_own();
+    let agent = an_agent_that_stays_up_on(&target);
+    let daemon = a_daemon();
+    let keeping = Arc::new(KeepingInteractiveCommands {
+        inner: target.shell(),
+        asked: Default::default(),
+    });
+    let log = Arc::new(ACallLog::default());
+
+    // When
+    daemon
+        .launches_through(
+            Arc::new(RecordedShell::new(keeping.clone(), log.clone())),
+            &agent.program(),
+            &target,
+            None,
+            &RenderedSlots::default(),
+            START_TIMEOUT,
+            false,
+            vec![
+                (
+                    "TDDY_REMOTE_SESSION_TOKEN".to_string(),
+                    A_SESSION_TOKEN.to_string(),
+                ),
+                (
+                    LAUNCH_SET.to_string(),
+                    "https://bot:s3cret-token@route.example".to_string(),
+                ),
+            ],
+        )
+        .await
+        .expect("the agent is launched on the target");
+
+    // Then the launch command carries the token to the target, yet the command as the recorder
+    // keeps it — scrubbed, before any truncation — carries neither secret, and no event the
+    // recording shell told does
+    let launch_command = keeping
+        .asked
+        .lock()
+        .unwrap()
+        .iter()
+        .find(|command| command.starts_with(&the_launch_commands_head(&target)))
+        .cloned()
+        .expect("the launch asked for its interactive command");
+    let as_kept = tddy_remote_shell::scrub_credentials(&launch_command);
+    let told = format!("{:?}", log.events());
+    assert_eq!(
+        (
+            launch_command.contains(A_SESSION_TOKEN),
+            as_kept.contains(A_SESSION_TOKEN),
+            as_kept.contains("s3cret-token"),
+            told.contains(A_SESSION_TOKEN) || told.contains("s3cret-token"),
+        ),
+        (true, false, false, false),
+        "kept: {as_kept}"
+    );
 }

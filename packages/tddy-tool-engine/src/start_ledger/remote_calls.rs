@@ -18,6 +18,8 @@ pub enum RemoteCallOutcome {
     TimedOut,
     /// The transport could not reach the target; nothing ran.
     Unreachable,
+    /// The agent launch call: its command started and keeps running (`#start-tab` 2/8).
+    Attached,
 }
 
 /// One command a start ran on its target, as `GetSessionStart` lists it.
@@ -55,6 +57,7 @@ pub(super) fn remote_call_record(call: StartRemoteCall) -> RemoteCallRecord {
     let outcome = match StartCallOutcome::try_from(call.outcome) {
         Ok(StartCallOutcome::TimedOut) => RemoteCallOutcome::TimedOut,
         Ok(StartCallOutcome::Unreachable) => RemoteCallOutcome::Unreachable,
+        // TODO(launch-call): implement — `OUTCOME_ATTACHED` folds to `Attached`.
         _ => RemoteCallOutcome::Exited,
     };
     RemoteCallRecord {

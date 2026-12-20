@@ -26,6 +26,10 @@ pub enum RemoteCallOutcome {
     TimedOut,
     /// The transport could not reach the target; nothing ran.
     Unreachable,
+    /// An interactive call whose command started and keeps running: its caller judged it started
+    /// (the agent outlived its startup window) and settled it while its client still runs
+    /// (`#start-tab` 2/8).
+    Attached,
 }
 
 /// Which call a [`RemoteCallStart`], a [`RemoteCallSink::output`] line and a [`RemoteCallReport`]
@@ -74,6 +78,50 @@ pub trait RemoteCallSink: Send + Sync {
 
     /// The call ended.
     fn report(&self, call: RemoteCallReport);
+}
+
+/// An interactive call a [`RecordedShell`] has told its sink of as started, still to be reported
+/// (`#start-tab` 2/8).
+///
+/// [`RemoteShell::interactive_call`] hands it out with the [`InteractiveCommand`] it records: the
+/// command runs in a client the shell does not own, so its caller — who judges how the command
+/// started — settles it with the outcome it judged, once.
+pub struct InteractiveCall {
+    id: RemoteCallId,
+    address: ShellAddress,
+    command: String,
+    started: Instant,
+    sink: Arc<dyn RemoteCallSink>,
+}
+
+impl std::fmt::Debug for InteractiveCall {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("InteractiveCall")
+            .field("id", &self.id)
+            .field("address", &self.address)
+            .field("command", &self.command)
+            .finish_non_exhaustive()
+    }
+}
+
+impl InteractiveCall {
+    /// The id the call's [`RemoteCallStart`] carried.
+    pub fn id(&self) -> RemoteCallId {
+        self.id
+    }
+
+    /// Reports the call to its sink as ended with `outcome`, the time since it was told as started
+    /// as its duration, and an empty stderr tail.
+    pub fn settle(self, outcome: RemoteCallOutcome) {
+        // TODO(launch-call): implement — report the call to its sink, once.
+        let _ = (
+            outcome,
+            &self.address,
+            &self.command,
+            self.started,
+            &self.sink,
+        );
+    }
 }
 
 /// `inner`, reporting each of its calls to `sink`.
@@ -143,6 +191,12 @@ impl RemoteShell for RecordedShell {
 
     fn interactive(&self, command: &str) -> InteractiveCommand {
         self.inner.interactive(command)
+    }
+
+    fn interactive_call(&self, command: &str) -> (InteractiveCommand, Option<InteractiveCall>) {
+        // TODO(launch-call): implement — tell the sink the call started (command head, scrubbed)
+        // and hand back the call to settle.
+        self.inner.interactive_call(command)
     }
 }
 

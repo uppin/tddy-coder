@@ -85,6 +85,9 @@ impl RemoteShell for PinnedAgentShell {
         self.inner.interactive(&command_with_pinned_agent(command))
     }
 
+    // TODO(launch-call): implement — forward `interactive_call` to `inner` with the pinned command,
+    // so a recorded shell inside this one still records its interactive call.
+
     async fn read_file(&self, path: &str) -> Result<Vec<u8>, RemoteShellError> {
         self.inner.read_file(path).await
     }

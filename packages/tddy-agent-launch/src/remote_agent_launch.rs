@@ -10,6 +10,8 @@
 //! PRD: docs/ft/daemon/1-WIP/PRD-2026-11-15-remote-shell-ssh-agent-launch.md.
 
 mod agent_probe;
+#[allow(dead_code)] // TODO(launch-call): remove once `launch_on_target` settles its call.
+mod launch_call;
 mod session_files;
 mod startup;
 mod tab_launch_status;

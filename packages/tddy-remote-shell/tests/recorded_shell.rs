@@ -285,3 +285,168 @@ async fn a_told_stderr_line_never_carries_a_credential() {
     assert_eq!(lines.len(), 1, "the line is told: {lines:?}");
     assert!(!lines[0].1.contains("s3cret-token"), "{lines:?}");
 }
+
+// ---------------------------------------------------------------------------------------------
+// The interactive call (`#start-tab` 2/8): the PTY call that starts an agent is one recorded call,
+// told as started when it is built and reported when its caller settles it.
+
+#[test]
+fn an_interactive_call_from_a_recorded_shell_is_told_as_started_with_its_command() {
+    // Given
+    let target = InMemoryShell::new("remote-dev");
+    let (shell, sink) = recorded(&target);
+
+    // When
+    let (command, call) = shell.interactive_call("claude --session-id s-1");
+
+    // Then — told as started, its client unchanged, and a call to settle
+    assert_eq!(
+        (
+            sink.started_calls()
+                .iter()
+                .map(|started| (started.address.to_string(), started.command.clone()))
+                .collect::<Vec<_>>(),
+            command,
+            call.is_some(),
+        ),
+        (
+            vec![(
+                target.address().to_string(),
+                "claude --session-id s-1".to_string()
+            )],
+            target.interactive("claude --session-id s-1"),
+            true,
+        )
+    );
+}
+
+#[test]
+fn settling_an_interactive_call_reports_it_once_under_its_id_with_its_outcome() {
+    // Given
+    let target = InMemoryShell::new("remote-dev");
+    let (shell, sink) = recorded(&target);
+    let (_, call) = shell.interactive_call("claude --session-id s-1");
+
+    // When
+    call.expect("a recorded shell's interactive call")
+        .settle(RemoteCallOutcome::Attached);
+
+    // Then
+    let started = sink.started_calls();
+    assert_eq!(
+        sink.reported()
+            .iter()
+            .map(|report| (report.id, said(report)))
+            .collect::<Vec<_>>(),
+        vec![(
+            started[0].id,
+            (
+                target.address().to_string(),
+                "claude --session-id s-1".to_string(),
+                RemoteCallOutcome::Attached,
+                String::new(),
+            )
+        )]
+    );
+}
+
+#[test]
+fn an_interactive_calls_recorded_command_never_carries_a_credential() {
+    // Given
+    let target = InMemoryShell::new("remote-dev");
+    let (shell, sink) = recorded(&target);
+
+    // When
+    let _ = shell.interactive_call(
+        "git clone https://bot:s3cret-token@example.com/acme/repo.git /srv/repo && claude",
+    );
+
+    // Then
+    let shown = format!("{:?}", sink.started_calls());
+    assert!(
+        !shown.contains("s3cret-token") && shown.contains("example.com"),
+        "{shown}"
+    );
+}
+
+/// A session token the daemon hands an agent, as a launch command assigns it inside a login shell's
+/// single-quoted command.
+const A_SESSION_TOKEN: &str = "tok-7f3a9c-s3cret";
+
+/// An API key an agent's spec passes on.
+const AN_API_KEY: &str = "sk-ant-s3cret-key";
+
+/// A launch command whose first 200 characters assign the token and the key, in the escaped form a
+/// login shell's `-lc '…'` carries them.
+fn a_launch_command_assigning_secrets() -> String {
+    format!(
+        "exec \"${{SHELL:-/bin/sh}}\" -lc 'exec env -i TDDY_REMOTE_SESSION_TOKEN='\\''{A_SESSION_TOKEN}'\\'' \
+         ANTHROPIC_API_KEY={AN_API_KEY} claude --session-id s-1'"
+    )
+}
+
+#[test]
+fn an_interactive_calls_recorded_command_names_a_secret_variable_but_never_its_value() {
+    // Given
+    let target = InMemoryShell::new("remote-dev");
+    let (shell, sink) = recorded(&target);
+
+    // When
+    let _ = shell.interactive_call(&a_launch_command_assigning_secrets());
+
+    // Then
+    let shown = format!("{:?}", sink.started_calls());
+    assert_eq!(
+        (
+            shown.contains("TDDY_REMOTE_SESSION_TOKEN"),
+            shown.contains(A_SESSION_TOKEN),
+            shown.contains(AN_API_KEY),
+        ),
+        (true, false, false),
+        "{shown}"
+    );
+}
+
+#[tokio::test]
+async fn a_reported_call_never_carries_a_secret_variables_value() {
+    // Given a target that answers a command assigning a session token and an API key
+    let target = InMemoryShell::new("remote-dev");
+    let command = a_launch_command_assigning_secrets();
+    target.answers(
+        command.clone(),
+        ExecOutput {
+            status: 0,
+            stdout: Vec::new(),
+            stderr: Vec::new(),
+        },
+    );
+    let (shell, sink) = recorded(&target);
+
+    // When
+    shell
+        .exec(ExecRequest::new(command))
+        .await
+        .expect("the command runs");
+
+    // Then neither its start nor its report carries either value
+    let shown = format!("{:?} {:?}", sink.started_calls(), sink.reported());
+    assert!(
+        !shown.contains(A_SESSION_TOKEN) && !shown.contains(AN_API_KEY),
+        "{shown}"
+    );
+}
+
+#[test]
+fn an_unrecorded_shells_interactive_call_carries_no_call_to_settle() {
+    // Given
+    let target = InMemoryShell::new("remote-dev");
+
+    // When
+    let (command, call) = target.interactive_call("claude --session-id s-1");
+
+    // Then
+    assert_eq!(
+        (command, call.is_none()),
+        (target.interactive("claude --session-id s-1"), true)
+    );
+}

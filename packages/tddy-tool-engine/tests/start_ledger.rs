@@ -662,3 +662,32 @@ async fn a_step_that_says_what_it_waits_on_keeps_it_in_the_ledger() {
         })
     );
 }
+
+#[tokio::test]
+async fn an_attached_launch_call_is_recorded_with_outcome_attached_and_no_exit_code() {
+    // Given a begun start whose agent launch call is in flight
+    let (_dir, ledger, start, start_id) = a_begun_start().await;
+    start.send(a_call_began(9, "claude --session-id s-1"));
+
+    // When the launch call settles attached: the agent started and its client keeps running
+    start.send(Event::RemoteCall(StartRemoteCall {
+        host: "coder target ada/remote-big".to_string(),
+        command: "claude --session-id s-1".to_string(),
+        duration_ms: 41_000,
+        outcome: Outcome::Attached as i32,
+        exit_code: 0,
+        stderr_tail: String::new(),
+        call_id: 9,
+    }));
+
+    // Then
+    let record = eventually(&ledger, &start_id, |r| r.remote_calls.len() == 1).await;
+    assert_eq!(
+        (
+            record.remote_calls[0].outcome,
+            record.remote_calls[0].exit_code,
+            record.in_flight_remote_calls.len(),
+        ),
+        (RemoteCallOutcome::Attached, None, 0)
+    );
+}
