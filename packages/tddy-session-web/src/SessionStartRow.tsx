@@ -19,6 +19,8 @@ export function SessionStartRow(props: {
   onDismiss: (start: SessionStart) => void;
   /** Why the last dismiss was refused, shown in place of the error; `null` when it was not. */
   dismissRefusal?: string | null;
+  /** Opens the start's view (`#start-tab` 5/8): the row is a link to its Progress tab. */
+  onOpen?: (start: SessionStart) => void;
 }): React.ReactElement | null {
   const { start, onDismiss, dismissRefusal } = props;
   const taskId = start.taskId;

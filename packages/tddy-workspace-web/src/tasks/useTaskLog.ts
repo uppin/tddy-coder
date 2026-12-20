@@ -16,6 +16,7 @@ import {
   TaskService,
   TaskStatusProto,
   type TaskLogLine,
+  type TaskLogTag,
 } from "tddy-client-web/gen/tasks_pb";
 import { tddyDebug, useAuth, useDaemonClient, useDaemonClientFor } from "tddy-client-web";
 
@@ -37,6 +38,8 @@ export interface TaskLogLineView {
   unixMs: bigint;
   stream: TaskLogStream;
   text: string;
+  /** What the line reports, when its writer tagged it (`#start-tab` 1/8); absent on plain lines. */
+  tag?: TaskLogTag;
 }
 
 export interface UseTaskLogArgs {
@@ -76,6 +79,7 @@ function streamOf(line: TaskLogLine): TaskLogStream {
 }
 
 function viewOf(line: TaskLogLine): TaskLogLineView {
+  // TODO(progress-tab): carry `line.tag` — the start view folds its steps from the tags.
   return { offset: line.offset, unixMs: line.unixMs, stream: streamOf(line), text: line.text };
 }
 

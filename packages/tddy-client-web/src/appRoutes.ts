@@ -130,6 +130,39 @@ export function parseSessionsProjectSettings(location: {
   return { projectId, host: location.params[PROJECT_SETTINGS_HOST_PARAM] ?? null };
 }
 
+/** The segment a start's view is routed under: `/sessions/start/:taskId` (`#start-tab` 5/8). */
+export const SESSIONS_START_SEGMENT = "start";
+
+/** The query param naming the host that runs a start (`?host=<daemon_instance_id>`). */
+export const SESSIONS_START_HOST_PARAM = "host";
+
+/** A start's view: its task, and the host that runs it — where its log, cancel and dismiss go. */
+export interface SessionsDrawerStartRoute {
+  taskId: string;
+  host: string;
+}
+
+/** Builds `/sessions/start/:taskId?host=<host>` for a start running on `host`. */
+export function sessionsDrawerPathForStart(taskId: string, host: string): string {
+  // TODO(progress-tab): implement
+  void taskId;
+  void host;
+  return SESSIONS_DRAWER_ROUTE;
+}
+
+/**
+ * Which start's view is open, and on which host — read from `/sessions/start/:taskId` and its
+ * `host` param; `null` for any other path, and for a start path that names no host.
+ */
+export function parseSessionsDrawerStart(location: {
+  path: string;
+  params: Readonly<Record<string, string>>;
+}): SessionsDrawerStartRoute | null {
+  // TODO(progress-tab): implement
+  void location;
+  return null;
+}
+
 /** Builds a `/sessions/:id` deep-link path for the given session id. */
 export function sessionsDrawerPathForSession(sessionId: string): string {
   return `${SESSIONS_DRAWER_ROUTE}/${encodeURIComponent(sessionId)}`;
@@ -183,6 +216,7 @@ export function isSessionsDrawerPath(pathname: string): boolean {
     parseSessionsProjectHomeSetupProjectId(pathname) !== null ||
     parseSessionsProjectNew(pathname) !== null ||
     parseSessionsProjectSettings({ path: pathname, params: {} }) !== null
+    // TODO(progress-tab): `/sessions/start/:taskId` is the drawer's too.
   );
 }
 
