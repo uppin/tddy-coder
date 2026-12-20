@@ -236,6 +236,46 @@ impl ARunningDaemon {
             .map(tddy_rpc::Response::into_inner)
     }
 
+    /// [`Self::unlock_vault`], as a request stamped with `metadata` — a caller on a given transport.
+    pub async fn unlock_vault_from(
+        &self,
+        metadata: RequestMetadata,
+        session_token: &str,
+        passphrase: &str,
+        create: bool,
+    ) -> Result<UnlockVaultResponse, Status> {
+        self.service
+            .unlock_vault(Request::with_metadata(
+                UnlockVaultRequest {
+                    session_token: session_token.to_string(),
+                    passphrase: passphrase.to_string(),
+                    create,
+                },
+                metadata,
+            ))
+            .await
+            .map(tddy_rpc::Response::into_inner)
+    }
+
+    /// [`Self::reset_vault`], as a request stamped with `metadata`.
+    pub async fn reset_vault_from(
+        &self,
+        metadata: RequestMetadata,
+        session_token: &str,
+        new_passphrase: &str,
+    ) -> Result<ResetVaultResponse, Status> {
+        self.service
+            .reset_vault(Request::with_metadata(
+                ResetVaultRequest {
+                    session_token: session_token.to_string(),
+                    new_passphrase: new_passphrase.to_string(),
+                },
+                metadata,
+            ))
+            .await
+            .map(tddy_rpc::Response::into_inner)
+    }
+
     pub async fn status(&self, session_token: &str) -> GetAuthStatusResponse {
         self.service
             .get_auth_status(Request::direct(GetAuthStatusRequest {

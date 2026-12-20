@@ -178,6 +178,10 @@ async fn handle_rpc<S: tddy_rpc::RpcService>(
 
 /// Every request this router hands the bridge arrived over HTTP, stamped here rather than read
 /// from a header a client could set.
+///
+/// TODO(loopback-secret-transport): stamp the connection's peer (`ConnectInfo<SocketAddr>`, when
+/// the server provides it) and whether a `Forwarded` / `X-Forwarded-For` header was present, with
+/// `RequestMetadata::over_http_from`.
 fn over_http() -> RequestMetadata {
     RequestMetadata::over(RequestTransport::Http)
 }

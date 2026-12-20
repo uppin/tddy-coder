@@ -181,6 +181,25 @@ where
     Ok(())
 }
 
+/// Same as [`serve_web_bundle_with_shutdown`], on a `listener` the caller already bound — so the
+/// server is reachable the moment this is called, with no bind to wait for.
+///
+/// Every RPC the router serves is handed its connection's peer address (`ConnectInfo`), which is
+/// how a service tells a loopback caller from one elsewhere.
+pub async fn serve_web_bundle_on<F>(
+    listener: tokio::net::TcpListener,
+    bundle_path: PathBuf,
+    rpc_router: Option<Router>,
+    client_config: Option<ClientConfig>,
+    shutdown: F,
+) -> anyhow::Result<()>
+where
+    F: std::future::Future<Output = ()> + Send + 'static,
+{
+    let _ = (listener, bundle_path, rpc_router, client_config, shutdown);
+    todo!("TODO(loopback-secret-transport): serve on the bound listener with connect info")
+}
+
 /// How long an accepted web connection may sit silent before the kernel starts probing
 /// it, how often it probes, and how many unanswered probes end it.
 ///

@@ -7,6 +7,14 @@ import { inputClassName, labelClassName } from "tddy-ui-web";
 
 type Mode = "unlock" | "create" | "reset";
 
+export interface CredentialVaultPromptProps {
+  /**
+   * The page's origin; defaults to `window.location.origin`. The daemon accepts a passphrase only
+   * from its own machine, so a page elsewhere says where to type it instead of offering a field.
+   */
+  origin?: string;
+}
+
 /**
  * Asks a signed-in operator for their credential vault passphrase while the daemon holds the vault
  * closed — `LOCKED` (it restarted, or this is a browser without an unlock key) or `UNINITIALIZED`
@@ -19,7 +27,10 @@ type Mode = "unlock" | "create" | "reset";
  * Renders nothing for an open vault or a login the daemon keeps no vault for. "Not now" hides it
  * until the vault's state next changes — the rest of the app works without the vault.
  */
-export function CredentialVaultPrompt() {
+export function CredentialVaultPrompt({ origin = window.location.origin }: CredentialVaultPromptProps = {}) {
+  // TODO(loopback-secret-transport): when `isThisMachineOrigin(origin)` is false, show where to type
+  // the passphrase (`credential-vault-this-machine-only`) instead of the passphrase field.
+  void origin;
   const { isAuthenticated, vaultState, unlockVault, resetVault } = useAuth();
   const refreshDerivedHosts = useRefreshDerivedHosts();
   const [resetting, setResetting] = useState(false);

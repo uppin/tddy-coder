@@ -41,13 +41,30 @@ pub enum RequestTransport {
     Direct,
 }
 
+/// Who sent an HTTP request, as the receiving server saw the connection.
+///
+/// Stamped by the server from the accepted TCP connection and the request's headers — never read
+/// from the request body. A forwarding header can only make a call look *less* local: a reverse
+/// proxy on this machine relays callers from elsewhere, so a request carrying one is not taken to
+/// come from this machine whatever its connection's address.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct HttpCaller {
+    /// The address of the connection's other end.
+    pub peer: std::net::SocketAddr,
+    /// Whether the request carried a `Forwarded` or `X-Forwarded-For` header.
+    pub forwarded: bool,
+}
+
 /// Metadata attached to an incoming RPC request.
 ///
-/// Built only through [`Self::over`], which names the transport: the field is private so neither a
-/// struct literal nor a `Default` can produce metadata that did not choose one.
+/// Built only through [`Self::over`] or [`Self::over_http_from`], which name the transport: the
+/// fields are private so neither a struct literal nor a `Default` can produce metadata that did not
+/// choose one.
 #[derive(Debug, Clone)]
 pub struct RequestMetadata {
     transport: RequestTransport,
+    /// For an HTTP request whose server knew the connection, who sent it.
+    http_caller: Option<HttpCaller>,
     /// Sender identity from the transport envelope (e.g. LiveKit participant identity). Written by
     /// the sender, so it is a routing hint, never an authority.
     pub sender_identity: Option<String>,
@@ -58,8 +75,23 @@ impl RequestMetadata {
     pub fn over(transport: RequestTransport) -> Self {
         Self {
             transport,
+            http_caller: None,
             sender_identity: None,
         }
+    }
+
+    /// Metadata for a request received over HTTP on a connection from `peer`; `forwarded` says
+    /// whether the request carried a forwarding header.
+    pub fn over_http_from(peer: std::net::SocketAddr, forwarded: bool) -> Self {
+        Self {
+            http_caller: Some(HttpCaller { peer, forwarded }),
+            ..Self::over(RequestTransport::Http)
+        }
+    }
+
+    /// Who sent this request, when it came over HTTP from a server that knew the connection.
+    pub fn http_caller(&self) -> Option<HttpCaller> {
+        self.http_caller
     }
 
     /// The same metadata, carrying the identity the sender's envelope named.

@@ -35,7 +35,9 @@ See [`2026-12-20-vault-prompt-loopback-secrets-initial-discovery.md`](./2026-12-
     `permission_denied` naming `what` and where it can be typed.
 - `tddy-connectrpc`: `handle_rpc` reads `ConnectInfo<SocketAddr>` and the `Forwarded` /
   `X-Forwarded-For` headers and stamps `over_http_from`.
-- `tddy-coder`: `web_server.rs` serves with connect info (`into_make_service_with_connect_info::<SocketAddr>`).
+- `tddy-coder`: `web_server.rs` serves with connect info (`into_make_service_with_connect_info::<SocketAddr>`);
+  new `serve_web_bundle_on(listener, ..)` serves on a listener the caller bound (the existing
+  `serve_web_bundle_with_shutdown` binds, then delegates to it) — so a test needs no readiness wait.
 - `tddy-github`: `UnlockVault` and `ResetVault` call `require_this_machine` **before** any
   derivation, throttle turn or backoff count.
 - `tddy-workspace-web`: `CredentialVaultPrompt` shows the refusal instead of the passphrase field
@@ -82,7 +84,8 @@ and its accessors, and the failing tests below. The handlers and the router are 
 - [`tddy-connectrpc`](../../packages/tddy-connectrpc/) — `router.rs`
 - [`tddy-coder`](../../packages/tddy-coder/) — `web_server.rs`
 - [`tddy-github`](../../packages/tddy-github/) — `auth_service/vault.rs`
-- [`tddy-workspace-web`](../../packages/tddy-workspace-web/) — `signin/CredentialVaultPrompt.tsx`
+- [`tddy-daemon-auth`](../../packages/tddy-daemon-auth/) — tests only (the vault RPC harness lives here)
+- [`tddy-workspace-web`](../../packages/tddy-workspace-web/) — `signin/CredentialVaultPrompt.tsx`, new `signin/thisMachineOrigin.ts`
 
 ## Summary
 
@@ -134,18 +137,22 @@ with an injected origin (Cypress itself runs on localhost).
 
 | Test | File | Validates |
 |---|---|---|
-| `a_loopback_http_caller_without_a_forwarding_header_is_on_this_machine` | `packages/tddy-rpc/src/locality.rs` (tests) | 127.0.0.1 and ::1 local |
+| `a_loopback_http_caller_without_a_forwarding_header_is_on_this_machine` | `packages/tddy-rpc/src/locality.rs` (tests) | 127.0.0.0/8 and ::1 local |
+| `an_http_call_whose_server_did_not_know_the_connection_is_elsewhere` | same | no peer → fail closed |
+| `a_secret_from_elsewhere_is_refused_naming_it_and_where_to_type_it` | same | permission_denied text |
+| `a_secret_from_this_machine_is_accepted` | same | Ok |
 | `a_lan_http_caller_is_elsewhere` | same | 192.168.x / 10.x not local |
 | `a_forwarded_loopback_request_is_elsewhere` | same | header makes it non-local |
 | `desktop_ipc_unix_socket_and_direct_calls_are_on_this_machine` | same | InProcess, UnixSocket, Direct |
 | `livekit_grpc_and_pipe_calls_are_elsewhere` | same | fail closed |
 | `the_router_stamps_the_connection_peer_and_the_forwarding_header` | `packages/tddy-connectrpc/tests/router_stamps_caller_address.rs` | injected `ConnectInfo` → metadata |
 | `the_web_server_hands_each_rpc_its_loopback_peer` | `packages/tddy-coder/tests/web_server_caller_locality.rs` | real loopback server |
-| `unlock_vault_from_elsewhere_is_refused_and_counts_no_wrong_passphrase` | `packages/tddy-github/tests/vault_passphrase_from_this_machine_acceptance.rs` | permission_denied, still locked, backoff untouched |
+| `unlock_vault_from_elsewhere_is_refused_and_counts_no_wrong_passphrase` | `packages/tddy-daemon-auth/tests/vault_passphrase_from_this_machine_acceptance.rs` | permission_denied, still locked, backoff untouched |
 | `reset_vault_from_elsewhere_is_refused_and_sets_nothing_aside` | same | no `.locked-*` file |
-| `unlock_vault_from_this_machine_opens_the_vault_as_before` | same | unchanged local path |
+| `unlock_vault_from_this_machine_opens_the_vault_as_before` | same | guard (passes before and after): loopback and Desktop IPC open |
 | `a_lan_origin_shows_where_to_type_the_passphrase_instead_of_the_field` | `packages/tddy-workspace-web/cypress/component/CredentialVaultPromptThisMachineAcceptance.cy.tsx` | message, no input |
-| `a_loopback_origin_shows_the_passphrase_field` | same | unchanged |
+| `a_loopback_origin_shows_the_passphrase_field` | same | guard: unchanged |
+| `is this machine at localhost, a .localhost name, 127.0.0.0/8 or [::1]` (+ 2) | `packages/tddy-workspace-web/src/signin/thisMachineOrigin.test.ts` | origin rule, incl. Tauri origins and look-alikes |
 
 ## TODO
 
@@ -153,10 +160,10 @@ with an injected origin (Cypress itself runs on localhost).
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` for items this change touches (Step 2b)
 - [x] Create/update PRD documentation
 - [x] Create changeset (this document)
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
-- [ ] USER REVIEW — acceptance tests
-- [ ] TDD Red — write failing unit/integration tests
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
+- [x] USER REVIEW — acceptance tests
+- [x] TDD Red — write failing unit/integration tests
 - [ ] TDD Green — implement with quality code
 - [ ] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete
