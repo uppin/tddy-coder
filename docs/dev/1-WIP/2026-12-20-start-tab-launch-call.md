@@ -82,7 +82,7 @@ The first push publishes `RemoteCallOutcome::Attached`, `RemoteShell::interactiv
 
 ## Green wave
 
-**Wave:** 1 of 3
+**Wave:** 1 of 5
 **Greenable independently:** yes — standalone; its tests drive a stand-in target over the real `ssh` transport shim.
 **Concurrent with:** n1 `task-log` (#1268)
 **Blocks:** nothing
