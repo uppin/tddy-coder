@@ -120,6 +120,9 @@ As Responsibility.
 - `a_start_running_on_another_host_is_listed_with_that_host`
 - `a_peers_start_is_not_asked_for_without_include_starts`
 - `a_peers_start_is_not_listed_while_the_peer_is_unreachable_and_the_peer_is_named`
+- `another_users_start_on_a_peer_is_not_listed` — added at the 6e review: the peer is asked with the
+  operator's identity and filters by it, as n3 does locally. Its host-b is built by
+  `support::a_host_serving_another_user`, which maps a second user (`ANOTHER_USERS_TOKEN` → `someone-else`).
 
 ### tddy-agent-launch — `tests/session_list_feed_acceptance.rs` (new tests)
 - `a_peers_start_reaches_a_watcher_as_an_upsert_naming_the_peer`
@@ -133,10 +136,10 @@ As Responsibility.
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` for items this change touches (Step 2b)
 - [x] Create/update PRD documentation
 - [x] Create changeset (this document)
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
-- [ ] USER REVIEW — acceptance tests
-- [ ] TDD Red — write failing unit/integration tests
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
+- [x] USER REVIEW — acceptance tests (orchestrator for the operator, 2026-12-20; owner-scoping red added)
+- [x] TDD Red — write failing unit/integration tests (the feed tests are the unit level; doubles at the peer seam)
 - [ ] TDD Green — implement with quality code
 - [ ] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete
@@ -160,6 +163,8 @@ _(populated during development)_
 
 ## Decisions & Trade-offs
 
+- **An unreachable peer's starts are removed**, one `start_removed` each beside the `unreachable`
+  event, and come back when it answers — as its sessions do.
 - **Floor pacing only while a peer holds a running start**: keeps the peer fan-out cost unchanged in
   the common case; a running peer start's latest line lags ≤ ~15 s (accepted — the tab reads the peer
   directly and live).
@@ -170,4 +175,17 @@ _(populated by validation phases)_
 
 ## Validation Results
 
-_(populated by validation commands)_
+**Red state (contract commit, 2026-12-20)** — PR [#1283](https://github.com/uppin/tddy-coder/pull/1283):
+
+- `./dev cargo check --all-targets -p tddy-agent-launch -p tddy-daemon-rpc` — clean.
+- `./dev cargo clippy -p tddy-agent-launch -p tddy-daemon-rpc --all-targets` — no finding in either
+  package. `-D warnings` cannot run on this base: `tddy-session-activity/src/session_deletion.rs:10`
+  (unused `tddy_fs::Fs` import) fails it, which is a pre-existing problem not touched here.
+- `./dev cargo test -p tddy-agent-launch --test session_list_feed_acceptance` — the 4 new tests fail
+  (no peer start in the snapshot, no `start_upsert` / `start_removed`, pacing `[15,30,60,60]` instead
+  of `15 × 11`); n3's own 3 start reds fail as on its branch; the other 12 pass.
+- `./dev cargo test -p tddy-daemon-rpc --test peer_session_starts_acceptance` — 4/4 fail at "host-a
+  lists host-b's start" (no starts listed).
+
+Every red also needs n3 (#1275) green: the feed tests drive n3's `new_with_starts` /
+`watch(.., include_starts)`, and the rpc tests need host-b to list its own starts.

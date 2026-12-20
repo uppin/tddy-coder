@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use futures_util::StreamExt as _;
 use tddy_agent_launch::session_list_feed::{
-    FeedPacing, PeerSessionLister, SessionListEvents, SessionListFeed, SessionLister,
+    FeedPacing, PeerListing, PeerSessionLister, SessionListEvents, SessionListFeed, SessionLister,
 };
 use tddy_rpc::Status;
 use tddy_service::proto::session::session_list_event::Event;
@@ -76,12 +76,15 @@ impl PeerSessionLister for APeer {
     fn peers(&self) -> Vec<String> {
         vec![PEER.to_string()]
     }
-    async fn list_peer(&self, _peer: &str) -> Result<Vec<SessionEntry>, String> {
+    async fn list_peer(&self, _peer: &str, _include_starts: bool) -> Result<PeerListing, String> {
         self.asked_at
             .lock()
             .unwrap()
             .push(tokio::time::Instant::now());
-        Ok(self.sessions.clone())
+        Ok(PeerListing {
+            sessions: self.sessions.clone(),
+            starts: Vec::new(),
+        })
     }
 }
 
@@ -603,5 +606,224 @@ async fn a_watcher_not_asking_for_starts_never_sees_a_start_event() {
             Some(a_snapshot_of(vec![])),
             Some(Event::Upsert(a_session("s-1", THIS_HOST, "active")))
         )
+    );
+}
+
+// ── a peer's starts (`#start-tab` 6/8) ───────────────────────────────────────────────────────
+
+use tddy_service::proto::session::{UnreachableSessionHost, UnreachableSessionHosts};
+
+fn a_peers_start(task_id: &str, state: SessionStartState, latest_line: &str) -> SessionStartEntry {
+    SessionStartEntry {
+        daemon_instance_id: PEER.to_string(),
+        ..a_start(task_id, state, latest_line)
+    }
+}
+
+/// One peer whose sessions and starts the test changes, which the test can cut off, and which
+/// remembers when it was asked and whether it was asked for its starts.
+struct AStartingPeer {
+    listing: Mutex<PeerListing>,
+    unreachable: Mutex<Option<String>>,
+    asked: Mutex<Vec<(tokio::time::Instant, bool)>>,
+}
+
+impl AStartingPeer {
+    fn holding(sessions: Vec<SessionEntry>, starts: Vec<SessionStartEntry>) -> Arc<Self> {
+        Arc::new(Self {
+            listing: Mutex::new(PeerListing { sessions, starts }),
+            unreachable: Mutex::new(None),
+            asked: Mutex::new(Vec::new()),
+        })
+    }
+    fn now_holds(&self, sessions: Vec<SessionEntry>, starts: Vec<SessionStartEntry>) {
+        *self.listing.lock().unwrap() = PeerListing { sessions, starts };
+    }
+    fn becomes_unreachable(&self, reason: &str) {
+        *self.unreachable.lock().unwrap() = Some(reason.to_string());
+    }
+    fn seconds_between_asks(&self) -> Vec<u64> {
+        let asked = self.asked.lock().unwrap();
+        asked
+            .windows(2)
+            .map(|w| (w[1].0 - w[0].0).as_secs())
+            .collect()
+    }
+}
+
+#[async_trait::async_trait]
+impl PeerSessionLister for AStartingPeer {
+    fn peers(&self) -> Vec<String> {
+        vec![PEER.to_string()]
+    }
+    async fn list_peer(&self, _peer: &str, include_starts: bool) -> Result<PeerListing, String> {
+        self.asked
+            .lock()
+            .unwrap()
+            .push((tokio::time::Instant::now(), include_starts));
+        if let Some(reason) = self.unreachable.lock().unwrap().clone() {
+            return Err(reason);
+        }
+        let listing = self.listing.lock().unwrap().clone();
+        Ok(PeerListing {
+            starts: if include_starts {
+                listing.starts
+            } else {
+                Vec::new()
+            },
+            ..listing
+        })
+    }
+}
+
+/// A feed over a host with no sessions and no starts of its own, and `peer`.
+fn a_feed_with_a_starting_peer(peer: &Arc<AStartingPeer>) -> Arc<SessionListFeed> {
+    SessionListFeed::new_with_starts(
+        ThisHost::holding(vec![]) as Arc<dyn SessionLister>,
+        ThisHostsStarts::holding(vec![]) as Arc<dyn StartLister>,
+        Arc::clone(peer) as Arc<dyn PeerSessionLister>,
+        FeedPacing::default(),
+    )
+}
+
+/// The next `n` events, in a stable order — a listing's events carry no order between them.
+async fn next_events_sorted(events: &mut SessionListEvents, n: usize) -> Vec<Option<Event>> {
+    let mut seen = Vec::with_capacity(n);
+    for _ in 0..n {
+        seen.push(next_event(events).await);
+    }
+    seen.sort_by_key(|event| format!("{event:?}"));
+    seen
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_peers_start_reaches_a_watcher_as_an_upsert_naming_the_peer() {
+    // Given a watcher with peers and starts, and a peer with nothing starting yet
+    let peer = AStartingPeer::holding(vec![], vec![]);
+    let feed = a_feed_with_a_starting_peer(&peer);
+    let mut events = feed.watch(true, true);
+    let _snapshot = next_event(&mut events).await;
+
+    // When a start begins on the peer and the peer is next listed
+    peer.now_holds(
+        vec![],
+        vec![a_peers_start(
+            "task-p1",
+            SessionStartState::SessionStartRunning,
+            "Cloning repository",
+        )],
+    );
+    tokio::time::sleep(FeedPacing::default().peer_first + Duration::from_secs(1)).await;
+
+    // Then
+    assert_eq!(
+        next_event(&mut events).await,
+        Some(Event::StartUpsert(a_peers_start(
+            "task-p1",
+            SessionStartState::SessionStartRunning,
+            "Cloning repository"
+        )))
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_peers_start_is_removed_once_the_peer_lists_its_session() {
+    // Given a watcher whose snapshot holds a start running on the peer
+    let peer = AStartingPeer::holding(
+        vec![],
+        vec![a_peers_start(
+            "task-p1",
+            SessionStartState::SessionStartRunning,
+            "Starting the agent",
+        )],
+    );
+    let feed = a_feed_with_a_starting_peer(&peer);
+    let mut events = feed.watch(true, true);
+    assert_eq!(
+        next_event(&mut events).await,
+        Some(Event::Snapshot(SessionListSnapshot {
+            sessions: Vec::new(),
+            unreachable_hosts: Vec::new(),
+            starts: vec![a_peers_start(
+                "task-p1",
+                SessionStartState::SessionStartRunning,
+                "Starting the agent"
+            )],
+        }))
+    );
+
+    // When the start's session p-9 is listed on the peer in its place
+    peer.now_holds(vec![a_session("p-9", PEER, "active")], vec![]);
+    tokio::time::sleep(FeedPacing::default().peer_first + Duration::from_secs(1)).await;
+
+    // Then
+    assert_eq!(
+        next_events_sorted(&mut events, 2).await,
+        vec![
+            Some(Event::StartRemoved(SessionStartRemoved {
+                task_id: "task-p1".to_string(),
+                daemon_instance_id: PEER.to_string(),
+            })),
+            Some(Event::Upsert(a_session("p-9", PEER, "active"))),
+        ]
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_peer_holding_a_running_start_is_asked_again_at_the_pacing_floor() {
+    // Given a peer whose start runs, with a log line that does not change
+    let peer = AStartingPeer::holding(
+        vec![],
+        vec![a_peers_start(
+            "task-p1",
+            SessionStartState::SessionStartRunning,
+            "Cloning repository",
+        )],
+    );
+    let feed = a_feed_with_a_starting_peer(&peer);
+    let mut tab = feed.watch(true, true);
+    let _snapshot = next_event(&mut tab).await;
+
+    // When almost three minutes pass
+    tokio::time::sleep(Duration::from_secs(170)).await;
+
+    // Then it is asked every fifteen seconds, not stretched as an unchanged peer would be
+    assert_eq!(peer.seconds_between_asks(), vec![15; 11]);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_peers_starts_are_removed_when_the_peer_becomes_unreachable() {
+    // Given a watcher whose snapshot holds a start running on the peer
+    let peer = AStartingPeer::holding(
+        vec![],
+        vec![a_peers_start(
+            "task-p1",
+            SessionStartState::SessionStartRunning,
+            "Cloning repository",
+        )],
+    );
+    let feed = a_feed_with_a_starting_peer(&peer);
+    let mut events = feed.watch(true, true);
+    let _snapshot = next_event(&mut events).await;
+
+    // When the peer stops answering
+    peer.becomes_unreachable("connection refused");
+    tokio::time::sleep(FeedPacing::default().peer_first + Duration::from_secs(1)).await;
+
+    // Then its start goes, and the peer is named unreachable
+    assert_eq!(
+        next_events_sorted(&mut events, 2).await,
+        vec![
+            Some(Event::StartRemoved(SessionStartRemoved {
+                task_id: "task-p1".to_string(),
+                daemon_instance_id: PEER.to_string(),
+            })),
+            Some(Event::Unreachable(UnreachableSessionHosts {
+                hosts: vec![UnreachableSessionHost {
+                    daemon_instance_id: PEER.to_string(),
+                    reason: "connection refused".to_string(),
+                }],
+            })),
+        ]
     );
 }

@@ -188,8 +188,12 @@ fn set_peer_entries(state: &mut FeedState, peer: &str, entries: Vec<SessionEntry
 
 /// List one peer once. Returns whether its sessions changed.
 async fn list_peer(feed: &Arc<SessionListFeed>, peer: &str) -> PeerOutcome {
-    match feed.peers.list_peer(peer).await {
-        Ok(new) => {
+    // TODO(peer-starts): implement — ask with `include_starts` while a watcher wants starts, diff the
+    // peer's starts against what it listed last (`start_upsert` / `start_removed`), drop them when
+    // the peer becomes unreachable, and hold the peer at `peer_first` while one of them runs.
+    match feed.peers.list_peer(peer, false).await {
+        Ok(listing) => {
+            let new = listing.sessions;
             let mut state = feed_lock(&feed.state);
             let old = peer_entries(&state, peer);
             let changed = old != new;

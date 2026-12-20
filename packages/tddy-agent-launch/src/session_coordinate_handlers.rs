@@ -56,7 +56,12 @@ impl LaunchSessions {
         let local_daemon_id = local_instance_id_for_config(&self.config);
         // Asked once the caller is authenticated, answering while this host's own read runs.
         let peers = req.include_peers.then(|| {
-            PeerSessionListing::ask(&self.peer_routing, &local_daemon_id, &req.session_token)
+            PeerSessionListing::ask(
+                &self.peer_routing,
+                &local_daemon_id,
+                &req.session_token,
+                req.include_starts,
+            )
         });
         let entries = self.list_own_sessions_for_user(&os_user).await?;
         let mut listed = PeerSessionListing::listed_with(entries, peers).await;

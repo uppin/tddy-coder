@@ -49,6 +49,11 @@ pub const OTHER_PROJECT: &str = "019d105b-ac0f-78d3-9a89-409731145a3c";
 pub const HOST_A: &str = "host-a";
 pub const HOST_B: &str = "host-b";
 pub const SILENT_HOST: &str = "host-c";
+/// A second user every support daemon's token resolver knows, for a suite that tells one user's
+/// work from another's (`#start-tab` 6/8). Only a daemon built by [`a_host_serving_another_user`]
+/// maps it to an OS user.
+pub const ANOTHER_USERS_TOKEN: &str = "another-users-token";
+pub const ANOTHER_USER: &str = "someone-else";
 pub const SESSION_SERVICE: &str = "session.SessionService";
 pub const TASKS_SERVICE: &str = "tasks.TaskService";
 pub const ACTIVITY_SERVICE: &str = tddy_service::session_activity::ACTIVITY_SERVICE;
@@ -357,6 +362,24 @@ pub fn current_os_user() -> String {
 }
 
 /// The test config, with [`TEST_USER`] mapped to `os_user` rather than the fixture's `testdev`.
+/// [`a_host`], whose config also maps [`ANOTHER_USER`] to an OS user of its own, so
+/// [`ANOTHER_USERS_TOKEN`] can start work there (`#start-tab` 6/8).
+pub fn a_host_serving_another_user(instance_id: &str, peers: &Arc<InProcessPeers>) -> Host {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("daemon.yaml");
+    std::fs::write(&path, "").unwrap();
+    std::fs::write(
+        dir.path().join("users.yaml"),
+        format!(
+            "- github_user: \"{TEST_USER}\"\n  os_user: \"testdev\"\n\
+             - github_user: \"{ANOTHER_USER}\"\n  os_user: \"{ANOTHER_USER}\"\n"
+        ),
+    )
+    .unwrap();
+    let config = tddy_daemon_kernel::config::DaemonConfig::load(&path).expect("config must parse");
+    host_built_by(instance_id, peers, config)
+}
+
 fn config_mapping_test_user_to(os_user: &str) -> tddy_daemon_kernel::config::DaemonConfig {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("daemon.yaml");
@@ -468,7 +491,11 @@ fn daemon_over_with_host_service(
         config.clone(),
         Arc::new(move |_| Some(base.clone())),
         sessions_base.to_path_buf(),
-        Arc::new(|token| (token == TEST_TOKEN).then(|| TEST_USER.to_string())),
+        Arc::new(|token| match token {
+            TEST_TOKEN => Some(TEST_USER.to_string()),
+            ANOTHER_USERS_TOKEN => Some(ANOTHER_USER.to_string()),
+            _ => None,
+        }),
         None,
         tddy_spawn::supervisor_client::SpawnBackendChoice::ForkedWorker,
         routing,
