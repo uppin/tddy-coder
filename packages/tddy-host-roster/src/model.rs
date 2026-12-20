@@ -106,7 +106,8 @@ pub fn repo_key_for(clone_url: &str) -> String {
     trimmed.to_lowercase()
 }
 
-/// `host-roster.yaml`: the manual entries and the ids of removed entries.
+/// `host-roster.yaml`: the manual entries and the ids of removed entries. Launch scripts live in
+/// the tddy home's `hosts/launch-scripts.yaml` ([`crate::LaunchScriptRecord`]), not here.
 #[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct RosterRecord {
     #[serde(default)]
@@ -114,14 +115,9 @@ pub struct RosterRecord {
     /// Removed entries; an automatic entry whose id is here is not listed.
     #[serde(default)]
     pub removed: Vec<String>,
-    /// Launch scripts cached per host id (#host-launch 1/5).
-    #[serde(default)]
-    pub launch_scripts: Vec<HostLaunchScriptSet>,
-    /// Worktree launch scripts cached per host and repository (#host-launch 5/5).
-    #[serde(default)]
-    pub worktree_scripts: Vec<WorktreeLaunchScriptSet>,
-    /// Keys a newer writer left that this version does not know; carried through
-    /// a rewrite so an update never drops them.
+    /// Keys this version does not read — a newer writer's, or the `launch_scripts` and
+    /// `worktree_scripts` an older version cached per session — carried through a rewrite so an
+    /// update never drops them.
     #[serde(default, flatten)]
     pub extra: serde_yaml::Mapping,
 }

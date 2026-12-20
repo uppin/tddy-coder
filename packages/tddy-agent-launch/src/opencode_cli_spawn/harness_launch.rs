@@ -119,10 +119,11 @@ pub(super) struct HarnessRemote {
     pub(super) start_timeout: std::time::Duration,
     /// What this target launch does: the previous many-call path — explicitly when
     /// the caller set `legacy_connect`, or because nothing is tailored for the host —
-    /// or the one-call script gate once a script is cached for it.
+    /// or the one-call script gate once a script is cached for the host in the tddy
+    /// home, whichever session put it.
     pub(super) launch_gate: crate::launch_manifest::TargetLaunchGate,
     /// The session's worktree script set for the one-call manifest (#host-launch 5/5):
-    /// the roster's set for the session's host and repository, empty when none was
+    /// the tddy home's set for the session's host and repository, empty when none was
     /// cached — and then the manifest is exactly node 3's.
     pub(super) worktree_scripts: Vec<crate::launch_manifest::ManifestFile>,
     /// The session's hook token, when its agent declares hooks: its hooks append to the hook log
@@ -146,7 +147,7 @@ pub(super) struct HarnessRemote {
 ///
 /// The manifest is built from the same data the legacy path launches with: the agent's argv
 /// and environment as its remote command would carry them, the worktree, the session id, and
-/// the gated roster's expected and installed hashes. What has no manifest field stays the
+/// the host's cached script's expected and installed hashes. What has no manifest field stays the
 /// script's own tailored behaviour: whether and how the agent runs under tmux (the shipped
 /// examples always do), the target login's trust, and the hook log's git exclusion. The hook
 /// and transcript followers attach the way the legacy path attaches them, to the log at its

@@ -303,9 +303,16 @@ dir's filesystem with `tddy-worktree-service`'s `df -Pk` reader. Roster errors a
 `NOT_FOUND` (unknown host, no such session), `PERMISSION_DENIED` (not the owner) and
 `INTERNAL`, with the reason in the message.
 
-Each roster host also caches **launch scripts** (`tddy-host-roster`): named bash files
-kept inline in `host-roster.yaml` beside the manual entries, each with its exact body,
-the SHA-256 of those bytes and the put time. `PutHostLaunchScript` stores one script
+Each roster host also caches **launch scripts** (`tddy-host-roster`'s `LaunchScriptStore`):
+named bash files kept **per host, not per session**, in one file per tddy home,
+`<tddy home>/hosts/launch-scripts.yaml`, keyed by the roster host id. Each script is stored with its exact body,
+the SHA-256 of those bytes and the put time. Whichever session puts or installs a script, every
+session started or resumed on that host finds it there: the start's one-call gate
+(`tddy-agent-launch`'s `gate_for_launch`) reads the same file under the session's tddy home, logs
+its decision at INFO with the session and host id, and **fails the start** when the file cannot be
+read or parsed. It never falls back silently to the many-call path. Copies an older version cached in a session's
+`host-roster.yaml` are not read (no migration). Those keys are carried through rewrites unused, and
+a host is tailored again by re-running `PutHostLaunchScript` and `InstallHostLaunchScripts` once. `PutHostLaunchScript` stores one script
 (replacing any script of the same file name; the name is a plain file name, never a
 path), `GetHostLaunchScripts` reads the host's set (empty for a host with none), and
 `GetHostLaunchScriptExample` answers the shipped example for the host's kind — the
