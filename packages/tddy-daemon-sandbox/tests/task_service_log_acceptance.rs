@@ -438,6 +438,9 @@ impl TaskBody for WritesATaggedLine {
     }
 }
 
+/// A line's tag as the wire test compares it: kind plus sorted attributes.
+type LineTag = Option<(String, Vec<(String, String)>)>;
+
 #[tokio::test]
 async fn read_task_output_answers_a_lines_tag() {
     // Given — a task whose log holds one tagged line
@@ -470,7 +473,7 @@ async fn read_task_output_answers_a_lines_tag() {
         .into_inner();
 
     // Then
-    let tags: Vec<Option<(String, Vec<(String, String)>)>> = answer
+    let tags: Vec<LineTag> = answer
         .lines
         .iter()
         .map(|line| {
