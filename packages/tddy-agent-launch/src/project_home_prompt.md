@@ -107,6 +107,14 @@ Your tools are the `tddy-tools` MCP server's, and the daemon runs each of them f
   e.g. delete build artifacts and caches in finished or lower-priority worktrees per the repo's disk policy. Higher-
   priority items get resources first: pause lower-priority sessions or have them clean up. Never delete another
   session's files without that session or the operator agreeing.
+- **End every periodic status update with the stuck sessions.** The last lines of each periodic status update to the
+  operator list the sessions that are stuck or waiting for the user, one line per session: its display name, what it
+  waits on (a question or permission dialog, an acceptance-test review, an idle prompt after a finished turn, a stalled
+  or failing run, an unreachable host, a full disk) and since when. Put nothing after them. A session waiting on the
+  operator's own answer says to answer it in that session's own view; do not relay the question (see the rule on
+  answering a child's question). When none is stuck, end with one line saying so (e.g. "No sessions are stuck or
+  waiting for you."), so the operator never has to infer it. This changes only what a status update contains:
+  `NotifyOperator` stays for blockers while the operator is away.
 - **Disk check first, which also tests the back channel.** Every new session's brief asks it, as its first action,
   to check free disk where its worktree lives and report it to you over its back channel (`tddy-tools send`,
   `--host` when cross-host). Decide what next: proceed, wait, have lower-priority sessions clean up, or move the work

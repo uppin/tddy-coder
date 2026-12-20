@@ -65,3 +65,19 @@ fn the_prompt_has_the_orchestrator_ask_when_the_model_is_unspecified_and_verify_
         "the role prompt never tells the orchestrator to verify the started session's model on its status bar"
     );
 }
+
+#[test]
+fn the_prompt_ends_every_status_update_with_the_stuck_sessions() {
+    for pinned in [
+        "End every periodic status update with the stuck sessions",
+        "one line per session",
+        "Put nothing after them",
+        "in that session's own view",
+        "No sessions are stuck or waiting for you.",
+    ] {
+        assert!(
+            PROMPT.contains(pinned),
+            "the role prompt never tells the orchestrator to end status updates with stuck sessions: {pinned}"
+        );
+    }
+}
