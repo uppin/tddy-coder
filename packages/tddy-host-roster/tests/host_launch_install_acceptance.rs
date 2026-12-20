@@ -1,6 +1,6 @@
 //! Installing a host's launch scripts on that host and probing them there
 //! (#host-launch 2/5): bodies land in ~/.tddy/bin, the probe is dry, and the roster
-//! records which exact body is installed. Feature:
+//! records which exact body is installed in the tddy home's host-level store. Feature:
 //! docs/dev/1-WIP/2026-12-13-host-launch-install-probe-prd.md
 
 use std::sync::Arc;
@@ -8,7 +8,7 @@ use std::sync::Arc;
 use pretty_assertions::assert_eq;
 use tddy_host_roster::{
     install_launch_scripts, probe_launch_scripts, HostLaunchScript, HostLaunchScriptSet,
-    HostRosterStore,
+    LaunchScriptStore,
 };
 use tddy_remote_shell::{ExecOutput, InMemoryShell, ShellCall};
 
@@ -152,31 +152,31 @@ async fn a_probe_alone_runs_only_the_probe_and_writes_nothing() {
 #[test]
 fn recording_an_install_marks_that_exact_body_installed_and_a_new_put_clears_it() {
     // Given a cached script that was never installed
-    let dir = tempfile::tempdir().expect("a session dir");
-    let store = HostRosterStore::new(Arc::new(tddy_fs::DiskFs));
-    let session_dir = dir.path();
+    let dir = tempfile::tempdir().expect("a tddy home");
+    let store = LaunchScriptStore::new(Arc::new(tddy_fs::DiskFs));
+    let tddy_home = dir.path();
     let stored = store
-        .put_launch_script(session_dir, "host-a", "tddy-start-session", "body-one", 1)
+        .put_launch_script(tddy_home, "host-a", "tddy-start-session", "body-one", 1)
         .expect("the script is put");
     assert!(!stored.is_installed());
 
     // When its installation is recorded
     store
-        .record_installed_launch_script(session_dir, "host-a", "tddy-start-session", &stored.sha256)
+        .record_installed_launch_script(tddy_home, "host-a", "tddy-start-session", &stored.sha256)
         .expect("the install is recorded");
 
     // Then that exact body reads installed
     let set = store
-        .launch_scripts(session_dir, "host-a")
+        .launch_scripts(tddy_home, "host-a")
         .expect("the set is read");
     assert!(set.scripts[0].is_installed(), "{set:?}");
 
     // And when a new body is put under the same name, it no longer reads installed
     store
-        .put_launch_script(session_dir, "host-a", "tddy-start-session", "body-two", 2)
+        .put_launch_script(tddy_home, "host-a", "tddy-start-session", "body-two", 2)
         .expect("the new body is put");
     let set = store
-        .launch_scripts(session_dir, "host-a")
+        .launch_scripts(tddy_home, "host-a")
         .expect("the set is read");
     assert!(!set.scripts[0].is_installed(), "{set:?}");
 }

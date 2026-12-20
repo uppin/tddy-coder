@@ -4,7 +4,7 @@
 **Category:** oversized-file
 **Detected:** 2026-12-19 — `/pr-wrap` step 3.5 file-length gate over PR #1249 (`#orch-git-ssh` 2/2);
 measured to the first `#[cfg(test)]`
-**Metrics:** **544 production lines** (535 on `origin/master` `876280622`) · budget 500 · 1.09× over
+**Metrics:** **549 production lines** (535 on `origin/master` `876280622`) · budget 500 · 1.09× over
 **Restructure:** not designed — nearly all of the file is `start_cli_harness_session` (482 lines,
 see `complexity-opencode-cli-spawn-start-cli-harness-session.md`); its phases (route and identity,
 wiring, slot files and pointer, launch, workflow hand-off) are the obvious seams
@@ -16,6 +16,7 @@ wiring, slot files and pointer, launch, workflow hand-off) are the obvious seams
 | Run | Production lines | Note |
 |---|---|---|
 | 2026-12-19 | 535 → 544 | first detection, at #1249's wrap gate: the start begins the session's token file and its renewal, exports the file, wraps the exit hook and keeps the renewal once the launch succeeds — one call each into `agent_token_renewal` plus the `CliSessionStart.renewal_site` field. The file was already 35 over budget on `origin/master` |
+| 2026-12-20 | 544 → 549 | `fix/agent-launch/home-roster-launch-gate` (host-level launch script store, operator decision B): the start builds one `LaunchScriptStore`, reads the gate and the worktree scripts from the tddy home, and fails on a store error. Not split: the operator deferred all six on 2026-12-20 — [2026-12-20-oversized-files-grown-by-host-launch-store.md](../../../../docs/dev/todo/2026-12-20-oversized-files-grown-by-host-launch-store.md) |
 
 ## What the tool found
 

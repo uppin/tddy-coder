@@ -4,7 +4,7 @@
 **Category:** oversized-file
 **Detected:** 2026-12-14 — `/pr-wrap` step 3.5 file-length gate over PR #1238 (`#host-launch` 4/5);
 measured to the first `#[cfg(test)]`
-**Metrics:** **653 production lines** (638 on the stack base `1ea12d57`; 594 on `357fe826d`) ·
+**Metrics:** **585 production lines** (638 on the stack base `1ea12d57`; 594 on `357fe826d`) ·
 budget 500 · 1.31× over
 **Restructure:** not designed — the one-call manifest-env install block
 (`launch_through_the_host_script`) and the legacy remote-command install block are the obvious
@@ -20,6 +20,7 @@ file builds, and the operator ruling defers all splits in this streak) — **unc
 | 2026-12-14 | 594 → 638 | #1238: the per-session shim install on both launch paths (manifest env for one-call, remote-command env for legacy) with the `PATH` prepend. Not split: n5 works the same manifest seam (stack rule), operator ruling defers splits |
 | 2026-12-14 | 638 → 653 | #1239: the start and resume carry the worktree set in the manifest both paths install. Not split: n3 owns the one-call seam, operator ruling defers splits |
 | 2026-12-18 | 653 → 674 | #1246 (`#session-isolation` 4/5): the one-call manifest carries the session pointer and wrapper as absolute target paths. Not split: the dependent #1247 touches this file, so the split waits for the post-stack follow-up |
+| 2026-12-20 | 584 → 585 | `fix/agent-launch/home-roster-launch-gate` (host-level launch script store, operator decision B): doc wording only: the launch gate and worktree scripts come from the host-level store, not a roster. The record's last row (674) predates later shrinkage; 584 is `origin/master` `c99b4d94`. Not split: the operator deferred all six on 2026-12-20 — [2026-12-20-oversized-files-grown-by-host-launch-store.md](../../../../docs/dev/todo/2026-12-20-oversized-files-grown-by-host-launch-store.md) |
 
 ## What would close it
 

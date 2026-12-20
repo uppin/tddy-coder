@@ -9,6 +9,7 @@ pub mod activity;
 pub mod disk;
 pub mod examples;
 pub mod install;
+pub mod launch_script_store;
 pub mod model;
 pub mod poller;
 pub mod port_adapter;
@@ -26,6 +27,7 @@ pub use install::{
     install_launch_scripts, probe_launch_scripts, LaunchInstallOutcome, LAUNCH_BIN_DIR,
     START_SCRIPT_NAME,
 };
+pub use launch_script_store::{LaunchScriptRecord, LaunchScriptStore, LAUNCH_SCRIPTS_FILE};
 pub use model::{
     launch_script_sha256, repo_key_for, AutoHost, DiskReading, HostDescription, HostDisk,
     HostLaunchScript, HostLaunchScriptSet, ManualHost, Reachability, RosterEntry, RosterError,

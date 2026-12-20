@@ -1,29 +1,31 @@
-//! A host's launch scripts cached on its roster entry (#host-launch 1/5): put stores the
-//! body inline with its hash, get returns it, and the shipped examples carry no real-host
-//! data. Feature: `docs/dev/changesets/2026-12-13-host-launch-script-store.md`
+//! A host's launch scripts cached in the tddy home's host-level store (#host-launch 1/5): put
+//! stores the body inline with its hash, get returns it, a file that does not parse is an error,
+//! and the shipped examples carry no real-host data. The per-session roster no longer holds
+//! them: launch scripts an older version left there are carried through untouched, never read. Feature: `docs/dev/changesets/2026-12-13-host-launch-script-store.md`
 
 use std::sync::Arc;
 
 use pretty_assertions::assert_eq;
 use tddy_host_roster::{
-    example_launch_script, launch_script_sha256, HostRosterStore, RosterHostKind,
+    example_launch_script, launch_script_sha256, HostRosterStore, LaunchScriptStore,
+    RosterHostKind, LAUNCH_SCRIPTS_FILE,
 };
 
-fn a_store() -> (tempfile::TempDir, HostRosterStore) {
-    let dir = tempfile::tempdir().expect("a session dir");
-    let store = HostRosterStore::new(Arc::new(tddy_fs::DiskFs));
+fn a_store() -> (tempfile::TempDir, LaunchScriptStore) {
+    let dir = tempfile::tempdir().expect("a tddy home");
+    let store = LaunchScriptStore::new(Arc::new(tddy_fs::DiskFs));
     (dir, store)
 }
 
 #[test]
 fn a_put_script_is_stored_with_the_sha256_of_its_exact_bytes() {
-    // Given a roster store over an empty session dir
+    // Given a launch scripts store over an empty tddy home
     let (_dir, store) = a_store();
-    let session_dir = _dir.path();
+    let tddy_home = _dir.path();
 
     // When a script is put for a host
     let stored = store
-        .put_launch_script(session_dir, "host-a", "tddy-start-session", "abc", 42)
+        .put_launch_script(tddy_home, "host-a", "tddy-start-session", "abc", 42)
         .expect("the script is put");
 
     // Then it carries the known SHA-256 of "abc" and the put time
@@ -38,21 +40,21 @@ fn a_put_script_is_stored_with_the_sha256_of_its_exact_bytes() {
 }
 
 #[test]
-fn a_put_script_survives_a_new_store_over_the_same_session_dir() {
+fn a_put_script_survives_a_new_store_over_the_same_tddy_home() {
     // Given a script put for one host and another put for a second host
     let (_dir, store) = a_store();
-    let session_dir = _dir.path();
+    let tddy_home = _dir.path();
     store
-        .put_launch_script(session_dir, "host-a", "tddy-start-session", "echo a", 1)
+        .put_launch_script(tddy_home, "host-a", "tddy-start-session", "echo a", 1)
         .expect("host-a's script is put");
     store
-        .put_launch_script(session_dir, "host-b", "tddy-start-session", "echo b", 2)
+        .put_launch_script(tddy_home, "host-b", "tddy-start-session", "echo b", 2)
         .expect("host-b's script is put");
 
     // When a new store reads the same dir, as after a daemon restart
-    let reopened = HostRosterStore::new(Arc::new(tddy_fs::DiskFs));
+    let reopened = LaunchScriptStore::new(Arc::new(tddy_fs::DiskFs));
     let for_a = reopened
-        .launch_scripts(session_dir, "host-a")
+        .launch_scripts(tddy_home, "host-a")
         .expect("host-a's scripts are read");
 
     // Then only host-a's script comes back, with its body intact
@@ -65,22 +67,22 @@ fn a_put_script_survives_a_new_store_over_the_same_session_dir() {
 fn putting_a_script_of_the_same_name_replaces_it_and_keeps_the_others() {
     // Given two scripts cached for a host
     let (_dir, store) = a_store();
-    let session_dir = _dir.path();
+    let tddy_home = _dir.path();
     store
-        .put_launch_script(session_dir, "host-a", "tddy-start-session", "old", 1)
+        .put_launch_script(tddy_home, "host-a", "tddy-start-session", "old", 1)
         .expect("the first script is put");
     store
-        .put_launch_script(session_dir, "host-a", "extra.sh", "keep", 1)
+        .put_launch_script(tddy_home, "host-a", "extra.sh", "keep", 1)
         .expect("the second script is put");
 
     // When the first is put again with a new body
     store
-        .put_launch_script(session_dir, "host-a", "tddy-start-session", "new", 9)
+        .put_launch_script(tddy_home, "host-a", "tddy-start-session", "new", 9)
         .expect("the replacement is put");
 
     // Then the set holds the new body once, and the other script untouched
     let set = store
-        .launch_scripts(session_dir, "host-a")
+        .launch_scripts(tddy_home, "host-a")
         .expect("the set is read");
     assert_eq!(set.scripts.len(), 2);
     let start = set
@@ -94,10 +96,10 @@ fn putting_a_script_of_the_same_name_replaces_it_and_keeps_the_others() {
 
 #[test]
 fn a_host_with_no_scripts_reads_as_an_empty_set_not_an_error() {
-    // Given an empty roster
+    // Given an empty tddy home
     let (_dir, store) = a_store();
 
-    // When its scripts are read
+    // When a host's scripts are read
     let set = store
         .launch_scripts(_dir.path(), "host-never-seen")
         .expect("an unknown host still reads");
@@ -109,19 +111,99 @@ fn a_host_with_no_scripts_reads_as_an_empty_set_not_an_error() {
 
 #[test]
 fn a_script_name_that_is_not_a_plain_file_name_is_refused_and_stores_nothing() {
-    // Given an empty roster
+    // Given an empty tddy home
     let (_dir, store) = a_store();
-    let session_dir = _dir.path();
+    let tddy_home = _dir.path();
 
     // When a script is put under a path instead of a file name
-    let put = store.put_launch_script(session_dir, "host-a", "../evil.sh", "x", 1);
+    let put = store.put_launch_script(tddy_home, "host-a", "../evil.sh", "x", 1);
 
     // Then it is refused and the host still has no scripts
     assert!(put.is_err(), "{put:?}");
     let set = store
-        .launch_scripts(session_dir, "host-a")
+        .launch_scripts(tddy_home, "host-a")
         .expect("the set is read");
     assert!(set.scripts.is_empty());
+}
+
+#[test]
+fn a_put_script_lands_in_the_tddy_homes_hosts_file() {
+    // Given a launch scripts store over an empty tddy home
+    let (_dir, store) = a_store();
+    let tddy_home = _dir.path();
+
+    // When a script is put for a host
+    store
+        .put_launch_script(tddy_home, "host-a", "tddy-start-session", "echo a", 1)
+        .expect("the script is put");
+
+    // Then it is written to hosts/launch-scripts.yaml in that tddy home
+    assert_eq!(LAUNCH_SCRIPTS_FILE, "hosts/launch-scripts.yaml");
+    let written = std::fs::read_to_string(LaunchScriptStore::path_in(tddy_home))
+        .expect("the launch scripts file exists");
+    assert!(written.contains("echo a"), "{written}");
+}
+
+#[test]
+fn a_launch_scripts_file_that_does_not_parse_is_an_error_not_an_empty_set() {
+    // Given a tddy home whose launch scripts file is corrupt
+    let (_dir, store) = a_store();
+    let tddy_home = _dir.path();
+    let file = LaunchScriptStore::path_in(tddy_home);
+    std::fs::create_dir_all(file.parent().expect("the hosts dir")).expect("hosts dir made");
+    std::fs::write(&file, "launch_scripts: [not, {a: set").expect("corrupt file written");
+
+    // When it is loaded, a host's scripts are read, and a script is put
+    let loaded = store.load(tddy_home);
+    let read = store.launch_scripts(tddy_home, "host-a");
+    let put = store.put_launch_script(tddy_home, "host-a", "tddy-start-session", "x", 1);
+
+    // Then each is an error naming the file, and the file is left as it was
+    for error in [
+        loaded.expect_err("load fails").to_string(),
+        read.expect_err("read fails").to_string(),
+        put.expect_err("put fails").to_string(),
+    ] {
+        assert!(error.contains("launch-scripts.yaml"), "{error}");
+    }
+    assert_eq!(
+        std::fs::read_to_string(&file).expect("the file is still there"),
+        "launch_scripts: [not, {a: set"
+    );
+}
+
+#[test]
+fn launch_scripts_an_older_version_left_in_a_session_roster_survive_its_rewrite_unread() {
+    // Given a session roster an older version wrote, holding launch scripts
+    let (_dir, launch_scripts) = a_store();
+    let tddy_home = _dir.path();
+    let session_dir = tddy_home.join("sessions").join("home-1");
+    std::fs::create_dir_all(&session_dir).expect("the session dir is made");
+    let old_scripts = "launch_scripts:\n- host_id: host-a\n  scripts:\n  - name: tddy-start-session\n    body: echo old\n    sha256: abc\n    updated_unix_ms: 1\n";
+    std::fs::write(
+        HostRosterStore::path_in(&session_dir),
+        format!("manual: []\nremoved: []\n{old_scripts}"),
+    )
+    .expect("the old roster is written");
+
+    // When the session roster is rewritten, as removing a host does
+    let roster = HostRosterStore::new(Arc::new(tddy_fs::DiskFs));
+    roster
+        .update(&session_dir, |record| {
+            record.removed.push("host-b".to_string())
+        })
+        .expect("the roster is rewritten");
+
+    // Then the old scripts are still in the session roster, and the host-level store does not
+    // read them
+    let rewritten =
+        std::fs::read_to_string(HostRosterStore::path_in(&session_dir)).expect("roster read");
+    assert!(rewritten.contains("echo old"), "{rewritten}");
+    assert!(rewritten.contains("host-b"), "{rewritten}");
+    let set = launch_scripts
+        .launch_scripts(tddy_home, "host-a")
+        .expect("the host-level store reads");
+    assert!(set.scripts.is_empty(), "{set:?}");
 }
 
 #[test]

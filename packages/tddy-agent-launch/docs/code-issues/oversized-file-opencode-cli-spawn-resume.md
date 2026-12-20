@@ -4,7 +4,7 @@
 **Category:** oversized-file
 **Detected:** 2026-12-14 — `/pr-wrap` step 3.5 file-length gate over PR #1239 (`#host-launch` 5/5);
 measured to the first `#[cfg(test)]`
-**Metrics:** **541 production lines** (521 on the stack base `1ea12d57`) · budget 500 · 1.08× over
+**Metrics:** **594 production lines** (521 on the stack base `1ea12d57`) · budget 500 · 1.08× over
 **Restructure:** not designed — the resume-path worktree repo-url lookup block inside
 `resume_cli_harness_session` beside the manifest call is the obvious seam
 **Status:** Open — already over on the base, grown +20 by #1239; split deferred to a follow-up
@@ -19,6 +19,7 @@ operator ruling defers all splits in this streak) — **unclaimed**
 | 2026-12-18 | 541 → 580 | #1246 (`#session-isolation` 4/5): the resume places `<session_dir>/session.json` plus the `bin/tddy-tools` wrapper instead of the worktree pointer (`resume_cli_harness_session` 231 → 270 by brace count). Not split: the dependent #1247 touches this file, so the split waits for the post-stack follow-up |
 | 2026-12-19 | 580 → 579 | #1243 (`#orch-git-ssh` 1/2): the `owner_subject` backfill condition lost its `metadata.target.is_some() &&` term (net −1); measured to the first `#[cfg(test)]` on `origin/master` (`bac77e142`) and HEAD. Not split: unclaimed |
 | 2026-12-19 | 579 → 579 | #1249 (`#orch-git-ssh` 2/2): unchanged — the resume wraps its exit hook to end the session's token-file renewal and keeps the renewal once the launch succeeds, without growing the file (the `in_tmux` local replaced three repeated `meta.tmux_session.is_some()` arguments). Measured to the first `#[cfg(test)]` on `origin/master` (`876280622`) and HEAD. Not split: unclaimed; the operator deferred splits on 2026-12-19 |
+| 2026-12-20 | 584 → 594 | `fix/agent-launch/home-roster-launch-gate` (host-level launch script store, operator decision B): the resume derives its tddy home from the session dir and reads the gate and worktree scripts from the host-level store, failing on a store error. 584 is `origin/master` `c99b4d94`. Not split: the operator deferred all six on 2026-12-20 — [2026-12-20-oversized-files-grown-by-host-launch-store.md](../../../../docs/dev/todo/2026-12-20-oversized-files-grown-by-host-launch-store.md) |
 
 ## What would close it
 

@@ -319,13 +319,17 @@ pub(crate) async fn start_cli_harness_session(
     // The gate is decided before anything is placed: a host with a tailored script takes the
     // one call, so the slot files, the session files and the pointer stay unplaced here — the
     // script places them all from the manifest. Anything else takes the many-call path,
-    // exactly as today.
+    // exactly as today. The script is the host's, cached in this tddy home whichever session
+    // put it; a launch scripts file that cannot be read fails the start.
+    let launch_scripts = tddy_host_roster::LaunchScriptStore::new(std::sync::Arc::clone(&fs));
     let launch_gate = crate::launch_manifest::gate_for_launch(
-        &tddy_host_roster::HostRosterStore::new(std::sync::Arc::clone(&fs)),
-        &session_dir,
+        &launch_scripts,
+        &sessions_base,
+        session_id,
         target.as_ref(),
         legacy_connect,
-    );
+    )
+    .map_err(|err| Status::failed_precondition(format!("session {session_id}: {err}")))?;
     let real_tddy_tools = crate::cli_harness_jail::agent_tddy_tools(agent)?;
     let placement = PointerPlacement {
         session_dir: &session_dir,
@@ -407,6 +411,19 @@ pub(crate) async fn start_cli_harness_session(
         node_launcher: launcher.as_ref(),
         ..HarnessLaunch::default()
     }));
+    // The worktree set travels in the manifest; an empty set leaves the start byte-identical
+    // to node 3's. The repository is what this session's worktree was cut from; a
+    // client-supplied checkout belongs to no project, so it carries none.
+    let worktree_scripts = crate::launch_manifest::worktree_scripts_for_launch(
+        &launch_scripts,
+        &sessions_base,
+        target.as_ref(),
+        project
+            .as_ref()
+            .map(|project| project.git_url.as_str())
+            .unwrap_or(""),
+    )
+    .map_err(|err| Status::failed_precondition(format!("session {session_id}: {err}")))?;
     record_usage_context(
         &session_dir,
         &spec.id,
@@ -433,19 +450,7 @@ pub(crate) async fn start_cli_harness_session(
                 startup_window: config.spawn_startup_grace_period(),
                 start_timeout: config.remote_agent_start_timeout(),
                 launch_gate,
-                // The worktree set travels in the manifest; an empty set leaves the
-                // start byte-identical to node 3's. The repository is what this
-                // session's worktree was cut from; a client-supplied checkout
-                // belongs to no project, so it carries none.
-                worktree_scripts: crate::launch_manifest::worktree_scripts_for_launch(
-                    &tddy_host_roster::HostRosterStore::new(std::sync::Arc::clone(&fs)),
-                    &session_dir,
-                    target.as_ref(),
-                    project
-                        .as_ref()
-                        .map(|project| project.git_url.as_str())
-                        .unwrap_or(""),
-                ),
+                worktree_scripts,
                 hook_token: wiring.hooks.as_ref().map(|hooks| hooks.hook_token.clone()),
                 hook_delivery: hook_delivery.clone(),
                 hook_followers: hook_followers.clone(),

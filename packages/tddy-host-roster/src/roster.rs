@@ -10,6 +10,7 @@ use tddy_host_service::host_roster_port::RosterCaller;
 use tddy_task::TaskRegistry;
 use tokio::sync::broadcast;
 
+use crate::launch_script_store::LaunchScriptStore;
 use crate::model::{
     HostLaunchScript, ManualHost, RosterEntry, RosterError, RosterHostKind, RosterHostView,
     RosterOrigin, RosterUpdate,
@@ -25,6 +26,9 @@ pub type SessionsBaseOf = Arc<dyn Fn(&str) -> Option<PathBuf> + Send + Sync>;
 pub struct HostRosterDeps {
     pub sessions_base_of: SessionsBaseOf,
     pub store: HostRosterStore,
+    /// The launch scripts cached per host, in the tddy home (the sessions base) of the caller —
+    /// one copy per host, whichever session put it, so every start on the host reads it.
+    pub launch_scripts: LaunchScriptStore,
     pub sessions: Arc<dyn RosterSessionSource>,
     pub directory: Arc<dyn HostDirectory>,
     pub lifecycles: Arc<dyn HostLifecycleResolver>,
@@ -42,6 +46,7 @@ pub struct HostRosterDeps {
 
 /// A session that passed the ownership and path checks, with both dirs it reads.
 pub(crate) struct ResolvedSession {
+    /// The caller's tddy home: the sessions base holding `sessions/<id>` and `hosts/`.
     pub(crate) base: PathBuf,
     pub(crate) dir: PathBuf,
 }
@@ -253,8 +258,9 @@ impl HostRoster {
         Ok(entry)
     }
 
-    /// Cache `body` as the launch script `name` for `host_id` (#host-launch 1/5). The
-    /// host must be on the caller's roster, or nothing is stored.
+    /// Cache `body` as the launch script `name` for `host_id` (#host-launch 1/5), in the
+    /// caller's tddy home, where every start on the host reads it. The host must be on the
+    /// caller's roster, or nothing is stored.
     pub async fn put_launch_script(
         &self,
         caller: &RosterCaller,
@@ -274,12 +280,12 @@ impl HostRoster {
         }
         let now = self.deps.clock.now_unix_ms();
         self.deps
-            .store
-            .put_launch_script(&resolved.dir, host_id, name, body, now)
+            .launch_scripts
+            .put_launch_script(&resolved.base, host_id, name, body, now)
     }
 
-    /// The launch scripts cached for `host_id`; an empty set for a roster host with
-    /// none. A host that is not on the caller's roster is unknown, like a put to it.
+    /// The launch scripts cached for `host_id` in the caller's tddy home; an empty set for a
+    /// roster host with none. A host that is not on the caller's roster is unknown, like a put to it.
     pub async fn launch_script_set(
         &self,
         caller: &RosterCaller,
@@ -295,7 +301,9 @@ impl HostRoster {
         if !on_roster {
             return Err(RosterError::UnknownHost(host_id.to_string()));
         }
-        self.deps.store.launch_scripts(&resolved.dir, host_id)
+        self.deps
+            .launch_scripts
+            .launch_scripts(&resolved.base, host_id)
     }
 
     /// Cache `body` as the worktree launch script `name` for `host_id` and the
@@ -321,8 +329,8 @@ impl HostRoster {
         }
         let repo_key = crate::model::repo_key_for(repo);
         let now = self.deps.clock.now_unix_ms();
-        let stored = self.deps.store.put_worktree_launch_script(
-            &resolved.dir,
+        let stored = self.deps.launch_scripts.put_worktree_launch_script(
+            &resolved.base,
             host_id,
             &repo_key,
             name,
@@ -353,8 +361,8 @@ impl HostRoster {
         }
         let repo_key = crate::model::repo_key_for(repo);
         self.deps
-            .store
-            .worktree_launch_scripts(&resolved.dir, host_id, &repo_key)
+            .launch_scripts
+            .worktree_launch_scripts(&resolved.base, host_id, &repo_key)
     }
 
     /// Install the launch scripts cached for `host_id` on that host and probe them
@@ -377,14 +385,17 @@ impl HostRoster {
             .map_err(RosterError::Source)?;
         let outcome = crate::install::install_launch_scripts(&*shell, &set).await?;
         for script in &outcome.installed {
-            self.deps.store.record_installed_launch_script(
-                &resolved.dir,
+            self.deps.launch_scripts.record_installed_launch_script(
+                &resolved.base,
                 host_id,
                 &script.name,
                 &script.sha256,
             )?;
         }
-        let recorded = self.deps.store.launch_scripts(&resolved.dir, host_id)?;
+        let recorded = self
+            .deps
+            .launch_scripts
+            .launch_scripts(&resolved.base, host_id)?;
         Ok((recorded.scripts, outcome.probe_output))
     }
 

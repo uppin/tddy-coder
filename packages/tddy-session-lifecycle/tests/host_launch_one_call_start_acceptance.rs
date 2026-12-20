@@ -15,6 +15,7 @@
 //! PRD: docs/ft/daemon/changelog/2026-12-13-host-launch-one-call-start.md
 
 mod agent_registry_support;
+#[allow(dead_code)] // the resume and liveness checks are the target-session suites'
 mod agent_run_support;
 mod cli_harness_support;
 
@@ -25,8 +26,8 @@ use async_trait::async_trait;
 use pretty_assertions::assert_eq;
 use tddy_host_roster::{
     AutoHost, DiskProbe, DiskProbeFailure, HostDescription, HostDirectory, HostDisk, HostRoster,
-    HostRosterDeps, HostRosterStore, RosterClock, RosterError, RosterHostKind,
-    RosterSessionSource, ShellForHost,
+    HostRosterDeps, HostRosterStore, RosterClock, RosterError, RosterHostKind, RosterSessionSource,
+    ShellForHost,
 };
 use tddy_host_service::host_lifecycle::{HostLifecycle, HostLifecycleError, HostLifecycleResolver};
 use tddy_host_service::host_roster_port::RosterCaller;
@@ -43,8 +44,8 @@ use tddy_testing_commons::remote_target::{write_executable, StandInSshTarget};
 use agent_registry_support::builtin_yaml_as;
 use agent_run_support::read_agent_runs;
 use cli_harness_support::{
-    a_daemon_config, create_test_repo_with_origin, current_os_user, register_project,
-    session_host, VALID_TOKEN,
+    a_daemon_config, create_test_repo_with_origin, current_os_user, register_project, session_host,
+    VALID_TOKEN,
 };
 
 const TEST_PROJECT_ID: &str = "one-call-project";
@@ -144,6 +145,7 @@ fn a_daemon_with_a_home_and_a_target() -> ADaemonWithAHomeAndATarget {
             Arc::new(move |_os_user: &str| Some(base.clone()))
         },
         store: HostRosterStore::new(Arc::new(tddy_fs::DiskFs)),
+        launch_scripts: tddy_host_roster::LaunchScriptStore::new(Arc::new(tddy_fs::DiskFs)),
         sessions: Arc::new(TheHomeSessionListsTheMachine),
         directory: Arc::new(NoDirectory),
         lifecycles: Arc::new(NoLifecycles),
