@@ -7,7 +7,7 @@
 //!
 //! Feature: docs/ft/daemon/1-WIP/PRD-2026-12-04-host-roster-task-log.md
 
-use std::collections::VecDeque;
+use std::collections::{BTreeMap, VecDeque};
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -59,6 +59,14 @@ impl LogStream {
     }
 }
 
+/// What a log line reports, for a reader that should not parse its text: a kind (e.g.
+/// `start.step`) and string attributes. A line without one is plain output.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LogTag {
+    pub kind: String,
+    pub attributes: BTreeMap<String, String>,
+}
+
 /// One line of a task's log.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LogLine {
@@ -66,6 +74,7 @@ pub struct LogLine {
     pub unix_ms: u64,
     pub stream: LogStream,
     pub text: String,
+    pub tag: Option<LogTag>,
 }
 
 /// A window of a log.
@@ -216,6 +225,13 @@ impl TaskLog {
         self.cap_bytes
     }
 
+    /// Append one line tagged with what it reports; returns its offset.
+    pub fn append_tagged(&self, stream: LogStream, text: &str, tag: LogTag) -> u64 {
+        // TODO(task-log): implement — keep the tag on the line, its followers and its file.
+        let _ = tag;
+        self.append(stream, text)
+    }
+
     /// Append one line; returns its offset.
     pub fn append(&self, stream: LogStream, text: &str) -> u64 {
         let unix_ms = now_unix_ms();
@@ -228,6 +244,7 @@ impl TaskLog {
             unix_ms,
             stream,
             text: text.to_string(),
+            tag: None,
         };
         state.lines.push_back(line.clone());
         state.enforce_cap(self.cap_bytes);
@@ -363,5 +380,6 @@ fn decode_log_line(encoded: &str) -> Result<LogLine, String> {
         unix_ms: unix_ms as u64,
         stream,
         text,
+        tag: None,
     })
 }

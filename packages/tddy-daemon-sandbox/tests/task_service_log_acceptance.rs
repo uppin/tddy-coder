@@ -416,3 +416,83 @@ async fn task_info_carries_session_labels_and_the_log_channel() {
         .expect("a log channel");
     assert_eq!(log_channel.kind, ChannelKindProto::ChannelKindLog as i32);
 }
+
+/// Writes one line tagged as a start step beginning, and completes.
+struct WritesATaggedLine;
+
+#[async_trait]
+impl TaskBody for WritesATaggedLine {
+    async fn run(self: Box<Self>, ctx: TaskContext) -> TaskStatus {
+        ctx.log().expect("spawned with a log").append_tagged(
+            LogStream::Info,
+            "Cloning repository",
+            tddy_task::LogTag {
+                kind: "start.step".to_string(),
+                attributes: [("step", "clone"), ("boundary", "begin")]
+                    .iter()
+                    .map(|(key, value)| (key.to_string(), value.to_string()))
+                    .collect(),
+            },
+        );
+        TaskStatus::Completed { exit_code: Some(0) }
+    }
+}
+
+#[tokio::test]
+async fn read_task_output_answers_a_lines_tag() {
+    // Given — a task whose log holds one tagged line
+    let registry = TaskRegistry::new();
+    let task = registry
+        .spawn_with(
+            WritesATaggedLine,
+            a_host_task_spec(DEVBOX, "orchestrator-1"),
+        )
+        .await;
+    let mut status = task.status_watch();
+    tokio::time::timeout(WAIT, async {
+        while !status.borrow().is_terminal() {
+            status.changed().await.expect("status channel open");
+        }
+    })
+    .await
+    .expect("the task ends");
+
+    // When
+    let answer = a_service(&registry)
+        .read_task_output(Request::direct(ReadTaskOutputRequest {
+            session_token: TOKEN.to_string(),
+            task_id: task.id.0.clone(),
+            tail: 1,
+            ..Default::default()
+        }))
+        .await
+        .expect("ReadTaskOutput answers")
+        .into_inner();
+
+    // Then
+    let tags: Vec<Option<(String, Vec<(String, String)>)>> = answer
+        .lines
+        .iter()
+        .map(|line| {
+            line.tag.as_ref().map(|tag| {
+                let mut attributes: Vec<(String, String)> = tag
+                    .attributes
+                    .iter()
+                    .map(|(key, value)| (key.clone(), value.clone()))
+                    .collect();
+                attributes.sort();
+                (tag.kind.clone(), attributes)
+            })
+        })
+        .collect();
+    assert_eq!(
+        tags,
+        vec![Some((
+            "start.step".to_string(),
+            vec![
+                ("boundary".to_string(), "begin".to_string()),
+                ("step".to_string(), "clone".to_string()),
+            ]
+        ))]
+    );
+}

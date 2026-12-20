@@ -1,7 +1,8 @@
 # Changeset: a session start keeps its progress as its task's tagged log (#start-tab 1/8)
 
 **Date**: 2026-12-20
-**Status**: 🚧 In Progress
+**Status**: 🚧 In Progress — contract pushed (surface + failing tests)
+**PR**: [#1268](https://github.com/uppin/tddy-coder/pull/1268)
 **Type**: Feature
 **Complexity**: 4 — three crates (tddy-task, tddy-agent-launch, tddy-daemon-sandbox) + a proto change (`TaskLogLine.tag`) + generated TS; integration tests over a real streamed start
 **Snapshot mode:** full — the node changes Rust and a proto; the worktree builds Rust normally
@@ -156,7 +157,7 @@ milestones 3 and 6. Run every command from the repo root.
    `packages/tddy-daemon-sandbox/src/task_view.rs::log_line_to_proto`; regenerate TS with
    `./dev scripts/generated-code.sh write packages/tddy-client-web` and
    `./dev scripts/generated-code.sh write packages/tddy-rust-typescript-tests`.
-   Prove: `./dev cargo test -p tddy-daemon-sandbox --test task_output_tag` and
+   Prove: `./dev cargo test -p tddy-daemon-sandbox --test task_service_log_acceptance` and
    `./dev bun run generated-code` (no drift).
 3. **The renderer.** Implement `packages/tddy-agent-launch/src/start_task_log.rs`:
    - `StartLogRenderer::new()`; `fn lines_for(&mut self, event: &StartSessionEvent) -> Vec<StartLogLine>` per the PRD table
@@ -215,7 +216,7 @@ milestones 3 and 6. Run every command from the repo root.
   hand-built events.
 - **tddy-task** — `packages/tddy-task/tests/task_log_tags.rs` over `TaskLog` and a store-backed
   registry (as `kept_tasks_acceptance.rs` does).
-- **Wire** — `packages/tddy-daemon-sandbox/tests/task_output_tag.rs`: `ReadTaskOutput` returns the tag.
+- **Wire** — a new test in `packages/tddy-daemon-sandbox/tests/task_service_log_acceptance.rs` (its in-process `TaskServiceImpl` harness): `ReadTaskOutput` returns the tag.
 
 ## Acceptance Tests
 
@@ -233,19 +234,22 @@ milestones 3 and 6. Run every command from the repo root.
 - `clone_progress_is_logged_when_its_stage_changes_and_every_five_percent`
 - `a_remote_call_is_logged_when_it_starts_for_each_stderr_line_and_when_it_ends`
 - `a_failed_remote_call_names_its_exit_code`
+- `a_ready_worktree_names_its_branch_and_checkout`
 - `keep_alives_and_attachment_progress_write_no_line`
 - `the_end_line_names_the_session_a_start_created`
 - `the_end_line_of_a_failed_start_carries_its_error`
+- `the_end_line_of_a_cancelled_start_says_so`
 - `the_end_line_of_a_branch_conflict_is_failed_with_the_branch_and_suggestion`
 
 ### tddy-task — `tests/task_log_tags.rs`
 - `a_tagged_line_reads_back_with_its_kind_and_attributes`
 - `an_untagged_line_reads_back_without_a_tag`
 - `a_follower_receives_a_lines_tag`
+- `a_persisted_logs_tagged_line_reads_back_from_its_file`
 - `a_kept_tasks_tagged_lines_survive_a_restore`
 - `a_log_written_before_tags_existed_still_reads`
 
-### tddy-daemon-sandbox — `tests/task_output_tag.rs`
+### tddy-daemon-sandbox — `tests/task_service_log_acceptance.rs` (new test)
 - `read_task_output_answers_a_lines_tag`
 
 ## TODO
@@ -254,10 +258,10 @@ milestones 3 and 6. Run every command from the repo root.
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` for items this change touches (Step 2b)
 - [x] Create/update PRD documentation
 - [x] Create changeset (this document)
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
-- [ ] USER REVIEW — acceptance tests
-- [ ] TDD Red — write failing unit/integration tests
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
+- [x] USER REVIEW — acceptance tests
+- [x] TDD Red — write failing unit/integration tests
 - [ ] TDD Green — implement with quality code
 - [ ] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete
@@ -277,7 +281,19 @@ milestones 3 and 6. Run every command from the repo root.
 
 ## Technical Debt & Production Readiness
 
-_(populated during development)_
+### Red state at the contract commit (2026-12-20)
+
+- ❌ 24 new tests, failing for this node's missing implementation: 6 in `start_task_log_acceptance.rs`
+  (the start task has no log, labels or kept retention), 1 in `task_service_log_acceptance.rs`
+  (`log_line_to_proto` sends no tag), 10 in `start_task_log_lines.rs` (the renderer writes nothing),
+  4 in `task_log_tags.rs` (`append_tagged` drops the tag).
+- ✅ Guards passing by design: `an_untagged_line_reads_back_without_a_tag`,
+  `a_log_written_before_tags_existed_still_reads`, `keep_alives_and_attachment_progress_write_no_line`,
+  and the 7 existing `task_service_log_acceptance` tests.
+- ✅ Neighbouring suites green on the surface: `start_cancel_acceptance` 5/5, `start_phase_acceptance` 3/3.
+- ⚠️ Pre-existing, not this node's: `cargo clippy -p tddy-agent-launch -- -D warnings` stops in
+  `tddy-session-activity` (`src/session_deletion.rs:10`, unused import `tddy_fs::Fs`), on master too.
+  Scoped clippy of this node's own crates is blocked by it until master is fixed.
 
 ## Decisions & Trade-offs
 

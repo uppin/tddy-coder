@@ -34,7 +34,7 @@ pub use task::{
     TaskStatus, LABEL_HOST,
 };
 pub use task_log::{
-    GrepMatch, GrepQuery, GrepResult, LogLine, LogPage, LogStream, TaskLog, TaskLogError,
+    GrepMatch, GrepQuery, GrepResult, LogLine, LogPage, LogStream, LogTag, TaskLog, TaskLogError,
     DEFAULT_LOG_CAP_BYTES, MAX_GREP_CONTEXT, MAX_GREP_MATCHES, MAX_READ_LINES,
 };
 pub use task_store::{TaskStore, DAEMON_RESTARTED, KEPT_TASK_TTL};

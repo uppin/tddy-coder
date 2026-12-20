@@ -40,6 +40,8 @@ pub(crate) fn log_line_to_proto(line: &LogLine) -> TaskLogLine {
         unix_ms: line.unix_ms,
         stream: log_stream_to_proto(line.stream),
         text: line.text.clone(),
+        // TODO(task-log): implement — carry the line's tag.
+        tag: None,
     }
 }
 
