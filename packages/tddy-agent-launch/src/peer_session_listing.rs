@@ -46,6 +46,7 @@ impl PeerSessionListing {
         let ask = ListSessionsRequest {
             session_token: session_token.to_string(),
             include_peers: false,
+            include_starts: false,
         };
         let asking = routing
             .eligible_instance_ids()
@@ -86,6 +87,7 @@ impl PeerSessionListing {
         ListSessionsResponse {
             sessions,
             unreachable_hosts,
+            starts: Vec::new(),
         }
     }
 

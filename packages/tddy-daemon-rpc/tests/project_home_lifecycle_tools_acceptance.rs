@@ -117,6 +117,7 @@ impl Host {
             .list_sessions(Request::direct(ListSessionsRequest {
                 session_token: TEST_TOKEN.to_string(),
                 include_peers: false,
+                include_starts: false,
             }))
             .await
             .expect("ListSessions")

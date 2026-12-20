@@ -407,3 +407,38 @@ async fn a_kept_task_ends_failed_naming_the_error_when_its_store_is_broken() {
         "the task ends Failed straight away"
     );
 }
+
+#[tokio::test]
+async fn forgetting_a_kept_task_removes_it_and_its_stored_record() {
+    // Given — a kept task that finished on a registry with a store (a failed session start the user
+    // dismisses, `#start-tab` 3/8)
+    let store = a_store();
+    let registry = TaskRegistry::new().with_store(Arc::clone(&store));
+    let task = registry
+        .spawn_with(
+            WritesLinesThenCompletes {
+                lines: vec!["Cloning repository", "Start failed: repository not found"],
+            },
+            a_kept_spec("start_session", "laptop"),
+        )
+        .await;
+    wait_terminal(&task).await;
+
+    // When
+    registry
+        .forget(&task.id)
+        .await
+        .expect("a kept task is forgotten");
+
+    // Then it is gone from the registry, and a registry restored from the same store has nothing
+    let next = TaskRegistry::new().with_store(store);
+    let restored_count = next.restore_kept().await.expect("restore succeeds");
+    assert_eq!(
+        (
+            registry.get(&task.id).await.is_none(),
+            restored_count,
+            next.get(&task.id).await.is_none()
+        ),
+        (true, 0, true)
+    );
+}

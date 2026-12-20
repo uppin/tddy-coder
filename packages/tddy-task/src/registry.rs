@@ -230,6 +230,14 @@ impl TaskRegistry {
             .send(TaskRegistryEvent::Removed(id.clone()));
     }
 
+    /// Remove a task from the registry and, for a kept task, its stored record and log, so a
+    /// restart does not restore it (`#start-tab` 3/8: a dismissed session start).
+    pub async fn forget(&self, id: &TaskId) -> Result<(), crate::task_log::TaskLogError> {
+        // TODO(list-starts): implement — `remove`, then `store.drop_task(id)` when there is a store.
+        let _ = id;
+        Ok(())
+    }
+
     /// Return a snapshot of all currently registered tasks.
     pub async fn list(&self) -> Vec<Arc<TaskHandle>> {
         self.tasks.read().await.values().cloned().collect()

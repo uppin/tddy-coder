@@ -1189,6 +1189,7 @@ async fn list_sessions_with_peers_shows_the_remote_child_with_its_host() {
         .list_sessions(Request::direct(ListSessionsRequest {
             session_token: TEST_TOKEN.to_string(),
             include_peers: true,
+            include_starts: false,
         }))
         .await
         .expect("ListSessions is served")
@@ -1223,6 +1224,7 @@ async fn list_sessions_without_peers_lists_this_host_only() {
         .list_sessions(Request::direct(ListSessionsRequest {
             session_token: TEST_TOKEN.to_string(),
             include_peers: false,
+            include_starts: false,
         }))
         .await
         .expect("ListSessions is served")

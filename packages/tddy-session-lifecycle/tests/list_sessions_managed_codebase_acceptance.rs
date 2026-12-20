@@ -180,6 +180,7 @@ async fn the_listed(world: &World, session_id: &str) -> SessionEntry {
         .list_sessions(Request::direct(ListSessionsRequest {
             session_token: VALID_TOKEN.to_string(),
             include_peers: false,
+            include_starts: false,
         }))
         .await
         .expect("ListSessions succeeds")

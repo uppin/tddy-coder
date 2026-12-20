@@ -147,6 +147,7 @@ async fn the_assembled_daemon_answers_every_family_on_its_local_socket() {
             .list_sessions(tddy_service::proto::session::ListSessionsRequest {
                 session_token: A_TOKEN_NO_DAEMON_ISSUED.to_string(),
                 include_peers: false,
+                include_starts: false,
             })
             .await,
     );

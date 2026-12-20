@@ -128,6 +128,7 @@ impl RecipientHosts {
             let ask = ListSessionsRequest {
                 session_token: self.session_token.clone(),
                 include_peers: false,
+                include_starts: false,
             };
             asking.spawn(async move {
                 let answer: Result<Option<ListSessionsResponse>, Status> = routing

@@ -42,6 +42,7 @@ impl SplitSessions {
         let request = ListSessionsRequest {
             session_token: session_token.to_string(),
             include_peers: false,
+            include_starts: false,
         };
         let listed = match self
             .peer_routing

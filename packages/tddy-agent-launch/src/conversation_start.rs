@@ -144,6 +144,7 @@ impl ListedSessions for StartedSessionListings {
         let request = ListSessionsRequest {
             session_token: self.session_token.clone(),
             include_peers: false,
+            include_starts: false,
         };
         let listed = match self
             .launch
