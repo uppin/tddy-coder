@@ -59,6 +59,8 @@ impl LaunchSessions {
             PeerSessionListing::ask(&self.peer_routing, &local_daemon_id, &req.session_token)
         });
         let entries = self.list_own_sessions_for_user(&os_user).await?;
+        // TODO(list-starts): implement — with `include_starts`, this host's starts still becoming
+        // sessions (`session_list_starts`) in `starts`.
         Ok(Response::new(
             PeerSessionListing::listed_with(entries, peers).await,
         ))

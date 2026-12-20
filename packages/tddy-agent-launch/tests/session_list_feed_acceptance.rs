@@ -104,6 +104,7 @@ fn a_snapshot_of(sessions: Vec<SessionEntry>) -> Event {
     Event::Snapshot(SessionListSnapshot {
         sessions,
         unreachable_hosts: Vec::new(),
+        starts: Vec::new(),
     })
 }
 
@@ -112,7 +113,7 @@ async fn a_watcher_receives_a_snapshot_then_an_upsert_when_a_session_starts() {
     // Given
     let this_host = ThisHost::holding(vec![a_session("s-1", THIS_HOST, "active")]);
     let feed = a_feed(&this_host, &APeer::answering(vec![]));
-    let mut events = feed.watch(false);
+    let mut events = feed.watch(false, false);
     let snapshot = next_event(&mut events).await;
 
     // When a session starts and its notification nudges the feed
@@ -137,7 +138,7 @@ async fn a_changed_session_is_pushed_as_an_upsert_of_its_new_entry() {
     // Given
     let this_host = ThisHost::holding(vec![a_session("s-1", THIS_HOST, "active")]);
     let feed = a_feed(&this_host, &APeer::answering(vec![]));
-    let mut events = feed.watch(false);
+    let mut events = feed.watch(false, false);
     let _snapshot = next_event(&mut events).await;
 
     // When
@@ -156,7 +157,7 @@ async fn a_deleted_session_is_pushed_as_a_removal() {
     // Given
     let this_host = ThisHost::holding(vec![a_session("s-1", THIS_HOST, "active")]);
     let feed = a_feed(&this_host, &APeer::answering(vec![]));
-    let mut events = feed.watch(false);
+    let mut events = feed.watch(false, false);
     let _snapshot = next_event(&mut events).await;
 
     // When
@@ -178,7 +179,7 @@ async fn a_change_nobody_announced_is_pushed_within_the_fallback_interval() {
     // Given
     let this_host = ThisHost::holding(vec![]);
     let feed = a_feed(&this_host, &APeer::answering(vec![]));
-    let mut events = feed.watch(false);
+    let mut events = feed.watch(false, false);
     let _snapshot = next_event(&mut events).await;
 
     // When a session appears without a notification, and the fallback interval passes
@@ -200,7 +201,7 @@ async fn a_watcher_with_peers_gets_the_peers_sessions_in_its_snapshot() {
     let feed = a_feed(&this_host, &peer);
 
     // When
-    let mut events = feed.watch(true);
+    let mut events = feed.watch(true, false);
 
     // Then
     assert_eq!(
@@ -217,8 +218,8 @@ async fn two_watchers_cause_one_listing_of_each_peer_per_interval() {
     // Given two tabs watching with peers
     let peer = APeer::answering(vec![a_session("p-1", PEER, "active")]);
     let feed = a_feed(&ThisHost::holding(vec![]), &peer);
-    let mut first_tab = feed.watch(true);
-    let mut second_tab = feed.watch(true);
+    let mut first_tab = feed.watch(true, false);
+    let mut second_tab = feed.watch(true, false);
     let _ = (
         next_event(&mut first_tab).await,
         next_event(&mut second_tab).await,
@@ -236,7 +237,7 @@ async fn an_unchanged_peer_is_listed_less_often_up_to_sixty_seconds() {
     // Given a peer whose sessions never change
     let peer = APeer::answering(vec![a_session("p-1", PEER, "active")]);
     let feed = a_feed(&ThisHost::holding(vec![]), &peer);
-    let mut tab = feed.watch(true);
+    let mut tab = feed.watch(true, false);
     let _snapshot = next_event(&mut tab).await;
 
     // When three minutes pass
@@ -330,7 +331,7 @@ async fn a_watchers_stream_ends_with_an_error_when_the_feeds_listing_task_dies()
     // Given a watcher whose feed listed this host once
     let this_host = BreakableHost::holding(vec![a_session("s-1", THIS_HOST, "active")]);
     let feed = a_broken_feed(&this_host);
-    let mut events = feed.watch(false);
+    let mut events = feed.watch(false, false);
     assert_eq!(
         next_event(&mut events).await,
         Some(a_snapshot_of(vec![a_session("s-1", THIS_HOST, "active")]))
@@ -352,7 +353,7 @@ async fn a_watch_opened_after_the_listing_task_died_gets_a_fresh_snapshot() {
     // Given a feed whose listing task died (its watcher saw the stream end with an error)
     let this_host = BreakableHost::holding(vec![a_session("s-1", THIS_HOST, "active")]);
     let feed = a_broken_feed(&this_host);
-    let mut first = feed.watch(false);
+    let mut first = feed.watch(false, false);
     let _ = next_outcome(&mut first).await;
     this_host.panics_until_mended();
     feed.nudge();
@@ -367,7 +368,7 @@ async fn a_watch_opened_after_the_listing_task_died_gets_a_fresh_snapshot() {
         a_session("s-1", THIS_HOST, "active"),
         a_session("s-2", THIS_HOST, "active"),
     ]);
-    let mut reopened = feed.watch(false);
+    let mut reopened = feed.watch(false, false);
 
     // Then the reopened watch snapshots the mended listing — the task is replaced, not mourned
     assert_eq!(
@@ -385,7 +386,7 @@ async fn a_watcher_is_told_when_the_feed_cannot_list_this_host() {
     let this_host = BreakableHost::holding(vec![a_session("s-1", THIS_HOST, "active")]);
     this_host.fails_until_mended();
     let feed = a_broken_feed(&this_host);
-    let mut events = feed.watch(false);
+    let mut events = feed.watch(false, false);
 
     // When listings keep failing across the feed's fallback interval
     tokio::time::sleep(Duration::from_secs(3)).await;
@@ -403,18 +404,204 @@ async fn a_reopened_watch_snapshots_the_hosts_current_answer_not_the_last_listin
     // Given a feed that listed this host once, with a watcher on it
     let this_host = ThisHost::holding(vec![]);
     let feed = a_feed(&this_host, &APeer::answering(vec![]));
-    let mut open = feed.watch(false);
+    let mut open = feed.watch(false, false);
     let _ = next_event(&mut open).await;
 
     // When a session starts without anything announcing it, and the drawer repairs
     // its watch (the manual refresh, or a session action's repair)
     this_host.now_holds(vec![a_session("s-1", THIS_HOST, "active")]);
-    let mut reopened = feed.watch(false);
+    let mut reopened = feed.watch(false, false);
 
     // Then the reopened watch's snapshot is the host's CURRENT answer, not the last listing
     assert_eq!(
         next_event(&mut reopened).await,
         Some(a_snapshot_of(vec![a_session("s-1", THIS_HOST, "active")])),
         "a repaired watch must ask the feed to re-list, or its snapshot repeats the stale one"
+    );
+}
+
+// ── starts (`#start-tab` 3/8) ────────────────────────────────────────────────────────────────
+
+use tddy_agent_launch::session_list_starts::StartLister;
+use tddy_service::proto::session::{SessionStartEntry, SessionStartRemoved, SessionStartState};
+
+fn a_start(task_id: &str, state: SessionStartState, latest_line: &str) -> SessionStartEntry {
+    SessionStartEntry {
+        task_id: task_id.to_string(),
+        daemon_instance_id: THIS_HOST.to_string(),
+        project_id: "widgets".to_string(),
+        state: state as i32,
+        latest_line: latest_line.to_string(),
+        ..SessionStartEntry::default()
+    }
+}
+
+/// This host's starts, changed by the test as a start would progress or end.
+#[derive(Default)]
+struct ThisHostsStarts {
+    starts: Mutex<Vec<SessionStartEntry>>,
+}
+
+impl ThisHostsStarts {
+    fn holding(starts: Vec<SessionStartEntry>) -> Arc<Self> {
+        Arc::new(Self {
+            starts: Mutex::new(starts),
+        })
+    }
+    fn now_holds(&self, starts: Vec<SessionStartEntry>) {
+        *self.starts.lock().unwrap() = starts;
+    }
+}
+
+#[async_trait::async_trait]
+impl StartLister for ThisHostsStarts {
+    async fn list_starts(&self) -> Result<Vec<SessionStartEntry>, Status> {
+        Ok(self.starts.lock().unwrap().clone())
+    }
+}
+
+fn a_feed_with_starts(
+    this_host: &Arc<ThisHost>,
+    starts: &Arc<ThisHostsStarts>,
+) -> Arc<SessionListFeed> {
+    SessionListFeed::new_with_starts(
+        Arc::clone(this_host) as Arc<dyn SessionLister>,
+        Arc::clone(starts) as Arc<dyn StartLister>,
+        APeer::answering(vec![]) as Arc<dyn PeerSessionLister>,
+        FeedPacing::default(),
+    )
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_watcher_asking_for_starts_gets_them_in_its_snapshot() {
+    // Given a host with one session and one running start
+    let this_host = ThisHost::holding(vec![a_session("s-1", THIS_HOST, "active")]);
+    let starts = ThisHostsStarts::holding(vec![a_start(
+        "task-1",
+        SessionStartState::SessionStartRunning,
+        "Cloning repository",
+    )]);
+    let feed = a_feed_with_starts(&this_host, &starts);
+
+    // When
+    let mut events = feed.watch(false, true);
+
+    // Then
+    assert_eq!(
+        next_event(&mut events).await,
+        Some(Event::Snapshot(SessionListSnapshot {
+            sessions: vec![a_session("s-1", THIS_HOST, "active")],
+            unreachable_hosts: Vec::new(),
+            starts: vec![a_start(
+                "task-1",
+                SessionStartState::SessionStartRunning,
+                "Cloning repository"
+            )],
+        }))
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_starts_newer_latest_line_is_pushed_as_an_upsert() {
+    // Given a watcher that has its snapshot of a running start
+    let this_host = ThisHost::holding(vec![]);
+    let starts = ThisHostsStarts::holding(vec![a_start(
+        "task-1",
+        SessionStartState::SessionStartRunning,
+        "Cloning repository",
+    )]);
+    let feed = a_feed_with_starts(&this_host, &starts);
+    let mut events = feed.watch(false, true);
+    let _snapshot = next_event(&mut events).await;
+
+    // When its log gains a line and the feed is nudged
+    starts.now_holds(vec![a_start(
+        "task-1",
+        SessionStartState::SessionStartRunning,
+        "Receiving objects: 45%",
+    )]);
+    feed.nudge();
+
+    // Then
+    assert_eq!(
+        next_event(&mut events).await,
+        Some(Event::StartUpsert(a_start(
+            "task-1",
+            SessionStartState::SessionStartRunning,
+            "Receiving objects: 45%"
+        )))
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_start_whose_session_is_listed_is_removed_as_its_session_is_upserted() {
+    // Given a watcher that has its snapshot of a running start
+    let this_host = ThisHost::holding(vec![]);
+    let starts = ThisHostsStarts::holding(vec![a_start(
+        "task-1",
+        SessionStartState::SessionStartRunning,
+        "Starting the agent",
+    )]);
+    let feed = a_feed_with_starts(&this_host, &starts);
+    let mut events = feed.watch(false, true);
+    let _snapshot = next_event(&mut events).await;
+
+    // When the start succeeds with session s-9 and that session is listed
+    starts.now_holds(vec![SessionStartEntry {
+        session_id: "s-9".to_string(),
+        ..a_start(
+            "task-1",
+            SessionStartState::SessionStartSucceeded,
+            "Session s-9 started",
+        )
+    }]);
+    this_host.now_holds(vec![a_session("s-9", THIS_HOST, "active")]);
+    feed.nudge();
+
+    // Then the watcher sees the session appear and the start go, in one listing
+    let mut seen = vec![next_event(&mut events).await, next_event(&mut events).await];
+    seen.sort_by_key(|event| format!("{event:?}"));
+    assert_eq!(
+        seen,
+        vec![
+            Some(Event::StartRemoved(SessionStartRemoved {
+                task_id: "task-1".to_string(),
+                daemon_instance_id: THIS_HOST.to_string(),
+            })),
+            Some(Event::Upsert(a_session("s-9", THIS_HOST, "active"))),
+        ]
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_watcher_not_asking_for_starts_never_sees_a_start_event() {
+    // Given a watcher that did not ask for starts, on a host with a running start
+    let this_host = ThisHost::holding(vec![]);
+    let starts = ThisHostsStarts::holding(vec![a_start(
+        "task-1",
+        SessionStartState::SessionStartRunning,
+        "Cloning repository",
+    )]);
+    let feed = a_feed_with_starts(&this_host, &starts);
+    let mut events = feed.watch(false, false);
+    let snapshot = next_event(&mut events).await;
+
+    // When the start changes and then a session starts
+    starts.now_holds(vec![a_start(
+        "task-1",
+        SessionStartState::SessionStartRunning,
+        "Receiving objects: 45%",
+    )]);
+    feed.nudge();
+    this_host.now_holds(vec![a_session("s-1", THIS_HOST, "active")]);
+    feed.nudge();
+
+    // Then its snapshot carries no start, and the next event it sees is the session's
+    assert_eq!(
+        (snapshot, next_event(&mut events).await),
+        (
+            Some(a_snapshot_of(vec![])),
+            Some(Event::Upsert(a_session("s-1", THIS_HOST, "active")))
+        )
     );
 }

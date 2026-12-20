@@ -1,7 +1,8 @@
 # Changeset: the session list carries the starts still becoming sessions (#start-tab 3/8)
 
 **Date**: 2026-12-20
-**Status**: 🚧 In Progress
+**Status**: 🚧 In Progress — contract pushed (surface + failing tests)
+**PR**: [#1275](https://github.com/uppin/tddy-coder/pull/1275)
 **Type**: Feature
 **Complexity**: 4 — proto contract change (messages, event arms, a new RPC), several crates (tddy-service, tddy-task, tddy-agent-launch, tddy-session-lifecycle wiring), feed ordering semantics (nudges, succeeded-start hand-over to its session row)
 **Snapshot mode:** full — Rust and proto
@@ -129,10 +130,10 @@ message DismissSessionStartResponse {}
 #### tddy-task
 - `TaskRegistry::forget(&self, id: &TaskId) -> Result<(), TaskLogError>`: `remove` plus `store.drop_task` when the registry has a store.
 #### tddy-agent-launch
-- `session_list_starts.rs`: `#[async_trait] pub trait StartLister: Send + Sync { async fn list_starts(&self) -> Result<Vec<SessionStartEntry>, Status>; }`; `RegistryStartLister { registry, os_user, daemon_instance_id }` (filters `kind == START_TASK_KIND` and label `os_user`); `start_entry_of`; `starts_still_becoming_sessions`; `spawn_start_nudger(feed: &Arc<SessionListFeed>, registry: Arc<TaskRegistry>)` (registry events → `nudge`; per running start, its log's `subscribe()` → `nudge` throttled to 1/s).
-- `session_list_feed.rs`: `SessionListFeed::with_starts(self, Arc<dyn StartLister>) -> Self`; own-host `starts` state; `watch(include_peers, include_starts)`; snapshot includes starts when asked; watchers without `include_starts` never see start events.
+- `session_list_starts.rs`: `#[async_trait] pub trait StartLister: Send + Sync { async fn list_starts(&self) -> Result<Vec<SessionStartEntry>, Status>; }`; `RegistryStartLister { registry, os_user, daemon_instance_id }` (filters `kind == START_TASK_KIND` and label `os_user`); `START_TASK_KIND` re-exported here (pass 2 made the const in `start_task.rs` `pub` for that); `start_entry_of`; `starts_still_becoming_sessions`; `spawn_start_nudger(feed: &Arc<SessionListFeed>, registry: Arc<TaskRegistry>)` (registry events → `nudge`; per running start, its log's `subscribe()` → `nudge` throttled to 1/s).
+- `session_list_feed.rs`: `SessionListFeed::new_with_starts(own, starts: Arc<dyn StartLister>, peers, pacing) -> Arc<Self>` (pass 2: a second constructor, since `new` returns an `Arc`; the feed holds `starts: Option<Arc<dyn StartLister>>`, `None` from `new`); own-host `starts` state; `watch(include_peers, include_starts)`; snapshot includes starts when asked; watchers without `include_starts` never see start events.
 - `session_list_feed_task.rs`: `list_own` also lists starts, applies `starts_still_becoming_sessions`, diffs by `task_id` → `start_upsert` / `start_removed`.
-- `session_list_feed_ports.rs`: production feed built `with_starts(RegistryStartLister…)` and the nudger spawned.
+- `session_list_feed_ports.rs`: production feed built with `new_with_starts(…, RegistryStartLister…, …)` and the nudger spawned.
 - `session_coordinate_handlers.rs`: `list_sessions_at_session_coordinate` adds local starts when `include_starts`; `watch_sessions` passes the flag.
 - `session_start_dismiss.rs`: `LaunchSessions::dismiss_session_start_at_session_coordinate` — resolve the caller's OS user; unknown task / not a start → `NOT_FOUND`; label `os_user` ≠ caller → `PERMISSION_DENIED`; running → `FAILED_PRECONDITION` ("the start is still running — cancel it first"); else `forget` and nudge the caller's feed.
 #### tddy-session-lifecycle
@@ -159,8 +160,10 @@ message DismissSessionStartResponse {}
   with tasks spawned under n1's `start_task_spec`-shaped labels and logs (bodies that append lines
   and end as told — a `TaskBody` test double holding on a `tokio::sync::Notify`, no sleeps).
 - **Acceptance (real start)** — `packages/tddy-session-lifecycle/tests/session_list_starts_acceptance.rs`,
-  harness of `start_cancel_acceptance.rs` (`a_daemon_whose_worktree_cut_is_slow` holds a start
-  mid-way by a hook it releases; `a_daemon_cloning_from` a missing URL for a failed start).
+  harness of n1's `start_task_log_acceptance.rs`. `a_daemon_holding_starts_at_the_cut` holds a start
+  at its worktree cut with a one-shot `post-checkout` hook that writes to one named pipe and blocks
+  reading another until the test releases it — no sleeps; `a_daemon_cloning_from` a missing
+  `file://` URL for a failed start; a second token maps to another OS user for the refusal.
 
 ## Acceptance Tests
 
@@ -169,6 +172,8 @@ message DismissSessionStartResponse {}
 - `a_start_is_not_listed_without_include_starts`
 - `a_succeeded_start_leaves_the_list_once_its_session_is_listed`
 - `a_failed_start_stays_listed_with_its_error_until_dismissed`
+- `a_cancelled_start_stays_listed_as_cancelled_until_dismissed` — added at the 6e review: a cancelled start
+  stays, as `SESSION_START_CANCELLED`, until dismissed (the PRD's rule, same as failed)
 - `dismissing_a_running_start_is_refused_until_it_is_cancelled`
 - `dismissing_another_users_start_is_refused`
 - `dismissing_an_unknown_start_is_refused_naming_it`
@@ -183,6 +188,7 @@ message DismissSessionStartResponse {}
 - `a_start_task_becomes_an_entry_with_its_labels_state_and_latest_line`
 - `another_users_start_is_not_listed`
 - `a_succeeded_start_carries_the_session_its_result_names`
+- `a_failed_start_carries_its_error`
 - `a_succeeded_start_is_hidden_once_its_session_is_in_the_same_listing`
 
 ### tddy-task — `tests/kept_tasks_acceptance.rs` (new test)
@@ -194,9 +200,9 @@ message DismissSessionStartResponse {}
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` for items this change touches (Step 2b)
 - [x] Create/update PRD documentation
 - [x] Create changeset (this document)
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
-- [ ] USER REVIEW — acceptance tests
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
+- [x] USER REVIEW — acceptance tests (orchestrator, for the operator, 2026-12-20; added the cancelled-start red)
 - [ ] TDD Red — write failing unit/integration tests
 - [ ] TDD Green — implement with quality code
 - [ ] Update documentation with progress
@@ -217,7 +223,33 @@ message DismissSessionStartResponse {}
 
 ## Technical Debt & Production Readiness
 
-_(populated during development)_
+### Contract commit notes (2026-12-20)
+
+- **Baseline:** the branch's base is n1's contract tip (#1268), whose four packages passed
+  `cargo check --all-targets` at n1's 6g. A baseline build started here ran while the surface was
+  being written and failed on the half-written module, so it is not evidence either way.
+- **Proto field fan-out:** `include_starts` / `starts` were added to 50 struct literals of
+  `ListSessionsRequest`, `ListSessionsResponse`, `SessionListSnapshot` across `tddy-agent-launch`,
+  `tddy-session-lifecycle`, `tddy-session-split`, `tddy-session-sync`, `tddy-daemon` (tests),
+  `tddy-daemon-rpc` and `tddy-tools-cli` (`include_starts: false` / `starts: Vec::new()` — no
+  behaviour). `cargo check --all-targets` on all of those passes.
+- **`SessionListFeed::watch(include_peers, include_starts)`:** 17 existing call sites pass `false`.
+- **Red state (contract commit)** — 🔴 all intended, each on this node's own TODO:
+  - `tddy-session-lifecycle` `session_list_starts_acceptance` — 🔴 8/8 (no start listed;
+    `DismissSessionStart` answers `Unimplemented`). The running-start test's `latest_line` also
+    needs n1's start log (the recorded n1 ⇒ n3 need); its listing fails first regardless.
+  - `tddy-agent-launch` `session_list_starts` — 🔴 5/5 (`start_entry_of` returns a default entry,
+    `RegistryStartLister` lists nothing, `starts_still_becoming_sessions` is the identity). These
+    need **no** n1 behaviour: n1's TODO `append_tagged` still appends the text, and state, error
+    and session id come from the task's status and result, not from tags.
+  - `tddy-agent-launch` `session_list_feed_acceptance` — 🔴 3 of the 4 new (the feed ignores
+    `include_starts`); `a_watcher_not_asking_for_starts_never_sees_a_start_event` passes as a guard;
+    12 existing pass.
+  - `tddy-task` `kept_tasks_acceptance` — 🔴 `forgetting_a_kept_task_removes_it_and_its_stored_record`
+    (`forget` is a no-op); 5 existing pass.
+  - `tddy-service` `unbundle_service_split` — 29/29 pass with `DismissSessionStart` registered.
+- ⚠️ Pre-existing, not this node's: `cargo clippy … -- -D warnings` stops in `tddy-session-activity`
+  (`src/session_deletion.rs:10`, unused import), on master too.
 
 ## Decisions & Trade-offs
 

@@ -104,6 +104,7 @@ async fn list_sessions_unit_returns_new_metadata_fields() {
         .list_sessions(Request::direct(ListSessionsRequest {
             session_token: "valid".to_string(),
             include_peers: false,
+            include_starts: false,
         }))
         .await;
     assert!(result.is_ok());
@@ -137,6 +138,7 @@ async fn list_sessions_lists_the_name_a_session_was_given() {
         .list_sessions(Request::direct(ListSessionsRequest {
             session_token: "valid".to_string(),
             include_peers: false,
+            include_starts: false,
         }))
         .await
         .unwrap()

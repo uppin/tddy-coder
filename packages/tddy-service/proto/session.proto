@@ -89,6 +89,12 @@ service SessionService {
   // per pacing interval for every watcher together — so watching costs the same for one open tab as
   // for ten. Ends only when the caller goes away or the daemon stops.
   rpc WatchSessions(WatchSessionsRequest) returns (stream SessionListEvent);
+
+  // Removes a start that ended without a session — failed or cancelled — from the caller's list
+  // (#start-tab 3/8). NOT_FOUND for an unknown task or one that is not a session start;
+  // PERMISSION_DENIED for another user's start; FAILED_PRECONDITION while it still runs (cancel it
+  // first).
+  rpc DismissSessionStart(DismissSessionStartRequest) returns (DismissSessionStartResponse);
 }
 
 message AgentClonePlacement {
@@ -272,12 +278,17 @@ message ListSessionsRequest {
   // `unreachable_hosts`. False lists this host only — what a peer is asked, so a listing never
   // travels more than one hop.
   bool include_peers = 2;
+  // Also list the caller's session starts that have not become a listed session (#start-tab 3/8):
+  // a running start, and a failed or cancelled one until it is dismissed.
+  bool include_starts = 3;
 }
 
 message WatchSessionsRequest {
   string session_token = 1;
   // As ListSessionsRequest.include_peers.
   bool include_peers = 2;
+  // As ListSessionsRequest.include_starts. A watcher that does not ask never sees a start event.
+  bool include_starts = 3;
 }
 
 message SessionListEvent {
@@ -290,13 +301,68 @@ message SessionListEvent {
     SessionRemoved removed = 3;
     // The peers that do not answer, whenever that set changes.
     UnreachableSessionHosts unreachable = 4;
+    // A start that appeared, or whose entry changed (its state, its latest line): the whole entry.
+    SessionStartEntry start_upsert = 5;
+    // A start that is no longer listed: its session is listed, or it was dismissed.
+    SessionStartRemoved start_removed = 6;
   }
 }
 
 message SessionListSnapshot {
   repeated SessionEntry sessions = 1;
   repeated UnreachableSessionHost unreachable_hosts = 2;
+  // With `include_starts`: the starts still becoming sessions (ListSessionsResponse.starts).
+  repeated SessionStartEntry starts = 3;
 }
+
+// How a session start stands (#start-tab 3/8): its task's state.
+enum SessionStartState {
+  SESSION_START_STATE_UNSPECIFIED = 0;
+  SESSION_START_RUNNING = 1;
+  // Ended with a session; listed only until that session is.
+  SESSION_START_SUCCEEDED = 2;
+  SESSION_START_FAILED = 3;
+  SESSION_START_CANCELLED = 4;
+}
+
+// A session start as the session list shows it, before its session exists: the start task's labels,
+// state and latest log line (#start-tab 3/8).
+message SessionStartEntry {
+  // The start's task, as StartTaskStarted named it; with `daemon_instance_id`, its key.
+  string task_id = 1;
+  // The host the start runs on.
+  string daemon_instance_id = 2;
+  string project_id = 3;
+  string session_type = 4;
+  string agent = 5;
+  string display_name = 6;
+  // The session's target, as the start's labels name it; empty for this host.
+  string target = 7;
+  string orchestrator_session_id = 8;
+  SessionStartState state = 9;
+  // The text of the start log's last line; empty before the first.
+  string latest_line = 10;
+  // Why a failed start failed.
+  string error = 11;
+  // The session a succeeded start created.
+  string session_id = 12;
+  uint64 started_unix_ms = 13;
+  // 0 while the start runs.
+  uint64 finished_unix_ms = 14;
+}
+
+message SessionStartRemoved {
+  string task_id = 1;
+  string daemon_instance_id = 2;
+}
+
+message DismissSessionStartRequest {
+  string session_token = 1;
+  // The start's task (SessionStartEntry.task_id).
+  string task_id = 2;
+}
+
+message DismissSessionStartResponse {}
 
 message SessionRemoved {
   string session_id = 1;
@@ -312,6 +378,8 @@ message ListSessionsResponse {
   repeated SessionEntry sessions = 1;
   // With `include_peers`: the connected daemons that did not answer, and why.
   repeated UnreachableSessionHost unreachable_hosts = 2;
+  // With `include_starts`: the caller's starts still becoming sessions, oldest first.
+  repeated SessionStartEntry starts = 3;
 }
 
 message UnreachableSessionHost {

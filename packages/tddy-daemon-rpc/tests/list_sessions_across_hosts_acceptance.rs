@@ -53,6 +53,7 @@ impl World {
             .list_sessions(Request::direct(ListSessionsRequest {
                 session_token: TEST_TOKEN.to_string(),
                 include_peers,
+                include_starts: false,
             }))
             .await
             .expect("ListSessions is served")

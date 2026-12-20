@@ -104,6 +104,9 @@ fn panic_reason(payload: &(dyn std::any::Any + Send)) -> String {
 /// One user's shared session list.
 pub struct SessionListFeed {
     pub(crate) own: Arc<dyn SessionLister>,
+    /// This host's starts for the feed's user (`#start-tab` 3/8); `None` lists none.
+    #[allow(dead_code)] // TODO(list-starts): read by the listing task.
+    pub(crate) starts: Option<Arc<dyn crate::session_list_starts::StartLister>>,
     pub(crate) peers: Arc<dyn PeerSessionLister>,
     pub(crate) pacing: FeedPacing,
     pub(crate) state: Mutex<FeedState>,
@@ -133,6 +136,7 @@ impl SessionListFeed {
         let (listing_generation, _) = watch::channel(0_u64);
         Arc::new(Self {
             own,
+            starts: None,
             peers,
             pacing,
             state: Mutex::new(FeedState::default()),
@@ -145,6 +149,20 @@ impl SessionListFeed {
             broken: Mutex::new(None),
             broken_notify: Notify::new(),
         })
+    }
+
+    /// [`Self::new`], also listing this host's starts from `starts` for watchers that ask
+    /// (`#start-tab` 3/8).
+    #[must_use]
+    pub fn new_with_starts(
+        own: Arc<dyn SessionLister>,
+        starts: Arc<dyn crate::session_list_starts::StartLister>,
+        peers: Arc<dyn PeerSessionLister>,
+        pacing: FeedPacing,
+    ) -> Arc<Self> {
+        // TODO(list-starts): implement — keep `starts` on the feed.
+        let _ = starts;
+        Self::new(own, peers, pacing)
     }
 
     /// Re-list this host now: a session notification arrived or the sessions directory changed.
@@ -247,7 +265,13 @@ impl SessionListFeed {
     /// unreachable ones named), then an `upsert` per session that appears or changes, a `removed` per
     /// session that goes, and `unreachable` whenever the set of silent peers changes. The stream
     /// ends with an error when the feed can no longer vouch for the list it pushed.
-    pub fn watch(self: &Arc<Self>, include_peers: bool) -> SessionListEvents {
+    ///
+    /// With `include_starts` (`#start-tab` 3/8), the snapshot also carries this host's starts still
+    /// becoming sessions, and a `start_upsert` / `start_removed` follows each change to them; a
+    /// watcher without it never sees a start event.
+    pub fn watch(self: &Arc<Self>, include_peers: bool, include_starts: bool) -> SessionListEvents {
+        // TODO(list-starts): implement — starts in the snapshot and their events, when asked.
+        let _ = include_starts;
         let rx = self.tx.subscribe();
         let mut listing_generation = self.listing_generation.subscribe();
         // The generation this watch attached at: its snapshot must be a listing made after
@@ -354,6 +378,7 @@ fn snapshot_and_drain(
         event: Some(Event::Snapshot(SessionListSnapshot {
             sessions,
             unreachable_hosts,
+            starts: Vec::new(),
         })),
     };
     drain(rx);
@@ -601,6 +626,7 @@ mod tests {
         Event::Snapshot(SessionListSnapshot {
             sessions,
             unreachable_hosts: Vec::new(),
+            starts: Vec::new(),
         })
     }
 
@@ -609,7 +635,7 @@ mod tests {
         // Given a feed with one watcher on it, whose listing task is running
         let this_host = Arc::new(HeldSessions::default());
         let feed = a_feed(Arc::clone(&this_host));
-        let mut leaving = feed.watch(false);
+        let mut leaving = feed.watch(false, false);
         assert_eq!(
             next_event(&mut leaving).await,
             Some(Ok(a_snapshot_of(vec![])))
@@ -620,7 +646,7 @@ mod tests {
         // watcher attaches before the abort lands, as the drawer's repair (a closed watch
         // reopened at once) orders them
         let taken = feed.release_watcher(false);
-        let mut replacement = feed.watch(false);
+        let mut replacement = feed.watch(false, false);
         drop(taken);
 
         // Then the replacement's feed is still alive: its snapshot answers, and the
@@ -653,7 +679,7 @@ mod tests {
     ) {
         // Given a watcher whose snapshot has not been read yet
         let feed = a_feed(Arc::<HeldSessions>::default());
-        let mut events = feed.watch(false);
+        let mut events = feed.watch(false, false);
 
         // When more events than the feed's 256-event channel holds are broadcast
         // while the snapshot waits, so the watcher's subscription lags

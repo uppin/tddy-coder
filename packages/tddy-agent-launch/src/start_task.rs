@@ -39,7 +39,7 @@ use crate::start_task_log::{
 };
 
 /// The `kind` a start task is registered under.
-pub(crate) const START_TASK_KIND: &str = "start_session";
+pub const START_TASK_KIND: &str = "start_session";
 
 /// How a streamed start's task is spawned: with a line log, kept past the default retention, and
 /// labelled with who started what — empty request fields name no label.

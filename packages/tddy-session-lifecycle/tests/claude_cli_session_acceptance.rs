@@ -458,6 +458,7 @@ async fn claude_cli_session_enrichment_reads_from_metadata() {
         .list_sessions(Request::direct(ListSessionsRequest {
             session_token: VALID_TOKEN.to_string(),
             include_peers: false,
+            include_starts: false,
         }))
         .await
         .expect("ListSessions must succeed")

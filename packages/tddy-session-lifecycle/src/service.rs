@@ -141,6 +141,13 @@ impl<H: SessionHandler + 'static> SessionService for SessionServiceImpl<H> {
     ) -> Result<Response<Self::WatchSessionsStream>, Status> {
         self.host.watch_sessions(request).await
     }
+
+    async fn dismiss_session_start(
+        &self,
+        request: Request<tddy_service::proto::session::DismissSessionStartRequest>,
+    ) -> Result<Response<tddy_service::proto::session::DismissSessionStartResponse>, Status> {
+        self.host.dismiss_session_start(request).await
+    }
 }
 
 /// Registers `session.SessionService` on the RPC transport.

@@ -134,4 +134,16 @@ pub trait SessionHandler: Send + Sync {
             "WatchSessions is not served by this host yet",
         ))
     }
+
+    /// Remove a start that ended without a session from the caller's list (`#start-tab` 3/8).
+    async fn dismiss_session_start(
+        &self,
+        request: Request<tddy_service::proto::session::DismissSessionStartRequest>,
+    ) -> Result<Response<tddy_service::proto::session::DismissSessionStartResponse>, Status> {
+        // Default for hosts that list no starts: the daemon host overrides it.
+        let _ = request;
+        Err(Status::unimplemented(
+            "DismissSessionStart is not served by this host",
+        ))
+    }
 }

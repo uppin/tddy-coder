@@ -194,6 +194,15 @@ impl SessionHandler for DaemonSessionHost {
             .await
     }
 
+    async fn dismiss_session_start(
+        &self,
+        request: Request<tddy_service::proto::session::DismissSessionStartRequest>,
+    ) -> Result<Response<tddy_service::proto::session::DismissSessionStartResponse>, Status> {
+        self.launch_sessions()
+            .dismiss_session_start_at_session_coordinate(request)
+            .await
+    }
+
     async fn get_worktree_snapshot(
         &self,
         request: Request<tddy_service::proto::session::GetWorktreeSnapshotRequest>,
@@ -252,7 +261,7 @@ impl SessionHandler for DaemonSessionHost {
         }
         // The feed's stream already carries the error a broken feed ends with — the
         // watcher's own layer, which owns the stream, surfaces it; no mapping needed.
-        let stream = feed.watch(req.include_peers);
+        let stream = feed.watch(req.include_peers, req.include_starts);
         Ok(Response::new(Box::pin(stream)))
     }
 }
@@ -369,6 +378,13 @@ impl SessionService for DaemonSessionHost {
         request: Request<tddy_service::proto::session::WatchSessionsRequest>,
     ) -> Result<Response<Self::WatchSessionsStream>, Status> {
         SessionHandler::watch_sessions(self, request).await
+    }
+
+    async fn dismiss_session_start(
+        &self,
+        request: Request<tddy_service::proto::session::DismissSessionStartRequest>,
+    ) -> Result<Response<tddy_service::proto::session::DismissSessionStartResponse>, Status> {
+        SessionHandler::dismiss_session_start(self, request).await
     }
 }
 

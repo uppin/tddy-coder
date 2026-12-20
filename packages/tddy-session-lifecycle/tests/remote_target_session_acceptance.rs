@@ -328,6 +328,7 @@ impl ADaemonWithATarget {
             .list_sessions(Request::direct(ListSessionsRequest {
                 session_token: VALID_TOKEN.to_string(),
                 include_peers: false,
+                include_starts: false,
             }))
             .await
             .expect("the sessions are listed")

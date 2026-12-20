@@ -91,6 +91,7 @@ impl PeerSessionLister for ProductionPeerLister {
                 &ListSessionsRequest {
                     session_token,
                     include_peers: false,
+                    include_starts: false,
                 },
             )
             .await
