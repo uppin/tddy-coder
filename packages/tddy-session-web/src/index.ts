@@ -71,6 +71,8 @@ export * from "./rpc/sessionTraffic";
 // session-drawer (#862): the sessions drawer, project home and the status strip
 export * from "./SessionsDrawerScreen";
 export * from "./SessionDrawer";
+export * from "./SessionStartRow";
+export * from "./sessionStarts";
 export * from "./ProjectHomeEntry";
 export * from "./StatusBar";
 export * from "./SessionTrafficStrip";
