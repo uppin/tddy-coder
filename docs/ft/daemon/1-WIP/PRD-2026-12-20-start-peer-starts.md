@@ -66,6 +66,8 @@ See `docs/dev/1-WIP/2026-12-20-start-tab-peer-starts.md`.
   pacing floor, and `start_removed` once B lists its session.
 - [ ] Without `include_starts`, peers are asked exactly as before.
 - [ ] An unreachable peer's starts are not listed and the peer is named unreachable.
+- [ ] Only the caller's own starts on a peer are listed: the peer is asked with the caller's identity
+  and lists that user's starts, never another OS user's (decided at the 6e review, 2026-12-20).
 
 ## References
 

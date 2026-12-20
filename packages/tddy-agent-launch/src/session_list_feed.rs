@@ -28,13 +28,23 @@ pub trait SessionLister: Send + Sync {
     async fn list_own(&self) -> Result<Vec<SessionEntry>, Status>;
 }
 
+/// What one peer lists for the feed's user (`#start-tab` 6/8): its own sessions and, when asked,
+/// its own starts that have not become sessions yet.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct PeerListing {
+    pub sessions: Vec<SessionEntry>,
+    /// Empty unless the peer was asked with `include_starts`.
+    pub starts: Vec<SessionStartEntry>,
+}
+
 /// The other connected daemons, and what each lists for the feed's user.
 #[async_trait::async_trait]
 pub trait PeerSessionLister: Send + Sync {
     /// The peers to list right now (every eligible daemon but this one).
     fn peers(&self) -> Vec<String>;
-    /// `peer`'s own sessions, or why it did not answer.
-    async fn list_peer(&self, peer: &str) -> Result<Vec<SessionEntry>, String>;
+    /// `peer`'s own sessions, and its own starts when `include_starts` (`#start-tab` 6/8), or why it
+    /// did not answer.
+    async fn list_peer(&self, peer: &str, include_starts: bool) -> Result<PeerListing, String>;
 }
 
 /// How often a feed lists, absent a nudge.
@@ -607,8 +617,12 @@ mod tests {
         fn peers(&self) -> Vec<String> {
             Vec::new()
         }
-        async fn list_peer(&self, _peer: &str) -> Result<Vec<SessionEntry>, String> {
-            Ok(Vec::new())
+        async fn list_peer(
+            &self,
+            _peer: &str,
+            _include_starts: bool,
+        ) -> Result<PeerListing, String> {
+            Ok(PeerListing::default())
         }
     }
 

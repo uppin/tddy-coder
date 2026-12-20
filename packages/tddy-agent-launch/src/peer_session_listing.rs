@@ -15,7 +15,8 @@
 use tddy_host_service::peer_routing::PeerRouting;
 use tddy_rpc::Status;
 use tddy_service::proto::session::{
-    ListSessionsRequest, ListSessionsResponse, SessionEntry, UnreachableSessionHost,
+    ListSessionsRequest, ListSessionsResponse, SessionEntry, SessionStartEntry,
+    UnreachableSessionHost,
 };
 use tokio::task::JoinHandle;
 
@@ -32,17 +33,29 @@ pub(crate) struct PeerSessionListing {
     asking: Vec<(String, PendingAnswer)>,
 }
 
-/// What the other daemons answered: their own sessions, and the daemons that gave none.
+/// What the other daemons answered: their own sessions, their own starts when asked
+/// (`#start-tab` 6/8), and the daemons that gave none.
 #[derive(Default)]
 pub(crate) struct PeerSessions {
     pub(crate) sessions: Vec<SessionEntry>,
+    /// TODO(peer-starts): implement — filled from each answer's `starts`, a peer's own only.
+    #[allow(dead_code)]
+    pub(crate) starts: Vec<SessionStartEntry>,
     pub(crate) unreachable_hosts: Vec<UnreachableSessionHost>,
 }
 
 impl PeerSessionListing {
     /// Ask every eligible daemon but `local_id`, at once, for the sessions `session_token`'s owner
-    /// has there. The asks run while the caller lists this host's own.
-    pub(crate) fn ask(routing: &PeerRouting, local_id: &str, session_token: &str) -> Self {
+    /// has there — and, with `include_starts` (`#start-tab` 6/8), its starts there. The asks run
+    /// while the caller lists this host's own.
+    pub(crate) fn ask(
+        routing: &PeerRouting,
+        local_id: &str,
+        session_token: &str,
+        include_starts: bool,
+    ) -> Self {
+        // TODO(peer-starts): implement — pass `include_starts` on to each peer.
+        let _ = include_starts;
         let ask = ListSessionsRequest {
             session_token: session_token.to_string(),
             include_peers: false,
@@ -73,6 +86,8 @@ impl PeerSessionListing {
     }
 
     /// This host's own `entries`, then what `peers` — when asked — answered.
+    ///
+    /// TODO(peer-starts): implement — the peers' starts join `starts` beside this host's own.
     pub(crate) async fn listed_with(
         entries: Vec<SessionEntry>,
         peers: Option<Self>,
