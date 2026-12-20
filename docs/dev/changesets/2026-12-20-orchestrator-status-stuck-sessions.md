@@ -10,4 +10,3 @@ host, full disk) and since when. A session waiting on the operator's own answer 
 session's own view (the existing "do not relay" rule). When none is stuck, the update ends with one line
 saying so. `NotifyOperator` is unchanged: blockers while the operator is away.
 
-**Tests:** `project_home_prompt_activity_guidance::the_prompt_ends_every_status_update_with_the_stuck_sessions`.
