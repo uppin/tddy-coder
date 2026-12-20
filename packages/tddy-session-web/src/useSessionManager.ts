@@ -56,10 +56,10 @@ export function useSessionManager(
   }, [manager]);
 
   useEffect(() => {
-    // TODO(start-rows): ask with `includeStarts: true`, so the feed carries the host's starts.
     manager.setWatcher(
       client
-        ? (signal) => client.watchSessions({ sessionToken, includePeers: true }, { signal })
+        ? (signal) =>
+            client.watchSessions({ sessionToken, includePeers: true, includeStarts: true }, { signal })
         : null,
     );
   }, [manager, client, sessionToken]);

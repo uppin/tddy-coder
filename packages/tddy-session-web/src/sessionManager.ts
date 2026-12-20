@@ -16,7 +16,7 @@
 import { Code, ConnectError } from "@connectrpc/connect";
 import { type SessionEntry, type SessionListEvent } from "tddy-client-web/gen/session_pb";
 import type { SessionMetadata } from "./lib/sessionParticipantMetadata";
-import type { SessionStart } from "./sessionStarts";
+import { startsAfter, startsWithoutListedSessions, type SessionStart } from "./sessionStarts";
 import { sortSessionsByCreation } from "./utils/sessionSort";
 import { mergeActiveAndFetchedSessions, type SessionParticipant } from "./utils/crossHostSessions";
 import { subscribeSessionsRefresh } from "./lib/sessionsRefreshBridge";
@@ -195,6 +195,7 @@ export class SessionManager {
   }
 
   private applyWatchEvent(event: SessionListEvent): void {
+    this.listedStarts = startsAfter(this.listedStarts, event);
     switch (event.event.case) {
       case "snapshot":
         this.selectedHostSessions = [...event.event.value.sessions];
@@ -241,6 +242,7 @@ export class SessionManager {
   }
 
   private selectedHostSessions: SessionEntry[] = [];
+  private listedStarts: SessionStart[] = [];
   private optimistic: SessionEntry[] = [];
   private activeParticipants: SessionParticipant[] = [];
   private selectedInstanceId = "";
@@ -315,15 +317,25 @@ export class SessionManager {
    * start the feed then lists under the same host and task replaces it rather than doubling it.
    */
   addOptimisticStart(start: SessionStart): void {
-    // TODO(start-rows): implement
-    void start;
+    const index = this.listedStarts.findIndex(
+      (s) => s.taskId === start.taskId && s.daemonInstanceId === start.daemonInstanceId,
+    );
+    if (index >= 0) {
+      const next = [...this.listedStarts];
+      next[index] = start;
+      this.listedStarts = next;
+    } else {
+      this.listedStarts = [...this.listedStarts, start];
+    }
+    this.recompute();
   }
 
   /** Drop a start from the list — a dismissed one, gone on its host. */
   removeStart(daemonInstanceId: string, taskId: string): void {
-    // TODO(start-rows): implement
-    void daemonInstanceId;
-    void taskId;
+    this.listedStarts = this.listedStarts.filter(
+      (s) => !(s.taskId === taskId && s.daemonInstanceId === daemonInstanceId),
+    );
+    this.recompute();
   }
 
   /** Optimistically add a session (e.g. a background pr-stack start) until the next refresh. */
@@ -404,7 +416,6 @@ export class SessionManager {
    * dismissed. Stable reference until the next change (safe for snapshots).
    */
   get starts(): SessionStart[] {
-    // TODO(start-rows): implement
     return this.cachedStarts;
   }
 
@@ -442,6 +453,7 @@ export class SessionManager {
       if (p.sessionMetadata) meta.set(p.sessionId, p.sessionMetadata);
     }
     this.cachedSessionMetadata = meta;
+    this.cachedStarts = startsWithoutListedSessions(this.listedStarts, this.cached);
     for (const listener of this.listeners) listener();
   }
 }

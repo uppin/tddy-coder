@@ -11,7 +11,12 @@
  * PRD: docs/ft/web/1-WIP/PRD-2026-12-20-start-rows.md
  */
 
-import type { SessionEntry, SessionListEvent, SessionStartEntry } from "tddy-client-web/gen/session_pb";
+import {
+  SessionStartState,
+  type SessionEntry,
+  type SessionListEvent,
+  type SessionStartEntry,
+} from "tddy-client-web/gen/session_pb";
 
 /** Where a start is: running, ended with a session, failed, or cancelled. */
 export type SessionStartPhase = "running" | "succeeded" | "failed" | "cancelled";
@@ -34,20 +39,32 @@ export interface SessionStart {
   startedUnixMs: number;
 }
 
+/** The row's phase for a listed start's state; an unspecified state is a start still running. */
+function phaseOf(state: SessionStartState): SessionStartPhase {
+  switch (state) {
+    case SessionStartState.SESSION_START_SUCCEEDED:
+      return "succeeded";
+    case SessionStartState.SESSION_START_FAILED:
+      return "failed";
+    case SessionStartState.SESSION_START_CANCELLED:
+      return "cancelled";
+    default:
+      return "running";
+  }
+}
+
 /** The row's view of a listed start entry. */
 export function sessionStartOf(entry: SessionStartEntry): SessionStart {
-  // TODO(start-rows): implement
-  void entry;
   return {
-    taskId: "",
-    daemonInstanceId: "",
-    projectId: "",
-    label: "",
-    state: "running",
-    latestLine: "",
-    error: "",
-    sessionId: "",
-    startedUnixMs: 0,
+    taskId: entry.taskId,
+    daemonInstanceId: entry.daemonInstanceId,
+    projectId: entry.projectId,
+    label: entry.displayName || `${entry.agent} · ${entry.sessionType}`,
+    state: phaseOf(entry.state),
+    latestLine: entry.latestLine,
+    error: entry.error,
+    sessionId: entry.sessionId,
+    startedUnixMs: Number(entry.startedUnixMs),
   };
 }
 
@@ -56,9 +73,26 @@ export function sessionStartOf(entry: SessionStartEntry): SessionStart {
  * with its host and task, a `startRemoved` drops it; any other event leaves them as they are.
  */
 export function startsAfter(starts: readonly SessionStart[], event: SessionListEvent): SessionStart[] {
-  // TODO(start-rows): implement
-  void event;
-  return [...starts];
+  switch (event.event.case) {
+    case "snapshot":
+      return event.event.value.starts.map(sessionStartOf);
+    case "startUpsert": {
+      const start = sessionStartOf(event.event.value);
+      const index = starts.findIndex(
+        (s) => s.taskId === start.taskId && s.daemonInstanceId === start.daemonInstanceId,
+      );
+      if (index < 0) return [...starts, start];
+      const next = [...starts];
+      next[index] = start;
+      return next;
+    }
+    case "startRemoved": {
+      const { taskId, daemonInstanceId } = event.event.value;
+      return starts.filter((s) => !(s.taskId === taskId && s.daemonInstanceId === daemonInstanceId));
+    }
+    default:
+      return [...starts];
+  }
 }
 
 /** `starts` without those whose session is already in `sessions`. */
@@ -66,7 +100,6 @@ export function startsWithoutListedSessions(
   starts: readonly SessionStart[],
   sessions: readonly SessionEntry[],
 ): SessionStart[] {
-  // TODO(start-rows): implement
-  void sessions;
-  return [...starts];
+  const listed = new Set(sessions.map((s) => s.sessionId));
+  return starts.filter((s) => s.sessionId === "" || !listed.has(s.sessionId));
 }
