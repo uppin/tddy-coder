@@ -7,7 +7,7 @@ the feature picture is [background tasks](../../../docs/ft/daemon/background-tas
 
 ## `task_log` — the line log
 
-`TaskLog` holds `LogLine { offset, unix_ms, stream, text }` where `stream` is `Stdout`, `Stderr` or
+`TaskLog` holds `LogLine { offset, unix_ms, stream, text, tag }` where `stream` is `Stdout`, `Stderr` or
 `Info` (a line the task body wrote about its own progress). Offsets count lines from the first line
 the log ever held: dropping the oldest lines past the cap advances `first_offset` and never renumbers
 a line, so an offset a reader holds stays meaningful across the log's whole life.
@@ -25,6 +25,13 @@ a line, so an offset a reader holds stays meaningful across the log's whole life
 - **Persisted**: `TaskLog::persisted(fs, path, cap)` loads an existing JSONL (one JSON object per
   line) and mirrors every append through the `tddy_fs::Fs` port; a write failure is warn-logged and
   the line lives on in memory — the mirror is best-effort, the log itself is the record.
+- **Tagged**: a line may carry `tag: Option<LogTag>`, where `LogTag { kind, attributes }` holds a
+  machine-readable kind (e.g. `start.step`) and string attributes, so a reader reads fields instead
+  of parsing the text. `TaskLog::append_tagged(stream, text, tag)` writes a tagged line; `append`
+  writes an untagged one. A tagged line's JSONL carries `"tag":{"kind":…,"attributes":{…}}`; an
+  untagged line writes no `tag` field, and decoding treats a missing `tag` as `None`, so a log
+  written before tags existed still reads. Followers receive the tag with the line, and a kept
+  task's tagged lines survive a restore.
 
 The JSON the log and the store write is encoded and decoded by `json_wire`, a private hand-rolled
 codec (strings, integers, booleans — the crate has no `serde`), pinned by round-trip unit tests.
@@ -69,7 +76,7 @@ directory and calls it at start.
 |---|---|
 | `task.rs` | `TaskId`, `TaskStatus`, `TaskSpec`, `TaskLabels`, `Retention`, `TaskFilter` is in `registry`; `TaskHandle`, `TaskBody`, `TaskContext`, `ChannelKind` |
 | `task_channel.rs` | `TaskChannel` and `AppliedOffset` — the byte channels and the stdin applied-offset ACK |
-| `task_log.rs` | `TaskLog`, `LogLine`, `LogStream`, `LogPage`, `GrepQuery`/`GrepMatch`/`GrepResult`, `TaskLogError` |
+| `task_log.rs` | `TaskLog`, `LogLine`, `LogTag`, `LogStream`, `LogPage`, `GrepQuery`/`GrepMatch`/`GrepResult`, `TaskLogError` |
 | `logged_process.rs` | the `LoggedProcess` task body |
 | `task_store.rs` | `TaskStore`, `KEPT_TASK_TTL`, `DAEMON_RESTARTED`, the record encode/decode |
 | `registry.rs` | `TaskRegistry` (spawn/spawn_with, list_matching, cancel), `TaskFilter`, `TaskState` |
@@ -85,5 +92,6 @@ not a terminal capture, and the two never mix.
 | Suite | What it pins |
 |---|---|
 | `tests/task_log_acceptance.rs` | a logged process streaming while it runs, tail and offset paging, grep with context and caps, the invalid-pattern refusal, the cap dropping the oldest lines, live followers, cancel |
+| `tests/task_log_tags.rs` | a tagged line reading back with its kind and attributes, an untagged line without a tag, a follower receiving the tag, persistence and kept-task restore of tagged lines, a pre-tag log still reading |
 | `tests/kept_tasks_acceptance.rs` | kept tasks outliving the 200-task window, restore by the next registry, running-at-restart → `Failed { DAEMON_RESTARTED }`, filtered listing, the broken-store → `Failed` contract |
 | `tests/fs_port.rs` | the crate's own I/O goes through the `tddy_fs::Fs` port, never the disk directly |

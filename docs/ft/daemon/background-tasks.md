@@ -176,6 +176,26 @@ before the session directory goes. This applies to every cancel of a streamed st
 - Only the local branch is deleted: a branch the start pushed to origin (`create_remote_branch`)
   stays there (`docs/dev/todo/2026-10-25-cancelled-start-leaves-its-pushed-branch-on-origin.md`).
 
+**The start task is kept, labelled and logged.** A streamed start's task carries a line log,
+`Retention::Kept` (24 hours, persisted and restored after a daemon restart), and labels naming its
+owner (`os_user`), `project_id`, `session_type` and `agent`, plus `display_name`, `target` and
+`orchestrator_session_id` when the request names them. Every event the start forwards is appended
+to that log as one human-readable line carrying a structured tag (`TaskLogLine.tag`), in the order
+the stream sent it:
+
+| Event | Tag kind | Attributes |
+|---|---|---|
+| Step beginning / ending | `start.step` | `step`, `boundary=begin\|end`, `detail` when non-empty |
+| Clone progress (stage change or every 5 %) | `start.clone` | `stage`, `percent` |
+| Remote call started / stderr line / ended | `start.call` | `call_id`, `host`, `phase=started\|output\|ended`, `outcome`, `exit_code` and `duration_ms` when ended |
+| Worktree ready | `start.worktree` | `branch`, `worktree` |
+| Start ended | `start.end` | `state=succeeded` with `session_id`, `state=cancelled`, or `state=failed` with `error` and `code`; a branch conflict adds `branch`, `owner_session_id` and `suggested_branch`, and the task ends failed |
+
+Keep-alives and attachment-staging progress write no line. A succeeded start sets its task result
+to `{"session_id": "<id>"}`. The tag vocabulary lives in
+`packages/tddy-agent-launch/src/start_task_log.rs`; the log surface itself is
+[the task line log](../../../packages/tddy-task/docs/task-log.md).
+
 ### Session stops run as tasks
 
 Every per-session stop — the web Terminate, `SignalSession` SIGTERM/SIGKILL, the

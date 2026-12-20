@@ -1,0 +1,21 @@
+# oversized-file: session_coordinate_handlers.rs
+
+**Location:** `packages/tddy-agent-launch/src/session_coordinate_handlers.rs`
+**Category:** oversized-file
+**Detected:** 2026-12-20 — `/pr-wrap` step 3.5 on PR #1268 (`#start-tab` 1/8)
+**Metrics:** **511 production lines** (2026-12-20; counted to the first `#[cfg(test)]`) · budget 500 · **1.02× over**
+**Thresholds breached:** length 511 > 500
+**Restructure:** `extract_module --to_file` — `/code-restructuring` territory
+**Status:** Open — unclaimed; decomposition deferred to the post-stack sweep (see Measurement history)
+
+## Measurement history
+
+| Run | Production lines | Note |
+|---|---|---|
+| 2026-12-20 | 512 → 511 | First recorded by #1268's wrap gate. The file was already over budget at the merge-base (512); this PR shrank it by one line (5 added, 6 removed at the streamed-start spawn) and did not grow it. Every other `#start-tab` node (n3 #1275, n4 #1277, n5 #1279, n6 #1283, n7 #1280, n8 #1281) touches this file, so a split here would cascade conflicts through the stack; deferred to a follow-up branch after the stack lands |
+
+## What would close it
+
+Extract a cohesive seam (e.g. the session-coordinate handlers' start/stop wiring) into a sibling
+module with `tddy-tools restructure`, once no `#start-tab` node still has the file in flight, and
+bring the remainder under 500 production lines.
