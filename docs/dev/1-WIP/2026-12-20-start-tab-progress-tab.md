@@ -78,19 +78,20 @@ only its tab strip — each `// TODO(progress-tab): implement` — and the faili
 
 ## Green wave
 
-**Wave:** 3 of 3 (pass 2: was 2)
+**Wave:** 3 of 5 (pass 2: was 2)
 **Greenable independently:** no — `opens a start's view … when its row is clicked` clicks n4's start
 row, so it needs n4 green (**behaviour need n4 ⇒ n5**, found in pass 2; the orchestrator chose to keep
 the test, 2026-12-20: clicking the session in the list is how the operator reaches the progress).
 Every other test opens the view by its route and needs only n1/n3 generated types and n4's surface.
-**Concurrent with:** n6, n7, n8 (wave 3)
-**Blocks:** n6, n7 (surface: route helper, `SessionStartView.failureActions`)
+**Concurrent with:** n6 `peer-starts` (wave 3)
+**Blocks:** n7 #1280 and n8 #1281 — behaviour: their navigation and retry tests assert this node's start route and click buttons in its failure slot
 
 The stack's line and waves after the change — non-decreasing, so no reorder:
 
-    n1 1 · n3 2 · n4 2 · n5 3 · n6 3 · n7 3 · n8 3
 
-    n1 ⇒ n3      n1 → n5      n3 → n4 ⇒ n5 → n6 → n7      n3 ⇒ n8      (n2: standalone)
+    n1 ⇒ n3      n1 → n5      n3 → n4 ⇒ n5 ⇒ n7 ⇒ n8      n4 ⇒ n7, n8      n5 ⇒ n8      n3 ⇒ n6      (n2: standalone)
+
+    stack line and waves (pass 2, final): n1 1 · n3 2 · n4 2 · n5 3 · n6 peer-starts 3 · n7 modal-handoff 4 · n8 pane-handoff 5
 
 ## Scope
 
