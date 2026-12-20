@@ -3,7 +3,7 @@ import type { BranchConflict, StartSessionEvent } from "tddy-client-web/gen/sess
 import type { StartSessionRequestInit } from "./hooks/useSessionAttachments";
 
 /**
- * How a handed-off start ended, as far as the browser that handed it off knows (`#start-tab` 6/8).
+ * How a handed-off start ended, as far as the browser that handed it off knows (`#start-tab` 7/8).
  * `branchConflict` and `missingTmux` are the two endings this browser can answer with a retry, since
  * it still holds the request.
  */

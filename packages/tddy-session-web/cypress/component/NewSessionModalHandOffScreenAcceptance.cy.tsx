@@ -19,7 +19,6 @@ import { AgentInfoSchema, CatalogService, ListAgentsResponseSchema, type AgentIn
 import type { ProjectEntry } from "tddy-client-web/gen/project_pb";
 import {
   BranchConflictSchema,
-  SessionService,
   StartSessionEventSchema,
   type StartSessionEvent,
   type StartSessionRequest,
@@ -117,16 +116,14 @@ function aHost(script: (attempt: number, tasks: Map<string, TaskState>) => Async
     projectsOverride: [
       { projectId: PROJECT, name: "beta", mainBranchRef: "origin/master", homeSessionId: "", daemonInstanceId: HOST },
     ] as Partial<ProjectEntry>[],
+    streamStartSession(request: StartSessionRequest) {
+      startRequests.push(request);
+      return script(startRequests.length, tasks);
+    },
   })
     .onUnary(CatalogService.method.listAgents, () =>
       create(ListAgentsResponseSchema, { agents, sessionTypes: withDeclaredSessionTypes({ agents }).sessionTypes }),
     )
-    .implement(SessionService, {
-      streamStartSession(request: StartSessionRequest) {
-        startRequests.push(request);
-        return script(startRequests.length, tasks);
-      },
-    })
     .implement(TaskService, {
       getTask: async (request) => create(GetTaskResponseSchema, { task: taskInfo(request.taskId) }),
       readTaskOutput: async (request) =>

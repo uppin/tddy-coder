@@ -110,13 +110,14 @@ tests assert the start's route (`/sessions/start/:taskId?host=`), which n5's `se
 builds, and the retry tests click buttons n5's `SessionStartView` renders in its failure slot:
 **behaviour need n5 ⇒ n7** (found in pass 2). `shows the handed-off start in the session list at once`
 needs n4's row (n4 ⇒ n7, wave 2). The store's own spec (`HandedOffStarts.cy.tsx`) needs nothing else.
-**Concurrent with:** n8
-**Blocks:** n8 (surface: `useHandOffStart`, `HandedOffStartActions`)
+**Concurrent with:** nothing in the streak (n6 is wave 3; n8 waits on this node)
+**Blocks:** n8 #1281 — **behaviour** (pass 2, n8's specs): every pane/dialog hand-off test needs this
+node's store to resolve `useHandOffStart`, and n8's branch retry clicks `HandedOffStartActions`.
 
-    n1 ⇒ n3      n1 → n5      n3 → n4 ⇒ n5 ⇒ n7 → n8      n5 ⇒ n8      n3 ⇒ n6      (n2: standalone)
+    n1 ⇒ n3      n1 → n5      n3 → n4 ⇒ n5 ⇒ n7 ⇒ n8      n5 ⇒ n8      n3 ⇒ n6      (n2: standalone)
 
-    stack line and waves (pass 2 reorder, 2026-12-20):
-        n1 1 · n3 2 · n4 2 · n5 3 · n6 peer-starts 3 · n7 modal-handoff 4 · n8 pane-handoff 4
+    stack line and waves (pass 2):
+        n1 1 · n3 2 · n4 2 · n5 3 · n6 peer-starts 3 · n7 modal-handoff 4 · n8 pane-handoff 5
 
 ## Scope
 
@@ -242,3 +243,10 @@ _(populated by validation phases)_
 - `packages/tddy-session-create-web/cypress/component/HandedOffStarts.cy.tsx` — 8/8 failing (store hooks
   are `TODO(modal-handoff)`: no outcome, follow-ups never called).
 - `packages/tddy-session-create-web/src/lib/startRefusals.test.ts` — 1 failing, 1 guard passing.
+
+**Harness fix (third commit, 2026-12-20):** `aSessionServiceBackend` takes a `streamStartSession`
+scenario. The screen spec used a second `.implement(SessionService, …)`, which replaced every
+SessionService method the backend serves and still lost `streamStartSession` to the testkit's
+unary-backed stream. So the streamed start the spec scripts would never have run, even after green.
+Reds after the fix (6/6) fail because the modal still makes its unary start, and the scripted stream
+is never opened.

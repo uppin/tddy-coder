@@ -45,6 +45,8 @@ import {
   type ResumeSessionResponse,
   type SessionEntry,
   type StartSessionResponse,
+  type StartSessionEvent,
+  type StartSessionRequest,
 } from "tddy-client-web/gen/session_pb";
 import {
   AgentInfoSchema,
@@ -213,6 +215,14 @@ export interface SessionServiceScenario
   startSession?:
     | Partial<StartSessionResponse>
     | ((req: { name: string; gitUrl: string }) => Partial<StartSessionResponse>);
+  /**
+   * StreamStartSession (`#start-tab` 7/8): the events one streamed start plays, per request. Absent:
+   * the testkit answers the stream from `startSession`. Set it here, not with a second
+   * `.implement(SessionService, …)`: a second registration of the service replaces every
+   * SessionService method this backend serves, and still loses `streamStartSession` to the
+   * unary-backed stream, which the testkit derives from this registration's `startSession`.
+   */
+  streamStartSession?: (request: StartSessionRequest) => AsyncIterable<StartSessionEvent>;
   /** When set, SignalSession always fails with this Connect error instead of succeeding. */
   signalSessionError?: { code: Code; message: string };
   /** The session's recorded ACP transcript, served by `StreamAcpReplay` in both modes (and by
@@ -392,6 +402,9 @@ export function aSessionServiceBackend(
       }),
     })
     .implement(SessionService, {
+      ...(scenario.streamStartSession === undefined
+        ? {}
+        : { streamStartSession: (request: StartSessionRequest) => scenario.streamStartSession!(request) }),
       listSessions: async () => ({
         sessions: (scenario.listSessionsFactory ? scenario.listSessionsFactory() : (scenario.sessions ?? [])).map(
           (s) => aSessionEntry(s),
