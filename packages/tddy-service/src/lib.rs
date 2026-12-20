@@ -60,6 +60,7 @@ pub use proto::livekit::LiveKitServiceServer;
 pub use proto::local_token::LocalTokenServiceServer;
 pub use proto::loopback_tunnel::LoopbackTunnelServiceServer;
 pub use proto::models::{ModelRegistryService, ModelRegistryServiceServer};
+pub use proto::operator_prompts::OperatorPromptServiceServer;
 pub use proto::project::ProjectServiceServer;
 pub use proto::reflection::ServerReflectionServer;
 pub use proto::remote::TddyRemoteServer;

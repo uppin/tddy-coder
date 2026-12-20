@@ -14460,6 +14460,7 @@ dependencies = [
  "tddy-livekit",
  "tddy-rpc",
  "tddy-service",
+ "tddy-ssh-key",
  "tddy-testing-commons",
  "tempfile",
  "tokio",

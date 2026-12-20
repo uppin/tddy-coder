@@ -22,7 +22,9 @@ use super::BridgeTarget;
 use tddy_daemon_kernel::config::DaemonConfig;
 
 use super::target_error_to_status;
-use crate::host_desktop_sign_in::decrypt_desktop_credential_answer;
+use crate::host_desktop_sign_in::{
+    decode_desktop_credential_answer, decrypt_desktop_credential_answer,
+};
 use tddy_service::proto::screen_sharing::DesktopCredentialAnswer;
 
 use tddy_host_service::host_prompts::answer_before_expiry;
@@ -173,21 +175,13 @@ impl ScreenSharingServiceImpl {
         );
         // Claimed immediately after issuing, because issuing is what puts the prompt on the feed: an
         // operator whose browser answers at once must find a handoff already waiting for them.
-        let answer = match scope.prompts.awaited_answer(&prompt.prompt_id) {
-            Some(handoff) => match answer_before_expiry(handoff, &prompt).await {
-                Some(tddy_host_service::host_prompts::PromptReply::Encrypted(ciphertext)) => {
-                    Some(ciphertext)
-                }
-                Some(_) => todo!(
-                    "TODO(operator-prompt-store): a plaintext desktop credential; a decline refuses"
-                ),
-                None => None,
-            },
+        let reply = match scope.prompts.awaited_answer(&prompt.prompt_id) {
+            Some(handoff) => answer_before_expiry(handoff, &prompt).await,
             // The registry forgot the prompt between issuing it and being asked for its handoff,
             // which for the operator is indistinguishable from one that ran out of time.
             None => None,
         };
-        let Some(encrypted_answer) = answer else {
+        let Some(reply) = reply else {
             // Refused rather than started without one: a bridge spawned against a desktop whose
             // credentials nobody supplied authenticates to nothing, and would leave a process
             // running for a stream that can never carry a frame.
@@ -196,7 +190,20 @@ impl ScreenSharingServiceImpl {
                 prompt.subject
             )));
         };
-        decrypt_desktop_credential_answer(scope.keypair.as_ref(), &encrypted_answer)
+        match reply {
+            // A credential typed on this machine arrives as the encoded answer itself, so there is
+            // nothing to decrypt — only to decode (`#vault-prompt` 2/5).
+            tddy_host_service::host_prompts::PromptReply::Plaintext(passphrase) => {
+                decode_desktop_credential_answer(passphrase.as_bytes())
+            }
+            tddy_host_service::host_prompts::PromptReply::Encrypted(ciphertext) => {
+                decrypt_desktop_credential_answer(scope.keypair.as_ref(), &ciphertext)
+            }
+            // A declined prompt is a refusal, not an expiry: the operator said no.
+            tddy_host_service::host_prompts::PromptReply::Declined => Err(
+                Status::permission_denied("the operator declined the prompt"),
+            ),
+        }
     }
 
     /// Spawn a bridge for the given target, and report whether its desktop came up.

@@ -161,7 +161,7 @@ impl HostServiceImpl {
     /// A service built without a caller resolver refuses every caller rather than guess: it
     /// cannot tell an operator's sign-in from an agent's token, and a prompt it answered for the
     /// wrong principal is not recoverable. The daemon's wiring always provides one.
-    fn operator_only(&self, token: &str) -> Result<String, Status> {
+    pub(crate) fn operator_only(&self, token: &str) -> Result<String, Status> {
         let resolve = self.caller_resolver.as_ref().ok_or_else(|| {
             Status::internal("no caller resolver: host prompts answer to the operator alone")
         })?;

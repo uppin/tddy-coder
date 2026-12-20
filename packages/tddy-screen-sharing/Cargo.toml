@@ -29,6 +29,9 @@ tddy-daemon-kernel = { path = "../tddy-daemon-kernel" }
 # password to, and the prompt channel that password is asked for on. Reused rather than
 # reimplemented — one key per host, and one decryption path for everything the browser encrypts.
 tddy-host-service = { path = "../tddy-host-service" }
+# `Passphrase`: what a plaintext desktop credential arrives as from the operator prompt store
+# (`#vault-prompt` 2/5). A workspace path dependency, not a new external one.
+tddy-ssh-key = { path = "../tddy-ssh-key" }
 # `RoomTokenMinter`: a bridge's room token is minted through the daemon's one minter, and
 # `bridge_readiness`: a start waits for the line its bridge reports on stdout.
 tddy-daemon-extensions = { path = "../tddy-daemon-extensions" }

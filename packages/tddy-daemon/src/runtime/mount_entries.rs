@@ -100,6 +100,16 @@ impl BuildContext {
             service: Arc::new(host_server) as Arc<dyn tddy_rpc::RpcService>,
         });
 
+        // OperatorPromptService — the serving daemon's prompt store (`#vault-prompt` 2/5),
+        // answered by the same `HostServiceImpl`. One entry beside `HostService` rides every
+        // transport that roster serves: HTTP `/rpc` and the Desktop in-process bridge.
+        let operator_prompt_server =
+            tddy_service::OperatorPromptServiceServer::from_arc(Arc::clone(host_service_impl));
+        self.identity.rpc_entries.push(tddy_rpc::ServiceEntry {
+            name: "operator_prompts.OperatorPromptService",
+            service: Arc::new(operator_prompt_server) as Arc<dyn tddy_rpc::RpcService>,
+        });
+
         // LiveKitService — the rooms this daemon can see on the LiveKit server and who is joined
         // to each. Family T left `the pre-unbundle monolithic RPC coordinate` in `#unbundle` node 4; the entry
         // comes from `tddy-daemon-livekit` assembled, so this wiring never names the poll cadence.

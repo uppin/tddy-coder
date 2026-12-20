@@ -53,8 +53,8 @@ impl HostServiceImpl {
 
         // Stamped with the GitHub user that raised it, which is what makes it *this* operator's
         // question: nobody else is shown it, and nobody else can spend its one answer.
-        let answer = self.await_passphrase_answer(&req, github_user).await;
-        let Some(encrypted_answer) = answer else {
+        let reply = self.await_passphrase_answer(&req, github_user).await;
+        let Some(reply) = reply else {
             return Ok(Response::new(crate::host_messages::add_key_failed(
                 AddHostKeyOutcome::PromptExpired,
                 "nobody answered the passphrase prompt before it expired".to_string(),
@@ -65,9 +65,26 @@ impl HostServiceImpl {
         // conversation with the agent — so it runs on the blocking pool rather than parking a
         // runtime worker. It also puts the whole life of the plaintext inside one closure, which
         // ends when the closure returns.
-        let added = self
-            .add_key_on_blocking_pool(&req, os_user, encrypted_answer)
-            .await?;
+        let added = match reply {
+            // A passphrase typed on this machine skips the decrypt: it arrives as itself, and
+            // there is no ciphertext to undo.
+            crate::host_prompts::PromptReply::Plaintext(passphrase) => {
+                self.add_key_with_plaintext_on_blocking_pool(&req, os_user, passphrase)
+                    .await?
+            }
+            crate::host_prompts::PromptReply::Encrypted(encrypted_answer) => {
+                self.add_key_on_blocking_pool(&req, os_user, encrypted_answer)
+                    .await?
+            }
+            // A declined prompt is over rather than expired, but the wire has no outcome for one:
+            // the dialog closes on the resolution either way, and the operator starts the add again.
+            crate::host_prompts::PromptReply::Declined => {
+                return Ok(Response::new(crate::host_messages::add_key_failed(
+                    AddHostKeyOutcome::PromptExpired,
+                    "the operator declined the prompt".to_string(),
+                )));
+            }
+        };
 
         // The outcome only — never the reason, and never anything derived from the answer.
         log::debug!(
@@ -94,7 +111,7 @@ impl HostServiceImpl {
         &self,
         req: &AddHostKeyRequest,
         github_user: String,
-    ) -> Option<Vec<u8>> {
+    ) -> Option<crate::host_prompts::PromptReply> {
         let prompt = self.host_prompts.issue(
             &github_user,
             PromptKind::SshKeyPassphrase,
@@ -104,19 +121,41 @@ impl HostServiceImpl {
         // Claimed immediately after issuing, because issuing is what puts the prompt on the feed:
         // an operator whose browser answers at once must find a handoff already waiting for them.
         let waiting = self.host_prompts.awaited_answer(&prompt.prompt_id);
-        let answer = match waiting {
-            Some(handoff) => match answer_before_expiry(handoff, &prompt).await {
-                Some(crate::host_prompts::PromptReply::Encrypted(ciphertext)) => Some(ciphertext),
-                Some(_) => todo!(
-                    "TODO(operator-prompt-store): add a key from a plaintext answer; a decline refuses"
-                ),
-                None => None,
-            },
+        match waiting {
+            // The reply arrives as the operator sent it — ciphertext from the per-host path,
+            // plaintext from the serving daemon's store — and is handed on untouched.
+            Some(handoff) => answer_before_expiry(handoff, &prompt).await,
             // The registry forgot the prompt between issuing it and being asked for its handoff,
-            // which for the operator is indistinguishable from one that ran out of time.
+            // which is indistinguishable for the operator from one that ran out of time.
             None => None,
-        };
-        answer
+        }
+    }
+
+    async fn add_key_with_plaintext_on_blocking_pool(
+        &self,
+        req: &AddHostKeyRequest,
+        os_user: String,
+        passphrase: tddy_ssh_key::Passphrase,
+    ) -> Result<AddHostKeyResponse, Status> {
+        let adder = Arc::clone(&self.ssh_agent_key_adder);
+        let files = Arc::clone(&self.host_user_files);
+        let subject = req.subject.clone();
+        // The plaintext lives inside this closure, which ends when the closure returns — the same
+        // confinement as the decrypt path's.
+        let added = tokio::task::spawn_blocking(move || {
+            crate::host_messages::unlock_with_plaintext_and_add(
+                adder.as_ref(),
+                files.as_ref(),
+                &os_user,
+                &subject,
+                passphrase.as_bytes(),
+            )
+        })
+        .await
+        // The panic's own message is deliberately not repeated: a panic raised inside the unlock is
+        // the one string in this flow that could carry key material with it.
+        .map_err(|_| Status::internal("adding this key to the agent did not complete"))?;
+        Ok(added)
     }
 
     async fn add_key_on_blocking_pool(

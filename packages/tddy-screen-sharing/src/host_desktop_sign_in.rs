@@ -250,8 +250,16 @@ pub fn decrypt_desktop_credential_answer(
     let plaintext = keypair
         .decrypt(encrypted_answer)
         .map_err(Status::permission_denied)?;
+    decode_desktop_credential_answer(&plaintext)
+}
+
+/// A `DESKTOP_CREDENTIALS` answer typed on this machine: the encoded answer itself, so there is
+/// nothing to decrypt — only to decode (`#vault-prompt` 2/5).
+pub fn decode_desktop_credential_answer(
+    plaintext: &[u8],
+) -> Result<DesktopCredentialAnswer, Status> {
     // The decode error is left out: it can quote the bytes it choked on, and these are a password.
-    DesktopCredentialAnswer::decode(plaintext.as_slice())
+    DesktopCredentialAnswer::decode(plaintext)
         .map_err(|_| Status::invalid_argument("that desktop credential is not a sign-in answer"))
 }
 
