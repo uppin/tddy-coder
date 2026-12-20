@@ -71,12 +71,14 @@ succeeded (Ready) — until its session is listed.
 
 ## Green wave
 
-**Wave:** 2 of 3
+**Wave:** 2 of 5
 **Greenable independently:** yes — its specs drive the in-memory RPC backend (`mountWithRpc` + `anInMemoryRpcBackend`) with hand-built `SessionStartEntry` events; it needs only n3's generated types (surface).
-**Concurrent with:** n3, n5, n6, n7
-**Blocks:** n5 (surface: rows, `SessionStart`), n6/n7 (surface: `addOptimisticStart`)
+**Concurrent with:** n3 `list-starts` (#1275)
+**Blocks:** n5 #1279 (behaviour: its row-click test clicks this node's row), n7 #1280 and n8 #1281 (behaviour: their screen tests assert the row `addOptimisticStart` adds)
 
-    n1 ⇒ n3      n1 → n5      n3 → n4 → n5 → n6 → n7      n3 ⇒ n8      (n2: standalone)
+    n1 ⇒ n3      n1 → n5      n3 → n4 ⇒ n5 ⇒ n7 ⇒ n8      n4 ⇒ n7, n8      n5 ⇒ n8      n3 ⇒ n6      (n2: standalone)
+
+    stack line and waves (pass 2, final): n1 1 · n3 2 · n4 2 · n5 3 · n6 peer-starts 3 · n7 modal-handoff 4 · n8 pane-handoff 5
 
 ## Scope
 
