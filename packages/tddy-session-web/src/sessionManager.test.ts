@@ -11,10 +11,14 @@ import { Code, ConnectError } from "@connectrpc/connect";
 import {
   SessionEntrySchema,
   SessionListEventSchema,
+  SessionStartEntrySchema,
+  SessionStartState,
   type SessionEntry,
   type SessionListEvent,
+  type SessionStartEntry,
 } from "tddy-client-web/gen/session_pb";
 import { SessionManager } from "./sessionManager";
+import type { SessionStart } from "./sessionStarts";
 
 const SELECTED = "workstation-1";
 const OTHER = "server-2";
@@ -444,5 +448,107 @@ describe("SessionManager watching a host that does not serve WatchSessions", () 
       sessions: manager.sessions.map((s) => s.sessionId),
       pulls,
     }).toEqual({ namesTheHost: true, saysUpgrade: true, sessions: [], pulls: 0 });
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+// Starts listed beside the sessions (`#start-tab` 4/8)
+
+function aStartEntry(taskId: string, overrides: Omit<MessageInitShape<typeof SessionStartEntrySchema>, "$typeName"> = {}) {
+  return create(SessionStartEntrySchema, {
+    taskId,
+    daemonInstanceId: SELECTED,
+    projectId: "widgets",
+    state: SessionStartState.SESSION_START_RUNNING,
+    latestLine: "Cloning repository…",
+    ...overrides,
+  });
+}
+
+function anOptimisticStart(taskId: string): SessionStart {
+  return {
+    taskId,
+    daemonInstanceId: SELECTED,
+    projectId: "widgets",
+    label: "claude · claude-cli",
+    state: "running",
+    latestLine: "Starting…",
+    error: "",
+    sessionId: "",
+    startedUnixMs: 0,
+  };
+}
+
+const aStartsSnapshot = (starts: SessionStartEntry[]): SessionListEvent =>
+  create(SessionListEventSchema, { event: { case: "snapshot", value: { sessions: [], starts } } });
+const aStartUpsert = (entry: SessionStartEntry): SessionListEvent =>
+  create(SessionListEventSchema, { event: { case: "startUpsert", value: entry } });
+const aStartRemoval = (taskId: string): SessionListEvent =>
+  create(SessionListEventSchema, { event: { case: "startRemoved", value: { taskId, daemonInstanceId: SELECTED } } });
+
+describe("SessionManager following a host's starts", () => {
+  it("lists the snapshot's starts and applies the start upserts and removals that follow it", async () => {
+    // Given
+    const { manager, stream } = aWatchingManager();
+
+    // When
+    stream.push(aStartsSnapshot([aStartEntry("task-1"), aStartEntry("task-2")]));
+    stream.push(aStartUpsert(aStartEntry("task-1", { latestLine: "Receiving objects: 45%" })));
+    stream.push(aStartRemoval("task-2"));
+    await settle();
+
+    // Then
+    expect(manager.starts.map((s) => [s.taskId, s.latestLine])).toEqual([["task-1", "Receiving objects: 45%"]]);
+  });
+
+  it("drops a succeeded start once its session is listed", async () => {
+    // Given a start that succeeded with session s-9
+    const { manager, stream } = aWatchingManager();
+    stream.push(
+      aStartsSnapshot([aStartEntry("task-1", { state: SessionStartState.SESSION_START_SUCCEEDED, sessionId: "s-9" })]),
+    );
+    await settle();
+    const whileItsSessionIsNotListed = manager.starts.map((s) => s.taskId);
+
+    // When its session is listed
+    stream.push(anUpsert(aSession({ sessionId: "s-9", daemonInstanceId: SELECTED })));
+    await settle();
+
+    // Then
+    expect([whileItsSessionIsNotListed, manager.starts.map((s) => s.taskId)]).toEqual([["task-1"], []]);
+  });
+
+  it("shows an optimistically added start at once and does not duplicate it when listed", async () => {
+    // Given
+    const { manager, stream } = aWatchingManager();
+    stream.push(aStartsSnapshot([]));
+    await settle();
+
+    // When it is added, then the feed lists it under the same host and task
+    manager.addOptimisticStart(anOptimisticStart("task-1"));
+    const atOnce = manager.starts.map((s) => [s.taskId, s.latestLine]);
+    stream.push(aStartUpsert(aStartEntry("task-1", { latestLine: "Cloning repository…" })));
+    await settle();
+
+    // Then
+    expect([atOnce, manager.starts.map((s) => [s.taskId, s.latestLine])]).toEqual([
+      [["task-1", "Starting…"]],
+      [["task-1", "Cloning repository…"]],
+    ]);
+  });
+
+  it("removes a dismissed start and tells its subscribers", async () => {
+    // Given
+    const { manager, stream } = aWatchingManager();
+    stream.push(aStartsSnapshot([aStartEntry("task-1", { state: SessionStartState.SESSION_START_FAILED })]));
+    await settle();
+    let notified = 0;
+    manager.subscribe(() => (notified += 1));
+
+    // When
+    manager.removeStart(SELECTED, "task-1");
+
+    // Then
+    expect({ starts: manager.starts.length, notified: notified > 0 }).toEqual({ starts: 0, notified: true });
   });
 });

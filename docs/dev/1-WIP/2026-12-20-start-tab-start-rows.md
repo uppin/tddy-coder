@@ -1,7 +1,8 @@
 # Changeset: a starting session shows in the session list at once (#start-tab 4/8)
 
 **Date**: 2026-12-20
-**Status**: 🚧 In Progress
+**Status**: 🚧 In Progress — contract pushed (surface + failing tests)
+**PR**: [#1277](https://github.com/uppin/tddy-coder/pull/1277)
 **Type**: Feature
 **Complexity**: 3 — one package (tddy-session-web) with component acceptance tests over an in-memory RPC backend; a new list-state branch in `SessionManager`
 **Snapshot mode:** frontend-only — its own paths are all JS packages, but its ancestors (n1, n3) change Rust, so `./snapshot-mode on` refuses on this stack base: the brief carries the **build-local ask** (operator's call). Its Cypress specs use the in-memory backend and need no daemon binary, so no Rust build is needed to green it.
@@ -97,7 +98,9 @@ succeeded (Ready) — until its session is listed.
 
 As Responsibility. Test ids: `sessions-start-row-<taskId>`, `sessions-start-spinner-<taskId>`,
 `sessions-start-latest-<taskId>`, `sessions-start-error-<taskId>`, `sessions-start-dismiss-<taskId>`,
-`sessions-start-ready-<taskId>`, `sessions-start-dot-<taskId>` (collapsed strip).
+`sessions-start-ready-<taskId>`, `sessions-start-dot-<taskId>` (collapsed strip). The row carries its phase in `data-state`
+(`running` / `succeeded` / `failed` / `cancelled`); a cancelled row says "Cancelled", has no error
+element, and offers the same ×.
 
 ## Implementation — numbered green steps
 
@@ -118,9 +121,10 @@ Run from the repo root; install deps with `./dev bun run local-registry-install`
 ## Testing Plan
 
 Cypress component tests with `mountWithRpc` + `anInMemoryRpcBackend`; the `WatchSessions` stream
-fed by an `aGate()`-style controllable stream (`registerUnaryBackedStream` in
-`cypress/support/component.ts`); page object `cypress/support/pages/sessionsDrawerPage.ts` gains
-`startRow(taskId)` helpers. Two hosts via the existing cross-host fixtures for the remote dismiss.
+fed by the spec's own `aHost()` world — a `watchSessions` generator the spec pushes events into
+(the `SessionsDrawerManualRefresh.cy.tsx` pattern, registered with `onUnary` too) plus a recording
+`dismissSessionStart`; page object `cypress/support/pages/sessionStartRowsPage.ts` (pass 2: its own
+file rather than more lines in the 700-line `sessionsDrawerPage.ts`). Two hosts via the existing cross-host fixtures for the remote dismiss.
 
 ## Acceptance Tests
 
@@ -129,15 +133,28 @@ fed by an `aGate()`-style controllable stream (`registerUnaryBackedStream` in
 - `updates the start's latest line as the daemon sends upserts`
 - `replaces the start row with the session row once the session is listed`
 - `shows a failed start's error and a dismiss control`
+- `shows a cancelled start as cancelled, without an error, and offers the same dismiss` (added at the 6e review: matches n3's cancelled-stays-until-dismissed rule)
 - `dismisses a failed start on the host that ran it and removes the row`
 - `shows the daemon's reason on the row when a dismiss is refused`
-- `shows an optimistically added start at once and does not duplicate it when listed`
 - `asks the daemon for starts when it opens the session list watch`
+- `removes the start row when the daemon says the start was removed` (pass 2: another viewer's dismiss)
 
 ### tddy-session-web — `src/sessionStarts.test.ts`
 - `labels a start by its display name, else its agent and session type`
+- `reads a running entry into the row's view of it`
+- `reads a failed entry's error and a succeeded entry's session`
 - `upserts a start by its host and task id`
+- `adds a start it has not seen, and drops a removed one`
+- `replaces the starts with a snapshot's`
 - `drops a start whose session is listed`
+
+### tddy-session-web — `src/sessionManager.test.ts` (new `describe`)
+- `lists the snapshot's starts and applies the start upserts and removals that follow it`
+- `drops a succeeded start once its session is listed`
+- `shows an optimistically added start at once and does not duplicate it when listed` — moved here
+  from the Cypress spec in pass 2: no n4 UI calls `addOptimisticStart` (n6 and n7 do), so the
+  component spec could reach it only through a test-only hook
+- `removes a dismissed start and tells its subscribers`
 
 ## TODO
 
@@ -145,10 +162,10 @@ fed by an `aGate()`-style controllable stream (`registerUnaryBackedStream` in
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` for items this change touches (Step 2b)
 - [x] Create/update PRD documentation
 - [x] Create changeset (this document)
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
-- [ ] USER REVIEW — acceptance tests
-- [ ] TDD Red — write failing unit/integration tests
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
+- [x] USER REVIEW — acceptance tests (orchestrator, for the operator, 2026-12-20; added the cancelled-row red)
+- [x] TDD Red — write failing unit/integration tests
 - [ ] TDD Green — implement with quality code
 - [ ] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete
@@ -168,7 +185,23 @@ fed by an `aGate()`-style controllable stream (`registerUnaryBackedStream` in
 
 ## Technical Debt & Production Readiness
 
-_(populated during development)_
+### Contract commit notes (2026-12-20)
+
+- **Surface (all `TODO(start-rows)`):** `src/sessionStarts.ts` (`SessionStart`, `SessionStartPhase`,
+  `sessionStartOf`, `startsAfter`, `startsWithoutListedSessions`); `SessionManager.starts`,
+  `addOptimisticStart`, `removeStart`; `useSessionManager` returns `starts`, `addOptimisticStart`,
+  `removeStart` (pass-throughs; the watch request still lacks `includeStarts`);
+  `src/SessionStartRow.tsx` (renders nothing); `src/useDismissSessionStart.ts`
+  (`useDismissSessionStart(sessionToken) → (start) => Promise<DismissOutcome>`). The drawer does not
+  render starts yet — wiring `starts` through `SessionsDrawerScreen` → `SessionDrawer` → groups is
+  green step 3.
+- **Baseline:** the base (n3, #1275) changes no TS outside the regenerated `session_pb.ts`; the
+  existing `sessionManager.test.ts` (20) passes on it.
+- **Red state** — 🔴 all intended, each on this node's own TODO:
+  - `SessionsDrawerStartRowsAcceptance.cy.tsx` — 🔴 9/9 (watch asked without `includeStarts`; no
+    start row renders). The project group the row belongs in renders, so the spec's world is sound.
+  - `sessionStarts.test.ts` — 🔴 7/7; `sessionManager.test.ts` — 🔴 4 new, 20 existing pass.
+- **No Rust:** the node needs no cargo run; n3's generated types are its only dependency (surface).
 
 ## Decisions & Trade-offs
 
