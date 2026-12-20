@@ -1,6 +1,6 @@
 # 2026-12-20 — split the six over-budget files the host-level launch script store grew
 
-**Category:** Deferred from the host-level launch script store fix (`fix/agent-launch/home-roster-launch-gate`)
+**Category:** Deferred from the host-level launch script store fix (#1270)
 **Source:** `/pr-wrap` file-length gate, range `origin/master` (`c99b4d94`)`..HEAD`, production lines
 counted to the first `#[cfg(test)]`
 **Consent:** the operator deferred all six splits on 2026-12-20 (option A). No sweep is planned

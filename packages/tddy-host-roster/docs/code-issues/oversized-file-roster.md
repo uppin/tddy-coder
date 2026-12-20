@@ -17,7 +17,7 @@ host-scope roster they extend is the obvious seam
 |---|---|---|
 | 2026-12-14 | 459 → 518 | #1239: the worktree script scope on the roster model, its repository key and the put/get set. Not split: operator ruling defers all splits in this streak |
 | 2026-12-19 | 518 → 519 | #1256: the install answers the set read back from the store after recording. One-line bug fix; split still deferred per the operator's brief — [2026-12-19-split-host-roster-roster-rs.md](../../../../docs/dev/todo/2026-12-19-split-host-roster-roster-rs.md) |
-| 2026-12-20 | 519 → 530 | `fix/agent-launch/home-roster-launch-gate` (host-level launch script store, operator decision B): put / get / install / worktree put and get read and write the host-level `LaunchScriptStore` under the caller's tddy home (`HostRosterDeps.launch_scripts`). Not split: the operator deferred all six on 2026-12-20 — [2026-12-20-oversized-files-grown-by-host-launch-store.md](../../../../docs/dev/todo/2026-12-20-oversized-files-grown-by-host-launch-store.md) |
+| 2026-12-20 | 519 → 530 | #1270 (host-level launch script store, operator decision B): put / get / install / worktree put and get read and write the host-level `LaunchScriptStore` under the caller's tddy home (`HostRosterDeps.launch_scripts`). Not split: the operator deferred all six on 2026-12-20 — [2026-12-20-oversized-files-grown-by-host-launch-store.md](../../../../docs/dev/todo/2026-12-20-oversized-files-grown-by-host-launch-store.md) |
 
 ## What would close it
 
