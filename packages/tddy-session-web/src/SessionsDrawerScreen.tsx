@@ -198,6 +198,8 @@ export function SessionsDrawerScreen({
     listGeneration,
     drawerSessions,
     manualRefresh,
+    starts,
+    removeStart,
   } = useSessionsDrawerSessionList({
     client,
     sessionToken,
@@ -481,6 +483,8 @@ export function SessionsDrawerScreen({
             sessionToken={sessionToken}
             onOpenProjectStack={handleOpenProjectStack}
             onManualRefresh={manualRefresh}
+            starts={starts}
+            onRemoveStart={removeStart}
           />
           <CloseSessionDialog
             request={sessionCloses.dialog}

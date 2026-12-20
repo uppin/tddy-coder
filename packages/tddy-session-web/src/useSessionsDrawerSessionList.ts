@@ -52,6 +52,9 @@ export function useSessionsDrawerSessionList({
     sessionMetadataBySessionId,
     loadError: listLoadError,
     refresh: manualRefresh,
+    starts,
+    addOptimisticStart,
+    removeStart,
   } = useSessionManager(
     client,
     sessionToken,
@@ -111,5 +114,8 @@ export function useSessionsDrawerSessionList({
     listGeneration,
     drawerSessions,
     manualRefresh,
+    starts,
+    addOptimisticStart,
+    removeStart,
   };
 }

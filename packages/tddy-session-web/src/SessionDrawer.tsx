@@ -24,6 +24,9 @@ import {
   projectGroupKeyContaining,
   type OwningHostInfo,
 } from "./SessionDrawerGroups";
+import { SessionStartRow } from "./SessionStartRow";
+import type { SessionStart } from "./sessionStarts";
+import { useDismissSessionStart } from "./useDismissSessionStart";
 
 
 interface SessionDrawerProps {
@@ -117,6 +120,10 @@ interface SessionDrawerProps {
    * the repair has settled; while it runs the button shows its spinner and refuses further clicks.
    */
   onManualRefresh?: () => Promise<void>;
+  /** The starts listed beside the sessions (`#start-tab` 4/8), each in its project's group. */
+  starts?: SessionStart[];
+  /** Drop a start its host has dismissed. */
+  onRemoveStart?: (daemonInstanceId: string, taskId: string) => void;
 }
 
 export type { ProjectHomeInfo } from "./utils/projectHomeGroups";
@@ -154,6 +161,8 @@ export function SessionDrawer({
   onOpenProjectStack,
   onOpenProjectSettings,
   onManualRefresh,
+  starts = [],
+  onRemoveStart,
 }: SessionDrawerProps) {
   const owningHost: OwningHostInfo = {
     selectedInstanceId,
@@ -206,6 +215,23 @@ export function SessionDrawer({
       return next;
     });
   };
+  // A start's dismiss, on the host that ran it; a refusal stays on its row (`#start-tab` 4/8).
+  const dismissStart = useDismissSessionStart(sessionToken);
+  const [dismissRefusals, setDismissRefusals] = useState<ReadonlyMap<string, string>>(new Map());
+  const startKey = (start: SessionStart) => `${start.daemonInstanceId}:${start.taskId}`;
+  const handleDismissStart = (start: SessionStart) => {
+    void dismissStart(start).then((outcome) => {
+      if (outcome.dismissed) onRemoveStart?.(start.daemonInstanceId, start.taskId);
+      else setDismissRefusals((prev) => new Map(prev).set(startKey(start), outcome.reason));
+    });
+  };
+  const groupedProjectIds = new Set(
+    projectGroups.map((g) => g.projectId).filter((id): id is string => id !== null),
+  );
+  const startsOfGroup = (group: (typeof projectGroups)[number]): SessionStart[] =>
+    starts.filter((s) =>
+      group.projectId !== null ? s.projectId === group.projectId : !groupedProjectIds.has(s.projectId),
+    );
   if (!isOpen) {
     // Strip mode on desktop; hidden on mobile (mobile uses the floating overlay
     // open button rendered by SessionsDrawerScreen).
@@ -237,6 +263,19 @@ export function SessionDrawer({
               session={session}
               isSelected={session.sessionId === selectedSessionId}
               onSelectSession={onSelectSession}
+            />
+          ))}
+          {starts.map((start) => (
+            <span
+              key={`${start.daemonInstanceId}:${start.taskId}`}
+              data-testid={`sessions-start-dot-${start.taskId}`}
+              title={start.label}
+              className={cn(
+                "h-2.5 w-2.5 rounded-full",
+                start.state === "failed" || start.state === "cancelled"
+                  ? "bg-destructive"
+                  : "bg-muted-foreground animate-pulse",
+              )}
             />
           ))}
         </div>
@@ -341,6 +380,14 @@ export function SessionDrawer({
                     onSetUpProjectHome={onSetUpProjectHome}
                   />
                 )}
+                {startsOfGroup(group).map((start) => (
+                  <SessionStartRow
+                    key={`${start.daemonInstanceId}:${start.taskId}`}
+                    start={start}
+                    onDismiss={handleDismissStart}
+                    dismissRefusal={dismissRefusals.get(startKey(start)) ?? null}
+                  />
+                ))}
                 <SessionGroupBody
                   sessions={rows}
                   selectionMode={selectionMode}
@@ -349,7 +396,26 @@ export function SessionDrawer({
               </SessionProjectGroup>
             );
           })}
-          {sessions.length === 0 && (
+          {!projectGroups.some((g) => g.projectId === null) &&
+            starts.some((s) => !groupedProjectIds.has(s.projectId)) && (
+              <SessionProjectGroup
+                group={{ projectId: null, label: "Other", sessions: [] }}
+                collapsed={collapsedProjects.has("other")}
+                onToggle={() => toggleProjectGroup("other")}
+              >
+                {starts
+                  .filter((s) => !groupedProjectIds.has(s.projectId))
+                  .map((start) => (
+                    <SessionStartRow
+                      key={`${start.daemonInstanceId}:${start.taskId}`}
+                      start={start}
+                      onDismiss={handleDismissStart}
+                      dismissRefusal={dismissRefusals.get(startKey(start)) ?? null}
+                    />
+                  ))}
+              </SessionProjectGroup>
+            )}
+          {sessions.length === 0 && starts.length === 0 && (
             <div className="px-3 py-4 text-sm text-muted-foreground text-center">
               No sessions
             </div>
