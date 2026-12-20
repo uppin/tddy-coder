@@ -21,9 +21,10 @@ use tddy_rpc::{Request, Response, Status};
 use tddy_service::proto::host::HostPromptOperation;
 use tddy_service::proto::operator_prompts::{
     operator_prompt_update::Update, AnswerOperatorPromptRequest, AnswerOperatorPromptResponse,
-    DeclineOperatorPromptRequest, DeclineOperatorPromptResponse, OperatorPrompt,
-    OperatorPromptResolution, OperatorPromptResolved, OperatorPromptService, OperatorPromptUpdate,
-    StreamOperatorPromptsRequest,
+    ConfirmPeerHostKeyRequest, ConfirmPeerHostKeyResponse, DeclineOperatorPromptRequest,
+    DeclineOperatorPromptResponse, OperatorPrompt, OperatorPromptResolution, OperatorPromptResolved,
+    OperatorPromptService, OperatorPromptUpdate, StreamOperatorPromptsRequest,
+}
 };
 use tokio::sync::{broadcast::error::RecvError, mpsc::UnboundedSender};
 
@@ -161,6 +162,14 @@ impl OperatorPromptService for HostServiceImpl {
         Ok(Response::new(DeclineOperatorPromptResponse {
             accepted: declined.is_ok(),
         }))
+    }
+
+    async fn confirm_peer_host_key(
+        &self,
+        request: Request<ConfirmPeerHostKeyRequest>,
+    ) -> Result<Response<ConfirmPeerHostKeyResponse>, Status> {
+        let _ = request;
+        todo!("TODO(peer-prompt-relay): local-only two-step release of a peer's changed key")
     }
 }
 

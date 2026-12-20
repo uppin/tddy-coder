@@ -182,6 +182,8 @@ fn as_shown(prompt: &PendingPrompt) -> OperatorPrompt {
         expires_at_unix_ms: prompt.expires_at_unix_ms,
         session_id: String::new(),
         operation: HostPromptOperation::Unspecified as i32,
+        host_key_fingerprint: String::new(),
+        standing: 0,
     }
 }
 

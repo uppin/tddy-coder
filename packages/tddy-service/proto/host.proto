@@ -244,6 +244,9 @@ message AnswerHostPromptRequest {
   // RSA-OAEP(SHA-256) ciphertext of the answer under HostPromptEvent.host_public_key.
   // The plaintext MUST NOT appear anywhere on this message.
   bytes encrypted_answer = 4;
+  // The operator turned the prompt down (#vault-prompt 4/5): the waiting operation stops at once.
+  // `encrypted_answer` is empty with it.
+  bool decline = 5;
 }
 
 message AnswerHostPromptResponse {
@@ -400,6 +403,25 @@ message HostPromptEvent {
   string session_id = 9;
   // What the key is needed for, shown beside the key.
   HostPromptOperation operation = 10;
+  // A keepalive frame carrying no prompt, sent every 10 s while the stream is otherwise quiet
+  // (#vault-prompt 4/5), so a stream forwarded between daemons outlives the peer forward's 30 s idle
+  // timeout. Every other field is empty on it.
+  bool heartbeat = 11;
+  // Set on a frame announcing that `prompt_id` was resolved — answered, expired, withdrawn or
+  // declined — so a daemon following this stream drops it at once (#vault-prompt 4/5). Every other
+  // field but `prompt_id` and `daemon_instance_id` is empty on it.
+  HostPromptResolution resolution = 12;
+}
+
+// How a host prompt was resolved, on a resolution frame of `StreamHostPrompts`.
+enum HostPromptResolution {
+  // Not a resolution frame.
+  HOST_PROMPT_RESOLUTION_UNSPECIFIED = 0;
+  HOST_PROMPT_RESOLUTION_ANSWERED = 1;
+  HOST_PROMPT_RESOLUTION_EXPIRED = 2;
+  // Withdrawn: the operation waiting on it stopped.
+  HOST_PROMPT_RESOLUTION_CANCELLED = 3;
+  HOST_PROMPT_RESOLUTION_DECLINED = 4;
 }
 
 // The operation a key passphrase prompt serves (mirrors `tddy_ssh_key::KeyOperation`).

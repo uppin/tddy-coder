@@ -71,6 +71,8 @@ tddy-credentials = { path = "../tddy-credentials" }
 # `NoPeerForwarding`: a common room that is configured but carries nothing.
 tddy-daemon-extensions = { path = "../tddy-daemon-extensions" }
 futures-util = "0.3"
+# The paused clock the peer-relay tests run on (#vault-prompt 4/5).
+tokio = { version = "1", features = ["test-util"] }
 # `gh_cli::a_gh_cli`: the `gh` stub `github_cli`'s tests ask. Workspace-internal.
 tddy-testing-commons = { path = "../tddy-testing-commons" }
 serial_test = "3"

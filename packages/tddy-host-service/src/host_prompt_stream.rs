@@ -156,6 +156,9 @@ fn forward(
             .as_ref()
             .map(|context| wire_operation(context.operation))
             .unwrap_or(HostPromptOperation::Unspecified) as i32,
+        // TODO(peer-prompt-relay): heartbeats and resolution frames.
+        heartbeat: false,
+        resolution: 0,
     }))
     .is_ok()
 }

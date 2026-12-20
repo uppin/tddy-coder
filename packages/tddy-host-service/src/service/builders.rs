@@ -147,6 +147,14 @@ impl HostServiceImpl {
         self
     }
 
+    /// Pin the prompt keys peers publish in `pins` (builder; `#vault-prompt` 4/5): the store
+    /// encrypts a peer's answer only under a key that stands first-sight or matching there.
+    #[must_use]
+    pub fn with_host_key_pins(self, pins: Arc<crate::host_key_pins::HostKeyPins>) -> Self {
+        let _ = pins;
+        todo!("TODO(peer-prompt-relay): hold the pins the store answers peers' prompts under")
+    }
+
     #[must_use]
     pub fn with_host_registry(mut self, host_registry: Arc<dyn HostRegistry>) -> Self {
         self.host_registry = host_registry;

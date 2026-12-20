@@ -26,6 +26,10 @@ service OperatorPromptService {
   rpc AnswerOperatorPrompt(AnswerOperatorPromptRequest) returns (AnswerOperatorPromptResponse);
   // Turn a prompt down: the operation waiting on it stops waiting at once.
   rpc DeclineOperatorPrompt(DeclineOperatorPromptRequest) returns (DeclineOperatorPromptResponse);
+  // Release a peer's changed prompt key (#vault-prompt 4/5): step 1 acknowledges the change, step 2
+  // pins the new key, after which that peer's prompts may be answered again. Accepted only from this
+  // machine, like an answer.
+  rpc ConfirmPeerHostKey(ConfirmPeerHostKeyRequest) returns (ConfirmPeerHostKeyResponse);
 }
 
 message StreamOperatorPromptsRequest {
@@ -53,6 +57,11 @@ message OperatorPrompt {
   // The session the prompt is asked for; empty for a host-level operation.
   string session_id = 6;
   host.HostPromptOperation operation = 7;
+  // A peer's prompt only (#vault-prompt 4/5): the fingerprint of the key the peer published with it,
+  // which the serving daemon encrypts the answer under, and how that key stands against the one
+  // pinned for that peer. Empty and UNSPECIFIED for this daemon's own prompts.
+  string host_key_fingerprint = 8;
+  HostKeyStanding standing = 9;
 }
 
 // A prompt stopped being answerable.
@@ -97,4 +106,35 @@ message DeclineOperatorPromptRequest {
 
 message DeclineOperatorPromptResponse {
   bool accepted = 1;
+}
+
+// How a peer's published prompt key stands against the key pinned for that peer.
+enum HostKeyStanding {
+  // This daemon's own prompt: nothing is encrypted, nothing is pinned.
+  HOST_KEY_STANDING_UNSPECIFIED = 0;
+  // No key was pinned for this peer: this one is pinned now.
+  HOST_KEY_STANDING_FIRST_SIGHT = 1;
+  // The pinned key.
+  HOST_KEY_STANDING_MATCHES = 2;
+  // Not the pinned key: answering is blocked until the operator confirms the change twice.
+  HOST_KEY_STANDING_CHANGED = 3;
+  // The advertised fingerprint is not the key's own: never answerable.
+  HOST_KEY_STANDING_MISMATCHED = 4;
+}
+
+message ConfirmPeerHostKeyRequest {
+  string session_token = 1;
+  // The peer whose key changed.
+  string daemon_instance_id = 2;
+  // The new key's fingerprint, as the dialog showed it.
+  string fingerprint = 3;
+  // 1, then 2.
+  uint32 step = 4;
+}
+
+message ConfirmPeerHostKeyResponse {
+  // The new key is pinned: the peer's prompts are answerable again.
+  bool released = 1;
+  // Why the confirmation was not taken; empty when it was.
+  string rejection_reason = 2;
 }

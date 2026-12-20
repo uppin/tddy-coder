@@ -108,7 +108,8 @@ below. The web deletions happen in green.
 [`tddy-service`](../../packages/tddy-service/), [`tddy-host-service`](../../packages/tddy-host-service/),
 [`tddy-daemon-kernel`](../../packages/tddy-daemon-kernel/) (forward idle handling, if the heartbeat needs it),
 [`tddy-screen-sharing`](../../packages/tddy-screen-sharing/), [`tddy-daemon`](../../packages/tddy-daemon/) (pin store path wiring),
-[`tddy-hosts-web`](../../packages/tddy-hosts-web/), [`tddy-web`](../../packages/tddy-web/), [`tddy-session-web`](../../packages/tddy-session-web/)
+[`tddy-hosts-web`](../../packages/tddy-hosts-web/), [`tddy-web`](../../packages/tddy-web/), [`tddy-session-web`](../../packages/tddy-session-web/),
+[`tddy-client-web`](../../packages/tddy-client-web/) (generated TS and the store double), [`tddy-rust-typescript-tests`](../../packages/tddy-rust-typescript-tests/) (generated TS)
 
 ## Summary
 
@@ -166,12 +167,46 @@ confirmation; a source-scan unit test proving no `crypto.subtle` remains in the 
 | `a_changed_peer_key_blocks_answering_until_two_confirmations` | same | continuity |
 | `a_prompt_whose_fingerprint_disagrees_with_its_key_is_refused` | same | mismatch |
 | `a_decline_reaches_the_peer_and_ends_its_operation_at_once` | same | forwarded decline |
+| `a_changed_key_confirmed_from_elsewhere_or_by_an_agent_is_refused_and_stays_blocked` | same | `ConfirmPeerHostKey` is local and operator-only: a LAN caller or an agent token gets `PermissionDenied` on both steps, the old pin and the CHANGED standing stay, answering stays blocked |
+| `a_first_sighting_pins_the_peers_key` | same | answering a FIRST_SIGHT prompt leaves its key pinned |
 | `pins_survive_a_restart_and_a_first_sighting_is_recorded` | `packages/tddy-host-service/src/host_key_pins.rs` (tests) | persistence |
 | `encryption_round_trips_with_the_hosts_own_keypair` | `packages/tddy-host-service/src/answer_encryption.rs` (tests) | OAEP SHA-256 |
+| `a_key_that_is_not_a_public_key_is_refused` | same | bad key → `NotAPublicKey` |
+| `a_change_is_pinned_only_by_both_confirmations_in_order` | `packages/tddy-host-service/src/host_key_pins.rs` (tests) | step 2 before 1 refused; step 1 pins nothing |
+| `a_fingerprint_that_is_not_the_keys_own_is_mismatched_and_pins_nothing` | same | mismatch |
 | `a_desktops_credentials_prompt_is_answered_through_the_store` | `packages/tddy-hosts-web/cypress/component/HostDesktopSignInStoreAcceptance.cy.tsx` | desktop creds |
 | `a_changed_host_key_is_shown_and_released_only_by_two_confirmations` | `packages/tddy-hosts-web/cypress/component/HostKeyChangedStoreAcceptance.cy.tsx` | UI continuity |
 | `a_prompt_of_another_daemon_is_not_answered_here` (n2's, **removed** here) | `packages/tddy-host-service/tests/operator_prompt_store_rpc.rs` | interim `Unimplemented` superseded by forwarding |
 | `no_prompt_flow_calls_web_crypto` | `packages/tddy-hosts-web/src/noBrowserCrypto.test.ts` | removal |
+
+### Contract refinements (pass 2)
+
+- **`reserved 8` lands with green, not the contract.** `offered_auth_methods` still has readers (the
+  per-host Cypress feeds in tddy-hosts-web and tddy-web, the pump literal) that green deletes with the
+  browser crypto, so the contract only **adds** fields: `HostPromptEvent.heartbeat = 11`,
+  `HostPromptEvent.resolution = 12` with a new `HostPromptResolution` enum (UNSPECIFIED, ANSWERED,
+  EXPIRED, CANCELLED, DECLINED), `AnswerHostPromptRequest.decline = 5`; `OperatorPrompt.host_key_fingerprint = 8`,
+  `OperatorPrompt.standing = 9`, `HostKeyStanding` and `ConfirmPeerHostKey{Request,Response}`
+  (`released`, `rejection_reason`).
+- **Surface:** `answer_encryption::{encrypt_for_host, AnswerEncryptionError}`,
+  `host_key_pins::{HostKeyPins{open, sight, confirm_change, pinned}, PinRefusal}`,
+  `HostServiceImpl::with_host_key_pins` and `OperatorPromptService::confirm_peer_host_key`, all
+  `TODO(peer-prompt-relay)`. The pump sets `heartbeat: false, resolution: 0` with a TODO.
+  `peer_prompt_follow.rs` is **not** in the contract: it is private to the store, no test or crate
+  names it, and an empty module would trip `dead_code` under clippy. Green creates it.
+- **After step 2 the store issues that peer's outstanding prompts again as `MATCHES`.** This is how the
+  dialog learns it may answer, and the web double does the same.
+- **The store double** (`tddy-client-web/src/testkit/operatorPromptStore.ts`) carries
+  `hostKeyFingerprint`/`standing` on a raised prompt, `answerBytes` on a received answer (a desktop
+  credential is a protobuf, not text), and `confirmPeerHostKey` with `confirmations()`.
+- **Test harness:** the peer is a second `HostServiceImpl` reached by an in-test `PeerForwarder` behind
+  a real `CommonRoom`. It hands `StreamHostPrompts`/`AnswerHostPrompt` to the peer, counts follows on a
+  `watch` channel, ends feeds on a `watch` generation, and can forge a fingerprint. Re-follow and idle
+  tests run on a paused clock, which adds a `tokio` `test-util` dev-dependency to tddy-host-service.
+- **Test locations:** Cypress dialog test ids `operator-prompt-key-changed` and
+  `operator-prompt-confirm-key`. `no_prompt_flow_calls_web_crypto` scans tddy-hosts-web,
+  tddy-session-web and tddy-web `src/` (tests and `gen/` excluded) and also asserts that the five
+  modules are gone.
 
 ## TODO
 
@@ -179,10 +214,10 @@ confirmation; a source-scan unit test proving no `crypto.subtle` remains in the 
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` for items this change touches (Step 2b)
 - [x] Create/update PRD documentation
 - [x] Create changeset (this document)
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
-- [ ] USER REVIEW — acceptance tests
-- [ ] TDD Red — write failing unit/integration tests
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
+- [x] USER REVIEW — acceptance tests (orchestrator, operator AFK; two tests added at review)
+- [x] TDD Red — write failing unit/integration tests
 - [ ] TDD Green — implement with quality code
 - [ ] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete

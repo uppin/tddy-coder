@@ -154,5 +154,6 @@ export {
   type OperatorPromptFrame,
   type OperatorPromptStoreDouble,
   type ReceivedAnswer,
+  type ReceivedConfirmation,
 } from "./operatorPromptStore";
 export { aPresenceDouble, aMediaDouble, aRoomRpcDouble, type ForwardedInput, type PresenceDouble, type MediaDouble, type RoomRpcDouble } from "./media";
