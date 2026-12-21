@@ -576,3 +576,332 @@ async fn a_supervised_daemon_derives_no_socket_path_of_its_own() {
         "{refusal:?}"
     );
 }
+
+/// A filesystem on which nothing under `dir` can be statted — the unprivileged supervised daemon
+/// facing a user's `0700` socket directory — delegating everything else to the disk.
+#[derive(Debug)]
+struct UnstattableUnder {
+    dir: PathBuf,
+}
+
+impl UnstattableUnder {
+    fn refuses(&self, path: &Path) -> std::io::Result<()> {
+        if path.starts_with(&self.dir) {
+            return Err(std::io::Error::from(std::io::ErrorKind::PermissionDenied));
+        }
+        Ok(())
+    }
+}
+
+impl tddy_fs::Fs for UnstattableUnder {
+    fn read(&self, path: &Path) -> std::io::Result<Vec<u8>> {
+        tddy_fs::DiskFs.read(path)
+    }
+    fn read_to_string(&self, path: &Path) -> std::io::Result<String> {
+        tddy_fs::DiskFs.read_to_string(path)
+    }
+    fn write(&self, path: &Path, contents: &[u8]) -> std::io::Result<()> {
+        tddy_fs::DiskFs.write(path, contents)
+    }
+    fn create_new(&self, path: &Path, contents: &[u8]) -> std::io::Result<()> {
+        tddy_fs::DiskFs.create_new(path, contents)
+    }
+    fn create_new_with_mode(&self, path: &Path, contents: &[u8], mode: u32) -> std::io::Result<()> {
+        tddy_fs::DiskFs.create_new_with_mode(path, contents, mode)
+    }
+    fn append(&self, path: &Path, contents: &[u8]) -> std::io::Result<()> {
+        tddy_fs::DiskFs.append(path, contents)
+    }
+    fn write_atomic(&self, path: &Path, contents: &[u8], mode: Option<u32>) -> std::io::Result<()> {
+        tddy_fs::DiskFs.write_atomic(path, contents, mode)
+    }
+    fn create_dir_all_with_mode(&self, path: &Path, mode: u32) -> std::io::Result<()> {
+        tddy_fs::DiskFs.create_dir_all_with_mode(path, mode)
+    }
+    fn create_dir_all(&self, path: &Path) -> std::io::Result<()> {
+        tddy_fs::DiskFs.create_dir_all(path)
+    }
+    fn hard_link(&self, original: &Path, link: &Path) -> std::io::Result<()> {
+        tddy_fs::DiskFs.hard_link(original, link)
+    }
+    fn copy(&self, from: &Path, to: &Path) -> std::io::Result<()> {
+        tddy_fs::DiskFs.copy(from, to)
+    }
+    fn remove_file(&self, path: &Path) -> std::io::Result<()> {
+        tddy_fs::DiskFs.remove_file(path)
+    }
+    fn remove_dir(&self, path: &Path) -> std::io::Result<()> {
+        tddy_fs::DiskFs.remove_dir(path)
+    }
+    fn remove_dir_all(&self, path: &Path) -> std::io::Result<()> {
+        tddy_fs::DiskFs.remove_dir_all(path)
+    }
+    fn rename(&self, from: &Path, to: &Path) -> std::io::Result<()> {
+        tddy_fs::DiskFs.rename(from, to)
+    }
+    fn metadata_follow(&self, path: &Path) -> std::io::Result<tddy_fs::FsMetadata> {
+        self.refuses(path)?;
+        tddy_fs::DiskFs.metadata_follow(path)
+    }
+    fn metadata(&self, path: &Path) -> std::io::Result<tddy_fs::FsMetadata> {
+        self.refuses(path)?;
+        tddy_fs::DiskFs.metadata(path)
+    }
+    fn read_dir(&self, path: &Path) -> std::io::Result<Vec<PathBuf>> {
+        self.refuses(path)?;
+        tddy_fs::DiskFs.read_dir(path)
+    }
+    fn set_mode(&self, path: &Path, mode: u32) -> std::io::Result<()> {
+        tddy_fs::DiskFs.set_mode(path, mode)
+    }
+    fn canonicalize(&self, path: &Path) -> std::io::Result<PathBuf> {
+        self.refuses(path)?;
+        tddy_fs::DiskFs.canonicalize(path)
+    }
+}
+
+/// A supervised daemon handed this user's socket, and a filesystem on which the daemon may not
+/// stat anything inside that socket's directory.
+fn a_supervised_daemon_blind_to_its_handed_socket(
+    root: &Path,
+) -> (AgentToolSockets, UnstattableUnder, PathBuf) {
+    let sockets = AgentToolSockets::new(AgentToolSocketPlacement::Supervised);
+    sockets.install_roster(vec![ServiceEntry {
+        name: A_ROSTER_SERVICE,
+        service: Arc::new(ARosterService),
+    }]);
+    let inherited = a_supervisor_made_socket(root, &this_os_user());
+    let its_path = inherited.path.clone();
+    let blind = UnstattableUnder {
+        dir: its_path
+            .parent()
+            .expect("the socket has a directory")
+            .to_path_buf(),
+    };
+    sockets.adopt_inherited(vec![inherited]);
+    (sockets, blind, its_path)
+}
+
+#[tokio::test]
+async fn a_handed_over_socket_is_served_though_the_daemon_may_not_stat_its_path() {
+    // Given a supervised daemon handed this user's socket, inside a directory it may not search
+    let root = tempfile::tempdir().expect("a temp root");
+    let data = a_data_dir();
+    let (sockets, blind, its_path) = a_supervised_daemon_blind_to_its_handed_socket(root.path());
+
+    // When the user's first session asks for its socket, and calls over it
+    let path = sockets
+        .ensure_bound_on(&blind, &this_os_user(), data.path())
+        .await
+        .map_err(|e| format!("{e:#}"));
+    let answered = match &path {
+        Ok(path) => a_call_over(path).await,
+        Err(refused) => Err(refused.clone()),
+    };
+
+    // Then it is told the handed socket's path, and the roster answers there
+    assert_eq!((path, answered), (Ok(its_path), Ok(ITS_ANSWER.to_string())));
+}
+
+#[tokio::test]
+async fn a_second_session_is_served_the_handed_over_socket_the_daemon_may_not_stat() {
+    // Given a supervised daemon already serving this user's handed socket, inside a directory it
+    // may not search
+    let root = tempfile::tempdir().expect("a temp root");
+    let data = a_data_dir();
+    let (sockets, blind, its_path) = a_supervised_daemon_blind_to_its_handed_socket(root.path());
+    let first = sockets
+        .ensure_bound_on(&blind, &this_os_user(), data.path())
+        .await
+        .map_err(|e| format!("{e:#}"));
+
+    // When a second session of the same user asks
+    let second = sockets
+        .ensure_bound_on(&blind, &this_os_user(), data.path())
+        .await
+        .map_err(|e| format!("{e:#}"));
+    let answered = match &second {
+        Ok(path) => a_call_over(path).await,
+        Err(refused) => Err(refused.clone()),
+    };
+
+    // Then both are told the handed socket's path, and it still answers
+    assert_eq!(
+        (first, second, answered),
+        (
+            Ok(its_path.clone()),
+            Ok(its_path),
+            Ok(ITS_ANSWER.to_string())
+        )
+    );
+}
+
+#[tokio::test]
+async fn a_users_socket_whose_file_was_removed_is_bound_afresh_for_the_next_session() {
+    // Given a user's socket this daemon bound, whose file was then removed under it
+    let data = a_data_dir();
+    let sockets = sockets_serving_a_roster();
+    let user = this_os_user();
+    let removed = sockets
+        .ensure_bound(&user, data.path())
+        .await
+        .expect("the socket is bound");
+    std::fs::remove_file(&removed).expect("the socket file is removed");
+
+    // When the next session of that user asks
+    let path = sockets
+        .ensure_bound(&user, data.path())
+        .await
+        .map_err(|e| format!("{e:#}"));
+    let answered = match &path {
+        Ok(path) => a_call_over(path).await,
+        Err(refused) => Err(refused.clone()),
+    };
+
+    // Then the socket is bound afresh at the same path, and answers there
+    assert_eq!((path, answered), (Ok(removed), Ok(ITS_ANSWER.to_string())));
+}
+
+/// Root-only, Linux: the supervised daemon on a real host — an unprivileged account that cannot
+/// search the `0700` directory the supervisor made the user's socket in.
+#[cfg(target_os = "linux")]
+mod a_daemon_that_cannot_search_the_users_directory {
+    use super::*;
+
+    /// The user the supervisor made the socket for.
+    const THE_SOCKETS_USER: &str = "nobody";
+    /// The account the daemon runs as — present in every Debian image, and not the socket's user.
+    const THE_DAEMONS_ACCOUNT: &str = "daemon";
+
+    fn ids_of(account: &str) -> (u32, u32) {
+        let name = std::ffi::CString::new(account).expect("an account name");
+        // SAFETY: `getpwnam` points into static storage that is read at once.
+        unsafe {
+            let entry = libc::getpwnam(name.as_ptr());
+            assert!(!entry.is_null(), "{account} has a passwd entry");
+            ((*entry).pw_uid, (*entry).pw_gid)
+        }
+    }
+
+    /// `<root>/nobody/daemon.sock` as `tddy-supervisor` leaves it: directory `0700` and socket
+    /// `0600`, path, directory and descriptor all the user's.
+    fn the_supervisor_made_socket(root: &Path) -> InheritedAgentToolSocket {
+        use std::os::fd::AsRawFd;
+        std::fs::set_permissions(root, std::fs::Permissions::from_mode(0o755))
+            .expect("the root is searchable");
+        let socket = a_supervisor_made_socket(root, THE_SOCKETS_USER);
+        let (uid, gid) = ids_of(THE_SOCKETS_USER);
+        std::os::unix::fs::lchown(&socket.path, Some(uid), Some(gid))
+            .expect("the socket path is the user's");
+        std::os::unix::fs::chown(socket.path.parent().unwrap(), Some(uid), Some(gid))
+            .expect("the directory is the user's");
+        // SAFETY: the listener holds the descriptor open for the call.
+        let given = unsafe { libc::fchown(socket.listener.as_raw_fd(), uid, gid) };
+        assert_eq!(given, 0, "the descriptor is the user's");
+        socket
+    }
+
+    /// Run `act` on this thread with the daemon account's filesystem identity — which drops the
+    /// capabilities that let root search any directory — then take root's back.
+    fn as_the_daemons_account<T>(act: impl FnOnce() -> T) -> T {
+        let (uid, gid) = ids_of(THE_DAEMONS_ACCOUNT);
+        // SAFETY: per-thread filesystem ids of this test's own thread, restored below.
+        unsafe {
+            libc::setfsgid(gid);
+            libc::setfsuid(uid);
+            // An invalid id changes nothing and answers the current one.
+            assert_eq!(
+                libc::setfsuid(u32::MAX) as u32,
+                uid,
+                "the identity was dropped"
+            );
+        }
+        let acted = act();
+        // SAFETY: as above.
+        unsafe {
+            libc::setfsuid(0);
+            libc::setfsgid(0);
+        }
+        acted
+    }
+
+    fn a_supervised_daemon_handed(socket: InheritedAgentToolSocket) -> AgentToolSockets {
+        let sockets = AgentToolSockets::new(AgentToolSocketPlacement::Supervised);
+        sockets.install_roster(vec![ServiceEntry {
+            name: A_ROSTER_SERVICE,
+            service: Arc::new(ARosterService),
+        }]);
+        sockets.adopt_inherited(vec![socket]);
+        sockets
+    }
+
+    #[tokio::test]
+    async fn is_served_the_users_handed_socket_on_the_first_session() {
+        if !is_root() {
+            return; // making another account's socket, and taking its identity, need root
+        }
+        // Given a supervised daemon handed nobody's socket, and the daemon's account unable to
+        // search nobody's directory
+        let root = tempfile::tempdir().expect("a temp root");
+        let data = a_data_dir();
+        let socket = the_supervisor_made_socket(root.path());
+        let its_path = socket.path.clone();
+        let sockets = a_supervised_daemon_handed(socket);
+
+        // When nobody's first session asks for its socket, as the daemon's account
+        let (cannot_stat, path) = as_the_daemons_account(|| {
+            (
+                std::fs::symlink_metadata(&its_path)
+                    .map_err(|e| e.kind())
+                    .err(),
+                sockets
+                    .ensure_bound_blocking(THE_SOCKETS_USER, data.path())
+                    .map_err(|e| format!("{e:#}")),
+            )
+        });
+        let answered = match &path {
+            Ok(path) => a_call_over(path).await,
+            Err(refused) => Err(refused.clone()),
+        };
+
+        // Then — though the daemon could not stat the path — it is told the handed socket's path,
+        // and the roster answers there
+        assert_eq!(
+            (cannot_stat, path, answered),
+            (
+                Some(std::io::ErrorKind::PermissionDenied),
+                Ok(its_path),
+                Ok(ITS_ANSWER.to_string())
+            )
+        );
+    }
+
+    #[tokio::test]
+    async fn is_served_the_users_handed_socket_on_a_second_session() {
+        if !is_root() {
+            return; // making another account's socket, and taking its identity, need root
+        }
+        // Given a supervised daemon serving nobody's handed socket, its account unable to search
+        // nobody's directory
+        let root = tempfile::tempdir().expect("a temp root");
+        let data = a_data_dir();
+        let socket = the_supervisor_made_socket(root.path());
+        let its_path = socket.path.clone();
+        let sockets = a_supervised_daemon_handed(socket);
+        let first = as_the_daemons_account(|| {
+            sockets
+                .ensure_bound_blocking(THE_SOCKETS_USER, data.path())
+                .map_err(|e| format!("{e:#}"))
+        });
+
+        // When a second session of nobody's asks, as the daemon's account
+        let second = as_the_daemons_account(|| {
+            sockets
+                .ensure_bound_blocking(THE_SOCKETS_USER, data.path())
+                .map_err(|e| format!("{e:#}"))
+        });
+
+        // Then both are told the handed socket's path
+        assert_eq!((first, second), (Ok(its_path.clone()), Ok(its_path)));
+    }
+}

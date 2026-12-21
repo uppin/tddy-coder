@@ -548,8 +548,8 @@ through the `pub use` facades `agent_tool_sockets.rs` keeps for the callers in `
   alone spends ~65), else a refusal.
 - **`Supervised`** (the binary with `TDDY_USERS_FILE` set, chosen in `runtime/build_context.rs`) — only
   the sockets `tddy-supervisor` handed over. The daemon derives and binds no path of its own; a user it
-  was handed none for is refused, naming `users.yaml`, and one whose handed socket is gone is refused
-  saying to map the user and restart the supervisor.
+  was handed none for is refused, naming `users.yaml`, and one whose handed socket stopped accepting is
+  refused saying to map the user and restart the supervisor.
 
 `stop_serving` closes every socket the daemon bound and removes its file (a supervisor-made socket
 stays where it is); dropping `AgentToolSockets` does the same, so no file outlives the sockets that
@@ -559,16 +559,25 @@ The handed-over sockets are read by `adopt_user_sockets_from_environment` → `u
 (prefix `USER_SOCKET_FD_NAME_PREFIX` = `user.`) → `adopt_user_descriptors`, before the daemon's own
 listener adoption clears `LISTEN_*`, and passed to `adopt_inherited`; each is served where it is.
 
+**A handed socket's path is never statted.** It sits in the user's `0700` directory, which the daemon's
+own account may not search, so every stat of it is `EACCES`. A server remembers whose file it serves
+(`ServedFile`). For a socket it bound (`BoundHere { identity }`), it is still served while the file at
+the path has the `(dev, ino)` it bound, and only then removed by `stop_serving`. A handed socket
+(`Handed`) is still served while its serve task is alive, and is never removed. A handed file deleted
+under a live listener is therefore not noticed; the daemon could not recreate it either way, and only
+restarting the supervisor does.
+
 | Method | What it does |
 |---|---|
 | `install_roster(entries)` | the daemon's finished RPC roster, read at every `accept`: a socket bound before the roster exists serves it once it does. Each connection gets its own `StdioEndpoint` (`RequestTransport::UnixSocket`) over a `MultiRpcService` |
 | `install_user_scoped_service(service)` | a `UserScopedService` served beside the roster on every user's socket, made per socket for that user (`entry_for(os_user)`) — the host-session service |
-| `ensure_bound(user, data_dir)` / `ensure_bound_blocking` | the socket path, binding or adopting and serving it first. A server whose file was removed or replaced (`(dev, ino)` changed) is dropped and the socket bound again; an inherited one that is gone is refused — only restarting the supervisor recreates it |
+| `ensure_bound(user, data_dir)` / `ensure_bound_blocking` | the socket path, binding or adopting and serving it first. A server this daemon bound whose file was removed or replaced (`(dev, ino)` changed) is dropped and the socket bound again; a handed one is never statted, and one that stopped accepting is refused — only restarting the supervisor recreates it |
 | `stop_serving()` | stops every server and removes the files **this daemon bound** (still the same `(dev, ino)`); a socket the supervisor made is left for the supervisor, which hands it to the next daemon. Called last in `DaemonSessionHost::shut_down_children`, after the CLI sessions and workspace jails stop, so an agent still reporting while they stop is answered |
 
 `ensure_bound_blocking` is safe on a runtime worker: its locks are `std` ones, held only across a
 bounded run of syscalls (`getpwnam`, `mkdir`, `bind`, `chown`, a `connect` refused at once), never
-across an `.await`. Only a user's first session pays for it; later ones `stat` the bound file. It must
+across an `.await`. Only a user's first session pays for it; later ones `stat` the file the daemon
+bound, or, for a handed socket, look only at whether its serve task is alive. It must
 run inside a tokio runtime, which serves the socket — hence `tddy-stdio` as a normal dependency of this
 crate.
 
@@ -577,7 +586,14 @@ user, inherited adoption, descriptor parsing, path refusals, every placement,
 `an_unsupervised_daemon_derives_one_socket_per_user_under_its_run_dir`,
 `reads_each_user_socket_among_the_handed_over_ones`,
 `a_supervised_daemon_derives_no_socket_path_of_its_own`,
-`stopping_leaves_a_socket_the_supervisor_made_where_it_is`). The supervisor's prefix is pinned against
+`stopping_leaves_a_socket_the_supervisor_made_where_it_is`,
+`a_handed_over_socket_is_served_though_the_daemon_may_not_stat_its_path`,
+`a_second_session_is_served_the_handed_over_socket_the_daemon_may_not_stat` — both on a fake fs that
+refuses every stat in the socket's directory —
+`a_users_socket_whose_file_was_removed_is_bound_afresh_for_the_next_session`, and, root-only on
+Linux, `a_daemon_that_cannot_search_the_users_directory::*`, which take the `daemon` account's
+filesystem identity (`setfsuid`) before asking for `nobody`'s handed socket in a real `0700`
+directory; CI runs unprivileged, so those run only in a root container). The supervisor's prefix is pinned against
 this one by `tddy-session-lifecycle`'s `the_supervisor_and_the_daemon_share_one_user_socket_prefix`.
 
 ## See also
