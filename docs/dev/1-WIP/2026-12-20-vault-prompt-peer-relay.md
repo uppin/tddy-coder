@@ -218,8 +218,8 @@ confirmation; a source-scan unit test proving no `crypto.subtle` remains in the 
 - [x] Run acceptance tests (verify they fail)
 - [x] USER REVIEW — acceptance tests (orchestrator, operator AFK; two tests added at review)
 - [x] TDD Red — write failing unit/integration tests
-- [ ] TDD Green — implement with quality code
-- [ ] Update documentation with progress
+- [x] TDD Green — implement with quality code
+- [x] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete
 - [ ] Run the touched packages' tests (`./test -p {package}` per package) — verify 100% pass
 - [ ] Validate changes (/validate-changes)
@@ -249,3 +249,30 @@ confirmation; a source-scan unit test proving no `crypto.subtle` remains in the 
 ## Refactoring needed
 
 ## Validation results
+
+Green 2026-12-21 (single-mode rebase onto n3 `d851de6`, PR base already correct):
+
+- `cargo check -p tddy-host-service --tests`, `cargo clippy -p tddy-host-service --tests -- -D warnings`,
+  `cargo check -p tddy-service -p tddy-daemon`: clean.
+- `tddy-hosts-web` `bun run typecheck` and `bun test src/`: clean (32 pass, incl. `noBrowserCrypto`).
+  `tddy-client-web` typecheck + tests: clean. `tddy-web` typecheck: clean. `tddy-session-web`
+  typecheck carries 195 pre-existing errors in unrelated specs (screen-sharing/session mocks), none in
+  prompt files or involving `host_pb`.
+- Cypress component specs cannot run in this environment (no Xvfb); they run on CI.
+- No local `cargo test` per node constraints; acceptance runs on CI via `#forcebuild`.
+- Deviations recorded, not drift: `tddy-daemon-kernel` needed no change (the 10 s in-band heartbeat
+  resets the 30 s forward idle timer); `tddy-screen-sharing` needed no change (its desktop-credential
+  prompt was already store-answered in n2, and its consumer is untouched by the reply type);
+  `tddy-daemon` needed no wiring change (`HostServiceImpl::new` opens the pins under the tddy data
+  dir by default, `with_host_key_pins` overrides).
+- The browser names the peer key's fingerprint nowhere in scanned sources: `operatorPromptKeyOf`
+  (new `tddy-client-web` production module) is the single place the wire field is read; views carry
+  it as `key: OperatorPromptKey`.
+- Zero `TODO(peer-prompt-relay)` markers remain.
+
+CI on the force-pushed head `e18542f1b` (two `#forcebuild` rounds; the first caught the fs-port
+violation, fixed by routing the pin store through `tddy_fs::Fs` with `MemFs`-backed unit tests):
+Rust tests 16039 run / 16039 passed / 0 failed (incl. all 9 `operator_prompt_store_peers_rpc`
+acceptance tests and `fs_port`), Rust e2e 591 passed, Rust LiveKit e2e 83 passed, VM tests success,
+CI workflow success (covers the web component specs Cypress could not run in this environment —
+no Xvfb — and the `tddy-session-web` typecheck drift, which is pre-existing in unrelated specs).

@@ -3,14 +3,12 @@
  * operator while their start is waiting on it — and listens to the host that is doing the cloning.
  *
  * `StartPassphrasePrompt` itself is pinned in `CreateSessionClonePassphraseAcceptance.cy.tsx`. What
- * only the real pane can show is the wiring: that a submitted start opens the feed, that the dialog
- * names the right host, and that the pane — which is handed its session token as a prop and is
- * mounted here without the auth context — still renders.
+ * only the real pane can show is the wiring: that a submitted start opens the store's feed, that
+ * the dialog names the right host, and that the pane — which is handed its session token as a prop
+ * and is mounted here without the auth context — still renders.
  *
- * The serving daemon's own prompts arrive through its prompt store (`#vault-prompt` 2/5), in
- * plaintext over the local link; any other host keeps the per-host encrypted path until
- * `#vault-prompt` 4/5. So the co-located start below drives the store double, while the split
- * start keeps driving the per-host feed.
+ * Every prompt arrives through the serving daemon's prompt store (`#vault-prompt` 4/5): this host's
+ * and every peer's alike, answered in plaintext over the local link.
  *
  * Feature: docs/ft/daemon/clone-ssh-passphrase.md
  */
@@ -26,13 +24,11 @@ import { ProjectService } from "tddy-client-web/gen/project_pb";
 import { CatalogService } from "tddy-client-web/gen/catalog_pb";
 import { SessionFilesService } from "tddy-client-web/gen/session_files_pb";
 import { WorktreeService } from "tddy-client-web/gen/worktree_pb";
-import { HostPromptOperation, HostService } from "tddy-client-web/gen/host_pb";
+import { HostPromptOperation } from "tddy-client-web/gen/host_pb";
 import { anOperatorPromptStore, type OperatorPromptStoreDouble } from "tddy-client-web/testkit";
 import type { DaemonHost } from "tddy-client-web";
 import { SelectedDaemonProvider } from "../../src/app/rpc/selectedDaemon";
 import { mountWithRpc } from "../support/rpc/inMemory";
-import { aHostPromptFeed, type HostPromptFeed } from "../support/rpc/hostPromptFeed";
-import { anRsaOaepKeypair, fingerprintOf } from "../support/hostKeys";
 import { createSessionPage } from "../support/pages/createSessionPage";
 import { hostPassphraseDialogPage as dialog } from "../support/pages/hostsScreenPage";
 
@@ -51,12 +47,8 @@ const STORE_SUBSCRIPTION_TIMEOUT_MS = 1500;
 const NO_STORE_SUBSCRIPTION =
   "the surface never subscribed to the serving daemon's prompt store (OperatorPromptService.StreamOperatorPrompts)";
 
-let hostPublicKey: Uint8Array;
-let hostFingerprint: string;
-
 /** A host whose start never finishes: it is waiting on something, which is the state under test. */
 function aBackendWhoseStartWaits(
-  feed: HostPromptFeed,
   store: OperatorPromptStoreDouble,
 ): InMemoryRpcBackend {
   return anInMemoryRpcBackend()
@@ -85,10 +77,6 @@ function aBackendWhoseStartWaits(
         await new Promise<never>(() => undefined);
       },
     })
-    .implement(HostService, {
-      ...feed.handlers,
-      answerHostPrompt: async () => ({ accepted: true, rejectionReason: "" }),
-    })
     .implement(store.service, store.handlers);
 }
 
@@ -111,21 +99,7 @@ function mountCreatePane(backend: InMemoryRpcBackend) {
   );
 }
 
-function theHostAsksForAPassphrase(feed: HostPromptFeed, host: string) {
-  // The feed opens when the start is submitted and not before; a prompt raised earlier reaches nobody.
-  cy.wrap(null).should(() => expect(feed.subscriptionCount()).to.equal(1));
-  cy.then(() =>
-    feed.raise({
-      promptId: "prompt-1",
-      daemonInstanceId: host,
-      subject: KEY_ON_THE_HOST,
-      hostPublicKey,
-      hostPublicKeyFingerprint: hostFingerprint,
-    }),
-  );
-}
-
-function theServingDaemonAsksForAPassphrase(store: OperatorPromptStoreDouble) {
+function theHostAsksForAPassphrase(store: OperatorPromptStoreDouble, host: string) {
   // The store feed opens when the start is submitted and not before; until the surface subscribes,
   // every later step would time out on a symptom.
   cy.wrap(null, { timeout: STORE_SUBSCRIPTION_TIMEOUT_MS }).should(() =>
@@ -134,7 +108,7 @@ function theServingDaemonAsksForAPassphrase(store: OperatorPromptStoreDouble) {
   cy.then(() =>
     store.raise({
       promptId: "prompt-1",
-      daemonInstanceId: AGENT_HOST,
+      daemonInstanceId: host,
       subject: KEY_ON_THE_HOST,
       operation: HostPromptOperation.CLONE,
     }),
@@ -142,13 +116,6 @@ function theServingDaemonAsksForAPassphrase(store: OperatorPromptStoreDouble) {
 }
 
 describe("Passphrase prompt on the create-session form", () => {
-  before(() => {
-    cy.wrap(anRsaOaepKeypair()).then(async (keypair) => {
-      hostPublicKey = (keypair as { spkiDer: Uint8Array }).spkiDer;
-      hostFingerprint = await fingerprintOf(hostPublicKey);
-    });
-  });
-
   beforeEach(() => {
     cy.viewport(1280, 800);
     cy.clearAllSessionStorage();
@@ -157,49 +124,45 @@ describe("Passphrase prompt on the create-session form", () => {
 
   it("opens no prompt feed until a start is submitted", () => {
     // Given a form nobody has submitted
-    const feed = aHostPromptFeed();
     const store = anOperatorPromptStore();
-    mountCreatePane(aBackendWhoseStartWaits(feed, store));
+    mountCreatePane(aBackendWhoseStartWaits(store));
     createSessionPage.switchToClaudeCliSession();
     createSessionPage.selectProject("proj-1");
 
-    // Then neither channel was opened and no dialog is shown
-    cy.then(() => expect(feed.subscriptionCount()).to.equal(0));
+    // Then no store stream was opened and no dialog is shown
     cy.then(() => expect(store.subscriptionCount()).to.equal(0));
     dialog.root(AGENT_HOST).should("not.exist");
   });
 
   it("asks for the passphrase of the session's own host while a co-located start waits", () => {
     // Given a co-located start that is waiting on its host — the serving daemon, whose prompts
-    // arrive through its prompt store rather than the per-host feed
-    const feed = aHostPromptFeed();
+    // arrive through its prompt store
     const store = anOperatorPromptStore();
-    mountCreatePane(aBackendWhoseStartWaits(feed, store));
+    mountCreatePane(aBackendWhoseStartWaits(store));
     createSessionPage.switchToClaudeCliSession();
     createSessionPage.selectProject("proj-1");
     createSessionPage.submit();
 
     // When the serving daemon asks for the key's passphrase
-    theServingDaemonAsksForAPassphrase(store);
+    theHostAsksForAPassphrase(store, AGENT_HOST);
 
-    // Then the operator is asked, naming that host and the key — and the per-host feed stayed shut
+    // Then the operator is asked, naming that host and the key
     dialog.root(AGENT_HOST).should("contain.text", KEY_ON_THE_HOST);
-    cy.then(() => expect(feed.subscriptionCount()).to.equal(0));
   });
 
   it("asks the codebase host, not the agent host, when the codebase is placed elsewhere", () => {
     // Given a split start: the agent runs on one host, the worktree is cloned on another
-    const feed = aHostPromptFeed();
     const store = anOperatorPromptStore();
-    mountCreatePane(aBackendWhoseStartWaits(feed, store));
+    mountCreatePane(aBackendWhoseStartWaits(store));
     createSessionPage.switchToClaudeCliSession();
     createSessionPage.selectProject("proj-1");
     createSessionPage.enableManagedCodebase();
     createSessionPage.selectCodebaseHost(CODEBASE_HOST);
     createSessionPage.submit();
 
-    // When the host that is cloning asks for a passphrase
-    theHostAsksForAPassphrase(feed, CODEBASE_HOST);
+    // When the host that is cloning asks for a passphrase — a peer's prompt, carried by the
+    // serving daemon's store under the peer's id
+    theHostAsksForAPassphrase(store, CODEBASE_HOST);
 
     // Then the dialog is the codebase host's, and the agent host is not the one being asked
     dialog.root(CODEBASE_HOST).should("contain.text", KEY_ON_THE_HOST);

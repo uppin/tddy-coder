@@ -16,13 +16,21 @@
 //! Feature: `docs/ft/web/hosts-screen-add-key.md`
 
 use crate::host_keypair::HostKeypair;
-use crate::host_prompts::{HostPromptRegistry, PendingPrompt, PromptKind};
+use crate::host_prompts::{
+    HostPromptRegistry, PendingPrompt, PromptEvent, PromptKind, PromptResolution,
+};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 use tddy_rpc::Status;
-use tddy_service::proto::host::{HostPromptEvent, HostPromptKind, HostPromptOperation};
+use tddy_service::proto::host::{
+    HostPromptEvent, HostPromptKind, HostPromptOperation, HostPromptResolution,
+};
 use tokio::sync::broadcast::error::RecvError;
 use tokio::sync::mpsc::UnboundedSender;
+
+/// How often a quiet pump sends a heartbeat (`#vault-prompt` 4/5): well under the peer forward's
+/// 30 s idle timeout, so a stream a serving daemon follows for its operator never goes idle.
+const HEARTBEAT_INTERVAL: std::time::Duration = std::time::Duration::from_secs(10);
 
 /// Keeps [`HostServiceImpl::pending_prompt_pump_count`] honest for the life of one pump.
 ///
@@ -65,23 +73,49 @@ pub async fn pump_host_prompts(
     tx: UnboundedSender<Result<HostPromptEvent, Status>>,
 ) {
     // Subscribed before the outstanding ones are read, so a prompt issued between the two is
-    // delivered by the feed rather than falling into the gap.
-    let mut issued = prompts.subscribe();
-
+    // delivered by the feed rather than falling into the gap. The events feed carries issued and
+    // resolved alike, so a follower learns a prompt stopped being answerable and drops it.
+    let mut events = prompts.events();
+    // A prompt issued exactly in the prime/follow gap would arrive twice — once primed, once
+    // followed — so the pump sends each prompt id once.
+    let mut sent = std::collections::HashSet::new();
     for prompt in prompts.pending(&subscriber, crate::host_registry::now_unix_ms()) {
+        sent.insert(prompt.prompt_id.clone());
         if !forward(&prompt, &keypair, &daemon_instance_id, &tx) {
             return;
         }
     }
 
+    let mut heartbeat = tokio::time::interval(HEARTBEAT_INTERVAL);
+    // The first tick fires at once; a heartbeat on open would claim quiet that has barely begun.
+    heartbeat.reset();
     loop {
-        let prompt = tokio::select! {
+        tokio::select! {
             // An idle host sends nothing, so the send that would report a departed subscriber is
             // never reached. Without this arm the pump outlives its stream for the life of the
             // daemon — see the module docs.
             _ = tx.closed() => return,
-            issued = issued.recv() => match issued {
-                Ok(prompt) => prompt,
+            _ = heartbeat.tick() => {
+                if tx.send(Ok(HostPromptEvent {
+                    heartbeat: true,
+                    ..Default::default()
+                })).is_err() {
+                    return;
+                }
+            }
+            event = events.recv() => match event {
+                Ok(event) => {
+                    if !forward_event(
+                        &event,
+                        &subscriber,
+                        &keypair,
+                        &daemon_instance_id,
+                        &mut sent,
+                        &tx,
+                    ) {
+                        return;
+                    }
+                }
                 // The registry outlives every subscription in practice; if it ever does not, this
                 // host can raise no further prompts and the subscription has nothing left to carry.
                 Err(RecvError::Closed) => return,
@@ -98,14 +132,59 @@ pub async fn pump_host_prompts(
                 }
             },
         };
-        // Everything the registry publishes arrives here, including other operators' prompts; this
-        // subscription carries only its own.
-        if prompt.issued_for != subscriber {
-            continue;
+    }
+}
+
+/// Send one registry event, reporting whether the subscription is still worth pumping.
+///
+/// Everything the registry publishes arrives here, including other operators' prompts; this
+/// subscription carries only its own — resolutions included, so one operator never learns
+/// another's prompt stopped being answerable.
+fn forward_event(
+    event: &PromptEvent,
+    subscriber: &str,
+    keypair: &Arc<dyn HostKeypair>,
+    daemon_instance_id: &str,
+    sent: &mut std::collections::HashSet<String>,
+    tx: &UnboundedSender<Result<HostPromptEvent, Status>>,
+) -> bool {
+    match event {
+        PromptEvent::Issued(prompt) => {
+            if prompt.issued_for != subscriber {
+                return true;
+            }
+            // Already primed above: the repeat the prime/follow gap would otherwise deliver.
+            if !sent.insert(prompt.prompt_id.clone()) {
+                return true;
+            }
+            forward(prompt, keypair, daemon_instance_id, tx)
         }
-        if !forward(&prompt, &keypair, &daemon_instance_id, &tx) {
-            return;
+        PromptEvent::Resolved {
+            prompt_id,
+            issued_for,
+            how,
+        } => {
+            if issued_for != subscriber {
+                return true;
+            }
+            tx.send(Ok(HostPromptEvent {
+                prompt_id: prompt_id.clone(),
+                daemon_instance_id: daemon_instance_id.to_string(),
+                resolution: wire_resolution(*how) as i32,
+                ..Default::default()
+            }))
+            .is_ok()
         }
+    }
+}
+
+/// A registry resolution, as a stream frame carries it.
+fn wire_resolution(how: PromptResolution) -> HostPromptResolution {
+    match how {
+        PromptResolution::Answered => HostPromptResolution::Answered,
+        PromptResolution::Expired => HostPromptResolution::Expired,
+        PromptResolution::Cancelled => HostPromptResolution::Cancelled,
+        PromptResolution::Declined => HostPromptResolution::Declined,
     }
 }
 
@@ -143,9 +222,6 @@ fn forward(
         host_public_key: published.spki_der,
         host_public_key_fingerprint: published.fingerprint,
         expires_at_unix_ms: prompt.expires_at_unix_ms,
-        // Left empty: the methods a desktop advertises are read on demand by `InspectHostDesktop`,
-        // which the viewer calls before it opens a desktop, so no prompt carries them.
-        offered_auth_methods: Vec::new(),
         session_id: prompt
             .context
             .as_ref()
@@ -156,9 +232,9 @@ fn forward(
             .as_ref()
             .map(|context| wire_operation(context.operation))
             .unwrap_or(HostPromptOperation::Unspecified) as i32,
-        // TODO(peer-prompt-relay): heartbeats and resolution frames.
+        // A prompt, not a keepalive and not a resolution.
         heartbeat: false,
-        resolution: 0,
+        resolution: HostPromptResolution::Unspecified as i32,
     }))
     .is_ok()
 }

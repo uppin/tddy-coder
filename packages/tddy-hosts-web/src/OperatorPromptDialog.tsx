@@ -2,11 +2,10 @@
  * Asks the operator for a prompt's answer on behalf of the daemon that serves this page
  * (`#vault-prompt` 2/5).
  *
- * The store's counterpart to `HostPassphraseDialog`: that dialog encrypts under the raising
- * host's published key — Web Crypto, a pinned key, continuity verdicts — while this one sends
- * the answer in plaintext over the local link, which is what the store takes. There is no key to
- * verify here and nothing to encrypt under, so the two dialogs share only their test ids and
- * their sentence about what the answer is for.
+ * Asks the operator for a prompt's answer on behalf of the daemon that serves this page.
+ * The answer goes in plaintext over the local link, which is what the store takes — for a peer's
+ * prompt the serving daemon encrypts it under the key it pinned for that peer. A peer's changed
+ * key blocks the answer until the operator confirms it twice; a mismatched one never answers.
  *
  * A page that is not on the daemon's machine (`local: false`) shows no field: the store would
  * refuse the answer, so the dialog says where to type it instead.
@@ -14,6 +13,7 @@
 
 import React, { useState } from "react";
 import { HostPromptKind, HostPromptOperation } from "tddy-client-web/gen/host_pb";
+import { HostKeyStanding } from "tddy-client-web/gen/operator_prompts_pb";
 
 export interface OperatorPromptDialogProps {
   hostId: string;
@@ -37,15 +37,23 @@ export interface OperatorPromptDialogProps {
   expiresAtUnixMs?: number;
   /** Whether this page is on the daemon's machine, so an answer typed here will be taken. */
   local: boolean;
+  /**
+   * A peer's prompt only: how the key the serving daemon would encrypt under stands against the
+   * one pinned for that peer. A changed key blocks the answer until the operator confirms it
+   * through `onConfirmKey`, twice; a mismatched one is never answerable. Omitted for this
+   * daemon's own prompts, which carry no key.
+   */
+  standing?: HostKeyStanding;
+  /** The fingerprint the peer published with the prompt, shown while its key stands changed. */
+  fingerprint?: string;
+  /** Confirm the peer's changed key, once per press: the store pins it only after two. */
+  onConfirmKey?: () => void;
   /** Receives the answer as typed — plaintext, over the local link. */
   onSubmit: (secret: string) => void;
   onCancel: () => void;
 }
 
-/**
- * The operation a prompt serves, as the dialog's sentence names it — the same words
- * `HostPassphraseDialog` uses, so the two dialogs read as one surface.
- */
+/** The operation a prompt serves, as the dialog's sentence names it. */
 function operationText(operation: HostPromptOperation | undefined): string | null {
   switch (operation) {
     case HostPromptOperation.CLONE:
@@ -78,14 +86,21 @@ export function OperatorPromptDialog({
   operation,
   expiresAtUnixMs,
   local,
+  standing,
+  fingerprint,
+  onConfirmKey,
   onSubmit,
   onCancel,
 }: OperatorPromptDialogProps): React.ReactElement {
   const [secret, setSecret] = useState("");
   const [sending, setSending] = useState(false);
 
+  // A peer's changed or mismatched key blocks the answer: the serving daemon would encrypt under
+  // a key it must not trust yet — or under no key at all. This daemon's own prompts carry neither.
+  const keyChanged = standing === HostKeyStanding.CHANGED;
+  const keyMismatched = standing === HostKeyStanding.MISMATCHED;
   // Empty is refused because an empty answer only wastes the prompt's single use.
-  const blocked = sending || secret.length === 0;
+  const blocked = sending || secret.length === 0 || keyChanged || keyMismatched;
 
   const handleSubmit = (event: React.FormEvent) => {
     event.preventDefault();
@@ -141,6 +156,27 @@ export function OperatorPromptDialog({
           <p data-testid="operator-prompt-this-machine-only" className="text-xs text-muted-foreground">
             This prompt can only be answered on the daemon&apos;s own machine: type it in
             Tddy Desktop, or in the dashboard opened at localhost on the daemon&apos;s host.
+          </p>
+        )}
+        {keyChanged && (
+          <p data-testid="operator-prompt-key-changed" className="text-xs text-destructive">
+            {hostId}&apos;s prompt key changed. Confirm the new key is its own before answering —
+            the serving daemon encrypts under it. New key: {fingerprint ?? "(unknown)"}
+            {onConfirmKey !== undefined && (
+              <button
+                type="button"
+                data-testid="operator-prompt-confirm-key"
+                onClick={onConfirmKey}
+                className="ml-2 px-2 py-0.5 text-xs border border-border rounded hover:bg-muted"
+              >
+                Confirm key
+              </button>
+            )}
+          </p>
+        )}
+        {keyMismatched && (
+          <p data-testid="operator-prompt-key-mismatched" className="text-xs text-destructive">
+            {hostId} published a key whose fingerprint is not its own. It cannot be answered.
           </p>
         )}
         {local && (

@@ -15,12 +15,29 @@ pub enum AnswerEncryptionError {
 }
 
 /// `plaintext` encrypted with RSA-OAEP(SHA-256) under the SPKI DER public key `spki_der`.
+///
+/// The production twin of `test_util::encrypt_for_host`: that one goes through the `rsa` crate's
+/// public API alone on purpose, so a round trip whose halves share code is still pinned against an
+/// independent encryptor. The shape is the same because the peer's [`HostKeypair::decrypt`] is the
+/// same.
 pub fn encrypt_for_host(
     spki_der: &[u8],
     plaintext: &[u8],
 ) -> Result<Vec<u8>, AnswerEncryptionError> {
-    let _ = (spki_der, plaintext);
-    todo!("TODO(peer-prompt-relay): RSA-OAEP SHA-256, lifted from test_util::encrypt_for_host")
+    use rsa::pkcs8::DecodePublicKey;
+    use rsa::{Oaep, RsaPublicKey};
+
+    let public_key = RsaPublicKey::from_public_key_der(spki_der)
+        .map_err(|e| AnswerEncryptionError::NotAPublicKey(e.to_string()))?;
+    public_key
+        .encrypt(
+            &mut rand::thread_rng(),
+            Oaep::new::<sha2::Sha256>(),
+            plaintext,
+        )
+        // Encryption under a parsed key fails only when the answer does not fit one OAEP payload;
+        // the RNG failure the signature admits does not happen with a threaded RNG.
+        .map_err(|_| AnswerEncryptionError::TooLong)
 }
 
 #[cfg(test)]

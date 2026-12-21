@@ -1,7 +1,5 @@
-/** tddy-hosts-web — hosts and VMs: the hosts screen and rows, host key continuity, desktop and passphrase dialogs, host stats indicators, screen-sharing and VNC overlays. */
+/** tddy-hosts-web — hosts and VMs: the hosts screen and rows, desktop sign-in and operator prompt dialogs, host stats indicators, screen-sharing and VNC overlays. */
 export { HostsScreen, type HostRow, type HostsScreenProps } from "./HostsScreen";
-export { HostKeyContinuityNotices, keyContinuityBlocks } from "./HostKeyContinuityNotices";
-export { HostPassphraseDialog } from "./HostPassphraseDialog";
 export { HostDesktopSignInDialog } from "./HostDesktopSignInDialog";
 export { HostDesktopOverlay } from "./HostDesktopOverlay";
 export { HostAddKeyAction } from "./HostAddKeyAction";
@@ -24,18 +22,16 @@ export { VmsScreen, type VmRow, type VmsScreenProps } from "./VmsScreen";
 export { DefineVmPanel, type DefineVmPanelProps } from "./DefineVmPanel";
 export { DemoVmControls } from "./DemoVmControls";
 export { useHostTooling, type HostToolingReading } from "./useHostTooling";
-export { useHostPromptAnswer } from "./useHostPromptAnswer";
 export {
   useOperatorPrompts,
   useOperatorPromptAnswer,
+  usePeerKeyConfirmation,
   type OperatorPromptView,
   type OperatorPromptAnswering,
   type OperatorPromptAnswerResult,
+  type OperatorPromptConfirmResult,
 } from "./operatorPrompts";
 export { OperatorPromptDialog, type OperatorPromptDialogProps } from "./OperatorPromptDialog";
 export { useHostStats, type HostDiskStats, type HostMemoryStats, type HostLoadStats, type UseHostStatsResult } from "./useHostStats";
-export { useHostPrompts, useHostPromptsFor, type HostPromptEventLike } from "./useHostPrompts";
-export * from "./hostKeyPinning";
-export { deriveHostKeyFingerprint } from "./hostKeyFingerprint";
 export { screenSharingStartFailureText } from "./screenSharingStartFailure";
 export { HostsContent } from "./HostsContent";

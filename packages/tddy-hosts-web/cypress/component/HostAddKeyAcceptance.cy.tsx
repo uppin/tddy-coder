@@ -1,10 +1,14 @@
 /**
- * Acceptance tests: the passphrase prompt a host raises, and the encrypted answer that goes back.
+ * Acceptance tests: the passphrase prompt an add-key flow answers through the serving daemon's
+ * prompt store, and the plaintext answer that goes to it.
  *
- * The load-bearing test is `sends_an_encrypted_answer_that_does_not_contain_the_passphrase`. A
- * round-trip test that only checked "the key was added" would pass just as well with the passphrase
- * in the clear — which is the entire thing this node exists to prevent. Unary calls *are* recorded
- * by the in-memory backend's interceptor, so the outgoing request body is directly assertable.
+ * The load-bearing test is `carries_the_typed_answer_to_the_store_and_nothing_to_the_host`. A
+ * test that only checked "the key was added" would pass just as well with the passphrase going
+ * anywhere — which is the entire thing this node exists to prevent. The store is unary, so the
+ * recorded answers are directly assertable, and the host must hear nothing at all.
+ *
+ * The serving daemon encrypts a peer's answer under the key it pinned for that peer
+ * (`#vault-prompt` 4/5): the browser never encrypts, fingerprints or pins anything.
  *
  * Feature: docs/ft/web/hosts-screen-add-key.md
  */
@@ -13,22 +17,17 @@ import { create } from "@bufbuild/protobuf";
 import { anInMemoryRpcBackend, type InMemoryRpcBackend } from "tddy-connectrpc-testkit";
 import {
   AddHostKeyOutcome,
+  HostPromptKind,
   HostService,
   HostSshAgentSchema,
   ProbeOutcome,
   type HostSshAgent,
 } from "tddy-client-web/gen/host_pb";
+import { HostKeyStanding } from "tddy-client-web/gen/operator_prompts_pb";
+import { anOperatorPromptStore, type OperatorPromptStoreDouble } from "tddy-client-web/testkit";
 import { HostAddKeyAction } from "../../src/HostAddKeyAction";
-import { HostPassphraseDialog } from "../../src/HostPassphraseDialog";
-import type { KeyPinVerdict } from "../../src/hostKeyPinning";
-import { aHostPromptFeed, type HostPromptFeed } from "../support/rpc/hostPromptFeed";
-import {
-  anRsaOaepKeypair,
-  anRsaOaepPublicKey,
-  fingerprintOf,
-  hostKeyPins,
-  type AHostPromptKeypair,
-} from "../support/hostKeys";
+import { OperatorPromptDialog } from "../../src/OperatorPromptDialog";
+import { byTestId } from "../support/testIds";
 import {
   hostAddKeyOutcome,
   hostAddKeyPage as addKey,
@@ -36,75 +35,49 @@ import {
 } from "../support/pages/hostsScreenPage";
 
 const HOST = "workstation-1";
-const FINGERPRINT = "SHA256:ZLBiCcwTvIcQUyRnvSHhpsdgWLLLZtWbBAPtgWNBpAg";
 const PASSPHRASE = "correct horse battery staple";
 const KEY_PATH = "/home/ada/.ssh/id_ed25519";
+const THE_NEW_KEY = "SHA256:3q2+7wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
 
 /** This spec addresses one host, so the shared dialog page object is bound to it once, here. */
 const dialog = {
   root: () => hostPassphraseDialogPage.root(HOST),
   input: hostPassphraseDialogPage.input,
   submit: hostPassphraseDialogPage.submit,
-  changedWarning: hostPassphraseDialogPage.changedWarning,
-  unverifiedNotice: hostPassphraseDialogPage.unverifiedNotice,
-  underivableNotice: hostPassphraseDialogPage.underivableNotice,
+  keyChanged: () => byTestId("operator-prompt-key-changed"),
+  confirmKey: () => byTestId("operator-prompt-confirm-key"),
 };
 
-/**
- * A real RSA-OAEP(SHA-256) public key in SPKI DER — the same shape the daemon publishes with a
- * prompt. Generated once per suite so the encryption path is genuinely exercised: a stubbed
- * `crypto.subtle` would hollow out the one test carrying this node's security claim.
- */
-let hostPublicKey: Uint8Array;
-/** The fingerprint that host honestly advertises — a digest of the key above, never a bare string. */
-let hostKeyFingerprint: string;
-/**
- * The same key with the private half kept, for the one spec that reads the answer back.
- *
- * Held apart from `hostPublicKey` because only the wire-level test needs it: a dialog that hands
- * its own `onSubmit` a ciphertext is a claim about the dialog, and the claim about the *answer* is
- * that this host — and only this host — can decrypt it.
- */
-let hostKeypair: AHostPromptKeypair;
-
-/** What was pinned for this host before the key the dialog is showing turned up. */
-const A_PINNED_FINGERPRINT = "SHA256:9WK1EJ1YHXbCP9V0Y13uwbHFuqWFcAe1eFf0kSPn5Ok";
+/** How long the surface has to open the store's feed after mount — an in-memory stream opens in milliseconds. */
+const STORE_SUBSCRIPTION_TIMEOUT_MS = 1500;
+const NO_STORE_SUBSCRIPTION =
+  "the surface never subscribed to the serving daemon's prompt store (OperatorPromptService.StreamOperatorPrompts)";
 
 function mountDialog(
   opts: {
-    keyChanged?: boolean;
-    /** What the continuity check concluded. Omitted means the test is not about the check. */
-    continuity?: KeyPinVerdict;
-    onSubmit?: (encrypted: Uint8Array) => void;
+    standing?: HostKeyStanding;
+    fingerprint?: string;
+    onSubmit?: (secret: string) => void;
+    onConfirmKey?: () => void;
   } = {},
 ) {
-  // The dialog takes the verdict and nothing else. `keyChanged` is how the tests above say "this is
-  // not the key that was pinned", which is `changed` and no other arm; a test that says neither is
-  // not about the check, and gets the sighting that carries no caveat.
-  const keyContinuity: KeyPinVerdict =
-    opts.continuity ??
-    (opts.keyChanged
-      ? { kind: "changed", pinnedFingerprint: A_PINNED_FINGERPRINT }
-      : { kind: "unchanged" });
-  cy.mountWithClients(<HostPassphraseDialog
-        hostId={HOST}
-        subject="id_ed25519"
-        fingerprint={FINGERPRINT}
-        spkiDer={hostPublicKey}
-        keyContinuity={keyContinuity}
-        onSubmit={opts.onSubmit ?? (() => {})}
-        onAcceptChangedKey={() => {}}
-        onCancel={() => {}}
-      />, anInMemoryRpcBackend());
+  cy.mountWithClients(
+    <OperatorPromptDialog
+      hostId={HOST}
+      kind={HostPromptKind.SSH_KEY_PASSPHRASE}
+      subject="id_ed25519"
+      local
+      standing={opts.standing}
+      fingerprint={opts.fingerprint}
+      onConfirmKey={opts.onConfirmKey}
+      onSubmit={opts.onSubmit ?? (() => {})}
+      onCancel={() => {}}
+    />,
+    anInMemoryRpcBackend(),
+  );
 }
 
 describe("Host add-key passphrase prompt", () => {
-  before(() => {
-    cy.wrap(anRsaOaepPublicKey()).then((spkiDer) => {
-      hostPublicKey = spkiDer as unknown as Uint8Array;
-    });
-  });
-
   it("surfaces a passphrase prompt naming the host and the key", () => {
     mountDialog();
 
@@ -112,52 +85,38 @@ describe("Host add-key passphrase prompt", () => {
     dialog.root().should("contain.text", "id_ed25519");
   });
 
-  it("shows the hosts public key fingerprint in the dialog", () => {
-    mountDialog();
+  it("blocks the flow with a warning when a peer's key has changed", () => {
+    mountDialog({ standing: HostKeyStanding.CHANGED, fingerprint: THE_NEW_KEY });
 
-    // Shown in full so an operator can compare it against the host out of band.
-    dialog.root().should("contain.text", FINGERPRINT);
-  });
-
-  it("blocks the flow with a warning when a hosts key has changed", () => {
-    mountDialog({ keyChanged: true });
-
-    dialog.changedWarning().should("exist");
+    dialog.keyChanged().should("exist").and("contain.text", THE_NEW_KEY);
     // Blocked, not merely warned: a changed key is exactly the substitution the pin exists to catch.
     dialog.submit().should("be.disabled");
   });
 
-  it("sends an encrypted answer that does not contain the passphrase", () => {
-    const submitted: Uint8Array[] = [];
+  it("sends the typed answer to the store, in the clear", () => {
+    const submitted: string[] = [];
     mountDialog({
-      onSubmit: (encrypted: unknown) => submitted.push(encrypted as Uint8Array),
+      onSubmit: (secret: string) => submitted.push(secret),
     });
 
     dialog.input().type(PASSPHRASE);
     dialog.submit().click();
 
     cy.then(() => {
-      expect(submitted, "the dialog submits exactly one answer").to.have.length(1);
-      const asText = new TextDecoder().decode(submitted[0]);
-      expect(
-        asText,
-        "the passphrase must never leave the browser in the clear",
-      ).to.not.contain(PASSPHRASE);
-      // Exactly one block under a 2048-bit key. `> 64` also held for a digest, or for a base64
-      // re-encoding of the passphrase itself.
-      expect(submitted[0].byteLength, "a 2048-bit RSA-OAEP block").to.equal(256);
+      // The store takes the answer as typed: it — not the browser — encrypts a peer's answer.
+      expect(submitted, "the dialog submits exactly one answer").to.deep.equal([PASSPHRASE]);
     });
   });
 
   it("refuses to send an empty passphrase, which unlocks no key", () => {
     // Given a prompt for an encrypted key, with nothing typed
-    const submitted: Uint8Array[] = [];
-    mountDialog({ onSubmit: (encrypted: unknown) => submitted.push(encrypted as Uint8Array) });
+    const submitted: string[] = [];
+    mountDialog({ onSubmit: (secret: string) => submitted.push(secret) });
 
     // When the operator tries to send it anyway
     dialog.submit().click({ force: true });
 
-    // Then nothing went back to the host. Asserted on what left rather than on the control, so a
+    // Then nothing went back to the store. Asserted on what left rather than on the control, so a
     // dialog that quietly accepted an empty answer would fail here even with the button still
     // rendered disabled — an empty passphrase unlocks no encrypted key, and answering with one
     // spends the single-use prompt the host is blocked on.
@@ -182,81 +141,6 @@ describe("Host add-key passphrase prompt", () => {
 });
 
 // ---------------------------------------------------------------------------
-// The continuity verdict the dialog has to say out loud
-// ---------------------------------------------------------------------------
-
-/**
- * `checkHostKey` can conclude that it concluded nothing — no key was presented, or storage refused
- * to be read. That verdict existed with no caller at all, which meant the dialog could show a
- * sighting it had verified nothing about and an operator would read it as an ordinary first use.
- */
-describe("Host key continuity in the passphrase dialog", () => {
-  before(() => {
-    cy.wrap(anRsaOaepPublicKey()).then((spkiDer) => {
-      hostPublicKey = spkiDer as unknown as Uint8Array;
-    });
-  });
-
-  it("says continuity could not be checked without blocking the answer", () => {
-    // Given a dialog for a host whose key could not be checked against a pin at all
-    mountDialog({ continuity: { kind: "unverified" } });
-
-    // When the operator types the passphrase
-    dialog.input().type(PASSPHRASE);
-
-    // Then the dialog says the check did not happen, and still lets the answer through: a host that
-    // cannot be pin-checked is not a host that has been caught doing anything, and refusing here
-    // would make the feature unusable in any browser that will not store a pin.
-    dialog.unverifiedNotice().should("exist");
-    // Matched as a pattern, not as copy: what has to be true is that it names the *missing check*.
-    // An empty notice element would satisfy `exist` and tell an operator nothing.
-    dialog.unverifiedNotice().invoke("text").should("match", /could not check/i);
-    dialog.submit().should("not.be.disabled");
-  });
-
-  it("blocks the answer and names the origin when the browser cannot encrypt at all", () => {
-    // Given a page served over plain http, where `crypto.subtle` does not exist — the origin the
-    // daemon actually serves this bundle on, and one no browser test can produce, since Cypress
-    // runs on localhost and localhost is a secure context
-    mountDialog({
-      continuity: {
-        kind: "underivable",
-        reason:
-          "this browser exposes no Web Crypto (crypto.subtle) on this page — browsers offer it " +
-          "only in a secure context",
-      },
-    });
-
-    // When the operator looks at the dialog
-    // Then nothing can be typed or sent, and the reason is the origin rather than the host. A
-    // plaintext fallback here would hand the passphrase to every peer in the common room.
-    dialog.underivableNotice().invoke("text").should("match", /secure context/i);
-    dialog.input().should("be.disabled");
-    dialog.submit().should("be.disabled");
-  });
-
-  it("distinguishes an unverifiable host key from a changed one and from a first sighting", () => {
-    // Given no conclusion could be reached
-    mountDialog({ continuity: { kind: "unverified" } });
-    dialog.unverifiedNotice().should("exist");
-    // Not dressed up as a substitution — nobody caught this host doing anything.
-    dialog.changedWarning().should("not.exist");
-
-    // Given this host's key is not the one that was pinned
-    mountDialog({ keyChanged: true, continuity: { kind: "changed", pinnedFingerprint: "SHA256:old" } });
-    dialog.changedWarning().should("exist");
-    dialog.unverifiedNotice().should("not.exist");
-
-    // Given a genuine first sighting, recorded
-    mountDialog({ continuity: { kind: "pinned-now" } });
-    // Neither caveat: this sighting *was* checked, and it is now the pin. Letting `unverified` read
-    // the same as this is exactly what leaves an active substitution looking routine.
-    dialog.unverifiedNotice().should("not.exist");
-    dialog.changedWarning().should("not.exist");
-  });
-});
-
-// ---------------------------------------------------------------------------
 // What the add came to
 // ---------------------------------------------------------------------------
 
@@ -266,25 +150,43 @@ function anEmptyAgent(): HostSshAgent {
 }
 
 /**
+ * The serving daemon: a `HostService` whose add waits on the prompt, and the prompt store the
+ * surface answers through.
+ */
+function theServingDaemon(store: OperatorPromptStoreDouble): InMemoryRpcBackend {
+  return anInMemoryRpcBackend()
+    .implement(HostService, {
+      addHostKey: () => new Promise(() => undefined),
+      listHostKeyCandidates: async () => ({ candidates: [] }),
+    })
+    .implement(store.service, store.handlers);
+}
+
+/** Mount the row against the backend, where this host is the serving daemon. */
+function mountAction(backend: InMemoryRpcBackend) {
+  cy.mountWithClients(<HostAddKeyAction instanceId={HOST} sshAgent={anEmptyAgent()} />, backend, {
+    daemons: [{ instanceId: HOST, label: HOST }],
+    servingInstanceId: HOST,
+  });
+}
+
+/**
  * A daemon that refuses the add with `outcome`.
  *
  * `AddHostKey` returns only when the add has succeeded or failed, so a handler that answers at once
  * is what a completed round trip looks like from the browser.
  */
 function aBackendReporting(
+  store: OperatorPromptStoreDouble,
   outcome: AddHostKeyOutcome,
   failureReason: string,
 ): InMemoryRpcBackend {
-  return anInMemoryRpcBackend().implement(HostService, {
-    ...aHostPromptFeed().handlers,
-    addHostKey: async () => ({ added: false, outcome, fingerprint: "", failureReason }),
-  });
-}
-
-function mountAction(backend: InMemoryRpcBackend) {
-  cy.mountWithClients(<HostAddKeyAction instanceId={HOST} sshAgent={anEmptyAgent()} />, backend, { daemons: [
-      { instanceId: HOST, label: HOST },
-    ] });
+  return anInMemoryRpcBackend()
+    .implement(HostService, {
+      addHostKey: async () => ({ added: false, outcome, fingerprint: "", failureReason }),
+      listHostKeyCandidates: async () => ({ candidates: [] }),
+    })
+    .implement(store.service, store.handlers);
 }
 
 describe("Host add-key outcomes", () => {
@@ -292,6 +194,7 @@ describe("Host add-key outcomes", () => {
     // Given a host that decrypts the answer and finds it does not unlock the key
     mountAction(
       aBackendReporting(
+        anOperatorPromptStore(),
         AddHostKeyOutcome.WRONG_PASSPHRASE,
         "the answer decrypted but did not unlock the key",
       ),
@@ -318,20 +221,20 @@ describe("Host add-key outcomes", () => {
    * three times over.
    */
   it("distinguishes a wrong passphrase from an absent agent and from an expired prompt", () => {
-    mountAction(aBackendReporting(AddHostKeyOutcome.WRONG_PASSPHRASE, ""));
+    mountAction(aBackendReporting(anOperatorPromptStore(), AddHostKeyOutcome.WRONG_PASSPHRASE, ""));
     addKey.addKey(HOST, KEY_PATH);
     hostAddKeyOutcome.saying(HOST, /passphrase/i);
     hostAddKeyOutcome.notSaying(HOST, /expired/i);
 
     // Nothing to add a key to — the operator needs an agent started, not another attempt.
-    mountAction(aBackendReporting(AddHostKeyOutcome.NO_AGENT, ""));
+    mountAction(aBackendReporting(anOperatorPromptStore(), AddHostKeyOutcome.NO_AGENT, ""));
     addKey.addKey(HOST, KEY_PATH);
     hostAddKeyOutcome.saying(HOST, /agent/i);
     hostAddKeyOutcome.notSaying(HOST, /passphrase/i);
 
     // The answer was fine; it arrived too late. Retyping the same passphrase is the right move, and
     // reading this as a wrong one would send the operator hunting for a passphrase that was correct.
-    mountAction(aBackendReporting(AddHostKeyOutcome.PROMPT_EXPIRED, ""));
+    mountAction(aBackendReporting(anOperatorPromptStore(), AddHostKeyOutcome.PROMPT_EXPIRED, ""));
     addKey.addKey(HOST, KEY_PATH);
     hostAddKeyOutcome.saying(HOST, /expired/i);
     hostAddKeyOutcome.notSaying(HOST, /passphrase/i);
@@ -342,233 +245,43 @@ describe("Host add-key outcomes", () => {
 // What actually goes on the wire
 // ---------------------------------------------------------------------------
 
-/**
- * The load-bearing assertion of this node, made against the **request body** rather than against
- * what the dialog handed its own `onSubmit` prop.
- *
- * The dialog-level test above proves the dialog; this proves the wire. They are not the same claim:
- * a caller that took the ciphertext and sent the passphrase beside it would pass the first and fail
- * this one, and `AnswerHostPrompt` is unary, so the in-memory backend records exactly what left.
- */
-function aBackendAwaitingAnAnswer(feed: HostPromptFeed): InMemoryRpcBackend {
-  return anInMemoryRpcBackend().implement(HostService, {
-    ...feed.handlers,
-    // Never settles: the host is blocked on the passphrase, which is why the prompt exists.
-    addHostKey: () => new Promise(() => undefined),
-    answerHostPrompt: async () => ({ accepted: true, rejectionReason: "" }),
-  });
-}
-
-describe("The answer AnswerHostPrompt carries", () => {
-  before(() => {
-    cy.wrap(anRsaOaepKeypair())
-      .then((generated) => {
-        hostKeypair = generated as unknown as AHostPromptKeypair;
-        hostPublicKey = hostKeypair.spkiDer;
-        return fingerprintOf(hostPublicKey);
-      })
-      .then((fingerprint) => {
-        hostKeyFingerprint = fingerprint as unknown as string;
-      });
-  });
-
+describe("The answer the store carries", () => {
   beforeEach(() => {
     cy.clearLocalStorage();
   });
 
-  it("carries a ciphertext and no passphrase in the request the browser sends", () => {
-    // Given a host blocked on a passphrase for a key the operator named
-    const feed = aHostPromptFeed();
-    const backend = aBackendAwaitingAnAnswer(feed);
+  it("carries the typed answer to the store, and nothing to the host itself", () => {
+    // Given the serving daemon, whose add is blocked on a passphrase for a key the operator named
+    const store = anOperatorPromptStore();
+    const backend = theServingDaemon(store);
     mountAction(backend);
     addKey.addKey(HOST, KEY_PATH);
-    cy.wrap(feed).should((f: HostPromptFeed) => expect(f.subscriptionCount()).to.equal(1));
-    cy.then(() => {
-      feed.raise({
-        promptId: "prompt-1",
-        daemonInstanceId: HOST,
-        subject: KEY_PATH,
-        hostPublicKey,
-        hostPublicKeyFingerprint: hostKeyFingerprint,
-      });
-    });
+    cy.wrap(null, { timeout: STORE_SUBSCRIPTION_TIMEOUT_MS }).should(() =>
+      expect(store.subscriptionCount(), NO_STORE_SUBSCRIPTION).to.be.at.least(1),
+    );
+    cy.then(() =>
+      store.raise({ promptId: "prompt-1", daemonInstanceId: HOST, subject: KEY_PATH }),
+    );
 
     // When the operator answers it
     dialog.input().type(PASSPHRASE);
     dialog.submit().click();
 
-    // Then the passphrase is nowhere in the payload that left, and what did leave is an RSA-OAEP
-    // block under this host's published 2048-bit key — the entire reason this node exists
-    cy.wrap(backend).should((b: InMemoryRpcBackend) => {
-      const calls = b.callsTo(HostService.method.answerHostPrompt);
-      expect(calls, "exactly one answer is sent for one prompt").to.have.length(1);
-      expect(calls[0].promptId).to.equal("prompt-1");
+    // Then the store received exactly the passphrase, for that prompt — and the host itself heard
+    // nothing: there is no per-host answer path left for the page to take
+    cy.wrap(null).should(() => {
       expect(
-        new TextDecoder().decode(calls[0].encryptedAnswer),
-        "the passphrase must never leave the browser in the clear",
-      ).to.not.contain(PASSPHRASE);
-      expect(calls[0].encryptedAnswer.byteLength, "a 2048-bit RSA-OAEP block").to.equal(256);
+        store.answers().map(({ daemonInstanceId, promptId, answer }) => ({
+          daemonInstanceId,
+          promptId,
+          answer,
+        })),
+      ).to.deep.equal([{ daemonInstanceId: HOST, promptId: "prompt-1", answer: PASSPHRASE }]);
+      expect(
+        backend.callsTo(HostService.method.answerHostPrompt),
+        "the browser answers no host directly",
+      ).to.have.length(0);
     });
-
-    // And the host can read it back: decrypted with the private half of the key the prompt
-    // published, the answer is exactly the passphrase. Everything above holds for a digest, or for
-    // 256 random bytes — neither of which is an answer this host could ever unlock a key with.
-    cy.then(() => {
-      const [answer] = backend.callsTo(HostService.method.answerHostPrompt);
-      return hostKeypair.decrypt(answer.encryptedAnswer);
-    }).should("equal", PASSPHRASE);
-  });
-});
-
-// ---------------------------------------------------------------------------
-// The key the dialog is holding, and the key it is describing
-// ---------------------------------------------------------------------------
-
-/**
- * A hold on fingerprint derivation, so a spec can stand *inside* the window between a key arriving
- * and its digest coming back.
- *
- * That window is where the correlation between "the key that encrypts" and "the fingerprint that is
- * displayed and pinned" can come apart, and it is not otherwise observable: derivation resolves in a
- * microtask, so by the time any retried assertion runs, the state has settled. A peer in the routing
- * path does not have that problem — it can raise frames faster than SHA-256 resolves, for as long as
- * it likes — so the hold is how a test occupies the position an attacker occupies for free.
- *
- * Patched onto `crypto.subtle` itself rather than onto the module that calls it, because the claim
- * being tested is about what is on screen while a *real* derivation is outstanding.
- */
-interface ADigestHold {
-  /** Let every derivation held so far complete. */
-  readonly release: () => void;
-  /** How many derivations are waiting. */
-  readonly held: () => number;
-  /** Put the browser's own `digest` back. */
-  readonly restore: () => void;
-}
-
-function holdDerivationsAfter(letThrough: number): ADigestHold {
-  const subtle = crypto.subtle;
-  const real = subtle.digest.bind(subtle);
-  const waiting: Array<() => void> = [];
-  let seen = 0;
-  const patched = (algorithm: AlgorithmIdentifier, data: BufferSource): Promise<ArrayBuffer> => {
-    seen += 1;
-    if (seen <= letThrough) return real(algorithm, data);
-    return new Promise<void>((resolve) => waiting.push(resolve)).then(() =>
-      real(algorithm, data),
-    );
-  };
-  Object.defineProperty(subtle, "digest", {
-    value: patched,
-    configurable: true,
-    writable: true,
-  });
-  return {
-    release: () => {
-      while (waiting.length > 0) (waiting.shift() as () => void)();
-    },
-    held: () => waiting.length,
-    restore: () => {
-      Reflect.deleteProperty(subtle, "digest");
-    },
-  };
-}
-
-/**
- * The key a prompt carries and the verdict shown beside it have to be **the same key's**.
- *
- * `HostAddKeyAction` hands the dialog `spkiDer` from the prompt and `fingerprint`/`keyContinuity`
- * from a separate piece of state, with nothing tying the two together. A second prompt frame
- * replaces the key immediately; the verdict for it arrives a digest later. In between, the dialog
- * shows the *previous* key's fingerprint and its reassuring `unchanged` verdict while holding bytes
- * that will encrypt the passphrase for a different key — which is precisely the substitution the pin
- * exists to catch, wearing the pin's own approval.
- *
- * Nothing else in this suite raises a second prompt while a dialog is open.
- */
-describe("A second prompt arriving while the dialog is open", () => {
-  /** The key the operator has already trusted for this host, and the one that replaces it. */
-  let trustedKey: Uint8Array;
-  let trustedFingerprint: string;
-  let substitutedKey: Uint8Array;
-  let substitutedFingerprint: string;
-  let hold: ADigestHold | null = null;
-
-  before(() => {
-    cy.wrap(anRsaOaepPublicKey())
-      .then((spkiDer) => {
-        trustedKey = spkiDer as unknown as Uint8Array;
-        return fingerprintOf(trustedKey);
-      })
-      .then((fingerprint) => {
-        trustedFingerprint = fingerprint as unknown as string;
-        return anRsaOaepPublicKey();
-      })
-      .then((spkiDer) => {
-        substitutedKey = spkiDer as unknown as Uint8Array;
-        return fingerprintOf(substitutedKey);
-      })
-      .then((fingerprint) => {
-        substitutedFingerprint = fingerprint as unknown as string;
-      });
-  });
-
-  beforeEach(() => {
-    cy.clearLocalStorage();
-  });
-
-  afterEach(() => {
-    hold?.restore();
-    hold = null;
-  });
-
-  it("never shows the previous keys fingerprint beside the key that would encrypt", () => {
-    // Given a host whose key this browser has already pinned, and an add blocked on its prompt
-    const feed = aHostPromptFeed();
-    const backend = aBackendAwaitingAnAnswer(feed);
-    mountAction(backend);
-    cy.then(() => hostKeyPins.pin(HOST, trustedFingerprint));
-    addKey.addKey(HOST, KEY_PATH);
-    cy.wrap(feed).should((f: HostPromptFeed) => expect(f.subscriptionCount()).to.equal(1));
-    cy.then(() => {
-      feed.raise({
-        promptId: "prompt-1",
-        daemonInstanceId: HOST,
-        subject: KEY_PATH,
-        hostPublicKey: trustedKey,
-        hostPublicKeyFingerprint: trustedFingerprint,
-      });
-    });
-    // The pinned key, checked and unremarkable — the state an operator would answer without a
-    // second thought, and therefore the state worth substituting under.
-    dialog.root().should("contain.text", trustedFingerprint);
-    dialog.changedWarning().should("not.exist");
-
-    // When a second frame replaces the key while the dialog is open, and its digest is not back yet
-    cy.then(() => {
-      hold = holdDerivationsAfter(0);
-      feed.raise({
-        promptId: "prompt-2",
-        daemonInstanceId: HOST,
-        subject: KEY_PATH,
-        hostPublicKey: substitutedKey,
-        hostPublicKeyFingerprint: substitutedFingerprint,
-      });
-    });
-
-    // Then the dialog says nothing about the key it used to be holding. Showing the old
-    // fingerprint here is showing an operator a value they may have verified out of band, bound to
-    // bytes that are not the ones it describes.
-    dialog.root().should("not.contain.text", trustedFingerprint);
-    // And no answer can be sent while the key in hand is unaccounted for — a submit that is merely
-    // absent satisfies this too, which is why it is stated as "nothing enabled" rather than as the
-    // presence of any particular control.
-    cy.get('[data-testid="host-passphrase-submit"]:not([disabled])').should("not.exist");
-
-    // And once the check for the new key does come back, it is the substitution it actually is
-    cy.then(() => hold?.release());
-    dialog.changedWarning().should("exist");
-    dialog.submit().should("be.disabled");
   });
 });
 
@@ -596,13 +309,13 @@ describe("A second prompt arriving while the dialog is open", () => {
  *   characters.
  * - The refusal cannot explain itself. `KEY_OUTSIDE_HOME` names no path, on purpose, so an operator
  *   who types the placeholder learns only that their key "must be a path inside your own home" —
- *   about a path that *was* inside their home. The browser holds the one piece of context that
- *   makes that refusal legible, so it is the browser that must not send the request.
+ *   about a path that *was* inside it. The browser holds the one piece of context that makes that
+ *   refusal legible, so it is the browser that must not send the request.
  */
 describe("The key path the add-key field invites", () => {
   it("shows an example the host will accept rather than a tilde path it refuses", () => {
     // Given the add-key control on a host with an agent
-    mountAction(aBackendReporting(AddHostKeyOutcome.KEY_UNREADABLE, ""));
+    mountAction(aBackendReporting(anOperatorPromptStore(), AddHostKeyOutcome.KEY_UNREADABLE, ""));
 
     // When the operator reads the example in the field
     // Then it is an absolute path — the only kind `confined_to_home` accepts
@@ -612,7 +325,7 @@ describe("The key path the add-key field invites", () => {
 
   it("does not send a tilde path for the host to refuse without explanation", () => {
     // Given a host that would report a key it cannot read, saying nothing about why
-    const backend = aBackendReporting(AddHostKeyOutcome.KEY_UNREADABLE, "");
+    const backend = aBackendReporting(anOperatorPromptStore(), AddHostKeyOutcome.KEY_UNREADABLE, "");
     mountAction(backend);
 
     // When the operator types a path relative to their home and asks for the add

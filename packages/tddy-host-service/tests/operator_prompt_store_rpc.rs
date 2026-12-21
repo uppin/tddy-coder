@@ -454,38 +454,6 @@ async fn a_decline_ends_the_waiting_operation_at_once_and_resolves_it_declined()
 }
 
 #[tokio::test]
-async fn a_prompt_of_another_daemon_is_not_answered_here() {
-    // Given the operator's prompt on this daemon
-    let daemon = a_daemon();
-    let prompt = daemon.a_key_prompt_for(TEST_USER);
-
-    // When an answer names another daemon
-    let elsewhere = daemon
-        .answer(
-            from_this_machine(),
-            OPERATOR_TOKEN,
-            "another-daemon",
-            &prompt.prompt_id,
-        )
-        .await;
-
-    // Then it is refused (#vault-prompt 4/5 relays peers' prompts), and this daemon's prompt is
-    // untouched
-    assert_eq!(elsewhere, Err(Code::Unimplemented));
-    assert_eq!(
-        daemon
-            .answer(
-                from_this_machine(),
-                OPERATOR_TOKEN,
-                &this_daemon(),
-                &prompt.prompt_id
-            )
-            .await,
-        Ok((true, String::new()))
-    );
-}
-
-#[tokio::test]
 async fn desktop_ipc_is_this_machine_too() {
     // Guard: Tddy Desktop's in-process bridge is the other local route.
     // Given the operator's prompt

@@ -17,24 +17,21 @@ import {
   HostService,
   ProbeOutcome,
 } from "tddy-client-web/gen/host_pb";
+import { HostKeyStanding } from "tddy-client-web/gen/operator_prompts_pb";
 import {
   DesktopAuthMethod,
   DesktopCredentialAnswerSchema,
   ScreenSharingService,
   type DesktopCredentialAnswer,
 } from "tddy-client-web/gen/screen_sharing_pb";
+import { anOperatorPromptStore, type OperatorPromptStoreDouble } from "tddy-client-web/testkit";
+import { useAuth } from "tddy-client-web";
 import { HostRowRemoteDesktop } from "../../src/HostRowRemoteDesktop";
 import { HostRowTooling } from "../../src/HostRowTooling";
 import { aHostConnection, aRegistryServing } from "../support/rpc/hostConnections";
 import type { HostsMountOverrides } from "../support/mountWithHosts";
-import {
-  aHostPromptFeed,
-  type HostPromptFeed,
-  type HostPromptFrame,
-} from "../support/rpc/hostPromptFeed";
+import { useOperatorPrompts } from "../../src/operatorPrompts";
 import { anAuthDouble } from "tddy-client-web/testkit";
-import { anRsaOaepKeypair, type AHostPromptKeypair } from "../support/hostKeys";
-import { useHostPrompts } from "../../src/useHostPrompts";
 import { hostDesktopPage, hostDesktopSignInPage } from "../support/pages/hostsScreenPage";
 
 const HOST = "workstation-1";
@@ -168,15 +165,14 @@ describe("Host desktop connect", () => {
 /**
  * The password of a host desktop is never stored anywhere, so opening one has to **ask**.
  *
- * The question is raised by the daemon, and it has to be: `HostPromptEvent` is the only place a
- * host's public key is published, and it carries the fingerprint the client pins — so a browser
- * that has not been asked anything has nothing to encrypt under. That is why this spec drives the
- * prompt feed rather than typing into a dialog the row opened by itself.
+ * The question arrives through the serving daemon's prompt store (`#vault-prompt` 4/5), and the
+ * answer leaves the browser in plaintext over the local link — the encoded `DesktopCredentialAnswer`
+ * the store takes, which encrypts it for the peer under the key it pinned for that peer.
  *
- * The load-bearing assertion is the one about what goes back on the wire. A test that only checked
- * "a dialog appeared and the operator typed" would pass just as well against a component that put
- * the password in the clear on `AnswerHostPrompt` — or on any other call this screen makes to the
- * host, which is why the search covers every one of them rather than the answer alone.
+ * The load-bearing assertion is the one about what went where. A test that only checked "a dialog
+ * appeared and the operator typed" would pass just as well against a component that answered the
+ * host directly — which is why the search covers the host's own answer call, and asserts the store
+ * took exactly the credential the operator typed.
  */
 
 const A_PROMPT = "prompt-desktop-1";
@@ -185,43 +181,32 @@ const THE_DESKTOP_PASSWORD = "correct horse battery staple";
 const HOST_KEY_FINGERPRINT = "SHA256:ZLBiCcwTvIcQUyRnvSHhpsdgWLLLZtWbBAPtgWNBpAg";
 const A_HOST_TARGET = "target-1";
 
-/** The other question this same per-host feed carries — `HostAddKeyAction`'s, for a key on it. */
+/** The other question this operator's feed carries — an add-key passphrase, and not this surface's. */
 const AN_SSH_KEY_PROMPT = "prompt-ssh-key-1";
 const A_KEY_ON_THAT_HOST = "/home/ada/.ssh/id_ed25519";
 
-/**
- * The host's prompt keypair: the half it publishes with a prompt, and the half only it holds.
- *
- * Generated for real, exactly as `HostAddKeyAcceptance` does and for the same reason: a stubbed
- * `crypto.subtle` would hollow out the one assertion carrying this test's security claim.
- *
- * The **private** half is kept, and that is what makes an answer checkable. RSA-2048 OAEP output is
- * 256 bytes whatever it encrypts, so a size assertion holds identically for the typed password, for
- * the empty string, and for a constant a dialog that never read its own field would send — which is
- * precisely the failure AC-7 exists to rule out. Only decrypting says what was sent.
- */
-let hostKey: AHostPromptKeypair;
-/** The SPKI DER a daemon publishes with a prompt — the public half of {@link hostKey}. */
-let hostPublicKey: Uint8Array;
+/** How long the overlay has to open the store's feed — an in-memory stream opens in milliseconds. */
+const STORE_SUBSCRIPTION_TIMEOUT_MS = 1500;
 
-/** Generate this suite's host key. Used as a `before`, once per describe that raises a prompt. */
-function givenTheHostsPromptKey() {
-  cy.wrap(anRsaOaepKeypair()).then((keypair) => {
-    hostKey = keypair as unknown as AHostPromptKeypair;
-    hostPublicKey = hostKey.spkiDer;
-  });
-}
-
-/** The desktop's own question, as the host raises it. */
-function theDesktopPasswordQuestion(): HostPromptFrame {
+/** The desktop's own question, as the serving daemon's store shows it. */
+function theDesktopPasswordQuestion() {
   return {
     promptId: A_PROMPT,
     daemonInstanceId: HOST,
     kind: HostPromptKind.DESKTOP_CREDENTIALS,
     subject: THE_DESKTOP,
-    hostPublicKey,
-    hostPublicKeyFingerprint: HOST_KEY_FINGERPRINT,
-    offeredAuthMethods: [DesktopAuthMethod.VNC_PASSWORD],
+    standing: HostKeyStanding.MATCHES,
+    hostKeyFingerprint: HOST_KEY_FINGERPRINT,
+  };
+}
+
+/** A key passphrase question, for the same host — and not this surface's. */
+function aKeyPassphraseQuestion() {
+  return {
+    promptId: AN_SSH_KEY_PROMPT,
+    daemonInstanceId: HOST,
+    kind: HostPromptKind.SSH_KEY_PASSPHRASE,
+    subject: A_KEY_ON_THAT_HOST,
   };
 }
 
@@ -239,43 +224,33 @@ const A_DESKTOP_WITHOUT_A_PASSWORD = {
   remembered: false,
 };
 
-/** A key passphrase question, on the same host and the same feed — and not this surface's. */
-function aKeyPassphraseQuestion(): HostPromptFrame {
+function screenSharingHandlers(advertising: typeof A_DESKTOP_WITH_A_PASSWORD) {
   return {
-    promptId: AN_SSH_KEY_PROMPT,
-    daemonInstanceId: HOST,
-    kind: HostPromptKind.SSH_KEY_PASSPHRASE,
-    subject: A_KEY_ON_THAT_HOST,
-    hostPublicKey,
-    hostPublicKeyFingerprint: HOST_KEY_FINGERPRINT,
+    listHostTargets: async () => ({ targets: [] }),
+    addHostTarget: async () => ({ targetId: A_HOST_TARGET }),
+    inspectHostDesktop: async () => advertising,
+    stopHostStream: async () => ({ ok: true }),
   };
 }
 
 /**
- * A daemon that takes the start and then stays blocked on the password — the state an operator is
- * actually looking at while the dialog is up.
+ * The serving daemon: the screen-sharing calls the overlay makes, and the prompt store its
+ * questions arrive through.
  */
-function aDaemonAwaitingADesktopPassword(feed: HostPromptFeed): InMemoryRpcBackend {
+function aDaemonAwaitingADesktopPassword(store: OperatorPromptStoreDouble): InMemoryRpcBackend {
   return anInMemoryRpcBackend()
-    .implement(HostService, {
-      ...feed.handlers,
-      answerHostPrompt: async () => ({ accepted: true, rejectionReason: "" }),
-    })
     .implement(ScreenSharingService, {
-      listHostTargets: async () => ({ targets: [] }),
-      addHostTarget: async () => ({ targetId: A_HOST_TARGET }),
-      inspectHostDesktop: async () => A_DESKTOP_WITH_A_PASSWORD,
+      ...screenSharingHandlers(A_DESKTOP_WITH_A_PASSWORD),
       // Never settles: the host has raised its question and is waiting on the answer, which is the
       // whole point of prompting rather than storing.
       startHostStream: () => new Promise(() => undefined),
-      stopHostStream: async () => ({ ok: true }),
-    });
+    })
+    .implement(store.service, store.handlers);
 }
 
-/** Everything the browser sent this host, as one string to search for a leaked secret in. */
-function everythingSentTo(backend: InMemoryRpcBackend): string {
+/** Everything this browser sent the screen-sharing service, as one string to search in. */
+function everythingSentToSharing(backend: InMemoryRpcBackend): string {
   const sent = [
-    ...backend.callsTo(HostService.method.answerHostPrompt),
     ...backend.callsTo(ScreenSharingService.method.startHostStream),
     ...backend.callsTo(ScreenSharingService.method.addHostTarget),
   ];
@@ -284,101 +259,98 @@ function everythingSentTo(backend: InMemoryRpcBackend): string {
   );
 }
 
-/** Everything this browser kept, across both per-origin stores. */
-function everythingStoredBy(win: Cypress.AUTWindow): string {
-  const read = (store: Storage) =>
-    Object.keys(store)
-      .map((key) => `${key}=${store.getItem(key) ?? ""}`)
-      .join("\n");
-  return `${read(win.localStorage)}\n${read(win.sessionStorage)}`;
-}
-
 /**
- * What the host — and only the host — reads out of the single answer the browser sent it.
+ * What the store took out of the single answer the browser sent it.
  *
- * Yields the decoded `DesktopCredentialAnswer`, so a spec asserts the password that was typed rather
- * than the size of the block it came in. Decryption is done with the private half the prompt's key was generated with,
- * so a payload encrypted for anything else fails here by name (see `cypress/support/hostKeys.ts`).
+ * Yields the decoded `DesktopCredentialAnswer`, so a spec asserts the credential that was typed
+ * rather than the size of a block it came in.
  */
-function theAnswerTheHostCanRead(backend: InMemoryRpcBackend): Cypress.Chainable<DesktopCredentialAnswer> {
+function theAnswerTheStoreTook(store: OperatorPromptStoreDouble): Cypress.Chainable<DesktopCredentialAnswer> {
   return cy
-    .wrap(backend)
-    .should((b: InMemoryRpcBackend) =>
+    .wrap(null)
+    .should(() =>
       expect(
-        b.callsTo(HostService.method.answerHostPrompt),
-        "exactly one answer must reach the host that raised the prompt",
+        store.answers(),
+        "exactly one answer must reach the serving daemon's store",
       ).to.have.length(1),
     )
-    .then((b: InMemoryRpcBackend) =>
-      hostKey.decryptBytes(b.callsTo(HostService.method.answerHostPrompt)[0].encryptedAnswer),
-    )
-    .then((plaintext) => fromBinary(DesktopCredentialAnswerSchema, plaintext as Uint8Array));
+    .then(() => fromBinary(DesktopCredentialAnswerSchema, store.answers()[0].answerBytes));
+}
+
+/** Open the desktop and arrive at the moment the store has been asked and is waiting. */
+function connectAndBeAskedFor(store: OperatorPromptStoreDouble, backend: InMemoryRpcBackend) {
+  mountWithMedia([aReachableVnc()], backend);
+  hostDesktopPage.connect(HOST).click();
+  // …with the overlay reading the store's feed, or the daemon is asking nobody
+  cy.wrap(null, { timeout: STORE_SUBSCRIPTION_TIMEOUT_MS }).should(() =>
+    expect(store.subscriptionCount(), "the overlay reads the serving daemon's prompt store").to.be.at.least(1),
+  );
 }
 
 describe("Host desktop password", () => {
-  before(givenTheHostsPromptKey);
-
   beforeEach(() => {
     cy.clearLocalStorage();
   });
 
   it("prompts for a desktop password without persisting it", () => {
     // Given an open host desktop whose daemon is blocked on the password
-    const feed = aHostPromptFeed();
-    const backend = aDaemonAwaitingADesktopPassword(feed);
-    mountWithMedia([aReachableVnc()], backend);
-    hostDesktopPage.connect(HOST).click();
+    const store = anOperatorPromptStore();
+    const backend = aDaemonAwaitingADesktopPassword(store);
+    connectAndBeAskedFor(store, backend);
 
-    // …and the browser listening to that host's questions, or the host is asking nobody
-    cy.wrap(feed).should((f: HostPromptFeed) => expect(f.subscriptionCount()).to.equal(1));
-
-    // When the host asks for that desktop's password
+    // When the store shows that desktop's credentials question
     cy.then(() => {
-      feed.raise(theDesktopPasswordQuestion());
+      store.raise(theDesktopPasswordQuestion());
     });
 
-    // Then the operator is asked, for the desktop the host named and under the key to verify
+    // Then the operator is asked, for the desktop the prompt named
     hostDesktopSignInPage
       .root(HOST)
-      .should("contain.text", THE_DESKTOP)
-      .and("contain.text", HOST_KEY_FINGERPRINT);
+      .should("contain.text", THE_DESKTOP);
 
     // When they answer
     hostDesktopSignInPage.password().type(THE_DESKTOP_PASSWORD);
     hostDesktopSignInPage.submit().click();
 
-    // Then exactly one answer went back to the host that asked. Asserted before anything about
-    // absence: a password that never left is trivially not in a request and not in storage, and an
+    // Then exactly one answer went to the store, for the prompt that asked. Asserted before
+    // anything about absence: an answer that never left trivially answers nothing, and an
     // assertion that holds for the wrong reason reports the property as verified for ever.
-    cy.wrap(backend).should((b: InMemoryRpcBackend) => {
-      const answers = b.callsTo(HostService.method.answerHostPrompt);
-      expect(answers, "the answer must reach the host that raised the prompt").to.have.length(1);
-      expect(answers[0].promptId).to.equal(A_PROMPT);
+    cy.wrap(null).should(() => {
+      const answers = store.answers();
+      expect(answers, "the answer must reach the serving daemon's store").to.have.length(1);
       expect(answers[0].daemonInstanceId).to.equal(HOST);
+      expect(answers[0].promptId).to.equal(A_PROMPT);
     });
 
-    // …and what that answer says, read as only this host can read it, is the password the operator
-    // typed. A dialog that encrypted a constant, or the empty string, produces a ciphertext of
-    // exactly the same size and fails only here.
-    theAnswerTheHostCanRead(backend)
+    // …and what that answer says, read back out of it, is the password the operator typed. A
+    // dialog that sent a constant, or the empty string, fails only here.
+    theAnswerTheStoreTook(store)
       .its("password")
       .should("equal", THE_DESKTOP_PASSWORD);
 
-    // …and nothing the browser sent this host carries the password in the clear — not the answer,
-    // and not the start or the target it was opened through.
+    // …and the host itself heard nothing: the browser answers the store, never a host directly.
     cy.wrap(backend).should((b: InMemoryRpcBackend) => {
       expect(
-        everythingSentTo(b),
-        "the desktop password must never leave the browser in the clear",
+        b.callsTo(HostService.method.answerHostPrompt),
+        "the browser answers no host directly",
+      ).to.have.length(0);
+      expect(
+        everythingSentToSharing(b),
+        "the desktop password must never leave the browser outside the store's answer",
       ).to.not.contain(THE_DESKTOP_PASSWORD);
     });
 
     // …and nothing kept it: not persisted is the whole reason this node prompts rather than
     // reusing the per-session vault.
     cy.window().should((win) => {
-      expect(everythingStoredBy(win), "a prompted password is used once and dropped").to.not.contain(
-        THE_DESKTOP_PASSWORD,
-      );
+      const read = (storage: Storage) =>
+        Object.keys(storage)
+          .map((key) => `${key}=${storage.getItem(key) ?? ""}`)
+          .join("\n");
+      expect(
+        `${read(win.localStorage)}\n${read(win.sessionStorage)}`,
+        "a prompted password is used once and dropped",
+      ).to.not.contain(THE_DESKTOP_PASSWORD);
     });
 
     // …and it is not left on screen either.
@@ -405,33 +377,45 @@ const THE_BRIDGE = "bridge-workstation-1";
 const THE_TRACK = "desktop";
 
 /**
- * A daemon whose start is released by the answer, and by nothing else.
+ * A daemon whose start is released by the store's answer, and by nothing else.
  *
- * That ordering is the whole fixture: `StartHostStream` settles only once `AnswerHostPrompt` has
- * arrived, exactly as a live host's does — the prompt blocks the spawn. It is what makes a desktop
+ * That ordering is the whole fixture: `StartHostStream` settles only once the store took an
+ * answer, exactly as a live host's does — the prompt blocks the spawn. It is what makes a desktop
  * on screen evidence that the empty answer got through, rather than evidence that a stub resolved
  * on its own.
  */
-function aDesktopReleasedByTheAnswer(
-  feed: HostPromptFeed,
+function aDesktopReleasedByTheStoreAnswer(
+  store: OperatorPromptStoreDouble,
   advertising: typeof A_DESKTOP_WITH_A_PASSWORD = A_DESKTOP_WITH_A_PASSWORD,
 ): InMemoryRpcBackend {
-  let theAnswerArrived: () => void = () => undefined;
+  let answerArrived: () => void = () => undefined;
   const answered = new Promise<void>((resolve) => {
-    theAnswerArrived = resolve;
+    answerArrived = resolve;
   });
+  const storeHandlers = store.handlers as unknown as {
+    answerOperatorPrompt: (request: {
+      sessionToken: string;
+      daemonInstanceId: string;
+      promptId: string;
+      answer: Uint8Array;
+    }) => Promise<{ accepted: boolean; rejectionReason: string }>;
+  };
   return anInMemoryRpcBackend()
-    .implement(HostService, {
-      ...feed.handlers,
-      answerHostPrompt: async () => {
-        theAnswerArrived();
-        return { accepted: true, rejectionReason: "" };
+    .implement(store.service, {
+      ...store.handlers,
+      answerOperatorPrompt: async (request: {
+        sessionToken: string;
+        daemonInstanceId: string;
+        promptId: string;
+        answer: Uint8Array;
+      }) => {
+        const result = await storeHandlers.answerOperatorPrompt(request);
+        answerArrived();
+        return result;
       },
     })
     .implement(ScreenSharingService, {
-      listHostTargets: async () => ({ targets: [] }),
-      addHostTarget: async () => ({ targetId: A_HOST_TARGET }),
-      inspectHostDesktop: async () => advertising,
+      ...screenSharingHandlers(advertising),
       startHostStream: async () => {
         await answered;
         return {
@@ -443,41 +427,28 @@ function aDesktopReleasedByTheAnswer(
           height: 1080,
         };
       },
-      stopHostStream: async () => ({ ok: true }),
     });
 }
 
-/** Open the desktop and arrive at the moment the host has asked and is waiting on the answer. */
-function connectAndBeAskedFor(backend: InMemoryRpcBackend, feed: HostPromptFeed) {
-  mountWithMedia([aReachableVnc()], backend);
-  hostDesktopPage.connect(HOST).click();
-  // …with the browser listening to that host's questions, or the host is asking nobody
-  cy.wrap(feed).should((f: HostPromptFeed) => expect(f.subscriptionCount()).to.equal(1));
-  cy.then(() => {
-    feed.raise(theDesktopPasswordQuestion());
-  });
-}
-
 describe("Host desktop without a password", () => {
-  before(givenTheHostsPromptKey);
-
   beforeEach(() => {
     cy.clearLocalStorage();
   });
 
   it("opens a desktop that has no password without asking the operator", () => {
     // Given a desktop that advertises no authentication, whose host asks its question anyway
-    const feed = aHostPromptFeed();
-    const backend = aDesktopReleasedByTheAnswer(feed, A_DESKTOP_WITHOUT_A_PASSWORD);
-    connectAndBeAskedFor(backend, feed);
+    const store = anOperatorPromptStore();
+    const backend = aDesktopReleasedByTheStoreAnswer(store, A_DESKTOP_WITHOUT_A_PASSWORD);
+    connectAndBeAskedFor(store, backend);
+    cy.then(() => {
+      store.raise(theDesktopPasswordQuestion());
+    });
 
-    // Then the answer that reached the host was sent without a form: an operator is not asked for
-    // what the desktop does not want. What the host reads out of it says no authentication, and
-    // every ciphertext under this key is 256 bytes, so only decrypting tells that apart.
-    theAnswerTheHostCanRead(backend).its("method").should("equal", DesktopAuthMethod.NONE);
-    cy.wrap(backend).should((b: InMemoryRpcBackend) => {
-      const answers = b.callsTo(HostService.method.answerHostPrompt);
-      expect(answers[0].promptId).to.equal(A_PROMPT);
+    // Then the answer that reached the store was sent without a form: an operator is not asked for
+    // what the desktop does not want. What the store reads out of it says no authentication.
+    theAnswerTheStoreTook(store).its("method").should("equal", DesktopAuthMethod.NONE);
+    cy.wrap(null).should(() => {
+      expect(store.answers()[0].promptId).to.equal(A_PROMPT);
     });
     hostDesktopSignInPage.root(HOST).should("not.exist");
 
@@ -507,12 +478,10 @@ describe("Host desktop without a password", () => {
 const CURRENT_ACCESS_TOKEN = "current-access";
 
 describe("Host desktop calls the daemon authenticates", () => {
-  before(givenTheHostsPromptKey);
-
   it("carries the operators session on every call it makes to the host", () => {
     // Given a signed-in operator and a connectable host
-    const feed = aHostPromptFeed();
-    const backend = aDaemonAwaitingADesktopPassword(feed);
+    const store = anOperatorPromptStore();
+    const backend = aDaemonAwaitingADesktopPassword(store);
     mountWithMedia([aReachableVnc()], backend, { auth: anAuthDouble({ sessionToken: CURRENT_ACCESS_TOKEN }) });
 
     // When they open that host's desktop
@@ -550,16 +519,14 @@ describe("Host desktop calls the daemon authenticates", () => {
  * reconcile it against.
  */
 describe("Closing a host desktop", () => {
-  before(givenTheHostsPromptKey);
-
   beforeEach(() => {
     cy.clearLocalStorage();
   });
 
   it("asks the host to release the bridge the overlay started", () => {
     // Given a desktop the operator opened, with the start issued against a target on that host
-    const feed = aHostPromptFeed();
-    const backend = aDaemonAwaitingADesktopPassword(feed);
+    const store = anOperatorPromptStore();
+    const backend = aDaemonAwaitingADesktopPassword(store);
     mountWithMedia([aReachableVnc()], backend);
     hostDesktopPage.connect(HOST).click();
     cy.wrap(backend).should((b: InMemoryRpcBackend) =>
@@ -590,76 +557,75 @@ describe("Closing a host desktop", () => {
 // ---------------------------------------------------------------------------
 
 /**
- * `StreamHostPrompts` is per **host**, not per surface, and `useHostPrompts` holds one slot.
+ * The store's feed carries **every** prompt waiting on the operator, and this overlay answers only
+ * the desktop's own credentials question.
  *
- * So every question that host raises — the desktop password this overlay asked for, and the key
- * passphrase `HostAddKeyAction` asks for on the same row — arrives in the same place and overwrites
- * whatever was there. Two distinct things have to hold, and each is pinned below: this surface must
- * never treat a key passphrase as its own question, and a key passphrase arriving must never take
- * the desktop's question away from the operator answering it.
+ * So two things have to hold, and each is pinned below: this surface must never treat a key
+ * passphrase as its own question, and a key passphrase arriving must never take the desktop's
+ * question away from the operator answering it.
  */
 
 const A_QUESTION_ARRIVED = "a-question-arrived-probe";
 
 /**
- * A bystander reading the same host's prompt feed, rendering whatever question arrives on it.
+ * A bystander reading the operator's store feed, rendering whatever question arrives on it last.
  *
- * It exists to make **delivery observable**. Raising a prompt is a frame handed to a generator, and
- * the browser has not necessarily rendered anything by the time the next assertion runs — so
+ * It exists to make **delivery observable**. Raising a prompt is an update handed to subscribers,
+ * and the browser has not necessarily rendered anything by the time the next assertion runs — so
  * "the desktop dialog did not open" asserted straight after a raise can pass simply because nothing
  * has happened yet. That is exactly how a missing filter reads as a working one. The probe consumes
  * the same feed as the overlay, so a question rendered here has been through the same commit as the
  * one the overlay decided not to ask about.
  */
-function AQuestionArrivedProbe({ hostId }: { hostId: string }) {
-  const question = useHostPrompts(hostId);
-  return <span data-testid={A_QUESTION_ARRIVED}>{question?.subject ?? ""}</span>;
+function AQuestionArrivedProbe() {
+  const { sessionToken } = useAuth();
+  const prompts = useOperatorPrompts(sessionToken ?? "");
+  const latest = prompts.length > 0 ? prompts[prompts.length - 1] : null;
+  return <span data-testid={A_QUESTION_ARRIVED}>{latest?.subject ?? ""}</span>;
 }
 
-/** What the bystander has seen this host ask for. */
+/** What the bystander has last seen this operator asked for. */
 const aQuestionArrived = () => cy.get(`[data-testid="${A_QUESTION_ARRIVED}"]`);
 
 /** Open the host's desktop with a bystander watching the same feed. */
-function connectWithABystanderOn(feed: HostPromptFeed, backend: InMemoryRpcBackend) {
+function connectWithABystanderOn(store: OperatorPromptStoreDouble, backend: InMemoryRpcBackend) {
   cy.mountWithClients(<>
         <HostRowRemoteDesktop instanceId={HOST} readings={[aReachableVnc()]} />
-        <AQuestionArrivedProbe hostId={HOST} />
+        <AQuestionArrivedProbe />
       </>, backend, { daemons: HOST_LISTED });
   hostDesktopPage.connect(HOST).click();
-  cy.wrap(feed).should((f: HostPromptFeed) =>
+  cy.wrap(null, { timeout: STORE_SUBSCRIPTION_TIMEOUT_MS }).should(() =>
     expect(
-      f.subscriptionCount(),
-      "the overlay and the bystander both read this host's questions",
+      store.subscriptionCount(),
+      "the overlay and the bystander both read the operator's feed",
     ).to.equal(2),
   );
 }
 
 describe("Host desktop password among the hosts other questions", () => {
-  before(givenTheHostsPromptKey);
-
   beforeEach(() => {
     cy.clearLocalStorage();
   });
 
   it("asks the desktops own question and not a key passphrase on the same feed", () => {
     // Given an open host desktop whose daemon is blocked on the password
-    const desktopFeed = aHostPromptFeed();
-    connectWithABystanderOn(desktopFeed, aDaemonAwaitingADesktopPassword(desktopFeed));
+    const store = anOperatorPromptStore();
+    connectWithABystanderOn(store, aDaemonAwaitingADesktopPassword(store));
 
-    // When the host asks for that desktop's password
+    // When the store shows that desktop's credentials question
     cy.then(() => {
-      desktopFeed.raise(theDesktopPasswordQuestion());
+      store.raise(theDesktopPasswordQuestion());
     });
 
     // Then the operator is asked. Stated first, so the absence below is this overlay declining a
     // question rather than an overlay that never asks anything at all.
     hostDesktopSignInPage.root(HOST).should("contain.text", THE_DESKTOP);
 
-    // When the same host instead raises the other question this feed carries — a key passphrase
-    const keyFeed = aHostPromptFeed();
-    connectWithABystanderOn(keyFeed, aDaemonAwaitingADesktopPassword(keyFeed));
+    // When the feed instead carries the other question it holds — a key passphrase
+    const later = anOperatorPromptStore();
+    connectWithABystanderOn(later, aDaemonAwaitingADesktopPassword(later));
     cy.then(() => {
-      keyFeed.raise(aKeyPassphraseQuestion());
+      later.raise(aKeyPassphraseQuestion());
     });
 
     // …and it has reached this browser and been rendered
@@ -672,18 +638,18 @@ describe("Host desktop password among the hosts other questions", () => {
 
   it("keeps the desktop question answerable when another prompt lands mid answer", () => {
     // Given an operator part-way through answering the desktop's password question
-    const feed = aHostPromptFeed();
-    const backend = aDaemonAwaitingADesktopPassword(feed);
-    connectWithABystanderOn(feed, backend);
+    const store = anOperatorPromptStore();
+    const backend = aDaemonAwaitingADesktopPassword(store);
+    connectWithABystanderOn(store, backend);
     cy.then(() => {
-      feed.raise(theDesktopPasswordQuestion());
+      store.raise(theDesktopPasswordQuestion());
     });
     hostDesktopSignInPage.root(HOST).should("contain.text", THE_DESKTOP);
     hostDesktopSignInPage.password().type(THE_DESKTOP_PASSWORD);
 
     // When an add-key passphrase question for the same host lands on the same feed
     cy.then(() => {
-      feed.raise(aKeyPassphraseQuestion());
+      store.raise(aKeyPassphraseQuestion());
     });
 
     // …and has reached this browser and been rendered
@@ -695,14 +661,13 @@ describe("Host desktop password among the hosts other questions", () => {
     hostDesktopSignInPage.root(HOST).should("contain.text", THE_DESKTOP);
     hostDesktopSignInPage.password().should("have.value", THE_DESKTOP_PASSWORD);
 
-    // …and it is still answerable, against the prompt the desktop is blocked on.
+    // …and it is still answerable, against the credential the desktop is blocked on.
     hostDesktopSignInPage.submit().click();
-    cy.wrap(backend).should((b: InMemoryRpcBackend) => {
-      const answers = b.callsTo(HostService.method.answerHostPrompt);
-      expect(answers, "the desktop question must still be answerable").to.have.length(1);
-      expect(answers[0].promptId).to.equal(A_PROMPT);
+    cy.wrap(null).should(() => {
+      expect(store.answers(), "the desktop question must still be answerable").to.have.length(1);
+      expect(store.answers()[0].promptId).to.equal(A_PROMPT);
     });
-    theAnswerTheHostCanRead(backend)
+    theAnswerTheStoreTook(store)
       .its("password")
       .should("equal", THE_DESKTOP_PASSWORD);
   });

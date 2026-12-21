@@ -4,7 +4,7 @@
  * This is the surface that *starts* the flow the rest of this node builds. `AddHostKey` blocks for
  * as long as the add takes: it raises a passphrase prompt on `StreamHostPrompts`, waits for the
  * ciphertext to come back on `AnswerHostPrompt`, unlocks the key and hands it to the agent. So this
- * component both issues that call and, through `useHostPrompts`, renders the dialog the same call
+ * component both issues that call and, through `useOperatorPrompts`, renders the dialog the same call
  * is waiting on.
  *
  * It is offered **only where there is an agent to add to**. A host whose agent did not answer needs
@@ -16,10 +16,10 @@
  * worth retyping, an absent agent is not, and an expired prompt means answering faster — three
  * different next actions, which is the entire reason the response carries an enum.
  *
- * The prompt question itself — its feed and the answer — is `useHostPromptAnswer`, shared with
- * the create-session form's start, when the host is any other daemon. The serving daemon's own
- * prompts arrive through its prompt store instead (`useOperatorPrompts` /
- * `useOperatorPromptAnswer`), in plaintext over the local link.
+ * The prompt question itself — its feed and the answer — comes through the serving daemon's
+ * prompt store (`useOperatorPrompts` / `useOperatorPromptAnswer`), in plaintext over the local
+ * link: this host's prompts and every peer's alike (`#vault-prompt` 4/5). The serving daemon
+ * encrypts a peer's answer under the key it pinned for that peer.
  *
  * The key is named by an **absolute path**, in the picker and in the field alike. `~` is expanded
  * nowhere — not here, which does not know the host's home, and not in the daemon, whose confinement
@@ -44,12 +44,14 @@ import {
   type HostSshAgent,
 } from "tddy-client-web/gen/host_pb";
 import { useAuth, tddyDebug } from "tddy-client-web";
-import { HostPassphraseDialog } from "./HostPassphraseDialog";
 import { OperatorPromptDialog } from "./OperatorPromptDialog";
-import { useHostPromptAnswer } from "./useHostPromptAnswer";
-import { useOperatorPromptAnswer, useOperatorPrompts } from "./operatorPrompts";
+import {
+  useOperatorPromptAnswer,
+  useOperatorPrompts,
+  usePeerKeyConfirmation,
+} from "./operatorPrompts";
 import type { OperatorPromptView } from "./operatorPrompts";
-import { useHostClient, useSelectedDaemon } from "tddy-client-web";
+import { useHostClient } from "tddy-client-web";
 
 const dbg = tddyDebug("tddy:hosts");
 
@@ -126,11 +128,6 @@ export function HostAddKeyAction({
 }: HostAddKeyActionProps): React.ReactElement | null {
   const client = useHostClient(HostService, instanceId);
   const { sessionToken } = useAuth();
-  // The daemon serving this page answers its own prompts through its prompt store
-  // (`#vault-prompt` 2/5); any other host keeps the per-host encrypted path until `#vault-prompt`
-  // 4/5.
-  const { servingInstanceId } = useSelectedDaemon();
-  const viaStore = servingInstanceId !== undefined && servingInstanceId === instanceId;
   const [subject, setSubject] = useState("");
   const [adding, setAdding] = useState(false);
   // The in-flight `AddHostKey`, so cancelling the dialog can end it. The call blocks for the
@@ -140,12 +137,10 @@ export function HostAddKeyAction({
   const [report, setReport] = useState<AddReport | null>(null);
   const [addedFingerprint, setAddedFingerprint] = useState<string | null>(null);
 
-  // Only while a call of ours is blocked on an answer: an inactive row costs no stream.
-  const { prompt: outstandingPrompt, answering, acceptChangedKey, answer, cancel } =
-    useHostPromptAnswer(instanceId, adding && !viaStore, sessionToken ?? "");
-  // The serving daemon's own prompts, answered in plaintext through its store — no stream while
-  // the add is to another host.
-  const storePrompts = useOperatorPrompts(sessionToken ?? "", adding && viaStore);
+  // This host's prompts and every peer's arrive through the serving daemon's prompt store
+  // (`#vault-prompt` 4/5), answered in plaintext over the local link — only while an add is in
+  // flight, so a screenful of hosts nobody is adding a key to opens no streams at all.
+  const storePrompts = useOperatorPrompts(sessionToken ?? "", adding);
   const storeAnswering = useOperatorPromptAnswer(sessionToken ?? "", origin);
   // Answered, declined or cancelled here: the prompt leaves the feed when its resolution arrives,
   // but the dialog must not wait for that round trip to close.
@@ -153,9 +148,8 @@ export function HostAddKeyAction({
   useEffect(() => {
     if (!adding) setHandledStorePromptId(null);
   }, [adding]);
-  const storePrompt: OperatorPromptView | null = viaStore
-    ? [...storePrompts].reverse().find((prompt) => prompt.promptId !== handledStorePromptId) ?? null
-    : null;
+  const storePrompt: OperatorPromptView | null =
+    [...storePrompts].reverse().find((prompt) => prompt.promptId !== handledStorePromptId) ?? null;
 
   const [candidates, setCandidates] = useState<HostKeyCandidate[]>([]);
   const thereIsAnAgent = anAgentAnswered(sshAgent);
@@ -241,19 +235,12 @@ export function HostAddKeyAction({
    * its own — unanswered, which is a state the daemon already handles.
    */
   const cancelAdd = () => {
-    cancel();
     addInFlight.current?.abort();
     addInFlight.current = null;
     // Not left to the aborted call's `finally`: the row must come back now, whether or not the
     // transport surfaces the abort as a rejection.
     setAdding(false);
     setReport({ text: "The add was cancelled. Nothing was sent." });
-  };
-
-  /** Send the ciphertext the dialog produced. The passphrase itself never reaches this component. */
-  const answerPrompt = async (encryptedAnswer: Uint8Array) => {
-    const refusal = await answer(encryptedAnswer);
-    if (refusal !== null) setReport({ text: refusal });
   };
 
   /** Send the passphrase the store dialog produced, in plaintext over the local link. */
@@ -276,6 +263,10 @@ export function HostAddKeyAction({
       setReport({ text: `The answer could not be sent: ${messageOf(error)}` });
     }
   };
+
+  // Confirm the peer's changed key, once per press: step 1, then step 2. A press the store
+  // refuses to take still counts, because a retry of the same step releases nothing either.
+  const confirmStorePromptKey = usePeerKeyConfirmation(storeAnswering);
 
   return (
     <span
@@ -342,23 +333,12 @@ export function HostAddKeyAction({
           subject={storePrompt.subject}
           expiresAtUnixMs={storePrompt.expiresAtUnixMs}
           local={storeAnswering.local}
+          standing={storePrompt.key.standing}
+          fingerprint={storePrompt.key.fingerprint}
+          onConfirmKey={() => {
+            if (storePrompt !== null) void confirmStorePromptKey(storePrompt);
+          }}
           onSubmit={(secret) => void answerStorePrompt(secret)}
-          onCancel={cancelAdd}
-        />
-      )}
-      {!viaStore && outstandingPrompt !== null && (
-        <HostPassphraseDialog
-          hostId={instanceId}
-          subject={outstandingPrompt.subject}
-          // The key in hand, and only what has been established about *it*. Both derived facts come
-          // from `answering`, whose prompt is this one, so the fingerprint on screen is the digest
-          // of the very bytes beside it — never the string advertised with them, and never the
-          // previous key's. Until that pair exists there is nothing to say and nothing to send.
-          fingerprint={answering?.check.fingerprint ?? null}
-          spkiDer={outstandingPrompt.hostPublicKey}
-          keyContinuity={answering?.check.verdict ?? { kind: "unchecked" }}
-          onSubmit={(encryptedAnswer) => void answerPrompt(encryptedAnswer)}
-          onAcceptChangedKey={acceptChangedKey}
           onCancel={cancelAdd}
         />
       )}

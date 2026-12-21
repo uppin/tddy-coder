@@ -14,32 +14,40 @@
  * desktop advertised. **Remember** asks the host to keep the credential in the operator's
  * credential vault; unticked, it is used once and kept nowhere.
  *
- * Built on `HostPassphraseDialog`'s guarantees: the host's key fingerprint is shown and pinned, a
- * changed key blocks the answer, and the answer leaves this component only as ciphertext — a
- * protobuf-encoded `DesktopCredentialAnswer`, RSA-OAEP-encrypted under the key the question
- * carried. A desktop sign-in never reuses the superseded `VncPassphraseDialog` / `vnc_*` surface.
+ * The question arrives through the serving daemon's prompt store (`#vault-prompt` 4/5), and the
+ * answer leaves this component in plaintext over the local link — the encoded
+ * `DesktopCredentialAnswer` the store takes, which encrypts it for a peer under the key it pinned
+ * for that peer. A desktop sign-in never reuses the superseded `VncPassphraseDialog` / `vnc_*`
+ * surface.
  *
  * `error` is the desktop's own reason for refusing the last sign-in, shown when the host asks
  * again.
  */
 
 import { create, toBinary } from "@bufbuild/protobuf";
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import {
   DesktopAuthMethod,
   DesktopCredentialAnswerSchema,
 } from "tddy-client-web/gen/screen_sharing_pb";
-import { encryptForHost } from "./encryptForHost";
-import { acceptChangedHostKey, checkHostKey, type KeyPinVerdict } from "./hostKeyPinning";
-import type { HostPromptEventLike } from "./useHostPrompts";
-import { HostKeyContinuityNotices, keyContinuityBlocks } from "./HostKeyContinuityNotices";
+import { HostKeyStanding } from "tddy-client-web/gen/operator_prompts_pb";
 
 export interface HostDesktopSignInDialogProps {
-  /** The `DESKTOP_CREDENTIALS` question being answered: its host, subject and key. */
-  question: HostPromptEventLike;
+  /** The daemon whose desktop this signs in to. */
+  hostId: string;
+  /** The desktop, as the prompt names it. */
+  subject: string;
+  /** How the key the serving daemon would encrypt under stands against the pinned one. */
+  standing: HostKeyStanding;
+  /** The fingerprint the peer published with the prompt, shown while its key stands changed. */
+  fingerprint: string;
+  /** Whether this page is on the daemon's machine, so an answer typed here will be taken. */
+  local: boolean;
   /** The methods the desktop advertises that tddy can sign in with, as `InspectHostDesktop` read them. */
   offered: DesktopAuthMethod[];
-  /** Receives the RSA-OAEP ciphertext of the encoded `DesktopCredentialAnswer` — nothing else. */
+  /** Confirm the peer's changed key, once per press: the store pins it only after two. */
+  onConfirmKey: () => void;
+  /** Receives the encoded `DesktopCredentialAnswer` — plaintext, over the local link. */
   onSubmit: (answer: Uint8Array) => void;
   onCancel: () => void;
   /** Why the desktop refused the previous sign-in, in its own words. */
@@ -54,7 +62,7 @@ const METHODS: Record<
   [DesktopAuthMethod.RDP_NLA]: { label: "RDP (NLA)", username: true, domain: true, strength: 6 },
   [DesktopAuthMethod.APPLE_REMOTE_DESKTOP]: {
     label: "Apple Remote Desktop",
-    username: true,
+    username: false,
     domain: false,
     strength: 5,
   },
@@ -87,13 +95,17 @@ function signInMethods(offered: DesktopAuthMethod[]): DesktopAuthMethod[] {
 }
 
 export function HostDesktopSignInDialog({
-  question,
+  hostId,
+  subject,
+  standing,
+  fingerprint,
+  local,
   offered,
+  onConfirmKey,
   onSubmit,
   onCancel,
   error,
 }: HostDesktopSignInDialogProps): React.ReactElement {
-  const hostId = question.daemonInstanceId;
   const methods = signInMethods(offered);
   const [chosen, setChosen] = useState<DesktopAuthMethod | null>(null);
   // The strongest advertised method until the operator picks another; a pick the desktop no longer
@@ -105,42 +117,21 @@ export function HostDesktopSignInDialog({
   const [domain, setDomain] = useState("");
   const [password, setPassword] = useState("");
   const [remember, setRemember] = useState(false);
-  const [encrypting, setEncrypting] = useState(false);
+  const [sending, setSending] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
 
-  // Checked once per question, after the commit rather than during render: the check records the
-  // pin, and a render React discards would spend this host's one first-use trust slot on a dialog
-  // nobody was shown. Held with the question it is about, so a verdict is never read beside another
-  // question's key.
-  //
-  // The fingerprint pinned is the one the question advertised, as `HostDesktopOverlay`'s password
-  // question always did; deriving it from `hostPublicKey` (`verifyHostKey`) is the stronger check
-  // `HostAddKeyAction` makes.
-  // TODO(host-desktops): docs/dev/todo/2026-10-21-desktop-sign-in-pins-the-advertised-fingerprint.md
-  // — derive the fingerprint from the published key here too, so the pin cannot be satisfied by a
-  // substituted key advertising the pinned string.
-  const [checked, setChecked] = useState<{
-    question: HostPromptEventLike;
-    verdict: KeyPinVerdict;
-  } | null>(null);
-  useEffect(() => {
-    setChecked({ question, verdict: checkHostKey(hostId, question.hostPublicKeyFingerprint) });
-  }, [hostId, question]);
-  const keyContinuity: KeyPinVerdict =
-    checked !== null && checked.question === question ? checked.verdict : { kind: "unchecked" };
+  // A peer's changed or mismatched key blocks the answer: the serving daemon would encrypt under
+  // a key it must not trust yet — or under no key at all.
+  const keyChanged = standing === HostKeyStanding.CHANGED;
+  const keyMismatched = standing === HostKeyStanding.MISMATCHED;
+  const blocked = sending || keyChanged || keyMismatched || !local;
 
-  const acceptChangedKey = () => {
-    acceptChangedHostKey(hostId, question.hostPublicKeyFingerprint);
-    setChecked({ question, verdict: { kind: "unchanged" } });
-  };
-
-  const keyBlocks = keyContinuityBlocks(keyContinuity);
-  const blocked = keyBlocks || encrypting;
-
-  const handleSubmit = async (event: React.FormEvent) => {
+  const handleSubmit = (event: React.FormEvent) => {
     event.preventDefault();
     if (blocked) return;
-    setEncrypting(true);
+    // Sent once: the prompt takes exactly one answer, and the field must not still hold the
+    // secret after it left.
+    setSending(true);
     setFailure(null);
     try {
       const answer = create(DesktopCredentialAnswerSchema, {
@@ -150,18 +141,14 @@ export function HostDesktopSignInDialog({
         password,
         remember,
       });
-      const encrypted = await encryptForHost(
-        question.hostPublicKey,
-        toBinary(DesktopCredentialAnswerSchema, answer),
-      );
-      onSubmit(encrypted);
+      onSubmit(toBinary(DesktopCredentialAnswerSchema, answer));
     } catch (e) {
       // The answer never left, so say so rather than leaving the operator watching a dead dialog.
       setFailure(e instanceof Error ? e.message : String(e));
     } finally {
       // A secret on screen after the answer left, or failed to, is the same secret on screen.
       setPassword("");
-      setEncrypting(false);
+      setSending(false);
     }
   };
 
@@ -181,23 +168,42 @@ export function HostDesktopSignInDialog({
         onSubmit={handleSubmit}
         className="bg-background border border-border rounded-md p-4 w-96 flex flex-col gap-3"
       >
-        <p className="text-sm font-medium">Sign in to {question.subject}</p>
+        <p className="text-sm font-medium">Sign in to {subject}</p>
         <p className="text-xs text-muted-foreground">
           {hostId} is waiting for this desktop&apos;s credentials to open it.
         </p>
-        <HostKeyContinuityNotices
-          hostId={hostId}
-          fingerprint={question.hostPublicKeyFingerprint}
-          keyContinuity={keyContinuity}
-          onAcceptChangedKey={acceptChangedKey}
-        />
+        {!local && (
+          <p data-testid="operator-prompt-this-machine-only" className="text-xs text-muted-foreground">
+            This prompt can only be answered on the daemon&apos;s own machine: type it in
+            Tddy Desktop, or in the dashboard opened at localhost on the daemon&apos;s host.
+          </p>
+        )}
+        {keyChanged && (
+          <p data-testid="operator-prompt-key-changed" className="text-xs text-destructive">
+            {hostId}&apos;s prompt key changed. Confirm the new key is its own before answering —
+            the serving daemon encrypts under it. New key: {fingerprint}
+            <button
+              type="button"
+              data-testid="operator-prompt-confirm-key"
+              onClick={onConfirmKey}
+              className="ml-2 px-2 py-0.5 text-xs border border-border rounded hover:bg-muted"
+            >
+              Confirm key
+            </button>
+          </p>
+        )}
+        {keyMismatched && (
+          <p data-testid="operator-prompt-key-mismatched" className="text-xs text-destructive">
+            {hostId} published a key whose fingerprint is not its own. It cannot be answered.
+          </p>
+        )}
         {error !== undefined && (
           <p data-testid="host-desktop-sign-in-error" className="text-xs text-destructive">
             {error}
           </p>
         )}
         {failure !== null && (
-          <p data-testid="host-passphrase-failure" className="text-xs text-destructive">
+          <p data-testid="host-desktop-sign-in-failure" className="text-xs text-destructive">
             Nothing was sent: {failure}
           </p>
         )}
@@ -220,7 +226,7 @@ export function HostDesktopSignInDialog({
             type="text"
             autoComplete="off"
             value={username}
-            disabled={keyBlocks}
+            disabled={blocked}
             onChange={(e) => setUsername(e.target.value)}
             className={inputClass}
             placeholder="Username"
@@ -232,7 +238,7 @@ export function HostDesktopSignInDialog({
             type="text"
             autoComplete="off"
             value={domain}
-            disabled={keyBlocks}
+            disabled={blocked}
             onChange={(e) => setDomain(e.target.value)}
             className={inputClass}
             placeholder="Domain (optional)"
@@ -243,7 +249,7 @@ export function HostDesktopSignInDialog({
           type="password"
           autoComplete="off"
           value={password}
-          disabled={keyBlocks}
+          disabled={blocked}
           onChange={(e) => setPassword(e.target.value)}
           className={inputClass}
           placeholder="Password"

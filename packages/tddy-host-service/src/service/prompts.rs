@@ -119,6 +119,27 @@ impl HostServiceImpl {
         // The answering session's own identity decides which prompt it may answer: a prompt raised
         // by somebody else is refused exactly as an id that was never issued is, and is left
         // unspent for the operator it belongs to.
+        //
+        // A decline is a forwarded refusal, not an answer: the waiting operation stops at once
+        // (`#vault-prompt` 4/5). It carries no answer bytes, and spends no standing — the prompt
+        // only stops being answerable.
+        if req.decline {
+            let declined = self.host_prompts.decline(
+                &req.prompt_id,
+                &answered_by,
+                crate::host_registry::now_unix_ms(),
+            );
+            return Ok(Response::new(match declined {
+                Ok(()) => AnswerHostPromptResponse {
+                    accepted: true,
+                    rejection_reason: String::new(),
+                },
+                Err(rejection) => AnswerHostPromptResponse {
+                    accepted: false,
+                    rejection_reason: crate::host_messages::rejection_reason(&rejection),
+                },
+            }));
+        }
         let answered = self.host_prompts.answer(
             &req.prompt_id,
             &answered_by,

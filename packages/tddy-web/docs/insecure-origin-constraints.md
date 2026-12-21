@@ -13,20 +13,19 @@ an explicit, stated refusal. Notably `crypto.subtle` (**the whole of `SubtleCryp
 `navigator.geolocation`. `crypto.getRandomValues` **is** available on insecure origins — only the
 UUID convenience wrapper is missing.
 
-## Web Crypto — `lib/subtleCrypto.ts`
+## Prompt answers — no Web Crypto (`#vault-prompt` 4/5)
 
-`requireSubtleCrypto()` is the single audited entry point to `crypto.subtle`, and unlike
-`randomUuid()` it has **no fallback and must not grow one**. Everything behind it — encrypting a key
-passphrase for a host (`encryptForHost.ts`), fingerprinting that host's published key
-(`hostKeyFingerprint.ts`) — exists to keep a secret away from a channel the trust model calls
-unauthenticated. The only "fallback" available would be sending that secret in the clear, which is
-the exposure the feature was built to remove, so the call refuses instead and names the origin as
-the reason. The host add-key dialog surfaces that refusal verbatim rather than failing silently.
+Prompt answers used to go through Web Crypto: the browser encrypted a passphrase under the raising
+host's published key (`encryptForHost.ts`), fingerprinted that key (`hostKeyFingerprint.ts`), and
+pinned it (`hostKeyPinning.ts`) — all behind the single audited entry point `requireSubtleCrypto()`.
+That entry point had **no fallback and had to refuse on an insecure origin**: the only "fallback"
+would have been sending the secret in the clear.
 
-Units in `encryptForHost.test.ts`, `hostKeyFingerprint.test.ts` and `hostKeyPinning.test.ts` cover
-the refusal by swapping the `crypto` global for one with no `subtle`, the way `randomId.test.ts`
-covers its own fallbacks. Cypress cannot: component tests run on `localhost`, which is a secure
-context.
+Since `#vault-prompt` 4/5 the browser holds no keys at all. Every prompt — this daemon's or a
+peer's — is answered in plaintext to the serving daemon's prompt store over the local link, and the
+serving daemon encrypts a peer's answer itself under the key it pinned for that peer. There is no
+`crypto.subtle` call left on any prompt path (`noBrowserCrypto.test.ts` scans the prompt-answering
+packages for it), so an insecure origin constrains prompt answers no longer.
 
 ## Random ids — `lib/randomId.ts`
 

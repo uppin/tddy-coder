@@ -5,15 +5,12 @@
  * session view (`variant="banner"`). Both read the session's pending passphrase from
  * `sessionNotificationRegistry` — folded from the `PENDING_PASSPHRASE` session notification, which
  * names the host and the prompt and never the key — and both open a dialog bound to **that**
- * prompt id: `HostPassphraseDialog` on **that** host (`useHostPromptAnswer(daemonInstanceId, …,
- * promptId)`), so the answer goes back to the host that raised it, a peer daemon's included — or,
- * when the prompt is the serving daemon's own, `OperatorPromptDialog` through its prompt store
- * (`#vault-prompt` 2/5).
+ * prompt id through the serving daemon's prompt store (`OperatorPromptDialog`, `#vault-prompt`
+ * 4/5), answered in plaintext over the local link.
  *
- * The key path, its fingerprint and the key the answer is encrypted under come from the operator's
- * own prompt feed (`StreamHostPrompts`, scoped to the GitHub user), not from the notification. A
- * notification whose prompt that feed does not carry is another operator's key: it reads as theirs
- * and offers no dialog.
+ * The key path comes from the operator's own store feed, not from the notification. A notification
+ * whose prompt that feed does not carry is another operator's key: it reads as theirs and offers
+ * no dialog.
  *
  * Renders nothing while the session waits on no passphrase.
  *
@@ -27,13 +24,12 @@
 import React, { useState, useSyncExternalStore } from "react";
 import { PassphraseKind, PassphraseOperation } from "tddy-client-web/gen/activity_pb";
 import { HostPromptKind, HostPromptOperation } from "tddy-client-web/gen/host_pb";
-import { useAuth, useHostLabel, useSelectedDaemon } from "tddy-client-web";
+import { useAuth, useHostLabel } from "tddy-client-web";
 import {
-  HostPassphraseDialog,
   OperatorPromptDialog,
-  useHostPromptAnswer,
   useOperatorPromptAnswer,
   useOperatorPrompts,
+  usePeerKeyConfirmation,
 } from "tddy-hosts-web";
 import {
   sessionNotificationRegistry,
@@ -122,42 +118,19 @@ function PendingPassphraseAttention({
    *  not yet). The resolution notification that follows a refusal clears the item either way. */
   const [answerRefusal, setAnswerRefusal] = useState<string | null>(null);
 
-  // The serving daemon's own prompts arrive through its prompt store (`#vault-prompt` 2/5),
-  // in plaintext over the local link; any other host keeps the per-host encrypted path until
-  // `#vault-prompt` 4/5.
-  const { servingInstanceId } = useSelectedDaemon();
-  const viaStore =
-    servingInstanceId !== undefined && servingInstanceId === pending.daemonInstanceId;
-
-  // The raising host's own feed, open for as long as the passphrase is pending — the daemon replays
-  // whatever is still outstanding to a subscriber arriving late, so the prompt is not missed.
-  const { prompt, answering, acceptChangedKey, answer } = useHostPromptAnswer(
-    pending.daemonInstanceId,
-    !viaStore,
-    sessionToken ?? "",
-    pending.promptId,
-  );
-  // The store's feed carries every outstanding prompt of the operator; the notification names the
-  // one this item answers, so the dialog is bound to that id and closes when it resolves.
-  const storePrompts = useOperatorPrompts(sessionToken ?? "", viaStore);
+  // The store's feed carries every outstanding prompt of the operator; the notification names
+  // the one this item answers, so the dialog is bound to that id and closes when it resolves.
+  // The feed stays open for as long as the passphrase is pending — the daemon replays whatever is
+  // still outstanding to a subscriber arriving late, so the prompt is not missed.
+  const storePrompts = useOperatorPrompts(sessionToken ?? "", true);
   const storeAnswering = useOperatorPromptAnswer(sessionToken ?? "");
-  const storePrompt = viaStore
-    ? (storePrompts.find((shown) => shown.promptId === pending.promptId) ?? null)
-    : null;
+  const confirmPeerKey = usePeerKeyConfirmation(storeAnswering);
+  const storePrompt = storePrompts.find((shown) => shown.promptId === pending.promptId) ?? null;
 
   const itemId = `session-pending-passphrase-${variant}-${sessionId}`;
   const unlockId = `session-pending-passphrase-unlock-${variant}-${sessionId}`;
   const isVault = pending.kind === PassphraseKind.CREDENTIAL_VAULT;
   const hostLabel = useHostLabel()(pending.daemonInstanceId);
-
-  /** Send the ciphertext the dialog produced. The passphrase itself never leaves this component. */
-  const answerPrompt = (encryptedAnswer: Uint8Array) => {
-    setAnswered(true);
-    setAnswerRefusal(null);
-    void answer(encryptedAnswer).then((refusal) => {
-      if (refusal !== null) setAnswerRefusal(refusal);
-    });
-  };
 
   /** Send the passphrase the store dialog produced, in plaintext over the local link. */
   const answerStorePrompt = (secret: string) => {
@@ -193,9 +166,7 @@ function PendingPassphraseAttention({
     </button>
   );
 
-  // Exactly one of the two is ever set: the store carries the serving daemon's own prompts,
-  // the per-host feed every other host's.
-  if (prompt !== null || storePrompt !== null) {
+  if (storePrompt !== null) {
     return (
       <>
         {variant === "row" ? (
@@ -223,37 +194,19 @@ function PendingPassphraseAttention({
             {unlockControl}
           </div>
         )}
-        {prompt !== null && dialogOpen && (
-          <HostPassphraseDialog
-            hostId={pending.daemonInstanceId}
-            subject={prompt.subject}
-            // The key in hand, and only what has been established about *it* — the same pair the
-            // Hosts screen's add-key row renders from (see `HostAddKeyAction`).
-            fingerprint={answering?.check.fingerprint ?? null}
-            spkiDer={prompt.hostPublicKey}
-            keyContinuity={answering?.check.verdict ?? { kind: "unchecked" }}
-            onSubmit={answerPrompt}
-            onAcceptChangedKey={acceptChangedKey}
-            // Closing the dialog is not giving up on the prompt: the session still waits on it, so
-            // the item keeps offering the unlock. `useHostPromptAnswer`'s own `cancel` would
-            // disown the prompt for good, which is what a caller whose own call is ending wants
-            // (the add-key row, the create-session pane) — not an inbox item standing in for a
-            // session that has no say in the matter.
-            onCancel={() => setDialogOpen(false)}
-            sessionLabel={sessionLabel}
-            operation={hostOperationOf(pending.operation)}
-            expiresAtUnixMs={pending.expiresAtUnixMs}
-          />
-        )}
-        {storePrompt !== null && dialogOpen && (
+        {dialogOpen && (
           <OperatorPromptDialog
             hostId={pending.daemonInstanceId}
             kind={storePrompt.kind}
             daemonLabel={hostLabel}
             subject={storePrompt.subject}
             local={storeAnswering.local}
+            standing={storePrompt.key.standing}
+            fingerprint={storePrompt.key.fingerprint}
+            onConfirmKey={() => void confirmPeerKey(storePrompt)}
             onSubmit={answerStorePrompt}
-            // As on the per-host path: closing the dialog is not giving up on the prompt.
+            // Closing the dialog is not giving up on the prompt: the session still waits on it,
+            // so the item keeps offering the unlock.
             onCancel={() => setDialogOpen(false)}
             sessionLabel={sessionLabel}
             operation={

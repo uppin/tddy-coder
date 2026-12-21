@@ -43,6 +43,7 @@ use tddy_service::proto::host::{
 use tddy_task::IdleTimeoutTracker;
 
 use crate::coder_workspaces::{CoderCredentialSource, CoderWorkspaceSource};
+use crate::host_key_pins::HostKeyPins;
 use crate::host_keypair::HostKeypair;
 use crate::host_prompts::HostPromptRegistry;
 use crate::host_registry::HostRegistry;
@@ -58,7 +59,7 @@ use crate::stream::{MpscHostPromptStream, MpscHostStatsStream};
 /// Named once: a forward that named a different service than the one serving it would reach a
 /// method that exists on the peer but is not this one, and the mismatch is invisible until a peer
 /// answers the wrong question.
-const SERVICE_NAME: &str = "host.HostService";
+pub(crate) const SERVICE_NAME: &str = "host.HostService";
 
 /// How long a tooling answer is served without probing again. Short enough that an operator who
 /// fixes a host's `gh` login sees it on the next visit; long enough that a page load per operator
@@ -105,6 +106,15 @@ pub struct HostServiceImpl {
     /// `AnswerHostPrompt`. Shared across clones, so the answer arriving on one connection reaches
     /// the prompt raised on another.
     host_prompts: Arc<dyn HostPromptRegistry>,
+    /// The prompt keys peers published, pinned (`#vault-prompt` 4/5): the store encrypts a peer's
+    /// answer only under a key that stands first-sight or matching there.
+    host_key_pins: Arc<HostKeyPins>,
+    /// The peers' prompts the store has heard, keyed `(peer, prompt_id)` (`#vault-prompt` 4/5).
+    /// Written by the follow tasks, read by the store's answer and decline paths.
+    peer_prompts: Arc<crate::peer_prompt_follow::PeerPromptCache>,
+    /// A peer's changed key the operator released: the follow tasks re-issue that peer's
+    /// outstanding prompts under it again, so the dialog learns they may be answered.
+    peer_key_releases: tokio::sync::broadcast::Sender<crate::peer_prompt_follow::PeerKeyRelease>,
     /// The keypair a prompt publishes so its answer can be encrypted end to end, and the only thing
     /// on this host able to read one back.
     host_keypair: Arc<dyn HostKeypair>,

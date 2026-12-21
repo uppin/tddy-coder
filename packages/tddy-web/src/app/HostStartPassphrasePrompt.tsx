@@ -3,14 +3,11 @@
  * create-session form.
  *
  * A start that must clone its project blocks on the host's ssh key passphrase, and the form is the
- * only surface the operator is looking at. The question and its answer are the Hosts screen's
- * (`useHostPromptAnswer`); this only decides when to listen — while a start is in flight, against
- * the host that is cloning — and renders nothing the rest of the time, so a form nobody is
+ * only surface the operator is looking at. The question and its answer come through the serving
+ * daemon's prompt store (`#vault-prompt` 4/5) — this host's prompts and every peer's alike, in
+ * plaintext over the local link; this only decides when to listen — while a start is in flight,
+ * against the host that is cloning — and renders nothing the rest of the time, so a form nobody is
  * submitting opens no stream.
- *
- * The serving daemon's own prompts arrive through its prompt store instead
- * (`#vault-prompt` 2/5), in plaintext over the local link; any other host keeps the per-host
- * encrypted path until `#vault-prompt` 4/5.
  *
  * Feature: docs/ft/daemon/clone-ssh-passphrase.md
  */
@@ -18,11 +15,10 @@
 import React, { useEffect, useState } from "react";
 import type { StartPassphrasePromptProps } from "tddy-session-create-web";
 import {
-  HostPassphraseDialog,
   OperatorPromptDialog,
-  useHostPromptAnswer,
   useOperatorPromptAnswer,
   useOperatorPrompts,
+  usePeerKeyConfirmation,
   type OperatorPromptView,
 } from "tddy-hosts-web";
 import { useSelectedDaemonSource } from "./rpc/selectedDaemon";
@@ -35,47 +31,20 @@ export function HostStartPassphrasePrompt({
   active,
   sessionToken,
 }: HostStartPassphrasePromptProps): React.ReactElement | null {
-  // The daemon that served this page answers its own prompts through its prompt store.
-  const { daemons, servingInstanceId } = useSelectedDaemonSource();
+  const { daemons } = useSelectedDaemonSource();
   const daemonLabel = daemons.find((daemon) => daemon.instanceId === instanceId)?.label;
-  const viaStore = servingInstanceId !== undefined && servingInstanceId === instanceId;
 
-  const { prompt, answering, acceptChangedKey, answer, cancel } = useHostPromptAnswer(
-    instanceId,
-    active && !viaStore,
-    sessionToken,
-  );
-  const storePrompts = useOperatorPrompts(sessionToken, active && viaStore);
+  const storePrompts = useOperatorPrompts(sessionToken, active);
   const storeAnswering = useOperatorPromptAnswer(sessionToken);
+  const confirmPeerKey = usePeerKeyConfirmation(storeAnswering);
   // Answered, declined or cancelled here: the prompt leaves the feed when its resolution arrives,
   // but the dialog must not wait for that round trip to close.
   const [handledStorePromptId, setHandledStorePromptId] = useState<string | null>(null);
   useEffect(() => {
     if (!active) setHandledStorePromptId(null);
   }, [active]);
-  const storePrompt: OperatorPromptView | null = viaStore
-    ? [...storePrompts].reverse().find((shown) => shown.promptId !== handledStorePromptId) ?? null
-    : null;
-
-  if (!viaStore) {
-    if (prompt === null) return null;
-    return (
-      <HostPassphraseDialog
-        hostId={instanceId}
-        subject={prompt.subject}
-        // Only what has been established about the key in hand: until its check lands there is nothing
-        // to say and nothing to send.
-        fingerprint={answering?.check.fingerprint ?? null}
-        spkiDer={prompt.hostPublicKey}
-        keyContinuity={answering?.check.verdict ?? { kind: "unchecked" }}
-        // A refusal has no form field to land in here: the start is still waiting on this very host and
-        // reports its own failure when the prompt expires unanswered.
-        onSubmit={(encryptedAnswer) => void answer(encryptedAnswer)}
-        onAcceptChangedKey={acceptChangedKey}
-        onCancel={cancel}
-      />
-    );
-  }
+  const storePrompt: OperatorPromptView | null =
+    [...storePrompts].reverse().find((shown) => shown.promptId !== handledStorePromptId) ?? null;
 
   if (storePrompt === null) return null;
 
@@ -100,6 +69,9 @@ export function HostStartPassphrasePrompt({
       subject={storePrompt.subject}
       expiresAtUnixMs={storePrompt.expiresAtUnixMs}
       local={storeAnswering.local}
+      standing={storePrompt.key.standing}
+      fingerprint={storePrompt.key.fingerprint}
+      onConfirmKey={() => void confirmPeerKey(storePrompt)}
       onSubmit={answerStorePrompt}
       onCancel={declineStorePrompt}
     />

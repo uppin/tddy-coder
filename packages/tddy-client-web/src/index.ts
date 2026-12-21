@@ -10,6 +10,7 @@ export { useHostFanOut, noConnectionTo } from "./hostFanOut";
 export type { HostFanOut, HostReadFailure, HostReader } from "./hostFanOut";
 export { hostLabelOf, SELF_ADVERTISED_LABEL_SUFFIX } from "./hostLabel";
 export { isThisMachineOrigin } from "./thisMachineOrigin";
+export { operatorPromptKeyOf, type OperatorPromptKey } from "./operatorPromptKey";
 export type { HostLabelSource } from "./hostLabel";
 export type * from "./connections/types";
 export type * from "./connections/session";

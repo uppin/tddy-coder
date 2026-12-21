@@ -392,12 +392,12 @@ message HostPromptEvent {
   string host_public_key_fingerprint = 6;
   // When this prompt stops being answerable. An unanswered prompt must not pin an operation forever.
   int64 expires_at_unix_ms = 7;
-  // Unpopulated, pending removal: the daemon always sends this empty, for every kind. It was meant
-  // to carry a DESKTOP_CREDENTIALS desktop's advertised sign-in methods (screen_sharing.proto's
+  // Removed: the daemon used to send this always empty, for every kind. It was meant to carry a
+  // DESKTOP_CREDENTIALS desktop's advertised sign-in methods (screen_sharing.proto's
   // `DesktopAuthMethod` values), but the viewer reads those on demand from
   // `ScreenSharingService.InspectHostDesktop` before it opens a desktop, so no prompt carries them.
   // See docs/dev/todo/2026-10-21-host-prompt-offered-auth-methods-is-never-sent.md.
-  repeated int32 offered_auth_methods = 8;
+  reserved 8;
   // The session a key passphrase is asked for, when the prompt belongs to one (`#key-unlock` 2/7).
   // Empty for a host-level operation.
   string session_id = 9;
