@@ -28,6 +28,7 @@ def tddy_rust_crate(
         lib = True,
         excluded_tests = [],
         unit_test_skips = [],
+        test_data = [],
         rustc_env = {},
         edition = "2021",
         visibility = ["//visibility:public"]):
@@ -59,6 +60,9 @@ def tddy_rust_crate(
         lib: False for a bin-only package; `bins` then holds its one binary.
         excluded_tests: `tests/<stem>.rs` files left out of Bazel; each is named in a TODO.
         unit_test_skips: in-crate test names (substring filters) skipped under Bazel; each in a TODO.
+        test_data: labels of files outside this package that its tests read at run time (a test that
+            reads a sibling package through `CARGO_MANIFEST_DIR/..`); they land in the runfiles at their
+            package paths, where that relative path finds them.
         rustc_env: extra compile-time environment for every target.
         edition: the Rust edition.
         visibility: visibility of the library and binaries.
@@ -103,7 +107,7 @@ def tddy_rust_crate(
             crate = ":" + name,
             deps = test_deps,
             proc_macro_deps = test_proc_macros,
-            data = package_files,
+            data = package_files + test_data,
             args = unit_test_args,
             edition = edition,
             crate_features = crate_features,
@@ -141,7 +145,7 @@ def tddy_rust_crate(
             crate_root = test_src,
             deps = lib_deps + normal_deps + test_deps,
             proc_macro_deps = normal_proc_macros + test_proc_macros,
-            data = package_files,
+            data = package_files + test_data,
             edition = edition,
             # cargo builds a package's integration tests with the package's features on.
             crate_features = crate_features,
