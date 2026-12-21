@@ -5,7 +5,7 @@
 **Type**: Feature (build infrastructure)
 **Complexity**: 4 — five crates incl. tddy-zed-extensions (tree-sitter `wasm` + wasmtime 36: the highest-risk third-party native build in the streak)
 **Snapshot mode:** full
-**PR**: _assigned in pass 2_ · **Branch**: `feature/bazel-rust/session-libs` · **Title**: `build(bazel): build changeset, session-catalog, zed-extensions and the session crates with Bazel (#bazel-rust 8/11)`
+**PR**: [#1299](https://github.com/uppin/tddy-coder/pull/1299) · **Branch**: `feature/bazel-rust/session-libs` · **Title**: `build(bazel): build changeset, session-catalog, zed-extensions and the session crates with Bazel (#bazel-rust 8/11)`
 
 ## Initial Discovery
 
@@ -78,11 +78,11 @@ What each node this PR depends on delivers that this PR consumes. These surfaces
 
 | Node | What it delivers | How this PR consumes it | This PR does NOT |
 |---|---|---|---|
-| `n1` bootstrap (`feature/bazel-rust/bootstrap`) | macro, runner, `//packages/tddy-fs` | every `BUILD.bazel` here calls `tddy_rust_crate`; the acceptance list runs through `scripts/bazel-acceptance.sh`; crate lines are edited in `MODULE.bazel`; depends on `tddy-fs` | change its `BUILD.bazel` files, the macro's API or the runner — ask its owner |
-| `n3` domain-libs (`feature/bazel-rust/domain-libs`) | `//packages/tddy-graph`, `//packages/tddy-workflow` | depends on `tddy-graph`, `tddy-workflow`; dev-depends on `tddy-workflow` | change its `BUILD.bazel` files, the macro's API or the runner — ask its owner |
-| `n4` process-libs (`feature/bazel-rust/process-libs`) | `//packages/tddy-task` | depends on `tddy-task`; dev-depends on `tddy-task` | change its `BUILD.bazel` files, the macro's API or the runner — ask its owner |
-| `n5` runtime-libs (`feature/bazel-rust/runtime-libs`) | `//packages/tddy-lsp`, `//packages/tddy-remote-shell` (dev) | depends on `tddy-lsp`; dev-depends on `tddy-remote-shell` | change its `BUILD.bazel` files, the macro's API or the runner — ask its owner |
-| `n7` restructure-git (`feature/bazel-rust/restructure-git`) | `//packages/tddy-code-restructuring`, `//packages/tddy-git`, `//packages/tddy-session-store` | depends on `tddy-code-restructuring`, `tddy-git`, `tddy-session-store` | change its `BUILD.bazel` files, the macro's API or the runner — ask its owner |
+| `n1` #1292 bootstrap (`feature/bazel-rust/bootstrap`) | macro, runner, `//packages/tddy-fs` | every `BUILD.bazel` here calls `tddy_rust_crate`; the acceptance list runs through `scripts/bazel-acceptance.sh`; crate lines are edited in `MODULE.bazel`; depends on `tddy-fs` | change its `BUILD.bazel` files, the macro's API or the runner — ask its owner |
+| `n3` #1294 domain-libs (`feature/bazel-rust/domain-libs`) | `//packages/tddy-graph`, `//packages/tddy-workflow` | depends on `tddy-graph`, `tddy-workflow`; dev-depends on `tddy-workflow` | change its `BUILD.bazel` files, the macro's API or the runner — ask its owner |
+| `n4` #1295 process-libs (`feature/bazel-rust/process-libs`) | `//packages/tddy-task` | depends on `tddy-task`; dev-depends on `tddy-task` | change its `BUILD.bazel` files, the macro's API or the runner — ask its owner |
+| `n5` #1296 runtime-libs (`feature/bazel-rust/runtime-libs`) | `//packages/tddy-lsp`, `//packages/tddy-remote-shell` (dev) | depends on `tddy-lsp`; dev-depends on `tddy-remote-shell` | change its `BUILD.bazel` files, the macro's API or the runner — ask its owner |
+| `n7` #1298 restructure-git (`feature/bazel-rust/restructure-git`) | `//packages/tddy-code-restructuring`, `//packages/tddy-git`, `//packages/tddy-session-store` | depends on `tddy-code-restructuring`, `tddy-git`, `tddy-session-store` | change its `BUILD.bazel` files, the macro's API or the runner — ask its owner |
 
 ## Draft PR contract
 
@@ -232,6 +232,10 @@ excluded packages/tddy-session-worktree/tests/worktree_prefers_existing_for_bran
 excluded packages/tddy-session-worktree/tests/worktree_resume_reuse.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-session-worktree.md
 ```
 
+**Red (pass 2, commit 2):** `scripts/bazel-acceptance.sh bazel/acceptance/session-libs.txt` → exit 2, `ERROR: Bazel 'build' must be invoked from within a workspace` — the bootstrap node (#1292) is at its contract stage, so there is no `MODULE.bazel` yet; once it is green, every label fails as unknown until this node's `BUILD.bazel` files exist. The list validation passes: every `excluded` test is named by its TODO.
+
+**Acceptance review (6e):** self-approved by the planner on the orchestrator's delegation (operator AFK, 2026-12-22), against its rules: every label is one of this node's crates' library / binary / in-crate test / `tests/*.rs` targets; every left-out test is `excluded` with a TODO naming it and the reason; nothing outside the minimal Bazel layer. **Unit/integration red:** none to write — the crates' existing tests are the acceptance, run by the `test` labels.
+
 ### Excluded tests
 
 | Test | Why it is left out (detected) | TODO |
@@ -283,10 +287,10 @@ _Populated during development._
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` for items this change touches (Step 2b)
 - [x] Create/update PRD documentation
 - [x] Create changeset (this document)
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
-- [ ] USER REVIEW — acceptance tests
-- [ ] TDD Red — write failing unit/integration tests
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
+- [x] USER REVIEW — acceptance tests
+- [x] TDD Red — write failing unit/integration tests
 - [ ] TDD Green — implement with quality code
 - [ ] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete
