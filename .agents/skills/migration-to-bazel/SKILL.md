@@ -181,3 +181,20 @@ Newest last. Each: what happened, the fix, the PR.
     splice (~2 min splice, longer on a cold repository cache). Check `du -sh
     ~/.cache/bazel-repository-cache` growing before deciding it hangs. Any `MODULE.bazel` edit re-runs
     the splice. (#1292)
+12. **A node plan written before #1292 still says "edit the crate's line in `MODULE.bazel`".** Lesson 5
+    made that untrue: `manifests` holds the root `Cargo.toml` only, so adding a crate is a
+    `BUILD.bazel` and nothing else. If a node doc's Responsibility lists `MODULE.bazel` lines, the doc
+    is stale, not the build. (#1293)
+13. **A passing `fs_port.rs`-style guard proves nothing until it has failed once.** Under Bazel the
+    guard scans the package's runfiles, and lesson 3 showed that can be empty. After adding a crate
+    that carries such a guard, plant a direct `std::fs::read("x")` in its `src/lib.rs`, run the guard's
+    target (`test //packages/<crate>:test-fs_port`) and expect a failure naming `src/lib.rs:<line>`,
+    then restore the file. #1293 did this for `tddy-limits` (exit 3, the planted line reported). (#1293)
+14. **The runner wants a regular file.** `scripts/bazel-acceptance.sh <(printf …)` is rejected as "no
+    such acceptance list: /dev/fd/12". A throwaway list for a negative control goes in a real file
+    (the scratchpad, not the repository). (#1293)
+15. **Features a dependent turns on are the crate's features under Bazel too.** `tddy-codegen` has no
+    default features, yet cargo builds it with `tonic` because four other crates ask for it; its
+    `BUILD.bazel` says `crate_features = ["default", "tonic"]`, read from `cargo metadata`'s resolve
+    graph (step 2 of *Moving a crate*), not from its own `Cargo.toml`. crate_universe already
+    resolves the optional `tonic` dependency from the same graph, so nothing else was needed. (#1293)
