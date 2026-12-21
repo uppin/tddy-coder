@@ -198,3 +198,15 @@ Newest last. Each: what happened, the fix, the PR.
     `BUILD.bazel` says `crate_features = ["default", "tonic"]`, read from `cargo metadata`'s resolve
     graph (step 2 of *Moving a crate*), not from its own `Cargo.toml`. crate_universe already
     resolves the optional `tonic` dependency from the same graph, so nothing else was needed. (#1293)
+16. **A test that reads a sibling package needs it declared as data.** `tddy-usage`'s binding tests
+    parse `CARGO_MANIFEST_DIR/../tddy-coding-agent-specs/specs/*.yaml`; under Bazel the sibling's files
+    are not in the runfiles, so every such test failed with "No such file or directory" while the
+    guards and the others passed. Pass `test_data = ["//packages/<other>:<filegroup>"]`: the files land
+    at their package paths in the runfiles, where `CARGO_MANIFEST_DIR/..` finds them. A package with no
+    `BUILD.bazel` yet cannot be labelled, so the minimum is a `filegroup` there (for
+    `tddy-coding-agent-specs`: `//packages/tddy-coding-agent-specs:specs`); the node that moves that
+    crate adds its `tddy_rust_crate` to the same file. Find these before running: `grep -rn
+    'CARGO_MANIFEST_DIR' packages/<crate>/tests packages/<crate>/src | grep -n 'parent\|\.\.'`. (#1294)
+17. **zsh runs these scripts, and it is not bash.** In a negative-control loop, `$c:test-fs_port`
+    expands the `:t` history modifier (`//packages/tddy-logest-fs_port`), and an unquoted `$LIST` is
+    one word. Write `${c}:test-…` and iterate over an array. (#1294)
