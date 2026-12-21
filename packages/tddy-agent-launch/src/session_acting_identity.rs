@@ -755,21 +755,27 @@ impl tddy_core::toolcall::GithubCredentialHandler for SessionGithubCredential {
             reason
         };
         // A locked vault is asked for and waited on before anything reads it — an open vault
-        // passes at once, and a daemon with nobody to ask refuses as before.
-        if let (Some(settle), Some(owner)) = (self.settle.as_ref(), self.access.subject()) {
-            settle
-                .mid_session(
-                    &owner,
-                    &self.session_id,
-                    tddy_accounts::VaultOperation::AgentGithub,
-                )
-                .await
-                .map_err(|status| refuse(status.message().to_string()))?;
-        }
+        // passes at once, and a daemon with nobody to ask refuses as before. Only a settle that
+        // ran may lift a refused pin below: a start that was refused stays refused when nobody
+        // settled the vault for this call (no settle installed, or no owner to ask).
+        let settled =
+            if let (Some(settle), Some(owner)) = (self.settle.as_ref(), self.access.subject()) {
+                settle
+                    .mid_session(
+                        &owner,
+                        &self.session_id,
+                        tddy_accounts::VaultOperation::AgentGithub,
+                    )
+                    .await
+                    .map_err(|status| refuse(status.message().to_string()))?;
+                true
+            } else {
+                false
+            };
         let account = match &self.pinned {
             PinnedAccount::Acting(account) => account,
             PinnedAccount::Refused(reason) => {
-                if self.re_resolve_on_unlock {
+                if settled && self.re_resolve_on_unlock {
                     // The start met a locked vault and the settle above opened it: resolve now, over
                     // the same assignments the pairs would have come from.
                     return acting_token_for(
