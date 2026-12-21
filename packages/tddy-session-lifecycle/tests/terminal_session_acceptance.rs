@@ -32,6 +32,16 @@ const SESSION_ID: &str = "term-test-session";
 /// Login shell used for started terminals in tests.
 const SHELL: &str = "/bin/sh";
 
+/// The account running the test. A session's tabs run as its `os_user`, so the users mapping must
+/// name an account that exists on this host.
+fn current_os_user() -> String {
+    let pw = unsafe { libc::getpwuid(libc::getuid()) };
+    assert!(!pw.is_null(), "current uid must resolve to a passwd entry");
+    unsafe { std::ffi::CStr::from_ptr((*pw).pw_name) }
+        .to_string_lossy()
+        .into_owned()
+}
+
 fn test_config() -> (tempfile::TempDir, DaemonConfig) {
     let dir = tempfile::tempdir().unwrap();
     let yaml = "";
@@ -42,7 +52,10 @@ fn test_config() -> (tempfile::TempDir, DaemonConfig) {
             .parent()
             .expect("a config directory")
             .join("users.yaml"),
-        "- github_user: \"testuser\"\n  os_user: \"testuser\"\n",
+        format!(
+            "- github_user: \"testuser\"\n  os_user: \"{}\"\n",
+            current_os_user()
+        ),
     )
     .unwrap();
     let config = DaemonConfig::load(&path).expect("config must parse");
