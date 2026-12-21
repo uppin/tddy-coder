@@ -432,12 +432,21 @@ pub(crate) async fn tab_argv_as(
     harness: &str,
     conversation_id: &str,
     resume: bool,
-    _as_user: Option<(&str, &dyn tddy_remote_shell::RemoteShell)>,
+    as_user: Option<(&str, &dyn tddy_remote_shell::RemoteShell)>,
 ) -> anyhow::Result<Vec<String>> {
     let spec = coding_agents
         .agents()
         .for_session_type(harness)
         .with_context(|| format!("no coding agent runs session type {harness:?}"))?;
-    let binary = coding_agents.resolve(&spec.id, None)?.tool.binary;
+    let binary = match as_user {
+        Some((os_user, shell)) => {
+            coding_agents
+                .resolve_for_user(&spec.id, None, os_user, shell)
+                .await?
+        }
+        None => coding_agents.resolve(&spec.id, None)?,
+    }
+    .tool
+    .binary;
     Ok(agent_tab_argv(spec, &binary, conversation_id, resume)?)
 }
