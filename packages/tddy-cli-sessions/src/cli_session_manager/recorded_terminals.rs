@@ -28,7 +28,7 @@ impl CliSessionManager {
         terminal_id: &str,
         worktree: PathBuf,
         terminal: RecordedTerminal,
-        _os_user: Option<&str>,
+        os_user: Option<&str>,
     ) -> anyhow::Result<Arc<pty_handle::PtyHandle>> {
         if terminal_id == MAIN_TERMINAL_ID {
             anyhow::bail!("the {MAIN_TERMINAL_ID} terminal is restored by its own resume path");
@@ -49,7 +49,9 @@ impl CliSessionManager {
             "",
             argv,
             Vec::new(),
-            None,
+            // A supervised cross-user tab is the supervisor's to spawn, as the main terminal is
+            // (`supervised_pty_backend_for`); otherwise this process runs it, as before.
+            os_user,
             None,
             None,
         )
