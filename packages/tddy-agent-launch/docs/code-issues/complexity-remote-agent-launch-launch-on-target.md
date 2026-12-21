@@ -12,6 +12,7 @@
 
 | Run | Lines | Note |
 |---|---|---|
+| 2026-12-21 (#1272, `#start-tab` 2/8) | — | `launch_on_target` touched: it takes the recorded call out of the built client and settles it with two `settle_launch_call` calls (spawn failure, and after `judge_the_start`), the logic itself in the new `launch_call.rs` module. No parameter added or removed — the count this record tracks is unchanged, so the record stays open on it |
 | 2026-11-21 (#965, `#session-liveness` 6/8) | 43 → 43 | re-measured — `launch_on_target` untouched; its line moved 227 → 235 by the `mod target_tab` and its re-export. The tab launch is a function of its own (`target_tab.rs`) sharing `transport_client` (extracted from `client_command`). Parameters unchanged at 6; unchanged, stays open |
 | 2026-11-21 (#967, `#session-liveness` 8/8) | 43 → 44 | re-measured by brace match — the one line that builds the files' place grew the function by one line (`SessionFilesPlace::of(&remote)`), because `write_rendered_session_files` now takes a place the agent tab shares instead of the main's `RemoteLaunch`; its line moved 235 → 240 by the `mod target_agent_tab` and its re-export. Under the 60-line budget; parameters unchanged at 6; stays open |
 | 2026-11-19 (remote-agent pid per session) | 60 → 43 | the pid-directory preparation moved into `clear_the_agent_pid_file` (18 lines), which now also names the session's own pid file; the spawn goes through `spawn_rendered_client_main` with the client's `TransportClient`. Parameters unchanged at 6 — the record stays open on them |

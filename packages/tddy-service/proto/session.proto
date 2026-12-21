@@ -771,6 +771,9 @@ message StartRemoteCall {
     OUTCOME_TIMED_OUT = 2;
     // The transport could not reach the target; nothing ran.
     OUTCOME_UNREACHABLE = 3;
+    // An interactive call whose command started and keeps running: the agent launch call, settled
+    // once the agent outlived its startup window (#start-tab 2/8).
+    OUTCOME_ATTACHED = 4;
   }
   // The target, as its transport names it (e.g. "ssh target remote-dev").
   string host = 1;

@@ -10,6 +10,7 @@
 //! PRD: docs/ft/daemon/1-WIP/PRD-2026-11-15-remote-shell-ssh-agent-launch.md.
 
 mod agent_probe;
+mod launch_call;
 mod session_files;
 mod startup;
 mod tab_launch_status;
@@ -32,12 +33,13 @@ use tddy_core::session_pointer::{SessionPointer, SessionPointerOwner};
 use tddy_core::ssh_exec::shell_single_quote;
 #[cfg(test)]
 use tddy_core::SessionTarget;
-use tddy_remote_shell::{InteractiveExit, RemoteShell, RemoteShellError};
+use tddy_remote_shell::{InteractiveCall, InteractiveExit, RemoteShell, RemoteShellError};
 
 use crate::cli_session_pointer::{
     record_remote_owner_from, target_session_pointer_path, PlacedSessionPointer, PointerHost,
     RemoteAgentPid,
 };
+use crate::remote_agent_launch::launch_call::{settle_launch_call, LaunchJudged};
 use crate::remote_agent_launch::startup::settled_last_output;
 use crate::remote_agent_launch::startup::wait_for_agent_start;
 use crate::remote_agent_launch::startup::AgentStart;
@@ -381,7 +383,8 @@ pub async fn launch_on_target(
         write_rendered_session_files(fs, &SessionFilesPlace::of(&remote), slot_files, plan).await?;
     pre_trust_a_claude_clone(agent, &remote).await?;
 
-    let client = client_argv_and_env(agent, &remote, &session, plan);
+    let mut client = client_argv_and_env(agent, &remote, &session, plan);
+    let call = client.call.take();
     // A tmux run's main is a client of its tmux session at its location: a dropped transport
     // is classified and watched there, not read as the agent ending (`#target-reconnect` 2/3).
     let tmux_run = if remote.tmux {
@@ -394,7 +397,7 @@ pub async fn launch_on_target(
         tddy_cli_sessions::cli_session_manager::TmuxRun::with_location(None, session.os_user, None)
     };
 
-    let handle = session
+    let handle = match session
         .manager
         .spawn_rendered_client_main(
             session.session_id,
@@ -411,7 +414,13 @@ pub async fn launch_on_target(
             },
         )
         .await
-        .map_err(|error| RemoteLaunchError::Spawn(error.to_string()))?;
+    {
+        Ok(handle) => handle,
+        Err(error) => {
+            settle_launch_call(call, LaunchJudged::NeverStarted);
+            return Err(RemoteLaunchError::Spawn(error.to_string()));
+        }
+    };
 
     // The startup window runs from when the agent is known to have started, not from the PTY
     // spawn: under load the remote shell may not have run the remote command yet when a
@@ -420,7 +429,21 @@ pub async fn launch_on_target(
     let in_tmux = remote.tmux;
     let shell = Arc::clone(&remote.shell);
     let session_id = session.session_id;
-    let launched = judge_the_start(remote, session, handle).await?;
+    let launched = judge_the_start(remote, session, handle).await;
+    let judged = match &launched {
+        Ok(_) => LaunchJudged::Started,
+        Err(RemoteLaunchError::ExitedDuringStartup { status, .. }) => {
+            LaunchJudged::ExitedDuringStartup { status: *status }
+        }
+        Err(RemoteLaunchError::AgentNeverStarted { .. })
+        | Err(RemoteLaunchError::AgentNeverAnswered { .. }) => LaunchJudged::NeverStarted,
+        // What is left is the owner recording failing after the start was judged: the agent
+        // is up and its client keeps running, so the call is attached even though the launch
+        // then fails.
+        Err(_) => LaunchJudged::Started,
+    };
+    settle_launch_call(call, judged);
+    let launched = launched?;
     if in_tmux {
         // The agent is known to have started, so its tmux session lives; a session that refuses
         // still runs its agent, and the failure is logged, not fatal.
@@ -480,6 +503,7 @@ struct TransportClient {
     argv: Vec<String>,
     env: Vec<(String, String)>,
     exit_code_in_output: Option<tddy_pty::ExitCodeInOutput>,
+    call: Option<InteractiveCall>,
 }
 
 fn client_argv_and_env(
@@ -547,7 +571,7 @@ fn transport_client_from(
     command: &str,
     daemon_env: &dyn Fn(&str) -> Option<String>,
 ) -> TransportClient {
-    let interactive = shell.interactive(command);
+    let (interactive, call) = shell.interactive_call(command);
     let argv: Vec<String> = interactive
         .argv
         .iter()
@@ -596,6 +620,7 @@ fn transport_client_from(
         argv,
         env: local_env,
         exit_code_in_output,
+        call,
     }
 }
 

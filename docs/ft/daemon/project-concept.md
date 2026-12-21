@@ -674,10 +674,13 @@ owns, an invalid option) is the tool's `is_error` result naming why, not a handl
 - **What a start ran on a target.** A start on a target (an SSH alias or a Coder workspace)
   lists every command it ran there in `remote_calls`, oldest first, at most 50 (the oldest dropped):
   `{host, command, duration_ms, outcome, exit_code, stderr_tail}`. `outcome` is `exited` (with
-  `exit_code`), `timed_out` or `unreachable`; `stderr_tail` is kept for a call that failed. The
+  `exit_code`), `timed_out`, `unreachable` or `attached` — the agent launch call, settled once its
+  agent was judged started while the call keeps running as the agent's terminal; `stderr_tail` is
+  kept for a call that failed. The
   command is the caller's own, never a transport's wrapper, cut to 200 characters; neither it nor the
   stderr tail ever carries a credential (the user-info of a `scheme://user:password@host` URL reads
-  `***`). Each call advances `updated_at_unix_ms`, so a slow command and a hung one read differently.
+  `***`, and the value of an assignment whose name names a secret — it contains `TOKEN`, `SECRET`,
+  `PASSWORD` or `PASSPHRASE`, or ends in `KEY` — reads `***` while the name stays). Each call advances `updated_at_unix_ms`, so a slow command and a hung one read differently.
   A one-shot past its deadline fails naming its command
   (`` `<command>` gave no answer within 60s; the command was stopped ``).
 - **What a failed start left behind.** `branch` and `worktree` are recorded as soon as the start

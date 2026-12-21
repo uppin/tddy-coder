@@ -703,6 +703,13 @@ start that dies mid-call leaves the call on its record: `GetSessionStart` lists 
 `in_flight_remote_calls` (`call_id`, `host`, `command`, `last_stderr`) until a `remote_call` for
 that id ends it, when it joins the `remote_calls` log.
 
+The interactive call that starts the agent on a target is a recorded call too: it is told as
+started when its client command is built, and it settles once the agent's start is judged —
+`attached` when the agent outlived its startup window (the call keeps running as the agent's
+terminal), `exited` with the agent's exit code when it died inside that window, or `unreachable`
+when the client could not be spawned at all. Because it is told as started, a start that overruns
+its deadline while the agent starts names the launch call as the call in flight.
+
 Dropping a start's Coder command stops the command on the workspace too: the whole process group,
 `TERM` first and `KILL` after 2 s — not just the local client. This covers the deadline's
 grace-drop and a caller's cancel alike. (An ssh one-shot dropped mid-command has no such stop; see

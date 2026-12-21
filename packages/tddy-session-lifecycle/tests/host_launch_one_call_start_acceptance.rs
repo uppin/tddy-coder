@@ -33,6 +33,7 @@ use tddy_host_service::host_lifecycle::{HostLifecycle, HostLifecycleError, HostL
 use tddy_host_service::host_roster_port::RosterCaller;
 use tddy_remote_shell::{RemoteShell, SshShell};
 use tddy_rpc::Request;
+use tddy_service::proto::session::start_session_event::Event as StartEvent;
 use tddy_service::proto::session::{
     session_target, SessionService as SessionServiceTrait, SessionTarget, SshTarget,
     StartSessionRequest,
@@ -219,6 +220,41 @@ impl ADaemonWithAHomeAndATarget {
             .expect("a start on a host with an installed launch script succeeds")
     }
 
+    /// [`Self::a_child_session_on_the_target`], streamed: every event its start sent, until it
+    /// ended.
+    async fn a_streamed_child_session_on_the_target(&self) -> Vec<StartEvent> {
+        use futures_util::StreamExt;
+        let mut stream = self
+            .service
+            .stream_start_session(Request::direct(StartSessionRequest {
+                session_token: VALID_TOKEN.to_string(),
+                project_id: TEST_PROJECT_ID.to_string(),
+                session_type: SESSION_TYPE.to_string(),
+                model: MODEL.to_string(),
+                branch_worktree_intent: "new_branch_from_base".to_string(),
+                new_branch_name: BRANCH.to_string(),
+                target: Some(SessionTarget {
+                    kind: Some(session_target::Kind::Ssh(SshTarget {
+                        config_host: TARGET_ALIAS.to_string(),
+                    })),
+                }),
+                run_in_tmux: Some(false),
+                ..Default::default()
+            }))
+            .await
+            .expect("StreamStartSession accepts the request")
+            .into_inner();
+        let mut events = Vec::new();
+        while let Some(item) = tokio::time::timeout(A_START_ENDS_WITHIN, stream.next())
+            .await
+            .expect("the start's stream ends within its bound")
+        {
+            let event = item.expect("a start on a host with an installed launch script succeeds");
+            events.extend(event.event);
+        }
+        events
+    }
+
     /// Each run of the installed start script on the machine, by its mode.
     fn the_start_script_runs(&self) -> Vec<String> {
         std::fs::read_to_string(self.target.root.join("one-call-runs"))
@@ -266,6 +302,61 @@ async fn a_child_session_on_a_host_whose_script_a_home_session_installed_starts_
             daemon.many_call_runs_of(&child),
         ),
         (vec!["start".to_string()], Some(child.clone()), 0)
+    );
+}
+
+/// How long a streamed start may take, end to end, before the test gives up on it.
+const A_START_ENDS_WITHIN: std::time::Duration = std::time::Duration::from_secs(120);
+
+/// The calls a start told it began, by id, and how each that ended ended.
+fn the_calls_it_told(events: &[StartEvent]) -> Vec<(String, Option<(i32, i32)>)> {
+    use tddy_service::proto::session::start_remote_call_activity::Activity;
+    events
+        .iter()
+        .filter_map(|event| match event {
+            StartEvent::RemoteCallActivity(activity) => match &activity.activity {
+                Some(Activity::Started(started)) => {
+                    Some((activity.call_id, started.command.clone()))
+                }
+                _ => None,
+            },
+            _ => None,
+        })
+        .map(|(call_id, command)| {
+            let ended = events.iter().find_map(|event| match event {
+                StartEvent::RemoteCall(call) if call.call_id == call_id => {
+                    Some((call.outcome, call.exit_code))
+                }
+                _ => None,
+            });
+            (command, ended)
+        })
+        .collect()
+}
+
+#[tokio::test]
+#[serial_test::serial]
+async fn a_one_call_starts_launch_call_is_told_started_and_ended_with_the_scripts_exit() {
+    // Given a project-home session that cached and installed the machine's start script
+    let daemon = a_daemon_with_a_home_and_a_target();
+    daemon.the_home_session_installs_the_start_script().await;
+
+    // When another session of the project is started on that machine, streaming its progress
+    let events = daemon.a_streamed_child_session_on_the_target().await;
+
+    // Then the one call through the installed script is one of the calls the start told: begun,
+    // then ended — the script returns once the agent runs — exited 0
+    let script = tddy_agent_launch::launch_manifest::start_script_command();
+    assert_eq!(
+        the_calls_it_told(&events)
+            .into_iter()
+            .filter(|(command, _)| command.starts_with(&script))
+            .map(|(_, ended)| ended)
+            .collect::<Vec<_>>(),
+        vec![Some((
+            tddy_service::proto::session::start_remote_call::Outcome::Exited as i32,
+            0
+        ))]
     );
 }
 

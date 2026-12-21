@@ -232,6 +232,15 @@ fn call_ended_line(call: &tddy_service::proto::session::StartRemoteCall) -> Star
             "unreachable",
             format!("✗ {}: {} — unreachable", call.host, call.command),
         ),
+        Outcome::Attached => (
+            "attached",
+            format!(
+                "✓ {}: {} ({:.1} s)",
+                call.host,
+                call.command,
+                call.duration_ms as f64 / 1_000.0
+            ),
+        ),
         Outcome::Unspecified => ("unspecified", format!("✗ {}: {}", call.host, call.command)),
     };
     let mut attributes = vec![

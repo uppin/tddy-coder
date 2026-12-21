@@ -451,6 +451,7 @@ impl tddy_remote_shell::RemoteCallSink for ProgressCalls {
             Ended::Exited { code } => (Outcome::Exited, code),
             Ended::TimedOut => (Outcome::TimedOut, 0),
             Ended::Unreachable => (Outcome::Unreachable, 0),
+            Ended::Attached => (Outcome::Attached, 0),
         };
         let Some(tx) = self.0.as_ref().and_then(|weak| weak.upgrade()) else {
             return;
