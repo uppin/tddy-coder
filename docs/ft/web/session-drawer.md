@@ -71,7 +71,25 @@ cancelled → "Cancelled", no error, the same ×; succeeded → "Ready" (`sessio
 until its session is listed, when the session row replaces it. The × dismisses the start on the host
 that ran it (`DismissSessionStart`); a refusal is shown on the row in place of the error. A start the
 browser itself just made is shown at once (`addOptimisticStart`) and replaced, not duplicated, when
-the feed lists it. Rows do not open anything yet.
+the feed lists it. Clicking a row opens the start's Progress tab (below); the × stops that click,
+so dismissing never navigates.
+
+### A start's Progress tab
+
+Clicking a start row opens the start's view at `/sessions/start/<taskId>?host=<daemonInstanceId>`
+(`session-start-view`, the start's state in `data-state`): a tab strip with **Progress**
+(`session-start-tab-progress`, active) and a disabled **Agent** tab
+(`session-start-tab-agent`, "Appears when the session is ready"), the step list folded from the
+start task's tagged log, and below it every log line of the start as it arrives. While the start
+runs it offers **Cancel** (`session-start-cancel`); while it waits to unlock the SSH key it shows
+that host's passphrase prompt; when it fails or is cancelled it stays open with the error
+(`session-start-error`), **Dismiss** (`session-start-dismiss`, back to the list) and the create
+flow's failure actions (`session-start-failure-actions`). A start its host no longer holds reads
+"This start is no longer known on <host>." (`session-start-unknown`). When the start succeeds the
+view replaces its route with the session's (`/sessions/<sessionId>`), keeping the list open, and
+the session opens on its Agent tab. Every read and action goes to the host named by the route, so
+a start held by a peer daemon is read, cancelled and dismissed on that peer. The view's behaviour
+is specified in [Session Terminal Tabs § A starting session's Progress tab](session-terminal-tabs.md#a-starting-sessions-progress-tab).
 
 The New-session form offers a **Session orchestrator** switch (`create-session-orchestrator-toggle`)
 for an agent whose spec declares `project_home_main`. On, the start asks for `session_role:
@@ -724,6 +742,8 @@ SESSIONS_DRAWER_ROUTE = "/sessions"
 isSessionsDrawerPath(pathname)                     // /sessions and /sessions/:id
 sessionsDrawerPathForSession(sessionId)            // builds /sessions/<encoded-id>
 parseSessionsDrawerSessionId(pathname)             // extracts decoded id or null
+sessionsDrawerPathForStart(taskId, daemonInstanceId) // builds /sessions/start/<encoded-taskId>?host=<id>
+parseSessionsDrawerStart(location)                 // { taskId, host } from that path and its host param, or null
 sessionsProjectHomeSetupPath(projectId, { replacing }) // /sessions/project-home/<id>[/replace]
 parseSessionsProjectHomeSetup(pathname)            // { projectId, replacing } or null
 ```

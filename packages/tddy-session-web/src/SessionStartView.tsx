@@ -40,7 +40,7 @@ export function SessionStartView(props: {
   taskId: string;
   host: string;
   sessionToken: string;
-  /** What the create flow offers a failed start (retry, rename the branch); n6 and n7 fill it. */
+  /** What the create flow offers a failed start (retry, rename the branch); n7 and n8 fill it. */
   failureActions?: (start: UseSessionStart) => React.ReactNode;
   /** The start succeeded: open its session, on its Agent tab. */
   onReady: (sessionId: string, host: string) => void;
