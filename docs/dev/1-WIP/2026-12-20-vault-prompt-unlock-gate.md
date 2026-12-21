@@ -105,12 +105,12 @@ slot until it goes idle or the daemon restarts.
 
 ## Scope
 
-- [ ] Restructure prerequisite: throttle + backoff into tddy-credentials, shared with `UnlockVault`
-- [ ] `open_from_prompt` (no slot)
-- [ ] `settle_vault` with three tries, cancel/decline/expiry, uninitialized refusal
-- [ ] Vault prompt kind, kind-agnostic prompt context, vault asker on the askpass endpoint
-- [ ] Start gate + `vault_unlock` start step, orchestrator routing
-- [ ] Inbox notice + start form + inbox item render the vault kind
+- [x] Restructure prerequisite: throttle + backoff into tddy-credentials, shared with `UnlockVault`
+- [x] `open_from_prompt` (no slot)
+- [x] `settle_vault` with three tries, cancel/decline/expiry, uninitialized refusal
+- [x] Vault prompt kind, kind-agnostic prompt context, vault asker on the askpass endpoint
+- [x] Start gate + `vault_unlock` start step, orchestrator routing
+- [x] Inbox notice + start form + inbox item render the vault kind
 
 ## Technical changes
 
@@ -179,8 +179,8 @@ n2 store's registry API, paused time for expiry; `settle_vault` unit tests with 
 - [x] Run acceptance tests (verify they fail)
 - [x] USER REVIEW — acceptance tests (orchestrator, operator AFK)
 - [x] TDD Red — write failing unit/integration tests
-- [ ] TDD Green — implement with quality code
-- [ ] Update documentation with progress
+- [x] TDD Green — implement with quality code
+- [x] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete
 - [ ] Run the touched packages' tests (`./test -p {package}` per package) — verify 100% pass
 - [ ] Validate changes (/validate-changes)
