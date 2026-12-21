@@ -15,6 +15,16 @@ impl DaemonSessionHost {
         self
     }
 
+    /// Throttle the launch gate's vault prompt through `throttle` (builder): the daemon's one
+    /// [`tddy_daemon_auth::UnlockThrottle`], shared with `UnlockVault`, so a wrong passphrase
+    /// typed into either counts against the same backoff (`#vault-prompt` 3/5). Without it a
+    /// start settles nothing and reads fail per-read, as before.
+    pub fn with_unlock_throttle(mut self, throttle: Arc<tddy_daemon_auth::UnlockThrottle>) -> Self {
+        self.debug_assert_rpc_families_not_installed("with_unlock_throttle");
+        self.installs.unlock_throttle = Some(throttle);
+        self
+    }
+
     /// Ask this `gh` for a Local gh project's identity and token (builder), instead of the one on
     /// the spawned child's `PATH`.
     pub fn with_github_cli(mut self, github_cli: tddy_host_service::GithubCli) -> Self {

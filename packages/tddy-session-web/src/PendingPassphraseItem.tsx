@@ -25,9 +25,9 @@
  */
 
 import React, { useState, useSyncExternalStore } from "react";
-import { PassphraseOperation } from "tddy-client-web/gen/activity_pb";
-import { HostPromptOperation } from "tddy-client-web/gen/host_pb";
-import { useAuth, useSelectedDaemon } from "tddy-client-web";
+import { PassphraseKind, PassphraseOperation } from "tddy-client-web/gen/activity_pb";
+import { HostPromptKind, HostPromptOperation } from "tddy-client-web/gen/host_pb";
+import { useAuth, useHostLabel, useSelectedDaemon } from "tddy-client-web";
 import {
   HostPassphraseDialog,
   OperatorPromptDialog,
@@ -72,6 +72,8 @@ function hostOperationOf(operation: PassphraseOperation): HostPromptOperation | 
       return HostPromptOperation.AGENT_GIT;
     case PassphraseOperation.TARGET_CONNECTION:
       return HostPromptOperation.TARGET_CONNECTION;
+    case PassphraseOperation.VAULT_SESSION_START:
+      return HostPromptOperation.VAULT_SESSION_START;
     default:
       return undefined;
   }
@@ -145,6 +147,8 @@ function PendingPassphraseAttention({
 
   const itemId = `session-pending-passphrase-${variant}-${sessionId}`;
   const unlockId = `session-pending-passphrase-unlock-${variant}-${sessionId}`;
+  const isVault = pending.kind === PassphraseKind.CREDENTIAL_VAULT;
+  const hostLabel = useHostLabel()(pending.daemonInstanceId);
 
   /** Send the ciphertext the dialog produced. The passphrase itself never leaves this component. */
   const answerPrompt = (encryptedAnswer: Uint8Array) => {
@@ -185,7 +189,7 @@ function PendingPassphraseAttention({
       onClick={() => setDialogOpen(true)}
       className="flex-shrink-0 rounded border border-yellow-600/40 px-1.5 py-0.5 text-[10px] leading-none text-yellow-600 hover:bg-yellow-500/10"
     >
-      Unlock key
+      {isVault ? "Unlock vault" : "Unlock key"}
     </button>
   );
 
@@ -197,7 +201,11 @@ function PendingPassphraseAttention({
         {variant === "row" ? (
           <span
             data-testid={itemId}
-            title="This session is waiting for a key passphrase"
+            title={
+              isVault
+                ? "This session is waiting for the credential vault passphrase"
+                : "This session is waiting for a key passphrase"
+            }
             className="flex flex-shrink-0 items-center gap-1"
           >
             {unlockControl}
@@ -208,7 +216,9 @@ function PendingPassphraseAttention({
             className="flex items-center gap-2 border-b border-border bg-yellow-500/10 px-3 py-1.5 text-xs text-yellow-600"
           >
             <span className="min-w-0 flex-1 truncate">
-              This session is waiting for a key passphrase.
+              {isVault
+                ? "This session is waiting for the credential vault passphrase."
+                : "This session is waiting for a key passphrase."}
             </span>
             {unlockControl}
           </div>
@@ -238,6 +248,8 @@ function PendingPassphraseAttention({
         {storePrompt !== null && dialogOpen && (
           <OperatorPromptDialog
             hostId={pending.daemonInstanceId}
+            kind={storePrompt.kind}
+            daemonLabel={hostLabel}
             subject={storePrompt.subject}
             local={storeAnswering.local}
             onSubmit={answerStorePrompt}
@@ -281,21 +293,27 @@ function PendingPassphraseAttention({
   }
 
   // The prompt is outstanding on its host but this operator's feed does not carry it: the feed is
-  // scoped to the GitHub user a prompt was raised for, so this is another operator's key.
+  // scoped to the GitHub user a prompt was raised for, so this is another operator's question.
   return variant === "row" ? (
     <span
       data-testid={itemId}
-      title="Another operator's key is holding this session"
+      title={
+        isVault
+          ? "Another operator's vault is holding this session"
+          : "Another operator's key is holding this session"
+      }
       className="flex-shrink-0 text-[10px] leading-none px-1.5 py-0.5 rounded bg-yellow-500/15 text-yellow-600"
     >
-      another operator's key
+      {isVault ? "another operator's vault" : "another operator's key"}
     </span>
   ) : (
     <div
       data-testid={itemId}
       className="border-b border-border bg-yellow-500/10 px-3 py-1.5 text-xs text-yellow-600"
     >
-      Another operator's key is holding this session.
+      {isVault
+        ? "Another operator's vault is holding this session."
+        : "Another operator's key is holding this session."}
     </div>
   );
 }

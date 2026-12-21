@@ -164,17 +164,31 @@ pub(crate) fn wire_kind(kind: PromptKind) -> HostPromptKind {
     match kind {
         PromptKind::SshKeyPassphrase => HostPromptKind::SshKeyPassphrase,
         PromptKind::DesktopCredentials => HostPromptKind::DesktopCredentials,
+        PromptKind::VaultPassphrase => HostPromptKind::VaultPassphrase,
     }
 }
 
-pub(crate) fn wire_operation(operation: tddy_ssh_key::KeyOperation) -> HostPromptOperation {
+pub(crate) fn wire_operation(
+    operation: crate::host_prompts::PromptOperation,
+) -> HostPromptOperation {
+    use crate::host_prompts::PromptOperation;
+    use tddy_accounts::VaultOperation;
     match operation {
-        tddy_ssh_key::KeyOperation::Clone => HostPromptOperation::Clone,
-        tddy_ssh_key::KeyOperation::Fetch => HostPromptOperation::Fetch,
-        tddy_ssh_key::KeyOperation::Push => HostPromptOperation::Push,
-        tddy_ssh_key::KeyOperation::WorktreeSync => HostPromptOperation::WorktreeSync,
-        tddy_ssh_key::KeyOperation::AddProject => HostPromptOperation::AddProject,
-        tddy_ssh_key::KeyOperation::AgentGit => HostPromptOperation::AgentGit,
-        tddy_ssh_key::KeyOperation::TargetConnection => HostPromptOperation::TargetConnection,
+        PromptOperation::Key(tddy_ssh_key::KeyOperation::Clone) => HostPromptOperation::Clone,
+        PromptOperation::Key(tddy_ssh_key::KeyOperation::Fetch) => HostPromptOperation::Fetch,
+        PromptOperation::Key(tddy_ssh_key::KeyOperation::Push) => HostPromptOperation::Push,
+        PromptOperation::Key(tddy_ssh_key::KeyOperation::WorktreeSync) => {
+            HostPromptOperation::WorktreeSync
+        }
+        PromptOperation::Key(tddy_ssh_key::KeyOperation::AddProject) => {
+            HostPromptOperation::AddProject
+        }
+        PromptOperation::Key(tddy_ssh_key::KeyOperation::AgentGit) => HostPromptOperation::AgentGit,
+        PromptOperation::Key(tddy_ssh_key::KeyOperation::TargetConnection) => {
+            HostPromptOperation::TargetConnection
+        }
+        PromptOperation::Vault(VaultOperation::SessionStart) => {
+            HostPromptOperation::VaultSessionStart
+        }
     }
 }

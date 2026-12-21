@@ -21,6 +21,8 @@
 
 mod open;
 mod pending;
+// Opening a locked vault from a prompt's answer, without an unlock slot (#vault-prompt 3/5).
+mod prompt_open;
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};

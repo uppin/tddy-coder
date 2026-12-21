@@ -41,6 +41,9 @@ log = "0.4"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 thiserror = "2"
+# The unlock throttle's bound on concurrent key derivations (#vault-prompt 3/5): moved here from
+# tddy-github so the vault prompt and `UnlockVault` share it. `sync` only; already in the tree.
+tokio = { version = "1", features = ["sync"] }
 
 [dev-dependencies]
 tempfile = "3"

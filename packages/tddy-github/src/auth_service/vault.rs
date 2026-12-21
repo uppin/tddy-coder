@@ -4,13 +4,11 @@
 //! each be read on their own; the public surface is unchanged and re-exported from there.
 
 use std::sync::Arc;
-use std::time::{Duration, Instant};
-
-use tokio::sync::{Semaphore, SemaphorePermit};
 
 use tddy_credentials::{
-    AccountId, CredentialRecord, ProviderId, SecretString, SessionVaults, UnlockKey, VaultError,
-    VaultState, FIRST_VERSION, MAX_PASSPHRASE_CHARS, MIN_PASSPHRASE_CHARS,
+    AccountId, CredentialRecord, ProviderId, SecretString, SessionVaults, ThrottleStopped,
+    Throttled, UnlockKey, VaultError, VaultState, FIRST_VERSION, MAX_PASSPHRASE_CHARS,
+    MIN_PASSPHRASE_CHARS,
 };
 use tddy_rpc::{require_this_machine, Code, RequestMetadata, Status};
 use tddy_service::proto::auth::{
@@ -18,73 +16,20 @@ use tddy_service::proto::auth::{
     VaultState as ProtoVaultState,
 };
 
-mod backoff;
-
-use backoff::PassphraseBackoff;
-pub use backoff::FREE_WRONG_PASSPHRASES;
-
-/// How many passphrase key derivations this service runs at once, whoever asked for them.
-///
-/// Each is Argon2id over 19 MiB, tens of milliseconds of one core. They run on tokio's blocking
-/// pool rather than on an RPC worker, and no more than this many at a time, so a flood of unlock
-/// attempts — from one user or many — queues behind them instead of starving every other RPC.
-const CONCURRENT_KEY_DERIVATIONS: usize = 2;
-
-/// What vault passphrases may cost this daemon: a bound on concurrent key derivations, and each
-/// user's backoff after wrong passphrases. One per auth service, which a daemon builds once.
-pub(super) struct UnlockThrottle {
-    derivations: Semaphore,
-    backoff: PassphraseBackoff,
+/// The shared throttle stopped: its key derivations are over because the daemon is shutting down.
+fn stopped_to_status(_: ThrottleStopped) -> Status {
+    Status::internal("the credential vault's key derivations have stopped")
 }
 
-impl Default for UnlockThrottle {
-    fn default() -> Self {
-        Self {
-            derivations: Semaphore::new(CONCURRENT_KEY_DERIVATIONS),
-            backoff: PassphraseBackoff::default(),
-        }
+/// A backoff still owed, as the RPC refusal naming the wait.
+fn throttled_to_status(login: &str, throttled: Throttled) -> Status {
+    Status {
+        code: Code::ResourceExhausted,
+        message: format!(
+            "too many wrong passphrases for the credential vault of '{login}'; retry after {} s",
+            throttled.whole_seconds()
+        ),
     }
-}
-
-impl UnlockThrottle {
-    /// A turn to derive a key; waits while [`CONCURRENT_KEY_DERIVATIONS`] others are running.
-    async fn turn(&self) -> Result<SemaphorePermit<'_>, Status> {
-        self.derivations
-            .acquire()
-            .await
-            .map_err(|_| Status::internal("the credential vault's key derivations have stopped"))
-    }
-
-    /// Refused, naming the wait, while `login` is still owed one for wrong passphrases. Asked once
-    /// a turn is held, so attempts that queued behind a derivation are judged by its outcome.
-    fn allow(&self, login: &str) -> Result<(), Status> {
-        match self.backoff.retry_after(login, Instant::now()) {
-            None => Ok(()),
-            Some(wait) => Err(Status {
-                code: Code::ResourceExhausted,
-                message: format!(
-                    "too many wrong passphrases for the credential vault of '{login}'; retry \
-                     after {} s",
-                    whole_seconds(wait)
-                ),
-            }),
-        }
-    }
-
-    /// Count what an unlock attempt by `login` came to: a wrong passphrase extends their wait, a
-    /// right one ends it.
-    fn record<T>(&self, login: &str, outcome: &Result<T, VaultError>) {
-        match outcome {
-            Ok(_) => self.backoff.right(login),
-            Err(VaultError::Locked) => self.backoff.wrong(login, Instant::now()),
-            Err(_) => {}
-        }
-    }
-}
-
-/// `wait` rounded up to whole seconds, so a retry after the stated time is never still refused.
-fn whole_seconds(wait: Duration) -> u64 {
-    wait.as_secs() + u64::from(wait.subsec_nanos() > 0)
 }
 
 /// Run a vault operation that derives a key from a passphrase on tokio's blocking pool.
@@ -339,8 +284,14 @@ impl<P: GitHubOAuthProvider> AuthServiceImpl<P> {
         if req.create {
             check_new_passphrase(&passphrase)?;
         }
-        let _turn = self.unlock_throttle.turn().await?;
-        self.unlock_throttle.allow(&login)?;
+        let _turn = self
+            .unlock_throttle
+            .turn()
+            .await
+            .map_err(stopped_to_status)?;
+        self.unlock_throttle
+            .allow(&login)
+            .map_err(|throttled| throttled_to_status(&login, throttled))?;
         let (create, subject) = (req.create, login.clone());
         let opened = derive_off_the_executor(move || {
             if create {
@@ -374,7 +325,11 @@ impl<P: GitHubOAuthProvider> AuthServiceImpl<P> {
         let vaults = self.vaults_to_unlock()?;
         check_passphrase_length(&new_passphrase)?;
         check_new_passphrase(&new_passphrase)?;
-        let _turn = self.unlock_throttle.turn().await?;
+        let _turn = self
+            .unlock_throttle
+            .turn()
+            .await
+            .map_err(stopped_to_status)?;
         let subject = login.clone();
         let reset = derive_off_the_executor(move || vaults.reset(&subject, &new_passphrase))
             .await?

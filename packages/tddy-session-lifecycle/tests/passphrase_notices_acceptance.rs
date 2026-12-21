@@ -16,7 +16,7 @@ use tddy_core::session_metadata::{write_session_metadata, SessionMetadata};
 use tddy_daemon_kernel::session_notification::{KeyOperation, PassphraseNotice};
 use tddy_daemon_kernel::SessionsBaseResolver;
 use tddy_host_service::host_prompts::{
-    HostPromptRegistry, InMemoryHostPromptRegistry, PromptIssue, PromptKind,
+    HostPromptRegistry, InMemoryHostPromptRegistry, PromptAbout, PromptIssue, PromptKind,
 };
 use tddy_host_service::host_registry::now_unix_ms;
 use tddy_session_lifecycle::passphrase_notices::PassphraseNoticePublisher;
@@ -75,13 +75,14 @@ impl AHost {
             session_id: Some(SESSION.to_string()),
             operation: tddy_ssh_key::KeyOperation::Clone,
         };
+        let about = PromptAbout::from(&context);
         self.prompts
             .issue_with(PromptIssue {
                 issued_for: ADA_ON_GITHUB,
                 kind: PromptKind::SshKeyPassphrase,
                 subject: THE_KEY,
                 ttl,
-                context: Some(&context),
+                context: Some(&about),
                 now_unix_ms: now_unix_ms(),
             })
             .prompt_id
@@ -267,5 +268,64 @@ async fn a_prompt_with_no_session_publishes_nothing() {
             .map(|n| n.passphrase.as_ref().map(|p| p.prompt_id.clone()))
             .collect::<Vec<_>>(),
         vec![Some(session_prompt)]
+    );
+}
+
+// -- a credential vault's passphrase (`#vault-prompt` 3/5) ----------------------------------------
+
+/// What the operator calls the daemon raising the vault prompt.
+const DAEMON_LABEL: &str = "workstation";
+
+#[tokio::test]
+async fn a_vault_prompt_in_the_inbox_names_the_vault_and_the_daemon() {
+    use tddy_accounts::{
+        VaultOperation, VaultPassphraseAsker, VaultPassphraseRequest, VaultPromptAbout,
+    };
+    use tddy_daemon_kernel::session_notification::PassphraseKind;
+    use tddy_host_service::askpass::AskpassEndpoint;
+    use tddy_host_service::host_keypair::FileHostKeypair;
+
+    // Given a session named fix-login, owned by ada, on a daemon whose askpass endpoint raises
+    // its prompts
+    let host = a_host_with_the_session("fix-login");
+    let keys = tempfile::tempdir().unwrap();
+    let endpoint = AskpassEndpoint::new(
+        host.prompts.clone(),
+        Arc::new(FileHostKeypair::new(keys.path())),
+    );
+
+    // When the session's start asks ada for her locked vault's passphrase (and nobody answers
+    // while the inbox is read)
+    let asking = endpoint.ask(VaultPassphraseRequest {
+        operator: ADA_ON_GITHUB,
+        daemon_label: DAEMON_LABEL,
+        wait: tddy_ssh_key::PromptWait::AtStart,
+        about: VaultPromptAbout {
+            session_id: Some(SESSION.to_string()),
+            operation: VaultOperation::SessionStart,
+        },
+        attempt: 1,
+    });
+    let published = tokio::select! {
+        _ = asking => panic!("nobody answered, so the ask cannot have ended"),
+        published = host.the_notifications(1) => published,
+    };
+
+    // Then ada's inbox says the session waits on her credential vault on that daemon, as a vault
+    // notice — never as a key's
+    let notice = &published[0];
+    assert_eq!(
+        (
+            notice.text.as_str(),
+            notice.kind,
+            notice.source,
+            notice.passphrase.as_ref().map(|passphrase| passphrase.kind),
+        ),
+        (
+            "🔐 Session fix-login: waits for your credential vault passphrase on workstation",
+            SessionNotificationKind::AttentionRequired,
+            SessionNotificationSource::PendingPassphrase,
+            Some(PassphraseKind::CredentialVault),
+        )
     );
 }

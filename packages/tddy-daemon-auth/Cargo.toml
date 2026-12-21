@@ -59,3 +59,7 @@ tempfile = "3"
 # `dependency_graph::WorkspaceGraph`, which `tests/dependency_boundary_unit.rs` walks the workspace
 # with. Workspace-internal.
 tddy-testing-commons = { path = "../tddy-testing-commons" }
+# The vault gate a session start passes, sharing the auth service's unlock throttle
+# (`vault_backoff_shared_acceptance`, #vault-prompt 3/5).
+tddy-accounts = { path = "../tddy-accounts" }
+tddy-ssh-key = { path = "../tddy-ssh-key" }

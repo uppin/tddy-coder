@@ -76,7 +76,8 @@ feed ([Add a key](../web/hosts-screen-add-key.md)).
 - **Where it shows.** The sessions drawer row and the session view render an "Unlock key" item that
   opens the passphrase dialog bound to **that** prompt id — a later prompt on the same host never
   replaces the one the item was raised for. A notification whose prompt that feed does not carry
-  reads as another operator's key and offers no dialog.
+  reads as another operator's key and offers no dialog. A vault prompt's item reads "Unlock vault"
+  and names the daemon whose vault is locked; it answers through the store the same way.
 - **The Desktop shows it.** Tddy Desktop turns it into a native notification with sound, routed to
   the session, suppressed by a focused window on it
   ([Native notifications](../desktop/tddy-desktop-tauri.md#native-notifications)).

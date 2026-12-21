@@ -134,6 +134,15 @@ pub struct LaunchSessions {
     /// Where a clone's `SSH_ASKPASS` helper asks for a key passphrase. `None` on a host without a
     /// daemon runtime, whose SSH clones are then given no helper.
     pub askpass: Option<Arc<tddy_host_service::askpass::AskpassEndpoint>>,
+    /// The daemon's open credential vaults. `None` on a host that keeps none, whose starts read
+    /// no vault and settle nothing (`#vault-prompt` 3/5).
+    pub vaults: Option<Arc<tddy_credentials::SessionVaults>>,
+    /// The daemon's one throttle over vault passphrases, shared with `UnlockVault`. `None` on a
+    /// host with none wired, whose starts settle nothing and read fail per-read, as before.
+    pub unlock_throttle: Option<Arc<tddy_credentials::UnlockThrottle>>,
+    /// What the operator calls this daemon (its durable base instance id): the vault texts name
+    /// it. Surfaces that show a directory label resolve it from here.
+    pub daemon_label: String,
     pub workspace_sandboxes:
         Arc<tddy_daemon_sandbox::workspace_tool_sandbox::WorkspaceSandboxRegistry>,
     /// The relay's idle tracker, bumped on every RPC this topic serves.

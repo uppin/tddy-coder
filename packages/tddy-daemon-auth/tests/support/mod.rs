@@ -97,6 +97,19 @@ impl ADaemon {
         )
     }
 
+    /// A fresh daemon process whose `UnlockVault` is throttled through `throttle` — the daemon's
+    /// one throttle, which its vault passphrase prompt shares (`#vault-prompt` 3/5).
+    pub fn running_sharing(
+        &self,
+        throttle: Arc<tddy_credentials::UnlockThrottle>,
+    ) -> ARunningDaemon {
+        let running = self.running();
+        ARunningDaemon {
+            service: running.service.with_unlock_throttle(throttle),
+            vaults: running.vaults,
+        }
+    }
+
     fn running_with(&self, vaults: SessionVaults) -> ARunningDaemon {
         let key = DaemonSigningKey::load_or_generate(&self.home.path().join("signing.key"))
             .expect("the daemon's signing key loads");

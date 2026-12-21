@@ -80,9 +80,11 @@ mod start_cut_branch;
 pub mod start_deadline;
 pub mod start_keepalive;
 pub mod start_key_unlock;
+// The start's credential vault gate (#vault-prompt 3/5).
 pub mod start_request_checks;
 mod start_task;
 pub mod start_task_log;
+pub mod start_vault_unlock;
 pub mod stop_target;
 pub mod svc_ensure_project_available_for_start;
 pub mod svc_ensure_project_home;

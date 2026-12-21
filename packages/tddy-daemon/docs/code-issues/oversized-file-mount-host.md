@@ -20,6 +20,7 @@ obvious seams; the daemon is wiring-only by its AGENTS.md, so the split is a mec
 | 2026-12-19 | 534 → 536 | #1251 (`#supervised-rpi5` 3/5): +2 — the `ssh_agent::set_user_runner(...)` wiring lines on the `BackendUserRunner` build. Touched, not closed |
 | 2026-12-19 | 536 → 539 | #1252 (`#supervised-rpi5` 4/5): +3 — the `service_util::set_spawn_backend(...)` wiring lines. Touched, not closed |
 | 2026-12-19 | 539 → 543 | #1253 (`#supervised-rpi5` 5/5): +4 — the `SpawnBackendChoice` wiring into `CliSessionManager` / `HostCodingAgents`. Touched, not closed; the split stays deferred by operator decision (2026-12-19, PR #1253 wrap) |
+| 2026-12-21 | 543 → 548 (+5) | #1274 (`#vault-prompt` 3/5): the vaults + shared throttle wiring on the served build, so the start's vault gate reads them. Planned scope; the split stays deferred by the 2026-12-19 operator decision |
 
 ## What would close it
 

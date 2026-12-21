@@ -99,6 +99,13 @@ systemd — so a live PR read as "no PR".
   call, or loopback HTTP with no forwarding header — and refuse any other caller with
   `permission_denied` before anything is derived, before a throttle turn, and before a wrong attempt
   is counted. The web listener stays network-reachable; the rule is per call, not a bind.
+- **A start settles the vault before it resolves anything from it.** An open vault passes
+  at once. A locked one raises a vault passphrase prompt for the session's owner and the start
+  waits, reporting a `vault_unlock` step naming the daemon. The answer opens the vault **without**
+  an unlock slot — no lineage presents a key later — and counts against the same per-login backoff
+  as `UnlockVault`, so the prompt is no second guessing path: three wrong answers fail the start
+  naming the vault and the daemon. A cancel, a decline or an expiry stops the start at once, and a
+  vault that was never created fails it with no prompt, as before.
 - **A restart need not ask for the passphrase.** The dashboard keeps its unlock key in
   `localStorage` beside the refresh token and refreshes on page load when it holds one; the refresh
   reopens the vault through that lineage's slot, rotates the slot and returns the new key. The key a

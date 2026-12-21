@@ -85,6 +85,10 @@ pub(crate) struct HostInstalls {
     /// sealed — the credential the PR-status reads act with. `None` (no `auth_storage` configured)
     /// means a real login's PR status reads as *unavailable*, never as "no PR".
     pub(super) credential_vaults: Option<Arc<tddy_daemon_auth::SessionVaults>>,
+    /// The daemon's one throttle over vault passphrases, shared with `UnlockVault`. `None`
+    /// (unwired) means a start settles nothing — the launch gate's vault prompt has nothing to
+    /// throttle through — and vault reads fail per-read, as before `#vault-prompt` 3/5.
+    pub(super) unlock_throttle: Option<Arc<tddy_daemon_auth::UnlockThrottle>>,
     /// This daemon's session-token signer and the verifier for every daemon's tokens — the same
     /// value `tddy_daemon_auth::build_auth_entries_with` built the RPC gate from. What mints an
     /// agent's own credential for a split or jailed-codebase session. `None` means this daemon

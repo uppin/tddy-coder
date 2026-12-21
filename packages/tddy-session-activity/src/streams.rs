@@ -15,9 +15,9 @@ use tddy_core::agent_activity::AgentActivityRecord;
 use tddy_service::proto::acp::AcpAgentMessage;
 use tddy_service::proto::activity::{
     AcpReplayFrame, AgentActivityRecord as ProtoAgentActivityRecord,
-    NotificationLevel as ProtoNotificationLevel, PassphraseNotice as ProtoPassphraseNotice,
-    PassphraseOperation as ProtoPassphraseOperation, QuestionNotice as ProtoQuestionNotice,
-    QuestionNoticeItem as ProtoQuestionNoticeItem,
+    NotificationLevel as ProtoNotificationLevel, PassphraseKind as ProtoPassphraseKind,
+    PassphraseNotice as ProtoPassphraseNotice, PassphraseOperation as ProtoPassphraseOperation,
+    QuestionNotice as ProtoQuestionNotice, QuestionNoticeItem as ProtoQuestionNoticeItem,
     QuestionNoticeOption as ProtoQuestionNoticeOption, SessionEndNotice as ProtoSessionEndNotice,
     SessionNotificationEvent, SessionNotificationKind as ProtoSessionNotificationKind,
     SessionNotificationSource as ProtoSessionNotificationSource,
@@ -27,7 +27,7 @@ use tokio::sync::broadcast::Receiver;
 use tokio::sync::mpsc::UnboundedSender;
 
 use tddy_daemon_kernel::session_notification::{
-    KeyOperation, NotificationLevel, PassphraseNotice, QuestionNotice,
+    KeyOperation, NotificationLevel, PassphraseKind, PassphraseNotice, QuestionNotice,
 };
 
 use crate::session_notifications::{
@@ -107,14 +107,22 @@ pub fn session_notification_event(notification: SessionNotification) -> SessionN
     }
 }
 
-/// A pending key passphrase on the wire: a field-for-field copy of the kernel's notice.
+/// A pending key passphrase on the wire: a field-for-field copy of the kernel's notice. A
+/// vault prompt's notice reports `VAULT_SESSION_START`: no key operation applies to one.
 fn proto_passphrase_notice(notice: &PassphraseNotice) -> ProtoPassphraseNotice {
     ProtoPassphraseNotice {
         daemon_instance_id: notice.daemon_instance_id.clone(),
         prompt_id: notice.prompt_id.clone(),
-        operation: proto_passphrase_operation(notice.operation) as i32,
+        operation: match notice.kind {
+            PassphraseKind::CredentialVault => ProtoPassphraseOperation::VaultSessionStart,
+            PassphraseKind::SshKey => proto_passphrase_operation(notice.operation),
+        } as i32,
         expires_at_unix_ms: notice.expires_at_unix_ms,
         resolved: notice.resolved,
+        kind: match notice.kind {
+            PassphraseKind::SshKey => ProtoPassphraseKind::SshKey,
+            PassphraseKind::CredentialVault => ProtoPassphraseKind::CredentialVault,
+        } as i32,
     }
 }
 

@@ -13,6 +13,7 @@ the `PromptEvent` feed and `operator_prompt_store.rs` are the seams a split woul
 | Run | Production lines | Note |
 |---|---|---|
 | 2026-12-20 | 441 → 565 | first detection, at the gate; #1271 grew it by 124 lines |
+| 2026-12-21 | 565 → 571 (+6) | #1274 (`#vault-prompt` 3/5): the kind-agnostic `PromptAbout` (`about.rs`, re-exported here) generalising `PendingPrompt.context` off the key type, plus the `VaultPassphrase` kind arm. Planned scope; the split stays deferred — n4 extends the feed to peers through this file (`docs/dev/todo/2026-12-20-vault-prompt-operator-prompt-store-deferred-splits.md`) |
 
 ## What the tool found
 

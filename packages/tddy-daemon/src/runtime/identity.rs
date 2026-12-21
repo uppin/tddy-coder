@@ -31,6 +31,9 @@ pub(super) struct Identity {
     pub(super) caller_resolver: tddy_daemon_kernel::SessionCallerResolver,
     pub(super) session_tokens: SessionTokens,
     pub(super) credential_vaults: Option<Arc<SessionVaults>>,
+    /// The daemon's one throttle over vault passphrases — the `Arc` the auth entries throttle
+    /// `UnlockVault` through, shared with the launch gate's vault prompt (`#vault-prompt` 3/5).
+    pub(super) unlock_throttle: Arc<tddy_daemon_auth::UnlockThrottle>,
     pub(super) advertised_signing_key: AdvertisedSigningKey,
     pub(super) rpc_entries: Vec<tddy_rpc::ServiceEntry>,
 }
@@ -103,6 +106,7 @@ impl Identity {
             caller_resolver: session.caller_resolver,
             session_tokens: session.tokens,
             credential_vaults: auth_result.credential_vaults,
+            unlock_throttle: auth_result.unlock_throttle,
             advertised_signing_key,
             rpc_entries,
         })

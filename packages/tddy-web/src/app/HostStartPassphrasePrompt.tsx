@@ -36,7 +36,8 @@ export function HostStartPassphrasePrompt({
   sessionToken,
 }: HostStartPassphrasePromptProps): React.ReactElement | null {
   // The daemon that served this page answers its own prompts through its prompt store.
-  const { servingInstanceId } = useSelectedDaemonSource();
+  const { daemons, servingInstanceId } = useSelectedDaemonSource();
+  const daemonLabel = daemons.find((daemon) => daemon.instanceId === instanceId)?.label;
   const viaStore = servingInstanceId !== undefined && servingInstanceId === instanceId;
 
   const { prompt, answering, acceptChangedKey, answer, cancel } = useHostPromptAnswer(
@@ -94,6 +95,8 @@ export function HostStartPassphrasePrompt({
   return (
     <OperatorPromptDialog
       hostId={instanceId}
+      kind={storePrompt.kind}
+      daemonLabel={daemonLabel}
       subject={storePrompt.subject}
       expiresAtUnixMs={storePrompt.expiresAtUnixMs}
       local={storeAnswering.local}

@@ -37,6 +37,7 @@ mod kdf;
 pub mod record;
 pub mod secret;
 pub mod sessions;
+pub mod unlock_throttle;
 pub mod vault;
 
 pub use record::{AccountId, CredentialRecord, ProviderId, Tombstone, VaultEntry, FIRST_VERSION};
@@ -44,6 +45,7 @@ pub use secret::{SecretBytes, SecretString};
 pub use sessions::{
     Clock, Reset, Retained, SessionVaults, VaultState, PENDING_LOGIN_LIFETIME, ROTATION_GRACE,
 };
+pub use unlock_throttle::{ThrottleStopped, Throttled, UnlockThrottle, FREE_WRONG_PASSPHRASES};
 pub use vault::{
     CredentialStore, SessionVault, UnlockKey, VaultError, MAX_PASSPHRASE_CHARS,
     MAX_SET_ASIDE_VAULTS, MAX_UNLOCK_SLOTS, MIN_PASSPHRASE_CHARS,

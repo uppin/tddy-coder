@@ -142,6 +142,7 @@ fn step_name_and_label(step: Step) -> Option<(&'static str, &'static str)> {
         Step::SemanticIndex => Some(("semantic_index", "Semantic index")),
         Step::Agent => Some(("agent", "Agent")),
         Step::KeyUnlock => Some(("key_unlock", "Unlocking SSH key")),
+        Step::VaultUnlock => Some(("vault_unlock", "Unlocking credential vault")),
         Step::Reattach => Some(("reattach", "Reattaching")),
         Step::SessionFiles => Some(("session_files", "Session files")),
         Step::Unspecified => None,

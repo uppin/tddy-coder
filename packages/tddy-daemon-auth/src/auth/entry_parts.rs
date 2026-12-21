@@ -5,7 +5,7 @@ use crate::auth::GitHubProviderKind;
 use crate::auth::LiveKitTokenServiceImpl;
 use crate::signing_key::{auth_storage_looser_than_owner_only_on, SessionTokens};
 use std::sync::Arc;
-use tddy_credentials::SessionVaults;
+use tddy_credentials::{SessionVaults, UnlockThrottle};
 use tddy_daemon_extensions::RoomTokenMinter;
 use tddy_daemon_kernel::config::{DaemonConfig, GitHubConfig};
 use tddy_daemon_kernel::SessionUserResolver;
@@ -20,6 +20,7 @@ pub(super) fn provider_auth_entry(
     redirect_uri: &str,
     tokens: &SessionTokens,
     credential_vaults: Option<Arc<SessionVaults>>,
+    unlock_throttle: Arc<UnlockThrottle>,
     admission: Option<Arc<dyn LoginAdmission>>,
 ) -> Option<ServiceEntry> {
     let entry = match github_provider_kind(github)? {
@@ -35,6 +36,7 @@ pub(super) fn provider_auth_entry(
                 stub,
                 tokens,
                 credential_vaults,
+                unlock_throttle,
                 admission,
                 without_passphrase,
             )
@@ -48,6 +50,7 @@ pub(super) fn provider_auth_entry(
             RealGitHubProvider::new(client_id, secret, redirect_uri),
             tokens,
             credential_vaults,
+            Arc::clone(&unlock_throttle),
             admission,
             false,
         ),
@@ -55,6 +58,7 @@ pub(super) fn provider_auth_entry(
             RealGitHubProvider::new_public(client_id),
             tokens,
             credential_vaults,
+            unlock_throttle,
             admission,
             false,
         ),

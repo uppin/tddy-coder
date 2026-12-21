@@ -99,6 +99,7 @@ fn step_of(phase: &StartPhase) -> Option<StartStep> {
         Step::Reattach => "reattach",
         Step::SessionFiles => "session_files",
         Step::KeyUnlock => "key_unlock",
+        Step::VaultUnlock => "vault_unlock",
         Step::Unspecified => return None,
     };
     let status = match Boundary::try_from(phase.boundary).ok()? {

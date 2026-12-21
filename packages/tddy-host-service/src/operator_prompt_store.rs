@@ -178,9 +178,11 @@ async fn pump_operator_prompts(
 ) {
     // The outstanding ones are read after the subscription above, so a prompt issued between the
     // two is delivered by the feed rather than falling into the gap. One issued exactly there
-    // arrives twice — once primed, once followed — and the feed's readers treat a repeat as the
-    // prompt it already shows.
+    // would arrive twice — once primed, once followed — and a consumer counting prompts would
+    // read the repeat as a second prompt, so the pump sends each prompt id once.
+    let mut sent = std::collections::HashSet::new();
     for prompt in prompts.pending(&subscriber, crate::host_registry::now_unix_ms()) {
+        sent.insert(prompt.prompt_id.clone());
         if tx
             .send(Ok(OperatorPromptUpdate {
                 update: Some(Update::Issued(as_shown(&prompt, &daemon_instance_id))),
@@ -227,6 +229,10 @@ async fn pump_operator_prompts(
             _ => continue,
         };
         let update = if let Some(prompt) = issued {
+            // Already primed above: the repeat the prime/follow gap would otherwise deliver.
+            if !sent.insert(prompt.prompt_id.clone()) {
+                continue;
+            }
             OperatorPromptUpdate {
                 update: Some(Update::Issued(as_shown(&prompt, &daemon_instance_id))),
             }

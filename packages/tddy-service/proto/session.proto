@@ -155,6 +155,9 @@ message StartPhase {
     // Waiting for the operator to unlock an SSH key the start needs: the passphrase prompt tddy
     // raised is open. Its `detail` names the key and the machine.
     STEP_KEY_UNLOCK = 7;
+    // Waiting for the operator to unlock their credential vault on this daemon, which is locked
+    // (#vault-prompt 3/5). Its `detail` names the vault's owner and the daemon.
+    STEP_VAULT_UNLOCK = 8;
   }
   enum Boundary {
     BOUNDARY_UNSPECIFIED = 0;
