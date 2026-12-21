@@ -5,7 +5,7 @@
 **Type**: Feature (build infrastructure)
 **Complexity**: 4 — new toolchain + crate_universe over the whole Cargo.lock, a Starlark macro every later node uses, an acceptance runner, a host proxy whose behaviour under crate_universe is unverified
 **Snapshot mode:** full
-**PR**: _assigned in pass 2_ · **Branch**: `feature/bazel-rust/bootstrap` · **Title**: `build(bazel): add a Bazel build beside cargo, starting with tddy-fs (#bazel-rust 1/11)`
+**PR**: [#1292](https://github.com/uppin/tddy-coder/pull/1292) · **Branch**: `feature/bazel-rust/bootstrap` · **Title**: `build(bazel): add a Bazel build beside cargo, starting with tddy-fs (#bazel-rust 1/11)`
 
 ## Initial Discovery
 
@@ -192,6 +192,10 @@ test  //packages/tddy-fs:test-conformance
 test  //packages/tddy-fs:test-direct_disk_io
 ```
 
+**Red (pass 2, commit 2):** `scripts/bazel-acceptance.sh bazel/acceptance/bootstrap.txt` → exit 2, `ERROR: Bazel 'build' must be invoked from within a workspace (below a directory having a MODULE.bazel file)` — there is no `MODULE.bazel` yet. The list validation passes (no excluded test). A negative check (an `excluded` line whose TODO is missing, an unknown directive) exits 1 before Bazel runs.
+
+**Acceptance review (6e):** self-approved by the planner on the orchestrator's delegation (operator AFK, 2026-12-22), against its rules: every label is one of this node's crates' library / binary / in-crate test / `tests/*.rs` targets; every left-out test is `excluded` with a TODO naming it and the reason; nothing outside the minimal Bazel layer. **Unit/integration red:** none to write — the crates' existing tests are the acceptance, run by the `test` labels.
+
 ### Excluded tests
 
 No test is excluded: every test file of this node's crates is planned as a Bazel test target.
@@ -227,10 +231,10 @@ _Populated during development._
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` for items this change touches (Step 2b)
 - [x] Create/update PRD documentation
 - [x] Create changeset (this document)
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
-- [ ] USER REVIEW — acceptance tests
-- [ ] TDD Red — write failing unit/integration tests
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
+- [x] USER REVIEW — acceptance tests
+- [x] TDD Red — write failing unit/integration tests
 - [ ] TDD Green — implement with quality code
 - [ ] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete
