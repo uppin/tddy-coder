@@ -139,7 +139,9 @@ directory, so when stat-ing the path is refused (`EACCES`) the owner is read fro
 user's, which is what creation step 4 ensures. It sets close-on-exec and serves the socket where it is. It
 never binds or replaces an inherited socket, and never removes one — a daemon that stops closes its
 copy of the listener and leaves the file to the supervisor, which hands it to the next daemon it starts.
-If the file vanishes the daemon says to map the user in `users.yaml` and restart the supervisor. Code:
+For the same reason the daemon never stats the path after adopting it: it records no file identity for
+a handed socket, and treats it as served for as long as its listener accepts. If that listener stops
+accepting, the daemon says to map the user in `users.yaml` and restart the supervisor. Code:
 `tddy-daemon-kernel`'s `owner_socket.rs` (`descriptors_named`, `adopt_descriptor`, `vet`,
 `require_listening`), used by `agent_tool_sockets.rs` (`user_socket_fds`, `adopt_user_descriptors`).
 
