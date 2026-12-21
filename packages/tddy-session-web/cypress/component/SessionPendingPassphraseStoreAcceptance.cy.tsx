@@ -120,6 +120,7 @@ describe("A session's pending passphrase answered through the serving daemon's s
           daemonInstanceId: THIS_HOST.instanceId,
           promptId: PROMPT_ID,
           answer: PASSPHRASE,
+          answerBytes: new TextEncoder().encode(PASSPHRASE),
         },
       ]),
     );

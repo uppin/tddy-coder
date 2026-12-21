@@ -199,6 +199,7 @@ function expectTheAnswerInTheStore(store: OperatorPromptStoreDouble, host: Daemo
         daemonInstanceId: host.instanceId,
         promptId: PROMPT_ID,
         answer: PASSPHRASE,
+        answerBytes: new TextEncoder().encode(PASSPHRASE),
       },
     ]),
   );

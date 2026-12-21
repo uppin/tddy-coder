@@ -62,7 +62,7 @@ const METHODS: Record<
   [DesktopAuthMethod.RDP_NLA]: { label: "RDP (NLA)", username: true, domain: true, strength: 6 },
   [DesktopAuthMethod.APPLE_REMOTE_DESKTOP]: {
     label: "Apple Remote Desktop",
-    username: false,
+    username: true,
     domain: false,
     strength: 5,
   },

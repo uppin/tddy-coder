@@ -116,6 +116,7 @@ describe("Passphrase prompt during a session start", () => {
           daemonInstanceId: CLONING_HOST,
           promptId: "prompt-1",
           answer: PASSPHRASE,
+          answerBytes: new TextEncoder().encode(PASSPHRASE),
         },
       ]),
     );

@@ -80,6 +80,7 @@ describe("A start on a daemon whose credential vault is locked", () => {
           daemonInstanceId: SERVING_HOST.instanceId,
           promptId: "prompt-vault-1",
           answer: PASSPHRASE,
+          answerBytes: new TextEncoder().encode(PASSPHRASE),
         },
       ]),
     );
