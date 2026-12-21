@@ -165,9 +165,11 @@ account the default for exactly those harnesses:
 
 At start, a **claude-cli**, **opencode-cli** or **muse-cli** session that names neither an account nor "built in"
 runs on the owner's default for its harness. An explicit choice — an account, or "Anthropic (built
-in)" — wins and does not read the default at all. While the owner's vault is **locked**, a start that
-names nothing is refused (`FAILED_PRECONDITION`) rather than run on the vendor the default may have
-been chosen to avoid; an absent or uninitialized vault has no default. A sandboxed claude-cli start
+in)" — wins and does not read the default at all. A start settles the vault before reading the
+default: a locked one raises the vault passphrase prompt for the owner
+([session-auth.md](session-auth.md)). While the owner's vault is **locked** and nobody can be asked,
+a start that names nothing is refused (`FAILED_PRECONDITION`) rather than run on the vendor the
+default may have been chosen to avoid; an absent or uninitialized vault has no default. A sandboxed claude-cli start
 whose default is an account is refused like one that names the account, since a sandbox cannot run on
 an account yet. Tool sessions decide from the session-level choice only
 ([backlog](../../dev/todo/2026-10-22-tool-session-starts-ignore-the-provider-default.md)).

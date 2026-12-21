@@ -410,6 +410,10 @@ application runs as.
 - it is about a pending question (`request_id`) whose notice was the last one shown for that
   session, however the later report is worded.
 
+A vault passphrase prompt surfaces the same way: its notification routes to the orchestrating
+session for a start an agent tool made, while a form start publishes nothing and the form's own
+dialog asks instead.
+
 **A click opens the session.** Clicking a notification brings the dashboard window to the front
 and opens that session, `#/sessions/<id>?host=<instance>`. Each notification carries its session id
 and host as its payload; a click on anything else — an action that is not a click on the

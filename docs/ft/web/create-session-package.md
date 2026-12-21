@@ -19,7 +19,7 @@ shown while a start clones over SSH.
   ([session-agent-catalog-fan-out.md](session-agent-catalog-fan-out.md),
   [tool-session-model-selection.md](tool-session-model-selection.md),
   [web-workspace-setup.md](web-workspace-setup.md)).
-- A start that asks for a key passphrase shows the Hosts screen's dialog over the form, as before.
+- A start that asks for a key passphrase shows the Hosts screen's dialog over the form, as before. A start whose vault is locked shows it too — "Unlock the credential vault on <daemon>" — answered through the serving daemon's prompt store.
 - A **"With work queue"** checkbox (`create-session-with-work-queue`, unchecked by default) starts
   the session owning an empty work queue (`StartSessionRequest.with_work_queue`). A queue is created
   only at start, so a session started without it has none — and no work queue sidebar
