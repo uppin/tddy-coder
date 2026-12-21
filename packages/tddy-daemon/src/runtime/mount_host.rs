@@ -440,6 +440,11 @@ impl BuildContext {
             tddy_daemon_auth::vault_lifetimes::spawn_credential_sweep(&vaults);
             connection_impl = connection_impl.with_credential_vaults(vaults);
         }
+        // The same throttle the auth entries gate `UnlockVault` through: the launch gate's
+        // vault prompt shares it, so a wrong passphrase typed into either counts against the
+        // same backoff (`#vault-prompt` 3/5).
+        connection_impl =
+            connection_impl.with_unlock_throttle(Arc::clone(&self.identity.unlock_throttle));
         // The families served above the host are built from it and installed on it **last**:
         // they share its `Arc`s, so a `with_*` after this line would leave them holding the value
         // it replaced (`tddy_daemon_rpc::families`).

@@ -25,6 +25,7 @@ use tddy_agent_launch::session_ssh_key::{
 use tddy_core::toolcall::{
     start_toolcall_listener_with_handlers, ListenerHandlers, SshKeyHandler, SshKeyResponse,
 };
+use tddy_host_service::host_prompts::PromptAbout;
 use tddy_host_service::host_registry::now_unix_ms;
 use tddy_ssh_key::{
     AskpassOutcome, KeyOperation, OperatorPassphrase, PassphraseRequest, PromptContext,
@@ -93,10 +94,10 @@ async fn the_owner_is_asked_for_ten_minutes_with_the_session_and_agent_git_conte
     );
     assert_eq!(
         raised[0].context,
-        Some(PromptContext {
+        Some(PromptAbout::from(&PromptContext {
             session_id: Some(SESSION.to_string()),
             operation: KeyOperation::AgentGit,
-        })
+        }))
     );
 }
 

@@ -436,6 +436,11 @@ impl LaunchSessions {
             return Ok(started);
         }
 
+        // The vault a start on this daemon reads is settled once, here, before the CLI/tool
+        // dispatch: a locked one is asked for now, so every later vault read in the start finds
+        // it open (`#vault-prompt` 3/5).
+        self.settle_the_start_vault(&req, progress, bounds).await?;
+
         // Every CLI agent starts through the one spec-driven launch; which agent a session type
         // names is read from the host's registry, never from the session type's spelling. The
         // no-agent launch returned above, so what is left is a `tddy-coder` tool session.

@@ -7,8 +7,8 @@ use std::sync::Arc;
 
 use tddy_credentials::{
     AccountId, CredentialRecord, ProviderId, SecretString, SessionVaults, ThrottleStopped,
-    Throttled, UnlockKey, VaultError, VaultState, FIRST_VERSION,
-    MAX_PASSPHRASE_CHARS, MIN_PASSPHRASE_CHARS,
+    Throttled, UnlockKey, VaultError, VaultState, FIRST_VERSION, MAX_PASSPHRASE_CHARS,
+    MIN_PASSPHRASE_CHARS,
 };
 use tddy_rpc::{require_this_machine, Code, RequestMetadata, Status};
 use tddy_service::proto::auth::{
@@ -284,7 +284,11 @@ impl<P: GitHubOAuthProvider> AuthServiceImpl<P> {
         if req.create {
             check_new_passphrase(&passphrase)?;
         }
-        let _turn = self.unlock_throttle.turn().await.map_err(stopped_to_status)?;
+        let _turn = self
+            .unlock_throttle
+            .turn()
+            .await
+            .map_err(stopped_to_status)?;
         self.unlock_throttle
             .allow(&login)
             .map_err(|throttled| throttled_to_status(&login, throttled))?;
@@ -321,7 +325,11 @@ impl<P: GitHubOAuthProvider> AuthServiceImpl<P> {
         let vaults = self.vaults_to_unlock()?;
         check_passphrase_length(&new_passphrase)?;
         check_new_passphrase(&new_passphrase)?;
-        let _turn = self.unlock_throttle.turn().await.map_err(stopped_to_status)?;
+        let _turn = self
+            .unlock_throttle
+            .turn()
+            .await
+            .map_err(stopped_to_status)?;
         let subject = login.clone();
         let reset = derive_off_the_executor(move || vaults.reset(&subject, &new_passphrase))
             .await?

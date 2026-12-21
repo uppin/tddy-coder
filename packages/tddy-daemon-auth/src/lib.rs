@@ -80,6 +80,10 @@ pub use signing_key::{
 /// end of an OAuth exchange and `DaemonSessionHost` reads through it when it looks up an
 /// operator's PRs, and neither needs to reach through this crate to do so.
 pub use tddy_credentials::SessionVaults;
+/// The daemon's one throttle over vault passphrases, shared by `UnlockVault` and the vault
+/// passphrase prompt (`#vault-prompt` 3/5). Re-exported for the same reason as [`SessionVaults`]:
+/// the auth service throttles through it and the launch gate does too.
+pub use tddy_credentials::UnlockThrottle;
 
 /// The log target every record about the daemon's identity boundary goes out under — signing,
 /// verification, the key file and `auth_storage` — so an operator filters for one string, and the

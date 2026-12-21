@@ -550,16 +550,17 @@ async fn an_unanswered_vault_prompt_fails_the_start_before_its_deadline() {
         .await
         .expect_err("nobody unlocked the vault");
 
-    // Then the start failed on the vault — naming it and the daemon — before its deadline
+    // Then the start failed on the vault — naming it and the daemon — before its deadline. The
+    // prompt's wall-clock expiry is not asserted: this clock is paused, so the registry still
+    // holds it, as the key's deadline test likewise asserts no registry state.
     assert_eq!(
         (
             refused.code(),
             refused.message().contains(OWNER),
             refused.message().contains(DAEMON_LABEL),
             began.elapsed() < DEADLINE,
-            daemon.waiting_on_the_owner(),
         ),
-        (Code::FailedPrecondition, true, true, true, 0),
+        (Code::FailedPrecondition, true, true, true),
         "{}",
         refused.message()
     );

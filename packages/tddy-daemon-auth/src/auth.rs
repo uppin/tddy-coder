@@ -6,7 +6,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use async_trait::async_trait;
-use tddy_credentials::SessionVaults;
+use tddy_credentials::{SessionVaults, UnlockThrottle};
 use tddy_daemon_extensions::RoomTokenMinter;
 use tddy_github::{AuthServiceImpl, GitHubOAuthProvider, LoginAdmission};
 use tddy_rpc::{Request, Response, ServiceEntry, Status};
@@ -38,6 +38,10 @@ pub struct AuthBuildResult {
     /// the caller's token from their open vault; `None` leaves PR status *unavailable* for a real
     /// login.
     pub credential_vaults: Option<Arc<SessionVaults>>,
+    /// The daemon's one throttle over vault passphrases, shared by `UnlockVault` and the vault
+    /// passphrase prompt (`#vault-prompt` 3/5) — a second, unthrottled guessing path would defeat
+    /// the backoff. The auth service holds a clone, and the launch gate does too.
+    pub unlock_throttle: Arc<UnlockThrottle>,
     /// The signer and verifier every entry above was built with — `Some` exactly when
     /// `user_resolver` is. Handed back so the rest of the daemon mints with the same key the
     /// resolver trusts.
@@ -116,6 +120,7 @@ impl AuthBuildResult {
             entries: vec![],
             user_resolver: Some(user_resolver),
             credential_vaults: None,
+            unlock_throttle: Arc::new(UnlockThrottle::default()),
             session_tokens: Some(tokens.clone()),
         }
     }
@@ -208,11 +213,13 @@ pub fn build_auth_entries_admitting(
         .redirect_uri
         .clone()
         .unwrap_or_else(|| format!("http://{}:{}/auth/callback", web_host, web_port));
+    let unlock_throttle = Arc::new(UnlockThrottle::default());
     let Some(auth_entry) = provider_auth_entry(
         github,
         &redirect_uri,
         tokens,
         credential_vaults.clone(),
+        Arc::clone(&unlock_throttle),
         admission,
     ) else {
         // No provider on the block: no auth service, and the vaults stay unopened — no login
@@ -224,6 +231,7 @@ pub fn build_auth_entries_admitting(
         entries: vec![auth_entry],
         user_resolver: Some(user_resolver),
         credential_vaults,
+        unlock_throttle,
         session_tokens: Some(tokens.clone()),
     })
 }
@@ -508,6 +516,7 @@ fn auth_service_entry<P: GitHubOAuthProvider>(
     provider: P,
     tokens: &SessionTokens,
     credential_vaults: Option<Arc<SessionVaults>>,
+    unlock_throttle: Arc<UnlockThrottle>,
     admission: Option<Arc<dyn LoginAdmission>>,
     vaults_without_passphrase: bool,
 ) -> ServiceEntry {
@@ -515,7 +524,8 @@ fn auth_service_entry<P: GitHubOAuthProvider>(
         provider,
         tokens.signer().clone(),
         Arc::clone(tokens.verifier()) as Arc<dyn tddy_github::SessionTokenAuthority>,
-    );
+    )
+    .with_unlock_throttle(unlock_throttle);
     let service = if vaults_without_passphrase {
         service.with_vaults_without_passphrase()
     } else {

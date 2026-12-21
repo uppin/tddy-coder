@@ -19,6 +19,7 @@ use support::{built_binary, current_os_user};
 use tddy_agent_launch::tab_target_shell::{TabTarget, TabTargetShell};
 use tddy_agent_launch::target_ssh_key::{DaemonOwnSessionSshKeys, OwnSessionSshKeyDeps};
 use tddy_core::toolcall::SshKeyResponse;
+use tddy_host_service::host_prompts::PromptAbout;
 use tddy_host_service::ssh_agent::AgentSocketResolver;
 use tddy_rpc::Status;
 use tddy_session_activity::service::own_session_ssh_key::OwnSessionSshKeys as _;
@@ -106,10 +107,10 @@ async fn a_local_sessions_own_ssh_key_settles_on_the_daemon_host_and_returns_the
     assert_eq!(raised.len(), 1, "{raised:?}");
     assert_eq!(
         raised[0].context,
-        Some(PromptContext {
+        Some(PromptAbout::from(&PromptContext {
             session_id: Some(SESSION_ID.to_string()),
             operation: KeyOperation::AgentGit,
-        })
+        }))
     );
     assert_eq!(rig.agent.fingerprints(), vec![rig.sshd.key_fingerprint()]);
 }

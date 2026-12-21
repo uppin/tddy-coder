@@ -298,7 +298,7 @@ impl LaunchSessions {
     }
 
     /// The GitHub user whose session token `req` carries, if the token resolves to one.
-    fn operator_of(&self, req: &StartSessionRequest) -> Option<String> {
+    pub(crate) fn operator_of(&self, req: &StartSessionRequest) -> Option<String> {
         Some((self.user_resolver)(&req.session_token).unwrap_or_default())
             .filter(|operator| !operator.is_empty())
     }
