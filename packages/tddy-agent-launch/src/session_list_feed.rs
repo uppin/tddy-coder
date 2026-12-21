@@ -151,8 +151,7 @@ impl SessionListFeed {
         })
     }
 
-    /// [`Self::new`], also listing this host's starts from `starts` for watchers that ask
-    /// (`#start-tab` 3/8).
+    /// [`Self::new`], also listing this host's starts for watchers that ask (`#start-tab` 3/8).
     #[must_use]
     pub fn new_with_starts(
         own: Arc<dyn SessionLister>,
@@ -268,8 +267,7 @@ impl SessionListFeed {
     /// ends with an error when the feed can no longer vouch for the list it pushed.
     ///
     /// With `include_starts` (`#start-tab` 3/8), the snapshot also carries this host's starts still
-    /// becoming sessions, and a `start_upsert` / `start_removed` follows each change to them; a
-    /// watcher without it never sees a start event.
+    /// becoming sessions, with a `start_upsert` / `start_removed` per change; without it, none.
     pub fn watch(self: &Arc<Self>, include_peers: bool, include_starts: bool) -> SessionListEvents {
         let rx = self.tx.subscribe();
         let mut listing_generation = self.listing_generation.subscribe();
@@ -380,11 +378,9 @@ fn snapshot_and_drain(
         event: Some(Event::Snapshot(SessionListSnapshot {
             sessions,
             unreachable_hosts,
-            starts: if include_starts {
-                state.starts.clone()
-            } else {
-                Vec::new()
-            },
+            starts: include_starts
+                .then(|| state.starts.clone())
+                .unwrap_or_default(),
         })),
     };
     drain(rx);
