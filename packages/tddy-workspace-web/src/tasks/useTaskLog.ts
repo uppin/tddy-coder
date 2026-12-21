@@ -79,8 +79,13 @@ function streamOf(line: TaskLogLine): TaskLogStream {
 }
 
 function viewOf(line: TaskLogLine): TaskLogLineView {
-  // TODO(progress-tab): carry `line.tag` — the start view folds its steps from the tags.
-  return { offset: line.offset, unixMs: line.unixMs, stream: streamOf(line), text: line.text };
+  return {
+    offset: line.offset,
+    unixMs: line.unixMs,
+    stream: streamOf(line),
+    text: line.text,
+    ...(line.tag ? { tag: line.tag } : {}),
+  };
 }
 
 /** A read response's task state, as `ReadTaskOutputResponse.task` reports it. */
