@@ -25,14 +25,16 @@ export interface HostsMountOverrides extends MountWithClientsOverrides {
   registry?: ConnectionProviderRegistry;
   /** The instance that serves the page, when the spec cares which host is selected. */
   selectedInstanceId?: string | null;
+  /** The daemon that serves the page — whose prompts come through its prompt store (`#vault-prompt` 2/5). */
+  servingInstanceId?: string;
   media?: MediaPort;
   presence?: PresencePort;
 }
 
 /** The three client ports (backed by `backend`) plus the presence and media doubles every host surface reads. */
 export function withHostsPorts(jsx: ReactElement, backend: InMemoryRpcBackend, overrides: HostsMountOverrides = {}): ReactElement {
-  const { daemons, registry, selectedInstanceId, media, presence, ...ports } = overrides;
-  const double = aClientsPortDouble(backend, { daemons, selectedInstanceId });
+  const { daemons, registry, selectedInstanceId, servingInstanceId, media, presence, ...ports } = overrides;
+  const double = aClientsPortDouble(backend, { daemons, selectedInstanceId, servingInstanceId });
   const reachable = registry ?? aRegistryServing(
     ...double.selectedDaemon.daemons.map((d) => aHostConnection(d.instanceId).reachedOverLiveKit().servingOver(backend.transport()).build()),
   );

@@ -160,14 +160,14 @@ fn forward(
     .is_ok()
 }
 
-fn wire_kind(kind: PromptKind) -> HostPromptKind {
+pub(crate) fn wire_kind(kind: PromptKind) -> HostPromptKind {
     match kind {
         PromptKind::SshKeyPassphrase => HostPromptKind::SshKeyPassphrase,
         PromptKind::DesktopCredentials => HostPromptKind::DesktopCredentials,
     }
 }
 
-fn wire_operation(operation: tddy_ssh_key::KeyOperation) -> HostPromptOperation {
+pub(crate) fn wire_operation(operation: tddy_ssh_key::KeyOperation) -> HostPromptOperation {
     match operation {
         tddy_ssh_key::KeyOperation::Clone => HostPromptOperation::Clone,
         tddy_ssh_key::KeyOperation::Fetch => HostPromptOperation::Fetch,

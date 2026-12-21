@@ -29,7 +29,7 @@ use tddy_host_service::host_desktop_targets::FileHostDesktopTargetStore;
 use tddy_host_service::host_keypair::{FileHostKeypair, HostKeypair, PublishedKey};
 use tddy_host_service::host_prompts::{
     AnswerHandoff, AnswerRejection, HostPromptRegistry, InMemoryHostPromptRegistry, PendingPrompt,
-    PromptIssue, PromptKind,
+    PromptEvent, PromptIssue, PromptKind,
 };
 use tddy_rpc::{Request, Response, Status};
 use tddy_screen_sharing::screen_sharing_records::{
@@ -678,6 +678,30 @@ impl HostPromptRegistry for AnOperatorAtTheBrowser {
 
     fn awaited_answer(&self, prompt_id: &str) -> Option<AnswerHandoff> {
         self.registry.awaited_answer(prompt_id)
+    }
+
+    fn answer_plaintext(
+        &self,
+        prompt_id: &str,
+        answered_by: &str,
+        answer: tddy_ssh_key::Passphrase,
+        now_unix_ms: i64,
+    ) -> Result<(), AnswerRejection> {
+        self.registry
+            .answer_plaintext(prompt_id, answered_by, answer, now_unix_ms)
+    }
+
+    fn decline(
+        &self,
+        prompt_id: &str,
+        declined_by: &str,
+        now_unix_ms: i64,
+    ) -> Result<(), AnswerRejection> {
+        self.registry.decline(prompt_id, declined_by, now_unix_ms)
+    }
+
+    fn events(&self) -> tokio::sync::broadcast::Receiver<PromptEvent> {
+        self.registry.events()
     }
 
     fn subscribe(&self) -> tokio::sync::broadcast::Receiver<PendingPrompt> {

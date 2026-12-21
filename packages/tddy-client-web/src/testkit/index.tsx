@@ -19,6 +19,8 @@ export interface ClientsPortDoubleOptions {
   /** Hosts the double's directory lists; the first is selected. Default: one host, `host-a`. */
   daemons?: DaemonHost[];
   selectedInstanceId?: string | null;
+  /** The daemon that serves the page (`SelectedDaemonState.servingInstanceId`). Default: unset. */
+  servingInstanceId?: string;
 }
 
 const DEFAULT_DAEMONS: DaemonHost[] = [{ instanceId: "host-a", label: "host-a" }];
@@ -68,6 +70,7 @@ export function aClientsPortDouble(backend: InMemoryRpcBackend, options: Clients
       daemons,
       selectedInstanceId,
       selectedLabel: daemons.find((d) => d.instanceId === selectedInstanceId)?.label ?? null,
+      servingInstanceId: options.servingInstanceId,
       selectDaemon: () => {},
       directoryStatus: "connected",
     },
@@ -146,4 +149,10 @@ export function withClients(element: ReactElement, backend: InMemoryRpcBackend, 
   );
 }
 
+export {
+  anOperatorPromptStore,
+  type OperatorPromptFrame,
+  type OperatorPromptStoreDouble,
+  type ReceivedAnswer,
+} from "./operatorPromptStore";
 export { aPresenceDouble, aMediaDouble, aRoomRpcDouble, type ForwardedInput, type PresenceDouble, type MediaDouble, type RoomRpcDouble } from "./media";

@@ -156,8 +156,42 @@ pub(crate) fn unlock_and_add(
             );
         }
     };
+    unlock_with_passphrase(adder, os_user, locked, &passphrase)
+}
+
+/// Unlock the key at `subject` with a passphrase typed on this machine — taken by the operator
+/// prompt store in plaintext over the local link (`#vault-prompt` 2/5) — and hand the identity to
+/// `os_user`'s agent.
+///
+/// No decrypt: the answer arrives as the passphrase itself, so there is no ciphertext whose
+/// failure could be told apart from a wrong passphrase.
+pub(crate) fn unlock_with_plaintext_and_add(
+    adder: &dyn SshAgentKeyAdder,
+    files: &dyn crate::host_private_key::HostUserFiles,
+    os_user: &str,
+    subject: &str,
+    plaintext: &[u8],
+) -> AddHostKeyResponse {
+    // As `os_user`, and only from inside `os_user`'s home — the same confinement as
+    // [`unlock_and_add`], whose read this mirrors.
+    let locked = match crate::host_private_key::read_private_key(files, os_user, subject) {
+        Ok(key) => key,
+        Err(reason) => return add_key_failed(AddHostKeyOutcome::KeyUnreadable, reason),
+    };
+    unlock_with_passphrase(adder, os_user, locked, plaintext)
+}
+
+/// Unlock `locked` with `passphrase` and hand the identity to `os_user`'s agent — the tail
+/// [`unlock_and_add`] and [`unlock_with_plaintext_and_add`] share, so an unlock that works one
+/// way works the other.
+fn unlock_with_passphrase(
+    adder: &dyn SshAgentKeyAdder,
+    os_user: &str,
+    locked: ssh_key::PrivateKey,
+    passphrase: &[u8],
+) -> AddHostKeyResponse {
     let unlocked = if locked.is_encrypted() {
-        match locked.decrypt(&passphrase) {
+        match locked.decrypt(passphrase) {
             Ok(key) => key,
             // Nothing from the failure is carried out: `ssh-key` says only that the unlock did not
             // work, and the one thing an operator can do about it is type it again.
@@ -173,10 +207,8 @@ pub(crate) fn unlock_and_add(
         // untrue — `PrivateKey::decrypt` refuses an already-decrypted key rather than checking one.
         locked
     };
-    // The plaintext has done its work and this is where it stops existing. Explicit rather than
-    // left to the end of the function so the drop is visible at the point it is guaranteed.
-    drop(passphrase);
-
+    // The passphrase is borrowed: the owned bytes drop with the caller — the decrypted `Vec`
+    // in [`unlock_and_add`], or the zeroed `Passphrase` the store handed over — once this returns.
     let fingerprint = unlocked.fingerprint(ssh_key::HashAlg::Sha256).to_string();
     match adder.add_identity(os_user, &unlocked) {
         Ok(()) => AddHostKeyResponse {

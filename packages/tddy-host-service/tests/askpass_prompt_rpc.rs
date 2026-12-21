@@ -316,3 +316,40 @@ impl Drop for LogRecording {
         *RECORDED.lock().unwrap_or_else(|e| e.into_inner()) = None;
     }
 }
+
+// -- answers taken by the operator prompt store (`#vault-prompt` 2/5) -------------------------
+
+#[tokio::test]
+async fn a_plaintext_answer_needs_no_decryption_and_a_declined_prompt_refuses() {
+    // Given the daemon asking ada twice
+    let host = a_host().await;
+    let answered = host.the_daemon_asks(OPERATOR, KEY_SUBJECT);
+    let first = host.the_prompt_shown_to(OPERATOR).await;
+
+    // When she types the first answer on this machine, which the store hands over in plaintext
+    host.prompts
+        .answer_plaintext(
+            &first.prompt_id,
+            OPERATOR,
+            tddy_ssh_key::Passphrase::from_plaintext(SECRET.as_bytes().to_vec()),
+            now_unix_ms(),
+        )
+        .expect("her own prompt takes her answer");
+    let answered = answered.await.expect("the request finished");
+    // ...and turns the second one down
+    let declined = host.the_daemon_asks(OPERATOR, KEY_SUBJECT);
+    let second = host.the_prompt_shown_to(OPERATOR).await;
+    host.prompts
+        .decline(&second.prompt_id, OPERATOR, now_unix_ms())
+        .expect("her own prompt takes her decline");
+    let declined = declined.await.expect("the request finished");
+
+    // Then the loader gets the passphrase as typed, and the declined ask is refused, not expired
+    match (answered, declined) {
+        (AskpassOutcome::Answer(answer), AskpassOutcome::Refused(why)) => {
+            assert_eq!(answer, SECRET.as_bytes());
+            assert_eq!(why, "the operator declined the prompt");
+        }
+        other => panic!("expected the answer and a refusal, got {other:?}"),
+    }
+}

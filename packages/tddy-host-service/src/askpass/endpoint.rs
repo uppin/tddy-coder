@@ -103,12 +103,26 @@ impl Core {
         let waited = tokio::time::timeout(bound, handoff).await;
         // Answered or expired: the registry has resolved or will resolve the prompt itself.
         withdrawal.armed = false;
-        let ciphertext = match waited {
-            Ok(Ok(ciphertext)) => ciphertext,
+        let reply = match waited {
+            Ok(Ok(reply)) => reply,
             _ => {
                 log::info!("askpass: passphrase prompt expired unanswered");
                 return AskpassOutcome::Expired;
             }
+        };
+        // A plaintext answer typed on this machine needs no decryption: it arrives as the
+        // passphrase itself, straight from the operator prompt store (`#vault-prompt` 2/5). A
+        // declined prompt refuses rather than expiring: the operator said no, and waiting out the
+        // TTL would report the wrong outcome for it.
+        let ciphertext = match reply {
+            crate::host_prompts::PromptReply::Plaintext(passphrase) => {
+                log::info!("askpass: passphrase answered in plaintext");
+                return AskpassOutcome::Answer(passphrase);
+            }
+            crate::host_prompts::PromptReply::Declined => {
+                return AskpassOutcome::Refused("the operator declined the prompt".to_string());
+            }
+            crate::host_prompts::PromptReply::Encrypted(ciphertext) => ciphertext,
         };
 
         // An RSA decrypt blocks, so it runs on the blocking pool rather than parking a worker.

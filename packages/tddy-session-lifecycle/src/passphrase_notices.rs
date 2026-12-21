@@ -54,6 +54,7 @@ fn resolution_word(how: PromptResolution) -> &'static str {
         PromptResolution::Answered => "answered",
         PromptResolution::Expired => "expired",
         PromptResolution::Cancelled => "cancelled",
+        PromptResolution::Declined => "declined",
     }
 }
 
