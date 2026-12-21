@@ -116,7 +116,7 @@ impl CliManagerTerminalRoster {
         kind: &str,
         os_user: &str,
     ) -> Result<StartedTab, Status> {
-        let tab = self.new_agent_tab(kind, &worktree).await?;
+        let tab = self.new_agent_tab(kind, &worktree, os_user).await?;
         let handle = self
             .manager
             .start_agent_terminal(session_id, worktree, kind, tab.argv, Some(os_user))
@@ -212,14 +212,16 @@ impl CliManagerTerminalRoster {
         Ok(unified_session_dir_path(&self.tddy_data_dir, session_id))
     }
 
-    /// A new agent tab of `kind` in `worktree`: what it runs and the conversation it holds. The
-    /// restore (`#session-liveness` 4/4) shares the rule — see [`new_agent_tab`].
+    /// A new agent tab of `kind` in `worktree` for the session's `os_user`: what it runs and the
+    /// conversation it holds. The restore (`#session-liveness` 4/4) shares the rule — see
+    /// [`new_agent_tab`].
     pub(super) async fn new_agent_tab(
         &self,
         kind: &str,
         worktree: &Path,
+        os_user: &str,
     ) -> Result<NewAgentTab, Status> {
-        new_agent_tab(&self.coding_agents, kind, worktree).await
+        new_agent_tab(&self.coding_agents, kind, worktree, os_user).await
     }
 
     /// Run agent tab `kind` in a tmux session of its own, `tddy-<session_id>-<terminal_id>`, as
@@ -238,7 +240,7 @@ impl CliManagerTerminalRoster {
             argv,
             conversation_id,
             resumable,
-        } = self.new_agent_tab(kind, &worktree).await?;
+        } = self.new_agent_tab(kind, &worktree, os_user).await?;
         let session_dir = self.session_dir(session_id)?;
         let terminal_id = uuid::Uuid::now_v7().to_string();
         let name = agent_tab_tmux_session_name(session_id, &terminal_id);

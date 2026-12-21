@@ -149,7 +149,9 @@ impl CliManagerTerminalRoster {
             conversation_id,
             resumable,
             ..
-        } = self.new_agent_tab(agent, &jail.worktree).await?;
+        } = self
+            .new_agent_tab(agent, &jail.worktree, &launch.os_user)
+            .await?;
         let jailed_agent = TabJailAgent {
             harness: agent.to_string(),
             conversation_id: conversation_id.clone(),
