@@ -207,4 +207,27 @@ mod tests {
             Ok((Some(THE_USERS_AGENT.to_string()), THE_TABS_CHAT.to_string()))
         );
     }
+
+    #[tokio::test]
+    async fn a_supervised_users_restored_agent_tab_runs_their_agent() {
+        // Given a supervised host whose daemon has no Cursor agent, and the user's shell
+        let dir = tempfile::tempdir().unwrap();
+        let agents = coding_agents_without_cursor_for_the_daemon(dir.path());
+        let users_shell = the_users_shell();
+
+        // When a recorded cursor tab's argv is rebuilt to resume its chat
+        let argv = super::super::roster::tab_argv_as(
+            &agents,
+            "cursor-cli",
+            THE_TABS_CHAT,
+            true,
+            Some(("mantas", &users_shell as &dyn RemoteShell)),
+        )
+        .await
+        .map(|argv| argv.first().cloned())
+        .map_err(|error| error.to_string());
+
+        // Then the tab runs the user's agent
+        assert_eq!(argv, Ok(Some(THE_USERS_AGENT.to_string())));
+    }
 }

@@ -276,7 +276,7 @@ async fn start_agent(
     conversation_id: &str,
     resume: bool,
 ) -> anyhow::Result<()> {
-    let argv = tab_argv(restore, &harness, conversation_id, resume)?;
+    let argv = tab_argv(restore, &harness, conversation_id, resume).await?;
     let agent = RecordedTerminal::Agent {
         kind: harness,
         argv,
@@ -324,7 +324,8 @@ async fn relaunch_tmux_tab(
         &harness,
         &conversation,
         resume_conversation.is_some(),
-    )?;
+    )
+    .await?;
     relaunch_in_tmux(restore, tab, &harness, os_user, session, argv).await?;
     Ok(match resume_conversation {
         Some(_) => Restored::AsRecorded,
@@ -399,18 +400,44 @@ fn recorded_conversation(tab: &TabEntry) -> String {
         .to_string()
 }
 
-/// The argv of an agent tab of session type `harness`, run as the binary this host resolves for it.
-fn tab_argv(
+/// The argv of an agent tab of session type `harness`, run as the binary the session's user's
+/// agent is: on a supervised host the one their own shell finds (`session_user_shell`), else the
+/// one this host resolves.
+async fn tab_argv(
     restore: &RosterRestore<'_>,
     harness: &str,
     conversation_id: &str,
     resume: bool,
 ) -> anyhow::Result<Vec<String>> {
-    let spec = restore
-        .coding_agents
+    let users_shell = crate::cli_agent_steps::conversation::session_user_shell(restore.os_user);
+    let as_user = users_shell.as_ref().map(|shell| {
+        (
+            restore.os_user,
+            shell as &dyn tddy_remote_shell::RemoteShell,
+        )
+    });
+    tab_argv_as(
+        restore.coding_agents,
+        harness,
+        conversation_id,
+        resume,
+        as_user,
+    )
+    .await
+}
+
+/// [`tab_argv`] with the session user's shell already settled.
+pub(crate) async fn tab_argv_as(
+    coding_agents: &HostCodingAgents,
+    harness: &str,
+    conversation_id: &str,
+    resume: bool,
+    _as_user: Option<(&str, &dyn tddy_remote_shell::RemoteShell)>,
+) -> anyhow::Result<Vec<String>> {
+    let spec = coding_agents
         .agents()
         .for_session_type(harness)
         .with_context(|| format!("no coding agent runs session type {harness:?}"))?;
-    let binary = restore.coding_agents.resolve(&spec.id, None)?.tool.binary;
+    let binary = coding_agents.resolve(&spec.id, None)?.tool.binary;
     Ok(agent_tab_argv(spec, &binary, conversation_id, resume)?)
 }
