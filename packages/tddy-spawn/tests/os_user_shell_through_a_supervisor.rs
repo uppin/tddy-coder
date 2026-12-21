@@ -20,8 +20,13 @@ use tddy_remote_shell::{ExecRequest, RemoteShell};
 use tddy_spawn::os_user_shell::OsUserShell;
 use tddy_spawn::supervisor_client::SpawnBackendChoice;
 
-/// The session's user: an account other than the daemon's, which the supervisor spawns as.
-const THE_SESSIONS_USER: &str = "nobody";
+/// The daemon's account: an unprivileged one of its own, as `tddy` is on a supervised host.
+const THE_DAEMONS_ACCOUNT: &str = "daemon";
+
+/// The session's user: an account other than the daemon's, which the supervisor spawns as. One
+/// whose home (`/usr/games` on Debian) exists, since the supervisor starts the child there —
+/// `nobody`'s is `/nonexistent`.
+const THE_SESSIONS_USER: &str = "games";
 
 /// What the user's stub agent prints for `create-chat`: Cursor's chat ids are UUIDs.
 const THE_MINTED_CHAT: &str = "5d0c9a3e-7b1f-4e26-9a84-c3f2e1d0b7a6";
@@ -49,9 +54,9 @@ fn write_executable(path: &Path, body: &str) {
     std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755)).unwrap();
 }
 
-/// A supervisor running in this process, managing one service of this process's own account — the
-/// daemon's stand-in, which is what authorizes this process to ask it for spawns — and allowed to
-/// spawn [`THE_SESSIONS_USER`]'s `/bin/sh`. Returns its socket.
+/// A supervisor running in this process, managing one service of [`THE_DAEMONS_ACCOUNT`] — the
+/// daemon, which is what authorizes that account to ask it for spawns — and allowed to spawn
+/// [`THE_SESSIONS_USER`]'s `/bin/sh`. Its socket is the daemon group's (`0660`). Returns the socket.
 fn a_supervisor_in(root: &Path) -> PathBuf {
     let socket = root.join("supervisor.sock");
     let cgroup = root.join("cgroup");
@@ -68,14 +73,15 @@ fn a_supervisor_in(root: &Path) -> PathBuf {
     std::fs::write(
         &config,
         format!(
-            "socket:\n  path: {socket}\n  mode: \"0600\"\n\
+            "socket:\n  path: {socket}\n  group: {daemon}\n  mode: \"0660\"\n\
              shutdown_grace_secs: 1\n\
-             services:\n  - name: daemon\n    exec_start: {service}\n    user: root\n\
+             services:\n  - name: daemon\n    exec_start: {service}\n    user: {daemon}\n\
              spawn_policy:\n  exec_roots: [{sh}]\n\
              cgroup:\n  base_override: {cgroup}\n  mount_root: {cgroup}\n  \
              controllers: [memory, cpu, pids]\n  supervisor_leaf: supervisor\n\
              users:\n  file: {users}\n  sockets_dir: {sockets}\n",
             socket = socket.display(),
+            daemon = THE_DAEMONS_ACCOUNT,
             service = service.display(),
             sh = sh.display(),
             cgroup = cgroup.display(),
@@ -124,8 +130,35 @@ fn the_users_agent_in_a_closed_home(root: &Path) -> PathBuf {
     agent
 }
 
-#[tokio::test(flavor = "multi_thread")]
-async fn a_supervised_daemons_command_runs_as_the_sessions_user_and_reaches_their_closed_home() {
+/// Run `work` as [`THE_DAEMONS_ACCOUNT`]: on a thread of its own whose ids are that account's, with a
+/// runtime on that thread alone, so every socket it dials carries the daemon's credentials. Linux
+/// credentials are per thread; the raw `setres[ug]id` calls change this thread's, not the process's.
+fn as_the_daemon<F, Fut, T>(work: F) -> T
+where
+    F: FnOnce() -> Fut + Send + 'static,
+    Fut: std::future::Future<Output = T>,
+    T: Send + 'static,
+{
+    let (uid, gid) = ids_of(THE_DAEMONS_ACCOUNT);
+    std::thread::spawn(move || {
+        // SAFETY: plain syscalls on this thread's own credentials; the group is changed first,
+        // while the thread may still change it.
+        unsafe {
+            assert_eq!(libc::syscall(libc::SYS_setresgid, gid, gid, gid), 0);
+            assert_eq!(libc::syscall(libc::SYS_setresuid, uid, uid, uid), 0);
+        }
+        tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap()
+            .block_on(work())
+    })
+    .join()
+    .unwrap()
+}
+
+#[test]
+fn a_supervised_daemons_command_runs_as_the_sessions_user_and_reaches_their_closed_home() {
     if !is_root() {
         return;
     }
@@ -134,19 +167,17 @@ async fn a_supervised_daemons_command_runs_as_the_sessions_user_and_reaches_thei
     std::fs::set_permissions(root.path(), std::fs::Permissions::from_mode(0o755)).unwrap();
     let socket = a_supervisor_in(root.path());
     let agent = the_users_agent_in_a_closed_home(root.path());
-    let users_shell = OsUserShell::new(
-        THE_SESSIONS_USER,
-        SpawnBackendChoice::Supervisor {
-            socket_path: socket,
-        },
-    );
+    let command = format!("id -un && '{}' create-chat", agent.display());
 
     // When the daemon asks, through the user's shell, who runs the command and for a chat
-    let ran = users_shell
-        .exec(ExecRequest::new(format!(
-            "id -un && '{}' create-chat",
-            agent.display()
-        )))
+    let ran = as_the_daemon(move || async move {
+        OsUserShell::new(
+            THE_SESSIONS_USER,
+            SpawnBackendChoice::Supervisor {
+                socket_path: socket,
+            },
+        )
+        .exec(ExecRequest::new(command))
         .await
         .map(|output| {
             (
@@ -154,7 +185,8 @@ async fn a_supervised_daemons_command_runs_as_the_sessions_user_and_reaches_thei
                 String::from_utf8_lossy(&output.stdout).into_owned(),
             )
         })
-        .map_err(|error| error.to_string());
+        .map_err(|error| error.to_string())
+    });
 
     // Then the supervisor ran it as the session's user, who could run their own agent
     assert_eq!(
