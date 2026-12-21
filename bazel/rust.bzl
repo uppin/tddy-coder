@@ -13,6 +13,11 @@ _NOT_PACKAGE_FILES = [
     "node_modules/**",
 ]
 
+def _without(files, removed):
+    """`files` minus `removed`, in order (a dict lookup: a large package has thousands of files)."""
+    gone = {f: True for f in removed}
+    return [f for f in files if f not in gone]
+
 def tddy_rust_crate(
         name,
         deps = [],
@@ -61,7 +66,7 @@ def tddy_rust_crate(
     crate_name = name.replace("-", "_")
     srcs = native.glob(["src/**/*.rs"])
     package_files = native.glob(["**"], exclude = _NOT_PACKAGE_FILES)
-    compile_data = [f for f in package_files if f not in srcs]
+    compile_data = _without(package_files, srcs)
 
     normal_deps = all_crate_deps(normal = True) + deps
     normal_proc_macros = all_crate_deps(proc_macro = True) + proc_macro_deps
@@ -140,7 +145,7 @@ def tddy_rust_crate(
             edition = edition,
             # cargo builds a package's integration tests with the package's features on.
             crate_features = crate_features,
-            compile_data = [f for f in package_files if f not in test_srcs],
+            compile_data = _without(package_files, test_srcs),
             rustc_env = test_env,
         )
 

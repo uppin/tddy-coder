@@ -239,6 +239,15 @@ No test is excluded: every test file of this node's crates is planned as a Bazel
 - **Proxy (resolution):** not proxied (isolated `CARGO_HOME`); `CARGO_BAZEL_ISOLATED=false` → `Failed to locate crate indexes / Failed to get crate index config`.
 
 ### /validate-changes
+
+Run 2026-12-22 on `079753c469` + the macro fix below. **Snapshot mode: full (off).**
+
+- **Stack gate:** stack root, base `master`; branch on the master tip (0 behind); `origin/master..HEAD` holds only this PR's commits — clean.
+- **Boundary:** only `packages/tddy-fs/BUILD.bazel` among crate BUILD files; no CI/workflow/`ci-web-only.ts` change; `Cargo.toml`, `Cargo.lock`, `flake.nix`, `./test`, `./dev`, `.cargo/config.toml` untouched; no protoc; no `cargo-bazel-lock.json`. The two Rust edits (tddy-fs `testing.rs` + its test) are the Bazel-required change recorded under *Decisions*.
+- **Build:** `cargo build -p tddy-fs` ✅; clippy `-D warnings` ✅; `./test -p tddy-fs` ✅; `scripts/bazel-acceptance.sh --all` ✅.
+- **Risk summary:** Critical 0 · Warning 0 (one fixed) · Info 1.
+  - *Fixed (warning):* `bazel/rust.bzl` filtered `compile_data` with list membership — quadratic in Starlark for packages with thousands of files; now a dict lookup (`_without`). `--all` re-ran fully cached: identical actions.
+  - *Info:* `unit_test_skips` entries are not cross-checked against a TODO by the runner (only `excluded` test files are). Acceptable while no node uses it; a node that does names the skip in its crate TODO and its acceptance list comment.
 ### /validate-tests
 ### /validate-prod-ready
 ### /analyze-clean-code
@@ -257,8 +266,8 @@ No test is excluded: every test file of this node's crates is planned as a Bazel
 - [ ] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete
 - [x] Run the touched packages' tests (`./test -p {package}` per package) — verify 100% pass
-- [ ] Validate changes (/validate-changes)
-- [ ] Refactor issues from change validation
+- [x] Validate changes (/validate-changes)
+- [x] Refactor issues from change validation
 - [ ] USER REVIEW — development complete
 - [ ] Validate tests (/validate-tests)
 - [ ] Refactor test issues
