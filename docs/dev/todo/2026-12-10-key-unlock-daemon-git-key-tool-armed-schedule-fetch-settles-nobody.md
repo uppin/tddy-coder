@@ -1,7 +1,8 @@
 # The work-queue tool-armed schedule's fetch settles nobody's key
 
 **Date:** 2026-12-10
-**Claimed by:** #1193 (deferred during its green)
+**Status:** Open (unowned — `#1193` merged 2026-12-10 without closing it; `#vault-prompt` 5/5
+removes the oversized-file blocker but settles vaults, not keys, so the gap below remains)
 
 ## What is deferred
 

@@ -2,7 +2,7 @@
 
 **Category:** Future enhancement
 **Source:** the clone passphrase prompt (2026-10-17)
-**Claimed by:** #1193 (`#key-unlock` 5/7), which deletes this entry at its wrap
+**Status:** Open (unowned — `#1193` merged 2026-12-10; its wrap did not delete this entry)
 **Lands after:** #1187 (`#key-unlock` 1/7), whose key loader it settles every daemon-run git operation with
 
 - The clone passphrase prompt covers **only** the auto-clone in `ensure_project_available_for_start`.
