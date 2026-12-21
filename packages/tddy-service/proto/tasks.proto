@@ -209,11 +209,20 @@ enum LogStreamProto {
   LOG_STREAM_INFO = 3;
 }
 
+// What a log line reports, for a reader that should not parse its text: a kind (e.g. `start.step`)
+// and string attributes. Absent on plain output. A session start's tags are listed in
+// docs/ft/daemon/background-tasks.md § Session starts run as tasks.
+message TaskLogTag {
+  string kind = 1;
+  map<string, string> attributes = 2;
+}
+
 message TaskLogLine {
   uint64 offset = 1;
   uint64 unix_ms = 2;
   LogStreamProto stream = 3;
   string text = 4;
+  TaskLogTag tag = 5;
 }
 
 message ReadTaskOutputRequest {

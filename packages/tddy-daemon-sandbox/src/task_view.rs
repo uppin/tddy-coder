@@ -1,7 +1,7 @@
 use tddy_rpc::Status;
 use tddy_service::proto::tasks::{
     task_list_event, ChannelKindProto, LogStreamProto, TaskChannelInfo, TaskInfo, TaskListEvent,
-    TaskLogLine, TaskOutputEvent, TaskStatusProto,
+    TaskLogLine, TaskLogTag, TaskOutputEvent, TaskStatusProto,
 };
 use tddy_task::{LogLine, LogStream, Retention, TaskState, MAX_READ_LINES};
 
@@ -40,6 +40,14 @@ pub(crate) fn log_line_to_proto(line: &LogLine) -> TaskLogLine {
         unix_ms: line.unix_ms,
         stream: log_stream_to_proto(line.stream),
         text: line.text.clone(),
+        tag: line.tag.as_ref().map(|tag| TaskLogTag {
+            kind: tag.kind.clone(),
+            attributes: tag
+                .attributes
+                .iter()
+                .map(|(key, value)| (key.clone(), value.clone()))
+                .collect(),
+        }),
     }
 }
 

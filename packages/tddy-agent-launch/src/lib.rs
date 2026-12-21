@@ -82,6 +82,7 @@ pub mod start_keepalive;
 pub mod start_key_unlock;
 pub mod start_request_checks;
 mod start_task;
+pub mod start_task_log;
 pub mod stop_target;
 pub mod svc_ensure_project_available_for_start;
 pub mod svc_ensure_project_home;
