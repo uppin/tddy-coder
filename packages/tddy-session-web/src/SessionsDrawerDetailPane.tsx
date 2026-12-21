@@ -4,7 +4,8 @@ import type { ProjectEntry } from "tddy-client-web/gen/project_pb";
 import type { SessionEntry } from "tddy-client-web/gen/session_pb";
 import { NewSessionModal, ProjectSettingsPane } from "tddy-session-create-web";
 import { SessionsDrawerUnknownSession } from "./SessionsDrawerScreenParts";
-import { parseSessionsProjectNew, parseSessionsProjectSettings } from "tddy-client-web";
+import { parseSessionsDrawerStart, parseSessionsProjectNew, parseSessionsProjectSettings } from "tddy-client-web";
+import { SessionStartView } from "./SessionStartView";
 import type { CatalogService } from "tddy-client-web/gen/catalog_pb";
 import type { CreateSessionInitialValues } from "tddy-session-create-web";
 import { registerSessionTypeOptions, sessionTypeOptions, useSelectableAgents } from "tddy-session-create-web";
@@ -16,7 +17,7 @@ import { registerSessionTypeOptions, sessionTypeOptions, useSelectableAgents } f
  * Split out of `SessionsDrawerScreen`, which keeps the drawer composition.
  */
 export function SessionsDrawerDetailPane(props: {
-  location: { path: string };
+  location: { path: string; params: Readonly<Record<string, string>> };
   setup: { projectId: string; replacing?: boolean } | null;
   sessionToken: string;
   sortedSessions: SessionEntry[];
@@ -33,6 +34,10 @@ export function SessionsDrawerDetailPane(props: {
   onCloseSettings: () => void;
   unknownSession: boolean;
   onUnknownHome: () => void;
+  /** A start succeeded in its view: open its session on its Agent tab. */
+  onStartReady?: (sessionId: string, host: string) => void;
+  /** An ended start was dismissed in its view: back to the list. */
+  onStartDismissed?: () => void;
   sessionPane: React.ReactNode;
 }): React.ReactElement {
   const {
@@ -50,6 +55,8 @@ export function SessionsDrawerDetailPane(props: {
     onCloseSettings,
     unknownSession,
     onUnknownHome,
+    onStartReady,
+    onStartDismissed,
     sessionPane,
   } = props;
 
@@ -63,6 +70,7 @@ export function SessionsDrawerDetailPane(props: {
           (p) => p.projectId === settingsProjectId && p.daemonInstanceId === settingsHost,
         ) ?? null)
       : null;
+  const startRoute = parseSessionsDrawerStart(location);
   const composerProjectId = parseSessionsProjectNew(location.path);
   const settingsForm = settingsRoute === null && setup !== null;
   const onStartMain: React.ComponentProps<typeof ProjectSettingsPane>["onStartMain"] = (spec) =>
@@ -105,7 +113,15 @@ export function SessionsDrawerDetailPane(props: {
               }}
               onClose={onCloseSettings}
             />
-          ) : /* TODO(progress-tab): a start's route (`parseSessionsDrawerStart`) → `SessionStartView`. */ unknownSession ? (
+          ) : startRoute !== null ? (
+            <SessionStartView
+              taskId={startRoute.taskId}
+              host={startRoute.host}
+              sessionToken={sessionToken}
+              onReady={(sessionId, host) => onStartReady?.(sessionId, host)}
+              onDismissed={() => onStartDismissed?.()}
+            />
+          ) : unknownSession ? (
             <SessionsDrawerUnknownSession onHome={onUnknownHome} />
           ) : (
             sessionPane

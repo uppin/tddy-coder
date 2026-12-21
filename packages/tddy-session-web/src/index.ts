@@ -72,6 +72,8 @@ export * from "./rpc/sessionTraffic";
 export * from "./SessionsDrawerScreen";
 export * from "./SessionDrawer";
 export * from "./SessionStartRow";
+export * from "./SessionStartView";
+export * from "./useSessionStart";
 export * from "./sessionStarts";
 export * from "./ProjectHomeEntry";
 export * from "./StatusBar";

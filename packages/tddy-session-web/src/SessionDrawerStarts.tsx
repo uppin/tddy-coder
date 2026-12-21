@@ -79,6 +79,7 @@ export function GroupStartRows(props: {
   starts: readonly SessionStart[];
   onDismiss: (start: SessionStart) => void;
   dismissRefusals: ReadonlyMap<string, string>;
+  onOpen?: (start: SessionStart) => void;
 }): React.ReactElement {
   return (
     <>
@@ -88,6 +89,7 @@ export function GroupStartRows(props: {
           start={start}
           onDismiss={props.onDismiss}
           dismissRefusal={props.dismissRefusals.get(startKey(start)) ?? null}
+          onOpen={props.onOpen}
         />
       ))}
     </>
@@ -103,6 +105,7 @@ export function OtherStartsGroup(props: {
   onToggle: () => void;
   onDismiss: (start: SessionStart) => void;
   dismissRefusals: ReadonlyMap<string, string>;
+  onOpen?: (start: SessionStart) => void;
 }): React.ReactElement | null {
   const other = props.starts.filter((s) => !props.groupedProjectIds.has(s.projectId));
   if (props.hasNullGroup || other.length === 0) return null;
@@ -112,7 +115,12 @@ export function OtherStartsGroup(props: {
       collapsed={props.collapsed}
       onToggle={props.onToggle}
     >
-      <GroupStartRows starts={other} onDismiss={props.onDismiss} dismissRefusals={props.dismissRefusals} />
+      <GroupStartRows
+        starts={other}
+        onDismiss={props.onDismiss}
+        dismissRefusals={props.dismissRefusals}
+        onOpen={props.onOpen}
+      />
     </SessionProjectGroup>
   );
 }
