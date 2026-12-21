@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import type { DaemonHost } from "tddy-client-web";
-import { useActionFailure } from "tddy-client-web";
+import { hostDisplayLabel, useActionFailure } from "tddy-client-web";
 import { InlineError } from "tddy-ui-web";
 import { assignmentRowsFor, withAssignment } from "./ProjectAccountAssignment";
 import {
@@ -53,6 +53,7 @@ function defaultSelectedBranch(branches: string[], remote: string): string {
 export function ProjectCard({
   group,
   daemons,
+  servingInstanceId,
   onAddProjectToHost,
   onSetDefaultBranch,
   loadProjectBranches,
@@ -65,6 +66,7 @@ export function ProjectCard({
 }: {
   group: ProjectGroup;
   daemons: DaemonHost[];
+  servingInstanceId?: string;
   onAddProjectToHost: ProjectsScreenProps["onAddProjectToHost"];
   onSetDefaultBranch: ProjectsScreenProps["onSetDefaultBranch"];
   loadProjectBranches: ProjectsScreenProps["loadProjectBranches"];
@@ -310,7 +312,7 @@ export function ProjectCard({
             >
               {targetDaemons.map((d) => (
                 <option key={d.instanceId} value={d.instanceId}>
-                  {d.label}
+                  {hostDisplayLabel(d, servingInstanceId)}
                 </option>
               ))}
             </select>

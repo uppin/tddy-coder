@@ -29,6 +29,8 @@ export interface ProjectsScreenProps {
   /** Why the vault's accounts could not be read, which leaves the assignment pickers empty. */
   accountsLoadError?: string | null;
   daemons: DaemonHost[];
+  /** The daemon serving this page: the one host whose "(this daemon)" self-label is true. */
+  servingInstanceId?: string;
   onCreateProject: (input: { name: string; gitUrl: string; userRelativePath: string }) => Promise<void>;
   onAddProjectToHost: (input: {
     projectId: string;
@@ -142,6 +144,7 @@ export function ProjectsScreen({
   loadError,
   accountsLoadError,
   daemons,
+  servingInstanceId,
   onCreateProject,
   onAddProjectToHost,
   onSetDefaultBranch,
@@ -256,6 +259,7 @@ export function ProjectsScreen({
               key={group.projectId}
               group={group}
               daemons={daemons}
+              servingInstanceId={servingInstanceId}
               onAddProjectToHost={onAddProjectToHost}
               onSetDefaultBranch={onSetDefaultBranch}
               loadProjectBranches={loadProjectBranches}

@@ -298,7 +298,17 @@ impl<S: RpcService> ServerEngine<S> {
         let label = format!("{service}/{method}");
         self.peer_forwards
             .spawn(peer, label, &self.in_flight_limit, async move {
-                let result = bridge.handle_messages(&service, &method, &messages).await;
+                let handled =
+                    answer_unwind(bridge.handle_messages(&service, &method, &messages)).await;
+                let result = handled.unwrap_or_else(|panic| {
+                    log::error!(
+                        "[rpc] {service}/{method} handler panicked: {}",
+                        panic_text(panic.as_ref())
+                    );
+                    Err(Status::internal(format!(
+                        "{service}/{method} failed: the daemon's handler panicked"
+                    )))
+                });
                 match result {
                     Ok(body) => {
                         Self::forward_response_body(origin, forward_peer, body, outgoing).await;
@@ -458,4 +468,36 @@ impl<S: RpcService> ServerEngine<S> {
             }
         }
     }
+}
+
+/// `handling` to its end, or the payload of the panic that ended it instead.
+///
+/// Each request runs in a task of its own; a panic there would end the task with nothing sent, and
+/// a caller with no deadline on the call would wait forever. Catching it lets the engine answer
+/// that request with an error, and the forward deregister itself as it does on any other end.
+async fn answer_unwind<T>(
+    handling: impl std::future::Future<Output = T>,
+) -> std::thread::Result<T> {
+    use std::panic::{catch_unwind, AssertUnwindSafe};
+    use std::task::Poll;
+    let mut handling = Box::pin(handling);
+    std::future::poll_fn(|cx| {
+        // Nothing here is observed after a panic: the handler's future is dropped with the task's
+        // other state, and the panic is answered as an error.
+        match catch_unwind(AssertUnwindSafe(|| handling.as_mut().poll(cx))) {
+            Ok(Poll::Pending) => Poll::Pending,
+            Ok(Poll::Ready(value)) => Poll::Ready(Ok(value)),
+            Err(panic) => Poll::Ready(Err(panic)),
+        }
+    })
+    .await
+}
+
+/// What a panic said, when it said it as text (`panic!("...")` with or without arguments).
+fn panic_text(payload: &(dyn std::any::Any + Send)) -> &str {
+    payload
+        .downcast_ref::<&str>()
+        .copied()
+        .or_else(|| payload.downcast_ref::<String>().map(String::as_str))
+        .unwrap_or("a panic with no message")
 }

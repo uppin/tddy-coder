@@ -59,24 +59,57 @@ impl BackendUserRunner {
         matches!(self.backend, SpawnBackendChoice::Supervisor { .. })
     }
 
-    /// [`BrokeredUserRunner::run_as_user`] from a blocking context — a `spawn_blocking`
-    /// closure or a plain thread, never a runtime worker (it parks the calling thread on
-    /// the run). With no runtime in reach, a current-thread one is built for the call.
+    /// [`BrokeredUserRunner::run_as_user`] from synchronous code, wherever that code is called
+    /// from — see [`block_on_run`]. It parks the calling thread on the run.
     pub fn run_blocking(
         &self,
         os_user: &str,
         program: &Path,
         args: &[String],
     ) -> Result<UserRunOutput, String> {
-        match tokio::runtime::Handle::try_current() {
-            Ok(handle) => handle.block_on(self.run_as_user(os_user, program, args)),
-            Err(_) => tokio::runtime::Builder::new_current_thread()
-                .enable_all()
-                .build()
-                .map_err(|e| format!("the brokered run could not start a runtime: {e}"))?
-                .block_on(self.run_as_user(os_user, program, args)),
-        }
+        block_on_run(self.run_as_user(os_user, program, args))
     }
+}
+
+/// Drive `run` to its end from synchronous code, and park the calling thread until it ends.
+///
+/// The probes that broker a run are synchronous, but their callers are not all on a blocking
+/// thread: a key gate resolves an OS user's agent socket straight from an RPC handler. Blocking a
+/// runtime's own thread with `Handle::block_on` panics ("Cannot start a runtime from within a
+/// runtime") and takes the handler down with it — so where the caller stands decides how:
+/// - **A multi-thread runtime's worker, or a `spawn_blocking` thread:** `block_in_place` hands the
+///   worker's other tasks to another worker first (a blocking thread has none), then the run is
+///   driven on this runtime.
+/// - **A current-thread runtime:** its one thread is the one being parked, so it cannot drive the
+///   run; the run gets a runtime of its own on a scoped thread.
+/// - **No runtime at all (a plain thread):** a current-thread runtime is built for the call.
+pub fn block_on_run<T: Send>(
+    run: impl std::future::Future<Output = Result<T, String>> + Send,
+) -> Result<T, String> {
+    use tokio::runtime::{Handle, RuntimeFlavor};
+    match Handle::try_current() {
+        Ok(handle) if handle.runtime_flavor() == RuntimeFlavor::MultiThread => {
+            tokio::task::block_in_place(|| handle.block_on(run))
+        }
+        Ok(_) => std::thread::scope(|scope| {
+            scope
+                .spawn(|| block_on_own_runtime(run))
+                .join()
+                .unwrap_or_else(|panic| std::panic::resume_unwind(panic))
+        }),
+        Err(_) => block_on_own_runtime(run),
+    }
+}
+
+/// `run` on a current-thread runtime built for it, on the calling thread.
+fn block_on_own_runtime<T>(
+    run: impl std::future::Future<Output = Result<T, String>>,
+) -> Result<T, String> {
+    tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .map_err(|e| format!("the brokered run could not start a runtime: {e}"))?
+        .block_on(run)
 }
 
 /// One shell word: single-quoted, with embedded single quotes escaped the POSIX way.
@@ -108,5 +141,38 @@ impl BrokeredUserRunner for BackendUserRunner {
             stdout: output.stdout,
             stderr: output.stderr,
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A run that yields once before answering, so it needs a runtime to drive it.
+    async fn an_asynchronous_run() -> Result<&'static str, String> {
+        tokio::task::yield_now().await;
+        Ok("answered")
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_run_driven_from_a_spawn_blocking_thread_answers() {
+        // Given a caller on a multi-thread runtime's blocking thread
+        // When the run is driven from there
+        let answered = tokio::task::spawn_blocking(|| block_on_run(an_asynchronous_run()))
+            .await
+            .expect("the blocking task ends without panicking");
+
+        // Then it answers
+        assert_eq!(answered, Ok("answered"));
+    }
+
+    #[test]
+    fn a_run_driven_from_a_thread_with_no_runtime_answers() {
+        // Given a caller with no runtime in reach
+        // When the run is driven from there
+        let answered = block_on_run(an_asynchronous_run());
+
+        // Then a runtime is built for it, and it answers
+        assert_eq!(answered, Ok("answered"));
     }
 }

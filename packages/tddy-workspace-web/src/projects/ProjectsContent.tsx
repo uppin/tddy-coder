@@ -276,7 +276,7 @@ export function ProjectsContent() {
       connectHost(instanceId)?.clientFor(ProjectService) ?? null,
     [connectHost],
   );
-  const { selectedInstanceId } = useSelectedDaemon();
+  const { selectedInstanceId, servingInstanceId } = useSelectedDaemon();
   // A host's display name — what a "not connected" error names. Stable across directory updates,
   // so the project poll is not restarted on every participant event.
   const hostLabel = useHostLabel();
@@ -321,6 +321,7 @@ export function ProjectsContent() {
         loadError={loadError}
         accountsLoadError={accountsLoadError}
         daemons={daemons}
+        servingInstanceId={servingInstanceId}
         onCreateProject={createProject}
         onAddProjectToHost={addProjectToHost}
         onSetDefaultBranch={setDefaultBranch}
