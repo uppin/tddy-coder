@@ -378,9 +378,11 @@ fn snapshot_and_drain(
         event: Some(Event::Snapshot(SessionListSnapshot {
             sessions,
             unreachable_hosts,
-            starts: include_starts
-                .then(|| state.starts.clone())
-                .unwrap_or_default(),
+            starts: if include_starts {
+                state.starts.clone()
+            } else {
+                Vec::new()
+            },
         })),
     };
     drain(rx);
