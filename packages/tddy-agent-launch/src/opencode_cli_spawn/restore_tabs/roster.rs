@@ -11,13 +11,12 @@ use tddy_cli_sessions::cli_session_manager::{
 };
 use tddy_cli_sessions::tab_roster_store::TabRosterStore;
 use tddy_cli_sessions::tmux::{
-    ensure_reachable, kill_tmux_session_logged, start_agent_tmux_session, tmux_session_alive,
+    ensure_reachable_here, kill_tmux_session_logged, tmux_session_alive, AgentTmuxStart,
 };
 use tddy_core::tab_roster::{
     read_tab_roster, TabEntry, AGENT_KIND, CONVERSATION_ID_PROPERTY, HARNESS_PROPERTY,
     TMUX_ATTACH_KIND, TMUX_KIND,
 };
-use tddy_daemon_kernel::privilege_drop::EffectiveIdentity;
 use tddy_daemon_sandbox::tab_jails::{TabJailSpawn, TabJails};
 use tddy_service::proto::session::{RestoredTab, RestoredTabOutcome};
 
@@ -343,22 +342,25 @@ async fn relaunch_in_tmux(
     session: &str,
     argv: Vec<String>,
 ) -> anyhow::Result<()> {
-    ensure_reachable(os_user, &EffectiveIdentity::current())
+    ensure_reachable_here(os_user)
         .map_err(|refusal| anyhow::anyhow!(refusal.message().to_string()))?;
-    {
-        let (user, name, worktree, session_dir) = (
-            os_user.to_string(),
-            session.to_string(),
-            restore.worktree.to_path_buf(),
-            restore.session_dir.to_path_buf(),
-        );
-        tokio::task::spawn_blocking(move || {
-            start_agent_tmux_session(&user, &name, &worktree, &session_dir, &[], &argv, false)
-        })
-        .await
-        .context("the tmux start did not finish")?
-        .map_err(|error| anyhow::anyhow!("failed to relaunch {harness} in tmux: {error}"))?;
+    let users_shell = crate::cli_agent_steps::conversation::session_user_shell(os_user);
+    AgentTmuxStart {
+        os_user,
+        name: session,
+        worktree: restore.worktree,
+        session_dir: restore.session_dir,
+        env: &[],
+        argv: &argv,
+        remain_on_exit: false,
     }
+    .start(
+        users_shell
+            .as_ref()
+            .map(|shell| shell as &dyn tddy_remote_shell::RemoteShell),
+    )
+    .await
+    .map_err(|error| anyhow::anyhow!("failed to relaunch {harness} in tmux: {error}"))?;
     let attached = restore
         .cli_manager
         .attach_terminal_to_tmux(

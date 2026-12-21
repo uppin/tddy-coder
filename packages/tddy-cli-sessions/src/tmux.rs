@@ -151,8 +151,13 @@ pub fn ensure_reachable_here(os_user: &str) -> Result<(), Status> {
 pub fn ensure_reachable_on(
     os_user: &str,
     current: &EffectiveIdentity,
-    _supervised: bool,
+    supervised: bool,
 ) -> Result<(), Status> {
+    if supervised {
+        // The supervisor runs it as the user, or refuses a user it does not map: either way
+        // nothing here runs it as this daemon.
+        return Ok(());
+    }
     ensure_reachable(os_user, current)
 }
 
@@ -350,7 +355,7 @@ pub fn set_clipboard_needs_enabling(current: Option<&str>) -> bool {
 pub use crate::tmux::session::{
     kill_tmux_session, kill_tmux_session_logged, pane_pid, pane_pid_and_start,
     start_agent_tmux_session, start_agent_tmux_session_via_shell, tmux_session_alive,
-    tmux_session_lives,
+    tmux_session_lives, AgentTmuxStart,
 };
 
 /// The `=`-prefixed target that names exactly `name`, not a session whose name it starts with.

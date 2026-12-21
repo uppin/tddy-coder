@@ -14,14 +14,15 @@ use std::sync::Arc;
 use tddy_agent_launch::restore_tabs::{agent_launch_node, new_agent_tab, NewAgentTab};
 use tddy_cli_sessions::cli_session_manager::pty_handle::PtyHandle;
 use tddy_cli_sessions::tmux::{
-    agent_tab_tmux_session_name, ensure_reachable, ensure_tmux_new_tab_session, kill_tmux_session,
-    kill_tmux_session_logged, start_agent_tmux_session, tmux_attach_argv, tmux_binary,
-    tmux_session_name,
+    agent_tab_tmux_session_name, ensure_reachable_here, ensure_tmux_new_tab_session,
+    kill_tmux_session, kill_tmux_session_logged, tmux_attach_argv, tmux_binary, tmux_session_name,
+    AgentTmuxStart,
 };
 use tddy_core::session_lifecycle::{unified_session_dir_path, validate_session_id_segment};
 use tddy_core::tab_roster::{read_tab_roster, LaunchNode, TabEntry};
-use tddy_daemon_kernel::privilege_drop::EffectiveIdentity;
+use tddy_remote_shell::RemoteShell;
 use tddy_rpc::Status;
+use tddy_session_split::service_util::supervised_shell_for_user;
 use tddy_terminal_rpc::proto::terminal_session::LaunchNode as WireLaunchNode;
 use tddy_terminal_rpc::service::{TerminalKind, TerminalLaunch};
 
@@ -138,7 +139,7 @@ impl CliManagerTerminalRoster {
     ) -> Result<StartedTab, Status> {
         // Reachability first: a daemon that cannot become the session's user refuses with the named
         // error, and never starts the tab as the daemon user.
-        ensure_reachable(os_user, &EffectiveIdentity::current())?;
+        ensure_reachable_here(os_user)?;
         // Checked before anything spawns: a client for a name tmux does not hold would attach to
         // nothing and exit, leaving a dead tab behind.
         let sessions = self.tmux.list(os_user).await?;
@@ -162,7 +163,7 @@ impl CliManagerTerminalRoster {
     ) -> Result<StartedTab, Status> {
         // The name is validated before anything else, so a refused name never reaches tmux.
         let name = tmux_session_name(session)?;
-        ensure_reachable(os_user, &EffectiveIdentity::current())?;
+        ensure_reachable_here(os_user)?;
         // The session is made with tddy's options only when none lives — a session the user made
         // under this name, or an earlier tab's, is attached to as it is (`#term-buffer` 2/3).
         {
@@ -235,7 +236,7 @@ impl CliManagerTerminalRoster {
     ) -> Result<StartedTab, Status> {
         // The same reachability check the tmux tab makes: a daemon that cannot become the session's
         // user refuses with the named error, and never starts the agent as the daemon user.
-        ensure_reachable(os_user, &EffectiveIdentity::current())?;
+        ensure_reachable_here(os_user)?;
         let NewAgentTab {
             argv,
             conversation_id,
@@ -244,23 +245,19 @@ impl CliManagerTerminalRoster {
         let session_dir = self.session_dir(session_id)?;
         let terminal_id = uuid::Uuid::now_v7().to_string();
         let name = agent_tab_tmux_session_name(session_id, &terminal_id);
-        {
-            let (os_user, name, worktree) = (os_user.to_string(), name.clone(), worktree.clone());
-            tokio::task::spawn_blocking(move || {
-                start_agent_tmux_session(
-                    &os_user,
-                    &name,
-                    &worktree,
-                    &session_dir,
-                    &[],
-                    &argv,
-                    false,
-                )
-            })
-            .await
-            .map_err(|e| Status::internal(format!("tmux task did not finish: {e}")))?
-            .map_err(|e| Status::internal(format!("failed to spawn {kind}: {e}")))?;
+        let users_shell = supervised_shell_for_user(os_user);
+        AgentTmuxStart {
+            os_user,
+            name: &name,
+            worktree: &worktree,
+            session_dir: &session_dir,
+            env: &[],
+            argv: &argv,
+            remain_on_exit: false,
         }
+        .start(users_shell.as_ref().map(|shell| shell as &dyn RemoteShell))
+        .await
+        .map_err(|e| Status::internal(format!("failed to spawn {kind}: {e}")))?;
         match self
             .manager
             .attach_terminal_to_tmux(session_id, &terminal_id, kind, worktree, os_user, &name)
