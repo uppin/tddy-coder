@@ -8,6 +8,8 @@ use tddy_rpc::{Request, Response, Status};
 use tddy_service::proto::session::{DismissSessionStartRequest, DismissSessionStartResponse};
 
 use crate::launch_ports::LaunchSessions;
+use crate::session_list_starts::START_TASK_KIND;
+use crate::start_task_log::START_LABEL_OS_USER;
 
 impl LaunchSessions {
     /// Resolves the caller's OS user, then: an unknown task or one that is not a session start is
@@ -18,10 +20,31 @@ impl LaunchSessions {
         &self,
         request: Request<DismissSessionStartRequest>,
     ) -> Result<Response<DismissSessionStartResponse>, Status> {
-        // TODO(list-starts): implement.
-        let _ = request;
-        Err(Status::unimplemented(
-            "DismissSessionStart is not implemented yet",
-        ))
+        let req = request.into_inner();
+        let os_user = self.os_user_for_token(&req.session_token)?;
+        let handle = self
+            .task_registry
+            .get_by_str(&req.task_id)
+            .await
+            .filter(|handle| handle.kind == START_TASK_KIND)
+            .ok_or_else(|| Status::not_found(format!("no session start {}", req.task_id)))?;
+        if handle.labels().get(START_LABEL_OS_USER) != Some(os_user.as_str()) {
+            return Err(Status::permission_denied(
+                "the start belongs to another user",
+            ));
+        }
+        if !handle.status().is_terminal() {
+            return Err(Status::failed_precondition(
+                "the start is still running — cancel it first",
+            ));
+        }
+        self.task_registry
+            .forget(&handle.id)
+            .await
+            .map_err(|error| Status::internal(format!("forgetting the start failed: {error}")))?;
+        if let Some(feed) = self.session_list_feeds.get(&os_user) {
+            feed.nudge();
+        }
+        Ok(Response::new(DismissSessionStartResponse {}))
     }
 }

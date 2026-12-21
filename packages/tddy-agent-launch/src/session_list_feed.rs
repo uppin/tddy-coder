@@ -12,13 +12,13 @@ use std::sync::atomic::AtomicUsize;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use crate::session_list_feed_task::listing_task;
+use crate::session_list_feed_task::{is_start_event, listing_task};
 use futures_util::stream::Stream;
 use futures_util::FutureExt as _;
 use tddy_rpc::Status;
 use tddy_service::proto::session::session_list_event::Event;
 use tddy_service::proto::session::{
-    SessionEntry, SessionListEvent, SessionListSnapshot, UnreachableSessionHost,
+    SessionEntry, SessionListEvent, SessionListSnapshot, SessionStartEntry, UnreachableSessionHost,
 };
 use tokio::sync::{broadcast, watch, Notify};
 
@@ -69,6 +69,7 @@ pub(crate) type BroadcastItem = (SessionListEvent, bool);
 #[derive(Default)]
 pub(crate) struct FeedState {
     pub(crate) own: Vec<SessionEntry>,
+    pub(crate) starts: Vec<SessionStartEntry>,
     pub(crate) peer_groups: Vec<(String, Vec<SessionEntry>)>,
     pub(crate) unreachable: Vec<UnreachableSessionHost>,
     pub(crate) initialized: bool,
@@ -105,7 +106,6 @@ fn panic_reason(payload: &(dyn std::any::Any + Send)) -> String {
 pub struct SessionListFeed {
     pub(crate) own: Arc<dyn SessionLister>,
     /// This host's starts for the feed's user (`#start-tab` 3/8); `None` lists none.
-    #[allow(dead_code)] // TODO(list-starts): read by the listing task.
     pub(crate) starts: Option<Arc<dyn crate::session_list_starts::StartLister>>,
     pub(crate) peers: Arc<dyn PeerSessionLister>,
     pub(crate) pacing: FeedPacing,
@@ -160,9 +160,10 @@ impl SessionListFeed {
         peers: Arc<dyn PeerSessionLister>,
         pacing: FeedPacing,
     ) -> Arc<Self> {
-        // TODO(list-starts): implement — keep `starts` on the feed.
-        let _ = starts;
-        Self::new(own, peers, pacing)
+        let feed = Self::new(own, peers, pacing);
+        let mut feed = Arc::try_unwrap(feed).unwrap_or_else(|_| panic!("a new feed is unshared"));
+        feed.starts = Some(starts);
+        Arc::new(feed)
     }
 
     /// Re-list this host now: a session notification arrived or the sessions directory changed.
@@ -270,8 +271,6 @@ impl SessionListFeed {
     /// becoming sessions, and a `start_upsert` / `start_removed` follows each change to them; a
     /// watcher without it never sees a start event.
     pub fn watch(self: &Arc<Self>, include_peers: bool, include_starts: bool) -> SessionListEvents {
-        // TODO(list-starts): implement — starts in the snapshot and their events, when asked.
-        let _ = include_starts;
         let rx = self.tx.subscribe();
         let mut listing_generation = self.listing_generation.subscribe();
         // The generation this watch attached at: its snapshot must be a listing made after
@@ -294,6 +293,7 @@ impl SessionListFeed {
             listing_generation,
             attach_generation,
             include_peers,
+            include_starts,
             phase: WatchPhase::NeedSnapshot,
             _guard: guard,
         };
@@ -340,6 +340,7 @@ struct WatchState {
     listing_generation: watch::Receiver<u64>,
     attach_generation: u64,
     include_peers: bool,
+    include_starts: bool,
     phase: WatchPhase,
     _guard: WatcherGuard,
 }
@@ -361,6 +362,7 @@ fn drain(rx: &mut broadcast::Receiver<BroadcastItem>) {
 fn snapshot_and_drain(
     feed: &SessionListFeed,
     include_peers: bool,
+    include_starts: bool,
     rx: &mut broadcast::Receiver<BroadcastItem>,
 ) -> SessionListEvent {
     // Hold the state lock across snapshot + drain so no listing update
@@ -378,7 +380,11 @@ fn snapshot_and_drain(
         event: Some(Event::Snapshot(SessionListSnapshot {
             sessions,
             unreachable_hosts,
-            starts: Vec::new(),
+            starts: if include_starts {
+                state.starts.clone()
+            } else {
+                Vec::new()
+            },
         })),
     };
     drain(rx);
@@ -411,7 +417,12 @@ async fn watch_step(
                 return break_with(state, reason);
             }
         }
-        let event = snapshot_and_drain(&state.feed, state.include_peers, &mut state.rx);
+        let event = snapshot_and_drain(
+            &state.feed,
+            state.include_peers,
+            state.include_starts,
+            &mut state.rx,
+        );
         state.phase = WatchPhase::Forwarding;
         return Some((Ok(event), state));
     }
@@ -425,12 +436,20 @@ async fn watch_step(
                 if is_peer && !state.include_peers {
                     continue;
                 }
+                if !state.include_starts && is_start_event(&event) {
+                    continue;
+                }
                 return Some((Ok(event), state));
             }
             // A subscription that lagged the broadcast recovers by snapshot: the state it
             // reflects is newer than every event the watcher missed.
             EventWait::Lagged => {
-                let event = snapshot_and_drain(&state.feed, state.include_peers, &mut state.rx);
+                let event = snapshot_and_drain(
+                    &state.feed,
+                    state.include_peers,
+                    state.include_starts,
+                    &mut state.rx,
+                );
                 return Some((Ok(event), state));
             }
             EventWait::Closed => return None,

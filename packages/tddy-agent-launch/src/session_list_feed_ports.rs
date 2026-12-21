@@ -20,6 +20,7 @@ use tddy_worktree_service::pull_request_view::SessionPullRequests;
 use crate::launch_ports::LaunchSessions;
 use crate::session_coordinate_handlers::{read_and_enrich_own_sessions, SESSION_SERVICE};
 use crate::session_list_feed::{FeedPacing, PeerSessionLister, SessionListFeed, SessionLister};
+use crate::session_list_starts::{spawn_start_nudger, RegistryStartLister, StartLister};
 
 /// This host's sessions for one OS user, as the feed lists them.
 pub struct OwnSessionLister {
@@ -170,14 +171,25 @@ impl SessionListFeeds {
         &self,
         os_user: &str,
         session_token: &str,
-        create: impl FnOnce(Arc<Mutex<String>>) -> (Arc<dyn SessionLister>, Arc<dyn PeerSessionLister>),
+        create: impl FnOnce(
+            Arc<Mutex<String>>,
+        ) -> (
+            Arc<dyn SessionLister>,
+            Option<Arc<dyn StartLister>>,
+            Arc<dyn PeerSessionLister>,
+        ),
     ) -> (Arc<SessionListFeed>, bool) {
         self.record_token(os_user, session_token);
         if let Some(feed) = self.get(os_user) {
             return (feed, false);
         }
-        let (own, peers) = create(self.token_cell(os_user));
-        let feed = SessionListFeed::new(own, peers, FeedPacing::default());
+        let (own, starts, peers) = create(self.token_cell(os_user));
+        let feed = match starts {
+            Some(starts) => {
+                SessionListFeed::new_with_starts(own, starts, peers, FeedPacing::default())
+            }
+            None => SessionListFeed::new(own, peers, FeedPacing::default()),
+        };
         self.feeds
             .lock()
             .unwrap()
@@ -246,6 +258,11 @@ impl LaunchSessions {
         let tab_jails = Arc::clone(&self.tab_jails);
         let peer_routing = self.peer_routing.clone();
         let os_user_owned = os_user.to_string();
+        let starts: Arc<dyn StartLister> = Arc::new(RegistryStartLister {
+            registry: Arc::new(self.task_registry.clone()),
+            os_user: os_user.to_string(),
+            daemon_instance_id: local_daemon_id.clone(),
+        });
         let sessions_dir = sessions_base.join(tddy_core::output::SESSIONS_SUBDIR);
         let (feed, created) =
             self.session_list_feeds
@@ -268,9 +285,10 @@ impl LaunchSessions {
                         local_daemon_id,
                         token,
                     });
-                    (own, peers)
+                    (own, Some(starts), peers)
                 });
         if created {
+            spawn_start_nudger(&feed, Arc::new(self.task_registry.clone()));
             spawn_sessions_dir_watcher(&feed, sessions_dir);
         }
         Ok((feed, created))

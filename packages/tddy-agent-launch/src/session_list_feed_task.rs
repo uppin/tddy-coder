@@ -7,8 +7,11 @@ use std::sync::Arc;
 use std::time::Duration;
 use tddy_service::proto::session::session_list_event::Event;
 use tddy_service::proto::session::{
-    SessionEntry, SessionListEvent, SessionRemoved, UnreachableSessionHost, UnreachableSessionHosts,
+    SessionEntry, SessionListEvent, SessionRemoved, SessionStartEntry, SessionStartRemoved,
+    UnreachableSessionHost, UnreachableSessionHosts,
 };
+
+use crate::session_list_starts::starts_still_becoming_sessions;
 
 pub(crate) struct PeerPacingState {
     pub(crate) next_due: tokio::time::Instant,
@@ -51,6 +54,50 @@ fn diff_events(old: &[SessionEntry], new: &[SessionEntry], is_peer: bool) -> Vec
     events
 }
 
+/// Whether `event` carries a start, which a watcher that did not ask for starts never sees.
+pub(crate) fn is_start_event(event: &SessionListEvent) -> bool {
+    matches!(
+        event.event,
+        Some(Event::StartUpsert(_) | Event::StartRemoved(_))
+    )
+}
+
+fn start_key(entry: &SessionStartEntry) -> (String, String) {
+    (entry.daemon_instance_id.clone(), entry.task_id.clone())
+}
+
+fn diff_start_events(old: &[SessionStartEntry], new: &[SessionStartEntry]) -> Vec<BroadcastItem> {
+    let old_map: HashMap<(String, String), &SessionStartEntry> =
+        old.iter().map(|e| (start_key(e), e)).collect();
+    let new_keys: std::collections::HashSet<(String, String)> = new.iter().map(start_key).collect();
+    let mut events = Vec::new();
+    for entry in new {
+        match old_map.get(&start_key(entry)) {
+            Some(prev) if *prev == entry => {}
+            _ => events.push((
+                SessionListEvent {
+                    event: Some(Event::StartUpsert(entry.clone())),
+                },
+                false,
+            )),
+        }
+    }
+    for entry in old {
+        if !new_keys.contains(&start_key(entry)) {
+            events.push((
+                SessionListEvent {
+                    event: Some(Event::StartRemoved(SessionStartRemoved {
+                        task_id: entry.task_id.clone(),
+                        daemon_instance_id: entry.daemon_instance_id.clone(),
+                    })),
+                },
+                false,
+            ));
+        }
+    }
+    events
+}
+
 fn send_all(feed: &SessionListFeed, events: Vec<BroadcastItem>) {
     for item in events {
         let _ = feed.tx.send(item);
@@ -58,13 +105,33 @@ fn send_all(feed: &SessionListFeed, events: Vec<BroadcastItem>) {
 }
 
 async fn list_own(feed: &Arc<SessionListFeed>) {
+    // This host's starts, listed beside its sessions when the feed has a lister; a failed
+    // start listing keeps the previous starts rather than dropping them from every list.
+    let starts = match &feed.starts {
+        Some(lister) => match lister.list_starts().await {
+            Ok(starts) => Some(starts),
+            Err(status) => {
+                log::warn!(
+                    target: "tddy_agent_launch::session_list_feed",
+                    "WatchSessions: listing this host's starts failed: {status}"
+                );
+                None
+            }
+        },
+        None => None,
+    };
     match feed.own.list_own().await {
         Ok(new) => {
             feed.own_listing_failures
                 .store(0, std::sync::atomic::Ordering::Release);
             feed.clear_broken();
             let mut state = feed_lock(&feed.state);
-            let events = diff_events(&state.own, &new, false);
+            let mut events = diff_events(&state.own, &new, false);
+            if let Some(starts) = starts {
+                let starts = starts_still_becoming_sessions(starts, &new);
+                events.extend(diff_start_events(&state.starts, &starts));
+                state.starts = starts;
+            }
             state.own = new;
             // Broadcast while holding the lock so a snapshot cannot
             // interleave between the state update and its events. The listing's

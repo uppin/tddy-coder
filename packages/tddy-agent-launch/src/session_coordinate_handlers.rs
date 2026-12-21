@@ -59,11 +59,21 @@ impl LaunchSessions {
             PeerSessionListing::ask(&self.peer_routing, &local_daemon_id, &req.session_token)
         });
         let entries = self.list_own_sessions_for_user(&os_user).await?;
-        // TODO(list-starts): implement — with `include_starts`, this host's starts still becoming
-        // sessions (`session_list_starts`) in `starts`.
-        Ok(Response::new(
-            PeerSessionListing::listed_with(entries, peers).await,
-        ))
+        let mut listed = PeerSessionListing::listed_with(entries, peers).await;
+        if req.include_starts {
+            let starts = crate::session_list_starts::RegistryStartLister {
+                registry: std::sync::Arc::new(self.task_registry.clone()),
+                os_user: os_user.clone(),
+                daemon_instance_id: local_daemon_id.clone(),
+            };
+            use crate::session_list_starts::StartLister as _;
+            let starts = starts.list_starts().await?;
+            listed.starts = crate::session_list_starts::starts_still_becoming_sessions(
+                starts,
+                &listed.sessions,
+            );
+        }
+        Ok(Response::new(listed))
     }
 
     pub async fn start_session_at_session_coordinate(
