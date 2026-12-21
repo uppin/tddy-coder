@@ -28,3 +28,4 @@ checks that this file names it.
 - **runs git** — provide git as a declared tool (host git through a toolchain or a hermetic git) and allow it in the sandbox.
 - **spawns a child process** — give the test its child as a Bazel `data` dependency (or a hermetic tool) and resolve it from runfiles.
 - **uses excluded crate tddy-tool-engine** — build the excluded crate it uses under Bazel first (see the cause TODOs `docs/dev/todo/2026-12-22-bazel-*.md`), then add the test.
+- When `run_in_conversation_acceptance.rs` is re-enabled, also add `dev_deps = ["//packages/tddy-task", "//packages/tddy-tool-engine"]` to `packages/tddy-subagent-worktree/BUILD.bazel`: the crate's `BUILD.bazel` omits them because only that test imports them.

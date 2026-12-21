@@ -210,3 +210,10 @@ Newest last. Each: what happened, the fix, the PR.
 17. **zsh runs these scripts, and it is not bash.** In a negative-control loop, `$c:test-fs_port`
     expands the `:t` history modifier (`//packages/tddy-logest-fs_port`), and an unquoted `$LIST` is
     one word. Write `${c}:test-…` and iterate over an array. (#1294)
+18. **A dev-dependency that only an excluded test uses is left out of `dev_deps`.** `tddy-subagent-worktree`
+    dev-depends on `tddy-task` and `tddy-tool-engine` (the latter not on Bazel), but only
+    `tests/run_in_conversation_acceptance.rs`, an excluded test, imports them
+    (`grep -ln 'tddy_task\|tddy_tool_engine' packages/<crate>/{src,tests}/*.rs`). Its `BUILD.bazel` lists
+    neither, and the crate builds and its remaining tests pass. The TODO for the excluded test must name
+    the missing `dev_deps`, so whoever re-enables it adds them. A bin-only package's `fs_port` guard
+    scans `src/main.rs`, so its negative control plants the call there. (#1295)

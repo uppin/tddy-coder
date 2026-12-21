@@ -1,0 +1,7 @@
+load("//bazel:rust.bzl", "tddy_rust_crate")
+
+tddy_rust_crate(
+    name = "tddy-metrics",
+    deps = ["//packages/tddy-limits"],
+    excluded_tests = ["tests/process_tree.rs"],
+)
