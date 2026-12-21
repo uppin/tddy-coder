@@ -88,6 +88,18 @@ pub(crate) struct ConversationStart<'a> {
     /// shell — in the worktree there, under the target's own environment — instead of on this
     /// host. `None` for a start on this host.
     pub target: Option<ConversationTarget<'a>>,
+    /// The session's OS user's shell on this host, when this daemon may not start that user's
+    /// processes itself: on a supervised host the supervisor spawns them as the user, and a
+    /// minted conversation is minted through it — as that user, in the worktree, by the resolved
+    /// binary. `None` when this daemon is the session's user, or no supervisor brokers this host
+    /// ([`session_user_shell`]).
+    pub as_user: Option<&'a dyn tddy_remote_shell::RemoteShell>,
+}
+
+/// The shell a start on this host passes as [`ConversationStart::as_user`]: `os_user`'s, relayed
+/// through the supervisor, when this host is supervised and `os_user` is not this daemon's own.
+pub(crate) fn session_user_shell(os_user: &str) -> Option<tddy_spawn::os_user_shell::OsUserShell> {
+    tddy_session_split::service_util::supervised_shell_for_user(os_user)
 }
 
 /// The target a conversation is minted on.
@@ -130,6 +142,71 @@ impl AgentOnTarget for AgentThroughShell<'_> {
     }
 }
 
+/// The session's agent on this host, run as its OS user through that user's shell — which, on a
+/// supervised host, is the supervisor spawning it — never by a process of this daemon's own.
+struct AgentAsUser<'a> {
+    shell: &'a dyn tddy_remote_shell::RemoteShell,
+    worktree: &'a Path,
+    binary: &'a Path,
+    env: Vec<(String, String)>,
+}
+
+#[async_trait::async_trait]
+impl AgentOnTarget for AgentAsUser<'_> {
+    async fn run(&self, args: &[&str], deadline: Duration) -> Result<TargetAgentRun, String> {
+        let command = host_agent_one_shot(self.worktree, self.binary, args, &self.env);
+        let output = self
+            .shell
+            .exec(tddy_remote_shell::ExecRequest::new(command).within(deadline))
+            .await
+            .map_err(|error| error.to_string())?;
+        Ok(TargetAgentRun {
+            status: Some(output.status),
+            stdout: String::from_utf8_lossy(&output.stdout).into_owned(),
+            stderr: String::from_utf8_lossy(&output.stderr).into_owned(),
+        })
+    }
+}
+
+/// The variables a user's shell sets from the user's own account, which the agent keeps from it
+/// rather than from this daemon's environment.
+const ACCOUNT_VARIABLES: [&str; 3] = ["HOME", "USER", "LOGNAME"];
+
+/// `binary args…` run by the session user's shell in `worktree`, under exactly `env` — but for
+/// [`ACCOUNT_VARIABLES`], taken from that shell, i.e. from the user's account:
+///
+/// ```text
+/// cd '<worktree>' && exec env -i HOME="$HOME" USER="$USER" LOGNAME="$LOGNAME" NAME='value'… '<binary>' '<arg>'…
+/// ```
+fn host_agent_one_shot(
+    worktree: &Path,
+    binary: &Path,
+    args: &[&str],
+    env: &[(String, String)],
+) -> String {
+    use tddy_core::ssh_exec::shell_single_quote;
+    let mut command = format!(
+        "cd {} && exec env -i",
+        shell_single_quote(&worktree.to_string_lossy())
+    );
+    for name in ACCOUNT_VARIABLES {
+        command.push_str(&format!(" {name}=\"${name}\""));
+    }
+    for (name, value) in env {
+        if !ACCOUNT_VARIABLES.contains(&name.as_str()) {
+            command.push_str(&format!(" {name}={}", shell_single_quote(value)));
+        }
+    }
+    command.push_str(&format!(
+        " {}",
+        shell_single_quote(&binary.to_string_lossy())
+    ));
+    for arg in args {
+        command.push_str(&format!(" {}", shell_single_quote(arg)));
+    }
+    command
+}
+
 /// The conversation a first start binds: the session id, a freshly minted id (bounded by the
 /// slot's mint deadline, refused through [`conversation_mint_refused`]), or nothing to bind.
 pub(crate) async fn start_conversation(
@@ -143,6 +220,7 @@ pub(crate) async fn start_conversation(
         env,
         session_id,
         target,
+        as_user,
     } = start;
     let conversation = spec.conversation();
     match &conversation {
@@ -164,10 +242,10 @@ pub(crate) async fn start_conversation(
             let deadline = conversation
                 .mint_deadline()
                 .expect("a minted conversation has a mint deadline");
-            let minted = match target {
+            let minted = match (target, as_user) {
                 // The agent runs where the session's worktree is: through the target's shell, as
                 // the target's own login runs it, never by a path of this host.
-                Some(target) => {
+                (Some(target), _) => {
                     let mut launch_env = spec.passed_env(std::env::vars_os());
                     launch_env.extend(env.iter().cloned());
                     let agent = AgentThroughShell {
@@ -178,7 +256,19 @@ pub(crate) async fn start_conversation(
                     };
                     minter.mint_on_target(&agent, deadline).await
                 }
-                None => {
+                // On a supervised host the session's user's processes are the supervisor's to
+                // spawn: the agent mints as that user, never as this daemon.
+                (None, Some(shell)) => {
+                    let agent = AgentAsUser {
+                        shell,
+                        worktree,
+                        binary,
+                        env: env_base.agent_env(spec, std::env::vars_os(), env),
+                    };
+                    minter.mint_on_target(&agent, deadline).await
+                }
+                // This daemon is the session's user, or no supervisor brokers this host.
+                (None, None) => {
                     minter
                         .mint(ConversationMint {
                             binary,

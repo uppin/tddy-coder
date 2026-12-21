@@ -35,9 +35,9 @@ use tddy_worktree_service::branch_intent::BranchIntentRequest;
 
 use crate::agent_token_renewal::{begin_session_token_renewal, SessionTokenRenewal};
 use crate::cli_agent_steps::conversation::refuse_a_role_the_agent_cannot_hold;
-use crate::cli_agent_steps::conversation::start_conversation;
 use crate::cli_agent_steps::conversation::ConversationStart;
 use crate::cli_agent_steps::conversation::ConversationTarget;
+use crate::cli_agent_steps::conversation::{session_user_shell, start_conversation};
 use crate::cli_agent_steps::host_launch_slots::render_host_launch_slots;
 use crate::cli_agent_steps::host_launch_slots::HostLaunchSlots;
 use crate::cli_agent_steps::{wire_session_agent, SessionWiringInputs};
@@ -280,6 +280,7 @@ pub(crate) async fn start_cli_harness_session(
         &worktree_path,
         managed_codebase,
     )?;
+    let as_user = session_user_shell(os_user);
     let conversation = start_conversation(ConversationStart {
         spec,
         binary: &agent.tool.binary,
@@ -291,6 +292,9 @@ pub(crate) async fn start_cli_harness_session(
             shell,
             command: &agent.tool.command,
         }),
+        as_user: as_user
+            .as_ref()
+            .map(|shell| shell as &dyn tddy_remote_shell::RemoteShell),
     })
     .await?;
     progress.begin_phase(StartStep::Agent);
@@ -386,6 +390,9 @@ pub(crate) async fn start_cli_harness_session(
             &placement,
             remote_host,
             &mut slots,
+            as_user
+                .as_ref()
+                .map(|shell| shell as &dyn tddy_remote_shell::RemoteShell),
         )
         .await?
     };

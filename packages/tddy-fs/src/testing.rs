@@ -10,18 +10,50 @@ use std::path::{Path, PathBuf};
 /// `build.rs` is outside `src/` and never scanned.
 #[must_use]
 pub fn direct_disk_io_in(crate_dir: &Path) -> Vec<String> {
+    production_code_in(crate_dir)
+        .into_iter()
+        .filter(|line| reaches_disk(&line.code))
+        .map(|line| line.to_string())
+        .collect()
+}
+
+/// One line of a crate's production code: its file (relative to the crate), its 1-based number,
+/// and its code with comments removed.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ProductionLine {
+    pub file: PathBuf,
+    pub number: usize,
+    pub code: String,
+}
+
+impl std::fmt::Display for ProductionLine {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "{}:{}: {}",
+            self.file.display(),
+            self.number,
+            self.code.trim()
+        )
+    }
+}
+
+/// Every production line under `crate_dir/src`, in file order: a file that is `#![cfg(test)]` and
+/// every `#[cfg(test)]` item are left out, and so are comments. What a guard over a crate's own
+/// production code reads — [`direct_disk_io_in`], and any other pattern a crate keeps out of it.
+pub fn production_code_in(crate_dir: &Path) -> Vec<ProductionLine> {
     let mut files = Vec::new();
     collect_rs_files(&crate_dir.join("src"), &mut files);
     files.sort();
-    let mut hits = Vec::new();
+    let mut lines = Vec::new();
     for file in files {
         let rel = file.strip_prefix(crate_dir).unwrap_or(&file);
         let Ok(text) = std::fs::read_to_string(&file) else {
             continue;
         };
-        scan_file(rel, &text, &mut hits);
+        scan_file(rel, &text, &mut lines);
     }
-    hits
+    lines
 }
 
 fn collect_rs_files(dir: &Path, out: &mut Vec<PathBuf>) {
@@ -43,7 +75,7 @@ fn collect_rs_files(dir: &Path, out: &mut Vec<PathBuf>) {
     }
 }
 
-fn scan_file(rel: &Path, text: &str, hits: &mut Vec<String>) {
+fn scan_file(rel: &Path, text: &str, lines: &mut Vec<ProductionLine>) {
     let mut lexer = Lexer::default();
     let mut skipping_test_item = false;
     let mut skip_saw_brace = false;
@@ -84,9 +116,11 @@ fn scan_file(rel: &Path, text: &str, hits: &mut Vec<String>) {
             }
             continue;
         }
-        if reaches_disk(&code) {
-            hits.push(format!("{}:{}: {}", rel.display(), index + 1, code.trim()));
-        }
+        lines.push(ProductionLine {
+            file: rel.to_path_buf(),
+            number: index + 1,
+            code,
+        });
     }
 }
 

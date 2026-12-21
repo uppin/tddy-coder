@@ -115,6 +115,7 @@ pub async fn new_target_agent_tab(
             shell: &target.shell,
             command: &command,
         }),
+        as_user: None,
     })
     .await?;
     let conversation_id = conversation.usage_id().map_or(fresh_id, str::to_string);

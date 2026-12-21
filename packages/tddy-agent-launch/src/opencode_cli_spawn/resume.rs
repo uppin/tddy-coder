@@ -6,9 +6,9 @@ mod tmux_probe;
 
 use super::resume_guard::{claim_the_main_launch, log_resumed, log_resuming};
 use crate::agent_token_renewal::SessionTokenRenewal;
-use crate::cli_agent_steps::conversation::resumed_or_adopted_conversation;
 use crate::cli_agent_steps::conversation::ConversationStart;
 use crate::cli_agent_steps::conversation::ConversationTarget;
+use crate::cli_agent_steps::conversation::{resumed_or_adopted_conversation, session_user_shell};
 use crate::cli_agent_steps::host_launch_slots::render_host_launch_slots;
 use crate::cli_agent_steps::host_launch_slots::HostLaunchSlots;
 use crate::cli_resume_token::{resume_token_recorder, settled_resume_token};
@@ -344,6 +344,7 @@ async fn resume_cli_harness_session(
         resume_token_adapter(&agent.spec)?,
     );
     let spec = &agent.spec;
+    let as_user = session_user_shell(os_user);
     let conversation = resumed_or_adopted_conversation(
         ConversationStart {
             spec,
@@ -356,6 +357,9 @@ async fn resume_cli_harness_session(
                 shell,
                 command: &agent.tool.command,
             }),
+            as_user: as_user
+                .as_ref()
+                .map(|shell| shell as &dyn tddy_remote_shell::RemoteShell),
         },
         &meta,
     )
@@ -459,6 +463,9 @@ async fn resume_cli_harness_session(
             &placement,
             remote_host,
             &mut slots,
+            as_user
+                .as_ref()
+                .map(|shell| shell as &dyn tddy_remote_shell::RemoteShell),
         )
         .await?
     };

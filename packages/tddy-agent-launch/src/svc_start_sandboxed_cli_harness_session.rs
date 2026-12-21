@@ -22,8 +22,8 @@ use tddy_session_files::attachment_progress::AttachmentProgressSink;
 use tddy_worktree_service::branch_intent::BranchIntentRequest;
 
 use crate::cli_agent_steps::conversation::refuse_a_role_the_agent_cannot_hold;
-use crate::cli_agent_steps::conversation::start_conversation;
 use crate::cli_agent_steps::conversation::ConversationStart;
+use crate::cli_agent_steps::conversation::{session_user_shell, start_conversation};
 use crate::cli_agent_steps::hooks_report_over_the_agent_tool_socket;
 use crate::cli_harness_jail::{
     agent_tddy_tools, jail_route_config_env, prompt_ahead_of_slots, require_jail_route, CliJail,
@@ -295,6 +295,7 @@ impl LaunchSessions {
         );
         // The conversation the spec declares: the session id, or a chat minted on the host (the jail
         // holds no credentials to mint it with), bound with the permission mode the start chose.
+        let as_user = session_user_shell(os_user);
         let conversation = start_conversation(ConversationStart {
             spec: &session_agent.agent.spec,
             binary: &session_agent.agent.tool.binary,
@@ -303,6 +304,9 @@ impl LaunchSessions {
             env: &[],
             session_id,
             target: None,
+            as_user: as_user
+                .as_ref()
+                .map(|shell| shell as &dyn tddy_remote_shell::RemoteShell),
         })
         .await?;
         let launcher = node_launcher_of(&session_agent.agent.tool.binary);

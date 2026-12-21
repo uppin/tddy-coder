@@ -68,17 +68,22 @@ pub(crate) fn render_host_launch_slots(
 
 /// Write `slots.files` on `remote_host` over ssh and take them out of `slots`, so the launch's
 /// local write (`spec_launch::plan_host_pty`) writes nothing at those paths on this host. A local
-/// checkout (`None`) leaves `slots` alone. Refused `DEADLINE_EXCEEDED` naming the host when the
+/// checkout (`None`) is written by `as_user`, the session's user's shell on a supervised host, and
+/// otherwise left alone for that local write. Refused `DEADLINE_EXCEEDED` naming the host when the
 /// target never answers.
 pub(crate) async fn write_slot_files_on_target(
     slots: &mut RenderedSlots,
     remote_host: Option<&str>,
+    as_user: Option<&dyn tddy_remote_shell::RemoteShell>,
 ) -> Result<(), Status> {
-    let Some(host) = remote_host else {
-        return Ok(());
-    };
-    let shell = tddy_remote_shell::SshShell::new(host);
-    write_slot_files_through_shell(slots, &shell).await
+    match (remote_host, as_user) {
+        (Some(host), _) => {
+            write_slot_files_through_shell(slots, &tddy_remote_shell::SshShell::new(host)).await
+        }
+        // A supervised user's worktree is written by that user, through the supervisor.
+        (None, Some(shell)) => write_slot_files_through_shell(slots, shell).await,
+        (None, None) => Ok(()),
+    }
 }
 
 /// [`write_slot_files_on_target`], through the shell that reaches the session's target.

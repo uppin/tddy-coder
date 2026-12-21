@@ -7,6 +7,9 @@
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::sync::Arc;
+
+use tddy_remote_shell::RemoteShell;
 
 use tddy_core::BranchWorktreeIntent;
 use tddy_rpc::Status;
@@ -18,6 +21,9 @@ use crate::launch_ports::LaunchSessions;
 pub(crate) struct CutBranch {
     repo_root: PathBuf,
     pub(crate) branch: String,
+    /// The session's user's shell on a supervised host, where the repository is that user's and
+    /// its git runs as them, through the supervisor. `None`: this daemon runs git itself.
+    as_user: Option<Arc<dyn RemoteShell>>,
 }
 
 impl LaunchSessions {
@@ -71,6 +77,8 @@ impl LaunchSessions {
         Ok(Some(CutBranch {
             repo_root: service_util::project_repo_root_for_user(&project, os_user).await?,
             branch: branch.to_string(),
+            as_user: crate::cli_agent_steps::conversation::session_user_shell(os_user)
+                .map(|shell| Arc::new(shell) as Arc<dyn RemoteShell>),
         }))
     }
 }
@@ -81,7 +89,60 @@ impl CutBranch {
     /// failure here is returned, never worked around.
     ///
     /// A branch already absent is the state this asks for, and is not an error.
-    pub(crate) fn delete(&self) -> Result<(), String> {
+    pub(crate) async fn delete(&self) -> Result<(), String> {
+        match &self.as_user {
+            Some(shell) => self.delete_as_the_user(shell.as_ref()).await,
+            None => self.delete_here(),
+        }
+    }
+
+    /// [`Self::delete`] by the user's git, through their shell.
+    async fn delete_as_the_user(&self, shell: &dyn RemoteShell) -> Result<(), String> {
+        use tddy_core::ssh_exec::shell_single_quote as quote;
+        let refname = format!("refs/heads/{}", self.branch);
+        let git = format!("git -C {}", quote(&self.repo_root.to_string_lossy()));
+        let run = |command: String| async move {
+            shell
+                .exec(tddy_remote_shell::ExecRequest::new(command))
+                .await
+                .map_err(|e| e.to_string())
+        };
+        let present = run(format!(
+            "{git} show-ref --verify --quiet {}",
+            quote(&refname)
+        ))
+        .await?;
+        match present.status {
+            0 => {}
+            1 => {
+                log::info!(
+                    "cancelled start: branch {} is already absent from {}",
+                    self.branch,
+                    self.repo_root.display()
+                );
+                return Ok(());
+            }
+            other => {
+                return Err(format!(
+                    "git show-ref {refname} in {} exited with {other}",
+                    self.repo_root.display()
+                ))
+            }
+        }
+        let deleted = run(format!("{git} branch -D {}", quote(&self.branch))).await?;
+        if deleted.status != 0 {
+            return Err(String::from_utf8_lossy(&deleted.stderr).trim().to_string());
+        }
+        log::info!(
+            "cancelled start: deleted branch {} from {} as its user",
+            self.branch,
+            self.repo_root.display()
+        );
+        Ok(())
+    }
+
+    /// [`Self::delete`] by this daemon's own git.
+    fn delete_here(&self) -> Result<(), String> {
         let refname = format!("refs/heads/{}", self.branch);
         let present = Command::new("git")
             .current_dir(&self.repo_root)
@@ -119,5 +180,76 @@ impl CutBranch {
             self.repo_root.display()
         );
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use pretty_assertions::assert_eq;
+    use tddy_remote_shell::{ExecOutput, InMemoryShell};
+
+    const THE_USERS_REPO: &str = "/mnt/data/Code/tddy-coder";
+
+    /// The user's shell on a supervised host, holding the branch a cancelled start cut.
+    fn the_users_shell_holding_the_branch() -> InMemoryShell {
+        let shell = InMemoryShell::new("os-user");
+        shell.answers_when(|request| {
+            (request.command.contains("show-ref") || request.command.contains("branch -D"))
+                .then(|| ExecOutput::succeeded(""))
+        });
+        shell
+    }
+
+    #[tokio::test]
+    async fn a_supervised_users_cut_branch_is_deleted_by_that_user() {
+        // Given the branch a cancelled start cut in a supervised user's repository
+        let users_shell = the_users_shell_holding_the_branch();
+        let cut = CutBranch {
+            repo_root: PathBuf::from(THE_USERS_REPO),
+            branch: "feature/cancelled-start".to_string(),
+            as_user: Some(Arc::new(users_shell.clone())),
+        };
+
+        // When it is deleted
+        let deleted = cut.delete().await;
+
+        // Then the user's git found it and deleted it, in that repository
+        assert_eq!(
+            (deleted, users_shell.commands_run()),
+            (
+                Ok(()),
+                vec![
+                    format!(
+                        "git -C '{THE_USERS_REPO}' show-ref --verify --quiet \
+                         'refs/heads/feature/cancelled-start'"
+                    ),
+                    format!("git -C '{THE_USERS_REPO}' branch -D 'feature/cancelled-start'"),
+                ]
+            )
+        );
+    }
+
+    #[tokio::test]
+    async fn a_supervised_users_branch_already_gone_is_not_an_error() {
+        // Given a branch the user's repository no longer holds
+        let users_shell = InMemoryShell::new("os-user");
+        users_shell.answers_when(|request| {
+            request
+                .command
+                .contains("show-ref")
+                .then(|| ExecOutput::exited(1, ""))
+        });
+        let cut = CutBranch {
+            repo_root: PathBuf::from(THE_USERS_REPO),
+            branch: "feature/cancelled-start".to_string(),
+            as_user: Some(Arc::new(users_shell.clone())),
+        };
+
+        // When it is deleted
+        let deleted = cut.delete().await;
+
+        // Then that is the state asked for, and nothing is deleted
+        assert_eq!((deleted, users_shell.commands_run().len()), (Ok(()), 1));
     }
 }

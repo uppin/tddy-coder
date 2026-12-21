@@ -109,6 +109,7 @@ async fn a_daemon_session_id_conversation_starts_as_the_session_id() {
         env: &[],
         session_id: "0190-claude",
         target: None,
+        as_user: None,
     })
     .await
     .map_err(|status| status.message);
@@ -135,6 +136,7 @@ async fn a_minted_conversation_starts_as_the_id_its_adapter_mints() {
         env: &[],
         session_id: "0190-cursor",
         target: None,
+        as_user: None,
     })
     .await
     .map_err(|status| status.message);
@@ -165,6 +167,7 @@ async fn a_mint_starts_from_the_base_set_of_the_daemons_environment_plus_its_lau
         env: &[("GIT_AUTHOR_NAME".to_string(), "dev".to_string())],
         session_id: "0190-cursor",
         target: None,
+        as_user: None,
     })
     .await
     .map_err(|status| status.message);
@@ -203,6 +206,7 @@ async fn a_minted_conversation_on_a_target_is_minted_through_its_shell() {
             shell: &shell,
             command: "agent",
         }),
+        as_user: None,
     })
     .await
     .map_err(|status| status.message);
@@ -232,6 +236,125 @@ async fn a_minted_conversation_on_a_target_is_minted_through_its_shell() {
     );
 }
 
+/// The chat a stub `create-chat` mints in the tests below: Cursor prints a UUID.
+const CHAT_MINTED_AS_THE_USER: &str = "5d0c9a3e-7b1f-4e26-9a84-c3f2e1d0b7a6";
+
+/// A shell of the session's OS user on this host that answers `create-chat` with
+/// [`CHAT_MINTED_AS_THE_USER`] and records every command it is asked to run.
+fn the_users_shell() -> tddy_remote_shell::InMemoryShell {
+    let shell = tddy_remote_shell::InMemoryShell::new("os-user");
+    shell.answers_when(|request| {
+        request.command.contains("create-chat").then(|| {
+            tddy_remote_shell::ExecOutput::succeeded(format!("{CHAT_MINTED_AS_THE_USER}\n"))
+        })
+    });
+    shell
+}
+
+/// Where the session's agent is installed on a supervised host: in its user's own home, which
+/// this daemon can neither search nor exec from (and which does not exist on the test's host).
+const AGENT_IN_THE_USERS_HOME: &str = "/home/mantas/.local/bin/agent";
+
+#[tokio::test]
+async fn a_minted_conversation_on_a_supervised_host_is_minted_as_the_sessions_user() {
+    // Given — a start on this host for a user this daemon may not run as, whose agent lives in
+    // that user's home
+    let users_shell = the_users_shell();
+    let worktree = Path::new("/mnt/data/Code/app/.worktrees/session-3");
+
+    // When
+    let conversation = start_conversation(ConversationStart {
+        spec: &the_builtin("cursor"),
+        binary: Path::new(AGENT_IN_THE_USERS_HOME),
+        env_base: &AgentEnvBase::builtin(),
+        worktree,
+        env: &[],
+        session_id: "0190-cursor",
+        target: None,
+        as_user: Some(&users_shell),
+    })
+    .await
+    .map_err(|status| status.message);
+
+    // Then — the chat is the one the user's own agent minted
+    assert_eq!(
+        conversation,
+        Ok(LaunchConversation::Minted(
+            CHAT_MINTED_AS_THE_USER.to_string()
+        ))
+    );
+}
+
+#[tokio::test]
+async fn a_mint_as_the_sessions_user_runs_the_resolved_binary_in_the_worktree() {
+    // Given
+    let users_shell = the_users_shell();
+    let worktree = Path::new("/mnt/data/Code/app/.worktrees/session-3");
+
+    // When
+    let _ = start_conversation(ConversationStart {
+        spec: &the_builtin("cursor"),
+        binary: Path::new(AGENT_IN_THE_USERS_HOME),
+        env_base: &AgentEnvBase::builtin(),
+        worktree,
+        env: &[],
+        session_id: "0190-cursor",
+        target: None,
+        as_user: Some(&users_shell),
+    })
+    .await;
+
+    // Then — one command, in the worktree, running the binary resolved for the user by its path
+    let commands = users_shell.commands_run();
+    let the_mint = commands.first().cloned().unwrap_or_default();
+    assert_eq!(
+        (
+            commands.len(),
+            the_mint.starts_with(&format!("cd '{}' && ", worktree.display())),
+            the_mint.contains(&format!("'{AGENT_IN_THE_USERS_HOME}' 'create-chat'")),
+        ),
+        (1, true, true),
+        "the command run as the session's user: {the_mint}"
+    );
+}
+
+#[tokio::test]
+async fn a_mint_as_the_sessions_user_sees_the_users_home_not_the_daemons() {
+    // Given — this daemon's own HOME, which the agent's base set would otherwise carry
+    let users_shell = the_users_shell();
+    let daemons_home = std::env::var("HOME").expect("the test process has a HOME");
+
+    // When
+    let _ = start_conversation(ConversationStart {
+        spec: &the_builtin("cursor"),
+        binary: Path::new(AGENT_IN_THE_USERS_HOME),
+        env_base: &AgentEnvBase::builtin(),
+        worktree: Path::new("/mnt/data/Code/app/.worktrees/session-3"),
+        env: &[("GIT_AUTHOR_NAME".to_string(), "dev".to_string())],
+        session_id: "0190-cursor",
+        target: None,
+        as_user: Some(&users_shell),
+    })
+    .await;
+
+    // Then — the agent's environment is set afresh: the user's HOME, the launch's own variables,
+    // and nothing of this daemon's HOME
+    let the_mint = users_shell
+        .commands_run()
+        .first()
+        .cloned()
+        .unwrap_or_default();
+    assert_eq!(
+        (
+            the_mint.contains("env -i HOME=\"$HOME\""),
+            the_mint.contains("GIT_AUTHOR_NAME='dev'"),
+            the_mint.contains(&format!("HOME='{daemons_home}'")),
+        ),
+        (true, true, false),
+        "the command run as the session's user: {the_mint}"
+    );
+}
+
 #[tokio::test]
 async fn a_worktree_conversation_starts_with_nothing_to_bind() {
     // Given
@@ -246,6 +369,7 @@ async fn a_worktree_conversation_starts_with_nothing_to_bind() {
         env: &[],
         session_id: "0190-opencode",
         target: None,
+        as_user: None,
     })
     .await
     .map_err(|status| status.message);
@@ -270,6 +394,7 @@ async fn a_mint_past_its_deadline_refuses_the_start_naming_the_agent_the_adapter
         env: &[],
         session_id: "0190-cursor",
         target: None,
+        as_user: None,
     })
     .await
     .map_err(|status| (status.code, status.message));
@@ -531,7 +656,7 @@ async fn a_local_checkouts_slot_files_are_left_for_the_local_write() {
     let before = slots.clone();
 
     // When
-    let written = write_slot_files_on_target(&mut slots, None)
+    let written = write_slot_files_on_target(&mut slots, None, None)
         .await
         .map_err(|s| s.message);
 
@@ -751,5 +876,31 @@ fn antigravity_carry_on_the_tool_server_registers_mcp_for_overlay_dir() {
             .get("TDDY_SESSION_ID")
             .map(String::as_str),
         Some("sess-agy-overlay")
+    );
+}
+
+#[tokio::test]
+async fn a_supervised_host_launchs_slot_files_are_written_by_the_sessions_user() {
+    // Given the slot files of a launch on this host, for a user this daemon may not act as
+    let users_shell = the_users_shell();
+    let mcp_config = PathBuf::from("/mnt/data/Code/app/.worktrees/session-3/.cursor/mcp.json");
+    let mut slots = RenderedSlots {
+        files: vec![(mcp_config.clone(), b"{\"mcpServers\":{}}".to_vec())],
+        ..RenderedSlots::default()
+    };
+
+    // When they are written
+    let written = write_slot_files_on_target(&mut slots, None, Some(&users_shell))
+        .await
+        .map_err(|status| status.message);
+
+    // Then the user's shell wrote them, and none is left for this daemon to write itself
+    assert_eq!(
+        (
+            written,
+            users_shell.file(&mcp_config.to_string_lossy()),
+            slots.files.len(),
+        ),
+        (Ok(()), Some(b"{\"mcpServers\":{}}".to_vec()), 0)
     );
 }

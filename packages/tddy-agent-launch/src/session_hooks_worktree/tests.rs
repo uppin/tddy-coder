@@ -96,6 +96,7 @@ async fn the_daemons_shared_hooks_another_session_left_are_removed_before_the_la
         worktree.path(),
         &slots_with_the_hooks_of(worktree.path(), THE_HOME_SESSION),
         &PointerHost::Local,
+        None,
     )
     .await
     .expect("the worktree is prepared");
@@ -131,6 +132,7 @@ async fn the_operators_own_settings_in_the_shared_file_are_kept() {
         worktree.path(),
         &slots_with_the_hooks_of(worktree.path(), THE_HOME_SESSION),
         &PointerHost::Local,
+        None,
     )
     .await
     .expect("the worktree is prepared");
@@ -157,6 +159,7 @@ async fn a_launch_with_no_session_hooks_file_leaves_the_worktree_alone() {
         worktree.path(),
         &RenderedSlots::default(),
         &PointerHost::Local,
+        None,
     )
     .await
     .expect("nothing to prepare");
@@ -180,6 +183,7 @@ async fn on_a_target_the_shared_hooks_are_released_and_the_hooks_directory_exclu
         worktree.path(),
         &slots_with_the_hooks_of(worktree.path(), THE_HOME_SESSION),
         &on_a_target(),
+        None,
     )
     .await
     .expect("the worktree is prepared on the target");
@@ -204,6 +208,7 @@ async fn on_a_target_with_no_shared_file_only_the_exclude_is_added() {
             worktree.path(),
             &slots_with_the_hooks_of(worktree.path(), THE_HOME_SESSION),
             &on_a_target(),
+            None,
         )
         .await
         .expect("the worktree is prepared on the target");
@@ -243,6 +248,7 @@ async fn antigravity_hooks_worktree_prep_excludes_tddy_agy_directory() {
         worktree.path(),
         &slots,
         &PointerHost::Local,
+        None,
     )
     .await
     .expect("worktree hooks preparation succeeds");
@@ -252,5 +258,52 @@ async fn antigravity_hooks_worktree_prep_excludes_tddy_agy_directory() {
     assert!(
         excludes.lines().any(|l| l == "/.tddy/agy/"),
         "expected /.tddy/agy/ in .git/info/exclude, got {excludes:?}"
+    );
+}
+
+/// The session's user's shell on this host, recording what it is asked: on a supervised host the
+/// daemon may not touch the user's worktree or repository itself.
+fn the_users_shell() -> tddy_remote_shell::InMemoryShell {
+    let shell = tddy_remote_shell::InMemoryShell::new("os-user");
+    shell.answers_when(|request| {
+        request
+            .command
+            .contains("info/exclude")
+            .then(|| tddy_remote_shell::ExecOutput::succeeded(""))
+    });
+    shell
+}
+
+#[tokio::test]
+async fn a_supervised_users_worktree_is_excluded_through_the_users_shell() {
+    // Given a worktree of a user this daemon may not act as, on this host
+    let users_shell = the_users_shell();
+    let worktree = Path::new("/mnt/data/Code/app/.worktrees/session-3");
+
+    // When a launch prepares it for the session's hooks
+    let prepared = prepare_worktree_for_session_hooks(
+        &tddy_fs::DiskFs,
+        &the_claude_spec(),
+        worktree,
+        &slots_with_the_hooks_of(worktree, THE_HOME_SESSION),
+        &PointerHost::Local,
+        Some(&users_shell),
+    )
+    .await
+    .map_err(|status| status.message);
+
+    // Then the user's shell excluded the hooks directory in that worktree's repository — git and the
+    // `info/exclude` write both run as the user, none of it in this daemon
+    let commands = users_shell.commands_run();
+    let the_prep = commands.first().cloned().unwrap_or_default();
+    assert_eq!(
+        (
+            prepared,
+            commands.len(),
+            the_prep.contains(&format!("git -C '{}' rev-parse", worktree.display())),
+            the_prep.contains("info/exclude"),
+        ),
+        (Ok(()), 1, true, true),
+        "the command run as the session's user: {the_prep}"
     );
 }

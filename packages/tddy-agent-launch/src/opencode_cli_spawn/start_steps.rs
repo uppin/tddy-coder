@@ -42,6 +42,7 @@ pub(super) async fn place_slot_files_and_pointer(
     placement: &PointerPlacement<'_>,
     remote_host: Option<&str>,
     slots: &mut tddy_coding_agent_specs::slots::RenderedSlots,
+    as_user: Option<&dyn tddy_remote_shell::RemoteShell>,
 ) -> Result<Option<crate::cli_session_pointer::PlacedSessionPointer>, Status> {
     let host = match target_shell {
         Some(shell) => PointerHost::Remote {
@@ -55,11 +56,12 @@ pub(super) async fn place_slot_files_and_pointer(
         worktree_path,
         slots,
         &host,
+        as_user,
     )
     .await?;
     match target_shell {
         Some(shell) => write_slot_files_through_shell(slots, shell.as_ref()).await?,
-        None => write_slot_files_on_target(slots, remote_host).await?,
+        None => write_slot_files_on_target(slots, remote_host, as_user).await?,
     }
     place_session_pointer(fs, session_pointer, placement, &host).await
 }

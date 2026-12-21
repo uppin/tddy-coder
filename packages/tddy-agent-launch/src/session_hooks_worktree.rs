@@ -24,13 +24,15 @@ use crate::cli_session_pointer::{inside_a_git_checkout, PointerHost};
 
 /// Get `worktree`, on `host`, ready for the hooks `slots` hold, before they are written: when a
 /// hooks file is under `.tddy/hooks/` or `.tddy/agy/` that directory is git-excluded, and the
-/// adapter's legacy shared file, if it names one, has the daemon's entries released.
+/// adapter's legacy shared file, if it names one, has the daemon's entries released. On this host,
+/// `as_user` (the session's user's shell on a supervised host) does it as that user.
 pub(crate) async fn prepare_worktree_for_session_hooks(
     fs: &dyn tddy_fs::Fs,
     spec: &CodingAgentSpec,
     worktree: &Path,
     slots: &RenderedSlots,
     host: &PointerHost,
+    as_user: Option<&dyn RemoteShell>,
 ) -> Result<(), Status> {
     let patterns = exclude_patterns(worktree, slots);
     if patterns.is_empty() {
@@ -41,7 +43,14 @@ pub(crate) async fn prepare_worktree_for_session_hooks(
     let legacy = adapter.legacy_shared_file(worktree);
     let release = |bytes: &[u8]| adapter.release_legacy_shared_file(bytes);
     match host {
-        PointerHost::Local => prepare_locally(fs, worktree, &patterns, legacy.as_deref(), release),
+        // A supervised user's worktree and repository are that user's: git and the writes run as
+        // them, through the supervisor, never in this daemon.
+        PointerHost::Local => match as_user {
+            Some(shell) => {
+                prepare_through(shell, worktree, &patterns, legacy.as_deref(), release).await
+            }
+            None => prepare_locally(fs, worktree, &patterns, legacy.as_deref(), release),
+        },
         PointerHost::Ssh { shell } => {
             prepare_through(shell, worktree, &patterns, legacy.as_deref(), release).await
         }
