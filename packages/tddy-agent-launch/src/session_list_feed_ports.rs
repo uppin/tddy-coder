@@ -84,9 +84,6 @@ impl PeerSessionLister for ProductionPeerLister {
     }
 
     async fn list_peer(&self, peer: &str, include_starts: bool) -> Result<PeerListing, String> {
-        // TODO(peer-starts): implement — ask with `include_starts` and keep the starts `peer`
-        // lists for itself (`daemon_instance_id` naming it), as `own_sessions_of` does for sessions.
-        let _ = include_starts;
         let session_token = self.token.lock().unwrap().clone();
         let answered = self
             .peer_routing
@@ -97,7 +94,7 @@ impl PeerSessionLister for ProductionPeerLister {
                 &ListSessionsRequest {
                     session_token,
                     include_peers: false,
-                    include_starts: false,
+                    include_starts,
                 },
             )
             .await
@@ -108,7 +105,7 @@ impl PeerSessionLister for ProductionPeerLister {
         };
         Ok(PeerListing {
             sessions: own_sessions_of(peer, listed.sessions).collect(),
-            starts: Vec::new(),
+            starts: crate::session_list_starts::own_starts_of(peer, listed.starts).collect(),
         })
     }
 }

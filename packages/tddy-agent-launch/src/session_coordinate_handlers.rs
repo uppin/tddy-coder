@@ -72,9 +72,11 @@ impl LaunchSessions {
                 daemon_instance_id: local_daemon_id.clone(),
             };
             use crate::session_list_starts::StartLister as _;
-            let starts = starts.list_starts().await?;
+            let own_starts = starts.list_starts().await?;
+            let mut all_starts = listed.starts.clone();
+            all_starts.extend(own_starts);
             listed.starts = crate::session_list_starts::starts_still_becoming_sessions(
-                starts,
+                all_starts,
                 &listed.sessions,
             );
         }

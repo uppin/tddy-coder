@@ -38,8 +38,6 @@ pub(crate) struct PeerSessionListing {
 #[derive(Default)]
 pub(crate) struct PeerSessions {
     pub(crate) sessions: Vec<SessionEntry>,
-    /// TODO(peer-starts): implement — filled from each answer's `starts`, a peer's own only.
-    #[allow(dead_code)]
     pub(crate) starts: Vec<SessionStartEntry>,
     pub(crate) unreachable_hosts: Vec<UnreachableSessionHost>,
 }
@@ -54,12 +52,10 @@ impl PeerSessionListing {
         session_token: &str,
         include_starts: bool,
     ) -> Self {
-        // TODO(peer-starts): implement — pass `include_starts` on to each peer.
-        let _ = include_starts;
         let ask = ListSessionsRequest {
             session_token: session_token.to_string(),
             include_peers: false,
-            include_starts: false,
+            include_starts,
         };
         let asking = routing
             .eligible_instance_ids()
@@ -85,24 +81,25 @@ impl PeerSessionListing {
         Self { asking }
     }
 
-    /// This host's own `entries`, then what `peers` — when asked — answered.
-    ///
-    /// TODO(peer-starts): implement — the peers' starts join `starts` beside this host's own.
+    /// This host's own `entries`, then what `peers` — when asked — answered; the peers' starts
+    /// join `starts`, where the caller adds this host's own.
     pub(crate) async fn listed_with(
         entries: Vec<SessionEntry>,
         peers: Option<Self>,
     ) -> ListSessionsResponse {
         let mut sessions = entries;
+        let mut starts = Vec::new();
         let mut unreachable_hosts = Vec::new();
         if let Some(peers) = peers {
             let answered = peers.answers().await;
             sessions.extend(answered.sessions);
+            starts.extend(answered.starts);
             unreachable_hosts = answered.unreachable_hosts;
         }
         ListSessionsResponse {
             sessions,
             unreachable_hosts,
-            starts: Vec::new(),
+            starts,
         }
     }
 
@@ -130,6 +127,12 @@ impl PeerSessionListing {
             };
             match answer {
                 Ok(Some(listed)) => {
+                    gathered
+                        .starts
+                        .extend(crate::session_list_starts::own_starts_of(
+                            &peer,
+                            listed.starts,
+                        ));
                     gathered
                         .sessions
                         .extend(own_sessions_of(&peer, listed.sessions));
