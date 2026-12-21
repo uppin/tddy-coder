@@ -39,6 +39,7 @@ tests needing external binaries, containers or a nix shell for later, each recor
 - `bazel/acceptance/rpc-protoc.txt` — this node's acceptance list
 - `MODULE.bazel`: `bazel_dep(toolchains_protoc …)` and its toolchain registration
 - `bazel/rust.bzl`: a `build_script` option on `tddy_rust_crate` (a `cargo_build_script` from `build.rs`, its build deps from `all_crate_deps(build = True)`, `PROTOC` set from the protoc toolchain, the package's `proto/` as data)
+- `.agents/skills/migration-to-bazel/SKILL.md` (created by #1292) — **add this PR's lessons learned**: anything that was not fluent — surprises, workarounds, dead ends, wrong premises in this plan (operator requirement, 2026-12-22). Edit only to add or correct lessons; another node's lesson is corrected, never deleted, unless this PR proves it wrong
 
 ## Boundaries
 
@@ -138,6 +139,7 @@ protoc from source is out: it would add minutes and a C++ toolchain dependency t
 - [ ] `bazel build` of every listed label green
 - [ ] `bazel test` of every listed test label green; anything that needs an external binary moved to `excluded` + TODO
 - [ ] `scripts/bazel-acceptance.sh --all` green; CI green on the PR
+- [ ] Record lessons in the migration-to-bazel skill (`.agents/skills/migration-to-bazel/SKILL.md`)
 
 ## Testing plan
 
@@ -219,6 +221,7 @@ _Populated during development._
 - [x] USER REVIEW — acceptance tests
 - [x] TDD Red — write failing unit/integration tests
 - [ ] TDD Green — implement with quality code
+- [ ] Record lessons in the migration-to-bazel skill (`.agents/skills/migration-to-bazel/SKILL.md`)
 - [ ] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete
 - [ ] Run the touched packages' tests (`./test -p {package}` per package) — verify 100% pass
