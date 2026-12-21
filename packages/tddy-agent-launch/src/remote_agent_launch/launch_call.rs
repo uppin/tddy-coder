@@ -22,7 +22,15 @@ pub(crate) enum LaunchJudged {
 
 /// Settles `call` — when the shell recorded one — with the outcome `judged` names.
 pub(crate) fn settle_launch_call(call: Option<InteractiveCall>, judged: LaunchJudged) {
-    // TODO(launch-call): implement — Started → Attached, ExitedDuringStartup → Exited { code },
-    // NeverStarted → Unreachable; then `call.settle(outcome)`.
-    let _ = (call, judged, RemoteCallOutcome::Attached);
+    let Some(call) = call else {
+        return;
+    };
+    let outcome = match judged {
+        LaunchJudged::Started => RemoteCallOutcome::Attached,
+        LaunchJudged::ExitedDuringStartup { status } => RemoteCallOutcome::Exited {
+            code: status.unwrap_or(-1),
+        },
+        LaunchJudged::NeverStarted => RemoteCallOutcome::Unreachable,
+    };
+    call.settle(outcome);
 }

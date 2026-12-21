@@ -113,14 +113,14 @@ impl InteractiveCall {
     /// Reports the call to its sink as ended with `outcome`, the time since it was told as started
     /// as its duration, and an empty stderr tail.
     pub fn settle(self, outcome: RemoteCallOutcome) {
-        // TODO(launch-call): implement — report the call to its sink, once.
-        let _ = (
+        self.sink.report(RemoteCallReport {
+            id: self.id,
+            address: self.address.clone(),
+            command: self.command.clone(),
+            duration: self.started.elapsed(),
             outcome,
-            &self.address,
-            &self.command,
-            self.started,
-            &self.sink,
-        );
+            stderr_tail: String::new(),
+        });
     }
 }
 
@@ -194,9 +194,22 @@ impl RemoteShell for RecordedShell {
     }
 
     fn interactive_call(&self, command: &str) -> (InteractiveCommand, Option<InteractiveCall>) {
-        // TODO(launch-call): implement — tell the sink the call started (command head, scrubbed)
-        // and hand back the call to settle.
-        self.inner.interactive_call(command)
+        let recorded_command = command_head(command);
+        let id = next_call_id();
+        self.sink.started(RemoteCallStart {
+            id,
+            address: self.inner.address(),
+            command: recorded_command.clone(),
+        });
+        let interactive = self.inner.interactive(command);
+        let call = InteractiveCall {
+            id,
+            address: self.inner.address(),
+            command: recorded_command,
+            started: Instant::now(),
+            sink: Arc::clone(&self.sink),
+        };
+        (interactive, Some(call))
     }
 }
 

@@ -57,7 +57,7 @@ pub(super) fn remote_call_record(call: StartRemoteCall) -> RemoteCallRecord {
     let outcome = match StartCallOutcome::try_from(call.outcome) {
         Ok(StartCallOutcome::TimedOut) => RemoteCallOutcome::TimedOut,
         Ok(StartCallOutcome::Unreachable) => RemoteCallOutcome::Unreachable,
-        // TODO(launch-call): implement — `OUTCOME_ATTACHED` folds to `Attached`.
+        Ok(StartCallOutcome::Attached) => RemoteCallOutcome::Attached,
         _ => RemoteCallOutcome::Exited,
     };
     RemoteCallRecord {

@@ -19,8 +19,8 @@ use std::sync::Arc;
 use async_trait::async_trait;
 
 use crate::{
-    AgentForwarding, ExecObserver, ExecOutput, ExecRequest, FileMode, InteractiveCommand,
-    RemoteShell, RemoteShellError, ShellAddress, StreamedExec,
+    AgentForwarding, ExecObserver, ExecOutput, ExecRequest, FileMode, InteractiveCall,
+    InteractiveCommand, RemoteShell, RemoteShellError, ShellAddress, StreamedExec,
 };
 
 /// The stable path of the target's own ssh agent, as a word for the **target's** shell to expand:
@@ -85,8 +85,10 @@ impl RemoteShell for PinnedAgentShell {
         self.inner.interactive(&command_with_pinned_agent(command))
     }
 
-    // TODO(launch-call): implement — forward `interactive_call` to `inner` with the pinned command,
-    // so a recorded shell inside this one still records its interactive call.
+    fn interactive_call(&self, command: &str) -> (InteractiveCommand, Option<InteractiveCall>) {
+        self.inner
+            .interactive_call(&command_with_pinned_agent(command))
+    }
 
     async fn read_file(&self, path: &str) -> Result<Vec<u8>, RemoteShellError> {
         self.inner.read_file(path).await
