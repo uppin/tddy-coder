@@ -51,6 +51,7 @@ tests needing external binaries, containers or a nix shell for later, each recor
 - `packages/tddy-fs/BUILD.bazel`
 - `docs/dev/guides/bazel.md` — the guide (install, cache, proxy, conventions, the acceptance runner, `bazel clean --expunge` before deleting a worktree), plus one Toolchain paragraph in `AGENTS.md` linking it, and `.gitignore` entries (`/user.bazelrc`, `/bazel-*`)
 - Cause TODOs for the 78 crates the streak leaves out (one file per cause) — see *Scope*
+- `.agents/skills/migration-to-bazel/SKILL.md` — **creates** the migration skill: how a crate moves to Bazel in this repo (the macro, the acceptance list, exclusions and their TODOs, the proxy, the shared cache), seeded with this PR's lessons learned — anything that was not fluent: surprises, workarounds, dead ends, wrong premises in this plan (operator requirement, 2026-12-22)
 
 ## Boundaries
 
