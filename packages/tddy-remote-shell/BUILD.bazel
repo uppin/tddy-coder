@@ -1,0 +1,14 @@
+load("//bazel:rust.bzl", "tddy_rust_crate")
+
+tddy_rust_crate(
+    name = "tddy-remote-shell",
+    deps = ["//packages/tddy-credentials"],
+    # Cargo turns it on for the tests through a self dev-dependency.
+    crate_features = ["test-support"],
+    excluded_tests = [
+        "tests/coder_shell_acceptance.rs",
+        "tests/one_ssh_spawn_site.rs",
+        "tests/shell_contract.rs",
+        "tests/ssh_shell_acceptance.rs",
+    ],
+)

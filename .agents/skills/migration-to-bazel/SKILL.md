@@ -217,3 +217,17 @@ Newest last. Each: what happened, the fix, the PR.
     neither, and the crate builds and its remaining tests pass. The TODO for the excluded test must name
     the missing `dev_deps`, so whoever re-enables it adds them. A bin-only package's `fs_port` guard
     scans `src/main.rs`, so its negative control plants the call there. (#1295)
+19. **The native third-party builds needed no annotation; check the graph before planning one.** The plan
+    flagged `ring` and `aws-lc-sys` (`tddy-actions`) and bundled SQLite (`tddy-metrics-store`,
+    `tddy-semantic-index`) as the risky builds. crate_universe ran their build scripts with its generated
+    defaults on this host, and their tests passed. `bazel query 'deps(//packages/<crate>)' | grep -oE
+    'crates__(ring|aws-lc-sys|libsqlite3-sys)-[0-9.]+'` shows which native crates a package really
+    pulls in. Annotate (`crate.annotation` in `MODULE.bazel`) only after a build script actually fails;
+    an exclusion with a TODO is the next step after that, and goes to the orchestrator. (#1296)
+20. **A self dev-dependency is a crate feature, and a zero-test `-unit` target is not an omission.**
+    `tddy-remote-shell` turns on its own `test-support` feature for its tests through
+    `tddy-remote-shell = { path = ".", features = ["test-support"] }` under `[dev-dependencies]`; Bazel
+    has no such edge, so the BUILD says `crate_features = ["test-support"]` (cargo-resolved, as in
+    lesson 15). The macro also declares `<name>-unit` for crates with no in-crate tests
+    (`tddy-credential-sync`, `tddy-metrics-store`, `tddy-semantic-index`); they pass with zero tests and
+    are left out of the acceptance list. (#1296)
