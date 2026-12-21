@@ -9,14 +9,17 @@
 //! by that user, mode `0700`. Connecting needs search permission on the directory and write
 //! permission on the socket, so only that user — and root — can. The daemon, an unprivileged
 //! account of its own, is not among them; it does not need to be, because accepting on a listener it
-//! was handed checks no file mode at all.
+//! was handed checks no file mode at all. On Linux the socket itself, not only its path, is given
+//! to the user (`fchown` on the listener), so whoever holds the descriptor sees the user as its
+//! owner: the daemon vets a handed socket by its descriptor when it may not stat the path.
 //!
 //! **No window.** The directory is taken back by the supervisor (root, `0700`) and the socket is
-//! bound, restricted and given to the user *inside* it; the directory goes to the user last. While
-//! the supervisor works, nothing the user (or anyone else) controls is in the path, which is also
-//! what makes `chmod`/`chown` on the path safe: there is no symlink to be swapped in for them to
-//! follow. For the same reason every directory *above* it must be writable by nobody but root —
-//! somebody who could replace one could aim the supervisor's `chown` at any file on the host.
+//! bound, restricted and given to the user — path and descriptor — *inside* it; the directory goes
+//! to the user last. While the supervisor works, nothing the user (or anyone else) controls is in
+//! the path, which is also what makes `chmod`/`chown` on the path safe: there is no symlink to be
+//! swapped in for them to follow. For the same reason every directory *above* it must be writable
+//! by nobody but root — somebody who could replace one could aim the supervisor's `chown` at any
+//! file on the host.
 
 use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
 use std::os::unix::net::UnixListener;
@@ -146,6 +149,8 @@ fn prepare(
         fs.set_mode(path, SOCKET_MODE)
             .context("restrict the socket to its owner")?;
         lchown(path, uid, gid)?;
+        #[cfg(target_os = "linux")]
+        give_descriptor(&listener, uid, gid)?;
         // Last: the user gets the directory only once everything in it is theirs.
         change_owner(&handle, uid, gid)
     };
@@ -216,9 +221,19 @@ fn change_owner(handle: &OwnedFd, uid: u32, gid: u32) -> anyhow::Result<()> {
 }
 
 /// Give the listening socket itself — not only its path — to `uid`/`gid`.
-// TODO(red): not yet implemented; the descriptor stays owned by whoever created it.
+///
+/// On Linux `fstat` on a socket descriptor reports the socket's sockfs inode, which the kernel
+/// stamps with the creator's fsuid (here root), and a `chown` of the path does not reach it. The
+/// daemon the descriptor is handed to reads exactly that owner, because it may not traverse the
+/// user's `0700` directory to stat the path, so without this it sees root's socket and refuses it.
+/// Sockfs accepts `fchown`; macOS refuses it on a socket (`EINVAL`), and nothing there needs it.
 #[cfg(target_os = "linux")]
-fn give_descriptor(_listener: &UnixListener, _uid: u32, _gid: u32) -> anyhow::Result<()> {
+fn give_descriptor(listener: &UnixListener, uid: u32, gid: u32) -> anyhow::Result<()> {
+    // SAFETY: `listener` holds the descriptor open for the duration of the call.
+    if unsafe { libc::fchown(listener.as_raw_fd(), uid, gid) } != 0 {
+        return Err(anyhow::Error::new(std::io::Error::last_os_error())
+            .context(format!("give the socket descriptor to uid {uid}")));
+    }
     Ok(())
 }
 
