@@ -109,11 +109,39 @@ pub enum AgentToolSocketPlacement {
 
 struct BoundServer {
     path: PathBuf,
-    /// `(dev, ino)` of the socket this server bound, to notice the file was replaced or removed.
-    identity: (u64, u64),
-    /// Whether the file is this daemon's to remove — `false` for a socket the supervisor made.
-    bound_here: bool,
+    file: ServedFile,
     task: JoinHandle<()>,
+}
+
+/// Whose file a server's socket is, which decides how the server tells it is still served.
+#[derive(Debug, Clone, Copy)]
+enum ServedFile {
+    /// Bound by this daemon: still served while the file at the path is the one it bound — its
+    /// `(dev, ino)`, to notice the file was replaced or removed — and this daemon's to remove.
+    BoundHere { identity: (u64, u64) },
+    /// Made by `tddy-supervisor`, inside the user's `0700` directory, which this daemon's account
+    /// may not search: its path is never statted. Still served while its listener is; never
+    /// removed here, and only the supervisor can make another.
+    Handed,
+}
+
+impl BoundServer {
+    /// Whether sessions told [`Self::path`] still reach this server.
+    fn still_serves(&self, fs: &dyn tddy_fs::Fs) -> bool {
+        !self.task.is_finished() && self.file_is_still_its_own(fs)
+    }
+
+    /// Whether the file at [`Self::path`] is this server's: always for a handed socket, whose path
+    /// this daemon may not stat; for one bound here, while it is the very file bound.
+    fn file_is_still_its_own(&self, fs: &dyn tddy_fs::Fs) -> bool {
+        match self.file {
+            ServedFile::Handed => true,
+            ServedFile::BoundHere { identity } => fs
+                .metadata(&self.path)
+                .map(|meta| meta.dev.zip(meta.ino) == Some(identity))
+                .unwrap_or(false),
+        }
+    }
 }
 
 impl Drop for BoundServer {
@@ -212,11 +240,8 @@ impl AgentToolSockets {
             .collect();
         for server in servers {
             server.task.abort();
-            let still_its_file = fs
-                .metadata(&server.path)
-                .map(|meta| meta.dev.zip(meta.ino) == Some(server.identity))
-                .unwrap_or(false);
-            if still_its_file && server.bound_here {
+            let bound_here = matches!(server.file, ServedFile::BoundHere { .. });
+            if bound_here && server.file_is_still_its_own(fs) {
                 let _ = fs.remove_file(&server.path);
             }
         }
@@ -248,7 +273,9 @@ impl AgentToolSockets {
     /// an `.await`, and never while waiting on another task — so a worker can wait here only for a
     /// bounded run of syscalls (`getpwnam`, `mkdir`, `bind`, `chown`, a `connect` to a socket file
     /// with no listener, which is refused at once). Only the first session of a user pays that; later
-    /// ones `stat` the bound file. `HostSessionSockets` does the same work on a worker.
+    /// ones `stat` the file this daemon bound — or, for a socket the supervisor handed over, whose
+    /// path this daemon may not stat, look only at whether it is still served. `HostSessionSockets`
+    /// does the same work on a worker.
     pub fn ensure_bound_blocking(&self, os_user: &str, data_dir: &Path) -> anyhow::Result<PathBuf> {
         self.ensure_bound_blocking_on(&tddy_fs::DiskFs, os_user, data_dir)
     }
@@ -262,18 +289,13 @@ impl AgentToolSockets {
     ) -> anyhow::Result<PathBuf> {
         let mut servers = self.servers.lock().expect("agent-tool servers lock");
         if let Some(server) = servers.get(os_user) {
-            let intact = !server.task.is_finished()
-                && fs
-                    .metadata(&server.path)
-                    .map(|meta| meta.dev.zip(meta.ino) == Some(server.identity))
-                    .unwrap_or(false);
-            if intact {
+            if server.still_serves(fs) {
                 return Ok(server.path.clone());
             }
         }
-        // A server whose file is gone or replaced listens on nothing anyone can reach — its socket
-        // is no longer at the path — so dropping it (which stops it) cannot be mistaken for a live
-        // peer by the probe below, which looks at the path alone.
+        // A server that stopped accepting, or whose file is gone or replaced, listens on nothing
+        // anyone can reach — its socket is no longer at the path — so dropping it (which stops it)
+        // cannot be mistaken for a live peer by the probe below, which looks at the path alone.
         servers.remove(os_user);
         let inherited = {
             let mut inherited = self.inherited.lock().expect("inherited sockets lock");
@@ -281,7 +303,17 @@ impl AgentToolSockets {
         };
         let (path, listener, bound_here) =
             acquire_agent_tool_socket_on(fs, os_user, data_dir, inherited, self.placement)?;
-        let meta = fs.metadata(&path).context("stat the bound socket")?;
+        let file = if bound_here {
+            let meta = fs.metadata(&path).context("stat the bound socket")?;
+            ServedFile::BoundHere {
+                identity: meta
+                    .dev
+                    .zip(meta.ino)
+                    .context("the bound socket has no file identity")?,
+            }
+        } else {
+            ServedFile::Handed
+        };
         let listener = tokio::net::UnixListener::from_std(listener)
             .context("hand the socket to the runtime")?;
         let task = tokio::spawn(serve(
@@ -295,11 +327,7 @@ impl AgentToolSockets {
             os_user.to_string(),
             BoundServer {
                 path: path.clone(),
-                identity: meta
-                    .dev
-                    .zip(meta.ino)
-                    .context("the bound socket has no file identity")?,
-                bound_here,
+                file,
                 task,
             },
         );
