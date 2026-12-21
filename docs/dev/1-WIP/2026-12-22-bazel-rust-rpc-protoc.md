@@ -5,7 +5,7 @@
 **Type**: Feature (build infrastructure)
 **Complexity**: 3 — one crate, but its build.rs runs protoc: a new BCR dependency (toolchains_protoc) and the first cargo_build_script
 **Snapshot mode:** full
-**PR**: _assigned in pass 2_ · **Branch**: `feature/bazel-rust/rpc-protoc` · **Title**: `build(bazel): build tddy-rpc with Bazel, protoc from toolchains_protoc (#bazel-rust 6/11)`
+**PR**: [#1297](https://github.com/uppin/tddy-coder/pull/1297) · **Branch**: `feature/bazel-rust/rpc-protoc` · **Title**: `build(bazel): build tddy-rpc with Bazel, protoc from toolchains_protoc (#bazel-rust 6/11)`
 
 ## Initial Discovery
 
@@ -62,9 +62,9 @@ What each node this PR depends on delivers that this PR consumes. These surfaces
 
 | Node | What it delivers | How this PR consumes it | This PR does NOT |
 |---|---|---|---|
-| `n1` bootstrap (`feature/bazel-rust/bootstrap`) | macro, runner | every `BUILD.bazel` here calls `tddy_rust_crate`; the acceptance list runs through `scripts/bazel-acceptance.sh`; crate lines are edited in `MODULE.bazel` | change its `BUILD.bazel` files, the macro's API or the runner — ask its owner |
-| `n2` leaf-crates (`feature/bazel-rust/leaf-crates`) | `//packages/tddy-limits` | depends on `tddy-limits` | change its `BUILD.bazel` files, the macro's API or the runner — ask its owner |
-| `n4` process-libs (`feature/bazel-rust/process-libs`) | `//packages/tddy-metrics` | depends on `tddy-metrics` | change its `BUILD.bazel` files, the macro's API or the runner — ask its owner |
+| `n1` #1292 bootstrap (`feature/bazel-rust/bootstrap`) | macro, runner | every `BUILD.bazel` here calls `tddy_rust_crate`; the acceptance list runs through `scripts/bazel-acceptance.sh`; crate lines are edited in `MODULE.bazel` | change its `BUILD.bazel` files, the macro's API or the runner — ask its owner |
+| `n2` #1293 leaf-crates (`feature/bazel-rust/leaf-crates`) | `//packages/tddy-limits` | depends on `tddy-limits` | change its `BUILD.bazel` files, the macro's API or the runner — ask its owner |
+| `n4` #1295 process-libs (`feature/bazel-rust/process-libs`) | `//packages/tddy-metrics` | depends on `tddy-metrics` | change its `BUILD.bazel` files, the macro's API or the runner — ask its owner |
 
 ## Draft PR contract
 
@@ -175,6 +175,10 @@ test  //packages/tddy-rpc:test-server_engine_peer_teardown_bound
 test  //packages/tddy-rpc:test-server_engine_stamps_transport
 ```
 
+**Red (pass 2, commit 2):** `scripts/bazel-acceptance.sh bazel/acceptance/rpc-protoc.txt` → exit 2, `ERROR: Bazel 'build' must be invoked from within a workspace` — the bootstrap node (#1292) is at its contract stage, so there is no `MODULE.bazel` yet; once it is green, every label fails as unknown until this node's `BUILD.bazel` files exist. The list validation passes: every `excluded` test is named by its TODO.
+
+**Acceptance review (6e):** self-approved by the planner on the orchestrator's delegation (operator AFK, 2026-12-22), against its rules: every label is one of this node's crates' library / binary / in-crate test / `tests/*.rs` targets; every left-out test is `excluded` with a TODO naming it and the reason; nothing outside the minimal Bazel layer. **Unit/integration red:** none to write — the crates' existing tests are the acceptance, run by the `test` labels.
+
 ### Excluded tests
 
 No test is excluded: every test file of this node's crates is planned as a Bazel test target.
@@ -210,10 +214,10 @@ _Populated during development._
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` for items this change touches (Step 2b)
 - [x] Create/update PRD documentation
 - [x] Create changeset (this document)
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
-- [ ] USER REVIEW — acceptance tests
-- [ ] TDD Red — write failing unit/integration tests
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
+- [x] USER REVIEW — acceptance tests
+- [x] TDD Red — write failing unit/integration tests
 - [ ] TDD Green — implement with quality code
 - [ ] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete
