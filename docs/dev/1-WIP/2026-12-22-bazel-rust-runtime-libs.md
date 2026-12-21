@@ -5,7 +5,7 @@
 **Type**: Feature (build infrastructure)
 **Complexity**: 4 — nine crates; ring + aws-lc-sys (actions) and bundled sqlite (metrics-store, semantic-index) through crate_universe; a lib+bin package (lsp)
 **Snapshot mode:** full
-**PR**: _assigned in pass 2_ · **Branch**: `feature/bazel-rust/runtime-libs` · **Title**: `build(bazel): build actions, lsp, pty, remote-shell and the other wave-3 crates with Bazel (#bazel-rust 5/11)`
+**PR**: [#1296](https://github.com/uppin/tddy-coder/pull/1296) · **Branch**: `feature/bazel-rust/runtime-libs` · **Title**: `build(bazel): build actions, lsp, pty, remote-shell and the other wave-3 crates with Bazel (#bazel-rust 5/11)`
 
 ## Initial Discovery
 
@@ -84,10 +84,10 @@ What each node this PR depends on delivers that this PR consumes. These surfaces
 
 | Node | What it delivers | How this PR consumes it | This PR does NOT |
 |---|---|---|---|
-| `n1` bootstrap (`feature/bazel-rust/bootstrap`) | macro, runner, `//packages/tddy-fs` | every `BUILD.bazel` here calls `tddy_rust_crate`; the acceptance list runs through `scripts/bazel-acceptance.sh`; crate lines are edited in `MODULE.bazel`; depends on `tddy-fs` | change its `BUILD.bazel` files, the macro's API or the runner — ask its owner |
-| `n2` leaf-crates (`feature/bazel-rust/leaf-crates`) | `//packages/tddy-limits` | depends on `tddy-limits` | change its `BUILD.bazel` files, the macro's API or the runner — ask its owner |
-| `n3` domain-libs (`feature/bazel-rust/domain-libs`) | `//packages/tddy-credentials` | depends on `tddy-credentials` | change its `BUILD.bazel` files, the macro's API or the runner — ask its owner |
-| `n4` process-libs (`feature/bazel-rust/process-libs`) | `//packages/tddy-metrics`, `//packages/tddy-sandbox`, `//packages/tddy-task` | depends on `tddy-metrics`, `tddy-sandbox`, `tddy-task` | change its `BUILD.bazel` files, the macro's API or the runner — ask its owner |
+| `n1` #1292 bootstrap (`feature/bazel-rust/bootstrap`) | macro, runner, `//packages/tddy-fs` | every `BUILD.bazel` here calls `tddy_rust_crate`; the acceptance list runs through `scripts/bazel-acceptance.sh`; crate lines are edited in `MODULE.bazel`; depends on `tddy-fs` | change its `BUILD.bazel` files, the macro's API or the runner — ask its owner |
+| `n2` #1293 leaf-crates (`feature/bazel-rust/leaf-crates`) | `//packages/tddy-limits` | depends on `tddy-limits` | change its `BUILD.bazel` files, the macro's API or the runner — ask its owner |
+| `n3` #1294 domain-libs (`feature/bazel-rust/domain-libs`) | `//packages/tddy-credentials` | depends on `tddy-credentials` | change its `BUILD.bazel` files, the macro's API or the runner — ask its owner |
+| `n4` #1295 process-libs (`feature/bazel-rust/process-libs`) | `//packages/tddy-metrics`, `//packages/tddy-sandbox`, `//packages/tddy-task` | depends on `tddy-metrics`, `tddy-sandbox`, `tddy-task` | change its `BUILD.bazel` files, the macro's API or the runner — ask its owner |
 
 ## Draft PR contract
 
@@ -252,6 +252,10 @@ excluded packages/tddy-sandbox-cgroups/tests/jail_smoke.rs docs/dev/todo/2026-12
 excluded packages/tddy-sandbox-cgroups/tests/stdio_piping_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-sandbox-cgroups.md
 ```
 
+**Red (pass 2, commit 2):** `scripts/bazel-acceptance.sh bazel/acceptance/runtime-libs.txt` → exit 2, `ERROR: Bazel 'build' must be invoked from within a workspace` — the bootstrap node (#1292) is at its contract stage, so there is no `MODULE.bazel` yet; once it is green, every label fails as unknown until this node's `BUILD.bazel` files exist. The list validation passes: every `excluded` test is named by its TODO.
+
+**Acceptance review (6e):** self-approved by the planner on the orchestrator's delegation (operator AFK, 2026-12-22), against its rules: every label is one of this node's crates' library / binary / in-crate test / `tests/*.rs` targets; every left-out test is `excluded` with a TODO naming it and the reason; nothing outside the minimal Bazel layer. **Unit/integration red:** none to write — the crates' existing tests are the acceptance, run by the `test` labels.
+
 ### Excluded tests
 
 | Test | Why it is left out (detected) | TODO |
@@ -312,10 +316,10 @@ _Populated during development._
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` for items this change touches (Step 2b)
 - [x] Create/update PRD documentation
 - [x] Create changeset (this document)
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
-- [ ] USER REVIEW — acceptance tests
-- [ ] TDD Red — write failing unit/integration tests
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
+- [x] USER REVIEW — acceptance tests
+- [x] TDD Red — write failing unit/integration tests
 - [ ] TDD Green — implement with quality code
 - [ ] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete

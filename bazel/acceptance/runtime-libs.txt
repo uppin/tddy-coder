@@ -1,0 +1,73 @@
+# build(bazel): build actions, lsp, pty, remote-shell and the other wave-3 crates with Bazel (#bazel-rust 5/11)
+# Checked with: scripts/bazel-acceptance.sh bazel/acceptance/runtime-libs.txt
+# build <label> must build; test <label> must build and pass; excluded <file> <todo> is left out of Bazel.
+build //packages/tddy-actions:tddy-actions
+test //packages/tddy-actions:tddy-actions-unit
+test //packages/tddy-actions:test-fs_port
+test //packages/tddy-actions:test-pipeline_runtime_unit
+test //packages/tddy-actions:test-spec_unit
+test //packages/tddy-actions:test-tool_registry_acceptance
+test //packages/tddy-actions:test-tool_resolve_unit
+build //packages/tddy-credential-sync:tddy-credential-sync
+test //packages/tddy-credential-sync:test-credential_propagation_acceptance
+test //packages/tddy-credential-sync:test-fs_port
+test //packages/tddy-credential-sync:test-peer_admission_unit
+test //packages/tddy-credential-sync:test-reconciliation_unit
+test //packages/tddy-credential-sync:test-sync_journal_unit
+test //packages/tddy-credential-sync:test-wrapped_payload_unit
+build //packages/tddy-lsp:tddy-lsp
+build //packages/tddy-lsp:bin-fake_lsp
+test //packages/tddy-lsp:tddy-lsp-unit
+test //packages/tddy-lsp:test-fs_port
+test //packages/tddy-lsp:test-workspace_root_test
+build //packages/tddy-metrics-store:tddy-metrics-store
+test //packages/tddy-metrics-store:test-daemon_metrics_source
+test //packages/tddy-metrics-store:test-fs_port
+test //packages/tddy-metrics-store:test-sampler_acceptance
+test //packages/tddy-metrics-store:test-store_acceptance
+build //packages/tddy-process-capture:tddy-process-capture
+test //packages/tddy-process-capture:tddy-process-capture-unit
+build //packages/tddy-pty:tddy-pty
+test //packages/tddy-pty:tddy-pty-unit
+test //packages/tddy-pty:test-adopted_pty
+test //packages/tddy-pty:test-pty_env_base
+test //packages/tddy-pty:test-pty_github_token_environment
+build //packages/tddy-remote-shell:tddy-remote-shell
+test //packages/tddy-remote-shell:tddy-remote-shell-unit
+test //packages/tddy-remote-shell:test-pinned_agent_shell_acceptance
+test //packages/tddy-remote-shell:test-recorded_shell
+build //packages/tddy-sandbox-cgroups:tddy-sandbox-cgroups
+test //packages/tddy-sandbox-cgroups:tddy-sandbox-cgroups-unit
+test //packages/tddy-sandbox-cgroups:test-fs_port
+build //packages/tddy-semantic-index:tddy-semantic-index
+test //packages/tddy-semantic-index:test-embedder_factory_acceptance
+test //packages/tddy-semantic-index:test-fs_port
+test //packages/tddy-semantic-index:test-index_task_acceptance
+test //packages/tddy-semantic-index:test-local_model_smoke
+test //packages/tddy-semantic-index:test-search_acceptance
+test //packages/tddy-semantic-index:test-semantic_index_wiring
+test //packages/tddy-semantic-index:test-store_acceptance
+excluded packages/tddy-lsp/tests/apply_edit_capture.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-lsp.md
+excluded packages/tddy-lsp/tests/bind_target_document_sync_test.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-lsp.md
+excluded packages/tddy-lsp/tests/client_roundtrip_test.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-lsp.md
+excluded packages/tddy-lsp/tests/fake_lsp_busy_modes_test.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-lsp.md
+excluded packages/tddy-lsp/tests/notification_observation_test.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-lsp.md
+excluded packages/tddy-lsp/tests/registry_reuse_test.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-lsp.md
+excluded packages/tddy-lsp/tests/request_abandon_test.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-lsp.md
+excluded packages/tddy-lsp/tests/server_body_test.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-lsp.md
+excluded packages/tddy-lsp/tests/server_start_failure_test.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-lsp.md
+excluded packages/tddy-lsp/tests/spawn_observer_test.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-lsp.md
+excluded packages/tddy-lsp/tests/warm_host_document_sync_test.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-lsp.md
+excluded packages/tddy-lsp/tests/workspace_configuration_test.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-lsp.md
+excluded packages/tddy-metrics-store/tests/session_process_metrics.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-metrics-store.md
+excluded packages/tddy-process-capture/tests/capture_budget.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-process-capture.md
+excluded packages/tddy-process-capture/tests/linux_capture.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-process-capture.md
+excluded packages/tddy-process-capture/tests/macos_capture.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-process-capture.md
+excluded packages/tddy-process-capture/tests/tree_capture.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-process-capture.md
+excluded packages/tddy-remote-shell/tests/coder_shell_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-remote-shell.md
+excluded packages/tddy-remote-shell/tests/one_ssh_spawn_site.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-remote-shell.md
+excluded packages/tddy-remote-shell/tests/shell_contract.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-remote-shell.md
+excluded packages/tddy-remote-shell/tests/ssh_shell_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-remote-shell.md
+excluded packages/tddy-sandbox-cgroups/tests/cgroups_spawn.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-sandbox-cgroups.md
+excluded packages/tddy-sandbox-cgroups/tests/jail_smoke.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-sandbox-cgroups.md
+excluded packages/tddy-sandbox-cgroups/tests/stdio_piping_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-sandbox-cgroups.md
