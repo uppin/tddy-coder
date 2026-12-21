@@ -191,6 +191,8 @@ pub struct SessionEndNotice {
     pub exit_code: Option<i32>,
 }
 
+/// The vault operation a mid-session prompt waits on (`#vault-prompt` 5/5).
+pub use tddy_accounts::VaultOperation;
 /// What a pending key passphrase is needed for — re-exported so a notification's readers need not
 /// depend on the key loader.
 pub use tddy_ssh_key::KeyOperation;
@@ -212,6 +214,10 @@ pub struct PassphraseNotice {
     pub resolved: bool,
     /// What is being unlocked: a key, or the owner's credential vault (`#vault-prompt` 3/5).
     pub kind: PassphraseKind,
+    /// What the vault is needed for, when `kind` is [`PassphraseKind::CredentialVault`]
+    /// (`#vault-prompt` 5/5); `None` for a key prompt and for a vault prompt raised before this
+    /// field existed.
+    pub vault_operation: Option<VaultOperation>,
 }
 
 /// What a [`PassphraseNotice`] unlocks.

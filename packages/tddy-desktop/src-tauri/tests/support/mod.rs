@@ -168,6 +168,7 @@ pub fn a_pending_passphrase_notification() -> SessionNotification {
             expires_at_unix_ms: A_MOMENT as i64 + 120_000,
             resolved: false,
             kind: PassphraseKind::SshKey,
+            vault_operation: None,
         }),
         ..a_status_report("WaitingForInput")
     }

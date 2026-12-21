@@ -442,6 +442,43 @@ pub(super) fn node_of<'a>(stack: &'a WorkQueue, node_id: &str) -> Result<&'a Wor
 /// The project's default branch — the trunk a group's brief bases its members against
 /// (`#pr-groups` 5/5), and the base every git step falls back to. The same resolution
 /// [`GitEnv::default_branch`] answers, over the project row read here.
+/// What the blocking `work` reaches GitHub as — the tool name and vault operation the async
+/// pre-gate settles — or `None` for the local-only conflict listing, which asks nobody
+/// (`#vault-prompt` 5/5). Propagations and landings settle as work-queue tools, the rest as
+/// work-item git tools.
+pub(super) fn vault_gate_of(
+    work: &GitWork,
+) -> Option<(&'static str, tddy_accounts::VaultOperation)> {
+    use tddy_accounts::VaultOperation;
+    match work {
+        GitWork::Merge { .. } => Some((
+            tddy_tool_engine::work_item_git_tools::PR_MERGE,
+            VaultOperation::WorkItemGit,
+        )),
+        GitWork::Close { .. } => Some((
+            tddy_tool_engine::work_item_git_tools::PR_CLOSE,
+            VaultOperation::WorkItemGit,
+        )),
+        GitWork::Repoint { .. } => Some((
+            tddy_tool_engine::work_item_git_tools::PR_REPOINT,
+            VaultOperation::WorkItemGit,
+        )),
+        GitWork::SetParents { .. } => Some((
+            tddy_tool_engine::work_item_git_tools::PR_SET_PARENTS,
+            VaultOperation::WorkItemGit,
+        )),
+        GitWork::Propagate { .. } => Some((
+            tddy_tool_engine::work_queue_land_tools::WORK_ITEM_PROPAGATE,
+            VaultOperation::WorkQueue,
+        )),
+        GitWork::Land { .. } => Some((
+            tddy_tool_engine::work_queue_land_tools::WORK_QUEUE_LAND,
+            VaultOperation::WorkQueue,
+        )),
+        GitWork::ResolveConflicts { .. } => None,
+    }
+}
+
 pub(crate) fn project_default_branch(projects_dir: &Path, project: &ProjectData) -> String {
     let reference = tddy_projects::project_storage::effective_integration_base_ref_for_project(
         projects_dir,

@@ -94,6 +94,10 @@ impl LaunchSessions {
         session_dir: &Path,
         metadata: SessionMetadata,
     ) -> Result<Response<ResumeSessionResponse>, Status> {
+        // A locked vault is asked for once, up front, so the resume resolves its account against
+        // an open one (`#vault-prompt` 5/5).
+        self.settle_vault_before_resume(&req.session_token, &req.session_id)
+            .await?;
         // Resolved before the running jail is stopped: a resume the host cannot launch leaves it running.
         let session_agent =
             resolve_session_agent_for_user(&self.coding_agents, kind.clone(), os_user).await?;

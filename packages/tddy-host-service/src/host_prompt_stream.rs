@@ -269,5 +269,13 @@ pub(crate) fn wire_operation(
         PromptOperation::Vault(VaultOperation::SessionStart) => {
             HostPromptOperation::VaultSessionStart
         }
+        PromptOperation::Vault(VaultOperation::AgentGithub) => {
+            HostPromptOperation::VaultAgentGithub
+        }
+        PromptOperation::Vault(VaultOperation::WorkItemGit) => {
+            HostPromptOperation::VaultWorkItemGit
+        }
+        PromptOperation::Vault(VaultOperation::WorkQueue) => HostPromptOperation::VaultWorkQueue,
+        PromptOperation::Vault(VaultOperation::Resume) => HostPromptOperation::VaultResume,
     }
 }

@@ -129,6 +129,11 @@ as a start clone, as the operation's OS user:
 With nobody to ask — a schedule firing in the background, no caller to answer — the fetch fails at
 once, readably, naming the key and the host, and raises no prompt. Cancel or expiry
 fails the operation the same way.
+- **The GitHub reads behind the git tools settle the vault the same way.** A work-item git tool
+  and a work-queue tool reach GitHub as the project's vault account, so before they read they
+  settle the calling session's owner's vault: a locked one raises a vault passphrase prompt in
+  that session's inbox — naming the session and the operation — and waits up to ten minutes. A
+  background caller never asks and stays refused while the vault is locked.
 
 Every settled remote operation runs through the bounded runner: its own session with no
 controlling terminal, null stdin, batch-mode ssh on every path, and the child killed with its

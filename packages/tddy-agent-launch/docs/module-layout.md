@@ -340,6 +340,11 @@ Coverage: `tddy-session-lifecycle`'s `sandboxed_claude_launch_baseline` and
 - `local_gh_github_token(&GithubCli, os_user, git_url)` is what daemon-side operations use
   (`RepointWorkItem`): the host's `gh` token as the session's OS user, refused in `gh`'s or the
   resolver's words.
+- `session_vault_settle.rs` settles the owner's vault before a running session's interactive
+  vault reads (`SessionVaultSettle::mid_session`, ten-minute wait, prompt naming session and
+  operation; `before_resume` for resumes). `SessionGithubCredential::github_token` settles first,
+  then answers from its start-pinned account; a pin refused because the start met the vault locked
+  re-resolves once that settle opens it, every other refusal stays pinned.
 
 `start_request_checks.rs` holds the forwarding half: `forwarded_start_request(req, local_row)` fills an
 unset `StartSessionRequest.github_source` from this host's row before a start is forwarded to a peer

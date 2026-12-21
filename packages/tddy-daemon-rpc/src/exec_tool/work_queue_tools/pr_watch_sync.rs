@@ -3,7 +3,8 @@
 
 use std::collections::{HashMap, HashSet};
 
-use super::{DaemonStackTools, OpEnv};
+use super::OpEnv;
+use crate::exec_tool::work_queue_tools::stack_tools::DaemonStackTools;
 
 impl DaemonStackTools {
     /// After an edit changed which PRs the queue's items carry, make the queue owner's PR

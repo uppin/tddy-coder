@@ -68,6 +68,25 @@ impl DaemonStackGitTools {
         queue_id: &str,
         work: git_work::GitWork,
     ) -> Result<Value, String> {
+        // A locked vault is asked for and waited on before the blocking work, so the token
+        // closures inside read an open one (`#vault-prompt` 5/5). A tool that never reaches
+        // GitHub asks nobody; a project the row cannot name fails inside, as before.
+        if let Some((tool, operation)) = git_work::vault_gate_of(&work) {
+            if let Ok(Some(project)) =
+                tddy_projects::project_storage::find_project(&self.projects_dir, &caller.project_id)
+            {
+                super::super::vault_pre_gate::settle_before_github(
+                    self.settle.as_ref(),
+                    &project,
+                    &self.github_user,
+                    &caller.session_id,
+                    tool,
+                    operation,
+                )
+                .await
+                .map_err(|status| status.message().to_string())?;
+            }
+        }
         let records = self
             .home
             .target_records()

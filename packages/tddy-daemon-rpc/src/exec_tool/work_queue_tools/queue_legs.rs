@@ -8,7 +8,7 @@ use serde_json::Value;
 
 use crate::exec_tool::work_queue_tools::{ops, GithubSource, OpEnv};
 
-use super::DaemonStackTools;
+use crate::exec_tool::work_queue_tools::stack_tools::DaemonStackTools;
 
 impl DaemonStackTools {
     /// `work_queue_status`: refresh every node's derived status from the PRs the daemon's GitHub inbox

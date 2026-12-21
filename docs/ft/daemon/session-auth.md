@@ -106,6 +106,16 @@ systemd — so a live PR read as "no PR".
   as `UnlockVault`, so the prompt is no second guessing path: three wrong answers fail the start
   naming the vault and the daemon. A cancel, a decline or an expiry stops the start at once, and a
   vault that was never created fails it with no prompt, as before.
+- **A running session settles the vault before its interactive vault reads.** An agent's
+  `github-token` call, a resume and the work-item git tools settle the calling session's owner's
+  vault first: an open vault passes at once, a locked one raises a vault passphrase prompt in that
+  session's inbox — naming the session and the operation — and waits up to ten minutes. The answer
+  opens the vault and the read proceeds; a cancel, a decline or an expiry fails the call naming the
+  vault and the daemon, and the expired prompt is withdrawn. A `github-token` handler pinned
+  `Refused` because the start met the vault locked re-resolves once the settle opens it; any other
+  refusal stays pinned, and a session started before the settle existed keeps failing readably
+  until it is resumed or restarted. Background reads — the trunk watch, PR status, a schedule
+  firing — never ask and stay refused while the vault is locked, as before.
 - **A restart need not ask for the passphrase.** The dashboard keeps its unlock key in
   `localStorage` beside the refresh token and refreshes on page load when it holds one; the refresh
   reopens the vault through that lineage's slot, rotates the slot and returns the new key. The key a

@@ -28,6 +28,7 @@ use tokio::sync::mpsc::UnboundedSender;
 
 use tddy_daemon_kernel::session_notification::{
     KeyOperation, NotificationLevel, PassphraseKind, PassphraseNotice, QuestionNotice,
+    VaultOperation,
 };
 
 use crate::session_notifications::{
@@ -108,13 +109,15 @@ pub fn session_notification_event(notification: SessionNotification) -> SessionN
 }
 
 /// A pending key passphrase on the wire: a field-for-field copy of the kernel's notice. A
-/// vault prompt's notice reports `VAULT_SESSION_START`: no key operation applies to one.
+/// vault prompt's notice reports its vault operation: no key operation applies to one.
 fn proto_passphrase_notice(notice: &PassphraseNotice) -> ProtoPassphraseNotice {
     ProtoPassphraseNotice {
         daemon_instance_id: notice.daemon_instance_id.clone(),
         prompt_id: notice.prompt_id.clone(),
         operation: match notice.kind {
-            PassphraseKind::CredentialVault => ProtoPassphraseOperation::VaultSessionStart,
+            PassphraseKind::CredentialVault => {
+                proto_vault_passphrase_operation(notice.vault_operation)
+            }
             PassphraseKind::SshKey => proto_passphrase_operation(notice.operation),
         } as i32,
         expires_at_unix_ms: notice.expires_at_unix_ms,
@@ -123,6 +126,18 @@ fn proto_passphrase_notice(notice: &PassphraseNotice) -> ProtoPassphraseNotice {
             PassphraseKind::SshKey => ProtoPassphraseKind::SshKey,
             PassphraseKind::CredentialVault => ProtoPassphraseKind::CredentialVault,
         } as i32,
+    }
+}
+
+/// What a vault prompt waits on, on the wire. A vault prompt raised before the notice carried
+/// the operation reports the session start, as it always did.
+fn proto_vault_passphrase_operation(operation: Option<VaultOperation>) -> ProtoPassphraseOperation {
+    match operation {
+        None | Some(VaultOperation::SessionStart) => ProtoPassphraseOperation::VaultSessionStart,
+        Some(VaultOperation::AgentGithub) => ProtoPassphraseOperation::VaultAgentGithub,
+        Some(VaultOperation::WorkItemGit) => ProtoPassphraseOperation::VaultWorkItemGit,
+        Some(VaultOperation::WorkQueue) => ProtoPassphraseOperation::VaultWorkQueue,
+        Some(VaultOperation::Resume) => ProtoPassphraseOperation::VaultResume,
     }
 }
 

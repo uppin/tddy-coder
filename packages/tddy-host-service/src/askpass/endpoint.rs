@@ -101,11 +101,17 @@ impl Core {
             armed: true,
         };
         let waited = tokio::time::timeout(bound, handoff).await;
-        // Answered or expired: the registry has resolved or will resolve the prompt itself.
-        withdrawal.armed = false;
         let reply = match waited {
-            Ok(Ok(reply)) => reply,
+            Ok(Ok(reply)) => {
+                // Answered or declined: the registry resolved the prompt when the answer was
+                // delivered, so there is nothing to withdraw.
+                withdrawal.armed = false;
+                reply
+            }
             _ => {
+                // The wait ended unanswered: take the prompt off the operator's screen with it
+                // (`withdrawal` drops armed here and withdraws) rather than leaving it pending
+                // until its real-clock expiry or the next prompt reaps it.
                 log::info!("askpass: passphrase prompt expired unanswered");
                 return AskpassOutcome::Expired;
             }

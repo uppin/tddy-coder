@@ -140,6 +140,10 @@ pub struct LaunchSessions {
     /// The daemon's one throttle over vault passphrases, shared with `UnlockVault`. `None` on a
     /// host with none wired, whose starts settle nothing and read fail per-read, as before.
     pub unlock_throttle: Option<Arc<tddy_credentials::UnlockThrottle>>,
+    /// What a resume settles its owner's locked vault with before resolving the session's
+    /// account (`#vault-prompt` 5/5): the installed settle, sharing the throttle above. `None`
+    /// on a host with none installed, whose resumes read the vault as it stands, as before.
+    pub session_vault_settle: Option<crate::session_vault_settle::SessionVaultSettle>,
     /// What the operator calls this daemon (its durable base instance id): the vault texts name
     /// it. Surfaces that show a directory label resolve it from here.
     pub daemon_label: String,
@@ -243,6 +247,24 @@ pub trait SessionTabEnding: Send + Sync {
 }
 
 impl LaunchSessions {
+    /// Settle the vault of the owner `session_token` names before resuming `session_id`
+    /// (`#vault-prompt` 5/5): a locked vault is asked for once, up front, so every account the
+    /// resume resolves finds it open. No owner, or no installed settle, reads the vault as it
+    /// stands, as before.
+    pub(crate) async fn settle_vault_before_resume(
+        &self,
+        session_token: &str,
+        session_id: &str,
+    ) -> Result<(), Status> {
+        let (Some(settle), Some(owner)) = (
+            self.session_vault_settle.as_ref(),
+            (self.user_resolver)(session_token),
+        ) else {
+            return Ok(());
+        };
+        settle.before_resume(&owner, session_id).await
+    }
+
     /// The fields attachment materialization reads, lent to it for the length of one call.
     pub(crate) fn attachment_state(&self) -> AttachmentState<'_> {
         AttachmentState {

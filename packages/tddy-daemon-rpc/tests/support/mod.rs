@@ -820,6 +820,28 @@ pub fn a_host_as_current_user_with_gh_and_key_gate_at(
     )
 }
 
+/// [`a_host_as_current_user_with_gh_at`] whose daemon reads GitHub accounts from `vaults` and
+/// settles a locked one through `settle` before an interactive read (`#vault-prompt` 5/5).
+pub fn a_host_as_current_user_with_gh_and_vault_settle_at(
+    instance_id: &str,
+    peers: &Arc<InProcessPeers>,
+    gh: &Path,
+    vaults: Arc<tddy_credentials::SessionVaults>,
+    settle: tddy_agent_launch::session_vault_settle::SessionVaultSettle,
+) -> Host {
+    let gh = gh.to_path_buf();
+    host_built_with(
+        instance_id,
+        peers,
+        config_mapping_test_user_to(&current_os_user()),
+        move |host, _sessions| {
+            host.with_github_cli(tddy_host_service::GithubCli::at(gh))
+                .with_credential_vaults(vaults)
+                .with_session_vault_settle(settle)
+        },
+    )
+}
+
 /// [`a_host_as_current_user_with_gh_at`] that also starts the `claude` coding agent as the
 /// executable at `claude`, as [`a_host_running_claude_as`] does (`#orchestrators` 10/11).
 pub fn a_host_running_claude_as_with_gh_at(

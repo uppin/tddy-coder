@@ -43,9 +43,10 @@ use tddy_tool_engine::work_queue_tools::{addressed_stack_id, WorkQueueCaller, Wo
 use tddy_tool_engine::ToolOutcome;
 
 use super::project_home::caller::record_call;
-use super::work_queue_tools::{work_queue_caller_of, DaemonStackTools, WorkQueueGithubClients};
+use super::work_queue_tools::{work_queue_caller_of, WorkQueueGithubClients};
 use super::ExecToolRpcHandler;
 use crate::exec_tool::project_home::daemon_home::DaemonProjectHome;
+use crate::exec_tool::work_queue_tools::stack_tools::DaemonStackTools;
 
 impl ExecToolRpcHandler {
     /// Serve `req`'s stack git tool: read the caller's records (the owner of its own queue and
@@ -244,6 +245,7 @@ impl ExecToolRpcHandler {
                 .git
                 .as_ref()
                 .and_then(|git| git.ssh_command.clone()),
+            settle: self.session_vault_settle.clone(),
         })
     }
 }
@@ -345,6 +347,9 @@ pub(super) struct DaemonStackGitTools {
     github_user: String,
     /// The daemon's configured `git.ssh_command`, which the settled fetch's batch-mode ssh keeps.
     configured_ssh: Option<String>,
+    /// What a locked vault is settled with before the tool reaches GitHub (`#vault-prompt` 5/5);
+    /// `None` reads the vault as it stands, as before.
+    settle: Option<tddy_agent_launch::session_vault_settle::SessionVaultSettle>,
 }
 
 #[async_trait]

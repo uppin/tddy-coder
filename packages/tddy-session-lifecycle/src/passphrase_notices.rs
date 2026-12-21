@@ -75,6 +75,10 @@ fn operation_word(operation: PromptOperation) -> &'static str {
         PromptOperation::Key(KeyOperation::AgentGit) => "agent git",
         PromptOperation::Key(KeyOperation::TargetConnection) => "target connection",
         PromptOperation::Vault(tddy_accounts::VaultOperation::SessionStart) => "session start",
+        PromptOperation::Vault(tddy_accounts::VaultOperation::AgentGithub) => "agent github",
+        PromptOperation::Vault(tddy_accounts::VaultOperation::WorkItemGit) => "work item git",
+        PromptOperation::Vault(tddy_accounts::VaultOperation::WorkQueue) => "work queue",
+        PromptOperation::Vault(tddy_accounts::VaultOperation::Resume) => "resume",
     }
 }
 
@@ -340,7 +344,7 @@ fn notification(
             daemon_instance_id: daemon_instance_id.to_string(),
             prompt_id: prompt_id.to_string(),
             // No key operation applies to a vault prompt; the wire mapping reports
-            // `VAULT_SESSION_START` for the vault kind, so this is never read for one.
+            // `vault_operation` for the vault kind, so this is never read for one.
             operation: match waiting.operation {
                 PromptOperation::Key(operation) => operation,
                 PromptOperation::Vault(_) => KeyOperation::Clone,
@@ -348,6 +352,10 @@ fn notification(
             expires_at_unix_ms: waiting.expires_at_unix_ms,
             resolved,
             kind: waiting.kind,
+            vault_operation: match waiting.operation {
+                PromptOperation::Key(_) => None,
+                PromptOperation::Vault(operation) => Some(operation),
+            },
         }),
         at_unix_ms: now_unix_ms(),
     }

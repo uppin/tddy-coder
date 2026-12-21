@@ -1494,3 +1494,292 @@ async fn the_queue_fetch_asks_the_agents_session_owner() {
     );
     moved.assert_refused_saying(THE_KEY_REFUSAL);
 }
+
+// ── the vault gate (`#vault-prompt` 5/5) ─────────────────────────────────────────────────────
+//
+// The project reads GitHub with a vault account rather than the host's `gh`; host-a's owner's
+// vault holds it but is locked (created, then the daemon restarted). Host-a's vault settle asks
+// through the real askpass endpoint into an in-memory prompt registry, which the owner reads and
+// answers through the operator prompt store from this machine.
+//
+// PRD: docs/ft/daemon/1-WIP/PRD-2026-12-20-vault-prompt-mid-session.md
+
+/// The vault account's token: what the stand-in GitHub must be reached with once the vault opens.
+const VAULT_ACCOUNT_TOKEN: &str = "gho_the_vault_account";
+const VAULT_ACCOUNT: &str = "acct-ada";
+const VAULT_PASSPHRASE: &str = "correct horse battery staple";
+const OWNER_LOGIN: &str = tddy_session_lifecycle::test_util::TEST_USER;
+/// How long a test waits for a prompt before calling it missing.
+const A_PROMPT: Duration = Duration::from_secs(10);
+
+/// Host-a's owner's vault and the operator prompt store they answer it through.
+struct TheOwnersVault {
+    vaults: Arc<tddy_credentials::SessionVaults>,
+    prompts: Arc<tddy_host_service::host_prompts::InMemoryHostPromptRegistry>,
+    store: tddy_host_service::service::HostServiceImpl,
+    _storage: tempfile::TempDir,
+    _keys: tempfile::TempDir,
+    _host: tempfile::TempDir,
+}
+
+fn the_owners_locked_vault() -> TheOwnersVault {
+    use tddy_credentials::{
+        AccountId, CredentialRecord, ProviderId, SecretString, SessionVaults, VaultState,
+        FIRST_VERSION,
+    };
+    let storage = tempfile::tempdir().unwrap();
+    let keys = tempfile::tempdir().unwrap();
+    let host = tempfile::tempdir().unwrap();
+    let before_restart = SessionVaults::new(storage.path());
+    before_restart
+        .retain(
+            OWNER_LOGIN,
+            CredentialRecord {
+                provider: ProviderId::new(tddy_accounts::PROVIDER_GITHUB),
+                account: AccountId::new(VAULT_ACCOUNT),
+                label: "ada's account".to_string(),
+                secret: SecretString::new(VAULT_ACCOUNT_TOKEN),
+                metadata: std::collections::BTreeMap::from([
+                    (
+                        tddy_accounts::META_SUBJECT_ID.to_string(),
+                        "101".to_string(),
+                    ),
+                    (tddy_accounts::META_SUBJECT.to_string(), "ada".to_string()),
+                ]),
+                updated_at: 1_700_000_000,
+                version: FIRST_VERSION,
+            },
+        )
+        .unwrap();
+    before_restart
+        .create(OWNER_LOGIN, &SecretString::new(VAULT_PASSPHRASE))
+        .unwrap();
+    let vaults = Arc::new(SessionVaults::new(storage.path()));
+    assert_eq!(vaults.state(OWNER_LOGIN), VaultState::Locked);
+    let prompts = Arc::new(tddy_host_service::host_prompts::InMemoryHostPromptRegistry::new());
+    let callers: tddy_daemon_kernel::SessionCallerResolver = Arc::new(|token: &str| {
+        (token == TEST_TOKEN).then(|| tddy_daemon_kernel::SessionCaller {
+            login: OWNER_LOGIN.to_string(),
+            principal: tddy_daemon_kernel::CallerPrincipal::Operator,
+        })
+    });
+    let store = tddy_host_service::service::HostServiceImpl::new(
+        tddy_host_service::test_util::test_config(),
+        host.path(),
+        Arc::new(|token: &str| (token == TEST_TOKEN).then(|| OWNER_LOGIN.to_string())),
+    )
+    .with_caller_resolver(callers)
+    .with_host_prompts(prompts.clone());
+    TheOwnersVault {
+        vaults,
+        prompts,
+        store,
+        _storage: storage,
+        _keys: keys,
+        _host: host,
+    }
+}
+
+impl TheOwnersVault {
+    /// The settle host-a installs: these vaults, asking through the askpass endpoint.
+    fn settle(&self) -> tddy_agent_launch::session_vault_settle::SessionVaultSettle {
+        let endpoint = tddy_host_service::askpass::AskpassEndpoint::new(
+            self.prompts.clone(),
+            Arc::new(tddy_host_service::host_keypair::FileHostKeypair::new(
+                self._keys.path(),
+            )),
+        );
+        tddy_agent_launch::session_vault_settle::SessionVaultSettle::new(
+            Arc::clone(&self.vaults),
+            Arc::new(tddy_credentials::UnlockThrottle::default()),
+            HOST_A,
+            Some(Arc::new(endpoint)),
+        )
+    }
+
+    fn waiting_on_the_owner(&self) -> usize {
+        use tddy_host_service::host_prompts::HostPromptRegistry as _;
+        self.prompts
+            .pending(OWNER_LOGIN, tddy_host_service::host_registry::now_unix_ms())
+            .len()
+    }
+
+    /// The owner waits for the next vault prompt and types the vault's passphrase into it.
+    /// Answers the prompt they answered.
+    async fn the_owner_unlocks_when_asked(
+        &self,
+    ) -> tddy_service::proto::operator_prompts::OperatorPrompt {
+        use futures_util::StreamExt as _;
+        use tddy_service::proto::operator_prompts::operator_prompt_update::Update;
+        use tddy_service::proto::operator_prompts::{
+            AnswerOperatorPromptRequest, OperatorPromptService as _, StreamOperatorPromptsRequest,
+        };
+        let from_this_machine = || {
+            tddy_rpc::RequestMetadata::over_http_from(
+                "127.0.0.1:51234".parse::<std::net::SocketAddr>().unwrap(),
+                false,
+            )
+        };
+        let mut feed = self
+            .store
+            .stream_operator_prompts(Request::with_metadata(
+                StreamOperatorPromptsRequest {
+                    session_token: TEST_TOKEN.to_string(),
+                },
+                from_this_machine(),
+            ))
+            .await
+            .expect("the owner reads their own prompts")
+            .into_inner();
+        let prompt = tokio::time::timeout(A_PROMPT, async {
+            loop {
+                let update = feed
+                    .next()
+                    .await
+                    .expect("the feed stays open")
+                    .expect("an update");
+                if let Some(Update::Issued(prompt)) = update.update {
+                    return prompt;
+                }
+            }
+        })
+        .await
+        .expect("the tool raised a vault prompt");
+        let answer = self
+            .store
+            .answer_operator_prompt(Request::with_metadata(
+                AnswerOperatorPromptRequest {
+                    session_token: TEST_TOKEN.to_string(),
+                    daemon_instance_id: prompt.daemon_instance_id.clone(),
+                    prompt_id: prompt.prompt_id.clone(),
+                    answer: VAULT_PASSPHRASE.as_bytes().to_vec(),
+                },
+                from_this_machine(),
+            ))
+            .await
+            .expect("an answer from this machine is taken")
+            .into_inner();
+        assert!(answer.accepted, "{}", answer.rejection_reason);
+        prompt
+    }
+}
+
+/// [`a_world`] whose host-a reads the project's GitHub account from its owner's locked vault and
+/// settles it through `vault`.
+async fn a_world_whose_projects_account_is_in_a_locked_vault(vault: &TheOwnersVault) -> World {
+    let (gh_dir, gh) = a_gh_answering_the_projects_account();
+    let peers = Arc::new(InProcessPeers::default());
+    let a = support::a_host_as_current_user_with_gh_and_vault_settle_at(
+        HOST_A,
+        &peers,
+        &gh,
+        Arc::clone(&vault.vaults),
+        vault.settle(),
+    );
+    let b = a_host_as_current_user_with_gh_at(HOST_B, &peers, &gh);
+    let world = a_world_of(a, b, peers, gh_dir, None).await;
+    world.a.edit_project_row(|row| {
+        row.local_gh = false;
+        row.accounts = vec![tddy_projects::project_storage::AccountAssignment {
+            provider: tddy_accounts::PROVIDER_GITHUB.to_string(),
+            account_id: VAULT_ACCOUNT.to_string(),
+        }];
+    });
+    world
+}
+
+#[tokio::test]
+async fn a_work_item_git_tool_waits_for_the_vault_and_then_proceeds() {
+    // Given a stack on host-a whose n1 has an open PR, the project's GitHub account in its owner's
+    // vault, which is locked
+    let vault = the_owners_locked_vault();
+    let world = a_world_whose_projects_account_is_in_a_locked_vault(&vault).await;
+    let a = &world.a;
+    let queue_id = a.holds_a_stack(&world.main, vec![planned("n1", &[])]);
+    a.a_node_session(&world.main, &queue_id, "n1", None).await;
+    a.node_has_an_open_pr(&world.github, &queue_id, "n1", 41);
+
+    // When main merges n1's PR, and its owner types the vault's passphrase when asked
+    let (merged, prompt) = tokio::join!(
+        world.main_calls(
+            "work_item_merge",
+            json!({ "queue_id": queue_id, "node_id": "n1" }),
+        ),
+        vault.the_owner_unlocks_when_asked(),
+    );
+
+    // Then the owner was asked in main's inbox, about a work-item git tool, and the merge went on
+    // once the vault opened: GitHub merged #41, reached as the vault's account
+    merged.assert_answered();
+    assert_eq!(
+        (
+            tddy_service::proto::host::HostPromptOperation::try_from(prompt.operation),
+            prompt.session_id.as_str(),
+            world.github.merged(),
+            vault.waiting_on_the_owner(),
+        ),
+        (
+            Ok(tddy_service::proto::host::HostPromptOperation::VaultWorkItemGit),
+            world.main.as_str(),
+            vec![41],
+            0,
+        )
+    );
+    assert!(world
+        .github
+        .clients_built()
+        .iter()
+        .all(|(repo, token)| repo == REPO && token == VAULT_ACCOUNT_TOKEN));
+}
+
+#[tokio::test]
+async fn a_work_queue_tool_waits_for_the_vault_and_then_proceeds() {
+    // Given a stack on host-a whose n2 has an open PR and is behind the moved default branch, the
+    // project's GitHub account in its owner's vault, which is locked
+    let vault = the_owners_locked_vault();
+    let world = a_world_whose_projects_account_is_in_a_locked_vault(&vault).await;
+    let a = &world.a;
+    let queue_id = a.holds_a_stack(&world.main, vec![planned("n2", &[])]);
+    let n2 = a.a_node_session(&world.main, &queue_id, "n2", None).await;
+    a.node_has_an_open_pr(&world.github, &queue_id, "n2", 42);
+    world.the_default_branch_moves_on(a, "base.txt", "moved on\n");
+    let base_tip = world.remote_tip(a, DEFAULT_BRANCH);
+
+    // When main first lists its queues — which reaches no GitHub — and then propagates n2, its
+    // owner typing the vault's passphrase when asked
+    let listed = world.main_calls("work_queue_list", json!({})).await;
+    let asked_by_the_list = vault.waiting_on_the_owner();
+    let (propagated, prompt) = tokio::join!(
+        world.main_calls(
+            "work_item_propagate",
+            json!({ "queue_id": queue_id, "item_id": "n2" }),
+        ),
+        vault.the_owner_unlocks_when_asked(),
+    );
+
+    // Then the list asked nobody; the propagation asked the owner in main's inbox, about a
+    // work-queue tool, and went on once the vault opened: n2 sits on the moved base, and #42 was
+    // retargeted as the vault's account
+    listed.assert_answered();
+    propagated.assert_answered();
+    assert_eq!(
+        (
+            asked_by_the_list,
+            tddy_service::proto::host::HostPromptOperation::try_from(prompt.operation),
+            prompt.session_id.as_str(),
+            world.github.base_changes(),
+        ),
+        (
+            0,
+            Ok(tddy_service::proto::host::HostPromptOperation::VaultWorkQueue),
+            world.main.as_str(),
+            vec![(42, DEFAULT_BRANCH.to_string())],
+        )
+    );
+    assert!(n2.contains(&base_tip), "n2 is rebased onto {base_tip}");
+    assert!(world
+        .github
+        .clients_built()
+        .iter()
+        .all(|(repo, token)| repo == REPO && token == VAULT_ACCOUNT_TOKEN));
+}

@@ -1,6 +1,6 @@
 use crate::exec_tool::work_queue_tools::group_ops::read_queue;
 use crate::exec_tool::work_queue_tools::group_ops::status_rows;
-use crate::exec_tool::work_queue_tools::DaemonStackTools;
+use crate::exec_tool::work_queue_tools::stack_tools::DaemonStackTools;
 use crate::exec_tool::work_queue_tools::{
     group_ops::status_rows::rollup_json, GithubSource, OpEnv,
 };
