@@ -1,0 +1,32 @@
+"""tddy-coder: a Bazel build of the Rust workspace beside cargo (host only; see docs/dev/guides/bazel.md)."""
+
+module(name = "tddy_coder")
+
+bazel_dep(name = "rules_rust", version = "0.75.0")
+
+# The Rust toolchain comes from rules_rust, not nix: the same rustc the nix shell resolves (`./dev rustc -V`).
+rust = use_extension("@rules_rust//rust:extensions.bzl", "rust")
+rust.toolchain(
+    edition = "2021",
+    versions = ["1.94.1"],
+)
+use_repo(rust, "rust_toolchains")
+
+register_toolchains("@rust_toolchains//:all")
+
+# Third-party crates resolved from the real Cargo.lock, so Bazel cannot drift from cargo. The workspace root
+# manifest is enough: crate_universe finds every member through it and re-resolves when any member's
+# Cargo.toml changes. Only the host triples are resolved: Bazel runs on developer hosts only.
+crate = use_extension("@rules_rust//crate_universe:extensions.bzl", "crate")
+crate.from_cargo(
+    name = "crates",
+    cargo_lockfile = "//:Cargo.lock",
+    manifests = ["//:Cargo.toml"],
+    supported_platform_triples = [
+        "aarch64-apple-darwin",
+        "x86_64-apple-darwin",
+        "aarch64-unknown-linux-gnu",
+        "x86_64-unknown-linux-gnu",
+    ],
+)
+use_repo(crate, "crates")

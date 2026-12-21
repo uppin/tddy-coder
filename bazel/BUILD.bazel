@@ -1,0 +1,2 @@
+# Starlark for the Rust build: tddy_rust_crate in rust.bzl. See docs/dev/guides/bazel.md.
+exports_files(["rust.bzl"])

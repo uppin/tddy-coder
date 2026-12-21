@@ -96,8 +96,15 @@ case "$(cd "$(dirname "$bazel_bin")" && pwd -P)/$(basename "$bazel_bin")" in
   /nix/*) die "$bazel_bin resolves under /nix; the Bazel build must not depend on nix" ;;
 esac
 
+# The Bazel version is the committed .bazelversion, passed explicitly: a bazelisk older than 1.20 only
+# finds .bazelversion beside a WORKSPACE file, never beside MODULE.bazel, and would run the newest Bazel.
+bazel_version="$(tr -d '[:space:]' <"$ROOT/.bazelversion")"
+[[ -n "$bazel_version" ]] || die ".bazelversion is empty"
+
 # Bazel outside nix: an empty environment apart from what a login shell would carry. CC is not set,
 # so Bazel's C toolchain detection finds the host compiler, never a nix one from a direnv shell.
+# --nohome_rc: the check is the repository's .bazelrc alone. A ~/.bazelrc is read after it and wins, so
+# a host-wide `build --repository_cache=…` or `startup --macos_qos_class=utility` would change the run.
 run_bazel() {
   (cd "$ROOT" && env -i \
     HOME="$HOME" \
@@ -106,7 +113,8 @@ run_bazel() {
     TMPDIR="${TMPDIR:-/tmp}" \
     TERM="${TERM:-dumb}" \
     PATH="$CLEAN_PATH" \
-    "$bazel_bin" "$@")
+    USE_BAZEL_VERSION="$bazel_version" \
+    "$bazel_bin" --nohome_rc "$@")
 }
 
 mapfile_unique() { printf '%s\n' "$@" | awk 'NF && !seen[$0]++'; }

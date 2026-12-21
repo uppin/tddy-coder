@@ -41,16 +41,18 @@ tests needing external binaries, containers or a nix shell for later, each recor
 ## Responsibility
 
 - `.bazelversion` — Bazel **9.3.3**
-- `.bazelrc` — `--incompatible_strict_action_env`; shared disk cache `~/.cache/bazel-disk-cache` with `--experimental_disk_cache_gc_max_size=10G` and `--experimental_disk_cache_gc_max_age=30d`; `--experimental_convenience_symlinks=ignore`; `test --test_output=errors`; `try-import %workspace%/user.bazelrc`
+- `.bazelrc` — `--incompatible_strict_action_env`; shared disk cache `~/.cache/bazel-disk-cache` with `--experimental_disk_cache_gc_max_size=10G` and `--experimental_disk_cache_gc_max_age=30d`; shared repository cache `~/.cache/bazel-repository-cache` (orchestrator, 2026-12-22); `--experimental_convenience_symlinks=ignore`; `test --test_output=errors`; `try-import %workspace%/user.bazelrc`
 - `REPO.bazel` — `ignore_directories` for `target`, `**/node_modules`, `.worktrees`, `.nix-profile*`, `tmp`
-- `MODULE.bazel` (+ `MODULE.bazel.lock`) — `bazel_dep(rules_rust 0.75.0)`, `rust.toolchain(versions = ["1.94.1"], edition = "2021")`, `crate.from_cargo(name = "crates", cargo_lockfile = "//:Cargo.lock", manifests = [... one line per workspace `Cargo.toml` ...])`; a converted crate's line reads `//packages/<crate>:Cargo.toml`, an unconverted one `//:packages/<crate>/Cargo.toml`
-- root `BUILD.bazel` — exports `Cargo.toml`, `Cargo.lock` and the unconverted crates' manifests
+- `MODULE.bazel` — `bazel_dep(rules_rust 0.75.0)`, `rust.toolchain(versions = ["1.94.1"], edition = "2021")`, `crate.from_cargo(name = "crates", cargo_lockfile = "//:Cargo.lock", manifests = ["//:Cargo.toml"], supported_platform_triples = <4 host triples>)` — *amended in green:* only the root manifest (rules_rust finds and watches the members), and `MODULE.bazel.lock` git-ignored, not committed (see *Decisions*)
+- root `BUILD.bazel` — exports `Cargo.toml` and `Cargo.lock`
 - `bazel/BUILD.bazel` + `bazel/rust.bzl` — macro `tddy_rust_crate(name, deps, dev_deps, crate_features, bins, excluded_tests, unit_test_skips, ...)`: a `rust_library` named after the package (crate name with `_`), a `rust_binary` `bin-<name>` per `[[bin]]` (the package-named target is the binary for a bin-only package), a `<pkg>-unit` `rust_test` for in-crate tests, one `test-<stem>` `rust_test` per `tests/*.rs` (support modules under `tests/<dir>/` as extra srcs), third-party deps from `@crates//:defs.bzl` `all_crate_deps(...)`, package files as `compile_data`/`data`, and `CARGO_MANIFEST_DIR` resolvable at test run time
 - `scripts/bazel-acceptance.sh` — the acceptance runner (see *Acceptance tests*)
 - `bazel/acceptance/bootstrap.txt` — this node's acceptance list
 - `packages/tddy-fs/BUILD.bazel`
 - `docs/dev/guides/bazel.md` — the guide (install, cache, proxy, conventions, the acceptance runner, `bazel clean --expunge` before deleting a worktree), plus one Toolchain paragraph in `AGENTS.md` linking it, and `.gitignore` entries (`/user.bazelrc`, `/bazel-*`)
 - Cause TODOs for the 78 crates the streak leaves out (one file per cause) — see *Scope*
+- `packages/tddy-fs/src/testing.rs` — the guard walk counts a symlink to a `.rs` file as a file (Bazel runfiles are symlinks), with a cargo test in `tests/direct_disk_io.rs` (*added in green*, a Bazel-required code change)
+- `scripts/bazel-acceptance.sh` — passes `USE_BAZEL_VERSION` from `.bazelversion` and `--nohome_rc` (*added in green*)
 - `.agents/skills/migration-to-bazel/SKILL.md` — **creates** the migration skill: how a crate moves to Bazel in this repo (the macro, the acceptance list, exclusions and their TODOs, the proxy, the shared cache), seeded with this PR's lessons learned — anything that was not fluent: surprises, workarounds, dead ends, wrong premises in this plan (operator requirement, 2026-12-22)
 
 ## Boundaries
@@ -107,16 +109,16 @@ Stack line n1 · n2 · n3 · n4 · n5 · n6 · n7 · n8 · n9 · n10 · n11 — 
 
 ## Scope
 
-- [ ] Bazel targets for `tddy-fs` through `tddy_rust_crate`, features as cargo resolves them
-- [ ] `bazel/acceptance/bootstrap.txt` passes with `scripts/bazel-acceptance.sh`, without nix on `PATH`
-- [ ] `scripts/bazel-acceptance.sh --all` still passes (no earlier node regressed)
-- [ ] Every excluded test recorded in its crate's TODO with the reason
+- [x] Bazel targets for `tddy-fs` through `tddy_rust_crate`, features as cargo resolves them
+- [x] `bazel/acceptance/bootstrap.txt` passes with `scripts/bazel-acceptance.sh`, without nix on `PATH`
+- [x] `scripts/bazel-acceptance.sh --all` still passes (no earlier node regressed)
+- [x] Every excluded test recorded in its crate's TODO with the reason
 - [ ] cargo, nix, `./test` and CI unchanged — the PR's CI run is green
-- [ ] `.bazelversion`, `.bazelrc` (shared disk cache 10G/30d), `REPO.bazel`, `MODULE.bazel` (+ lock), root `BUILD.bazel`
-- [ ] `tddy_rust_crate` macro and `scripts/bazel-acceptance.sh`
-- [ ] crate_universe through the `:3080` proxy — proven from the proxy log, or the downloader rewrite documented
-- [ ] `docs/dev/guides/bazel.md` + `AGENTS.md` paragraph + `.gitignore`
-- [ ] Cause TODOs: protobuf/codegen build scripts, LiveKit/webrtc, Tauri, `tddy-workflow-recipes` source-tree build script, VM crates — each listing the excluded crates that reach that cause
+- [x] `.bazelversion`, `.bazelrc` (shared disk cache 10G/30d + shared repository cache), `REPO.bazel`, `MODULE.bazel` (lock git-ignored), root `BUILD.bazel`
+- [x] `tddy_rust_crate` macro and `scripts/bazel-acceptance.sh`
+- [x] crate_universe through the `:3080` proxy — proven from the proxy log, or the downloader rewrite documented
+- [x] `docs/dev/guides/bazel.md` + `AGENTS.md` paragraph + `.gitignore`
+- [x] Cause TODOs: protobuf/codegen build scripts, LiveKit/webrtc, Tauri, `tddy-workflow-recipes` source-tree build script, VM crates — each listing the excluded crates that reach that cause
 
 ## Technical changes
 
@@ -162,9 +164,9 @@ cannot leak into the cc toolchain detection).
 
 ## Implementation milestones
 
-- [ ] `BUILD.bazel` per crate; `MODULE.bazel` manifest lines switched for these crates
-- [ ] `bazel build` of every listed label green
-- [ ] `bazel test` of every listed test label green; anything that needs an external binary moved to `excluded` + TODO
+- [x] `BUILD.bazel` per crate; `MODULE.bazel` manifest lines switched for these crates
+- [x] `bazel build` of every listed label green
+- [x] `bazel test` of every listed test label green; anything that needs an external binary moved to `excluded` + TODO
 - [ ] `scripts/bazel-acceptance.sh --all` green; CI green on the PR
 
 ## Testing plan
@@ -206,11 +208,19 @@ No test is excluded: every test file of this node's crates is planned as a Bazel
 - **Operator decisions (planning interview, 2026-12-22):** tests in scope are unit tests and integration tests that run on hexagonal ports / in-memory adapters (loopback inside the test process allowed), **including** the `fs_port.rs`-style guards that scan the crate's own `src/` (package files as test data); sandbox/process libraries build, their spawning tests are excluded with a TODO; disk cache capped at 10 GB; protoc via an 8th node (`#bazel-rust 6/11`); lib+bin packages map to `rust_library` + `rust_binary`; a crate whose third-party native build needs more than a crate_universe annotation is **excluded with a TODO and reported**, pre-approved.
 - **Orchestrator direction (operator AFK, 2026-12-22):** keep the migration minimal — only a Bazel layer (`MODULE.bazel`, `BUILD.bazel`, `.bazelrc`, `.bzl`, scripts); restructure code only where Bazel really needs it, keeping cargo + nix + CI green; deps nix provides come through Bazel (rules_rust toolchain, BCR `toolchains_protoc`); at every fork take the recommended option and record it here; 6e self-approved against these rules.
 - **Acceptance = a label list.** `bazel/acceptance/<node>.txt` is this node's "failing test": `build`/`test` labels that must pass, `excluded` test files with the TODO that records them. `scripts/bazel-acceptance.sh <list>` is the check; `scripts/bazel-acceptance.sh --all` re-checks every earlier node.
+- **Green-phase decisions (worker, orchestrator delegation, 2026-12-22)** — each taken as the recommended option; the lessons behind them are in the [`migration-to-bazel`](../../../.agents/skills/migration-to-bazel/SKILL.md) skill (operator requirement: every non-fluent step is recorded there in the PR that hit it):
+  - **`manifests = ["//:Cargo.toml"]` only.** The plan's one-line-per-member list (switching a crate's line when it moves) is unnecessary: rules_rust reports only the workspace manifest is required and watches the members itself. Later nodes change no `MODULE.bazel` line to move a crate.
+  - **`MODULE.bazel.lock` is git-ignored**, not committed: ~5 MB of generated crate_universe output that every `Cargo.lock` change on master would make stale with no CI job to refresh it, and every Bazel run would rewrite it in the tree. Alternative rejected: committing it (pins nothing `MODULE.bazel` + `Cargo.lock` don't already pin).
+  - **The runner passes `USE_BAZEL_VERSION` and `--nohome_rc`.** bazelisk 1.12 on this host ignores `.bazelversion` in a `MODULE.bazel`-only workspace (it ran 9.4.0), and the host `~/.bazelrc` (Wix wrapper) overrides the repository cache and runs the server at `utility` QoS.
+  - **Runfiles symlinks: fix the guard, not the layout.** `tddy_fs::testing` skipped symlinked files, so under Bazel every `fs_port.rs` guard scanned nothing and would pass vacuously. Changed the walk to count a symlink to a file as a file (directory symlinks still not followed), with a cargo test. Alternative rejected: copying package files into a tree artifact — the sandbox symlinks each input anyway.
+  - **`CARGO_MANIFEST_DIR` for test targets only** is the package path relative to the runfiles root; non-test targets keep rules_rust's value. A compile-time use in a non-test target is a later node's problem, flagged in the skill.
+  - **Resolution is not proxied; downloads are, host-only.** The plan's premise that crate_universe copies `~/.cargo/config.toml` is wrong (isolated `CARGO_HOME`, only its `cargo_config` attribute); `CARGO_BAZEL_ISOLATED=false` fails in cargo-bazel. Downloads go through `:3080` with a downloader `rewrite` + `block static.crates.io` in the uncommitted `user.bazelrc`, documented in the guide.
 - **Exclusion detection is a heuristic** (grep for process spawning, workspace binaries, docker, git, sandboxes, excluded dev-dependencies). The implementer may move a listed test to `excluded` when it turns out to need any of those, writing it into the crate's TODO — never the other way without running it.
 
 ## Technical debt & production readiness
 
-_Populated during development._
+- Crate **resolution** (the splicing `cargo metadata`) reads the crates.io index directly, not through `:3080` — see *Decisions*. Not a TODO: it is one index read per resolution, and turning isolation off fails inside cargo-bazel.
+- No other debt: no test excluded, no FIXME/TODO added in code.
 
 ## Refactoring needed
 
@@ -220,6 +230,13 @@ _Populated during development._
 ### From /analyze-clean-code
 
 ## Validation results
+
+### Green (2026-12-22)
+
+- `scripts/bazel-acceptance.sh bazel/acceptance/bootstrap.txt` → ✓ exit 0 with Bazel 9.3.3, `env -i`, nix-free `PATH`: 6 labels built (435 actions), 5/5 test targets PASSED — `tddy-fs-unit` 11 tests, `test-async_fs` 1, `test-atomic_write` 8, `test-conformance` 26, `test-direct_disk_io` 5 (the new symlink test included).
+- `./test -p tddy-fs` (scoped) → all green, incl. the new `a_symlinked_source_file_is_scanned_like_the_file_it_names` (red first: `left: []`). `cargo clippy -p tddy-fs --all-targets -- -D warnings` clean (`./dev`), `cargo fmt -p tddy-fs` clean.
+- **Proxy proof (downloads):** with `~/.config/bazel/crates-proxy.cfg` (`rewrite static\.crates\.io/crates/(.*) http://127.0.0.1:3080/api/v1/crates/$1` + `block static.crates.io`), `bazel fetch --force --repository_cache=<empty dir>` of all 32 crate repos tddy-fs needs → `All requested repos fetched successfully` (42 cache entries). Negative control, block only: `Configured URL rewriter blocked all URLs: [https://static.crates.io/crates/uuid/1.23.3/download]`. The proxy log (`~/.cache/crates-io-proxy/proxy.log`) records warnings only, never a successful fetch, so it cannot serve as the proof.
+- **Proxy (resolution):** not proxied (isolated `CARGO_HOME`); `CARGO_BAZEL_ISOLATED=false` → `Failed to locate crate indexes / Failed to get crate index config`.
 
 ### /validate-changes
 ### /validate-tests
@@ -236,10 +253,10 @@ _Populated during development._
 - [x] Run acceptance tests (verify they fail)
 - [x] USER REVIEW — acceptance tests
 - [x] TDD Red — write failing unit/integration tests
-- [ ] TDD Green — implement with quality code
+- [x] TDD Green — implement with quality code
 - [ ] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete
-- [ ] Run the touched packages' tests (`./test -p {package}` per package) — verify 100% pass
+- [x] Run the touched packages' tests (`./test -p {package}` per package) — verify 100% pass
 - [ ] Validate changes (/validate-changes)
 - [ ] Refactor issues from change validation
 - [ ] USER REVIEW — development complete

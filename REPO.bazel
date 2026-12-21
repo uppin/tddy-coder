@@ -1,0 +1,9 @@
+# Directories Bazel never treats as packages: build outputs, JS dependencies, nested worktrees, nix profiles.
+ignore_directories([
+    "target",
+    "**/target",
+    "**/node_modules",
+    ".worktrees",
+    ".nix-profile*",
+    "tmp",
+])
