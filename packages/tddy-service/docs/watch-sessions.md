@@ -45,4 +45,25 @@ same bounded backoff (doubling from 1 s to 30 s, at most five retries, stopped b
 deselection, the session ending, or the tab hiding) instead of waiting for the next list
 change.
 
-`ListSessions` is unchanged and remains the one-shot listing for tools and catalogs.
+`ListSessions` remains the one-shot listing for tools and catalogs.
+
+## Starts in the list
+
+`ListSessionsRequest.include_starts` and `WatchSessionsRequest.include_starts` ask for the
+caller's session starts on this host beside the sessions. A start is answered as a
+`SessionStartEntry` — its task id and host, project, session type, agent, display name, target
+and orchestrator session, its state (`RUNNING`, `SUCCEEDED`, `FAILED` or `CANCELLED`), the
+latest line of its task log, its error, the session a succeeded start created, and its start
+and finish times. Starts live in `tddy_agent_launch::session_list_starts`; the feed holds them
+as its own state and diffs them by task id, emitting `start_upsert` for an entry that appears
+or changes and `start_removed` for one that leaves. The feed re-lists on start-task registry
+events and, at most once a second per start, on a running start's new log line. A succeeded
+start is hidden once its session is in the same listing, so a watcher receives its
+`start_removed` together with the session's `upsert`. A watcher that does not ask for starts
+never receives a start event, and its snapshot carries no starts. Peers' starts are not
+listed: `include_peers` merges peers' sessions only.
+
+`DismissSessionStart` removes a start that ended without a session — failed or cancelled —
+by forgetting its kept task (`TaskRegistry::forget`), and the feed emits `start_removed`. It
+refuses a running start with `FAILED_PRECONDITION`, another OS user's start with
+`PERMISSION_DENIED`, and an unknown task or one that is not a session start with `NOT_FOUND`.

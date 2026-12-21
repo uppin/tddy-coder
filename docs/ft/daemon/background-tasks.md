@@ -196,6 +196,14 @@ to `{"session_id": "<id>"}`. The tag vocabulary lives in
 `packages/tddy-agent-launch/src/start_task_log.rs`; the log surface itself is
 [the task line log](../../../packages/tddy-task/docs/task-log.md).
 
+**A start is listed while it becomes a session.** With `include_starts`, `ListSessions` and
+`WatchSessions` answer the caller's starts on this host as `SessionStartEntry`s (state, latest
+log line, error, and the session a succeeded start created); a succeeded start leaves the list
+once its session is listed. A failed or cancelled start stays until its owner dismisses it with
+`DismissSessionStart`, which forgets the kept task and its stored record; dismissing a running
+start, another user's start or an unknown one is refused. The wire and feed behaviour is
+[WatchSessions — the pushed session list](../../../packages/tddy-service/docs/watch-sessions.md).
+
 ### Session stops run as tasks
 
 Every per-session stop — the web Terminate, `SignalSession` SIGTERM/SIGKILL, the
