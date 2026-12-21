@@ -32,6 +32,16 @@ const SESSION_ID: &str = "term-test-session";
 /// Login shell used for started terminals in tests.
 const SHELL: &str = "/bin/sh";
 
+/// The account running the test. A session's tabs run as its `os_user`, so the users mapping must
+/// name an account that exists on this host.
+fn current_os_user() -> String {
+    let pw = unsafe { libc::getpwuid(libc::getuid()) };
+    assert!(!pw.is_null(), "current uid must resolve to a passwd entry");
+    unsafe { std::ffi::CStr::from_ptr((*pw).pw_name) }
+        .to_string_lossy()
+        .into_owned()
+}
+
 fn test_config() -> (tempfile::TempDir, DaemonConfig) {
     let dir = tempfile::tempdir().unwrap();
     let yaml = "";
@@ -42,7 +52,10 @@ fn test_config() -> (tempfile::TempDir, DaemonConfig) {
             .parent()
             .expect("a config directory")
             .join("users.yaml"),
-        "- github_user: \"testuser\"\n  os_user: \"testuser\"\n",
+        format!(
+            "- github_user: \"testuser\"\n  os_user: \"{}\"\n",
+            current_os_user()
+        ),
     )
     .unwrap();
     let config = DaemonConfig::load(&path).expect("config must parse");
@@ -157,7 +170,7 @@ async fn start_terminal_registers_under_fresh_id_distinct_from_main() {
 
     // When
     let handle = manager
-        .start_terminal(SESSION_ID, worktree.path().to_path_buf(), SHELL)
+        .start_terminal(SESSION_ID, worktree.path().to_path_buf(), SHELL, None)
         .await
         .expect("start_terminal must succeed");
 
@@ -182,7 +195,7 @@ async fn list_terminals_includes_main_reserved_id_and_started_shell() {
     let manager = CliSessionManager::new();
     let _worktree = start_main_terminal(&manager).await;
     let shell = manager
-        .start_terminal(SESSION_ID, _worktree.path().to_path_buf(), SHELL)
+        .start_terminal(SESSION_ID, _worktree.path().to_path_buf(), SHELL, None)
         .await
         .expect("start_terminal must succeed");
 
@@ -227,7 +240,7 @@ async fn started_terminal_runs_login_shell_in_worktree() {
         .to_string();
 
     let handle = manager
-        .start_terminal(SESSION_ID, worktree.path().to_path_buf(), SHELL)
+        .start_terminal(SESSION_ID, worktree.path().to_path_buf(), SHELL, None)
         .await
         .expect("start_terminal must succeed");
 
@@ -247,7 +260,7 @@ async fn get_terminal_resolves_started_terminal_by_id() {
     let manager = CliSessionManager::new();
     let worktree = tempfile::tempdir().unwrap();
     let handle = manager
-        .start_terminal(SESSION_ID, worktree.path().to_path_buf(), SHELL)
+        .start_terminal(SESSION_ID, worktree.path().to_path_buf(), SHELL, None)
         .await
         .expect("start_terminal must succeed");
 
@@ -283,7 +296,7 @@ async fn stop_terminal_kills_process_and_deregisters() {
     let manager = CliSessionManager::new();
     let worktree = tempfile::tempdir().unwrap();
     let handle = manager
-        .start_terminal(SESSION_ID, worktree.path().to_path_buf(), SHELL)
+        .start_terminal(SESSION_ID, worktree.path().to_path_buf(), SHELL, None)
         .await
         .expect("start_terminal must succeed");
     let pid = handle.pid;

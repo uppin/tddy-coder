@@ -67,6 +67,64 @@ pub fn start_agent_tmux_session(
     pane_pid(os_user, name)
 }
 
+/// An agent to start in tmux session `name` as `os_user`, in `worktree`; `session_dir` holds its
+/// pane environment file when this host writes it.
+pub struct AgentTmuxStart<'a> {
+    pub os_user: &'a str,
+    pub name: &'a str,
+    pub worktree: &'a Path,
+    pub session_dir: &'a Path,
+    pub env: &'a [(String, String)],
+    pub argv: &'a [String],
+    pub remain_on_exit: bool,
+}
+
+impl AgentTmuxStart<'_> {
+    /// Start it, returning the pane's pid. With `users_shell` — the session user's on a supervised
+    /// host — the user writes the pane's environment ([`start_agent_tmux_session_via_shell`]): this
+    /// daemon may not hand a file of its own to them. Without one, this host writes it
+    /// ([`start_agent_tmux_session`], on the blocking pool). The tmux calls are brokered as the user
+    /// either way.
+    pub async fn start(
+        self,
+        users_shell: Option<&dyn tddy_remote_shell::RemoteShell>,
+    ) -> Result<u32, TmuxError> {
+        if let Some(shell) = users_shell {
+            return start_agent_tmux_session_via_shell(
+                shell,
+                self.os_user,
+                self.name,
+                self.worktree,
+                self.env,
+                self.argv,
+                self.remain_on_exit,
+            )
+            .await;
+        }
+        let (os_user, name, worktree, session_dir) = (
+            self.os_user.to_string(),
+            self.name.to_string(),
+            self.worktree.to_path_buf(),
+            self.session_dir.to_path_buf(),
+        );
+        let (env, argv, remain_on_exit) =
+            (self.env.to_vec(), self.argv.to_vec(), self.remain_on_exit);
+        tokio::task::spawn_blocking(move || {
+            start_agent_tmux_session(
+                &os_user,
+                &name,
+                &worktree,
+                &session_dir,
+                &env,
+                &argv,
+                remain_on_exit,
+            )
+        })
+        .await
+        .map_err(|error| TmuxError::new(format!("the tmux start did not finish: {error}")))?
+    }
+}
+
 /// [`start_agent_tmux_session`], but the pane environment file is written through `shell` — which
 /// runs as `os_user` — instead of through `libc::chown`: for a supervised launch where the
 /// daemon is an unprivileged service user that may not change ownership. Secrets travel over the

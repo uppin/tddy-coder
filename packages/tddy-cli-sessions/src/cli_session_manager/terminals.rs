@@ -45,6 +45,7 @@ impl CliSessionManager {
         session_id: &str,
         worktree_path: PathBuf,
         shell_path: &str,
+        os_user: Option<&str>,
     ) -> anyhow::Result<Arc<pty_handle::PtyHandle>> {
         self.start_terminal_under_id(
             session_id,
@@ -53,6 +54,7 @@ impl CliSessionManager {
             RecordedTerminal::Shell {
                 shell_path: shell_path.to_string(),
             },
+            os_user,
         )
         .await
     }
@@ -66,6 +68,7 @@ impl CliSessionManager {
         worktree_path: PathBuf,
         kind: &str,
         argv: Vec<String>,
+        os_user: Option<&str>,
     ) -> anyhow::Result<Arc<pty_handle::PtyHandle>> {
         self.start_terminal_under_id(
             session_id,
@@ -75,6 +78,7 @@ impl CliSessionManager {
                 kind: kind.to_string(),
                 argv,
             },
+            os_user,
         )
         .await
     }

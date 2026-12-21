@@ -755,6 +755,7 @@ async fn bash_pty_terminal_appears_in_list_tasks_with_pty_channel() {
             "pty-list-tasks-session",
             worktree.path().to_path_buf(),
             "/bin/sh",
+            None,
         )
         .await
         .expect("start_terminal");
@@ -823,6 +824,7 @@ async fn list_tasks_includes_a_running_claude_cli_and_bash_task() {
             "list-both-kinds-session",
             worktree.path().to_path_buf(),
             "/bin/sh",
+            None,
         )
         .await
         .expect("bash terminal");
@@ -882,6 +884,7 @@ async fn cancel_task_cancels_a_bash_pty_task() {
             "cancel-bash-session",
             worktree.path().to_path_buf(),
             "/bin/sleep",
+            None,
         )
         .await
         .expect("bash terminal");

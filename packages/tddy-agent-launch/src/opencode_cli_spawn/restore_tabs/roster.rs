@@ -11,13 +11,12 @@ use tddy_cli_sessions::cli_session_manager::{
 };
 use tddy_cli_sessions::tab_roster_store::TabRosterStore;
 use tddy_cli_sessions::tmux::{
-    ensure_reachable, kill_tmux_session_logged, start_agent_tmux_session, tmux_session_alive,
+    ensure_reachable_here, kill_tmux_session_logged, tmux_session_alive, AgentTmuxStart,
 };
 use tddy_core::tab_roster::{
     read_tab_roster, TabEntry, AGENT_KIND, CONVERSATION_ID_PROPERTY, HARNESS_PROPERTY,
     TMUX_ATTACH_KIND, TMUX_KIND,
 };
-use tddy_daemon_kernel::privilege_drop::EffectiveIdentity;
 use tddy_daemon_sandbox::tab_jails::{TabJailSpawn, TabJails};
 use tddy_service::proto::session::{RestoredTab, RestoredTabOutcome};
 
@@ -262,6 +261,7 @@ async fn start_under_id(
             &tab.terminal_id,
             restore.worktree.to_path_buf(),
             terminal,
+            Some(restore.os_user),
         )
         .await?;
     Ok(())
@@ -275,7 +275,7 @@ async fn start_agent(
     conversation_id: &str,
     resume: bool,
 ) -> anyhow::Result<()> {
-    let argv = tab_argv(restore, &harness, conversation_id, resume)?;
+    let argv = tab_argv(restore, &harness, conversation_id, resume).await?;
     let agent = RecordedTerminal::Agent {
         kind: harness,
         argv,
@@ -323,7 +323,8 @@ async fn relaunch_tmux_tab(
         &harness,
         &conversation,
         resume_conversation.is_some(),
-    )?;
+    )
+    .await?;
     relaunch_in_tmux(restore, tab, &harness, os_user, session, argv).await?;
     Ok(match resume_conversation {
         Some(_) => Restored::AsRecorded,
@@ -341,22 +342,25 @@ async fn relaunch_in_tmux(
     session: &str,
     argv: Vec<String>,
 ) -> anyhow::Result<()> {
-    ensure_reachable(os_user, &EffectiveIdentity::current())
+    ensure_reachable_here(os_user)
         .map_err(|refusal| anyhow::anyhow!(refusal.message().to_string()))?;
-    {
-        let (user, name, worktree, session_dir) = (
-            os_user.to_string(),
-            session.to_string(),
-            restore.worktree.to_path_buf(),
-            restore.session_dir.to_path_buf(),
-        );
-        tokio::task::spawn_blocking(move || {
-            start_agent_tmux_session(&user, &name, &worktree, &session_dir, &[], &argv, false)
-        })
-        .await
-        .context("the tmux start did not finish")?
-        .map_err(|error| anyhow::anyhow!("failed to relaunch {harness} in tmux: {error}"))?;
+    let users_shell = crate::cli_agent_steps::conversation::session_user_shell(os_user);
+    AgentTmuxStart {
+        os_user,
+        name: session,
+        worktree: restore.worktree,
+        session_dir: restore.session_dir,
+        env: &[],
+        argv: &argv,
+        remain_on_exit: false,
     }
+    .start(
+        users_shell
+            .as_ref()
+            .map(|shell| shell as &dyn tddy_remote_shell::RemoteShell),
+    )
+    .await
+    .map_err(|error| anyhow::anyhow!("failed to relaunch {harness} in tmux: {error}"))?;
     let attached = restore
         .cli_manager
         .attach_terminal_to_tmux(
@@ -398,18 +402,53 @@ fn recorded_conversation(tab: &TabEntry) -> String {
         .to_string()
 }
 
-/// The argv of an agent tab of session type `harness`, run as the binary this host resolves for it.
-fn tab_argv(
+/// The argv of an agent tab of session type `harness`, run as the binary the session's user's
+/// agent is: on a supervised host the one their own shell finds (`session_user_shell`), else the
+/// one this host resolves.
+async fn tab_argv(
     restore: &RosterRestore<'_>,
     harness: &str,
     conversation_id: &str,
     resume: bool,
 ) -> anyhow::Result<Vec<String>> {
-    let spec = restore
-        .coding_agents
+    let users_shell = crate::cli_agent_steps::conversation::session_user_shell(restore.os_user);
+    let as_user = users_shell.as_ref().map(|shell| {
+        (
+            restore.os_user,
+            shell as &dyn tddy_remote_shell::RemoteShell,
+        )
+    });
+    tab_argv_as(
+        restore.coding_agents,
+        harness,
+        conversation_id,
+        resume,
+        as_user,
+    )
+    .await
+}
+
+/// [`tab_argv`] with the session user's shell already settled.
+pub(crate) async fn tab_argv_as(
+    coding_agents: &HostCodingAgents,
+    harness: &str,
+    conversation_id: &str,
+    resume: bool,
+    as_user: Option<(&str, &dyn tddy_remote_shell::RemoteShell)>,
+) -> anyhow::Result<Vec<String>> {
+    let spec = coding_agents
         .agents()
         .for_session_type(harness)
         .with_context(|| format!("no coding agent runs session type {harness:?}"))?;
-    let binary = restore.coding_agents.resolve(&spec.id, None)?.tool.binary;
+    let binary = match as_user {
+        Some((os_user, shell)) => {
+            coding_agents
+                .resolve_for_user(&spec.id, None, os_user, shell)
+                .await?
+        }
+        None => coding_agents.resolve(&spec.id, None)?,
+    }
+    .tool
+    .binary;
     Ok(agent_tab_argv(spec, &binary, conversation_id, resume)?)
 }

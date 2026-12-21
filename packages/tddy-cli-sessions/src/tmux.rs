@@ -135,6 +135,32 @@ pub(crate) fn absolute_tmux(binary: &str) -> Result<PathBuf, Status> {
         .ok_or_else(|| Status::failed_precondition(format!("tmux ({binary}) is not installed")))
 }
 
+/// Whether this daemon can reach `os_user` for a tmux tab, decided before anything spawns: on a
+/// supervised host the supervisor runs the user's tmux and their client
+/// ([`brokered_runner`], `supervised_pty_backend_for`), so any user it maps is reachable; otherwise
+/// [`ensure_reachable`] decides.
+pub fn ensure_reachable_here(os_user: &str) -> Result<(), Status> {
+    ensure_reachable_on(
+        os_user,
+        &EffectiveIdentity::current(),
+        brokered_runner().is_some(),
+    )
+}
+
+/// [`ensure_reachable_here`] for a daemon running as `current`, `supervised` or not.
+pub fn ensure_reachable_on(
+    os_user: &str,
+    current: &EffectiveIdentity,
+    supervised: bool,
+) -> Result<(), Status> {
+    if supervised {
+        // The supervisor runs it as the user, or refuses a user it does not map: either way
+        // nothing here runs it as this daemon.
+        return Ok(());
+    }
+    ensure_reachable(os_user, current)
+}
+
 /// Whether this daemon can run a child as `os_user`, decided before anything spawns. A daemon that
 /// is not root cannot become another user, and a tab must then be refused with the kernel's named
 /// [`CannotBecomeUser`] error — never started as the daemon user.
@@ -329,7 +355,7 @@ pub fn set_clipboard_needs_enabling(current: Option<&str>) -> bool {
 pub use crate::tmux::session::{
     kill_tmux_session, kill_tmux_session_logged, pane_pid, pane_pid_and_start,
     start_agent_tmux_session, start_agent_tmux_session_via_shell, tmux_session_alive,
-    tmux_session_lives,
+    tmux_session_lives, AgentTmuxStart,
 };
 
 /// The `=`-prefixed target that names exactly `name`, not a session whose name it starts with.
@@ -608,6 +634,44 @@ mod tests {
                 "-t",
                 "=alpha"
             ]
+        );
+    }
+
+    #[test]
+    fn a_supervised_daemon_reaches_a_user_it_cannot_become_through_its_supervisor() {
+        // Given a supervised daemon running as an unprivileged account of its own
+        let daemon = EffectiveIdentity {
+            uid: 4242,
+            gid: 4242,
+            name: "tddy".to_string(),
+        };
+
+        // When a tab is asked for as another user
+        let reached = ensure_reachable_on("root", &daemon, true);
+
+        // Then the supervisor reaches them: the tab is not refused
+        assert_eq!(
+            reached.map_err(|refusal| refusal.message().to_string()),
+            Ok(())
+        );
+    }
+
+    #[test]
+    fn an_unsupervised_daemon_still_refuses_a_user_it_cannot_become() {
+        // Given an unsupervised daemon running as an unprivileged account
+        let daemon = EffectiveIdentity {
+            uid: 4242,
+            gid: 4242,
+            name: "tddy".to_string(),
+        };
+
+        // When a tab is asked for as another user
+        let reached = ensure_reachable_on("root", &daemon, false);
+
+        // Then it is refused: nothing would run it as that user
+        assert_eq!(
+            reached.map_err(|refusal| refusal.code()),
+            Err(tddy_rpc::Code::FailedPrecondition)
         );
     }
 

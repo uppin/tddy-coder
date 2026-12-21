@@ -126,6 +126,7 @@ async fn a_user_terminal_still_inherits_the_daemon_environment() {
             "019d105b-ac0f-78d3-9a89-409731145a71",
             worktree.path().to_path_buf(),
             &child.program().to_string_lossy(),
+            None,
         )
         .await
         .expect("the terminal is started");
