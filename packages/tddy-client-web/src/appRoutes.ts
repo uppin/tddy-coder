@@ -144,10 +144,7 @@ export interface SessionsDrawerStartRoute {
 
 /** Builds `/sessions/start/:taskId?host=<host>` for a start running on `host`. */
 export function sessionsDrawerPathForStart(taskId: string, host: string): string {
-  // TODO(progress-tab): implement
-  void taskId;
-  void host;
-  return SESSIONS_DRAWER_ROUTE;
+  return `${SESSIONS_DRAWER_ROUTE}/${SESSIONS_START_SEGMENT}/${encodeURIComponent(taskId)}?${SESSIONS_START_HOST_PARAM}=${encodeURIComponent(host)}`;
 }
 
 /**
@@ -158,9 +155,13 @@ export function parseSessionsDrawerStart(location: {
   path: string;
   params: Readonly<Record<string, string>>;
 }): SessionsDrawerStartRoute | null {
-  // TODO(progress-tab): implement
-  void location;
-  return null;
+  const taskId = decodeSegment(
+    singleSegmentAfter(location.path, `${SESSIONS_DRAWER_ROUTE}/${SESSIONS_START_SEGMENT}`),
+  );
+  if (taskId === null) return null;
+  const host = location.params[SESSIONS_START_HOST_PARAM];
+  if (!host) return null;
+  return { taskId, host };
 }
 
 /** Builds a `/sessions/:id` deep-link path for the given session id. */
@@ -215,8 +216,8 @@ export function isSessionsDrawerPath(pathname: string): boolean {
     singleSegmentAfter(pathname, SESSIONS_DRAWER_ROUTE) !== null ||
     parseSessionsProjectHomeSetupProjectId(pathname) !== null ||
     parseSessionsProjectNew(pathname) !== null ||
-    parseSessionsProjectSettings({ path: pathname, params: {} }) !== null
-    // TODO(progress-tab): `/sessions/start/:taskId` is the drawer's too.
+    parseSessionsProjectSettings({ path: pathname, params: {} }) !== null ||
+    singleSegmentAfter(pathname, `${SESSIONS_DRAWER_ROUTE}/${SESSIONS_START_SEGMENT}`) !== null
   );
 }
 
@@ -226,6 +227,9 @@ export function isSessionsDrawerPath(pathname: string): boolean {
  */
 export function parseSessionsDrawerSessionId(pathname: string): string | null {
   if (isSessionsNewPath(pathname)) {
+    return null;
+  }
+  if (singleSegmentAfter(pathname, `${SESSIONS_DRAWER_ROUTE}/${SESSIONS_START_SEGMENT}`) !== null) {
     return null;
   }
   return decodeSegment(singleSegmentAfter(pathname, SESSIONS_DRAWER_ROUTE));
