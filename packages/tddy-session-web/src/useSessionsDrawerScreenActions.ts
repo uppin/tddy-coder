@@ -32,7 +32,12 @@ export function useSessionsDrawerScreenActions(input: {
   reportAttachFailure: (error: unknown) => void;
   hostLabelForInstance: (instanceId: string) => string;
   projectHomeSetup: ReturnType<typeof useProjectHomeSetup>;
-  navigationPort: { navigate: (to: { path: string; params: Record<string, string> }) => void };
+  navigationPort: {
+    navigate: (
+      to: { path: string; params: Record<string, string> },
+      options?: { replace?: boolean },
+    ) => void;
+  };
   client: Parameters<typeof useEnsureProjectHome>[0];
   sessionToken: string;
   handleSelectSession: (sessionId: string) => void;
@@ -104,12 +109,19 @@ export function useSessionsDrawerScreenActions(input: {
     navigationPort.navigate({ path: sessionsDrawerPathForSession(owner), params: {} });
   };
   const handleCancelCreate = () => navigate(SESSIONS_DRAWER_ROUTE);
-  const handleSessionCreated = (sessionId: string) => {
+  const handleSessionCreated = (sessionId: string, hostInstanceId?: string, options?: { replace?: boolean }) => {
     // Auto-close the sessions drawer so the new session's terminal is unobstructed.
     setSessionListOpen(false);
     awaitingCreatedSessionIdRef.current = sessionId;
-    navigate(sessionsDrawerPathForSession(sessionId));
-    const creatingHost = connectHost(selectedInstanceId);
+    if (options?.replace) {
+      navigationPort.navigate(
+        { path: sessionsDrawerPathForSession(sessionId), params: {} },
+        { replace: true },
+      );
+    } else {
+      navigate(sessionsDrawerPathForSession(sessionId));
+    }
+    const creatingHost = connectHost(hostInstanceId ?? selectedInstanceId);
     if (creatingHost) {
       // Never rejects — a failed attach is the attachment's `error` state.
       void connectSession(sessionId, sessionToken, creatingHost).then((attached) =>
@@ -118,7 +130,7 @@ export function useSessionsDrawerScreenActions(input: {
     } else {
       // The session was created, but the wire to its host is gone: say so on its pane rather than
       // leaving it blank. The liveness effect attaches once a wire returns.
-      reportAttachFailure(hostNotConnected(hostLabelForInstance(selectedInstanceId ?? "")));
+      reportAttachFailure(hostNotConnected(hostLabelForInstance(hostInstanceId ?? selectedInstanceId ?? "")));
     }
     // Refresh the sessions list so the newly-created session appears in the drawer
     // and selectedSession resolves to a non-null value.

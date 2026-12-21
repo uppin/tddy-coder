@@ -126,6 +126,8 @@ interface SessionDrawerProps {
   onDismissStart?: (start: SessionStart) => Promise<DismissOutcome>;
   /** Drop a start its host has dismissed. */
   onRemoveStart?: (daemonInstanceId: string, taskId: string) => void;
+  /** Open a start's view (`#start-tab` 5/8). */
+  onOpenStart?: (start: SessionStart) => void;
 }
 
 export type { ProjectHomeInfo } from "./utils/projectHomeGroups";
@@ -166,6 +168,7 @@ export function SessionDrawer({
   starts = [],
   onDismissStart,
   onRemoveStart,
+  onOpenStart,
 }: SessionDrawerProps) {
   const owningHost: OwningHostInfo = {
     selectedInstanceId,
@@ -362,6 +365,7 @@ export function SessionDrawer({
                   starts={startsOfGroup(starts, groupedProjectIds, group)}
                   onDismiss={handleDismissStart}
                   dismissRefusals={dismissRefusals}
+                  onOpen={onOpenStart}
                 />
                 <SessionGroupBody
                   sessions={rows}
@@ -379,6 +383,7 @@ export function SessionDrawer({
             onToggle={() => toggleProjectGroup("other")}
             onDismiss={handleDismissStart}
             dismissRefusals={dismissRefusals}
+            onOpen={onOpenStart}
           />
           {sessions.length === 0 && starts.length === 0 && (
             <div className="px-3 py-4 text-sm text-muted-foreground text-center">
