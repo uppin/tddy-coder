@@ -36,6 +36,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import {
   AddHostKeyOutcome,
+  HostPromptKind,
   HostService,
   ProbeOutcome,
   type AddHostKeyResponse,
@@ -337,6 +338,7 @@ export function HostAddKeyAction({
       {storePrompt !== null && (
         <OperatorPromptDialog
           hostId={instanceId}
+          kind={HostPromptKind.SSH_KEY_PASSPHRASE}
           subject={storePrompt.subject}
           expiresAtUnixMs={storePrompt.expiresAtUnixMs}
           local={storeAnswering.local}

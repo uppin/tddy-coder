@@ -20,7 +20,11 @@
 
 import type { SessionNotificationState } from "./sessionIndicator";
 import { registerDebugStateReader } from "tddy-react-commons/debug";
-import type { PassphraseNotice, PassphraseOperation } from "tddy-client-web/gen/activity_pb";
+import type {
+  PassphraseKind,
+  PassphraseNotice,
+  PassphraseOperation,
+} from "tddy-client-web/gen/activity_pb";
 
 export type { SessionNotificationState };
 
@@ -35,13 +39,15 @@ export interface PendingPassphrase {
   readonly daemonInstanceId: string;
   readonly promptId: string;
   readonly operation: PassphraseOperation;
+  /** What is being unlocked: a key, or the owner's credential vault (`#vault-prompt` 3/5). */
+  readonly kind: PassphraseKind;
   readonly expiresAtUnixMs: number;
 }
 
 /** The fields of a `PassphraseNotice` the registry reads. */
 export type PassphraseNoticeLike = Pick<
   PassphraseNotice,
-  "daemonInstanceId" | "promptId" | "operation" | "expiresAtUnixMs" | "resolved"
+  "daemonInstanceId" | "promptId" | "operation" | "kind" | "expiresAtUnixMs" | "resolved"
 >;
 
 /** A session the stream has mentioned but which has recorded nothing yet. */
@@ -108,6 +114,7 @@ export class SessionNotificationRegistry {
       daemonInstanceId: notice.daemonInstanceId,
       promptId: notice.promptId,
       operation: notice.operation,
+      kind: notice.kind,
       expiresAtUnixMs: Number(notice.expiresAtUnixMs),
     };
     if (
@@ -115,6 +122,7 @@ export class SessionNotificationRegistry {
       prev.daemonInstanceId === next.daemonInstanceId &&
       prev.promptId === next.promptId &&
       prev.operation === next.operation &&
+      prev.kind === next.kind &&
       prev.expiresAtUnixMs === next.expiresAtUnixMs
     ) {
       return;

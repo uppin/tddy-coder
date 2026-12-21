@@ -13,10 +13,14 @@
  */
 
 import React, { useState } from "react";
-import { HostPromptOperation } from "tddy-client-web/gen/host_pb";
+import { HostPromptKind, HostPromptOperation } from "tddy-client-web/gen/host_pb";
 
 export interface OperatorPromptDialogProps {
   hostId: string;
+  /** What kind of prompt this answers: a key's, or a credential vault's (`#vault-prompt` 3/5). */
+  kind: HostPromptKind;
+  /** What the operator calls the raising daemon: the vault title names it. Defaults to `hostId`. */
+  daemonLabel?: string;
   /** What is being unlocked. Never a secret. */
   subject: string;
   /**
@@ -67,6 +71,8 @@ function operationText(operation: HostPromptOperation | undefined): string | nul
 
 export function OperatorPromptDialog({
   hostId,
+  kind,
+  daemonLabel,
   subject,
   sessionLabel,
   operation,
@@ -104,6 +110,18 @@ export function OperatorPromptDialog({
   // Read once: the sentence below uses it twice.
   const operationPhrase = operationText(operation);
 
+  const isVault = kind === HostPromptKind.VAULT_PASSPHRASE;
+  const title = isVault
+    ? `Unlock the credential vault on ${daemonLabel ?? hostId}`
+    : `Passphrase for ${subject}`;
+  const sentence = isVault
+    ? sessionLabel !== undefined
+      ? `${hostId} needs ${subject} for session ${sessionLabel}.`
+      : `${hostId} is waiting to unlock ${subject}.`
+    : sessionLabel !== undefined
+      ? `${hostId} needs ${subject} for session ${sessionLabel}${operationPhrase ? ` to ${operationPhrase}` : ""}.`
+      : `${hostId} is waiting to unlock ${subject} and load it into its ssh-agent.`;
+
   return (
     <div
       data-testid={`host-passphrase-dialog-${hostId}`}
@@ -113,11 +131,9 @@ export function OperatorPromptDialog({
         onSubmit={handleSubmit}
         className="bg-background border border-border rounded-md p-4 w-96 flex flex-col gap-3"
       >
-        <p className="text-sm font-medium">Passphrase for {subject}</p>
+        <p className="text-sm font-medium">{title}</p>
         <p className="text-xs text-muted-foreground">
-          {sessionLabel !== undefined
-            ? `${hostId} needs ${subject} for session ${sessionLabel}${operationPhrase ? ` to ${operationPhrase}` : ""}.`
-            : `${hostId} is waiting to unlock ${subject} and load it into its ssh-agent.`}
+          {sentence}
           {expiresAtUnixMs !== undefined &&
             ` The host stops waiting at ${new Date(expiresAtUnixMs).toLocaleTimeString()}.`}
         </p>
