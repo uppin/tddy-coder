@@ -109,7 +109,7 @@ async fn a_prompt_issued_for_a_session_carries_its_session_and_operation() {
     // Given the session's owner subscribed to this host's prompts
     use std::sync::Arc;
     use tddy_host_service::host_prompts::{
-        HostPromptRegistry, InMemoryHostPromptRegistry, PromptIssue, PromptKind,
+        HostPromptRegistry, InMemoryHostPromptRegistry, PromptAbout, PromptIssue, PromptKind,
     };
     use tddy_host_service::host_registry::now_unix_ms;
     use tddy_host_service::test_util::TEST_USER;
@@ -129,12 +129,13 @@ async fn a_prompt_issued_for_a_session_carries_its_session_and_operation() {
         session_id: Some("s-1".to_string()),
         operation: tddy_ssh_key::KeyOperation::Clone,
     };
+    let about = PromptAbout::from(&context);
     prompts.issue_with(PromptIssue {
         issued_for: TEST_USER,
         kind: PromptKind::SshKeyPassphrase,
         subject: "/home/testdev/.ssh/id_ed25519",
         ttl: tddy_ssh_key::PromptWait::AtStart.ttl(),
-        context: Some(&context),
+        context: Some(&about),
         now_unix_ms: now_unix_ms(),
     });
 

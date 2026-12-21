@@ -24,8 +24,10 @@ use std::sync::Mutex;
 use std::time::Duration;
 use tokio::sync::{broadcast, oneshot};
 
+mod about;
 mod reply;
 
+pub use about::{PromptAbout, PromptOperation};
 pub use reply::{PromptEvent, PromptReply};
 
 /// How long a prompt stays answerable.
@@ -87,7 +89,7 @@ pub struct PendingPrompt {
     pub expires_at_unix_ms: i64,
     /// The session and operation the prompt is about, when it belongs to one (`#key-unlock` 2/7).
     /// `None` for a host-level prompt (the Hosts screen's add-key, a desktop's credentials).
-    pub context: Option<tddy_ssh_key::PromptContext>,
+    pub context: Option<PromptAbout>,
 }
 
 /// How a prompt stopped being answerable (`#key-unlock` 2/7).
@@ -141,7 +143,7 @@ pub struct PromptIssue<'a> {
     pub ttl: Duration,
     /// The session and operation the prompt is about. Not stored by `#key-unlock` 1/7; node 2
     /// carries it on the prompt.
-    pub context: Option<&'a tddy_ssh_key::PromptContext>,
+    pub context: Option<&'a PromptAbout>,
     pub now_unix_ms: i64,
 }
 

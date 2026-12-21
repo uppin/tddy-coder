@@ -4,7 +4,7 @@
 //! operation, not a sign-in lineage, so nothing presents a key later. The vault stays open until it
 //! goes idle or the daemon restarts, and what was waiting for it is sealed as on any open.
 
-use super::SessionVaults;
+use super::{held, SessionVaults};
 use crate::secret::SecretString;
 use crate::vault::VaultError;
 
@@ -18,8 +18,13 @@ impl SessionVaults {
         subject: &str,
         passphrase: &SecretString,
     ) -> Result<(), VaultError> {
-        let _ = (subject, passphrase);
-        todo!("TODO(vault-unlock-gate): open without a slot, then seal_pending + register")
+        use crate::vault::CredentialStore;
+        let vault =
+            CredentialStore::open_with_passphrase(&self.path_for(subject), passphrase, subject)?;
+        let _transition = held(&self.transitions);
+        self.seal_pending(subject, &vault)?;
+        self.register(subject, vault);
+        Ok(())
     }
 }
 

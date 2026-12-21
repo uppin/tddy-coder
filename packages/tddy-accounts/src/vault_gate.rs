@@ -12,9 +12,9 @@
 use std::time::Duration;
 
 use async_trait::async_trait;
-use tddy_credentials::{SessionVaults, UnlockThrottle};
-use tddy_rpc::Status;
-use tddy_ssh_key::{AskpassOutcome, PromptWait};
+use tddy_credentials::{SecretString, SessionVaults, UnlockThrottle, VaultError, VaultState};
+use tddy_rpc::{Code, Status};
+use tddy_ssh_key::{AskpassOutcome, Passphrase, PromptWait};
 
 /// How many passphrases one gate asks for before it gives up: the first and two retries.
 pub const MAX_VAULT_PASSPHRASE_TRIES: u8 = 3;
@@ -101,8 +101,45 @@ impl VaultRefusal {
     /// The operator-facing status: names the vault's owner and the daemon, never a secret.
     #[must_use]
     pub fn status(&self) -> Status {
-        todo!("TODO(vault-unlock-gate): operator-facing refusal status")
+        let Self {
+            owner,
+            daemon_label,
+            reason,
+        } = self;
+        match reason {
+            VaultRefusalReason::Locked => Status::failed_precondition(format!(
+                "{owner}'s credential vault on {daemon_label} is locked"
+            )),
+            VaultRefusalReason::Uninitialized => Status::failed_precondition(format!(
+                "{owner} has no credential vault on {daemon_label}; sign in to create one"
+            )),
+            VaultRefusalReason::WrongPassphrase => Status::failed_precondition(format!(
+                "{MAX_VAULT_PASSPHRASE_TRIES} passphrases did not open {owner}'s credential vault \
+                 on {daemon_label}"
+            )),
+            VaultRefusalReason::Refused(reason) => Status::failed_precondition(format!(
+                "{reason}, so {owner}'s credential vault on {daemon_label} stays locked"
+            )),
+            VaultRefusalReason::Expired => Status::failed_precondition(format!(
+                "{owner} did not answer the passphrase prompt for their credential vault on \
+                 {daemon_label} in time"
+            )),
+            VaultRefusalReason::Throttled(wait) => Status {
+                code: Code::ResourceExhausted,
+                message: format!(
+                    "too many wrong passphrases for {owner}'s credential vault on {daemon_label}; \
+                     retry after {} s",
+                    whole_seconds(*wait)
+                ),
+            },
+            VaultRefusalReason::Unavailable(reason) => Status::internal(reason.clone()),
+        }
     }
+}
+
+/// `wait` rounded up to whole seconds, so a retry after the stated time is never still refused.
+fn whole_seconds(wait: Duration) -> u64 {
+    wait.as_secs() + u64::from(wait.subsec_nanos() > 0)
 }
 
 /// Let an operation that reads `subject`'s vault on this daemon (`daemon_label`) through: at once
@@ -115,8 +152,77 @@ pub async fn settle_vault(
     subject: &str,
     prompting: VaultPrompting<'_>,
 ) -> Result<(), VaultRefusal> {
-    let _ = (vaults, throttle, daemon_label, subject, prompting);
-    todo!("TODO(vault-unlock-gate): settle_vault")
+    let refused = |reason| VaultRefusal {
+        owner: subject.to_string(),
+        daemon_label: daemon_label.to_string(),
+        reason,
+    };
+    match vaults.state(subject) {
+        VaultState::Open => return Ok(()),
+        VaultState::Uninitialized => return Err(refused(VaultRefusalReason::Uninitialized)),
+        VaultState::Locked => {}
+    }
+    let VaultPrompting::AskOperator {
+        operator,
+        asker,
+        wait,
+        about,
+    } = prompting
+    else {
+        return Err(refused(VaultRefusalReason::Locked));
+    };
+    // One Argon2 derivation per try, on the calling task — as `open_without_passphrase` does — so
+    // the derivation's cost is the attempt's, and a slow passphrase holds up no lock.
+    for attempt in 1..=MAX_VAULT_PASSPHRASE_TRIES {
+        let _turn = throttle.turn().await.map_err(|_| {
+            refused(VaultRefusalReason::Unavailable(
+                "the credential vault's key derivations have stopped".to_string(),
+            ))
+        })?;
+        if let Err(throttled) = throttle.allow(subject) {
+            return Err(refused(VaultRefusalReason::Throttled(
+                throttled.retry_after,
+            )));
+        }
+        let request = VaultPassphraseRequest {
+            operator,
+            daemon_label,
+            wait,
+            about: about.clone(),
+            attempt,
+        };
+        match asker.ask(request).await {
+            AskpassOutcome::Answer(passphrase) => {
+                let outcome = try_open_from(vaults, subject, &passphrase);
+                throttle.record(subject, &outcome);
+                match outcome {
+                    Ok(()) => return Ok(()),
+                    Err(VaultError::Locked) => {}
+                    Err(failed) => {
+                        return Err(refused(VaultRefusalReason::Unavailable(failed.to_string())));
+                    }
+                }
+            }
+            AskpassOutcome::Refused(reason) => {
+                return Err(refused(VaultRefusalReason::Refused(reason)));
+            }
+            AskpassOutcome::Expired => return Err(refused(VaultRefusalReason::Expired)),
+        }
+    }
+    Err(refused(VaultRefusalReason::WrongPassphrase))
+}
+
+/// Open `subject`'s vault with an asked `passphrase`. Bytes that are no UTF-8 answer at all open
+/// nothing: they count as a wrong passphrase, never as an error naming them.
+fn try_open_from(
+    vaults: &SessionVaults,
+    subject: &str,
+    passphrase: &Passphrase,
+) -> Result<(), VaultError> {
+    let Ok(answer) = std::str::from_utf8(passphrase.as_bytes()) else {
+        return Err(VaultError::Locked);
+    };
+    vaults.open_from_prompt(subject, &SecretString::new(answer))
 }
 
 #[cfg(test)]

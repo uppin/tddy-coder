@@ -4,7 +4,7 @@ use async_trait::async_trait;
 use tddy_ssh_key::{AskpassOutcome, OperatorPassphrase, PassphraseRequest};
 
 use super::AskpassEndpoint;
-use crate::host_prompts::{PromptIssue, PromptKind};
+use crate::host_prompts::{PromptAbout, PromptIssue, PromptKind};
 use crate::host_registry::now_unix_ms;
 
 /// Raises an `SshKeyPassphrase` prompt only `request.operator` is shown, lives for
@@ -19,7 +19,7 @@ impl OperatorPassphrase for AskpassEndpoint {
             subject: request.subject,
             ttl: request.wait.ttl(),
             // The registry keeps it with the prompt, so the inbox can say which session it is for.
-            context: Some(request.context),
+            context: Some(&PromptAbout::from(request.context)),
             now_unix_ms: now_unix_ms(),
         });
         // The request's own wait is the bound: the prompt lives exactly as long as the loader's
