@@ -19,7 +19,8 @@ use tddy_cli_sessions::cli_session_manager::{
 };
 use tddy_cli_sessions::tmux::{
     agent_tmux_session_name, capture_final_screen, kill_tmux_session, kill_tmux_session_logged,
-    pane_pid, pane_pid_and_start, pane_state, start_agent_tmux_session, PaneState,
+    pane_pid, pane_pid_and_start, pane_state, start_agent_tmux_session,
+    start_agent_tmux_session_via_shell, PaneState,
 };
 use tddy_rpc::Status;
 
@@ -67,27 +68,42 @@ pub async fn start_harness_in_tmux(
         argv,
         env,
         on_exit,
-        as_user: _,
+        as_user,
     } = launch;
     let name = agent_tmux_session_name(session_id);
     let remain_on_exit = on_exit.is_some();
     let roster_dir = session_dir.clone();
-    let pane_pid = {
-        let (os_user_owned, name_owned, worktree) =
-            (os_user.to_string(), name.clone(), worktree_path.clone());
-        in_tmux_blocking(move || {
-            start_agent_tmux_session(
-                &os_user_owned,
-                &name_owned,
-                &worktree,
-                &session_dir,
-                &env,
-                &argv,
-                remain_on_exit,
-            )
-        })
-        .await?
-        .map_err(|e| Status::internal(format!("failed to spawn {kind}: {e}")))?
+    let pane_pid = match as_user {
+        // The user writes the pane's environment where they can read it; this daemon may not
+        // hand a file of its own to them. The tmux calls themselves are brokered as the user.
+        Some(shell) => start_agent_tmux_session_via_shell(
+            shell.as_ref(),
+            os_user,
+            &name,
+            &worktree_path,
+            &env,
+            &argv,
+            remain_on_exit,
+        )
+        .await
+        .map_err(|e| Status::internal(format!("failed to spawn {kind}: {e}")))?,
+        None => {
+            let (os_user_owned, name_owned, worktree) =
+                (os_user.to_string(), name.clone(), worktree_path.clone());
+            in_tmux_blocking(move || {
+                start_agent_tmux_session(
+                    &os_user_owned,
+                    &name_owned,
+                    &worktree,
+                    &session_dir,
+                    &env,
+                    &argv,
+                    remain_on_exit,
+                )
+            })
+            .await?
+            .map_err(|e| Status::internal(format!("failed to spawn {kind}: {e}")))?
+        }
     };
     let main = StartedMain {
         session_id,
