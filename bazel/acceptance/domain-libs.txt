@@ -1,0 +1,38 @@
+# build(bazel): build and test seven domain library crates with Bazel (#bazel-rust 3/11)
+# Checked with: scripts/bazel-acceptance.sh bazel/acceptance/domain-libs.txt
+# build <label> must build; test <label> must build and pass; excluded <file> <todo> is left out of Bazel.
+build //packages/tddy-log:tddy-log
+test //packages/tddy-log:tddy-log-unit
+test //packages/tddy-log:test-fs_port
+test //packages/tddy-log:test-stdio_safety
+build //packages/tddy-graph:tddy-graph
+test //packages/tddy-graph:tddy-graph-unit
+test //packages/tddy-graph:test-fs_port
+build //packages/tddy-workflow:tddy-workflow
+test //packages/tddy-workflow:tddy-workflow-unit
+test //packages/tddy-workflow:test-fs_port
+build //packages/tddy-agent-skills:tddy-agent-skills
+test //packages/tddy-agent-skills:tddy-agent-skills-unit
+test //packages/tddy-agent-skills:test-fs_port
+build //packages/tddy-credentials:tddy-credentials
+test //packages/tddy-credentials:tddy-credentials-unit
+test //packages/tddy-credentials:test-credential_store_acceptance
+test //packages/tddy-credentials:test-fs_port
+test //packages/tddy-credentials:test-github_rejection_acceptance
+test //packages/tddy-credentials:test-sealed_format_unit
+build //packages/tddy-code-analysis:tddy-code-analysis
+test //packages/tddy-code-analysis:tddy-code-analysis-unit
+test //packages/tddy-code-analysis:test-cancellation_acceptance
+test //packages/tddy-code-analysis:test-complexity_cache_acceptance
+test //packages/tddy-code-analysis:test-fs_port
+build //packages/tddy-usage:tddy-usage
+test //packages/tddy-usage:tddy-usage-unit
+test //packages/tddy-usage:test-claude_binding_acceptance
+test //packages/tddy-usage:test-codex_binding_acceptance
+test //packages/tddy-usage:test-fs_port
+test //packages/tddy-usage:test-gather_acceptance
+test //packages/tddy-usage:test-no_agent_vocabulary
+test //packages/tddy-usage:test-opencode_binding_acceptance
+test //packages/tddy-usage:test-registry_acceptance
+test //packages/tddy-usage:test-token_summary_acceptance
+test //packages/tddy-usage:test-tree_guards_acceptance
