@@ -94,7 +94,11 @@ systemd — so a live PR read as "no PR".
   makes it — at least 8 and at most 1024 characters), seals the waiting token, gives the lineage an
   unlock slot and returns its key. A wrong passphrase is `failed_precondition` naming the lock and
   changes nothing on disk; the operator stays signed in. Past three wrong answers each attempt waits
-  longer (2 s, doubling to 15 min) and is told when to retry.
+  longer (2 s, doubling to 15 min) and is told when to retry. `UnlockVault` and `ResetVault` accept a
+  passphrase only from the daemon's own machine — Desktop IPC, a Unix socket, an in-process direct
+  call, or loopback HTTP with no forwarding header — and refuse any other caller with
+  `permission_denied` before anything is derived, before a throttle turn, and before a wrong attempt
+  is counted. The web listener stays network-reachable; the rule is per call, not a bind.
 - **A restart need not ask for the passphrase.** The dashboard keeps its unlock key in
   `localStorage` beside the refresh token and refreshes on page load when it holds one; the refresh
   reopens the vault through that lineage's slot, rotates the slot and returns the new key. The key a

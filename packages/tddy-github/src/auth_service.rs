@@ -398,7 +398,8 @@ impl<P: GitHubOAuthProvider> AuthServiceTrait for AuthServiceImpl<P> {
         &self,
         request: Request<UnlockVaultRequest>,
     ) -> Result<Response<UnlockVaultResponse>, Status> {
-        self.unlock_the_vault(request.into_inner())
+        let caller = request.metadata().clone();
+        self.unlock_the_vault(request.into_inner(), &caller)
             .await
             .map(Response::new)
     }
@@ -407,7 +408,8 @@ impl<P: GitHubOAuthProvider> AuthServiceTrait for AuthServiceImpl<P> {
         &self,
         request: Request<ResetVaultRequest>,
     ) -> Result<Response<ResetVaultResponse>, Status> {
-        self.reset_the_vault(request.into_inner())
+        let caller = request.metadata().clone();
+        self.reset_the_vault(request.into_inner(), &caller)
             .await
             .map(Response::new)
     }

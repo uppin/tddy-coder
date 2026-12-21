@@ -13025,6 +13025,7 @@ dependencies = [
 name = "tddy-connectrpc"
 version = "0.1.0"
 dependencies = [
+ "async-trait",
  "axum 0.8.9",
  "bytes",
  "futures",

@@ -141,8 +141,28 @@ where
     F: std::future::Future<Output = ()> + Send + 'static,
 {
     let host = host.as_ref();
+    let addr = (host, port);
+    let listener = tokio::net::TcpListener::bind(addr)
+        .await
+        .map_err(|e| anyhow::anyhow!("bind web server {}:{}: {}", host, port, e))?;
+    log::info!(
+        "Web server serving {} on {}:{}",
+        bundle_path.display(),
+        host,
+        port
+    );
+    serve_web_bundle_on(listener, bundle_path, rpc_router, client_config, shutdown).await
+}
+
+/// The app [`serve_web_bundle_with_shutdown`] and [`serve_web_bundle_on`] serve: the static
+/// bundle, the client config, and the RPC router.
+fn web_app(
+    bundle_path: &PathBuf,
+    rpc_router: Option<Router>,
+    client_config: Option<ClientConfig>,
+) -> Router {
     let index_path = bundle_path.join("index.html");
-    let service = ServeDir::new(&bundle_path)
+    let service = ServeDir::new(bundle_path)
         .append_index_html_on_directories(true)
         .fallback(ServeFile::new(&index_path));
     let mut app = Router::new();
@@ -163,21 +183,32 @@ where
     // inside a frame is auto-denied by the page, so a clickjacking page can never run a script
     // with the operator's sign-in. Every response — the bundle, the SPA routes, /api/config and
     // /rpc — carries both headers, the modern CSP directive and the legacy header.
-    let app = app.layer(axum::middleware::from_fn(forbid_framing));
-    let addr = (host, port);
-    let listener = tokio::net::TcpListener::bind(addr)
-        .await
-        .map_err(|e| anyhow::anyhow!("bind web server {}:{}: {}", host, port, e))?;
-    log::info!(
-        "Web server serving {} on {}:{}",
-        bundle_path.display(),
-        host,
-        port
-    );
-    axum::serve(listener.tap_io(configure_connection), app)
-        .with_graceful_shutdown(shutdown)
-        .await
-        .map_err(|e| anyhow::anyhow!("web server error: {}", e))?;
+    app.layer(axum::middleware::from_fn(forbid_framing))
+}
+
+/// Same as [`serve_web_bundle_with_shutdown`], on a `listener` the caller already bound — so the
+/// server is reachable the moment this is called, with no bind to wait for.
+///
+/// Every RPC the router serves is handed its connection's peer address (`ConnectInfo`), which is
+/// how a service tells a loopback caller from one elsewhere.
+pub async fn serve_web_bundle_on<F>(
+    listener: tokio::net::TcpListener,
+    bundle_path: PathBuf,
+    rpc_router: Option<Router>,
+    client_config: Option<ClientConfig>,
+    shutdown: F,
+) -> anyhow::Result<()>
+where
+    F: std::future::Future<Output = ()> + Send + 'static,
+{
+    let app = web_app(&bundle_path, rpc_router, client_config);
+    axum::serve(
+        listener.tap_io(configure_connection),
+        app.into_make_service_with_connect_info::<std::net::SocketAddr>(),
+    )
+    .with_graceful_shutdown(shutdown)
+    .await
+    .map_err(|e| anyhow::anyhow!("web server error: {}", e))?;
     Ok(())
 }
 

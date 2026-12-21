@@ -35,6 +35,9 @@ that returns one; whether a credential is present is a single yes/no.
 These are different facts with different remedies, and showing a locked or missing vault as an empty
 list would lead a person to re-link accounts they already have. The screen asks for no passphrase
 itself: the app-wide vault prompt does, and reloading the page brings it back after "Not now".
+That prompt offers a passphrase field only on the daemon's own machine; on a dashboard opened over
+the LAN it names where the passphrase is accepted instead — Tddy Desktop, or the dashboard at
+localhost on the daemon's host — because the daemon refuses a passphrase that arrives from elsewhere.
 
 ## Actions
 
