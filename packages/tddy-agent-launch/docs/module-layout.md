@@ -303,6 +303,9 @@ daemon's own):
 | Hooks prep (`prepare_worktree_for_session_hooks`) | `prepare_through`: `git rev-parse` and the `info/exclude` write, as on a target |
 | Slot files (`host_launch_slots::write_slot_files_on_target`) | `write_slot_files_through_shell`; the slots are taken, so `plan_host_pty` writes none as the daemon |
 | Cancelled start (`start_cut_branch::CutBranch::delete`) | `delete_as_the_user`: `git -C '<repo>' show-ref --verify --quiet` then `branch -D`; an absent branch is the state asked for |
+| Tmux-run main (`start_harness_in_tmux`, `HarnessTmuxLaunch::as_user`) and its dead-pane resume | `AgentTmuxStart::start(Some(shell))`: the pane's environment file is written by the user (`start_agent_tmux_session_via_shell`), never chowned to them by the daemon |
+| New agent tab (`restore_tabs::new_agent_tab(…, os_user)` → `new_agent_tab_as`) | the agent resolved with `resolve_for_user`, its chat minted with `ConversationStart::as_user`; the tab's PTY is the supervisor's (`start_terminal_under_id`'s `os_user`) |
+| Restored agent tab (`roster.rs` `tab_argv` → `tab_argv_as`), tmux relaunch included | the agent resolved with `resolve_for_user`; a tmux relaunch starts through `AgentTmuxStart` with the user's shell and is reachable when supervised (`ensure_reachable_here`) |
 
 With no user shell (`None` — no supervisor brokers this host, or the session's user is the
 daemon's own) each step runs in-process as before.
@@ -311,7 +314,9 @@ and fails on any local process (`Command::new`, `CommandBuilder::new`, `.spawn_c
 without a user shell (`as_user: None`) not on its `ALLOWED` list, each entry carrying why it never
 runs a user's process as the daemon — and on an entry whose site is gone. Paths still run as the
 daemon are recorded in `docs/dev/todo/` (`2026-12-21-supervised-*`, the target-tab transport
-question, `OsUserShell::interactive`'s `sudo`).
+question, `OsUserShell::interactive`'s `sudo`). The main terminal's own tmux client attach and its
+reattach on resume were already the supervisor's: `HostTmux::attach_client` runs as the session's
+user and every tmux command goes through the brokered runner.
 
 ## The sandboxed starts and relaunch
 
