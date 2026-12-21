@@ -656,7 +656,7 @@ async fn a_local_checkouts_slot_files_are_left_for_the_local_write() {
     let before = slots.clone();
 
     // When
-    let written = write_slot_files_on_target(&mut slots, None)
+    let written = write_slot_files_on_target(&mut slots, None, None)
         .await
         .map_err(|s| s.message);
 
@@ -876,6 +876,32 @@ fn antigravity_carry_on_the_tool_server_registers_mcp_for_overlay_dir() {
             .get("TDDY_SESSION_ID")
             .map(String::as_str),
         Some("sess-agy-overlay")
+    );
+}
+
+#[tokio::test]
+async fn a_supervised_host_launchs_slot_files_are_written_by_the_sessions_user() {
+    // Given the slot files of a launch on this host, for a user this daemon may not act as
+    let users_shell = the_users_shell();
+    let mcp_config = PathBuf::from("/mnt/data/Code/app/.worktrees/session-3/.cursor/mcp.json");
+    let mut slots = RenderedSlots {
+        files: vec![(mcp_config.clone(), b"{\"mcpServers\":{}}".to_vec())],
+        ..RenderedSlots::default()
+    };
+
+    // When they are written
+    let written = write_slot_files_on_target(&mut slots, None, Some(&users_shell))
+        .await
+        .map_err(|status| status.message);
+
+    // Then the user's shell wrote them, and none is left for this daemon to write itself
+    assert_eq!(
+        (
+            written,
+            users_shell.file(&mcp_config.to_string_lossy()),
+            slots.files.len(),
+        ),
+        (Ok(()), Some(b"{\"mcpServers\":{}}".to_vec()), 0)
     );
 }
 

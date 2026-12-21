@@ -463,6 +463,9 @@ async fn resume_cli_harness_session(
             &placement,
             remote_host,
             &mut slots,
+            as_user
+                .as_ref()
+                .map(|shell| shell as &dyn tddy_remote_shell::RemoteShell),
         )
         .await?
     };
