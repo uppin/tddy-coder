@@ -17,8 +17,9 @@ use tokio::sync::broadcast::error::RecvError;
 
 use crate::session_list_feed::SessionListFeed;
 use crate::start_task_log::{
-    START_END_TAG, START_LABEL_AGENT, START_LABEL_DISPLAY_NAME, START_LABEL_ORCHESTRATOR_SESSION_ID,
-    START_LABEL_OS_USER, START_LABEL_PROJECT_ID, START_LABEL_SESSION_TYPE, START_LABEL_TARGET,
+    START_END_TAG, START_LABEL_AGENT, START_LABEL_DISPLAY_NAME,
+    START_LABEL_ORCHESTRATOR_SESSION_ID, START_LABEL_OS_USER, START_LABEL_PROJECT_ID,
+    START_LABEL_SESSION_TYPE, START_LABEL_TARGET,
 };
 
 /// The `kind` a session start's task is registered under.
@@ -77,10 +78,7 @@ pub fn start_entry_of(handle: &TaskHandle, daemon_instance_id: &str) -> SessionS
         TaskStatus::Pending | TaskStatus::Running => {
             (SessionStartState::SessionStartRunning, String::new())
         }
-        TaskStatus::Completed { .. } => (
-            SessionStartState::SessionStartSucceeded,
-            String::new(),
-        ),
+        TaskStatus::Completed { .. } => (SessionStartState::SessionStartSucceeded, String::new()),
         TaskStatus::Failed { message } => (SessionStartState::SessionStartFailed, message),
         TaskStatus::Cancelled => (SessionStartState::SessionStartCancelled, String::new()),
     };
@@ -149,10 +147,7 @@ pub fn starts_still_becoming_sessions(
         .filter(|start| {
             start.state != SessionStartState::SessionStartSucceeded as i32
                 || start.session_id.is_empty()
-                || !listed.contains(&(
-                    start.daemon_instance_id.as_str(),
-                    start.session_id.as_str(),
-                ))
+                || !listed.contains(&(start.daemon_instance_id.as_str(), start.session_id.as_str()))
         })
         .collect()
 }
@@ -164,6 +159,9 @@ pub fn spawn_start_nudger(feed: &Arc<SessionListFeed>, registry: Arc<TaskRegistr
     tokio::spawn(async move {
         let mut events = registry.subscribe_list();
         let followed: Arc<Mutex<HashSet<String>>> = Arc::new(Mutex::new(HashSet::new()));
+        for handle in registry.list().await {
+            follow_start(&weak, &followed, &handle);
+        }
         loop {
             match events.recv().await {
                 Ok(TaskRegistryEvent::Added(handle) | TaskRegistryEvent::Updated(handle)) => {
