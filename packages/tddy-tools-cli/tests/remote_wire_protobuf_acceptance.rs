@@ -156,6 +156,13 @@ impl SessionService for StartRecordingSessionService {
     ) -> Result<Response<Self::WatchSessionsStream>, Status> {
         Err(Status::unimplemented("not served by this fixture"))
     }
+
+    async fn dismiss_session_start(
+        &self,
+        _request: Request<tddy_service::proto::session::DismissSessionStartRequest>,
+    ) -> Result<Response<tddy_service::proto::session::DismissSessionStartResponse>, Status> {
+        Err(Status::unimplemented("not served by this fixture"))
+    }
 }
 
 /// The daemon's `/rpc` surface on a real loopback port, mounted the way the daemon mounts it:

@@ -211,7 +211,10 @@ the daemon's own recorded sessions, live or stopped.
 - `UpdateProject` / `DeleteProject` / `RestoreProject` — rename, soft-delete and restore a project on
   every host owning it ([above](#renaming-deleting-and-restoring-a-project)).
 - `StartSession` takes **`project_id`** (replaces ad-hoc `repo_path`); the daemon resolves the working directory from the project’s `main_repo_path`.
-- `ListSessions` returns `project_id` per session.
+- `ListSessions` returns `project_id` per session. With `include_starts` it also answers the
+  caller's session starts that have not become a listed session, and `DismissSessionStart`
+  removes a failed or cancelled one; see
+  [background tasks § Session starts run as tasks](background-tasks.md#session-starts-run-as-tasks).
 
 ## Session metadata
 

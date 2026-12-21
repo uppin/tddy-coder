@@ -62,6 +62,7 @@ impl SessionsAsker for PeerSessionsAsker {
         let ask = ListSessionsRequest {
             session_token: self.session_token.clone(),
             include_peers: false,
+            include_starts: false,
         };
         self.routing
             .rpc_served_by_peer(SESSION_SERVICE, "ListSessions", peer, &ask)

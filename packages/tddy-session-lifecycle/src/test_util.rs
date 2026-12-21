@@ -429,6 +429,16 @@ impl SessionService for TestDaemon {
             .watch_sessions(request)
             .await
     }
+
+    async fn dismiss_session_start(
+        &self,
+        request: Request<tddy_service::proto::session::DismissSessionStartRequest>,
+    ) -> Result<Response<tddy_service::proto::session::DismissSessionStartResponse>, Status> {
+        self.inner
+            .session_lifecycle_service()
+            .dismiss_session_start(request)
+            .await
+    }
 }
 
 /// Build a [`TestDaemon`] wired to `sessions_base` with the standard test resolvers.

@@ -61,6 +61,7 @@ impl ProjectHomePort for DaemonProjectHome {
             .list_sessions_at_session_coordinate(Request::direct(ListSessionsRequest {
                 session_token: self.session_token.clone(),
                 include_peers: false,
+                include_starts: false,
             }))
             .await
             .map_err(|status| anyhow::anyhow!(status.message().to_string()))?

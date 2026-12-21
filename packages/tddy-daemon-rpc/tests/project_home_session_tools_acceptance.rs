@@ -302,6 +302,7 @@ async fn a_project_home_session_starts_a_session_tagged_with_itself_as_orchestra
         .list_sessions(Request::direct(ListSessionsRequest {
             session_token: TEST_TOKEN.to_string(),
             include_peers: false,
+            include_starts: false,
         }))
         .await
         .unwrap()

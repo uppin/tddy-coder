@@ -35,6 +35,7 @@ impl ADaemonWithATarget {
             .list_sessions(Request::direct(ListSessionsRequest {
                 session_token: VALID_TOKEN.to_string(),
                 include_peers: false,
+                include_starts: false,
             }))
             .await
             .expect("the sessions are listed")
@@ -400,6 +401,7 @@ impl ADaemonWithATarget {
         host.list_sessions(Request::direct(ListSessionsRequest {
             session_token: super::cli_harness_support::VALID_TOKEN.to_string(),
             include_peers: false,
+            include_starts: false,
         }))
         .await
         .expect("the sessions are listed")
@@ -417,6 +419,7 @@ impl ADaemonWithATarget {
         host.list_sessions(Request::direct(ListSessionsRequest {
             session_token: super::cli_harness_support::VALID_TOKEN.to_string(),
             include_peers: false,
+            include_starts: false,
         }))
         .await
         .expect("the sessions are listed")

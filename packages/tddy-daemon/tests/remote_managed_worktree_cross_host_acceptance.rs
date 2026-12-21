@@ -566,6 +566,7 @@ async fn sessions_on(service: &DaemonSessionHost) -> Vec<String> {
         .list_sessions(Request::direct(ListSessionsRequest {
             session_token: a_caller_token().to_string(),
             include_peers: false,
+            include_starts: false,
         }))
         .await
         .expect("ListSessions")
@@ -585,6 +586,7 @@ async fn listed_on(
         .list_sessions(Request::direct(ListSessionsRequest {
             session_token: a_caller_token().to_string(),
             include_peers: false,
+            include_starts: false,
         }))
         .await
         .expect("ListSessions")
