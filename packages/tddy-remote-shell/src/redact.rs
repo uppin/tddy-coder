@@ -113,20 +113,29 @@ fn scrub_secret_assignments(text: &str) -> String {
             index = name_end;
             continue;
         }
-        let name = &text[index..name_end];
-        let (content_start, content_end, value_end) = value_span(text, name_end + 1);
-        out.push_str(name);
-        out.push('=');
-        out.push_str(&text[name_end + 1..content_start]);
-        if is_secret_name(name) && content_start < content_end {
-            out.push_str(REDACTED);
-        } else {
-            out.push_str(&text[content_start..content_end]);
-        }
-        out.push_str(&text[content_end..value_end]);
-        index = value_end;
+        let (assignment, next) = scrub_assignment(text, index, name_end);
+        out.push_str(&assignment);
+        index = next;
     }
     out
+}
+
+/// The assignment `text[name_start..]`, its value masked when its name names a secret, and where
+/// the assignment ends.
+fn scrub_assignment(text: &str, name_start: usize, name_end: usize) -> (String, usize) {
+    let name = &text[name_start..name_end];
+    let (content_start, content_end, value_end) = value_span(text, name_end + 1);
+    let mut out = String::with_capacity(value_end - name_start);
+    out.push_str(name);
+    out.push('=');
+    out.push_str(&text[name_end + 1..content_start]);
+    if is_secret_name(name) && content_start < content_end {
+        out.push_str(REDACTED);
+    } else {
+        out.push_str(&text[content_start..content_end]);
+    }
+    out.push_str(&text[content_end..value_end]);
+    (out, value_end)
 }
 
 /// The first `max_chars` characters of `text`, marked when cut.

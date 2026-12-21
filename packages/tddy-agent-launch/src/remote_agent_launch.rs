@@ -437,6 +437,9 @@ pub async fn launch_on_target(
         }
         Err(RemoteLaunchError::AgentNeverStarted { .. })
         | Err(RemoteLaunchError::AgentNeverAnswered { .. }) => LaunchJudged::NeverStarted,
+        // What is left is the owner recording failing after the start was judged: the agent
+        // is up and its client keeps running, so the call is attached even though the launch
+        // then fails.
         Err(_) => LaunchJudged::Started,
     };
     settle_launch_call(call, judged);
