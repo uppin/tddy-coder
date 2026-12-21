@@ -88,6 +88,18 @@ pub(crate) struct ConversationStart<'a> {
     /// shell — in the worktree there, under the target's own environment — instead of on this
     /// host. `None` for a start on this host.
     pub target: Option<ConversationTarget<'a>>,
+    /// The session's OS user's shell on this host, when this daemon may not start that user's
+    /// processes itself: on a supervised host the supervisor spawns them as the user, and a
+    /// minted conversation is minted through it — as that user, in the worktree, by the resolved
+    /// binary. `None` when this daemon is the session's user, or no supervisor brokers this host
+    /// ([`session_user_shell`]).
+    pub as_user: Option<&'a dyn tddy_remote_shell::RemoteShell>,
+}
+
+/// The shell a start on this host passes as [`ConversationStart::as_user`]: `os_user`'s, relayed
+/// through the supervisor, when this host is supervised and `os_user` is not this daemon's own.
+pub(crate) fn session_user_shell(os_user: &str) -> Option<tddy_spawn::os_user_shell::OsUserShell> {
+    tddy_session_split::service_util::supervised_shell_for_user(os_user)
 }
 
 /// The target a conversation is minted on.
@@ -143,6 +155,7 @@ pub(crate) async fn start_conversation(
         env,
         session_id,
         target,
+        as_user: _,
     } = start;
     let conversation = spec.conversation();
     match &conversation {

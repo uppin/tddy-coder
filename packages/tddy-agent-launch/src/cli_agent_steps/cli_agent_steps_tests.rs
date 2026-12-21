@@ -109,6 +109,7 @@ async fn a_daemon_session_id_conversation_starts_as_the_session_id() {
         env: &[],
         session_id: "0190-claude",
         target: None,
+        as_user: None,
     })
     .await
     .map_err(|status| status.message);
@@ -135,6 +136,7 @@ async fn a_minted_conversation_starts_as_the_id_its_adapter_mints() {
         env: &[],
         session_id: "0190-cursor",
         target: None,
+        as_user: None,
     })
     .await
     .map_err(|status| status.message);
@@ -165,6 +167,7 @@ async fn a_mint_starts_from_the_base_set_of_the_daemons_environment_plus_its_lau
         env: &[("GIT_AUTHOR_NAME".to_string(), "dev".to_string())],
         session_id: "0190-cursor",
         target: None,
+        as_user: None,
     })
     .await
     .map_err(|status| status.message);
@@ -203,6 +206,7 @@ async fn a_minted_conversation_on_a_target_is_minted_through_its_shell() {
             shell: &shell,
             command: "agent",
         }),
+        as_user: None,
     })
     .await
     .map_err(|status| status.message);
@@ -232,6 +236,125 @@ async fn a_minted_conversation_on_a_target_is_minted_through_its_shell() {
     );
 }
 
+/// The chat a stub `create-chat` mints in the tests below: Cursor prints a UUID.
+const CHAT_MINTED_AS_THE_USER: &str = "5d0c9a3e-7b1f-4e26-9a84-c3f2e1d0b7a6";
+
+/// A shell of the session's OS user on this host that answers `create-chat` with
+/// [`CHAT_MINTED_AS_THE_USER`] and records every command it is asked to run.
+fn the_users_shell() -> tddy_remote_shell::InMemoryShell {
+    let shell = tddy_remote_shell::InMemoryShell::new("os-user");
+    shell.answers_when(|request| {
+        request.command.contains("create-chat").then(|| {
+            tddy_remote_shell::ExecOutput::succeeded(format!("{CHAT_MINTED_AS_THE_USER}\n"))
+        })
+    });
+    shell
+}
+
+/// Where the session's agent is installed on a supervised host: in its user's own home, which
+/// this daemon can neither search nor exec from (and which does not exist on the test's host).
+const AGENT_IN_THE_USERS_HOME: &str = "/home/mantas/.local/bin/agent";
+
+#[tokio::test]
+async fn a_minted_conversation_on_a_supervised_host_is_minted_as_the_sessions_user() {
+    // Given — a start on this host for a user this daemon may not run as, whose agent lives in
+    // that user's home
+    let users_shell = the_users_shell();
+    let worktree = Path::new("/mnt/data/Code/app/.worktrees/session-3");
+
+    // When
+    let conversation = start_conversation(ConversationStart {
+        spec: &the_builtin("cursor"),
+        binary: Path::new(AGENT_IN_THE_USERS_HOME),
+        env_base: &AgentEnvBase::builtin(),
+        worktree,
+        env: &[],
+        session_id: "0190-cursor",
+        target: None,
+        as_user: Some(&users_shell),
+    })
+    .await
+    .map_err(|status| status.message);
+
+    // Then — the chat is the one the user's own agent minted
+    assert_eq!(
+        conversation,
+        Ok(LaunchConversation::Minted(
+            CHAT_MINTED_AS_THE_USER.to_string()
+        ))
+    );
+}
+
+#[tokio::test]
+async fn a_mint_as_the_sessions_user_runs_the_resolved_binary_in_the_worktree() {
+    // Given
+    let users_shell = the_users_shell();
+    let worktree = Path::new("/mnt/data/Code/app/.worktrees/session-3");
+
+    // When
+    let _ = start_conversation(ConversationStart {
+        spec: &the_builtin("cursor"),
+        binary: Path::new(AGENT_IN_THE_USERS_HOME),
+        env_base: &AgentEnvBase::builtin(),
+        worktree,
+        env: &[],
+        session_id: "0190-cursor",
+        target: None,
+        as_user: Some(&users_shell),
+    })
+    .await;
+
+    // Then — one command, in the worktree, running the binary resolved for the user by its path
+    let commands = users_shell.commands_run();
+    let the_mint = commands.first().cloned().unwrap_or_default();
+    assert_eq!(
+        (
+            commands.len(),
+            the_mint.starts_with(&format!("cd '{}' && ", worktree.display())),
+            the_mint.contains(&format!("'{AGENT_IN_THE_USERS_HOME}' 'create-chat'")),
+        ),
+        (1, true, true),
+        "the command run as the session's user: {the_mint}"
+    );
+}
+
+#[tokio::test]
+async fn a_mint_as_the_sessions_user_sees_the_users_home_not_the_daemons() {
+    // Given — this daemon's own HOME, which the agent's base set would otherwise carry
+    let users_shell = the_users_shell();
+    let daemons_home = std::env::var("HOME").expect("the test process has a HOME");
+
+    // When
+    let _ = start_conversation(ConversationStart {
+        spec: &the_builtin("cursor"),
+        binary: Path::new(AGENT_IN_THE_USERS_HOME),
+        env_base: &AgentEnvBase::builtin(),
+        worktree: Path::new("/mnt/data/Code/app/.worktrees/session-3"),
+        env: &[("GIT_AUTHOR_NAME".to_string(), "dev".to_string())],
+        session_id: "0190-cursor",
+        target: None,
+        as_user: Some(&users_shell),
+    })
+    .await;
+
+    // Then — the agent's environment is set afresh: the user's HOME, the launch's own variables,
+    // and nothing of this daemon's HOME
+    let the_mint = users_shell
+        .commands_run()
+        .first()
+        .cloned()
+        .unwrap_or_default();
+    assert_eq!(
+        (
+            the_mint.contains("env -i HOME=\"$HOME\""),
+            the_mint.contains("GIT_AUTHOR_NAME='dev'"),
+            the_mint.contains(&format!("HOME='{daemons_home}'")),
+        ),
+        (true, true, false),
+        "the command run as the session's user: {the_mint}"
+    );
+}
+
 #[tokio::test]
 async fn a_worktree_conversation_starts_with_nothing_to_bind() {
     // Given
@@ -246,6 +369,7 @@ async fn a_worktree_conversation_starts_with_nothing_to_bind() {
         env: &[],
         session_id: "0190-opencode",
         target: None,
+        as_user: None,
     })
     .await
     .map_err(|status| status.message);
@@ -270,6 +394,7 @@ async fn a_mint_past_its_deadline_refuses_the_start_naming_the_agent_the_adapter
         env: &[],
         session_id: "0190-cursor",
         target: None,
+        as_user: None,
     })
     .await
     .map_err(|status| (status.code, status.message));
@@ -752,4 +877,119 @@ fn antigravity_carry_on_the_tool_server_registers_mcp_for_overlay_dir() {
             .map(String::as_str),
         Some("sess-agy-overlay")
     );
+}
+
+/// A daemon that runs as an unprivileged account of its own (`tddy-supervisor`'s child), minting
+/// the chat of a session whose user keeps the agent in a home that account cannot search. Linux
+/// only, and only as root: the daemon's account is taken per thread with `setfsuid`.
+#[cfg(target_os = "linux")]
+mod a_supervised_daemon_minting_for_a_user_whose_home_it_cannot_search {
+    use super::*;
+    use std::ffi::CString;
+    use std::os::unix::fs::PermissionsExt as _;
+
+    /// The session's user, who owns the agent and the worktree.
+    const THE_SESSIONS_USER: &str = "nobody";
+    /// The account the daemon runs as.
+    const THE_DAEMONS_ACCOUNT: &str = "daemon";
+
+    fn is_root() -> bool {
+        // SAFETY: reads this process's own effective uid.
+        unsafe { libc::geteuid() == 0 }
+    }
+
+    /// `name`'s uid and gid, from the password database.
+    fn ids_of(name: &str) -> (libc::uid_t, libc::gid_t) {
+        let name = CString::new(name).unwrap();
+        // SAFETY: `name` is a valid C string; the returned entry is read before the next call.
+        let entry = unsafe { libc::getpwnam(name.as_ptr()) };
+        assert!(!entry.is_null(), "the account exists");
+        // SAFETY: non-null, checked above.
+        unsafe { ((*entry).pw_uid, (*entry).pw_gid) }
+    }
+
+    fn chown(path: &Path, (uid, gid): (libc::uid_t, libc::gid_t)) {
+        std::os::unix::fs::chown(path, Some(uid), Some(gid)).unwrap();
+    }
+
+    /// `run` on this thread with the daemon's account as its filesystem identity, then root again.
+    fn as_the_daemons_account<T>(run: impl FnOnce() -> T) -> T {
+        let (uid, gid) = ids_of(THE_DAEMONS_ACCOUNT);
+        // SAFETY: per-thread filesystem identity changes, undone below.
+        unsafe {
+            libc::setfsgid(gid);
+            libc::setfsuid(uid);
+        }
+        let result = run();
+        // SAFETY: as above.
+        unsafe {
+            libc::setfsuid(0);
+            libc::setfsgid(0);
+        }
+        result
+    }
+
+    /// The user's 0700 home holding a stub `agent` that mints [`CHAT_MINTED_AS_THE_USER`], and a
+    /// worktree of theirs: `(root, agent, worktree)`.
+    fn the_users_home_and_worktree() -> (tempfile::TempDir, PathBuf, PathBuf) {
+        let root = tempfile::tempdir().unwrap();
+        std::fs::set_permissions(root.path(), std::fs::Permissions::from_mode(0o755)).unwrap();
+        let user = ids_of(THE_SESSIONS_USER);
+        let home = root.path().join("home");
+        let bin = home.join(".local/bin");
+        std::fs::create_dir_all(&bin).unwrap();
+        let agent = a_stub_agent(
+            &bin,
+            &format!("[ \"$1\" = create-chat ] && echo {CHAT_MINTED_AS_THE_USER}"),
+        );
+        for path in [&home, &home.join(".local"), &bin, &agent] {
+            chown(path, user);
+        }
+        std::fs::set_permissions(&home, std::fs::Permissions::from_mode(0o700)).unwrap();
+        let worktree = root.path().join("worktree");
+        std::fs::create_dir(&worktree).unwrap();
+        chown(&worktree, user);
+        (root, agent, worktree)
+    }
+
+    #[test]
+    fn mints_the_chat_as_the_sessions_user() {
+        if !is_root() {
+            return;
+        }
+        // Given — the user's agent in a home the daemon's account cannot search, and that user's
+        // shell on this host
+        let (_root, agent, worktree) = the_users_home_and_worktree();
+        let users_shell = tddy_spawn::os_user_shell::OsUserShell::new(
+            THE_SESSIONS_USER,
+            tddy_spawn::supervisor_client::SpawnBackendChoice::ForkedWorker,
+        );
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap();
+
+        // When — the daemon's account starts the session
+        let conversation = as_the_daemons_account(|| {
+            runtime.block_on(start_conversation(ConversationStart {
+                spec: &the_builtin("cursor"),
+                binary: &agent,
+                env_base: &AgentEnvBase::builtin(),
+                worktree: &worktree,
+                env: &[],
+                session_id: "0190-cursor",
+                target: None,
+                as_user: Some(&users_shell),
+            }))
+        })
+        .map_err(|status| status.message);
+
+        // Then
+        assert_eq!(
+            conversation,
+            Ok(LaunchConversation::Minted(
+                CHAT_MINTED_AS_THE_USER.to_string()
+            ))
+        );
+    }
 }

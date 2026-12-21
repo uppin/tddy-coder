@@ -91,6 +91,9 @@ pub async fn new_agent_tab(
         env: &[],
         session_id: &fresh_id,
         target: None,
+        // TODO(supervised-agent-tab): a new agent tab resolves its binary and mints its chat as
+        // this daemon; on a supervised host it must take the session's OS user, as a start does.
+        as_user: None,
     })
     .await?;
     let conversation_id = conversation.usage_id().map_or(fresh_id, str::to_string);

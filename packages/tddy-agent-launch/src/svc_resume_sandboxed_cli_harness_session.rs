@@ -14,8 +14,8 @@ use tddy_rpc::{Response, Status};
 use tddy_service::proto::session::{ResumeSessionRequest, ResumeSessionResponse};
 use tddy_session_agents::agent_roster;
 
-use crate::cli_agent_steps::conversation::resumed_or_adopted_conversation;
 use crate::cli_agent_steps::conversation::ConversationStart;
+use crate::cli_agent_steps::conversation::{resumed_or_adopted_conversation, session_user_shell};
 use crate::cli_harness_jail::{
     agent_tddy_tools, jail_route_config_env, require_jail_route, CliJail, JailWiring,
 };
@@ -251,6 +251,7 @@ impl LaunchSessions {
         // A resume continues the agent's own conversation (the spec's `resume` branch): its session
         // id or minted chat, which re-binds the recorded model, or its worktree. The route's
         // arguments belong to the start.
+        let as_user = session_user_shell(os_user);
         let conversation = resumed_or_adopted_conversation(
             ConversationStart {
                 spec: &session_agent.agent.spec,
@@ -260,6 +261,9 @@ impl LaunchSessions {
                 env: &[],
                 session_id,
                 target: None,
+                as_user: as_user
+                    .as_ref()
+                    .map(|shell| shell as &dyn tddy_remote_shell::RemoteShell),
             },
             metadata,
         )
