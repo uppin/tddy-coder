@@ -17,6 +17,7 @@
 | 2026-11-30 | 576 | `fix/remote-call-visibility-and-cleanup` grew it by 32: `ProgressCalls::started`/`output` (changeset step 6), the ≈30 the changeset planned and recorded as ⚠ DURING — a deferral, the engine-only moves being out of a bug fix's scope. The dependent PR #1083 also touches this file, so the split is deferred to a follow-up branch after the stack lands |
 | 2026-12-04 | 576 → 576 | touched by #1106 (n34) and **unchanged by it**: `remote_worktree_through` became `pub(crate)` so `workspace_placement.rs` reuses the remote cut instead of copying it; one line changed in place. Production lines counted to the first `#[cfg(test)]` on the merge-base and HEAD. Still open — the split (seam A) remains deferred |
 | 2026-12-19 | 581 → 667 | #1252 (`#supervised-rpi5` 4/5): +86 — supervised cross-user routing (`project_repo_root_for_user`, shell-backed home-worktree / `announce_local_cut` / `RepoPath` verification through `tddy-git::as_user_worktree`). Touched, not closed; the split stays deferred because dependent node `n5` shares the file |
+| 2026-12-21 | 667 → 668 | #1272 (`#start-tab` 2/8): one arm in `ProgressCalls::report` mapping `Attached` → `OUTCOME_ATTACHED`. Touched, grown by one line, not split — a one-line outcome mapping does not carry a 200-line seam extraction, and no open `#start-tab` node touches this file. Still over budget, stays open |
 
 ## What would close it — candidate seams (not proven)
 
