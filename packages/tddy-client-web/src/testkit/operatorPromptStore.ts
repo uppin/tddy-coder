@@ -6,16 +6,23 @@
  * prompts and then reports each prompt issued and each resolved. The fake does the same: a spec
  * raises a prompt or resolves one at the moment it wants, and reads back every answer and decline it
  * was sent — the answer **in plaintext**, which is what the store takes over the local link.
+ *
+ * A peer's prompt carries the fingerprint of the key the serving daemon will encrypt its answer
+ * under, and how that key stands against the one pinned for the peer (`#vault-prompt` 4/5). A
+ * changed key is released by `ConfirmPeerHostKey` step 1 then step 2; on step 2 the fake, like the
+ * store, pins the new key and issues that peer's outstanding prompts again as `MATCHES`.
  */
 
 import { create } from "@bufbuild/protobuf";
 import { HostPromptKind, HostPromptOperation } from "../gen/host_pb";
 import {
+  HostKeyStanding,
   OperatorPromptResolution,
   OperatorPromptSchema,
   OperatorPromptService,
   OperatorPromptUpdateSchema,
   type AnswerOperatorPromptRequest,
+  type ConfirmPeerHostKeyRequest,
   type DeclineOperatorPromptRequest,
   type OperatorPrompt,
   type OperatorPromptUpdate,
@@ -32,6 +39,10 @@ export interface OperatorPromptFrame {
   readonly operation?: HostPromptOperation;
   /** Defaults to a minute out. */
   readonly expiresAtUnixMs?: number;
+  /** A peer's prompt: the fingerprint of the key its answer is encrypted under. */
+  readonly hostKeyFingerprint?: string;
+  /** A peer's prompt: how its key stands against the pinned one. Defaults to unspecified (own prompt). */
+  readonly standing?: HostKeyStanding;
 }
 
 /** An answer the store was sent, decoded. */
@@ -41,6 +52,15 @@ export interface ReceivedAnswer {
   readonly promptId: string;
   /** The answer as the operator typed it. */
   readonly answer: string;
+  /** The answer's bytes, for a structured answer such as a desktop's credentials. */
+  readonly answerBytes: Uint8Array;
+}
+
+/** A `ConfirmPeerHostKey` step the store was sent. */
+export interface ReceivedConfirmation {
+  readonly daemonInstanceId: string;
+  readonly fingerprint: string;
+  readonly step: number;
 }
 
 export interface OperatorPromptStoreDouble {
@@ -56,6 +76,8 @@ export interface OperatorPromptStoreDouble {
   readonly answers: () => readonly ReceivedAnswer[];
   /** The prompt ids the store was asked to decline, in order. */
   readonly declines: () => readonly string[];
+  /** Every changed-key confirmation step the store was sent, in order. */
+  readonly confirmations: () => readonly ReceivedConfirmation[];
   /** How many feeds have been opened. */
   readonly subscriptionCount: () => number;
 }
@@ -65,6 +87,9 @@ export function anOperatorPromptStore(): OperatorPromptStoreDouble {
   const subscribers: Array<(update: OperatorPromptUpdate) => void> = [];
   const answers: ReceivedAnswer[] = [];
   const declines: string[] = [];
+  const confirmations: ReceivedConfirmation[] = [];
+  /** The peers whose changed key got its first confirmation, keyed `peer fingerprint`. */
+  const confirmedOnce = new Set<string>();
   let subscriptions = 0;
 
   const publish = (update: OperatorPromptUpdate) => subscribers.forEach((deliver) => deliver(update));
@@ -110,6 +135,7 @@ export function anOperatorPromptStore(): OperatorPromptStoreDouble {
           daemonInstanceId: request.daemonInstanceId,
           promptId: request.promptId,
           answer: new TextDecoder().decode(request.answer),
+          answerBytes: request.answer,
         });
         if (!outstanding.has(request.promptId)) {
           return { accepted: false, rejectionReason: "no prompt is waiting on that answer" };
@@ -123,6 +149,27 @@ export function anOperatorPromptStore(): OperatorPromptStoreDouble {
         resolve(request.promptId, OperatorPromptResolution.DECLINED);
         return { accepted };
       },
+      async confirmPeerHostKey(request: ConfirmPeerHostKeyRequest) {
+        const { daemonInstanceId, fingerprint, step } = request;
+        confirmations.push({ daemonInstanceId, fingerprint, step });
+        const change = `${daemonInstanceId} ${fingerprint}`;
+        if (step === 1) {
+          confirmedOnce.add(change);
+          return { released: false, rejectionReason: "" };
+        }
+        if (step !== 2 || !confirmedOnce.has(change)) {
+          return { released: false, rejectionReason: "confirm the new key once before confirming it again" };
+        }
+        confirmedOnce.delete(change);
+        [...outstanding.values()]
+          .filter((prompt) => prompt.daemonInstanceId === daemonInstanceId && prompt.hostKeyFingerprint === fingerprint)
+          .forEach((prompt) => {
+            const matching = create(OperatorPromptSchema, { ...prompt, standing: HostKeyStanding.MATCHES });
+            outstanding.set(prompt.promptId, matching);
+            publish(create(OperatorPromptUpdateSchema, { update: { case: "issued", value: matching } }));
+          });
+        return { released: true, rejectionReason: "" };
+      },
     },
     raise: (frame) => {
       const prompt = create(OperatorPromptSchema, {
@@ -133,6 +180,8 @@ export function anOperatorPromptStore(): OperatorPromptStoreDouble {
         expiresAtUnixMs: BigInt(frame.expiresAtUnixMs ?? Date.now() + 60_000),
         sessionId: frame.sessionId ?? "",
         operation: frame.operation ?? HostPromptOperation.UNSPECIFIED,
+        hostKeyFingerprint: frame.hostKeyFingerprint ?? "",
+        standing: frame.standing ?? HostKeyStanding.UNSPECIFIED,
       });
       outstanding.set(frame.promptId, prompt);
       publish(create(OperatorPromptUpdateSchema, { update: { case: "issued", value: prompt } }));
@@ -140,6 +189,7 @@ export function anOperatorPromptStore(): OperatorPromptStoreDouble {
     resolve,
     answers: () => answers,
     declines: () => declines,
+    confirmations: () => confirmations,
     subscriptionCount: () => subscriptions,
   };
 }

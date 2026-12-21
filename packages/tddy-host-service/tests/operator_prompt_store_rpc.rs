@@ -182,6 +182,8 @@ fn as_shown(prompt: &PendingPrompt) -> OperatorPrompt {
         expires_at_unix_ms: prompt.expires_at_unix_ms,
         session_id: String::new(),
         operation: HostPromptOperation::Unspecified as i32,
+        host_key_fingerprint: String::new(),
+        standing: 0,
     }
 }
 
@@ -448,38 +450,6 @@ async fn a_decline_ends_the_waiting_operation_at_once_and_resolves_it_declined()
             Vec::new(),
             Ok((false, "this prompt has already been answered".to_string()))
         )
-    );
-}
-
-#[tokio::test]
-async fn a_prompt_of_another_daemon_is_not_answered_here() {
-    // Given the operator's prompt on this daemon
-    let daemon = a_daemon();
-    let prompt = daemon.a_key_prompt_for(TEST_USER);
-
-    // When an answer names another daemon
-    let elsewhere = daemon
-        .answer(
-            from_this_machine(),
-            OPERATOR_TOKEN,
-            "another-daemon",
-            &prompt.prompt_id,
-        )
-        .await;
-
-    // Then it is refused (#vault-prompt 4/5 relays peers' prompts), and this daemon's prompt is
-    // untouched
-    assert_eq!(elsewhere, Err(Code::Unimplemented));
-    assert_eq!(
-        daemon
-            .answer(
-                from_this_machine(),
-                OPERATOR_TOKEN,
-                &this_daemon(),
-                &prompt.prompt_id
-            )
-            .await,
-        Ok((true, String::new()))
     );
 }
 

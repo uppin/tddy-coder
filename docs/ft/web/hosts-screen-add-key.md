@@ -33,10 +33,12 @@ identity is handed to the agent directly. No subprocess, no TTY, no `SSH_ASKPASS
    fingerprint, not by path alone — or type an absolute path for a key no listing can see.
 3. The host raises a question, and a dialog appears naming **the host**, **the key** and the host's
    **public-key fingerprint**. When the question belongs to a session it also names **the session**
-   and **what the key is needed for** (clone, push, …), and **when the host stops waiting**.
-4. They type the passphrase. For a prompt raised by the daemon that serves this UI it
-   travels in plaintext over the local link, through that daemon's own prompt store (below); for
-   another daemon's prompt it is encrypted in the browser before it leaves.
+   and **what the key is needed for** (clone, push, …), and **when the host stops waiting**. A
+   question raised by another daemon names **that daemon** too, and how its key stands against
+   the one pinned for it.
+4. They type the passphrase. Every answer goes to the daemon that serves this UI, in plaintext
+   over the local link into its prompt store; the serving daemon encrypts a peer's answer
+   itself, under the key that peer published, and forwards only the ciphertext (below).
 5. The row reports what happened: the key was added and is now held by that agent, or one of the
    failures below — each phrased as the different next action it calls for.
 
@@ -57,51 +59,44 @@ trusted peer group, **not a cryptographically authenticated one**" — any parti
 appears as an eligible daemon and can receive forwarded calls. A passphrase in plaintext there is
 readable by every participant.
 
-So the host publishes an **RSA public key with its question**, and the browser encrypts the answer
-under it. The plaintext exists in exactly two places: the operator's own dialog, and the addressed
-host's process for the duration of the unlock.
+So the host publishes an **RSA public key with its question**, and the daemon that serves this
+UI encrypts a peer's answer under it. The plaintext exists in exactly three places: the operator's
+own dialog, the serving daemon between the answer and its encryption (never logged, never stored),
+and the addressed host's process for the duration of the unlock.
 
 ### The fingerprint shown is derived from the key, not read off the wire
 
 The question carries both the host's key and a fingerprint string describing it. **Only the key
-encrypts anything**, so the browser computes the fingerprint from the key bytes itself and displays
-and pins *that*. The advertised string is public and non-secret: an active peer can replay the genuine
-one beside its own key, and an operator comparing it against the value they verified out of band would
-see exactly what they expected while their passphrase went somewhere else. A question whose two halves
-describe different keys is **refused outright** — a host describing its own key gets it right, so a
-disagreement means something rewrote one of them in flight.
+encrypts anything**, so the serving daemon computes the fingerprint from the key bytes itself,
+displays *that* in the dialog, and pins it. The advertised string is public and non-secret: an
+active peer can replay the genuine one beside its own key, and an operator comparing it against
+the value they verified out of band would see exactly what they expected while their passphrase
+went somewhere else. A question whose two halves describe different keys is **refused outright**
+— a host describing its own key gets it right, so a disagreement means something rewrote one of
+them in flight.
 
 ### Key continuity, and the honest limit
 
-A host's key is **pinned on first sight**. A **changed** key blocks the flow and is released only by
-an operator who confirms, in two deliberate steps, that they checked the new key with the host itself
-— it is SSH's own model, and the same warning an operator already recognises from
+A peer's key is **pinned on first sight** by the serving daemon, in a file only its owner can
+read, so the pin survives a restart. A **changed** key blocks the flow and is released only by
+an operator who confirms, in two deliberate steps, that they checked the new key with the host
+itself — it is SSH's own model, and the same warning an operator already recognises from
 `REMOTE HOST IDENTIFICATION HAS CHANGED`. A legitimate rotation is therefore possible; a silent
-substitution is not.
-
-Where no conclusion is available at all — no key presented, or a browser that will not store a pin —
-the dialog says **so**, and does not block. A missing conclusion is never rendered as a first
-sighting: claiming "first time seeing this host, key recorded" when nothing was recorded stays false
-on every later sighting too, which would leave an active substitution indistinguishable from ordinary
-use permanently. A key whose fingerprint is still being computed blocks silently: "which key is this?"
-has no answer yet.
+substitution is not. This daemon's own prompts carry no key and no standing: nothing is
+encrypted, nothing is pinned.
 
 ⚠ **This is the design decision most worth arguing with.** Pinning makes an active key substitution
 *visible*, not impossible, and gives no protection on a first-ever connection to an already
 compromised host. The weaker alternative — accept passive-only protection and disclose it in the
 dialog — remains reasonable, and was rejected rather than overlooked.
 
-### It requires a secure origin, and the daemon has no TLS
+### Answering needs this machine, not a secure origin
 
-Browsers withhold the Web Crypto API on an insecure origin, and the daemon normally serves tddy-web
-over plain `http://` on a LAN address. So **add-key works only where the page is on a secure origin**,
-and elsewhere the dialog blocks with the origin named as the reason.
-
-There is deliberately **no fallback**. The only thing behind that API here is a passphrase being
-encrypted, so the only fallback available would send it in the clear — to every peer in the room, which
-is the exposure the feature exists to remove. Refusing and saying why is the correct behaviour, not a
-gap. Making add-key work over a LAN address needs TLS on the daemon, which is a deployment decision
-and not part of this screen. See
+No prompt path uses Web Crypto anywhere, so answering works on an insecure origin: the browser
+holds no keys and computes no fingerprint. What it needs instead is the local rule — the answer
+must reach the serving daemon **from the daemon's own machine** (the loopback rule below). A
+dashboard on another machine sees the prompt and is told to answer from Tddy Desktop or a
+browser on that machine. See
 [`packages/tddy-web/docs/insecure-origin-constraints.md`](../../../packages/tddy-web/docs/insecure-origin-constraints.md).
 
 ## Prompts of the daemon that serves the UI go through its store
@@ -120,8 +115,10 @@ host-key fingerprint ceremony and no secure-origin requirement on this path, and
 relay's token is refused before any prompt is read or spent, exactly as on the encrypted path.
 
 A dashboard on a non-loopback origin sees the prompt, and in place of the field is told to answer
-from Tddy Desktop or a browser on that machine. Prompts of **other** daemons keep the encrypted
-path above until they join the store.
+from Tddy Desktop or a browser on that machine. Prompts of **other** daemons arrive through the
+same store feed, each naming the daemon it belongs to and carrying that daemon's key standing;
+a heartbeat keeps a quiet peer feed alive and an ended one is followed again, so a peer's question
+is never lost to a flap.
 
 ## Whose question is it
 
@@ -208,8 +205,9 @@ row. An offline host shows no tooling and so offers no add-key action.
 ## Acceptance criteria
 
 - [x] Starting an add-key flow surfaces a prompt in tddy-web naming the host and the key.
-- [x] The answer leaves the browser **encrypted**; the plaintext passphrase never appears in any
-      request payload.
+- [x] The answer leaves the browser in plaintext over the local link only; a peer's answer
+      travels onward encrypted under its published key, and no plaintext passphrase appears in
+      any common-room payload.
 - [x] A correct passphrase results in the key being held by that host's agent, visible in the agent's
       key list.
 - [x] An incorrect passphrase reports a failure and adds nothing.
@@ -245,8 +243,9 @@ otherwise. A form nobody is submitting opens no prompt stream.
 ## Out of scope
 
 Removing a key from an agent. Generating a key. Expanding `~` on the host — rejected, not deferred,
-for the reason above. Persisting a passphrase in any form. TLS on the daemon, which is what would let
-this work over a plain LAN address. Changing the daemon's git prompt hardening, which turned out not to
+for the reason above. Persisting a passphrase in any form. TLS on the daemon: prompt answers need
+no secure origin anymore — they need the call to come from the daemon's own machine — so TLS buys
+this flow nothing. Changing the daemon's git prompt hardening, which turned out not to
 need touching at all.
 
 ## Related documentation

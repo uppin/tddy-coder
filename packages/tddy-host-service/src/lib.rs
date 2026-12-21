@@ -6,6 +6,8 @@
 //! with auth because `AddHostKey` and `ListHostKeyCandidates` are host-service methods, and moving
 //! it here cuts the `host_tooling ⇄ ssh_agent` cycle as a side effect.
 
+// Encrypting an answer for the peer that raised the prompt (#vault-prompt 4/5).
+pub mod answer_encryption;
 pub mod askpass;
 pub mod coder_derived_hosts;
 pub mod coder_lifecycle;
@@ -14,6 +16,7 @@ pub mod coder_workspaces;
 pub mod derived_hosts;
 pub mod github_cli;
 pub mod host_desktop_targets;
+pub mod host_key_pins;
 pub mod host_keypair;
 pub mod host_lifecycle;
 pub mod host_messages;
@@ -29,6 +32,7 @@ pub mod host_tooling_cache;
 pub mod ios_simulators;
 pub mod multi_host;
 pub mod operator_prompt_store;
+mod peer_prompt_follow;
 pub mod peer_routing;
 pub mod remote_desktop_probe;
 pub mod ssh_agent;

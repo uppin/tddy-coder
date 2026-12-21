@@ -81,9 +81,10 @@ feed ([Add a key](../web/hosts-screen-add-key.md)).
 - **The Desktop shows it.** Tddy Desktop turns it into a native notification with sound, routed to
   the session, suppressed by a focused window on it
   ([Native notifications](../desktop/tddy-desktop-tauri.md#native-notifications)).
-- **The inbox item answers through the store.** For a prompt raised by the daemon serving the UI,
-  the "Unlock key" dialog answers through that daemon's prompt store — no Web Crypto — and closes
-  when the feed reports the prompt's resolution. A dismissal declines the prompt and stops the wait
+- **The inbox item answers through the store.** Every prompt — this daemon's or a peer's —
+  is answered through the serving daemon's prompt store: plaintext over the local link, a peer's
+  answer encrypted by the serving daemon under that peer's pinned key. The dialog closes when the
+  feed reports the prompt's resolution. A dismissal declines the prompt and stops the wait
   at once.
 - **Telegram declines it.** A passphrase is answered only where it can be encrypted for the host it
   was raised on — or handed over the local link through the serving daemon's store — the inbox and

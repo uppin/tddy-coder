@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file operator_prompts.proto.
  */
 export const file_operator_prompts: GenFile = /*@__PURE__*/
-  fileDesc("ChZvcGVyYXRvcl9wcm9tcHRzLnByb3RvEhBvcGVyYXRvcl9wcm9tcHRzIjUKHFN0cmVhbU9wZXJhdG9yUHJvbXB0c1JlcXVlc3QSFQoNc2Vzc2lvbl90b2tlbhgBIAEoCSKSAQoUT3BlcmF0b3JQcm9tcHRVcGRhdGUSMgoGaXNzdWVkGAEgASgLMiAub3BlcmF0b3JfcHJvbXB0cy5PcGVyYXRvclByb21wdEgAEjwKCHJlc29sdmVkGAIgASgLMigub3BlcmF0b3JfcHJvbXB0cy5PcGVyYXRvclByb21wdFJlc29sdmVkSABCCAoGdXBkYXRlItIBCg5PcGVyYXRvclByb21wdBIRCglwcm9tcHRfaWQYASABKAkSGgoSZGFlbW9uX2luc3RhbmNlX2lkGAIgASgJEiIKBGtpbmQYAyABKA4yFC5ob3N0Lkhvc3RQcm9tcHRLaW5kEg8KB3N1YmplY3QYBCABKAkSGgoSZXhwaXJlc19hdF91bml4X21zGAUgASgDEhIKCnNlc3Npb25faWQYBiABKAkSLAoJb3BlcmF0aW9uGAcgASgOMhkuaG9zdC5Ib3N0UHJvbXB0T3BlcmF0aW9uIocBChZPcGVyYXRvclByb21wdFJlc29sdmVkEhEKCXByb21wdF9pZBgBIAEoCRIaChJkYWVtb25faW5zdGFuY2VfaWQYAiABKAkSPgoKcmVzb2x1dGlvbhgDIAEoDjIqLm9wZXJhdG9yX3Byb21wdHMuT3BlcmF0b3JQcm9tcHRSZXNvbHV0aW9uInMKG0Fuc3dlck9wZXJhdG9yUHJvbXB0UmVxdWVzdBIVCg1zZXNzaW9uX3Rva2VuGAEgASgJEhoKEmRhZW1vbl9pbnN0YW5jZV9pZBgCIAEoCRIRCglwcm9tcHRfaWQYAyABKAkSDgoGYW5zd2VyGAQgASgMIkoKHEFuc3dlck9wZXJhdG9yUHJvbXB0UmVzcG9uc2USEAoIYWNjZXB0ZWQYASABKAgSGAoQcmVqZWN0aW9uX3JlYXNvbhgCIAEoCSJkChxEZWNsaW5lT3BlcmF0b3JQcm9tcHRSZXF1ZXN0EhUKDXNlc3Npb25fdG9rZW4YASABKAkSGgoSZGFlbW9uX2luc3RhbmNlX2lkGAIgASgJEhEKCXByb21wdF9pZBgDIAEoCSIxCh1EZWNsaW5lT3BlcmF0b3JQcm9tcHRSZXNwb25zZRIQCghhY2NlcHRlZBgBIAEoCCrqAQoYT3BlcmF0b3JQcm9tcHRSZXNvbHV0aW9uEioKJk9QRVJBVE9SX1BST01QVF9SRVNPTFVUSU9OX1VOU1BFQ0lGSUVEEAASJwojT1BFUkFUT1JfUFJPTVBUX1JFU09MVVRJT05fQU5TV0VSRUQQARImCiJPUEVSQVRPUl9QUk9NUFRfUkVTT0xVVElPTl9FWFBJUkVEEAISKAokT1BFUkFUT1JfUFJPTVBUX1JFU09MVVRJT05fQ0FOQ0VMTEVEEAMSJwojT1BFUkFUT1JfUFJPTVBUX1JFU09MVVRJT05fREVDTElORUQQBDL7AgoVT3BlcmF0b3JQcm9tcHRTZXJ2aWNlEnEKFVN0cmVhbU9wZXJhdG9yUHJvbXB0cxIuLm9wZXJhdG9yX3Byb21wdHMuU3RyZWFtT3BlcmF0b3JQcm9tcHRzUmVxdWVzdBomLm9wZXJhdG9yX3Byb21wdHMuT3BlcmF0b3JQcm9tcHRVcGRhdGUwARJ1ChRBbnN3ZXJPcGVyYXRvclByb21wdBItLm9wZXJhdG9yX3Byb21wdHMuQW5zd2VyT3BlcmF0b3JQcm9tcHRSZXF1ZXN0Gi4ub3BlcmF0b3JfcHJvbXB0cy5BbnN3ZXJPcGVyYXRvclByb21wdFJlc3BvbnNlEngKFURlY2xpbmVPcGVyYXRvclByb21wdBIuLm9wZXJhdG9yX3Byb21wdHMuRGVjbGluZU9wZXJhdG9yUHJvbXB0UmVxdWVzdBovLm9wZXJhdG9yX3Byb21wdHMuRGVjbGluZU9wZXJhdG9yUHJvbXB0UmVzcG9uc2ViBnByb3RvMw", [file_host]);
+  fileDesc("ChZvcGVyYXRvcl9wcm9tcHRzLnByb3RvEhBvcGVyYXRvcl9wcm9tcHRzIjUKHFN0cmVhbU9wZXJhdG9yUHJvbXB0c1JlcXVlc3QSFQoNc2Vzc2lvbl90b2tlbhgBIAEoCSKSAQoUT3BlcmF0b3JQcm9tcHRVcGRhdGUSMgoGaXNzdWVkGAEgASgLMiAub3BlcmF0b3JfcHJvbXB0cy5PcGVyYXRvclByb21wdEgAEjwKCHJlc29sdmVkGAIgASgLMigub3BlcmF0b3JfcHJvbXB0cy5PcGVyYXRvclByb21wdFJlc29sdmVkSABCCAoGdXBkYXRlIqUCCg5PcGVyYXRvclByb21wdBIRCglwcm9tcHRfaWQYASABKAkSGgoSZGFlbW9uX2luc3RhbmNlX2lkGAIgASgJEiIKBGtpbmQYAyABKA4yFC5ob3N0Lkhvc3RQcm9tcHRLaW5kEg8KB3N1YmplY3QYBCABKAkSGgoSZXhwaXJlc19hdF91bml4X21zGAUgASgDEhIKCnNlc3Npb25faWQYBiABKAkSLAoJb3BlcmF0aW9uGAcgASgOMhkuaG9zdC5Ib3N0UHJvbXB0T3BlcmF0aW9uEhwKFGhvc3Rfa2V5X2ZpbmdlcnByaW50GAggASgJEjMKCHN0YW5kaW5nGAkgASgOMiEub3BlcmF0b3JfcHJvbXB0cy5Ib3N0S2V5U3RhbmRpbmcihwEKFk9wZXJhdG9yUHJvbXB0UmVzb2x2ZWQSEQoJcHJvbXB0X2lkGAEgASgJEhoKEmRhZW1vbl9pbnN0YW5jZV9pZBgCIAEoCRI+CgpyZXNvbHV0aW9uGAMgASgOMioub3BlcmF0b3JfcHJvbXB0cy5PcGVyYXRvclByb21wdFJlc29sdXRpb24icwobQW5zd2VyT3BlcmF0b3JQcm9tcHRSZXF1ZXN0EhUKDXNlc3Npb25fdG9rZW4YASABKAkSGgoSZGFlbW9uX2luc3RhbmNlX2lkGAIgASgJEhEKCXByb21wdF9pZBgDIAEoCRIOCgZhbnN3ZXIYBCABKAwiSgocQW5zd2VyT3BlcmF0b3JQcm9tcHRSZXNwb25zZRIQCghhY2NlcHRlZBgBIAEoCBIYChByZWplY3Rpb25fcmVhc29uGAIgASgJImQKHERlY2xpbmVPcGVyYXRvclByb21wdFJlcXVlc3QSFQoNc2Vzc2lvbl90b2tlbhgBIAEoCRIaChJkYWVtb25faW5zdGFuY2VfaWQYAiABKAkSEQoJcHJvbXB0X2lkGAMgASgJIjEKHURlY2xpbmVPcGVyYXRvclByb21wdFJlc3BvbnNlEhAKCGFjY2VwdGVkGAEgASgIInEKGUNvbmZpcm1QZWVySG9zdEtleVJlcXVlc3QSFQoNc2Vzc2lvbl90b2tlbhgBIAEoCRIaChJkYWVtb25faW5zdGFuY2VfaWQYAiABKAkSEwoLZmluZ2VycHJpbnQYAyABKAkSDAoEc3RlcBgEIAEoDSJIChpDb25maXJtUGVlckhvc3RLZXlSZXNwb25zZRIQCghyZWxlYXNlZBgBIAEoCBIYChByZWplY3Rpb25fcmVhc29uGAIgASgJKuoBChhPcGVyYXRvclByb21wdFJlc29sdXRpb24SKgomT1BFUkFUT1JfUFJPTVBUX1JFU09MVVRJT05fVU5TUEVDSUZJRUQQABInCiNPUEVSQVRPUl9QUk9NUFRfUkVTT0xVVElPTl9BTlNXRVJFRBABEiYKIk9QRVJBVE9SX1BST01QVF9SRVNPTFVUSU9OX0VYUElSRUQQAhIoCiRPUEVSQVRPUl9QUk9NUFRfUkVTT0xVVElPTl9DQU5DRUxMRUQQAxInCiNPUEVSQVRPUl9QUk9NUFRfUkVTT0xVVElPTl9ERUNMSU5FRBAEKrcBCg9Ib3N0S2V5U3RhbmRpbmcSIQodSE9TVF9LRVlfU1RBTkRJTkdfVU5TUEVDSUZJRUQQABIhCh1IT1NUX0tFWV9TVEFORElOR19GSVJTVF9TSUdIVBABEh0KGUhPU1RfS0VZX1NUQU5ESU5HX01BVENIRVMQAhIdChlIT1NUX0tFWV9TVEFORElOR19DSEFOR0VEEAMSIAocSE9TVF9LRVlfU1RBTkRJTkdfTUlTTUFUQ0hFRBAEMuwDChVPcGVyYXRvclByb21wdFNlcnZpY2UScQoVU3RyZWFtT3BlcmF0b3JQcm9tcHRzEi4ub3BlcmF0b3JfcHJvbXB0cy5TdHJlYW1PcGVyYXRvclByb21wdHNSZXF1ZXN0GiYub3BlcmF0b3JfcHJvbXB0cy5PcGVyYXRvclByb21wdFVwZGF0ZTABEnUKFEFuc3dlck9wZXJhdG9yUHJvbXB0Ei0ub3BlcmF0b3JfcHJvbXB0cy5BbnN3ZXJPcGVyYXRvclByb21wdFJlcXVlc3QaLi5vcGVyYXRvcl9wcm9tcHRzLkFuc3dlck9wZXJhdG9yUHJvbXB0UmVzcG9uc2USeAoVRGVjbGluZU9wZXJhdG9yUHJvbXB0Ei4ub3BlcmF0b3JfcHJvbXB0cy5EZWNsaW5lT3BlcmF0b3JQcm9tcHRSZXF1ZXN0Gi8ub3BlcmF0b3JfcHJvbXB0cy5EZWNsaW5lT3BlcmF0b3JQcm9tcHRSZXNwb25zZRJvChJDb25maXJtUGVlckhvc3RLZXkSKy5vcGVyYXRvcl9wcm9tcHRzLkNvbmZpcm1QZWVySG9zdEtleVJlcXVlc3QaLC5vcGVyYXRvcl9wcm9tcHRzLkNvbmZpcm1QZWVySG9zdEtleVJlc3BvbnNlYgZwcm90bzM", [file_host]);
 
 /**
  * @generated from message operator_prompts.StreamOperatorPromptsRequest
@@ -109,6 +109,20 @@ export type OperatorPrompt = Message<"operator_prompts.OperatorPrompt"> & {
    * @generated from field: host.HostPromptOperation operation = 7;
    */
   operation: HostPromptOperation;
+
+  /**
+   * A peer's prompt only (#vault-prompt 4/5): the fingerprint of the key the peer published with it,
+   * which the serving daemon encrypts the answer under, and how that key stands against the one
+   * pinned for that peer. Empty and UNSPECIFIED for this daemon's own prompts.
+   *
+   * @generated from field: string host_key_fingerprint = 8;
+   */
+  hostKeyFingerprint: string;
+
+  /**
+   * @generated from field: operator_prompts.HostKeyStanding standing = 9;
+   */
+  standing: HostKeyStanding;
 };
 
 /**
@@ -252,6 +266,70 @@ export const DeclineOperatorPromptResponseSchema: GenMessage<DeclineOperatorProm
   messageDesc(file_operator_prompts, 7);
 
 /**
+ * @generated from message operator_prompts.ConfirmPeerHostKeyRequest
+ */
+export type ConfirmPeerHostKeyRequest = Message<"operator_prompts.ConfirmPeerHostKeyRequest"> & {
+  /**
+   * @generated from field: string session_token = 1;
+   */
+  sessionToken: string;
+
+  /**
+   * The peer whose key changed.
+   *
+   * @generated from field: string daemon_instance_id = 2;
+   */
+  daemonInstanceId: string;
+
+  /**
+   * The new key's fingerprint, as the dialog showed it.
+   *
+   * @generated from field: string fingerprint = 3;
+   */
+  fingerprint: string;
+
+  /**
+   * 1, then 2.
+   *
+   * @generated from field: uint32 step = 4;
+   */
+  step: number;
+};
+
+/**
+ * Describes the message operator_prompts.ConfirmPeerHostKeyRequest.
+ * Use `create(ConfirmPeerHostKeyRequestSchema)` to create a new message.
+ */
+export const ConfirmPeerHostKeyRequestSchema: GenMessage<ConfirmPeerHostKeyRequest> = /*@__PURE__*/
+  messageDesc(file_operator_prompts, 8);
+
+/**
+ * @generated from message operator_prompts.ConfirmPeerHostKeyResponse
+ */
+export type ConfirmPeerHostKeyResponse = Message<"operator_prompts.ConfirmPeerHostKeyResponse"> & {
+  /**
+   * The new key is pinned: the peer's prompts are answerable again.
+   *
+   * @generated from field: bool released = 1;
+   */
+  released: boolean;
+
+  /**
+   * Why the confirmation was not taken; empty when it was.
+   *
+   * @generated from field: string rejection_reason = 2;
+   */
+  rejectionReason: string;
+};
+
+/**
+ * Describes the message operator_prompts.ConfirmPeerHostKeyResponse.
+ * Use `create(ConfirmPeerHostKeyResponseSchema)` to create a new message.
+ */
+export const ConfirmPeerHostKeyResponseSchema: GenMessage<ConfirmPeerHostKeyResponse> = /*@__PURE__*/
+  messageDesc(file_operator_prompts, 9);
+
+/**
  * @generated from enum operator_prompts.OperatorPromptResolution
  */
 export enum OperatorPromptResolution {
@@ -294,6 +372,54 @@ export enum OperatorPromptResolution {
  */
 export const OperatorPromptResolutionSchema: GenEnum<OperatorPromptResolution> = /*@__PURE__*/
   enumDesc(file_operator_prompts, 0);
+
+/**
+ * How a peer's published prompt key stands against the key pinned for that peer.
+ *
+ * @generated from enum operator_prompts.HostKeyStanding
+ */
+export enum HostKeyStanding {
+  /**
+   * This daemon's own prompt: nothing is encrypted, nothing is pinned.
+   *
+   * @generated from enum value: HOST_KEY_STANDING_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * No key was pinned for this peer: this one is pinned now.
+   *
+   * @generated from enum value: HOST_KEY_STANDING_FIRST_SIGHT = 1;
+   */
+  FIRST_SIGHT = 1,
+
+  /**
+   * The pinned key.
+   *
+   * @generated from enum value: HOST_KEY_STANDING_MATCHES = 2;
+   */
+  MATCHES = 2,
+
+  /**
+   * Not the pinned key: answering is blocked until the operator confirms the change twice.
+   *
+   * @generated from enum value: HOST_KEY_STANDING_CHANGED = 3;
+   */
+  CHANGED = 3,
+
+  /**
+   * The advertised fingerprint is not the key's own: never answerable.
+   *
+   * @generated from enum value: HOST_KEY_STANDING_MISMATCHED = 4;
+   */
+  MISMATCHED = 4,
+}
+
+/**
+ * Describes the enum operator_prompts.HostKeyStanding.
+ */
+export const HostKeyStandingSchema: GenEnum<HostKeyStanding> = /*@__PURE__*/
+  enumDesc(file_operator_prompts, 1);
 
 /**
  * The operator's prompt store (`#vault-prompt` 2/5): the questions waiting on the operator, kept by
@@ -343,6 +469,18 @@ export const OperatorPromptService: GenService<{
     methodKind: "unary";
     input: typeof DeclineOperatorPromptRequestSchema;
     output: typeof DeclineOperatorPromptResponseSchema;
+  },
+  /**
+   * Release a peer's changed prompt key (#vault-prompt 4/5): step 1 acknowledges the change, step 2
+   * pins the new key, after which that peer's prompts may be answered again. Accepted only from this
+   * machine, like an answer.
+   *
+   * @generated from rpc operator_prompts.OperatorPromptService.ConfirmPeerHostKey
+   */
+  confirmPeerHostKey: {
+    methodKind: "unary";
+    input: typeof ConfirmPeerHostKeyRequestSchema;
+    output: typeof ConfirmPeerHostKeyResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_operator_prompts, 0);

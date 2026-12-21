@@ -82,7 +82,7 @@ describe("A start on the serving daemon asks through its prompt store", () => {
     // encrypted nothing
     cy.wrap(null).should(() =>
       expect(store.answers()).to.deep.equal([
-        { sessionToken: SESSION_TOKEN, daemonInstanceId: SERVING_HOST, promptId: "prompt-1", answer: PASSPHRASE },
+        { sessionToken: SESSION_TOKEN, daemonInstanceId: SERVING_HOST, promptId: "prompt-1", answer: PASSPHRASE, answerBytes: new TextEncoder().encode(PASSPHRASE) },
       ]),
     );
     cy.get("@encrypt").should("not.have.been.called");

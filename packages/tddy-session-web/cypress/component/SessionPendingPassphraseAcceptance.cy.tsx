@@ -1,17 +1,18 @@
 /**
  * Acceptance: a key passphrase a session is waiting on is an inbox item of that session, and is
- * answered on the host that raised it (`#key-unlock` 2/7).
+ * answered through the serving daemon's prompt store (`#vault-prompt` 4/5).
  *
  * The daemon publishes a `PENDING_PASSPHRASE` session notification naming the host and the prompt —
  * never the key. The drawer row and the session view turn it into an "Unlock key" item; the item
- * opens the Hosts screen's passphrase dialog bound to **that** prompt id, reading the key from the
- * operator's own `StreamHostPrompts` feed of **that** host, and the answer goes back with
- * `AnswerHostPrompt{daemon_instance_id, prompt_id}` — to a peer daemon when a peer raised it. A
- * notification whose prompt the operator's feed does not carry is another operator's key.
+ * opens the Hosts screen's passphrase dialog bound to **that** prompt id, reading the prompt from
+ * the operator's own prompt store, and the answer goes back to the store in plaintext over the
+ * local link — for a peer's prompt under the peer's id, which the serving daemon encrypts under
+ * the key it pinned for that peer. A notification whose prompt the store does not carry is another
+ * operator's key.
  *
- * Driven over the in-memory daemon (`aSessionServiceBackend`): the notification feed and the prompt
- * feed are push-driven fakes the spec raises at the moment it wants, and `AnswerHostPrompt` is unary,
- * so each request is recorded and read back off the backend that received it.
+ * Driven over the in-memory daemon (`aSessionServiceBackend`): the notification feed and the store
+ * are push-driven fakes the spec raises at the moment it wants, and the store's answer is unary, so
+ * each answer is recorded and read back off the double.
  *
  * PRD: docs/dev/1-WIP/2026-12-09-key-unlock-prompt-inbox-prd.md
  */
@@ -20,6 +21,7 @@ import React from "react";
 import { HostService, HostPromptOperation } from "tddy-client-web/gen/host_pb";
 import { PassphraseOperation } from "tddy-client-web/gen/activity_pb";
 import { daemonRpcIdentity, type DaemonHost } from "tddy-client-web";
+import { anOperatorPromptStore, type OperatorPromptStoreDouble } from "tddy-client-web/testkit";
 import { SessionsDrawerScreen } from "../../src/SessionsDrawerScreen";
 import { withSelectedDaemon } from "../support/rpc/withSelectedDaemon";
 import { mountWithRpc } from "../support/rpc/inMemory";
@@ -30,8 +32,7 @@ import {
   aSessionNotificationFeed,
   type SessionNotificationFeed,
 } from "../support/rpc/sessionNotificationFeed";
-import { aHostPromptFeed, type HostPromptFeed, type HostPromptFrame } from "../support/rpc/hostPromptFeed";
-import { anRsaOaepPublicKey, fingerprintOf } from "../support/hostKeys";
+import { aHostPromptFeed } from "../support/rpc/hostPromptFeed";
 import { sessionsDrawerPage } from "../support/pages/sessionsDrawerPage";
 import { hostPassphraseDialogPage } from "../support/pages/hostsScreenPage";
 import { pendingPassphrasePage } from "../support/pages/pendingPassphrasePage";
@@ -78,26 +79,22 @@ const KEY_PATH = "/home/ada/.ssh/id_ed25519";
 const PASSPHRASE = "correct horse battery staple";
 const OPERATOR_TOKEN = "fake-token";
 
-/** A real RSA-OAEP key, so the dialog genuinely encrypts what it sends. Generated once per suite. */
-let hostPublicKey: Uint8Array;
-let hostKeyFingerprint: string;
+/** How long the surface has to open the store's feed — an in-memory stream opens in milliseconds. */
+const STORE_SUBSCRIPTION_TIMEOUT_MS = 1500;
 
 // ---------------------------------------------------------------------------
 // Harness
 // ---------------------------------------------------------------------------
 
-/** The prompt `host` raises for `sessionId`, as the operator's own feed carries it. */
-function thePrompt(
-  host: DaemonHost,
-  sessionId: string,
-  overrides: Partial<HostPromptFrame> = {},
-): HostPromptFrame {
+/**
+ * The prompt `host` raises for `sessionId`, as the serving daemon's store shows it: under the
+ * raising host's id, with the session and operation the dialog names.
+ */
+function thePrompt(host: DaemonHost, sessionId: string, overrides: { promptId?: string; subject?: string; operation?: HostPromptOperation } = {}) {
   return {
     promptId: PROMPT_ID,
     daemonInstanceId: host.instanceId,
     subject: KEY_PATH,
-    hostPublicKey,
-    hostPublicKeyFingerprint: hostKeyFingerprint,
     sessionId,
     operation: HostPromptOperation.PUSH,
     ...overrides,
@@ -113,36 +110,38 @@ function theNotification(host: DaemonHost, session: { sessionId: string }, label
   });
 }
 
-/** The sessions drawer of one daemon that both lists the session and raises its prompt. */
+/** The sessions drawer of one daemon that both lists the session and keeps its prompts. */
 function aDrawerOnThisHost(): {
   backend: SessionServiceBackend;
   notifications: SessionNotificationFeed;
-  prompts: HostPromptFeed;
+  store: OperatorPromptStoreDouble;
 } {
   const notifications = aSessionNotificationFeed();
-  const prompts = aHostPromptFeed();
+  const store = anOperatorPromptStore();
   const backend = aSessionServiceBackend({
     sessions: [SESSION_HERE],
     sessionNotifications: notifications,
-    hostPrompts: prompts,
-  });
+    hostPrompts: aHostPromptFeed(),
+  }).implement(store.service, store.handlers);
   mountWithRpc(withSelectedDaemon(<SessionsDrawerScreen />, [THIS_HOST]), backend);
   untilTheNotificationFeedIsOpen(notifications);
-  return { backend, notifications, prompts };
+  return { backend, notifications, store };
 }
 
 /**
- * The drawer of this daemon, with a peer whose session's prompt the peer raises: each host answers
- * from its own backend, so a call landing on the peer's backend proves it was routed to the peer.
+ * The drawer of this daemon, with a session on a peer: the serving daemon's store carries the
+ * peer's prompt under the peer's id, the way the serving daemon's follows merge it (`#vault-prompt`
+ * 4/5). Each host still answers from its own backend, so a host call landing on the peer's backend
+ * proves it was routed to the peer.
  */
 function aDrawerWithAPeerRaisingThePrompt(): {
   thisHost: SessionServiceBackend;
   peer: SessionServiceBackend;
   notifications: SessionNotificationFeed;
-  peerPrompts: HostPromptFeed;
+  store: OperatorPromptStoreDouble;
 } {
   const notifications = aSessionNotificationFeed();
-  const peerPrompts = aHostPromptFeed();
+  const store = anOperatorPromptStore();
   const thisHost = aSessionServiceBackend({
     daemons: [
       { instanceId: THIS_HOST.instanceId, label: THIS_HOST.label, isLocal: true },
@@ -151,8 +150,8 @@ function aDrawerWithAPeerRaisingThePrompt(): {
     sessions: [SESSION_HERE],
     sessionNotifications: notifications,
     hostPrompts: aHostPromptFeed(),
-  });
-  const peer = aSessionServiceBackend({ sessions: [SESSION_ON_PEER], hostPrompts: peerPrompts });
+  }).implement(store.service, store.handlers);
+  const peer = aSessionServiceBackend({ sessions: [SESSION_ON_PEER], hostPrompts: aHostPromptFeed() });
   mountWithPerDaemonLiveKitRpc(
     withSelectedDaemon(<SessionsDrawerScreen />, [THIS_HOST, PEER_HOST], [
       // The peer session's coder is live in the common room, which is how a cross-host row is listed.
@@ -165,7 +164,7 @@ function aDrawerWithAPeerRaisingThePrompt(): {
     { httpBackend: thisHost },
   );
   untilTheNotificationFeedIsOpen(notifications);
-  return { thisHost, peer, notifications, peerPrompts };
+  return { thisHost, peer, notifications, store };
 }
 
 /** Both feeds are push-driven, so a spec must not push before the screen has subscribed. */
@@ -175,12 +174,13 @@ function untilTheNotificationFeedIsOpen(notifications: SessionNotificationFeed) 
   });
 }
 
-function untilThePromptFeedIsOpen(prompts: HostPromptFeed) {
+/** The store is push-driven too: a spec must not raise before the item has subscribed. */
+function untilTheStoreFeedIsOpen(store: OperatorPromptStoreDouble) {
   // At least one, not exactly one: the drawer row and the session-view banner each open their own
-  // subscription, so the count is whatever is mounted — what the spec needs is that the raising
-  // host's feed is open before it raises a prompt on it.
-  cy.wrap(null, { log: false }).should(() => {
-    expect(prompts.subscriptionCount(), "the operator's prompt stream on the raising host").to.be.at.least(1);
+  // subscription, so the count is whatever is mounted — what the spec needs is that the store is
+  // open before it raises a prompt on it.
+  cy.wrap(null, { log: false, timeout: STORE_SUBSCRIPTION_TIMEOUT_MS }).should(() => {
+    expect(store.subscriptionCount(), "the operator's prompt store").to.be.at.least(1);
   });
 }
 
@@ -190,41 +190,30 @@ function answerWithThePassphrase() {
   hostPassphraseDialogPage.submit().click();
 }
 
-/** Assert `backend` received exactly one answer, for `PROMPT_ID` on `host`, with no plaintext in it. */
-function expectTheAnswerOn(backend: SessionServiceBackend, host: DaemonHost) {
-  cy.wrap(backend).should((b: SessionServiceBackend) => {
-    const answers = b.callsTo(HostService.method.answerHostPrompt);
-    expect(answers, `one AnswerHostPrompt on ${host.instanceId}`).to.have.length(1);
-    expect(answers[0].daemonInstanceId, "the host that raised the prompt").to.equal(host.instanceId);
-    expect(answers[0].promptId, "the prompt the item was bound to").to.equal(PROMPT_ID);
-    expect(answers[0].sessionToken, "the operator whose prompt it is").to.equal(OPERATOR_TOKEN);
-    expect(
-      new TextDecoder().decode(answers[0].encryptedAnswer),
-      "the passphrase never leaves the browser in the clear",
-    ).to.not.contain(PASSPHRASE);
-  });
+/** Assert the store took exactly one answer: this operator's, for `PROMPT_ID` on `host`. */
+function expectTheAnswerInTheStore(store: OperatorPromptStoreDouble, host: DaemonHost) {
+  cy.wrap(null).should(() =>
+    expect(store.answers()).to.deep.equal([
+      {
+        sessionToken: OPERATOR_TOKEN,
+        daemonInstanceId: host.instanceId,
+        promptId: PROMPT_ID,
+        answer: PASSPHRASE,
+        answerBytes: new TextEncoder().encode(PASSPHRASE),
+      },
+    ]),
+  );
 }
 
 function expectNoAnswerOn(backend: SessionServiceBackend) {
   cy.wrap(backend).should((b: SessionServiceBackend) => {
-    expect(b.callsTo(HostService.method.answerHostPrompt), "no answer on this host").to.have.length(0);
+    expect(b.callsTo(HostService.method.answerHostPrompt), "no host answers directly").to.have.length(0);
   });
 }
 
 // ---------------------------------------------------------------------------
 
 describe("A pending key passphrase is an inbox item of its session", () => {
-  before(() => {
-    cy.wrap(anRsaOaepPublicKey())
-      .then((spkiDer) => {
-        hostPublicKey = spkiDer as unknown as Uint8Array;
-        return fingerprintOf(hostPublicKey);
-      })
-      .then((fingerprint) => {
-        hostKeyFingerprint = fingerprint as unknown as string;
-      });
-  });
-
   beforeEach(() => {
     cy.viewport(1280, 800); // desktop: the session list defaults open
     cy.clearLocalStorage();
@@ -233,16 +222,16 @@ describe("A pending key passphrase is an inbox item of its session", () => {
     cy.window().then((win) => win.localStorage.setItem("tddy_session_token", OPERATOR_TOKEN));
   });
 
-  it("the drawer row offers unlock and answers that prompt on its host", () => {
+  it("the drawer row offers unlock and answers that prompt through the store", () => {
     // Given — a session on this host whose push waits on a key passphrase
-    const { backend, notifications, prompts } = aDrawerOnThisHost();
+    const { notifications, store } = aDrawerOnThisHost();
     cy.then(() => notifications.push(theNotification(THIS_HOST, SESSION_HERE, SESSION_HERE_LABEL)));
     pendingPassphrasePage.item("row", SESSION_HERE.sessionId).should("exist");
-    untilThePromptFeedIsOpen(prompts);
+    untilTheStoreFeedIsOpen(store);
     cy.then(() => {
-      prompts.raise(thePrompt(THIS_HOST, SESSION_HERE.sessionId));
+      store.raise(thePrompt(THIS_HOST, SESSION_HERE.sessionId));
       // A second question on the same host, raised after it: the item answers its own prompt only.
-      prompts.raise(
+      store.raise(
         thePrompt(THIS_HOST, "another-session-on-this-host", {
           promptId: "prompt-for-another-session",
           subject: "/home/ada/.ssh/id_other",
@@ -262,19 +251,19 @@ describe("A pending key passphrase is an inbox item of its session", () => {
       .should("match", /push/i);
     answerWithThePassphrase();
 
-    // Then — the answer went to this host, for that prompt
-    expectTheAnswerOn(backend, THIS_HOST);
+    // Then — the store took the passphrase, for that prompt on this host
+    expectTheAnswerInTheStore(store, THIS_HOST);
   });
 
-  it("a peer host's prompt appears in this daemon's inbox and is answered on the peer", () => {
+  it("a peer host's prompt appears in this daemon's inbox and is answered under the peer", () => {
     // Given — the peer raised the prompt; the notification reached this daemon's inbox
-    const { thisHost, peer, notifications, peerPrompts } = aDrawerWithAPeerRaisingThePrompt();
+    const { peer, notifications, store } = aDrawerWithAPeerRaisingThePrompt();
     sessionsDrawerPage.drawerItem(SESSION_ON_PEER.sessionId).should("exist");
     cy.then(() => notifications.push(theNotification(PEER_HOST, SESSION_ON_PEER, SESSION_ON_PEER_LABEL)));
     pendingPassphrasePage.item("row", SESSION_ON_PEER.sessionId).should("exist");
-    untilThePromptFeedIsOpen(peerPrompts);
+    untilTheStoreFeedIsOpen(store);
     cy.then(() =>
-      peerPrompts.raise(
+      store.raise(
         thePrompt(PEER_HOST, SESSION_ON_PEER.sessionId, { operation: HostPromptOperation.CLONE }),
       ),
     );
@@ -284,39 +273,40 @@ describe("A pending key passphrase is an inbox item of its session", () => {
     hostPassphraseDialogPage.root(PEER_HOST.instanceId).should("contain.text", KEY_PATH);
     answerWithThePassphrase();
 
-    // Then — the answer went to the peer that raised it, and not to the daemon serving the UI
-    expectTheAnswerOn(peer, PEER_HOST);
-    expectNoAnswerOn(thisHost);
+    // Then — the store took the answer under the peer's id (the serving daemon encrypts it for
+    // the peer), and no host was answered directly
+    expectTheAnswerInTheStore(store, PEER_HOST);
+    expectNoAnswerOn(peer);
   });
 
   it("the session view banner opens the same dialog", () => {
     // Given — the operator is looking at the session while it waits on a passphrase
-    const { backend, notifications, prompts } = aDrawerOnThisHost();
+    const { notifications, store } = aDrawerOnThisHost();
     sessionsDrawerPage.drawerItem(SESSION_HERE.sessionId).click();
     sessionsDrawerPage.expectSelected(SESSION_HERE.sessionId);
     cy.then(() => notifications.push(theNotification(THIS_HOST, SESSION_HERE, SESSION_HERE_LABEL)));
     pendingPassphrasePage.item("banner", SESSION_HERE.sessionId).should("exist");
-    untilThePromptFeedIsOpen(prompts);
-    cy.then(() => prompts.raise(thePrompt(THIS_HOST, SESSION_HERE.sessionId)));
+    untilTheStoreFeedIsOpen(store);
+    cy.then(() => store.raise(thePrompt(THIS_HOST, SESSION_HERE.sessionId)));
 
     // When — they unlock it from the banner and answer
     pendingPassphrasePage.openDialog("banner", SESSION_HERE.sessionId);
     hostPassphraseDialogPage.root(THIS_HOST.instanceId).should("contain.text", KEY_PATH);
     answerWithThePassphrase();
 
-    // Then — the same prompt was answered, on the same host
-    expectTheAnswerOn(backend, THIS_HOST);
+    // Then — the same prompt was answered, through the same store
+    expectTheAnswerInTheStore(store, THIS_HOST);
   });
 
   it("another operator's prompt reads as theirs and offers no dialog", () => {
-    // Given — the session waits on a passphrase whose prompt this operator's feed does not carry:
+    // Given — the session waits on a passphrase whose prompt the store does not carry:
     // the feed is live, and carries a question of this operator's own for another session
-    const { backend, notifications, prompts } = aDrawerOnThisHost();
+    const { backend, notifications, store } = aDrawerOnThisHost();
     cy.then(() => notifications.push(theNotification(THIS_HOST, SESSION_HERE, SESSION_HERE_LABEL)));
     pendingPassphrasePage.item("row", SESSION_HERE.sessionId).should("exist");
-    untilThePromptFeedIsOpen(prompts);
+    untilTheStoreFeedIsOpen(store);
     cy.then(() =>
-      prompts.raise(
+      store.raise(
         thePrompt(THIS_HOST, "a-session-of-this-operators", {
           promptId: "prompt-this-operator-owns",
           subject: "/home/ada/.ssh/id_mine",

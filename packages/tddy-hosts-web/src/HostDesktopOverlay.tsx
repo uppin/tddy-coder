@@ -22,7 +22,7 @@ import { createPortal } from "react-dom";
 import type { Client } from "@connectrpc/connect";
 import { create, toBinary } from "@bufbuild/protobuf";
 import { Code, ConnectError } from "@connectrpc/connect";
-import { HostPromptKind, HostService } from "tddy-client-web/gen/host_pb";
+import { HostPromptKind } from "tddy-client-web/gen/host_pb";
 import {
   DesktopAuthMethod,
   DesktopCredentialAnswerSchema,
@@ -32,9 +32,13 @@ import {
   type StartStreamResponse,
 } from "tddy-client-web/gen/screen_sharing_pb";
 import { useAuth, useMediaPort } from "tddy-client-web";
-import { encryptForHost } from "./encryptForHost";
 import { screenSharingStartFailureText } from "./screenSharingStartFailure";
-import { useHostPrompts, type HostPromptEventLike } from "./useHostPrompts";
+import {
+  useOperatorPromptAnswer,
+  useOperatorPrompts,
+  usePeerKeyConfirmation,
+  type OperatorPromptView,
+} from "./operatorPrompts";
 import { ScreenSharingOverlay } from "./ScreenSharingOverlay";
 import { HostDesktopSignInDialog } from "./HostDesktopSignInDialog";
 import { useHostClient } from "tddy-client-web";
@@ -252,7 +256,6 @@ export function HostDesktopOverlay({
   onClose,
 }: HostDesktopOverlayProps) {
   const client = useHostClient(ScreenSharingService, hostId);
-  const hostService = useHostClient(HostService, hostId);
   const { sessionToken } = useAuth();
   const [stream, setStream] = useState<StartStreamResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -266,7 +269,11 @@ export function HostDesktopOverlay({
   // How many answers this overlay has sent, so a start can tell whether it was refused one.
   const answersSent = useRef(0);
   // The question being answered; latched — see the effect that sets it.
-  const [question, setQuestion] = useState<HostPromptEventLike | null>(null);
+  const [question, setQuestion] = useState<OperatorPromptView | null>(null);
+  // This desktop's questions arrive through the serving daemon's prompt store (`#vault-prompt`
+  // 4/5), answered in plaintext over the local link.
+  const storeAnswering = useOperatorPromptAnswer(sessionToken ?? "");
+  const confirmPeerKey = usePeerKeyConfirmation(storeAnswering);
 
   // The session every host-scoped call is gated on, read at call time rather than closed over.
   // Putting it in the effect's dependencies instead would tear the bridge down and start a second
@@ -358,16 +365,23 @@ export function HostDesktopOverlay({
   // nothing left to ask about this desktop, and a screenful of hosts nobody is opening a desktop on
   // opens no streams at all.
   const awaitingStart = stream === null && error === null;
-  const raised = useHostPrompts(awaitingStart ? hostId : null);
+  const storePrompts = useOperatorPrompts(sessionToken ?? "", awaitingStart);
+  // The store carries every outstanding prompt of the operator; this overlay answers only this
+  // host's desktop credentials.
+  const raised =
+    storePrompts.find(
+      (prompt) =>
+        prompt.daemonInstanceId === hostId && prompt.kind === HostPromptKind.DESKTOP_CREDENTIALS,
+    ) ?? null;
 
   // The question this dialog is answering, **latched** rather than read off the live feed.
   //
-  // `useHostPrompts` holds a single slot and overwrites it, and the feed is per host, not per
-  // surface: an add-key passphrase prompt raised on this same host while the operator is typing a
-  // desktop password would replace the value a derived `question` reads from. Derived, the dialog
-  // would then vanish mid-answer — the typing lost, and the host's `StartHostStream` left blocked
-  // until the prompt expires with nothing left on screen to answer it. Held, an unrelated prompt
-  // passes by without touching the question that is being answered.
+  // The store carries every outstanding prompt of the operator: an add-key passphrase prompt
+  // raised while the operator is typing a desktop password would replace the value a derived
+  // `question` reads from. Derived, the dialog would then vanish mid-answer — the typing lost,
+  // and the host's `StartHostStream` left blocked until the prompt expires with nothing left on
+  // screen to answer it. Held, an unrelated prompt passes by without touching the question that
+  // is being answered.
   //
   // Only this overlay's own kind is ever latched. The same feed carries the key passphrase
   // `HostAddKeyAction` raises, and answering that one with a desktop password would send a secret
@@ -379,25 +393,19 @@ export function HostDesktopOverlay({
       setQuestion(null);
       return;
     }
-    if (raised === null || raised.kind !== HostPromptKind.DESKTOP_CREDENTIALS) return;
+    if (raised === null) return;
     // Answered already: the feed still holds it until the host's next question replaces it.
     if (raised.promptId === answeredPromptId.current) return;
     // First one wins: the question the operator is answering is not replaced under them.
     setQuestion((held) => held ?? raised);
   }, [awaitingStart, raised]);
 
-  /** Send the ciphertext of the answer. The credential itself never reaches this component. */
-  const answerWithCredentials = async (asked: HostPromptEventLike, encryptedAnswer: Uint8Array) => {
-    if (!hostService) return;
+  /** Send the answer — plaintext, over the local link; the store encrypts it for a peer. */
+  const answerWithCredentials = async (asked: OperatorPromptView, answer: Uint8Array) => {
     answeredPromptId.current = asked.promptId;
     answersSent.current += 1;
     try {
-      const reply = await hostService.answerHostPrompt({
-        sessionToken: sessionToken ?? "",
-        daemonInstanceId: hostId,
-        promptId: asked.promptId,
-        encryptedAnswer,
-      });
+      const reply = await storeAnswering.answer(asked, answer);
       // A refused answer leaves the host waiting on a question it will never get another answer to,
       // so say so now rather than leaving the operator in front of a dialog until the prompt expires.
       if (!reply.accepted) {
@@ -410,25 +418,18 @@ export function HostDesktopOverlay({
 
   // A desktop that needs no sign-in is still asked its question on every start, because the host
   // cannot know in advance which desktops want one. There is nothing for an operator to type, so the
-  // overlay answers it itself — with the "no authentication" answer, which carries no secret and so
-  // needs no key-continuity check.
+  // overlay answers it itself — with the "no authentication" answer, which carries no secret.
   const needsNoSignIn = offered?.includes(DesktopAuthMethod.NONE) ?? false;
   useEffect(() => {
     if (question === null || !needsNoSignIn || answeredPromptId.current === question.promptId) {
       return;
     }
     answeredPromptId.current = question.promptId;
-    void (async () => {
-      try {
-        const none = toBinary(
-          DesktopCredentialAnswerSchema,
-          create(DesktopCredentialAnswerSchema, { method: DesktopAuthMethod.NONE }),
-        );
-        await answerWithCredentials(question, await encryptForHost(question.hostPublicKey, none));
-      } catch (e) {
-        setError(`The sign-in could not be sent: ${messageOf(e)}`);
-      }
-    })();
+    const none = toBinary(
+      DesktopCredentialAnswerSchema,
+      create(DesktopCredentialAnswerSchema, { method: DesktopAuthMethod.NONE }),
+    );
+    void answerWithCredentials(question, none);
     // `answerWithCredentials` is re-created every render; the answered-prompt guard is what makes
     // this run once per question.
   }, [question, needsNoSignIn]);
@@ -469,10 +470,15 @@ export function HostDesktopOverlay({
           paints on top, and the dialog is what the operator has to reach. */}
       {question !== null && offered !== null && !needsNoSignIn && (
         <HostDesktopSignInDialog
-          question={question}
+          hostId={hostId}
+          subject={question.subject}
+          standing={question.key.standing}
+          fingerprint={question.key.fingerprint}
+          local={storeAnswering.local}
           offered={offered}
           error={signInError}
-          onSubmit={(encryptedAnswer) => void answerWithCredentials(question, encryptedAnswer)}
+          onConfirmKey={() => void confirmPeerKey(question)}
+          onSubmit={(answer) => void answerWithCredentials(question, answer)}
           // Declining the question is declining the desktop: the start has nothing to proceed with,
           // and closing releases it rather than leaving an overlay in front of a call that can only
           // time out.

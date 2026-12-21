@@ -18,11 +18,14 @@
 use std::sync::Arc;
 
 use tddy_rpc::{Request, Response, Status};
-use tddy_service::proto::host::HostPromptOperation;
+use tddy_service::proto::host::{
+    AnswerHostPromptRequest, AnswerHostPromptResponse, HostPromptOperation,
+};
 use tddy_service::proto::operator_prompts::{
     operator_prompt_update::Update, AnswerOperatorPromptRequest, AnswerOperatorPromptResponse,
-    DeclineOperatorPromptRequest, DeclineOperatorPromptResponse, OperatorPrompt,
-    OperatorPromptResolution, OperatorPromptResolved, OperatorPromptService, OperatorPromptUpdate,
+    ConfirmPeerHostKeyRequest, ConfirmPeerHostKeyResponse, DeclineOperatorPromptRequest,
+    DeclineOperatorPromptResponse, HostKeyStanding, OperatorPrompt, OperatorPromptResolution,
+    OperatorPromptResolved, OperatorPromptService, OperatorPromptUpdate,
     StreamOperatorPromptsRequest,
 };
 use tokio::sync::{broadcast::error::RecvError, mpsc::UnboundedSender};
@@ -61,9 +64,14 @@ impl OperatorPromptService for HostServiceImpl {
         // opens is buffered for the task instead of dropped before it runs.
         let events = prompts.events();
 
+        let pump_tx = tx.clone();
         tokio::spawn(async move {
-            pump_operator_prompts(prompts, daemon_instance_id, subscriber, events, tx).await;
+            pump_operator_prompts(prompts, daemon_instance_id, subscriber, events, pump_tx).await;
         });
+        // Peers' prompts come to the operator's own daemon too: while this feed is open, every
+        // eligible peer's prompt feed is followed with the operator's token and merged into it
+        // under the peer's id (`#vault-prompt` 4/5).
+        self.spawn_peer_follows(&req.session_token, tx);
 
         Ok(Response::new(OperatorPromptStream::new(rx)))
     }
@@ -76,11 +84,11 @@ impl OperatorPromptService for HostServiceImpl {
         let metadata = request.metadata().clone();
         let req = request.into_inner();
 
-        // This daemon's prompts only, and before the caller is authenticated — the order
-        // `AnswerHostPrompt` routes in, for the same reason: a prompt of another daemon belongs to
-        // nothing answered here.
+        // Routed before the caller is authenticated — the order `AnswerHostPrompt` routes in, for
+        // the same reason: a prompt of another daemon is answered by forwarding it there, under
+        // the key pinned for that peer (`#vault-prompt` 4/5).
         if req.daemon_instance_id != self.local_instance_id() {
-            return Err(Status::unimplemented("not this daemon's prompt"));
+            return self.answer_peer_prompt(&metadata, req).await;
         }
 
         // Refused the way an unknown prompt is when the caller is not the operator — the same
@@ -132,8 +140,11 @@ impl OperatorPromptService for HostServiceImpl {
         let metadata = request.metadata().clone();
         let req = request.into_inner();
 
+        // A decline is forwarded too, so a peer's waiting operation stops at once
+        // (`#vault-prompt` 4/5). It spends nothing and reveals nothing, so it is not held to the
+        // key's standing the way an answer is.
         if req.daemon_instance_id != self.local_instance_id() {
-            return Err(Status::unimplemented("not this daemon's prompt"));
+            return self.decline_peer_prompt(&metadata, req).await;
         }
 
         // An agent's decline is refused without spending the prompt, the way its answer is — and
@@ -160,6 +171,301 @@ impl OperatorPromptService for HostServiceImpl {
         );
         Ok(Response::new(DeclineOperatorPromptResponse {
             accepted: declined.is_ok(),
+        }))
+    }
+
+    async fn confirm_peer_host_key(
+        &self,
+        request: Request<ConfirmPeerHostKeyRequest>,
+    ) -> Result<Response<ConfirmPeerHostKeyResponse>, Status> {
+        self.record_rpc_activity();
+        let metadata = request.metadata().clone();
+        let req = request.into_inner();
+
+        // The operator's own release, and nobody else's: an agent's confirmation is refused the
+        // way its answer is, and an unresolvable token is still an authentication failure. Kept
+        // a `Status` error rather than an `accepted: false`: a confirmation names no prompt, so
+        // there is no unknown-prompt refusal to ride, and a confused deputy must not read a
+        // refusal as a state of a key.
+        self.operator_only(&req.session_token)?;
+
+        // A key is released only from this machine, like an answer: the dialog that shows the new
+        // fingerprint runs where the operator typed, not on the LAN.
+        tddy_rpc::require_this_machine(&metadata, AN_OPERATOR_PROMPT_ANSWER)?;
+
+        let peer = req.daemon_instance_id.clone();
+        match self
+            .host_key_pins()
+            .confirm_change(&peer, &req.fingerprint, req.step)
+        {
+            Ok(true) => {
+                // Released: the follow tasks show that peer's outstanding prompts again, now
+                // matching, so the dialog learns they may be answered.
+                let _ = self.peer_key_release_sender().send(
+                    crate::peer_prompt_follow::PeerKeyRelease {
+                        peer,
+                        fingerprint: req.fingerprint,
+                    },
+                );
+                Ok(Response::new(ConfirmPeerHostKeyResponse {
+                    released: true,
+                    rejection_reason: String::new(),
+                }))
+            }
+            Ok(false) => Ok(Response::new(ConfirmPeerHostKeyResponse {
+                released: false,
+                rejection_reason: String::new(),
+            })),
+            Err(crate::host_key_pins::PinRefusal::NoChangeWaiting) => {
+                Ok(Response::new(ConfirmPeerHostKeyResponse {
+                    released: false,
+                    rejection_reason:
+                        "no key change is waiting for that peer under that fingerprint".to_string(),
+                }))
+            }
+            Err(crate::host_key_pins::PinRefusal::OutOfOrder) => {
+                Ok(Response::new(ConfirmPeerHostKeyResponse {
+                    released: false,
+                    rejection_reason: "confirm the new key once before confirming it again"
+                        .to_string(),
+                }))
+            }
+            Err(crate::host_key_pins::PinRefusal::Unwritable(reason)) => Err(Status::internal(
+                format!("the peer key pins could not be kept: {reason}"),
+            )),
+        }
+    }
+}
+
+impl HostServiceImpl {
+    /// While an operator's store feed is open, follow every eligible peer's prompt feed with that
+    /// operator's token and merge it into the feed under the peer's id (`#vault-prompt` 4/5).
+    fn spawn_peer_follows(
+        &self,
+        operator_token: &str,
+        tx: UnboundedSender<Result<OperatorPromptUpdate, Status>>,
+    ) {
+        let Some(room) = self.common_room() else {
+            // A daemon with no peers has no feeds to follow: the store carries its own prompts.
+            log::debug!(
+                target: "tddy_daemon::operator_prompt_store",
+                "no common room: no peer prompt feeds to follow"
+            );
+            return;
+        };
+        let local = self.local_instance_id();
+        for peer in self
+            .eligible_instance_ids()
+            .into_iter()
+            .filter(|id| *id != local)
+        {
+            let room = room.clone();
+            // The operator's own token, forwarded as today: the peer resolves it to the same
+            // login this feed was opened for and filters by it, so another operator's prompts
+            // never reach this subscription.
+            let token = operator_token.to_string();
+            let pins = self.host_key_pins();
+            let cache = self.peer_prompt_cache();
+            let releases = self.peer_key_release_sender().subscribe();
+            let tx = tx.clone();
+            tokio::spawn(async move {
+                crate::peer_prompt_follow::follow_peer(crate::peer_prompt_follow::PeerFollow {
+                    room,
+                    service_name: crate::service::SERVICE_NAME,
+                    peer,
+                    operator_token: token,
+                    pins,
+                    cache,
+                    releases,
+                    tx,
+                })
+                .await;
+            });
+        }
+    }
+
+    /// Answer a peer's prompt: check the published key against the pinned one, encrypt the
+    /// plaintext answer under it, and forward only the ciphertext.
+    async fn answer_peer_prompt(
+        &self,
+        metadata: &tddy_rpc::RequestMetadata,
+        req: AnswerOperatorPromptRequest,
+    ) -> Result<Response<AnswerOperatorPromptResponse>, Status> {
+        // Refused the way an unknown prompt is when the caller is not the operator — the same
+        // refusal the browser already handles.
+        match self.operator_only(&req.session_token) {
+            Ok(_) => {}
+            Err(status) if status.code() == tddy_rpc::Code::PermissionDenied => {
+                return Ok(Response::new(AnswerOperatorPromptResponse {
+                    accepted: false,
+                    rejection_reason: crate::host_messages::rejection_reason(
+                        &crate::host_prompts::AnswerRejection::UnknownPrompt,
+                    ),
+                }));
+            }
+            Err(status) => return Err(status),
+        }
+
+        // The answer is plaintext, so it is taken only from this machine.
+        tddy_rpc::require_this_machine(metadata, AN_OPERATOR_PROMPT_ANSWER)?;
+
+        // Only a prompt the follows heard — with the key it was published under — can be
+        // answered: anything else is refused exactly as an unknown prompt is.
+        let peer = req.daemon_instance_id.clone();
+        let known = self
+            .peer_prompt_cache()
+            .lock()
+            .expect("peer prompt cache is not poisoned")
+            .get(&(peer.clone(), req.prompt_id.clone()))
+            .cloned();
+        let Some(known) = known else {
+            return Ok(Response::new(AnswerOperatorPromptResponse {
+                accepted: false,
+                rejection_reason: crate::host_messages::rejection_reason(
+                    &crate::host_prompts::AnswerRejection::UnknownPrompt,
+                ),
+            }));
+        };
+
+        // The standing is what releases the answer. Nothing about the answer is logged here at
+        // any level, deliberately.
+        match self
+            .host_key_pins()
+            .sight(&peer, &known.spki_der, &known.fingerprint)
+        {
+            HostKeyStanding::FirstSight | HostKeyStanding::Matches => {}
+            HostKeyStanding::Changed => {
+                return Ok(Response::new(AnswerOperatorPromptResponse {
+                    accepted: false,
+                    rejection_reason: "that peer's prompt key changed: confirm the new key twice \
+                        before answering"
+                        .to_string(),
+                }));
+            }
+            HostKeyStanding::Mismatched | HostKeyStanding::Unspecified => {
+                return Ok(Response::new(AnswerOperatorPromptResponse {
+                    accepted: false,
+                    rejection_reason: "that prompt's advertised fingerprint is not its key's own: \
+                        it cannot be answered"
+                        .to_string(),
+                }));
+            }
+        }
+
+        let encrypted =
+            match crate::answer_encryption::encrypt_for_host(&known.spki_der, &req.answer) {
+                Ok(encrypted) => encrypted,
+                Err(crate::answer_encryption::AnswerEncryptionError::NotAPublicKey(reason)) => {
+                    return Ok(Response::new(AnswerOperatorPromptResponse {
+                        accepted: false,
+                        rejection_reason: format!(
+                            "that peer published a key answers cannot be encrypted under: {reason}"
+                        ),
+                    }));
+                }
+                Err(crate::answer_encryption::AnswerEncryptionError::TooLong) => {
+                    return Ok(Response::new(AnswerOperatorPromptResponse {
+                        accepted: false,
+                        rejection_reason: "that answer does not fit under that peer's prompt key"
+                            .to_string(),
+                    }));
+                }
+            };
+
+        // Forwarded with the operator's token, as the follows are: the peer answers to its
+        // operator alone, and this token names them. Never plaintext past this point.
+        let forwarded: AnswerHostPromptResponse = match self
+            .rpc_served_by_peer(
+                "AnswerHostPrompt",
+                &peer,
+                &AnswerHostPromptRequest {
+                    session_token: req.session_token,
+                    daemon_instance_id: peer.clone(),
+                    prompt_id: req.prompt_id,
+                    encrypted_answer: encrypted,
+                    decline: false,
+                },
+            )
+            .await?
+        {
+            Some(forwarded) => forwarded,
+            // The peer went away between the follow and the answer: refused as a prompt that is
+            // not there, the way the local path refuses an unknown prompt.
+            None => {
+                return Ok(Response::new(AnswerOperatorPromptResponse {
+                    accepted: false,
+                    rejection_reason: crate::host_messages::rejection_reason(
+                        &crate::host_prompts::AnswerRejection::UnknownPrompt,
+                    ),
+                }));
+            }
+        };
+        Ok(Response::new(AnswerOperatorPromptResponse {
+            accepted: forwarded.accepted,
+            rejection_reason: forwarded.rejection_reason,
+        }))
+    }
+
+    /// Turn a peer's prompt down: the waiting operation stops at once, by a forwarded decline
+    /// that carries no answer (`#vault-prompt` 4/5).
+    async fn decline_peer_prompt(
+        &self,
+        metadata: &tddy_rpc::RequestMetadata,
+        req: DeclineOperatorPromptRequest,
+    ) -> Result<Response<DeclineOperatorPromptResponse>, Status> {
+        // An agent's decline is refused without spending the prompt, the way its answer is — and
+        // an unresolvable token is still an authentication failure, as everywhere else.
+        match self.operator_only(&req.session_token) {
+            Ok(_) => {}
+            Err(status) if status.code() == tddy_rpc::Code::PermissionDenied => {
+                return Ok(Response::new(DeclineOperatorPromptResponse {
+                    accepted: false,
+                }));
+            }
+            Err(status) => return Err(status),
+        }
+
+        tddy_rpc::require_this_machine(metadata, AN_OPERATOR_PROMPT_ANSWER)?;
+
+        // Only a prompt the follows heard can be declined: anything else reads as one that is
+        // not there, the way the local path reads an unknown prompt.
+        let peer = req.daemon_instance_id.clone();
+        if !self
+            .peer_prompt_cache()
+            .lock()
+            .expect("peer prompt cache is not poisoned")
+            .contains_key(&(peer.clone(), req.prompt_id.clone()))
+        {
+            return Ok(Response::new(DeclineOperatorPromptResponse {
+                accepted: false,
+            }));
+        }
+
+        let forwarded: AnswerHostPromptResponse = match self
+            .rpc_served_by_peer(
+                "AnswerHostPrompt",
+                &peer,
+                &AnswerHostPromptRequest {
+                    session_token: req.session_token,
+                    daemon_instance_id: peer.clone(),
+                    prompt_id: req.prompt_id,
+                    encrypted_answer: Vec::new(),
+                    decline: true,
+                },
+            )
+            .await?
+        {
+            Some(forwarded) => forwarded,
+            // The peer went away between the follow and the decline: a prompt that is not there
+            // declines as unaccepted, the way the local path reads an unknown prompt.
+            None => {
+                return Ok(Response::new(DeclineOperatorPromptResponse {
+                    accepted: false,
+                }));
+            }
+        };
+        Ok(Response::new(DeclineOperatorPromptResponse {
+            accepted: forwarded.accepted,
         }))
     }
 }
@@ -254,7 +560,8 @@ async fn pump_operator_prompts(
 }
 
 /// `prompt` as the store shows it. Carries no key material: the answer travels in plaintext over
-/// the local link, so there is nothing to encrypt it under.
+/// the local link, so there is nothing to encrypt it under. This daemon's own prompts carry no
+/// fingerprint and no standing — nothing is encrypted, nothing is pinned.
 fn as_shown(prompt: &PendingPrompt, daemon_instance_id: &str) -> OperatorPrompt {
     OperatorPrompt {
         prompt_id: prompt.prompt_id.clone(),
@@ -272,6 +579,8 @@ fn as_shown(prompt: &PendingPrompt, daemon_instance_id: &str) -> OperatorPrompt 
             .as_ref()
             .map(|context| crate::host_prompt_stream::wire_operation(context.operation))
             .unwrap_or(HostPromptOperation::Unspecified) as i32,
+        host_key_fingerprint: String::new(),
+        standing: HostKeyStanding::Unspecified as i32,
     }
 }
 

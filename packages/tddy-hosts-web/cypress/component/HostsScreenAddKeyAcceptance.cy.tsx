@@ -2,17 +2,16 @@
  * Cypress component acceptance: the add-key action on a host row.
  *
  * This is the surface that *starts* the whole node. The daemon can serve the round trip — raise a
- * prompt, take an encrypted answer, unlock a key, hand it to the agent — but until something in the
- * browser issues `AddHostKey` none of it is reachable by an operator.
+ * prompt, take a plaintext answer, encrypt it for a peer, unlock a key, hand it to the agent — but
+ * until something in the browser issues `AddHostKey` none of it is reachable by an operator.
  *
  * The action is mounted on its own rather than through `HostsScreen`, the way
  * `HostsScreenSshAgentAcceptance` mounts `HostRowSshAgent`: a failure in the action's own behaviour
  * should name this node, not the one that assembles rows.
  *
- * **What this file deliberately does not test.** Letting the prompt subscription go is invisible
- * here — `createRouterTransport` propagates neither an abort nor a consumer's `break` to the server
- * handler, so no counter on this fake can fall back when a stream closes. That property is pinned by
- * `src/rpc/hostPromptsSubscription.test.ts` instead.
+ * The prompt and its answer travel through the serving daemon's prompt store (`#vault-prompt`
+ * 4/5): the store takes the answer in plaintext, and the browser encrypts, fingerprints and pins
+ * nothing.
  *
  * Feature: docs/ft/web/hosts-screen-add-key.md
  */
@@ -27,33 +26,32 @@ import {
   SshAgentKeySchema,
   type HostSshAgent,
 } from "tddy-client-web/gen/host_pb";
+import { HostKeyStanding } from "tddy-client-web/gen/operator_prompts_pb";
+import { anOperatorPromptStore, type OperatorPromptStoreDouble } from "tddy-client-web/testkit";
 import { HostAddKeyAction } from "../../src/HostAddKeyAction";
 import { HostRowSshAgent } from "../../src/HostRowSshAgent";
-import { aHostPromptFeed, type HostPromptFeed } from "../support/rpc/hostPromptFeed";
+import { byTestId } from "../support/testIds";
 import {
   hostAddKeyOutcome,
   hostAddKeyPage as addKey,
   hostPassphraseDialogPage as dialog,
 } from "../support/pages/hostsScreenPage";
-import { anRsaOaepPublicKey, fingerprintOf, hostKeyPins } from "../support/hostKeys";
 
 const HOST = "workstation-1";
 const KEY_PATH = "/home/ada/.ssh/id_ed25519";
 const ADDED_FINGERPRINT = "SHA256:JfISx02kSjWJevGy/MjUdXCv76HaRM3YkYNvepTyHD8";
 const PASSPHRASE = "correct horse battery staple";
-/** A key this browser once pinned for the host, before the key it is being shown now. */
-const A_PREVIOUSLY_PINNED_KEY = "SHA256:9WK1EJ1YHXbCP9V0Y13uwbHFuqWFcAe1eFf0kSPn5Ok";
+/** The key a peer publishes with its prompt, not the one pinned for it. */
+const THE_NEW_KEY = "SHA256:3q2+7wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
 
-/**
- * Real key material for the host, and for a peer standing in front of it.
- *
- * Not a stand-in byte string: the browser now fingerprints the key a prompt carries and refuses a
- * prompt that advertises a fingerprint of anything else, so a fake key needs a real digest — and a
- * substitution needs a second key that is genuinely a different one.
- */
-let hostPublicKey: Uint8Array;
-let hostKeyFingerprint: string;
-let aPeersPublicKey: Uint8Array;
+/** How long the surface has to open the store's feed — an in-memory stream opens in milliseconds. */
+const STORE_SUBSCRIPTION_TIMEOUT_MS = 1500;
+const NO_STORE_SUBSCRIPTION =
+  "the surface never subscribed to the serving daemon's prompt store (OperatorPromptService.StreamOperatorPrompts)";
+
+const keyChangedNotice = () => byTestId("operator-prompt-key-changed");
+const confirmKey = () => byTestId("operator-prompt-confirm-key");
+const keyMismatchedNotice = () => byTestId("operator-prompt-key-mismatched");
 
 // ---------------------------------------------------------------------------
 // Fixtures
@@ -84,28 +82,32 @@ function noAgent(): HostSshAgent {
  * `AddHostKey` returns only when the add has succeeded or failed, so this handler standing in for a
  * completed round trip is what the real call looks like from the browser.
  */
-function aBackendThatAdds(feed: HostPromptFeed): InMemoryRpcBackend {
-  return anInMemoryRpcBackend().implement(HostService, {
-    ...feed.handlers,
-    addHostKey: async () => ({
-      added: true,
-      outcome: AddHostKeyOutcome.ADDED,
-      fingerprint: ADDED_FINGERPRINT,
-      failureReason: "",
-    }),
-  });
+function aBackendThatAdds(store: OperatorPromptStoreDouble): InMemoryRpcBackend {
+  return anInMemoryRpcBackend()
+    .implement(HostService, {
+      addHostKey: async () => ({
+        added: true,
+        outcome: AddHostKeyOutcome.ADDED,
+        fingerprint: ADDED_FINGERPRINT,
+        failureReason: "",
+      }),
+      listHostKeyCandidates: async () => ({ candidates: [] }),
+    })
+    .implement(store.service, store.handlers);
 }
 
 /**
  * A daemon that raises a prompt and then stays blocked on the answer — the state an operator is
  * actually looking at while the dialog is up.
  */
-function aBackendAwaitingAnAnswer(feed: HostPromptFeed): InMemoryRpcBackend {
-  return anInMemoryRpcBackend().implement(HostService, {
-    ...feed.handlers,
-    // Never settles: the host is waiting on the passphrase, which is the whole point of the prompt.
-    addHostKey: () => new Promise(() => undefined),
-  });
+function aBackendAwaitingAnAnswer(store: OperatorPromptStoreDouble): InMemoryRpcBackend {
+  return anInMemoryRpcBackend()
+    .implement(HostService, {
+      // Never settles: the host is waiting on the passphrase, which is the whole point of the prompt.
+      addHostKey: () => new Promise(() => undefined),
+      listHostKeyCandidates: async () => ({ candidates: [] }),
+    })
+    .implement(store.service, store.handlers);
 }
 
 function mountAction(sshAgent: HostSshAgent, backend: InMemoryRpcBackend) {
@@ -127,27 +129,23 @@ function mountRow(sshAgent: HostSshAgent, backend: InMemoryRpcBackend) {
     ] });
 }
 
-/**
- * The operator names a key and starts the add; the host then raises its passphrase question.
- *
- * `advertisedFingerprint` is stated separately from `key` because the two are separate fields on the
- * wire, and a peer that substitutes one can leave the other alone — which is the whole subject of
- * the tests below.
- */
+/** The operator names a key and starts the add; the serving daemon then raises its question. */
 function theHostAsksForAPassphrase(
-  feed: HostPromptFeed,
-  key: Uint8Array,
-  advertisedFingerprint: string,
+  store: OperatorPromptStoreDouble,
+  standing?: HostKeyStanding,
+  fingerprint?: string,
 ) {
   addKey.addKey(HOST, KEY_PATH);
-  cy.wrap(feed).should((f: HostPromptFeed) => expect(f.subscriptionCount()).to.equal(1));
+  cy.wrap(null, { timeout: STORE_SUBSCRIPTION_TIMEOUT_MS }).should(() =>
+    expect(store.subscriptionCount(), NO_STORE_SUBSCRIPTION).to.be.at.least(1),
+  );
   cy.then(() => {
-    feed.raise({
+    store.raise({
       promptId: "prompt-1",
       daemonInstanceId: HOST,
       subject: KEY_PATH,
-      hostPublicKey: key,
-      hostPublicKeyFingerprint: advertisedFingerprint,
+      hostKeyFingerprint: fingerprint,
+      standing,
     });
   });
 }
@@ -155,28 +153,13 @@ function theHostAsksForAPassphrase(
 // ---------------------------------------------------------------------------
 
 describe("Hosts screen add key", () => {
-  before(() => {
-    cy.wrap(anRsaOaepPublicKey())
-      .then((spkiDer) => {
-        hostPublicKey = spkiDer as unknown as Uint8Array;
-        return fingerprintOf(hostPublicKey);
-      })
-      .then((fingerprint) => {
-        hostKeyFingerprint = fingerprint as unknown as string;
-        return anRsaOaepPublicKey();
-      })
-      .then((spkiDer) => {
-        aPeersPublicKey = spkiDer as unknown as Uint8Array;
-      });
-  });
-
   beforeEach(() => {
     cy.clearLocalStorage();
   });
 
   it("offers to add a key when an ssh-agent is reachable", () => {
     // Given a host whose agent answered and is holding nothing
-    const backend = aBackendThatAdds(aHostPromptFeed());
+    const backend = aBackendThatAdds(anOperatorPromptStore());
 
     // When its row renders
     mountAction(anEmptyAgent(), backend);
@@ -189,7 +172,7 @@ describe("Hosts screen add key", () => {
 
   it("offers to add a key to an agent that is already holding one", () => {
     // Given an agent already holding a key — a host commonly needs a second
-    const backend = aBackendThatAdds(aHostPromptFeed());
+    const backend = aBackendThatAdds(anOperatorPromptStore());
 
     // When its row renders
     mountAction(anAgentHolding(ADDED_FINGERPRINT), backend);
@@ -209,12 +192,12 @@ describe("Hosts screen add key", () => {
    */
   it("offers the add only where there is an agent to add to", () => {
     // Given a host whose agent answered, the add is offered
-    mountAction(anEmptyAgent(), aBackendThatAdds(aHostPromptFeed()));
+    mountAction(anEmptyAgent(), aBackendThatAdds(anOperatorPromptStore()));
     addKey.action(HOST).should("exist");
 
     // Given a host whose agent did not answer, there is no add-key control at all. That host needs
     // an agent started; a control that could only ever fail is worse than none.
-    mountAction(noAgent(), aBackendThatAdds(aHostPromptFeed()));
+    mountAction(noAgent(), aBackendThatAdds(anOperatorPromptStore()));
     addKey.action(HOST).should("not.exist");
   });
 
@@ -228,7 +211,7 @@ describe("Hosts screen add key", () => {
    */
   it("offers the add on the row of a host whose agent is reachable", () => {
     // Given a host whose agent answered and is holding nothing
-    const backend = aBackendThatAdds(aHostPromptFeed());
+    const backend = aBackendThatAdds(anOperatorPromptStore());
 
     // When the whole ssh-agent cell of its row renders
     mountRow(anEmptyAgent(), backend);
@@ -243,8 +226,8 @@ describe("Hosts screen add key", () => {
 
   it("asks the host to load the key the operator named", () => {
     // Given a host that will accept the add
-    const feed = aHostPromptFeed();
-    const backend = aBackendThatAdds(feed);
+    const store = anOperatorPromptStore();
+    const backend = aBackendThatAdds(store);
     mountAction(anEmptyAgent(), backend);
 
     // When the operator names a key and starts the add
@@ -262,20 +245,19 @@ describe("Hosts screen add key", () => {
 
   it("raises the passphrase dialog for the key the host asks about", () => {
     // Given an add in flight, with the host blocked on an answer
-    const feed = aHostPromptFeed();
-    mountAction(anEmptyAgent(), aBackendAwaitingAnAnswer(feed));
+    const store = anOperatorPromptStore();
+    mountAction(anEmptyAgent(), aBackendAwaitingAnAnswer(store));
 
-    // When the host raises its passphrase question, publishing its key
-    theHostAsksForAPassphrase(feed, hostPublicKey, hostKeyFingerprint);
+    // When the serving daemon raises its passphrase question
+    theHostAsksForAPassphrase(store);
 
-    // Then the operator sees the dialog, naming the host, the key and the fingerprint to verify —
-    // the fingerprint of the key that arrived, which is the one their passphrase is encrypted under
-    dialog.root(HOST).should("contain.text", KEY_PATH).and("contain.text", hostKeyFingerprint);
+    // Then the operator sees the dialog, naming the host and the key
+    dialog.root(HOST).should("contain.text", KEY_PATH);
   });
 
   it("confirms the key the agent is now holding once the add succeeds", () => {
     // Given a host that accepts the add and reports the identity it took
-    const backend = aBackendThatAdds(aHostPromptFeed());
+    const backend = aBackendThatAdds(anOperatorPromptStore());
     mountAction(anEmptyAgent(), backend);
 
     // When the operator adds a key
@@ -288,137 +270,57 @@ describe("Hosts screen add key", () => {
 });
 
 // ---------------------------------------------------------------------------
-// The key the answer is encrypted under, versus the fingerprint beside it
+// A peer's prompt key, as the store shows it
 // ---------------------------------------------------------------------------
 
-/**
- * A prompt carries a key *and* a fingerprint string, and only the key encrypts anything. Both ride
- * the common room, which the trust model calls a trusted peer group and **not** an authenticated
- * one — so the string is a claim, and a public one an active peer can replay unchanged next to its
- * own key. These tests are the browser refusing to take that claim on trust.
- */
-describe("Hosts screen add key — the key a prompt actually carries", () => {
-  before(() => {
-    cy.wrap(anRsaOaepPublicKey())
-      .then((spkiDer) => {
-        hostPublicKey = spkiDer as unknown as Uint8Array;
-        return fingerprintOf(hostPublicKey);
-      })
-      .then((fingerprint) => {
-        hostKeyFingerprint = fingerprint as unknown as string;
-        return anRsaOaepPublicKey();
-      })
-      .then((spkiDer) => {
-        aPeersPublicKey = spkiDer as unknown as Uint8Array;
-      });
-  });
-
+describe("Hosts screen add key — a peer's changed key", () => {
   beforeEach(() => {
     cy.clearLocalStorage();
   });
 
-  it("refuses a prompt whose key is not the key its fingerprint describes", () => {
-    // Given an add in flight on a host this browser has never seen
-    const feed = aHostPromptFeed();
-    mountAction(anEmptyAgent(), aBackendAwaitingAnAnswer(feed));
+  it("blocks a changed peer key until the operator confirms it twice, then answers", () => {
+    // Given an add in flight, with a peer blocked on an answer under a key that is not the pinned one
+    const store = anOperatorPromptStore();
+    const backend = aBackendAwaitingAnAnswer(store);
+    mountAction(anEmptyAgent(), backend);
+    theHostAsksForAPassphrase(store, HostKeyStanding.CHANGED, THE_NEW_KEY);
 
-    // When the prompt arrives carrying one key while advertising the fingerprint of another
-    theHostAsksForAPassphrase(feed, aPeersPublicKey, hostKeyFingerprint);
-
-    // Then nothing may be sent. A host describing its own key gets it right, so the two halves
-    // disagreeing is a frame that was rewritten in flight — not a first sighting to be pinned.
-    dialog.mismatchWarning().should("exist");
+    // Then the dialog shows the change and the new key, and nothing can be sent yet
+    keyChangedNotice().should("be.visible").and("contain.text", THE_NEW_KEY);
     dialog.submit().should("be.disabled");
-  });
 
-  it("catches this hosts own fingerprint replayed beside another key", () => {
-    // Given this browser pinned the host's key on an earlier prompt it answered
-    const feed = aHostPromptFeed();
-    mountAction(anEmptyAgent(), aBackendAwaitingAnAnswer(feed));
-    hostKeyPins.pin(HOST, hostKeyFingerprint);
+    // When the operator confirms the change once
+    confirmKey().click();
 
-    // When a peer replays that fingerprint — public, non-secret, and the very string the operator
-    // verified out of band — beside its own key
-    theHostAsksForAPassphrase(feed, aPeersPublicKey, hostKeyFingerprint);
-
-    // Then the substitution is caught rather than reading as the key that was pinned. This is the
-    // whole of what pinning buys: the pin records the key that encrypts, so a replayed string
-    // cannot stand in for it.
-    dialog.mismatchWarning().should("exist");
+    // Then it still cannot be sent: one confirmation releases nothing
+    cy.wrap(null).should(() => expect(store.confirmations()).to.have.length(1));
     dialog.submit().should("be.disabled");
-  });
-});
 
-// ---------------------------------------------------------------------------
-// A host key that legitimately rotated
-// ---------------------------------------------------------------------------
-
-/**
- * A pin that can never be replaced locks the operator out: a host that regenerated
- * `host-prompt-key.pem` blocks every prompt from then on, with no remedy short of clearing browser
- * storage. The PRD's committed design is that a changed key blocks **and the operator can accept
- * the new one explicitly**.
- */
-describe("Hosts screen add key — accepting a rotated host key", () => {
-  before(() => {
-    cy.wrap(anRsaOaepPublicKey())
-      .then((spkiDer) => {
-        hostPublicKey = spkiDer as unknown as Uint8Array;
-        return fingerprintOf(hostPublicKey);
-      })
-      .then((fingerprint) => {
-        hostKeyFingerprint = fingerprint as unknown as string;
-      });
-  });
-
-  beforeEach(() => {
-    cy.clearLocalStorage();
-  });
-
-  it("blocks a changed host key until the operator accepts it", () => {
-    // Given this browser pinned a different key for the host, which has since regenerated its own
-    const feed = aHostPromptFeed();
-    mountAction(anEmptyAgent(), aBackendAwaitingAnAnswer(feed));
-    hostKeyPins.pin(HOST, A_PREVIOUSLY_PINNED_KEY);
-    theHostAsksForAPassphrase(feed, hostPublicKey, hostKeyFingerprint);
-    dialog.changedWarning().should("exist");
-
-    // When the operator states they verified the new key with the host, and accepts it
-    dialog.acceptChangedKey();
+    // When the operator confirms it again, and answers
+    confirmKey().click();
+    keyChangedNotice().should("not.exist");
     dialog.input().type(PASSPHRASE);
+    dialog.submit().click();
 
-    // Then the answer can go — the operator has a way through a legitimate rotation
-    dialog.submit().should("not.be.disabled");
+    // Then the store was sent the passphrase for that prompt — and only after both confirmations
+    cy.wrap(null).should(() => {
+      expect(store.confirmations()).to.deep.equal([
+        { daemonInstanceId: HOST, fingerprint: THE_NEW_KEY, step: 1 },
+        { daemonInstanceId: HOST, fingerprint: THE_NEW_KEY, step: 2 },
+      ]);
+      expect(store.answers().map(({ answer }) => answer)).to.deep.equal([PASSPHRASE]);
+    });
   });
 
-  it("refuses to accept a changed key on the accept button alone", () => {
-    // Given a changed key
-    const feed = aHostPromptFeed();
-    mountAction(anEmptyAgent(), aBackendAwaitingAnAnswer(feed));
-    hostKeyPins.pin(HOST, A_PREVIOUSLY_PINNED_KEY);
+  it("never answers a prompt whose fingerprint is not its key's own", () => {
+    // Given an add in flight, with a prompt the store flags as mismatched
+    const store = anOperatorPromptStore();
+    mountAction(anEmptyAgent(), aBackendAwaitingAnAnswer(store));
+    theHostAsksForAPassphrase(store, HostKeyStanding.MISMATCHED, "SHA256:not-this-keys-fingerprint");
 
-    // When the prompt arrives
-    theHostAsksForAPassphrase(feed, hostPublicKey, hostKeyFingerprint);
-
-    // Then accepting takes a deliberate statement first. A one-click dismissal beside a warning is
-    // a warning nobody reads, and this is the one moment the operator is the only check there is.
-    dialog.acceptChangedKeyButton().should("be.disabled");
+    // Then the dialog says the key cannot be answered, and nothing can be sent
+    keyMismatchedNotice().should("exist");
     dialog.submit().should("be.disabled");
-  });
-
-  it("records the accepted key as the pin the next prompt is compared against", () => {
-    // Given a changed key the operator is looking at
-    const feed = aHostPromptFeed();
-    mountAction(anEmptyAgent(), aBackendAwaitingAnAnswer(feed));
-    hostKeyPins.pin(HOST, A_PREVIOUSLY_PINNED_KEY);
-    theHostAsksForAPassphrase(feed, hostPublicKey, hostKeyFingerprint);
-
-    // When they accept it
-    dialog.acceptChangedKey();
-
-    // Then the new key is pinned outright, not the old pin merely dropped: dropping it would
-    // silently accept whichever key turned up next, which is the sighting nobody looked at
-    hostKeyPins.expectPinned(HOST, hostKeyFingerprint);
   });
 });
 
@@ -426,54 +328,47 @@ describe("Hosts screen add key — accepting a rotated host key", () => {
 // What the host said about the answer
 // ---------------------------------------------------------------------------
 
-/** A daemon that takes the answer and refuses it, the way an expired prompt is refused. */
-function aBackendRefusingTheAnswer(feed: HostPromptFeed, rejectionReason: string) {
-  return anInMemoryRpcBackend().implement(HostService, {
-    ...feed.handlers,
-    addHostKey: () => new Promise(() => undefined),
-    answerHostPrompt: async () => ({ accepted: false, rejectionReason }),
-  });
+/** A store that takes the answer and refuses it, the way an expired prompt is refused. */
+function aStoreRefusingTheAnswer(rejectionReason: string): OperatorPromptStoreDouble {
+  const store = anOperatorPromptStore();
+  const { streamOperatorPrompts } = store.handlers as {
+    streamOperatorPrompts: () => AsyncGenerator<unknown>;
+  };
+  return {
+    ...store,
+    handlers: {
+      ...store.handlers,
+      streamOperatorPrompts,
+      answerOperatorPrompt: async () => ({ accepted: false, rejectionReason }),
+    },
+  };
 }
 
 describe("Hosts screen add key — a refused answer", () => {
-  before(() => {
-    cy.wrap(anRsaOaepPublicKey())
-      .then((spkiDer) => {
-        hostPublicKey = spkiDer as unknown as Uint8Array;
-        return fingerprintOf(hostPublicKey);
-      })
-      .then((fingerprint) => {
-        hostKeyFingerprint = fingerprint as unknown as string;
-      });
-  });
-
   beforeEach(() => {
     cy.clearLocalStorage();
   });
 
-  it("tells the operator when the host refused the answer, and why", () => {
-    // Given a host that will refuse the answer because its prompt expired
-    const feed = aHostPromptFeed();
-    mountAction(
-      anEmptyAgent(),
-      aBackendRefusingTheAnswer(feed, "this prompt expired before the answer arrived"),
-    );
-    theHostAsksForAPassphrase(feed, hostPublicKey, hostKeyFingerprint);
+  it("tells the operator when the store refused the answer, and why", () => {
+    // Given a prompt the store will refuse because it expired
+    const store = aStoreRefusingTheAnswer("this prompt expired before the answer arrived");
+    mountAction(anEmptyAgent(), aBackendAwaitingAnAnswer(store));
+    theHostAsksForAPassphrase(store);
 
     // When the operator answers it
     dialog.input().type(PASSPHRASE);
     dialog.submit().click();
 
-    // Then the refusal reaches them. The dialog is already gone by the time the host answers, so a
+    // Then the refusal reaches them. The dialog is already gone by the time the store answers, so a
     // response nobody reads leaves an operator watching a row that will never say anything again.
     hostAddKeyOutcome.saying(HOST, /expired/i);
   });
 
   it("ends the add when the operator cancels the dialog, so the row can be used again", () => {
     // Given a host blocked on an answer — `AddHostKey` does not return until the prompt is resolved
-    const feed = aHostPromptFeed();
-    mountAction(anEmptyAgent(), aBackendAwaitingAnAnswer(feed));
-    theHostAsksForAPassphrase(feed, hostPublicKey, hostKeyFingerprint);
+    const store = anOperatorPromptStore();
+    mountAction(anEmptyAgent(), aBackendAwaitingAnAnswer(store));
+    theHostAsksForAPassphrase(store);
 
     // When the operator cancels instead of answering
     dialog.cancel().click();

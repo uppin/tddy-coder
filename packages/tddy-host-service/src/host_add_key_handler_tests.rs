@@ -317,6 +317,7 @@ impl HostWithAnEncryptedKey {
                 daemon_instance_id: String::new(),
                 prompt_id: prompt_id.to_string(),
                 encrypted_answer: ciphertext,
+                decline: false,
             }))
             .await
             .expect("a valid session may answer a prompt")
@@ -639,6 +640,7 @@ async fn answer_host_prompt_rejects_an_invalid_token() {
             daemon_instance_id: String::new(),
             prompt_id: "any-prompt".to_string(),
             encrypted_answer: vec![1, 2, 3],
+            decline: false,
         }))
         .await;
 
@@ -1041,6 +1043,7 @@ async fn refuses_an_answer_addressed_to_a_host_this_daemon_does_not_know() {
             daemon_instance_id: AN_UNKNOWN_HOST.to_string(),
             prompt_id: "a-prompt-on-another-host".to_string(),
             encrypted_answer: a_meaningless_answer(),
+            decline: false,
         }))
         .await;
 

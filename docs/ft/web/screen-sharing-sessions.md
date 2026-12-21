@@ -489,8 +489,10 @@ encrypted the same way every host-prompt answer is:
 1. The daemon raises the question on that host's encrypted prompt channel, stamped with the GitHub
    user whose call is blocked on it. Nobody else is shown the question and nobody else can spend its
    one answer.
-2. The browser encrypts the answer under the public key the host published with the question, having
-   first checked that key against the one it pinned for this host.
+2. The operator answers in plaintext to their serving daemon's prompt store, over the local link;
+   for a peer's desktop the serving daemon encrypts the answer under the public key the host
+   published with the question, having first checked that key against the one it pinned for that
+   peer.
 3. The daemon decrypts it and hands the username, domain and password to the bridge on the bridge's
    **stdin**. Nothing else of the answer reaches the bridge, and none of it appears in a process
    argument.

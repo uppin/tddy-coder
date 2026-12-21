@@ -96,19 +96,19 @@ model](../../../docs/ft/web/projects-screen-multi-host.md#trust-model) is explic
 "a trusted peer group, not a cryptographically authenticated one". Encrypting under the addressed
 host's public key removes that exposure.
 
-`PublishedKey` carries the **SPKI DER** (what `SubtleCrypto.importKey("spki", …)` expects) and
-`spki_fingerprint`, a `SHA256:<base64-no-pad>` digest over those same bytes. The name is deliberate:
-node 5 has a `fingerprint_of` over different bytes, and two same-named functions producing different
-digests over "a key" is a collision worth removing.
+`PublishedKey` carries the **SPKI DER** and `spki_fingerprint`, a `SHA256:<base64-no-pad>`
+digest over those same bytes. The name is deliberate: node 5 has a `fingerprint_of` over different
+bytes, and two same-named functions producing different digests over "a key" is a collision worth
+removing.
 
 **2048-bit RSA-OAEP (SHA-256), no hybrid envelope.** A 2048-bit OAEP payload carries ~190 bytes,
-comfortably more than any passphrase, at the size every `SubtleCrypto` implementation supports
-without argument. An AEAD envelope would be more code for no benefit at this size.
+comfortably more than any passphrase. An AEAD envelope would be more code for no benefit at this
+size.
 
 **What it defends against, and what it does not.** It defeats a *passive* relay outright. It does
-not, by itself, defeat an *active* peer, because the client learns the public key over the same
-unauthenticated channel: a participant advertising itself as `daemon-<instance_id>` can publish its
-own key. That is bounded on the client, by key continuity plus a fingerprint an operator can verify
+not, by itself, defeat an *active* peer, because the serving daemon learns the public key over the
+same unauthenticated channel: a participant advertising itself as `daemon-<instance_id>` can publish
+its own key. That is bounded by key continuity plus a fingerprint an operator can verify
 out of band — see [`packages/tddy-hosts-web/docs/hosts-screen.md` § Host key
 trust](../../tddy-hosts-web/docs/hosts-screen.md#host-key-trust). It is the most arguable decision in this
 flow, and it is a bound rather than a fix.
@@ -281,7 +281,7 @@ which has **no fixed release upstream**. The mitigations are recorded with the a
 **Only the agent is a double.** A test that handed the handler a plaintext passphrase and called it
 encrypted would prove nothing about the path this exists to build, so `encrypted_for` goes through
 the **`rsa` crate's public API directly** rather than through anything in this workspace: the test
-pins the *format* `SubtleCrypto` produces — SPKI DER in, RSA-OAEP(SHA-256) out — instead of proving
+pins the wire *format* — SPKI DER in, RSA-OAEP(SHA-256) out — instead of proving
 that we agree with ourselves. Fixture keys are generated per run, because key material checked into a
 repository is key material in every clone of it.
 

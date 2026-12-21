@@ -121,6 +121,7 @@ describe("A session waiting on its owner's credential vault", () => {
           daemonInstanceId: THIS_HOST.instanceId,
           promptId: PROMPT_ID,
           answer: PASSPHRASE,
+          answerBytes: new TextEncoder().encode(PASSPHRASE),
         },
       ]),
     );

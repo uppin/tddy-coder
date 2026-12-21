@@ -36,12 +36,6 @@ export interface HostPromptFrame {
   readonly hostPublicKeyFingerprint: string;
   /** Defaults to a minute out, which is what a live daemon stamps. */
   readonly expiresAtUnixMs?: number;
-  /**
-   * `DESKTOP_CREDENTIALS` only (`#host-desktops 8/8`): the sign-in methods the desktop advertises,
-   * as `screen_sharing.proto`'s `DesktopAuthMethod` values. Defaults to none, which is what every
-   * other kind carries.
-   */
-  readonly offeredAuthMethods?: readonly number[];
 }
 
 export interface HostPromptFeed {
@@ -97,7 +91,6 @@ export function aHostPromptFeed(): HostPromptFeed {
         hostPublicKey: frame.hostPublicKey,
         hostPublicKeyFingerprint: frame.hostPublicKeyFingerprint,
         expiresAtUnixMs: BigInt(frame.expiresAtUnixMs ?? Date.now() + 60_000),
-        offeredAuthMethods: [...(frame.offeredAuthMethods ?? [])],
       });
       deliverToSubscriber.forEach((deliver) => deliver(event));
     },

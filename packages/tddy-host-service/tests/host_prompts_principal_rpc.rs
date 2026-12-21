@@ -89,6 +89,7 @@ impl AHost {
                 daemon_instance_id: String::new(),
                 prompt_id: prompt_id.to_string(),
                 encrypted_answer: b"ciphertext".to_vec(),
+                decline: false,
             }))
             .await
             .expect("an answer is a response, refused or not")

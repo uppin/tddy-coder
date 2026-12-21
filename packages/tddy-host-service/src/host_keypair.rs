@@ -175,7 +175,7 @@ impl HostKeypair for FileHostKeypair {
 /// Named for the bytes it digests, because it is **not** the only `fingerprint_of` in this crate:
 /// [`crate::ssh_agent`] has one that digests an SSH public-key blob. Two same-named functions over
 /// different inputs are a trap, and the two are never interchangeable.
-fn spki_fingerprint(spki_der: &[u8]) -> String {
+pub(crate) fn spki_fingerprint(spki_der: &[u8]) -> String {
     use base64::Engine;
     use sha2::Digest;
 

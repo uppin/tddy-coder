@@ -78,6 +78,11 @@ impl HostServiceImpl {
                 Arc::new(SystemClock),
             )),
             host_prompts: Arc::new(crate::host_prompts::InMemoryHostPromptRegistry::new()),
+            // Alongside the host registry, so the pin file the store answers peers' prompts
+            // under survives with the rest of this daemon's data (`#vault-prompt` 4/5).
+            host_key_pins: Arc::new(crate::host_key_pins::HostKeyPins::open(tddy_data_dir)),
+            peer_prompts: Arc::new(crate::peer_prompt_follow::PeerPromptCache::default()),
+            peer_key_releases: tokio::sync::broadcast::channel(16).0,
             // Alongside the host registry, and generated on first use rather than here: a host
             // whose operator never adds a key never pays for an RSA keygen.
             host_keypair: Arc::new(crate::host_keypair::FileHostKeypair::new(registry_dir)),
@@ -144,6 +149,14 @@ impl HostServiceImpl {
     #[must_use]
     pub fn with_host_prompts(mut self, host_prompts: Arc<dyn HostPromptRegistry>) -> Self {
         self.host_prompts = host_prompts;
+        self
+    }
+
+    /// Pin the prompt keys peers publish in `pins` (builder; `#vault-prompt` 4/5): the store
+    /// encrypts a peer's answer only under a key that stands first-sight or matching there.
+    #[must_use]
+    pub fn with_host_key_pins(mut self, pins: Arc<crate::host_key_pins::HostKeyPins>) -> Self {
+        self.host_key_pins = pins;
         self
     }
 
@@ -273,6 +286,29 @@ impl HostServiceImpl {
     #[must_use]
     pub fn host_prompts(&self) -> Arc<dyn HostPromptRegistry> {
         Arc::clone(&self.host_prompts)
+    }
+
+    /// The pins the store answers peers' prompts under (`#vault-prompt` 4/5).
+    #[must_use]
+    pub fn host_key_pins(&self) -> Arc<crate::host_key_pins::HostKeyPins> {
+        Arc::clone(&self.host_key_pins)
+    }
+
+    /// The peers' prompts the follow tasks have heard, keyed `(peer, prompt_id)`.
+    pub(crate) fn peer_prompt_cache(&self) -> Arc<crate::peer_prompt_follow::PeerPromptCache> {
+        Arc::clone(&self.peer_prompts)
+    }
+
+    /// A release of a peer's changed key, for the follow tasks to re-issue under.
+    pub(crate) fn peer_key_release_sender(
+        &self,
+    ) -> tokio::sync::broadcast::Sender<crate::peer_prompt_follow::PeerKeyRelease> {
+        self.peer_key_releases.clone()
+    }
+
+    /// The common room peer calls travel over, when this daemon has peers.
+    pub(crate) fn common_room(&self) -> Option<tddy_daemon_kernel::peer_forwarding::CommonRoom> {
+        self.common_room_livekit_room.clone()
     }
 
     /// The routing id this service answers to — what a caller puts in `daemon_instance_id` to
