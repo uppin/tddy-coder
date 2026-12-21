@@ -52,13 +52,6 @@ const ALLOWED: &[Allowed] = &[
         reason: "a target tab mints on its target, through the target's shell (`target: Some`), \
                  never on this host",
     },
-    Allowed {
-        file: "src/opencode_cli_spawn/restore_tabs/new_tab.rs",
-        code: "as_user: None,",
-        reason: "TODO(supervised-agent-tab), the tabs PR: a new agent tab has no OS user threaded \
-                 to it yet, so it resolves its binary and mints as this daemon; removed when tabs \
-                 take the session's user",
-    },
 ];
 
 fn is_allowed(line: &ProductionLine) -> bool {

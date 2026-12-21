@@ -92,17 +92,24 @@ pub(crate) async fn new_agent_tab_as(
     coding_agents: &HostCodingAgents,
     kind: &str,
     worktree: &Path,
-    _as_user: Option<(&str, &dyn RemoteShell)>,
+    as_user: Option<(&str, &dyn RemoteShell)>,
 ) -> Result<NewAgentTab, Status> {
     let spec = coding_agents
         .agents()
         .for_session_type(kind)
         .ok_or_else(|| Status::invalid_argument(format!("unknown terminal kind {kind:?}")))?;
-    // The binary is the agent spec's, resolved on this host (`#agent-tools 19/19`): its
-    // `binary.env`, then the host's search, refusing what is found nowhere.
-    let agent = coding_agents
-        .resolve(&spec.id, None)
-        .map_err(|e| Status::failed_precondition(e.to_string()))?;
+    // The binary is the agent spec's (`#agent-tools 19/19`): on a supervised host, the one the
+    // user's own shell finds; otherwise resolved on this host — its `binary.env`, then the host's
+    // search — refusing what is found nowhere.
+    let agent = match as_user {
+        Some((os_user, shell)) => {
+            coding_agents
+                .resolve_for_user(&spec.id, None, os_user, shell)
+                .await
+        }
+        None => coding_agents.resolve(&spec.id, None),
+    }
+    .map_err(|e| Status::failed_precondition(e.to_string()))?;
     let fresh_id = uuid::Uuid::now_v7().to_string();
     let conversation = start_conversation(ConversationStart {
         spec: &agent.spec,
@@ -112,9 +119,7 @@ pub(crate) async fn new_agent_tab_as(
         env: &[],
         session_id: &fresh_id,
         target: None,
-        // TODO(supervised-agent-tab): a new agent tab resolves its binary and mints its chat as
-        // this daemon; on a supervised host it must take the session's OS user, as a start does.
-        as_user: None,
+        as_user: as_user.map(|(_, shell)| shell),
     })
     .await?;
     let conversation_id = conversation.usage_id().map_or(fresh_id, str::to_string);
