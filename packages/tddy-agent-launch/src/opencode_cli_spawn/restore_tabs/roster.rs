@@ -262,6 +262,7 @@ async fn start_under_id(
             &tab.terminal_id,
             restore.worktree.to_path_buf(),
             terminal,
+            Some(restore.os_user),
         )
         .await?;
     Ok(())

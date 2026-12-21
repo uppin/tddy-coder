@@ -126,7 +126,7 @@ async fn a_pty_run_session_is_rooted_at_its_agent_and_its_shell_terminals() {
     write_metadata(&session_dir(data_dir.path(), "s-pty"), "s-pty", "");
     let agent = an_agent_main(&manager, "s-pty", worktree.path()).await;
     let shell = manager
-        .start_terminal("s-pty", worktree.path().to_path_buf(), SHELL)
+        .start_terminal("s-pty", worktree.path().to_path_buf(), SHELL, None)
         .await
         .expect("the shell starts")
         .pid;

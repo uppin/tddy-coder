@@ -24,6 +24,7 @@ async fn a_terminal_started_under_a_recorded_id_is_listed_under_that_id() {
             RECORDED_ID,
             worktree.path().to_path_buf(),
             an_agent_holding_its_pty(),
+            None,
         )
         .await
         .expect("the tab starts under its recorded id");
@@ -54,6 +55,7 @@ async fn a_shell_started_under_a_recorded_id_is_a_bash_terminal() {
             RecordedTerminal::Shell {
                 shell_path: "/bin/sh".to_string(),
             },
+            None,
         )
         .await
         .expect("the shell starts under its recorded id");
@@ -76,6 +78,7 @@ async fn the_main_id_is_refused() {
             MAIN_TERMINAL_ID,
             worktree.path().to_path_buf(),
             an_agent_holding_its_pty(),
+            None,
         )
         .await;
 
@@ -94,6 +97,7 @@ async fn an_id_already_live_in_the_session_is_refused() {
             RECORDED_ID,
             worktree.path().to_path_buf(),
             an_agent_holding_its_pty(),
+            None,
         )
         .await
         .expect("the first start succeeds");
@@ -105,10 +109,73 @@ async fn an_id_already_live_in_the_session_is_refused() {
             RECORDED_ID,
             worktree.path().to_path_buf(),
             an_agent_holding_its_pty(),
+            None,
         )
         .await;
 
     // Then
     assert!(again.is_err(), "one live terminal per id");
     manager.kill_all().await;
+}
+
+/// The session's user on a supervised host: an account other than this process's.
+const ANOTHER_USER: &str = "mantas-on-a-supervised-host";
+
+/// A manager on a supervised host whose supervisor is not answering: a tab the supervisor is asked
+/// for fails, so a tab that started anyway was started by this process, as its own user.
+fn a_manager_on_a_supervised_host(supervisor_dir: &std::path::Path) -> CliSessionManager {
+    let manager = CliSessionManager::new();
+    manager.set_spawn_backend(
+        tddy_spawn::supervisor_client::SpawnBackendChoice::Supervisor {
+            socket_path: supervisor_dir.join("supervisor.sock"),
+        },
+    );
+    manager
+}
+
+#[tokio::test]
+async fn a_supervised_users_shell_tab_is_asked_of_the_supervisor() {
+    // Given a supervised host, and a session of another user
+    let supervisor_dir = tempfile::tempdir().unwrap();
+    let manager = a_manager_on_a_supervised_host(supervisor_dir.path());
+    let worktree = tempfile::tempdir().unwrap();
+
+    // When a shell tab is opened for that user
+    let started = manager
+        .start_terminal(
+            "supervised-shell",
+            worktree.path().to_path_buf(),
+            "/bin/sh",
+            Some(ANOTHER_USER),
+        )
+        .await;
+
+    // Then it was the supervisor's to start, and no shell runs as this process
+    let started_here = manager.list_terminals("supervised-shell").await.len();
+    manager.kill_all().await;
+    assert_eq!((started.is_err(), started_here), (true, 0));
+}
+
+#[tokio::test]
+async fn a_supervised_users_restored_agent_tab_is_asked_of_the_supervisor() {
+    // Given a supervised host, and a session of another user with an agent tab recorded
+    let supervisor_dir = tempfile::tempdir().unwrap();
+    let manager = a_manager_on_a_supervised_host(supervisor_dir.path());
+    let worktree = tempfile::tempdir().unwrap();
+
+    // When the tab is brought back under its recorded id
+    let started = manager
+        .start_terminal_under_id(
+            "supervised-agent",
+            RECORDED_ID,
+            worktree.path().to_path_buf(),
+            an_agent_holding_its_pty(),
+            Some(ANOTHER_USER),
+        )
+        .await;
+
+    // Then it was the supervisor's to start, and no agent runs as this process
+    let started_here = manager.list_terminals("supervised-agent").await.len();
+    manager.kill_all().await;
+    assert_eq!((started.is_err(), started_here), (true, 0));
 }

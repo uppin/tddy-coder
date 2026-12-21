@@ -331,6 +331,7 @@ mod tests {
                 "kill-all-test-session-1",
                 worktree.path().to_path_buf(),
                 "/bin/sh",
+                None,
             )
             .await
             .expect("start_terminal should spawn a PTY process");
@@ -359,7 +360,7 @@ mod tests {
         for i in 0..3 {
             let session_id = format!("kill-all-multi-{i}");
             let handle = manager
-                .start_terminal(&session_id, worktree.path().to_path_buf(), "/bin/sh")
+                .start_terminal(&session_id, worktree.path().to_path_buf(), "/bin/sh", None)
                 .await
                 .expect("start_terminal should succeed");
             pids.push(handle.pid);
@@ -392,11 +393,21 @@ mod tests {
         let worktree = tempfile::tempdir().expect("temp dir");
 
         manager
-            .start_terminal("registry-clear-a", worktree.path().to_path_buf(), "/bin/sh")
+            .start_terminal(
+                "registry-clear-a",
+                worktree.path().to_path_buf(),
+                "/bin/sh",
+                None,
+            )
             .await
             .expect("start session a");
         manager
-            .start_terminal("registry-clear-b", worktree.path().to_path_buf(), "/bin/sh")
+            .start_terminal(
+                "registry-clear-b",
+                worktree.path().to_path_buf(),
+                "/bin/sh",
+                None,
+            )
             .await
             .expect("start session b");
 
@@ -442,6 +453,7 @@ mod tests {
                 "spawn-failure-session",
                 worktree.path().to_path_buf(),
                 "/nonexistent/definitely-not-a-real-binary",
+                None,
             )
             .await;
 
@@ -508,6 +520,7 @@ mod tests {
                 "spawn-mask-session",
                 worktree.path().to_path_buf(),
                 "/nonexistent/definitely-not-a-real-binary",
+                None,
             )
             .await;
 

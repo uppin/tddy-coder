@@ -44,6 +44,7 @@ async fn with_an_agent_tab(
             worktree.to_path_buf(),
             "muse-cli",
             a_holding_agent(),
+            None,
         )
         .await
         .expect("agent tab must start")
@@ -87,7 +88,12 @@ async fn a_session_with_only_a_shell_is_not_live() {
     let manager = CliSessionManager::new();
     let worktree = tempfile::tempdir().unwrap();
     manager
-        .start_terminal("shell-session", worktree.path().to_path_buf(), "/bin/sh")
+        .start_terminal(
+            "shell-session",
+            worktree.path().to_path_buf(),
+            "/bin/sh",
+            None,
+        )
         .await
         .expect("shell must start");
 
@@ -131,6 +137,7 @@ async fn a_session_whose_agent_tab_exited_on_its_own_stops_being_live() {
                 "-c".to_string(),
                 "exit 0".to_string(),
             ],
+            None,
         )
         .await
         .expect("agent tab must start");

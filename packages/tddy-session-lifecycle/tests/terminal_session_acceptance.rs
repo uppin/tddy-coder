@@ -157,7 +157,7 @@ async fn start_terminal_registers_under_fresh_id_distinct_from_main() {
 
     // When
     let handle = manager
-        .start_terminal(SESSION_ID, worktree.path().to_path_buf(), SHELL)
+        .start_terminal(SESSION_ID, worktree.path().to_path_buf(), SHELL, None)
         .await
         .expect("start_terminal must succeed");
 
@@ -182,7 +182,7 @@ async fn list_terminals_includes_main_reserved_id_and_started_shell() {
     let manager = CliSessionManager::new();
     let _worktree = start_main_terminal(&manager).await;
     let shell = manager
-        .start_terminal(SESSION_ID, _worktree.path().to_path_buf(), SHELL)
+        .start_terminal(SESSION_ID, _worktree.path().to_path_buf(), SHELL, None)
         .await
         .expect("start_terminal must succeed");
 
@@ -227,7 +227,7 @@ async fn started_terminal_runs_login_shell_in_worktree() {
         .to_string();
 
     let handle = manager
-        .start_terminal(SESSION_ID, worktree.path().to_path_buf(), SHELL)
+        .start_terminal(SESSION_ID, worktree.path().to_path_buf(), SHELL, None)
         .await
         .expect("start_terminal must succeed");
 
@@ -247,7 +247,7 @@ async fn get_terminal_resolves_started_terminal_by_id() {
     let manager = CliSessionManager::new();
     let worktree = tempfile::tempdir().unwrap();
     let handle = manager
-        .start_terminal(SESSION_ID, worktree.path().to_path_buf(), SHELL)
+        .start_terminal(SESSION_ID, worktree.path().to_path_buf(), SHELL, None)
         .await
         .expect("start_terminal must succeed");
 
@@ -283,7 +283,7 @@ async fn stop_terminal_kills_process_and_deregisters() {
     let manager = CliSessionManager::new();
     let worktree = tempfile::tempdir().unwrap();
     let handle = manager
-        .start_terminal(SESSION_ID, worktree.path().to_path_buf(), SHELL)
+        .start_terminal(SESSION_ID, worktree.path().to_path_buf(), SHELL, None)
         .await
         .expect("start_terminal must succeed");
     let pid = handle.pid;

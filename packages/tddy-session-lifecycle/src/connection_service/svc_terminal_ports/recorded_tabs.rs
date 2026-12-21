@@ -45,10 +45,13 @@ impl CliManagerTerminalRoster {
     ) -> Result<StartedTab, Status> {
         match &launch.kind {
             TerminalKind::Bash => {
-                self.start_shell_tab(session_id, worktree, &launch.login_shell)
+                self.start_shell_tab(session_id, worktree, &launch.login_shell, &launch.os_user)
                     .await
             }
-            TerminalKind::Agent(kind) => self.start_agent_tab(session_id, worktree, kind).await,
+            TerminalKind::Agent(kind) => {
+                self.start_agent_tab(session_id, worktree, kind, &launch.os_user)
+                    .await
+            }
             TerminalKind::Tmux { session } => {
                 self.start_tmux_attach_tab(session_id, worktree, &launch.os_user, session)
                     .await
@@ -86,16 +89,17 @@ impl CliManagerTerminalRoster {
         }
     }
 
-    /// A login shell in the session's worktree.
+    /// A login shell in the session's worktree, as the session's user.
     async fn start_shell_tab(
         &self,
         session_id: &str,
         worktree: PathBuf,
         login_shell: &str,
+        os_user: &str,
     ) -> Result<StartedTab, Status> {
         let handle = self
             .manager
-            .start_terminal(session_id, worktree, login_shell)
+            .start_terminal(session_id, worktree, login_shell, Some(os_user))
             .await
             .map_err(failed_to_start)?;
         Ok(StartedTab {
@@ -104,17 +108,18 @@ impl CliManagerTerminalRoster {
         })
     }
 
-    /// An agent of `kind` in a conversation of its own.
+    /// An agent of `kind` in a conversation of its own, as the session's user.
     async fn start_agent_tab(
         &self,
         session_id: &str,
         worktree: PathBuf,
         kind: &str,
+        os_user: &str,
     ) -> Result<StartedTab, Status> {
         let tab = self.new_agent_tab(kind, &worktree).await?;
         let handle = self
             .manager
-            .start_agent_terminal(session_id, worktree, kind, tab.argv)
+            .start_agent_terminal(session_id, worktree, kind, tab.argv, Some(os_user))
             .await
             .map_err(failed_to_start)?;
         Ok(StartedTab {

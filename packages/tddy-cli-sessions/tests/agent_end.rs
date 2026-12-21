@@ -122,7 +122,12 @@ async fn a_tab_ending_announces_nothing() {
     let manager = CliSessionManager::new();
     let mut ends = manager.agent_ends();
     let tab = manager
-        .start_terminal(SESSION, dir.path().to_path_buf(), &shell.to_string_lossy())
+        .start_terminal(
+            SESSION,
+            dir.path().to_path_buf(),
+            &shell.to_string_lossy(),
+            None,
+        )
         .await
         .expect("the tab started");
 

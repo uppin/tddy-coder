@@ -47,6 +47,7 @@ fn kill_all_finishes_within_its_deadline_while_the_blocking_pool_is_saturated() 
                     kind: "muse-cli".to_string(),
                     argv: vec!["/bin/cat".to_string()],
                 },
+                None,
             )
             .await
             .expect("the terminal starts");
