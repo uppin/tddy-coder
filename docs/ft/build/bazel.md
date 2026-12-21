@@ -1,6 +1,6 @@
 # Bazel build of the Rust crates
 
-**Status:** 🚧 Partial — `tddy-fs` and the seven wave-1 leaf crates (`tddy-askpass`, `tddy-automations`, `tddy-codegen`, `tddy-demo-tui`, `tddy-limits`, `tddy-users-file`, `tddy-workspace-bins`) on Bazel; the `#bazel-rust` streak adds the rest
+**Status:** 🚧 Partial — `tddy-fs`, the seven wave-1 leaf crates and seven domain libraries (`tddy-log`, `tddy-graph`, `tddy-workflow`, `tddy-agent-skills`, `tddy-credentials`, `tddy-code-analysis`, `tddy-usage`) on Bazel; the `#bazel-rust` streak adds the rest
 
 A second build of the Rust workspace, beside nix + cargo, for developer hosts. cargo stays the build
 CI runs and developers rely on; Bazel builds the same crates **without nix**, with every worktree on

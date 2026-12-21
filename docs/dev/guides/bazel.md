@@ -133,7 +133,10 @@ For a package `name` (its Cargo name, dashes kept):
 `crate_features` lists the features cargo resolves for the package across the workspace (a
 dev-dependency on itself with features turns those on). Tests run from the runfiles root with the
 package's files as data, and `CARGO_MANIFEST_DIR` is set to the package's path relative to it, so a
-run-time `env!("CARGO_MANIFEST_DIR")` names a directory that exists.
+run-time `env!("CARGO_MANIFEST_DIR")` names a directory that exists. A test that reads files of
+another package (`CARGO_MANIFEST_DIR/../<other>/…`) lists them as `test_data` labels; the other package
+needs a target for them, as a `filegroup` while it is not on Bazel itself
+(`//packages/tddy-coding-agent-specs:specs`).
 
 ## What is not on Bazel
 
