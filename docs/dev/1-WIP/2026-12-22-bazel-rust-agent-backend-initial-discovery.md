@@ -161,7 +161,7 @@ Planned Bazel labels: 3 build, 53 test. Excluded test files: 10.
 | `packages/tddy-agent-backend/tests/headless_protocol_unit.rs` | spawns a child process; runs git | `docs/dev/todo/2026-12-22-bazel-tests-tddy-agent-backend.md` |
 | `packages/tddy-agent-backend/tests/session_pointer.rs` | spawns a child process; runs git | `docs/dev/todo/2026-12-22-bazel-tests-tddy-agent-backend.md` |
 | `packages/tddy-agent-backend/tests/spec_headless_turn_deadline.rs` | spawns a child process | `docs/dev/todo/2026-12-22-bazel-tests-tddy-agent-backend.md` |
-| `packages/tddy-workflow-engine/src (unit tests)` | uses excluded dev-dependency tddy-testing-commons | `docs/dev/todo/2026-12-22-bazel-tests-tddy-workflow-engine.md` |
+| `packages/tddy-workflow-engine/src` (in-crate tests) | uses excluded dev-dependency tddy-testing-commons | `docs/dev/todo/2026-12-22-bazel-tests-tddy-workflow-engine.md` |
 | `packages/tddy-workflow-engine/tests/branch_worktree_intent_red.rs` | uses excluded crate tddy-testing-commons | `docs/dev/todo/2026-12-22-bazel-tests-tddy-workflow-engine.md` |
 | `packages/tddy-workflow-engine/tests/changeset_demo_workflow_acceptance.rs` | uses excluded crate tddy-testing-commons | `docs/dev/todo/2026-12-22-bazel-tests-tddy-workflow-engine.md` |
 | `packages/tddy-workflow-engine/tests/post_workflow_pr_elicitation_merge_red.rs` | uses excluded crate tddy-testing-commons | `docs/dev/todo/2026-12-22-bazel-tests-tddy-workflow-engine.md` |

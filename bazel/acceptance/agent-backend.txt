@@ -63,7 +63,7 @@ excluded packages/tddy-agent-backend/tests/claude_acp_on_driver_acceptance.rs do
 excluded packages/tddy-agent-backend/tests/headless_protocol_unit.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-agent-backend.md
 excluded packages/tddy-agent-backend/tests/session_pointer.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-agent-backend.md
 excluded packages/tddy-agent-backend/tests/spec_headless_turn_deadline.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-agent-backend.md
-excluded packages/tddy-workflow-engine/src (unit tests) docs/dev/todo/2026-12-22-bazel-tests-tddy-workflow-engine.md
+excluded packages/tddy-workflow-engine/src docs/dev/todo/2026-12-22-bazel-tests-tddy-workflow-engine.md
 excluded packages/tddy-workflow-engine/tests/branch_worktree_intent_red.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-workflow-engine.md
 excluded packages/tddy-workflow-engine/tests/changeset_demo_workflow_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-workflow-engine.md
 excluded packages/tddy-workflow-engine/tests/post_workflow_pr_elicitation_merge_red.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-workflow-engine.md

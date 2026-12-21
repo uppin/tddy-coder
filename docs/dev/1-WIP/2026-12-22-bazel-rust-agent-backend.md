@@ -49,6 +49,7 @@ tests needing external binaries, containers or a nix shell for later, each recor
 - the `MODULE.bazel` manifest lines of `tddy-agent-backend`, `tddy-coding-agent-specs`, `tddy-workflow-engine` (from `//:packages/<crate>/Cargo.toml` to `//packages/<crate>:Cargo.toml`), and any `crate.annotation` a third-party crate of these crates needs
 - `bazel/acceptance/agent-backend.txt` — this node's acceptance list
 - one TODO per crate with excluded tests: `docs/dev/todo/2026-12-22-bazel-tests-tddy-agent-backend.md`, `docs/dev/todo/2026-12-22-bazel-tests-tddy-workflow-engine.md`
+- `.agents/skills/migration-to-bazel/SKILL.md` (created by #1292) — **add this PR's lessons learned**: anything that was not fluent — surprises, workarounds, dead ends, wrong premises in this plan (operator requirement, 2026-12-22). Edit only to add or correct lessons; another node's lesson is corrected, never deleted, unless this PR proves it wrong
 
 ## Boundaries
 
@@ -145,6 +146,7 @@ After n9: Bazel builds and tests the crates of n1–n9 (their acceptance lists p
 - [ ] `bazel build` of every listed label green
 - [ ] `bazel test` of every listed test label green; anything that needs an external binary moved to `excluded` + TODO
 - [ ] `scripts/bazel-acceptance.sh --all` green; CI green on the PR
+- [ ] Record lessons in the migration-to-bazel skill (`.agents/skills/migration-to-bazel/SKILL.md`)
 
 ## Testing plan
 
@@ -226,13 +228,13 @@ excluded packages/tddy-agent-backend/tests/claude_acp_on_driver_acceptance.rs do
 excluded packages/tddy-agent-backend/tests/headless_protocol_unit.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-agent-backend.md
 excluded packages/tddy-agent-backend/tests/session_pointer.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-agent-backend.md
 excluded packages/tddy-agent-backend/tests/spec_headless_turn_deadline.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-agent-backend.md
-excluded packages/tddy-workflow-engine/src (unit tests) docs/dev/todo/2026-12-22-bazel-tests-tddy-workflow-engine.md
+excluded packages/tddy-workflow-engine/src docs/dev/todo/2026-12-22-bazel-tests-tddy-workflow-engine.md
 excluded packages/tddy-workflow-engine/tests/branch_worktree_intent_red.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-workflow-engine.md
 excluded packages/tddy-workflow-engine/tests/changeset_demo_workflow_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-workflow-engine.md
 excluded packages/tddy-workflow-engine/tests/post_workflow_pr_elicitation_merge_red.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-workflow-engine.md
 ```
 
-**Red (pass 2, commit 2):** `scripts/bazel-acceptance.sh bazel/acceptance/agent-backend.txt` → exit 1, `ERROR: Bazel 'build' must be invoked from within a workspace` — the bootstrap node (#1292) is at its contract stage, so there is no `MODULE.bazel` yet; once it is green, every label fails as unknown until this node's `BUILD.bazel` files exist. The list validation passes: every `excluded` test is named by its TODO.
+**Red (pass 2, commit 2):** `scripts/bazel-acceptance.sh bazel/acceptance/agent-backend.txt` → exit 1, `ERROR: Bazel 'build' must be invoked from within a workspace` — the bootstrap node (#1292) is at its contract stage, so there is no `MODULE.bazel` yet; once it is green, every label fails as unknown until this node's `BUILD.bazel` files exist. The first contract push carried a malformed line (`excluded packages/tddy-workflow-engine/src (unit tests) …`, rejected by the runner's list check before Bazel ran); a follow-up commit names the in-crate tests by their directory, `packages/tddy-workflow-engine/src`, and the list validation now passes: every `excluded` test is named by its TODO.
 
 **Acceptance review (6e):** self-approved by the planner on the orchestrator's delegation (operator AFK, 2026-12-22), against its rules: every label is one of this node's crates' library / binary / in-crate test / `tests/*.rs` targets; every left-out test is `excluded` with a TODO naming it and the reason; nothing outside the minimal Bazel layer. **Unit/integration red:** none to write — the crates' existing tests are the acceptance, run by the `test` labels.
 
@@ -246,7 +248,7 @@ excluded packages/tddy-workflow-engine/tests/post_workflow_pr_elicitation_merge_
 | `packages/tddy-agent-backend/tests/headless_protocol_unit.rs` | spawns a child process; runs git | `docs/dev/todo/2026-12-22-bazel-tests-tddy-agent-backend.md` |
 | `packages/tddy-agent-backend/tests/session_pointer.rs` | spawns a child process; runs git | `docs/dev/todo/2026-12-22-bazel-tests-tddy-agent-backend.md` |
 | `packages/tddy-agent-backend/tests/spec_headless_turn_deadline.rs` | spawns a child process | `docs/dev/todo/2026-12-22-bazel-tests-tddy-agent-backend.md` |
-| `packages/tddy-workflow-engine/src (unit tests)` | uses excluded dev-dependency tddy-testing-commons | `docs/dev/todo/2026-12-22-bazel-tests-tddy-workflow-engine.md` |
+| `packages/tddy-workflow-engine/src` (in-crate tests) | uses excluded dev-dependency tddy-testing-commons | `docs/dev/todo/2026-12-22-bazel-tests-tddy-workflow-engine.md` |
 | `packages/tddy-workflow-engine/tests/branch_worktree_intent_red.rs` | uses excluded crate tddy-testing-commons | `docs/dev/todo/2026-12-22-bazel-tests-tddy-workflow-engine.md` |
 | `packages/tddy-workflow-engine/tests/changeset_demo_workflow_acceptance.rs` | uses excluded crate tddy-testing-commons | `docs/dev/todo/2026-12-22-bazel-tests-tddy-workflow-engine.md` |
 | `packages/tddy-workflow-engine/tests/post_workflow_pr_elicitation_merge_red.rs` | uses excluded crate tddy-testing-commons | `docs/dev/todo/2026-12-22-bazel-tests-tddy-workflow-engine.md` |
@@ -287,6 +289,7 @@ _Populated during development._
 - [x] USER REVIEW — acceptance tests
 - [x] TDD Red — write failing unit/integration tests
 - [ ] TDD Green — implement with quality code
+- [ ] Record lessons in the migration-to-bazel skill (`.agents/skills/migration-to-bazel/SKILL.md`)
 - [ ] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete
 - [ ] Run the touched packages' tests (`./test -p {package}` per package) — verify 100% pass
