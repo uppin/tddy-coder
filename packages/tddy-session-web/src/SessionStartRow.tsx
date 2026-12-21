@@ -19,8 +19,10 @@ export function SessionStartRow(props: {
   onDismiss: (start: SessionStart) => void;
   /** Why the last dismiss was refused, shown in place of the error; `null` when it was not. */
   dismissRefusal?: string | null;
+  /** Opens the start's view (`#start-tab` 5/8): the row is a link to its Progress tab. */
+  onOpen?: (start: SessionStart) => void;
 }): React.ReactElement | null {
-  const { start, onDismiss, dismissRefusal } = props;
+  const { start, onDismiss, dismissRefusal, onOpen } = props;
   const taskId = start.taskId;
   const errorText = dismissRefusal ?? (start.state === "failed" ? start.error : null);
 
@@ -28,7 +30,8 @@ export function SessionStartRow(props: {
     <div
       data-testid={`sessions-start-row-${taskId}`}
       data-state={start.state}
-      className="flex items-center gap-2 px-3 py-2 rounded-md text-sm"
+      onClick={onOpen ? () => onOpen(start) : undefined}
+      className={`flex items-center gap-2 px-3 py-2 rounded-md text-sm${onOpen ? " cursor-pointer hover:bg-muted" : ""}`}
     >
       {start.state === "running" && (
         <Loader2
@@ -64,7 +67,10 @@ export function SessionStartRow(props: {
         <button
           type="button"
           data-testid={`sessions-start-dismiss-${taskId}`}
-          onClick={() => onDismiss(start)}
+          onClick={(event) => {
+            event.stopPropagation();
+            onDismiss(start);
+          }}
           className="shrink-0 p-0.5 rounded hover:bg-muted transition-colors text-muted-foreground hover:text-foreground"
           title="Dismiss"
           aria-label={`Dismiss ${start.label}`}

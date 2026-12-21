@@ -17,6 +17,23 @@ context each); a terminal that gave its view up keeps streaming into its in-memo
 it again restores the view at once — the same keep-alive model the per-session
 `SessionRuntimeRegistry` already uses across sessions.
 
+## A starting session's Progress tab
+
+A session that is still starting has no Agent tab yet. Opening its start row routes the detail
+pane to `/sessions/start/<taskId>?host=<daemonInstanceId>`, which renders a tab strip of its own:
+**Progress** active, **Agent** present but disabled ("Appears when the session is ready"). The
+Progress pane shows the start's steps — Cloning repository, Unlocking SSH key, Worktree, Semantic
+index, Agent, Reattaching, Session files — folded from the tagged lines of the start task's log
+(`start.step`, `start.clone`, `start.end`), with the clone's stage and percent while it runs, and
+below the steps every log line of the start as it arrives, including each remote call. It offers
+**Cancel** while the start runs, the SSH-key passphrase prompt of the host that runs the start
+while it waits to unlock the key, and — when the start fails or is cancelled — its error,
+**Dismiss** back to the list, and any failure actions the entry point that made the start offers.
+Everything is read from the host the route names: the log, the task's state, Cancel and Dismiss
+all go to that host, so a start held by a peer daemon behaves the same. When the start succeeds,
+the view replaces its route with the session's and the session opens on its Agent tab — the
+Progress tab is gone, and the session's own tab strip (below) takes over.
+
 This works for **both** session transports:
 
 - **Host-served sessions** (claude-cli, cursor-cli, workspace) — a session connection carrying

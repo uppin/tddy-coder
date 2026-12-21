@@ -20,11 +20,13 @@ import {
   parseSessionsProjectNew,
   parseSessionsProjectSettings,
   sessionsDrawerPathForSession,
+  sessionsDrawerPathForStart,
   sessionsProjectNewPath,
   sessionsProjectSettingsPath,
   SESSIONS_DRAWER_ROUTE,
   SESSIONS_NEW_ROUTE,
 } from "tddy-client-web";
+import type { SessionStart } from "./sessionStarts";
 import { useNavigationPort } from "tddy-client-web";
 import { ActiveTabMemoryProvider } from "./lib/ActiveTabMemory";
 import type { WorkQueueSummary } from "tddy-client-web/gen/work_queue_pb";
@@ -418,6 +420,21 @@ export function SessionsDrawerScreen({
     setCreateInitialValues(null);
     handleCancelCreate();
   };
+  const handleOpenStart = (start: SessionStart) => {
+    if (isMobile) setSessionListOpen(false);
+    const full = sessionsDrawerPathForStart(start.taskId, start.daemonInstanceId);
+    const queryAt = full.indexOf("?");
+    navigationPort.navigate({
+      path: queryAt === -1 ? full : full.slice(0, queryAt),
+      params: { host: start.daemonInstanceId },
+    });
+  };
+  const handleStartReady = (sessionId: string, host: string) => {
+    handleSessionCreated(sessionId, host, { replace: true, keepListOpen: true });
+  };
+  const handleStartDismissed = () => {
+    navigate(SESSIONS_DRAWER_ROUTE);
+  };
 
   return (
     <ActiveTabMemoryProvider>
@@ -488,6 +505,7 @@ export function SessionsDrawerScreen({
             starts={starts}
             onDismissStart={dismissStart}
             onRemoveStart={removeStart}
+            onOpenStart={handleOpenStart}
           />
           <CloseSessionDialog
             request={sessionCloses.dialog}
@@ -537,6 +555,8 @@ export function SessionsDrawerScreen({
             onCloseSettings={closeSettings}
             unknownSession={unknownSession}
             onUnknownHome={handleUnknownHome}
+            onStartReady={handleStartReady}
+            onStartDismissed={handleStartDismissed}
             sessionPane={(
             <SessionMainPane
               selectedSession={liveSelectedSession}

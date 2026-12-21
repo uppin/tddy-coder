@@ -3,7 +3,7 @@
 **Location:** `packages/tddy-session-web/src/SessionsDrawerScreen.tsx`
 **Category:** oversized-file
 **Detected:** 2026-12-06 by `/pr-wrap` 3.5 file-length gate
-**Metrics:** 561 → 570 → 572 → 593 → 601 production lines (this file keeps absorbing per-PR wiring: the resume
+**Metrics:** 561 → 570 → 572 → 593 → 601 → 620 production lines (this file keeps absorbing per-PR wiring: the resume
 retry notice grew it 9 lines, the manual-refresh prop wiring 2 more, the click-to-reactivate wiring 20, the Terminating pending-state prop 1 more)
 **Restructure:** required — a split into drawer-screen composition units, `/code-restructuring` territory
 **Status:** Open
@@ -17,6 +17,7 @@ retry notice grew it 9 lines, the manual-refresh prop wiring 2 more, the click-t
 | 2026-12-09 | 572 → 592 | the click-to-reactivate wiring (#1184): the `useSessionReactivation` call with its ensure runner, and the main entry's select-then-ensure handler — +20 lines; still deferred by the standing instruction below |
 | 2026-12-11 | 592 → 593 | the Terminating pending-state prop (#1189): the terminate-action pending wiring — +1 line; still deferred by the standing instruction below |
 | 2026-12-20 | 593 → 601 | start-rows wiring (#1277): `starts`/`removeStart` from the session-list hook, the dismiss hook, three props — +8 lines; unchanged, split still deferred: later stack nodes (#1280, #1281) also touch this file, so it is recorded for the post-stack sweep |
+| 2026-12-21 | 600 → 620 | progress-tab wiring (#1279), re-measured at its [W] gate (the base tip carries 600 by `awk END{NR}`): `handleOpenStart`/`handleStartReady`/`handleStartDismissed`, the start route's navigation, two detail-pane props — +20 lines; unchanged, split still deferred: later stack nodes (#1283, #1280, #1281) also touch this file, so it is recorded for the post-stack sweep |
 
 ## What the tool found
 
