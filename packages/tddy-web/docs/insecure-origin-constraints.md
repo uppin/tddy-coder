@@ -13,19 +13,13 @@ an explicit, stated refusal. Notably `crypto.subtle` (**the whole of `SubtleCryp
 `navigator.geolocation`. `crypto.getRandomValues` **is** available on insecure origins — only the
 UUID convenience wrapper is missing.
 
-## Prompt answers — no Web Crypto (`#vault-prompt` 4/5)
+## Prompt answers hold no keys
 
-Prompt answers used to go through Web Crypto: the browser encrypted a passphrase under the raising
-host's published key (`encryptForHost.ts`), fingerprinted that key (`hostKeyFingerprint.ts`), and
-pinned it (`hostKeyPinning.ts`) — all behind the single audited entry point `requireSubtleCrypto()`.
-That entry point had **no fallback and had to refuse on an insecure origin**: the only "fallback"
-would have been sending the secret in the clear.
-
-Since `#vault-prompt` 4/5 the browser holds no keys at all. Every prompt — this daemon's or a
-peer's — is answered in plaintext to the serving daemon's prompt store over the local link, and the
-serving daemon encrypts a peer's answer itself under the key it pinned for that peer. There is no
-`crypto.subtle` call left on any prompt path (`noBrowserCrypto.test.ts` scans the prompt-answering
-packages for it), so an insecure origin constrains prompt answers no longer.
+Every prompt — this daemon's or a peer's — is answered in plaintext to the serving daemon's prompt
+store over the local link, and the serving daemon encrypts a peer's answer itself under the key it
+pinned for that peer. There is no `crypto.subtle` call on any prompt path (`noBrowserCrypto.test.ts`
+in `tddy-hosts-web` scans the prompt-answering packages for it), so an insecure origin constrains
+prompt answers in no way: what an answer needs is the local rule, not a secure origin.
 
 ## Random ids — `lib/randomId.ts`
 

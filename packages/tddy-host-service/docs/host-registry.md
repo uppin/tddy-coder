@@ -131,9 +131,11 @@ be remembered:
    prompt channel, stamped with the GitHub user resolved from the caller's session token. That
    stamping is what makes it *this* operator's question: it is shown to no other browser and no
    other browser can spend its one answer.
-4. The browser encrypts its answer — a protobuf-encoded `screen_sharing.DesktopCredentialAnswer` —
-   under the public key the host publishes with the prompt. The daemon decrypts it with the host
-   keypair, read from this directory, and hands the username, domain and password to the bridge on
+4. The operator answers through their serving daemon's prompt store — a protobuf-encoded
+   `screen_sharing.DesktopCredentialAnswer`, plaintext over the local link, encrypted by the
+   serving daemon under the public key the host publishes with the prompt when the host is a
+   peer. The daemon decrypts it with the host keypair, read from this directory, and hands the
+   username, domain and password to the bridge on
    the bridge's **stdin**. No argv, no file. Without `remember` it is dropped when the call returns.
    With it, it is written to the operator's vault once the bridge has started.
 

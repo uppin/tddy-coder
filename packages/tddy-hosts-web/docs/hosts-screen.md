@@ -218,14 +218,12 @@ strongest first, and the strongest the desktop advertised is preselected:
 
 A method switcher (`host-desktop-sign-in-method`) lists every advertised method the dialog can sign
 in with. **Remember** (`host-desktop-sign-in-remember`) sets the answer's `remember`. The dialog
-builds a `DesktopCredentialAnswer`, protobuf-encodes it and encrypts it under the key the question
-carried (`encryptForHost` takes bytes as well as text). The credential never reaches
-`HostDesktopOverlay`, and the password field is cleared once the answer has left or failed to. Key
-continuity is rendered by the same `HostKeyContinuityNotices` the passphrase dialog uses, so a
-changed, mismatched, underivable or still-unchecked key blocks the answer exactly as it does there.
-The dialog pins the fingerprint the question advertises (`checkHostKey`), not one derived from the
-key it encrypts under. Deriving it, as the add-key flow does with `verifyHostKey`, is recorded as
-open debt in `docs/dev/todo/`.
+builds a `DesktopCredentialAnswer`, protobuf-encodes it and answers it through the operator prompt
+store — the serving daemon encrypts a peer's answer under that peer's pinned key. The credential
+never reaches `HostDesktopOverlay`, and the password field is cleared once the answer has left or
+failed to. Key continuity is rendered by the store's standing, so a changed or mismatched key blocks
+the answer exactly as it does in the passphrase dialog, and a changed key is released by the same
+two-step confirmation.
 
 A connected desktop takes input. `ScreenSharingOverlay` opens a `ScreenSharingInputService` stream
 at the bridge participant for as long as it is mounted and forwards the operator's pointer and
@@ -289,54 +287,32 @@ not reported; a feed the daemon drops while the caller is still subscribed is.
 
 ## Host key trust
 
-The answer is encrypted under the host's own public key, so which key that is decides everything.
+A peer's answer is encrypted under that peer's own public key, so which key that is decides
+everything. The browser holds no keys: the serving daemon pins them, and the dialog only shows
+what the store reports.
 
-**The fingerprint is derived in the browser from the key bytes, never taken from the wire.**
-`hostKeyFingerprint.ts` computes `SHA256:<base64-no-pad>` over the received SPKI DER — the same digest
-the daemon calls `spki_fingerprint` — and it is that value that is displayed and pinned.
-`HostPromptEvent` carries an advertised fingerprint string beside the key, and both fields ride the
-channel this feature exists to distrust, but only one of them encrypts anything. The advertised string
-is public and non-secret, so pinning *it* makes the mechanism decorative: an active peer replays the
-genuine fingerprint next to its own key, the check reports `unchanged`, the operator recognises the
-value they verified out of band, and the passphrase is encrypted to the peer. A prompt whose two
-halves disagree is refused outright.
+**The fingerprint is derived on the daemon from the key bytes, never taken from the wire.**
+The store computes `SHA256:<base64-no-pad>` over the received SPKI DER, displays *that*, and
+pins it per peer `daemon_instance_id` in a file only the daemon's owner can read. A peer's prompt
+carries the fingerprint and its standing (`FIRST_SIGHT`, `MATCHES`, `CHANGED`, `MISMATCHED`);
+this daemon's own prompts carry neither. The views carry the pair as an `OperatorPromptKey` and
+never compute with it.
 
-**`hostKeyPinning.ts` is trust on first use, with six verdicts**, and the distinctions between them
-are the design:
-
-| Verdict | Means | Dialog |
+| Standing | Means | Dialog |
 |---|---|---|
-| `pinned-now` | never seen this host; the derived key is now pinned | proceeds, says so |
-| `unchanged` | the same key as last time | proceeds |
-| `changed` | a different key from the pinned one | **blocks**, with an explicit accept path |
-| `mismatched` | the key and the fingerprint it advertised are not the same key | **blocks**, no accept path |
-| `unverified` | no conclusion available — no key presented, or storage unusable | warns, does **not** block |
-| `unchecked` | this key's digest is not back yet | **blocks**, silently |
+| `FIRST_SIGHT` | never seen this peer; the derived key is now pinned | proceeds, says so |
+| `MATCHES` | the same key as pinned | proceeds |
+| `CHANGED` | a different key from the pinned one | **blocks**, with an explicit two-step confirm path |
+| `MISMATCHED` | the key and the fingerprint it advertised are not the same key | **blocks**, no accept path |
 
-`mismatched` has **no accept path** because it is not a rotation and not a first sighting: a host
+`MISMATCHED` has **no accept path** because it is not a rotation and not a first sighting: a host
 describing its own key gets it right, so two halves that disagree mean something rewrote one of them
-in flight. An **empty** advertised field blocks for the same reason — "stripped in flight" and "an
-older daemon" are indistinguishable from the browser.
+in flight. The confirmation releases a `CHANGED` key only after the operator confirms twice
+(`ConfirmPeerHostKey` steps 1 and 2, local calls only), and the follow tasks then show that peer's
+outstanding prompts again under the new key.
 
-`unverified` exists so that a missing conclusion is never reported as a positive one. Unusable storage
-degrading to `pinned-now` would make a claim the dialog acts on ("first time seeing this host, key
-recorded") when nothing was recorded — false on every later sighting too, leaving an active
-substitution indistinguishable from ordinary first use *permanently*. An empty fingerprint takes the
-same route rather than burning the one first-use trust slot.
-
-`unchecked` is the caller's in-flight state, never returned by `verifyHostKey`, and it exists because
-every alternative is a lie: `unverified` claims a check was attempted and reached nothing, and
-`unchanged` claims continuity nobody established. A key whose digest is not back is a key nothing may
-be encrypted to, because "which key is this?" has no answer yet.
-
-**A checked key is held together with the prompt it arrived on.** `CheckedPromptKey` pairs the
-verdict with the very prompt frame whose bytes were digested — compared by **object identity, not by
-`prompt_id`**, because two frames can carry the same id and different keys. Only a pair whose prompt
-is the one in hand is shown, so the fingerprint on screen is always the digest of the key that would
-do the encrypting. Left as two pieces of state, the frame between a new key arriving and its digest
-resolving shows the *previous* key's fingerprint and its reassuring `unchanged` verdict beside bytes
-that would encrypt for somebody else — and a peer in the routing path widens that window at will by
-emitting frames faster than SHA-256 resolves.
+A pin the disk refused still protects the session: the store answers against the in-memory pin
+and logs the failure loudly, so a missing restart-survival is never silent.
 
 **`acceptChangedHostKey` is a deliberate two-step**: a checkbox confirming the operator verified the
 new key with the host itself, gating the accept button. A rotated host key would otherwise lock an
