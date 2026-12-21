@@ -78,6 +78,10 @@ pub struct ExecToolRpcHandler {
     /// to the host (`#project-home` 5/7). Unset on a handler built from a host that was never given
     /// its families, and a project-home tool that needs it then refuses.
     session_launch: Arc<OnceLock<LaunchSessions>>,
+    /// What a running session settles its owner's locked vault with before a work-item git tool
+    /// or a work-queue tool reads it (`#vault-prompt` 5/5). `None` on a host with none installed,
+    /// whose tools read the vault as it stands, as before.
+    session_vault_settle: Option<tddy_agent_launch::session_vault_settle::SessionVaultSettle>,
     /// The routes a headless conversation's permission approval is answered through. `None` on a
     /// host with none wired, which refuses every approval.
     approval_routes: Option<Arc<ApprovalRoutes>>,
@@ -212,6 +216,7 @@ impl ExecToolRpcHandler {
             local_exec_tools: host.local_exec_tools(),
             session_launch: Arc::clone(&session_launch),
             approval_routes: host.approval_routes(),
+            session_vault_settle: host.session_vault_settle(),
             project_home_host: ProjectHomeHost {
                 credential_vaults: host.credential_vaults(),
                 github_cli: host.github_cli(),

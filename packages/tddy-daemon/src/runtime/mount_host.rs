@@ -445,6 +445,10 @@ impl BuildContext {
         // same backoff (`#vault-prompt` 3/5).
         connection_impl =
             connection_impl.with_unlock_throttle(Arc::clone(&self.identity.unlock_throttle));
+        // What a running session settles its owner's locked vault with before its agent's
+        // `github-token`, a resume, or a work-queue git tool reads it (`#vault-prompt` 5/5):
+        // the vaults and the one throttle above, asking through the installed askpass endpoint.
+        connection_impl = connection_impl.install_session_vault_settle();
         // The families served above the host are built from it and installed on it **last**:
         // they share its `Arc`s, so a `with_*` after this line would leave them holding the value
         // it replaced (`tddy_daemon_rpc::families`).

@@ -98,11 +98,11 @@ work-queue tools, a resume — ask for a locked vault's passphrase and wait; bac
 ## Scope
 
 - [x] Restructure prerequisite: `DaemonStackTools` out of `work_queue_tools.rs`
-- [ ] `github-token` settles + re-resolves a Refused-because-locked identity
-- [ ] Work-item git tools and work-queue tools pre-gate
-- [ ] Resume gate
-- [ ] Background paths stay FailFast (tested)
-- [ ] Two-daemon end-to-end
+- [x] `github-token` settles + re-resolves a Refused-because-locked identity
+- [x] Work-item git tools and work-queue tools pre-gate
+- [x] Resume gate
+- [x] Background paths stay FailFast (tested)
+- [ ] Two-daemon end-to-end (test written; green runs it on CI)
 
 ## Technical changes
 
@@ -214,8 +214,8 @@ FailFast identity as the PR-status read.
 - [x] Create failing acceptance tests
 - [x] Run acceptance tests (verify they fail)
 - [x] USER REVIEW — acceptance tests (orchestrator 2026-12-20, operator AFK; coalescing red added on approval)
-- [ ] TDD Red — write failing unit/integration tests
-- [ ] TDD Green — implement with quality code
+- [x] TDD Red — write failing unit/integration tests
+- [x] TDD Green — implement with quality code
 - [ ] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete
 - [ ] Run the touched packages' tests (`./test -p {package}` per package) — verify 100% pass

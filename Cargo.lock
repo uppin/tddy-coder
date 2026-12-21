@@ -13264,6 +13264,7 @@ dependencies = [
  "serde",
  "serde_json",
  "serde_yaml",
+ "tddy-accounts",
  "tddy-core",
  "tddy-daemon-extensions",
  "tddy-discovery",

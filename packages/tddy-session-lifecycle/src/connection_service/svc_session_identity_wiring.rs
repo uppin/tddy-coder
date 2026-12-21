@@ -32,14 +32,20 @@ impl super::DaemonSessionHost {
     }
 
     /// What the session's vault reads go through: this daemon's vaults, how a session token names
-    /// its owner, and the token the session was started with.
+    /// its owner, and the token the session was started with — plus what a running session
+    /// settles its owner's locked vault with (`#vault-prompt` 5/5), so the agent's `github-token`
+    /// asks and waits instead of repeating the start's refusal.
     pub(crate) fn session_account_access(&self, session_token: &str) -> SessionAccountAccess {
-        SessionAccountAccess::new(
+        let access = SessionAccountAccess::new(
             self.credential_vaults(),
             self.user_resolver(),
             session_token,
         )
-        .with_github_cli(self.github_cli.clone())
+        .with_github_cli(self.github_cli.clone());
+        match self.session_vault_settle() {
+            Some(settle) => access.with_vault_settle(settle),
+            None => access,
+        }
     }
 
     /// What reads the vault of `subject`, the GitHub user a session token resolved to.

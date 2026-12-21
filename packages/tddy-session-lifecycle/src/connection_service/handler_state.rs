@@ -285,6 +285,7 @@ impl DaemonSessionHost {
             session_notification_bus: self.installs.session_notification_bus.clone(),
             vaults: self.installs.credential_vaults.clone(),
             unlock_throttle: self.installs.unlock_throttle.clone(),
+            session_vault_settle: self.installs.session_vault_settle.clone(),
             // What the operator calls this daemon: the durable base instance id (the configured
             // one, or the hostname) — the per-run routing id may carry a startup suffix, which no
             // vault text should name. Surfaces that show a directory label resolve it from here.

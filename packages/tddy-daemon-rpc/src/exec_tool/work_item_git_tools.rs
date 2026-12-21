@@ -245,6 +245,7 @@ impl ExecToolRpcHandler {
                 .git
                 .as_ref()
                 .and_then(|git| git.ssh_command.clone()),
+            settle: self.session_vault_settle.clone(),
         })
     }
 }
@@ -346,6 +347,9 @@ pub(super) struct DaemonStackGitTools {
     github_user: String,
     /// The daemon's configured `git.ssh_command`, which the settled fetch's batch-mode ssh keeps.
     configured_ssh: Option<String>,
+    /// What a locked vault is settled with before the tool reaches GitHub (`#vault-prompt` 5/5);
+    /// `None` reads the vault as it stands, as before.
+    settle: Option<tddy_agent_launch::session_vault_settle::SessionVaultSettle>,
 }
 
 #[async_trait]

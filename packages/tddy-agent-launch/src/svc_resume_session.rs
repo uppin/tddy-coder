@@ -61,6 +61,10 @@ impl LaunchSessions {
             .config
             .os_user_for_github(&github_user)
             .ok_or_else(|| Status::permission_denied("user not mapped to OS user"))?;
+        // A locked vault is asked for once, up front, so the resume resolves its account against
+        // an open one (`#vault-prompt` 5/5).
+        self.settle_vault_before_resume(&req.session_token, &req.session_id)
+            .await?;
         let sessions_base = tddy_daemon_kernel::user_paths::sessions_base_for_user(
             os_user,
             Some(&self.tddy_data_dir),

@@ -17,11 +17,16 @@
 //! [`PromptWait::MidSession`]: tddy_ssh_key::PromptWait::MidSession
 //! [`PromptWait::AtStart`]: tddy_ssh_key::PromptWait::AtStart
 
+use std::collections::HashMap;
 use std::sync::Arc;
 
-use tddy_accounts::vault_gate::{VaultOperation, VaultPassphraseAsker};
+use tddy_accounts::vault_gate::{
+    settle_vault, VaultOperation, VaultPassphraseAsker, VaultPromptAbout, VaultPrompting,
+};
 use tddy_credentials::{SessionVaults, UnlockThrottle};
 use tddy_rpc::Status;
+use tddy_ssh_key::PromptWait;
+use tokio::sync::{Mutex, OwnedMutexGuard};
 
 /// What a running session settles its owner's vault with.
 #[derive(Clone)]
@@ -30,6 +35,10 @@ pub struct SessionVaultSettle {
     throttle: Arc<UnlockThrottle>,
     daemon_label: String,
     asker: Option<Arc<dyn VaultPassphraseAsker>>,
+    /// One lock per vault owner: concurrent settles of one owner's vault share the one prompt
+    /// the first raises, instead of each raising its own (`#vault-prompt` 5/5, coalescing). The
+    /// map is on the shared `Arc`, so every clone of this settle coalesces with the others.
+    coalesce: Arc<Mutex<HashMap<String, Arc<Mutex<()>>>>>,
 }
 
 impl SessionVaultSettle {
@@ -47,7 +56,22 @@ impl SessionVaultSettle {
             throttle,
             daemon_label: daemon_label.into(),
             asker,
+            coalesce: Arc::new(Mutex::new(HashMap::new())),
         }
+    }
+
+    /// Hold the calling owner's coalescing lock: concurrent settles of one owner's vault run one
+    /// after another, so the first one's prompt (and its single wrong-answer count against the
+    /// throttle) serves them all; a vault it opened lets the rest through asking nobody.
+    async fn owner_lock(&self, owner: &str) -> OwnedMutexGuard<()> {
+        let slot = {
+            let mut coalesce = self.coalesce.lock().await;
+            coalesce
+                .entry(owner.to_string())
+                .or_insert_with(|| Arc::new(Mutex::new(())))
+                .clone()
+        };
+        slot.lock_owned().await
     }
 
     /// Settle `owner`'s vault for `operation` of the running session `session_id`, asking `owner`
@@ -59,20 +83,54 @@ impl SessionVaultSettle {
         session_id: &str,
         operation: VaultOperation,
     ) -> Result<(), Status> {
-        let _ = (owner, session_id, operation);
-        let _ = (
+        let _held = self.owner_lock(owner).await;
+        let prompting = match self.asker.as_ref() {
+            Some(asker) => VaultPrompting::AskOperator {
+                operator: owner,
+                asker: asker.as_ref(),
+                wait: PromptWait::MidSession,
+                about: VaultPromptAbout {
+                    session_id: Some(session_id.to_string()),
+                    operation,
+                },
+            },
+            None => VaultPrompting::FailFast,
+        };
+        settle_vault(
             &self.vaults,
             &self.throttle,
             &self.daemon_label,
-            &self.asker,
-        );
-        todo!("TODO(mid-session-vault-unlock): settle_vault, MidSession, about the session")
+            owner,
+            prompting,
+        )
+        .await
+        .map_err(|refusal| refusal.status())
     }
 
     /// Settle `owner`'s vault before resuming `session_id`, waiting
     /// [`tddy_ssh_key::PromptWait::AtStart`] — before the resume resolves the session's account.
     pub async fn before_resume(&self, owner: &str, session_id: &str) -> Result<(), Status> {
-        let _ = (owner, session_id);
-        todo!("TODO(mid-session-vault-unlock): settle_vault, AtStart, VaultOperation::Resume")
+        let _held = self.owner_lock(owner).await;
+        let prompting = match self.asker.as_ref() {
+            Some(asker) => VaultPrompting::AskOperator {
+                operator: owner,
+                asker: asker.as_ref(),
+                wait: PromptWait::AtStart,
+                about: VaultPromptAbout {
+                    session_id: Some(session_id.to_string()),
+                    operation: VaultOperation::Resume,
+                },
+            },
+            None => VaultPrompting::FailFast,
+        };
+        settle_vault(
+            &self.vaults,
+            &self.throttle,
+            &self.daemon_label,
+            owner,
+            prompting,
+        )
+        .await
+        .map_err(|refusal| refusal.status())
     }
 }

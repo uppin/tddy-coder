@@ -21,6 +21,28 @@ use tddy_tool_engine::work_queue_tools::{
 };
 use tddy_worktree_service::pull_request_view::SessionPullRequests;
 
+/// What the blocking `op` reaches GitHub as — the tool name and vault operation the async
+/// pre-gate settles — or `None` for a store-local op, an inbox read, or a schedule, which
+/// ask nobody (`#vault-prompt` 5/5). Background reads stay refused while the vault is locked.
+fn vault_gate_of(op: &WorkQueueOp) -> Option<(&'static str, tddy_accounts::VaultOperation)> {
+    use tddy_accounts::VaultOperation;
+    use tddy_tool_engine::work_queue_tools as tools;
+    match op {
+        WorkQueueOp::ReadPr { .. } => Some((tools::PR_READ, VaultOperation::WorkQueue)),
+        WorkQueueOp::PrComments { .. } => Some((tools::PR_COMMENTS, VaultOperation::WorkQueue)),
+        WorkQueueOp::SearchPrs { .. } => Some((tools::PR_SEARCH, VaultOperation::WorkQueue)),
+        WorkQueueOp::UpdatePlanned { sync_pr, .. } => {
+            sync_pr.then_some((tools::PR_UPDATE_PLANNED, VaultOperation::WorkQueue))
+        }
+        WorkQueueOp::Adopt { .. } => Some((tools::PR_ADOPT, VaultOperation::WorkQueue)),
+        WorkQueueOp::AssignPr { .. } => Some((
+            tddy_tool_engine::work_item_link_tools::WORK_ITEM_ASSIGN_PR,
+            VaultOperation::WorkQueue,
+        )),
+        _ => None,
+    }
+}
+
 /// [`WorkQueueToolPort`] over this host's stacks, for one caller.
 pub(in crate::exec_tool) struct DaemonStackTools {
     /// This host's stacks, `<sessions base>/projects/<project_id>/stacks/<queue_id>.yaml`.
@@ -51,6 +73,10 @@ pub(in crate::exec_tool) struct DaemonStackTools {
     /// Who a schedule this caller arms is watched as (`#workqueue` 14/14), and the vaults and
     /// resolver its identity is built from.
     pub(super) armer: crate::work_queue::schedule_watch::Armer,
+    /// What a locked vault is settled with before a GitHub-reaching op runs (`#vault-prompt`
+    /// 5/5); `None` reads the vault as it stands, as before. Schedule firings and other
+    /// background reads never settle: they stay refused while the vault is locked.
+    pub(super) settle: Option<tddy_agent_launch::session_vault_settle::SessionVaultSettle>,
     pub(super) vaults: Option<Arc<tddy_credentials::SessionVaults>>,
     pub(super) user_resolver: tddy_daemon_kernel::SessionUserResolver,
     /// The daemon's data root and staging base — where a work item file's sources are resolved.
@@ -128,6 +154,29 @@ impl WorkQueueToolPort for DaemonStackTools {
             };
             return item_file_ops::run(&env, &files, op).await;
         }
+        // A locked vault is asked for and waited on before the blocking work, so a
+        // GitHub-reaching op reads an open one (`#vault-prompt` 5/5). Store-local ops, inbox
+        // reads and schedules ask nobody; an owner the token does not name, or a project the
+        // row cannot name, fails inside, as before.
+        if let Some((tool, operation)) = vault_gate_of(&op) {
+            if let Ok(Some(project)) = tddy_projects::project_storage::find_project(
+                &self.store.projects_dir(),
+                &scope.project_id,
+            ) {
+                if let Some(owner) = (self.user_resolver)(&self.session_token) {
+                    super::super::vault_pre_gate::settle_before_github(
+                        self.settle.as_ref(),
+                        &project,
+                        &owner,
+                        &self.caller_session_id,
+                        tool,
+                        operation,
+                    )
+                    .await
+                    .map_err(|status| status.message().to_string())?;
+                }
+            }
+        }
         // The store's locks, git and GitHub are all blocking.
         let pr_sync_due = matches!(
             &op,
@@ -196,6 +245,7 @@ impl ExecToolRpcHandler {
             tddy_data_dir: self.tddy_data_dir.clone(),
             staging_base_dir: self.staging_base_dir.clone(),
             max_attachment_bytes: self.config.max_attachment_bytes,
+            settle: self.session_vault_settle.clone(),
         }
     }
 }

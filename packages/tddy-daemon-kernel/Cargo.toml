@@ -11,6 +11,8 @@ path = "src/lib.rs"
 [dependencies]
 # `PassphraseNotice.operation`: what a pending key passphrase is for (`#key-unlock` 2/7).
 tddy-ssh-key = { path = "../tddy-ssh-key" }
+# `PassphraseNotice.vault_operation`: what a mid-session vault prompt is for (`#vault-prompt` 5/5).
+tddy-accounts = { path = "../tddy-accounts" }
 # `#fs-port`: the filesystem port every disk read and write goes through.
 tddy-fs = { path = "../tddy-fs" }
 anyhow = "1"

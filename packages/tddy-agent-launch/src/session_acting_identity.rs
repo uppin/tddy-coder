@@ -182,6 +182,10 @@ pub struct SessionAccountAccess {
     /// What the vault is looked up by, through `subject_of`: the session token, or — for access
     /// built [`Self::for_subject`] — the subject itself. Empty means there is nothing to look up by.
     vault_key: String,
+    /// What a running session settles its owner's locked vault with before its GitHub credential
+    /// reads it (`#vault-prompt` 5/5). `None` reads the vault as it stands, refusing while it is
+    /// locked, as before.
+    vault_settle: Option<crate::session_vault_settle::SessionVaultSettle>,
     /// The `gh` a Local gh project's identity is asked of; the one on a spawned child's `PATH`
     /// unless [`Self::with_github_cli`] names another.
     github_cli: GithubCli,
@@ -202,6 +206,7 @@ impl SessionAccountAccess {
             subject_of,
             session_token: session_token.to_string(),
             vault_key: session_token.to_string(),
+            vault_settle: None,
             github_cli: GithubCli::on_spawn_child_path(),
             user_probe: Arc::new(default_account_identity_probe),
         }
@@ -505,12 +510,19 @@ impl SessionAccountAccess {
         };
         // The one resolution of this start: the commit pairs and the handler both derive from its
         // outcome, so neither can name an account the other does not.
-        let (git_environment, pinned) = match self.acting_identity(accounts) {
+        let (git_environment, pinned, re_resolve_on_unlock) = match self.acting_identity(accounts) {
             Ok(acting) => (
                 session_git_environment(&acting),
                 PinnedAccount::Acting(acting.account),
+                false,
             ),
             Err(refusal) => {
+                // A start refused for a locked vault recovers once the vault opens (`#vault-prompt`
+                // 5/5): the handler re-resolves then. Any other refusal stays pinned, as before.
+                let re_resolve_on_unlock = matches!(
+                    &refusal,
+                    SessionIdentityRefusal::Vault(AccountsError::Locked)
+                );
                 // A refused project starts with the checkout's inherited commit identity.
                 // Developer-consented (changeset, M2 "a refused resolution does not stop the
                 // session") so unassigned projects keep working; the handler stays refused with the
@@ -519,14 +531,22 @@ impl SessionAccountAccess {
                     target: "tddy_daemon::connection_service",
                     "session {session_id} starts without an account identity: {refusal}"
                 );
-                (Vec::new(), PinnedAccount::Refused(refusal.to_string()))
+                (
+                    Vec::new(),
+                    PinnedAccount::Refused(refusal.to_string()),
+                    re_resolve_on_unlock,
+                )
             }
         };
         SessionIdentity {
             git_environment,
             github_credential: Some(Arc::new(SessionGithubCredential {
                 access: self.clone(),
+                session_id: session_id.to_string(),
+                assignments: assignments_of(accounts),
+                settle: self.vault_settle.clone(),
                 pinned,
+                re_resolve_on_unlock,
             })),
             // The daemon host that starts the session attaches its own ssh-key handler after this
             // (`svc_session_identity_wiring`): everything it needs is on that host, not here.
@@ -547,11 +567,11 @@ impl SessionAccountAccess {
     /// asks the owner and waits instead of failing, and re-resolves an account it could not
     /// resolve while the vault was locked.
     pub fn with_vault_settle(
-        self,
+        mut self,
         settle: crate::session_vault_settle::SessionVaultSettle,
     ) -> Self {
-        let _ = settle;
-        todo!("TODO(mid-session-vault-unlock): keep the settle for the session's GitHub credential")
+        self.vault_settle = Some(settle);
+        self
     }
 
     /// Ask `probe` who a token belongs to when a commit identity must be derived (builder;
@@ -709,7 +729,18 @@ enum PinnedAccount {
 /// from a copy); the token is returned to the caller and kept nowhere.
 pub(crate) struct SessionGithubCredential {
     access: SessionAccountAccess,
+    /// The session this credential answers for: the vault prompt names it, so the owner knows
+    /// which session is waiting.
+    session_id: String,
+    /// The project's assignments the start resolved: what a re-resolution after an unlock reads.
+    assignments: Vec<(ProviderId, AccountId)>,
+    /// What a locked vault is settled with before the read (`#vault-prompt` 5/5); `None` reads the
+    /// vault as it stands, as before.
+    settle: Option<crate::session_vault_settle::SessionVaultSettle>,
     pinned: PinnedAccount,
+    /// The start met a locked vault: once the settle opened it, resolve again instead of repeating
+    /// the pin.
+    re_resolve_on_unlock: bool,
 }
 
 #[async_trait::async_trait]
@@ -723,9 +754,36 @@ impl tddy_core::toolcall::GithubCredentialHandler for SessionGithubCredential {
             );
             reason
         };
+        // A locked vault is asked for and waited on before anything reads it — an open vault
+        // passes at once, and a daemon with nobody to ask refuses as before.
+        if let (Some(settle), Some(owner)) = (self.settle.as_ref(), self.access.subject()) {
+            settle
+                .mid_session(
+                    &owner,
+                    &self.session_id,
+                    tddy_accounts::VaultOperation::AgentGithub,
+                )
+                .await
+                .map_err(|status| refuse(status.message().to_string()))?;
+        }
         let account = match &self.pinned {
             PinnedAccount::Acting(account) => account,
-            PinnedAccount::Refused(reason) => return Err(refuse(reason.clone())),
+            PinnedAccount::Refused(reason) => {
+                if self.re_resolve_on_unlock {
+                    // The start met a locked vault and the settle above opened it: resolve now, over
+                    // the same assignments the pairs would have come from.
+                    return acting_token_for(
+                        &self.assignments,
+                        &self
+                            .access
+                            .held_github_accounts()
+                            .map_err(|refusal| refuse(refusal.to_string()))?,
+                    )
+                    .map(|acting| acting.token)
+                    .map_err(|error| refuse(error.to_string()));
+                }
+                return Err(refuse(reason.clone()));
+            }
         };
         let held = self
             .access

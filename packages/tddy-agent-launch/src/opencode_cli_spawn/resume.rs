@@ -68,6 +68,10 @@ impl crate::launch_ports::LaunchSessions {
             tddy_core::session_lifecycle::unified_session_dir_path(sessions_base, &req.session_id);
         // Held until this returns, either way (see `resume_guard`).
         let _claim = claim_the_main_launch(&self.cli_manager, &req.session_id).await?;
+        // A locked vault is asked for once, up front, so the resume resolves its account against
+        // an open one (`#vault-prompt` 5/5).
+        self.settle_vault_before_resume(&req.session_token, &req.session_id)
+            .await?;
         log_resuming(kind.name, &req.session_id, remote_host_of(&metadata));
         let caller = (self.user_resolver)(&req.session_token).unwrap_or_default();
         // A session recorded before owner subjects were kept gains the resume's caller as its
