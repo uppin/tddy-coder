@@ -374,7 +374,7 @@ impl HostServiceImpl {
 
         // Forwarded with the operator's token, as the follows are: the peer answers to its
         // operator alone, and this token names them. Never plaintext past this point.
-        let forwarded: AnswerHostPromptResponse = self
+        let forwarded: AnswerHostPromptResponse = match self
             .rpc_served_by_peer(
                 "AnswerHostPrompt",
                 &peer,
@@ -387,7 +387,19 @@ impl HostServiceImpl {
                 },
             )
             .await?
-            .expect("a peer address routes to the peer");
+        {
+            Some(forwarded) => forwarded,
+            // The peer went away between the follow and the answer: refused as a prompt that is
+            // not there, the way the local path refuses an unknown prompt.
+            None => {
+                return Ok(Response::new(AnswerOperatorPromptResponse {
+                    accepted: false,
+                    rejection_reason: crate::host_messages::rejection_reason(
+                        &crate::host_prompts::AnswerRejection::UnknownPrompt,
+                    ),
+                }));
+            }
+        };
         Ok(Response::new(AnswerOperatorPromptResponse {
             accepted: forwarded.accepted,
             rejection_reason: forwarded.rejection_reason,
@@ -429,7 +441,7 @@ impl HostServiceImpl {
             }));
         }
 
-        let forwarded: AnswerHostPromptResponse = self
+        let forwarded: AnswerHostPromptResponse = match self
             .rpc_served_by_peer(
                 "AnswerHostPrompt",
                 &peer,
@@ -442,7 +454,16 @@ impl HostServiceImpl {
                 },
             )
             .await?
-            .expect("a peer address routes to the peer");
+        {
+            Some(forwarded) => forwarded,
+            // The peer went away between the follow and the decline: a prompt that is not there
+            // declines as unaccepted, the way the local path reads an unknown prompt.
+            None => {
+                return Ok(Response::new(DeclineOperatorPromptResponse {
+                    accepted: false,
+                }));
+            }
+        };
         Ok(Response::new(DeclineOperatorPromptResponse {
             accepted: forwarded.accepted,
         }))
