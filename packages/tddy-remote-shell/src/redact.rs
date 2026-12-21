@@ -187,9 +187,7 @@ mod tests {
     #[test]
     fn a_quoted_secret_assignment_keeps_its_name_and_masks_its_value() {
         assert_eq!(
-            scrub_credentials(
-                "env ANTHROPIC_API_KEY='sk-ant-123' APP_PASSWORD=\"hunter2\" claude"
-            ),
+            scrub_credentials("env ANTHROPIC_API_KEY='sk-ant-123' APP_PASSWORD=\"hunter2\" claude"),
             "env ANTHROPIC_API_KEY='***' APP_PASSWORD=\"***\" claude"
         );
     }
