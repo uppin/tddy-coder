@@ -481,6 +481,7 @@ pub(super) async fn launch(
             argv: in_a_pane_with_only_the_agent_env(plan.argv, &env),
             env,
             on_exit,
+            as_user: None,
         };
         let launched = start_or_resume_in_tmux(cli_manager, run, tmux_launch).await?;
         // An agent in tmux on this host outlives its client: its follower is stopped with the

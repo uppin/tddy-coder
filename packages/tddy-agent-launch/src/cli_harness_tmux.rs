@@ -44,6 +44,11 @@ pub struct HarnessTmuxLaunch<'a> {
     pub env: Vec<(String, String)>,
     /// Run when the agent exits, with the pane's final screen. Its presence sets `remain-on-exit`.
     pub on_exit: Option<ExitHook>,
+    /// The session's user's shell on a supervised host
+    /// (`conversation::session_user_shell`): the pane's environment file is then written as that
+    /// user, where they can read it, instead of in `session_dir` and given to them. `None`: this
+    /// daemon writes it itself.
+    pub as_user: Option<Arc<dyn tddy_remote_shell::RemoteShell>>,
 }
 
 /// Start the harness in a new tmux session for `launch.session_id` and attach the session's main
@@ -62,6 +67,7 @@ pub async fn start_harness_in_tmux(
         argv,
         env,
         on_exit,
+        as_user: _,
     } = launch;
     let name = agent_tmux_session_name(session_id);
     let remain_on_exit = on_exit.is_some();
@@ -416,4 +422,75 @@ pub(crate) async fn recorded_host_tmux_agent_state(
     session_id: &str,
 ) -> Result<PaneState, Status> {
     probe_pane_state(os_user, &agent_tmux_session_name(session_id)).await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::os::unix::fs::PermissionsExt as _;
+    use tddy_remote_shell::{ExecOutput, InMemoryShell};
+
+    /// The session's user's shell on a supervised host. It stops the start at the pane's
+    /// environment file, so no tmux runs in a test: what matters is who writes that file.
+    fn the_users_shell_refusing_the_pane_environment() -> InMemoryShell {
+        let shell = InMemoryShell::new("os-user");
+        shell.answers_when(|request| {
+            request
+                .command
+                .contains("tddy-pane-env")
+                .then(|| ExecOutput::exited(1, ""))
+        });
+        shell
+    }
+
+    /// The daemon's directory for the session, which it cannot hand to another user: on a
+    /// supervised host the daemon may not `chown`. Read-only here, so any write into it fails.
+    fn a_session_directory_the_daemon_cannot_give_away(root: &Path) -> PathBuf {
+        let session_dir = root.join("sessions").join("session-3");
+        std::fs::create_dir_all(&session_dir).unwrap();
+        std::fs::set_permissions(&session_dir, std::fs::Permissions::from_mode(0o500)).unwrap();
+        session_dir
+    }
+
+    fn this_os_user() -> String {
+        tddy_daemon_kernel::privilege_drop::EffectiveIdentity::current().name
+    }
+
+    #[tokio::test]
+    async fn a_supervised_tmux_runs_agent_has_its_pane_environment_written_by_the_sessions_user() {
+        // Given a supervised host's tmux-run start, with the session user's shell
+        let root = tempfile::tempdir().unwrap();
+        let session_dir = a_session_directory_the_daemon_cannot_give_away(root.path());
+        let users_shell = the_users_shell_refusing_the_pane_environment();
+        let os_user = this_os_user();
+        let launch = HarnessTmuxLaunch {
+            os_user: &os_user,
+            session_id: "session-3",
+            worktree_path: root.path().to_path_buf(),
+            session_dir: session_dir.clone(),
+            kind: "cursor-cli",
+            argv: vec!["/home/mantas/.local/bin/agent".to_string()],
+            env: vec![("CURSOR_API_KEY".to_string(), "k".to_string())],
+            on_exit: None,
+            as_user: Some(Arc::new(users_shell.clone())),
+        };
+
+        // When the harness is started in tmux
+        let _ = start_harness_in_tmux(&CliSessionManager::new(), launch).await;
+
+        // Then its pane environment was written by the user, through their shell, and nothing
+        // was put in the daemon's session directory
+        let written_by_the_user = users_shell
+            .commands_run()
+            .iter()
+            .filter(|command| command.contains("tddy-pane-env"))
+            .count();
+        assert_eq!(
+            (
+                written_by_the_user,
+                std::fs::read_dir(&session_dir).unwrap().count()
+            ),
+            (1, 0)
+        );
+    }
 }
