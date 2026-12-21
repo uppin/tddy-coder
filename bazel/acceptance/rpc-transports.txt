@@ -1,0 +1,32 @@
+# build(bazel): build the RPC transport crates and toolcall with Bazel (#bazel-rust 9/11)
+# Checked with: scripts/bazel-acceptance.sh bazel/acceptance/rpc-transports.txt
+# build <label> must build; test <label> must build and pass; excluded <file> <todo> is left out of Bazel.
+build //packages/tddy-connectrpc:tddy-connectrpc
+test //packages/tddy-connectrpc:test-router_stamps_caller_address
+build //packages/tddy-daemon-extensions:tddy-daemon-extensions
+test //packages/tddy-daemon-extensions:tddy-daemon-extensions-unit
+build //packages/tddy-room-client:tddy-room-client
+test //packages/tddy-room-client:tddy-room-client-unit
+build //packages/tddy-stdio:tddy-stdio
+build //packages/tddy-stdio:bin-stdio-echo-fixture
+test //packages/tddy-stdio:test-stamps_the_transport_its_opener_names
+build //packages/tddy-tauri-rpc:tddy-tauri-rpc
+test //packages/tddy-tauri-rpc:test-concurrent_webview_connections
+test //packages/tddy-tauri-rpc:test-rpc_over_webview_ipc
+test //packages/tddy-tauri-rpc:test-stamps_the_in_process_transport
+test //packages/tddy-tauri-rpc:test-webview_connection_lifecycle
+build //packages/tddy-toolcall:tddy-toolcall
+test //packages/tddy-toolcall:tddy-toolcall-unit
+test //packages/tddy-toolcall:test-fs_port
+test //packages/tddy-toolcall:test-github_source_from_environment
+test //packages/tddy-toolcall:test-github_token_from_local_gh
+test //packages/tddy-toolcall:test-github_token_request_acceptance
+test //packages/tddy-toolcall:test-toolcall_stdio_relay_ask_approve_acceptance
+test //packages/tddy-toolcall:test-toolcall_stdio_relay_build_acceptance
+test //packages/tddy-toolcall:test-toolcall_stdio_relay_list_invoke_action_acceptance
+test //packages/tddy-toolcall:test-toolcall_stdio_relay_submit_acceptance
+test //packages/tddy-toolcall:test-untagged_approve_reaches_the_presenter
+excluded packages/tddy-connectrpc/tests/acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-connectrpc.md
+excluded packages/tddy-daemon-extensions/tests/livekit_is_a_satellite.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-daemon-extensions.md
+excluded packages/tddy-daemon-extensions/tests/telegram_is_a_satellite.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-daemon-extensions.md
+excluded packages/tddy-stdio/tests/rpc_over_stdio.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-stdio.md

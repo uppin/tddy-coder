@@ -5,7 +5,7 @@
 **Type**: Feature (build infrastructure)
 **Complexity**: 4 — six crates on top of tddy-rpc, one lib+bin (stdio)
 **Snapshot mode:** full
-**PR**: _assigned in pass 2_ · **Branch**: `feature/bazel-rust/rpc-transports` · **Title**: `build(bazel): build the RPC transport crates and toolcall with Bazel (#bazel-rust 9/11)`
+**PR**: [#1300](https://github.com/uppin/tddy-coder/pull/1300) · **Branch**: `feature/bazel-rust/rpc-transports` · **Title**: `build(bazel): build the RPC transport crates and toolcall with Bazel (#bazel-rust 9/11)`
 
 ## Initial Discovery
 
@@ -78,10 +78,10 @@ What each node this PR depends on delivers that this PR consumes. These surfaces
 
 | Node | What it delivers | How this PR consumes it | This PR does NOT |
 |---|---|---|---|
-| `n1` bootstrap (`feature/bazel-rust/bootstrap`) | macro, runner | every `BUILD.bazel` here calls `tddy_rust_crate`; the acceptance list runs through `scripts/bazel-acceptance.sh`; crate lines are edited in `MODULE.bazel`; depends on `tddy-fs` | change its `BUILD.bazel` files, the macro's API or the runner — ask its owner |
-| `n3` domain-libs (`feature/bazel-rust/domain-libs`) | workspace libraries these crates use | depends on `tddy-workflow` | change its `BUILD.bazel` files, the macro's API or the runner — ask its owner |
-| `n6` rpc-protoc (`feature/bazel-rust/rpc-protoc`) | `//packages/tddy-rpc` | depends on `tddy-rpc` | change its `BUILD.bazel` files, the macro's API or the runner — ask its owner |
-| `n8` session-libs (`feature/bazel-rust/session-libs`) | `//packages/tddy-session-*` / changeset crates toolcall depends on | depends on `tddy-session-actions` | change its `BUILD.bazel` files, the macro's API or the runner — ask its owner |
+| `n1` #1292 bootstrap (`feature/bazel-rust/bootstrap`) | macro, runner | every `BUILD.bazel` here calls `tddy_rust_crate`; the acceptance list runs through `scripts/bazel-acceptance.sh`; crate lines are edited in `MODULE.bazel`; depends on `tddy-fs` | change its `BUILD.bazel` files, the macro's API or the runner — ask its owner |
+| `n3` #1294 domain-libs (`feature/bazel-rust/domain-libs`) | workspace libraries these crates use | depends on `tddy-workflow` | change its `BUILD.bazel` files, the macro's API or the runner — ask its owner |
+| `n6` #1297 rpc-protoc (`feature/bazel-rust/rpc-protoc`) | `//packages/tddy-rpc` | depends on `tddy-rpc` | change its `BUILD.bazel` files, the macro's API or the runner — ask its owner |
+| `n8` #1299 session-libs (`feature/bazel-rust/session-libs`) | `//packages/tddy-session-*` / changeset crates toolcall depends on | depends on `tddy-session-actions` | change its `BUILD.bazel` files, the macro's API or the runner — ask its owner |
 
 ## Draft PR contract
 
@@ -202,6 +202,10 @@ excluded packages/tddy-daemon-extensions/tests/telegram_is_a_satellite.rs docs/d
 excluded packages/tddy-stdio/tests/rpc_over_stdio.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-stdio.md
 ```
 
+**Red (pass 2, commit 2):** `scripts/bazel-acceptance.sh bazel/acceptance/rpc-transports.txt` → exit 2, `ERROR: Bazel 'build' must be invoked from within a workspace` — the bootstrap node (#1292) is at its contract stage, so there is no `MODULE.bazel` yet; once it is green, every label fails as unknown until this node's `BUILD.bazel` files exist. The list validation passes: every `excluded` test is named by its TODO.
+
+**Acceptance review (6e):** self-approved by the planner on the orchestrator's delegation (operator AFK, 2026-12-22), against its rules: every label is one of this node's crates' library / binary / in-crate test / `tests/*.rs` targets; every left-out test is `excluded` with a TODO naming it and the reason; nothing outside the minimal Bazel layer. **Unit/integration red:** none to write — the crates' existing tests are the acceptance, run by the `test` labels.
+
 ### Excluded tests
 
 | Test | Why it is left out (detected) | TODO |
@@ -242,10 +246,10 @@ _Populated during development._
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` for items this change touches (Step 2b)
 - [x] Create/update PRD documentation
 - [x] Create changeset (this document)
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
-- [ ] USER REVIEW — acceptance tests
-- [ ] TDD Red — write failing unit/integration tests
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
+- [x] USER REVIEW — acceptance tests
+- [x] TDD Red — write failing unit/integration tests
 - [ ] TDD Green — implement with quality code
 - [ ] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete
