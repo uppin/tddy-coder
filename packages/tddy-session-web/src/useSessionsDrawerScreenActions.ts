@@ -109,9 +109,14 @@ export function useSessionsDrawerScreenActions(input: {
     navigationPort.navigate({ path: sessionsDrawerPathForSession(owner), params: {} });
   };
   const handleCancelCreate = () => navigate(SESSIONS_DRAWER_ROUTE);
-  const handleSessionCreated = (sessionId: string, hostInstanceId?: string, options?: { replace?: boolean }) => {
-    // Auto-close the sessions drawer so the new session's terminal is unobstructed.
-    setSessionListOpen(false);
+  const handleSessionCreated = (
+    sessionId: string,
+    hostInstanceId?: string,
+    options?: { replace?: boolean; keepListOpen?: boolean },
+  ) => {
+    // Auto-close the sessions drawer so the new session's terminal is unobstructed — unless the
+    // caller is a start's hand-over, where the operator was just watching the list's start row.
+    if (!options?.keepListOpen) setSessionListOpen(false);
     awaitingCreatedSessionIdRef.current = sessionId;
     if (options?.replace) {
       navigationPort.navigate(

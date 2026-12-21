@@ -430,7 +430,7 @@ export function SessionsDrawerScreen({
     });
   };
   const handleStartReady = (sessionId: string, host: string) => {
-    handleSessionCreated(sessionId, host, { replace: true });
+    handleSessionCreated(sessionId, host, { replace: true, keepListOpen: true });
   };
   const handleStartDismissed = () => {
     navigate(SESSIONS_DRAWER_ROUTE);
