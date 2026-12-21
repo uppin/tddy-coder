@@ -235,6 +235,7 @@ fn step_name(step: Step) -> String {
         Step::SemanticIndex => "semantic_index",
         Step::Agent => "agent",
         Step::KeyUnlock => "key_unlock",
+        Step::VaultUnlock => "vault_unlock",
         Step::Reattach => "reattach",
         Step::SessionFiles => "session_files",
         Step::Unspecified => panic!("a phase without a step"),
