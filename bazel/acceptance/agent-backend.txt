@@ -1,0 +1,69 @@
+# build(bazel): build agent-backend, coding-agent-specs and workflow-engine with Bazel (#bazel-rust 10/11)
+# Checked with: scripts/bazel-acceptance.sh bazel/acceptance/agent-backend.txt
+# build <label> must build; test <label> must build and pass; excluded <file> <todo> is left out of Bazel.
+build //packages/tddy-agent-backend:tddy-agent-backend
+test //packages/tddy-agent-backend:tddy-agent-backend-unit
+test //packages/tddy-agent-backend:test-agent_env_allow_list
+test //packages/tddy-agent-backend:test-codex_route_acceptance
+test //packages/tddy-agent-backend:test-conversation_id_adapter_unit
+test //packages/tddy-agent-backend:test-fs_port
+test //packages/tddy-agent-backend:test-headless_driver_acceptance
+test //packages/tddy-agent-backend:test-headless_renderer_port
+test //packages/tddy-agent-backend:test-opencode_route_acceptance
+test //packages/tddy-agent-backend:test-provider_route_acceptance
+test //packages/tddy-agent-backend:test-provider_route_file
+test //packages/tddy-agent-backend:test-remote_env_acceptance
+test //packages/tddy-agent-backend:test-route_by_spec_unit
+test //packages/tddy-agent-backend:test-spec_backend_integration
+test //packages/tddy-agent-backend:test-spec_backend_unit
+test //packages/tddy-agent-backend:test-split_session_env_acceptance
+test //packages/tddy-agent-backend:test-token_accounting_red
+test //packages/tddy-agent-backend:test-usage_tap_acceptance
+build //packages/tddy-coding-agent-specs:tddy-coding-agent-specs
+test //packages/tddy-coding-agent-specs:tddy-coding-agent-specs-unit
+test //packages/tddy-coding-agent-specs:test-acp_slots_unit
+test //packages/tddy-coding-agent-specs:test-agent_env_base_load
+test //packages/tddy-coding-agent-specs:test-agent_registry_unit
+test //packages/tddy-coding-agent-specs:test-antigravity_managed_overlay_acceptance
+test //packages/tddy-coding-agent-specs:test-antigravity_orchestrator_settings_acceptance
+test //packages/tddy-coding-agent-specs:test-antigravity_spec_acceptance
+test //packages/tddy-coding-agent-specs:test-cli_spec_features_unit
+test //packages/tddy-coding-agent-specs:test-conversation_rotation_unit
+test //packages/tddy-coding-agent-specs:test-cursor_spec_acceptance
+test //packages/tddy-coding-agent-specs:test-fs_port
+test //packages/tddy-coding-agent-specs:test-harness_specs_acceptance
+test //packages/tddy-coding-agent-specs:test-headless_others_render_golden
+test //packages/tddy-coding-agent-specs:test-headless_protocol_spec_unit
+test //packages/tddy-coding-agent-specs:test-headless_render_golden
+test //packages/tddy-coding-agent-specs:test-host_agent_variant
+test //packages/tddy-coding-agent-specs:test-pass_env_schema
+test //packages/tddy-coding-agent-specs:test-remote_hooks_render_acceptance
+test //packages/tddy-coding-agent-specs:test-route_body_drift_acceptance
+test //packages/tddy-coding-agent-specs:test-route_inline_config_load
+test //packages/tddy-coding-agent-specs:test-routed_agent_unit
+test //packages/tddy-coding-agent-specs:test-spec_activity_acceptance
+test //packages/tddy-coding-agent-specs:test-spec_context_globs_acceptance
+test //packages/tddy-coding-agent-specs:test-spec_conversation_rotation_acceptance
+test //packages/tddy-coding-agent-specs:test-spec_effort
+test //packages/tddy-coding-agent-specs:test-spec_home_dirs_acceptance
+test //packages/tddy-coding-agent-specs:test-spec_load_acceptance
+test //packages/tddy-coding-agent-specs:test-spec_model_report
+test //packages/tddy-coding-agent-specs:test-spec_peer_name_acceptance
+test //packages/tddy-coding-agent-specs:test-spec_turn_input_acceptance
+test //packages/tddy-coding-agent-specs:test-spec_turn_input_delivery_acceptance
+test //packages/tddy-coding-agent-specs:test-usage_section_acceptance
+build //packages/tddy-workflow-engine:tddy-workflow-engine
+test //packages/tddy-workflow-engine:test-fs_port
+test //packages/tddy-workflow-engine:test-remote_ctx_wiring_acceptance
+test //packages/tddy-workflow-engine:test-stack_progress_contract_acceptance
+test //packages/tddy-workflow-engine:test-workflow_reexport_shim
+excluded packages/tddy-agent-backend/tests/acp_driver_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-agent-backend.md
+excluded packages/tddy-agent-backend/tests/acp_driver_stream_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-agent-backend.md
+excluded packages/tddy-agent-backend/tests/claude_acp_on_driver_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-agent-backend.md
+excluded packages/tddy-agent-backend/tests/headless_protocol_unit.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-agent-backend.md
+excluded packages/tddy-agent-backend/tests/session_pointer.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-agent-backend.md
+excluded packages/tddy-agent-backend/tests/spec_headless_turn_deadline.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-agent-backend.md
+excluded packages/tddy-workflow-engine/src (unit tests) docs/dev/todo/2026-12-22-bazel-tests-tddy-workflow-engine.md
+excluded packages/tddy-workflow-engine/tests/branch_worktree_intent_red.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-workflow-engine.md
+excluded packages/tddy-workflow-engine/tests/changeset_demo_workflow_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-workflow-engine.md
+excluded packages/tddy-workflow-engine/tests/post_workflow_pr_elicitation_merge_red.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-workflow-engine.md
