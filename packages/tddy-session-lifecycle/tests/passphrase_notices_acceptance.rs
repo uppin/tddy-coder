@@ -16,7 +16,7 @@ use tddy_core::session_metadata::{write_session_metadata, SessionMetadata};
 use tddy_daemon_kernel::session_notification::{KeyOperation, PassphraseNotice};
 use tddy_daemon_kernel::SessionsBaseResolver;
 use tddy_host_service::host_prompts::{
-    HostPromptRegistry, InMemoryHostPromptRegistry, PromptIssue, PromptKind,
+    HostPromptRegistry, InMemoryHostPromptRegistry, PromptAbout, PromptIssue, PromptKind,
 };
 use tddy_host_service::host_registry::now_unix_ms;
 use tddy_session_lifecycle::passphrase_notices::PassphraseNoticePublisher;
@@ -75,13 +75,14 @@ impl AHost {
             session_id: Some(SESSION.to_string()),
             operation: tddy_ssh_key::KeyOperation::Clone,
         };
+        let about = PromptAbout::from(&context);
         self.prompts
             .issue_with(PromptIssue {
                 issued_for: ADA_ON_GITHUB,
                 kind: PromptKind::SshKeyPassphrase,
                 subject: THE_KEY,
                 ttl,
-                context: Some(&context),
+                context: Some(&about),
                 now_unix_ms: now_unix_ms(),
             })
             .prompt_id

@@ -283,6 +283,15 @@ impl DaemonSessionHost {
             fs: Arc::new(tddy_fs::DiskFs),
             session_list_feeds: Arc::clone(&self.registries.session_list_feeds),
             session_notification_bus: self.installs.session_notification_bus.clone(),
+            vaults: self.installs.credential_vaults.clone(),
+            unlock_throttle: self.installs.unlock_throttle.clone(),
+            // What the operator calls this daemon: the durable base instance id (the configured
+            // one, or the hostname) — the per-run routing id may carry a startup suffix, which no
+            // vault text should name. Surfaces that show a directory label resolve it from here.
+            daemon_label:
+                tddy_daemon_kernel::daemon_identity::local_base_instance_id_for_config(
+                    &self.config,
+                ),
         }
     }
 }

@@ -107,12 +107,16 @@ pub fn session_notification_event(notification: SessionNotification) -> SessionN
     }
 }
 
-/// A pending key passphrase on the wire: a field-for-field copy of the kernel's notice.
+/// A pending key passphrase on the wire: a field-for-field copy of the kernel's notice. A
+/// vault prompt's notice reports `VAULT_SESSION_START`: no key operation applies to one.
 fn proto_passphrase_notice(notice: &PassphraseNotice) -> ProtoPassphraseNotice {
     ProtoPassphraseNotice {
         daemon_instance_id: notice.daemon_instance_id.clone(),
         prompt_id: notice.prompt_id.clone(),
-        operation: proto_passphrase_operation(notice.operation) as i32,
+        operation: match notice.kind {
+            PassphraseKind::CredentialVault => ProtoPassphraseOperation::VaultSessionStart,
+            PassphraseKind::SshKey => proto_passphrase_operation(notice.operation),
+        } as i32,
         expires_at_unix_ms: notice.expires_at_unix_ms,
         resolved: notice.resolved,
         kind: match notice.kind {

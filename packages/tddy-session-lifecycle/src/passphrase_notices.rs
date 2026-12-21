@@ -25,7 +25,9 @@ use tddy_daemon_kernel::session_notification::{
     KeyOperation, PassphraseKind, PassphraseNotice, SessionNotification,
 };
 use tddy_daemon_kernel::{now_unix_ms, SessionsBaseResolver};
-use tddy_host_service::host_prompts::{PendingPrompt, PromptLifecycleSink, PromptResolution};
+use tddy_host_service::host_prompts::{
+    PendingPrompt, PromptLifecycleSink, PromptOperation, PromptResolution,
+};
 
 use crate::session_notifications::{
     SessionNotificationBus, SessionNotificationKind, SessionNotificationSource,
@@ -41,7 +43,11 @@ struct Waiting {
     session_id: String,
     os_user: String,
     label: String,
-    operation: KeyOperation,
+    operation: PromptOperation,
+    kind: PassphraseKind,
+    /// What the operator calls the daemon that raised the prompt; named by a vault prompt's
+    /// notice (`None` for a key prompt, whose texts name the key instead).
+    daemon_label: Option<String>,
     expires_at_unix_ms: i64,
     /// Set the first time a resolution is published, so the registry's notification and the expiry
     /// task cannot both announce the same prompt.
@@ -59,15 +65,16 @@ fn resolution_word(how: PromptResolution) -> &'static str {
 }
 
 /// The short word an operation is named by in the notification's text.
-fn operation_word(operation: KeyOperation) -> &'static str {
+fn operation_word(operation: PromptOperation) -> &'static str {
     match operation {
-        KeyOperation::Clone => "clone",
-        KeyOperation::Fetch => "fetch",
-        KeyOperation::Push => "push",
-        KeyOperation::WorktreeSync => "worktree sync",
-        KeyOperation::AddProject => "add project",
-        KeyOperation::AgentGit => "agent git",
-        KeyOperation::TargetConnection => "target connection",
+        PromptOperation::Key(KeyOperation::Clone) => "clone",
+        PromptOperation::Key(KeyOperation::Fetch) => "fetch",
+        PromptOperation::Key(KeyOperation::Push) => "push",
+        PromptOperation::Key(KeyOperation::WorktreeSync) => "worktree sync",
+        PromptOperation::Key(KeyOperation::AddProject) => "add project",
+        PromptOperation::Key(KeyOperation::AgentGit) => "agent git",
+        PromptOperation::Key(KeyOperation::TargetConnection) => "target connection",
+        PromptOperation::Vault(tddy_accounts::VaultOperation::SessionStart) => "session start",
     }
 }
 
@@ -179,7 +186,7 @@ impl PromptLifecycleSink for PassphraseNoticePublisher {
         let Some(sessions_base) = (self.sessions_base_for)(&os_user) else {
             log::warn!(
                 target: "tddy_daemon::passphrase_notices",
-                "session {session_id} waits on the key passphrase of prompt {}, whose owner \
+                "session {session_id} waits on the passphrase of prompt {}, whose owner \
                  {os_user} has no sessions base: it is not published",
                 prompt.prompt_id
             );
@@ -199,6 +206,11 @@ impl PromptLifecycleSink for PassphraseNoticePublisher {
             os_user,
             label,
             operation: context.operation,
+            kind: match context.operation {
+                PromptOperation::Key(_) => PassphraseKind::SshKey,
+                PromptOperation::Vault(_) => PassphraseKind::CredentialVault,
+            },
+            daemon_label: context.daemon_label.clone(),
             expires_at_unix_ms: prompt.expires_at_unix_ms,
             resolved: false,
         };
@@ -246,16 +258,23 @@ fn pending_notification(
     prompt_id: &str,
     daemon_instance_id: &str,
 ) -> SessionNotification {
+    let what = match waiting.kind {
+        PassphraseKind::SshKey => format!(
+            "waits for your SSH key passphrase ({})",
+            operation_word(waiting.operation)
+        ),
+        PassphraseKind::CredentialVault => format!(
+            "waits for your credential vault passphrase on {}",
+            waiting.daemon_label.as_deref().unwrap_or("this daemon")
+        ),
+    };
     notification(
         waiting,
         prompt_id,
         daemon_instance_id,
         SessionNotificationKind::AttentionRequired,
         false,
-        &format!(
-            "waits for your SSH key passphrase ({})",
-            operation_word(waiting.operation)
-        ),
+        &what,
     )
 }
 
@@ -266,17 +285,25 @@ fn resolution_notification(
     daemon_instance_id: &str,
     how: PromptResolution,
 ) -> SessionNotification {
+    let what = match waiting.kind {
+        PassphraseKind::SshKey => format!(
+            "SSH key passphrase {} ({})",
+            resolution_word(how),
+            operation_word(waiting.operation)
+        ),
+        PassphraseKind::CredentialVault => format!(
+            "credential vault passphrase {} on {}",
+            resolution_word(how),
+            waiting.daemon_label.as_deref().unwrap_or("this daemon")
+        ),
+    };
     notification(
         waiting,
         prompt_id,
         daemon_instance_id,
         SessionNotificationKind::Activity,
         true,
-        &format!(
-            "SSH key passphrase {} ({})",
-            resolution_word(how),
-            operation_word(waiting.operation)
-        ),
+        &what,
     )
 }
 
@@ -291,13 +318,17 @@ fn notification(
     resolved: bool,
     what: &str,
 ) -> SessionNotification {
+    let emoji = match waiting.kind {
+        PassphraseKind::SshKey => "🔑",
+        PassphraseKind::CredentialVault => "🔐",
+    };
     SessionNotification {
         session_id: waiting.session_id.clone(),
         os_user: waiting.os_user.clone(),
         label: waiting.label.clone(),
         kind,
         source: SessionNotificationSource::PendingPassphrase,
-        text: format!("🔑 Session {}: {what}", waiting.label),
+        text: format!("{emoji} Session {}: {what}", waiting.label),
         agent: None,
         question: None,
         ended: None,
@@ -308,11 +339,15 @@ fn notification(
         passphrase: Some(PassphraseNotice {
             daemon_instance_id: daemon_instance_id.to_string(),
             prompt_id: prompt_id.to_string(),
-            operation: waiting.operation,
+            // No key operation applies to a vault prompt; the wire mapping reports
+            // `VAULT_SESSION_START` for the vault kind, so this is never read for one.
+            operation: match waiting.operation {
+                PromptOperation::Key(operation) => operation,
+                PromptOperation::Vault(_) => KeyOperation::Clone,
+            },
             expires_at_unix_ms: waiting.expires_at_unix_ms,
             resolved,
-            // TODO(vault-unlock-gate): a vault prompt's notice is a vault's, with its own texts.
-            kind: PassphraseKind::SshKey,
+            kind: waiting.kind,
         }),
         at_unix_ms: now_unix_ms(),
     }
