@@ -56,6 +56,7 @@ tests needing external binaries, containers or a nix shell for later, each recor
 - the `MODULE.bazel` manifest lines of `tddy-askpass`, `tddy-automations`, `tddy-codegen`, `tddy-demo-tui`, `tddy-limits`, `tddy-users-file`, `tddy-workspace-bins` (from `//:packages/<crate>/Cargo.toml` to `//packages/<crate>:Cargo.toml`), and any `crate.annotation` a third-party crate of these crates needs
 - `bazel/acceptance/leaf-crates.txt` — this node's acceptance list
 - one TODO per crate with excluded tests: `docs/dev/todo/2026-12-22-bazel-tests-tddy-askpass.md`, `docs/dev/todo/2026-12-22-bazel-tests-tddy-workspace-bins.md`
+- `.agents/skills/migration-to-bazel/SKILL.md` (created by #1292) — **add this PR's lessons learned**: anything that was not fluent — surprises, workarounds, dead ends, wrong premises in this plan (operator requirement, 2026-12-22). Edit only to add or correct lessons; another node's lesson is corrected, never deleted, unless this PR proves it wrong
 
 ## Boundaries
 
@@ -151,6 +152,7 @@ After n1: Bazel builds and tests the crates of n1–n1 (their acceptance lists p
 - [ ] `bazel build` of every listed label green
 - [ ] `bazel test` of every listed test label green; anything that needs an external binary moved to `excluded` + TODO
 - [ ] `scripts/bazel-acceptance.sh --all` green; CI green on the PR
+- [ ] Record lessons in the migration-to-bazel skill (`.agents/skills/migration-to-bazel/SKILL.md`)
 
 ## Testing plan
 
@@ -241,6 +243,7 @@ _Populated during development._
 - [x] USER REVIEW — acceptance tests
 - [x] TDD Red — write failing unit/integration tests
 - [ ] TDD Green — implement with quality code
+- [ ] Record lessons in the migration-to-bazel skill (`.agents/skills/migration-to-bazel/SKILL.md`)
 - [ ] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete
 - [ ] Run the touched packages' tests (`./test -p {package}` per package) — verify 100% pass
