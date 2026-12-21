@@ -94,6 +94,13 @@ export const projectsScreenPage = {
       .find("option")
       .then(($opts) => [...$opts].map((el) => (el as HTMLOptionElement).value)),
 
+  /** The labels the add-to-host targets are shown with, in option order. */
+  addToHostOptionLabels: (projectId: string): Cypress.Chainable<string[]> =>
+    projectsScreenPage
+      .addToHostSelect(projectId)
+      .find("option")
+      .then(($opts) => [...$opts].map((el) => (el as HTMLOptionElement).text)),
+
   /** Select a target host and submit the add-to-host action for a project. */
   addProjectToHost(projectId: string, daemonInstanceId: string) {
     byTestId(projectAddToHostSelect(projectId)).select(daemonInstanceId);

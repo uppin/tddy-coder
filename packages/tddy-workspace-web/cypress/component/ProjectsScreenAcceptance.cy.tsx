@@ -244,6 +244,58 @@ it("offers only hosts that do not already host the project as add-to-host target
   projectsScreenPage.addToHostOptionValues("proj-alpha").should("deep.equal", [REMOTE_HOST]);
 });
 
+it("labels an add-to-host target that does not serve the page without the self-label suffix", () => {
+  // Given every daemon advertising itself as "<id> (this daemon)", the page served by the local
+  // host, and a project that lives only there
+  cy.mount(
+    <ProjectsScreen
+      projects={[aProject({ projectId: "proj-alpha", daemonInstanceId: LOCAL_HOST })]}
+      daemons={DAEMON_HOSTS}
+      servingInstanceId={LOCAL_HOST}
+      onCreateProject={cy.stub()}
+      onAddProjectToHost={cy.stub()}
+      onSetDefaultBranch={cy.stub()}
+      loadProjectBranches={noBranches}
+      accounts={[]}
+      onSetProjectAccounts={cy.stub()}
+      loadHostGithubCli={cy.stub()}
+    />,
+  );
+
+  // When
+  projectsScreenPage.openAddToHost("proj-alpha");
+
+  // Then the remote target reads as its own name — it is not the daemon serving this page
+  projectsScreenPage.addToHostOptionLabels("proj-alpha").should("deep.equal", [REMOTE_HOST]);
+});
+
+it("keeps the self-label suffix on the add-to-host target that serves the page", () => {
+  // Given every daemon advertising itself as "<id> (this daemon)", the page served by the local
+  // host, and a project that lives only on the remote host
+  cy.mount(
+    <ProjectsScreen
+      projects={[aProject({ projectId: "proj-alpha", daemonInstanceId: REMOTE_HOST })]}
+      daemons={DAEMON_HOSTS}
+      servingInstanceId={LOCAL_HOST}
+      onCreateProject={cy.stub()}
+      onAddProjectToHost={cy.stub()}
+      onSetDefaultBranch={cy.stub()}
+      loadProjectBranches={noBranches}
+      accounts={[]}
+      onSetProjectAccounts={cy.stub()}
+      loadHostGithubCli={cy.stub()}
+    />,
+  );
+
+  // When
+  projectsScreenPage.openAddToHost("proj-alpha");
+
+  // Then the serving daemon is the one target still called "this daemon"
+  projectsScreenPage
+    .addToHostOptionLabels("proj-alpha")
+    .should("deep.equal", ["workstation-1 (this daemon)"]);
+});
+
 // ---------------------------------------------------------------------------
 // Add to host — routing directly to the chosen host, clone location, base location
 // ---------------------------------------------------------------------------

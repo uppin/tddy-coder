@@ -8,24 +8,13 @@
  * PRDs: docs/ft/web/daemon-selector-livekit-rpc.md; docs/ft/web/url-state-routing.md § Host in the URL.
  */
 
-import { SELF_LABEL_SUFFIX, type DaemonHost } from "tddy-client-web";
+import { hostDisplayLabel, type DaemonHost } from "tddy-client-web";
 import { findListedDaemon } from "../../routing/selectedHost";
 import { useHostDirectorySource } from "tddy-client-web";
 import { LIVEKIT_SOURCE_ID } from "tddy-livekit-web";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "tddy-ui-web";
 import { useSelectedDaemon } from "tddy-client-web";
 
-/**
- * Every daemon's own advertisement self-labels itself "{id} (this daemon)" from its own
- * perspective (see the PRD's "daemon identity subtlety") — that suffix only means something for
- * the entry matching `servingInstanceId`; strip it from every other daemon's label.
- */
-function displayLabel(daemon: DaemonHost, servingInstanceId?: string): string {
-  if (daemon.instanceId === servingInstanceId) return daemon.label;
-  return daemon.label.endsWith(SELF_LABEL_SUFFIX)
-    ? daemon.label.slice(0, -SELF_LABEL_SUFFIX.length)
-    : daemon.label;
-}
 
 /** Accessible name and tooltip of the dot marking a selected daemon that is not listed right now. */
 const WAITING_FOR_DAEMON = "Waiting for daemon";
@@ -101,7 +90,7 @@ export function DaemonSelector({
             data-testid={`daemon-selector-option-${daemon.instanceId}`}
             disabled={daemon === waitingHost}
           >
-            {displayLabel(daemon, servingInstanceId)}
+            {hostDisplayLabel(daemon, servingInstanceId)}
           </SelectItem>
         ))}
       </SelectContent>

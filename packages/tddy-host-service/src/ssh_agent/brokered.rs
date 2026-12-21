@@ -9,7 +9,9 @@
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, OnceLock};
 
-use tddy_spawn::brokered_user_runner::{BackendUserRunner, BrokeredUserRunner, UserRunOutput};
+use tddy_spawn::brokered_user_runner::{
+    block_on_run, BackendUserRunner, BrokeredUserRunner, UserRunOutput,
+};
 
 use super::{AgentKey, AgentSocketResolver, AgentStatus, SshAgentProbe};
 
@@ -260,23 +262,16 @@ pub(crate) fn brokered_probe_as_user(
 
 /// Drive the async [`BrokeredUserRunner::run_as_user`] from the synchronous probe path.
 ///
-/// Mirrors [`BackendUserRunner::run_blocking`]: the probe runs on a blocking thread (the
-/// thread `SshAgentProbe::identities` already runs on), so the run is driven to completion
-/// here, and a current-thread runtime is built for the call when none is in reach.
+/// Not every caller is on a blocking thread: `SshAgentProbe::identities` is, but the daemon's
+/// key gate resolves the agent socket straight from an RPC handler's task. [`block_on_run`]
+/// drives the run safely from either.
 fn run_as_user_blocking(
     runner: &dyn BrokeredUserRunner,
     os_user: &str,
     program: &Path,
     args: &[String],
 ) -> Result<UserRunOutput, String> {
-    match tokio::runtime::Handle::try_current() {
-        Ok(handle) => handle.block_on(runner.run_as_user(os_user, program, args)),
-        Err(_) => tokio::runtime::Builder::new_current_thread()
-            .enable_all()
-            .build()
-            .map_err(|e| format!("the brokered ssh-agent probe could not start a runtime: {e}"))?
-            .block_on(runner.run_as_user(os_user, program, args)),
-    }
+    block_on_run(runner.run_as_user(os_user, program, args))
 }
 
 impl SshAgentProbe for BrokeredAgentSockets {
@@ -295,6 +290,73 @@ impl SshAgentProbe for BrokeredAgentSockets {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A runner that answers every run, after yielding once so the answer is truly asynchronous,
+    /// with probe output naming `socket` and holding no keys.
+    struct AnsweringRunner {
+        socket: &'static str,
+    }
+
+    #[async_trait::async_trait]
+    impl BrokeredUserRunner for AnsweringRunner {
+        async fn run_as_user(
+            &self,
+            _os_user: &str,
+            _program: &Path,
+            _args: &[String],
+        ) -> Result<UserRunOutput, String> {
+            tokio::task::yield_now().await;
+            Ok(UserRunOutput {
+                status: 0,
+                stdout: format!(
+                    "{AGENT_SOCKET_SENTINEL}{}\n{AGENT_KEYS_BEGIN}\n{AGENT_KEYS_END}\n",
+                    self.socket
+                )
+                .into_bytes(),
+                stderr: Vec::new(),
+            })
+        }
+    }
+
+    /// The OS user this test process runs as — a name the probe's passwd lookup resolves.
+    fn the_current_os_user() -> String {
+        std::env::var("USER").expect("USER must be set to run this test")
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_brokered_probe_called_from_an_async_task_on_the_daemons_runtime_answers() {
+        // Given a brokered runner, and a caller on a multi-thread runtime's worker — where the
+        // daemon's key gate resolves an OS user's agent socket, inside an RPC handler
+        let runner = AnsweringRunner {
+            socket: "/run/user/1002/ssh-agent.socket",
+        };
+
+        // When the probe runs from that async task, without `spawn_blocking`
+        let probed = brokered_probe_as_user(&runner, &the_current_os_user());
+
+        // Then it answers with the runner's socket instead of panicking the worker
+        assert_eq!(
+            probed.expect("the probe answers").socket,
+            Some(PathBuf::from("/run/user/1002/ssh-agent.socket"))
+        );
+    }
+
+    #[tokio::test(flavor = "current_thread")]
+    async fn a_brokered_probe_called_from_a_current_thread_runtime_answers() {
+        // Given a brokered runner, and a caller on a current-thread runtime's only thread
+        let runner = AnsweringRunner {
+            socket: "/run/user/1002/openssh_agent",
+        };
+
+        // When the probe runs from that async task
+        let probed = brokered_probe_as_user(&runner, &the_current_os_user());
+
+        // Then it answers instead of panicking or parking the runtime on its own work
+        assert_eq!(
+            probed.expect("the probe answers").socket,
+            Some(PathBuf::from("/run/user/1002/openssh_agent"))
+        );
+    }
 
     #[test]
     fn parse_brokered_agent_probe_extracts_socket_and_keys_including_spaces_in_comment() {

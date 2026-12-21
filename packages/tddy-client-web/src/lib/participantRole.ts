@@ -20,12 +20,26 @@ import type { DaemonHost } from "../ports/clients";
  * How a daemon self-labels its own advertisement — `"{id} (this daemon)"`.
  *
  * One constant because three places depend on the same spelling and none of them can see the
- * others: {@link parseDaemonAdvertisement} requires it, `shell/DaemonSelector` strips it from every
+ * others: {@link parseDaemonAdvertisement} requires it, {@link hostDisplayLabel} strips it from every
  * host that is not the serving one, and `rpc/hostDirectory/servingSource` writes it for a serving
  * host named by `/api/config`, which has no advertisement to copy a label from. Change it in one
  * place and every host would render with a stray suffix.
  */
 export const SELF_LABEL_SUFFIX = " (this daemon)";
+
+/**
+ * The label to show for `daemon` on a page served by `servingInstanceId`.
+ *
+ * Every daemon's advertisement calls itself "this daemon", so the suffix is true only of the one
+ * serving the page: it is kept there and stripped from every other host. With no serving daemon
+ * known, it is stripped everywhere — no host can be said to be this one.
+ */
+export function hostDisplayLabel(daemon: DaemonHost, servingInstanceId?: string): string {
+  if (daemon.instanceId === servingInstanceId) return daemon.label;
+  return daemon.label.endsWith(SELF_LABEL_SUFFIX)
+    ? daemon.label.slice(0, -SELF_LABEL_SUFFIX.length)
+    : daemon.label;
+}
 
 /**
  * Parse a `tddy-daemon` common-room advertisement (`livekit_peer_discovery`):
