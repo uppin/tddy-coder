@@ -674,4 +674,73 @@ mod tests {
             "a socket whose descriptor is another user's must not be adopted"
         );
     }
+
+    #[cfg(target_os = "linux")]
+    fn is_root() -> bool {
+        // SAFETY: reads this process's own credentials.
+        unsafe { libc::geteuid() == 0 }
+    }
+
+    /// `nobody`'s socket as the root supervisor makes it: bound by root, `0600`, path and `0700`
+    /// directory chowned to `nobody` — and, when `descriptor_too`, the socket itself as well.
+    #[cfg(target_os = "linux")]
+    fn a_supervisor_made_socket_for_nobody(
+        root: &Path,
+        descriptor_too: bool,
+    ) -> std::os::fd::RawFd {
+        use std::os::fd::{AsRawFd, IntoRawFd};
+        use std::os::unix::fs::PermissionsExt;
+        let nobody = crate::privilege_drop::resolve_pty_os_user("nobody").expect("`nobody`");
+        let directory = root.join("nobody");
+        std::fs::create_dir(&directory).unwrap();
+        std::fs::set_permissions(&directory, std::fs::Permissions::from_mode(0o700)).unwrap();
+        let path = directory.join("daemon.sock");
+        let listener = UnixListener::bind(&path).unwrap();
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600)).unwrap();
+        std::os::unix::fs::lchown(&path, Some(nobody.uid), Some(nobody.gid)).unwrap();
+        std::os::unix::fs::chown(&directory, Some(nobody.uid), Some(nobody.gid)).unwrap();
+        if descriptor_too {
+            // SAFETY: the descriptor is open for the duration of the call.
+            let given = unsafe { libc::fchown(listener.as_raw_fd(), nobody.uid, nobody.gid) };
+            assert_eq!(given, 0, "fchown the listener");
+        }
+        listener.into_raw_fd()
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_handed_over_socket_whose_descriptor_is_its_users_is_adopted() {
+        // Given nobody's socket, its descriptor given to nobody, on a path the daemon may not stat
+        if !is_root() {
+            return; // only root can make a socket for another account
+        }
+        let dir = tempfile::tempdir().unwrap();
+        let fd = a_supervisor_made_socket_for_nobody(dir.path(), true);
+
+        // When
+        let adopted = adopt_descriptor_on(&PathBlindFs, "nobody", fd, OwnerSocketKind::USER_DAEMON);
+
+        // Then
+        assert!(adopted.is_some(), "nobody's own socket should be adopted");
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_handed_over_socket_whose_descriptor_is_roots_is_refused_though_its_path_is_the_users() {
+        // Given nobody's socket whose path alone was chowned — the descriptor is still root's
+        if !is_root() {
+            return; // only root can make a socket for another account
+        }
+        let dir = tempfile::tempdir().unwrap();
+        let fd = a_supervisor_made_socket_for_nobody(dir.path(), false);
+
+        // When
+        let adopted = adopt_descriptor_on(&PathBlindFs, "nobody", fd, OwnerSocketKind::USER_DAEMON);
+
+        // Then the vet stays strict: what the descriptor reports is what is trusted
+        assert!(
+            adopted.is_none(),
+            "a socket whose descriptor is root's must not be adopted as nobody's"
+        );
+    }
 }

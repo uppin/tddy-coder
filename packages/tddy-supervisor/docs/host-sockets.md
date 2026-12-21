@@ -69,10 +69,19 @@ refused), so a supervised host configures nothing for them.
 2. the user's directory is opened `O_NOFOLLOW | O_DIRECTORY` (by descriptor, so a link or file standing
    in for it is refused) and taken back to root `0700`;
 3. a stale socket is removed (only a socket ever is), the socket is bound and set `0600`;
-4. the socket is `lchown`ed to the user;
+4. the socket is `lchown`ed to the user, and on Linux so is the socket itself: the listener's
+   descriptor is `fchown`ed (`give_descriptor`);
 5. **only then** the directory is `fchown`ed to the user.
 
-So nothing the user controls is in the path while root works. A mapped user whose socket cannot be
+So nothing the user controls is in the path while root works.
+
+**Why the descriptor too.** On Linux, `fstat` on a socket descriptor reports the socket's sockfs
+inode, which the kernel stamps with the creator's fsuid (root here), and a `chown` of the path never
+reaches it. The daemon vets a handed-over socket by its descriptor whenever it may not stat the path,
+which is always the case for a user's `0700` directory (see *Adoption in the daemon*). Before
+`give_descriptor` existed, every user socket reported uid 0 and was refused, so each session start
+of a mapped user failed with *"no daemon socket was handed over"* (seen on `radxa-cm5-io`,
+2026-12-21). macOS refuses `fchown` on a socket (`EINVAL`) and needs none. A mapped user whose socket cannot be
 created stops the supervisor from being built.
 
 ## Hand-over (`handover.rs`)
@@ -124,7 +133,10 @@ user it names, and refuses `root` whatever it says.
 The daemon reads the names **before** adopting its own listener clears `LISTEN_*`
 (`runtime/mount_host.rs`, `adopt_user_sockets_from_environment`), and adopts a descriptor only if it is
 an open, listening (Linux) unix socket bound to a path whose file is a socket **owned by the user it is
-named for with no group or other bits**. It sets close-on-exec and serves the socket where it is. It
+named for with no group or other bits**. The daemon's own account may not traverse the user's `0700`
+directory, so when stat-ing the path is refused (`EACCES`) the owner is read from the descriptor
+(`fstat`) instead, and the mode guarantee is the supervisor's. That descriptor must therefore be the
+user's, which is what creation step 4 ensures. It sets close-on-exec and serves the socket where it is. It
 never binds or replaces an inherited socket, and never removes one — a daemon that stops closes its
 copy of the listener and leaves the file to the supervisor, which hands it to the next daemon it starts.
 If the file vanishes the daemon says to map the user in `users.yaml` and restart the supervisor. Code:
@@ -144,6 +156,15 @@ root can write (`/run/tddy-users/<user>/daemon.sock`). A tool session running in
 bind-mount that path cannot reach it (unverified).
 
 ## What is not proven
+
+The descriptor owner is pinned by root-only unit tests (Linux; early return otherwise, the
+`is_root()` gate of `agent_tool_sockets_tests.rs`), which CI's unprivileged runner skips. Running
+them takes a root shell or a root container:
+`host_socket.rs` `the_listeners_descriptor_belongs_to_the_socket_user_not_to_the_supervisor`, and
+daemon side `owner_socket.rs` `a_handed_over_socket_whose_descriptor_is_its_users_is_adopted` /
+`a_handed_over_socket_whose_descriptor_is_roots_is_refused_though_its_path_is_the_users`. CI does run
+the unprivileged `giving_the_descriptor_to_another_account_needs_the_privilege_to_chown`, which proves
+the descriptor itself is `fchown`ed.
 
 Unprovable on a host without root and a second account:
 

@@ -9,14 +9,17 @@
 //! by that user, mode `0700`. Connecting needs search permission on the directory and write
 //! permission on the socket, so only that user — and root — can. The daemon, an unprivileged
 //! account of its own, is not among them; it does not need to be, because accepting on a listener it
-//! was handed checks no file mode at all.
+//! was handed checks no file mode at all. On Linux the socket itself, not only its path, is given
+//! to the user (`fchown` on the listener), so whoever holds the descriptor sees the user as its
+//! owner: the daemon vets a handed socket by its descriptor when it may not stat the path.
 //!
 //! **No window.** The directory is taken back by the supervisor (root, `0700`) and the socket is
-//! bound, restricted and given to the user *inside* it; the directory goes to the user last. While
-//! the supervisor works, nothing the user (or anyone else) controls is in the path, which is also
-//! what makes `chmod`/`chown` on the path safe: there is no symlink to be swapped in for them to
-//! follow. For the same reason every directory *above* it must be writable by nobody but root —
-//! somebody who could replace one could aim the supervisor's `chown` at any file on the host.
+//! bound, restricted and given to the user — path and descriptor — *inside* it; the directory goes
+//! to the user last. While the supervisor works, nothing the user (or anyone else) controls is in
+//! the path, which is also what makes `chmod`/`chown` on the path safe: there is no symlink to be
+//! swapped in for them to follow. For the same reason every directory *above* it must be writable
+//! by nobody but root — somebody who could replace one could aim the supervisor's `chown` at any
+//! file on the host.
 
 use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
 use std::os::unix::net::UnixListener;
@@ -146,6 +149,8 @@ fn prepare(
         fs.set_mode(path, SOCKET_MODE)
             .context("restrict the socket to its owner")?;
         lchown(path, uid, gid)?;
+        #[cfg(target_os = "linux")]
+        give_descriptor(&listener, uid, gid)?;
         // Last: the user gets the directory only once everything in it is theirs.
         change_owner(&handle, uid, gid)
     };
@@ -211,6 +216,23 @@ fn change_owner(handle: &OwnedFd, uid: u32, gid: u32) -> anyhow::Result<()> {
     if unsafe { libc::fchown(handle.as_raw_fd(), uid, gid) } != 0 {
         return Err(anyhow::Error::new(std::io::Error::last_os_error())
             .context(format!("give the directory to uid {uid}")));
+    }
+    Ok(())
+}
+
+/// Give the listening socket itself — not only its path — to `uid`/`gid`.
+///
+/// On Linux `fstat` on a socket descriptor reports the socket's sockfs inode, which the kernel
+/// stamps with the creator's fsuid (here root), and a `chown` of the path does not reach it. The
+/// daemon the descriptor is handed to reads exactly that owner, because it may not traverse the
+/// user's `0700` directory to stat the path, so without this it sees root's socket and refuses it.
+/// Sockfs accepts `fchown`; macOS refuses it on a socket (`EINVAL`), and nothing there needs it.
+#[cfg(target_os = "linux")]
+fn give_descriptor(listener: &UnixListener, uid: u32, gid: u32) -> anyhow::Result<()> {
+    // SAFETY: `listener` holds the descriptor open for the duration of the call.
+    if unsafe { libc::fchown(listener.as_raw_fd(), uid, gid) } != 0 {
+        return Err(anyhow::Error::new(std::io::Error::last_os_error())
+            .context(format!("give the socket descriptor to uid {uid}")));
     }
     Ok(())
 }
@@ -405,5 +427,76 @@ mod tests {
         // Then — it could have been swapped for a link aimed at any file the supervisor can chown
         assert!(format!("{error:#}").contains("writable"), "{error:#}");
         assert!(!socket.path.exists());
+    }
+
+    #[cfg(target_os = "linux")]
+    fn is_root() -> bool {
+        // SAFETY: reads this process's own credentials.
+        unsafe { libc::geteuid() == 0 }
+    }
+
+    /// The owner the kernel reports for the socket behind `listener` — what an unprivileged
+    /// daemon handed the descriptor reads, because it may not stat the path inside the user's
+    /// `0700` directory.
+    #[cfg(target_os = "linux")]
+    fn owner_of_descriptor(listener: &UnixListener) -> u32 {
+        let mut stat: libc::stat = unsafe { std::mem::zeroed() };
+        // SAFETY: `stat` is a live buffer of the size `fstat` writes; the descriptor is open.
+        let read = unsafe { libc::fstat(listener.as_raw_fd(), &mut stat) };
+        assert_eq!(read, 0, "fstat the listener");
+        stat.st_uid
+    }
+
+    /// On Linux a socket's descriptor names the uid that created it (`sock_alloc` stamps the
+    /// sockfs inode with the creator's fsuid), and a `chown` of the path does not change it: the
+    /// root supervisor's socket for `nobody` reported uid 0 through `fstat`, so the daemon it was
+    /// handed to refused it as root's and every session start of that user failed.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn the_listeners_descriptor_belongs_to_the_socket_user_not_to_the_supervisor() {
+        // Given the root supervisor, and a host socket for another account
+        if !is_root() {
+            return; // only root can create a socket for another account
+        }
+        let workspace = a_workspace();
+        let socket = HostSocket {
+            user: "nobody".to_string(),
+            path: workspace.path().join("run/nobody/daemon.sock"),
+        };
+        let nobody = accounts::resolve_target_user("nobody").expect("the host has `nobody`");
+
+        // When
+        let listener = bind_host_socket("tddy-daemon", &socket).expect("bind the host socket");
+
+        // Then the descriptor the daemon is handed reports the user, as the path does
+        assert_eq!(owner_of_descriptor(&listener), nobody.uid);
+        assert_eq!(
+            std::fs::symlink_metadata(&socket.path)
+                .expect("stat the socket")
+                .uid(),
+            nobody.uid
+        );
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn giving_the_descriptor_to_another_account_needs_the_privilege_to_chown() {
+        // Given an unprivileged process's own listener
+        if is_root() {
+            return; // root may chown to anyone; the refusal this pins is the unprivileged one
+        }
+        let workspace = a_workspace();
+        let listener =
+            UnixListener::bind(workspace.path().join("daemon.sock")).expect("bind a listener");
+
+        // When it tries to give the socket itself to root
+        let refusal = give_descriptor(&listener, 0, 0).expect_err("the kernel refuses");
+
+        // Then the kernel's refusal is reported, naming what was being changed
+        assert!(
+            format!("{refusal:#}").contains("socket descriptor"),
+            "{refusal:#}"
+        );
+        assert_eq!(owner_of_descriptor(&listener), unsafe { libc::geteuid() });
     }
 }
