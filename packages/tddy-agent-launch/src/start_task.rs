@@ -314,7 +314,7 @@ async fn remove_what_a_start_created(
     let Some(cut) = cut else {
         return Ok(());
     };
-    cut.delete().map_err(|message| {
+    cut.delete().await.map_err(|message| {
         format!(
             "its session {} was removed, but the branch it cut ({}) could not be deleted: {message}",
             created.session_id, cut.branch
