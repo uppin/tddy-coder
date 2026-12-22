@@ -22,7 +22,10 @@ import {
 /** How long a lookup waits for something the modal renders after an RPC answers. */
 const RENDER_WAIT = { timeout: 5000 };
 
-type RecordingBackend = Pick<InMemoryRpcBackend, "callsTo">;
+type RecordingBackend = Pick<InMemoryRpcBackend, "callsTo"> & {
+  /** The streamed starts the modal sent, recorded by `aModalWorld` (streams are not in `callsTo`). */
+  startRequests?: import("tddy-client-web/gen/session_pb").StartSessionRequest[];
+};
 
 /** The option values of a `<select>`, in order. */
 const optionValues = (select: Cypress.Chainable<JQuery<HTMLElement>>): Cypress.Chainable<string[]> =>
@@ -145,14 +148,14 @@ export const newSessionModalPage = {
 
   // -- the wire -----------------------------------------------------------------------------------
 
-  /** The one `StartSession` request the modal sent. */
+  /** The one streamed `StartSession` request the modal sent. */
   theStartRequest: (backend: RecordingBackend) =>
     cy
       .wrap(backend)
       .should((b) => {
-        expect(b.callsTo(SessionService.method.startSession), "one StartSession request").to.have.length(1);
+        expect(b.startRequests ?? [], "one streamed StartSession request").to.have.length(1);
       })
-      .then((b) => b.callsTo(SessionService.method.startSession)[0]),
+      .then((b) => (b.startRequests ?? [])[0]),
 
   /** The one `StartTerminalSession` request the modal sent. */
   theTabRequest: (backend: RecordingBackend) =>
@@ -168,7 +171,7 @@ export const newSessionModalPage = {
 
   assertNothingStarted(backend: RecordingBackend) {
     cy.wrap(backend).should((b) => {
-      expect(b.callsTo(SessionService.method.startSession), "StartSession requests").to.have.length(0);
+      expect(b.startRequests ?? [], "streamed StartSession requests").to.have.length(0);
     });
   },
 };

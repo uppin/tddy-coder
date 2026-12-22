@@ -6,9 +6,6 @@ import { Code, ConnectError } from "@connectrpc/connect";
  * its text. Shared by the create pane and the hand-off store (`#start-tab` 7/8).
  */
 export function isMissingTmuxRefusal(error: unknown): boolean {
-  // TODO(modal-handoff): move the pane's copy here (useCreateSessionSubmit.ts) and use it from both.
-  void error;
-  void Code;
-  void ConnectError;
-  return false;
+  const failure = ConnectError.from(error);
+  return failure.code === Code.FailedPrecondition && failure.rawMessage.includes("tmux");
 }

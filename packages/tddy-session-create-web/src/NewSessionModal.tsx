@@ -35,6 +35,7 @@ import { useNewSessionModalCatalog } from "./useNewSessionModalCatalog";
 import { useNewSessionModalStart } from "./useNewSessionModalStart";
 import { StartPassphrasePrompt } from "./StartPassphrasePrompt";
 import { useSessionAttachments } from "./hooks/useSessionAttachments";
+import type { HandedOff } from "./handedOffStarts";
 
 export interface NewSessionModalProps {
   /** The project whose header's "+" opened the modal. */
@@ -43,11 +44,15 @@ export interface NewSessionModalProps {
   daemonInstanceId: string;
   sessionToken: string;
   /**
-   * The started session's id: the screen selects and attaches it as a created session. `notice` is
-   * set when the session started but something after it did not — a Shell start whose tab failed to
-   * open — and says why, for the screen to show once it has left the modal.
+   * The start has its task and is handed off (`#start-tab` 7/8): the screen adds its row and opens
+   * its Progress tab, and the modal closes. The hand-off store keeps reading the start afterwards.
    */
-  onStarted: (sessionId: string, notice?: string) => void;
+  onHandedOff: (handedOff: HandedOff) => void;
+  /**
+   * Something after the start did not happen — a Shell start whose tab failed to open — said for
+   * the screen to show once it has left the modal. The session itself stays started.
+   */
+  onNotice: (notice: string) => void;
   /** Close, Escape, or the backdrop: the screen leaves the modal's route. */
   onClose: () => void;
   /** **More options**: the screen opens the New-session form with these values. */
@@ -140,7 +145,8 @@ function NewSessionModalBody({
   projectId,
   daemonInstanceId,
   sessionToken,
-  onStarted,
+  onHandedOff,
+  onNotice,
   onClose,
   onMoreOptions,
   kindStorage,
@@ -248,7 +254,7 @@ function NewSessionModalBody({
     sessionDaemonInstanceId: hostId,
   });
 
-  const { start, starting, error } = useNewSessionModalStart(client, terminalClient, onStarted);
+  const { start, starting, error } = useNewSessionModalStart(client, terminalClient, onHandedOff, onNotice);
   const shownError = stageError ?? error;
 
   // -- Shell and branch state ----------------------------------------------------------------------
@@ -293,6 +299,11 @@ function NewSessionModalBody({
         sessionAttachments.problem === null &&
         (kind !== "main-checkout" || projectOnHost !== undefined));
 
+  // What a handed-off start's row calls it: the agent's label, and the branch when one is named.
+  const agentLabel = agentsOnHost.find((a) => a.sessionType === sessionType)?.label || sessionType || "";
+  const labelFor = (fallback: string, branch: string): string =>
+    branch.trim() !== "" ? `${fallback} · ${branch.trim()}` : fallback;
+
   const agentChoiceValues = {
     sessionType: sessionType ?? "",
     model,
@@ -326,6 +337,8 @@ function NewSessionModalBody({
           attachments: staged,
           branchName: codingBranch,
         }),
+        undefined,
+        labelFor(agentLabel, codingBranch),
       );
     } else if (kind === "orchestrator") {
       started = await start(
@@ -336,6 +349,8 @@ function NewSessionModalBody({
           ...agentChoiceValues,
           attachments: staged,
         }),
+        undefined,
+        agentLabel,
       );
     } else if (kind === "main-checkout") {
       if (projectOnHost === undefined) return;
@@ -348,6 +363,8 @@ function NewSessionModalBody({
           attachments: staged,
           primaryCheckout: projectOnHost.mainRepoPath,
         }),
+        undefined,
+        agentLabel,
       );
     } else {
       started = await start(
@@ -359,6 +376,7 @@ function NewSessionModalBody({
           directory,
         }),
         (sessionId) => shellTerminalRequest(sessionToken, sessionId, terminal, onDerivedHost),
+        labelFor("Shell", directory.kind === "new-worktree" ? directory.branchName : ""),
       );
     }
     if (started) rememberLastUsedKind(storage, kind);

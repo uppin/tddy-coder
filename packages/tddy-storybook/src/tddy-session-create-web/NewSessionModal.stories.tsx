@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import type { ReactElement } from "react";
 import { fireEvent, waitFor } from "@testing-library/react";
-import { NewSessionModal, StartPassphraseProvider } from "tddy-session-create-web";
+import { HandedOffStartsProvider, NewSessionModal, StartPassphraseProvider } from "tddy-session-create-web";
 import type { KindStorage, NewSessionKind } from "tddy-session-create-web";
 import { aDaemonWorld, inDaemonWorld, PROJECT_TDDY, SSH_ALIAS_HOST, WORKSTATION, type DaemonWorldOptions } from "./fixtures/daemonWorld";
 
@@ -36,15 +36,18 @@ function renderModal({ world, kind, selectedInstanceId = WORKSTATION }: ModalSto
   return inDaemonWorld(
     <StartPassphraseProvider prompt={NoPassphrasePrompt}>
     <div style={{ height: 900, width: 760, position: "relative" }}>
+      <HandedOffStartsProvider>
       <NewSessionModal
         projectId={PROJECT_TDDY}
         daemonInstanceId={selectedInstanceId}
         sessionToken="story-token"
-        onStarted={() => {}}
+        onHandedOff={() => {}}
+        onNotice={() => {}}
         onClose={() => {}}
         onMoreOptions={() => {}}
         kindStorage={kind !== undefined ? kindStorageFor(kind) : null}
       />
+      </HandedOffStartsProvider>
     </div>
     </StartPassphraseProvider>,
     aDaemonWorld(world),

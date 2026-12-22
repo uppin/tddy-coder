@@ -15,6 +15,7 @@ import type {
 } from "./hooks/useSessionAttachments";
 import type { CreateSessionPaneProps } from "./createSessionPaneProps";
 import { buildStartSessionRequest, type CreateSessionFormValues } from "./createSessionRequest";
+import { isMissingTmuxRefusal } from "./lib/startRefusals";
 import { TDDY_CODER_LAUNCH } from "./cliHarnessOptions";
 
 type SessionAttachments = ReturnType<typeof useSessionAttachments>;
@@ -50,15 +51,7 @@ export interface UseCreateSessionSubmitArgs {
   sessionToken: string;
 }
 
-/**
- * The daemon's missing-tmux refusal (`#target-tmux-default` 1/2): a `FAILED_PRECONDITION` that
- * names tmux — the one refusal this form answers with a choice rather than its text. Every other
- * refusal keeps rendering as it always has.
- */
-function isMissingTmuxRefusal(error: unknown): boolean {
-  const failure = ConnectError.from(error);
-  return failure.code === Code.FailedPrecondition && failure.rawMessage.includes("tmux");
-}
+/** The missing-tmux refusal is shared with the hand-off store: see `lib/startRefusals.ts`. */
 
 /**
  * Creating the session: whether Create is enabled, the submitting/error state, the streamed start, and the branch-conflict

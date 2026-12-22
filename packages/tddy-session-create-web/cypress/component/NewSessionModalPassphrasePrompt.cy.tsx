@@ -10,9 +10,10 @@
 
 import React from "react";
 import { create } from "@bufbuild/protobuf";
-import { SessionService, StartSessionResponseSchema, type StartSessionResponse } from "tddy-client-web/gen/session_pb";
+import { SessionService, StartSessionEventSchema, StartSessionResponseSchema } from "tddy-client-web/gen/session_pb";
 import { aClientsPortDouble } from "tddy-client-web/testkit";
 import { NewSessionModal } from "../../src/NewSessionModal";
+import { HandedOffStartsProvider } from "../../src/handedOffStarts";
 import { StartPassphraseProvider, type StartPassphrasePromptProps } from "../../src/StartPassphrasePrompt";
 import { aKindStorage, aModalWorld, MODAL_HOSTS, MODAL_PROJECT, STARTED_SESSION, WORKSTATION } from "../support/rpc/newSessionModalBackend";
 import { newSessionModalPage as modal } from "../support/pages/newSessionModalPage";
@@ -35,27 +36,37 @@ describe("NewSessionModal — the start passphrase prompt", () => {
   });
 
   it("mounts the prompt for the starting host only while a start is in flight", () => {
-    // Given a start that stays in flight until the spec releases it
-    let releaseStart: (value: StartSessionResponse) => void = () => undefined;
+    // Given a streamed start that stays in flight until the spec releases it
+    let releaseStart: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      releaseStart = resolve;
+    });
     const backend = aModalWorld();
-    backend.onUnary(
-      SessionService.method.startSession,
-      () =>
-        new Promise<StartSessionResponse>((resolve) => {
-          releaseStart = resolve;
-        }),
-    );
+    backend.implement(SessionService, {
+      streamStartSession: async function* (request) {
+        await held;
+        yield create(StartSessionEventSchema, {
+          event: { case: "started", value: { taskId: "start-task-modal", daemonInstanceId: request.daemonInstanceId } },
+        });
+        yield create(StartSessionEventSchema, {
+          event: { case: "result", value: create(StartSessionResponseSchema, { sessionId: STARTED_SESSION }) },
+        });
+      },
+    });
     cy.mountWithClients(
       <StartPassphraseProvider prompt={ARecordingPrompt}>
+        <HandedOffStartsProvider>
         <NewSessionModal
           projectId={MODAL_PROJECT}
           daemonInstanceId={WORKSTATION}
           sessionToken="tok-modal"
-          onStarted={cy.stub().as("onStarted")}
+          onHandedOff={cy.stub().as("onHandedOff")}
+          onNotice={cy.stub().as("onNotice")}
           onClose={cy.stub().as("onClose")}
           onMoreOptions={cy.stub().as("onMoreOptions")}
           kindStorage={aKindStorage()}
         />
+        </HandedOffStartsProvider>
       </StartPassphraseProvider>,
       backend,
       { clients: aClientsPortDouble(backend, { daemons: MODAL_HOSTS }) },
@@ -76,8 +87,8 @@ describe("NewSessionModal — the start passphrase prompt", () => {
       .and("have.attr", "data-has-token", "true");
 
     // When the start lands, the prompt settles with it
-    cy.then(() => releaseStart(create(StartSessionResponseSchema, { sessionId: STARTED_SESSION })));
-    cy.get("@onStarted").should("have.been.calledOnce");
+    cy.then(() => releaseStart());
+    cy.get("@onHandedOff").should("have.been.calledOnce");
     cy.get("[data-testid='recorded-passphrase-prompt']").should("have.attr", "data-active", "false");
   });
 });

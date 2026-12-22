@@ -81,6 +81,9 @@ export function buildCodingRequest(values: CodingValues): StartSessionRequestIni
   if (values.branchName.trim() !== "") {
     request.branchWorktreeIntent = "new_branch_from_base";
     request.newBranchName = values.branchName;
+    // A named branch is refused, not renamed (`#start-tab` 7/8): the Progress tab offers the
+    // create pane's three choices for a branch another session already owns.
+    request.onBranchConflict = "reject";
   }
   return request;
 }

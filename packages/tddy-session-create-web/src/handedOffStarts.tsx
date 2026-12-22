@@ -1,6 +1,8 @@
-import React from "react";
+import React, { useCallback, useContext, useRef, useState } from "react";
+import { ConnectError } from "@connectrpc/connect";
 import type { BranchConflict, StartSessionEvent } from "tddy-client-web/gen/session_pb";
 import type { StartSessionRequestInit } from "./hooks/useSessionAttachments";
+import { isMissingTmuxRefusal } from "./lib/startRefusals";
 
 /**
  * How a handed-off start ended, as far as the browser that handed it off knows (`#start-tab` 7/8).
@@ -55,35 +57,129 @@ export type RetryHandedOffStart = (
   override: Partial<StartSessionRequestInit>,
 ) => Promise<HandedOff>;
 
+interface HandedOffStartsStore {
+  handOff: HandOffStart;
+  retry: RetryHandedOffStart;
+  starts: ReadonlyMap<string, HandedOff>;
+}
+
+const HandedOffStartsContext = React.createContext<HandedOffStartsStore | null>(null);
+
+const keyOf = (daemonInstanceId: string, taskId: string): string => `${daemonInstanceId}/${taskId}`;
+
 /**
  * Holds every start handed off from this screen, keyed by host and task, for as long as the screen
  * is mounted — the store, not the modal or the pane that started it, drains each stream.
  */
 export function HandedOffStartsProvider({ children }: { children: React.ReactNode }): React.ReactElement {
-  // TODO(modal-handoff): implement — a Map<"<host>/<taskId>", HandedOff> plus each start's args.
-  return <>{children}</>;
+  const [starts, setStarts] = useState<ReadonlyMap<string, HandedOff>>(() => new Map());
+  const argsByKey = useRef(new Map<string, HandOffArgs>());
+
+  const handOff: HandOffStart = useCallback(async (args: HandOffArgs): Promise<HandedOff> => {
+    const iterator = args.startStream(args.request)[Symbol.asyncIterator]();
+
+    // Read until the host names the start's task. A refusal here rejects the hand-off itself, so
+    // the caller (the modal) keeps showing it; a stream that ends first never had a task to hand off.
+    let started: { taskId: string; daemonInstanceId: string } | null = null;
+    while (started === null) {
+      const next = await iterator.next();
+      if (next.done) {
+        throw new Error("the host ended the start-session stream before it named the start's task");
+      }
+      if (next.value.event.case === "started") {
+        started = next.value.event.value;
+      }
+    }
+
+    const handedOff: HandedOff = {
+      taskId: started.taskId,
+      daemonInstanceId: started.daemonInstanceId,
+      request: args.request,
+      label: args.label,
+      projectId: args.projectId,
+      outcome: { kind: "running" },
+    };
+    const key = keyOf(handedOff.daemonInstanceId, handedOff.taskId);
+    argsByKey.current.set(key, args);
+    setStarts((prev) => new Map(prev).set(key, handedOff));
+    args.onStarted(handedOff);
+
+    // The provider — not the component that handed the start off, which may already be gone —
+    // reads the stream to its end and records how it ended.
+    const settle = (outcome: HandedOffOutcome): void => {
+      setStarts((prev) => {
+        if (!prev.has(key)) return prev;
+        return new Map(prev).set(key, { ...handedOff, outcome });
+      });
+    };
+    void (async (): Promise<void> => {
+      try {
+        for (;;) {
+          const next = await iterator.next();
+          if (next.done) {
+            settle({ kind: "failed", reason: "the host ended the start-session stream without a result" });
+            return;
+          }
+          const event: StartSessionEvent = next.value;
+          if (event.event.case !== "result") continue;
+          const result = event.event.value;
+          if (result.branchConflict) {
+            settle({ kind: "branchConflict", conflict: result.branchConflict });
+            return;
+          }
+          settle({ kind: "succeeded", sessionId: result.sessionId });
+          try {
+            await args.onSucceeded?.(result.sessionId);
+          } catch {
+            // The follow-up answers for itself (a Shell start's tab failure becomes a notice);
+            // it never changes how the start itself ended.
+          }
+          return;
+        }
+      } catch (err) {
+        const reason = ConnectError.from(err).rawMessage;
+        settle(isMissingTmuxRefusal(err) ? { kind: "missingTmux", reason } : { kind: "failed", reason });
+      }
+    })();
+
+    return handedOff;
+  }, []);
+
+  const retry: RetryHandedOffStart = useCallback(
+    async (from: HandedOff, override: Partial<StartSessionRequestInit>): Promise<HandedOff> => {
+      const stored = argsByKey.current.get(keyOf(from.daemonInstanceId, from.taskId));
+      if (stored === undefined) {
+        throw new Error(`no handed-off start ${from.taskId} on ${from.daemonInstanceId} to retry`);
+      }
+      const request = { ...from.request, ...override } as StartSessionRequestInit;
+      return handOff({ ...stored, request });
+    },
+    [handOff],
+  );
+
+  const store: HandedOffStartsStore = { handOff, retry, starts };
+  return <HandedOffStartsContext.Provider value={store}>{children}</HandedOffStartsContext.Provider>;
+}
+
+function useStore(): HandedOffStartsStore {
+  const store = useContext(HandedOffStartsContext);
+  if (store === null) {
+    throw new Error("handed-off starts need a HandedOffStartsProvider above them");
+  }
+  return store;
 }
 
 /** The provider's hand-off. */
 export function useHandOffStart(): HandOffStart {
-  // TODO(modal-handoff): implement
-  return async () => {
-    throw new Error("TODO(modal-handoff): hand-off store not implemented");
-  };
+  return useStore().handOff;
 }
 
 /** The start this browser handed off as `taskId` on `daemonInstanceId`, or `null` when it did not. */
 export function useHandedOffStart(daemonInstanceId: string, taskId: string): HandedOff | null {
-  // TODO(modal-handoff): implement
-  void daemonInstanceId;
-  void taskId;
-  return null;
+  return useStore().starts.get(keyOf(daemonInstanceId, taskId)) ?? null;
 }
 
 /** The provider's retry: the same `startStream`, `onStarted` and `onSucceeded` as the start it retries. */
 export function useRetryHandedOffStart(): RetryHandedOffStart {
-  // TODO(modal-handoff): implement
-  return async () => {
-    throw new Error("TODO(modal-handoff): retry not implemented");
-  };
+  return useStore().retry;
 }

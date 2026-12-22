@@ -2,7 +2,8 @@ import React, { useState } from "react";
 import type { Client } from "@connectrpc/connect";
 import type { ProjectEntry } from "tddy-client-web/gen/project_pb";
 import type { SessionEntry } from "tddy-client-web/gen/session_pb";
-import { NewSessionModal, ProjectSettingsPane } from "tddy-session-create-web";
+import { NewSessionModal, ProjectSettingsPane, type HandedOff } from "tddy-session-create-web";
+import { HandedOffStartActions } from "./HandedOffStartActions";
 import { SessionsDrawerUnknownSession } from "./SessionsDrawerScreenParts";
 import { parseSessionsDrawerStart, parseSessionsProjectNew, parseSessionsProjectSettings } from "tddy-client-web";
 import { SessionStartView } from "./SessionStartView";
@@ -23,7 +24,12 @@ export function SessionsDrawerDetailPane(props: {
   sortedSessions: SessionEntry[];
   projects: ProjectEntry[];
   selectedInstanceId: string;
-  onSessionCreated: (sessionId: string, notice?: string) => void;
+  /** The modal handed a start off: the screen adds its row and opens its Progress tab. */
+  onHandedOff: (handedOff: HandedOff) => void;
+  /** A handed-off start's follow-up failed (a Shell tab that did not open): shown on the screen. */
+  onNotice: (notice: string) => void;
+  /** Open a session that already exists — a taken branch's owner. */
+  onOpenSession: (sessionId: string) => void;
   /** Close, Escape or the backdrop: the screen returns to the route the modal opened over. */
   onCloseComposer: () => void;
   /** **More options**: the screen opens the New-session form with the modal's Coding values. */
@@ -47,7 +53,9 @@ export function SessionsDrawerDetailPane(props: {
     sortedSessions,
     projects,
     selectedInstanceId,
-    onSessionCreated,
+    onHandedOff,
+    onNotice,
+    onOpenSession,
     onCloseComposer,
     onMoreOptions,
     onStartMainFor,
@@ -85,10 +93,8 @@ export function SessionsDrawerDetailPane(props: {
                 projectId={composerProjectId}
                 daemonInstanceId={selectedInstanceId ?? ""}
                 sessionToken={sessionToken}
-                // TODO(modal-handoff): onHandedOff — the screen adds the start's row and opens its
-                // Progress tab; the start route's SessionStartView gets
-                // failureActions={() => <HandedOffStartActions taskId host />}.
-                onStarted={onSessionCreated}
+                onHandedOff={onHandedOff}
+                onNotice={onNotice}
                 onClose={onCloseComposer}
                 onMoreOptions={onMoreOptions}
               />
@@ -121,6 +127,13 @@ export function SessionsDrawerDetailPane(props: {
               taskId={startRoute.taskId}
               host={startRoute.host}
               sessionToken={sessionToken}
+              failureActions={() => (
+                <HandedOffStartActions
+                  taskId={startRoute.taskId}
+                  host={startRoute.host}
+                  onOpenSession={onOpenSession}
+                />
+              )}
               onReady={(sessionId, host) => onStartReady?.(sessionId, host)}
               onDismissed={() => onStartDismissed?.()}
             />

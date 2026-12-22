@@ -45,7 +45,7 @@ describe("NewSessionModal — Shell", () => {
         wrappers: 0,
       });
     });
-    cy.get("@onStarted").should("have.been.calledOnceWith", STARTED_SESSION);
+    cy.get("@onHandedOff").should("have.been.calledOnce");
   });
 
   it("a Shell start on a new worktree sends the branch and opens a tmux tab named as typed", () => {
@@ -135,9 +135,9 @@ describe("NewSessionModal — Shell", () => {
     modal.start();
 
     // Then
-    cy.get("@onStarted").should(
+    cy.get("@onHandedOff").should("have.been.calledOnce");
+    cy.get("@onNotice").should(
       "have.been.calledOnceWith",
-      STARTED_SESSION,
       Cypress.sinon.match(/tmux is not installed on this host/),
     );
   });

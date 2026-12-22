@@ -10,7 +10,7 @@
 
 import React from "react";
 import { create } from "@bufbuild/protobuf";
-import { Code } from "@connectrpc/connect";
+import { Code, ConnectError } from "@connectrpc/connect";
 import { anInMemoryRpcBackend, type InMemoryRpcBackend } from "tddy-connectrpc-testkit";
 import { aClientsPortDouble } from "tddy-client-web/testkit";
 import type { DaemonHost } from "tddy-client-web";
@@ -33,11 +33,14 @@ import {
   ListSessionsResponseSchema,
   SessionService,
   SessionTargetSchema,
+  StartSessionEventSchema,
   StartSessionResponseSchema,
+  type StartSessionRequest,
 } from "tddy-client-web/gen/session_pb";
 import { StartTerminalSessionResponseSchema, TerminalSessionService } from "tddy-client-web/gen/terminal_session_pb";
 import { ListWorktreesForProjectResponseSchema, WorktreeService } from "tddy-client-web/gen/worktree_pb";
 import { NewSessionModal } from "../../../src/NewSessionModal";
+import { HandedOffStartsProvider } from "../../../src/handedOffStarts";
 import type { KindStorage } from "../../../src/lastUsedKind";
 import { servedAgentWire, withDeclaredSessionTypes } from "../servedAgents";
 
@@ -99,7 +102,7 @@ const SERVED_MODELS: Record<string, { models: { id: string; label: string }[]; d
 };
 
 export interface ModalWorldOptions {
-  /** `StartSession` is refused FAILED_PRECONDITION with this reason. */
+  /** The streamed start is refused FAILED_PRECONDITION with this reason, before it has a task. */
   startRefusal?: string;
   /** `StartTerminalSession` is refused UNAVAILABLE with this reason. */
   tabRefusal?: string;
@@ -154,12 +157,30 @@ export function aModalWorld(options: ModalWorldOptions = {}): InMemoryRpcBackend
       }),
     );
 
+  // The modal streams its start (`#start-tab` 7/8): the host names the task, then the session.
+  // Streaming calls are not recorded by the testkit, so the requests are kept here for the page object.
+  const startRequests: StartSessionRequest[] = [];
+  (backend as InMemoryRpcBackend & { startRequests: StartSessionRequest[] }).startRequests = startRequests;
   if (options.startRefusal !== undefined) {
-    backend.failWith(SessionService.method.startSession, Code.FailedPrecondition, options.startRefusal);
+    const refusal = options.startRefusal;
+    backend.implement(SessionService, {
+      streamStartSession: async function* (request: StartSessionRequest) {
+        startRequests.push(request);
+        throw new ConnectError(refusal, Code.FailedPrecondition);
+      },
+    });
   } else {
-    backend.onUnary(SessionService.method.startSession, () =>
-      create(StartSessionResponseSchema, { sessionId: STARTED_SESSION }),
-    );
+    backend.implement(SessionService, {
+      streamStartSession: async function* (request: StartSessionRequest) {
+        startRequests.push(request);
+        yield create(StartSessionEventSchema, {
+          event: { case: "started", value: { taskId: "start-task-modal", daemonInstanceId: request.daemonInstanceId } },
+        });
+        yield create(StartSessionEventSchema, {
+          event: { case: "result", value: create(StartSessionResponseSchema, { sessionId: STARTED_SESSION }) },
+        });
+      },
+    });
   }
   if (options.tabRefusal !== undefined) {
     backend.failWith(TerminalSessionService.method.startTerminalSession, Code.Unavailable, options.tabRefusal);
@@ -183,7 +204,8 @@ export function aKindStorage(entries: Record<string, string> = {}): KindStorage 
 }
 
 export interface ModalCallbacks {
-  onStarted?: (sessionId: string, notice?: string) => void;
+  onHandedOff?: Parameters<typeof NewSessionModal>[0]["onHandedOff"];
+  onNotice?: (notice: string) => void;
   onClose?: () => void;
   onMoreOptions?: Parameters<typeof NewSessionModal>[0]["onMoreOptions"];
   kindStorage?: KindStorage;
@@ -192,15 +214,18 @@ export interface ModalCallbacks {
 /** Mounts the modal for {@link MODAL_PROJECT} on {@link WORKSTATION}, every callback a named stub. */
 export function mountTheModal(backend: InMemoryRpcBackend, callbacks: ModalCallbacks = {}) {
   cy.mountWithClients(
+    <HandedOffStartsProvider>
     <NewSessionModal
       projectId={MODAL_PROJECT}
       daemonInstanceId={WORKSTATION}
       sessionToken="tok-modal"
-      onStarted={callbacks.onStarted ?? cy.stub().as("onStarted")}
+      onHandedOff={callbacks.onHandedOff ?? cy.stub().as("onHandedOff")}
+      onNotice={callbacks.onNotice ?? cy.stub().as("onNotice")}
       onClose={callbacks.onClose ?? cy.stub().as("onClose")}
       onMoreOptions={callbacks.onMoreOptions ?? cy.stub().as("onMoreOptions")}
       kindStorage={callbacks.kindStorage ?? aKindStorage()}
-    />,
+    />
+    </HandedOffStartsProvider>,
     backend,
     { clients: aClientsPortDouble(backend, { daemons: MODAL_HOSTS }) },
   );

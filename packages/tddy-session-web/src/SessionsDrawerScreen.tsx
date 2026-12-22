@@ -34,7 +34,7 @@ import { resolveShortcutsForSession } from "tddy-terminal-web";
 import { AGENT_CLI_LAUNCH, knownSessionLaunch } from "tddy-session-create-web";
 import { registerSessionTypeOptions, sessionTypeOptions } from "tddy-session-create-web";
 import { useSelectableAgents } from "tddy-session-create-web";
-import { StartPassphrasePrompt } from "tddy-session-create-web";
+import { HandedOffStartsProvider, StartPassphrasePrompt, type HandedOff } from "tddy-session-create-web";
 import type { CreateSessionInitialValues } from "tddy-session-create-web";
 import { CatalogService } from "tddy-client-web/gen/catalog_pb";
 import { defaultInspectorTab } from "./defaultInspectorTab";
@@ -202,6 +202,7 @@ export function SessionsDrawerScreen({
     drawerSessions,
     manualRefresh,
     starts,
+    addOptimisticStart,
     removeStart,
   } = useSessionsDrawerSessionList({
     client,
@@ -405,14 +406,30 @@ export function SessionsDrawerScreen({
     if (back) navigationPort.navigate({ path: back.path, params: back.params });
     else navigate(SESSIONS_DRAWER_ROUTE);
   };
-  // TODO(modal-handoff): wrap the screen in HandedOffStartsProvider; a handed-off start adds its row
-  // (addOptimisticStart) and navigates to sessionsDrawerPathForStart(taskId, host).
-  const handleNewSessionStarted = (sessionId: string, notice?: string) => {
+  // A start the modal handed off (`#start-tab` 7/8): its row appears at once and its Progress tab
+  // opens; the hand-off store keeps reading it, and a retry there hands off the same way.
+  const handleHandedOff = (handedOff: HandedOff) => {
     newSessionReturnRef.current = null;
     setCreateInitialValues(null);
-    if (notice) setCreateNotice(notice);
-    handleSessionCreated(sessionId);
+    addOptimisticStart({
+      taskId: handedOff.taskId,
+      daemonInstanceId: handedOff.daemonInstanceId,
+      projectId: handedOff.projectId,
+      label: handedOff.label,
+      state: "running",
+      latestLine: "",
+      error: "",
+      sessionId: "",
+      startedUnixMs: Date.now(),
+    });
+    const full = sessionsDrawerPathForStart(handedOff.taskId, handedOff.daemonInstanceId);
+    const queryAt = full.indexOf("?");
+    navigationPort.navigate({
+      path: queryAt === -1 ? full : full.slice(0, queryAt),
+      params: { host: handedOff.daemonInstanceId },
+    });
   };
+  const handleNotice = (notice: string) => setCreateNotice(notice);
   const handleNewSessionMoreOptions = (values: CreateSessionInitialValues) => {
     newSessionReturnRef.current = null;
     setCreateInitialValues(values);
@@ -439,6 +456,7 @@ export function SessionsDrawerScreen({
   };
 
   return (
+    <HandedOffStartsProvider>
     <ActiveTabMemoryProvider>
     <UploadProgressProvider>
     <TooltipProvider delayDuration={0}>
@@ -549,7 +567,9 @@ export function SessionsDrawerScreen({
             sortedSessions={sortedSessions}
             projects={projects}
             selectedInstanceId={selectedInstanceId ?? ""}
-            onSessionCreated={handleNewSessionStarted}
+            onHandedOff={handleHandedOff}
+            onNotice={handleNotice}
+            onOpenSession={handleSelectSession}
             onCloseComposer={closeNewSessionModal}
             onMoreOptions={handleNewSessionMoreOptions}
             onStartMainFor={(projectId, host, spec) => startProjectHome(projectId, host, spec)}
@@ -618,5 +638,6 @@ export function SessionsDrawerScreen({
     </TooltipProvider>
     </UploadProgressProvider>
     </ActiveTabMemoryProvider>
+    </HandedOffStartsProvider>
   );
 }
