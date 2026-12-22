@@ -5,7 +5,7 @@
 **Type**: Feature (build infrastructure)
 **Complexity**: 4 — three crates, two macro options, a build script with #[path] modules that rewrites its own OUT_DIR output
 **Snapshot mode:** full
-**PR**: _(pass 2)_ · **Branch**: `feature/bazel-rust-2/codegen` · **Title**: `build(bazel): build tddy-service, tddy-supervisor and tddy-build with their protobuf build scripts (#bazel-rust-2 2/19)`
+**PR**: [#1307](https://github.com/uppin/tddy-coder/pull/1307) · **Branch**: `feature/bazel-rust-2/codegen` · **Title**: `build(bazel): build tddy-service, tddy-supervisor and tddy-build with their protobuf build scripts (#bazel-rust-2 2/19)`
 
 ## Initial Discovery
 
@@ -71,7 +71,7 @@ What each node this PR depends on delivers that this PR consumes. These surfaces
 
 | Node | What it delivers | How this PR consumes it | This PR does NOT |
 |---|---|---|---|
-| `n1` sibling-sources (`feature/bazel-rust-2/sibling-sources`) | `<name>-cargo-files` per crate, `//:cargo-files-off-bazel`, the satellite tests' `test_data` | its crates leave `//:cargo-files-off-bazel` and their `-cargo-files` join the satellite tests' `test_data` | change its `BUILD.bazel` files, its macro options or its acceptance list — ask its owner |
+| `n1 (#1306)` sibling-sources (`feature/bazel-rust-2/sibling-sources`) | `<name>-cargo-files` per crate, `//:cargo-files-off-bazel`, the satellite tests' `test_data` | its crates leave `//:cargo-files-off-bazel` and their `-cargo-files` join the satellite tests' `test_data` | change its `BUILD.bazel` files, its macro options or its acceptance list — ask its owner |
 
 ## Draft PR contract
 
@@ -85,7 +85,7 @@ The first push of this PR — commit 2, never this PR's deliverable:
 
 **Wave:** 1 of 7
 **Greenable independently:** yes — its tests need only `master` plus its own changes (its other links are surface or flattening)
-**Concurrent with:** n1, n3, n4, n5, n6
+**Concurrent with:** n1 (#1306), n3, n4, n5, n6
 **Blocks:** n7, n14, n19
 
 The streak's dependency edges (`⇐` behaviour need, `←` surface only):
@@ -174,6 +174,8 @@ Numbered; `/green` works them in order and ticks them here and in the PR's Progr
 ## Acceptance tests
 
 **Check:** `scripts/bazel-acceptance.sh bazel/acceptance/codegen.txt` (exit 0), then `scripts/bazel-acceptance.sh --all`.
+
+**Red (pass 2, 2026-12-22):** `scripts/bazel-acceptance.sh bazel/acceptance/codegen.txt` exits 1: every label is `no such package` (`packages/tddy-supervisor`, `packages/tddy-build`, `packages/tddy-service` have no `BUILD.bazel`); the runner's `excluded` check passes against the three new TODO files, so the missing targets are the only failure.
 
 `bazel/acceptance/codegen.txt`:
 
@@ -280,10 +282,10 @@ _Populated during development._
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` for items this change touches (Step 2b)
 - [x] Create/update PRD documentation
 - [x] Create changeset (this document)
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
-- [ ] USER REVIEW — acceptance tests
-- [ ] TDD Red — write failing unit/integration tests
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
+- [x] USER REVIEW — acceptance tests (self-approved under the AFK mandate, orchestrator 2026-12-22)
+- [x] TDD Red — write failing unit/integration tests (n/a: a Bazel-layer node; its acceptance list is its red)
 - [ ] TDD Green — implement with quality code
 - [ ] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete
