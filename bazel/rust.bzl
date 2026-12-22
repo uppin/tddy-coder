@@ -31,6 +31,7 @@ def tddy_rust_crate(
         unit_test_skips = [],
         unit_tests = True,
         test_data = [],
+        test_run_env = {},
         build_script = False,
         protoc = False,
         rustc_env = {},
@@ -69,6 +70,9 @@ def tddy_rust_crate(
         test_data: labels of files outside this package that its tests read at run time (a test that
             reads a sibling package through `CARGO_MANIFEST_DIR/..`); they land in the runfiles at their
             package paths, where that relative path finds them.
+        test_run_env: environment variables the tests run with; values take `$(rlocationpath <label>)`
+            for a label in `test_data` (a test that runs a tool, with `CARGO` naming the toolchain's
+            cargo). Separate from `rustc_env`, which is compile-time.
         build_script: True for a package with a `build.rs`: it runs as a `cargo_build_script` (its
             build-dependencies from `[build-dependencies]`, the package's files as data) and its
             `OUT_DIR` output feeds the library and every test, as under cargo.
@@ -138,6 +142,7 @@ def tddy_rust_crate(
                 proc_macro_deps = test_proc_macros,
                 data = package_files + test_data,
                 args = unit_test_args,
+                env = test_run_env,
                 edition = edition,
                 crate_features = crate_features,
                 rustc_env = test_env,
@@ -175,6 +180,7 @@ def tddy_rust_crate(
             deps = lib_deps + normal_deps + test_deps,
             proc_macro_deps = normal_proc_macros + test_proc_macros,
             data = package_files + test_data,
+            env = test_run_env,
             edition = edition,
             # cargo builds a package's integration tests with the package's features on.
             crate_features = crate_features,
