@@ -81,6 +81,11 @@ pub const HONOURED_ENV: &[&str] = &[
     "GIT_SSH",
     "GIT_SSH_COMMAND",
     "GIT_EXEC_PATH",
+    // The stub never opens an editor or a pager (`commit` without `-m` is refused), so naming one
+    // changes nothing; developers and agents export `GIT_EDITOR=true` everywhere.
+    "GIT_EDITOR",
+    "GIT_SEQUENCE_EDITOR",
+    "GIT_PAGER",
 ];
 
 /// Where one output stream of an invocation goes.

@@ -334,3 +334,18 @@ fn a_commit_takes_its_identity_from_the_repository_config_when_the_environment_n
     assert_eq!(commit.code, 0, "stderr was: {}", commit.stderr);
     assert_eq!(log.stdout, "Ada <ada@example.com>\n");
 }
+
+#[test]
+fn an_editor_named_in_the_environment_changes_nothing() {
+    // Given
+    let dir = an_empty_directory();
+    let env: Vec<(&str, &str)> = FIXED_IDENTITY
+        .iter()
+        .copied()
+        .chain([("GIT_EDITOR", "true"), ("GIT_PAGER", "cat")])
+        .collect();
+    // When
+    let outcome = stub_git(dir.path(), &env, &["init", "-q", "-b", "main"]);
+    // Then
+    assert_eq!(outcome.code, 0, "{}", outcome.stderr);
+}

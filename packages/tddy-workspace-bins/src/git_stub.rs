@@ -17,6 +17,7 @@
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::sync::{Mutex, MutexGuard};
 
 use crate::{absolute_program, workspace_bin};
 
@@ -53,11 +54,17 @@ pub fn command() -> Command {
     Command::new(program())
 }
 
+/// One marked test at a time: the variable is process-wide, so two guards alive together would
+/// restore each other's lent value instead of the stub.
+static MARKER: Mutex<()> = Mutex::new(());
+
 /// Restores `TDDY_GIT_BIN` to what it was when dropped.
 #[must_use = "the host git is used only while the guard lives"]
 pub struct HostGitGuard {
     previous: Option<OsString>,
     node: &'static str,
+    // Dropped after `Drop::drop` has restored the variable.
+    _one_at_a_time: MutexGuard<'static, ()>,
 }
 
 impl HostGitGuard {
@@ -83,9 +90,14 @@ pub fn host_git_until(node: &'static str) -> HostGitGuard {
     let host = the_host_git().unwrap_or_else(|| {
         panic!("host_git_until({node:?}): no `git` executable on PATH to lend this test")
     });
+    let lock = MARKER.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
     let previous = std::env::var_os(GIT_BIN_ENV);
     std::env::set_var(GIT_BIN_ENV, host);
-    HostGitGuard { previous, node }
+    HostGitGuard {
+        previous,
+        node,
+        _one_at_a_time: lock,
+    }
 }
 
 fn the_host_git() -> Option<PathBuf> {
