@@ -3,9 +3,9 @@
 **Date**: 2026-12-22
 **Status**: 🚧 In Progress
 **Type**: Feature (build infrastructure)
-**Complexity**: 2 — seven crates' tests re-enabled, BUILD-file changes only unless a test needs a sandbox exception
+**Complexity**: 2 — re-scored in pass 2: 14 of the 15 tests already pass in the sandbox; one writes and runs a script stub that times out (lesson 31)
 **Snapshot mode:** full
-**PR**: _(pass 2)_ · **Branch**: `feature/bazel-rust-2/process-tests` · **Title**: `build(bazel): run the tests that spawn child processes (#bazel-rust-2 5/19)`
+**PR**: [#1308](https://github.com/uppin/tddy-coder/pull/1308) · **Branch**: `feature/bazel-rust-2/process-tests` · **Title**: `build(bazel): run the tests that spawn child processes (#bazel-rust-2 5/19)`
 
 ## Initial Discovery
 
@@ -49,10 +49,10 @@ Streak `#bazel-rust-2` continues `#bazel-rust` (PRs #1292–#1304): it moves the
 
 ## Responsibility
 
-- the `BUILD.bazel` of the seven crates: the 16 tests leave `excluded_tests`
+- the `BUILD.bazel` of the seven crates: the 15 tests leave `excluded_tests`
 - for a test that the darwin sandbox really stops (lesson 31: `conversation_id_adapter_unit.rs` writes a `#!/bin/sh` stub into its temp dir and runs it), the narrowest exception: a `test_tags` macro option (`["no-sandbox"]` per test stem) only if a sandbox setting cannot do it; recorded with why
 - `tddy-sandbox-cgroups`: on Linux its tests build their own namespaces — they get `no-sandbox` and stay Linux-only by their `#![cfg]`
-- `bazel/acceptance/process-tests.txt`; the 16 `excluded` lines leave the old lists; the TODOs it closes
+- `bazel/acceptance/process-tests.txt`; the 15 `excluded` lines leave the old lists; the TODOs it closes
 
 ## Boundaries
 
@@ -77,7 +77,7 @@ None: this node depends on no other node of the streak, and is based on `master`
 
 The first push of this PR — commit 2, never this PR's deliverable:
 
-- `bazel/acceptance/process-tests.txt` with the 16 `test` labels
+- `bazel/acceptance/process-tests.txt` with the 15 `test` labels
 - the seven `BUILD.bazel` files without those `excluded_tests` entries
 - Red reason, per test, from the first run: lesson 34 predicts several already pass — those are recorded as "passed on first run" and the rest carry their real failure
 
@@ -85,7 +85,7 @@ The first push of this PR — commit 2, never this PR's deliverable:
 
 **Wave:** 1 of 7
 **Greenable independently:** yes — its tests need only `master` plus its own changes
-**Concurrent with:** n1, n2, n3, n4, n6
+**Concurrent with:** n1 (#1306), n2 (#1307), n3, n4, n6
 **Blocks:** none
 
 The streak's dependency edges (`⇐` behaviour need, `←` surface only):
@@ -139,7 +139,7 @@ On `master` (or the predecessor in its stack), these crates are on Bazel with th
 | [`tddy-metrics`](../../../packages/tddy-metrics/) | 1: `process_tree.rs` | `bazel/acceptance/process-libs.txt` | `docs/dev/todo/2026-12-22-bazel-tests-tddy-metrics.md` |
 | [`tddy-metrics-store`](../../../packages/tddy-metrics-store/) | 1: `session_process_metrics.rs` | `bazel/acceptance/runtime-libs.txt` | `docs/dev/todo/2026-12-22-bazel-tests-tddy-metrics-store.md` |
 | [`tddy-process-capture`](../../../packages/tddy-process-capture/) | 4: `capture_budget.rs`, `linux_capture.rs`, `macos_capture.rs`, `tree_capture.rs` | `bazel/acceptance/runtime-libs.txt` | `docs/dev/todo/2026-12-22-bazel-tests-tddy-process-capture.md` |
-| [`tddy-remote-shell`](../../../packages/tddy-remote-shell/) | 4: `coder_shell_acceptance.rs`, `one_ssh_spawn_site.rs`, `shell_contract.rs`, `ssh_shell_acceptance.rs` | `bazel/acceptance/runtime-libs.txt` | `docs/dev/todo/2026-12-22-bazel-tests-tddy-remote-shell.md` |
+| [`tddy-remote-shell`](../../../packages/tddy-remote-shell/) | 3: `coder_shell_acceptance.rs`, `shell_contract.rs`, `ssh_shell_acceptance.rs` (`one_ssh_spawn_site.rs` moved to n1 in pass 2: it scans sibling crates' sources) | `bazel/acceptance/runtime-libs.txt` | `docs/dev/todo/2026-12-22-bazel-tests-tddy-remote-shell.md` |
 | [`tddy-agent-backend`](../../../packages/tddy-agent-backend/) | 2: `spec_headless_turn_deadline.rs`, `conversation_id_adapter_unit.rs` | `bazel/acceptance/agent-backend.txt` | `docs/dev/todo/2026-12-22-bazel-tests-tddy-agent-backend.md` |
 | [`tddy-sandbox-cgroups`](../../../packages/tddy-sandbox-cgroups/) | 3: `cgroups_spawn.rs`, `jail_smoke.rs`, `stdio_piping_acceptance.rs` | `bazel/acceptance/runtime-libs.txt` | `docs/dev/todo/2026-12-22-bazel-tests-tddy-sandbox-cgroups.md` |
 
@@ -152,7 +152,7 @@ Numbered; `/green` works them in order and ticks them here and in the PR's Progr
 3. [ ] `tddy-sandbox-cgroups`: the three files compile to zero tests on macOS (`#![cfg(target_os = "linux")]`); give them `no-sandbox` so a Linux host runs them, and say in the TODO-deletion note that macOS proves only that they compile.
 4. [ ] Anything that fails for another reason goes back to `excluded` with the real cause (lesson 34).
 5. [ ] `scripts/bazel-acceptance.sh bazel/acceptance/process-tests.txt`, then `--all`.
-6. [ ] Remove the 16 `excluded` lines and the TODO rows; empty TODOs are ✅ RESOLVED HERE.
+6. [ ] Remove the 15 `excluded` lines and the TODO rows; empty TODOs are ✅ RESOLVED HERE.
 7. [ ] Lessons into the skill; guide § *What is not on Bazel* loses the "spawns a child process" cause.
 
 ## Testing plan
@@ -164,6 +164,8 @@ Numbered; `/green` works them in order and ticks them here and in the PR's Progr
 ## Acceptance tests
 
 **Check:** `scripts/bazel-acceptance.sh bazel/acceptance/process-tests.txt` (exit 0), then `scripts/bazel-acceptance.sh --all`.
+
+**Red (pass 2, 2026-12-22):** first run (lesson 34): 14 of the 15 pass as they are — `tddy-task` cancellation, `tddy-metrics` process_tree, `tddy-metrics-store` session_process_metrics, the four `tddy-process-capture` tests, three `tddy-remote-shell` tests, the three `tddy-sandbox-cgroups` tests (Linux-only bodies, empty on darwin) and `tddy-agent-backend` spec_headless_turn_deadline. **Red:** `//packages/tddy-agent-backend:test-conversation_id_adapter_unit` FAILS — the `#!/bin/sh` stub it writes into its temp dir and runs returns `TimedOut { after: 5s }` where `Ok(chat id)` / `Failed(…)` are expected (lesson 31, this node's cause). Link revised (6h): `tddy-remote-shell/tests/one_ssh_spawn_site.rs` failed with `the scan read 0 files and missed tddy-core/src/lib.rs` — it scans sibling crates' sources, which is n1's capability in the other stack; it moved to n1 (#1306) instead of joining this standalone node to that stack.
 
 `bazel/acceptance/process-tests.txt`:
 
@@ -178,7 +180,6 @@ test  //packages/tddy-process-capture:test-linux_capture
 test  //packages/tddy-process-capture:test-macos_capture
 test  //packages/tddy-process-capture:test-tree_capture
 test  //packages/tddy-remote-shell:test-coder_shell_acceptance
-test  //packages/tddy-remote-shell:test-one_ssh_spawn_site
 test  //packages/tddy-remote-shell:test-shell_contract
 test  //packages/tddy-remote-shell:test-ssh_shell_acceptance
 test  //packages/tddy-agent-backend:test-spec_headless_turn_deadline
@@ -224,10 +225,10 @@ _Populated during development._
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` for items this change touches (Step 2b)
 - [x] Create/update PRD documentation
 - [x] Create changeset (this document)
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
-- [ ] USER REVIEW — acceptance tests
-- [ ] TDD Red — write failing unit/integration tests
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
+- [x] USER REVIEW — acceptance tests (self-approved under the AFK mandate, orchestrator 2026-12-22)
+- [x] TDD Red — write failing unit/integration tests (n/a: a Bazel-layer node; its acceptance list is its red)
 - [ ] TDD Green — implement with quality code
 - [ ] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete
