@@ -5,7 +5,7 @@
 **Type**: Feature (build infrastructure)
 **Complexity**: 3 — object transfer between two stub stores, ref updates with upstream tracking; ten tests in four crates come back
 **Snapshot mode:** full
-**PR**: _(pass 2)_ · **Branch**: `feature/bazel-rust-2/git-stub-remotes` · **Title**: `feat(git-stub): local-path remotes in the stub git — remote, push, fetch, clone, ls-remote (#bazel-rust-2 11/19)`
+**PR**: [#1321](https://github.com/uppin/tddy-coder/pull/1321) · **Branch**: `feature/bazel-rust-2/git-stub-remotes` · **Title**: `feat(git-stub): local-path remotes in the stub git — remote, push, fetch, clone, ls-remote (#bazel-rust-2 11/19)`
 
 ## Initial Discovery
 
@@ -69,7 +69,7 @@ What each node this PR depends on delivers that this PR consumes. These surfaces
 
 | Node | What it delivers | How this PR consumes it | This PR does NOT |
 |---|---|---|---|
-| `n8` git-stub-local (`feature/bazel-rust-2/git-stub-local`) | `tddy-git-stub` (local repositories and worktrees, loud refusal of the rest) and the `git_stub` macro option | the stub's commands up to that capability, and the `git_stub` macro option | change its `BUILD.bazel` files, its macro options or its acceptance list — ask its owner |
+| `n8 (#1320)` git-stub-local (`feature/bazel-rust-2/git-stub-local`) | `tddy-git-stub` (local repositories and worktrees, loud refusal of the rest) and the `git_stub` macro option | the stub's commands up to that capability, and the `git_stub` macro option | change its `BUILD.bazel` files, its macro options or its acceptance list — ask its owner |
 
 ## Draft PR contract
 
@@ -82,8 +82,8 @@ The first push of this PR — commit 2, never this PR's deliverable:
 ## Green wave
 
 **Wave:** 3 of 7
-**Greenable independently:** once n8 is green: its tests use its mechanism
-**Concurrent with:** n9, n10
+**Greenable independently:** once n8 (#1320) is green: its tests use its mechanism
+**Concurrent with:** n9 (#1311), n10 (#1312)
 **Blocks:** n13
 
 The streak's dependency edges (`⇐` behaviour need, `←` surface only):
@@ -164,6 +164,8 @@ The predicted files are listed in the discovery companion, Exploration 10 ("File
 
 **Check:** `scripts/bazel-acceptance.sh bazel/acceptance/git-stub-remotes.txt` (exit 0), then `scripts/bazel-acceptance.sh --all`.
 
+**Red (pass 2, 2026-12-22):** cargo — `./dev cargo test -p tddy-git-stub --test remotes_conformance`: the remotes scenario FAILS with `not yet implemented: git Init` (the local handlers are #1320's) and then the remote handlers `todo!()` this node owns; its golden is recorded from real git. Bazel — `scripts/bazel-acceptance.sh bazel/acceptance/git-stub-remotes.txt` exits 3: 8 of the 10 re-enabled tests PASS on the host git (their crates still spawn git directly), and `tddy-git:test-as_user_worktree` and `tddy-session-worktree:test-reused_worktree_ownership` FAIL comparing `/private/var/folders/…` with `/var/folders/…`. `cargo clippy -p tddy-git-stub --all-targets -D warnings` is clean.
+
 `bazel/acceptance/git-stub-remotes.txt`:
 
 ```
@@ -181,9 +183,16 @@ test  //packages/tddy-session-worktree:test-worktree_resume_reuse
 test  //packages/tddy-subagent-worktree:test-reset_acceptance
 ```
 
+Cargo (the node's own acceptance): `./test -p tddy-git-stub` — `tests/remotes_conformance.rs` replays `tests/scenarios/remotes.txt` (a bare `-b main` remote: `remote add`/`-v`, `push`, `ls-remote`, `clone`, `fetch`, `rev-parse origin/main`) against `tests/golden/remotes.out`, recorded from real git by `record-goldens.sh`.
+
 ### Excluded tests
 
 Nothing new is excluded; a re-enabled test that fails for a cause this node does not own goes back with that cause.
+
+### Links revised in pass 2
+
+- **Eight of the ten pass under Bazel already — on the host git**, as #1320's three did: `tddy-git`, `tddy-session-worktree` and `tddy-subagent-worktree` still spawn git directly, so `TDDY_GIT_BIN` reaches them only once #1318 (git-seam) moves every spawn site onto `tddy-git-exec`. The list is for the state after green: still passing, against the stub. No edge moves — #1318 is already an ancestor.
+- **Two fail on the macOS temp path, not on git**: `tddy-git:test-as_user_worktree` and `tddy-session-worktree:test-reused_worktree_ownership` compare a worktree path git reports canonicalised (`/private/var/folders/…`) with the uncanonicalised temp root (`/var/folders/…`). The stub must report it canonicalised too, as git does, so green fixes the expectation in those two tests (canonicalise the temp root) rather than the stub — a two-line change in files this node re-enables. On Linux CI the two agree.
 
 ## Decisions & trade-offs
 
@@ -220,10 +229,10 @@ _Populated during development._
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` for items this change touches (Step 2b)
 - [x] Create/update PRD documentation
 - [x] Create changeset (this document)
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
-- [ ] USER REVIEW — acceptance tests
-- [ ] TDD Red — write failing unit/integration tests
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
+- [x] USER REVIEW — acceptance tests (self-approved under the AFK mandate, orchestrator 2026-12-22)
+- [x] TDD Red — write failing unit/integration tests
 - [ ] TDD Green — implement with quality code
 - [ ] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete

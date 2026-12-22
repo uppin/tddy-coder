@@ -18,13 +18,6 @@ tddy_rust_crate(
     excluded_tests = [
         "tests/branch_base_sync_acceptance.rs",
         "tests/branch_worktree_intent_acceptance.rs",
-        "tests/chain_base_off_worker.rs",
-        "tests/remote_branch_ref_acceptance.rs",
-        "tests/resume_selected_branch_acceptance.rs",
-        "tests/reused_worktree_ownership.rs",
-        "tests/unfetched_branch_start.rs",
         "tests/unified_chain_base_resolution.rs",
-        "tests/worktree_prefers_existing_for_branch.rs",
-        "tests/worktree_resume_reuse.rs",
     ],
 )

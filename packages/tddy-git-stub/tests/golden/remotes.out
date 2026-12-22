@@ -1,0 +1,30 @@
+$ git init -q -b main
+[exit 0]
+$ git add a.txt
+[exit 0]
+$ git commit -q -m base
+[exit 0]
+$ git init -q --bare -b main ../origin.git
+[exit 0]
+$ git remote add origin ../origin.git
+[exit 0]
+$ git remote -v
+origin	../origin.git (fetch)
+origin	../origin.git (push)
+[exit 0]
+$ git push -q origin main
+[exit 0]
+$ git ls-remote origin
+0ee2dc9b83c480f8ad1baaba69d18355462836a9	HEAD
+0ee2dc9b83c480f8ad1baaba69d18355462836a9	refs/heads/main
+[exit 0]
+$ git clone -q ../origin.git ../copy
+[exit 0]
+$ git -C ../copy log --format=%s
+base
+[exit 0]
+$ git fetch -q origin
+[exit 0]
+$ git rev-parse origin/main
+0ee2dc9b83c480f8ad1baaba69d18355462836a9
+[exit 0]
