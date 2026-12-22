@@ -254,3 +254,18 @@ Newest last. Each: what happened, the fix, the PR.
     'PROTOC=[^,]*'` (a path under `toolchains_protoc_hub.<platform>/bin/protoc`), and with a negative
     control: without `protoc = True` the build fails with "Could not find `protoc`". Both options
     default off, so earlier callers are unchanged (`--all` stayed green). (#1297)
+24. **In-crate tests can need host tools too, and the plan only screens `tests/*.rs`.** The acceptance
+    list excluded 77 of `tddy-code-restructuring`'s integration tests up front, but 21 of its 1,181
+    in-crate tests (`runner::tidy::…`) run `cargo` and `rustfmt`, so `-unit` failed with
+    `Io(Os { code: 2, kind: NotFound, message: "No such file or directory" })`. The fix is
+    `unit_test_skips` with the 21 full test names (taken from the first failing run:
+    `grep -E '^test .* \.\.\. FAILED'`), recorded in the crate's TODO under "In-crate tests skipped".
+    Look before running: `grep -ln 'Command::new' packages/<crate>/src`. Skip by full name, not by a
+    module prefix, so the module's passing tests keep running. (#1298)
+25. **A `[[bin]]` whose source lives in another package is an `alias`, not a second compile.**
+    `tddy-code-restructuring` declares `fake_lsp` with `path = "../tddy-lsp/tests/bin/fake_lsp.rs"`; a
+    Bazel source cannot cross the package boundary, and the macro's `bins` takes a file of its own
+    package. Its `BUILD.bazel` says `alias(name = "bin-fake_lsp", actual =
+    "//packages/tddy-lsp:bin-fake_lsp")`, the same binary the owning package builds, so the acceptance
+    label `//packages/tddy-code-restructuring:bin-fake_lsp` builds. The tests that launch it through
+    `CARGO_BIN_EXE_fake_lsp` are among the excluded ones. (#1298)

@@ -93,6 +93,14 @@ still runs every one of them (`./test -p tddy-code-restructuring`, CI).
 `bazel/acceptance/restructure-git.txt` lists each file as `excluded` with this TODO; `scripts/bazel-acceptance.sh`
 checks that this file names it.
 
+## In-crate tests skipped under Bazel
+
+`tddy-code-restructuring-unit` skips 21 of its 1,181 in-crate tests (`unit_test_skips` in its `BUILD.bazel`): the
+`runner::tidy` tests that run `cargo` (unused-import removal, the compile gate) and the `runner::tidy::format` tests
+that run `rustfmt`. Both are host tools the Bazel sandbox does not provide (`No such file or directory`, os error 2).
+cargo still runs them. Close them with the "spawns a child process" fix below, giving the tests a hermetic `cargo` and `rustfmt`
+from the Rust toolchain as `data`.
+
 ## What would close it
 
 - **runs a workspace binary** — add the binary as `data` and resolve it through runfiles instead of the cargo target dir / `CARGO_BIN_EXE_*`.

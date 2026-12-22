@@ -1,0 +1,11 @@
+load("//bazel:rust.bzl", "tddy_rust_crate")
+
+tddy_rust_crate(
+    name = "tddy-session-store",
+    deps = [
+        "//packages/tddy-actions",
+        "//packages/tddy-fs",
+        "//packages/tddy-task",
+        "//packages/tddy-workflow",
+    ],
+)
