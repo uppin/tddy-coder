@@ -4,6 +4,16 @@ module(name = "tddy_coder")
 
 bazel_dep(name = "rules_rust", version = "0.75.0")
 
+# protoc comes from the Bazel Central Registry, not nix: prebuilt binaries, selected for the execution
+# platform by toolchain resolution (`bazel/rust.bzl` `build_script`). `toolchains_protoc` registers its own
+# toolchains from its MODULE.bazel; the version is pinned here, so a registry update cannot change protoc.
+bazel_dep(name = "toolchains_protoc", version = "0.6.1")
+bazel_dep(name = "rules_proto", version = "7.1.0")
+
+protoc = use_extension("@toolchains_protoc//protoc:extensions.bzl", "protoc")
+protoc.toolchain(version = "v27.3")
+use_repo(protoc, "toolchains_protoc_hub")
+
 # The Rust toolchain comes from rules_rust, not nix: the same rustc the nix shell resolves (`./dev rustc -V`).
 rust = use_extension("@rules_rust//rust:extensions.bzl", "rust")
 rust.toolchain(

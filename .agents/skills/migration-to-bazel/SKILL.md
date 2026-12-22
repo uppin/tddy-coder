@@ -231,3 +231,26 @@ Newest last. Each: what happened, the fix, the PR.
     lesson 15). The macro also declares `<name>-unit` for crates with no in-crate tests
     (`tddy-credential-sync`, `tddy-metrics-store`, `tddy-semantic-index`); they pass with zero tests and
     are left out of the acceptance list. (#1296)
+21. **The plan's "switch the `MODULE.bazel` manifest lines" was lesson 5's wrong premise again.**
+    `manifests` holds only the root `Cargo.toml`, so moving `tddy-rpc` changed no manifest line. What
+    `MODULE.bazel` did gain is the protoc toolchain (lesson 22). (#1297)
+22. **protoc is `toolchains_protoc` plus a four-line rule, and two things in `MODULE.bazel` look
+    optional but are not.** `toolchains_protoc` 0.6.1 (BCR, published 2026-01-15) registers a prebuilt
+    protoc per execution platform on its own; the root pins the protoc version
+    (`protoc.toolchain(version = "v27.3")`) so a registry update cannot change it. The root also needs
+    `bazel_dep(name = "rules_proto", version = "7.1.0")`, because `bazel/protoc.bzl` names
+    `@rules_proto//proto:toolchain_type`, and `use_repo(protoc, "toolchains_protoc_hub")` to be able to
+    `bazel query @toolchains_protoc_hub//...`. `//bazel:protoc` returns the toolchain's
+    `proto.proto_compiler.executable` as one file, which a build script reads as
+    `$(execpath //bazel:protoc)`. (#1297)
+23. **A build script is one macro option, and its protoc must be proved to come from the toolchain.**
+    `tddy_rust_crate(build_script = True, protoc = True)` declares `<name>-build-script`
+    (`cargo_build_script`, `all_crate_deps(build = True)`, the package files as data) and adds it to the
+    library's deps; the script runs in the package directory, so `proto/…` relative paths work as they
+    do under cargo. Its build-dependencies (`prost-build`, `prettyplease`, …) compile in the exec
+    configuration (`[for tool]`), about twelve seconds cold. The runner's `PATH` has no protoc, so a green
+    build already says it is not from `PATH`; confirm it with `bazel aquery
+    'mnemonic("CargoBuildScriptRun", //packages/<crate>:<crate>-build-script)' --output=text | grep -o
+    'PROTOC=[^,]*'` (a path under `toolchains_protoc_hub.<platform>/bin/protoc`), and with a negative
+    control: without `protoc = True` the build fails with "Could not find `protoc`". Both options
+    default off, so earlier callers are unchanged (`--all` stayed green). (#1297)

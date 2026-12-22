@@ -1,0 +1,19 @@
+# build(bazel): build tddy-rpc with Bazel, protoc from toolchains_protoc (#bazel-rust 6/11)
+# Checked with: scripts/bazel-acceptance.sh bazel/acceptance/rpc-protoc.txt
+# build <label> must build; test <label> must build and pass; excluded <file> <todo> is left out of Bazel.
+build //packages/tddy-rpc:tddy-rpc
+test //packages/tddy-rpc:tddy-rpc-unit
+test //packages/tddy-rpc:test-client_engine
+test //packages/tddy-rpc:test-client_engine_dropped_call
+test //packages/tddy-rpc:test-client_engine_stale_correlation
+test //packages/tddy-rpc:test-envelope_moves_to_core
+test //packages/tddy-rpc:test-frame_channel_framing
+test //packages/tddy-rpc:test-loop_watchdog
+test //packages/tddy-rpc:test-rpc_client_transport_trait
+test //packages/tddy-rpc:test-server_engine
+test //packages/tddy-rpc:test-server_engine_connection_end
+test //packages/tddy-rpc:test-server_engine_echoes_call_identity
+test //packages/tddy-rpc:test-server_engine_handler_panic
+test //packages/tddy-rpc:test-server_engine_peer_disconnect
+test //packages/tddy-rpc:test-server_engine_peer_teardown_bound
+test //packages/tddy-rpc:test-server_engine_stamps_transport

@@ -4,6 +4,7 @@ See docs/dev/guides/bazel.md and .agents/skills/migration-to-bazel/SKILL.md.
 """
 
 load("@crates//:defs.bzl", "all_crate_deps")
+load("@rules_rust//cargo:defs.bzl", "cargo_build_script")
 load("@rules_rust//rust:defs.bzl", "rust_binary", "rust_library", "rust_test")
 
 # Files of a package that are never build inputs.
@@ -29,6 +30,8 @@ def tddy_rust_crate(
         excluded_tests = [],
         unit_test_skips = [],
         test_data = [],
+        build_script = False,
+        protoc = False,
         rustc_env = {},
         edition = "2021",
         visibility = ["//visibility:public"]):
@@ -63,6 +66,11 @@ def tddy_rust_crate(
         test_data: labels of files outside this package that its tests read at run time (a test that
             reads a sibling package through `CARGO_MANIFEST_DIR/..`); they land in the runfiles at their
             package paths, where that relative path finds them.
+        build_script: True for a package with a `build.rs`: it runs as a `cargo_build_script` (its
+            build-dependencies from `[build-dependencies]`, the package's files as data) and its
+            `OUT_DIR` output feeds the library and every test, as under cargo.
+        protoc: True when the build script compiles .proto files: `PROTOC` names the protoc of the
+            registered proto toolchain (`//bazel:protoc`), so no protoc comes from nix or `PATH`.
         rustc_env: extra compile-time environment for every target.
         edition: the Rust edition.
         visibility: visibility of the library and binaries.
@@ -73,6 +81,23 @@ def tddy_rust_crate(
     compile_data = _without(package_files, srcs)
 
     normal_deps = all_crate_deps(normal = True) + deps
+    if build_script:
+        cargo_build_script(
+            name = name + "-build-script",
+            srcs = ["build.rs"],
+            crate_root = "build.rs",
+            deps = all_crate_deps(build = True),
+            proc_macro_deps = all_crate_deps(build_proc_macro = True),
+            data = package_files,
+            tools = ["//bazel:protoc"] if protoc else [],
+            build_script_env = {"PROTOC": "$(execpath //bazel:protoc)"} if protoc else {},
+            crate_features = crate_features,
+            edition = edition,
+            rustc_env = rustc_env,
+        )
+        normal_deps = normal_deps + [":" + name + "-build-script"]
+    elif protoc:
+        fail("protoc = True needs build_script = True")
     normal_proc_macros = all_crate_deps(proc_macro = True) + proc_macro_deps
     test_deps = all_crate_deps(normal_dev = True) + dev_deps
     test_proc_macros = all_crate_deps(proc_macro_dev = True)
