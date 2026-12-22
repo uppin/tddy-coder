@@ -443,3 +443,12 @@ Newest last. Each: what happened, the fix, the PR.
     reaching for a sandbox exception: **a flaky test is red.** `tddy-sandbox-cgroups`' three files are
     `#![cfg(target_os = "linux")]`: on macOS they compile to zero tests, so their re-enabling proves only that they
     compile; whether they need `no-sandbox` on Linux is open (add a per-test tag option then, with the failure it cures). (#1308)
+45. **Routing 176 spawn sites through one function: classify by the enclosing function's return type, and keep each site's own
+    error handling.** `git grep 'Command::new("git")' -- 'packages/*/src'` matches nothing (a pathspec directory does not glob into
+    its files): use `'packages/*/src/*'`. Rewrite test-module sites with `.expect(...)`; where the site already ends in
+    `.output().map_err(...)`, wrap the whole chain as `tddy_git_exec::git_command().map_err(io::Error::from).and_then(|mut git| git....output())`
+    so the existing handling is untouched; where a function returns a plain value, the same wrapper lands in the failure branch it
+    already has; builder-form sites (`let mut cmd = Command::new("git");`) and the two public `tddy-git` constructors get a
+    `Result`. Files that are only a `#[cfg(test)] mod x;` target look like production to a scan of `#[cfg(test)]` in the file itself.
+    A script that edits text will not see which `Command` is imported (tokio's or std's): `cargo check --all-targets` on the
+    touched crates is the arbiter, then remove the imports it reports unused. BSD `sed` has no `NNd` after a pattern; use python. (#1318)
