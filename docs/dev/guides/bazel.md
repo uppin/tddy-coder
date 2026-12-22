@@ -159,7 +159,7 @@ script that runs a host tool, unlike a `cc` one, needs a hermetic tool, not an a
 
 Tests of crates that are on Bazel but cannot run there yet are recorded per crate, one file each:
 `2026-12-22-bazel-tests-tddy-<crate>.md` — askpass, workspace-bins, task, metrics, sandbox,
-subagent-worktree, git-clone, lsp, metrics-store, process-capture, remote-shell, sandbox-cgroups, code-restructuring, git, session-worktree, connectrpc, daemon-extensions, stdio, agent-backend, coding-agent-specs, core.
+subagent-worktree, git-clone, lsp, metrics-store, process-capture, remote-shell, sandbox-cgroups, code-restructuring, git, session-worktree, connectrpc, stdio, agent-backend, coding-agent-specs.
 They spawn a child process, run git, run a workspace binary or need a sandbox, none of which
 Bazel's sandbox provides. Each excluded test is also an
 `excluded` line in its node's acceptance list, so the runner checks the TODO names it. An in-crate test
@@ -176,8 +176,15 @@ and `include_str!` resolves a relative path against the source file.
 A test that runs `cargo` (`tddy-testing-commons`' `dependency_graph`) gets the toolchain's own: its label
 (`@rules_rust//rust/toolchain:current_cargo_files`) goes in `test_data` and `test_run_env = {"CARGO": "../$(rlocationpath <label>)"}`
 names it. `test_run_env` is the tests' run-time environment, unlike `rustc_env`. A test that runs cargo over the real
-workspace needs every crate's manifests in the runfiles and stays out until the crates come onto Bazel (see
-`2026-12-22-bazel-tests-tddy-daemon-extensions.md`).
+workspace, or reads sibling crates, takes their cargo files as `test_data` (next paragraph).
+
+**Cargo files of sibling crates.** `tddy_rust_crate` declares `<name>-cargo-files` for every crate (its `Cargo.toml`,
+`build.rs` and the `src`, `tests`, `benches` and `examples` trees). The root `BUILD.bazel` lists the workspace members twice:
+`_ON_BAZEL` (crates with a `BUILD.bazel`, each contributing its own filegroup) and `_OFF_BAZEL` (a root glob over the crates
+that have none yet), and `//:workspace-cargo-files` is both plus the root `Cargo.toml` and `Cargo.lock`. A test that
+reads a few named siblings (`tddy-core`'s shape tests) lists their `-cargo-files`; one that scans or runs cargo over every
+crate (`tddy-remote-shell`'s `one_ssh_spawn_site`, `tddy-daemon-extensions`' satellite tests) takes
+`//:workspace-cargo-files`. **A crate that gains a `BUILD.bazel` moves from `_OFF_BAZEL` to `_ON_BAZEL` in the same PR.**
 
 The test-support crates: `tddy-testing-commons` (builders, fakes, stub servers and scripts, the workspace graph) is on
 Bazel. Its two sandbox modules live in their own crates so that crates needing only a probe script do not inherit the
