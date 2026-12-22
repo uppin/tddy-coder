@@ -3,27 +3,47 @@
  * instead of silently creating a `<branch>-1` suffixed branch.
  *
  * The daemon refuses the creation and reports `StartSessionResponse.branch_conflict` (a populated
- * response field, not an RPC error — see the PRD for why). The form turns that into a three-choice
- * dialog: switch to the owning session, add a second agent on the same branch, or name a different
- * branch.
+ * response field, not an RPC error — see the PRD for why). Once the start is handed off
+ * (`#start-tab` 8/8) its Progress tab offers the three choices the create pane's dialog offered:
+ * switch to the owning session, add a second agent on the same branch, or name a different branch.
  *
  * PRD: docs/ft/daemon/session-branch-conflict.md
  */
 
 import React from "react";
+import { create } from "@bufbuild/protobuf";
+import { Code, ConnectError } from "@connectrpc/connect";
+import type { InMemoryRpcBackend } from "tddy-connectrpc-testkit";
 import { SessionsDrawerScreen } from "../../src/SessionsDrawerScreen";
 import { DEFAULT_TEST_DAEMON, withSelectedDaemon } from "../support/rpc/withSelectedDaemon";
-import { SessionService, type SessionEntry } from "tddy-client-web/gen/session_pb";
+import {
+  BranchConflictSchema,
+  SessionService,
+  StartSessionEventSchema,
+  type SessionEntry,
+  type StartSessionEvent,
+  type StartSessionRequest,
+} from "tddy-client-web/gen/session_pb";
+import {
+  GetTaskResponseSchema,
+  ReadTaskOutputResponseSchema,
+  TaskInfoSchema,
+  TaskOutputEventSchema,
+  TaskService,
+  TaskStatusProto,
+} from "tddy-client-web/gen/tasks_pb";
 import { mountWithRecordingLiveKitRpc } from "../support/rpc/recordingLiveKitRpc";
 import { aSessionServiceBackend } from "../support/rpc/daemonSessionHostBackend";
 import { sessionsDrawerPage } from "../support/pages/sessionsDrawerPage";
 import { createSessionPage } from "../support/pages/createSessionPage";
-import { branchConflictDialogPage } from "../support/pages/branchConflictDialogPage";
+import { sessionStartPage } from "../support/pages/sessionStartPage";
+import { appLocationPage } from "../support/pages/appLocationPage";
 
 // ---------------------------------------------------------------------------
 // Fixtures
 // ---------------------------------------------------------------------------
 
+const HOST = DEFAULT_TEST_DAEMON.instanceId;
 const PROJECT_ID = "proj-branch-conflict";
 const AGENT_ID = "claude";
 
@@ -31,7 +51,7 @@ const AGENT_ID = "claude";
  * The Agent select's option value. Qualified by the host that offers the agent while the common room
  * advertises daemons — this fixture advertises one, so the bare id names no option.
  */
-const AGENT_OPTION = `${AGENT_ID}@${DEFAULT_TEST_DAEMON.instanceId}`;
+const AGENT_OPTION = `${AGENT_ID}@${HOST}`;
 /** The branch the operator asks for, already owned by OWNER_SESSION_ID. */
 const OWNED_BRANCH = "feat/auth";
 /** The name the daemon suggests instead — what the legacy suffixing path would have created. */
@@ -53,52 +73,78 @@ const OWNER_SESSION: Partial<SessionEntry> = {
   orchestratorSessionId: "",
 };
 
-/** The refusal the daemon returns: nothing was created, and this session owns the branch. */
-function aRefusalFor(branch: string) {
-  return {
-    sessionId: "",
-    livekitRoom: "",
-    livekitUrl: "",
-    livekitServerIdentity: "",
-    branchConflict: {
-      branch,
-      owner: {
-        exists: true,
-        sessionId: OWNER_SESSION_ID,
-        isActive: true,
-        status: "active",
+const started = (taskId: string) =>
+  create(StartSessionEventSchema, { event: { case: "started", value: { taskId, daemonInstanceId: HOST } } });
+const branchTaken = (branch: string) =>
+  create(StartSessionEventSchema, {
+    event: {
+      case: "result",
+      value: {
+        sessionId: "",
+        branchConflict: create(BranchConflictSchema, {
+          branch,
+          owner: { exists: true, sessionId: OWNER_SESSION_ID, isActive: true, status: "active" },
+          suggestedBranchName: `${branch}-1`,
+        }),
       },
-      suggestedBranchName: `${branch}-1`,
     },
-  };
-}
-
-/** A successful creation. */
-function aCreation() {
-  return {
-    sessionId: CREATED_SESSION_ID,
-    livekitRoom: `room-${CREATED_SESSION_ID}`,
-    livekitUrl: "ws://127.0.0.1:7880",
-    livekitServerIdentity: "server",
-  };
-}
+  });
+const created = () =>
+  create(StartSessionEventSchema, { event: { case: "result", value: { sessionId: CREATED_SESSION_ID } } });
 
 /**
- * A backend that refuses the first `refusals` StartSession calls with a branch conflict naming the
- * branch each call requested, then creates the session. The owning session is in the drawer so the
- * "switch" choice has somewhere to go.
+ * A start player that refuses its first `refusals` starts with a branch conflict naming the branch
+ * each start requested, then creates the session. `TaskService` serves each start's task as the
+ * script leaves it, the way the host's start task would.
  */
 function aBackendRefusing(refusals: number) {
-  let calls = 0;
-  return aSessionServiceBackend({
+  const tasks = new Map<string, TaskStatusProto>();
+  const startRequests: StartSessionRequest[] = [];
+  const taskInfo = (taskId: string) => {
+    const status = tasks.get(taskId);
+    if (status === undefined) throw new ConnectError(`no task ${taskId}`, Code.NotFound);
+    return create(TaskInfoSchema, {
+      taskId,
+      kind: "start_session",
+      status,
+      errorMessage: status === TaskStatusProto.TASK_STATUS_FAILED ? "the branch is owned" : "",
+      logNextOffset: 0n,
+      kept: true,
+    });
+  };
+  const streamStartSession = (request: StartSessionRequest) => {
+    startRequests.push(request);
+    const attempt = startRequests.length;
+    const taskId = `start-task-${attempt}`;
+    return (async function* (): AsyncGenerator<StartSessionEvent> {
+      tasks.set(taskId, TaskStatusProto.TASK_STATUS_RUNNING);
+      yield started(taskId);
+      if (attempt <= refusals) {
+        tasks.set(taskId, TaskStatusProto.TASK_STATUS_FAILED);
+        yield branchTaken(request.newBranchName);
+        return;
+      }
+      yield created();
+    })();
+  };
+  const backend: InMemoryRpcBackend = aSessionServiceBackend({
     sessions: [OWNER_SESSION],
     projectsOverride: [{ projectId: PROJECT_ID, name: "Branch Conflict Project" }],
     agents: [{ id: AGENT_ID, label: "Claude (opus)" }],
     connectSession: { livekitRoom: `room-${OWNER_SESSION_ID}` },
-  }).onUnary(SessionService.method.startSession, (req) => {
-    calls += 1;
-    return calls <= refusals ? aRefusalFor(req.newBranchName) : aCreation();
+    streamStartSession,
+  }).implement(TaskService, {
+    getTask: async (request) => create(GetTaskResponseSchema, { task: taskInfo(request.taskId) }),
+    readTaskOutput: async (request) =>
+      create(ReadTaskOutputResponseSchema, { task: taskInfo(request.taskId), lines: [], nextOffset: 0n }),
+    watchTask: async function* (request) {
+      const info = taskInfo(request.taskId);
+      if (info.status !== TaskStatusProto.TASK_STATUS_RUNNING) {
+        yield create(TaskOutputEventSchema, { channelId: request.channelId, status: info.status });
+      }
+    },
   });
+  return Object.assign(backend, { startRequests });
 }
 
 /** Fill the creation form for a tool session on `branch` and submit it. */
@@ -138,13 +184,12 @@ it("asks the daemon to reject an owned branch instead of suffixing it", () => {
 
   // Then — without this field the daemon silently creates `<branch>-1`.
   cy.wrap(backend).should((b) => {
-    const calls = b.callsTo(SessionService.method.startSession);
-    expect(calls).to.have.length(1);
-    expect(calls[0].onBranchConflict).to.equal("reject");
+    expect(b.startRequests).to.have.length(1);
+    expect(b.startRequests[0].onBranchConflict).to.equal("reject");
   });
 });
 
-it("opens the branch-conflict dialog and keeps the creation form when the branch is owned", () => {
+it("opens the start's Progress tab with the branch-conflict choices when the branch is owned", () => {
   // Given
   const backend = aBackendRefusing(1);
 
@@ -152,12 +197,15 @@ it("opens the branch-conflict dialog and keeps the creation form when the branch
   mountWithRecordingLiveKitRpc(withSelectedDaemon(<SessionsDrawerScreen />), backend);
   createSessionOnBranch(OWNED_BRANCH);
 
-  // Then — the refusal is recognised as a prompt, not as a created session.
-  branchConflictDialogPage.dialog().should("be.visible");
-  sessionsDrawerPage.createSessionPane().should("be.visible");
+  // Then — the start leaves the form for its Progress tab, which offers every choice.
+  appLocationPage.expectPath("/sessions/start/start-task-1");
+  sessionsDrawerPage.createSessionPane().should("not.exist");
+  sessionStartPage.switchToBranchOwner().should("be.visible");
+  sessionStartPage.retryOnExistingBranch().should("be.visible");
+  sessionStartPage.renameBranchInput().should("be.visible");
 });
 
-it("names the owning session and that it is active", () => {
+it("names the owning session in the Progress tab", () => {
   // Given
   const backend = aBackendRefusing(1);
 
@@ -166,8 +214,8 @@ it("names the owning session and that it is active", () => {
   createSessionOnBranch(OWNED_BRANCH);
 
   // Then — the operator can tell what they would be switching to.
-  branchConflictDialogPage.owner().should("contain.text", OWNER_SESSION_ID);
-  branchConflictDialogPage.owner().should("contain.text", "active");
+  sessionStartPage.switchToBranchOwner().should("be.visible");
+  cy.get("[data-testid='session-start-view']").should("contain.text", OWNER_SESSION_ID);
 });
 
 it("attaches to the owning session when Switch is chosen, without creating a session", () => {
@@ -177,15 +225,14 @@ it("attaches to the owning session when Switch is chosen, without creating a ses
   // When
   mountWithRecordingLiveKitRpc(withSelectedDaemon(<SessionsDrawerScreen />), backend);
   createSessionOnBranch(OWNED_BRANCH);
-  branchConflictDialogPage.chooseSwitch();
+  sessionStartPage.switchToBranchOwner().click();
 
   // Then — the owning session is attached and no second creation was attempted.
   cy.wrap(backend).should((b) => {
     const connects = b.callsTo(SessionService.method.connectSession);
     expect(connects.map((c) => c.sessionId)).to.include(OWNER_SESSION_ID);
-    expect(b.callsTo(SessionService.method.startSession)).to.have.length(1);
+    expect(b.startRequests).to.have.length(1);
   });
-  branchConflictDialogPage.dialog().should("not.exist");
 });
 
 it("starts a second agent on the owned branch when Add another agent is chosen", () => {
@@ -195,16 +242,17 @@ it("starts a second agent on the owned branch when Add another agent is chosen",
   // When
   mountWithRecordingLiveKitRpc(withSelectedDaemon(<SessionsDrawerScreen />), backend);
   createSessionOnBranch(OWNED_BRANCH);
-  branchConflictDialogPage.chooseAddAgent();
+  sessionStartPage.retryOnExistingBranch().click();
 
   // Then — the re-submission joins the existing branch, which reuses the owner's worktree.
   cy.wrap(backend).should((b) => {
-    const calls = b.callsTo(SessionService.method.startSession);
-    expect(calls).to.have.length(2);
-    expect(calls[1].branchWorktreeIntent).to.equal("work_on_selected_branch");
-    expect(calls[1].selectedBranchToWorkOn).to.equal(OWNED_BRANCH);
-    expect(calls[1].newBranchName).to.equal("");
+    expect(b.startRequests).to.have.length(2);
+    expect(b.startRequests[1].branchWorktreeIntent).to.equal("work_on_selected_branch");
+    expect(b.startRequests[1].selectedBranchToWorkOn).to.equal(OWNED_BRANCH);
+    expect(b.startRequests[1].newBranchName).to.equal("");
   });
+  // The retry succeeds, so its session opens.
+  appLocationPage.expectPath(`/sessions/${CREATED_SESSION_ID}`);
 });
 
 it("pre-fills the rename field with the branch name the daemon suggests", () => {
@@ -216,7 +264,7 @@ it("pre-fills the rename field with the branch name the daemon suggests", () => 
   createSessionOnBranch(OWNED_BRANCH);
 
   // Then — the suffix the legacy path would have used is offered explicitly, not applied silently.
-  branchConflictDialogPage.renameInput().should("have.value", SUGGESTED_BRANCH);
+  sessionStartPage.renameBranchInput().should("have.value", SUGGESTED_BRANCH);
 });
 
 it("creates the session under the typed branch name when the rename is submitted", () => {
@@ -226,45 +274,45 @@ it("creates the session under the typed branch name when the rename is submitted
   // When
   mountWithRecordingLiveKitRpc(withSelectedDaemon(<SessionsDrawerScreen />), backend);
   createSessionOnBranch(OWNED_BRANCH);
-  branchConflictDialogPage.renameTo(FREE_BRANCH);
+  sessionStartPage.renameBranchInput().clear().type(FREE_BRANCH);
+  cy.get("[data-testid='session-start-conflict-rename']").click();
 
   // Then
   cy.wrap(backend).should((b) => {
-    const calls = b.callsTo(SessionService.method.startSession);
-    expect(calls).to.have.length(2);
-    expect(calls[1].branchWorktreeIntent).to.equal("new_branch_from_base");
-    expect(calls[1].newBranchName).to.equal(FREE_BRANCH);
+    expect(b.startRequests).to.have.length(2);
+    expect(b.startRequests[1].branchWorktreeIntent).to.equal("new_branch_from_base");
+    expect(b.startRequests[1].newBranchName).to.equal(FREE_BRANCH);
   });
-  branchConflictDialogPage.dialog().should("not.exist");
+  // The retry succeeds, so its session opens.
+  appLocationPage.expectPath(`/sessions/${CREATED_SESSION_ID}`);
 });
 
-it("re-opens the dialog when the typed branch name is also owned", () => {
+it("offers the choices again when the typed branch name is also owned", () => {
   // Given — every creation is refused, so the renamed branch collides too.
   const backend = aBackendRefusing(2);
 
   // When
   mountWithRecordingLiveKitRpc(withSelectedDaemon(<SessionsDrawerScreen />), backend);
   createSessionOnBranch(OWNED_BRANCH);
-  branchConflictDialogPage.renameTo(FREE_BRANCH);
+  sessionStartPage.renameBranchInput().clear().type(FREE_BRANCH);
+  cy.get("[data-testid='session-start-conflict-rename']").click();
 
-  // Then — the prompt is re-entrant and now suggests a suffix of the newly typed name.
-  branchConflictDialogPage.dialog().should("be.visible");
-  branchConflictDialogPage.renameInput().should("have.value", `${FREE_BRANCH}-1`);
+  // Then — the retry's tab offers the choices again and now suggests a suffix of the typed name.
+  appLocationPage.expectPath("/sessions/start/start-task-2");
+  sessionStartPage.renameBranchInput().should("have.value", `${FREE_BRANCH}-1`);
 });
 
-it("returns to the filled creation form when the dialog is cancelled", () => {
+it("starts nothing more until a choice is taken in the Progress tab", () => {
   // Given
   const backend = aBackendRefusing(1);
 
   // When
   mountWithRecordingLiveKitRpc(withSelectedDaemon(<SessionsDrawerScreen />), backend);
   createSessionOnBranch(OWNED_BRANCH);
-  branchConflictDialogPage.cancel();
 
-  // Then — nothing more was created and the form still holds what the operator typed.
-  branchConflictDialogPage.dialog().should("not.exist");
-  sessionsDrawerPage.createSessionPane().should("be.visible");
+  // Then — the choices are on offer and no second start was sent on its own.
+  sessionStartPage.switchToBranchOwner().should("be.visible");
   cy.wrap(backend).should((b) => {
-    expect(b.callsTo(SessionService.method.startSession)).to.have.length(1);
+    expect(b.startRequests).to.have.length(1);
   });
 });
