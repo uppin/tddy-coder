@@ -468,3 +468,18 @@ Newest last. Each: what happened, the fix, the PR.
     cargo's; Bazel puts a test executable straight into its output directory, so the assertion also accepts `dir == the test's
     directory` (the layout logic itself is pinned by the crate's unit tests). All 21 files passed 20 parallel sandboxed runs; none
     needed `no-sandbox`. (#1319)
+47. **Thirteen crates in one PR: generate the `BUILD.bazel` files from `cargo metadata`, then let the build name what is missing.** A
+    crate's `deps` are its normal workspace dependencies and its `dev_deps` the dev-only ones, one label each; the script that wrote them
+    (`dependencies` of the package, `kind` `None` or `"dev"`, only names in the workspace) took minutes and put every dev-dependency
+    in `dev_deps`, including one that is **not on Bazel**: `tddy-tui-testkit`'s test imports `tddy-workflow-recipes`, whose label does
+    not exist, and `bazel build //packages/<crate>:all` (which builds the test binaries too) said `unresolved import`. That test is
+    `excluded_tests` with its cause (the crate that moves `tddy-workflow-recipes` re-enables it, lesson 38), and the dev dependency is
+    left out of `dev_deps` until then. Two more results of running the planned exclusions (lesson 34): of fifteen "spawns a child process /
+    runs git" files, **thirteen passed as they were**, real `git` and all; one, `tddy-github`'s `git_plumbing_shape`, only reads the
+    sources of `tddy-git` and `tddy-session-worktree` and needed `test_data = [<crate>-cargo-files, …]` for each (the same fix as lesson
+    40's sibling sources; a test that names another crate's path in its source is the tell); and one, `tddy-work-queue`'s
+    `bounded_queue_fetch`, hits the cold first exec of a script it writes (lesson 44): 17 of 20 sandboxed and 10 of 20 unsandboxed
+    runs fail at a load near 60, so it is excluded until its stub goes through the shared writer, and **not** tagged `no-sandbox`.
+    Always count failures over `--runs_per_test=20`, with and without `--spawn_strategy=local`: only then is a flake a flake and not a
+    sandbox cause. A crate with an `fs_port.rs` guard gets the negative control (lesson 13): plant `std::fs::read("x")` in
+    `src/lib.rs`, expect `src/lib.rs:<line>` in the failure, restore. (#1310)
