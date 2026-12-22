@@ -2,6 +2,8 @@
 exports_files([
     "Cargo.lock",
     "Cargo.toml",
+    "dev.supervisor.yaml",
+    "supervisor.yaml.production",
 ])
 
 # Tests that read the workspace as cargo sees it (`cargo metadata` over every member, a scan of every
@@ -19,6 +21,7 @@ _ON_BAZEL = [
     "tddy-agent-skills",
     "tddy-askpass",
     "tddy-automations",
+    "tddy-build",
     "tddy-changeset",
     "tddy-code-analysis",
     "tddy-code-restructuring",
@@ -50,6 +53,7 @@ _ON_BAZEL = [
     "tddy-sandbox-fixtures",
     "tddy-sandbox-recipes",
     "tddy-semantic-index",
+    "tddy-service",
     "tddy-session-actions",
     "tddy-session-catalog",
     "tddy-session-store",
@@ -57,6 +61,7 @@ _ON_BAZEL = [
     "tddy-ssh-key",
     "tddy-stdio",
     "tddy-subagent-worktree",
+    "tddy-supervisor",
     "tddy-task",
     "tddy-tauri-rpc",
     "tddy-test-hosts",
@@ -78,7 +83,6 @@ _OFF_BAZEL = [
     "tddy-agent-launch",
     "tddy-app-debug",
     "tddy-bsp",
-    "tddy-build",
     "tddy-build-buildroot",
     "tddy-build-docker",
     "tddy-build-qemu",
@@ -125,7 +129,6 @@ _OFF_BAZEL = [
     "tddy-sandbox-testkit",
     "tddy-screen-sharing",
     "tddy-screenshare",
-    "tddy-service",
     "tddy-session-activity",
     "tddy-session-agents",
     "tddy-session-driver",
@@ -136,7 +139,6 @@ _OFF_BAZEL = [
     "tddy-session-sync-cli",
     "tddy-session-tool-client",
     "tddy-spawn",
-    "tddy-supervisor",
     "tddy-telegram",
     "tddy-telegram-control",
     "tddy-terminal-rpc",

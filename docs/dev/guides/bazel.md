@@ -145,6 +145,12 @@ package directory as its working directory) and its `OUT_DIR` output feeds the l
 `protoc = True` adds `PROTOC`, the prebuilt protoc of the registered toolchain (`toolchains_protoc`, pinned
 in `MODULE.bazel`), so prost-build finds a protoc without nix or `PATH`.
 
+A build script that links workspace crates takes `build_deps` (labels, next to its `[build-dependencies]` from
+crates.io: `tddy-supervisor`'s uses `//packages/tddy-codegen`), and one split over `#[path]` modules or reading a
+file with `include_str!` lists those files in `build_script_srcs` (`tddy-service`: `glob(["build/*.rs"])` and its
+supplement file). A test that reads a config at the repository root takes it as `//:<file>`, which the root
+`BUILD.bazel` exports.
+
 ## What is not on Bazel
 
 The aim is that all of the repository's code ends up on Bazel: everything below is a backlog to burn down, not a
@@ -159,7 +165,7 @@ script that runs a host tool, unlike a `cc` one, needs a hermetic tool, not an a
 
 Tests of crates that are on Bazel but cannot run there yet are recorded per crate, one file each:
 `2026-12-22-bazel-tests-tddy-<crate>.md` — askpass, workspace-bins, task, metrics, sandbox,
-subagent-worktree, git-clone, lsp, metrics-store, process-capture, remote-shell, sandbox-cgroups, code-restructuring, git, session-worktree, connectrpc, stdio, agent-backend, coding-agent-specs.
+subagent-worktree, git-clone, lsp, metrics-store, process-capture, remote-shell, sandbox-cgroups, code-restructuring, git, session-worktree, stdio, agent-backend, coding-agent-specs, supervisor, service.
 They spawn a child process, run git, run a workspace binary or need a sandbox, none of which
 Bazel's sandbox provides. Each excluded test is also an
 `excluded` line in its node's acceptance list, so the runner checks the TODO names it. An in-crate test

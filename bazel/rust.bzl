@@ -33,6 +33,8 @@ def tddy_rust_crate(
         test_data = [],
         test_run_env = {},
         build_script = False,
+        build_deps = [],
+        build_script_srcs = [],
         protoc = False,
         rustc_env = {},
         edition = "2021",
@@ -76,6 +78,10 @@ def tddy_rust_crate(
         build_script: True for a package with a `build.rs`: it runs as a `cargo_build_script` (its
             build-dependencies from `[build-dependencies]`, the package's files as data) and its
             `OUT_DIR` output feeds the library and every test, as under cargo.
+        build_deps: workspace crates the build script depends on (labels), next to its `[build-dependencies]`
+            from crates.io (a build script that links `tddy-codegen`'s service generator).
+        build_script_srcs: further sources of the build script: the modules behind its `#[path]` attributes
+            and the files it `include_str!`s, which Cargo finds beside `build.rs`.
         protoc: True when the build script compiles .proto files: `PROTOC` names the protoc of the
             registered proto toolchain (`//bazel:protoc`), so no protoc comes from nix or `PATH`.
         rustc_env: extra compile-time environment for every target.
@@ -104,9 +110,10 @@ def tddy_rust_crate(
     if build_script:
         cargo_build_script(
             name = name + "-build-script",
-            srcs = ["build.rs"],
+            srcs = ["build.rs"] + build_script_srcs,
+            compile_data = build_script_srcs,
             crate_root = "build.rs",
-            deps = all_crate_deps(build = True),
+            deps = all_crate_deps(build = True) + build_deps,
             proc_macro_deps = all_crate_deps(build_proc_macro = True),
             data = package_files,
             tools = ["//bazel:protoc"] if protoc else [],

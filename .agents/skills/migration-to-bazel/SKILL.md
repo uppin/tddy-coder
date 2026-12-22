@@ -402,3 +402,24 @@ Newest last. Each: what happened, the fix, the PR.
     reach a library compiled for other crates' tests; `tddy-testing-commons`' `rustc_env` sets its own
     `CARGO_MANIFEST_DIR` to the package path. Look for this whenever a library reads its own manifest directory at
     run time on behalf of its dependents. (#1306)
+41. **A build script that links a workspace crate and splits itself over `#[path]` modules needs two macro options,
+    and nothing else.** `tddy_rust_crate(build_script = True, build_deps = ["//packages/tddy-codegen"], protoc = True)` is
+    `tddy-supervisor`'s whole script (prost plus the workspace service generator); `tddy-service`'s 29 `compile_protos` calls
+    live in `build/*.rs` behind `#[path]` and its `build.rs` `include_str!`s a supplement file, so
+    `build_script_srcs = glob(["build/*.rs"]) + ["exec_tool_tonic_adapter_supplement.rs"]` (they become the script's `srcs` and
+    `compile_data`). Both options default empty, so no earlier crate changed. The script that patches its own `OUT_DIR` output
+    worked unchanged. Check `PROTOC` with `bazel aquery 'mnemonic("CargoBuildScriptRun", //packages/<c>:<c>-build-script)'`:
+    it is the `toolchains_protoc` binary, not a nix one. (#1307)
+42. **The grep screen over-excludes: run it (lesson 34) and expect about a third to pass.** Of 17 tests planned out for "spawns a
+    process / needs a sandbox", seven now run: five as they were (`supervisor_service_environment`, `supervisor_socket_handoff`,
+    `supervisor_user_sockets`, `build_acceptance`, `build_tools_acceptance`), `supervisor_names_no_coding_agent` after a `test_data`
+    line (the specs filegroup, and the root configs it reads, handed out by a root `exports_files`), and `example_pipeline` after
+    lesson 43's fix. What really failed was a **compile** error, not a sandbox: nine supervisor tests do
+    `env!("CARGO_BIN_EXE_tddy-supervisor")` and `env!("CARGO_TARGET_TMPDIR")`, which Bazel does not define (n4's job). A failing
+    in-crate test is checked under cargo on the host before it is skipped: `half_closing_stdin…` fails under `./dev cargo test` too, so it
+    is `unit_test_skips`, and the TODO says so. (#1307)
+43. **Walking a tree of symlinks: `tddy-fs`'s `metadata` is `symlink_metadata`.** `tddy-build`'s manifest discovery matched
+    `FsKind::File` and `Dir`, so every `BUILD.yaml` in the runfiles (a symlink to the source file) was skipped and the test saw
+    `UnknownTarget("app:build")`, no error naming a file. This is lesson 1 again, in a different crate: `grep -n 'metadata(' src` for
+    any walker, and for a `Symlink` entry ask `metadata_follow` whether it is a file (a symlinked *directory* stays unfollowed: it can
+    loop). The fix is cargo-neutral and has its own cargo test (`tests/discovery_symlinks.rs`, a symlink in a tempdir). (#1307)

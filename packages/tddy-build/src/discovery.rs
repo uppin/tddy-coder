@@ -42,6 +42,17 @@ pub fn discover_build_manifests_on(
                             paths.push(entry);
                         }
                     }
+                    // A symlink to a file is a file here (a tree of links, such as Bazel's runfiles, holds
+                    // its manifests that way); a symlink to a directory is not followed: it may loop.
+                    Ok(tddy_fs::FsKind::Symlink) => {
+                        let is_file = matches!(
+                            fs.metadata_follow(&entry).map(|m| m.kind),
+                            Ok(tddy_fs::FsKind::File)
+                        );
+                        if is_file && matcher.matches_path(&entry) {
+                            paths.push(entry);
+                        }
+                    }
                     _ => continue,
                 }
             }
