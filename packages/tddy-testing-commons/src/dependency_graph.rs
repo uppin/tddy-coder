@@ -86,6 +86,12 @@ impl WorkspaceGraph {
     /// Run `cargo metadata` in `directory` — the one place the graph is read from.
     fn read(directory: &Path) -> Self {
         let cargo = std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
+        // `CARGO` may name a file relative to this process's directory (a test runner hands over a
+        // runfile that way); it is run from `directory`, so it is made absolute first.
+        let cargo = match std::fs::canonicalize(&cargo) {
+            Ok(absolute) if Path::new(&cargo).components().count() > 1 => absolute.into_os_string(),
+            _ => cargo,
+        };
         let output = Command::new(cargo)
             .args(["metadata", "--no-deps", "--format-version", "1"])
             .current_dir(directory)
