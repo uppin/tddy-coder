@@ -54,6 +54,7 @@ rstest = { workspace = true }
 pretty_assertions = { workspace = true }
 tempfile = "3"
 tddy-testing-commons = { path = "../tddy-testing-commons" }
+tddy-sandbox-fixtures = { path = "../tddy-sandbox-fixtures" }
 # The propagation engine (`#keyring` 6/9), so this node can *prove* a screen-sharing record needs
 # no provider-specific code to sync rather than assert it. A dev-dependency, not a dependency: the
 # claim is about the record's shape, and nothing in this crate calls the engine.

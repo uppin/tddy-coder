@@ -18,6 +18,7 @@ use tddy_daemon_kernel::config::DaemonConfig;
 #[cfg(not(target_os = "macos"))]
 use tddy_rpc::Code;
 use tddy_rpc::Request;
+use tddy_sandbox_fixtures::process_is_alive;
 use tddy_service::proto::session::{
     ConnectSessionRequest, SessionService as SessionServiceTrait, StartSessionRequest,
 };
@@ -27,7 +28,7 @@ use tddy_terminal_rpc::proto::terminal_session::{
     StreamReplayMode, StreamTerminalOutputRequest,
     TerminalSessionService as TerminalSessionServiceTrait,
 };
-use tddy_testing_commons::{a_stub_http_endpoint_answering_ok, process_is_alive};
+use tddy_testing_commons::a_stub_http_endpoint_answering_ok;
 
 const VALID_TOKEN: &str = "valid-token";
 const TEST_MODEL: &str = "claude-opus-4-8";

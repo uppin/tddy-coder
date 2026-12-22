@@ -8,6 +8,5 @@ tddy_rust_crate(
         "//packages/tddy-session-store",
         "//packages/tddy-task",
     ],
-    # Needs `tddy-testing-commons` (the whole core/sandbox graph): cargo still runs it.
-    excluded_tests = ["tests/session_action_resolve_unit.rs"],
+    dev_deps = ["//packages/tddy-testing-commons"],
 )

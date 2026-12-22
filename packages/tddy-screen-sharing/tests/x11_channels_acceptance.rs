@@ -122,7 +122,7 @@ async fn reopening_an_x11_channel_leaves_one_x11vnc_running() {
     let second = daemon.x11vnc.launch(1).await;
     daemon.x11vnc.has_exited(&first).await;
     assert!(
-        tddy_testing_commons::process_is_alive(second.pid),
+        tddy_sandbox_fixtures::process_is_alive(second.pid),
         "the reopened channel's x11vnc must still be serving it"
     );
 }

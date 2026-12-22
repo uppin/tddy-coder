@@ -7,9 +7,6 @@ description = "Shared test builders, fakes, and assertion helpers for the tddy w
 [dependencies]
 tddy-core = { path = "../tddy-core" }
 tddy-sandbox = { path = "../tddy-sandbox" }
-tddy-sandbox-darwin = { path = "../tddy-sandbox-darwin" }
-tddy-sandbox-runner = { path = "../tddy-sandbox-runner" }
-tddy-service = { path = "../tddy-service" }
 # `wait::a_capture_showing` polls a PTY's `TerminalCapture`. Already in this crate's graph through
 # `tddy-core` and `tddy-sandbox-runner`.
 tddy-task = { path = "../tddy-task" }

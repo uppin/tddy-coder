@@ -149,6 +149,7 @@ tokio = { version = "1", features = ["test-util"] }
 # in-jail socket, rather than re-implementing its wire format.
 tddy-session-tool-client = { path = "../tddy-session-tool-client" }
 tddy-testing-commons = { path = "../tddy-testing-commons" }
+tddy-sandbox-fixtures = { path = "../tddy-sandbox-fixtures" }
 # `host_launch_one_call_start_acceptance`: a home session caches and installs a host's launch
 # script through the real roster before a child session starts on that host.
 tddy-host-roster = { path = "../tddy-host-roster" }

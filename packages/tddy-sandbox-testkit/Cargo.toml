@@ -1,0 +1,12 @@
+[package]
+name = "tddy-sandbox-testkit"
+version = "0.1.0"
+edition = "2021"
+description = "Host-side SessionChannel driver for sandbox acceptance tests: the runner's relay behind a stub tool handler"
+
+[dependencies]
+async-trait = "0.1"
+bytes = "1"
+tddy-sandbox-darwin = { path = "../tddy-sandbox-darwin" }
+tddy-sandbox-runner = { path = "../tddy-sandbox-runner" }
+tokio = { version = "1", features = ["rt", "sync", "time"] }

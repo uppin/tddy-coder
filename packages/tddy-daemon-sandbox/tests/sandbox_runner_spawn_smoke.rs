@@ -4,7 +4,7 @@
 
 use std::path::PathBuf;
 use std::time::Duration;
-use tddy_testing_commons::sandbox_fixtures::write_exec_plan;
+use tddy_sandbox_fixtures::write_exec_plan;
 
 use tddy_daemon_sandbox::sandbox_session::{
     pick_free_loopback_port, spawn_sandbox_runner, SandboxRunnerSpawn,

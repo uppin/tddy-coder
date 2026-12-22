@@ -74,6 +74,7 @@ A crate is listed under every cause it reaches; it can move to Bazel once every 
 | `tddy-sandbox-darwin` | 21 | depends on it | — |
 | `tddy-sandbox-qemu` | 21 | depends on it | `2026-12-22-bazel-vm-crates.md` |
 | `tddy-sandbox-runner` | 20 | depends on it | — |
+| `tddy-sandbox-testkit` | 22 | depends on it (through `tddy-sandbox-runner` and `tddy-sandbox-darwin`) | — |
 | `tddy-screen-sharing` | 20 | depends on it | — |
 | `tddy-screenshare` | 15 | depends on it | `2026-12-22-bazel-livekit-webrtc.md` |
 | `tddy-service` | 13 | root | — |
@@ -91,7 +92,6 @@ A crate is listed under every cause it reaches; it can move to Bazel once every 
 | `tddy-telegram` | 18 | depends on it | — |
 | `tddy-telegram-control` | 28 | depends on it | `2026-12-22-bazel-workflow-recipes-build-script.md`, `2026-12-22-bazel-vm-crates.md` |
 | `tddy-terminal-rpc` | 18 | root | — |
-| `tddy-testing-commons` | 22 | depends on it | — |
 | `tddy-tool-engine` | 19 | depends on it | — |
 | `tddy-tools` | 24 | depends on it | `2026-12-22-bazel-workflow-recipes-build-script.md`, `2026-12-22-bazel-vm-crates.md` |
 | `tddy-tools-cli` | 25 | depends on it | `2026-12-22-bazel-workflow-recipes-build-script.md`, `2026-12-22-bazel-livekit-webrtc.md`, `2026-12-22-bazel-vm-crates.md` |

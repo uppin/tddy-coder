@@ -8,8 +8,8 @@ use std::time::Duration;
 use tddy_core::session_metadata::{
     write_initial_tool_session_metadata, InitialToolSessionMetadataOpts,
 };
+use tddy_sandbox_fixtures::process_is_alive;
 use tddy_service::proto::screen_sharing::AddHostTargetRequest;
-use tddy_testing_commons::process_is_alive;
 use tddy_testing_commons::stub_scripts::{make_executable, read_recorded_argv};
 use tddy_testing_commons::wait::eventually;
 

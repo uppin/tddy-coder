@@ -37,8 +37,8 @@ cargo build -p tddy-test-hosts
 ## Why a crate of its own
 
 `tddy-session-lifecycle::test_util` is a public module of a production library, so whatever it depends on
-is in the production graph. `tddy-actions` is already there; `tddy-testing-commons` (which pulls in the
-sandbox crates and the runner) is not. This crate depends on `tddy-actions` only and is a dev-dependency
+is in the production graph. `tddy-actions` is already there; `tddy-testing-commons` (the shared builders and
+fakes, which pulls in `tddy-core`) is not. This crate depends on `tddy-actions` only and is a dev-dependency
 of `tddy-agent-launch` and a dependency of `tddy-session-lifecycle`.
 
 What it does not replace: `ToolHost` copies in crates *below* it (`tddy-actions`' own tests would close a

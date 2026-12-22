@@ -14,6 +14,17 @@ what has gone wrong before.
 a workaround, a dead end, a premise of the plan that turned out wrong — add it to
 [§ Lessons learned](#lessons-learned) **in the same PR that hit it**, with the PR number.
 
+## The aim
+
+**All of this repository's code ends up under Bazel.** Operator goal, 2026-12-22. Today's exclusions —
+protobuf codegen, LiveKit/webrtc, Tauri, VMs, `tddy-zed-extensions` (cmake), and every `excluded` test —
+are a **backlog to burn down**, not a resting state. So:
+
+- every TODO says what it would take to bring that crate or test onto Bazel; never "won't do";
+- pick the split or seam that moves code toward Bazel, and add no new permanently-off-Bazel boundary;
+- test migration started with `#bazel-rust` 12: `tddy-testing-commons` went on Bazel and its two sandbox
+  modules moved into their own crates.
+
 ## The rules
 
 - **Only a Bazel layer.** `MODULE.bazel`, `BUILD.bazel`, `.bazelrc`, `bazel/*.bzl`, the acceptance
@@ -344,3 +355,32 @@ Newest last. Each: what happened, the fix, the PR.
     the darwin sandbox in about a second. Planning screens by grep, so a false positive costs a TODO file
     that has to be deleted again: take every planned `excluded` line out, run the list once, and put back
     only the files that fail. (#1302)
+35. **A crate that is off Bazel because of two of its modules is split by what each module imports, and the
+    module names and doc comments mislead.** `tddy-testing-commons` depended on `tddy-service`,
+    `tddy-sandbox-runner` and `tddy-sandbox-darwin`. Only `sandbox_session_channel` used the runner and the
+    darwin crate; `sandbox_fixtures`, which a grep for `tddy_sandbox_runner` also hit (in a doc comment), uses `std`,
+    `libc` and `serde_json` and is imported by ten light crates; `tddy-service` was not used at all. Moving both
+    modules into one crate would have given those ten crates the runner's graph, so they became two crates:
+    `tddy-sandbox-fixtures` (light, on Bazel) and `tddy-sandbox-testkit` (runner, darwin; comes with the
+    codegen cause). Read the `use` lines, not the doc comments: `grep -n '^use\|^pub use' src/<module>.rs`. (#1304)
+36. **`restructure`'s `move_module_to_crate` creates the crate and moves the files, and the rest is by hand.** The
+    deep check took about 20 minutes on a cold index and passed; the apply left a truncated manifest (a
+    multi-line dependency copied one line), a re-export shim and the origin's now-unused dependencies, and did
+    not re-point callers in other crates. The TODO `2026-12-22-restructure-move-module-to-crate-leaves-the-origin-wired.md`
+    lists each. Budget the repoint: a script over `git grep -l <origin crate>` plus a `cargo check --all-targets`
+    of each caller crate finds the rest. (#1304)
+37. **A test that runs `cargo` gets the toolchain's own, as test data.** `tddy-testing-commons`' nine
+    `dependency_graph` tests run `cargo metadata --no-deps` on temp workspaces and read `CARGO`;
+    `@rules_rust//rust/toolchain:current_cargo_files` is one file, the cargo binary. The macro's `test_run_env`
+    (own commit; run-time `env`, not `rustc_env`) takes `{"CARGO": "../$(rlocationpath @rules_rust//rust/toolchain:current_cargo_files)"}`
+    with the label in `test_data`. The path is relative to the runfiles main directory, and `dependency_graph`
+    runs cargo with `current_dir(<tempdir>)`, so the relative `CARGO` no longer resolved (`NotFound`): the test
+    support canonicalizes a relative `CARGO` first (one Rust change, cargo-neutral). A test that runs cargo over
+    the *real* workspace (`WorkspaceGraph::load()`) also needs every member's manifests and target files in the
+    runfiles: see the `tddy-daemon-extensions` TODO. (#1304)
+38. **"Uses excluded crate X" is a promise that lifts the moment X is on Bazel, so grep the lists for it.** Moving
+    `tddy-testing-commons` re-enabled eleven targets in four crates by deleting five `excluded` lines and a
+    `unit_tests = False`, adding `dev_deps`. `grep -rn 'excluded crate\|excluded dev-dependency' docs/dev/todo`
+    finds the next set. The in-crate tests that `unit_tests = False` dropped (`tddy-workflow-engine`) came back
+    and passed; the macro option stays for the next crate that needs it. (#1304)
+

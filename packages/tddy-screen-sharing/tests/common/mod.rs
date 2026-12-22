@@ -32,6 +32,7 @@ use tddy_host_service::host_prompts::{
     PromptEvent, PromptIssue, PromptKind,
 };
 use tddy_rpc::{Request, Response, Status};
+use tddy_sandbox_fixtures::process_is_alive;
 use tddy_screen_sharing::screen_sharing_records::{
     account_for, record_for, screen_sharing_provider, target_from, ScreenSharingTargetStore,
     TargetError,
@@ -45,7 +46,6 @@ use tddy_service::proto::screen_sharing::{
     ScreenSharingService, ScreenSharingTarget as ProtoScreenSharingTarget, StartHostStreamRequest,
     StartStreamRequest, StartStreamResponse, StopHostStreamRequest,
 };
-use tddy_testing_commons::process_is_alive;
 use tddy_testing_commons::stub_scripts::write_executable_script;
 use tddy_testing_commons::wait::eventually;
 

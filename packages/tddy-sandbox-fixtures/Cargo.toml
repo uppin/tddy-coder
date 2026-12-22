@@ -1,0 +1,11 @@
+[package]
+name = "tddy-sandbox-fixtures"
+version = "0.1.0"
+edition = "2021"
+description = "Fixtures for sandbox tests: probe agent scripts, exec plans and a process liveness check"
+
+[dependencies]
+serde_json = "1"
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"

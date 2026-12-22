@@ -18,8 +18,6 @@ pub mod gh_cli;
 pub mod process_env;
 #[cfg(unix)]
 pub mod remote_target;
-pub mod sandbox_fixtures;
-pub mod sandbox_session_channel;
 pub mod stub_http;
 pub mod stub_http_routed;
 pub mod stub_scripts;
@@ -34,11 +32,6 @@ pub use fakes::{
     mock_backend, mock_backend_returning_ok, mock_backend_returning_outputs, MockBackend,
 };
 pub use fs::{tddy_test_home, temp_dir_with_git_repo, temp_session_dir, write_session_yaml};
-pub use sandbox_fixtures::{
-    process_is_alive, write_connect_proxy_claude_script, write_egress_probe_claude_script,
-    CONNECT_PROBE_TUNNEL_OK, EGRESS_PROBE_DIRECT_DENIED, EGRESS_PROBE_SESSION_CHANNEL_OK,
-};
-pub use sandbox_session_channel::SandboxSessionChannelHost;
 pub use stub_http::{
     a_stub_http_endpoint_answering_ok, a_stub_http_endpoint_that_never_answers, StubHttpEndpoint,
 };

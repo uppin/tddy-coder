@@ -461,7 +461,7 @@ mod tests {
                 "--ready-marker",
                 tmp.path().join("sandbox.ready").to_str().unwrap(),
                 "--exec-plan",
-                tddy_testing_commons::sandbox_fixtures::write_exec_plan(
+                tddy_sandbox_fixtures::write_exec_plan(
                     tmp.path(),
                     &["/bin/sleep", "--model", "claude-opus-4-8"],
                 )

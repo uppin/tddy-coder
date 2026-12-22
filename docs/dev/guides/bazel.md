@@ -147,6 +147,9 @@ in `MODULE.bazel`), so prost-build finds a protoc without nix or `PATH`.
 
 ## What is not on Bazel
 
+The aim is that all of the repository's code ends up on Bazel: everything below is a backlog to burn down, not a
+resting state, and each TODO says what it would take.
+
 The crates the `#bazel-rust` streak leaves out are recorded one cause per TODO in `docs/dev/todo/`:
 `2026-12-22-bazel-protobuf-codegen-build-scripts.md`, `2026-12-22-bazel-workflow-recipes-build-script.md`,
 `2026-12-22-bazel-livekit-webrtc.md`, `2026-12-22-bazel-tauri-desktop.md`, `2026-12-22-bazel-vm-crates.md`.
@@ -156,7 +159,7 @@ script that runs a host tool, unlike a `cc` one, needs a hermetic tool, not an a
 
 Tests of crates that are on Bazel but cannot run there yet are recorded per crate, one file each:
 `2026-12-22-bazel-tests-tddy-<crate>.md` — askpass, workspace-bins, task, metrics, sandbox,
-subagent-worktree, git-clone, lsp, metrics-store, process-capture, remote-shell, sandbox-cgroups, code-restructuring, git, changeset, session-actions, session-worktree, connectrpc, daemon-extensions, stdio, agent-backend, coding-agent-specs, workflow-engine, core.
+subagent-worktree, git-clone, lsp, metrics-store, process-capture, remote-shell, sandbox-cgroups, code-restructuring, git, session-worktree, connectrpc, daemon-extensions, stdio, agent-backend, coding-agent-specs, core.
 They spawn a child process, run git, run a workspace binary or need a sandbox, none of which
 Bazel's sandbox provides. Each excluded test is also an
 `excluded` line in its node's acceptance list, so the runner checks the TODO names it. An in-crate test
@@ -169,6 +172,17 @@ not name can differ between the two.
 A test that includes a source file with `include_str!(concat!(env!("CARGO_MANIFEST_DIR"), …))` writes the path relative
 to the test file instead (`include_str!("../src/x.rs")`): `CARGO_MANIFEST_DIR` is a runfiles-relative path under Bazel,
 and `include_str!` resolves a relative path against the source file.
+
+A test that runs `cargo` (`tddy-testing-commons`' `dependency_graph`) gets the toolchain's own: its label
+(`@rules_rust//rust/toolchain:current_cargo_files`) goes in `test_data` and `test_run_env = {"CARGO": "../$(rlocationpath <label>)"}`
+names it. `test_run_env` is the tests' run-time environment, unlike `rustc_env`. A test that runs cargo over the real
+workspace needs every crate's manifests in the runfiles and stays out until the crates come onto Bazel (see
+`2026-12-22-bazel-tests-tddy-daemon-extensions.md`).
+
+The test-support crates: `tddy-testing-commons` (builders, fakes, stub servers and scripts, the workspace graph) is on
+Bazel. Its two sandbox modules live in their own crates so that crates needing only a probe script do not inherit the
+runner's graph: `tddy-sandbox-fixtures` (on Bazel) and `tddy-sandbox-testkit` (needs `tddy-sandbox-runner` and
+`tddy-sandbox-darwin`, so it comes with the protobuf-codegen cause).
 
 A passing source-scanning guard (`fs_port.rs`) is worth one negative control when its crate moves:
 plant a direct `std::fs::read("x")` in the crate's `src/lib.rs`, run its guard target, expect a

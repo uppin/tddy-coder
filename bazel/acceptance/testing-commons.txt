@@ -1,0 +1,14 @@
+# build(bazel): build tddy-testing-commons with Bazel and re-enable the tests it blocked (#bazel-rust 12/12)
+# Checked with: scripts/bazel-acceptance.sh bazel/acceptance/testing-commons.txt
+# build <label> must build; test <label> must build and pass; excluded <file> <todo> is left out of Bazel.
+build //packages/tddy-sandbox-fixtures:tddy-sandbox-fixtures
+test //packages/tddy-sandbox-fixtures:tddy-sandbox-fixtures-unit
+build //packages/tddy-testing-commons:tddy-testing-commons
+test //packages/tddy-testing-commons:tddy-testing-commons-unit
+test //packages/tddy-testing-commons:test-stub_script_fork_race
+test //packages/tddy-workflow-engine:tddy-workflow-engine-unit
+test //packages/tddy-workflow-engine:test-branch_worktree_intent_red
+test //packages/tddy-workflow-engine:test-changeset_demo_workflow_acceptance
+test //packages/tddy-workflow-engine:test-post_workflow_pr_elicitation_merge_red
+test //packages/tddy-changeset:test-session_repo_root_resolution_acceptance
+test //packages/tddy-session-actions:test-session_action_resolve_unit
