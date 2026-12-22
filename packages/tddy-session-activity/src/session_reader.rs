@@ -64,18 +64,32 @@ pub struct SessionEntry {
     pub display_name: String,
 }
 
-/// Check if a process with the given PID is alive (same semantics as listing sessions).
+/// Interpret the raw return value and errno of `kill(pid, 0)`: `0` means the process exists and
+/// the caller may signal it; `-1` with `EPERM` means the process exists and belongs to another
+/// OS user (normal on a supervised host where the daemon runs under its own service account).
 #[cfg(unix)]
-pub(crate) fn is_pid_alive(pid: u32) -> bool {
+pub fn is_pid_alive_from_kill_result(ret: i32, errno: Option<i32>) -> bool {
+    ret == 0 || errno == Some(libc::EPERM)
+}
+
+/// Check if a process with the given PID is alive (same semantics as listing sessions).
+///
+/// Treats `EPERM` from `kill(pid, 0)` as alive so a supervised daemon running under its own
+/// service account does not misclassify another user's live process as dead.
+#[cfg(unix)]
+pub fn is_pid_alive(pid: u32) -> bool {
     let ret = unsafe { libc::kill(pid as i32, 0) };
-    ret == 0
+    let errno = (ret != 0)
+        .then(|| std::io::Error::last_os_error().raw_os_error())
+        .flatten();
+    is_pid_alive_from_kill_result(ret, errno)
 }
 
 /// Non-Unix stub: treat every PID as not alive so `is_active` is always false in listings.
 /// Session delete therefore does not use `kill(2)` semantics; callers on non-Unix targets should
 /// treat process state as best-effort only.
 #[cfg(not(unix))]
-pub(crate) fn is_pid_alive(_pid: u32) -> bool {
+pub fn is_pid_alive(_pid: u32) -> bool {
     false
 }
 
@@ -321,5 +335,17 @@ mod tests {
         assert_eq!(entries[0].session_type, "tool");
         assert_eq!(entries[0].previous_session_id, "prev-session-000");
         assert_eq!(entries[0].ssh_config_host, "");
+    }
+
+    #[test]
+    #[cfg(unix)]
+    fn is_pid_alive_treats_eperm_as_alive_and_esrch_as_dead() {
+        // Given kernel return values from `kill(pid, 0)`:
+        // - 0: process exists and caller may signal it
+        // - -1 with EPERM: process exists and belongs to another OS user (supervised cross-user)
+        // - -1 with ESRCH: no such process
+        assert!(is_pid_alive_from_kill_result(0, None));
+        assert!(is_pid_alive_from_kill_result(-1, Some(libc::EPERM)));
+        assert!(!is_pid_alive_from_kill_result(-1, Some(libc::ESRCH)));
     }
 }

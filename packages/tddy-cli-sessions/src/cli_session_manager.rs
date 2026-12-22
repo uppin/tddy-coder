@@ -54,6 +54,9 @@ struct TerminalEntry {
     worktree_path: PathBuf,
     model: String,
     tmux_session: Option<String>,
+    /// Supervisor socket when this terminal's child was spawned via `tddy-supervisor` (`SpawnPty`),
+    /// so signals route through `SupervisorClient::signal_session` instead of in-process `kill(2)`.
+    supervisor_socket: Option<PathBuf>,
 }
 
 /// `session_id → (terminal_id → TerminalEntry)`.

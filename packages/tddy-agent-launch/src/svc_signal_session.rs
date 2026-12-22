@@ -37,6 +37,19 @@ pub async fn signal_held_session(
     if cli.process_tab(session_id).await.is_some() {
         return signal_process_tab(cli, session_id, signal).await;
     }
+    if let Some(main) = cli.get(session_id).await {
+        if let Some(socket_path) = main.supervisor_socket.as_deref() {
+            let os_signal = os_signal_of(signal)?;
+            return crate::supervised_signal::deliver_supervised_signal(
+                socket_path,
+                main.pid,
+                session_id,
+                os_signal,
+            )
+            .await;
+        }
+        return deliver_signal(main.pid, session_id, signal);
+    }
     let pid = held_agent_pid(cli, sandboxes, session_id)
         .await
         .ok_or_else(|| Status::failed_precondition("session has no running agent"))?;
@@ -91,7 +104,7 @@ pub(crate) fn deliver_signal(pid: u32, session_id: &str, signal: i32) -> Result<
 
     #[cfg(unix)]
     {
-        let alive = unsafe { libc::kill(pid as i32, 0) } == 0;
+        let alive = tddy_session_activity::session_reader::is_pid_alive(pid);
         if !alive {
             log::debug!("SignalSession: pid={} is not alive", pid);
             return Err(Status::failed_precondition("process is not alive"));

@@ -30,6 +30,10 @@ pub struct PtyHandle {
     pub model: String,
     /// The tmux session a `"tmux"` terminal is attached to; `None` for every other kind.
     pub tmux_session: Option<String>,
+    /// Supervisor socket when this terminal's child was spawned through `tddy-supervisor`
+    /// (`SpawnPty`), so signal delivery routes through the supervisor instead of in-process
+    /// `libc::kill`.
+    pub supervisor_socket: Option<PathBuf>,
     /// Send bytes to the child process via PTY master (stdin).
     pub stdin_tx: mpsc::UnboundedSender<Bytes>,
     /// Subscribe to bytes from the child process via PTY master (stdout+stderr combined).
@@ -128,4 +132,31 @@ impl PtyHandle {
     pub fn subscribe_acked_offset(&self) -> watch::Receiver<u64> {
         self.channel.subscribe_acked_offset()
     }
+}
+
+pub(crate) fn finish_spawned_terminal(
+    session_id: &str,
+    terminal_id: &str,
+    kind: &str,
+    handle: PtyHandle,
+) -> anyhow::Result<Arc<PtyHandle>> {
+    log::info!(
+        target: "tddy_daemon::claude_cli_session",
+        "spawn_tool: registered session={} terminal={} kind={} pid={} task_id={}",
+        session_id,
+        terminal_id,
+        kind,
+        handle.pid,
+        handle.task_id
+    );
+    Ok(Arc::new(handle))
+}
+
+pub(crate) async fn await_pty_ready(
+    ready_rx: tokio::sync::oneshot::Receiver<Result<tddy_pty::PtyReady, String>>,
+) -> anyhow::Result<tddy_pty::PtyReady> {
+    ready_rx
+        .await
+        .map_err(|_| anyhow::anyhow!("PTY runtime did not signal ready"))?
+        .map_err(|e| anyhow::anyhow!("PTY spawn failed: {e}"))
 }

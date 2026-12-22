@@ -118,3 +118,43 @@ pub async fn connect_supervisor(socket_path: &Path) -> anyhow::Result<Supervisor
             )
         })
 }
+
+/// Outcome of asking `tddy-supervisor` to signal or stop a session it spawned.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SupervisedSignalOutcome {
+    /// The session was running when the supervisor delivered the signal.
+    Delivered,
+    /// The session had already exited; no signal was delivered.
+    AlreadyExited,
+}
+
+/// Deliver `signal` to a supervisor-spawned `pid` through `socket_path`.
+pub async fn signal_supervised_session(
+    socket_path: &Path,
+    pid: u32,
+    signal: i32,
+) -> anyhow::Result<SupervisedSignalOutcome> {
+    let status = connect_supervisor(socket_path)
+        .await?
+        .signal_session(pid, signal)
+        .await?;
+    Ok(match status.state {
+        tddy_supervisor::SessionState::Running => SupervisedSignalOutcome::Delivered,
+        tddy_supervisor::SessionState::Exited => SupervisedSignalOutcome::AlreadyExited,
+    })
+}
+
+/// Ask `tddy-supervisor` to stop `pid` and its process group (`StopSession`).
+pub async fn stop_supervised_session(
+    socket_path: &Path,
+    pid: u32,
+) -> anyhow::Result<SupervisedSignalOutcome> {
+    let status = connect_supervisor(socket_path)
+        .await?
+        .stop_session(pid)
+        .await?;
+    Ok(match status.state {
+        tddy_supervisor::SessionState::Running => SupervisedSignalOutcome::Delivered,
+        tddy_supervisor::SessionState::Exited => SupervisedSignalOutcome::AlreadyExited,
+    })
+}
