@@ -289,3 +289,15 @@ Newest last. Each: what happened, the fix, the PR.
     crates — lesson 15's rule, so `crate_features = ["test-support"]` sits on the owning crate. A package
     with no in-crate tests (`tddy-session-actions`) still has a `-unit` target; list it so the "no test
     target outside the list" query stays empty. (#1299)
+28. **A `[[bin]]` that lives under `tests/fixtures/` is an ordinary `bins` entry, and the plan's list
+    keeps missing the zero-test `-unit` targets.** `tddy-stdio`'s `stdio-echo-fixture`
+    (`tests/fixtures/echo_child.rs`) builds as `bin-stdio-echo-fixture` with
+    `bins = {"stdio-echo-fixture": "tests/fixtures/echo_child.rs"}`; the macro's support-module glob
+    (`tests/*/**/*.rs`) only lists it as a source of each test, it is never compiled into one. The only
+    test that starts it through `CARGO_BIN_EXE_*` is excluded. Three of this node's six lib crates
+    (`connectrpc`, `stdio`, `tauri-rpc`) have no in-crate tests, so the plan's list left out their
+    `-unit` targets, as it did for `tddy-session-actions` (lesson 27): after the first green run, diff
+    `bazel query 'kind(rust_test, //packages/<crate>:all)'` against the list's `test` lines for every
+    crate of the node, and add what is missing. The six `BUILD.bazel` files passed on the first run, with
+    no annotation: transports and ports crates whose only third-party deps are tokio/axum/hyper need
+    nothing. (#1300)

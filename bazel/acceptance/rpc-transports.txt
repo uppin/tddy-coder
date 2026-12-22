@@ -2,6 +2,7 @@
 # Checked with: scripts/bazel-acceptance.sh bazel/acceptance/rpc-transports.txt
 # build <label> must build; test <label> must build and pass; excluded <file> <todo> is left out of Bazel.
 build //packages/tddy-connectrpc:tddy-connectrpc
+test //packages/tddy-connectrpc:tddy-connectrpc-unit
 test //packages/tddy-connectrpc:test-router_stamps_caller_address
 build //packages/tddy-daemon-extensions:tddy-daemon-extensions
 test //packages/tddy-daemon-extensions:tddy-daemon-extensions-unit
@@ -9,8 +10,10 @@ build //packages/tddy-room-client:tddy-room-client
 test //packages/tddy-room-client:tddy-room-client-unit
 build //packages/tddy-stdio:tddy-stdio
 build //packages/tddy-stdio:bin-stdio-echo-fixture
+test //packages/tddy-stdio:tddy-stdio-unit
 test //packages/tddy-stdio:test-stamps_the_transport_its_opener_names
 build //packages/tddy-tauri-rpc:tddy-tauri-rpc
+test //packages/tddy-tauri-rpc:tddy-tauri-rpc-unit
 test //packages/tddy-tauri-rpc:test-concurrent_webview_connections
 test //packages/tddy-tauri-rpc:test-rpc_over_webview_ipc
 test //packages/tddy-tauri-rpc:test-stamps_the_in_process_transport
