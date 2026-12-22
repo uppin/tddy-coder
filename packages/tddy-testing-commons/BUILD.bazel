@@ -4,6 +4,7 @@ tddy_rust_crate(
     name = "tddy-testing-commons",
     deps = [
         "//packages/tddy-core",
+        "//packages/tddy-git-exec",
         "//packages/tddy-sandbox",
         "//packages/tddy-sandbox-fixtures",
         "//packages/tddy-task",

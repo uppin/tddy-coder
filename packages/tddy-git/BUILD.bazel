@@ -4,6 +4,7 @@ tddy_rust_crate(
     name = "tddy-git",
     deps = [
         "//packages/tddy-fs",
+        "//packages/tddy-git-exec",
         "//packages/tddy-remote-shell",
     ],
     excluded_tests = [

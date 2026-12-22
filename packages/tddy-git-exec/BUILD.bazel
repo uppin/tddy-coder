@@ -2,6 +2,9 @@ load("//bazel:rust.bzl", "tddy_rust_crate")
 
 tddy_rust_crate(
     name = "tddy-git-exec",
+    # `tokio` is on in cargo's resolution of the workspace (tddy-session-sync, tddy-subagent-worktree and
+    # tddy-tool-engine ask for it), and Bazel has one feature set per target.
+    crate_features = ["tokio"],
     # The guard scans every crate's src: it needs their sources in its runfiles, which the
     # sibling-sources node of #bazel-rust-2 provides in the other stack. cargo runs it.
     excluded_tests = ["tests/single_resolution_point.rs"],

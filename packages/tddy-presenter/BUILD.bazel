@@ -14,5 +14,8 @@ tddy_rust_crate(
         "//packages/tddy-workflow",
         "//packages/tddy-workflow-engine",
     ],
-    dev_deps = ["//packages/tddy-graph"],
+    dev_deps = [
+        "//packages/tddy-git-exec",
+        "//packages/tddy-graph",
+    ],
 )
