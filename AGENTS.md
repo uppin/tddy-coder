@@ -18,6 +18,12 @@
 
 **Nix** provides the development environment (rustc, cargo, rustfmt, clippy, rust-analyzer, bun, node).
 
+**Bazel** builds part of the Rust workspace beside cargo, on developer hosts only — no nix, no CI job;
+cargo stays the build of record. `scripts/bazel-acceptance.sh --all` checks every crate on Bazel. See
+[docs/dev/guides/bazel.md](docs/dev/guides/bazel.md); moving a crate follows the
+[`migration-to-bazel`](.agents/skills/migration-to-bazel/SKILL.md) skill, which records each lesson in the
+PR that hit it.
+
 ### Verification: scope it locally, run it in full on CI
 
 **Never run a full-repo build or test locally.** A workspace-wide `cargo build`, a bare `./test`, a

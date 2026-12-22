@@ -102,3 +102,10 @@ local.bun.lock
 # Per-worktree local state: the snapshot-only mode marker and cargo wrapper (./snapshot-mode),
 # session scratch.
 /.tddy/
+
+# Bazel: host-only settings and the convenience symlinks (off in .bazelrc, ignored in case they appear)
+/user.bazelrc
+/bazel-*
+# Bazel's lockfile is a per-worktree cache, not a pin: ~5 MB of generated crate_universe output that every
+# Cargo.lock change on master would make stale, with nothing on CI to refresh it (docs/dev/guides/bazel.md).
+/MODULE.bazel.lock

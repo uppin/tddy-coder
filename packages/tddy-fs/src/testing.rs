@@ -69,10 +69,17 @@ fn collect_rs_files(dir: &Path, out: &mut Vec<PathBuf>) {
         };
         if kind.is_dir() {
             collect_rs_files(&path, out);
-        } else if kind.is_file() && path.extension().is_some_and(|ext| ext == "rs") {
+        } else if is_rs_file(&path, kind) {
             out.push(path);
         }
     }
+}
+
+/// A `.rs` file, or a symlink to one: Bazel lays a test's data out as symlinks to the sources, and a
+/// guard that skipped them would scan nothing and pass.
+fn is_rs_file(path: &Path, kind: std::fs::FileType) -> bool {
+    let is_file = kind.is_file() || (kind.is_symlink() && path.is_file());
+    is_file && path.extension().is_some_and(|ext| ext == "rs")
 }
 
 fn scan_file(rel: &Path, text: &str, lines: &mut Vec<ProductionLine>) {

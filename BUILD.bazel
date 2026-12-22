@@ -1,0 +1,5 @@
+# The workspace manifest and lockfile crate_universe resolves the third-party crates from (MODULE.bazel).
+exports_files([
+    "Cargo.lock",
+    "Cargo.toml",
+])

@@ -1,0 +1,154 @@
+"""tddy_rust_crate: one Cargo package as Bazel targets, the way cargo builds and tests it.
+
+See docs/dev/guides/bazel.md and .agents/skills/migration-to-bazel/SKILL.md.
+"""
+
+load("@crates//:defs.bzl", "all_crate_deps")
+load("@rules_rust//rust:defs.bzl", "rust_binary", "rust_library", "rust_test")
+
+# Files of a package that are never build inputs.
+_NOT_PACKAGE_FILES = [
+    "BUILD.bazel",
+    "target/**",
+    "node_modules/**",
+]
+
+def _without(files, removed):
+    """`files` minus `removed`, in order (a dict lookup: a large package has thousands of files)."""
+    gone = {f: True for f in removed}
+    return [f for f in files if f not in gone]
+
+def tddy_rust_crate(
+        name,
+        deps = [],
+        dev_deps = [],
+        proc_macro_deps = [],
+        crate_features = [],
+        bins = {},
+        lib = True,
+        excluded_tests = [],
+        unit_test_skips = [],
+        rustc_env = {},
+        edition = "2021",
+        visibility = ["//visibility:public"]):
+    """Declares the Bazel targets of the Cargo package in the calling BUILD.bazel's directory.
+
+    Targets, for a package named `name` (its Cargo name, dashes kept):
+
+    - `name` — the `rust_library` (crate name with `_`); for a bin-only package (`lib = False`), the
+      `rust_binary` of its single `[[bin]]`.
+    - `bin-<bin>` — a `rust_binary` per entry of `bins` (Cargo `[[bin]]` name → its source file).
+    - `<name>-unit` — the in-crate `#[cfg(test)]` tests (`cargo test --lib`).
+    - `test-<stem>` — one `rust_test` per `tests/<stem>.rs` (`cargo test --test <stem>`); files under
+      `tests/<dir>/` are support modules shared by every integration test.
+
+    Third-party dependencies come from Cargo.toml through crate_universe (`all_crate_deps`), so only
+    workspace dependencies are listed here, by label.
+
+    Tests run from the runfiles root with the package's files as data and `CARGO_MANIFEST_DIR` set to
+    the package path relative to it, so `env!("CARGO_MANIFEST_DIR")` names a directory that exists
+    when the test runs. Runfiles are symlinks: a walk must follow a symlinked file to see it.
+
+    Args:
+        name: the Cargo package name.
+        deps: workspace crates the package depends on (labels).
+        dev_deps: workspace crates only the tests depend on (labels).
+        proc_macro_deps: workspace proc-macro crates (labels).
+        crate_features: the package's own features as cargo resolves them for the workspace.
+        bins: Cargo `[[bin]]` name → source file, for a package that has a library too.
+        lib: False for a bin-only package; `bins` then holds its one binary.
+        excluded_tests: `tests/<stem>.rs` files left out of Bazel; each is named in a TODO.
+        unit_test_skips: in-crate test names (substring filters) skipped under Bazel; each in a TODO.
+        rustc_env: extra compile-time environment for every target.
+        edition: the Rust edition.
+        visibility: visibility of the library and binaries.
+    """
+    crate_name = name.replace("-", "_")
+    srcs = native.glob(["src/**/*.rs"])
+    package_files = native.glob(["**"], exclude = _NOT_PACKAGE_FILES)
+    compile_data = _without(package_files, srcs)
+
+    normal_deps = all_crate_deps(normal = True) + deps
+    normal_proc_macros = all_crate_deps(proc_macro = True) + proc_macro_deps
+    test_deps = all_crate_deps(normal_dev = True) + dev_deps
+    test_proc_macros = all_crate_deps(proc_macro_dev = True)
+
+    # At test run time the working directory is the runfiles root, where the package sits at its path.
+    test_env = dict(rustc_env)
+    test_env["CARGO_MANIFEST_DIR"] = native.package_name()
+
+    common = dict(
+        edition = edition,
+        crate_features = crate_features,
+        compile_data = compile_data,
+        rustc_env = rustc_env,
+    )
+
+    if lib:
+        rust_library(
+            name = name,
+            crate_name = crate_name,
+            srcs = srcs,
+            crate_root = "src/lib.rs",
+            deps = normal_deps,
+            proc_macro_deps = normal_proc_macros,
+            visibility = visibility,
+            **common
+        )
+        unit_test_args = []
+        for skip in unit_test_skips:
+            unit_test_args += ["--skip", skip]
+        rust_test(
+            name = name + "-unit",
+            crate = ":" + name,
+            deps = test_deps,
+            proc_macro_deps = test_proc_macros,
+            data = package_files,
+            args = unit_test_args,
+            edition = edition,
+            crate_features = crate_features,
+            rustc_env = test_env,
+        )
+        lib_deps = [":" + name]
+    else:
+        if len(bins) != 1:
+            fail("a bin-only package (lib = False) needs exactly one entry in bins")
+        lib_deps = []
+
+    for bin_name, bin_src in bins.items():
+        rust_binary(
+            name = name if not lib else "bin-" + bin_name,
+            crate_name = bin_name.replace("-", "_"),
+            srcs = srcs,
+            crate_root = bin_src,
+            deps = lib_deps + normal_deps,
+            proc_macro_deps = normal_proc_macros,
+            visibility = visibility,
+            **common
+        )
+
+    support_srcs = native.glob(["tests/*/**/*.rs"], allow_empty = True)
+    integration_tests = native.glob(["tests/*.rs"], allow_empty = True)
+    for test_src in integration_tests:
+        if test_src in excluded_tests:
+            continue
+        stem = test_src[len("tests/"):-len(".rs")]
+        test_srcs = [test_src] + support_srcs
+        rust_test(
+            name = "test-" + stem,
+            crate_name = stem.replace("-", "_"),
+            srcs = test_srcs,
+            crate_root = test_src,
+            deps = lib_deps + normal_deps + test_deps,
+            proc_macro_deps = normal_proc_macros + test_proc_macros,
+            data = package_files,
+            edition = edition,
+            # cargo builds a package's integration tests with the package's features on.
+            crate_features = crate_features,
+            compile_data = _without(package_files, test_srcs),
+            rustc_env = test_env,
+        )
+
+    for excluded in excluded_tests:
+        if excluded not in integration_tests:
+            fail("excluded_tests names %s, which is not a tests/*.rs file of %s" % (excluded, native.package_name()))

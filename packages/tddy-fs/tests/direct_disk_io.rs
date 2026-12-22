@@ -62,3 +62,25 @@ fn this_crate_itself_is_exempt_only_in_its_disk_adapter() {
         "the real adapter touches disk"
     );
 }
+
+#[cfg(unix)]
+#[test]
+fn a_symlinked_source_file_is_scanned_like_the_file_it_names() {
+    // Bazel lays a test's data out as a tree of symlinks: a guard that skipped them would see nothing.
+    let target = a_crate_with(&[(
+        "store.rs",
+        "pub fn wipe() { std::fs::remove_file(\"x\").ok(); }\n",
+    )]);
+    let krate = a_crate_with(&[]);
+    std::fs::create_dir_all(krate.path().join("src")).unwrap();
+    std::os::unix::fs::symlink(
+        target.path().join("store.rs"),
+        krate.path().join("src/store.rs"),
+    )
+    .unwrap();
+
+    assert_eq!(
+        direct_disk_io_in(krate.path()),
+        vec!["src/store.rs:1: pub fn wipe() { std::fs::remove_file(\"x\").ok(); }".to_string()]
+    );
+}

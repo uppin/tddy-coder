@@ -1,0 +1,34 @@
+# Bazel build of the Rust crates
+
+**Status:** 🚧 Partial — `tddy-fs` on Bazel; the `#bazel-rust` streak adds the rest of its 54 crates
+
+A second build of the Rust workspace, beside nix + cargo, for developer hosts. cargo stays the build
+CI runs and developers rely on; Bazel builds the same crates **without nix**, with every worktree on
+a host sharing one download cache and one action cache, so its cost and caching can be judged on real
+crates. No product feature changes, and `tddy-build` (the product's own build engine,
+[tddy-build.md](tddy-build.md)) is unrelated.
+
+## What a developer gets
+
+- `scripts/bazel-acceptance.sh --all` builds every crate on Bazel and runs its tests, outside nix,
+  and exits 0 only when all pass.
+- A crate on Bazel builds as a library (and its binaries), with its in-crate tests and each
+  `tests/*.rs` file as test targets — the same tests cargo runs, unchanged.
+- A new worktree starts warm: the toolchain and crate downloads and the compiled actions of every
+  other worktree are reused (shared caches under `~/.cache`, the action cache capped at 10 GB).
+- No `bazel-*` symlinks appear in the checkout, and nothing in the cargo build depends on Bazel.
+
+## What stays out
+
+Crates behind protobuf/codegen build scripts, `tddy-workflow-recipes`' source-tree build script,
+LiveKit/webrtc, Tauri and the VM crates, and tests needing external binaries, containers or a nix
+shell — each recorded, one cause per file, in `docs/dev/todo/2026-12-22-bazel-*.md`.
+
+## Acceptance criteria
+
+- Every `bazel/acceptance/<node>.txt` list passes with `scripts/bazel-acceptance.sh` on a host with
+  no nix on `PATH`.
+- Every test left out of Bazel is named, with its reason, in a `docs/dev/todo/` file.
+- cargo, nix, `./test` and CI are unchanged by the Bazel files.
+
+Technical reference: [docs/dev/guides/bazel.md](../../dev/guides/bazel.md).

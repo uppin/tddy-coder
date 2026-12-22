@@ -57,7 +57,9 @@ An existing free function keeps its signature and delegates to a new `<fn>_on(fs
 
 `tddy_fs::testing::direct_disk_io_in(crate_dir)` (the `testing` feature) reports every place
 under `src/` where production code reaches the disk without the port — `std::fs`, `tokio::fs`,
-or a bare `fs::` path — skipping `#[cfg(test)]` items and comments. Each migrated crate runs it
+or a bare `fs::` path — skipping `#[cfg(test)]` items and comments. A symlink to a `.rs` file is
+scanned like the file it names (Bazel lays a test's data out as symlinks, and a guard that skipped
+them would scan nothing and pass); a symlinked directory is not followed. Each migrated crate runs it
 over itself in `tests/fs_port.rs` and takes `tddy-fs` with the `testing` feature as a
 dev-dependency.
 

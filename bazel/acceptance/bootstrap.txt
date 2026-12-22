@@ -1,0 +1,9 @@
+# build(bazel): add a Bazel build beside cargo, starting with tddy-fs (#bazel-rust 1/11)
+# Checked with: scripts/bazel-acceptance.sh bazel/acceptance/bootstrap.txt
+# build <label> must build; test <label> must build and pass; excluded <file> <todo> is left out of Bazel.
+build //packages/tddy-fs:tddy-fs
+test //packages/tddy-fs:tddy-fs-unit
+test //packages/tddy-fs:test-async_fs
+test //packages/tddy-fs:test-atomic_write
+test //packages/tddy-fs:test-conformance
+test //packages/tddy-fs:test-direct_disk_io
