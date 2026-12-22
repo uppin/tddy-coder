@@ -1,2 +1,10 @@
 # Starlark for the Rust build: tddy_rust_crate in rust.bzl. See docs/dev/guides/bazel.md.
+load(":protoc.bzl", "protoc")
+
 exports_files(["rust.bzl"])
+
+# The prebuilt protoc of the execution platform, for build scripts that compile .proto files.
+protoc(
+    name = "protoc",
+    visibility = ["//visibility:public"],
+)

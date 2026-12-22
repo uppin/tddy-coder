@@ -23,11 +23,12 @@ version the nix shell resolves), and the C toolchain is the host's Xcode / Comma
 | File | What it holds |
 |---|---|
 | `.bazelversion` | The Bazel version bazelisk runs |
-| `MODULE.bazel` | rules_rust, the Rust toolchain, and crate_universe resolving `Cargo.lock` |
+| `MODULE.bazel` | rules_rust, the Rust toolchain, `toolchains_protoc` (prebuilt protoc) and crate_universe resolving `Cargo.lock` |
 | `.bazelrc` | Strict action env, the shared caches, no convenience symlinks, `try-import user.bazelrc` |
 | `REPO.bazel` | Directories Bazel never loads: `target`, `node_modules`, `.worktrees`, nix profiles, `tmp` |
 | `BUILD.bazel` (root) | Exports `Cargo.toml` and `Cargo.lock` to crate_universe |
 | `bazel/rust.bzl` | The `tddy_rust_crate` macro |
+| `bazel/protoc.bzl`, `//bazel:protoc` | The protoc file of the registered proto toolchain, for build scripts |
 | `packages/<crate>/BUILD.bazel` | One call to `tddy_rust_crate` per crate on Bazel |
 | `bazel/acceptance/<node>.txt` | The labels each `#bazel-rust` PR made build and pass |
 | `scripts/bazel-acceptance.sh` | Checks acceptance lists outside nix |
@@ -137,6 +138,12 @@ run-time `env!("CARGO_MANIFEST_DIR")` names a directory that exists. A test that
 another package (`CARGO_MANIFEST_DIR/../<other>/…`) lists them as `test_data` labels; the other package
 needs a target for them, as a `filegroup` while it is not on Bazel itself
 (`//packages/tddy-coding-agent-specs:specs`).
+
+A package with a `build.rs` takes `build_script = True`: the script runs as a `cargo_build_script`
+(`<name>-build-script`, build-dependencies from `[build-dependencies]`, the package's files as data, the
+package directory as its working directory) and its `OUT_DIR` output feeds the library and every test.
+`protoc = True` adds `PROTOC`, the prebuilt protoc of the registered toolchain (`toolchains_protoc`, pinned
+in `MODULE.bazel`), so prost-build finds a protoc without nix or `PATH`.
 
 ## What is not on Bazel
 
