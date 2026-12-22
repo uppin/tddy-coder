@@ -12,9 +12,9 @@
   `example_monorepo`, `gh_stack_membership`, `project_default_branch_resolution_acceptance`, `remote_git_repo_resolution`, `mirror_acceptance`,
   `sync_acceptance`, `codebase_access_red`, `no_builtin_agents_acceptance`, `chain_health_reads_acceptance`, `commit_flow_acceptance`, and
   `git_plumbing_shape`, which needed `test_data` for the two sibling crates' sources). Left out: `tddy-tui-testkit` `virtual_tui` (imports `tddy-workflow-recipes`,
-  off Bazel until `#bazel-rust-2` 10/19) and `tddy-work-queue` `bounded_queue_fetch` (the cold first exec of a script the test writes, 17 of 20 sandboxed and 10 of 20
-  unsandboxed runs fail at load ~60; comes back with the shared writer of #1308). Both have a TODO that says what closes it. Seven TODOs deleted.
-- **List:** `bazel/acceptance/service-clients.txt` (136 `test` lines, 13 `build`, 2 `excluded`); `scripts/bazel-acceptance.sh --all` passes (15 lists).
+  off Bazel until `#bazel-rust-2` 10/19) and its TODO says what closes it. `tddy-work-queue` `bounded_queue_fetch` (the cold first exec of a script the test writes, 17 of 20
+  sandboxed and 10 of 20 unsandboxed runs fail at load ~60) is back: its stub goes through #1308's `write_executable_script`. Eight TODOs deleted.
+- **List:** `bazel/acceptance/service-clients.txt` (137 `test` lines, 13 `build`, 1 `excluded`); `scripts/bazel-acceptance.sh --all` passes (15 lists).
 - **Stressed:** all 136 targets 5x uncached, load near 57: 0 failures. Negative control on `tddy-github`'s `fs_port` guard: a planted `std::fs::read` in
   `src/lib.rs` failed the guard naming `src/lib.rs:30`; restored.
-- **No Rust, `Cargo.toml`, `Cargo.lock`, flake or CI change.** Skill lesson 47.
+- **One test and one dev-dependency change; no flake or CI change.** `bounded_queue_fetch` writes its stub through `write_executable_script`, so `tddy-work-queue` gains the `tddy-sandbox-fixtures` dev-dependency (`Cargo.toml`, `Cargo.lock`). Skill lesson 47.

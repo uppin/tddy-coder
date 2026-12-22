@@ -8,7 +8,6 @@
 //! script blocks on a FIFO the fixture releases on drop. No test sleeps.
 
 use std::fs;
-use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::mpsc;
@@ -69,8 +68,10 @@ impl AQueueClone {
             &["push", "-q", "origin", "master", "master:feat/one"],
         );
         let script = root.path().join("upload-pack");
-        fs::write(&script, format!("#!/bin/sh\n{upload_pack}\n")).unwrap();
-        fs::set_permissions(&script, fs::Permissions::from_mode(0o755)).unwrap();
+        tddy_sandbox_fixtures::executable_script::write_executable_script(
+            &script,
+            &format!("#!/bin/sh\n{upload_pack}\n"),
+        );
         git(
             &clone,
             &[

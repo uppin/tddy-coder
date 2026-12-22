@@ -128,6 +128,7 @@ test  //packages/tddy-discovery:test-worktree_change_summary_acceptance
 test  //packages/tddy-discovery:test-yield_conditions_acceptance
 build //packages/tddy-work-queue:tddy-work-queue
 test  //packages/tddy-work-queue:tddy-work-queue-unit
+test  //packages/tddy-work-queue:test-bounded_queue_fetch
 test  //packages/tddy-work-queue:test-chain_health_reads_acceptance
 test  //packages/tddy-work-queue:test-chain_health_unit
 test  //packages/tddy-work-queue:test-commit_flow_acceptance
@@ -150,4 +151,3 @@ test  //packages/tddy-work-queue:test-waves_unit
 test  //packages/tddy-work-queue:test-work_item_annotations_unit
 test  //packages/tddy-work-queue:test-work_item_files_unit
 test  //packages/tddy-work-queue:test-work_item_groups_unit
-excluded packages/tddy-work-queue/tests/bounded_queue_fetch.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-work-queue.md
