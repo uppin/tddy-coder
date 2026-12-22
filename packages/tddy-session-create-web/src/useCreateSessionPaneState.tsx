@@ -374,7 +374,13 @@ export function useCreateSessionPaneState(props: CreateSessionPaneProps) {
     client,
     onCreated,
     onHandedOff,
-    agentLabel: sessionAgent?.label ?? "",
+    // What the handed-off start's row calls it: the picked agent's label (`#start-tab` 8/8).
+    agentLabel:
+      offeredAgents.find(
+        (offered) => offered.id === selectedAgentId && offered.daemonInstanceId === agentHostInstanceId,
+      )?.label ??
+      sessionAgent?.label ??
+      "",
     sessionToken,
   });
   const { submitting, error, isSubmitEnabled, handleSubmit } =
