@@ -9,6 +9,7 @@ use futures_util::StreamExt;
 use tddy_core::session_metadata::read_session_metadata;
 use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_rpc::Request;
+use tddy_sandbox_fixtures::process_is_alive;
 use tddy_service::proto::session::{
     ConnectSessionRequest, SessionService as SessionServiceTrait, StartSessionRequest,
 };
@@ -19,7 +20,6 @@ use tddy_terminal_rpc::proto::terminal_session::{
     TerminalSessionService as TerminalSessionServiceTrait,
 };
 use tddy_testing_commons::{a_stub_http_endpoint_answering_ok, stub_scripts::a_stub_agent_script};
-use tddy_sandbox_fixtures::process_is_alive;
 
 const VALID_TOKEN: &str = "valid-token";
 const TEST_MODEL: &str = "composer-2.5";

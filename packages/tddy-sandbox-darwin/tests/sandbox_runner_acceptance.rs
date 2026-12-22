@@ -6,13 +6,13 @@ use std::time::Duration;
 use futures_util::StreamExt;
 use tddy_sandbox::format_egress_logs;
 use tddy_sandbox_darwin::{connect_sandbox_client, SandboxRunnerArgs};
+use tddy_sandbox_fixtures::write_exec_plan;
 use tddy_sandbox_runner::run_exec_plan;
 use tddy_service::proto::exec_tools::ExecuteToolResponse;
 use tddy_service::proto::sandbox::session_frame::Payload as SessionPayload;
 use tddy_service::proto::sandbox::{
     EchoRequest, EchoStreamFrame, HostPoll, SandboxInput, SessionFrame, SubscribeTerminal,
 };
-use tddy_sandbox_fixtures::write_exec_plan;
 use tokio_stream::wrappers::ReceiverStream;
 
 fn tddy_tools_path() -> PathBuf {

@@ -14,6 +14,10 @@ use serial_test::serial;
 use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_rpc::Request;
 use tddy_sandbox::SANDBOX_SPAWN_MANIFEST;
+use tddy_sandbox_fixtures::{
+    process_is_alive, write_egress_probe_claude_script, EGRESS_PROBE_DIRECT_DENIED,
+    EGRESS_PROBE_SESSION_CHANNEL_OK,
+};
 use tddy_service::proto::session::{SessionService as SessionServiceTrait, StartSessionRequest};
 use tddy_session_lifecycle::claude_cli_session::CliSessionManager;
 use tddy_session_lifecycle::connection_service::DaemonSessionHost;
@@ -21,7 +25,6 @@ use tddy_terminal_rpc::proto::terminal_session::{
     StreamReplayMode, StreamTerminalOutputRequest,
     TerminalSessionService as TerminalSessionServiceTrait,
 };
-use tddy_sandbox_fixtures::{process_is_alive, write_egress_probe_claude_script, EGRESS_PROBE_DIRECT_DENIED, EGRESS_PROBE_SESSION_CHANNEL_OK};
 use tokio::io::AsyncWriteExt;
 use tokio::net::TcpListener;
 
