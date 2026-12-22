@@ -188,9 +188,10 @@ impl ExecToolRpcHandler {
             args_json: args.to_string(),
             ..req.clone()
         };
+        let os_user = self.os_user_of(&req.session_token)?;
         let response = self
             .local_exec_tools
-            .run_exec_tool_locally(&confined, sessions_base, &granted.root)
+            .run_exec_tool_locally(&confined, sessions_base, &granted.root, &os_user)
             .await;
         record_call(sessions_base, req, &response);
         Ok(Some(response))

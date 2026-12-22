@@ -5,6 +5,9 @@
 //! `tddy-daemon-rpc`'s exec-tool family, so the RPC and the agent loop take exactly one path.
 
 mod local_exec_tool_dispatch;
+mod user_tool_shells;
+
+pub(crate) use user_tool_shells::{BackendUserToolShells, UserToolShells};
 
 use std::path::Path;
 use std::sync::Arc;
@@ -38,6 +41,9 @@ pub struct LocalExecTools {
     /// Shared, so two calls that watch the same jail die rebuild it once between them.
     jail_relaunch: Arc<JailRelaunch>,
     hosted_agent_clones: Arc<HostedAgentClones>,
+    /// Resolves a cross-user `RemoteShell` when the host is supervised and tools must not run
+    /// inside the daemon's own account.
+    user_shells: Arc<dyn UserToolShells>,
 }
 
 impl LocalExecTools {
@@ -48,6 +54,7 @@ impl LocalExecTools {
         workspace_sandbox_provisioner: Arc<dyn WorkspaceSandboxProvisioner>,
         jail_relaunch: Arc<JailRelaunch>,
         hosted_agent_clones: Arc<HostedAgentClones>,
+        user_shells: Arc<dyn UserToolShells>,
     ) -> Self {
         Self {
             task_registry,
@@ -55,6 +62,7 @@ impl LocalExecTools {
             workspace_sandbox_provisioner,
             jail_relaunch,
             hosted_agent_clones,
+            user_shells,
         }
     }
 
@@ -109,16 +117,23 @@ impl LocalExecTools {
         req: &ExecuteToolRequest,
         sessions_base: &Path,
         worktree_root: &Path,
+        os_user: &str,
     ) -> ExecuteToolResponse {
         let session_dir = unified_session_dir_path(sessions_base, &req.session_id);
         let response = match req.conversation_id.is_empty() {
             true => {
-                self.route_tool(req, sessions_base, worktree_root, &session_dir)
+                self.route_tool(req, sessions_base, worktree_root, &session_dir, os_user)
                     .await
             }
             false => {
-                self.run_in_conversation_worktree(req, sessions_base, worktree_root, &session_dir)
-                    .await
+                self.run_in_conversation_worktree(
+                    req,
+                    sessions_base,
+                    worktree_root,
+                    &session_dir,
+                    os_user,
+                )
+                .await
             }
         };
 
@@ -155,6 +170,7 @@ impl LocalExecTools {
         sessions_base: &Path,
         worktree_root: &Path,
         session_dir: &Path,
+        os_user: &str,
     ) -> ExecuteToolResponse {
         match self.exec_tool_route(session_dir, &req.session_id).await {
             ExecToolRoute::HostWorktree => {
@@ -163,7 +179,18 @@ impl LocalExecTools {
                     .as_ref()
                     .and_then(|m| m.ssh_config_host.as_deref())
                     .unwrap_or("");
-                let shell = tool_engine::session_shell(worktree_root.to_path_buf(), ssh_host);
+                let shell: Box<dyn tool_engine::Shell> = if !ssh_host.is_empty() {
+                    tool_engine::session_shell(worktree_root.to_path_buf(), ssh_host)
+                } else {
+                    match self.user_shells.shell_for(os_user) {
+                        Ok(Some(port)) => Box::new(tool_engine::RemoteShell::over(
+                            port,
+                            worktree_root.to_string_lossy().into_owned(),
+                        )),
+                        Ok(None) => tool_engine::session_shell(worktree_root.to_path_buf(), ""),
+                        Err(reason) => return refused(reason),
+                    }
+                };
                 let outcome = tool_engine::execute_tool_on_shell(
                     shell.as_ref(),
                     &req.tool_name,
@@ -201,6 +228,7 @@ impl LocalExecTools {
         sessions_base: &Path,
         worktree_root: &Path,
         session_dir: &Path,
+        os_user: &str,
     ) -> ExecuteToolResponse {
         let conversation = match ConversationId::parse(&req.conversation_id) {
             Ok(conversation) => conversation,
@@ -213,7 +241,7 @@ impl LocalExecTools {
             &req.tool_name,
             |root| async move {
                 let at_root = request_at(req, &root, worktree_root);
-                self.route_tool(&at_root, sessions_base, &root, session_dir)
+                self.route_tool(&at_root, sessions_base, &root, session_dir, os_user)
                     .await
             },
         )

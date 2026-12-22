@@ -220,3 +220,203 @@ async fn an_unreachable_checkout_fails_the_tool_with_the_ports_reason() {
         "Read: in-memory target buildbox is unreachable: Could not resolve hostname buildbox"
     );
 }
+
+#[tokio::test]
+async fn read_over_remote_shell_fails_when_cat_exits_nonzero() {
+    // Given — a remote shell where cat exits non-zero with Permission denied
+    let port = tddy_remote_shell::InMemoryShell::new("os-user:alice");
+    port.answers(
+        "cat '/home/alice/repo/secret.txt'",
+        tddy_remote_shell::ExecOutput::exited(
+            1,
+            "cat: /home/alice/repo/secret.txt: Permission denied",
+        ),
+    );
+    let shell = RemoteShell::over(std::sync::Arc::new(port), "/home/alice/repo");
+    let registry = registry();
+
+    // When
+    let outcome = execute_tool_on_shell(
+        &shell,
+        "Read",
+        r#"{"path":"secret.txt"}"#,
+        &registry,
+        "os-user-read-denied",
+    )
+    .await;
+
+    // Then — non-zero exit is an error, never an empty file
+    assert!(outcome.is_error, "non-zero cat must fail Read");
+    assert!(
+        outcome.error_message.contains("Permission denied"),
+        "error should carry stderr: {}",
+        outcome.error_message
+    );
+}
+
+#[tokio::test]
+async fn read_over_remote_shell_applies_offset_and_limit_line_window() {
+    // Given — a 4-line file read through a remote shell
+    let port = tddy_remote_shell::InMemoryShell::new("os-user:alice");
+    port.answers(
+        "cat '/home/alice/repo/lines.txt'",
+        tddy_remote_shell::ExecOutput::succeeded("one\ntwo\nthree\nfour\n"),
+    );
+    let shell = RemoteShell::over(std::sync::Arc::new(port), "/home/alice/repo");
+    let registry = registry();
+
+    // When — reading 2 lines starting at offset 1
+    let outcome = execute_tool_on_shell(
+        &shell,
+        "Read",
+        r#"{"path":"lines.txt","offset":1,"limit":2}"#,
+        &registry,
+        "os-user-read-window",
+    )
+    .await;
+
+    // Then — only the requested window is returned with truncation metadata
+    assert!(
+        !outcome.is_error,
+        "windowed Read must succeed: {}",
+        outcome.error_message
+    );
+    let parsed: serde_json::Value = serde_json::from_str(&outcome.result_json).expect("json");
+    assert_eq!(
+        parsed,
+        serde_json::json!({
+            "content": "two\nthree",
+            "truncated": true,
+            "total_lines": 4,
+        })
+    );
+}
+
+#[tokio::test]
+async fn write_over_remote_shell_fails_when_command_exits_nonzero() {
+    // Given — a remote shell where writing exits non-zero
+    let port = tddy_remote_shell::InMemoryShell::new("os-user:alice");
+    port.answers_when(|_| {
+        Some(tddy_remote_shell::ExecOutput::exited(
+            1,
+            "sh: cannot create /home/alice/repo/out.txt: Permission denied",
+        ))
+    });
+    let shell = RemoteShell::over(std::sync::Arc::new(port), "/home/alice/repo");
+    let registry = registry();
+
+    // When
+    let outcome = execute_tool_on_shell(
+        &shell,
+        "Write",
+        r#"{"path":"out.txt","contents":"hello"}"#,
+        &registry,
+        "os-user-write-denied",
+    )
+    .await;
+
+    // Then — Write reports the failure rather than claiming bytes_written
+    assert!(outcome.is_error, "non-zero write command must fail Write");
+    assert!(
+        outcome.error_message.contains("Permission denied"),
+        "error should carry stderr: {}",
+        outcome.error_message
+    );
+}
+
+#[tokio::test]
+async fn str_replace_over_remote_shell_rejects_non_unique_match() {
+    // Given — a file where old_string appears twice
+    let port = tddy_remote_shell::InMemoryShell::new("os-user:alice");
+    port.answers(
+        "cat '/home/alice/repo/dup.txt'",
+        tddy_remote_shell::ExecOutput::succeeded("foo\nbar\nfoo\n"),
+    );
+    let shell = RemoteShell::over(std::sync::Arc::new(port), "/home/alice/repo");
+    let registry = registry();
+
+    // When
+    let outcome = execute_tool_on_shell(
+        &shell,
+        "StrReplace",
+        r#"{"path":"dup.txt","old_string":"foo","new_string":"baz"}"#,
+        &registry,
+        "os-user-str-replace-dup",
+    )
+    .await;
+
+    // Then — rejected as non-unique, matching local StrReplace
+    assert!(
+        outcome.is_error,
+        "duplicate old_string must fail StrReplace"
+    );
+    assert!(
+        outcome.error_message.contains("2 times"),
+        "error should report match count: {}",
+        outcome.error_message
+    );
+}
+
+#[tokio::test]
+async fn delete_over_remote_shell_fails_when_rm_exits_nonzero() {
+    // Given — a remote shell where rm fails
+    let port = tddy_remote_shell::InMemoryShell::new("os-user:alice");
+    port.answers_when(|_| {
+        Some(tddy_remote_shell::ExecOutput::exited(
+            1,
+            "rm: cannot remove '/home/alice/repo/locked.txt': Permission denied",
+        ))
+    });
+    let shell = RemoteShell::over(std::sync::Arc::new(port), "/home/alice/repo");
+    let registry = registry();
+
+    // When
+    let outcome = execute_tool_on_shell(
+        &shell,
+        "Delete",
+        r#"{"path":"locked.txt"}"#,
+        &registry,
+        "os-user-delete-denied",
+    )
+    .await;
+
+    // Then — Delete reports the failure rather than claiming deleted: true
+    assert!(outcome.is_error, "non-zero rm must fail Delete");
+    assert!(
+        outcome.error_message.contains("Permission denied"),
+        "error should carry stderr: {}",
+        outcome.error_message
+    );
+}
+
+#[tokio::test]
+async fn shell_over_remote_shell_reports_negative_exit_status_as_failure() {
+    // Given — a remote shell whose command died with status -1 (e.g. killed by signal)
+    let port = tddy_remote_shell::InMemoryShell::new("os-user:alice");
+    port.answers(
+        "cd '/home/alice/repo' && sleep 60",
+        tddy_remote_shell::ExecOutput::exited(-1, "killed"),
+    );
+    let shell = RemoteShell::over(std::sync::Arc::new(port), "/home/alice/repo");
+    let registry = registry();
+
+    // When
+    let outcome = execute_tool_on_shell(
+        &shell,
+        "Shell",
+        r#"{"command":"sleep 60"}"#,
+        &registry,
+        "os-user-shell-killed",
+    )
+    .await;
+
+    // Then — exit_code is non-zero (never coerced to 0)
+    assert!(!outcome.is_error, "Shell returns exit_code in result_json");
+    let parsed: serde_json::Value = serde_json::from_str(&outcome.result_json).expect("json");
+    assert_ne!(
+        parsed.get("exit_code").and_then(|v| v.as_i64()),
+        Some(0),
+        "negative status must never become exit_code 0: {}",
+        outcome.result_json
+    );
+}

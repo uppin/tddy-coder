@@ -361,16 +361,21 @@ impl AgentRoster {
                     args_json: args.to_string(),
                     conversation_id,
                 };
-                let answer = match peer_session_answer::resolve_exec_tool_worktree(
+                let answer = match peer_session_answer::resolve_exec_tool_worktree_for_user(
                     &service.config,
                     &service.user_resolver,
                     &service.tddy_data_dir,
                     &request,
                 ) {
-                    Ok((sessions_base, worktree_root)) => agent_roster::dispatch_envelope(
+                    Ok((os_user, sessions_base, worktree_root)) => agent_roster::dispatch_envelope(
                         service
                             .host
-                            .run_exec_tool_locally(&request, &sessions_base, &worktree_root)
+                            .run_exec_tool_locally(
+                                &request,
+                                &sessions_base,
+                                &worktree_root,
+                                &os_user,
+                            )
                             .await,
                     ),
                     Err(status) => {

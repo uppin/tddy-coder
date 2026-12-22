@@ -30,7 +30,7 @@ impl SeededWorkspace {
         };
         let answered = self
             .service
-            .run_exec_tool_locally(&request, self.sessions_base(), &self.worktree)
+            .run_exec_tool_locally(&request, self.sessions_base(), &self.worktree, "testdev")
             .await;
         assert!(
             !answered.is_error,
