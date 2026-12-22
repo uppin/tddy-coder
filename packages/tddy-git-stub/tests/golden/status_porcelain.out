@@ -1,0 +1,145 @@
+$ git init -q -b main
+[exit 0]
+$ git status --porcelain
+[exit 0]
+$ git status --porcelain -b
+## No commits yet on main
+[exit 0]
+$ git status -s -b
+## No commits yet on main
+[exit 0]
+$ git add -A
+[exit 0]
+$ git commit -q -m base
+[exit 0]
+$ git status --porcelain
+[exit 0]
+$ git status -sb
+## main
+[exit 0]
+$ git add new.txt
+[exit 0]
+$ git status --porcelain
+ M edit.txt
+ D gone.txt
+A  new.txt
+?? sub/more.txt
+[exit 0]
+$ git status -s
+ M edit.txt
+ D gone.txt
+A  new.txt
+?? sub/more.txt
+[exit 0]
+$ git status --porcelain=v1
+ M edit.txt
+ D gone.txt
+A  new.txt
+?? sub/more.txt
+[exit 0]
+$ git status --porcelain --untracked-files=all
+ M edit.txt
+ D gone.txt
+A  new.txt
+?? sub/more.txt
+[exit 0]
+$ git status --porcelain --untracked-files=no
+ M edit.txt
+ D gone.txt
+A  new.txt
+[exit 0]
+$ git status --porcelain -uall
+ M edit.txt
+ D gone.txt
+A  new.txt
+?? sub/more.txt
+[exit 0]
+$ git status --porcelain -uno
+ M edit.txt
+ D gone.txt
+A  new.txt
+[exit 0]
+$ git status --porcelain -b
+## main
+ M edit.txt
+ D gone.txt
+A  new.txt
+?? sub/more.txt
+[exit 0]
+$ git add -A
+[exit 0]
+$ git status --porcelain
+M  edit.txt
+D  gone.txt
+A  new.txt
+A  sub/more.txt
+[exit 0]
+$ git status --porcelain
+MM edit.txt
+D  gone.txt
+A  new.txt
+A  sub/more.txt
+[exit 0]
+$ git add -A
+[exit 0]
+$ git status --porcelain
+M  edit.txt
+D  gone.txt
+A  new.txt
+R  moved.txt -> renamed.txt
+A  sub/more.txt
+[exit 0]
+$ git status --porcelain
+M  edit.txt
+D  gone.txt
+A  new.txt
+RM moved.txt -> renamed.txt
+A  sub/more.txt
+[exit 0]
+$ git status --porcelain
+M  edit.txt
+D  gone.txt
+A  new.txt
+RM moved.txt -> renamed.txt
+A  sub/more.txt
+?? "a space.txt"
+?? "quote\"d.txt"
+[exit 0]
+$ git -C sub status --porcelain
+M  edit.txt
+D  gone.txt
+A  new.txt
+RM moved.txt -> renamed.txt
+A  sub/more.txt
+?? "a space.txt"
+?? "quote\"d.txt"
+[exit 0]
+$ git -C sub status -s
+M  ../edit.txt
+D  ../gone.txt
+A  ../new.txt
+RM ../moved.txt -> ../renamed.txt
+A  more.txt
+?? "../a space.txt"
+?? "../quote\"d.txt"
+[exit 0]
+$ git status --porcelain
+M  edit.txt
+D  gone.txt
+ M keep.txt
+A  new.txt
+RM moved.txt -> renamed.txt
+A  sub/more.txt
+?? "a space.txt"
+?? "quote\"d.txt"
+[exit 0]
+$ git status --porcelain
+M  edit.txt
+D  gone.txt
+ T keep.txt
+A  new.txt
+RM moved.txt -> renamed.txt
+A  sub/more.txt
+?? "a space.txt"
+?? "quote\"d.txt"
+[exit 0]

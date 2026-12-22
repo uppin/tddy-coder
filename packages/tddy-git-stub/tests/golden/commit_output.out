@@ -1,0 +1,86 @@
+$ git init -q -b main
+[exit 0]
+$ git add a.txt src/lib.rs
+[exit 0]
+$ git commit -m first
+[main (root-commit) defdac0] first
+ 2 files changed, 2 insertions(+)
+ create mode 100644 a.txt
+ create mode 100644 src/lib.rs
+[exit 0]
+$ git add -A
+[exit 0]
+$ git commit -m second
+[main 4f628b6] second
+ 2 files changed, 2 insertions(+), 1 deletion(-)
+ create mode 100755 script.sh
+[exit 0]
+$ git add -A
+[exit 0]
+$ git commit -m third@SP@commit
+[main 13c4b43] third commit
+ 2 files changed, 2 insertions(+), 1 deletion(-)
+ create mode 100644 b.txt
+[exit 0]
+$ git add -A
+[exit 0]
+$ git commit -m long
+[main fc62271] long
+ 1 file changed, 1 insertion(+)
+ create mode 100644 long/dir/name/that/goes/on/file-with-a-rather-long-name-to-force-truncation.txt
+[exit 0]
+$ git add -A
+[exit 0]
+$ git commit -m renamed
+[main 9b639d9] renamed
+ 1 file changed, 0 insertions(+), 0 deletions(-)
+ rename a.txt => renamed.txt (100%)
+[exit 0]
+$ git add -A
+[exit 0]
+$ git commit -m removed
+[main 3da5bd7] removed
+ 1 file changed, 1 deletion(-)
+ delete mode 100644 b.txt
+[exit 0]
+$ git commit -m nothing
+On branch main
+nothing to commit, working tree clean
+[exit 1]
+$ git commit -m allowed --allow-empty
+[main bf623ba] allowed
+[exit 0]
+$ git add -A
+[exit 0]
+$ git commit -m again
+[main af6bb28] again
+ 1 file changed, 1 insertion(+)
+ create mode 100644 big.txt
+[exit 0]
+$ git add script.sh
+[exit 0]
+$ git commit -m multiple -m paragraphs
+[main 7f5d9c0] multiple
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+[exit 0]
+$ git log --format=%B
+multiple
+
+paragraphs
+
+again
+
+allowed
+
+removed
+
+renamed
+
+long
+
+third commit
+
+second
+
+first
+[exit 0]

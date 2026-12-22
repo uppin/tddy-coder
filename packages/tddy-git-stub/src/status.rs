@@ -1,0 +1,151 @@
+//! What differs between HEAD, the index and the work tree — the data behind `status`, a refused
+//! `commit`, `rm`'s safety check and `worktree remove`.
+
+use std::collections::BTreeMap;
+
+use crate::fail::R;
+use crate::ignore::Ignore;
+use crate::rename;
+use crate::repo::Repo;
+use crate::tree::{Entry, Flat, MODE_LINK};
+use crate::workdir;
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Delta {
+    Added,
+    Modified,
+    Deleted,
+    TypeChange,
+    Renamed,
+}
+
+impl Delta {
+    pub fn letter(self) -> char {
+        match self {
+            Delta::Added => 'A',
+            Delta::Modified => 'M',
+            Delta::Deleted => 'D',
+            Delta::TypeChange => 'T',
+            Delta::Renamed => 'R',
+        }
+    }
+}
+
+#[derive(Clone, Debug)]
+pub struct StatusEntry {
+    pub path: String,
+    /// HEAD → index.
+    pub staged: Option<Delta>,
+    /// index → work tree.
+    pub unstaged: Option<Delta>,
+    /// The old path of a staged rename.
+    pub from: Option<String>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Untracked {
+    No,
+    Normal,
+    All,
+}
+
+pub struct Status {
+    pub entries: Vec<StatusEntry>,
+    pub untracked: Vec<String>,
+}
+
+fn change(before: &Entry, after: &Entry) -> Option<Delta> {
+    if before == after {
+        None
+    } else if (before.mode == MODE_LINK) != (after.mode == MODE_LINK) {
+        Some(Delta::TypeChange)
+    } else {
+        Some(Delta::Modified)
+    }
+}
+
+pub fn compute(repo: &Repo, head: &Flat, index: &Flat, untracked: Untracked) -> R<Status> {
+    let mut rows: BTreeMap<String, StatusEntry> = BTreeMap::new();
+    staged_changes(repo, head, index, &mut rows)?;
+    for (path, entry) in index {
+        let unstaged = match workdir::read_entry(repo, path)? {
+            None => Some(Delta::Deleted),
+            Some(on_disk) => change(entry, &on_disk),
+        };
+        if unstaged.is_some() {
+            rows.entry(path.clone())
+                .or_insert_with(|| blank(path))
+                .unstaged = unstaged;
+        }
+    }
+    let untracked = match untracked {
+        Untracked::No => Vec::new(),
+        mode => {
+            let ignore = Ignore::new(repo);
+            workdir::untracked(repo, index, Some(&ignore), mode == Untracked::All)?
+        }
+    };
+    Ok(Status {
+        entries: rows.into_values().collect(),
+        untracked,
+    })
+}
+
+fn blank(path: &str) -> StatusEntry {
+    StatusEntry {
+        path: path.to_string(),
+        staged: None,
+        unstaged: None,
+        from: None,
+    }
+}
+
+fn staged_changes(
+    repo: &Repo,
+    head: &Flat,
+    index: &Flat,
+    rows: &mut BTreeMap<String, StatusEntry>,
+) -> R<()> {
+    let mut removed = Vec::new();
+    let mut added = Vec::new();
+    for (path, entry) in index {
+        match head.get(path) {
+            None => added.push((path.clone(), *entry)),
+            Some(before) => {
+                if let Some(delta) = change(before, entry) {
+                    rows.entry(path.clone())
+                        .or_insert_with(|| blank(path))
+                        .staged = Some(delta);
+                }
+            }
+        }
+    }
+    for (path, entry) in head {
+        if !index.contains_key(path) {
+            removed.push((path.clone(), *entry));
+        }
+    }
+    let pairs = rename::detect(repo, &removed, &added)?;
+    for pair in &pairs {
+        let row = rows
+            .entry(pair.to.clone())
+            .or_insert_with(|| blank(&pair.to));
+        row.staged = Some(Delta::Renamed);
+        row.from = Some(pair.from.clone());
+    }
+    for (path, _) in &added {
+        if !pairs.iter().any(|p| &p.to == path) {
+            rows.entry(path.clone())
+                .or_insert_with(|| blank(path))
+                .staged = Some(Delta::Added);
+        }
+    }
+    for (path, _) in &removed {
+        if !pairs.iter().any(|p| &p.from == path) {
+            rows.entry(path.clone())
+                .or_insert_with(|| blank(path))
+                .staged = Some(Delta::Deleted);
+        }
+    }
+    Ok(())
+}

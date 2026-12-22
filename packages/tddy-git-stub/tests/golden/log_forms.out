@@ -1,0 +1,271 @@
+$ git init -q -b main
+[exit 0]
+$ git add a.txt
+[exit 0]
+$ git commit -q -m first
+[exit 0]
+$ git add a.txt
+[exit 0]
+$ git commit -q -m second -m body@SP@line
+[exit 0]
+$ git checkout -q -b side
+[exit 0]
+$ git add s.txt
+[exit 0]
+$ git commit -q -m on-side
+[exit 0]
+$ git checkout -q main
+[exit 0]
+$ git add a.txt
+[exit 0]
+$ git commit -q -m third
+[exit 0]
+$ git log
+commit 72af08d37605ec647247df15e3eae3afe83be5ce
+Author: tddy <tddy@example.com>
+Date:   Tue Nov 14 22:18:20 2023 +0000
+
+    third
+
+commit c48ad3e0f83085c23b5b5c287175b7d9f0636240
+Author: tddy <tddy@example.com>
+Date:   Tue Nov 14 22:15:00 2023 +0000
+
+    second
+    
+    body line
+
+commit 6f3090e3143b64859e58455bc8d642e4e0cb59c0
+Author: tddy <tddy@example.com>
+Date:   Tue Nov 14 22:13:20 2023 +0000
+
+    first
+[exit 0]
+$ git log --oneline
+72af08d third
+c48ad3e second
+6f3090e first
+[exit 0]
+$ git log --format=%H
+72af08d37605ec647247df15e3eae3afe83be5ce
+c48ad3e0f83085c23b5b5c287175b7d9f0636240
+6f3090e3143b64859e58455bc8d642e4e0cb59c0
+[exit 0]
+$ git log --format=%h@SP@%s
+72af08d third
+c48ad3e second
+6f3090e first
+[exit 0]
+$ git log --pretty=format:%h@SP@%s
+72af08d third
+c48ad3e second
+6f3090e first
+[exit 0]
+$ git log --pretty=tformat:%h@SP@%s
+72af08d third
+c48ad3e second
+6f3090e first
+[exit 0]
+$ git log --pretty=oneline
+72af08d37605ec647247df15e3eae3afe83be5ce third
+c48ad3e0f83085c23b5b5c287175b7d9f0636240 second
+6f3090e3143b64859e58455bc8d642e4e0cb59c0 first
+[exit 0]
+$ git log --pretty=medium -1
+commit 72af08d37605ec647247df15e3eae3afe83be5ce
+Author: tddy <tddy@example.com>
+Date:   Tue Nov 14 22:18:20 2023 +0000
+
+    third
+[exit 0]
+$ git log --format=%an@SP@%ae@SP@%ad
+tddy tddy@example.com Tue Nov 14 22:18:20 2023 +0000
+tddy tddy@example.com Tue Nov 14 22:15:00 2023 +0000
+tddy tddy@example.com Tue Nov 14 22:13:20 2023 +0000
+[exit 0]
+$ git log --format=%cn@SP@%ce@SP@%cd -1
+tddy tddy@example.com Tue Nov 14 22:18:20 2023 +0000
+[exit 0]
+$ git log --format=%ai|%aI|%as|%at|%aD -1
+2023-11-14 22:18:20 +0000|2023-11-14T22:18:20+00:00|2023-11-14|1700000300|Tue, 14 Nov 2023 22:18:20 +0000
+[exit 0]
+$ git log --format=%ci|%cI|%cs|%ct|%cD -1
+2023-11-14 22:18:20 +0000|2023-11-14T22:18:20+00:00|2023-11-14|1700000300|Tue, 14 Nov 2023 22:18:20 +0000
+[exit 0]
+$ git log --format=%P|%p|%T|%t -1
+c48ad3e0f83085c23b5b5c287175b7d9f0636240|c48ad3e|03e605717da56e276fdd3d3257af433b9cd64626|03e6057
+[exit 0]
+$ git log --format=%B -2
+third
+
+second
+
+body line
+[exit 0]
+$ git log --format=%b -2
+
+body line
+[exit 0]
+$ git log --format=%s%n%b -2
+third
+
+second
+body line
+[exit 0]
+$ git log --format=%d|%D
+ (HEAD -> main)|HEAD -> main
+|
+|
+[exit 0]
+$ git log --format=%h%d
+72af08d (HEAD -> main)
+c48ad3e
+6f3090e
+[exit 0]
+$ git log --date=iso -1
+commit 72af08d37605ec647247df15e3eae3afe83be5ce
+Author: tddy <tddy@example.com>
+Date:   2023-11-14 22:18:20 +0000
+
+    third
+[exit 0]
+$ git log --date=short -1
+commit 72af08d37605ec647247df15e3eae3afe83be5ce
+Author: tddy <tddy@example.com>
+Date:   2023-11-14
+
+    third
+[exit 0]
+$ git log --date=unix --format=%ad
+1700000300
+1700000100
+1700000000
+[exit 0]
+$ git log --date=raw --format=%ad -1
+1700000300 +0000
+[exit 0]
+$ git log -1
+commit 72af08d37605ec647247df15e3eae3afe83be5ce
+Author: tddy <tddy@example.com>
+Date:   Tue Nov 14 22:18:20 2023 +0000
+
+    third
+[exit 0]
+$ git log -2
+commit 72af08d37605ec647247df15e3eae3afe83be5ce
+Author: tddy <tddy@example.com>
+Date:   Tue Nov 14 22:18:20 2023 +0000
+
+    third
+
+commit c48ad3e0f83085c23b5b5c287175b7d9f0636240
+Author: tddy <tddy@example.com>
+Date:   Tue Nov 14 22:15:00 2023 +0000
+
+    second
+    
+    body line
+[exit 0]
+$ git log -n 2 --format=%s
+third
+second
+[exit 0]
+$ git log -n2 --format=%s
+third
+second
+[exit 0]
+$ git log --max-count=1 --format=%s
+third
+[exit 0]
+$ git log --skip=1 --format=%s
+second
+first
+[exit 0]
+$ git log --reverse --format=%s
+first
+second
+third
+[exit 0]
+$ git log --reverse -2 --format=%s
+second
+third
+[exit 0]
+$ git log --first-parent --format=%s
+third
+second
+first
+[exit 0]
+$ git log side --format=%s
+on-side
+second
+first
+[exit 0]
+$ git log main..side --format=%s
+on-side
+[exit 0]
+$ git log side..main --format=%s
+third
+[exit 0]
+$ git log ^side main --format=%s
+third
+[exit 0]
+$ git log side main --format=%s
+third
+on-side
+second
+first
+[exit 0]
+$ git log HEAD~1 --format=%s
+second
+first
+[exit 0]
+$ git log nosuch
+[exit 128]
+$ git log --format=%s%x20%x41
+third A
+second A
+first A
+[exit 0]
+$ git log --format=100%%
+100%
+100%
+100%
+[exit 0]
+$ git show -s --format=%s
+third
+[exit 0]
+$ git show -s --format=%H%n%s HEAD~1 side
+c48ad3e0f83085c23b5b5c287175b7d9f0636240
+second
+faafd0309a66d6e7a6ca9a122561d161a600580c
+on-side
+[exit 0]
+$ git show -s
+commit 72af08d37605ec647247df15e3eae3afe83be5ce
+Author: tddy <tddy@example.com>
+Date:   Tue Nov 14 22:18:20 2023 +0000
+
+    third
+[exit 0]
+$ git show -s HEAD~2
+commit 6f3090e3143b64859e58455bc8d642e4e0cb59c0
+Author: tddy <tddy@example.com>
+Date:   Tue Nov 14 22:13:20 2023 +0000
+
+    first
+[exit 0]
+$ git show HEAD:a.txt
+three
+[exit 0]
+$ git show HEAD^{tree}
+tree HEAD^{tree}
+
+a.txt
+[exit 0]
+$ git show HEAD~2:a.txt
+one
+[exit 0]
+$ git show HEAD:nosuch
+[exit 128]
+$ git show nosuch
+[exit 128]

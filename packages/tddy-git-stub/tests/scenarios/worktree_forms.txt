@@ -1,0 +1,49 @@
+# Linked worktrees: add, list, the branch each holds, removal and pruning.
+init -q -b main
+> a.txt one
+add a.txt
+commit -q -m base
+branch feature
+worktree add ../wt-feature feature
+worktree add -q ../wt-new -b new-branch
+worktree add -q --detach ../wt-detached
+worktree add -q ../wt-default
+worktree add -q ../wt-from-main -b based-on-main main
+worktree list
+worktree list --porcelain
+-C ../wt-feature rev-parse --git-common-dir
+-C ../wt-feature rev-parse --git-dir
+-C ../wt-feature rev-parse --show-toplevel
+-C ../wt-feature rev-parse --git-path HEAD
+-C ../wt-feature rev-parse --git-path info/exclude
+-C ../wt-feature rev-parse --is-inside-work-tree
+-C ../wt-feature symbolic-ref HEAD
+-C ../wt-feature branch --show-current
+-C ../wt-detached branch --show-current
+-C ../wt-feature status --porcelain
+-C ../wt-feature log --format=%s
+branch --list
+branch -d feature
+worktree add ../wt-again feature
+worktree add ../wt-new
+worktree add ../wt-extra new-branch
+worktree add ../wt-nowhere nosuch
+worktree add -b feature ../wt-clash
+checkout feature
+switch feature
+switch --ignore-other-worktrees feature
+-C ../wt-new checkout main
+! touch ../wt-feature/dirty.txt
+worktree remove ../wt-feature
+worktree remove --force ../wt-feature
+worktree remove ../wt-nowhere
+worktree remove .
+! rm ../wt-new
+worktree list
+worktree prune --dry-run
+worktree prune
+worktree list
+branch --list
+-C ../wt-default commit -q --allow-empty -m from-worktree
+log --format=%s
+rev-parse --git-common-dir

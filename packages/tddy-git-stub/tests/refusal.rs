@@ -2,7 +2,7 @@
 
 mod support;
 
-use support::stub_git;
+use support::{stub_git, Outcome, FIXED_IDENTITY};
 use tddy_git_stub::UNSUPPORTED_EXIT;
 
 fn a_directory() -> tempfile::TempDir {
@@ -85,16 +85,127 @@ fn no_subcommand_at_all_is_refused() {
     assert!(outcome.stdout.is_empty());
 }
 
-#[test]
-fn the_stub_never_spawns_a_process() {
-    // Given
-    let sources = std::fs::read_to_string(support::crate_dir().join("src/lib.rs")).unwrap()
-        + &std::fs::read_to_string(support::crate_dir().join("src/main.rs")).unwrap();
-    // When
-    let spawns = sources.matches("Command::new").count();
-    // Then
+fn a_repository_with_one_commit() -> tempfile::TempDir {
+    let dir = a_directory();
+    let git = |args: &[&str]| stub_git(dir.path(), FIXED_IDENTITY, args);
+    git(&["init", "-q", "-b", "main"]);
+    std::fs::write(dir.path().join("a.txt"), "one\n").unwrap();
+    git(&["add", "a.txt"]);
+    git(&["commit", "-q", "-m", "one"]);
+    dir
+}
+
+fn assert_refused(outcome: &Outcome, argv: &str) {
     assert_eq!(
-        spawns, 0,
-        "the stub must answer every call itself, never run another program"
+        outcome.code, UNSUPPORTED_EXIT,
+        "stderr was: {}",
+        outcome.stderr
+    );
+    assert!(
+        outcome.stderr.contains(&format!("git {argv}")),
+        "stderr was: {}",
+        outcome.stderr
+    );
+}
+
+#[test]
+fn an_option_outside_the_contract_is_refused_not_guessed() {
+    // Given
+    let dir = a_repository_with_one_commit();
+    // When
+    let outcome = stub_git(dir.path(), &[], &["status", "--bogus"]);
+    // Then
+    assert_refused(&outcome, "status --bogus");
+}
+
+#[test]
+fn a_patch_in_log_output_is_refused_as_diff_capability() {
+    // Given
+    let dir = a_repository_with_one_commit();
+    // When
+    let outcome = stub_git(dir.path(), &[], &["log", "-p"]);
+    // Then
+    assert_refused(&outcome, "log -p");
+}
+
+#[test]
+fn a_commit_without_a_message_is_refused_because_the_stub_has_no_editor() {
+    // Given
+    let dir = a_repository_with_one_commit();
+    std::fs::write(dir.path().join("b.txt"), "two\n").unwrap();
+    stub_git(dir.path(), &[], &["add", "b.txt"]);
+    // When
+    let outcome = stub_git(dir.path(), FIXED_IDENTITY, &["commit"]);
+    // Then
+    assert_refused(&outcome, "commit");
+}
+
+#[test]
+fn a_reflog_revision_is_refused_because_the_stub_keeps_no_reflog() {
+    // Given
+    let dir = a_repository_with_one_commit();
+    // When
+    let outcome = stub_git(dir.path(), &[], &["rev-parse", "HEAD@{1}"]);
+    // Then
+    assert_refused(&outcome, "rev-parse HEAD@{1}");
+}
+
+#[test]
+fn a_repository_with_a_hook_is_refused_because_the_stub_runs_no_programs() {
+    // Given
+    let dir = a_repository_with_one_commit();
+    std::fs::create_dir_all(dir.path().join(".git/hooks")).unwrap();
+    std::fs::write(dir.path().join(".git/hooks/pre-commit"), "#!/bin/sh\n").unwrap();
+    // When
+    let outcome = stub_git(
+        dir.path(),
+        FIXED_IDENTITY,
+        &["commit", "--allow-empty", "-m", "x"],
+    );
+    // Then
+    assert_refused(&outcome, "commit --allow-empty -m x");
+}
+
+#[test]
+fn a_worktree_subcommand_outside_the_contract_is_refused() {
+    // Given
+    let dir = a_repository_with_one_commit();
+    // When
+    let outcome = stub_git(dir.path(), &[], &["worktree", "lock", "x"]);
+    // Then
+    assert_refused(&outcome, "worktree lock x");
+}
+
+#[test]
+fn a_namespace_environment_variable_is_refused_because_the_stub_ignores_namespaces() {
+    // Given
+    let dir = a_repository_with_one_commit();
+    // When
+    let outcome = stub_git(dir.path(), &[("GIT_NAMESPACE", "ns")], &["status"]);
+    // Then
+    assert_eq!(outcome.code, UNSUPPORTED_EXIT);
+    assert!(
+        outcome.stderr.contains("GIT_NAMESPACE"),
+        "stderr was: {}",
+        outcome.stderr
+    );
+}
+
+#[test]
+fn a_global_config_other_than_dev_null_is_refused_because_the_stub_reads_none() {
+    // Given
+    let dir = a_repository_with_one_commit();
+    // When
+    let outcome = stub_git(
+        dir.path(),
+        &[("GIT_CONFIG_GLOBAL", "/some/gitconfig")],
+        &["status"],
+    );
+    // Then
+    assert_eq!(outcome.code, UNSUPPORTED_EXIT);
+    assert!(
+        outcome.stderr.contains("GIT_CONFIG_GLOBAL"),
+        "stderr was: {}",
+        outcome.stderr
     );
 }

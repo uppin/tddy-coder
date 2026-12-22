@@ -1,0 +1,29 @@
+# `config` in the repository's own file: set, get, add, unset.
+init -q -b main
+config user.name Ada
+config user.name
+config --get user.name
+config --local --get user.name
+config --get user.missing
+config user.name Grace
+config --get user.name
+config --unset user.name
+config --unset user.name
+config --get user.name
+config --add remote.origin.uploadpack first
+config --add remote.origin.uploadpack second
+config --get-all remote.origin.uploadpack
+config --get remote.origin.uploadpack
+config remote.origin.uploadpack third
+config --unset-all remote.origin.uploadpack
+config --get-all remote.origin.uploadpack
+config commit.gpgsign false
+config --bool commit.gpgsign
+config --get --bool commit.gpgsign
+config --bool feature.flag yes
+config feature.flag
+config user.email ada@example.com
+config nokey
+-c user.name=Over config user.name
+-c user.name=Over config --local user.name
+config core.bare

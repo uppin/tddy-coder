@@ -1,0 +1,40 @@
+$ git init
+Initialized empty Git repository in $ROOT/.git/
+[exit 0]
+$ git symbolic-ref HEAD
+refs/heads/master
+[exit 0]
+$ git init
+Reinitialized existing Git repository in $ROOT/.git/
+[exit 0]
+$ git init -b trunk sub
+Initialized empty Git repository in $ROOT/sub/.git/
+[exit 0]
+$ git -C sub symbolic-ref HEAD
+refs/heads/trunk
+[exit 0]
+$ git init --initial-branch=dev other
+Initialized empty Git repository in $ROOT/other/.git/
+[exit 0]
+$ git -C other symbolic-ref --short HEAD
+dev
+[exit 0]
+$ git init -q --bare bare.git
+[exit 0]
+$ git -C bare.git rev-parse --is-bare-repository
+true
+[exit 0]
+$ git -C bare.git rev-parse --is-inside-work-tree
+false
+[exit 0]
+$ git -C bare.git rev-parse --git-dir
+.
+[exit 0]
+$ git -C bare.git symbolic-ref HEAD
+refs/heads/master
+[exit 0]
+$ git rev-parse --is-bare-repository
+false
+[exit 0]
+$ git init -b bad@{name} broken
+[exit 128]

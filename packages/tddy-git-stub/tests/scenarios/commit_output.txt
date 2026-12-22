@@ -1,0 +1,34 @@
+# What a plain commit prints: the line, the diffstat and the mode lines.
+init -q -b main
+> a.txt one
+> src/lib.rs fn main
+add a.txt src/lib.rs
+commit -m first
+> a.txt two
+> script.sh run
+! chmod script.sh
+add -A
+commit -m second
+> a.txt three
+> b.txt new
+add -A
+commit -m third@SP@commit
+> long/dir/name/that/goes/on/file-with-a-rather-long-name-to-force-truncation.txt content
+add -A
+commit -m long
+! mv a.txt renamed.txt
+add -A
+commit -m renamed
+! rm b.txt
+add -A
+commit -m removed
+commit -m nothing
+commit -m allowed --allow-empty
+> big.txt 1
+> big.txt 2
+add -A
+commit -m again
+> script.sh changed
+add script.sh
+commit -m multiple -m paragraphs
+log --format=%B

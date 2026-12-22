@@ -1,0 +1,25 @@
+# The long `status`, state by state.
+init -q -b main
+status
+> a.txt one
+status
+add a.txt
+status
+commit -q -m first
+status
+> a.txt two
+> b.txt new
+status
+add a.txt
+status
+! rm a.txt
+status
+add -A
+status
+commit -q -m second
+checkout -q --detach
+status
+-C . status
+checkout -q main
+> sub/c.txt c
+-C sub status

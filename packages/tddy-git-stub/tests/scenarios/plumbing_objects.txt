@@ -1,0 +1,126 @@
+# The plumbing that reads objects, refs and the index: cat-file, ls-tree, ls-files, write-tree,
+# commit-tree, update-ref, show-ref, symbolic-ref, for-each-ref.
+init -q -b main
+> a.txt one
+> sub/b.txt two
+> sub/deeper/c.txt three
+> run.sh go
+! chmod run.sh
+! ln a.txt link
+add -A
+write-tree
+commit -q -m first
+cat-file -t HEAD
+cat-file -t HEAD^{tree}
+cat-file -t HEAD:a.txt
+cat-file -s HEAD:a.txt
+cat-file -p HEAD
+cat-file -p HEAD^{tree}
+cat-file -p HEAD:a.txt
+cat-file -p HEAD:sub
+cat-file -e HEAD
+cat-file -e HEAD:a.txt
+cat-file -e nosuch
+cat-file -t nosuch
+cat-file blob HEAD:a.txt
+cat-file commit HEAD
+cat-file commit HEAD:a.txt
+cat-file tree HEAD:a.txt
+cat-file nosuchtype HEAD
+ls-tree HEAD
+ls-tree -r HEAD
+ls-tree -r -t HEAD
+ls-tree -d HEAD
+ls-tree --name-only HEAD
+ls-tree --name-only -r HEAD
+ls-tree -l HEAD
+ls-tree HEAD sub
+ls-tree HEAD sub/
+ls-tree -r HEAD sub
+ls-tree HEAD sub/deeper/c.txt
+ls-tree HEAD a.txt run.sh
+ls-tree HEAD nosuch
+ls-tree HEAD^{tree}
+ls-tree nosuch
+ls-files
+ls-files -s
+ls-files --stage sub
+ls-files -u
+ls-files -c
+ls-files -m
+ls-files -d
+ls-files -o
+> a.txt changed
+> new.txt new
+! rm sub/b.txt
+ls-files -m
+ls-files -d
+ls-files -m -d
+ls-files -o
+ls-files --others sub
+ls-files sub
+ls-files nosuch
+-C sub ls-files
+-C sub ls-files -s
+write-tree
+commit-tree -m manual HEAD^{tree}
+commit-tree HEAD^{tree} -p HEAD -m child
+update-ref refs/heads/manual HEAD
+show-ref
+show-ref --heads
+show-ref --tags
+show-ref -s --heads
+show-ref --hash=8 main
+show-ref --verify refs/heads/main
+show-ref --verify main
+show-ref --verify -q refs/heads/nosuch
+show-ref --verify refs/heads/nosuch
+show-ref main
+show-ref nosuch
+show-ref --head --heads
+show-ref --exists refs/heads/main
+show-ref --exists refs/heads/nosuch
+update-ref refs/tags/v1 HEAD
+update-ref refs/heads/other HEAD
+update-ref refs/heads/other HEAD HEAD
+update-ref refs/heads/other 0000000000000000000000000000000000000000 HEAD
+show-ref other
+update-ref -d refs/tags/v1
+update-ref -d refs/heads/nosuch
+update-ref refs/heads/bad nosuchrev
+update-ref refs/heads/other 1111111111111111111111111111111111111111 HEAD
+update-ref refs/heads/blob HEAD:a.txt
+update-ref HEAD HEAD
+symbolic-ref HEAD
+symbolic-ref --short HEAD
+symbolic-ref -q HEAD
+symbolic-ref refs/heads/alias refs/heads/main
+symbolic-ref refs/heads/alias
+symbolic-ref HEAD refs/heads/unborn
+symbolic-ref --short HEAD
+symbolic-ref HEAD nonsense
+symbolic-ref HEAD refs/heads/main
+checkout -q --detach
+symbolic-ref HEAD
+symbolic-ref -q HEAD
+symbolic-ref nosuch
+symbolic-ref -d HEAD
+checkout -q main
+for-each-ref
+for-each-ref refs/heads
+for-each-ref --format=%(refname) refs/heads
+for-each-ref --format=%(refname:short)
+for-each-ref --format=%(refname:lstrip=2)
+for-each-ref --format=%(refname:rstrip=1)
+for-each-ref --format=%(objectname)@SP@%(objecttype)@SP@%(objectsize)
+for-each-ref --format=%(objectname:short)@SP@%(objectname:short=9)
+for-each-ref --format=%(subject)|%(authorname)|%(authoremail)|%(committername)|%(committeremail)
+for-each-ref --format=%(committerdate:iso)|%(authordate:short)|%(creatordate:unix)
+for-each-ref --format=%(HEAD)@SP@%(refname:short)
+for-each-ref --format=%(upstream)|%(symref)|%(parent)|%(tree)|%(numparent)
+for-each-ref --sort=-refname --format=%(refname)
+for-each-ref --sort=refname --count=2 --format=%(refname)
+for-each-ref --format=%(nosuch)
+for-each-ref --format=%(refname:nosuch)
+for-each-ref refs/heads/ma*
+for-each-ref refs/tags

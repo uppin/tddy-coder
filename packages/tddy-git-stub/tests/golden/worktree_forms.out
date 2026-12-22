@@ -1,0 +1,151 @@
+$ git init -q -b main
+[exit 0]
+$ git add a.txt
+[exit 0]
+$ git commit -q -m base
+[exit 0]
+$ git branch feature
+[exit 0]
+$ git worktree add ../wt-feature feature
+HEAD is now at 0ee2dc9 base
+[exit 0]
+$ git worktree add -q ../wt-new -b new-branch
+[exit 0]
+$ git worktree add -q --detach ../wt-detached
+[exit 0]
+$ git worktree add -q ../wt-default
+[exit 0]
+$ git worktree add -q ../wt-from-main -b based-on-main main
+[exit 0]
+$ git worktree list
+$ROOT          0ee2dc9 [main]
+$PARENT/wt-default    0ee2dc9 [wt-default]
+$PARENT/wt-detached   0ee2dc9 (detached HEAD)
+$PARENT/wt-feature    0ee2dc9 [feature]
+$PARENT/wt-from-main  0ee2dc9 [based-on-main]
+$PARENT/wt-new        0ee2dc9 [new-branch]
+[exit 0]
+$ git worktree list --porcelain
+worktree $ROOT
+HEAD 0ee2dc9b83c480f8ad1baaba69d18355462836a9
+branch refs/heads/main
+
+worktree $PARENT/wt-default
+HEAD 0ee2dc9b83c480f8ad1baaba69d18355462836a9
+branch refs/heads/wt-default
+
+worktree $PARENT/wt-detached
+HEAD 0ee2dc9b83c480f8ad1baaba69d18355462836a9
+detached
+
+worktree $PARENT/wt-feature
+HEAD 0ee2dc9b83c480f8ad1baaba69d18355462836a9
+branch refs/heads/feature
+
+worktree $PARENT/wt-from-main
+HEAD 0ee2dc9b83c480f8ad1baaba69d18355462836a9
+branch refs/heads/based-on-main
+
+worktree $PARENT/wt-new
+HEAD 0ee2dc9b83c480f8ad1baaba69d18355462836a9
+branch refs/heads/new-branch
+[exit 0]
+$ git -C ../wt-feature rev-parse --git-common-dir
+$ROOT/.git
+[exit 0]
+$ git -C ../wt-feature rev-parse --git-dir
+$ROOT/.git/worktrees/wt-feature
+[exit 0]
+$ git -C ../wt-feature rev-parse --show-toplevel
+$PARENT/wt-feature
+[exit 0]
+$ git -C ../wt-feature rev-parse --git-path HEAD
+$ROOT/.git/worktrees/wt-feature/HEAD
+[exit 0]
+$ git -C ../wt-feature rev-parse --git-path info/exclude
+$ROOT/.git/info/exclude
+[exit 0]
+$ git -C ../wt-feature rev-parse --is-inside-work-tree
+true
+[exit 0]
+$ git -C ../wt-feature symbolic-ref HEAD
+refs/heads/feature
+[exit 0]
+$ git -C ../wt-feature branch --show-current
+feature
+[exit 0]
+$ git -C ../wt-detached branch --show-current
+[exit 0]
+$ git -C ../wt-feature status --porcelain
+[exit 0]
+$ git -C ../wt-feature log --format=%s
+base
+[exit 0]
+$ git branch --list
++ based-on-main
++ feature
+* main
++ new-branch
++ wt-default
+[exit 0]
+$ git branch -d feature
+[exit 1]
+$ git worktree add ../wt-again feature
+[exit 128]
+$ git worktree add ../wt-new
+[exit 128]
+$ git worktree add ../wt-extra new-branch
+[exit 128]
+$ git worktree add ../wt-nowhere nosuch
+[exit 128]
+$ git worktree add -b feature ../wt-clash
+[exit 255]
+$ git checkout feature
+[exit 128]
+$ git switch feature
+[exit 128]
+$ git switch --ignore-other-worktrees feature
+[exit 0]
+$ git -C ../wt-new checkout main
+[exit 0]
+$ git worktree remove ../wt-feature
+[exit 128]
+$ git worktree remove --force ../wt-feature
+[exit 0]
+$ git worktree remove ../wt-nowhere
+[exit 128]
+$ git worktree remove .
+[exit 128]
+$ git worktree list
+$ROOT          0ee2dc9 [feature]
+$PARENT/wt-default    0ee2dc9 [wt-default]
+$PARENT/wt-detached   0ee2dc9 (detached HEAD)
+$PARENT/wt-from-main  0ee2dc9 [based-on-main]
+$PARENT/wt-new        0ee2dc9 [main] prunable
+[exit 0]
+$ git worktree prune --dry-run
+[exit 0]
+$ git worktree prune
+[exit 0]
+$ git worktree list
+$ROOT          0ee2dc9 [feature]
+$PARENT/wt-default    0ee2dc9 [wt-default]
+$PARENT/wt-detached   0ee2dc9 (detached HEAD)
+$PARENT/wt-from-main  0ee2dc9 [based-on-main]
+[exit 0]
+$ git branch --list
++ based-on-main
+* feature
+  main
+  new-branch
++ wt-default
+  wt-new
+[exit 0]
+$ git -C ../wt-default commit -q --allow-empty -m from-worktree
+[exit 0]
+$ git log --format=%s
+base
+[exit 0]
+$ git rev-parse --git-common-dir
+.git
+[exit 0]

@@ -1,0 +1,51 @@
+$ git init -q -b main
+[exit 0]
+$ git status --porcelain
+?? .gitignore
+?? only-here
+?? sub/
+?? top.txt
+[exit 0]
+$ git status --porcelain --untracked-files=all
+?? .gitignore
+?? only-here
+?? sub/.gitignore
+?? sub/keep.txt
+?? top.txt
+[exit 0]
+$ git add -A
+[exit 0]
+$ git status --porcelain
+A  .gitignore
+A  only-here
+A  sub/.gitignore
+A  sub/keep.txt
+A  top.txt
+[exit 0]
+$ git add a.log
+[exit 1]
+$ git add -f a.log
+[exit 0]
+$ git status --porcelain
+A  .gitignore
+A  a.log
+A  only-here
+A  sub/.gitignore
+A  sub/keep.txt
+A  top.txt
+[exit 0]
+$ git ls-files
+.gitignore
+a.log
+only-here
+sub/.gitignore
+sub/keep.txt
+top.txt
+[exit 0]
+$ git ls-files --others
+sub/only-here
+sub/skip.log
+target/out.o
+[exit 0]
+$ git ls-files --others --exclude-standard
+[exit 0]

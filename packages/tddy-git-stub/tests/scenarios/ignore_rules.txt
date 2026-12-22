@@ -1,0 +1,23 @@
+# `.gitignore`: what `status` and `add` skip, and what stays visible.
+init -q -b main
+> .gitignore *.log
+>> .gitignore target/
+>> .gitignore !keep.log
+> top.txt top
+> a.log log
+> target/out.o object
+> sub/keep.txt keep
+> sub/skip.log skipped
+> sub/.gitignore only-here
+> sub/only-here x
+> only-here y
+status --porcelain
+status --porcelain --untracked-files=all
+add -A
+status --porcelain
+add a.log
+add -f a.log
+status --porcelain
+ls-files
+ls-files --others
+ls-files --others --exclude-standard

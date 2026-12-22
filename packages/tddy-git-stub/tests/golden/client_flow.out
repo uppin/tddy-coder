@@ -1,0 +1,64 @@
+$ git init
+Initialized empty Git repository in $ROOT/.git/
+[exit 0]
+$ git config user.email ada@example.com
+[exit 0]
+$ git config user.name Ada
+[exit 0]
+$ git add README.md
+[exit 0]
+$ git commit -m trunk
+[master (root-commit) b8cfc16] trunk
+ 1 file changed, 1 insertion(+)
+ create mode 100644 README.md
+[exit 0]
+$ git branch -M main
+[exit 0]
+$ git rev-parse main
+b8cfc1666f2807be474b19f9ee665ade89d877b7
+[exit 0]
+$ git branch feature/oauth main
+[exit 0]
+$ git worktree add --detach ../wt-detached main
+HEAD is now at b8cfc16 trunk
+[exit 0]
+$ git worktree add ../wt-oauth feature/oauth
+HEAD is now at b8cfc16 trunk
+[exit 0]
+$ git worktree add -b feature/new ../wt-new main
+HEAD is now at b8cfc16 trunk
+[exit 0]
+$ git worktree list --porcelain
+worktree $ROOT
+HEAD b8cfc1666f2807be474b19f9ee665ade89d877b7
+branch refs/heads/main
+
+worktree $PARENT/wt-detached
+HEAD b8cfc1666f2807be474b19f9ee665ade89d877b7
+detached
+
+worktree $PARENT/wt-new
+HEAD b8cfc1666f2807be474b19f9ee665ade89d877b7
+branch refs/heads/feature/new
+
+worktree $PARENT/wt-oauth
+HEAD b8cfc1666f2807be474b19f9ee665ade89d877b7
+branch refs/heads/feature/oauth
+[exit 0]
+$ git -C ../wt-oauth rev-parse HEAD
+b8cfc1666f2807be474b19f9ee665ade89d877b7
+[exit 0]
+$ git -C ../wt-oauth rev-parse --path-format=absolute --git-common-dir
+$ROOT/.git
+[exit 0]
+$ git -C ../wt-oauth rev-parse --abbrev-ref HEAD
+feature/oauth
+[exit 0]
+$ git switch --ignore-other-worktrees feature/oauth
+[exit 0]
+$ git rev-parse --git-path info/exclude
+.git/info/exclude
+[exit 0]
+$ git rev-parse --path-format=absolute --git-path info/exclude
+$ROOT/.git/info/exclude
+[exit 0]

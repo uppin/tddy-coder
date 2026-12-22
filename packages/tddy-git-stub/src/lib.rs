@@ -9,8 +9,42 @@
 //! Capabilities, one stub node each: local repositories and worktrees (this crate's first node),
 //! local-path remotes, diffs/patches/ignore rules, merges/rebases/stashes.
 
-use std::io::Write;
+use std::io::{Read, Write};
 use std::path::PathBuf;
+
+mod args;
+mod checkout;
+mod commands;
+mod commit;
+mod config;
+mod cx;
+mod date;
+mod fail;
+mod format;
+mod head;
+mod ident;
+mod ignore;
+mod index;
+mod oid;
+mod paths;
+mod pathspec;
+mod quote;
+mod refformat;
+mod refs;
+mod rename;
+mod repo;
+mod revparse;
+mod stat;
+mod status;
+mod store;
+mod tree;
+mod walk;
+mod wildmatch;
+mod workdir;
+mod worktrees;
+
+use cx::Cx;
+use fail::Fail;
 
 /// Exit status for anything outside the contract.
 pub const UNSUPPORTED_EXIT: i32 = 2;
@@ -23,8 +57,37 @@ pub const REFUSED_ENV: &[&str] = &[
     "GIT_ALTERNATE_OBJECT_DIRECTORIES",
 ];
 
+/// `GIT_*` variables that change what git answers and that the stub does not implement.
+/// Any `GIT_*` variable outside [`HONOURED_ENV`] is refused too: ignoring one silently would make
+/// the stub answer a different question than git would.
+pub const HONOURED_ENV: &[&str] = &[
+    "GIT_AUTHOR_NAME",
+    "GIT_AUTHOR_EMAIL",
+    "GIT_AUTHOR_DATE",
+    "GIT_COMMITTER_NAME",
+    "GIT_COMMITTER_EMAIL",
+    "GIT_COMMITTER_DATE",
+    "GIT_DIR",
+    "GIT_WORK_TREE",
+    "GIT_CEILING_DIRECTORIES",
+    "GIT_TERMINAL_PROMPT",
+    "GIT_OPTIONAL_LOCKS",
+    // The user's global and system config are never read, so these can only say "none".
+    "GIT_CONFIG_NOSYSTEM",
+    "GIT_CONFIG_GLOBAL",
+    "GIT_CONFIG_SYSTEM",
+    // Local-only commands never ask for credentials or open a connection.
+    "GIT_ASKPASS",
+    "GIT_SSH",
+    "GIT_SSH_COMMAND",
+    "GIT_EXEC_PATH",
+];
+
 /// Where one output stream of an invocation goes.
 pub type Sink = Box<dyn Fn(&[u8])>;
+
+/// Where standard input comes from: everything it holds, read when first asked for.
+pub type Source = Box<dyn Fn() -> Vec<u8>>;
 
 /// What one invocation sees of its process: working directory, environment and output streams.
 pub struct Context {
@@ -32,6 +95,7 @@ pub struct Context {
     pub env: Vec<(String, String)>,
     pub stdout: Sink,
     pub stderr: Sink,
+    pub stdin: Source,
 }
 
 impl Context {
@@ -46,10 +110,15 @@ impl Context {
             stderr: Box::new(|bytes| {
                 let _ = std::io::stderr().write_all(bytes);
             }),
+            stdin: Box::new(|| {
+                let mut bytes = Vec::new();
+                let _ = std::io::stdin().read_to_end(&mut bytes);
+                bytes
+            }),
         }
     }
 
-    fn env(&self, name: &str) -> Option<&str> {
+    pub(crate) fn env(&self, name: &str) -> Option<&str> {
         self.env
             .iter()
             .find(|(k, _)| k == name)
@@ -140,6 +209,9 @@ pub fn run(args: &[String], ctx: &Context) -> i32 {
             &format!("environment variable {name} is not supported"),
         );
     }
+    if let Some(why) = unsupported_env(ctx) {
+        return refuse(ctx, args, &why);
+    }
     let (globals, rest) = match parse_globals(args) {
         Ok(parsed) => parsed,
         Err(why) => return refuse(ctx, args, &why),
@@ -154,7 +226,7 @@ pub fn run(args: &[String], ctx: &Context) -> i32 {
             &format!("subcommand `{word}` is not in the contract"),
         );
     };
-    dispatch(sub, &globals, sub_args, ctx)
+    dispatch(sub, &globals, sub_args, ctx, args)
 }
 
 fn parse_globals(args: &[String]) -> Result<(GlobalOptions, &[String]), String> {
@@ -191,10 +263,48 @@ fn refuse(ctx: &Context, args: &[String], why: &str) -> i32 {
     UNSUPPORTED_EXIT
 }
 
-fn dispatch(sub: Subcommand, globals: &GlobalOptions, args: &[String], ctx: &Context) -> i32 {
-    // TODO(git-stub-local): implement — the store, then each subcommand in the forms the contract uses.
-    let _ = (globals, args, ctx);
-    todo!("git {sub:?}")
+/// Why the environment is outside the contract, if it is.
+fn unsupported_env(ctx: &Context) -> Option<String> {
+    for (name, _) in &ctx.env {
+        if !name.starts_with("GIT_") || HONOURED_ENV.contains(&name.as_str()) {
+            continue;
+        }
+        return Some(format!("environment variable {name} is not supported"));
+    }
+    for name in ["GIT_CONFIG_GLOBAL", "GIT_CONFIG_SYSTEM"] {
+        if ctx.env(name).is_some_and(|v| v != "/dev/null") {
+            return Some(format!(
+                "{name} must be /dev/null: the stub never reads a config file outside the repository"
+            ));
+        }
+    }
+    None
+}
+
+fn dispatch(
+    sub: Subcommand,
+    globals: &GlobalOptions,
+    args: &[String],
+    ctx: &Context,
+    argv: &[String],
+) -> i32 {
+    let outcome = Cx::new(ctx, globals).and_then(|cx| commands::run(sub, &cx, args));
+    let Err(fail) = outcome else {
+        return 0;
+    };
+    match fail {
+        Fail::Fatal(message) => report(ctx, &format!("fatal: {message}\n"), 128),
+        Fail::Error(code, message) => report(ctx, &format!("error: {message}\n"), code),
+        Fail::Raw(code, text) => report(ctx, &text, code),
+        Fail::Silent(code) => code,
+        Fail::Usage(message) => report(ctx, &format!("error: {message}\n"), 129),
+        Fail::Refuse(why) => refuse(ctx, argv, &why),
+    }
+}
+
+fn report(ctx: &Context, text: &str, code: i32) -> i32 {
+    (ctx.stderr)(text.as_bytes());
+    code
 }
 
 #[cfg(test)]

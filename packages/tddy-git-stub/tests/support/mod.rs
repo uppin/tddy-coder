@@ -56,6 +56,7 @@ pub fn stub_git(cwd: &Path, env: &[(&str, &str)], args: &[&str]) -> Outcome {
             .collect(),
         stdout: Box::new(move |bytes| out.borrow_mut().extend_from_slice(bytes)),
         stderr: Box::new(move |bytes| err.borrow_mut().extend_from_slice(bytes)),
+        stdin: Box::new(Vec::new),
     };
     let args: Vec<String> = args.iter().map(|a| a.to_string()).collect();
     let code = run(&args, &ctx);
@@ -74,21 +75,34 @@ pub fn stub_transcript(scenario: &str) -> String {
     let parent = parent_dir.path().canonicalize().unwrap();
     let root = parent.join("repo");
     fs::create_dir(&root).unwrap();
-    let home = parent.display().to_string();
-    let mut env: Vec<(&str, &str)> = FIXED_IDENTITY.to_vec();
-    env.push(("HOME", &home));
+    let mut env: Vec<(String, String)> = FIXED_IDENTITY
+        .iter()
+        .map(|(k, v)| (k.to_string(), v.to_string()))
+        .collect();
+    env.push(("HOME".to_string(), parent.display().to_string()));
     let mut transcript = String::new();
     for line in scenario.lines() {
         if line.is_empty() || line.starts_with('#') {
             continue;
         }
-        if let Some(rest) = line.strip_prefix("> ") {
+        if let Some(rest) = line.strip_prefix(">> ") {
             let (file, text) = rest.split_once(' ').unwrap();
-            fs::write(root.join(file), format!("{text}\n")).unwrap();
+            append_file(&root.join(file.replace("@SP@", " ")), &format!("{text}\n"));
             continue;
         }
-        let argv: Vec<&str> = line.split(' ').collect();
-        let outcome = stub_git(&root, &env, &argv);
+        if let Some(rest) = line.strip_prefix("> ") {
+            let (file, text) = rest.split_once(' ').unwrap();
+            write_file(&root.join(file.replace("@SP@", " ")), &format!("{text}\n"));
+            continue;
+        }
+        if let Some(op) = line.strip_prefix("! ") {
+            file_operation(&root, &mut env, op);
+            continue;
+        }
+        let argv: Vec<String> = line.split(' ').map(|a| a.replace("@SP@", " ")).collect();
+        let argv: Vec<&str> = argv.iter().map(String::as_str).collect();
+        let pairs: Vec<(&str, &str)> = env.iter().map(|(k, v)| (k.as_str(), v.as_str())).collect();
+        let outcome = stub_git(&root, &pairs, &argv);
         transcript.push_str(&format!("$ git {line}\n"));
         let stdout = outcome.stdout.trim_end_matches('\n');
         let stdout = stdout
@@ -100,4 +114,58 @@ pub fn stub_transcript(scenario: &str) -> String {
         transcript.push_str(&format!("[exit {}]\n", outcome.code));
     }
     transcript
+}
+
+fn append_file(path: &Path, text: &str) {
+    use std::io::Write;
+    fs::create_dir_all(path.parent().unwrap()).unwrap();
+    let mut file = fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(path)
+        .unwrap();
+    file.write_all(text.as_bytes()).unwrap();
+}
+
+fn write_file(path: &Path, text: &str) {
+    fs::create_dir_all(path.parent().unwrap()).unwrap();
+    fs::write(path, text).unwrap();
+}
+
+/// The `! <op> …` lines of a scenario: `rm`, `mkdir`, `touch`, `chmod` (+x), `ln` (symlink), `mv`,
+/// and `date <unix>` (author and committer date of the commands that follow).
+fn file_operation(root: &Path, env: &mut Vec<(String, String)>, op: &str) {
+    let words: Vec<&str> = op.split(' ').collect();
+    match words.as_slice() {
+        ["rm", path] => {
+            let target = root.join(path);
+            if target.is_dir() {
+                fs::remove_dir_all(target).unwrap();
+            } else {
+                fs::remove_file(target).unwrap();
+            }
+        }
+        ["mkdir", path] => fs::create_dir_all(root.join(path)).unwrap(),
+        ["touch", path] => write_file(&root.join(path), ""),
+        ["chmod", path] => make_executable(&root.join(path)),
+        ["ln", target, link] => make_symlink(target, &root.join(link)),
+        ["mv", from, to] => fs::rename(root.join(from), root.join(to)).unwrap(),
+        ["date", unix] => {
+            env.retain(|(k, _)| k != "GIT_AUTHOR_DATE" && k != "GIT_COMMITTER_DATE");
+            env.push(("GIT_AUTHOR_DATE".into(), format!("{unix} +0000")));
+            env.push(("GIT_COMMITTER_DATE".into(), format!("{unix} +0000")));
+        }
+        other => panic!("unknown scenario operation: {other:?}"),
+    }
+}
+
+#[cfg(unix)]
+fn make_executable(path: &Path) {
+    use std::os::unix::fs::PermissionsExt;
+    fs::set_permissions(path, fs::Permissions::from_mode(0o755)).unwrap();
+}
+
+#[cfg(unix)]
+fn make_symlink(target: &str, link: &Path) {
+    std::os::unix::fs::symlink(target, link).unwrap();
 }

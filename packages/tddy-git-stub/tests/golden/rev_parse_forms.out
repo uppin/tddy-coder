@@ -1,0 +1,197 @@
+$ git init -q -b main
+[exit 0]
+$ git add a.txt sub/b.txt
+[exit 0]
+$ git commit -q -m first
+[exit 0]
+$ git add a.txt
+[exit 0]
+$ git commit -q -m second
+[exit 0]
+$ git add a.txt
+[exit 0]
+$ git commit -q -m third
+[exit 0]
+$ git rev-parse HEAD
+87788ee0a83579ecef6db47c2e525cd4261bba88
+[exit 0]
+$ git rev-parse main
+87788ee0a83579ecef6db47c2e525cd4261bba88
+[exit 0]
+$ git rev-parse refs/heads/main
+87788ee0a83579ecef6db47c2e525cd4261bba88
+[exit 0]
+$ git rev-parse heads/main
+87788ee0a83579ecef6db47c2e525cd4261bba88
+[exit 0]
+$ git rev-parse HEAD~1
+efd9541877275aef32ee22a59e3d5af29ff53f1e
+[exit 0]
+$ git rev-parse HEAD~2
+fd8aae7bc5a4aeca968fb5b0b51a01c0d17e4ae2
+[exit 0]
+$ git rev-parse HEAD^
+efd9541877275aef32ee22a59e3d5af29ff53f1e
+[exit 0]
+$ git rev-parse HEAD^1
+efd9541877275aef32ee22a59e3d5af29ff53f1e
+[exit 0]
+$ git rev-parse HEAD^0
+87788ee0a83579ecef6db47c2e525cd4261bba88
+[exit 0]
+$ git rev-parse HEAD~3
+HEAD~3
+[exit 128]
+$ git rev-parse HEAD^2
+HEAD^2
+[exit 128]
+$ git rev-parse HEAD^{commit}
+87788ee0a83579ecef6db47c2e525cd4261bba88
+[exit 0]
+$ git rev-parse HEAD^{tree}
+86a9ba0b8f4e307cbc603c971050f94a586fccde
+[exit 0]
+$ git rev-parse HEAD~1^{tree}
+d5c7a9030df5e76845078fdaaa1ef01822ae05f2
+[exit 0]
+$ git rev-parse HEAD:a.txt
+8510665149157c2bc901848c3e0b746954e9cbd9
+[exit 0]
+$ git rev-parse HEAD:sub
+3db3aa529af33f55f038ad50d70c686d6757af32
+[exit 0]
+$ git rev-parse HEAD:sub/b.txt
+f719efd430d52bcfc8566a43b2eb655688d38871
+[exit 0]
+$ git rev-parse HEAD:nosuch
+HEAD:nosuch
+[exit 128]
+$ git rev-parse :a.txt
+8510665149157c2bc901848c3e0b746954e9cbd9
+[exit 0]
+$ git rev-parse @
+87788ee0a83579ecef6db47c2e525cd4261bba88
+[exit 0]
+$ git rev-parse --short HEAD
+87788ee
+[exit 0]
+$ git rev-parse --short=10 HEAD
+87788ee0a8
+[exit 0]
+$ git rev-parse --short=4 HEAD
+8778
+[exit 0]
+$ git rev-parse --verify HEAD
+87788ee0a83579ecef6db47c2e525cd4261bba88
+[exit 0]
+$ git rev-parse --verify main
+87788ee0a83579ecef6db47c2e525cd4261bba88
+[exit 0]
+$ git rev-parse --verify nosuch
+[exit 128]
+$ git rev-parse --verify --quiet nosuch
+[exit 1]
+$ git rev-parse -q --verify HEAD~1
+efd9541877275aef32ee22a59e3d5af29ff53f1e
+[exit 0]
+$ git rev-parse --verify HEAD~9
+[exit 128]
+$ git rev-parse --verify HEAD main
+[exit 128]
+$ git rev-parse --verify --short HEAD
+87788ee
+[exit 0]
+$ git rev-parse --abbrev-ref HEAD
+main
+[exit 0]
+$ git rev-parse --abbrev-ref main
+main
+[exit 0]
+$ git rev-parse --symbolic-full-name HEAD
+refs/heads/main
+[exit 0]
+$ git rev-parse --symbolic-full-name main
+refs/heads/main
+[exit 0]
+$ git rev-parse nosuch
+nosuch
+[exit 128]
+$ git rev-parse HEAD nosuch
+87788ee0a83579ecef6db47c2e525cd4261bba88
+nosuch
+[exit 128]
+$ git rev-parse --git-dir
+.git
+[exit 0]
+$ git rev-parse --git-common-dir
+.git
+[exit 0]
+$ git rev-parse --absolute-git-dir
+$ROOT/.git
+[exit 0]
+$ git rev-parse --path-format=absolute --git-dir
+$ROOT/.git
+[exit 0]
+$ git rev-parse --path-format=absolute --git-common-dir
+$ROOT/.git
+[exit 0]
+$ git rev-parse --git-path HEAD
+.git/HEAD
+[exit 0]
+$ git rev-parse --git-path info/exclude
+.git/info/exclude
+[exit 0]
+$ git rev-parse --git-path objects
+.git/objects
+[exit 0]
+$ git rev-parse --path-format=absolute --git-path HEAD
+$ROOT/.git/HEAD
+[exit 0]
+$ git rev-parse --show-toplevel
+$ROOT
+[exit 0]
+$ git rev-parse --show-prefix
+[exit 0]
+$ git rev-parse --show-cdup
+[exit 0]
+$ git rev-parse --is-inside-work-tree
+true
+[exit 0]
+$ git rev-parse --is-inside-git-dir
+false
+[exit 0]
+$ git rev-parse --is-bare-repository
+false
+[exit 0]
+$ git -C sub rev-parse --show-toplevel
+$ROOT
+[exit 0]
+$ git -C sub rev-parse --show-prefix
+sub/
+[exit 0]
+$ git -C sub rev-parse --show-cdup
+../
+[exit 0]
+$ git -C sub rev-parse --git-dir
+$ROOT/.git
+[exit 0]
+$ git -C sub rev-parse --git-common-dir
+../.git
+[exit 0]
+$ git -C sub rev-parse --git-path HEAD
+../.git/HEAD
+[exit 0]
+$ git -C sub rev-parse --is-inside-work-tree
+true
+[exit 0]
+$ git -C .git rev-parse --is-inside-work-tree
+false
+[exit 0]
+$ git -C .git rev-parse --is-inside-git-dir
+true
+[exit 0]
+$ git -C .git rev-parse --git-dir
+.
+[exit 0]
+$ git -C .git rev-parse --show-toplevel
+[exit 128]

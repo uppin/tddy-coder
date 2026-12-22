@@ -1,0 +1,107 @@
+//! `git ls-files [-c] [-s] [-u] [-m] [-d] [-o] [--exclude-standard] [-z] [--] [<pathspec>…]`
+
+use crate::args::{unsupported, Args, Tok};
+use crate::cx::Cx;
+use crate::fail::R;
+use crate::ignore::Ignore;
+use crate::index;
+use crate::pathspec::Pathspec;
+use crate::quote::quote_path;
+use crate::repo::Repo;
+use crate::workdir;
+
+#[derive(Default)]
+struct Options {
+    cached: bool,
+    stage: bool,
+    unmerged: bool,
+    modified: bool,
+    deleted: bool,
+    others: bool,
+    exclude_standard: bool,
+    nul: bool,
+}
+
+pub fn run(cx: &Cx, args: &[String]) -> R<()> {
+    let mut o = Options::default();
+    let mut specs: Vec<String> = Vec::new();
+    let mut a = Args::new(args);
+    while let Some(tok) = a.next() {
+        match tok {
+            Tok::Short('c') | Tok::Long("cached", None) => o.cached = true,
+            Tok::Short('s') | Tok::Long("stage", None) => o.stage = true,
+            Tok::Short('u') | Tok::Long("unmerged", None) => o.unmerged = true,
+            Tok::Short('m') | Tok::Long("modified", None) => o.modified = true,
+            Tok::Short('d') | Tok::Long("deleted", None) => o.deleted = true,
+            Tok::Short('o') | Tok::Long("others", None) => o.others = true,
+            Tok::Long("exclude-standard", None) => o.exclude_standard = true,
+            Tok::Short('z') => o.nul = true,
+            Tok::DashDash => {}
+            Tok::Pos(p) => specs.push(p.to_string()),
+            other => return Err(unsupported("ls-files", other)),
+        }
+    }
+    let repo = Repo::discover(cx)?;
+    repo.work_tree()?;
+    let prefix = repo.prefix().unwrap_or_default();
+    let pathspec = Pathspec::parse(&repo, &specs)?;
+    let idx = index::load(&repo)?;
+    let mut lines: Vec<String> = Vec::new();
+    let only_state = o.modified || o.deleted || o.others || o.unmerged;
+    let listing_cached = o.cached || o.stage || !only_state;
+    if o.unmerged {
+        // Nothing is ever unmerged: the stub's index holds stage 0 only.
+    }
+    if listing_cached || o.modified || o.deleted {
+        for (path, entry) in &idx {
+            if !path.starts_with(&prefix) || !pathspec.matches(path) {
+                continue;
+            }
+            let on_disk = workdir::read_entry(&repo, path)?;
+            let gone = on_disk.is_none();
+            let changed = on_disk.as_ref() != Some(entry);
+            let shown = if o.stage {
+                format!(
+                    "{:06o} {} 0\t{}",
+                    entry.mode,
+                    entry.oid,
+                    name(&o, &path[prefix.len()..])
+                )
+            } else {
+                name(&o, &path[prefix.len()..])
+            };
+            // git checks each entry for deletion and then for modification; a deleted file is both.
+            if listing_cached && !o.modified && !o.deleted {
+                lines.push(shown.clone());
+            }
+            if o.deleted && gone {
+                lines.push(shown.clone());
+            }
+            if o.modified && changed {
+                lines.push(shown);
+            }
+        }
+    }
+    if o.others {
+        let ignore = Ignore::new(&repo);
+        let found = workdir::untracked(&repo, &idx, o.exclude_standard.then_some(&ignore), true)?;
+        for path in found {
+            if path.starts_with(&prefix) && pathspec.matches(path.trim_end_matches('/')) {
+                lines.push(name(&o, &path[prefix.len()..]));
+            }
+        }
+    }
+    let end = if o.nul { '\0' } else { '\n' };
+    for line in lines {
+        cx.out(&format!("{line}{end}"));
+    }
+    Ok(())
+}
+
+fn name(o: &Options, path: &str) -> String {
+    if o.nul {
+        path.to_string()
+    } else {
+        quote_path(path, false)
+    }
+}
