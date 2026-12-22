@@ -10,6 +10,5 @@ tddy_rust_crate(
     ],
     # `tddy-session-worktree`'s tests turn it on through a dev-dependency; cargo unifies it workspace-wide.
     crate_features = ["test-support"],
-    # Needs `tddy-testing-commons` (the whole core/sandbox graph): cargo still runs it.
-    excluded_tests = ["tests/session_repo_root_resolution_acceptance.rs"],
+    dev_deps = ["//packages/tddy-testing-commons"],
 )
