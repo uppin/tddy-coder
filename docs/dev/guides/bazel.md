@@ -195,6 +195,14 @@ A test that includes a source file with `include_str!(concat!(env!("CARGO_MANIFE
 to the test file instead (`include_str!("../src/x.rs")`): `CARGO_MANIFEST_DIR` is a runfiles-relative path under Bazel,
 and `include_str!` resolves a relative path against the source file.
 
+A test that starts a workspace binary names it in `test_bins = {"<bin>": "<label>"}`: the label joins the tests' `data` and
+`CARGO_BIN_EXE_<bin>` is set at compile time to its path relative to the runfiles root, where the tests run (`$(rootpath)`).
+That path breaks the moment a test hands the child another working directory, so such a test wraps it in
+`tddy_workspace_bins::absolute_program(env!("CARGO_BIN_EXE_<bin>"))`, which leaves cargo's absolute path alone. A label named
+like its binary (a bin-only package, `//packages/tddy-acp-stub`) also sets `TDDY_WORKSPACE_BIN_DIR` to its package, which is
+where `workspace_bin("<bin>")` looks; a `bin-<bin>` target is reached through `CARGO_BIN_EXE_*` only, and the two kinds
+must not mix over more than one package (the macro fails). Lesson 46.
+
 A test that runs `cargo` (`tddy-testing-commons`' `dependency_graph`) gets the toolchain's own: its label
 (`@rules_rust//rust/toolchain:current_cargo_files`) goes in `test_data` and `test_run_env = {"CARGO": "../$(rlocationpath <label>)"}`
 names it. `test_run_env` is the tests' run-time environment, unlike `rustc_env`. A test that runs cargo over the real
