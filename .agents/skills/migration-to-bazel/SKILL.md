@@ -377,10 +377,28 @@ Newest last. Each: what happened, the fix, the PR.
     runs cargo with `current_dir(<tempdir>)`, so the relative `CARGO` no longer resolved (`NotFound`): the test
     support canonicalizes a relative `CARGO` first (one Rust change, cargo-neutral). A test that runs cargo over
     the *real* workspace (`WorkspaceGraph::load()`) also needs every member's manifests and target files in the
-    runfiles: see the `tddy-daemon-extensions` TODO. (#1304)
+    runfiles: lesson 39. (#1304)
 38. **"Uses excluded crate X" is a promise that lifts the moment X is on Bazel, so grep the lists for it.** Moving
     `tddy-testing-commons` re-enabled eleven targets in four crates by deleting five `excluded` lines and a
     `unit_tests = False`, adding `dev_deps`. `grep -rn 'excluded crate\|excluded dev-dependency' docs/dev/todo`
     finds the next set. The in-crate tests that `unit_tests = False` dropped (`tddy-workflow-engine`) came back
     and passed; the macro option stays for the next crate that needs it. (#1304)
-
+39. **A test that reads sibling crates takes their cargo files as `test_data`, and the macro declares them.**
+    `tddy_rust_crate` declares `<name>-cargo-files` for every crate (`Cargo.toml`, `build.rs`, `src/**`, `tests/**`,
+    `benches/**`, `examples/**`, each glob `allow_empty`); the root `BUILD.bazel` holds two lists that together are the
+    workspace `members`: `_ON_BAZEL` (each crate's own filegroup) and `_OFF_BAZEL` (a root glob over the crates with
+    no `BUILD.bazel` yet, since a glob cannot cross into a package but does reach a directory that has none).
+    `//:workspace-cargo-files` is both plus the root `Cargo.toml` and `Cargo.lock`: `cargo metadata --no-deps`
+    over it, a scan of every crate's `src` (`one_ssh_spawn_site`) and the satellite tests all take it. A test that
+    reads a handful of named crates lists their filegroups instead (`tddy-core`'s three shape tests). **Every
+    crate-move node moves its crate from `_OFF_BAZEL` to `_ON_BAZEL` in the same PR.** `members` is not all
+    `packages/<name>`: `packages/tddy-desktop/src-tauri` is a member, and listing it as `tddy-desktop` made cargo fail
+    with "failed to load manifest for workspace member". Take the list from `Cargo.toml`, not `ls packages`. (#1306)
+40. **`Command::spawn` says `NotFound` for a missing working directory, not only for a missing program, and a
+    dependency's `CARGO_MANIFEST_DIR` is baked in at its own compile.** The satellite tests call
+    `WorkspaceGraph::load()`, which runs cargo in `env!("CARGO_MANIFEST_DIR")` *of `tddy-testing-commons`*: rustc
+    baked a sandbox path, gone at run time, so every test died with `run cargo metadata: NotFound` although
+    `CARGO` was right (a stand-in `CARGO` script was never even run). The macro's test-only fix (lesson 4) does not
+    reach a library compiled for other crates' tests; `tddy-testing-commons`' `rustc_env` sets its own
+    `CARGO_MANIFEST_DIR` to the package path. Look for this whenever a library reads its own manifest directory at
+    run time on behalf of its dependents. (#1306)

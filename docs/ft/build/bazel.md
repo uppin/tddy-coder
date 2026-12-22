@@ -14,6 +14,9 @@ crates. No product feature changes, and `tddy-build` (the product's own build en
   and exits 0 only when all pass.
 - A crate on Bazel builds as a library (and its binaries), with its in-crate tests and each
   `tests/*.rs` file as test targets — the same tests cargo runs, unchanged.
+- A test that reads the workspace as cargo sees it (an architecture test over sibling crates' manifests and
+  sources, `cargo metadata` over every member) runs too: every crate declares a `<name>-cargo-files` target,
+  and `//:workspace-cargo-files` gathers them all with the root manifest and lock.
 - A new worktree starts warm: the toolchain and crate downloads and the compiled actions of every
   other worktree are reused (shared caches under `~/.cache`, the action cache capped at 10 GB).
 - No `bazel-*` symlinks appear in the checkout, and nothing in the cargo build depends on Bazel.

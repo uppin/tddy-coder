@@ -1,0 +1,8 @@
+# build(bazel): give the architecture tests the sibling crates' sources they read (#bazel-rust-2 1/19)
+# Checked with: scripts/bazel-acceptance.sh bazel/acceptance/sibling-sources.txt
+test  //packages/tddy-core:test-core_facade_shape
+test  //packages/tddy-core:test-core_foundations_shape
+test  //packages/tddy-core:test-session_store_shape
+test  //packages/tddy-daemon-extensions:test-livekit_is_a_satellite
+test  //packages/tddy-daemon-extensions:test-telegram_is_a_satellite
+test  //packages/tddy-remote-shell:test-one_ssh_spawn_site

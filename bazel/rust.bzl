@@ -83,6 +83,19 @@ def tddy_rust_crate(
         visibility: visibility of the library and binaries.
     """
     crate_name = name.replace("-", "_")
+
+    # What cargo reads to find a package's targets, for the tests that run `cargo metadata` over the
+    # workspace or read a sibling crate's sources (`test_data = ["//packages/<krate>:<krate>-cargo-files"]`).
+    # Every pattern may match nothing (lesson 7: a package with no `benches/` has none).
+    native.filegroup(
+        name = name + "-cargo-files",
+        srcs = native.glob(
+            ["Cargo.toml", "build.rs", "src/**", "tests/**", "benches/**", "examples/**"],
+            allow_empty = True,
+        ),
+        visibility = ["//visibility:public"],
+    )
+
     srcs = native.glob(["src/**/*.rs"])
     package_files = native.glob(["**"], exclude = _NOT_PACKAGE_FILES)
     compile_data = _without(package_files, srcs)

@@ -13,7 +13,6 @@ still runs every one of them (`./test -p tddy-remote-shell`, CI).
 | Test | Why it is left out |
 |---|---|
 | `packages/tddy-remote-shell/tests/coder_shell_acceptance.rs` | spawns a child process |
-| `packages/tddy-remote-shell/tests/one_ssh_spawn_site.rs` | spawns a child process |
 | `packages/tddy-remote-shell/tests/shell_contract.rs` | spawns a child process |
 | `packages/tddy-remote-shell/tests/ssh_shell_acceptance.rs` | spawns a child process |
 
