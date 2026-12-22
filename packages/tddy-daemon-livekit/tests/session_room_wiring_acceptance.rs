@@ -9,7 +9,6 @@
 //! Real git repositories in temp directories, no LiveKit and no timers.
 
 use std::path::Path;
-use std::process::Command;
 
 use pretty_assertions::assert_eq;
 use tddy_daemon_livekit::session_room::{
@@ -64,7 +63,7 @@ fn a_session_worktree(root: &Path) {
 }
 
 fn git(cwd: &Path, args: &[&str]) -> String {
-    let output = Command::new("git")
+    let output = tddy_workspace_bins::git_stub::command()
         .args(args)
         .current_dir(cwd)
         .output()

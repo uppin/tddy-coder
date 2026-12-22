@@ -168,7 +168,7 @@ fn a_daemon_named(
 // ── the projects and sessions ────────────────────────────────────────────────────────────────
 
 fn git(cwd: &Path, args: &[&str]) {
-    let status = std::process::Command::new("git")
+    let status = tddy_workspace_bins::git_stub::command()
         .args(args)
         .current_dir(cwd)
         .env("GIT_AUTHOR_NAME", "Test")
@@ -181,7 +181,7 @@ fn git(cwd: &Path, args: &[&str]) {
 }
 
 fn git_stdout(cwd: &Path, args: &[&str]) -> String {
-    let out = std::process::Command::new("git")
+    let out = tddy_workspace_bins::git_stub::command()
         .args(args)
         .current_dir(cwd)
         .output()

@@ -265,7 +265,7 @@ impl tddy_actions::tool::ToolHost for APathHost {
 fn a_registered_project(sessions_base: &Path) -> tempfile::TempDir {
     let repo_dir = tempfile::tempdir().unwrap();
     let run = |args: &[&str]| {
-        std::process::Command::new("git")
+        tddy_workspace_bins::git_stub::command()
             .args(args)
             .current_dir(repo_dir.path())
             .env("GIT_AUTHOR_NAME", "Test")

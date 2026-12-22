@@ -3,7 +3,6 @@
 //! clone standing in for whoever else pushes.
 
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 use pretty_assertions::assert_eq;
 use tddy_worktree_service::worktree_sync::{
@@ -11,7 +10,7 @@ use tddy_worktree_service::worktree_sync::{
 };
 
 fn git(dir: &Path, args: &[&str]) -> String {
-    let out = Command::new("git")
+    let out = tddy_workspace_bins::git_stub::command()
         .args(args)
         .current_dir(dir)
         .env("GIT_AUTHOR_NAME", "dev")

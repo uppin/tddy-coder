@@ -252,7 +252,7 @@ fn a_codebase_host_in_a_common_room() -> ACodebaseHostInACommonRoom {
 /// A git repository whose `origin` is itself, so a worktree can be cut without a server.
 fn create_test_repo_with_origin(dir: &Path) {
     let git = |args: &[&str]| {
-        let status = std::process::Command::new("git")
+        let status = tddy_workspace_bins::git_stub::command()
             .args(args)
             .current_dir(dir)
             .status()

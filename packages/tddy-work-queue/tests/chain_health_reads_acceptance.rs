@@ -4,7 +4,6 @@
 
 use std::collections::{HashMap, VecDeque};
 use std::path::Path;
-use std::process::Command;
 use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
@@ -83,7 +82,7 @@ fn a_commit_json(sha: &str, subject: &str) -> String {
 }
 
 fn git(dir: &Path, args: &[&str]) {
-    let out = Command::new("git")
+    let out = tddy_workspace_bins::git_stub::command()
         .args(args)
         .current_dir(dir)
         .env("GIT_AUTHOR_NAME", "dev")

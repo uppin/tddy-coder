@@ -192,7 +192,7 @@ fn true_bin() -> String {
 
 /// Runs `git` in `dir` with a fixed identity, so a machine with no git config still commits.
 fn git(dir: &Path, args: &[&str]) {
-    let output = std::process::Command::new("git")
+    let output = tddy_workspace_bins::git_stub::command()
         .args(args)
         .current_dir(dir)
         .env("GIT_AUTHOR_NAME", "Test")
@@ -214,7 +214,7 @@ fn git(dir: &Path, args: &[&str]) {
 /// whose git could not run reports `head_commit: ""`, so an unchecked helper would hand back `""`
 /// too and an assertion would compare one failure against another.
 fn head_commit_of(dir: &Path) -> String {
-    let output = std::process::Command::new("git")
+    let output = tddy_workspace_bins::git_stub::command()
         .args(["rev-parse", "HEAD"])
         .current_dir(dir)
         .output()

@@ -254,7 +254,7 @@ fn a_record_never_carries_an_environment_value_or_a_secret_looking_argument() {
     let recorder = a_recorder_writing_to(&record);
 
     // When it runs `git version` with arguments that carry credentials and an environment value
-    let mut command = Command::new("git");
+    let mut command = tddy_workspace_bins::git_stub::command();
     command
         .args([
             "-c",
@@ -315,14 +315,20 @@ fn a_second_run_appends_to_the_record_instead_of_replacing_it() {
     let directory = tempfile::tempdir().expect("a temporary directory");
     let record = a_record_file_in(directory.path());
     a_recorder_writing_to(&record)
-        .output("first", Command::new("git").arg("version"))
+        .output(
+            "first",
+            tddy_workspace_bins::git_stub::command().arg("version"),
+        )
         .expect("git version runs");
     let first_runs_bytes = std::fs::read(&record).expect("the record file");
     assert!(!first_runs_bytes.is_empty(), "the first run wrote nothing");
 
     // When a second run opens the same file and starts a process
     a_recorder_writing_to(&record)
-        .output("second", Command::new("git").arg("version"))
+        .output(
+            "second",
+            tddy_workspace_bins::git_stub::command().arg("version"),
+        )
         .expect("git version runs");
 
     // Then the first run's lines are still first, byte for byte, and the second run's follow

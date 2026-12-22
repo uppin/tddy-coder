@@ -165,7 +165,7 @@ async fn a_stub_daemon() -> AStubDaemon {
 fn a_repo_with_origin() -> TempDir {
     let repo = tempfile::tempdir().expect("a temporary repository");
     let git = |args: &[&str]| {
-        let status = std::process::Command::new("git")
+        let status = tddy_workspace_bins::git_stub::command()
             .args(args)
             .current_dir(repo.path())
             .env("GIT_AUTHOR_NAME", "Test")

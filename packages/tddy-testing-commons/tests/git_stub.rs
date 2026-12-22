@@ -162,3 +162,22 @@ fn dropping_the_marker_restores_the_stub() {
         Some(OsString::from("/the/stub"))
     );
 }
+
+#[test]
+fn the_variable_is_the_one_tddy_git_exec_reads() {
+    // Then
+    assert_eq!(tddy_workspace_bins::git_stub::GIT_BIN_ENV, GIT_BIN_ENV);
+}
+
+#[test]
+fn a_relative_variable_names_a_program_below_the_working_directory() {
+    // Given
+    let _env = Env::take().set(GIT_BIN_ENV, "bin/the-stub");
+    // When
+    let program = git_stub::program();
+    // Then
+    assert_eq!(
+        program,
+        std::env::current_dir().unwrap().join("bin/the-stub")
+    );
+}

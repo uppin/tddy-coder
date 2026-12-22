@@ -169,7 +169,7 @@ impl ADaemonWithATarget {
         let repo = self.the_projects_clone_on_the_target();
         std::fs::create_dir_all(&repo).unwrap();
         let run = |args: &[&str]| {
-            let ran = Command::new("git")
+            let ran = tddy_workspace_bins::git_stub::command()
                 .args(args)
                 .env("GIT_AUTHOR_NAME", "Test")
                 .env("GIT_AUTHOR_EMAIL", "t@t.com")

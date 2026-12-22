@@ -100,7 +100,7 @@ fn register_project(projects_dir: &std::path::Path, repo_path: &std::path::Path)
 
 fn create_test_repo_with_origin(dir: &std::path::Path) {
     let run = |args: &[&str]| {
-        std::process::Command::new("git")
+        tddy_workspace_bins::git_stub::command()
             .args(args)
             .current_dir(dir)
             .env("GIT_AUTHOR_NAME", "Test")

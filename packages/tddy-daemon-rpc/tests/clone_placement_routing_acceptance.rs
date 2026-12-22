@@ -12,7 +12,6 @@
 //! Feature doc: docs/ft/coder/managed-codebase-subagents.md § A daemon-run conversation of a `clone`-placed agent
 
 use std::path::{Path, PathBuf};
-use std::process::Command;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -108,7 +107,7 @@ impl CodingAgentLauncher for WritingLauncher {
 }
 
 fn git(dir: &Path, args: &[&str]) -> String {
-    let out = Command::new("git")
+    let out = tddy_workspace_bins::git_stub::command()
         .arg("-C")
         .arg(dir)
         .args(args)

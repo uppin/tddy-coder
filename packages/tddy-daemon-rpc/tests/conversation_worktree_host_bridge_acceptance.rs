@@ -5,7 +5,6 @@
 //! Feature: docs/ft/coder/managed-codebase-subagents.md
 
 use std::path::Path;
-use std::process::Command;
 
 use pretty_assertions::assert_eq;
 use prost::Message as _;
@@ -175,7 +174,7 @@ async fn a_relayed_call_naming_another_session_is_refused() {
 }
 
 fn git(dir: &Path, args: &[&str]) {
-    let out = Command::new("git")
+    let out = tddy_workspace_bins::git_stub::command()
         .args(args)
         .current_dir(dir)
         .output()

@@ -1,0 +1,108 @@
+//! The git every test runs (`#bazel-rust-2` 8/19): the stub, never the host's `git`.
+//!
+//! [`program`] is `TDDY_GIT_BIN` when set (`./test`, CI and Bazel set it), else `tddy-git-stub` in the
+//! workspace bin dir of the running test's profile. A missing stub panics naming
+//! `cargo build -p tddy-git-stub`; there is no fall back to `git` on `PATH`.
+//!
+//! [`host_git_until`] is the transitional marker for a test whose git use the stub does not cover
+//! yet: it points `TDDY_GIT_BIN` at the host `git` for that test and names the stub node that moves
+//! it. The last stub node deletes it.
+//!
+//! This lives in `tddy-workspace-bins`, which has no dependencies, rather than in
+//! `tddy-testing-commons` (which re-exports it): `tddy-testing-commons` depends on `tddy-core`,
+//! `tddy-sandbox` and `tddy-task`, so a test of any of those crates could not take it as a
+//! dev-dependency under Bazel (a dependency cycle). Every crate whose tests run a workspace binary
+//! already takes this crate.
+
+use std::ffi::OsString;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+use crate::{absolute_program, workspace_bin};
+
+/// The variable that names the git executable (`tddy_git_exec::GIT_BIN_ENV`, which has a test pinning
+/// the two to the same string).
+pub const GIT_BIN_ENV: &str = "TDDY_GIT_BIN";
+
+/// The workspace binary name of the stub.
+pub const STUB_BIN: &str = "tddy-git-stub";
+
+/// The git program tests run: `TDDY_GIT_BIN` (made absolute: Bazel names it relative to the runfiles
+/// root), else the built stub.
+pub fn program() -> PathBuf {
+    match std::env::var(GIT_BIN_ENV) {
+        Ok(value) if !value.is_empty() => PathBuf::from(absolute_program(&value)),
+        _ => the_built_stub(),
+    }
+}
+
+fn the_built_stub() -> PathBuf {
+    let stub = workspace_bin(STUB_BIN);
+    if stub.is_file() {
+        return stub;
+    }
+    panic!(
+        "{} is not built — `cargo build -p tddy-git-stub` builds the stub git every test runs \
+         (`./test` builds it and exports {GIT_BIN_ENV}); `git` on PATH is never used",
+        stub.display()
+    );
+}
+
+/// A `std::process::Command` on [`program`].
+pub fn command() -> Command {
+    Command::new(program())
+}
+
+/// Restores `TDDY_GIT_BIN` to what it was when dropped.
+#[must_use = "the host git is used only while the guard lives"]
+pub struct HostGitGuard {
+    previous: Option<OsString>,
+    node: &'static str,
+}
+
+impl HostGitGuard {
+    /// The stub node that moves this test onto the stub.
+    pub fn node(&self) -> &'static str {
+        self.node
+    }
+}
+
+impl Drop for HostGitGuard {
+    fn drop(&mut self) {
+        match self.previous.take() {
+            Some(value) => std::env::set_var(GIT_BIN_ENV, value),
+            None => std::env::remove_var(GIT_BIN_ENV),
+        }
+    }
+}
+
+/// Run the rest of this test against the host `git` until stub node `node` lands.
+///
+/// The host git is the first executable file named `git` on `PATH`; a host without one panics.
+pub fn host_git_until(node: &'static str) -> HostGitGuard {
+    let host = the_host_git().unwrap_or_else(|| {
+        panic!("host_git_until({node:?}): no `git` executable on PATH to lend this test")
+    });
+    let previous = std::env::var_os(GIT_BIN_ENV);
+    std::env::set_var(GIT_BIN_ENV, host);
+    HostGitGuard { previous, node }
+}
+
+fn the_host_git() -> Option<PathBuf> {
+    let path = std::env::var_os("PATH")?;
+    std::env::split_paths(&path)
+        .map(|dir| dir.join("git"))
+        .find(|candidate| is_executable(candidate))
+}
+
+#[cfg(unix)]
+fn is_executable(path: &Path) -> bool {
+    use std::os::unix::fs::PermissionsExt;
+    path.metadata()
+        .is_ok_and(|meta| meta.is_file() && meta.permissions().mode() & 0o111 != 0)
+}
+
+#[cfg(not(unix))]
+fn is_executable(path: &Path) -> bool {
+    path.is_file()
+}

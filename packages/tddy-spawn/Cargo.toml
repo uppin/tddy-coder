@@ -43,6 +43,7 @@ tddy-git-exec = { path = "../tddy-git-exec" }
 libc = "0.2"
 
 [dev-dependencies]
+tddy-workspace-bins = { path = "../tddy-workspace-bins" }
 # `#fs-port`: the direct-disk-io guard and `MemFs` for this crate's tests.
 tddy-fs = { path = "../tddy-fs", features = ["testing"] }
 # `coder_log_config_yaml`'s round-trip test parses the child config with the child's own type, so

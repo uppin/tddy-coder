@@ -3,7 +3,6 @@
 //! escape the repos base, missing input, unknown callers and a clone that cannot run.
 
 use std::path::{Path, PathBuf};
-use std::process::Command;
 use std::sync::Arc;
 
 use tddy_daemon_kernel::config::DaemonConfig;
@@ -26,7 +25,7 @@ type UserResolver = Arc<dyn Fn(&str) -> Option<String> + Send + Sync>;
 const MAPPED_GITHUB_USER: &str = "testuser";
 
 fn run_git(cwd: &Path, args: &[&str]) {
-    let st = Command::new("git")
+    let st = tddy_workspace_bins::git_stub::command()
         .current_dir(cwd)
         .args(args)
         .status()

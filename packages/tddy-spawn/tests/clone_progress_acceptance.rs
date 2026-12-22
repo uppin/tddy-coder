@@ -22,7 +22,7 @@ fn the_current_os_user() -> String {
 }
 
 fn git(cwd: &Path, args: &[&str]) {
-    let status = Command::new("git")
+    let status = tddy_workspace_bins::git_stub::command()
         .args([
             "-c",
             "user.name=t",

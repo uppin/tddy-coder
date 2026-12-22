@@ -6,7 +6,6 @@
 //! its mistake.
 
 use std::path::Path;
-use std::process::Command;
 use std::time::Duration;
 
 use pretty_assertions::assert_eq;
@@ -39,7 +38,7 @@ fn an_unborn_repository(root: &Path) {
 }
 
 fn git(cwd: &Path, args: &[&str]) -> String {
-    let output = Command::new("git")
+    let output = tddy_workspace_bins::git_stub::command()
         .args(args)
         .current_dir(cwd)
         .output()

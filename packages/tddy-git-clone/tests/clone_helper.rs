@@ -16,7 +16,7 @@ use std::time::{Duration, Instant};
 const A_CLONE_THAT_HANGS: Duration = Duration::from_secs(60);
 
 fn git(cwd: &Path, args: &[&str]) {
-    let status = Command::new("git")
+    let status = tddy_workspace_bins::git_stub::command()
         .args([
             "-c",
             "user.name=t",

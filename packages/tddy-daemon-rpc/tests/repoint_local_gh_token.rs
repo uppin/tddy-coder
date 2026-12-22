@@ -12,7 +12,6 @@
 
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 use std::sync::Arc;
 
 use tddy_core::changeset::{Changeset, WorkItem, WorkQueue};
@@ -37,7 +36,7 @@ const NODE: &str = "n1";
 const NODE_BRANCH: &str = "feature/stack/n1";
 
 fn git(dir: &Path, args: &[&str]) {
-    let out = Command::new("git")
+    let out = tddy_workspace_bins::git_stub::command()
         .current_dir(dir)
         .args(args)
         .output()

@@ -5,7 +5,6 @@
 
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 use tddy_git::try_find_existing_worktree_for_branch_ref;
 
@@ -28,7 +27,7 @@ fn a_repo_with_trunk_main(repo: &Path) {
 }
 
 fn run(cwd: &Path, args: &[&str]) {
-    let output = Command::new("git")
+    let output = tddy_workspace_bins::git_stub::command()
         .args(args)
         .current_dir(cwd)
         .output()
@@ -41,7 +40,7 @@ fn run(cwd: &Path, args: &[&str]) {
 }
 
 fn the_trunk_tip(repo: &Path) -> String {
-    let output = Command::new("git")
+    let output = tddy_workspace_bins::git_stub::command()
         .args(["rev-parse", "main"])
         .current_dir(repo)
         .output()
@@ -162,7 +161,7 @@ fn the_branchs_own_worktree_is_returned_when_a_home_shares_its_tip() {
 }
 
 fn head_of(worktree: &Path) -> String {
-    let output = Command::new("git")
+    let output = tddy_workspace_bins::git_stub::command()
         .args(["rev-parse", "HEAD"])
         .current_dir(worktree)
         .output()

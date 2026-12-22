@@ -10,7 +10,6 @@
 //! Feature: docs/ft/daemon/session-agent-roster.md § Coding agents (what a headless conversation leaves on disk)
 
 use std::path::{Path, PathBuf};
-use std::process::Command;
 use std::sync::Arc;
 
 use serial_test::serial;
@@ -95,7 +94,7 @@ impl CodingAgentLauncher for PlanningLauncher {
 }
 
 fn git(dir: &Path, args: &[&str]) {
-    let out = Command::new("git")
+    let out = tddy_workspace_bins::git_stub::command()
         .arg("-C")
         .arg(dir)
         .args(args)

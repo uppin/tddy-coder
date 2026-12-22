@@ -3,7 +3,6 @@
 //! Feature: docs/ft/coder/managed-codebase-subagents.md § A rewind takes the worktree back
 
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 use pretty_assertions::assert_eq;
 use serde_json::json;
@@ -200,7 +199,7 @@ async fn reset_on_a_conversation_without_a_worktree_reports_no_worktree() {
 }
 
 fn short_head(root: &Path) -> String {
-    let out = Command::new("git")
+    let out = tddy_workspace_bins::git_stub::command()
         .args(["rev-parse", "--short", "HEAD"])
         .current_dir(root)
         .output()
@@ -212,7 +211,7 @@ fn short_head(root: &Path) -> String {
 }
 
 fn git(dir: &Path, args: &[&str]) {
-    let out = Command::new("git")
+    let out = tddy_workspace_bins::git_stub::command()
         .args(args)
         .current_dir(dir)
         .output()

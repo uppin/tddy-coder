@@ -19,7 +19,6 @@
 //! PRD: docs/ft/daemon/agent-context-sync.md § Acceptance Criteria.
 
 use std::path::Path;
-use std::process::Command;
 
 use pretty_assertions::assert_eq;
 use tddy_session_files::context_files::{
@@ -66,7 +65,7 @@ fn a_worktree() -> AWorktree {
 
 impl AWorktree {
     fn git(&self, args: &[&str]) -> &Self {
-        let out = Command::new("git")
+        let out = tddy_workspace_bins::git_stub::command()
             .args(args)
             .current_dir(self.path())
             .output()

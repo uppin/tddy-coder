@@ -3,14 +3,13 @@
 //! were cut. feat/three rewrote f.txt's first line; the fix rewrites it too.
 
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 use pretty_assertions::assert_eq;
 use tddy_work_queue::commit_flow::{CommitFlow, CommitSource, ItemBranch, Prediction};
 use tddy_work_queue::lineage::LineEndpoint;
 
 fn git(dir: &Path, args: &[&str]) -> String {
-    let out = Command::new("git")
+    let out = tddy_workspace_bins::git_stub::command()
         .args(args)
         .current_dir(dir)
         .env("GIT_AUTHOR_NAME", "dev")

@@ -4,7 +4,6 @@
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 use std::sync::Arc;
 
 use tddy_daemon_kernel::config::DaemonConfig;
@@ -27,7 +26,7 @@ const PROJECT_ID: &str = "11111111-2222-4333-8444-555555555555";
 const MAPPED_GITHUB_USER: &str = "testuser";
 
 fn run_git(cwd: &Path, args: &[&str]) {
-    let st = Command::new("git")
+    let st = tddy_workspace_bins::git_stub::command()
         .current_dir(cwd)
         .args(args)
         .status()

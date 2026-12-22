@@ -86,7 +86,7 @@ impl SessionStarter for AStarterReportingTheBranchHeld {
 /// A git repo whose `origin` is itself, so the branch pick can list refs with no server.
 fn create_test_repo_with_origin(dir: &Path) {
     let run = |args: &[&str]| {
-        std::process::Command::new("git")
+        tddy_workspace_bins::git_stub::command()
             .args(args)
             .current_dir(dir)
             .env("GIT_AUTHOR_NAME", "Test")

@@ -1,7 +1,6 @@
 //! ConnectionService worktree RPCs (`ListWorktreesForProject`, `RemoveWorktree`).
 
 use std::path::PathBuf;
-use std::process::Command;
 use std::sync::Arc;
 
 use tddy_daemon_kernel::config::DaemonConfig;
@@ -46,7 +45,7 @@ fn test_service(sessions_base: PathBuf, os_user: &str) -> WorktreeServiceImpl {
 }
 
 fn require_git() {
-    let ok = Command::new("git")
+    let ok = tddy_workspace_bins::git_stub::command()
         .arg("--version")
         .status()
         .map(|s| s.success())
@@ -55,7 +54,7 @@ fn require_git() {
 }
 
 fn run_git(cwd: &std::path::Path, args: &[&str]) {
-    let st = Command::new("git")
+    let st = tddy_workspace_bins::git_stub::command()
         .current_dir(cwd)
         .args(args)
         .status()
@@ -512,7 +511,7 @@ async fn restore_session_worktree_recreates_worktree_from_changeset() {
         resp.worktree_path
     );
 
-    let listed = Command::new("git")
+    let listed = tddy_workspace_bins::git_stub::command()
         .current_dir(&main_repo_path)
         .args(["worktree", "list"])
         .output()

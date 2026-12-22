@@ -24,7 +24,7 @@ const ORCHESTRATOR: &str = "orchestrator-1";
 const CHILD_BRANCH: &str = "feature/stack/child";
 
 fn git(dir: &Path, args: &[&str]) {
-    let out = Command::new("git")
+    let out = tddy_workspace_bins::git_stub::command()
         .current_dir(dir)
         .args(args)
         .output()

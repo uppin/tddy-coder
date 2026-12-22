@@ -147,7 +147,7 @@ fn claude_yaml_without_branch_name_required() -> String {
 
 /// The branch `worktree` has checked out.
 fn the_branch_checked_out_in(worktree: &std::path::Path) -> String {
-    let out = std::process::Command::new("git")
+    let out = tddy_workspace_bins::git_stub::command()
         .args(["rev-parse", "--abbrev-ref", "HEAD"])
         .current_dir(worktree)
         .output()

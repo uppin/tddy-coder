@@ -5,7 +5,6 @@
 #![allow(dead_code)] // each suite uses a different slice of this module
 
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 use tddy_subagent_worktree::{
     ConversationId, ConversationWorktree, ConversationWorktrees, SyncOutcome, WorktreeError,
@@ -335,7 +334,7 @@ pub fn subjects_after(root: &Path, base: &str, branch: &str) -> Vec<String> {
 }
 
 pub fn git(dir: &Path, args: &[&str]) -> String {
-    let out = Command::new("git")
+    let out = tddy_workspace_bins::git_stub::command()
         .args(args)
         .current_dir(dir)
         .output()

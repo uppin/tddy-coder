@@ -56,7 +56,7 @@ fn a_caller_token() -> &'static str {
 }
 
 fn git(cwd: &Path, args: &[&str]) -> String {
-    let out = std::process::Command::new("git")
+    let out = tddy_workspace_bins::git_stub::command()
         .args(args)
         .current_dir(cwd)
         .env("GIT_AUTHOR_NAME", "Test")

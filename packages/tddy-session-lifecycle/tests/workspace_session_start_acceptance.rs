@@ -21,7 +21,6 @@
 //!    docs/ft/daemon/session-agent-roster.md).
 
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 use tddy_rpc::Request;
 use tddy_service::proto::session::{
@@ -61,7 +60,7 @@ fn a_git_repo_with_two_branches() -> tempfile::TempDir {
 }
 
 fn run_git(cwd: &Path, args: &[&str]) {
-    let status = Command::new("git")
+    let status = tddy_workspace_bins::git_stub::command()
         .args(args)
         .current_dir(cwd)
         .status()
@@ -70,7 +69,7 @@ fn run_git(cwd: &Path, args: &[&str]) {
 }
 
 fn git_stdout(cwd: &Path, args: &[&str]) -> String {
-    let out = Command::new("git")
+    let out = tddy_workspace_bins::git_stub::command()
         .args(args)
         .current_dir(cwd)
         .output()

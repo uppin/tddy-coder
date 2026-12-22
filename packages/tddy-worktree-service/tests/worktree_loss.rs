@@ -6,7 +6,6 @@
 //! (`LocalShell`), so both readers are asked about one worktree and must agree.
 
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 use pretty_assertions::assert_eq;
 use rstest::rstest;
@@ -18,7 +17,7 @@ use tddy_worktree_service::worktree_loss::{
 use tddy_worktree_service::worktree_sync::{CommitLine, DirtyChange, DirtyFile};
 
 fn git(dir: &Path, args: &[&str]) -> String {
-    let out = Command::new("git")
+    let out = tddy_workspace_bins::git_stub::command()
         .args(args)
         .current_dir(dir)
         .env("GIT_AUTHOR_NAME", "dev")

@@ -7,7 +7,6 @@
 
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 use tddy_changeset::changeset::{read_changeset, write_changeset, Changeset};
 use tddy_session_worktree::worktree::{
@@ -43,7 +42,7 @@ fn a_repo_with_trunk_main(repo: &Path) {
 }
 
 fn run(cwd: &Path, args: &[&str]) {
-    let output = Command::new("git")
+    let output = tddy_workspace_bins::git_stub::command()
         .args(args)
         .current_dir(cwd)
         .output()

@@ -11,7 +11,6 @@
 //! `#[serial(livekit_docker)]`; the others dial nothing that answers.
 
 use std::path::{Path, PathBuf};
-use std::process::Command;
 use std::sync::Arc;
 
 use pretty_assertions::assert_eq;
@@ -155,7 +154,7 @@ fn a_checkout(root: &Path) -> PathBuf {
 }
 
 fn git_ok(cwd: &Path, args: &[&str]) {
-    let output = Command::new("git")
+    let output = tddy_workspace_bins::git_stub::command()
         .args(args)
         .current_dir(cwd)
         .output()

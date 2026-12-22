@@ -43,7 +43,7 @@ fn a_finding_in(path: &str) -> SourceFinding {
 }
 
 fn git(root: &Path, args: &[&str]) {
-    let status = std::process::Command::new("git")
+    let status = tddy_workspace_bins::git_stub::command()
         .args(args)
         .current_dir(root)
         .status()

@@ -24,7 +24,7 @@ const NEVER_FINISHES_INDEXING: &str = "100000";
 /// A git worktree holding one source file, at a path that is not the process directory.
 fn a_workspace_holding(source: &str) -> tempfile::TempDir {
     let workspace = tempfile::tempdir().expect("a temporary workspace");
-    std::process::Command::new("git")
+    tddy_workspace_bins::git_stub::command()
         .args(["init", "--quiet"])
         .current_dir(workspace.path())
         .status()

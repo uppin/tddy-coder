@@ -17,7 +17,7 @@ const THIS_PROJECT: &str = "019d105b-ac0f-78d3-9a89-409731145a3d";
 const OTHER_PROJECT: &str = "019d105b-ac0f-78d3-9a89-409731145a3e";
 
 fn git(cwd: &Path, args: &[&str]) -> String {
-    let output = std::process::Command::new("git")
+    let output = tddy_workspace_bins::git_stub::command()
         .args(args)
         .current_dir(cwd)
         .env("GIT_AUTHOR_NAME", "Test")

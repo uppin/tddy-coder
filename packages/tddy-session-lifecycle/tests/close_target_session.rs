@@ -225,7 +225,7 @@ impl ADaemonWithATarget {
             .and_then(|worktrees| worktrees.parent())
             .expect("the worktree sits in its clone's .worktrees")
             .to_path_buf();
-        let removed = std::process::Command::new("git")
+        let removed = tddy_workspace_bins::git_stub::command()
             .arg("-C")
             .arg(&clone)
             .args(["worktree", "remove", "--force"])

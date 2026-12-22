@@ -263,7 +263,7 @@ fn the_coding_agents(tools: &Path, stubs: &AStubBin) -> Arc<HostCodingAgents> {
 fn a_registered_project(projects_dir: &Path) -> tempfile::TempDir {
     let repo = tempfile::tempdir().unwrap();
     let git = |args: &[&str]| {
-        let out = std::process::Command::new("git")
+        let out = tddy_workspace_bins::git_stub::command()
             .args(args)
             .current_dir(repo.path())
             .env("GIT_AUTHOR_NAME", "Test")

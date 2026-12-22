@@ -4,7 +4,6 @@
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -261,7 +260,7 @@ async fn start_session_remote_daemon_instance_id_routes_to_peer() {
     let (_fake_tddy_coder_dir, fake_tddy_coder_path) =
         a_fake_tddy_coder_that_outlives_the_startup_grace_period();
     assert!(
-        Command::new("git")
+        tddy_workspace_bins::git_stub::command()
             .args(["init", "-q"])
             .current_dir(repo_path)
             .status()

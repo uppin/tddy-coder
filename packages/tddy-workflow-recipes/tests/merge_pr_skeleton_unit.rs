@@ -117,7 +117,7 @@ fn merge_pr_git_sync_errors_when_path_not_a_git_repo() {
 }
 
 fn git_run(args: &[&str], cwd: &std::path::Path) {
-    let out = std::process::Command::new("git")
+    let out = tddy_workspace_bins::git_stub::command()
         .args(args)
         .current_dir(cwd)
         .output()

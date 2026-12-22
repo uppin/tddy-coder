@@ -85,7 +85,7 @@ impl TheGraphLoadSignal {
 /// A git worktree holding a package called `subject` whose `src/lib.rs` calls `foo`.
 fn a_workspace_calling_foo() -> tempfile::TempDir {
     let workspace = tempfile::tempdir().expect("a temporary workspace");
-    std::process::Command::new("git")
+    tddy_workspace_bins::git_stub::command()
         .args(["init", "--quiet"])
         .current_dir(workspace.path())
         .status()

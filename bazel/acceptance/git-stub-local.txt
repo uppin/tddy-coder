@@ -8,4 +8,4 @@ test  //packages/tddy-testing-commons:test-git_stub
 test  //packages/tddy-git:test-branch_worktree_resolution
 test  //packages/tddy-agent-backend:test-headless_protocol_unit
 test  //packages/tddy-agent-backend:test-session_pointer
-excluded packages/tddy-testing-commons/tests/host_git_marker_guard.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-testing-commons.md
+test  //packages/tddy-testing-commons:test-host_git_marker_guard

@@ -27,7 +27,6 @@
 //! from here, while the reverse would make the whole daemon a dev-dependency of the client.
 
 use std::path::{Path, PathBuf};
-use std::process::Command;
 use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
@@ -791,7 +790,7 @@ fn describing(observed: &[u8], expected: &[u8]) -> String {
 }
 
 fn git_ok(cwd: &Path, args: &[&str]) -> String {
-    let output = Command::new("git")
+    let output = tddy_workspace_bins::git_stub::command()
         .args(args)
         .current_dir(cwd)
         .env("GIT_AUTHOR_NAME", "Agent")

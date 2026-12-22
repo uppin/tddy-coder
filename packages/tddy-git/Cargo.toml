@@ -18,6 +18,7 @@ libc = "0.2"
 tddy-git-exec = { path = "../tddy-git-exec" }
 
 [dev-dependencies]
+tddy-workspace-bins = { path = "../tddy-workspace-bins" }
 # `#fs-port`: the direct-disk-io guard and `MemFs` for this crate's tests.
 tddy-fs = { path = "../tddy-fs", features = ["testing"] }
 pretty_assertions = { workspace = true }

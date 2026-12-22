@@ -19,7 +19,6 @@
 //! Feature: docs/ft/daemon/remote-codebase-mode.md § Coding subagents on the codebase host ("Where the agent runs").
 
 use std::path::{Path, PathBuf};
-use std::process::Command;
 use std::sync::{Arc, Mutex};
 
 use pretty_assertions::assert_eq;
@@ -79,7 +78,7 @@ fn stub_agent_path() -> PathBuf {
 }
 
 fn git(dir: &Path, args: &[&str]) {
-    let out = Command::new("git")
+    let out = tddy_workspace_bins::git_stub::command()
         .arg("-C")
         .arg(dir)
         .args(args)

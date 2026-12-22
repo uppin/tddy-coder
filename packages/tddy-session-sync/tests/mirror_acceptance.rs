@@ -6,7 +6,6 @@
 //! decided entirely by the delta's own fields and the mirror's state.
 
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 use pretty_assertions::assert_eq;
 use tddy_session_sync::{ApplyOutcome, Delta, Mirror, MirrorError, MirrorMarker, ReconcileReason};
@@ -56,7 +55,7 @@ fn a_mirror_this_syncer_owns(root: &Path, marker: MirrorMarker) -> String {
 /// Run git in `cwd`, returning stdout. A failure panics with git's own stderr — a test that hid it
 /// would report "the mirror is wrong" when the truth is "the fixture never built".
 fn git(cwd: &Path, args: &[&str]) -> String {
-    let output = Command::new("git")
+    let output = tddy_workspace_bins::git_stub::command()
         .args(args)
         .current_dir(cwd)
         .output()

@@ -19,7 +19,6 @@
 //! runs serially because a LiveKit container is shared.
 
 use std::path::{Path, PathBuf};
-use std::process::Command;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -104,7 +103,7 @@ fn git_using(
     cwd: &Path,
     args: &[&str],
 ) -> std::process::Output {
-    Command::new("git")
+    tddy_workspace_bins::git_stub::command()
         .args(args)
         .current_dir(cwd)
         .env("GIT_SSH_COMMAND", &project.ssh_command)
@@ -138,7 +137,7 @@ fn assert_git_succeeded(output: &std::process::Output, args: &[&str]) -> String 
 
 /// Plain `git` with no transport wiring — for setting up and inspecting the origin.
 fn local_git(cwd: &Path, args: &[&str]) -> String {
-    let output = Command::new("git")
+    let output = tddy_workspace_bins::git_stub::command()
         .args(args)
         .current_dir(cwd)
         .env("GIT_AUTHOR_NAME", "Acceptance")

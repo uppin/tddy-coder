@@ -577,12 +577,17 @@ fn run_all(cwd: &Path, commands: &[GitInvocation]) {
 /// Run git in `cwd`, returning stdout. A failure panics with git's own stderr — a test that hid it
 /// would report "the mirror is wrong" when the truth is "the fixture never built".
 fn git(cwd: &Path, args: &[&str]) -> String {
-    run_git_process(Command::new("git").args(args).current_dir(cwd), args)
+    run_git_process(
+        tddy_workspace_bins::git_stub::command()
+            .args(args)
+            .current_dir(cwd),
+        args,
+    )
 }
 
 fn git_with_index(cwd: &Path, index: &str, args: &[&str]) -> String {
     run_git_process(
-        Command::new("git")
+        tddy_workspace_bins::git_stub::command()
             .args(args)
             .current_dir(cwd)
             .env("GIT_INDEX_FILE", index),

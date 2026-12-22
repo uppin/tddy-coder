@@ -3,7 +3,6 @@
 
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 use tddy_changeset::changeset::{write_changeset, Changeset};
 use tddy_session_worktree::worktree::{
@@ -19,43 +18,43 @@ fn scratch(label: &str) -> PathBuf {
 }
 
 fn init_repo_with_main(repo: &Path) {
-    Command::new("git")
+    tddy_workspace_bins::git_stub::command()
         .args(["init"])
         .current_dir(repo)
         .output()
         .expect("git init");
-    Command::new("git")
+    tddy_workspace_bins::git_stub::command()
         .args(["config", "user.email", "t@t.com"])
         .current_dir(repo)
         .output()
         .unwrap();
-    Command::new("git")
+    tddy_workspace_bins::git_stub::command()
         .args(["config", "user.name", "T"])
         .current_dir(repo)
         .output()
         .unwrap();
     fs::write(repo.join("f"), "x").unwrap();
-    Command::new("git")
+    tddy_workspace_bins::git_stub::command()
         .args(["add", "f"])
         .current_dir(repo)
         .output()
         .unwrap();
-    Command::new("git")
+    tddy_workspace_bins::git_stub::command()
         .args(["commit", "-m", "c"])
         .current_dir(repo)
         .output()
         .unwrap();
-    Command::new("git")
+    tddy_workspace_bins::git_stub::command()
         .args(["branch", "-M", "main"])
         .current_dir(repo)
         .output()
         .unwrap();
-    Command::new("git")
+    tddy_workspace_bins::git_stub::command()
         .args(["remote", "add", "origin", repo.to_str().unwrap()])
         .current_dir(repo)
         .output()
         .unwrap();
-    Command::new("git")
+    tddy_workspace_bins::git_stub::command()
         .args(["push", "-u", "origin", "main"])
         .current_dir(repo)
         .output()
@@ -70,35 +69,35 @@ fn work_on_selected_reuses_existing_worktree_at_branch_tip_instead_of_second_add
     fs::create_dir_all(&repo).unwrap();
     init_repo_with_main(&repo);
 
-    Command::new("git")
+    tddy_workspace_bins::git_stub::command()
         .args(["checkout", "-b", "feature/oauth-test", "origin/main"])
         .current_dir(&repo)
         .output()
         .expect("branch");
     fs::write(repo.join("f2"), "y").unwrap();
-    Command::new("git")
+    tddy_workspace_bins::git_stub::command()
         .args(["add", "f2"])
         .current_dir(&repo)
         .output()
         .unwrap();
-    Command::new("git")
+    tddy_workspace_bins::git_stub::command()
         .args(["commit", "-m", "feat"])
         .current_dir(&repo)
         .output()
         .unwrap();
-    Command::new("git")
+    tddy_workspace_bins::git_stub::command()
         .args(["push", "-u", "origin", "feature/oauth-test"])
         .current_dir(&repo)
         .output()
         .unwrap();
-    Command::new("git")
+    tddy_workspace_bins::git_stub::command()
         .args(["checkout", "main"])
         .current_dir(&repo)
         .output()
         .unwrap();
 
     let pre_existing = repo.join(".worktrees").join("already-there");
-    Command::new("git")
+    tddy_workspace_bins::git_stub::command()
         .args([
             "worktree",
             "add",
@@ -145,7 +144,7 @@ selected_branch_to_work_on: origin/feature/oauth-test
         pre_existing.canonicalize().unwrap_or_else(|_| pre_existing.clone()),
         "must not create a second worktree under a new basename when one already holds the branch tip"
     );
-    let list = Command::new("git")
+    let list = tddy_workspace_bins::git_stub::command()
         .args(["worktree", "list"])
         .current_dir(&repo)
         .output()
@@ -168,35 +167,35 @@ fn optional_chain_base_path_reuses_existing_worktree_for_work_on_selected() {
     fs::create_dir_all(&repo).unwrap();
     init_repo_with_main(&repo);
 
-    Command::new("git")
+    tddy_workspace_bins::git_stub::command()
         .args(["checkout", "-b", "feature/oauth-chain", "origin/main"])
         .current_dir(&repo)
         .output()
         .expect("branch");
     fs::write(repo.join("fc"), "z").unwrap();
-    Command::new("git")
+    tddy_workspace_bins::git_stub::command()
         .args(["add", "fc"])
         .current_dir(&repo)
         .output()
         .unwrap();
-    Command::new("git")
+    tddy_workspace_bins::git_stub::command()
         .args(["commit", "-m", "feat"])
         .current_dir(&repo)
         .output()
         .unwrap();
-    Command::new("git")
+    tddy_workspace_bins::git_stub::command()
         .args(["push", "-u", "origin", "feature/oauth-chain"])
         .current_dir(&repo)
         .output()
         .unwrap();
-    Command::new("git")
+    tddy_workspace_bins::git_stub::command()
         .args(["checkout", "main"])
         .current_dir(&repo)
         .output()
         .unwrap();
 
     let pre_existing = repo.join(".worktrees").join("chain-existing");
-    Command::new("git")
+    tddy_workspace_bins::git_stub::command()
         .args([
             "worktree",
             "add",
@@ -243,7 +242,7 @@ selected_branch_to_work_on: origin/feature/oauth-chain
         pre_existing.canonicalize().unwrap_or_else(|_| pre_existing.clone()),
         "merge-pr-style entrypoint must not add a second worktree when one already matches the branch tip"
     );
-    let list = Command::new("git")
+    let list = tddy_workspace_bins::git_stub::command()
         .args(["worktree", "list"])
         .current_dir(&repo)
         .output()

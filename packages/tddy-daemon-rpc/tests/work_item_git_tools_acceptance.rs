@@ -567,7 +567,7 @@ impl NodeWorktree {
 
     /// Whether `commit` is an ancestor of the node's branch.
     fn contains(&self, commit: &str) -> bool {
-        std::process::Command::new("git")
+        tddy_workspace_bins::git_stub::command()
             .args(["merge-base", "--is-ancestor", commit, "HEAD"])
             .current_dir(&self.path)
             .status()

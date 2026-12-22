@@ -8,7 +8,6 @@
 
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 use tddy_core::changeset::{read_changeset, write_changeset, Changeset, ChangesetState};
 use tddy_core::workflow::ids::WorkflowState;
@@ -25,7 +24,7 @@ fn temp_dir(label: &str) -> PathBuf {
 }
 
 fn git(repo: &Path, args: &[&str]) {
-    let o = Command::new("git")
+    let o = tddy_workspace_bins::git_stub::command()
         .args(args)
         .current_dir(repo)
         .output()
@@ -78,7 +77,7 @@ fn session_with_suggestions(name: &str, branch: &str, worktree: &str) -> Changes
 }
 
 fn merge_base_is_ancestor(repo: &Path, tip: &str, ancestor: &str) -> bool {
-    let o = Command::new("git")
+    let o = tddy_workspace_bins::git_stub::command()
         .args(["merge-base", "--is-ancestor", ancestor, tip])
         .current_dir(repo)
         .status()
@@ -108,12 +107,12 @@ fn chain_pr_worktree_defaults_unchanged_when_base_not_selected() {
 
     let path_optional =
         setup_worktree_for_session_with_optional_chain_base(&repo, &session_dir, None).unwrap();
-    let head_opt = Command::new("git")
+    let head_opt = tddy_workspace_bins::git_stub::command()
         .args(["rev-parse", "HEAD"])
         .current_dir(&path_optional)
         .output()
         .unwrap();
-    let base_rev = Command::new("git")
+    let base_rev = tddy_workspace_bins::git_stub::command()
         .args(["rev-parse", &expected_base])
         .current_dir(&repo)
         .output()
@@ -162,13 +161,13 @@ fn chain_pr_worktree_branches_from_selected_origin_ref() {
     )
     .expect("chain PR worktree must be created from the selected origin ref");
 
-    let head = Command::new("git")
+    let head = tddy_workspace_bins::git_stub::command()
         .args(["rev-parse", "HEAD"])
         .current_dir(&wt)
         .output()
         .unwrap();
     let head_s = String::from_utf8_lossy(&head.stdout).trim().to_string();
-    let pr_base = Command::new("git")
+    let pr_base = tddy_workspace_bins::git_stub::command()
         .args(["rev-parse", "origin/feature/pr-base"])
         .current_dir(&repo)
         .output()

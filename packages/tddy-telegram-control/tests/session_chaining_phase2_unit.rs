@@ -1,13 +1,12 @@
 //! Granular Phase 2 session-chaining tests (GREEN).
 
 use std::path::Path;
-use std::process::Command;
 
 use tddy_core::changeset::{write_changeset, Changeset};
 use tddy_core::session_lifecycle::unified_session_dir_path;
 
 fn run_git(repo: &Path, args: &[&str]) {
-    let o = Command::new("git")
+    let o = tddy_workspace_bins::git_stub::command()
         .args(args)
         .current_dir(repo)
         .output()

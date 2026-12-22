@@ -1,7 +1,6 @@
 //! Acceptance tests for worktrees listing, cached stats, and removal (library API; no ConnectionService RPC yet).
 
 use std::path::Path;
-use std::process::Command;
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
 
@@ -10,7 +9,7 @@ use tddy_worktree_service::worktrees::{
 };
 
 fn require_git() {
-    let ok = Command::new("git")
+    let ok = tddy_workspace_bins::git_stub::command()
         .arg("--version")
         .status()
         .map(|s| s.success())
@@ -50,7 +49,7 @@ fn init_repo_with_secondary_worktree() -> (tempfile::TempDir, std::path::PathBuf
 }
 
 fn run_git(cwd: &Path, args: &[&str]) {
-    let st = Command::new("git")
+    let st = tddy_workspace_bins::git_stub::command()
         .current_dir(cwd)
         .args(args)
         .status()
@@ -59,7 +58,7 @@ fn run_git(cwd: &Path, args: &[&str]) {
 }
 
 fn worktree_list_contains_path(repo: &Path, needle: &Path) -> bool {
-    let out = Command::new("git")
+    let out = tddy_workspace_bins::git_stub::command()
         .current_dir(repo)
         .args(["worktree", "list"])
         .output()

@@ -30,7 +30,7 @@ fn os_user() -> String {
 
 /// Runs `git` in `dir` with a fixed identity, so a machine with no git config still commits.
 fn git(dir: &Path, args: &[&str]) {
-    let output = std::process::Command::new("git")
+    let output = tddy_workspace_bins::git_stub::command()
         .args(args)
         .current_dir(dir)
         .env("GIT_AUTHOR_NAME", "Test")

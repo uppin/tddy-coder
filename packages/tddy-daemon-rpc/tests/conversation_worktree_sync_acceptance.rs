@@ -4,7 +4,6 @@
 //! Feature: docs/ft/coder/managed-codebase-subagents.md
 
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 use pretty_assertions::assert_eq;
 use serde_json::json;
@@ -284,7 +283,7 @@ fn short_head(root: &Path) -> String {
 }
 
 fn git(dir: &Path, args: &[&str]) -> String {
-    let out = Command::new("git")
+    let out = tddy_workspace_bins::git_stub::command()
         .args(args)
         .current_dir(dir)
         .output()

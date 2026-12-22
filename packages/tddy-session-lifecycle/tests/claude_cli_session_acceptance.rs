@@ -178,7 +178,7 @@ fn minimal_service_with_manager(
 /// `git fetch origin` / `setup_worktree_for_session_with_optional_chain_base` succeed.
 fn create_test_repo_with_origin(dir: &std::path::Path) {
     let run = |args: &[&str], envs: &[(&str, &str)]| {
-        let mut cmd = std::process::Command::new("git");
+        let mut cmd = tddy_workspace_bins::git_stub::command();
         cmd.args(args).current_dir(dir);
         for (k, v) in envs {
             cmd.env(k, v);
@@ -299,7 +299,7 @@ async fn claude_cli_session_metadata_fields_persisted() {
     );
 
     // Assert it is a real git worktree (appears in `git worktree list` for the project repo).
-    let wt_list = std::process::Command::new("git")
+    let wt_list = tddy_workspace_bins::git_stub::command()
         .args(["worktree", "list"])
         .current_dir(repo_dir.path())
         .output()

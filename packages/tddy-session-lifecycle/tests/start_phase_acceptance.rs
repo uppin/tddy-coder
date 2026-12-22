@@ -142,7 +142,7 @@ fn register_project(projects_dir: &Path, repo: &Path) {
 }
 
 fn git(cwd: &Path, args: &[&str]) {
-    let status = std::process::Command::new("git")
+    let status = tddy_workspace_bins::git_stub::command()
         .current_dir(cwd)
         .args(args)
         .status()

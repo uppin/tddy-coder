@@ -92,7 +92,7 @@ fn minimal_service_with_manager(
 
 fn create_test_repo_with_origin(dir: &std::path::Path) {
     let run = |args: &[&str]| {
-        std::process::Command::new("git")
+        tddy_workspace_bins::git_stub::command()
             .args(args)
             .current_dir(dir)
             .output()
@@ -107,14 +107,14 @@ fn create_test_repo_with_origin(dir: &std::path::Path) {
     run(&["init", "-b", "main"]);
     run(&["config", "user.email", "t@t.com"]);
     run(&["config", "user.name", "Test"]);
-    let mut commit = std::process::Command::new("git");
+    let mut commit = tddy_workspace_bins::git_stub::command();
     commit
         .args(["commit", "--allow-empty", "-m", "init"])
         .current_dir(dir);
     author_env(&mut commit);
     commit.output().expect("commit");
     run(&["remote", "add", "origin", dir.to_str().unwrap()]);
-    let mut push = std::process::Command::new("git");
+    let mut push = tddy_workspace_bins::git_stub::command();
     push.args(["push", "-u", "origin", "main"]).current_dir(dir);
     author_env(&mut push);
     push.output().expect("push");

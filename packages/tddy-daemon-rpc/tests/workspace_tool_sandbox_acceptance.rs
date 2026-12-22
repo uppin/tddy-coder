@@ -140,7 +140,7 @@ impl WorkspaceSandboxProvisioner for UnsupportedPlatformProvisioner {
 // ---------------------------------------------------------------------------
 
 fn run_git(cwd: &Path, args: &[&str]) {
-    let status = std::process::Command::new("git")
+    let status = tddy_workspace_bins::git_stub::command()
         .args(args)
         .current_dir(cwd)
         .env("GIT_AUTHOR_NAME", "Test")

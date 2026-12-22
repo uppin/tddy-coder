@@ -106,7 +106,7 @@ fn a_rust_workspace_calling_foo() -> tempfile::TempDir {
 
 fn a_git_worktree() -> tempfile::TempDir {
     let workspace = tempfile::tempdir().expect("a temporary workspace");
-    let status = std::process::Command::new("git")
+    let status = tddy_workspace_bins::git_stub::command()
         .args(["init", "--quiet"])
         .current_dir(workspace.path())
         .status()
@@ -132,7 +132,7 @@ fn committed(workspace: tempfile::TempDir) -> tempfile::TempDir {
             "baseline",
         ],
     ] {
-        let status = std::process::Command::new("git")
+        let status = tddy_workspace_bins::git_stub::command()
             .args(&args)
             .current_dir(workspace.path())
             .status()

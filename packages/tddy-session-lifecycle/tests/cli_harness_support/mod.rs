@@ -133,7 +133,7 @@ pub fn tddy_tools_binary() -> PathBuf {
 /// A git repo in `dir` with one empty commit on `main`, pushed to an `origin` that is itself.
 pub fn create_test_repo_with_origin(dir: &Path) {
     let run = |args: &[&str], envs: &[(&str, &str)]| {
-        let mut cmd = std::process::Command::new("git");
+        let mut cmd = tddy_workspace_bins::git_stub::command();
         cmd.args(args).current_dir(dir);
         for (k, v) in envs {
             cmd.env(k, v);

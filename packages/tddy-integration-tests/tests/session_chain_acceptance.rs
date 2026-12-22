@@ -3,7 +3,6 @@
 
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 use tddy_core::changeset::{write_changeset, Changeset, ChangesetState};
 use tddy_core::resolve_chain_integration_base_ref_from_parent_session;
@@ -18,7 +17,7 @@ fn temp_dir(label: &str) -> PathBuf {
 }
 
 fn git(repo: &Path, args: &[&str]) {
-    let o = Command::new("git")
+    let o = tddy_workspace_bins::git_stub::command()
         .args(args)
         .current_dir(repo)
         .output()

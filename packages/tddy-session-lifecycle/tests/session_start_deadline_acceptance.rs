@@ -183,7 +183,7 @@ fn a_repository_whose_origin_is_itself(dir: &Path) {
 }
 
 fn git(cwd: &Path, args: &[&str]) -> String {
-    let out = std::process::Command::new("git")
+    let out = tddy_workspace_bins::git_stub::command()
         .current_dir(cwd)
         .args(args)
         .output()
@@ -200,7 +200,7 @@ fn worktrees_of(repo: &Path) -> Vec<String> {
 }
 
 fn branch_exists(repo: &Path, branch: &str) -> bool {
-    std::process::Command::new("git")
+    tddy_workspace_bins::git_stub::command()
         .current_dir(repo)
         .args([
             "show-ref",

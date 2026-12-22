@@ -69,7 +69,7 @@ fn minimal_service(config: DaemonConfig, sessions_base: PathBuf) -> TestDaemon {
 /// Create a bare git repo that can serve as an origin for worktree creation.
 fn create_test_repo_with_origin(dir: &std::path::Path) {
     let run = |args: &[&str]| {
-        let mut cmd = std::process::Command::new("git");
+        let mut cmd = tddy_workspace_bins::git_stub::command();
         cmd.args(args)
             .current_dir(dir)
             .env("GIT_AUTHOR_NAME", "Test")

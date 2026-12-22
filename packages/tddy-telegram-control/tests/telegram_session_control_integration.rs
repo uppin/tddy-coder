@@ -1298,7 +1298,7 @@ fn init_repo_with_n_origin_branches(root: &std::path::Path, n: usize) -> std::pa
 }
 
 fn git(args: &[&str], cwd: &std::path::Path) -> std::process::Output {
-    let out = std::process::Command::new("git")
+    let out = tddy_workspace_bins::git_stub::command()
         .args(args)
         .current_dir(cwd)
         .output()

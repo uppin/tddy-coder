@@ -29,7 +29,6 @@
 
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 use std::sync::Arc;
 
 use tddy_core::changeset::{Changeset, WorkItem, WorkQueue};
@@ -63,7 +62,7 @@ const NO_BASE_BRANCH: &str = "";
 // --- git plumbing -----------------------------------------------------------
 
 fn git(dir: &Path, args: &[&str]) -> String {
-    let out = Command::new("git")
+    let out = tddy_workspace_bins::git_stub::command()
         .current_dir(dir)
         .args(args)
         .output()

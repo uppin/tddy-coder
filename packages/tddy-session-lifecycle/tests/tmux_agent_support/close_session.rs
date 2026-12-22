@@ -153,7 +153,7 @@ impl TmuxAgentDaemon {
 
     /// Whether the project's clone still has `branch`.
     pub fn project_has_branch(&self, branch: &str) -> bool {
-        std::process::Command::new("git")
+        tddy_workspace_bins::git_stub::command()
             .arg("-C")
             .arg(self.project_repo())
             .args(["rev-parse", "--verify", "--quiet"])
@@ -340,7 +340,7 @@ impl TmuxAgentDaemon {
 
     /// Whether the project's repository still has `reference`.
     pub fn project_has_ref(&self, reference: &str) -> bool {
-        std::process::Command::new("git")
+        tddy_workspace_bins::git_stub::command()
             .arg("-C")
             .arg(self.project_repo())
             .args(["rev-parse", "--verify", "--quiet", reference])
@@ -388,7 +388,7 @@ impl TmuxAgentDaemon {
 
 /// What `git -C <dir> <args>` prints; the command must succeed.
 pub fn git(dir: &Path, args: &[&str]) -> String {
-    let out = std::process::Command::new("git")
+    let out = tddy_workspace_bins::git_stub::command()
         .arg("-C")
         .arg(dir)
         .args(args)

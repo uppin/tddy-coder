@@ -9,7 +9,6 @@
 //! `git diff` output would pin git's formatting rather than this feature's behaviour.
 
 use std::path::Path;
-use std::process::Command;
 use std::time::Duration;
 
 use pretty_assertions::assert_eq;
@@ -42,7 +41,7 @@ fn a_session_worktree(root: &Path) -> String {
 }
 
 fn git(cwd: &Path, args: &[&str]) -> String {
-    let output = Command::new("git")
+    let output = tddy_workspace_bins::git_stub::command()
         .args(args)
         .current_dir(cwd)
         .output()

@@ -649,7 +649,7 @@ fn a_repo_with_origin() -> TempDir {
 }
 
 fn run_git(dir: &Path, args: &[&str]) {
-    let status = std::process::Command::new("git")
+    let status = tddy_workspace_bins::git_stub::command()
         .args(args)
         .current_dir(dir)
         .env("GIT_AUTHOR_NAME", "Test")

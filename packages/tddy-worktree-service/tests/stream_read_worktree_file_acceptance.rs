@@ -6,7 +6,6 @@
 //! than shortened, and that every guard the unary reader applies is applied here too.
 
 use std::path::Path;
-use std::process::Command;
 
 use pretty_assertions::assert_eq;
 use tddy_worktree_service::worktree_files::{read_worktree_file_bytes, MAX_WORKTREE_FILE_BYTES};
@@ -36,7 +35,7 @@ fn a_worktree_containing(root: &Path, files: &[(&str, &[u8])]) {
 }
 
 fn git(cwd: &Path, args: &[&str]) -> String {
-    let output = Command::new("git")
+    let output = tddy_workspace_bins::git_stub::command()
         .args(args)
         .current_dir(cwd)
         .output()

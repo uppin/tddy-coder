@@ -16,7 +16,6 @@
 
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 use tddy_changeset::changeset::BranchWorktreeIntent;
 use tddy_changeset::changeset::{read_changeset, write_changeset, Changeset, ChangesetWorkflow};
@@ -34,7 +33,7 @@ fn scratch(label: &str) -> PathBuf {
 }
 
 fn git(repo: &Path, args: &[&str]) -> String {
-    let out = Command::new("git")
+    let out = tddy_workspace_bins::git_stub::command()
         .args(args)
         .current_dir(repo)
         .output()
@@ -101,7 +100,7 @@ fn a_session_resuming(base: &Path, selected_branch: &str) -> PathBuf {
 
 /// The branch checked out in `worktree`, or `None` when HEAD is detached.
 fn checked_out_branch(worktree: &Path) -> Option<String> {
-    let out = Command::new("git")
+    let out = tddy_workspace_bins::git_stub::command()
         .args(["symbolic-ref", "--quiet", "--short", "HEAD"])
         .current_dir(worktree)
         .output()

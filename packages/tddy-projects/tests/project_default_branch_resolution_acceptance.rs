@@ -11,14 +11,13 @@
 
 use std::collections::HashMap;
 use std::path::Path;
-use std::process::Command;
 
 use tddy_projects::project_storage::{
     add_project, effective_integration_base_ref_for_project, ProjectData,
 };
 
 fn require_git() {
-    let ok = Command::new("git")
+    let ok = tddy_workspace_bins::git_stub::command()
         .arg("--version")
         .status()
         .map(|s| s.success())
@@ -30,7 +29,7 @@ fn require_git() {
 }
 
 fn run_git(cwd: &Path, args: &[&str]) {
-    let st = Command::new("git")
+    let st = tddy_workspace_bins::git_stub::command()
         .current_dir(cwd)
         .args(args)
         .status()

@@ -178,7 +178,7 @@ fn true_bin() -> String {
 // ---------------------------------------------------------------------------
 
 fn git(dir: &Path, args: &[&str]) {
-    let output = std::process::Command::new("git")
+    let output = tddy_workspace_bins::git_stub::command()
         .args(args)
         .current_dir(dir)
         .env("GIT_AUTHOR_NAME", "Test")
@@ -197,7 +197,7 @@ fn git(dir: &Path, args: &[&str]) {
 /// The sha `HEAD` resolves to in `dir`, checked rather than trusted — a snapshot whose git could not
 /// run reports an empty `head_commit`, so an unchecked helper would compare one failure to another.
 fn head_commit_of(dir: &Path) -> String {
-    let output = std::process::Command::new("git")
+    let output = tddy_workspace_bins::git_stub::command()
         .args(["rev-parse", "HEAD"])
         .current_dir(dir)
         .output()

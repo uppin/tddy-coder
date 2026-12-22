@@ -27,7 +27,6 @@ mod common;
 
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 use common::{a_planned_node, an_open_node, assert_rejected, write_stack};
 use tddy_work_queue::item_ops::{pull_base_into_node_branch, BaseSyncStrategy, PullBaseReport};
@@ -47,7 +46,7 @@ const NO_COMMIT_MESSAGE: &str = "";
 // --- git plumbing -----------------------------------------------------------
 
 fn git(dir: &Path, args: &[&str]) -> String {
-    let out = Command::new("git")
+    let out = tddy_workspace_bins::git_stub::command()
         .current_dir(dir)
         .args(args)
         .output()

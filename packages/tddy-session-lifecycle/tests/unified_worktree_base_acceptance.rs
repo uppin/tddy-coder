@@ -9,7 +9,6 @@
 mod cursor_cli_support;
 
 use std::path::PathBuf;
-use std::process::Command;
 use std::sync::Arc;
 
 use tddy_core::changeset::{GithubPrStatus, WorkItem, WorkQueue};
@@ -105,7 +104,7 @@ fn minimal_service(
 
 fn create_test_repo_with_origin(dir: &std::path::Path) {
     let run = |args: &[&str]| {
-        Command::new("git")
+        tddy_workspace_bins::git_stub::command()
             .args(args)
             .current_dir(dir)
             .output()
@@ -152,22 +151,22 @@ fn write_echo_argv_script(dir: &std::path::Path) -> std::path::PathBuf {
 
 /// Push a branch to origin so `git fetch origin <branch>` succeeds during worktree setup.
 fn push_branch_to_origin(repo: &std::path::Path, branch: &str) {
-    Command::new("git")
+    tddy_workspace_bins::git_stub::command()
         .args(["checkout", "-b", branch, "origin/main"])
         .current_dir(repo)
         .output()
         .expect("create branch");
-    Command::new("git")
+    tddy_workspace_bins::git_stub::command()
         .args(["commit", "--allow-empty", "-m", &format!("on {branch}")])
         .current_dir(repo)
         .output()
         .expect("commit on branch");
-    Command::new("git")
+    tddy_workspace_bins::git_stub::command()
         .args(["push", "-u", "origin", branch])
         .current_dir(repo)
         .output()
         .expect("push branch to origin");
-    Command::new("git")
+    tddy_workspace_bins::git_stub::command()
         .args(["checkout", "main"])
         .current_dir(repo)
         .output()

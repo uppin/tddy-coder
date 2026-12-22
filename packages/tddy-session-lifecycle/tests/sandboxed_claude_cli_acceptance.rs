@@ -199,7 +199,7 @@ impl tddy_actions::tool::ToolHost for APathHost {
 
 fn create_test_repo_with_origin(dir: &std::path::Path) {
     let run = |args: &[&str], envs: &[(&str, &str)]| {
-        let mut cmd = std::process::Command::new("git");
+        let mut cmd = tddy_workspace_bins::git_stub::command();
         cmd.args(args).current_dir(dir);
         for (k, v) in envs {
             cmd.env(k, v);
@@ -535,7 +535,7 @@ async fn sandboxed_claude_cli_tool_exec_via_ipc_reads_host_worktree() {
         &["add", "README.md"][..],
         &["commit", "-m", "add readme"][..],
     ] {
-        let mut cmd = std::process::Command::new("git");
+        let mut cmd = tddy_workspace_bins::git_stub::command();
         cmd.args(args).current_dir(repo_dir.path());
         for (k, v) in git_env {
             cmd.env(k, v);

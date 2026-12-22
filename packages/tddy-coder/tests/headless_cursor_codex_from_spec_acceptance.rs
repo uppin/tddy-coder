@@ -72,7 +72,7 @@ fn a_workspace(codex: CodexRun) -> AWorkspace {
         std::fs::create_dir(dir.path().join(sub)).expect("workspace dir");
     }
     // The cursor registration is written in the repo, which has to be a git checkout.
-    let git = std::process::Command::new("git")
+    let git = tddy_workspace_bins::git_stub::command()
         .args(["init", "-q"])
         .current_dir(dir.path().join("repo"))
         .status()

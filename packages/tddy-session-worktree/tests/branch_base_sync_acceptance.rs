@@ -8,7 +8,6 @@
 //! is an error rather than a zeroed success that would render as "clean".
 
 use std::path::Path;
-use std::process::Command;
 
 use tddy_session_worktree::base_sync::{branch_base_sync, BranchBaseSync};
 
@@ -133,7 +132,7 @@ impl RepoFixture {
     }
 
     fn git(&self, args: &[&str]) -> String {
-        let output = Command::new("git")
+        let output = tddy_workspace_bins::git_stub::command()
             .args(args)
             .current_dir(self.root())
             .output()

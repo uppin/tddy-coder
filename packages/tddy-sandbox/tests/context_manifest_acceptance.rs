@@ -51,7 +51,7 @@ struct ATargetRepo {
 /// Nothing is committed: an untracked file git does not ignore is as syncable as a tracked one.
 fn a_target_repo() -> ATargetRepo {
     let dir = tempfile::tempdir().expect("tempdir");
-    let init = std::process::Command::new("git")
+    let init = tddy_workspace_bins::git_stub::command()
         .args(["init", "--quiet", "--initial-branch=main"])
         .current_dir(dir.path())
         .output()

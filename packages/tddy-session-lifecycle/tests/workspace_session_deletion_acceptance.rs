@@ -13,7 +13,6 @@
 //! `git worktree list`, which then blocks re-creating a worktree at the same path.
 
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 use tddy_rpc::Request;
 use tddy_service::proto::session::{
@@ -48,7 +47,7 @@ fn a_git_repo_with_one_commit() -> tempfile::TempDir {
 }
 
 fn run_git(cwd: &Path, args: &[&str]) {
-    let status = Command::new("git")
+    let status = tddy_workspace_bins::git_stub::command()
         .args(args)
         .current_dir(cwd)
         .status()
@@ -58,7 +57,7 @@ fn run_git(cwd: &Path, args: &[&str]) {
 
 /// Every path `git worktree list --porcelain` currently reports for `repo`.
 fn registered_worktree_paths(repo: &Path) -> Vec<String> {
-    let out = Command::new("git")
+    let out = tddy_workspace_bins::git_stub::command()
         .args(["worktree", "list", "--porcelain"])
         .current_dir(repo)
         .output()

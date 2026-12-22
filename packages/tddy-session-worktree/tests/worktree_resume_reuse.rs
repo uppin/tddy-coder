@@ -3,7 +3,6 @@
 
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 use tddy_changeset::changeset::{read_changeset, write_changeset, Changeset};
 use tddy_session_worktree::worktree::setup_worktree_for_session_with_integration_base;
@@ -16,43 +15,43 @@ fn scratch(label: &str) -> PathBuf {
 }
 
 fn init_repo_with_main(repo: &Path) {
-    Command::new("git")
+    tddy_workspace_bins::git_stub::command()
         .args(["init"])
         .current_dir(repo)
         .output()
         .expect("git init");
-    Command::new("git")
+    tddy_workspace_bins::git_stub::command()
         .args(["config", "user.email", "t@t.com"])
         .current_dir(repo)
         .output()
         .unwrap();
-    Command::new("git")
+    tddy_workspace_bins::git_stub::command()
         .args(["config", "user.name", "T"])
         .current_dir(repo)
         .output()
         .unwrap();
     fs::write(repo.join("f"), "x").unwrap();
-    Command::new("git")
+    tddy_workspace_bins::git_stub::command()
         .args(["add", "f"])
         .current_dir(repo)
         .output()
         .unwrap();
-    Command::new("git")
+    tddy_workspace_bins::git_stub::command()
         .args(["commit", "-m", "c"])
         .current_dir(repo)
         .output()
         .unwrap();
-    Command::new("git")
+    tddy_workspace_bins::git_stub::command()
         .args(["branch", "-M", "main"])
         .current_dir(repo)
         .output()
         .unwrap();
-    Command::new("git")
+    tddy_workspace_bins::git_stub::command()
         .args(["remote", "add", "origin", repo.to_str().unwrap()])
         .current_dir(repo)
         .output()
         .unwrap();
-    Command::new("git")
+    tddy_workspace_bins::git_stub::command()
         .args(["push", "-u", "origin", "main"])
         .current_dir(repo)
         .output()

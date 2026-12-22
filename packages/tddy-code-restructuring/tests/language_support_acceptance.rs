@@ -68,7 +68,7 @@ fn the_daemon_and_the_cli_build_the_same_allow_list() {
 /// A workspace holding one Rust source file.
 fn a_workspace_holding(source: &str) -> tempfile::TempDir {
     let workspace = tempfile::tempdir().expect("a temporary workspace");
-    std::process::Command::new("git")
+    tddy_workspace_bins::git_stub::command()
         .args(["init", "--quiet"])
         .current_dir(workspace.path())
         .status()

@@ -4,7 +4,6 @@
 //! Feature: docs/ft/coder/managed-codebase-subagents.md § `subagent_diff` — read what a conversation changed
 
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 use pretty_assertions::assert_eq;
 use serde_json::json;
@@ -192,7 +191,7 @@ async fn diff_on_a_conversation_without_a_worktree_is_refused() {
 }
 
 fn short_head(root: &Path) -> String {
-    let out = Command::new("git")
+    let out = tddy_workspace_bins::git_stub::command()
         .args(["rev-parse", "--short", "HEAD"])
         .current_dir(root)
         .output()
@@ -204,7 +203,7 @@ fn short_head(root: &Path) -> String {
 }
 
 fn git(dir: &Path, args: &[&str]) {
-    let out = Command::new("git")
+    let out = tddy_workspace_bins::git_stub::command()
         .args(args)
         .current_dir(dir)
         .output()

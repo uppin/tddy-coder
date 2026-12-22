@@ -18,6 +18,8 @@
 //! let tools = tddy_workspace_bins::workspace_bin("tddy-tools");
 //! ```
 
+pub mod git_stub;
+
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 

@@ -219,7 +219,7 @@ fn register_project(projects_dir: &Path, repo_path: &Path) {
 /// the worktree the codebase host checks out holds it.
 fn create_test_repo_with_origin_committing(dir: &Path, seed: impl FnOnce(&Path)) {
     let run = |args: &[&str]| {
-        std::process::Command::new("git")
+        tddy_workspace_bins::git_stub::command()
             .args(args)
             .current_dir(dir)
             .env("GIT_AUTHOR_NAME", "Test")

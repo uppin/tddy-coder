@@ -364,7 +364,7 @@ fn an_event_of_a_kind_this_build_does_not_know_renders_with_its_raw_wire_value()
 // ---------------------------------------------------------------------------
 
 fn git(dir: &Path, args: &[&str]) {
-    let output = std::process::Command::new("git")
+    let output = tddy_workspace_bins::git_stub::command()
         .args(args)
         .current_dir(dir)
         .env("GIT_AUTHOR_NAME", "Test")
@@ -399,7 +399,7 @@ fn a_checkout() -> (tempfile::TempDir, PathBuf) {
 /// `snapshot_worktree` whose git could not run reports `head_commit: ""`, so an unchecked helper
 /// would hand back `""` too and every assertion below would compare one failure against another.
 fn head_commit_of(dir: &Path) -> String {
-    let output = std::process::Command::new("git")
+    let output = tddy_workspace_bins::git_stub::command()
         .args(["rev-parse", "HEAD"])
         .current_dir(dir)
         .output()

@@ -503,7 +503,7 @@ async fn a_warp_session_is_listed_with_its_agent() {
 // ---------------------------------------------------------------------------
 
 fn the_branch_checked_out_in(worktree: &Path) -> String {
-    let out = std::process::Command::new("git")
+    let out = tddy_workspace_bins::git_stub::command()
         .args(["rev-parse", "--abbrev-ref", "HEAD"])
         .current_dir(worktree)
         .output()

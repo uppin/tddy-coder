@@ -107,7 +107,7 @@ fn a_service(
 }
 
 fn git(repo: &Path, args: &[&str]) {
-    let out = std::process::Command::new("git")
+    let out = tddy_workspace_bins::git_stub::command()
         .args(args)
         .current_dir(repo)
         .env("GIT_AUTHOR_NAME", "Test")
@@ -185,7 +185,7 @@ fn session_dir_count(sessions_base: &Path) -> usize {
 }
 
 fn local_branches(repo: &Path) -> Vec<String> {
-    let out = std::process::Command::new("git")
+    let out = tddy_workspace_bins::git_stub::command()
         .args(["for-each-ref", "--format=%(refname:short)", "refs/heads"])
         .current_dir(repo)
         .output()

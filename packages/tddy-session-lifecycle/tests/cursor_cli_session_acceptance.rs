@@ -113,7 +113,7 @@ fn minimal_service(config: DaemonConfig, stub: &str, sessions_base: PathBuf) -> 
 
 fn create_test_repo_with_origin(dir: &std::path::Path) {
     let run = |args: &[&str], envs: &[(&str, &str)]| {
-        let mut cmd = std::process::Command::new("git");
+        let mut cmd = tddy_workspace_bins::git_stub::command();
         cmd.args(args).current_dir(dir);
         for (k, v) in envs {
             cmd.env(k, v);
@@ -433,7 +433,7 @@ fn peer_cursor_cli_request(repo_path: &str, work_queue_parent: &str) -> StartSes
 
 /// `git -C <repo> branch --list <pattern>` → the matching branch names, one per line, trimmed.
 fn local_branches_matching(repo: &std::path::Path, pattern: &str) -> Vec<String> {
-    let output = std::process::Command::new("git")
+    let output = tddy_workspace_bins::git_stub::command()
         .current_dir(repo)
         .args(["branch", "--list", pattern])
         .output()

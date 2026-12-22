@@ -70,7 +70,7 @@ fn a_host_over_fake_language_servers_that_load_a_graph() -> tddy_rpc::ServiceEnt
 /// A git worktree holding one source file, at a path that is not the process directory.
 fn a_workspace_holding(source: &str) -> tempfile::TempDir {
     let workspace = tempfile::tempdir().expect("a temporary workspace");
-    std::process::Command::new("git")
+    tddy_workspace_bins::git_stub::command()
         .args(["init", "--quiet"])
         .current_dir(workspace.path())
         .status()
@@ -465,7 +465,7 @@ fn a_committed_workspace_holding(source: &str) -> tempfile::TempDir {
 }
 
 fn git(workspace: &tempfile::TempDir, args: &[&str]) {
-    let status = std::process::Command::new("git")
+    let status = tddy_workspace_bins::git_stub::command()
         .args(args)
         .current_dir(workspace.path())
         .status()

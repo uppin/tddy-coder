@@ -5,7 +5,6 @@
 //! rejection. Handlers are not implemented yet.
 
 use std::path::{Path, PathBuf};
-use std::process::Command;
 use std::sync::Arc;
 
 use tddy_daemon_kernel::config::DaemonConfig;
@@ -51,7 +50,7 @@ fn test_service(sessions_base: PathBuf, os_user: &str) -> WorktreeServiceImpl {
 }
 
 fn require_git() {
-    let ok = Command::new("git")
+    let ok = tddy_workspace_bins::git_stub::command()
         .arg("--version")
         .status()
         .map(|s| s.success())
@@ -60,7 +59,7 @@ fn require_git() {
 }
 
 fn run_git(cwd: &Path, args: &[&str]) {
-    let st = Command::new("git")
+    let st = tddy_workspace_bins::git_stub::command()
         .current_dir(cwd)
         .args(args)
         .status()

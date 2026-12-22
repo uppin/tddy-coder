@@ -315,6 +315,11 @@ jobs:
           find fixture-bins -maxdepth 1 -type f -exec cp -p {} "$fixture_dir/" \;
           find fixture-bins/examples -maxdepth 1 -type f -exec cp -p {} "$fixture_dir/examples/" \;
 
+      # Every test runs the stub git, never the host git (#bazel-rust-2 8/19): the production spawn
+      # sites (tddy-git-exec) and the tests helper (tddy_workspace_bins::git_stub) both read TDDY_GIT_BIN.
+      - name: Run every test against the stub git
+        run: echo "TDDY_GIT_BIN=$PWD/target/${PROFILE}/tddy-git-stub" >> "$GITHUB_ENV"
+
       # A sliding window over the workspace: batches of packages, each built, run, and its test
       # binaries deleted before the next. `cargo nextest run --workspace` builds all ~1,070 test
       # binaries first — each statically linking its crate's dependency graph — and that no longer
@@ -448,6 +453,11 @@ jobs:
           mkdir -p "$fixture_dir/examples"
           find fixture-bins -maxdepth 1 -type f -exec cp -p {} "$fixture_dir/" \;
           find fixture-bins/examples -maxdepth 1 -type f -exec cp -p {} "$fixture_dir/examples/" \;
+
+      # Every test runs the stub git, never the host git (#bazel-rust-2 8/19): the production spawn
+      # sites (tddy-git-exec) and the tests helper (tddy_workspace_bins::git_stub) both read TDDY_GIT_BIN.
+      - name: Run every test against the stub git
+        run: echo "TDDY_GIT_BIN=$PWD/target/${{ needs.gate.outputs.profile }}/tddy-git-stub" >> "$GITHUB_ENV"
 
       - name: Fetch the nextest archive
         uses: actions/download-artifact@v7
@@ -635,7 +645,8 @@ jobs:
       - name: Build the tddy-coder fixture binary
         run: |
           if [ "$PROFILE" = release ]; then profile_flags="--release"; else profile_flags=""; fi
-          ./dev cargo build $profile_flags -p tddy-coder-cli --locked
+          ./dev cargo build $profile_flags -p tddy-coder-cli -p tddy-git-stub --locked
+          echo "TDDY_GIT_BIN=$PWD/target/${PROFILE}/tddy-git-stub" >> "$GITHUB_ENV"
 
       # One shared pinned server for the whole leg (see docs/dev/guides/ci.md); the script exports
       # LIVEKIT_TESTKIT_WS_URL through $GITHUB_ENV.
@@ -805,7 +816,7 @@ jobs:
           mkdir -p fixture-bins/examples
           for b in tddy-coder tddy-tools tddy-daemon tddy-demo tddy-demo-tui \
                    tddy-acp-stub tddy-sandbox-runner tddy-remote-git-repo \
-                   tddy-askpass tddy-index-daemon; do
+                   tddy-askpass tddy-index-daemon tddy-git-stub; do
             cp "$profile_dir/$b" fixture-bins/
           done
           cp "$profile_dir/examples/echo_server" fixture-bins/examples/

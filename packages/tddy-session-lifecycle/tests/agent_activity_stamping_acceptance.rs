@@ -10,7 +10,6 @@
 //! readable HEAD leaves the field empty rather than being handed something that looks like a sha.
 
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 use pretty_assertions::assert_eq;
 use tddy_core::agent_activity::{read_agent_activity, AgentActivityRecord};
@@ -49,7 +48,7 @@ fn a_git_worktree(root: &Path) -> String {
 }
 
 fn git(cwd: &Path, args: &[&str]) -> String {
-    let output = Command::new("git")
+    let output = tddy_workspace_bins::git_stub::command()
         .args(args)
         .current_dir(cwd)
         .output()

@@ -31,7 +31,7 @@ fn the_index_daemon() -> PathBuf {
 
 fn a_workspace_holding(source: &str) -> tempfile::TempDir {
     let workspace = tempfile::tempdir().expect("a temporary workspace");
-    Command::new("git")
+    tddy_workspace_bins::git_stub::command()
         .args(["init", "--quiet"])
         .current_dir(workspace.path())
         .status()
@@ -256,13 +256,13 @@ fn an_extraction_of(symbol: &str) -> String {
 /// exists to hold the tree against.
 fn a_committed_workspace_holding(source: &str) -> tempfile::TempDir {
     let workspace = a_workspace_holding(source);
-    let status = Command::new("git")
+    let status = tddy_workspace_bins::git_stub::command()
         .args(["add", "--all"])
         .current_dir(workspace.path())
         .status()
         .expect("git");
     assert!(status.success(), "git add failed");
-    let status = Command::new("git")
+    let status = tddy_workspace_bins::git_stub::command()
         .args([
             // Identity and signing are supplied per-command: a temporary worktree inherits the
             // machine's git config, and a commit here must neither depend on it nor be refused

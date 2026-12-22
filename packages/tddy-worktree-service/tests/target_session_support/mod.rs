@@ -8,7 +8,6 @@
 #![allow(dead_code)] // each suite uses its own part of the fixture
 
 use std::path::{Path, PathBuf};
-use std::process::Command;
 use std::sync::Arc;
 
 use async_trait::async_trait;
@@ -31,7 +30,7 @@ pub const REMOTE_WORKTREE: &str = "/home/dev/repo/.worktrees/01a1fcba-5ee1-7240-
 /// The target's clone of the project, on the target.
 pub const REMOTE_CLONE: &str = "/home/dev/repo";
 pub fn run_git(cwd: &Path, args: &[&str]) {
-    let status = Command::new("git")
+    let status = tddy_workspace_bins::git_stub::command()
         .current_dir(cwd)
         .args(args)
         .status()
@@ -41,7 +40,7 @@ pub fn run_git(cwd: &Path, args: &[&str]) {
 
 /// What `git -C <dir> <args>` prints; nothing when `dir` is not a repository (or not there).
 pub fn git_output(dir: &Path, args: &[&str]) -> String {
-    let output = Command::new("git")
+    let output = tddy_workspace_bins::git_stub::command()
         .arg("-C")
         .arg(dir)
         .args(args)

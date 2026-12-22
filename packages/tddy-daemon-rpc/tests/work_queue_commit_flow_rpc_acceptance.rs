@@ -9,7 +9,6 @@
 mod support;
 
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 use pretty_assertions::assert_eq;
 use support::{a_host, Host, InProcessPeers, HOST_A, THIS_PROJECT};
@@ -24,7 +23,7 @@ use tddy_session_lifecycle::test_util::TEST_TOKEN;
 const OWNER: &str = "queue-owner-commit-flow";
 
 fn git(dir: &Path, args: &[&str]) {
-    let out = Command::new("git")
+    let out = tddy_workspace_bins::git_stub::command()
         .args(args)
         .current_dir(dir)
         .env("GIT_AUTHOR_NAME", "dev")

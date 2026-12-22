@@ -335,7 +335,7 @@ fn a_session(
 /// remote and reads remote-tracking refs, so a repo with no pushed refs fails for its own reason.
 fn a_repo_with_origin_master_and_a_pushed(dir: &Path, branch: &str) {
     let git = |args: &[&str]| {
-        let out = std::process::Command::new("git")
+        let out = tddy_workspace_bins::git_stub::command()
             .args(args)
             .current_dir(dir)
             .env("GIT_AUTHOR_NAME", "Test")

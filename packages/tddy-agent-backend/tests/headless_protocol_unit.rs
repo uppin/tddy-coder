@@ -340,7 +340,7 @@ struct ACheckout {
 
 fn a_checkout() -> ACheckout {
     let dir = tempfile::tempdir().expect("checkout");
-    let status = std::process::Command::new("git")
+    let status = tddy_workspace_bins::git_stub::command()
         .args(["init", "-q"])
         .current_dir(dir.path())
         .status()

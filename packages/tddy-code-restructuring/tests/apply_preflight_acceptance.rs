@@ -25,7 +25,7 @@ const UNTRACKED: &str = "which git does not track";
 const DESTINATION_MANIFEST: &str = "crates/destination/Cargo.toml";
 
 fn git_add(fixture: &harness::AFixtureWorkspace, relative: &str) {
-    let status = std::process::Command::new("git")
+    let status = tddy_workspace_bins::git_stub::command()
         .args(["add", relative])
         .current_dir(fixture.path())
         .status()

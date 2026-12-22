@@ -23,7 +23,7 @@
 
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -367,7 +367,7 @@ fn an_edit_record(call_id: &str, file_path: &str, head_commit: &str) -> AgentAct
 // ---------------------------------------------------------------------------
 
 fn git_ok(cwd: &Path, args: &[&str]) -> String {
-    let output = Command::new("git")
+    let output = tddy_workspace_bins::git_stub::command()
         .args(args)
         .current_dir(cwd)
         .output()
@@ -409,7 +409,7 @@ fn applying(patch: &[u8], path: &str, before: &str) -> String {
     );
     let mirror = tempfile::tempdir().expect("tempdir");
     std::fs::write(mirror.path().join(path), before).expect("seed the file the patch applies onto");
-    let mut git = Command::new("git")
+    let mut git = tddy_workspace_bins::git_stub::command()
         .args(["apply", "-"])
         .current_dir(mirror.path())
         .stdin(Stdio::piped())

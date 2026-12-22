@@ -15,7 +15,6 @@
 //! PRD: docs/ft/coder/pr-stack-live-status.md (C2, C3, D4, D8).
 
 use std::path::{Path, PathBuf};
-use std::process::Command;
 use std::sync::Arc;
 
 use tddy_core::output::SESSIONS_SUBDIR;
@@ -34,7 +33,7 @@ const TOKEN: &str = "valid-session-token";
 const BRANCH: &str = "feature/attach-docs/attach-proto";
 
 fn git(repo: &Path, args: &[&str]) -> String {
-    let out = Command::new("git")
+    let out = tddy_workspace_bins::git_stub::command()
         .args(args)
         .current_dir(repo)
         .output()
