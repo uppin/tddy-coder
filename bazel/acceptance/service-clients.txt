@@ -1,0 +1,153 @@
+# build(bazel): build github, discovery, work-queue and the other service-client crates with Bazel (#bazel-rust-2 7/19)
+# Checked with: scripts/bazel-acceptance.sh bazel/acceptance/service-clients.txt
+build //packages/tddy-accounts:tddy-accounts
+test  //packages/tddy-accounts:tddy-accounts-unit
+test  //packages/tddy-accounts:test-account_link_attempt_lifetime
+test  //packages/tddy-accounts:test-account_link_poll_pacing
+test  //packages/tddy-accounts:test-account_linking_acceptance
+test  //packages/tddy-accounts:test-account_linking_unit
+test  //packages/tddy-accounts:test-account_resolution_acceptance
+test  //packages/tddy-accounts:test-accounts_service_acceptance
+test  //packages/tddy-accounts:test-acting_identity_unit
+test  //packages/tddy-accounts:test-acting_token_unit
+test  //packages/tddy-accounts:test-coder_account_acceptance
+test  //packages/tddy-accounts:test-local_gh_unit
+test  //packages/tddy-accounts:test-project_resolved_identity_acceptance
+test  //packages/tddy-accounts:test-provider_account_defaults_acceptance
+test  //packages/tddy-accounts:test-provider_accounts_acceptance
+test  //packages/tddy-accounts:test-provider_routes_acceptance
+build //packages/tddy-build-docker:tddy-build-docker
+test  //packages/tddy-build-docker:tddy-build-docker-unit
+excluded packages/tddy-build-docker/tests/example_images.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-build-docker.md
+build //packages/tddy-build-rust:tddy-build-rust
+test  //packages/tddy-build-rust:tddy-build-rust-unit
+excluded packages/tddy-build-rust/tests/example_workspace.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-build-rust.md
+build //packages/tddy-build-typescript:tddy-build-typescript
+test  //packages/tddy-build-typescript:tddy-build-typescript-unit
+excluded packages/tddy-build-typescript/tests/example_monorepo.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-build-typescript.md
+build //packages/tddy-github:tddy-github
+test  //packages/tddy-github:tddy-github-unit
+test  //packages/tddy-github:test-conditional_read_over_http
+test  //packages/tddy-github:test-fs_port
+test  //packages/tddy-github:test-github_credential_rejection_status_acceptance
+test  //packages/tddy-github:test-github_pr_acceptance
+test  //packages/tddy-github:test-github_qualified_head_acceptance
+test  //packages/tddy-github:test-github_stack_read
+test  //packages/tddy-github:test-github_token_retention_acceptance
+test  //packages/tddy-github:test-pr_status_view_acceptance
+test  //packages/tddy-github:test-real_provider_over_http
+test  //packages/tddy-github:test-trunk_feed
+test  //packages/tddy-github:test-user_api_over_http
+excluded packages/tddy-github/tests/gh_stack_membership.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-github.md
+excluded packages/tddy-github/tests/git_plumbing_shape.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-github.md
+build //packages/tddy-projects:tddy-projects
+test  //packages/tddy-projects:tddy-projects-unit
+test  //packages/tddy-projects:test-fs_port
+test  //packages/tddy-projects:test-project_accounts_storage
+test  //packages/tddy-projects:test-project_home_session_storage
+test  //packages/tddy-projects:test-project_local_gh_storage
+test  //packages/tddy-projects:test-project_orchestrator_defaults_setter
+test  //packages/tddy-projects:test-project_orchestrator_defaults_storage
+test  //packages/tddy-projects:test-project_provision_from_facilitator
+test  //packages/tddy-projects:test-project_soft_delete_storage
+test  //packages/tddy-projects:test-project_storage_add_or_get
+excluded packages/tddy-projects/tests/project_default_branch_resolution_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-projects.md
+excluded packages/tddy-projects/tests/remote_git_repo_resolution.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-projects.md
+build //packages/tddy-remote-git-repo:tddy-remote-git-repo
+test  //packages/tddy-remote-git-repo:tddy-remote-git-repo-unit
+test  //packages/tddy-remote-git-repo:test-credentials_acceptance
+test  //packages/tddy-remote-git-repo:test-relay_over_room
+test  //packages/tddy-remote-git-repo:test-ssh_argv_acceptance
+build //packages/tddy-session-sync:tddy-session-sync
+test  //packages/tddy-session-sync:tddy-session-sync-unit
+test  //packages/tddy-session-sync:test-attach_acceptance
+test  //packages/tddy-session-sync:test-attach_room_join
+test  //packages/tddy-session-sync:test-credentials_acceptance
+test  //packages/tddy-session-sync:test-fs_port
+excluded packages/tddy-session-sync/tests/mirror_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-session-sync.md
+excluded packages/tddy-session-sync/tests/sync_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-session-sync.md
+build //packages/tddy-tui-testkit:tddy-tui-testkit
+test  //packages/tddy-tui-testkit:tddy-tui-testkit-unit
+excluded packages/tddy-tui-testkit/tests/virtual_tui.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-tui-testkit.md
+build //packages/tddy-github-inbox:tddy-github-inbox
+test  //packages/tddy-github-inbox:tddy-github-inbox-unit
+test  //packages/tddy-github-inbox:test-inbox_feed_acceptance
+test  //packages/tddy-github-inbox:test-stack_rows_acceptance
+build //packages/tddy-session-tool-client:tddy-session-tool-client
+test  //packages/tddy-session-tool-client:tddy-session-tool-client-unit
+test  //packages/tddy-session-tool-client:test-approval_request_is_not_cut_at_the_remote_block_cap
+test  //packages/tddy-session-tool-client:test-conversation_reply_protobuf_acceptance
+test  //packages/tddy-session-tool-client:test-daemon_http_rpc_acceptance
+test  //packages/tddy-session-tool-client:test-execute_tool_protobuf_acceptance
+test  //packages/tddy-session-tool-client:test-list_exec_tools_protobuf_acceptance
+test  //packages/tddy-session-tool-client:test-room_transport_cache
+test  //packages/tddy-session-tool-client:test-session_token_file
+test  //packages/tddy-session-tool-client:test-session_token_renewal_acceptance
+test  //packages/tddy-session-tool-client:test-wait_project_notifications_clamp
+test  //packages/tddy-session-tool-client:test-wait_session_watch_events_clamp
+build //packages/tddy-discovery:tddy-discovery
+test  //packages/tddy-discovery:tddy-discovery-unit
+test  //packages/tddy-discovery:test-agent_def_red
+test  //packages/tddy-discovery:test-caller_sync_acceptance
+test  //packages/tddy-discovery:test-fs_port
+test  //packages/tddy-discovery:test-grep_context_local_acceptance
+test  //packages/tddy-discovery:test-harness_profile_def
+test  //packages/tddy-discovery:test-model_loop_permission_answer_acceptance
+test  //packages/tddy-discovery:test-permission_outcome_json_acceptance
+test  //packages/tddy-discovery:test-provider_queue
+test  //packages/tddy-discovery:test-read_output_cap_red
+test  //packages/tddy-discovery:test-read_window_red
+test  //packages/tddy-discovery:test-repeated_tool_calls
+test  //packages/tddy-discovery:test-resume_replacement_acceptance
+test  //packages/tddy-discovery:test-rewind_resets_worktree_acceptance
+test  //packages/tddy-discovery:test-specialized_agent_warmup_acceptance
+test  //packages/tddy-discovery:test-specialized_subagent_red
+test  //packages/tddy-discovery:test-subagent_context_exhaustion_red
+test  //packages/tddy-discovery:test-subagent_generation_cap
+test  //packages/tddy-discovery:test-subagent_loop_red
+test  //packages/tddy-discovery:test-subagent_message_ids_red
+test  //packages/tddy-discovery:test-subagent_provider_admission
+test  //packages/tddy-discovery:test-subagent_provider_queue_visibility
+test  //packages/tddy-discovery:test-subagent_replaced_tools_acceptance
+test  //packages/tddy-discovery:test-subagent_resume_red
+test  //packages/tddy-discovery:test-subagent_runtime_answer_bypass_acceptance
+test  //packages/tddy-discovery:test-subagent_search_result_cap
+test  //packages/tddy-discovery:test-subagent_session_red
+test  //packages/tddy-discovery:test-subagent_system_prompt_override
+test  //packages/tddy-discovery:test-subagent_tool_argument_validation
+test  //packages/tddy-discovery:test-subagent_tool_call_arguments
+test  //packages/tddy-discovery:test-subagent_tool_exec_catalog_red
+test  //packages/tddy-discovery:test-subagent_tool_outage_red
+test  //packages/tddy-discovery:test-subagent_turn_budget_red
+test  //packages/tddy-discovery:test-subagent_usage_red
+test  //packages/tddy-discovery:test-subagent_write_tools_red
+test  //packages/tddy-discovery:test-tool_result_summary_acceptance
+test  //packages/tddy-discovery:test-worktree_change_summary_acceptance
+test  //packages/tddy-discovery:test-yield_conditions_acceptance
+excluded packages/tddy-discovery/tests/codebase_access_red.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-discovery.md
+excluded packages/tddy-discovery/tests/no_builtin_agents_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-discovery.md
+build //packages/tddy-work-queue:tddy-work-queue
+test  //packages/tddy-work-queue:tddy-work-queue-unit
+test  //packages/tddy-work-queue:test-chain_health_unit
+test  //packages/tddy-work-queue:test-fs_port
+test  //packages/tddy-work-queue:test-group_rollup_through_inbox_acceptance
+test  //packages/tddy-work-queue:test-group_rollup_unit
+test  //packages/tddy-work-queue:test-group_rules_unit
+test  //packages/tddy-work-queue:test-group_session_unit
+test  //packages/tddy-work-queue:test-group_stack_change_unit
+test  //packages/tddy-work-queue:test-inbox_reads_acceptance
+test  //packages/tddy-work-queue:test-item_links_unit
+test  //packages/tddy-work-queue:test-land_propagate_engine_acceptance
+test  //packages/tddy-work-queue:test-lifecycle_status_unit
+test  //packages/tddy-work-queue:test-lineage_through_inbox_acceptance
+test  //packages/tddy-work-queue:test-lineage_unit
+test  //packages/tddy-work-queue:test-schedule_ops_unit
+test  //packages/tddy-work-queue:test-schedule_runner_acceptance
+test  //packages/tddy-work-queue:test-schedule_unit
+test  //packages/tddy-work-queue:test-waves_unit
+test  //packages/tddy-work-queue:test-work_item_annotations_unit
+test  //packages/tddy-work-queue:test-work_item_files_unit
+test  //packages/tddy-work-queue:test-work_item_groups_unit
+excluded packages/tddy-work-queue/tests/bounded_queue_fetch.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-work-queue.md
+excluded packages/tddy-work-queue/tests/chain_health_reads_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-work-queue.md
+excluded packages/tddy-work-queue/tests/commit_flow_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-work-queue.md
