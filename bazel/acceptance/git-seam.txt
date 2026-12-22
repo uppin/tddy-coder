@@ -2,4 +2,4 @@
 # Checked with: scripts/bazel-acceptance.sh bazel/acceptance/git-seam.txt
 build //packages/tddy-git-exec:tddy-git-exec
 test  //packages/tddy-git-exec:test-git_program_resolution
-excluded packages/tddy-git-exec/tests/single_resolution_point.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-git-exec.md
+test  //packages/tddy-git-exec:test-single_resolution_point
