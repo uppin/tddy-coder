@@ -1,0 +1,14 @@
+load("//bazel:rust.bzl", "tddy_rust_crate")
+
+tddy_rust_crate(
+    name = "tddy-sandbox-cgroups",
+    deps = [
+        "//packages/tddy-fs",
+        "//packages/tddy-sandbox",
+    ],
+    excluded_tests = [
+        "tests/cgroups_spawn.rs",
+        "tests/jail_smoke.rs",
+        "tests/stdio_piping_acceptance.rs",
+    ],
+)

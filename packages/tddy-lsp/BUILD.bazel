@@ -1,0 +1,25 @@
+load("//bazel:rust.bzl", "tddy_rust_crate")
+
+tddy_rust_crate(
+    name = "tddy-lsp",
+    deps = [
+        "//packages/tddy-fs",
+        "//packages/tddy-task",
+    ],
+    bins = {"fake_lsp": "tests/bin/fake_lsp.rs"},
+    # These run the `fake_lsp` binary (or the workspace's own) as a child process.
+    excluded_tests = [
+        "tests/apply_edit_capture.rs",
+        "tests/bind_target_document_sync_test.rs",
+        "tests/client_roundtrip_test.rs",
+        "tests/fake_lsp_busy_modes_test.rs",
+        "tests/notification_observation_test.rs",
+        "tests/registry_reuse_test.rs",
+        "tests/request_abandon_test.rs",
+        "tests/server_body_test.rs",
+        "tests/server_start_failure_test.rs",
+        "tests/spawn_observer_test.rs",
+        "tests/warm_host_document_sync_test.rs",
+        "tests/workspace_configuration_test.rs",
+    ],
+)
