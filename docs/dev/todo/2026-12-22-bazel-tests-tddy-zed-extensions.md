@@ -31,3 +31,14 @@ Dependents that are blocked the same way: `tddy-tools-cli` and `tddy-index-daemo
   `tests/wasm_command_acceptance.rs` (runs a workspace binary): give the crate `test_bins = {"fake_lsp": "//packages/tddy-lsp:bin-fake_lsp"}` (`#bazel-rust-2` 4/19, skill lesson 46)
   and hand the path through `tddy_workspace_bins::absolute_program` where the test gives the child another working directory. Its `[[bin]] fake_lsp` is `tddy-lsp`'s `tests/bin/fake_lsp.rs`: an `alias` to
   `//packages/tddy-lsp:bin-fake_lsp`, as `tddy-code-restructuring` does.
+
+## Tests left out once the crate builds (`#bazel-rust-2` 19/19)
+
+| Test | Why it is left out |
+|---|---|
+| `packages/tddy-zed-extensions/tests/code_actions.rs` | spawns a child process; runs a workspace binary; runs git |
+| `packages/tddy-zed-extensions/tests/language_server_acceptance.rs` | spawns a child process; runs a workspace binary; runs git |
+| `packages/tddy-zed-extensions/tests/wasm_command_acceptance.rs` | runs a workspace binary |
+
+`bazel/acceptance/zed-cmake.txt` lists each file as `excluded` with this TODO; `scripts/bazel-acceptance.sh`
+checks that this file names it.

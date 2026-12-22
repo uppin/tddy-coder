@@ -1,0 +1,90 @@
+# build(bazel): build tddy-zed-extensions with a hermetic cmake, then index-daemon, lsp-executor, tools and sandbox-app (#bazel-rust-2 19/19)
+# Checked with: scripts/bazel-acceptance.sh bazel/acceptance/zed-cmake.txt
+build //packages/tddy-zed-extensions:tddy-zed-extensions
+build //packages/tddy-zed-extensions:bin-fake_lsp
+test  //packages/tddy-zed-extensions:tddy-zed-extensions-unit
+test  //packages/tddy-zed-extensions:test-cli_acceptance
+test  //packages/tddy-zed-extensions:test-fs_port
+test  //packages/tddy-zed-extensions:test-install_acceptance
+test  //packages/tddy-zed-extensions:test-outline_acceptance
+excluded packages/tddy-zed-extensions/tests/code_actions.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-zed-extensions.md
+excluded packages/tddy-zed-extensions/tests/language_server_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-zed-extensions.md
+excluded packages/tddy-zed-extensions/tests/wasm_command_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-zed-extensions.md
+build //packages/tddy-index-daemon:tddy-index-daemon
+build //packages/tddy-index-daemon:bin-fake_lsp
+build //packages/tddy-index-daemon:bin-tddy-index-daemon
+test  //packages/tddy-index-daemon:tddy-index-daemon-unit
+test  //packages/tddy-index-daemon:test-fs_port
+test  //packages/tddy-index-daemon:test-warm_index_production
+excluded packages/tddy-index-daemon/tests/activity_log_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-index-daemon.md
+excluded packages/tddy-index-daemon/tests/code_index_service_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-index-daemon.md
+excluded packages/tddy-index-daemon/tests/detached_daemon_production.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-index-daemon.md
+excluded packages/tddy-index-daemon/tests/dual_transport_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-index-daemon.md
+excluded packages/tddy-index-daemon/tests/extension_anchors.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-index-daemon.md
+excluded packages/tddy-index-daemon/tests/extension_readiness.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-index-daemon.md
+excluded packages/tddy-index-daemon/tests/extension_references.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-index-daemon.md
+excluded packages/tddy-index-daemon/tests/extension_verify.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-index-daemon.md
+excluded packages/tddy-index-daemon/tests/language_servers_on_first_use_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-index-daemon.md
+excluded packages/tddy-index-daemon/tests/live_plans_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-index-daemon.md
+excluded packages/tddy-index-daemon/tests/ping_answers_only_a_live_listener.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-index-daemon.md
+excluded packages/tddy-index-daemon/tests/root_progress_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-index-daemon.md
+excluded packages/tddy-index-daemon/tests/spawn_record_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-index-daemon.md
+excluded packages/tddy-index-daemon/tests/tree_changes_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-index-daemon.md
+excluded packages/tddy-index-daemon/tests/wait_heartbeat_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-index-daemon.md
+build //packages/tddy-lsp-executor:tddy-lsp-executor
+build //packages/tddy-lsp-executor:bin-fake_lsp
+test  //packages/tddy-lsp-executor:tddy-lsp-executor-unit
+test  //packages/tddy-lsp-executor:test-fs_port
+test  //packages/tddy-lsp-executor:test-lsp_tools_via_index
+test  //packages/tddy-lsp-executor:test-restructure_tools_via_index
+excluded packages/tddy-lsp-executor/tests/e2e_test.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-lsp-executor.md
+build //packages/tddy-tools:tddy-tools
+build //packages/tddy-tools:bin-execute-tool-stdio-fixture
+test  //packages/tddy-tools:tddy-tools-unit
+test  //packages/tddy-tools:test-approval_prompt_deny_paths
+test  //packages/tddy-tools:test-clone_placement_exec_dispatch_acceptance
+test  //packages/tddy-tools:test-dynamic_tool_router_acceptance
+test  //packages/tddy-tools:test-dynamic_tool_router_wiring_acceptance
+test  //packages/tddy-tools:test-fs_port
+test  //packages/tddy-tools:test-list_models_opencode_path
+test  //packages/tddy-tools:test-lsp_tool_advertisement_acceptance
+test  //packages/tddy-tools:test-monitor_message_line
+test  //packages/tddy-tools:test-permission_answer_arg_acceptance
+test  //packages/tddy-tools:test-permission_decision_json
+test  //packages/tddy-tools:test-permission_deferral_arg_acceptance
+test  //packages/tddy-tools:test-permission_deferral_withdrawal_acceptance
+test  //packages/tddy-tools:test-persist_changeset_github_tools_acceptance
+test  //packages/tddy-tools:test-pr_stack_tool_dispatch_acceptance
+test  //packages/tddy-tools:test-relay_conversation_link_acceptance
+test  //packages/tddy-tools:test-relay_dispatch_acceptance
+test  //packages/tddy-tools:test-remote_mcp_proxy_acceptance
+test  //packages/tddy-tools:test-session_agent_conversation_client_acceptance
+test  //packages/tddy-tools:test-session_agent_roster_client_acceptance
+test  //packages/tddy-tools:test-session_hook_conversation_rotation
+test  //packages/tddy-tools:test-session_hook_pending_question
+test  //packages/tddy-tools:test-session_tool_livekit_dispatch
+test  //packages/tddy-tools:test-session_tool_livekit_room_cache
+test  //packages/tddy-tools:test-session_tool_streaming_dispatch
+test  //packages/tddy-tools:test-spawn_conversation_universal
+test  //packages/tddy-tools:test-ssh_exec_replaces_refusal
+test  //packages/tddy-tools:test-subagent_cancel_actor_acceptance
+test  //packages/tddy-tools:test-subagent_cancel_keeps_a_kept_conversation
+test  //packages/tddy-tools:test-subagent_resume_defer_acceptance
+test  //packages/tddy-tools:test-subagent_resume_withdrawal_acceptance
+test  //packages/tddy-tools:test-subagent_status_wait_acceptance
+test  //packages/tddy-tools:test-subagent_system_prompt_mcp_surface
+test  //packages/tddy-tools:test-subagent_tool_advertisement_acceptance
+test  //packages/tddy-tools:test-worktree_route_acceptance
+excluded packages/tddy-tools/tests/git_ssh_unit.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-tools.md
+excluded packages/tddy-tools/tests/list_models_catalog.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-tools.md
+excluded packages/tddy-tools/tests/session_action_jobs_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-tools.md
+excluded packages/tddy-tools/tests/session_action_pipeline_integration.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-tools.md
+excluded packages/tddy-tools/tests/session_source_unit.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-tools.md
+excluded packages/tddy-tools/tests/session_tool_stdio_rpc_dispatch.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-tools.md
+build //packages/tddy-sandbox-app:tddy-sandbox-app
+build //packages/tddy-sandbox-app:bin-tddy-sandbox-app
+test  //packages/tddy-sandbox-app:tddy-sandbox-app-unit
+test  //packages/tddy-sandbox-app:test-fs_port
+test  //packages/tddy-sandbox-app:test-unbundle_tools_dependency_dropped
+excluded packages/tddy-sandbox-app/tests/agent_from_spec_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-sandbox-app.md
+excluded packages/tddy-sandbox-app/tests/sandboxed_codebase_seatbelt_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-sandbox-app.md

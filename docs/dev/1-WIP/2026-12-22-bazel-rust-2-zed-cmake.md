@@ -5,7 +5,7 @@
 **Type**: Feature (build infrastructure)
 **Complexity**: 5 — a new Bazel module (rules_foreign_cc cmake), a crate_universe annotation on a third-party build script, one more codegen script, five crates
 **Snapshot mode:** full
-**PR**: _(pass 2)_ · **Branch**: `feature/bazel-rust-2/zed-cmake` · **Title**: `build(bazel): build tddy-zed-extensions with a hermetic cmake, then index-daemon, lsp-executor, tools and sandbox-app (#bazel-rust-2 19/19)`
+**PR**: [#1317](https://github.com/uppin/tddy-coder/pull/1317) · **Branch**: `feature/bazel-rust-2/zed-cmake` · **Title**: `build(bazel): build tddy-zed-extensions with a hermetic cmake, then index-daemon, lsp-executor, tools and sandbox-app (#bazel-rust-2 19/19)`
 
 ## Initial Discovery
 
@@ -76,11 +76,11 @@ What each node this PR depends on delivers that this PR consumes. These surfaces
 
 | Node | What it delivers | How this PR consumes it | This PR does NOT |
 |---|---|---|---|
-| `n17` session-crates (`feature/bazel-rust-2/session-crates`) | Bazel targets for `tddy-daemon-sandbox`, `tddy-session-files`, `tddy-integration-tests`, `tddy-bsp`, `tddy-demo-runner`, `tddy-session-activity`, `tddy-session-agents`; macro: `lib = False` with no `bins` | its crates depend on these targets (a behaviour need: they must build first) | change its `BUILD.bazel` files, its macro options or its acceptance list — ask its owner |
-| `n12` sandbox-runner (`feature/bazel-rust-2/sandbox-runner`) | Bazel targets for `tddy-model-registry`, `tddy-sandbox-runner`, `tddy-screen-sharing`, `tddy-sandbox-darwin`, `tddy-sandbox-testkit` | its crates depend on these targets (a behaviour need: they must build first) | change its `BUILD.bazel` files, its macro options or its acceptance list — ask its owner |
-| `n9` daemon-kernel (`feature/bazel-rust-2/daemon-kernel`) | Bazel targets for `tddy-acp`, `tddy-coding-subagent`, `tddy-daemon-kernel`, `tddy-daemon-auth`, `tddy-spawn`, `tddy-telegram`, `tddy-terminal-rpc`, `tddy-worktree-service`, `tddy-app-debug`, `tddy-host-service`, `tddy-tool-engine` | its crates depend on these targets (a behaviour need: they must build first) | change its `BUILD.bazel` files, its macro options or its acceptance list — ask its owner |
-| `n2` codegen (`feature/bazel-rust-2/codegen`) | Bazel targets for `tddy-supervisor`, `tddy-build`, `tddy-service`; macro: `build_deps`; `build_script_srcs` | builds against `tddy-service` / `tddy-build`; uses `build_deps` / `protoc` | change its `BUILD.bazel` files, its macro options or its acceptance list — ask its owner |
-| `n1` sibling-sources (`feature/bazel-rust-2/sibling-sources`) | `<name>-cargo-files` per crate, `//:cargo-files-off-bazel`, the satellite tests' `test_data` | its crates leave `//:cargo-files-off-bazel` and their `-cargo-files` join the satellite tests' `test_data` | change its `BUILD.bazel` files, its macro options or its acceptance list — ask its owner |
+| `n17 (#1315)` session-crates (`feature/bazel-rust-2/session-crates`) | Bazel targets for `tddy-daemon-sandbox`, `tddy-session-files`, `tddy-integration-tests`, `tddy-bsp`, `tddy-demo-runner`, `tddy-session-activity`, `tddy-session-agents`; macro: `lib = False` with no `bins` | its crates depend on these targets (a behaviour need: they must build first) | change its `BUILD.bazel` files, its macro options or its acceptance list — ask its owner |
+| `n12 (#1313)` sandbox-runner (`feature/bazel-rust-2/sandbox-runner`) | Bazel targets for `tddy-model-registry`, `tddy-sandbox-runner`, `tddy-screen-sharing`, `tddy-sandbox-darwin`, `tddy-sandbox-testkit` | its crates depend on these targets (a behaviour need: they must build first) | change its `BUILD.bazel` files, its macro options or its acceptance list — ask its owner |
+| `n9 (#1311)` daemon-kernel (`feature/bazel-rust-2/daemon-kernel`) | Bazel targets for `tddy-acp`, `tddy-coding-subagent`, `tddy-daemon-kernel`, `tddy-daemon-auth`, `tddy-spawn`, `tddy-telegram`, `tddy-terminal-rpc`, `tddy-worktree-service`, `tddy-app-debug`, `tddy-host-service`, `tddy-tool-engine` | its crates depend on these targets (a behaviour need: they must build first) | change its `BUILD.bazel` files, its macro options or its acceptance list — ask its owner |
+| `n2 (#1307)` codegen (`feature/bazel-rust-2/codegen`) | Bazel targets for `tddy-supervisor`, `tddy-build`, `tddy-service`; macro: `build_deps`; `build_script_srcs` | builds against `tddy-service` / `tddy-build`; uses `build_deps` / `protoc` | change its `BUILD.bazel` files, its macro options or its acceptance list — ask its owner |
+| `n1 (#1306)` sibling-sources (`feature/bazel-rust-2/sibling-sources`) | `<name>-cargo-files` per crate, `//:cargo-files-off-bazel`, the satellite tests' `test_data` | its crates leave `//:cargo-files-off-bazel` and their `-cargo-files` join the satellite tests' `test_data` | change its `BUILD.bazel` files, its macro options or its acceptance list — ask its owner |
 
 ## Draft PR contract
 
@@ -93,8 +93,8 @@ The first push of this PR — commit 2, never this PR's deliverable:
 ## Green wave
 
 **Wave:** 7 of 7
-**Greenable independently:** once n17, n12, n9, n2 are green: `bazel build` of this node's targets needs theirs (a behaviour need, not only a surface)
-**Concurrent with:** n18
+**Greenable independently:** once n17 (#1315), n12 (#1313), n9 (#1311), n2 (#1307) are green: `bazel build` of this node's targets needs theirs (a behaviour need, not only a surface)
+**Concurrent with:** n18 (#1316)
 **Blocks:** none
 
 The streak's dependency edges (`⇐` behaviour need, `←` surface only):
@@ -184,6 +184,8 @@ Numbered; `/green` works them in order and ticks them here and in the PR's Progr
 ## Acceptance tests
 
 **Check:** `scripts/bazel-acceptance.sh bazel/acceptance/zed-cmake.txt` (exit 0), then `scripts/bazel-acceptance.sh --all`.
+
+**Red (pass 2, 2026-12-22):** `scripts/bazel-acceptance.sh bazel/acceptance/zed-cmake.txt` exits 1: every label of the 5 packages without a `BUILD.bazel` is `no such package`; the runner's `excluded` check passes against the crates' TODO files (5 written or extended), so the missing targets are the only failure.
 
 `bazel/acceptance/zed-cmake.txt`:
 
@@ -347,10 +349,10 @@ _Populated during development._
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` for items this change touches (Step 2b)
 - [x] Create/update PRD documentation
 - [x] Create changeset (this document)
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
-- [ ] USER REVIEW — acceptance tests
-- [ ] TDD Red — write failing unit/integration tests
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
+- [x] USER REVIEW — acceptance tests (self-approved under the AFK mandate, orchestrator 2026-12-22)
+- [x] TDD Red — write failing unit/integration tests (n/a: a Bazel-layer node; its acceptance list is its red)
 - [ ] TDD Green — implement with quality code
 - [ ] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete
