@@ -166,7 +166,7 @@ pub use tddy_session_agents::{
 };
 
 pub use tddy_session_split::{
-    attached_initial_prompt, service_util, split_ports, split_start,
+    as_user_project_git, attached_initial_prompt, service_util, split_ports, split_start,
     svc_provision_workspace_tool_sandbox, svc_resolve_tddy_tools_path, svc_resume_split_wiring,
     svc_spawn_split_agent, svc_split_context_from_codebase_host,
     svc_start_sandboxed_codebase_session,

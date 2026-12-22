@@ -89,6 +89,7 @@ mod start_task;
 pub mod start_task_log;
 pub mod start_vault_unlock;
 pub mod stop_target;
+pub mod supervised_start_checks;
 pub mod svc_ensure_project_available_for_start;
 pub mod svc_ensure_project_home;
 pub mod svc_index_workspace_worktree;

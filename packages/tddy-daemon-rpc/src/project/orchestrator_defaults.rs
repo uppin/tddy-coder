@@ -89,8 +89,13 @@ impl ProjectRpcHandler {
             .map_err(|e| Status::internal(e.to_string()))?
             .ok_or_else(|| Status::internal("project vanished after write"))?;
         let repo_root = PathBuf::from(&row.main_repo_path);
-        let default_remote =
-            entries::resolve_default_remote_or_empty(&projects_dir, &row.project_id, &repo_root);
+        let default_remote = entries::resolve_default_remote_or_empty(
+            &projects_dir,
+            &row.project_id,
+            &repo_root,
+            os_user,
+        )
+        .await;
         Ok(Response::new(SetProjectOrchestratorDefaultsResponse {
             project: Some(wire_same(&entries::project_entry_from(
                 &row,

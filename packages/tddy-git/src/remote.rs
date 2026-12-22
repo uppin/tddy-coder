@@ -1,7 +1,6 @@
 //! Remotes: `GIT_SSH_COMMAND`, fetch and push, default-remote detection, integration-base
 //! resolution, and remote-branch listing.
 
-use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::OnceLock;
@@ -576,8 +575,6 @@ pub fn list_recent_remote_branches_skip(
     if limit == 0 {
         return Ok(Vec::new());
     }
-    let remote_prefix = format!("{remote}/");
-    let head_ref = format!("{remote}/HEAD");
     let output = Command::new("git")
         .args([
             "branch",
@@ -595,37 +592,9 @@ pub fn list_recent_remote_branches_skip(
     }
 
     let stdout = String::from_utf8_lossy(&output.stdout);
-    let mut seen: HashSet<String> = HashSet::new();
-    let mut skip_remaining = skip;
-    let mut out: Vec<String> = Vec::new();
-    for line in stdout.lines() {
-        let line = line.trim();
-        if line.is_empty() {
-            continue;
-        }
-        if line == head_ref {
-            continue;
-        }
-        if !line.starts_with(&remote_prefix) {
-            continue;
-        }
-        if validate_chain_pr_integration_base_ref(line).is_err() {
-            continue;
-        }
-        let line = line.to_string();
-        if !seen.insert(line.clone()) {
-            continue;
-        }
-        if skip_remaining > 0 {
-            skip_remaining -= 1;
-            continue;
-        }
-        out.push(line);
-        if out.len() >= limit {
-            break;
-        }
-    }
-    Ok(out)
+    Ok(crate::as_user_branches::parse_recent_remote_branches(
+        &stdout, remote, skip, limit,
+    ))
 }
 
 #[cfg(test)]

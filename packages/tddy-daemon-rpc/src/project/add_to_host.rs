@@ -76,7 +76,9 @@ impl ProjectRpcHandler {
                 &projects_dir,
                 &existing.project_id,
                 &repo_root,
-            );
+                os_user,
+            )
+            .await;
             return Ok(Response::new(AddProjectToHostResponse {
                 project: Some(wire_same(&entries::project_entry_from(
                     &existing,
@@ -135,8 +137,13 @@ impl ProjectRpcHandler {
             .map_err(|e| Status::internal(e.to_string()))?;
 
         let repo_root = PathBuf::from(&stored.main_repo_path);
-        let default_remote =
-            entries::resolve_default_remote_or_empty(&projects_dir, &stored.project_id, &repo_root);
+        let default_remote = entries::resolve_default_remote_or_empty(
+            &projects_dir,
+            &stored.project_id,
+            &repo_root,
+            os_user,
+        )
+        .await;
         Ok(Response::new(AddProjectToHostResponse {
             project: Some(wire_same(&entries::project_entry_from(
                 &stored,
