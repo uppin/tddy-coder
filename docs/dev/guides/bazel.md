@@ -156,7 +156,7 @@ script that runs a host tool, unlike a `cc` one, needs a hermetic tool, not an a
 
 Tests of crates that are on Bazel but cannot run there yet are recorded per crate, one file each:
 `2026-12-22-bazel-tests-tddy-<crate>.md` — askpass, workspace-bins, task, metrics, sandbox,
-subagent-worktree, git-clone, lsp, metrics-store, process-capture, remote-shell, sandbox-cgroups, code-restructuring, git, changeset, session-actions, session-worktree, connectrpc, daemon-extensions, stdio, agent-backend, coding-agent-specs, workflow-engine.
+subagent-worktree, git-clone, lsp, metrics-store, process-capture, remote-shell, sandbox-cgroups, code-restructuring, git, changeset, session-actions, session-worktree, connectrpc, daemon-extensions, stdio, agent-backend, coding-agent-specs, workflow-engine, core.
 They spawn a child process, run git, run a workspace binary or need a sandbox, none of which
 Bazel's sandbox provides. Each excluded test is also an
 `excluded` line in its node's acceptance list, so the runner checks the TODO names it. An in-crate test
@@ -166,6 +166,9 @@ the same TODO. A `[[bin]]` whose source is another package's is an `alias` to th
 Bazel. Bazel resolves third-party features over the whole workspace (`serde_json/preserve_order` is on, as
 under `cargo test --workspace`, not under `cargo test -p`), so a test that depends on a feature its crate does
 not name can differ between the two.
+A test that includes a source file with `include_str!(concat!(env!("CARGO_MANIFEST_DIR"), …))` writes the path relative
+to the test file instead (`include_str!("../src/x.rs")`): `CARGO_MANIFEST_DIR` is a runfiles-relative path under Bazel,
+and `include_str!` resolves a relative path against the source file.
 
 A passing source-scanning guard (`fs_port.rs`) is worth one negative control when its crate moves:
 plant a direct `std::fs::read("x")` in the crate's `src/lib.rs`, run its guard target, expect a
