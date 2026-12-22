@@ -10,4 +10,6 @@ tddy_rust_crate(
         "tests/shell_contract.rs",
         "tests/ssh_shell_acceptance.rs",
     ],
+    # one_ssh_spawn_site scans every crate's `src` for a place that names the ssh program.
+    test_data = ["//:workspace-cargo-files"],
 )

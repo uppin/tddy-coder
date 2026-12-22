@@ -9,5 +9,8 @@ tddy_rust_crate(
     ],
     # `dependency_graph` runs `cargo metadata`: the toolchain's cargo is test data and `CARGO` names it.
     test_data = ["@rules_rust//rust/toolchain:current_cargo_files"],
+    # `WorkspaceGraph::load()` runs cargo in `env!("CARGO_MANIFEST_DIR")` of *this* crate, compiled into
+    # the satellite tests of other crates: a sandbox path rustc would otherwise bake in is gone at run time.
+    rustc_env = {"CARGO_MANIFEST_DIR": "packages/tddy-testing-commons"},
     test_run_env = {"CARGO": "../$(rlocationpath @rules_rust//rust/toolchain:current_cargo_files)"},
 )

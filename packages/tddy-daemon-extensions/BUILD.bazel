@@ -4,6 +4,11 @@ tddy_rust_crate(
     name = "tddy-daemon-extensions",
     deps = ["//packages/tddy-rpc"],
     dev_deps = ["//packages/tddy-testing-commons"],
-    # TODO(sibling-sources): the satellite tests run `cargo metadata` over the workspace; their test_data
-    # needs every crate's cargo files, the root manifest and lock, and the toolchain cargo.
+    # The satellite tests run `cargo metadata` over the workspace: every member's manifest and target
+    # files, the root manifest and lock, and the toolchain's own cargo.
+    test_data = [
+        "//:workspace-cargo-files",
+        "@rules_rust//rust/toolchain:current_cargo_files",
+    ],
+    test_run_env = {"CARGO": "../$(rlocationpath @rules_rust//rust/toolchain:current_cargo_files)"},
 )

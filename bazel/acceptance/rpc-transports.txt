@@ -30,6 +30,4 @@ test //packages/tddy-toolcall:test-toolcall_stdio_relay_list_invoke_action_accep
 test //packages/tddy-toolcall:test-toolcall_stdio_relay_submit_acceptance
 test //packages/tddy-toolcall:test-untagged_approve_reaches_the_presenter
 excluded packages/tddy-connectrpc/tests/acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-connectrpc.md
-excluded packages/tddy-daemon-extensions/tests/livekit_is_a_satellite.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-daemon-extensions.md
-excluded packages/tddy-daemon-extensions/tests/telegram_is_a_satellite.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-daemon-extensions.md
 excluded packages/tddy-stdio/tests/rpc_over_stdio.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-stdio.md
