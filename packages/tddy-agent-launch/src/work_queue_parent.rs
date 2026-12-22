@@ -33,6 +33,8 @@ pub struct WorkItemBaseLookup<'a> {
     /// over the branch (D34) — see [`tddy_core::work_item_for_spawn`]: a renamed branch matches
     /// no node, and a node matched by nothing means no ordering gate runs at all.
     pub work_item_id: &'a str,
+    /// The OS user who owns this session, used to route git checks through their supervised shell.
+    pub os_user: &'a str,
     /// The operator-chosen base from the Start-session dialog's "Base branch" selector. When
     /// non-empty after trim, chain-base resolution short-circuits before the stack ordering gate
     /// — that deliberate repoint is honored via [`tddy_core::select_worktree_base_ref`].
@@ -161,6 +163,7 @@ impl<'a> SpawnWorkQueueParent<'a> {
     /// the project default to apply.
     pub async fn chain_base_ref(
         &self,
+        os_user: &str,
         project_id: &str,
         sessions_base: &Path,
         repo_root: &Path,
@@ -186,6 +189,7 @@ impl<'a> SpawnWorkQueueParent<'a> {
             repo_root,
             new_branch_name,
             work_item_id,
+            os_user,
             selected_integration_base_ref,
         })
         .await

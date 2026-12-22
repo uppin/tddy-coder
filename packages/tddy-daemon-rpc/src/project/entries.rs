@@ -38,15 +38,21 @@ pub(super) async fn merge_listed_projects_with_peers(
 
 /// Resolves the default remote name for a registered project, degrading to an empty string when the
 /// resolver itself errors (e.g. unreadable `projects.yaml`) so a list RPC never fails on a single
-/// bad row. The resolver already falls back to `origin` as the last resort, so the empty case is the
-/// rare "registry unreadable" path — clients apply their own `origin` fallback then.
-pub(super) fn resolve_default_remote_or_empty(
+/// bad row. On a supervised cross-user host the upstream probe runs through `os_user`'s shell.
+pub(super) async fn resolve_default_remote_or_empty(
     projects_dir: &Path,
     project_id: &str,
     repo_root: &Path,
+    os_user: &str,
 ) -> String {
-    project_storage::effective_remote_name_for_project(projects_dir, project_id, repo_root)
-        .unwrap_or_default()
+    tddy_session_lifecycle::connection_service::as_user_project_git::effective_remote_name_for_project_as_user(
+        projects_dir,
+        project_id,
+        repo_root,
+        os_user,
+    )
+    .await
+    .unwrap_or_default()
 }
 
 /// Builds a proto [`ProjectEntry`] from a stored [`project_storage::ProjectData`] plus the resolved

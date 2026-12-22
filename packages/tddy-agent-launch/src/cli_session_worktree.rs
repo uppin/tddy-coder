@@ -5,12 +5,11 @@
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use tddy_projects::project_storage::{self, ProjectData};
+use tddy_projects::project_storage::ProjectData;
 use tddy_rpc::Status;
 use tddy_service::proto::session::start_phase::Step as StartStep;
 use tddy_session_files::attachment_progress::AttachmentProgressSink;
 
-use crate::hooks_and_urls::{effective_spawn_branch, spawned_branch_of_session};
 use crate::work_queue_parent::SpawnWorkQueueParent;
 use crate::worktree_source::{
     refuse_a_home_checkout_path, session_worktree_source, WorktreeSource,
@@ -92,6 +91,7 @@ pub(crate) async fn provision_cli_worktree(
             .await?;
             let chain_base_ref = work_queue_parent
                 .chain_base_ref(
+                    start.os_user,
                     &pid,
                     start.sessions_base,
                     &repo_root,
@@ -116,7 +116,17 @@ pub(crate) async fn provision_cli_worktree(
             //
             // Keyed on the branch the session's changeset records rather than on the requested name
             // — it may carry a collision suffix — and a failed link is logged, not raised (D36).
-            let spawned_branch = spawned_branch(start, &pid, &projects_dir, &repo_root)?;
+            let spawned_branch = crate::supervised_start_checks::resolved_spawned_branch(
+                start.session_dir,
+                start.branch_worktree_intent,
+                start.new_branch_name,
+                start.selected_branch_to_work_on,
+                &pid,
+                &projects_dir,
+                &repo_root,
+                start.os_user,
+            )
+            .await?;
             work_queue_parent
                 .link_spawned_branch_without_failing_the_spawn(
                     start.sessions_base,
@@ -613,26 +623,6 @@ async fn remote_cut_base(
         commit: String::from_utf8_lossy(&head.stdout).trim().to_string(),
         behind,
     })
-}
-
-fn spawned_branch(
-    start: &CliWorktreeStart<'_>,
-    project_id: &str,
-    projects_dir: &Path,
-    repo_root: &Path,
-) -> Result<String, Status> {
-    let remote =
-        project_storage::effective_remote_name_for_project(projects_dir, project_id, repo_root)
-            .map_err(|e| Status::internal(e.to_string()))?;
-    Ok(spawned_branch_of_session(
-        start.session_dir,
-        effective_spawn_branch(
-            start.branch_worktree_intent,
-            start.new_branch_name,
-            start.selected_branch_to_work_on,
-            &remote,
-        ),
-    ))
 }
 
 /// Index the worktree into the session dir before launch (blocking; a missing embedder or a failed

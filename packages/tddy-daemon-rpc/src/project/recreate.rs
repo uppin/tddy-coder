@@ -44,7 +44,7 @@ impl ProjectRpcHandler {
             .map_err(|e| Status::internal(e.to_string()))?
             .ok_or_else(|| Status::internal("project vanished after restore"))?;
         Ok(Response::new(AddProjectToHostResponse {
-            project: Some(self.local_entry(&caller, &row)),
+            project: Some(self.local_entry(&caller, &row).await),
         }))
     }
 }

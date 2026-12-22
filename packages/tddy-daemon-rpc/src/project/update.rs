@@ -35,13 +35,16 @@ impl ProjectRpcHandler {
             ));
         }
         let main_repo_path = (!main_repo_path.is_empty()).then(|| main_repo_path.to_string());
-        let here = match self.apply_here(
-            &caller,
-            &project_id,
-            &name,
-            git_url.as_deref(),
-            main_repo_path.as_deref(),
-        ) {
+        let here = match self
+            .apply_here(
+                &caller,
+                &project_id,
+                &name,
+                git_url.as_deref(),
+                main_repo_path.as_deref(),
+            )
+            .await
+        {
             Ok(answer) => Some(answer),
             Err(status) if status.code == Code::NotFound => None,
             Err(status) => return Err(status),
@@ -90,7 +93,7 @@ impl ProjectRpcHandler {
         }))
     }
 
-    fn apply_here(
+    async fn apply_here(
         &self,
         caller: &ProjectCaller,
         project_id: &str,
@@ -117,7 +120,7 @@ impl ProjectRpcHandler {
         .map_err(|e| Status::internal(e.to_string()))?
         .ok_or_else(|| Status::not_found("project not found"))?;
         Ok(UpdateProjectResponse {
-            project: Some(self.local_entry(caller, &row)),
+            project: Some(self.local_entry(caller, &row).await),
             applied_hosts: vec![caller.local_id.clone()],
             unconfirmed_hosts: Vec::new(),
         })

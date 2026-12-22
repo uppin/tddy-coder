@@ -55,12 +55,18 @@ impl ProjectRpcHandler {
     }
 
     /// `row` as this host lists it.
-    pub(super) fn local_entry(&self, caller: &ProjectCaller, row: &ProjectData) -> ProjectEntry {
+    pub(super) async fn local_entry(
+        &self,
+        caller: &ProjectCaller,
+        row: &ProjectData,
+    ) -> ProjectEntry {
         let default_remote = entries::resolve_default_remote_or_empty(
             &caller.projects_dir,
             &row.project_id,
             &PathBuf::from(&row.main_repo_path),
-        );
+            &caller.os_user,
+        )
+        .await;
         entries::project_entry_from(row, caller.local_id.clone(), default_remote)
     }
 
@@ -214,7 +220,7 @@ impl ProjectRpcHandler {
         )
         .await?;
         Ok(DeleteProjectResponse {
-            project: Some(self.local_entry(caller, &row)),
+            project: Some(self.local_entry(caller, &row).await),
             applied_hosts: vec![caller.local_id.clone()],
             unconfirmed_hosts: Vec::new(),
             stopped_session_ids,
@@ -231,6 +237,7 @@ impl ProjectRpcHandler {
         if req.local_only {
             return self
                 .restore_here(&caller, &req, &project_id)
+                .await
                 .map(Response::new);
         }
         self.restore_everywhere(&caller, &req.session_token, &project_id)
@@ -252,7 +259,7 @@ impl ProjectRpcHandler {
             local_only: true,
             restored_at: project_storage::lifecycle_timestamp_now(),
         };
-        let here = match self.restore_here(caller, &stamped, project_id) {
+        let here = match self.restore_here(caller, &stamped, project_id).await {
             Ok(answer) => Some(answer),
             Err(status) if status.code == Code::NotFound => None,
             Err(status) => return Err(status),
@@ -288,7 +295,7 @@ impl ProjectRpcHandler {
         })
     }
 
-    fn restore_here(
+    async fn restore_here(
         &self,
         caller: &ProjectCaller,
         req: &RestoreProjectRequest,
@@ -300,7 +307,7 @@ impl ProjectRpcHandler {
                 .map_err(|e| Status::internal(e.to_string()))?
                 .ok_or_else(|| Status::not_found("project not found"))?;
         Ok(RestoreProjectResponse {
-            project: Some(self.local_entry(caller, &row)),
+            project: Some(self.local_entry(caller, &row).await),
             applied_hosts: vec![caller.local_id.clone()],
             unconfirmed_hosts: Vec::new(),
         })

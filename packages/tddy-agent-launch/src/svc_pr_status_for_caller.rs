@@ -57,15 +57,9 @@ impl LaunchSessions {
             lookup.work_queue_parent_daemon_instance_id,
         ) {
             tddy_core::WorkQueueParentRoute::NoParent => Ok(None),
-            tddy_core::WorkQueueParentRoute::Local => tddy_core::resolve_chain_base_ref_off_worker(
-                lookup.sessions_base.to_path_buf(),
-                lookup.work_queue_parent.map(str::to_string),
-                lookup.repo_root.to_path_buf(),
-                lookup.work_item_id.to_string(),
-                lookup.new_branch_name.to_string(),
-            )
-            .await
-            .map_err(Status::failed_precondition),
+            tddy_core::WorkQueueParentRoute::Local => {
+                crate::supervised_start_checks::resolve_local_chain_base_ref(lookup).await
+            }
             tddy_core::WorkQueueParentRoute::OwnedByPeer { daemon_instance_id } => {
                 let base_ref = self
                     .host
@@ -388,35 +382,51 @@ impl LaunchSessions {
         let tddy_data_dir = self.tddy_data_dir.clone();
         let os_user = os_user.to_string();
         let fs = Arc::clone(&self.fs);
-        let held_by = service_util::spawn_blocking_with_timeout(
-            self.config.spawn_worker_request_timeout(),
-            "StartSession: the primary checkout a start would work in, and who holds it",
-            move || {
-                let Some(held) = the_primary_checkout_of(
-                    &*fs,
-                    &tddy_data_dir,
-                    &os_user,
-                    &repo_path,
-                    &intent,
-                    &selected_branch,
-                    &project_id,
-                    cuts_on_this_host,
-                ) else {
-                    return Ok(None);
-                };
-                let projects = tddy_projects::project_storage::read_projects(&projects_dir)?;
-                // The listing reads every recorded session; which of them is live is the claim's
-                // own judgement, made over `live`.
-                let listing = TheSessionsOnDisk { sessions_base };
-                Ok(
-                    tddy_worktree_service::primary_checkout_claim::primary_checkout_holder(
-                        &*fs, &projects, &live, &listing, &held,
+        let held_by = if let Some(shell) = service_util::supervised_shell_for_user(&os_user) {
+            crate::supervised_start_checks::find_held_primary_checkout_via_shell(
+                &shell,
+                &tddy_data_dir,
+                &projects_dir,
+                sessions_base,
+                &os_user,
+                &repo_path,
+                &intent,
+                &selected_branch,
+                &project_id,
+                cuts_on_this_host,
+                &live,
+            )
+            .await?
+        } else {
+            service_util::spawn_blocking_with_timeout(
+                self.config.spawn_worker_request_timeout(),
+                "StartSession: the primary checkout a start would work in, and who holds it",
+                move || {
+                    let Some(held) = crate::supervised_start_checks::the_primary_checkout_of(
+                        &*fs,
+                        &tddy_data_dir,
+                        &os_user,
+                        &repo_path,
+                        &intent,
+                        &selected_branch,
+                        &project_id,
+                        cuts_on_this_host,
+                    ) else {
+                        return Ok(None);
+                    };
+                    let projects = tddy_projects::project_storage::read_projects(&projects_dir)?;
+                    let listing =
+                        crate::supervised_start_checks::DiskSessionListing { sessions_base };
+                    Ok(
+                        tddy_worktree_service::primary_checkout_claim::primary_checkout_holder(
+                            &*fs, &projects, &live, &listing, &held,
+                        )
+                        .map(|holder| (held, holder)),
                     )
-                    .map(|holder| (held, holder)),
-                )
-            },
-        )
-        .await?;
+                },
+            )
+            .await?
+        };
         if let Some((held, holder)) = held_by {
             log::info!(
                 "StartSession: refusing a start on the primary checkout {}: held by session {}",
@@ -428,68 +438,5 @@ impl LaunchSessions {
             ));
         }
         Ok(())
-    }
-}
-
-/// The project primary checkout an agent session's start would work in: the `repo_path` it names,
-/// or — when the start works on a selected branch on this host — the existing worktree the cut
-/// reuses, which for the branch a primary checkout is on is the checkout itself. `None` for a
-/// start that works somewhere else.
-#[allow(clippy::too_many_arguments)] // one value per field the request names; a struct would name them twice
-fn the_primary_checkout_of(
-    fs: &dyn tddy_fs::Fs,
-    tddy_data_dir: &Path,
-    os_user: &str,
-    repo_path: &str,
-    intent: &str,
-    selected_branch: &str,
-    project_id: &str,
-    cuts_on_this_host: bool,
-) -> Option<PathBuf> {
-    if !repo_path.is_empty() {
-        return fs.canonicalize(Path::new(repo_path)).ok();
-    }
-    if intent != "work_on_selected_branch"
-        || selected_branch.is_empty()
-        || project_id.is_empty()
-        || !cuts_on_this_host
-    {
-        return None;
-    }
-    let (_, project) =
-        service_util::find_registered_project(tddy_data_dir, os_user, project_id).ok()?;
-    let repo_root = service_util::project_repo_root(&project).ok()?;
-    let reused = tddy_core::worktree_path_for_branch(
-        &repo_root,
-        tddy_core::local_branch_name(selected_branch),
-    )?;
-    let primary = fs.canonicalize(Path::new(&project.main_repo_path)).ok()?;
-    let reused = fs.canonicalize(&reused).ok()?;
-    (reused == primary).then_some(reused)
-}
-
-/// The sessions this daemon serves, as the primary-checkout rule reads them.
-struct TheSessionsOnDisk {
-    sessions_base: PathBuf,
-}
-
-impl tddy_worktree_service::primary_checkout_claim::SessionListing for TheSessionsOnDisk {
-    fn sessions(
-        &self,
-    ) -> anyhow::Result<Vec<tddy_worktree_service::primary_checkout_claim::SessionClaim>> {
-        use tddy_worktree_service::primary_checkout_claim::SessionClaim;
-
-        Ok(tddy_session_activity::session_reader::list_sessions_in_dir(
-            &self.sessions_base,
-            &tddy_daemon_kernel::live_sessions::LiveSessions::none(),
-        )?
-        .into_iter()
-        .map(|session| SessionClaim {
-            session_id: session.session_id,
-            name: session.display_name,
-            repo_path: (!session.repo_path.is_empty()).then(|| PathBuf::from(session.repo_path)),
-            is_workspace: tddy_coding_agent_specs::is_no_agent_session_type(&session.session_type),
-        })
-        .collect())
     }
 }

@@ -23,7 +23,7 @@ use tddy_service::proto::project::{
     ListProjectBranchesResponse, ListProjectsRequest, ListProjectsResponse, ProjectEntry,
     SetProjectDefaultBranchRequest, SetProjectDefaultBranchResponse,
 };
-use tddy_session_lifecycle::connection_service::{spawn_blocking_with_timeout, wire_same};
+use tddy_session_lifecycle::connection_service::{as_user_project_git, wire_same};
 use tddy_spawn::{spawn_worker, spawner};
 
 impl ProjectRpcHandler {
@@ -101,18 +101,22 @@ impl ProjectRpcHandler {
         let projects = project_storage::read_projects(&projects_dir)
             .map_err(|e| Status::internal(e.to_string()))?;
         let local_daemon_id = local_instance_id_for_config(&self.config);
-        let entries: Vec<ConnProjectEntry> = projects
-            .into_iter()
-            .map(|p| {
-                let repo_root = PathBuf::from(&p.main_repo_path);
-                let default_remote = entries::resolve_default_remote_or_empty(
-                    &projects_dir,
-                    &p.project_id,
-                    &repo_root,
-                );
-                entries::project_entry_from(&p, local_daemon_id.clone(), default_remote)
-            })
-            .collect();
+        let mut entries: Vec<ConnProjectEntry> = Vec::with_capacity(projects.len());
+        for p in projects {
+            let repo_root = PathBuf::from(&p.main_repo_path);
+            let default_remote = entries::resolve_default_remote_or_empty(
+                &projects_dir,
+                &p.project_id,
+                &repo_root,
+                os_user,
+            )
+            .await;
+            entries.push(entries::project_entry_from(
+                &p,
+                local_daemon_id.clone(),
+                default_remote,
+            ));
+        }
         log::debug!(
             target: "tddy_daemon::connection_service",
             "list_projects: local_registry_rows={} local_daemon_instance_id={}",
@@ -232,7 +236,9 @@ impl ProjectRpcHandler {
             &projects_dir,
             &project.project_id,
             &repo_root,
-        );
+            os_user,
+        )
+        .await;
         let entry = entries::project_entry_from(
             &project,
             local_instance_id_for_config(&self.config),
@@ -311,8 +317,13 @@ impl ProjectRpcHandler {
             stored.main_branch_ref.as_deref().unwrap_or_default()
         );
         let repo_root = PathBuf::from(&stored.main_repo_path);
-        let default_remote =
-            entries::resolve_default_remote_or_empty(&projects_dir, &stored.project_id, &repo_root);
+        let default_remote = entries::resolve_default_remote_or_empty(
+            &projects_dir,
+            &stored.project_id,
+            &repo_root,
+            os_user,
+        )
+        .await;
         Ok(Response::new(SetProjectDefaultBranchResponse {
             project: Some(wire_same(&entries::project_entry_from(
                 &stored,
@@ -409,8 +420,13 @@ impl ProjectRpcHandler {
             stored.accounts.len()
         );
         let repo_root = PathBuf::from(&stored.main_repo_path);
-        let default_remote =
-            entries::resolve_default_remote_or_empty(&projects_dir, &stored.project_id, &repo_root);
+        let default_remote = entries::resolve_default_remote_or_empty(
+            &projects_dir,
+            &stored.project_id,
+            &repo_root,
+            os_user,
+        )
+        .await;
         Ok(Response::new(
             tddy_service::proto::project::SetProjectAccountsResponse {
                 project: Some(wire_same(&entries::project_entry_from(
@@ -446,32 +462,13 @@ impl ProjectRpcHandler {
         let project = project_storage::find_project(&projects_dir, project_id)
             .map_err(|e| Status::internal(e.to_string()))?
             .ok_or_else(|| Status::not_found("project not found"))?;
-        let repo_root = PathBuf::from(&project.main_repo_path);
-        if !repo_root.exists() {
-            return Err(Status::invalid_argument(
-                "project main repo path does not exist",
-            ));
-        }
-
         let timeout = self.config.spawn_worker_request_timeout();
-        let remote = project_storage::effective_remote_name_for_project(
-            &projects_dir,
-            project_id,
-            &repo_root,
-        )
-        .map_err(|e| Status::internal(e.to_string()))?;
-        let remote_for_closure = remote.clone();
-        let branches = spawn_blocking_with_timeout(
+        let (branches, remote) = as_user_project_git::list_project_branches_as_user(
+            os_user,
             timeout,
-            "ListProjectBranches: git remote refs",
-            move || {
-                tddy_core::list_recent_remote_branches(
-                    &repo_root,
-                    &remote_for_closure,
-                    BRANCH_LIST_LIMIT,
-                )
-                .map_err(|e| anyhow::anyhow!("list_recent_remote_branches failed: {}", e))
-            },
+            &projects_dir,
+            &project,
+            BRANCH_LIST_LIMIT,
         )
         .await?;
 
