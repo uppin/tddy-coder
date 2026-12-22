@@ -41,7 +41,7 @@ Streak `#bazel-rust-2` continues `#bazel-rust` (PRs #1292–#1304): it moves the
 
 - `bazel/rust.bzl`: `tddy_rust_crate` declares `<name>-cargo-files` — `Cargo.toml`, `build.rs`, `src/**`, `tests/**`, `benches/**`, `examples/**` of the package (each glob `allow_empty`) — for every caller, no new argument
 - root `BUILD.bazel`: a `cargo-files-off-bazel` filegroup of the same files for every workspace package that has **no** `BUILD.bazel` yet, as an explicit list (a glob from the root would also pick up the JS packages' `src/`)
-- `packages/tddy-core/BUILD.bazel` and `packages/tddy-daemon-extensions/BUILD.bazel`: the three and two tests come out of `excluded_tests`; their `test_data` names the filegroups they read (for the satellites: every crate's, plus `//:Cargo.toml`, `//:Cargo.lock`)
+- `packages/tddy-core/BUILD.bazel`, `packages/tddy-daemon-extensions/BUILD.bazel` and `packages/tddy-remote-shell/BUILD.bazel`: the three, two and one tests come out of `excluded_tests` (`one_ssh_spawn_site` joined in pass 2: it scans sibling crates' `src`, found by n5 #1308); their `test_data` names the filegroups they read (for the satellites: every crate's, plus `//:Cargo.toml`, `//:Cargo.lock`)
 - `bazel/acceptance/sibling-sources.txt`; the five `excluded` lines leave `core-crates.txt` and `rpc-transports.txt`
 - the two TODOs it closes, deleted at wrap (`2026-12-22-bazel-tests-tddy-core.md`, `2026-12-22-bazel-tests-tddy-daemon-extensions.md`)
 
@@ -68,7 +68,7 @@ None: this node depends on no other node of the streak, and is based on `master`
 
 The first push of this PR — commit 2, never this PR's deliverable:
 
-- `bazel/acceptance/sibling-sources.txt` with the five `test` labels
+- `bazel/acceptance/sibling-sources.txt` with the six `test` labels (the sixth, `tddy-remote-shell` `one_ssh_spawn_site`, added by a third commit in pass 2)
 - `packages/tddy-core/BUILD.bazel` and `packages/tddy-daemon-extensions/BUILD.bazel` without those five `excluded_tests` entries, so the targets exist
 - Red reason: each test reads `CARGO_MANIFEST_DIR/../<crate>/Cargo.toml` (or runs `cargo metadata --no-deps` over the checkout) and the sibling files are not in its runfiles — `has no manifest — the crate does not exist yet` / cargo `failed to read …/Cargo.toml`
 
@@ -128,6 +128,7 @@ On `master` (or the predecessor in its stack), these crates are on Bazel with th
 |---|---|---|---|
 | [`tddy-core`](../../../packages/tddy-core/) | 3: `core_facade_shape.rs`, `core_foundations_shape.rs`, `session_store_shape.rs` | `bazel/acceptance/core-crates.txt` | `docs/dev/todo/2026-12-22-bazel-tests-tddy-core.md` |
 | [`tddy-daemon-extensions`](../../../packages/tddy-daemon-extensions/) | 2: `livekit_is_a_satellite.rs`, `telegram_is_a_satellite.rs` | `bazel/acceptance/rpc-transports.txt` | `docs/dev/todo/2026-12-22-bazel-tests-tddy-daemon-extensions.md` |
+| [`tddy-remote-shell`](../../../packages/tddy-remote-shell/) | 1: `one_ssh_spawn_site.rs` (added in pass 2 from n5 #1308: it scans every crate's `src` for ssh spawns) | `bazel/acceptance/runtime-libs.txt` | `docs/dev/todo/2026-12-22-bazel-tests-tddy-remote-shell.md` (row only; n5 #1308 closes the rest) |
 
 ## Green steps
 
@@ -166,6 +167,7 @@ test  //packages/tddy-core:test-core_foundations_shape
 test  //packages/tddy-core:test-session_store_shape
 test  //packages/tddy-daemon-extensions:test-livekit_is_a_satellite
 test  //packages/tddy-daemon-extensions:test-telegram_is_a_satellite
+test  //packages/tddy-remote-shell:test-one_ssh_spawn_site
 ```
 
 ### Excluded tests
