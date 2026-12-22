@@ -39,8 +39,6 @@ build //packages/tddy-acp-stub:tddy-acp-stub
 test //packages/tddy-acp-stub:test-fs_port
 build //packages/tddy-git-clone:tddy-git-clone
 test //packages/tddy-git-clone:test-fs_port
-excluded packages/tddy-task/tests/cancellation.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-task.md
-excluded packages/tddy-metrics/tests/process_tree.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-metrics.md
 excluded packages/tddy-sandbox/tests/context_manifest_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-sandbox.md
 excluded packages/tddy-subagent-worktree/tests/caller_sync_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-subagent-worktree.md
 excluded packages/tddy-subagent-worktree/tests/conversation_worktree_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-subagent-worktree.md

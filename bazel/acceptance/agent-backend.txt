@@ -59,7 +59,5 @@ test //packages/tddy-workflow-engine:test-workflow_reexport_shim
 excluded packages/tddy-agent-backend/tests/acp_driver_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-agent-backend.md
 excluded packages/tddy-agent-backend/tests/acp_driver_stream_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-agent-backend.md
 excluded packages/tddy-agent-backend/tests/claude_acp_on_driver_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-agent-backend.md
-excluded packages/tddy-agent-backend/tests/conversation_id_adapter_unit.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-agent-backend.md
 excluded packages/tddy-agent-backend/tests/headless_protocol_unit.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-agent-backend.md
 excluded packages/tddy-agent-backend/tests/session_pointer.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-agent-backend.md
-excluded packages/tddy-agent-backend/tests/spec_headless_turn_deadline.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-agent-backend.md
