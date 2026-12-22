@@ -18,7 +18,6 @@ use uuid::Uuid;
 use crate::split_ports::SplitSessions;
 use tddy_daemon_kernel::daemon_identity::local_instance_id_for_config;
 use tddy_daemon_kernel::user_paths::{projects_path_for_user, sessions_base_for_user};
-use tddy_session_activity::session_deletion;
 use tddy_session_agents::agent_roster;
 use tddy_session_files::attachment_progress::AttachmentProgressSink;
 
@@ -140,13 +139,16 @@ impl SplitSessions {
             jail.stop();
         }
         let projects_dir = projects_path_for_user(os_user, Some(&self.tddy_data_dir));
-        match session_deletion::delete_session_directory(
+        match crate::as_user_session_deletion::delete_session_directory_as_user(
+            os_user,
             sessions_base,
             checkout_session_id,
             projects_dir.as_deref(),
             // The checkout is a `workspace` session: it owns its worktree whatever agents the host has.
             None,
-        ) {
+        )
+        .await
+        {
             Ok(()) => log::info!(
                 "StartSession: tore down jailed checkout session {checkout_session_id} after its agent could not be spawned"
             ),

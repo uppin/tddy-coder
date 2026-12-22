@@ -162,6 +162,17 @@ impl DaemonSessionHost {
             PathBuf::from(project.main_repo_path),
             worktree.to_path_buf(),
         );
+        if let Some(shell) =
+            tddy_session_split::service_util::supervised_shell_for_user(&ctx.os_user)
+        {
+            return worktree_reads::remove_local_worktree_via_shell(
+                &shell,
+                &repo,
+                &worktree,
+                planned_present,
+            )
+            .await;
+        }
         let there = tddy_worktree_service::worktrees::path_is_present(&worktree)
             .map_err(|error| error.to_string())?;
         if there && !planned_present {

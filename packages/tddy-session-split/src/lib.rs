@@ -2,6 +2,7 @@
 pub mod agent_argv;
 pub mod agent_credentials;
 pub mod as_user_project_git;
+pub mod as_user_session_deletion;
 pub mod attached_initial_prompt;
 pub mod coding_agent_wiring;
 pub mod service_util;

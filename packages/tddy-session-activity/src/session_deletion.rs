@@ -14,8 +14,8 @@ use tddy_core::session_lifecycle::{unified_session_dir_path, validate_session_id
 use tddy_rpc::Status;
 
 use crate::session_reader::is_pid_alive;
-use tddy_projects::project_storage;
-use tddy_worktree_service::worktrees;
+
+mod worktree_cleanup;
 
 /// Pure: does `worktree` sit under the daemon's managed worktree layout?
 ///
@@ -340,7 +340,13 @@ pub fn delete_session_directory_on(
         .filter(|worktree| records_its_own_worktree(&session_dir, Path::new(worktree)));
 
     // For session types that own their worktree, remove the linked git worktree.
-    remove_session_worktree(fs, projects_dir, session_id, &metadata, &session_worktree);
+    worktree_cleanup::remove_session_worktree(
+        fs,
+        projects_dir,
+        session_id,
+        &metadata,
+        &session_worktree,
+    );
 
     if let Some(ref m) = metadata {
         teardown_workspace_sandbox(fs, &session_dir, m);
@@ -359,154 +365,52 @@ pub fn delete_session_directory_on(
         session_id
     );
 
-    // A checkout that lived *inside* the session directory has just gone with it, but its
-    // registration is in the project's repository and would survive as a stale `git worktree list`
-    // row naming a directory that no longer exists — and, worse, holding the name so a later
-    // checkout cannot reuse it.
-    //
-    // An agent clone's checkout is exactly that shape (docs/ft/daemon/session-agent-roster.md
-    // § Clones). It is a one-way mirror, so it always carries the uncommitted work it exists to
-    // hold, and `git worktree remove` refuses any checkout with modified or untracked files — the
-    // git-aware removal above declines every time. `prune` is the operation for a checkout that is
-    // already gone, and it does nothing for every other session, whose worktree lives outside the
-    // session directory and is either removed above or deliberately left intact.
     if let Some(worktree) = session_worktree
         .as_deref()
         .map(PathBuf::from)
         .filter(|w| w.starts_with(&session_dir) && !fs.exists(w))
     {
-        prune_worktree_registration(projects_dir, metadata.as_ref(), &worktree, session_id);
+        worktree_cleanup::prune_worktree_registration(
+            projects_dir,
+            metadata.as_ref(),
+            &worktree,
+            session_id,
+        );
     }
     Ok(())
 }
 
-fn remove_session_worktree(
-    fs: &dyn tddy_fs::Fs,
-    projects_dir: Option<&Path>,
+/// Remove only the daemon-owned session directory (and tear down any workspace sandbox state
+/// recorded in it) without running in-process git or `remove_dir_all` on the user's worktree.
+/// Used by supervised callers that have already removed the user's worktree through `OsUserShell`.
+pub fn delete_session_directory_keeping_worktree(
+    sessions_base: &Path,
     session_id: &str,
-    metadata: &Option<tddy_core::SessionMetadata>,
-    session_worktree: &Option<String>,
-) {
-    if let Some(ref worktree_str) = *session_worktree {
-        let worktree = PathBuf::from(worktree_str);
-        // Attempt git-aware removal when we have a projects_dir and a project_id.
-        let removed_git_aware = if let (Some(pd), Some(ref project_id)) = (
-            projects_dir,
-            metadata.as_ref().map(|m| m.project_id.as_str()),
-        ) {
-            match project_storage::find_project(pd, project_id) {
-                Ok(Some(ref project)) => {
-                    let repo_root = PathBuf::from(&project.main_repo_path);
-                    match worktrees::remove_worktree_under_repo(&repo_root, &worktree) {
-                        Ok(()) => {
-                            log::info!(
-                                "delete_session_directory: git worktree remove {:?} for {}",
-                                worktree,
-                                session_id
-                            );
-                            true
-                        }
-                        Err(e) => {
-                            log::warn!(
-                                "delete_session_directory: git worktree remove failed for {:?} ({:?}); falling back to remove_dir_all",
-                                worktree,
-                                e
-                            );
-                            false
-                        }
-                    }
-                }
-                Ok(None) => {
-                    log::warn!(
-                        "delete_session_directory: project {} not found; falling back to remove_dir_all for {:?}",
-                        project_id,
-                        worktree
-                    );
-                    false
-                }
-                Err(e) => {
-                    log::warn!(
-                        "delete_session_directory: find_project error ({}); falling back to remove_dir_all for {:?}",
-                        e,
-                        worktree
-                    );
-                    false
-                }
-            }
-        } else {
-            false
-        };
-
-        if !removed_git_aware {
-            // The git-aware removal was skipped or failed. Only fall back to `remove_dir_all` for a
-            // daemon-managed worktree (created under `<repo>/.worktrees/`). A session started
-            // against a client-supplied `repo_path` (an arbitrary local checkout) records that path
-            // here verbatim; wiping it would destroy the user's working tree, so it is left intact.
-            if is_daemon_managed_worktree(&worktree) {
-                let _ = fs.remove_dir_all(&worktree);
-                log::info!(
-                    "delete_session_directory: removed session worktree {:?} for {} (remove_dir_all fallback)",
-                    worktree,
-                    session_id
-                );
-                // The checkout is gone, but the project's repository still registers it: a stale
-                // `git worktree list` row that also holds the worktree's name and its branch.
-                prune_worktree_registration(projects_dir, metadata.as_ref(), &worktree, session_id);
-            } else {
-                log::info!(
-                    "delete_session_directory: leaving worktree {:?} for {} intact (not a daemon-managed worktree — e.g. a client-supplied repo_path checkout)",
-                    worktree,
-                    session_id
-                );
-            }
-        }
+) -> Result<(), Status> {
+    let fs = &tddy_fs::DiskFs;
+    let session_id = session_id.trim();
+    let session_dir = resolve_session_directory_for_delete(sessions_base, session_id)?;
+    if !matches!(fs.metadata_follow(&session_dir), Ok(m) if m.kind == tddy_fs::FsKind::Dir) {
+        return Err(Status::failed_precondition(
+            "session is not present on this daemon; use the daemon that owns it (check routing / host)",
+        ));
     }
-}
-
-/// Drop the project repository's registration of a checkout that no longer exists.
-///
-/// Best-effort and logged rather than returned: the session is already gone by the time this runs,
-/// and a stale registration is a tidiness problem an operator can clear with `git worktree prune`,
-/// not a reason to report a deletion that succeeded as a failure.
-fn prune_worktree_registration(
-    projects_dir: Option<&Path>,
-    metadata: Option<&tddy_core::SessionMetadata>,
-    worktree: &Path,
-    session_id: &str,
-) {
-    let (Some(projects_dir), Some(project_id)) =
-        (projects_dir, metadata.map(|m| m.project_id.as_str()))
-    else {
-        return;
-    };
-    let Ok(Some(project)) = project_storage::find_project(projects_dir, project_id) else {
-        return;
-    };
-    match tddy_git_exec::git_command()
-        .map_err(std::io::Error::from)
-        .and_then(|mut git| {
-            git.current_dir(&project.main_repo_path)
-                .args(["worktree", "prune"])
-                .output()
-        }) {
-        Ok(out) if out.status.success() => log::info!(
-            "delete_session_directory: pruned the registration of {:?} for {}",
-            worktree,
-            session_id
-        ),
-        Ok(out) => log::warn!(
-            "delete_session_directory: `git worktree prune` in {} left {:?} registered for {}: {}",
-            project.main_repo_path,
-            worktree,
+    if let Ok(m) = read_session_metadata(&session_dir) {
+        teardown_workspace_sandbox(fs, &session_dir, &m);
+    }
+    fs.remove_dir_all(&session_dir).map_err(|e| {
+        log::error!(
+            "delete_session_directory: remove_dir_all failed for session_id={}: {}",
             session_id,
-            String::from_utf8_lossy(&out.stderr).trim_end()
-        ),
-        Err(e) => log::warn!(
-            "delete_session_directory: could not run `git worktree prune` in {} for {}: {e}",
-            project.main_repo_path,
-            session_id
-        ),
-    }
+            e
+        );
+        Status::internal("failed to remove session directory")
+    })?;
+    log::info!(
+        "delete_session_directory: removed session directory for {}",
+        session_id
+    );
+    Ok(())
 }
 
 #[cfg(test)]
@@ -868,6 +772,97 @@ mod tests {
         assert!(
             checkout.join("keep-me.txt").exists(),
             "files in the external checkout must be preserved"
+        );
+    }
+
+    #[test]
+    fn remove_managed_worktree_dir_reports_permission_denied_instead_of_claiming_removal() {
+        // Given a filesystem whose remove_dir_all fails with PermissionDenied (the daemon user
+        // cannot delete a directory inside another user's home)
+        #[derive(Debug)]
+        struct PermissionDeniedFs;
+
+        fn denied<T>() -> std::io::Result<T> {
+            Err(std::io::Error::new(
+                std::io::ErrorKind::PermissionDenied,
+                "permission denied",
+            ))
+        }
+
+        impl tddy_fs::Fs for PermissionDeniedFs {
+            fn read(&self, _: &Path) -> std::io::Result<Vec<u8>> {
+                denied()
+            }
+            fn read_to_string(&self, _: &Path) -> std::io::Result<String> {
+                denied()
+            }
+            fn write(&self, _: &Path, _: &[u8]) -> std::io::Result<()> {
+                denied()
+            }
+            fn create_new(&self, _: &Path, _: &[u8]) -> std::io::Result<()> {
+                denied()
+            }
+            fn create_new_with_mode(&self, _: &Path, _: &[u8], _: u32) -> std::io::Result<()> {
+                denied()
+            }
+            fn append(&self, _: &Path, _: &[u8]) -> std::io::Result<()> {
+                denied()
+            }
+            fn write_atomic(&self, _: &Path, _: &[u8], _: Option<u32>) -> std::io::Result<()> {
+                denied()
+            }
+            fn create_dir_all_with_mode(&self, _: &Path, _: u32) -> std::io::Result<()> {
+                denied()
+            }
+            fn create_dir_all(&self, _: &Path) -> std::io::Result<()> {
+                denied()
+            }
+            fn hard_link(&self, _: &Path, _: &Path) -> std::io::Result<()> {
+                denied()
+            }
+            fn copy(&self, _: &Path, _: &Path) -> std::io::Result<()> {
+                denied()
+            }
+            fn remove_file(&self, _: &Path) -> std::io::Result<()> {
+                denied()
+            }
+            fn remove_dir(&self, _: &Path) -> std::io::Result<()> {
+                denied()
+            }
+            fn remove_dir_all(&self, _: &Path) -> std::io::Result<()> {
+                denied()
+            }
+            fn rename(&self, _: &Path, _: &Path) -> std::io::Result<()> {
+                denied()
+            }
+            fn metadata_follow(&self, _: &Path) -> std::io::Result<tddy_fs::FsMetadata> {
+                denied()
+            }
+            fn metadata(&self, _: &Path) -> std::io::Result<tddy_fs::FsMetadata> {
+                denied()
+            }
+            fn read_dir(&self, _: &Path) -> std::io::Result<Vec<PathBuf>> {
+                denied()
+            }
+            fn set_mode(&self, _: &Path, _: u32) -> std::io::Result<()> {
+                denied()
+            }
+            fn canonicalize(&self, _: &Path) -> std::io::Result<PathBuf> {
+                denied()
+            }
+        }
+
+        // When the fallback removal runs on a daemon-managed worktree path
+        let outcome = worktree_cleanup::remove_managed_worktree_dir(
+            &PermissionDeniedFs,
+            Path::new("/home/dev/repo/.worktrees/sess-1"),
+            "sess-1",
+        );
+
+        // Then it reports Failed rather than claiming Removed
+        assert!(
+            matches!(outcome, worktree_cleanup::FallbackRemovalOutcome::Failed(ref msg) if msg.contains("permission denied")),
+            "expected Failed(permission denied), got {outcome:?}"
         );
     }
 }
