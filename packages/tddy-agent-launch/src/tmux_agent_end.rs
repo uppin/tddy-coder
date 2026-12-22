@@ -43,7 +43,7 @@ pub(crate) async fn end_tmux_run_agent(
     match pane {
         Ok((pid, read_before_the_kill)) => {
             let agent_start = recorded.unwrap_or(read_before_the_kill);
-            end_process_started_at(pid, agent_start, grace).await;
+            end_process_started_at(os_user, pid, agent_start, grace).await;
         }
         // No pane to read: the session is gone, or has no process — nothing to signal.
         Err(error) => log::debug!("tmux session {name:?} has no pane process to end: {error}"),
@@ -59,9 +59,12 @@ async fn kill_tmux_session_once(os_user: &str, name: &str) -> Result<(), TmuxErr
 }
 
 /// SIGTERM `pid`, then SIGKILL it once `grace` has passed, each only while it is still the process
-/// that started at `start`.
-async fn end_process_started_at(pid: u32, start: ProcessStart, grace: Duration) {
-    if !signal_if_still(pid, start, libc::SIGTERM) {
+/// that started at `start`. On a supervised cross-user host, signals route through `os_user`'s
+/// `OsUserShell` so the daemon does not hit `EPERM`.
+async fn end_process_started_at(os_user: &str, pid: u32, start: ProcessStart, grace: Duration) {
+    if !crate::supervised_signal::signal_user_process_if_still(os_user, pid, start, libc::SIGTERM)
+        .await
+    {
         return;
     }
     let deadline = tokio::time::Instant::now() + grace;
@@ -71,26 +74,11 @@ async fn end_process_started_at(pid: u32, start: ProcessStart, grace: Duration) 
         }
         tokio::time::sleep(POLL).await;
     }
-    if signal_if_still(pid, start, libc::SIGKILL) {
+    if crate::supervised_signal::signal_user_process_if_still(os_user, pid, start, libc::SIGKILL)
+        .await
+    {
         log::warn!(
             "the agent pid={pid} of a deleted tmux session outlived its grace period; killed it"
         );
     }
-}
-
-/// Send `signal` to `pid` when it still names the process that started at `start`; whether it did.
-fn signal_if_still(pid: u32, start: ProcessStart, signal: i32) -> bool {
-    if process_start(pid) != Some(start) {
-        return false;
-    }
-    // SAFETY: `kill` takes two integers and touches no memory of ours. The start just matched, so
-    // the pid names the agent the session started.
-    if unsafe { libc::kill(pid as libc::pid_t, signal) } != 0 {
-        log::warn!(
-            "kill({pid}, {signal}) of a deleted tmux session's agent failed: {}",
-            std::io::Error::last_os_error()
-        );
-        return false;
-    }
-    true
 }

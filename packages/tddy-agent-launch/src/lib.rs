@@ -155,6 +155,7 @@ mod session_acting_identity_tests;
 mod session_provider_route_tests;
 #[cfg(test)]
 mod start_request_checks_unit_tests;
+pub mod supervised_signal;
 mod svc_signal_session;
 #[cfg(test)]
 mod tab_jail_launch_tests;

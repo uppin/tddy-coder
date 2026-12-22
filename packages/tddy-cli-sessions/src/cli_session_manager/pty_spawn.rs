@@ -194,9 +194,10 @@ impl CliSessionManager {
         // A supervised cross-user spawn never becomes the user locally: the supervisor forks
         // as that user and hands the PTY master back, which is adopted into the same registries
         // and pump a local spawn uses.
-        let task = match self.supervised_pty_backend_for(os_user) {
+        let supervisor_socket = self.supervised_pty_backend_for(os_user);
+        let task = match supervisor_socket.as_deref() {
             Some(socket_path) => {
-                self.spawn_supervised_tool(&socket_path, os_user, spec, ready_tx, recording_hook)
+                self.spawn_supervised_tool(socket_path, os_user, spec, ready_tx, recording_hook)
                     .await?
             }
             None => {
@@ -211,11 +212,12 @@ impl CliSessionManager {
             }
         };
 
-        let ready = await_pty_ready(ready_rx).await?;
+        let ready = pty_handle::await_pty_ready(ready_rx).await?;
 
         let mut handle =
             self.build_pty_handle(task, terminal_id, kind, worktree_path, model, ready)?;
         handle.tmux_session = tmux_run.session().map(str::to_string);
+        handle.supervisor_socket = supervisor_socket;
 
         self.register_spawned_terminal(session_id, terminal_id, &handle)
             .await;
@@ -329,7 +331,7 @@ impl CliSessionManager {
             },
         );
 
-        finish_spawned_terminal(session_id, terminal_id, kind, handle)
+        pty_handle::finish_spawned_terminal(session_id, terminal_id, kind, handle)
     }
 
     async fn register_spawned_terminal(
@@ -350,6 +352,7 @@ impl CliSessionManager {
                     worktree_path: handle.worktree_path.clone(),
                     model: handle.model.clone(),
                     tmux_session: handle.tmux_session.clone(),
+                    supervisor_socket: handle.supervisor_socket.clone(),
                 },
             );
     }
@@ -391,6 +394,7 @@ impl CliSessionManager {
             model: model.to_string(),
             // Set by the caller that knows the terminal is a tmux one; see `spawn_tool`.
             tmux_session: None,
+            supervisor_socket: None,
             stdin_tx,
             stdout_tx: channel.output_broadcast(),
             capture: channel.capture_arc(),
@@ -539,6 +543,7 @@ impl CliSessionManager {
             )
             .ok()?;
         handle.tmux_session = entry.tmux_session;
+        handle.supervisor_socket = entry.supervisor_socket;
         Some(Arc::new(handle))
     }
 }
@@ -562,35 +567,6 @@ fn build_pty_spawn_spec(
         os_user: os_user.map(str::to_string),
         exit_code_in_output: None,
     }
-}
-
-fn finish_spawned_terminal(
-    session_id: &str,
-    terminal_id: &str,
-    kind: &str,
-    handle: super::PtyHandle,
-) -> anyhow::Result<Arc<super::PtyHandle>> {
-    log::info!(
-        target: "tddy_daemon::claude_cli_session",
-        "spawn_tool: registered session={} terminal={} kind={} pid={} task_id={}",
-        session_id,
-        terminal_id,
-        kind,
-        handle.pid,
-        handle.task_id
-    );
-
-    Ok(Arc::new(handle))
-}
-
-async fn await_pty_ready(
-    ready_rx: oneshot::Receiver<Result<PtyReady, String>>,
-) -> anyhow::Result<PtyReady> {
-    let ready = ready_rx
-        .await
-        .map_err(|_| anyhow::anyhow!("PTY runtime did not signal ready"))?
-        .map_err(|e| anyhow::anyhow!("PTY spawn failed: {e}"))?;
-    Ok(ready)
 }
 
 /// An exit hook, and the flag that tells [`CliSessionManager::exit_hook_settled`] it has finished.

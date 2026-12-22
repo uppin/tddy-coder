@@ -24,7 +24,7 @@ use tddy_task::{
     Retention, TaskBody, TaskContext, TaskHandle, TaskLabels, TaskRegistry, TaskSpec, TaskStatus,
 };
 
-use crate::stop_target::{group_to_kill, ProcessRole, StopTarget};
+use crate::stop_target::{ProcessRole, StopTarget};
 use crate::terminate_capture::CaptureStep;
 
 /// The task kind every session stop runs as.
@@ -381,7 +381,18 @@ impl TerminateAgent {
                             self.session_id
                         ),
                     );
-                    signal_pid(*pid, libc::SIGTERM);
+                    crate::supervised_signal::signal_user_process(os_user, *pid, libc::SIGTERM)
+                        .await;
+                    self.log(ctx, format!("{}: SIGTERM {pid}", self.session_id));
+                }
+                ProcessRole::SupervisedPtyMain { socket_path } => {
+                    let _ = crate::supervised_signal::deliver_supervised_signal(
+                        socket_path,
+                        *pid,
+                        &self.session_id,
+                        libc::SIGTERM,
+                    )
+                    .await;
                     self.log(ctx, format!("{}: SIGTERM {pid}", self.session_id));
                 }
                 ProcessRole::PtyMain | ProcessRole::SandboxRunner => {
@@ -419,21 +430,12 @@ impl TerminateAgent {
     /// group when it leads one — and a process tab through its holder.
     async fn kill_now(&self, ctx: &TaskContext) {
         match &self.target {
-            StopTarget::Process { pid, .. } => {
-                let daemon_pgid = unsafe { libc::getpgid(0) };
-                let agent_pgid = unsafe { libc::getpgid(*pid as libc::pid_t) };
-                let group = if agent_pgid > 0 {
-                    group_to_kill(*pid, agent_pgid, daemon_pgid)
-                } else {
-                    None
-                };
-                if signal_if_still(*pid, libc::SIGKILL) {
-                    self.log(ctx, format!("{}: SIGKILL {pid}", self.session_id));
-                }
-                if let Some(pgid) = group {
-                    if unsafe { libc::killpg(pgid, libc::SIGKILL) } == 0 {
-                        self.log(ctx, format!("{}: SIGKILL group {pgid}", self.session_id));
-                    }
+            StopTarget::Process { pid, role, .. } => {
+                for line in
+                    crate::supervised_signal::kill_process_target(&self.session_id, *pid, role)
+                        .await
+                {
+                    self.log(ctx, line);
                 }
             }
             StopTarget::ProcessTab { session_id } => {
@@ -481,16 +483,6 @@ fn signal_pid(pid: u32, signal: libc::c_int) {
     unsafe {
         libc::kill(pid as libc::pid_t, signal);
     }
-}
-
-/// `kill(pid, signal)` when the process is alive, saying whether it was signalled.
-fn signal_if_still(pid: u32, signal: libc::c_int) -> bool {
-    let alive = unsafe { libc::kill(pid as libc::pid_t, 0) } == 0;
-    if !alive {
-        return false;
-    }
-    signal_pid(pid, signal);
-    true
 }
 
 /// Kill `os_user`'s tmux session `name` off the async runtime: `tmux kill-session` blocks, and a

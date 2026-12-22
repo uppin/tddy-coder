@@ -9,7 +9,7 @@
 //!
 //! PRD: docs/ft/daemon/1-WIP/PRD-2026-12-09-hard-stop-terminate-task.md
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use tddy_cli_sessions::process_start::{process_start, ProcessStart};
 use tddy_rpc::Status;
@@ -19,6 +19,9 @@ use tddy_rpc::Status;
 pub enum ProcessRole {
     /// The main terminal's PTY child: the agent itself, or a direct ssh/coder client.
     PtyMain,
+    /// A main terminal's PTY child spawned by `tddy-supervisor` (`SpawnPty`), signalled through
+    /// the supervisor's socket rather than in-process `libc::kill`.
+    SupervisedPtyMain { socket_path: PathBuf },
     /// The session's sandbox runner.
     SandboxRunner,
     /// A local tmux run's pane process. Its tmux session `tmux_session` (as `os_user`) is killed
@@ -94,11 +97,11 @@ impl StopTarget {
         if let Some(main) = cli.get(session_id).await {
             let pid = main.pid;
             if let Some(start) = process_start(pid) {
-                return Ok(Some(StopTarget::Process {
-                    pid,
-                    start,
-                    role: ProcessRole::PtyMain,
-                }));
+                let role = match main.supervisor_socket.clone() {
+                    Some(socket_path) => ProcessRole::SupervisedPtyMain { socket_path },
+                    None => ProcessRole::PtyMain,
+                };
+                return Ok(Some(StopTarget::Process { pid, start, role }));
             }
         }
         Ok(None)

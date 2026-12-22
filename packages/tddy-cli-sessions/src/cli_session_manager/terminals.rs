@@ -329,7 +329,7 @@ const KILL_ALL_POLL: std::time::Duration = std::time::Duration::from_millis(50);
 /// held a quit for 7 minutes (2026-11-26).
 #[cfg(unix)]
 async fn reap_or_kill(pids: &[u32]) {
-    let is_alive = |pid: u32| unsafe { libc::kill(pid as i32, 0) } == 0;
+    let is_alive = tddy_session_activity::session_reader::is_pid_alive;
     let deadline = tokio::time::Instant::now() + KILL_ALL_GRACE;
     while tokio::time::Instant::now() < deadline && pids.iter().any(|&pid| is_alive(pid)) {
         tokio::time::sleep(KILL_ALL_POLL).await;
