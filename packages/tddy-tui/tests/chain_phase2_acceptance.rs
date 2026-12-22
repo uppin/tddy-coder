@@ -5,7 +5,7 @@
 /// worktree/bootstrap flow aligned with Telegram `/chain-workflow` (marker in production sources).
 #[test]
 fn tui_chain_parent_pick_and_bootstrap_parity() {
-    let view_state = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/view_state.rs"));
+    let view_state = include_str!("../src/view_state.rs");
     assert!(
         view_state.contains("chain_workflow_parent_picker"),
         "expected chain_workflow_parent_picker wiring in view_state.rs (TUI parent pick + bootstrap parity)"
