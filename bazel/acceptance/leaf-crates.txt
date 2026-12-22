@@ -1,0 +1,25 @@
+# build(bazel): build and test the wave-1 leaf crates with Bazel (#bazel-rust 2/11)
+# Checked with: scripts/bazel-acceptance.sh bazel/acceptance/leaf-crates.txt
+# build <label> must build; test <label> must build and pass; excluded <file> <todo> is left out of Bazel.
+build //packages/tddy-askpass:tddy-askpass
+build //packages/tddy-askpass:bin-tddy-askpass
+build //packages/tddy-automations:tddy-automations
+test //packages/tddy-automations:test-automation_engine_acceptance
+test //packages/tddy-automations:test-automation_event_trigger_acceptance
+test //packages/tddy-automations:test-automation_lifecycle_actions_acceptance
+test //packages/tddy-automations:test-automation_schedule_unit
+test //packages/tddy-automations:test-automation_store_acceptance
+test //packages/tddy-automations:test-automation_summary_unit
+build //packages/tddy-codegen:tddy-codegen
+test //packages/tddy-codegen:tddy-codegen-unit
+build //packages/tddy-demo-tui:tddy-demo-tui
+build //packages/tddy-limits:tddy-limits
+test //packages/tddy-limits:test-backoff
+test //packages/tddy-limits:test-fs_port
+test //packages/tddy-limits:test-limit_registry
+build //packages/tddy-users-file:tddy-users-file
+test //packages/tddy-users-file:tddy-users-file-unit
+build //packages/tddy-workspace-bins:tddy-workspace-bins
+test //packages/tddy-workspace-bins:tddy-workspace-bins-unit
+excluded packages/tddy-askpass/tests/stdin_relay.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-askpass.md
+excluded packages/tddy-workspace-bins/tests/workspace_bins_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-workspace-bins.md

@@ -140,3 +140,12 @@ run-time `env!("CARGO_MANIFEST_DIR")` names a directory that exists.
 The crates the `#bazel-rust` streak leaves out are recorded one cause per TODO in `docs/dev/todo/`:
 `2026-12-22-bazel-protobuf-codegen-build-scripts.md`, `2026-12-22-bazel-workflow-recipes-build-script.md`,
 `2026-12-22-bazel-livekit-webrtc.md`, `2026-12-22-bazel-tauri-desktop.md`, `2026-12-22-bazel-vm-crates.md`.
+
+Tests of crates that are on Bazel but cannot run there yet are recorded per crate, one file each:
+`2026-12-22-bazel-tests-tddy-askpass.md` and `2026-12-22-bazel-tests-tddy-workspace-bins.md` (both
+run a workspace binary, which Bazel's sandbox does not build or place). Each excluded test is also an
+`excluded` line in its node's acceptance list, so the runner checks the TODO names it.
+
+A passing source-scanning guard (`fs_port.rs`) is worth one negative control when its crate moves:
+plant a direct `std::fs::read("x")` in the crate's `src/lib.rs`, run its guard target, expect a
+failure that names the line, then restore the file (see the skill, lesson 13).

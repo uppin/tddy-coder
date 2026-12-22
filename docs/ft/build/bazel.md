@@ -1,6 +1,6 @@
 # Bazel build of the Rust crates
 
-**Status:** 🚧 Partial — `tddy-fs` on Bazel; the `#bazel-rust` streak adds the rest of its 54 crates
+**Status:** 🚧 Partial — `tddy-fs` and the seven wave-1 leaf crates (`tddy-askpass`, `tddy-automations`, `tddy-codegen`, `tddy-demo-tui`, `tddy-limits`, `tddy-users-file`, `tddy-workspace-bins`) on Bazel; the `#bazel-rust` streak adds the rest
 
 A second build of the Rust workspace, beside nix + cargo, for developer hosts. cargo stays the build
 CI runs and developers rely on; Bazel builds the same crates **without nix**, with every worktree on
@@ -22,7 +22,8 @@ crates. No product feature changes, and `tddy-build` (the product's own build en
 
 Crates behind protobuf/codegen build scripts, `tddy-workflow-recipes`' source-tree build script,
 LiveKit/webrtc, Tauri and the VM crates, and tests needing external binaries, containers or a nix
-shell — each recorded, one cause per file, in `docs/dev/todo/2026-12-22-bazel-*.md`.
+shell — each recorded, one cause per file, in `docs/dev/todo/2026-12-22-bazel-*.md`. A test left out of a
+crate that is otherwise on Bazel gets its own `2026-12-22-bazel-tests-<crate>.md`.
 
 ## Acceptance criteria
 
