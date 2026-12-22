@@ -425,3 +425,14 @@ Newest last. Each: what happened, the fix, the PR.
     `UnknownTarget("app:build")`, no error naming a file. This is lesson 1 again, in a different crate: `grep -n 'metadata(' src` for
     any walker, and for a `Symlink` entry ask `metadata_follow` whether it is a file (a symlinked *directory* stays unfollowed: it can
     loop). The fix is cargo-neutral and has its own cargo test (`tests/discovery_symlinks.rs`, a symlink in a tempdir). (#1307)
+44. **"Spawns a child process" was almost never the cause, a cached PASS hides a flake, and `no-sandbox` is not the cure for a
+    cold first exec.** Of the 15 tests excluded for spawning children, 14 passed as they were. The 15th
+    (`conversation_id_adapter_unit`) writes a `#!/bin/sh` stub into its temp dir and runs it under a 5 s deadline; it passed one
+    run and failed 15 of 60 when the runs were parallel inside the sandbox (0 of 120 outside), and an attempt to tag it `no-sandbox`
+    only hid why. The cause is macOS: the first exec of a file just written costs seconds (the system scans it) against 20 ms
+    warm, and the sandbox makes it worse under load. The fix is in the test: run the stub once, untimed, in the helper that
+    writes it, so only warm execs are timed (60 parallel runs twice inside the sandbox: 0 failures). So run every re-enabled spawn
+    test with `--nocache_test_results --runs_per_test=60` inside the sandbox, and if it flakes look for a cold-exec race
+    before reaching for a sandbox exception. A flaky test is red. `tddy-sandbox-cgroups`' three files are
+    `#![cfg(target_os = "linux")]`: on macOS they compile to zero tests, so their re-enabling proves only that they
+    compile; whether they need `no-sandbox` on Linux is open (add a per-test tag option then, with the failure it cures). (#1308)
