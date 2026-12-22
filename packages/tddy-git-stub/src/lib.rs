@@ -46,13 +46,15 @@ mod worktrees;
 use cx::Cx;
 use fail::Fail;
 
+/// The git release whose behaviour the goldens were recorded from.
+pub const STUB_GIT_VERSION: &str = "2.43.0";
+
 /// Exit status for anything outside the contract.
 pub const UNSUPPORTED_EXIT: i32 = 2;
 
 /// Environment variables git honours that the contract does not: their presence is refused, because
 /// silently ignoring one would make the stub answer a different question than git would.
 pub const REFUSED_ENV: &[&str] = &[
-    "GIT_INDEX_FILE",
     "GIT_OBJECT_DIRECTORY",
     "GIT_ALTERNATE_OBJECT_DIRECTORIES",
 ];
@@ -69,6 +71,7 @@ pub const HONOURED_ENV: &[&str] = &[
     "GIT_COMMITTER_DATE",
     "GIT_DIR",
     "GIT_WORK_TREE",
+    "GIT_INDEX_FILE",
     "GIT_CEILING_DIRECTORIES",
     "GIT_TERMINAL_PROMPT",
     "GIT_OPTIONAL_LOCKS",
@@ -216,6 +219,11 @@ pub fn run(args: &[String], ctx: &Context) -> i32 {
     }
     if let Some(why) = unsupported_env(ctx) {
         return refuse(ctx, args, &why);
+    }
+    // Suites probe `git --version` before they start; the stub names itself instead of claiming to be a git release.
+    if args == ["--version"] {
+        (ctx.stdout)(format!("git version {STUB_GIT_VERSION} (tddy-git-stub)\n").as_bytes());
+        return 0;
     }
     let (globals, rest) = match parse_globals(args) {
         Ok(parsed) => parsed,

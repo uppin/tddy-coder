@@ -62,13 +62,13 @@ fn an_environment_variable_the_contract_does_not_honour_is_refused() {
     // When
     let outcome = stub_git(
         dir.path(),
-        &[("GIT_INDEX_FILE", "/elsewhere/index")],
+        &[("GIT_OBJECT_DIRECTORY", "/elsewhere/objects")],
         &["status"],
     );
     // Then
     assert_eq!(outcome.code, UNSUPPORTED_EXIT);
     assert!(
-        outcome.stderr.contains("GIT_INDEX_FILE"),
+        outcome.stderr.contains("GIT_OBJECT_DIRECTORY"),
         "stderr was: {}",
         outcome.stderr
     );

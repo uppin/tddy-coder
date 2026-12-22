@@ -349,3 +349,37 @@ fn an_editor_named_in_the_environment_changes_nothing() {
     // Then
     assert_eq!(outcome.code, 0, "{}", outcome.stderr);
 }
+
+#[test]
+fn the_version_names_the_stub_and_the_release_it_follows() {
+    // Given
+    let dir = an_empty_directory();
+    // When
+    let outcome = git(dir.path(), &["--version"]);
+    // Then
+    assert_eq!(outcome.code, 0, "{}", outcome.stderr);
+    assert_eq!(outcome.stdout, "git version 2.43.0 (tddy-git-stub)\n");
+}
+
+#[test]
+fn a_scratch_index_is_used_instead_of_the_worktrees_own_and_leaves_it_alone() {
+    // Given
+    let dir = an_unborn_repository();
+    std::fs::write(dir.path().join("a.txt"), "one\n").unwrap();
+    let scratch = dir.path().join(".git").join("scratch-index");
+    let env: Vec<(&str, &str)> = FIXED_IDENTITY
+        .iter()
+        .copied()
+        .chain([("GIT_INDEX_FILE", scratch.to_str().unwrap())])
+        .collect();
+    // When
+    let added = stub_git(dir.path(), &env, &["add", "-A"]);
+    let tree = stub_git(dir.path(), &env, &["write-tree"]);
+    let status = git(dir.path(), &["status", "--porcelain"]);
+    // Then
+    assert_eq!(added.code, 0, "{}", added.stderr);
+    assert_eq!(tree.code, 0, "{}", tree.stderr);
+    assert_eq!(tree.stdout.trim().len(), 40, "tree id: {}", tree.stdout);
+    assert!(scratch.is_file(), "the scratch index was written");
+    assert_eq!(status.stdout, "?? a.txt\n", "the worktree's own index is untouched");
+}

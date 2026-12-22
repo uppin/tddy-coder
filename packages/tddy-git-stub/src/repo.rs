@@ -18,6 +18,8 @@ pub struct Repo {
     pub common_dir: PathBuf,
     pub work_tree: Option<PathBuf>,
     pub cwd: PathBuf,
+    /// `GIT_INDEX_FILE`: a scratch index used instead of this worktree's own.
+    pub index_file: Option<PathBuf>,
     pub store: Store,
     pub config: Config,
 }
@@ -82,6 +84,7 @@ impl Repo {
             common_dir,
             work_tree: if bare { None } else { work_tree },
             cwd: cx.cwd.clone(),
+            index_file: cx.env("GIT_INDEX_FILE").map(|f| normalize(&cx.absolute(f))),
             config,
         })
     }
@@ -125,7 +128,9 @@ impl Repo {
     }
 
     pub fn index_path(&self) -> PathBuf {
-        self.git_dir.join("index")
+        self.index_file
+            .clone()
+            .unwrap_or_else(|| self.git_dir.join("index"))
     }
 }
 
