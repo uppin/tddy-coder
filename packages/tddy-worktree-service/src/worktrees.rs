@@ -1,7 +1,6 @@
 //! Git worktree listing, stats cache, path policy, and removal helpers (Worktrees manager PRD).
 
 use std::path::{Component, Path, PathBuf};
-use std::process::Command;
 
 use log::{debug, info, warn};
 use serde::{Deserialize, Serialize};
@@ -196,11 +195,13 @@ pub fn validate_worktree_path_within_repo_root(
 }
 
 pub(crate) fn git_worktree_list_stdout(main_repo: &Path) -> String {
-    match Command::new("git")
-        .current_dir(main_repo)
-        .args(["worktree", "list"])
-        .output()
-    {
+    match tddy_git_exec::git_command()
+        .map_err(std::io::Error::from)
+        .and_then(|mut git| {
+            git.current_dir(main_repo)
+                .args(["worktree", "list"])
+                .output()
+        }) {
         Ok(o) if o.status.success() => String::from_utf8_lossy(&o.stdout).to_string(),
         Ok(o) => {
             warn!(
@@ -257,10 +258,13 @@ pub fn remove_worktree_under_repo(
         "remove_worktree_under_repo: repo_root={:?} worktree_path={:?}",
         repo_root, worktree_path
     );
-    let out = Command::new("git")
-        .current_dir(repo_root)
-        .args(["worktree", "list"])
-        .output()
+    let out = tddy_git_exec::git_command()
+        .map_err(std::io::Error::from)
+        .and_then(|mut git| {
+            git.current_dir(repo_root)
+                .args(["worktree", "list"])
+                .output()
+        })
         .map_err(|e| RemoveWorktreeError::Io(e.to_string()))?;
     if !out.status.success() {
         return Err(RemoveWorktreeError::GitFailed {
@@ -292,10 +296,13 @@ pub fn remove_worktree_under_repo(
     // untracked files" is the usual one — and a `status()` child inherits the daemon's own stderr,
     // which puts that message somewhere nothing collects it and, under the TUI, straight through the
     // display. Captured, it becomes the reason the caller's error carries.
-    let out = Command::new("git")
-        .current_dir(repo_root)
-        .args(["worktree", "remove", wt_str])
-        .output()
+    let out = tddy_git_exec::git_command()
+        .map_err(std::io::Error::from)
+        .and_then(|mut git| {
+            git.current_dir(repo_root)
+                .args(["worktree", "remove", wt_str])
+                .output()
+        })
         .map_err(|e| RemoveWorktreeError::Io(e.to_string()))?;
 
     if !out.status.success() {
@@ -368,10 +375,13 @@ fn worktree_is_gone_from(
             worktree_path.display()
         )));
     }
-    let out = Command::new("git")
-        .current_dir(repo_root)
-        .args(["worktree", "list", "--porcelain"])
-        .output()
+    let out = tddy_git_exec::git_command()
+        .map_err(std::io::Error::from)
+        .and_then(|mut git| {
+            git.current_dir(repo_root)
+                .args(["worktree", "list", "--porcelain"])
+                .output()
+        })
         .map_err(|e| RemoveWorktreeError::Io(e.to_string()))?;
     if !out.status.success() {
         return Err(RemoveWorktreeError::GitFailed {
@@ -399,10 +409,9 @@ fn worktree_is_gone_from(
 
 /// `git <args>` in `repo_root`, its stderr the error's message when it fails.
 fn run_worktree_command(repo_root: &Path, args: &[&str]) -> Result<(), RemoveWorktreeError> {
-    let out = Command::new("git")
-        .current_dir(repo_root)
-        .args(args)
-        .output()
+    let out = tddy_git_exec::git_command()
+        .map_err(std::io::Error::from)
+        .and_then(|mut git| git.current_dir(repo_root).args(args).output())
         .map_err(|e| RemoveWorktreeError::Io(e.to_string()))?;
     if out.status.success() {
         return Ok(());
@@ -428,10 +437,13 @@ pub fn clean_worktree_under_repo(
         "clean_worktree_under_repo: repo_root={:?} worktree_path={:?}",
         repo_root, worktree_path
     );
-    let out = Command::new("git")
-        .current_dir(repo_root)
-        .args(["worktree", "list"])
-        .output()
+    let out = tddy_git_exec::git_command()
+        .map_err(std::io::Error::from)
+        .and_then(|mut git| {
+            git.current_dir(repo_root)
+                .args(["worktree", "list"])
+                .output()
+        })
         .map_err(|e| CleanWorktreeError::Io(e.to_string()))?;
     if !out.status.success() {
         return Err(CleanWorktreeError::GitFailed {
@@ -455,10 +467,13 @@ pub fn clean_worktree_under_repo(
         }
     }
 
-    let status = Command::new("git")
-        .current_dir(worktree_path)
-        .args(["clean", "-fdx"])
-        .status()
+    let status = tddy_git_exec::git_command()
+        .map_err(std::io::Error::from)
+        .and_then(|mut git| {
+            git.current_dir(worktree_path)
+                .args(["clean", "-fdx"])
+                .status()
+        })
         .map_err(|e| CleanWorktreeError::Io(e.to_string()))?;
 
     if !status.success() {
@@ -553,7 +568,8 @@ mod tests {
 
     /// `git -C <dir> <args>`, which must succeed.
     fn git(dir: &Path, args: &[&str]) {
-        let out = Command::new("git")
+        let out = tddy_git_exec::git_command()
+            .expect("TDDY_GIT_BIN names a usable git")
             .arg("-C")
             .arg(dir)
             .args(args)

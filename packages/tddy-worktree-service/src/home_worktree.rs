@@ -191,10 +191,9 @@ fn resolve_ref(repo: &Path, main_branch_ref: &str) -> Result<(), HomeWorktreeErr
 }
 
 pub(crate) fn git(cwd: &Path, args: &[&str]) -> Result<String, HomeWorktreeError> {
-    let output = std::process::Command::new("git")
-        .args(args)
-        .current_dir(cwd)
-        .output()
+    let output = tddy_git_exec::git_command()
+        .map_err(std::io::Error::from)
+        .and_then(|mut git| git.args(args).current_dir(cwd).output())
         .map_err(|e| HomeWorktreeError::Git(format!("git {}: {e}", args.join(" "))))?;
     if !output.status.success() {
         return Err(HomeWorktreeError::Git(format!(

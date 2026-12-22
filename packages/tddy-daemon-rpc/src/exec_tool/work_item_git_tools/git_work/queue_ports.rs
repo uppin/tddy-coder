@@ -105,7 +105,8 @@ pub(crate) async fn fetch_the_queue_remote(
     )
     .await
     .map_err(|e| e.0)?;
-    let output = std::process::Command::new("git")
+    let output = tddy_git_exec::git_command()
+        .map_err(|e| e.to_string())?
         .args(["fetch", "--quiet", remote])
         .current_dir(repo_root)
         .env("GIT_TERMINAL_PROMPT", "0")

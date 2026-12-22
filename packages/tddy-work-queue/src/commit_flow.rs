@@ -12,7 +12,6 @@
 
 use std::collections::HashMap;
 use std::path::PathBuf;
-use std::process::Command;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Mutex;
 
@@ -101,7 +100,8 @@ impl CommitFlow {
     /// remote-git runner so a remote that never answers fails at the bound instead of hanging.
     pub fn fetch(&self) -> Result<(), CommitFlowError> {
         let mut cmd =
-            tddy_git::remote_git_command(&self.repo_dir, &tddy_git::GitRemoteSshEnv::ambient());
+            tddy_git::remote_git_command(&self.repo_dir, &tddy_git::GitRemoteSshEnv::ambient())
+                .map_err(CommitFlowError)?;
         cmd.args(["fetch", "origin", "--prune", "--quiet"]);
         match tddy_git::run_bounded_remote_git(cmd, "git fetch origin") {
             Ok(out) if out.status.success() => Ok(()),
@@ -293,10 +293,9 @@ impl CommitFlow {
     }
 
     fn git_output(&self, args: &[&str]) -> Result<std::process::Output, CommitFlowError> {
-        Command::new("git")
-            .args(args)
-            .current_dir(&self.repo_dir)
-            .output()
+        tddy_git_exec::git_command()
+            .map_err(std::io::Error::from)
+            .and_then(|mut git| git.args(args).current_dir(&self.repo_dir).output())
             .map_err(|e| CommitFlowError(format!("git {}: {e}", args.join(" "))))
     }
 }

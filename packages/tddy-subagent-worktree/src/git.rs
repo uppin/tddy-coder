@@ -12,7 +12,6 @@ use std::path::Path;
 use std::process::Stdio;
 
 use tokio::io::AsyncWriteExt;
-use tokio::process::Command;
 
 use crate::worktree::WorktreeError;
 
@@ -58,7 +57,7 @@ where
         context: format!("running git {} in {}", shown.join(" "), dir.display()),
         source,
     };
-    let mut command = Command::new("git");
+    let mut command = tddy_git_exec::tokio_git_command().map_err(|e| io(e.into()))?;
     command
         .args(NEUTRAL_CONFIG)
         .args(&args)

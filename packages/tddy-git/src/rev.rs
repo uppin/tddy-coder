@@ -1,10 +1,10 @@
 //! `git rev-parse` wrappers: resolved revisions and checked-out branch names.
 
 use std::path::Path;
-use std::process::Command;
 
 pub(crate) fn git_rev_parse(cwd: &Path, rev: &str) -> Result<String, String> {
-    let out = Command::new("git")
+    let out = tddy_git_exec::git_command()
+        .map_err(|e| e.to_string())?
         .args(["rev-parse", rev])
         .current_dir(cwd)
         .output()
@@ -22,7 +22,8 @@ pub(crate) fn git_rev_parse(cwd: &Path, rev: &str) -> Result<String, String> {
 
 /// Short branch name for `rev` (e.g. `feature/a`), for comparison with [`git_head_branch_name`].
 pub(crate) fn git_rev_parse_abbrev_ref(cwd: &Path, rev: &str) -> Result<String, String> {
-    let out = Command::new("git")
+    let out = tddy_git_exec::git_command()
+        .map_err(|e| e.to_string())?
         .args(["rev-parse", "--abbrev-ref", rev])
         .current_dir(cwd)
         .output()
@@ -57,7 +58,8 @@ pub fn checked_out_branch_name(worktree_dir: &Path) -> Result<Option<String>, St
 
 /// Current branch name in `cwd`, or [`None`] when `HEAD` is detached.
 pub(crate) fn git_head_branch_name(cwd: &Path) -> Result<Option<String>, String> {
-    let out = Command::new("git")
+    let out = tddy_git_exec::git_command()
+        .map_err(|e| e.to_string())?
         .args(["rev-parse", "--abbrev-ref", "HEAD"])
         .current_dir(cwd)
         .output()

@@ -4,10 +4,9 @@ fn run_git(
     repo: &std::path::Path,
     args: &[&str],
 ) -> Result<std::process::Output, tddy_core::WorkflowError> {
-    std::process::Command::new("git")
-        .current_dir(repo)
-        .args(args)
-        .output()
+    tddy_git_exec::git_command()
+        .map_err(std::io::Error::from)
+        .and_then(|mut git| git.current_dir(repo).args(args).output())
         .map_err(|e| {
             tddy_core::WorkflowError::WriteFailed(format!(
                 "git {} in {}: {e}",
@@ -154,7 +153,8 @@ pub fn fetch_ref(
     branch: &str,
 ) -> Result<(), tddy_core::WorkflowError> {
     let refspec = format!("refs/heads/{branch}:refs/remotes/{remote}/{branch}");
-    let mut cmd = tddy_git::remote_git_command(dir, &tddy_git::GitRemoteSshEnv::ambient());
+    let mut cmd = tddy_git::remote_git_command(dir, &tddy_git::GitRemoteSshEnv::ambient())
+        .map_err(tddy_core::WorkflowError::WriteFailed)?;
     cmd.args(["fetch", "--quiet", remote, refspec.as_str()]);
     match tddy_git::run_bounded_remote_git(cmd, &format!("git fetch {remote} {refspec}")) {
         Ok(out) if out.status.success() => Ok(()),

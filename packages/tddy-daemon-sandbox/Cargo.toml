@@ -74,3 +74,4 @@ tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "proce
 tddy-tools = { path = "../tddy-tools" }
 # `dispatch_via_sandbox_ipc` in the seatbelt acceptance — same client the in-jail MCP path uses.
 tddy-session-tool-client = { path = "../tddy-session-tool-client" }
+tddy-git-exec = { path = "../tddy-git-exec" }

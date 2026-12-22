@@ -1,7 +1,6 @@
 //! Linked worktrees under `.worktrees/`: create, reuse, find, list and remove.
 
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 use crate::rev::{git_head_branch_name, git_rev_parse, git_rev_parse_abbrev_ref};
 
@@ -61,7 +60,8 @@ pub fn create_worktree_on(
         args.push(sp);
     }
 
-    let output = Command::new("git")
+    let output = tddy_git_exec::git_command()
+        .map_err(|e| e.to_string())?
         .args(&args)
         .current_dir(repo_root)
         .output()
@@ -112,7 +112,8 @@ fn path_is_registered_worktree_of_repo(
     let want = worktree_path
         .canonicalize()
         .map_err(|e| format!("canonicalize {}: {}", worktree_path.display(), e))?;
-    let out = Command::new("git")
+    let out = tddy_git_exec::git_command()
+        .map_err(|e| e.to_string())?
         .args(["worktree", "list", "--porcelain"])
         .current_dir(repo_root)
         .output()
@@ -138,7 +139,8 @@ fn path_is_registered_worktree_of_repo(
 
 /// Lists absolute paths of all registered worktrees (including the primary checkout).
 fn registered_worktree_paths(repo_root: &Path) -> Result<Vec<PathBuf>, String> {
-    let out = Command::new("git")
+    let out = tddy_git_exec::git_command()
+        .map_err(|e| e.to_string())?
         .args(["worktree", "list", "--porcelain"])
         .current_dir(repo_root)
         .output()
@@ -295,7 +297,8 @@ pub fn try_find_existing_worktree_for_branch_ref(
     repo_root: &Path,
     branch_ref: &str,
 ) -> Result<Option<PathBuf>, String> {
-    let verify = Command::new("git")
+    let verify = tddy_git_exec::git_command()
+        .map_err(|e| e.to_string())?
         .args(["rev-parse", "--verify", branch_ref])
         .current_dir(repo_root)
         .output()
@@ -358,7 +361,8 @@ pub fn add_worktree_for_existing_branch_on(
         ));
     }
 
-    let try_direct = Command::new("git")
+    let try_direct = tddy_git_exec::git_command()
+        .map_err(|e| e.to_string())?
         .args(["worktree", "add", worktree_path.to_str().unwrap(), branch])
         .current_dir(repo_root)
         .output()
@@ -387,7 +391,8 @@ pub fn add_worktree_for_existing_branch_on(
         branch
     );
 
-    let rev_out = Command::new("git")
+    let rev_out = tddy_git_exec::git_command()
+        .map_err(|e| e.to_string())?
         .args(["rev-parse", "--verify", &format!("refs/heads/{branch}")])
         .current_dir(repo_root)
         .output()
@@ -401,7 +406,8 @@ pub fn add_worktree_for_existing_branch_on(
     }
     let rev = String::from_utf8_lossy(&rev_out.stdout).trim().to_string();
 
-    let detach = Command::new("git")
+    let detach = tddy_git_exec::git_command()
+        .map_err(|e| e.to_string())?
         .args([
             "worktree",
             "add",
@@ -417,7 +423,8 @@ pub fn add_worktree_for_existing_branch_on(
         return Err(format!("git worktree add --detach failed: {}", e));
     }
 
-    let sw = Command::new("git")
+    let sw = tddy_git_exec::git_command()
+        .map_err(|e| e.to_string())?
         .args(["switch", "--ignore-other-worktrees", branch])
         .current_dir(&worktree_path)
         .output()
@@ -475,7 +482,8 @@ pub fn remove_worktree_on(
     repo_root: &Path,
     worktree_path: &Path,
 ) -> Result<(), String> {
-    let output = Command::new("git")
+    let output = tddy_git_exec::git_command()
+        .map_err(|e| e.to_string())?
         .args([
             "worktree",
             "remove",
@@ -510,7 +518,8 @@ pub struct WorktreeInfo {
 
 /// List worktrees under the repo. Returns the main worktree and any linked worktrees.
 pub fn list_worktrees(repo_root: &Path) -> Result<Vec<WorktreeInfo>, String> {
-    let output = Command::new("git")
+    let output = tddy_git_exec::git_command()
+        .map_err(|e| e.to_string())?
         .args(["worktree", "list", "--porcelain"])
         .current_dir(repo_root)
         .output()

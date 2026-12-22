@@ -47,7 +47,8 @@ fn the_notify_env() -> Vec<(String, String)> {
 
 fn a_checkout() -> tempfile::TempDir {
     let dir = tempfile::tempdir().unwrap();
-    let status = std::process::Command::new("git")
+    let status = tddy_git_exec::git_command()
+        .expect("TDDY_GIT_BIN names a usable git")
         .args(["init", "-q"])
         .arg(dir.path())
         .status()
@@ -146,7 +147,8 @@ async fn a_placed_pointer_is_owner_only_with_its_wrapper_and_leaves_the_repo_unt
     let found = read_session_pointer(&pointer_path).unwrap();
     let exclude =
         std::fs::read_to_string(checkout.path().join(".git/info/exclude")).unwrap_or_default();
-    let status = std::process::Command::new("git")
+    let status = tddy_git_exec::git_command()
+        .expect("TDDY_GIT_BIN names a usable git")
         .arg("-C")
         .arg(checkout.path())
         .args(["status", "--porcelain", "--untracked-files=all"])
@@ -339,7 +341,8 @@ impl AStubSsh {
 
 /// `git status --porcelain` of `checkout`, untracked files included.
 fn untracked_in(checkout: &Path) -> String {
-    let status = std::process::Command::new("git")
+    let status = tddy_git_exec::git_command()
+        .expect("TDDY_GIT_BIN names a usable git")
         .arg("-C")
         .arg(checkout)
         .args(["status", "--porcelain", "--untracked-files=all"])

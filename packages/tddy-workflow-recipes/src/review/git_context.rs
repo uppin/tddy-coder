@@ -1,7 +1,6 @@
 //! Git merge-base and diff context for the **inspect** step (deterministic, same in all environments).
 
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 /// Max bytes of `git diff --stat` output embedded in agent prompts (memory / model limits).
 const MAX_DIFF_STAT_BYTES: usize = 48_000;
@@ -44,7 +43,8 @@ pub fn resolve_git_repo_root(start: &Path) -> Option<PathBuf> {
 }
 
 fn git_output(repo: &Path, args: &[&str]) -> Result<String, String> {
-    let out = Command::new("git")
+    let out = tddy_git_exec::git_command()
+        .map_err(|e| e.to_string())?
         .current_dir(repo)
         .args(args)
         .output()
@@ -60,10 +60,13 @@ fn git_output(repo: &Path, args: &[&str]) -> Result<String, String> {
 }
 
 fn git_merge_base(repo: &Path, other: &str) -> Option<String> {
-    let out = Command::new("git")
-        .current_dir(repo)
-        .args(["merge-base", "HEAD", other])
-        .output()
+    let out = tddy_git_exec::git_command()
+        .map_err(std::io::Error::from)
+        .and_then(|mut git| {
+            git.current_dir(repo)
+                .args(["merge-base", "HEAD", other])
+                .output()
+        })
         .ok()?;
     if !out.status.success() {
         return None;
@@ -113,10 +116,13 @@ pub fn merge_base_commit_for_review(repo: &Path) -> String {
 /// Diff stat and truncated diff for agent prompt context (read-only review scope).
 #[must_use]
 pub fn format_diff_context_for_prompt(repo: &Path, merge_base: &str) -> String {
-    let stat = Command::new("git")
-        .current_dir(repo)
-        .args(["diff", "--stat", &format!("{merge_base}..HEAD")])
-        .output();
+    let stat = tddy_git_exec::git_command()
+        .map_err(std::io::Error::from)
+        .and_then(|mut git| {
+            git.current_dir(repo)
+                .args(["diff", "--stat", &format!("{merge_base}..HEAD")])
+                .output()
+        });
     let stat_block = match stat {
         Ok(o) if o.status.success() => {
             let raw = String::from_utf8_lossy(&o.stdout);
@@ -138,10 +144,13 @@ pub fn format_diff_context_for_prompt(repo: &Path, merge_base: &str) -> String {
         Err(e) => format!("(git diff --stat failed: {e})"),
     };
 
-    let diff = Command::new("git")
-        .current_dir(repo)
-        .args(["diff", &format!("{merge_base}..HEAD"), "--", "."])
-        .output();
+    let diff = tddy_git_exec::git_command()
+        .map_err(std::io::Error::from)
+        .and_then(|mut git| {
+            git.current_dir(repo)
+                .args(["diff", &format!("{merge_base}..HEAD"), "--", "."])
+                .output()
+        });
     let diff_block = match diff {
         Ok(o) if o.status.success() => {
             let s = String::from_utf8_lossy(&o.stdout);

@@ -277,10 +277,13 @@ fn project_worktrees(inputs: &ReachInputs) -> Vec<PathBuf> {
 
 /// The paths `git worktree list` reports for `repo` (its own checkout first).
 fn registered_worktrees(repo: &Path) -> Vec<PathBuf> {
-    let output = std::process::Command::new("git")
-        .args(["worktree", "list", "--porcelain"])
-        .current_dir(repo)
-        .output();
+    let output = tddy_git_exec::git_command()
+        .map_err(std::io::Error::from)
+        .and_then(|mut git| {
+            git.args(["worktree", "list", "--porcelain"])
+                .current_dir(repo)
+                .output()
+        });
     match output {
         Ok(out) if out.status.success() => String::from_utf8_lossy(&out.stdout)
             .lines()

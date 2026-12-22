@@ -28,3 +28,4 @@ tddy-fs = { path = "../tddy-fs", features = ["testing"] }
 rstest = { workspace = true }
 pretty_assertions = { workspace = true }
 tempfile = "3"
+tddy-git-exec = { path = "../tddy-git-exec" }

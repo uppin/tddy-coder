@@ -175,7 +175,8 @@ pub(super) fn realign_node_to_effective_base(
                 "{op}: rebase of {branch} onto {effective_base} failed: {err_msg}"
             ));
         }
-        let expected_sha = std::process::Command::new("git")
+        let expected_sha = tddy_git_exec::git_command()
+            .map_err(|e| e.to_string())?
             .current_dir(repo_root)
             .args(["rev-parse", branch])
             .output()

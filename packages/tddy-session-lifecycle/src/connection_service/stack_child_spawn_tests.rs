@@ -341,7 +341,8 @@ impl Orchestrator {
 
 fn create_repo_with_origin(dir: &Path) {
     let run = |args: &[&str]| {
-        std::process::Command::new("git")
+        tddy_git_exec::git_command()
+            .expect("TDDY_GIT_BIN names a usable git")
             .args(args)
             .current_dir(dir)
             .env("GIT_AUTHOR_NAME", "Test")

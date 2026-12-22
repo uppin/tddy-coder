@@ -8,8 +8,6 @@
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use tokio::process::Command;
-
 /// The worktree's diff against `base_ref`, including its uncommitted and untracked files.
 ///
 /// `base_ref` comes from the target session's own records, so one that git would read as an option
@@ -36,7 +34,8 @@ async fn diff_over_index(worktree: &Path, base_ref: &str, index: &Path) -> Resul
 }
 
 async fn git(worktree: &Path, index: &Path, args: &[&str]) -> Result<String, String> {
-    let output = Command::new("git")
+    let output = tddy_git_exec::tokio_git_command()
+        .map_err(|e| e.to_string())?
         .arg("-C")
         .arg(worktree)
         .args(args)

@@ -43,6 +43,8 @@ futures-util = "0.3"
 
 # Signalling a timed-out shell's whole *process group* — `kill(-pid, …)`, which neither `std` nor
 # `tokio` exposes. Same escalation `tddy-daemon-sandbox` applies to a jail leader.
+tddy-git-exec = { path = "../tddy-git-exec", features = ["tokio"] }
+
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
 

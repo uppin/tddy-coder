@@ -6,7 +6,7 @@
 //! commits: committing in a live agent's worktree from the UI would race the agent.
 
 use std::path::Path;
-use std::process::{Command, Output};
+use std::process::Output;
 
 /// How a branch relates to its upstream.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -102,7 +102,8 @@ pub(crate) fn sync_remote_of(worktree: &Path) -> Result<Option<String>, Worktree
 }
 
 pub(crate) fn run_git(worktree: &Path, args: &[&str]) -> Result<Output, WorktreeSyncError> {
-    Command::new("git")
+    tddy_git_exec::git_command()
+        .map_err(|e| WorktreeSyncError(format!("git {args:?} could not run: {e}")))?
         .args(args)
         .current_dir(worktree)
         // A credential prompt would hang a daemon thread; a missing credential is an error instead.

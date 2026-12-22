@@ -209,11 +209,14 @@ pub fn exclude_from_git_on(
             worktree.display()
         ))
     };
-    let output = std::process::Command::new("git")
-        .arg("-C")
-        .arg(worktree)
-        .args(["rev-parse", "--path-format=absolute", "--git-common-dir"])
-        .output()
+    let output = tddy_git_exec::git_command()
+        .map_err(std::io::Error::from)
+        .and_then(|mut git| {
+            git.arg("-C")
+                .arg(worktree)
+                .args(["rev-parse", "--path-format=absolute", "--git-common-dir"])
+                .output()
+        })
         .map_err(|e| {
             BackendError::InvocationFailed(format!(
                 "git could not be run to keep {pattern} out of commits: {e}"

@@ -7,7 +7,6 @@
 use std::path::{Path, PathBuf};
 
 use std::time::Duration;
-use tddy_fs::Fs as _;
 
 use tddy_core::read_session_metadata;
 use tddy_core::session_lifecycle::{unified_session_dir_path, validate_session_id_segment};
@@ -482,11 +481,13 @@ fn prune_worktree_registration(
     let Ok(Some(project)) = project_storage::find_project(projects_dir, project_id) else {
         return;
     };
-    match std::process::Command::new("git")
-        .current_dir(&project.main_repo_path)
-        .args(["worktree", "prune"])
-        .output()
-    {
+    match tddy_git_exec::git_command()
+        .map_err(std::io::Error::from)
+        .and_then(|mut git| {
+            git.current_dir(&project.main_repo_path)
+                .args(["worktree", "prune"])
+                .output()
+        }) {
         Ok(out) if out.status.success() => log::info!(
             "delete_session_directory: pruned the registration of {:?} for {}",
             worktree,

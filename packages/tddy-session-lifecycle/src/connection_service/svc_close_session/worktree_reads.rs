@@ -43,11 +43,14 @@ pub(super) async fn read_local_worktree(path: &Path, base: Option<&str>) -> Clos
 
 /// The branch checked out in `worktree`; empty on a detached `HEAD`.
 fn local_branch(worktree: &Path) -> String {
-    std::process::Command::new("git")
-        .arg("-C")
-        .arg(worktree)
-        .args(["symbolic-ref", "--short", "-q", "HEAD"])
-        .output()
+    tddy_git_exec::git_command()
+        .map_err(std::io::Error::from)
+        .and_then(|mut git| {
+            git.arg("-C")
+                .arg(worktree)
+                .args(["symbolic-ref", "--short", "-q", "HEAD"])
+                .output()
+        })
         .ok()
         .filter(|out| out.status.success())
         .map(|out| String::from_utf8_lossy(&out.stdout).trim().to_string())

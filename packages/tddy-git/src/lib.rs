@@ -34,10 +34,10 @@ use std::path::Path;
 mod remote_agnostic_tests {
     use super::*;
     use std::fs;
-    use std::process::Command;
 
     fn git(cwd: &Path, args: &[&str]) {
-        let out = Command::new("git")
+        let out = tddy_git_exec::git_command()
+            .expect("TDDY_GIT_BIN names a usable git")
             .current_dir(cwd)
             .args(args)
             .output()

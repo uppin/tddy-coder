@@ -67,7 +67,8 @@ pub fn current_os_user() -> String {
 /// Skip-proofing for the git-backed suites: a missing `git` fails loudly rather than silently
 /// passing a test that never cut a worktree.
 pub fn require_git() {
-    let ok = std::process::Command::new("git")
+    let ok = tddy_git_exec::git_command()
+        .expect("TDDY_GIT_BIN names a usable git")
         .arg("--version")
         .status()
         .map(|s| s.success())

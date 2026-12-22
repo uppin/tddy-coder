@@ -41,6 +41,7 @@ tokio-stream = "0.1"
 async-stream = "0.3"
 tonic = "0.12"
 uuid = { version = "1", features = ["v4"] }
+tddy-git-exec = { path = "../tddy-git-exec" }
 
 [dev-dependencies]
 tddy-workspace-bins = { path = "../tddy-workspace-bins" }

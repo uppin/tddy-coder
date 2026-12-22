@@ -86,7 +86,8 @@ pub(crate) struct GitEnv {
 }
 
 pub(super) fn git(dir: &Path, args: &[&str]) -> Result<String, String> {
-    let output = std::process::Command::new("git")
+    let output = tddy_git_exec::git_command()
+        .map_err(|e| e.to_string())?
         .args(args)
         .current_dir(dir)
         .env("GIT_TERMINAL_PROMPT", "0")

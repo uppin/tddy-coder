@@ -66,11 +66,14 @@ async fn behind_of(
     let item_branch = item_branch.to_string();
     tokio::task::spawn_blocking(move || {
         let tip = |branch: &str| -> Option<String> {
-            let out = std::process::Command::new("git")
-                .current_dir(&repo_root)
-                .args(["rev-parse", "--verify", "--quiet"])
-                .arg(format!("origin/{branch}^{{commit}}"))
-                .output()
+            let out = tddy_git_exec::git_command()
+                .map_err(std::io::Error::from)
+                .and_then(|mut git| {
+                    git.current_dir(&repo_root)
+                        .args(["rev-parse", "--verify", "--quiet"])
+                        .arg(format!("origin/{branch}^{{commit}}"))
+                        .output()
+                })
                 .ok()?;
             out.status
                 .success()

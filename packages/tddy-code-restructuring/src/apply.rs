@@ -374,7 +374,6 @@ mod tests {
     use super::*;
     use crate::edit::{FileEdit, Position, Range, TextEdit, WorkspaceEdit};
     use crate::RestructureError;
-    use std::process::Command;
 
     fn git_workspace() -> tempfile::TempDir {
         let workspace = tempfile::tempdir().unwrap();
@@ -395,7 +394,8 @@ mod tests {
                 "baseline",
             ],
         ] {
-            Command::new("git")
+            tddy_git_exec::git_command()
+                .expect("TDDY_GIT_BIN names a usable git")
                 .args(args)
                 .current_dir(root)
                 .status()
@@ -426,7 +426,8 @@ mod tests {
                 "baseline",
             ],
         ] {
-            Command::new("git")
+            tddy_git_exec::git_command()
+                .expect("TDDY_GIT_BIN names a usable git")
                 .args(args)
                 .current_dir(workspace.path())
                 .status()
@@ -436,7 +437,8 @@ mod tests {
     }
 
     fn git(root: &Path, args: &[&str]) -> String {
-        let output = Command::new("git")
+        let output = tddy_git_exec::git_command()
+            .expect("TDDY_GIT_BIN names a usable git")
             .args(args)
             .current_dir(root)
             .output()
@@ -599,7 +601,8 @@ mod tests {
         apply_workspace_edit(workspace.path(), &edit, &SpawnRecorder::discard()).unwrap();
         // `--follow` reads committed history, and the executor deliberately does not commit for
         // the caller. Committing the staged rename here is what the caller would do next.
-        Command::new("git")
+        tddy_git_exec::git_command()
+            .expect("TDDY_GIT_BIN names a usable git")
             .args([
                 "-c",
                 "user.name=fixture",

@@ -43,6 +43,18 @@ impl fmt::Display for GitProgramError {
 
 impl std::error::Error for GitProgramError {}
 
+/// For the call sites whose own result is an `io::Result`: a bad [`GIT_BIN_ENV`] fails the way an
+/// unspawnable git does, with a message naming the variable.
+impl From<GitProgramError> for std::io::Error {
+    fn from(error: GitProgramError) -> Self {
+        let kind = match error {
+            GitProgramError::Missing { .. } => std::io::ErrorKind::NotFound,
+            GitProgramError::NotExecutable { .. } => std::io::ErrorKind::PermissionDenied,
+        };
+        std::io::Error::new(kind, error)
+    }
+}
+
 /// The git program for a given value of [`GIT_BIN_ENV`], resolving a relative path against `start_dir`.
 ///
 /// `None` (the variable is unset) is plain `git`.
