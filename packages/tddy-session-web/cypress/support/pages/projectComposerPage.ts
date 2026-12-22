@@ -15,6 +15,7 @@ import {
   byTestId,
   sessionsDrawerProjectGroupHeader,
   sessionsDrawerProjectNew,
+  newSessionModalKind,
 } from "../testIds";
 
 /** How long a lookup waits for something the screen renders after an RPC answers. */
@@ -53,6 +54,16 @@ export const projectComposerPage = {
 
   write(text: string) {
     projectComposerPage.box().type(text);
+  },
+
+  /** Picks the kind of session the modal starts. */
+  chooseKind(kind: "coding" | "orchestrator" | "main-checkout" | "shell") {
+    byTestId(newSessionModalKind(kind), RENDER_WAIT).click();
+  },
+
+  /** Names the Coding start's branch. */
+  typeBranch(name: string) {
+    byTestId(TEST_IDS.newSessionModalBranchInput, RENDER_WAIT).type(name);
   },
 
   /** Picks an effort level from the modal's effort control (the New-session form's own). */

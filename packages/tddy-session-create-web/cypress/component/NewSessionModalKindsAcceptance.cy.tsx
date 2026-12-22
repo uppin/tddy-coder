@@ -16,7 +16,6 @@ import {
   PRIMARY_CHECKOUT,
   SERVER,
   SSH_DEVBOX,
-  STARTED_SESSION,
   WORKSTATION,
   aModalWorld,
   mountTheModal,
@@ -67,7 +66,7 @@ describe("NewSessionModal — Coding", () => {
         sessionRole: "",
       });
     });
-    cy.get("@onStarted").should("have.been.calledOnceWith", STARTED_SESSION);
+    cy.get("@onHandedOff").should("have.been.calledOnce");
   });
 
   it("a Coding start on a derived host sends its target, on the daemon it is derived from", () => {

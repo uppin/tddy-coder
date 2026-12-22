@@ -91,6 +91,9 @@ describe("buildCodingRequest", () => {
       attachments: [A_STAGED_DOCUMENT],
       branchWorktreeIntent: "new_branch_from_base",
       newBranchName: "fix/flaky-test",
+      // A named branch is refused, not renamed (`#start-tab` 7/8): the Progress tab offers the
+      // create pane's three choices for a branch another session already owns.
+      onBranchConflict: "reject",
     });
   });
 

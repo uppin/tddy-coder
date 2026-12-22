@@ -61,9 +61,17 @@ a dialog mounted over the drawer, that starts any of four kinds of session from 
 | **Shell** | A `workspace` session (no agent), with a Bash or tmux tab open | The home directory, a new worktree or an existing worktree, on a daemon or a target |
 
 - **Dialog.** `role="dialog"`, `aria-modal`, a "New session" heading, a **Close** button; Escape
-  and the backdrop close it. The screen returns to the route the modal opened over. A started
-  session is selected as a created session is; a Shell start whose tab failed to open still hands
-  the session over, with the reason as a notice on the pane.
+  and the backdrop close it. The screen returns to the route the modal opened over. The modal
+  streams its start (`StreamStartSession`) and closes as soon as the host names the start's task:
+  the start's row appears in the list and its Progress tab opens, and a screen-level hand-off
+  store keeps reading the stream after the modal has closed. A refusal before the task keeps the
+  modal open with the reason under the box. A Shell start opens its terminal tab once its session
+  is ready; a tab that fails to open leaves the session started, with the reason as a notice on
+  the screen. A Coding start that names a branch sends `onBranchConflict: "reject"`, so a taken
+  branch is refused with its conflict instead of silently renamed; the Progress tab then offers
+  the create pane's three choices — switch to the session that owns the branch, add another agent
+  on this branch, or use a different branch name — and a start refused for missing tmux offers
+  **Start without tmux** there. Each choice is a new handed-off start with its own Progress tab.
 - **Kind picker** (`new-session-modal-kind-<kind>`), Coding · Orchestrator · Main checkout · Shell,
   preselects the kind last started from the modal in this browser (`localStorage`, key
   `tddy.newSessionModal.kind`, read and written through a try/catch-guarded
@@ -111,7 +119,9 @@ Implementation: `NewSessionModal.tsx`, `NewSessionModalKindPicker.tsx`,
 `NewSessionModalCodingFields.tsx`, `NewSessionModalShellFields.tsx`,
 `NewSessionModalAgentField.tsx`, `modelRoster.ts`, `newSessionModalRequest.ts` (one request
 builder per kind, plus `shellTerminalRequest` and `moreOptionsValues`),
-`useNewSessionModalStart.ts` (the start and the Shell tab), `useNewSessionModalCatalog.ts`,
+`useNewSessionModalStart.ts` (the streamed start and the Shell tab follow-up),
+`handedOffStarts.tsx` (the hand-off store: `HandedOffStartsProvider`, `useHandOffStart`,
+`useHandedOffStart`, `useRetryHandedOffStart`), `lib/startRefusals.ts`, `useNewSessionModalCatalog.ts`,
 `lastUsedKind.ts`.
 
 ## Acceptance criteria

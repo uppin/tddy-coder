@@ -21,6 +21,27 @@ export const sessionStartPage = {
   error: (options?: GetOptions) => get("session-start-error", options),
   dismiss: (options?: GetOptions) => get("session-start-dismiss", options),
   unknown: (options?: GetOptions) => get("session-start-unknown", options),
+  /**
+   * A taken branch's **Add another agent on this branch** (`#start-tab` 7/8) — the pane's add-agent
+   * choice: the same start again as `work_on_selected_branch` on the owned branch, sharing the owner's
+   * worktree. Handed off as a new start.
+   */
+  retryOnExistingBranch: (options?: GetOptions) => get("session-start-retry-existing-branch", options),
+  /**
+   * A taken branch's **Switch to the existing session** (`#start-tab` 7/8): opens the session that owns
+   * the branch; starts nothing.
+   */
+  switchToBranchOwner: (options?: GetOptions) => get("session-start-conflict-switch", options),
+  /**
+   * A taken branch's **Use a different branch name** (`#start-tab` 7/8): the same start again on a new
+   * branch named `branchName`, handed off as a new start.
+   */
+  retryOnBranchNamed(branchName: string) {
+    get("session-start-conflict-rename-input").clear().type(branchName);
+    get("session-start-conflict-rename").click();
+  },
+  /** A handed-off start's retry without tmux, offered when the target has none (`#start-tab` 7/8). */
+  retryWithoutTmux: (options?: GetOptions) => get("session-start-retry-without-tmux", options),
   /** The passphrase prompt the host application provides, as the spec's double renders it. */
   passphrasePrompt: (options?: GetOptions) => get("start-passphrase-prompt-double", options),
   /** Assert the start's view is not shown. */

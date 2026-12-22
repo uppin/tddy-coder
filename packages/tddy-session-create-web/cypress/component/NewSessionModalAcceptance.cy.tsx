@@ -45,7 +45,7 @@ describe("NewSessionModal — the dialog", () => {
     modal.start();
 
     // Then
-    cy.get("@onStarted").should("have.been.calledOnce");
+    cy.get("@onHandedOff").should("have.been.calledOnce");
     cy.wrap(storage).its("entries").its(LAST_USED_KIND_KEY).should("equal", "coding");
   });
 
@@ -87,6 +87,6 @@ describe("NewSessionModal — the dialog", () => {
     // Then
     modal.error().should("contain.text", "the project has no home worktree on this host");
     modal.box().should("have.value", "Plan the next stack");
-    cy.get("@onStarted").should("not.have.been.called");
+    cy.get("@onHandedOff").should("not.have.been.called");
   });
 });

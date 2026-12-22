@@ -23,7 +23,19 @@ import {
   CatalogService,
   ListAgentsResponseSchema,
 } from "tddy-client-web/gen/catalog_pb";
-import { SessionService, StartSessionResponseSchema } from "tddy-client-web/gen/session_pb";
+import {
+  StartSessionEventSchema,
+  StartSessionResponseSchema,
+  type StartSessionRequest,
+} from "tddy-client-web/gen/session_pb";
+import {
+  GetTaskResponseSchema,
+  ReadTaskOutputResponseSchema,
+  TaskInfoSchema,
+  TaskOutputEventSchema,
+  TaskService,
+  TaskStatusProto,
+} from "tddy-client-web/gen/tasks_pb";
 import { SessionsDrawerScreen } from "../../src/SessionsDrawerScreen";
 import { DEFAULT_TEST_DAEMON, withSelectedDaemon } from "../support/rpc/withSelectedDaemon";
 import { aSessionServiceBackend } from "../support/rpc/daemonSessionHostBackend";
@@ -52,11 +64,60 @@ function aListedProject(projectId: string, name: string): Partial<ProjectEntry> 
  * serving Claude — whose spec declares `project_home_main` and two effort levels — and Cursor.
  * `StartSession` answers with the started orchestrator, or throws `refusal` when given.
  */
+const COMPOSER_TASK = "start-task-composer";
+
 function theSessionsScreen(refusal?: ConnectError) {
+  const startRequests: StartSessionRequest[] = [];
   const backend = aSessionServiceBackend({
     sessions: [{ sessionId: "b1", projectId: BETA }],
     projectsOverride: [aListedProject(BETA, "beta"), aListedProject(GAMMA, "gamma")],
+    // The modal streams its start and hands it off (`#start-tab` 7/8): name the task, then the session.
+    streamStartSession: async function* (request: StartSessionRequest) {
+      startRequests.push(request);
+      if (refusal) throw refusal;
+      yield create(StartSessionEventSchema, {
+        event: { case: "started", value: { taskId: COMPOSER_TASK, daemonInstanceId: request.daemonInstanceId } },
+      });
+      yield create(StartSessionEventSchema, {
+        event: {
+          case: "result",
+          value: create(StartSessionResponseSchema, { sessionId: STARTED_ORCHESTRATOR }),
+        },
+      });
+    },
   })
+    .implement(TaskService, {
+      getTask: async () =>
+        create(GetTaskResponseSchema, {
+          task: create(TaskInfoSchema, {
+            taskId: COMPOSER_TASK,
+            kind: "start_session",
+            status: TaskStatusProto.TASK_STATUS_COMPLETED,
+            errorMessage: "",
+            resultJson: JSON.stringify({ session_id: STARTED_ORCHESTRATOR }),
+            logNextOffset: 0n,
+            kept: true,
+          }),
+        }),
+      readTaskOutput: async () =>
+        create(ReadTaskOutputResponseSchema, {
+          task: create(TaskInfoSchema, {
+            taskId: COMPOSER_TASK,
+            kind: "start_session",
+            status: TaskStatusProto.TASK_STATUS_COMPLETED,
+            logNextOffset: 0n,
+            kept: true,
+          }),
+          lines: [],
+          nextOffset: 0n,
+        }),
+      watchTask: async function* (request) {
+        yield create(TaskOutputEventSchema, {
+          channelId: request.channelId,
+          status: TaskStatusProto.TASK_STATUS_COMPLETED,
+        });
+      },
+    })
     .onUnary(CatalogService.method.listAgents, () => {
       const agents = [
         create(AgentInfoSchema, {
@@ -76,12 +137,8 @@ function theSessionsScreen(refusal?: ConnectError) {
         sessionTypes: withDeclaredSessionTypes({ agents }).sessionTypes,
       });
     })
-    .onUnary(SessionService.method.startSession, () => {
-      if (refusal) throw refusal;
-      return create(StartSessionResponseSchema, { sessionId: STARTED_ORCHESTRATOR });
-    });
   mountWithRpc(withSelectedDaemon(<SessionsDrawerScreen />), backend);
-  return backend;
+  return Object.assign(backend, { startRequests });
 }
 
 beforeEach(() => {
@@ -125,13 +182,16 @@ it("sending starts an orchestrator with the text as its initial prompt and selec
   composer.send();
 
   // Then
-  composer.assertStartedOnce(backend, {
-    sessionRole: ORCHESTRATOR_ROLE,
-    sessionType: "claude-cli",
-    projectId: BETA,
-    initialPrompt: "Plan the next stack",
-    effort: "high",
-    daemonInstanceId: DEFAULT_TEST_DAEMON.instanceId,
+  cy.wrap(backend.startRequests).should("have.length", 1);
+  cy.wrap(backend.startRequests).then((requests) => {
+    expect(requests[0]).to.include({
+      sessionRole: ORCHESTRATOR_ROLE,
+      sessionType: "claude-cli",
+      projectId: BETA,
+      initialPrompt: "Plan the next stack",
+      effort: "high",
+      daemonInstanceId: DEFAULT_TEST_DAEMON.instanceId,
+    });
   });
   composer.assertSessionSelected(STARTED_ORCHESTRATOR);
   composer.dialog().should("not.exist");

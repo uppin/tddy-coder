@@ -46,6 +46,7 @@ import {
   ListSessionsResponseSchema,
   SessionService,
   SessionTargetSchema,
+  StartSessionEventSchema,
   StartSessionResponseSchema,
 } from "tddy-client-web/gen/session_pb";
 import {
@@ -279,11 +280,22 @@ export function aDaemonWorld(options: DaemonWorldOptions = {}): InMemoryRpcBacke
 
   if (options.startRefusal !== undefined) {
     const refusal = options.startRefusal;
-    backend.onUnary(SessionService.method.startSession, () => {
-      throw new Error(refusal);
+    backend.implement(SessionService, {
+      streamStartSession: async function* () {
+        throw new Error(refusal);
+      },
     });
   } else {
-    backend.onUnary(SessionService.method.startSession, () => create(StartSessionResponseSchema, { sessionId: "story-session-1" }));
+    backend.implement(SessionService, {
+      streamStartSession: async function* (request) {
+        yield create(StartSessionEventSchema, {
+          event: { case: "started", value: { taskId: "start-task-story", daemonInstanceId: request.daemonInstanceId } },
+        });
+        yield create(StartSessionEventSchema, {
+          event: { case: "result", value: create(StartSessionResponseSchema, { sessionId: "story-session-1" }) },
+        });
+      },
+    });
   }
   return backend;
 }
