@@ -10,7 +10,6 @@
 //! Feature: docs/ft/daemon/session-agent-roster.md § Coding agents
 
 use std::collections::BTreeMap;
-use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -23,6 +22,7 @@ use tddy_agent_backend::{
     AcpStopReason, AcpUpdate, AcpUpdateSink, ConversationDriver, HeadlessCommand, HeadlessDriver,
     McpServerSpec,
 };
+use tddy_sandbox_fixtures::executable_script::write_executable_script;
 use tddy_session_store::error::BackendError;
 
 const TURN_DEADLINE: Duration = Duration::from_secs(10);
@@ -47,16 +47,14 @@ fn a_fake_cli(stream: &[serde_json::Value], sleep_secs: u32) -> FakeCli {
     )
     .expect("write stream");
     let script = dir.path().join("cli");
-    std::fs::write(
+    write_executable_script(
         &script,
-        format!(
+        &format!(
             "#!/bin/sh\necho \"$*\" >> '{record}'\nsleep {sleep_secs}\ncat '{output}'\n",
             record = dir.path().join("argv.log").display(),
             output = output.display(),
         ),
-    )
-    .expect("write script");
-    std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).expect("chmod");
+    );
     FakeCli { dir }
 }
 

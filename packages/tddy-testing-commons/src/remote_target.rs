@@ -9,40 +9,9 @@ use std::path::{Path, PathBuf};
 
 use crate::stub_scripts::write_executable_script;
 
-/// Writes `script` to `path`, makes it executable, and runs it once, guarded, to warm it up.
-///
-/// A freshly written executable pays a first-execution scan on this OS (~2.4 s measured on macOS,
-/// against ~20 ms afterwards): a stand-in or stub written here and then timed from its first real
-/// exec would spend that scan inside whatever window the test measures. So a `#!/bin/sh` script
-/// carries a warm-up guard as its first line, and is run once here with `TDDY_FIXTURE_WARMUP` set
-/// -- no runs are recorded, no pid files written -- before any launch is timed. A script that
-/// does not start with `#!/bin/sh` is written as given.
-pub fn write_executable(path: &Path, script: &str) {
-    let script = match script.strip_prefix("#!/bin/sh\n") {
-        Some(body) => {
-            format!("#!/bin/sh\nif [ -n \"$TDDY_FIXTURE_WARMUP\" ]; then exit 0; fi\n{body}")
-        }
-        None => script.to_string(),
-    };
-    // Written through the child-process writer: a write fd this process held could be inherited
-    // by a sibling test's forked child — a forked worker never execs, so it would hold it for its
-    // whole life — and the warm-up exec below would fail `ETXTBSY` for as long as it lived.
-    write_executable_script(path, &script);
-    // The warm-up exec runs right after the writer child has exited, and nothing then holds a
-    // write fd to the script — no retry, which would only hide a regression of the race above.
-    let warmed = std::process::Command::new(path)
-        .env("TDDY_FIXTURE_WARMUP", "1")
-        .stdin(std::process::Stdio::null())
-        .output()
-        .unwrap_or_else(|error| panic!("the freshly written script warms up: {error}"));
-    assert!(
-        warmed.status.success(),
-        "the warm-up of {} exited {}: {}",
-        path.display(),
-        warmed.status,
-        String::from_utf8_lossy(&warmed.stderr)
-    );
-}
+/// Writes `script` to `path`, makes it executable and, for a `#!/bin/sh` script, runs it once, guarded, to warm it up:
+/// the shared writer, [`write_executable_script`].
+pub use crate::stub_scripts::write_executable_script as write_executable;
 
 /// The login shell of a stand-in machine: `$SHELL -lc <command>` runs the command under the `PATH`
 /// the stand-in set, whose first directory is the machine's own `opt/agents` -- where its agent is

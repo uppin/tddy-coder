@@ -4,7 +4,6 @@
 //! Feature doc: `docs/ft/daemon/cursor-cli-session.md` § Chat. Each stub is a shell script in a
 //! temp dir standing in for Cursor's `agent`.
 
-use std::os::unix::fs::PermissionsExt as _;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
@@ -12,16 +11,15 @@ use pretty_assertions::assert_eq;
 use tddy_agent_backend::adapters::{
     ConversationMint, ConversationMintError, LaunchAdapters, CURSOR_CREATE_CHAT,
 };
+use tddy_sandbox_fixtures::executable_script::write_executable_script;
 
 /// A stub `agent` in `dir` whose `create-chat` runs `body`.
 fn a_stub_agent(dir: &Path, body: &str) -> PathBuf {
     let binary = dir.join("agent");
-    std::fs::write(
+    write_executable_script(
         &binary,
-        format!("#!/bin/sh\n[ \"$1\" = create-chat ] || exit 64\n{body}\n"),
-    )
-    .unwrap();
-    std::fs::set_permissions(&binary, std::fs::Permissions::from_mode(0o755)).unwrap();
+        &format!("#!/bin/sh\n[ \"$1\" = create-chat ] || exit 64\n{body}\n"),
+    );
     binary
 }
 

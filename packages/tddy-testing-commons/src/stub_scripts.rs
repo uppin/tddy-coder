@@ -147,53 +147,7 @@ printf '%s\n' "$TDDY_STUB_LINE" >> "{target}"
     }
 }
 
-/// Writes `contents` to `path` and marks it executable, without ever holding a write fd to `path`
-/// in this process.
-///
-/// `fork` hands the child every descriptor the forking process has open, and a child that does not
-/// exec — a forked worker keeps running its parent's image — holds them for its whole life. So a
-/// write fd this process holds while a sibling test forks can end up in that sibling's child, and
-/// Linux then answers this process's later `execve` of `path` with `ETXTBSY` ("Text file busy") for
-/// as long as that child lives. Writing through a short-lived `/bin/sh` child that opens the file
-/// itself means no write fd to it ever exists here to inherit. Renaming a fully written temp file
-/// into place does not help: the inherited fd names the inode, not the path.
-pub fn write_executable_script(path: &Path, contents: &str) {
-    use std::io::Write as _;
-    use std::process::{Command, Stdio};
-
-    let mut writer = Command::new("/bin/sh")
-        .arg("-c")
-        .arg("cat > \"$1\"")
-        // `sh`: $0, so the script path stays $1.
-        .arg("sh")
-        .arg(path)
-        .stdin(Stdio::piped())
-        .spawn()
-        .unwrap_or_else(|e| panic!("spawn the writer for {path:?}: {e}"));
-    writer
-        .stdin
-        .take()
-        .expect("the writer's stdin is piped")
-        .write_all(contents.as_bytes())
-        .unwrap_or_else(|e| panic!("feed the writer for {path:?}: {e}"));
-    let status = writer
-        .wait()
-        .unwrap_or_else(|e| panic!("wait for the writer of {path:?}: {e}"));
-    assert!(status.success(), "the writer of {path:?} exited {status}");
-    make_executable(path);
-}
-
-/// Marks `path` executable by everyone (`0o755`).
-pub fn make_executable(path: &Path) {
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755))
-            .unwrap_or_else(|e| panic!("chmod +x {}: {e}", path.display()));
-    }
-    #[cfg(not(unix))]
-    let _ = path;
-}
+pub use tddy_sandbox_fixtures::executable_script::{make_executable, write_executable_script};
 
 /// Reads the argv recorded by [`StubAgentScript::recording_argv_to`].
 ///

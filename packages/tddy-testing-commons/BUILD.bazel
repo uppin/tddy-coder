@@ -5,6 +5,7 @@ tddy_rust_crate(
     deps = [
         "//packages/tddy-core",
         "//packages/tddy-sandbox",
+        "//packages/tddy-sandbox-fixtures",
         "//packages/tddy-task",
     ],
     # `dependency_graph` runs `cargo metadata`: the toolchain's cargo is test data and `CARGO` names it.

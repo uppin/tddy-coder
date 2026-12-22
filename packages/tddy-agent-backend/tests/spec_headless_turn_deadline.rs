@@ -9,7 +9,6 @@
 //! *sleeper* that starts a grandchild and never ends, and a *quick* one that prints one
 //! stream-json result after a short pause.
 
-use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -21,6 +20,7 @@ use tddy_agent_backend::adapters::{
 };
 use tddy_agent_backend::provider_route::{RouteSupport, RoutedAgent};
 use tddy_agent_backend::{CodingBackend, InvokeRequest, SpecHeadlessBackend};
+use tddy_sandbox_fixtures::executable_script::write_executable_script;
 use tddy_session_store::error::BackendError;
 use tddy_workflow::{GoalHints, GoalId, PermissionHint};
 
@@ -81,26 +81,9 @@ impl AStubAgent {
         let dir = tempfile::tempdir().expect("agent dir");
         std::fs::create_dir(dir.path().join("work")).expect("workdir");
         let program = dir.path().join("agent");
-        // A freshly written executable pays a first-execution scan on macOS (~2.4 s, against ~20 ms
-        // afterwards). Left to the turn, that scan eats the turn's deadline: the agent is killed
-        // before it has run a line, and never records its pid. So the script carries a warm-up
-        // guard as its first line and is run once here, guarded, before any turn is timed.
-        std::fs::write(
+        write_executable_script(
             &program,
-            format!(
-                "#!/bin/sh\nif [ -n \"$TDDY_FIXTURE_WARMUP\" ]; then exit 0; fi\nPIDS='{}'\n{body}",
-                dir.path().display()
-            ),
-        )
-        .expect("write agent");
-        std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).expect("chmod");
-        let warmed = std::process::Command::new(&program)
-            .env("TDDY_FIXTURE_WARMUP", "1")
-            .output()
-            .expect("the freshly written agent warms up");
-        assert!(
-            warmed.status.success(),
-            "the warm-up of the stub agent failed"
+            &format!("#!/bin/sh\nPIDS='{}'\n{body}", dir.path().display()),
         );
         Self { dir }
     }

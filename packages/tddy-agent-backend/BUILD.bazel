@@ -11,6 +11,7 @@ tddy_rust_crate(
     ],
     dev_deps = [
         "//packages/tddy-sandbox",
+        "//packages/tddy-sandbox-fixtures",
         "//packages/tddy-workspace-bins",
     ],
     # They start a child process, a workspace binary, git or a stub executable they write at run time:
@@ -19,9 +20,7 @@ tddy_rust_crate(
         "tests/acp_driver_acceptance.rs",
         "tests/acp_driver_stream_acceptance.rs",
         "tests/claude_acp_on_driver_acceptance.rs",
-        "tests/conversation_id_adapter_unit.rs",
         "tests/headless_protocol_unit.rs",
         "tests/session_pointer.rs",
-        "tests/spec_headless_turn_deadline.rs",
     ],
 )

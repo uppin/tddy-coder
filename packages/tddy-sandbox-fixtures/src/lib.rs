@@ -1,5 +1,7 @@
 //! Shared fixtures for sandboxed claude-cli acceptance tests.
 
+pub mod executable_script;
+
 use std::path::{Path, PathBuf};
 
 /// Terminal marker when in-jail HTTP shim reaches the host via SessionChannel egress relay.
