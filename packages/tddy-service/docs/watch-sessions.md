@@ -60,8 +60,19 @@ or changes and `start_removed` for one that leaves. The feed re-lists on start-t
 events and, at most once a second per start, on a running start's new log line. A succeeded
 start is hidden once its session is in the same listing, so a watcher receives its
 `start_removed` together with the session's `upsert`. A watcher that does not ask for starts
-never receives a start event, and its snapshot carries no starts. Peers' starts are not
-listed: `include_peers` merges peers' sessions only.
+never receives a start event, and its snapshot carries no starts.
+
+With `include_peers` as well, each peer is asked with `include_starts` in the same listing
+that asks for its sessions, and answers its own starts beside them. The one-shot
+`ListSessions` merges the peers' starts beside this host's own; the feed holds each peer's
+starts with its sessions and diffs them per peer, emitting `start_upsert` and
+`start_removed` as for its own. A start a peer lists under another daemon's id is dropped.
+A peer that becomes unreachable has its starts removed, one `start_removed` each, beside
+the unreachable event. While any of a peer's listed starts is `RUNNING`, that peer is
+listed again at the 15 s pacing floor instead of doubling toward 60 s. Peers are asked
+for starts only while a watcher asks for starts; without `include_starts`, peers are
+asked exactly as for sessions alone. A peer lists only the asking caller's starts, as
+this host does.
 
 `DismissSessionStart` removes a start that ended without a session — failed or cancelled —
 by forgetting its kept task (`TaskRegistry::forget`), and the feed emits `start_removed`. It

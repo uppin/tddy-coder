@@ -217,17 +217,17 @@ async fn list_peer(feed: &Arc<SessionListFeed>, peer: &str) -> PeerOutcome {
             let old = peer_entries(&state, peer);
             let mut changed = old != new;
             let mut events = diff_events(&old, &new, true);
-            let mut has_running_start = false;
-            if include_starts {
+            let has_running_start = if include_starts {
                 let starts = starts_still_becoming_sessions(listing.starts, &new);
                 let old_starts = peer_starts(&state, peer);
                 changed |= old_starts != starts;
-                has_running_start = any_start_running(&starts);
+                let running = any_start_running(&starts);
                 events.extend(diff_start_events(&old_starts, &starts, true));
                 set_peer_starts(&mut state, peer, starts);
-            } else if !peer_starts(&state, peer).is_empty() {
-                has_running_start = any_start_running(&peer_starts(&state, peer));
-            }
+                running
+            } else {
+                any_start_running(&peer_starts(&state, peer))
+            };
             set_peer_entries(&mut state, peer, new);
             if let Some(pos) = state
                 .unreachable

@@ -73,7 +73,7 @@ impl LaunchSessions {
             };
             use crate::session_list_starts::StartLister as _;
             let own_starts = starts.list_starts().await?;
-            let mut all_starts = listed.starts.clone();
+            let mut all_starts = std::mem::take(&mut listed.starts);
             all_starts.extend(own_starts);
             listed.starts = crate::session_list_starts::starts_still_becoming_sessions(
                 all_starts,
