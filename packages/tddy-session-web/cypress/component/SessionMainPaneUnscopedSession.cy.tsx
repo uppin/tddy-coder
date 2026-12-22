@@ -66,6 +66,7 @@ const noopHandlers = {
 function anUnscopedSessionMainPane(): void {
   cy.mount(
     <SessionMainPane
+      onStartHandedOff={() => undefined}
       // No host connection in scope: this spec is not about the inspector's media tabs,
       // and `host` is required so that saying so is a choice rather than an omission.
       host={null}

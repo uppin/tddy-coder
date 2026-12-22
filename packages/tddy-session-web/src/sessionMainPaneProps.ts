@@ -143,11 +143,10 @@ export interface SessionMainPaneProps {
   /**
    * A start from the create pane or the Work queue tab's Start-session dialog was handed off
    * (`#start-tab` 8/8): the screen adds its row and opens its Progress tab — the same handler the
-   * new-session modal hands off to.
-   *
-   * TODO(pane-handoff): implement — the pane's `onHandedOff` and the tab's `onChildStartHandedOff`.
+   * new-session modal hands off to. Required: a pane or dialog that hands off with nobody to open
+   * the tab is a bug, not a mode.
    */
-  onStartHandedOff?: (start: HandedOff) => void;
+  onStartHandedOff: (start: HandedOff) => void;
   /** LiveKit room for the connected session — used by the VNC / screen-sharing overlay. */
   room?: RoomHandle | null;
   /** Shortcut presets for the connected session — shown as the mobile shortcut overlay. */

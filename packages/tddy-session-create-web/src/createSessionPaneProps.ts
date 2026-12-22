@@ -128,12 +128,11 @@ export interface CreateSessionPaneProps {
   /**
    * The start has its task and was handed off to the screen's `HandedOffStartsProvider`
    * (`#start-tab` 8/8): the caller adds its row and opens its Progress tab (the PR-stack dialog
-   * closes). The pane shows no step list or Cancel of its own.
-   *
-   * TODO(pane-handoff): implement — required once the pane hands off; optional only until then, so
-   * the specs that mount the pane without it keep compiling.
+   * closes). The pane shows no step list or Cancel of its own. Required: a pane that hands off
+   * with nobody to open the tab is a bug, not a mode. The main variant never hands off (it starts
+   * through `projectHome.onStart`), so its caller passes a no-op.
    */
-  onHandedOff?: (start: HandedOff) => void;
+  onHandedOff: (start: HandedOff) => void;
   initialValues?: CreateSessionInitialValues;
   /**
    * Opens the form in its **main** variant, setting up (or replacing) a project's main session:

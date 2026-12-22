@@ -116,6 +116,8 @@ function ProjectHomeSetupBody({
           onCancel={onClose}
           // Never called: the main variant starts through `projectHome.onStart`.
           onCreated={() => undefined}
+          // Never called for the same reason: the main variant hands nothing off.
+          onHandedOff={() => undefined}
           projectHome={{ projectId, daemonInstanceId, onStart }}
         />
       ) : (

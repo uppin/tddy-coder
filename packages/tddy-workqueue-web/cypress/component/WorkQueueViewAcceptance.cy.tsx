@@ -62,6 +62,7 @@ function theStackView(): InMemoryRpcBackend {
     );
   cy.mountWithClients(
     <WorkQueueView
+      onChildStartHandedOff={() => undefined}
       address={THE_STACK}
       workQueueClient={createClient(WorkQueueService, backend.transport())}
       watchClient={createClient(WorkQueueService, backend.transport())}

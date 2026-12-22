@@ -66,6 +66,7 @@ function mountViewOver(backend: ReturnType<typeof aDaemon>) {
   const transport = backend.transport();
   cy.mountWithClients(
     <WorkQueueView
+      onChildStartHandedOff={() => undefined}
       address={THE_STACK}
       workQueueClient={createClient(WorkQueueService, transport)}
       watchClient={createClient(WorkQueueService, transport)}

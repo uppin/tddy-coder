@@ -15,7 +15,7 @@ import {
 } from "tddy-client-web/testkit";
 import { agentActivityRegistry } from "tddy-chat-web";
 import { UploadProgressProvider } from "tddy-terminal-web";
-import { StartPassphraseProvider } from "tddy-session-create-web";
+import { HandedOffStartsProvider, StartPassphraseProvider } from "tddy-session-create-web";
 import { sessionNotificationRegistry } from "../../src/lib/sessionNotificationRegistry";
 import { SessionShellProvider } from "../../src/sessionShell";
 import { SessionShellDouble } from "./sessionShellDouble";
@@ -71,7 +71,11 @@ function inShell(jsx: ReactElement, backend: InMemoryRpcBackend, overrides?: Mou
   const shelled = createElement(
     SessionShellProvider,
     { shell: SessionShellDouble },
-    createElement(StartPassphraseProvider, { prompt: NoPassphraseDialog }, livekit),
+    createElement(
+      HandedOffStartsProvider,
+      null,
+      createElement(StartPassphraseProvider, { prompt: NoPassphraseDialog }, livekit),
+    ),
   );
   return withClients(createElement(UploadProgressProvider, null, shelled), backend, overrides);
 }

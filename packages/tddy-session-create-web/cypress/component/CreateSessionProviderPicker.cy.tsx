@@ -69,6 +69,7 @@ function mountWith(backend: InMemoryRpcBackend) {
   const transport = backend.transport();
   cy.mountWithClients(
     <CreateSessionPane
+      onHandedOff={cy.stub().as("onHandedOff")}
       client={createClient(SessionService, transport)}
       projectClient={createClient(ProjectService, transport)}
       catalogClient={createClient(CatalogService, transport)}

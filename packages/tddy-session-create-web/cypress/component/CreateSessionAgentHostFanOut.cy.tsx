@@ -102,6 +102,7 @@ function mountForm(
   const hostA = aCreateSessionBackend(hostAAgents);
   mountWithHostBackends(
     <CreateSessionPane
+        onHandedOff={cy.stub().as("onHandedOff")}
         client={createClient(SessionService, hostA.transport())}
         projectClient={createClient(ProjectService, hostA.transport())}
         catalogClient={createClient(CatalogService, hostA.transport())}
@@ -134,6 +135,7 @@ function mountFormForHost(
   const hostA = aCreateSessionBackend(hostAAgents);
   mountWithHostBackends(
     <CreateSessionPane
+        onHandedOff={cy.stub().as("onHandedOff")}
         client={createClient(SessionService, hostA.transport())}
         projectClient={createClient(ProjectService, hostA.transport())}
         catalogClient={createClient(CatalogService, hostA.transport())}

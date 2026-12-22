@@ -40,12 +40,8 @@ export interface CreateSessionDialogProps {
   onClose: () => void;
   /** The start created `sessionId` — after the dialog closed, once the start is handed off (`#start-tab` 8/8). */
   onCreated: (sessionId: string) => void;
-  /**
-   * The start has its task and was handed off (`#start-tab` 8/8): the caller closes the dialog.
-   *
-   * TODO(pane-handoff): implement — passed to the pane as its `onHandedOff`.
-   */
-  onHandedOff?: (start: HandedOff) => void;
+  /** The start has its task and was handed off (`#start-tab` 8/8): the caller closes the dialog. */
+  onHandedOff: (start: HandedOff) => void;
   initialValues?: CreateSessionInitialValues;
 }
 
@@ -66,6 +62,7 @@ export function CreateSessionDialog({
   sessionToken,
   onClose,
   onCreated,
+  onHandedOff,
   initialValues,
 }: CreateSessionDialogProps) {
   if (!open) {
@@ -106,6 +103,7 @@ export function CreateSessionDialog({
             initialValues={initialValues}
             onCancel={onClose}
             onCreated={onCreated}
+            onHandedOff={onHandedOff}
           />
         </div>
       </div>

@@ -63,6 +63,7 @@ export function SessionMainPane({
   callerLogin = null,
   onCancelCreate,
   onSessionCreated,
+  onStartHandedOff,
   room = null,
   mobileShortcuts,
   onSwitchPeer,
@@ -302,6 +303,7 @@ export function SessionMainPane({
           initialValues={createInitialValues}
           onCancel={onCancelCreate ?? (() => undefined)}
           onCreated={onSessionCreated ?? (() => undefined)}
+          onHandedOff={onStartHandedOff}
         />
       )}
 
@@ -335,6 +337,7 @@ export function SessionMainPane({
                     workQueueClient={workQueueClient}
                     sessionMetadataBySessionId={sessionMetadataBySessionId}
                     onChildSessionStarted={onChildSessionStarted}
+                    onChildStartHandedOff={onStartHandedOff}
                     onOpenSession={onSwitchPeer}
                     client={client}
                     sessionFilesClient={sessionFilesClient}

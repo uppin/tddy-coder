@@ -34,8 +34,8 @@ export interface SessionWorkQueueTabInputs {
   workQueueClient?: Client<typeof WorkQueueService>;
   sessionMetadataBySessionId?: WorkQueueViewProps["sessionMetadataBySessionId"];
   onChildSessionStarted?: WorkQueueViewProps["onChildSessionStarted"];
-  /** TODO(pane-handoff): pass through to the view's Start-session dialog (`#start-tab` 8/8). */
-  onChildStartHandedOff?: WorkQueueViewProps["onChildStartHandedOff"];
+  /** The tab's Start-session dialog handed its start off (`#start-tab` 8/8): passed to the view. */
+  onChildStartHandedOff: WorkQueueViewProps["onChildStartHandedOff"];
 }
 
 export interface SessionWorkQueueTabProps extends SessionWorkQueueTabInputs {

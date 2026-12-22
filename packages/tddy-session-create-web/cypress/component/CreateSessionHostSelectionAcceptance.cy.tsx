@@ -76,6 +76,7 @@ function mountCreatePane(backend: InMemoryRpcBackend) {
   // asked offers no agent for a session moved onto it.
   cy.mountWithClients(
     <CreateSessionPane
+        onHandedOff={cy.stub().as("onHandedOff")}
         client={client}
         projectClient={projectClient}
         catalogClient={catalogClient}

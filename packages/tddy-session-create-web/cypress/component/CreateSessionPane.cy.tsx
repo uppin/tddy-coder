@@ -118,6 +118,7 @@ function mountCreateSessionPane(overrides: {
   const onCreated = overrides.onCreated ?? cy.stub().as("onCreated");
   cy.mount(
     <CreateSessionPane
+      onHandedOff={cy.stub().as("onHandedOff")}
       client={client}
       projectClient={projectClient}
       catalogClient={catalogClient}

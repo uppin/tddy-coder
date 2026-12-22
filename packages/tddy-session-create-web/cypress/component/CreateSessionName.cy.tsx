@@ -59,6 +59,7 @@ function aBackendServingClaude(): InMemoryRpcBackend {
 function mountCreatePane(backend: InMemoryRpcBackend) {
   cy.mount(
     <CreateSessionPane
+      onHandedOff={cy.stub().as("onHandedOff")}
       client={createClient(SessionService, backend.transport())}
       projectClient={createClient(ProjectService, backend.transport())}
       catalogClient={createClient(CatalogService, backend.transport())}

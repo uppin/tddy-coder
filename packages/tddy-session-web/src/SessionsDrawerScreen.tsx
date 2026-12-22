@@ -607,8 +607,7 @@ export function SessionsDrawerScreen({
               createInitialValues={createInitialValues ?? undefined}
               onCancelCreate={handleCancelCreateAndClear}
               onSessionCreated={handleSessionCreated}
-              // TODO(pane-handoff): onStartHandedOff — the modal's hand-off handler, for the create
-              // pane and the Work queue tab's Start-session dialog (`#start-tab` 8/8).
+              onStartHandedOff={handleHandedOff}
               room={room}
               mobileShortcuts={mobileShortcuts}
               onSwitchPeer={handleSelectSession}

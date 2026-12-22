@@ -248,6 +248,7 @@ describe("SessionInactiveInspectorOverlay — Claim terminal suppression", () =>
     // When
     cy.mount(
       <SessionMainPane
+        onStartHandedOff={() => undefined}
         // No host connection in scope: this spec is not about the inspector's media tabs,
         // and `host` is required so that saying so is a choice rather than an omission.
         host={null}
@@ -275,6 +276,7 @@ describe("SessionInactiveInspectorOverlay — Claim terminal suppression", () =>
     // When
     cy.mount(
       <SessionMainPane
+        onStartHandedOff={() => undefined}
         host={null}
         {...noopInspectorHandlers}
         selectedSession={CONNECTED_SESSION as unknown as SessionEntry}

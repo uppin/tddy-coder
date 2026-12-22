@@ -1,7 +1,7 @@
 import React, { useEffect, useRef } from "react";
 import { StartPhase_Step } from "tddy-client-web/gen/session_pb";
 import { useHostLabel } from "tddy-client-web";
-import { StartPassphrasePrompt } from "tddy-session-create-web";
+import { StartPassphrasePrompt, useHandedOffStart } from "tddy-session-create-web";
 import { useSessionStart, type UseSessionStart } from "./useSessionStart";
 
 /**
@@ -49,6 +49,10 @@ export function SessionStartView(props: {
 }): React.ReactElement {
   const { taskId, host, sessionToken, failureActions, onReady, onDismissed } = props;
   const start = useSessionStart({ taskId, host, sessionToken });
+  // Per-attachment materializing progress reaches only the handing browser, through its hand-off
+  // store (`#start-tab` 8/8): the start task's log carries no such line, and no new host tag is
+  // added for it. Null for a start handed off elsewhere — nothing is shown then.
+  const handedOff = useHandedOffStart(host, taskId);
   const hostLabel = useHostLabel();
   const readySent = useRef(false);
 
@@ -110,6 +114,20 @@ export function SessionStartView(props: {
                       {start.progress.clone.stage} · {start.progress.clone.percent}%
                     </span>
                   ) : null}
+                </li>
+              ))}
+            </ul>
+          )}
+          {handedOff !== null && Object.keys(handedOff.attachmentProgress).length > 0 && (
+            <ul className="flex flex-col gap-1 text-sm text-muted-foreground">
+              {Object.entries(handedOff.attachmentProgress).map(([basename, percent]) => (
+                <li
+                  key={basename}
+                  data-testid="session-start-attachment-progress"
+                  data-attachment={basename}
+                  data-attachment-percent={percent}
+                >
+                  {basename} · {percent}%
                 </li>
               ))}
             </ul>

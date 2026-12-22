@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import { SessionStartView } from "tddy-session-web";
-import { StartPassphraseProvider } from "tddy-session-create-web";
+import { HandedOffStartsProvider, StartPassphraseProvider } from "tddy-session-create-web";
 
 /**
  * A starting session's Progress tab (`#start-tab` 5/8): Progress active, Agent disabled until the
@@ -18,11 +18,13 @@ const meta: Meta<typeof SessionStartView> = {
   component: SessionStartView,
   decorators: [
     (Story) => (
-      <StartPassphraseProvider prompt={APassphrasePrompt}>
-        <div style={{ width: 720, height: 480, display: "flex" }}>
-          <Story />
-        </div>
-      </StartPassphraseProvider>
+      <HandedOffStartsProvider>
+        <StartPassphraseProvider prompt={APassphrasePrompt}>
+          <div style={{ width: 720, height: 480, display: "flex" }}>
+            <Story />
+          </div>
+        </StartPassphraseProvider>
+      </HandedOffStartsProvider>
     ),
   ],
   args: {

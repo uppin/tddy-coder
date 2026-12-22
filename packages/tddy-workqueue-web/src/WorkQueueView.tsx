@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import type { Client } from "@connectrpc/connect";
 import type { SessionEntry, SessionService } from "tddy-client-web/gen/session_pb";
 import type { ProjectService } from "tddy-client-web/gen/project_pb";
@@ -67,11 +67,10 @@ export interface WorkQueueViewProps {
   /**
    * The Start-session dialog handed its start off (`#start-tab` 8/8): the dialog has closed and the
    * caller adds the start's row and opens its Progress tab. `onChildSessionStarted` (the work-item
-   * binding) still fires, once the start has created its session.
-   *
-   * TODO(pane-handoff): implement — close the dialog on hand-off, keep the node for the binding.
+   * binding) still fires, once the start has created its session. Required: a dialog that hands
+   * off with nobody to open the tab is a bug, not a mode.
    */
-  onChildStartHandedOff?: (start: HandedOff) => void;
+  onChildStartHandedOff: (start: HandedOff) => void;
   /** The Start-session dialog's clients, on the host the stack lives on. The dialog is offered only with all five. */
   client?: Client<typeof SessionService>;
   projectClient?: Client<typeof ProjectService>;
@@ -109,6 +108,7 @@ export function WorkQueueView(props: WorkQueueViewProps): React.ReactElement {
     defaultRemote = "",
     onOpenSession,
     onChildSessionStarted,
+    onChildStartHandedOff,
     client,
     projectClient,
     catalogClient,
@@ -283,8 +283,19 @@ export function WorkQueueView(props: WorkQueueViewProps): React.ReactElement {
     return byGroupId;
   }, [nodes, liveSessionIds]);
 
+  // The node a handed-off start belongs to, kept after its dialog closes: the work-item binding
+  // still needs it when the start creates its session (`#start-tab` 8/8).
+  const handedOffNode = useRef<WorkItem | null>(null);
+
+  const handleDialogHandedOff = (start: HandedOff) => {
+    handedOffNode.current = startSessionNode;
+    setStartSessionNode(null);
+    onChildStartHandedOff(start);
+  };
+
   const handleChildSessionCreated = (sessionId: string) => {
-    const node = startSessionNode;
+    const node = handedOffNode.current ?? startSessionNode;
+    handedOffNode.current = null;
     setStartSessionNode(null);
     if (!node) return;
     onChildSessionStarted?.({
@@ -406,6 +417,7 @@ export function WorkQueueView(props: WorkQueueViewProps): React.ReactElement {
           initialValues={startSessionInitial}
           onClose={() => setStartSessionNode(null)}
           onCreated={handleChildSessionCreated}
+          onHandedOff={handleDialogHandedOff}
         />
       )}
     </div>

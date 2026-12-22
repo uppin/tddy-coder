@@ -44,6 +44,7 @@ function aCreateSessionBackend() {
 function mountCreatePane(backend: ReturnType<typeof aCreateSessionBackend>) {
   cy.mount(
     <CreateSessionPane
+      onHandedOff={cy.stub().as("onHandedOff")}
       client={createClient(SessionService, backend.transport())}
       projectClient={createClient(ProjectService, backend.transport())}
       catalogClient={createClient(CatalogService, backend.transport())}

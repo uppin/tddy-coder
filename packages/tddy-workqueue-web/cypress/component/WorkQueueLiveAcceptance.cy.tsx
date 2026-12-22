@@ -39,6 +39,7 @@ function theViewWatching(viewHost: InMemoryRpcBackend = anInMemoryRpcBackend()):
   const holdingHost = anInMemoryRpcBackend().implement(WorkQueueService, { watchWorkQueue: feed.impl });
   cy.mountWithClients(
     <WorkQueueView
+      onChildStartHandedOff={() => undefined}
       address={THE_QUEUE}
       workQueueClient={createClient(WorkQueueService, viewHost.transport())}
       watchClient={createClient(WorkQueueService, holdingHost.transport())}

@@ -28,6 +28,12 @@ export interface HandedOff {
   label: string;
   projectId: string;
   outcome: HandedOffOutcome;
+  /**
+   * Per-attachment materializing progress the host streamed after `started`, by basename — the
+   * latest percent each attachment reached. The Progress tab shows it for the handing browser
+   * (`#start-tab` 8/8); the start task's log carries no such line, and no new host tag is added.
+   */
+  attachmentProgress: Readonly<Record<string, number>>;
 }
 
 /** What a start is handed off with. */
@@ -98,6 +104,7 @@ export function HandedOffStartsProvider({ children }: { children: React.ReactNod
       label: args.label,
       projectId: args.projectId,
       outcome: { kind: "running" },
+      attachmentProgress: {},
     };
     const key = keyOf(handedOff.daemonInstanceId, handedOff.taskId);
     argsByKey.current.set(key, args);
@@ -108,8 +115,9 @@ export function HandedOffStartsProvider({ children }: { children: React.ReactNod
     // reads the stream to its end and records how it ended.
     const settle = (outcome: HandedOffOutcome): void => {
       setStarts((prev) => {
-        if (!prev.has(key)) return prev;
-        return new Map(prev).set(key, { ...handedOff, outcome });
+        const current = prev.get(key);
+        if (current === undefined) return prev;
+        return new Map(prev).set(key, { ...current, outcome });
       });
     };
     void (async (): Promise<void> => {
@@ -121,6 +129,21 @@ export function HandedOffStartsProvider({ children }: { children: React.ReactNod
             return;
           }
           const event: StartSessionEvent = next.value;
+          if (event.event.case === "attachmentProgress") {
+            const reported = event.event.value;
+            const total = Number(reported.bytesTotal);
+            const percent =
+              total <= 0 ? 0 : Math.min(100, Math.round((Number(reported.bytesDone) * 100) / total));
+            setStarts((prev) => {
+              const current = prev.get(key);
+              if (current === undefined) return prev;
+              return new Map(prev).set(key, {
+                ...current,
+                attachmentProgress: { ...current.attachmentProgress, [reported.basename]: percent },
+              });
+            });
+            continue;
+          }
           if (event.event.case !== "result") continue;
           const result = event.event.value;
           if (result.branchConflict) {

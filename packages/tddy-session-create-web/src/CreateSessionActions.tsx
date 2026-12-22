@@ -17,6 +17,11 @@ export interface CreateSessionActionsProps {
   isSubmitEnabled: boolean;
   onCancel: () => void;
   /**
+   * The start was handed off to its Progress tab (`#start-tab` 8/8): the form offers no Cancel
+   * for it any more — cancelling the start itself lives in the tab.
+   */
+  handedOff?: boolean;
+  /**
    * Cancelling a start in progress. When given, Cancel during a start asks the host to cancel the
    * start's task (instead of closing the pane); when the host ended the start because of it,
    * `cancelled` shows the notice. Absent: Cancel is disabled while submitting.
@@ -36,6 +41,7 @@ export function CreateSessionActions({
   submitting,
   isSubmitEnabled,
   onCancel,
+  handedOff = false,
   startCancel,
   handleSubmit,
   submitLabel = "Create session",
@@ -60,15 +66,17 @@ export function CreateSessionActions({
 
       {/* Actions */}
       <div className="flex gap-2 pt-2">
-        <Button
-          type="button"
-          data-testid="create-session-cancel-btn"
-          variant="outline"
-          onClick={submitting && startCancel ? startCancel.cancel : onCancel}
-          disabled={submitting && !(startCancel && startCancel.enabled)}
-        >
-          {startCancel?.cancelling ? "Cancelling…" : "Cancel"}
-        </Button>
+        {!handedOff && (
+          <Button
+            type="button"
+            data-testid="create-session-cancel-btn"
+            variant="outline"
+            onClick={submitting && startCancel ? startCancel.cancel : onCancel}
+            disabled={submitting && !(startCancel && startCancel.enabled)}
+          >
+            {startCancel?.cancelling ? "Cancelling…" : "Cancel"}
+          </Button>
+        )}
         <Button
           type="button"
           data-testid="create-session-submit-btn"
