@@ -1,0 +1,14 @@
+load("//bazel:rust.bzl", "tddy_rust_crate")
+
+tddy_rust_crate(
+    name = "tddy-git",
+    deps = [
+        "//packages/tddy-fs",
+        "//packages/tddy-remote-shell",
+    ],
+    excluded_tests = [
+        "tests/as_user_worktree.rs",
+        "tests/bounded_remote_git.rs",
+        "tests/branch_worktree_resolution.rs",
+    ],
+)

@@ -1,0 +1,119 @@
+# build(bazel): build code-restructuring, git, session-store and test-hosts with Bazel (#bazel-rust 7/11)
+# Checked with: scripts/bazel-acceptance.sh bazel/acceptance/restructure-git.txt
+# build <label> must build; test <label> must build and pass; excluded <file> <todo> is left out of Bazel.
+build //packages/tddy-code-restructuring:tddy-code-restructuring
+build //packages/tddy-code-restructuring:bin-fake_lsp
+test //packages/tddy-code-restructuring:tddy-code-restructuring-unit
+test //packages/tddy-code-restructuring:test-check_precondition_parity
+test //packages/tddy-code-restructuring:test-cluster_move
+test //packages/tddy-code-restructuring:test-crate_move_children
+test //packages/tddy-code-restructuring:test-crate_move_restricted_declarations
+test //packages/tddy-code-restructuring:test-detach_method
+test //packages/tddy-code-restructuring:test-engine_module_edges_shape
+test //packages/tddy-code-restructuring:test-fs_port
+test //packages/tddy-code-restructuring:test-function_length_budget
+test //packages/tddy-code-restructuring:test-grouped_use_crate_move
+test //packages/tddy-code-restructuring:test-move_impl_members_plan_lines
+test //packages/tddy-code-restructuring:test-move_to_crate_widening
+test //packages/tddy-code-restructuring:test-new_crate_acceptance
+test //packages/tddy-code-restructuring:test-one_renderer_for_every_front_end
+test //packages/tddy-code-restructuring:test-snapshot_rewrites_the_header
+test //packages/tddy-code-restructuring:test-snapshot_writes_a_missing_header
+test //packages/tddy-code-restructuring:test-test_binary_move
+test //packages/tddy-code-restructuring:test-verify_accounts_for_a_member_move
+test //packages/tddy-code-restructuring:test-verify_accounts_for_a_rebind
+test //packages/tddy-code-restructuring:test-verify_accounts_for_a_retarget
+test //packages/tddy-code-restructuring:test-verify_accounts_for_declared_repoints
+test //packages/tddy-code-restructuring:test-verify_accounts_for_facade_re_points
+test //packages/tddy-code-restructuring:test-verify_detach
+build //packages/tddy-git:tddy-git
+test //packages/tddy-git:tddy-git-unit
+test //packages/tddy-git:test-batch_mode_ssh_command
+test //packages/tddy-git:test-fs_port
+test //packages/tddy-git:test-no_fixture_root_in_production
+test //packages/tddy-git:test-remote_checkout_acceptance
+build //packages/tddy-session-store:tddy-session-store
+test //packages/tddy-session-store:tddy-session-store-unit
+test //packages/tddy-session-store:test-fs_port
+build //packages/tddy-test-hosts:tddy-test-hosts
+test //packages/tddy-test-hosts:tddy-test-hosts-unit
+excluded packages/tddy-code-restructuring/tests/anchors_command_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
+excluded packages/tddy-code-restructuring/tests/anchors_package_relative_path.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
+excluded packages/tddy-code-restructuring/tests/apply_code_action.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
+excluded packages/tddy-code-restructuring/tests/apply_compile_gate_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
+excluded packages/tddy-code-restructuring/tests/apply_preflight_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
+excluded packages/tddy-code-restructuring/tests/apply_tidy_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
+excluded packages/tddy-code-restructuring/tests/cancellation_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
+excluded packages/tddy-code-restructuring/tests/cluster_move_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
+excluded packages/tddy-code-restructuring/tests/crate_move_test_modules.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
+excluded packages/tddy-code-restructuring/tests/detach_method_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
+excluded packages/tddy-code-restructuring/tests/escaping_types_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
+excluded packages/tddy-code-restructuring/tests/every_spawn_is_recorded.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
+excluded packages/tddy-code-restructuring/tests/extract_facade_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
+excluded packages/tddy-code-restructuring/tests/extract_method_clean_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
+excluded packages/tddy-code-restructuring/tests/extract_method_control_flow_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
+excluded packages/tddy-code-restructuring/tests/extract_method_guard_lift_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
+excluded packages/tddy-code-restructuring/tests/extract_method_signature_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
+excluded packages/tddy-code-restructuring/tests/extract_variable_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
+excluded packages/tddy-code-restructuring/tests/extraction_defects_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
+excluded packages/tddy-code-restructuring/tests/facade_cycle_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
+excluded packages/tddy-code-restructuring/tests/impl_item_anchor_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
+excluded packages/tddy-code-restructuring/tests/impl_seam_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
+excluded packages/tddy-code-restructuring/tests/import_pass_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
+excluded packages/tddy-code-restructuring/tests/index_health_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
+excluded packages/tddy-code-restructuring/tests/inline_paths_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
+excluded packages/tddy-code-restructuring/tests/item_anchor_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
+excluded packages/tddy-code-restructuring/tests/language_support_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
+excluded packages/tddy-code-restructuring/tests/library_returns_its_results.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
+excluded packages/tddy-code-restructuring/tests/live_plans_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
+excluded packages/tddy-code-restructuring/tests/move_facades_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
+excluded packages/tddy-code-restructuring/tests/move_fidelity_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
+excluded packages/tddy-code-restructuring/tests/move_impl_members_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
+excluded packages/tddy-code-restructuring/tests/move_item_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
+excluded packages/tddy-code-restructuring/tests/move_item_beyond_the_basics_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
+excluded packages/tddy-code-restructuring/tests/move_item_creates_module_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
+excluded packages/tddy-code-restructuring/tests/move_item_into_an_existing_module_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
+excluded packages/tddy-code-restructuring/tests/move_item_of_an_item_the_destination_imports_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
+excluded packages/tddy-code-restructuring/tests/move_item_outside_facade_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
+excluded packages/tddy-code-restructuring/tests/move_item_path_attribute_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
+excluded packages/tddy-code-restructuring/tests/move_item_paths_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
+excluded packages/tddy-code-restructuring/tests/move_module_to_crate_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
+excluded packages/tddy-code-restructuring/tests/move_paths_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
+excluded packages/tddy-code-restructuring/tests/move_to_crate_widening_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
+excluded packages/tddy-code-restructuring/tests/multi_seam_extract_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
+excluded packages/tddy-code-restructuring/tests/nested_module_move_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
+excluded packages/tddy-code-restructuring/tests/plan_store_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
+excluded packages/tddy-code-restructuring/tests/plan_store_resume_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
+excluded packages/tddy-code-restructuring/tests/prelude_shadow_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
+excluded packages/tddy-code-restructuring/tests/read_fields_through_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
+excluded packages/tddy-code-restructuring/tests/read_fields_through_plan_lines.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
+excluded packages/tddy-code-restructuring/tests/relative_visibility_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
+excluded packages/tddy-code-restructuring/tests/rename_cross_file_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
+excluded packages/tddy-code-restructuring/tests/reparent_module_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
+excluded packages/tddy-code-restructuring/tests/reparent_module_beyond_the_basics_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
+excluded packages/tddy-code-restructuring/tests/reparent_module_through_the_old_parents_import_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
+excluded packages/tddy-code-restructuring/tests/repoint_call_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
+excluded packages/tddy-code-restructuring/tests/repoint_call_plan_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
+excluded packages/tddy-code-restructuring/tests/repoint_facade_imports_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
+excluded packages/tddy-code-restructuring/tests/repoint_facade_imports_live_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
+excluded packages/tddy-code-restructuring/tests/retarget_impl_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
+excluded packages/tddy-code-restructuring/tests/retarget_impl_delegator_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
+excluded packages/tddy-code-restructuring/tests/retarget_impl_plan_lines.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
+excluded packages/tddy-code-restructuring/tests/same_crate_deep_check_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
+excluded packages/tddy-code-restructuring/tests/same_crate_widening_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
+excluded packages/tddy-code-restructuring/tests/sibling_module_paths_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
+excluded packages/tddy-code-restructuring/tests/signature_assists_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
+excluded packages/tddy-code-restructuring/tests/signature_rewrites_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
+excluded packages/tddy-code-restructuring/tests/silent_server_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
+excluded packages/tddy-code-restructuring/tests/spawn_record_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
+excluded packages/tddy-code-restructuring/tests/static_check_item_anchors.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
+excluded packages/tddy-code-restructuring/tests/test_module_reference_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
+excluded packages/tddy-code-restructuring/tests/transactional_groups_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
+excluded packages/tddy-code-restructuring/tests/unlinked_file_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
+excluded packages/tddy-code-restructuring/tests/verify_by_support.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
+excluded packages/tddy-code-restructuring/tests/wait_heartbeat_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
+excluded packages/tddy-code-restructuring/tests/wedged_request_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
+excluded packages/tddy-code-restructuring/tests/workspace_root_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
+excluded packages/tddy-git/tests/as_user_worktree.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-git.md
+excluded packages/tddy-git/tests/bounded_remote_git.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-git.md
+excluded packages/tddy-git/tests/branch_worktree_resolution.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-git.md
