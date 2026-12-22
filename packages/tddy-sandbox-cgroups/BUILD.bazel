@@ -6,11 +6,4 @@ tddy_rust_crate(
         "//packages/tddy-fs",
         "//packages/tddy-sandbox",
     ],
-    # On Linux these build their own namespaces, which the sandbox would nest; they are `#![cfg(target_os = "linux")]`,
-    # so on macOS they compile to zero tests. The tag is untried here: nothing on this host runs them.
-    test_tags = {
-        "cgroups_spawn": ["no-sandbox"],
-        "jail_smoke": ["no-sandbox"],
-        "stdio_piping_acceptance": ["no-sandbox"],
-    },
 )

@@ -22,6 +22,14 @@ fn a_stub_agent(dir: &Path, body: &str) -> PathBuf {
     )
     .unwrap();
     std::fs::set_permissions(&binary, std::fs::Permissions::from_mode(0o755)).unwrap();
+    // The first exec of a file just written is slow on macOS (about 2.4 s against 20 ms warm: the system scans
+    // it), and the tests below time the stub against a deadline. Run it once, untimed, so only a warm exec is timed.
+    let warm_up = std::process::Command::new(&binary).status().unwrap();
+    assert_eq!(
+        warm_up.code(),
+        Some(64),
+        "the stub refuses a call that is not `create-chat`"
+    );
     binary
 }
 

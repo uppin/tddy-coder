@@ -22,7 +22,4 @@ tddy_rust_crate(
         "tests/headless_protocol_unit.rs",
         "tests/session_pointer.rs",
     ],
-    # It writes a `#!/bin/sh` stub into its temp dir and runs it under a 5 s deadline: inside the darwin sandbox the
-    # exec of that fresh file stalls often enough to time out (15 of 60 parallel runs; 0 of 120 outside it).
-    test_tags = {"conversation_id_adapter_unit": ["no-sandbox"]},
 )
