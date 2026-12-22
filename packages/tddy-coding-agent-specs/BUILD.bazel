@@ -1,0 +1,7 @@
+# Only the spec files, for tests of other crates that read them (tddy-usage). The crate itself is not
+# on Bazel yet; when it moves, this file gains its `tddy_rust_crate` call.
+filegroup(
+    name = "specs",
+    srcs = glob(["specs/*.yaml"]),
+    visibility = ["//visibility:public"],
+)
