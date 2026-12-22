@@ -5,7 +5,7 @@
 **Type**: Feature (build infrastructure)
 **Complexity**: 3 — one macro option over six crates' tests, a compile-time CARGO_BIN_EXE path that must survive a changed working directory
 **Snapshot mode:** full
-**PR**: _(pass 2)_ · **Branch**: `feature/bazel-rust-2/test-bins` · **Title**: `build(bazel): run the tests that start workspace binaries, with the binaries as runfiles (#bazel-rust-2 4/19)`
+**PR**: [#1319](https://github.com/uppin/tddy-coder/pull/1319) · **Branch**: `feature/bazel-rust-2/test-bins` · **Title**: `build(bazel): run the tests that start workspace binaries, with the binaries as runfiles (#bazel-rust-2 4/19)`
 
 ## Initial Discovery
 
@@ -83,7 +83,7 @@ The first push of this PR — commit 2, never this PR's deliverable:
 
 **Wave:** 1 of 7
 **Greenable independently:** yes — its tests need only `master` plus its own changes
-**Concurrent with:** n1, n2, n3, n5, n6
+**Concurrent with:** n1 (#1306), n2 (#1307), n3 (#1318), n5 (#1308), n6 (#1309)
 **Blocks:** n15
 
 The streak's dependency edges (`⇐` behaviour need, `←` surface only):
@@ -165,6 +165,8 @@ Numbered; `/green` works them in order and ticks them here and in the PR's Progr
 
 **Check:** `scripts/bazel-acceptance.sh bazel/acceptance/test-bins.txt` (exit 0), then `scripts/bazel-acceptance.sh --all`.
 
+**Red (pass 2, 2026-12-22):** `scripts/bazel-acceptance.sh bazel/acceptance/test-bins.txt` exits 1 — 17 test targets do not compile: `environment variable CARGO_BIN_EXE_fake_lsp not defined at compile time` (the 12 `tddy-lsp` tests and the 3 `tddy-code-restructuring` ones), `CARGO_BIN_EXE_stdio-echo-fixture` (`tddy-stdio` rpc_over_stdio), `CARGO_BIN_EXE_tddy-askpass` (`stdin_relay`). The other four, run on their own, FAIL at run time: the three `tddy-agent-backend` ACP tests panic `tddy-acp-stub not built. Run: cargo build -p tddy-acp-stub` (`workspace_bin` looks next to the test executable), and `workspace_bins_acceptance` asserts a bin dir its runfiles do not have. Every failure is the missing `test_bins` mechanism this node owns.
+
 `bazel/acceptance/test-bins.txt`:
 
 ```
@@ -230,10 +232,10 @@ _Populated during development._
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` for items this change touches (Step 2b)
 - [x] Create/update PRD documentation
 - [x] Create changeset (this document)
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
-- [ ] USER REVIEW — acceptance tests
-- [ ] TDD Red — write failing unit/integration tests
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
+- [x] USER REVIEW — acceptance tests (self-approved under the AFK mandate, orchestrator 2026-12-22)
+- [x] TDD Red — write failing unit/integration tests (n/a: a Bazel-layer node; its acceptance list is its red)
 - [ ] TDD Green — implement with quality code
 - [ ] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete

@@ -18,9 +18,6 @@ tddy_rust_crate(
     # They start a child process, a workspace binary, git or a stub executable they write at run time:
     # cargo still runs them.
     excluded_tests = [
-        "tests/acp_driver_acceptance.rs",
-        "tests/acp_driver_stream_acceptance.rs",
-        "tests/claude_acp_on_driver_acceptance.rs",
         "tests/headless_protocol_unit.rs",
         "tests/session_pointer.rs",
     ],

@@ -16,7 +16,6 @@ tddy_rust_crate(
         "tests/apply_compile_gate_acceptance.rs",
         "tests/apply_preflight_acceptance.rs",
         "tests/apply_tidy_acceptance.rs",
-        "tests/cancellation_acceptance.rs",
         "tests/cluster_move_acceptance.rs",
         "tests/crate_move_test_modules.rs",
         "tests/detach_method_acceptance.rs",
@@ -77,7 +76,6 @@ tddy_rust_crate(
         "tests/sibling_module_paths_acceptance.rs",
         "tests/signature_assists_acceptance.rs",
         "tests/signature_rewrites_acceptance.rs",
-        "tests/silent_server_acceptance.rs",
         "tests/spawn_record_acceptance.rs",
         "tests/static_check_item_anchors.rs",
         "tests/test_module_reference_acceptance.rs",
@@ -85,7 +83,6 @@ tddy_rust_crate(
         "tests/unlinked_file_acceptance.rs",
         "tests/verify_by_support.rs",
         "tests/wait_heartbeat_acceptance.rs",
-        "tests/wedged_request_acceptance.rs",
         "tests/workspace_root_acceptance.rs",
     ],
     # In-crate tests that run `cargo` or `rustfmt`, which Bazel's sandbox does not provide (see the TODO).
