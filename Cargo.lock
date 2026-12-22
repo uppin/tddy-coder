@@ -13644,6 +13644,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "tddy-git-stub"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "pretty_assertions",
+ "sha1 0.10.6",
+ "tempfile",
+]
+
+[[package]]
 name = "tddy-github"
 version = "0.1.0"
 dependencies = [
@@ -15249,6 +15259,7 @@ dependencies = [
  "tddy-sandbox",
  "tddy-sandbox-fixtures",
  "tddy-task",
+ "tddy-workspace-bins",
  "tempfile",
  "tokio",
  "tokio-stream",

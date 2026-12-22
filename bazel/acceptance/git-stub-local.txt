@@ -1,0 +1,11 @@
+# feat(git-stub): run every test against a stub git — local repositories and worktrees (#bazel-rust-2 8/19)
+# Checked with: scripts/bazel-acceptance.sh bazel/acceptance/git-stub-local.txt
+build //packages/tddy-git-stub:bin-tddy-git-stub
+test  //packages/tddy-git-stub:tddy-git-stub-unit
+test  //packages/tddy-git-stub:test-local_conformance
+test  //packages/tddy-git-stub:test-refusal
+test  //packages/tddy-testing-commons:test-git_stub
+test  //packages/tddy-git:test-branch_worktree_resolution
+test  //packages/tddy-agent-backend:test-headless_protocol_unit
+test  //packages/tddy-agent-backend:test-session_pointer
+excluded packages/tddy-testing-commons/tests/host_git_marker_guard.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-testing-commons.md

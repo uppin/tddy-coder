@@ -1,0 +1,27 @@
+$ git init -q -b main
+[exit 0]
+$ git add a.txt
+[exit 0]
+$ git commit -q -m base
+[exit 0]
+$ git branch feature
+[exit 0]
+$ git branch --list
+  feature
+* main
+[exit 0]
+$ git worktree add -q ../wt feature
+[exit 0]
+$ git worktree list --porcelain
+worktree $ROOT
+HEAD 0ee2dc9b83c480f8ad1baaba69d18355462836a9
+branch refs/heads/main
+
+worktree $PARENT/wt
+HEAD 0ee2dc9b83c480f8ad1baaba69d18355462836a9
+branch refs/heads/feature
+[exit 0]
+$ git for-each-ref --format=%(refname) refs/heads
+refs/heads/feature
+refs/heads/main
+[exit 0]

@@ -5,7 +5,7 @@
 **Type**: Feature (build infrastructure)
 **Complexity**: 4 — a new binary with its own object store, plus switching every cargo, CI and Bazel test to it and marking the ones a later capability covers; breadth and a CI-driven inventory, not deep logic
 **Snapshot mode:** full
-**PR**: _(pass 2)_ · **Branch**: `feature/bazel-rust-2/git-stub-local` · **Title**: `feat(git-stub): run every test against a stub git — local repositories and worktrees (#bazel-rust-2 8/19)`
+**PR**: [#1320](https://github.com/uppin/tddy-coder/pull/1320) · **Branch**: `feature/bazel-rust-2/git-stub-local` · **Title**: `feat(git-stub): run every test against a stub git — local repositories and worktrees (#bazel-rust-2 8/19)`
 
 ## Initial Discovery
 
@@ -77,7 +77,7 @@ What each node this PR depends on delivers that this PR consumes. These surfaces
 
 | Node | What it delivers | How this PR consumes it | This PR does NOT |
 |---|---|---|---|
-| `n3` git-seam (`feature/bazel-rust-2/git-seam`) | `tddy-git-exec`: `git_program()` / `git_command()` / `tokio_git_command()` reading `TDDY_GIT_BIN`, every source spawn site routed through it | `TDDY_GIT_BIN` honoured by every spawn site through `tddy_git_exec`; a relative `TDDY_GIT_BIN` (the macro passes a runfiles path) resolved once at first use | change its `BUILD.bazel` files, its macro options or its acceptance list — ask its owner |
+| `n3 (#1318)` git-seam (`feature/bazel-rust-2/git-seam`) | `tddy-git-exec`: `git_program()` / `git_command()` / `tokio_git_command()` reading `TDDY_GIT_BIN`, every source spawn site routed through it | `TDDY_GIT_BIN` honoured by every spawn site through `tddy_git_exec`; a relative `TDDY_GIT_BIN` (the macro passes a runfiles path) resolved once at first use | change its `BUILD.bazel` files, its macro options or its acceptance list — ask its owner |
 
 ## Draft PR contract
 
@@ -93,8 +93,8 @@ The first push of this PR — commit 2, never this PR's deliverable:
 ## Green wave
 
 **Wave:** 2 of 7
-**Greenable independently:** once n3 is green: its tests use its mechanism
-**Concurrent with:** n7
+**Greenable independently:** once n3 (#1318) is green: its tests use its mechanism
+**Concurrent with:** n7 (#1310)
 **Blocks:** n11
 
 The streak's dependency edges (`⇐` behaviour need, `←` surface only):
@@ -185,6 +185,8 @@ Numbered; `/green` works them in order and ticks them here and in the PR's Progr
 
 **Check:** `./test -p tddy-git-stub -p tddy-testing-commons` (the conformance, refusal, `git_stub` and guard tests), `scripts/bazel-acceptance.sh bazel/acceptance/git-stub-local.txt` (exit 0), then `scripts/bazel-acceptance.sh --all`, and the PR's CI run green with `TDDY_GIT_BIN` exported.
 
+**Red (pass 2, 2026-12-22):** cargo — `./dev cargo test -p tddy-git-stub --no-fail-fast`: 3 unit + 6 refusal tests pass (the refusal path is implemented); the 3 `local_conformance` scenarios FAIL with `not yet implemented: git Init` against goldens recorded from real git by `record-goldens.sh`. `./dev cargo test -p tddy-testing-commons --test git_stub --test host_git_marker_guard`: the 7 `git_stub` tests FAIL (`not yet implemented: git_stub::program` / `host_git_until`; the two `should_panic` ones because the message is not the build command); the guard's scan reads the workspace and the guard FAILS listing **191 test sources** that spawn git with no `host_git_until` marker. Bazel — `scripts/bazel-acceptance.sh bazel/acceptance/git-stub-local.txt` exits 3: the stub builds, `tddy-git-stub-unit` and `test-refusal` pass, `test-local_conformance` and `tddy-testing-commons:test-git_stub` FAIL; the three re-enabled files (`branch_worktree_resolution`, `headless_protocol_unit`, `session_pointer`) PASS — on the host git, which their own `Command::new("git")` still reaches. `cargo clippy -p tddy-testing-commons -p tddy-git-stub --all-targets -D warnings` and `cargo fmt --all --check` are clean.
+
 `bazel/acceptance/git-stub-local.txt`:
 
 ```
@@ -198,11 +200,21 @@ test  //packages/tddy-testing-commons:test-git_stub
 test  //packages/tddy-git:test-branch_worktree_resolution
 test  //packages/tddy-agent-backend:test-headless_protocol_unit
 test  //packages/tddy-agent-backend:test-session_pointer
+excluded packages/tddy-testing-commons/tests/host_git_marker_guard.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-testing-commons.md
 ```
 
 ### Excluded tests
 
-Nothing new is excluded. A test needing a later capability is not excluded but marked `host_git_until(<node>)`, in cargo and Bazel alike.
+| Test | Why it is left out | TODO |
+|---|---|---|
+| `packages/tddy-testing-commons/tests/host_git_marker_guard.rs` | reads sibling packages: the guard scans every crate's `tests/`, which needs the `-cargo-files` filegroups of #bazel-rust-2 1/19 (sibling-sources, #1306) in the other stack — cargo runs it (pass 2) | `docs/dev/todo/2026-12-22-bazel-tests-tddy-testing-commons.md` |
+
+A test needing a later capability is not excluded but marked `host_git_until(<node>)`, in cargo and Bazel alike.
+
+### Links revised in pass 2
+
+- **`tddy-git-exec` must read `TDDY_GIT_BIN` on every call** (#1318, `git-seam`): `host_git_until` changes the variable for one test, and `./test` runs a test binary's tests in one process, so a value cached at first use would leak the marker (or the stub) into the next test. The start directory a relative value resolves against is still captured once. Recorded on #1318 as a third commit; no edge moves — this node already sits above it.
+- **The three re-enabled files pass under Bazel already — on the host git.** They spawn `Command::new("git")` themselves, and `tddy-git` still spawns git directly (58 sites), so `TDDY_GIT_BIN` does not reach them yet. They are in this list for the state after green: moved to `git_stub::command()` (and production `tddy-git` onto `tddy-git-exec`, n3), they must still pass, now against the stub. The guard (cargo) is what fails for them today.
 
 ## Decisions & trade-offs
 
@@ -243,10 +255,10 @@ _Populated during development._
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` for items this change touches (Step 2b)
 - [x] Create/update PRD documentation
 - [x] Create changeset (this document)
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
-- [ ] USER REVIEW — acceptance tests
-- [ ] TDD Red — write failing unit/integration tests
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
+- [x] USER REVIEW — acceptance tests (self-approved under the AFK mandate, orchestrator 2026-12-22)
+- [x] TDD Red — write failing unit/integration tests
 - [ ] TDD Green — implement with quality code
 - [ ] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete

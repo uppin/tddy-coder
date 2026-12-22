@@ -1,0 +1,15 @@
+[package]
+name = "tddy-git-stub"
+version = "0.1.0"
+edition = "2021"
+description = "A stub git for tests: exactly the git CLI contract the workspace uses, over its own store; anything else exits 2"
+
+# Tests run this binary instead of git (TDDY_GIT_BIN). It never spawns a process and never falls back
+# to real git. sha1 + hex are already in Cargo.lock.
+[dependencies]
+sha1 = "0.10"
+hex = "0.4"
+
+[dev-dependencies]
+tempfile = "3"
+pretty_assertions = { workspace = true }

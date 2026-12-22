@@ -19,6 +19,8 @@ def _without(files, removed):
     gone = {f: True for f in removed}
     return [f for f in files if f not in gone]
 
+_GIT_STUB = "//packages/tddy-git-stub:bin-tddy-git-stub"
+
 def tddy_rust_crate(
         name,
         deps = [],
@@ -33,6 +35,7 @@ def tddy_rust_crate(
         test_data = [],
         test_run_env = {},
         test_bins = {},
+        git_stub = True,
         build_script = False,
         build_deps = [],
         build_script_srcs = [],
@@ -73,6 +76,9 @@ def tddy_rust_crate(
         test_data: labels of files outside this package that its tests read at run time (a test that
             reads a sibling package through `CARGO_MANIFEST_DIR/..`); they land in the runfiles at their
             package paths, where that relative path finds them.
+        git_stub: whether the tests run against the stub git (`#bazel-rust-2` 8/19): `tddy-git-stub` joins
+            every test target's `data` and `TDDY_GIT_BIN` names it. `False` only on the stub's own
+            targets, which cannot depend on themselves.
         test_run_env: environment variables the tests run with; values take `$(rlocationpath <label>)`
             for a label in `test_data` (a test that runs a tool, with `CARGO` naming the toolchain's
             cargo). Separate from `rustc_env`, which is compile-time.
@@ -152,6 +158,12 @@ def tddy_rust_crate(
         fail("test_bins: the binaries a test finds with workspace_bin must share one package, got %s" % sorted(bin_dirs))
     for bin_dir in bin_dirs:
         run_env["TDDY_WORKSPACE_BIN_DIR"] = bin_dir
+
+    # The tests run against the stub git, never the host's: TDDY_GIT_BIN names it (tddy-git-exec).
+    if git_stub:
+        test_data = test_data + [_GIT_STUB]
+        test_run_env = dict(test_run_env)
+        test_run_env["TDDY_GIT_BIN"] = "../$(rlocationpath %s)" % _GIT_STUB
 
     common = dict(
         edition = edition,

@@ -1,0 +1,10 @@
+# A branch checked out in a second worktree next to the repository.
+init -q -b main
+> a.txt one
+add a.txt
+commit -q -m base
+branch feature
+branch --list
+worktree add -q ../wt feature
+worktree list --porcelain
+for-each-ref --format=%(refname) refs/heads

@@ -11,6 +11,9 @@ tddy-sandbox-fixtures = { path = "../tddy-sandbox-fixtures" }
 # `wait::a_capture_showing` polls a PTY's `TerminalCapture`. Already in this crate's graph through
 # `tddy-core` and `tddy-sandbox-runner`.
 tddy-task = { path = "../tddy-task" }
+# git_stub: TDDY_GIT_BIN, and the profile-aware lookup of the built stub.
+tddy-git-exec = { path = "../tddy-git-exec" }
+tddy-workspace-bins = { path = "../tddy-workspace-bins" }
 async-trait = "0.1"
 bytes = "1"
 tempfile = "3"

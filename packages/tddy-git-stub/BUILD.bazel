@@ -1,0 +1,8 @@
+load("//bazel:rust.bzl", "tddy_rust_crate")
+
+tddy_rust_crate(
+    name = "tddy-git-stub",
+    bins = {"tddy-git-stub": "src/main.rs"},
+    # The stub's own tests drive it in-process; it cannot be its own test data.
+    git_stub = False,
+)

@@ -1,0 +1,249 @@
+//! A stub git for tests (`#bazel-rust-2` 8/19 and the stub nodes after it).
+//!
+//! `tddy-git-stub` implements exactly the git CLI contract the workspace's code and tests use, over
+//! its own on-disk store (`.git` with `HEAD`, `refs/`, `config` and a sha1 object store), and fails
+//! loudly — exit [`UNSUPPORTED_EXIT`], `tddy-git-stub: unsupported: git <argv>` on stderr — on any
+//! subcommand, flag, environment variable or URL outside it. It never spawns a process and never runs
+//! real git. Tests reach it through `TDDY_GIT_BIN` (`tddy-git-exec`).
+//!
+//! Capabilities, one stub node each: local repositories and worktrees (this crate's first node),
+//! local-path remotes, diffs/patches/ignore rules, merges/rebases/stashes.
+
+use std::io::Write;
+use std::path::PathBuf;
+
+/// Exit status for anything outside the contract.
+pub const UNSUPPORTED_EXIT: i32 = 2;
+
+/// Environment variables git honours that the contract does not: their presence is refused, because
+/// silently ignoring one would make the stub answer a different question than git would.
+pub const REFUSED_ENV: &[&str] = &[
+    "GIT_INDEX_FILE",
+    "GIT_OBJECT_DIRECTORY",
+    "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+];
+
+/// Where one output stream of an invocation goes.
+pub type Sink = Box<dyn Fn(&[u8])>;
+
+/// What one invocation sees of its process: working directory, environment and output streams.
+pub struct Context {
+    pub cwd: PathBuf,
+    pub env: Vec<(String, String)>,
+    pub stdout: Sink,
+    pub stderr: Sink,
+}
+
+impl Context {
+    /// The real process: its cwd, its environment, its stdout and stderr.
+    pub fn from_process() -> Context {
+        Context {
+            cwd: std::env::current_dir().expect("the stub runs in a directory that exists"),
+            env: std::env::vars().collect(),
+            stdout: Box::new(|bytes| {
+                let _ = std::io::stdout().write_all(bytes);
+            }),
+            stderr: Box::new(|bytes| {
+                let _ = std::io::stderr().write_all(bytes);
+            }),
+        }
+    }
+
+    fn env(&self, name: &str) -> Option<&str> {
+        self.env
+            .iter()
+            .find(|(k, _)| k == name)
+            .map(|(_, v)| v.as_str())
+    }
+}
+
+/// The subcommands of the local capability (`#bazel-rust-2` 8/19).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Subcommand {
+    Init,
+    Config,
+    Add,
+    Commit,
+    RevParse,
+    Branch,
+    Checkout,
+    Switch,
+    Status,
+    Log,
+    SymbolicRef,
+    ForEachRef,
+    UpdateRef,
+    ShowRef,
+    Show,
+    CatFile,
+    LsFiles,
+    LsTree,
+    WriteTree,
+    CommitTree,
+    Reset,
+    Clean,
+    Mv,
+    Rm,
+    Worktree,
+}
+
+impl Subcommand {
+    /// The subcommand named `word`, when it is in the contract.
+    pub fn parse(word: &str) -> Option<Subcommand> {
+        use Subcommand::*;
+        Some(match word {
+            "init" => Init,
+            "config" => Config,
+            "add" => Add,
+            "commit" => Commit,
+            "rev-parse" => RevParse,
+            "branch" => Branch,
+            "checkout" => Checkout,
+            "switch" => Switch,
+            "status" => Status,
+            "log" => Log,
+            "symbolic-ref" => SymbolicRef,
+            "for-each-ref" => ForEachRef,
+            "update-ref" => UpdateRef,
+            "show-ref" => ShowRef,
+            "show" => Show,
+            "cat-file" => CatFile,
+            "ls-files" => LsFiles,
+            "ls-tree" => LsTree,
+            "write-tree" => WriteTree,
+            "commit-tree" => CommitTree,
+            "reset" => Reset,
+            "clean" => Clean,
+            "mv" => Mv,
+            "rm" => Rm,
+            "worktree" => Worktree,
+            _ => return None,
+        })
+    }
+}
+
+/// Global options before the subcommand that the contract accepts.
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+pub struct GlobalOptions {
+    /// `-C <dir>`, possibly repeated (each relative to the previous).
+    pub dirs: Vec<String>,
+    /// `-c <key>=<value>`, in order.
+    pub config: Vec<(String, String)>,
+}
+
+/// Run one invocation: `args` are git's arguments (without the program name). Returns the exit status.
+pub fn run(args: &[String], ctx: &Context) -> i32 {
+    if let Some(name) = REFUSED_ENV.iter().find(|name| ctx.env(name).is_some()) {
+        return refuse(
+            ctx,
+            args,
+            &format!("environment variable {name} is not supported"),
+        );
+    }
+    let (globals, rest) = match parse_globals(args) {
+        Ok(parsed) => parsed,
+        Err(why) => return refuse(ctx, args, &why),
+    };
+    let Some((word, sub_args)) = rest.split_first() else {
+        return refuse(ctx, args, "no subcommand");
+    };
+    let Some(sub) = Subcommand::parse(word) else {
+        return refuse(
+            ctx,
+            args,
+            &format!("subcommand `{word}` is not in the contract"),
+        );
+    };
+    dispatch(sub, &globals, sub_args, ctx)
+}
+
+fn parse_globals(args: &[String]) -> Result<(GlobalOptions, &[String]), String> {
+    let mut globals = GlobalOptions::default();
+    let mut i = 0;
+    while i < args.len() {
+        match args[i].as_str() {
+            "-C" => {
+                let dir = args.get(i + 1).ok_or("-C needs a directory")?;
+                globals.dirs.push(dir.clone());
+                i += 2;
+            }
+            "-c" => {
+                let pair = args.get(i + 1).ok_or("-c needs key=value")?;
+                let (k, v) = pair.split_once('=').ok_or("-c needs key=value")?;
+                globals.config.push((k.to_string(), v.to_string()));
+                i += 2;
+            }
+            flag if flag.starts_with('-') => {
+                return Err(format!("global option `{flag}` is not in the contract"))
+            }
+            _ => break,
+        }
+    }
+    Ok((globals, &args[i..]))
+}
+
+fn refuse(ctx: &Context, args: &[String], why: &str) -> i32 {
+    let message = format!(
+        "tddy-git-stub: unsupported: git {} ({why}; the contract lives in packages/tddy-git-stub)\n",
+        args.join(" ")
+    );
+    (ctx.stderr)(message.as_bytes());
+    UNSUPPORTED_EXIT
+}
+
+fn dispatch(sub: Subcommand, globals: &GlobalOptions, args: &[String], ctx: &Context) -> i32 {
+    // TODO(git-stub-local): implement — the store, then each subcommand in the forms the contract uses.
+    let _ = (globals, args, ctx);
+    todo!("git {sub:?}")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn args(words: &[&str]) -> Vec<String> {
+        words.iter().map(|w| w.to_string()).collect()
+    }
+
+    #[test]
+    fn repeated_dash_c_options_are_kept_in_order() {
+        // Given
+        let argv = args(&["-C", "a", "-C", "b", "-c", "user.name=t", "status"]);
+        // When
+        let (globals, rest) = parse_globals(&argv).unwrap();
+        // Then
+        assert_eq!(globals.dirs, vec!["a".to_string(), "b".to_string()]);
+        assert_eq!(
+            globals.config,
+            vec![("user.name".to_string(), "t".to_string())]
+        );
+        assert_eq!(rest, &argv[6..]);
+    }
+
+    #[test]
+    fn a_dash_c_without_key_value_is_an_error() {
+        // Given
+        let argv = args(&["-c", "nokey", "status"]);
+        // When
+        let parsed = parse_globals(&argv);
+        // Then
+        assert!(parsed.is_err());
+    }
+
+    #[test]
+    fn every_local_subcommand_parses_and_a_remote_one_does_not() {
+        // Given
+        let words = [
+            "init",
+            "rev-parse",
+            "worktree",
+            "for-each-ref",
+            "commit-tree",
+        ];
+        // When
+        let parsed: Vec<_> = words.iter().map(|w| Subcommand::parse(w)).collect();
+        // Then
+        assert!(parsed.iter().all(Option::is_some), "{parsed:?}");
+        assert_eq!(Subcommand::parse("fetch"), None);
+    }
+}
