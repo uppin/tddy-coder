@@ -1,0 +1,52 @@
+# build(bazel): build task, metrics, sandbox and the other process crates with Bazel (#bazel-rust 4/11)
+# Checked with: scripts/bazel-acceptance.sh bazel/acceptance/process-libs.txt
+# build <label> must build; test <label> must build and pass; excluded <file> <todo> is left out of Bazel.
+build //packages/tddy-task:tddy-task
+test //packages/tddy-task:tddy-task-unit
+test //packages/tddy-task:test-capture_recording_unit
+test //packages/tddy-task:test-fs_port
+test //packages/tddy-task:test-kept_tasks_acceptance
+test //packages/tddy-task:test-pty_channel
+test //packages/tddy-task:test-task_log_acceptance
+test //packages/tddy-task:test-task_log_tags
+test //packages/tddy-task:test-terminal_capture_offsets
+test //packages/tddy-task:test-terminal_capture_replay
+test //packages/tddy-task:test-terminal_capture_replay_from
+test //packages/tddy-task:test-terminal_capture_sequence_point
+test //packages/tddy-task:test-terminal_capture_snapshot
+test //packages/tddy-task:test-terminal_capture_text_grid
+test //packages/tddy-task:test-terminal_capture_window
+test //packages/tddy-task:test-terminal_crop
+test //packages/tddy-task:test-terminal_styles
+build //packages/tddy-metrics:tddy-metrics
+test //packages/tddy-metrics:test-connection_families
+test //packages/tddy-metrics:test-endpoint
+test //packages/tddy-metrics:test-process_footprint
+test //packages/tddy-metrics:test-process_stats
+build //packages/tddy-sandbox:tddy-sandbox
+test //packages/tddy-sandbox:tddy-sandbox-unit
+test //packages/tddy-sandbox:test-context_dir_sync_acceptance
+test //packages/tddy-sandbox:test-context_glob_match_unit
+test //packages/tddy-sandbox:test-context_manifest_unit
+test //packages/tddy-sandbox:test-context_preamble_unit
+test //packages/tddy-sandbox:test-fs_port
+test //packages/tddy-sandbox:test-no_agent_vocabulary
+test //packages/tddy-sandbox:test-unsupported_on_non_darwin
+build //packages/tddy-subagent-worktree:tddy-subagent-worktree
+test //packages/tddy-subagent-worktree:tddy-subagent-worktree-unit
+test //packages/tddy-subagent-worktree:test-fs_port
+build //packages/tddy-acp-stub:tddy-acp-stub
+test //packages/tddy-acp-stub:test-fs_port
+build //packages/tddy-git-clone:tddy-git-clone
+test //packages/tddy-git-clone:test-fs_port
+excluded packages/tddy-task/tests/cancellation.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-task.md
+excluded packages/tddy-metrics/tests/process_tree.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-metrics.md
+excluded packages/tddy-sandbox/tests/context_manifest_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-sandbox.md
+excluded packages/tddy-subagent-worktree/tests/caller_sync_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-subagent-worktree.md
+excluded packages/tddy-subagent-worktree/tests/conversation_worktree_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-subagent-worktree.md
+excluded packages/tddy-subagent-worktree/tests/diff_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-subagent-worktree.md
+excluded packages/tddy-subagent-worktree/tests/range_pull_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-subagent-worktree.md
+excluded packages/tddy-subagent-worktree/tests/reset_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-subagent-worktree.md
+excluded packages/tddy-subagent-worktree/tests/run_in_conversation_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-subagent-worktree.md
+excluded packages/tddy-subagent-worktree/tests/subagent_lineage_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-subagent-worktree.md
+excluded packages/tddy-git-clone/tests/clone_helper.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-git-clone.md
